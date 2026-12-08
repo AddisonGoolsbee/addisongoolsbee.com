@@ -1,0 +1,116 @@
+import { test as base, expect, type Page, type Route } from "@playwright/test";
+
+export const HIGH_FIVES_BEFORE = 1234;
+export const HIGH_FIVES_AFTER = 1235;
+
+export type SiteProbe = {
+  played: string[];
+  opened: string[];
+  canvasText: string[];
+  canvasImages: string[];
+  arcs: number;
+};
+
+declare global {
+  interface Window {
+    __probe: {
+      played: string[];
+      opened: string[];
+      canvasText: Set<string>;
+      canvasImages: Set<string>;
+      arcs: number;
+    };
+  }
+}
+
+function installProbe() {
+  const probe: Window["__probe"] = { played: [], opened: [], canvasText: new Set(), canvasImages: new Set(), arcs: 0 };
+  Object.defineProperty(window, "__probe", { value: probe });
+  HTMLMediaElement.prototype.play = function () {
+    probe.played.push(new URL(this.currentSrc || this.src).pathname);
+    return Promise.resolve();
+  };
+  window.open = (url?: string | URL) => {
+    probe.opened.push(String(url));
+    return null;
+  };
+  const ctx = CanvasRenderingContext2D.prototype;
+  const fillText = ctx.fillText;
+  ctx.fillText = function (text: string, ...rest: [number, number, number?]) {
+    probe.canvasText.add(String(text));
+    return fillText.call(this, text, ...rest);
+  };
+  const drawImage = ctx.drawImage as (...args: unknown[]) => void;
+  ctx.drawImage = function (...args: unknown[]) {
+    const source = args[0];
+    if (source instanceof HTMLImageElement) probe.canvasImages.add(source.src);
+    return drawImage.apply(this, args);
+  } as typeof ctx.drawImage;
+  const arc = ctx.arc;
+  ctx.arc = function (...args: Parameters<typeof arc>) {
+    probe.arcs++;
+    return arc.apply(this, args);
+  };
+}
+
+export async function readProbe(page: Page): Promise<SiteProbe> {
+  return page.evaluate(() => ({
+    played: [...window.__probe.played],
+    opened: [...window.__probe.opened],
+    canvasText: [...window.__probe.canvasText],
+    canvasImages: [...window.__probe.canvasImages],
+    arcs: window.__probe.arcs,
+  }));
+}
+
+type Options = { allowExternalRequests: boolean };
+type Fixtures = { expectedErrors: RegExp[]; siteGuard: void };
+
+export const test = base.extend<Options & Fixtures>({
+  allowExternalRequests: [false, { option: true }],
+  expectedErrors: async ({}, use) => {
+    await use([]);
+  },
+  siteGuard: [
+    async ({ context, baseURL, allowExternalRequests, expectedErrors }, use) => {
+      const problems: string[] = [];
+      const origin = new URL(baseURL!).origin;
+
+      await context.addInitScript(installProbe);
+      await context.route("**/*", (route: Route) => {
+        const url = new URL(route.request().url());
+        if (url.origin === origin) return route.continue();
+        if (url.hostname === "www.googletagmanager.com" || url.hostname.endsWith("google-analytics.com")) {
+          return route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+        }
+        if (url.hostname === "abacus.jasoncameron.dev") {
+          const value = url.pathname.startsWith("/hit/") ? HIGH_FIVES_AFTER : HIGH_FIVES_BEFORE;
+          return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value }) });
+        }
+        if (allowExternalRequests) return route.continue();
+        problems.push(`unexpected external request: ${url.href}`);
+        return route.abort();
+      });
+
+      const watch = (page: Page) => {
+        page.on("pageerror", (error) => problems.push(`pageerror on ${page.url()}: ${error.message}`));
+        page.on("console", (message) => {
+          if (message.type() === "error") problems.push(`console.error on ${page.url()}: ${message.text()}`);
+        });
+      };
+      context.pages().forEach(watch);
+      context.on("page", watch);
+
+      await use();
+
+      const unexpected = problems.filter((problem) => !expectedErrors.some((pattern) => pattern.test(problem)));
+      expect(unexpected, "page errors, console errors or unexpected requests").toEqual([]);
+      for (const pattern of expectedErrors) {
+        expect(problems.some((problem) => pattern.test(problem)), `expected an error matching ${pattern}`).toBe(true);
+      }
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };

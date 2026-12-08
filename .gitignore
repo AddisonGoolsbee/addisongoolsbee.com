@@ -5,3 +5,6 @@ temp*
 secrets.md
 .secrets
 secret
+test-results
+playwright-report
+tests/passwords.local.json

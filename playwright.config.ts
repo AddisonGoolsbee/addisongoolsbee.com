@@ -1,0 +1,58 @@
+import { defineConfig } from "@playwright/test";
+
+const PORT = 4391;
+const chromePath = process.env.PLAYWRIGHT_CHROME_PATH;
+
+const desktop = { viewport: { width: 1440, height: 900 } };
+
+export default defineConfig({
+  forbidOnly: !!process.env.CI,
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 6,
+  reporter: process.env.CI ? "github" : "list",
+  timeout: 30_000,
+  expect: { timeout: 7_000 },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    browserName: "chromium",
+    launchOptions: chromePath
+      ? {
+          executablePath: chromePath,
+          args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+        }
+      : {},
+    trace: "retain-on-failure",
+  },
+  webServer: {
+    command: `vite --host 127.0.0.1 --port ${PORT} --strictPort`,
+    url: `http://127.0.0.1:${PORT}`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+  },
+  projects: [
+    {
+      name: "e2e",
+      testDir: "tests/e2e",
+      use: desktop,
+    },
+    {
+      name: "visual-live",
+      testDir: "tests/visual",
+      testMatch: "live.spec.ts",
+      snapshotPathTemplate: "{testDir}/baselines/live/{arg}{ext}",
+      use: desktop,
+    },
+    {
+      name: "visual-past",
+      testDir: "tests/visual",
+      testMatch: "past-versions.spec.ts",
+      snapshotPathTemplate: "{testDir}/baselines/past-versions/{arg}{ext}",
+      use: desktop,
+    },
+    {
+      name: "secrets",
+      testDir: "tests/secrets",
+      use: desktop,
+    },
+  ],
+});

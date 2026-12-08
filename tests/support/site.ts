@@ -1,0 +1,51 @@
+import { readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, type Page } from "@playwright/test";
+
+export const DEFAULT_NAME = "Addison Goolsbee";
+export const BLURB_OPENING = "Hey there! I'm an Amazon software engineer living in Seattle";
+
+const previousVersionsDir = resolve(__dirname, "../../src/previousVersions");
+
+export const pastVersions = readdirSync(previousVersionsDir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => ({ version: entry.name, route: `/v${entry.name.replace(".", "_")}` }))
+  .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }));
+
+export const portraits = (page: Page) => page.getByAltText("Addison", { exact: true });
+export const nameEl = (page: Page) => page.getByTestId("name");
+export const blurb = (page: Page) => page.getByTestId("blurb");
+export const changelog = (page: Page) => page.getByTestId("changelog");
+export const navButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+export const secretMessage = (page: Page) => page.getByRole("status");
+
+export async function waitForImages(page: Page) {
+  await page.waitForFunction(() =>
+    Array.from(document.images).every((img) => img.complete && img.naturalWidth > 0),
+  );
+}
+
+export async function openHome(page: Page, path = "/") {
+  await page.goto(path);
+  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+  await expect(portraits(page).first()).toBeVisible();
+  await waitForImages(page);
+}
+
+export async function typeSecret(page: Page, text: string) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.type(text);
+}
+
+export async function expectPortrait(page: Page, path: string) {
+  await expect(portraits(page).first()).toHaveAttribute("src", path);
+  await expect
+    .poll(() => portraits(page).first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+}
+
+export const changelogCards = (page: Page) => changelog(page).locator("[data-testid^=changelog-card]");
+export const activeChangelogCard = (page: Page) => changelog(page).getByTestId("changelog-card-active");
+export const liveChangelogCard = (page: Page) => changelogCards(page).first();
+
+export const versionLabel = (version: string) => new RegExp(`^Version ${version.replace(/\./g, "\\.")}(?![\\d.])`);
