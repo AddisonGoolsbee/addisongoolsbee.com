@@ -130,28 +130,6 @@ export const sandwich = () => {
   setBlurbStart(defaultBlurbStart);
 };
 
-export const brie = async () => {
-  try {
-    const newProfileSrc = await decryptWithPassword(
-      "ad6db69d9aec241e93d42a621d07c0ba4d26a2f44b032abe2f718f670806b5d524dd44183f4ab15d193e734de55acd01a5dd2d3030ad2ee10dd4e7599fc77b1e5c8727c98d54ba314d94e5c9cc918d1d1b9129",
-      currentDecoderSecret()
-    );
-    setProfileImage(newProfileSrc);
-    const newName = await decryptWithPassword(
-      "5562f5aa8bcf22ac15b05428a4ce5cbd9ef66347cc442b0da187209c11e9dbbf12bae55cd09a217819d9992ee4755d03cec774738b03",
-      currentDecoderSecret()
-    );
-    setMyName(newName);
-    const newBlurb = await decryptWithPassword(
-      "8cefb71d8c788c6b3d49760049a73fccb1018a5936a7edff8ee5825db9b5655b07a06ed56d24adaf3f69b94dab752902a12c075f891c8d43d681a836e682d25dd113e6ba17a51fbe1b189fd1ceb6eda24314c6ee1498bced3fb9f8471baa6252c337ed990afb8bbddbce166aa3a4069040e4a294ab269c83c9f754",
-      currentDecoderSecret()
-    );
-    setBlurbStart(newBlurb);
-  } catch (error) {
-    console.error(error);
-  }
-};
-
 export const carbonara = async () => {
   try {
     const link = await decryptWithPassword(
