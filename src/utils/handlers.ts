@@ -19,6 +19,7 @@ import {
 } from "./state";
 import { decryptWithPassword } from "./cryptography";
 import { defaultBlurbStart } from "../components/Blurb";
+import { beginPortraitSwap } from "../features/portrait/bus";
 
 const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 const addisonImage = "/images/profile.webp";
@@ -31,6 +32,7 @@ export const setProfileImage = async (newSrc: string) => {
     return;
   }
 
+  const portraitSwap = beginPortraitSwap(newSrc);
   const profileImages = document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]');
 
   // Animate current images sliding down/out
@@ -61,6 +63,8 @@ export const setProfileImage = async (newSrc: string) => {
       });
     })
   );
+
+  await portraitSwap?.finish();
 
   // Now trigger slide-up animation
   newProfileImages.forEach((img) => {

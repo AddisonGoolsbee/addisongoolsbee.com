@@ -1,0 +1,295 @@
+import type { PortraitHandle, PortraitSwap } from "./bus";
+import { loadFacets } from "./load";
+import { createRenderer, type Renderer } from "./renderer";
+import type { FacetSet } from "./sampler";
+import { PortraitSim, type Ledge } from "./simulation";
+
+export type PortraitMode = "loading" | "particles" | "plain";
+
+export interface PortraitControllerOptions {
+  canvas: HTMLCanvasElement;
+  reducedMotion: boolean;
+  phone: boolean;
+  onMode(mode: PortraitMode, pieces: number): void;
+  onMotion(moving: boolean): void;
+}
+
+export interface PortraitController extends PortraitHandle {
+  start(src: string): void;
+  sync(src: string): void;
+  attachImage(img: HTMLImageElement | undefined): void;
+  destroy(): void;
+}
+
+export function createPortraitController(o: PortraitControllerOptions): PortraitController {
+  const { canvas, reducedMotion: calm } = o;
+  const target = o.phone ? 4200 : 9000;
+  const sim = new PortraitSim({ portraitCap: target, looseCount: o.phone ? 220 : 600 });
+  sim.calm = calm;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let mode: PortraitMode = "loading";
+  let renderer: Renderer | null = null;
+  try {
+    renderer = createRenderer(canvas, () => setMode("plain"));
+  } catch (error) {
+    console.warn("particle portrait unavailable", error);
+  }
+  let img: HTMLImageElement | null = null;
+  let facets: FacetSet | null = null;
+  let expected = "";
+  let token = 0;
+  let looseLaunched = false;
+  let raf = 0;
+  let last = 0;
+  let trackUntil = 0;
+  let dirty = true;
+  let moving = false;
+  let quality = 0;
+  let qualityStart = 0;
+  let windowStart = 0;
+  let windowFrames = 0;
+  let twitchTimer: ReturnType<typeof setTimeout> | undefined;
+  let imgWaiters: (() => void)[] = [];
+
+  const setMode = (m: PortraitMode) => {
+    if (mode === m && m !== "particles") return;
+    mode = m;
+    o.onMode(m, m === "particles" ? sim.portraitCount : 0);
+  };
+
+  const imageReady = () => !!img && img.complete && img.naturalWidth > 0;
+  const whenImageReady = () =>
+    new Promise<void>((resolve) => {
+      if (imageReady()) resolve();
+      else imgWaiters.push(resolve);
+    });
+  const onImageLoad = () => {
+    if (!imageReady()) return;
+    const waiters = imgWaiters;
+    imgWaiters = [];
+    waiters.forEach((w) => w());
+    wake(200);
+  };
+
+  const measure = (): boolean => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    let changed = false;
+    if (w !== sim.viewW || h !== sim.viewH) {
+      sim.setView(w, h);
+      renderer?.resize(w, h, dpr);
+      changed = true;
+    }
+    const parent = img?.offsetParent;
+    if (img && facets && parent) {
+      const pr = parent.getBoundingClientRect();
+      const bw = img.offsetWidth;
+      const bh = img.offsetHeight;
+      const cw = Math.min(bw, bh / facets.aspect);
+      const ch = cw * facets.aspect;
+      changed =
+        sim.setRect({ x: pr.left + img.offsetLeft + (bw - cw) / 2, y: pr.top + img.offsetTop + (bh - ch) / 2, w: cw, h: ch }) ||
+        changed;
+    }
+    let ledge: Ledge | null = null;
+    const blurb = document.querySelector(".blurb-container");
+    if (blurb) {
+      const r = blurb.getBoundingClientRect();
+      if (r.width > 60 && r.height > 30) ledge = { y: r.top, x0: r.left + 8, x1: r.right - 8 };
+    }
+    return sim.setLedge(ledge) || changed;
+  };
+
+  const draw = () => {
+    dirty = false;
+    if (!renderer) return;
+    if (sim.staticDirty) {
+      renderer.setStatic(sim.staticData);
+      sim.staticDirty = false;
+    }
+    sim.writeDyn();
+    renderer.draw(sim.dyn, sim.capacity);
+  };
+
+  const checkQuality = (now: number) => {
+    if (quality >= 2 || !qualityStart || now - qualityStart > 2200) return;
+    if (!windowStart) {
+      windowStart = now;
+      windowFrames = 0;
+      return;
+    }
+    windowFrames++;
+    const span = now - windowStart;
+    if (span < 1000) return;
+    const avg = span / windowFrames;
+    windowStart = now;
+    windowFrames = 0;
+    if (avg <= 24) return;
+    quality++;
+    if (quality === 1) sim.hideOddLoose = true;
+    else {
+      dpr = 1;
+      renderer?.resize(sim.viewW, sim.viewH, dpr);
+    }
+    dirty = true;
+  };
+
+  const frame = (now: number) => {
+    raf = 0;
+    if (document.hidden) return;
+    const dt = Math.min((now - last) / 1000, 1 / 30);
+    last = now;
+    if (now < trackUntil && measure()) dirty = true;
+    let active = 0;
+    if (!calm) {
+      sim.step(dt / 2);
+      active = sim.step(dt / 2);
+    }
+    if (active > 0 || dirty) draw();
+    if (active > 0) checkQuality(now);
+    if (moving !== active > 0) {
+      moving = active > 0;
+      o.onMotion(moving);
+    }
+    if (active > 0 || now < trackUntil) raf = requestAnimationFrame(frame);
+  };
+
+  const wake = (ms: number) => {
+    const now = performance.now();
+    trackUntil = Math.max(trackUntil, now + ms);
+    dirty = true;
+    if (!raf && !document.hidden) {
+      last = now;
+      raf = requestAnimationFrame(frame);
+    }
+  };
+
+  const scheduleTwitch = () => {
+    twitchTimer = setTimeout(() => {
+      if (!document.hidden && sim.twitch(2) > 0) wake(0);
+      scheduleTwitch();
+    }, 800 + Math.random() * 1600);
+  };
+
+  const beginSwap = (src: string): PortraitSwap => {
+    expected = src;
+    const my = ++token;
+    const had = mode === "particles" && sim.portraitCount > 0;
+    if (had && !calm) {
+      measure();
+      sim.scatter(sim.rect.x + sim.rect.w / 2, sim.rect.y + sim.rect.h / 2);
+      wake(0);
+    }
+    const prep = renderer && !renderer.lost ? loadFacets(src, target) : Promise.resolve(null);
+    return {
+      finish: async () => {
+        const f = await prep;
+        if (my !== token) return;
+        if (f && renderer && !renderer.lost) {
+          facets = f;
+          await whenImageReady();
+          if (my !== token) return;
+          measure();
+          sim.assemble(f, { launch: !had, instant: calm });
+          if (!looseLaunched) {
+            looseLaunched = true;
+            sim.launchLoose(f, calm);
+          }
+          if (!calm && !qualityStart) qualityStart = performance.now();
+          setMode("particles");
+          wake(0);
+          return;
+        }
+        const wasLoading = mode === "loading";
+        if (had || sim.portraitCount > 0) sim.release(calm);
+        setMode("plain");
+        if (wasLoading && img) img.getAnimations().forEach((a) => (a.currentTime = 0));
+        wake(0);
+      },
+    };
+  };
+
+  const onPointerMove = (() => {
+    let px = 0;
+    let py = 0;
+    let pt = 0;
+    return (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const dt = e.timeStamp - pt;
+      const dx = e.clientX - px;
+      const dy = e.clientY - py;
+      px = e.clientX;
+      py = e.clientY;
+      pt = e.timeStamp;
+      if (dt <= 0 || dt > 120) return;
+      if (sim.gust(px, py, (dx / dt) * 1000, (dy / dt) * 1000) > 0) wake(0);
+    };
+  })();
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType !== "touch") return;
+    if ((e.target as Element | null)?.closest?.("a,button,input,textarea")) return;
+    if (sim.puff(e.clientX, e.clientY) > 0) wake(0);
+  };
+
+  const onVisibility = () => {
+    if (!document.hidden) wake(0);
+  };
+  const onResize = () => wake(300);
+  const onLayoutMotion = () => wake(1200);
+  const ro = new ResizeObserver(() => wake(200));
+  ro.observe(canvas);
+
+  window.addEventListener("resize", onResize);
+  document.addEventListener("visibilitychange", onVisibility);
+  document.addEventListener("transitionrun", onLayoutMotion);
+  document.addEventListener("animationstart", onLayoutMotion);
+  if (!calm) {
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    scheduleTwitch();
+  }
+  measure();
+
+  return {
+    beginSwap,
+    start(src) {
+      void beginSwap(src).finish();
+    },
+    sync(src) {
+      if (src !== expected) void beginSwap(src).finish();
+    },
+    attachImage(el) {
+      if (img === el) return;
+      if (img) {
+        img.removeEventListener("load", onImageLoad);
+        ro.unobserve(img);
+      }
+      img = el ?? null;
+      if (!img) return;
+      img.addEventListener("load", onImageLoad);
+      ro.observe(img);
+      onImageLoad();
+    },
+    fling(x, y) {
+      if (calm || mode !== "particles") return;
+      measure();
+      sim.fling(x, y);
+      wake(0);
+    },
+    destroy() {
+      token++;
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(twitchTimer);
+      ro.disconnect();
+      img?.removeEventListener("load", onImageLoad);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("transitionrun", onLayoutMotion);
+      document.removeEventListener("animationstart", onLayoutMotion);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerdown", onPointerDown);
+      renderer?.destroy();
+    },
+  };
+}
