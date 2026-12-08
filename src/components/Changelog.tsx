@@ -90,7 +90,15 @@ const Changelog: Component<Props> = (props) => {
               .
             </p>
             <ChangelogVersionCard
-              version="1.2 (WIP)"
+              version="1.3 (WIP)"
+              date="December 2026"
+              description="Redesign"
+              changes={["New look (in progress)"]}
+              url=""
+              onRecursionClick={props.handleRecursion}
+            />
+            <ChangelogVersionCard
+              version="1.2"
               date="August 2025"
               description="Secrets"
               changes={[
@@ -99,7 +107,7 @@ const Changelog: Component<Props> = (props) => {
                 "One billion secrets (more or less)",
                 "New blurb",
               ]}
-              url=""
+              url="v1_2"
               onRecursionClick={props.handleRecursion}
             />
             <ChangelogVersionCard
