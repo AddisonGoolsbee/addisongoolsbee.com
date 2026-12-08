@@ -451,7 +451,7 @@ export class PortraitSim {
     const blurb = this.ledges[1];
     for (let k = 0; k < this.looseCount; k++) {
       const i = this.looseStart + k;
-      const sz = 3.5 + 5 * r();
+      const sz = 6 + 7 * r();
       const corners = r() < 0.55 ? 3 : 4;
       const base = r() * TAU;
       const pts: number[] = [];
@@ -542,7 +542,7 @@ export class PortraitSim {
     this.flip[i] = 0;
     this.vx[i] = 0;
     this.vy[i] = 0;
-    this.lift[i] = 0.12;
+    this.lift[i] = 0.4;
   }
 
   private landing(i: number, prevY: number): number {

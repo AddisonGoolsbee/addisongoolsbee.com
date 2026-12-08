@@ -87,8 +87,8 @@ const GROW = 1.02;
 
 export function buildFacets(px: PixelData, opts: FacetOptions): FacetSet {
   const { data, width: W, height: H } = px;
-  const root = opts.rootSize ?? 16;
-  const minSize = opts.minSize ?? 2;
+  const root = opts.rootSize ?? 32;
+  const minSize = opts.minSize ?? 4;
   const seed = opts.seed ?? 1;
   const sw = W + 1;
   const satL = new Float64Array(sw * (H + 1));

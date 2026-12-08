@@ -49,7 +49,7 @@ describe("buildFacets", () => {
 
   it("spends more, smaller facets where the image has detail", () => {
     const busy = image(64, 64, (x, y) => (x < 32 ? [128, 128, 128, 255] : (x + y) % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255]));
-    const f = buildFacets(busy, { target: 500 });
+    const f = buildFacets(busy, { target: 300 });
     let left = 0;
     let right = 0;
     for (let i = 0; i < f.count; i++) (f.home[2 * i] < 0.5 ? left++ : right++);
