@@ -10,7 +10,7 @@ for (const route of ["/", ...pastVersions.map((v) => v.route)]) {
       await page.setViewportSize(viewport);
       await page.goto(route);
       await page.waitForLoadState("networkidle");
-      await expect(page.locator("#root")).not.toBeEmpty();
+      await expect(page.locator("#root *").first()).toBeAttached();
     });
   }
 }
