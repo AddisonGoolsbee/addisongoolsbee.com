@@ -150,7 +150,7 @@ export function buildFacets(px: PixelData, opts: FacetOptions): FacetSet {
   };
 
   for (let y = 0; y < gh; y += root) for (let x = 0; x < gw; x += root) addCell(x, y, root);
-  while (estimate < opts.target && heap.size > 0) {
+  while (estimate + 6 <= opts.target && heap.size > 0) {
     const id = heap.pop();
     estimate -= 2;
     const h = cellS[id] / 2;
