@@ -48,7 +48,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   let qualityStart = 0;
   let windowStart = 0;
   let windowFrames = 0;
-  let twitchTimer: ReturnType<typeof setTimeout> | undefined;
   let imgWaiters: (() => void)[] = [];
 
   const setMode = (m: PortraitMode) => {
@@ -137,13 +136,13 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   const frame = (now: number) => {
     raf = 0;
     if (document.hidden) return;
-    const dt = Math.min((now - last) / 1000, 1 / 30);
+    const elapsed = Math.min((now - last) / 1000, 0.25);
     last = now;
     if (now < trackUntil && measure()) dirty = true;
     let active = 0;
     if (!calm) {
-      sim.step(dt / 2);
-      active = sim.step(dt / 2);
+      const steps = Math.max(1, Math.ceil(elapsed * 60));
+      for (let k = 0; k < steps; k++) active = sim.step(elapsed / steps);
     }
     if (active > 0 || dirty) draw();
     if (active > 0) checkQuality(now);
@@ -168,13 +167,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       last = now;
       raf = requestAnimationFrame(frame);
     }
-  };
-
-  const scheduleTwitch = () => {
-    twitchTimer = setTimeout(() => {
-      if (!document.hidden && sim.twitch(2) > 0) wake(0);
-      scheduleTwitch();
-    }, 800 + Math.random() * 1600);
   };
 
   const beginSwap = (src: string): PortraitSwap => {
@@ -258,7 +250,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   if (!calm) {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
-    scheduleTwitch();
   }
   measure();
 
@@ -292,7 +283,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     destroy() {
       token++;
       if (raf) cancelAnimationFrame(raf);
-      clearTimeout(twitchTimer);
       ro.disconnect();
       img?.removeEventListener("load", onImageLoad);
       window.removeEventListener("resize", onResize);

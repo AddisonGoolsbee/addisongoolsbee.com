@@ -438,18 +438,6 @@ export class PortraitSim {
     return hit;
   }
 
-  twitch(count: number) {
-    const r = this.rand;
-    let hit = 0;
-    for (let k = 0; k < count; k++) {
-      const i = this.looseStart + Math.floor(r() * this.looseCount);
-      if (this.mode[i] !== REST) continue;
-      this.knock(i, (r() - 0.5) * 120, -(120 + 160 * r()) * this.n);
-      hit++;
-    }
-    return hit;
-  }
-
   knockAll(strength: number) {
     const r = this.rand;
     for (let i = this.looseStart; i < this.capacity; i++) {
