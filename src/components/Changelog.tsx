@@ -93,7 +93,7 @@ const Changelog: Component<Props> = (props) => {
               .
             </p>
             <ChangelogVersionCard
-              version="1.3 (WIP)"
+              version="1.3"
               date="December 2026"
               description="Redesign"
               changes={["New look (in progress)"]}
