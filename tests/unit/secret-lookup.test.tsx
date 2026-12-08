@@ -4,7 +4,6 @@ import { render } from "solid-js/web";
 vi.mock("../../src/utils/handlers", () => ({
   sandwich: vi.fn(),
   reset: vi.fn(),
-  brie: vi.fn(),
   carbonara: vi.fn(),
   cremebrulee: vi.fn(),
   eggshell: vi.fn(),

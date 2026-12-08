@@ -1,7 +1,6 @@
 import {
   sandwich,
   reset,
-  brie,
   carbonara,
   cremebrulee,
   eggshell,
@@ -39,10 +38,6 @@ export const secrets: Secret[] = [
   {
     hash: "678d17c5cc93650ae1103104773895cce95b38cba1eea62bc678701a6961b8f5",
     onUnlock: () => setPartyModeActive(!partyModeActive()),
-  },
-  {
-    hash: "49720cd8066641e8d16c08b1b68122a90ae50e07d08b89a7ec072e4a3ac6d92a",
-    onUnlock: () => brie(),
   },
   {
     hash: "e024e33d8db99e959fd85c1b38c28fb7abbace536365db956009060733d38c9b",
