@@ -38,5 +38,5 @@ export async function settle(page: Page, ready: () => Promise<void>) {
 }
 
 export async function expectScreenshot(page: Page, name: string) {
-  await expect(page).toHaveScreenshot(`${name}.png`, { animations: "disabled", caret: "hide" });
+  await expect(page).toHaveScreenshot(`${name}.png`, { animations: "disabled", caret: "hide", threshold: 0 });
 }
