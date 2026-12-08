@@ -109,7 +109,7 @@ const Party = () => {
 
   return (
     <>
-      <div id="party-container" class="absolute inset-0 overflow-hidden"></div>
+      <div id="party-container" data-testid="party-container" class="absolute inset-0 overflow-hidden"></div>
       <Confetti />
     </>
   );

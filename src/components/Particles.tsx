@@ -214,7 +214,7 @@ const Particles: Component = () => {
     }
   });
 
-  return <canvas ref={canvasRef} class="fixed top-0 left-0 w-full h-full z-0"></canvas>;
+  return <canvas ref={canvasRef} data-testid="particles" class="fixed top-0 left-0 w-full h-full z-0"></canvas>;
 };
 
 export default Particles;

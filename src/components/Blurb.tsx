@@ -35,8 +35,9 @@ const Blurb: Component<Props> = (props) => {
   const isMobile = () => windowWidth() < 640;
   let scrollableContainerRef: HTMLDivElement;
 
-  const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void }) => (
+  const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void; testId?: string }) => (
     <span
+      data-testid={props.testId}
       class={`inline-block font-medium ${props.additionalClasses || ""}`}
       onClick={props.onClick}
       style={{ display: "inline-flex" }}
@@ -119,11 +120,13 @@ const Blurb: Component<Props> = (props) => {
           {isRainbowName() ? (
             <RainbowText
               text={myName()}
+              testId="name"
               additionalClasses="cursor-pointer transform duration-300 hover:scale-105"
               onClick={sandwich}
             />
           ) : (
             <span
+              data-testid="name"
               class={`text-teal-800 inline-block font-medium cursor-pointer transform duration-300 hover:scale-105 ${
                 popped() ? "animate-pop-blurb" : ""
               }`}
@@ -156,6 +159,7 @@ const Blurb: Component<Props> = (props) => {
           </a>
           . Oh, and I <em>love</em>{" "}
           <span
+            data-testid="easter-eggs"
             class="cursor-pointer"
             onClick={() => {
               showSecretMessage("Have you found the secrets tab?");
@@ -239,7 +243,9 @@ const Blurb: Component<Props> = (props) => {
         bottom: `${props.imgTop + 10}px`,
       }}
     >
-      <div class="blurb-container w-full flex flex-col animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-7 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
+      <div
+        data-testid="blurb"
+        class="blurb-container w-full flex flex-col animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-7 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
         <div
           ref={(el) => (scrollableContainerRef = el!)}
           class="text-black text-sm sm:text-base bg-white bg-opacity-70 z-10 rounded-t-md sm:rounded-t-lg shadow-2xl flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"

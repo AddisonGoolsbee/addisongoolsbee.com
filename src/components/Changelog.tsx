@@ -24,6 +24,7 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
 
   return (
     <button
+      data-testid={isActive ? "changelog-card-active" : "changelog-card"}
       class={`p-3 select-none bg-white shadow-lg rounded-lg mb-10 cursor-pointer transition duration-200 ease-in-out transform hover:scale-105 hover:shadow-2xl active:scale-100 active:shadow-md block w-full text-left ${
         isActive ? "ring-4 ring-teal-600" : ""
       }`}
@@ -72,10 +73,12 @@ const Changelog: Component<Props> = (props) => {
       >
         {changelogVisible() && (
           <div
+            data-testid="changelog"
             class="fixed top-0 right-0 w-1/3 min-w-[330px] h-full bg-gray-100 p-5 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000]"
             ref={changelogRef}
           >
             <button
+              data-testid="changelog-close"
               onClick={toggleChangelog}
               class="absolute text-xl top-2 left-3 text-gray-600 hover:text-gray-800 transition-colors"
             >
@@ -186,7 +189,11 @@ const Changelog: Component<Props> = (props) => {
         }}
       >
         {changelogVisible() && (
-          <div class="absolute w-full h-full top-0 left-0 bg-black z-[2500] opacity-30" onClick={toggleChangelog}></div>
+          <div
+            data-testid="changelog-dimmer"
+            class="absolute w-full h-full top-0 left-0 bg-black z-[2500] opacity-30"
+            onClick={toggleChangelog}
+          ></div>
         )}
       </Transition>
     </div>

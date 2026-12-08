@@ -150,6 +150,7 @@ const SecretTypingOverlay = () => {
         <div class="relative flex items-center justify-center">
           <Show when={pulsing()}>
             <Motion.div
+              data-testid="secret-unlock-pulse"
               initial={{ scale: 1, opacity: 0.5 }}
               animate={{ scale: 1.3, opacity: 0 }}
               transition={{ duration: 1, easing: "ease-out" }}
@@ -158,6 +159,7 @@ const SecretTypingOverlay = () => {
           </Show>
 
           <Motion.div
+            data-testid="secret-typing-text"
             animate={{ opacity: fading() ? 0 : 1 }}
             transition={{ duration: 0.3 }}
             class="text-white text-5xl sm:text-7xl font-bold font-mono bg-black/50 px-6 py-4 rounded-lg relative z-10"
