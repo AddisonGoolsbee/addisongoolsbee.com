@@ -8,3 +8,4 @@ secret
 test-results
 playwright-report
 tests/passwords.local.json
+counter/data
