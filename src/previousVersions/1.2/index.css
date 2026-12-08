@@ -1,0 +1,200 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .secret-select::selection {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .secret-select::-moz-selection {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+body {
+  /* overscroll-behavior: hidden; */
+  overflow: hidden;
+}
+
+@layer components {
+  .link {
+    @apply cursor-pointer underline text-cyan-800 hover:text-cyan-950 visited:text-cyan-900;
+  }
+  .blurbButtons {
+    @apply relative z-20 text-white text-4xl transition-transform transform;
+  }
+
+  /* Real hover devices (mouse/trackpad) */
+  @media (hover: hover) and (pointer: fine) {
+    .blurbButtons:hover {
+      transform: scale(1.25);
+    }
+  }
+
+  /* Touch devices */
+  @media (hover: none) and (pointer: coarse) {
+    .blurbButtons:active {
+      transform: scale(1.25);
+    }
+  }
+
+  .blurbButtonLabel {
+    @apply absolute top-14 px-2 text-sm text-white rounded opacity-0 transition-opacity z-40;
+    transform: translateX(-50%);
+    left: 50%;
+    white-space: nowrap;
+  }
+
+  /* Only show hover tooltip on devices with hover (mouse, trackpad) */
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .blurbButtonLabel {
+      @apply opacity-90;
+    }
+  }
+
+  /* On touch devices, show it while pressing */
+  @media (hover: none) and (pointer: coarse) {
+    .group:active .blurbButtonLabel {
+      @apply opacity-90;
+    }
+  }
+  .navbarButton {
+    -webkit-tap-highlight-color: transparent;
+    @apply text-white cursor-pointer z-[2000] p-2 transform duration-100 border-white font-medium py-[0.1rem] sm:py-0 outline-none;
+    @apply focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0;
+  }
+
+  /* Show hover only on devices that have a real hover (mouse/trackpad) */
+  @media (hover: hover) and (pointer: fine) {
+    .navbarButton:hover {
+      @apply border-b-4;
+    }
+  }
+
+  /* On touch devices, give a tap feedback instead of sticky hover */
+  @media (hover: none) and (pointer: coarse) {
+    .navbarButton:active {
+      @apply border-b-4;
+    }
+  }
+}
+
+.hyphen-list li::before {
+  content: "-";
+  padding-right: px;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.menu-enter {
+  animation: slideIn 0.5s forwards;
+}
+
+.menu-exit {
+  animation: slideOut 0.5s forwards;
+}
+
+.changelog-panel {
+  transition: transform 0.3s ease;
+}
+
+.changelog-panel-open {
+  transform: translateX(0);
+}
+
+.changelog-panel-closed {
+  transform: translateX(100%);
+}
+
+/* Custom scrollbar */
+.scrollbar-custom::-webkit-scrollbar {
+  width: 10px;
+}
+
+.scrollbar-custom::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-custom::-webkit-scrollbar-thumb {
+  background-color: rgba(169, 169, 169, 1);
+  border-radius: 6px;
+}
+
+/* For IE, Edge, and Firefox */
+.scrollbar-custom {
+  scrollbar-width: thin;
+  scrollbar-color: darkgray transparent;
+}
+
+/* Custom scrollbar for non-transparent */
+.scrollbar-custom2::-webkit-scrollbar {
+  width: 10px;
+}
+
+.scrollbar-custom2::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-custom2::-webkit-scrollbar-thumb {
+  background-color: lightgray;
+  border-radius: 6px;
+}
+
+/* For IE, Edge, and Firefox */
+.scrollbar-custom2 {
+  scrollbar-width: thin;
+  scrollbar-color: gray transparent;
+}
+
+.shrink-animation {
+  animation: shrink 0.5s forwards;
+}
+
+.grow-animation {
+  animation: grow 1s forwards;
+}
+
+@keyframes shrink {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.flip-image {
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+}
+
+.flip-image.flipped {
+  transform: rotateY(360deg);
+}
