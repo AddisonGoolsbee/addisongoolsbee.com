@@ -7,7 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "serve": "vite preview",
-    "buildserve": "pnpm run build && pnpm run serve"
+    "buildserve": "pnpm run build && pnpm run serve",
+    "test": "vitest run && playwright test --project=e2e --project=visual-live --project=visual-past",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test --project=e2e",
+    "test:visual": "playwright test --project=visual-live --project=visual-past",
+    "test:visual:update-live": "playwright test --project=visual-live --update-snapshots",
+    "test:secrets": "playwright test --project=secrets"
   },
   "license": "MIT",
   "devDependencies": {
