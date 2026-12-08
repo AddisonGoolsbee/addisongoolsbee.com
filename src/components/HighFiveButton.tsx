@@ -5,8 +5,7 @@ interface HighFiveButtonProps {
   key: string;
 }
 
-const baseUrl = "https://abacus.jasoncameron.dev";
-const domain = "addisongoolsbee.com";
+const counterUrl = "https://highfives.app.csroom.org";
 
 export default function HighFiveButton(props: HighFiveButtonProps) {
   const [count, setCount] = createSignal<number | null>(null);
@@ -15,7 +14,8 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
 
   onMount(async () => {
     try {
-      const res = await fetch(`${baseUrl}/get/${domain}/${props.key}`);
+      const res = await fetch(`${counterUrl}/get/${props.key}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setCount(data.value);
 
@@ -52,7 +52,8 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         });
       }
 
-      const res = await fetch(`${baseUrl}/hit/${domain}/${props.key}`);
+      const res = await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setCount(data.value);
     } catch (err) {

@@ -4,28 +4,43 @@ import { openHome } from "../support/site";
 test("shows the global count and increments it with confetti and a clap", async ({ page }) => {
   const calls: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("abacus.jasoncameron.dev")) calls.push(new URL(request.url()).pathname);
+    const url = new URL(request.url());
+    if (url.hostname === "highfives.app.csroom.org") calls.push(`${request.method()} ${url.pathname}`);
   });
   await openHome(page);
   const button = page.getByRole("button", { name: "High five" });
   await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
-  expect(calls).toEqual(["/get/addisongoolsbee.com/highfive"]);
+  expect(calls).toEqual(["GET /get/highfive"]);
 
   const canvasesBefore = await page.evaluate(() => document.querySelectorAll("canvas").length);
   await button.click();
   await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
-  expect(calls).toEqual(["/get/addisongoolsbee.com/highfive", "/hit/addisongoolsbee.com/highfive"]);
+  expect(calls).toEqual(["GET /get/highfive", "POST /hit/highfive"]);
   expect(await page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
   expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
 });
 
 test("shows zero when the counter API returns garbage", async ({ page, expectedErrors }) => {
   expectedErrors.push(/Failed to fetch initial count/);
-  await page.route("https://abacus.jasoncameron.dev/**", (route) =>
+  await page.route("https://highfives.app.csroom.org/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "not json" }),
   );
   await openHome(page);
   await expect(page.getByText("0 global high fives", { exact: true })).toBeVisible();
+});
+
+test("keeps the count and still celebrates when a high five is refused", async ({ page, expectedErrors }) => {
+  expectedErrors.push(/Failed to increment count/, /status of 429/);
+  await page.route("https://highfives.app.csroom.org/hit/**", (route) =>
+    route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ value: HIGH_FIVES_AFTER }) }),
+  );
+  await openHome(page);
+  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  const refused = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to increment count"));
+  await page.getByRole("button", { name: "High five" }).click();
+  await refused;
+  expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
+  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
 });
 
 test("the sound files are served", async ({ request }) => {

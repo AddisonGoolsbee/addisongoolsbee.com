@@ -116,6 +116,10 @@ export const test = base.extend<Options & Fixtures>({
         if (url.hostname === "www.googletagmanager.com" || url.hostname.endsWith("google-analytics.com")) {
           return route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
         }
+        if (url.hostname === "highfives.app.csroom.org") {
+          const value = route.request().method() === "POST" ? HIGH_FIVES_AFTER : HIGH_FIVES_BEFORE;
+          return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value }) });
+        }
         if (url.hostname === "abacus.jasoncameron.dev") {
           const value = url.pathname.startsWith("/hit/") ? HIGH_FIVES_AFTER : HIGH_FIVES_BEFORE;
           return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value }) });
