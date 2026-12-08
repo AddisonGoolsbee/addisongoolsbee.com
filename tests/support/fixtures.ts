@@ -9,6 +9,8 @@ export type SiteProbe = {
   canvasText: string[];
   canvasImages: string[];
   arcs: number;
+  cryptoInFlight: number;
+  cryptoFailures: string[];
 };
 
 declare global {
@@ -19,13 +21,42 @@ declare global {
       canvasText: Set<string>;
       canvasImages: Set<string>;
       arcs: number;
+      cryptoInFlight: number;
+      cryptoFailures: string[];
     };
   }
 }
 
 function installProbe() {
-  const probe: Window["__probe"] = { played: [], opened: [], canvasText: new Set(), canvasImages: new Set(), arcs: 0 };
+  if (location.protocol === "about:") return;
+  const probe: Window["__probe"] = {
+    played: [],
+    opened: [],
+    canvasText: new Set(),
+    canvasImages: new Set(),
+    arcs: 0,
+    cryptoInFlight: 0,
+    cryptoFailures: [],
+  };
   Object.defineProperty(window, "__probe", { value: probe });
+  const subtle = SubtleCrypto.prototype as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  for (const method of ["importKey", "deriveKey", "decrypt"]) {
+    const original = subtle[method];
+    subtle[method] = function (...args: unknown[]) {
+      probe.cryptoInFlight++;
+      return original.apply(this, args).then(
+        (value) => {
+          probe.cryptoInFlight--;
+          return value;
+        },
+        (error: Error) => {
+          probe.cryptoInFlight--;
+          probe.cryptoFailures.push(`${method}: ${error.name} ${error.message}`);
+          throw error;
+        },
+      );
+    };
+  }
   HTMLMediaElement.prototype.play = function () {
     probe.played.push(new URL(this.currentSrc || this.src).pathname);
     return Promise.resolve();
@@ -60,6 +91,8 @@ export async function readProbe(page: Page): Promise<SiteProbe> {
     canvasText: [...window.__probe.canvasText],
     canvasImages: [...window.__probe.canvasImages],
     arcs: window.__probe.arcs,
+    cryptoInFlight: window.__probe.cryptoInFlight,
+    cryptoFailures: [...window.__probe.cryptoFailures],
   }));
 }
 
