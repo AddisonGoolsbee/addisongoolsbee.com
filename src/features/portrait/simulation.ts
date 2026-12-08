@@ -61,6 +61,7 @@ export class PortraitSim {
   staticDirty = true;
   portraitCount = 0;
   portraitSpan = 0;
+  portraitActive = 0;
   hideOddLoose = false;
   calm = false;
   t = 0;
@@ -576,6 +577,7 @@ export class PortraitSim {
     const g = this.gravity;
     const n = this.n;
     let active = 0;
+    let portraitActive = 0;
     const end = this.capacity;
     for (let i = 0; i < end; i++) {
       if (i >= this.portraitSpan && i < this.looseStart) {
@@ -585,6 +587,7 @@ export class PortraitSim {
       let m = this.mode[i];
       if (m === IDLE || m === HOME || m === REST) continue;
       active++;
+      if (i < this.looseStart) portraitActive++;
       if (m === WAIT) {
         if (t < this.t0[i]) continue;
         m = this.mode[i] = i >= this.looseStart ? FALL : FLY;
@@ -647,6 +650,7 @@ export class PortraitSim {
       while (s > this.portraitCount && this.mode[s - 1] === IDLE) s--;
       this.portraitSpan = s;
     }
+    this.portraitActive = portraitActive;
     return active;
   }
 

@@ -147,11 +147,17 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     }
     if (active > 0 || dirty) draw();
     if (active > 0) checkQuality(now);
-    if (moving !== active > 0) {
-      moving = active > 0;
+    if (moving !== sim.portraitActive > 0) {
+      moving = sim.portraitActive > 0;
       o.onMotion(moving);
     }
     if (active > 0 || now < trackUntil) raf = requestAnimationFrame(frame);
+  };
+
+  const markMoving = () => {
+    if (calm || moving) return;
+    moving = true;
+    o.onMotion(true);
   };
 
   const wake = (ms: number) => {
@@ -178,6 +184,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     if (had && !calm) {
       measure();
       sim.scatter(sim.rect.x + sim.rect.w / 2, sim.rect.y + sim.rect.h / 2);
+      markMoving();
       wake(0);
     }
     const prep = renderer && !renderer.lost ? loadFacets(src, target) : Promise.resolve(null);
@@ -196,6 +203,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
             sim.launchLoose(f, calm);
           }
           if (!calm && !qualityStart) qualityStart = performance.now();
+          markMoving();
           setMode("particles");
           wake(0);
           return;
@@ -237,6 +245,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   };
   const onResize = () => wake(300);
   const onLayoutMotion = () => wake(1200);
+  const onLayoutSettled = () => wake(100);
   const ro = new ResizeObserver(() => wake(200));
   ro.observe(canvas);
 
@@ -244,6 +253,8 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   document.addEventListener("visibilitychange", onVisibility);
   document.addEventListener("transitionrun", onLayoutMotion);
   document.addEventListener("animationstart", onLayoutMotion);
+  document.addEventListener("transitionend", onLayoutSettled);
+  document.addEventListener("animationend", onLayoutSettled);
   if (!calm) {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
@@ -275,6 +286,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       if (calm || mode !== "particles") return;
       measure();
       sim.fling(x, y);
+      markMoving();
       wake(0);
     },
     destroy() {
@@ -287,6 +299,8 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("transitionrun", onLayoutMotion);
       document.removeEventListener("animationstart", onLayoutMotion);
+      document.removeEventListener("transitionend", onLayoutSettled);
+      document.removeEventListener("animationend", onLayoutSettled);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       renderer?.destroy();
