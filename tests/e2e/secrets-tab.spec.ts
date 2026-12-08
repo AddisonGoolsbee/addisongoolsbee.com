@@ -1,0 +1,41 @@
+import { test, expect } from "../support/fixtures";
+import { BLURB_OPENING, blurb, nameEl, navButton, openHome } from "../support/site";
+
+test("the hidden secrets tab swaps the blurb for the secrets guide and back", async ({ page }) => {
+  await openHome(page);
+  const tab = navButton(page, "secrets");
+  await expect(tab).toBeVisible();
+  await tab.click();
+  await expect(blurb(page)).toContainText("Nice job finding this!");
+  await expect(blurb(page)).toContainText("try typing 'bicycle man'");
+  await expect(blurb(page)).toContainText("Reset the state of the site with 'reset'.");
+  await expect(blurb(page).getByText("Secrets", { exact: true })).toBeVisible();
+  await expect(blurb(page).getByText("garbfpamfrlms")).toBeAttached();
+  await expect(nameEl(page)).toHaveCount(0);
+
+  await tab.click();
+  await expect(blurb(page)).toContainText(BLURB_OPENING);
+  await expect(blurb(page)).not.toContainText("Nice job finding this!");
+});
+
+test("the secrets tab label is invisible until it is open", async ({ page }) => {
+  await openHome(page);
+  const tab = navButton(page, "secrets");
+  const inkHidden = () =>
+    tab.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return style.opacity === "0" || style.visibility === "hidden" || /rgba\(.*,\s*0\)$/.test(style.color);
+    });
+  expect(await inkHidden()).toBe(true);
+  await tab.click();
+  await expect.poll(inkHidden).toBe(false);
+});
+
+test("changing the name leaves the secrets tab", async ({ page }) => {
+  await openHome(page);
+  await navButton(page, "secrets").click();
+  await expect(blurb(page)).toContainText("Nice job finding this!");
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await expect(nameEl(page)).toHaveText("Printer");
+  await expect(blurb(page)).not.toContainText("Nice job finding this!");
+});
