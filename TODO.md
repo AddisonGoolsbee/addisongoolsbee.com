@@ -3,12 +3,6 @@
 PUT THIS SOMEWHERE I'LL REMEMBER
 crontab -e -> \* \* \* \* \* osascript -e "set Volume 10" && say "a bomb has been planted"
 
-## Version 1.2
-
-- One bazillion secrets
-- Fix high five placement, changelog clickable must be more obvious
-- Make low-data load faster
-
 ## Version 1.3
 
 - Projects page
