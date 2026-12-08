@@ -83,7 +83,7 @@ class MaxHeap {
 
 const SATURATION = 1.2;
 const CONTRAST = 1.06;
-const GROW = 1.07;
+const GROW = 1.02;
 
 export function buildFacets(px: PixelData, opts: FacetOptions): FacetSet {
   const { data, width: W, height: H } = px;
@@ -174,10 +174,43 @@ export function buildFacets(px: PixelData, opts: FacetOptions): FacetSet {
       if (s < vertMin[k]) vertMin[k] = s;
     }
   }
-  const jx = (x: number, y: number) =>
-    x <= 0 || x >= gw ? 0 : (hash01(x, y, seed) * 2 - 1) * 0.3 * vertMin[vKey(x, y)];
-  const jy = (x: number, y: number) =>
-    y <= 0 || y >= gh ? 0 : (hash01(x, y, seed + 7) * 2 - 1) * 0.3 * vertMin[vKey(x, y)];
+  const vx = new Float32Array(vertMin.length);
+  const vy = new Float32Array(vertMin.length);
+  const placed = new Uint8Array(vertMin.length);
+  const place = (x: number, y: number) => {
+    const k = vKey(x, y);
+    if (placed[k]) return k;
+    const amp = 0.3 * vertMin[k];
+    vx[k] = x + (x <= 0 || x >= gw ? 0 : (hash01(x, y, seed) * 2 - 1) * amp);
+    vy[k] = y + (y <= 0 || y >= gh ? 0 : (hash01(x, y, seed + 7) * 2 - 1) * amp);
+    placed[k] = 1;
+    return k;
+  };
+  const pin = (ka: number, kb: number, x: number, y: number, f: number, len: number) => {
+    const k = vKey(x, y);
+    if (placed[k] || vertMin[k] === Infinity) return;
+    const t = f + ((hash01(x, y, seed + 3) * 2 - 1) * 0.3 * vertMin[k]) / len;
+    vx[k] = vx[ka] + (vx[kb] - vx[ka]) * t;
+    vy[k] = vy[ka] + (vy[kb] - vy[ka]) * t;
+    placed[k] = 1;
+  };
+  leaves.sort((p, q) => cellS[q] - cellS[p]);
+  for (const id of leaves) {
+    const x = cellX[id];
+    const y = cellY[id];
+    const s = cellS[id];
+    const ka = place(x, y);
+    const kb = place(x + s, y);
+    const kc = place(x + s, y + s);
+    const kd = place(x, y + s);
+    for (let d = minSize; d < s; d += minSize) {
+      const f = d / s;
+      pin(ka, kb, x + d, y, f, s);
+      pin(kd, kc, x + d, y + s, f, s);
+      pin(ka, kd, x, y + d, f, s);
+      pin(kb, kc, x + s, y + d, f, s);
+    }
+  }
 
   const home: number[] = [];
   const shape: number[] = [];
@@ -220,10 +253,14 @@ export function buildFacets(px: PixelData, opts: FacetOptions): FacetSet {
     const x = cellX[id];
     const y = cellY[id];
     const s = cellS[id];
-    const ax = x + jx(x, y), ay = y + jy(x, y);
-    const bx = x + s + jx(x + s, y), by = y + jy(x + s, y);
-    const cx = x + s + jx(x + s, y + s), cy = y + s + jy(x + s, y + s);
-    const dx = x + jx(x, y + s), dy = y + s + jy(x, y + s);
+    const ka = vKey(x, y);
+    const kb = vKey(x + s, y);
+    const kc = vKey(x + s, y + s);
+    const kd = vKey(x, y + s);
+    const ax = vx[ka], ay = vy[ka];
+    const bx = vx[kb], by = vy[kb];
+    const cx = vx[kc], cy = vy[kc];
+    const dx = vx[kd], dy = vy[kd];
     const pick = hash01(x, y, seed + 13);
     const quad = s >= 4 && cellStd[id] < 0.05 && pick < 0.35;
     const diagAC = hash01(x, y, seed + 29) < 0.5;
