@@ -9,6 +9,7 @@ export const viewports = {
 const START = new Date("2026-01-01T12:00:00Z").getTime();
 
 function seedRandom() {
+  Object.defineProperty(window, "__realRequestAnimationFrame", { value: window.requestAnimationFrame.bind(window) });
   let state = 0x2f6b3a1d;
   Math.random = () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -29,14 +30,35 @@ export async function settle(page: Page, ready: () => Promise<void>) {
   await page.clock.runFor(5_000);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => Array.from(document.images).every((img) => img.complete && img.naturalWidth > 0));
-  await page.evaluate(
-    () =>
-      Promise.all(
-        document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished),
-      ),
-  );
+  await page.evaluate(async () => {
+    await Promise.all(Array.from(document.images).map((img) => img.decode()));
+    const finite = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.all(finite.map((animation) => animation.finished));
+    for (const animation of finite) {
+      animation.commitStyles();
+      animation.cancel();
+    }
+    document.querySelectorAll("canvas").forEach((canvas) => (canvas.style.visibility = "hidden"));
+  });
 }
 
+// The particle canvases are hidden: each frozen version's particle loop reacts to load-time resize events.
+// Layers composited during the entrance animations keep tiles rastered mid-animation.
+// Enabling the LayerTree domain and drawing real frames makes Chrome commit and re-raster them.
 export async function expectScreenshot(page: Page, name: string) {
-  await expect(page).toHaveScreenshot(`${name}.png`, { animations: "disabled", caret: "hide", threshold: 0 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("LayerTree.enable");
+  await page.evaluate(async () => {
+    const frame = (window as unknown as { __realRequestAnimationFrame: typeof requestAnimationFrame })
+      .__realRequestAnimationFrame;
+    await new Promise((resolve) => frame(() => frame(resolve)));
+  });
+  await expect(page).toHaveScreenshot(`${name}.png`, {
+    animations: "disabled",
+    caret: "hide",
+    threshold: 0,
+  });
+  await cdp.detach();
 }
