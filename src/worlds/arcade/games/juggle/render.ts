@@ -49,15 +49,17 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
   let H = 1;
   let dpr = 1;
   let scale = 0;
+  let stretch = 1;
+  let across = 0;
 
   const floorPx = () => H - Math.max(26, H * 0.075);
   const topPad = () => (H < 560 ? 64 : 92);
-  const sx = (x: number) => W / 2 + x * scale;
+  const sx = (x: number) => W / 2 + x * across;
   const sy = (y: number) => floorPx() - y * scale;
 
   const targetScale = (balls: number) => {
     const span = HAND_Y + apexHeight(flightTime(balls)) + BALL_R + 0.45;
-    return Math.min((floorPx() - topPad()) / span, (W * 0.46) / (CATCH_X + 0.4));
+    return Math.min((floorPx() - topPad()) / span, (W * 0.46) / ((CATCH_X + 0.4) * stretch));
   };
 
   const glowFor = (color: string) => {
@@ -311,22 +313,26 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       ctx.strokeStyle = INK;
       ctx.stroke();
     }
-    if (fx.banner) {
-      const a = fx.banner.age;
-      const pop = 1 + 0.45 * Math.exp(-a * 7) * Math.cos(a * 18);
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, (1.6 - a) * 3);
-      ctx.translate(W / 2, sy(HAND_Y + apexHeight(flightTime(j.count)) * 0.55));
-      ctx.scale(pop, pop);
-      ctx.font = `700 ${small ? 30 : 44}px ${FONT}`;
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = INK;
-      ctx.strokeText(fx.banner.text, 0, 0);
-      ctx.fillStyle = GOLD;
-      ctx.fillText(fx.banner.text, 0, 0);
-      ctx.restore();
-    }
+  }
+
+  function banner(j: Juggle, fx: Effects) {
+    if (!fx.banner) return;
+    const small = W < 520;
+    const a = fx.banner.age;
+    const pop = 1 + 0.45 * Math.exp(-a * 7) * Math.cos(a * 18);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1.6 - a) * 3);
+    ctx.translate(W / 2, sy(HAND_Y + apexHeight(flightTime(j.count)) * 0.55));
+    ctx.scale(pop, pop);
+    ctx.font = `700 ${small ? 30 : 44}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = INK;
+    ctx.strokeText(fx.banner.text, 0, 0);
+    ctx.fillStyle = GOLD;
+    ctx.fillText(fx.banner.text, 0, 0);
+    ctx.restore();
   }
 
   return {
@@ -334,6 +340,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       W = Math.max(1, width);
       H = Math.max(1, height);
       dpr = ratio;
+      stretch = Math.min(2.2, Math.max(1, (W / H) * 1.05));
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       scale = 0;
@@ -343,13 +350,14 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     draw(j: Juggle, fx: Effects, dt: number, preview: number, hints: number) {
       const target = targetScale(j.count);
       scale = scale === 0 || opts.calm ? target : scale + (target - scale) * (1 - Math.exp(-dt * 2.4));
+      across = Math.min((W * 0.46) / (CATCH_X + 0.4), Math.max(scale * stretch, (W * 0.13) / CATCH_X));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(bg, 0, 0);
       const shake = fx.shake * 9;
       ctx.setTransform(dpr, 0, 0, dpr, shake ? (Math.random() - 0.5) * shake * dpr : 0, shake ? (Math.random() - 0.5) * shake * dpr : 0);
 
       const k = Math.max(scale, 190);
-      const r = Math.max(BALL_R * scale, 11);
+      const r = Math.max(BALL_R * scale, Math.min(W, H) * 0.017);
       const floor = floorPx();
       const t = j.time;
       const zone = j.zone();
@@ -408,6 +416,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       }
       ctx.globalAlpha = 1;
 
+      banner(j, fx);
       drawHand(0, fx, k, zone[0]);
       drawHand(1, fx, k, zone[1]);
 
@@ -473,7 +482,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       const pulse = 0.75 + 0.25 * Math.sin(fx.clock * 6);
       for (const hand of [0, 1] as Hand[]) {
         const side = hand ? 1 : -1;
-        const x = sx(side * CATCH_X) + side * 0.36 * k;
+        const x = Math.min(W - 34, Math.max(34, sx(side * CATCH_X) + side * 0.36 * k));
         const label = opts.touch ? "tap" : hand ? "→" : "←";
         const hot = ready ? hand === 1 : zone[hand];
         keycap(x, capY, label, ready ? (hand ? pulse : 0.45) : hints * (hot ? 1 : 0.55), hot);
