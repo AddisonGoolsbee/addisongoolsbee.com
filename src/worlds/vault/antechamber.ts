@@ -268,6 +268,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
     ...lampWorld.map((p) => ({ pos: p, color: LAMP_LIGHT, power: 1.25, range: 8 })),
     ...mushrooms.map((m) => ({ pos: [m.x, 0.4, m.z] as V3, color: TEAL_LIGHT, power: 0.9, range: 2.6 })),
     { pos: [0, 9, 0], color: MOONLIGHT, power: 1.1, range: 12 },
+    { pos: [0, SHAFT.hatch - 1, 0], color: MOONLIGHT, power: 1.3, range: 16 },
   ];
 
   floorDisc(b, [1.25, 2.5, 3.8, 5.1, 6.0, ANTE.r + 0.3], 26, FLOOR, 5);

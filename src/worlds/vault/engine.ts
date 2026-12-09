@@ -79,6 +79,7 @@ interface Interactable {
   act(): void;
 }
 
+const FALL_FROM = 19;
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const lookAt = (from: THREE.Vector3Like, to: THREE.Vector3Like) => {
@@ -664,10 +665,10 @@ export function createVault(opts: VaultOptions) {
     goTo(p.x, p.z, Math.PI - deg(angle));
   } else if (!calm) {
     phase = "fall";
-    player.feet = 15;
-    player.vy = -5.5;
-    player.yaw = 0.8;
-    player.pitch = -1.2;
+    player.feet = FALL_FROM;
+    player.vy = -3.2;
+    player.yaw = 0.85;
+    player.pitch = -1.38;
     player.airborne = true;
   }
   hud.phase = phase;
@@ -687,9 +688,9 @@ export function createVault(opts: VaultOptions) {
     player.vy -= 3.4 * dt;
     player.feet += player.vy * dt;
     const h = Math.max(0, player.feet);
-    const k = smooth(1 - h / 13);
-    player.yaw = 0.8 * (1 - k);
-    player.pitch = -1.2 * (1 - smooth(k * 1.15)) + 0.04;
+    const near = smooth(1 - h / 4);
+    player.yaw = 0.25 + 0.6 * Math.min(1, h / FALL_FROM);
+    player.pitch = -1.38 + 0.5 * near + Math.sin(time * 1.7) * 0.03;
     if (player.feet <= 0) {
       player.feet = 0;
       player.airborne = false;
@@ -700,6 +701,9 @@ export function createVault(opts: VaultOptions) {
       burst.ring(player.x, 0, player.z, 0.4, "floor", 1.6);
       shake = 0.05;
       setPhase("walk");
+      player.yaw = 0;
+      player.pitch = 0.03;
+      startTween(walkPose, 1.25);
     }
   };
 

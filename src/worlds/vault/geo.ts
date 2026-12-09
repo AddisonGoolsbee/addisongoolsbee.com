@@ -163,7 +163,7 @@ export class Builder {
   }
 }
 
-export const bakedMaterial = () => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+export const bakedMaterial = () => new THREE.MeshBasicMaterial({ vertexColors: true });
 export const litMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 export function rockLathe(
