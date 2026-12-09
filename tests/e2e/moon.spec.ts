@@ -5,6 +5,9 @@ import type { Page } from "@playwright/test";
 const world = (page: Page) => page.getByTestId("moon-world");
 const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`);
 const num = async (page: Page, key: string) => Number(await stat(page, key));
+const position = async (page: Page) => (await stat(page, "pos"))!.split(" ").map(Number);
+
+type Spot = "rock" | "jug" | "pad" | "landing";
 
 async function openMoon(page: Page, path = "/moon") {
   await page.goto(path);
@@ -16,6 +19,40 @@ async function play(page: Page) {
   await page.keyboard.press("KeyA");
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
   await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
+}
+
+async function standAt(page: Page, spot: Spot) {
+  await page.goto("/");
+  await page.evaluate(async (spot) => {
+    const t = await import("/src/worlds/moon/terrain.ts");
+    const v = await import("/src/worlds/moon/vec.ts");
+    const R = t.RADIUS;
+    const face = (from: number[], to: number[], pitch: number) =>
+      sessionStorage.setItem("moon:here", JSON.stringify([...v.scale(from as never, R), ...v.headingTowards(from as never, to as never), pitch, 0]));
+    if (spot === "rock") {
+      const rock = v.surfacePoint(t.SPAWN, v.rotateAround(t.SPAWN_HEADING, t.SPAWN, -0.35), 4 / R);
+      face(v.surfacePoint(rock, v.headingTowards(rock, t.SPAWN), 2.4 / R), rock, -0.5);
+    } else if (spot === "jug") {
+      const up = v.normalize(t.HENGE);
+      const jug = v.surfacePoint(t.HENGE, v.anyPerpendicular(up), 4.4 / R);
+      face(v.surfacePoint(jug, v.headingTowards(jug, up), -2.2 / R), jug, -0.35);
+    } else if (spot === "pad") {
+      const pad = v.normalize(t.PAD);
+      face(v.surfacePoint(pad, v.headingTowards(pad, t.SPAWN), 0.3 / R), t.SPAWN, 0);
+    } else face(t.SPAWN, v.surfacePoint(t.SPAWN, t.SPAWN_HEADING, 0.1), 0);
+  }, spot);
+  await openMoon(page);
+  await expect(world(page)).toHaveAttribute("data-mode", "play");
+}
+
+async function dragLook(page: Page, dx: number, dy: number) {
+  const box = (await page.getByTestId("moon-canvas").boundingBox())!;
+  const x = box.width / 2;
+  const y = box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(x + 8 + (dx * i) / 12, y + 8 + (dy * i) / 12);
+  await page.mouse.up();
 }
 
 function distinctColors(page: Page) {
@@ -38,6 +75,15 @@ function distinctColors(page: Page) {
   );
 }
 
+const touchStick = (page: Page, type: "pointerdown" | "pointermove" | "pointerup", x: number, y: number) =>
+  page.evaluate(
+    ([type, x, y]) => {
+      const event = new PointerEvent(type as string, { pointerId: 7, pointerType: "touch", clientX: x as number, clientY: y as number, bubbles: true });
+      (type === "pointerdown" ? document.querySelector("[data-testid=moon-world]")! : window).dispatchEvent(event);
+    },
+    [type, x, y],
+  );
+
 test.describe("the moon", () => {
   test.slow();
 
@@ -52,6 +98,7 @@ test.describe("the moon", () => {
       await expect.poll(() => distinctColors(page), { timeout: 15_000 }).toBeGreaterThan(12);
       await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
       await expect.poll(() => distinctColors(page)).toBeGreaterThan(12);
+      await expect(page).toHaveTitle(/moon/i);
     });
   }
 
@@ -73,49 +120,183 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
   });
 
-  test("E plants the flag, and it is still there after a reload", async ({ page }) => {
+  test("the first click only captures the mouse, with no look and no action", async ({ page }) => {
     await play(page);
+    const look = await stat(page, "look");
+    await page.getByTestId("moon-canvas").click({ position: { x: 720, y: 300 } });
+    await page.waitForTimeout(600);
+    expect(await stat(page, "look")).toBe(look);
     await expect(world(page)).toHaveAttribute("data-flag", "held");
+    expect(await num(page, "kicks")).toBe(0);
+  });
+
+  test("after clicking Sound, Space still jumps and M toggles the sound", async ({ page }) => {
+    await play(page);
+    const mute = page.getByTestId("moon-mute");
+    await mute.click();
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Space");
+    await expect.poll(() => num(page, "jumps")).toBe(1);
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("KeyM");
+    await expect(mute).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("E does nothing at the horizon, plants the flag where you look, and the log fills in", async ({ page }) => {
+    await play(page);
+    await expect(page.getByTestId("moon-goal")).toHaveCount(6);
+    await expect(page.locator("[data-testid=moon-goal][data-done='1']")).toHaveCount(0);
+    await expect(page.locator("[data-testid=moon-mark][data-id=hatch]")).toBeVisible();
+    await page.keyboard.press("KeyE");
+    await page.waitForTimeout(400);
+    await expect(world(page)).toHaveAttribute("data-flag", "held");
+    await dragLook(page, 0, 130);
+    await expect(world(page)).toHaveAttribute("data-target", "plant:0");
+    await expect(page.getByTestId("moon-prompt")).toHaveText(/Plant the flag here/);
     await page.keyboard.press("KeyE");
     await expect(world(page)).toHaveAttribute("data-flag", "planted");
+    await expect(page.locator("[data-testid=moon-goal][data-done='1']")).toHaveCount(1);
+    await expect(page.locator("[data-testid=moon-mark][data-id=flag]")).toBeVisible();
     await page.reload();
     await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-flag", "planted");
+    await expect(world(page)).toHaveAttribute("data-found", "flag");
   });
 
-  test("the trapdoor wheel turns, the hatch swings open, and dropping in heads for the vault", async ({ page }) => {
+  test("the prompt names the rock under the dot, and E kicks that rock", async ({ page }) => {
+    await standAt(page, "rock");
+    await expect(world(page)).toHaveAttribute("data-target", "rock:0");
+    await expect(page.getByTestId("moon-prompt")).toHaveText(/Kick the rock/);
+    await page.keyboard.press("KeyE");
+    await expect(world(page)).toHaveAttribute("data-kicks", "1");
+    await expect(world(page)).toHaveAttribute("data-last-kick", "0");
+    await expect(world(page)).toHaveAttribute("data-found", "kick");
+  });
+
+  test("jugs answer only when you face them, and stay lit", async ({ page }) => {
+    await standAt(page, "jug");
+    await expect(world(page)).toHaveAttribute("data-target", "tower:0");
+    await page.keyboard.press("KeyE");
+    await expect(page.locator("[data-testid=moon-goal]", { hasText: "1 of 7" })).toBeVisible();
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(1300);
+    await page.keyboard.up("ArrowRight");
+    await expect(world(page)).not.toHaveAttribute("data-target", /^tower/);
+    await expect(page.getByTestId("moon-prompt").filter({ hasText: /Tap the jug/ })).toHaveCount(0);
+  });
+
+  test("the launch pad needs E, counts down, and can be called off", async ({ page }) => {
+    await standAt(page, "pad");
+    await expect(page.getByTestId("moon-prompt")).toHaveText(/Leave the moon/);
+    await page.keyboard.press("Space");
+    await expect.poll(() => num(page, "jumps")).toBe(1);
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/moon$/);
+    await page.keyboard.press("KeyE");
+    await expect(world(page)).toHaveAttribute("data-armed", /[123]/);
+    await expect(page.getByTestId("moon-prompt")).toHaveText(/Stay on the moon/);
+    await page.keyboard.press("KeyE");
+    await expect(world(page)).toHaveAttribute("data-armed", "");
+    await page.waitForTimeout(3500);
+    await expect(page).toHaveURL(/\/moon$/);
+    await page.keyboard.press("KeyE");
+    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
+  });
+
+  test("? opens the controls and Escape closes them", async ({ page }) => {
+    await play(page);
+    await page.keyboard.press("Shift+Slash");
+    await expect(page.getByTestId("moon-help")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("moon-help")).toHaveCount(0);
+    await page.getByTestId("moon-help-toggle").click();
+    await expect(page.getByTestId("moon-help")).toContainText("Space");
+    await page.getByTestId("moon-help-close").click();
+    await expect(page.getByTestId("moon-help")).toHaveCount(0);
+  });
+
+  test("Back returns you where you were, without the arrival", async ({ page }) => {
+    await play(page);
+    await page.keyboard.down("KeyW");
+    await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(4);
+    await page.keyboard.up("KeyW");
+    await page.waitForTimeout(800);
+    const before = await position(page);
+    await page.getByTestId("moon-home").click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(world(page)).toHaveAttribute("data-mode", "play");
+    const after = await position(page);
+    expect(Math.hypot(...after.map((n, i) => n - before[i]))).toBeLessThan(1.5);
+  });
+
+  test("climbing in reaches the vault, and its ladder brings you back to the hatch", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => sessionStorage.setItem("vault:solved", "1"));
     await openMoon(page, "/moon?from=vault");
-    await expect(world(page)).toHaveAttribute("data-mode", "arrive");
+    await expect(page).toHaveURL(/\/moon$/);
+    await expect(world(page)).toHaveAttribute("data-place", "hatch");
     await expect(world(page)).toHaveAttribute("data-hatch", "closed", { timeout: 20_000 });
     await expect(page.getByTestId("moon-prompt")).toHaveText(/Turn the wheel/);
     await page.keyboard.press("KeyE");
     await expect(world(page)).toHaveAttribute("data-hatch", "spinning");
     await expect(world(page)).toHaveAttribute("data-hatch", "open", { timeout: 20_000 });
     await expect(page.getByTestId("moon-prompt")).toHaveText(/Climb in/);
+    await page.keyboard.press("KeyE");
     await page.keyboard.down("KeyW");
     await expect(page).toHaveURL(/\/vault$/, { timeout: 20_000 });
     await page.keyboard.up("KeyW");
+    const vault = page.getByTestId("vault");
+    await expect(vault).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!window.__vault), { timeout: 20_000 }).toBe(true);
+    await expect(vault).toHaveAttribute("data-phase", "walk", { timeout: 30_000 });
+    await page.evaluate(() => {
+      const spot = window.__vault!.ladderSpot();
+      window.__vault!.teleport(spot.x, spot.z, spot.yaw);
+    });
+    await expect(vault).toHaveAttribute("data-target", "ladder");
+    await page.keyboard.press("KeyE");
+    await expect(page).toHaveURL(/\/moon$/, { timeout: 30_000 });
+    await expect(world(page)).toHaveAttribute("data-place", "hatch", { timeout: 20_000 });
+    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
   });
 
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    test("the thumb stick walks and the jump button jumps", async ({ page }) => {
+    test("the thumb stick walks, the jump button jumps, and the stick shows at rest", async ({ page }) => {
       await openMoon(page);
       await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
+      await expect(page.getByTestId("moon-stick-idle")).toBeVisible();
       await page.getByTestId("moon-jump").tap();
       await expect.poll(() => num(page, "jumps")).toBe(1);
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
-      await page.evaluate(() => {
-        const root = document.querySelector("[data-testid=moon-world]")!;
-        const at = (type: string, x: number, y: number) =>
-          new PointerEvent(type, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true });
-        root.dispatchEvent(at("pointerdown", 80, 700));
-        window.dispatchEvent(at("pointermove", 80, 620));
-      });
+      await touchStick(page, "pointerdown", 80, 700);
+      await touchStick(page, "pointermove", 80, 620);
       await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(1);
-      await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 7, pointerType: "touch", bubbles: true })));
+      await expect(page.getByTestId("moon-act")).toBeVisible();
+      await touchStick(page, "pointerup", 80, 620);
+    });
+
+    test("the action button keeps its target while a thumb is down", async ({ page }) => {
+      await standAt(page, "rock");
+      await expect(page.getByTestId("moon-act")).toHaveText(/Kick the rock/);
+      await touchStick(page, "pointerdown", 80, 700);
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId("moon-act")).toHaveText(/Kick the rock/);
+      await page.getByTestId("moon-act").tap();
+      await expect(world(page)).toHaveAttribute("data-kicks", "1");
+      await touchStick(page, "pointerup", 80, 700);
+    });
+
+    test("the gold button on the launch pad flies home", async ({ page }) => {
+      await standAt(page, "pad");
+      await expect(page.getByTestId("moon-act")).toHaveText(/Leave the moon/);
+      await page.getByTestId("moon-act").tap();
+      await expect(page.getByTestId("moon-act")).toHaveText(/Stay on the moon/);
+      await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
     });
   });
 
