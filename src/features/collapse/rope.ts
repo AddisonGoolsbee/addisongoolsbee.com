@@ -12,6 +12,7 @@ const H = 1 / 120;
 const DAMPING = 0.992;
 const ITERATIONS = 12;
 const BRUSH_RADIUS = 24;
+const BEND = 1.75;
 
 export class Rope {
   readonly n: number;
@@ -213,6 +214,21 @@ export class Rope {
         const dy = y[j] - y[i];
         const d = Math.hypot(dx, dy) || 1e-6;
         const diff = (d - seg) / d / w;
+        x[i] += dx * diff * wi;
+        y[i] += dy * diff * wi;
+        x[j] -= dx * diff * wj;
+        y[j] -= dy * diff * wj;
+      }
+      for (let i = 0; i < n - 1; i++) {
+        const j = i + 2;
+        const wi = this.invMass(i);
+        const wj = this.invMass(j);
+        const w = wi + wj;
+        const dx = x[j] - x[i];
+        const dy = y[j] - y[i];
+        const d = Math.hypot(dx, dy) || 1e-6;
+        if (!w || d >= seg * BEND) continue;
+        const diff = ((d - seg * BEND) / d / w) * 0.25;
         x[i] += dx * diff * wi;
         y[i] += dy * diff * wi;
         x[j] -= dx * diff * wj;
