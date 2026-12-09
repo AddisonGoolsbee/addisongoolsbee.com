@@ -1,3 +1,6 @@
+.bs-wings {
+  overflow: clip !important;
+}
 .bs-turning {
   overflow: visible !important;
   transform-style: preserve-3d;
@@ -60,8 +63,7 @@
 .bs-table,
 .bs-doorwall > *,
 .bs-doorway > *,
-.bs-haze,
-.bs-back-corner {
+.bs-haze {
   backface-visibility: hidden;
 }
 .bs-art {
@@ -1001,22 +1003,31 @@
 .bs-haze {
   pointer-events: none;
   background: radial-gradient(75% 70% at 50% 58%, transparent 38%, rgba(4, 3, 2, 0.72) 100%), linear-gradient(rgba(5, 4, 3, 0.5), transparent 32%);
-  transition: opacity 0.6s;
+  opacity: var(--bs-open);
 }
 .bs-haze.bs-lit {
-  opacity: 0.12;
+  opacity: calc(var(--bs-open) * 0.12);
 }
 
 .bs-back-corner {
-  position: absolute;
-  left: 26px;
+  position: fixed;
+  left: 0;
   bottom: 0;
+  z-index: 1900;
   padding: 0;
   border: 0;
   background: none;
   cursor: grab;
   touch-action: none;
-  transform: translateZ(4px);
+  outline-offset: -4px;
+  border-top-right-radius: 28px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+.bs-back-corner.bs-shown {
+  opacity: 1;
+  pointer-events: auto;
 }
 .bs-back-curl {
   position: absolute;
@@ -1025,6 +1036,12 @@
   width: 24px;
   height: 24px;
   transition: width 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (pointer: coarse) {
+  .bs-back-curl {
+    width: 30px;
+    height: 30px;
+  }
 }
 .bs-back-corner:hover .bs-back-curl,
 .bs-back-corner:focus-visible .bs-back-curl {

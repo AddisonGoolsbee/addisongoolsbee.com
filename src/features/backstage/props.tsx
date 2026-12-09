@@ -285,10 +285,12 @@ export const WorkLight: Component<{ rect: Rect; z: number; lit: boolean }> = (pr
   </div>
 );
 
-export const BackCorner: Component<{ size: number; onGrab: (e: PointerEvent) => void; onBack: () => void }> = (props) => (
+export const BackCorner: Component<{ size: number; shown: boolean; onGrab: (e: PointerEvent) => void; onBack: () => void }> = (props) => (
   <button
     type="button"
     class="bs-control bs-back-corner"
+    classList={{ "bs-shown": props.shown }}
+    tabIndex={props.shown ? 0 : -1}
     data-testid="backstage-back-corner"
     aria-label="Turn the page back around"
     style={{ width: `${props.size}px`, height: `${props.size}px` }}

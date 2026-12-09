@@ -7,7 +7,7 @@ const DRAG_SPAN = 0.75;
 export type Turn = { angle: number; velocity: number; target: number };
 
 export function stepTurn(turn: Turn, dt: number) {
-  let left = Math.min(Math.max(dt, 0), 0.1);
+  let left = Math.min(Math.max(dt, 0), 0.25);
   while (left > 1e-9) {
     const h = Math.min(STEP, left);
     const accel = -STIFFNESS * (turn.angle - turn.target) - DAMPING * turn.velocity;

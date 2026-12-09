@@ -1,7 +1,7 @@
 import { createMemo, For, Match, Show, Switch, type Component } from "solid-js";
 import type { Layer } from "./discover";
 import { area } from "./layers";
-import { BackCorner, Floor, GhostLight, Haze, Ladder, PropTable, RoadCase, StageDoor, WorkLight, type Breakers, type FloorCable, type FloorMark } from "./props";
+import { Floor, GhostLight, Haze, Ladder, PropTable, RoadCase, StageDoor, WorkLight, type Breakers, type FloorCable, type FloorMark } from "./props";
 import { mirror, standing } from "./room";
 import { Batten, CanvasFlat, Curtain, Cutouts, Header, HungProp, SkyRoll } from "./skins";
 import type { Sound } from "./sound";
@@ -14,8 +14,6 @@ type Props = {
   reduced: boolean;
   sound: Sound;
   onBreaker: (key: keyof Breakers) => void;
-  onBack: () => void;
-  onGrab: (e: PointerEvent) => void;
   onDoor: () => void;
 };
 
@@ -140,7 +138,6 @@ const Backstage: Component<Props> = (props) => {
         onBreaker={props.onBreaker}
       />
       <StageDoor rect={p().door.rect} z={p().door.z} u={p().u} reduced={props.reduced} sound={props.sound} onThrough={props.onDoor} />
-      <BackCorner size={p().wide ? 64 : 58} onGrab={props.onGrab} onBack={props.onBack} />
     </div>
   );
 };

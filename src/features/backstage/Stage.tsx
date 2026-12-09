@@ -18,7 +18,7 @@ import {
 } from "./spring";
 import { createSound } from "./sound";
 import Backstage from "./Backstage";
-import type { Breakers } from "./props";
+import { BackCorner, type Breakers } from "./props";
 
 export type Start = { kind: "key" } | { kind: "pointer"; id: number; startX: number; x: number; released: boolean };
 export type StageState = "turning" | "back";
@@ -40,6 +40,8 @@ const Stage: Component<Props> = (props) => {
   const navigate = useNavigate();
   const sound = createSound();
   const hadStyle = sky.getAttribute("style");
+  const wings = sky.parentElement as HTMLElement;
+  const wingsClass = wings.getAttribute("class");
   const [metrics, setMetrics] = createSignal(stageMetrics(window.innerWidth, window.innerHeight));
   const [layers, setLayers] = createSignal<Layer[]>([]);
   const [settledBack, setSettledBack] = createSignal(false);
@@ -49,6 +51,7 @@ const Stage: Component<Props> = (props) => {
   const sheet = document.createElement("style");
   const depthSheet = document.createElement("style");
   let rig: HTMLDivElement | undefined;
+  let hall: HTMLDivElement | undefined;
   let blackout: HTMLDivElement | undefined;
   let drag: { id: number; startX: number; startAngle: number; moved: boolean; corner: boolean } | null = null;
   let raf = 0;
@@ -83,6 +86,8 @@ const Stage: Component<Props> = (props) => {
     rig?.style.setProperty("--bs-open", p.open.toFixed(4));
   };
 
+  const inStage = (el: Element | null) => !!el && (!!rig?.contains(el) || !!hall?.contains(el));
+
   const report = (state: StageState) => {
     setSettledBack(state === "back");
     props.onState(state);
@@ -93,7 +98,7 @@ const Stage: Component<Props> = (props) => {
     turn.velocity = 0;
     if (!facesBack(turn.angle)) {
       const active = document.activeElement as HTMLElement | null;
-      if (active && (rig?.contains(active) || active === props.corner)) {
+      if (active && (inStage(active) || active === props.corner)) {
         if (keyboard) props.corner.focus({ preventScroll: true });
         else active.blur();
       }
@@ -103,7 +108,7 @@ const Stage: Component<Props> = (props) => {
     apply();
     sound.knock();
     report("back");
-    if (keyboard) rig?.querySelector<HTMLElement>("[data-testid=backstage-back-corner]")?.focus({ preventScroll: true });
+    if (keyboard) hall?.querySelector<HTMLElement>("[data-testid=backstage-back-corner]")?.focus({ preventScroll: true });
   };
 
   const frame = (now: number) => {
@@ -158,7 +163,6 @@ const Stage: Component<Props> = (props) => {
     if (!drag.moved && Math.abs(x - drag.startX) < DRAG_SLOP) return;
     if (!drag.moved) {
       drag.moved = true;
-      drag.startX = x;
       drag.startAngle = turn.angle;
       turn.velocity = 0;
       report("turning");
@@ -201,14 +205,14 @@ const Stage: Component<Props> = (props) => {
       return;
     }
     const active = document.activeElement;
-    if (e.key === "Enter" && active instanceof HTMLButtonElement && rig?.contains(active)) {
+    if (e.key === "Enter" && active instanceof HTMLButtonElement && inStage(active)) {
       keyboard = true;
       active.click();
       return;
     }
-    if (e.key !== "Tab" || !settledBack() || !rig) return;
+    if (e.key !== "Tab" || !settledBack() || !rig || !hall) return;
     keyboard = true;
-    const stops = [...rig.querySelectorAll<HTMLElement>("button:not([disabled])")];
+    const stops = [rig, hall].flatMap((el) => [...el.querySelectorAll<HTMLElement>("button:not([disabled])")]);
     if (!stops.length) return;
     const at = stops.indexOf(document.activeElement as HTMLElement);
     const next = at < 0 ? 0 : (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
@@ -247,6 +251,7 @@ const Stage: Component<Props> = (props) => {
   document.head.append(sheet, depthSheet);
   measure();
   sky.classList.add("bs-turning");
+  wings.classList.add("bs-wings");
   apply();
 
   onMount(() => {
@@ -283,6 +288,8 @@ const Stage: Component<Props> = (props) => {
     sky.style.removeProperty("transform");
     sky.style.removeProperty("--bs-s");
     if (hadStyle === null && !sky.getAttribute("style")) sky.removeAttribute("style");
+    if (wingsClass === null) wings.removeAttribute("class");
+    else wings.setAttribute("class", wingsClass);
     sheet.remove();
     depthSheet.remove();
   });
@@ -299,13 +306,23 @@ const Stage: Component<Props> = (props) => {
             sound={sound}
             onBreaker={setBreaker}
             onDoor={() => navigate("/vault")}
-            onBack={toggle}
-            onGrab={(e) => beginDrag(e.pointerId, e.clientX, true)}
           />
         </div>
       </Portal>
-      <Portal mount={document.body} ref={(el) => el.classList.add(OWN, "bs-hall-portal")}>
+      <Portal
+        mount={document.body}
+        ref={(el) => {
+          el.classList.add(OWN, "bs-hall-portal");
+          hall = el;
+        }}
+      >
         <div class="bs-hall" classList={{ "bs-hall-lit": breakers().house }} />
+        <BackCorner
+          size={metrics().width > metrics().height ? 64 : 58}
+          shown={settledBack()}
+          onGrab={(e) => beginDrag(e.pointerId, e.clientX, true)}
+          onBack={toggle}
+        />
         <div ref={blackout} class="bs-blackout" />
       </Portal>
     </>

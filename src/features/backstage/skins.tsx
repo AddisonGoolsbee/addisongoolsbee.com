@@ -216,7 +216,7 @@ export const Batten: Component<{ layer: Layer; m: Metrics; u: number; row: numbe
   const y = () => props.m.height * (0.075 + props.row * 0.045);
   return (
     <div class="bs-skin bs-batten" style={at({ x: -props.m.width * 0.05, y: y(), w: props.m.width * 1.1, h: props.u * 1.2 }, -props.layer.z + 1)}>
-      <span class="bs-tag" style={{ left: `${30 + props.row * 22}%`, "font-size": `${Math.max(9, props.u * 1.4)}px` }}>
+      <span class="bs-tag" style={{ left: `${props.m.width > props.m.height ? 30 + props.row * 22 : 24 + props.row * 36}%`, "font-size": `${Math.max(9, props.u * 1.4)}px` }}>
         {props.layer.label}
       </span>
     </div>
