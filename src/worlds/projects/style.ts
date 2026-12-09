@@ -113,6 +113,12 @@ export const css = `
 }
 .pj-round:hover { background: rgba(232, 237, 255, 0.2); transform: scale(1.08); }
 .pj-round:active { transform: scale(0.9); }
+.pj-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
+[data-testid="project-card"] h2:focus-visible { outline: none; box-shadow: none; }
+[data-testid="project-search"]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .pj-scroll { scrollbar-width: thin; scrollbar-color: rgba(232, 237, 255, 0.2) transparent; }
 .pj-card-scroll { scrollbar-width: thin; scrollbar-color: rgba(26, 33, 56, 0.2) transparent; }
 @media (prefers-reduced-motion: reduce) {

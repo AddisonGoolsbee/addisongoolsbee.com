@@ -108,6 +108,8 @@ export function decode(raw: RawData): Projects {
 
 const yearOf = (t: number) => new Date(t * 1000).getUTCFullYear();
 
+const years = (repo: Repo) => [...new Set(repo.commits.map((c) => String(yearOf(c.time))))];
+
 export function yearsActive(repo: Repo) {
   const a = yearOf(repo.first);
   const b = yearOf(repo.last);
@@ -129,16 +131,23 @@ export function formatDay(t: number) {
 export interface Highlight {
   label: string;
   commit: Commit;
+  quote: boolean;
 }
+
+export const quotable = (subject: string) =>
+  subject.length >= 12 &&
+  !/^(wip\b|merge\b|updates?\b|update\s+\S+$|fix(es|ed)?\b\S*$|finished|first commit|initial commit|init\b|minor\b|small\b|misc\b|cleanup$|test(ing)?$)/i.test(subject) &&
+  !/interrupted by session limit/i.test(subject);
 
 export function highlights(repo: Repo): Highlight[] {
   const { commits } = repo;
   const first = commits[0];
-  const last = commits[commits.length - 1];
-  const biggest = commits.reduce((a, b) => (b.files > a.files ? b : a));
-  const picks: Highlight[] = [{ label: "First", commit: first }];
-  if (biggest !== first && biggest !== last) picks.push({ label: "Biggest", commit: biggest });
-  if (last !== first) picks.push({ label: "Latest", commit: last });
+  const good = commits.filter((c) => quotable(c.subject));
+  const picks: Highlight[] = [{ label: "Started", commit: first, quote: quotable(first.subject) }];
+  const biggest = good.reduce<Commit | null>((a, b) => (!a || b.files > a.files ? b : a), null);
+  const latest = good[good.length - 1];
+  if (biggest && biggest !== first && biggest !== latest) picks.push({ label: "Biggest", commit: biggest, quote: true });
+  if (latest && latest !== first) picks.push({ label: "Latest", commit: latest, quote: true });
   return picks;
 }
 
@@ -168,7 +177,7 @@ export const commitUrl = (repo: Repo, commit: Commit) => `${repo.url}/commit/${c
 export function matches(repo: Repo, query: string) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [repo.name, repo.description, repo.language].some((s) => s.toLowerCase().includes(q));
+  return [repo.name, repo.description, repo.language, yearsActive(repo), ...years(repo)].some((s) => s.toLowerCase().includes(q));
 }
 
 export function substance(repo: Repo) {

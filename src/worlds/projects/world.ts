@@ -1,7 +1,7 @@
 import { createChimes, type Chimes } from "./chimes";
 import { countUpTo, type Projects } from "./data";
 import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
-import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MAX_DIST, MIN_DIST, type Drive } from "./rig";
+import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MIN_DIST, type Drive } from "./rig";
 import { createScene, R, type View } from "./scene";
 import type { Timeline } from "./timeline";
 
@@ -59,6 +59,8 @@ export interface World {
   setMatches(flags: boolean[]): void;
   setPanel(x: number, y: number): void;
   setSound(on: boolean): void;
+  zoomBy(delta: number): void;
+  resetView(): void;
   resize(): void;
   dispose(): void;
 }
@@ -118,7 +120,7 @@ export function createWorld(opts: WorldOptions): World {
   const track = pitchTrack(projects, layout, timeline);
   const anchor = anchors(projects, layout);
   const firstU = projects.repos.map((r) => timeline.toU(r.first));
-  const topRepos = new Set([...projects.repos].sort((a, b) => b.commits.length - a.commits.length).slice(0, 12).map((r) => r.index));
+  const topRepos = new Set([...projects.repos].sort((a, b) => b.commits.length - a.commits.length).slice(0, 24).map((r) => r.index));
   const labelPoints = anchor.map((a) => direction(a.lon, a.top + 0.012).map((x) => x * R * 0.97));
   const nowPoint = direction(lonOf(1) + 0.045, 0).map((x) => x * R * 0.97);
   const centerPoints = anchor.map((a) => direction(a.lon, a.lat).map((x) => x * R * 0.97));
@@ -154,13 +156,15 @@ export function createWorld(opts: WorldOptions): World {
   const pointers = new Map<number, { x: number; y: number }>();
   let gesture: { dragged: boolean; startX: number; startY: number; pinch: number; trail: number[][] } | null = null;
   let hoverPoint: { x: number; y: number } | null = null;
-  let wheelAnchor: { lon: number; lat: number; t: number } | null = null;
+  let wheelAnchor: { point: number[]; x: number; y: number; t: number } | null = null;
+  let lastInput = -Infinity;
   let hoverDirty = false;
 
   const view: View = { x: 0, y: 0, depth: 0, front: false };
 
   const stopCinema = () => {
     follow = false;
+    lastInput = clock;
   };
 
   const pixelAngle = () => scene.vfov() / height;
@@ -178,9 +182,13 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const selectRepo = (repo: number | null) => {
+    const had = selected >= 0;
     selected = repo ?? -1;
     target = null;
-    if (repo === null) return;
+    if (repo === null) {
+      if (had) flyTo(rig, rig.yaw, rig.pitch * 0.6, Math.min(rig.distGoal, 0.05), false);
+      return;
+    }
     stopCinema();
     if (u < lastU[repo] - 1e-6) timeTo(lastU[repo] >= timeline.toU(projects.commits[projects.commits.length - 1].time) ? 1 : lastU[repo]);
     const a = anchor[repo];
@@ -216,6 +224,7 @@ export function createWorld(opts: WorldOptions): World {
 
   const onPointerDown = (e: PointerEvent) => {
     canvas.setPointerCapture(e.pointerId);
+    lastInput = clock;
     const pt = local(e);
     pointers.set(e.pointerId, pt);
     rig.vYaw = rig.vPitch = 0;
@@ -305,19 +314,15 @@ export function createWorld(opts: WorldOptions): World {
     e.preventDefault();
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     const delta = -e.deltaY * scale * (e.ctrlKey ? 0.006 : 0.0011);
-    const before = rig.distGoal;
     zoom(rig, delta);
-    const moved = rig.distGoal - before;
     const now = performance.now();
-    if (!wheelAnchor || now - wheelAnchor.t > 300) {
-      const pt = local(e);
-      wheelAnchor = { ...scene.hitShell(pt.x, pt.y), t: now };
+    const pt = local(e);
+    if (!wheelAnchor || now - wheelAnchor.t > 300 || Math.hypot(pt.x - wheelAnchor.x, pt.y - wheelAnchor.y) > 24) {
+      const hit = scene.hitShell(pt.x, pt.y);
+      wheelAnchor = { point: direction(hit.lon, hit.lat).map((x) => x * R * 0.97), x: pt.x, y: pt.y, t: now };
     }
     wheelAnchor.t = now;
-    if (moved > 0) {
-      const k = moved / (MAX_DIST - before);
-      look(rig, shortestAngle(rig.yaw, wheelAnchor.lon) * k, (wheelAnchor.lat - rig.pitch) * k);
-    }
+    rig.goal = null;
     stopCinema();
   };
 
@@ -335,6 +340,7 @@ export function createWorld(opts: WorldOptions): World {
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return;
     if (KEYS[e.code]) {
       const target = e.target as HTMLElement | null;
+      if (selected >= 0 && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
       if (e.code.startsWith("Arrow") && target && target !== document.body && target !== canvas) return;
       keys.add(e.code);
       stopCinema();
@@ -422,16 +428,31 @@ export function createWorld(opts: WorldOptions): World {
     frontAlpha += ((mode ? 1 : 0) - frontAlpha) * (1 - Math.exp(-dt * 4));
   };
 
+  const lead = () => {
+    if (width >= height) return 0.06;
+    return -0.22 * 2 * Math.atan(Math.tan(scene.vfov() / 2) * (width / height));
+  };
+
+  const holdAnchor = () => {
+    if (!wheelAnchor || performance.now() - wheelAnchor.t > 700) return;
+    const [x, y, z] = wheelAnchor.point;
+    scene.project(x, y, z, view);
+    if (!view.front) return;
+    const k = pixelAngle() * 0.6;
+    look(rig, -(wheelAnchor.x - view.x) * k * grabScale(rig), (wheelAnchor.y - view.y) * k * (1 - rig.dist));
+  };
+
   const cinema = () => {
+    if (mode === "play" && !follow && !calm && selected < 0 && clock - lastInput > 3) follow = true;
     if (!follow || !mode) return;
     if (mode === "intro") {
       const t = Math.min(1, modeClock / INTRO_SECONDS);
       rig.goal = null;
-      rig.yaw = lonOf(p) + 0.06;
+      rig.yaw = lonOf(p) + lead();
       rig.pitch = track(p) * 0.55 + 0.03;
       rig.dist = rig.distGoal = 0.5 * (1 - smoothstep(0.55, 1, t));
     } else {
-      rig.goal = { yaw: rig.yaw + shortestAngle(rig.yaw, lonOf(p) + 0.06), pitch: track(p) * 0.5 };
+      rig.goal = { yaw: rig.yaw + shortestAngle(rig.yaw, lonOf(p) + lead()), pitch: track(p) * 0.5 };
       rig.bounce = false;
     }
   };
@@ -509,7 +530,8 @@ export function createWorld(opts: WorldOptions): World {
       }
       el.style.opacity = shown ? "1" : "0";
     });
-    const order = [selected, hovered, ...bySize.filter((i) => i !== selected && i !== hovered)].filter((i) => i >= 0);
+    const rest = bySize.filter((i) => i !== selected && i !== hovered);
+    const order = [selected, hovered, ...rest.filter((i) => labelState[i].shown), ...rest.filter((i) => !labelState[i].shown)].filter((i) => i >= 0);
     for (const i of order) {
       const el = opts.labels[i];
       const state = labelState[i];
@@ -517,7 +539,7 @@ export function createWorld(opts: WorldOptions): World {
       scene.project(pt[0], pt[1], pt[2], view);
       const region = layout.regions[i];
       const apparent = (region.height * R * pxPerRad) / Math.max(view.depth, 1);
-      const big = topRepos.has(i) || apparent > 30 || i === selected || i === hovered;
+      const big = topRepos.has(i) || apparent > 16 || i === selected || i === hovered;
       const lx = view.x;
       let ly = view.y;
       const depth = view.depth;
@@ -530,7 +552,7 @@ export function createWorld(opts: WorldOptions): World {
       let shown = firstU[i] <= u && onScreen && big && matchesFlags[i];
       if (shown) {
         if (!state.w) [state.w, state.h] = [el.offsetWidth, el.offsetHeight];
-        const scale = Math.min(1.35, Math.max(0.78, 70 / depth));
+        const scale = Math.min(1.15, Math.max(0.8, 70 / depth));
         const w = state.w * scale + 6;
         const h = state.h * scale + 4;
         const box: Box = [lx - w / 2, ly - h, lx + w / 2, ly];
@@ -575,6 +597,7 @@ export function createWorld(opts: WorldOptions): World {
     clock += dt;
     advanceTime(dt);
     cinema();
+    holdAnchor();
     stepRig(rig, drive(), dt);
     panel.x += (panel.tx - panel.x) * (1 - Math.exp(-dt * 9));
     panel.y += (panel.ty - panel.y) * (1 - Math.exp(-dt * 9));
@@ -676,6 +699,15 @@ export function createWorld(opts: WorldOptions): World {
       panel.tx = x;
       panel.ty = y;
       if (calm) panel = { x, y, tx: x, ty: y };
+    },
+    zoomBy(delta) {
+      zoom(rig, delta);
+      rig.goal = null;
+      stopCinema();
+    },
+    resetView() {
+      stopCinema();
+      flyTo(rig, overview.yaw, overview.pitch, overview.dist, !calm);
     },
     resize,
     dispose() {

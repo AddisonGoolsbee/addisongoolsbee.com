@@ -75,16 +75,34 @@ const Projects: Component = () => {
     hintTimer = window.setTimeout(() => setHint(false), 7000);
   };
 
-  const pick = (index: number | null, focusCard: boolean, commit: number | null = null) => {
-    if (index !== null && selected() < 0) returnFocus = document.activeElement as HTMLElement | null;
+  let pushed = false;
+
+  const remember = (index: number | null, commit: number | null) => {
+    const r = index === null ? null : projects.repos[index];
+    if (r?.name === params.project && (r && commit !== null ? r.commits[commit].hash : undefined) === params.commit) return;
+    if (!r && pushed) {
+      pushed = false;
+      history.back();
+      return;
+    }
+    const opening = !!r && !params.project;
+    setParams({ project: r?.name, commit: r && commit !== null ? r.commits[commit].hash : undefined }, { replace: !opening });
+    if (opening) pushed = true;
+  };
+
+  const show = (index: number | null, commit: number | null) => {
     setStar(commit);
     setSelected(index ?? -1);
     setHover(null);
     world?.select(index);
-    const r = index === null ? null : projects.repos[index];
-    setParams({ project: r?.name, commit: r && commit !== null ? r.commits[commit].hash : undefined }, { replace: true });
+  };
+
+  const pick = (index: number | null, focusCard: boolean, commit: number | null = null) => {
+    if (index !== null && selected() < 0) returnFocus = document.activeElement as HTMLElement | null;
+    show(index, commit);
+    remember(index, commit);
     dismissHint();
-    if (index !== null && phone()) setListOpen(false);
+    if (index !== null && (phone() || window.innerWidth < 1200)) setListOpen(false);
     if (index !== null && focusCard) queueMicrotask(() => cardHeading?.focus({ preventScroll: true }));
   };
 
@@ -129,7 +147,10 @@ const Projects: Component = () => {
       },
     });
     if (still) showHint();
-    if (linked) pick(linked.index, false, linkedCommit >= 0 ? linkedCommit : null);
+    if (linked) show(linked.index, linkedCommit >= 0 ? linkedCommit : null);
+    const title = document.title;
+    document.title = "Projects | Addison Goolsbee";
+    onCleanup(() => (document.title = title));
     const onResize = () => {
       setPhone(window.innerWidth < 640);
       world?.resize();
@@ -145,9 +166,19 @@ const Projects: Component = () => {
         if (selected() >= 0) closeCard();
         else if (listOpen()) setListOpen(false);
         else if (intro()) world?.skipIntro();
+        else if (query()) setQuery("");
         return;
       }
       if (field || e.metaKey || e.ctrlKey || e.altKey) return;
+      const free = target === document.body || target === canvas || !!target.closest("[data-testid=project-card]");
+      if (selected() >= 0 && free && (e.key === "ArrowLeft" || e.key === "ArrowRight") && target.getAttribute("role") !== "slider") {
+        e.preventDefault();
+        step(e.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
+      if ((e.key === "r" || e.key === "R") && free) world?.resetView();
+      else if ((e.key === "=" || e.key === "+") && free) world?.zoomBy(0.12);
+      else if (e.key === "-" && free) world?.zoomBy(-0.12);
       if (e.key === "/") {
         e.preventDefault();
         setListOpen(true);
@@ -166,6 +197,21 @@ const Projects: Component = () => {
       window.removeEventListener("keydown", onKey);
     });
   });
+
+  createEffect(
+    on(
+      () => [params.project, params.commit] as const,
+      ([name, hash]) => {
+        if (!world) return;
+        const r = projects.repos.find((x) => x.name === name) ?? null;
+        const commit = r && hash ? r.commits.findIndex((c) => c.hash === hash) : -1;
+        if ((r?.index ?? -1) === selected() && (commit >= 0 ? commit : null) === star()) return;
+        if (!r) pushed = false;
+        show(r?.index ?? null, commit >= 0 ? commit : null);
+      },
+      { defer: true },
+    ),
+  );
 
   onCleanup(() => {
     clearTimeout(hintTimer);
@@ -212,7 +258,7 @@ const Projects: Component = () => {
               {formatDay(c.time)}, {c.files ? plural(c.files, "file") : "no file changes"}
             </span>
             <span class="flex items-center gap-1.5 mt-1.5 text-xs font-bold">
-              <i class="block w-2 h-2 rounded-full" style={{ background: languageColor(c.language || r.language) }} />
+              <i class="block w-2 h-2 rounded-full" style={{ background: languageColor(r.language) }} />
               {r.name}
               <span class="ml-auto pl-3 text-gold/80">{action}</span>
             </span>
@@ -344,6 +390,25 @@ const Projects: Component = () => {
         </div>
         <button
           type="button"
+          data-testid="project-list-toggle"
+          data-blocks
+          aria-expanded={listOpen()}
+          aria-label="All projects"
+          data-tip={listOpen() ? "Hide the list" : "Search and browse every project"}
+          data-kbd="/"
+          class={`press pointer-events-auto shrink-0 flex items-center sm:ml-2 gap-1.5 rounded-full px-3 sm:pl-3.5 sm:pr-4 py-2 font-display font-medium ${
+            listOpen() ? "bg-gold text-ink" : "pj-glass text-starlight"
+          }`}
+          onClick={() => setListOpen(!listOpen())}
+        >
+          <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true">
+            <path d="M4 5.5h12M4 10h12M4 14.5h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+          <span class="sm:hidden">List</span>
+          <span class="hidden sm:inline">All projects</span>
+        </button>
+        <button
+          type="button"
           data-testid="legend-toggle"
           data-blocks
           aria-expanded={legend()}
@@ -359,25 +424,6 @@ const Projects: Component = () => {
           </svg>
           <span class="max-sm:hidden">Key</span>
           <span class="sm:hidden w-4 text-center font-bold" aria-hidden="true">?</span>
-        </button>
-        <button
-          type="button"
-          data-testid="project-list-toggle"
-          data-blocks
-          aria-expanded={listOpen()}
-          aria-label="All projects"
-          data-tip={listOpen() ? "Hide the list" : "Search and browse every project"}
-          data-kbd="/"
-          class={`press pointer-events-auto shrink-0 flex items-center gap-1.5 rounded-full px-3 sm:pl-3.5 sm:pr-4 py-2 font-display font-medium ${
-            listOpen() ? "bg-gold text-ink" : "pj-glass text-starlight"
-          }`}
-          onClick={() => setListOpen(!listOpen())}
-        >
-          <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true">
-            <path d="M4 5.5h12M4 10h12M4 14.5h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-          </svg>
-          <span class="sm:hidden">List</span>
-          <span class="hidden sm:inline">All projects</span>
         </button>
       </header>
 
@@ -403,11 +449,33 @@ const Projects: Component = () => {
             phone={phone()}
             onClose={closeCard}
             onStep={step}
+            onStar={(c) => {
+              setStar(c);
+              remember(r.index, c);
+            }}
             stepLabel={stepLabel()}
             ref={(el) => (cardHeading = el)}
             frame={(el) => (cardEl = el)}
           />
         )}
+      </Show>
+
+      <Show when={!listOpen() && query().trim()}>
+        <div data-blocks data-testid="filter-chip" class="pj-rise absolute z-20 left-3 sm:left-5 top-[72px] sm:top-[84px] flex items-center gap-1 rounded-full pj-glass pl-3.5 pr-1 py-1 text-sm font-semibold text-starlight">
+          <span class="truncate max-w-[60vw]">
+            Showing {filtered().length} {filtered().length === 1 ? "match" : "matches"} for “{query().trim()}”
+          </span>
+          <button
+            type="button"
+            aria-label="Clear the search"
+            data-tip="Show every project again"
+            data-kbd="Esc"
+            class="w-7 h-7 rounded-full grid place-items-center hover:bg-white/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90"
+            onClick={() => setQuery("")}
+          >
+            <svg viewBox="0 0 20 20" class="w-3.5 h-3.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+          </button>
+        </div>
       </Show>
 
       <Show when={playing() && !repo() && u() < 1}>
@@ -440,16 +508,17 @@ const Projects: Component = () => {
         }`}
       >
         <Show when={intro()}>
-          <div class="absolute -top-12 right-1 pj-in">
+          <div class="absolute -top-14 right-1 pj-in">
             <button
               type="button"
               data-testid="skip-intro"
+              data-blocks
               data-tip="Skip to the whole sky"
               data-kbd="Esc"
-              class="press pj-glass rounded-full px-4 py-1.5 font-display font-medium text-starlight text-sm"
+              class="press press-gold rounded-full px-5 py-2 font-display font-medium text-ink"
               onClick={() => world?.skipIntro()}
             >
-              Skip
+              Skip intro
             </button>
           </div>
         </Show>
@@ -460,6 +529,9 @@ const Projects: Component = () => {
           playing={playing()}
           sound={sound()}
           onSeek={(v) => world?.seek(v)}
+          onZoom={(d) => world?.zoomBy(d)}
+          onReset={() => world?.resetView()}
+          phone={phone()}
           onToggle={() => world?.togglePlay()}
           onSound={() => {
             setSound(!sound());

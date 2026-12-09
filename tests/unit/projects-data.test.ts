@@ -12,6 +12,7 @@ import {
   listOrder,
   matches,
   pictureUrl,
+  quotable,
   yearsActive,
   type RawData,
   type RawRepo,
@@ -85,13 +86,31 @@ describe("decode", () => {
     expect(new Date(data.generated * 1000).toISOString()).toBe("2026-12-09T23:59:59.000Z");
   });
 
-  it("picks first, biggest and latest commits without repeats", () => {
-    expect(highlights(data.repos[0]).map((h) => [h.label, h.commit.subject])).toEqual([
-      ["First", "Start"],
-      ["Biggest", "Huge refactor"],
-      ["Latest", "Tidy"],
+  it("picks milestones without quoting throwaway commit messages", () => {
+    const r = decode({
+      ...raw,
+      repos: [
+        repo({
+          dt: [0, DAY, DAY, DAY, DAY],
+          files: [3, 900, 40, 2, 1],
+          lang: [0, 0, 0, 0, 0],
+          subjects: ["first commit", "WIP: interrupted by session limit", "Add the packet dissector", "Render the sky shell", "Updates"],
+          hashes: ["aaaaaaa", "bbbbbbb", "ccccccc", "ddddddd", "eeeeeee"],
+        }),
+      ],
+    }).repos[0];
+    expect(highlights(r).map((h) => [h.label, h.commit.subject, h.quote])).toEqual([
+      ["Started", "first commit", false],
+      ["Biggest", "Add the packet dissector", true],
+      ["Latest", "Render the sky shell", true],
     ]);
-    expect(highlights(data.repos[1]).map((h) => h.label)).toEqual(["First", "Latest"]);
+    expect(quotable("Merge branch 'feat/le-fields'")).toBe(false);
+    expect(quotable("Improve website as food")).toBe(true);
+  });
+
+  it("finds projects by any year they were worked on", () => {
+    expect(matches(data.repos[1], "2022")).toBe(true);
+    expect(matches(data.repos[1], "2024")).toBe(false);
   });
 
   it("bins activity across the active span", () => {

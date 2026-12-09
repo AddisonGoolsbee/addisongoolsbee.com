@@ -14,7 +14,11 @@ const Scrubber: Component<{
   onSeek: (u: number) => void;
   onToggle: () => void;
   onSound: () => void;
+  onZoom: (delta: number) => void;
+  onReset: () => void;
+  phone: boolean;
 }> = (props) => {
+  const small = "w-7 h-7 rounded-full grid place-items-center text-starlight/70 hover:text-starlight hover:bg-white/10 transition-transform duration-300 ease-spring hover:scale-110 active:scale-90";
   let track!: HTMLDivElement;
   const [trackWidth, setTrackWidth] = createSignal(600);
   const [peek, setPeek] = createSignal<number | null>(null);
@@ -71,14 +75,14 @@ const Scrubber: Component<{
   };
 
   return (
-    <div data-testid="scrubber" class="pj-glass rounded-[1.6rem] flex items-center gap-3 sm:gap-4 pl-2.5 pr-4 sm:pr-6 py-2.5 w-full">
+    <div data-testid="scrubber" class="pj-glass rounded-[1.6rem] flex items-center gap-3 sm:gap-4 pl-2.5 pr-4 sm:pr-5 py-2.5 [@media(max-height:500px)]:py-1.5 w-full">
       <button
         type="button"
         data-testid="play"
         aria-label={props.playing ? "Pause history" : "Replay history"}
         data-tip={props.playing ? "Pause the replay" : "Replay every commit since 2019"}
         data-kbd="Space"
-        class="press press-gold shrink-0 w-12 h-12 rounded-full grid place-items-center text-ink"
+        class="press press-gold shrink-0 w-12 h-12 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 rounded-full grid place-items-center text-ink"
         onClick={() => props.onToggle()}
       >
         <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true">
@@ -91,7 +95,7 @@ const Scrubber: Component<{
       </button>
       <div class="flex-1 min-w-0">
         <div class="flex items-baseline gap-2 font-display text-starlight leading-none mb-1.5">
-          <span data-testid="scrubber-date" class="text-lg font-medium">{label()}</span>
+          <span data-testid="scrubber-date" class="text-lg font-medium sm:min-w-[9.5rem]">{label()}</span>
           <button
             type="button"
             data-testid="sound"
@@ -113,8 +117,23 @@ const Scrubber: Component<{
             </svg>
           </button>
           <span class="flex-1" />
-          <span class="text-xs font-semibold text-starlight/60">
+          <span class="text-xs font-semibold text-starlight/60 max-[379px]:hidden">
             <span data-testid="scrubber-count">{count().toLocaleString("en-US")}</span> commits
+          </span>
+          <span class="self-center flex items-center -my-1 ml-1">
+            <Show when={!props.phone}>
+              <button type="button" aria-label="Zoom out" data-tip="Zoom out" data-kbd="-" class={small} onClick={() => props.onZoom(-0.15)}>
+                <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M5 10h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+              </button>
+              <button type="button" aria-label="Zoom in" data-tip="Zoom in" data-kbd="+" class={small} onClick={() => props.onZoom(0.15)}>
+                <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M5 10h10M10 5v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+              </button>
+            </Show>
+            <button type="button" data-testid="reset-view" aria-label="Show the whole sky" data-tip="Show the whole sky" data-kbd="R" class={small} onClick={() => props.onReset()}>
+              <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true">
+                <path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
           </span>
         </div>
         <div
@@ -126,7 +145,7 @@ const Scrubber: Component<{
           aria-valuemax={100}
           aria-valuenow={Math.round(props.u * 100)}
           aria-valuetext={label()}
-          class="relative h-10 cursor-pointer touch-none rounded-lg"
+          class="relative h-10 [@media(max-height:500px)]:h-6 cursor-pointer touch-none rounded-lg"
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             seekAt(e.clientX);

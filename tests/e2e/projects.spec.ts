@@ -450,3 +450,38 @@ test("on a phone a tap previews and a second tap opens, and the covered controls
   await expect(card(page)).toHaveAttribute("data-repo", name);
   await context.close();
 });
+
+test("never leaves a hidden filter or a lost camera behind", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  const home = await pose(page);
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-search").fill("poke");
+  await page.getByRole("button", { name: "Close project list" }).click();
+  await expect(page.getByTestId("filter-chip")).toContainText("Showing 1 match for “poke”");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("filter-chip")).toHaveCount(0);
+  await page.mouse.move(720, 450);
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -400);
+  await settle(page);
+  expect((await pose(page)).dist).toBeLessThanOrEqual(0.67);
+  await page.getByTestId("reset-view").click();
+  await expect.poll(async () => Math.abs((await pose(page)).dist - home.dist)).toBeLessThan(0.05);
+});
+
+test("arrow keys step projects and Back closes the card it opened", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-item-wiry").click();
+  await expect(page).toHaveURL(/\?project=wiry$/);
+  await expect(card(page).getByRole("heading", { name: "wiry" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(card(page)).not.toHaveAttribute("data-repo", "wiry");
+  await page.keyboard.press("ArrowLeft");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await page.goBack();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/projects$/);
+});
