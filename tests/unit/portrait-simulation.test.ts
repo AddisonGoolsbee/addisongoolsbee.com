@@ -169,6 +169,22 @@ describe("PortraitSim", () => {
     expect(sim.y[onLedge[0]]).toBeCloseTo(y - 50);
   });
 
+  it("drops resting pieces to the floor when the ledge goes away in calm mode", () => {
+    const sim = setup({ loose: 100 });
+    sim.calm = true;
+    sim.setLedge({ y: 300, x0: 500, x1: 900 });
+    sim.assemble(grid(4), { launch: true, instant: true });
+    sim.launchLoose(grid(4), true);
+    const onLedge = Array.from({ length: 100 }, (_, k) => sim.looseStart + k).filter((i) => sim.ledgeOf[i] === 1);
+    expect(onLedge.length).toBeGreaterThan(0);
+    sim.setLedge(null);
+    for (const i of onLedge) {
+      expect(sim.mode[i]).toBe(REST);
+      expect(sim.ledgeOf[i]).toBe(0);
+      expect(sim.y[i]).toBeGreaterThan(800 - 40);
+    }
+  });
+
   it("release fades the portrait away", () => {
     const sim = setup();
     sim.assemble(grid(6), { launch: true, instant: true });

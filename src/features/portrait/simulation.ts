@@ -185,7 +185,9 @@ export class PortraitSim {
       return true;
     }
     for (let i = this.looseStart; i < this.capacity; i++) {
-      if (this.mode[i] === REST && this.ledgeOf[i] === 1) this.knock(i, (this.rand() - 0.5) * 60, -40 * this.rand());
+      if (this.mode[i] !== REST || this.ledgeOf[i] !== 1) continue;
+      if (this.calm) this.settle(i, 0);
+      else this.knock(i, (this.rand() - 0.5) * 60, -40 * this.rand());
     }
     this.piles[1] = l ? new Float32Array(Math.ceil((l.x1 - l.x0) / BIN) + 1) : new Float32Array(0);
     return true;
