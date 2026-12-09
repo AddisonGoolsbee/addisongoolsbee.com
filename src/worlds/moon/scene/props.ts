@@ -231,9 +231,9 @@ export function buildHatch() {
 
   const random = mulberry32(0x4a7c);
   const mounds: [number, number][] = [
-    [2.3, 1.3],
-    [3.4, 1.0],
-    [4.3, 1.2],
+    [1.75, 1.1],
+    [2.25, 0.8],
+    [4.55, 1.0],
   ];
   for (const [angle, size] of mounds) {
     const mound = new THREE.Mesh(rockGeometry(Math.floor(random() * 1e6), size, 1, shade(mix("moon", "moonlit", 0.1), 0.97), 0.2), toon({ vertexColors: true }));

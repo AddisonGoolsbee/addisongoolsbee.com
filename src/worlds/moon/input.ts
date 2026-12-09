@@ -49,6 +49,7 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.code === "Enter" || e.code === "Space") && (e.target as Element).closest?.("a, button")) return;
     events.gesture();
     if (CAPTURED.has(e.code)) e.preventDefault();
     if (e.repeat) return;
