@@ -58,6 +58,7 @@ export class PortraitSim {
   portraitActive = 0;
   hideOddLoose = false;
   calm = false;
+  fleeting = false;
   t = 0;
   rect: Rect = { x: 0, y: 0, w: 0, h: 0 };
   viewW = 0;
@@ -88,6 +89,7 @@ export class PortraitSim {
   private piles: Float32Array[] = [new Float32Array(0), new Float32Array(0)];
   private rand: () => number;
   private n = 1;
+  private nextLoose = 0;
 
   constructor(opts: SimOptions) {
     this.portraitCap = opts.portraitCap;
@@ -447,24 +449,7 @@ export class PortraitSim {
     const blurb = this.ledges[1];
     for (let k = 0; k < this.looseCount; k++) {
       const i = this.looseStart + k;
-      const sz = 6 + 7 * r();
-      const corners = r() < 0.55 ? 3 : 4;
-      const base = r() * TAU;
-      const pts: number[] = [];
-      for (let c = 0; c < 4; c++) {
-        const cc = Math.min(c, corners - 1);
-        const a = base + (cc * TAU) / corners + (r() - 0.5) * 0.7;
-        const rad = sz * (0.7 + 0.45 * r());
-        pts.push(Math.cos(a) * rad, Math.sin(a) * rad);
-      }
-      if (corners === 3) {
-        pts[6] = pts[4];
-        pts[7] = pts[5];
-      }
-      const col = PALETTE[Math.floor(r() * PALETTE.length)];
-      this.writeStatic(i, pts, 0, col[0], col[1], col[2]);
-      this.size[i] = sz;
-      this.scale[i] = 1;
+      this.cut(i);
       const onBlurb = r() < 0.35 && blurb !== null;
       const tx = onBlurb ? blurb.x0 + r() * (blurb.x1 - blurb.x0) : r() * this.viewW;
       if (instant) {
@@ -479,6 +464,47 @@ export class PortraitSim {
       this.mode[i] = WAIT;
       this.callAt[i] = Infinity;
     }
+  }
+
+  burst(x: number, y: number, count: number, spread: number) {
+    const r = this.rand;
+    for (let k = 0; k < count; k++) {
+      const i = this.looseStart + (this.nextLoose++ % this.looseCount);
+      this.unpile(i);
+      this.cut(i);
+      const a = -Math.PI / 2 + (r() - 0.5) * spread;
+      const sp = (420 + 420 * r()) * Math.sqrt(this.n);
+      this.x[i] = x;
+      this.y[i] = y;
+      this.kick(i, Math.cos(a) * sp, Math.sin(a) * sp);
+      this.ang[i] = r() * TAU;
+      this.flip[i] = r() * TAU;
+      this.lift[i] = 1;
+      this.mode[i] = FALL;
+      this.t0[i] = this.t + 2.6 + 0.8 * r();
+    }
+  }
+
+  private cut(i: number) {
+    const r = this.rand;
+    const sz = 6 + 7 * r();
+    const corners = r() < 0.55 ? 3 : 4;
+    const base = r() * TAU;
+    const pts: number[] = [];
+    for (let c = 0; c < 4; c++) {
+      const cc = Math.min(c, corners - 1);
+      const a = base + (cc * TAU) / corners + (r() - 0.5) * 0.7;
+      const rad = sz * (0.7 + 0.45 * r());
+      pts.push(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    if (corners === 3) {
+      pts[6] = pts[4];
+      pts[7] = pts[5];
+    }
+    const col = PALETTE[Math.floor(r() * PALETTE.length)];
+    this.writeStatic(i, pts, 0, col[0], col[1], col[2]);
+    this.size[i] = sz;
+    this.scale[i] = 1;
   }
 
   private freezeReturn(i: number) {
@@ -613,6 +639,11 @@ export class PortraitSim {
         if (this.scale[i] <= 0) {
           this.scale[i] = 0;
           this.mode[i] = IDLE;
+        }
+      } else if (m === FALL && this.fleeting) {
+        if (t >= this.t0[i] || this.y[i] > this.viewH + 40) {
+          this.mode[i] = FADE;
+          this.t0[i] = t;
         }
       } else if (m === FALL) {
         const l = this.landing(i, prevY);

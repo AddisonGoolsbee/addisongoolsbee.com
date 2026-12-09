@@ -19,7 +19,7 @@ test("shows the global count and increments it with confetti and a clap", async 
   await button.click();
   await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
   expect(calls).toEqual(["GET /get/highfive", "POST /hit/highfive"]);
-  expect(await page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
   expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
 });
 
@@ -59,7 +59,7 @@ test("still celebrates without a count when the counter cannot be reached", asyn
   const refused = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to increment count"));
   await page.getByRole("button", { name: "High five" }).click();
   await refused;
-  expect(await page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
   expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
   await expect(page.getByText(/high fives/)).toHaveCount(0);
 });
@@ -89,6 +89,47 @@ test("counts presses locally, so ten high fives unlock the particle portrait whi
   await expect(portrait).toHaveAttribute("data-portrait", "plain");
   await button.click();
   await expect(portrait).toHaveAttribute("data-portrait", "particles");
+});
+
+test("a high five bursts the portrait's low-poly confetti from the button and lets it all fall away", async ({ page }) => {
+  test.slow();
+  await openHome(page);
+  await waitForEntrance(page);
+  const button = page.getByRole("button", { name: "High five" });
+  const confetti = page.getByTestId("high-five-confetti");
+  const plainCanvases = () => page.evaluate(() => document.querySelectorAll("canvas:not([data-testid])").length);
+  const before = await plainCanvases();
+  const b = (await button.boundingBox())!;
+  const above = { x: b.x - 220, y: Math.max(0, b.y - 260), width: b.width + 440, height: 260 };
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await button.click();
+  await expect(confetti).toHaveAttribute("data-pieces", "40");
+  await page.clock.runFor(250);
+  const drawn = await page.screenshot({ clip: above, animations: "disabled" });
+  await confetti.evaluate((el) => (el.style.visibility = "hidden"));
+  const bare = await page.screenshot({ clip: above, animations: "disabled" });
+  await confetti.evaluate((el) => (el.style.visibility = ""));
+  expect(drawn.equals(bare)).toBe(false);
+  await button.click();
+  await expect(confetti).toHaveAttribute("data-pieces", "80");
+  expect(await page.locator("[data-testid=high-five-confetti]").count()).toBe(1);
+  expect(await plainCanvases()).toBe(before);
+  await page.clock.runFor(5_000);
+  await expect(confetti).toHaveAttribute("data-pieces", "0");
+});
+
+test.describe("with reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("a high five counts and claps without confetti", async ({ page }) => {
+    await openHome(page);
+    await page.getByRole("button", { name: "High five" }).click();
+    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+    expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId("high-five-confetti")).toHaveCount(0);
+  });
 });
 
 test("the sound files are served", async ({ request }) => {
