@@ -819,7 +819,7 @@ export function createVault(opts: VaultOptions) {
         archive.moonlight.visible = true;
         audio.play("hatch");
       }
-      if (u >= 1 && climb > 3.9) leaveThrough("/moon", null, "#e8edff", new THREE.Vector3(0, 1, 0));
+      if (u >= 1 && climb > 3.9) leaveThrough("/moon?from=vault", null, "#e8edff", new THREE.Vector3(0, 1, 0));
     }
     if (hatchOpen > 0) {
       hatchV += ((1 - hatchOpen) * 60 - hatchV * 6) * dt;

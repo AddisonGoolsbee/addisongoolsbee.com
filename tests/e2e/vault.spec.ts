@@ -172,7 +172,7 @@ test.describe("vault", () => {
     });
     await expect(vault(page)).toHaveAttribute("data-target", "ladder");
     await page.keyboard.press("KeyE");
-    await expect(page).toHaveURL(/\/moon$/, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/moon\?from=vault$/, { timeout: 30_000 });
   });
 
   test("home leaves nothing running", async ({ page }) => {
