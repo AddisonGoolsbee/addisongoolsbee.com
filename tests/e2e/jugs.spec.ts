@@ -109,13 +109,24 @@ test("pauses while the tab is hidden", async ({ page }) => {
 });
 
 test("leaving stops the game and returns home", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __jugsFrames: number };
+    w.__jugsFrames = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => {
+      if (new Error().stack?.includes("/src/worlds/arcade/games/jugs/")) w.__jugsFrames++;
+      return raf(cb);
+    };
+  });
+  const gameFrames = () => page.evaluate(() => (window as unknown as { __jugsFrames: number }).__jugsFrames);
   await open(page);
   await dropAt(page, 0);
+  expect(await gameFrames()).toBeGreaterThan(0);
   await page.getByTestId("arcade-exit").click();
   await expect(jugs(page)).toHaveCount(0);
-  const after = await frames(page);
+  const after = await gameFrames();
   await page.waitForTimeout(500);
-  expect(await frames(page)).toBe(after);
+  expect(await gameFrames()).toBe(after);
   await page.getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/$/);
 });
