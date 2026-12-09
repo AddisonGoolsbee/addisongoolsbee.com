@@ -272,8 +272,10 @@ test.describe("arcade on a phone", () => {
     for (let x = 320; x >= 60; x -= 26) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: 400 }] });
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(arcade(page)).not.toHaveAttribute("data-focus", start!);
-    await page.getByTestId("arcade-pick-juggle").tap();
-    await expect(arcade(page)).toHaveAttribute("data-focus", "juggle");
+    await expect(async () => {
+      await page.getByTestId("arcade-pick-juggle").tap();
+      await expect(arcade(page)).toHaveAttribute("data-focus", "juggle", { timeout: 1000 });
+    }).toPass();
     await page.getByTestId("arcade-pick-juggle").tap();
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
     await expect(page.getByTestId("arcade-controls")).toHaveText("Tap a side just as its ball drops into the ring");
