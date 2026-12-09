@@ -123,7 +123,7 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       ref={canvas}
       data-testid="moon"
       aria-hidden="true"
-      class="absolute pointer-events-none z-[-20] motion-safe:animate-pop-in"
+      class="absolute pointer-events-none z-[-20] animate-pop-in"
     />
   );
 };

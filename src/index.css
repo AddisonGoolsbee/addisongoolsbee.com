@@ -239,6 +239,12 @@ body {
   border-radius: 999px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in {
+    animation: none;
+  }
+}
+
 .shrink-animation {
   animation: shrink 0.5s cubic-bezier(0.36, 0, 0.66, -0.56) forwards;
 }

@@ -247,7 +247,7 @@ const Blurb: Component<Props> = (props) => {
     >
       <div
         data-testid="blurb"
-        class="blurb-container w-full flex flex-col overflow-hidden rounded-2xl chunky shadow-slab motion-safe:animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
+        class="blurb-container w-full flex flex-col overflow-hidden rounded-2xl chunky shadow-slab animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
         <div
           ref={(el) => (scrollableContainerRef = el!)}
           class="paper text-ink text-sm sm:text-base leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
