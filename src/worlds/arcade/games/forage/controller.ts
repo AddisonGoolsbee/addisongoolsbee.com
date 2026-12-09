@@ -313,12 +313,17 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     return d ? [x / d, z / d] : null;
   };
 
+  let tabbing = false;
+  const chosen = (e: KeyboardEvent) => tabbing && e.target instanceof HTMLButtonElement;
+  const onPointerAnywhere = () => (tabbing = false);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
-    const onButton = e.target instanceof HTMLButtonElement && (key === "enter" || key === " ");
-    if (onButton) return;
-    if (MOVE[key] || key === " ") e.preventDefault();
+    if (key === "escape" && (ui.phase === "inspect" || ui.confirmHome || ui.guideOpen)) e.stopPropagation();
+    if (key === "tab") tabbing = true;
+    const activates = key === "enter" || key === " ";
+    if (activates && chosen(e)) return;
+    if (MOVE[key] || activates) e.preventDefault();
     if (MOVE[key]) {
       held.add(key);
       if (ui.phase === "play") {
@@ -361,11 +366,16 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
         return;
     }
   };
-  const onKeyUp = (e: KeyboardEvent) => held.delete(e.key.toLowerCase());
+  const onKeyUp = (e: KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    held.delete(key);
+    if (key === " " && !chosen(e)) e.preventDefault();
+  };
   const onBlur = () => held.clear();
-  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
+  window.addEventListener("pointerdown", onPointerAnywhere, true);
 
   function updateDark() {
     const t = run.t;
@@ -529,9 +539,10 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     rootObserver.disconnect();
     stageObserver.disconnect();
     document.removeEventListener("visibilitychange", onVisibility);
-    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("blur", onBlur);
+    window.removeEventListener("pointerdown", onPointerAnywhere, true);
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
