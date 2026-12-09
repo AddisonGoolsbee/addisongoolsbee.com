@@ -3,6 +3,7 @@ import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
 import { buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
 import { createRoomSound } from "./sfx";
 import { settled, stepSpring, type Spring } from "./spring";
+import { EDGE_PITCH_SPEED, EDGE_YAW_SPEED, LOOK_GAIN, clampPitch, clampYaw, edgePush } from "./look";
 import { RADIUS, flickStation, nearestStation, rubberBand, stationAngle, type Station } from "./stations";
 import { dotTexture, glowTexture } from "./textures";
 
@@ -12,9 +13,11 @@ export interface RoomOptions {
   focus: number;
   inside: boolean;
   calm: boolean;
-  scores: Record<string, number>;
+  intro: boolean;
+  scores: Record<string, number | null>;
   onFocus(i: number): void;
   onActivate(i: number): void;
+  onHover(i: number, x: number, y: number): void;
 }
 
 export type Room = ReturnType<typeof createRoom>;
@@ -119,7 +122,9 @@ export function createRoom(o: RoomOptions) {
   const scores = { ...o.scores };
   const paintScores = () =>
     board?.setScores(
-      o.stations.flatMap((s) => (s.kind === "game" ? [{ title: s.game.meta.title, accent: s.game.meta.accent, best: scores[s.game.meta.id] ?? 0 }] : [])),
+      o.stations.flatMap((s) =>
+        s.kind === "game" ? [{ title: s.game.meta.title, accent: s.game.meta.accent, unit: s.game.meta.unit, best: scores[s.game.meta.id] }] : [],
+      ),
     );
   paintScores();
 
@@ -130,7 +135,7 @@ export function createRoom(o: RoomOptions) {
   let dollyMode: "rest" | "in" | "held" | "out" = o.inside ? "held" : "rest";
   let enterProgress = o.inside ? 1 : 0;
   let resolveEnter: (() => void) | null = null;
-  let intro = o.calm || o.inside ? 1 : 0;
+  let intro = o.calm || o.inside || !o.intro ? 1 : 0;
   let introSpeed = 1;
   let time = 0;
   let paused = false;
@@ -142,7 +147,10 @@ export function createRoom(o: RoomOptions) {
   const coinFrom = new THREE.Vector3();
   const coinTo = new THREE.Vector3();
   let hovered = -1;
-  const lean = { x: 0, y: 0, tx: 0, ty: 0 };
+  const aim = { yaw: yaw.x, pitch: 0 };
+  const pitch: Spring = { x: 0, v: 0 };
+  const cursor = { inside: false, x: 0, y: 0 };
+  let hoverDue = false;
 
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -161,7 +169,7 @@ export function createRoom(o: RoomOptions) {
     const dz = -Math.cos(a);
     const bob = o.calm ? 0 : Math.sin(time * 0.8) * 0.012;
     basePos.set(-dx * 0.5, EYE + bob, -dz * 0.5);
-    baseLook.set(dx * RADIUS, 1.32 - lean.y * 0.2, dz * RADIUS);
+    baseLook.set(dx * RADIUS, 1.32 + Math.tan(pitch.x) * RADIUS, dz * RADIUS);
   }
 
   function goalPose(i: number) {
@@ -182,6 +190,20 @@ export function createRoom(o: RoomOptions) {
     }
   }
 
+  function turn(dYaw: number, dPitch: number) {
+    aim.yaw = clampYaw(aim.yaw + dYaw, n);
+    aim.pitch = clampPitch(aim.pitch + dPitch);
+    introSpeed = 4;
+    const near = nearestStation(aim.yaw, n);
+    if (near !== target) setTarget(near);
+  }
+
+  function select(i: number) {
+    const next = Math.min(n - 1, Math.max(0, i));
+    aim.yaw = stationAngle(next, n);
+    setTarget(next);
+  }
+
   function setTarget(i: number) {
     const next = Math.min(n - 1, Math.max(0, i));
     if (next === target) return;
@@ -194,9 +216,20 @@ export function createRoom(o: RoomOptions) {
   function update(dt: number) {
     time += dt;
     if (intro < 1) intro = Math.min(1, intro + (dt / INTRO_SECONDS) * introSpeed);
-    if (!drag) stepSpring(yaw, stationAngle(target, n), 70, 10.5, dt);
-    lean.x += (lean.tx - lean.x) * (1 - Math.exp(-dt * 3));
-    lean.y += (lean.ty - lean.y) * (1 - Math.exp(-dt * 3));
+    if (cursor.inside && !o.calm && dollyMode === "rest" && dt > 0) {
+      const push = edgePush(cursor.x, window.innerWidth);
+      const lift = edgePush(cursor.y, window.innerHeight);
+      if (push) turn(push * Math.abs(push) * EDGE_YAW_SPEED * dt, 0);
+      if (lift) turn(0, -lift * Math.abs(lift) * EDGE_PITCH_SPEED * dt);
+      if (push || lift || Math.abs(yaw.v) > 0.02) hoverDue = true;
+    }
+    if (o.calm) {
+      yaw.x = aim.yaw;
+      pitch.x = aim.pitch;
+    } else {
+      if (!drag) stepSpring(yaw, aim.yaw, 90, 16, dt);
+      stepSpring(pitch, aim.pitch, 90, 16, dt);
+    }
 
     if (dollyMode === "in") {
       enterProgress = Math.min(1, enterProgress + dt / ENTER_SECONDS);
@@ -214,7 +247,7 @@ export function createRoom(o: RoomOptions) {
       }
     }
 
-    basePose(yaw.x + (o.calm ? 0 : lean.x * 0.035));
+    basePose(yaw.x);
     if (intro < 1) {
       const e = easeInOut(intro);
       bezier(INTRO[0], INTRO[1], INTRO[2], basePos, e, pos);
@@ -230,6 +263,11 @@ export function createRoom(o: RoomOptions) {
     }
     camera.position.copy(pos);
     camera.lookAt(look);
+    if (hoverDue) {
+      hoverDue = false;
+      camera.updateMatrixWorld();
+      hover();
+    }
 
     if (!o.calm) {
       nodes.forEach((node, i) => {
@@ -253,7 +291,7 @@ export function createRoom(o: RoomOptions) {
       focusLevel[i] += ((i === target ? 1 : 0) - focusLevel[i]) * (1 - Math.exp(-dt * 6));
       const mode = dollyMode === "in" && i === dollyStation ? "enter" : i === target ? "focus" : "idle";
       const station = o.stations[i];
-      const best = station.kind === "game" ? scores[station.game.meta.id] ?? 0 : 0;
+      const best = station.kind === "game" ? scores[station.game.meta.id] : null;
       cab.update(time, mode, best, enterProgress, focusLevel[i], i === target ? fps : fps / 2, i === dollyStation ? clamp01(dolly.x) : 0);
     }
     door?.update(time, o.calm ? 2 : 20);
@@ -294,6 +332,7 @@ export function createRoom(o: RoomOptions) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = camera.aspect >= 1 ? 50 : Math.min(74, 50 + (1 - camera.aspect) * 44);
+    camera.setViewOffset(w, h, 0, camera.aspect >= 1 ? 0 : h * 0.1, w, h);
     camera.updateProjectionMatrix();
     update(0);
     renderer.render(scene, camera);
@@ -301,9 +340,9 @@ export function createRoom(o: RoomOptions) {
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const stationAt = (e: PointerEvent) => {
+  const stationAt = (x: number, y: number) => {
     const box = o.canvas.getBoundingClientRect();
-    pointer.set(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1);
+    pointer.set(((x - box.left) / box.width) * 2 - 1, -((y - box.top) / box.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     let hit: THREE.Object3D | null = raycaster.intersectObjects(nodes, true)[0]?.object ?? null;
     while (hit && hit.userData.station === undefined) hit = hit.parent;
@@ -311,30 +350,41 @@ export function createRoom(o: RoomOptions) {
   };
 
   let drag: { id: number; x: number; yaw: number; lastX: number; lastT: number; vel: number; moved: boolean } | null = null;
+  let press: { id: number; x: number; y: number } | null = null;
+
+  function hover() {
+    const hit = dollyMode === "rest" ? stationAt(cursor.x, cursor.y) : -1;
+    if (hit !== hovered && hit >= 0 && !o.calm) bounce[hit].v += 0.9;
+    hovered = hit;
+    o.canvas.style.cursor = hit >= 0 ? "pointer" : "default";
+    o.onHover(hit, cursor.x, cursor.y);
+  }
 
   const onDown = (e: PointerEvent) => {
     if (e.button > 0 || dollyMode === "in" || dollyMode === "held") return;
     sound.unlock();
     introSpeed = 4;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (e.pointerType === "mouse") return;
     o.canvas.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX, yaw: yaw.x, lastX: e.clientX, lastT: e.timeStamp, vel: 0, moved: false };
   };
 
   const onMove = (e: PointerEvent) => {
+    if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press = null;
     if (e.pointerType === "mouse") {
-      const box = o.canvas.getBoundingClientRect();
-      lean.tx = ((e.clientX - box.left) / box.width) * 2 - 1;
-      lean.ty = ((e.clientY - box.top) / box.height) * 2 - 1;
-    }
-    if (!drag || drag.id !== e.pointerId) {
-      if (e.pointerType === "mouse" && dollyMode === "rest") {
-        const hit = stationAt(e);
-        if (hit !== hovered && hit >= 0) bounce[hit].v += 0.9;
-        hovered = hit;
-        o.canvas.style.cursor = hit >= 0 ? "pointer" : "grab";
+      const entering = !cursor.inside;
+      cursor.inside = true;
+      cursor.x = e.clientX;
+      cursor.y = e.clientY;
+      if (dollyMode === "rest" && !entering) {
+        const perPx = (hfov() / o.canvas.clientWidth) * LOOK_GAIN;
+        turn(e.movementX * perPx, -e.movementY * perPx * 0.5);
       }
+      hover();
       return;
     }
+    if (!drag || drag.id !== e.pointerId) return;
     const perPx = hfov() / o.canvas.clientWidth;
     if (Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
     const dt = Math.max(1, e.timeStamp - drag.lastT) / 1000;
@@ -344,38 +394,43 @@ export function createRoom(o: RoomOptions) {
     if (drag.moved) {
       yaw.x = rubberBand(drag.yaw - (e.clientX - drag.x) * perPx, n);
       yaw.v = 0;
-      o.canvas.style.cursor = "grabbing";
+      aim.yaw = clampYaw(yaw.x, n);
     }
   };
 
   const onUp = (e: PointerEvent) => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const { moved, lastT } = drag;
-    const vel = e.timeStamp - lastT > 120 ? 0 : drag.vel;
-    drag = null;
-    o.canvas.style.cursor = "grab";
-    if (moved) {
-      yaw.v = vel * 0.3;
-      setTarget(flickStation(yaw.x, vel, n));
-      return;
+    const tap = press?.id === e.pointerId;
+    press = null;
+    if (drag?.id === e.pointerId) {
+      const { moved, lastT } = drag;
+      const vel = e.timeStamp - lastT > 120 ? 0 : drag.vel;
+      drag = null;
+      if (moved) {
+        yaw.v = vel * 0.3;
+        select(flickStation(yaw.x, vel, n));
+        return;
+      }
     }
-    const hit = stationAt(e);
-    if (hit < 0) return;
-    if (hit === target) o.onActivate(hit);
-    else setTarget(hit);
+    if (!tap || dollyMode !== "rest") return;
+    const hit = stationAt(e.clientX, e.clientY);
+    if (hit >= 0) o.onActivate(hit);
   };
 
   const onCancel = (e: PointerEvent) => {
+    press = null;
     if (drag?.id !== e.pointerId) return;
     drag = null;
-    setTarget(nearestStation(yaw.x, n));
+    select(nearestStation(yaw.x, n));
   };
 
   const onLeave = () => {
-    lean.tx = lean.ty = 0;
+    cursor.inside = false;
+    hovered = -1;
+    o.onHover(-1, 0, 0);
   };
 
   const onVisibility = () => {
+    cursor.inside = false;
     if (document.hidden) sound.pause();
     else sound.resume();
     run();
@@ -389,20 +444,21 @@ export function createRoom(o: RoomOptions) {
   o.canvas.addEventListener("pointercancel", onCancel);
   o.canvas.addEventListener("pointerleave", onLeave);
   document.addEventListener("visibilitychange", onVisibility);
-  o.canvas.style.cursor = "grab";
+  window.addEventListener("blur", onLeave);
   resize();
   run();
 
   return {
     focus(i: number) {
       introSpeed = 4;
-      setTarget(i);
+      select(i);
     },
     unlock() {
       sound.unlock();
     },
     enter(i: number) {
-      setTarget(i);
+      select(i);
+      onLeave();
       introSpeed = 4;
       dollyStation = i;
       nodes[i].localToWorld(coinTo.set(0, 0.58, 0.34));
@@ -420,7 +476,8 @@ export function createRoom(o: RoomOptions) {
     },
     inside(i: number) {
       target = dollyStation = i;
-      yaw.x = stationAngle(i, n);
+      yaw.x = aim.yaw = stationAngle(i, n);
+      aim.pitch = pitch.x = pitch.v = 0;
       yaw.v = 0;
       intro = 1;
       dolly.x = enterProgress = 1;
@@ -456,6 +513,7 @@ export function createRoom(o: RoomOptions) {
       o.canvas.removeEventListener("pointercancel", onCancel);
       o.canvas.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onLeave);
       sound.dispose();
       const textures = new Set<THREE.Texture>([kit.glow, kit.dot]);
       scene.traverse((obj) => {

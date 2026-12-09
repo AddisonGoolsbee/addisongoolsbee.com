@@ -78,6 +78,8 @@ async function pose(page: Page) {
   return { yaw, pitch, dist };
 }
 
+const turned = (from: number, to: number) => ((((to - from + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+
 async function settle(page: Page) {
   await expect(canvas(page)).toHaveAttribute("data-still", "true", { timeout: 10_000 });
 }
@@ -137,29 +139,50 @@ test("flies to a project clicked on the sphere", async ({ page }) => {
   await expect(card(page)).toHaveCount(0);
 });
 
-test("drags to look around, scrolls to fly in and drifts with keys", async ({ page }) => {
+test("looks around with the mouse alone, turns at the edges, scrolls to fly in and drifts with keys", async ({ page }) => {
   await open(page);
   await skipIntro(page);
   await settle(page);
   const start = await pose(page);
   await page.mouse.move(720, 400);
-  await page.mouse.down();
   for (let i = 1; i <= 12; i++) {
     await page.mouse.move(720 - i * 25, 400 + i * 6);
     await page.waitForTimeout(16);
   }
+  await settle(page);
+  const looked = await pose(page);
+  expect(turned(start.yaw, looked.yaw)).toBeLessThan(-0.05);
+  expect(looked.pitch).toBeLessThan(start.pitch - 0.005);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(420 - i * 25, 472);
+    await page.waitForTimeout(16);
+  }
   await page.mouse.up();
-  await page.waitForTimeout(400);
+  await settle(page);
   const dragged = await pose(page);
-  expect(dragged.yaw).toBeGreaterThan(start.yaw + 0.15);
-  expect(dragged.pitch).toBeGreaterThan(start.pitch + 0.02);
+  expect(turned(looked.yaw, dragged.yaw)).toBeLessThan(-0.03);
+  await expect(root(page)).toHaveAttribute("data-selected", "");
+  await page.mouse.move(1430, 450, { steps: 4 });
+  await page.waitForTimeout(300);
+  const edgeA = await pose(page);
+  await page.waitForTimeout(700);
+  const edgeB = await pose(page);
+  expect(turned(edgeA.yaw, edgeB.yaw)).toBeGreaterThan(0.1);
+  await page.getByTestId("scrubber").hover();
+  await page.waitForTimeout(300);
+  const restA = await pose(page);
+  await page.waitForTimeout(500);
+  expect(turned(restA.yaw, (await pose(page)).yaw)).toBeCloseTo(0, 3);
+  await page.mouse.move(720, 450);
   await page.mouse.wheel(0, -600);
-  await expect.poll(async () => (await pose(page)).dist).toBeGreaterThan(dragged.dist + 0.3);
+  await expect.poll(async () => (await pose(page)).dist).toBeGreaterThan(restA.dist + 0.3);
+  await settle(page);
   const zoomed = await pose(page);
   await page.keyboard.down("KeyD");
   await page.waitForTimeout(600);
   await page.keyboard.up("KeyD");
-  await expect.poll(async () => (await pose(page)).yaw).toBeGreaterThan(zoomed.yaw + 0.02);
+  await expect.poll(async () => turned(zoomed.yaw, (await pose(page)).yaw)).toBeGreaterThan(0.02);
 });
 
 test("replays and scrubs the timeline", async ({ page }) => {
@@ -261,4 +284,265 @@ test("pauses while hidden and leaves nothing running after going home", async ({
   expect(await page.evaluate(() => window.__audio.map((a) => a.state).join())).toBe("closed");
   expect(after.attached).toBe(false);
   expect(later).toBe(after.draws);
+});
+
+async function labelCenter(page: Page, name: string) {
+  const label = page.locator(`[data-testid="project-label-${name}"][data-shown=true]`);
+  await expect(label).toHaveCount(1);
+  const box = (await label.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test("a project name always opens its own project and says what it is on hover", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  const { x, y } = await labelCenter(page, "rankyale");
+  await page.mouse.move(x, y);
+  const popup = page.getByTestId("popup-region");
+  await expect(popup).toContainText("rankyale");
+  await expect(popup).toContainText("TypeScript, 2025, 93 commits");
+  const tip = (await page.getByTestId("popup").boundingBox())!;
+  expect(tip.y + tip.height <= y - 8 || tip.y >= y + 8).toBe(true);
+  expect(tip.x).toBeGreaterThanOrEqual(0);
+  expect(tip.x + tip.width).toBeLessThanOrEqual(1440);
+  await page.mouse.click(x, y);
+  await expect(card(page)).toHaveAttribute("data-repo", "rankyale");
+  await expect(page).toHaveURL(/\?project=rankyale$/);
+});
+
+test("controls explain themselves on hover", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await page.getByTestId("play").hover();
+  await expect(page.getByTestId("popup-control")).toContainText("Replay every commit since 2019");
+  await page.getByTestId("project-list-toggle").hover();
+  await expect(page.getByTestId("popup-control")).toContainText("Search and browse every project");
+  const slider = page.getByRole("slider", { name: "History timeline" });
+  const box = (await slider.boundingBox())!;
+  await page.mouse.move(box.x + 4, box.y + box.height / 2);
+  await expect(page.getByTestId("scrubber-peek")).toContainText("2019");
+});
+
+test("a star says which commit it is before you open it", async ({ page }) => {
+  await page.goto("/projects?project=wiry");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await settle(page);
+  await page.getByTestId("project-card-close").click();
+  await settle(page);
+  const label = page.locator("[data-testid=project-label-wiry][data-shown=true]");
+  const x = Number(await label.getAttribute("data-x"));
+  const y = Number(await label.getAttribute("data-y"));
+  let found = false;
+  for (let r = 0; r < 90 && !found; r += 7) {
+    for (let a = 0; a < 12 && !found; a++) {
+      await page.mouse.move(x + r * Math.cos((a * Math.PI) / 6), y + r * Math.sin((a * Math.PI) / 6));
+      found = (await page.getByTestId("popup-star").count()) > 0;
+    }
+  }
+  expect(found).toBe(true);
+  await expect(page.getByTestId("popup-star")).toContainText("wiry");
+  await expect(page.getByTestId("popup-star")).toContainText(/\w{3} \d+, 2026/);
+});
+
+test("keeps the selected project and commit in the address", async ({ page }) => {
+  const hash = data.repos.find((r) => r.name === "wiry")!.hashes[0];
+  await page.goto(`/projects?project=wiry&commit=${hash}`);
+  await expect(root(page)).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+  await expect(root(page)).toHaveAttribute("data-intro", "false");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await expect(page.getByTestId("project-card-star")).toContainText(hash);
+  await page.reload();
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await page.getByTestId("projects-home").click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await expect(root(page)).toHaveAttribute("data-intro", "false");
+  await page.getByTestId("project-card-close").click();
+  await expect(page).toHaveURL(/\/projects$/);
+});
+
+test("shows a project's pictures in a gallery and a lightbox", async ({ page }) => {
+  await page.goto("/projects?project=blindfold-art");
+  await expect(card(page)).toHaveAttribute("data-repo", "blindfold-art");
+  await expect(page.getByTestId("project-gallery-thumb")).toHaveCount(7);
+  await page.getByTestId("project-gallery-thumb").nth(2).click();
+  await expect(page.getByTestId("project-gallery-lead").locator("img")).toHaveAttribute("src", /blindfold-art-3-t\.webp$/);
+  await page.getByTestId("project-gallery-lead").click();
+  const image = page.getByTestId("lightbox-image");
+  await expect(image).toHaveAttribute("src", /blindfold-art-3\.webp$/);
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1600);
+  await page.keyboard.press("ArrowRight");
+  await expect(image).toHaveAttribute("src", /blindfold-art-4\.webp$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("lightbox")).toHaveCount(0);
+  await expect(card(page)).toHaveAttribute("data-repo", "blindfold-art");
+});
+
+test("loads no pictures until something needs them", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/project-media/") && asked.push(r.url()));
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  expect(asked).toEqual([]);
+  await page.getByTestId("project-list-toggle").click();
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  expect(asked.every((u) => u.endsWith("-t.webp"))).toBe(true);
+});
+
+test("keeps the date and the camera in agreement", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  const before = await pose(page);
+  const slider = page.getByRole("slider", { name: "History timeline" });
+  const box = (await slider.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.15, box.y + box.height / 2);
+  await expect.poll(async () => Math.abs((await pose(page)).yaw - before.yaw), { timeout: 10_000 }).toBeGreaterThan(0.5);
+  await page.keyboard.press("Home");
+  await expect(page.getByTestId("scrubber-count")).toHaveText("0");
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-item-wiry").click();
+  await expect.poll(async () => Number(await root(page).getAttribute("data-time"))).toBeGreaterThan(0.95);
+  await expect(page.locator("[data-testid=project-label-wiry]")).toHaveAttribute("data-shown", "true");
+});
+
+test("steps through the search results and draws honest bars", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-search").fill("three.js");
+  const items = page.locator("[data-testid^=project-item-]");
+  const names = (await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.slice("project-item-".length))));
+  expect(names.length).toBeGreaterThan(2);
+  await page.getByTestId("project-search").press("Enter");
+  await expect(card(page)).toHaveAttribute("data-repo", names[0]);
+  await page.getByRole("button", { name: "Next project" }).click();
+  await expect(card(page)).toHaveAttribute("data-repo", names[1]);
+  await page.getByRole("button", { name: "Previous project" }).click();
+  await page.getByRole("button", { name: "Previous project" }).click();
+  await expect(card(page)).toHaveAttribute("data-repo", names[names.length - 1]);
+  await page.getByTestId("project-search").fill("");
+  const widths = await page.locator("[data-testid^=project-item-]").evaluateAll((els) =>
+    els.map((e) => {
+      const bar = e.querySelector<HTMLElement>("[data-testid=commit-bar]")!;
+      return { n: parseInt(bar.parentElement!.nextElementSibling!.textContent!, 10), w: bar.getBoundingClientRect().width };
+    }),
+  );
+  const most = widths.reduce((a, b) => (b.n > a.n ? b : a));
+  for (const { n, w } of widths) if (n / most.n > 0.05) expect(w / most.w).toBeCloseTo(n / most.n, 1);
+});
+
+test("explains the sky with a key that stays open", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await expect(page.getByTestId("legend")).toBeVisible();
+  await expect(page.getByTestId("legend")).toContainText("A star is one commit");
+  await page.mouse.move(720, 450);
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId("legend")).toBeVisible();
+  await page.getByTestId("legend-toggle").click();
+  await expect(page.getByTestId("legend")).toHaveCount(0);
+});
+
+test("on a phone a tap previews and a second tap opens, and the covered controls step aside", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/projects?project=addisongoolsbee.com");
+  await expect(card(page)).toHaveAttribute("data-repo", "addisongoolsbee.com");
+  const close = (await page.getByTestId("project-card-close").boundingBox())!;
+  expect(close.x + close.width).toBeLessThanOrEqual(320);
+  await expect(page.getByTestId("project-card-site")).toBeInViewport();
+  await expect(page.getByTestId("scrubber").locator("xpath=..")).toHaveAttribute("inert");
+  await expect(page.getByTestId("project-list-toggle")).toContainText("List");
+  await page.getByTestId("project-card-close").tap();
+  await expect(card(page)).toHaveCount(0);
+  await settle(page);
+  const label = page.locator("[data-testid^=project-label-][data-shown=true]").first();
+  const name = (await label.getAttribute("data-testid"))!.slice("project-label-".length);
+  const box = (await label.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByTestId("popup-region")).toContainText(name);
+  await expect(page.getByTestId("popup-region")).toContainText("Tap again to open");
+  await expect(card(page)).toHaveCount(0);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(card(page)).toHaveAttribute("data-repo", name);
+  await context.close();
+});
+
+test("never leaves a hidden filter or a lost camera behind", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  const home = await pose(page);
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-search").fill("poke");
+  await page.getByRole("button", { name: "Close project list" }).click();
+  await expect(page.getByTestId("filter-chip")).toContainText("Showing 1 match for “poke”");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("filter-chip")).toHaveCount(0);
+  await page.mouse.move(720, 450);
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -400);
+  await settle(page);
+  expect((await pose(page)).dist).toBeLessThanOrEqual(0.67);
+  await page.getByTestId("reset-view").click();
+  await expect.poll(async () => Math.abs((await pose(page)).dist - home.dist)).toBeLessThan(0.05);
+});
+
+test("arrow keys step projects and Back closes the card it opened", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-item-wiry").click();
+  await expect(page).toHaveURL(/\?project=wiry$/);
+  await expect(card(page).getByRole("heading", { name: "wiry" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(card(page)).not.toHaveAttribute("data-repo", "wiry");
+  await page.keyboard.press("ArrowLeft");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await page.goBack();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/projects$/);
+});
+
+test("tells a project's story without git noise and labels pictures drawn from code", async ({ page }) => {
+  await page.goto("/projects?project=wiry");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  const story = page.getByTestId("project-card-story");
+  await expect(story.locator("li")).toHaveCount(4);
+  await expect(story).not.toContainText(/\b(merge|wip)\b/i);
+  await expect(page.getByTestId("project-gallery-lead")).toContainText("From the code");
+  await page.goto("/projects?project=computer-from-scratch");
+  await expect(card(page)).toHaveAttribute("data-repo", "computer-from-scratch");
+  await expect(page.getByTestId("project-card-story")).toHaveCount(0);
+});
+
+test("the card holds the view still and a click on empty sky does nothing", async ({ page }) => {
+  await page.goto("/projects?project=wiry");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await settle(page);
+  await page.waitForTimeout(1000);
+  await settle(page);
+  await card(page).hover();
+  const over = await pose(page);
+  await page.waitForTimeout(600);
+  expect((await pose(page)).yaw).toBeCloseTo(over.yaw, 3);
+  let empty: [number, number] | null = null;
+  for (const [x, y] of [[300, 200], [300, 650], [700, 160], [180, 400], [800, 700], [500, 450]]) {
+    await page.mouse.move(x, y);
+    await settle(page);
+    if ((await page.getByTestId("popup").count()) === 0) {
+      empty = [x, y];
+      break;
+    }
+  }
+  expect(empty).not.toBeNull();
+  const before = await pose(page);
+  await page.mouse.click(empty![0], empty![1]);
+  await page.waitForTimeout(500);
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await expect(root(page)).toHaveAttribute("data-selected", "wiry");
+  expect((await pose(page)).yaw).toBeCloseTo(before.yaw, 2);
 });

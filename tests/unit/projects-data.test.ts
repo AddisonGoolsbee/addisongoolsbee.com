@@ -1,8 +1,22 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { activity, commitUrl, countUpTo, decode, highlights, matches, yearsActive, type RawData, type RawRepo } from "../../src/worlds/projects/data";
+import {
+  activity,
+  commitUrl,
+  countUpTo,
+  decode,
+  featured,
+  highlights,
+  listOrder,
+  matches,
+  pictureUrl,
+  quotable,
+  yearsActive,
+  type RawData,
+  type RawRepo,
+} from "../../src/worlds/projects/data";
 
 const DAY = 86400;
 const T0 = Date.UTC(2021, 2, 1) / 1000;
@@ -72,13 +86,77 @@ describe("decode", () => {
     expect(new Date(data.generated * 1000).toISOString()).toBe("2026-12-09T23:59:59.000Z");
   });
 
-  it("picks first, biggest and latest commits without repeats", () => {
-    expect(highlights(data.repos[0]).map((h) => [h.label, h.commit.subject])).toEqual([
-      ["First", "Start"],
-      ["Biggest", "Huge refactor"],
-      ["Latest", "Tidy"],
+  it("tells the story from meaningful commits and never features git noise", () => {
+    const r = decode({
+      ...raw,
+      repos: [
+        repo({
+          dt: [0, DAY, DAY, DAY, DAY, DAY, DAY, DAY],
+          files: [3, 900, 40, 2, 50, 7, 1, 1],
+          lang: [0, 0, 0, 0, 0, 0, 0, 0],
+          subjects: [
+            "first commit",
+            "WIP: interrupted by session limit",
+            "Add the packet dissector",
+            "Render the sky shell",
+            "Update error handling",
+            "Parse DNS records with name compression",
+            "Merge branch 'feat/le-fields'",
+            "Fix typo",
+          ],
+          hashes: ["a1", "b2", "c3", "d4", "e5", "f6", "g7", "h8"],
+        }),
+      ],
+    }).repos[0];
+    expect(highlights(r).map((h) => [h.label, h.commit.subject])).toEqual([
+      ["Started", "Add the packet dissector"],
+      ["Then", "Render the sky shell"],
+      ["Then", "Parse DNS records with name compression"],
     ]);
-    expect(highlights(data.repos[1]).map((h) => h.label)).toEqual(["First", "Latest"]);
+  });
+
+  it("features nothing when every commit is noise", () => {
+    const r = decode({
+      ...raw,
+      repos: [
+        repo({
+          dt: [0, DAY, DAY],
+          files: [1, 1, 1],
+          lang: [0, 0, 0],
+          subjects: ["Initial commit", "Refactor code", "Updates"],
+          hashes: ["a1", "b2", "c3"],
+        }),
+      ],
+    }).repos[0];
+    expect(highlights(r)).toEqual([]);
+  });
+
+  it("rejects merges, WIP, vague subjects and secret hints", () => {
+    for (const s of [
+      "Merge branch 'feat/le-fields'",
+      "WIP: interrupted by session limit",
+      "Merge changes",
+      "Refactor code",
+      "Fix formatting",
+      "Improve error handling",
+      "Add missing files",
+      "None of this works aaaah",
+      "Revert refactoring :(",
+      "Write readme",
+      "Change IP address",
+      "Updates",
+      "fix",
+      "wip",
+      "Add kumquat hint and refactor",
+    ])
+      expect(quotable(s), s).toBe(false);
+    for (const s of ["Improve website as food", "Cut page weight from 24 MB to 1.5 MB", "Implement sandwich mode", "Count repeat votes towards daily limit"])
+      expect(quotable(s), s).toBe(true);
+  });
+
+  it("finds projects by any year they were worked on", () => {
+    expect(matches(data.repos[1], "2022")).toBe(true);
+    expect(matches(data.repos[1], "2024")).toBe(false);
   });
 
   it("bins activity across the active span", () => {
@@ -92,6 +170,33 @@ describe("decode", () => {
   it("formats years active", () => {
     expect(yearsActive(data.repos[0])).toBe("2021");
     expect(yearsActive(data.repos[1])).toBe("2021–2022");
+  });
+
+  it("orders the list by latest commit and filters it by the search", () => {
+    expect(listOrder(data.repos, "").map((r) => r.name)).toEqual(["late", "demo"]);
+    expect(listOrder(data.repos, "late").map((r) => r.name)).toEqual(["late"]);
+  });
+
+  it("starts visitors on substantial projects that have a real picture and skips the one they are on", () => {
+    const pic = (name: string, kind?: "site" | "code") => [{ file: `${name}-1`, w: 1280, h: 800, alt: name, ...(kind ? { kind } : {}) }];
+    const big = decode({
+      ...raw,
+      repos: [
+        repo({ name: "starter", description: "", dt: [0], files: [20], lang: [0], subjects: ["init"], hashes: ["1111111"], images: pic("starter") }),
+        repo({ name: "here", homepage: "https://here.example", images: pic("here", "site") }),
+        repo({ name: "shown", homepage: "https://shown.example", images: pic("shown", "site") }),
+        repo({ name: "coded", homepage: "https://coded.example", images: pic("coded", "code") }),
+        repo({ name: "plain" }),
+      ],
+    });
+    expect(featured(big.repos, 3, "here").map((r) => r.name)).toEqual(["shown", "starter"]);
+  });
+
+  it("points pictures at their thumbnail and large files", () => {
+    const pic = { file: "demo-1", w: 1600, h: 900, alt: "Demo" };
+    expect(pictureUrl(pic, "thumb")).toBe("/project-media/demo-1-t.webp");
+    expect(pictureUrl(pic, "large")).toBe("/project-media/demo-1.webp");
+    expect(data.repos[0].images).toEqual([]);
   });
 
   it("matches search on name, description and language", () => {
@@ -110,6 +215,14 @@ describe("committed projects data", () => {
     expect(gzipSync(file).length).toBeLessThan(300 * 1024);
   });
 
+  it("features no merge, WIP or duplicate commit in any project's story", () => {
+    for (const r of decode(data).repos) {
+      const story = highlights(r).map((h) => h.commit.subject);
+      expect(story.filter((t) => /\b(merge|wip)\b/i.test(t)), r.name).toEqual([]);
+      expect(new Set(story).size, r.name).toBe(story.length);
+    }
+  });
+
   it("holds no email addresses", () => {
     expect(file).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
   });
@@ -125,5 +238,20 @@ describe("committed projects data", () => {
       expect(r.lang.every((l) => l >= -1 && l < data.languages.length)).toBe(true);
       expect(r.subjects.every((s) => s.length <= 72)).toBe(true);
     }
+  });
+
+  it("ships every picture it lists, in both sizes", () => {
+    const media = resolve(__dirname, "../../public");
+    const pics = data.repos.flatMap((r) => r.images ?? []);
+    expect(pics.length).toBeGreaterThan(5);
+    for (const pic of pics) {
+      expect(pic.alt.length).toBeGreaterThan(3);
+      expect(existsSync(media + pictureUrl(pic, "thumb"))).toBe(true);
+      expect(existsSync(media + pictureUrl(pic, "large"))).toBe(true);
+    }
+  });
+
+  it("drops starter boilerplate descriptions", () => {
+    expect(data.repos.some((r) => /starter application/i.test(r.description))).toBe(false);
   });
 });

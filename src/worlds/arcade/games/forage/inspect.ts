@@ -10,6 +10,7 @@ import {
   MeshLambertMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  RingGeometry,
   Raycaster,
   Scene,
   SRGBColorSpace,
@@ -24,15 +25,29 @@ import { Spring } from "./spring";
 import { BRUISE_HEX, type Traits } from "./traits";
 
 export interface Press {
+  id: number;
   x: number;
   y: number;
   z: number;
+  normal: Vector3;
   age: number;
+  before: string;
+  after: string;
 }
+
+export interface PressResult {
+  id: number;
+  before: string;
+  after: string;
+  bruise: Traits["bruise"];
+}
+
+let pressId = 0;
 
 const TOP = 0.32;
 const UNDER = -1.38;
 const SETTLE = 2.2;
+const FACING = new Vector3(0, 0, 1);
 
 export class Inspector {
   readonly canvas: HTMLCanvasElement;
@@ -47,6 +62,14 @@ export class Inspector {
   private model: MushroomModel | null = null;
   private traits: Traits | null = null;
   private presses: Press[] = [];
+  private marker = new Group();
+  private markerMaterials = [
+    new MeshBasicMaterial({ color: "#1a2138", transparent: true, depthTest: false, depthWrite: false, side: DoubleSide }),
+    new MeshBasicMaterial({ color: "#fffdf6", transparent: true, depthTest: false, depthWrite: false, side: DoubleSide }),
+  ];
+  private markerSpring: Spring;
+  private markerSize = 1;
+  private markerNormal = new Vector3();
   private shadow: Mesh;
   private shadowTexture: CanvasTexture;
   private raycaster = new Raycaster();
@@ -91,6 +114,10 @@ export class Inspector {
     this.scale = Spring.make(1, reduced, 200, 13);
     this.baseScale = Spring.make(1, reduced, 160, 10);
     this.zoom = Spring.make(1, reduced, 70, 11);
+    this.markerSpring = Spring.make(0, reduced, 140, 9);
+    this.marker.add(new Mesh(new RingGeometry(0.86, 1.12, 40), this.markerMaterials[0]), new Mesh(new RingGeometry(0.92, 1.04, 40), this.markerMaterials[1]));
+    for (const ring of this.marker.children) ring.renderOrder = 2;
+    this.marker.visible = false;
   }
 
   setSize(width: number, height: number, dpr: number) {
@@ -111,6 +138,8 @@ export class Inspector {
     this.base = new Mesh(buildBase(traits, variant, size), this.material);
     this.base.position.y = -centre;
     this.pivot.add(mesh, this.base);
+    mesh.add(this.marker);
+    this.marker.visible = false;
     this.mesh = mesh;
     const reach = Math.max(this.model.height * 0.62, this.model.radius * 1.75);
     this.distance = reach / Math.sin((this.camera.fov * Math.PI) / 360);
@@ -142,6 +171,8 @@ export class Inspector {
     this.outro = null;
     this.idle = 0;
     this.recolor();
+    const last = presses[presses.length - 1];
+    if (last) this.mark(last, false);
   }
 
   get underside() {
@@ -167,21 +198,83 @@ export class Inspector {
     if (!hit || hit.faceIndex === undefined) return false;
     const part = this.model.parts[hit.faceIndex * 3];
     if (part === PART.base) return false;
-    this.addPress(this.mesh.worldToLocal(hit.point.clone()));
+    const normal = hit.face!.normal.clone();
+    const towardCamera = this.raycaster.ray.direction.clone().transformDirection(this.mesh.matrixWorld.clone().invert()).negate();
+    if (normal.dot(towardCamera) < 0) normal.negate();
+    this.addPress(this.mesh.worldToLocal(hit.point.clone()), normal);
     return true;
   }
 
-  pressStem() {
+  pressCentre() {
     if (!this.mesh || !this.model) return false;
     this.pivot.updateMatrixWorld();
-    const centre = this.mesh.localToWorld(new Vector3(0, this.model.height * 0.4, 0)).project(this.camera);
-    return this.pressAt(new Vector2(centre.x, centre.y));
+    const point = this.mesh.localToWorld(this.underside ? this.undersidePoint() : new Vector3(0, this.model.height * 0.4, 0)).project(this.camera);
+    return this.pressAt(new Vector2(point.x, point.y));
   }
 
-  private addPress(p: Vector3) {
-    this.presses.push({ x: p.x, y: p.y, z: p.z, age: 0 });
+  private undersidePoint() {
+    const local = new Raycaster(new Vector3(this.model!.radius * 0.55, -this.model!.height, 0), new Vector3(0, 1, 0));
+    local.ray.applyMatrix4(this.mesh!.matrixWorld);
+    return this.mesh!.worldToLocal(local.intersectObject(this.mesh!, false)[0].point);
+  }
+
+  private addPress(p: Vector3, normal: Vector3) {
+    const before = this.surfaceColor(p);
+    const after = this.traits!.bruise === "none" ? before.clone() : before.clone().lerp(new Color(BRUISE_HEX[this.traits!.bruise]), 0.95);
+    const press = { id: ++pressId, x: p.x, y: p.y, z: p.z, normal, age: 0, before: before.getStyle(), after: after.getStyle() };
+    this.presses.push(press);
+    this.mark(press, true);
     this.scale.v -= this.reduced ? 0 : 1.6;
     this.idle = 0;
+  }
+
+  private surfaceColor(p: Vector3) {
+    const model = this.model!;
+    const pos = model.geometry.getAttribute("position") as BufferAttribute;
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const part = model.parts[i];
+      if (part === PART.base || part === PART.spot) continue;
+      const d = (pos.getX(i) - p.x) ** 2 + (pos.getY(i) - p.y) ** 2 + (pos.getZ(i) - p.z) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return new Color(model.base[best * 3], model.base[best * 3 + 1], model.base[best * 3 + 2]);
+  }
+
+  private mark(press: Press, fresh: boolean) {
+    const r = this.model!.radius;
+    this.markerNormal.copy(press.normal);
+    this.marker.quaternion.setFromUnitVectors(FACING, press.normal);
+    this.marker.position.set(press.x, press.y, press.z).addScaledVector(press.normal, r * 0.05);
+    this.markerSize = r * 0.32;
+    this.marker.visible = true;
+    this.markerSpring.x = fresh && !this.reduced ? 0 : 1;
+    this.markerSpring.v = 0;
+    this.markerSpring.target = 1;
+  }
+
+  private updateMarker(dt: number) {
+    this.marker.scale.setScalar(Math.max(0.001, this.markerSpring.step(dt)) * this.markerSize);
+    this.pivot.updateMatrixWorld();
+    const at = this.marker.getWorldPosition(new Vector3());
+    const normal = this.markerNormal.clone().transformDirection(this.mesh!.matrixWorld);
+    const toCamera = this.camera.position.clone().sub(at);
+    const reach = toCamera.length();
+    const facing = normal.dot(toCamera.normalize());
+    this.raycaster.set(this.camera.position, toCamera.negate());
+    const blocker = this.raycaster.intersectObject(this.mesh!, false)[0];
+    const hidden = blocker && blocker.distance < reach - this.model!.radius * 0.12;
+    const opacity = hidden ? 0 : Math.min(1, Math.max(0, (facing - 0.05) * 5));
+    for (const m of this.markerMaterials) m.opacity = opacity;
+  }
+
+  get result(): PressResult | null {
+    const last = this.presses[this.presses.length - 1];
+    return last && this.traits ? { id: last.id, before: last.before, after: last.after, bruise: this.traits.bruise } : null;
   }
 
   leave(pick: boolean, done: () => void) {
@@ -214,7 +307,7 @@ export class Inspector {
         if (part === PART.base || part === PART.spot) continue;
         const d = Math.hypot(pos.getX(i) - press.x, pos.getY(i) - press.y, pos.getZ(i) - press.z);
         if (d > radius) continue;
-        const w = strength * (1 - (d / radius) ** 2);
+        const w = strength * (1 - (d / radius) ** 4);
         const j = i * 3;
         arr[j] += (tint.r - arr[j]) * w;
         arr[j + 1] += (tint.g - arr[j + 1]) * w;
@@ -222,10 +315,6 @@ export class Inspector {
       }
     }
     color.needsUpdate = true;
-  }
-
-  get pressed() {
-    return this.presses.length;
   }
 
   update(dt: number, time: number) {
@@ -250,6 +339,7 @@ export class Inspector {
       }
     }
     this.pivot.scale.setScalar(s);
+    if (this.marker.visible) this.updateMarker(dt);
     this.baseScale.target = this.pitch.x < -0.55 ? 0 : 1;
     const b = Math.max(0.001, this.baseScale.step(dt));
     this.base?.scale.setScalar(b);
@@ -280,6 +370,7 @@ export class Inspector {
   }
 
   clear() {
+    this.mesh?.remove(this.marker);
     if (this.mesh) this.pivot.remove(this.mesh);
     if (this.base) {
       this.pivot.remove(this.base);
@@ -294,6 +385,8 @@ export class Inspector {
 
   dispose() {
     this.clear();
+    for (const child of this.marker.children) (child as Mesh).geometry.dispose();
+    for (const m of this.markerMaterials) m.dispose();
     this.material.dispose();
     this.shadow.geometry.dispose();
     (this.shadow.material as MeshBasicMaterial).dispose();

@@ -3,7 +3,7 @@ import { A, useNavigate, useSearchParams } from "@solidjs/router";
 import { catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
-import { readBest, recordBest } from "./scores";
+import { formatRecord, readBest, recordBest, storedBest } from "./scores";
 import type { ArcadeHost, ArcadeMeta, ArcadeMount } from "./types";
 
 const games = catalog(
@@ -13,6 +13,18 @@ const games = catalog(
 const stations = layout(games);
 const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
 const SPRING = "cubic-bezier(.34,1.56,.64,1)";
+const TEAL = "#2dd4bf";
+const GOLD = "#ffcf3f";
+
+const stopTitle = (s: Station) => (s.kind === "game" ? s.game.meta.title : s.kind === "door" ? "Home" : "High scores");
+const stopColor = (s: Station) => (s.kind === "game" ? s.game.meta.accent : s.kind === "door" ? TEAL : GOLD);
+const stopTestId = (s: Station) => (s.kind === "game" ? `arcade-pick-${s.game.meta.id}` : `arcade-stop-${s.kind}`);
+
+function savedStop() {
+  const key = (history.state as { arcadeStop?: string } | null)?.arcadeStop;
+  const i = stations.findIndex((s) => stationKey(s) === key);
+  return i < 0 ? null : i;
+}
 
 type Mode = "room" | "entering" | "game";
 
@@ -23,6 +35,21 @@ const pop = (calm: boolean) => (el: HTMLElement) => {
   );
 };
 
+const StopIcon = (props: { station: Station; color: string }) => {
+  const glow = { filter: `drop-shadow(0 0 6px ${props.color})` };
+  if (props.station.kind === "game")
+    return <span class="h-3 w-3 rounded-full" style={{ background: props.color, "box-shadow": `0 0 10px ${props.color}` }} />;
+  return (
+    <svg viewBox="0 0 20 20" class="h-[18px] w-[18px]" fill="none" stroke={props.color} stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" style={glow} aria-hidden="true">
+      {props.station.kind === "door" ? (
+        <path d="M3 9.5 10 3l7 6.5M5.5 8v9h9V8" />
+      ) : (
+        <path d="M6 3h8v4a4 4 0 0 1-8 0V3Zm0 1.5H3.5A2.5 2.5 0 0 0 6 8M14 4.5h2.5A2.5 2.5 0 0 1 14 8M10 11v3m-3.5 3h7" />
+      )}
+    </svg>
+  );
+};
+
 const Arcade: Component = () => {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -30,16 +57,19 @@ const Arcade: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const touch = window.matchMedia("(pointer: coarse)").matches;
   const opening = untrack(current);
-  const [focus, setFocus] = createSignal(opening ? gameStation(stations, opening.meta.id) : Math.max(0, homeStation(stations)));
+  const saved = opening ? null : savedStop();
+  const [focus, setFocus] = createSignal(opening ? gameStation(stations, opening.meta.id) : saved ?? Math.max(0, homeStation(stations)));
   const [mode, setMode] = createSignal<Mode>(opening ? "game" : "room");
   const [best, setBest] = createSignal(0);
-  const [bests, setBests] = createSignal<Record<string, number>>(
-    Object.fromEntries(games.map((g) => [g.meta.id, readBest(localStorage, g.meta.id)])),
+  const [bests, setBests] = createSignal<Record<string, number | null>>(
+    Object.fromEntries(games.map((g) => [g.meta.id, storedBest(localStorage, g.meta.id)])),
   );
   const [roomReady, setRoomReady] = createSignal(false);
+  const [hover, setHover] = createSignal<{ i: number; x: number; y: number } | null>(null);
   let canvas!: HTMLCanvasElement;
   let stage!: HTMLDivElement;
   let room: Room | undefined;
+  let dock!: HTMLDivElement;
   let gone = false;
 
   const exit = () => setParams({ game: undefined });
@@ -72,9 +102,11 @@ const Arcade: Component = () => {
         focus: focus(),
         inside: !!current(),
         calm,
+        intro: saved === null,
         scores: bests(),
         onFocus: setFocus,
         onActivate: activate,
+        onHover: (i, x, y) => setHover(i < 0 ? null : { i, x, y }),
       });
       if (current()) room.setPaused(true);
       setRoomReady(true);
@@ -125,6 +157,16 @@ const Arcade: Component = () => {
     });
   });
 
+  createEffect(
+    on(focus, (i) => {
+      history.replaceState({ ...history.state, arcadeStop: stationKey(stations[i]) }, "");
+      const chip = dock?.children[i] as HTMLElement | undefined;
+      if (!chip) return;
+      dock.scrollTo({ left: chip.offsetLeft - (dock.clientWidth - chip.offsetWidth) / 2, behavior: calm ? "auto" : "smooth" });
+      if (dock.contains(document.activeElement) && document.activeElement !== chip) chip.focus({ preventScroll: true });
+    }),
+  );
+
   const onKey = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (mode() === "game") {
@@ -135,7 +177,7 @@ const Arcade: Component = () => {
     const onControl = (e.target as HTMLElement).closest?.("button, a, input");
     if (e.code === "ArrowLeft" || e.code === "KeyA") look(focus() - 1);
     else if (e.code === "ArrowRight" || e.code === "KeyD") look(focus() + 1);
-    else if (e.code === "ArrowUp" || e.code === "KeyW" || (!onControl && (e.code === "Enter" || e.code === "Space"))) void activate(focus());
+    else if (!onControl && (e.code === "Enter" || e.code === "Space")) void activate(focus());
     else return;
     e.preventDefault();
   };
@@ -148,25 +190,70 @@ const Arcade: Component = () => {
 
   const focused = () => stations[focus()];
 
+  const Scores = () => (
+    <table data-testid="arcade-scores" class="mt-2 w-full min-w-[15rem] text-left font-sans text-sm sm:text-base">
+      <caption class="sr-only">Your best run on every cabinet</caption>
+      <thead class="text-xs uppercase tracking-wider text-starlight/55">
+        <tr>
+          <th scope="col" class="py-1 pr-4 font-semibold">Game</th>
+          <th scope="col" class="py-1 pr-3 text-right font-semibold">Record</th>
+          <th scope="col" class="py-1 font-semibold">Unit</th>
+        </tr>
+      </thead>
+      <tbody>
+        <For each={games} fallback={<tr><td colSpan={3} class="py-2 text-starlight/60">No cabinets yet</td></tr>}>
+          {(g) => {
+            const record = () => bests()[g.meta.id];
+            return (
+              <tr class="border-t border-white/10">
+                <th scope="row" class="py-1.5 pr-4 font-display text-base font-bold sm:text-lg" style={{ color: g.meta.accent }}>
+                  {g.meta.title}
+                </th>
+                <Show
+                  when={record() !== null}
+                  fallback={
+                    <td colSpan={2} class="py-1.5 text-right italic text-starlight/50">
+                      Not played
+                    </td>
+                  }
+                >
+                  <td class="py-1.5 pr-3 text-right font-display text-base font-bold tabular-nums sm:text-lg">{record()!.toLocaleString("en-US")}</td>
+                  <td class="py-1.5 text-starlight/70">{g.meta.unit}</td>
+                </Show>
+              </tr>
+            );
+          }}
+        </For>
+      </tbody>
+    </table>
+  );
+
   const Caption = (props: { station: Station }) => {
     const s = props.station;
     const meta = s.kind === "game" ? s.game.meta : null;
-    const title = meta ? meta.title : s.kind === "door" ? "Home" : "High scores";
-    const line = meta ? meta.tagline : s.kind === "door" ? "Step through to addisongoolsbee.com" : "Your best run on every cabinet";
-    const color = meta ? meta.accent : s.kind === "door" ? "#2dd4bf" : "#ffcf3f";
-    const score = () => (meta ? bests()[meta.id] : 0);
+    const line = meta ? meta.tagline : s.kind === "door" ? "Step through to addisongoolsbee.com" : null;
+    const color = stopColor(s);
+    const record = () => (meta ? bests()[meta.id] : null);
     return (
-      <div ref={pop(calm)} class="flex flex-col items-center gap-3 px-6 sm:flex-row sm:gap-6">
+      <div
+        ref={pop(calm)}
+        class="pointer-events-auto mx-3 flex max-w-[calc(100vw-1.5rem)] flex-col items-center gap-3 rounded-3xl bg-space/80 px-5 py-4 shadow-float backdrop-blur-sm [@media(max-height:640px)]:gap-2 [@media(max-height:640px)]:py-3 sm:flex-row sm:gap-6 sm:bg-space/60 sm:px-7"
+      >
         <div class="text-center sm:text-left">
-          <h1 class="text-4xl font-bold leading-tight" style={{ color, "text-shadow": `0 0 24px ${color}99, 0 2px 0 #05070f` }}>
-            {title}
+          <h1 class="text-3xl font-bold leading-tight sm:text-4xl" style={{ color, "text-shadow": `0 0 24px ${color}99, 0 2px 0 #05070f` }}>
+            {stopTitle(s)}
           </h1>
-          <p class="max-w-md font-sans text-base text-starlight/85">
-            {line}
-            <Show when={meta && score()}>
-              <span class="ml-2 font-bold text-starlight/60">· best {score()}</span>
-            </Show>
-          </p>
+          <Show when={line}>
+            <p class="max-w-md font-sans text-[15px] leading-snug text-starlight/85 [@media(max-height:640px)]:line-clamp-2 sm:text-base">
+              {line}
+              <Show when={meta && record() !== null}>
+                <span class="ml-2 whitespace-nowrap font-bold text-starlight/60">· best {formatRecord(record()!, meta!.unit)}</span>
+              </Show>
+            </p>
+          </Show>
+          <Show when={s.kind === "board"}>
+            <Scores />
+          </Show>
         </div>
         <Show when={s.kind !== "board"}>
           <button
@@ -188,7 +275,7 @@ const Arcade: Component = () => {
   const GameFrame = (props: { game: ArcadeGame }) => {
     const meta = props.game.meta;
     return (
-      <div ref={pop(calm)} class="absolute inset-0 z-20 flex flex-col bg-space/70">
+      <div ref={pop(calm)} class="absolute inset-0 z-20 flex flex-col bg-space/90">
         <header class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 sm:h-16 sm:px-6">
           <button
             data-testid="arcade-exit"
@@ -213,12 +300,16 @@ const Arcade: Component = () => {
         >
           <div ref={stage} data-testid="arcade-stage" class="absolute inset-[3px] overflow-hidden rounded-[21px] bg-space" />
         </div>
-        <footer class="flex h-10 shrink-0 items-center justify-center px-4 text-center font-sans text-xs text-starlight/70 sm:h-12 sm:text-sm">
-          {meta.controls}
-          <Show when={!touch}>
-            <span class="ml-1">· Esc to leave</span>
-          </Show>
-        </footer>
+        <Show when={touch ? meta.touchControls : `${meta.controls} · Esc to leave`}>
+          {(hint) => (
+            <footer
+              data-testid="arcade-controls"
+              class="flex h-10 shrink-0 items-center justify-center px-4 text-center font-sans text-xs text-starlight/70 sm:h-12 sm:text-sm"
+            >
+              {hint()}
+            </footer>
+          )}
+        </Show>
       </div>
     );
   };
@@ -246,49 +337,53 @@ const Arcade: Component = () => {
             >
               ← Home
             </A>
-            <span class="hidden font-sans text-sm text-starlight/60 sm:block">Drag or press ← → to look around</span>
+            <Show when={!touch}>
+              <span class="hidden font-sans text-sm text-starlight/60 sm:block">Move the mouse to look · click a cabinet to play</span>
+            </Show>
           </div>
-          <div class="absolute inset-x-0 bottom-24 flex justify-center">
+          <div class="absolute inset-x-0 bottom-[4.25rem] flex justify-center sm:bottom-24">
             <Show when={focused()} keyed>
               {(station) => <Caption station={station} />}
             </Show>
           </div>
-          <nav class="absolute inset-x-0 bottom-4 flex items-center justify-center gap-2 px-3 sm:bottom-6">
+          <nav aria-label="Arcade stops" class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-1.5 px-2 sm:bottom-6 sm:gap-2">
             <button
-              aria-label="Previous"
-              class="pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-xl font-bold hover:bg-white/20 disabled:opacity-30"
+              aria-label="Previous stop"
+              class="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xl font-bold hover:bg-white/20 disabled:opacity-30 sm:h-11 sm:w-11"
               disabled={focus() === 0 || mode() !== "room"}
               onClick={() => look(focus() - 1)}
             >
               ‹
             </button>
-            <div class="flex min-w-0 gap-2 overflow-x-auto py-1">
-              <For each={games}>
-                {(g) => {
-                  const i = gameStation(stations, g.meta.id);
+            <div ref={dock} style={{ "scrollbar-width": "none" }} class="flex min-w-0 items-center gap-1 overflow-x-auto px-0.5 py-1.5 sm:gap-2 sm:px-1">
+              <For each={stations}>
+                {(station, index) => {
+                  const selected = () => focus() === index();
+                  const color = stopColor(station);
                   return (
                     <button
-                      ref={(el) => createEffect(() => focus() === i && el.scrollIntoView({ block: "nearest", inline: "center", behavior: calm ? "auto" : "smooth" }))}
-                      data-testid={`arcade-pick-${g.meta.id}`}
-                      class="pointer-events-auto flex shrink-0 items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-bold transition-transform duration-300 ease-spring sm:text-base"
-                      classList={{ "scale-110": focus() === i }}
+                      data-testid={stopTestId(station)}
+                      aria-label={stopTitle(station)}
+                      aria-current={selected() ? "true" : undefined}
+                      tabIndex={selected() ? 0 : -1}
+                      class="pointer-events-auto flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border-2 text-sm font-bold transition-[transform,width,background-color] duration-300 ease-spring sm:h-11 sm:px-4 sm:text-base"
+                      classList={{ "w-12 sm:w-auto": selected(), "w-9 sm:w-auto": !selected() }}
                       style={{
-                        "border-color": focus() === i ? g.meta.accent : "rgba(232,237,255,0.15)",
-                        background: focus() === i ? `${g.meta.accent}33` : "rgba(5,7,15,0.6)",
+                        "border-color": selected() ? color : "rgba(232,237,255,0.15)",
+                        background: selected() ? `${color}40` : "rgba(5,7,15,0.6)",
                       }}
-                      onPointerEnter={(e) => e.pointerType === "mouse" && mode() === "room" && look(i)}
-                      onClick={() => void activate(i)}
+                      onClick={() => (selected() ? void activate(index()) : mode() === "room" && look(index()))}
                     >
-                      <span class="h-2.5 w-2.5 rounded-full" style={{ background: g.meta.accent, "box-shadow": `0 0 10px ${g.meta.accent}` }} />
-                      {g.meta.title}
+                      <StopIcon station={station} color={color} />
+                      <span class="hidden sm:inline">{stopTitle(station)}</span>
                     </button>
                   );
                 }}
               </For>
             </div>
             <button
-              aria-label="Next"
-              class="pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-xl font-bold hover:bg-white/20 disabled:opacity-30"
+              aria-label="Next stop"
+              class="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xl font-bold hover:bg-white/20 disabled:opacity-30 sm:h-11 sm:w-11"
               disabled={focus() === stations.length - 1 || mode() !== "room"}
               onClick={() => look(focus() + 1)}
             >
@@ -296,6 +391,22 @@ const Arcade: Component = () => {
             </button>
           </nav>
         </div>
+      </Show>
+      <Show when={mode() === "room" && !current() && hover()}>
+        {(h) => {
+          const station = () => stations[h().i];
+          const action = () => (station().kind === "game" ? "click to play" : station().kind === "door" ? "click to go home" : "click to read");
+          return (
+            <div
+              data-testid="arcade-hover"
+              class="pointer-events-none absolute z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-space/85 px-3.5 py-1 text-base font-bold shadow-float"
+              style={{ left: `clamp(8rem, ${h().x}px, calc(100vw - 8rem))`, top: `${h().y + 24}px`, color: stopColor(station()) }}
+            >
+              {stopTitle(station())}
+              <span class="ml-1.5 font-sans text-sm font-semibold text-starlight/70">· {action()}</span>
+            </div>
+          );
+        }}
       </Show>
       <Show when={current()} keyed>
         {(game) => <GameFrame game={game} />}

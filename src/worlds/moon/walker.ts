@@ -13,7 +13,7 @@ export const PHYSICS = {
   coyote: 0.12,
   buffer: 0.14,
   eye: 1.7,
-  pitchLimit: 1.45,
+  pitchLimit: 1.3,
 };
 
 export interface Contact {

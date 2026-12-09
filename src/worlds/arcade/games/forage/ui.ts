@@ -1,6 +1,7 @@
 import { createStore } from "solid-js/store";
 import type { Spawn } from "./forest";
 import type { Guide } from "./guide";
+import type { PressResult } from "./inspect";
 import type { RunEnd } from "./run";
 
 export type Phase = "title" | "guide" | "play" | "inspect" | "over";
@@ -30,7 +31,7 @@ export interface UiState {
   confirmHome: boolean;
   spawn: Spawn | null;
   underside: boolean;
-  pressed: boolean;
+  press: PressResult | null;
   closing: boolean;
   end: RunEnd | null;
   best: number;
@@ -75,7 +76,7 @@ export const createUi = (touch: boolean, reduced: boolean) =>
     confirmHome: false,
     spawn: null,
     underside: false,
-    pressed: false,
+    press: null,
     closing: false,
     end: null,
     best: 0,

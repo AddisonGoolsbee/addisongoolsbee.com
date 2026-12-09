@@ -5,10 +5,12 @@ import { seeded } from "../../src/worlds/arcade/games/jugs/rng";
 import { POINTS, scorePiece } from "../../src/worlds/arcade/games/jugs/score";
 import type { Features } from "../../src/worlds/arcade/games/jugs/structure";
 
+const hang = (cm: number) => ({ x: 86 + cm * 2, y: -40, edge: 86, cm });
+
 const features = (over: Partial<Features> = {}): Features => ({
   heightCm: 0,
   standing: 0,
-  cantilevers: [],
+  overhangs: [],
   corners: 0,
   inverted: 0,
   bridges: 0,
@@ -32,7 +34,7 @@ describe("scoring", () => {
     const f = features({
       heightCm: 100,
       standing: 4,
-      cantilevers: [12, 8],
+      overhangs: [hang(12), hang(8)],
       corners: 1,
       inverted: 2,
       bridges: 1,
@@ -69,7 +71,7 @@ describe("placard", () => {
     expect(moodOf({ ...outcome, features: features() })).toBe("ruin");
     expect(moodOf({ ...outcome, before: 6, after: 2, features: features({ standing: 2 }) })).toBe("collapse");
     expect(moodOf({ ...outcome, features: features({ standing: 2, gildedTop: true }) })).toBe("gilded");
-    expect(moodOf({ ...outcome, features: features({ standing: 2, cantilevers: [9] }) })).toBe("cantilever");
+    expect(moodOf({ ...outcome, features: features({ standing: 2, overhangs: [hang(9)] }) })).toBe("cantilever");
     expect(moodOf({ ...outcome, before: 1, after: 1, features: features({ standing: 1, heightCm: 49 }) })).toBe("modest");
   });
 

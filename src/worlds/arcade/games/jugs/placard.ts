@@ -107,7 +107,7 @@ export function moodOf({ features: f, placed, before, after }: Outcome): Mood {
   if (before - after >= Math.max(2, Math.ceil(before / 2))) return "collapse";
   if (f.gildedTop) return "gilded";
   if (f.heavyOverLight > 0) return "heavy";
-  if (f.cantilevers.length > 0) return "cantilever";
+  if (f.overhangs.length > 0) return "cantilever";
   if (f.corners > 0) return "corner";
   if (f.inverted > 0) return "inverted";
   if (f.bridges > 0) return "bridge";

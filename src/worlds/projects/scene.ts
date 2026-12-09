@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { languageColor, rgbOf } from "./colors";
-import type { Projects } from "./data";
+import { pictureUrl, shown, type Projects } from "./data";
 import { angles, direction, hashString, HEAT_LAT, heatMap, lonOf, mulberry32, SEAM, type Layout } from "./layout";
 import type { Rig } from "./rig";
 import * as glsl from "./shaders";
@@ -23,6 +23,10 @@ export interface Scene {
   render(rig: Rig, frame: Frame): void;
   resize(width: number, height: number, dpr: number): void;
   vfov(): number;
+  pictureRepos: number[];
+  loadPicture(repo: number): void;
+  setPicture(repo: number, alpha: number): void;
+  pictureReady(repo: number): boolean;
   dispose(): void;
   positions: Float32Array;
   commitRefs: { repo: number; index: number; time: number }[];
@@ -240,6 +244,50 @@ export function createScene(canvas: HTMLCanvasElement, projects: Projects, timel
   add(dustGeo, material(glsl.dustVertex, glsl.dustFragment, shared, defines), "points", 4);
   add(commitGeo, material(glsl.commitVertex, glsl.commitFragment, shared, defines), "points", 5);
 
+  const pictureGeo = new THREE.PlaneGeometry(1, 1);
+  geometries.push(pictureGeo);
+  const textures: THREE.Texture[] = [];
+  const pictures = new Map(
+    projects.repos
+      .filter(shown)
+      .map((r) => {
+        const image = r.images.find((p) => p.kind !== "code")!;
+        const region = layout.regions[r.index];
+        const blob = layout.blobs.filter((b) => b.repo === r.index).sort((a, b) => b.weight - a.weight || b.size - a.size)[0];
+        const lon = Math.min(region.lon1, Math.max(region.lon0, blob.lon));
+        const aspect = image.w / image.h;
+        let h = region.height * R * 0.9;
+        const w = Math.min(h * aspect, Math.max((region.lon1 - region.lon0) * Math.cos(region.lat) * R, h));
+        h = w / aspect;
+        const uniforms = {
+          uMap: { value: null as THREE.Texture | null },
+          uAlpha: { value: 0 },
+          uSize: { value: new THREE.Vector2(w, h) },
+          uTint: { value: new THREE.Color(languageColor(r.language)) },
+        };
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: glsl.pictureVertex,
+          fragmentShader: glsl.pictureFragment,
+          uniforms,
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+        });
+        materials.push(mat);
+        const mesh = new THREE.Mesh(pictureGeo, mat);
+        mesh.position.fromArray(direction(lon, region.lat).map((x) => x * R * 0.96));
+        mesh.lookAt(0, 0, 0);
+        mesh.scale.set(w, h, 1);
+        mesh.renderOrder = 2.5;
+        mesh.visible = false;
+        mesh.frustumCulled = false;
+        scene.add(mesh);
+        const entry = { mesh, uniforms, url: pictureUrl(image, "large"), loading: false };
+        return [r.index, entry] as const;
+      }),
+  );
+  const loader = new THREE.TextureLoader();
+
   let width = 1;
   let height = 1;
   let dpr = 1;
@@ -305,6 +353,25 @@ export function createScene(canvas: HTMLCanvasElement, projects: Projects, timel
       out.y = (-tmp.y * 0.5 + 0.5) * height;
       return out;
     },
+    pictureRepos: [...pictures.keys()],
+    loadPicture(repo) {
+      const pic = pictures.get(repo);
+      if (!pic || pic.loading) return;
+      pic.loading = true;
+      loader.load(pic.url, (tex) => {
+        tex.anisotropy = 4;
+        textures.push(tex);
+        pic.uniforms.uMap.value = tex;
+      });
+    },
+    setPicture(repo, alpha) {
+      const pic = pictures.get(repo)!;
+      pic.uniforms.uAlpha.value = alpha;
+      pic.mesh.visible = alpha > 0.003 && !!pic.uniforms.uMap.value;
+    },
+    pictureReady(repo) {
+      return !!pictures.get(repo)?.uniforms.uMap.value;
+    },
     hitShell(x, y) {
       const d = ray(x, y);
       const b = origin.dot(d);
@@ -327,6 +394,7 @@ export function createScene(canvas: HTMLCanvasElement, projects: Projects, timel
     },
     dispose() {
       geometries.forEach((g) => g.dispose());
+      textures.forEach((t) => t.dispose());
       materials.forEach((m) => m.dispose());
       shellUniforms.uDensity.value.dispose();
       renderer.dispose();
