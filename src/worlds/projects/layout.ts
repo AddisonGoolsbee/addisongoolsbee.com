@@ -177,6 +177,39 @@ export function buildLayout(projects: Projects, timeline: Timeline): Layout {
   return { regions, placed, links, blobs };
 }
 
+export const HEAT_LAT = MAX_LAT + 0.25;
+
+function blur(src: Float32Array, w: number, h: number, sigma: number, horizontal: boolean) {
+  const r = Math.ceil(sigma * 2.5);
+  const kernel = Array.from({ length: 2 * r + 1 }, (_, k) => Math.exp(-((k - r) ** 2) / (2 * sigma * sigma)));
+  const out = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let k = -r; k <= r; k++) {
+        const xx = horizontal ? Math.min(w - 1, Math.max(0, x + k)) : x;
+        const yy = horizontal ? y : Math.min(h - 1, Math.max(0, y + k));
+        sum += src[yy * w + xx] * kernel[k + r];
+      }
+      out[y * w + x] = sum;
+    }
+  }
+  return out;
+}
+
+export function heatMap(projects: Projects, layout: Layout, w: number, h: number) {
+  const grid = new Float32Array(w * h);
+  for (const c of projects.commits) {
+    const place = layout.placed[c.repo][c.index];
+    const x = Math.min(w - 1, Math.max(0, Math.floor(pOfLon(place.lon) * w)));
+    const y = Math.min(h - 1, Math.max(0, Math.floor(((place.lat + HEAT_LAT) / (2 * HEAT_LAT)) * h)));
+    grid[y * w + x] += 1 + Math.log2(1 + c.files) * 0.3;
+  }
+  const smooth = blur(blur(grid, w, h, 2.6, true), w, h, 2.2, false);
+  const max = smooth.reduce((a, b) => Math.max(a, b), 0);
+  return smooth.map((v) => Math.sqrt(v / max));
+}
+
 const lonDistance = (a: number, b: number) => {
   const d = Math.abs(wrap(a) - wrap(b));
   return Math.min(d, TAU - d);

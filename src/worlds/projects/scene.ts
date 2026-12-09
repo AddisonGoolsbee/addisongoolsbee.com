@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { languageColor, rgbOf } from "./colors";
 import type { Projects } from "./data";
-import { angles, direction, hashString, lonOf, mulberry32, SEAM, type Layout } from "./layout";
+import { angles, direction, hashString, HEAT_LAT, heatMap, lonOf, mulberry32, SEAM, type Layout } from "./layout";
 import type { Rig } from "./rig";
 import * as glsl from "./shaders";
 import type { Timeline } from "./timeline";
@@ -39,28 +39,18 @@ export interface Frame {
   offsetY: number;
 }
 
-function densityTexture(projects: Projects, timeline: Timeline) {
+function densityTexture(projects: Projects, layout: Layout) {
   const W = 256;
-  const data = new Float32Array(W);
-  for (const c of projects.commits) {
-    const p = timeline.warp(timeline.toU(c.time));
-    data[Math.min(W - 1, Math.floor(p * W))] += 1 + Math.log2(1 + c.files) * 0.3;
-  }
-  const blurred = new Float32Array(W);
-  for (let i = 0; i < W; i++) {
-    let s = 0;
-    for (let k = -5; k <= 5; k++) s += (data[Math.min(W - 1, Math.max(0, i + k))] ?? 0) * Math.exp(-(k * k) / 8);
-    blurred[i] = s;
-  }
-  const max = Math.max(...blurred);
-  const bytes = new Uint8Array(W * 4);
-  blurred.forEach((v, i) => {
-    bytes[i * 4] = Math.round(Math.sqrt(v / max) * 255);
+  const H = 64;
+  const heat = heatMap(projects, layout, W, H);
+  const bytes = new Uint8Array(W * H * 4);
+  heat.forEach((v, i) => {
+    bytes[i * 4] = Math.round(v * 255);
     bytes[i * 4 + 3] = 255;
   });
-  const tex = new THREE.DataTexture(bytes, W, 1, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(bytes, W, H, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
-  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
   return tex;
 }
@@ -230,8 +220,9 @@ export function createScene(canvas: HTMLCanvasElement, projects: Projects, timel
     uFront: { value: 0 },
     uFrontAlpha: { value: 0 },
     uReveal: { value: 1 },
-    uDensity: { value: densityTexture(projects, timeline) },
+    uDensity: { value: densityTexture(projects, layout) },
     uSeam: { value: SEAM },
+    uHeatLat: { value: HEAT_LAT },
   };
   const shellMat = new THREE.ShaderMaterial({
     vertexShader: glsl.shellVertex,

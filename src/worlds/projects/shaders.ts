@@ -166,6 +166,7 @@ uniform float uFrontAlpha;
 uniform float uReveal;
 uniform sampler2D uDensity;
 uniform float uSeam;
+uniform float uHeatLat;
 varying vec3 vDir;
 const float TAU = 6.28318530718;
 float lonGap(float a, float b) {
@@ -185,11 +186,11 @@ void main() {
 
   float p = (lon - uSeam * 0.5) / (TAU - uSeam);
   float edge = p < 0.0 ? p : p > 1.0 ? p - 1.0 : 0.0;
-  float dens = texture2D(uDensity, vec2(clamp(p, 0.0, 1.0), 0.5)).r * exp(-edge * edge * 2500.0);
+  vec2 heatUv = vec2(clamp(p, 0.0, 1.0), clamp((lat + uHeatLat) / (2.0 * uHeatLat), 0.0, 1.0));
+  float dens = texture2D(uDensity, heatUv).r * exp(-edge * edge * 2500.0) * smoothstep(uHeatLat, uHeatLat - 0.2, abs(lat));
   float shown = smoothstep(0.0, 0.004, uReveal - p);
-  float band = exp(-lat * lat * 3.2);
-  color += vec3(0.03, 0.13, 0.14) * dens * band * shown;
-  color += vec3(0.12, 0.06, 0.22) * dens * dens * band * shown;
+  color += vec3(0.03, 0.15, 0.17) * dens * shown;
+  color += vec3(0.14, 0.07, 0.26) * dens * dens * dens * shown;
 
   float fade = smoothstep(1.45, 0.95, abs(lat));
   for (int i = 0; i < YEARS; i++) {
