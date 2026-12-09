@@ -462,9 +462,10 @@ export function createWorld(opts: WorldOptions): World {
   const updatePictures = (dt: number) => {
     const pxPerRad = height / scene.vfov();
     const k = 1 - Math.exp(-dt * (calm ? 30 : 4));
+    const moving = Math.abs(rig.vYaw) + Math.abs(rig.vPitch) + Math.abs(rig.vDist) > 0.35;
     for (const i of scene.pictureRepos) {
       let want = 0;
-      if (firstU[i] <= u && mode !== "intro") {
+      if (firstU[i] <= u && mode !== "intro" && (i === selected || !moving)) {
         const c = centerPoints[i];
         scene.project(c[0], c[1], c[2], view);
         const apparent = (layout.regions[i].height * R * pxPerRad) / Math.max(view.depth, 1) / height;

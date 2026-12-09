@@ -343,7 +343,7 @@ test("keeps the selected project and commit in the address", async ({ page }) =>
 test("shows a project's pictures in a gallery and a lightbox", async ({ page }) => {
   await page.goto("/projects?project=blindfold-art");
   await expect(card(page)).toHaveAttribute("data-repo", "blindfold-art");
-  await expect(page.getByTestId("project-gallery-thumb")).toHaveCount(5);
+  await expect(page.getByTestId("project-gallery-thumb")).toHaveCount(7);
   await page.getByTestId("project-gallery-thumb").nth(2).click();
   await expect(page.getByTestId("project-gallery-lead").locator("img")).toHaveAttribute("src", /blindfold-art-3-t\.webp$/);
   await page.getByTestId("project-gallery-lead").click();
