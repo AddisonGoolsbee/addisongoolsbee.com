@@ -1,4 +1,4 @@
-import { angleBetween, cross, dot, mulberry32, normalize, rotateAround, surfacePoint, type V3 } from "./vec";
+import { angleBetween, dot, mulberry32, normalize, rotateAround, surfacePoint, type V3 } from "./vec";
 
 export const RADIUS = 36;
 
@@ -30,7 +30,7 @@ export const CARD_DISTANCE = 320;
 export const HATCH = surfacePoint(SPAWN, heading(58), 1.12);
 export const PAD = surfacePoint(SPAWN, heading(-112), 7 / RADIUS);
 export const HENGE: V3 = normalize([0.18, -0.55, 1]);
-export const DIP = surfacePoint(SPAWN, heading(-28), 0.5);
+export const DIP = surfacePoint(SPAWN, heading(-28), 0.32);
 
 export const HATCH_CRATER = 0.17;
 
@@ -144,10 +144,4 @@ export function surfaceRadius(dir: V3) {
 
 export function isCraterFloor(dir: V3) {
   return CRATERS.some((c) => dot(dir, c.dir) > Math.cos(c.size * 0.85));
-}
-
-export function surfaceFrame(dir: V3) {
-  const up = normalize(dir);
-  const east = normalize(cross([0, 1, 0.0001], up));
-  return { up, east, north: cross(up, east) };
 }

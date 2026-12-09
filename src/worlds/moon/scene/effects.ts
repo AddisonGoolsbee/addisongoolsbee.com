@@ -130,7 +130,7 @@ export interface Print {
   fwd: V3;
 }
 
-export function groundNormal(dir: V3, fwd: V3) {
+function groundNormal(dir: V3, fwd: V3) {
   const up = normalize(dir);
   const right = cross(fwd, up);
   const e = 0.25 / surfaceRadius(up);

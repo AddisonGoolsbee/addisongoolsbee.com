@@ -3,7 +3,7 @@ import { rgb, type PaletteName } from "../../../palette";
 import { CARD_DIR } from "../terrain";
 import { normalize } from "../vec";
 
-export const SUN = new THREE.Vector3(...normalize([-0.55, 0.8, 0.35]));
+export const SUN = new THREE.Vector3(...normalize([-0.75, 0.5, 0.45]));
 const CARD = new THREE.Vector3(...CARD_DIR);
 
 export type Tint = PaletteName | [number, number, number];

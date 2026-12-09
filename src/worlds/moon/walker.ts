@@ -66,8 +66,6 @@ export function basis(w: Walker) {
 
 export const eyeOf = (w: Walker, height = PHYSICS.eye) => addScaled(w.pos, normalize(w.pos), height);
 
-export const radialSpeed = (w: Walker) => dot(w.vel, normalize(w.pos));
-
 export function stepWalker(w: Walker, input: WalkInput, dt: number, probe: GroundProbe): StepResult {
   const up = normalize(w.pos);
   w.fwd = normalize(tangent(rotateAround(w.fwd, up, -input.turn), up));

@@ -1,7 +1,5 @@
 export type V3 = [number, number, number];
 
-export const v3 = (x = 0, y = 0, z = 0): V3 => [x, y, z];
-export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
 export const addScaled = (a: V3, b: V3, s: number): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -10,7 +8,6 @@ export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[
 export const length = (a: V3) => Math.hypot(a[0], a[1], a[2]);
 export const distance = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 export const normalize = (a: V3): V3 => scale(a, 1 / length(a));
-export const lerp = (a: V3, b: V3, t: number): V3 => addScaled(a, sub(b, a), t);
 
 export const tangent = (v: V3, up: V3): V3 => addScaled(v, up, -dot(v, up));
 

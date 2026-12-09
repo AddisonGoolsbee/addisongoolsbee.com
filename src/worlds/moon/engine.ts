@@ -254,8 +254,8 @@ export function startMoon(o: MoonOptions) {
   };
 
   const plantFlag = () => {
-    const at = surfacePoint(normalize(walker.pos), walker.fwd, 1.1 / RADIUS);
-    flagMark = { pos: scale(at, surfaceRadius(at)), fwd: rotateAround(walker.fwd, at, 2.2) };
+    const at = surfacePoint(normalize(walker.pos), walker.fwd, 1.7 / RADIUS);
+    flagMark = { pos: scale(at, surfaceRadius(at)), fwd: rotateAround(walker.fwd, at, 0.5) };
     flagDrop = 0;
     flagWobble = 0;
     flagWobbleVel = reducedMotion ? 0 : 2.5;

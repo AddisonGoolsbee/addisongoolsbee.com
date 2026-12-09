@@ -180,8 +180,6 @@ function layTrail(add: (pos: V3, fwd: V3) => void) {
   }
 }
 
-export type World = ReturnType<typeof buildWorld>;
-
 export function disposeScene(scene: THREE.Scene) {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();

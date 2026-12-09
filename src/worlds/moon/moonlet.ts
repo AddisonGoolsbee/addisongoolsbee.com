@@ -1,7 +1,7 @@
 import { DIP, SPAWN, surfaceRadius } from "./terrain";
 import { addScaled, cross, damp, headingTowards, normalize, rotateAround, scale, sub, type V3 } from "./vec";
 
-export const MOONLET = { radius: 1, period: 46, high: 6.5, low: 1.9, width: 0.42, start: -0.95, stiffness: 7, damping: 1.4 };
+export const MOONLET = { radius: 1.15, period: 40, linger: 0.6, high: 6.5, low: 1.9, width: 0.42, start: -0.95, stiffness: 7, damping: 1.4 };
 
 const along = rotateAround(headingTowards(DIP, SPAWN), DIP, 1.1);
 const axis = normalize(cross(DIP, along));
@@ -17,7 +17,7 @@ export interface Moonlet {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function dipWeight(phase: number) {
+function dipWeight(phase: number) {
   const d = wrap(phase) / MOONLET.width;
   return Math.exp(-d * d);
 }
@@ -34,7 +34,7 @@ export function createMoonlet(phase = MOONLET.start): Moonlet {
 }
 
 export function stepMoonlet(m: Moonlet, dt: number) {
-  m.phase += ((Math.PI * 2) / MOONLET.period) * dt;
+  m.phase += ((Math.PI * 2) / MOONLET.period) * (1 - MOONLET.linger * dipWeight(m.phase)) * dt;
   const accel = addScaled(scale(m.offset, -MOONLET.stiffness), m.offsetVel, -MOONLET.damping);
   m.offsetVel = addScaled(m.offsetVel, accel, dt);
   m.offset = addScaled(m.offset, m.offsetVel, dt);
