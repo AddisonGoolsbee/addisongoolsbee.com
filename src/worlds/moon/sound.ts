@@ -117,6 +117,21 @@ export function createSound(muted: boolean) {
       tone("sine", f * 2.01, f * 2, 0.08, 0.35);
       burst("bandpass", f * 3, 6, 0.05, 0.15);
     },
+    tune() {
+      [0, 2, 4, 5, 6, 7].forEach((n, i) => {
+        const f = 196 * Math.pow(2, SCALE[n] / 12);
+        tone("sine", f * 1.25, f, 0.3, 0.6, i * 0.16);
+      });
+    },
+    found() {
+      [660, 880, 1320].forEach((f, i) => tone("sine", f, f * 0.99, 0.12, 0.35, i * 0.09));
+    },
+    tick() {
+      tone("square", 1250, 1150, 0.04, 0.06);
+    },
+    cancel() {
+      tone("triangle", 520, 260, 0.12, 0.22);
+    },
     boing() {
       tone("sine", 160, 640, 0.35, 0.5);
       tone("triangle", 320, 1280, 0.12, 0.45, 0.03);

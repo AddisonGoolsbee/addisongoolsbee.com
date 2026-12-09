@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MOONLET, createMoonlet, knockMoonlet, orbitCenter, stepMoonlet } from "../../src/worlds/moon/moonlet";
-import { decode, encode } from "../../src/worlds/moon/save";
+import { decode, decodeHere, encode, encodeHere } from "../../src/worlds/moon/save";
 import { DIP, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { PHYSICS } from "../../src/worlds/moon/walker";
 import { angleBetween, length, normalize } from "../../src/worlds/moon/vec";
@@ -47,18 +47,38 @@ describe("the gold moonlet", () => {
   });
 });
 
-describe("saved footprints and flag", () => {
+describe("saved footprints, flag and log", () => {
+  const empty = { prints: [], flag: null, found: [], seen: [], best: 0 };
+
   it("round-trips through storage text, rounded to centimetres", () => {
-    const text = encode({ prints: [{ pos: [1.234, 36.001, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] } });
-    expect(decode(text)).toEqual({ prints: [{ pos: [1.23, 36, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] } });
+    const text = encode({ prints: [{ pos: [1.234, 36.001, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] }, found: ["flag", "kick"], seen: ["hatch"], best: 12.345 });
+    expect(decode(text)).toEqual({ prints: [{ pos: [1.23, 36, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] }, found: ["flag", "kick"], seen: ["hatch"], best: 12.35 });
   });
 
   it("ignores missing or damaged data", () => {
-    expect(decode(null)).toEqual({ prints: [], flag: null });
-    expect(decode("{nope")).toEqual({ prints: [], flag: null });
-    expect(decode(JSON.stringify({ prints: [[1, 2], [0, 36, 0, 1, 0, 0]], flag: "x" }))).toEqual({
+    expect(decode(null)).toEqual(empty);
+    expect(decode("{nope")).toEqual(empty);
+    expect(decode(JSON.stringify({ prints: [[1, 2], [0, 36, 0, 1, 0, 0]], flag: "x", found: [1, "ride"], best: -3 }))).toEqual({
+      ...empty,
       prints: [{ pos: [0, 36, 0], fwd: [1, 0, 0] }],
-      flag: null,
+      found: ["ride"],
     });
+  });
+
+  it("reads an older save without a log", () => {
+    expect(decode(JSON.stringify({ prints: [], flag: [0, 36, 0, 1, 0, 0] }))).toEqual({ ...empty, flag: { pos: [0, 36, 0], fwd: [1, 0, 0] } });
+  });
+});
+
+describe("where you were standing", () => {
+  it("round-trips position, heading, pitch and the hatch", () => {
+    const here = decodeHere(encodeHere({ pos: [1.234, 35.9, -2], fwd: [0, 0, -1], pitch: -0.333, hatch: true }));
+    expect(here).toEqual({ pos: [1.23, 35.9, -2], fwd: [0, 0, -1], pitch: -0.33, hatch: true });
+  });
+
+  it("rejects anything that is not a full spot", () => {
+    expect(decodeHere(null)).toBeNull();
+    expect(decodeHere("[1,2,3]")).toBeNull();
+    expect(decodeHere("oops")).toBeNull();
   });
 });

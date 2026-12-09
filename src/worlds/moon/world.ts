@@ -4,9 +4,9 @@ import { HATCH, HENGE, PAD, RADIUS, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } f
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
-import { buildFlag, buildHatch, buildMoonlet, buildPad, jugGeometry, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
+import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, jugGeometry, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
-import { faceted, jitter, mix, shade, toon } from "./scene/look";
+import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
 
 export interface Boulder {
   center: V3;
@@ -139,11 +139,39 @@ export function buildWorld(reducedMotion: boolean) {
   plant(sign, HENGE, scale(SPAWN_HEADING, -1));
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 6), toon({ color: "dusk" }));
   post.position.y = 0.45;
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ map: plaque.texture, side: THREE.DoubleSide, glow: 0.35 }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ map: plaque.texture, glow: 0.35 }));
   board.position.y = 1.05;
   board.rotation.x = -0.35;
-  sign.add(post, board);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ color: "dusk" }));
+  back.position.y = 1.05;
+  back.rotation.set(-0.35, Math.PI, 0);
+  sign.add(post, board, back);
   scene.add(sign);
+  const signBase = scale(hengeUp, surfaceRadius(hengeUp));
+
+  const beacon = buildBeam(70, "#7fe6dc");
+  beacon.scale.set(0.8, 1, 0.8);
+  const beaconGroup = new THREE.Group();
+  plant(beaconGroup, HENGE);
+  beaconGroup.add(beacon);
+  scene.add(beaconGroup);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.45, 16),
+    new THREE.MeshBasicMaterial({
+      map: radialTexture([
+        [0, "rgba(5,7,15,0.55)"],
+        [0.6, "rgba(5,7,15,0.3)"],
+        [1, "rgba(5,7,15,0)"],
+      ]),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  const shadowGroup = new THREE.Group();
+  shadowGroup.add(shadow);
+  scene.add(shadowGroup);
 
   const dust = createDust(reducedMotion ? 160 : 420);
   scene.add(dust.points);
@@ -157,7 +185,7 @@ export function buildWorld(reducedMotion: boolean) {
   flag.held.group.scale.setScalar(0.22);
   camera.add(flag.held.group);
 
-  return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, prints, plaque, ground };
+  return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => void) {
