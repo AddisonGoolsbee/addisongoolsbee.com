@@ -7,6 +7,10 @@ import * as glsl from "./shaders";
 import type { Timeline } from "./timeline";
 
 export const R = 100;
+export const GAP_LON = 0.35;
+export const GAP_LAT = 0.85;
+export const GAP = direction(GAP_LON, GAP_LAT).map((x) => x * R);
+const GAP_CLEAR = Math.cos(0.08);
 const DUST_CAP = 420;
 
 export interface View {
@@ -27,6 +31,7 @@ export interface Scene {
   loadPicture(repo: number): void;
   setPicture(repo: number, alpha: number): void;
   pictureReady(repo: number): boolean;
+  addMark(stars: number[][], ring: number[][]): void;
   dispose(): void;
   positions: Float32Array;
   commitRefs: { repo: number; index: number; time: number }[];
@@ -207,9 +212,14 @@ export function createScene(canvas: HTMLCanvasElement, projects: Projects, timel
   const starSize = new Float32Array(starCount);
   const starSeed = new Float32Array(starCount);
   for (let i = 0; i < starCount; i++) {
-    const y = rand() * 2 - 1;
-    const a = rand() * Math.PI * 2;
-    const s = Math.sqrt(1 - y * y);
+    let y = 0;
+    let a = 0;
+    let s = 0;
+    do {
+      y = rand() * 2 - 1;
+      a = rand() * Math.PI * 2;
+      s = Math.sqrt(1 - y * y);
+    } while ((Math.cos(a) * s * GAP[0] + y * GAP[1] + Math.sin(a) * s * GAP[2]) / R > GAP_CLEAR);
     starPos.set([Math.cos(a) * s * R * 0.995, y * R * 0.995, Math.sin(a) * s * R * 0.995], i * 3);
     starSize[i] = 0.12 + rand() ** 5 * 0.35;
     starSeed[i] = rand();
@@ -354,6 +364,16 @@ export function createScene(canvas: HTMLCanvasElement, projects: Projects, timel
       return out;
     },
     pictureRepos: [...pictures.keys()],
+    addMark(stars, ring) {
+      const starGeo = new THREE.BufferGeometry();
+      attr(starGeo, "position", new Float32Array(stars.flat()), 3);
+      attr(starGeo, "aSize", new Float32Array(stars.length).fill(0.66), 1);
+      attr(starGeo, "aSeed", new Float32Array(stars.map((_, i) => 0.42 + i * 0.05)), 1);
+      add(starGeo, material(glsl.starVertex, glsl.starFragment, { uClock: shared.uClock, uScale: shared.uScale }, {}), "points", 1.5);
+      const ringGeo = new THREE.BufferGeometry();
+      attr(ringGeo, "position", new Float32Array(ring.flatMap((p, i) => [...p, ...ring[(i + 1) % ring.length]])), 3);
+      add(ringGeo, material(glsl.ringVertex, glsl.ringFragment, {}, {}), "lines", 1.5);
+    },
     loadPicture(repo) {
       const pic = pictures.get(repo);
       if (!pic || pic.loading) return;
