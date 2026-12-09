@@ -126,6 +126,30 @@ export function buildSky(kit: Kit) {
   };
 }
 
+export function buildDust(kit: Kit) {
+  const r = rand(77);
+  const pos: number[] = [];
+  for (let i = 0; i < 160; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * (FLOOR_R - 0.4);
+    pos.push(Math.cos(a) * d, 0.2 + r() * 3.6, Math.sin(a) * d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({
+      size: 0.035,
+      map: kit.dot,
+      color: "#9fe8dd",
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+}
+
 export function buildDoor(kit: Kit) {
   const group = new THREE.Group();
   const frameMat = new THREE.MeshLambertMaterial({ color: palette.moonlit, flatShading: true });

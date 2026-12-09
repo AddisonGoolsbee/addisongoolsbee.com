@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
-import { buildBoard, buildDoor, buildIsland, buildSign, buildSky } from "./props";
+import { buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
 import { createRoomSound } from "./sfx";
 import { settled, stepSpring, type Spring } from "./spring";
 import { RADIUS, flickStation, nearestStation, rubberBand, stationAngle, type Station } from "./stations";
@@ -24,6 +24,17 @@ const ENTER_SECONDS = 1.15;
 const INTRO_SECONDS = 3.6;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+
+function progressAt(eased: number) {
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (easeInOut(mid) < eased) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
 
 function bezier(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, t: number, out: THREE.Vector3) {
   const u = 1 - t;
@@ -95,8 +106,15 @@ export function createRoom(o: RoomOptions) {
   reflection.scale.y = -1;
   reflection.traverse((obj) => (obj.renderOrder = -1));
   const reflectedMoon = reflection.getObjectByName("door-moon");
+  const mirrored = nodes.map((_, i) => reflection.children[i]);
   const sky = buildSky(kit);
-  scene.add(buildIsland(), world, reflection, pools, sky.group);
+  const dust = buildDust(kit);
+  const coin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.035, 0.007, 14),
+    new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
+  );
+  coin.visible = false;
+  scene.add(buildIsland(), world, reflection, pools, sky.group, dust, coin);
 
   const scores = { ...o.scores };
   const paintScores = () =>
@@ -120,6 +138,10 @@ export function createRoom(o: RoomOptions) {
   let last = 0;
   let frames = 0;
   const focusLevel = o.stations.map((_, i) => (i === target ? 1 : 0));
+  const bounce: Spring[] = o.stations.map(() => ({ x: 0, v: 0 }));
+  const coinFrom = new THREE.Vector3();
+  const coinTo = new THREE.Vector3();
+  let hovered = -1;
   const lean = { x: 0, y: 0, tx: 0, ty: 0 };
 
   const pos = new THREE.Vector3();
@@ -164,6 +186,7 @@ export function createRoom(o: RoomOptions) {
     const next = Math.min(n - 1, Math.max(0, i));
     if (next === target) return;
     target = next;
+    bounce[next].v += 2.4;
     sound.tick();
     o.onFocus(next);
   }
@@ -208,6 +231,23 @@ export function createRoom(o: RoomOptions) {
     camera.position.copy(pos);
     camera.lookAt(look);
 
+    if (!o.calm) {
+      nodes.forEach((node, i) => {
+        const b = stepSpring(bounce[i], 0, 170, 9, dt).x * 0.06;
+        node.scale.set(1 - b * 0.5, 1 + b, 1 - b * 0.5);
+        mirrored[i].scale.copy(node.scale);
+      });
+      dust.rotation.y = time * 0.02;
+      dust.position.y = Math.sin(time * 0.3) * 0.1;
+    }
+    coin.visible = dollyMode === "in" && enterProgress < 0.32 && o.stations[dollyStation].kind === "game";
+    if (coin.visible) {
+      const u = enterProgress / 0.32;
+      coin.position.lerpVectors(coinFrom, coinTo, u);
+      coin.position.y += Math.sin(u * Math.PI) * 0.35;
+      coin.rotation.set(Math.PI / 2, -yaw.x, u * 14);
+    }
+
     const fps = o.calm ? 2 : 24;
     for (const [i, cab] of cabinets) {
       focusLevel[i] += ((i === target ? 1 : 0) - focusLevel[i]) * (1 - Math.exp(-dt * 6));
@@ -226,7 +266,7 @@ export function createRoom(o: RoomOptions) {
     sky.update(time);
     const lit = INTRO_SECONDS * intro;
     sign.material.opacity =
-      intro < 1 && lit < 1.7 ? (lit < 0.5 ? 0 : Math.sin(lit * 47) > 0.2 ? 1 : 0.15) : 0.92 + 0.08 * Math.sin(time * 9);
+      intro < 1 && lit < 1.7 ? (lit < 0.5 ? 0 : Math.sin(lit * 47) > 0.2 ? 1 : 0.15) : o.calm ? 1 : 0.92 + 0.08 * Math.sin(time * 9);
   }
 
   const frame = (now: number) => {
@@ -287,7 +327,12 @@ export function createRoom(o: RoomOptions) {
       lean.ty = ((e.clientY - box.top) / box.height) * 2 - 1;
     }
     if (!drag || drag.id !== e.pointerId) {
-      if (e.pointerType === "mouse" && dollyMode === "rest") o.canvas.style.cursor = stationAt(e) >= 0 ? "pointer" : "grab";
+      if (e.pointerType === "mouse" && dollyMode === "rest") {
+        const hit = stationAt(e);
+        if (hit !== hovered && hit >= 0) bounce[hit].v += 0.9;
+        hovered = hit;
+        o.canvas.style.cursor = hit >= 0 ? "pointer" : "grab";
+      }
       return;
     }
     const perPx = hfov() / o.canvas.clientWidth;
@@ -360,9 +405,11 @@ export function createRoom(o: RoomOptions) {
       setTarget(i);
       introSpeed = 4;
       dollyStation = i;
-      enterProgress = o.calm ? 1 : 0;
+      nodes[i].localToWorld(coinTo.set(0, 0.58, 0.34));
+      coinFrom.copy(camera.position).addScaledVector(camera.getWorldDirection(tmp), 0.8);
+      coinFrom.y -= 0.45;
+      enterProgress = o.calm ? 1 : progressAt(clamp01(dolly.x));
       dollyMode = o.calm ? "held" : "in";
-      dolly.x = o.calm ? 1 : 0;
       dolly.v = 0;
       sound.coin();
       sound.whoosh(true);
