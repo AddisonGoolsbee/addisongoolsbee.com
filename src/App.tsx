@@ -4,6 +4,7 @@ import Stylesheet from "./components/Stylesheet";
 import liveCss from "./index.css?inline";
 
 const Home = lazy(() => import("./pages/Home"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 const versionApps = import.meta.glob<{ default: Component }>("./previousVersions/*/App.tsx");
 const versionStyles = import.meta.glob<string>("./previousVersions/*/style.css", { query: "?raw", import: "default" });
@@ -48,6 +49,13 @@ const Live = () => (
   </>
 );
 
+const Lost = () => (
+  <>
+    <Stylesheet css={liveCss} />
+    <NotFound />
+  </>
+);
+
 export default function App() {
   return (
     <>
@@ -58,6 +66,7 @@ export default function App() {
       {worlds.map(({ path, component }) => (
         <Route path={path} component={component} />
       ))}
+      <Route path="*" component={Lost} />
     </>
   );
 }
