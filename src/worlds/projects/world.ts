@@ -435,6 +435,10 @@ export function createWorld(opts: WorldOptions): World {
     } else if (!target?.touch) target = null;
     if (target && (firstU[target.repo] > u || !matchesFlags[target.repo])) target = null;
     hovered = target?.repo ?? -1;
+    const aim = hoverPoint ? `${Math.round(hoverPoint.x)} ${Math.round(hoverPoint.y)}` : "";
+    if (canvas.dataset.aim !== aim) canvas.dataset.aim = aim;
+    const under = target ? projects.repos[target.repo].name : "";
+    if (canvas.dataset.under !== under) canvas.dataset.under = under;
     canvas.style.cursor = gesture?.dragged ? "grabbing" : target ? "pointer" : "default";
     let info: HoverInfo | null = null;
     if (target) {

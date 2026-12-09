@@ -532,8 +532,9 @@ test("the card holds the view still and a click on empty sky does nothing", asyn
   let empty: [number, number] | null = null;
   for (const [x, y] of [[300, 200], [300, 650], [700, 160], [180, 400], [800, 700], [500, 450]]) {
     await page.mouse.move(x, y);
+    await expect(canvas(page)).toHaveAttribute("data-aim", `${x} ${y}`);
     await settle(page);
-    if ((await page.getByTestId("popup").count()) === 0) {
+    if ((await canvas(page).getAttribute("data-under")) === "") {
       empty = [x, y];
       break;
     }
