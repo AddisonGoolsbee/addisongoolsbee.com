@@ -25,6 +25,14 @@ export async function waitForImages(page: Page) {
   );
 }
 
+export async function waitForEntrance(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const entering = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.all(entering.map((a) => a.finished));
+  });
+}
+
 export async function openHome(page: Page, path = "/") {
   await page.goto(path);
   await expect(nameEl(page)).toHaveText(DEFAULT_NAME);

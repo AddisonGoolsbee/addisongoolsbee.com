@@ -1,5 +1,5 @@
 import { test, expect, readProbe } from "../support/fixtures";
-import { blurb, changelog, nameEl, navButton, openHome, portraits } from "../support/site";
+import { blurb, changelog, nameEl, navButton, openHome, portraits, waitForEntrance } from "../support/site";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -23,11 +23,7 @@ test("stacks the blurb above the portrait without horizontal overflow", async ({
 
 test("puts the name on its own line below 'My name is'", async ({ page }) => {
   await openHome(page);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    const entering = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.all(entering.map((a) => a.finished));
-  });
+  await waitForEntrance(page);
   const intro = (await page.getByText("My name is").boundingBox())!;
   const name = (await nameEl(page).boundingBox())!;
   expect(name.y).toBeGreaterThan(intro.y + 5);
@@ -43,8 +39,11 @@ test("the changelog fits on a phone", async ({ page }) => {
 
 test("triple tapping the portrait opens a secret field that unlocks secrets", async ({ page }) => {
   await openHome(page);
-  const portrait = portraits(page).first();
-  for (let i = 0; i < 3; i++) await portrait.tap();
+  await waitForEntrance(page);
+  const box = (await portraits(page).first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, page.viewportSize()!.height)) / 2;
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
   const field = page.getByPlaceholder("Type secret here...");
   await expect(field).toBeVisible();
   await expect(field).toBeFocused();
