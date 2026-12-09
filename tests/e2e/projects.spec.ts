@@ -483,3 +483,15 @@ test("arrow keys step projects and Back closes the card it opened", async ({ pag
   await expect(card(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/projects$/);
 });
+
+test("tells a project's story without git noise and labels pictures drawn from code", async ({ page }) => {
+  await page.goto("/projects?project=wiry");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  const story = page.getByTestId("project-card-story");
+  await expect(story.locator("li")).toHaveCount(4);
+  await expect(story).not.toContainText(/\b(merge|wip)\b/i);
+  await expect(page.getByTestId("project-gallery-lead")).toContainText("From the code");
+  await page.goto("/projects?project=computer-from-scratch");
+  await expect(card(page)).toHaveAttribute("data-repo", "computer-from-scratch");
+  await expect(page.getByTestId("project-card-story")).toHaveCount(0);
+});
