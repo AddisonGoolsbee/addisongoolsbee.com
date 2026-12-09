@@ -110,6 +110,11 @@ test("a scripted piece survives judging, sets the best score and hangs on the wa
   await expect(placard).toHaveAttribute("inert", "");
   await page.reload();
   await expect(page.getByTestId("jugs-artwork")).toHaveAttribute("aria-label", /Your best piece/, { timeout: 30_000 });
+  await page.getByTestId("arcade-exit").click();
+  await expect(page.getByTestId("arcade-showcase")).toContainText(title!);
+  const image = await page.evaluate(() => JSON.parse(localStorage.getItem("arcade:jugs:masterpiece")!).image as string);
+  expect(image).toMatch(/^data:image\/jpeg;base64,/);
+  expect(image.length).toBeLessThan(60_000);
 });
 
 test("a piece in progress survives a reload", async ({ page }) => {

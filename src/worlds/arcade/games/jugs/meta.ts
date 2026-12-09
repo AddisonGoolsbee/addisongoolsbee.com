@@ -1,4 +1,5 @@
 import type { ArcadeMeta } from "../../types";
+import { readMasterpiece } from "./keep";
 
 const meta: ArcadeMeta = {
   id: "jugs",
@@ -8,6 +9,10 @@ const meta: ArcadeMeta = {
   touchControls: "Drag to aim, lift to drop, ↻ turns. Exhibit when it is art.",
   unit: "points",
   accent: "#6fb8ff",
+  showcase: (storage) => {
+    const best = readMasterpiece(storage);
+    return best && { title: best.placard.title, caption: `“${best.placard.critic}”`, image: best.image };
+  },
 };
 
 export default meta;
