@@ -1,6 +1,6 @@
 export interface PointerHandlers {
   down(x: number, y: number, touch: boolean): "drag" | "dial" | "none";
-  look(dx: number, dy: number): void;
+  look(dx: number, dy: number, source: "mouse" | "touch"): void;
   dial(x: number, y: number): void;
   release(): void;
   tap(x: number, y: number): void;
@@ -34,6 +34,7 @@ export class Input {
     on(window, "blur", () => {
       this.keys.clear();
       this.pointers.clear();
+      handlers.hover(-1, -1);
     });
     on(el, "pointerdown", (e) => {
       this.onGesture();
@@ -45,10 +46,14 @@ export class Input {
     });
     on(el, "pointermove", (e) => {
       const p = this.pointers.get(e.pointerId);
-      if (e.pointerType === "mouse") handlers.hover(p ? -1 : e.clientX, e.clientY);
+      const mouse = e.pointerType === "mouse";
+      if (mouse) {
+        handlers.hover(e.clientX, e.clientY);
+        if (!p || p.kind === "drag") handlers.look(e.movementX, e.movementY, "mouse");
+      }
       if (!p) return;
       if (p.kind === "dial") handlers.dial(e.clientX, e.clientY);
-      else if (p.kind === "drag") handlers.look(e.clientX - p.x, e.clientY - p.y);
+      else if (p.kind === "drag" && !mouse) handlers.look(e.clientX - p.x, e.clientY - p.y, "touch");
       p.x = e.clientX;
       p.y = e.clientY;
     });
@@ -57,11 +62,15 @@ export class Input {
       if (!p) return;
       this.pointers.delete(e.pointerId);
       if (p.kind === "dial") handlers.release();
-      else if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8 && performance.now() - p.t < 400) handlers.tap(e.clientX, e.clientY);
+      else if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8 && (e.pointerType === "mouse" || performance.now() - p.t < 400)) handlers.tap(e.clientX, e.clientY);
     };
     on(el, "pointerup", end);
     on(el, "pointerleave", () => handlers.hover(-1, -1));
     on(el, "pointercancel", end);
+  }
+
+  get pressed() {
+    return this.pointers.size > 0;
   }
 
   held(...codes: string[]) {

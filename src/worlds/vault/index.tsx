@@ -67,6 +67,7 @@ const VaultWorld: Component = () => {
     entered: "",
     dial: 0,
     target: "",
+    aim: "",
     area: "antechamber",
     highfives: "",
     fade: null,
@@ -167,6 +168,7 @@ const VaultWorld: Component = () => {
       data-entered={hud.entered}
       data-dial={hud.dial}
       data-target={hud.target}
+      data-aim={hud.aim}
       data-area={hud.area}
       data-highfives={hud.highfives}
       data-ready={hud.ready ? "1" : "0"}
@@ -272,7 +274,7 @@ const VaultWorld: Component = () => {
 
       <Show when={!touch && intro() && hud.phase === "walk" && !hud.prompt}>
         <p class="absolute left-1/2 bottom-10 -translate-x-1/2 rounded-full bg-space/60 px-4 py-1.5 text-sm font-sans font-bold text-starlight/85 pointer-events-none animate-fade-in whitespace-nowrap">
-          WASD or ↑ ↓ to walk · ← → to turn · drag to look · E or click to use · ? for controls
+          Move the mouse to look · WASD or ↑ ↓ to walk · ← → to turn · E or click to use · ? for controls
         </p>
       </Show>
 
@@ -316,9 +318,9 @@ const VaultWorld: Component = () => {
               when={touch}
               fallback={
                 <>
-                  <li>W A S D or ↑ ↓ to walk</li>
-                  <li>← → to turn, or drag with the mouse to look</li>
-                  <li>E, Enter or click to use what you face</li>
+                  <li>Move the mouse to look. Hold it near an edge to keep turning.</li>
+                  <li>W A S D or ↑ ↓ to walk, ← → to turn</li>
+                  <li>Point at a thing to see what it is. E, Enter or click uses it.</li>
                   <li>Space to hop</li>
                   <li>At the dial: ← → or drag to turn, E to pull, ⌫ to undo, Esc to step back</li>
                   <li>C to read the plaque, ? for this list</li>

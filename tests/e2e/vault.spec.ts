@@ -81,9 +81,30 @@ async function solve(page: Page) {
   await page.keyboard.press("KeyE");
 }
 
+async function aim(page: Page, id: string) {
+  const vp = page.viewportSize()!;
+  for (let i = 0; i < 60; i++) {
+    const p = await page.evaluate((id) => window.__vault!.screenOf(id), id);
+    const inside = !p.behind && p.x > vp.width * 0.15 && p.x < vp.width * 0.85 && p.y > vp.height * 0.15 && p.y < vp.height * 0.85;
+    if (!inside) {
+      const right = p.behind ? p.x < vp.width / 2 : p.x > vp.width / 2;
+      await page.mouse.move(right ? vp.width * 0.97 : vp.width * 0.03, vp.height / 2);
+      await page.waitForTimeout(250);
+      continue;
+    }
+    await page.mouse.move(p.x, p.y);
+    await page.waitForTimeout(300);
+    if ((await vault(page).getAttribute("data-aim")) !== id) continue;
+    await page.waitForTimeout(300);
+    if ((await vault(page).getAttribute("data-aim")) === id) return;
+  }
+  throw new Error(`could not point at ${id}`);
+}
+
 async function clickThing(page: Page, id: string) {
-  const p = await page.evaluate((id) => window.__vault!.screenOf(id), id);
-  await page.mouse.click(p.x, p.y);
+  await aim(page, id);
+  await page.mouse.down();
+  await page.mouse.up();
 }
 
 test.describe("vault", () => {
@@ -171,6 +192,47 @@ test.describe("vault", () => {
     await expect(vault(page)).toHaveAttribute("data-phase", "dial");
   });
 
+  test("moving the mouse looks without a click and the window edge keeps turning", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    await page.waitForTimeout(1500);
+    const yaw = async () => (await page.evaluate(() => window.__vault!.where())).yaw;
+    await page.mouse.move(720, 450);
+    await page.waitForTimeout(300);
+    const start = await yaw();
+    await page.mouse.move(820, 450, { steps: 5 });
+    await page.waitForTimeout(400);
+    const moved = await yaw();
+    expect(start - moved).toBeGreaterThan(0.02);
+    await page.mouse.move(1430, 450);
+    await page.waitForTimeout(300);
+    const atEdge = await yaw();
+    await page.waitForTimeout(1000);
+    const later = await yaw();
+    expect(atEdge - later).toBeGreaterThan(0.3);
+    await page.getByTestId("vault-home").hover();
+    const parked = await yaw();
+    await page.waitForTimeout(600);
+    expect(Math.abs((await yaw()) - parked)).toBeLessThan(0.01);
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+  });
+
+  test("pointing at the dial shows its prompt and a click on empty floor does nothing", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    await page.evaluate(() => window.__vault!.teleport(0, -2.6, 0));
+    await aim(page, "dial");
+    await expect(vault(page)).toHaveAttribute("data-target", "dial");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Turn the dial");
+    await page.mouse.move(720, 870);
+    await expect(vault(page)).toHaveAttribute("data-aim", "");
+    await expect(page.getByTestId("vault-prompt")).toHaveCount(0);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+  });
+
   test("clicking the dial from where you land walks up to it", async ({ page }) => {
     await openVault(page);
     await landed(page);
@@ -234,14 +296,15 @@ test.describe("vault", () => {
     await expect(vault(page)).toHaveAttribute("data-phase", "inspect", { timeout: 30_000 });
     await page.keyboard.press("Escape");
     await expect(vault(page)).toHaveAttribute("data-phase", "walk");
-    await clickThing(page, "/v1_0");
-    await expect(page).toHaveURL(/\/v1_0$/, { timeout: 60_000 });
+    await clickThing(page, "/v1_1");
+    await expect(page).toHaveURL(/\/v1_1$/, { timeout: 60_000 });
     await page.goBack();
     await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(vault(page)).toHaveAttribute("data-phase", "walk");
     await expect(vault(page)).toHaveAttribute("data-area", "archive");
     const back = await page.evaluate(() => window.__vault!.where());
-    expect(Math.hypot(back.x, back.z + 16.6 + 6.2)).toBeLessThan(0.5);
+    const a = (54 * Math.PI) / 180;
+    expect(Math.hypot(back.x - Math.sin(a) * 6.2, back.z + 16.6 + Math.cos(a) * 6.2)).toBeLessThan(0.5);
     await page.getByTestId("vault-places").click();
     await page.getByTestId("vault-go-arcade").click();
     await expect(page).toHaveURL(/\/arcade$/);

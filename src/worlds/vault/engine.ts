@@ -46,6 +46,7 @@ export interface HudState {
   entered: string;
   dial: number;
   target: string;
+  aim: string;
   area: "antechamber" | "tunnel" | "archive";
   highfives: string;
   fade: string | null;
@@ -92,6 +93,8 @@ interface Waypoint {
 }
 
 const FALL_FROM = 19;
+const PITCH = 1.25;
+const EDGE = 0.12;
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const lookAt = (from: THREE.Vector3Like, to: THREE.Vector3Like) => {
@@ -232,6 +235,7 @@ export function createVault(opts: VaultOptions) {
   let modal = false;
   let noticeT = 0;
   let hoverAt: { x: number; y: number } | null = null;
+  const lookPending = { yaw: 0, pitch: 0 };
   let hovered: Interactable | null = null;
   let climb = -1;
   let hatchOpen = 0;
@@ -250,6 +254,7 @@ export function createVault(opts: VaultOptions) {
     entered: lock.entered.join(","),
     dial: lock.value,
     target: "",
+    aim: "",
     area: "antechamber",
     highfives: "",
     fade: null,
@@ -534,7 +539,7 @@ export function createVault(opts: VaultOptions) {
       at: dialWorld,
       reach: 3.6,
       look: true,
-      pick: door.dialPick,
+      pick: proxy(DOOR.r * 2, DOOR.r * 2, 0.2, { x: 0, z: DOOR_FRONT + 0.12, facing: 0 }, DOOR.y),
       enabled: () => !lock.open && phase === "walk",
       act: enterDial,
       far: () => walkTo([{ x: 0, z: DOOR_FRONT + 2.2 }], enterDial),
@@ -602,7 +607,7 @@ export function createVault(opts: VaultOptions) {
       at: new THREE.Vector3(ARCHIVE.x, 1.1, ARCHIVE.z),
       reach: 3.6,
       look: true,
-      pick: proxy(1.3, 1.45, 1.3, { x: ARCHIVE.x, z: ARCHIVE.z, facing: 0 }, 0.72),
+      pick: proxy(1.3, 1.9, 1.3, { x: ARCHIVE.x, z: ARCHIVE.z, facing: 0 }, 0.95),
       enabled: inArchive,
       act: () => walkTo([pedestalFront], inspectPedestal),
       far: () => walkTo([pedestalFront], inspectPedestal),
@@ -640,28 +645,15 @@ export function createVault(opts: VaultOptions) {
   ];
   let target: Interactable | null = null;
 
-  const pickTarget = () => {
-    if (phase !== "walk" && phase !== "dial") return null;
+  const pickTarget = (aimed: Interactable | null) => {
     if (phase === "dial") return interactables[1];
-    if (auto) return null;
-    const fx = -Math.sin(player.yaw);
-    const fz = -Math.cos(player.yaw);
+    if (phase !== "walk" || auto) return null;
+    const reachOf = (it: Interactable) => Math.hypot(it.at.x - player.x, it.at.z - player.z);
+    if (aimed && reachOf(aimed) <= aimed.reach) return aimed;
     let best: Interactable | null = null;
-    let bestScore = Infinity;
     for (const it of interactables) {
-      if (!it.enabled()) continue;
-      const flat = Math.hypot(it.at.x - player.x, it.at.z - player.z);
-      if (flat > it.reach) continue;
-      let score = flat;
-      if (it.look) {
-        const cos = ((it.at.x - player.x) * fx + (it.at.z - player.z) * fz) / Math.max(flat, 0.001);
-        if (cos < 0.86) continue;
-        score = flat * (2 - cos);
-      }
-      if (score < bestScore) {
-        best = it;
-        bestScore = score;
-      }
+      if (it.look || !it.enabled() || reachOf(it) > it.reach) continue;
+      if (!best || reachOf(it) < reachOf(best)) best = it;
     }
     return best;
   };
@@ -736,11 +728,16 @@ export function createVault(opts: VaultOptions) {
         }
         return "drag";
       },
-      look(dx, dy) {
-        if (phase !== "walk" && phase !== "fall") return;
-        const k = opts.touch ? 0.0062 : 0.0042;
-        player.yaw -= dx * k;
-        player.pitch = Math.max(-1.25, Math.min(1.25, player.pitch - dy * k));
+      look(dx, dy, source) {
+        if (modal || (phase !== "walk" && phase !== "fall")) return;
+        if (source === "touch") {
+          player.yaw -= dx * 0.0062;
+          player.pitch = Math.max(-PITCH, Math.min(PITCH, player.pitch - dy * 0.0062));
+          return;
+        }
+        const k = mouseLook();
+        lookPending.yaw -= dx * k;
+        lookPending.pitch -= dy * k;
       },
       dial(x, y) {
         if (phase !== "dial" || door.busy) return;
@@ -945,8 +942,30 @@ export function createVault(opts: VaultOptions) {
     return z < ARCHIVE.z + ARCHIVE.r ? "archive" : z < FACE_Z ? "tunnel" : "antechamber";
   }
 
+  const mouseLook = () => {
+    const hfov = 2 * Math.atan(Math.tan(deg(camera.fov) / 2) * camera.aspect);
+    return (0.4 * hfov) / Math.max(1, opts.canvas.clientWidth);
+  };
+
+  const applyLook = (dt: number) => {
+    const u = calm ? 1 : 1 - Math.exp(-dt * 20);
+    player.yaw += lookPending.yaw * u;
+    player.pitch += lookPending.pitch * u;
+    lookPending.yaw *= 1 - u;
+    lookPending.pitch *= 1 - u;
+    if (!calm && hoverAt && !input.pressed && !modal) {
+      const rect = opts.canvas.getBoundingClientRect();
+      const band = (t: number) => (t < EDGE ? -(((EDGE - t) / EDGE) ** 1.4) : t > 1 - EDGE ? ((t - 1 + EDGE) / EDGE) ** 1.4 : 0);
+      player.yaw -= band((hoverAt.x - rect.left) / rect.width) * 2.2 * dt;
+      player.pitch -= band((hoverAt.y - rect.top) / rect.height) * 1.1 * dt;
+    }
+    player.pitch = Math.max(-PITCH, Math.min(PITCH, player.pitch));
+  };
+
   const update = (dt: number) => {
     time += dt;
+    if (phase === "walk" || phase === "fall") applyLook(dt);
+    else lookPending.yaw = lookPending.pitch = 0;
     door.dial.getWorldPosition(dialWorld);
     if (phase === "fall") fallUpdate(dt);
     else if (phase === "walk") walkUpdate(dt);
@@ -1042,9 +1061,12 @@ export function createVault(opts: VaultOptions) {
       }
     }
 
-    target = pickTarget();
-    hovered = hoverAt && !opts.touch && (phase === "walk" || phase === "dial") && !modal ? pickAt(hoverAt.x, hoverAt.y) : null;
-    if (hovered?.id === "wheel") hovered = null;
+    const rect = opts.canvas.getBoundingClientRect();
+    const aimAt = !opts.touch && hoverAt ? hoverAt : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    let aimed = (phase === "walk" || phase === "dial") && !modal && !auto ? pickAt(aimAt.x, aimAt.y) : null;
+    if (aimed?.id === "wheel") aimed = null;
+    target = pickTarget(aimed);
+    hovered = !opts.touch && hoverAt ? aimed : null;
     opts.canvas.style.cursor = hovered ? "pointer" : "";
     if (noticeT > 0) {
       noticeT -= dt;
@@ -1055,6 +1077,7 @@ export function createVault(opts: VaultOptions) {
       detail: target?.detail ?? null,
       hover: hovered ? (hovered.detail ? `${hovered.label} · ${hovered.detail}` : hovered.label) : null,
       target: target?.id ?? "",
+      aim: aimed?.id ?? "",
       area: areaAt(player.z),
     });
 
@@ -1093,6 +1116,7 @@ export function createVault(opts: VaultOptions) {
   };
   const onVisibility = () => {
     cancelAnimationFrame(raf);
+    hoverAt = null;
     audio.pause(document.hidden);
     if (!document.hidden) {
       last = performance.now();
@@ -1132,7 +1156,7 @@ export function createVault(opts: VaultOptions) {
       const it = interactables.find((i) => i.id === id)!;
       const v = it.pick!.getWorldPosition(new THREE.Vector3()).project(camera);
       const rect = opts.canvas.getBoundingClientRect();
-      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height, behind: v.z > 1 };
     },
     where() {
       return { x: player.x, z: player.z, yaw: player.yaw };
