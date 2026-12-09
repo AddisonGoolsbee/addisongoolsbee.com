@@ -12,6 +12,7 @@ export interface RawRepo {
   files: number[];
   lang: number[];
   subjects: string[];
+  hashes: string[];
 }
 
 export interface RawData {
@@ -28,6 +29,7 @@ export interface Commit {
   files: number;
   language: string;
   subject: string;
+  hash: string;
 }
 
 export interface Repo {
@@ -62,7 +64,15 @@ export function decode(raw: RawData): Projects {
     let time = r.base;
     const commits = r.dt.map((dt, i): Commit => {
       time += dt;
-      return { repo: index, index: i, time, files: r.files[i], language: languageOf(raw, r, i), subject: r.subjects[i] };
+      return {
+        repo: index,
+        index: i,
+        time,
+        files: r.files[i],
+        language: languageOf(raw, r, i),
+        subject: r.subjects[i],
+        hash: r.hashes[i],
+      };
     });
     const counts = new Map<string, number>();
     for (const c of commits) if (c.language) counts.set(c.language, (counts.get(c.language) ?? 0) + 1);
@@ -127,6 +137,8 @@ export function activity(repo: Repo, bins: number) {
   for (const c of repo.commits) counts[Math.min(bins - 1, Math.floor(((c.time - repo.first) / span) * bins))]++;
   return counts;
 }
+
+export const commitUrl = (repo: Repo, commit: Commit) => `${repo.url}/commit/${commit.hash}`;
 
 export function matches(repo: Repo, query: string) {
   const q = query.trim().toLowerCase();

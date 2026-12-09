@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { activity, decode, highlights, matches, yearsActive, type RawData, type RawRepo } from "../../src/worlds/projects/data";
+import { activity, commitUrl, decode, highlights, matches, yearsActive, type RawData, type RawRepo } from "../../src/worlds/projects/data";
 
 const DAY = 86400;
 const T0 = Date.UTC(2021, 2, 1) / 1000;
@@ -21,6 +21,7 @@ const repo = (over: Partial<RawRepo>): RawRepo => ({
   files: [3, 40, 1],
   lang: [0, 1, -1],
   subjects: ["Start", "Huge refactor", "Tidy"],
+  hashes: ["aaaaaaa", "bbbbbbb", "ccccccc"],
   ...over,
 });
 
@@ -30,7 +31,7 @@ const raw: RawData = {
   languages: ["TypeScript", "CSS"],
   repos: [
     repo({}),
-    repo({ name: "late", language: "", base: T0 + DAY / 2, dt: [0, 400 * DAY], files: [1, 2], lang: [1, 1], subjects: ["a", "b"] }),
+    repo({ name: "late", language: "", base: T0 + DAY / 2, dt: [0, 400 * DAY], files: [1, 2], lang: [1, 1], subjects: ["a", "b"], hashes: ["1234567", "89abcde"] }),
   ],
 };
 
@@ -44,6 +45,11 @@ describe("decode", () => {
     expect(demo.first).toBe(T0);
     expect(demo.last).toBe(T0 + 3 * DAY);
     expect(demo.files).toBe(44);
+  });
+
+  it("links each commit to GitHub", () => {
+    const demo = data.repos[0];
+    expect(commitUrl(demo, demo.commits[1])).toBe("https://github.com/x/demo/commit/bbbbbbb");
   });
 
   it("takes the dominant commit language when the repo has none", () => {
@@ -108,7 +114,8 @@ describe("committed projects data", () => {
     for (const r of data.repos) {
       const n = r.dt.length;
       expect(n).toBeGreaterThan(0);
-      expect([r.files.length, r.lang.length, r.subjects.length]).toEqual([n, n, n]);
+      expect([r.files.length, r.lang.length, r.subjects.length, r.hashes.length]).toEqual([n, n, n, n]);
+      expect(r.hashes.every((h) => /^[0-9a-f]{7}$/.test(h))).toBe(true);
       expect(r.dt.slice(1).every((d) => d >= 0)).toBe(true);
       expect(r.lang.every((l) => l >= -1 && l < data.languages.length)).toBe(true);
       expect(r.subjects.every((s) => s.length <= 72)).toBe(true);

@@ -131,6 +131,7 @@ async function main() {
       files: mine.map((c) => c.files.length),
       lang: mine.map((c) => langIndex(dominantLanguage(c.files))),
       subjects: mine.map((c) => truncate(c.subject)),
+      hashes: mine.map((c) => c.hash.slice(0, 7)),
     });
   }
   out.sort((a, b) => a.base - b.base);
