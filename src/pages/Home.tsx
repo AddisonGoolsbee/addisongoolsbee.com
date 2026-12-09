@@ -8,6 +8,7 @@ import Party from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
 import SecretTypingOverlay from "../components/SecretTypingOverlay";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
+import Moon from "../features/moon/Moon";
 
 import {
   profileSrc,
@@ -123,6 +124,7 @@ const Home: Component = () => {
             partyModeActive() ? "sm:left-1/2" : "sm:left-22p"
           }`}
         >
+          <Moon image={frontImage()} />
           <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
         </div>
       </Show>
