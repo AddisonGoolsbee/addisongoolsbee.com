@@ -1,3 +1,5 @@
+import { createSignal } from "solid-js";
+
 export interface PortraitSwap {
   finish(): Promise<void>;
 }
@@ -8,7 +10,16 @@ export interface PortraitHandle {
   nudge(): void;
 }
 
+const PREPARE_AT = 3;
+const REVEAL_AT = 10;
+
 let handle: PortraitHandle | null = null;
+let presses = 0;
+const [prepared, setPrepared] = createSignal(false);
+const [burst, setBurst] = createSignal<{ x: number; y: number } | null>(null);
+
+export const portraitPrepared = prepared;
+export const portraitBurst = burst;
 
 export function connectPortrait(h: PortraitHandle) {
   handle = h;
@@ -19,6 +30,11 @@ export function connectPortrait(h: PortraitHandle) {
 
 export const beginPortraitSwap = (src: string) => handle?.beginSwap(src) ?? null;
 
-export const flingPortrait = (x: number, y: number) => handle?.fling(x, y);
-
 export const nudgePortrait = () => handle?.nudge();
+
+export function highFivePortrait(x: number, y: number) {
+  presses++;
+  if (presses === PREPARE_AT) setPrepared(true);
+  if (presses === REVEAL_AT) setBurst({ x, y });
+  else handle?.fling(x, y);
+}

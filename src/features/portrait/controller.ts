@@ -14,7 +14,7 @@ function seeded(seed: number) {
   };
 }
 
-export type PortraitMode = "loading" | "particles" | "plain";
+export type PortraitMode = "particles" | "plain";
 
 export interface PortraitControllerOptions {
   canvas: HTMLCanvasElement;
@@ -26,6 +26,8 @@ export interface PortraitControllerOptions {
 
 export interface PortraitController extends PortraitHandle {
   start(src: string): void;
+  prepare(src: string): void;
+  reveal(x: number, y: number): Promise<void>;
   sync(src: string): void;
   attachImage(img: HTMLImageElement | undefined): void;
   destroy(): void;
@@ -41,7 +43,9 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   });
   sim.calm = calm;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let mode: PortraitMode = "loading";
+  let mode: PortraitMode = "plain";
+  let live = false;
+  let pending: { src: string; facets: Promise<FacetSet | null> } | null = null;
   let renderer: Renderer | null = null;
   try {
     renderer = createRenderer(canvas, () => setMode("plain"));
@@ -186,6 +190,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   };
 
   const wake = (ms: number) => {
+    if (!live) return;
     const now = performance.now();
     trackUntil = Math.max(trackUntil, now + ms);
     dirty = true;
@@ -193,6 +198,20 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       last = now;
       raf = requestAnimationFrame(frame);
     }
+  };
+
+  const load = (src: string) => (renderer && !renderer.lost ? loadFacets(src, target) : Promise.resolve(null));
+
+  const prepare = (src: string) => {
+    if (pending?.src !== src) pending = { src, facets: load(src) };
+  };
+
+  const fling = (x: number, y: number) => {
+    if (calm || mode !== "particles") return;
+    measure();
+    sim.fling(x, y);
+    markMoving();
+    wake(0);
   };
 
   const beginSwap = (src: string): PortraitSwap => {
@@ -205,7 +224,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       markMoving();
       wake(0);
     }
-    const prep = renderer && !renderer.lost ? loadFacets(src, target) : Promise.resolve(null);
+    const prep = load(src);
     return {
       finish: async () => {
         const f = await prep;
@@ -223,10 +242,8 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
           wake(0);
           return;
         }
-        const wasLoading = mode === "loading";
         if (had || sim.portraitCount > 0) sim.release(calm);
         setMode("plain");
-        if (wasLoading && img) img.getAnimations().forEach((a) => (a.currentTime = 0));
         wake(0);
       },
     };
@@ -279,10 +296,32 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   return {
     beginSwap,
     start(src) {
+      live = true;
       void beginSwap(src).finish();
     },
+    prepare,
+    async reveal(x, y) {
+      if (live || !pending) return;
+      live = true;
+      expected = pending.src;
+      const my = token;
+      const f = await pending.facets;
+      pending = null;
+      if (my !== token || !f || !renderer || renderer.lost) return;
+      facets = f;
+      await whenImageReady();
+      if (my !== token) return;
+      measure();
+      sim.assemble(f, { launch: false, instant: true });
+      if (!calm) qualityStart = performance.now();
+      setMode("particles");
+      launchLoose();
+      wake(0);
+      fling(x, y);
+    },
     sync(src) {
-      if (src !== expected) void beginSwap(src).finish();
+      if (!live) prepare(src);
+      else if (src !== expected) void beginSwap(src).finish();
     },
     attachImage(el) {
       if (img === el) return;
@@ -299,13 +338,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     nudge() {
       wake(300);
     },
-    fling(x, y) {
-      if (calm || mode !== "particles") return;
-      measure();
-      sim.fling(x, y);
-      markMoving();
-      wake(0);
-    },
+    fling,
     destroy() {
       token++;
       if (raf) cancelAnimationFrame(raf);
