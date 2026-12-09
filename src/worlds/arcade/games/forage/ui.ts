@@ -31,6 +31,7 @@ export interface UiState {
   spawn: Spawn | null;
   underside: boolean;
   pressed: boolean;
+  closing: boolean;
   end: RunEnd | null;
   best: number;
   newBest: boolean;
@@ -75,6 +76,7 @@ export const createUi = (touch: boolean, reduced: boolean) =>
     spawn: null,
     underside: false,
     pressed: false,
+    closing: false,
     end: null,
     best: 0,
     newBest: false,

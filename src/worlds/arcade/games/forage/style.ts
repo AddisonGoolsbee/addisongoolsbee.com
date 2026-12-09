@@ -45,6 +45,10 @@ export const css = `
 @keyframes fg-fade { from { opacity: 0; } }
 .fg-card { position: relative; box-sizing: border-box; max-height: 100%; overflow: auto; background: linear-gradient(180deg, #fbfbf9, rgba(251,251,249,0) 55%), #f3f2ee; color: #1a2138; border-radius: 28px; box-shadow: 0 30px 70px -18px rgba(0,0,0,.85), 0 12px 24px -12px rgba(0,0,0,.5), 0 0 80px -8px rgba(150,170,255,.14); animation: fg-rise .65s ${spring} both; user-select: text; -webkit-user-select: text; }
 @keyframes fg-rise { from { opacity: 0; transform: translateY(34px) scale(.93); } }
+.fg-card.fg-out { animation: fg-sink .3s cubic-bezier(.5,0,.75,0) forwards; pointer-events: none; }
+@keyframes fg-sink { to { opacity: 0; transform: translateY(26px) scale(.94); } }
+.fg-veil-out { animation: fg-unfade .3s ease-in forwards; }
+@keyframes fg-unfade { to { opacity: 0; } }
 .fg-eyebrow { margin: 0 0 4px; font: 800 12px Nunito, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #115e59; }
 .fg-lede { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: #4f556e; }
 .fg-fine { margin: 14px 0 0; font-size: 12.5px; color: #4f556e; font-style: italic; }

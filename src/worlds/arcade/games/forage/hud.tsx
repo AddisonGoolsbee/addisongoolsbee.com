@@ -25,7 +25,7 @@ const ICONS = {
 
 const Keycap = (props: { children: JSX.Element }) => <kbd class="fg-key">{props.children}</kbd>;
 
-export function Chip(props: { k: TraitKey; traits: Traits; odd?: boolean }) {
+function Chip(props: { k: TraitKey; traits: Traits; odd?: boolean }) {
   return (
     <span class="fg-chip" classList={{ "fg-chip-odd": props.odd }}>
       <Show when={props.k === "color"}>
@@ -70,7 +70,7 @@ function SpeciesCard(props: { ui: UiState; species: Species; compact: boolean })
   );
 }
 
-export const Rules = () => (
+const Rules = () => (
   <ol class="fg-rules">
     <li>
       <b>Match exactly.</b> Pick a mushroom only when every detail matches one of the three edible species.
@@ -85,9 +85,14 @@ export const Rules = () => (
 );
 
 function GuideBook(props: { ui: UiState; compact: boolean }) {
+  const species = () => {
+    const edible = props.ui.guide?.edible ?? [];
+    const color = props.ui.spawn?.traits.color;
+    return props.compact && color ? [...edible].sort((a, b) => Number(b.traits.color === color) - Number(a.traits.color === color)) : edible;
+  };
   return (
     <div class="fg-book" classList={{ "fg-book-compact": props.compact }}>
-      <For each={props.ui.guide?.edible ?? []}>{(s) => <SpeciesCard ui={props.ui} species={s} compact={props.compact} />}</For>
+      <For each={species()}>{(s) => <SpeciesCard ui={props.ui} species={s} compact={props.compact} />}</For>
     </div>
   );
 }
@@ -212,8 +217,8 @@ function GuideSheet(props: { ui: UiState; act: Actions }) {
 
 function Inspect(props: { ui: UiState; act: Actions }) {
   return (
-    <div class="fg-veil fg-veil-inspect">
-      <section class="fg-card fg-inspect" data-testid="forage-inspect">
+    <div class="fg-veil fg-veil-inspect" classList={{ "fg-veil-out": props.ui.closing }}>
+      <section class="fg-card fg-inspect" classList={{ "fg-out": props.ui.closing }} data-testid="forage-inspect">
         <div class="fg-specimen">
           <div class="fg-stage" ref={(el) => props.act.stage(el)} data-testid="forage-specimen" />
           <div class="fg-checks">
@@ -357,7 +362,7 @@ export function Hud(props: { ui: UiState; act: Actions }) {
         <TopBar ui={ui} act={props.act} />
       </Show>
       <Prompt ui={ui} />
-      <Show when={ui.toast} keyed>
+      <Show when={(ui.phase === "play" || ui.phase === "inspect") && !ui.confirmHome && ui.toast} keyed>
         {(toast) => (
           <div class="fg-toast" role="status">
             {toast.text}

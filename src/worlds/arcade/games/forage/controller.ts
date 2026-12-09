@@ -143,7 +143,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     const list = presses.get(s.spawn.id) ?? [];
     presses.set(s.spawn.id, list);
     field.target = s;
-    setUi({ phase: "inspect", spawn: s.spawn, underside: false, pressed: list.length > 0, near: false });
+    setUi({ phase: "inspect", spawn: s.spawn, underside: false, pressed: list.length > 0, closing: false, near: false });
     inspector.setSize(stageSize[0], stageSize[1], dpr());
     inspector.show(s.spawn, list);
     sound.open();
@@ -189,6 +189,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       const spawn = ui.spawn;
       if (ui.phase !== "inspect" || busy || !spawn) return;
       busy = true;
+      setUi("closing", true);
       if (spawn.deadly) sound.deadly();
       else sound.pluck();
       inspector.leave(true, () => {
@@ -204,6 +205,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     leave() {
       if (ui.phase !== "inspect" || busy) return;
       busy = true;
+      setUi("closing", true);
       sound.turn();
       inspector.leave(false, () => {
         busy = false;
