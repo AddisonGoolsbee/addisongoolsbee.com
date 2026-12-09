@@ -1,5 +1,6 @@
 import { onMount, type Component, onCleanup, createSignal, Show, createEffect } from "solid-js";
 import Particles from "../components/Particles";
+import Starfield from "../components/Starfield";
 import Blurb from "../components/Blurb";
 import Changelog from "../components/Changelog";
 import Navbar from "../components/Navbar";
@@ -107,7 +108,7 @@ const Home: Component = () => {
 
   return (
     <div class="sky h-[100dvh] overflow-hidden relative">
-      <div aria-hidden="true" class="sky-dots fixed inset-0 pointer-events-none" />
+      <Starfield />
       <SecretTypingOverlay />
       <KumquatHint />
       <SecretMessage />

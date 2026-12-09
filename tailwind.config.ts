@@ -15,13 +15,10 @@ const config: Config = {
       colors: palette,
       fontFamily: {
         sans: ["Nunito", "ui-rounded", "system-ui", "sans-serif"],
-        display: ["DynaPuff", "Nunito", "ui-rounded", "system-ui", "sans-serif"],
+        display: ["Fredoka", "Nunito", "ui-rounded", "system-ui", "sans-serif"],
       },
       boxShadow: {
-        drop: `3px 4px 0 ${palette.ink}`,
-        "drop-lift": `4px 6px 0 ${palette.ink}`,
-        slab: `7px 9px 0 ${palette.abyss}`,
-        "inset-hi": "inset 0 2px 0 rgba(255,255,255,.85)",
+        float: "0 30px 70px -18px rgba(0,0,0,.85), 0 12px 24px -12px rgba(0,0,0,.5), 0 0 80px -8px rgba(150,170,255,.14)",
       },
       transitionTimingFunction: { spring },
       spacing: {

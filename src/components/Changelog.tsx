@@ -25,7 +25,7 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
   return (
     <button
       data-testid={isActive ? "changelog-card-active" : "changelog-card"}
-      class={`press chunky px-4 pt-3 pb-3.5 select-none bg-cream rounded-2xl mb-7 cursor-pointer block w-full text-left ${
+      class={`press px-4 pt-3 pb-3.5 select-none bg-moonlit-hi rounded-2xl mb-6 cursor-pointer block w-full text-left ${
         isActive ? "press-active" : ""
       }`}
       onClick={() => {
@@ -37,10 +37,10 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
       }}
     >
       <div class="flex justify-between items-center flex-row">
-        <p class="font-display text-xl font-bold text-ink tracking-wide">Version {props.version}</p>
+        <p class="font-display text-xl font-semibold text-ink">Version {props.version}</p>
         <p class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted">{props.date}</p>
       </div>
-      <p class="text-sm font-extrabold text-turquoise">{props.description}</p>
+      <p class="text-sm font-bold text-turquoise">{props.description}</p>
       <ul class="list-outside list-disc marker:text-gold-deep mt-2 text-sm pl-4 leading-snug">
         <For each={props.changes}>{(change) => <li class="text-ink mb-1 pl-0.5">{change}</li>}</For>
       </ul>
@@ -74,18 +74,18 @@ const Changelog: Component<Props> = (props) => {
         {changelogVisible() && (
           <div
             data-testid="changelog"
-            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full paper border-l-[3px] border-ink px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000] text-ink"
+            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full paper shadow-[-24px_0_70px_-16px_rgba(0,0,0,.7)] px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000] text-ink"
             ref={changelogRef}
           >
             <button
               data-testid="changelog-close"
               onClick={toggleChangelog}
               aria-label="Close changelog"
-              class="press chunky absolute top-4 left-4 w-9 h-9 rounded-full bg-cream text-ink font-display font-bold text-lg leading-none"
+              class="press absolute top-4 left-4 w-9 h-9 rounded-full bg-moonlit-hi text-ink font-display font-medium text-lg leading-none"
             >
               ✕
             </button>
-            <p class="w-fit mx-auto -rotate-2 bg-ink text-paper font-display font-bold text-2xl tracking-wide rounded-full px-5 pt-1 pb-1.5 mt-1 mb-6 shadow-[3px_4px_0_theme(colors.gold)]">
+            <p class="w-fit mx-auto font-display font-semibold text-3xl text-turquoise mt-1 mb-6 after:block after:h-[3px] after:w-10 after:mx-auto after:mt-1.5 after:rounded-full after:bg-gold">
               Changelog
             </p>
             <p class="text-sm text-ink mb-7">
@@ -194,7 +194,7 @@ const Changelog: Component<Props> = (props) => {
         {changelogVisible() && (
           <div
             data-testid="changelog-dimmer"
-            class="absolute w-full h-full top-0 left-0 bg-night z-[2500] opacity-50"
+            class="absolute w-full h-full top-0 left-0 bg-space z-[2500] opacity-50"
             onClick={toggleChangelog}
           ></div>
         )}

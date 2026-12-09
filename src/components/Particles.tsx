@@ -20,7 +20,8 @@ const Particles: Component = () => {
   const SIZE = 2;
   const GROWTH = 0.01;
   const MAX_AMOUNT = 120;
-  const COLOR = palette.paper;
+  const COLOR = palette.starlight;
+  const ALPHA = 0.5;
 
   const EMOJI_SIZE = 50;
   const EMOJI_GROWTH = 0.1;
@@ -135,8 +136,10 @@ const Particles: Component = () => {
           // Render circle
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.currentSize, 0, Math.PI * 2);
+          ctx.globalAlpha = ALPHA;
           ctx.fillStyle = COLOR;
           ctx.fill();
+          ctx.globalAlpha = 1;
         }
 
         p.x += p.speedX;

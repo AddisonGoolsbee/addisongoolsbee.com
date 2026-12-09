@@ -66,7 +66,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     <div class="flex flex-col items-center">
       <button
         ref={buttonRef}
-        class="press chunky bg-gold [--ring:inset_0_3px_0_rgba(255,255,255,.6)] px-7 pt-2 pb-2.5 text-xl sm:text-2xl rounded-[14px] font-display font-bold tracking-wide text-ink select-none"
+        class="press press-gold px-8 pt-2 pb-2.5 text-xl sm:text-2xl rounded-full font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
         onPointerDown={handleClick}
       >
@@ -74,10 +74,10 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       </button>
       <Switch>
         <Match when={count() === "loading"}>
-          <p class="text-sm sm:text-base text-muted font-bold mt-3">{"\u00a0"}</p>
+          <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
         </Match>
         <Match when={typeof count() === "number"}>
-          <p class="text-sm sm:text-base text-muted font-bold tabular-nums mt-3">{count().toLocaleString()} global high fives</p>
+          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global high fives</p>
         </Match>
       </Switch>
     </div>
