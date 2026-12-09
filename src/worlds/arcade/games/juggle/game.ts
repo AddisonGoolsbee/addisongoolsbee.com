@@ -67,6 +67,7 @@ const mount: ArcadeMount = (root, host) => {
   let bestBefore = host.best();
   let raf = 0;
   let last = 0;
+  let shownPhase = "";
 
   const resize = () => {
     view.resize(root.clientWidth, root.clientHeight, Math.min(window.devicePixelRatio || 1, 2));
@@ -106,7 +107,7 @@ const mount: ArcadeMount = (root, host) => {
         show(over, true);
       }
     }
-    show(ready, game.phase === "ready");
+    if (game.phase !== shownPhase) show(ready, (shownPhase = game.phase) === "ready");
   };
 
   const frame = (now: number) => {
