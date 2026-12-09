@@ -1,0 +1,77 @@
+import { Box3, Vector3 } from "three";
+
+export type GravityField =
+  | { kind: "uniform"; g: Vector3; region?: Box3; falloff?: number }
+  | { kind: "point"; center: Vector3; strength: number; radius: number; range: number; name?: string };
+
+export const uniform = (g: Vector3, region?: Box3, falloff = 2): GravityField => ({ kind: "uniform", g, region, falloff });
+
+export const planet = (center: Vector3, radius: number, strength: number, range = radius * 3, name?: string): GravityField => ({
+  kind: "point",
+  center,
+  radius,
+  strength,
+  range,
+  name,
+});
+
+const smooth = (e0: number, e1: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+};
+
+const tmp = new Vector3();
+
+export function fieldAt(field: GravityField, p: Vector3, out: Vector3) {
+  if (field.kind === "uniform") {
+    const w = field.region ? 1 - smooth(0, field.falloff ?? 2, field.region.distanceToPoint(p)) : 1;
+    return out.copy(field.g).multiplyScalar(w);
+  }
+  tmp.subVectors(field.center, p);
+  const d = tmp.length();
+  if (d < 1e-6) return out.set(0, 0, 0);
+  const s = field.strength * (field.radius / Math.max(d, field.radius)) ** 2 * (1 - smooth(field.range * 0.7, field.range, d));
+  return out.copy(tmp).multiplyScalar(s / d);
+}
+
+const one = new Vector3();
+
+export function gravityAt(fields: readonly GravityField[], p: Vector3, out = new Vector3()) {
+  out.set(0, 0, 0);
+  for (const f of fields) out.add(fieldAt(f, p, one));
+  return out;
+}
+
+export function dominantField(fields: readonly GravityField[], p: Vector3) {
+  let index = -1;
+  let best = 1e-3;
+  fields.forEach((f, i) => {
+    const s = fieldAt(f, p, one).length();
+    if (s > best) {
+      best = s;
+      index = i;
+    }
+  });
+  return index;
+}
+
+export function flight(fields: readonly GravityField[], from: Vector3, velocity: Vector3, time: number, h: number) {
+  const p = from.clone();
+  const v = velocity.clone();
+  const g = new Vector3();
+  for (let i = 0, n = Math.round(time / h); i < n; i++) {
+    v.addScaledVector(gravityAt(fields, p, g), h);
+    p.addScaledVector(v, h);
+  }
+  return p;
+}
+
+export function solveLaunch(fields: readonly GravityField[], from: Vector3, to: Vector3, time: number, h = 1 / 120) {
+  const v = new Vector3().subVectors(to, from).divideScalar(time).addScaledVector(gravityAt(fields, from), -time / 2);
+  for (let i = 0; i < 24; i++) {
+    const miss = new Vector3().subVectors(to, flight(fields, from, v, time, h));
+    if (miss.lengthSq() < 1e-8) break;
+    v.addScaledVector(miss, 1 / time);
+  }
+  return v;
+}
