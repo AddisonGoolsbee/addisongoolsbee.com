@@ -1,0 +1,184 @@
+import { describe, expect, it } from "vitest";
+import { calm, lively, releaseVelocity, springStep, Toy } from "../../src/features/space/physics";
+import { layout } from "../../src/features/space/layout";
+
+function run(toy: Toy, seconds: number, dt = 1 / 60, each?: (toy: Toy) => void) {
+  for (let t = 0; t < seconds; t += dt) {
+    toy.step(dt);
+    each?.(toy);
+  }
+}
+
+describe("springStep", () => {
+  it("overshoots the target when underdamped and settles there", () => {
+    let [x, v] = [100, 0];
+    let lowest = Infinity;
+    for (let i = 0; i < 600; i++) {
+      [x, v] = springStep(x, v, 0, { omega: 6, zeta: 0.3 }, 1 / 60);
+      lowest = Math.min(lowest, x);
+    }
+    expect(lowest).toBeLessThan(-20);
+    expect(Math.abs(x)).toBeLessThan(0.01);
+    expect(Math.abs(v)).toBeLessThan(0.01);
+  });
+
+  it("never crosses the target when critically damped", () => {
+    let [x, v] = [100, 0];
+    for (let i = 0; i < 300; i++) {
+      [x, v] = springStep(x, v, 0, { omega: 16, zeta: 1 }, 1 / 60);
+      expect(x).toBeGreaterThanOrEqual(0);
+    }
+    expect(x).toBeLessThan(0.01);
+  });
+
+  it("gives the same answer however the time is split", () => {
+    const feel = { omega: 9, zeta: 0.2 };
+    const once = springStep(40, -300, 5, feel, 0.5);
+    let state: [number, number] = [40, -300];
+    for (let i = 0; i < 50; i++) state = springStep(state[0], state[1], 5, feel, 0.01);
+    expect(state[0]).toBeCloseTo(once[0], 6);
+    expect(state[1]).toBeCloseTo(once[1], 6);
+  });
+
+  it("coasts when the spring has no stiffness", () => {
+    expect(springStep(10, 200, 0, { omega: 0, zeta: 0.3 }, 0.1)).toEqual([30, 200]);
+  });
+});
+
+describe("releaseVelocity", () => {
+  const line = (n: number, step: number, vx: number) =>
+    Array.from({ length: n }, (_, i) => ({ x: (vx * i * step) / 1000, y: 0, t: i * step }));
+
+  it("measures the recent pointer speed", () => {
+    const [vx, vy] = releaseVelocity(line(10, 16, 1200), 5000);
+    expect(vx).toBeCloseTo(1200, 3);
+    expect(vy).toBe(0);
+  });
+
+  it("ignores samples older than the window", () => {
+    const samples = [{ x: -500, y: 0, t: -400 }, ...line(6, 16, 800)];
+    expect(releaseVelocity(samples, 5000)[0]).toBeCloseTo(800, 3);
+  });
+
+  it("clamps the speed and keeps the direction", () => {
+    const samples = [
+      { x: 0, y: 0, t: 0 },
+      { x: 300, y: 400, t: 50 },
+    ];
+    const [vx, vy] = releaseVelocity(samples, 1000);
+    expect(Math.hypot(vx, vy)).toBeCloseTo(1000, 6);
+    expect(vx / vy).toBeCloseTo(0.75, 6);
+  });
+
+  it("is zero without movement", () => {
+    expect(releaseVelocity([{ x: 1, y: 1, t: 0 }], 1000)).toEqual([0, 0]);
+  });
+});
+
+describe("Toy", () => {
+  it("follows the pointer while held", () => {
+    const toy = new Toy(lively);
+    toy.grab();
+    toy.hold(120, -40);
+    run(toy, 1);
+    expect(toy.state).toBe("held");
+    expect(toy.x).toBeCloseTo(120, 0);
+    expect(toy.y).toBeCloseTo(-40, 0);
+    expect(toy.scale).toBeGreaterThan(1.1);
+  });
+
+  it("flies after a throw, overshoots home and settles there spinning", () => {
+    const toy = new Toy(lively);
+    toy.grab();
+    toy.release(1500, 0);
+    expect(toy.state).toBe("flying");
+    let farthest = 0;
+    let crossed = false;
+    run(toy, 8, 1 / 60, (t) => {
+      farthest = Math.max(farthest, t.x);
+      if (t.x < -5) crossed = true;
+    });
+    expect(farthest).toBeGreaterThan(200);
+    expect(crossed).toBe(true);
+    expect(toy.state).toBe("home");
+    expect([toy.x, toy.y]).toEqual([0, 0]);
+    expect(Math.abs(toy.angle)).toBeGreaterThan(1);
+  });
+
+  it("squashes, stretches and spins when poked", () => {
+    const toy = new Toy(lively);
+    toy.poke(10);
+    let low = 0;
+    let high = 0;
+    run(toy, 0.6, 1 / 60, (t) => {
+      low = Math.min(low, t.jelly);
+      high = Math.max(high, t.jelly);
+    });
+    expect(low).toBeLessThan(-0.15);
+    expect(high).toBeGreaterThan(0.05);
+    expect(toy.angle).toBeGreaterThan(0.5);
+    run(toy, 6);
+    expect(toy.state).toBe("home");
+    expect(toy.step(1 / 60)).toBe(false);
+  });
+
+  it("grows on hover", () => {
+    const toy = new Toy(lively);
+    toy.hover = true;
+    run(toy, 2);
+    expect(toy.scale).toBeCloseTo(1.08, 3);
+  });
+
+  it("settles fast and without overshoot under reduced motion", () => {
+    const toy = new Toy(calm);
+    toy.grab();
+    toy.hold(200, 0);
+    run(toy, 0.3);
+    toy.release(1500, 0);
+    let elapsed = 0;
+    let lowest = Infinity;
+    while (toy.step(1 / 60)) {
+      elapsed += 1 / 60;
+      lowest = Math.min(lowest, toy.x);
+    }
+    expect(lowest).toBeGreaterThanOrEqual(0);
+    expect(elapsed).toBeLessThan(1.5);
+    expect(toy.state).toBe("home");
+
+    toy.poke(1);
+    elapsed = 0;
+    while (toy.step(1 / 60)) elapsed += 1 / 60;
+    expect(elapsed).toBeLessThan(1);
+  });
+
+  it("glides to a new home", () => {
+    const toy = new Toy(lively);
+    toy.shift(300, -100);
+    expect([toy.x, toy.y, toy.state]).toEqual([300, -100, "flying"]);
+    run(toy, 8);
+    expect(toy.state).toBe("home");
+  });
+});
+
+describe("layout", () => {
+  for (const [w, h] of [
+    [1440, 900],
+    [1920, 1080],
+    [1024, 768],
+    [390, 844],
+  ]) {
+    for (const party of [false, true]) {
+      it(`keeps both planets on screen and apart at ${w}x${h}${party ? " in party mode" : ""}`, () => {
+        const { ring, berry } = layout(w, h, party);
+        for (const p of [ring, berry]) {
+          expect(p.x).toBeGreaterThan(0);
+          expect(p.x).toBeLessThan(w);
+          expect(p.y).toBeGreaterThan(0);
+          expect(p.y).toBeLessThan(h);
+          expect(p.r).toBeGreaterThan(10);
+        }
+        expect(Math.hypot(ring.x - berry.x, ring.y - berry.y)).toBeGreaterThan((ring.r + berry.r) * 3);
+      });
+    }
+  }
+});
