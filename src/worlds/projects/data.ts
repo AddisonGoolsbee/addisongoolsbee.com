@@ -13,6 +13,15 @@ export interface RawRepo {
   lang: number[];
   subjects: string[];
   hashes: string[];
+  images?: Picture[];
+}
+
+export interface Picture {
+  file: string;
+  w: number;
+  h: number;
+  alt: string;
+  site?: boolean;
 }
 
 export interface RawData {
@@ -44,6 +53,7 @@ export interface Repo {
   first: number;
   last: number;
   files: number;
+  images: Picture[];
 }
 
 export interface Projects {
@@ -89,6 +99,7 @@ export function decode(raw: RawData): Projects {
       first: commits[0].time,
       last: commits[commits.length - 1].time,
       files: commits.reduce((n, c) => n + c.files, 0),
+      images: r.images ?? [],
     };
   });
   const commits = repos.flatMap((r) => r.commits).sort((a, b) => a.time - b.time);
@@ -148,6 +159,9 @@ export function countUpTo(sorted: number[], value: number) {
   }
   return lo;
 }
+
+export const pictureUrl = (picture: Picture, size: "thumb" | "large") =>
+  `/project-media/${picture.file}${size === "thumb" ? "-t" : ""}.webp`;
 
 export const commitUrl = (repo: Repo, commit: Commit) => `${repo.url}/commit/${commit.hash}`;
 

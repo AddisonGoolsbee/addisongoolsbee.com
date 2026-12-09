@@ -139,13 +139,16 @@ function sourceOf(dir, ref) {
 const siteOf = (repo) =>
   /^https?:\/\//.test(repo.homepage ?? "") ? repo.homepage : repo.has_pages ? `https://${LOGIN.toLowerCase()}.github.io/${repo.name}/` : null;
 
-async function screenshot(browser, repo, url, refresh) {
-  const file = join(SHOTS, `${repo.name}.png`);
-  const skip = join(SHOTS, `${repo.name}.skip`);
-  if (!refresh && existsSync(file)) return readFileSync(file);
-  if (!refresh && existsSync(skip)) throw new Error(readFileSync(skip, "utf8"));
-  for (const stale of [file, skip]) if (existsSync(stale)) unlinkSync(stale);
+async function visit(browser, repo, url, refresh) {
+  const shot = join(SHOTS, `${repo.name}.png`);
+  const note = join(SHOTS, `${repo.name}.json`);
+  if (!refresh && existsSync(note)) {
+    const { live, reason, final } = JSON.parse(readFileSync(note, "utf8"));
+    return { live, reason, final, shot: existsSync(shot) ? readFileSync(shot) : null };
+  }
+  if (existsSync(shot)) unlinkSync(shot);
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const result = { live: false, reason: "", final: "", shot: null };
   try {
     const res = await page.goto(url, { waitUntil: "load", timeout: 45_000 });
     if (!res?.ok()) throw new Error(`HTTP ${res?.status()}`);
@@ -153,15 +156,17 @@ async function screenshot(browser, repo, url, refresh) {
     await page.waitForTimeout(3_000);
     const text = await page.evaluate(() => document.body?.innerText ?? "");
     if (PARKED.test(text) || PARKED.test(new URL(page.url()).host)) throw new Error(`parked at ${page.url()}`);
-    const shot = await page.screenshot();
-    writeFileSync(file, shot);
-    return shot;
+    result.live = true;
+    result.final = page.url();
+    result.shot = await page.screenshot();
+    writeFileSync(shot, result.shot);
   } catch (e) {
-    writeFileSync(skip, e.message.split("\n")[0]);
-    throw e;
+    result.reason = e.message.split("\n")[0];
   } finally {
     await page.close();
   }
+  writeFileSync(note, JSON.stringify({ live: result.live, reason: result.reason, final: result.final }));
+  return result;
 }
 
 const MAGIC = [
@@ -236,7 +241,13 @@ async function collectMedia(listed, out, refresh) {
       const slug = repo.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       const sources = readmeRefs(dir, repo).map((ref) => ({ label: ref.url, alt: ref.alt, site: false, load: () => sourceOf(dir, ref) }));
       const site = siteOf(repo);
-      if (site) sources.push({ label: site, alt: `The ${repo.name} homepage`, site: true, load: () => screenshot(browser, repo, site, refresh) });
+      entry.homepage = "";
+      if (site) {
+        const { live, reason, final, shot } = await visit(browser, repo, site, refresh);
+        if (live) entry.homepage = final;
+        if (shot) sources.push({ label: site, alt: `The ${repo.name} homepage`, site: true, load: () => shot });
+        else console.log(`  ${repo.name}: no screenshot of ${site}: ${reason}`);
+      }
       entry.images = [];
       for (const src of sources) {
         try {
