@@ -381,7 +381,7 @@ function spacetime(): Model {
   const g = group(sheet, lines, star);
   g.scale.setScalar(0.8);
   g.rotation.set(-0.6, 0.3, 0.2);
-  return { root: g, sway: true, tick: (t) => void star.scale.setScalar(1 + Math.sin(t * 4) * 0.25) };
+  return { root: group(g), sway: true, tick: (t) => void star.scale.setScalar(1 + Math.sin(t * 4) * 0.25) };
 }
 
 function duster() {
