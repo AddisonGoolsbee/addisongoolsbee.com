@@ -1,4 +1,5 @@
 import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE, readProbe } from "../support/fixtures";
+import type { Route } from "@playwright/test";
 import { openHome } from "../support/site";
 
 test("shows the global count and increments it with confetti and a clap", async ({ page }) => {
@@ -22,13 +23,45 @@ test("shows the global count and increments it with confetti and a clap", async 
   expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
 });
 
-test("shows zero when the counter API returns garbage", async ({ page, expectedErrors }) => {
-  expectedErrors.push(/Failed to fetch initial count/);
-  await page.route(`**${DEV_COUNTER_PATH}/**`, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "not json" }),
-  );
+const failedReads: { name: string; respond: (route: Route) => Promise<void>; browserError?: RegExp }[] = [
+  { name: "returns garbage", respond: (route) => route.fulfill({ status: 200, contentType: "application/json", body: "not json" }) },
+  {
+    name: "returns an error",
+    respond: (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Could not save" }) }),
+    browserError: /status of 500/,
+  },
+  {
+    name: "returns a non-number",
+    respond: (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: "lots" }) }),
+  },
+  { name: "cannot be reached", respond: (route) => route.abort(), browserError: /ERR_FAILED/ },
+];
+
+for (const { name, respond, browserError } of failedReads) {
+  test(`shows no count when the counter ${name}`, async ({ page, expectedErrors }) => {
+    expectedErrors.push(/Failed to fetch initial count/, ...(browserError ? [browserError] : []));
+    await page.route(`**${DEV_COUNTER_PATH}/**`, respond);
+    const failed = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to fetch initial count"));
+    await openHome(page);
+    await failed;
+    await expect(page.getByRole("button", { name: "High five" })).toBeVisible();
+    await expect(page.getByText(/high fives/)).toHaveCount(0);
+  });
+}
+
+test("still celebrates without a count when the counter cannot be reached", async ({ page, expectedErrors }) => {
+  expectedErrors.push(/Failed to fetch initial count/, /Failed to increment count/, /ERR_FAILED/);
+  await page.route(`**${DEV_COUNTER_PATH}/**`, (route) => route.abort());
+  const failed = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to fetch initial count"));
   await openHome(page);
-  await expect(page.getByText("0 global high fives", { exact: true })).toBeVisible();
+  await failed;
+  const canvasesBefore = await page.evaluate(() => document.querySelectorAll("canvas").length);
+  const refused = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to increment count"));
+  await page.getByRole("button", { name: "High five" }).click();
+  await refused;
+  expect(await page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
+  expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
+  await expect(page.getByText(/high fives/)).toHaveCount(0);
 });
 
 test("keeps the count and still celebrates when a high five is refused", async ({ page, expectedErrors }) => {
