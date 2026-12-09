@@ -314,7 +314,7 @@ export function startMoon(o: MoonOptions) {
     const column = (p: V3, dir: V3, from: number, to: number, radius: number, reach: number): Aimable => ({ a: addScaled(p, dir, from), b: addScaled(p, dir, to), radius, reach });
     const far = (p: V3) => meters(angleBetween(normalize(p), up) * RADIUS);
 
-    rocks.forEach((r, i) => offer("rock", i, point(r.body.pos, r.body.radius + 0.25, 3.4), 3.4, "Kick the rock", null));
+    rocks.forEach((r, i) => offer("rock", i, point(r.body.pos, r.body.radius + 0.25, 9), 3.4, "Kick the rock", "A rock", "Walk up and kick it"));
     boulders.forEach((b, i) => offer("boulder", i, point(b.center, b.radius, 9), 0, null, "A boulder", "Jump on top of it"));
 
     const hatchName = seen.has("hatch") ? "The hatch" : "Something half buried";
@@ -326,8 +326,8 @@ export function startMoon(o: MoonOptions) {
     offer("pad", 0, column(padBase, padUp, 0, 6, PAD_ZONE, 400), 0, null, "Launch pad", `Stand on it to leave the moon, ${far(padBase)}`);
 
     const litCount = lit.filter(Boolean).length;
-    towers.forEach((t, i) => offer("tower", i, column(t.base, t.up, 0, t.top - length(t.base), 0.6, 3.8), 3.8, lit[i] ? "Tap the jug again" : "Tap the jug", null));
-    offer("sign", 0, point(addScaled(world.signBase, signUp, 1.05), 0.6, 4), 4, "Read the plaque", null);
+    towers.forEach((t, i) => offer("tower", i, column(t.base, t.up, 0, t.top - length(t.base), 0.6, 14), 3.8, lit[i] ? "Tap the jug again" : "Tap the jug", "Water jugs", lit[i] ? "Lit" : "Walk up and tap them"));
+    offer("sign", 0, point(addScaled(world.signBase, signUp, 1.05), 0.6, 14), 4, "Read the plaque", "A plaque", "Walk up to read it");
     if (distance(world.signBase, walker.pos) > 9) offer("henge", 0, column(world.signBase, signUp, 0, 70, 5.2, 400), 0, null, seen.has("henge") ? "Untitled (Jugs)" : "Something glowing", `${litCount} of 7 lit, ${far(world.signBase)}`);
 
     if (flagMark) {
