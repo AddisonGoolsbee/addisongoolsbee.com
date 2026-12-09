@@ -236,6 +236,9 @@ const Stage: Component<Props> = (props) => {
     });
   };
   const observer = new MutationObserver(remeasure);
+  const onSettled = (e: TransitionEvent) => {
+    if (!(e.target as Element).closest(`.${OWN}`)) remeasure();
+  };
 
   const setBreaker = (key: keyof Breakers) => {
     const next = { ...breakers(), [key]: !breakers()[key] };
@@ -263,6 +266,7 @@ const Stage: Component<Props> = (props) => {
     window.addEventListener("resize", remeasure);
     document.addEventListener("visibilitychange", onVisibility);
     observer.observe(sky, { childList: true });
+    sky.addEventListener("transitionend", onSettled);
 
     const start = props.start;
     if (start.kind === "key" || start.released) toggle();
@@ -276,6 +280,7 @@ const Stage: Component<Props> = (props) => {
     cancelAnimationFrame(raf);
     cancelAnimationFrame(resizeFrame);
     observer.disconnect();
+    sky.removeEventListener("transitionend", onSettled);
     window.removeEventListener("pointerdown", onPointerDown);
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", onPointerUp);

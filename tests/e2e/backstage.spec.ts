@@ -260,6 +260,24 @@ test("the cord and the planets stand aside while the page is turned around", asy
   await expect(cord).toHaveAttribute("data-available", "true");
 });
 
+test("resizing while the page is turned keeps the set in order and the page comes back untouched", async ({ page }) => {
+  await openHome(page);
+  const before = await signature(page);
+  await turnAround(page);
+  const planetStates = () =>
+    page.evaluate(() => ["moon", "planet-ring", "planet-berry"].map((id) => document.querySelector(`[data-testid=${id}]`)!.getAttribute("data-state")));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  expect(await planetStates()).toEqual(["home", "home", "home"]);
+  await page.waitForTimeout(1200);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  expect(await planetStates()).toEqual(["home", "home", "home"]);
+  await expect(page.getByText("CARD, MOONLIT")).toBeAttached({ timeout: 10_000 });
+  await turnBack(page);
+  await expectUntouched(page, before);
+});
+
 test("a recursive page turns around and comes back untouched", async ({ page }) => {
   await openHome(page, "/?recursion=2");
   const before = await signature(page);

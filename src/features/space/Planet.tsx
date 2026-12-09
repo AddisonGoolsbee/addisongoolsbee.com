@@ -1,4 +1,5 @@
-import { createEffect, onCleanup, onMount, type Component } from "solid-js";
+import { createEffect, onCleanup, onMount, untrack, type Component } from "solid-js";
+import { takeover } from "../../utils/takeover";
 import type { Mesh } from "../moon/mesh";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import type { Home } from "./layout";
@@ -31,7 +32,7 @@ const Planet: Component<{
     let last: Home | undefined;
     createEffect(() => {
       const { x, y, r } = props.home;
-      if (last) toy.shift(last.x - x, last.y - y);
+      if (last && untrack(takeover) !== "backstage") toy.shift(last.x - x, last.y - y);
       last = props.home;
       const size = r * props.frame;
       wrapper.style.width = wrapper.style.height = `${size}px`;
