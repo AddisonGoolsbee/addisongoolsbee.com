@@ -233,3 +233,30 @@ void main() {
   if (r2 > 1.0) discard;
   gl_FragColor = vec4(0.91, 0.93, 1.0, exp(-r2 * 4.0) * vAlpha);
 }`;
+
+export const pictureVertex = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+export const pictureFragment = /* glsl */ `
+uniform sampler2D uMap;
+uniform float uAlpha;
+uniform vec2 uSize;
+uniform vec3 uTint;
+varying vec2 vUv;
+void main() {
+  float radius = min(uSize.x, uSize.y) * 0.06;
+  vec2 q = abs((vUv - 0.5) * uSize) - (uSize * 0.5 - radius);
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+  float px = fwidth(d);
+  float inside = 1.0 - smoothstep(-px, px, d);
+  float rim = smoothstep(-radius * 0.35, -px, d) * inside;
+  vec3 color = texture2D(uMap, vUv).rgb;
+  color = mix(color, uTint, rim * 0.85);
+  gl_FragColor = vec4(color, inside * uAlpha);
+}
+`;

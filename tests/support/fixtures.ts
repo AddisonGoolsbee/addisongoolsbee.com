@@ -85,6 +85,28 @@ function installProbe() {
   };
 }
 
+function installLite() {
+  if (location.protocol === "about:") return;
+  Object.defineProperty(window, "devicePixelRatio", { get: () => 0.5, configurable: true });
+  let queue = new Map<number, FrameRequestCallback>();
+  let next = 1;
+  let timer = 0;
+  const flush = () => {
+    timer = 0;
+    const due = queue;
+    queue = new Map();
+    const now = performance.now();
+    due.forEach((callback) => callback(now));
+  };
+  window.requestAnimationFrame = (callback) => {
+    const id = next++;
+    queue.set(id, callback);
+    if (!timer) timer = window.setTimeout(flush, 50);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => void queue.delete(id);
+}
+
 export async function readProbe(page: Page): Promise<SiteProbe> {
   return page.evaluate(() => ({
     played: [...window.__probe.played],
@@ -106,11 +128,12 @@ export const test = base.extend<Options & Fixtures>({
     await use([]);
   },
   siteGuard: [
-    async ({ context, baseURL, allowExternalRequests, expectedErrors }, use) => {
+    async ({ context, baseURL, allowExternalRequests, expectedErrors }, use, testInfo) => {
       const problems: string[] = [];
       const origin = new URL(baseURL!).origin;
 
       await context.addInitScript(installProbe);
+      if (testInfo.project.name === "e2e") await context.addInitScript(installLite);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin && url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) {

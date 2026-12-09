@@ -2,9 +2,11 @@ import { drawCritic, type CriticLook } from "./critic";
 import type { Effects } from "./effects";
 import { JUG, jugOutline, PLINTH, rotate, UNITS_PER_CM, type Poly, type Vec } from "./geometry";
 import { CEILING_CM } from "./placard";
+import { drawEdges, drawOverhang } from "./marks";
 import { FLOOR_Y } from "./physics";
 import { seeded } from "./rng";
 import type { Water } from "./slosh";
+import type { Overhang } from "./structure";
 
 export const CEILING = -CEILING_CM * UNITS_PER_CM;
 const RULER_X = PLINTH.left - 44;
@@ -42,7 +44,20 @@ export interface Frame {
   top?: { y: number; cm: number };
   light: number;
   rise: number;
+  overhangs: Overhang[];
+  preview?: Overhang;
+  artwork?: Artwork;
 }
+
+export interface Artwork {
+  jugs: JugLook[];
+  title: string;
+  score: number;
+  wide: boolean;
+}
+
+export const artworkFrame = (wide: boolean) =>
+  wide ? { x: 222, y: -250, w: 150, h: 112 } : { x: 138, y: -360, w: 116, h: 88 };
 
 function toPath(poly: Poly) {
   const p = new Path2D();
@@ -179,6 +194,7 @@ export class Scene {
     const bottom = cam.y + h / 2 / cam.scale + 40;
     if (top < CEILING) this.sky(left, right, top, f.t);
     this.wall(left, right, Math.max(top, CEILING), f.light, right - left > 900);
+    if (f.artwork) this.artwork(f.artwork, f.t);
     this.ruler(f.top);
     this.floor(left, right, bottom, f);
     this.plinth(f.rise);
@@ -186,7 +202,13 @@ export class Scene {
     for (const p of f.effects.puddles) this.puddle(p.x, p.y, p.volume);
     if (f.critic) drawCritic(ctx, f.critic);
     for (const j of f.jugs) this.jug(j, f.t);
+    drawEdges(ctx, {
+      left: f.overhangs.some((o) => o.edge === PLINTH.left) || f.preview?.edge === PLINTH.left,
+      right: f.overhangs.some((o) => o.edge === PLINTH.right) || f.preview?.edge === PLINTH.right,
+    });
+    for (const o of f.overhangs) drawOverhang(ctx, o, false);
     if (f.guide) this.guide(f.guide);
+    if (f.preview) drawOverhang(ctx, f.preview, true);
     if (f.held) {
       this.rope(f.held, top);
       this.jug(f.held, f.t);
@@ -263,6 +285,71 @@ export class Scene {
     ctx.fillText("Recent work in polycarbonate", -215, -170);
     ctx.font = "500 11px Nunito, sans-serif";
     ctx.fillText("Please do not drink the art", -215, -151);
+  }
+
+  private artwork(a: Artwork, t: number) {
+    const ctx = this.ctx;
+    const box = artworkFrame(a.wide);
+    const x = box.x - box.w / 2;
+    const y = box.y - box.h / 2;
+    const glow = ctx.createRadialGradient(box.x, y - 10, 4, box.x, box.y, box.h);
+    glow.addColorStop(0, "rgba(255,250,232,0.55)");
+    glow.addColorStop(1, "rgba(255,250,232,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - box.w * 0.4, y - 30, box.w * 1.8, box.h * 1.7);
+    ctx.fillStyle = "rgba(26,33,56,0.14)";
+    ctx.fillRect(x + 5, y + 6, box.w, box.h);
+    ctx.fillStyle = "#1a2138";
+    ctx.fillRect(x, y, box.w, box.h);
+    ctx.fillStyle = "#fbfbf9";
+    ctx.fillRect(x + 4, y + 4, box.w - 8, box.h - 8);
+    const inner = { x: x + 10, y: y + 10, w: box.w - 20, h: box.h - 20 };
+    const sky = ctx.createRadialGradient(inner.x + inner.w / 2, inner.y, 2, inner.x + inner.w / 2, inner.y + inner.h / 2, inner.w);
+    sky.addColorStop(0, "#fffdf6");
+    sky.addColorStop(1, "#d9d6cc");
+    ctx.fillStyle = sky;
+    ctx.fillRect(inner.x, inner.y, inner.w, inner.h);
+    let l = PLINTH.left - 16;
+    let r = PLINTH.right + 16;
+    let top = PLINTH.top - 70;
+    for (const j of a.jugs) {
+      l = Math.min(l, j.x - 52);
+      r = Math.max(r, j.x + 52);
+      top = Math.min(top, j.y - 62);
+    }
+    const bottom = FLOOR_Y + 8;
+    const k = Math.min(inner.w / (r - l), inner.h / (bottom - top));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(inner.x, inner.y, inner.w, inner.h);
+    ctx.clip();
+    ctx.translate(inner.x + inner.w / 2, inner.y + inner.h / 2);
+    ctx.scale(k, k);
+    ctx.translate(-(l + r) / 2, -(top + bottom) / 2);
+    ctx.fillStyle = "#a9a59b";
+    ctx.fillRect(l - 400, FLOOR_Y, r - l + 800, 400);
+    ctx.fillStyle = "#fbfbf9";
+    ctx.fillRect(PLINTH.left, PLINTH.top, PLINTH.right - PLINTH.left, PLINTH.bottom - PLINTH.top);
+    ctx.strokeStyle = "rgba(26,33,56,0.25)";
+    ctx.lineWidth = 2 / k;
+    ctx.strokeRect(PLINTH.left, PLINTH.top, PLINTH.right - PLINTH.left, PLINTH.bottom - PLINTH.top);
+    for (const j of a.jugs) this.jug(j, t);
+    ctx.restore();
+    const plaque = { w: box.w - 20, h: 30 };
+    const py = y + box.h + 10;
+    ctx.fillStyle = "#fbfbf9";
+    ctx.fillRect(box.x - plaque.w / 2, py, plaque.w, plaque.h);
+    ctx.strokeStyle = "rgba(26,33,56,0.18)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x - plaque.w / 2 + 0.5, py + 0.5, plaque.w - 1, plaque.h - 1);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#1a2138";
+    ctx.font = "italic 600 10px Fredoka, sans-serif";
+    ctx.fillText(fit(ctx, a.title, plaque.w - 10), box.x, py + 10);
+    ctx.fillStyle = "rgba(26,33,56,0.6)";
+    ctx.font = "600 8px Nunito, sans-serif";
+    ctx.fillText(`YOUR BEST · ${a.score.toLocaleString("en-US")}`, box.x, py + 22);
   }
 
   private ruler(top?: { y: number; cm: number }) {
@@ -572,6 +659,13 @@ export class Scene {
     ctx.stroke();
     ctx.lineCap = "butt";
   }
+}
+
+function fit(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  if (ctx.measureText(text).width <= width) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
 }
 
 function drawCap(ctx: CanvasRenderingContext2D, gilded: boolean) {

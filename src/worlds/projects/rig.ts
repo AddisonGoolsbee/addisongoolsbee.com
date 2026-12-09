@@ -1,8 +1,8 @@
 import { TAU } from "./layout";
 
 export const MIN_DIST = -0.45;
-export const MAX_DIST = 0.84;
-export const MAX_PITCH = 1.3;
+export const MAX_DIST = 0.66;
+export const MAX_PITCH = 1.1;
 
 export interface Rig {
   yaw: number;

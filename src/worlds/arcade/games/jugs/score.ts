@@ -36,7 +36,7 @@ export function scorePiece(f: Features, before: number, after: number): Scored {
   const add = (label: string, points: number) => points > 0 && lines.push({ label, points: Math.round(points) });
   add(`Height ${(f.heightCm / 100).toFixed(2)} m`, f.heightCm * POINTS.perCm);
   add(`${f.standing * 5} gallons standing`, f.standing * POINTS.perJug);
-  const overhang = f.cantilevers.reduce((a, b) => a + b, 0);
+  const overhang = f.overhangs.reduce((a, o) => a + o.cm, 0);
   add(`Cantilever ${overhang} cm`, overhang * POINTS.perCantileverCm);
   add(`${plural(f.corners, "jug")} on a corner`, f.corners * POINTS.corner);
   add(`${plural(f.inverted, "jug")} upside down`, f.inverted * POINTS.inverted);

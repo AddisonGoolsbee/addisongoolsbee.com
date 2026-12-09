@@ -10,7 +10,7 @@ async function open(page: Page) {
     w.__frames = 0;
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => {
-      w.__frames++;
+      if (new Error().stack?.includes("/games/jugs/")) w.__frames++;
       return raf(cb);
     };
   });
@@ -65,31 +65,61 @@ test("keyboard drops and exhibits", async ({ page }) => {
   await expect(jugs(page)).toHaveAttribute("data-phase", "settle");
 });
 
-test("a scripted piece survives judging and sets the best score", async ({ page }) => {
-  test.setTimeout(60_000);
-  await open(page);
-  await expect(page.getByTestId("arcade-best")).toHaveText("0");
+async function judge(page: Page, tap: boolean) {
+  const press = (id: string) => (tap ? page.getByTestId(id).tap() : page.getByTestId(id).click());
   for (const dx of [0, 0, 0]) {
-    await page.getByTestId("jugs-rotate").click();
-    await page.getByTestId("jugs-rotate").click();
-    await dropAt(page, dx);
+    await press("jugs-rotate");
+    await press("jugs-rotate");
+    await ready(page);
+    const box = (await canvas(page).boundingBox())!;
+    const at = { x: box.x + box.width / 2 + dx, y: box.y + box.height * 0.45 };
+    await (tap ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
     await expect(jugs(page)).toHaveAttribute("data-standing", /[1-9]/, { timeout: 10_000 });
   }
   await expect(jugs(page)).toHaveAttribute("data-placed", "3");
-  await page.getByTestId("jugs-exhibit").click();
+  await press("jugs-exhibit");
   for (const phase of ["settle", "gust", "judge", "result"]) {
     await expect(jugs(page)).toHaveAttribute("data-phase", phase, { timeout: 20_000 });
   }
-  const score = Number(await jugs(page).getAttribute("data-score"));
+  return Number(await jugs(page).getAttribute("data-score"));
+}
+
+test("a scripted piece survives judging, sets the best score and hangs on the wall", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await expect(page.getByTestId("arcade-best")).toHaveText("0");
+  await expect(page.getByTestId("jugs-artwork")).toBeHidden();
+  const score = await judge(page, false);
   expect(score).toBeGreaterThan(0);
   await expect(page.getByTestId("arcade-best")).toHaveText(String(score));
   const placard = page.getByTestId("jugs-placard");
   await expect(placard).toBeVisible();
-  await expect(placard.getByRole("heading")).not.toBeEmpty();
+  const title = await placard.getByRole("heading").textContent();
+  expect(title).toBeTruthy();
   await expect(page.getByTestId("jugs-total")).toHaveText(score.toLocaleString("en-US"));
   await page.getByTestId("jugs-again").click();
   await expect(jugs(page)).toHaveAttribute("data-phase", "aim");
   await expect(jugs(page)).toHaveAttribute("data-placed", "0");
+  const artwork = page.getByTestId("jugs-artwork");
+  await expect(artwork).toHaveAttribute("aria-label", new RegExp(title!.replace(/[()]/g, "\\$&")));
+  await artwork.click();
+  await expect(placard.getByRole("heading")).toHaveText(title!);
+  await expect(page.getByTestId("jugs-total")).toHaveText(score.toLocaleString("en-US"));
+  await expect(page.getByTestId("jugs-close")).toBeInViewport();
+  await page.getByTestId("jugs-close").click();
+  await expect(placard).toHaveAttribute("inert", "");
+  await page.reload();
+  await expect(page.getByTestId("jugs-artwork")).toHaveAttribute("aria-label", /Your best piece/, { timeout: 30_000 });
+});
+
+test("a piece in progress survives a reload", async ({ page }) => {
+  await open(page);
+  await dropAt(page, 0);
+  await expect(jugs(page)).toHaveAttribute("data-standing", "1", { timeout: 10_000 });
+  await page.reload();
+  await expect(jugs(page)).toHaveAttribute("data-placed", "1", { timeout: 30_000 });
+  await expect(jugs(page)).toHaveAttribute("data-standing", "1", { timeout: 10_000 });
+  await ready(page);
 });
 
 test("pauses while the tab is hidden", async ({ page }) => {
@@ -147,5 +177,21 @@ test.describe("on a phone", () => {
     await page.setViewportSize({ width: 844, height: 390 });
     await ready(page);
     await expect(rotate).toBeInViewport();
+  });
+
+  test("the result keeps both actions on screen at every size", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await judge(page, true);
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 320, height: 568 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect(page.getByTestId("jugs-total")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("jugs-again")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("jugs-leave")).toBeInViewport({ ratio: 1 });
+    }
   });
 });
