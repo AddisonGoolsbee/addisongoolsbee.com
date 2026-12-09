@@ -43,12 +43,25 @@ async function openVault(page: Page, path = "/vault") {
   await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
 }
 
+async function openSolved(page: Page) {
+  await page.goto("/vault");
+  await page.evaluate(() => sessionStorage.setItem("vault:solved", "1"));
+  await openVault(page);
+  await landed(page);
+}
+
 async function landed(page: Page) {
   await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 20_000 });
 }
 
 async function press(page: Page, key: string, times: number) {
   for (let i = 0; i < times; i++) await page.keyboard.press(key);
+}
+
+async function holdUntil(page: Page, key: string, attr: string, value: string | RegExp) {
+  await page.keyboard.down(key);
+  await expect(vault(page)).toHaveAttribute(attr, value, { timeout: 40_000 });
+  await page.keyboard.up(key);
 }
 
 async function expectPainted(page: Page) {
@@ -66,6 +79,11 @@ async function solve(page: Page) {
   await expect(vault(page)).toHaveAttribute("data-entered", "11,6");
   await expect(vault(page)).toHaveAttribute("data-dial", "23");
   await page.keyboard.press("KeyE");
+}
+
+async function clickThing(page: Page, id: string) {
+  const p = await page.evaluate((id) => window.__vault!.screenOf(id), id);
+  await page.mouse.click(p.x, p.y);
 }
 
 test.describe("vault", () => {
@@ -86,18 +104,35 @@ test.describe("vault", () => {
       await expect(vault(page)).toHaveAttribute("data-area", "antechamber");
       await expectPainted(page);
       await expect(page.getByTestId("vault-home")).toBeVisible();
+      await expect(page.getByTestId("vault-clue")).toBeVisible();
     });
   }
 
-  test("a wrong combination rattles and clears the tumblers", async ({ page }) => {
+  test("an early pull says so, undo takes a number back and a wrong code rattles", async ({ page }) => {
     await openVault(page);
     await landed(page);
     await page.evaluate(() => window.__vault!.enterDial());
     await press(page, "ArrowRight", 4);
     await press(page, "ArrowLeft", 2);
+    await expect(vault(page)).toHaveAttribute("data-entered", "4");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("vault-notice")).toHaveText("Only 2 of 3 numbers set. Keep going.");
+    await expect(vault(page)).toHaveAttribute("data-entered", "4");
+    await page.getByTestId("vault-undo").click();
+    await expect(vault(page)).toHaveAttribute("data-entered", "");
+    await expect(page.getByTestId("vault-notice")).toHaveText("Took back 04.");
+    await expect(page.getByTestId("vault-undo")).toHaveCount(0);
+    await press(page, "ArrowRight", 2);
+    await press(page, "ArrowLeft", 2);
     await press(page, "ArrowRight", 3);
     await expect(vault(page)).toHaveAttribute("data-entered", "4,2");
+    await page.keyboard.press("Backspace");
+    await expect(vault(page)).toHaveAttribute("data-entered", "4");
+    await press(page, "ArrowLeft", 1);
+    await press(page, "ArrowRight", 1);
+    await expect(vault(page)).toHaveAttribute("data-entered", "4,4");
     await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("vault-notice")).toHaveText("Wrong combination. The tumblers reset.");
     await expect(vault(page)).toHaveAttribute("data-entered", "");
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
     await page.keyboard.press("Escape");
@@ -121,37 +156,125 @@ test.describe("vault", () => {
     await expect(vault(page)).toHaveAttribute("data-dial", "10");
   });
 
-  test("the combination from the room opens the door and the session remembers it", async ({ page }) => {
-    test.setTimeout(90_000);
+  test("walking into the locked door stops where the dial still answers", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    await page.evaluate(() => window.__vault!.teleport(0, 0, 0));
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(4000);
+    await page.keyboard.up("KeyW");
+    await expect(vault(page)).toHaveAttribute("data-target", "dial");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Turn the dial");
+    const { z } = await page.evaluate(() => window.__vault!.where());
+    expect(z).toBeGreaterThan(-4);
+    await page.keyboard.press("KeyE");
+    await expect(vault(page)).toHaveAttribute("data-phase", "dial");
+  });
+
+  test("clicking the dial from where you land walks up to it", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    await page.waitForTimeout(1500);
+    await clickThing(page, "dial");
+    await expect(vault(page)).toHaveAttribute("data-phase", "dial", { timeout: 30_000 });
+  });
+
+  test("the plaque opens at reading size from the room and from the dial", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    const card = page.getByTestId("vault-clue-card");
+    await page.getByTestId("vault-clue").click();
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("img")).toHaveAttribute("alt", /mushroom.*lamp.*eye.*then pull/);
+    await expect.poll(() => card.getByRole("img").evaluate((img) => img.getBoundingClientRect().width)).toBeGreaterThan(340);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await clickThing(page, "plaque");
+    await expect(card).toBeVisible();
+    await page.keyboard.press("KeyC");
+    await expect(card).toHaveCount(0);
+    await page.evaluate(() => window.__vault!.enterDial());
+    await page.keyboard.press("KeyC");
+    await expect(card).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(vault(page)).toHaveAttribute("data-dial", "0");
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(vault(page)).toHaveAttribute("data-phase", "dial");
+  });
+
+  test("the controls can be reopened with ? or the button", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    const controls = page.getByTestId("vault-controls");
+    await page.keyboard.press("Shift+Slash");
+    await expect(controls).toBeVisible();
+    await expect(controls).toContainText("← → to turn");
+    await page.keyboard.press("Escape");
+    await expect(controls).toHaveCount(0);
+    await page.getByTestId("vault-help").click();
+    await expect(controls).toBeVisible();
+    await controls.getByRole("button", { name: "Close" }).click();
+    await expect(controls).toHaveCount(0);
+  });
+
+  test("solve, walk straight in, read the pedestal, enter a version and come back", async ({ page }) => {
+    test.setTimeout(180_000);
     await openVault(page);
     await landed(page);
     await solve(page);
     await expect(vault(page)).toHaveAttribute("data-lock", "open");
-    await expect(vault(page)).toHaveAttribute("data-phase", "cutscene");
     await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 60_000 });
-    await page.reload();
-    await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
-    await expect(vault(page)).toHaveAttribute("data-lock", "open");
-  });
-
-  test("walking through a version door opens that version and coming back lands in the archive", async ({ page }) => {
-    test.setTimeout(60_000);
-    await page.goto("/vault");
-    await page.evaluate(() => sessionStorage.setItem("vault:solved", "1"));
-    await openVault(page);
-    await landed(page);
-    await page.evaluate(() => {
-      const spot = window.__vault!.doorSpot("/v1_0");
-      window.__vault!.teleport(spot.x, spot.z, spot.yaw);
-    });
+    await expect(page.getByTestId("vault-clue")).toHaveCount(0);
+    await page.evaluate(() => window.__vault!.teleport(0, -1.5, 0));
+    await holdUntil(page, "KeyW", "data-target", "pedestal");
     await expect(vault(page)).toHaveAttribute("data-area", "archive");
-    await page.keyboard.down("KeyW");
-    await expect(page).toHaveURL(/\/v1_0$/, { timeout: 30_000 });
-    await page.keyboard.up("KeyW");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Read the high five count");
+    await page.keyboard.press("KeyE");
+    await expect(vault(page)).toHaveAttribute("data-phase", "inspect", { timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+    await clickThing(page, "/v1_0");
+    await expect(page).toHaveURL(/\/v1_0$/, { timeout: 60_000 });
+    await page.goBack();
+    await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+    await expect(vault(page)).toHaveAttribute("data-area", "archive");
+    const back = await page.evaluate(() => window.__vault!.where());
+    expect(Math.hypot(back.x, back.z + 16.6 + 6.2)).toBeLessThan(0.5);
+    await page.getByTestId("vault-places").click();
+    await page.getByTestId("vault-go-arcade").click();
+    await expect(page).toHaveURL(/\/arcade$/);
     await page.goBack();
     await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(vault(page)).toHaveAttribute("data-area", "archive");
     await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+    await page.reload();
+    await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(vault(page)).toHaveAttribute("data-lock", "open");
+    await expect(vault(page)).toHaveAttribute("data-area", "archive");
+  });
+
+  test("the list offers every unlocked destination once the vault is open", async ({ page }) => {
+    await openSolved(page);
+    await page.getByTestId("vault-places").click();
+    const list = page.getByTestId("vault-places-list");
+    await expect(list.getByRole("link")).toHaveText([/^v0\.1/, /^v0\.2/, /^v1\.0/, /^v1\.1/, /^v1\.2/, /^Arcade/, /^Up the ladder/]);
+    await list.getByRole("link", { name: /^v0\.2/ }).click();
+    await expect(page).toHaveURL(/\/v0_2$/);
+  });
+
+  test("the arcade cabinet labels itself and lets you in", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openSolved(page);
+    await page.evaluate(() => {
+      const a = (150 * Math.PI) / 180;
+      window.__vault!.teleport(Math.sin(a) * 6.0, -16.6 - Math.cos(a) * 6.0, -a);
+    });
+    await expect(vault(page)).toHaveAttribute("data-target", "/arcade");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Enter the arcade");
+    await page.keyboard.press("KeyE");
+    await expect(page).toHaveURL(/\/arcade$/, { timeout: 40_000 });
   });
 
   test("the pedestal reads the global high five count without adding one", async ({ page }) => {
@@ -162,17 +285,29 @@ test.describe("vault", () => {
 
   test("the ladder climbs out to the moon", async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto("/vault");
-    await page.evaluate(() => sessionStorage.setItem("vault:solved", "1"));
-    await openVault(page);
-    await landed(page);
+    await openSolved(page);
     await page.evaluate(() => {
       const spot = window.__vault!.ladderSpot();
       window.__vault!.teleport(spot.x, spot.z, spot.yaw);
     });
     await expect(vault(page)).toHaveAttribute("data-target", "ladder");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Climb to the moon");
     await page.keyboard.press("KeyE");
     await expect(page).toHaveURL(/\/moon\?from=vault$/, { timeout: 30_000 });
+  });
+
+  test("Back from Home returns to where you stood", async ({ page }) => {
+    await openSolved(page);
+    await page.evaluate(() => window.__vault!.teleport(2, -14, 1));
+    await page.waitForTimeout(1500);
+    await page.getByTestId("vault-home").click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+    await expect(vault(page)).toHaveAttribute("data-area", "archive");
+    const at = await page.evaluate(() => window.__vault!.where());
+    expect(Math.hypot(at.x - 2, at.z + 14)).toBeLessThan(0.3);
   });
 
   test("home leaves nothing running", async ({ page }) => {
@@ -199,19 +334,72 @@ test.describe("vault", () => {
 test.describe("vault on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("the stick, the interact button and the dial all work by touch", async ({ page }) => {
+  async function touch(page: Page) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    return { send };
+  }
+
+  test("the stick, the interact button, the dial and undo all work by touch", async ({ page }) => {
     await openVault(page);
     await landed(page);
     await expect(page.getByTestId("vault-stick")).toBeVisible();
-    await page.evaluate(() => window.__vault!.teleport(0, -3.2, 0));
+    await page.evaluate(() => window.__vault!.teleport(0, -2.4, 0));
     const use = page.getByTestId("vault-interact");
     await expect(use).toHaveText("Turn the dial");
     await use.tap();
     await expect(vault(page)).toHaveAttribute("data-phase", "dial");
     await expect(use).toHaveText("Pull the wheel");
+    await page.waitForTimeout(900);
+    const c = await page.evaluate(() => window.__vault!.dialPoint());
+    const finger = await touch(page);
+    const r = 70;
+    const at = (deg: number) => [c.x + Math.cos((deg * Math.PI) / 180) * r, c.y + Math.sin((deg * Math.PI) / 180) * r] as const;
+    await finger.send("touchStart", ...at(-90));
+    for (let d = -90; d <= -45; d += 5) await finger.send("touchMove", ...at(d));
+    for (let d = -45; d >= -70; d -= 5) await finger.send("touchMove", ...at(d));
+    await finger.send("touchEnd");
+    await expect(vault(page)).not.toHaveAttribute("data-entered", "");
+    await page.getByTestId("vault-undo").tap();
+    await expect(vault(page)).toHaveAttribute("data-entered", "");
     await use.tap();
+    await expect(page.getByTestId("vault-notice")).toHaveText("Set all three numbers before pulling.");
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
     await page.getByTestId("vault-back").tap();
     await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+  });
+
+  test("holding the stick forward walks through the open door to the pedestal", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openSolved(page);
+    await page.evaluate(() => window.__vault!.teleport(0, -1.5, 0));
+    const box = (await page.getByTestId("vault-stick").boundingBox())!;
+    const finger = await touch(page);
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await finger.send("touchStart", cx, cy);
+    await finger.send("touchMove", cx, cy - 30);
+    await finger.send("touchMove", cx, cy - 60);
+    await expect(vault(page)).toHaveAttribute("data-target", "pedestal", { timeout: 60_000 });
+    await finger.send("touchEnd");
+    await expect(vault(page)).toHaveAttribute("data-area", "archive");
+    const use = page.getByTestId("vault-interact");
+    await expect(use).toHaveText("Read the high five count");
+    await use.tap();
+    await expect(vault(page)).toHaveAttribute("data-phase", "inspect", { timeout: 30_000 });
+    await page.getByTestId("vault-back").tap();
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk");
+  });
+
+  test("tapping the plaque or Clue opens a readable copy", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    await page.getByTestId("vault-clue").tap();
+    const card = page.getByTestId("vault-clue-card");
+    await expect(card).toBeVisible();
+    await expect.poll(async () => (await card.getByRole("img").boundingBox())!.width).toBeGreaterThan(300);
+    await card.getByRole("button", { name: "Close" }).tap();
+    await expect(card).toHaveCount(0);
   });
 });

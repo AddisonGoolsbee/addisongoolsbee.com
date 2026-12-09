@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ARCHIVE, VERSION_ANGLES } from "../../src/worlds/vault/layout";
+import { ARCHIVE, DOOR_FRONT, PEDESTAL_R, PLAYER_R, VERSION_ANGLES } from "../../src/worlds/vault/layout";
 import { archiveVersions } from "../../src/worlds/vault/versions";
-import { slide, walkable, type WalkMap } from "../../src/worlds/vault/walk";
+import { slide, vaultWalkMap, walkable, type VaultWalkState, type WalkMap } from "../../src/worlds/vault/walk";
 
 const root = resolve(__dirname, "../..");
 const changelog = readFileSync(resolve(root, "src/components/Changelog.tsx"), "utf8");
@@ -65,4 +65,33 @@ describe("vault walking", () => {
     for (let i = 0; i < 400; i++) [x, z] = slide(archive, x, z, 0.1, 0.03);
     expect(Math.hypot(x - ARCHIVE.x, z - ARCHIVE.z)).toBeLessThanOrEqual(ARCHIVE.walk);
   });
+
+  const closed: VaultWalkState = { lockOpen: false, doorOpen: false, versionsOpen: [false, false, false, false, false], cabinetOpen: false };
+  const opened: VaultWalkState = { ...closed, lockOpen: true, doorOpen: true };
+  const holdForward = (map: WalkMap, from: [number, number], dir: [number, number], seconds: number) => {
+    let [x, z] = from;
+    const dt = 1 / 60;
+    for (let i = 0; i < seconds * 60; i++) [x, z] = slide(map, x, z, dir[0] * 3.1 * dt, dir[1] * 3.1 * dt);
+    return [x, z];
+  };
+
+  it("walks straight from the open vault door to the pedestal", () => {
+    const [x, z] = holdForward(vaultWalkMap(opened), [0, -2], [0, -1], 6);
+    expect(Math.abs(x)).toBeLessThan(0.05);
+    expect(z).toBeCloseTo(ARCHIVE.z + PEDESTAL_R + 0.15 + PLAYER_R, 1);
+  });
+
+  it("walks in from where the opening cutscene leaves the visitor", () => {
+    const map = vaultWalkMap(opened);
+    const [x0, z0] = holdForward(map, [2.3, -1.0], [-2.3 / Math.hypot(2.3, 3), -3 / Math.hypot(2.3, 3)], 1.2);
+    const [, z] = holdForward(map, [x0, z0], [0, -1], 4);
+    expect(z).toBeLessThan(ARCHIVE.z + 2);
+  });
+
+  it("keeps a locked door at arm's length so the dial stays in view", () => {
+    const [, z] = holdForward(vaultWalkMap(closed), [0, 0], [0, -1], 4);
+    expect(z - DOOR_FRONT).toBeGreaterThan(1.7);
+    expect(z - DOOR_FRONT).toBeLessThan(2.0);
+  });
 });
+

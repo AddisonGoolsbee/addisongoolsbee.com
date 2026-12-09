@@ -4,6 +4,7 @@ export interface PointerHandlers {
   dial(x: number, y: number): void;
   release(): void;
   tap(x: number, y: number): void;
+  hover(x: number, y: number): void;
 }
 
 export class Input {
@@ -44,6 +45,7 @@ export class Input {
     });
     on(el, "pointermove", (e) => {
       const p = this.pointers.get(e.pointerId);
+      if (e.pointerType === "mouse") handlers.hover(p ? -1 : e.clientX, e.clientY);
       if (!p) return;
       if (p.kind === "dial") handlers.dial(e.clientX, e.clientY);
       else if (p.kind === "drag") handlers.look(e.clientX - p.x, e.clientY - p.y);
@@ -58,6 +60,7 @@ export class Input {
       else if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8 && performance.now() - p.t < 400) handlers.tap(e.clientX, e.clientY);
     };
     on(el, "pointerup", end);
+    on(el, "pointerleave", () => handlers.hover(-1, -1));
     on(el, "pointercancel", end);
   }
 
