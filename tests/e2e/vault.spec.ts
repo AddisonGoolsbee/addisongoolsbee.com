@@ -83,21 +83,21 @@ async function solve(page: Page) {
 
 async function aim(page: Page, id: string) {
   const vp = page.viewportSize()!;
+  const cursor = { x: vp.width / 2, y: vp.height / 2 };
+  await page.mouse.move(cursor.x, cursor.y);
   let homing = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 80; i++) {
     const p = await page.evaluate((id) => window.__vault!.screenOf(id), id);
     const margin = homing ? 0.13 : 0.3;
-    const inside = !p.behind && p.x > vp.width * margin && p.x < vp.width * (1 - margin) && p.y > vp.height * 0.15 && p.y < vp.height * 0.85;
+    const inside = !p.behind && p.x > vp.width * margin && p.x < vp.width * (1 - margin) && p.y > vp.height * 0.06 && p.y < vp.height * 0.94;
     homing = inside;
-    if (!inside) {
-      const right = p.behind ? p.x < vp.width / 2 : p.x > vp.width / 2;
-      await page.mouse.move(right ? vp.width * 0.97 : vp.width * 0.03, vp.height / 2);
-      await page.waitForTimeout(250);
-      continue;
-    }
-    await page.mouse.move(p.x, p.y);
-    await page.waitForTimeout(300);
-    if ((await vault(page).getAttribute("data-aim")) !== id) continue;
+    const goal = inside ? p : { x: (p.behind ? p.x < vp.width / 2 : p.x > vp.width / 2) ? vp.width * 0.92 : vp.width * 0.08, y: vp.height / 2 };
+    const hop = vp.width * 0.12;
+    cursor.x += Math.max(-hop, Math.min(hop, goal.x - cursor.x));
+    cursor.y += Math.max(-hop, Math.min(hop, goal.y - cursor.y));
+    await page.mouse.move(cursor.x, cursor.y);
+    await page.waitForTimeout(inside ? 300 : 200);
+    if (!inside || (await vault(page).getAttribute("data-aim")) !== id) continue;
     await page.waitForTimeout(300);
     if ((await vault(page).getAttribute("data-aim")) === id) return;
   }
@@ -185,7 +185,8 @@ test.describe("vault", () => {
     await landed(page);
     await page.evaluate(() => window.__vault!.teleport(0, 0, 0));
     await page.keyboard.down("KeyW");
-    await page.waitForTimeout(4000);
+    await expect.poll(async () => (await page.evaluate(() => window.__vault!.where())).z, { timeout: 20_000 }).toBeLessThan(-3.5);
+    await page.waitForTimeout(300);
     await page.keyboard.up("KeyW");
     await expect(vault(page)).toHaveAttribute("data-target", "dial");
     await expect(page.getByTestId("vault-prompt")).toContainText("Turn the dial");
