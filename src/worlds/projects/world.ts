@@ -1,5 +1,5 @@
 import { createChimes, type Chimes } from "./chimes";
-import type { Projects } from "./data";
+import { countUpTo, type Projects } from "./data";
 import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
 import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MAX_DIST, MIN_DIST, type Drive } from "./rig";
 import { createScene, R, type View } from "./scene";
@@ -132,16 +132,6 @@ export function createWorld(opts: WorldOptions): World {
   let readySent = false;
   let chimes: Chimes | null = null;
   const times = scene.commitRefs.map((c) => c.time);
-  const countUpTo = (value: number) => {
-    let lo = 0;
-    let hi = times.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (times[mid] <= value) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  };
   const keys = new Set<string>();
   const pointers = new Map<number, { x: number; y: number }>();
   let gesture: { dragged: boolean; startX: number; startY: number; pinch: number; trail: number[][] } | null = null;
@@ -354,8 +344,8 @@ export function createWorld(opts: WorldOptions): World {
       }
     }
     if (chimes && mode && u > before) {
-      const end = countUpTo(u);
-      for (let i = countUpTo(before), rung = 0; i < end && rung < 3; i++, rung++) {
+      const end = countUpTo(times, u);
+      for (let i = countUpTo(times, before), rung = 0; i < end && rung < 3; i++, rung++) {
         const c = projects.commits[i];
         chimes.ring(layout.placed[c.repo][c.index].lat / MAX_LAT, Math.log2(1 + c.files) / 7);
       }
@@ -393,11 +383,27 @@ export function createWorld(opts: WorldOptions): World {
   const labelState = opts.labels.map(() => ({ shown: false, x: -1, y: -1, w: 0, h: 0 }));
   const bySize = [...projects.repos].sort((a, b) => b.commits.length - a.commits.length).map((r) => r.index);
   const boxes: number[][] = [];
+  const yearBoxes: number[][] = [];
+  const yearSize: number[][] = [];
 
   const updateLabels = () => {
     const vfov = scene.vfov();
     const pxPerRad = height / vfov;
     boxes.length = 0;
+    yearBoxes.length = 0;
+    const lat = Math.min(1.2, Math.max(-1.2, rig.pitch + vfov * 0.4));
+    opts.years.forEach((el, i) => {
+      const y = timeline.years[i];
+      const pt = direction(lonOf(timeline.warp(y.u)) + 0.006, lat).map((x) => x * R * 0.97);
+      scene.project(pt[0], pt[1], pt[2], view);
+      const shown = view.front && view.x > -60 && view.x < width + 60 && y.u <= u + 0.002;
+      if (shown) {
+        if (!yearSize[i]) yearSize[i] = [el.offsetWidth, el.offsetHeight];
+        yearBoxes.push([view.x - 4, view.y - 4, view.x + yearSize[i][0] + 4, view.y + yearSize[i][1] + 4]);
+        el.style.transform = `translate3d(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px, 0)`;
+      }
+      el.style.opacity = shown ? "1" : "0";
+    });
     const order = [selected, hovered, ...bySize.filter((i) => i !== selected && i !== hovered)].filter((i) => i >= 0);
     for (const i of order) {
       const el = opts.labels[i];
@@ -423,7 +429,8 @@ export function createWorld(opts: WorldOptions): World {
         const w = state.w * scale + 6;
         const h = state.h * scale + 4;
         const box = [lx - w / 2, ly - h, lx + w / 2, ly];
-        shown = !boxes.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3]);
+        const hits = (b: number[]) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3];
+        shown = !boxes.some(hits) && (i === selected || i === hovered || !yearBoxes.some(hits));
         if (shown) {
           boxes.push(box);
           el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
@@ -446,15 +453,6 @@ export function createWorld(opts: WorldOptions): World {
     const nowShown = view.front && u >= 1;
     if (nowShown) opts.now.style.transform = `translate3d(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
     opts.now.style.opacity = nowShown ? "1" : "0";
-    const lat = Math.min(1.2, Math.max(-1.2, rig.pitch + vfov * 0.4));
-    opts.years.forEach((el, i) => {
-      const y = timeline.years[i];
-      const pt = direction(lonOf(timeline.warp(y.u)) + 0.006, lat).map((x) => x * R * 0.97);
-      scene.project(pt[0], pt[1], pt[2], view);
-      const shown = view.front && view.x > -60 && view.x < width + 60 && y.u <= u + 0.002;
-      if (shown) el.style.transform = `translate3d(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px, 0)`;
-      el.style.opacity = shown ? "1" : "0";
-    });
   };
 
   const frame = (now: number) => {
@@ -505,6 +503,7 @@ export function createWorld(opts: WorldOptions): World {
     height = rect.height;
     scene.resize(width, height, Math.min(window.devicePixelRatio || 1, 2));
     labelState.forEach((state) => (state.w = 0));
+    yearSize.length = 0;
   };
 
   canvas.addEventListener("pointerdown", onPointerDown);

@@ -138,6 +138,17 @@ export function activity(repo: Repo, bins: number) {
   return counts;
 }
 
+export function countUpTo(sorted: number[], value: number) {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] <= value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 export const commitUrl = (repo: Repo, commit: Commit) => `${repo.url}/commit/${commit.hash}`;
 
 export function matches(repo: Repo, query: string) {

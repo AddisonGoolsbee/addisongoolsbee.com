@@ -1,5 +1,5 @@
 import { For, createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
-import { formatDay, formatMonth } from "./data";
+import { countUpTo, formatDay, formatMonth } from "./data";
 import type { Timeline } from "./timeline";
 
 const BINS = 140;
@@ -45,16 +45,7 @@ const Scrubber: Component<{
 
   const p = () => tl().warp(props.u);
   const label = () => (props.u >= 1 ? `Up to ${formatDay(tl().end)}` : formatMonth(tl().toTime(props.u)));
-  const count = createMemo(() => {
-    let lo = 0;
-    let hi = props.times.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (props.times[mid] <= props.u) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  });
+  const count = createMemo(() => countUpTo(props.times, props.u));
 
   const seekAt = (clientX: number) => {
     const rect = track.getBoundingClientRect();

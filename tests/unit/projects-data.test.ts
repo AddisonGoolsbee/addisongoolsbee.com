@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { activity, commitUrl, decode, highlights, matches, yearsActive, type RawData, type RawRepo } from "../../src/worlds/projects/data";
+import { activity, commitUrl, countUpTo, decode, highlights, matches, yearsActive, type RawData, type RawRepo } from "../../src/worlds/projects/data";
 
 const DAY = 86400;
 const T0 = Date.UTC(2021, 2, 1) / 1000;
@@ -45,6 +45,11 @@ describe("decode", () => {
     expect(demo.first).toBe(T0);
     expect(demo.last).toBe(T0 + 3 * DAY);
     expect(demo.files).toBe(44);
+  });
+
+  it("counts commits up to a moment", () => {
+    const times = [0.1, 0.2, 0.2, 0.5];
+    expect([0, 0.1, 0.2, 0.3, 1].map((t) => countUpTo(times, t))).toEqual([0, 1, 3, 3, 4]);
   });
 
   it("links each commit to GitHub", () => {
