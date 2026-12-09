@@ -83,9 +83,12 @@ async function solve(page: Page) {
 
 async function aim(page: Page, id: string) {
   const vp = page.viewportSize()!;
+  let homing = false;
   for (let i = 0; i < 60; i++) {
     const p = await page.evaluate((id) => window.__vault!.screenOf(id), id);
-    const inside = !p.behind && p.x > vp.width * 0.15 && p.x < vp.width * 0.85 && p.y > vp.height * 0.15 && p.y < vp.height * 0.85;
+    const margin = homing ? 0.13 : 0.3;
+    const inside = !p.behind && p.x > vp.width * margin && p.x < vp.width * (1 - margin) && p.y > vp.height * 0.15 && p.y < vp.height * 0.85;
+    homing = inside;
     if (!inside) {
       const right = p.behind ? p.x < vp.width / 2 : p.x > vp.width / 2;
       await page.mouse.move(right ? vp.width * 0.97 : vp.width * 0.03, vp.height / 2);

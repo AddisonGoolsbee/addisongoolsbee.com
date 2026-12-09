@@ -102,7 +102,6 @@ export class VaultDoor {
   readonly body = new THREE.Group();
   readonly wheel = new THREE.Group();
   readonly dial = new THREE.Group();
-  readonly dialPick: THREE.Mesh;
   readonly wheelPick: THREE.Mesh;
   private readonly bolts: THREE.Object3D[] = [];
   private readonly windows = WINDOW_COLORS.map((c) => new TumblerWindow(c));
@@ -228,7 +227,6 @@ export class VaultDoor {
     this.dial.add(face);
     this.dial.position.z = 0.27;
     this.body.add(this.dial);
-    this.dialPick = face;
 
     const h = new Builder();
     for (const y of [-1.25, 0, 1.25]) {
