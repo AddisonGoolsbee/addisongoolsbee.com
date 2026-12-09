@@ -99,7 +99,7 @@ const Changelog: Component<Props> = (props) => {
               version="1.3"
               date="December 2026"
               description="Redesign"
-              changes={["Portrait assembled from flying low-poly pieces", "New look inspired by Moonlet, with a low-poly moon"]}
+              changes={["Deep space look with a calmer typeface", "Low-poly planets you can grab and throw"]}
               url=""
               onRecursionClick={props.handleRecursion}
             />
