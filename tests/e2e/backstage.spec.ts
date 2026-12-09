@@ -9,9 +9,16 @@ const rig = (page: Page) => page.getByTestId("backstage");
 
 const signature = (page: Page) =>
   page.evaluate(() => {
+    const swaying: Record<string, string[]> = { path: ["d"], circle: ["cx", "cy", "opacity"], g: ["transform"], button: ["style"] };
+    const live = (el: Element) => (el.closest("[data-collapse=cord]") ? swaying[el.tagName.toLowerCase()] ?? [] : []);
     const walk = (el: Element): string => {
       if (el.classList.contains("bs-own")) return "";
-      const attrs = [...el.attributes].map((a) => `${a.name}=${a.value}`).sort().join(" ");
+      const skip = live(el);
+      const attrs = [...el.attributes]
+        .filter((a) => !skip.includes(a.name))
+        .map((a) => `${a.name}=${a.value}`)
+        .sort()
+        .join(" ");
       const kids = [...el.childNodes]
         .map((n) => (n.nodeType === Node.ELEMENT_NODE ? walk(n as Element) : n.nodeType === Node.TEXT_NODE ? JSON.stringify(n.textContent) : ""))
         .join("");
