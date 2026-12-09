@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { expect } from "../support/fixtures";
 
 export const viewports = {
@@ -61,4 +61,12 @@ export async function expectScreenshot(page: Page, name: string) {
     threshold: 0,
   });
   await cdp.detach();
+}
+
+export function forbidSnapshotUpdates(testInfo: TestInfo) {
+  if (["all", "changed"].includes(testInfo.config.updateSnapshots)) {
+    throw new Error(
+      "Past-version baselines are frozen and must never be regenerated. If one differs, the live code or CSS changed a past version: fix that instead.",
+    );
+  }
 }

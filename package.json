@@ -9,11 +9,11 @@
     "serve": "vite preview",
     "buildserve": "pnpm run build && pnpm run serve",
     "freeze-css": "node scripts/freeze-css.mjs",
-    "test": "pnpm run test:counter && vitest run && playwright test --project=e2e --project=visual-live --project=visual-past",
+    "test": "pnpm run test:counter && vitest run && playwright test --project=e2e --project=visual-live --project=visual-past --project=visual-isolation",
     "test:counter": "node --test counter/test/*.test.js",
     "test:unit": "vitest run",
     "test:e2e": "playwright test --project=e2e",
-    "test:visual": "playwright test --project=visual-live --project=visual-past",
+    "test:visual": "playwright test --project=visual-live --project=visual-past --project=visual-isolation",
     "test:visual:update-live": "playwright test --project=visual-live --update-snapshots",
     "test:secrets": "playwright test --project=secrets"
   },
