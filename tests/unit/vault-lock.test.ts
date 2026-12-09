@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DialDrag, lockedAt, openLock, POSITIONS, pull, step, tried, wrap, type Lock, type LockEvent } from "../../src/worlds/vault/lock";
+import { DialDrag, lockedAt, openLock, POSITIONS, pull, step, tried, undo, wrap, type Lock, type LockEvent } from "../../src/worlds/vault/lock";
 
 const combo = [11, 6, 23];
 
@@ -70,10 +70,25 @@ describe("vault lock", () => {
     expect(after.dir).toBe(0);
   });
 
-  it("rattles on a pull before two numbers are set", () => {
-    const [after, events] = pull(turn(lockedAt(0), 11).lock, combo);
-    expect(events).toEqual([{ type: "rattle", tried: [11] }]);
-    expect(after.open).toBe(false);
+  it("tells an early pull apart from a wrong one and keeps what was entered", () => {
+    const one = turn(turn(lockedAt(0), 11).lock, -5).lock;
+    const [after, events] = pull(one, combo);
+    expect(events).toEqual([{ type: "short", have: 2 }]);
+    expect(after).toEqual(one);
+    expect(pull(lockedAt(3), combo)[1]).toEqual([{ type: "short", have: 1 }]);
+  });
+
+  it("undoes the last number so an overshoot can be corrected", () => {
+    let lock = turn(turn(lockedAt(0), 12).lock, -1).lock;
+    expect(lock.entered).toEqual([12]);
+    const [undone, events] = undo(lock);
+    expect(events).toEqual([{ type: "undo", value: 12 }]);
+    expect(undone.entered).toEqual([]);
+    expect(undone.dir).toBe(0);
+    lock = turn(turn(undone, -1).lock, 1).lock;
+    expect(lock.entered).toEqual([10]);
+    expect(undo(lockedAt(4))).toEqual([lockedAt(4), []]);
+    expect(undo(openLock(combo))[1]).toEqual([]);
   });
 
   it("accepts a third number set by reversal and restarts on a fourth", () => {
