@@ -1,6 +1,6 @@
 import { For, Show, createMemo, type Component } from "solid-js";
 import { languageColor } from "./colors";
-import { activity, formatDay, highlights, yearsActive, type Repo } from "./data";
+import { activity, commitUrl, formatDay, highlights, yearsActive, type Commit, type Repo } from "./data";
 
 const SITE = "addisongoolsbee.com";
 
@@ -31,8 +31,11 @@ const Spark: Component<{ repo: Repo }> = (props) => {
   );
 };
 
+const fileCount = (c: Commit) => (c.files ? `, ${c.files} ${c.files === 1 ? "file" : "files"}` : "");
+
 const Card: Component<{
   repo: Repo;
+  star: Commit | null;
   phone: boolean;
   onClose: () => void;
   onStep: (dir: 1 | -1) => void;
@@ -106,6 +109,29 @@ const Card: Component<{
           <Show when={r().description}>
             <p class="mt-1.5 text-[0.95rem] leading-relaxed">{r().description}</p>
           </Show>
+          <Show when={props.star}>
+            {(c) => (
+              <a
+                data-testid="project-card-star"
+                href={commitUrl(r(), c())}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="group mt-3 flex gap-3 items-start rounded-2xl bg-gold/25 px-3.5 py-2.5 transition-transform duration-300 ease-spring hover:-rotate-1 hover:scale-[1.02]"
+              >
+                <svg viewBox="0 0 20 20" class="w-5 h-5 shrink-0 mt-0.5 text-gold-deep" aria-hidden="true">
+                  <path d="M10 1.5 12 8l6.5 2-6.5 2-2 6.5L8 12l-6.5-2L8 8z" fill="currentColor" />
+                </svg>
+                <span class="min-w-0">
+                  <span class="block text-[0.7rem] font-bold uppercase tracking-wider text-gold-deep">The star you picked</span>
+                  <span class="block font-semibold leading-snug break-words">{c().subject}</span>
+                  <span class="block text-xs text-muted">
+                    {formatDay(c().time)}
+                    {fileCount(c())}, <span class="underline decoration-2 underline-offset-2 group-hover:text-turquoise">view commit {c().hash}</span>
+                  </span>
+                </span>
+              </a>
+            )}
+          </Show>
           <div class="h-[2px] rounded-full bg-ink/10 my-4" />
           <dl class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-2xl bg-ink/[.05] py-2">
@@ -139,10 +165,17 @@ const Card: Component<{
                 <li class="flex gap-3 items-baseline">
                   <span class="shrink-0 w-14 text-[0.7rem] font-bold uppercase tracking-wider text-muted">{h.label}</span>
                   <span class="min-w-0">
-                    <span class="block font-semibold leading-snug break-words">{h.commit.subject}</span>
+                    <a
+                      href={commitUrl(r(), h.commit)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="block font-semibold leading-snug break-words rounded hover:text-turquoise hover:underline decoration-2 underline-offset-2"
+                    >
+                      {h.commit.subject}
+                    </a>
                     <span class="block text-xs text-muted">
                       {formatDay(h.commit.time)}
-                      {h.commit.files ? `, ${h.commit.files} ${h.commit.files === 1 ? "file" : "files"}` : ""}
+                      {fileCount(h.commit)}
                     </span>
                   </span>
                 </li>

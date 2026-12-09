@@ -34,6 +34,32 @@ export const css = `
   transition: opacity 0.4s;
   will-change: transform;
 }
+.pj-now {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-family: Fredoka, Nunito, ui-rounded, system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 13px;
+  color: rgba(255, 207, 63, 0.85);
+  transition: opacity 0.6s;
+  will-change: transform;
+}
+.pj-now b {
+  width: 8px;
+  height: 15px;
+  border-radius: 2px;
+  background: #ffcf3f;
+  box-shadow: 0 0 12px rgba(255, 207, 63, 0.8);
+  animation: pj-blink 1.1s steps(1) infinite;
+}
+@keyframes pj-blink {
+  50% { opacity: 0; }
+}
 @keyframes pj-pop {
   0% { opacity: 0; transform: translateY(18px) scale(0.9); }
   40% { opacity: 1; }
@@ -47,14 +73,9 @@ export const css = `
   0% { opacity: 0; transform: translateY(24px); }
   100% { opacity: 1; transform: none; }
 }
-@keyframes pj-breathe {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
-}
 .pj-pop { animation: pj-pop 0.55s cubic-bezier(.34,1.56,.64,1) both; }
 .pj-in { animation: pj-in 0.6s cubic-bezier(.34,1.56,.64,1) both; }
 .pj-rise { animation: pj-rise 0.7s cubic-bezier(.34,1.56,.64,1) both; }
-.pj-breathe { animation: pj-breathe 2.4s ease-in-out infinite; }
 .pj-glass {
   background: linear-gradient(180deg, rgba(18, 24, 56, 0.82), rgba(10, 14, 31, 0.86));
   box-shadow: 0 0 0 1px rgba(232, 237, 255, 0.09), 0 24px 60px -18px rgba(0, 0, 0, 0.8);
@@ -65,6 +86,6 @@ export const css = `
 .pj-card-scroll { scrollbar-width: thin; scrollbar-color: rgba(26, 33, 56, 0.2) transparent; }
 @media (prefers-reduced-motion: reduce) {
   .pj-pop, .pj-in, .pj-rise { animation-duration: 0.01s; }
-  .pj-breathe { animation: none; }
+  .pj-now b { animation: none; }
 }
 `;

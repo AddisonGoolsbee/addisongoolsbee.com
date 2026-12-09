@@ -10,8 +10,10 @@ const Scrubber: Component<{
   times: number[];
   u: number;
   playing: boolean;
+  sound: boolean;
   onSeek: (u: number) => void;
   onToggle: () => void;
+  onSound: () => void;
 }> = (props) => {
   let track!: HTMLDivElement;
   const [trackWidth, setTrackWidth] = createSignal(600);
@@ -85,8 +87,29 @@ const Scrubber: Component<{
         </svg>
       </button>
       <div class="flex-1 min-w-0">
-        <div class="flex items-baseline justify-between font-display text-starlight leading-none mb-1.5">
+        <div class="flex items-baseline gap-2 font-display text-starlight leading-none mb-1.5">
           <span data-testid="scrubber-date" class="text-lg font-medium">{props.u >= 1 ? "Today" : formatMonth(tl().toTime(props.u))}</span>
+          <button
+            type="button"
+            data-testid="sound"
+            aria-label="Chimes"
+            aria-pressed={props.sound}
+            title={props.sound ? "Chimes on" : "Chimes off"}
+            class={`self-center w-7 h-7 -my-1 rounded-full grid place-items-center transition-[transform,color,background-color] duration-300 ease-spring hover:scale-110 active:scale-90 ${
+              props.sound ? "text-gold bg-gold/15" : "text-starlight/45 hover:text-starlight"
+            }`}
+            onClick={() => props.onSound()}
+          >
+            <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true">
+              <path d="M3.5 7.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor" />
+              {props.sound ? (
+                <path d="M13.5 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              ) : (
+                <path d="m13.5 7.5 4 5m0-5-4 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              )}
+            </svg>
+          </button>
+          <span class="flex-1" />
           <span class="text-xs font-semibold text-starlight/60">
             <span data-testid="scrubber-count">{count().toLocaleString("en-US")}</span> commits
           </span>

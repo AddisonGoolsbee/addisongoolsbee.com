@@ -1,5 +1,6 @@
+import { createChimes, type Chimes } from "./chimes";
 import type { Projects } from "./data";
-import { direction, lonOf, regionAt, type Layout } from "./layout";
+import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
 import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MIN_DIST, type Drive } from "./rig";
 import { createScene, R, type View } from "./scene";
 import type { Timeline } from "./timeline";
@@ -17,7 +18,7 @@ export interface HoverInfo {
 }
 
 export interface WorldEvents {
-  select(repo: number | null): void;
+  select(repo: number | null, commit: number | null): void;
   hover(info: HoverInfo | null): void;
   clock(u: number, playing: boolean, intro: boolean): void;
   ready(): void;
@@ -27,6 +28,7 @@ export interface WorldOptions {
   canvas: HTMLCanvasElement;
   labels: HTMLElement[];
   years: HTMLElement[];
+  now: HTMLElement;
   projects: Projects;
   timeline: Timeline;
   layout: Layout;
@@ -41,6 +43,7 @@ export interface World {
   skipIntro(): void;
   setMatches(flags: boolean[]): void;
   setPanel(x: number, y: number): void;
+  setSound(on: boolean): void;
   resize(): void;
   dispose(): void;
 }
@@ -49,7 +52,7 @@ const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const easeInOut = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
+const introEase = (t: number) => 0.3 * t + 0.7 * (1 - Math.cos(Math.PI * t)) / 2;
 
 const KEYS: Record<string, keyof Drive | "-yaw" | "-pitch" | "-dist"> = {
   KeyW: "dist",
@@ -101,9 +104,10 @@ export function createWorld(opts: WorldOptions): World {
   const firstU = projects.repos.map((r) => timeline.toU(r.first));
   const topRepos = new Set([...projects.repos].sort((a, b) => b.commits.length - a.commits.length).slice(0, 12).map((r) => r.index));
   const labelPoints = anchor.map((a) => direction(a.lon, a.top + 0.012).map((x) => x * R * 0.97));
+  const nowPoint = direction(lonOf(1) + 0.045, 0).map((x) => x * R * 0.97);
   const centerPoints = anchor.map((a) => direction(a.lon, a.lat).map((x) => x * R * 0.97));
 
-  const introStart = Math.max(0, timeline.warp(timeline.toU(projects.commits[0].time)) - 0.004);
+  const introStart = timeline.warp(timeline.toU(projects.commits[0].time));
   const startYaw = lonOf(introStart) + 0.06;
   const overview = { yaw: lonOf(0.6), pitch: 0.05, dist: MIN_DIST * 0.9 };
   const rig = calm ? createRig(overview.yaw, overview.pitch, overview.dist) : createRig(startYaw, track(introStart) * 0.55, 0.5);
@@ -125,6 +129,18 @@ export function createWorld(opts: WorldOptions): World {
   let raf = 0;
   let last = 0;
   let readySent = false;
+  let chimes: Chimes | null = null;
+  const times = scene.commitRefs.map((c) => c.time);
+  const countUpTo = (value: number) => {
+    let lo = 0;
+    let hi = times.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid] <= value) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
   const keys = new Set<string>();
   const pointers = new Map<number, { x: number; y: number }>();
   let gesture: { dragged: boolean; startX: number; startY: number; pinch: number; trail: number[][] } | null = null;
@@ -148,11 +164,11 @@ export function createWorld(opts: WorldOptions): World {
     flyTo(rig, a.lon, a.lat * 0.92, Math.min(0.72, Math.max(-0.1, dist)), !calm);
   };
 
-  const pickAt = (x: number, y: number, touch: boolean) => {
+  const pickAt = (x: number, y: number, touch: boolean): [number, number | null] => {
     const commit = scene.commitAt(x, y, touch ? 26 : 14, u);
-    if (commit >= 0) return scene.commitRefs[commit].repo;
+    if (commit >= 0) return [scene.commitRefs[commit].repo, scene.commitRefs[commit].index];
     const hit = scene.hitShell(x, y);
-    return regionAtShell(hit.lon, hit.lat);
+    return [regionAtShell(hit.lon, hit.lat), null];
   };
 
   const regionAtShell = (lon: number, lat: number) => {
@@ -232,8 +248,8 @@ export function createWorld(opts: WorldOptions): World {
         }
       } else if (e.type === "pointerup") {
         const pt = local(e);
-        const repo = pickAt(pt.x, pt.y, e.pointerType !== "mouse");
-        events.select(repo >= 0 ? repo : null);
+        const [repo, commit] = pickAt(pt.x, pt.y, e.pointerType !== "mouse");
+        events.select(repo >= 0 ? repo : null, commit);
       }
       gesture = null;
     } else if (pointers.size === 1) {
@@ -319,7 +335,7 @@ export function createWorld(opts: WorldOptions): World {
       modeClock += dt;
       if (mode === "intro") {
         const t = Math.min(1, modeClock / INTRO_SECONDS);
-        p = Math.max(p, introStart + (1 - introStart) * easeInOut(t));
+        p = Math.max(p, introStart + (1 - introStart) * introEase(t));
       } else {
         p += dt / PLAY_SECONDS;
       }
@@ -329,6 +345,13 @@ export function createWorld(opts: WorldOptions): World {
         if (mode === "intro" && follow) flyTo(rig, overview.yaw, overview.pitch, overview.dist);
         mode = null;
         follow = false;
+      }
+    }
+    if (chimes && mode && u > before) {
+      const end = countUpTo(u);
+      for (let i = countUpTo(before), rung = 0; i < end && rung < 3; i++, rung++) {
+        const c = projects.commits[i];
+        chimes.ring(layout.placed[c.repo][c.index].lat / MAX_LAT, Math.log2(1 + c.files) / 7);
       }
     }
     const rate = Math.abs(u - before) / Math.max(dt, 1e-3);
@@ -407,7 +430,11 @@ export function createWorld(opts: WorldOptions): World {
         state.shown = shown;
       }
     }
-    const lat = Math.min(1.2, Math.max(-1.2, rig.pitch - vfov * 0.39));
+    scene.project(nowPoint[0], nowPoint[1], nowPoint[2], view);
+    const nowShown = view.front && u >= 1;
+    if (nowShown) opts.now.style.transform = `translate3d(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    opts.now.style.opacity = nowShown ? "1" : "0";
+    const lat = Math.min(1.2, Math.max(-1.2, rig.pitch + vfov * 0.4));
     opts.years.forEach((el, i) => {
       const y = timeline.years[i];
       const pt = direction(lonOf(timeline.warp(y.u)) + 0.006, lat).map((x) => x * R * 0.97);
@@ -452,6 +479,7 @@ export function createWorld(opts: WorldOptions): World {
 
   const start = () => {
     cancelAnimationFrame(raf);
+    chimes?.pause(document.hidden);
     if (document.hidden) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
@@ -508,6 +536,13 @@ export function createWorld(opts: WorldOptions): World {
     setMatches(flags) {
       matchesFlags = flags;
     },
+    setSound(on) {
+      if (on && !chimes) chimes = createChimes();
+      if (!on && chimes) {
+        chimes.dispose();
+        chimes = null;
+      }
+    },
     setPanel(x, y) {
       panel.tx = x;
       panel.ty = y;
@@ -526,6 +561,7 @@ export function createWorld(opts: WorldOptions): World {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", start);
+      chimes?.dispose();
       scene.dispose();
     },
   };

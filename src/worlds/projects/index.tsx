@@ -31,10 +31,12 @@ const Projects: Component = () => {
   const [intro, setIntro] = createSignal(!calm);
   const [ready, setReady] = createSignal(false);
   const [selected, setSelected] = createSignal(-1);
+  const [star, setStar] = createSignal<number | null>(null);
   const [query, setQuery] = createSignal("");
   const [listOpen, setListOpen] = createSignal(false);
   const [hover, setHover] = createSignal<HoverInfo | null>(null);
   const [hint, setHint] = createSignal(false);
+  const [sound, setSound] = createSignal(false);
 
   let canvas!: HTMLCanvasElement;
   let cardHeading: HTMLElement | undefined;
@@ -43,6 +45,7 @@ const Projects: Component = () => {
   let returnFocus: HTMLElement | null = null;
   const labels: HTMLDivElement[] = [];
   const years: HTMLDivElement[] = [];
+  let now!: HTMLDivElement;
   let world: World | undefined;
   let hintTimer = 0;
 
@@ -59,8 +62,9 @@ const Projects: Component = () => {
     hintTimer = window.setTimeout(() => setHint(false), 7000);
   };
 
-  const pick = (index: number | null, focusCard: boolean) => {
+  const pick = (index: number | null, focusCard: boolean, commit: number | null = null) => {
     if (index !== null && selected() < 0) returnFocus = document.activeElement as HTMLElement | null;
+    setStar(commit);
     setSelected(index ?? -1);
     world?.select(index);
     dismissHint();
@@ -84,12 +88,13 @@ const Projects: Component = () => {
       canvas,
       labels,
       years,
+      now,
       projects,
       timeline,
       layout,
       calm,
       events: {
-        select: (index) => pick(index, false),
+        select: (index, commit) => pick(index, false, commit),
         hover: setHover,
         clock(value, isPlaying, isIntro) {
           setU(value);
@@ -188,7 +193,7 @@ const Projects: Component = () => {
         data-testid="projects-canvas"
         role="img"
         aria-label={`A sphere of every commit Addison has pushed to his public GitHub projects, ${totals}. Use the project list to explore.`}
-        class="absolute inset-0 w-full h-full touch-none outline-none"
+        class="absolute inset-0 w-full h-full touch-none outline-none focus-visible:shadow-[inset_0_0_0_3px_rgba(255,207,63,.55)]"
         style={{ cursor: "grab" }}
         tabindex="0"
         onPointerDown={dismissHint}
@@ -211,6 +216,9 @@ const Projects: Component = () => {
             </div>
           )}
         </For>
+        <div ref={now} class="pj-now" style={{ opacity: 0 }}>
+          next commit lands here<b />
+        </div>
         <For each={timeline.years}>
           {(y, i) => (
             <div ref={(el) => (years[i()] = el)} class="pj-year" style={{ opacity: 0 }}>
@@ -284,6 +292,7 @@ const Projects: Component = () => {
         {(r) => (
           <Card
             repo={r}
+            star={star() === null ? null : r.commits[star()!]}
             phone={phone()}
             onClose={closeCard}
             onStep={step}
@@ -331,8 +340,13 @@ const Projects: Component = () => {
           times={commitTimes}
           u={u()}
           playing={playing()}
+          sound={sound()}
           onSeek={(v) => world?.seek(v)}
           onToggle={() => world?.togglePlay()}
+          onSound={() => {
+            setSound(!sound());
+            world?.setSound(sound());
+          }}
         />
       </div>
     </div>

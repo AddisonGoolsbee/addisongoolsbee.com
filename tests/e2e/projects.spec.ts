@@ -5,6 +5,7 @@ import { DEFAULT_NAME, nameEl } from "../support/site";
 declare global {
   interface Window {
     __draws: Map<HTMLCanvasElement, number>;
+    __audio: AudioContext[];
   }
 }
 
@@ -12,6 +13,15 @@ test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
     const draws = new Map<HTMLCanvasElement, number>();
     Object.defineProperty(window, "__draws", { value: draws });
+    const audio: AudioContext[] = [];
+    Object.defineProperty(window, "__audio", { value: audio });
+    const Native = window.AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        audio.push(this);
+      }
+    };
     const proto = WebGL2RenderingContext.prototype;
     for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"] as const) {
       const original = proto[name] as (...args: unknown[]) => void;
@@ -215,6 +225,11 @@ test("respects reduced motion by showing the whole history at once", async ({ pa
 test("pauses while hidden and leaves nothing running after going home", async ({ page }) => {
   await open(page);
   await skipIntro(page);
+  expect(await page.evaluate(() => window.__audio.length)).toBe(0);
+  await page.getByTestId("sound").click();
+  await expect(page.getByTestId("sound")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("play").click();
+  await expect.poll(() => page.evaluate(() => window.__audio.map((a) => a.state).join())).toBe("running");
   const counted = () => page.evaluate(() => window.__draws.get(document.querySelector("[data-testid=projects-canvas]")!) ?? 0);
   await expect.poll(counted).toBeGreaterThan(0);
   await page.evaluate(() => {
@@ -245,6 +260,7 @@ test("pauses while hidden and leaves nothing running after going home", async ({
   await page.waitForTimeout(500);
   const later = await page.evaluate(() => window.__draws.get((window as unknown as { __sphere: HTMLCanvasElement }).__sphere));
   expect(after.lost).toBe(true);
+  expect(await page.evaluate(() => window.__audio.map((a) => a.state).join())).toBe("closed");
   expect(after.attached).toBe(false);
   expect(later).toBe(after.draws);
 });
