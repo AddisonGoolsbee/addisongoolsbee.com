@@ -74,7 +74,7 @@ const Changelog: Component<Props> = (props) => {
         {changelogVisible() && (
           <div
             data-testid="changelog"
-            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full bg-paper paper border-l-[3px] border-ink px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000] text-ink"
+            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full paper border-l-[3px] border-ink px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000] text-ink"
             ref={changelogRef}
           >
             <button
@@ -85,7 +85,7 @@ const Changelog: Component<Props> = (props) => {
             >
               ✕
             </button>
-            <p class="w-fit mx-auto -rotate-2 bg-ink text-paper font-display font-bold text-2xl tracking-wide rounded-full px-5 pt-1 pb-1.5 mt-1 mb-6 shadow-[3px_4px_0_#ffcf3f]">
+            <p class="w-fit mx-auto -rotate-2 bg-ink text-paper font-display font-bold text-2xl tracking-wide rounded-full px-5 pt-1 pb-1.5 mt-1 mb-6 shadow-[3px_4px_0_theme(colors.gold)]">
               Changelog
             </p>
             <p class="text-sm text-ink mb-7">

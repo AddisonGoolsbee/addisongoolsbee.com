@@ -27,7 +27,7 @@ const Navbar: Component<Props> = (props) => {
         <img
           src="/images/whiteLogo.svg"
           alt="logo"
-          class="h-full w-full object-cover select-none drop-shadow-[2px_3px_0_#1a2138]"
+          class="h-full w-full object-cover select-none drop-shadow-[2px_3px_0_theme(colors.ink)]"
           draggable="false"
         />
       </div>
