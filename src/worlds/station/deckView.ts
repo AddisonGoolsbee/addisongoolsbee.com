@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Builder, color } from "./geo";
 import { emberTexture, labelPlate, meshOf } from "./parts";
+import { SCOPE_LAYER } from "./space";
 import type { Cue } from "./sound";
 import type { Target } from "./targets";
 
@@ -90,6 +91,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
   goldStar.scale.setScalar(5);
   goldStar.visible = false;
   goldStar.renderOrder = -1;
+  goldStar.layers.set(SCOPE_LAYER);
   scene.add(goldStar);
 
   const targets: Target[] = [

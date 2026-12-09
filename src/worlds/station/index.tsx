@@ -39,7 +39,7 @@ const StationWorld: Component = () => {
     zeroG: false,
     walked: 0,
     crouched: false,
-    chart: false,
+    finder: false,
     frame: 0,
   });
   let root!: HTMLDivElement;
@@ -163,7 +163,7 @@ const StationWorld: Component = () => {
         <div class="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(circle at 50% 50%, transparent 32vmin, rgba(5,7,15,0.96) 36vmin)" }} />
         <div class="absolute left-1/2 top-1/2 w-6 h-6 -ml-3 -mt-3 rounded-full ring-2 ring-gold/70 pointer-events-none" />
         <p class="absolute bottom-8 inset-x-0 text-center text-sm text-starlight/80 pointer-events-none">
-          {hud.chart ? "The chart circles a gap just right of the brightest pair. Line it up." : "Stars. So many stars. One of them seems to be missing."}
+          {hud.finder ? "Hold the card up: one hole has no star behind it, just right of the brightest pair. Line it up." : "Stars. So many stars. One of them seems to be missing."}
         </p>
       </Show>
 

@@ -6,7 +6,7 @@ export const ITEM = {
   fuse: "station-fuse",
   ration: "station-ration",
   pearl: "station-pearl",
-  chart: "station-chart",
+  finder: "station-finder",
   star: "station-star",
   sticker: "station-sticker",
   moon: "station-pocket-moon",
@@ -34,8 +34,8 @@ export const STATION_DEFS: Defs = {
     { id: ITEM.fuse, name: "Spare fuse", blurb: "Ceramic and warm. Someone taped it behind a panel, next to a note that says not to.", model: { shape: "box", color: "#f3f2ee", accent: "#ffcf3f" } },
     { id: ITEM.ration, name: "Ration bar", blurb: "Flavour: Orbit. Half eaten, and not by a person.", model: { shape: "box", color: "#ff4d6d", accent: "#fff5dc" } },
     { id: ITEM.pearl, name: "Moon pearl", blurb: "The lodger made it out of a ration bar. It glows when nobody is looking.", model: { shape: "orb", color: "#fff1c9", accent: "#a8f0dd" } },
-    { id: ITEM.chart, name: "Star chart", blurb: "Hand inked. One star is circled twice and labelled MISSING?", model: { shape: "disc", color: "#303f6f", accent: "#ffcf3f" } },
-    { id: ITEM.star, name: "Gold star", blurb: "Caught in the telescope exactly where the chart said a star was missing.", model: { shape: "shard", color: "#ffcf3f", accent: "#fff5dc" } },
+    { id: ITEM.finder, name: "Star finder", blurb: "A punched card for the telescope. Every hole has a star behind it, except one.", model: { shape: "disc", color: "#e9dcb4", accent: "#1a2138" } },
+    { id: ITEM.star, name: "Gold star", blurb: "Caught in the telescope, right where the card had a hole and the sky had nothing.", model: { shape: "shard", color: "#ffcf3f", accent: "#fff5dc" } },
     { id: ITEM.sticker, name: "Dizzy sticker", blurb: "Awarded for standing on every side of the same room.", model: { shape: "disc", color: "#a26bff", accent: "#7fe283" } },
     { id: ITEM.moon, name: "Pocket moon", blurb: "A pearl with a star stuck in it. It pulls on things, gently.", model: { shape: "orb", color: "#fff1c9", accent: "#ffcf3f" } },
   ],
@@ -53,7 +53,7 @@ export const STATION_DEFS: Defs = {
   uses: [
     { item: ITEM.fuse, world: WORLD, place: PLACE.fuse, unlock: UNLOCK.uv, delay: 250 },
     { item: ITEM.ration, world: WORLD, place: PLACE.lodger, unlock: UNLOCK.fed, delay: 1400 },
-    { item: ITEM.chart, world: WORLD, place: PLACE.telescope, makes: ITEM.star, keep: true, delay: 1800 },
+    { item: ITEM.finder, world: WORLD, place: PLACE.telescope, makes: ITEM.star, keep: true, delay: 1800 },
     { item: ITEM.moon, world: WORLD, place: PLACE.cube, unlock: UNLOCK.orbit, keep: true, delay: 400 },
   ],
 };

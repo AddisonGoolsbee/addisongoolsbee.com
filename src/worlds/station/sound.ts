@@ -13,7 +13,6 @@ export type Cue =
   | "pry"
   | "clatter"
   | "pickup"
-  | "found"
   | "whoosh"
   | "thud"
   | "chirp"
@@ -198,9 +197,6 @@ export class StationSound {
         break;
       case "pickup":
         this.tone("sine", 660, 990, 0.12, 0.12);
-        break;
-      case "found":
-        [0, 4, 7, 12, 16].forEach((n, i) => this.tone("sine", 392 * 2 ** (n / 12), 392 * 2 ** (n / 12), 0.12, 0.7, i * 0.08));
         break;
       case "whoosh":
         this.burst("bandpass", 200, 0.8, 0.5, 1.1, 0, 1600);

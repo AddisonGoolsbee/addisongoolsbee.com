@@ -1,27 +1,29 @@
 import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
-import { bindLook, Look } from "../../engine/look";
+import { bindLook } from "../../engine/look";
 import { pocket } from "../../pocket";
 import { createAirlockView } from "./airlockView";
 import { bayDoor, CELL_CRATE } from "./bayView";
 import { createCubeView } from "./cubeView";
+import { CHAIN, createCrew, VENDING_PLACE } from "./crew";
 import { createDeckView, MISSING_STAR, SCOPE_EYE } from "./deckView";
 import { disposeTree, shared } from "./geo";
 import { DOWN, faceOnPlate, FACE_NAME, visit, type Face, type Tour } from "./gravity";
 import { createHubView, LOCKER_CODE } from "./hubView";
 import { Input } from "./input";
+import { ZoomLook } from "./zoomLook";
 import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./layout";
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
 import { createNookView } from "./nookView";
 import { Player } from "./player";
-import { ITEM, PLACE, UNLOCK, WORLD } from "./pocket";
+import { ITEM, PLACE, UNLOCK } from "./pocket";
 import { capacity, createGrid, drawn, LOADS, type Load } from "./power";
 import { Props, type Prop } from "./props";
 import { buildRooms } from "./rooms";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
 import { StationSound } from "./sound";
-import { BEACONS, buildExterior, buildMoon, buildStars } from "./space";
+import { BEACONS, buildExterior, buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
 import { Targets, type Handle, type Hover } from "./targets";
 import { createUvView } from "./uvView";
 
@@ -47,7 +49,7 @@ export interface HudState {
   zeroG: boolean;
   walked: number;
   crouched: boolean;
-  chart: boolean;
+  finder: boolean;
   frame: number;
 }
 
@@ -105,7 +107,9 @@ export function createStation(o: StationOptions) {
   scene.add(exterior);
   const moon = buildMoon();
   scene.add(moon);
-  scene.add(buildStars());
+  const stars = buildStars();
+  scene.add(stars, buildScopeField(SCOPE_EYE, MISSING_STAR));
+  for (const o of [moon, stars]) o.layers.enable(SCOPE_LAYER);
   const beacons = BEACONS.map((b) => {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: b.color }));
     m.position.set(...b.pos);
@@ -186,11 +190,11 @@ export function createStation(o: StationOptions) {
       return true;
     },
     lockerOpened: () => pocket.unlock(UNLOCK.locker),
-    takeChart: () => {
+    takeFinder: () => {
       play("pickup");
-      pocket.give(ITEM.chart);
+      pocket.give(ITEM.finder);
     },
-    hasChart: () => pocket.has(ITEM.chart),
+    hasFinder: () => pocket.has(ITEM.finder),
   });
   hub.targets.forEach((t) => targets.add(t));
   physics.add({ shape: box(1.1, 2.1, 0.55), kind: "static", position: new THREE.Vector3(4.05, 1.05, -24.05), quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 4) });
@@ -247,6 +251,10 @@ export function createStation(o: StationOptions) {
     { center: [-3.35, 0.45, -11.8], half: [0.25, 0.45, 0.6] },
     { center: [-4.9, 0.35, -12.22], half: [0.7, 0.35, 0.23] },
   ].forEach((c) => addStatic({ center: c.center as V3, half: c.half as V3, yaw: 0 }));
+
+  const crew = createCrew(scene, { play, toast, has: (id) => pocket.has(id), give: (id) => pocket.give(id) });
+  crew.targets.forEach((t) => targets.add(t));
+  crew.colliders.forEach(addStatic);
 
   const deck = createDeckView(scene, {
     play,
@@ -319,7 +327,6 @@ export function createStation(o: StationOptions) {
   });
 
   const off: (() => void)[] = [];
-  pocket.enter(WORLD);
   off.push(
     pocket.onUse(ITEM.fuse, () => {
       grid.fuse = true;
@@ -331,19 +338,15 @@ export function createStation(o: StationOptions) {
       play("purr");
       pearlPending = true;
     }),
-    pocket.onUse(ITEM.chart, () => {
+    pocket.onUse(ITEM.finder, () => {
       play("spin");
-      toast("There. Exactly where the chart's circle says.");
+      toast("There. Exactly where the card's empty hole says.");
     }),
-    pocket.on("discover", ({ id }) => {
-      const def = pocket.item(id);
-      play("found");
-      if (def) toast(pocket.isUnlock(id) ? `Secret: ${def.name}` : `Pocketed: ${def.name}`);
-    }),
+    pocket.onUse(CHAIN.token, () => crew.vend()),
   );
 
   const PLAY_PITCH: [number, number] = [-1.3, 1.3];
-  const look = new Look({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH, reduced: calm });
+  const look = new ZoomLook({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH, reduced: calm });
   let playView = { yaw: SPAWN.yaw, pitch: 0 };
   const player = new Player(physics, new THREE.Vector3(...SPAWN.pos));
   let area: Area = "airlock";
@@ -402,13 +405,15 @@ export function createStation(o: StationOptions) {
     mode = "scope";
     playView = { yaw: look.yaw, pitch: look.pitch };
     look.pitchRange = [-0.2, 1.2];
-    look.set(Math.atan2(-MISSING_STAR.x, -MISSING_STAR.z) + 0.35, 0.05);
+    look.zoom = 0.25;
+    look.set(Math.atan2(-MISSING_STAR.x, -MISSING_STAR.z) + 0.12, Math.asin(MISSING_STAR.y) - 0.03);
     pocket.at(PLACE.telescope, false);
   };
   const leaveScope = () => {
     if (mode !== "scope") return;
     mode = "play";
     look.pitchRange = PLAY_PITCH;
+    look.zoom = 1;
     look.set(playView.yaw, playView.pitch);
     pocket.at(PLACE.telescope, false);
   };
@@ -738,6 +743,7 @@ export function createStation(o: StationOptions) {
     pocket.at(PLACE.fuse, eye.distanceTo(hub.panelPosition) < 3.2);
     pocket.at(PLACE.lodger, area === "bay" && dist(lodger.pos) < 5);
     pocket.at(PLACE.cube, area === "cube");
+    pocket.at(VENDING_PLACE, mode === "play" && crew.facing(eye, camera.getWorldDirection(tmp)));
     if (area === "cube" && c.grounded && floor && !moonOn && visit(tour, floor)) {
       pocket.give(ITEM.sticker);
       toast("You have stood on every side of this room. A sticker drops out of a vent.");
@@ -756,11 +762,11 @@ export function createStation(o: StationOptions) {
       camera.position.copy(SCOPE_EYE);
       camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, "YXZ"));
       const aimed = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).angleTo(MISSING_STAR) < 0.03;
-      deck.goldStar.visible = pocket.has(ITEM.chart);
+      deck.goldStar.visible = pocket.has(ITEM.finder);
       deck.goldStar.scale.setScalar(aimed ? 9 + Math.sin(time * 8) * 2 : 5);
-      if (aimed && pocket.has(ITEM.chart) && !pocket.has(ITEM.star)) {
+      if (aimed && pocket.has(ITEM.finder) && !pocket.has(ITEM.star)) {
         pocket.at(PLACE.telescope, true);
-        pocket.hold(ITEM.chart);
+        pocket.hold(ITEM.finder);
       }
     } else {
       camera.position.copy(eye);
@@ -778,6 +784,7 @@ export function createStation(o: StationOptions) {
     } else shake = Math.max(0, shake - dt);
     if (shake > 0 && !calm) camera.position.add(tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake));
     camera.fov = mode === "scope" ? 14 : camera.aspect < 0.8 ? 80 : 70;
+    camera.layers.set(mode === "scope" ? SCOPE_LAYER : 0);
     camera.updateProjectionMatrix();
 
     if (mode === "play" && !input.grabbing && !keyHandle) {
@@ -805,6 +812,7 @@ export function createStation(o: StationOptions) {
     hub.update(dt, time);
     cube.update(dt, floor, grid.on.gravity, moonOn);
     nook.update(dt, time);
+    crew.update(dt, time, calm);
     deck.update(dt, time, grid.on.shutters);
     uv.update(uvLevel.value, time);
     lodgerView.update(lodger, dt, time, tmp.set(eye.x, eye.y, eye.z), lit.value < 0.5);
@@ -831,7 +839,7 @@ export function createStation(o: StationOptions) {
         zeroG,
         walked: Math.round(walked * 10) / 10,
         crouched: player.crouched,
-        chart: pocket.has(ITEM.chart),
+        finder: pocket.has(ITEM.finder),
         frame,
       });
     }
@@ -867,6 +875,9 @@ export function createStation(o: StationOptions) {
         return { x: (p.x * 0.5 + 0.5) * o.root.clientWidth, y: (-p.y * 0.5 + 0.5) * o.root.clientHeight, behind: p.z > 1 };
       },
       skipIntro: endIntro,
+      use(id: string) {
+        targets.list.find((x) => x.id === id)?.press()?.release?.();
+      },
     },
     destroy() {
       alive = false;
@@ -875,7 +886,7 @@ export function createStation(o: StationOptions) {
       unbindLook();
       input.destroy();
       off.forEach((f) => f());
-      for (const id of Object.values(PLACE)) pocket.at(id, false);
+      for (const id of [...Object.values(PLACE), VENDING_PLACE]) pocket.at(id, false);
       player.dispose();
       physics.clear();
       disposeTree(scene);

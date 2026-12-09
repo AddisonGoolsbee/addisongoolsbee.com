@@ -21,8 +21,8 @@ export interface HubHooks {
   changed(load: Load, on: boolean): void;
   tryFuse(): boolean;
   lockerOpened(): void;
-  takeChart(): void;
-  hasChart(): boolean;
+  takeFinder(): void;
+  hasFinder(): boolean;
 }
 
 interface Breaker {
@@ -172,13 +172,24 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     doorPivot.add(m);
     return { mesh: m, value: 0, shown: { value: 0, vel: 0 } };
   });
-  const chart = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 10), new THREE.MeshLambertMaterial({ color: "#e9dcb4", flatShading: true }));
-  chart.rotation.z = Math.PI / 2;
-  chart.position.set(0, 1.25, 0.3);
-  locker.add(chart);
+  const finderTex = canvasTexture(160, 112, (g) => {
+    g.fillStyle = "#e9dcb4";
+    g.fillRect(0, 0, 160, 112);
+    g.fillStyle = "#1a2138";
+    for (const [x, y, r] of [[30, 28, 5], [52, 64, 4], [88, 30, 6], [104, 46, 5], [132, 80, 4], [70, 92, 3], [118, 54, 5]]) {
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillRect(8, 100, 60, 4);
+  });
+  const finder = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), new THREE.MeshBasicMaterial({ map: finderTex, side: THREE.DoubleSide }));
+  finder.rotation.x = -0.25;
+  finder.position.set(0, 1.25, 0.3);
+  locker.add(finder);
   const swing = { value: lockerOpen ? 1.9 : 0, vel: 0, target: lockerOpen ? 1.9 : 0 };
-  let chartTaken = lockerOpen && hooks.hasChart();
-  chart.visible = !chartTaken;
+  let finderTaken = lockerOpen && hooks.hasFinder();
+  finder.visible = !finderTaken;
 
   const tripFlash = { t: 0 };
 
@@ -276,7 +287,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
           if (wheels.every((x, k) => x.value === LOCKER_CODE[k])) {
             swing.target = 1.9;
             hooks.play("clunk");
-            hooks.play("found");
+            hooks.play("bolt");
             hooks.lockerOpened();
           }
           return null;
@@ -296,15 +307,15 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       },
     },
     {
-      id: "star-chart",
-      label: () => "Rolled star chart",
+      id: "star-finder",
+      label: () => "Rolled star finder",
       verb: () => "Take",
-      meshes: [chart],
-      enabled: () => swing.value > 1 && !chartTaken,
+      meshes: [finder],
+      enabled: () => swing.value > 1 && !finderTaken,
       press: () => {
-        chartTaken = true;
-        chart.visible = false;
-        hooks.takeChart();
+        finderTaken = true;
+        finder.visible = false;
+        hooks.takeFinder();
         return null;
       },
     },
