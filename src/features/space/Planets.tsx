@@ -1,0 +1,65 @@
+import { createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { partyModeActive } from "../../utils/state";
+import { berryMoonletMesh, berryPlanetMesh, ringBandsMesh, ringPlanetMesh } from "./meshes";
+import { layout } from "./layout";
+import Planet from "./Planet";
+import { mul, rotX, rotY, rotZ } from "./toy";
+
+const Planets: Component = () => {
+  const [size, setSize] = createSignal({ w: window.innerWidth, h: window.innerHeight });
+  const homes = createMemo(() => layout(size().w, size().h, partyModeActive()));
+  onMount(() => {
+    const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    onCleanup(() => window.removeEventListener("resize", onResize));
+  });
+
+  return (
+    <>
+      <Planet
+        name="ring"
+        meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
+        frame={4.6}
+        reach={1.3}
+        delay={0.35}
+        home={homes().ring}
+        pose={({ t, toy, tilt }, scale) => {
+          const rot = mul(
+            rotZ(-0.38 + toy.wobX + tilt.x * 0.04),
+            rotX(0.42 + toy.wobY + tilt.y * 0.25),
+            rotY(0.3 + t * 0.22 + toy.angle + tilt.x * 0.4),
+          );
+          return [
+            { rot, offset: [0, 0, 0], scale },
+            { rot, offset: [0, 0, 0], scale },
+          ];
+        }}
+      />
+      <Planet
+        name="berry"
+        meshes={() => [berryPlanetMesh(), berryMoonletMesh()]}
+        frame={4.2}
+        reach={1.15}
+        delay={0.5}
+        home={homes().berry}
+        pose={({ t, toy, tilt }, scale) => {
+          const o = 1.2 + t * 0.6 + toy.angle * 0.3;
+          return [
+            {
+              rot: mul(rotZ(0.2 + toy.wobX), rotX(0.3 + toy.wobY + tilt.y * 0.3), rotY(t * 0.35 + toy.angle + tilt.x * 0.5)),
+              offset: [0, 0, 0],
+              scale,
+            },
+            {
+              rot: mul(rotX(o * 1.7), rotY(o * 2.1)),
+              offset: [Math.cos(o) * 1.6 * scale, Math.sin(o) * 0.45 * scale + tilt.y * -0.03, Math.sin(o) * 1.6 * scale],
+              scale: scale * 0.22,
+            },
+          ];
+        }}
+      />
+    </>
+  );
+};
+
+export default Planets;
