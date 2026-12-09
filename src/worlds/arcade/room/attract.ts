@@ -150,7 +150,7 @@ export function createAttract(meta: ArcadeMeta) {
 
   return {
     texture,
-    draw(time: number, mode: ScreenMode, best: number, enter: number) {
+    draw(time: number, mode: ScreenMode, best: number | null, enter: number) {
       const t = time + offset;
       c.setTransform(RES, 0, 0, RES, 0, 0);
       c.globalAlpha = 1;
@@ -176,7 +176,7 @@ export function createAttract(meta: ArcadeMeta) {
         c.font = `700 14px ${FONT}`;
         c.textAlign = "left";
         c.fillStyle = "#e8edff";
-        c.fillText(`HI ${best}`, 12, 16);
+        c.fillText(`HI ${best ?? "---"}`, 12, 16);
         c.textAlign = "center";
         const blink = mode === "focus" ? Math.sin(time * 9) > -0.3 : Math.sin(time * 3) > 0;
         if (blink) center(mode === "focus" ? "PRESS START" : "FREE PLAY", 18, H - 18, mode === "focus" ? "#ffffff" : meta.accent);
