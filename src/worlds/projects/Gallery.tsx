@@ -168,7 +168,7 @@ const Gallery: Component<{ repo: Repo; phone: boolean }> = (props) => {
         aria-label={`Open picture: ${pic().alt}`}
         data-tip="Open full size"
         class="group relative block w-full overflow-hidden rounded-2xl bg-ink/[.08] transition-transform duration-500 ease-spring hover:scale-[1.015] active:scale-[.98]"
-        style={{ "aspect-ratio": String(ratio()), "max-height": props.phone ? "22dvh" : "260px" }}
+        style={{ "aspect-ratio": String(ratio()), "max-height": props.phone ? "22dvh" : "min(260px, 34dvh)" }}
         onClick={() => setOpen(true)}
       >
         <img

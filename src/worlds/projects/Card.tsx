@@ -51,7 +51,7 @@ const Card: Component<{
   const shell = () =>
     props.phone
       ? "fixed inset-x-2 bottom-2 max-h-[min(62dvh,560px)] rounded-[1.75rem]"
-      : "fixed right-6 top-[88px] w-[400px] max-h-[calc(100dvh-226px)] min-[1608px]:max-h-[calc(100dvh-112px)] rounded-3xl";
+      : "fixed right-6 top-[88px] w-[400px] max-h-[calc(100dvh-226px)] min-[1608px]:max-h-[calc(100dvh-112px)] [@media(max-height:500px)]:top-[72px] [@media(max-height:500px)]:w-[380px] [@media(max-height:500px)]:max-h-[calc(100dvh-84px)] rounded-3xl";
   const button = () => (props.phone ? "w-10 h-10" : "w-8 h-8");
   let drag: { y: number; id: number } | null = null;
   let sheet: HTMLElement | undefined;

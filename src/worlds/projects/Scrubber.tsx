@@ -17,6 +17,7 @@ const Scrubber: Component<{
   onZoom: (delta: number) => void;
   onReset: () => void;
   phone: boolean;
+  beside: boolean;
 }> = (props) => {
   const small = "w-7 h-7 rounded-full grid place-items-center text-starlight/70 hover:text-starlight hover:bg-white/10 transition-transform duration-300 ease-spring hover:scale-110 active:scale-90";
   let track!: HTMLDivElement;
@@ -117,7 +118,7 @@ const Scrubber: Component<{
             </svg>
           </button>
           <span class="flex-1" />
-          <span class="text-xs font-semibold text-starlight/60 max-[379px]:hidden">
+          <span class={`text-xs font-semibold text-starlight/60 whitespace-nowrap max-[379px]:hidden ${props.beside ? "[@media(max-height:500px)]:hidden" : ""}`}>
             <span data-testid="scrubber-count">{count().toLocaleString("en-US")}</span> commits
           </span>
           <span class="self-center flex items-center -my-1 ml-1">

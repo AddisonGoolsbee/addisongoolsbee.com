@@ -505,7 +505,7 @@ const Projects: Component = () => {
         inert={phone() && (!!repo() || listOpen()) ? true : undefined}
         class={`absolute z-20 bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-16px)] sm:w-[min(760px,calc(100%-40px))] transition-[opacity,transform] duration-500 ease-spring ${
           phone() && (repo() || listOpen()) ? "opacity-0 translate-y-6 pointer-events-none" : "opacity-100"
-        }`}
+        } ${!phone() && repo() ? "[@media(max-height:500px)]:left-3 [@media(max-height:500px)]:translate-x-0 [@media(max-height:500px)]:w-[calc(100%-428px)]" : ""}`}
       >
         <Show when={intro()}>
           <div class="absolute -top-14 right-1 pj-in">
@@ -532,6 +532,7 @@ const Projects: Component = () => {
           onZoom={(d) => world?.zoomBy(d)}
           onReset={() => world?.resetView()}
           phone={phone()}
+          beside={!phone() && !!repo()}
           onToggle={() => world?.togglePlay()}
           onSound={() => {
             setSound(!sound());
