@@ -96,7 +96,7 @@ const Changelog: Component<Props> = (props) => {
               version="1.3"
               date="December 2026"
               description="Redesign"
-              changes={["New look (in progress)"]}
+              changes={["Portrait assembled from flying low-poly pieces", "New look (in progress)"]}
               url=""
               onRecursionClick={props.handleRecursion}
             />
