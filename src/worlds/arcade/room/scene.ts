@@ -271,7 +271,7 @@ export function createRoom(o: RoomOptions) {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - (last || now)) / 1000);
+    const dt = Math.min(0.25, (now - (last || now)) / 1000);
     last = now;
     update(dt);
     renderer.render(scene, camera);
