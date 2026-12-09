@@ -1,12 +1,13 @@
 import { createChimes, type Chimes } from "./chimes";
 import type { Projects } from "./data";
 import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
-import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MIN_DIST, type Drive } from "./rig";
+import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MAX_DIST, MIN_DIST, type Drive } from "./rig";
 import { createScene, R, type View } from "./scene";
 import type { Timeline } from "./timeline";
 
 const INTRO_SECONDS = 9;
 const FLING_WINDOW = 100;
+const TOP = 112;
 const MAX_FLING = 3;
 const PLAY_SECONDS = 26;
 
@@ -145,6 +146,7 @@ export function createWorld(opts: WorldOptions): World {
   const pointers = new Map<number, { x: number; y: number }>();
   let gesture: { dragged: boolean; startX: number; startY: number; pinch: number; trail: number[][] } | null = null;
   let hoverPoint: { x: number; y: number } | null = null;
+  let wheelAnchor: { lon: number; lat: number; t: number } | null = null;
   let hoverDirty = false;
 
   const view: View = { x: 0, y: 0, depth: 0, front: false };
@@ -264,11 +266,15 @@ export function createWorld(opts: WorldOptions): World {
     const before = rig.distGoal;
     zoom(rig, delta);
     const moved = rig.distGoal - before;
-    if (moved > 0) {
+    const now = performance.now();
+    if (!wheelAnchor || now - wheelAnchor.t > 300) {
       const pt = local(e);
-      const hit = scene.hitShell(pt.x, pt.y);
-      const k = Math.min(0.5, moved * 1.4);
-      look(rig, shortestAngle(rig.yaw, hit.lon) * k, (hit.lat - rig.pitch) * k);
+      wheelAnchor = { ...scene.hitShell(pt.x, pt.y), t: now };
+    }
+    wheelAnchor.t = now;
+    if (moved > 0) {
+      const k = moved / (MAX_DIST - before);
+      look(rig, shortestAngle(rig.yaw, wheelAnchor.lon) * k, (wheelAnchor.lat - rig.pitch) * k);
     }
     stopCinema();
   };
@@ -401,20 +407,26 @@ export function createWorld(opts: WorldOptions): World {
       const region = layout.regions[i];
       const apparent = (region.height * R * pxPerRad) / Math.max(view.depth, 1);
       const big = topRepos.has(i) || apparent > 30 || i === selected || i === hovered;
-      const onScreen = view.front && view.x > -80 && view.x < width + 80 && view.y > -40 && view.y < height + 40;
+      const lx = view.x;
+      let ly = view.y;
+      const depth = view.depth;
+      const labelFront = view.front;
+      const c = centerPoints[i];
+      scene.project(c[0], c[1], c[2], view);
+      const centerOnScreen = view.front && view.x > 0 && view.x < width && view.y > TOP && view.y < height;
+      if (centerOnScreen && (!labelFront || ly < TOP)) ly = TOP;
+      const onScreen = (labelFront || centerOnScreen) && lx > -80 && lx < width + 80 && ly > -40 && ly < height + 40;
       let shown = firstU[i] <= u && onScreen && big && matchesFlags[i];
       if (shown) {
         if (!state.w) [state.w, state.h] = [el.offsetWidth, el.offsetHeight];
-        const scale = Math.min(1.35, Math.max(0.78, 70 / view.depth));
+        const scale = Math.min(1.35, Math.max(0.78, 70 / depth));
         const w = state.w * scale + 6;
         const h = state.h * scale + 4;
-        const box = [view.x - w / 2, view.y - h, view.x + w / 2, view.y];
+        const box = [lx - w / 2, ly - h, lx + w / 2, ly];
         shown = !boxes.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3]);
         if (shown) {
           boxes.push(box);
-          el.style.transform = `translate3d(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
-          const c = centerPoints[i];
-          scene.project(c[0], c[1], c[2], view);
+          el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
           const cx = Math.round(view.x);
           const cy = Math.round(view.y);
           if (cx !== state.x || cy !== state.y) {
@@ -470,6 +482,8 @@ export function createWorld(opts: WorldOptions): World {
     updateLabels();
     const pose = `${rig.yaw.toFixed(2)} ${rig.pitch.toFixed(2)} ${rig.dist.toFixed(2)}`;
     if (pose !== canvas.dataset.pose) canvas.dataset.pose = pose;
+    const still = String(!mode && Math.abs(rig.vYaw) + Math.abs(rig.vPitch) + Math.abs(rig.vDist) < 0.003 && Math.abs(rig.dist - rig.distGoal) < 0.002);
+    if (still !== canvas.dataset.still) canvas.dataset.still = still;
     events.clock(u, mode !== null, mode === "intro");
     if (!readySent) {
       readySent = true;

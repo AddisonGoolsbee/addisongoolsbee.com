@@ -1,5 +1,5 @@
 import { For, createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
-import { formatMonth } from "./data";
+import { formatDay, formatMonth } from "./data";
 import type { Timeline } from "./timeline";
 
 const BINS = 140;
@@ -44,6 +44,7 @@ const Scrubber: Component<{
   });
 
   const p = () => tl().warp(props.u);
+  const label = () => (props.u >= 1 ? `Up to ${formatDay(tl().end)}` : formatMonth(tl().toTime(props.u)));
   const count = createMemo(() => {
     let lo = 0;
     let hi = props.times.length;
@@ -88,7 +89,7 @@ const Scrubber: Component<{
       </button>
       <div class="flex-1 min-w-0">
         <div class="flex items-baseline gap-2 font-display text-starlight leading-none mb-1.5">
-          <span data-testid="scrubber-date" class="text-lg font-medium">{props.u >= 1 ? "Today" : formatMonth(tl().toTime(props.u))}</span>
+          <span data-testid="scrubber-date" class="text-lg font-medium">{label()}</span>
           <button
             type="button"
             data-testid="sound"
@@ -122,7 +123,7 @@ const Scrubber: Component<{
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(props.u * 100)}
-          aria-valuetext={props.u >= 1 ? "Today" : formatMonth(tl().toTime(props.u))}
+          aria-valuetext={label()}
           class="relative h-10 cursor-pointer touch-none rounded-lg"
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);

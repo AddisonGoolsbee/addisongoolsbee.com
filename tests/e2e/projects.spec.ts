@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl } from "../support/site";
+import data from "../../src/worlds/projects/data/projects.json";
+
+const snapshot = `Up to ${new Date(`${data.generated}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
+const totalCommits = data.repos.reduce((n, r) => n + r.dt.length, 0).toLocaleString("en-US");
 
 declare global {
   interface Window {
@@ -75,13 +79,7 @@ async function pose(page: Page) {
 }
 
 async function settle(page: Page) {
-  await expect
-    .poll(async () => {
-      const a = await canvas(page).getAttribute("data-pose");
-      await page.waitForTimeout(250);
-      return a === (await canvas(page).getAttribute("data-pose"));
-    }, { timeout: 10_000 })
-    .toBe(true);
+  await expect(canvas(page)).toHaveAttribute("data-still", "true", { timeout: 10_000 });
 }
 
 test("opens with a replay of the history that ignites commits in order", async ({ page }) => {
@@ -91,7 +89,7 @@ test("opens with a replay of the history that ignites commits in order", async (
   await expect.poll(async () => Number(await root(page).getAttribute("data-time")), { timeout: 15_000 }).toBeGreaterThan(early + 0.2);
   await expect(root(page)).toHaveAttribute("data-intro", "false", { timeout: 20_000 });
   await expect(root(page)).toHaveAttribute("data-time", "1.0000");
-  await expect(page.getByTestId("scrubber-count")).toHaveText("1,922");
+  await expect(page.getByTestId("scrubber-count")).toHaveText(totalCommits);
 });
 
 test("renders a lit sphere, not a blank canvas", async ({ page }) => {
@@ -178,7 +176,7 @@ test("replays and scrubs the timeline", async ({ page }) => {
   await page.keyboard.press("Home");
   await expect(page.getByTestId("scrubber-count")).toHaveText("0");
   await page.keyboard.press("End");
-  await expect(page.getByTestId("scrubber-date")).toHaveText("Today");
+  await expect(page.getByTestId("scrubber-date")).toHaveText(snapshot);
   const box = (await slider.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
   await expect
@@ -187,7 +185,7 @@ test("replays and scrubs the timeline", async ({ page }) => {
       return mid > 0.3 && mid < 0.95;
     })
     .toBe(true);
-  await expect(page.getByTestId("scrubber-date")).not.toHaveText("Today");
+  await expect(page.getByTestId("scrubber-date")).not.toHaveText(snapshot);
 });
 
 test("works on a phone with taps", async ({ browser }) => {
