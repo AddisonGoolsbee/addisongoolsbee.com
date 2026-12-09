@@ -428,6 +428,7 @@ test.describe("vault on a phone", () => {
     for (let d = -45; d >= -70; d -= 5) await finger.send("touchMove", ...at(d));
     await finger.send("touchEnd");
     await expect(vault(page)).not.toHaveAttribute("data-entered", "");
+    await page.waitForTimeout(400);
     await page.getByTestId("vault-undo").tap();
     await expect(vault(page)).toHaveAttribute("data-entered", "");
     await use.tap();
