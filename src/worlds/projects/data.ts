@@ -21,7 +21,7 @@ export interface Picture {
   w: number;
   h: number;
   alt: string;
-  site?: boolean;
+  kind?: "site" | "code";
 }
 
 export interface RawData {
@@ -219,9 +219,11 @@ export function substance(repo: Repo) {
   );
 }
 
+export const shown = (repo: Repo) => repo.images.some((p) => p.kind !== "code");
+
 export function featured(repos: Repo[], count: number, skip: string) {
   return repos
-    .filter((r) => r.name !== skip)
+    .filter((r) => r.name !== skip && shown(r))
     .sort((a, b) => substance(b) - substance(a))
     .slice(0, count);
 }

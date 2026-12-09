@@ -177,17 +177,19 @@ describe("decode", () => {
     expect(listOrder(data.repos, "late").map((r) => r.name)).toEqual(["late"]);
   });
 
-  it("starts visitors on the most substantial projects and skips the one they are on", () => {
+  it("starts visitors on substantial projects that have a real picture and skips the one they are on", () => {
+    const pic = (name: string, kind?: "site" | "code") => [{ file: `${name}-1`, w: 1280, h: 800, alt: name, ...(kind ? { kind } : {}) }];
     const big = decode({
       ...raw,
       repos: [
-        repo({ name: "starter", description: "", dt: [0], files: [20], lang: [0], subjects: ["init"], hashes: ["1111111"] }),
-        repo({ name: "here", homepage: "https://here.example" }),
-        repo({ name: "shown", homepage: "https://shown.example", images: [{ file: "shown-1", w: 1280, h: 800, alt: "Shown", site: true }] }),
+        repo({ name: "starter", description: "", dt: [0], files: [20], lang: [0], subjects: ["init"], hashes: ["1111111"], images: pic("starter") }),
+        repo({ name: "here", homepage: "https://here.example", images: pic("here", "site") }),
+        repo({ name: "shown", homepage: "https://shown.example", images: pic("shown", "site") }),
+        repo({ name: "coded", homepage: "https://coded.example", images: pic("coded", "code") }),
         repo({ name: "plain" }),
       ],
     });
-    expect(featured(big.repos, 2, "here").map((r) => r.name)).toEqual(["shown", "plain"]);
+    expect(featured(big.repos, 3, "here").map((r) => r.name)).toEqual(["shown", "starter"]);
   });
 
   it("points pictures at their thumbnail and large files", () => {
