@@ -8,6 +8,7 @@ type Phase = "idle" | "loading" | "falling" | "down" | "rising";
 
 const GOLD = ["#ffe58f", "#ffcf3f", "#f0b81d", "#b98a00"];
 const TEAL = ["#a7f3e4", "#5fd3c1", "#2a9d8f", "#115e59"];
+const FLOAT_GAP = 52;
 
 const toBox = (el: Element | null): Box | null => {
   const r = el?.getBoundingClientRect();
@@ -69,7 +70,7 @@ const Cord: Component = () => {
   let collapse: Collapse | null = null;
   let disposed = false;
   let drag: { strand: Strand; id: number } | null = null;
-  let auto: { strand: Strand; t: number; x: number; y: number } | null = null;
+  let auto: { strand: Strand; t: number; x: number; y: number; fired: boolean } | null = null;
   let pointer = { x: 0, y: 0, t: 0 };
 
   const begin = async () => {
@@ -126,8 +127,10 @@ const Cord: Component = () => {
 
   const endDrag = (e: PointerEvent) => {
     if (drag?.id !== e.pointerId) return;
-    drag.strand.rope.release();
+    const s = drag.strand;
     drag = null;
+    if (s.rope.step(1 / 60)) fire(s);
+    s.rope.release();
     collapse?.tilt?.();
   };
 
@@ -136,7 +139,7 @@ const Cord: Component = () => {
     e.preventDefault();
     const tip = strand.rope.tip();
     strand.rope.grab(strand.rope.n, tip.x, tip.y);
-    auto = { strand, t: 0, x: tip.x, y: tip.y };
+    auto = { strand, t: 0, x: tip.x, y: tip.y, fired: false };
   };
 
   const onBrush = (e: PointerEvent) => {
@@ -185,7 +188,7 @@ const Cord: Component = () => {
       const at = spot();
       if (at && !placed()) {
         main.rope.moveAnchor(at.x);
-        float.rope.moveAnchor(at.x - 34);
+        float.rope.moveAnchor(at.x - FLOAT_GAP);
         shownAt = now + 900;
         setPlaced(true);
       }
@@ -193,9 +196,9 @@ const Cord: Component = () => {
     }
     if (placed()) {
       const k = 1 - Math.exp(-dt * 6);
-      main.rope.anchorX += (target.x - main.rope.anchorX) * k;
+      main.rope.moveAnchor(main.rope.anchorX + (target.x - main.rope.anchorX) * k);
+      float.rope.moveAnchor(main.rope.anchorX - FLOAT_GAP);
       main.rope.length += (target.length - main.rope.length) * k;
-      float.rope.anchorX = main.rope.anchorX - 34;
       float.rope.length = Math.max(26, main.rope.length * 0.55);
     }
 
@@ -203,21 +206,20 @@ const Cord: Component = () => {
     main.rope.liftTarget = placed() && now > shownAt && (available() || phase() !== "idle") ? 0 : hidden(main.rope);
     float.rope.liftTarget = !calm && (phase() === "falling" || phase() === "down") ? 0 : hidden(float.rope);
 
-    if (auto) {
-      auto.t += dt;
-      const k = Math.min(1, auto.t / 0.28);
-      auto.strand.rope.moveHold(auto.x, auto.y + (1 - (1 - k) ** 3) * auto.strand.rope.maxSlack * 1.7);
-      if (k >= 1) {
-        auto.strand.rope.release();
-        auto = null;
+    for (const [s] of strands) {
+      if (auto?.strand === s) {
+        auto.t += dt;
+        const k = Math.min(1, auto.t / 0.28);
+        s.rope.moveHold(auto.x, auto.y + (1 - (1 - k) ** 3) * s.rope.maxSlack * 1.7);
+        if (k >= 1) {
+          s.rope.release();
+          if (!auto.fired) fire(s);
+          auto = null;
+        }
       }
-    }
-
-    for (const [s, onTug] of strands) {
       if (s.rope.step(dt)) {
-        s.pop = 1;
-        navigator.vibrate?.(12);
-        onTug();
+        if (auto?.strand === s) auto.fired = true;
+        fire(s);
       }
       render(s, dt);
     }
@@ -239,9 +241,15 @@ const Cord: Component = () => {
 
   const strands: [Strand, () => void][] = calm ? [[main, tugMain]] : [[main, tugMain], [float, tugFloat]];
 
+  const fire = (s: Strand) => {
+    s.pop = 1;
+    navigator.vibrate?.(12);
+    strands.find(([t]) => t === s)![1]();
+  };
+
   onMount(() => {
     const cfg = (length: number, threshold: number, maxSlack: number, segments: number) =>
-      ({ length, threshold, maxSlack, segments, breeze: calm ? 0 : 1 }) as const;
+      ({ length, threshold, maxSlack, segments, breeze: calm ? 0.05 : 1 }) as const;
     main.rope = new Rope(cfg(60, phone ? 36 : 44, phone ? 76 : 96, 12), -200);
     float.rope = new Rope(cfg(34, 28, 62, 7), -200);
     for (const s of [main, float]) {
@@ -319,8 +327,8 @@ const Cord: Component = () => {
       data-gravity={gravity()}
       class="fixed left-0 top-0 z-[2600] pointer-events-none select-none"
     >
-      {strand(main, GOLD, () => (loose() ? "pull to rebuild" : "pull me"), "collapse-cord", tugMain)}
       {!calm && strand(float, TEAL, () => (gravity() === "zero" ? "gravity on" : "zero gravity"), "collapse-float", tugFloat)}
+      {strand(main, GOLD, () => (loose() ? "pull to rebuild" : "pull me"), "collapse-cord", tugMain)}
     </div>
   );
 };
