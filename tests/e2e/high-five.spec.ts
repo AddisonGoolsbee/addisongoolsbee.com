@@ -1,11 +1,13 @@
-import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE, readProbe } from "../support/fixtures";
+import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE, readProbe } from "../support/fixtures";
 import { openHome } from "../support/site";
 
 test("shows the global count and increments it with confetti and a clap", async ({ page }) => {
   const calls: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.hostname === "highfives.app.csroom.org") calls.push(`${request.method()} ${url.pathname}`);
+    if (url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) {
+      calls.push(`${request.method()} ${url.pathname.slice(DEV_COUNTER_PATH.length)}`);
+    }
   });
   await openHome(page);
   const button = page.getByRole("button", { name: "High five" });
@@ -22,7 +24,7 @@ test("shows the global count and increments it with confetti and a clap", async 
 
 test("shows zero when the counter API returns garbage", async ({ page, expectedErrors }) => {
   expectedErrors.push(/Failed to fetch initial count/);
-  await page.route("https://highfives.app.csroom.org/**", (route) =>
+  await page.route(`**${DEV_COUNTER_PATH}/**`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "not json" }),
   );
   await openHome(page);
@@ -31,7 +33,7 @@ test("shows zero when the counter API returns garbage", async ({ page, expectedE
 
 test("keeps the count and still celebrates when a high five is refused", async ({ page, expectedErrors }) => {
   expectedErrors.push(/Failed to increment count/, /status of 429/);
-  await page.route("https://highfives.app.csroom.org/hit/**", (route) =>
+  await page.route(`**${DEV_COUNTER_PATH}/hit/**`, (route) =>
     route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ value: HIGH_FIVES_AFTER }) }),
   );
   await openHome(page);

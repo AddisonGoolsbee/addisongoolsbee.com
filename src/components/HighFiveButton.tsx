@@ -1,11 +1,10 @@
 import { createSignal, onMount } from "solid-js";
 import confetti from "canvas-confetti";
+import { counterUrl } from "../utils/counter";
 
 interface HighFiveButtonProps {
   key: string;
 }
-
-const counterUrl = "https://highfives.app.csroom.org";
 
 export default function HighFiveButton(props: HighFiveButtonProps) {
   const [count, setCount] = createSignal<number | null>(null);
