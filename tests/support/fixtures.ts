@@ -2,6 +2,7 @@ import { test as base, expect, type Page, type Route } from "@playwright/test";
 
 export const HIGH_FIVES_BEFORE = 1234;
 export const HIGH_FIVES_AFTER = 1235;
+export const DEV_COUNTER_PATH = "/__counter";
 
 export type SiteProbe = {
   played: string[];
@@ -112,6 +113,10 @@ export const test = base.extend<Options & Fixtures>({
       await context.addInitScript(installProbe);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());
+        if (url.origin === origin && url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) {
+          const value = route.request().method() === "POST" ? HIGH_FIVES_AFTER : HIGH_FIVES_BEFORE;
+          return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value }) });
+        }
         if (url.origin === origin) return route.continue();
         if (url.hostname === "www.googletagmanager.com" || url.hostname.endsWith("google-analytics.com")) {
           return route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
