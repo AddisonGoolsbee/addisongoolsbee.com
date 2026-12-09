@@ -14,7 +14,6 @@ export interface FrameInput {
   jumpPressed: boolean;
   jumpHeld: boolean;
   interact: boolean;
-  click: boolean;
   active: boolean;
 }
 
@@ -23,6 +22,9 @@ const MOUSE_DRAG = 0.0045;
 const TOUCH_LOOK = 0.0065;
 const KEY_TURN = 2.4;
 const STICK = 56;
+const DRAG_START = 6;
+const LOCK_SETTLE = 160;
+const LOCK_SPIKE = 250;
 
 const FORWARD = ["KeyW", "ArrowUp"];
 const BACK = ["KeyS", "ArrowDown"];
@@ -32,24 +34,30 @@ const TURN_LEFT = ["ArrowLeft"];
 const TURN_RIGHT = ["ArrowRight"];
 const CAPTURED = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...TURN_LEFT, ...TURN_RIGHT, "Space", "KeyE", "Enter"]);
 
-export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events: { gesture(): void; stick(view: StickView | null): void }) {
+export function createInput(
+  root: HTMLElement,
+  canvas: HTMLCanvasElement,
+  events: { gesture(): void; stick(view: StickView | null): void; lock(locked: boolean): void },
+) {
   const keys = new Set<string>();
   let lookX = 0;
   let lookY = 0;
   let jumpPressed = false;
   let jumpHeld = false;
   let interact = false;
-  let click = false;
   let touchJump = false;
+  let settleUntil = 0;
   let stick: (StickView & { id: number }) | null = null;
   const lookers = new Map<number, { x: number; y: number }>();
-  let drag: { id: number; x: number; y: number; sx: number; sy: number; t: number } | null = null;
+  let drag: { id: number; x: number; y: number; sx: number; sy: number; t: number; moving: boolean } | null = null;
 
   const held = (codes: string[]) => codes.some((c) => keys.has(c));
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if ((e.code === "Enter" || e.code === "Space") && (e.target as Element).closest?.("a, button")) return;
+    const control = (e.target as Element).closest?.("a, button") as HTMLElement | null;
+    if (control && e.code === "Enter") return;
+    if (control && e.code === "Space") control.blur();
     events.gesture();
     if (CAPTURED.has(e.code)) e.preventDefault();
     if (e.repeat) return;
@@ -61,6 +69,7 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
     if (e.code === "KeyE" || e.code === "Enter") interact = true;
   };
   const onKeyUp = (e: KeyboardEvent) => {
+    if (e.code === "Space") e.preventDefault();
     keys.delete(e.code);
     if (e.code === "Space") jumpHeld = false;
   };
@@ -74,6 +83,10 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
   };
 
   const locked = () => document.pointerLockElement === canvas;
+  const onLockChange = () => {
+    settleUntil = performance.now() + LOCK_SETTLE;
+    events.lock(locked());
+  };
 
   const onPointerDown = (e: PointerEvent) => {
     events.gesture();
@@ -89,7 +102,7 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
       interact = true;
       return;
     }
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moving: false };
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -110,18 +123,23 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
     }
     const looker = lookers.get(e.pointerId);
     if (looker) {
-      lookX += (e.clientX - looker.x) * TOUCH_LOOK;
-      lookY += (e.clientY - looker.y) * TOUCH_LOOK;
+      if (lookers.size === 1) {
+        lookX += (e.clientX - looker.x) * TOUCH_LOOK;
+        lookY += (e.clientY - looker.y) * TOUCH_LOOK;
+      }
       looker.x = e.clientX;
       looker.y = e.clientY;
       return;
     }
     if (locked()) {
+      if (performance.now() < settleUntil || Math.abs(e.movementX) > LOCK_SPIKE || Math.abs(e.movementY) > LOCK_SPIKE) return;
       lookX += e.movementX * MOUSE_LOCKED;
       lookY += e.movementY * MOUSE_LOCKED;
       return;
     }
     if (drag && e.pointerId === drag.id) {
+      if (!drag.moving && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START) return;
+      drag.moving = true;
       lookX += (e.clientX - drag.x) * MOUSE_DRAG;
       lookY += (e.clientY - drag.y) * MOUSE_DRAG;
       drag.x = e.clientX;
@@ -136,12 +154,9 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
     }
     lookers.delete(e.pointerId);
     if (drag && e.pointerId === drag.id) {
-      const still = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 450;
+      const still = !drag.moving && performance.now() - drag.t < 450;
       drag = null;
-      if (still) {
-        click = true;
-        Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
-      }
+      if (still) Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
     }
   };
 
@@ -155,6 +170,7 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
   window.addEventListener("pointerup", onPointerUp);
   window.addEventListener("pointercancel", onPointerUp);
   root.addEventListener("contextmenu", onContext);
+  document.addEventListener("pointerlockchange", onLockChange);
 
   return {
     read(dt: number): FrameInput {
@@ -174,11 +190,10 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
         jumpPressed,
         jumpHeld: jumpHeld || touchJump,
         interact,
-        click,
         active: moveX !== 0 || moveY !== 0 || turn !== 0 || lookY !== 0,
       };
       lookX = lookY = 0;
-      jumpPressed = interact = click = false;
+      jumpPressed = interact = false;
       return frame;
     },
     touchJump(down: boolean) {
@@ -191,6 +206,9 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
       interact = true;
     },
     locked,
+    release() {
+      if (locked()) document.exitPointerLock();
+    },
     dispose() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
@@ -200,6 +218,7 @@ export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
       root.removeEventListener("contextmenu", onContext);
+      document.removeEventListener("pointerlockchange", onLockChange);
       if (locked()) document.exitPointerLock();
     },
   };
