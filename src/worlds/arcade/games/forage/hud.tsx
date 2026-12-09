@@ -21,7 +21,10 @@ const ICONS = {
   turn: "M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4",
   press: "M12 3v9m-4-4 4 4 4-4M5 18c2-2 4-3 7-3s5 1 7 3",
   check: "M5 12.5 10 17 19 7",
+  arrow: "M5 12h13m-5-5 5 5-5 5",
 };
+
+const BRUISE_WORDS: Record<Traits["bruise"], string> = { none: "No bruise", blue: "Bruised blue", red: "Bruised red" };
 
 const Keycap = (props: { children: JSX.Element }) => <kbd class="fg-key">{props.children}</kbd>;
 
@@ -241,10 +244,22 @@ function Inspect(props: { ui: UiState; act: Actions }) {
               <Icon d={ICONS.check} size={14} />
               Underside
             </span>
-            <span class="fg-check" classList={{ "fg-check-on": props.ui.pressed }}>
+            <span class="fg-check" classList={{ "fg-check-on": !!props.ui.press }}>
               <Icon d={ICONS.check} size={14} />
               Pressed
             </span>
+          </div>
+          <div class="fg-outcome-slot" aria-live="polite">
+            <Show when={props.ui.press} keyed>
+              {(press) => (
+                <p class="fg-outcome" classList={{ "fg-outcome-none": press.bruise === "none" }} data-testid="forage-outcome" data-bruise={press.bruise}>
+                  <i class="fg-dot" style={{ background: press.before }} title="Before" />
+                  <Icon d={ICONS.arrow} size={14} />
+                  <i class="fg-dot" style={{ background: press.after }} title="After" />
+                  {BRUISE_WORDS[press.bruise]}
+                </p>
+              )}
+            </Show>
           </div>
           <p class="fg-stage-hint">{props.ui.touch ? "Drag to turn it. Tap it to press." : "Drag to turn it. Click it to press."}</p>
           <div class="fg-handle">

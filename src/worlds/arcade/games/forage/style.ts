@@ -100,6 +100,12 @@ export const css = `
 .fg-checks { position: absolute; top: 16px; left: 16px; display: flex; gap: 6px; pointer-events: none; }
 .fg-check { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: rgba(26,33,56,.06); color: rgba(26,33,56,.42); font: 800 12px Nunito, sans-serif; transition: transform .5s ${spring}, background .3s, color .3s; }
 .fg-check-on { background: #115e59; color: #fffdf6; transform: scale(1.06); }
+.fg-outcome-slot { position: absolute; top: 50px; left: 16px; pointer-events: none; }
+.fg-outcome { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 12px 6px 8px; border-radius: 999px; background: #1a2138; color: #fffdf6; font: 800 14px Nunito, sans-serif; box-shadow: 0 10px 22px -12px rgba(0,0,0,.7); animation: fg-pop-in .55s ${spring} both; }
+.fg-outcome .fg-icon { opacity: .7; }
+.fg-outcome-none { background: #115e59; }
+.fg-dot { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,253,246,.9); }
+@keyframes fg-pop-in { from { opacity: 0; transform: translateY(-6px) scale(.7); } }
 .fg-stage-hint { position: absolute; top: 19px; right: 18px; margin: 0; font-size: 13px; color: #4f556e; pointer-events: none; }
 .fg-handle { display: flex; gap: 10px; justify-content: center; padding: 0 16px 16px; }
 .fg-compare { overflow: auto; padding: 20px 20px 12px; min-height: 0; }
