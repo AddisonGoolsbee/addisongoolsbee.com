@@ -14,19 +14,23 @@ import { pocket } from "../../pocket";
   - Push `crater(DUST, 0.07, 0.22)` onto the list in `scatterCraters()`.
   - Add `{ dir: DUST, radius: 0.12 }` to `keepClear`, so no rock or boulder lands in it.
   - At the crater's centre, plant a pale mound: one `IcosahedronGeometry(0.35, 0)` squashed to `scale(1, 0.35, 1)` in the regolith colour, lightened 15%, with `plant(mesh, DUST, fwd, -0.05)`. Add six or so tiny grey sparkles that twinkle slowly over it, so a sharp-eyed walker notices something is there.
-- **Trigger:** a new interactable.
-  - Add `{ kind: "dust" }` to `Target` in `engine.ts`.
-  - In `findTarget()`, call `offer({ kind: "dust" }, distance(dustBase, walker.pos), 2.6, dustBase, 0.9)`. `dustBase` is the mound's world position.
-  - In `promptFor()`, return `"Scoop some dust"`.
-- **Act:**
+- **Trigger:** a new aimable target, using the aim-based `offer` in `findTarget()` (`engine.ts:301`):
+  - Add `"dust"` to `type Kind` (`engine.ts:77`).
+  - In `findTarget()`, next to the rocks:
+    ```ts
+    offer("dust", 0, point(dustBase, 0.7, 12), 3.0, "Scoop some dust", "A pale mound", "Walk up to it");
+    ```
+    `dustBase` is the mound's world position.
+- **Act:** add a case in `act()` (`engine.ts:410`):
   ```ts
-  case "dust": {
-    sound.play("scoop");
-    if (!pocket.give("moon-dust")) hud.toast("Your pocket already has some.");
-    break;
-  }
+  case "dust":
+    sound.plant();
+    if (!pocket.give("moon-dust")) hud.toast("Your pocket already has some.", "dust");
+    return;
   ```
-  `give` shows the reveal itself, so do not toast on success. The mound can dip by 20% for a moment as feedback.
+  - `give` shows the reveal itself, so do not toast on success.
+  - The mound can dip by 20% for a moment as feedback.
+- **Do not add it to the moon log (`GOALS`).** The pocket keeps its own count, and the moon log's "n of N" should not change.
 
 ## 2. The feather and hammer drop (optional flourish)
 
@@ -47,11 +51,11 @@ If `pocket.found("pocket-universe")`, add one extra warm gold star in the sky at
 
 - Keep the pouch's spot clear: top right, 80 px from the top (68 px on phones), 14 px from the right.
 - The moon's top bar sits above it, so nothing needs to move.
-- Do not use the moonlet, the henge, the flag or the jug notes for pocket secrets.
+- Do not use the moonlet, the henge, the flag, the jug notes, the moon log or the compass for pocket secrets.
 
 ## Test
 
-In `moon.spec.ts`, walk to `DUST` with the existing teleport or helper you use for the hatch, press E, then check:
+In `moon.spec.ts`, resume at `DUST` through the saved position (`Arrival` `resume`), press E, then check:
 
 ```ts
 await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /moon-dust/);

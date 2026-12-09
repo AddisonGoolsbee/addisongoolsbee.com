@@ -23,13 +23,13 @@ import { pocket } from "../../pocket";
   - Place four faint fixed stars around it in a lopsided diamond, colour `#e8edff`, the size of a small commit star, at about 0.04 rad from `GAP`.
   - Draw a very faint ring at 0.025 rad.
   - Leave nothing at the centre. It should be findable by someone holding the chart, but easy to miss otherwise. Add it through a new `scene.addMark(points)` (the `Scene` interface does not expose the three.js scene today), and dispose it with the scene.
-- **Trigger:** in the frame loop after `stepRig` (`world.ts:606`):
+- **Trigger:** in the frame loop, after `stepRig(rig, drive(), dt)` (`world.ts:674`):
   ```ts
-  const p = scene.project(GAP);
-  const facing = p.visible && Math.hypot(p.x / innerWidth - 0.5, p.y / innerHeight - 0.5) < 0.12;
+  scene.project(GAP[0], GAP[1], GAP[2], gapView);
+  const facing = gapView.front && Math.hypot(gapView.x / width - 0.5, gapView.y / height - 0.5) < 0.12;
   pocket.at("projects:missing-star", facing && !intro);
   ```
-  Use whatever `scene.project` returns today; the condition is "the gap is near the middle of the screen and in front of the camera".
+  `gapView` is a `View` reused across frames, like `view` in `holdAnchor`.
 - **What happens:** if the player holds Folded Spacetime with the Star Chart in the pocket, the pocket starts the payoff after 1.5 s. It draws a white-gold unfold flash itself and then opens the pocket universe over the page.
 - **Optional flourish:**
   ```ts
@@ -51,7 +51,7 @@ In `dispose()`, call `pocket.at("projects:missing-star", false)` and every `off(
 ## Rules
 
 - Keep the pouch's spot clear: top right, 80 px from the top (68 px on phones), 14 px from the right. On desktop that is just under the Key button; on phones just under the List and ? buttons.
-- Do not change the intro, the seam or the scrubber for pocket purposes.
+- Do not change the intro, the seam, the scrubber, the stories or the pictures for pocket purposes.
 
 ## Test
 
