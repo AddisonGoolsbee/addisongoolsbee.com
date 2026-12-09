@@ -369,7 +369,6 @@ export function createVault(opts: VaultOptions) {
         door.rattle();
         flash = { kind: "wrong", t: 0.9 };
         door.showTumblers(e.tried, lock.value, "wrong");
-        shake = Math.max(shake, 0.02);
         if (opts.touch) navigator.vibrate?.([30, 40, 30, 40, 30]);
       } else if (e.type === "unlock") unlock();
     }
@@ -858,9 +857,13 @@ export function createVault(opts: VaultOptions) {
     pushHud({ prompt: target?.label ?? null, target: target?.id ?? "", area });
 
     shake *= Math.exp(-dt * 7);
-    const s = calm ? 0 : shake;
+    placeCamera(calm ? 0 : shake);
+  };
+
+  const placeCamera = (s: number) => {
     camera.position.set(pose.x + (Math.random() - 0.5) * s, pose.y + (Math.random() - 0.5) * s, pose.z + (Math.random() - 0.5) * s);
     camera.rotation.set(pose.pitch, pose.yaw, (Math.random() - 0.5) * s * 0.5);
+    camera.updateMatrixWorld();
   };
 
   const resize = () => {
@@ -903,6 +906,10 @@ export function createVault(opts: VaultOptions) {
       Object.assign(pose, walkPose());
       if (phase !== "walk") setPhase("walk");
       enterDial();
+      tween = null;
+      Object.assign(pose, dialPose());
+      shake = 0;
+      placeCamera(0);
     },
     teleport(x: number, z: number, yaw: number) {
       tween = null;
@@ -918,6 +925,7 @@ export function createVault(opts: VaultOptions) {
       const p = aroundArchive(VERSION_ANGLES[i], 6.6);
       return { x: p.x, z: p.z, yaw: -deg(VERSION_ANGLES[i]) };
     },
+    dialPoint: dialScreen,
     ladderSpot() {
       return { x: ladderBase.x, z: ladderBase.z, yaw: -deg(LADDER_ANGLE) };
     },
