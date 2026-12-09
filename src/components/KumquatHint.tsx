@@ -3,11 +3,11 @@ import { Component } from "solid-js";
 const code = "__._ .._ .. __ _... .._ ...";
 
 const Dot = () => {
-  return <div data-testid="morse-dot" class="w-1 h-1 rounded-full bg-white/50"></div>;
+  return <div data-testid="morse-dot" class="w-1 h-1 rounded-full bg-starlight/50"></div>;
 };
 
 const Dash = () => {
-  return <div data-testid="morse-dash" class="w-1 h-3 bg-white/50"></div>;
+  return <div data-testid="morse-dash" class="w-1 h-3 bg-starlight/50"></div>;
 };
 
 const Space = () => {
@@ -16,7 +16,7 @@ const Space = () => {
 
 const KumquatHint: Component = () => {
   return (
-    <div data-testid="kumquat-hint" class="fixed left-0 top-1/2 -translate-y-1/2 text-white/50 z-[1000] flex flex-col gap-1 opacity-0 animate-fadein5s">
+    <div data-testid="kumquat-hint" class="fixed left-0 top-1/2 -translate-y-1/2 text-starlight/50 z-[1000] flex flex-col gap-1 opacity-0 animate-fadein5s">
       <style>
       {`
         @keyframes fadein5s {

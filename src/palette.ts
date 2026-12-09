@@ -15,6 +15,8 @@ export const palette = {
   portal: "#a26bff",
   moon: "#fff1c9",
   turquoise: "#115e59",
+  space: "#05070f",
+  starlight: "#e8edff",
 } as const;
 
 export type PaletteName = keyof typeof palette;

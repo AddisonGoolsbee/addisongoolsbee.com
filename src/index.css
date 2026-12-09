@@ -4,7 +4,6 @@
 
 :root,
 :host {
-  --dots: radial-gradient(rgba(26, 33, 56, 0.07) 1px, transparent 1.3px) 0 0 / 8px 8px;
   color: theme(colors.ink);
   font-family: theme(fontFamily.sans);
   font-weight: 600;
@@ -42,18 +41,23 @@ body {
 
 @layer components {
   .sky {
-    background: radial-gradient(120% 70% at 72% 0%, rgba(162, 107, 255, 0.16), transparent 60%),
-      linear-gradient(180deg, theme(colors.night) 0%, theme(colors.ink) 55%, theme(colors.dusk) 130%);
+    background: radial-gradient(55% 45% at 80% 12%, rgba(162, 107, 255, 0.14), transparent 70%),
+      radial-gradient(45% 40% at 12% 88%, rgba(17, 150, 140, 0.13), transparent 70%),
+      radial-gradient(70% 30% at 45% 55%, rgba(111, 140, 255, 0.045), transparent 75%),
+      theme(colors.space);
   }
 
-  .sky-dots {
-    background: radial-gradient(circle, rgba(255, 245, 220, 0.16) 1.5px, transparent 2px) 0 0 / 22px 22px;
-    -webkit-mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%);
-    mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%);
+  .star {
+    position: absolute;
+    border-radius: 999px;
+  }
+
+  .star-twinkle {
+    animation: twinkle ease-in-out infinite;
   }
 
   .paper {
-    background: var(--dots), theme(colors.paper);
+    background: theme(colors.paper);
   }
 
   .chunky {
@@ -182,6 +186,13 @@ body {
   padding-right: 1px;
 }
 
+@keyframes twinkle {
+  50% {
+    opacity: calc(var(--o) * 0.25);
+    transform: scale(0.65);
+  }
+}
+
 @keyframes slideIn {
   from {
     transform: translateX(-100%);
@@ -290,6 +301,9 @@ img[data-portrait="particles"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .star-twinkle {
+    animation: none;
+  }
   .press,
   .blurbButtons,
   .blurbButtonLabel,
@@ -312,7 +326,7 @@ img[data-portrait="particles"] {
   .sky {
     background: #fff;
   }
-  .sky-dots {
+  .starfield {
     display: none;
   }
   .shadow-slab {
