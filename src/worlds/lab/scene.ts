@@ -303,6 +303,17 @@ export function createLab(o: LabOptions) {
       const d = p.body.position.clone().sub(camera.position);
       look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
     },
+    colors() {
+      renderer.render(scene, camera);
+      const gl = renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const h = gl.drawingBufferHeight;
+      const px = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const seen = new Set<number>();
+      for (let i = 0; i < px.length; i += 4 * 97) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4));
+      return seen.size;
+    },
     stand(x: number, z: number) {
       character.teleport(new Vector3(x, 0, z), new Vector3(0, 1, 0));
     },
