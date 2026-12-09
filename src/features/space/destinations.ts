@@ -1,0 +1,69 @@
+import { createSignal } from "solid-js";
+
+export type DestinationId = "moon" | "ring" | "berry";
+
+export interface Destination {
+  id: DestinationId;
+  href: string;
+  title: string;
+  line: string;
+  glow: string;
+  core: string;
+}
+
+export const DESTINATIONS: Destination[] = [
+  { id: "moon", href: "/moon", title: "Moon", line: "Go for a walk on the surface", glow: "#fff1c9", core: "#c9bb94" },
+  { id: "ring", href: "/projects", title: "Projects", line: "Fly through a sphere of my GitHub commits", glow: "#a8f0dd", core: "#1d9a8f" },
+  { id: "berry", href: "/arcade", title: "Arcade", line: "Original mini games with high scores", glow: "#c4a3ff", core: "#5e33a8" },
+];
+
+export interface Body {
+  el: HTMLElement;
+  reach: number;
+}
+
+const [bodies, setBodies] = createSignal<Partial<Record<DestinationId, Body>>>({});
+export const [hovered, setHovered] = createSignal<DestinationId | null>(null);
+export const [tapped, setTapped] = createSignal<DestinationId | null>(null);
+export const [departure, setDeparture] = createSignal<DestinationId | null>(null);
+
+export { bodies };
+
+export function addBody(id: DestinationId, body: Body) {
+  setBodies((all) => ({ ...all, [id]: body }));
+  return () =>
+    setBodies((all) => {
+      const { [id]: _, ...rest } = all;
+      return rest;
+    });
+}
+
+export const TAP_WINDOW = 400;
+let waiting = 0;
+let lastTap = -Infinity;
+let streak = 0;
+
+export function holdTap() {
+  clearTimeout(waiting);
+  waiting = 0;
+}
+
+export function tap(id: DestinationId, at: number) {
+  holdTap();
+  streak = at - lastTap < TAP_WINDOW ? streak + 1 : 1;
+  lastTap = at;
+  setTapped(id);
+  if (streak > 1) return;
+  waiting = window.setTimeout(() => {
+    waiting = 0;
+    setDeparture(id);
+  }, TAP_WINDOW);
+}
+
+export function forgetTaps() {
+  holdTap();
+  lastTap = -Infinity;
+  streak = 0;
+  setTapped(null);
+  setDeparture(null);
+}

@@ -1,11 +1,13 @@
 import { releaseVelocity, type Sample, type Toy } from "./physics";
 import { wake } from "./loop";
-import { takeover } from "../../utils/takeover";
+import { freeFor, takeover } from "../../utils/takeover";
+import { addBody, holdTap, setHovered, tap, type DestinationId } from "./destinations";
 
 export interface Grabbable {
   el: HTMLElement;
   reach: number;
   toy: Toy;
+  destination: DestinationId;
 }
 
 const IGNORE =
@@ -53,12 +55,14 @@ function setHover(item: Grabbable | null) {
   if (item === hovered) return;
   if (hovered) hovered.toy.hover = false;
   hovered = item;
+  setHovered(item?.destination ?? null);
   if (item) item.toy.hover = true;
   setCursor(item ? "grab" : "");
   wake();
 }
 
 function onDown(e: PointerEvent) {
+  holdTap();
   if (press || (e.pointerType === "mouse" && e.button !== 0) || ignored(e) || elsewhere()) return;
   const item = hit(e.clientX, e.clientY);
   if (!item) return;
@@ -86,6 +90,7 @@ function onMove(e: PointerEvent) {
   const { toy } = press.item;
   if (!press.dragging && Math.hypot(e.clientX - press.sx, e.clientY - press.sy) > DRAG_SLOP) {
     press.dragging = true;
+    setHovered(null);
     toy.grab();
   }
   press.samples.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
@@ -105,6 +110,7 @@ function onUp(e: PointerEvent) {
   } else if (e.type !== "pointercancel") {
     const r = item.el.getBoundingClientRect();
     item.toy.poke(e.clientX - (r.left + r.width / 2));
+    if (freeFor("travel")) tap(item.destination, e.timeStamp);
   }
   setCursor(e.pointerType === "mouse" && hit(e.clientX, e.clientY) ? "grab" : "");
   wake();
@@ -136,7 +142,9 @@ function listen(on: boolean) {
 export function grabbable(item: Grabbable) {
   if (!items.size) listen(true);
   items.add(item);
+  const removeBody = addBody(item.destination, { el: item.el, reach: item.reach });
   return () => {
+    removeBody();
     items.delete(item);
     if (hovered === item) setHover(null);
     if (press?.item === item) press = null;

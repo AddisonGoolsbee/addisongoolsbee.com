@@ -256,6 +256,10 @@ test("the cord and the planets stand aside while the page is turned around", asy
   await page.mouse.move(moon.x + moon.width / 2, moon.y + moon.height / 2);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("");
+  await expect(page.getByTestId("destination-moon")).toHaveAttribute("tabindex", "-1");
+  await page.getByTestId("destination-moon").evaluate((el: HTMLElement) => el.click());
+  await page.waitForTimeout(900);
+  await expect(page).toHaveURL("/");
   await turnBack(page);
   await expect(cord).toHaveAttribute("data-available", "true");
 });

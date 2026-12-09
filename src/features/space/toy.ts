@@ -1,5 +1,6 @@
 import type { Body, MoonRenderer } from "../moon/renderer";
 import { grabbable, pointer } from "./interaction";
+import type { DestinationId } from "./destinations";
 import { subscribe, wake } from "./loop";
 import { calm as calmFeel, lively, Toy } from "./physics";
 
@@ -28,6 +29,7 @@ export function animateToy(opts: {
   canvas: HTMLCanvasElement;
   renderer: MoonRenderer;
   reach: number;
+  destination: DestinationId;
   pose: (p: Pose) => Body[];
 }) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -70,7 +72,7 @@ export function animateToy(opts: {
 
   apply();
   const stopLoop = subscribe(tick);
-  const stopGrab = grabbable({ el: opts.wrapper, reach: opts.reach, toy });
+  const stopGrab = grabbable({ el: opts.wrapper, reach: opts.reach, toy, destination: opts.destination });
   return {
     draw,
     shift(dx: number, dy: number) {

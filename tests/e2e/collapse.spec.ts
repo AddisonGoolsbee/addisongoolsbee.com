@@ -246,6 +246,22 @@ test.describe("pull cord collapse", () => {
     await expect(corner).toHaveAttribute("aria-hidden", "false");
   });
 
+  test("the planets lead nowhere while the page lies in a pile and lead home again after the rebuild", async ({ page }) => {
+    const moon = page.getByTestId("destination-moon");
+    await ready(page);
+    const box = (await page.getByTestId("planet-berry").boundingBox())!;
+    await expect(moon).toHaveAttribute("tabindex", "0");
+    await collapse(page);
+    await expect(moon).toHaveAttribute("tabindex", "-1");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await moon.evaluate((el: HTMLElement) => el.click());
+    await page.waitForTimeout(900);
+    await expect(page).toHaveURL("/");
+    await expect(page.getByTestId("destination-veil")).toBeHidden();
+    await rebuild(page);
+    await expect(moon).toHaveAttribute("tabindex", "0");
+  });
+
   test("leaving the page while collapsed restores and cleans up everything", async ({ page }) => {
     await ready(page);
     await collapse(page);
