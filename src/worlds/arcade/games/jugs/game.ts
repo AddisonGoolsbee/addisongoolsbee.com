@@ -6,13 +6,15 @@ import { JUG, JUG_COM, PLINTH, rotate, UNITS_PER_CM } from "./geometry";
 import { Held } from "./held";
 import { Hud } from "./hud";
 import { bindInput } from "./input";
+import { clearDraft, offerMasterpiece, readDraft, readMasterpiece, writeDraft, type Draft, type KeptJug, type Masterpiece } from "./keep";
 import { FILL, FLOOR_Y, World, type Jug } from "./physics";
 import { CEILING_CM, placard } from "./placard";
 import { dealJugs, forecastFor, gustProfile, windForce, type Forecast, type Upcoming } from "./queue";
-import { Scene, type Camera, type JugLook } from "./render";
+import { artworkFrame, Scene, type Artwork, type Camera, type JugLook } from "./render";
 import { seeded } from "./rng";
-import { isSettled, scorePiece, type Sample } from "./score";
-import { analyze, type Features } from "./structure";
+import { isSettled, POINTS, scorePiece, type Sample } from "./score";
+import { localWater } from "./slosh";
+import { analyze, overhangOf, type Features } from "./structure";
 
 type Phase = "aim" | "settle" | "gust" | "judge" | "result";
 
@@ -82,6 +84,11 @@ const mount: ArcadeMount = (root, host) => {
   let tipped = false;
   let pierced = false;
   let snapped = false;
+  let taughtOverhang = false;
+  let viewing = false;
+  let masterpiece = readMasterpiece(localStorage);
+  let artwork = masterpiece && artworkOf(masterpiece);
+  let artworkKey = "";
   const keys = new Set<string>();
 
   const setPhase = (next: Phase) => {
@@ -116,14 +123,23 @@ const mount: ArcadeMount = (root, host) => {
     held = new Held(item, aimX, holdY() - 320, rotTarget, reduced ? 1 : 0.42);
   };
 
-  const newPiece = () => {
+  const newPiece = (draft?: Draft) => {
     world.clear();
     effects.clear();
-    piece++;
     const rand = seeded(Date.now() ^ (piece * 7919));
-    queue = dealJugs(rand);
-    forecast = forecastFor(rand);
-    placed = 0;
+    piece = draft ? draft.piece : piece + 1;
+    queue = draft ? draft.queue : dealJugs(rand);
+    forecast = draft ? draft.forecast : forecastFor(rand);
+    placed = draft ? draft.placed : 0;
+    if (placed > 0) {
+      firstDrop = false;
+      hud.showHint(false);
+    }
+    for (const k of draft?.jugs ?? []) {
+      const jug = world.add(k.kind, k.gilded, { x: k.x, y: k.y }, k.angle, { x: 0, y: 0 }, 0);
+      world.setFill(jug, k.fill);
+      jug.capped = k.capped;
+    }
     aimX = 0;
     rotTarget = 0;
     slowmoUsed = false;
@@ -134,15 +150,46 @@ const mount: ArcadeMount = (root, host) => {
     critic.leave();
     hud.setPiece(piece, forecast);
     hud.setHeight(0);
+    hud.setOverhang(0);
     setPhase("aim");
-    wrap.dataset.placed = "0";
+    wrap.dataset.placed = String(placed);
     wrap.dataset.score = "";
     spawnHeld();
     hud.setQueue(queue, true);
+    controls();
+  };
+
+  const keepDraft = () => {
+    if (phase !== "aim" || placed === 0) return;
+    writeDraft(sessionStorage, { v: 1, piece, queue, forecast, placed, jugs: world.jugs.map(kept) });
+  };
+
+  const showBest = () => {
+    if (phase !== "aim" || !masterpiece) return;
+    viewing = true;
+    hud.showPlay(false);
+    hud.showCard({
+      kicker: `Your best · Piece No. ${masterpiece.piece}`,
+      placard: masterpiece.placard,
+      year: masterpiece.year,
+      lines: masterpiece.lines,
+      total: masterpiece.score,
+      note: `${(masterpiece.heightCm / 100).toFixed(2)} m when the critic saw it`,
+      record: false,
+      animate: false,
+      actions: [hud.close],
+    });
+  };
+
+  const closeBest = () => {
+    if (!viewing) return;
+    viewing = false;
+    hud.hideCard();
+    hud.showPlay(true);
   };
 
   const drop = () => {
-    if (phase !== "aim" || !held || held.ready > 0) return;
+    if (phase !== "aim" || viewing || !held || held.ready > 0) return;
     const h0 = held;
     const jug = world.add(
       h0.item.kind,
@@ -167,7 +214,8 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const exhibit = () => {
-    if (phase !== "aim" || placed === 0) return;
+    if (phase !== "aim" || viewing || placed === 0) return;
+    clearDraft(sessionStorage);
     held = undefined;
     shown = features.standing;
     world.wake();
@@ -179,11 +227,37 @@ const mount: ArcadeMount = (root, host) => {
     const scored = scorePiece(features, before, after);
     const card = placard({ features, placed, before: Math.max(shown, before), after }, seeded(scored.total + piece * 31), piece);
     const best = host.best();
+    const year = new Date().getFullYear();
+    const work: Masterpiece = {
+      v: 1,
+      score: scored.total,
+      piece,
+      year,
+      placard: card,
+      lines: scored.lines,
+      heightCm: features.heightCm,
+      jugs: world.jugs.filter((j) => Math.abs(j.body.position.x) < 420).map(kept),
+    };
+    if (offerMasterpiece(localStorage, work, best)) {
+      masterpiece = work;
+      artwork = artworkOf(work);
+    }
     host.submit(scored.total);
     wrap.dataset.score = String(scored.total);
     wrap.dataset.mood = card.mood;
     setPhase("result");
-    hud.showCard(card, piece, scored.lines, scored.total, best, !reduced);
+    const record = scored.total > best && scored.total > 0;
+    hud.showCard({
+      kicker: `Gallery 5 · Piece No. ${piece}`,
+      placard: card,
+      year,
+      lines: scored.lines,
+      total: scored.total,
+      note: record ? "A new personal best" : `Best ${best.toLocaleString("en-US")}`,
+      record,
+      animate: !reduced,
+      actions: [hud.again, hud.leave],
+    });
     sound.chime();
   };
 
@@ -315,6 +389,13 @@ const mount: ArcadeMount = (root, host) => {
     if (stepCount % 6 === 0) {
       features = analyze(world.poses(), world.contacts(), PLINTH);
       hud.setHeight(features.heightCm);
+      const overhang = features.overhangs.reduce((a, o) => a + o.cm, 0);
+      hud.setOverhang(overhang);
+      wrap.dataset.overhang = String(overhang);
+      if (!taughtOverhang && overhang > 0 && phase === "aim") {
+        taughtOverhang = true;
+        announce(`Overhang pays ${POINTS.perCantileverCm} a cm past the edge`, 3.4);
+      }
       if (!pierced && features.heightCm >= CEILING_CM) {
         pierced = true;
         announce("Through the ceiling!", 2.4);
@@ -355,7 +436,10 @@ const mount: ArcadeMount = (root, host) => {
     shake *= Math.exp(-dt * 9);
     camera.shakeX = (Math.random() - 0.5) * shake;
     camera.shakeY = (Math.random() - 0.5) * shake;
-    wrap.dataset.ready = held && held.ready <= 0 && phase === "aim" ? "1" : "0";
+    wrap.dataset.ready = held && held.ready <= 0 && phase === "aim" && !viewing ? "1" : "0";
+    const aim = held ? String(Math.round(held.x)) : "";
+    if (wrap.dataset.aim !== aim) wrap.dataset.aim = aim;
+    if (stepCount % 60 === 0) keepDraft();
   };
 
   const look = (j: Jug): JugLook => ({
@@ -384,11 +468,17 @@ const mount: ArcadeMount = (root, host) => {
       rope: -held.vx * 0.12,
     };
     const bottomY = held ? held.y + JUG.bottom - JUG_COM.y : 0;
+    const guide = held ? { x: held.x, from: bottomY + 6, to: surfaceBelow(held.x, bottomY) } : undefined;
+    const art: Artwork | undefined = artwork && { ...artwork, wide };
+    placeArtwork(art);
     scene.draw({
       camera,
       jugs: world.jugs.map(look),
       held: heldLook,
-      guide: held ? { x: held.x, from: bottomY + 6, to: surfaceBelow(held.x, bottomY) } : undefined,
+      guide,
+      overhangs: features.overhangs,
+      preview: held && guide && phase === "aim" && guide.to < FLOOR_Y ? overhangOf(held.x, held.y, PLINTH) : undefined,
+      artwork: art,
       wind,
       t: time,
       effects,
@@ -397,6 +487,23 @@ const mount: ArcadeMount = (root, host) => {
       light: reduced ? 1 : light < 1 ? light * (0.75 + 0.25 * Math.sin(time * 60)) : 1,
       rise,
     });
+  };
+
+  const placeArtwork = (art: Artwork | undefined) => {
+    const box = artworkFrame(wide);
+    const rect =
+      art && phase === "aim" && !viewing
+        ? {
+            x: Math.round((box.x - box.w / 2 - camera.x) * camera.scale + w / 2),
+            y: Math.round((box.y - box.h / 2 - camera.y) * camera.scale + h / 2),
+            w: Math.round(box.w * camera.scale),
+            h: Math.round((box.h + 40) * camera.scale),
+          }
+        : undefined;
+    const key = rect ? `${rect.x},${rect.y},${rect.w},${rect.h}` : "";
+    if (key === artworkKey) return;
+    artworkKey = key;
+    hud.placeArtwork(rect, art?.title ?? "");
   };
 
   let raf = 0;
@@ -439,7 +546,12 @@ const mount: ArcadeMount = (root, host) => {
     drop,
     turn,
     exhibit,
-    again: newPiece,
+    again: () => newPiece(),
+    press: () => {
+      if (!viewing) return false;
+      closeBest();
+      return true;
+    },
     leave: () => host.exit(),
     unlock: () => sound.unlock(),
     judged: () => phase === "result",
@@ -454,8 +566,13 @@ const mount: ArcadeMount = (root, host) => {
     },
   });
 
-  newPiece();
-  hud.say("Build it tall. It has to survive the wind.");
+  hud.artwork.addEventListener("click", showBest, { signal });
+  hud.close.addEventListener("click", closeBest, { signal });
+  window.addEventListener("pagehide", keepDraft, { signal });
+
+  const draft = readDraft(sessionStorage);
+  newPiece(draft);
+  hud.say(draft ? "Welcome back. Your piece waited for you." : "Build it tall. It has to survive the wind.");
   resize();
   start();
 
@@ -469,6 +586,32 @@ const mount: ArcadeMount = (root, host) => {
     wrap.remove();
   };
 };
+
+const kept = (j: Jug): KeptJug => ({
+  kind: j.kind,
+  gilded: j.gilded,
+  capped: j.capped,
+  fill: j.fill,
+  x: j.body.position.x,
+  y: j.body.position.y,
+  angle: j.body.angle,
+});
+
+const artworkOf = (m: Masterpiece): Omit<Artwork, "wide"> => ({
+  title: m.placard.title,
+  score: m.score,
+  jugs: m.jugs.map((k) => ({
+    x: k.x,
+    y: k.y,
+    angle: k.angle,
+    offset: JUG_COM,
+    fill: k.fill,
+    water: localWater(k.fill, 0, k.angle),
+    wave: 0,
+    gilded: k.gilded,
+    capped: k.capped,
+  })),
+});
 
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 

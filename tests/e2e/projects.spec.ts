@@ -78,6 +78,8 @@ async function pose(page: Page) {
   return { yaw, pitch, dist };
 }
 
+const turned = (from: number, to: number) => ((((to - from + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+
 async function settle(page: Page) {
   await expect(canvas(page)).toHaveAttribute("data-still", "true", { timeout: 10_000 });
 }
@@ -137,29 +139,50 @@ test("flies to a project clicked on the sphere", async ({ page }) => {
   await expect(card(page)).toHaveCount(0);
 });
 
-test("drags to look around, scrolls to fly in and drifts with keys", async ({ page }) => {
+test("looks around with the mouse alone, turns at the edges, scrolls to fly in and drifts with keys", async ({ page }) => {
   await open(page);
   await skipIntro(page);
   await settle(page);
   const start = await pose(page);
   await page.mouse.move(720, 400);
-  await page.mouse.down();
   for (let i = 1; i <= 12; i++) {
     await page.mouse.move(720 - i * 25, 400 + i * 6);
     await page.waitForTimeout(16);
   }
+  await settle(page);
+  const looked = await pose(page);
+  expect(turned(start.yaw, looked.yaw)).toBeLessThan(-0.05);
+  expect(looked.pitch).toBeLessThan(start.pitch - 0.005);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(420 - i * 25, 472);
+    await page.waitForTimeout(16);
+  }
   await page.mouse.up();
-  await page.waitForTimeout(400);
+  await settle(page);
   const dragged = await pose(page);
-  expect(dragged.yaw).toBeGreaterThan(start.yaw + 0.15);
-  expect(dragged.pitch).toBeGreaterThan(start.pitch + 0.02);
+  expect(turned(looked.yaw, dragged.yaw)).toBeLessThan(-0.03);
+  await expect(root(page)).toHaveAttribute("data-selected", "");
+  await page.mouse.move(1430, 450, { steps: 4 });
+  await page.waitForTimeout(300);
+  const edgeA = await pose(page);
+  await page.waitForTimeout(700);
+  const edgeB = await pose(page);
+  expect(turned(edgeA.yaw, edgeB.yaw)).toBeGreaterThan(0.1);
+  await page.getByTestId("scrubber").hover();
+  await page.waitForTimeout(300);
+  const restA = await pose(page);
+  await page.waitForTimeout(500);
+  expect(turned(restA.yaw, (await pose(page)).yaw)).toBeCloseTo(0, 3);
+  await page.mouse.move(720, 450);
   await page.mouse.wheel(0, -600);
-  await expect.poll(async () => (await pose(page)).dist).toBeGreaterThan(dragged.dist + 0.3);
+  await expect.poll(async () => (await pose(page)).dist).toBeGreaterThan(restA.dist + 0.3);
+  await settle(page);
   const zoomed = await pose(page);
   await page.keyboard.down("KeyD");
   await page.waitForTimeout(600);
   await page.keyboard.up("KeyD");
-  await expect.poll(async () => (await pose(page)).yaw).toBeGreaterThan(zoomed.yaw + 0.02);
+  await expect.poll(async () => turned(zoomed.yaw, (await pose(page)).yaw)).toBeGreaterThan(0.02);
 });
 
 test("replays and scrubs the timeline", async ({ page }) => {
@@ -343,7 +366,7 @@ test("keeps the selected project and commit in the address", async ({ page }) =>
 test("shows a project's pictures in a gallery and a lightbox", async ({ page }) => {
   await page.goto("/projects?project=blindfold-art");
   await expect(card(page)).toHaveAttribute("data-repo", "blindfold-art");
-  await expect(page.getByTestId("project-gallery-thumb")).toHaveCount(5);
+  await expect(page.getByTestId("project-gallery-thumb")).toHaveCount(7);
   await page.getByTestId("project-gallery-thumb").nth(2).click();
   await expect(page.getByTestId("project-gallery-lead").locator("img")).toHaveAttribute("src", /blindfold-art-3-t\.webp$/);
   await page.getByTestId("project-gallery-lead").click();
@@ -482,4 +505,44 @@ test("arrow keys step projects and Back closes the card it opened", async ({ pag
   await page.goBack();
   await expect(card(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/projects$/);
+});
+
+test("tells a project's story without git noise and labels pictures drawn from code", async ({ page }) => {
+  await page.goto("/projects?project=wiry");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  const story = page.getByTestId("project-card-story");
+  await expect(story.locator("li")).toHaveCount(4);
+  await expect(story).not.toContainText(/\b(merge|wip)\b/i);
+  await expect(page.getByTestId("project-gallery-lead")).toContainText("From the code");
+  await page.goto("/projects?project=computer-from-scratch");
+  await expect(card(page)).toHaveAttribute("data-repo", "computer-from-scratch");
+  await expect(page.getByTestId("project-card-story")).toHaveCount(0);
+});
+
+test("the card holds the view still and a click on empty sky does nothing", async ({ page }) => {
+  await page.goto("/projects?project=wiry");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await settle(page);
+  await page.waitForTimeout(1000);
+  await settle(page);
+  await card(page).hover();
+  const over = await pose(page);
+  await page.waitForTimeout(600);
+  expect((await pose(page)).yaw).toBeCloseTo(over.yaw, 3);
+  let empty: [number, number] | null = null;
+  for (const [x, y] of [[300, 200], [300, 650], [700, 160], [180, 400], [800, 700], [500, 450]]) {
+    await page.mouse.move(x, y);
+    await settle(page);
+    if ((await page.getByTestId("popup").count()) === 0) {
+      empty = [x, y];
+      break;
+    }
+  }
+  expect(empty).not.toBeNull();
+  const before = await pose(page);
+  await page.mouse.click(empty![0], empty![1]);
+  await page.waitForTimeout(500);
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await expect(root(page)).toHaveAttribute("data-selected", "wiry");
+  expect((await pose(page)).yaw).toBeCloseTo(before.yaw, 2);
 });

@@ -33,7 +33,12 @@ async function walkTo(page: Page, spawn: Spawn, tap = false) {
   await expect
     .poll(
       async () => {
-        if ((await game(page).getAttribute("data-phase")) === "inspect") return true;
+        if ((await game(page).getAttribute("data-phase")) === "inspect") {
+          if ((await game(page).getAttribute("data-inspecting")) === String(spawn.id)) return true;
+          await page.getByTestId("forage-leave").click();
+          await settle(game(page)).toHaveAttribute("data-phase", "play");
+          return false;
+        }
         const spots: [number, number, number][] = JSON.parse((await game(page).getAttribute("data-spots")) ?? "[]");
         const spot = spots.find(([id, , y]) => id === spawn.id && y > 110 && y < stage.height - 90);
         if (spot && tap) await page.touchscreen.tap(stage.x + spot[1], stage.y + spot[2]);
@@ -167,19 +172,81 @@ test("plays from the keyboard: walk, inspect, turn, press, leave and pick", asyn
   await expect(game(page)).toHaveAttribute("data-phase", "over");
 });
 
+test("every key shown on screen works, even right after clicking a button", async ({ page }) => {
+  await open(page);
+  await expect(page.getByTestId("forage-begin")).toContainText("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("forage-enter")).toContainText("Enter");
+  await page.keyboard.press("Enter");
+  await expect(game(page)).toHaveAttribute("data-phase", "play");
+
+  await page.getByTestId("forage-guide-toggle").click();
+  await expect(page.getByTestId("forage-enter")).toContainText("G");
+  await page.keyboard.press("g");
+  await expect(page.getByTestId("forage-guide")).toHaveCount(0);
+
+  await walkTo(page, safe[0]);
+  await page.getByTestId("forage-turn").click();
+  await expect(page.getByTestId("forage-press")).toContainText("Space");
+  await page.keyboard.press("Space");
+  await expect(game(page)).toHaveAttribute("data-pressed", "1");
+  const words = { none: "No bruise", blue: "Bruised blue", red: "Bruised red" }[safe[0].traits.bruise];
+  await expect(page.getByTestId("forage-outcome")).toHaveText(words);
+  await expect(page.getByTestId("forage-outcome")).toHaveAttribute("data-bruise", safe[0].traits.bruise);
+  await expect(page.getByTestId("forage-leave")).toContainText("Esc");
+  await page.keyboard.press("Escape");
+  await settle(game(page)).toHaveAttribute("data-phase", "play");
+  await walkTo(page, safe[0]);
+  await expect(page.getByTestId("forage-outcome")).toHaveText(words);
+  await page.getByTestId("forage-turn").click();
+  await expect(page.getByTestId("forage-pick")).toContainText("Enter");
+  await page.keyboard.press("Enter");
+  await settle(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
+
+  await page.getByTestId("forage-home").click();
+  await expect(page.getByTestId("forage-confirm")).toContainText("Esc");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("forage-confirm")).toHaveCount(0);
+  await page.getByTestId("forage-home").click();
+  await expect(page.getByTestId("forage-confirm-home")).toContainText("Enter");
+  await page.keyboard.press("Enter");
+  await expect(game(page)).toHaveAttribute("data-end", "home");
+  await expect(page.getByTestId("arcade-best")).toHaveText(String(safe[0].grams));
+  await expect(page.getByTestId("forage-exit")).toHaveText("Back to arcade");
+  await expect(page.getByTestId("forage-retry")).toContainText("R");
+  await page.keyboard.press("r");
+  await expect(game(page)).toHaveAttribute("data-phase", "guide");
+  await expect(game(page)).toHaveAttribute("data-seed", String(SEED));
+  await page.keyboard.press("Enter");
+  await expect(game(page)).toHaveAttribute("data-phase", "play");
+  await page.keyboard.press("h");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("forage-again")).toContainText("Enter");
+  await page.keyboard.press("Enter");
+  await expect(game(page)).toHaveAttribute("data-phase", "guide");
+  await expect(game(page)).not.toHaveAttribute("data-seed", String(SEED));
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test("plays with one thumb and survives a rotation", async ({ page }) => {
     await open(page);
     await expect(game(page)).toHaveAttribute("data-narrow", "1");
-    await begin(page, true);
+    await page.getByTestId("forage-begin").tap();
+    await expect(page.getByTestId("forage-guide")).toBeVisible();
+    await page.locator(".fg-sheet-body").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(page.getByTestId("forage-species").last()).toBeInViewport();
+    await expect(page.getByTestId("forage-enter")).toBeInViewport();
+    await page.getByTestId("forage-enter").tap();
+    await expect(game(page)).toHaveAttribute("data-phase", "play");
     await walkTo(page, safe[0], true);
     await page.getByTestId("forage-pick").tap();
     await settle(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(game(page)).toHaveAttribute("data-narrow", "0");
-    await expect.poll(async () => (await page.locator(".fg-field").boundingBox())?.width).toBe(844);
+    await expect.poll(async () => (await page.locator(".fg-field").boundingBox())?.width).toBe((await page.getByTestId("arcade-stage").boundingBox())?.width);
+    expect((await page.getByTestId("arcade-stage").boundingBox())!.width).toBeGreaterThan(780);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(game(page)).toHaveAttribute("data-narrow", "1");
     expect(await variance(page, page.locator(".fg-field"))).toBeGreaterThan(150);
@@ -223,7 +290,7 @@ test("leaving stops the game, frees the GPU and audio, and the way home still wo
     const getContext = HTMLCanvasElement.prototype.getContext as (...args: unknown[]) => unknown;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
       const ctx = getContext.apply(this, args);
-      if (String(args[0]).startsWith("webgl") && ctx) w.__gl.push(ctx as WebGLRenderingContext);
+      if (String(args[0]).startsWith("webgl") && ctx && new Error().stack?.includes("/games/forage/")) w.__gl.push(ctx as WebGLRenderingContext);
       return ctx;
     } as typeof HTMLCanvasElement.prototype.getContext;
     const Audio = window.AudioContext;

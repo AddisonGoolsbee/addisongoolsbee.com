@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { palette } from "../../../palette";
 
 const W = 1600;
-const H = 1100;
+const H = 960;
 const PAD = 96;
-const FOOTER = 170;
+const FOOTER = 90;
 
 export const CARD_ASPECT = H / W;
 
@@ -25,55 +25,6 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   }
   ctx.fillText(line, x, y);
   return y + lineHeight;
-}
-
-function icons(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  ctx.strokeStyle = ctx.fillStyle = palette.moonlit;
-  ctx.lineWidth = 7;
-  ctx.lineJoin = ctx.lineCap = "round";
-  const gap = 150;
-  const xs = [-1.5, -0.5, 0.5, 1.5].map((k) => cx + k * gap);
-  roundRect(ctx, xs[0] - 30, cy - 30, 60, 60, 10);
-  ctx.fill();
-  ctx.fillStyle = palette.turquoise;
-  ctx.font = `800 40px Nunito`;
-  ctx.textAlign = "center";
-  ctx.fillText("in", xs[0], cy + 14);
-  ctx.fillStyle = palette.moonlit;
-  ctx.beginPath();
-  ctx.arc(xs[1], cy, 32, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = palette.turquoise;
-  ctx.beginPath();
-  ctx.arc(xs[1], cy + 4, 15, 0, Math.PI * 2);
-  ctx.moveTo(xs[1] - 15, cy - 2);
-  ctx.lineTo(xs[1] - 14, cy - 22);
-  ctx.lineTo(xs[1] - 4, cy - 12);
-  ctx.moveTo(xs[1] + 15, cy - 2);
-  ctx.lineTo(xs[1] + 14, cy - 22);
-  ctx.lineTo(xs[1] + 4, cy - 12);
-  ctx.fill();
-  roundRect(ctx, xs[2] - 34, cy - 24, 68, 48, 8);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(xs[2] - 30, cy - 18);
-  ctx.lineTo(xs[2], cy + 4);
-  ctx.lineTo(xs[2] + 30, cy - 18);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(xs[3] - 24, cy - 34);
-  ctx.lineTo(xs[3] + 10, cy - 34);
-  ctx.lineTo(xs[3] + 24, cy - 20);
-  ctx.lineTo(xs[3] + 24, cy + 34);
-  ctx.lineTo(xs[3] - 24, cy + 34);
-  ctx.closePath();
-  ctx.stroke();
-  for (const dy of [-6, 8, 22]) {
-    ctx.beginPath();
-    ctx.moveTo(xs[3] - 12, cy + dy);
-    ctx.lineTo(xs[3] + 12, cy + dy);
-    ctx.stroke();
-  }
 }
 
 export function drawCard(canvas: HTMLCanvasElement) {
@@ -115,26 +66,10 @@ export function drawCard(canvas: HTMLCanvasElement) {
     W - PAD * 2,
     64,
   );
-  y = wrap(ctx, "When I'm not coding, you might find me hiking, juggling, foraging for mushrooms, or locked away in a dark room playing video games.", PAD, y + 26, W - PAD * 2, 64);
-
-  const bw = 330;
-  const bh = 100;
-  const by = H - FOOTER - bh - 70;
-  const gold = ctx.createLinearGradient(0, by, 0, by + bh);
-  gold.addColorStop(0, "#ffe07a");
-  gold.addColorStop(0.6, palette.gold);
-  gold.addColorStop(1, "#f7c22a");
-  ctx.fillStyle = gold;
-  roundRect(ctx, W / 2 - bw / 2, by, bw, bh, bh / 2);
-  ctx.fill();
-  ctx.fillStyle = palette.ink;
-  ctx.font = `600 50px Fredoka`;
-  ctx.textAlign = "center";
-  ctx.fillText("High five", W / 2, by + 66);
+  wrap(ctx, "When I'm not coding, you might find me hiking, juggling, foraging for mushrooms, or locked away in a dark room playing video games.", PAD, y + 26, W - PAD * 2, 64);
 
   ctx.fillStyle = palette.turquoise;
   ctx.fillRect(0, H - FOOTER, W, FOOTER);
-  icons(ctx, W / 2, H - FOOTER / 2);
   ctx.restore();
 }
 

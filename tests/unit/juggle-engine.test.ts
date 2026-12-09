@@ -69,15 +69,80 @@ describe("juggle engine", () => {
     expect(first).toMatchObject({ kind: "catch", perfect: false, points: 1 });
   });
 
-  it("whiffs a press with nothing to catch, locking the hand and breaking the combo", () => {
+  it("whiffs a press on a hand with nothing coming, locking it briefly", () => {
     const j = new Juggle(seeded(5));
     j.press(1);
-    run(j, 1.2);
-    expect(j.combo).toBe(1);
+    j.advance(0.1);
+    j.drain();
     j.press(1);
     expect(j.drain()).toEqual([{ kind: "whiff", hand: 1 }]);
-    expect(j.combo).toBe(0);
-    expect(j.lockedUntil[1]).toBeGreaterThan(j.time);
+    expect(j.lockedUntil[1]).toBeCloseTo(j.time + 0.25, 9);
+    expect(j.phase).toBe("playing");
+  });
+
+  it("lets a premature grab cost that hand its catch, and reports how early it was", () => {
+    const j = new Juggle(seeded(10));
+    j.press(1);
+    const ball = j.balls[0];
+    j.advance(0.3);
+    j.drain();
+    const early = ball.arrive - j.time;
+    j.press(0);
+    expect(j.drain()).toMatchObject([{ kind: "fumble", hand: 0, early }]);
+    j.advance(ball.arrive - j.time);
+    j.press(0);
+    expect(j.catches).toBe(0);
+    run(j, 1);
+    expect(j.phase).not.toBe("playing");
+    expect(j.miss).toMatchObject({ hand: 0, late: null });
+    expect(j.miss!.early).toBeCloseTo(early, 9);
+  });
+
+  it("reads how late the missed hand pressed after the drop", () => {
+    const j = new Juggle(seeded(11));
+    j.press(1);
+    const ball = j.balls[0];
+    while (j.phase === "playing") j.advance(DT);
+    j.advance(0.1);
+    j.press(1);
+    expect(j.miss!.late).toBeNull();
+    j.press(0);
+    expect(j.miss).toMatchObject({ hand: 0, early: null });
+    expect(j.miss!.late).toBeCloseTo(j.time - ball.arrive, 9);
+    j.press(0);
+    expect(j.miss!.late).toBeCloseTo(j.time - ball.arrive, 9);
+  });
+
+  it("gives blind alternating taps nothing, whatever the tempo", () => {
+    for (const gap of [0.06, 0.1, 0.15, 0.2, 0.3, 0.45]) {
+      for (const seed of [1, 2, 3]) {
+        const j = new Juggle(seeded(seed));
+        let hand: 0 | 1 = 1;
+        let next = 0;
+        while (j.phase === "ready" || j.phase === "playing") {
+          if (j.time >= next) {
+            j.press(hand);
+            hand = hand ? 0 : 1;
+            next += gap;
+          }
+          j.advance(DT);
+        }
+        expect(j.score, `gap ${gap} seed ${seed}`).toBe(0);
+      }
+    }
+  });
+
+  it("guides only the first catches, while a ball is about to land", () => {
+    const j = new Juggle(seeded(12));
+    expect(j.guiding()).toBe(false);
+    j.press(1);
+    expect(j.guiding()).toBe(false);
+    j.advance(j.balls[0].arrive - j.time - 0.3);
+    expect(j.guiding()).toBe(true);
+    playCatches(j, 2);
+    run(j, 0.5);
+    expect(j.balls.some((b) => b.arrive - j.time < 0.6)).toBe(true);
+    expect(j.guiding()).toBe(false);
   });
 
   it("ends the run when a ball falls past the hand, then settles every ball on the floor", () => {

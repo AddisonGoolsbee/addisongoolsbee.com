@@ -9,7 +9,7 @@ const desktop = { viewport: { width: 1440, height: 900 } };
 export default defineConfig({
   forbidOnly: !!process.env.CI,
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 6,
+  workers: process.env.CI ? 2 : 3,
   reporter: process.env.CI ? "github" : "list",
   timeout: 30_000,
   expect: { timeout: 7_000 },

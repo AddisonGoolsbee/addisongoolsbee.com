@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { languageColor, rgbOf } from "./colors";
-import { pictureUrl, type Projects } from "./data";
+import { pictureUrl, shown, type Projects } from "./data";
 import { angles, direction, hashString, HEAT_LAT, heatMap, lonOf, mulberry32, SEAM, type Layout } from "./layout";
 import type { Rig } from "./rig";
 import * as glsl from "./shaders";
@@ -249,9 +249,9 @@ export function createScene(canvas: HTMLCanvasElement, projects: Projects, timel
   const textures: THREE.Texture[] = [];
   const pictures = new Map(
     projects.repos
-      .filter((r) => r.images.length)
+      .filter(shown)
       .map((r) => {
-        const image = r.images[0];
+        const image = r.images.find((p) => p.kind !== "code")!;
         const region = layout.regions[r.index];
         const blob = layout.blobs.filter((b) => b.repo === r.index).sort((a, b) => b.weight - a.weight || b.size - a.size)[0];
         const lon = Math.min(region.lon1, Math.max(region.lon0, blob.lon));
