@@ -13,6 +13,15 @@ export interface RawRepo {
   lang: number[];
   subjects: string[];
   hashes: string[];
+  images?: Picture[];
+}
+
+export interface Picture {
+  file: string;
+  w: number;
+  h: number;
+  alt: string;
+  site?: boolean;
 }
 
 export interface RawData {
@@ -44,6 +53,7 @@ export interface Repo {
   first: number;
   last: number;
   files: number;
+  images: Picture[];
 }
 
 export interface Projects {
@@ -89,6 +99,7 @@ export function decode(raw: RawData): Projects {
       first: commits[0].time,
       last: commits[commits.length - 1].time,
       files: commits.reduce((n, c) => n + c.files, 0),
+      images: r.images ?? [],
     };
   });
   const commits = repos.flatMap((r) => r.commits).sort((a, b) => a.time - b.time);
@@ -96,6 +107,8 @@ export function decode(raw: RawData): Projects {
 }
 
 const yearOf = (t: number) => new Date(t * 1000).getUTCFullYear();
+
+const years = (repo: Repo) => [...new Set(repo.commits.map((c) => String(yearOf(c.time))))];
 
 export function yearsActive(repo: Repo) {
   const a = yearOf(repo.first);
@@ -118,16 +131,23 @@ export function formatDay(t: number) {
 export interface Highlight {
   label: string;
   commit: Commit;
+  quote: boolean;
 }
+
+export const quotable = (subject: string) =>
+  subject.length >= 12 &&
+  !/^(wip\b|merge\b|updates?\b|update\s+\S+$|fix(es|ed)?\b\S*$|finished|first commit|initial commit|init\b|minor\b|small\b|misc\b|cleanup$|test(ing)?$)/i.test(subject) &&
+  !/interrupted by session limit/i.test(subject);
 
 export function highlights(repo: Repo): Highlight[] {
   const { commits } = repo;
   const first = commits[0];
-  const last = commits[commits.length - 1];
-  const biggest = commits.reduce((a, b) => (b.files > a.files ? b : a));
-  const picks: Highlight[] = [{ label: "First", commit: first }];
-  if (biggest !== first && biggest !== last) picks.push({ label: "Biggest", commit: biggest });
-  if (last !== first) picks.push({ label: "Latest", commit: last });
+  const good = commits.filter((c) => quotable(c.subject));
+  const picks: Highlight[] = [{ label: "Started", commit: first, quote: quotable(first.subject) }];
+  const biggest = good.reduce<Commit | null>((a, b) => (!a || b.files > a.files ? b : a), null);
+  const latest = good[good.length - 1];
+  if (biggest && biggest !== first && biggest !== latest) picks.push({ label: "Biggest", commit: biggest, quote: true });
+  if (latest && latest !== first) picks.push({ label: "Latest", commit: latest, quote: true });
   return picks;
 }
 
@@ -149,10 +169,32 @@ export function countUpTo(sorted: number[], value: number) {
   return lo;
 }
 
+export const pictureUrl = (picture: Picture, size: "thumb" | "large") =>
+  `/project-media/${picture.file}${size === "thumb" ? "-t" : ""}.webp`;
+
 export const commitUrl = (repo: Repo, commit: Commit) => `${repo.url}/commit/${commit.hash}`;
 
 export function matches(repo: Repo, query: string) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [repo.name, repo.description, repo.language].some((s) => s.toLowerCase().includes(q));
+  return [repo.name, repo.description, repo.language, yearsActive(repo), ...years(repo)].some((s) => s.toLowerCase().includes(q));
 }
+
+export function substance(repo: Repo) {
+  return (
+    Math.log2(1 + repo.commits.length) +
+    0.5 * Math.log2(1 + repo.files) +
+    (repo.homepage ? 2 : 0) +
+    (repo.images.length ? 2 : 0) +
+    Math.min(repo.description.length, 120) / 30
+  );
+}
+
+export function featured(repos: Repo[], count: number, skip: string) {
+  return repos
+    .filter((r) => r.name !== skip)
+    .sort((a, b) => substance(b) - substance(a))
+    .slice(0, count);
+}
+
+export const listOrder = (repos: Repo[], query: string) => repos.filter((r) => matches(r, query)).sort((a, b) => b.last - a.last);
