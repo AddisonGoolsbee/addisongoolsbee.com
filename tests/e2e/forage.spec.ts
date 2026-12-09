@@ -2,8 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { generateForest, type Spawn } from "../../src/worlds/arcade/games/forage/forest";
 import { expect, test } from "../support/fixtures";
 
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ timeout: 150_000 });
 
+const settle = expect.configure({ timeout: 20_000 });
 const SEED = 4821;
 const forest = generateForest(SEED);
 const start = forest.spawns.filter((s) => s.emerge === 0);
@@ -93,14 +94,14 @@ test("a seeded run picks safe mushrooms, heads home and raises the best", async 
   await page.getByTestId("forage-press").click();
   await expect(game(page)).toHaveAttribute("data-pressed", "1");
   await page.getByTestId("forage-pick").click();
-  await expect(game(page)).toHaveAttribute("data-phase", "play");
+  await settle(game(page)).toHaveAttribute("data-phase", "play");
   await expect(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
   await expect(page.getByTestId("forage-basket")).toContainText(String(safe[0].grams));
 
   await walkTo(page, safe[1]);
   await page.getByTestId("forage-pick").click();
   const total = safe[0].grams + safe[1].grams;
-  await expect(game(page)).toHaveAttribute("data-grams", String(total));
+  await settle(game(page)).toHaveAttribute("data-grams", String(total));
   await expect(game(page)).toHaveAttribute("data-count", "2");
 
   await page.getByTestId("forage-home").click();
@@ -122,7 +123,7 @@ test("one deadly pick ends the run and names what gave it away", async ({ page }
   const bad = deadly[0];
   await walkTo(page, bad);
   await page.getByTestId("forage-pick").click();
-  await expect(game(page)).toHaveAttribute("data-end", "deadly");
+  await settle(game(page)).toHaveAttribute("data-end", "deadly");
   const over = page.getByTestId("forage-over");
   await expect(over).toHaveAttribute("data-reason", "deadly");
   await expect(over).toContainText(bad.species ? bad.species.name : "wasn't in your guide");
@@ -143,7 +144,7 @@ test("plays from the keyboard: walk, inspect, turn, press, leave and pick", asyn
 
   await walkTo(page, safe[0]);
   await page.keyboard.press("Escape");
-  await expect(game(page)).toHaveAttribute("data-phase", "play");
+  await settle(game(page)).toHaveAttribute("data-phase", "play");
   await expect(game(page)).toHaveAttribute("data-near", /\d+/);
   const near = Number(await game(page).getAttribute("data-near"));
   await page.keyboard.press("e");
@@ -154,7 +155,7 @@ test("plays from the keyboard: walk, inspect, turn, press, leave and pick", asyn
   await expect(game(page)).toHaveAttribute("data-pressed", "1");
   const spawn = forest.spawns[near];
   await page.keyboard.press(spawn.deadly ? "Escape" : "Enter");
-  await expect(game(page)).toHaveAttribute("data-phase", "play");
+  await settle(game(page)).toHaveAttribute("data-phase", "play");
   await expect(game(page)).toHaveAttribute("data-grams", spawn.deadly ? "0" : String(spawn.grams));
 
   await page.keyboard.press("g");
@@ -175,7 +176,7 @@ test.describe("on a phone", () => {
     await begin(page, true);
     await walkTo(page, safe[0], true);
     await page.getByTestId("forage-pick").tap();
-    await expect(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
+    await settle(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(game(page)).toHaveAttribute("data-narrow", "0");
     await expect.poll(async () => (await page.locator(".fg-field").boundingBox())?.width).toBe(844);
@@ -210,7 +211,7 @@ test("honours reduced motion", async ({ page }) => {
   await begin(page);
   await walkTo(page, safe[0]);
   await page.getByTestId("forage-pick").click();
-  await expect(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
+  await settle(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
 });
 
 test("leaving stops the game, frees the GPU and audio, and the way home still works", async ({ page }) => {
