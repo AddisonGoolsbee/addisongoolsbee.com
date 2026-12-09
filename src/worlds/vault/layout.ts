@@ -35,5 +35,5 @@ export const CRATES: { min: V3; max: V3 }[] = [
   { min: [-3.85, 1.1, 0.55], max: [-3.1, 1.85, 1.3] },
   { min: [-2.75, 0, 1.85], max: [-2.05, 0.7, 2.55] },
 ];
-export const SLAB = { x: -6.15, z0: -3.2, z1: 2.9, y1: 3.9 };
+export const SLAB = { x: -5.6, z0: -3.3, z1: 3.3, y1: 4.2 };
 export const PEDESTAL_R = 0.6;

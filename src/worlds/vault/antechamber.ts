@@ -16,7 +16,7 @@ const MOONLIGHT = color("#a9bbff");
 
 export const anteAmbient = { sky: color("#3a4670"), ground: color("#1a1a20") };
 
-export const lampWorld = lamps.map((l) => lampPosition(l, 0.55));
+export const lampWorld = lamps.map((l) => lampPosition(l, 0.55 + (l.inset ?? 0)));
 
 export const mushroomCaps = mushrooms.flatMap((cluster, ci) =>
   Array.from({ length: cluster.count }, (_, i) => {
@@ -294,7 +294,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
     ],
     30,
     ROCK,
-    { cx: 0, cz: 0, seed: 3, bump: 0.07, skip: (a, y) => Math.abs(a) < 24 && y < 4.7 },
+    { cx: 0, cz: 0, seed: 3, bump: 0.07, skip: (a, y) => (Math.abs(a) < 24 && y < 4.7) },
   );
 
   const shaftRings: [number, number][] = [];
@@ -333,7 +333,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
   b.ring([0, cy, 0], DOOR.r + 0.02, DOOR.frameR, FACE_Z - 0.6, FACE_Z + 0.22, 32, color("#6b7590"), color("#3d4459"));
   b.ring([0, cy, 0], DOOR.frameR - 0.1, DOOR.frameR + 0.05, FACE_Z + 0.22, FACE_Z + 0.26, 32, color("#c9a24a"));
 
-  b.box([SLAB.x - 0.45, 0, SLAB.z0], [SLAB.x, SLAB.y1, SLAB.z1], STONE, { jitter: 0.04 });
+  b.box([SLAB.x - 1.2, 0, SLAB.z0], [SLAB.x, SLAB.y1, SLAB.z1], STONE, { jitter: 0.04 });
   for (let y = 0.65; y < SLAB.y1; y += 0.65) b.box([SLAB.x - 0.02, y - 0.015, SLAB.z0], [SLAB.x + 0.005, y + 0.015, SLAB.z1], STONE.clone().multiplyScalar(0.8));
 
   b.cylinder([COLUMN.x, 0, COLUMN.z], COLUMN.r, COLUMN.r * 0.92, ANTE.ceiling, 9, STONE, { jitter: 0.05 });

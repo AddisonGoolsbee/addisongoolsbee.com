@@ -10,6 +10,7 @@ export interface MushroomCluster {
 export interface Lamp {
   angle: number;
   y: number;
+  inset?: number;
 }
 
 export const mushrooms: MushroomCluster[] = [
@@ -21,7 +22,7 @@ export const mushrooms: MushroomCluster[] = [
 export const lamps: Lamp[] = [
   { angle: -152, y: 3.05 },
   { angle: 152, y: 3.05 },
-  { angle: -98, y: 2.75 },
+  { angle: -98, y: 3.5, inset: 0.68 },
   { angle: 80, y: 2.75 },
   { angle: -38, y: 2.9 },
   { angle: 30, y: 2.9 },
@@ -33,11 +34,11 @@ export const lampPosition = (lamp: Lamp, inset = 0.42): V3 => {
   return [Math.sin(a) * r, lamp.y, -Math.cos(a) * r];
 };
 
-export const footprints = { x: 3.35, z: 1.25 };
+export const footprints = { x: 2.4, z: 1.1 };
 export const muralEye: V3 = [footprints.x, EYE, footprints.z];
 export const muralNumber = "23";
-export const muralAim: V3 = [-6.1, 1.55, -0.15];
-export const muralSpan = { height: 0.5, gap: 0.12 };
+export const muralAim: V3 = [-6.1, 1.25, -0.2];
+export const muralSpan = { height: 0.52, gap: 0.12 };
 
 export const clues = [
   { color: "turquoise", icon: "mushroom" },
@@ -173,6 +174,8 @@ export function castRay(o: V3, d: V3, surfaces: Surface[] = muralSurfaces): Hit 
   return best;
 }
 
+const STRIPS = 5;
+
 export interface Mural {
   positions: number[];
   normals: number[];
@@ -180,7 +183,7 @@ export interface Mural {
   samples: { glyph: [number, number]; point: V3 }[];
 }
 
-export function buildMural(text = muralNumber, eye = muralEye, aim = muralAim, width = 0.075, stepLen = 0.03): Mural {
+export function buildMural(text = muralNumber, eye = muralEye, aim = muralAim, width = 0.1, stepLen = 0.015): Mural {
   const { strokes, toRay } = glyphRays(text, eye, aim);
   const mural: Mural = { positions: [], normals: [], surfaces: new Set(), samples: [] };
   const project = (u: number, v: number) => {
@@ -201,25 +204,32 @@ export function buildMural(text = muralNumber, eye = muralEye, aim = muralAim, w
       const [ax, ay] = pts[i];
       const [bx, by] = pts[i + 1];
       const len = Math.hypot(bx - ax, by - ay) || 1;
-      const nx = (-(by - ay) / len) * (width / 2);
-      const ny = ((bx - ax) / len) * (width / 2);
+      const px = -(by - ay) / len;
+      const py = (bx - ax) / len;
       const ex = ((bx - ax) / len) * (width / 4);
       const ey = ((by - ay) / len) * (width / 4);
-      const corners = [
-        project(ax - nx - ex, ay - ny - ey),
-        project(bx - nx + ex, by - ny + ey),
-        project(bx + nx + ex, by + ny + ey),
-        project(ax + nx - ex, ay + ny - ey),
-      ];
-      if (corners.some((c) => !c)) continue;
-      const cs = corners as { p: V3; hit: Hit }[];
-      if (cs.some((c) => c.hit.surface !== cs[0].hit.surface)) continue;
-      const normal = cs[0].hit.normal;
-      for (const k of [0, 1, 2, 0, 2, 3]) {
-        mural.positions.push(...cs[k].p);
-        mural.normals.push(...normal);
+      let kept = false;
+      for (let j = 0; j < STRIPS; j++) {
+        const o0 = width * (j / STRIPS - 0.5);
+        const o1 = width * ((j + 1) / STRIPS - 0.5);
+        const corners = [
+          project(ax + px * o0 - ex, ay + py * o0 - ey),
+          project(bx + px * o0 + ex, by + py * o0 + ey),
+          project(bx + px * o1 + ex, by + py * o1 + ey),
+          project(ax + px * o1 - ex, ay + py * o1 - ey),
+        ];
+        if (corners.some((c) => !c)) continue;
+        const cs = corners as { p: V3; hit: Hit }[];
+        if (cs.some((c) => c.hit.surface !== cs[0].hit.surface)) continue;
+        const normal = cs[0].hit.normal;
+        for (const k of [0, 1, 2, 0, 2, 3]) {
+          mural.positions.push(...cs[k].p);
+          mural.normals.push(...normal);
+        }
+        mural.surfaces.add(cs[0].hit.surface);
+        kept = true;
       }
-      mural.surfaces.add(cs[0].hit.surface);
+      if (!kept) continue;
       const center = project(ax, ay);
       if (center) mural.samples.push({ glyph: [ax, ay], point: center.p });
     }
