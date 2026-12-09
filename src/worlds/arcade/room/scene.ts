@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { ArcadeShowcase } from "../types";
 import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
 import { buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
 import { createRoomSound } from "./sfx";
@@ -15,6 +16,7 @@ export interface RoomOptions {
   calm: boolean;
   intro: boolean;
   scores: Record<string, number | null>;
+  showcases: Record<string, ArcadeShowcase | undefined>;
   onFocus(i: number): void;
   onActivate(i: number): void;
   onHover(i: number, x: number, y: number): void;
@@ -78,6 +80,7 @@ export function createRoom(o: RoomOptions) {
     let pool: THREE.Mesh;
     if (station.kind === "game") {
       const cab = buildCabinet(station.game.meta, kit);
+      cab.setShowcase(o.showcases[station.game.meta.id]);
       cabinets.set(i, cab);
       node.add(cab.group);
       pool = cab.pool;
@@ -499,6 +502,12 @@ export function createRoom(o: RoomOptions) {
         renderer.render(scene, camera);
       }
       run();
+    },
+    setShowcase(id: string, showcase: ArcadeShowcase | undefined) {
+      for (const [i, cab] of cabinets) {
+        const station = o.stations[i];
+        if (station.kind === "game" && station.game.meta.id === id) cab.setShowcase(showcase);
+      }
     },
     setScore(id: string, best: number) {
       scores[id] = best;

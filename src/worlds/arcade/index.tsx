@@ -4,7 +4,7 @@ import { catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
 import { formatRecord, readBest, recordBest, storedBest } from "./scores";
-import type { ArcadeHost, ArcadeMeta, ArcadeMount } from "./types";
+import type { ArcadeHost, ArcadeMeta, ArcadeMount, ArcadeShowcase } from "./types";
 
 const games = catalog(
   import.meta.glob<ArcadeMeta>("./games/*/meta.ts", { eager: true, import: "default" }),
@@ -64,6 +64,15 @@ const Arcade: Component = () => {
   const [bests, setBests] = createSignal<Record<string, number | null>>(
     Object.fromEntries(games.map((g) => [g.meta.id, storedBest(localStorage, g.meta.id)])),
   );
+  const readShowcases = () => Object.fromEntries(games.map((g) => [g.meta.id, g.meta.showcase?.(localStorage)]));
+  const [showcases, setShowcases] = createSignal<Record<string, ArcadeShowcase | undefined>>(readShowcases());
+  const refreshShowcase = (id: string) => {
+    const game = games.find((g) => g.meta.id === id)!;
+    if (!game.meta.showcase) return;
+    const showcase = game.meta.showcase(localStorage);
+    setShowcases((all) => ({ ...all, [id]: showcase }));
+    room?.setShowcase(id, showcase);
+  };
   const [roomReady, setRoomReady] = createSignal(false);
   const [hover, setHover] = createSignal<{ i: number; x: number; y: number } | null>(null);
   let canvas!: HTMLCanvasElement;
@@ -104,6 +113,7 @@ const Arcade: Component = () => {
         calm,
         intro: saved === null,
         scores: bests(),
+        showcases: showcases(),
         onFocus: setFocus,
         onActivate: activate,
         onHover: (i, x, y) => setHover(i < 0 ? null : { i, x, y }),
@@ -122,6 +132,7 @@ const Arcade: Component = () => {
         room?.inside(i);
         room?.setPaused(true);
       } else if (previous) {
+        for (const g of games) refreshShowcase(g.meta.id);
         setMode("room");
         room?.setPaused(false);
         room?.leave();
@@ -143,6 +154,7 @@ const Arcade: Component = () => {
         setBest(score);
         setBests((all) => ({ ...all, [id]: score }));
         room?.setScore(id, score);
+        refreshShowcase(id);
       },
       exit,
     };
@@ -234,6 +246,7 @@ const Arcade: Component = () => {
     const line = meta ? meta.tagline : s.kind === "door" ? "Step through to addisongoolsbee.com" : null;
     const color = stopColor(s);
     const record = () => (meta ? bests()[meta.id] : null);
+    const showcase = () => (meta ? showcases()[meta.id] : undefined);
     return (
       <div
         ref={pop(calm)}
@@ -250,6 +263,16 @@ const Arcade: Component = () => {
                 <span class="ml-2 whitespace-nowrap font-bold text-starlight/60">· best {formatRecord(record()!, meta!.unit)}</span>
               </Show>
             </p>
+          </Show>
+          <Show when={showcase()}>
+            {(sc) => (
+              <p data-testid="arcade-showcase" class="mt-1 max-w-md font-sans text-sm leading-snug text-starlight/70 [@media(max-height:640px)]:line-clamp-1">
+                <span class="font-display font-bold" style={{ color }}>
+                  {sc().title}
+                </span>
+                <span class="ml-1.5">{sc().caption}</span>
+              </p>
+            )}
           </Show>
           <Show when={s.kind === "board"}>
             <Scores />
@@ -366,8 +389,8 @@ const Arcade: Component = () => {
                       aria-label={stopTitle(station)}
                       aria-current={selected() ? "true" : undefined}
                       tabIndex={selected() ? 0 : -1}
-                      class="pointer-events-auto flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border-2 text-sm font-bold transition-[transform,width,background-color] duration-300 ease-spring sm:h-11 sm:px-4 sm:text-base"
-                      classList={{ "w-12 sm:w-auto": selected(), "w-9 sm:w-auto": !selected() }}
+                      class="pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full border-2 text-sm font-bold transition-[transform,background-color] duration-300 ease-spring sm:h-11 sm:w-auto sm:px-4 sm:text-base"
+                      classList={{ "scale-110": selected() }}
                       style={{
                         "border-color": selected() ? color : "rgba(232,237,255,0.15)",
                         background: selected() ? `${color}40` : "rgba(5,7,15,0.6)",

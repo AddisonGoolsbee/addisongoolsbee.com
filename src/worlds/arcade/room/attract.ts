@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { ArcadeMeta } from "../types";
+import type { ArcadeMeta, ArcadeShowcase } from "../types";
 import { FONT } from "./textures";
 
 export type ScreenMode = "idle" | "focus" | "enter";
@@ -138,6 +138,19 @@ export function createAttract(meta: ArcadeMeta) {
   const pattern = PATTERNS[seed % PATTERNS.length];
   const offset = (seed % 1000) / 100;
   const texture = new THREE.CanvasTexture(canvas);
+  let show: { title: string; image: HTMLImageElement | null } | null = null;
+
+  const drawShowcase = (s: { title: string; image: HTMLImageElement | null }) => {
+    const top = 26;
+    const bottom = H - 50;
+    if (s.image) {
+      const k = Math.min((W - 24) / s.image.naturalWidth, (bottom - top) / s.image.naturalHeight);
+      const w = s.image.naturalWidth * k;
+      const h = s.image.naturalHeight * k;
+      c.drawImage(s.image, (W - w) / 2, top + (bottom - top - h) / 2, w, h);
+    }
+    center(s.title, s.image ? 17 : 26, s.image ? H - 36 : H * 0.45, meta.accent);
+  };
   texture.colorSpace = THREE.SRGBColorSpace;
 
   const center = (text: string, size: number, y: number, color: string) => {
@@ -150,6 +163,20 @@ export function createAttract(meta: ArcadeMeta) {
 
   return {
     texture,
+    setShowcase(s: ArcadeShowcase | undefined) {
+      if (!s) {
+        show = null;
+        return;
+      }
+      const next: { title: string; image: HTMLImageElement | null } = { title: s.title, image: null };
+      show = next;
+      if (!s.image) return;
+      const img = new Image();
+      img.onload = () => {
+        if (show === next) next.image = img;
+      };
+      img.src = s.image;
+    },
     draw(time: number, mode: ScreenMode, best: number | null, enter: number) {
       const t = time + offset;
       c.setTransform(RES, 0, 0, RES, 0, 0);
@@ -167,7 +194,8 @@ export function createAttract(meta: ArcadeMeta) {
         center("GET READY", 22, H * 0.66, enter > 0.5 ? "#04060d" : meta.accent);
       } else {
         const card = t % 9 > 6.2;
-        if (card) {
+        if (show && mode === "focus") drawShowcase(show);
+        else if (card) {
           center(meta.title.toUpperCase(), 40, H * 0.4, meta.accent);
           c.globalAlpha = 0.85;
           center(meta.tagline, 15, H * 0.6, "#e8edff");
