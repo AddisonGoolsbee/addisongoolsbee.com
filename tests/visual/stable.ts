@@ -40,11 +40,11 @@ export async function settle(page: Page, ready: () => Promise<void>) {
       animation.commitStyles();
       animation.cancel();
     }
+    // Particle loops in the frozen versions react to load-time resize events, so their canvases are hidden.
     document.querySelectorAll("canvas").forEach((canvas) => (canvas.style.visibility = "hidden"));
   });
 }
 
-// The particle canvases are hidden: each frozen version's particle loop reacts to load-time resize events.
 // Layers composited during the entrance animations keep tiles rastered mid-animation.
 // Enabling the LayerTree domain and drawing real frames makes Chrome commit and re-raster them.
 export async function expectScreenshot(page: Page, name: string) {
