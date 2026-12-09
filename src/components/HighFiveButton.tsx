@@ -1,6 +1,6 @@
 import { createSignal, Match, onMount, Switch } from "solid-js";
 import confetti from "canvas-confetti";
-import { flingPortrait } from "../features/portrait/bus";
+import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 
 interface HighFiveButtonProps {
@@ -53,7 +53,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           origin: { x, y },
           zIndex: 500000,
         });
-        flingPortrait(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        highFivePortrait(rect.left + rect.width / 2, rect.top + rect.height / 2);
       }
 
       setCount(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));

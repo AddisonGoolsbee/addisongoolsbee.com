@@ -1,36 +1,55 @@
-import { createEffect, createSignal, on, onCleanup, onMount, type Component } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, untrack, type Component } from "solid-js";
 import { isBlurry, profileSrc } from "../../utils/state";
-import { connectPortrait } from "./bus";
+import { connectPortrait, portraitBurst, portraitPrepared } from "./bus";
 import { createPortraitController, type PortraitMode } from "./controller";
 
-const [portraitMode, setPortraitMode] = createSignal<PortraitMode>("loading");
+const [portraitMode, setPortraitMode] = createSignal<PortraitMode>("plain");
 
-export const portraitHidesImage = () => portraitMode() !== "plain";
+export const portraitHidesImage = () => portraitMode() === "particles";
 
 const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
   let canvas!: HTMLCanvasElement;
   const [moving, setMoving] = createSignal(false);
   const [pieces, setPieces] = createSignal(0);
 
-  onMount(() => {
-    const controller = createPortraitController({
-      canvas,
-      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      phone: window.innerWidth < 640,
-      onMode: (mode, count) => {
-        setPortraitMode(mode);
-        setPieces(count);
-      },
-      onMotion: setMoving,
-    });
-    const disconnect = connectPortrait(controller);
-    controller.start(profileSrc());
+  createEffect(() => {
+    if (!portraitPrepared()) return;
+    const controller = untrack(() =>
+      createPortraitController({
+        canvas,
+        reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        phone: window.innerWidth < 640,
+        onMode: (mode, count) => {
+          setPortraitMode(mode);
+          setPieces(count);
+        },
+        onMotion: setMoving,
+      }),
+    );
+    let disconnect: (() => void) | undefined;
+    if (untrack(portraitBurst)) {
+      disconnect = connectPortrait(controller);
+      controller.start(untrack(profileSrc));
+    } else {
+      controller.prepare(untrack(profileSrc));
+      createEffect(
+        on(
+          portraitBurst,
+          (at) => {
+            if (!at || disconnect) return;
+            disconnect = connectPortrait(controller);
+            void controller.reveal(at.x, at.y);
+          },
+          { defer: true },
+        ),
+      );
+    }
     createEffect(on(profileSrc, (src) => controller.sync(src), { defer: true }));
     createEffect(() => controller.attachImage(props.image));
     onCleanup(() => {
-      disconnect();
+      disconnect?.();
       controller.destroy();
-      setPortraitMode("loading");
+      setPortraitMode("plain");
     });
   });
 
