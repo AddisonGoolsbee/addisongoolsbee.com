@@ -3,6 +3,7 @@ import { render } from "solid-js/web";
 import { Router } from "@solidjs/router";
 
 import App from "./App";
+import Pocket from "./pocket/Pocket";
 
 const root = document.getElementById("root");
 
@@ -14,7 +15,14 @@ if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
 
 render(
   () => (
-    <Router>
+    <Router
+      root={(props) => (
+        <>
+          {props.children}
+          <Pocket />
+        </>
+      )}
+    >
       <App />
     </Router>
   ),
