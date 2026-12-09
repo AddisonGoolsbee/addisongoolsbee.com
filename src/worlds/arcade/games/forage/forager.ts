@@ -23,7 +23,7 @@ import { CAP_HEX, type Traits } from "./traits";
 
 export class Forager {
   readonly group = new Group();
-  readonly light = new PointLight("#ffb05a", 0, 12, 1);
+  readonly light = new PointLight("#ffb05a", 0, 12, 1.6);
   private body = new Group();
   private legs: Mesh[] = [];
   private lantern = new Group();

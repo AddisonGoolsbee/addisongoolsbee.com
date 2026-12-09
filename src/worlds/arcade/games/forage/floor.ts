@@ -305,7 +305,7 @@ export function buildFloor(forest: Forest): Floor {
       new Vector3(t.r, t.height, t.r),
     );
     trunks.setMatrixAt(i, m4);
-    trunks.setColorAt(i, color.set("#4a3424").lerp(new Color("#6b5240"), t.tone).multiplyScalar(0.9));
+    trunks.setColorAt(i, color.set("#3b2a1f").lerp(new Color("#5a4636"), t.tone).multiplyScalar(0.85));
   });
   group.add(trunks);
 

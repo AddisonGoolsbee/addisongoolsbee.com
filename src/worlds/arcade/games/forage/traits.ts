@@ -48,9 +48,9 @@ export const CAP_HEX: Record<Traits["color"], string> = {
 };
 
 export const BRUISE_HEX: Record<Traits["bruise"], string> = {
-  none: "#8a7a66",
-  blue: "#1f3fa8",
-  red: "#9c1420",
+  none: "#fff6e4",
+  blue: "#1c3ed6",
+  red: "#5c0612",
 };
 
 export function distance(a: Traits, b: Traits) {

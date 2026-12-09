@@ -55,6 +55,7 @@ export interface Spawn {
 
 export interface Forest {
   seed: number;
+  jug: { x: number; z: number; yaw: number };
   guide: Guide;
   trees: Tree[];
   logs: Log[];
@@ -252,5 +253,16 @@ export function generateForest(seed: number): Forest {
     }
   }
 
-  return { seed, guide, trees: layout.trees, logs: layout.logs, stumps: layout.stumps, rocks: layout.rocks, spawns: layout.spawns };
+  let jug = { x: 0, z: 12, yaw: 0 };
+  for (let i = 0; i < 200; i++) {
+    const a = rng() * Math.PI * 2;
+    const d = range(rng, 9, 22);
+    const [x, z] = [Math.cos(a) * d, Math.sin(a) * d];
+    if (!layout.blocked(x, z, 1) && !layout.crowded(x, z, 1.5)) {
+      jug = { x, z, yaw: rng() * Math.PI * 2 };
+      break;
+    }
+  }
+
+  return { seed, jug, guide, trees: layout.trees, logs: layout.logs, stumps: layout.stumps, rocks: layout.rocks, spawns: layout.spawns };
 }

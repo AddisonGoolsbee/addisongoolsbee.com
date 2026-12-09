@@ -11,7 +11,7 @@ import { hash2 } from "./rng";
 import { Run } from "./run";
 import { css } from "./style";
 import type { Traits } from "./traits";
-import { createUi, type Actions } from "./ui";
+import { createUi, type Actions, type Phase } from "./ui";
 
 const MOVE: Record<string, [number, number]> = {
   w: [0, -1],
@@ -71,6 +71,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   let lanternToast = false;
   let lateToast = false;
   let freshToast = false;
+  let jugToast = false;
   let closing = 0;
   let time = 0;
   let last = performance.now();
@@ -94,7 +95,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     }
   };
 
-  function newRun(seed: number) {
+  function newRun(seed: number, phase: Phase) {
     field?.dispose();
     run = new Run(seed);
     field = new Field(run, reduced, onEmerge);
@@ -102,10 +103,11 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     presses.clear();
     pending = null;
     steer.goal = null;
-    lanternToast = lateToast = freshToast = false;
+    lanternToast = lateToast = freshToast = jugToast = false;
     closing = 0;
     thumbQueue = run.guide.species.map((s, i) => ({ id: s.id, traits: s.traits, px: s.deadly ? 96 : 208, variant: Math.floor(hash2(seed, i, 5) * 1e9) }));
     setUi({
+      phase,
       seed,
       guide: run.guide,
       thumbs: {},
@@ -209,8 +211,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       });
     },
     again(same) {
-      newRun(same ? ui.seed : randomSeed());
-      setUi("phase", "guide");
+      newRun(same ? ui.seed : randomSeed(), "guide");
       sound.open();
     },
     exit() {
@@ -392,6 +393,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     d.end = run.end?.reason ?? "";
     d.thumbs = String(Object.keys(ui.thumbs).length);
     d.underside = ui.underside ? "1" : "0";
+    d.player = `${field.player.x.toFixed(2)},${field.player.z.toFixed(2)}`;
     d.pressed = ui.pressed ? "1" : "0";
     spotsClock -= dt;
     if (spotsClock <= 0) {
@@ -424,6 +426,10 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
         const s = field.shrooms.get(pending)!;
         if (!field.available(s)) pending = null;
         else if (Math.hypot(s.spawn.x - field.player.x, s.spawn.z - field.player.z) < 1.3) openInspect(s);
+      }
+      if (!jugToast && Math.hypot(run.forest.jug.x - field.player.x, run.forest.jug.z - field.player.z) < 1.8) {
+        jugToast = true;
+        toast("A five gallon water jug, alone in the woods. Somebody's art installation.");
       }
       stepClock += dt * field.speed;
       if (stepClock > 1.45) {
@@ -511,7 +517,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   document.addEventListener("visibilitychange", onVisibility);
 
   resize();
-  newRun(initialSeed());
+  newRun(initialSeed(), "title");
   const disposeHud = render(() => createComponent(Hud, { ui, act: actions }), container);
   container.dataset.paused = "0";
   if (!document.hidden) raf = requestAnimationFrame(frame);

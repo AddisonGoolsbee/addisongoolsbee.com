@@ -28,7 +28,8 @@ export const css = `
 .fg-tool { display: flex; align-items: center; gap: 7px; height: 44px; min-width: 44px; justify-content: center; padding: 0 14px; border-radius: 999px; border: 0; background: rgba(10,14,31,.66); color: #e8edff; font-weight: 500; font-size: 15px; cursor: pointer; box-shadow: 0 8px 22px -10px rgba(0,0,0,.8); transition: transform .35s ${spring}, background .2s; }
 .fg-tool:hover { background: rgba(48,63,111,.85); transform: translateY(-2px) scale(1.05); }
 .fg-tool:active { transform: scale(.92); }
-.fg-tool .fg-key { background: rgba(232,237,255,.12); border-bottom-color: rgba(232,237,255,.22); }
+.fg-tool .fg-key, .fg-prompt .fg-key { background: rgba(232,237,255,.12); border-bottom-color: rgba(232,237,255,.22); }
+.fg-prompt .fg-key { margin-right: 6px; }
 
 .fg-prompt, .fg-toast { position: absolute; left: 50%; transform: translateX(-50%); padding: 11px 20px; border-radius: 999px; font: 500 16px Fredoka, sans-serif; white-space: nowrap; pointer-events: none; animation: fg-pop .55s ${spring} both; z-index: 2; }
 .fg-prompt { bottom: 28px; background: rgba(10,14,31,.74); color: #fffdf6; box-shadow: 0 10px 26px -12px rgba(0,0,0,.9); }

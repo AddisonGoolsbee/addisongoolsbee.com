@@ -145,17 +145,18 @@ function TopBar(props: { ui: UiState; act: Actions }) {
 }
 
 function Prompt(props: { ui: UiState }) {
-  const text = () => {
+  const kind = () => {
     if (props.ui.phase !== "play" || props.ui.guideOpen || props.ui.confirmHome) return "";
-    if (props.ui.near) return props.ui.touch ? "Tap the mushroom to look closer" : "E  Look closer";
-    if (!props.ui.moved) return props.ui.touch ? "Tap to walk, hold to steer" : "WASD or click to walk. Click a mushroom to look closer";
-    return "";
+    if (props.ui.near) return "near";
+    return props.ui.moved ? "" : "move";
   };
   return (
-    <Show when={text()} keyed>
-      {(t) => (
+    <Show when={kind()} keyed>
+      {(k) => (
         <div class="fg-prompt" data-testid="forage-prompt">
-          {t}
+          <Show when={k === "near"} fallback={props.ui.touch ? "Tap to walk, hold to steer" : <><Keycap>WASD</Keycap> or click to walk</>}>
+            {props.ui.touch ? "Tap the mushroom to look closer" : <><Keycap>E</Keycap> Look closer</>}
+          </Show>
         </div>
       )}
     </Show>

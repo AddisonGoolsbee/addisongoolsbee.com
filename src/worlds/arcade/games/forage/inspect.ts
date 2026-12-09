@@ -54,6 +54,8 @@ export class Inspector {
   readonly pitch: Spring;
   private scale: Spring;
   private lift = 0;
+  private zoom: Spring;
+  private distance = 1;
   private outro: { t: number; pick: boolean; done: () => void } | null = null;
   private idle = 0;
   private dpr = 1;
@@ -88,6 +90,7 @@ export class Inspector {
     this.pitch = Spring.make(TOP, reduced, 90, 11);
     this.scale = Spring.make(1, reduced, 200, 13);
     this.baseScale = Spring.make(1, reduced, 160, 10);
+    this.zoom = Spring.make(1, reduced, 70, 11);
   }
 
   setSize(width: number, height: number, dpr: number) {
@@ -110,11 +113,16 @@ export class Inspector {
     this.pivot.add(mesh, this.base);
     this.mesh = mesh;
     const reach = Math.max(this.model.height * 0.62, this.model.radius * 1.75);
-    const dist = reach / Math.sin((this.camera.fov * Math.PI) / 360);
-    this.camera.position.set(0, dist * 0.2, dist);
-    this.camera.lookAt(0, 0, 0);
+    this.distance = reach / Math.sin((this.camera.fov * Math.PI) / 360);
+    this.place(1);
     this.shadow.position.y = -centre - 0.02;
     this.shadow.scale.setScalar(this.model.radius * 5);
+  }
+
+  private place(zoom: number) {
+    const d = this.distance * zoom;
+    this.camera.position.set(0, d * 0.2, d);
+    this.camera.lookAt(0, 0, 0);
   }
 
   show(spawn: Spawn, presses: Press[]) {
@@ -125,6 +133,7 @@ export class Inspector {
     this.pitch.x = this.pitch.target = TOP;
     this.pitch.v = 0;
     this.baseScale.x = this.baseScale.target = 1;
+    this.zoom.x = this.zoom.target = 1;
     this.baseScale.v = 0;
     this.scale.x = this.reduced ? 1 : 0.6;
     this.scale.target = 1;
@@ -197,8 +206,8 @@ export class Inspector {
     for (const press of this.presses) {
       const grow = Math.min(1, press.age / 0.9);
       const ease = 1 - Math.pow(1 - grow, 3);
-      const radius = bruise === "none" ? R * 0.14 : R * (0.1 + 0.26 * ease);
-      const strength = bruise === "none" ? 0.45 * Math.max(0, 1 - press.age / 1.4) : 0.92 * ease;
+      const radius = bruise === "none" ? R * 0.16 : R * (0.12 + 0.3 * ease);
+      const strength = bruise === "none" ? 0.4 * Math.max(0, 1 - press.age / 1.2) : 0.95 * ease;
       if (strength <= 0) continue;
       for (let i = 0; i < pos.count; i++) {
         const part = this.model.parts[i];
@@ -207,16 +216,9 @@ export class Inspector {
         if (d > radius) continue;
         const w = strength * (1 - (d / radius) ** 2);
         const j = i * 3;
-        if (bruise === "none") {
-          const k = 1 - 0.45 * w;
-          arr[j] *= k;
-          arr[j + 1] *= k;
-          arr[j + 2] *= k;
-        } else {
-          arr[j] += (tint.r - arr[j]) * w;
-          arr[j + 1] += (tint.g - arr[j + 1]) * w;
-          arr[j + 2] += (tint.b - arr[j + 2]) * w;
-        }
+        arr[j] += (tint.r - arr[j]) * w;
+        arr[j + 1] += (tint.g - arr[j + 1]) * w;
+        arr[j + 2] += (tint.b - arr[j + 2]) * w;
       }
     }
     color.needsUpdate = true;
@@ -251,6 +253,8 @@ export class Inspector {
     this.baseScale.target = this.pitch.x < -0.55 ? 0 : 1;
     const b = Math.max(0.001, this.baseScale.step(dt));
     this.base?.scale.setScalar(b);
+    this.zoom.target = this.pitch.x < -0.55 ? 0.78 : 1;
+    this.place(this.zoom.step(dt));
     if (this.base) this.base.visible = b > 0.01;
     this.pivot.position.y = this.lift * this.model.radius * 2;
     (this.shadow.material as MeshBasicMaterial).opacity = Math.min(1, s, b + 0.35);
@@ -259,6 +263,7 @@ export class Inspector {
 
   thumbnail(traits: Traits, variant: number, px: number) {
     this.load(traits, variant, 1);
+    this.place(1);
     this.pivot.rotation.set(0.38, -0.55, 0);
     this.pivot.scale.setScalar(1);
     this.pivot.position.y = 0;

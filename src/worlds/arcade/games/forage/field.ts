@@ -20,6 +20,7 @@ import { Atmosphere } from "./atmosphere";
 import { buildFloor, heightAt, type Floor } from "./floor";
 import { PLAY_RADIUS, segmentDistance, type Spawn } from "./forest";
 import { Forager } from "./forager";
+import { Jug } from "./jug";
 import { buildMushroom, type MushroomModel } from "./mushroom";
 import { lanternLit, lightRadius, sunlight } from "./ramp";
 import type { Run } from "./run";
@@ -37,6 +38,8 @@ export interface Shroom {
   squash: Spring;
   shown: boolean;
   leaving: number;
+  brushed: boolean;
+  delay: number;
 }
 
 export interface Steer {
@@ -59,6 +62,7 @@ export class Field {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(40, 1, 0.1, 140);
   readonly forager = new Forager();
+  readonly jug: Jug;
   readonly height: (x: number, z: number) => number;
   readonly shrooms = new Map<number, Shroom>();
   readonly player = { x: 0, z: 1.2, vx: 0, vz: 0, facing: 0 };
@@ -72,6 +76,7 @@ export class Field {
   private ringMaterial = new MeshBasicMaterial({ color: "#ffcf3f", transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending });
   private focus = new Vector3();
   private zoom: Spring;
+  private lift: Spring;
   private cutaway = { cam: { value: new Vector3() }, player: { value: new Vector3() } };
   private aspect = 1;
   target: Shroom | null = null;
@@ -86,7 +91,8 @@ export class Field {
     this.height = heightAt(forest.seed);
     this.floor = buildFloor(forest);
     this.atmosphere = new Atmosphere(forest, reduced);
-    this.scene.add(this.floor.group, this.atmosphere.group, this.forager.group, this.hemi, this.sun, this.sun.target);
+    this.jug = new Jug(forest, this.height(forest.jug.x, forest.jug.z), reduced);
+    this.scene.add(this.floor.group, this.atmosphere.group, this.forager.group, this.jug.group, this.hemi, this.sun, this.sun.target);
     this.scene.fog = this.fog;
     this.scene.background = new Color();
     this.ring = new Mesh(new RingGeometry(0.46, 0.56, 40), this.ringMaterial);
@@ -94,6 +100,7 @@ export class Field {
     this.ring.visible = false;
     this.scene.add(this.ring);
     this.zoom = Spring.make(1, reduced, 60, 12);
+    this.lift = Spring.make(0, reduced, 220, 14);
     this.installCutaway();
     for (const spawn of forest.spawns) {
       const model = buildMushroom(spawn.traits, spawn.variant, spawn.size, "field", spawn.traits.substrate !== "wood");
@@ -103,7 +110,7 @@ export class Field {
       mesh.visible = false;
       mesh.scale.setScalar(0.001);
       this.scene.add(mesh);
-      this.shrooms.set(spawn.id, { spawn, mesh, model, grow: Spring.make(0, reduced, 120, 9), squash: Spring.make(1, reduced, 260, 9), shown: false, leaving: 0 });
+      this.shrooms.set(spawn.id, { spawn, mesh, model, grow: Spring.make(0, reduced, 120, 9), squash: Spring.make(1, reduced, 260, 9), shown: false, leaving: 0, brushed: false, delay: spawn.emerge === 0 && !reduced ? 0.35 + 0.08 * Math.hypot(spawn.x - this.player.x, spawn.z - this.player.z) : 0 });
     }
     this.focus.set(this.player.x, 0, this.player.z);
     this.update(0, 0, false, 1);
@@ -165,12 +172,16 @@ export class Field {
       }
     }
     const rate = 1 - Math.exp(-dt * 11);
-    p.vx += (dx * SPEED - p.vx) * rate;
-    p.vz += (dz * SPEED - p.vz) * rate;
+    const pace = SPEED * (this.lift.target > 0.3 ? 0.7 : 1);
+    p.vx += (dx * pace - p.vx) * rate;
+    p.vz += (dz * pace - p.vz) * rate;
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     this.collide();
     this.speed = Math.hypot(p.vx, p.vz);
+    this.lift.target = this.climbHeight();
+    this.lift.step(dt);
+    this.brush();
     if (this.speed > 0.3) {
       const want = Math.atan2(p.vx, p.vz);
       let delta = want - p.facing;
@@ -193,28 +204,51 @@ export class Field {
       const dx = p.x - cx;
       const dz = p.z - cz;
       const d = Math.hypot(dx, dz);
-      if (d < r && d > 1e-5) {
-        p.x = cx + (dx / d) * r;
-        p.z = cz + (dz / d) * r;
+      if (d >= r || d < 1e-5) return;
+      const nx = dx / d;
+      const nz = dz / d;
+      p.x = cx + nx * r;
+      p.z = cz + nz * r;
+      const into = p.vx * nx + p.vz * nz;
+      if (into < 0) {
+        const side = p.vx * -nz + p.vz * nx >= 0 ? 1 : -1;
+        p.vx -= into * nx - side * nz * into * 0.8;
+        p.vz -= into * nz + side * nx * into * 0.8;
       }
     };
     for (const t of forest.trees) push(t.x, t.z, t.r + 0.32);
     for (const r of forest.rocks) push(r.x, r.z, r.r + 0.3);
     for (const s of forest.stumps) push(s.x, s.z, s.r + 0.3);
-    for (const log of forest.logs) {
-      const d = segmentDistance(log, p.x, p.z);
-      if (d < log.r + 0.3) {
-        const dx = Math.cos(log.angle);
-        const dz = Math.sin(log.angle);
-        const along = Math.max(-log.length / 2, Math.min(log.length / 2, (p.x - log.x) * dx + (p.z - log.z) * dz));
-        push(log.x + dx * along, log.z + dz * along, log.r + 0.3);
-      }
-    }
-    for (const s of this.shrooms.values()) if (this.available(s) && s.spawn.y === 0) push(s.spawn.x, s.spawn.z, 0.22 * s.spawn.size + 0.18);
+    if (Math.hypot(p.x - forest.jug.x, p.z - forest.jug.z) < 0.68 && this.speed > 0.5) this.jug.bump(this.reduced ? 0 : 2.5);
+    push(forest.jug.x, forest.jug.z, 0.66);
     const d = Math.hypot(p.x, p.z);
     if (d > PLAY_RADIUS) {
       p.x *= PLAY_RADIUS / d;
       p.z *= PLAY_RADIUS / d;
+    }
+  }
+
+  private climbHeight() {
+    const p = this.player;
+    let top = 0;
+    for (const log of this.run.forest.logs) {
+      const d = segmentDistance(log, p.x, p.z);
+      const reach = log.r + 0.25;
+      if (d >= reach) continue;
+      const k = Math.min(d, log.r * 0.999);
+      const surface = log.r + Math.sqrt(log.r * log.r - k * k);
+      top = Math.max(top, surface * Math.min(1, (reach - d) / 0.35));
+    }
+    return top;
+  }
+
+  private brush() {
+    const p = this.player;
+    for (const s of this.shrooms.values()) {
+      if (!this.available(s)) continue;
+      const near = Math.hypot(s.spawn.x - p.x, s.spawn.z - p.z) < 0.45 + s.model.radius;
+      if (near && !s.brushed && this.speed > 1) this.poke(s);
+      s.brushed = near;
     }
   }
 
@@ -302,11 +336,13 @@ export class Field {
 
     for (const s of this.shrooms.values()) {
       if (!s.shown && s.spawn.emerge <= t) {
+        s.delay -= dt;
+        if (s.delay > 0) continue;
         s.shown = true;
         s.mesh.visible = true;
         s.grow.target = 1;
         if (s.spawn.emerge > 0) this.onEmerge(s.spawn);
-        else s.grow.x = s.grow.target = 1;
+        else if (this.reduced) s.grow.x = 1;
       }
       if (!s.mesh.visible) continue;
       const g = s.grow.step(dt);
@@ -334,11 +370,11 @@ export class Field {
     }
 
     const ground = this.height(p.x, p.z);
-    this.forager.group.position.set(p.x, ground, p.z);
+    this.forager.group.position.set(p.x, ground + Math.max(0, this.lift.x), p.z);
     this.forager.group.rotation.y = p.facing;
     const flicker = this.reduced ? 1 : 0.92 + 0.08 * Math.sin(time * 13) * Math.sin(time * 7.3);
-    this.forager.setLantern(lit, lit ? 26 : 0);
-    this.forager.light.distance = radius * 2.2;
+    this.forager.setLantern(lit, lit ? 30 : 0);
+    this.forager.light.distance = radius * 1.7;
     this.forager.update(dt, this.speed, inspecting, this.reduced, flicker);
 
     this.hemi.color.copy(SKY_NIGHT).lerp(SKY_DAY, sun);
@@ -371,6 +407,7 @@ export class Field {
     this.cutaway.player.value.set(p.x, ground + 0.9, p.z);
 
     this.atmosphere.update(time, sun, this.focus.x, this.focus.z, this.camera);
+    this.jug.update(dt);
   }
 
   render(renderer: WebGLRenderer) {
@@ -385,6 +422,7 @@ export class Field {
     this.floor.dispose();
     this.atmosphere.dispose();
     this.forager.dispose();
+    this.jug.dispose();
     this.hemi.dispose();
     this.sun.dispose();
   }
