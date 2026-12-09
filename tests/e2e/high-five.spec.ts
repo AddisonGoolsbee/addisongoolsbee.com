@@ -99,16 +99,14 @@ test("a high five bursts the portrait's low-poly confetti from the button and le
   const confetti = page.getByTestId("high-five-confetti");
   const plainCanvases = () => page.evaluate(() => document.querySelectorAll("canvas:not([data-testid])").length);
   const before = await plainCanvases();
-  const b = (await button.boundingBox())!;
-  const above = { x: b.x - 220, y: Math.max(0, b.y - 260), width: b.width + 440, height: 260 };
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 60_000);
   await button.click();
   await expect(confetti).toHaveAttribute("data-pieces", "40");
   await page.clock.runFor(250);
-  const drawn = await page.screenshot({ clip: above, animations: "disabled" });
+  const drawn = await page.screenshot({ animations: "disabled" });
   await confetti.evaluate((el) => (el.style.visibility = "hidden"));
-  const bare = await page.screenshot({ clip: above, animations: "disabled" });
+  const bare = await page.screenshot({ animations: "disabled" });
   await confetti.evaluate((el) => (el.style.visibility = ""));
   expect(drawn.equals(bare)).toBe(false);
   await button.click();

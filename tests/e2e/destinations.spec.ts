@@ -194,12 +194,21 @@ test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
   test("travel fades instead of zooming", async ({ page }) => {
+    await page.addInitScript(() => {
+      const log: string[] = ((window as unknown as { __animated: string[] }).__animated = []);
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, ...args: Parameters<Element["animate"]>) {
+        log.push(this.classList.contains("sky") ? "sky" : (this.getAttribute("data-testid") ?? ""));
+        return animate.apply(this, args);
+      };
+    });
     await ready(page);
     const { x, y } = await center(page.getByTestId("planet-ring"));
     await page.mouse.click(x, y);
-    await expect(veil(page)).toBeVisible();
-    expect(await page.evaluate(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect).target?.classList.contains("sky")))).toBe(false);
-    await expect(page).toHaveURL("/projects", { timeout: 15_000 });
+    await page.waitForURL("/projects", { timeout: 15_000 });
+    const animated = await page.evaluate(() => (window as unknown as { __animated: string[] }).__animated);
+    expect(animated).toContain("destination-veil");
+    expect(animated).not.toContain("sky");
   });
 });
 
