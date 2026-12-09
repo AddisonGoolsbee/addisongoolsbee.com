@@ -78,7 +78,7 @@ export function paint(geometry: BufferGeometry, tint: PaletteName | string | Col
   return geometry;
 }
 
-export function rock(radius: number, seed: number, detail = 1, bumps = 0.22) {
+export function rock(radius: number, seed: number, detail = 1, bumps = 0.22, squash = 0.82) {
   const g = new IcosahedronGeometry(1, detail);
   const pos = g.getAttribute("position");
   const v = new Vector3();
@@ -92,7 +92,7 @@ export function rock(radius: number, seed: number, detail = 1, bumps = 0.22) {
       cache.set(key, r);
     }
     v.setLength(r);
-    pos.setXYZ(i, v.x, v.y * 0.82, v.z);
+    pos.setXYZ(i, v.x, v.y * squash, v.z);
   }
   return faceted(g);
 }

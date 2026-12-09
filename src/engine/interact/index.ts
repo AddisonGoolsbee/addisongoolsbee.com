@@ -18,8 +18,10 @@ export interface InteractOptions {
   camera: Camera;
   look: Look;
   reach?: number;
-  intercept?: () => boolean;
+  intercept?: (source: Source) => boolean;
 }
+
+export type Source = "click" | "key" | "tap";
 
 export const keyFor = (input: InputKind) => (input === "touch" ? "Tap" : input === "keys" ? "E" : "Click");
 
@@ -125,8 +127,8 @@ export function createInteract(o: InteractOptions) {
     return null;
   };
 
-  const act = () => {
-    if (o.intercept?.()) return true;
+  const act = (source: Source) => {
+    if (o.intercept?.(source)) return true;
     if (!hovered) return false;
     hovered.act();
     return true;
@@ -134,7 +136,7 @@ export function createInteract(o: InteractOptions) {
 
   const onClick = (e: MouseEvent) => {
     if ((e as PointerEvent).pointerType === "touch") return;
-    act();
+    act("click");
   };
   const onTap = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return;
@@ -146,21 +148,25 @@ export function createInteract(o: InteractOptions) {
       show(t, true);
     }
   };
+  const down = { at: 0, x: 0, y: 0 };
   const onTapUp = (e: PointerEvent) => {
-    if (e.pointerType === "touch" && hovered && Math.abs(e.timeStamp - downAt) < 350) act();
+    if (e.pointerType !== "touch" || e.timeStamp - down.at > 350) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    act("tap");
   };
-  let downAt = 0;
   const onDown = (e: PointerEvent) => {
-    downAt = e.timeStamp;
+    down.at = e.timeStamp;
+    down.x = e.clientX;
+    down.y = e.clientY;
     onTap(e);
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.code !== "KeyE" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
-    o.look.input = "keys";
-    if (act()) e.preventDefault();
+    if (o.look.input === "mouse" && !o.look.hovering) o.look.input = "keys";
+    if (act("key")) e.preventDefault();
   };
-  tap.addEventListener("click", () => act());
+  tap.addEventListener("click", () => act("tap"));
   o.surface.addEventListener("click", onClick);
   o.surface.addEventListener("pointerdown", onDown);
   o.surface.addEventListener("pointerup", onTapUp);
@@ -182,7 +188,7 @@ export function createInteract(o: InteractOptions) {
       b.addEventListener("blur", () => focused === t.id && (focused = null));
       b.addEventListener("click", () => {
         hovered = targets.get(t.id) ?? null;
-        act();
+        act("key");
       });
       buttons.set(t.id, b);
       list.append(b);
