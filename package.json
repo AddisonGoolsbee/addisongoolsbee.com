@@ -9,6 +9,7 @@
     "serve": "vite preview",
     "buildserve": "pnpm run build && pnpm run serve",
     "freeze-css": "node scripts/freeze-css.mjs",
+    "projects:fetch": "node scripts/fetch-projects.mjs",
     "test": "pnpm run test:counter && vitest run && playwright test --project=e2e --project=visual-live --project=visual-past --project=visual-isolation",
     "test:counter": "node --test counter/test/*.test.js",
     "test:unit": "vitest run",
