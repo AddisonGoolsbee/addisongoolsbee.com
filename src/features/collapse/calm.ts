@@ -17,6 +17,7 @@ export function createCollapse(): Collapse {
   });
   const card = pieces.find((p) => p.found.kind === "card")!;
   layer.append(card.wrap, ...pieces.filter((p) => p !== card).map((p) => p.wrap));
+  root.dataset.pieces = String(pieces.length);
   const restore = hide(scan.originals);
   let alive = true;
 

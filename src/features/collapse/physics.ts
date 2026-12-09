@@ -95,6 +95,8 @@ export function createCollapse(o: CollapseOptions): Collapse {
   const random = Math.random;
   const coarse = matchMedia("(pointer: coarse)").matches;
   const { root, layer } = overlay();
+  let impacts = 0;
+  let shownImpacts = -1;
   const canvas = document.createElement("canvas");
   canvas.className = "absolute inset-0 w-full h-full";
   root.append(canvas);
@@ -389,6 +391,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
         crash = { x: s.x, y: s.y };
       }
       if (speed < 3) continue;
+      impacts++;
       sparks.burst(s.x, s.y, -n.x, -n.y, speed);
       sound.thud(speed / 16);
     }
@@ -447,7 +450,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
   let acc = 0;
   let painted = false;
   const fallDone = Math.max(...plan.delays, plan.secondPin);
-  let looseAt = fallDone;
+  let fell = false;
   let resolveFall!: () => void;
   let resolveRise!: () => void;
   const fallen = new Promise<void>((r) => (resolveFall = r));
@@ -519,11 +522,11 @@ export function createCollapse(o: CollapseOptions): Collapse {
       if (elapsed >= plan.firstPin) popPin(1, 0.028);
       if (elapsed >= plan.secondPin) popPin(0, 0.004);
       for (const p of pieces) if (!p.live && elapsed >= p.delay) release(p);
-      if (looseAt >= 0 && elapsed >= looseAt) {
-        looseAt = -1;
+      if (!fell && elapsed >= fallDone) {
+        fell = true;
         resolveFall();
       }
-      if (hintState === "waiting" && looseAt < 0 && elapsed > fallDone + 700) {
+      if (hintState === "waiting" && elapsed > fallDone + 700) {
         hintState = "shown";
         hint.style.opacity = "1";
       }
@@ -591,6 +594,11 @@ export function createCollapse(o: CollapseOptions): Collapse {
       painted = sparks.count > 0;
     }
 
+    if (impacts !== shownImpacts) {
+      shownImpacts = impacts;
+      root.dataset.impacts = String(impacts);
+      root.dataset.pieces = String(pieces.filter((p) => !p.gone).length);
+    }
     if (rising && !flying && !fading) finish();
   };
 
