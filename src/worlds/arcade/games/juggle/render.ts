@@ -9,7 +9,6 @@ const SKIN_SHADE = "#cfcabd";
 const SKIN_LIT = "#ffffff";
 const SLEEVE = "#115e59";
 const SLEEVE_LIT = "#1b847c";
-const TEAL = "#2dd4bf";
 const GOLD = "#ffcf3f";
 const STAR = "#e8edff";
 const FONT = "Fredoka, Nunito, ui-rounded, sans-serif";
@@ -307,7 +306,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     ctx.fillText(text, tx, ty);
   }
 
-  function hud(j: Juggle, fx: Effects) {
+  function hud(j: Juggle) {
     const small = W < 520;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
@@ -513,7 +512,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
         keycap(x, capY, label, ready ? (hand ? pulse : 0.45) : hints * (hot ? 1 : 0.55), hot);
       }
 
-      hud(j, fx);
+      hud(j);
       if (fx.flash > 0) {
         ctx.globalAlpha = fx.flash * 0.3;
         ctx.fillStyle = "#ffffff";
