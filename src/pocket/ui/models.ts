@@ -338,7 +338,7 @@ function proof() {
 }
 
 function cometTail(): Model {
-  const streak = mesh(new ConeGeometry(0.28, 2.1, 6, 1, true), mat(C.gold, { additive: true, opacity: 0.7, side: true, glow: C.gold, glowAmount: 0.6 }), undefined, [0, 0, Math.PI / 2]);
+  const streak = mesh(new ConeGeometry(0.28, 2.1, 6, 1, true), mat(C.gold, { additive: true, opacity: 0.45, side: true, glow: C.gold, glowAmount: 0.35 }), undefined, [0, 0, Math.PI / 2]);
   const core = mesh(new ConeGeometry(0.12, 1.8, 5, 1, true), mat("#ffffff", { additive: true, opacity: 0.8, side: true }), undefined, [0, 0, Math.PI / 2]);
   const sparks = new Group();
   const sparkMat = mat("#fff3c4", { glow: C.gold, glowAmount: 1 });
@@ -379,6 +379,7 @@ function spacetime(): Model {
   lines.position.z = 0.004;
   const star = mesh(new OctahedronGeometry(0.1, 0), mat("#fff3c4", { glow: C.gold, glowAmount: 1.2 }), [0.12, 0.1, 0.35]);
   const g = group(sheet, lines, star);
+  g.scale.setScalar(0.8);
   g.rotation.set(-0.6, 0.3, 0.2);
   return { root: g, sway: true, tick: (t) => void star.scale.setScalar(1 + Math.sin(t * 4) * 0.25) };
 }
