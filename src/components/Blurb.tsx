@@ -15,6 +15,7 @@ import {
 } from "../utils/state";
 import HighFiveButton from "./HighFiveButton";
 import { sandwich, showSecretMessage } from "../utils/handlers";
+import { nudgePortrait } from "../features/portrait/bus";
 
 type Props = {
   imgTop: number;
@@ -89,6 +90,7 @@ const Blurb: Component<Props> = (props) => {
 
   onMount(() => {
     setBlurbStart(defaultBlurbStart);
+    nudgePortrait();
 
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
