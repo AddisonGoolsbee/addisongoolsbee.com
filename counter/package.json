@@ -3,7 +3,7 @@
   "private": true,
   "description": "Global high five counter for addisongoolsbee.com",
   "type": "module",
-  "engines": { "node": ">=18" },
+  "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js"

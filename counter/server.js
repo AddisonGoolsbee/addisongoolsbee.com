@@ -8,7 +8,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dataFile = resolve(here, process.env.DATA_FILE ?? "data/counters.json");
 const counters = (process.env.COUNTERS ?? "highfive").split(",").map((c) => c.trim()).filter(Boolean);
 const host = process.env.HOST ?? "127.0.0.1";
-const port = Number(process.env.PORT ?? 8791);
+const port = Number(process.env.PORT ?? 8000);
 const clientIpHeader = process.env.CLIENT_IP_HEADER?.toLowerCase() || undefined;
 
 mkdirSync(dirname(dataFile), { recursive: true });
