@@ -32,7 +32,7 @@ To freeze the current version (1.3 here) before starting the next one:
 
 ## Testing
 
-Install a browser once with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHROME_PATH` to a Chrome or Chrome headless shell binary to use that instead (it is launched with `--no-sandbox` and SwiftShader WebGL). Playwright starts its own Vite servers on 127.0.0.1:4391 and 4392.
+Install a browser once with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHROME_PATH` to a Chrome or Chrome headless shell binary to use that instead (it is launched with `--no-sandbox` and SwiftShader WebGL). Playwright starts its own Vite servers on 127.0.0.1:4391 and 4392; set `PLAYWRIGHT_PORT` to move them (the second takes the next port), so two checkouts can test at once.
 
 - `pnpm test`: counter, unit, behavior and visual tests (not secrets)
 - `pnpm test:counter`: Node tests for the high five counter in `counter/test`, also run in CI

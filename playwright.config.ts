@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4391;
-const ISOLATION_PORT = 4392;
+const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 4391);
+const ISOLATION_PORT = PORT + 1;
 const chromePath = process.env.PLAYWRIGHT_CHROME_PATH;
 
 const desktop = { viewport: { width: 1440, height: 900 } };
