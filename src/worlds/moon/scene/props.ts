@@ -104,12 +104,13 @@ export function buildHatch() {
         [0.96, 0.22],
         [1.08, 0.3],
         [1.32, 0.28],
-        [1.55, -0.2],
+        [1.55, -0.12],
+        [1.85, -0.45],
       ],
       16,
       steel,
     ),
-    toon({ vertexColors: true }),
+    toon({ vertexColors: true, side: THREE.DoubleSide }),
   );
   group.add(collar);
   const apron = new THREE.Mesh(lathe([[2.2, -0.4], [0.96, -0.4]], 16, shade("paper-dim", 0.9)), toon({ vertexColors: true, side: THREE.DoubleSide }));
