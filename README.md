@@ -34,7 +34,7 @@ To freeze the current version (1.3 here) before starting the next one:
 
 Every folder `src/worlds/<name>/` with an `index.tsx` (default export: a Solid component) is served lazily at `/<name>` with the live stylesheet, so a world's code and its heavy dependencies (three.js, matter-js) never load on the home page. A world owns its folder and nothing else.
 
-The arcade (`/arcade`) finds its games the same way: `src/worlds/arcade/games/<id>/meta.ts` default-exports an `ArcadeMeta` (loaded up front for the menu) and `src/worlds/arcade/games/<id>/game.ts` default-exports an `ArcadeMount` (loaded when the game starts). Both types are in `src/worlds/arcade/types.ts`.
+The arcade (`/arcade`) finds its games the same way: `src/worlds/arcade/games/<id>/meta.ts` default-exports an `ArcadeMeta` (loaded up front for the menu) and `src/worlds/arcade/games/<id>/game.ts` default-exports an `ArcadeMount` (loaded when the game starts). Both types are in `src/worlds/arcade/types.ts`. `/arcade?game=<id>` opens a game directly; tests rely on that and on the `arcade`, `arcade-stage`, `arcade-best` and `arcade-exit` test ids.
 
 ## Testing
 
