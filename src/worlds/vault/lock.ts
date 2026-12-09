@@ -7,6 +7,8 @@ export type LockEvent =
   | { type: "set"; index: number; value: number }
   | { type: "reset" }
   | { type: "rattle"; tried: number[] }
+  | { type: "short"; have: number }
+  | { type: "undo"; value: number }
   | { type: "unlock" };
 
 export interface Lock {
@@ -50,10 +52,17 @@ export const tried = (lock: Lock) => (lock.entered.length === DIGITS ? [...lock.
 export function pull(lock: Lock, combination: readonly number[]): [Lock, LockEvent[]] {
   if (lock.open) return [lock, []];
   const attempt = tried(lock);
+  if (attempt.length < DIGITS) return [lock, [{ type: "short", have: attempt.length }]];
   if (attempt.length === DIGITS && attempt.every((v, i) => v === combination[i])) {
     return [{ ...lock, entered: attempt, open: true }, [{ type: "unlock" }]];
   }
   return [{ value: lock.value, dir: 0, entered: [], open: false }, [{ type: "rattle", tried: attempt }]];
+}
+
+export function undo(lock: Lock): [Lock, LockEvent[]] {
+  if (lock.open || !lock.entered.length) return [lock, []];
+  const value = lock.entered[lock.entered.length - 1];
+  return [{ ...lock, dir: 0, entered: lock.entered.slice(0, -1) }, [{ type: "undo", value }]];
 }
 
 export class DialDrag {

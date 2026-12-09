@@ -62,6 +62,8 @@ function dialFace() {
   });
 }
 
+type TumblerState = "set" | "live" | "empty" | "wrong" | "right" | "short";
+
 class TumblerWindow {
   readonly texture: THREE.CanvasTexture;
   private readonly g: CanvasRenderingContext2D;
@@ -72,21 +74,24 @@ class TumblerWindow {
     this.g = (this.texture.image as HTMLCanvasElement).getContext("2d")!;
   }
 
-  show(value: number | null, state: "set" | "live" | "empty" | "wrong" | "right") {
+  show(value: number | null, state: TumblerState) {
     const key = `${value}:${state}`;
     if (key === this.key) return;
     this.key = key;
     const g = this.g;
-    g.fillStyle = state === "wrong" ? "#3a0d18" : state === "right" ? "#10302c" : "#0a0e1f";
+    g.fillStyle = state === "wrong" ? "#4a1020" : state === "right" ? "#10302c" : state === "short" ? "#3a2a08" : "#0a0e1f";
     g.fillRect(0, 0, 160, 112);
-    g.fillStyle = "rgba(255,255,255,0.06)";
+    g.fillStyle = "rgba(255,255,255,0.07)";
     g.fillRect(0, 0, 160, 40);
+    g.fillStyle = this.tint;
+    g.fillRect(0, 100, 160, 12);
     g.font = "600 76px Fredoka, Nunito, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = state === "wrong" ? palette.berry : this.tint;
-    g.globalAlpha = state === "live" ? 0.38 : state === "empty" ? 0.22 : 1;
-    g.fillText(value === null ? "··" : String(value).padStart(2, "0"), 80, 60);
+    g.fillStyle = state === "wrong" ? "#ff8a9a" : state === "short" ? "#ffc34d" : "#fff3d6";
+    g.globalAlpha = state === "live" ? 0.72 : state === "empty" ? 0.3 : 1;
+    const text = value === null ? (state === "short" ? "?" : "··") : String(value).padStart(2, "0");
+    g.fillText(text, 80, 56);
     g.globalAlpha = 1;
     this.texture.needsUpdate = true;
   }
@@ -102,6 +107,7 @@ export class VaultDoor {
   private readonly bolts: THREE.Object3D[] = [];
   private readonly windows = WINDOW_COLORS.map((c) => new TumblerWindow(c));
   private rattleT = -1;
+  private nudgeT = -1;
   private seq = -1;
   private fired = new Set<string>();
   private wheelSpin = 0;
@@ -243,9 +249,10 @@ export class VaultDoor {
     this.dialTarget = shown;
   }
 
-  showTumblers(entered: readonly number[], live: number, flash?: "wrong" | "right") {
+  showTumblers(entered: readonly number[], live: number, flash?: "wrong" | "right" | "short") {
     this.windows.forEach((w, i) => {
-      if (flash) w.show(entered[i] ?? (i === entered.length ? live : null), flash);
+      if (flash === "short") w.show(i < entered.length ? entered[i] : i === entered.length ? live : null, i <= entered.length ? "set" : "short");
+      else if (flash) w.show(entered[i] ?? (i === entered.length ? live : null), flash);
       else if (i < entered.length) w.show(entered[i], "set");
       else if (i === entered.length) w.show(live, "live");
       else w.show(null, "empty");
@@ -254,6 +261,10 @@ export class VaultDoor {
 
   rattle() {
     this.rattleT = 0;
+  }
+
+  nudge() {
+    this.nudgeT = 0;
   }
 
   unlock() {
@@ -279,6 +290,15 @@ export class VaultDoor {
     this.dialShown += this.dialVel * dt;
     this.dial.rotation.z = (-this.dialShown * 2 * Math.PI) / POSITIONS;
 
+    if (this.nudgeT >= 0) {
+      this.nudgeT += dt;
+      const u = Math.min(1, this.nudgeT / 0.45);
+      this.wheel.rotation.z = this.wheelSpin - Math.sin(u * Math.PI) * 0.22;
+      if (u >= 1) {
+        this.nudgeT = -1;
+        this.wheel.rotation.z = this.wheelSpin;
+      }
+    }
     if (this.rattleT >= 0) {
       this.rattleT += dt;
       const u = this.rattleT;
