@@ -1,0 +1,142 @@
+import { useLocation } from "@solidjs/router";
+import { createEffect, createSignal, lazy, onCleanup, onMount, Show } from "solid-js";
+import { Portal } from "solid-js/web";
+import { pocket } from ".";
+import {
+  anchor,
+  bubble,
+  effects,
+  loadChain,
+  opened,
+  reveals,
+  say,
+  setAnchor,
+  setEffects,
+  setOpened,
+  setReveals,
+  snapshot,
+  thumbs,
+  universe,
+} from "./live";
+import Pouch from "./Pouch";
+import css from "./pouch.css?inline";
+
+const Layer = lazy(() => import("./ui/Layer"));
+
+const TOP_RIGHT = new Set(["moon", "vault", "arcade", "projects", "lab", "station"]);
+
+export default function Pocket() {
+  const location = useLocation();
+  const route = () => location.pathname.split("/")[1] || "home";
+  const past = () => /^v\d/.test(route());
+  const [awake, setAwake] = createSignal(false);
+  const [seen, setSeen] = createSignal(pocket.count());
+  let host: HTMLDivElement | undefined;
+
+  createEffect(() => {
+    const r = route();
+    if (r !== "pocket-test") pocket.enter(r);
+    setAnchor(TOP_RIGHT.has(r) ? "tr" : "bl");
+    setOpened(false);
+  });
+
+  createEffect(() => {
+    if (opened() || reveals().length || effects().length || universe() || snapshot().held) setAwake(true);
+  });
+
+  createEffect(() => {
+    if (opened()) setSeen(snapshot().count);
+  });
+
+  createEffect(() => {
+    const s = snapshot();
+    if (!host) return;
+    host.dataset.count = String(s.count);
+    host.dataset.items = s.items.join(" ");
+    host.dataset.held = s.held ?? "";
+    host.dataset.open = opened() ? "1" : "0";
+    host.dataset.world = s.world;
+    host.dataset.anchor = anchor();
+    host.dataset.revealing = reveals()[0] ?? "";
+  });
+
+  onMount(() => {
+    const offs = [
+      pocket.on("discover", ({ id }) => {
+        void loadChain();
+        setReveals((q) => [...q, id]);
+      }),
+      pocket.on("use", (ctx) => setEffects((q) => [...q, ctx])),
+      pocket.on("hint", ({ text }) => say(text)),
+      pocket.on("give", ({ id, fresh }) => {
+        if (!fresh) void loadChain().then(() => say(`${pocket.item(id)?.name ?? id}, again.`, 2600));
+      }),
+    ];
+    const wake = pocket.items().length ? window.setTimeout(() => void loadChain(), 1200) : 0;
+    onCleanup(() => {
+      offs.forEach((off) => off());
+      clearTimeout(wake);
+    });
+  });
+
+  const shake = () => {
+    if (!pocket.give("lint")) say(pocket.has("lint") ? "Just more lint." : "Nothing falls out.", 2200);
+  };
+
+  const label = () => {
+    const n = snapshot().count;
+    return opened() ? "Close your pocket" : n ? `Your pocket, ${n} found` : "Your pocket";
+  };
+
+  return (
+    <Show when={!past()}>
+      <Portal
+        useShadow
+        ref={(el: HTMLDivElement) => {
+          host = el;
+          el.dataset.testid = "pocket";
+          el.addEventListener("keydown", (e) => e.stopPropagation());
+        }}
+      >
+        <style>{css}</style>
+        <div class="pk" classList={{ "pk-tr": anchor() === "tr", "pk-bl": anchor() === "bl" }}>
+          <div class="pk-corner">
+            <Pouch
+              golden={pocket.found("pocket-universe") && snapshot().count > 0}
+              open={opened()}
+              fresh={snapshot().count > seen() && !opened()}
+              label={label()}
+              onToggle={() => setOpened(!opened())}
+              onShake={shake}
+            />
+            <Show when={snapshot().held}>
+              {(id) => (
+                <button
+                  type="button"
+                  class="pk-held"
+                  data-testid="pocket-held"
+                  aria-label="Put it back in your pocket"
+                  onClick={() => pocket.hold(null)}
+                >
+                  <Show when={thumbs()[id()]} fallback={<span class="pk-held-dot" />}>
+                    {(src) => <img src={src()} alt="" width="40" height="40" />}
+                  </Show>
+                </button>
+              )}
+            </Show>
+            <Show when={bubble()}>
+              {(b) => (
+                <p class="pk-bubble" data-testid="pocket-bubble" role="status">
+                  {b().text}
+                </p>
+              )}
+            </Show>
+          </div>
+          <Show when={awake()}>
+            <Layer />
+          </Show>
+        </div>
+      </Portal>
+    </Show>
+  );
+}
