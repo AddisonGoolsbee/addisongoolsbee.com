@@ -1,6 +1,6 @@
 import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE, readProbe } from "../support/fixtures";
 import type { Route } from "@playwright/test";
-import { openHome } from "../support/site";
+import { openHome, waitForEntrance } from "../support/site";
 
 test("shows the global count and increments it with confetti and a clap", async ({ page }) => {
   const calls: string[] = [];
@@ -98,3 +98,37 @@ test("the sound files are served", async ({ request }) => {
     expect(response.headers()["content-type"], sound).toContain("audio");
   }
 });
+
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+  [390, 844],
+  [320, 568],
+]) {
+  test.describe(`at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, ...(width < 640 ? { isMobile: true, hasTouch: true } : {}) });
+
+    test("the whole High five button and its count sit clear of the card footer", async ({ page }) => {
+      await openHome(page);
+      await waitForEntrance(page);
+      const button = page.getByRole("button", { name: "High five" });
+      const count = page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`);
+      await expect(count).toBeVisible();
+      const uncovered = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const [cx, cy, inset] = [r.left + r.width / 2, r.top + r.height / 2, Math.min(r.height / 2, 3)];
+        return [
+          [cx, r.top + inset],
+          [cx, r.bottom - inset],
+          [r.left + r.height / 2, cy],
+          [r.right - r.height / 2, cy],
+        ].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+      };
+      expect(await button.evaluate(uncovered)).toBe(true);
+      expect(await count.evaluate(uncovered)).toBe(true);
+      await (width < 640 ? button.tap() : button.click());
+      await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+    });
+  });
+}
