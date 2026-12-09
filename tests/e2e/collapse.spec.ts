@@ -1,0 +1,285 @@
+import type { CDPSession, Page } from "@playwright/test";
+import { test, expect, HIGH_FIVES_AFTER } from "../support/fixtures";
+import { blurb, changelog, nameEl, navButton, openHome, waitForEntrance } from "../support/site";
+
+const cord = (page: Page) => page.locator('[data-collapse="cord"]');
+const handle = (page: Page) => page.getByTestId("collapse-cord");
+const scene = (page: Page) => page.locator('[data-collapse="scene"]');
+const typed = (page: Page) => page.getByTestId("secret-typing-text");
+
+const skyDom = (page: Page) =>
+  page.evaluate(() => {
+    const sky = document.querySelector(".sky")!.cloneNode(true) as Element;
+    sky.querySelectorAll("[data-collapse]").forEach((el) => el.remove());
+    return sky.outerHTML;
+  });
+
+async function ready(page: Page, path = "/") {
+  await openHome(page, path);
+  await waitForEntrance(page);
+  await expect(cord(page)).toHaveAttribute("data-available", "true");
+  await expect.poll(async () => (await handle(page).boundingBox())?.y ?? -1).toBeGreaterThan(0);
+}
+
+async function handleCenter(page: Page) {
+  const b = (await handle(page).boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
+async function aim(page: Page) {
+  const at = await handleCenter(page);
+  const onHandle = await page.evaluate(
+    ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid="collapse-cord"]'),
+    at,
+  );
+  expect(onHandle).toBe(true);
+  return at;
+}
+
+async function tug(page: Page, until: RegExp) {
+  await expect(async () => {
+    const { x, y } = await aim(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 14; i++) {
+      await page.mouse.move(x + i, y + i * 12);
+      await page.waitForTimeout(16);
+    }
+    await page.mouse.up();
+    await expect(cord(page)).toHaveAttribute("data-state", until, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+async function touch(cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) {
+  await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+}
+
+async function swipe(cdp: CDPSession, from: { x: number; y: number }, dx: number, dy: number, steps = 12) {
+  await touch(cdp, "touchStart", from.x, from.y);
+  for (let i = 1; i <= steps; i++) await touch(cdp, "touchMove", from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+  await touch(cdp, "touchEnd", from.x + dx, from.y + dy);
+}
+
+async function flick(cdp: CDPSession, page: Page, until: RegExp) {
+  await expect(async () => {
+    await swipe(cdp, await aim(page), 0, 170);
+    await expect(cord(page)).toHaveAttribute("data-state", until, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+async function collapse(page: Page) {
+  await tug(page, /loading|falling|down/);
+  await expect(cord(page)).toHaveAttribute("data-state", "down", { timeout: 20_000 });
+}
+
+async function rebuild(page: Page) {
+  await tug(page, /rising|idle/);
+  await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
+  await expect(scene(page)).toHaveCount(0);
+}
+
+const pieceCenters = (page: Page) =>
+  scene(page).evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>(":scope > div > div")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    }),
+  );
+
+test.describe("pull cord collapse", () => {
+  test.slow();
+
+  test("the cord hangs clear of the page and loads no physics until it is pulled", async ({ page }) => {
+    const physics: string[] = [];
+    page.on("request", (r) => /matter/.test(r.url()) && physics.push(r.url()));
+    await ready(page);
+    const b = (await handle(page).boundingBox())!;
+    for (const el of [page.getByAltText("logo"), blurb(page), navButton(page, "party"), navButton(page, "changelog")]) {
+      const o = (await el.boundingBox())!;
+      const apart = b.x + b.width < o.x || o.x + o.width < b.x || b.y + b.height < o.y || o.y + o.height < b.y;
+      expect(apart).toBe(true);
+    }
+    await page.waitForTimeout(500);
+    expect(physics).toEqual([]);
+    await collapse(page);
+    expect(physics.length).toBeGreaterThan(0);
+  });
+
+  test("a tug drops the page into a pile, and a second tug rebuilds it exactly", async ({ page }) => {
+    await ready(page);
+    const before = await skyDom(page);
+    await collapse(page);
+    await expect(blurb(page)).toBeHidden();
+    await expect(scene(page)).toHaveAttribute("data-impacts", /[1-9]/);
+    expect(Number(await scene(page).getAttribute("data-pieces"))).toBeGreaterThan(80);
+    await expect
+      .poll(async () => {
+        const ys = await pieceCenters(page);
+        return ys.filter((y) => y > 450).length / ys.length;
+      })
+      .toBeGreaterThan(0.8);
+
+    await rebuild(page);
+    await expect(blurb(page)).toBeVisible();
+    expect(await skyDom(page)).toBe(before);
+
+    await page.getByRole("button", { name: "High five" }).click();
+    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+    await nameEl(page).click();
+    await expect(nameEl(page)).toHaveText("Sandwich");
+    await navButton(page, "changelog").click();
+    await expect(changelog(page)).toBeVisible();
+    await changelog(page).getByTestId("changelog-close").click();
+    await expect(changelog(page)).toHaveCount(0);
+    await navButton(page, "party").click();
+    await expect(page.getByTestId("party-container")).toBeAttached();
+  });
+
+  test("pieces can be grabbed and thrown, keys steer gravity and the short cord turns it off", async ({ page }) => {
+    await ready(page);
+    await collapse(page);
+    const word = scene(page).locator(":scope > div > div").last();
+    const start = (await word.boundingBox())!;
+    const from = { x: start.x + start.width / 2, y: start.y + start.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(from.x - i * 30, from.y - i * 40);
+    await page.mouse.up();
+    await expect.poll(async () => (await word.boundingBox())!.y).not.toBeCloseTo(start.y, -1);
+
+    await page.keyboard.press("ArrowUp");
+    await expect(cord(page)).toHaveAttribute("data-gravity", "up");
+    await expect
+      .poll(async () => {
+        const ys = await pieceCenters(page);
+        return ys.filter((y) => y < 450).length / ys.length;
+      }, { timeout: 15_000 })
+      .toBeGreaterThan(0.6);
+    await page.keyboard.press("ArrowDown");
+    await expect(cord(page)).toHaveAttribute("data-gravity", "down");
+
+    await page.getByTestId("collapse-float").focus();
+    await page.keyboard.press("Enter");
+    await expect(cord(page)).toHaveAttribute("data-gravity", "zero");
+    await page.keyboard.press("Enter");
+    await expect(cord(page)).toHaveAttribute("data-gravity", "down");
+    await rebuild(page);
+  });
+
+  test("typing while collapsed still reaches the page", async ({ page }) => {
+    await ready(page);
+    await collapse(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.type("hi there");
+    await expect(typed(page)).toHaveText("hi there");
+    await rebuild(page);
+  });
+
+  test("the keyboard can pull the cord both ways", async ({ page }) => {
+    await ready(page);
+    const before = await skyDom(page);
+    await handle(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(cord(page)).toHaveAttribute("data-state", "down", { timeout: 20_000 });
+    await handle(page).focus();
+    await page.keyboard.press(" ");
+    await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
+    expect(await skyDom(page)).toBe(before);
+  });
+
+  test("a resize while collapsed rebuilds into the new layout", async ({ page }) => {
+    await ready(page);
+    await collapse(page);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await rebuild(page);
+    await expect(blurb(page)).toBeVisible();
+    expect(await blurb(page).getAttribute("style")).toBeNull();
+    const card = (await blurb(page).boundingBox())!;
+    expect(card.x + card.width).toBeLessThanOrEqual(1024);
+  });
+
+  test("recursion mode collapses and rebuilds like the plain page", async ({ page }) => {
+    await ready(page, "/?recursion=2");
+    const before = await skyDom(page);
+    await collapse(page);
+    await rebuild(page);
+    expect(await skyDom(page)).toBe(before);
+  });
+
+  test("the cord politely retracts for the changelog, party mode and the secrets tab", async ({ page }) => {
+    await ready(page);
+    const retracted = async () => {
+      await expect(cord(page)).toHaveAttribute("data-available", "false");
+      await expect.poll(async () => (await handleCenter(page)).y).toBeLessThan(0);
+    };
+    const back = async () => {
+      await expect(cord(page)).toHaveAttribute("data-available", "true");
+      await expect.poll(async () => (await handleCenter(page)).y).toBeGreaterThan(0);
+    };
+    await navButton(page, "changelog").click();
+    await retracted();
+    await changelog(page).getByTestId("changelog-close").click();
+    await back();
+    await navButton(page, "party").click();
+    await retracted();
+    await navButton(page, "party").click();
+    await back();
+    await page.getByRole("button", { name: "secrets", exact: true }).click();
+    await retracted();
+    await page.getByRole("button", { name: "secrets", exact: true }).click();
+    await back();
+  });
+
+  test("leaving the page while collapsed restores and cleans up everything", async ({ page }) => {
+    await ready(page);
+    await collapse(page);
+    await page.evaluate(() => {
+      history.pushState(null, "", "/v1_2");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect(page).toHaveURL(/\/v1_2$/);
+    await expect(page.locator("[data-collapse]")).toHaveCount(0);
+    await page.goBack();
+    await ready(page);
+  });
+
+  test("reduced motion settles gently and fades home without loading physics", async ({ page }) => {
+    const physics: string[] = [];
+    page.on("request", (r) => /matter/.test(r.url()) && physics.push(r.url()));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await ready(page);
+    const before = await skyDom(page);
+    await collapse(page);
+    await expect(blurb(page)).toBeHidden();
+    await expect(page.getByTestId("collapse-float")).toHaveCount(0);
+    await rebuild(page);
+    expect(await skyDom(page)).toBe(before);
+    expect(physics).toEqual([]);
+  });
+});
+
+test.describe("pull cord collapse on a phone", () => {
+  test.slow();
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("touch tugs collapse and rebuild the page, and pieces can be flung", async ({ page }) => {
+    await ready(page);
+    const before = await skyDom(page);
+    const cdp = await page.context().newCDPSession(page);
+    await flick(cdp, page, /loading|falling|down/);
+    await expect(cord(page)).toHaveAttribute("data-state", "down", { timeout: 20_000 });
+    expect(Number(await scene(page).getAttribute("data-pieces"))).toBeGreaterThan(60);
+
+    const word = scene(page).locator(":scope > div > div").last();
+    const start = (await word.boundingBox())!;
+    await swipe(cdp, { x: start.x + start.width / 2, y: start.y + start.height / 2 }, 120, -300, 10);
+    await expect.poll(async () => (await word.boundingBox())!.y).not.toBeCloseTo(start.y, -1);
+
+    await flick(cdp, page, /rising|idle/);
+    await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
+    await expect(scene(page)).toHaveCount(0);
+    expect(await skyDom(page)).toBe(before);
+    await nameEl(page).tap();
+    await expect(nameEl(page)).toHaveText("Sandwich");
+  });
+});
