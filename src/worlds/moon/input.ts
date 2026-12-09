@@ -17,14 +17,19 @@ export interface FrameInput {
   active: boolean;
 }
 
-const MOUSE_LOCKED = 0.0022;
-const MOUSE_DRAG = 0.0045;
+export interface Cursor {
+  x: number;
+  y: number;
+}
+
+const MOUSE_LOOK = 0.0032;
 const TOUCH_LOOK = 0.0065;
 const KEY_TURN = 2.4;
 const STICK = 56;
-const DRAG_START = 6;
-const LOCK_SETTLE = 160;
-const LOCK_SPIKE = 250;
+const SMOOTH = 22;
+const EDGE = 0.12;
+const EDGE_TURN = 2.4;
+const EDGE_PITCH = 1.3;
 
 const FORWARD = ["KeyW", "ArrowUp"];
 const BACK = ["KeyS", "ArrowDown"];
@@ -33,25 +38,31 @@ const RIGHT = ["KeyD"];
 const TURN_LEFT = ["ArrowLeft"];
 const TURN_RIGHT = ["ArrowRight"];
 const CAPTURED = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...TURN_LEFT, ...TURN_RIGHT, "Space", "KeyE", "Enter"]);
+const HUD = "a, button, [data-hud]";
 
-export function createInput(
-  root: HTMLElement,
-  canvas: HTMLCanvasElement,
-  events: { gesture(): void; stick(view: StickView | null): void; lock(locked: boolean): void },
-) {
+export function edgeTurn(at: number, size: number) {
+  const band = size * EDGE;
+  if (at < band) return -(band - Math.max(0, at)) / band;
+  if (at > size - band) return (Math.min(size, at) - (size - band)) / band;
+  return 0;
+}
+
+export function createInput(root: HTMLElement, reducedMotion: boolean, events: { gesture(): void; stick(view: StickView | null): void }) {
   const keys = new Set<string>();
   let lookX = 0;
   let lookY = 0;
+  let mouseX = 0;
+  let mouseY = 0;
   let jumpPressed = false;
   let jumpHeld = false;
   let interact = false;
   let touchJump = false;
-  let settleUntil = 0;
+  let cursor: (Cursor & { scene: boolean }) | null = null;
   let stick: (StickView & { id: number }) | null = null;
   const lookers = new Map<number, { x: number; y: number }>();
-  let drag: { id: number; x: number; y: number; sx: number; sy: number; t: number; moving: boolean } | null = null;
 
   const held = (codes: string[]) => codes.some((c) => keys.has(c));
+  const onScene = (e: Event) => !(e.target as Element).closest?.(HUD) && root.contains(e.target as Node);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -73,19 +84,17 @@ export function createInput(
     keys.delete(e.code);
     if (e.code === "Space") jumpHeld = false;
   };
-  const onBlur = () => {
+  const stop = () => {
     keys.clear();
     jumpHeld = false;
     stick = null;
     lookers.clear();
-    drag = null;
+    cursor = null;
+    mouseX = mouseY = 0;
     events.stick(null);
   };
-
-  const locked = () => document.pointerLockElement === canvas;
-  const onLockChange = () => {
-    settleUntil = performance.now() + LOCK_SETTLE;
-    events.lock(locked());
+  const onLeave = (e: MouseEvent) => {
+    if (!e.relatedTarget) cursor = null;
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -97,12 +106,7 @@ export function createInput(
       } else lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       return;
     }
-    if (e.button !== 0) return;
-    if (locked()) {
-      interact = true;
-      return;
-    }
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moving: false };
+    if (e.button === 0 && onScene(e)) interact = true;
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -131,19 +135,14 @@ export function createInput(
       looker.y = e.clientY;
       return;
     }
-    if (locked()) {
-      if (performance.now() < settleUntil || Math.abs(e.movementX) > LOCK_SPIKE || Math.abs(e.movementY) > LOCK_SPIKE) return;
-      lookX += e.movementX * MOUSE_LOCKED;
-      lookY += e.movementY * MOUSE_LOCKED;
-      return;
-    }
-    if (drag && e.pointerId === drag.id) {
-      if (!drag.moving && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START) return;
-      drag.moving = true;
-      lookX += (e.clientX - drag.x) * MOUSE_DRAG;
-      lookY += (e.clientY - drag.y) * MOUSE_DRAG;
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+    if (e.pointerType !== "mouse") return;
+    const rect = root.getBoundingClientRect();
+    const scene = onScene(e);
+    const first = !cursor;
+    cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top, scene };
+    if (scene && !first) {
+      mouseX += e.movementX * MOUSE_LOOK;
+      mouseY += e.movementY * MOUSE_LOOK;
     }
   };
 
@@ -153,24 +152,23 @@ export function createInput(
       events.stick(null);
     }
     lookers.delete(e.pointerId);
-    if (drag && e.pointerId === drag.id) {
-      const still = !drag.moving && performance.now() - drag.t < 450;
-      drag = null;
-      if (still) Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
-    }
   };
 
   const onContext = (e: Event) => e.preventDefault();
+  const onVisibility = () => {
+    if (document.hidden) stop();
+  };
 
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", onBlur);
+  window.addEventListener("blur", stop);
+  document.addEventListener("visibilitychange", onVisibility);
+  document.addEventListener("mouseout", onLeave);
   root.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
   window.addEventListener("pointercancel", onPointerUp);
   root.addEventListener("contextmenu", onContext);
-  document.addEventListener("pointerlockchange", onLockChange);
 
   return {
     read(dt: number): FrameInput {
@@ -180,21 +178,36 @@ export function createInput(
         moveX += stick.dx / STICK;
         moveY -= stick.dy / STICK;
       }
-      const turn = ((held(TURN_RIGHT) ? 1 : 0) - (held(TURN_LEFT) ? 1 : 0)) * KEY_TURN * dt + lookX;
+      const k = reducedMotion ? 1 : 1 - Math.exp(-SMOOTH * dt);
+      const mx = mouseX * k;
+      const my = mouseY * k;
+      mouseX -= mx;
+      mouseY -= my;
+      let edgeX = 0;
+      let edgeY = 0;
+      if (cursor?.scene && !reducedMotion) {
+        edgeX = edgeTurn(cursor.x, root.clientWidth) * EDGE_TURN * dt;
+        edgeY = edgeTurn(cursor.y, root.clientHeight) * EDGE_PITCH * dt;
+      }
+      const turn = ((held(TURN_RIGHT) ? 1 : 0) - (held(TURN_LEFT) ? 1 : 0)) * KEY_TURN * dt + lookX + mx + edgeX;
+      const pitch = lookY + my + edgeY;
       const frame: FrameInput = {
         moveX,
         moveY,
         turn,
-        look: -lookY,
+        look: -pitch,
         sprint: keys.has("ShiftLeft") || keys.has("ShiftRight") || (!!stick && Math.hypot(stick.dx, stick.dy) > STICK * 0.97),
         jumpPressed,
         jumpHeld: jumpHeld || touchJump,
         interact,
-        active: moveX !== 0 || moveY !== 0 || turn !== 0 || lookY !== 0,
+        active: moveX !== 0 || moveY !== 0 || turn !== 0 || pitch !== 0,
       };
       lookX = lookY = 0;
       jumpPressed = interact = false;
       return frame;
+    },
+    cursor(): Cursor | null {
+      return cursor && { x: cursor.x, y: cursor.y };
     },
     touchJump(down: boolean) {
       events.gesture();
@@ -205,21 +218,17 @@ export function createInput(
       events.gesture();
       interact = true;
     },
-    locked,
-    release() {
-      if (locked()) document.exitPointerLock();
-    },
     dispose() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("blur", stop);
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("mouseout", onLeave);
       root.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
       root.removeEventListener("contextmenu", onContext);
-      document.removeEventListener("pointerlockchange", onLockChange);
-      if (locked()) document.exitPointerLock();
     },
   };
 }

@@ -1,7 +1,7 @@
 import { A, useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, For, onCleanup, onMount, Show, type Component, type JSX } from "solid-js";
 import { startMoon, type Arrival, type CompassMark, type GoalView, type Prompt } from "./engine";
-import type { Input, StickView } from "./input";
+import type { Cursor, Input, StickView } from "./input";
 import { loadHere, loadMuted, storeMuted } from "./save";
 import { createSound } from "./sound";
 
@@ -44,7 +44,7 @@ const Moon: Component = () => {
   const [muted, setMuted] = createSignal(loadMuted());
   const [title, setTitle] = createSignal(arrival.kind === "space");
   const [help, setHelp] = createSignal(false);
-  const [locked, setLocked] = createSignal(false);
+  const [aim, setAim] = createSignal<Cursor | null>(null);
   const [marks, setMarks] = createSignal<CompassMark[]>([]);
   const [goals, setGoals] = createSignal<GoalView[]>([]);
   const [logOpen, setLogOpen] = createSignal(!window.matchMedia("(pointer: coarse)").matches);
@@ -64,10 +64,7 @@ const Moon: Component = () => {
     sound.setMuted(next);
   };
 
-  const openHelp = (open: boolean) => {
-    setHelp(open);
-    if (open) input?.release();
-  };
+  const openHelp = (open: boolean) => setHelp(open);
 
   const dropToast = (id: number) => {
     setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
@@ -104,7 +101,7 @@ const Moon: Component = () => {
           later(() => setHinted(true), 10000);
           if (!touch()) later(() => setLogOpen(false), 16000);
         },
-        locked: setLocked,
+        aim: setAim,
         compass: setMarks,
         goals: setGoals,
       },
@@ -146,7 +143,7 @@ const Moon: Component = () => {
       ref={root}
       data-testid="moon-world"
       class="fixed inset-0 overflow-hidden bg-space select-none font-display text-starlight"
-      style={{ "touch-action": "none", "-webkit-user-select": "none" }}
+      style={{ "touch-action": "none", "-webkit-user-select": "none", cursor: aim() && prompt()?.action ? "pointer" : "default" }}
     >
       <canvas ref={canvas} data-testid="moon-canvas" class="absolute inset-0 w-full h-full block outline-none" />
 
@@ -238,7 +235,7 @@ const Moon: Component = () => {
       </div>
 
       <Show when={playing() && !help()}>
-        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ opacity: aim() ? 0 : 1 }}>
           <div
             data-testid="moon-reticle"
             class="w-2.5 h-2.5 rounded-full transition-all duration-200 ease-spring"
@@ -251,7 +248,10 @@ const Moon: Component = () => {
         </div>
         <Show when={prompt()}>
           {(p) => (
-            <div class="absolute left-1/2 top-[calc(50%+1.75rem)] -translate-x-1/2 pointer-events-none">
+            <div
+              class="absolute -translate-x-1/2 pointer-events-none"
+              style={aim() ? { left: `${aim()!.x}px`, top: `${aim()!.y + 26}px` } : { left: "50%", top: "calc(50% + 1.75rem)" }}
+            >
               <div
                 data-testid="moon-prompt"
                 data-action={p().action ? "1" : "0"}
@@ -272,17 +272,12 @@ const Moon: Component = () => {
 
       <Show when={playing() && !touch()}>
         <div class="absolute bottom-4 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-4">
-          <Show when={locked()}>
-            <p data-testid="moon-locked" class="text-xs text-starlight/80 bg-night/70 rounded-full px-3 py-1">
-              <Key>Esc</Key> frees the mouse
-            </p>
-          </Show>
           <p
             data-testid="moon-hint"
             class="text-center text-xs sm:text-sm text-starlight/80 bg-night/70 rounded-full px-4 py-1.5 transition-opacity duration-1000"
             style={{ opacity: hinted() ? 0 : 1 }}
           >
-            WASD or arrows to walk, Space to jump, click to look around, E to use, ? for controls
+            Move the mouse to look, WASD to walk, Space to jump, click or E to use, ? for controls
           </p>
         </div>
       </Show>
@@ -338,6 +333,7 @@ const Moon: Component = () => {
         <div class="absolute inset-0 flex items-center justify-center bg-space/60 p-4" on:pointerdown={stop}>
           <div
             data-testid="moon-help"
+            data-hud
             role="dialog"
             aria-label="Controls"
             class="w-full max-w-md rounded-3xl bg-night/95 ring-1 ring-starlight/25 p-5 sm:p-6 shadow-float motion-safe:animate-pop-in"
@@ -349,10 +345,9 @@ const Moon: Component = () => {
                 <ul class="mt-3 space-y-1.5 text-sm sm:text-base text-starlight/90">
                   <li><Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key> walk, <Key>Shift</Key> run</li>
                   <li><Key>↑</Key> <Key>↓</Key> walk, <Key>←</Key> <Key>→</Key> turn</li>
-                  <li>Click the moon to look with the mouse, <Key>Esc</Key> to let go</li>
-                  <li>Or drag to look without capturing the mouse</li>
+                  <li>Move the mouse to look. Near the edge of the window it keeps turning.</li>
                   <li><Key>Space</Key> jump, hold it to go higher</li>
-                  <li><Key>E</Key> or click: use what the dot is on</li>
+                  <li>Click, or <Key>E</Key>, uses what the cursor is on</li>
                   <li><Key>M</Key> sound, <Key>L</Key> moon log, <Key>?</Key> this list</li>
                 </ul>
               }
@@ -388,7 +383,7 @@ const Moon: Component = () => {
 };
 
 const GoalList = (props: { goals: GoalView[]; open: boolean; done: number; onToggle?: () => void; unfocus: (e: MouseEvent) => void }) => (
-  <div data-testid="moon-log" class="pointer-events-auto rounded-2xl bg-night/80 ring-1 ring-starlight/20 px-3 py-2 text-sm max-w-[15rem]">
+  <div data-testid="moon-log" data-hud class="pointer-events-auto rounded-2xl bg-night/80 ring-1 ring-starlight/20 px-3 py-2 text-sm max-w-[15rem]">
     <Show when={props.onToggle}>
       {(toggle) => (
         <button

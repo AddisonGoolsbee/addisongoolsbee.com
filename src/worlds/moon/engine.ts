@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { aimAt, groundHit, type Aimable } from "./aim";
 import { collideBodies, kick, stepBody } from "./body";
 import { closeHatch, createHatch, interactHatch, isPassable, stepHatch } from "./hatch";
-import { createInput, type StickView } from "./input";
+import { createInput, type Cursor, type StickView } from "./input";
 import { MOONLET, createMoonlet, knockMoonlet, stepMoonlet } from "./moonlet";
 import { SAVED_PRINTS, load, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
@@ -43,7 +43,7 @@ export interface Hud {
   fade(color: string, opacity: number, ms: number): void;
   stick(view: StickView | null): void;
   started(): void;
-  locked(locked: boolean): void;
+  aim(cursor: Cursor | null): void;
   compass(marks: CompassMark[]): void;
   goals(list: GoalView[]): void;
 }
@@ -199,11 +199,11 @@ export function startMoon(o: MoonOptions) {
   let alive = true;
   let saveTimer = 0;
 
-  const input = createInput(root, canvas, {
+  const input = createInput(root, reducedMotion, {
     gesture: () => sound.unlock(),
     stick: (view) => hud.stick(view),
-    lock: (locked) => hud.locked(locked),
   });
+  let cursorKey = "";
 
   cardFonts().then(() => {
     if (!alive) return;
@@ -290,9 +290,17 @@ export function startMoon(o: MoonOptions) {
 
   const onPadZone = (limit: number) => angleBetween(normalize(walker.pos), padUp) * RADIUS < limit && length(walker.pos) < padR + 3;
 
+  const ray = new THREE.Vector3();
+  const aimRay = (): { eye: V3; look: V3 } => {
+    const c = input.cursor();
+    if (!c) return { eye: eyeOf(walker), look: basis(walker).look };
+    ray.set((c.x / Math.max(1, root.clientWidth)) * 2 - 1, 1 - (c.y / Math.max(1, root.clientHeight)) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+    return { eye: [camera.position.x, camera.position.y, camera.position.z], look: [ray.x, ray.y, ray.z] };
+  };
+
   const findTarget = (): Target | null => {
-    const { up, look } = basis(walker);
-    const eye = eyeOf(walker);
+    const { up } = basis(walker);
+    const { eye, look } = aimRay();
     if (onPadZone(PAD_ZONE)) {
       const text = armed === null ? "Leave the moon" : "Stay on the moon";
       const detail = armed === null ? "Fly back to the website" : `Launching in ${Math.ceil(armed)}`;
@@ -353,8 +361,8 @@ export function startMoon(o: MoonOptions) {
     const out = Math.max(2.6, angleBetween(normalize(aim), here) * RADIUS);
     const at = surfacePoint(surfacePoint(here, walker.fwd, out / RADIUS), right, 0.9 / RADIUS);
     const up = normalize(at);
-    const fwd = normalize(tangent(sub(walker.pos, at), up));
-    flagMark = { pos: scale(up, surfaceRadius(up)), fwd: rotateAround(fwd, up, 0.9) };
+    const away = normalize(tangent(sub(at, walker.pos), up));
+    flagMark = { pos: scale(up, surfaceRadius(up)), fwd: rotateAround(away, up, 0.5) };
     flagDrop = 0;
     flagWobble = 0;
     flagWobbleVel = reducedMotion ? 0 : 2.5;
@@ -841,6 +849,7 @@ export function startMoon(o: MoonOptions) {
   const writeStatus = () => {
     const ds = root.dataset;
     const { look } = basis(walker);
+    const cursor = input.cursor();
     const s: Record<string, string | number | boolean> = {
       mode,
       grounded: walker.grounded,
@@ -858,6 +867,7 @@ export function startMoon(o: MoonOptions) {
       found: [...found].sort().join(" "),
       look: look.map((n) => n.toFixed(2)).join(" "),
       pos: walker.pos.map((n) => n.toFixed(1)).join(" "),
+      aim: cursor ? "cursor" : "center",
     };
     ds.ready = "1";
     ds.frame = String(frameCount);
@@ -946,6 +956,12 @@ export function startMoon(o: MoonOptions) {
     dust.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
     renderer.render(scene, camera);
     if (mode === "play") compass();
+    const c = input.cursor();
+    const ck = c ? `${Math.round(c.x)},${Math.round(c.y)}` : "";
+    if (ck !== cursorKey) {
+      cursorKey = ck;
+      hud.aim(c);
+    }
     goals();
     writeStatus();
     saveTimer += dt;
