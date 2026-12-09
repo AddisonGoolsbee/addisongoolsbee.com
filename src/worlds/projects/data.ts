@@ -131,24 +131,53 @@ export function formatDay(t: number) {
 export interface Highlight {
   label: string;
   commit: Commit;
-  quote: boolean;
 }
 
-export const quotable = (subject: string) =>
-  subject.length >= 12 &&
-  !/^(wip\b|merge\b|updates?\b|update\s+\S+$|fix(es|ed)?\b\S*$|finished|first commit|initial commit|init\b|minor\b|small\b|misc\b|cleanup$|test(ing)?$)/i.test(subject) &&
-  !/interrupted by session limit/i.test(subject);
+const NOISE = [
+  /^(merge|merged|wip|revert|squash|bump|release|initial|init|first commit|readme|version|update|updated|updates|remove|removed|drop|tweak|migrate)\b/i,
+  /^(strip|trim|shorten|document|record|log|note|bring|tidy|polish|lint|format|comment|ignore|move|moved|resolve|delete|clean|cleaned|cleanup|need|needs|working on|attempt|give up)\b/i,
+  /\b(wip|session limit|watchdog|typo|oops|asdf|lol|todo|readme|gitignore|index\.html|ip address|url|license|dependencies|deps|formatting|comments?|docstrings?|notes|decision log|changelog|deviations|debug|conflicts?|stuff|crappy|buggy|again|failed|failure|doesn't work|still|folder|files|vscode|if statement|env\.example|requirements\.txt)\b/i,
+  /secret|hint|kumquat|easter|hidden|unlock|password|cheat|konami/i,
+  /(.)\1\1|[:;][()]|\?\?|!!/,
+];
+const VAGUE = new Set(
+  "a an the and or of to for in on at with by from it its this that some more all any new old few bit lot little up out down off as is are be was were not now just also again still very really back into over code file files folder folders directory directories stuff thing things change changes changed update updates updated fix fixes fixed refactor refactored optimize improve improved improvements add added create created make made remove removed implement implemented enable enabled finish finished work works working progress functionality function functions organization structure redundancy validation input user experience broken features feature minor small misc various relevant utils util utility utilities script scripts error errors handling codes messages data model missing naming conventions edge cases processing name if statement project app setup set scaffold skeleton template base basic test tests testing variable variables instructions page site version git main branch write wrote edit tweak tweaks issue issues bug bugs error errors style styles none".split(" "),
+);
+
+const words = (subject: string) => subject.replace(/[…]+$/, "").toLowerCase().match(/[a-z0-9][a-z0-9.+#'-]*/g) ?? [];
+
+export const quotable = (subject: string) => {
+  const w = words(subject);
+  return w.length >= 3 && w.some((x) => !VAGUE.has(x)) && !NOISE.some((re) => re.test(subject));
+};
+
+const weight = (c: Commit) => Math.log2(2 + c.files) - (c.subject.endsWith("…") ? 0.5 : 0);
 
 export function highlights(repo: Repo): Highlight[] {
   const { commits } = repo;
-  const first = commits[0];
-  const good = commits.filter((c) => quotable(c.subject));
-  const picks: Highlight[] = [{ label: "Started", commit: first, quote: quotable(first.subject) }];
-  const biggest = good.reduce<Commit | null>((a, b) => (!a || b.files > a.files ? b : a), null);
-  const latest = good[good.length - 1];
-  if (biggest && biggest !== first && biggest !== latest) picks.push({ label: "Biggest", commit: biggest, quote: true });
-  if (latest && latest !== first) picks.push({ label: "Latest", commit: latest, quote: true });
-  return picks;
+  const seen = new Set<string>();
+  const good = commits.filter((c) => {
+    if (!quotable(c.subject) || (/^fix(e[sd])?\b/i.test(c.subject) && words(c.subject).length < 5)) return false;
+    const key = words(c.subject).slice(0, 3).join(" ").replace(/\d+/g, "#");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (!good.length) return [];
+  const n = commits.length;
+  const start = good[0].index < Math.max(3, n * 0.15) ? good[0] : null;
+  const end = good[good.length - 1];
+  const lately = end !== start && end.index >= n * 0.75 ? end : null;
+  const turns = good
+    .filter((c) => c !== start && c !== lately)
+    .sort((a, b) => weight(b) - weight(a))
+    .slice(0, start || lately ? 2 : 3)
+    .sort((a, b) => a.index - b.index);
+  return [
+    ...(start ? [{ label: "Started", commit: start }] : []),
+    ...turns.map((commit) => ({ label: "Then", commit })),
+    ...(lately ? [{ label: "Lately", commit: lately }] : []),
+  ];
 }
 
 export function activity(repo: Repo, bins: number) {
