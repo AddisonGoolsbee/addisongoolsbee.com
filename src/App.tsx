@@ -26,6 +26,21 @@ const pastVersions = Object.entries(versionApps).map(([appPath, loadApp]) => {
   return { path: `v${dir.split("/")[2].replace(".", "_")}`, component };
 });
 
+const worldModules = import.meta.glob<{ default: Component }>("./worlds/*/index.tsx");
+
+const worlds = Object.entries(worldModules).map(([path, load]) => {
+  const World = lazy(load);
+  return {
+    path: path.split("/")[2],
+    component: () => (
+      <>
+        <Stylesheet css={liveCss} />
+        <World />
+      </>
+    ),
+  };
+});
+
 const Live = () => (
   <>
     <Stylesheet css={liveCss} />
@@ -38,6 +53,9 @@ export default function App() {
     <>
       <Route path="/" component={Live} />
       {pastVersions.map(({ path, component }) => (
+        <Route path={path} component={component} />
+      ))}
+      {worlds.map(({ path, component }) => (
         <Route path={path} component={component} />
       ))}
     </>

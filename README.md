@@ -30,6 +30,12 @@ To freeze the current version (1.3 here) before starting the next one:
 4. Point the 1.3 changelog card at `v1_3`, add a card for the new version, and add a 1.3 signature to `tests/e2e/past-versions.spec.ts`.
 5. Run `pnpm test` twice: the first run writes the new past baselines, the second must pass.
 
+## Worlds
+
+Every folder `src/worlds/<name>/` with an `index.tsx` (default export: a Solid component) is served lazily at `/<name>` with the live stylesheet, so a world's code and its heavy dependencies (three.js, matter-js) never load on the home page. A world owns its folder and nothing else.
+
+The arcade (`/arcade`) finds its games the same way: `src/worlds/arcade/games/<id>/meta.ts` default-exports an `ArcadeMeta` (loaded up front for the menu) and `src/worlds/arcade/games/<id>/game.ts` default-exports an `ArcadeMount` (loaded when the game starts). Both types are in `src/worlds/arcade/types.ts`.
+
 ## Testing
 
 Install a browser once with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHROME_PATH` to a Chrome or Chrome headless shell binary to use that instead (it is launched with `--no-sandbox` and SwiftShader WebGL). Playwright starts its own Vite servers on 127.0.0.1:4391 and 4392; set `PLAYWRIGHT_PORT` to move them (the second takes the next port), so two checkouts can test at once.

@@ -21,7 +21,9 @@
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@types/canvas-confetti": "^1.9.0",
+    "@types/matter-js": "0.19.8",
     "@types/node": "^20.8.10",
+    "@types/three": "0.170.0",
     "autoprefixer": "^10.4.14",
     "gh-pages": "^6.0.0",
     "jsdom": "27.4.0",
@@ -38,9 +40,11 @@
     "@solidjs/router": "^0.15.3",
     "@tailwindcss/forms": "^0.5.6",
     "canvas-confetti": "^1.9.3",
+    "matter-js": "0.20.0",
     "solid-icons": "^1.1.0",
     "solid-js": "^1.9.5",
     "solid-transition-group": "^0.2.3",
+    "three": "0.170.0",
     "vite-plugin-static-copy": "^0.17.0"
   }
 }
