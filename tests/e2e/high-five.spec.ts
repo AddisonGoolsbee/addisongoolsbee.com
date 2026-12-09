@@ -78,6 +78,19 @@ test("keeps the count and still celebrates when a high five is refused", async (
   await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
 });
 
+test("counts presses locally, so ten high fives unlock the particle portrait while the counter is down", async ({ page, expectedErrors }) => {
+  test.slow();
+  expectedErrors.push(/Failed to fetch initial count/, /Failed to increment count/, /ERR_FAILED/);
+  await page.route(`**${DEV_COUNTER_PATH}/**`, (route) => route.abort());
+  await openHome(page);
+  const button = page.getByRole("button", { name: "High five" });
+  const portrait = page.getByTestId("particle-portrait");
+  for (let i = 0; i < 9; i++) await button.click();
+  await expect(portrait).toHaveAttribute("data-portrait", "plain");
+  await button.click();
+  await expect(portrait).toHaveAttribute("data-portrait", "particles");
+});
+
 test("the sound files are served", async ({ request }) => {
   for (const sound of ["/sounds/clap.mp3", "/sounds/kumquat.mp3", "/sounds/gnocchi.mp3"]) {
     const response = await request.get(sound);
