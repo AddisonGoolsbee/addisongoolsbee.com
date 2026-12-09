@@ -7,7 +7,7 @@ crontab -e -> \* \* \* \* \* osascript -e "set Volume 10" && say "a bomb has bee
 
 - Projects page
 - ~~Definitive color palette~~ (`src/palette.ts`)
-- ~~Custom font~~ (DynaPuff and Nunito)
+- ~~Custom font~~ (Fredoka and Nunito)
 
 ## Version 1.4
 

@@ -15,7 +15,7 @@ const config: Config = {
       colors: palette,
       fontFamily: {
         sans: ["Nunito", "ui-rounded", "system-ui", "sans-serif"],
-        display: ["DynaPuff", "Nunito", "ui-rounded", "system-ui", "sans-serif"],
+        display: ["Fredoka", "Nunito", "ui-rounded", "system-ui", "sans-serif"],
       },
       boxShadow: {
         drop: `3px 4px 0 ${palette.ink}`,
