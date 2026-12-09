@@ -1,5 +1,6 @@
 import { type Component, createSignal, For, Show } from "solid-js";
 import { isBlurry, recursionLevel } from "../utils/state";
+import { portraitHidesImage } from "../features/portrait/ParticlePortrait";
 
 type Props = {
   src: string;
@@ -64,6 +65,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
               <img
                 src={props.src}
                 alt="Addison"
+                data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
                 class="w-5/6 sm:w-full h-auto max-h-full object-contain opacity-0 animate-slide-up transition-opacity duration-500"
                 style={`${baseImgStyle} filter: ${isBlurry() ? "blur(8px)" : "none"};`}
                 decoding="async"

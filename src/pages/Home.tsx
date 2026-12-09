@@ -7,6 +7,7 @@ import { useCanonical } from "../utils/canonical";
 import Party from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
 import SecretTypingOverlay from "../components/SecretTypingOverlay";
+import ParticlePortrait from "../features/portrait/ParticlePortrait";
 
 import {
   profileSrc,
@@ -31,6 +32,7 @@ const Home: Component = () => {
   const [topPoint, setTopPoint] = createSignal(window.innerHeight);
   const [imageLoaded, setImageLoaded] = createSignal(false);
   const [isProfileLoaded, setIsProfileLoaded] = createSignal(false);
+  const [frontImage, setFrontImage] = createSignal<HTMLImageElement>();
 
   // Read initial recursion level from URL
   createEffect(() => {
@@ -120,9 +122,10 @@ const Home: Component = () => {
             partyModeActive() ? "sm:left-1/2" : "sm:left-22p"
           }`}
         >
-          <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} />
+          <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
         </div>
       </Show>
+      <ParticlePortrait image={frontImage()} />
       <Show when={imageLoaded()}>
         <Blurb imgTop={topPoint()} />
       </Show>
