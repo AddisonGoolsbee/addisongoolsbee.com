@@ -58,6 +58,7 @@ export default function App() {
       {worlds.map(({ path, component }) => (
         <Route path={path} component={component} />
       ))}
+      {import.meta.env.DEV && <Route path="pocket-test" component={lazy(() => import("./pocket/test/PocketTest"))} />}
     </>
   );
 }
