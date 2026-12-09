@@ -1,5 +1,6 @@
 import { For, Show, createMemo, type Component } from "solid-js";
 import { languageColor } from "./colors";
+import Gallery from "./Gallery";
 import { activity, commitUrl, formatDay, highlights, yearsActive, type Commit, type Repo } from "./data";
 
 const SITE = "addisongoolsbee.com";
@@ -39,6 +40,7 @@ const Card: Component<{
   phone: boolean;
   onClose: () => void;
   onStep: (dir: 1 | -1) => void;
+  stepLabel: string;
   ref: (el: HTMLElement) => void;
   frame: (el: HTMLElement) => void;
 }> = (props) => {
@@ -54,25 +56,25 @@ const Card: Component<{
     <section
       ref={props.frame}
       data-testid="project-card"
+      data-blocks
       data-repo={r().name}
       aria-labelledby="project-card-title"
       class={`${shell()} z-30 flex flex-col overflow-hidden shadow-float`}
     >
       <div class="pj-pop paper text-ink flex flex-col min-h-0 rounded-[inherit]">
-        <div class="flex items-center gap-2 px-6 pt-5 text-sm font-semibold text-muted">
-          <span class="flex items-center gap-1.5">
-            <i class="block w-2.5 h-2.5 rounded-full" style={{ background: languageColor(r().language) }} />
-            {r().language || "Mixed"}
+        <div class={`flex items-center gap-2 pt-4 pb-2 text-sm font-semibold text-muted ${props.phone ? "px-4" : "px-6"}`}>
+          <span class="flex items-center gap-1.5 min-w-0 truncate">
+            <i class="block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: languageColor(r().language) }} />
+            <span class="truncate">{r().language || "Mixed"}</span>
+            <span class="opacity-50">/</span>
+            <span class="shrink-0">{yearsActive(r())}</span>
           </span>
-          <span class="opacity-50">/</span>
-          <span>{yearsActive(r())}</span>
-          <Show when={r().name === SITE}>
-            <span class="ml-1 px-2 py-0.5 rounded-full bg-gold text-ink text-xs font-display font-medium">You are here</span>
-          </Show>
-          <div class="ml-auto flex items-center gap-1 -mr-2">
+          <div class="ml-auto flex items-center gap-1 -mr-2 shrink-0">
             <button
               type="button"
               aria-label="Previous project"
+              data-tip={`Previous ${props.stepLabel}`}
+              data-kbd="["
               class="w-8 h-8 rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring active:scale-90"
               onClick={() => props.onStep(-1)}
             >
@@ -81,6 +83,8 @@ const Card: Component<{
             <button
               type="button"
               aria-label="Next project"
+              data-tip={`Next ${props.stepLabel}`}
+              data-kbd="]"
               class="w-8 h-8 rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring active:scale-90"
               onClick={() => props.onStep(1)}
             >
@@ -90,6 +94,8 @@ const Card: Component<{
               type="button"
               data-testid="project-card-close"
               aria-label="Close project"
+              data-tip="Close the card"
+              data-kbd="Esc"
               class="w-8 h-8 rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90"
               onClick={() => props.onClose()}
             >
@@ -97,18 +103,47 @@ const Card: Component<{
             </button>
           </div>
         </div>
-        <div class="pj-card-scroll overflow-y-auto px-6 pb-6 min-h-0">
+        <div class={`pj-card-scroll overflow-y-auto pb-6 min-h-0 ${props.phone ? "px-4" : "px-6"}`}>
+          <Show when={r().images.length}>
+            <Gallery repo={r()} phone={props.phone} />
+          </Show>
           <h2
             id="project-card-title"
             ref={props.ref}
             tabindex="-1"
-            class="font-display font-semibold text-turquoise text-[1.9rem] leading-tight mt-1 break-words outline-none"
+            class={`font-display font-semibold text-turquoise leading-tight mt-1 break-words outline-none ${props.phone ? "text-[1.5rem]" : "text-[1.9rem]"}`}
           >
             {r().name}
           </h2>
-          <Show when={r().description}>
-            <p class="mt-1.5 text-[0.95rem] leading-relaxed">{r().description}</p>
+          <Show when={r().name === SITE}>
+            <span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-gold text-ink text-xs font-display font-medium">You are here</span>
           </Show>
+          <Show when={r().description}>
+            <p data-testid="project-card-about" class="mt-1.5 text-[0.95rem] leading-relaxed">{r().description}</p>
+          </Show>
+          <div class="flex flex-wrap gap-2.5 mt-4">
+            <Show when={r().homepage}>
+              <a
+                data-testid="project-card-site"
+                href={r().homepage}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-tip={`Open ${homepage()} in a new tab`}
+                class="press press-gold font-display font-medium text-ink rounded-full px-5 py-2 max-w-full truncate"
+              >
+                Visit the site
+              </a>
+            </Show>
+            <a
+              href={r().url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-tip="Read the code on GitHub"
+              class={`press font-display font-medium rounded-full px-5 py-2 ${r().homepage ? "bg-moonlit-hi text-turquoise" : "press-gold text-ink"}`}
+            >
+              View on GitHub
+            </a>
+          </div>
           <Show when={props.star}>
             {(c) => (
               <a
@@ -116,7 +151,8 @@ const Card: Component<{
                 href={commitUrl(r(), c())}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="group mt-3 flex gap-3 items-start rounded-2xl bg-gold/25 px-3.5 py-2.5 transition-transform duration-300 ease-spring hover:-rotate-1 hover:scale-[1.02]"
+                data-tip="Open this commit on GitHub"
+                class="group mt-4 flex gap-3 items-start rounded-2xl bg-gold/25 px-3.5 py-2.5 transition-transform duration-300 ease-spring hover:-rotate-1 hover:scale-[1.02]"
               >
                 <svg viewBox="0 0 20 20" class="w-5 h-5 shrink-0 mt-0.5 text-gold-deep" aria-hidden="true">
                   <path d="M10 1.5 12 8l6.5 2-6.5 2-2 6.5L8 12l-6.5-2L8 8z" fill="currentColor" />
@@ -169,6 +205,7 @@ const Card: Component<{
                       href={commitUrl(r(), h.commit)}
                       target="_blank"
                       rel="noopener noreferrer"
+                      data-tip="Open this commit on GitHub"
                       class="block font-semibold leading-snug break-words rounded hover:text-turquoise hover:underline decoration-2 underline-offset-2"
                     >
                       {h.commit.subject}
@@ -182,26 +219,6 @@ const Card: Component<{
               )}
             </For>
           </ul>
-          <div class="flex flex-wrap gap-3 mt-6">
-            <a
-              href={r().url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="press press-gold font-display font-medium text-ink rounded-full px-5 py-2"
-            >
-              View on GitHub
-            </a>
-            <Show when={r().homepage}>
-              <a
-                href={r().homepage}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="press bg-moonlit-hi font-display font-medium text-turquoise rounded-full px-5 py-2 max-w-full truncate"
-              >
-                {homepage()}
-              </a>
-            </Show>
-          </div>
         </div>
       </div>
     </section>

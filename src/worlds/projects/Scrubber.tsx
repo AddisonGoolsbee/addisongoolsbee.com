@@ -1,4 +1,4 @@
-import { For, createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { countUpTo, formatDay, formatMonth } from "./data";
 import type { Timeline } from "./timeline";
 
@@ -17,6 +17,7 @@ const Scrubber: Component<{
 }> = (props) => {
   let track!: HTMLDivElement;
   const [trackWidth, setTrackWidth] = createSignal(600);
+  const [peek, setPeek] = createSignal<number | null>(null);
   onMount(() => {
     const ro = new ResizeObserver(() => setTrackWidth(track.clientWidth));
     ro.observe(track);
@@ -47,10 +48,18 @@ const Scrubber: Component<{
   const label = () => (props.u >= 1 ? `Up to ${formatDay(tl().end)}` : formatMonth(tl().toTime(props.u)));
   const count = createMemo(() => countUpTo(props.times, props.u));
 
-  const seekAt = (clientX: number) => {
+  const fraction = (clientX: number) => {
     const rect = track.getBoundingClientRect();
-    props.onSeek(tl().unwarp((clientX - rect.left) / rect.width));
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
   };
+  const seekAt = (clientX: number) => props.onSeek(tl().unwarp(fraction(clientX)));
+  const peekLabel = createMemo(() => {
+    const x = peek();
+    if (x === null) return null;
+    const u = tl().unwarp(x);
+    const n = countUpTo(props.times, u);
+    return { x, month: formatMonth(tl().toTime(u)), count: `${n.toLocaleString("en-US")} ${n === 1 ? "commit" : "commits"} by then` };
+  });
 
   const onKey = (e: KeyboardEvent) => {
     const step = { ArrowRight: MONTH, ArrowUp: MONTH, ArrowLeft: -MONTH, ArrowDown: -MONTH, PageUp: 12 * MONTH, PageDown: -12 * MONTH }[e.key];
@@ -67,6 +76,8 @@ const Scrubber: Component<{
         type="button"
         data-testid="play"
         aria-label={props.playing ? "Pause history" : "Replay history"}
+        data-tip={props.playing ? "Pause the replay" : "Replay every commit since 2019"}
+        data-kbd="Space"
         class="press press-gold shrink-0 w-12 h-12 rounded-full grid place-items-center text-ink"
         onClick={() => props.onToggle()}
       >
@@ -86,7 +97,7 @@ const Scrubber: Component<{
             data-testid="sound"
             aria-label="Chimes"
             aria-pressed={props.sound}
-            title={props.sound ? "Chimes on" : "Chimes off"}
+            data-tip={props.sound ? "Mute the chimes" : "Chime softly as commits light up"}
             class={`self-center w-7 h-7 -my-1 rounded-full grid place-items-center transition-[transform,color,background-color] duration-300 ease-spring hover:scale-110 active:scale-90 ${
               props.sound ? "text-gold bg-gold/15" : "text-starlight/45 hover:text-starlight"
             }`}
@@ -122,9 +133,25 @@ const Scrubber: Component<{
           }}
           onPointerMove={(e) => {
             if (e.currentTarget.hasPointerCapture(e.pointerId)) seekAt(e.clientX);
+            setPeek(e.pointerType === "mouse" || e.currentTarget.hasPointerCapture(e.pointerId) ? fraction(e.clientX) : null);
           }}
+          onPointerUp={(e) => e.pointerType !== "mouse" && setPeek(null)}
+          onPointerCancel={() => setPeek(null)}
+          onPointerLeave={() => setPeek(null)}
           onKeyDown={onKey}
         >
+          <Show when={peekLabel()}>
+            {(l) => (
+              <span
+                data-testid="scrubber-peek"
+                class="pj-tip-pop absolute bottom-[calc(100%+30px)] z-10 pointer-events-none whitespace-nowrap rounded-xl bg-moonlit-hi text-ink px-2.5 py-1.5 shadow-float text-center"
+                style={{ left: `clamp(70px, ${l().x * 100}%, calc(100% - 70px))`, transform: "translateX(-50%)" }}
+              >
+                <span class="block font-display font-medium leading-tight">{l().month}</span>
+                <span class="block text-[11px] font-semibold text-muted">{l().count}</span>
+              </span>
+            )}
+          </Show>
           <svg viewBox="0 0 1000 40" preserveAspectRatio="none" class="absolute inset-0 w-full h-full" aria-hidden="true">
             <defs>
               <clipPath id="pj-lit">

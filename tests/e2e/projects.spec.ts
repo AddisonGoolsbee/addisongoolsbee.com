@@ -262,3 +262,191 @@ test("pauses while hidden and leaves nothing running after going home", async ({
   expect(after.attached).toBe(false);
   expect(later).toBe(after.draws);
 });
+
+async function labelCenter(page: Page, name: string) {
+  const label = page.locator(`[data-testid="project-label-${name}"][data-shown=true]`);
+  await expect(label).toHaveCount(1);
+  const box = (await label.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test("a project name always opens its own project and says what it is on hover", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  const { x, y } = await labelCenter(page, "rankyale");
+  await page.mouse.move(x, y);
+  const popup = page.getByTestId("popup-region");
+  await expect(popup).toContainText("rankyale");
+  await expect(popup).toContainText("TypeScript, 2025, 93 commits");
+  const tip = (await page.getByTestId("popup").boundingBox())!;
+  expect(tip.y + tip.height <= y - 8 || tip.y >= y + 8).toBe(true);
+  expect(tip.x).toBeGreaterThanOrEqual(0);
+  expect(tip.x + tip.width).toBeLessThanOrEqual(1440);
+  await page.mouse.click(x, y);
+  await expect(card(page)).toHaveAttribute("data-repo", "rankyale");
+  await expect(page).toHaveURL(/\?project=rankyale$/);
+});
+
+test("controls explain themselves on hover", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await page.getByTestId("play").hover();
+  await expect(page.getByTestId("popup-control")).toContainText("Replay every commit since 2019");
+  await page.getByTestId("project-list-toggle").hover();
+  await expect(page.getByTestId("popup-control")).toContainText("Search and browse every project");
+  const slider = page.getByRole("slider", { name: "History timeline" });
+  const box = (await slider.boundingBox())!;
+  await page.mouse.move(box.x + 4, box.y + box.height / 2);
+  await expect(page.getByTestId("scrubber-peek")).toContainText("2019");
+});
+
+test("a star says which commit it is before you open it", async ({ page }) => {
+  await page.goto("/projects?project=wiry");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await settle(page);
+  await page.getByTestId("project-card-close").click();
+  await settle(page);
+  const label = page.locator("[data-testid=project-label-wiry][data-shown=true]");
+  const x = Number(await label.getAttribute("data-x"));
+  const y = Number(await label.getAttribute("data-y"));
+  let found = false;
+  for (let r = 0; r < 90 && !found; r += 7) {
+    for (let a = 0; a < 12 && !found; a++) {
+      await page.mouse.move(x + r * Math.cos((a * Math.PI) / 6), y + r * Math.sin((a * Math.PI) / 6));
+      found = (await page.getByTestId("popup-star").count()) > 0;
+    }
+  }
+  expect(found).toBe(true);
+  await expect(page.getByTestId("popup-star")).toContainText("wiry");
+  await expect(page.getByTestId("popup-star")).toContainText(/\w{3} \d+, 2026/);
+});
+
+test("keeps the selected project and commit in the address", async ({ page }) => {
+  const hash = data.repos.find((r) => r.name === "wiry")!.hashes[0];
+  await page.goto(`/projects?project=wiry&commit=${hash}`);
+  await expect(root(page)).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+  await expect(root(page)).toHaveAttribute("data-intro", "false");
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await expect(page.getByTestId("project-card-star")).toContainText(hash);
+  await page.reload();
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await page.getByTestId("projects-home").click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
+  await expect(root(page)).toHaveAttribute("data-intro", "false");
+  await page.getByTestId("project-card-close").click();
+  await expect(page).toHaveURL(/\/projects$/);
+});
+
+test("shows a project's pictures in a gallery and a lightbox", async ({ page }) => {
+  await page.goto("/projects?project=blindfold-art");
+  await expect(card(page)).toHaveAttribute("data-repo", "blindfold-art");
+  await expect(page.getByTestId("project-gallery-thumb")).toHaveCount(5);
+  await page.getByTestId("project-gallery-thumb").nth(2).click();
+  await expect(page.getByTestId("project-gallery-lead").locator("img")).toHaveAttribute("src", /blindfold-art-3-t\.webp$/);
+  await page.getByTestId("project-gallery-lead").click();
+  const image = page.getByTestId("lightbox-image");
+  await expect(image).toHaveAttribute("src", /blindfold-art-3\.webp$/);
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1600);
+  await page.keyboard.press("ArrowRight");
+  await expect(image).toHaveAttribute("src", /blindfold-art-4\.webp$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("lightbox")).toHaveCount(0);
+  await expect(card(page)).toHaveAttribute("data-repo", "blindfold-art");
+});
+
+test("loads no pictures until something needs them", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/project-media/") && asked.push(r.url()));
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  expect(asked).toEqual([]);
+  await page.getByTestId("project-list-toggle").click();
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  expect(asked.every((u) => u.endsWith("-t.webp"))).toBe(true);
+});
+
+test("keeps the date and the camera in agreement", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await settle(page);
+  const before = await pose(page);
+  const slider = page.getByRole("slider", { name: "History timeline" });
+  const box = (await slider.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.15, box.y + box.height / 2);
+  await settle(page);
+  const early = await pose(page);
+  expect(Math.abs(early.yaw - before.yaw)).toBeGreaterThan(0.5);
+  await page.keyboard.press("Home");
+  await expect(page.getByTestId("scrubber-count")).toHaveText("0");
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-item-wiry").click();
+  await expect.poll(async () => Number(await root(page).getAttribute("data-time"))).toBeGreaterThan(0.95);
+  await expect(page.locator("[data-testid=project-label-wiry]")).toHaveAttribute("data-shown", "true");
+});
+
+test("steps through the search results and draws honest bars", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await page.getByTestId("project-list-toggle").click();
+  await page.getByTestId("project-search").fill("three.js");
+  const items = page.locator("[data-testid^=project-item-]");
+  const names = (await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.slice("project-item-".length))));
+  expect(names.length).toBeGreaterThan(2);
+  await page.getByTestId("project-search").press("Enter");
+  await expect(card(page)).toHaveAttribute("data-repo", names[0]);
+  await page.getByRole("button", { name: "Next project" }).click();
+  await expect(card(page)).toHaveAttribute("data-repo", names[1]);
+  await page.getByRole("button", { name: "Previous project" }).click();
+  await page.getByRole("button", { name: "Previous project" }).click();
+  await expect(card(page)).toHaveAttribute("data-repo", names[names.length - 1]);
+  await page.getByTestId("project-search").fill("");
+  const widths = await page.locator("[data-testid^=project-item-]").evaluateAll((els) =>
+    els.map((e) => ({
+      n: Number(e.textContent!.match(/(\d+) commits?/)![1]),
+      w: e.querySelector<HTMLElement>("[data-testid=project-item-bar]")!.getBoundingClientRect().width,
+    })),
+  );
+  const most = widths.reduce((a, b) => (b.n > a.n ? b : a));
+  for (const { n, w } of widths) if (n / most.n > 0.05) expect(w / most.w).toBeCloseTo(n / most.n, 1);
+});
+
+test("explains the sky with a key that stays open", async ({ page }) => {
+  await open(page);
+  await skipIntro(page);
+  await expect(page.getByTestId("legend")).toBeVisible();
+  await expect(page.getByTestId("legend")).toContainText("A star is one commit");
+  await page.mouse.move(720, 450);
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId("legend")).toBeVisible();
+  await page.getByTestId("legend-toggle").click();
+  await expect(page.getByTestId("legend")).toHaveCount(0);
+});
+
+test("on a phone a tap previews and a second tap opens, and the covered controls step aside", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/projects?project=addisongoolsbee.com");
+  await expect(card(page)).toHaveAttribute("data-repo", "addisongoolsbee.com");
+  const close = (await page.getByTestId("project-card-close").boundingBox())!;
+  expect(close.x + close.width).toBeLessThanOrEqual(320);
+  await expect(page.getByTestId("project-card-site")).toBeInViewport();
+  await expect(page.getByTestId("scrubber").locator("xpath=..")).toHaveAttribute("inert");
+  await expect(page.getByTestId("project-list-toggle")).toContainText("List");
+  await page.getByTestId("project-card-close").tap();
+  await expect(card(page)).toHaveCount(0);
+  await settle(page);
+  const label = page.locator("[data-testid^=project-label-][data-shown=true]").first();
+  const name = (await label.getAttribute("data-testid"))!.slice("project-label-".length);
+  const box = (await label.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByTestId("popup-region")).toContainText(name);
+  await expect(page.getByTestId("popup-region")).toContainText("Tap again to open");
+  await expect(card(page)).toHaveCount(0);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(card(page)).toHaveAttribute("data-repo", name);
+  await context.close();
+});

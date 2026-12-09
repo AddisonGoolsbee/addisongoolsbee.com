@@ -170,3 +170,22 @@ export function matches(repo: Repo, query: string) {
   if (!q) return true;
   return [repo.name, repo.description, repo.language].some((s) => s.toLowerCase().includes(q));
 }
+
+export function substance(repo: Repo) {
+  return (
+    Math.log2(1 + repo.commits.length) +
+    0.5 * Math.log2(1 + repo.files) +
+    (repo.homepage ? 2 : 0) +
+    (repo.images.length ? 2 : 0) +
+    Math.min(repo.description.length, 120) / 30
+  );
+}
+
+export function featured(repos: Repo[], count: number, skip: string) {
+  return repos
+    .filter((r) => r.name !== skip)
+    .sort((a, b) => substance(b) - substance(a))
+    .slice(0, count);
+}
+
+export const listOrder = (repos: Repo[], query: string) => repos.filter((r) => matches(r, query)).sort((a, b) => b.last - a.last);

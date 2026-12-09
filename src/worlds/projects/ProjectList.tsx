@@ -1,9 +1,10 @@
 import { For, Show, createMemo, type Component } from "solid-js";
 import { languageColor } from "./colors";
-import { matches, yearsActive, type Repo } from "./data";
+import { listOrder, pictureUrl, yearsActive, type Repo } from "./data";
 
 const ProjectList: Component<{
   repos: Repo[];
+  picks: Repo[];
   query: string;
   selected: number;
   phone: boolean;
@@ -13,7 +14,58 @@ const ProjectList: Component<{
   searchRef: (el: HTMLInputElement) => void;
 }> = (props) => {
   const most = createMemo(() => Math.max(...props.repos.map((r) => r.commits.length)));
-  const shown = createMemo(() => [...props.repos].filter((r) => matches(r, props.query)).sort((a, b) => b.last - a.last));
+  const shown = createMemo(() => listOrder(props.repos, props.query));
+  const item = (repo: Repo, about: boolean) => (
+    <li>
+      <button
+        type="button"
+        data-testid={`project-${about ? "pick" : "item"}-${repo.name}`}
+        aria-current={props.selected === repo.index ? "true" : undefined}
+        data-tip={about ? undefined : repo.description || undefined}
+        data-tip-side="right"
+        class={`group w-full text-left rounded-2xl px-3 py-2 flex items-center gap-3 transition-[background-color,transform] duration-300 ease-spring hover:bg-white/[.07] active:scale-[.98] ${
+          props.selected === repo.index ? "bg-gold/15 shadow-[inset_0_0_0_1.5px_rgba(255,207,63,.7)]" : ""
+        }`}
+        onClick={() => props.onPick(repo.index)}
+      >
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center gap-2">
+            <i class="block w-2 h-2 rounded-full shrink-0" style={{ background: languageColor(repo.language) }} />
+            <span class="font-display font-medium truncate group-hover:text-gold transition-colors">{repo.name}</span>
+            <span class="ml-auto text-xs font-bold text-starlight/45 shrink-0">{yearsActive(repo)}</span>
+          </span>
+          {about ? (
+            <span class="block mt-0.5 pl-4 text-xs font-semibold leading-snug text-starlight/60 line-clamp-2">{repo.description}</span>
+          ) : (
+            <span class="flex items-center gap-2 mt-1 pl-4">
+              <span class="h-1 rounded-full bg-white/10 flex-1 overflow-hidden">
+                <span
+                  data-testid="project-item-bar"
+                  class="block h-full rounded-full"
+                  style={{ width: `${Math.max(1.5, (repo.commits.length / most()) * 100)}%`, background: languageColor(repo.language) }}
+                />
+              </span>
+              <span class="text-xs font-semibold text-starlight/60 w-[4.5rem] text-right shrink-0">
+                {repo.commits.length} {repo.commits.length === 1 ? "commit" : "commits"}
+              </span>
+            </span>
+          )}
+        </span>
+        <Show when={repo.images[0]}>
+          {(pic) => (
+            <img
+              src={pictureUrl(pic(), "thumb")}
+              alt=""
+              loading="lazy"
+              width={pic().w}
+              height={pic().h}
+              class={`shrink-0 rounded-lg object-cover object-top bg-white/5 transition-transform duration-300 ease-spring group-hover:scale-105 ${about ? "w-16 h-11" : "w-12 h-8"}`}
+            />
+          )}
+        </Show>
+      </button>
+    </li>
+  );
   const shell = () =>
     props.phone
       ? "fixed inset-x-2 bottom-2 top-[22dvh] rounded-[1.75rem]"
@@ -22,6 +74,7 @@ const ProjectList: Component<{
   return (
     <nav
       data-testid="project-list"
+      data-blocks
       aria-label="All projects"
       class={`${shell()} pj-glass pj-rise z-30 flex flex-col overflow-hidden text-starlight`}
     >
@@ -54,6 +107,8 @@ const ProjectList: Component<{
         <button
           type="button"
           aria-label="Close project list"
+          data-tip="Close the list"
+          data-kbd="Esc"
           class="w-9 h-9 shrink-0 rounded-full grid place-items-center hover:bg-white/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90"
           onClick={() => props.onClose()}
         >
@@ -71,38 +126,12 @@ const ProjectList: Component<{
           buttons[Math.min(buttons.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
         }}
       >
-        <For each={shown()}>
-          {(repo) => (
-            <li>
-              <button
-                type="button"
-                data-testid={`project-item-${repo.name}`}
-                aria-current={props.selected === repo.index ? "true" : undefined}
-                class={`group w-full text-left rounded-2xl px-3 py-2 transition-[background-color,transform] duration-300 ease-spring hover:bg-white/[.07] active:scale-[.98] ${
-                  props.selected === repo.index ? "bg-gold/15 shadow-[inset_0_0_0_1.5px_rgba(255,207,63,.7)]" : ""
-                }`}
-                onClick={() => props.onPick(repo.index)}
-              >
-                <span class="flex items-center gap-2">
-                  <i class="block w-2 h-2 rounded-full shrink-0" style={{ background: languageColor(repo.language) }} />
-                  <span class="font-display font-medium truncate group-hover:text-gold transition-colors">{repo.name}</span>
-                  <span class="ml-auto text-xs font-bold text-starlight/45 shrink-0">{yearsActive(repo)}</span>
-                </span>
-                <span class="flex items-center gap-2 mt-1 pl-4">
-                  <span class="h-1 rounded-full bg-white/10 flex-1 overflow-hidden">
-                    <span
-                      class="block h-full rounded-full"
-                      style={{ width: `${Math.max(3, Math.sqrt(repo.commits.length / most()) * 100)}%`, background: languageColor(repo.language) }}
-                    />
-                  </span>
-                  <span class="text-xs font-semibold text-starlight/60 w-[4.5rem] text-right shrink-0">
-                    {repo.commits.length} {repo.commits.length === 1 ? "commit" : "commits"}
-                  </span>
-                </span>
-              </button>
-            </li>
-          )}
-        </For>
+        <Show when={!props.query.trim()}>
+          <li class="px-3 pt-1 pb-1 text-[0.7rem] font-bold uppercase tracking-wider text-gold/90">Start here</li>
+          <For each={props.picks}>{(repo) => item(repo, true)}</For>
+          <li class="px-3 pt-4 pb-1 text-[0.7rem] font-bold uppercase tracking-wider text-starlight/50">Everything, latest first</li>
+        </Show>
+        <For each={shown()}>{(repo) => item(repo, false)}</For>
         <Show when={!shown().length}>
           <li class="px-3 py-6 text-center text-starlight/50 font-semibold">Nothing matches that.</li>
         </Show>
