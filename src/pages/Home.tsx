@@ -12,6 +12,7 @@ import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
 import Planets from "../features/space/Planets";
 import Cord from "../features/collapse/Cord";
+import BackstageCorner from "../features/backstage/Corner";
 
 import {
   profileSrc,
@@ -138,6 +139,7 @@ const Home: Component = () => {
       </Show>
       <Changelog handleRecursion={handleRecursion} />
       <Cord />
+      <BackstageCorner />
     </div>
   );
 };

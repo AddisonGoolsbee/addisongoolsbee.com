@@ -1,0 +1,88 @@
+export type Sound = ReturnType<typeof createSound>;
+
+export function createSound() {
+  let ctx: AudioContext | null = null;
+  let out: GainNode | null = null;
+
+  const audio = () => {
+    if (!ctx) {
+      ctx = new AudioContext();
+      out = ctx.createGain();
+      out.gain.value = 0.5;
+      out.connect(ctx.destination);
+    }
+    return { ctx, out: out! };
+  };
+
+  const tone = (freq: number, end: number, dur: number, gain: number, type: OscillatorType, delay = 0) => {
+    const { ctx, out } = audio();
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(end, t + dur);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(gain, t + 0.005);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(env).connect(out);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  };
+
+  const noise = (dur: number, freq: number, q: number, gain: number, delay = 0, sweepTo = freq) => {
+    const { ctx, out } = audio();
+    const t = ctx.currentTime + delay;
+    const length = Math.ceil(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(freq, t);
+    filter.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.02, dur / 4));
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter).connect(env).connect(out);
+    src.start(t);
+  };
+
+  return {
+    breaker(on: boolean) {
+      noise(0.03, 3200, 1.2, 0.25);
+      tone(on ? 140 : 110, 60, 0.12, 0.35, "triangle", 0.012);
+      noise(0.05, 900, 2, 0.12, 0.02);
+    },
+    tally() {
+      noise(0.025, 2600, 3, 0.22);
+      tone(420, 300, 0.05, 0.12, "square", 0.002);
+      noise(0.03, 1800, 3, 0.16, 0.07);
+    },
+    knock() {
+      tone(95, 55, 0.16, 0.3, "sine");
+      noise(0.06, 500, 1.5, 0.12);
+    },
+    latch() {
+      noise(0.03, 2400, 2, 0.3);
+      tone(260, 180, 0.04, 0.12, "square", 0.01);
+    },
+    creak() {
+      noise(0.9, 380, 14, 0.22, 0.05, 620);
+      tone(70, 52, 0.9, 0.08, "sawtooth", 0.05);
+    },
+    thud() {
+      tone(62, 38, 0.35, 0.45, "sine");
+      noise(0.12, 300, 1, 0.18);
+    },
+    close() {
+      void ctx?.close();
+      ctx = null;
+      out = null;
+    },
+  };
+}

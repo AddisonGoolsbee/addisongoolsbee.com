@@ -348,4 +348,7 @@ img[data-portrait="particles"] {
   [data-collapse] {
     display: none;
   }
+  .bs-own {
+    display: none !important;
+  }
 }
