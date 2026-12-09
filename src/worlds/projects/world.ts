@@ -1,7 +1,7 @@
 import { createChimes, type Chimes } from "./chimes";
 import { countUpTo, type Projects } from "./data";
 import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
-import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MIN_DIST, type Drive } from "./rig";
+import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MAX_PITCH, MIN_DIST, type Drive } from "./rig";
 import { createScene, R, type View } from "./scene";
 import type { Timeline } from "./timeline";
 
@@ -9,6 +9,9 @@ const INTRO_SECONDS = 9;
 const FLING_WINDOW = 100;
 const TOP = 112;
 const MAX_FLING = 3;
+const EDGE = 0.12;
+const EDGE_RATE = 1.4;
+const LOOK_GAIN = 0.5;
 const PLAY_SECONDS = 26;
 
 export type Box = [number, number, number, number];
@@ -156,6 +159,9 @@ export function createWorld(opts: WorldOptions): World {
   const pointers = new Map<number, { x: number; y: number }>();
   let gesture: { dragged: boolean; startX: number; startY: number; pinch: number; trail: number[][] } | null = null;
   let hoverPoint: { x: number; y: number } | null = null;
+  let press: { id: number; x: number; y: number; moved: boolean } | null = null;
+  let pending = { yaw: 0, pitch: 0 };
+  let looking = false;
   let wheelAnchor: { point: number[]; x: number; y: number; t: number } | null = null;
   let lastInput = -Infinity;
   let hoverDirty = false;
@@ -222,10 +228,46 @@ export function createWorld(opts: WorldOptions): World {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
+  const turn = (dYaw: number, dPitch: number) => {
+    if (rig.goal && Math.abs(shortestAngle(rig.yaw, rig.goal.yaw)) + Math.abs(rig.goal.pitch - rig.pitch) < 0.02) rig.goal = null;
+    if (rig.goal) {
+      rig.goal.yaw += dYaw;
+      rig.goal.pitch = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, rig.goal.pitch + dPitch));
+    } else look(rig, dYaw, dPitch);
+    hoverDirty = true;
+  };
+
+  const edge = (t: number) => (t < EDGE ? -(((EDGE - t) / EDGE) ** 2) : t > 1 - EDGE ? ((t - 1 + EDGE) / EDGE) ** 2 : 0);
+
+  const mouseLook = (dt: number) => {
+    if (mode === "intro" || document.hidden) {
+      pending = { yaw: 0, pitch: 0 };
+      return;
+    }
+    const take = calm ? 1 : 1 - Math.exp(-dt * 16);
+    let dYaw = pending.yaw * take;
+    let dPitch = pending.pitch * take;
+    pending.yaw -= dYaw;
+    pending.pitch -= dPitch;
+    if (hoverPoint && !calm) {
+      dYaw += edge(hoverPoint.x / width) * EDGE_RATE * grabScale(rig) * dt;
+      dPitch -= edge(hoverPoint.y / height) * EDGE_RATE * 0.6 * (1 - rig.dist) * dt;
+    }
+    looking = Math.abs(dYaw) + Math.abs(dPitch) > 1e-5;
+    if (looking) {
+      turn(dYaw, dPitch);
+      stopCinema();
+    }
+  };
+
   const onPointerDown = (e: PointerEvent) => {
     canvas.setPointerCapture(e.pointerId);
     lastInput = clock;
     const pt = local(e);
+    if (e.pointerType === "mouse") {
+      press = { id: e.pointerId, x: pt.x, y: pt.y, moved: false };
+      return;
+    }
     pointers.set(e.pointerId, pt);
     rig.vYaw = rig.vPitch = 0;
     if (pointers.size === 1) gesture = { dragged: false, startX: pt.x, startY: pt.y, pinch: 0, trail: [] };
@@ -238,9 +280,16 @@ export function createWorld(opts: WorldOptions): World {
 
   const onPointerMove = (e: PointerEvent) => {
     const pt = local(e);
-    if (e.pointerType === "mouse" && !pointers.size) {
+    if (e.pointerType === "mouse") {
+      if (hoverPoint) {
+        const k = pixelAngle() * LOOK_GAIN;
+        pending.yaw += (pt.x - hoverPoint.x) * k * grabScale(rig);
+        pending.pitch -= (pt.y - hoverPoint.y) * k * (1 - rig.dist);
+      }
+      if (press && Math.hypot(pt.x - press.x, pt.y - press.y) > 4) press.moved = true;
       hoverPoint = pt;
       hoverDirty = true;
+      return;
     }
     const prev = pointers.get(e.pointerId);
     if (!prev || !gesture) return;
@@ -273,6 +322,19 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") {
+      if (e.type === "pointerup" && press?.id === e.pointerId && !press.moved) {
+        const pt = local(e);
+        const hit = targetAt(pt.x, pt.y, false);
+        if (hit) {
+          target = null;
+          events.select(hit.repo, hit.commit);
+        }
+        hoverDirty = true;
+      }
+      press = null;
+      return;
+    }
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
     if (!gesture) return;
@@ -328,6 +390,7 @@ export function createWorld(opts: WorldOptions): World {
 
   const onPointerLeave = () => {
     hoverPoint = null;
+    pending = { yaw: 0, pitch: 0 };
     hoverDirty = true;
   };
 
@@ -348,7 +411,10 @@ export function createWorld(opts: WorldOptions): World {
     }
   };
   const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
-  const onBlur = () => keys.clear();
+  const onBlur = () => {
+    keys.clear();
+    onPointerLeave();
+  };
 
   const drive = (): Drive => {
     const d: Drive = { yaw: 0, pitch: 0, dist: 0 };
@@ -369,7 +435,7 @@ export function createWorld(opts: WorldOptions): World {
     } else if (!target?.touch) target = null;
     if (target && (firstU[target.repo] > u || !matchesFlags[target.repo])) target = null;
     hovered = target?.repo ?? -1;
-    canvas.style.cursor = gesture?.dragged ? "grabbing" : target ? "pointer" : "grab";
+    canvas.style.cursor = gesture?.dragged ? "grabbing" : target ? "pointer" : "default";
     let info: HoverInfo | null = null;
     if (target) {
       let box: Box = [target.x - 16, target.y - 16, target.x + 16, target.y + 16];
@@ -604,6 +670,7 @@ export function createWorld(opts: WorldOptions): World {
     advanceTime(dt);
     cinema();
     holdAnchor();
+    mouseLook(dt);
     stepRig(rig, drive(), dt);
     panel.x += (panel.tx - panel.x) * (1 - Math.exp(-dt * 9));
     panel.y += (panel.ty - panel.y) * (1 - Math.exp(-dt * 9));
@@ -623,7 +690,7 @@ export function createWorld(opts: WorldOptions): World {
     updateLabels();
     const pose = `${rig.yaw.toFixed(2)} ${rig.pitch.toFixed(2)} ${rig.dist.toFixed(2)}`;
     if (pose !== canvas.dataset.pose) canvas.dataset.pose = pose;
-    const still = String(!mode && !tween && Math.abs(rig.vYaw) + Math.abs(rig.vPitch) + Math.abs(rig.vDist) < 0.003 && Math.abs(rig.dist - rig.distGoal) < 0.002);
+    const still = String(!mode && !tween && !looking && Math.abs(rig.vYaw) + Math.abs(rig.vPitch) + Math.abs(rig.vDist) < 0.003 && Math.abs(rig.dist - rig.distGoal) < 0.002);
     if (still !== canvas.dataset.still) canvas.dataset.still = still;
     events.clock(u, mode !== null, mode === "intro");
     if (!readySent) {
