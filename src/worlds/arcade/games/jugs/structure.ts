@@ -24,10 +24,17 @@ export interface Bounds {
   top: number;
 }
 
+export interface Overhang {
+  x: number;
+  y: number;
+  edge: number;
+  cm: number;
+}
+
 export interface Features {
   heightCm: number;
   standing: number;
-  cantilevers: number[];
+  overhangs: Overhang[];
   corners: number;
   inverted: number;
   bridges: number;
@@ -36,8 +43,17 @@ export interface Features {
 }
 
 const TAU = Math.PI * 2;
+export const MIN_OVERHANG_CM = 6;
 
-export function standingSet(ids: number[], contacts: Contact[]): Set<number> {
+export function overhangOf(x: number, y: number, plinth: Bounds): Overhang | undefined {
+  const edge = x < plinth.left ? plinth.left : x > plinth.right ? plinth.right : undefined;
+  if (edge === undefined) return undefined;
+  const cm = Math.round(Math.abs(x - edge) / UNITS_PER_CM);
+  return cm > MIN_OVERHANG_CM ? { x, y, edge, cm } : undefined;
+}
+
+export function standingSet(poses: Pose[], contacts: Contact[]): Set<number> {
+  const height = new Map(poses.map((p) => [p.id, p.y]));
   const grounded = new Set<number>();
   const links = new Map<NodeId, NodeId[]>();
   for (const c of contacts) {
@@ -46,12 +62,29 @@ export function standingSet(ids: number[], contacts: Contact[]): Set<number> {
     links.set(c.a, [...(links.get(c.a) ?? []), c.b]);
     links.set(c.b, [...(links.get(c.b) ?? []), c.a]);
   }
-  const known = new Set(ids);
+  const supports = new Map<number, NodeId[]>();
+  for (const c of contacts) {
+    for (const [top, base] of [
+      [c.a, c.b],
+      [c.b, c.a],
+    ]) {
+      const y = typeof top === "number" ? height.get(top) : undefined;
+      if (y !== undefined && typeof top === "number" && c.y > y + 4) supports.set(top, [...(supports.get(top) ?? []), base]);
+    }
+  }
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [id, under] of supports) {
+      if (grounded.has(id) || !under.every((s) => s === "floor" || (typeof s === "number" && grounded.has(s)))) continue;
+      grounded.add(id);
+      grew = true;
+    }
+  }
   const seen = new Set<number>();
   const queue: NodeId[] = ["plinth"];
   while (queue.length) {
     for (const next of links.get(queue.shift()!) ?? []) {
-      if (typeof next !== "number" || !known.has(next) || grounded.has(next) || seen.has(next)) continue;
+      if (typeof next !== "number" || !height.has(next) || grounded.has(next) || seen.has(next)) continue;
       seen.add(next);
       queue.push(next);
     }
@@ -79,16 +112,13 @@ export function orientation(angle: number): "upright" | "inverted" | "lying" | "
 }
 
 export function analyze(poses: Pose[], contacts: Contact[], plinth: Bounds): Features {
-  const standing = standingSet(
-    poses.map((p) => p.id),
-    contacts,
-  );
+  const standing = standingSet(poses, contacts);
   const up = poses.filter((p) => standing.has(p.id));
   const byId = new Map(poses.map((p) => [p.id, p]));
   const features: Features = {
     heightCm: 0,
     standing: up.length,
-    cantilevers: [],
+    overhangs: [],
     corners: 0,
     inverted: 0,
     bridges: 0,
@@ -98,8 +128,8 @@ export function analyze(poses: Pose[], contacts: Contact[], plinth: Bounds): Fea
   let highest: Pose | undefined;
   for (const p of up) {
     if (!highest || p.top < highest.top) highest = p;
-    const overhang = Math.max(plinth.left - p.x, p.x - plinth.right);
-    if (overhang > 6 * UNITS_PER_CM) features.cantilevers.push(Math.round(overhang / UNITS_PER_CM));
+    const overhang = overhangOf(p.x, p.y, plinth);
+    if (overhang) features.overhangs.push(overhang);
     const o = orientation(p.angle);
     if (o === "corner") features.corners++;
     if (o === "inverted") features.inverted++;
