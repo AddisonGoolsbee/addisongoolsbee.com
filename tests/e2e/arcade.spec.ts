@@ -12,6 +12,7 @@ test.describe.configure({ timeout: 60_000 });
 
 const arcade = (page: Page) => page.getByTestId("arcade");
 const juggle = (page: Page) => page.getByTestId("juggle");
+const room = (page: Page) => page.getByTestId("arcade-room");
 
 async function distinctColors(page: Page, testId: string) {
   const shot = await page.getByTestId(testId).screenshot();
@@ -165,18 +166,23 @@ test.describe("arcade room", () => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await page.mouse.move(720, 430);
+    await expect(room(page)).toHaveAttribute("data-hover-at", "720,430");
+    await expect(room(page)).toHaveAttribute("data-hover", "juggle");
     await expect(page.getByTestId("arcade-hover")).toContainText("Juggle");
     await page.mouse.move(1432, 430, { steps: 10 });
     await expect(arcade(page)).toHaveAttribute("data-focus", "board", { timeout: 15_000 });
     await page.mouse.move(8, 430, { steps: 10 });
     await expect(arcade(page)).toHaveAttribute("data-focus", "door", { timeout: 15_000 });
     await page.mouse.move(720, 40, { steps: 4 });
+    await expect(room(page)).toHaveAttribute("data-hover-at", "720,40");
+    await expect(room(page)).toHaveAttribute("data-hover", "");
     await page.mouse.click(720, 40);
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
     await page.getByTestId("arcade-pick-juggle").click();
     await expect(arcade(page)).toHaveAttribute("data-focus", "juggle");
     await page.mouse.move(720, 430);
-    await expect(page.getByTestId("arcade-hover")).toContainText("Juggle");
+    await expect(room(page)).toHaveAttribute("data-hover-at", "720,430");
+    await expect(room(page)).toHaveAttribute("data-hover", "juggle");
     await page.mouse.click(720, 430);
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
     await expect(page.getByText("Move the mouse to look")).toHaveCount(0);

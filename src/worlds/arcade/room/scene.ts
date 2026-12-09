@@ -26,6 +26,7 @@ export type Room = ReturnType<typeof createRoom>;
 
 const EYE = 1.6;
 const ENTER_SECONDS = 1.15;
+const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
 const INTRO_SECONDS = 3.6;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -347,7 +348,7 @@ export function createRoom(o: RoomOptions) {
     const box = o.canvas.getBoundingClientRect();
     pointer.set(((x - box.left) / box.width) * 2 - 1, -((y - box.top) / box.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    let hit: THREE.Object3D | null = raycaster.intersectObjects(nodes, true)[0]?.object ?? null;
+    let hit: THREE.Object3D | null = raycaster.intersectObjects(nodes, true).find((h) => (h.object as THREE.Mesh).isMesh)?.object ?? null;
     while (hit && hit.userData.station === undefined) hit = hit.parent;
     return hit ? (hit.userData.station as number) : -1;
   };
@@ -360,6 +361,8 @@ export function createRoom(o: RoomOptions) {
     if (hit !== hovered && hit >= 0 && !o.calm) bounce[hit].v += 0.9;
     hovered = hit;
     o.canvas.style.cursor = hit >= 0 ? "pointer" : "default";
+    o.canvas.dataset.hover = hit >= 0 ? stationKey(o.stations[hit]) : "";
+    o.canvas.dataset.hoverAt = `${Math.round(cursor.x)},${Math.round(cursor.y)}`;
     o.onHover(hit, cursor.x, cursor.y);
   }
 
