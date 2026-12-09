@@ -78,6 +78,8 @@ async function pose(page: Page) {
   return { yaw, pitch, dist };
 }
 
+const turned = (from: number, to: number) => ((((to - from + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+
 async function settle(page: Page) {
   await expect(canvas(page)).toHaveAttribute("data-still", "true", { timeout: 10_000 });
 }
@@ -149,7 +151,7 @@ test("looks around with the mouse alone, turns at the edges, scrolls to fly in a
   }
   await settle(page);
   const looked = await pose(page);
-  expect(looked.yaw).toBeLessThan(start.yaw - 0.05);
+  expect(turned(start.yaw, looked.yaw)).toBeLessThan(-0.05);
   expect(looked.pitch).toBeLessThan(start.pitch - 0.005);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) {
@@ -159,19 +161,19 @@ test("looks around with the mouse alone, turns at the edges, scrolls to fly in a
   await page.mouse.up();
   await settle(page);
   const dragged = await pose(page);
-  expect(dragged.yaw).toBeLessThan(looked.yaw - 0.03);
+  expect(turned(looked.yaw, dragged.yaw)).toBeLessThan(-0.03);
   await expect(root(page)).toHaveAttribute("data-selected", "");
   await page.mouse.move(1430, 450, { steps: 4 });
   await page.waitForTimeout(300);
   const edgeA = await pose(page);
   await page.waitForTimeout(700);
   const edgeB = await pose(page);
-  expect(edgeB.yaw).toBeGreaterThan(edgeA.yaw + 0.1);
+  expect(turned(edgeA.yaw, edgeB.yaw)).toBeGreaterThan(0.1);
   await page.getByTestId("scrubber").hover();
   await page.waitForTimeout(300);
   const restA = await pose(page);
   await page.waitForTimeout(500);
-  expect((await pose(page)).yaw).toBeCloseTo(restA.yaw, 3);
+  expect(turned(restA.yaw, (await pose(page)).yaw)).toBeCloseTo(0, 3);
   await page.mouse.move(720, 450);
   await page.mouse.wheel(0, -600);
   await expect.poll(async () => (await pose(page)).dist).toBeGreaterThan(restA.dist + 0.3);
@@ -180,7 +182,7 @@ test("looks around with the mouse alone, turns at the edges, scrolls to fly in a
   await page.keyboard.down("KeyD");
   await page.waitForTimeout(600);
   await page.keyboard.up("KeyD");
-  await expect.poll(async () => (await pose(page)).yaw).toBeGreaterThan(zoomed.yaw + 0.02);
+  await expect.poll(async () => turned(zoomed.yaw, (await pose(page)).yaw)).toBeGreaterThan(0.02);
 });
 
 test("replays and scrubs the timeline", async ({ page }) => {
