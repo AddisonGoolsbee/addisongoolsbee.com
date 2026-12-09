@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, onMount, Show, type JSX } from "solid-js";
 import { twinsOf, type Species } from "./guide";
 import { LANTERN_AT } from "./ramp";
 import { CAP_HEX, describe, type TraitKey, type Traits } from "./traits";
@@ -21,7 +21,10 @@ const ICONS = {
   turn: "M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4",
   press: "M12 3v9m-4-4 4 4 4-4M5 18c2-2 4-3 7-3s5 1 7 3",
   check: "M5 12.5 10 17 19 7",
+  arrow: "M5 12h13m-5-5 5 5-5 5",
 };
+
+const BRUISE_WORDS: Record<Traits["bruise"], string> = { none: "No bruise", blue: "Bruised blue", red: "Bruised red" };
 
 const Keycap = (props: { children: JSX.Element }) => <kbd class="fg-key">{props.children}</kbd>;
 
@@ -169,6 +172,10 @@ function Prompt(props: { ui: UiState }) {
 }
 
 function Title(props: { ui: UiState; act: Actions }) {
+  let go!: HTMLButtonElement;
+  onMount(() => {
+    if (!props.ui.touch) go.focus({ preventScroll: true });
+  });
   return (
     <div class="fg-veil fg-veil-soft">
       <section class="fg-card fg-title" data-testid="forage-title">
@@ -176,7 +183,7 @@ function Title(props: { ui: UiState; act: Actions }) {
         <h1>Forage</h1>
         <p class="fg-lede">Dusk is coming. Fill your basket with mushrooms you are sure of.</p>
         <Rules />
-        <button class="fg-go" data-testid="forage-begin" onClick={() => props.act.begin()} autofocus>
+        <button ref={go} class="fg-go" data-testid="forage-begin" onClick={() => props.act.begin()}>
           Open today's field guide
           <Show when={!props.ui.touch}>
             <Keycap>Enter</Keycap>
@@ -193,29 +200,36 @@ function Title(props: { ui: UiState; act: Actions }) {
 
 function GuideSheet(props: { ui: UiState; act: Actions }) {
   const starting = () => props.ui.phase === "guide";
+  let go!: HTMLButtonElement;
+  onMount(() => {
+    if (!props.ui.touch) go.focus({ preventScroll: true });
+  });
   return (
     <div class="fg-veil">
       <section class="fg-card fg-sheet" data-testid="forage-guide">
-        <header class="fg-sheet-head">
-          <div>
+        <div class="fg-sheet-body">
+          <header class="fg-sheet-head">
             <p class="fg-eyebrow">Field guide, woods no. {props.ui.seed}</p>
             <h2>Three edible species grow here</h2>
-          </div>
-          <button class="fg-go" data-testid="forage-enter" onClick={() => (starting() ? props.act.enter() : props.act.toggleGuide())}>
+          </header>
+          <GuideBook ui={props.ui} compact={false} />
+          <p class="fg-fine">Everything not listed as edible is deadly. Invented species, not real-world advice.</p>
+        </div>
+        <footer class="fg-sheet-foot">
+          <button ref={go} class="fg-go" data-testid="forage-enter" onClick={() => (starting() ? props.act.enter() : props.act.toggleGuide())}>
             {starting() ? "Into the woods" : "Back to the woods"}
             <Show when={!props.ui.touch}>
               <Keycap>{starting() ? "Enter" : "G"}</Keycap>
             </Show>
           </button>
-        </header>
-        <GuideBook ui={props.ui} compact={false} />
-        <p class="fg-fine">Everything not listed as edible is deadly. Invented species, not real-world advice.</p>
+        </footer>
       </section>
     </div>
   );
 }
 
 function Inspect(props: { ui: UiState; act: Actions }) {
+  onMount(() => (document.activeElement as HTMLElement | null)?.blur());
   return (
     <div class="fg-veil fg-veil-inspect" classList={{ "fg-veil-out": props.ui.closing }}>
       <section class="fg-card fg-inspect" classList={{ "fg-out": props.ui.closing }} data-testid="forage-inspect">
@@ -230,10 +244,22 @@ function Inspect(props: { ui: UiState; act: Actions }) {
               <Icon d={ICONS.check} size={14} />
               Underside
             </span>
-            <span class="fg-check" classList={{ "fg-check-on": props.ui.pressed }}>
+            <span class="fg-check" classList={{ "fg-check-on": !!props.ui.press }}>
               <Icon d={ICONS.check} size={14} />
               Pressed
             </span>
+          </div>
+          <div class="fg-outcome-slot" aria-live="polite">
+            <Show when={props.ui.press} keyed>
+              {(press) => (
+                <p class="fg-outcome" classList={{ "fg-outcome-none": press.bruise === "none" }} data-testid="forage-outcome" data-bruise={press.bruise}>
+                  <i class="fg-dot" style={{ background: press.before }} title="Before" />
+                  <Icon d={ICONS.arrow} size={14} />
+                  <i class="fg-dot" style={{ background: press.after }} title="After" />
+                  {BRUISE_WORDS[press.bruise]}
+                </p>
+              )}
+            </Show>
           </div>
           <p class="fg-stage-hint">{props.ui.touch ? "Drag to turn it. Tap it to press." : "Drag to turn it. Click it to press."}</p>
           <div class="fg-handle">
@@ -291,6 +317,10 @@ function verdict(ui: UiState) {
 
 function Over(props: { ui: UiState; act: Actions }) {
   const v = () => verdict(props.ui);
+  let go!: HTMLButtonElement;
+  onMount(() => {
+    if (!props.ui.touch) go.focus({ preventScroll: true });
+  });
   return (
     <div class="fg-veil" classList={{ "fg-veil-poison": props.ui.end?.reason === "deadly" }}>
       <section class="fg-card fg-over" data-testid="forage-over" data-reason={props.ui.end?.reason}>
@@ -308,7 +338,7 @@ function Over(props: { ui: UiState; act: Actions }) {
           </Show>
         </p>
         <div class="fg-row">
-          <button class="fg-go" data-testid="forage-again" onClick={() => props.act.again(false)} autofocus>
+          <button ref={go} class="fg-go" data-testid="forage-again" onClick={() => props.act.again(false)}>
             New woods
             <Show when={!props.ui.touch}>
               <Keycap>Enter</Keycap>
@@ -321,7 +351,7 @@ function Over(props: { ui: UiState; act: Actions }) {
             </Show>
           </button>
           <button class="fg-soft" data-testid="forage-exit" onClick={() => props.act.exit()}>
-            Leave the arcade
+            Back to arcade
           </button>
         </div>
       </section>
@@ -330,6 +360,10 @@ function Over(props: { ui: UiState; act: Actions }) {
 }
 
 function Confirm(props: { ui: UiState; act: Actions }) {
+  let go!: HTMLButtonElement;
+  onMount(() => {
+    if (!props.ui.touch) go.focus({ preventScroll: true });
+  });
   return (
     <div class="fg-veil">
       <section class="fg-card fg-confirm" data-testid="forage-confirm">
@@ -342,7 +376,7 @@ function Confirm(props: { ui: UiState; act: Actions }) {
               <Keycap>Esc</Keycap>
             </Show>
           </button>
-          <button class="fg-go" data-testid="forage-confirm-home" onClick={() => props.act.goHome()} autofocus>
+          <button ref={go} class="fg-go" data-testid="forage-confirm-home" onClick={() => props.act.goHome()}>
             Head home
             <Show when={!props.ui.touch}>
               <Keycap>Enter</Keycap>
