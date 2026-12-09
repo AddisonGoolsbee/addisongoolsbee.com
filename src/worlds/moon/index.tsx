@@ -84,7 +84,7 @@ const Moon: Component = () => {
   return (
     <div
       ref={root}
-      data-testid="moon"
+      data-testid="moon-world"
       class="fixed inset-0 overflow-hidden bg-space select-none font-display text-starlight"
       style={{ "touch-action": "none", "-webkit-user-select": "none" }}
     >

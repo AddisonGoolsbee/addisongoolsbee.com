@@ -726,6 +726,7 @@ export function startMoon(o: MoonOptions) {
     raf = requestAnimationFrame(loop);
   };
   document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("pagehide", persist);
   onVisibility();
 
   return {
@@ -735,6 +736,7 @@ export function startMoon(o: MoonOptions) {
       alive = false;
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", persist);
       ro.disconnect();
       persist();
       input.dispose();
