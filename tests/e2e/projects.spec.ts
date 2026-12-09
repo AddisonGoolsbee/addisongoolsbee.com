@@ -547,3 +547,14 @@ test("the card holds the view still and a click on empty sky does nothing", asyn
   await expect(root(page)).toHaveAttribute("data-selected", "wiry");
   expect((await pose(page)).yaw).toBeCloseTo(before.yaw, 2);
 });
+
+test("holding Folded Spacetime at the missing star opens the pocket universe", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["spacetime", "chart"], found: ["spacetime", "chart"], held: "spacetime" })),
+  );
+  await open(page);
+  await skipIntro(page);
+  await expect(page.getByTestId("pocket-universe")).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { __projects: { flyTo(y: number, p: number, d: number): void } }).__projects.flyTo(0.35, 0.85, 0.2));
+  await expect(page.getByTestId("pocket-universe")).toBeVisible({ timeout: 10_000 });
+});

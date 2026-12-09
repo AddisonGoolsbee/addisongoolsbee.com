@@ -14,6 +14,7 @@ import {
   spread,
   TAU,
 } from "../../src/worlds/projects/layout";
+import { GAP_LAT, GAP_LON } from "../../src/worlds/projects/scene";
 import { createTimeline } from "../../src/worlds/projects/timeline";
 
 const projects = decode(raw as RawData);
@@ -145,5 +146,20 @@ describe("layout on the real history", () => {
       expect(b.u1).toBeLessThanOrEqual(timeline.toU(repo.last) + 1e-9);
       expect(b.u1).toBeGreaterThanOrEqual(b.u0);
     }
+  });
+});
+
+describe("the missing star", () => {
+  it("sits east of the seam, high up, in sky no commit reaches", () => {
+    expect(GAP_LON).toBeGreaterThan(lonOf(0));
+    expect(GAP_LAT).toBeGreaterThan(0.8);
+    const gap = direction(GAP_LON, GAP_LAT);
+    const nearest = Math.min(
+      ...layout.placed.flat().map((place) => {
+        const d = direction(place.lon, place.lat);
+        return Math.acos(Math.min(1, d[0] * gap[0] + d[1] * gap[1] + d[2] * gap[2]));
+      }),
+    );
+    expect(nearest).toBeGreaterThan(0.06);
   });
 });

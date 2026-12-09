@@ -133,7 +133,7 @@ const Projects: Component = () => {
       layout,
       calm,
       intro: playIntro,
-      blockers: () => root.querySelectorAll("[data-blocks]"),
+      blockers: () => [...root.querySelectorAll("[data-blocks]"), ...document.querySelectorAll("[data-testid=pocket-pouch]")],
       events: {
         select: (index, commit) => pick(index, false, commit),
         hover: setHover,
@@ -212,6 +212,13 @@ const Projects: Component = () => {
       { defer: true },
     ),
   );
+
+  onMount(() => {
+    if (!import.meta.env.DEV) return;
+    const hooks = window as unknown as { __projects?: World["test"] };
+    hooks.__projects = world!.test;
+    onCleanup(() => delete hooks.__projects);
+  });
 
   onCleanup(() => {
     clearTimeout(hintTimer);
@@ -505,7 +512,7 @@ const Projects: Component = () => {
         inert={phone() && (!!repo() || listOpen()) ? true : undefined}
         class={`absolute z-20 bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-16px)] sm:w-[min(760px,calc(100%-40px))] transition-[opacity,transform] duration-500 ease-spring ${
           phone() && (repo() || listOpen()) ? "opacity-0 translate-y-6 pointer-events-none" : "opacity-100"
-        } ${!phone() && repo() ? "[@media(max-height:500px)]:left-3 [@media(max-height:500px)]:translate-x-0 [@media(max-height:500px)]:w-[calc(100%-428px)]" : ""}`}
+        } ${!phone() && repo() ? "[@media(max-height:500px)]:left-3 [@media(max-height:500px)]:translate-x-0 [@media(max-height:500px)]:w-[calc(100%-492px)]" : ""}`}
       >
         <Show when={intro()}>
           <div class="absolute -top-14 right-1 pj-in">
