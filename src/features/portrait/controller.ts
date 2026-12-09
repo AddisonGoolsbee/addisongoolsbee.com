@@ -100,14 +100,16 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   };
 
   const draw = () => {
-    dirty = false;
-    if (!renderer) return;
+    if (!renderer) {
+      dirty = false;
+      return;
+    }
     if (sim.staticDirty) {
       renderer.setStatic(sim.staticData);
       sim.staticDirty = false;
     }
     sim.writeDyn();
-    renderer.draw(sim.dyn, sim.capacity);
+    dirty = !renderer.draw(sim.dyn, sim.capacity);
   };
 
   const checkQuality = (now: number) => {
@@ -150,7 +152,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       moving = sim.portraitActive > 0;
       o.onMotion(moving);
     }
-    if (active > 0 || now < trackUntil) raf = requestAnimationFrame(frame);
+    if (active > 0 || dirty || now < trackUntil) raf = requestAnimationFrame(frame);
   };
 
   const markMoving = () => {

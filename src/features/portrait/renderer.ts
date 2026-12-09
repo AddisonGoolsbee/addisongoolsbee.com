@@ -60,7 +60,7 @@ void main() {
 export interface Renderer {
   resize(cssW: number, cssH: number, dpr: number): void;
   setStatic(data: Float32Array): void;
-  draw(dyn: Float32Array, count: number): void;
+  draw(dyn: Float32Array, count: number): boolean;
   readonly lost: boolean;
   destroy(): void;
 }
@@ -113,6 +113,7 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
   let viewW = 1;
   let viewH = 1;
   let dynSize = 0;
+  let fence: WebGLSync | null = null;
 
   return {
     get lost() {
@@ -133,7 +134,11 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     },
     draw(dyn, count) {
-      if (lost) return;
+      if (lost) return true;
+      if (fence) {
+        if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+        gl.deleteSync(fence);
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
       if (dynSize !== dyn.byteLength) {
         gl.bufferData(gl.ARRAY_BUFFER, dyn, gl.DYNAMIC_DRAW);
@@ -154,9 +159,12 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
       gl.uniform1f(uShadow, 0);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
       gl.bindVertexArray(null);
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      return true;
     },
     destroy() {
       canvas.removeEventListener("webglcontextlost", handleLost);
+      if (fence) gl.deleteSync(fence);
       gl.deleteBuffer(staticBuf);
       gl.deleteBuffer(dynBuf);
       gl.deleteVertexArray(vao);
