@@ -89,7 +89,7 @@ const Lab = () => {
           ← Home
         </A>
         <div data-testid="lab-place" class="rounded-full bg-night/70 px-3 py-1.5 font-display text-sm sm:text-base text-starlight/90 ring-1 ring-starlight/10">
-          {PLACES[status().field] ?? "Physics lab"}
+          {PLACES[status().field]}
         </div>
         <button
           type="button"

@@ -142,7 +142,7 @@ export function createLab(o: LabOptions) {
     interact.register({ id: "home-door", label: "Home", verb: "Go", object: room.door, reach: 3.5, act: () => o.onHome() }),
   );
   const offGrab = grabber.onChange((b) => {
-    status.held = b ? byBody.get(b)?.prop.id ?? "" : "";
+    status.held = b ? byBody.get(b)!.prop.id : "";
     interact.note(b ? { key: look.input === "touch" ? "Tap" : "Click", text: `Throw it${look.input === "touch" ? "" : " · E to set it down"}` } : null);
   });
 

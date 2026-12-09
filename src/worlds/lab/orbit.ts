@@ -52,8 +52,7 @@ function planetoid(world: World, group: Group, name: string, center: Vector3, ra
 function surface(p: Planetoid, dir: Vector3, world: World) {
   const d = dir.clone().normalize();
   const from = p.center.clone().addScaledVector(d, p.radius * 2);
-  const hit = world.raycast(from, d.clone().negate(), p.radius * 2);
-  return hit ? hit.point : p.center.clone().addScaledVector(d, p.radius);
+  return world.raycast(from, d.clone().negate(), p.radius * 2)!.point;
 }
 
 function padMesh(group: Group, at: Vector3, up: Vector3) {
