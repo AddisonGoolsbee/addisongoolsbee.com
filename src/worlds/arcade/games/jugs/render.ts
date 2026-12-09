@@ -309,32 +309,7 @@ export class Scene {
     sky.addColorStop(1, "#d9d6cc");
     ctx.fillStyle = sky;
     ctx.fillRect(inner.x, inner.y, inner.w, inner.h);
-    let l = PLINTH.left - 16;
-    let r = PLINTH.right + 16;
-    let top = PLINTH.top - 70;
-    for (const j of a.jugs) {
-      l = Math.min(l, j.x - 52);
-      r = Math.max(r, j.x + 52);
-      top = Math.min(top, j.y - 62);
-    }
-    const bottom = FLOOR_Y + 8;
-    const k = Math.min(inner.w / (r - l), inner.h / (bottom - top));
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(inner.x, inner.y, inner.w, inner.h);
-    ctx.clip();
-    ctx.translate(inner.x + inner.w / 2, inner.y + inner.h / 2);
-    ctx.scale(k, k);
-    ctx.translate(-(l + r) / 2, -(top + bottom) / 2);
-    ctx.fillStyle = "#a9a59b";
-    ctx.fillRect(l - 400, FLOOR_Y, r - l + 800, 400);
-    ctx.fillStyle = "#fbfbf9";
-    ctx.fillRect(PLINTH.left, PLINTH.top, PLINTH.right - PLINTH.left, PLINTH.bottom - PLINTH.top);
-    ctx.strokeStyle = "rgba(26,33,56,0.25)";
-    ctx.lineWidth = 2 / k;
-    ctx.strokeRect(PLINTH.left, PLINTH.top, PLINTH.right - PLINTH.left, PLINTH.bottom - PLINTH.top);
-    for (const j of a.jugs) this.jug(j, t);
-    ctx.restore();
+    this.layout(a.jugs, inner, t);
     const plaque = { w: box.w - 20, h: 30 };
     const py = y + box.h + 10;
     ctx.fillStyle = "#fbfbf9";
@@ -350,6 +325,49 @@ export class Scene {
     ctx.fillStyle = "rgba(26,33,56,0.6)";
     ctx.font = "600 8px Nunito, sans-serif";
     ctx.fillText(`YOUR BEST · ${a.score.toLocaleString("en-US")}`, box.x, py + 22);
+  }
+
+  snapshot(jugs: JugLook[]) {
+    const ctx = this.ctx;
+    const box = { x: 0, y: 0, w: this.w, h: this.h };
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const wall = ctx.createRadialGradient(box.w / 2, 0, 4, box.w / 2, box.h / 2, box.w);
+    wall.addColorStop(0, "#fffdf6");
+    wall.addColorStop(1, "#d9d6cc");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, box.w, box.h);
+    this.layout(jugs, box, 0);
+  }
+
+  private layout(jugs: JugLook[], inner: { x: number; y: number; w: number; h: number }, t: number) {
+    const ctx = this.ctx;
+    let l = PLINTH.left - 16;
+    let r = PLINTH.right + 16;
+    let top = PLINTH.top - 70;
+    for (const j of jugs) {
+      l = Math.min(l, j.x - 52);
+      r = Math.max(r, j.x + 52);
+      top = Math.min(top, j.y - 62);
+    }
+    const bottom = FLOOR_Y + 8;
+    const k = Math.min(inner.w / (r - l), inner.h / (bottom - top));
+    if (!this.sprites) this.spritesFor(k * this.dpr);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(inner.x, inner.y, inner.w, inner.h);
+    ctx.clip();
+    ctx.translate(inner.x + inner.w / 2, inner.y + inner.h / 2);
+    ctx.scale(k, k);
+    ctx.translate(-(l + r) / 2, -(top + bottom) / 2);
+    ctx.fillStyle = "#a9a59b";
+    ctx.fillRect(l - 400, FLOOR_Y, r - l + 800, 400);
+    ctx.fillStyle = "#fbfbf9";
+    ctx.fillRect(PLINTH.left, PLINTH.top, PLINTH.right - PLINTH.left, PLINTH.bottom - PLINTH.top);
+    ctx.strokeStyle = "rgba(26,33,56,0.25)";
+    ctx.lineWidth = 2 / k;
+    ctx.strokeRect(PLINTH.left, PLINTH.top, PLINTH.right - PLINTH.left, PLINTH.bottom - PLINTH.top);
+    for (const j of jugs) this.jug(j, t);
+    ctx.restore();
   }
 
   private ruler(top?: { y: number; cm: number }) {
