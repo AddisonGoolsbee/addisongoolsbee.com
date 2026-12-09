@@ -52,14 +52,15 @@ export class Hud {
   private readonly forecast = el("div", "text-xs text-muted mt-1");
   private readonly banner = el(
     "div",
-    "absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-ink/85 text-starlight px-5 py-2 text-lg shadow-float transition-all duration-500 ease-spring opacity-0 scale-75",
+    "absolute left-1/2 top-[22%] -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/85 text-starlight px-5 py-2 text-base sm:text-lg shadow-float transition-all duration-500 ease-spring opacity-0 scale-75",
   );
   private readonly hint = el("div", "text-sm text-ink/70 bg-moonlit/80 rounded-full px-4 py-2 shadow-float");
   private readonly slot = el("div", "absolute flex pointer-events-none");
   private readonly card = el(
     "div",
-    "pointer-events-auto w-[min(23rem,calc(100vw-2rem))] max-h-full overflow-auto paper rounded-3xl shadow-float p-6 text-ink font-sans transition-all duration-700 ease-spring",
+    "w-[min(23rem,calc(100vw-2rem))] max-h-full overflow-auto paper rounded-3xl shadow-float p-6 text-ink font-sans transition-all duration-700 ease-spring",
   );
+  private readonly playing: HTMLElement[] = [];
   private lastQueue = "";
   private countUp = 0;
 
@@ -75,6 +76,8 @@ export class Hud {
     const actions = el("div", "flex items-center gap-3 ml-auto");
     actions.append(this.rotate, this.exhibit);
     bottom.append(this.hint, actions);
+    this.playing.push(topLeft, bottom);
+    for (const e of this.playing) e.classList.add("transition-opacity", "duration-300");
     this.rotate.setAttribute("aria-label", "Turn jug");
     this.rotate.dataset.testid = "jugs-rotate";
     this.exhibit.dataset.testid = "jugs-exhibit";
@@ -109,6 +112,13 @@ export class Hud {
     this.about.textContent = !first ? "That was the last jug." : first.gilded ? "Gold cap. Put it on top." : DESCRIBE[first.kind];
   }
 
+  showPlay(show: boolean) {
+    for (const e of this.playing) {
+      e.classList.toggle("opacity-0", !show);
+      e.inert = !show;
+    }
+  }
+
   setHeight(cm: number) {
     this.height.textContent = `${(cm / 100).toFixed(2)} m`;
   }
@@ -125,7 +135,8 @@ export class Hud {
 
   hideCard() {
     this.card.classList.add("opacity-0", "scale-75", "pointer-events-none");
-    this.card.setAttribute("aria-hidden", "true");
+    this.card.classList.remove("pointer-events-auto");
+    this.card.inert = true;
   }
 
   showCard(p: Placard, piece: number, lines: ScoreLine[], total: number, best: number, animate: boolean) {
@@ -160,7 +171,8 @@ export class Hud {
     actions.append(this.again, this.leave);
     card.append(list, totalRow, bestRow, quote, by, actions);
     card.classList.remove("opacity-0", "scale-75", "pointer-events-none");
-    card.removeAttribute("aria-hidden");
+    card.classList.add("pointer-events-auto");
+    card.inert = false;
     const start = performance.now();
     const tick = (now: number) => {
       const k = animate ? Math.min(1, (now - start) / 900) : 1;

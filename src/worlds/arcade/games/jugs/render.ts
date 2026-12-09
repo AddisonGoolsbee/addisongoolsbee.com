@@ -61,7 +61,7 @@ const STARS = (() => {
 })();
 const STREAKS = (() => {
   const rand = seeded(9);
-  return Array.from({ length: 34 }, () => ({ y: rand(), offset: rand(), length: 60 + rand() * 120, speed: 0.7 + rand() * 0.6 }));
+  return Array.from({ length: 26 }, () => ({ y: rand(), offset: rand(), length: 50 + rand() * 90, speed: 0.7 + rand() * 0.6 }));
 })();
 
 interface Sprites {
@@ -249,25 +249,17 @@ export class Scene {
       ctx.fillRect(-12, 22, 24, 4);
       ctx.restore();
     }
+    if (!wide) return;
     ctx.fillStyle = "rgba(26,33,56,0.72)";
     ctx.textBaseline = "alphabetic";
-    if (wide) {
-      ctx.textAlign = "right";
-      ctx.font = "600 66px Fredoka, sans-serif";
-      ctx.fillText("Jugs", -215, -190);
-      ctx.font = "500 19px Fredoka, sans-serif";
-      ctx.fillStyle = "rgba(26,33,56,0.55)";
-      ctx.fillText("Recent work in polycarbonate", -215, -158);
-      ctx.font = "500 13px Nunito, sans-serif";
-      ctx.fillText("Please do not drink the art", -215, -134);
-    } else {
-      ctx.textAlign = "center";
-      ctx.font = "600 52px Fredoka, sans-serif";
-      ctx.fillText("Jugs", 0, CEILING + 92);
-      ctx.font = "500 16px Fredoka, sans-serif";
-      ctx.fillStyle = "rgba(26,33,56,0.55)";
-      ctx.fillText("Recent work in polycarbonate", 0, CEILING + 118);
-    }
+    ctx.textAlign = "right";
+    ctx.font = "600 54px Fredoka, sans-serif";
+    ctx.fillText("Jugs", -215, -196);
+    ctx.font = "500 15px Fredoka, sans-serif";
+    ctx.fillStyle = "rgba(26,33,56,0.55)";
+    ctx.fillText("Recent work in polycarbonate", -215, -170);
+    ctx.font = "500 11px Nunito, sans-serif";
+    ctx.fillText("Please do not drink the art", -215, -151);
   }
 
   private ruler(top?: { y: number; cm: number }) {
@@ -521,7 +513,7 @@ export class Scene {
   private particles(e: Effects) {
     const ctx = this.ctx;
     for (const p of e.puffs) {
-      ctx.fillStyle = `rgba(160,156,146,${0.35 * p.life})`;
+      ctx.fillStyle = `rgba(236,233,224,${0.55 * p.life})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
@@ -551,17 +543,28 @@ export class Scene {
     const ctx = this.ctx;
     const span = right - left;
     const dir = Math.sign(wind);
-    ctx.strokeStyle = `rgba(70,90,130,${Math.min(0.42, Math.abs(wind) * 0.3)})`;
-    ctx.lineWidth = 1.6;
+    const strength = Math.min(1.3, Math.abs(wind));
+    const heads: number[] = [];
     ctx.lineCap = "round";
+    ctx.strokeStyle = `rgba(48,63,111,${0.13 * strength})`;
+    ctx.lineWidth = 1;
     ctx.beginPath();
     for (const s of STREAKS) {
-      const p = (s.offset + t * s.speed * 1.1) % 1;
+      const p = (s.offset + t * s.speed * 1.2) % 1;
       const x = dir > 0 ? left + p * (span + 300) - 150 : right - p * (span + 300) + 150;
-      const y = top + s.y * (Math.min(bottom, FLOOR_Y) - top);
-      const len = s.length * Math.min(1.4, Math.abs(wind));
+      const y = top + s.y * (Math.min(bottom, FLOOR_Y) - top) + Math.sin(t * 3 + s.offset * 20) * 4;
+      const len = s.length * (0.5 + strength * 0.6);
       ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x - dir * len * 0.5, y + Math.sin(t * 6 + s.offset * 9) * 6, x - dir * len, y);
+      ctx.lineTo(x - dir * len, y + Math.sin(t * 5 + s.offset * 9) * 2);
+      heads.push(x, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(48,63,111,${0.3 * strength})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < heads.length; i += 2) {
+      ctx.moveTo(heads[i], heads[i + 1]);
+      ctx.lineTo(heads[i] - dir * 18, heads[i + 1]);
     }
     ctx.stroke();
     ctx.lineCap = "butt";

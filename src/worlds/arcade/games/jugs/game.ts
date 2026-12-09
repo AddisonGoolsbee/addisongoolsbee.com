@@ -5,7 +5,7 @@ import { JUG, JUG_COM, PLINTH, rotate, UNITS_PER_CM } from "./geometry";
 import { Held } from "./held";
 import { Hud } from "./hud";
 import { FILL, FLOOR_Y, World, type Jug } from "./physics";
-import { placard } from "./placard";
+import { CEILING_CM, placard } from "./placard";
 import { dealJugs, forecastFor, gustProfile, windForce, type Forecast, type Upcoming } from "./queue";
 import { Scene, type Camera, type JugLook } from "./render";
 import { seeded } from "./rng";
@@ -16,7 +16,6 @@ type Phase = "aim" | "settle" | "gust" | "judge" | "result";
 
 const STEP = 1 / 60;
 const GUST_SECONDS = 3;
-const SPAN = 480;
 const TURN = Math.PI / 12;
 const QUARTER = Math.PI / 4;
 const BANNERS: Partial<Record<Phase, string>> = {
@@ -80,6 +79,8 @@ const mount: ArcadeMount = (root, host) => {
   let firstDrop = true;
   let stepCount = 0;
   let intro = 2.6;
+  let tipped = false;
+  let pierced = false;
   let snapped = false;
   const keys = new Set<string>();
 
@@ -89,6 +90,7 @@ const mount: ArcadeMount = (root, host) => {
     samples = [];
     wrap.dataset.phase = next;
     hud.say(BANNERS[next] ?? null);
+    hud.showPlay(next !== "result");
     controls();
   };
 
@@ -97,7 +99,7 @@ const mount: ArcadeMount = (root, host) => {
     hud.rotate.disabled = phase !== "aim";
   };
 
-  const holdY = () => Math.min(-125, topOfAll() - 100);
+  const holdY = () => Math.min(-110, topOfAll() - 82);
   const topOfAll = () => world.jugs.reduce((top, j) => Math.min(top, j.body.bounds.min.y), PLINTH.top);
 
   const spawnHeld = () => {
@@ -121,6 +123,7 @@ const mount: ArcadeMount = (root, host) => {
     rotTarget = 0;
     slowmoUsed = false;
     slowmo = 0;
+    pierced = false;
     features = analyze([], [], PLINTH);
     hud.hideCard();
     hud.setPiece(piece, forecast);
@@ -181,7 +184,16 @@ const mount: ArcadeMount = (root, host) => {
     if (phase === "aim") rotTarget += by;
   };
 
+  const announce = (text: string, seconds: number) => {
+    hud.say(text);
+    intro = seconds;
+  };
+
   world.onImpact = ({ jug, other, speed, at }) => {
+    if (other === "floor" && !tipped && phase === "aim") {
+      tipped = true;
+      announce("Tip: turn a jug on its side to stack it", 3.4);
+    }
     if (speed < 1.5) return;
     sound.thunk(speed, jug.fill, typeof other !== "number");
     jug.slosh.rate += (Math.random() - 0.5) * speed * 0.6;
@@ -223,17 +235,18 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const cameraTarget = () => {
+    const span = wide ? 480 : 420;
     const bottom = FLOOR_Y + 70;
     const top = Math.min(-330, held ? held.y - 200 : topOfAll() - 160);
     if (phase === "result" && wide) {
-      const scale = Math.min((w * 0.55) / SPAN, h / (bottom - top), 3);
-      return { scale, x: -(w * 0.2) / scale, y: bottom - h / 2 / scale };
+      const scale = Math.min((w * 0.55) / span, h / (bottom - top), 3);
+      return { scale, x: (w * 0.2) / scale, y: bottom - h / 2 / scale };
     }
     if (phase === "result") {
-      const scale = Math.min(w / SPAN, (h * 0.42) / (FLOOR_Y + 20 - top), 3);
+      const scale = Math.min(w / span, (h * 0.42) / (FLOOR_Y + 20 - top), 3);
       return { scale, x: 0, y: FLOOR_Y + 20 - (h * 0.42) / scale + h / 2 / scale };
     }
-    const scale = Math.min(w / SPAN, h / (bottom - top), 3);
+    const scale = Math.min(w / span, h / (bottom - top), 3);
     return { scale, x: 0, y: bottom - h / 2 / scale };
   };
 
@@ -252,7 +265,7 @@ const mount: ArcadeMount = (root, host) => {
     stepCount++;
     if (intro > 0) {
       intro -= dt;
-      if (intro <= 0 && phase === "aim") hud.say(null);
+      if (intro <= 0) hud.say(BANNERS[phase] ?? null);
     }
     if (light < 1) light = Math.min(1, light + dt * 1.6);
     if (rise < 1 || riseV !== 0) {
@@ -294,6 +307,10 @@ const mount: ArcadeMount = (root, host) => {
     if (stepCount % 6 === 0) {
       features = analyze(world.poses(), world.contacts(), PLINTH);
       hud.setHeight(features.heightCm);
+      if (!pierced && features.heightCm >= CEILING_CM) {
+        pierced = true;
+        announce("Through the ceiling!", 2.4);
+      }
       wrap.dataset.standing = String(features.standing);
       wrap.dataset.height = String(features.heightCm);
       if (phase === "gust" || phase === "judge") {
