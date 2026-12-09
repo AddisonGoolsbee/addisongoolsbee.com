@@ -29,7 +29,7 @@ const TWIN_SLOTS: TraitKey[][] = [
   ["bruise", "ring", "underside"],
 ];
 
-export function randomTraits(rng: Rng): Traits {
+function randomTraits(rng: Rng): Traits {
   const out = {} as Record<TraitKey, string>;
   for (const key of TRAIT_KEYS) out[key] = pick(rng, TRAITS[key]);
   return out as Traits;

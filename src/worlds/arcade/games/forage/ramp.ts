@@ -1,7 +1,7 @@
 export const RUN_SECONDS = 180;
 export const LANTERN_AT = 0.4;
 export const INSPECT_TIME_SCALE = 0.4;
-export const DAY_RADIUS = 30;
+const DAY_RADIUS = 30;
 export const LANTERN_START = 11;
 export const LANTERN_END = 3.2;
 
