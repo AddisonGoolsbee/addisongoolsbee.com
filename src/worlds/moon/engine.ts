@@ -25,7 +25,7 @@ import { buildWorld, disposeScene } from "./world";
 
 export type Mode = "intro" | "arrive" | "play" | "falling" | "launch";
 
-export interface Status {
+interface Status {
   mode: Mode;
   grounded: boolean;
   jumps: number;
@@ -731,7 +731,6 @@ export function startMoon(o: MoonOptions) {
 
   return {
     input,
-    status,
     dispose() {
       alive = false;
       cancelAnimationFrame(raf);
