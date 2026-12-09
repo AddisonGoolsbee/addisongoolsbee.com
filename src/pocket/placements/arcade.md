@@ -9,7 +9,7 @@ import { pocket } from "../../pocket";
 ## Holey Token (required)
 
 - **Item:** `token`.
-- **Where:** the high score board station. Pressing it today does nothing (`index.tsx:57` returns early for `board`).
+- **Where:** the high score board station. Pressing it today only focuses it and shows the high score table (`index.tsx:87` returns early for `board`).
 - **Trigger:** pressing the board after the player has a best in any game. Replace the early return:
   ```ts
   if (station.kind === "board") {
@@ -23,7 +23,7 @@ import { pocket } from "../../pocket";
   With no best yet, the press stays silent, so the token stays a discovery.
 - **`room.coin()`** (new, in `room/scene.ts`): pop a small gold ring with a hole out of the bottom of the board. Make it 0.12 m wide, colour `#ffcf3f`. It arcs up, spins and drops into the dark below the island, over 700 ms. Play a quick coin chime from `room/sfx.ts`.
 - If the pocket already has a token, `give` returns false. The coin animation can still play, which is harmless and a little funny.
-- On the caption for the board (`index.tsx:171`, where Play is hidden for the board), nothing changes. Do not add text that hints at the token.
+- The board's caption and high score table (`index.tsx:254`) do not change. Do not add text that hints at the token.
 
 ## Rules
 

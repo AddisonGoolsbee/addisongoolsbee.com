@@ -3,7 +3,7 @@ import { palette } from "../../palette";
 import { buildAntechamber, flicker } from "./antechamber";
 import { buildArchive, LADDER } from "./archive";
 import { VaultAudio } from "./audio";
-import { CABINET, createCabinet } from "./cabinet";
+import { createCabinet } from "./cabinet";
 import { VaultDoor, type DoorEvent } from "./door";
 import { disposeTree, glowTexture, hash } from "./geo";
 import { Input } from "./input";
@@ -12,36 +12,41 @@ import {
   ARCADE_ANGLE,
   ARCHIVE,
   aroundArchive,
-  COLUMN,
-  CRATES,
+  CABINET,
   deg,
   DOOR,
-  DOOR_BLOCK,
   DOOR_FRONT,
   EYE,
-  FACE_BLOCKS,
   FACE_Z,
   LADDER_ANGLE,
-  PEDESTAL_R,
-  SWUNG_DOOR,
   TUNNEL,
   VERSION_ANGLES,
 } from "./layout";
-import { DialDrag, lockedAt, openLock, pull, step, type Lock, type LockEvent } from "./lock";
+import { DialDrag, lockedAt, openLock, pull, step, undo, type Lock, type LockEvent } from "./lock";
 import { combination, footprints, muralAim, muralEye, mushrooms } from "./puzzle";
 import { createVersionDoor, OPENING, type VersionDoor } from "./versionDoors";
 import { archiveVersions } from "./versions";
-import { slide, type Area, type WalkMap } from "./walk";
+import { slide, vaultWalkMap } from "./walk";
 
 export type Phase = "fall" | "walk" | "dial" | "inspect" | "cutscene" | "leaving";
+
+export interface Spot {
+  x: number;
+  z: number;
+  yaw: number;
+}
 
 export interface HudState {
   phase: Phase;
   prompt: string | null;
+  detail: string | null;
+  hover: string | null;
+  notice: string | null;
   lock: "locked" | "open";
   entered: string;
   dial: number;
   target: string;
+  aim: string;
   area: "antechamber" | "tunnel" | "archive";
   highfives: string;
   fade: string | null;
@@ -51,13 +56,13 @@ export interface HudState {
 export interface VaultOptions {
   canvas: HTMLCanvasElement;
   solved: boolean;
-  spawn: string | null;
+  spawn: Spot | null;
   reducedMotion: boolean;
   touch: boolean;
   highfives: Promise<number>;
   hud(state: Partial<HudState>): void;
-  solvedNow(): void;
-  leave(route: string, spot: string | null): void;
+  clue(): void;
+  leave(route: string, spot: Spot | null): void;
 }
 
 interface Pose {
@@ -71,15 +76,25 @@ interface Pose {
 interface Interactable {
   id: string;
   label: string;
+  detail?: string;
   at: THREE.Vector3;
   reach: number;
   look: boolean;
   pick?: THREE.Object3D;
   enabled(): boolean;
   act(): void;
+  far?(): void;
+}
+
+interface Waypoint {
+  x: number;
+  z: number;
+  wait?: () => boolean;
 }
 
 const FALL_FROM = 19;
+const PITCH = 1.25;
+const EDGE = 0.12;
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const lookAt = (from: THREE.Vector3Like, to: THREE.Vector3Like) => {
@@ -117,7 +132,7 @@ export function createVault(opts: VaultOptions) {
   let lock: Lock = opts.solved ? openLock(combination) : lockedAt(0);
   const drag = new DialDrag();
   let rawDial = 0;
-  let flash: { kind: "wrong" | "right"; t: number } | null = null;
+  let flash: { kind: "wrong" | "right" | "short"; t: number } | null = null;
   const door = new VaultDoor((e, i) => doorEvent(e, i ?? 0));
   scene.add(door.pivot);
   if (lock.open) door.setOpen();
@@ -131,6 +146,14 @@ export function createVault(opts: VaultOptions) {
     scene.add(d.group);
     return { door: d, angle: VERSION_ANGLES[i], facing: p.facing, x: p.x, z: p.z };
   });
+  const proxyMaterial = new THREE.MeshBasicMaterial({ visible: false });
+  const proxy = (w: number, h: number, d: number, at: { x: number; z: number; facing: number }, y: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), proxyMaterial);
+    m.position.set(at.x, y, at.z);
+    m.rotation.y = at.facing;
+    scene.add(m);
+    return m;
+  };
   const cabinet = createCabinet((s) => audio.play(s));
   const cab = aroundArchive(ARCADE_ANGLE, ARCHIVE.r);
   cabinet.group.position.set(cab.x, 0, cab.z);
@@ -206,7 +229,14 @@ export function createVault(opts: VaultOptions) {
   let archiveLevel = 0;
   let litLamps = 0;
   let lampTimer = -1;
-  let leaving: { route: string; spot: string | null; t: number; push: THREE.Vector3 } | null = null;
+  let leaving: { route: string; spot: Spot | null; t: number; push: THREE.Vector3 } | null = null;
+  let entering: string | null = null;
+  let auto: { steps: Waypoint[]; then?: () => void; still: number } | null = null;
+  let modal = false;
+  let noticeT = 0;
+  let hoverAt: { x: number; y: number } | null = null;
+  const lookPending = { yaw: 0, pitch: 0 };
+  let hovered: Interactable | null = null;
   let climb = -1;
   let hatchOpen = 0;
   let hatchV = 0;
@@ -217,10 +247,14 @@ export function createVault(opts: VaultOptions) {
   const hud: HudState = {
     phase,
     prompt: null,
+    detail: null,
+    hover: null,
+    notice: null,
     lock: lock.open ? "open" : "locked",
     entered: lock.entered.join(","),
     dial: lock.value,
     target: "",
+    aim: "",
     area: "antechamber",
     highfives: "",
     fade: null,
@@ -257,40 +291,13 @@ export function createVault(opts: VaultOptions) {
 
   const doorOpen = () => lock.open && door.angle > 1.2;
 
-  const walkMap = (): WalkMap => {
-    const regions: Area[] = [
-      { kind: "circle", x: 0, z: 0, r: ANTE.walk },
-      { kind: "circle", x: ARCHIVE.x, z: ARCHIVE.z, r: ARCHIVE.walk + 0.25 },
-    ];
-    if (doorOpen()) regions.push({ kind: "rect", x0: TUNNEL.x0, x1: TUNNEL.x1, z0: TUNNEL.z0, z1: TUNNEL.z1 });
-    versionDoors.forEach((v) => {
-      if (v.door.progress < 0.6) return;
-      for (const r of [8.3, 8.9, 9.5]) {
-        const p = aroundArchive(v.angle, r);
-        regions.push({ kind: "circle", x: p.x, z: p.z, r: 0.78 });
-      }
+  const walkMap = () =>
+    vaultWalkMap({
+      lockOpen: lock.open,
+      doorOpen: doorOpen(),
+      versionsOpen: versionDoors.map((v) => v.door.progress > 0.6),
+      cabinetOpen: cabinet.progress > 0.6,
     });
-    if (cabinet.progress > 0.6)
-      for (const r of [7.6, 8.3, 9.0]) {
-        const p = aroundArchive(ARCADE_ANGLE, r);
-        regions.push({ kind: "circle", x: p.x, z: p.z, r: 0.75 });
-      }
-    const blocks: Area[] = [
-      ...FACE_BLOCKS.map((b) => ({ kind: "rect" as const, ...b })),
-      { kind: "rect", ...(lock.open ? SWUNG_DOOR : DOOR_BLOCK) },
-      { kind: "circle", x: COLUMN.x, z: COLUMN.z, r: COLUMN.r + 0.1 },
-      ...CRATES.filter((c) => c.min[1] === 0).map((c) => ({ kind: "rect" as const, x0: c.min[0], x1: c.max[0], z0: c.min[2], z1: c.max[2] })),
-      ...mushrooms.map((m) => ({ kind: "circle" as const, x: m.x, z: m.z, r: 0.3 })),
-      { kind: "circle", x: ARCHIVE.x, z: ARCHIVE.z, r: PEDESTAL_R + 0.15 },
-    ];
-    for (const s of [-1, 1]) {
-      const local = { x: s * (CABINET.w / 2 + 0.25), z: CABINET.front + 0.15 };
-      const c = Math.cos(cab.facing);
-      const sn = Math.sin(cab.facing);
-      blocks.push({ kind: "circle", x: cab.x + local.x * c + local.z * sn, z: cab.z - local.x * sn + local.z * c, r: 0.32 });
-    }
-    return { regions, blocks };
-  };
   let map = walkMap();
 
   const toLocal = (x: number, z: number, ox: number, oz: number, facing: number) => {
@@ -312,9 +319,10 @@ export function createVault(opts: VaultOptions) {
     const p = { x: 0, y: DOOR.y + 0.25, z: DOOR_FRONT + 2.6 };
     return { ...p, ...lookAt(p, { x: 0, y: DOOR.y + 0.42, z: DOOR_FRONT }) };
   };
-  const plaquePose = (): Pose => {
-    const p = { x: ante.plaque.position.x - 0.05, y: ante.plaque.position.y + 0.03, z: FACE_Z + 0.8 };
-    return { ...p, ...lookAt(p, ante.plaque.position) };
+  const pedestalFront = { x: ARCHIVE.x, z: ARCHIVE.z + 1.45 };
+  const pedestalPose = (): Pose => {
+    const p = { x: ARCHIVE.x, y: 1.68, z: ARCHIVE.z + 1.75 };
+    return { ...p, ...lookAt(p, { x: ARCHIVE.x, y: 1.0, z: ARCHIVE.z + 0.1 }) };
   };
   const standBackPose = (): Pose => {
     const p = { x: 2.3, y: EYE, z: -1.0 };
@@ -343,8 +351,8 @@ export function createVault(opts: VaultOptions) {
   };
   const leaveDial = () => {
     if (phase !== "dial" && phase !== "inspect") return;
-    const back = { x: phase === "dial" ? 0.3 : 2.6, z: phase === "dial" ? DOOR_FRONT + 2.5 : FACE_Z + 1.6 };
-    const look = phase === "dial" ? { x: 0, y: DOOR.y, z: DOOR_FRONT } : ante.plaque.position;
+    const back = phase === "dial" ? { x: 0.3, z: DOOR_FRONT + 2.5 } : { x: pedestalFront.x, z: pedestalFront.z + 0.4 };
+    const look = phase === "dial" ? { x: 0, y: DOOR.y, z: DOOR_FRONT } : { x: ARCHIVE.x, y: 1.1, z: ARCHIVE.z };
     setPhase("cutscene");
     const target = (): Pose => {
       const p = { x: back.x, y: EYE, z: back.z };
@@ -370,7 +378,18 @@ export function createVault(opts: VaultOptions) {
         door.rattle();
         flash = { kind: "wrong", t: 0.9 };
         door.showTumblers(e.tried, lock.value, "wrong");
+        notify("Wrong combination. The tumblers reset.");
         if (opts.touch) navigator.vibrate?.([30, 40, 30, 40, 30]);
+      } else if (e.type === "short") {
+        audio.play("thump", 0.6);
+        door.nudge();
+        flash = { kind: "short", t: 1.1 };
+        door.showTumblers(lock.entered, lock.value, "short");
+        notify(e.have === 1 ? "Set all three numbers before pulling." : `Only ${e.have} of 3 numbers set. Keep going.`);
+        if (opts.touch) navigator.vibrate?.(40);
+      } else if (e.type === "undo") {
+        audio.play("set", 0.7);
+        notify(`Took back ${String(e.value).padStart(2, "0")}.`);
       } else if (e.type === "unlock") unlock();
     }
     if (!flash) door.showTumblers(lock.entered, lock.value);
@@ -390,6 +409,18 @@ export function createVault(opts: VaultOptions) {
     door.setDial(drag.detent);
   };
 
+  const notify = (text: string) => {
+    noticeT = 2.4;
+    pushHud({ notice: text });
+  };
+
+  const undoNumber = () => {
+    if (phase !== "dial") return;
+    const [next, events] = undo(lock);
+    lock = next;
+    lockEvents(events);
+  };
+
   const pullWheel = () => {
     if (phase !== "dial" || door.busy) return;
     const [next, events] = pull(lock, combination);
@@ -404,7 +435,6 @@ export function createVault(opts: VaultOptions) {
     startTween(standBackPose, 1.3);
     door.unlock();
     sessionStorage.setItem("vault:solved", "1");
-    opts.solvedNow();
   };
 
   function doorEvent(e: DoorEvent, i: number) {
@@ -418,6 +448,7 @@ export function createVault(opts: VaultOptions) {
     else if (e === "swing") {
       audio.play("swing");
       lampTimer = 0.9;
+      notify("The vault is open. Walk through to the archive.");
     } else if (e === "settle") {
       audio.play("thud", 0.7);
       shake = Math.max(shake, 0.03);
@@ -454,8 +485,48 @@ export function createVault(opts: VaultOptions) {
     });
   };
 
-  const leaveThrough = (route: string, spot: string | null, fade: string, push: THREE.Vector3) => {
+  const facingIn = (angle: number, r: number): Spot => {
+    const p = aroundArchive(angle, r);
+    return { x: p.x, z: p.z, yaw: Math.PI - deg(angle) };
+  };
+  const aroundPedestal = (from: { x: number; z: number }, to: Waypoint): Waypoint[] => {
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const t = Math.max(0, Math.min(1, ((ARCHIVE.x - from.x) * dx + (ARCHIVE.z - from.z) * dz) / (len * len)));
+    const near = Math.hypot(from.x + dx * t - ARCHIVE.x, from.z + dz * t - ARCHIVE.z);
+    if (near > 1.3 || t <= 0 || t >= 1) return [to];
+    const nx = -dz / len;
+    const nz = dx / len;
+    const side = (from.x - ARCHIVE.x) * nx + (from.z - ARCHIVE.z) * nz < 0 ? -1 : 1;
+    return [{ x: ARCHIVE.x + nx * side * 1.8, z: ARCHIVE.z + nz * side * 1.8 }, to];
+  };
+  const walkTo = (steps: Waypoint[], then?: () => void) => {
+    const route: Waypoint[] = [];
+    let from = { x: player.x, z: player.z };
+    for (const step of steps) {
+      route.push(...aroundPedestal(from, step));
+      from = step;
+    }
+    auto = { steps: route, then, still: 0 };
+  };
+  const inArchive = () => phase === "walk" && player.z < FACE_Z;
+  const doorFront = (angle: number) => aroundArchive(angle, 6.4);
+  const enterThrough = (route: string, angle: number, open: () => number) => {
+    entering = route;
+    const beyond = aroundArchive(angle, ARCHIVE.r + 0.7);
+    walkTo([doorFront(angle), { ...beyond, wait: () => open() > 0.6 }]);
+  };
+  const inspectPedestal = () => {
+    setPhase("inspect");
+    startTween(pedestalPose, 0.8, () => {
+      odometer?.spin();
+    });
+  };
+
+  const leaveThrough = (route: string, spot: Spot | null, fade: string, push: THREE.Vector3) => {
     if (leaving) return;
+    auto = null;
     leaving = { route, spot, t: 0, push };
     setPhase("leaving");
     pushHud({ fade });
@@ -468,9 +539,10 @@ export function createVault(opts: VaultOptions) {
       at: dialWorld,
       reach: 3.6,
       look: true,
-      pick: door.dialPick,
+      pick: proxy(DOOR.r * 2, DOOR.r * 2, 0.2, { x: 0, z: DOOR_FRONT + 0.12, facing: 0 }, DOOR.y),
       enabled: () => !lock.open && phase === "walk",
       act: enterDial,
+      far: () => walkTo([{ x: 0, z: DOOR_FRONT + 2.2 }], enterDial),
     },
     {
       id: "wheel",
@@ -489,11 +561,9 @@ export function createVault(opts: VaultOptions) {
       reach: 3.2,
       look: true,
       pick: ante.plaque,
-      enabled: () => phase === "walk",
-      act: () => {
-        setPhase("inspect");
-        startTween(plaquePose, 0.7);
-      },
+      enabled: () => phase === "walk" || phase === "dial",
+      act: () => opts.clue(),
+      far: () => opts.clue(),
     },
     {
       id: "footprints",
@@ -510,42 +580,94 @@ export function createVault(opts: VaultOptions) {
       at: new THREE.Vector3(ladderBase.x, 1, ladderBase.z),
       reach: 1.9,
       look: false,
-      enabled: () => phase === "walk",
+      pick: proxy(0.9, 5.6, 0.5, aroundArchive(LADDER_ANGLE, (LADDER.bottom + LADDER.top) / 2), 2.8),
+      enabled: inArchive,
       act: climbLadder,
+      far: () => walkTo([ladderBase], climbLadder),
     },
+    (() => {
+      const go = () => walkTo([{ x: 0, z: FACE_Z + 1.2 }, { x: 0, z: ARCHIVE.z + ARCHIVE.walk - 1.2 }]);
+      return {
+        id: "archive",
+        label: "Walk into the archive",
+        detail: "Five old versions, an arcade and a way up",
+        at: new THREE.Vector3(0, DOOR.y, DOOR_FRONT),
+        reach: 5.6,
+        look: true,
+        pick: proxy(TUNNEL.x1 - TUNNEL.x0, 3.4, 0.3, { x: 0, z: FACE_Z - 0.5, facing: 0 }, 1.7),
+        enabled: () => phase === "walk" && doorOpen() && player.z > FACE_Z,
+        act: go,
+        far: go,
+      };
+    })(),
+    {
+      id: "pedestal",
+      label: "Read the high five count",
+      detail: "Live from the home page's high five button",
+      at: new THREE.Vector3(ARCHIVE.x, 1.1, ARCHIVE.z),
+      reach: 3.6,
+      look: true,
+      pick: proxy(1.3, 1.9, 1.3, { x: ARCHIVE.x, z: ARCHIVE.z, facing: 0 }, 0.95),
+      enabled: inArchive,
+      act: () => walkTo([pedestalFront], inspectPedestal),
+      far: () => walkTo([pedestalFront], inspectPedestal),
+    },
+    ...versionDoors.map((v): Interactable => {
+      const go = () => enterThrough(v.door.version.route, v.angle, () => v.door.progress);
+      return {
+        id: v.door.version.route,
+        label: `Enter v${v.door.version.version}`,
+        detail: `${v.door.version.description} · ${v.door.version.date}`,
+        at: new THREE.Vector3(v.x, 1.3, v.z),
+        reach: 3.6,
+        look: true,
+        pick: proxy(OPENING.w + 0.3, OPENING.h + 0.5, 0.4, aroundArchive(v.angle, ARCHIVE.r - 0.15), (OPENING.h + 0.5) / 2),
+        enabled: inArchive,
+        act: go,
+        far: go,
+      };
+    }),
+    (() => {
+      const go = () => enterThrough("/arcade", ARCADE_ANGLE, () => cabinet.progress);
+      return {
+        id: "/arcade",
+        label: "Enter the arcade",
+        detail: "Walk into the cabinet to play",
+        at: new THREE.Vector3(cab.x, 1.2, cab.z),
+        reach: 3.6,
+        look: true,
+        pick: proxy(CABINET.w + 0.2, CABINET.h, 0.5, aroundArchive(ARCADE_ANGLE, ARCHIVE.r - CABINET.front), CABINET.y0 + CABINET.h / 2),
+        enabled: inArchive,
+        act: go,
+        far: go,
+      };
+    })(),
   ];
   let target: Interactable | null = null;
 
-  const pickTarget = () => {
-    if (phase !== "walk" && phase !== "dial") return null;
+  const pickTarget = (aimed: Interactable | null) => {
     if (phase === "dial") return interactables[1];
-    const fwd = new THREE.Vector3(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
-    const eye = new THREE.Vector3(pose.x, pose.y, pose.z);
+    if (phase !== "walk" || auto) return null;
+    const reachOf = (it: Interactable) => Math.hypot(it.at.x - player.x, it.at.z - player.z);
+    if (aimed && reachOf(aimed) <= aimed.reach) return aimed;
     let best: Interactable | null = null;
-    let bestScore = Infinity;
     for (const it of interactables) {
-      if (!it.enabled()) continue;
-      const flat = Math.hypot(it.at.x - player.x, it.at.z - player.z);
-      if (flat > it.reach) continue;
-      let score = flat;
-      if (it.look) {
-        const dir = it.at.clone().sub(eye).normalize();
-        const cos = dir.dot(fwd);
-        if (cos < 0.86) continue;
-        score = flat * (2 - cos);
-      }
-      if (score < bestScore) {
-        best = it;
-        bestScore = score;
-      }
+      if (it.look || !it.enabled() || reachOf(it) > it.reach) continue;
+      if (!best || reachOf(it) < reachOf(best)) best = it;
     }
     return best;
   };
 
   const interact = () => {
+    if (modal) return;
     if (phase === "inspect") return leaveDial();
     if (phase === "dial") return pullWheel();
     if (phase === "walk" && target) target.act();
+  };
+
+  const useFromAfar = (it: Interactable) => {
+    if (Math.hypot(it.at.x - player.x, it.at.z - player.z) <= it.reach) it.act();
+    else it.far?.();
   };
 
   const back = () => {
@@ -559,7 +681,10 @@ export function createVault(opts: VaultOptions) {
     ndc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const candidates = interactables.filter((it) => it.pick && it.enabled());
-    const hits = raycaster.intersectObjects(candidates.map((c) => c.pick!), false);
+    const hits = raycaster.intersectObjects(
+      candidates.map((c) => c.pick!),
+      false,
+    );
     if (!hits.length) return null;
     return candidates.find((c) => c.pick === hits[0].object) ?? null;
   };
@@ -575,9 +700,14 @@ export function createVault(opts: VaultOptions) {
     opts.canvas,
     {
       down(x, y) {
+        if (modal) return "none";
         if (phase === "dial") {
-          if (door.busy) return "none";
           const hit = pickAt(x, y);
+          if (hit?.id === "plaque") {
+            opts.clue();
+            return "none";
+          }
+          if (door.busy) return "none";
           if (hit?.id === "wheel") {
             const c = dialScreen();
             const r = Math.hypot(x - c.x, y - c.y);
@@ -598,11 +728,16 @@ export function createVault(opts: VaultOptions) {
         }
         return "drag";
       },
-      look(dx, dy) {
-        if (phase !== "walk" && phase !== "fall") return;
-        const k = opts.touch ? 0.0062 : 0.0042;
-        player.yaw -= dx * k;
-        player.pitch = Math.max(-1.25, Math.min(1.25, player.pitch - dy * k));
+      look(dx, dy, source) {
+        if (modal || (phase !== "walk" && phase !== "fall")) return;
+        if (source === "touch") {
+          player.yaw -= dx * 0.0062;
+          player.pitch = Math.max(-PITCH, Math.min(PITCH, player.pitch - dy * 0.0062));
+          return;
+        }
+        const k = mouseLook();
+        lookPending.yaw -= dx * k;
+        lookPending.pitch -= dy * k;
       },
       dial(x, y) {
         if (phase !== "dial" || door.busy) return;
@@ -619,12 +754,20 @@ export function createVault(opts: VaultOptions) {
         door.setDial(drag.detent);
       },
       tap(x, y) {
-        if (phase !== "walk") return;
+        if (phase !== "walk" || modal) return;
         const hit = pickAt(x, y);
-        if (hit && Math.hypot(hit.at.x - player.x, hit.at.z - player.z) <= hit.reach + 0.6) hit.act();
+        if (hit) useFromAfar(hit);
+      },
+      hover(x, y) {
+        hoverAt = x < 0 ? null : { x, y };
       },
     },
     (code, repeat) => {
+      if (modal) return false;
+      if (code === "Backspace" && phase === "dial") {
+        undoNumber();
+        return true;
+      }
       if (code === "KeyE" || code === "Enter") {
         if (!repeat) interact();
         return true;
@@ -658,12 +801,8 @@ export function createVault(opts: VaultOptions) {
     () => audio.wake(),
   );
 
-  if (opts.spawn) {
-    const spotIndex = archiveVersions.findIndex((v) => v.route === opts.spawn);
-    const angle = opts.spawn === "/arcade" ? ARCADE_ANGLE : spotIndex >= 0 ? VERSION_ANGLES[spotIndex] : 180;
-    const p = aroundArchive(angle, 6.2);
-    goTo(p.x, p.z, Math.PI - deg(angle));
-  } else if (!calm) {
+  if (opts.spawn) goTo(opts.spawn.x, opts.spawn.z, opts.spawn.yaw);
+  else if (!calm) {
     phase = "fall";
     player.feet = FALL_FROM;
     player.vy = -3.2;
@@ -672,7 +811,7 @@ export function createVault(opts: VaultOptions) {
     player.airborne = true;
   }
   hud.phase = phase;
-  hud.area = opts.spawn ? "archive" : "antechamber";
+  hud.area = areaAt(player.z);
   opts.hud({ ...hud });
 
   opts.highfives.then(
@@ -707,21 +846,60 @@ export function createVault(opts: VaultOptions) {
     }
   };
 
+  const autoVelocity = (dt: number): [number, number] => {
+    const step = auto!.steps[0];
+    const dx = step.x - player.x;
+    const dz = step.z - player.z;
+    const dist = Math.hypot(dx, dz);
+    const turnTo = (yaw: number) => {
+      player.yaw += wrapAngle(yaw - player.yaw) * (1 - Math.exp(-dt * 6));
+      player.pitch += (0.02 - player.pitch) * (1 - Math.exp(-dt * 4));
+    };
+    if (dist > 0.05) turnTo(Math.atan2(-dx, -dz));
+    if (step.wait && !step.wait()) {
+      auto!.still = 0;
+      return [0, 0];
+    }
+    if (dist < 0.15) {
+      auto!.steps.shift();
+      if (!auto!.steps.length) {
+        const then = auto!.then;
+        auto = null;
+        then?.();
+      }
+      return [0, 0];
+    }
+    const v = Math.min(1, dist / 0.5) * 2.6;
+    return [(dx / dist) * v, (dz / dist) * v];
+  };
+
   const walkUpdate = (dt: number) => {
-    const fwd = (input.held("KeyW", "ArrowUp") ? 1 : 0) - (input.held("KeyS", "ArrowDown") ? 1 : 0) - input.stick.y;
-    const strafe = (input.held("KeyD") ? 1 : 0) - (input.held("KeyA") ? 1 : 0) + input.stick.x;
-    const turn = (input.held("ArrowLeft") ? 1 : 0) - (input.held("ArrowRight") ? 1 : 0);
+    const fwd = modal ? 0 : (input.held("KeyW", "ArrowUp") ? 1 : 0) - (input.held("KeyS", "ArrowDown") ? 1 : 0) - input.stick.y;
+    const strafe = modal ? 0 : (input.held("KeyD") ? 1 : 0) - (input.held("KeyA") ? 1 : 0) + input.stick.x;
+    const turn = modal ? 0 : (input.held("ArrowLeft") ? 1 : 0) - (input.held("ArrowRight") ? 1 : 0);
+    if (auto && (fwd || strafe || turn)) {
+      auto = null;
+      entering = null;
+    }
     player.yaw += turn * dt * 2.1;
     const len = Math.min(1, Math.hypot(fwd, strafe));
     const speed = 3.1;
     const dirAngle = Math.atan2(strafe, fwd);
-    const tx = len ? (-Math.sin(player.yaw - dirAngle) * len * speed) : 0;
-    const tz = len ? (-Math.cos(player.yaw - dirAngle) * len * speed) : 0;
-    const a = 1 - Math.exp(-dt * (len ? 9 : 6));
+    let tx = len ? -Math.sin(player.yaw - dirAngle) * len * speed : 0;
+    let tz = len ? -Math.cos(player.yaw - dirAngle) * len * speed : 0;
+    if (auto) [tx, tz] = autoVelocity(dt);
+    const a = 1 - Math.exp(-dt * (len || auto ? 9 : 6));
     player.vx += (tx - player.vx) * a;
     player.vz += (tz - player.vz) * a;
     const [nx, nz] = slide(map, player.x, player.z, player.vx * dt, player.vz * dt);
     const moved = Math.hypot(nx - player.x, nz - player.z);
+    if (auto && Math.hypot(tx, tz) > 0.5) {
+      auto.still = moved < 0.004 ? auto.still + dt : 0;
+      if (auto.still > 0.8) {
+        auto = null;
+        entering = null;
+      }
+    }
     player.x = nx;
     player.z = nz;
     if (!player.airborne && moved > 0.0005) {
@@ -746,21 +924,48 @@ export function createVault(opts: VaultOptions) {
     for (const v of versionDoors) {
       const l = toLocal(player.x, player.z, v.x, v.z, v.facing);
       const near = Math.hypot(l.x, l.z) < 3.2 && archiveLevel > 0.5;
-      v.door.update(dt, near || leaving?.spot === v.door.version.route, time);
+      const route = v.door.version.route;
+      v.door.update(dt, near || entering === route || leaving?.route === route, time);
       if (phase === "walk" && v.door.progress > 0.6 && Math.abs(l.x) < OPENING.w / 2 && l.z < -0.3) {
         const inward = new THREE.Vector3(Math.sin(deg(v.angle)), 0, -Math.cos(deg(v.angle)));
-        leaveThrough(v.door.version.route, v.door.version.route, v.door.version.beyond, inward);
+        leaveThrough(route, facingIn(v.angle, 6.2), v.door.version.beyond, inward);
       }
     }
     const lc = toLocal(player.x, player.z, cab.x, cab.z, cab.facing);
-    cabinet.update(dt, (Math.hypot(lc.x, lc.z - 0.8) < 3.0 && archiveLevel > 0.5) || leaving?.spot === "/arcade", time);
+    cabinet.update(dt, (Math.hypot(lc.x, lc.z - 0.8) < 3.0 && archiveLevel > 0.5) || entering === "/arcade" || leaving?.route === "/arcade", time);
     if (phase === "walk" && cabinet.progress > 0.6 && Math.abs(lc.x) < CABINET.w / 2 && lc.z < -0.2) {
-      leaveThrough("/arcade", "/arcade", palette.portal, new THREE.Vector3(Math.sin(deg(ARCADE_ANGLE)), 0, -Math.cos(deg(ARCADE_ANGLE))));
+      leaveThrough("/arcade", facingIn(ARCADE_ANGLE, 6.2), palette.portal, new THREE.Vector3(Math.sin(deg(ARCADE_ANGLE)), 0, -Math.cos(deg(ARCADE_ANGLE))));
     }
+  };
+
+  function areaAt(z: number): HudState["area"] {
+    return z < ARCHIVE.z + ARCHIVE.r ? "archive" : z < FACE_Z ? "tunnel" : "antechamber";
+  }
+
+  const mouseLook = () => {
+    const hfov = 2 * Math.atan(Math.tan(deg(camera.fov) / 2) * camera.aspect);
+    return (0.4 * hfov) / Math.max(1, opts.canvas.clientWidth);
+  };
+
+  const applyLook = (dt: number) => {
+    const u = calm ? 1 : 1 - Math.exp(-dt * 20);
+    player.yaw += lookPending.yaw * u;
+    player.pitch += lookPending.pitch * u;
+    lookPending.yaw *= 1 - u;
+    lookPending.pitch *= 1 - u;
+    if (!calm && hoverAt && !input.pressed && !modal) {
+      const rect = opts.canvas.getBoundingClientRect();
+      const band = (t: number) => (t < EDGE ? -(((EDGE - t) / EDGE) ** 1.4) : t > 1 - EDGE ? ((t - 1 + EDGE) / EDGE) ** 1.4 : 0);
+      player.yaw -= band((hoverAt.x - rect.left) / rect.width) * 2.2 * dt;
+      player.pitch -= band((hoverAt.y - rect.top) / rect.height) * 1.1 * dt;
+    }
+    player.pitch = Math.max(-PITCH, Math.min(PITCH, player.pitch));
   };
 
   const update = (dt: number) => {
     time += dt;
+    if (phase === "walk" || phase === "fall") applyLook(dt);
+    else lookPending.yaw = lookPending.pitch = 0;
     door.dial.getWorldPosition(dialWorld);
     if (phase === "fall") fallUpdate(dt);
     else if (phase === "walk") walkUpdate(dt);
@@ -819,7 +1024,7 @@ export function createVault(opts: VaultOptions) {
         archive.moonlight.visible = true;
         audio.play("hatch");
       }
-      if (u >= 1 && climb > 3.9) leaveThrough("/moon?from=vault", null, "#e8edff", new THREE.Vector3(0, 1, 0));
+      if (u >= 1 && climb > 3.9) leaveThrough("/moon?from=vault", facingIn(LADDER_ANGLE, 6.2), "#e8edff", new THREE.Vector3(0, 1, 0));
     }
     if (hatchOpen > 0) {
       hatchV += ((1 - hatchOpen) * 60 - hatchV * 6) * dt;
@@ -856,9 +1061,25 @@ export function createVault(opts: VaultOptions) {
       }
     }
 
-    const area = player.z < ARCHIVE.z + ARCHIVE.r ? "archive" : player.z < FACE_Z ? "tunnel" : "antechamber";
-    target = pickTarget();
-    pushHud({ prompt: target?.label ?? null, target: target?.id ?? "", area });
+    const rect = opts.canvas.getBoundingClientRect();
+    const aimAt = !opts.touch && hoverAt ? hoverAt : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    let aimed = (phase === "walk" || phase === "dial") && !modal && !auto ? pickAt(aimAt.x, aimAt.y) : null;
+    if (aimed?.id === "wheel") aimed = null;
+    target = pickTarget(aimed);
+    hovered = !opts.touch && hoverAt ? aimed : null;
+    opts.canvas.style.cursor = hovered ? "pointer" : "";
+    if (noticeT > 0) {
+      noticeT -= dt;
+      if (noticeT <= 0) pushHud({ notice: null });
+    }
+    pushHud({
+      prompt: target?.label ?? null,
+      detail: target?.detail ?? null,
+      hover: hovered ? (hovered.detail ? `${hovered.label} · ${hovered.detail}` : hovered.label) : null,
+      target: target?.id ?? "",
+      aim: aimed?.id ?? "",
+      area: areaAt(player.z),
+    });
 
     shake *= Math.exp(-dt * 7);
     placeCamera(calm ? 0 : shake);
@@ -895,6 +1116,7 @@ export function createVault(opts: VaultOptions) {
   };
   const onVisibility = () => {
     cancelAnimationFrame(raf);
+    hoverAt = null;
     audio.pause(document.hidden);
     if (!document.hidden) {
       last = performance.now();
@@ -930,6 +1152,15 @@ export function createVault(opts: VaultOptions) {
       return { x: p.x, z: p.z, yaw: -deg(VERSION_ANGLES[i]) };
     },
     dialPoint: dialScreen,
+    screenOf(id: string) {
+      const it = interactables.find((i) => i.id === id)!;
+      const v = it.pick!.getWorldPosition(new THREE.Vector3()).project(camera);
+      const rect = opts.canvas.getBoundingClientRect();
+      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height, behind: v.z > 1 };
+    },
+    where() {
+      return { x: player.x, z: player.z, yaw: player.yaw };
+    },
     ladderSpot() {
       return { x: ladderBase.x, z: ladderBase.z, yaw: -deg(LADDER_ANGLE) };
     },
@@ -938,6 +1169,22 @@ export function createVault(opts: VaultOptions) {
   return {
     interact,
     back,
+    undo: undoNumber,
+    setModal(open: boolean) {
+      modal = open;
+      input.keys.clear();
+      input.stick = { x: 0, y: 0 };
+      if (open) {
+        auto = null;
+        entering = null;
+      }
+    },
+    plaqueImage: () => ((ante.plaque.material as THREE.MeshLambertMaterial).map!.image as HTMLCanvasElement).toDataURL(),
+    spot(): Spot | null {
+      if (leaving) return leaving.spot;
+      if (phase === "fall" || climb >= 0) return null;
+      return { x: player.x, z: player.z, yaw: player.yaw };
+    },
     setStick(x: number, y: number) {
       input.stick.x = x;
       input.stick.y = y;

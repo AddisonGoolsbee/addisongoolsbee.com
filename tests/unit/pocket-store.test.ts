@@ -174,3 +174,18 @@ describe("pocket uses", () => {
     expect(p.has("watch")).toBe(true);
   });
 });
+
+describe("pocket places", () => {
+  it("ignores a registered place reported from another world", () => {
+    const p = createPocket(memory());
+    p.register({ places: [{ id: "station:vending", world: "station" }] });
+    const seen = vi.fn();
+    p.on("place", seen);
+    p.enter("moon");
+    p.at("station:vending", true);
+    expect(seen).not.toHaveBeenCalled();
+    p.enter("station");
+    p.at("station:vending", true);
+    expect(seen).toHaveBeenCalledWith({ id: "station:vending", here: true });
+  });
+});

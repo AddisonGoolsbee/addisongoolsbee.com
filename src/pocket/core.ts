@@ -144,6 +144,8 @@ export function createPocket(storage: PocketStorage) {
 
   function at(place: string, present: boolean) {
     if (present === here.has(place)) return;
+    const def = places.get(place);
+    if (present && def && def.world !== world) return;
     if (present) here.add(place);
     else here.delete(place);
     emit("place", { id: place, here: present });
@@ -211,7 +213,6 @@ export function createPocket(storage: PocketStorage) {
     count: () => state.found.length,
     item: (id: string) => items.get(id) ?? unlocks.get(id),
     isUnlock: (id: string) => unlocks.has(id),
-    place: (id: string) => places.get(id),
     reload,
     reset,
   };

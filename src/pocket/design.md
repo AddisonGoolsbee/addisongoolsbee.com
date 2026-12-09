@@ -151,7 +151,7 @@ pocket.emit("station:power", { on: true });
 pocket.register({ items, places, recipes, uses });
 ```
 
-- The pocket sets the current world from the route (`/moon` is world `moon`), and clears every place when the route changes. Calling `pocket.at` every frame is fine; it only acts on changes.
+- The pocket sets the current world from the route (`/moon` is world `moon`), and clears every place when the route changes. A registered place only counts in its own world. Calling `pocket.at` every frame is fine; it only acts on changes.
 - `onUse` fires the moment a use matches, before its delay; the result (and the reveal) arrives after the delay. Use the delay for the world's animation.
 - Unsubscribe every `on` and `onUse` in the world's dispose.
 - Items registered by a world need a model: a key from `src/pocket/ui/models.ts` or `{ shape: "gem" | "orb" | "box" | "shard" | "ring" | "disc", color, accent? }`.

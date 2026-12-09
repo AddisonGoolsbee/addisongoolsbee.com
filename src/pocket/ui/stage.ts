@@ -32,6 +32,7 @@ export const setStageHost = (el: HTMLElement) => (host = el);
 
 function boot() {
   clearTimeout(idle);
+  idle = undefined;
   if (renderer || !host) return;
   canvas = document.createElement("canvas");
   canvas.className = "pk-stage";
@@ -56,6 +57,7 @@ function boot() {
 }
 
 function shutdown() {
+  idle = undefined;
   cancelAnimationFrame(frame);
   frame = 0;
   renderer?.dispose();
@@ -68,8 +70,10 @@ function shutdown() {
 }
 
 function settle() {
-  clearTimeout(idle);
-  if (!views.size && !queue.length) idle = setTimeout(shutdown, 1500);
+  if (views.size || queue.length) {
+    clearTimeout(idle);
+    idle = undefined;
+  } else idle ??= setTimeout(shutdown, 1500);
 }
 
 function resize() {

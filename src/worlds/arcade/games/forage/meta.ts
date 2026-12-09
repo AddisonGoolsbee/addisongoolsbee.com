@@ -5,6 +5,8 @@ const meta: ArcadeMeta = {
   title: "Forage",
   tagline: "Read the woods before dark. Pick only what the guide says is safe.",
   controls: "Move: WASD, arrows, click or drag. Inspect: E or click. Turn: drag or F. Press: Space. Pick: Enter. Leave: Esc.",
+  touchControls: "Tap to walk, hold to steer. Tap a mushroom to look closer.",
+  unit: "g",
   accent: "#e8a33d",
 };
 

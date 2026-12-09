@@ -73,18 +73,17 @@ const uses: Use[] = [
 export interface Find {
   item: string;
   world: string;
-  how: string;
 }
 
 export const FINDS: Find[] = [
-  { item: "lint", world: "any", how: "Shake the closed pouch hard" },
-  { item: "moon-dust", world: "moon", how: "Scoop it from the far side crater" },
-  { item: "hammer", world: "vault", how: "Pick it up from the crate in the archive" },
-  { item: "chart-left", world: "vault", how: "Peel it off the archive column" },
-  { item: "token", world: "arcade", how: "Press the high score board after setting any best" },
-  { item: "feather", world: "lab", how: "Catch it in the lab" },
-  { item: "watch", world: "station", how: "Take it from the station's dead clock" },
-  { item: "chart-right", world: "station", how: "Pull it from the navigation console" },
+  { item: "lint", world: "any" },
+  { item: "moon-dust", world: "moon" },
+  { item: "hammer", world: "vault" },
+  { item: "chart-left", world: "vault" },
+  { item: "token", world: "arcade" },
+  { item: "feather", world: "lab" },
+  { item: "watch", world: "station" },
+  { item: "chart-right", world: "station" },
 ];
 
 export const PAYOFF = "pocket-universe";

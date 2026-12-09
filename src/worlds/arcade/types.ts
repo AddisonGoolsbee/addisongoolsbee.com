@@ -1,3 +1,9 @@
+export interface ArcadeShowcase {
+  title: string;
+  caption: string;
+  image?: string;
+}
+
 export interface ArcadeMeta {
   id: string;
   title: string;
@@ -6,6 +12,7 @@ export interface ArcadeMeta {
   touchControls?: string;
   unit?: string;
   accent: string;
+  showcase?: (storage: Storage) => ArcadeShowcase | undefined;
 }
 
 export interface ArcadeHost {

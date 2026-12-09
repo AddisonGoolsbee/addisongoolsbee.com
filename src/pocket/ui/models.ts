@@ -338,7 +338,7 @@ function proof() {
 }
 
 function cometTail(): Model {
-  const streak = mesh(new ConeGeometry(0.28, 2.1, 6, 1, true), mat(C.gold, { additive: true, opacity: 0.7, side: true, glow: C.gold, glowAmount: 0.6 }), undefined, [0, 0, Math.PI / 2]);
+  const streak = mesh(new ConeGeometry(0.28, 2.1, 6, 1, true), mat(C.gold, { additive: true, opacity: 0.45, side: true, glow: C.gold, glowAmount: 0.35 }), undefined, [0, 0, Math.PI / 2]);
   const core = mesh(new ConeGeometry(0.12, 1.8, 5, 1, true), mat("#ffffff", { additive: true, opacity: 0.8, side: true }), undefined, [0, 0, Math.PI / 2]);
   const sparks = new Group();
   const sparkMat = mat("#fff3c4", { glow: C.gold, glowAmount: 1 });
@@ -379,8 +379,9 @@ function spacetime(): Model {
   lines.position.z = 0.004;
   const star = mesh(new OctahedronGeometry(0.1, 0), mat("#fff3c4", { glow: C.gold, glowAmount: 1.2 }), [0.12, 0.1, 0.35]);
   const g = group(sheet, lines, star);
+  g.scale.setScalar(0.8);
   g.rotation.set(-0.6, 0.3, 0.2);
-  return { root: g, sway: true, tick: (t) => void star.scale.setScalar(1 + Math.sin(t * 4) * 0.25) };
+  return { root: group(g), sway: true, tick: (t) => void star.scale.setScalar(1 + Math.sin(t * 4) * 0.25) };
 }
 
 function duster() {
@@ -407,7 +408,7 @@ function sparkle(): Model {
   cross.scale.set(1.3, 0.5, 0.5);
   const small = mat(C.crystal, { glow: C.crystal, glowAmount: 0.8 });
   const g = group(star, cross, mesh(new OctahedronGeometry(0.12, 0), small, [0.7, 0.6, 0]), mesh(new OctahedronGeometry(0.09, 0), small, [-0.65, -0.55, 0.1]));
-  return { root: g, tick: (t) => void g.scale.setScalar(1 + Math.sin(t * 3) * 0.06) };
+  return { root: group(g), tick: (t) => void g.scale.setScalar(1 + Math.sin(t * 3) * 0.06) };
 }
 
 export function sack(color = C.plum) {

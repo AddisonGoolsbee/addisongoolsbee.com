@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { Router } from "@solidjs/router";
 
 import App from "./App";
-import Pocket from "./pocket/Pocket";
+import Pocket from "./pocket/Mount";
 
 const root = document.getElementById("root");
 

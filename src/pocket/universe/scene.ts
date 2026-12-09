@@ -97,6 +97,9 @@ export function createUniverse(canvas: HTMLCanvasElement, finds: { id: string; m
   const sun = new PointLight(0xfff1c9, 60, 0, 1.6);
   scene.add(sun);
   const fill = new DirectionalLight(0xa26bff, 0.6);
+  const starKey = new DirectionalLight(0xffffff, 1.8);
+  starKey.position.set(-3, 5, 6);
+  scene.add(starKey);
   fill.position.set(-5, 6, 8);
   scene.add(fill);
   scene.add(starfield(reduced ? 300 : 900));
@@ -104,7 +107,7 @@ export function createUniverse(canvas: HTMLCanvasElement, finds: { id: string; m
   const glow = glowTexture();
   const world = new Group();
   scene.add(world);
-  const starMat = new MeshStandardMaterial({ color: 0xfff3c4, emissive: new Color("#ffcf3f"), emissiveIntensity: 1.4, flatShading: true });
+  const starMat = new MeshStandardMaterial({ color: 0xffe9a8, emissive: new Color("#ffcf3f"), emissiveIntensity: 0.75, flatShading: true, roughness: 1 });
   const star = new Mesh(new IcosahedronGeometry(1.1, 1), starMat);
   const halo = new Sprite(new SpriteMaterial({ map: glow, blending: AdditiveBlending, transparent: true, depthWrite: false, color: 0xffd36b }));
   world.add(star, halo);
@@ -133,7 +136,7 @@ export function createUniverse(canvas: HTMLCanvasElement, finds: { id: string; m
       const model = id === "__pouch" ? { root: sack() } : buildModel(spec);
       const node = new Group();
       node.add(model.root);
-      node.scale.setScalar(id === "__pouch" ? 0.85 : 0.6);
+      node.scale.setScalar(id === "__pouch" ? 1.05 : 0.85);
       world.add(node);
       const radius = 2.7 + i * (7 / Math.max(list.length, 6));
       return {
@@ -217,7 +220,10 @@ export function createUniverse(canvas: HTMLCanvasElement, finds: { id: string; m
       const s = appear * (1 + Math.sin(b.hop * Math.PI * 3) * b.hop * 0.5);
       b.node.position.copy(b.pos);
       b.model.root.scale.setScalar(Math.max(s, 0.001));
-      b.model.root.rotation.y += dt * 0.8;
+      if (b.model.sway) {
+        b.node.quaternion.copy(camera.quaternion);
+        b.model.root.rotation.y = Math.sin(elapsed * 0.9 + b.phase) * 0.6;
+      } else b.model.root.rotation.y += dt * 0.8;
       b.model.tick?.(elapsed);
     }
     if (diving) {
