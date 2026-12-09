@@ -276,8 +276,14 @@ const VaultWorld: Component = () => {
         </p>
       </Show>
 
+      <Show when={touch && intro() && hud.phase === "walk" && !hud.prompt}>
+        <p class="absolute inset-x-0 bottom-44 mx-auto w-fit max-w-[90vw] text-center rounded-2xl bg-space/60 px-4 py-1.5 text-sm font-sans font-bold text-starlight/85 pointer-events-none animate-fade-in">
+          Stick to walk · drag to look · tap things to use · ? for help
+        </p>
+      </Show>
+
       <Show when={touch}>
-        <Show when={!inDial()}>
+        <Show when={hud.phase === "walk" || hud.phase === "fall"}>
           <Stick onMove={(x, y) => vault?.setStick(x, y)} />
         </Show>
         <Show when={hud.prompt}>

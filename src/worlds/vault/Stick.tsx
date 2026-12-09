@@ -1,4 +1,4 @@
-import { createSignal, type Component } from "solid-js";
+import { createSignal, onCleanup, type Component } from "solid-js";
 
 const RADIUS = 46;
 
@@ -7,6 +7,7 @@ const Stick: Component<{ onMove: (x: number, y: number) => void }> = (props) => 
   const [active, setActive] = createSignal(false);
   let pad!: HTMLDivElement;
   let id = -1;
+  onCleanup(() => props.onMove(0, 0));
 
   const move = (e: PointerEvent) => {
     const r = pad.getBoundingClientRect();
