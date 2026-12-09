@@ -90,10 +90,39 @@ const isMine = (c) => AUTHORS.has(c.name);
 const blob = (dir, path) => execFileSync("git", ["cat-file", "blob", `HEAD:${path}`], { cwd: dir, maxBuffer: 1 << 28 });
 const plain = (s) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#]+/g, "").replace(/\s+/g, " ").trim();
 const named = (alt) => alt && !/^(untitled|image|img[_ -]?\d+|screenshot)\b|\.(png|jpe?g|gif|webp)$/i.test(alt);
+const TEMPLATE = /this template provides|starter template|starter application|create react app|bootstrapped with|^mirror of /i;
+const BOILERPLATE = /starter application|^mirror of /i;
+
+function readmeName(dir) {
+  return git(dir, ["ls-tree", "--name-only", "HEAD"]).split("\n").find((f) => /^readme(\.(md|markdown))?$/i.test(f));
+}
+
+function readmeSummary(dir) {
+  const name = readmeName(dir);
+  if (!name) return "";
+  const text = blob(dir, name).toString("utf8").replace(/```[\s\S]*?```/g, "");
+  if (TEMPLATE.test(text.slice(0, 400))) return "";
+  for (const para of text.split(/\n\s*\n/)) {
+    const raw = para.trim();
+    if (!raw || /^([#>|<!-]|\*\s|\d+\.|\*this is a mirror)/i.test(raw) || /@|mailto:|`|\b(p?npm|yarn|pip|cargo|brew)\b|\bto run\b/i.test(raw)) continue;
+    const prose = plain(raw.replace(/<[^>]+>/g, ""));
+    if (/^github\s+-/i.test(prose)) continue;
+    const first = prose.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? prose;
+    if (first.split(" ").length >= 6 && first.length <= 240) return first;
+  }
+  return "";
+}
+
+function about(description, summary) {
+  if (!description || BOILERPLATE.test(description)) return summary;
+  if (description.length >= 40 || !summary || summary.toLowerCase().includes(description.toLowerCase())) return description;
+  return `${description.replace(/[.!]?$/, ".")} ${summary}`;
+}
+
 const sentence = (s) => s[0].toUpperCase() + s.slice(1);
 
 function readmeRefs(dir, repo) {
-  const name = git(dir, ["ls-tree", "--name-only", "HEAD"]).split("\n").find((f) => /^readme(\.(md|markdown))?$/i.test(f));
+  const name = readmeName(dir);
   if (!name) return [];
   const lines = blob(dir, name).toString("utf8").split("\n");
   const refs = [];
@@ -305,13 +334,15 @@ async function main() {
 
   const out = [];
   for (const repo of repos) {
-    const mine = history(clone(repo, refresh)).filter(isMine).sort((a, b) => a.time - b.time);
+    const dir = clone(repo, refresh);
+    const mine = history(dir).filter(isMine).sort((a, b) => a.time - b.time);
     if (!mine.length) continue;
     const base = mine[0].time;
     let prev = base;
+    const description = (repo.description ?? "").trim();
     out.push({
       name: repo.name,
-      description: repo.description ?? "",
+      description: about(description, readmeSummary(dir)),
       language: repo.language ?? "",
       homepage: repo.homepage ?? "",
       url: repo.html_url,
