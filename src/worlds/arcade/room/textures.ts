@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { palette } from "../../../palette";
+import { formatRecord } from "../scores";
 
 export const FONT = "Fredoka, Nunito, ui-rounded, sans-serif";
 
@@ -128,7 +129,8 @@ export const floorTexture = () =>
 export interface Score {
   title: string;
   accent: string;
-  best: number;
+  unit: string | undefined;
+  best: number | null;
 }
 
 export function paintBoard(c: CanvasRenderingContext2D, scores: Score[]) {
@@ -152,13 +154,20 @@ export function paintBoard(c: CanvasRenderingContext2D, scores: Score[]) {
   }
   scores.forEach((s, i) => {
     const y = top + step * (i + 0.5);
-    c.font = `700 ${Math.min(32, step * 0.6)}px ${FONT}`;
+    const size = Math.min(32, step * 0.6);
+    c.font = `700 ${size}px ${FONT}`;
     c.textAlign = "left";
     c.fillStyle = s.accent;
-    c.fillText(`${i + 1}. ${s.title.toUpperCase()}`, 36, y);
+    c.fillText(s.title.toUpperCase(), 36, y);
     c.textAlign = "right";
-    c.fillStyle = s.best ? palette.starlight : "rgba(232,237,255,0.35)";
-    c.fillText(s.best ? String(s.best) : "---", W - 36, y);
+    if (s.best === null) {
+      c.font = `600 ${size * 0.72}px ${FONT}`;
+      c.fillStyle = "rgba(232,237,255,0.4)";
+      c.fillText("NOT PLAYED", W - 36, y);
+    } else {
+      c.fillStyle = palette.starlight;
+      c.fillText(formatRecord(s.best, s.unit), W - 36, y);
+    }
     c.fillStyle = "rgba(232,237,255,0.08)";
     c.fillRect(36, y + step * 0.42, W - 72, 2);
   });

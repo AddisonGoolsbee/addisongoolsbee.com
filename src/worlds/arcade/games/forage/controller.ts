@@ -143,9 +143,10 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     const list = presses.get(s.spawn.id) ?? [];
     presses.set(s.spawn.id, list);
     field.target = s;
-    setUi({ phase: "inspect", spawn: s.spawn, underside: false, pressed: list.length > 0, closing: false, near: false });
+    setUi({ phase: "inspect", spawn: s.spawn, underside: false, press: null, closing: false, near: false });
     inspector.setSize(stageSize[0], stageSize[1], dpr());
     inspector.show(s.spawn, list);
+    setUi("press", inspector.result);
     sound.open();
   }
 
@@ -183,7 +184,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     },
     press() {
       if (ui.phase !== "inspect" || busy) return;
-      if (inspector.pressStem()) sound.squish();
+      if (inspector.pressCentre()) sound.squish();
     },
     pick() {
       const spawn = ui.spawn;
@@ -313,12 +314,17 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     return d ? [x / d, z / d] : null;
   };
 
+  let tabbing = false;
+  const chosen = (e: KeyboardEvent) => tabbing && e.target instanceof HTMLButtonElement;
+  const onPointerAnywhere = () => (tabbing = false);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
-    const onButton = e.target instanceof HTMLButtonElement && (key === "enter" || key === " ");
-    if (onButton) return;
-    if (MOVE[key] || key === " ") e.preventDefault();
+    if (key === "escape" && (ui.phase === "inspect" || ui.confirmHome || ui.guideOpen)) e.stopPropagation();
+    if (key === "tab") tabbing = true;
+    const activates = key === "enter" || key === " ";
+    if (activates && chosen(e)) return;
+    if (MOVE[key] || activates) e.preventDefault();
     if (MOVE[key]) {
       held.add(key);
       if (ui.phase === "play") {
@@ -361,11 +367,16 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
         return;
     }
   };
-  const onKeyUp = (e: KeyboardEvent) => held.delete(e.key.toLowerCase());
+  const onKeyUp = (e: KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    held.delete(key);
+    if (key === " " && !chosen(e)) e.preventDefault();
+  };
   const onBlur = () => held.clear();
-  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
+  window.addEventListener("pointerdown", onPointerAnywhere, true);
 
   function updateDark() {
     const t = run.t;
@@ -396,7 +407,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     d.thumbs = String(Object.keys(ui.thumbs).length);
     d.underside = ui.underside ? "1" : "0";
     d.player = `${field.player.x.toFixed(2)},${field.player.z.toFixed(2)}`;
-    d.pressed = ui.pressed ? "1" : "0";
+    d.pressed = ui.press ? "1" : "0";
     spotsClock -= dt;
     if (spotsClock <= 0) {
       spotsClock = 0.2;
@@ -448,7 +459,8 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       if (yaw || pitch) inspector.drag(yaw * dt * 260, pitch * dt * 200);
       inspector.update(dt, time);
       if (inspector.underside !== ui.underside && inspector.underside) setUi("underside", true);
-      if (inspector.pressed > 0 && !ui.pressed) setUi("pressed", true);
+      const result = inspector.result;
+      if (result && result.id !== ui.press?.id) setUi("press", result);
     } else {
       field.move(dt, { dir: null, goal: null, stopAt: 0 }, true);
     }
@@ -529,9 +541,10 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     rootObserver.disconnect();
     stageObserver.disconnect();
     document.removeEventListener("visibilitychange", onVisibility);
-    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("blur", onBlur);
+    window.removeEventListener("pointerdown", onPointerAnywhere, true);
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);

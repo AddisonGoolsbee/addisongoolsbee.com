@@ -258,31 +258,33 @@ const Card: Component<{
               </span>
             </div>
           </div>
-          <h3 class="font-display text-lg font-medium mt-5 mb-2">Milestones</h3>
-          <ul class="space-y-2">
-            <For each={picks()}>
-              {(h) => (
-                <li class="flex gap-3 items-baseline">
-                  <span class="shrink-0 w-14 text-[0.7rem] font-bold uppercase tracking-wider text-muted">{h.label}</span>
-                  <span class="min-w-0">
-                    <a
-                      href={commitUrl(r(), h.commit)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-tip="Open this commit on GitHub"
-                      class={`block font-semibold leading-snug break-words rounded hover:text-turquoise hover:underline decoration-2 underline-offset-2 ${h.quote ? "" : "text-muted"}`}
-                    >
-                      {h.quote ? h.commit.subject : "The first commit"}
-                    </a>
-                    <span class="block text-xs text-muted">
-                      {formatDay(h.commit.time)}
-                      {fileCount(h.commit)}
+          <Show when={picks().length}>
+            <h3 class="font-display text-lg font-medium mt-5 mb-2">The story</h3>
+            <ol data-testid="project-card-story" class="space-y-2">
+              <For each={picks()}>
+                {(h) => (
+                  <li class="flex gap-3 items-baseline">
+                    <span class="shrink-0 w-14 text-[0.7rem] font-bold uppercase tracking-wider text-muted">{h.label}</span>
+                    <span class="min-w-0">
+                      <a
+                        href={commitUrl(r(), h.commit)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-tip="Open this commit on GitHub"
+                        class="block font-semibold leading-snug break-words rounded hover:text-turquoise hover:underline decoration-2 underline-offset-2 first-letter:uppercase"
+                      >
+                        {h.commit.subject}
+                      </a>
+                      <span class="block text-xs text-muted">
+                        {formatDay(h.commit.time)}
+                        {fileCount(h.commit)}
+                      </span>
                     </span>
-                  </span>
-                </li>
-              )}
-            </For>
-          </ul>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </Show>
         </div>
       </div>
     </section>

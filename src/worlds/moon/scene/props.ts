@@ -79,11 +79,11 @@ void main() {
   gl_FragColor = vec4(uColor, fade * ripple * 0.5 * uStrength);
 }`;
 
-export function buildBeam(height: number) {
+export function buildBeam(height: number, color = "#ffe39a") {
   const material = new THREE.ShaderMaterial({
     vertexShader: BEAM_VERT,
     fragmentShader: BEAM_FRAG,
-    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uColor: { value: new THREE.Color("#ffe39a") } },
+    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uColor: { value: new THREE.Color(color) } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -104,14 +104,17 @@ export function buildHatch() {
         [0.96, 0.22],
         [1.08, 0.3],
         [1.32, 0.28],
-        [1.55, -0.2],
+        [1.55, -0.12],
+        [1.85, -0.45],
       ],
       16,
       steel,
     ),
-    toon({ vertexColors: true }),
+    toon({ vertexColors: true, side: THREE.DoubleSide }),
   );
   group.add(collar);
+  const apron = new THREE.Mesh(lathe([[2.2, -0.4], [0.96, -0.4]], 16, shade("paper-dim", 0.9)), toon({ vertexColors: true, side: THREE.DoubleSide }));
+  group.add(apron);
 
   const depth = 16;
   const shaftGeo = new THREE.CylinderGeometry(0.96, 0.96, depth, 16, 6, true);

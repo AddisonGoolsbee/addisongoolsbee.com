@@ -11,6 +11,7 @@ export interface Handlers {
   again(): void;
   leave(): void;
   unlock(): void;
+  press(): boolean;
   judged(): boolean;
   visible(shown: boolean): void;
 }
@@ -30,7 +31,7 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
     "pointerdown",
     (e) => {
       on.unlock();
-      if (e.button === 2) return;
+      if (on.press() || e.button === 2) return;
       pressed = true;
       canvas.setPointerCapture(e.pointerId);
       aim(e);

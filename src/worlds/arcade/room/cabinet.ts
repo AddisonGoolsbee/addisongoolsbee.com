@@ -150,7 +150,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
     pool,
     screenCenter: SCREEN_CENTER,
     screenNormal: SCREEN_NORMAL,
-    update(time: number, mode: ScreenMode, best: number, enter: number, focus: number, fps: number, near: number) {
+    update(time: number, mode: ScreenMode, best: number | null, enter: number, focus: number, fps: number, near: number) {
       if (time - lastDraw >= 1 / fps || mode === "enter") {
         attract.draw(time, mode, best, enter);
         lastDraw = time;

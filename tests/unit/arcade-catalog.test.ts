@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { catalog } from "../../src/worlds/arcade/catalog";
-import { bestKey, readBest, recordBest } from "../../src/worlds/arcade/scores";
+import { bestKey, formatRecord, readBest, recordBest, storedBest } from "../../src/worlds/arcade/scores";
 import { flickStation, gameStation, homeStation, layout, nearestStation, rubberBand, stationAngle, SPACING } from "../../src/worlds/arcade/room/stations";
 import { settled, stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
@@ -55,6 +55,20 @@ describe("best scores", () => {
     expect(recordBest(localStorage, "juggle", 41)).toBe(true);
     expect(readBest(localStorage, "juggle")).toBe(41);
     expect(readBest(localStorage, "jugs")).toBe(0);
+  });
+
+  it("keeps a played zero apart from a cabinet never played", () => {
+    expect(storedBest(localStorage, "juggle")).toBeNull();
+    expect(recordBest(localStorage, "juggle", 0)).toBe(true);
+    expect(storedBest(localStorage, "juggle")).toBe(0);
+    expect(recordBest(localStorage, "juggle", 0)).toBe(false);
+    expect(readBest(localStorage, "juggle")).toBe(0);
+  });
+
+  it("formats a record with its unit", () => {
+    expect(formatRecord(1631, "points")).toBe("1,631 points");
+    expect(formatRecord(61, "g")).toBe("61 g");
+    expect(formatRecord(7, undefined)).toBe("7");
   });
 });
 

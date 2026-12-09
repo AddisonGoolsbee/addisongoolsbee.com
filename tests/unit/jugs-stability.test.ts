@@ -3,7 +3,7 @@ import { PLINTH } from "../../src/worlds/arcade/games/jugs/geometry";
 import { World } from "../../src/worlds/arcade/games/jugs/physics";
 import { gustProfile, windForce } from "../../src/worlds/arcade/games/jugs/queue";
 import { isSettled, type Sample } from "../../src/worlds/arcade/games/jugs/score";
-import { analyze, orientation, standingSet, type Contact, type Pose } from "../../src/worlds/arcade/games/jugs/structure";
+import { analyze, orientation, overhangOf, standingSet, type Contact, type Pose } from "../../src/worlds/arcade/games/jugs/structure";
 
 const pose = (id: number, over: Partial<Pose> = {}): Pose => ({ id, x: 0, y: -50, angle: 0, top: -98, fill: 0.9, gilded: false, ...over });
 
@@ -14,7 +14,8 @@ describe("standing set", () => {
       { a: 1, b: 2, y: -98 },
       { a: 2, b: 3, y: -150 },
     ];
-    expect([...standingSet([1, 2, 3, 4], contacts)].sort()).toEqual([1, 2, 3]);
+    const poses = [pose(1), pose(2, { y: -148 }), pose(3, { y: -200 }), pose(4)];
+    expect([...standingSet(poses, contacts)].sort()).toEqual([1, 2, 3]);
   });
 
   it("drops anything touching the floor and what only it holds up", () => {
@@ -24,7 +25,19 @@ describe("standing set", () => {
       { a: 2, b: "floor", y: 120 },
       { a: 2, b: 3, y: 0 },
     ];
-    expect([...standingSet([1, 2, 3], contacts)]).toEqual([1]);
+    expect([...standingSet([pose(1), pose(2, { y: 60 }), pose(3, { y: 0 })], contacts)]).toEqual([1]);
+  });
+
+  it("treats a jug resting on fallen jugs as rubble", () => {
+    const contacts: Contact[] = [
+      { a: 1, b: "floor", y: 120 },
+      { a: 2, b: 1, y: 80 },
+      { a: 2, b: "plinth", y: 0 },
+      { a: 3, b: "plinth", y: 0 },
+      { a: 3, b: 2, y: -40 },
+    ];
+    const poses = [pose(1, { x: 140, y: 90 }), pose(2, { x: 110, y: 40 }), pose(3, { y: -50 })];
+    expect([...standingSet(poses, contacts)]).toEqual([3]);
   });
 });
 
@@ -65,9 +78,22 @@ describe("analyze", () => {
     expect(f.bridges).toBe(1);
     expect(f.heavyOverLight).toBe(1);
     expect(f.corners).toBe(1);
-    expect(f.cantilevers).toEqual([15]);
+    expect(f.overhangs.map((o) => o.cm)).toEqual([15]);
     expect(f.gildedTop).toBe(false);
     expect(f.heightCm).toBe(110);
+  });
+});
+
+describe("overhang", () => {
+  it("measures the centre of mass from the nearer plinth edge", () => {
+    expect(overhangOf(PLINTH.right + 30, -40, PLINTH)).toEqual({ x: PLINTH.right + 30, y: -40, edge: PLINTH.right, cm: 15 });
+    expect(overhangOf(PLINTH.left - 20, -40, PLINTH)?.edge).toBe(PLINTH.left);
+  });
+
+  it("ignores jugs over the plinth and small slips past the edge", () => {
+    expect(overhangOf(0, -40, PLINTH)).toBeUndefined();
+    expect(overhangOf(PLINTH.right + 12, -40, PLINTH)).toBeUndefined();
+    expect(overhangOf(PLINTH.right + 14, -40, PLINTH)?.cm).toBe(7);
   });
 });
 
