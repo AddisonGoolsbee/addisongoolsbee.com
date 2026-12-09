@@ -99,12 +99,22 @@ describe("counter", () => {
     assert.equal((await hit(base, { origin: "https://addisongoolsbee.com.evil.example" })).status, 403);
   });
 
-  test("local dev origins are allowed", async () => {
-    for (const origin of ["http://localhost:4310", "http://127.0.0.1:5173"]) {
+  test("local dev origins are refused by default", async () => {
+    for (const origin of ["http://localhost:4310", "http://127.0.0.1:5173", "null"]) {
       const res = await hit(base, { origin });
-      assert.equal(res.status, 200);
-      assert.equal(res.headers["access-control-allow-origin"], origin);
+      assert.equal(res.status, 403);
+      assert.equal(res.headers["access-control-allow-origin"], undefined);
     }
+  });
+
+  test("a caller can allow other origins, and then the site is refused", async () => {
+    const store = openStore(tempFile());
+    store.seed("highfive", 7, { resetHits: true });
+    const dev = await start({ store, limits: roomy, allowOrigin: (origin) => origin === "http://localhost:3000" });
+    const res = await hit(dev, { origin: "http://localhost:3000" });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers["access-control-allow-origin"], "http://localhost:3000");
+    assert.equal((await hit(dev)).status, 403);
   });
 
   test("preflight answers allowed origins only", async () => {
@@ -192,6 +202,36 @@ describe("rate limits", () => {
     assert.equal((await hit(base, { "x-real-ip": "203.0.113.6" })).status, 200);
     assert.equal((await hit(base, { "x-real-ip": "2001:db8:1:2::1" })).status, 200);
     assert.equal((await hit(base, { "x-real-ip": "not an address" })).status, 400);
+  });
+
+  test("x-forwarded-for uses the last address, the one the proxy appended", async () => {
+    const store = openStore(tempFile());
+    store.seed("highfive", 0, { resetHits: true });
+    const base = await start({ store, clientIpHeader: "x-forwarded-for", now: () => 0 });
+    for (let i = 0; i < 20; i++) {
+      const spoofed = `10.9.${i}.1, 198.51.100.${i}, 203.0.113.5`;
+      assert.equal((await hit(base, { "x-forwarded-for": spoofed })).status, 200);
+    }
+    assert.equal((await hit(base, { "x-forwarded-for": "1.1.1.1, 203.0.113.5" })).status, 429);
+    assert.equal((await hit(base, { "x-forwarded-for": "203.0.113.5, 203.0.113.6" })).status, 200);
+    assert.equal((await hit(base, { "x-forwarded-for": "2001:db8:1:2::1" })).status, 200);
+    assert.equal((await hit(base, { "x-forwarded-for": "203.0.113.7, garbage" })).status, 400);
+    assert.equal((await hit(base, { "x-forwarded-for": "203.0.113.7, " })).status, 400);
+  });
+
+  test("a hit without the configured header is refused, not pooled with other visitors", async (t) => {
+    const warn = t.mock.method(console, "warn", () => {});
+    const store = openStore(tempFile());
+    store.seed("highfive", 0, { resetHits: true });
+    const base = await start({ store, clientIpHeader: "x-forwarded-for", limits: roomy });
+    for (const headers of [{}, { "x-forwarded-for": "" }, { "x-forwarded-for": "  " }]) {
+      const res = await hit(base, headers);
+      assert.equal(res.status, 400);
+      assert.deepEqual(res.json, { error: "Unknown client address" });
+    }
+    assert.equal(warn.mock.callCount(), 3);
+    assert.match(warn.mock.calls[0].arguments[0], /without a x-forwarded-for header/);
+    assert.equal((await raw(base, "/get/highfive")).json.value, 0);
   });
 
   test("addresses in one IPv6 /64 share a bucket", () => {

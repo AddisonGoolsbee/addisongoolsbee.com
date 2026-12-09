@@ -1,21 +1,18 @@
 import { createServer } from "node:http";
 import { clientKey, createLimiter, DEFAULT_LIMITS } from "./limiter.js";
 
-const SITE_ORIGINS = new Set(["https://addisongoolsbee.com"]);
-const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d{1,5}$/;
+const SITE_ORIGIN = "https://addisongoolsbee.com";
 const MAX_URL_LENGTH = 200;
 const ROUTE = /^\/(get|hit)\/([a-z0-9-]{1,32})$/;
 
-export function allowedOrigin(origin) {
-  return typeof origin === "string" && (SITE_ORIGINS.has(origin) || DEV_ORIGIN.test(origin));
-}
+const siteOnly = (origin) => origin === SITE_ORIGIN;
 
-export function createApp({ store, counters, clientIpHeader, limits = DEFAULT_LIMITS, now = Date.now }) {
+export function createHandler({ store, counters, clientIpHeader, allowOrigin = siteOnly, limits = DEFAULT_LIMITS, now = Date.now }) {
   const limiter = createLimiter(limits, now);
+  const allowedOrigin = (req) => typeof req.headers.origin === "string" && allowOrigin(req.headers.origin, req);
 
   function send(req, res, status, body, headers = {}) {
-    const origin = req.headers.origin;
-    if (allowedOrigin(origin)) res.setHeader("Access-Control-Allow-Origin", origin);
+    if (allowedOrigin(req)) res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
     res.writeHead(status, {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
@@ -27,11 +24,16 @@ export function createApp({ store, counters, clientIpHeader, limits = DEFAULT_LI
   }
 
   function clientOf(req) {
-    const ip = clientIpHeader ? req.headers[clientIpHeader] : req.socket.remoteAddress;
-    return typeof ip === "string" ? clientKey(ip.trim()) : null;
+    if (!clientIpHeader) return clientKey(req.socket.remoteAddress ?? "");
+    const value = req.headers[clientIpHeader];
+    if (typeof value !== "string" || !value.trim()) {
+      console.warn(`Refused a hit without a ${clientIpHeader} header from ${req.socket.remoteAddress}`);
+      return null;
+    }
+    return clientKey(value.split(",").at(-1).trim());
   }
 
-  function handle(req, res) {
+  return function handle(req, res) {
     if (req.url.length > MAX_URL_LENGTH) return send(req, res, 414, { error: "URL too long" });
     const length = Number(req.headers["content-length"] ?? 0);
     if (req.headers["transfer-encoding"] || !Number.isFinite(length) || length > 0) {
@@ -51,7 +53,7 @@ export function createApp({ store, counters, clientIpHeader, limits = DEFAULT_LI
     const method = action === "get" ? "GET" : "POST";
 
     if (req.method === "OPTIONS") {
-      if (!allowedOrigin(req.headers.origin)) return send(req, res, 403, { error: "Origin not allowed" });
+      if (!allowedOrigin(req)) return send(req, res, 403, { error: "Origin not allowed" });
       return send(req, res, 204, undefined, { "Access-Control-Allow-Methods": method, "Access-Control-Max-Age": "86400" });
     }
     if (req.method !== method && !(method === "GET" && req.method === "HEAD")) {
@@ -59,7 +61,7 @@ export function createApp({ store, counters, clientIpHeader, limits = DEFAULT_LI
     }
     if (action === "get") return send(req, res, 200, { value: store.get(key) });
 
-    if (!allowedOrigin(req.headers.origin)) return send(req, res, 403, { error: "Origin not allowed" });
+    if (!allowedOrigin(req)) return send(req, res, 403, { error: "Origin not allowed" });
     const client = clientOf(req);
     if (!client) return send(req, res, 400, { error: "Unknown client address" });
     const verdict = limiter.take(client);
@@ -72,10 +74,12 @@ export function createApp({ store, counters, clientIpHeader, limits = DEFAULT_LI
       console.error("Failed to save hit:", err);
       return send(req, res, 500, { error: "Could not save" });
     }
-  }
+  };
+}
 
-  const server = createServer({ maxHeaderSize: 8192, requestTimeout: 10_000, headersTimeout: 10_000 }, handle);
+export function createApp(options) {
+  const server = createServer({ maxHeaderSize: 8192, requestTimeout: 10_000, headersTimeout: 10_000 }, createHandler(options));
   server.keepAliveTimeout = 5_000;
   server.maxRequestsPerSocket = 1000;
-  return { server, limiter };
+  return { server };
 }
