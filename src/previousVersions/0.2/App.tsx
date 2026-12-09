@@ -1,5 +1,5 @@
 
-import { FakeChangelog } from "../../components/FakeChangelog";
+import { FakeChangelog } from "./FakeChangelog";
 import { useCanonical } from "../../utils/canonical";
 
 const App = () => {

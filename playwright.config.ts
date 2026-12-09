@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const PORT = 4391;
+const ISOLATION_PORT = 4392;
 const chromePath = process.env.PLAYWRIGHT_CHROME_PATH;
 
 const desktop = { viewport: { width: 1440, height: 900 } };
@@ -23,12 +24,20 @@ export default defineConfig({
       : {},
     trace: "retain-on-failure",
   },
-  webServer: {
-    command: `vite --config vite.test.config.ts --host 127.0.0.1 --port ${PORT} --strictPort`,
-    url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `vite --config vite.test.config.ts --host 127.0.0.1 --port ${PORT} --strictPort`,
+      url: `http://127.0.0.1:${PORT}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: `vite --config vite.isolation.config.ts --host 127.0.0.1 --port ${ISOLATION_PORT} --strictPort`,
+      url: `http://127.0.0.1:${ISOLATION_PORT}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
   projects: [
     {
       name: "e2e",
@@ -48,6 +57,13 @@ export default defineConfig({
       testMatch: "past-versions.spec.ts",
       snapshotPathTemplate: "{testDir}/baselines/past-versions/{arg}{ext}",
       use: desktop,
+    },
+    {
+      name: "visual-isolation",
+      testDir: "tests/visual",
+      testMatch: "isolation.spec.ts",
+      snapshotPathTemplate: "{testDir}/baselines/past-versions/{arg}{ext}",
+      use: { ...desktop, baseURL: `http://127.0.0.1:${ISOLATION_PORT}` },
     },
     {
       name: "secrets",

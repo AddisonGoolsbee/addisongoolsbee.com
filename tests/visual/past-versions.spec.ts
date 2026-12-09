@@ -1,14 +1,8 @@
 import { test, expect } from "../support/fixtures";
 import { pastVersions } from "../support/site";
-import { expectScreenshot, freezeTime, settle, viewports } from "./stable";
+import { expectScreenshot, forbidSnapshotUpdates, freezeTime, settle, viewports } from "./stable";
 
-test.beforeAll(({}, testInfo) => {
-  if (["all", "changed"].includes(testInfo.config.updateSnapshots)) {
-    throw new Error(
-      "Past-version baselines are frozen and must never be regenerated. If one differs, the live code or CSS changed a past version: fix that instead.",
-    );
-  }
-});
+test.beforeAll(({}, testInfo) => forbidSnapshotUpdates(testInfo));
 
 for (const [device, options] of Object.entries(viewports)) {
   test.describe(device, () => {
