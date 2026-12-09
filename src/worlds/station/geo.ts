@@ -209,11 +209,12 @@ export const shared = {
   fogNear: { value: 10 },
   fogFar: { value: 38 },
   fog: { value: new THREE.Color("#05070f") },
+  uv: { value: 0 },
 };
 
 export function bakedMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { uLit: shared.lit, uFlicker: shared.flicker, uFogNear: shared.fogNear, uFogFar: shared.fogFar, uFog: shared.fog },
+    uniforms: { uLit: shared.lit, uFlicker: shared.flicker, uFogNear: shared.fogNear, uFogFar: shared.fogFar, uFog: shared.fog, uUv: shared.uv },
     vertexShader: `
 attribute vec3 dark;
 attribute vec3 lit;
@@ -228,6 +229,7 @@ void main() {
 }`,
     fragmentShader: `
 uniform float uFlicker;
+uniform float uUv;
 uniform float uFogNear;
 uniform float uFogFar;
 uniform vec3 uFog;
@@ -235,7 +237,8 @@ varying vec3 vColor;
 varying float vDepth;
 void main() {
   float f = smoothstep(uFogNear, uFogFar, vDepth);
-  gl_FragColor = vec4(mix(vColor * uFlicker, uFog, f), 1.0);
+  vec3 c = vColor * uFlicker + uUv * vec3(0.16, 0.03, 0.26) * (0.6 + 0.4 * vColor.b);
+  gl_FragColor = vec4(mix(c, uFog, f), 1.0);
 }`,
   });
 }

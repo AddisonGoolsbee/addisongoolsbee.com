@@ -230,9 +230,9 @@ export function buildOctagon(b: Builder, o: Octagon, colliders: Collider[]) {
 }
 
 export const emergency = (lamps: V3[]): Bake => ({
-  lamps: lamps.map((pos): Lamp => ({ pos, color: color("#ff4d6d"), power: 1.35, range: 7 })),
-  sky: color("#2c2148"),
-  ground: color("#100c1d"),
+  lamps: lamps.map((pos): Lamp => ({ pos, color: color("#ff5a5f"), power: 0.85, range: 6.5 })),
+  sky: color("#3a3a78"),
+  ground: color("#15122c"),
 });
 
 export const powered = (lamps: V3[], tint = "#fff4e2", power = 1.1, range = 9): Bake => ({

@@ -1,5 +1,3 @@
-import { MOUSE_SENS, TOUCH_SENS } from "./look";
-
 export interface InputHandlers {
   press(x: number, y: number, touch: boolean): boolean;
   drag(dx: number, dy: number, x: number, y: number): void;
@@ -14,10 +12,7 @@ export class Input {
   readonly keys = new Set<string>();
   cursor = { x: 0, y: 0, inside: false };
   stick = { x: 0, y: 0, ox: 0, oy: 0, active: false };
-  private lookX = 0;
-  private lookY = 0;
   private stickId = -1;
-  private lookers = new Map<number, { x: number; y: number }>();
   private grab: number | null = null;
   private last: { x: number; y: number } | null = null;
   private cleanup: (() => void)[] = [];
@@ -46,7 +41,6 @@ export class Input {
     on(document, "visibilitychange", () => this.reset());
     on(document.documentElement, "mouseleave", () => {
       this.cursor.inside = false;
-      this.last = null;
     });
     on(root, "pointerdown", (e) => this.down(e));
     on(window, "pointermove", (e) => this.move(e));
@@ -58,8 +52,6 @@ export class Input {
   private reset() {
     this.keys.clear();
     this.cursor.inside = false;
-    this.last = null;
-    this.lookers.clear();
     this.endStick();
     if (this.grab !== null) {
       this.grab = null;
@@ -84,9 +76,7 @@ export class Input {
     if (this.grab === null && this.h.press(e.clientX, e.clientY, touch)) {
       this.grab = e.pointerId;
       this.last = { x: e.clientX, y: e.clientY };
-      return;
     }
-    if (touch) this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }
 
   private move(e: PointerEvent) {
@@ -111,26 +101,11 @@ export class Input {
       if (e.pointerType === "mouse") this.cursor = { x: e.clientX, y: e.clientY, inside: true };
       return;
     }
-    const looker = this.lookers.get(e.pointerId);
-    if (looker) {
-      this.lookX += (e.clientX - looker.x) * TOUCH_SENS;
-      this.lookY += (e.clientY - looker.y) * TOUCH_SENS;
-      looker.x = e.clientX;
-      looker.y = e.clientY;
-      return;
-    }
-    if (e.pointerType !== "mouse") return;
-    if (this.cursor.inside && this.last) {
-      this.lookX += (e.clientX - this.last.x) * MOUSE_SENS;
-      this.lookY += (e.clientY - this.last.y) * MOUSE_SENS;
-    }
-    this.cursor = { x: e.clientX, y: e.clientY, inside: true };
-    this.last = { x: e.clientX, y: e.clientY };
+    if (e.pointerType === "mouse") this.cursor = { x: e.clientX, y: e.clientY, inside: true };
   }
 
   private up(e: PointerEvent) {
     if (e.pointerId === this.stickId) this.endStick();
-    this.lookers.delete(e.pointerId);
     if (e.pointerId === this.grab) {
       this.grab = null;
       this.h.release();
@@ -141,10 +116,8 @@ export class Input {
     return this.grab !== null;
   }
 
-  takeLook() {
-    const out = { dx: this.lookX, dy: this.lookY };
-    this.lookX = this.lookY = 0;
-    return out;
+  owns(pointerId: number) {
+    return pointerId === this.stickId || pointerId === this.grab;
   }
 
   held(...codes: string[]) {

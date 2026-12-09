@@ -1,7 +1,7 @@
 export const TURNS = 2.5;
 export const LINE = 1.15;
-export const RELIEF_AT = 1.1;
-export const BAND: [number, number] = [0.95, 1.08];
+export const RELIEF_AT = 1.13;
+export const BAND: [number, number] = [0.94, 1.11];
 export const BOLTS = 4;
 
 const FLOW = 0.42;
