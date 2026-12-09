@@ -57,7 +57,7 @@ const Changelog: Component<Props> = (props) => {
   let changelogRef;
 
   return (
-    <div>
+    <>
       <Transition
         onEnter={(el, done) => {
           const a = el.animate(changelogKeyframes, changelogAnimation);
@@ -196,7 +196,7 @@ const Changelog: Component<Props> = (props) => {
           ></div>
         )}
       </Transition>
-    </div>
+    </>
   );
 };
 export default Changelog;
