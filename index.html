@@ -7,9 +7,11 @@
   <title>Addison Goolsbee</title>
   <meta name="description" content="Addison Goolsbee is a software engineer in Seattle building experimental web projects and tools." />
   <meta name="author" content="Addison Goolsbee" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#121838" />
 
   <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="preload" href="/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/dynapuff-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="canonical" href="https://addisongoolsbee.com" id="canonical-link" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-P0SKENSRPZ"></script>
@@ -21,7 +23,31 @@
   </script>
   <style>
     body {
-      background-color: #1f2937;
+      background-color: #121838;
+    }
+
+    @font-face {
+      font-family: "DynaPuff";
+      font-style: normal;
+      font-weight: 400 700;
+      font-display: swap;
+      src: url(/fonts/dynapuff-latin-wght-normal.woff2) format("woff2");
+    }
+
+    @font-face {
+      font-family: "Nunito";
+      font-style: normal;
+      font-weight: 200 1000;
+      font-display: swap;
+      src: url(/fonts/nunito-latin-wght-normal.woff2) format("woff2");
+    }
+
+    @font-face {
+      font-family: "Nunito";
+      font-style: italic;
+      font-weight: 200 1000;
+      font-display: swap;
+      src: url(/fonts/nunito-latin-wght-italic.woff2) format("woff2");
     }
   </style>
   <script>
