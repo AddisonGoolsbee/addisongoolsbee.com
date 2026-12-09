@@ -1,28 +1,30 @@
-import { createSignal, onMount } from "solid-js";
+import { createSignal, Match, onMount, Switch } from "solid-js";
 import confetti from "canvas-confetti";
 import { flingPortrait } from "../features/portrait/bus";
+import { counterUrl } from "../utils/counter";
 
 interface HighFiveButtonProps {
   key: string;
 }
 
-const baseUrl = "https://abacus.jasoncameron.dev";
-const domain = "addisongoolsbee.com";
+async function readCount(res: Response): Promise<number> {
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const { value } = await res.json();
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Bad count ${JSON.stringify(value)}`);
+  return value;
+}
 
 export default function HighFiveButton(props: HighFiveButtonProps) {
-  const [count, setCount] = createSignal<number | null>(null);
+  const [count, setCount] = createSignal<number | "loading" | "failed">("loading");
   let buttonRef: HTMLButtonElement | undefined;
   const clapSound = new Audio("/sounds/clap.mp3");
 
   onMount(async () => {
+    clapSound.load();
     try {
-      const res = await fetch(`${baseUrl}/get/${domain}/${props.key}`);
-      const data = await res.json();
-      setCount(data.value);
-
-      // Preload the audio
-      clapSound.load();
+      setCount(await readCount(await fetch(`${counterUrl}/get/${props.key}`)));
     } catch (err) {
+      setCount("failed");
       console.error("Failed to fetch initial count:", err);
     }
   });
@@ -54,9 +56,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         flingPortrait(rect.left + rect.width / 2, rect.top + rect.height / 2);
       }
 
-      const res = await fetch(`${baseUrl}/hit/${domain}/${props.key}`);
-      const data = await res.json();
-      setCount(data.value);
+      setCount(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
     } catch (err) {
       console.error("Failed to increment count:", err);
     }
@@ -72,9 +72,14 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       >
         High five
       </button>
-      <p class="text-md text-black mt-3">
-        {count()?.toLocaleString() ?? "0"} global high fives
-      </p>
+      <Switch>
+        <Match when={count() === "loading"}>
+          <p class="text-md text-black mt-3">{"\u00a0"}</p>
+        </Match>
+        <Match when={typeof count() === "number"}>
+          <p class="text-md text-black mt-3">{count().toLocaleString()} global high fives</p>
+        </Match>
+      </Switch>
     </div>
   );
 }

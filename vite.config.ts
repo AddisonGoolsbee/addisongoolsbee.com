@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import solidPlugin from "vite-plugin-solid";
 import { viteStaticCopy } from "vite-plugin-static-copy";
+import { counterDevServer } from "./counter/dev.js";
 // import devtools from 'solid-devtools/vite';
 
 export default defineConfig({
@@ -11,6 +12,7 @@ export default defineConfig({
     */
     // devtools(),
     solidPlugin(),
+    counterDevServer(),
     viteStaticCopy({
       targets: [
         {
