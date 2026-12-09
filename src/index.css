@@ -35,6 +35,11 @@ body {
   outline-offset: 3px;
 }
 
+.paper :focus-visible,
+.paper:focus-visible {
+  outline-color: theme(colors.ink);
+}
+
 @layer components {
   .sky {
     background: radial-gradient(120% 70% at 72% 0%, rgba(162, 107, 255, 0.16), transparent 60%),
