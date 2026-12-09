@@ -1,0 +1,132 @@
+# Engine
+
+Shared code for every world: one 3D rigid body core, one matter-js stage for the home page, one look controller, one interaction layer and one low-poly style kit. Import only what a world needs; each folder is plain TypeScript with no side effects on import, and nothing here is pulled into the entry chunk. `/lab` (`src/worlds/lab`) uses all of it and is the place to feel a change before porting it.
+
+## physics3d
+
+`World` steps at a fixed 1/60 s with 2 substeps and 8 solver iterations, keeps an accumulator (at most 4 steps a frame) and interpolates drawn poses by `world.alpha`. Same inputs give the same result bit for bit.
+
+- Bodies: `world.add({ shape, kind, position, quaternion, velocity, mass, friction, restitution, gravityScale, group, mask, grabbable, item, name })` returns a `Body`. `kind` is `dynamic` (default), `static` or `kinematic`. Without `mass`, mass comes from volume at density 500.
+- Shapes: `sphere(r)`, `capsule(r, totalLength)`, `box(x, y, z)` (full sizes), `convex(points)` and `convexObject(group, maxPoints)` (builds a hull from a mesh group and recentres its children), and terrain with `world.addMesh(TriMesh.fromGeometry(geometry, matrix))` or `TriMesh.heightfield(fn, { size, segments })`.
+- Drawing: `world.bind(body, object3d)` then `world.sync()` once a frame writes interpolated poses into the scene.
+- Queries and events: `world.raycast(origin, dir, max, filter)`, `world.contacts(body)`, `world.onImpact(fn)` (fresh contacts above 0.8 m/s, for sound), `world.onStep(fn)`, `world.ignorePair(a, b)`, `world.clear()`.
+- Gravity: `new World({ gravity: [...] })` takes a list of fields that add up. `uniform(g, box3?, falloff)` is plain gravity, optionally limited to a region. `planet(center, radius, strength, range, name)` pulls toward a point with inverse square strength that fades out at `range`. `gravityAt`, `dominantField` and `solveLaunch(fields, from, to, seconds)` (the launch velocity that lands on `to`, integrated exactly like the world) cover galaxy style walking and launch pads.
+- Character: `new CharacterController(world, { position })` is a floating capsule. Each frame set `controller.input = { x, z, run, jump }` and `controller.yaw`, then read `controller.eye(alpha)` and `controller.view(pitch)` for the camera. It walks, runs, jumps with coyote time and a jump buffer, climbs 0.38 m steps and slopes up to 50 degrees, pushes bodies and is pushed by them, rides moving platforms, and turns its up vector to follow local gravity. `controller.launch(velocity, seconds)` flings it along an arc; `teleport(feet, up)` moves it.
+- Grab and throw: `new Grabber(world, controller.body)` with `grab(body, point, eye)`, `aim(eye, dir)` every frame, `release()` and `throw(dir, up)`. It is a soft spring (4.2 Hz, damping 0.55, 900 N cap) so everything feels the same and heavy things lag. Throws are a 16 N·s impulse capped at 13 m/s. `body.item` is the pocket item id.
+- Tuning lives in `CHARACTER`, `GRAB`, `SOLVER` and `SLEEP`; read them, do not fork them.
+
+## physics2d
+
+One matter-js world for the home page, loaded lazily and shared by every feature on it.
+
+- `const stage = await acquireStage("planets")` loads matter-js on first use and starts the single loop (paused when the tab is hidden); `releaseStage("planets")` removes everything that owner added and stops the loop when the last owner leaves.
+- `stage.add(body, { owner, layer, collides, gravityScale })` registers a matter body and returns a handle; `stage.remove(handle)` or `stage.removeOwner(owner)` takes it out. Layers are `wall`, `card`, `piece`, `planet`, `cord`, `particle`, `button` and `moon`; by default a body collides with all of them.
+- `stage.element(el, { owner, layer, shape, static, padding, chamfer, body })` turns a DOM element into a body sized from its untransformed rect; call `measure()` after layout changes and `write()` each frame to move the element.
+- `stage.particles(capacity, opts)` is a light particle field that collides with and pushes stage bodies, for portrait dust.
+- Units are px and seconds: `stage.velocity(body, vx, vy)` and `stage.setGravity(x, y)` take px/s and px/s². `stage.onCollide(owner, fn)` reports hits with speed and point, `stage.onFrame(fn)` runs after each step, and `stage.bounds(w, h)` sets the walls.
+
+## look
+
+`new Look({ mode, yaw, pitch, pitchRange, yawRange, reduced })` is the single implementation of look-spec.md: mouse movement turns without a click, the outer 12% of the screen keeps turning, arrow keys turn, touch drags turn, and a spring smooths everything. `bindLook(canvas, look, { claim })` wires the DOM events (claim lets a joystick area keep its pointers) and returns an unbind function. Call `look.update(dt)` each frame and read `look.yaw`, `look.pitch`, `look.input` and `look.aim`.
+
+## interact
+
+`createInteract({ root, surface, camera, look, reach, intercept })` draws the moonlit label chip with the right prompt (`Click`, `E` or `Tap`), a centre dot for keyboard aiming, a tap button on touch and a hidden list of focusable buttons, one per target. `register({ id, label, verb, object, act, reach, enabled })` returns an unregister function. Call `update()` after the camera moves. `note({ key, text })` replaces the label with a hint such as "Throw it", and `intercept(source)` gets first refusal on click, key and tap while something is held.
+
+## style
+
+`toon(tint)`, `faceted(geometry)`, `paint(geometry, tint, jitter)`, `rock(radius, seed)`, `withOutline(mesh)`, `moonlight(scene)`, `stars(count, radius)`, `createRenderer(canvas)` (DPR capped at 2), `fit(renderer, camera, el)` for resizes, and `disposeTree(root)` plus `disposeShared()` on teardown. Colours come from `src/palette.ts` by name.
+
+## Porting guide
+
+Line numbers are from v1.3 at 77ebe7e. Nothing outside `src/engine` and `src/worlds/lab` imports the engine yet. Port one row at a time and keep each world's own tests green; where a row says keep, the engine has no better answer.
+
+### Moon (`src/worlds/moon`)
+
+| Replace | With |
+|---|---|
+| `walker.ts` `PHYSICS`, `stepWalker`, `sphereTop`, `pushOutOfPillar`, `pushOutOfSphere`, and `engine.ts` `probe` | `CharacterController` in a `World` whose gravity is `planet(...)` for the moon; set `input` and `yaw`, read `eye`/`view`. Steps, snap, coyote time and jump buffer are built in. |
+| `terrain.ts` `rawHeight`/`surfaceRadius` as a collider | `TriMesh.fromGeometry(terrainGeometry, mesh.matrixWorld)`; keep `rawHeight` for building the mesh. |
+| `body.ts` `stepBody`, `integrateRotation`, `kick`, `collideBodies`, and the rock loops in `engine.ts:575–611` | One `world.add` per rock with `convexObject(rockGroup, 48)`; `body.applyImpulse` for kicks; the O(n²) loop goes away. |
+| Boulders, hatch lid and towers in `probe` | Static or kinematic bodies; the controller stands on them through its ground ray. |
+| `moonlet.ts` `stepMoonlet` | A `kinematic` body moved each step; the controller rides it. |
+| Launch arcs in `engine.ts` | `solveLaunch(world.fields, from, to, seconds)` then `controller.launch(v, seconds)`. |
+| `input.ts` `createInput` look half and `edgeTurn` | `new Look({ ... })` plus `bindLook(canvas, look, { claim })`, with `claim` keeping the left 45% for the stick. Keep the WASD and stick half. |
+| `aim.ts` `aimAt`, `engine.ts` `aimRay`/`findTarget`/`act`, prompt chip in `index.tsx:249–262` and the touch button at `:308–315` | `createInteract` with one `register` per target; `note()` for the held hint. Keep `groundHit` for flag planting. |
+| `scene/look.ts` `ink`, `scene/props.ts` `withHull`, `faceted`, `jitter`, `shade`, `rockGeometry`, `scene/sky.ts` `stars` | `withOutline`, `faceted`, `paint`, `rock`, `stars`. Keep the custom baked toon shader if the look must match today's frames exactly; otherwise `toon` plus `moonlight`. |
+| Renderer and resize at `engine.ts:94` and `:792–802`, `world.ts` `disposeScene` | `createRenderer`, `fit`, `disposeTree` + `disposeShared`. |
+
+### Arcade room (`src/worlds/arcade/room`, `index.tsx`)
+
+| Replace | With |
+|---|---|
+| `room/look.ts` `edgePush`/`clampYaw`/`clampPitch`, `scene.ts` `turn`, `update` edge code, `onMove`/`onUp`/`onCancel` | `Look` with `yawRange`/`pitchRange` and `bindLook`. Keep the station stepping on A/D. |
+| `scene.ts` `stationAt`/`hover`, the hover caption and focusable station buttons in `index.tsx` | `createInteract` with one target per cabinet; its button list replaces the hand-written one. |
+| `props.ts` `lowPoly`, MeshLambert cabinets, lights at `scene.ts:61–64`, resize at `:327`, traverse dispose at `:507–530` | `faceted` + `toon`, `moonlight`, `createRenderer`/`fit`, `disposeTree`. |
+| `room/spring.ts`, `stations.ts` flick | Keep; they are camera and UI springs, not bodies. |
+
+### Jugs (`src/worlds/arcade/games/jugs`)
+
+Canvas 2D with its own matter-js world inside the arcade, not on the home page. Leave `physics.ts` as is: physics2d is the home page stage, and moving the game into it would make arcade bodies collide with page pieces. The 3D jugs in `/lab` (`src/worlds/lab/props.ts` `jug`) are the reference for any 3D jug.
+
+### Juggle (`src/worlds/arcade/games/juggle`)
+
+Analytic arcs and a 2D rhythm loop. Keep. Nothing to port.
+
+### Forage (`src/worlds/arcade/games/forage`)
+
+| Replace | With |
+|---|---|
+| `field.ts` `pickAt`/`nearest`, the `fg-prompt` chip in `hud.tsx` | `createInteract`, one target per mushroom, `item` from the mushroom name as in `/lab`. |
+| MeshLambert flat materials, hardcoded hex colours, lights at `field.ts:71–73` and `inspect.ts:91–96`, both renderers and their resize and dispose | `toon` with palette names, `moonlight`, `createRenderer`/`fit`, `disposeTree`. |
+| `field.ts` `move`/`collide`/`climbHeight` | Keep for now. The top down click to walk game does not need a rigid body core; port only if forage gains throwing or physical props, then use `CharacterController` and static bodies for trees and rocks. |
+| `inspect.ts` `drag` | `Look` in orbit mode with `bindLook`. |
+
+### Projects (`src/worlds/projects`)
+
+| Replace | With |
+|---|---|
+| `world.ts` `turn`, `edge`, `mouseLook`, pointer, wheel and key handlers, `rig.ts` `look`/`fling`/`stepRig` | `Look` in orbit mode with `bindLook`; keep `rig.ts` `zoom`/`flyTo` for the camera dolly. |
+| `world.ts` `targetAt`/`updateHover` | Keep. Its screen space label picking is built for a dense star field; `createInteract` is for a few solid objects. Use `createInteract` only for the shell objects if they gain verbs. |
+| Shaders and renderer | Keep the shaders; `createRenderer`/`fit` for the renderer and resize. |
+
+### Vault (`src/worlds/vault`)
+
+Only the movement, camera and render plumbing is in scope; leave every lock and puzzle path as it is.
+
+| Replace | With |
+|---|---|
+| `walk.ts` `walkable`/`slide`, `engine.ts` `walkUpdate`, jump and `fallUpdate` | `CharacterController` with static `box` walls from the walk map; keep the scripted fall as a `controller.teleport` plus tween if it must stay scripted. |
+| Drag to look at `engine.ts:601–605`, `input.ts` `Input` look half | `Look` + `bindLook`, which adds mouse movement and edge turning the vault lacks today. |
+| `engine.ts` `pickTarget`/`pickAt`/`interact`, prompt chip and touch button in `index.tsx:119–143` | `createInteract`. |
+| Resize at `engine.ts:873` (drops the DPR cap) and `geo.ts` `disposeTree` | `fit` (keeps the cap) and `disposeTree`. Keep the baked lighting `Builder`. |
+
+### Home: page pieces, card and cord (`src/features/collapse`)
+
+| Replace | With |
+|---|---|
+| `physics.ts` `createCollapse` engine, categories at `:13–16` and masks, `tick` with its own rAF and `Engine.update` | `await acquireStage("collapse")`, `stage.add(body, { owner: "collapse", layer: "piece" })`; layers replace the categories, the stage loop replaces `tick`. |
+| `buildWalls`, `onResize` | `stage.bounds(width, height)`. |
+| `buildMoon`, card bodies, `draw` + `pieces.ts` `transformAt` | `stage.element(el, { owner: "collapse", layer, shape: "circle" })` (or `"rect"`), then `write()` per frame from `stage.onFrame`. |
+| `setGravity`, `onKey`, `onTilt` gravity steering | `stage.setGravity(x, y)` in px/s². |
+| `collisionStart` sparks and thud at `:383` | `stage.onCollide("collapse", fn)`, which gives speed and point. |
+| `teardown` | `releaseStage("collapse")`. |
+| `rope.ts` `Rope`, `Cord.tsx` `tick` | Keep the Verlet rope, but drive it from `stage.onFrame` and anchor its end to a `cord` layer body so the card and pieces hit it. |
+
+### Home: planets (`src/features/space`)
+
+| Replace | With |
+|---|---|
+| `loop.ts` shared rAF | `stage.onFrame` once the planets live on the stage. |
+| `Toy` `grab`/`hold`/`release`/`poke`/`step` and `interaction.ts` hit testing | `stage.element(planetEl, { owner: "planets", layer: "planet", shape: "circle", gravityScale: 0 })`, a spring back home in `onFrame`, and a matter mouse constraint for grab; page pieces then bounce off planets. Keep the jelly stretch and raw WebGL2 rendering. |
+
+### Home: portrait particles (`src/features/portrait`)
+
+| Replace | With |
+|---|---|
+| `simulation.ts` `PortraitSim` integration in `step`, `setLedge` | `stage.particles(capacity, opts)` on the `particle` layer, with the blurb as a static `stage.element`, so particles pile on the blurb and on fallen page pieces. Keep `fling`, `gust`, `puff` and the piles' look as calls into the field. |
+| `controller.ts` `frame` rAF and `measure` | `stage.onFrame` and `ElementBody.measure()`. |
+
+### Home: High five button and card
+
+The button has no physics; `fling` goes through the portrait bus, so it ports with the portrait. Give the button a static `stage.element` on the `button` layer so pieces land on it. The card is the collapse card above.
