@@ -1,0 +1,135 @@
+export interface RawRepo {
+  name: string;
+  description: string;
+  language: string;
+  homepage: string;
+  url: string;
+  stars: number;
+  created: string;
+  pushed: string;
+  base: number;
+  dt: number[];
+  files: number[];
+  lang: number[];
+  subjects: string[];
+}
+
+export interface RawData {
+  login: string;
+  generated: string;
+  languages: string[];
+  repos: RawRepo[];
+}
+
+export interface Commit {
+  repo: number;
+  index: number;
+  time: number;
+  files: number;
+  language: string;
+  subject: string;
+}
+
+export interface Repo {
+  index: number;
+  name: string;
+  description: string;
+  language: string;
+  homepage: string;
+  url: string;
+  stars: number;
+  commits: Commit[];
+  first: number;
+  last: number;
+  files: number;
+}
+
+export interface Projects {
+  generated: number;
+  repos: Repo[];
+  commits: Commit[];
+}
+
+const DAY = 86400;
+
+const languageOf = (raw: RawData, repo: RawRepo, i: number) => {
+  const l = repo.lang[i];
+  return l >= 0 ? raw.languages[l] : "";
+};
+
+export function decode(raw: RawData): Projects {
+  const repos = raw.repos.map((r, index): Repo => {
+    let time = r.base;
+    const commits = r.dt.map((dt, i): Commit => {
+      time += dt;
+      return { repo: index, index: i, time, files: r.files[i], language: languageOf(raw, r, i), subject: r.subjects[i] };
+    });
+    const counts = new Map<string, number>();
+    for (const c of commits) if (c.language) counts.set(c.language, (counts.get(c.language) ?? 0) + 1);
+    const dominant = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+    return {
+      index,
+      name: r.name,
+      description: r.description,
+      language: r.language || dominant,
+      homepage: r.homepage,
+      url: r.url,
+      stars: r.stars,
+      commits,
+      first: commits[0].time,
+      last: commits[commits.length - 1].time,
+      files: commits.reduce((n, c) => n + c.files, 0),
+    };
+  });
+  const commits = repos.flatMap((r) => r.commits).sort((a, b) => a.time - b.time);
+  return { generated: Date.parse(`${raw.generated}T23:59:59Z`) / 1000, repos, commits };
+}
+
+const yearOf = (t: number) => new Date(t * 1000).getUTCFullYear();
+
+export function yearsActive(repo: Repo) {
+  const a = yearOf(repo.first);
+  const b = yearOf(repo.last);
+  return a === b ? `${a}` : `${a}–${b}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function formatMonth(t: number) {
+  const d = new Date(t * 1000);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+export function formatDay(t: number) {
+  const d = new Date(t * 1000);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
+
+export interface Highlight {
+  label: string;
+  commit: Commit;
+}
+
+export function highlights(repo: Repo): Highlight[] {
+  const { commits } = repo;
+  const first = commits[0];
+  const last = commits[commits.length - 1];
+  const biggest = commits.reduce((a, b) => (b.files > a.files ? b : a));
+  const picks: Highlight[] = [{ label: "First", commit: first }];
+  if (biggest !== first && biggest !== last) picks.push({ label: "Biggest", commit: biggest });
+  if (last !== first) picks.push({ label: "Latest", commit: last });
+  return picks;
+}
+
+export function activity(repo: Repo, bins: number) {
+  const span = Math.max(repo.last - repo.first, DAY);
+  const counts = new Array<number>(bins).fill(0);
+  for (const c of repo.commits) counts[Math.min(bins - 1, Math.floor(((c.time - repo.first) / span) * bins))]++;
+  return counts;
+}
+
+export function matches(repo: Repo, query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [repo.name, repo.description, repo.language].some((s) => s.toLowerCase().includes(q));
+}

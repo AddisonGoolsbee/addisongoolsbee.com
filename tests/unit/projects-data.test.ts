@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import { activity, decode, highlights, matches, yearsActive, type RawData, type RawRepo } from "../../src/worlds/projects/data";
+
+const DAY = 86400;
+const T0 = Date.UTC(2021, 2, 1) / 1000;
+
+const repo = (over: Partial<RawRepo>): RawRepo => ({
+  name: "demo",
+  description: "A demo",
+  language: "TypeScript",
+  homepage: "",
+  url: "https://github.com/x/demo",
+  stars: 2,
+  created: "2021-03-01",
+  pushed: "2021-04-01",
+  base: T0,
+  dt: [0, DAY, 2 * DAY],
+  files: [3, 40, 1],
+  lang: [0, 1, -1],
+  subjects: ["Start", "Huge refactor", "Tidy"],
+  ...over,
+});
+
+const raw: RawData = {
+  login: "someone",
+  generated: "2026-12-09",
+  languages: ["TypeScript", "CSS"],
+  repos: [
+    repo({}),
+    repo({ name: "late", language: "", base: T0 + DAY / 2, dt: [0, 400 * DAY], files: [1, 2], lang: [1, 1], subjects: ["a", "b"] }),
+  ],
+};
+
+describe("decode", () => {
+  const data = decode(raw);
+
+  it("expands delta-encoded times and per-commit languages", () => {
+    const [demo] = data.repos;
+    expect(demo.commits.map((c) => c.time)).toEqual([T0, T0 + DAY, T0 + 3 * DAY]);
+    expect(demo.commits.map((c) => c.language)).toEqual(["TypeScript", "CSS", ""]);
+    expect(demo.first).toBe(T0);
+    expect(demo.last).toBe(T0 + 3 * DAY);
+    expect(demo.files).toBe(44);
+  });
+
+  it("takes the dominant commit language when the repo has none", () => {
+    expect(data.repos[1].language).toBe("CSS");
+  });
+
+  it("merges every commit into one time-ordered list", () => {
+    const times = data.commits.map((c) => c.time);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(data.commits).toHaveLength(5);
+    expect(data.commits[1].repo).toBe(1);
+  });
+
+  it("ends the timeline at the end of the generated day", () => {
+    expect(new Date(data.generated * 1000).toISOString()).toBe("2026-12-09T23:59:59.000Z");
+  });
+
+  it("picks first, biggest and latest commits without repeats", () => {
+    expect(highlights(data.repos[0]).map((h) => [h.label, h.commit.subject])).toEqual([
+      ["First", "Start"],
+      ["Biggest", "Huge refactor"],
+      ["Latest", "Tidy"],
+    ]);
+    expect(highlights(data.repos[1]).map((h) => h.label)).toEqual(["First", "Latest"]);
+  });
+
+  it("bins activity across the active span", () => {
+    const bins = activity(data.repos[1], 10);
+    expect(bins).toHaveLength(10);
+    expect(bins[0]).toBe(1);
+    expect(bins[9]).toBe(1);
+    expect(bins.reduce((a, b) => a + b, 0)).toBe(2);
+  });
+
+  it("formats years active", () => {
+    expect(yearsActive(data.repos[0])).toBe("2021");
+    expect(yearsActive(data.repos[1])).toBe("2021–2022");
+  });
+
+  it("matches search on name, description and language", () => {
+    expect(matches(data.repos[0], "")).toBe(true);
+    expect(matches(data.repos[0], "  DEM ")).toBe(true);
+    expect(matches(data.repos[0], "typescript")).toBe(true);
+    expect(matches(data.repos[0], "rust")).toBe(false);
+  });
+});
+
+describe("committed projects data", () => {
+  const file = readFileSync(resolve(__dirname, "../../src/worlds/projects/data/projects.json"), "utf8");
+  const data = JSON.parse(file) as RawData;
+
+  it("stays small", () => {
+    expect(gzipSync(file).length).toBeLessThan(300 * 1024);
+  });
+
+  it("holds no email addresses", () => {
+    expect(file).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+  });
+
+  it("keeps every per-commit array aligned and non-empty", () => {
+    expect(data.repos.length).toBeGreaterThan(10);
+    for (const r of data.repos) {
+      const n = r.dt.length;
+      expect(n).toBeGreaterThan(0);
+      expect([r.files.length, r.lang.length, r.subjects.length]).toEqual([n, n, n]);
+      expect(r.dt.slice(1).every((d) => d >= 0)).toBe(true);
+      expect(r.lang.every((l) => l >= -1 && l < data.languages.length)).toBe(true);
+      expect(r.subjects.every((s) => s.length <= 72)).toBe(true);
+    }
+  });
+});
