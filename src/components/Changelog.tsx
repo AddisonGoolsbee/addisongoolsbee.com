@@ -81,7 +81,7 @@ const Changelog: Component<Props> = (props) => {
               data-testid="changelog-close"
               onClick={toggleChangelog}
               aria-label="Close changelog"
-              class="press chunky absolute top-4 left-4 w-9 h-9 rounded-full bg-cream text-ink font-display font-bold text-base leading-none"
+              class="press chunky absolute top-4 left-4 w-9 h-9 rounded-full bg-cream text-ink font-display font-bold text-lg leading-none"
             >
               ✕
             </button>

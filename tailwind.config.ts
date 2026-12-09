@@ -20,7 +20,7 @@ const config: Config = {
       boxShadow: {
         drop: `3px 4px 0 ${palette.ink}`,
         "drop-lift": `4px 6px 0 ${palette.ink}`,
-        slab: `7px 9px 0 ${palette.ink}`,
+        slab: `7px 9px 0 ${palette.abyss}`,
         "inset-hi": "inset 0 2px 0 rgba(255,255,255,.85)",
       },
       transitionTimingFunction: { spring },

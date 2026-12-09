@@ -297,7 +297,14 @@ img[data-portrait="particles"] {
   img[data-portrait="particles"] {
     opacity: 1 !important;
   }
+  body,
   .sky {
-    background: none;
+    background: #fff;
+  }
+  .sky-dots {
+    display: none;
+  }
+  .shadow-slab {
+    box-shadow: none;
   }
 }

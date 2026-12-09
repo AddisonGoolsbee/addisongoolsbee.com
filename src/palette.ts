@@ -1,5 +1,6 @@
 export const palette = {
   ink: "#1a2138",
+  abyss: "#0a0e1f",
   night: "#121838",
   dusk: "#303f6f",
   muted: "#4f556e",
