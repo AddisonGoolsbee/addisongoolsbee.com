@@ -1,0 +1,39 @@
+export type V3 = [number, number, number];
+
+export const EYE = 1.6;
+export const PLAYER_R = 0.32;
+
+export const ANTE = { r: 6.8, walk: 6.1, wallTop: 3.6, ceiling: 5.6 };
+export const SHAFT = { r: 1.45, top: 30, hatch: 27 };
+export const FACE_Z = -5.6;
+export const DOOR = { y: 2.1, z: -5.75, r: 2.0, depth: 0.6, hingeX: -2.05, frameR: 2.6 };
+export const DOOR_FRONT = DOOR.z + DOOR.depth / 2;
+export const TUNNEL = { r: 2.35, x0: -1.1, x1: 1.1, z0: -8.5, z1: -5.0 };
+export const ARCHIVE = { x: 0, z: -16.6, r: 8.6, walk: 8.0, rock: 9.5, wallTop: 3.4, ceiling: 7.6 };
+export const LADDER_ANGLE = -150;
+export const ARCADE_ANGLE = 150;
+export const VERSION_ANGLES = [-108, -54, 0, 54, 108];
+export const TUNNEL_HALF = 12;
+
+export const deg = (d: number) => (d * Math.PI) / 180;
+
+export function aroundArchive(angleDeg: number, radius: number) {
+  const a = deg(angleDeg);
+  return { x: ARCHIVE.x + Math.sin(a) * radius, z: ARCHIVE.z - Math.cos(a) * radius, facing: -a };
+}
+
+export const SWUNG_DOOR = { x0: -3.0, x1: -1.7, z0: -5.6, z1: -1.3 };
+export const DOOR_BLOCK = { x0: -2.6, x1: 2.6, z0: -6.3, z1: -5.35 };
+export const FACE_BLOCKS = [
+  { x0: -7, x1: TUNNEL.x0, z0: -6.6, z1: -5.35 },
+  { x0: TUNNEL.x1, x1: 7, z0: -6.6, z1: -5.35 },
+];
+
+export const COLUMN = { x: -2.6, z: -0.65, r: 0.34 };
+export const CRATES: { min: V3; max: V3 }[] = [
+  { min: [-4.1, 0, 0.35], max: [-3.0, 1.1, 1.45] },
+  { min: [-3.85, 1.1, 0.55], max: [-3.1, 1.85, 1.3] },
+  { min: [-2.75, 0, 1.85], max: [-2.05, 0.7, 2.55] },
+];
+export const SLAB = { x: -5.6, z0: -3.3, z1: 3.3, y1: 4.2 };
+export const PEDESTAL_R = 0.6;
