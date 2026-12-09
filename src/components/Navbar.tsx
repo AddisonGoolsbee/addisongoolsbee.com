@@ -19,22 +19,30 @@ const Navbar: Component<Props> = (props) => {
   };
 
   return (
-    <div class="flex flex-row items-center z-[2000] justify-between animate-navBar m-[0.95rem] sm:text-xl text-lg">
-      <div class="relative h-[60%] overflow-hidden cursor-pointer w-10 sm:w-12 z-[2000]" onClick={handleLogoClick}>
-        <img src="/images/whiteLogo.svg" alt="logo" class="h-full w-full object-cover select-none" draggable="false" />
+    <div class="relative flex flex-row items-center z-[2000] justify-between animate-navBar m-[0.95rem] sm:mx-6 sm:text-xl text-lg">
+      <div
+        class="relative h-[60%] cursor-pointer w-10 sm:w-12 z-[2000] transition-transform duration-300 ease-spring hover:-rotate-6 hover:scale-110 motion-reduce:transition-none"
+        onClick={handleLogoClick}
+      >
+        <img
+          src="/images/whiteLogo.svg"
+          alt="logo"
+          class="h-full w-full object-cover select-none drop-shadow-[2px_3px_0_#1a2138]"
+          draggable="false"
+        />
       </div>
-      <div class="flex flex-row items-center space-x-2 sm:space-x-6 sm:pr-4">
+      <div class="flex flex-row items-center space-x-3 sm:space-x-7 sm:pr-2">
         <button
           class="navbarButton"
           onClick={() => setBlurbType(blurbType() === "secrets" ? "default" : "secrets")}
-          classList={{ "border-b-4": blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" }}
+          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" }}
         >
           secrets
         </button>
-        <button class="navbarButton" onClick={togglePartyMode} classList={{ "border-b-4": partyModeActive() }}>
+        <button class="navbarButton" onClick={togglePartyMode} classList={{ active: partyModeActive() }}>
           party
         </button>
-        <button class="navbarButton" onClick={toggleChangelog} classList={{ "border-b-4": changelogVisible() }}>
+        <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
           changelog
         </button>
       </div>

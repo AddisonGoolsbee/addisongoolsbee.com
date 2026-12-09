@@ -36,7 +36,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
           <input
             id="secret-input"
             type="text"
-            class="w-3/4 bg-black bg-opacity-50 text-white p-2 rounded border-none focus:ring-0"
+            class="w-3/4 bg-cream text-ink font-bold placeholder:text-muted px-3 py-2 rounded-[14px] border-[3px] border-ink shadow-drop focus:border-ink focus:ring-4 focus:ring-gold"
             placeholder="Type secret here..."
             onBlur={() => setShowInput(false)}
             onKeyDown={(e) => {

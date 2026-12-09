@@ -4,6 +4,7 @@ import autoprefixer from "autoprefixer";
 import type { Config } from "tailwindcss";
 import testConfig from "./vite.test.config";
 import liveTailwind from "./tailwind.config";
+import { palette } from "./src/palette";
 
 const ALTERED_LIVE_CSS = `
 :root { --isolation-probe: altered; }
@@ -27,7 +28,14 @@ const alteredTailwind: Config = {
     fontFamily: { sans: ["serif"], serif: ["monospace"], mono: ["serif"] },
     extend: {
       ...liveTailwind.theme?.extend,
-      colors: { white: "#ff00ff", black: "#ff00ff", gray: magenta, teal: magenta, cyan: magenta },
+      colors: {
+        ...Object.fromEntries(Object.keys(palette).map((name) => [name, "#ff00ff"])),
+        white: "#ff00ff",
+        black: "#ff00ff",
+        gray: magenta,
+        teal: magenta,
+        cyan: magenta,
+      },
       spacing: { "1": "3rem", "2": "3rem", "4": "3rem", "22p": "60%" },
       keyframes: {},
       animation: { "slide-down": "none", "slide-up": "none", logo: "none", "pop-in": "none" },

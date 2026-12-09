@@ -105,7 +105,8 @@ const Home: Component = () => {
   };
 
   return (
-    <div class="h-[100dvh] overflow-hidden relative bg-gray-800">
+    <div class="sky h-[100dvh] overflow-hidden relative">
+      <div aria-hidden="true" class="sky-dots fixed inset-0 pointer-events-none" />
       <SecretTypingOverlay />
       <KumquatHint />
       <SecretMessage />

@@ -1,6 +1,7 @@
 import { onCleanup, onMount, createSignal, createEffect } from "solid-js";
 import type { Component } from "solid-js";
 import { particleMode } from "../utils/state";
+import { palette } from "../palette";
 
 interface Particle {
   x: number;
@@ -19,7 +20,7 @@ const Particles: Component = () => {
   const SIZE = 2;
   const GROWTH = 0.01;
   const MAX_AMOUNT = 120;
-  const COLOR = "#ddd";
+  const COLOR = palette.paper;
 
   const EMOJI_SIZE = 50;
   const EMOJI_GROWTH = 0.1;
