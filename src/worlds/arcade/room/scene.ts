@@ -26,6 +26,8 @@ export type Room = ReturnType<typeof createRoom>;
 
 const EYE = 1.6;
 const ENTER_SECONDS = 1.15;
+const TOKEN_SECONDS = 0.7;
+const TOKEN_FALL = 20;
 const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
 const INTRO_SECONDS = 3.6;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -121,7 +123,15 @@ export function createRoom(o: RoomOptions) {
     new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
   );
   coin.visible = false;
-  scene.add(buildIsland(), world, reflection, pools, sky.group, dust, coin);
+  const token = new THREE.Mesh(
+    new THREE.TorusGeometry(0.045, 0.015, 8, 20),
+    new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
+  );
+  token.visible = false;
+  const tokenFrom = new THREE.Vector3();
+  const tokenVelocity = new THREE.Vector3();
+  let tokenAt = -1;
+  scene.add(buildIsland(), world, reflection, pools, sky.group, dust, coin, token);
 
   const scores = { ...o.scores };
   const paintScores = () =>
@@ -288,6 +298,15 @@ export function createRoom(o: RoomOptions) {
       coin.position.lerpVectors(coinFrom, coinTo, u);
       coin.position.y += Math.sin(u * Math.PI) * 0.35;
       coin.rotation.set(Math.PI / 2, -yaw.x, u * 14);
+    }
+
+    if (tokenAt >= 0) {
+      const u = time - tokenAt;
+      token.visible = u < TOKEN_SECONDS;
+      if (!token.visible) tokenAt = -1;
+      token.position.copy(tokenFrom).addScaledVector(tokenVelocity, u);
+      token.position.y -= 0.5 * TOKEN_FALL * u * u;
+      token.rotation.set(u * 9, u * 14, 0);
     }
 
     const fps = o.calm ? 2 : 24;
@@ -497,6 +516,15 @@ export function createRoom(o: RoomOptions) {
         dolly.x = 0;
         dollyMode = "rest";
       } else dollyMode = "out";
+    },
+    coin() {
+      sound.chime();
+      const i = o.stations.findIndex((s) => s.kind === "board");
+      if (i < 0 || o.calm) return;
+      const node = nodes[i];
+      node.localToWorld(tokenFrom.set(0, 0.94, 0.12));
+      tokenVelocity.set(1.6, 3.6, -4.2).applyQuaternion(node.quaternion);
+      tokenAt = time;
     },
     setPaused(next: boolean) {
       paused = next;

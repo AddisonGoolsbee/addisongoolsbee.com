@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack, type Component } from "solid-js";
 import { A, useNavigate, useSearchParams } from "@solidjs/router";
+import { pocket } from "../../pocket";
 import { catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
@@ -93,7 +94,14 @@ const Arcade: Component = () => {
     if (mode() !== "room") return;
     const station = stations[i];
     look(i);
-    if (station.kind === "board") return;
+    if (station.kind === "board") {
+      if (Object.values(bests()).some((b) => b !== null && b > 0)) {
+        room?.unlock();
+        room?.coin();
+        pocket.give("token");
+      }
+      return;
+    }
     setMode("entering");
     room?.unlock();
     if (room) await room.enter(i);

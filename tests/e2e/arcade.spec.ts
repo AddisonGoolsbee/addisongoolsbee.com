@@ -162,6 +162,27 @@ test.describe("arcade room", () => {
       await expect(table.getByRole("row", { name: new RegExp(id, "i") })).toContainText("Not played");
   });
 
+  test("pressing the high score board with a best on record pockets the Holey Token", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("arcade:juggle:best", "5"));
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    for (let i = 0; i <= gameIds.length; i++) await page.keyboard.press("ArrowRight");
+    await expect(arcade(page)).toHaveAttribute("data-focus", "board");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\btoken\b/);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+  });
+
+  test("the board keeps the token to itself until something has been scored", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("arcade:juggle:best", "0"));
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await page.getByTestId("arcade-stop-board").click();
+    await page.getByTestId("arcade-stop-board").click();
+    await expect(arcade(page)).toHaveAttribute("data-focus", "board");
+    await expect(page.getByTestId("pocket")).not.toHaveAttribute("data-items", /\btoken\b/);
+  });
+
   test("the mouse turns the view without a click, and a click acts on what is under it", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
