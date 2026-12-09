@@ -27,7 +27,7 @@ import type { Run } from "./run";
 import { Spring } from "./spring";
 
 const SPEED = 4.2;
-export const REACH = 1.9;
+const REACH = 1.9;
 const PITCH = 0.8;
 
 export interface Shroom {
@@ -145,11 +145,12 @@ export class Field {
   setSize(width: number, height: number) {
     this.aspect = width / Math.max(1, height);
     this.camera.aspect = this.aspect;
+    this.camera.fov = this.aspect < 0.8 ? 46 : 40;
     this.camera.updateProjectionMatrix();
   }
 
   get distance() {
-    return (this.aspect < 0.8 ? 17.5 : this.aspect < 1.2 ? 15 : 13.5) * this.zoom.x;
+    return (this.aspect < 0.8 ? 21 : this.aspect < 1.2 ? 15.5 : 13.5) * this.zoom.x;
   }
 
   available(s: Shroom) {
