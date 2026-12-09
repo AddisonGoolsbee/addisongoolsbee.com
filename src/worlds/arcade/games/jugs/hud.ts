@@ -76,7 +76,7 @@ export class Hud {
     const actions = el("div", "flex items-center gap-3 ml-auto");
     actions.append(this.rotate, this.exhibit);
     bottom.append(this.hint, actions);
-    this.playing.push(topLeft, bottom);
+    this.playing.push(topLeft, topRight, bottom);
     for (const e of this.playing) e.classList.add("transition-opacity", "duration-300");
     this.rotate.setAttribute("aria-label", "Turn jug");
     this.rotate.dataset.testid = "jugs-rotate";

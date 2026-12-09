@@ -1,5 +1,6 @@
 import type { ArcadeMount } from "../../types";
 import { Sound } from "./audio";
+import { Critic } from "./critic";
 import { Effects } from "./effects";
 import { JUG, JUG_COM, PLINTH, rotate, UNITS_PER_CM } from "./geometry";
 import { Held } from "./held";
@@ -44,6 +45,7 @@ const mount: ArcadeMount = (root, host) => {
   const world = new World();
   const effects = new Effects(reduced ? 0.4 : 1);
   const sound = new Sound();
+  const critic = new Critic();
   const listen = new AbortController();
   const signal = listen.signal;
 
@@ -63,6 +65,7 @@ const mount: ArcadeMount = (root, host) => {
   let nextIn = 0;
   let placed = 0;
   let features: Features = analyze([], [], PLINTH);
+  let shown = 0;
   let before = 0;
   let samples: Sample[][] = [];
   let slowmo = 0;
@@ -91,6 +94,11 @@ const mount: ArcadeMount = (root, host) => {
     wrap.dataset.phase = next;
     hud.say(BANNERS[next] ?? null);
     hud.showPlay(next !== "result");
+    if (next === "judge") {
+      const to = wide ? -185 : 165;
+      const edge = w / 2 / camera.scale + 90;
+      critic.arrive(reduced ? to : to < 0 ? camera.x - edge : camera.x + edge, to);
+    }
     controls();
   };
 
@@ -126,6 +134,7 @@ const mount: ArcadeMount = (root, host) => {
     pierced = false;
     features = analyze([], [], PLINTH);
     hud.hideCard();
+    critic.leave();
     hud.setPiece(piece, forecast);
     hud.setHeight(0);
     setPhase("aim");
@@ -163,6 +172,7 @@ const mount: ArcadeMount = (root, host) => {
   const exhibit = () => {
     if (phase !== "aim" || placed === 0) return;
     held = undefined;
+    shown = features.standing;
     world.wake();
     setPhase("settle");
   };
@@ -170,7 +180,7 @@ const mount: ArcadeMount = (root, host) => {
   const finish = () => {
     const after = features.standing;
     const scored = scorePiece(features, before, after);
-    const card = placard({ features, placed, before, after }, seeded(scored.total + piece * 31), piece);
+    const card = placard({ features, placed, before: Math.max(shown, before), after }, seeded(scored.total + piece * 31), piece);
     const best = host.best();
     host.submit(scored.total);
     wrap.dataset.score = String(scored.total);
@@ -300,6 +310,7 @@ const mount: ArcadeMount = (root, host) => {
     if (wind !== 0 && stepCount % 20 === 0) world.wake();
     world.step(wind, scale);
     effects.update(dt * scale);
+    critic.update(dt, phase === "result");
     for (const j of [...world.jugs]) {
       drain(j, dt * scale);
       if (Math.abs(j.body.position.x) > 3000) world.remove(j);
@@ -327,7 +338,7 @@ const mount: ArcadeMount = (root, host) => {
         world.jugs.filter((j) => !j.floored).map((j) => ({ id: j.id, x: j.body.position.x, y: j.body.position.y, angle: j.body.angle })),
       );
       if (samples.length > 30) samples.shift();
-      const done = (phaseTime > 1.2 && isSettled(samples)) || phaseTime > 4;
+      const done = (phaseTime > 1.2 && isSettled(samples) && (phase === "settle" || critic.standing)) || phaseTime > 4;
       if (done && phase === "settle") {
         before = analyze(world.poses(), world.contacts(), PLINTH).standing;
         world.wake();
@@ -373,7 +384,7 @@ const mount: ArcadeMount = (root, host) => {
       wave: held.wave,
       gilded: held.item.gilded,
       capped: true,
-      rope: aimX,
+      rope: -held.vx * 0.12,
     };
     const bottomY = held ? held.y + JUG.bottom - JUG_COM.y : 0;
     scene.draw({
@@ -384,6 +395,7 @@ const mount: ArcadeMount = (root, host) => {
       wind,
       t: time,
       effects,
+      critic: critic.look(),
       top: features.heightCm > 0 ? { y: PLINTH.top - features.heightCm * UNITS_PER_CM, cm: features.heightCm } : undefined,
       light: reduced ? 1 : light < 1 ? light * (0.75 + 0.25 * Math.sin(time * 60)) : 1,
       rise,

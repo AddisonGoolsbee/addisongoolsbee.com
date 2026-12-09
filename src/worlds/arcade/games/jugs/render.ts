@@ -1,3 +1,4 @@
+import { drawCritic, type CriticLook } from "./critic";
 import type { Effects } from "./effects";
 import { JUG, jugOutline, PLINTH, rotate, UNITS_PER_CM, type Poly, type Vec } from "./geometry";
 import { CEILING_CM } from "./placard";
@@ -37,6 +38,7 @@ export interface Frame {
   wind: number;
   t: number;
   effects: Effects;
+  critic?: CriticLook;
   top?: { y: number; cm: number };
   light: number;
   rise: number;
@@ -182,6 +184,7 @@ export class Scene {
     this.plinth(f.rise);
     for (const j of f.jugs) this.shadow(j);
     for (const p of f.effects.puddles) this.puddle(p.x, p.y, p.volume);
+    if (f.critic) drawCritic(ctx, f.critic);
     for (const j of f.jugs) this.jug(j, f.t);
     if (f.guide) this.guide(f.guide);
     if (f.held) {
@@ -491,7 +494,7 @@ export class Scene {
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(j.rope, top);
+    ctx.lineTo(x + j.rope, top);
     ctx.stroke();
     ctx.fillStyle = "#303f6f";
     ctx.beginPath();
