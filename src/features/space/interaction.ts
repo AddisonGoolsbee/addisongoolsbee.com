@@ -1,5 +1,6 @@
 import { releaseVelocity, type Sample, type Toy } from "./physics";
 import { wake } from "./loop";
+import { takeover } from "../../utils/takeover";
 
 export interface Grabbable {
   el: HTMLElement;
@@ -8,7 +9,7 @@ export interface Grabbable {
 }
 
 const IGNORE =
-  'a, button, input, textarea, select, label, [contenteditable], img[alt="logo"], [data-testid="blurb"], [data-testid="changelog"], [data-testid="changelog-dimmer"]';
+  'a, button, input, textarea, select, label, [contenteditable], img[alt="logo"], [data-testid="blurb"], [data-testid="changelog"], [data-testid="changelog-dimmer"], [data-collapse]';
 const DRAG_SLOP = 6;
 
 const items = new Set<Grabbable>();
@@ -42,6 +43,7 @@ function hit(x: number, y: number) {
 }
 
 const ignored = (e: Event) => !!(e.target as Element | null)?.closest?.(IGNORE);
+const elsewhere = () => takeover() === "backstage" || takeover() === "travel";
 
 function setCursor(value: string) {
   document.documentElement.style.cursor = value;
@@ -57,7 +59,7 @@ function setHover(item: Grabbable | null) {
 }
 
 function onDown(e: PointerEvent) {
-  if (press || (e.pointerType === "mouse" && e.button !== 0) || ignored(e)) return;
+  if (press || (e.pointerType === "mouse" && e.button !== 0) || ignored(e) || elsewhere()) return;
   const item = hit(e.clientX, e.clientY);
   if (!item) return;
   press = {
@@ -77,7 +79,7 @@ function onMove(e: PointerEvent) {
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
   if (!press) {
-    if (e.pointerType === "mouse") setHover(ignored(e) ? null : hit(e.clientX, e.clientY));
+    if (e.pointerType === "mouse") setHover(ignored(e) || elsewhere() ? null : hit(e.clientX, e.clientY));
     return;
   }
   if (e.pointerId !== press.id) return;

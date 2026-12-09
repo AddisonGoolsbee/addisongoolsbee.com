@@ -230,6 +230,22 @@ test.describe("pull cord collapse", () => {
     await back();
   });
 
+  test("the page corner steps aside while the page lies in a pile and returns after the rebuild", async ({ page }) => {
+    const corner = page.getByTestId("backstage-corner");
+    await ready(page);
+    await expect(corner).toHaveAttribute("aria-hidden", "false");
+    await collapse(page);
+    await expect(corner).toHaveAttribute("aria-hidden", "true");
+    expect(await corner.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+    await corner.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(600);
+    await expect(corner).toHaveAttribute("data-state", "front");
+    await expect(page.getByTestId("backstage")).toHaveCount(0);
+    await rebuild(page);
+    await expect(corner).toHaveAttribute("aria-hidden", "false");
+  });
+
   test("leaving the page while collapsed restores and cleans up everything", async ({ page }) => {
     await ready(page);
     await collapse(page);

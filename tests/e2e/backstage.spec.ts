@@ -242,6 +242,24 @@ test("party mode turns around with the party still going", async ({ page }) => {
   await expect(page.getByTestId("party-container")).toHaveCount(0);
 });
 
+test("the cord and the planets stand aside while the page is turned around", async ({ page }) => {
+  const cord = page.locator('[data-collapse="cord"]');
+  await openHome(page);
+  await expect(cord).toHaveAttribute("data-available", "true");
+  await turnAround(page);
+  await expect(cord).toHaveAttribute("data-available", "false");
+  await page.getByTestId("collapse-cord").evaluate((el: HTMLElement) => el.click());
+  await page.waitForTimeout(600);
+  await expect(cord).toHaveAttribute("data-state", "idle");
+  await expect(page.locator('[data-collapse="scene"]')).toHaveCount(0);
+  const moon = (await page.getByTestId("moon").boundingBox())!;
+  await page.mouse.move(moon.x + moon.width / 2, moon.y + moon.height / 2);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("");
+  await turnBack(page);
+  await expect(cord).toHaveAttribute("data-available", "true");
+});
+
 test("a recursive page turns around and comes back untouched", async ({ page }) => {
   await openHome(page, "/?recursion=2");
   const before = await signature(page);
