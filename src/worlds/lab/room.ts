@@ -25,7 +25,10 @@ export interface Room {
   pad: Vector3;
   door: Mesh;
   ring: Mesh;
+  drop: { feather: Vector3; ball: Vector3 };
 }
+
+export const DROP = { x: 3.6, z: -5.2, gap: 0.65, release: 3.9 };
 
 function solid(world: World, group: Group, size: [number, number, number], at: [number, number, number], tint: string, outline = false) {
   const mesh = new Mesh(paint(faceted(new BoxGeometry(...size)), tint, 0.035), toon("#ffffff", { vertexColors: true }));
@@ -154,6 +157,29 @@ export function buildRoom(world: World): Room {
   glow.position.set(pad.x, 0.125, pad.z);
   g.add(glow);
 
+  const dispenser = solid(world, g, [1.5, 0.32, 0.5], [DROP.x, H - 0.6, DROP.z], "muted", true);
+  const label = sign("DROP TEST", 1.2, 0.22);
+  label.position.set(DROP.x, H - 0.6, DROP.z + 0.26);
+  g.add(label);
+  for (const dx of [-DROP.gap / 2, DROP.gap / 2]) {
+    const mouth = new Mesh(new CircleGeometry(0.13, 8), new MeshBasicMaterial({ color: color("gold") }));
+    mouth.rotation.x = Math.PI / 2;
+    mouth.position.set(DROP.x + dx, dispenser.position.y - 0.165, DROP.z);
+    const beam = new Mesh(
+      new CylinderGeometry(0.16, 0.16, H - 0.8, 8, 1, true),
+      new MeshBasicMaterial({ color: color("lagoon"), transparent: true, opacity: 0.06, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }),
+    );
+    beam.position.set(DROP.x + dx, (H - 0.8) / 2, DROP.z);
+    const mark = new Mesh(new RingGeometry(0.2, 0.26, 8), new MeshBasicMaterial({ color: color("gold"), side: DoubleSide }));
+    mark.rotation.x = -Math.PI / 2;
+    mark.position.set(DROP.x + dx, 0.007, DROP.z);
+    g.add(mouth, beam, mark);
+  }
+  const zone = new Mesh(new PlaneGeometry(1.5, 0.8), new MeshBasicMaterial({ color: color("night"), transparent: true, opacity: 0.6 }));
+  zone.rotation.x = -Math.PI / 2;
+  zone.position.set(DROP.x, 0.004, DROP.z);
+  g.add(zone);
+
   for (const [x, z, tint] of [
     [-3, -4, "#ffd08a"],
     [3, 3, "#ffd08a"],
@@ -167,5 +193,6 @@ export function buildRoom(world: World): Room {
     bulb.position.set(x, H - 0.21, z);
     g.add(bulb);
   }
-  return { group: g, pad: pad.setY(0.12), door, ring };
+  const release = (dx: number) => new Vector3(DROP.x + dx, DROP.release, DROP.z);
+  return { group: g, pad: pad.setY(0.12), door, ring, drop: { feather: release(-DROP.gap / 2), ball: release(DROP.gap / 2) } };
 }

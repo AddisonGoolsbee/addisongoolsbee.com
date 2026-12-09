@@ -6,6 +6,8 @@ type Probe = {
   moved(id: string): number;
   face(id: string): void;
   stand(x: number, z: number): void;
+  grab(id: string): void;
+  position(id: string): number[] | null;
   colors(): number;
 };
 
@@ -117,4 +119,13 @@ test("leaving the lab stops its frames and frees the GPU and audio", async ({ pa
   await expect.poll(() => page.evaluate(() => window.__audio.every((a) => a.state === "closed"))).toBe(true);
   expect(await page.evaluate(() => window.__labCanvas.getContext("webgl2")!.isContextLost())).toBe(true);
   expect(await page.evaluate(() => "__lab" in window)).toBe(false);
+});
+
+test("catching the falling feather puts it in the pocket", async ({ page }) => {
+  await open(page);
+  await expect.poll(() => page.evaluate(() => window.__lab.position("feather")?.[1] ?? 0), { timeout: 10_000, intervals: [100] }).toBeGreaterThan(1.5);
+  await page.evaluate(() => window.__lab.grab("feather"));
+  await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /feather/);
+  expect(await page.evaluate(() => window.__lab.position("feather"))).toBeNull();
+  await expect(lab(page)).toHaveAttribute("data-held", "");
 });

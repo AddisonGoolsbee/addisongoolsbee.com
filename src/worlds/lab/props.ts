@@ -22,7 +22,7 @@ import { color, faceted, paint, rock, toon, withOutline } from "../../engine/sty
 export interface Prop {
   id: string;
   label: string;
-  item: string;
+  item?: string;
   object: Group;
   body: Omit<BodyOptions, "position" | "quaternion">;
 }
@@ -40,21 +40,21 @@ const wrap = (...meshes: Mesh[]) => {
   return g;
 };
 
-function hullProp(id: string, label: string, item: string, object: Group, body: Omit<Prop["body"], "shape">): Prop {
+function hullProp(id: string, label: string, object: Group, body: Omit<Prop["body"], "shape">): Prop {
   const { shape } = convexObject(object, 48);
-  return { id, label, item, object, body: { ...body, shape } };
+  return { id, label, object, body: { ...body, shape } };
 }
 
 export function moonRock(i: number): Prop {
   const r = 0.17 + ((i * 37) % 5) * 0.03;
   const mesh = part(paint(rock(r, i * 3.7 + 1, 1, 0.3), i % 2 ? "moon" : "paper-dim", 0.08), toon("#ffffff", { vertexColors: true }));
-  return hullProp(`rock-${i}`, "Moon rock", "moon-rock", wrap(mesh), { mass: 2 + r * 12, friction: 0.8, restitution: 0.15 });
+  return hullProp(`rock-${i}`, "Moon rock", wrap(mesh), { mass: 2 + r * 12, friction: 0.8, restitution: 0.15 });
 }
 
 export function juggleBall(i: number): Prop {
   const tint = ["berry", "gold", "lagoon"][i % 3];
   const mesh = part(paint(faceted(new IcosahedronGeometry(0.065, 1)), tint, 0.07), toon("#ffffff", { vertexColors: true }));
-  return { id: `ball-${i}`, label: "Juggling ball", item: "juggling-ball", object: wrap(mesh), body: { shape: sphere(0.065), mass: 0.13, restitution: 0.3, friction: 0.9, angularDamping: 0.6 } };
+  return { id: `ball-${i}`, label: "Juggling ball", object: wrap(mesh), body: { shape: sphere(0.065), mass: 0.13, restitution: 0.3, friction: 0.9, angularDamping: 0.6 } };
 }
 
 export function jug(i: number, full: boolean): Prop {
@@ -80,7 +80,7 @@ export function jug(i: number, full: boolean): Prop {
   }
   const object = wrap(...meshes);
   shell.renderOrder = 1;
-  return hullProp(`jug-${i}`, full ? "Full water jug" : "Water jug", full ? "water-jug-full" : "water-jug", object, {
+  return hullProp(`jug-${i}`, full ? "Full water jug" : "Water jug", object, {
     mass: full ? 19 : 0.8,
     friction: 0.7,
     restitution: full ? 0.05 : 0.35,
@@ -100,7 +100,7 @@ export function mushroom(i: number): Prop {
   capGeo.scale(1, m.h / m.w, 1);
   const cap = shaded(capGeo, m.cap, 0.08);
   cap.position.y = 0.055;
-  return hullProp(`mushroom-${i}`, m.name, `mushroom:${m.name.toLowerCase().replace(/ /g, "-")}`, wrap(stem, cap), {
+  return hullProp(`mushroom-${i}`, m.name, wrap(stem, cap), {
     mass: 0.12,
     friction: 0.9,
     restitution: 0.2,
@@ -111,12 +111,12 @@ export function ringPlanet(): Prop {
   const ball = part(paint(faceted(new IcosahedronGeometry(0.26, 1)), "plum", 0.08), toon("#ffffff", { vertexColors: true }));
   const ring = part(faceted(new TorusGeometry(0.42, 0.035, 3, 18)), toon("gold"), false);
   ring.rotation.x = Math.PI / 2.4;
-  return { id: "planet-ring", label: "Ring planet", item: "ring-planet", object: wrap(ball, ring), body: { shape: sphere(0.26), mass: 2.5, restitution: 0.55 } };
+  return { id: "planet-ring", label: "Ring planet", object: wrap(ball, ring), body: { shape: sphere(0.26), mass: 2.5, restitution: 0.55 } };
 }
 
 export function berryPlanet(): Prop {
   const ball = part(paint(faceted(new IcosahedronGeometry(0.2, 1)), "berry", 0.1), toon("#ffffff", { vertexColors: true }));
-  return { id: "planet-berry", label: "Berry planet", item: "berry-planet", object: wrap(ball), body: { shape: sphere(0.2), mass: 1.6, restitution: 0.6 } };
+  return { id: "planet-berry", label: "Berry planet", object: wrap(ball), body: { shape: sphere(0.2), mass: 1.6, restitution: 0.6 } };
 }
 
 function paperTexture(word: string) {
@@ -145,7 +145,7 @@ export function page(i: number, word: string): Prop {
   const back = face.clone();
   back.position.z = -0.0075;
   back.rotation.y = Math.PI;
-  return { id: `page-${i}`, label: `Page piece "${word}"`, item: `page:${word.toLowerCase()}`, object: wrap(edge, face, back), body: { shape: box(0.42, 0.29, 0.014), mass: 0.12, friction: 0.9, restitution: 0.1, angularDamping: 1.2, linearDamping: 0.5 } };
+  return { id: `page-${i}`, label: `Page piece "${word}"`, object: wrap(edge, face, back), body: { shape: box(0.42, 0.29, 0.014), mass: 0.12, friction: 0.9, restitution: 0.1, angularDamping: 1.2, linearDamping: 0.5 } };
 }
 
 export function vaultDial(): Prop {
@@ -156,7 +156,7 @@ export function vaultDial(): Prop {
   knob.position.y = 0.08;
   const notch = part(new BoxGeometry(0.03, 0.02, 0.1), toon("gold"), false);
   notch.position.set(0, 0.055, -0.22);
-  return hullProp("dial", "Vault dial", "vault-dial", wrap(disc, rim, knob, notch), { mass: 7, friction: 0.6, restitution: 0.1 });
+  return hullProp("dial", "Vault dial", wrap(disc, rim, knob, notch), { mass: 7, friction: 0.6, restitution: 0.1 });
 }
 
 export function flag(): Prop {
@@ -166,7 +166,7 @@ export function flag(): Prop {
   const star = new Mesh(new PlaneGeometry(0.11, 0.11), new MeshToonMaterial({ color: color("gold"), side: DoubleSide }));
   star.position.set(0.26, 0.56, 0.002);
   star.rotation.z = Math.PI / 4;
-  return { id: "flag", label: "Moon flag", item: "flag", object: wrap(pole, cloth, star), body: { shape: capsule(0.03, 1.5), mass: 1.1, friction: 0.7, restitution: 0.1 } };
+  return { id: "flag", label: "Moon flag", object: wrap(pole, cloth, star), body: { shape: capsule(0.03, 1.5), mass: 1.1, friction: 0.7, restitution: 0.1 } };
 }
 
 const CRATES = ["turquoise", "plum", "dusk", "lagoon-deep", "plum-deep", "turquoise"];
@@ -174,5 +174,31 @@ const CRATES = ["turquoise", "plum", "dusk", "lagoon-deep", "plum-deep", "turquo
 export function crate(i: number): Prop {
   const body = shaded(new BoxGeometry(0.5, 0.5, 0.5), CRATES[i % CRATES.length], 0.04);
   const band = part(new BoxGeometry(0.52, 0.07, 0.52), toon("gold"), false);
-  return { id: `crate-${i}`, label: "Crate", item: "crate", object: wrap(body, band), body: { shape: box(0.5, 0.5, 0.5), mass: 1.4, friction: 0.6, restitution: 0.1 } };
+  return { id: `crate-${i}`, label: "Crate", object: wrap(body, band), body: { shape: box(0.5, 0.5, 0.5), mass: 1.4, friction: 0.6, restitution: 0.1 } };
+}
+
+export function feather(): Prop {
+  const vane = new Mesh(new PlaneGeometry(0.07, 0.2, 1, 2), new MeshToonMaterial({ color: "#fffdf6", side: DoubleSide }));
+  const v = vane.geometry.getAttribute("position");
+  for (let i = 0; i < v.count; i++) v.setX(i, v.getX(i) * (1 - Math.abs(v.getY(i)) * 3.2));
+  vane.geometry.computeVertexNormals();
+  vane.rotation.x = -Math.PI / 2;
+  const tip = new Mesh(new PlaneGeometry(0.05, 0.05), new MeshToonMaterial({ color: "#2fc6b3", side: DoubleSide }));
+  tip.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
+  tip.position.z = -0.1;
+  tip.position.y = 0.002;
+  const quill = new Mesh(new CylinderGeometry(0.004, 0.004, 0.25, 4), toon("#e8dcc4"));
+  quill.rotation.x = Math.PI / 2;
+  return {
+    id: "feather",
+    label: "Feather",
+    item: "feather",
+    object: wrap(vane, tip, quill),
+    body: { shape: box(0.07, 0.012, 0.25), mass: 0.01, friction: 0.9, restitution: 0, linearDamping: 7, angularDamping: 3 },
+  };
+}
+
+export function steelBall(): Prop {
+  const mesh = part(paint(faceted(new IcosahedronGeometry(0.09, 1)), "#9aa6bf", 0.06), toon("#ffffff", { vertexColors: true }));
+  return { id: "steel-ball", label: "Steel ball", object: wrap(mesh), body: { shape: sphere(0.09), mass: 6, friction: 0.5, restitution: 0.15 } };
 }

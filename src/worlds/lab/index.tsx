@@ -13,6 +13,8 @@ const Lab = () => {
   const [touch, setTouch] = createSignal(false);
   const [hinted, setHinted] = createSignal(false);
   const [muted, setMuted] = createSignal(false);
+  const [toast, setToast] = createSignal("");
+  let toastTimer = 0;
   const [stick, setStick] = createSignal<{ x: number; y: number; dx: number; dy: number } | null>(null);
   let stickId = -1;
 
@@ -28,6 +30,11 @@ const Lab = () => {
         if (prev.held !== s.held || prev.field !== s.field || prev.grounded !== s.grounded || prev.launches !== s.launches || prev.throws !== s.throws) setStatus(s);
       },
       onHome: () => navigate("/"),
+      onToast: (text) => {
+        setToast(text);
+        clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => setToast(""), 2600);
+      },
     });
     root.dataset.ready = "1";
     if (import.meta.env.DEV) (window as unknown as { __lab: LabScene["probe"] }).__lab = lab.probe;
@@ -36,6 +43,7 @@ const Lab = () => {
   });
 
   onCleanup(() => {
+    clearTimeout(toastTimer);
     lab?.dispose();
     lab = null;
     if (import.meta.env.DEV) delete (window as unknown as { __lab?: unknown }).__lab;
@@ -106,6 +114,14 @@ const Lab = () => {
           {muted() ? "Sound off" : "Sound on"}
         </button>
       </div>
+
+      <Show when={toast()}>
+        <div class="absolute top-20 inset-x-0 flex justify-center pointer-events-none px-4">
+          <p data-testid="lab-toast" role="status" class="rounded-full bg-moonlit text-ink font-display px-4 py-1.5 text-sm sm:text-base shadow-float motion-safe:animate-pop-in">
+            {toast()}
+          </p>
+        </div>
+      </Show>
 
       <div
         class="absolute bottom-5 inset-x-0 flex justify-center pointer-events-none px-4 transition-opacity duration-1000"

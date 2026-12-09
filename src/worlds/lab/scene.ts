@@ -4,8 +4,9 @@ import { Look, bindLook } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
 import { buildOrbit, fields } from "./orbit";
-import { berryPlanet, crate, flag, jug, juggleBall, moonRock, mushroom, page, ringPlanet, vaultDial, type Prop } from "./props";
-import { buildRoom } from "./room";
+import { pocket } from "../../pocket";
+import { berryPlanet, crate, feather, flag, jug, juggleBall, moonRock, mushroom, page, ringPlanet, steelBall, vaultDial, type Prop } from "./props";
+import { DROP, buildRoom } from "./room";
 import { createSound } from "./sound";
 
 export interface LabStatus {
@@ -22,6 +23,7 @@ export interface LabOptions {
   reduced: boolean;
   onStatus: (s: LabStatus) => void;
   onHome: () => void;
+  onToast: (text: string) => void;
 }
 
 interface Placed {
@@ -32,6 +34,7 @@ interface Placed {
 }
 
 const SPAWN = new Vector3(0.4, 0, 5.2);
+const CYCLE = 5.5;
 
 function layout(): [Prop, [number, number, number], number?][] {
   const out: [Prop, [number, number, number], number?][] = [];
@@ -45,6 +48,7 @@ function layout(): [Prop, [number, number, number], number?][] {
   ["Addison", "High five", "Projects", "Hello!"].forEach((w, i) => out.push([page(i, w), [5.5, 1.2, 2.6 + i * 0.5], i]));
   out.push([vaultDial(), [-1.2, 0.95, 1.6]]);
   out.push([flag(), [2.3, 0.06, 3.4]]);
+  out.push([steelBall(), [DROP.x + DROP.gap / 2, 0.09, DROP.z]], [feather(), [DROP.x - DROP.gap / 2, 0.01, DROP.z]]);
   return out;
 }
 
@@ -67,7 +71,7 @@ export function createLab(o: LabOptions) {
 
   const flat = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
   for (const [prop, at, tilt] of layout()) {
-    const q = prop.id === "flag" ? flat.clone() : prop.id.startsWith("page") ? new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2 + (tilt ?? 0) * 0.08) : new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), at[0] * 1.7);
+    const q = prop.id === "flag" ? flat.clone() : prop.id === "feather" ? new Quaternion() : prop.id.startsWith("page") ? new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2 + (tilt ?? 0) * 0.08) : new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), at[0] * 1.7);
     const body = world.add({ ...prop.body, position: new Vector3(...at), quaternion: q, item: prop.item, name: prop.id });
     world.bind(body, prop.object);
     scene.add(prop.object);
@@ -120,27 +124,38 @@ export function createLab(o: LabOptions) {
     },
   });
 
-  const targets: (() => void)[] = [];
+  const targets = new Map<string, () => void>();
+  const pickUp = (p: Placed) => {
+    if (p.body.item) {
+      if (pocket.give(p.body.item)) {
+        world.remove(p.body);
+        scene.remove(p.prop.object);
+        disposeTree(p.prop.object);
+        targets.get(p.prop.id)?.();
+        targets.delete(p.prop.id);
+        placed.delete(p.prop.id);
+        byBody.delete(p.body);
+        return;
+      }
+      o.onToast("Your pocket already has one.");
+    }
+    const hit = ray.intersectObject(p.prop.object, true)[0];
+    grabber.grab(p.body, hit ? hit.point : p.body.position.clone(), camera.position);
+  };
   for (const p of placed.values()) {
-    targets.push(
+    targets.set(
+      p.prop.id,
       interact.register({
         id: p.prop.id,
         label: p.prop.label,
         verb: "Pick up",
         object: p.prop.object,
         enabled: () => !p.body.held,
-        act: () => {
-          const eye = camera.position;
-          const hit = ray.intersectObject(p.prop.object, true)[0];
-          const point = hit?.point ?? p.body.position.clone();
-          grabber.grab(p.body, point, eye);
-        },
+        act: () => pickUp(p),
       }),
     );
   }
-  targets.push(
-    interact.register({ id: "home-door", label: "Home", verb: "Go", object: room.door, reach: 3.5, act: () => o.onHome() }),
-  );
+  targets.set("home-door", interact.register({ id: "home-door", label: "Home", verb: "Go", object: room.door, reach: 3.5, act: () => o.onHome() }));
   const offGrab = grabber.onChange((b) => {
     status.held = b ? byBody.get(b)!.prop.id : "";
     interact.note(b ? { key: look.input === "touch" ? "Tap" : "Click", text: `Throw it${look.input === "touch" ? "" : " · E to set it down"}` } : null);
@@ -169,6 +184,35 @@ export function createLab(o: LabOptions) {
   window.addEventListener("blur", onBlur);
   o.canvas.addEventListener("pointerdown", sound.unlock);
 
+  const still = new Quaternion();
+  const drops: [string, Vector3][] = [
+    ["steel-ball", room.drop.ball],
+    ["feather", room.drop.feather],
+  ];
+  let clock = CYCLE - 1;
+  let flutter = 0;
+  const dropTest = (dt: number) => {
+    clock += dt;
+    if (clock >= CYCLE) {
+      clock = 0;
+      for (const [id, at] of drops) {
+        const p = placed.get(id);
+        if (!p || p.body.held || (id === "feather" && pocket.has("feather"))) continue;
+        p.body.teleport(at, id === "feather" ? still.setFromAxisAngle(new Vector3(0, 1, 0), flutter) : still.identity());
+      }
+    }
+  };
+  const side = new Vector3();
+  const offFlutter = world.onStep((h) => {
+    flutter += h;
+    const f = placed.get("feather");
+    if (!f || f.body.held || f.body.sleeping || f.body.position.y < 0.08) return;
+    const home = room.drop.feather;
+    side.set(Math.sin(flutter * 3.1) * 5 - (f.body.position.x - home.x) * 8, 0, -(f.body.position.z - home.z) * 8).multiplyScalar(f.body.mass);
+    f.body.applyForce(side);
+    f.body.angular.set(Math.sin(flutter * 3.1) * 1.4, 0.6, Math.cos(flutter * 2.3) * 1.1);
+  });
+
   let pad: { id: string; charge: number } | null = null;
   let lostSelf = 0;
   const step = (dt: number) => {
@@ -196,6 +240,7 @@ export function createLab(o: LabOptions) {
     } else pad = null;
     const dir = aimDir(new Vector3());
     grabber.aim(character.eye(1), dir);
+    dropTest(dt);
     world.step(dt);
     const dominant = dominantField(world.fields, character.body.position);
     status.field = dominant < 0 ? "space" : dominant === 0 ? "room" : (world.fields[dominant] as { name: string }).name;
@@ -314,6 +359,10 @@ export function createLab(o: LabOptions) {
       for (let i = 0; i < px.length; i += 4 * 97) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4));
       return seen.size;
     },
+    grab(id: string) {
+      const p = placed.get(id);
+      if (p) pickUp(p);
+    },
     stand(x: number, z: number) {
       character.teleport(new Vector3(x, 0, z), new Vector3(0, 1, 0));
     },
@@ -344,7 +393,9 @@ export function createLab(o: LabOptions) {
       unbind();
       offGrab();
       offImpact();
+      offFlutter();
       targets.forEach((off) => off());
+      targets.clear();
       interact.dispose();
       character.dispose();
       world.clear();
