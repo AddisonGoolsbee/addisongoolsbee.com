@@ -12,7 +12,7 @@ const SecretMessage: Component = () => {
       role="status"
       aria-live="polite"
     >
-      <div class="font-display font-bold bg-ink text-paper border-[3px] border-paper shadow-[4px_5px_0_theme(colors.gold)] -rotate-1 text-2xl sm:text-4xl px-6 pt-3 pb-4 rounded-2xl max-w-[83.333%] text-center tracking-wide">
+      <div class="paper font-display font-medium text-ink shadow-[0_24px_60px_-14px_rgba(0,0,0,.85),0_0_44px_-8px_rgba(255,207,63,.45)] text-2xl sm:text-4xl px-7 pt-3 pb-4 rounded-3xl max-w-[83.333%] text-center">
         {secretMessage()}
       </div>
     </div>

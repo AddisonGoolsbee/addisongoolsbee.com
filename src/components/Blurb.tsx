@@ -39,7 +39,7 @@ const Blurb: Component<Props> = (props) => {
   const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void; testId?: string }) => (
     <span
       data-testid={props.testId}
-      class={`inline-block font-bold ${props.additionalClasses || ""}`}
+      class={`inline-block font-semibold ${props.additionalClasses || ""}`}
       onClick={props.onClick}
       style={{ display: "inline-flex" }}
     >
@@ -116,7 +116,7 @@ const Blurb: Component<Props> = (props) => {
   const DefaultBlurb = () => (
     <div>
       <div class="p-5p">
-        <p class="font-display text-[1.65rem] sm:text-[2.1rem] font-medium leading-tight tracking-wide text-center sm:text-left">
+        <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
           My name is
           {isMobile() ? <br /> : <span style={{ display: "inline-block", width: "0.3em" }}></span>}
           {isRainbowName() ? (
@@ -129,7 +129,7 @@ const Blurb: Component<Props> = (props) => {
           ) : (
             <span
               data-testid="name"
-              class={`text-turquoise inline-block font-bold rounded-lg cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105 ${
+              class={`text-turquoise inline-block font-semibold rounded-lg cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105 ${
                 popped() ? "animate-pop-blurb" : ""
               }`}
               onClick={sandwich}
@@ -138,7 +138,7 @@ const Blurb: Component<Props> = (props) => {
             </span>
           )}
         </p>
-        <div class="h-[3px] rounded-full bg-ink w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
+        <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
         <p class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>{blurbStart()}</p>
         <p class="mb-4">
           When I'm not coding, you might find me hiking, juggling, foraging for mushrooms,{" "}
@@ -190,14 +190,14 @@ const Blurb: Component<Props> = (props) => {
 
   const SecretsBlurb = () => (
     <div class="p-5p">
-      <p class="font-display text-[1.65rem] sm:text-[2.1rem] font-medium leading-tight tracking-wide text-center sm:text-left">
+      <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
         {isRainbowName() ? (
           <RainbowText text="Secrets" />
         ) : (
-          <span class={`text-turquoise inline-block font-bold`}>Secrets</span>
+          <span class={`text-turquoise inline-block font-semibold`}>Secrets</span>
         )}
       </p>
-      <div class="h-[3px] rounded-full bg-ink w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
+      <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
       <p class="mb-4">
         Nice job finding this! I've filled my website with a <em>lot</em> of secrets. Can you uncover them all?
       </p>
@@ -247,7 +247,7 @@ const Blurb: Component<Props> = (props) => {
     >
       <div
         data-testid="blurb"
-        class="blurb-container w-full flex flex-col overflow-hidden rounded-2xl chunky shadow-slab animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
+        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl shadow-float animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
         <div
           ref={(el) => (scrollableContainerRef = el!)}
           class="paper text-ink text-sm sm:text-base leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
@@ -261,7 +261,7 @@ const Blurb: Component<Props> = (props) => {
             </Match>
           </Switch>
         </div>
-        <div class="w-full bg-turquoise border-t-[3px] border-ink p-3 sm:p-4 flex justify-center space-x-7p">
+        <div class="w-full bg-turquoise p-3 sm:p-4 flex justify-center space-x-7p">
           <BlurbButton href="https://www.linkedin.com/in/addisongoolsbee" text="LinkedIn" icon={<FaBrandsLinkedin />} />
           <BlurbButton href="https://github.com/addisongoolsbee" text="GitHub" icon={<FaBrandsGithub />} />
           <BlurbButton href="mailto:addisongoolsbee@gmail.com" text="Email" icon={<FiMail />} />
