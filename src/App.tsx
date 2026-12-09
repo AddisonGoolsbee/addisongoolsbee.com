@@ -41,6 +41,8 @@ const worlds = Object.entries(worldModules).map(([path, load]) => {
   };
 });
 
+const devRoutes = import.meta.env.DEV ? [{ path: "pocket-test", component: lazy(() => import("./pocket/test/PocketTest")) }] : [];
+
 const Live = () => (
   <>
     <Stylesheet css={liveCss} />
@@ -56,6 +58,9 @@ export default function App() {
         <Route path={path} component={component} />
       ))}
       {worlds.map(({ path, component }) => (
+        <Route path={path} component={component} />
+      ))}
+      {devRoutes.map(({ path, component }) => (
         <Route path={path} component={component} />
       ))}
     </>
