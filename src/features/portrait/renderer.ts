@@ -8,6 +8,7 @@ in vec2 a_pos;
 in vec4 a_xf;
 uniform vec2 u_view;
 uniform float u_shadow;
+uniform int u_looseStart;
 out vec4 v_color;
 out vec3 v_bary;
 out float v_rim;
@@ -37,11 +38,12 @@ void main() {
   } else {
     float face = abs(cf);
     float light = cf >= 0.0 ? mix(0.78, 1.0, face) : mix(0.78, 0.6, face);
-    vec3 col = a_color * light + vec3(0.08) * (1.0 - face) * step(0.0, cf);
+    vec3 base = mix(vec3(dot(a_color, vec3(0.299, 0.587, 0.114))), a_color, 1.12);
+    vec3 col = clamp(base, 0.0, 1.0) * light + vec3(0.08) * (1.0 - face) * step(0.0, cf);
     v_color = vec4(col, 1.0);
   }
   vec2 clip = w / u_view * 2.0 - 1.0;
-  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+  gl_Position = vec4(clip.x, -clip.y, gl_InstanceID >= u_looseStart ? 0.5 : -0.5, 1.0);
 }`;
 
 const FRAG = `#version 300 es
@@ -60,7 +62,7 @@ void main() {
 export interface Renderer {
   resize(cssW: number, cssH: number, dpr: number): void;
   setStatic(data: Float32Array): void;
-  draw(dyn: Float32Array, count: number): boolean;
+  draw(dyn: Float32Array, count: number, looseStart: number): boolean;
   readonly lost: boolean;
   destroy(): void;
 }
@@ -74,7 +76,7 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): Renderer | null {
-  const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true, alpha: true });
+  const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true, alpha: true, depth: true });
   if (!gl) return null;
   let lost = false;
   const handleLost = (e: Event) => {
@@ -91,6 +93,7 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "link");
   const uView = gl.getUniformLocation(prog, "u_view");
   const uShadow = gl.getUniformLocation(prog, "u_shadow");
+  const uLooseStart = gl.getUniformLocation(prog, "u_looseStart");
 
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -133,7 +136,7 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
       gl.bindBuffer(gl.ARRAY_BUFFER, staticBuf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     },
-    draw(dyn, count) {
+    draw(dyn, count, looseStart) {
       if (lost) return true;
       if (fence) {
         if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
@@ -148,14 +151,18 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
       }
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(prog);
       gl.uniform2f(uView, viewW, viewH);
+      gl.uniform1i(uLooseStart, looseStart);
       gl.bindVertexArray(vao);
+      gl.disable(gl.DEPTH_TEST);
       gl.uniform1f(uShadow, 1);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
       gl.uniform1f(uShadow, 0);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
       gl.bindVertexArray(null);

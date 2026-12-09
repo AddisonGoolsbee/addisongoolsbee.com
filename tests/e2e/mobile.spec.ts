@@ -23,6 +23,11 @@ test("stacks the blurb above the portrait without horizontal overflow", async ({
 
 test("puts the name on its own line below 'My name is'", async ({ page }) => {
   await openHome(page);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const entering = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.all(entering.map((a) => a.finished));
+  });
   const intro = (await page.getByText("My name is").boundingBox())!;
   const name = (await nameEl(page).boundingBox())!;
   expect(name.y).toBeGreaterThan(intro.y + 5);

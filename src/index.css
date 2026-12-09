@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+:host {
+  --dots: radial-gradient(rgba(26, 33, 56, 0.07) 1px, transparent 1.3px) 0 0 / 8px 8px;
+  color: theme(colors.ink);
+  font-family: theme(fontFamily.sans);
+  font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+}
+
 @layer utilities {
   .secret-select::selection {
     background: Highlight;
@@ -14,76 +23,163 @@
 }
 
 body {
-  /* overscroll-behavior: hidden; */
   overflow: hidden;
 }
 
+::selection {
+  background: rgba(255, 207, 63, 0.6);
+}
+
+:focus-visible {
+  outline: 3px solid theme(colors.gold);
+  outline-offset: 3px;
+}
+
+.paper :focus-visible,
+.paper:focus-visible {
+  outline-color: theme(colors.ink);
+}
+
 @layer components {
-  .link {
-    @apply cursor-pointer underline text-cyan-800 hover:text-cyan-950 visited:text-cyan-900;
-  }
-  .blurbButtons {
-    @apply relative z-20 text-white text-4xl transition-transform transform;
+  .sky {
+    background: radial-gradient(120% 70% at 72% 0%, rgba(162, 107, 255, 0.16), transparent 60%),
+      linear-gradient(180deg, theme(colors.night) 0%, theme(colors.ink) 55%, theme(colors.dusk) 130%);
   }
 
-  /* Real hover devices (mouse/trackpad) */
+  .sky-dots {
+    background: radial-gradient(circle, rgba(255, 245, 220, 0.16) 1.5px, transparent 2px) 0 0 / 22px 22px;
+    -webkit-mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%);
+    mask-image: radial-gradient(ellipse at center, transparent 45%, #000 100%);
+  }
+
+  .paper {
+    background: var(--dots), theme(colors.paper);
+  }
+
+  .chunky {
+    @apply border-[3px] border-ink;
+  }
+
+  .link {
+    @apply cursor-pointer font-bold text-turquoise underline decoration-2 underline-offset-[3px] rounded-[4px] transition-colors duration-150;
+    text-decoration-color: rgba(17, 94, 89, 0.45);
+  }
+  .link:hover {
+    @apply bg-gold text-ink decoration-ink;
+  }
+
+  .press {
+    box-shadow:
+      var(--ring, 0 0 #0000),
+      var(--dx, 3px) var(--dy, 4px) 0 var(--spread, 0px) theme(colors.ink);
+    transition:
+      transform 0.14s theme(transitionTimingFunction.spring),
+      box-shadow 0.14s theme(transitionTimingFunction.spring),
+      background-color 0.15s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .press:hover {
+      --dx: 4px;
+      --dy: 6px;
+      transform: translate(-1px, -2px);
+    }
+  }
+  .press:active {
+    --dx: 0px;
+    --dy: 0px;
+    transform: translate(3px, 4px);
+  }
+  .press-active {
+    --ring: 0 0 0 4px theme(colors.gold), 0 0 0 7px theme(colors.ink);
+    --spread: 7px;
+  }
+
+  .blurbButtons {
+    @apply relative z-20 text-paper text-[2rem] sm:text-4xl;
+    transition: transform 0.25s theme(transitionTimingFunction.spring);
+    filter: drop-shadow(2px 3px 0 theme(colors.ink));
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .blurbButtons:hover {
-      transform: scale(1.25);
+      transform: translateY(-4px) rotate(-6deg) scale(1.12);
     }
   }
 
-  /* Touch devices */
   @media (hover: none) and (pointer: coarse) {
     .blurbButtons:active {
-      transform: scale(1.25);
+      transform: translateY(-4px) rotate(-6deg) scale(1.12);
     }
   }
 
   .blurbButtonLabel {
-    @apply absolute top-14 px-2 text-sm text-white rounded opacity-0 transition-opacity z-40;
-    transform: translateX(-50%);
+    @apply absolute -top-11 px-3 pt-[3px] pb-[5px] font-display font-semibold text-sm text-paper bg-ink rounded-full opacity-0 z-40 pointer-events-none;
     left: 50%;
     white-space: nowrap;
+    filter: none;
+    transform: translate(-50%, 6px) rotate(-4deg) scale(0.8);
+    transition:
+      opacity 0.15s,
+      transform 0.3s theme(transitionTimingFunction.spring);
   }
 
-  /* Only show hover tooltip on devices with hover (mouse, trackpad) */
   @media (hover: hover) and (pointer: fine) {
     .group:hover .blurbButtonLabel {
-      @apply opacity-90;
+      @apply opacity-100;
+      transform: translate(-50%, 0) rotate(-4deg) scale(1);
     }
   }
 
-  /* On touch devices, show it while pressing */
   @media (hover: none) and (pointer: coarse) {
     .group:active .blurbButtonLabel {
-      @apply opacity-90;
+      @apply opacity-100;
+      transform: translate(-50%, 0) rotate(-4deg) scale(1);
     }
   }
+
   .navbarButton {
     -webkit-tap-highlight-color: transparent;
-    @apply text-white cursor-pointer z-[2000] p-2 transform duration-100 border-white font-medium py-[0.1rem] sm:py-0 outline-none;
-    @apply focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0;
+    @apply relative cursor-pointer z-[2000] px-1 pb-1 font-display font-medium tracking-wide text-paper outline-none;
+    text-shadow: 2px 2px 0 theme(colors.ink);
+    transition: transform 0.25s theme(transitionTimingFunction.spring);
+  }
+  .navbarButton.text-transparent {
+    text-shadow: none;
+  }
+  .navbarButton::after {
+    content: "";
+    @apply absolute left-0 right-0 -bottom-0.5 h-1 rounded-full bg-gold;
+    box-shadow: 2px 2px 0 theme(colors.ink);
+    transform: scaleX(0);
+    transition: transform 0.3s theme(transitionTimingFunction.spring);
+  }
+  .navbarButton.active::after,
+  .navbarButton:focus-visible::after {
+    transform: scaleX(1);
+  }
+  .navbarButton:focus-visible {
+    outline: none;
   }
 
-  /* Show hover only on devices that have a real hover (mouse/trackpad) */
   @media (hover: hover) and (pointer: fine) {
     .navbarButton:hover {
-      @apply border-b-4;
+      transform: translateY(-2px) rotate(-2deg);
+    }
+    .navbarButton:hover::after {
+      transform: scaleX(1);
     }
   }
 
-  /* On touch devices, give a tap feedback instead of sticky hover */
   @media (hover: none) and (pointer: coarse) {
-    .navbarButton:active {
-      @apply border-b-4;
+    .navbarButton:active::after {
+      transform: scaleX(1);
     }
   }
 }
 
 .hyphen-list li::before {
   content: "-";
-  padding-right: px;
+  padding-right: 1px;
 }
 
 @keyframes slideIn {
@@ -124,52 +220,42 @@ body {
   transform: translateX(100%);
 }
 
-/* Custom scrollbar */
-.scrollbar-custom::-webkit-scrollbar {
-  width: 10px;
-}
-
-.scrollbar-custom::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-custom::-webkit-scrollbar-thumb {
-  background-color: rgba(169, 169, 169, 1);
-  border-radius: 6px;
-}
-
-/* For IE, Edge, and Firefox */
-.scrollbar-custom {
+.scrollbar-custom,
+.scrollbar-custom2 {
   scrollbar-width: thin;
-  scrollbar-color: darkgray transparent;
+  scrollbar-color: theme(colors.ink) transparent;
 }
 
-/* Custom scrollbar for non-transparent */
+.scrollbar-custom::-webkit-scrollbar,
 .scrollbar-custom2::-webkit-scrollbar {
-  width: 10px;
+  width: 12px;
 }
 
+.scrollbar-custom::-webkit-scrollbar-track,
 .scrollbar-custom2::-webkit-scrollbar-track {
   background: transparent;
 }
 
+.scrollbar-custom::-webkit-scrollbar-thumb,
 .scrollbar-custom2::-webkit-scrollbar-thumb {
-  background-color: lightgray;
-  border-radius: 6px;
+  background-color: theme(colors.ink);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
 }
 
-/* For IE, Edge, and Firefox */
-.scrollbar-custom2 {
-  scrollbar-width: thin;
-  scrollbar-color: gray transparent;
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in {
+    animation: none;
+  }
 }
 
 .shrink-animation {
-  animation: shrink 0.5s forwards;
+  animation: shrink 0.5s cubic-bezier(0.36, 0, 0.66, -0.56) forwards;
 }
 
 .grow-animation {
-  animation: grow 1s forwards;
+  animation: grow 0.9s theme(transitionTimingFunction.spring) forwards;
 }
 
 @keyframes shrink {
@@ -203,11 +289,33 @@ img[data-portrait="particles"] {
   opacity: 0 !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .press,
+  .blurbButtons,
+  .blurbButtonLabel,
+  .navbarButton,
+  .navbarButton::after {
+    transition: none;
+  }
+}
+
 @media print {
-  canvas[data-portrait] {
+  canvas[data-portrait],
+  canvas[data-testid="particles"],
+  canvas[data-testid="moon"] {
     display: none;
   }
   img[data-portrait="particles"] {
     opacity: 1 !important;
+  }
+  body,
+  .sky {
+    background: #fff;
+  }
+  .sky-dots {
+    display: none;
+  }
+  .shadow-slab {
+    box-shadow: none;
   }
 }

@@ -1,4 +1,7 @@
 import type { Config } from "tailwindcss";
+import { palette } from "./src/palette";
+
+const spring = "cubic-bezier(.34,1.56,.64,1)";
 
 const config: Config = {
   content: [
@@ -9,6 +12,18 @@ const config: Config = {
   darkMode: "class",
   theme: {
     extend: {
+      colors: palette,
+      fontFamily: {
+        sans: ["Nunito", "ui-rounded", "system-ui", "sans-serif"],
+        display: ["DynaPuff", "Nunito", "ui-rounded", "system-ui", "sans-serif"],
+      },
+      boxShadow: {
+        drop: `3px 4px 0 ${palette.ink}`,
+        "drop-lift": `4px 6px 0 ${palette.ink}`,
+        slab: `7px 9px 0 ${palette.abyss}`,
+        "inset-hi": "inset 0 2px 0 rgba(255,255,255,.85)",
+      },
+      transitionTimingFunction: { spring },
       spacing: {
         "2p": "2%",
         "5p": "5%",
@@ -62,14 +77,14 @@ const config: Config = {
           "100%": { transform: "translateY(100vh)", opacity: "0" },
         },
         popBlurb: {
-          "0%": { backgroundColor: "rgba(255, 255, 255, 0.4)" },
+          "0%": { backgroundColor: "rgba(255, 207, 63, 0.55)" },
           "100%": { backgroundColor: "transparent" },
         }
       },
       animation: {
         "slide-up": "slideUp 1s ease-out forwards",
         "slide-down": "slideDown 0.5s ease-out forwards",
-        "pop-in": "popIn 1s ease-out forwards",
+        "pop-in": `popIn 0.8s ${spring} both`,
         logo: "logo 1s ease-out both",
         changelog: "changelog 0.5s ease-out both",
         "changelog-close": "changelog 0.5s ease-in reverse both",

@@ -25,8 +25,8 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
   return (
     <button
       data-testid={isActive ? "changelog-card-active" : "changelog-card"}
-      class={`p-3 select-none bg-white shadow-lg rounded-lg mb-10 cursor-pointer transition duration-200 ease-in-out transform hover:scale-105 hover:shadow-2xl active:scale-100 active:shadow-md block w-full text-left ${
-        isActive ? "ring-4 ring-teal-600" : ""
+      class={`press chunky px-4 pt-3 pb-3.5 select-none bg-cream rounded-2xl mb-7 cursor-pointer block w-full text-left ${
+        isActive ? "press-active" : ""
       }`}
       onClick={() => {
         const targetPath = props.url ? `/${props.url}` : "/";
@@ -37,12 +37,12 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
       }}
     >
       <div class="flex justify-between items-center flex-row">
-        <p class="text-lg font-bold text-gray-800 mt-1">Version {props.version}</p>
-        <p class="text-sm italic text-gray-600">{props.date}</p>
+        <p class="font-display text-xl font-bold text-ink tracking-wide">Version {props.version}</p>
+        <p class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted">{props.date}</p>
       </div>
-      <p class="text-sm text-gray-600">{props.description}</p>
-      <ul class="list-outside list-disc mt-2 text-sm pl-3">
-        <For each={props.changes}>{(change) => <li class="text-gray-600 mb-1">{change}</li>}</For>
+      <p class="text-sm font-extrabold text-turquoise">{props.description}</p>
+      <ul class="list-outside list-disc marker:text-gold-deep mt-2 text-sm pl-4 leading-snug">
+        <For each={props.changes}>{(change) => <li class="text-ink mb-1 pl-0.5">{change}</li>}</For>
       </ul>
     </button>
   );
@@ -50,8 +50,8 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
 
 const Changelog: Component<Props> = (props) => {
   const changelogKeyframes = [{ transform: "translateX(100%)" }, { transform: "translateX(0%)" }];
-  const changelogAnimation = { duration: 600, easing: "ease-in-out" };
-  const dimmerKeyFrames = [{ opacity: "0" }, { opacity: "0.3" }];
+  const changelogAnimation = { duration: 550, easing: "cubic-bezier(.22,1.2,.36,1)" };
+  const dimmerKeyFrames = [{ opacity: "0" }, { opacity: "0.5" }];
   const dimmerAnimation = { duration: 600, easing: "ease-in-out" };
 
   let changelogRef;
@@ -74,18 +74,21 @@ const Changelog: Component<Props> = (props) => {
         {changelogVisible() && (
           <div
             data-testid="changelog"
-            class="fixed top-0 right-0 w-1/3 min-w-[330px] h-full bg-gray-100 p-5 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000]"
+            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full paper border-l-[3px] border-ink px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000] text-ink"
             ref={changelogRef}
           >
             <button
               data-testid="changelog-close"
               onClick={toggleChangelog}
-              class="absolute text-xl top-2 left-3 text-gray-600 hover:text-gray-800 transition-colors"
+              aria-label="Close changelog"
+              class="press chunky absolute top-4 left-4 w-9 h-9 rounded-full bg-cream text-ink font-display font-bold text-lg leading-none"
             >
               ✕
             </button>
-            <p class="text-center font-bold text-2xl mt-2 mb-6">Changelog</p>
-            <p class="text-sm text-gray-700 mb-8">
+            <p class="w-fit mx-auto -rotate-2 bg-ink text-paper font-display font-bold text-2xl tracking-wide rounded-full px-5 pt-1 pb-1.5 mt-1 mb-6 shadow-[3px_4px_0_theme(colors.gold)]">
+              Changelog
+            </p>
+            <p class="text-sm text-ink mb-7">
               Click the cards to see how the site used to be! The full source code is available on&nbsp;
               <a class="link" href="https://github.com/addisongoolsbee/addisongoolsbee.com" target="_blank">
                 Github
@@ -96,7 +99,7 @@ const Changelog: Component<Props> = (props) => {
               version="1.3"
               date="December 2026"
               description="Redesign"
-              changes={["Portrait assembled from flying low-poly pieces", "New look (in progress)"]}
+              changes={["Portrait assembled from flying low-poly pieces", "New look inspired by Moonlet, with a low-poly moon"]}
               url=""
               onRecursionClick={props.handleRecursion}
             />
@@ -191,7 +194,7 @@ const Changelog: Component<Props> = (props) => {
         {changelogVisible() && (
           <div
             data-testid="changelog-dimmer"
-            class="absolute w-full h-full top-0 left-0 bg-black z-[2500] opacity-30"
+            class="absolute w-full h-full top-0 left-0 bg-night z-[2500] opacity-50"
             onClick={toggleChangelog}
           ></div>
         )}

@@ -15,6 +15,7 @@ import {
 } from "../utils/state";
 import HighFiveButton from "./HighFiveButton";
 import { sandwich, showSecretMessage } from "../utils/handlers";
+import { nudgePortrait } from "../features/portrait/bus";
 
 type Props = {
   imgTop: number;
@@ -38,7 +39,7 @@ const Blurb: Component<Props> = (props) => {
   const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void; testId?: string }) => (
     <span
       data-testid={props.testId}
-      class={`inline-block font-medium ${props.additionalClasses || ""}`}
+      class={`inline-block font-bold ${props.additionalClasses || ""}`}
       onClick={props.onClick}
       style={{ display: "inline-flex" }}
     >
@@ -89,6 +90,7 @@ const Blurb: Component<Props> = (props) => {
 
   onMount(() => {
     setBlurbStart(defaultBlurbStart);
+    nudgePortrait();
 
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
@@ -114,20 +116,20 @@ const Blurb: Component<Props> = (props) => {
   const DefaultBlurb = () => (
     <div>
       <div class="p-5p">
-        <p class="text-2xl sm:text-3xl font-normal sm:font-light leading-tight  text-center sm:text-left">
+        <p class="font-display text-[1.65rem] sm:text-[2.1rem] font-medium leading-tight tracking-wide text-center sm:text-left">
           My name is
           {isMobile() ? <br /> : <span style={{ display: "inline-block", width: "0.3em" }}></span>}
           {isRainbowName() ? (
             <RainbowText
               text={myName()}
               testId="name"
-              additionalClasses="cursor-pointer transform duration-300 hover:scale-105"
+              additionalClasses="cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105"
               onClick={sandwich}
             />
           ) : (
             <span
               data-testid="name"
-              class={`text-teal-800 inline-block font-medium cursor-pointer transform duration-300 hover:scale-105 ${
+              class={`text-turquoise inline-block font-bold rounded-lg cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105 ${
                 popped() ? "animate-pop-blurb" : ""
               }`}
               onClick={sandwich}
@@ -136,8 +138,8 @@ const Blurb: Component<Props> = (props) => {
             </span>
           )}
         </p>
-        <div class="border-t-2 border-black w-full mt-3 mb-4 sm:mt-5 sm:mb-6"></div>
-        <p class={`mb-4 ${popped() ? "animate-pop-blurb" : ""}`}>{blurbStart()}</p>
+        <div class="h-[3px] rounded-full bg-ink w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
+        <p class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>{blurbStart()}</p>
         <p class="mb-4">
           When I'm not coding, you might find me hiking, juggling, foraging for mushrooms,{" "}
           <span class="text-xs">or locked away in a dark room playing video games.</span> I've also co-founded a soap
@@ -176,11 +178,11 @@ const Blurb: Component<Props> = (props) => {
           in the changelog menu.
         </p>
 
-        <div class="flex justify-center mt-6 sm:mt-12">
+        <div class="flex justify-center mt-6 sm:mt-9">
           <HighFiveButton key="highfive" />
         </div>
       </div>
-      <p class="italic bottom-0 text-gray-400 text-[0.5rem] sm:text-xs text-center p-1">
+      <p class="italic bottom-0 text-muted font-semibold text-[0.6rem] sm:text-xs text-center px-2 pb-2">
         This website has a few hidden secrets, try clicking my name
       </p>
     </div>
@@ -188,14 +190,14 @@ const Blurb: Component<Props> = (props) => {
 
   const SecretsBlurb = () => (
     <div class="p-5p">
-      <p class="text-2xl sm:text-3xl font-normal sm:font-light leading-normal text-center sm:text-left">
+      <p class="font-display text-[1.65rem] sm:text-[2.1rem] font-medium leading-tight tracking-wide text-center sm:text-left">
         {isRainbowName() ? (
           <RainbowText text="Secrets" />
         ) : (
-          <span class={`text-teal-800 inline-block font-medium`}>Secrets</span>
+          <span class={`text-turquoise inline-block font-bold`}>Secrets</span>
         )}
       </p>
-      <div class="border-t-2 border-black w-full mt-2 mb-3 sm:mt-5 sm:mb-6"></div>
+      <div class="h-[3px] rounded-full bg-ink w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
       <p class="mb-4">
         Nice job finding this! I've filled my website with a <em>lot</em> of secrets. Can you uncover them all?
       </p>
@@ -245,10 +247,10 @@ const Blurb: Component<Props> = (props) => {
     >
       <div
         data-testid="blurb"
-        class="blurb-container w-full flex flex-col animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-7 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
+        class="blurb-container w-full flex flex-col overflow-hidden rounded-2xl chunky shadow-slab animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
         <div
           ref={(el) => (scrollableContainerRef = el!)}
-          class="text-black text-sm sm:text-base bg-white bg-opacity-70 z-10 rounded-t-md sm:rounded-t-lg shadow-2xl flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
+          class="paper text-ink text-sm sm:text-base leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
         >
           <Switch fallback={<DefaultBlurb />}>
             <Match when={blurbType() === "default"}>
@@ -259,7 +261,7 @@ const Blurb: Component<Props> = (props) => {
             </Match>
           </Switch>
         </div>
-        <div class="w-full bg-teal-800 bg-opacity-90 p-3 sm:p-5 flex justify-center space-x-7p rounded-b-md sm:rounded-b-lg">
+        <div class="w-full bg-turquoise border-t-[3px] border-ink p-3 sm:p-4 flex justify-center space-x-7p">
           <BlurbButton href="https://www.linkedin.com/in/addisongoolsbee" text="LinkedIn" icon={<FaBrandsLinkedin />} />
           <BlurbButton href="https://github.com/addisongoolsbee" text="GitHub" icon={<FaBrandsGithub />} />
           <BlurbButton href="mailto:addisongoolsbee@gmail.com" text="Email" icon={<FiMail />} />

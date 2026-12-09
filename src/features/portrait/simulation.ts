@@ -1,4 +1,5 @@
 import type { FacetSet } from "./sampler";
+import { rgb } from "../../palette";
 
 export interface Rect {
   x: number;
@@ -25,14 +26,7 @@ export const FADE = 5;
 export const REST = 6;
 export const FALL = 7;
 
-const PALETTE = [
-  [0xff, 0xcf, 0x3f],
-  [0x7f, 0xe2, 0x83],
-  [0xff, 0xf5, 0xdc],
-  [0x11, 0x5e, 0x59],
-  [0xff, 0x4d, 0x6d],
-  [0x6f, 0xe9, 0xff],
-].map((c) => c.map((v) => v / 255));
+const PALETTE = (["gold", "go", "paper", "turquoise", "berry", "crystal", "portal"] as const).map(rgb);
 
 const BIN = 8;
 const PILE_MAX = 26;
@@ -191,7 +185,9 @@ export class PortraitSim {
       return true;
     }
     for (let i = this.looseStart; i < this.capacity; i++) {
-      if (this.mode[i] === REST && this.ledgeOf[i] === 1) this.knock(i, (this.rand() - 0.5) * 60, -40 * this.rand());
+      if (this.mode[i] !== REST || this.ledgeOf[i] !== 1) continue;
+      if (this.calm) this.settle(i, 0);
+      else this.knock(i, (this.rand() - 0.5) * 60, -40 * this.rand());
     }
     this.piles[1] = l ? new Float32Array(Math.ceil((l.x1 - l.x0) / BIN) + 1) : new Float32Array(0);
     return true;
@@ -465,17 +461,11 @@ export class PortraitSim {
         pts[6] = pts[4];
         pts[7] = pts[5];
       }
-      let col: number[];
-      if (r() < 0.5 && f.count > 0) {
-        const j = Math.floor(r() * f.count);
-        col = [f.color[j * 3], f.color[j * 3 + 1], f.color[j * 3 + 2]];
-      } else {
-        col = PALETTE[Math.floor(r() * PALETTE.length)];
-      }
+      const col = PALETTE[Math.floor(r() * PALETTE.length)];
       this.writeStatic(i, pts, 0, col[0], col[1], col[2]);
       this.size[i] = sz;
       this.scale[i] = 1;
-      const onBlurb = blurb !== null && r() < 0.3;
+      const onBlurb = r() < 0.35 && blurb !== null;
       const tx = onBlurb ? blurb.x0 + r() * (blurb.x1 - blurb.x0) : r() * this.viewW;
       if (instant) {
         this.x[i] = tx;

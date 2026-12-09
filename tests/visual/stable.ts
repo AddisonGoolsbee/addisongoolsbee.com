@@ -25,12 +25,12 @@ export async function freezeTime(page: Page) {
   await page.clock.pauseAt(START + 1);
 }
 
-export async function settle(page: Page, ready: () => Promise<void>) {
+export async function settle(page: Page, ready: () => Promise<void>, keepCanvases = "") {
   await ready();
   await page.clock.runFor(5_000);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => Array.from(document.images).every((img) => img.complete && img.naturalWidth > 0));
-  await page.evaluate(async () => {
+  await page.evaluate(async (keep) => {
     await Promise.all(Array.from(document.images).map((img) => img.decode()));
     const finite = document
       .getAnimations()
@@ -41,8 +41,10 @@ export async function settle(page: Page, ready: () => Promise<void>) {
       animation.cancel();
     }
     // Particle loops in the frozen versions react to load-time resize events, so their canvases are hidden.
-    document.querySelectorAll("canvas").forEach((canvas) => (canvas.style.visibility = "hidden"));
-  });
+    document.querySelectorAll("canvas").forEach((canvas) => {
+      if (!keep || !canvas.matches(keep)) canvas.style.visibility = "hidden";
+    });
+  }, keepCanvases);
 }
 
 // Layers composited during the entrance animations keep tiles rastered mid-animation.

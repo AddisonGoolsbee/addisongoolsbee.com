@@ -4,6 +4,16 @@ import { createRenderer, type Renderer } from "./renderer";
 import type { FacetSet } from "./sampler";
 import { PortraitSim, type Ledge } from "./simulation";
 
+function seeded(seed: number) {
+  let state = seed | 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export type PortraitMode = "loading" | "particles" | "plain";
 
 export interface PortraitControllerOptions {
@@ -24,7 +34,11 @@ export interface PortraitController extends PortraitHandle {
 export function createPortraitController(o: PortraitControllerOptions): PortraitController {
   const { canvas, reducedMotion: calm } = o;
   const target = o.phone ? 2600 : 3600;
-  const sim = new PortraitSim({ portraitCap: target, looseCount: o.phone ? 140 : 340 });
+  const sim = new PortraitSim({
+    portraitCap: target,
+    looseCount: o.phone ? 60 : 150,
+    random: seeded(Math.random() * 2 ** 32),
+  });
   sim.calm = calm;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let mode: PortraitMode = "loading";
@@ -39,6 +53,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   let expected = "";
   let token = 0;
   let looseLaunched = false;
+  let hasLedge = false;
   let raf = 0;
   let last = 0;
   let trackUntil = 0;
@@ -96,7 +111,15 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       const r = blurb.getBoundingClientRect();
       if (r.width > 60 && r.height > 30) ledge = { y: r.top, x0: r.left + 8, x1: r.right - 8 };
     }
+    hasLedge = ledge !== null;
     return sim.setLedge(ledge) || changed;
+  };
+
+  const launchLoose = () => {
+    if (looseLaunched || !facets || mode !== "particles" || !hasLedge) return;
+    looseLaunched = true;
+    sim.launchLoose(facets, calm);
+    dirty = true;
   };
 
   const draw = () => {
@@ -109,7 +132,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       sim.staticDirty = false;
     }
     sim.writeDyn();
-    dirty = !renderer.draw(sim.dyn, sim.capacity);
+    dirty = !renderer.draw(sim.dyn, sim.capacity, sim.looseStart);
   };
 
   const checkQuality = (now: number) => {
@@ -141,6 +164,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     const elapsed = Math.min((now - last) / 1000, 0.25);
     last = now;
     if (now < trackUntil && measure()) dirty = true;
+    launchLoose();
     let active = 0;
     if (!calm) {
       const steps = Math.max(1, Math.ceil(elapsed * 60));
@@ -192,13 +216,10 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
           if (my !== token) return;
           measure();
           sim.assemble(f, { launch: !had, instant: calm });
-          if (!looseLaunched) {
-            looseLaunched = true;
-            sim.launchLoose(f, calm);
-          }
           if (!calm && !qualityStart) qualityStart = performance.now();
           markMoving();
           setMode("particles");
+          launchLoose();
           wake(0);
           return;
         }
@@ -274,6 +295,9 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       img.addEventListener("load", onImageLoad);
       ro.observe(img);
       onImageLoad();
+    },
+    nudge() {
+      wake(300);
     },
     fling(x, y) {
       if (calm || mode !== "particles") return;
