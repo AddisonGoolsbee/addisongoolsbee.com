@@ -81,5 +81,5 @@ export function pose(angle: number, metrics: Metrics): Pose {
 }
 
 export function skyTransform(angle: number, p: Pose, metrics: Metrics) {
-  return `perspective(${metrics.perspective}px) translateZ(${-p.push.toFixed(2)}px) rotateX(${p.tilt.toFixed(3)}deg) translateZ(${p.pivot.toFixed(2)}px) rotateY(${(-angle).toFixed(5)}rad) translateZ(${(-p.pivot).toFixed(2)}px)`;
+  return `perspective(${metrics.perspective}px) translateZ(${(-p.push).toFixed(2)}px) rotateX(${p.tilt.toFixed(3)}deg) translateZ(${p.pivot.toFixed(2)}px) rotateY(${(-angle).toFixed(5)}rad) translateZ(${(-p.pivot).toFixed(2)}px)`;
 }

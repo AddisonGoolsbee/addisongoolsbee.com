@@ -31,7 +31,7 @@ type Props = {
   onClose: () => void;
 };
 
-const ROOT_CLASSES = ["bs-turning", "bs-house", "bs-stars-off", "bs-dust-off", "bs-freeze"];
+const ROOT_CLASSES = ["bs-turning", "bs-behind", "bs-house", "bs-stars-off", "bs-dust-off", "bs-freeze"];
 const DRAG_SLOP = 6;
 
 const Stage: Component<Props> = (props) => {
@@ -79,6 +79,7 @@ const Stage: Component<Props> = (props) => {
       sky.style.setProperty("--bs-s", separation.toFixed(4));
     }
     sky.style.transform = skyTransform(turn.angle, p, m);
+    sky.classList.toggle("bs-behind", Math.cos(turn.angle) < 0);
     rig?.style.setProperty("--bs-open", p.open.toFixed(4));
   };
 
@@ -303,8 +304,8 @@ const Stage: Component<Props> = (props) => {
           />
         </div>
       </Portal>
-      <Portal mount={document.body} ref={(el) => el.classList.add(OWN, "bs-house-portal")}>
-        <div class="bs-house" classList={{ "bs-house-lit": breakers().house }} />
+      <Portal mount={document.body} ref={(el) => el.classList.add(OWN, "bs-hall-portal")}>
+        <div class="bs-hall" classList={{ "bs-hall-lit": breakers().house }} />
         <div ref={blackout} class="bs-blackout" />
       </Portal>
     </>

@@ -63,7 +63,7 @@ const BackstageCorner: Component = () => {
         aria-label="Turn the page around"
         aria-hidden={!available()}
         tabIndex={available() ? 0 : -1}
-        class="bs-own bs-corner fixed right-0 bottom-0 z-[1900] w-16 h-16 cursor-grab outline-offset-[-6px] [-webkit-tap-highlight-color:transparent]"
+        class="bs-own bs-corner fixed right-0 bottom-0 z-[1900] w-16 h-16 rounded-tl-[28px] cursor-grab outline-offset-[-4px] [-webkit-tap-highlight-color:transparent]"
         style={{ "touch-action": "none", "pointer-events": available() ? "auto" : "none" }}
         onPointerEnter={(e) => {
           prefetch();

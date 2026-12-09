@@ -1,7 +1,6 @@
 .bs-turning {
   overflow: visible !important;
   transform-style: preserve-3d;
-  backface-visibility: hidden;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -14,6 +13,9 @@
   backface-visibility: hidden;
 }
 
+.sky.bs-turning.bs-behind {
+  background: none !important;
+}
 .sky.bs-house {
   background: radial-gradient(70% 55% at 50% 18%, #8a7f6c, #463f35 70%), #2c2721 !important;
 }
@@ -91,10 +93,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.bs-house-portal {
+.bs-hall-portal {
   display: contents;
 }
-.bs-house {
+.bs-hall {
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -102,7 +104,7 @@
   background: radial-gradient(55% 45% at 50% 30%, #1e160e, #080605 70%), #050403;
   transition: background-color 0.6s;
 }
-.bs-house::after {
+.bs-hall::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -110,7 +112,7 @@
   opacity: 0;
   transition: opacity 0.6s;
 }
-.bs-house-lit::after {
+.bs-hall-lit::after {
   opacity: 1;
 }
 .bs-blackout {
@@ -1007,14 +1009,14 @@
 
 .bs-back-corner {
   position: absolute;
-  left: 0;
+  left: 26px;
   bottom: 0;
   padding: 0;
   border: 0;
   background: none;
   cursor: grab;
   touch-action: none;
-  transform: translateZ(45px);
+  transform: translateZ(4px);
 }
 .bs-back-curl {
   position: absolute;
