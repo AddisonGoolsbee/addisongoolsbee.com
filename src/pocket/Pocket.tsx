@@ -118,16 +118,18 @@ export default function Pocket() {
                   aria-label="Put it back in your pocket"
                   onClick={() => pocket.hold(null)}
                 >
-                  <Show when={thumbs()[id()]} fallback={<span class="pk-held-dot" />}>
-                    {(src) => <img src={src()} alt="" width="40" height="40" />}
-                  </Show>
+                  <span class="pk-held-in">
+                    <Show when={thumbs()[id()]} fallback={<span class="pk-held-dot" />}>
+                      {(src) => <img src={src()} alt="" width="40" height="40" />}
+                    </Show>
+                  </span>
                 </button>
               )}
             </Show>
-            <Show when={bubble()}>
+            <Show when={!opened() && bubble()} keyed>
               {(b) => (
                 <p class="pk-bubble" data-testid="pocket-bubble" role="status">
-                  {b().text}
+                  {b.text}
                 </p>
               )}
             </Show>
