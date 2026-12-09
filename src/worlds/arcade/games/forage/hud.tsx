@@ -336,7 +336,7 @@ function Over(props: { ui: UiState; act: Actions }) {
             </Show>
           </button>
           <button class="fg-soft" data-testid="forage-exit" onClick={() => props.act.exit()}>
-            Leave the arcade
+            Back to arcade
           </button>
         </div>
       </section>
