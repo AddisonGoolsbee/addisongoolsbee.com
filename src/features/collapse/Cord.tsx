@@ -1,0 +1,328 @@
+import { createEffect, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { blurbType, changelogVisible, partyModeActive } from "../../utils/state";
+import { placeCord, type Box } from "./layout";
+import { Rope } from "./rope";
+import type { Collapse, Gravity } from "./types";
+
+type Phase = "idle" | "loading" | "falling" | "down" | "rising";
+
+const GOLD = ["#ffe58f", "#ffcf3f", "#f0b81d", "#b98a00"];
+const TEAL = ["#a7f3e4", "#5fd3c1", "#2a9d8f", "#115e59"];
+
+const toBox = (el: Element | null): Box | null => {
+  const r = el?.getBoundingClientRect();
+  return r && r.width > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+};
+
+function spot() {
+  const card = toBox(document.querySelector('[data-testid="blurb"]'));
+  const logo = toBox(document.querySelector('img[alt="logo"]'));
+  const nav = toBox(document.querySelector(".navbarButton"));
+  return card && logo && nav ? placeCord(logo, nav, card) : null;
+}
+
+const smooth = (r: Rope) => {
+  let d = `M${r.x[0].toFixed(1)} ${r.y[0].toFixed(1)}`;
+  for (let i = 1; i < r.n; i++) {
+    const mx = (r.x[i] + r.x[i + 1]) / 2;
+    const my = (r.y[i] + r.y[i + 1]) / 2;
+    d += `Q${r.x[i].toFixed(1)} ${r.y[i].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  return d + `L${r.x[r.n].toFixed(1)} ${r.y[r.n].toFixed(1)}`;
+};
+
+interface Strand {
+  rope: Rope;
+  path: SVGPathElement;
+  twist: SVGPathElement;
+  hit: SVGPathElement;
+  cap: SVGCircleElement;
+  bead: SVGGElement;
+  glow: SVGCircleElement;
+  button: HTMLButtonElement;
+  pop: number;
+}
+
+const Bead = (props: { shades: string[]; ref: (g: SVGGElement) => void; glow: (c: SVGCircleElement) => void }) => (
+  <g ref={props.ref}>
+    <circle ref={props.glow} cx="0" cy="14" r="17" fill={props.shades[1]} opacity="0" />
+    <circle cx="0" cy="1.5" r="2.6" fill="#e8edff" />
+    <polygon points="0,3.5 -8,12 0,13.5" fill={props.shades[0]} />
+    <polygon points="0,3.5 8,12 0,13.5" fill={props.shades[1]} />
+    <polygon points="-8,12 0,27 0,13.5" fill={props.shades[2]} />
+    <polygon points="8,12 0,27 0,13.5" fill={props.shades[3]} />
+    <polygon points="-1.2,6 -5.2,11 -1.2,12" fill="#fff" opacity="0.6" />
+  </g>
+);
+
+const Cord: Component = () => {
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const phone = window.innerWidth < 640;
+  const [phase, setPhase] = createSignal<Phase>("idle");
+  const [gravity, setGravity] = createSignal<Gravity>("down");
+  const [placed, setPlaced] = createSignal(false);
+  const available = () => !partyModeActive() && !changelogVisible() && blurbType() === "default";
+  const loose = () => phase() === "falling" || phase() === "down";
+
+  const main = {} as Strand;
+  const float = {} as Strand;
+  let collapse: Collapse | null = null;
+  let disposed = false;
+  let drag: { strand: Strand; id: number } | null = null;
+  let auto: { strand: Strand; t: number; x: number; y: number } | null = null;
+  let pointer = { x: 0, y: 0, t: 0 };
+
+  const begin = async () => {
+    setPhase("loading");
+    const mod = await (calm ? import("./calm") : import("./physics"));
+    if (disposed || phase() !== "loading") return;
+    if (!available()) {
+      setPhase("idle");
+      return;
+    }
+    collapse = mod.createCollapse({ onGravity: setGravity });
+    setPhase("falling");
+    const c = collapse;
+    await c.fall();
+    if (collapse === c && phase() === "falling") setPhase("down");
+  };
+
+  const rebuild = async () => {
+    const c = collapse;
+    if (!c) return;
+    setPhase("rising");
+    await c.rise();
+    if (collapse !== c) return;
+    collapse = null;
+    setGravity("down");
+    setPhase("idle");
+  };
+
+  const tugMain = () => {
+    if (phase() === "idle" && available()) void begin();
+    else if (loose()) void rebuild();
+  };
+
+  const tugFloat = () => {
+    if (phase() === "down" || phase() === "falling") collapse?.float?.();
+  };
+
+  createEffect(() => {
+    if (!available() && loose()) void rebuild();
+  });
+
+  const startDrag = (strand: Strand, e: PointerEvent, handle: boolean) => {
+    e.preventDefault();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    const index = handle ? strand.rope.n : strand.rope.nearest(e.clientX, e.clientY).index;
+    strand.rope.grab(index, e.clientX, e.clientY);
+    drag = { strand, id: e.pointerId };
+    auto = null;
+  };
+
+  const moveDrag = (e: PointerEvent) => {
+    if (drag?.id === e.pointerId) drag.strand.rope.moveHold(e.clientX, e.clientY);
+  };
+
+  const endDrag = (e: PointerEvent) => {
+    if (drag?.id !== e.pointerId) return;
+    drag.strand.rope.release();
+    drag = null;
+    collapse?.tilt?.();
+  };
+
+  const keyPull = (strand: Strand, e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    const tip = strand.rope.tip();
+    strand.rope.grab(strand.rope.n, tip.x, tip.y);
+    auto = { strand, t: 0, x: tip.x, y: tip.y };
+  };
+
+  const onBrush = (e: PointerEvent) => {
+    const dt = Math.max((e.timeStamp - pointer.t) / 1000, 1 / 240);
+    const vx = (e.clientX - pointer.x) / dt;
+    const vy = (e.clientY - pointer.y) / dt;
+    const fresh = e.timeStamp - pointer.t < 120;
+    pointer = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (!fresh || !placed()) return;
+    for (const [s] of strands) if (drag?.strand !== s) s.rope.brush(e.clientX, e.clientY, vx, vy);
+  };
+
+  const render = (s: Strand, dt: number) => {
+    const r = s.rope;
+    const d = smooth(r);
+    s.path.setAttribute("d", d);
+    s.twist.setAttribute("d", d);
+    s.hit.setAttribute("d", d);
+    const tip = r.tip();
+    s.pop = Math.max(0, s.pop - dt * 3.5);
+    const tension = Math.min(1, r.tension);
+    const scale = 1 + tension * 0.18 + Math.sin(s.pop * Math.PI) * 0.45;
+    s.bead.setAttribute("transform", `translate(${tip.x.toFixed(1)} ${tip.y.toFixed(1)}) rotate(${((tip.angle * 180) / Math.PI).toFixed(1)}) scale(${scale.toFixed(3)})`);
+    s.glow.setAttribute("opacity", (tension * 0.45 + s.pop * 0.5).toFixed(2));
+    const bx = tip.x - Math.sin(tip.angle) * 14;
+    const by = tip.y + Math.cos(tip.angle) * 14;
+    s.button.style.transform = `translate(${bx - 22}px, ${by - 22}px)`;
+    s.cap.setAttribute("cx", r.x[0].toFixed(1));
+    s.cap.setAttribute("cy", r.y[0].toFixed(1));
+  };
+
+  let raf = 0;
+  let last = 0;
+  let sinceMeasure = Infinity;
+  let shownAt = 0;
+  let target = { x: 0, length: 0 };
+
+  const tick = (now: number) => {
+    raf = requestAnimationFrame(tick);
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    sinceMeasure += dt;
+    if (sinceMeasure > 0.4) {
+      sinceMeasure = 0;
+      const at = spot();
+      if (at && !placed()) {
+        main.rope.moveAnchor(at.x);
+        float.rope.moveAnchor(at.x - 34);
+        shownAt = now + 900;
+        setPlaced(true);
+      }
+      if (at) target = at;
+    }
+    if (placed()) {
+      const k = 1 - Math.exp(-dt * 6);
+      main.rope.anchorX += (target.x - main.rope.anchorX) * k;
+      main.rope.length += (target.length - main.rope.length) * k;
+      float.rope.anchorX = main.rope.anchorX - 34;
+      float.rope.length = Math.max(26, main.rope.length * 0.55);
+    }
+
+    const hidden = (r: Rope) => r.length + 60;
+    main.rope.liftTarget = placed() && now > shownAt && (available() || phase() !== "idle") ? 0 : hidden(main.rope);
+    float.rope.liftTarget = !calm && (phase() === "falling" || phase() === "down") ? 0 : hidden(float.rope);
+
+    if (auto) {
+      auto.t += dt;
+      const k = Math.min(1, auto.t / 0.28);
+      auto.strand.rope.moveHold(auto.x, auto.y + (1 - (1 - k) ** 3) * auto.strand.rope.maxSlack * 1.7);
+      if (k >= 1) {
+        auto.strand.rope.release();
+        auto = null;
+      }
+    }
+
+    for (const [s, onTug] of strands) {
+      if (s.rope.step(dt)) {
+        s.pop = 1;
+        navigator.vibrate?.(12);
+        onTug();
+      }
+      render(s, dt);
+    }
+  };
+
+  const onVisibility = () => {
+    cancelAnimationFrame(raf);
+    if (document.hidden) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  };
+
+  const onPrint = () => {
+    collapse?.destroy();
+    collapse = null;
+    setGravity("down");
+    setPhase("idle");
+  };
+
+  const strands: [Strand, () => void][] = calm ? [[main, tugMain]] : [[main, tugMain], [float, tugFloat]];
+
+  onMount(() => {
+    const cfg = (length: number, threshold: number, maxSlack: number, segments: number) =>
+      ({ length, threshold, maxSlack, segments, breeze: calm ? 0 : 1 }) as const;
+    main.rope = new Rope(cfg(60, phone ? 36 : 44, phone ? 76 : 96, 12), -200);
+    float.rope = new Rope(cfg(34, 28, 62, 7), -200);
+    for (const s of [main, float]) {
+      s.rope.lift = s.rope.liftTarget = s.rope.length + 60;
+      s.pop = 0;
+    }
+    addEventListener("pointermove", onBrush, { passive: true });
+    addEventListener("beforeprint", onPrint);
+    document.addEventListener("visibilitychange", onVisibility);
+    onVisibility();
+  });
+
+  onCleanup(() => {
+    disposed = true;
+    cancelAnimationFrame(raf);
+    removeEventListener("pointermove", onBrush);
+    removeEventListener("beforeprint", onPrint);
+    document.removeEventListener("visibilitychange", onVisibility);
+    collapse?.destroy();
+    collapse = null;
+  });
+
+  const strand = (s: Strand, shades: string[], label: () => string, testId: string, onTug: () => void) => (
+    <>
+      <svg class="absolute left-0 top-0 overflow-visible pointer-events-none" width="1" height="1" aria-hidden="true">
+        <circle ref={(el) => (s.cap = el)} r="4.5" fill={shades[1]} stroke={shades[3]} stroke-width="1.2" />
+        <path ref={(el) => (s.path = el)} fill="none" stroke="#e8edff" stroke-opacity="0.85" stroke-width="1.8" stroke-linecap="round" />
+        <path
+          ref={(el) => (s.twist = el)}
+          fill="none"
+          stroke="#05070f"
+          stroke-opacity="0.35"
+          stroke-width="1.8"
+          stroke-dasharray="1.4 2.6"
+        />
+        <path
+          ref={(el) => (s.hit = el)}
+          fill="none"
+          stroke="transparent"
+          stroke-width="22"
+          class="pointer-events-auto touch-none cursor-grab"
+          onPointerDown={(e) => startDrag(s, e, false)}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        />
+        <Bead shades={shades} ref={(g) => (s.bead = g)} glow={(c) => (s.glow = c)} />
+      </svg>
+      <button
+        ref={(el) => (s.button = el)}
+        data-testid={testId}
+        aria-label={label()}
+        class="group absolute left-0 top-0 w-11 h-11 rounded-full pointer-events-auto touch-none cursor-grab outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        onPointerDown={(e) => startDrag(s, e, true)}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onKeyDown={(e) => keyPull(s, e)}
+        onClick={(e) => e.detail === 0 && onTug()}
+      >
+        <span
+          class="absolute left-11 top-2.5 whitespace-nowrap px-2.5 pt-[2px] pb-[3px] rounded-full font-display font-medium text-xs text-ink bg-gold opacity-0 transition-opacity duration-150 pointer-events-none [@media(hover:hover)]:group-hover:opacity-100 group-focus-visible:opacity-100"
+        >
+          {label()}
+        </span>
+      </button>
+    </>
+  );
+
+  return (
+    <div
+      data-collapse="cord"
+      data-state={phase()}
+      data-available={String(available())}
+      data-gravity={gravity()}
+      class="fixed left-0 top-0 z-[2600] pointer-events-none select-none"
+    >
+      {strand(main, GOLD, () => (loose() ? "pull to rebuild" : "pull me"), "collapse-cord", tugMain)}
+      {!calm && strand(float, TEAL, () => (gravity() === "zero" ? "gravity on" : "zero gravity"), "collapse-float", tugFloat)}
+    </div>
+  );
+};
+
+export default Cord;

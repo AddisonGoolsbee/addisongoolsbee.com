@@ -343,3 +343,9 @@ img[data-portrait="particles"] {
     box-shadow: none;
   }
 }
+
+@media print {
+  [data-collapse] {
+    display: none;
+  }
+}

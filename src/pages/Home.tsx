@@ -10,6 +10,7 @@ import RecursiveImageStack from "../components/RecursiveImageStack";
 import SecretTypingOverlay from "../components/SecretTypingOverlay";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
+import Cord from "../features/collapse/Cord";
 
 import {
   profileSrc,
@@ -134,6 +135,7 @@ const Home: Component = () => {
         <Blurb imgTop={topPoint()} />
       </Show>
       <Changelog handleRecursion={handleRecursion} />
+      <Cord />
     </div>
   );
 };
