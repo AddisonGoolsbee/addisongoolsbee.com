@@ -430,7 +430,7 @@ export function createWorld(opts: WorldOptions): World {
 
   const lead = () => {
     if (width >= height) return 0.06;
-    return -0.22 * 2 * Math.atan(Math.tan(scene.vfov() / 2) * (width / height));
+    return -0.11 * 2 * Math.atan(Math.tan(scene.vfov() / 2) * (width / height));
   };
 
   const holdAnchor = () => {
@@ -555,7 +555,12 @@ export function createWorld(opts: WorldOptions): World {
         const scale = Math.min(1.15, Math.max(0.8, 70 / depth));
         const w = state.w * scale + 6;
         const h = state.h * scale + 4;
+        let sx = lx;
         const box: Box = [lx - w / 2, ly - h, lx + w / 2, ly];
+        const nudge = Math.max(4 - box[0], 0) + Math.min(width - 4 - box[2], 0);
+        box[0] += nudge;
+        box[2] += nudge;
+        sx += nudge;
         const under = fixed.find(overlaps(box));
         if (under && under[1] < height / 3) {
           const dy = under[3] - box[1];
@@ -564,11 +569,11 @@ export function createWorld(opts: WorldOptions): World {
           ly += dy;
         }
         const hits = overlaps(box);
-        shown = !fixed.some(hits) && !boxes.some(hits) && (i === selected || i === hovered || !yearBoxes.some(hits));
+        shown = lx > 0 && lx < width && !fixed.some(hits) && !boxes.some(hits) && (i === selected || i === hovered || !yearBoxes.some(hits));
         if (shown) {
           boxes.push(box);
           labelHits.push({ repo: i, box: [box[0] + 3, box[1] + 2, box[2] - 3, box[3] - 2] });
-          el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
+          el.style.transform = `translate3d(${sx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
           const cx = Math.round(view.x);
           const cy = Math.round(view.y);
           if (cx !== state.x || cy !== state.y) {
