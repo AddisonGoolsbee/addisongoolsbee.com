@@ -1,0 +1,204 @@
+import * as THREE from "three";
+import { createBody, type Body } from "./body";
+import { HATCH, HENGE, PAD, RADIUS, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
+import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
+import { buildGround } from "./scene/ground";
+import { buildSky } from "./scene/sky";
+import { buildFlag, buildHatch, buildMoonlet, buildPad, jugGeometry, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
+import { createDust, createPrints } from "./scene/effects";
+import { faceted, jitter, mix, shade, toon } from "./scene/look";
+
+export interface Boulder {
+  center: V3;
+  radius: number;
+}
+
+export interface Tower {
+  base: V3;
+  up: V3;
+  radius: number;
+  top: number;
+  note: number;
+  group: THREE.Group;
+  wobble: number;
+  wobbleVel: number;
+  axis: THREE.Vector3;
+  glow: THREE.ShaderMaterial & { uniforms: { uGlow: { value: number } } };
+}
+
+const rockTone = mix("moon", "paper-dim", 0.45);
+
+function scatter(random: () => number, around: V3, minArc: number, maxArc: number) {
+  const heading = rotateAround(anyPerpendicular(around), normalize(around), random() * Math.PI * 2);
+  return surfacePoint(around, heading, (minArc + random() * (maxArc - minArc)) / RADIUS);
+}
+
+const clearOfSites = (dir: V3, margin: number) =>
+  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin;
+
+export function buildWorld(reducedMotion: boolean) {
+  const scene = new THREE.Scene();
+  const random = mulberry32(0xa11);
+
+  const ground = buildGround();
+  scene.add(ground);
+  const sky = buildSky(reducedMotion);
+  scene.add(sky.far, sky.card);
+
+  const hatch = buildHatch();
+  scene.add(hatch.group);
+
+  const pad = buildPad();
+  plant(pad.group, PAD, headingTowards(PAD, SPAWN));
+  scene.add(pad.group);
+
+  const flag = buildFlag();
+  scene.add(flag.planted.group);
+
+  const moonlet = buildMoonlet();
+  scene.add(moonlet);
+
+  const rocks: { body: Body; mesh: THREE.Mesh }[] = [];
+  const rockSpots: V3[] = [
+    surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, -0.35), 4 / RADIUS),
+    surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.5), 5.5 / RADIUS),
+    surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.05), 8 / RADIUS),
+    surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 1.6), 3.5 / RADIUS),
+    surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, -2.4), 6 / RADIUS),
+  ];
+  while (rockSpots.length < 22) {
+    const dir = rockSpots.length < 12 ? scatter(random, SPAWN, 6, 26) : scatter(random, [random() - 0.5, random() - 0.5, random() - 0.5], 0, 1);
+    if (clearOfSites(dir, 0.5)) rockSpots.push(dir);
+  }
+  rockSpots.forEach((dir, i) => {
+    const radius = 0.22 + random() * 0.26;
+    const geometry = rockGeometry(1000 + i, radius, i % 3 === 0 ? 1 : 0, rockTone, 0.4);
+    const mesh = withHull(new THREE.Mesh(geometry, toon({ vertexColors: true })), 0.12);
+    const pos = scale(normalize(dir), surfaceRadius(normalize(dir)) + radius * 0.8);
+    const body = createBody(pos, radius * 0.85, [random() - 0.5, random() - 0.5, random() - 0.5, 1].map((v, _, a) => v / Math.hypot(...a)) as Body["rot"]);
+    rocks.push({ body, mesh });
+    scene.add(mesh);
+  });
+
+  const boulders: Boulder[] = [];
+  const boulderSpots: [V3, number][] = [
+    [surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, -0.75), 11 / RADIUS), 1.6],
+    [surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.9), 13 / RADIUS), 2.1],
+    [surfacePoint(DIP, anyPerpendicular(DIP), 3.2 / RADIUS), 1.3],
+  ];
+  while (boulderSpots.length < 13) {
+    const dir = scatter(random, [random() - 0.5, random() - 0.5, random() - 0.5], 0, 1);
+    if (clearOfSites(dir, 2) && angleBetween(dir, SPAWN) * RADIUS > 7) boulderSpots.push([dir, 1 + random() * 1.3]);
+  }
+  boulderSpots.forEach(([d, radius], i) => {
+    const dir = normalize(d);
+    const center = scale(dir, surfaceRadius(dir) + radius * 0.3);
+    const mesh = withHull(new THREE.Mesh(rockGeometry(2000 + i, radius, 1, shade(rockTone, 1.02), 0.22), toon({ vertexColors: true })), 0.05);
+    mesh.position.set(...center);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir));
+    mesh.rotateY(random() * 6);
+    scene.add(mesh);
+    boulders.push({ center, radius: radius * 0.92 });
+  });
+
+  const jug = faceted(jugGeometry(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
+  const towers: Tower[] = [];
+  const heights = [1, 2, 3, 2, 1, 3, 2];
+  const hengeUp = normalize(HENGE);
+  const hengeFwd = anyPerpendicular(hengeUp);
+  heights.forEach((count, i) => {
+    const a = (i / heights.length) * Math.PI * 2;
+    const dir = surfacePoint(HENGE, rotateAround(hengeFwd, hengeUp, a), 4.4 / RADIUS);
+    const group = new THREE.Group();
+    plant(group, dir, headingTowards(dir, HENGE), -0.05);
+    const material = toon({ vertexColors: true, glow: 0.25, opacity: 0.82 }) as Tower["glow"];
+    for (let k = 0; k < count; k++) {
+      const m = new THREE.Mesh(jug, material);
+      m.position.y = k * 1.04;
+      m.rotation.y = k * 0.7 + i;
+      group.add(m);
+    }
+    scene.add(group);
+    const up = normalize(dir);
+    towers.push({
+      base: scale(up, surfaceRadius(up)),
+      up,
+      radius: 0.46,
+      top: surfaceRadius(up) + count * 1.04,
+      note: i,
+      group,
+      wobble: 0,
+      wobbleVel: 0,
+      axis: new THREE.Vector3(1, 0, 0),
+      glow: material,
+    });
+  });
+
+  const plaque = plaqueTexture();
+  const sign = new THREE.Group();
+  plant(sign, HENGE, scale(SPAWN_HEADING, -1));
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 6), toon({ color: "dusk" }));
+  post.position.y = 0.45;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ map: plaque.texture, side: THREE.DoubleSide, glow: 0.35 }));
+  board.position.y = 1.05;
+  board.rotation.x = -0.35;
+  sign.add(post, board);
+  scene.add(sign);
+
+  const dust = createDust(reducedMotion ? 160 : 420);
+  scene.add(dust.points);
+  const prints = createPrints(700, 0.8);
+  const trail = createPrints(90, 0.86);
+  scene.add(prints.mesh, trail.mesh);
+  layTrail(trail.add);
+
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 2400);
+  scene.add(camera);
+  flag.held.group.scale.setScalar(0.22);
+  camera.add(flag.held.group);
+
+  return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, prints, plaque, ground };
+}
+
+function layTrail(add: (pos: V3, fwd: V3) => void) {
+  const start = surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.3), 3 / RADIUS);
+  const end = surfacePoint(HATCH, headingTowards(HATCH, SPAWN), 2.4 / RADIUS);
+  const total = angleBetween(start, end) * RADIUS;
+  const steps = Math.floor(total / 0.85);
+  let prev = start;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const base = normalize(addScaled(scale(start, 1 - t), end, t));
+    const heading = headingTowards(base, end);
+    const side = rotateAround(heading, base, Math.PI / 2);
+    const sway = Math.sin(t * Math.PI * 3) * 1.4 * Math.sin(t * Math.PI);
+    const foot = i % 2 === 0 ? 0.16 : -0.16;
+    const at = surfacePoint(base, side, (sway + foot) / RADIUS);
+    const fwd = i === 0 ? heading : headingTowards(prev, at);
+    add(scale(at, RADIUS), fwd);
+    prev = at;
+  }
+}
+
+export type World = ReturnType<typeof buildWorld>;
+
+export function disposeScene(scene: THREE.Scene) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry) geometries.add(m.geometry);
+    const mat = m.material;
+    if (mat) (Array.isArray(mat) ? mat : [mat]).forEach((x) => materials.add(x));
+    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+  });
+  const textures = new Set<THREE.Texture>();
+  materials.forEach((mat) => {
+    for (const value of Object.values(mat)) if (value instanceof THREE.Texture) textures.add(value);
+    const uniforms = (mat as THREE.ShaderMaterial).uniforms;
+    if (uniforms) for (const u of Object.values(uniforms)) if (u.value instanceof THREE.Texture) textures.add(u.value);
+    mat.dispose();
+  });
+  geometries.forEach((g) => g.dispose());
+  textures.forEach((t) => t.dispose());
+}
