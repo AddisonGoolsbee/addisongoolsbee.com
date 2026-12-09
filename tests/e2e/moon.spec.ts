@@ -231,7 +231,7 @@ test.describe("the moon", () => {
     expect(Math.hypot(...after.map((n, i) => n - before[i]))).toBeLessThan(1.5);
   });
 
-  test("climbing in reaches the vault, and its ladder brings you back to the hatch", async ({ page }) => {
+  test("climbing in reaches the vault, Back returns to the open hatch, and the ladder brings you up beside it", async ({ page }) => {
     await page.goto("/");
     await page.evaluate(() => sessionStorage.setItem("vault:solved", "1"));
     await openMoon(page, "/moon?from=vault");
@@ -249,6 +249,13 @@ test.describe("the moon", () => {
     await page.keyboard.up("KeyW");
     const vault = page.getByTestId("vault");
     await expect(vault).toBeVisible();
+    await page.goBack();
+    await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(world(page)).toHaveAttribute("data-mode", "play");
+    await expect(world(page)).toHaveAttribute("data-place", "hatch");
+    await expect(world(page)).toHaveAttribute("data-hatch", "open");
+    await page.goForward();
+    await expect(vault).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => page.evaluate(() => !!window.__vault), { timeout: 20_000 }).toBe(true);
     await expect(vault).toHaveAttribute("data-phase", "walk", { timeout: 30_000 });
     await page.evaluate(() => {
