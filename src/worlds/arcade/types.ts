@@ -3,6 +3,8 @@ export interface ArcadeMeta {
   title: string;
   tagline: string;
   controls: string;
+  touchControls?: string;
+  unit?: string;
   accent: string;
 }
 
