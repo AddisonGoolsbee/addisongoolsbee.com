@@ -1,0 +1,40 @@
+import { createSignal } from "solid-js";
+import { pocket, type UseContext } from ".";
+
+const [version, setVersion] = createSignal(0);
+pocket.on("change", () => setVersion((v) => v + 1));
+pocket.on("world", () => setVersion((v) => v + 1));
+
+export const snapshot = () => {
+  version();
+  return { items: pocket.items(), found: pocket.discovered(), held: pocket.held(), count: pocket.count(), world: pocket.world() };
+};
+
+let chain: Promise<typeof import("./chain")> | undefined;
+export const loadChain = () =>
+  (chain ??= import("./chain").then((m) => {
+    pocket.register(m.chain);
+    setVersion((v) => v + 1);
+    return m;
+  }));
+
+export const [opened, setOpened] = createSignal(false);
+export const [anchor, setAnchor] = createSignal<"bl" | "tr">("bl");
+export const [pouchEl, setPouchEl] = createSignal<HTMLElement>();
+export const [pulse, setPulse] = createSignal(0);
+export const [reveals, setReveals] = createSignal<string[]>([]);
+export const [effects, setEffects] = createSignal<UseContext[]>([]);
+export const [thumbs, setThumbs] = createSignal<Record<string, string>>({});
+export const [universe, setUniverse] = createSignal(false);
+export const [bubble, setBubble] = createSignal<{ id: number; text: string } | null>(null);
+
+let bubbleId = 0;
+let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
+export function say(text: string, ms = 4200) {
+  clearTimeout(bubbleTimer);
+  const id = ++bubbleId;
+  setBubble({ id, text });
+  bubbleTimer = setTimeout(() => setBubble((b) => (b?.id === id ? null : b)), ms);
+}
+
+export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;

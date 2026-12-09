@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { palette } from "../../palette";
 import type { Sound } from "./audio";
 import { Builder, canvasTexture, color, hash, litMaterial } from "./geo";
+import { CABINET } from "./layout";
 
-export const CABINET = { w: 1.2, h: 2.2, y0: 0.1, depth: 1.4, front: 0.75 };
 
 const COLS = 12;
 const ROWS = 22;
