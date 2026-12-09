@@ -28,6 +28,18 @@ function icon(u: Upcoming, size: number) {
   </svg>`;
 }
 
+export interface Card {
+  kicker: string;
+  placard: Placard;
+  year: number;
+  lines: ScoreLine[];
+  total: number;
+  note: string;
+  record: boolean;
+  animate: boolean;
+  actions: HTMLButtonElement[];
+}
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -35,6 +47,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   return e;
 };
 
+const action = "h-11 flex-1 min-w-0 whitespace-nowrap px-3 text-sm sm:text-base";
 const chip = "pointer-events-auto rounded-2xl bg-moonlit/90 shadow-float px-3 py-2 text-ink";
 const button =
   "pointer-events-auto rounded-full font-display font-semibold transition-transform duration-300 ease-spring active:scale-90 hover:scale-105 disabled:opacity-40 disabled:hover:scale-100";
@@ -43,13 +56,20 @@ export class Hud {
   readonly el = el("div", "absolute inset-0 pointer-events-none font-display select-none");
   readonly rotate = el("button", `${button} w-14 h-14 bg-moonlit text-ink shadow-float text-2xl grid place-items-center`, "↻");
   readonly exhibit = el("button", `${button} h-14 px-6 bg-gold text-ink shadow-float text-lg`, "Exhibit");
-  readonly again = el("button", `${button} h-11 px-5 bg-gold text-ink text-base`, "Another piece");
-  readonly leave = el("button", `${button} h-11 px-5 bg-ink/10 text-ink text-base`, "Leave gallery");
+  readonly again = el("button", `${button} ${action} bg-gold text-ink`, "Another piece");
+  readonly leave = el("button", `${button} ${action} bg-ink/10 text-ink`, "Leave gallery");
+  readonly close = el("button", `${button} ${action} bg-turquoise text-moonlit`, "Back to the plinth");
+  readonly artwork = el(
+    "button",
+    "pointer-events-auto absolute left-0 top-0 rounded-sm opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-4 focus-visible:outline-gold hover:bg-white/10",
+  );
   private readonly piece = el("div", "text-xs uppercase tracking-widest text-muted");
   private readonly queue = el("div", "flex items-end gap-1 mt-1");
   private readonly about = el("div", "text-sm text-ink/80 mt-1");
   private readonly height = el("div", "text-3xl font-semibold leading-none text-turquoise tabular-nums", "0.00 m");
   private readonly forecast = el("div", "text-xs text-muted mt-1");
+  private readonly overhang = el("div", "mt-1");
+  private readonly overhangValue = el("span", "text-lg font-semibold text-gold-deep tabular-nums");
   private readonly banner = el(
     "div",
     "absolute left-1/2 top-[22%] -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/85 text-starlight px-5 py-2 text-base sm:text-lg shadow-float transition-all duration-500 ease-spring opacity-0 scale-75",
@@ -58,9 +78,18 @@ export class Hud {
   private readonly slot = el("div", "absolute flex pointer-events-none");
   private readonly card = el(
     "div",
-    "w-[min(23rem,calc(100vw-2rem))] max-h-full overflow-auto paper rounded-3xl shadow-float p-6 text-ink font-sans transition-all duration-700 ease-spring",
+    "w-[min(23rem,calc(100vw-2rem))] max-h-full flex flex-col overflow-hidden paper rounded-3xl shadow-float text-ink font-sans transition-all duration-700 ease-spring",
   );
+  private readonly body = el("div", "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-4 sm:px-6 sm:pt-6");
+  private readonly more = el(
+    "div",
+    "pointer-events-none absolute inset-x-0 bottom-full flex h-12 items-end justify-center pb-1 bg-gradient-to-t from-moonlit via-moonlit/80 to-transparent transition-opacity duration-300",
+  );
+  private readonly sum = el("div", "flex items-center justify-between gap-3");
+  private readonly actions = el("div", "flex gap-2 mt-3");
+  private readonly footer = el("div", "relative shrink-0 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 border-t border-ink/15");
   private readonly playing: HTMLElement[] = [];
+  private readonly sizes = new ResizeObserver(() => this.fade());
   private lastQueue = "";
   private countUp = 0;
 
@@ -68,7 +97,8 @@ export class Hud {
     const topLeft = el("div", `${chip} absolute left-3 top-3 max-w-[60%]`);
     topLeft.append(this.piece, this.queue, this.about);
     const topRight = el("div", `${chip} absolute right-3 top-3 text-right`);
-    topRight.append(this.height, el("div", "text-xs text-muted", "tallest standing"), this.forecast);
+    this.overhang.append(this.overhangValue, el("span", "text-xs text-muted ml-1", "overhang"));
+    topRight.append(this.height, el("div", "text-xs text-muted", "tallest standing"), this.overhang, this.forecast);
     const bottom = el("div", "absolute inset-x-3 bottom-3 flex items-end justify-between gap-3");
     this.hint.textContent = touch
       ? "Drag to aim, lift to drop. ↻ turns the jug."
@@ -83,10 +113,17 @@ export class Hud {
     this.exhibit.dataset.testid = "jugs-exhibit";
     this.again.dataset.testid = "jugs-again";
     this.leave.dataset.testid = "jugs-leave";
+    this.close.dataset.testid = "jugs-close";
+    this.artwork.dataset.testid = "jugs-artwork";
     this.card.dataset.testid = "jugs-placard";
+    this.more.append(el("span", "rounded-full bg-ink/80 px-3 py-0.5 text-[0.7rem] font-display text-moonlit shadow-float", "more below ↓"));
+    this.footer.append(this.more, this.sum, this.actions);
+    this.card.append(this.body, this.footer);
+    this.body.addEventListener("scroll", () => this.fade(), { passive: true });
+    this.sizes.observe(this.body);
     this.hideCard();
     this.slot.append(this.card);
-    this.el.append(topLeft, topRight, this.banner, bottom, this.slot);
+    this.el.append(this.artwork, topLeft, topRight, this.banner, bottom, this.slot);
   }
 
   layout(wide: boolean) {
@@ -123,6 +160,25 @@ export class Hud {
     this.height.textContent = `${(cm / 100).toFixed(2)} m`;
   }
 
+  setOverhang(cm: number) {
+    this.overhangValue.classList.toggle("opacity-40", cm <= 0);
+    this.overhangValue.textContent = `${cm} cm`;
+  }
+
+  placeArtwork(rect: { x: number; y: number; w: number; h: number } | undefined, title: string) {
+    this.artwork.hidden = !rect;
+    if (!rect) return;
+    this.artwork.setAttribute("aria-label", `Your best piece, ${title}. Show its placard.`);
+    this.artwork.style.width = `${rect.w}px`;
+    this.artwork.style.height = `${rect.h}px`;
+    this.artwork.style.transform = `translate(${rect.x}px, ${rect.y}px)`;
+  }
+
+  private fade() {
+    const b = this.body;
+    this.more.classList.toggle("opacity-0", b.scrollTop + b.clientHeight >= b.scrollHeight - 4);
+  }
+
   say(text: string | null) {
     if (text) this.banner.textContent = text;
     this.banner.classList.toggle("opacity-0", !text);
@@ -139,52 +195,53 @@ export class Hud {
     this.card.inert = true;
   }
 
-  showCard(p: Placard, piece: number, lines: ScoreLine[], total: number, best: number, animate: boolean) {
-    const card = this.card;
-    card.replaceChildren();
-    card.append(
-      el("div", "text-[0.7rem] uppercase tracking-[0.2em] text-muted", `Gallery 5 · Piece No. ${piece}`),
-      el("h2", "font-display text-2xl font-semibold italic leading-tight mt-2", p.title),
-      el("div", "text-sm mt-1", `You, ${new Date().getFullYear()}`),
-      el("div", "text-sm text-muted", p.medium),
-    );
+  showCard(c: Card) {
+    const body = this.body;
+    body.replaceChildren();
+    body.scrollTop = 0;
     const list = el("ul", "mt-4 border-t border-ink/15 pt-3 space-y-1 text-sm");
-    for (const line of lines) {
+    for (const line of c.lines) {
       const li = el("li", "flex justify-between gap-4");
-      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", `+${line.points.toLocaleString()}`));
+      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", `+${line.points.toLocaleString("en-US")}`));
       list.append(li);
     }
-    if (!lines.length) list.append(el("li", "text-muted", "Nothing left standing to score."));
-    const totalRow = el("div", "flex items-baseline justify-between mt-3 border-t border-ink/15 pt-3");
-    const value = el("span", "font-display text-4xl font-semibold text-turquoise tabular-nums", "0");
-    value.dataset.testid = "jugs-total";
-    totalRow.append(el("span", "font-display text-lg", "Total"), value);
-    const record = total > best && total > 0;
-    const bestRow = el(
-      "div",
-      `text-sm text-right ${record ? "text-gold-deep font-semibold" : "text-muted"}`,
-      record ? "A new personal best" : `Best ${best.toLocaleString()}`,
+    if (!c.lines.length) list.append(el("li", "text-muted", "Nothing left standing to score."));
+    body.append(
+      el("div", "text-[0.7rem] uppercase tracking-[0.2em] text-muted", c.kicker),
+      el("h2", "font-display text-xl sm:text-2xl font-semibold italic leading-tight mt-2", c.placard.title),
+      el("div", "text-sm mt-1", `You, ${c.year}`),
+      el("div", "text-sm text-muted", c.placard.medium),
+      el("blockquote", "mt-3 font-display italic text-base leading-snug", `“${c.placard.critic}”`),
+      el("div", "text-xs text-muted mt-1", "said a critic, deadpan"),
+      list,
     );
-    const quote = el("blockquote", "mt-4 font-display italic text-base leading-snug", `“${p.critic}”`);
-    const by = el("div", "text-xs text-muted mt-1", "said a critic, deadpan");
-    const actions = el("div", "flex gap-2 mt-5 flex-wrap");
-    actions.append(this.again, this.leave);
-    card.append(list, totalRow, bestRow, quote, by, actions);
-    card.classList.remove("opacity-0", "scale-75", "pointer-events-none");
-    card.classList.add("pointer-events-auto");
-    card.inert = false;
+    const value = el("span", "font-display text-3xl sm:text-4xl font-semibold leading-none text-turquoise tabular-nums", "0");
+    value.dataset.testid = "jugs-total";
+    const label = el("div", "min-w-0");
+    label.append(
+      el("div", "font-display text-lg leading-tight", "Total"),
+      el("div", `text-xs ${c.record ? "text-gold-deep font-semibold" : "text-muted"}`, c.note),
+    );
+    this.sum.replaceChildren(label, value);
+    this.actions.replaceChildren(...c.actions);
+    this.card.classList.remove("opacity-0", "scale-75", "pointer-events-none");
+    this.card.classList.add("pointer-events-auto");
+    this.card.inert = false;
+    cancelAnimationFrame(this.countUp);
     const start = performance.now();
     const tick = (now: number) => {
-      const k = animate ? Math.min(1, (now - start) / 900) : 1;
-      value.textContent = Math.round(total * (1 - Math.pow(1 - k, 3))).toLocaleString();
-      if (k < 1 && card.isConnected) this.countUp = requestAnimationFrame(tick);
+      const k = c.animate ? Math.min(1, (now - start) / 900) : 1;
+      value.textContent = Math.round(c.total * (1 - Math.pow(1 - k, 3))).toLocaleString("en-US");
+      if (k < 1 && this.card.isConnected) this.countUp = requestAnimationFrame(tick);
     };
     this.countUp = requestAnimationFrame(tick);
-    this.again.focus({ preventScroll: true });
+    this.fade();
+    c.actions[0].focus({ preventScroll: true });
   }
 
   dispose() {
     cancelAnimationFrame(this.countUp);
+    this.sizes.disconnect();
     this.el.remove();
   }
 }
