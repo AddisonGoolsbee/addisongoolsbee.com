@@ -408,7 +408,7 @@ function sparkle(): Model {
   cross.scale.set(1.3, 0.5, 0.5);
   const small = mat(C.crystal, { glow: C.crystal, glowAmount: 0.8 });
   const g = group(star, cross, mesh(new OctahedronGeometry(0.12, 0), small, [0.7, 0.6, 0]), mesh(new OctahedronGeometry(0.09, 0), small, [-0.65, -0.55, 0.1]));
-  return { root: g, tick: (t) => void g.scale.setScalar(1 + Math.sin(t * 3) * 0.06) };
+  return { root: group(g), tick: (t) => void g.scale.setScalar(1 + Math.sin(t * 3) * 0.06) };
 }
 
 export function sack(color = C.plum) {
