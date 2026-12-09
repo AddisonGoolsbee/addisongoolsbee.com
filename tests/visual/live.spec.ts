@@ -2,7 +2,7 @@ import { test, expect } from "../support/fixtures";
 import { expectScreenshot, freezeTime, settle, viewports } from "./stable";
 
 // Reduced motion draws these canvases settled at once, from a seeded layout.
-const settledCanvases = '[data-testid="particle-portrait"], [data-testid="moon"], [data-testid="particles"]';
+const settledCanvases = '[data-testid="particle-portrait"], [data-testid="moon"], [data-testid="particles"], [data-testid^="planet-"]';
 
 for (const [device, options] of Object.entries(viewports)) {
   test.describe(device, () => {

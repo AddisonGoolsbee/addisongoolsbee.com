@@ -10,6 +10,7 @@ import RecursiveImageStack from "../components/RecursiveImageStack";
 import SecretTypingOverlay from "../components/SecretTypingOverlay";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
+import Planets from "../features/space/Planets";
 
 import {
   profileSrc,
@@ -116,6 +117,7 @@ const Home: Component = () => {
         <Party />
       </Show>
       <Particles />
+      <Planets />
 
       <Navbar handleRecursion={handleRecursion} />
 

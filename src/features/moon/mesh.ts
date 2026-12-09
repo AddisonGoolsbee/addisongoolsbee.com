@@ -4,17 +4,18 @@ export interface Mesh {
   positions: Float32Array;
   normals: Float32Array;
   colors: Float32Array;
+  hull: Float32Array;
   count: number;
 }
 
-type V = [number, number, number];
+export type V = [number, number, number];
 
-const norm = (v: V): V => {
+export const norm = (v: V): V => {
   const l = Math.hypot(v[0], v[1], v[2]);
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 
-const hash = (x: number, y: number, z: number) => {
+export const hash = (x: number, y: number, z: number) => {
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
   return s - Math.floor(s);
 };
@@ -58,6 +59,7 @@ export function buildRock(opts: {
   craters: Crater[];
   base: V;
   floor: V;
+  paint?: (dir: V, crater: boolean) => V;
 }): Mesh {
   const faces = icosphere(opts.detail);
   const radius = (p: V) => {
@@ -86,7 +88,7 @@ export function buildRock(opts: {
     const inCrater = opts.craters.some(
       (k) => Math.acos(Math.min(1, c[0] * k.dir[0] + c[1] * k.dir[1] + c[2] * k.dir[2])) < k.size * 0.85,
     );
-    const tone = inCrater ? opts.floor : opts.base;
+    const tone = opts.paint ? opts.paint(c, inCrater) : inCrater ? opts.floor : opts.base;
     const jitter = 0.95 + 0.1 * hash(c[0] * 7, c[1] * 7, c[2] * 7);
     for (let k = 0; k < 3; k++) {
       const o = (f * 3 + k) * 3;
@@ -95,10 +97,10 @@ export function buildRock(opts: {
       colors.set([tone[0] * jitter, tone[1] * jitter, tone[2] * jitter], o);
     }
   });
-  return { positions, normals, colors, count: n };
+  return { positions, normals, colors, hull: positions, count: n };
 }
 
-const spot = (lat: number, lon: number, size: number): Crater => ({
+export const spot = (lat: number, lon: number, size: number): Crater => ({
   dir: [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)],
   size,
 });

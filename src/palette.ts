@@ -19,6 +19,11 @@ export const palette = {
   starlight: "#e8edff",
   moonlit: "#f3f2ee",
   "moonlit-hi": "#fbfbf9",
+  lagoon: "#2fc6b3",
+  "lagoon-deep": "#1d9a8f",
+  seafoam: "#a8f0dd",
+  plum: "#8f55e8",
+  "plum-deep": "#5e33a8",
 } as const;
 
 export type PaletteName = keyof typeof palette;

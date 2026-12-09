@@ -5,6 +5,7 @@ const VERT = `#version 300 es
 in vec3 a_pos;
 in vec3 a_normal;
 in vec3 a_color;
+in vec3 a_hull;
 uniform mat3 u_rot;
 uniform vec3 u_offset;
 uniform float u_scale;
@@ -12,7 +13,7 @@ uniform float u_hull;
 out vec3 v_normal;
 out vec3 v_color;
 void main() {
-  vec3 p = u_rot * (a_pos * (1.0 + u_hull)) * u_scale + u_offset;
+  vec3 p = u_rot * (a_pos + a_hull * u_hull) * u_scale + u_offset;
   v_normal = u_rot * a_normal;
   v_color = a_color;
   gl_Position = vec4(p.xy, -p.z * 0.25, 1.0);
@@ -81,6 +82,7 @@ export function createMoonRenderer(canvas: HTMLCanvasElement, meshes: Mesh[]): M
       ["a_pos", mesh.positions],
       ["a_normal", mesh.normals],
       ["a_color", mesh.colors],
+      ["a_hull", mesh.hull],
     ] as const) {
       const buf = gl.createBuffer()!;
       buffers.push(buf);

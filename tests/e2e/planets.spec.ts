@@ -1,0 +1,159 @@
+import type { Locator, Page } from "@playwright/test";
+import { test, expect } from "../support/fixtures";
+import { nameEl, navButton, openHome, waitForEntrance } from "../support/site";
+
+const toys = ["moon", "planet-ring", "planet-berry"];
+const wrapperOf = (page: Page, id: string) => page.locator(`div:has(> [data-testid="${id}"])`);
+
+async function center(locator: Locator) {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function ready(page: Page) {
+  await openHome(page);
+  await waitForEntrance(page);
+  for (const id of toys) await expect(page.getByTestId(id)).toHaveAttribute("data-state", "home");
+}
+
+async function park(page: Page, id: string, target: Locator) {
+  const { x, y } = await center(target);
+  const size = (await wrapperOf(page, id).boundingBox())!.width;
+  await page.addStyleTag({
+    content: `div:has(> [data-testid="${id}"]) { left: ${x - size / 2}px !important; top: ${y - size / 2}px !important; }`,
+  });
+  await expect.poll(async () => Math.round((await center(page.getByTestId(id))).x)).toBe(Math.round(x));
+}
+
+test.describe("desktop", () => {
+  for (const id of toys) {
+    test(`${id} draws something`, async ({ page }) => {
+      await ready(page);
+      const wrapper = wrapperOf(page, id);
+      await page.mouse.move(0, 0);
+      const drawn = await wrapper.screenshot({ animations: "disabled" });
+      await page.getByTestId(id).evaluate((el) => (el.style.visibility = "hidden"));
+      const empty = await wrapper.screenshot({ animations: "disabled" });
+      expect(drawn.equals(empty)).toBe(false);
+    });
+  }
+
+  for (const id of ["planet-ring", "planet-berry", "moon"]) {
+    test(`dragging ${id} moves it, and it springs back home after the throw`, async ({ page }) => {
+      await ready(page);
+      const toy = page.getByTestId(id);
+      const home = await center(toy);
+      await page.mouse.move(home.x, home.y);
+      await page.mouse.down();
+      for (let i = 1; i <= 10; i++) await page.mouse.move(home.x - i * 15, home.y + i * 8);
+      await expect(toy).toHaveAttribute("data-state", "held");
+      await expect.poll(async () => (await center(toy)).x).toBeLessThan(home.x - 100);
+      for (let i = 1; i <= 3; i++) await page.mouse.move(home.x - 150 - i * 30, home.y + 80 + i * 16);
+      await page.mouse.up();
+      await expect(toy).toHaveAttribute("data-state", "flying");
+      await page.mouse.move(5, 5);
+      await expect(toy).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+      const back = await center(toy);
+      expect(Math.abs(back.x - home.x)).toBeLessThan(1);
+      expect(Math.abs(back.y - home.y)).toBeLessThan(1);
+    });
+  }
+
+  test("clicking a planet makes it bounce and settle", async ({ page }) => {
+    await ready(page);
+    const toy = page.getByTestId("planet-berry");
+    const { x, y } = await center(toy);
+    await page.mouse.click(x, y);
+    await expect(toy).toHaveAttribute("data-state", "bouncing");
+    await page.mouse.move(5, 5);
+    await expect(toy).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+  });
+
+  test("hovering a planet shows a grab cursor and grows it", async ({ page }) => {
+    await ready(page);
+    const toy = page.getByTestId("planet-ring");
+    const before = (await toy.boundingBox())!.width;
+    const { x, y } = await center(toy);
+    await page.mouse.move(x, y);
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.cursor)).toBe("grab");
+    await expect.poll(async () => (await toy.boundingBox())!.width).toBeGreaterThan(before * 1.05);
+    await page.mouse.move(5, 5);
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.cursor)).toBe("");
+  });
+
+  test("the card and nav keep their clicks when a planet is right behind them", async ({ page }) => {
+    await ready(page);
+    await park(page, "planet-ring", nameEl(page));
+    await park(page, "planet-berry", navButton(page, "changelog"));
+    const ring = page.getByTestId("planet-ring");
+    const berry = page.getByTestId("planet-berry");
+
+    const name = await center(nameEl(page));
+    await page.mouse.move(name.x, name.y);
+    expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("");
+    await page.mouse.click(name.x, name.y);
+    await expect(nameEl(page)).toHaveText("Sandwich");
+
+    await navButton(page, "changelog").click();
+    await expect(page.getByTestId("changelog")).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(ring).toHaveAttribute("data-state", "home");
+    await expect(berry).toHaveAttribute("data-state", "home");
+  });
+
+  test("dragging across the card does not select its text", async ({ page }) => {
+    await ready(page);
+    const ring = await center(page.getByTestId("planet-ring"));
+    const name = await center(nameEl(page));
+    await page.mouse.move(ring.x, ring.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(ring.x + ((name.x - ring.x) * i) / 10, ring.y + ((name.y - ring.y) * i) / 10);
+    await page.mouse.up();
+    expect(await page.evaluate(() => String(window.getSelection()))).toBe("");
+  });
+
+  test("planets glide to new spots in party mode and back", async ({ page }) => {
+    await ready(page);
+    const ring = page.getByTestId("planet-ring");
+    const home = await center(ring);
+    await navButton(page, "party").click();
+    await expect(ring).toHaveAttribute("data-state", "flying");
+    await expect(ring).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    expect((await center(ring)).x).toBeLessThan(home.x - 300);
+    await navButton(page, "party").click();
+    await expect(ring).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    expect(Math.abs((await center(ring)).x - home.x)).toBeLessThan(1);
+  });
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("a touch drag throws a planet and it comes back", async ({ page }) => {
+    await ready(page);
+    const toy = page.getByTestId("planet-ring");
+    const home = await center(toy);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: string, x: number, y: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await touch("touchStart", home.x, home.y);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", home.x - i * 20, home.y - i * 25);
+    await expect(toy).toHaveAttribute("data-state", "held");
+    await expect.poll(async () => (await center(toy)).y).toBeLessThan(home.y - 100);
+    await touch("touchEnd", 0, 0);
+    await expect(toy).toHaveAttribute("data-state", "flying");
+    await expect(toy).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    expect(Math.abs((await center(toy)).y - home.y)).toBeLessThan(1);
+  });
+
+  test("triple tapping the moon bounces it and still opens the secret field", async ({ page }) => {
+    await ready(page);
+    const moon = page.getByTestId("moon");
+    const { x, y } = await center(moon);
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
+    await expect(moon).toHaveAttribute("data-state", "bouncing");
+    const field = page.getByPlaceholder("Type secret here...");
+    await expect(field).toBeVisible();
+    await expect(field).toBeFocused();
+  });
+});
