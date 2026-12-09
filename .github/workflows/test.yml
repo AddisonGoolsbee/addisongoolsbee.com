@@ -26,6 +26,8 @@ jobs:
 
       - run: pnpm exec playwright install --with-deps chromium
 
+      - run: pnpm test:counter
+
       - run: pnpm test:unit
 
       - run: pnpm test:e2e

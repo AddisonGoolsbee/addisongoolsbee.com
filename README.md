@@ -6,7 +6,7 @@ My personal website. Access at [addisongoolsbee.com](https://addisongoolsbee.com
 
 Install dependencies with: `pnpm i`
 
-To run in development mode: `pnpm run dev`
+To run in development mode: `pnpm run dev`. The dev server also serves a local high five counter under `/__counter`, stored in `counter/data/dev.json` (gitignored) and starting at 1000, so development never touches the real count. Delete that file to reset it. See `counter/README.md` for the production counter.
 
 To test as a static site: `pnpm run build && pnpm run serve`
 
@@ -18,7 +18,8 @@ Build and deploy the website with: `pnpm run deploy`
 
 Install a browser once with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHROME_PATH` to a Chrome or Chrome headless shell binary to use that instead (it is launched with `--no-sandbox` and SwiftShader WebGL). Playwright starts its own Vite server on 127.0.0.1:4391.
 
-- `pnpm test`: unit, behavior and visual tests (not secrets)
+- `pnpm test`: counter, unit, behavior and visual tests (not secrets)
+- `pnpm test:counter`: Node tests for the high five counter in `counter/test`, also run in CI
 - `pnpm test:unit`: Vitest tests in `tests/unit`
 - `pnpm test:e2e`: Playwright behavior tests in `tests/e2e`, also run in CI
 - `pnpm test:visual`: screenshot tests in `tests/visual`
