@@ -70,7 +70,7 @@ const mount: ArcadeMount = (root, host) => {
   let shownPhase = "";
 
   const resize = () => {
-    view.resize(root.clientWidth, root.clientHeight, Math.min(window.devicePixelRatio || 1, 2));
+    view.resize(root.clientWidth, root.clientHeight, Math.min(window.devicePixelRatio, 2));
     if (!raf) view.draw(game, fx, 0, 0, 1);
   };
   const ro = new ResizeObserver(resize);

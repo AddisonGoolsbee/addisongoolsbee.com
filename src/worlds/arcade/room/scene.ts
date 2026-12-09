@@ -290,7 +290,7 @@ export function createRoom(o: RoomOptions) {
     const box = o.canvas.parentElement!;
     const w = Math.max(1, box.clientWidth);
     const h = Math.max(1, box.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = camera.aspect >= 1 ? 50 : Math.min(74, 50 + (1 - camera.aspect) * 44);
