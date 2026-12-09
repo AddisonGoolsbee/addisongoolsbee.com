@@ -40,7 +40,7 @@ const ProjectList: Component<{
             <span class="flex items-center gap-2 mt-1 pl-4">
               <span class="h-1 rounded-full bg-white/10 flex-1 overflow-hidden">
                 <span
-                  data-testid="project-item-bar"
+                  data-testid="commit-bar"
                   class="block h-full rounded-full"
                   style={{ width: `${Math.max(1.5, (repo.commits.length / most()) * 100)}%`, background: languageColor(repo.language) }}
                 />
@@ -51,18 +51,20 @@ const ProjectList: Component<{
             </span>
           )}
         </span>
-        <Show when={repo.images[0]}>
-          {(pic) => (
-            <img
-              src={pictureUrl(pic(), "thumb")}
-              alt=""
-              loading="lazy"
-              width={pic().w}
-              height={pic().h}
-              class={`shrink-0 rounded-lg object-cover object-top bg-white/5 transition-transform duration-300 ease-spring group-hover:scale-105 ${about ? "w-16 h-11" : "w-12 h-8"}`}
-            />
-          )}
-        </Show>
+        <span class={`shrink-0 ${about ? "w-16 h-11" : "w-12 h-8"}`}>
+          <Show when={repo.images[0]}>
+            {(pic) => (
+              <img
+                src={pictureUrl(pic(), "thumb")}
+                alt=""
+                loading="lazy"
+                width={pic().w}
+                height={pic().h}
+                class="w-full h-full rounded-lg object-cover object-top bg-white/5 transition-transform duration-300 ease-spring group-hover:scale-105"
+              />
+            )}
+          </Show>
+        </span>
       </button>
     </li>
   );

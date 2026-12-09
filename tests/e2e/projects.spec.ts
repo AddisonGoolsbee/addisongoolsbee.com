@@ -377,9 +377,7 @@ test("keeps the date and the camera in agreement", async ({ page }) => {
   const slider = page.getByRole("slider", { name: "History timeline" });
   const box = (await slider.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.15, box.y + box.height / 2);
-  await settle(page);
-  const early = await pose(page);
-  expect(Math.abs(early.yaw - before.yaw)).toBeGreaterThan(0.5);
+  await expect.poll(async () => Math.abs((await pose(page)).yaw - before.yaw), { timeout: 10_000 }).toBeGreaterThan(0.5);
   await page.keyboard.press("Home");
   await expect(page.getByTestId("scrubber-count")).toHaveText("0");
   await page.getByTestId("project-list-toggle").click();
@@ -405,10 +403,10 @@ test("steps through the search results and draws honest bars", async ({ page }) 
   await expect(card(page)).toHaveAttribute("data-repo", names[names.length - 1]);
   await page.getByTestId("project-search").fill("");
   const widths = await page.locator("[data-testid^=project-item-]").evaluateAll((els) =>
-    els.map((e) => ({
-      n: Number(e.textContent!.match(/(\d+) commits?/)![1]),
-      w: e.querySelector<HTMLElement>("[data-testid=project-item-bar]")!.getBoundingClientRect().width,
-    })),
+    els.map((e) => {
+      const bar = e.querySelector<HTMLElement>("[data-testid=commit-bar]")!;
+      return { n: parseInt(bar.parentElement!.nextElementSibling!.textContent!, 10), w: bar.getBoundingClientRect().width };
+    }),
   );
   const most = widths.reduce((a, b) => (b.n > a.n ? b : a));
   for (const { n, w } of widths) if (n / most.n > 0.05) expect(w / most.w).toBeCloseTo(n / most.n, 1);
