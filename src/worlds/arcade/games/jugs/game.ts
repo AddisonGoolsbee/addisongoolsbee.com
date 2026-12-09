@@ -5,6 +5,7 @@ import { Effects } from "./effects";
 import { JUG, JUG_COM, PLINTH, rotate, UNITS_PER_CM } from "./geometry";
 import { Held } from "./held";
 import { Hud } from "./hud";
+import { bindInput } from "./input";
 import { FILL, FLOOR_Y, World, type Jug } from "./physics";
 import { CEILING_CM, placard } from "./placard";
 import { dealJugs, forecastFor, gustProfile, windForce, type Forecast, type Upcoming } from "./queue";
@@ -17,8 +18,6 @@ type Phase = "aim" | "settle" | "gust" | "judge" | "result";
 
 const STEP = 1 / 60;
 const GUST_SECONDS = 3;
-const TURN = Math.PI / 12;
-const QUARTER = Math.PI / 4;
 const BANNERS: Partial<Record<Phase, string>> = {
   settle: "Settle check",
   gust: "Here comes the wind",
@@ -76,8 +75,6 @@ const mount: ArcadeMount = (root, host) => {
   let light = reduced ? 1 : 0;
   let rise = reduced ? 1 : 0;
   let riseV = 0;
-  let pressed = false;
-  let wheel = 0;
   let glug = 0;
   let firstDrop = true;
   let stepCount = 0;
@@ -437,102 +434,25 @@ const mount: ArcadeMount = (root, host) => {
   const observer = new ResizeObserver(resize);
   observer.observe(root);
 
-  const aimAt = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect();
-    aimX = scene.toWorld(camera, e.clientX - r.left, e.clientY - r.top).x;
-  };
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      sound.unlock();
-      if (e.button === 2) return;
-      pressed = true;
-      canvas.setPointerCapture(e.pointerId);
-      aimAt(e);
-    },
-    { signal },
-  );
-  canvas.addEventListener("pointermove", (e) => aimAt(e), { signal });
-  canvas.addEventListener(
-    "pointerup",
-    (e) => {
-      if (!pressed) return;
-      pressed = false;
-      aimAt(e);
-      drop();
-    },
-    { signal },
-  );
-  canvas.addEventListener("pointercancel", () => (pressed = false), { signal });
-  canvas.addEventListener(
-    "contextmenu",
-    (e) => {
-      e.preventDefault();
-      turn(QUARTER);
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      wheel += e.deltaY;
-      while (Math.abs(wheel) >= 50) {
-        turn(Math.sign(wheel) * TURN);
-        wheel -= Math.sign(wheel) * 50;
-      }
-    },
-    { signal, passive: false },
-  );
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const onButton = e.target instanceof HTMLButtonElement;
-      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      sound.unlock();
-      if (key === "Escape") return host.exit();
-      if (phase === "result") {
-        if (!onButton && (key === "Enter" || key === " ")) {
-          e.preventDefault();
-          newPiece();
-        }
-        return;
-      }
-      if (["ArrowLeft", "ArrowRight", "a", "d"].includes(key)) {
-        keys.add(key);
-        e.preventDefault();
-      } else if (key === "q" || key === "ArrowUp") turn(-TURN);
-      else if (key === "e" || key === "ArrowDown") turn(TURN);
-      else if (key === "r") turn(QUARTER);
-      else if (key === " " && !onButton) {
-        e.preventDefault();
-        drop();
-      } else if (key === "Enter" && !onButton) exhibit();
-      else return;
-      if (key === "ArrowUp" || key === "ArrowDown") e.preventDefault();
-    },
-    { signal },
-  );
-  window.addEventListener("keyup", (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key), { signal });
-  window.addEventListener("blur", () => keys.clear(), { signal });
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.hidden) {
-        cancelAnimationFrame(raf);
-        sound.suspend();
-      } else {
+  bindInput(canvas, hud, keys, signal, {
+    aim: (sx, sy) => (aimX = scene.toWorld(camera, sx, sy).x),
+    drop,
+    turn,
+    exhibit,
+    again: newPiece,
+    leave: () => host.exit(),
+    unlock: () => sound.unlock(),
+    judged: () => phase === "result",
+    visible: (shown) => {
+      if (shown) {
         sound.resume();
         start();
+      } else {
+        cancelAnimationFrame(raf);
+        sound.suspend();
       }
     },
-    { signal },
-  );
-  hud.rotate.addEventListener("click", () => turn(QUARTER), { signal });
-  hud.exhibit.addEventListener("click", exhibit, { signal });
-  hud.again.addEventListener("click", newPiece, { signal });
-  hud.leave.addEventListener("click", () => host.exit(), { signal });
+  });
 
   newPiece();
   hud.say("Build it tall. It has to survive the wind.");

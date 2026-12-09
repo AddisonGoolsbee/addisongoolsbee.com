@@ -50,7 +50,7 @@ export interface Impact {
 
 const restitution: Record<Kind, number> = { full: 0.04, half: 0.15, empty: 0.42 };
 
-export const massOf = (fill: number) => PLASTIC + WATER * fill;
+const massOf = (fill: number) => PLASTIC + WATER * fill;
 
 export class World {
   readonly engine = Engine.create({
@@ -206,10 +206,6 @@ export class World {
       fill: j.fill,
       gilded: j.gilded,
     }));
-  }
-
-  asleep(jug: Jug) {
-    return jug.body.isSleeping;
   }
 
   private nodeOf(body: Matter.Body): NodeId {
