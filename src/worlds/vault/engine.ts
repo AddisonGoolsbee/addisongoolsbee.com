@@ -92,7 +92,7 @@ const lookAt = (from: THREE.Vector3Like, to: THREE.Vector3Like) => {
 export function createVault(opts: VaultOptions) {
   const calm = opts.reducedMotion;
   const renderer = new THREE.WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(palette.space);
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(palette.space, 9, 34);
