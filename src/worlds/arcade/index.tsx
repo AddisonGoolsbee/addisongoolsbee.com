@@ -30,7 +30,7 @@ const Arcade: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const touch = window.matchMedia("(pointer: coarse)").matches;
   const opening = untrack(current);
-  const [focus, setFocus] = createSignal(opening ? gameStation(stations, opening.meta.id) : homeStation(stations));
+  const [focus, setFocus] = createSignal(opening ? gameStation(stations, opening.meta.id) : Math.max(0, homeStation(stations)));
   const [mode, setMode] = createSignal<Mode>(opening ? "game" : "room");
   const [best, setBest] = createSignal(0);
   const [bests, setBests] = createSignal<Record<string, number>>(
@@ -156,15 +156,22 @@ const Arcade: Component = () => {
     const color = meta ? meta.accent : s.kind === "door" ? "#2dd4bf" : "#ffcf3f";
     const score = () => (meta ? bests()[meta.id] : 0);
     return (
-      <div ref={pop(calm)} class="flex flex-col items-center px-6">
-        <h1 class="text-4xl font-bold sm:text-5xl" style={{ color, "text-shadow": `0 0 24px ${color}99, 0 2px 0 #05070f` }}>
-          {title}
-        </h1>
-        <p class="mt-1 max-w-md font-sans text-base text-starlight/85 sm:text-lg">{line}</p>
+      <div ref={pop(calm)} class="flex flex-col items-center gap-3 px-6 sm:flex-row sm:gap-6">
+        <div class="text-center sm:text-left">
+          <h1 class="text-4xl font-bold leading-tight" style={{ color, "text-shadow": `0 0 24px ${color}99, 0 2px 0 #05070f` }}>
+            {title}
+          </h1>
+          <p class="max-w-md font-sans text-base text-starlight/85">
+            {line}
+            <Show when={meta && score()}>
+              <span class="ml-2 font-bold text-starlight/60">· best {score()}</span>
+            </Show>
+          </p>
+        </div>
         <Show when={s.kind !== "board"}>
           <button
             data-testid="arcade-play"
-            class="press pointer-events-auto mt-4 rounded-full px-7 py-2.5 text-lg font-bold text-ink hover:scale-105 active:scale-95"
+            class="press pointer-events-auto shrink-0 rounded-full px-7 py-2.5 text-lg font-bold text-ink hover:scale-105 active:scale-95"
             style={{ background: color, "--shadow": "0,0,0" }}
             onClick={() => void activate(focus())}
           >
@@ -173,9 +180,6 @@ const Arcade: Component = () => {
               <span class="ml-2 rounded-md bg-ink/15 px-1.5 py-0.5 text-sm">Enter</span>
             </Show>
           </button>
-        </Show>
-        <Show when={meta && score()}>
-          <p class="mt-2 font-sans text-sm font-bold text-starlight/70">Your best {score()}</p>
         </Show>
       </div>
     );
@@ -244,7 +248,7 @@ const Arcade: Component = () => {
             </A>
             <span class="hidden font-sans text-sm text-starlight/60 sm:block">Drag or press ← → to look around</span>
           </div>
-          <div class="absolute inset-x-0 bottom-24 flex justify-center sm:bottom-28">
+          <div class="absolute inset-x-0 bottom-24 flex justify-center">
             <Show when={focused()} keyed>
               {(station) => <Caption station={station} />}
             </Show>
@@ -264,6 +268,7 @@ const Arcade: Component = () => {
                   const i = gameStation(stations, g.meta.id);
                   return (
                     <button
+                      ref={(el) => createEffect(() => focus() === i && el.scrollIntoView({ block: "nearest", inline: "center", behavior: calm ? "auto" : "smooth" }))}
                       data-testid={`arcade-pick-${g.meta.id}`}
                       class="pointer-events-auto flex shrink-0 items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-bold transition-transform duration-300 ease-spring sm:text-base"
                       classList={{ "scale-110": focus() === i }}

@@ -67,8 +67,10 @@ describe("room stations", () => {
 
   it("puts the door home first, the cabinets in the middle and the score board last", () => {
     expect(stations.map((s) => s.kind)).toEqual(["door", "game", "game", "game", "board"]);
-    expect(homeStation(stations)).toBe(1);
-    expect(homeStation(layout([]))).toBe(0);
+    expect(homeStation(stations)).toBe(2);
+    expect(homeStation(layout(games.slice(0, 1)))).toBe(1);
+    expect(homeStation(layout(games.slice(0, 2)))).toBe(1);
+    expect(homeStation(layout([]))).toBe(-1);
     expect(gameStation(stations, "c")).toBe(3);
     expect(gameStation(stations, "nope")).toBe(-1);
   });

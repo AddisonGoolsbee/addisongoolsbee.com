@@ -25,10 +25,13 @@ export function rubberBand(yaw: number, n: number) {
   return Math.sign(yaw) * (edge + over / (1 + over * 3));
 }
 
-export const homeStation = (stations: Station[]) => {
-  const first = stations.findIndex((s) => s.kind === "game");
-  return first < 0 ? 0 : first;
-};
+export function homeStation(stations: Station[]) {
+  const middle = (stations.length - 1) / 2;
+  return stations.reduce(
+    (best, s, i) => (s.kind === "game" && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle)) ? i : best),
+    -1,
+  );
+}
 
 export const gameStation = (stations: Station[], id: string) =>
   stations.findIndex((s) => s.kind === "game" && s.game.meta.id === id);

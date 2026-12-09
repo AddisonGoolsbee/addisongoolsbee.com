@@ -90,7 +90,7 @@ export function buildSky(kit: Kit) {
     lowPoly(new THREE.IcosahedronGeometry(9, 1), 1.2, 3),
     new THREE.MeshLambertMaterial({ color: palette.moon, flatShading: true }),
   );
-  moon.position.set(-46, 22, -58);
+  moon.position.set(-62, 30, -30);
   const moonlet = new THREE.Mesh(
     lowPoly(new THREE.IcosahedronGeometry(1.6, 0), 0.5, 5),
     new THREE.MeshLambertMaterial({ color: palette.gold, flatShading: true }),

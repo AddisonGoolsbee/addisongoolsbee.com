@@ -120,11 +120,9 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   const coin = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), new THREE.MeshLambertMaterial({ color: "#0c0f22" }));
   coin.position.set(0, 0.5, 0.322);
   const slotMat = new THREE.MeshBasicMaterial({ color: "#ff6b3d" });
-  for (const x of [-0.05, 0.05]) {
-    const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.06), slotMat);
-    slot.position.set(x, 0.56, 0.324);
-    group.add(slot);
-  }
+  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.02), slotMat);
+  slot.position.set(0, 0.58, 0.324);
+  group.add(slot);
   group.add(coin);
 
   const halo = new THREE.Sprite(
