@@ -1,5 +1,5 @@
-import { createSignal, Match, onMount, Switch } from "solid-js";
-import confetti from "canvas-confetti";
+import { createSignal, Match, onCleanup, onMount, Switch } from "solid-js";
+import type { Burst } from "../features/portrait/burst";
 import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 
@@ -18,9 +18,14 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   const [count, setCount] = createSignal<number | "loading" | "failed">("loading");
   let buttonRef: HTMLButtonElement | undefined;
   const clapSound = new Audio("/sounds/clap.mp3");
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
+  let burst: Promise<Burst | null> | undefined;
+  onCleanup(() => void burst?.then((b) => b?.destroy()));
 
   onMount(async () => {
     clapSound.load();
+    if (!calm) confetti = import("../features/portrait/burst");
     try {
       setCount(await readCount(await fetch(`${counterUrl}/get/${props.key}`)));
     } catch (err) {
@@ -41,18 +46,10 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       // Trigger confetti burst
       if (buttonRef) {
         const rect = buttonRef.getBoundingClientRect();
-        const x = (rect.left + rect.width / 2) / window.innerWidth;
-        const y = (rect.top + rect.height / 2) / window.innerHeight;
-
-        confetti({
-          particleCount: 40,
-          scalar: 1.5,
-          spread: Math.random() * 60 + 60,
-          startVelocity: 40,
-          angle: 90,
-          origin: { x, y },
-          zIndex: 500000,
-        });
+        if (confetti) {
+          burst ??= confetti.then((m) => m.createBurst());
+          void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
+        }
         highFivePortrait(rect.left + rect.width / 2, rect.top + rect.height / 2);
       }
 

@@ -9,9 +9,16 @@ const rig = (page: Page) => page.getByTestId("backstage");
 
 const signature = (page: Page) =>
   page.evaluate(() => {
+    const swaying: Record<string, string[]> = { path: ["d"], circle: ["cx", "cy", "opacity"], g: ["transform"], button: ["style"] };
+    const live = (el: Element) => (el.closest("[data-collapse=cord]") ? swaying[el.tagName.toLowerCase()] ?? [] : []);
     const walk = (el: Element): string => {
       if (el.classList.contains("bs-own")) return "";
-      const attrs = [...el.attributes].map((a) => `${a.name}=${a.value}`).sort().join(" ");
+      const skip = live(el);
+      const attrs = [...el.attributes]
+        .filter((a) => !skip.includes(a.name))
+        .map((a) => `${a.name}=${a.value}`)
+        .sort()
+        .join(" ");
       const kids = [...el.childNodes]
         .map((n) => (n.nodeType === Node.ELEMENT_NODE ? walk(n as Element) : n.nodeType === Node.TEXT_NODE ? JSON.stringify(n.textContent) : ""))
         .join("");
@@ -233,6 +240,46 @@ test("party mode turns around with the party still going", async ({ page }) => {
   await expect(page.getByTestId("party-container")).toBeAttached();
   await navButton(page, "party").click();
   await expect(page.getByTestId("party-container")).toHaveCount(0);
+});
+
+test("the cord and the planets stand aside while the page is turned around", async ({ page }) => {
+  const cord = page.locator('[data-collapse="cord"]');
+  await openHome(page);
+  await expect(cord).toHaveAttribute("data-available", "true");
+  await turnAround(page);
+  await expect(cord).toHaveAttribute("data-available", "false");
+  await page.getByTestId("collapse-cord").evaluate((el: HTMLElement) => el.click());
+  await page.waitForTimeout(600);
+  await expect(cord).toHaveAttribute("data-state", "idle");
+  await expect(page.locator('[data-collapse="scene"]')).toHaveCount(0);
+  const moon = (await page.getByTestId("moon").boundingBox())!;
+  await page.mouse.move(moon.x + moon.width / 2, moon.y + moon.height / 2);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("");
+  await expect(page.getByTestId("destination-moon")).toHaveAttribute("tabindex", "-1");
+  await page.getByTestId("destination-moon").evaluate((el: HTMLElement) => el.click());
+  await page.waitForTimeout(900);
+  await expect(page).toHaveURL("/");
+  await turnBack(page);
+  await expect(cord).toHaveAttribute("data-available", "true");
+});
+
+test("resizing while the page is turned keeps the set in order and the page comes back untouched", async ({ page }) => {
+  await openHome(page);
+  const before = await signature(page);
+  await turnAround(page);
+  const planetStates = () =>
+    page.evaluate(() => ["moon", "planet-ring", "planet-berry"].map((id) => document.querySelector(`[data-testid=${id}]`)!.getAttribute("data-state")));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  expect(await planetStates()).toEqual(["home", "home", "home"]);
+  await page.waitForTimeout(1200);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  expect(await planetStates()).toEqual(["home", "home", "home"]);
+  await expect(page.getByText("CARD, MOONLIT")).toBeAttached({ timeout: 10_000 });
+  await turnBack(page);
+  await expectUntouched(page, before);
 });
 
 test("a recursive page turns around and comes back untouched", async ({ page }) => {

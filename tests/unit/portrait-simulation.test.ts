@@ -194,4 +194,28 @@ describe("PortraitSim", () => {
     sim.writeDyn();
     for (let i = 0; i < 36; i++) expect(sim.dyn[i * DYN_STRIDE + 5]).toBe(0);
   });
+
+  it("a fleeting burst flies up from its origin, flutters down and fades without piling", () => {
+    const sim = new PortraitSim({ portraitCap: 0, looseCount: 80, random: seeded() });
+    sim.fleeting = true;
+    sim.setView(1000, 800);
+    sim.burst(500, 600, 40, Math.PI / 2);
+    expect(sim.step(1 / 60)).toBe(40);
+    let top = 600;
+    let rested = false;
+    for (let t = 0; t < 6; t += 1 / 60) {
+      sim.step(1 / 60);
+      for (let i = 0; i < 40; i++) {
+        top = Math.min(top, sim.y[i]);
+        rested ||= sim.mode[i] === REST;
+      }
+    }
+    expect(top).toBeLessThan(450);
+    expect(rested).toBe(false);
+    expect(sim.step(1 / 60)).toBe(0);
+    sim.burst(500, 600, 40, Math.PI / 2);
+    sim.burst(500, 600, 40, Math.PI / 2);
+    sim.burst(500, 600, 40, Math.PI / 2);
+    expect(sim.step(1 / 60)).toBe(80);
+  });
 });

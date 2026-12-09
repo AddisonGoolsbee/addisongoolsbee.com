@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { changelogVisible } from "../../utils/state";
+import { freeFor, holdTakeover } from "../../utils/takeover";
 import type { Start, StageState } from "./Stage";
 
 type StageModule = typeof import("./Stage");
@@ -18,7 +19,8 @@ const BackstageCorner: Component = () => {
   const [start, setStart] = createSignal<Start>();
   const [state, setState] = createSignal<"front" | StageState>("front");
   const [hover, setHover] = createSignal(false);
-  const available = () => !changelogVisible() && state() === "front";
+  const available = () => !changelogVisible() && state() === "front" && freeFor("backstage");
+  holdTakeover("backstage", () => state() !== "front");
   const size = () => (!available() ? (state() === "turning" ? 40 : 0) : hover() ? 44 : rest);
 
   const prefetch = () => void load().then((m) => setStage(() => m.default));

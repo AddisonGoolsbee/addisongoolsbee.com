@@ -11,6 +11,7 @@ import SecretTypingOverlay from "../components/SecretTypingOverlay";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
 import Planets from "../features/space/Planets";
+import Destinations from "../features/space/Destinations";
 import Cord from "../features/collapse/Cord";
 import BackstageCorner from "../features/backstage/Corner";
 
@@ -120,6 +121,7 @@ const Home: Component = () => {
       </Show>
       <Particles />
       <Planets />
+      <Destinations />
 
       <Navbar handleRecursion={handleRecursion} />
 

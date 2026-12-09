@@ -1,11 +1,14 @@
-import { createEffect, onCleanup, onMount, type Component } from "solid-js";
+import { createEffect, onCleanup, onMount, untrack, type Component } from "solid-js";
+import { takeover } from "../../utils/takeover";
 import type { Mesh } from "../moon/mesh";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import type { Home } from "./layout";
 import { animateToy, type Pose } from "./toy";
+import type { DestinationId } from "./destinations";
 
 const Planet: Component<{
   name: string;
+  destination: DestinationId;
   meshes: () => Mesh[];
   frame: number;
   reach: number;
@@ -25,13 +28,13 @@ const Planet: Component<{
     }
     if (!renderer) return;
     const scale = 2 / props.frame;
-    const toy = animateToy({ wrapper, canvas, renderer, reach: props.reach / props.frame, pose: (p) => props.pose(p, scale) });
+    const toy = animateToy({ wrapper, canvas, renderer, reach: props.reach / props.frame, destination: props.destination, pose: (p) => props.pose(p, scale) });
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     let last: Home | undefined;
     createEffect(() => {
       const { x, y, r } = props.home;
-      if (last) toy.shift(last.x - x, last.y - y);
+      if (last && untrack(takeover) !== "backstage") toy.shift(last.x - x, last.y - y);
       last = props.home;
       const size = r * props.frame;
       wrapper.style.width = wrapper.style.height = `${size}px`;
