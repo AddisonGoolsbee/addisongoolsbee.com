@@ -23,7 +23,7 @@ export interface PortraitController extends PortraitHandle {
 
 export function createPortraitController(o: PortraitControllerOptions): PortraitController {
   const { canvas, reducedMotion: calm } = o;
-  const target = o.phone ? 1600 : 3600;
+  const target = o.phone ? 2600 : 3600;
   const sim = new PortraitSim({ portraitCap: target, looseCount: o.phone ? 140 : 340 });
   sim.calm = calm;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
