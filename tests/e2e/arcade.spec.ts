@@ -1,0 +1,218 @@
+import { readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Page } from "@playwright/test";
+import { test, expect } from "../support/fixtures";
+import { DEFAULT_NAME, nameEl } from "../support/site";
+
+const gameIds = readdirSync(resolve(__dirname, "../../src/worlds/arcade/games"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+test.describe.configure({ timeout: 60_000 });
+
+const arcade = (page: Page) => page.getByTestId("arcade");
+const juggle = (page: Page) => page.getByTestId("juggle");
+
+async function distinctColors(page: Page, testId: string) {
+  const shot = await page.getByTestId(testId).screenshot();
+  return page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, img.width, img.height).data;
+    const colors = new Set<number>();
+    for (let i = 0; i < px.length; i += 4 * 53) colors.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4));
+    return colors.size;
+  }, shot.toString("base64"));
+}
+
+async function startBot(page: Page) {
+  await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>("[data-testid=juggle]")!;
+    const w = window as unknown as { __bot: boolean };
+    w.__bot = true;
+    let seen = "";
+    const tick = () => {
+      const zone = el.dataset.zone ?? "";
+      if (zone && zone !== seen) {
+        for (const hand of zone.split(" "))
+          window.dispatchEvent(new KeyboardEvent("keydown", { code: hand === "left" ? "ArrowLeft" : "ArrowRight" }));
+      }
+      seen = zone;
+      if (w.__bot) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+test.describe("arcade room", () => {
+  test("floats a lit room with a cabinet for every game folder", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await expect(arcade(page)).toHaveAttribute("data-game", "");
+    await expect(page.getByTestId("arcade-room")).toHaveAttribute("data-frames", /\d+/);
+    for (const id of gameIds) await expect(page.getByTestId(`arcade-pick-${id}`)).toBeVisible();
+    await expect(page.locator("[data-testid^=arcade-pick-]")).toHaveCount(gameIds.length);
+    expect(await distinctColors(page, "arcade-room")).toBeGreaterThan(40);
+    await expect(page.getByTestId("arcade-home")).toHaveAttribute("href", "/");
+  });
+
+  test("browses from the door home to the score board with the arrow keys", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    for (let i = 0; i <= gameIds.length; i++) await page.keyboard.press("ArrowLeft");
+    await expect(arcade(page)).toHaveAttribute("data-focus", "door");
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    for (let i = 0; i <= gameIds.length + 1; i++) await page.keyboard.press("ArrowRight");
+    await expect(arcade(page)).toHaveAttribute("data-focus", "board");
+    await expect(page.getByRole("heading", { name: "High scores" })).toBeVisible();
+  });
+
+  test("picking a cabinet dollies into its screen and starts the game", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await page.getByTestId("arcade-pick-juggle").click();
+    await expect(arcade(page)).toHaveAttribute("data-mode", "entering");
+    await expect(arcade(page)).toHaveAttribute("data-game", "juggle");
+    await expect(page).toHaveURL(/\?game=juggle$/);
+    await expect(page.getByTestId("arcade-stage").locator("canvas")).toBeVisible();
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await expect(page.getByTestId("arcade-best")).toHaveText("0");
+    expect(await distinctColors(page, "arcade-stage")).toBeGreaterThan(20);
+  });
+
+  test("opens a game straight from ?game=juggle and ignores unknown games", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(arcade(page)).toHaveAttribute("data-game", "juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await page.goto("/arcade?game=nope");
+    await expect(arcade(page)).toHaveAttribute("data-game", "");
+    await expect(page.getByTestId("arcade-pick-juggle")).toBeVisible();
+  });
+
+  test("a scripted juggling run scores, ends on a drop and becomes the best", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await startBot(page);
+    await page.keyboard.press("ArrowRight");
+    await expect(juggle(page)).toHaveAttribute("data-state", "playing");
+    await expect.poll(async () => Number(await juggle(page).getAttribute("data-catches")), { timeout: 20_000 }).toBeGreaterThanOrEqual(5);
+    expect(Number(await juggle(page).getAttribute("data-balls"))).toBeGreaterThanOrEqual(2);
+    await page.evaluate(() => ((window as unknown as { __bot: boolean }).__bot = false));
+    await expect(juggle(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
+    const score = await juggle(page).getAttribute("data-score");
+    expect(Number(score)).toBeGreaterThan(0);
+    await expect(page.getByTestId("arcade-best")).toHaveText(score!);
+    expect(await page.evaluate(() => localStorage.getItem("arcade:juggle:best"))).toBe(score);
+    await page.getByTestId("juggle-restart").click();
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await expect(juggle(page)).toHaveAttribute("data-score", "0");
+    await page.getByTestId("arcade-exit").click();
+    await expect(page.getByTestId("arcade-play")).toBeVisible();
+    await expect(page.getByText(`best ${score}`)).toBeVisible();
+  });
+
+  test("exiting a game pulls back out to the room, by button or Escape", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toBeVisible();
+    await page.getByTestId("arcade-exit").click();
+    await expect(arcade(page)).toHaveAttribute("data-game", "");
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await expect(juggle(page)).toHaveCount(0);
+    await expect(arcade(page)).toHaveAttribute("data-focus", "juggle");
+    await page.keyboard.press("Enter");
+    await expect(juggle(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(arcade(page)).toHaveAttribute("data-game", "");
+    await expect(page.getByTestId("arcade-pick-juggle")).toBeVisible();
+  });
+
+  test("leaving for home stops every frame loop, sound and GL context", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __rafFrom: Record<string, number>; __audio: AudioContext[] };
+      w.__rafFrom = {};
+      w.__audio = [];
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (cb) => {
+        const from = new Error().stack?.match(/\/src\/worlds\/arcade\/[^\s:?)]+/)?.[0];
+        if (from) w.__rafFrom[from] = (w.__rafFrom[from] ?? 0) + 1;
+        return raf(cb);
+      };
+      const Base = window.AudioContext;
+      window.AudioContext = class extends Base {
+        constructor(options?: AudioContextOptions) {
+          super(options);
+          w.__audio.push(this);
+        }
+      };
+    });
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await page.keyboard.press("ArrowRight");
+    await expect(juggle(page)).toHaveAttribute("data-state", "playing");
+    await page.getByTestId("arcade-exit").click();
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await page.keyboard.press("ArrowLeft");
+    await page.evaluate(() => {
+      (window as unknown as { __room: HTMLCanvasElement }).__room = document.querySelector("[data-testid=arcade-room]")!;
+    });
+    await page.getByTestId("arcade-home").click();
+    await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+    await expect(arcade(page)).toHaveCount(0);
+    await page.evaluate(() => ((window as unknown as { __rafFrom: object }).__rafFrom = {}));
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => {
+      const w = window as unknown as { __rafFrom: object; __audio: AudioContext[]; __room: HTMLCanvasElement };
+      return {
+        frames: w.__rafFrom,
+        audio: w.__audio.map((a) => a.state),
+        connected: w.__room.isConnected,
+        lost: w.__room.getContext("webgl2")?.isContextLost(),
+      };
+    });
+    expect(after.frames).toEqual({});
+    expect(after.audio.length).toBeGreaterThan(0);
+    expect(after.audio.every((state) => state === "closed")).toBe(true);
+    expect(after.connected).toBe(false);
+    expect(after.lost).toBe(true);
+  });
+
+  test("the door at the end of the arc walks back home", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    for (let i = 0; i <= gameIds.length; i++) await page.keyboard.press("ArrowLeft");
+    await expect(arcade(page)).toHaveAttribute("data-focus", "door");
+    await page.getByTestId("arcade-play").click();
+    await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+  });
+});
+
+test.describe("arcade on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("swipes between cabinets, taps to play and survives rotation", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    const start = await arcade(page).getAttribute("data-focus");
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 330, y: 400 }] });
+    for (let x = 320; x >= 60; x -= 26) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: 400 }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(arcade(page)).not.toHaveAttribute("data-focus", start!);
+    await page.getByTestId("arcade-pick-juggle").tap();
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    const box = (await page.getByTestId("arcade-stage").boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width * 0.75, box.y + box.height * 0.6);
+    await expect(juggle(page)).toHaveAttribute("data-state", "playing");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect
+      .poll(() => page.getByTestId("arcade-stage").locator("canvas").evaluate((c: HTMLCanvasElement) => c.width > c.height))
+      .toBe(true);
+    expect(await distinctColors(page, "arcade-stage")).toBeGreaterThan(20);
+  });
+});
