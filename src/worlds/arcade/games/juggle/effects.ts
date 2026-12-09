@@ -75,6 +75,7 @@ export class Effects {
       if (e.kind === "catch") this.caught(e.hand, e.ball.id, e.perfect, e.points, e.combo);
       else if (e.kind === "throw") this.hands[e.hand].vx += 2.2;
       else if (e.kind === "whiff") this.whiffed(e.hand);
+      else if (e.kind === "fumble") this.fumbled(e.hand);
       else if (e.kind === "add") this.banner = { text: `${j.count} balls!`, age: 0 };
       else if (e.kind === "drop") this.dropped(j.position(e.ball));
       else if (e.kind === "bounce") this.shake = Math.max(this.shake, this.calm ? 0 : Math.min(0.5, e.speed * 0.06));
@@ -148,6 +149,13 @@ export class Effects {
     const m = this.hands[hand];
     m.whiff = 1;
     m.vx += (Math.random() < 0.5 ? -1 : 1) * 1.6;
+  }
+
+  private fumbled(hand: Hand) {
+    this.whiffed(hand);
+    const x = (hand ? 1 : -1) * CATCH_X;
+    this.ripples.push({ x, y: HAND_Y, age: 0, life: 0.45, color: "#ff4d6d", reach: 0.3 });
+    this.popups.push({ x, y: HAND_Y + 0.32, text: "too early", color: "#ff4d6d", age: 0, life: 0.9, size: 22 });
   }
 
   private dropped(at: { x: number; y: number }) {

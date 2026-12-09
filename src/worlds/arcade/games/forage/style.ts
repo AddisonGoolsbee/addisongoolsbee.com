@@ -66,8 +66,11 @@ export const css = `
 .fg-rules li::before { counter-increment: rule; content: counter(rule); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%; background: #115e59; color: #fffdf6; font: 600 15px/28px Fredoka, sans-serif; text-align: center; }
 .fg-best { margin: 10px 0 0; font-size: 14.5px; color: #4f556e; }
 
-.fg-sheet { width: min(1140px, 100%); padding: 26px 28px 22px; }
-.fg-sheet-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.fg-sheet { width: min(1140px, 100%); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.fg-sheet-body { min-height: 0; overflow: auto; padding: 26px 28px 18px; }
+.fg-sheet-head { margin-bottom: 18px; }
+.fg-sheet-foot { flex: none; display: flex; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid rgba(26,33,56,.07); background: #f7f6f2; }
+.fg-sheet-foot .fg-go { min-width: 220px; }
 .fg-sheet-head h2 { font-size: 30px; }
 .fg-book { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .fg-species { background: #fffdf6; border-radius: 20px; padding: 14px; box-shadow: inset 0 0 0 1px rgba(26,33,56,.06); animation: fg-rise .65s ${spring} both; }
@@ -97,6 +100,12 @@ export const css = `
 .fg-checks { position: absolute; top: 16px; left: 16px; display: flex; gap: 6px; pointer-events: none; }
 .fg-check { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: rgba(26,33,56,.06); color: rgba(26,33,56,.42); font: 800 12px Nunito, sans-serif; transition: transform .5s ${spring}, background .3s, color .3s; }
 .fg-check-on { background: #115e59; color: #fffdf6; transform: scale(1.06); }
+.fg-outcome-slot { position: absolute; top: 50px; left: 16px; pointer-events: none; }
+.fg-outcome { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 12px 6px 8px; border-radius: 999px; background: #1a2138; color: #fffdf6; font: 800 14px Nunito, sans-serif; box-shadow: 0 10px 22px -12px rgba(0,0,0,.7); animation: fg-pop-in .55s ${spring} both; }
+.fg-outcome .fg-icon { opacity: .7; }
+.fg-outcome-none { background: #115e59; }
+.fg-dot { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,253,246,.9); }
+@keyframes fg-pop-in { from { opacity: 0; transform: translateY(-6px) scale(.7); } }
 .fg-stage-hint { position: absolute; top: 19px; right: 18px; margin: 0; font-size: 13px; color: #4f556e; pointer-events: none; }
 .fg-handle { display: flex; gap: 10px; justify-content: center; padding: 0 16px 16px; }
 .fg-compare { overflow: auto; padding: 20px 20px 12px; min-height: 0; }
@@ -125,14 +134,17 @@ export const css = `
 .fg[data-narrow="1"] .fg-veil { padding: 8px; }
 .fg[data-narrow="1"] .fg-title { padding: 24px 22px 20px; }
 .fg[data-narrow="1"] .fg-title h1 { font-size: 52px; }
-.fg[data-narrow="1"] .fg-sheet { padding: 18px 14px 16px; }
+.fg[data-narrow="1"] .fg-sheet { height: 100%; border-radius: 22px; }
+.fg[data-narrow="1"] .fg-sheet-body { padding: 18px 14px 12px; }
+.fg[data-narrow="1"] .fg-sheet-foot { padding: 10px; }
+.fg[data-narrow="1"] .fg-sheet-foot .fg-go { flex: 1; min-width: 0; }
 .fg[data-narrow="1"] .fg-sheet-head h2 { font-size: 24px; }
-.fg[data-narrow="1"] .fg-sheet-head .fg-go { width: 100%; }
 .fg[data-narrow="1"] .fg-book { grid-template-columns: minmax(0, 1fr); }
 .fg[data-narrow="1"] .fg-inspect { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) auto; border-radius: 22px; }
 .fg[data-narrow="1"] .fg-specimen { border-right: 0; border-bottom: 1px solid rgba(26,33,56,.07); }
 .fg[data-narrow="1"] .fg-stage-hint { display: none; }
 .fg[data-narrow="1"] .fg-checks { top: 10px; left: 10px; }
+.fg[data-narrow="1"] .fg-outcome-slot { top: 42px; left: 10px; }
 .fg[data-narrow="1"] .fg-handle { padding: 0 10px 10px; }
 .fg[data-narrow="1"] .fg-handle .fg-soft { flex: 1; min-height: 46px; }
 .fg[data-narrow="1"] .fg-compare { padding: 12px 12px 8px; }

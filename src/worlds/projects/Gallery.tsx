@@ -3,6 +3,8 @@ import { Portal } from "solid-js/web";
 import { pictureUrl, type Picture, type Repo } from "./data";
 
 const SPRING = "cubic-bezier(.34,1.56,.64,1)";
+const KIND = { readme: ", from its README", site: ", a screenshot of the live site", code: ", drawn from its code" } as const;
+const CHIP = { site: "Live site", code: "From the code" } as const;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const Lightbox: Component<{
@@ -118,7 +120,7 @@ const Lightbox: Component<{
             <span class="block text-xs text-starlight/50 mt-0.5">
               {props.repo.name}
               {many() ? `, ${props.index + 1} of ${pics().length}` : ""}
-              {pic().site ? ", a screenshot of the live site" : ""}
+              {KIND[pic().kind ?? "readme"]}
             </span>
           </p>
           <Show when={many()}>
@@ -181,8 +183,8 @@ const Gallery: Component<{ repo: Repo; phone: boolean }> = (props) => {
           class={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-500 ${loaded() ? "opacity-100" : "opacity-0"}`}
           onLoad={() => setLoaded(true)}
         />
-        <Show when={pic().site}>
-          <span class="absolute left-2.5 top-2.5 rounded-full bg-ink/75 text-starlight text-[0.7rem] font-bold uppercase tracking-wider px-2 py-0.5">Live site</span>
+        <Show when={pic().kind}>
+          {(kind) => <span class="absolute left-2.5 top-2.5 rounded-full bg-ink/75 text-starlight text-[0.7rem] font-bold uppercase tracking-wider px-2 py-0.5">{CHIP[kind()]}</span>}
         </Show>
         <span class="absolute right-2.5 bottom-2.5 w-8 h-8 rounded-full grid place-items-center bg-ink/70 text-starlight transition-transform duration-300 ease-spring group-hover:scale-110">
           <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true">

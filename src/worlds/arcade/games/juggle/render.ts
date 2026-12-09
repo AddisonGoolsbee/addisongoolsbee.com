@@ -1,4 +1,4 @@
-import type { Ball, Juggle } from "./engine";
+import type { Ball, Juggle, Miss } from "./engine";
 import { ballColor, type Effects } from "./effects";
 import { BALL_R, CATCH_X, HAND_Y, apexHeight, type Hand } from "./physics";
 import { flightTime, multiplier } from "./rhythm";
@@ -9,7 +9,6 @@ const SKIN_SHADE = "#cfcabd";
 const SKIN_LIT = "#ffffff";
 const SLEEVE = "#115e59";
 const SLEEVE_LIT = "#1b847c";
-const TEAL = "#2dd4bf";
 const GOLD = "#ffcf3f";
 const STAR = "#e8edff";
 const FONT = "Fredoka, Nunito, ui-rounded, sans-serif";
@@ -283,7 +282,31 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     ctx.globalAlpha = 1;
   }
 
-  function hud(j: Juggle, fx: Effects) {
+  function missMark(miss: Miss, k: number, r: number) {
+    const side = miss.hand ? 1 : -1;
+    const x = sx(side * CATCH_X);
+    const y = sy(HAND_Y);
+    ctx.strokeStyle = "#ff4d6d";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.25 + 0.12 * k, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const text = miss.early !== null ? `${miss.early.toFixed(2)} s early` : miss.late !== null ? `${miss.late.toFixed(2)} s late` : "missed";
+    ctx.font = `700 ${W < 520 ? 15 : 18}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const ty = y + r * 1.25 + 0.12 * k + 18;
+    const tx = Math.min(W - 60, Math.max(60, x));
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = INK;
+    ctx.strokeText(text, tx, ty);
+    ctx.fillStyle = "#ff4d6d";
+    ctx.fillText(text, tx, ty);
+  }
+
+  function hud(j: Juggle) {
     const small = W < 520;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
@@ -419,6 +442,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       banner(j, fx);
       drawHand(0, fx, k, zone[0]);
       drawHand(1, fx, k, zone[1]);
+      if (j.miss) missMark(j.miss, k, r);
 
       for (const b of j.balls) {
         if (b.mode === "flying" && t > b.launch) {
@@ -483,12 +507,12 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       for (const hand of [0, 1] as Hand[]) {
         const side = hand ? 1 : -1;
         const x = Math.min(W - 34, Math.max(34, sx(side * CATCH_X) + side * 0.36 * k));
-        const label = opts.touch ? "tap" : hand ? "→" : "←";
         const hot = ready ? hand === 1 : zone[hand];
+        const label = hot && !ready ? "now" : opts.touch ? "tap" : hand ? "→" : "←";
         keycap(x, capY, label, ready ? (hand ? pulse : 0.45) : hints * (hot ? 1 : 0.55), hot);
       }
 
-      hud(j, fx);
+      hud(j);
       if (fx.flash > 0) {
         ctx.globalAlpha = fx.flash * 0.3;
         ctx.fillStyle = "#ffffff";

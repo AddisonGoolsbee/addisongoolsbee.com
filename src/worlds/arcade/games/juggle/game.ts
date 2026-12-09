@@ -4,6 +4,7 @@ import { Effects } from "./effects";
 import { Juggle, type JuggleEvent } from "./engine";
 import type { Hand } from "./physics";
 import { createView } from "./render";
+import { missText, plural, timingBar } from "./verdict";
 
 const LEFT = new Set(["ArrowLeft", "KeyA", "KeyF", "KeyZ"]);
 const RIGHT = new Set(["ArrowRight", "KeyD", "KeyJ", "KeyM"]);
@@ -11,9 +12,9 @@ const RESTART_DELAY = 600;
 const KBD = "inline-block min-w-[1.6em] rounded-md border-2 border-ink/25 bg-white px-1 font-display font-bold text-ink";
 
 const CARD =
-  "paper absolute left-1/2 top-[16%] w-[min(88%,25rem)] -translate-x-1/2 rounded-3xl px-6 py-5 text-center text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring";
+  "paper absolute left-1/2 w-[min(88%,25rem)] -translate-x-1/2 rounded-3xl px-6 py-5 text-center text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring";
 
-function card(html: string, extra = "") {
+function card(html: string, extra: string) {
   const el = document.createElement("div");
   el.className = `${CARD} ${extra}`;
   el.innerHTML = html;
@@ -36,23 +37,34 @@ const mount: ArcadeMount = (root, host) => {
   el.append(canvas);
 
   const keys = host.touch
-    ? "Tap the <b>right</b> side to throw. When a ball comes down, tap the side it lands on."
-    : `Press <kbd class="${KBD}">→</kbd> to throw. When a ball comes down, press <kbd class="${KBD}">←</kbd> or <kbd class="${KBD}">→</kbd> for the hand it lands in.`;
+    ? "Tap the <b>right</b> side to throw. Tap a side just as a ball drops into its ring."
+    : `Press <kbd class="${KBD}">→</kbd> to throw. Press <kbd class="${KBD}">←</kbd> or <kbd class="${KBD}">→</kbd> just as a ball drops into that hand's ring.`;
   const ready = card(
-    `<p class="text-2xl font-bold">Keep them all up</p><p class="mt-2 font-sans text-[15px] leading-snug text-muted">${keys} More balls join as you go.</p>`,
-    "pointer-events-none",
+    `<p class="text-2xl font-bold">Keep them all up</p><p class="mt-2 font-sans text-[15px] leading-snug text-muted">${keys} Grab too early and it slips through. More balls join as you go.</p>`,
+    "pointer-events-none top-[16%]",
   );
   const over = card(
     `<p class="text-lg font-bold text-berry" data-role="title">Dropped!</p>
      <p class="text-6xl font-bold leading-none mt-1" data-role="score">0</p>
-     <p class="mt-2 font-sans text-sm text-muted" data-role="stats"></p>
+     <p class="mt-3 font-sans text-[15px] font-bold" data-role="why"></p>
+     <div class="relative mx-auto mt-1 h-10 w-full max-w-[17rem]" aria-hidden="true">
+       <div class="absolute inset-x-0 top-3 h-2.5 rounded-full bg-ink/10"></div>
+       <div data-role="window" class="absolute top-3 h-2.5 rounded-full bg-turquoise/80"></div>
+       <div class="absolute left-1/2 top-1.5 h-[22px] w-0.5 -translate-x-1/2 bg-ink/50"></div>
+       <div data-role="press" class="absolute top-1 h-6 w-2 -translate-x-1/2 rounded-full border-2 border-white bg-berry shadow"></div>
+       <span class="absolute left-0 top-6 font-sans text-[11px] text-muted">early</span>
+       <span class="absolute left-1/2 top-6 -translate-x-1/2 font-sans text-[11px] text-muted">lands</span>
+       <span class="absolute right-0 top-6 font-sans text-[11px] text-muted">late</span>
+     </div>
+     <p class="mt-1 font-sans text-sm text-muted" data-role="stats"></p>
      <p class="mt-1 font-sans text-sm font-bold text-turquoise" data-role="best"></p>
      <button data-testid="juggle-restart" class="press mt-4 rounded-full bg-gold px-6 py-2 text-lg font-bold text-ink hover:scale-105 active:scale-95">Play again</button>
      <p class="mt-2 font-sans text-xs text-muted">${host.touch ? "or tap anywhere" : "or press space"}</p>`,
+    "top-[7%]",
   );
   const paused = card(
     `<p class="text-2xl font-bold">Paused</p><p class="mt-1 font-sans text-sm text-muted">${host.touch ? "Tap" : "Press any key"} to keep juggling.</p>`,
-    "pointer-events-none",
+    "pointer-events-none top-[16%]",
   );
   el.append(ready, over, paused);
   root.append(el);
@@ -85,6 +97,7 @@ const mount: ArcadeMount = (root, host) => {
       balls: String(game.count),
       catches: String(game.catches),
       zone: [zone[0] ? "left" : "", zone[1] ? "right" : ""].filter(Boolean).join(" "),
+      miss: game.miss ? missText(game.miss) : "",
     };
     for (const [key, value] of Object.entries(data)) if (el.dataset[key] !== value) el.dataset[key] = value;
   };
@@ -93,7 +106,7 @@ const mount: ArcadeMount = (root, host) => {
     fx.apply(events, game);
     for (const e of events) {
       if (e.kind === "catch") sound.caught(e.combo, e.perfect);
-      else if (e.kind === "whiff") sound.whiff();
+      else if (e.kind === "whiff" || e.kind === "fumble") sound.whiff();
       else if (e.kind === "add") sound.added();
       else if (e.kind === "bounce") sound.bounce(e.speed);
       else if (e.kind === "drop") {
@@ -101,7 +114,13 @@ const mount: ArcadeMount = (root, host) => {
         host.submit(e.score);
       } else if (e.kind === "over") {
         field("score").textContent = String(e.score);
-        field("stats").textContent = `${game.catches} catches · ${game.count} balls · best combo ${game.bestCombo}`;
+        const miss = game.miss!;
+        const bar = timingBar(miss);
+        field("why").textContent = missText(miss);
+        Object.assign(field("window").style, { left: `${bar.windowFrom * 100}%`, width: `${(bar.windowTo - bar.windowFrom) * 100}%` });
+        field("press").style.left = `${(bar.press ?? 0) * 100}%`;
+        field("press").style.visibility = bar.press === null ? "hidden" : "visible";
+        field("stats").textContent = `${plural(game.catches, "catch", "catches")} · ${plural(game.count, "ball", "balls")} · best combo ${game.bestCombo}`;
         field("best").textContent = e.score > bestBefore ? "New best!" : `Best ${host.best()}`;
         overAt = performance.now();
         show(over, true);
@@ -115,7 +134,7 @@ const mount: ArcadeMount = (root, host) => {
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
     if (isPaused) return;
-    game.advance(dt * fx.timeScale());
+    game.advance(dt * (game.guiding() ? 0.45 : fx.timeScale()));
     handle(game.drain());
     fx.step(dt);
     const preview = game.phase === "playing" ? Math.max(0, 1 - game.catches / 28) * 0.55 : 0;

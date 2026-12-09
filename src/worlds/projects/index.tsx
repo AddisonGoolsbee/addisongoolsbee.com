@@ -489,7 +489,7 @@ const Projects: Component = () => {
       <Show when={hint() && !repo()}>
         <div class="pj-rise absolute inset-x-0 bottom-[118px] z-10 flex justify-center pointer-events-none px-4">
           <p data-blocks class="pj-glass rounded-full px-5 py-2.5 text-sm font-semibold text-starlight/85 text-center">
-            {coarse ? "Drag to look around, pinch to fly in, tap any glow" : "Drag to look around, scroll to fly in, click any glow. WASD drifts."}
+            {coarse ? "Drag to look around, pinch to fly in, tap any glow" : "Move the mouse to look, scroll to fly in, click any glow. WASD drifts."}
           </p>
         </div>
       </Show>

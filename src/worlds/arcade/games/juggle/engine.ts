@@ -19,6 +19,7 @@ import {
   beatOf,
   catchPoints,
   catchWindow,
+  type CatchWindow,
   flightTime,
   openArrival,
   snapArrival,
@@ -41,6 +42,14 @@ export interface Ball {
   vy: number;
   spin: number;
   tossed: boolean;
+  grabbedAt: number | null;
+}
+
+export interface Miss {
+  hand: Hand;
+  early: number | null;
+  late: number | null;
+  window: CatchWindow;
 }
 
 export type JuggleEvent =
@@ -48,6 +57,7 @@ export type JuggleEvent =
   | { kind: "throw"; hand: Hand; ball: Ball }
   | { kind: "catch"; hand: Hand; ball: Ball; perfect: boolean; points: number; combo: number }
   | { kind: "whiff"; hand: Hand }
+  | { kind: "fumble"; hand: Hand; ball: Ball; early: number }
   | { kind: "add"; hand: Hand; ball: Ball }
   | { kind: "drop"; ball: Ball; score: number }
   | { kind: "bounce"; ball: Ball; speed: number }
@@ -55,6 +65,9 @@ export type JuggleEvent =
 
 const WHIFF_LOCK = 0.25;
 const SETTLE = 1.5;
+const LATE_READ = 0.8;
+const GUIDE_CATCHES = 2;
+const GUIDE_LEAD = 0.6;
 const TOSS_X = 2.4;
 
 export class Juggle {
@@ -68,9 +81,11 @@ export class Juggle {
   events: JuggleEvent[] = [];
   lockedUntil: [number, number] = [0, 0];
   droppedAt = 0;
+  miss: Miss | null = null;
   private beat = beatOf(1);
   private anchor = 0;
   private nextId = 0;
+  private missedAt = 0;
 
   constructor(private random: () => number = Math.random) {
     this.balls.push(this.ball(1));
@@ -86,15 +101,24 @@ export class Juggle {
 
   press(hand: Hand) {
     if (this.phase === "ready") return this.start();
+    if (this.phase === "dropped") return this.readLate(hand);
     if (this.phase !== "playing" || this.time < this.lockedUntil[hand]) return;
     const w = this.window();
-    const due = this.balls
-      .filter((b) => b.mode === "flying" && b.hand === hand && this.time >= b.arrive - w.early && this.time <= b.arrive + w.late)
+    const mine = this.balls.filter((b) => b.mode === "flying" && b.hand === hand && b.grabbedAt === null);
+    const due = mine
+      .filter((b) => this.time >= b.arrive - w.early && this.time <= b.arrive + w.late)
       .sort((a, b) => Math.abs(this.time - a.arrive) - Math.abs(this.time - b.arrive))[0];
     if (!due) {
-      this.lockedUntil[hand] = this.time + WHIFF_LOCK;
+      const incoming = mine.sort((a, b) => a.arrive - b.arrive)[0];
       this.combo = 0;
-      this.events.push({ kind: "whiff", hand });
+      if (incoming) {
+        incoming.grabbedAt = this.time;
+        this.lockedUntil[hand] = incoming.arrive + w.late;
+        this.events.push({ kind: "fumble", hand, ball: incoming, early: incoming.arrive - this.time });
+      } else {
+        this.lockedUntil[hand] = this.time + WHIFF_LOCK;
+        this.events.push({ kind: "whiff", hand });
+      }
       return;
     }
     const perfect = Math.abs(this.time - due.arrive) <= w.perfect;
@@ -133,8 +157,16 @@ export class Juggle {
     const w = this.window();
     const near = (hand: Hand) =>
       this.phase === "playing" &&
-      this.balls.some((b) => b.mode === "flying" && b.hand === hand && Math.abs(this.time - b.arrive) <= Math.min(w.early, w.late) * 0.5);
+      this.balls.some((b) => b.mode === "flying" && b.hand === hand && b.grabbedAt === null && Math.abs(this.time - b.arrive) <= Math.min(w.early, w.late) * 0.5);
     return [near(0), near(1)];
+  }
+
+  guiding() {
+    return (
+      this.phase === "playing" &&
+      this.catches < GUIDE_CATCHES &&
+      this.balls.some((b) => b.mode === "flying" && b.grabbedAt === null && b.arrive - this.time < GUIDE_LEAD && b.arrive > this.time)
+    );
   }
 
   drain() {
@@ -168,6 +200,7 @@ export class Juggle {
       vy: 0,
       spin: (this.random() < 0.5 ? -1 : 1) * (5 + this.random() * 5),
       tossed: false,
+      grabbedAt: null,
     };
   }
 
@@ -188,6 +221,7 @@ export class Juggle {
     b.hand = to;
     b.mode = "flying";
     b.tossed = false;
+    b.grabbedAt = null;
     this.events.push({ kind: "throw", hand, ball: b });
   }
 
@@ -215,9 +249,22 @@ export class Juggle {
     this.events.push({ kind: "add", hand, ball: b });
   }
 
+  private readLate(hand: Hand) {
+    const miss = this.miss!;
+    if (miss.early !== null || miss.late !== null || hand !== miss.hand || this.time - this.missedAt > LATE_READ) return;
+    miss.late = this.time - this.missedAt;
+  }
+
   private drop(missed: Ball) {
     this.phase = "dropped";
     this.droppedAt = this.time;
+    this.missedAt = missed.arrive;
+    this.miss = {
+      hand: missed.hand,
+      early: missed.grabbedAt === null ? null : missed.arrive - missed.grabbedAt,
+      late: null,
+      window: this.window(),
+    };
     for (const b of this.balls) {
       const p = this.position(b);
       const v = b.mode === "flying" && this.time >= b.launch ? arcVelocity(b.arc, this.time) : { x: 0, y: 0 };
