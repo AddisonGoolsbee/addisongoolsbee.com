@@ -42,7 +42,7 @@ const inArchive = (angle: number, r: number): V3 => {
 };
 
 export const JUGS: { id: string; at: V3; fill: number; capped: boolean }[] = [
-  { id: "jug-prints", at: [2.4, 0, 1.1], fill: 1, capped: true },
+  { id: "jug-prints", at: [2.8, 0, 3.6], fill: 1, capped: true },
   { id: "jug-crate", at: [-3.45, 1.85, 0.9], fill: 0.8, capped: false },
   { id: "jug-column", at: [-1.75, 0, 2.3], fill: 1, capped: true },
   { id: "jug-board", at: inArchive(-136, 6.9), fill: 0.55, capped: false },
