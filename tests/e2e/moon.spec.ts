@@ -7,7 +7,7 @@ const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`
 const num = async (page: Page, key: string) => Number(await stat(page, key));
 const position = async (page: Page) => (await stat(page, "pos"))!.split(" ").map(Number);
 
-type Spot = "rock" | "jug" | "pad" | "dust" | "landing";
+type Spot = "rock" | "jug" | "pad" | "dust" | "sling" | "landing";
 
 async function openMoon(page: Page, path = "/moon") {
   await page.goto(path);
@@ -38,6 +38,9 @@ async function standAt(page: Page, spot: Spot) {
     } else if (spot === "pad") {
       const pad = v.normalize(t.PAD);
       face(v.surfacePoint(pad, v.headingTowards(pad, t.SPAWN), 0.3 / R), t.SPAWN, 0);
+    } else if (spot === "sling") {
+      const s = v.normalize(t.SLING);
+      face(v.surfacePoint(s, v.headingTowards(s, t.SPAWN), 2.5 / R), s, -0.2);
     } else if (spot === "dust") {
       const dust = v.normalize(t.DUST);
       face(v.surfacePoint(dust, v.headingTowards(dust, t.SPAWN), 1.5 / R), dust, -0.9);
@@ -46,6 +49,20 @@ async function standAt(page: Page, spot: Spot) {
   await openMoon(page);
   await expect(world(page)).toHaveAttribute("data-mode", "play");
 }
+
+async function flyUp(page: Page) {
+  await standAt(page, "sling");
+  await page.keyboard.down("KeyW");
+  await expect(world(page)).toHaveAttribute("data-mode", "sky", { timeout: 10_000 });
+  await page.keyboard.up("KeyW");
+  await expect(world(page)).toHaveAttribute("data-sky", "sprig", { timeout: 10_000 });
+  await expect(world(page)).toHaveAttribute("data-sky-grounded", "true", { timeout: 10_000 });
+}
+
+const sky = (page: Page) => ({
+  near: (item: string) => page.evaluate((i) => (window as unknown as { __moonSky: { near(i: string): void } }).__moonSky.near(i), item),
+  pad: (id: string) => page.evaluate((i) => (window as unknown as { __moonSky: { pad(i: string): void } }).__moonSky.pad(i), id),
+});
 
 async function dragLook(page: Page, dx: number, dy: number) {
   const box = (await page.getByTestId("moon-canvas").boundingBox())!;
@@ -207,6 +224,53 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-found", "");
     await page.keyboard.press("KeyE");
     await expect(page.getByText("Your pocket already has some.")).toBeVisible();
+  });
+
+  test.describe("the planets", () => {
+    test("the gold ring flings you to the first planet, and its home pad brings you back to the moon", async ({ page }) => {
+      await flyUp(page);
+      await expect(world(page)).toHaveAttribute("data-sky-flights", "1");
+      await expect(page.getByTestId("moon-compass")).toHaveCount(0);
+      await sky(page).pad("sprig-home");
+      await expect(world(page)).toHaveAttribute("data-sky-flying", "sprig-home", { timeout: 5_000 });
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 15_000 });
+      await expect(world(page)).toHaveAttribute("data-sky", "");
+      await expect(page.getByTestId("moon-compass")).toHaveCount(1);
+      const [x, y, z] = await position(page);
+      const sling: number[] = await page.evaluate(async (path) => (await import(path)).SLING, "/src/worlds/moon/terrain.ts");
+      const up = Math.hypot(x, y, z);
+      expect(Math.acos((x * sling[0] + y * sling[1] + z * sling[2]) / up) * 36).toBeLessThan(4);
+    });
+
+    test("a find inside the hollow planet goes into the pocket when you aim at it and press E", async ({ page }) => {
+      await flyUp(page);
+      await sky(page).near("sky-echo");
+      await expect(world(page)).toHaveAttribute("data-sky", "locket");
+      await page.keyboard.press("KeyE");
+      await expect(world(page)).toHaveAttribute("data-sky-hover", "sky-echo");
+      await page.keyboard.press("KeyE");
+      await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /sky-echo/);
+      await expect(world(page)).toHaveAttribute("data-found", "");
+    });
+
+    test("under reduced motion the ring fades you across, and a sapling held on the tiny planet grows a second tree", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await standAt(page, "sling");
+      await page.evaluate(() => {
+        const p = (window as unknown as { __pocket: { give(i: string): boolean; combine(a: string, b: string): unknown; hold(i: string): void } }).__pocket;
+        p.give("sky-pear");
+        p.give("sky-root");
+        p.combine("sky-pear", "sky-root");
+        p.hold("sky-sapling");
+      });
+      await expect(page.getByTestId("pocket")).toHaveAttribute("data-held", "sky-sapling");
+      await page.keyboard.down("KeyW");
+      await expect(world(page)).toHaveAttribute("data-mode", "sky", { timeout: 10_000 });
+      await page.keyboard.up("KeyW");
+      await expect(world(page)).toHaveAttribute("data-sky", "sprig", { timeout: 1_500 });
+      await expect(world(page)).toHaveAttribute("data-sky-grove", "true", { timeout: 6_000 });
+      await expect(page.getByTestId("pocket")).not.toHaveAttribute("data-items", /sky-sapling/);
+    });
   });
 
   test("jugs answer only when you face them, and stay lit", async ({ page }) => {

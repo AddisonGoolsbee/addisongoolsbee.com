@@ -9,12 +9,13 @@ import { SAVED_PRINTS, load, store, storeHere, type Here, type Mark } from "./sa
 import { cardFonts } from "./scene/card";
 import { frame as surfaceFrame } from "./scene/props";
 import type { Sound } from "./sound";
-import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
+import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
 import { PHYSICS, basis, createWalker, eyeOf, idleInput, pushOutOfPillar, pushOutOfSphere, sphereTop, stepWalker, type Contact, type WalkInput } from "./walker";
 import { buildWorld, disposeScene } from "./world";
+import { createHop } from "./sky/hop";
 
-export type Mode = "intro" | "arrive" | "play" | "falling" | "launch";
+export type Mode = "intro" | "arrive" | "play" | "falling" | "launch" | "sky";
 export type Arrival = { kind: "space" } | { kind: "vault" } | { kind: "resume"; here: Here };
 
 export interface Prompt {
@@ -47,6 +48,7 @@ export interface Hud {
   aim(cursor: Cursor | null): void;
   compass(marks: CompassMark[]): void;
   goals(list: GoalView[]): void;
+  sky(on: boolean): void;
 }
 
 export interface MoonOptions {
@@ -75,7 +77,7 @@ const FIXED = 1 / 60;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
 type Goal = (typeof GOALS)[number];
 
-type Kind = "rock" | "boulder" | "hatch" | "enter" | "beam" | "pad" | "tower" | "sign" | "henge" | "flag" | "moonlet" | "card" | "plant" | "dust";
+type Kind = "rock" | "boulder" | "hatch" | "enter" | "beam" | "pad" | "tower" | "sign" | "henge" | "flag" | "moonlet" | "card" | "plant" | "dust" | "sling";
 
 interface Target {
   kind: Kind;
@@ -126,6 +128,25 @@ export function startMoon(o: MoonOptions) {
   const aspect = Math.max(1, root.clientWidth) / Math.max(1, root.clientHeight);
   const startHeading = aspect < 1 ? rotateAround(SPAWN_HEADING, SPAWN, -0.32) : SPAWN_HEADING;
   const walker = createWalker(scale(SPAWN, RADIUS + 4.5), startHeading);
+  const hop = createHop({
+    scene,
+    camera,
+    root,
+    canvas,
+    reducedMotion,
+    sound,
+    hud,
+    onLand(to) {
+      walker.pos = to.pos;
+      walker.vel = to.vel;
+      walker.fwd = normalize(tangent(to.fwd, normalize(to.pos)));
+      walker.pitch = to.pitch;
+      walker.grounded = false;
+      mode = "arrive";
+      hud.sky(false);
+    },
+  });
+  const slingTop = addScaled(scale(normalize(SLING), surfaceRadius(SLING)), normalize(SLING), 1.2);
   let mode: Mode = "intro";
   let introT = 0;
   const rimSpot = (arc: number) => surfacePoint(hatchUp, rimOut, arc / RADIUS);
@@ -327,6 +348,7 @@ export function startMoon(o: MoonOptions) {
 
     rocks.forEach((r, i) => offer("rock", i, point(r.body.pos, r.body.radius + 0.25, 9), 3.4, "Kick the rock", "A rock", "Walk up and kick it"));
     offer("dust", 0, point(world.moundBase, 0.7, 12), 3.0, "Scoop some dust", "A pale mound", "Walk up to it");
+    offer("sling", 0, point(slingTop, 1.1, 60), 0, null, "A gold ring", "Stand in it to fly up");
     boulders.forEach((b, i) => offer("boulder", i, point(b.center, b.radius, 9), 0, null, "A boulder", "Jump on top of it"));
 
     const hatchName = seen.has("hatch") ? "The hatch" : "Something half buried";
@@ -944,6 +966,11 @@ export function startMoon(o: MoonOptions) {
         see("hatch");
         once("hatch", "A hatch, half buried. The wheel looks loose.");
       }
+      if (hop.watch(walker, dt)) {
+        mode = "sky";
+        compassKey = "";
+        hud.sky(true);
+      }
       if (onPadZone(PAD_ZONE)) {
         see("pad");
         complete("pad", "A launch pad, aimed at the website");
@@ -960,8 +987,12 @@ export function startMoon(o: MoonOptions) {
       }
     }
 
-    placeCamera(dt, inp);
-    camera.fov = fieldOfView();
+    if (mode === "sky") hop.frame(dt, { x: inp.moveX, z: inp.moveY, run: inp.sprint, jump: inp.jumpHeld || inp.jumpPressed });
+    else {
+      hop.frame(dt, { x: 0, z: 0, run: false, jump: false });
+      placeCamera(dt, inp);
+    }
+    camera.fov = fieldOfView() + (mode === "sky" ? hop.fovKick : 0);
     camera.updateProjectionMatrix();
     placeProps(dt, inp);
     const pixel = renderer.getPixelRatio();
@@ -1008,6 +1039,7 @@ export function startMoon(o: MoonOptions) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", persist);
       ro.disconnect();
+      hop.dispose();
       input.dispose();
       dust.dispose();
       prints.dispose();

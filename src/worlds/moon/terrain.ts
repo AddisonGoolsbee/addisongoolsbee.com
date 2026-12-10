@@ -32,6 +32,7 @@ export const PAD = surfacePoint(SPAWN, heading(-66), 8 / RADIUS);
 export const HENGE: V3 = normalize([0.18, -0.55, 1]);
 export const DIP = surfacePoint(SPAWN, heading(-28), 0.32);
 export const DUST: V3 = normalize([-0.62, -0.68, -0.39]);
+export const SLING = surfacePoint(SPAWN, heading(70), 8 / RADIUS);
 
 export const HATCH_CRATER = 0.17;
 
@@ -49,6 +50,7 @@ const keepClear: { dir: V3; radius: number }[] = [
   { dir: HENGE, radius: 0.3 },
   { dir: DIP, radius: 0.16 },
   { dir: DUST, radius: 0.12 },
+  { dir: SLING, radius: 0.1 },
 ];
 
 function scatterCraters(): Crater[] {
@@ -132,6 +134,7 @@ const FLATS: Flat[] = [
   flat(PAD, 2 / RADIUS, 3.6 / RADIUS),
   flat(HENGE, 6 / RADIUS, 9 / RADIUS),
   flat(SPAWN, 2 / RADIUS, 5 / RADIUS),
+  flat(SLING, 1.8 / RADIUS, 3.4 / RADIUS),
 ];
 
 export function surfaceRadius(dir: V3) {

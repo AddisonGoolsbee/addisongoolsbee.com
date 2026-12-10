@@ -46,6 +46,7 @@ const Moon: Component = () => {
   const [help, setHelp] = createSignal(false);
   const [aim, setAim] = createSignal<Cursor | null>(null);
   const [marks, setMarks] = createSignal<CompassMark[]>([]);
+  const [sky, setSky] = createSignal(false);
   const [goals, setGoals] = createSignal<GoalView[]>([]);
   const [logOpen, setLogOpen] = createSignal(!window.matchMedia("(pointer: coarse)").matches);
   let root!: HTMLDivElement;
@@ -104,6 +105,7 @@ const Moon: Component = () => {
         aim: setAim,
         compass: setMarks,
         goals: setGoals,
+        sky: setSky,
       },
     });
     input = engine.input;
@@ -217,7 +219,9 @@ const Moon: Component = () => {
       </div>
 
       <Show when={playing()}>
-        <Compass marks={marks()} touch={touch()} />
+        <Show when={!sky()}>
+          <Compass marks={marks()} touch={touch()} />
+        </Show>
       </Show>
 
       <div class="absolute top-32 sm:top-24 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-4" aria-live="polite">
@@ -309,7 +313,7 @@ const Moon: Component = () => {
             type="button"
             data-testid="moon-act"
             disabled={!prompt()?.action}
-            class={`${pill} max-w-[12rem] px-5 py-3 text-base transition-opacity ${prompt()?.action ? "press-gold text-ink" : "bg-night/70 text-starlight/60 ring-1 ring-starlight/25"}`}
+            class={`${pill} ${sky() ? "hidden" : ""} max-w-[12rem] px-5 py-3 text-base transition-opacity ${prompt()?.action ? "press-gold text-ink" : "bg-night/70 text-starlight/60 ring-1 ring-starlight/25"}`}
             on:pointerdown={() => input?.touchInteract()}
           >
             {prompt()?.action ? prompt()!.text : "Aim at something"}
