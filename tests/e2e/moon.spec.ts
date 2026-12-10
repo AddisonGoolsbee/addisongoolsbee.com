@@ -313,6 +313,9 @@ test.describe("the moon", () => {
       await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
       await expect(page.getByTestId("moon-stick-idle")).toBeVisible();
+      const compass = (await page.getByTestId("moon-compass").boundingBox())!;
+      const pouch = (await page.getByTestId("pocket-pouch").boundingBox())!;
+      expect(compass.x + compass.width + 14).toBeLessThan(pouch.x);
       await page.getByTestId("moon-jump").tap();
       await expect.poll(() => num(page, "jumps")).toBe(1);
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
