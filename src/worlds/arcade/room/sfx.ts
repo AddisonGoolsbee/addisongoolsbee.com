@@ -38,6 +38,22 @@ export function createRoomSound() {
       blip(2093, 0.06, 0.16, "sine", 0.2);
       blip(2637, 0.12, 0.3, "sine", 0.18);
     },
+    clack() {
+      blip(180, 0, 0.06, "square", 0.1, 90);
+    },
+    clink() {
+      blip(2400, 0, 0.09, "triangle", 0.14, 1900);
+      blip(3100, 0.03, 0.12, "triangle", 0.08, 2600);
+    },
+    thunk() {
+      blip(90, 0, 0.18, "sine", 0.3, 45);
+    },
+    whirr(length: number) {
+      blip(70, 0, length, "sawtooth", 0.035, 95);
+    },
+    buzz() {
+      blip(110, 0, 0.35, "square", 0.08, 100);
+    },
     whoosh(up: boolean) {
       blip(up ? 140 : 520, 0, 0.6, "sawtooth", 0.06, up ? 520 : 140);
     },

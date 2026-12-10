@@ -20,6 +20,9 @@ const SIDE_W = 0.05;
 export const SCREEN = { width: 0.64, height: 0.52, tilt: Math.atan2(0.12, 0.7) };
 const SCREEN_CENTER = new THREE.Vector3(0, 1.45, 0.14);
 const SCREEN_NORMAL = new THREE.Vector3(0, Math.sin(SCREEN.tilt), Math.cos(SCREEN.tilt));
+export const RETURN = { y: 0.3, z: 0.33 };
+export const CABINET_SIZE: [number, number, number] = [0.86, 2.27, 0.97];
+export const CABINET_CENTER: [number, number, number] = [0, 1.135, 0.045];
 
 const shape = (points: P[]) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
 
@@ -54,14 +57,19 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   const artGeo = new THREE.ShapeGeometry(shape(ART));
   artGeo.rotateY(-Math.PI / 2);
   const artMat = new THREE.MeshBasicMaterial({ color: accent, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
-  for (const s of [-1, 1]) {
+  const panels = [-1, 1].map((s) => {
+    const panel = new THREE.Group();
     const side = new THREE.Mesh(sideGeo, sideMat);
     side.position.x = s * (BODY_W + SIDE_W) * 0.5;
-    side.add(new THREE.LineSegments(edgeGeo, edgeMat));
+    const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+    edges.raycast = () => undefined;
+    side.add(edges);
     const art = new THREE.Mesh(artGeo, artMat);
     art.position.x = s * (BODY_W / 2 + SIDE_W + 0.003);
-    group.add(side, art);
-  }
+    panel.add(side, art);
+    group.add(panel);
+    return panel;
+  });
 
   const attract = createAttract(meta);
   const screenMat = new THREE.MeshBasicMaterial({ map: attract.texture, toneMapped: false });
@@ -95,6 +103,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
     bulbGeo,
     new THREE.PointsMaterial({ size: 0.035, map: kit.dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
+  bulbs.raycast = () => undefined;
   group.add(bulbs);
 
   const panelMat = new THREE.MeshLambertMaterial({ color: "#0c0f22", flatShading: true });
@@ -124,6 +133,17 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   slot.position.set(0, 0.58, 0.324);
   group.add(slot);
   group.add(coin);
+  const recess = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.05), new THREE.MeshBasicMaterial({ color: "#010205" }));
+  recess.position.set(0, RETURN.y - 0.025, 0.3235);
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(0.012, 10), new THREE.MeshBasicMaterial({ color: "#d8dde8" }));
+  glint.position.set(0.018, RETURN.y - 0.036, 0.3238);
+  glint.visible = false;
+  const flap = new THREE.Group();
+  flap.position.set(0, RETURN.y, RETURN.z);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.054, 0.008), new THREE.MeshLambertMaterial({ color: "#3a4160", flatShading: true }));
+  lid.position.y = -0.027;
+  flap.add(lid);
+  group.add(recess, glint, flap);
 
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: kit.glow, color: accent, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }),
@@ -135,6 +155,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   );
   spill.position.copy(SCREEN_CENTER).addScaledVector(SCREEN_NORMAL, 0.1);
   spill.scale.set(1.3, 1.1, 1);
+  halo.raycast = spill.raycast = () => undefined;
   group.add(halo, spill);
 
   const pool = new THREE.Mesh(
@@ -150,7 +171,12 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
     pool,
     screenCenter: SCREEN_CENTER,
     screenNormal: SCREEN_NORMAL,
+    panels,
+    flap,
+    glint,
     setShowcase: attract.setShowcase,
+    glitch: attract.glitch,
+    glitching: attract.glitching,
     update(time: number, mode: ScreenMode, best: number | null, enter: number, focus: number, fps: number, near: number) {
       if (time - lastDraw >= 1 / fps || mode === "enter") {
         attract.draw(time, mode, best, enter);

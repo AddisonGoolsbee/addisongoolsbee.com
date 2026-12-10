@@ -8,8 +8,6 @@ export interface ArcadeMeta {
   id: string;
   title: string;
   tagline: string;
-  controls?: string;
-  touchControls?: string;
   unit?: string;
   accent: string;
   showcase?: (storage: Storage) => ArcadeShowcase | undefined;

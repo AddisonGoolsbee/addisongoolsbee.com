@@ -168,7 +168,6 @@ export class Hud {
     this.queue.innerHTML = items
       .map((u, i) => `<span class="${i === 0 && holding ? "" : "opacity-60"}">${icon(u, i === 0 ? 34 : 22)}</span>`)
       .join("");
-    const first = items[0];
   }
 
   showPlay(show: boolean) {

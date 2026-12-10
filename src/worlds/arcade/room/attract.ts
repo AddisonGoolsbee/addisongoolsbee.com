@@ -139,6 +139,21 @@ export function createAttract(meta: ArcadeMeta) {
   const offset = (seed % 1000) / 100;
   const texture = new THREE.CanvasTexture(canvas);
   let show: { title: string; image: HTMLImageElement | null } | null = null;
+  let glitchUntil = -1;
+
+  const garbage = (time: number) => {
+    const cell = 12;
+    const glyphs = "#%&@$*?!0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    c.font = `700 ${cell}px ${FONT}`;
+    for (let y = 0; y < H; y += cell)
+      for (let x = Math.floor(W / 2 / cell) * cell; x < W; x += cell) {
+        const k = Math.sin(x * 12.9898 + y * 78.233 + Math.floor(time * 2) * 0.37) * 43758.5453;
+        const r = k - Math.floor(k);
+        c.fillStyle = ["#04060d", meta.accent, "#ffcf3f", "#e8edff", "#ff4d6d", "#2dd4bf"][Math.floor(r * 6)];
+        if (r < 0.45) c.fillRect(x, y, cell, cell);
+        else c.fillText(glyphs[Math.floor(r * 997) % glyphs.length], x + cell / 2, y + cell / 2);
+      }
+  };
 
   const drawShowcase = (s: { title: string; image: HTMLImageElement | null }) => {
     const top = 26;
@@ -177,6 +192,10 @@ export function createAttract(meta: ArcadeMeta) {
       };
       img.src = s.image;
     },
+    glitch(until: number) {
+      glitchUntil = until;
+    },
+    glitching: (time: number) => time < glitchUntil,
     draw(time: number, mode: ScreenMode, best: number | null, enter: number) {
       const t = time + offset;
       c.setTransform(RES, 0, 0, RES, 0, 0);
@@ -209,6 +228,7 @@ export function createAttract(meta: ArcadeMeta) {
         const blink = mode === "focus" ? Math.sin(time * 9) > -0.3 : Math.sin(time * 3) > 0;
         if (blink) center(mode === "focus" ? "PRESS START" : "FREE PLAY", 18, H - 18, mode === "focus" ? "#ffffff" : meta.accent);
       }
+      if (time < glitchUntil && mode !== "enter") garbage(time);
       c.drawImage(overlay, 0, 0);
       texture.needsUpdate = true;
     },

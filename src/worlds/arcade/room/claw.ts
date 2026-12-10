@@ -1,0 +1,426 @@
+import * as THREE from "three";
+import { box, sphere, type Body, type World } from "../../../engine/physics3d";
+import type { Interact } from "../../../engine/interact";
+import { palette } from "../../../palette";
+import { pocket } from "../../../pocket";
+import { ITEM, PLACE } from "../pocket";
+import type { Kit } from "./cabinet";
+import type { createRoomSound } from "./sfx";
+
+type Sound = ReturnType<typeof createRoomSound>;
+type V3 = [number, number, number];
+
+const FLOOR = 0.86;
+const TOP = 1.76;
+const REST = 1.6;
+const RANGE = 0.33;
+const CHUTE = { x: 0.3, z: 0.3, edge: 0.18 };
+const R = 0.055;
+const PRONG = 0.1;
+const DIAL_STEP = 0.06;
+const LEVER_TRAVEL = 0.05;
+const LEVER_SPEED = 0.22;
+const NEAR = 1.4;
+const ACCENT = "#ff6fae";
+const STOOL = 0.6;
+
+type Phase = "idle" | "ready" | "down" | "close" | "lift" | "carry" | "open";
+
+interface Prize {
+  body: Body;
+  mesh: THREE.Object3D;
+  capsule: boolean;
+  tray: number;
+}
+
+export function buildClaw(o: { physics: World; interact: Interact; world: THREE.Group; scene: THREE.Scene; kit: Kit; sound: Sound; walking: () => boolean }) {
+  const shell = new THREE.Group();
+  shell.position.set(0, 0, 3.7);
+  shell.rotation.y = Math.PI;
+  shell.updateMatrixWorld(true);
+  const live = new THREE.Group();
+  live.position.copy(shell.position);
+  live.rotation.copy(shell.rotation);
+  o.world.add(shell);
+  o.scene.add(live);
+
+  const lambert = (color: string, emissive = "#000000") => new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
+  const bodyMat = lambert("#2a1840");
+  const feltMat = lambert("#3b1d5a");
+  const trimMat = new THREE.MeshBasicMaterial({ color: ACCENT });
+  const solid = (size: V3, at: V3, mat: THREE.Material | null) => {
+    if (mat) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+      mesh.position.set(...at);
+      shell.add(mesh);
+    }
+    o.physics.add({ shape: box(...size), kind: "static", position: shell.localToWorld(new THREE.Vector3(...at)), quaternion: shell.quaternion.clone(), friction: 0.7 });
+  };
+  solid([0.84, FLOOR, 0.6], [0, FLOOR / 2, -0.12], bodyMat);
+  solid([0.6, FLOOR, 0.24], [-0.12, FLOOR / 2, 0.3], bodyMat);
+  solid([0.24, 0.3, 0.24], [0.3, 0.15, 0.3], bodyMat);
+  solid([0.02, 0.56, 0.24], [0.41, 0.58, 0.3], bodyMat);
+  solid([0.24, 0.24, 0.02], [0.3, 0.74, 0.41], bodyMat);
+  solid([0.24, 0.04, 0.02], [0.3, 0.32, 0.43], trimMat);
+  solid([0.01, 0.07, 0.24], [CHUTE.edge, FLOOR + 0.035, 0.3], null);
+  solid([0.24, 0.07, 0.01], [0.3, FLOOR + 0.035, CHUTE.edge], null);
+  solid([0.84, 0.06, 0.14], [0, 0.89, 0.49], bodyMat);
+  const glassH = TOP - FLOOR;
+  solid([0.02, glassH, 0.86], [-0.43, FLOOR + glassH / 2, 0], null);
+  solid([0.02, glassH, 0.86], [0.43, FLOOR + glassH / 2, 0], null);
+  solid([0.86, glassH, 0.02], [0, FLOOR + glassH / 2, -0.43], null);
+  solid([0.86, glassH, 0.02], [0, FLOOR + glassH / 2, 0.43], null);
+  solid([0.9, 0.24, 0.9], [0, TOP + 0.12, 0], lambert(ACCENT, "#5a1238"));
+  solid([0.24, STOOL, 0.24], [-0.8, STOOL / 2, 0], lambert("#1e2650"));
+
+  const felt = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), feltMat);
+  felt.rotation.x = -Math.PI / 2;
+  felt.position.y = FLOOR + 0.002;
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), new THREE.MeshBasicMaterial({ color: "#05020a" }));
+  hole.rotation.x = -Math.PI / 2;
+  hole.position.set(0.3, FLOOR + 0.004, 0.3);
+  const lipMat = new THREE.MeshBasicMaterial({ color: "#c8f3ff", transparent: true, opacity: 0.3, depthWrite: false });
+  const lipA = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.07), lipMat);
+  lipA.position.set(CHUTE.edge, FLOOR + 0.035, 0.3);
+  lipA.rotation.y = Math.PI / 2;
+  const lipB = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.07), lipMat);
+  lipB.position.set(0.3, FLOOR + 0.035, CHUTE.edge);
+  shell.add(felt, hole, lipA, lipB);
+
+  const glassMat = new THREE.MeshBasicMaterial({ color: "#9fe8ff", transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+  for (const [w, at, ry] of [
+    [0.86, [0, FLOOR + glassH / 2, 0.43], 0],
+    [0.86, [0, FLOOR + glassH / 2, -0.43], 0],
+    [0.86, [0.43, FLOOR + glassH / 2, 0], Math.PI / 2],
+    [0.86, [-0.43, FLOOR + glassH / 2, 0], Math.PI / 2],
+  ] as [number, V3, number][]) {
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, glassH), glassMat);
+    pane.position.set(...at);
+    pane.rotation.y = ry;
+    shell.add(pane);
+  }
+  for (const x of [-0.43, 0.43])
+    for (const z of [-0.43, 0.43]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, glassH, 0.03), trimMat);
+      post.position.set(x, FLOOR + glassH / 2, z);
+      shell.add(post);
+    }
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: o.kit.glow, color: ACCENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }),
+  );
+  halo.position.set(0, TOP + 0.12, 0.5);
+  halo.scale.set(1.5, 0.7, 1);
+  halo.raycast = () => undefined;
+  shell.add(halo);
+  const slotMat = new THREE.MeshBasicMaterial({ color: "#3a2010" });
+  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.05), slotMat);
+  slot.position.set(-0.05, 0.7, 0.4205);
+  shell.add(slot);
+
+  const steel = lambert("#c3c9d8");
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.02, 0.03), steel);
+  const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), steel);
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1, 0.004), lambert("#1a1a22"));
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.04, 8), steel);
+  const prongs = [0, 1, 2].map((k) => {
+    const pivot = new THREE.Group();
+    pivot.rotation.y = (k * Math.PI * 2) / 3;
+    const arm = new THREE.Group();
+    arm.position.x = 0.026;
+    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.008, PRONG, 0.014), steel);
+    finger.position.y = -PRONG / 2;
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.014), steel);
+    tip.position.set(-0.012, -PRONG, 0);
+    arm.add(finger, tip);
+    pivot.add(arm);
+    hub.add(pivot);
+    return arm;
+  });
+  live.add(rail, carriage, cable, hub);
+
+  const panelMat = lambert("#140a22");
+  const dial = new THREE.Group();
+  dial.position.set(-0.24, 0.92, 0.5);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.022, 14), lambert("#e8edff"));
+  disc.position.y = 0.011;
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8), lambert(ACCENT));
+  knob.position.set(0.05, 0.04, 0);
+  dial.add(disc, knob);
+  const leverPlate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.006, 0.14), panelMat);
+  leverPlate.position.set(0.24, 0.923, 0.5);
+  const lever = new THREE.Group();
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 6), panelMat);
+  stick.position.y = 0.045;
+  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.026, 0), lambert(palette.gold));
+  ball.position.y = 0.095;
+  lever.add(stick, ball);
+  const button = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.024, 12), new THREE.MeshLambertMaterial({ color: palette.berry, emissive: "#3a0812", flatShading: true }));
+  button.position.set(0.03, 0.932, 0.52);
+  live.add(dial, leverPlate, lever, button);
+  live.updateMatrixWorld(true);
+
+  const prizes: Prize[] = [];
+  const dudColors = ["#7fe283", "#6fb8ff", "#a26bff", "#ff8a3d", "#2dd4bf", "#e8edff", "#ff4d6d"];
+  const addPrize = (local: THREE.Vector3, capsule: boolean, color: string) => {
+    let mesh: THREE.Object3D;
+    if (capsule) {
+      mesh = new THREE.Group();
+      const top = new THREE.Mesh(new THREE.SphereGeometry(R, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert(palette.gold, "#3a2a00"));
+      const bottom = new THREE.Mesh(new THREE.SphereGeometry(R, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lambert(ACCENT));
+      mesh.add(top, bottom);
+    } else mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(R, 1), lambert(color));
+    const body = o.physics.add({ shape: sphere(R), position: shell.localToWorld(local.clone()), mass: 0.08, friction: 0.9, restitution: 0.05, linearDamping: 0.4, angularDamping: 1.2 });
+    o.physics.bind(body, mesh);
+    o.scene.add(mesh);
+    prizes.push({ body, mesh, capsule, tray: 0 });
+  };
+  const spots: [number, number][] = [
+    [-0.3, -0.3], [-0.18, -0.31], [-0.06, -0.29], [0.07, -0.3], [-0.31, -0.17], [-0.19, -0.18],
+    [-0.07, -0.16], [0.06, -0.17], [-0.3, -0.05], [-0.18, -0.04], [0.06, -0.04], [-0.3, 0.08],
+  ];
+  const capsuleSpot = 6;
+  spots.forEach(([x, z], k) => {
+    if (k === capsuleSpot && pocket.has(ITEM.capsule)) return;
+    addPrize(new THREE.Vector3(x, FLOOR + R + 0.002, z), k === capsuleSpot, dudColors[k % dudColors.length]);
+  });
+
+  let phase: Phase = "idle";
+  let credits = 0;
+  let paying = false;
+  const claw = { x: CHUTE.x, z: CHUTE.z, y: REST, open: 0.5, t: 0 };
+  let caught: { prize: Prize; offset: THREE.Vector3; grip: number } | null = null;
+  let dialAngle = 0;
+  let leverAt = 0;
+  let whirred = -1;
+  let time = 0;
+
+  const local = new THREE.Vector3();
+  const target = new THREE.Vector3();
+  const toLocal = (p: THREE.Vector3) => shell.worldToLocal(local.copy(p));
+  const flat = (p: THREE.Vector3) => Math.hypot(p.x - claw.x, p.z - claw.z);
+
+  const release = () => {
+    if (!caught) return;
+    caught.prize.body.gravityScale = 1;
+    caught.prize.body.wake();
+    caught = null;
+  };
+
+  const step = (h: number) => {
+    if (phase === "ready" && leverAt !== 0) {
+      const next = THREE.MathUtils.clamp(claw.z + (leverAt / LEVER_TRAVEL) * LEVER_SPEED * h, -RANGE, RANGE);
+      if (next !== claw.z) hum();
+      claw.z = next;
+    }
+    if (phase !== "ready") leverAt = 0;
+    if (phase === "down") {
+      claw.y -= 0.45 * h;
+      let stop = FLOOR + 0.004;
+      for (const p of prizes) {
+        const at = toLocal(p.body.position);
+        if (flat(at) < 0.07) stop = Math.max(stop, at.y + R - 0.035);
+      }
+      if (claw.y - PRONG <= stop) {
+        phase = "close";
+        claw.t = 0;
+      }
+    } else if (phase === "close") {
+      claw.t += h;
+      claw.open = 0.5 * (1 - Math.min(1, claw.t / 0.4));
+      if (claw.t >= 0.4) {
+        let best: { prize: Prize; d: number } | null = null;
+        for (const p of prizes) {
+          const at = toLocal(p.body.position);
+          const d = flat(at);
+          if (d < 0.05 && Math.abs(at.y - (claw.y - PRONG + 0.02)) < 0.08 && (!best || d < best.d)) best = { prize: p, d };
+        }
+        if (best) {
+          const at = toLocal(best.prize.body.position);
+          caught = { prize: best.prize, offset: new THREE.Vector3(at.x - claw.x, 0, at.z - claw.z), grip: best.d };
+          best.prize.body.gravityScale = 0;
+        }
+        phase = "lift";
+        o.sound.whirr(0.9);
+      }
+    } else if (phase === "lift") {
+      claw.y = Math.min(REST, claw.y + 0.35 * h);
+      if (claw.y >= REST) {
+        if (caught && caught.grip > 0.03) release();
+        phase = "carry";
+        o.sound.whirr(1.2);
+      }
+    } else if (phase === "carry") {
+      const dx = CHUTE.x - claw.x;
+      const dz = CHUTE.z - claw.z;
+      const d = Math.hypot(dx, dz);
+      const move = Math.min(d, 0.25 * h);
+      if (d > 1e-4) {
+        claw.x += (dx / d) * move;
+        claw.z += (dz / d) * move;
+      }
+      if (caught && caught.grip > 0.018 && d < 0.2) release();
+      if (d < 1e-3) {
+        phase = "open";
+        claw.t = 0;
+      }
+    } else if (phase === "open") {
+      claw.t += h;
+      claw.open = 0.5 * Math.min(1, claw.t / 0.3);
+      if (claw.t > 0.1) release();
+      if (claw.t >= 0.3) phase = credits > 0 ? "ready" : "idle";
+    }
+    if (caught) {
+      const b = caught.prize.body;
+      shell.localToWorld(target.set(claw.x + caught.offset.x, claw.y - PRONG + 0.01, claw.z + caught.offset.z));
+      b.wake();
+      b.velocity.subVectors(target, b.position).divideScalar(h).clampLength(0, 3);
+      b.angular.multiplyScalar(0.8);
+    }
+    for (const p of prizes) {
+      const at = toLocal(p.body.position);
+      const inTray = at.y < 0.55 && at.x > CHUTE.edge && at.z > CHUTE.edge;
+      p.tray = inTray ? p.tray + h : 0;
+      if (!p.capsule && p.tray > 1.5) {
+        const [x, z] = spots[(prizes.indexOf(p) * 5 + Math.floor(time)) % spots.length];
+        p.body.teleport(shell.localToWorld(new THREE.Vector3(x, 1.4, z)));
+        p.tray = 0;
+      }
+    }
+  };
+  const offStep = o.physics.onStep((h) => {
+    time += h;
+    step(h);
+  });
+
+  const ready = () => o.walking() && phase === "ready";
+  const hum = () => {
+    if (time - whirred < 0.14) return;
+    whirred = time;
+    o.sound.whirr(0.14);
+  };
+  const offs = [
+    o.interact.register({ id: "claw", object: shell, label: "Claw machine", enabled: o.walking }),
+    o.interact.register({
+      id: "claw:dial",
+      object: dial,
+      label: "Dial",
+      enabled: o.walking,
+      grip: {
+        motion: { kind: "turn", axis: new THREE.Vector3(0, 1, 0), center: live.localToWorld(dial.position.clone()) },
+        move: (amount) => {
+          if (!ready()) return 0;
+          const next = THREE.MathUtils.clamp(claw.x - amount * DIAL_STEP, -RANGE, RANGE);
+          const applied = (claw.x - next) / DIAL_STEP;
+          claw.x = next;
+          dialAngle += applied;
+          if (applied !== 0) hum();
+          return applied;
+        },
+      },
+    }),
+    o.interact.register({
+      id: "claw:lever",
+      object: lever,
+      label: "Lever",
+      enabled: o.walking,
+      grip: {
+        motion: { kind: "slide", axis: new THREE.Vector3(0, 0, 1).applyQuaternion(shell.quaternion) },
+        move: (amount) => {
+          if (!ready()) return 0;
+          const next = THREE.MathUtils.clamp(leverAt + amount, -LEVER_TRAVEL, LEVER_TRAVEL);
+          const applied = next - leverAt;
+          leverAt = next;
+          return applied;
+        },
+        end: () => (leverAt = 0),
+      },
+    }),
+    o.interact.register({
+      id: "claw:button",
+      object: button,
+      label: "Red button",
+      enabled: o.walking,
+      act: () => {
+        if (!o.walking()) return;
+        if (phase !== "ready") {
+          o.sound.buzz();
+          return;
+        }
+        credits--;
+        phase = "down";
+        claw.open = 0.5;
+        o.sound.whirr(1.4);
+      },
+    }),
+  ];
+
+  let offCapsule: (() => void) | null = null;
+  const takeCapsule = (p: Prize) => {
+    if (!o.walking() || p.tray <= 0.4 || !pocket.give(ITEM.capsule)) return;
+    o.sound.chime();
+    o.physics.remove(p.body);
+    o.physics.unbind(p.mesh);
+    o.scene.remove(p.mesh);
+    prizes.splice(prizes.indexOf(p), 1);
+    offCapsule?.();
+    offCapsule = null;
+  };
+  const offerCapsule = () => {
+    const p = prizes.find((x) => x.capsule);
+    const can = !!p && p.tray > 0.4;
+    if (p && can && !offCapsule) offCapsule = o.interact.register({ id: "claw:capsule", object: p.mesh, label: "Capsule", enabled: o.walking, act: () => takeCapsule(p) });
+    else if (!can && offCapsule) {
+      offCapsule();
+      offCapsule = null;
+    }
+  };
+
+  const offUse = pocket.onUse(ITEM.slug, (ctx) => {
+    if (ctx.place === PLACE.claw) paying = true;
+  });
+  const offTake = pocket.on("take", ({ id }) => {
+    if (id !== ITEM.slug || !paying) return;
+    paying = false;
+    credits++;
+    if (phase === "idle") phase = "ready";
+    o.sound.clink();
+  });
+
+  const front = new THREE.Vector3();
+  shell.localToWorld(front.set(0, 0, 0.75));
+
+  return {
+    stool: shell.localToWorld(new THREE.Vector3(-0.8, STOOL, 0)),
+    center: shell.position.clone(),
+    short() {
+      credits++;
+      if (phase === "idle") phase = "ready";
+      o.sound.buzz();
+    },
+    near: (feet: THREE.Vector3) => o.walking() && Math.hypot(feet.x - front.x, feet.z - front.z) < NEAR,
+    update() {
+      offerCapsule();
+      rail.position.set(0, TOP - 0.03, claw.z);
+      carriage.position.set(claw.x, TOP - 0.06, claw.z);
+      hub.position.set(claw.x, claw.y, claw.z);
+      const length = TOP - 0.08 - claw.y;
+      cable.scale.y = Math.max(0.001, length);
+      cable.position.set(claw.x, claw.y + length / 2 + 0.02, claw.z);
+      for (const arm of prongs) arm.rotation.z = claw.open;
+      dial.rotation.y = dialAngle;
+      lever.position.set(0.24, 0.926, 0.5 + leverAt);
+      slotMat.color.set(phase === "idle" ? "#3a2010" : palette.gold);
+      (halo.material as THREE.SpriteMaterial).opacity = phase === "idle" ? 0.2 : 0.45;
+    },
+    part: (id: string): THREE.Object3D | undefined =>
+      ({ claw: shell, "claw:dial": dial, "claw:knob": knob, "claw:lever": lever, "claw:button": button, "claw:capsule": prizes.find((p) => p.capsule)?.mesh })[id],
+    probe: () => ({ phase, credits, x: claw.x, z: claw.z, y: claw.y, caught: !!caught, capsule: prizes.some((p) => p.capsule), tray: prizes.some((p) => p.capsule && p.tray > 0.4) }),
+    dispose() {
+      offStep();
+      offUse();
+      offTake();
+      offCapsule?.();
+      offs.forEach((off) => off());
+    },
+  };
+}

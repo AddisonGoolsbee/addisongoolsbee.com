@@ -32,17 +32,30 @@ async function distinctColors(page: Page, testId: string) {
   }, shot.toString("base64"));
 }
 
+type Oddities = {
+  claw: { phase: string; credits: number };
+  tilts: Record<string, number>;
+  loose: { item: string; y: number }[];
+  jugs: { id: string; spilling: boolean }[];
+  glitching: boolean;
+};
+
 type Probe = {
-  stand(key: string, distance: number): void;
+  stand(key: string, distance: number, side?: number): void;
   face(key: string): void;
+  walk(x: number, z: number): void;
+  press(code: string, down: boolean): void;
   feet(): number[];
   thrown(): number;
+  aim(part: string): void;
+  oddities(): Oddities;
 };
+
 
 const probe = <T,>(page: Page, fn: (p: Probe) => T) => page.evaluate(fn, undefined as never) as Promise<T>;
 
-async function standAt(page: Page, key: string, distance: number) {
-  await page.evaluate(([k, d]) => (window as unknown as { __arcade: Probe }).__arcade.stand(k as string, d as number), [key, distance] as const);
+async function standAt(page: Page, key: string, distance: number, side = 0) {
+  await page.evaluate(([k, d, s]) => (window as unknown as { __arcade: Probe }).__arcade.stand(k as string, d as number, s as number), [key, distance, side] as const);
 }
 
 async function center(page: Page) {
@@ -61,6 +74,21 @@ async function pressAt(page: Page, key: string) {
   await page.mouse.move(c.x, c.y);
   await expect(room(page)).toHaveAttribute("data-hover", key);
   await page.mouse.click(c.x, c.y);
+}
+
+const odd = (page: Page) => page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.oddities());
+const pocketCall = (page: Page, method: "give" | "hold" | "has" | "found", id: string) =>
+  page.evaluate(([m, i]) => (window as unknown as { __pocket: Record<string, (id: string) => unknown> }).__pocket[m](i), [method, id] as const);
+
+async function aimAt(page: Page, part: string) {
+  const c = await center(page);
+  await page.mouse.move(c.x, c.y);
+  await page.waitForTimeout(300);
+  for (let k = 0; k < 2; k++) {
+    await page.evaluate((p) => (window as unknown as { __arcade: Probe }).__arcade.aim(p), part);
+    await page.waitForTimeout(150);
+  }
+  return c;
 }
 
 async function startBot(page: Page) {
@@ -89,7 +117,7 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-game", "");
     await expect(room(page)).toHaveAttribute("data-frames", /\d+/);
     const reachable = page.getByRole("group", { name: "Things you can reach" });
-    await expect(reachable.getByRole("button")).toHaveCount(gameIds.length + 1);
+    await expect(reachable.getByRole("button")).toHaveCount(gameIds.length + 2);
     expect(await distinctColors(page, "arcade-room")).toBeGreaterThan(40);
     await expect(page.getByTestId("arcade-home")).toHaveAttribute("href", "/");
     await expect(page.getByText(/click|press|drag|swipe|WASD/i)).toHaveCount(0);
@@ -300,6 +328,89 @@ test.describe("arcade room", () => {
   });
 });
 
+test.describe("arcade oddities", () => {
+  test.describe.configure({ timeout: 120_000 });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      Element.prototype.requestPointerLock = function () {
+        return Promise.resolve();
+      };
+    });
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+  });
+
+  test("rattling a coin return shakes a slug loose, and it can be picked up", async ({ page }) => {
+    await standAt(page, "juggle", 0.9);
+    const c = await aimAt(page, "juggle:return");
+    await expect(room(page)).toHaveAttribute("data-hover", "juggle:return");
+    await page.mouse.down();
+    for (let k = 0; k < 6; k++) {
+      await page.mouse.move(c.x, c.y + 72, { steps: 4 });
+      await page.waitForTimeout(40);
+      await page.mouse.move(c.x, c.y - 72, { steps: 8 });
+      await page.waitForTimeout(40);
+    }
+    await page.mouse.up();
+    await expect.poll(async () => (await odd(page)).loose.some((l) => l.item === "arcade-slug")).toBe(true);
+    await page.waitForTimeout(1200);
+    await aimAt(page, "loose:arcade-slug");
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(() => pocketCall(page, "has", "arcade-slug")).toBe(true);
+  });
+
+  test("a slug held at the claw machine buys a go", async ({ page }) => {
+    await pocketCall(page, "give", "arcade-slug");
+    await page.getByRole("button", { name: "Pocket it" }).click();
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 2.6));
+    await pocketCall(page, "hold", "arcade-slug");
+    await expect.poll(async () => (await odd(page)).claw.phase, { timeout: 20_000 }).toBe("ready");
+    await expect.poll(() => pocketCall(page, "found", "arcade-credit")).toBe(true);
+    expect(await pocketCall(page, "has", "arcade-slug")).toBe(false);
+  });
+
+  test("walking a jug off the stool spills it into the claw machine and shorts it", async ({ page }) => {
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0.8, 2.9));
+    await aimAt(page, "jug-stool");
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", true));
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", false));
+    await expect.poll(() => pocketCall(page, "found", "arcade-short"), { timeout: 20_000 }).toBe(true);
+    expect((await odd(page)).claw.credits).toBeGreaterThan(0);
+  });
+
+  test("rocking a cabinet by its side knocks the cartridge off the top", async ({ page }) => {
+    await standAt(page, "jugs", 0.1, -0.95);
+    const c = await aimAt(page, "jugs:side0");
+    await expect(room(page)).toHaveAttribute("data-hover", "jugs:side0");
+    await page.mouse.down();
+    let last = 0;
+    const fallen = async () => (await odd(page)).loose.some((l) => l.item === "arcade-cartridge" && l.y < 1);
+    for (let n = 0; n < 200 && !(await fallen()); n++) {
+      const tilt = (await odd(page)).tilts.jugs;
+      await page.mouse.move(c.x, c.y + (tilt >= last ? 70 : -70), { steps: 2 });
+      last = tilt;
+    }
+    await page.mouse.up();
+    expect(await fallen()).toBe(true);
+  });
+
+  test("a bootleg cartridge played at a cabinet runs to a kill screen", async ({ page }) => {
+    await pocketCall(page, "give", "arcade-bootleg");
+    await page.getByRole("button", { name: "Pocket it" }).click();
+    await expect(page.getByRole("button", { name: "Pocket it" })).toHaveCount(0);
+    await standAt(page, "juggle", 1.6);
+    const c = await center(page);
+    await page.mouse.move(c.x + 2, c.y);
+    await page.mouse.move(c.x, c.y);
+    await expect(room(page)).toHaveAttribute("data-hover", "juggle");
+    await pocketCall(page, "hold", "arcade-bootleg");
+    await expect.poll(async () => (await odd(page)).glitching, { timeout: 20_000 }).toBe(true);
+    await expect.poll(() => pocketCall(page, "found", "arcade-kill-screen")).toBe(true);
+    expect(await pocketCall(page, "has", "arcade-bootleg")).toBe(true);
+  });
+});
+
 test.describe("arcade on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -319,5 +430,16 @@ test.describe("arcade on a phone", () => {
       .poll(() => page.getByTestId("arcade-stage").locator("canvas").evaluate((c: HTMLCanvasElement) => c.width > c.height))
       .toBe(true);
     expect(await distinctColors(page, "arcade-stage")).toBeGreaterThan(20);
+  });
+
+  test("a game's header stays clear of the pocket pouch", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toBeVisible();
+    const pouch = (await page.getByTestId("pocket-pouch").boundingBox())!;
+    for (const id of ["arcade-exit", "arcade-best", "arcade-stage"]) {
+      const b = (await page.getByTestId(id).boundingBox())!;
+      const apart = b.x + b.width <= pouch.x || pouch.x + pouch.width <= b.x || b.y + b.height <= pouch.y || pouch.y + pouch.height <= b.y;
+      expect(apart, id).toBe(true);
+    }
   });
 });
