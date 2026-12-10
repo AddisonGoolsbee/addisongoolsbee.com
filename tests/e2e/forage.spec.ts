@@ -16,14 +16,12 @@ const game = (page: Page) => page.getByTestId("forage");
 
 async function open(page: Page, seed = SEED) {
   await page.goto(`/arcade?game=forage&seed=${seed}`);
-  await expect(game(page)).toHaveAttribute("data-phase", "title");
+  await expect(game(page)).toHaveAttribute("data-phase", "guide");
   await expect(game(page)).toHaveAttribute("data-seed", String(seed));
 }
 
 async function begin(page: Page, tap = false) {
   const press = (id: string) => (tap ? page.getByTestId(id).tap() : page.getByTestId(id).click());
-  await press("forage-begin");
-  await expect(game(page)).toHaveAttribute("data-phase", "guide");
   await press("forage-enter");
   await expect(game(page)).toHaveAttribute("data-phase", "play");
 }
@@ -75,12 +73,12 @@ async function variance(page: Page, target: Locator) {
   }, png);
 }
 
-test("opens on a title over a painted forest, then shows the run's field guide", async ({ page }) => {
+test("opens straight on the run's field guide over a painted forest, with no how-to copy", async ({ page }) => {
   await open(page);
-  await expect(page.getByTestId("forage-title")).toContainText("not a real identification guide");
-  expect(await variance(page, page.locator(".fg-field"))).toBeGreaterThan(150);
-  await page.keyboard.press("Enter");
   await expect(page.getByTestId("forage-guide")).toBeVisible();
+  await expect(page.getByTestId("forage-guide")).toContainText("Not a real identification guide");
+  expect(await variance(page, page.locator(".fg-field"))).toBeGreaterThan(150);
+  await expect(page.locator(".fg kbd")).toHaveCount(0);
   await expect(page.getByTestId("forage-species")).toHaveCount(3);
   for (const edible of forest.guide.edible) await expect(page.getByTestId("forage-guide")).toContainText(edible.name);
   for (const twin of forest.guide.twins) await expect(page.getByTestId("forage-guide")).toContainText(twin.name);
@@ -171,7 +169,6 @@ test("Esc closes the panel it is printed on and pauses instead of leaving", asyn
   await page.keyboard.press("f");
   await expect(turn).toContainText("Turn over");
   await expect(game(page)).toHaveAttribute("data-underside", "0");
-  await expect(game(page)).toHaveAttribute("data-seen", "1");
   await page.keyboard.press("Escape");
   await settle(game(page)).toHaveAttribute("data-phase", "play");
   await expect(page).toHaveURL(/game=forage/);
@@ -183,7 +180,6 @@ test("Esc closes the panel it is printed on and pauses instead of leaving", asyn
 
 test("plays from the keyboard: walk, inspect, turn, press, leave and pick", async ({ page }) => {
   await open(page);
-  await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(game(page)).toHaveAttribute("data-phase", "play");
   const [x0] = ((await game(page).getAttribute("data-player")) ?? "").split(",").map(Number);
@@ -217,48 +213,41 @@ test("plays from the keyboard: walk, inspect, turn, press, leave and pick", asyn
   await expect(game(page)).toHaveAttribute("data-phase", "over");
 });
 
-test("every key shown on screen works, even right after clicking a button", async ({ page }) => {
+test("every key works, even right after clicking a button", async ({ page }) => {
   await open(page);
-  await expect(page.getByTestId("forage-begin")).toContainText("Enter");
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("forage-enter")).toContainText("Enter");
   await page.keyboard.press("Enter");
   await expect(game(page)).toHaveAttribute("data-phase", "play");
 
   await page.getByTestId("forage-guide-toggle").click();
-  await expect(page.getByTestId("forage-enter")).toContainText("G");
+  await expect(page.getByTestId("forage-guide")).toBeVisible();
   await page.keyboard.press("g");
   await expect(page.getByTestId("forage-guide")).toHaveCount(0);
 
   await walkTo(page, safe[0]);
   await page.getByTestId("forage-turn").click();
-  await expect(page.getByTestId("forage-press")).toContainText("Space");
   await page.keyboard.press("Space");
   await expect(game(page)).toHaveAttribute("data-pressed", "1");
   const words = { none: "No bruise", blue: "Bruised blue", red: "Bruised red" }[safe[0].traits.bruise];
   await expect(page.getByTestId("forage-outcome")).toHaveText(words);
   await expect(page.getByTestId("forage-outcome")).toHaveAttribute("data-bruise", safe[0].traits.bruise);
-  await expect(page.getByTestId("forage-leave")).toContainText("Esc");
   await page.keyboard.press("Escape");
   await settle(game(page)).toHaveAttribute("data-phase", "play");
   await walkTo(page, safe[0]);
   await expect(page.getByTestId("forage-outcome")).toHaveText(words);
   await page.getByTestId("forage-turn").click();
-  await expect(page.getByTestId("forage-pick")).toContainText("Enter");
   await page.keyboard.press("Enter");
   await settle(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
 
   await page.getByTestId("forage-home").click();
-  await expect(page.getByTestId("forage-confirm")).toContainText("Esc");
+  await expect(page.getByTestId("forage-confirm")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("forage-confirm")).toHaveCount(0);
   await page.getByTestId("forage-home").click();
-  await expect(page.getByTestId("forage-confirm-home")).toContainText("Enter");
+  await expect(page.getByTestId("forage-confirm")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(game(page)).toHaveAttribute("data-end", "home");
   await expect(page.getByTestId("arcade-best")).toHaveText(String(safe[0].grams));
   await expect(page.getByTestId("forage-exit")).toHaveText("Back to arcade");
-  await expect(page.getByTestId("forage-retry")).toContainText("R");
   await page.keyboard.press("r");
   await expect(game(page)).toHaveAttribute("data-phase", "guide");
   await expect(game(page)).toHaveAttribute("data-seed", String(SEED));
@@ -266,7 +255,7 @@ test("every key shown on screen works, even right after clicking a button", asyn
   await expect(game(page)).toHaveAttribute("data-phase", "play");
   await page.keyboard.press("h");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("forage-again")).toContainText("Enter");
+  await expect(page.getByTestId("forage-over")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(game(page)).toHaveAttribute("data-phase", "guide");
   await expect(game(page)).not.toHaveAttribute("data-seed", String(SEED));
@@ -278,7 +267,6 @@ test.describe("on a phone", () => {
   test("plays with one thumb and survives a rotation", async ({ page }) => {
     await open(page);
     await expect(game(page)).toHaveAttribute("data-narrow", "1");
-    await page.getByTestId("forage-begin").tap();
     await expect(page.getByTestId("forage-guide")).toBeVisible();
     await page.locator(".fg-sheet-body").evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(page.getByTestId("forage-species").last()).toBeInViewport();

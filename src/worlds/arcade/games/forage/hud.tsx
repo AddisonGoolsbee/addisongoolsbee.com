@@ -1,4 +1,4 @@
-import { For, onMount, Show, type JSX } from "solid-js";
+import { For, onMount, Show } from "solid-js";
 import { byLook, closestEdible, twinsOf, type Species } from "./guide";
 import { LANTERN_AT } from "./ramp";
 import { CAP_HEX, describe, type TraitKey, type Traits } from "./traits";
@@ -20,14 +20,12 @@ const ICONS = {
   mute: "M5 9h3l5-4v14l-5-4H5V9Zm11 1 5 5m0-5-5 5",
   turn: "M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4",
   press: "M12 3v9m-4-4 4 4 4-4M5 18c2-2 4-3 7-3s5 1 7 3",
-  check: "M5 12.5 10 17 19 7",
   arrow: "M5 12h13m-5-5 5 5-5 5",
   pause: "M9 5v14M15 5v14",
+  differs: "M5 9.5h14M5 14.5h14M15 5 9 19",
 };
 
 const BRUISE_WORDS: Record<Traits["bruise"], string> = { none: "No bruise", blue: "Bruised blue", red: "Bruised red" };
-
-const Keycap = (props: { children: JSX.Element }) => <kbd class="fg-key">{props.children}</kbd>;
 
 function Chip(props: { k: TraitKey; traits: Traits; odd?: boolean }) {
   return (
@@ -73,20 +71,6 @@ function SpeciesCard(props: { ui: UiState; species: Species; compact: boolean })
     </article>
   );
 }
-
-const Rules = () => (
-  <ol class="fg-rules">
-    <li>
-      <b>Match exactly.</b> Pick a mushroom only when every detail matches one of the three edible species. Not in the guide? Leave it.
-    </li>
-    <li>
-      <b>Mind the twins.</b> Each has deadly twins one detail off. Turn it over. Press it to see if it bruises.
-    </li>
-    <li>
-      <b>Get home before dark.</b> Heading home banks the basket. One bad pick loses all of it, and nightfall spills half.
-    </li>
-  </ol>
-);
 
 function GuideBook(props: { ui: UiState; compact: boolean }) {
   const species = () => {
@@ -137,70 +121,18 @@ function TopBar(props: { ui: UiState; act: Actions }) {
         <button class="fg-tool" data-testid="forage-guide-toggle" onClick={() => props.act.toggleGuide()} aria-label="Field guide">
           <Icon d={ICONS.book} />
           <span class="fg-tool-label">Guide</span>
-          <Show when={!props.ui.touch}>
-            <Keycap>G</Keycap>
-          </Show>
         </button>
         <button class="fg-tool" onClick={() => props.act.toggleMute()} aria-label={props.ui.muted ? "Unmute" : "Mute"}>
           <Icon d={props.ui.muted ? ICONS.mute : ICONS.sound} />
         </button>
         <button class="fg-tool" data-testid="forage-pause" onClick={() => props.act.pause()} aria-label="Pause">
           <Icon d={ICONS.pause} />
-          <Show when={!props.ui.touch}>
-            <Keycap>Esc</Keycap>
-          </Show>
         </button>
-        <button class="fg-tool" classList={{ "fg-tool-late": props.ui.t > 0.85 && props.ui.grams > 0 }} data-testid="forage-home" onClick={() => props.act.askHome()} aria-label="Head home">
+        <button class="fg-tool" data-testid="forage-home" onClick={() => props.act.askHome()} aria-label="Head home">
           <Icon d={ICONS.home} />
           <span class="fg-tool-label">Head home</span>
         </button>
       </div>
-    </div>
-  );
-}
-
-function Prompt(props: { ui: UiState }) {
-  const kind = () => {
-    if (props.ui.phase !== "play" || props.ui.guideOpen || props.ui.confirmHome || props.ui.paused) return "";
-    if (props.ui.near) return "near";
-    return props.ui.moved ? "" : "move";
-  };
-  return (
-    <Show when={kind()} keyed>
-      {(k) => (
-        <div class="fg-prompt" classList={{ "fg-prompt-hint": k === "move" }} data-testid="forage-prompt">
-          <Show when={k === "near"} fallback={props.ui.touch ? "Tap to walk, hold to steer" : <><Keycap>WASD</Keycap> or click to walk</>}>
-            {props.ui.touch ? "Tap the mushroom to look closer" : <><Keycap>E</Keycap> Look closer</>}
-          </Show>
-        </div>
-      )}
-    </Show>
-  );
-}
-
-function Title(props: { ui: UiState; act: Actions }) {
-  let go!: HTMLButtonElement;
-  onMount(() => {
-    if (!props.ui.touch) go.focus({ preventScroll: true });
-  });
-  return (
-    <div class="fg-veil fg-veil-soft">
-      <section class="fg-card fg-title" data-testid="forage-title">
-        <p class="fg-eyebrow">Woods no. {props.ui.seed}</p>
-        <h1>Forage</h1>
-        <p class="fg-lede">Dusk is coming. Fill your basket with mushrooms you are sure of.</p>
-        <Rules />
-        <button ref={go} class="fg-go" data-testid="forage-begin" onClick={() => props.act.begin()}>
-          Open the field guide
-          <Show when={!props.ui.touch}>
-            <Keycap>Enter</Keycap>
-          </Show>
-        </button>
-        <p class="fg-fine">Every species here is invented for this game. It is not a real identification guide.</p>
-        <Show when={props.ui.best > 0}>
-          <p class="fg-best">Best basket {props.ui.best} g</p>
-        </Show>
-      </section>
     </div>
   );
 }
@@ -220,14 +152,11 @@ function GuideSheet(props: { ui: UiState; act: Actions }) {
             <h2>Three edible species grow here</h2>
           </header>
           <GuideBook ui={props.ui} compact={false} />
-          <p class="fg-fine">Everything not listed as edible is deadly. Invented species, not real-world advice.</p>
+          <p class="fg-fine">Every species here is invented. Not a real identification guide.</p>
         </div>
         <footer class="fg-sheet-foot">
           <button ref={go} class="fg-go" data-testid="forage-enter" onClick={() => (starting() ? props.act.enter() : props.act.toggleGuide())}>
             {starting() ? "Into the woods" : "Back to the woods"}
-            <Show when={!props.ui.touch}>
-              <Keycap>{starting() ? "Enter" : "G"}</Keycap>
-            </Show>
           </button>
         </footer>
       </section>
@@ -242,20 +171,6 @@ function Inspect(props: { ui: UiState; act: Actions }) {
       <section class="fg-card fg-inspect" classList={{ "fg-out": props.ui.closing }} data-testid="forage-inspect">
         <div class="fg-specimen">
           <div class="fg-stage" ref={(el) => props.act.stage(el)} data-testid="forage-specimen" />
-          <div class="fg-checks">
-            <span class="fg-check fg-check-on">
-              <Icon d={ICONS.check} size={14} />
-              Cap
-            </span>
-            <span class="fg-check" classList={{ "fg-check-on": props.ui.seenUnder }}>
-              <Icon d={ICONS.check} size={14} />
-              Underside
-            </span>
-            <span class="fg-check" classList={{ "fg-check-on": !!props.ui.press }}>
-              <Icon d={ICONS.check} size={14} />
-              Pressed
-            </span>
-          </div>
           <div class="fg-outcome-slot" aria-live="polite">
             <Show when={props.ui.press} keyed>
               {(press) => (
@@ -268,40 +183,27 @@ function Inspect(props: { ui: UiState; act: Actions }) {
               )}
             </Show>
           </div>
-          <p class="fg-stage-hint">{props.ui.touch ? "Drag to turn it. Tap it to press." : "Drag to turn it. Click it to press."}</p>
           <div class="fg-handle">
             <button class="fg-soft" data-testid="forage-turn" onClick={() => props.act.turnOver()}>
               <Icon d={ICONS.turn} />
               {props.ui.underside ? "Turn back" : "Turn over"}
-              <Show when={!props.ui.touch}>
-                <Keycap>F</Keycap>
-              </Show>
             </button>
             <button class="fg-soft" data-testid="forage-press" onClick={() => props.act.press()}>
               <Icon d={ICONS.press} />
               Press
-              <Show when={!props.ui.touch}>
-                <Keycap>Space</Keycap>
-              </Show>
             </button>
           </div>
         </div>
         <aside class="fg-compare">
-          <p class="fg-eyebrow">Does it match exactly?</p>
+          <p class="fg-eyebrow">Field guide</p>
           <GuideBook ui={props.ui} compact />
         </aside>
         <footer class="fg-decide">
           <button class="fg-leave" data-testid="forage-leave" onClick={() => props.act.leave()}>
             Leave it
-            <Show when={!props.ui.touch}>
-              <Keycap>Esc</Keycap>
-            </Show>
           </button>
           <button class="fg-go" data-testid="forage-pick" onClick={() => props.act.pick()}>
             Pick it
-            <Show when={!props.ui.touch}>
-              <Keycap>Enter</Keycap>
-            </Show>
           </button>
         </footer>
       </section>
@@ -344,7 +246,7 @@ function Culprit(props: { ui: UiState }) {
           {(k) => (
             <li data-testid="forage-off" data-key={k}>
               <Chip k={k} traits={spawn.traits} odd />
-              <span class="fg-vs">guide says</span>
+              <Icon d={ICONS.differs} size={14} />
               <Chip k={k} traits={match().species.traits} />
             </li>
           )}
@@ -389,15 +291,9 @@ function Over(props: { ui: UiState; act: Actions }) {
         <div class="fg-row">
           <button ref={go} class="fg-go" data-testid="forage-again" onClick={() => props.act.again(false)}>
             New woods
-            <Show when={!props.ui.touch}>
-              <Keycap>Enter</Keycap>
-            </Show>
           </button>
           <button class="fg-soft" data-testid="forage-retry" onClick={() => props.act.again(true)}>
             Same woods
-            <Show when={!props.ui.touch}>
-              <Keycap>R</Keycap>
-            </Show>
           </button>
           <button class="fg-soft" data-testid="forage-exit" onClick={() => props.act.exit()}>
             Back to arcade
@@ -417,19 +313,12 @@ function Confirm(props: { ui: UiState; act: Actions }) {
     <div class="fg-veil">
       <section class="fg-card fg-confirm" data-testid="forage-confirm">
         <h2>Head home with {props.ui.grams} g?</h2>
-        <p class="fg-lede">Home is the only place the basket is safe. Your run ends here.</p>
         <div class="fg-row">
           <button class="fg-soft" onClick={() => props.act.cancelHome()}>
             Keep foraging
-            <Show when={!props.ui.touch}>
-              <Keycap>Esc</Keycap>
-            </Show>
           </button>
           <button ref={go} class="fg-go" data-testid="forage-confirm-home" onClick={() => props.act.goHome()}>
             Head home
-            <Show when={!props.ui.touch}>
-              <Keycap>Enter</Keycap>
-            </Show>
           </button>
         </div>
       </section>
@@ -447,19 +336,13 @@ function Paused(props: { ui: UiState; act: Actions }) {
       <section class="fg-card fg-confirm" data-testid="forage-paused">
         <p class="fg-eyebrow">Paused</p>
         <h2>The woods will wait.</h2>
-        <p class="fg-lede">{props.ui.grams} g in the basket. Leaving the woods now throws the run away.</p>
+        <p class="fg-lede">{props.ui.grams} g in the basket.</p>
         <div class="fg-row">
           <button ref={go} class="fg-go" data-testid="forage-resume" onClick={() => props.act.resume()}>
             Keep foraging
-            <Show when={!props.ui.touch}>
-              <Keycap>Esc</Keycap>
-            </Show>
           </button>
           <button class="fg-soft" data-testid="forage-pause-home" onClick={() => props.act.goHome()}>
             Head home
-            <Show when={!props.ui.touch}>
-              <Keycap>H</Keycap>
-            </Show>
           </button>
           <button class="fg-leave" data-testid="forage-abandon" onClick={() => props.act.exit()}>
             Leave the woods
@@ -478,7 +361,6 @@ export function Hud(props: { ui: UiState; act: Actions }) {
         <TopBar ui={ui} act={props.act} />
       </Show>
       <div class="fg-notes">
-        <Prompt ui={ui} />
         <Show when={(ui.phase === "play" || ui.phase === "inspect") && !ui.confirmHome && !ui.paused && ui.toast} keyed>
           {(toast) => (
             <div class="fg-toast" role="status">
@@ -487,9 +369,6 @@ export function Hud(props: { ui: UiState; act: Actions }) {
           )}
         </Show>
       </div>
-      <Show when={ui.phase === "title"}>
-        <Title ui={ui} act={props.act} />
-      </Show>
       <Show when={ui.phase === "guide" || (ui.guideOpen && ui.phase === "play")}>
         <GuideSheet ui={ui} act={props.act} />
       </Show>

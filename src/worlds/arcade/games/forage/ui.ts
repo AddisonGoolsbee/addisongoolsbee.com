@@ -4,7 +4,7 @@ import type { Guide } from "./guide";
 import type { PressResult } from "./inspect";
 import type { RunEnd } from "./run";
 
-export type Phase = "title" | "guide" | "play" | "inspect" | "over";
+export type Phase = "guide" | "play" | "inspect" | "over";
 
 export interface Toast {
   id: number;
@@ -26,13 +26,11 @@ export interface UiState {
   count: number;
   t: number;
   near: boolean;
-  moved: boolean;
   guideOpen: boolean;
   confirmHome: boolean;
   paused: boolean;
   spawn: Spawn | null;
   underside: boolean;
-  seenUnder: boolean;
   press: PressResult | null;
   closing: boolean;
   end: RunEnd | null;
@@ -49,7 +47,6 @@ export interface UiState {
 }
 
 export interface Actions {
-  begin(): void;
   enter(): void;
   toggleGuide(): void;
   askHome(): void;
@@ -69,7 +66,7 @@ export interface Actions {
 
 export const createUi = (touch: boolean, reduced: boolean) =>
   createStore<UiState>({
-    phase: "title",
+    phase: "guide",
     seed: 0,
     guide: null,
     thumbs: {},
@@ -77,13 +74,11 @@ export const createUi = (touch: boolean, reduced: boolean) =>
     count: 0,
     t: 0,
     near: false,
-    moved: false,
     guideOpen: false,
     confirmHome: false,
     paused: false,
     spawn: null,
     underside: false,
-    seenUnder: false,
     press: null,
     closing: false,
     end: null,

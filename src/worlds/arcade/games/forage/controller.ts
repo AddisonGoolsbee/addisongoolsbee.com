@@ -117,11 +117,9 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       end: null,
       spawn: null,
       near: false,
-      moved: false,
       guideOpen: false,
       confirmHome: false,
       paused: false,
-      seenUnder: false,
       banked: 0,
       culprit: null,
       newBest: false,
@@ -149,7 +147,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     const list = presses.get(s.spawn.id) ?? [];
     presses.set(s.spawn.id, list);
     field.target = s;
-    setUi({ phase: "inspect", spawn: s.spawn, underside: false, seenUnder: false, press: null, closing: false, near: false });
+    setUi({ phase: "inspect", spawn: s.spawn, underside: false, press: null, closing: false, near: false });
     inspector.setSize(stageSize[0], stageSize[1], dpr());
     inspector.show(s.spawn, list);
     setUi("press", inspector.result);
@@ -157,11 +155,6 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   }
 
   const actions: Actions = {
-    begin() {
-      sound.start();
-      sound.open();
-      setUi("phase", "guide");
-    },
     enter() {
       sound.start();
       sound.open();
@@ -288,7 +281,6 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     canvas.setPointerCapture(e.pointerId);
     const hit = field.pickAt(ndcOf(e));
     if (!hit) return;
-    setUi("moved", true);
     if ("shroom" in hit) {
       pending = hit.shroom.spawn.id;
       steer.goal = [hit.shroom.spawn.x, hit.shroom.spawn.z];
@@ -348,16 +340,12 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       if (playing()) {
         steer.goal = null;
         pending = null;
-        setUi("moved", true);
       }
       return;
     }
     if (e.repeat) return;
     if (key === "m") return actions.toggleMute();
     switch (ui.phase) {
-      case "title":
-        if (key === "enter" || key === " ") actions.begin();
-        return;
       case "guide":
         if (key === "enter" || key === " ") actions.enter();
         return;
@@ -428,7 +416,6 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     d.end = run.end?.reason ?? "";
     d.thumbs = String(Object.keys(ui.thumbs).length);
     d.underside = ui.underside ? "1" : "0";
-    d.seen = ui.seenUnder ? "1" : "0";
     d.menu = ui.paused ? "pause" : ui.confirmHome ? "home" : ui.guideOpen ? "guide" : "";
     d.banked = String(ui.banked);
     d.player = `${field.player.x.toFixed(2)},${field.player.z.toFixed(2)}`;
@@ -486,7 +473,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       const pitch = (held.has("w") || held.has("arrowup") ? -1 : 0) + (held.has("s") || held.has("arrowdown") ? 1 : 0);
       if (yaw || pitch) inspector.drag(yaw * dt * 260, pitch * dt * 200);
       inspector.update(dt, time);
-      if (inspector.underside !== ui.underside) setUi({ underside: inspector.underside, seenUnder: ui.seenUnder || inspector.underside });
+      if (inspector.underside !== ui.underside) setUi("underside", inspector.underside);
       const result = inspector.result;
       if (result && result.id !== ui.press?.id) setUi("press", result);
     } else {
@@ -500,7 +487,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     }
     if (run.t >= 0.9 && !lateToast) {
       lateToast = true;
-      toast("The lantern is nearly out. Head home or lose half the basket.");
+      toast("The lantern is nearly out.");
     }
     if (run.end && ui.phase !== "over") {
       if (run.end.reason === "night") {
@@ -510,7 +497,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       } else finish();
     }
 
-    const zoom = ui.phase === "title" ? 1.3 : ui.phase === "guide" ? 1.15 : ui.phase === "inspect" ? 0.62 : 1;
+    const zoom = ui.phase === "guide" ? 1.15 : ui.phase === "inspect" ? 0.62 : 1;
     field.update(dt, time, ui.phase === "inspect", zoom);
     if (Math.abs(ui.t - run.t) > 0.002) setUi("t", run.t);
     const near = ui.phase === "play" && !!field.target;
@@ -559,7 +546,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   document.addEventListener("visibilitychange", onVisibility);
 
   resize();
-  newRun(initialSeed(), "title");
+  newRun(initialSeed(), "guide");
   const disposeHud = render(() => createComponent(Hud, { ui, act: actions }), container);
   container.dataset.paused = "0";
   if (!document.hidden) raf = requestAnimationFrame(frame);
