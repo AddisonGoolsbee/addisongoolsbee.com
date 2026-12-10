@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Sprite, SpriteMaterial, Vector3 } from "three";
 import { createInteract, type Grip, type InteractOptions } from "../../src/engine/interact";
 import { Look } from "../../src/engine/look";
 
@@ -103,6 +103,7 @@ describe("interact", () => {
     const acted: string[] = [];
     const off = interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
     interact.register({ id: "wheel", label: "Wheel", object: crate, grip: { motion: { kind: "slide", axis: new Vector3(1, 0, 0) }, move: () => 0 } });
+    interact.update();
     const buttons = [...root.querySelectorAll("button")];
     expect(buttons.map((b) => b.textContent)).toEqual(["Crate"]);
     buttons[0].click();
@@ -111,6 +112,65 @@ describe("interact", () => {
     expect(root.querySelectorAll("button")).toHaveLength(0);
     interact.dispose();
     expect(root.querySelector("[data-testid=interact]")).toBeNull();
+  });
+
+  it("lists only what is enabled and in reach right now, and a stale button does nothing", () => {
+    const { root, interact, crate, camera } = scene();
+    const acted: string[] = [];
+    let open = false;
+    const far = new Mesh(new BoxGeometry(0.3, 0.3, 0.3), new MeshBasicMaterial());
+    far.position.set(0, 0, -9);
+    far.updateMatrixWorld();
+    interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate"), enabled: () => open });
+    interact.register({ id: "far", label: "Secret", object: far, act: () => acted.push("far") });
+    const names = () => [...root.querySelectorAll("button")].map((b) => b.textContent);
+    interact.update();
+    expect(names()).toEqual([]);
+    open = true;
+    interact.update();
+    expect(names()).toEqual(["Crate"]);
+    const button = root.querySelector("button")!;
+    camera.position.set(0, 0, 6);
+    camera.updateMatrixWorld();
+    button.click();
+    expect(acted).toEqual([]);
+    interact.update();
+    expect(names()).toEqual([]);
+    camera.position.set(0, 0, -7);
+    camera.updateMatrixWorld();
+    interact.update();
+    expect(names()).toEqual(["Secret"]);
+    open = false;
+    camera.position.set(0, 0, 0);
+    camera.updateMatrixWorld();
+    button.click();
+    expect(acted).toEqual([]);
+  });
+
+  it("looks past lines, points and sprites unless a target asks for them", () => {
+    const { interact, crate } = scene();
+    const wire = new Line(new BufferGeometry().setFromPoints([new Vector3(-1, 0.02, -1), new Vector3(1, 0.02, -1)]), new LineBasicMaterial());
+    const dust = new Points(new BufferGeometry().setFromPoints([new Vector3(0, 0, -1.2)]), new PointsMaterial());
+    const glow = new Sprite(new SpriteMaterial());
+    glow.position.set(0, 0, -1.5);
+    for (const thing of [wire, dust, glow]) thing.updateMatrixWorld();
+    interact.register({ id: "crate", object: crate, act: () => undefined });
+    interact.register({ id: "wire", object: wire, act: () => undefined });
+    interact.register({ id: "dust", object: dust, act: () => undefined });
+    interact.register({ id: "glow", object: glow, act: () => undefined });
+    interact.update();
+    expect(interact.hovered?.id).toBe("crate");
+    const off = interact.register({ id: "near-glow", object: (() => {
+      const g = new Sprite(new SpriteMaterial());
+      g.position.set(0, 0, -1);
+      g.updateMatrixWorld();
+      return g;
+    })(), act: () => undefined, thin: true });
+    interact.update();
+    expect(interact.hovered?.id).toBe("near-glow");
+    off();
+    interact.update();
+    expect(interact.hovered?.id).toBe("crate");
   });
 
   it("turns a wheel from real mouse motion while held, ignores a lock spike, freezes the look, and lets go on release", () => {
