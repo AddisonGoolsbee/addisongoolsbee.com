@@ -4,7 +4,6 @@ import {
   DoubleSide,
   Group,
   IcosahedronGeometry,
-  LatheGeometry,
   Mesh,
   MeshToonMaterial,
   PlaneGeometry,
@@ -12,7 +11,6 @@ import {
   SRGBColorSpace,
   TorusGeometry,
   BoxGeometry,
-  Vector2,
   type BufferGeometry,
   type Material,
 } from "three";
@@ -55,36 +53,6 @@ export function juggleBall(i: number): Prop {
   const tint = ["berry", "gold", "lagoon"][i % 3];
   const mesh = part(paint(faceted(new IcosahedronGeometry(0.065, 1)), tint, 0.07), toon("#ffffff", { vertexColors: true }));
   return { id: `ball-${i}`, label: "Juggling ball", object: wrap(mesh), body: { shape: sphere(0.065), mass: 0.13, restitution: 0.3, friction: 0.9, angularDamping: 0.6 } };
-}
-
-export function jug(i: number, full: boolean): Prop {
-  const profile = [
-    [0, 0],
-    [0.13, 0],
-    [0.145, 0.03],
-    [0.145, 0.34],
-    [0.12, 0.42],
-    [0.05, 0.46],
-    [0.045, 0.52],
-    [0, 0.52],
-  ].map(([x, y]) => new Vector2(x, y - 0.26));
-  const shellMat = new MeshToonMaterial({ color: color("crystal"), transparent: true, opacity: 0.55, depthWrite: false });
-  const shell = part(faceted(new LatheGeometry(profile, 10)), shellMat);
-  const cap = part(faceted(new CylinderGeometry(0.05, 0.05, 0.03, 10)), toon("#1d5fb3"), false);
-  cap.position.y = 0.27;
-  const meshes = [shell, cap];
-  if (full) {
-    const water = part(faceted(new CylinderGeometry(0.135, 0.125, 0.36, 10)), toon("#3a80d6"), false);
-    water.position.y = -0.07;
-    meshes.push(water);
-  }
-  const object = wrap(...meshes);
-  shell.renderOrder = 1;
-  return hullProp(`jug-${i}`, full ? "Full water jug" : "Water jug", object, {
-    mass: full ? 19 : 0.8,
-    friction: 0.7,
-    restitution: full ? 0.05 : 0.35,
-  });
 }
 
 const MUSHROOMS = [

@@ -111,7 +111,7 @@ const Lightbox: Component<{
         </div>
         <div class="flex items-center gap-3 max-w-[min(720px,100%)] text-starlight" onClick={(e) => e.stopPropagation()}>
           <Show when={many()}>
-            <button type="button" aria-label="Previous picture" data-tip="Previous picture" data-kbd="←" class="pj-round" onClick={() => go(-1)}>
+            <button type="button" aria-label="Previous picture" data-tip="Previous picture" class="pj-round" onClick={() => go(-1)}>
               <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </button>
           </Show>
@@ -124,7 +124,7 @@ const Lightbox: Component<{
             </span>
           </p>
           <Show when={many()}>
-            <button type="button" aria-label="Next picture" data-tip="Next picture" data-kbd="→" class="pj-round" onClick={() => go(1)}>
+            <button type="button" aria-label="Next picture" data-tip="Next picture" class="pj-round" onClick={() => go(1)}>
               <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </button>
           </Show>
@@ -134,7 +134,6 @@ const Lightbox: Component<{
             data-testid="lightbox-close"
             aria-label="Close pictures"
             data-tip="Back to the card"
-            data-kbd="Esc"
             class="pj-round"
             onClick={close}
           >

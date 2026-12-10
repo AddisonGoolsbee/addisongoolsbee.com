@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { BAND, BOLTS, createAirlock, flow, inBand, LINE, openedAirlock, RELIEF_AT, stepAirlock, TURNS, valve, type Airlock, type AirlockEvent } from "./airlock";
+import { BAND, BOLTS, createAirlock, flow, LINE, openedAirlock, RELIEF_AT, stepAirlock, TURNS, type Airlock, type AirlockEvent } from "./airlock";
 import { Builder, canvasTexture, color } from "./geo";
-import { emberTexture, glowMaterial, labelPlate, meshOf, Puffs, wheelMesh } from "./parts";
+import { emberTexture, glowMaterial, meshOf, Puffs, wheelMesh } from "./parts";
 import type { Cue } from "./sound";
 import type { Target } from "./targets";
 
@@ -43,12 +43,15 @@ function gaugeFace() {
 
 export interface AirlockHooks {
   play(cue: Cue, strength?: number): void;
-  toast(text: string): void;
   hiss(level: number, pitch: number): void;
   calm: boolean;
   opened(): void;
   relieved(): void;
 }
+
+const X = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+const LEVER_SWING = 1.9;
 
 export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hooks: AirlockHooks) {
   const model: Airlock = alreadyOpen ? openedAirlock() : createAirlock();
@@ -58,13 +61,6 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   const wheel = wheelMesh(0.42, 4, "#d94a5e", "#363d52");
   wheel.position.set(-1.33, 1.45, 2.5);
   group.add(wheel);
-  const sign = labelPlate("OPEN ↺", 0.6, 0.18, { bg: "#ffcf3f", fg: "#1a2138", size: 0.62 });
-  sign.position.set(-1.41, 2.08, 2.5);
-  sign.rotation.y = Math.PI / 2;
-  group.add(sign);
-  const steps = labelPlate("TURN · WAIT FOR GREEN · PULL", 1.5, 0.16, { size: 0.55 });
-  steps.position.set(0, 2.42, 0.1);
-  group.add(steps);
 
   const gaugeGroup = new THREE.Group();
   gaugeGroup.position.set(1.41, 1.65, 2.0);
@@ -136,61 +132,73 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   const tmp = new THREE.Vector3();
   let emitCarry = 0;
 
-  let turnGoal = model.wheel;
-  let turnDir = 1;
-  let pulling = false;
+  let grip: number | null = null;
+  let push = 0;
   let leverTarget: number | null = null;
 
   const targets: Target[] = [
     {
       id: "airlock-wheel",
-      label: () => (model.state === "open" ? "Pressure valve (closed off)" : `Pressure valve · ${Math.round(valve(model) * 100)}% open`),
-      verb: () => (turnDir > 0 ? "Turn" : "Close"),
+      label: () => "Valve wheel",
       meshes: [wheel],
       enabled: () => model.state !== "open" && model.state !== "unbolting",
-      press: () => {
-        turnGoal = Math.min(TURNS, Math.max(0, turnGoal + turnDir * 0.25));
-        if (turnGoal >= TURNS || turnGoal <= 0) turnDir = -turnDir;
+      grip: {
+        motion: { kind: "turn", axis: X, center: wheel.position },
+        start: () => (grip = model.wheel),
+        move: (angle) => {
+          if (grip === null) return 0;
+          const next = Math.min(TURNS, Math.max(0, grip + angle / (Math.PI * 2)));
+          const applied = (next - grip) * Math.PI * 2;
+          grip = next;
+          return applied;
+        },
+        end: () => (grip = null),
       },
     },
     {
       id: "airlock-lever",
-      label: () => (model.state === "open" ? "Door lever (latched)" : "Door lever"),
-      verb: () => "Pull",
+      label: () => "Lever",
       meshes: [lever],
       enabled: () => model.state !== "open" && model.state !== "unbolting",
-      press: () => {
-        pulling = true;
-        leverTarget = model.lever;
+      grip: {
+        motion: { kind: "turn", axis: X, center: leverPivot.position },
+        start: () => (leverTarget = model.lever),
+        move: (angle) => {
+          if (leverTarget === null || leverTarget >= 1 || model.jammed) return 0;
+          const next = Math.min(1, Math.max(0, leverTarget + angle / LEVER_SWING));
+          const applied = (next - leverTarget) * LEVER_SWING;
+          leverTarget = next;
+          return applied;
+        },
+        end: () => (leverTarget = null),
       },
     },
     {
       id: "airlock-gauge",
-      label: () => `Pressure gauge · ${model.pressure.toFixed(2)} atm`,
-      verb: () => "Tap",
+      label: () => "Pressure gauge",
       meshes: [face, bezel],
-      press: () => {
-        needleSpring.vel += 2.5 * (Math.random() > 0.5 ? 1 : -1);
-        hooks.play("click");
-      },
     },
     {
       id: "airlock-door",
-      label: () => (inBand(model.pressure) ? "Inner door · pull the lever" : "Inner door · locked until the lamp is green"),
-      verb: () => "Knock",
+      label: () => "Inner door",
       meshes: leaves,
       enabled: () => model.state !== "open",
-      press: () => hooks.play("thud", 0.6),
     },
     {
       id: "airlock-relief",
       label: () => "Relief valve",
-      verb: () => "Pop",
       meshes: [relief],
       enabled: () => model.state !== "open" && model.pressure > 0.05,
-      press: () => {
-        model.relief = 0.5;
-        popRelief();
+      grip: {
+        motion: { kind: "slide", axis: UP },
+        move: (d) => {
+          push = Math.min(0.06, Math.max(0, push + d));
+          if (push >= 0.05 && model.relief <= 0) {
+            model.relief = 0.5;
+            popRelief();
+          }
+        },
+        end: () => (push = 0),
       },
     },
   ];
@@ -211,16 +219,13 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
         break;
       case "relief":
         popRelief();
-        hooks.toast("Too much! The relief valve vents the extra.");
         hooks.relieved();
         break;
       case "equal":
         hooks.play("equal");
-        hooks.toast("Pressure equalized. Pull the lever.");
         break;
       case "deny":
         hooks.play("deny");
-        hooks.toast(model.pressure < BAND[0] ? "The lever won't budge: not enough air yet." : "The lever won't budge: too much pressure.");
         break;
       case "latch":
         hooks.play("clunk", 1.2);
@@ -246,18 +251,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       return model.door > 0.6;
     },
     update(dt: number, time: number) {
-      const torque = Math.abs(turnGoal - model.wheel) > 0.004 ? 18 * ((turnGoal - model.wheel) * 5 - model.spin) : 0;
-      if (pulling) {
-        leverTarget = Math.min(1, (leverTarget ?? 0) + dt * 2.4);
-        if (model.jammed || model.state === "unbolting") {
-          pulling = false;
-          leverTarget = null;
-        }
-      }
+      const torque = grip === null ? 0 : 40 * ((grip - model.wheel) * 6 - model.spin);
+      if (model.jammed && leverTarget !== null) leverTarget = model.lever;
       for (const e of stepAirlock(model, { torque, lever: leverTarget }, dt)) onEvent(e);
 
       wheel.rotation.x = model.wheel * Math.PI * 2;
-      leverPivot.rotation.x = model.lever * 1.9;
+      leverPivot.rotation.x = model.lever * LEVER_SWING;
       const k = 120;
       needleSpring.vel += (k * (model.pressure - needleSpring.value) - 7 * needleSpring.vel) * dt;
       needleSpring.value += needleSpring.vel * dt;
@@ -282,7 +281,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
 
       cap.vel -= 30 * cap.y * dt + 4 * cap.vel * dt;
       cap.y += cap.vel * dt;
-      relief.position.y = 2.62 - Math.max(-0.2, cap.y * 0.12);
+      relief.position.y = 2.62 + push - Math.max(-0.2, cap.y * 0.12);
 
       const f = flow(model);
       hooks.hiss(model.relief > 0 ? 1 : f * 4, model.pressure / LINE);

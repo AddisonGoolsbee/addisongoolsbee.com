@@ -164,6 +164,24 @@ describe("binding", () => {
     b.dispose();
   });
 
+  it("gives back a lock that lands after a dialog suspended the look", () => {
+    const { el, requests } = lockable();
+    let grant = () => undefined as void;
+    const real = requests.getMockImplementation()!;
+    requests.mockImplementationOnce((): Promise<void> => {
+      grant = () => void real();
+      return Promise.resolve();
+    });
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    key("keydown", "KeyW");
+    b.suspend(true);
+    grant();
+    expect(document.pointerLockElement).toBeNull();
+    expect(look.locked).toBe(false);
+    b.dispose();
+  });
+
   it("ignores keys typed into a text field", () => {
     const { el, requests } = lockable();
     const controls = new Controls();

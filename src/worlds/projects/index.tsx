@@ -2,7 +2,7 @@ import { A, useSearchParams } from "@solidjs/router";
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type Component } from "solid-js";
 import Card from "./Card";
 import { languageColor } from "./colors";
-import { decode, featured, formatDay, formatMonth, listOrder, matches, pictureUrl, yearsActive, type RawData } from "./data";
+import { decode, featured, formatMonth, listOrder, matches, type RawData } from "./data";
 import raw from "./data/projects.json";
 import { buildLayout } from "./layout";
 import Legend from "./Legend";
@@ -24,11 +24,9 @@ const commitTimes = projects.commits.map((c) => timeline.toU(c.time));
 const biggest = Math.max(...projects.repos.map((r) => r.commits.length));
 const picks = featured(projects.repos, 8, "addisongoolsbee.com");
 const SEEN = "projects-intro-seen";
-const plural = (n: number, word: string) => `${n.toLocaleString("en-US")} ${n === 1 ? word : `${word}s`}`;
 
 const Projects: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const coarse = window.matchMedia("(pointer: coarse)").matches;
   const [params, setParams] = useSearchParams<{ project?: string; commit?: string }>();
   const linked = projects.repos.find((r) => r.name === params.project) ?? null;
   const linkedCommit = linked && params.commit ? linked.commits.findIndex((c) => c.hash === params.commit) : -1;
@@ -46,9 +44,8 @@ const Projects: Component = () => {
   const [listOpen, setListOpen] = createSignal(false);
   const [hover, setHover] = createSignal<HoverInfo | null>(null);
   const [control, setControl] = createSignal<Tip | null>(null);
-  const [hint, setHint] = createSignal(false);
   const [sound, setSound] = createSignal(false);
-  const [legend, setLegend] = createSignal(window.innerWidth >= 1320);
+  const [legend, setLegend] = createSignal(false);
 
   let canvas!: HTMLCanvasElement;
   let root!: HTMLDivElement;
@@ -60,20 +57,8 @@ const Projects: Component = () => {
   const years: HTMLDivElement[] = [];
   let now!: HTMLDivElement;
   let world: World | undefined;
-  let hintTimer = 0;
 
   const repo = () => (selected() >= 0 ? projects.repos[selected()] : null);
-
-  const dismissHint = () => {
-    clearTimeout(hintTimer);
-    setHint(false);
-  };
-
-  const showHint = () => {
-    setHint(true);
-    clearTimeout(hintTimer);
-    hintTimer = window.setTimeout(() => setHint(false), 7000);
-  };
 
   let pushed = false;
 
@@ -101,7 +86,6 @@ const Projects: Component = () => {
     if (index !== null && selected() < 0) returnFocus = document.activeElement as HTMLElement | null;
     show(index, commit);
     remember(index, commit);
-    dismissHint();
     if (index !== null && (phone() || window.innerWidth < 1200)) setListOpen(false);
     if (index !== null && focusCard) queueMicrotask(() => cardHeading?.focus({ preventScroll: true }));
   };
@@ -140,13 +124,11 @@ const Projects: Component = () => {
         clock(value, isPlaying, isIntro) {
           setU(value);
           setPlaying(isPlaying);
-          if (intro() && !isIntro) showHint();
           setIntro(isIntro);
         },
         ready: () => setReady(true),
       },
     });
-    if (still) showHint();
     if (linked) show(linked.index, linkedCommit >= 0 ? linkedCommit : null);
     const title = document.title;
     document.title = "Projects | Addison Goolsbee";
@@ -188,7 +170,6 @@ const Projects: Component = () => {
         world?.togglePlay();
       } else if (e.key === "[" && selected() >= 0) step(-1);
       else if (e.key === "]" && selected() >= 0) step(1);
-      dismissHint();
     };
     window.addEventListener("keydown", onKey);
     onCleanup(() => {
@@ -221,7 +202,6 @@ const Projects: Component = () => {
   });
 
   onCleanup(() => {
-    clearTimeout(hintTimer);
     world?.dispose();
     world = undefined;
   });
@@ -252,48 +232,26 @@ const Projects: Component = () => {
     const h = hover();
     if (!h) return null;
     const r = projects.repos[h.repo];
-    const action = h.touch ? "Tap again to open" : selected() === h.repo ? "Open now" : "Click to open";
     if (h.commit !== null) {
       const c = r.commits[h.commit];
       return {
         key: `star:${h.repo}:${h.commit}`,
         box: h.box,
         body: () => (
-          <div data-testid="popup-star" class="w-max max-w-full">
-            <span class="block font-semibold leading-snug break-words">{c.subject}</span>
-            <span class="block mt-0.5 text-xs font-semibold text-starlight/60">
-              {formatDay(c.time)}, {c.files ? plural(c.files, "file") : "no file changes"}
-            </span>
-            <span class="flex items-center gap-1.5 mt-1.5 text-xs font-bold">
-              <i class="block w-2 h-2 rounded-full" style={{ background: languageColor(r.language) }} />
-              {r.name}
-              <span class="ml-auto pl-3 text-gold/80">{action}</span>
-            </span>
-          </div>
+          <span data-testid="popup-star" class="block w-max max-w-full font-semibold leading-snug break-words">
+            {c.subject}
+          </span>
         ),
       };
     }
-    const pic = r.images[0];
     return {
       key: `region:${h.repo}`,
       box: h.box,
       body: () => (
-        <div data-testid="popup-region" class="w-[min(270px,calc(100vw-42px))]">
-          <Show when={pic}>
-            <img src={pictureUrl(pic, "thumb")} alt="" class="block w-full aspect-[16/9] object-cover object-top rounded-xl mb-2 bg-white/5" />
-          </Show>
-          <span class="flex items-center gap-2 font-display text-base font-medium leading-tight">
-            <i class="block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: languageColor(r.language) }} />
-            <span class="break-words min-w-0">{r.name}</span>
-          </span>
-          <span class="block mt-0.5 text-xs font-semibold text-starlight/60">
-            {r.language || "Mixed"}, {yearsActive(r)}, {plural(r.commits.length, "commit")}
-          </span>
-          <Show when={r.description}>
-            <span class="block mt-1.5 text-[0.8rem] leading-snug text-starlight/85 line-clamp-2">{r.description}</span>
-          </Show>
-          <span class="block mt-1.5 text-xs font-bold text-gold/80">{action}</span>
-        </div>
+        <span data-testid="popup-region" class="flex items-center gap-2 w-max max-w-full font-display text-base font-medium leading-tight">
+          <i class="block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: languageColor(r.language) }} />
+          <span class="break-words min-w-0">{r.name}</span>
+        </span>
       ),
     };
   });
@@ -303,17 +261,13 @@ const Projects: Component = () => {
     if (!owner?.dataset.tip) return null;
     const r = owner.getBoundingClientRect();
     const text = owner.dataset.tip;
-    const kbd = owner.dataset.kbd;
     return {
       right: owner.dataset.tipSide === "right",
       key: `control:${text}`,
       box: [r.left, r.top, r.right, r.bottom] as Tip["box"],
       body: () => (
-        <span data-testid="popup-control" class="flex items-center gap-2 w-max max-w-full text-[0.8rem] font-semibold">
-          <span>{text}</span>
-          <Show when={kbd}>
-            <kbd class="shrink-0 rounded-md bg-white/10 px-1.5 py-px font-sans text-[0.7rem] text-starlight/75">{kbd}</kbd>
-          </Show>
+        <span data-testid="popup-control" class="block w-max max-w-full text-[0.8rem] font-semibold">
+          {text}
         </span>
       ),
     };
@@ -346,8 +300,6 @@ const Projects: Component = () => {
         class="absolute inset-0 w-full h-full touch-none outline-none focus-visible:shadow-[inset_0_0_0_3px_rgba(255,207,63,.55)]"
         style={{ cursor: "grab" }}
         tabindex="0"
-        onPointerDown={dismissHint}
-        onWheel={dismissHint}
       />
 
       <div aria-hidden="true" class="absolute inset-0 pointer-events-none overflow-hidden">
@@ -402,7 +354,6 @@ const Projects: Component = () => {
           aria-expanded={listOpen()}
           aria-label="All projects"
           data-tip={listOpen() ? "Hide the list" : "Search and browse every project"}
-          data-kbd="/"
           class={`press pointer-events-auto shrink-0 flex items-center sm:ml-2 gap-1.5 rounded-full px-3 sm:pl-3.5 sm:pr-4 py-2 font-display font-medium ${
             listOpen() ? "bg-gold text-ink" : "pj-glass text-starlight"
           }`}
@@ -476,7 +427,6 @@ const Projects: Component = () => {
             type="button"
             aria-label="Clear the search"
             data-tip="Show every project again"
-            data-kbd="Esc"
             class="w-7 h-7 rounded-full grid place-items-center hover:bg-white/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90"
             onClick={() => setQuery("")}
           >
@@ -490,14 +440,6 @@ const Projects: Component = () => {
           <span data-blocks class="font-display font-semibold text-5xl sm:text-7xl text-starlight/80 tracking-wide drop-shadow-[0_4px_24px_rgba(0,0,0,.8)]">
             {formatMonth(timeline.toTime(u()))}
           </span>
-        </div>
-      </Show>
-
-      <Show when={hint() && !repo()}>
-        <div class="pj-rise absolute inset-x-0 bottom-[118px] z-10 flex justify-center pointer-events-none px-4">
-          <p data-blocks class="pj-glass rounded-full px-5 py-2.5 text-sm font-semibold text-starlight/85 text-center">
-            {coarse ? "Drag to look around, pinch to fly in, tap any glow" : "Move the mouse to look, scroll to fly in, click any glow. WASD drifts."}
-          </p>
         </div>
       </Show>
 
@@ -521,7 +463,6 @@ const Projects: Component = () => {
               data-testid="skip-intro"
               data-blocks
               data-tip="Skip to the whole sky"
-              data-kbd="Esc"
               class="press press-gold rounded-full px-5 py-2 font-display font-medium text-ink"
               onClick={() => world?.skipIntro()}
             >

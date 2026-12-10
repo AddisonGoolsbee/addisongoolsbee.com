@@ -45,6 +45,12 @@ Nothing is explained and nothing is done for you. `createInteract({ root, surfac
 
 `toon(tint)`, `faceted(geometry)`, `paint(geometry, tint, jitter)`, `rock(radius, seed)`, `withOutline(mesh)`, `moonlight(scene)`, `stars(count, radius)`, `createRenderer(canvas)` (DPR capped at 2), `fit(renderer, camera, el)` for resizes, and `disposeTree(root)` plus `disposeShared()` on teardown. Colours come from `src/palette.ts` by name.
 
+## props/jug
+
+`createJug(world, scene, { position, quaternion, fill, capped, tint, item, name })` adds a 5 gallon water jug standing with its base centre at `position`. It is one physics3d body (a 10 sided hull, the cap included when capped) whose mass, centre of mass and inertia follow the fill: 0.8 kg empty, 19 kg full. The water inside stays level with local gravity, point gravity included, and sloshes on a damped spring whose reaction force and free surface torque act on the body, so a knocked jug wobbles. Uncapped, it pours from the mouth by Torricelli's law in glugs, droplets fall under local gravity and pool on static ground, and the fill drops. Below 0.6 m/s² the water becomes a wobbling blob that hits the walls, pushes the jug and can leave through an open mouth. It clunks on impacts, sloshes and glugs through its own quiet WebAudio voice, which waits for a user gesture; `setJugMuted(m)` mutes it.
+
+The handle has `body`, `object`, `fill` (read and write, 0 to 1), `capped` (read and write), `tipped`, `spilling`, `blob`, `on("tipped" | "spilled" | "empty", fn)` (returns an unsubscribe) and `dispose()`. Grab it with the `Grabber` like any body; register `object` with `createInteract` yourself, as `/lab` does. `item` goes on the body for the pocket. Geometry, materials, the droplet pool (`SPILL.drops`) and puddles (`SPILL.puddles`) are shared per world and freed with the last jug. Tuning lives in `JUG` and `SPILL`.
+
 ## Porting guide
 
 Line numbers are from v1.3 at 77ebe7e. Nothing outside `src/engine` and `src/worlds/lab` imports the engine yet. Port one row at a time and keep each world's own tests green; where a row says keep, the engine has no better answer.
@@ -75,7 +81,7 @@ Line numbers are from v1.3 at 77ebe7e. Nothing outside `src/engine` and `src/wor
 
 ### Jugs (`src/worlds/arcade/games/jugs`)
 
-Canvas 2D with its own matter-js world inside the arcade, not on the home page. Leave `physics.ts` as is: physics2d is the home page stage, and moving the game into it would make arcade bodies collide with page pieces. The 3D jugs in `/lab` (`src/worlds/lab/props.ts` `jug`) are the reference for any 3D jug.
+Canvas 2D with its own matter-js world inside the arcade, not on the home page. Leave `physics.ts` as is: physics2d is the home page stage, and moving the game into it would make arcade bodies collide with page pieces. Any 3D jug is `createJug` from `props/jug`.
 
 ### Juggle (`src/worlds/arcade/games/juggle`)
 

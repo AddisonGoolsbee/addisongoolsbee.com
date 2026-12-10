@@ -56,7 +56,7 @@ export type JuggleEvent =
   | { kind: "start" }
   | { kind: "throw"; hand: Hand; ball: Ball }
   | { kind: "catch"; hand: Hand; ball: Ball; perfect: boolean; points: number; combo: number }
-  | { kind: "whiff"; hand: Hand }
+  | { kind: "whiff"; hand: Hand; cost: number }
   | { kind: "fumble"; hand: Hand; ball: Ball; early: number }
   | { kind: "add"; hand: Hand; ball: Ball }
   | { kind: "drop"; ball: Ball; score: number }
@@ -64,7 +64,7 @@ export type JuggleEvent =
   | { kind: "over"; score: number };
 
 const WHIFF_LOCK = 0.25;
-const SETTLE = 1.5;
+const SETTLE = 0.8;
 const LATE_READ = 0.8;
 const GUIDE_CATCHES = 2;
 const GUIDE_LEAD = 0.6;
@@ -77,6 +77,9 @@ export class Juggle {
   catches = 0;
   combo = 0;
   bestCombo = 0;
+  perfects = 0;
+  strays = 0;
+  strayCost = 0;
   balls: Ball[] = [];
   events: JuggleEvent[] = [];
   lockedUntil: [number, number] = [0, 0];
@@ -116,13 +119,18 @@ export class Juggle {
         this.lockedUntil[hand] = incoming.arrive + w.late;
         this.events.push({ kind: "fumble", hand, ball: incoming, early: incoming.arrive - this.time });
       } else {
+        const cost = Math.min(this.score, this.count);
+        this.score -= cost;
+        this.strays++;
+        this.strayCost += cost;
         this.lockedUntil[hand] = this.time + WHIFF_LOCK;
-        this.events.push({ kind: "whiff", hand });
+        this.events.push({ kind: "whiff", hand, cost });
       }
       return;
     }
     const perfect = Math.abs(this.time - due.arrive) <= w.perfect;
     this.catches++;
+    if (perfect) this.perfects++;
     this.combo++;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
     const points = catchPoints(this.count, perfect, this.combo);
@@ -148,7 +156,7 @@ export class Juggle {
 
   position(b: Ball, t = this.time): Point {
     if (b.mode === "loose") return { x: b.x, y: b.y };
-    if (b.mode === "held") return { x: handX(b.hand, "throw"), y: HAND_Y };
+    if (b.mode === "held") return { x: handX(b.hand, "catch"), y: HAND_Y };
     if (t < b.launch) return scoopAt(b.from, arcAt(b.arc, b.launch), (t - b.pressAt) / (b.launch - b.pressAt));
     return arcAt(b.arc, t);
   }

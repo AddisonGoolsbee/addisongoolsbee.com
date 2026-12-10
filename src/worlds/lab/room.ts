@@ -15,7 +15,8 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
-import { box, type World } from "../../engine/physics3d";
+import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
+import { box, convex, type World } from "../../engine/physics3d";
 import { color, faceted, paint, toon, withOutline } from "../../engine/style";
 
 export const ROOM = { halfX: 6, halfZ: 8, height: 5, bayHalf: 4.2, bayTop: 4.3, rail: 1.45 };
@@ -29,6 +30,10 @@ export interface Room {
 }
 
 export const DROP = { x: 3.6, z: -5.2, gap: 0.65, release: 3.9 };
+
+export const RAMP = { low: -3.7, high: -5.7, rise: 0.5, z0: 3.8, z1: 5 };
+
+export const rampAt = (x: number) => (RAMP.rise * (RAMP.low - x)) / (RAMP.low - RAMP.high);
 
 function solid(world: World, group: Group, size: [number, number, number], at: [number, number, number], tint: string, outline = false) {
   const mesh = new Mesh(paint(faceted(new BoxGeometry(...size)), tint, 0.035), toon("#ffffff", { vertexColors: true }));
@@ -125,6 +130,13 @@ export function buildRoom(world: World): Room {
   solid(world, g, [0.9, 0.06, 4], [-X + 0.45, 1.25, -2.5], "paper-dim", true);
   solid(world, g, [0.9, 0.06, 4], [-X + 0.45, 2.3, -2.5], "paper-dim", true);
   solid(world, g, [0.9, 0.06, 3], [X - 0.45, 1.1, 3.6], "paper-dim", true);
+
+  const wedge = [RAMP.low, RAMP.high].flatMap((x) => [RAMP.z0, RAMP.z1].map((z) => new Vector3(x, 0, z)));
+  wedge.push(new Vector3(RAMP.high, RAMP.rise, RAMP.z0), new Vector3(RAMP.high, RAMP.rise, RAMP.z1));
+  const ramp = withOutline(new Mesh(paint(faceted(new ConvexGeometry(wedge)), "plum-deep", 0.05), toon("#ffffff", { vertexColors: true })));
+  g.add(ramp);
+  const hull = convex(wedge);
+  world.add({ shape: hull.shape, kind: "static", position: hull.center, friction: 0.8, restitution: 0.1 });
 
   const title = sign("PHYSICS LAB", 3.2, 0.7);
   title.position.set(0, 3.3, Z - 0.01);

@@ -1,18 +1,15 @@
 import { createChimes, type Chimes } from "./chimes";
 import { countUpTo, type Projects } from "./data";
 import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
-import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MAX_PITCH, MIN_DIST, type Drive } from "./rig";
+import { createRig, flyTo, grabScale, shortestAngle, stepRig, turn, zoom, MIN_DIST } from "./rig";
+import { Controls, LOOK, Look, MOVE_KEYS, bindLook, type MoveInput } from "../../engine/look";
 import { pocket } from "../../pocket";
 import { createScene, GAP, GAP_LAT, GAP_LON, R, type View } from "./scene";
 import type { Timeline } from "./timeline";
 
 const INTRO_SECONDS = 9;
-const FLING_WINDOW = 100;
 const TOP = 112;
-const MAX_FLING = 3;
-const EDGE = 0.12;
-const EDGE_RATE = 1.4;
-const LOOK_GAIN = 0.5;
+const KEY_TURN = 1.1;
 const PLAY_SECONDS = 26;
 
 export type Box = [number, number, number, number];
@@ -86,16 +83,11 @@ const smoothstep = (a: number, b: number, x: number) => {
 };
 const introEase = (t: number) => 0.3 * t + 0.7 * (1 - Math.cos(Math.PI * t)) / 2;
 
-const KEYS: Record<string, keyof Drive | "-yaw" | "-pitch" | "-dist"> = {
-  KeyW: "dist",
-  KeyS: "-dist",
-  KeyA: "-yaw",
-  KeyD: "yaw",
-  ArrowLeft: "-yaw",
-  ArrowRight: "yaw",
-  ArrowUp: "pitch",
-  ArrowDown: "-pitch",
-};
+class TurnKeys extends Controls {
+  press(code: string, down: boolean) {
+    return code in MOVE_KEYS && super.press(code, down);
+  }
+}
 
 function pitchTrack(projects: Projects, layout: Layout, timeline: Timeline) {
   const BINS = 160;
@@ -172,13 +164,15 @@ export function createWorld(opts: WorldOptions): World {
   let readySent = false;
   let chimes: Chimes | null = null;
   const times = scene.commitRefs.map((c) => c.time);
-  const keys = new Set<string>();
+  const look = new Look({ mode: "orbit", pitchRange: [-Infinity, Infinity] });
+  const keys = new TurnKeys();
+  const held: MoveInput = { x: 0, z: 0, run: false, jump: false };
+  let seen = { yaw: 0, pitch: 0 };
+  let lastPose = { yaw: rig.yaw, pitch: rig.pitch };
+  let speed = 0;
   const pointers = new Map<number, { x: number; y: number }>();
-  let gesture: { dragged: boolean; startX: number; startY: number; pinch: number; trail: number[][] } | null = null;
-  let hoverPoint: { x: number; y: number } | null = null;
+  let gesture: { dragged: boolean; startX: number; startY: number; pinch: number } | null = null;
   let press: { id: number; x: number; y: number; moved: boolean } | null = null;
-  let pending = { yaw: 0, pitch: 0 };
-  let looking = false;
   let wheelAnchor: { point: number[]; x: number; y: number; t: number } | null = null;
   let lastInput = -Infinity;
   let hoverDirty = false;
@@ -245,49 +239,34 @@ export function createWorld(opts: WorldOptions): World {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  const turn = (dYaw: number, dPitch: number) => {
-    if (rig.goal && Math.abs(shortestAngle(rig.yaw, rig.goal.yaw)) + Math.abs(rig.goal.pitch - rig.pitch) < 0.02) rig.goal = null;
-    if (rig.goal) {
-      rig.goal.yaw += dYaw;
-      rig.goal.pitch = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, rig.goal.pitch + dPitch));
-    } else look(rig, dYaw, dPitch);
+  const cursor = () => (look.hovering && look.input === "mouse" ? { x: ((look.aim.x + 1) / 2) * width, y: ((1 - look.aim.y) / 2) * height } : null);
+
+  const steer = (dt: number) => {
+    if (calm && look.coasting) look.set(look.yaw, look.pitch);
+    look.update(dt);
+    const scale = look.input === "touch" ? (pixelAngle() * width) / LOOK.touchSpan : 1;
+    const dYaw = (look.yaw - seen.yaw) * scale;
+    const dPitch = (seen.pitch - look.pitch) * scale;
+    seen = { yaw: look.yaw, pitch: look.pitch };
+    keys.read(held);
+    const kYaw = (selected >= 0 ? 0 : held.x) * KEY_TURN * dt;
+    const kPitch = held.z * KEY_TURN * 0.7 * dt;
+    if (!dYaw && !dPitch && !kYaw && !kPitch) return;
+    turn(rig, (dYaw + kYaw) * grabScale(rig), (dPitch + kPitch) * (1 - rig.dist));
+    stopCinema();
     hoverDirty = true;
   };
 
-  const edge = (t: number) => (t < EDGE ? -(((EDGE - t) / EDGE) ** 2) : t > 1 - EDGE ? ((t - 1 + EDGE) / EDGE) ** 2 : 0);
-
-  const mouseLook = (dt: number) => {
-    if (mode === "intro" || document.hidden) {
-      pending = { yaw: 0, pitch: 0 };
-      return;
-    }
-    const take = calm ? 1 : 1 - Math.exp(-dt * 16);
-    let dYaw = pending.yaw * take;
-    let dPitch = pending.pitch * take;
-    pending.yaw -= dYaw;
-    pending.pitch -= dPitch;
-    if (hoverPoint && !calm) {
-      dYaw += edge(hoverPoint.x / width) * EDGE_RATE * grabScale(rig) * dt;
-      dPitch -= edge(hoverPoint.y / height) * EDGE_RATE * 0.6 * (1 - rig.dist) * dt;
-    }
-    looking = Math.abs(dYaw) + Math.abs(dPitch) > 1e-5;
-    if (looking) {
-      turn(dYaw, dPitch);
-      stopCinema();
-    }
-  };
-
   const onPointerDown = (e: PointerEvent) => {
-    canvas.setPointerCapture(e.pointerId);
     lastInput = clock;
     const pt = local(e);
     if (e.pointerType === "mouse") {
-      press = { id: e.pointerId, x: pt.x, y: pt.y, moved: false };
+      if (e.button === 0) press = { id: e.pointerId, x: pt.x, y: pt.y, moved: false };
       return;
     }
+    canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, pt);
-    rig.vYaw = rig.vPitch = 0;
-    if (pointers.size === 1) gesture = { dragged: false, startX: pt.x, startY: pt.y, pinch: 0, trail: [] };
+    if (pointers.size === 1) gesture = { dragged: false, startX: pt.x, startY: pt.y, pinch: 0 };
     if (pointers.size === 2 && gesture) {
       const [a, b] = [...pointers.values()];
       gesture.pinch = Math.hypot(a.x - b.x, a.y - b.y);
@@ -298,42 +277,22 @@ export function createWorld(opts: WorldOptions): World {
   const onPointerMove = (e: PointerEvent) => {
     const pt = local(e);
     if (e.pointerType === "mouse") {
-      if (hoverPoint) {
-        const k = pixelAngle() * LOOK_GAIN;
-        pending.yaw += (pt.x - hoverPoint.x) * k * grabScale(rig);
-        pending.pitch -= (pt.y - hoverPoint.y) * k * (1 - rig.dist);
-      }
       if (press && Math.hypot(pt.x - press.x, pt.y - press.y) > 4) press.moved = true;
-      hoverPoint = pt;
       hoverDirty = true;
       return;
     }
     const prev = pointers.get(e.pointerId);
     if (!prev || !gesture) return;
     if (pointers.size === 2) {
-      const others = [...pointers.entries()].filter(([id]) => id !== e.pointerId).map(([, q]) => q);
-      const d = Math.hypot(pt.x - others[0].x, pt.y - others[0].y);
+      const other = [...pointers.entries()].find(([id]) => id !== e.pointerId)![1];
+      const d = Math.hypot(pt.x - other.x, pt.y - other.y);
       if (gesture.pinch > 0) zoom(rig, Math.log(d / gesture.pinch) * 0.9);
       gesture.pinch = d;
-      const k = pixelAngle() * 0.5;
-      look(rig, -(pt.x - prev.x) * k * grabScale(rig), (pt.y - prev.y) * k * (1 - rig.dist));
       stopCinema();
-    } else {
-      if (!gesture.dragged && Math.hypot(pt.x - gesture.startX, pt.y - gesture.startY) > (e.pointerType === "mouse" ? 4 : 9)) {
-        gesture.dragged = true;
-        stopCinema();
-        target = null;
-        hoverDirty = true;
-      }
-      if (gesture.dragged) {
-        const k = pixelAngle();
-        const dYaw = -(pt.x - prev.x) * k * grabScale(rig);
-        const dPitch = (pt.y - prev.y) * k * (1 - rig.dist);
-        look(rig, dYaw, dPitch);
-        const now = performance.now();
-        gesture.trail.push([now, dYaw, dPitch]);
-        while (gesture.trail.length > 1 && now - gesture.trail[0][0] > FLING_WINDOW) gesture.trail.shift();
-      }
+    } else if (!gesture.dragged && Math.hypot(pt.x - gesture.startX, pt.y - gesture.startY) > 9) {
+      gesture.dragged = true;
+      target = null;
+      hoverDirty = true;
     }
     pointers.set(e.pointerId, pt);
   };
@@ -356,26 +315,14 @@ export function createWorld(opts: WorldOptions): World {
     pointers.delete(e.pointerId);
     if (!gesture) return;
     if (pointers.size === 0) {
-      if (gesture.dragged) {
-        const now = performance.now();
-        const recent = gesture.trail.filter(([t]) => now - t < FLING_WINDOW);
-        if (!calm && recent.length > 1) {
-          const span = Math.max(now - recent[0][0], 16) / 1000;
-          const vx = recent.reduce((s, r) => s + r[1], 0) / span;
-          const vy = recent.reduce((s, r) => s + r[2], 0) / span;
-          const speed = Math.hypot(vx, vy);
-          const cap = Math.min(1, MAX_FLING / Math.max(speed, 1e-6));
-          fling(rig, vx * cap, vy * cap);
-        }
-      } else if (e.type === "pointerup") {
+      if (!gesture.dragged && e.type === "pointerup") {
         const pt = local(e);
-        const touch = e.pointerType !== "mouse";
-        const hit = targetAt(pt.x, pt.y, touch);
+        const hit = targetAt(pt.x, pt.y, true);
         if (!hit) {
           target = null;
           events.select(null, null);
-        } else if (!touch || (target?.touch && target.repo === hit.repo)) {
-          const commit = hit.commit ?? (target?.repo === hit.repo ? target.commit : null);
+        } else if (target?.touch && target.repo === hit.repo) {
+          const commit = hit.commit ?? target.commit;
           target = null;
           events.select(hit.repo, commit);
         } else {
@@ -405,58 +352,22 @@ export function createWorld(opts: WorldOptions): World {
     stopCinema();
   };
 
-  const onPointerLeave = () => {
-    hoverPoint = null;
-    pending = { yaw: 0, pitch: 0 };
-    hoverDirty = true;
-  };
-
-  const typing = (e: KeyboardEvent) => {
-    const t = e.target as HTMLElement | null;
-    return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
-  };
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return;
-    if (KEYS[e.code]) {
-      const target = e.target as HTMLElement | null;
-      if (selected >= 0 && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
-      if (e.code.startsWith("Arrow") && target && target !== document.body && target !== canvas) return;
-      keys.add(e.code);
-      stopCinema();
-      e.preventDefault();
-    }
-  };
-  const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
-  const onBlur = () => {
-    keys.clear();
-    onPointerLeave();
-  };
-
-  const drive = (): Drive => {
-    const d: Drive = { yaw: 0, pitch: 0, dist: 0 };
-    for (const code of keys) {
-      const k = KEYS[code];
-      if (k.startsWith("-")) d[k.slice(1) as keyof Drive] -= 1;
-      else d[k as keyof Drive] += 1;
-    }
-    return d;
-  };
-
   const updateHover = () => {
     hoverDirty = false;
-    if (gesture?.dragged) target = null;
-    else if (hoverPoint && !gesture) {
-      const hit = targetAt(hoverPoint.x, hoverPoint.y, false);
-      target = sameTarget(hit, target) ? { ...target!, x: hoverPoint.x, y: hoverPoint.y } : hit;
+    const point = cursor();
+    const dragging = !!gesture?.dragged || (look.dragging && !!press?.moved);
+    if (dragging) target = null;
+    else if (point && !gesture) {
+      const hit = targetAt(point.x, point.y, false);
+      target = sameTarget(hit, target) ? { ...target!, x: point.x, y: point.y } : hit;
     } else if (!target?.touch) target = null;
     if (target && (firstU[target.repo] > u || !matchesFlags[target.repo])) target = null;
     hovered = target?.repo ?? -1;
-    const aim = hoverPoint ? `${Math.round(hoverPoint.x)} ${Math.round(hoverPoint.y)}` : "";
+    const aim = point ? `${Math.round(point.x)} ${Math.round(point.y)}` : "";
     if (canvas.dataset.aim !== aim) canvas.dataset.aim = aim;
     const under = target ? projects.repos[target.repo].name : "";
     if (canvas.dataset.under !== under) canvas.dataset.under = under;
-    canvas.style.cursor = gesture?.dragged ? "grabbing" : target ? "pointer" : "default";
+    canvas.style.cursor = dragging ? "grabbing" : target ? "pointer" : "default";
     let info: HoverInfo | null = null;
     if (target) {
       let box: Box = [target.x - 16, target.y - 16, target.x + 16, target.y + 16];
@@ -526,7 +437,7 @@ export function createWorld(opts: WorldOptions): World {
     scene.project(x, y, z, view);
     if (!view.front) return;
     const k = pixelAngle() * 0.6;
-    look(rig, -(wheelAnchor.x - view.x) * k * grabScale(rig), (wheelAnchor.y - view.y) * k * (1 - rig.dist));
+    turn(rig, -(wheelAnchor.x - view.x) * k * grabScale(rig), (wheelAnchor.y - view.y) * k * (1 - rig.dist));
   };
 
   const cinema = () => {
@@ -549,7 +460,7 @@ export function createWorld(opts: WorldOptions): World {
   const updatePictures = (dt: number) => {
     const pxPerRad = height / scene.vfov();
     const k = 1 - Math.exp(-dt * (calm ? 30 : 4));
-    const moving = Math.abs(rig.vYaw) + Math.abs(rig.vPitch) + Math.abs(rig.vDist) > 0.35;
+    const moving = speed > 0.35;
     for (const i of scene.pictureRepos) {
       let want = 0;
       if (firstU[i] <= u && mode !== "intro" && (i === selected || !moving)) {
@@ -691,14 +602,16 @@ export function createWorld(opts: WorldOptions): World {
     advanceTime(dt);
     cinema();
     holdAnchor();
-    mouseLook(dt);
-    stepRig(rig, drive(), dt);
+    steer(dt);
+    stepRig(rig, dt);
+    speed = (Math.abs(shortestAngle(lastPose.yaw, rig.yaw)) + Math.abs(rig.pitch - lastPose.pitch)) / Math.max(dt, 1e-3) + Math.abs(rig.vDist);
+    lastPose = { yaw: rig.yaw, pitch: rig.pitch };
     scene.project(GAP[0], GAP[1], GAP[2], gapView);
     const facing = gapView.front && Math.hypot(gapView.x / width - 0.5, gapView.y / height - 0.5) < 0.12;
     pocket.at("projects:missing-star", facing && mode !== "intro");
     panel.x += (panel.tx - panel.x) * (1 - Math.exp(-dt * 9));
     panel.y += (panel.ty - panel.y) * (1 - Math.exp(-dt * 9));
-    if (hoverDirty || hoverPoint || target) updateHover();
+    if (hoverDirty || look.hovering || target) updateHover();
     updateEmphasis(dt);
     updatePictures(dt);
     scene.render(rig, {
@@ -714,7 +627,7 @@ export function createWorld(opts: WorldOptions): World {
     updateLabels();
     const pose = `${rig.yaw.toFixed(2)} ${rig.pitch.toFixed(2)} ${rig.dist.toFixed(2)}`;
     if (pose !== canvas.dataset.pose) canvas.dataset.pose = pose;
-    const still = String(!mode && !tween && !looking && Math.abs(rig.vYaw) + Math.abs(rig.vPitch) + Math.abs(rig.vDist) < 0.003 && Math.abs(rig.dist - rig.distGoal) < 0.002);
+    const still = String(!mode && !tween && !look.dragging && !look.coasting && speed < 0.003 && Math.abs(rig.dist - rig.distGoal) < 0.002);
     if (still !== canvas.dataset.still) canvas.dataset.still = still;
     events.clock(u, mode !== null, mode === "intro");
     if (!readySent) {
@@ -736,6 +649,7 @@ export function createWorld(opts: WorldOptions): World {
     width = rect.width;
     height = rect.height;
     scene.resize(width, height, Math.min(window.devicePixelRatio || 1, 2));
+    look.sensitivity = pixelAngle();
     labelState.forEach((state) => (state.w = 0));
     yearSize.length = 0;
   };
@@ -744,11 +658,8 @@ export function createWorld(opts: WorldOptions): World {
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
-  canvas.addEventListener("pointerleave", onPointerLeave);
   canvas.addEventListener("wheel", onWheel, { passive: false });
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", onBlur);
+  const binding = bindLook(canvas, look, { controls: keys, claim: () => pointers.size > 1 });
   document.addEventListener("visibilitychange", start);
   resize();
   start();
@@ -820,11 +731,8 @@ export function createWorld(opts: WorldOptions): World {
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
-      canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("wheel", onWheel);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", onBlur);
+      binding.dispose();
       document.removeEventListener("visibilitychange", start);
       chimes?.dispose();
       scene.dispose();

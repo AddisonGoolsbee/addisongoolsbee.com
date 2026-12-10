@@ -107,11 +107,12 @@ export function createInteract(o: InteractOptions) {
   };
 
   const pull = (to: Vector2) => {
-    if (!held) return;
-    const m = held.grip.motion;
+    const h = held;
+    if (!h) return;
+    const m = h.grip.motion;
     let radius = 1;
     if (m.kind === "turn") {
-      arm.copy(held.at).sub(m.center);
+      arm.copy(h.at).sub(m.center);
       arm.addScaledVector(m.axis, -arm.dot(m.axis));
       radius = arm.length();
       if (radius < 1e-4) return;
@@ -122,14 +123,15 @@ export function createInteract(o: InteractOptions) {
     normal.copy(view).addScaledVector(dir, -view.dot(dir));
     if (normal.length() < STEEP) normal.crossVectors(dir, side.setFromMatrixColumn(o.camera.matrixWorld, 0));
     if (normal.lengthSq() < 1e-8) return;
-    plane.setFromNormalAndCoplanarPoint(normal.normalize(), held.at);
+    plane.setFromNormalAndCoplanarPoint(normal.normalize(), h.at);
     if (!ray.ray.intersectPlane(plane, hit)) return;
-    const along = hit.sub(held.at).dot(dir);
+    const along = hit.sub(h.at).dot(dir);
     const amount = m.kind === "turn" ? along / radius : along;
-    const moved = held.grip.move(amount);
+    const moved = h.grip.move(amount);
+    if (held !== h) return;
     const applied = typeof moved === "number" ? moved : amount;
-    if (m.kind === "turn") held.at.sub(m.center).applyAxisAngle(m.axis, applied).add(m.center);
-    else held.at.addScaledVector(dir, applied);
+    if (m.kind === "turn") h.at.sub(m.center).applyAxisAngle(m.axis, applied).add(m.center);
+    else h.at.addScaledVector(dir, applied);
   };
 
   const begin = (t: Target, at: Vector3, pointer: number) => {

@@ -1,7 +1,6 @@
 import { A, useNavigate } from "@solidjs/router";
-import { createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
+import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
-import { LOOK_HINT, TOUCH_HINT } from "../../engine/look";
 import { loadMuted, StationSound, storeMuted } from "./sound";
 import { createStation, type HudState, type Station } from "./world";
 
@@ -11,22 +10,14 @@ declare global {
   }
 }
 
-interface Toast {
-  id: number;
-  text: string;
-  leaving: boolean;
-}
-
 const StationWorld: Component = () => {
   const navigate = useNavigate();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
   const [ready, setReady] = createSignal(false);
   const [intro, setIntro] = createSignal(false);
-  const [hinted, setHinted] = createSignal(false);
   const [muted, setMuted] = createSignal(loadMuted());
   const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion ? 0 : 1, ms: 0 });
-  const [toasts, setToasts] = createSignal<Toast[]>([]);
   const [hud, setHud] = createStore<HudState>({
     mode: "intro",
     area: "airlock",
@@ -40,7 +31,6 @@ const StationWorld: Component = () => {
     zeroG: false,
     walked: 0,
     crouched: false,
-    finder: false,
     frame: 0,
   });
   let root!: HTMLDivElement;
@@ -48,7 +38,6 @@ const StationWorld: Component = () => {
   let station: Station | undefined;
   const sound = new StationSound(muted());
   const timers: number[] = [];
-  let toastId = 0;
 
   onMount(() => {
     station = createStation({
@@ -60,17 +49,8 @@ const StationWorld: Component = () => {
       hud: {
         ready: () => setReady(true),
         state: (patch) => setHud(patch),
-        toast(text) {
-          const id = ++toastId;
-          setToasts((list) => [...list.slice(-2), { id, text, leaving: false }]);
-          timers.push(window.setTimeout(() => setToasts((l) => l.map((t) => (t.id === id ? { ...t, leaving: true } : t))), 4200));
-          timers.push(window.setTimeout(() => setToasts((l) => l.filter((t) => t.id !== id)), 4700));
-        },
         fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
-        intro: (on) => {
-          setIntro(on);
-          if (!on) timers.push(window.setTimeout(() => setHinted(true), 14000));
-        },
+        intro: (on) => setIntro(on),
       },
     });
     requestAnimationFrame(() => setFade((f) => (intro() ? { ...f, opacity: 0, ms: 900 } : { ...f, opacity: 0, ms: reducedMotion ? 0 : 900 })));
@@ -120,7 +100,6 @@ const StationWorld: Component = () => {
       <div class="absolute inset-x-0 top-[38%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: intro() ? 1 : 0 }}>
         <h1 class="text-6xl sm:text-8xl font-semibold tracking-tight text-moonlit motion-safe:animate-pop-in drop-shadow-[0_6px_30px_rgba(47,198,179,0.45)]">Perigee</h1>
         <p class="mt-2 text-lg sm:text-xl text-starlight/75 motion-safe:animate-fade-in">a station, slightly derelict</p>
-        <p class="mt-6 text-sm text-starlight/50">click to skip</p>
       </div>
 
       <div class="absolute top-0 inset-x-0 p-4 flex items-start justify-between pointer-events-none" on:pointerdown={stop}>
@@ -145,42 +124,9 @@ const StationWorld: Component = () => {
         </div>
       </div>
 
-      <div class="absolute top-20 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-4" aria-live="polite">
-        <For each={toasts()}>
-          {(t) => (
-            <div
-              data-testid="station-toast"
-              class="max-w-[92vw] text-center rounded-full bg-moonlit text-ink px-4 py-1.5 text-sm sm:text-base font-medium shadow-float motion-safe:animate-pop-in transition-all duration-500"
-              style={{ opacity: t.leaving ? 0 : 1, transform: t.leaving ? "translateY(-8px) scale(0.9)" : "none" }}
-            >
-              {t.text}
-            </div>
-          )}
-        </For>
-      </div>
-
       <Show when={hud.mode === "scope"}>
         <div class="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(circle at 50% 50%, transparent 32vmin, rgba(5,7,15,0.96) 36vmin)" }} />
         <div class="absolute left-1/2 top-1/2 w-6 h-6 -ml-3 -mt-3 rounded-full ring-2 ring-gold/70 pointer-events-none" />
-        <p class="absolute bottom-8 inset-x-0 text-center text-sm text-starlight/80 pointer-events-none">
-          {hud.finder ? "Hold the card up: one hole has no star behind it, just right of the brightest pair. Line it up." : "Stars. So many stars. One of them seems to be missing."}
-        </p>
-      </Show>
-
-      <Show when={playing() && hud.held}>
-        <div class="absolute bottom-16 inset-x-0 flex justify-center pointer-events-none">
-          <p data-testid="station-held" class="rounded-full bg-night/80 px-4 py-1.5 text-sm ring-1 ring-lagoon/50">
-            Holding {hud.held} · {touch() ? "tap Throw" : "click to throw, Q to drop"}
-          </p>
-        </div>
-      </Show>
-
-      <Show when={playing() && !hinted() && !hud.held}>
-        <div class="absolute bottom-5 inset-x-0 flex justify-center pointer-events-none px-4">
-          <p data-testid="station-hint" class="text-center text-xs sm:text-sm text-starlight/75 bg-night/60 rounded-full px-4 py-1.5">
-            {hud.zeroG ? "Zero g: you fly where you look, Space rises, C sinks" : touch() ? TOUCH_HINT : LOOK_HINT}
-          </p>
-        </div>
       </Show>
 
       <Show when={touch() && playing()}>
