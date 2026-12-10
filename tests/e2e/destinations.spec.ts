@@ -25,21 +25,26 @@ async function ready(page: Page) {
 
 async function watchLabels(page: Page) {
   await page.addInitScript(() => {
-    const log = ((window as unknown as { __labels: { seen: string[]; most: number } }).__labels = { seen: [], most: 0 });
+    const log = ((window as unknown as { __labels: { seen: string[] } }).__labels = { seen: [] });
     new MutationObserver(() => {
       const shown = [...document.querySelectorAll("[data-testid^=destination-][data-shown=true]")].map((el) => el.getAttribute("data-testid")!);
-      log.most = Math.max(log.most, shown.length);
       for (const id of shown) if (!log.seen.includes(id)) log.seen.push(id);
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-shown"] });
   });
-  return () => page.evaluate(() => (window as unknown as { __labels: { seen: string[]; most: number } }).__labels);
+  return () => page.evaluate(() => (window as unknown as { __labels: { seen: string[] } }).__labels);
 }
 
 async function quiet(page: Page) {
-  const labels = await watchLabels(page);
   await ready(page);
-  await expect.poll(async () => (await labels()).seen.length, { timeout: 10_000 }).toBe(3);
-  await expect(shownLabels(page)).toHaveCount(0, { timeout: 10_000 });
+  await expect(shownLabels(page)).toHaveCount(0);
+}
+
+async function hoverChip(page: Page, id: string, toy: string) {
+  const { x, y } = await center(page.getByTestId(toy));
+  await page.mouse.move(x, y);
+  await expect(label(page, id)).toHaveAttribute("data-shown", "true");
+  await page.waitForTimeout(500);
+  return chipRect(page, id);
 }
 
 const chipRect = (page: Page, id: string) =>
@@ -64,24 +69,21 @@ test.describe("desktop", () => {
     });
   }
 
-  test("the labels introduce themselves once, clear of the nav, and then get out of the way", async ({ page }) => {
+  test("a label shows only its body's name, only on hover, and clear of the nav", async ({ page }) => {
+    const labels = await watchLabels(page);
     await ready(page);
-    await expect(shownLabels(page)).toHaveCount(3, { timeout: 6_000 });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(3_000);
+    expect((await labels()).seen).toEqual([]);
     const controls = [page.getByAltText("logo"), navButton(page, "party"), navButton(page, "changelog"), page.getByRole("link", { name: "projects", exact: true })];
-    for (const { id } of bodies) {
-      const chip = await chipRect(page, id);
+    for (const { id, toy, title } of bodies) {
+      const chip = await hoverChip(page, id, toy);
+      await expect(label(page, id)).toHaveText(title);
       expect(chip.x).toBeGreaterThanOrEqual(0);
       expect(chip.x + chip.w).toBeLessThanOrEqual(page.viewportSize()!.width);
       for (const c of controls) expect(apart(chip, (await c.boundingBox())!)).toBe(true);
+      await page.mouse.move(5, 5);
+      await expect(shownLabels(page)).toHaveCount(0);
     }
-    await expect(shownLabels(page)).toHaveCount(0, { timeout: 10_000 });
-    await page.getByRole("link", { name: "projects", exact: true }).click();
-    await expect(page).toHaveURL("/projects");
-    await page.goBack();
-    await ready(page);
-    await page.waitForTimeout(5_000);
-    await expect(shownLabels(page)).toHaveCount(0);
   });
 
   test("hovering a body pops its label, and a drag throws it without travelling", async ({ page }) => {
@@ -90,8 +92,7 @@ test.describe("desktop", () => {
     const home = await center(toy);
     await page.mouse.move(home.x, home.y);
     await expect(label(page, "ring")).toHaveAttribute("data-shown", "true");
-    await expect(label(page, "ring")).toContainText("Projects");
-    await expect(label(page, "ring")).toContainText("GitHub commits");
+    await expect(label(page, "ring")).toHaveText("Projects");
     await page.mouse.down();
     for (let i = 1; i <= 10; i++) await page.mouse.move(home.x - i * 15, home.y - i * 8);
     await expect(toy).toHaveAttribute("data-state", "held");
@@ -166,12 +167,10 @@ test.describe("desktop", () => {
   test("the labels stay clear of the card's buttons at 1024x768", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await ready(page);
-    await expect(shownLabels(page)).toHaveCount(3, { timeout: 6_000 });
-    await page.waitForTimeout(600);
     const controls = [navButton(page, "party"), navButton(page, "changelog"), page.getByRole("link", { name: "projects", exact: true })];
     controls.push(...(await blurb(page).locator("a[href], button").all()));
-    for (const { id } of bodies) {
-      const chip = await chipRect(page, id);
+    for (const { id, toy } of bodies) {
+      const chip = await hoverChip(page, id, toy);
       for (const c of controls) {
         const box = await c.boundingBox();
         if (box) expect(apart(chip, box)).toBe(true);
@@ -215,12 +214,11 @@ test.describe("with reduced motion", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("the labels introduce themselves one at a time", async ({ page }) => {
+  test("no label shows by itself", async ({ page }) => {
     const labels = await watchLabels(page);
     await ready(page);
-    await expect.poll(async () => (await labels()).seen.length, { timeout: 12_000 }).toBe(3);
-    await expect(shownLabels(page)).toHaveCount(0, { timeout: 4_000 });
-    expect((await labels()).most).toBe(1);
+    await page.waitForTimeout(4_000);
+    expect((await labels()).seen).toEqual([]);
   });
 
   test("a tap shows the label and flies into the world", async ({ page }) => {

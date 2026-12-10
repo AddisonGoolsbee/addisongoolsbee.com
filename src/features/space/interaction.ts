@@ -1,5 +1,5 @@
 import { releaseVelocity, type Sample, type Toy } from "./physics";
-import { wake } from "./loop";
+import { acquireStage, releaseStage, wakeStage as wake } from "../../engine/physics2d/loop";
 import { freeFor, takeover } from "../../utils/takeover";
 import { addBody, holdTap, setHovered, tap, type DestinationId } from "./destinations";
 
@@ -28,6 +28,7 @@ let press: {
   samples: Sample[];
 } | null = null;
 let hovered: Grabbable | null = null;
+let staged = false;
 
 function hit(x: number, y: number) {
   let best: Grabbable | null = null;
@@ -92,6 +93,10 @@ function onMove(e: PointerEvent) {
     press.dragging = true;
     setHovered(null);
     toy.grab();
+    if (!staged) {
+      staged = true;
+      void acquireStage("planets");
+    }
   }
   press.samples.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
   if (press.samples.length > 12) press.samples.shift();
@@ -148,6 +153,9 @@ export function grabbable(item: Grabbable) {
     items.delete(item);
     if (hovered === item) setHover(null);
     if (press?.item === item) press = null;
-    if (!items.size) listen(false);
+    if (items.size) return;
+    listen(false);
+    if (staged) releaseStage("planets");
+    staged = false;
   };
 }

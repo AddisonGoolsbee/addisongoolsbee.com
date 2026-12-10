@@ -1,8 +1,10 @@
 import { createEffect, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { joinStage, onTick } from "../../engine/physics2d/loop";
+import type { Stage } from "../../engine/physics2d/stage";
 import { blurbType, changelogVisible, partyModeActive } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
 import { placeCord, type Box } from "./layout";
-import { Rope } from "./rope";
+import { H, Rope } from "./rope";
 import type { Collapse, Gravity } from "./types";
 
 type Phase = "idle" | "loading" | "falling" | "down" | "rising";
@@ -10,6 +12,8 @@ type Phase = "idle" | "loading" | "falling" | "down" | "rising";
 const GOLD = ["#ffe58f", "#ffcf3f", "#f0b81d", "#b98a00"];
 const TEAL = ["#a7f3e4", "#5fd3c1", "#2a9d8f", "#115e59"];
 const FLOAT_GAP = 52;
+const BEAD = 11;
+const KICK = 6;
 
 const toBox = (el: Element | null): Box | null => {
   const r = el?.getBoundingClientRect();
@@ -83,7 +87,12 @@ const Cord: Component = () => {
       setPhase("idle");
       return;
     }
-    collapse = mod.createCollapse({ onGravity: setGravity });
+    const made = await mod.createCollapse({ onGravity: setGravity });
+    if (disposed || phase() !== "loading") {
+      made.destroy();
+      return;
+    }
+    collapse = made;
     setPhase("falling");
     const c = collapse;
     await c.fall();
@@ -154,6 +163,11 @@ const Cord: Component = () => {
     for (const [s] of strands) if (drag?.strand !== s) s.rope.brush(e.clientX, e.clientY, vx, vy);
   };
 
+  const bead = (r: Rope) => {
+    const tip = r.tip();
+    return { x: tip.x - Math.sin(tip.angle) * 14, y: tip.y + Math.cos(tip.angle) * 14 };
+  };
+
   const render = (s: Strand, dt: number) => {
     const r = s.rope;
     const d = smooth(r);
@@ -166,23 +180,19 @@ const Cord: Component = () => {
     const scale = 1 + tension * 0.18 + Math.sin(s.pop * Math.PI) * 0.45;
     s.bead.setAttribute("transform", `translate(${tip.x.toFixed(1)} ${tip.y.toFixed(1)}) rotate(${((tip.angle * 180) / Math.PI).toFixed(1)}) scale(${scale.toFixed(3)})`);
     s.glow.setAttribute("opacity", (tension * 0.45 + s.pop * 0.5).toFixed(2));
-    const bx = tip.x - Math.sin(tip.angle) * 14;
-    const by = tip.y + Math.cos(tip.angle) * 14;
-    s.button.style.transform = `translate(${bx - 22}px, ${by - 22}px)`;
+    const b = bead(r);
+    s.button.style.transform = `translate(${b.x - 22}px, ${b.y - 22}px)`;
     s.cap.setAttribute("cx", r.x[0].toFixed(1));
     s.cap.setAttribute("cy", r.y[0].toFixed(1));
   };
 
-  let raf = 0;
-  let last = 0;
   let sinceMeasure = Infinity;
   let shownAt = 0;
   let target = { x: 0, length: 0 };
 
-  const tick = (now: number) => {
-    raf = requestAnimationFrame(tick);
-    const dt = Math.min((now - last) / 1000, 0.05);
-    last = now;
+  const tick = (frameDt: number) => {
+    const dt = Math.min(frameDt, 0.05);
+    const now = performance.now();
 
     sinceMeasure += dt;
     if (sinceMeasure > 0.4) {
@@ -225,13 +235,35 @@ const Cord: Component = () => {
       }
       render(s, dt);
     }
+    return true;
   };
 
-  const onVisibility = () => {
-    cancelAnimationFrame(raf);
-    if (document.hidden) return;
-    last = performance.now();
-    raf = requestAnimationFrame(tick);
+  const swing = (stage: Stage) => {
+    const { Bodies, Body } = stage.matter;
+    const beads = strands.map(([s]) => {
+      const at = bead(s.rope);
+      const body = Bodies.circle(at.x, at.y, BEAD, { frictionAir: 0, density: 0.002, restitution: 0.3 });
+      const handle = stage.add(body, { owner: "cord", layer: "cord", collides: ["piece", "card", "planet", "moon", "particle"], gravityScale: 0 });
+      return { s, body, handle, vx: 0, vy: 0 };
+    });
+    const offStep = stage.onStep(() => {
+      for (const b of beads) {
+        const r = b.s.rope;
+        const v = stage.speed(b.body);
+        const dx = v.x - b.vx;
+        const dy = v.y - b.vy;
+        if (Math.hypot(dx, dy) > KICK) r.kick(dx, dy);
+        const at = bead(r);
+        b.vx = (r.x[r.n] - r.px[r.n]) / H;
+        b.vy = (r.y[r.n] - r.py[r.n]) / H;
+        Body.setPosition(b.body, at);
+        stage.velocity(b.body, b.vx, b.vy);
+      }
+    });
+    return () => {
+      offStep();
+      for (const b of beads) stage.remove(b.handle);
+    };
   };
 
   const onPrint = () => {
@@ -260,21 +292,23 @@ const Cord: Component = () => {
     }
     addEventListener("pointermove", onBrush, { passive: true });
     addEventListener("beforeprint", onPrint);
-    document.addEventListener("visibilitychange", onVisibility);
-    onVisibility();
+    const offTick = onTick(tick);
+    const leaveStage = joinStage(swing);
+    onCleanup(() => {
+      offTick();
+      leaveStage();
+    });
   });
 
   onCleanup(() => {
     disposed = true;
-    cancelAnimationFrame(raf);
     removeEventListener("pointermove", onBrush);
     removeEventListener("beforeprint", onPrint);
-    document.removeEventListener("visibilitychange", onVisibility);
     collapse?.destroy();
     collapse = null;
   });
 
-  const strand = (s: Strand, shades: string[], label: () => string, testId: string, onTug: () => void) => (
+  const strand = (s: Strand, shades: string[], label: string, testId: string, onTug: () => void) => (
     <>
       <svg class="absolute left-0 top-0 overflow-visible pointer-events-none" width="1" height="1" aria-hidden="true">
         <circle ref={(el) => (s.cap = el)} r="4.5" fill={shades[1]} stroke={shades[3]} stroke-width="1.2" />
@@ -303,7 +337,7 @@ const Cord: Component = () => {
       <button
         ref={(el) => (s.button = el)}
         data-testid={testId}
-        aria-label={label()}
+        aria-label={label}
         class="group absolute left-0 top-0 w-11 h-11 rounded-full pointer-events-auto touch-none cursor-grab outline-none focus-visible:ring-2 focus-visible:ring-gold"
         onPointerDown={(e) => startDrag(s, e, true)}
         onPointerMove={moveDrag}
@@ -315,7 +349,7 @@ const Cord: Component = () => {
         <span
           class="absolute left-11 top-2.5 whitespace-nowrap px-2.5 pt-[2px] pb-[3px] rounded-full font-display font-medium text-xs text-ink bg-gold opacity-0 transition-opacity duration-150 pointer-events-none [@media(hover:hover)]:group-hover:opacity-100 group-focus-visible:opacity-100"
         >
-          {label()}
+          {label}
         </span>
       </button>
     </>
@@ -329,8 +363,8 @@ const Cord: Component = () => {
       data-gravity={gravity()}
       class="fixed left-0 top-0 z-[2600] pointer-events-none select-none"
     >
-      {!calm && strand(float, TEAL, () => (gravity() === "zero" ? "gravity on" : "zero gravity"), "collapse-float", tugFloat)}
-      {strand(main, GOLD, () => (loose() ? "pull to rebuild" : "pull me"), "collapse-cord", tugMain)}
+      {!calm && strand(float, TEAL, "gravity", "collapse-float", tugFloat)}
+      {strand(main, GOLD, "cord", "collapse-cord", tugMain)}
     </div>
   );
 };

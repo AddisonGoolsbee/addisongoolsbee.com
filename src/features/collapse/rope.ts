@@ -8,7 +8,7 @@ export interface RopeConfig {
   breeze?: number;
 }
 
-const H = 1 / 120;
+export const H = 1 / 120;
 const DAMPING = 0.992;
 const ITERATIONS = 12;
 const BRUSH_RADIUS = 24;
@@ -114,6 +114,17 @@ export class Rope {
 
   release() {
     this.held = -1;
+  }
+
+  kick(vx: number, vy: number) {
+    const speed = Math.hypot(vx, vy);
+    const k = speed > 1500 ? 1500 / speed : 1;
+    for (let i = Math.max(1, this.n - 2); i <= this.n; i++) {
+      if (i === this.held) continue;
+      const w = (i - this.n + 3) / 3;
+      this.px[i] -= vx * k * H * w;
+      this.py[i] -= vy * k * H * w;
+    }
   }
 
   brush(x: number, y: number, vx: number, vy: number) {

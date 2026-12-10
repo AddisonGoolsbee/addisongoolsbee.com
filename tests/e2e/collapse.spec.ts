@@ -121,7 +121,7 @@ test.describe("pull cord collapse", () => {
 
     await rebuild(page);
     await expect(blurb(page)).toBeVisible();
-    expect(await skyDom(page)).toBe(before);
+    await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
 
     await page.getByRole("button", { name: "High five" }).click();
     await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
@@ -184,7 +184,7 @@ test.describe("pull cord collapse", () => {
     await handle(page).focus();
     await page.keyboard.press(" ");
     await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
-    expect(await skyDom(page)).toBe(before);
+    await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
   });
 
   test("a resize while collapsed rebuilds into the new layout", async ({ page }) => {
@@ -203,7 +203,7 @@ test.describe("pull cord collapse", () => {
     const before = await skyDom(page);
     await collapse(page);
     await rebuild(page);
-    expect(await skyDom(page)).toBe(before);
+    await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
   });
 
   test("the cord politely retracts for the changelog, party mode and the secrets tab", async ({ page }) => {
@@ -262,6 +262,41 @@ test.describe("pull cord collapse", () => {
     await expect(moon).toHaveAttribute("tabindex", "0");
   });
 
+  test("a thrown planet knocks the pile, and pieces flying up swing the cord", async ({ page }) => {
+    const spots = () =>
+      scene(page).evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>(":scope > div > div")].map((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2];
+        }),
+      );
+    await ready(page);
+    await collapse(page);
+    await page.waitForTimeout(1_500);
+    const pile = await spots();
+    const impacts = Number(await scene(page).getAttribute("data-impacts"));
+    const berry = page.getByTestId("planet-berry");
+    const b = (await berry.boundingBox())!;
+    const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + ((width * 0.6 - from.x) * i) / 10, from.y + ((height * 0.75 - from.y) * i) / 10);
+    await page.mouse.up();
+    await expect(berry).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    expect(Number(await scene(page).getAttribute("data-impacts"))).toBeGreaterThan(impacts);
+    const moved = (await spots()).filter(([x, y], i) => Math.hypot(x - pile[i][0], y - pile[i][1]) > 15).length;
+    expect(moved).toBeGreaterThan(0);
+
+    const rest = await handleCenter(page);
+    await page.keyboard.press("ArrowUp");
+    await expect
+      .poll(async () => Math.abs((await handleCenter(page)).x - rest.x), { timeout: 8_000, intervals: [50] })
+      .toBeGreaterThan(10);
+    await page.keyboard.press("ArrowDown");
+    await rebuild(page);
+  });
+
   test("leaving the page while collapsed restores and cleans up everything", async ({ page }) => {
     await ready(page);
     await collapse(page);
@@ -285,7 +320,7 @@ test.describe("pull cord collapse", () => {
     await expect(blurb(page)).toBeHidden();
     await expect(page.getByTestId("collapse-float")).toHaveCount(0);
     await rebuild(page);
-    expect(await skyDom(page)).toBe(before);
+    await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
     expect(physics).toEqual([]);
   });
 });
@@ -310,7 +345,7 @@ test.describe("pull cord collapse on a phone", () => {
     await flick(cdp, page, /rising|idle/);
     await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
     await expect(scene(page)).toHaveCount(0);
-    expect(await skyDom(page)).toBe(before);
+    await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
     await nameEl(page).tap();
     await expect(nameEl(page)).toHaveText("Sandwich");
   });

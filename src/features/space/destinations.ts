@@ -6,15 +6,14 @@ export interface Destination {
   id: DestinationId;
   href: string;
   title: string;
-  line: string;
   glow: string;
   core: string;
 }
 
 export const DESTINATIONS: Destination[] = [
-  { id: "moon", href: "/moon", title: "Moon", line: "Go for a walk on the surface", glow: "#fff1c9", core: "#c9bb94" },
-  { id: "ring", href: "/projects", title: "Projects", line: "Fly through a sphere of my GitHub commits", glow: "#a8f0dd", core: "#1d9a8f" },
-  { id: "berry", href: "/arcade", title: "Arcade", line: "Original mini games with high scores", glow: "#c4a3ff", core: "#5e33a8" },
+  { id: "moon", href: "/moon", title: "Moon", glow: "#fff1c9", core: "#c9bb94" },
+  { id: "ring", href: "/projects", title: "Projects", glow: "#a8f0dd", core: "#1d9a8f" },
+  { id: "berry", href: "/arcade", title: "Arcade", glow: "#c4a3ff", core: "#5e33a8" },
 ];
 
 export interface Body {
