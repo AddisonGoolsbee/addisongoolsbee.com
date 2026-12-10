@@ -1,10 +1,12 @@
 import * as THREE from "three";
+import { pocket } from "../../pocket";
 import { palette } from "../../palette";
 import { buildAntechamber, flicker } from "./antechamber";
 import { buildArchive, LADDER } from "./archive";
 import { VaultAudio } from "./audio";
 import { createCabinet } from "./cabinet";
 import { VaultDoor, type DoorEvent } from "./door";
+import { buildFinds } from "./finds";
 import { disposeTree, glowTexture, hash } from "./geo";
 import { Input } from "./input";
 import {
@@ -81,6 +83,7 @@ interface Interactable {
   reach: number;
   look: boolean;
   pick?: THREE.Object3D;
+  inner?: boolean;
   enabled(): boolean;
   act(): void;
   far?(): void;
@@ -154,6 +157,8 @@ export function createVault(opts: VaultOptions) {
     scene.add(m);
     return m;
   };
+  const finds = buildFinds();
+  scene.add(finds.group);
   const cabinet = createCabinet((s) => audio.play(s));
   const cab = aroundArchive(ARCADE_ANGLE, ARCHIVE.r);
   cabinet.group.position.set(cab.x, 0, cab.z);
@@ -601,6 +606,29 @@ export function createVault(opts: VaultOptions) {
       };
     })(),
     {
+      id: "hammer",
+      label: "Pick up the hammer",
+      at: finds.hammer.at,
+      reach: 1.8,
+      look: true,
+      pick: proxy(0.95, 0.6, 0.5, finds.hammer.spot, 0.2),
+      enabled: () => phase === "walk" && archiveLevel > 0.5 && !pocket.has("hammer"),
+      act: () => pocket.give("hammer"),
+      far: () => walkTo([aroundArchive(-81, 6.0)], () => pocket.give("hammer")),
+    },
+    {
+      id: "chart",
+      label: "Peel off the chart",
+      at: finds.chart.at,
+      reach: 2.0,
+      look: true,
+      inner: true,
+      pick: finds.chart.mesh,
+      enabled: () => phase === "walk" && archiveLevel > 0.5 && !pocket.has("chart-left") && !pocket.has("chart"),
+      act: () => void pocket.give("chart-left"),
+      far: () => walkTo([finds.chart.front], () => pocket.give("chart-left")),
+    },
+    {
       id: "pedestal",
       label: "Read the high five count",
       detail: "Live from the home page's high five button",
@@ -685,8 +713,9 @@ export function createVault(opts: VaultOptions) {
       candidates.map((c) => c.pick!),
       false,
     );
-    if (!hits.length) return null;
-    return candidates.find((c) => c.pick === hits[0].object) ?? null;
+    const owner = (o: THREE.Object3D) => candidates.find((c) => c.pick === o)!;
+    const hit = hits.find((h) => owner(h.object).inner) ?? hits[0];
+    return hit ? owner(hit.object) : null;
   };
 
   let dialAngle = 0;
@@ -920,12 +949,26 @@ export function createVault(opts: VaultOptions) {
     }
   };
 
+  const nearDoor = (v: (typeof versionDoors)[number]) => {
+    const l = toLocal(player.x, player.z, v.x, v.z, v.facing);
+    return Math.hypot(l.x, l.z) < 3.2 && archiveLevel > 0.5;
+  };
+  let rewind: { route: string; t: number } | null = null;
+  const offWatch = pocket.onUse("watch", (u) => {
+    if (u.place !== "vault:version-door") return;
+    const v = versionDoors.find(nearDoor);
+    if (!v) return;
+    rewind = { route: v.door.version.route, t: 1.2 };
+    audio.play("swing", 0.6);
+  });
+
   const updateDoors = (dt: number) => {
+    if (rewind && (rewind.t -= dt) <= 0) rewind = null;
     for (const v of versionDoors) {
       const l = toLocal(player.x, player.z, v.x, v.z, v.facing);
-      const near = Math.hypot(l.x, l.z) < 3.2 && archiveLevel > 0.5;
       const route = v.door.version.route;
-      v.door.update(dt, near || entering === route || leaving?.route === route, time);
+      const want = nearDoor(v) || entering === route || leaving?.route === route;
+      v.door.update(dt, want && rewind?.route !== route, time);
       if (phase === "walk" && v.door.progress > 0.6 && Math.abs(l.x) < OPENING.w / 2 && l.z < -0.3) {
         const inward = new THREE.Vector3(Math.sin(deg(v.angle)), 0, -Math.cos(deg(v.angle)));
         leaveThrough(route, facingIn(v.angle, 6.2), v.door.version.beyond, inward);
@@ -936,6 +979,9 @@ export function createVault(opts: VaultOptions) {
     if (phase === "walk" && cabinet.progress > 0.6 && Math.abs(lc.x) < CABINET.w / 2 && lc.z < -0.2) {
       leaveThrough("/arcade", facingIn(ARCADE_ANGLE, 6.2), palette.portal, new THREE.Vector3(Math.sin(deg(ARCADE_ANGLE)), 0, -Math.cos(deg(ARCADE_ANGLE))));
     }
+    pocket.at("vault:version-door", phase === "walk" && versionDoors.some(nearDoor));
+    finds.hammer.mesh.visible = !pocket.has("hammer");
+    finds.chart.mesh.visible = !pocket.has("chart-left") && !pocket.has("chart");
   };
 
   function areaAt(z: number): HudState["area"] {
@@ -1192,6 +1238,8 @@ export function createVault(opts: VaultOptions) {
     test: testHooks,
     destroy() {
       cancelAnimationFrame(raf);
+      pocket.at("vault:version-door", false);
+      offWatch();
       document.removeEventListener("visibilitychange", onVisibility);
       ro.disconnect();
       input.destroy();

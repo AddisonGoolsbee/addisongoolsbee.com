@@ -91,7 +91,12 @@ async function aim(page: Page, id: string) {
     const margin = homing ? 0.13 : 0.3;
     const inside = !p.behind && p.x > vp.width * margin && p.x < vp.width * (1 - margin) && p.y > vp.height * 0.06 && p.y < vp.height * 0.94;
     homing = inside;
-    const goal = inside ? p : { x: (p.behind ? p.x < vp.width / 2 : p.x > vp.width / 2) ? vp.width * 0.92 : vp.width * 0.08, y: vp.height / 2 };
+    const across = !p.behind && p.x > vp.width * margin && p.x < vp.width * (1 - margin);
+    const goal = inside
+      ? p
+      : across
+        ? { x: p.x, y: p.y > vp.height / 2 ? vp.height * 0.97 : vp.height * 0.03 }
+        : { x: (p.behind ? p.x < vp.width / 2 : p.x > vp.width / 2) ? vp.width * 0.92 : vp.width * 0.08, y: vp.height / 2 };
     const hop = vp.width * 0.12;
     cursor.x += Math.max(-hop, Math.min(hop, goal.x - cursor.x));
     cursor.y += Math.max(-hop, Math.min(hop, goal.y - cursor.y));
@@ -342,6 +347,28 @@ test.describe("vault", () => {
     await expect(page.getByTestId("vault-prompt")).toContainText("Enter the arcade");
     await page.keyboard.press("KeyE");
     await expect(page).toHaveURL(/\/arcade$/, { timeout: 40_000 });
+  });
+
+  test("the rock hammer goes into the pocket", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openSolved(page);
+    await page.evaluate(() => {
+      const a = (-81 * Math.PI) / 180;
+      window.__vault!.teleport(Math.sin(a) * 5.7, -16.6 - Math.cos(a) * 5.7, -a);
+    });
+    await aim(page, "hammer");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Pick up the hammer");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /hammer/);
+    await expect(vault(page)).not.toHaveAttribute("data-aim", "hammer");
+  });
+
+  test("clicking the star chart from across the archive walks over and peels it", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openSolved(page);
+    await page.evaluate(() => window.__vault!.teleport(2.5, -10.5, 0.3));
+    await clickThing(page, "chart");
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /chart-left/, { timeout: 30_000 });
   });
 
   test("the pedestal reads the global high five count without adding one", async ({ page }) => {
