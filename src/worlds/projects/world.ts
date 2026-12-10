@@ -2,7 +2,8 @@ import { createChimes, type Chimes } from "./chimes";
 import { countUpTo, type Projects } from "./data";
 import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
 import { createRig, flyTo, fling, grabScale, look, shortestAngle, stepRig, zoom, MAX_PITCH, MIN_DIST, type Drive } from "./rig";
-import { createScene, R, type View } from "./scene";
+import { pocket } from "../../pocket";
+import { createScene, GAP, GAP_LAT, GAP_LON, R, type View } from "./scene";
 import type { Timeline } from "./timeline";
 
 const INTRO_SECONDS = 9;
@@ -66,7 +67,18 @@ export interface World {
   resetView(): void;
   resize(): void;
   dispose(): void;
+  test: { flyTo(yaw: number, pitch: number, dist: number): void };
 }
+
+const MARK_STARS: [number, number][] = [
+  [0.15, 0.04],
+  [1.75, 0.046],
+  [3.05, 0.036],
+  [4.6, 0.043],
+];
+
+const around = (angle: number, radius: number) =>
+  direction(GAP_LON + (Math.cos(angle) * radius) / Math.cos(GAP_LAT), GAP_LAT + Math.sin(angle) * radius).map((x) => x * R * 0.99);
 
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -119,6 +131,11 @@ export function createWorld(opts: WorldOptions): World {
   const { canvas, projects, timeline, layout, calm, events } = opts;
   const still = calm || !opts.intro;
   const scene = createScene(canvas, projects, timeline, layout);
+  scene.addMark(
+    MARK_STARS.map(([a, r]) => around(a, r)),
+    Array.from({ length: 48 }, (_, i) => around((i / 48) * Math.PI * 2, 0.025)),
+  );
+  const gapView: View = { x: 0, y: 0, depth: 0, front: false };
   const repoCount = projects.repos.length;
   const track = pitchTrack(projects, layout, timeline);
   const anchor = anchors(projects, layout);
@@ -676,6 +693,9 @@ export function createWorld(opts: WorldOptions): World {
     holdAnchor();
     mouseLook(dt);
     stepRig(rig, drive(), dt);
+    scene.project(GAP[0], GAP[1], GAP[2], gapView);
+    const facing = gapView.front && Math.hypot(gapView.x / width - 0.5, gapView.y / height - 0.5) < 0.12;
+    pocket.at("projects:missing-star", facing && mode !== "intro");
     panel.x += (panel.tx - panel.x) * (1 - Math.exp(-dt * 9));
     panel.y += (panel.ty - panel.y) * (1 - Math.exp(-dt * 9));
     if (hoverDirty || hoverPoint || target) updateHover();
@@ -787,8 +807,15 @@ export function createWorld(opts: WorldOptions): World {
       flyTo(rig, overview.yaw, overview.pitch, overview.dist, !calm);
     },
     resize,
+    test: {
+      flyTo(yaw, pitch, dist) {
+        stopCinema();
+        flyTo(rig, yaw, pitch, dist, false);
+      },
+    },
     dispose() {
       cancelAnimationFrame(raf);
+      pocket.at("projects:missing-star", false);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);

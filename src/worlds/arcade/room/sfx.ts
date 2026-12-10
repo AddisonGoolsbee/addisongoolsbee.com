@@ -33,6 +33,11 @@ export function createRoomSound() {
       blip(988, 0, 0.08, "square", 0.18);
       blip(1319, 0.08, 0.28, "square", 0.18);
     },
+    chime() {
+      blip(1568, 0, 0.12, "sine", 0.22);
+      blip(2093, 0.06, 0.16, "sine", 0.2);
+      blip(2637, 0.12, 0.3, "sine", 0.18);
+    },
     whoosh(up: boolean) {
       blip(up ? 140 : 520, 0, 0.6, "sawtooth", 0.06, up ? 520 : 140);
     },

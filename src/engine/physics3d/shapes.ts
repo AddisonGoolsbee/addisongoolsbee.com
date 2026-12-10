@@ -1,4 +1,4 @@
-import { Vector3, type BufferGeometry } from "three";
+import { Matrix4, Vector3, type BufferGeometry, type Mesh, type Object3D } from "three";
 import { boxHull, hullInertia, hullVolume, pointsHull, type Hull } from "./hull";
 
 export type Shape =
@@ -27,25 +27,44 @@ export function convex(points: Vector3[]): Centered {
   return { shape: { type: "hull", hull: pointsHull(points.map((p) => p.clone().sub(centroid))) }, center: centroid };
 }
 
-export function geometryPoints(geometry: BufferGeometry, max = 64): Vector3[] {
-  const pos = geometry.getAttribute("position");
+export function spread(points: Vector3[], max = 64): Vector3[] {
   const all: Vector3[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const p = new Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
-    if (!all.some((q) => q.distanceToSquared(p) < 1e-8)) all.push(p);
-  }
+  for (const p of points) if (!all.some((q) => q.distanceToSquared(p) < 1e-8)) all.push(p);
   if (all.length <= max) return all;
-  const dirs: Vector3[] = [];
   const golden = Math.PI * (3 - Math.sqrt(5));
+  const picked = new Set<Vector3>();
   for (let i = 0; i < max; i++) {
     const y = 1 - (2 * (i + 0.5)) / max;
     const r = Math.sqrt(1 - y * y);
-    dirs.push(new Vector3(Math.cos(golden * i) * r, y, Math.sin(golden * i) * r));
+    const d = new Vector3(Math.cos(golden * i) * r, y, Math.sin(golden * i) * r);
+    picked.add(all.reduce((best, p) => (p.dot(d) > best.dot(d) ? p : best), all[0]));
   }
-  return [...new Set(dirs.map((d) => all.reduce((best, p) => (p.dot(d) > best.dot(d) ? p : best), all[0])))];
+  return [...picked];
+}
+
+export function geometryPoints(geometry: BufferGeometry, max = 64): Vector3[] {
+  const pos = geometry.getAttribute("position");
+  const points: Vector3[] = [];
+  for (let i = 0; i < pos.count; i++) points.push(new Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+  return spread(points, max);
 }
 
 export const convexGeometry = (geometry: BufferGeometry, max?: number) => convex(geometryPoints(geometry, max));
+
+export function convexObject(root: Object3D, max = 64): Centered {
+  root.updateMatrixWorld(true);
+  const inverse = new Matrix4().copy(root.matrixWorld).invert();
+  const points: Vector3[] = [];
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || mesh.name === "outline") return;
+    const m = new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld);
+    for (const p of geometryPoints(mesh.geometry, max)) points.push(p.applyMatrix4(m));
+  });
+  const hull = convex(spread(points, max));
+  for (const child of root.children) child.position.sub(hull.center);
+  return hull;
+}
 
 export function shapeVolume(shape: Shape) {
   if (shape.type === "sphere") return (4 / 3) * Math.PI * shape.radius ** 3;

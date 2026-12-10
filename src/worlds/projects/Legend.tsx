@@ -15,7 +15,7 @@ const Legend: Component<{ phone: boolean; onClose: () => void }> = (props) => (
     data-blocks
     aria-label="Key to the sky"
     class={`pj-glass pj-rise fixed z-30 rounded-3xl text-starlight text-[0.8rem] font-semibold px-4 pt-3 pb-3.5 ${
-      props.phone ? "inset-x-2 top-[76px]" : "left-5 bottom-5 w-[250px]"
+      props.phone ? "left-2 right-[78px] top-[76px]" : "left-5 bottom-5 w-[250px]"
     }`}
   >
     <div class="flex items-center mb-2">

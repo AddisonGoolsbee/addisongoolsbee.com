@@ -6,7 +6,7 @@ import { JUG, JUG_COM, PLINTH, rotate, UNITS_PER_CM } from "./geometry";
 import { Held } from "./held";
 import { Hud } from "./hud";
 import { bindInput } from "./input";
-import { clearDraft, offerMasterpiece, readDraft, readMasterpiece, writeDraft, type Draft, type KeptJug, type Masterpiece } from "./keep";
+import { beatsMasterpiece, clearDraft, readDraft, readMasterpiece, writeDraft, writeMasterpiece, type Draft, type KeptJug, type Masterpiece } from "./keep";
 import { FILL, FLOOR_Y, World, type Jug } from "./physics";
 import { CEILING_CM, placard } from "./placard";
 import { dealJugs, forecastFor, gustProfile, windForce, type Forecast, type Upcoming } from "./queue";
@@ -228,19 +228,21 @@ const mount: ArcadeMount = (root, host) => {
     const card = placard({ features, placed, before: Math.max(shown, before), after }, seeded(scored.total + piece * 31), piece);
     const best = host.best();
     const year = new Date().getFullYear();
-    const work: Masterpiece = {
-      v: 1,
-      score: scored.total,
-      piece,
-      year,
-      placard: card,
-      lines: scored.lines,
-      heightCm: features.heightCm,
-      jugs: world.jugs.filter((j) => Math.abs(j.body.position.x) < 420).map(kept),
-    };
-    if (offerMasterpiece(localStorage, work, best)) {
-      masterpiece = work;
-      artwork = artworkOf(work);
+    if (beatsMasterpiece(localStorage, scored.total, best)) {
+      const jugs = world.jugs.filter((j) => Math.abs(j.body.position.x) < 420).map(kept);
+      masterpiece = {
+        v: 1,
+        score: scored.total,
+        piece,
+        year,
+        placard: card,
+        lines: scored.lines,
+        heightCm: features.heightCm,
+        jugs,
+        image: snapshot(jugs),
+      };
+      writeMasterpiece(localStorage, masterpiece);
+      artwork = artworkOf(masterpiece);
     }
     host.submit(scored.total);
     wrap.dataset.score = String(scored.total);
@@ -597,10 +599,8 @@ const kept = (j: Jug): KeptJug => ({
   angle: j.body.angle,
 });
 
-const artworkOf = (m: Masterpiece): Omit<Artwork, "wide"> => ({
-  title: m.placard.title,
-  score: m.score,
-  jugs: m.jugs.map((k) => ({
+const looksOf = (jugs: KeptJug[]): JugLook[] =>
+  jugs.map((k) => ({
     x: k.x,
     y: k.y,
     angle: k.angle,
@@ -610,7 +610,20 @@ const artworkOf = (m: Masterpiece): Omit<Artwork, "wide"> => ({
     wave: 0,
     gilded: k.gilded,
     capped: k.capped,
-  })),
+  }));
+
+function snapshot(jugs: KeptJug[]) {
+  const canvas = document.createElement("canvas");
+  const scene = new Scene(canvas);
+  scene.resize(320, 240, 1);
+  scene.snapshot(looksOf(jugs));
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+const artworkOf = (m: Masterpiece): Omit<Artwork, "wide"> => ({
+  title: m.placard.title,
+  score: m.score,
+  jugs: looksOf(m.jugs),
 });
 
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));

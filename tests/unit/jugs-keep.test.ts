@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { clearDraft, offerMasterpiece, readDraft, readMasterpiece, writeDraft, type Draft, type Masterpiece } from "../../src/worlds/arcade/games/jugs/keep";
+import meta from "../../src/worlds/arcade/games/jugs/meta";
+import { beatsMasterpiece, clearDraft, readDraft, readMasterpiece, writeDraft, writeMasterpiece, type Draft, type Masterpiece } from "../../src/worlds/arcade/games/jugs/keep";
 
 const work = (score: number): Masterpiece => ({
   v: 1,
@@ -10,6 +11,7 @@ const work = (score: number): Masterpiece => ({
   lines: [{ label: "Height 1.00 m", points: score }],
   heightCm: 100,
   jugs: [{ kind: "full", gilded: false, capped: true, fill: 0.9, x: 0, y: -50, angle: 0 }],
+  image: "data:image/jpeg;base64,AA==",
 });
 
 describe("keeping work", () => {
@@ -20,12 +22,19 @@ describe("keeping work", () => {
 
   it("keeps the best piece only when it is the record", () => {
     expect(readMasterpiece(localStorage)).toBeUndefined();
-    expect(offerMasterpiece(localStorage, work(0), 0)).toBe(false);
-    expect(offerMasterpiece(localStorage, work(900), 1200)).toBe(false);
-    expect(offerMasterpiece(localStorage, work(1300), 1200)).toBe(true);
-    expect(offerMasterpiece(localStorage, work(1100), 1300)).toBe(false);
-    expect(offerMasterpiece(localStorage, work(1300), 1300)).toBe(false);
+    expect(beatsMasterpiece(localStorage, 0, 0)).toBe(false);
+    expect(beatsMasterpiece(localStorage, 900, 1200)).toBe(false);
+    expect(beatsMasterpiece(localStorage, 1300, 1200)).toBe(true);
+    writeMasterpiece(localStorage, work(1300));
+    expect(beatsMasterpiece(localStorage, 1300, 1300)).toBe(false);
+    expect(beatsMasterpiece(localStorage, 1400, 1300)).toBe(true);
     expect(readMasterpiece(localStorage)).toEqual(work(1300));
+  });
+
+  it("shows the best piece at the cabinet", () => {
+    expect(meta.showcase!(localStorage)).toBeUndefined();
+    writeMasterpiece(localStorage, work(1300));
+    expect(meta.showcase!(localStorage)).toEqual({ title: "Up", caption: "“Tall.”", image: "data:image/jpeg;base64,AA==" });
   });
 
   it("holds a piece in progress until it is cleared", () => {

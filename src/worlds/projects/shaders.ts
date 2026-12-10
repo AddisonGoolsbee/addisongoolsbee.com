@@ -234,6 +234,16 @@ void main() {
   gl_FragColor = vec4(0.91, 0.93, 1.0, exp(-r2 * 4.0) * vAlpha);
 }`;
 
+export const ringVertex = /* glsl */ `
+void main() {
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+export const ringFragment = /* glsl */ `
+void main() {
+  gl_FragColor = vec4(0.91, 0.93, 1.0, 0.07);
+}`;
+
 export const pictureVertex = /* glsl */ `
 varying vec2 vUv;
 void main() {

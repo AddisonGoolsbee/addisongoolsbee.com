@@ -59,14 +59,13 @@ test.describe("desktop", () => {
     });
   }
 
-  test("clicking a planet makes it bounce and settle", async ({ page }) => {
+  test("clicking a planet makes it bounce on its way into its world", async ({ page }) => {
     await ready(page);
     const toy = page.getByTestId("planet-berry");
     const { x, y } = await center(toy);
     await page.mouse.click(x, y);
     await expect(toy).toHaveAttribute("data-state", "bouncing");
-    await page.mouse.move(5, 5);
-    await expect(toy).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    await expect(page).toHaveURL("/arcade", { timeout: 15_000 });
   });
 
   test("hovering a planet shows a grab cursor and grows it", async ({ page }) => {
