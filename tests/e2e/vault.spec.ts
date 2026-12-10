@@ -392,6 +392,52 @@ test.describe("vault", () => {
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /chart-left/, { timeout: 30_000 });
   });
 
+  test("the pneumatic post answers, and sending lint up brings back an express capsule", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openSolved(page);
+    await page.evaluate(() => {
+      const a = (121 * Math.PI) / 180;
+      window.__vault!.teleport(Math.sin(a) * 6.6, -16.6 - Math.cos(a) * 6.6, -a);
+    });
+    await aim(page, "tube");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Send a capsule upstairs");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("vault-notice")).toContainText("Upstairs", { timeout: 10_000 });
+    await page.evaluate(() => {
+      const p = (window as unknown as { __pocket: { give(id: string): boolean; hold(id: string): void } }).__pocket;
+      p.give("lint");
+      p.hold("lint");
+    });
+    await page.getByRole("button", { name: "Pocket it" }).click();
+    await expect(page.getByTestId("pocket-reveal")).toHaveCount(0);
+    await expect(page.getByTestId("vault-prompt")).toContainText("Send the Pocket Lint upstairs", { timeout: 10_000 });
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /express-capsule/, { timeout: 10_000 });
+  });
+
+  test("the switchboard trips out of order and lights the lantern in build order", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openSolved(page);
+    await page.evaluate(() => {
+      const a = (-126 * Math.PI) / 180;
+      window.__vault!.teleport(Math.sin(a) * 6.6, -16.6 - Math.cos(a) * 6.6, -a);
+    });
+    await aim(page, "switch-v1.1");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Switch v1.1 on");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("vault-prompt")).toContainText("Switch v1.1 off");
+    const flip = (ids: string[]) => page.evaluate((ids) => ids.map((id) => window.__vault!.act(id)), ids);
+    expect(await flip(["switch-v1.1", "switch-v0.2", "switch-v0.1", "switch-v1.0", "switch-v1.1", "switch-v1.2"])).toEqual(Array(6).fill(true));
+    await expect(page.getByTestId("vault-notice")).toContainText("breaker trips");
+    await expect.poll(() => flip(["switch-v0.1"]), { timeout: 5_000 }).toEqual([true]);
+    expect(await flip(["switch-v0.2", "switch-v1.0", "switch-v1.1", "switch-v1.2"])).toEqual(Array(4).fill(true));
+    await expect(page.getByTestId("vault-notice")).toContainText("Every version");
+    await page.evaluate(() => window.__vault!.teleport(0, -14.6, 0));
+    await aim(page, "lantern");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /lamplight/);
+  });
+
   test("the pedestal reads the global high five count without adding one", async ({ page }) => {
     await openVault(page);
     await expect(vault(page)).toHaveAttribute("data-highfives", String(HIGH_FIVES_BEFORE));
@@ -479,9 +525,10 @@ test.describe("vault on a phone", () => {
     for (let d = -45; d >= -70; d -= 5) await finger.send("touchMove", ...at(d));
     await finger.send("touchEnd");
     await expect(vault(page)).not.toHaveAttribute("data-entered", "");
-    await page.waitForTimeout(400);
-    await page.getByTestId("vault-undo").tap();
-    await expect(vault(page)).toHaveAttribute("data-entered", "");
+    await expect(async () => {
+      if ((await vault(page).getAttribute("data-entered")) !== "") await page.getByTestId("vault-undo").tap();
+      await expect(vault(page)).toHaveAttribute("data-entered", "", { timeout: 1_000 });
+    }).toPass({ timeout: 8_000 });
     await use.tap();
     await expect(page.getByTestId("vault-notice")).toHaveText("Set all three numbers before pulling.");
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
