@@ -11,7 +11,6 @@ export const CHAIN = { watch: "watch", running: "running-watch", spacetime: "spa
 
 export interface CrewHooks {
   play(cue: Cue, strength?: number): void;
-  toast(text: string): void;
   has(id: string): boolean;
   give(id: string): boolean;
 }
@@ -242,7 +241,7 @@ function buildVending(group: THREE.Group, colliders: Collider[]) {
   drop.visible = false;
   m.add(drop);
   colliders.push({ center: [VENDING.x, 1.0, VENDING.z], half: [0.3, 1.0, 0.48], yaw: 0 });
-  return { group: m, screen, spirals, ice, coin, drop, front: new THREE.Vector3(VENDING.x - 0.4, 1.2, VENDING.z) };
+  return { group: m, screen, spirals, ice, coin, drop };
 }
 
 export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
@@ -259,8 +258,7 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
   const targets: Target[] = [
     {
       id: "clock-watch",
-      label: () => "The watch · stopped at 7:59",
-      verb: () => "Take",
+      label: () => "Watch",
       meshes: [watch],
       enabled: () => watch.visible,
       press: () => {
@@ -272,8 +270,7 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
     },
     {
       id: "nav-chart",
-      label: () => "The chart · torn, one spot circled twice",
-      verb: () => "Pull",
+      label: () => "Chart",
       meshes: [sheet],
       enabled: () => sheet.visible,
       press: () => {
@@ -285,22 +282,15 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
     },
     {
       id: "vending",
-      label: () => "Vending machine · exact change",
-      verb: () => "Thump",
+      label: () => "Vending machine",
       meshes: [vending.group],
       reach: 2.2,
-      press: () => {
-        hooks.play("thud", 0.9);
-        for (const s of vending.spirals) s.rotation.z += 0.3;
-        hooks.toast(hooks.has(CHAIN.token) ? "It rattles. The slot looks like it wants something in your pocket." : "It rattles. Nothing drops. The coin slot sticker shows a ring with a hole in it.");
-      },
     },
   ];
 
   return {
     colliders,
     targets,
-    vendingFront: vending.front,
     vend() {
       vend = 0;
       hooks.play("beep", 0.6);
@@ -335,11 +325,6 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
         front.visible = true;
         front.position.z = 0.16;
       }
-    },
-    facing(eye: THREE.Vector3, forward: THREE.Vector3) {
-      const to = vending.front.clone().sub(eye);
-      const d = Math.hypot(to.x, to.z);
-      return d < 1.8 && forward.dot(to.normalize()) > 0.5;
     },
   };
 }
