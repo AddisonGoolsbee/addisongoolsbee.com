@@ -223,7 +223,7 @@ export function startMoon(o: MoonOptions) {
   let alive = true;
   let saveTimer = 0;
 
-  const input = createInput(root, reducedMotion, {
+  const input = createInput(root, canvas, {
     gesture: () => sound.unlock(),
     stick: (view) => hud.stick(view),
   });
@@ -923,7 +923,8 @@ export function startMoon(o: MoonOptions) {
     last = now;
     time += dt;
     frameCount++;
-    const raw = input.read(dt);
+    const raw = input.read();
+    input.suspend(o.blocked());
     const inp = o.blocked() ? { ...raw, ...idleInput(), interact: false, active: false } : raw;
     for (let i = later.length - 1; i >= 0; i--) {
       if (later[i].at > time) continue;
@@ -952,6 +953,7 @@ export function startMoon(o: MoonOptions) {
       shown = key;
       hud.prompt(p);
     }
+    input.reticle(mode === "play" && !o.blocked() && !input.cursor(), !!target?.action);
 
     const steps = Math.max(1, Math.ceil(dt / FIXED - 1e-6));
     for (let i = 0; i < steps; i++) simulate(dt / steps, inp, i === 0);

@@ -25,6 +25,7 @@ export class Look {
   pitchRange: [number, number];
   yawRange: [number, number] | null;
   sensitivity: number;
+  zoom = 1;
   enabled = true;
   locked = false;
   dragging = false;
@@ -48,7 +49,7 @@ export class Look {
     return this.locked;
   }
 
-  move(dx: number, dy: number, rate = this.sensitivity) {
+  move(dx: number, dy: number, rate = this.sensitivity / this.zoom) {
     if (!this.enabled) return;
     const before = { yaw: this.yaw, pitch: this.pitch };
     this.turn(-dx * rate, -dy * rate);

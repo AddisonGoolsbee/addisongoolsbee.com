@@ -3,7 +3,7 @@ import { BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
 import { createInteract, keyFor } from "../../src/engine/interact";
 import { Look } from "../../src/engine/look";
 
-function scene(reach?: number, intercept?: Parameters<typeof createInteract>[0]["intercept"]) {
+function scene(reach?: number, intercept?: Parameters<typeof createInteract>[0]["intercept"], extra: Partial<Parameters<typeof createInteract>[0]> = {}) {
   const root = document.createElement("div");
   const surface = document.createElement("canvas");
   root.append(surface);
@@ -16,9 +16,9 @@ function scene(reach?: number, intercept?: Parameters<typeof createInteract>[0][
   crate.position.set(0, 0, -3);
   crate.updateMatrixWorld();
   const acted: string[] = [];
-  const interact = createInteract({ root, surface, camera, look, reach, intercept });
+  const interact = createInteract({ root, surface, camera, look, reach, intercept, ...extra });
   const off = interact.register({ id: "crate", label: "Crate", verb: "Pick up", object: crate, act: () => acted.push("crate") });
-  return { root, interact, off, acted, look };
+  return { root, interact, off, acted, look, surface, crate };
 }
 
 const press = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code }));
@@ -77,5 +77,42 @@ describe("interact", () => {
     expect(document.body.textContent).not.toContain("Pick up crate");
     interact.dispose();
     expect(root.querySelector("[data-testid=interact]")).toBeNull();
+  });
+
+  it("updates a changing label, and a wall in front hides what is behind it", () => {
+    let open = false;
+    const wall = new Mesh(new BoxGeometry(4, 4, 0.1), new MeshBasicMaterial());
+    wall.position.set(0, 0, -1.5);
+    wall.updateMatrixWorld();
+    const { root, interact, off } = scene();
+    off();
+    const hatch = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    hatch.position.set(0, 0, -3);
+    hatch.updateMatrixWorld();
+    interact.register({ id: "hatch", label: "Hatch", verb: () => (open ? "Close" : "Open"), object: hatch, act: () => (open = !open) });
+    interact.update();
+    expect(root.querySelector("[data-testid=interact-label]")!.textContent).toContain("Open hatch");
+    press("KeyE");
+    interact.update();
+    expect(root.querySelector("[data-testid=interact-label]")!.textContent).toContain("Close hatch");
+    interact.dispose();
+    document.body.replaceChildren();
+    const blocked = scene(undefined, undefined, { occluders: [wall] });
+    blocked.interact.update();
+    expect(blocked.interact.hovered).toBeNull();
+  });
+
+  it("runs hold acts from press to release and routes mouse drags to them instead of the look", () => {
+    const { interact, off, crate, look, surface } = scene();
+    off();
+    const log: string[] = [];
+    interact.register({ id: "lever", label: "Lever", verb: "Pull", object: crate, hold: { start: (s) => log.push(`start ${s}`), drag: (dx, dy) => log.push(`drag ${dx},${dy}`), end: () => log.push("end") } });
+    interact.update();
+    press("KeyE");
+    expect(look.enabled).toBe(false);
+    surface.dispatchEvent(Object.assign(new Event("pointermove"), { pointerType: "mouse", movementX: 5, movementY: -2 }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyE" }));
+    expect(log).toEqual(["start key", "drag 5,-2", "end"]);
+    expect(look.enabled).toBe(true);
   });
 });
