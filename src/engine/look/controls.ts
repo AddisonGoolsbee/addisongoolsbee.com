@@ -3,6 +3,7 @@ export interface MoveInput {
   z: number;
   run: boolean;
   jump: boolean;
+  crouch?: boolean;
 }
 
 export const MOVE_KEYS: Record<string, [number, number]> = {
@@ -17,6 +18,7 @@ export const MOVE_KEYS: Record<string, [number, number]> = {
 };
 
 const RUN = new Set(["ShiftLeft", "ShiftRight"]);
+const CROUCH = "KeyC";
 
 export const isMoveKey = (code: string) => code in MOVE_KEYS || code === "Space";
 
@@ -26,7 +28,7 @@ export class Controls {
   touchJump = false;
 
   press(code: string, down: boolean) {
-    if (!(code in MOVE_KEYS) && code !== "Space" && !RUN.has(code)) return false;
+    if (!(code in MOVE_KEYS) && code !== "Space" && code !== CROUCH && !RUN.has(code)) return false;
     if (down) this.held.add(code);
     else this.held.delete(code);
     return true;
@@ -42,7 +44,7 @@ export class Controls {
     return [...this.held].some((c) => c in MOVE_KEYS) || Math.hypot(this.stick.x, this.stick.y) > 0.15;
   }
 
-  read(out: MoveInput = { x: 0, z: 0, run: false, jump: false }) {
+  read(out: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false }) {
     let x = this.stick.x;
     let z = 0 - this.stick.y;
     for (const code of this.held) {
@@ -56,6 +58,7 @@ export class Controls {
     out.z = len > 1 ? z / len : z;
     out.run = this.held.has("ShiftLeft") || this.held.has("ShiftRight") || Math.hypot(this.stick.x, this.stick.y) > 0.97;
     out.jump = this.held.has("Space") || this.touchJump;
+    out.crouch = this.held.has(CROUCH);
     return out;
   }
 }
