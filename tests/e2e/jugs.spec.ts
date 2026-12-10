@@ -65,6 +65,53 @@ test("keyboard drops and exhibits", async ({ page }) => {
   await expect(jugs(page)).toHaveAttribute("data-phase", "settle");
 });
 
+test("every turn input turns by the same step, and Space still drops after clicking a button", async ({ page }) => {
+  await open(page);
+  await ready(page);
+  const box = (await canvas(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.45);
+  const turns = () => jugs(page).getAttribute("data-turns");
+  await page.keyboard.press("e");
+  await expect(jugs(page)).toHaveAttribute("data-turns", "1");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45, { button: "right" });
+  await expect(jugs(page)).toHaveAttribute("data-turns", "2");
+  await page.mouse.wheel(0, 100);
+  await expect(jugs(page)).toHaveAttribute("data-turns", "3");
+  await page.getByTestId("jugs-rotate").click();
+  await expect(jugs(page)).toHaveAttribute("data-turns", "4");
+  await page.keyboard.press("q");
+  expect(await turns()).toBe("3");
+  await ready(page);
+  await page.keyboard.press("Space");
+  await expect(jugs(page)).toHaveAttribute("data-placed", "1");
+  expect(await turns()).toBe("3");
+});
+
+test("arrow keys aim the jug", async ({ page }) => {
+  await open(page);
+  await ready(page);
+  await page.keyboard.down("ArrowLeft");
+  await expect.poll(async () => Number(await jugs(page).getAttribute("data-aim"))).toBeLessThan(-40);
+  await page.keyboard.up("ArrowLeft");
+});
+
+test("a piece can be started over and the sound muted", async ({ page }) => {
+  await open(page);
+  const restart = page.getByTestId("jugs-restart");
+  await expect(restart).toBeDisabled();
+  await dropAt(page, 0);
+  await expect(jugs(page)).toHaveAttribute("data-placed", "1");
+  await restart.click();
+  await expect(jugs(page)).toHaveAttribute("data-placed", "0");
+  await expect(jugs(page)).toHaveAttribute("data-phase", "aim");
+  await expect(page.getByText("Piece No. 1", { exact: true })).toBeVisible();
+  const mute = page.getByTestId("jugs-mute");
+  await mute.click();
+  await expect(mute).toHaveAttribute("data-muted", "true");
+  await page.keyboard.press("m");
+  await expect(mute).toHaveAttribute("data-muted", "false");
+});
+
 async function judge(page: Page, tap: boolean) {
   const press = (id: string) => (tap ? page.getByTestId(id).tap() : page.getByTestId(id).click());
   for (const dx of [0, 0, 0]) {

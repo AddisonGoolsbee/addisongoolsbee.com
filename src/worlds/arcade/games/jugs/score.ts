@@ -27,11 +27,12 @@ export const POINTS = {
   heavyOverLight: 200,
   gilded: 500,
   unmoved: 1.25,
+  perFallen: 125,
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export function scorePiece(f: Features, before: number, after: number): Scored {
+export function scorePiece(f: Features, before: number, after: number, placed: number): Scored {
   const lines: ScoreLine[] = [];
   const add = (label: string, points: number) => points > 0 && lines.push({ label, points: Math.round(points) });
   add(`Height ${(f.heightCm / 100).toFixed(2)} m`, f.heightCm * POINTS.perCm);
@@ -45,8 +46,10 @@ export function scorePiece(f: Features, before: number, after: number): Scored {
   add("Gilded summit", f.gildedTop ? POINTS.gilded : 0);
   const sum = lines.reduce((a, l) => a + l.points, 0);
   const unmoved = f.standing > 0 && before > 0 && after >= before;
-  if (unmoved) add("Unmoved by the gust ×1.25", sum * (POINTS.unmoved - 1));
-  return { lines, total: lines.reduce((a, l) => a + l.points, 0) };
+  if (unmoved) add(`Unmoved by the gust ×${POINTS.unmoved}`, sum * (POINTS.unmoved - 1));
+  const fallen = placed - f.standing;
+  if (fallen > 0) lines.push({ label: `${plural(fallen, "jug")} off the plinth`, points: -fallen * POINTS.perFallen });
+  return { lines, total: Math.max(0, lines.reduce((a, l) => a + l.points, 0)) };
 }
 
 export function isSettled(frames: Sample[][], posTol = 1.2, angleTol = 0.015): boolean {
