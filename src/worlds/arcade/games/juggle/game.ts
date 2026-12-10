@@ -62,7 +62,7 @@ const mount: ArcadeMount = (root, host) => {
     `<p class="text-2xl font-bold">Paused</p>
      <div class="mt-4 flex justify-center gap-3">
        <button data-testid="juggle-resume" class="press rounded-full bg-gold px-5 py-1.5 font-bold text-ink hover:scale-105 active:scale-95">Resume</button>
-       <button data-testid="juggle-restart-run" class="press rounded-full bg-ink/10 px-5 py-1.5 font-bold text-ink hover:scale-105 active:scale-95">Restart${host.touch ? "" : " (R)"}</button>
+       <button data-testid="juggle-restart-run" class="press rounded-full bg-ink/10 px-5 py-1.5 font-bold text-ink hover:scale-105 active:scale-95">Restart</button>
      </div>`,
     "top-[16%]",
   );
