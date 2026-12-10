@@ -5,8 +5,9 @@ import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
 import { buildOrbit, fields } from "./orbit";
 import { pocket } from "../../pocket";
-import { berryPlanet, crate, feather, flag, jug, juggleBall, moonRock, mushroom, page, ringPlanet, steelBall, vaultDial, type Prop } from "./props";
-import { DROP, buildRoom } from "./room";
+import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
+import { berryPlanet, crate, feather, flag, juggleBall, moonRock, mushroom, page, ringPlanet, steelBall, vaultDial, type Prop } from "./props";
+import { DROP, RAMP, buildRoom, rampAt } from "./room";
 import { createSound } from "./sound";
 
 export interface LabStatus {
@@ -35,6 +36,32 @@ interface Placed {
 }
 
 const SPAWN = new Vector3(0.4, 0, 5.2);
+
+interface JugSpot {
+  id: string;
+  at: Vector3;
+  fill: number;
+  capped?: boolean;
+  quaternion?: Quaternion;
+}
+
+const SLOPE = Math.atan2(RAMP.rise, RAMP.low - RAMP.high);
+
+const JUGS: JugSpot[] = [
+  { id: "jug-stack-0", at: new Vector3(-1.9, 0, 2.75), fill: 1 },
+  { id: "jug-stack-1", at: new Vector3(-1.9, 0.537, 2.75), fill: 0.45 },
+  { id: "jug-full", at: new Vector3(-0.45, 0, 3.35), fill: 1 },
+  { id: "jug-empty", at: new Vector3(1.15, 0, 3.05), fill: 0 },
+  { id: "jug-open", at: new Vector3(5.24, 1.13, 4.7), fill: 0.5, capped: false },
+  { id: "jug-slope", at: new Vector3(-4.6, rampAt(-4.6), 4.4), fill: 0.85, quaternion: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -SLOPE) },
+];
+
+interface PlacedJug {
+  jug: Jug;
+  spot: JugSpot;
+  spawn: { position: Vector3; quaternion: Quaternion };
+  lost: number;
+}
 const CYCLE = 5.5;
 
 function layout(): [Prop, [number, number, number], number?][] {
@@ -43,7 +70,6 @@ function layout(): [Prop, [number, number, number], number?][] {
   out.push([crate(6), [1.6, 1.75, 1.2]]);
   out.push([juggleBall(0), [-2.4, 0.95, 1.1]], [juggleBall(1), [-2.2, 0.95, 1.35]], [juggleBall(2), [-2.0, 0.95, 1.05]]);
   out.push([mushroom(0), [-1.5, 0.95, 1.3]], [mushroom(1), [-1.25, 0.95, 1.05]], [mushroom(2), [-1.0, 0.95, 1.35]]);
-  out.push([jug(0, true), [-2.1, 0.27, 2.7]], [jug(1, true), [-1.75, 0.27, 2.75]], [jug(2, false), [-1.93, 0.8, 2.72]], [jug(3, false), [-5.5, 1.56, -3]]);
   for (let i = 0; i < 5; i++) out.push([moonRock(i), [3.4 + (i % 3) * 0.6, 0.35, -2.2 - Math.floor(i / 3) * 0.8 + (i % 2) * 0.3]]);
   out.push([ringPlanet(), [-5.5, 2.65, -2.2]], [berryPlanet(), [-5.5, 2.6, -3.4]]);
   ["Addison", "High five", "Projects", "Hello!"].forEach((w, i) => out.push([page(i, w), [5.5, 1.2, 2.6 + i * 0.5], i]));
@@ -68,7 +94,6 @@ export function createLab(o: LabOptions) {
   const controls = new Controls();
   const sound = createSound();
   const placed = new Map<string, Placed>();
-  const byBody = new Map<Body, Placed>();
   const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0, walked: false };
 
   const flat = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
@@ -79,12 +104,23 @@ export function createLab(o: LabOptions) {
     scene.add(prop.object);
     const p: Placed = { prop, body, spawn: { position: body.position.clone(), quaternion: q.clone() }, lost: 0 };
     placed.set(prop.id, p);
-    byBody.set(body, p);
+  }
+  const jugs = new Map<string, PlacedJug>();
+  const names = new Map<Body, string>();
+  for (const p of placed.values()) names.set(p.body, p.prop.id);
+  for (const spot of JUGS) {
+    const jug = createJug(world, scene, { position: spot.at, quaternion: spot.quaternion, fill: spot.fill, capped: spot.capped, name: spot.id });
+    jugs.set(spot.id, { jug, spot, spawn: { position: new Vector3(), quaternion: new Quaternion() }, lost: 0 });
+    names.set(jug.body, spot.id);
   }
   for (let i = 0; i < 90; i++) world.fixedStep();
   for (const p of placed.values()) {
     p.spawn.position.copy(p.body.position);
     p.spawn.quaternion.copy(p.body.quaternion);
+  }
+  for (const j of jugs.values()) {
+    j.spawn.position.copy(j.jug.body.position);
+    j.spawn.quaternion.copy(j.jug.body.quaternion);
   }
   world.sync();
 
@@ -133,7 +169,7 @@ export function createLab(o: LabOptions) {
         targets.get(p.prop.id)?.();
         targets.delete(p.prop.id);
         placed.delete(p.prop.id);
-        byBody.delete(p.body);
+        names.delete(p.body);
         return;
       }
       o.onToast("Your pocket already has one.");
@@ -154,13 +190,31 @@ export function createLab(o: LabOptions) {
       }),
     );
   }
+  for (const [id, j] of jugs) {
+    targets.set(
+      id,
+      interact.register({
+        id,
+        label: "Water jug",
+        verb: "Pick up",
+        object: j.jug.object,
+        enabled: () => !j.jug.body.held,
+        act: () => {
+          const hit = ray.intersectObject(j.jug.object, true)[0];
+          grabber.grab(j.jug.body, hit ? hit.point : j.jug.body.position.clone(), camera.position);
+        },
+      }),
+    );
+  }
   targets.set("home-door", interact.register({ id: "home-door", label: "Home", verb: "Go", object: room.door, reach: 3.5, act: () => o.onHome() }));
+  const jugBodies = new Set([...jugs.values()].map((j) => j.jug.body));
   const offGrab = grabber.onChange((b) => {
-    status.held = b ? byBody.get(b)!.prop.id : "";
+    status.held = b ? names.get(b)! : "";
     interact.note(b ? { key: look.input === "touch" ? "Tap" : "Click", text: `Throw it${look.input === "touch" ? "" : " · E to set it down"}` } : null);
   });
 
   const offImpact = world.onImpact((imp) => {
+    if (jugBodies.has(imp.a) || jugBodies.has(imp.b)) return;
     const m = Math.min(imp.a.dynamic ? imp.a.mass : 50, imp.b.dynamic ? imp.b.mass : 50);
     sound.impact(imp.speed, m);
   });
@@ -245,6 +299,19 @@ export function createLab(o: LabOptions) {
       const s = p.prop.object.scale.x;
       if (s < 1) p.prop.object.scale.setScalar(Math.min(1, s + dt * 3));
     }
+    for (const j of jugs.values()) {
+      const b = j.jug.body;
+      const far = b.position.length() > 80 || (dominantField(world.fields, b.position) < 0 && !b.held && !j.jug.blob);
+      j.lost = far ? j.lost + dt : 0;
+      if (j.lost > 5 || b.position.length() > 120) {
+        b.teleport(j.spawn.position, j.spawn.quaternion);
+        j.jug.fill = j.spot.fill;
+        j.jug.object.scale.setScalar(0.01);
+        j.lost = 0;
+      }
+      const s = j.jug.object.scale.x;
+      if (s < 1) j.jug.object.scale.setScalar(Math.min(1, s + dt * 3));
+    }
   };
 
   let frame = 0;
@@ -298,25 +365,32 @@ export function createLab(o: LabOptions) {
   start();
   o.root.dataset.bodies = String(placed.size);
 
+  const bodyOf = (id: string) => placed.get(id)?.body ?? jugs.get(id)?.jug.body;
+  const spawnOf = (id: string) => placed.get(id)?.spawn.position ?? jugs.get(id)?.spawn.position;
   const probe = {
     screen(id: string) {
-      const p = placed.get(id);
-      if (!p) return null;
-      const v = p.body.position.clone().project(camera);
+      const b = bodyOf(id);
+      if (!b) return null;
+      const v = b.position.clone().project(camera);
       const r = o.canvas.getBoundingClientRect();
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, visible: v.z < 1 };
     },
     position(id: string) {
-      return placed.get(id)?.body.position.toArray() ?? null;
+      return bodyOf(id)?.position.toArray() ?? null;
     },
     moved(id: string) {
-      const p = placed.get(id);
-      return p ? p.body.position.distanceTo(p.spawn.position) : 0;
+      const b = bodyOf(id);
+      return b ? b.position.distanceTo(spawnOf(id)!) : 0;
     },
-    face(id: string) {
-      const p = placed.get(id);
-      if (!p) return;
-      const d = p.body.position.clone().sub(character.eye(1));
+    jug(id: string) {
+      const j = jugs.get(id)?.jug;
+      return j ? { fill: j.fill, tipped: j.tipped, spilling: j.spilling, mass: j.body.mass, capped: j.capped, blob: j.blob } : null;
+    },
+    face(id: string, lift = 0) {
+      const b = bodyOf(id);
+      if (!b) return;
+      const d = b.position.clone().sub(character.eye(1));
+      d.y += lift;
       look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
     },
     colors() {
@@ -352,7 +426,10 @@ export function createLab(o: LabOptions) {
     probe,
     look,
     drop,
-    setMuted: sound.setMuted,
+    setMuted(m: boolean) {
+      sound.setMuted(m);
+      setJugMuted(m);
+    },
     dispose() {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -367,6 +444,8 @@ export function createLab(o: LabOptions) {
       offFlutter();
       targets.forEach((off) => off());
       targets.clear();
+      jugs.forEach((j) => j.jug.dispose());
+      jugs.clear();
       interact.dispose();
       character.dispose();
       world.clear();

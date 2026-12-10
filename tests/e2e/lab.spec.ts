@@ -4,7 +4,8 @@ import { expect, test } from "../support/fixtures";
 type Probe = {
   screen(id: string): { x: number; y: number; visible: boolean };
   moved(id: string): number;
-  face(id: string): void;
+  face(id: string, lift?: number): void;
+  jug(id: string): { fill: number; tipped: boolean; spilling: boolean; mass: number; capped: boolean } | null;
   stand(x: number, z: number): void;
   grab(id: string): void;
   look(dx: number, dy: number): void;
@@ -122,4 +123,22 @@ test("catching the falling feather puts it in the pocket", async ({ page }) => {
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /feather/);
   expect(await page.evaluate(() => window.__lab.position("feather"))).toBeNull();
   await expect(lab(page)).toHaveAttribute("data-held", "");
+});
+
+test("a rock thrown into the open jug on the shelf tips it and the water pours out", async ({ page }) => {
+  await open(page);
+  const before = (await page.evaluate(() => window.__lab.jug("jug-open")))!;
+  expect(before.capped).toBe(false);
+  expect(before.tipped).toBe(false);
+  await grab(page, "rock-1", 4.5, 3.5);
+  await page.evaluate(() => window.__lab.stand(2.2, 4.7));
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__lab.face("jug-open", 0.3));
+  await page.waitForTimeout(300);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(lab(page)).toHaveAttribute("data-throws", "1");
+  await expect.poll(() => page.evaluate(() => window.__lab.jug("jug-open")!.tipped)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__lab.jug("jug-open")!.fill)).toBeLessThan(before.fill - 0.01);
+  expect((await page.evaluate(() => window.__lab.jug("jug-open")))!.mass).toBeLessThan(before.mass);
 });
