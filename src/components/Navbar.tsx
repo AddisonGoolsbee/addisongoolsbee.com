@@ -1,4 +1,5 @@
 import { Component } from "solid-js";
+import { A } from "@solidjs/router";
 import {
   togglePartyMode,
   toggleChangelog,
@@ -45,6 +46,9 @@ const Navbar: Component<Props> = (props) => {
         <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
           changelog
         </button>
+        <A href="/projects" class="navbarButton max-[399px]:hidden" activeClass="" inactiveClass="">
+          projects
+        </A>
       </div>
     </div>
   );

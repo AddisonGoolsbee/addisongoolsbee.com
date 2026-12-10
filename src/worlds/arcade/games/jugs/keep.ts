@@ -31,6 +31,7 @@ export interface Masterpiece {
   lines: ScoreLine[];
   heightCm: number;
   jugs: KeptJug[];
+  image: string;
 }
 
 const DRAFT = "arcade:jugs:draft";
@@ -49,8 +50,7 @@ export const clearDraft = (storage: Storage) => storage.removeItem(DRAFT);
 
 export const readMasterpiece = (storage: Storage) => read<Masterpiece>(storage, MASTERPIECE);
 
-export function offerMasterpiece(storage: Storage, piece: Masterpiece, best: number) {
-  if (piece.score <= 0 || piece.score < best || piece.score <= (readMasterpiece(storage)?.score ?? 0)) return false;
-  storage.setItem(MASTERPIECE, JSON.stringify(piece));
-  return true;
-}
+export const beatsMasterpiece = (storage: Storage, score: number, best: number) =>
+  score > 0 && score >= best && score > (readMasterpiece(storage)?.score ?? 0);
+
+export const writeMasterpiece = (storage: Storage, piece: Masterpiece) => storage.setItem(MASTERPIECE, JSON.stringify(piece));

@@ -35,6 +35,21 @@ const Blurb: Component<Props> = (props) => {
 
   const isMobile = () => windowWidth() < 640;
   let scrollableContainerRef: HTMLDivElement;
+  const [pinned, setPinned] = createSignal(false);
+
+  const pinHighFive = (el: HTMLDivElement) => {
+    const box = scrollableContainerRef;
+    const check = () => setPinned(el.isConnected && el.getBoundingClientRect().bottom >= box.getBoundingClientRect().bottom - 12.5);
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    ro.observe(el.parentElement!);
+    box.addEventListener("scroll", check, { passive: true });
+    onCleanup(() => {
+      ro.disconnect();
+      box.removeEventListener("scroll", check);
+      setPinned(false);
+    });
+  };
 
   const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void; testId?: string }) => (
     <span
@@ -178,7 +193,14 @@ const Blurb: Component<Props> = (props) => {
           in the changelog menu.
         </p>
 
-        <div class="flex justify-center mt-6 sm:mt-9">
+        <div
+          ref={pinHighFive}
+          class="sticky bottom-3 z-10 flex justify-center mt-6 sm:mt-9"
+          classList={{
+            "bg-moonlit shadow-[0_12px_0_#f3f2ee] before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-moonlit before:pointer-events-none":
+              pinned(),
+          }}
+        >
           <HighFiveButton key="highfive" />
         </div>
       </div>

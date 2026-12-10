@@ -35,6 +35,7 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       canvas,
       renderer,
       reach: (R / 2) * 1.1,
+      destination: "moon",
       pose: ({ t, toy, tilt }): Body[] => {
         const spin = 0.6 + t * 0.07 + toy.angle;
         const orbit = 2.2 + t * 0.35 + toy.angle * 0.4;

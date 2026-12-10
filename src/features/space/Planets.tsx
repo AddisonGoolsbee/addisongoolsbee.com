@@ -18,6 +18,7 @@ const Planets: Component = () => {
     <>
       <Planet
         name="ring"
+        destination="ring"
         meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
         frame={4.6}
         reach={1.3}
@@ -37,6 +38,7 @@ const Planets: Component = () => {
       />
       <Planet
         name="berry"
+        destination="berry"
         meshes={() => [berryPlanetMesh(), berryMoonletMesh()]}
         frame={4.2}
         reach={1.15}

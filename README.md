@@ -36,6 +36,8 @@ Every folder `src/worlds/<name>/` with an `index.tsx` (default export: a Solid c
 
 The arcade (`/arcade`) finds its games the same way: `src/worlds/arcade/games/<id>/meta.ts` default-exports an `ArcadeMeta` (loaded up front for the menu) and `src/worlds/arcade/games/<id>/game.ts` default-exports an `ArcadeMount` (loaded when the game starts). Both types are in `src/worlds/arcade/types.ts`. `/arcade?game=<id>` opens a game directly; tests rely on that and on the `arcade`, `arcade-stage`, `arcade-best` and `arcade-exit` test ids.
 
+Shared 3D physics, the 2D home page stage, look, interaction labels and the low-poly style kit live in `src/engine/`; its README has the API and a porting guide per world, and `/lab` is the room where every piece can be tried together.
+
 ## Testing
 
 Install a browser once with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHROME_PATH` to a Chrome or Chrome headless shell binary to use that instead (it is launched with `--no-sandbox` and SwiftShader WebGL). Playwright starts its own Vite servers on 127.0.0.1:4391 and 4392; set `PLAYWRIGHT_PORT` to move them (the second takes the next port), so two checkouts can test at once.

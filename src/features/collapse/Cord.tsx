@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { blurbType, changelogVisible, partyModeActive } from "../../utils/state";
+import { freeFor, holdTakeover } from "../../utils/takeover";
 import { placeCord, type Box } from "./layout";
 import { Rope } from "./rope";
 import type { Collapse, Gravity } from "./types";
@@ -62,8 +63,9 @@ const Cord: Component = () => {
   const [phase, setPhase] = createSignal<Phase>("idle");
   const [gravity, setGravity] = createSignal<Gravity>("down");
   const [placed, setPlaced] = createSignal(false);
-  const available = () => !partyModeActive() && !changelogVisible() && blurbType() === "default";
+  const available = () => !partyModeActive() && !changelogVisible() && blurbType() === "default" && freeFor("collapse");
   const loose = () => phase() === "falling" || phase() === "down";
+  holdTakeover("collapse", () => phase() !== "idle");
 
   const main = {} as Strand;
   const float = {} as Strand;

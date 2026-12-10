@@ -110,6 +110,11 @@ test("a scripted piece survives judging, sets the best score and hangs on the wa
   await expect(placard).toHaveAttribute("inert", "");
   await page.reload();
   await expect(page.getByTestId("jugs-artwork")).toHaveAttribute("aria-label", /Your best piece/, { timeout: 30_000 });
+  await page.getByTestId("arcade-exit").click();
+  await expect(page.getByTestId("arcade-showcase")).toContainText(title!);
+  const image = await page.evaluate(() => JSON.parse(localStorage.getItem("arcade:jugs:masterpiece")!).image as string);
+  expect(image).toMatch(/^data:image\/jpeg;base64,/);
+  expect(image.length).toBeLessThan(60_000);
 });
 
 test("a piece in progress survives a reload", async ({ page }) => {
@@ -139,13 +144,24 @@ test("pauses while the tab is hidden", async ({ page }) => {
 });
 
 test("leaving stops the game and returns home", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __jugsFrames: number };
+    w.__jugsFrames = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => {
+      if (new Error().stack?.includes("/src/worlds/arcade/games/jugs/")) w.__jugsFrames++;
+      return raf(cb);
+    };
+  });
+  const gameFrames = () => page.evaluate(() => (window as unknown as { __jugsFrames: number }).__jugsFrames);
   await open(page);
   await dropAt(page, 0);
+  expect(await gameFrames()).toBeGreaterThan(0);
   await page.getByTestId("arcade-exit").click();
   await expect(jugs(page)).toHaveCount(0);
-  const after = await frames(page);
+  const after = await gameFrames();
   await page.waitForTimeout(500);
-  expect(await frames(page)).toBe(after);
+  expect(await gameFrames()).toBe(after);
   await page.getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/$/);
 });

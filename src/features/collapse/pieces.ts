@@ -219,7 +219,7 @@ export function scanPage(): Scan | null {
   const logo = document.querySelector<HTMLElement>('img[alt="logo"]')?.parentElement;
   if (!card || !logo) return null;
   const nav = [...document.querySelectorAll<HTMLElement>(".navbarButton")].filter(
-    (b) => alpha(getComputedStyle(b).color) > 0,
+    (b) => getComputedStyle(b).display !== "none" && alpha(getComputedStyle(b).color) > 0,
   );
   const cardBox = toBox(card.getBoundingClientRect());
   const raw: Raw[] = [
