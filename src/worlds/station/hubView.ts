@@ -221,7 +221,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     label: () => `${LABEL[b.load]} · ${grid.on[b.load] ? "on" : "off"}`,
     verb: () => (grid.on[b.load] ? "Switch off" : "Switch on"),
     meshes: [b.handle],
-    reach: 2.4,
+    reach: 3,
     press: () => {
       flipBreaker(b);
     },
@@ -234,7 +234,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       label: () => (grid.fuse ? "Fuse socket · fused" : "Fuse socket · empty"),
       verb: () => "Check",
       meshes: [fuseSocket, fuseTag],
-      reach: 2.4,
+      reach: 3,
       enabled: () => !grid.fuse,
       press: () => {
         if (!hooks.tryFuse()) {
