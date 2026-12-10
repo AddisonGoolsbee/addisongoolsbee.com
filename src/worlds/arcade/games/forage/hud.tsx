@@ -303,6 +303,13 @@ export function Hud(props: { ui: UiState; act: Actions }) {
       <Show when={ui.phase === "play"}>
         <TopBar ui={ui} act={props.act} />
       </Show>
+      <div class="fg-notes">
+        <Show when={ui.phase === "play" && !ui.confirmHome && !ui.paused && ui.toast}>
+          <div class="fg-toast" role="status" data-testid="forage-toast">
+            {ui.toast}
+          </div>
+        </Show>
+      </div>
       <Show when={ui.phase === "guide" || (ui.guideOpen && ui.phase === "play")}>
         <GuideSheet ui={ui} act={props.act} />
       </Show>

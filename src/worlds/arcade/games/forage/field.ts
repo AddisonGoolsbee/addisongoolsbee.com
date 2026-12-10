@@ -134,7 +134,6 @@ export class Field {
       look: this.look,
       intercept: () => this.release(),
     });
-    this.interact.register({ id: "jug", label: "Water jug", object: this.jug.group });
 
     for (const spawn of forest.spawns) {
       const model = buildMushroom(spawn.traits, spawn.variant, spawn.size, "field", spawn.traits.substrate !== "wood");

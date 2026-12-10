@@ -29,6 +29,9 @@ export const css = `
 .fg-tool:active { transform: scale(.92); }
 
 
+.fg-notes { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 6; }
+.fg-toast { padding: 9px 18px; border-radius: 999px; font: 500 15px Fredoka, sans-serif; white-space: nowrap; animation: fg-pop .55s ${spring} both; background: #ffcf3f; color: #1a2138; box-shadow: 0 12px 30px -12px rgba(185,138,0,.8); }
+@keyframes fg-pop { from { opacity: 0; transform: translateY(-10px) scale(.8); } }
 .fg-veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(5,7,15,.55); z-index: 5; animation: fg-fade .35s ease-out both; }
 .fg-veil-poison { background: radial-gradient(70% 60% at 50% 50%, rgba(90,20,110,.35), rgba(16,4,22,.88)); }
 .fg-veil-poison::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 50%, transparent, rgba(150,40,160,.35)); animation: fg-throb 2.2s ease-in-out infinite; pointer-events: none; }
@@ -110,6 +113,8 @@ export const css = `
 .fg[data-narrow="1"] .fg-sheet-foot .fg-go { flex: 1; min-width: 0; }
 .fg[data-narrow="1"] .fg-sheet-head h2 { font-size: 24px; }
 .fg[data-narrow="1"] .fg-book { grid-template-columns: minmax(0, 1fr); }
+.fg[data-narrow="1"] .fg-notes { top: 60px; width: 92%; }
+.fg[data-narrow="1"] .fg-toast { font-size: 14.5px; white-space: normal; text-align: center; }
 .fg[data-narrow="1"] .fg-culprit { grid-template-columns: minmax(0, 1fr); }
 .fg[data-narrow="1"] .fg-culprit > :not(.fg-pair) { grid-column: 1; }
 .fg[data-narrow="1"] .fg-pair { grid-row: auto; }
