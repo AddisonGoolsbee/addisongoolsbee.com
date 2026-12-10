@@ -1,12 +1,21 @@
 import { Box3, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
 import type { InputKind, Look } from "../look";
 
+type Text = string | (() => string);
+
+export interface Hold {
+  start(source: Source): void;
+  drag?(dx: number, dy: number): void;
+  end(): void;
+}
+
 export interface Target {
   id: string;
-  label: string;
-  verb: string;
+  label: Text;
+  verb: Text;
   object: Object3D;
-  act: () => void;
+  act?: () => void;
+  hold?: Hold;
   reach?: number;
   anchor?: (out: Vector3) => Vector3;
   enabled?: () => boolean;
@@ -19,9 +28,13 @@ export interface InteractOptions {
   look: Look;
   reach?: number;
   intercept?: (source: Source) => boolean;
+  occluders?: Object3D[];
 }
 
 export type Source = "click" | "key" | "tap";
+
+const read = (t: Text) => (typeof t === "string" ? t : t());
+const phrase = (t: Target) => `${read(t.verb)} ${read(t.label).toLowerCase()}`;
 
 export const keyFor = (input: InputKind) => (input === "touch" ? "Tap" : "Click");
 
@@ -81,7 +94,7 @@ export function createInteract(o: InteractOptions) {
 
   const show = (t: (Target & { top: number }) | null, popped: boolean) => {
     const input = o.look.input;
-    const label = note ?? (t ? { key: keyFor(input), text: `${t.verb} ${t.label.toLowerCase()}` } : null);
+    const label = note ?? (t ? { key: keyFor(input), text: phrase(t) } : null);
     layer.dataset.hover = t?.id ?? "";
     chip.style.opacity = label ? "1" : "0";
     tap.style.display = t && input === "touch" && !note ? "block" : "none";
@@ -120,25 +133,37 @@ export function createInteract(o: InteractOptions) {
     ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y);
     ray.setFromCamera(ndc, o.camera);
     const live = [...targets.values()].filter((t) => t.enabled?.() ?? true);
-    const hits = ray.intersectObjects(
-      live.map((t) => t.object),
-      true,
-    );
+    const hits = ray.intersectObjects([...live.map((t) => t.object), ...(o.occluders ?? [])], true);
     for (const hit of hits) {
       let node: Object3D | null = hit.object;
       while (node && !live.some((t) => t.object === node)) node = node.parent;
       const t = live.find((x) => x.object === node);
-      if (t && hit.distance <= (t.reach ?? reach)) return t;
-      if (t) return null;
+      return t && hit.distance <= (t.reach ?? reach) ? t : null;
     }
     return null;
   };
 
+  let holding: Hold | null = null;
   const act = (source: Source) => {
     if (o.intercept?.(source)) return true;
     if (!hovered) return false;
-    hovered.act();
+    hovered.act?.();
+    if (hovered.hold) {
+      holding = hovered.hold;
+      holding.start(source);
+      if (holding.drag) o.look.enabled = false;
+    }
     return true;
+  };
+  const letGo = () => {
+    if (!holding) return;
+    const h = holding;
+    holding = null;
+    o.look.enabled = true;
+    h.end();
+  };
+  const onDrag = (e: PointerEvent) => {
+    if (holding?.drag && e.pointerType !== "touch") holding.drag(e.movementX, e.movementY);
   };
 
   const onTap = (e: PointerEvent) => {
@@ -152,6 +177,7 @@ export function createInteract(o: InteractOptions) {
   };
   const down = { at: 0, x: 0, y: 0 };
   const onTapUp = (e: PointerEvent) => {
+    if (holding) return letGo();
     if (e.pointerType !== "touch" || e.timeStamp - down.at > 350) return;
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
     act("tap");
@@ -171,10 +197,17 @@ export function createInteract(o: InteractOptions) {
     if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
     if (act("key")) e.preventDefault();
   };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (e.code === "KeyE") letGo();
+  };
   tap.addEventListener("click", () => act("tap"));
   o.surface.addEventListener("pointerdown", onDown);
   o.surface.addEventListener("pointerup", onTapUp);
+  o.surface.addEventListener("pointermove", onDrag);
+  window.addEventListener("pointerup", letGo);
+  window.addEventListener("blur", letGo);
   window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKeyUp);
 
   return {
     get hovered() {
@@ -187,7 +220,7 @@ export function createInteract(o: InteractOptions) {
       targets.set(t.id, { ...t, top });
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = `${t.verb} ${t.label.toLowerCase()}`;
+      b.textContent = phrase(t);
       b.addEventListener("focus", () => (focused = t.id));
       b.addEventListener("blur", () => focused === t.id && (focused = null));
       b.addEventListener("click", () => {
@@ -216,13 +249,23 @@ export function createInteract(o: InteractOptions) {
       dot.style.color = hovered ? "#ffcf3f" : "rgba(232,237,255,0.8)";
       dot.style.transform = hovered ? "scale(1.35) rotate(45deg)" : "scale(1)";
       show(hovered, changed && !!hovered);
+      if (hovered) {
+        const b = buttons.get(hovered.id)!;
+        const words = phrase(hovered);
+        if (b.textContent !== words) b.textContent = words;
+      }
       place();
     },
     act,
     dispose() {
       o.surface.removeEventListener("pointerdown", onDown);
       o.surface.removeEventListener("pointerup", onTapUp);
+      o.surface.removeEventListener("pointermove", onDrag);
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("blur", letGo);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+      letGo();
       layer.remove();
       list.remove();
       targets.clear();
