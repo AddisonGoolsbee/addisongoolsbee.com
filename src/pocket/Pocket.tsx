@@ -1,11 +1,13 @@
 import { useLocation } from "@solidjs/router";
 import { createEffect, createSignal, lazy, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
+import { borrowLook, looking, typing } from "../engine/look/bind";
 import { pocket } from ".";
 import {
   anchor,
   bubble,
   effects,
+  hands,
   loadChain,
   opened,
   reveals,
@@ -58,7 +60,16 @@ export default function Pocket() {
     host.dataset.open = opened() ? "1" : "0";
     host.dataset.world = s.world;
     host.dataset.anchor = anchor();
-    host.dataset.revealing = reveals()[0] ?? "";
+    host.dataset.hands = String(hands());
+  });
+
+  createEffect(() => {
+    if (!opened()) return;
+    const giveBack = borrowLook();
+    onCleanup(() => {
+      giveBack();
+      if (looking() && document.activeElement === host) host.blur();
+    });
   });
 
   createEffect(() => {
@@ -80,9 +91,16 @@ export default function Pocket() {
       }),
     ];
     const wake = pocket.items().length ? window.setTimeout(() => void loadChain(), 1200) : 0;
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== "KeyI" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !looking()) return;
+      e.preventDefault();
+      setOpened(!opened());
+    };
+    window.addEventListener("keydown", key, true);
     onCleanup(() => {
       offs.forEach((off) => off());
       clearTimeout(wake);
+      window.removeEventListener("keydown", key, true);
     });
   });
 
@@ -116,7 +134,7 @@ export default function Pocket() {
               onToggle={() => setOpened(!opened())}
               onShake={shake}
             />
-            <Show when={snapshot().held}>
+            <Show when={!hands() && snapshot().held}>
               {(id) => (
                 <button
                   type="button"

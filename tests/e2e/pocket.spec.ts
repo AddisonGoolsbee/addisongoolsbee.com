@@ -25,28 +25,37 @@ async function shake(page: Page) {
 const threeLoaded = (page: Page) =>
   page.evaluate(() => performance.getEntriesByType("resource").some((e) => /\/three(\.module)?\.js|deps\/three/.test(e.name)));
 
-async function dismiss(page: Page, id: string) {
-  await expect(page.getByTestId("pocket-reveal")).toHaveAttribute("data-id", id);
-  await page.getByTestId("pocket-reveal-ok").click();
-  await expect(page.getByTestId("pocket-reveal")).toHaveCount(0);
-}
+const found = (page: Page, id: string) =>
+  expect.poll(() => page.evaluate((x) => (window as unknown as { __pocket: { found(id: string): boolean } }).__pocket.found(x), id)).toBe(true);
 
 async function open(page: Page) {
   if ((await host(page).getAttribute("data-open")) !== "1") await pouch(page).click();
   await expect(page.getByTestId("pocket-panel")).toBeVisible();
 }
 
+async function take(page: Page, id: string) {
+  const held = await host(page).getAttribute("data-held");
+  if (held === id) return;
+  if (held) await page.getByTestId(`pocket-item-${held}`).click();
+  await page.getByTestId(`pocket-item-${id}`).click();
+  await expect(host(page)).toHaveAttribute("data-held", id);
+}
+
 async function combine(page: Page, a: string, b: string) {
   await open(page);
-  await page.getByTestId(`pocket-item-${a}`).click();
+  await take(page, a);
   await page.getByTestId(`pocket-item-${b}`).click();
 }
 
 async function hold(page: Page, id: string) {
   await open(page);
-  await page.getByTestId(`pocket-item-${id}`).click();
-  await page.getByTestId("pocket-hold").click();
-  await expect(host(page)).toHaveAttribute("data-held", id);
+  await take(page, id);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+}
+
+async function use(page: Page) {
+  await page.getByTestId("pt-use").click();
 }
 
 test.describe("the pocket", () => {
@@ -66,14 +75,13 @@ test.describe("the pocket", () => {
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
   });
 
-  test("shaking the pouch drops lint with a reveal that flies back in", async ({ page }) => {
+  test("shaking the pouch drops lint and only names it, with nothing to dismiss", async ({ page }) => {
     await fresh(page, "/");
     await shake(page);
-    await expect(page.getByTestId("pocket-reveal")).toHaveAttribute("data-id", "lint");
     await expect(host(page)).toHaveAttribute("data-items", "lint");
-    await expect(page.getByTestId("pocket-reveal-number")).toHaveText("No. 01");
-    await page.getByTestId("pocket-reveal-ok").click();
-    await expect(page.getByTestId("pocket-reveal")).toHaveCount(0);
+    await expect(page.getByTestId("pocket-bubble")).toHaveText("Pocket Lint");
+    expect(await page.evaluate(() => document.querySelector("[data-testid=pocket]")!.shadowRoot!.querySelectorAll("[role=dialog], .pk-layer button").length)).toBe(0);
+    await expect(page.getByTestId("pocket-bubble")).toHaveCount(0, { timeout: 5_000 });
     await shake(page);
     await expect(page.getByTestId("pocket-bubble")).toHaveText("Just more lint.");
     await expect(host(page)).toHaveAttribute("data-count", "1");
@@ -91,22 +99,25 @@ test.describe("the pocket", () => {
     await expect(host(page)).toHaveAttribute("data-items", "lint");
   });
 
-  test("dragging one item onto another combines them, and a bad pair says so", async ({ page }) => {
+  test("tapping takes an item in hand, a bad pair only swaps the hand, and dragging one onto another combines them", async ({ page }) => {
     await fresh(page, "/pocket-test");
     for (const id of ["feather", "hammer", "token"]) {
       await page.getByTestId(`pt-find-${id}`).click();
-      await dismiss(page, id);
+      await found(page, id);
     }
     await open(page);
     await combine(page, "token", "hammer");
-    await expect(page.getByTestId("pocket-tip")).toHaveText("Nothing happens.");
+    await expect(host(page)).toHaveAttribute("data-held", "hammer");
+    await expect(page.getByTestId("pocket-tip")).toHaveText("");
+    await page.getByTestId("pocket-item-hammer").click();
+    await expect(host(page)).toHaveAttribute("data-held", "");
     const a = (await page.getByTestId("pocket-item-feather").boundingBox())!;
     const b = (await page.getByTestId("pocket-item-hammer").boundingBox())!;
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
     await page.mouse.up();
-    await dismiss(page, "drop-kit");
+    await found(page, "drop-kit");
     await expect(host(page)).toHaveAttribute("data-items", "token drop-kit");
   });
 
@@ -115,55 +126,64 @@ test.describe("the pocket", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await fresh(page, "/pocket-test");
     await shake(page);
-    await dismiss(page, "lint");
+    await found(page, "lint");
     for (const id of ["token", "moon-dust", "hammer", "chart-left", "feather", "watch", "chart-right"]) {
       await page.getByTestId(`pt-find-${id}`).click();
-      await dismiss(page, id);
+      await found(page, id);
     }
 
     await hold(page, "token");
     await page.getByTestId("pt-world-station").click();
     await page.getByTestId("pt-place-station-vending").click();
-    await dismiss(page, "ice");
+    await expect(host(page)).toHaveAttribute("data-items", /token/);
+    await use(page);
+    await found(page, "ice");
 
     await combine(page, "lint", "ice");
     await expect(page.getByTestId("pocket-tip")).toHaveText("Wrong dust. This dust came out of a pocket.");
     await combine(page, "moon-dust", "ice");
-    await dismiss(page, "comet");
+    await found(page, "comet");
     await combine(page, "feather", "hammer");
-    await dismiss(page, "drop-kit");
+    await found(page, "drop-kit");
     await combine(page, "chart-left", "chart-right");
-    await dismiss(page, "chart");
+    await found(page, "chart");
 
     await hold(page, "drop-kit");
     await page.getByTestId("pt-world-moon").click();
-    await dismiss(page, "proof");
+    await use(page);
+    await found(page, "proof");
 
     await hold(page, "comet");
     await page.getByTestId("pt-world-projects").click();
-    await dismiss(page, "comet-tail");
+    await use(page);
+    await found(page, "comet-tail");
 
     await hold(page, "watch");
     await page.getByTestId("pt-world-vault").click();
     await page.getByTestId("pt-place-vault-version-door").click();
-    await dismiss(page, "running-watch");
+    await use(page);
+    await found(page, "running-watch");
 
     await combine(page, "comet-tail", "proof");
-    await dismiss(page, "bent-light");
+    await found(page, "bent-light");
     await combine(page, "bent-light", "running-watch");
-    await dismiss(page, "spacetime");
+    await found(page, "spacetime");
 
+    await page.keyboard.press("Escape");
     await page.getByTestId("pt-find-feather").click();
     await expect(page.getByTestId("pocket-bubble")).toHaveText("Lab Feather, again.");
     await combine(page, "lint", "feather");
-    await dismiss(page, "duster");
+    await found(page, "duster");
     await hold(page, "duster");
     await page.getByTestId("pt-world-projects").click();
-    await dismiss(page, "polished-sky");
+    await use(page);
+    await found(page, "polished-sky");
 
     await hold(page, "spacetime");
+    await use(page);
     await expect(page.getByTestId("pocket-bubble")).toContainText("Whatever is missing");
     await page.getByTestId("pt-place-projects-missing-star").click();
+    await use(page);
     const universe = page.getByTestId("pocket-universe");
     await expect(universe).toHaveAttribute("data-ready", "1", { timeout: 15_000 });
     await expect(universe).toHaveAttribute("data-bodies", "20");
@@ -193,7 +213,7 @@ test.describe("the pocket", () => {
     await expect(universe).toHaveAttribute("data-level", "1", { timeout: 10_000 });
     await page.keyboard.press("Escape");
     await expect(universe).toHaveCount(0);
-    await dismiss(page, "all-the-way-down");
+    await found(page, "all-the-way-down");
     await expect(host(page)).toHaveAttribute("data-count", "21");
 
     await open(page);
@@ -205,7 +225,7 @@ test.describe("the pocket", () => {
   test("remembers the pocket across reloads and shrugs off a broken store", async ({ page }) => {
     await fresh(page, "/pocket-test");
     await page.getByTestId("pt-find-watch").click();
-    await dismiss(page, "watch");
+    await found(page, "watch");
     await page.reload();
     await expect(host(page)).toHaveAttribute("data-items", "watch");
     await page.evaluate(() => localStorage.setItem("pocket", "{not json"));
@@ -237,18 +257,38 @@ test.describe("the pocket", () => {
     await expect(page.locator("[data-testid=pocket]")).toHaveCount(0);
   });
 
+  test("in a world the held item goes in your hand, and the pouch borrows control and gives it back", async ({ page }) => {
+    await page.goto("/pocket-test");
+    await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["token"], found: ["token"], held: null })));
+    await page.goto("/lab");
+    await expect(host(page)).toHaveAttribute("data-hands", "1");
+    await page.keyboard.press("i");
+    await expect(page.getByTestId("pocket-panel")).toBeVisible();
+    expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+    await page.getByTestId("pocket-item-token").click();
+    await expect(host(page)).toHaveAttribute("data-held", "token");
+    await page.keyboard.press("i");
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+    await expect(page.getByTestId("pocket-held")).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "")).not.toBe("pocket");
+    await page.getByTestId("lab-home").click();
+    await expect(host(page)).toHaveAttribute("data-hands", "0");
+    await page.keyboard.press("i");
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+  });
+
   test("fits a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await fresh(page, "/pocket-test");
     await page.getByTestId("pt-find-token").click();
-    await dismiss(page, "token");
+    await found(page, "token");
     await open(page);
     const panel = (await page.getByTestId("pocket-panel").boundingBox())!;
     expect(panel.x).toBeGreaterThanOrEqual(0);
     expect(panel.x + panel.width).toBeLessThanOrEqual(390);
     expect(panel.y).toBeGreaterThanOrEqual(0);
     await page.getByTestId("pocket-item-token").click();
-    await page.getByTestId("pocket-hold").click();
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("pocket-held")).toBeVisible();
     await page.getByTestId("pocket-held").click();
     await expect(host(page)).toHaveAttribute("data-held", "");

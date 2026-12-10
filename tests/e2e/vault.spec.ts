@@ -269,8 +269,6 @@ test.describe("vault", () => {
       p.give("lint");
       p.hold("lint");
     });
-    await page.getByRole("button", { name: "Pocket it" }).click();
-    await expect(page.getByTestId("pocket-reveal")).toHaveCount(0);
     await hooks(page, (v) => v.grip("lever", 1.2));
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /express-capsule/, { timeout: 10_000 });
   });
