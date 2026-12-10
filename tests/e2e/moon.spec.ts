@@ -19,6 +19,7 @@ async function play(page: Page) {
   await page.keyboard.press("KeyA");
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
   await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => window.__look!.locked)).toBe(true);
 }
 
 async function standAt(page: Page, spot: Spot) {
@@ -134,16 +135,25 @@ test.describe("the moon", () => {
     expect(await num(page, "kicks")).toBe(0);
   });
 
-  test("Esc frees the mouse, the cursor aims again, and the view holds still", async ({ page }) => {
+  test("Esc frees the mouse, the cursor aims again, moving it still turns, and the view holds still once it stops", async ({ page }) => {
     await play(page);
     await freeMouse(page);
+    const before = await stat(page, "look");
     await page.mouse.move(700, 450);
-    await page.mouse.move(720, 450);
+    await page.mouse.move(760, 450);
     await expect(world(page)).toHaveAttribute("data-aim", "cursor");
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "0");
-    const a = await stat(page, "look");
+    let last = before;
+    await expect
+      .poll(async () => {
+        const now = await stat(page, "look");
+        const settled = now === last && now !== before;
+        last = now;
+        return settled;
+      }, { intervals: [150] })
+      .toBe(true);
     await page.waitForTimeout(600);
-    expect(await stat(page, "look")).toBe(a);
+    expect(await stat(page, "look")).toBe(last);
   });
 
   test("after clicking Sound, Space still jumps and M toggles the sound", async ({ page }) => {
@@ -233,6 +243,7 @@ test.describe("the moon", () => {
     await play(page);
     await page.keyboard.press("Shift+Slash");
     await expect(page.getByTestId("moon-help")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__look!.locked)).toBe(false);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("moon-help")).toHaveCount(0);
     await page.getByTestId("moon-help-toggle").click();
