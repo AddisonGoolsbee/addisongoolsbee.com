@@ -19,6 +19,8 @@ export interface Bounds {
   max: V3;
 }
 
+export const STILL = 0.4;
+
 const len = (v: V3) => Math.hypot(v[0], v[1], v[2]);
 
 export const createLodger = (pos: V3): LodgerState => ({ pos: [...pos], vel: [0, 0, 0], mood: "drift", wander: [...pos], wanderT: 0, eatT: 0, seed: 1 });
@@ -33,7 +35,7 @@ export interface LodgerSense {
 export function moodFor(s: LodgerState, sense: LodgerSense): Mood {
   if (s.mood === "eating") return s.eatT > 0 ? "eating" : "content";
   const d = len([sense.player[0] - s.pos[0], sense.player[1] - s.pos[1], sense.player[2] - s.pos[2]]);
-  if (sense.food && d < 9) return "hungry";
+  if (sense.food && sense.dark && sense.playerSpeed < STILL && d < 9) return "hungry";
   if (sense.playerSpeed > 1.6 && d < 3.5) return "shy";
   if (sense.dark && d < 10) return "curious";
   return s.mood === "content" ? "content" : "drift";

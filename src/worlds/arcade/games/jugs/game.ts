@@ -5,21 +5,23 @@ import { Effects } from "./effects";
 import { JUG, JUG_COM, PLINTH, rotate, UNITS_PER_CM } from "./geometry";
 import { Held } from "./held";
 import { Hud } from "./hud";
-import { bindInput } from "./input";
+import { bindInput, TURN } from "./input";
 import { beatsMasterpiece, clearDraft, readDraft, readMasterpiece, writeDraft, writeMasterpiece, type Draft, type KeptJug, type Masterpiece } from "./keep";
 import { FILL, FLOOR_Y, World, type Jug } from "./physics";
 import { CEILING_CM, placard } from "./placard";
 import { dealJugs, forecastFor, gustProfile, windForce, type Forecast, type Upcoming } from "./queue";
 import { artworkFrame, Scene, type Artwork, type Camera, type JugLook } from "./render";
 import { seeded } from "./rng";
-import { isSettled, POINTS, scorePiece, type Sample } from "./score";
+import { isSettled, scorePiece, type Sample } from "./score";
 import { localWater } from "./slosh";
-import { analyze, overhangOf, type Features } from "./structure";
+import { analyze, overhangOf, standingSet, type Features } from "./structure";
 
 type Phase = "aim" | "settle" | "gust" | "judge" | "result";
 
 const STEP = 1 / 60;
 const GUST_SECONDS = 3;
+const AIM_TOP = -330;
+const FRAME_STEP = 200;
 const BANNERS: Partial<Record<Phase, string>> = {
   settle: "Settle check",
   gust: "Here comes the wind",
@@ -35,7 +37,7 @@ const mount: ArcadeMount = (root, host) => {
   canvas.className = "absolute inset-0 w-full h-full touch-none";
   canvas.dataset.testid = "jugs-canvas";
   canvas.setAttribute("aria-label", "Gallery plinth. Drop water jugs to build a sculpture.");
-  const hud = new Hud(host.touch);
+  const hud = new Hud();
   const vignette = document.createElement("div");
   vignette.className = "absolute inset-0 pointer-events-none";
   vignette.style.background = "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(5,7,15,0.4))";
@@ -66,6 +68,10 @@ const mount: ArcadeMount = (root, host) => {
   let nextIn = 0;
   let placed = 0;
   let features: Features = analyze([], [], PLINTH);
+  let upright = new Set<number>();
+  let frameTop = AIM_TOP;
+  let pointer: number | undefined;
+  let cardLeft = 0;
   let shown = 0;
   let before = 0;
   let samples: Sample[][] = [];
@@ -81,10 +87,8 @@ const mount: ArcadeMount = (root, host) => {
   let firstDrop = true;
   let stepCount = 0;
   let intro = 2.6;
-  let tipped = false;
   let pierced = false;
   let snapped = false;
-  let taughtOverhang = false;
   let viewing = false;
   let masterpiece = readMasterpiece(localStorage);
   let artwork = masterpiece && artworkOf(masterpiece);
@@ -99,7 +103,7 @@ const mount: ArcadeMount = (root, host) => {
     hud.say(BANNERS[next] ?? null);
     hud.showPlay(next !== "result");
     if (next === "judge") {
-      const to = wide ? -185 : 165;
+      const to = wide ? -160 : 165;
       const edge = w / 2 / camera.scale + 90;
       critic.arrive(reduced ? to : to < 0 ? camera.x - edge : camera.x + edge, to);
     }
@@ -109,10 +113,18 @@ const mount: ArcadeMount = (root, host) => {
   const controls = () => {
     hud.exhibit.disabled = phase !== "aim" || placed === 0;
     hud.rotate.disabled = phase !== "aim";
+    hud.restart.disabled = phase !== "aim" || placed === 0;
   };
 
-  const holdY = () => Math.min(-110, topOfAll() - 82);
-  const topOfAll = () => world.jugs.reduce((top, j) => Math.min(top, j.body.bounds.min.y), PLINTH.top);
+  const holdY = () => {
+    const touching = new Set(world.contacts().flatMap((c) => [c.a, c.b]));
+    return Math.min(-110, topOf(world.jugs.filter((j) => touching.has(j.id) && j.body.speed < RESTING_SPEED)) - 82);
+  };
+  const topOfAll = () => topOf(world.jugs);
+
+  const reframe = () => {
+    while (holdY() - 200 < frameTop) frameTop -= FRAME_STEP;
+  };
 
   const spawnHeld = () => {
     const item = queue[0];
@@ -120,20 +132,21 @@ const mount: ArcadeMount = (root, host) => {
       held = undefined;
       return;
     }
+    reframe();
     held = new Held(item, aimX, holdY() - 320, rotTarget, reduced ? 1 : 0.42);
   };
 
-  const newPiece = (draft?: Draft) => {
+  const newPiece = (draft?: Draft, again = true) => {
     world.clear();
     effects.clear();
     const rand = seeded(Date.now() ^ (piece * 7919));
-    piece = draft ? draft.piece : piece + 1;
+    piece = draft ? draft.piece : again ? piece + 1 : piece;
+    frameTop = AIM_TOP;
     queue = draft ? draft.queue : dealJugs(rand);
     forecast = draft ? draft.forecast : forecastFor(rand);
     placed = draft ? draft.placed : 0;
     if (placed > 0) {
       firstDrop = false;
-      hud.showHint(false);
     }
     for (const k of draft?.jugs ?? []) {
       const jug = world.add(k.kind, k.gilded, { x: k.x, y: k.y }, k.angle, { x: 0, y: 0 }, 0);
@@ -142,10 +155,12 @@ const mount: ArcadeMount = (root, host) => {
     }
     aimX = 0;
     rotTarget = 0;
+    wrap.dataset.turns = "0";
     slowmoUsed = false;
     slowmo = 0;
     pierced = false;
     features = analyze([], [], PLINTH);
+    upright = new Set();
     hud.hideCard();
     critic.leave();
     hud.setPiece(piece, forecast);
@@ -188,8 +203,15 @@ const mount: ArcadeMount = (root, host) => {
     hud.showPlay(true);
   };
 
+  const framed = () => {
+    const target = cameraTarget();
+    return Math.abs(camera.scale - target.scale) < target.scale * 0.01 && Math.abs(camera.y - target.y) < 3;
+  };
+
+  const canDrop = () => phase === "aim" && !viewing && !!held && held.ready <= 0 && framed();
+
   const drop = () => {
-    if (phase !== "aim" || viewing || !held || held.ready > 0) return;
+    if (!canDrop() || !held) return;
     const h0 = held;
     const jug = world.add(
       h0.item.kind,
@@ -209,7 +231,6 @@ const mount: ArcadeMount = (root, host) => {
     hud.setQueue(queue, false);
     if (firstDrop) {
       firstDrop = false;
-      hud.showHint(false);
     }
   };
 
@@ -224,7 +245,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const finish = () => {
     const after = features.standing;
-    const scored = scorePiece(features, before, after);
+    const scored = scorePiece(features, before, after, placed);
     const card = placard({ features, placed, before: Math.max(shown, before), after }, seeded(scored.total + piece * 31), piece);
     const best = host.best();
     const year = new Date().getFullYear();
@@ -260,11 +281,25 @@ const mount: ArcadeMount = (root, host) => {
       animate: !reduced,
       actions: [hud.again, hud.leave],
     });
+    cardLeft = hud.cardLeft();
     sound.chime();
   };
 
-  const turn = (by: number) => {
-    if (phase === "aim") rotTarget += by;
+  const turn = (dir: number) => {
+    if (phase !== "aim") return;
+    rotTarget += dir * TURN;
+    wrap.dataset.turns = String(Math.round(rotTarget / TURN));
+  };
+
+  const restart = () => {
+    if (phase !== "aim" || viewing || placed === 0) return;
+    clearDraft(sessionStorage);
+    newPiece(undefined, false);
+  };
+
+  const toggleMute = () => {
+    sound.setMuted(!sound.muted);
+    hud.setMuted(sound.muted);
   };
 
   const announce = (text: string, seconds: number) => {
@@ -273,10 +308,6 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   world.onImpact = ({ jug, other, speed, at }) => {
-    if (other === "floor" && !tipped && phase === "aim") {
-      tipped = true;
-      announce("Tip: turn a jug on its side to stack it", 3.4);
-    }
     if (speed < 1.5) return;
     sound.thunk(speed, jug.fill, typeof other !== "number");
     jug.slosh.rate += (Math.random() - 0.5) * speed * 0.6;
@@ -320,16 +351,19 @@ const mount: ArcadeMount = (root, host) => {
   const cameraTarget = () => {
     const span = wide ? 480 : 420;
     const bottom = FLOOR_Y + 70;
-    const top = Math.min(-330, held ? held.y - 200 : topOfAll() - 160);
     if (phase === "result" && wide) {
-      const scale = Math.min((w * 0.55) / span, h / (bottom - top), 3);
-      return { scale, x: (w * 0.2) / scale, y: bottom - h / 2 / scale };
+      const top = Math.min(AIM_TOP, topOfAll() - 160);
+      const room = cardLeft - 2 * MARGIN;
+      const scale = Math.min(room / (GALLERY.right - GALLERY.left), h / (bottom - top), 3);
+      const inset = MARGIN + (room - (GALLERY.right - GALLERY.left) * scale) / 2;
+      return { scale, x: GALLERY.left + (w / 2 - inset) / scale, y: bottom - h / 2 / scale };
     }
     if (phase === "result") {
+      const top = Math.min(AIM_TOP, topOfAll() - 160);
       const scale = Math.min(w / span, (h * 0.42) / (FLOOR_Y + 20 - top), 3);
       return { scale, x: 0, y: FLOOR_Y + 20 - (h * 0.42) / scale + h / 2 / scale };
     }
-    const scale = Math.min(w / span, h / (bottom - top), 3);
+    const scale = Math.min(w / span, h / (bottom - frameTop), 3);
     return { scale, x: 0, y: bottom - h / 2 / scale };
   };
 
@@ -361,9 +395,12 @@ const mount: ArcadeMount = (root, host) => {
     }
     const dir = (keys.has("ArrowRight") || keys.has("d") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("a") ? 1 : 0);
     const reach = w / 2 / camera.scale - 40;
+    if (dir) pointer = undefined;
+    if (pointer !== undefined) aimX = scene.toWorld(camera, pointer, 0).x;
     if (dir) aimX += dir * 320 * dt;
     aimX = Math.max(-reach, Math.min(reach, aimX));
     if (phase === "aim") {
+      reframe();
       if (!held && queue.length) {
         nextIn -= dt;
         if (nextIn <= 0) {
@@ -390,14 +427,11 @@ const mount: ArcadeMount = (root, host) => {
     }
     if (stepCount % 6 === 0) {
       features = analyze(world.poses(), world.contacts(), PLINTH);
+      upright = standingSet(world.poses(), world.contacts(), PLINTH);
       hud.setHeight(features.heightCm);
       const overhang = features.overhangs.reduce((a, o) => a + o.cm, 0);
       hud.setOverhang(overhang);
       wrap.dataset.overhang = String(overhang);
-      if (!taughtOverhang && overhang > 0 && phase === "aim") {
-        taughtOverhang = true;
-        announce(`Overhang pays ${POINTS.perCantileverCm} a cm past the edge`, 3.4);
-      }
       if (!pierced && features.heightCm >= CEILING_CM) {
         pierced = true;
         announce("Through the ceiling!", 2.4);
@@ -438,7 +472,7 @@ const mount: ArcadeMount = (root, host) => {
     shake *= Math.exp(-dt * 9);
     camera.shakeX = (Math.random() - 0.5) * shake;
     camera.shakeY = (Math.random() - 0.5) * shake;
-    wrap.dataset.ready = held && held.ready <= 0 && phase === "aim" && !viewing ? "1" : "0";
+    wrap.dataset.ready = canDrop() ? "1" : "0";
     const aim = held ? String(Math.round(held.x)) : "";
     if (wrap.dataset.aim !== aim) wrap.dataset.aim = aim;
     if (stepCount % 60 === 0) keepDraft();
@@ -475,7 +509,8 @@ const mount: ArcadeMount = (root, host) => {
     placeArtwork(art);
     scene.draw({
       camera,
-      jugs: world.jugs.map(look),
+      jugs: world.jugs.filter((j) => upright.has(j.id)).map(look),
+      rubble: world.jugs.filter((j) => !upright.has(j.id)).map(look),
       held: heldLook,
       guide,
       overhangs: features.overhangs,
@@ -536,6 +571,7 @@ const mount: ArcadeMount = (root, host) => {
     wide = w >= 720;
     scene.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
     hud.layout(wide);
+    cardLeft = hud.cardLeft();
     if (!snapped) Object.assign(camera, cameraTarget());
     snapped = true;
     render();
@@ -544,10 +580,15 @@ const mount: ArcadeMount = (root, host) => {
   observer.observe(root);
 
   bindInput(canvas, hud, keys, signal, {
-    aim: (sx, sy) => (aimX = scene.toWorld(camera, sx, sy).x),
+    aim: (sx, sy) => {
+      pointer = sx;
+      aimX = scene.toWorld(camera, sx, sy).x;
+    },
     drop,
     turn,
     exhibit,
+    restart,
+    mute: toggleMute,
     again: () => newPiece(),
     press: () => {
       if (!viewing) return false;
@@ -557,6 +598,7 @@ const mount: ArcadeMount = (root, host) => {
     leave: () => host.exit(),
     unlock: () => sound.unlock(),
     judged: () => phase === "result",
+    viewing: () => viewing,
     visible: (shown) => {
       if (shown) {
         sound.resume();
@@ -574,7 +616,6 @@ const mount: ArcadeMount = (root, host) => {
 
   const draft = readDraft(sessionStorage);
   newPiece(draft);
-  hud.say(draft ? "Welcome back. Your piece waited for you." : "Build it tall. It has to survive the wind.");
   resize();
   start();
 
@@ -625,6 +666,12 @@ const artworkOf = (m: Masterpiece): Omit<Artwork, "wide"> => ({
   score: m.score,
   jugs: looksOf(m.jugs),
 });
+
+const MARGIN = 24;
+const RESTING_SPEED = 1.5;
+const GALLERY = { left: -430, right: artworkFrame(true).x + artworkFrame(true).w / 2 + 16 };
+
+const topOf = (jugs: Jug[]) => jugs.reduce((top, j) => Math.min(top, j.body.bounds.min.y), PLINTH.top);
 
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 

@@ -52,51 +52,62 @@ export function overhangOf(x: number, y: number, plinth: Bounds): Overhang | und
   return cm > MIN_OVERHANG_CM ? { x, y, edge, cm } : undefined;
 }
 
-export function standingSet(poses: Pose[], contacts: Contact[]): Set<number> {
-  const height = new Map(poses.map((p) => [p.id, p.y]));
-  const grounded = new Set<number>();
-  const links = new Map<NodeId, NodeId[]>();
-  for (const c of contacts) {
-    if (c.a === "floor" && typeof c.b === "number") grounded.add(c.b);
-    if (c.b === "floor" && typeof c.a === "number") grounded.add(c.a);
-    links.set(c.a, [...(links.get(c.a) ?? []), c.b]);
-    links.set(c.b, [...(links.get(c.b) ?? []), c.a]);
-  }
-  const supports = new Map<number, NodeId[]>();
+const PLINTH_TOP_SLACK = 6;
+
+interface Support {
+  node: NodeId;
+  y: number;
+}
+
+const carries = (pose: Pose, y: number) => y > pose.y + Math.max(4, (pose.y - pose.top) / 2);
+
+function supportsByJug(poses: Pose[], contacts: Contact[]) {
+  const byId = new Map(poses.map((p) => [p.id, p]));
+  const supports = new Map<number, Support[]>(poses.map((p) => [p.id, []]));
+  const floored = new Set<number>();
   for (const c of contacts) {
     for (const [top, base] of [
       [c.a, c.b],
       [c.b, c.a],
     ]) {
-      const y = typeof top === "number" ? height.get(top) : undefined;
-      if (y !== undefined && typeof top === "number" && c.y > y + 4) supports.set(top, [...(supports.get(top) ?? []), base]);
+      const pose = typeof top === "number" ? byId.get(top) : undefined;
+      if (!pose) continue;
+      if (base === "floor") floored.add(pose.id);
+      if (carries(pose, c.y)) supports.get(pose.id)!.push({ node: base, y: c.y });
     }
   }
+  return { supports, floored };
+}
+
+export function standingSet(poses: Pose[], contacts: Contact[], plinth: Bounds): Set<number> {
+  const { supports, floored } = supportsByJug(poses, contacts);
+  const onTop = (s: Support) => s.node === "plinth" && s.y <= plinth.top + PLINTH_TOP_SLACK;
+  const candidates = new Set(poses.filter((p) => p.y < plinth.top && !floored.has(p.id) && supports.get(p.id)!.length).map((p) => p.id));
+  for (let shrank = true; shrank; ) {
+    shrank = false;
+    for (const id of candidates) {
+      if (supports.get(id)!.every((s) => onTop(s) || (typeof s.node === "number" && candidates.has(s.node)))) continue;
+      candidates.delete(id);
+      shrank = true;
+    }
+  }
+  const standing = new Set<number>();
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [id, under] of supports) {
-      if (grounded.has(id) || !under.every((s) => s === "floor" || (typeof s === "number" && grounded.has(s)))) continue;
-      grounded.add(id);
+    for (const id of candidates) {
+      if (standing.has(id) || !supports.get(id)!.some((s) => onTop(s) || (typeof s.node === "number" && standing.has(s.node)))) continue;
+      standing.add(id);
       grew = true;
     }
   }
-  const seen = new Set<number>();
-  const queue: NodeId[] = ["plinth"];
-  while (queue.length) {
-    for (const next of links.get(queue.shift()!) ?? []) {
-      if (typeof next !== "number" || !height.has(next) || grounded.has(next) || seen.has(next)) continue;
-      seen.add(next);
-      queue.push(next);
-    }
-  }
-  return seen;
+  return standing;
 }
 
 export function supportsOf(pose: Pose, contacts: Contact[]): NodeId[] {
   const out = new Set<NodeId>();
   for (const c of contacts) {
     const other = c.a === pose.id ? c.b : c.b === pose.id ? c.a : undefined;
-    if (other !== undefined && c.y > pose.y + 4) out.add(other);
+    if (other !== undefined && carries(pose, c.y)) out.add(other);
   }
   return [...out];
 }
@@ -112,7 +123,7 @@ export function orientation(angle: number): "upright" | "inverted" | "lying" | "
 }
 
 export function analyze(poses: Pose[], contacts: Contact[], plinth: Bounds): Features {
-  const standing = standingSet(poses, contacts);
+  const standing = standingSet(poses, contacts, plinth);
   const up = poses.filter((p) => standing.has(p.id));
   const byId = new Map(poses.map((p) => [p.id, p]));
   const features: Features = {

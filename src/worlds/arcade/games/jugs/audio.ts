@@ -1,4 +1,7 @@
+const LEVEL = 0.2;
+
 export class Sound {
+  muted = false;
   private ctx?: AudioContext;
   private master?: GainNode;
   private noise?: AudioBuffer;
@@ -13,12 +16,17 @@ export class Sound {
     const ctx = new AudioContext();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.2;
+    this.master.gain.value = this.muted ? 0 : LEVEL;
     this.master.connect(ctx.destination);
     const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.noise = buffer;
+  }
+
+  setMuted(muted: boolean) {
+    this.muted = muted;
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : LEVEL, this.ctx.currentTime, 0.05);
   }
 
   suspend() {
