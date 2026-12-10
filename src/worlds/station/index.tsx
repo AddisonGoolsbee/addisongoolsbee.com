@@ -1,6 +1,7 @@
 import { A, useNavigate } from "@solidjs/router";
 import { createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
+import { LOOK_HINT, TOUCH_HINT } from "../../engine/look";
 import { loadMuted, StationSound, storeMuted } from "./sound";
 import { createStation, type HudState, type Station } from "./world";
 
@@ -177,19 +178,13 @@ const StationWorld: Component = () => {
       <Show when={playing() && !hinted() && !hud.held}>
         <div class="absolute bottom-5 inset-x-0 flex justify-center pointer-events-none px-4">
           <p data-testid="station-hint" class="text-center text-xs sm:text-sm text-starlight/75 bg-night/60 rounded-full px-4 py-1.5">
-            {touch()
-              ? "Left thumb moves, drag on the right to look, tap things to use them"
-              : hud.zeroG
-                ? "Zero g: WASD drifts where you look, Space and C go up and down"
-                : "Move the mouse to look, WASD to move, Space to jump, Esc frees the mouse"}
+            {hud.zeroG ? "Zero g: you fly where you look, Space rises, C sinks" : touch() ? TOUCH_HINT : LOOK_HINT}
           </p>
         </div>
       </Show>
 
       <Show when={touch() && playing()}>
-        <div class="absolute left-8 bottom-14 w-28 h-28 rounded-full ring-2 ring-starlight/20 pointer-events-none" />
-        <div class="absolute left-1/2 top-1/2 w-2 h-2 -ml-1 -mt-1 rounded-full bg-starlight/70 pointer-events-none" />
-        <div class="absolute right-5 bottom-10 flex flex-col items-end gap-3" on:pointerdown={stop}>
+        <div class="absolute right-5 bottom-40 flex flex-col items-end gap-3" on:pointerdown={stop}>
           <Show when={hud.held}>
             <div class="flex gap-2">
               <button type="button" class="press pointer-events-auto rounded-full bg-night/80 text-starlight px-4 py-3 font-semibold ring-1 ring-starlight/30" on:pointerdown={() => station?.drop()}>
