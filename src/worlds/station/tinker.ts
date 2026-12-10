@@ -91,7 +91,6 @@ export function createTinker(scene: THREE.Scene, awake: boolean, hooks: TinkerHo
     id: "tinker",
     label: () => "Robot",
     meshes: [body],
-    reach: 2.4,
   };
 
   return {

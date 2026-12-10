@@ -284,7 +284,6 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
       id: "vending",
       label: () => "Vending machine",
       meshes: [vending.group],
-      reach: 2.2,
     },
   ];
 

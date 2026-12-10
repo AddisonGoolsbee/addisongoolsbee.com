@@ -91,6 +91,10 @@ export class StationSound {
     return this.ctx !== null;
   }
 
+  pause(on: boolean) {
+    this.audio.hold("pause", on);
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
     this.audio.hold("mute", m);

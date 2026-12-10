@@ -126,11 +126,6 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
         end: () => (pulling = false),
       },
     },
-    {
-      id: "pod-hatch",
-      label: () => "Sign",
-      meshes: [podSign],
-    },
   ];
 
   return {

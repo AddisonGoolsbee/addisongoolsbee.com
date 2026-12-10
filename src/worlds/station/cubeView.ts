@@ -107,7 +107,7 @@ export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHo
   const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.9, 8), new THREE.MeshLambertMaterial({ color: "#5d6680", flatShading: true }));
   stand.position.y = 0.45;
   cradle.add(stand);
-  const cup = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 12), glowMaterial("#ffcf3f"));
+  const cup = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 12), glowMaterial("#fff1c9"));
   cup.rotation.x = Math.PI / 2;
   cup.position.y = 0.92;
   cradle.add(cup);
@@ -121,19 +121,10 @@ export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHo
   const moonSize = { value: 0, vel: 0 };
 
   const targets: Target[] = [
-    ...plates.map(
-      (p): Target => ({
-        id: `plate-${p.face}`,
-        label: () => "Plate",
-        meshes: [p.mesh],
-        reach: 9,
-      }),
-    ),
     {
       id: "cube-hatch",
       label: () => "Hatch",
       meshes: [hatch, hatchHandle],
-      reach: 2.6,
       grip: {
         motion: { kind: "turn", axis: hinge.axis, center: hinge.center },
         start: () => {
