@@ -540,7 +540,7 @@ export function createRoom(o: RoomOptions) {
         if (station.kind === "game" && station.game.meta.id === id) cab.setShowcase(showcase);
       }
     },
-    setScore(id: string, best: number) {
+    setScore(id: string, best: number | null) {
       scores[id] = best;
       paintScores();
     },

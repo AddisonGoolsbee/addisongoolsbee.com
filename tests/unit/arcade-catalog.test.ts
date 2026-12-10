@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { catalog } from "../../src/worlds/arcade/catalog";
-import { bestKey, formatRecord, readBest, recordBest, storedBest } from "../../src/worlds/arcade/scores";
+import { bestKey, clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "../../src/worlds/arcade/scores";
 import { flickStation, gameStation, homeStation, layout, nearestStation, rubberBand, stationAngle, SPACING } from "../../src/worlds/arcade/room/stations";
 import { settled, stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
@@ -69,6 +69,23 @@ describe("best scores", () => {
     expect(formatRecord(1631, "points")).toBe("1,631 points");
     expect(formatRecord(61, "g")).toBe("61 g");
     expect(formatRecord(7, undefined)).toBe("7");
+  });
+
+  it("stamps the date of a new best and formats it", () => {
+    const when = Date.parse("2026-03-04T12:00:00Z");
+    expect(recordBest(localStorage, "juggle", 40, when)).toBe(true);
+    expect(storedBestDate(localStorage, "juggle")!.getTime()).toBe(when);
+    expect(recordBest(localStorage, "juggle", 20, when + 1000)).toBe(false);
+    expect(storedBestDate(localStorage, "juggle")!.getTime()).toBe(when);
+    expect(formatDate(new Date(when))).toMatch(/2026/);
+  });
+
+  it("clears every best and its date", () => {
+    recordBest(localStorage, "juggle", 40);
+    recordBest(localStorage, "jugs", 10);
+    clearBests(localStorage, ["juggle", "jugs"]);
+    expect(storedBest(localStorage, "juggle")).toBeNull();
+    expect(storedBestDate(localStorage, "jugs")).toBeNull();
   });
 });
 

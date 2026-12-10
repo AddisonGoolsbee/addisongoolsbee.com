@@ -65,15 +65,18 @@ test.describe("arcade room", () => {
     await expect(page.getByTestId("arcade-home")).toHaveAttribute("href", "/");
   });
 
-  test("browses from the door home to the score board with the arrow keys", async ({ page }) => {
+  test("browses the arc with the arrow keys and wraps around both ends", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    for (let i = 0; i <= gameIds.length; i++) await page.keyboard.press("ArrowLeft");
+    await page.getByTestId("arcade-stop-door").click();
     await expect(arcade(page)).toHaveAttribute("data-focus", "door");
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-    for (let i = 0; i <= gameIds.length + 1; i++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
     await expect(arcade(page)).toHaveAttribute("data-focus", "board");
     await expect(page.getByRole("heading", { name: "High scores" })).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(arcade(page)).toHaveAttribute("data-focus", "door");
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   });
 
   test("a stop chip selects first, and pressing the selected one dollies into the game", async ({ page }) => {
@@ -143,9 +146,28 @@ test.describe("arcade room", () => {
     await expect(juggle(page)).toHaveAttribute("data-score", "0");
     await expect(juggle(page)).toHaveAttribute("data-miss", /^Left hand grabbed \d\.\d\d s early$/);
     await expect(juggle(page).getByText(/Left hand grabbed/)).toBeVisible();
-    await expect(juggle(page).getByText("0 catches · 1 ball · best combo 0")).toBeVisible();
+    await expect(juggle(page).getByText("0 catches · 1 ball · 0 perfect · best run 0")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("arcade:juggle:best"))).toBe("0");
     await expect(page.getByTestId("arcade-controls")).toContainText("Esc to leave");
+  });
+
+  test("pauses with Escape, keeps the run, and toggles mute", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await page.keyboard.press("ArrowRight");
+    await expect(juggle(page)).toHaveAttribute("data-state", "playing");
+    await page.keyboard.press("Escape");
+    await expect(juggle(page)).toHaveAttribute("data-paused", "true");
+    await expect(arcade(page)).toHaveAttribute("data-game", "juggle");
+    await page.getByTestId("juggle-resume").click();
+    await expect(juggle(page)).toHaveAttribute("data-paused", "false");
+    await expect(juggle(page)).toHaveAttribute("data-state", "playing");
+    await page.getByTestId("juggle-mute").click();
+    expect(await page.evaluate(() => localStorage.getItem("arcade:juggle:muted"))).toBe("1");
+    await page.keyboard.press("Escape");
+    await expect(juggle(page)).toHaveAttribute("data-paused", "true");
+    await page.keyboard.press("Escape");
+    await expect(arcade(page)).toHaveAttribute("data-game", "");
   });
 
   test("the high score board is a labeled stop with a readable table", async ({ page }) => {
@@ -154,10 +176,11 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await page.getByRole("button", { name: "High scores" }).click();
     await expect(arcade(page)).toHaveAttribute("data-focus", "board");
-    const table = page.getByRole("table", { name: "Your best run on every cabinet" });
-    await expect(table.getByRole("columnheader")).toHaveText(["Game", "Record", "Unit"]);
+    const table = page.getByRole("table", { name: /Your best run on every cabinet/ });
+    await expect(table.getByRole("columnheader")).toHaveText(["Game", "Best", "Set"]);
     await expect(table.getByRole("rowheader")).toHaveCount(gameIds.length);
-    await expect(table.getByRole("row", { name: /Juggle/ })).toContainText("0points");
+    await expect(table.getByRole("row", { name: /Juggle/ })).toContainText("0 points");
+    await expect(page.getByTestId("arcade-reset")).toBeVisible();
     for (const id of gameIds.filter((g) => g !== "juggle"))
       await expect(table.getByRole("row", { name: new RegExp(id, "i") })).toContainText("Not played");
   });
@@ -166,7 +189,7 @@ test.describe("arcade room", () => {
     await page.addInitScript(() => localStorage.setItem("arcade:juggle:best", "5"));
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    for (let i = 0; i <= gameIds.length; i++) await page.keyboard.press("ArrowRight");
+    await page.getByTestId("arcade-stop-board").click();
     await expect(arcade(page)).toHaveAttribute("data-focus", "board");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\btoken\b/);
@@ -277,7 +300,7 @@ test.describe("arcade room", () => {
   test("the door at the end of the arc walks home, and Back returns to the door", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    for (let i = 0; i <= gameIds.length; i++) await page.keyboard.press("ArrowLeft");
+    await page.getByTestId("arcade-stop-door").click();
     await expect(arcade(page)).toHaveAttribute("data-focus", "door");
     await page.getByTestId("arcade-play").click();
     await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
