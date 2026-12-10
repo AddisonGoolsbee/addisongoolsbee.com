@@ -1,3 +1,4 @@
+import { acquireStage, onTick, releaseStage, wakeStage } from "../../engine/physics2d/loop";
 import type { PortraitHandle, PortraitSwap } from "./bus";
 import { loadFacets } from "./load";
 import { createRenderer, type Renderer } from "./renderer";
@@ -58,9 +59,11 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   let token = 0;
   let looseLaunched = false;
   let hasLedge = false;
-  let raf = 0;
-  let last = 0;
   let trackUntil = 0;
+  let active = 0;
+  let staging: Promise<void> | null = null;
+  let unstage = () => {};
+  let gone = false;
   let dirty = true;
   let moving = false;
   let quality = 0;
@@ -162,25 +165,35 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     dirty = true;
   };
 
-  const frame = (now: number) => {
-    raf = 0;
-    if (document.hidden) return;
-    const elapsed = Math.min((now - last) / 1000, 0.25);
-    last = now;
+  const staged = () =>
+    calm
+      ? Promise.resolve()
+      : (staging ??= acquireStage("portrait").then((stage) => {
+          const { field, remove } = stage.particles(sim.capacity, { radius: 4, restitution: 0.25, friction: 0.3 });
+          sim.attach(field);
+          const offStep = stage.onStep((dt) => {
+            active = sim.step(dt);
+          });
+          unstage = () => {
+            offStep();
+            remove();
+            releaseStage("portrait");
+          };
+          if (gone) unstage();
+        }));
+
+  const frame = () => {
+    if (!live) return false;
+    const now = performance.now();
     if (now < trackUntil && measure()) dirty = true;
     launchLoose();
-    let active = 0;
-    if (!calm) {
-      const steps = Math.max(1, Math.ceil(elapsed * 60));
-      for (let k = 0; k < steps; k++) active = sim.step(elapsed / steps);
-    }
     if (active > 0 || dirty) draw();
     if (active > 0) checkQuality(now);
     if (moving !== sim.portraitActive > 0) {
       moving = sim.portraitActive > 0;
       o.onMotion(moving);
     }
-    if (active > 0 || dirty || now < trackUntil) raf = requestAnimationFrame(frame);
+    return active > 0 || dirty || now < trackUntil;
   };
 
   const markMoving = () => {
@@ -191,13 +204,9 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
 
   const wake = (ms: number) => {
     if (!live) return;
-    const now = performance.now();
-    trackUntil = Math.max(trackUntil, now + ms);
+    trackUntil = Math.max(trackUntil, performance.now() + ms);
     dirty = true;
-    if (!raf && !document.hidden) {
-      last = now;
-      raf = requestAnimationFrame(frame);
-    }
+    wakeStage();
   };
 
   const load = (src: string) => (renderer && !renderer.lost ? loadFacets(src, target) : Promise.resolve(null));
@@ -227,7 +236,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     const prep = load(src);
     return {
       finish: async () => {
-        const f = await prep;
+        const [f] = await Promise.all([prep, staged()]);
         if (my !== token) return;
         if (f && renderer && !renderer.lost) {
           facets = f;
@@ -272,9 +281,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     if (sim.puff(e.clientX, e.clientY) > 0) wake(0);
   };
 
-  const onVisibility = () => {
-    if (!document.hidden) wake(0);
-  };
   const onResize = () => wake(300);
   const onLayoutMotion = () => wake(1200);
   const onLayoutSettled = () => wake(100);
@@ -282,7 +288,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   ro.observe(canvas);
 
   window.addEventListener("resize", onResize);
-  document.addEventListener("visibilitychange", onVisibility);
+  const offTick = onTick(frame);
   document.addEventListener("transitionrun", onLayoutMotion);
   document.addEventListener("animationstart", onLayoutMotion);
   document.addEventListener("transitionend", onLayoutSettled);
@@ -305,7 +311,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       live = true;
       expected = pending.src;
       const my = token;
-      const f = await pending.facets;
+      const [f] = await Promise.all([pending.facets, staged()]);
       pending = null;
       if (my !== token || !f || !renderer || renderer.lost) return;
       facets = f;
@@ -341,11 +347,12 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     fling,
     destroy() {
       token++;
-      if (raf) cancelAnimationFrame(raf);
+      gone = true;
+      offTick();
+      unstage();
       ro.disconnect();
       img?.removeEventListener("load", onImageLoad);
       window.removeEventListener("resize", onResize);
-      document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("transitionrun", onLayoutMotion);
       document.removeEventListener("animationstart", onLayoutMotion);
       document.removeEventListener("transitionend", onLayoutSettled);

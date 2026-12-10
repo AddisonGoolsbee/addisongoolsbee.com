@@ -1,5 +1,7 @@
 import type { FacetSet } from "./sampler";
 import { rgb } from "../../palette";
+import { STAGE } from "../../engine/physics2d/layers";
+import type { ParticleField } from "../../engine/physics2d/stage";
 
 export interface Rect {
   x: number;
@@ -64,10 +66,11 @@ export class PortraitSim {
   viewW = 0;
   viewH = 0;
   readonly mode: Uint8Array;
-  readonly x: Float32Array;
-  readonly y: Float32Array;
-  readonly vx: Float32Array;
-  readonly vy: Float32Array;
+  x: Float32Array;
+  y: Float32Array;
+  vx: Float32Array;
+  vy: Float32Array;
+  field: ParticleField | null = null;
   readonly ang: Float32Array;
   readonly va: Float32Array;
   readonly flip: Float32Array;
@@ -127,6 +130,19 @@ export class PortraitSim {
     }
   }
 
+  attach(field: ParticleField) {
+    field.x.set(this.x);
+    field.y.set(this.y);
+    field.vx.set(this.vx);
+    field.vy.set(this.vy);
+    this.x = field.x;
+    this.y = field.y;
+    this.vx = field.vx;
+    this.vy = field.vy;
+    this.field = field;
+    field.gravityScale = this.gravity / STAGE.gravity;
+  }
+
   get looseStart() {
     return this.portraitCap;
   }
@@ -148,6 +164,7 @@ export class PortraitSim {
     this.viewW = w;
     this.viewH = h;
     this.n = Math.min(1.25, Math.max(0.55, h / 900));
+    if (this.field) this.field.gravityScale = this.gravity / STAGE.gravity;
     this.ledges[0] = { y: h, x0: -40, x1: w + 40 };
     const bins = Math.ceil((w + 80) / BIN) + 1;
     if (this.piles[0].length !== bins) this.rebuildPile(0, bins);
@@ -477,6 +494,7 @@ export class PortraitSim {
       this.x[i] = x;
       this.y[i] = y;
       this.kick(i, Math.cos(a) * sp, Math.sin(a) * sp);
+      this.field?.free(i, true);
       this.ang[i] = r() * TAU;
       this.flip[i] = r() * TAU;
       this.lift[i] = 1;
@@ -520,6 +538,7 @@ export class PortraitSim {
 
   private kick(i: number, vx: number, vy: number) {
     const r = this.rand;
+    this.field?.wake(i);
     this.vx[i] = vx;
     this.vy[i] = vy;
     this.va[i] = (r() - 0.5) * 12;
@@ -528,6 +547,7 @@ export class PortraitSim {
 
   private knock(i: number, vx: number, vy: number) {
     if (this.mode[i] === REST) this.unpile(i);
+    this.field?.wake(i);
     if (this.mode[i] === FALL) {
       this.vx[i] += vx;
       this.vy[i] += vy;
@@ -561,25 +581,21 @@ export class PortraitSim {
     this.lift[i] = 0.4;
   }
 
-  private landing(i: number, prevY: number): number {
-    const x = this.x[i];
-    const half = this.size[i] * 0.45;
-    for (let l = 1; l >= 0; l--) {
-      const ledge = this.ledges[l];
-      if (!ledge || x < ledge.x0 || x > ledge.x1) continue;
-      const p = this.piles[l];
-      const b = Math.max(0, Math.min(p.length - 1, Math.floor((x - ledge.x0) / BIN)));
-      const top = ledge.y - p[b] - half;
-      if (prevY <= top + 0.5 && this.y[i] >= top) return l;
-    }
-    return -1;
+  private rest(i: number) {
+    this.mode[i] = REST;
+    this.flip[i] = 0;
+    this.lift[i] = 0.4;
   }
 
   step(dt: number): number {
+    const f = this.field!;
     this.t += dt;
     const t = this.t;
-    const g = this.gravity;
     const n = this.n;
+    const pull = f.pull();
+    const gm = Math.hypot(pull.x, pull.y);
+    const ux = gm ? pull.x / gm : 0;
+    const uy = gm ? pull.y / gm : 0;
     let active = 0;
     let portraitActive = 0;
     const end = this.capacity;
@@ -589,32 +605,38 @@ export class PortraitSim {
         continue;
       }
       let m = this.mode[i];
-      if (m === IDLE || m === HOME || m === REST) continue;
+      if (m === IDLE || m === HOME) {
+        if (f.alive[i]) f.kill(i);
+        continue;
+      }
+      if (m === REST) {
+        if (f.asleep[i]) continue;
+        m = this.mode[i] = FALL;
+        this.va[i] = (this.rand() - 0.5) * 12;
+      }
       active++;
       if (i < this.looseStart) portraitActive++;
       if (m === WAIT) {
-        if (t < this.t0[i]) continue;
+        if (t < this.t0[i]) {
+          if (f.alive[i]) f.kill(i);
+          continue;
+        }
         m = this.mode[i] = i >= this.looseStart ? FALL : FLY;
+        f.free(i, true);
       }
+      if (!f.alive[i]) f.free(i, true);
       if (m === FLY && t >= this.callAt[i]) {
         m = this.mode[i] = RETURN;
         this.t0[i] = t;
         this.ang[i] = wrap(this.ang[i]);
         this.flip[i] = wrap(this.flip[i]);
       }
-      const prevY = this.y[i];
-      let vx = this.vx[i];
-      let vy = this.vy[i] + g * dt;
-      if (vy > 0) {
+      if (!f.asleep[i] && this.vx[i] * ux + this.vy[i] * uy > 0) {
         const k = 1 / (1 + 5.9 * this.air[i] * dt);
-        vx *= k;
-        vy *= k;
-        vx += 140 * n * Math.sin(0.5 * this.flip[i] + this.seed[i]) * dt;
+        const sway = 140 * n * Math.sin(0.5 * this.flip[i] + this.seed[i]) * dt;
+        this.vx[i] = this.vx[i] * k + sway * uy;
+        this.vy[i] = this.vy[i] * k - sway * ux;
       }
-      this.vx[i] = vx;
-      this.vy[i] = vy;
-      this.x[i] += vx * dt;
-      this.y[i] += vy * dt;
       if (m === RETURN) {
         const damp = Math.exp(-4 * dt);
         this.va[i] *= damp;
@@ -623,6 +645,7 @@ export class PortraitSim {
         this.flip[i] += this.vf[i] * dt;
         if (t - this.t0[i] >= this.dur[i]) {
           this.mode[i] = HOME;
+          f.kill(i);
           this.x[i] = this.homeX(i);
           this.y[i] = this.homeY(i);
           this.ang[i] = 0;
@@ -631,28 +654,24 @@ export class PortraitSim {
         }
         continue;
       }
-      this.ang[i] += this.va[i] * dt;
-      this.flip[i] += this.vf[i] * dt;
+      if (!f.asleep[i]) {
+        this.ang[i] += this.va[i] * dt;
+        this.flip[i] += this.vf[i] * dt;
+      }
       this.lift[i] = Math.min(1, this.lift[i] + dt * 3);
       if (m === FADE) {
         if (t >= this.t0[i]) this.scale[i] -= dt * 1.2;
         if (this.scale[i] <= 0) {
           this.scale[i] = 0;
           this.mode[i] = IDLE;
+          f.kill(i);
         }
       } else if (m === FALL && this.fleeting) {
-        if (t >= this.t0[i] || this.y[i] > this.viewH + 40) {
+        if (t >= this.t0[i]) {
           this.mode[i] = FADE;
           this.t0[i] = t;
         }
-      } else if (m === FALL) {
-        const l = this.landing(i, prevY);
-        if (l >= 0) this.settle(i, l);
-        else if (this.y[i] > this.viewH + 200) {
-          this.x[i] = Math.min(this.viewW, Math.max(0, this.x[i]));
-          this.settle(i, 0);
-        }
-      }
+      } else if (m === FALL && f.asleep[i]) this.rest(i);
     }
     if (this.portraitSpan > this.portraitCount) {
       let s = this.portraitSpan;
