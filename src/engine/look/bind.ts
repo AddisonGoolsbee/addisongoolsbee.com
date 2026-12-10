@@ -43,6 +43,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     el.requestPointerLock().catch(() => undefined);
   };
   const onLockChange = () => {
+    if (suspended && document.pointerLockElement === el) return document.exitPointerLock();
     look.locked = document.pointerLockElement === el;
     if (look.locked) look.input = "mouse";
   };

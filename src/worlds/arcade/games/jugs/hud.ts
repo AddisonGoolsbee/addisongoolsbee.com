@@ -5,12 +5,6 @@ import type { Upcoming } from "./queue";
 import type { ScoreLine } from "./score";
 import { water } from "./slosh";
 
-const DESCRIBE: Record<Kind, string> = {
-  full: "Full. Heavy and steady.",
-  half: "Half full. It sloshes.",
-  empty: "Empty. Light and bouncy.",
-};
-
 const pathOf = (poly: Poly) => poly.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("") + "Z";
 const OUTLINE = pathOf(jugOutline());
 const WATER: Record<Kind, string> = {
@@ -77,7 +71,6 @@ export class Hud {
   );
   private readonly piece = el("div", "text-xs uppercase tracking-widest text-muted");
   private readonly queue = el("div", "flex flex-wrap items-end gap-1 mt-1");
-  private readonly about = el("div", "text-sm text-ink/80 mt-1");
   private readonly height = el("div", "text-2xl min-[360px]:text-3xl font-semibold leading-none text-turquoise tabular-nums", "0.00 m");
   private readonly forecast = el("div", "text-xs text-muted mt-1");
   private readonly overhang = el("div", "mt-1");
@@ -86,7 +79,6 @@ export class Hud {
     "div",
     "absolute left-1/2 top-[22%] -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/85 text-starlight px-5 py-2 text-base sm:text-lg shadow-float transition-all duration-500 ease-spring opacity-0 scale-75",
   );
-  private readonly hint = el("div", "text-sm text-ink/70 bg-moonlit/80 rounded-full px-4 py-2 shadow-float");
   private readonly slot = el("div", "absolute flex pointer-events-none");
   private readonly card = el(
     "div",
@@ -105,10 +97,10 @@ export class Hud {
   private lastQueue = "";
   private countUp = 0;
 
-  constructor(touch: boolean) {
+  constructor() {
     const top = el("div", "absolute left-3 right-12 top-3 flex items-start justify-between gap-2");
     const topLeft = el("div", `${chip} min-w-0`);
-    topLeft.append(this.piece, this.queue, this.about);
+    topLeft.append(this.piece, this.queue);
     const topRight = el("div", `${chip} shrink-0 text-right`);
     top.append(topLeft, topRight);
     const tools = el("div", "absolute right-1.5 top-16 flex flex-col gap-2");
@@ -116,13 +108,9 @@ export class Hud {
     this.overhang.append(this.overhangValue, el("span", "text-xs text-muted ml-1", "overhang"));
     topRight.append(this.height, el("div", "text-xs text-muted", "tallest standing"), this.overhang, this.forecast);
     const bottom = el("div", "absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-end gap-3");
-    this.hint.classList.add("w-max", "max-w-full", "min-w-[min(14rem,100%)]", "mr-auto");
-    this.hint.textContent = touch
-      ? "Drag to aim, lift to drop. ↻ turns the jug."
-      : "Click to drop. Scroll, Q/E or right click to turn. Enter exhibits.";
     const actions = el("div", "flex items-center gap-3 ml-auto");
     actions.append(this.rotate, this.exhibit);
-    bottom.append(this.hint, actions);
+    bottom.append(actions);
     this.playing.push(top, tools, bottom);
     for (const e of this.playing) e.classList.add("transition-opacity", "duration-300");
     this.rotate.setAttribute("aria-label", "Turn jug");
@@ -181,7 +169,6 @@ export class Hud {
       .map((u, i) => `<span class="${i === 0 && holding ? "" : "opacity-60"}">${icon(u, i === 0 ? 34 : 22)}</span>`)
       .join("");
     const first = items[0];
-    this.about.textContent = !first ? "That was the last jug." : first.gilded ? "Gold cap. Put it on top." : DESCRIBE[first.kind];
   }
 
   showPlay(show: boolean) {
@@ -218,10 +205,6 @@ export class Hud {
     if (text) this.banner.textContent = text;
     this.banner.classList.toggle("opacity-0", !text);
     this.banner.classList.toggle("scale-75", !text);
-  }
-
-  showHint(show: boolean) {
-    this.hint.classList.toggle("invisible", !show);
   }
 
   hideCard() {

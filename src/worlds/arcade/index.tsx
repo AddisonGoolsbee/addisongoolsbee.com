@@ -48,6 +48,7 @@ const Arcade: Component = () => {
     Object.fromEntries(games.map((g) => [g.meta.id, storedBest(localStorage, g.meta.id)])),
   );
   const readShowcases = () => Object.fromEntries(games.map((g) => [g.meta.id, g.meta.showcase?.(localStorage)]));
+  const [showcases, setShowcases] = createSignal(readShowcases());
   const [roomReady, setRoomReady] = createSignal(false);
   let canvas!: HTMLCanvasElement;
   let shell!: HTMLDivElement;
@@ -57,7 +58,10 @@ const Arcade: Component = () => {
 
   const refreshShowcase = (id: string) => {
     const game = games.find((g) => g.meta.id === id)!;
-    if (game.meta.showcase) room?.setShowcase(id, game.meta.showcase(localStorage));
+    if (!game.meta.showcase) return;
+    const showcase = game.meta.showcase(localStorage);
+    setShowcases((all) => ({ ...all, [id]: showcase }));
+    room?.setShowcase(id, showcase);
   };
 
   const exit = () => {
@@ -109,7 +113,7 @@ const Arcade: Component = () => {
         calm,
         scores: bests(),
         dates: Object.fromEntries(games.map((g) => [g.meta.id, dateOf(g.meta.id)])),
-        showcases: readShowcases(),
+        showcases: showcases(),
         onActivate: (i) => void activate(i),
         onReset: reset,
       });
@@ -213,6 +217,17 @@ const Arcade: Component = () => {
           </For>
         </tbody>
       </table>
+      <For each={games}>
+        {(g) => (
+          <Show when={showcases()[g.meta.id]}>
+            {(sc) => (
+              <p data-testid="arcade-showcase">
+                {g.meta.title}: {sc().title} {sc().caption}
+              </p>
+            )}
+          </Show>
+        )}
+      </For>
       <Show when={Object.values(bests()).some((b) => b !== null)}>
         <button data-testid="arcade-reset" type="button" onClick={reset}>
           Reset scores
