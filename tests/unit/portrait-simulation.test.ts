@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import Matter from "matter-js";
+import { createStage, type Stage } from "../../src/engine/physics2d";
 import type { FacetSet } from "../../src/features/portrait/sampler";
 import { DYN_STRIDE, FALL, FLY, HOME, PortraitSim, REST } from "../../src/features/portrait/simulation";
 
@@ -26,16 +28,38 @@ function grid(n: number): FacetSet {
   return { count, aspect: 1, home, shape, color: new Float32Array(count * 3).fill(0.5), order };
 }
 
+const stages = new WeakMap<PortraitSim, { stage: Stage; active: number }>();
+
+function staged(sim: PortraitSim) {
+  sim.setView(1000, 800);
+  const stage = createStage(Matter);
+  stage.bounds(1000, 800);
+  const { field } = stage.particles(sim.capacity, { radius: 4, restitution: 0.25, friction: 0.3 });
+  sim.attach(field);
+  const box = { stage, active: 0 };
+  stage.onStep((dt) => {
+    box.active = sim.step(dt);
+  });
+  stages.set(sim, box);
+  return stage;
+}
+
 function setup(opts: { loose?: number } = {}) {
   const sim = new PortraitSim({ portraitCap: 400, looseCount: opts.loose ?? 0, random: seeded() });
-  sim.setView(1000, 800);
+  staged(sim);
   sim.setRect({ x: 100, y: 200, w: 400, h: 400 });
   return sim;
 }
 
+function step(sim: PortraitSim) {
+  const box = stages.get(sim)!;
+  box.stage.step(1 / 60 + 1e-7);
+  return box.active;
+}
+
 function run(sim: PortraitSim, seconds: number) {
   let active = 0;
-  for (let t = 0; t < seconds; t += 1 / 60) active = sim.step(1 / 60);
+  for (let t = 0; t < seconds; t += 1 / 60) active = step(sim);
   return active;
 }
 
@@ -61,7 +85,7 @@ describe("PortraitSim", () => {
     sim.assemble(grid(10), { launch: true, instant: false });
     const landed = new Float64Array(100).fill(Infinity);
     for (let t = 0; t < 9; t += 1 / 60) {
-      sim.step(1 / 60);
+      step(sim);
       for (let i = 0; i < 100; i++) if (landed[i] === Infinity && sim.mode[i] === HOME) landed[i] = t;
     }
     const mean = (rows: number[]) => rows.reduce((a, i) => a + landed[i], 0) / rows.length;
@@ -74,7 +98,7 @@ describe("PortraitSim", () => {
     const sim = setup();
     sim.assemble(grid(8), { launch: true, instant: true });
     expect(homeCount(sim)).toBe(64);
-    expect(sim.step(1 / 60)).toBe(0);
+    expect(step(sim)).toBe(0);
   });
 
   it("follows the image when the layout moves", () => {
@@ -134,25 +158,32 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
-  it("settles loose pieces on the ledges and knocks them off when the ledge moves", () => {
+  it("piles loose pieces on the card and the floor and drops them when the card goes", () => {
     const sim = setup({ loose: 200 });
+    const stage = stages.get(sim)!.stage;
+    const card = stage.add(Matter.Bodies.rectangle(750, 400, 400, 200, { isStatic: true }), { owner: "furniture", layer: "button" });
     sim.setLedge({ y: 300, x0: 550, x1: 950 });
     sim.assemble(grid(4), { launch: true, instant: true });
     sim.launchLoose(grid(4), false);
     run(sim, 10);
     const loose = Array.from({ length: 200 }, (_, k) => sim.looseStart + k);
     expect(loose.every((i) => sim.mode[i] === REST)).toBe(true);
-    const onLedge = loose.filter((i) => sim.ledgeOf[i] === 1);
-    const onFloor = loose.filter((i) => sim.ledgeOf[i] === 0);
-    expect(onLedge.length).toBeGreaterThan(10);
+    const onCard = loose.filter((i) => sim.y[i] < 300 && sim.x[i] > 540 && sim.x[i] < 960);
+    const onFloor = loose.filter((i) => sim.y[i] > 700);
+    expect(onCard.length).toBeGreaterThan(10);
     expect(onFloor.length).toBeGreaterThan(50);
-    for (const i of onLedge) expect(sim.y[i]).toBeLessThan(300);
-    for (const i of onFloor) expect(sim.y[i]).toBeGreaterThan(800 - 40);
+    expect(onCard.length + onFloor.length).toBe(200);
+    const heights = onFloor.map((i) => sim.y[i]);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(4);
 
-    sim.setLedge({ y: 300, x0: 700, x1: 800 });
-    for (const i of onLedge) expect(sim.mode[i]).toBe(FALL);
+    stage.remove(card);
+    run(sim, 0.1);
+    for (const i of onCard) expect(sim.mode[i]).toBe(FALL);
     run(sim, 8);
-    for (const i of onLedge) expect(sim.mode[i]).toBe(REST);
+    for (const i of onCard) {
+      expect(sim.mode[i]).toBe(REST);
+      expect(sim.y[i]).toBeGreaterThan(700);
+    }
   });
 
   it("moves resting pieces with the ledge instead of knocking them in calm mode", () => {
@@ -198,13 +229,13 @@ describe("PortraitSim", () => {
   it("a fleeting burst flies up from its origin, flutters down and fades without piling", () => {
     const sim = new PortraitSim({ portraitCap: 0, looseCount: 80, random: seeded() });
     sim.fleeting = true;
-    sim.setView(1000, 800);
+    staged(sim);
     sim.burst(500, 600, 40, Math.PI / 2);
-    expect(sim.step(1 / 60)).toBe(40);
+    expect(step(sim)).toBe(40);
     let top = 600;
     let rested = false;
     for (let t = 0; t < 6; t += 1 / 60) {
-      sim.step(1 / 60);
+      step(sim);
       for (let i = 0; i < 40; i++) {
         top = Math.min(top, sim.y[i]);
         rested ||= sim.mode[i] === REST;
@@ -212,10 +243,10 @@ describe("PortraitSim", () => {
     }
     expect(top).toBeLessThan(450);
     expect(rested).toBe(false);
-    expect(sim.step(1 / 60)).toBe(0);
+    expect(step(sim)).toBe(0);
     sim.burst(500, 600, 40, Math.PI / 2);
     sim.burst(500, 600, 40, Math.PI / 2);
     sim.burst(500, 600, 40, Math.PI / 2);
-    expect(sim.step(1 / 60)).toBe(80);
+    expect(step(sim)).toBe(80);
   });
 });

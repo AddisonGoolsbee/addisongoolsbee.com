@@ -149,6 +149,10 @@ export class Toy {
     this.flight = this.feel.ramp;
   }
 
+  bump(speed: number) {
+    this.vJelly -= (Math.min(speed, 1500) / 1500) * this.feel.pokeJelly;
+  }
+
   poke(side: number) {
     const f = this.feel;
     if (Math.abs(this.jelly) < 0.05) this.axis = Math.PI / 2;

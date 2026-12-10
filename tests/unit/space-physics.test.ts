@@ -122,6 +122,18 @@ describe("Toy", () => {
     expect(toy.step(1 / 60)).toBe(false);
   });
 
+  it("jiggles when something hits it, harder for harder hits", () => {
+    const soft = new Toy(lively);
+    const hard = new Toy(lively);
+    soft.bump(200);
+    hard.bump(1200);
+    expect(hard.vJelly).toBeLessThan(soft.vJelly);
+    expect(soft.vJelly).toBeLessThan(0);
+    hard.bump(1e6);
+    expect(hard.vJelly).toBeGreaterThanOrEqual(-lively.pokeJelly * 2);
+    expect(soft.step(1 / 60)).toBe(true);
+  });
+
   it("grows on hover", () => {
     const toy = new Toy(lively);
     toy.hover = true;

@@ -1,7 +1,8 @@
-import { createSignal, Match, onCleanup, onMount, Switch } from "solid-js";
+import { createEffect, createSignal, Match, onCleanup, onMount, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
 import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
+import { takeover } from "../utils/takeover";
 
 interface HighFiveButtonProps {
   key: string;
@@ -21,11 +22,22 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
   let burst: Promise<Burst | null> | undefined;
+  const [kit, setKit] = createSignal<typeof import("../features/portrait/burst")>();
   onCleanup(() => void burst?.then((b) => b?.destroy()));
+
+  createEffect(() => {
+    const m = kit();
+    const card = buttonRef?.closest<HTMLElement>('[data-testid="blurb"]');
+    if (!m || !buttonRef || !card || takeover() !== null) return;
+    onCleanup(m.joinFurniture(card, buttonRef));
+  });
 
   onMount(async () => {
     clapSound.load();
-    if (!calm) confetti = import("../features/portrait/burst");
+    if (!calm) {
+      confetti = import("../features/portrait/burst");
+      void confetti.then(setKit);
+    }
     try {
       setCount(await readCount(await fetch(`${counterUrl}/get/${props.key}`)));
     } catch (err) {

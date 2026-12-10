@@ -4,13 +4,16 @@ import { expect, test } from "../support/fixtures";
 type Probe = {
   screen(id: string): { x: number; y: number; visible: boolean };
   moved(id: string): number;
-  face(id: string): void;
+  face(id: string, lift?: number): void;
+  jug(id: string): { fill: number; tipped: boolean; spilling: boolean; mass: number; capped: boolean } | null;
   stand(x: number, z: number): void;
   facePoint(x: number, y: number, z: number): void;
   grab(id: string): void;
   look(dx: number, dy: number): void;
   position(id: string): number[] | null;
   colors(): number;
+  view(): { eye: number[]; dir: number[]; aim: number[] };
+  facePoint(x: number, y: number, z: number): void;
 };
 
 declare global {
@@ -143,4 +146,42 @@ test("catching the falling feather puts it in the pocket", async ({ page }) => {
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /feather/);
   expect(await page.evaluate(() => window.__lab.position("feather"))).toBeNull();
   await expect(lab(page)).toHaveAttribute("data-held", "");
+});
+
+test("a rock thrown into the open jug on the shelf tips it and the water pours out", async ({ page }) => {
+  await open(page);
+  const before = (await page.evaluate(() => window.__lab.jug("jug-open")))!;
+  expect(before.capped).toBe(false);
+  expect(before.tipped).toBe(false);
+  await grab(page, "rock-1", 4.0, -0.4);
+  await page.evaluate(() => {
+    window.__lab.stand(2.7, 4.7);
+    window.__lab.face("jug-open", 0.3);
+  });
+  const rock = () => page.evaluate(() => window.__lab.position("rock-1")!);
+  const still = () =>
+    expect
+      .poll(async () => {
+        const a = await rock();
+        await page.waitForTimeout(150);
+        const b = await rock();
+        return Math.hypot(...b.map((x, i) => x - a[i]));
+      })
+      .toBeLessThan(0.03);
+  await still();
+  await page.evaluate(() => {
+    const { eye, aim } = window.__lab.view();
+    const r = window.__lab.position("rock-1")!;
+    const along = r.reduce((t, x, i) => t + (x - eye[i]) * aim[i], 0);
+    const jug = window.__lab.position("jug-open")!;
+    const off = r.map((x, i) => x - eye[i] - aim[i] * along);
+    window.__lab.facePoint(jug[0] - off[0], jug[1] + 0.3 - off[1], jug[2] - off[2]);
+  });
+  await still();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(lab(page)).toHaveAttribute("data-throws", "1");
+  await expect.poll(() => page.evaluate(() => window.__lab.jug("jug-open")!.tipped)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__lab.jug("jug-open")!.fill)).toBeLessThan(before.fill - 0.01);
+  expect((await page.evaluate(() => window.__lab.jug("jug-open")))!.mass).toBeLessThan(before.mass);
 });

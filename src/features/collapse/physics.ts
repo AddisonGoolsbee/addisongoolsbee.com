@@ -1,4 +1,5 @@
-import Matter from "matter-js";
+import type Matter from "matter-js";
+import { acquireStage, LAYERS, releaseStage, STAGE, wakeStage, type Collide, type Handle, type Layer } from "../../engine/physics2d";
 import { centroid, planFall, riseDelays, shardCount, shatter, type Box, type PieceKind } from "./layout";
 import { TILES, frame, hide, overlay, scanPage, shardFrame, transformAt, type Found } from "./pieces";
 import { createSound } from "./sound";
@@ -6,15 +7,10 @@ import { Sparks } from "./sparks";
 import { settled, springStep, type Spring } from "./spring";
 import type { Collapse, CollapseOptions, Gravity } from "./types";
 
-const { Bodies, Body, Bounds, Collision, Composite, Constraint, Engine, Events, Sleeping, Vector } = Matter;
-
+const OWNER = "collapse";
 const STEP = 1000 / 60;
-const G = 1.35;
-const WALL = 1;
-const CARD = 2;
-const PIECE = 4;
-const MOON = 8;
 const THICK = 800;
+const HITS: Layer[] = ["wall", "piece", "planet", "moon", "cord", "particle"];
 const TAU = Math.PI * 2;
 
 const DIRS: Record<string, [number, number, Gravity]> = {
@@ -43,6 +39,7 @@ interface Piece {
   start: Box;
   wrap: HTMLElement;
   body: Matter.Body;
+  handle: Handle | null;
   ox: number;
   oy: number;
   width: number;
@@ -68,10 +65,9 @@ const cardOptions = (): Matter.IChamferableBodyDefinition => ({
   frictionStatic: 0.7,
   frictionAir: 0.012,
   density: 0.0004,
-  collisionFilter: { category: CARD, mask: WALL | PIECE | MOON },
 });
 
-function makeBody(f: Found) {
+function makeBody({ Bodies }: typeof Matter, f: Found) {
   const [gw, gh] = f.tile ? TILES[f.tile].grow : [0, 0];
   const w = Math.max(f.box.width + gw, 8);
   const h = Math.max(f.box.height + gh, 8);
@@ -86,14 +82,17 @@ function makeBody(f: Found) {
     frictionStatic: 0.7,
     frictionAir: 0.012,
     density: 0.0016,
-    collisionFilter: { category: PIECE, mask: WALL | PIECE | MOON },
   });
 }
 
-export function createCollapse(o: CollapseOptions): Collapse {
+export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
+  const stage = await acquireStage(OWNER);
+  const M = stage.matter;
+  const { Bodies, Body, Bounds, Collision, Composite, Constraint, Sleeping, Vector } = M;
+  const world = stage.engine.world;
+  const G = STAGE.gravity;
   const scan = scanPage()!;
   const random = Math.random;
-  const coarse = matchMedia("(pointer: coarse)").matches;
   const { root, layer } = overlay();
   let impacts = 0;
   let shownImpacts = -1;
@@ -101,32 +100,22 @@ export function createCollapse(o: CollapseOptions): Collapse {
   canvas.className = "absolute inset-0 w-full h-full";
   root.append(canvas);
   const ctx = canvas.getContext("2d")!;
-  const hint = document.createElement("p");
-  hint.className =
-    "absolute left-1/2 top-[150px] -translate-x-1/2 w-max max-w-[86vw] text-center font-display text-sm sm:text-base text-starlight/80 tracking-wide opacity-0 transition-opacity duration-700";
-  hint.textContent = coarse
-    ? "fling the pieces · tilt your phone · pull the cord to rebuild"
-    : "grab and throw the pieces · arrow keys steer gravity · pull the cord to rebuild";
-  root.append(hint);
 
   const sound = createSound();
   const sparks = new Sparks(random);
-  const engine = Engine.create({ enableSleeping: true, positionIterations: 8, velocityIterations: 6 });
-  engine.gravity.y = G;
-  const world = engine.world;
 
   let vw = innerWidth;
   let vh = innerHeight;
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  let walls: Matter.Body[] = [];
-  let moon: Matter.Body | null = null;
+  let ceiling: Handle | null = null;
 
   const pieces: Piece[] = scan.found.map((found) => ({
     kind: found.kind,
     homeKey: found.key,
     start: found.box,
     wrap: frame(found),
-    body: makeBody(found),
+    body: makeBody(M, found),
+    handle: null,
     ox: found.box.width / 2,
     oy: found.box.height / 2,
     width: found.box.width,
@@ -173,7 +162,16 @@ export function createCollapse(o: CollapseOptions): Collapse {
     });
   });
   const pinned = [true, true];
-  Composite.add(world, [card.body, ...pins]);
+  const enter = (p: Piece) => {
+    const shard = p.kind === "card";
+    p.handle = stage.add(p.body, { owner: OWNER, layer: shard ? "card" : "piece", collides: shard || p.ghost ? HITS : [...HITS, "card"] });
+  };
+  const leave = (p: Piece) => {
+    if (p.handle) stage.remove(p.handle);
+    p.handle = null;
+  };
+  enter(card);
+  Composite.add(world, pins);
   card.live = true;
   let shards: Matter.Body[] = [];
   let crash: Matter.Vector | null = null;
@@ -183,34 +181,14 @@ export function createCollapse(o: CollapseOptions): Collapse {
     canvas.height = Math.round(vh * dpr);
   };
 
-  const buildWalls = () => {
-    Composite.remove(world, walls);
-    const opts = { isStatic: true, friction: 0.7, restitution: 0.1, collisionFilter: { category: WALL } };
-    walls = [
-      Bodies.rectangle(vw / 2, vh + THICK / 2, vw + THICK * 2, THICK, opts),
-      Bodies.rectangle(vw / 2, -THICK / 2, vw + THICK * 2, THICK, opts),
-      Bodies.rectangle(-THICK / 2, vh / 2, THICK, vh + THICK * 2, opts),
-      Bodies.rectangle(vw + THICK / 2, vh / 2, THICK, vh + THICK * 2, opts),
-    ];
-    Composite.add(world, walls);
-  };
-
-  const buildMoon = () => {
-    if (moon) Composite.remove(world, moon);
-    moon = null;
-    const r = document.querySelector('[data-testid="moon"]')?.getBoundingClientRect();
-    if (!r || r.width < 8) return;
-    moon = Bodies.circle(r.left + r.width / 2, r.top + r.height / 2, (r.width * 0.8) / 3.4, {
-      isStatic: true,
-      restitution: 0.7,
-      collisionFilter: { category: MOON },
-    });
-    Composite.add(world, moon);
+  const buildCeiling = () => {
+    if (ceiling) stage.remove(ceiling);
+    const body = Bodies.rectangle(vw / 2, -THICK / 2, vw + THICK * 2, THICK, { isStatic: true, friction: 0.7, restitution: 0.1 });
+    ceiling = stage.add(body, { owner: OWNER, layer: "wall" });
   };
 
   sizeCanvas();
-  buildWalls();
-  buildMoon();
+  buildCeiling();
 
   const loose = () => pieces.filter((p) => p.live && !p.gone && !p.flight);
   const wakeAll = () => loose().forEach((p) => Sleeping.set(p.body, false));
@@ -225,7 +203,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
     tgx = x;
     tgy = y;
     floating = name === "zero";
-    engine.enableSleeping = !floating;
+    stage.engine.enableSleeping = !floating;
     for (const p of pieces) p.body.frictionAir = floating ? 0.003 : 0.012;
     wakeAll();
     o.onGravity(name);
@@ -245,7 +223,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
   const release = (p: Piece) => {
     if (p.live) return;
     p.live = true;
-    Composite.add(world, p.body);
+    enter(p);
     const top = p.kind === "top";
     Body.setVelocity(p.body, {
       x: (random() - 0.5) * (top ? 4 : 5),
@@ -256,11 +234,6 @@ export function createCollapse(o: CollapseOptions): Collapse {
 
   const drags = new Map<number, Drag>();
   let z = 1;
-  let hintState: "waiting" | "shown" | "gone" = "waiting";
-  const dismissHint = () => {
-    hintState = "gone";
-    hint.style.opacity = "0";
-  };
 
   const dropDrag = (id: number) => {
     const d = drags.get(id);
@@ -311,7 +284,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
       drags.set(e.pointerId, { piece: p, c, trail: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] });
       if (p.kind !== "card") w.style.zIndex = String(++z);
       w.style.cursor = "grabbing";
-      dismissHint();
+      wakeStage();
     });
     w.addEventListener("pointermove", (e) => {
       const d = drags.get(e.pointerId);
@@ -329,7 +302,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
   const breakCard = (impact: Matter.Vector) => {
     const b = card.body;
     for (const [id, d] of drags) if (d.piece === card) dropDrag(id);
-    Composite.remove(world, b);
+    leave(card);
     card.gone = true;
     card.wrap.remove();
     const polys = shatter(cardW, cardH, shardCount(cardW, cardH), random);
@@ -347,13 +320,13 @@ export function createCollapse(o: CollapseOptions): Collapse {
         y: b.velocity.y + b.angularVelocity * offset.x + away.y * push - 1.5 - random() * 2,
       });
       Body.setAngularVelocity(body, b.angularVelocity + (random() - 0.5) * 0.14);
-      Composite.add(world, body);
       return {
         kind: "card",
         homeKey: card.homeKey,
         start: card.start,
         wrap: shardFrame(cardFound, poly, [cx, cy], (random() - 0.5) * 0.14),
         body,
+        handle: stage.add(body, { owner: OWNER, layer: "card", collides: HITS }),
         ox: cx,
         oy: cy,
         width: cardW,
@@ -380,28 +353,27 @@ export function createCollapse(o: CollapseOptions): Collapse {
     sound.crack();
   };
 
-  Events.on(engine, "collisionStart", (e) => {
-    for (const pair of e.pairs) {
-      const { bodyA: a, bodyB: b, collision } = pair;
-      const n = collision.normal;
-      const speed = Math.abs((a.velocity.x - b.velocity.x) * n.x + (a.velocity.y - b.velocity.y) * n.y);
-      const s = collision.supports[0];
-      if (!s) continue;
-      if (!card.gone && !crash && !pinned[0] && !pinned[1] && (a === card.body || b === card.body) && speed > 1.5) {
-        crash = { x: s.x, y: s.y };
-      }
-      if (speed < 3) continue;
-      impacts++;
-      sparks.burst(s.x, s.y, -n.x, -n.y, speed);
-      sound.thud(speed / 16);
+  const onHit = ({ self, other, normal: n, point: s }: Collide) => {
+    if (other.owner === OWNER && self.body.id > other.body.id) return;
+    const a = self.body;
+    const b = other.body;
+    const speed = Math.abs((a.velocity.x - b.velocity.x) * n.x + (a.velocity.y - b.velocity.y) * n.y);
+    if (!card.gone && !crash && !pinned[0] && !pinned[1] && (a === card.body || b === card.body) && speed > 1.5) {
+      crash = { x: s.x, y: s.y };
     }
-  });
+    if (speed < 3) return;
+    impacts++;
+    sparks.burst(s.x, s.y, -n.x, -n.y, speed);
+    sound.thud(speed / 16);
+  };
+  const offHit = stage.onCollide(OWNER, onHit);
 
   const onKey = (e: KeyboardEvent) => {
     const d = DIRS[e.key];
     if (!d || rising || (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]")) return;
     tilting = false;
     setGravity(d[0], d[1], d[2]);
+    wakeStage();
   };
 
   const onTilt = (e: DeviceOrientationEvent) => {
@@ -420,15 +392,17 @@ export function createCollapse(o: CollapseOptions): Collapse {
       tilting = true;
       o.onGravity("tilt");
     }
-    if (moved) wakeAll();
+    if (moved) {
+      wakeAll();
+      wakeStage();
+    }
   };
 
   const onResize = () => {
     vw = innerWidth;
     vh = innerHeight;
     sizeCanvas();
-    buildWalls();
-    buildMoon();
+    buildCeiling();
     for (const p of loose()) {
       const b = p.body;
       let bw = b.bounds.max.x - b.bounds.min.x;
@@ -444,10 +418,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
     wakeAll();
   };
 
-  let raf = 0;
-  let last = performance.now();
   let elapsed = 0;
-  let acc = 0;
   let painted = false;
   const fallDone = Math.max(...plan.delays, plan.secondPin);
   let fell = false;
@@ -483,9 +454,9 @@ export function createCollapse(o: CollapseOptions): Collapse {
     const b = p.body;
     const pos = p.live ? { ...b.position } : rest(p);
     const angle = p.live ? b.angle : 0;
-    const v = p.live ? b.velocity : { x: 0, y: 0 };
+    const v = p.live ? { ...b.velocity } : { x: 0, y: 0 };
     const av = p.live ? b.angularVelocity : 0;
-    if (p.live) Composite.remove(world, b);
+    leave(p);
     const t = p.target!;
     const shard = p.kind === "card";
     p.wrap.style.zIndex = "";
@@ -512,10 +483,15 @@ export function createCollapse(o: CollapseOptions): Collapse {
     resolveRise();
   };
 
-  const tick = (now: number) => {
-    raf = requestAnimationFrame(tick);
-    const dt = Math.min((now - last) / 1000, 0.05);
-    last = now;
+  const offStep = stage.onStep(() => {
+    if (!crash || rising) return;
+    breakCard(crash);
+    crash = null;
+  });
+
+  const tick = (_alpha: number, frameDt: number) => {
+    if (!alive) return false;
+    const dt = Math.min(frameDt, 0.05);
     elapsed += dt * 1000;
 
     if (!rising) {
@@ -526,30 +502,12 @@ export function createCollapse(o: CollapseOptions): Collapse {
         fell = true;
         resolveFall();
       }
-      if (hintState === "waiting" && elapsed > fallDone + 700) {
-        hintState = "shown";
-        hint.style.opacity = "1";
-      }
-      if (hintState === "shown" && elapsed > fallDone + 7000) dismissHint();
     }
 
     const k = 1 - Math.exp(-dt * 5);
     const strength = floating ? 0 : G;
-    engine.gravity.x += (tgx * strength - engine.gravity.x) * k;
-    engine.gravity.y += (tgy * strength - engine.gravity.y) * k;
-
-    acc += dt * 1000;
-    let steps = 0;
-    while (acc >= STEP && steps < 3) {
-      Engine.update(engine, STEP);
-      acc -= STEP;
-      steps++;
-      if (crash && !rising) {
-        breakCard(crash);
-        crash = null;
-      }
-    }
-    if (acc >= STEP) acc = 0;
+    const g = stage.gravity;
+    stage.setGravity(g.x + (tgx * strength - g.x) * k, g.y + (tgy * strength - g.y) * k);
 
     const solids = card.gone ? shards : [card.body];
     for (const p of pieces) {
@@ -557,7 +515,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
       const touching = solids.some((s) => Bounds.overlaps(p.body.bounds, s.bounds) && Collision.collides(p.body, s));
       if (touching) continue;
       p.ghost = false;
-      p.body.collisionFilter.mask |= CARD;
+      p.body.collisionFilter.mask |= LAYERS.card;
     }
 
     const shiver = Math.max(0, 1 - Math.abs(elapsed - plan.shiver * 0.7) / (plan.shiver * 0.7));
@@ -586,7 +544,7 @@ export function createCollapse(o: CollapseOptions): Collapse {
       }
     }
 
-    sparks.step(dt, engine.gravity.x / G, engine.gravity.y / G);
+    sparks.step(dt, stage.gravity.x / G, stage.gravity.y / G);
     if (sparks.count || painted) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, vw, vh);
@@ -600,33 +558,29 @@ export function createCollapse(o: CollapseOptions): Collapse {
       root.dataset.pieces = String(pieces.filter((p) => !p.gone).length);
     }
     if (rising && !flying && !fading) finish();
+    return alive;
   };
-
-  const onVisibility = () => {
-    cancelAnimationFrame(raf);
-    if (document.hidden || !alive) return;
-    last = performance.now();
-    raf = requestAnimationFrame(tick);
-  };
+  const offFrame = stage.onFrame(tick);
 
   addEventListener("keydown", onKey);
   addEventListener("deviceorientation", onTilt);
   addEventListener("resize", onResize);
-  document.addEventListener("visibilitychange", onVisibility);
-  onVisibility();
   sound.clack();
 
   function teardown() {
     if (!alive) return;
     alive = false;
-    cancelAnimationFrame(raf);
     removeEventListener("keydown", onKey);
     removeEventListener("deviceorientation", onTilt);
     removeEventListener("resize", onResize);
-    document.removeEventListener("visibilitychange", onVisibility);
-    Events.off(engine, "collisionStart");
-    Composite.clear(world, false);
-    Engine.clear(engine);
+    offFrame();
+    offStep();
+    offHit();
+    for (const id of [...drags.keys()]) dropDrag(id);
+    pinned.forEach((on, i) => on && Composite.remove(world, pins[i]));
+    stage.setGravity(0, G);
+    stage.engine.enableSleeping = true;
+    releaseStage(OWNER);
     sound.close();
     root.remove();
   }
@@ -638,10 +592,13 @@ export function createCollapse(o: CollapseOptions): Collapse {
       risen = new Promise<void>((r) => (resolveRise = r));
       rising = true;
       riseAt = elapsed;
-      dismissHint();
       sound.whoosh();
+      wakeStage();
       for (const id of [...drags.keys()]) dropDrag(id);
-      pinned.forEach((on, i) => on && Composite.remove(world, pins[i]));
+      pinned.forEach((on, i) => {
+        if (on) Composite.remove(world, pins[i]);
+        pinned[i] = false;
+      });
       const homes = new Map(scanPage()!.found.map((f) => [f.key, f.box]));
       const active = pieces.filter((p) => !p.gone);
       const delays = riseDelays(active.map((p) => p.kind));
