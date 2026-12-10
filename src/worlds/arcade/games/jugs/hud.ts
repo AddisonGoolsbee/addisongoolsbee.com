@@ -47,8 +47,18 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   return e;
 };
 
+const ICON = {
+  sound: "M5 9h3l5-4v14l-5-4H5V9Zm11 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12",
+  mute: "M5 9h3l5-4v14l-5-4H5V9Zm11 1 5 5m0-5-5 5",
+  restart: "M5 12a7 7 0 1 0 2.1-5M5 4v4h4",
+};
+
+const glyph = (d: string) =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
 const action = "h-11 flex-1 min-w-0 whitespace-nowrap px-3 text-sm sm:text-base";
 const chip = "pointer-events-auto rounded-2xl bg-moonlit/90 shadow-float px-3 py-2 text-ink";
+const tool = "w-9 h-9 grid place-items-center bg-moonlit/90 text-ink/70 shadow-float";
 const button =
   "pointer-events-auto rounded-full font-display font-semibold transition-transform duration-300 ease-spring active:scale-90 hover:scale-105 disabled:opacity-40 disabled:hover:scale-100";
 
@@ -56,6 +66,8 @@ export class Hud {
   readonly el = el("div", "absolute inset-0 pointer-events-none font-display select-none");
   readonly rotate = el("button", `${button} w-14 h-14 bg-moonlit text-ink shadow-float text-2xl grid place-items-center`, "↻");
   readonly exhibit = el("button", `${button} h-14 px-6 bg-gold text-ink shadow-float text-lg`, "Exhibit");
+  readonly restart = el("button", `${button} ${tool}`);
+  readonly mute = el("button", `${button} ${tool}`);
   readonly again = el("button", `${button} ${action} bg-gold text-ink`, "Another piece");
   readonly leave = el("button", `${button} ${action} bg-ink/10 text-ink`, "Leave gallery");
   readonly close = el("button", `${button} ${action} bg-turquoise text-moonlit`, "Back to the plinth");
@@ -64,9 +76,9 @@ export class Hud {
     "pointer-events-auto absolute left-0 top-0 rounded-sm opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-4 focus-visible:outline-gold hover:bg-white/10",
   );
   private readonly piece = el("div", "text-xs uppercase tracking-widest text-muted");
-  private readonly queue = el("div", "flex items-end gap-1 mt-1");
+  private readonly queue = el("div", "flex flex-wrap items-end gap-1 mt-1");
   private readonly about = el("div", "text-sm text-ink/80 mt-1");
-  private readonly height = el("div", "text-3xl font-semibold leading-none text-turquoise tabular-nums", "0.00 m");
+  private readonly height = el("div", "text-2xl min-[360px]:text-3xl font-semibold leading-none text-turquoise tabular-nums", "0.00 m");
   private readonly forecast = el("div", "text-xs text-muted mt-1");
   private readonly overhang = el("div", "mt-1");
   private readonly overhangValue = el("span", "text-lg font-semibold text-gold-deep tabular-nums");
@@ -94,22 +106,34 @@ export class Hud {
   private countUp = 0;
 
   constructor(touch: boolean) {
-    const topLeft = el("div", `${chip} absolute left-3 top-3 max-w-[60%]`);
+    const top = el("div", "absolute left-3 right-12 top-3 flex items-start justify-between gap-2");
+    const topLeft = el("div", `${chip} min-w-0`);
     topLeft.append(this.piece, this.queue, this.about);
-    const topRight = el("div", `${chip} absolute right-3 top-3 text-right`);
+    const topRight = el("div", `${chip} shrink-0 text-right`);
+    top.append(topLeft, topRight);
+    const tools = el("div", "absolute right-1.5 top-16 flex flex-col gap-2");
+    tools.append(this.restart, this.mute);
     this.overhang.append(this.overhangValue, el("span", "text-xs text-muted ml-1", "overhang"));
     topRight.append(this.height, el("div", "text-xs text-muted", "tallest standing"), this.overhang, this.forecast);
-    const bottom = el("div", "absolute inset-x-3 bottom-3 flex items-end justify-between gap-3");
+    const bottom = el("div", "absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-end gap-3");
+    this.hint.classList.add("w-max", "max-w-full", "min-w-[min(14rem,100%)]", "mr-auto");
     this.hint.textContent = touch
       ? "Drag to aim, lift to drop. ↻ turns the jug."
       : "Click to drop. Scroll, Q/E or right click to turn. Enter exhibits.";
     const actions = el("div", "flex items-center gap-3 ml-auto");
     actions.append(this.rotate, this.exhibit);
     bottom.append(this.hint, actions);
-    this.playing.push(topLeft, topRight, bottom);
+    this.playing.push(top, tools, bottom);
     for (const e of this.playing) e.classList.add("transition-opacity", "duration-300");
     this.rotate.setAttribute("aria-label", "Turn jug");
     this.rotate.dataset.testid = "jugs-rotate";
+    this.restart.innerHTML = glyph(ICON.restart);
+    this.restart.setAttribute("aria-label", "Start this piece over");
+    this.restart.title = "Start over";
+    this.restart.dataset.testid = "jugs-restart";
+    this.mute.dataset.testid = "jugs-mute";
+    this.setMuted(false);
+    for (const b of [this.rotate, this.exhibit, this.restart, this.mute]) b.addEventListener("mousedown", (e) => e.preventDefault());
     this.exhibit.dataset.testid = "jugs-exhibit";
     this.again.dataset.testid = "jugs-again";
     this.leave.dataset.testid = "jugs-leave";
@@ -123,13 +147,24 @@ export class Hud {
     this.sizes.observe(this.body);
     this.hideCard();
     this.slot.append(this.card);
-    this.el.append(this.artwork, topLeft, topRight, this.banner, bottom, this.slot);
+    this.el.append(this.artwork, top, tools, this.banner, bottom, this.slot);
   }
 
   layout(wide: boolean) {
     this.slot.className = wide
       ? "absolute inset-y-4 right-[6%] flex items-center pointer-events-none"
       : "absolute inset-x-4 bottom-4 top-[38%] flex items-end justify-center pointer-events-none";
+  }
+
+  setMuted(muted: boolean) {
+    this.mute.innerHTML = glyph(muted ? ICON.mute : ICON.sound);
+    this.mute.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+    this.mute.title = muted ? "Unmute" : "Mute";
+    this.mute.dataset.muted = String(muted);
+  }
+
+  cardLeft() {
+    return this.slot.offsetLeft + this.card.offsetLeft;
   }
 
   setPiece(n: number, forecast: { dir: number; strength: number }) {
@@ -202,7 +237,8 @@ export class Hud {
     const list = el("ul", "mt-4 border-t border-ink/15 pt-3 space-y-1 text-sm");
     for (const line of c.lines) {
       const li = el("li", "flex justify-between gap-4");
-      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", `+${line.points.toLocaleString("en-US")}`));
+      const sign = line.points < 0 ? "−" : "+";
+      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", `${sign}${Math.abs(line.points).toLocaleString("en-US")}`));
       list.append(li);
     }
     if (!c.lines.length) list.append(el("li", "text-muted", "Nothing left standing to score."));

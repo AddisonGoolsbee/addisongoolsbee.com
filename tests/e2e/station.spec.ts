@@ -6,12 +6,14 @@ const station = (page: Page) => page.getByTestId("station");
 declare global {
   interface Window {
     __stationGl: WebGL2RenderingContext[];
+    __mouse?: { x: number; y: number };
   }
 }
 
 async function open(page: Page, seed: { progress?: object; pocket?: object } = {}) {
   await page.addInitScript(() => {
     window.__stationGl = [];
+    addEventListener("pointermove", (e) => (window.__mouse = { x: e.clientX, y: e.clientY }), true);
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       const ctx = (getContext as (...a: unknown[]) => RenderingContext | null).call(this, type, ...rest);
@@ -38,13 +40,20 @@ async function frames(page: Page, n: number) {
   await expect.poll(async () => Number(await station(page).getAttribute("data-frame"))).toBeGreaterThanOrEqual(start + n);
 }
 
-async function aim(page: Page, pos: number[], yaw: number, pitch: number, id: string) {
-  await call(page, "place", pos, yaw, pitch);
-  await frames(page, 2);
-  const p = await call<{ x: number; y: number }>(page, "screenOf", id);
-  await page.mouse.move(p.x, p.y);
-  await call(page, "place", pos, yaw, pitch);
+async function aim(page: Page, pos: number[], id: string, at: string | number[] = id) {
+  const v = page.viewportSize()!;
+  await call(page, "place", pos, 0, 0);
+  await call(page, "face", at);
+  await page.mouse.move(v.width / 2, v.height / 2);
+  await call(page, "face", at);
   await expect(station(page)).toHaveAttribute("data-hover", id);
+}
+
+async function drag(page: Page, dx: number, dy: number) {
+  const from = await page.evaluate(() => ({ x: window.__mouse?.x ?? innerWidth / 2, y: window.__mouse?.y ?? innerHeight / 2 }));
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (dx * i) / 8, from.y + (dy * i) / 8);
+  await page.mouse.up();
 }
 
 test.describe("station", () => {
@@ -63,15 +72,13 @@ test.describe("station", () => {
 
   test("cycles the airlock by hand and opens the inner door", async ({ page }) => {
     await open(page);
-    await aim(page, [0, 0, 2.5], 1.35, -0.05, "airlock-wheel");
-    for (let i = 0; i < 10; i++) {
-      await page.mouse.down();
-      await page.mouse.up();
+    for (let i = 0; i < 5; i++) {
+      await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
+      await drag(page, -260, 0);
     }
     await expect(station(page)).toHaveAttribute("data-airlock", "equal", { timeout: 20_000 });
-    await aim(page, [0.6, 0, 1.4], -0.5, -0.15, "airlock-lever");
-    await page.mouse.down();
-    await page.mouse.up();
+    await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.87, 0.42]);
+    await drag(page, 300, 300);
     await expect(station(page)).toHaveAttribute("data-airlock", "open", { timeout: 10_000 });
   });
 
@@ -81,7 +88,7 @@ test.describe("station", () => {
       const list = (window.__station as unknown as { ids(): string[] }).ids();
       return list.find((x) => x.startsWith("prop-"))!;
     });
-    await aim(page, [0.8, 0, 4.9], 0, -0.75, id);
+    await aim(page, [0.8, 0, 4.9], id);
     await page.mouse.down();
     await page.mouse.up();
     await expect(station(page)).toHaveAttribute("data-held", /helmet/i);
@@ -92,7 +99,7 @@ test.describe("station", () => {
 
   test("turns a held holey token into ice at the vending machine", async ({ page }) => {
     await open(page, { pocket: { v: 1, items: ["token"], found: ["token"], held: "token" }, progress: { airlock: true, pried: false, bay: false, on: [] } });
-    await call(page, "place", [-0.3, 0, -10.6], -Math.PI / 2, -0.05);
+    await aim(page, [-0.3, 0, -10.6], "vending");
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\bice\b/, { timeout: 5_000 });
     expect(await page.getByTestId("pocket").getAttribute("data-items")).not.toMatch(/\btoken\b/);
   });
@@ -109,12 +116,13 @@ test.describe("station", () => {
 test.describe("station on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("taps the valve wheel to turn it", async ({ page }) => {
-    await open(page);
-    await call(page, "place", [0, 0, 2.5], 1.35, -0.05);
+  test("taps a box to pick it up", async ({ page }) => {
+    await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    const id = await page.evaluate(() => (window.__station as unknown as { ids(): string[] }).ids().find((x) => x.startsWith("prop-"))!);
+    await call(page, "place", [0.8, 0, 4.9], 0, 0);
+    await call(page, "face", id);
     await frames(page, 2);
-    const p = await call<{ x: number; y: number }>(page, "screenOf", "airlock-wheel");
-    await page.touchscreen.tap(p.x, p.y);
-    await expect.poll(async () => Number(await station(page).getAttribute("data-pressure")), { timeout: 8_000 }).toBeGreaterThan(0.01);
+    await page.touchscreen.tap(195, 422);
+    await expect(station(page)).toHaveAttribute("data-held", /helmet/i);
   });
 });

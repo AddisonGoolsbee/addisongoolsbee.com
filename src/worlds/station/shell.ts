@@ -70,7 +70,6 @@ function frame(min: V3, max: V3, face: FaceName): Frame {
   }
 }
 
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const axisOf = (d: V3) => (d[0] !== 0 ? 0 : d[1] !== 0 ? 1 : 2);
 
 function toOpening(f: Frame, hole: Hole): Opening {

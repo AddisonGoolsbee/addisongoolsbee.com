@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
 import { createInteract } from "../../engine/interact";
-import { bindLook } from "../../engine/look";
+import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
 import { pocket } from "../../pocket";
 import { createAirlockView } from "./airlockView";
 import { bayDoor, CELL_CRATE } from "./bayView";
@@ -9,12 +9,11 @@ import { createCubeView } from "./cubeView";
 import { CHAIN, createCrew, VENDING_PLACE } from "./crew";
 import { createDeckView, MISSING_STAR, SCOPE_EYE } from "./deckView";
 import { disposeTree, shared } from "./geo";
-import { DOWN, faceOnPlate, FACE_NAME, visit, type Face, type Tour } from "./gravity";
+import { DOWN, faceOnPlate, visit, type Face, type Tour } from "./gravity";
 import { createHubView, LOCKER_CODE } from "./hubView";
-import { Input } from "./input";
-import { ZoomLook } from "./zoomLook";
 import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./layout";
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
+import { createGrowView } from "./growView";
 import { createNookView } from "./nookView";
 import { Player } from "./player";
 import { ITEM, PLACE, UNLOCK } from "./pocket";
@@ -24,8 +23,10 @@ import { buildRooms } from "./rooms";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
 import { StationSound } from "./sound";
-import { BEACONS, buildExterior, buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
-import { Targets, type Target } from "./targets";
+import { BEACONS, buildExterior } from "./exterior";
+import { buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
+import { REACH, Targets, type Target } from "./targets";
+import { createTinker, partMesh, PARTS, SNAP, type Part } from "./tinker";
 import { createUvView } from "./uvView";
 
 export type Mode = "intro" | "play" | "scope" | "launch";
@@ -43,7 +44,6 @@ export interface HudState {
   zeroG: boolean;
   walked: number;
   crouched: boolean;
-  finder: boolean;
   frame: number;
 }
 
@@ -55,7 +55,6 @@ export interface StationOptions {
   hud: {
     ready(): void;
     state(patch: Partial<HudState>): void;
-    toast(text: string): void;
     fade(color: string, opacity: number, ms: number): void;
     intro(on: boolean): void;
   };
@@ -104,7 +103,7 @@ export function createStation(o: StationOptions) {
   scene.add(stars, buildScopeField(SCOPE_EYE, MISSING_STAR));
   for (const o of [moon, stars]) o.layers.enable(SCOPE_LAYER);
   const beacons = BEACONS.map((b) => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: b.color }));
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(b.size, 0), new THREE.MeshBasicMaterial({ color: b.color }));
     m.position.set(...b.pos);
     scene.add(m);
     return { mesh: m, phase: b.phase };
@@ -150,14 +149,13 @@ export function createStation(o: StationOptions) {
     b.position.copy(p);
   };
 
-  const toast = (t: string) => o.hud.toast(t);
   const play = sound.play.bind(sound);
   let alive = true;
   let mode: Mode = calm ? "play" : "intro";
   let introT = 0;
 
   const PLAY_PITCH: [number, number] = [-1.3, 1.3];
-  const look = new ZoomLook({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH, reduced: calm });
+  const look = new Look({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH });
   let playView = { yaw: SPAWN.yaw, pitch: 0 };
   const eye = new THREE.Vector3();
   const near = new THREE.Vector3();
@@ -166,18 +164,16 @@ export function createStation(o: StationOptions) {
     surface: o.canvas,
     camera,
     look,
-    intercept: (source) => {
+    intercept: () => {
       if (mode !== "play") return true;
       if (!player.grabber.held) return false;
-      if (source === "key") player.grabber.release();
-      else throwHeld();
+      throwHeld();
       return true;
     },
   });
-  const targets = new Targets(interact, (t) => t.meshes[0].getWorldPosition(near).distanceTo(eye) < (t.reach ?? 2.8) + 3);
+  const targets = new Targets(interact, (t) => t.meshes[0].getWorldPosition(near).distanceTo(eye) < (t.reach ?? REACH) + 3);
   const airlock = createAirlockView(scene, progress.airlock, {
     play,
-    toast,
     hiss: (l, p) => sound.setHiss(l, p),
     calm,
     opened: () => {
@@ -191,15 +187,8 @@ export function createStation(o: StationOptions) {
 
   const hub = createHubView(scene, grid, pocket.found(UNLOCK.locker), {
     play,
-    toast,
     calm,
     changed: (load) => powerChanged(load),
-    tryFuse: () => {
-      if (!pocket.has(ITEM.fuse)) return false;
-      pocket.at(PLACE.fuse, true);
-      pocket.hold(ITEM.fuse);
-      return true;
-    },
     lockerOpened: () => pocket.unlock(UNLOCK.locker),
     takeFinder: () => {
       play("pickup");
@@ -214,24 +203,17 @@ export function createStation(o: StationOptions) {
   const tour: Tour = { visited: [] };
   let moonOn = false;
   let moonBody: Body | null = null;
+  const moonCenter = new THREE.Vector3(...CUBE_CENTER);
+  const lastOrbit = new THREE.Vector3();
+  let orbitWalk = 0;
   const cube = createCubeView(scene, LOCKER_CODE, {
     calm,
-    tryMoon: () => {
-      if (!pocket.has(ITEM.moon)) {
-        play("dead");
-        toast("An empty cradle, just the size of something round.");
-        return false;
-      }
-      pocket.hold(pocket.held() === ITEM.moon ? null : ITEM.moon);
-      return true;
-    },
   });
   cube.targets.forEach((t) => targets.add(t));
   const cubeDoor = kinematic([0.12, 2.6, 2.4], cube.door.position);
 
   const nook = createNookView(scene, progress.pried, {
     play,
-    toast,
     takeFuse: () => {
       play("pickup");
       pocket.give(ITEM.fuse);
@@ -248,7 +230,7 @@ export function createStation(o: StationOptions) {
       physics.remove(panelBody);
       const pos = nook.panel.position.clone().add(new THREE.Vector3(0.25, 0.55, 0));
       scene.remove(nook.panel);
-      const loose = props.boxThing([pos.x, pos.y, pos.z], [0.06, 1.1, 1.2], "#b9bcc6", "Loose panel", 5);
+      const loose = props.boxThing([pos.x, pos.y, pos.z], [0.06, 1.1, 1.2], "#b9bcc6", "Panel", 5);
       loose.body.velocity.set(1.6, 0.6, 0.2);
       loose.body.angular.set(0, 0.4, -1.2);
     },
@@ -263,9 +245,20 @@ export function createStation(o: StationOptions) {
     { center: [-4.9, 0.35, -12.22], half: [0.7, 0.35, 0.23] },
   ].forEach((c) => addStatic({ center: c.center as V3, half: c.half as V3, yaw: 0 }));
 
-  const crew = createCrew(scene, { play, toast, has: (id) => pocket.has(id), give: (id) => pocket.give(id) });
+  const crew = createCrew(scene, { play, has: (id) => pocket.has(id), give: (id) => pocket.give(id) });
   crew.targets.forEach((t) => targets.add(t));
   crew.colliders.forEach(addStatic);
+
+  const grow = createGrowView(scene, pocket.has(ITEM.glowbulb) || pocket.found(UNLOCK.tinker), {
+    play,
+    harvest: () => pocket.give(ITEM.glowbulb),
+  });
+  grow.targets.forEach((t) => targets.add(t));
+  grow.colliders.forEach(addStatic);
+
+  const tinker = createTinker(scene, pocket.found(UNLOCK.tinker), { play });
+  tinker.targets.forEach((t) => targets.add(t));
+  const tinkerBody = kinematic([0.6, 1.25, 0.45], tinker.position.clone().setY(0.63));
 
   const deck = createDeckView(scene, {
     play,
@@ -282,14 +275,9 @@ export function createStation(o: StationOptions) {
   let bayOpen = progress.bay ? 1 : 0;
   targets.add({
     id: "bay-door",
-    label: () => (grid.on.bay || progress.bay ? "Cargo bay door" : "Cargo bay door · no power"),
-    verb: () => "Knock",
+    label: () => "Cargo door",
     meshes: [bayDoorMesh],
     enabled: () => bayOpen < 0.5,
-    press: () => {
-      play("thud", 0.8);
-      if (!grid.on.bay) toast("Sealed. The breaker panel in the hub runs this door.");
-    },
   });
 
   const uv = createUvView(scene);
@@ -297,15 +285,16 @@ export function createStation(o: StationOptions) {
   const lit = { value: grid.on.lights ? 1 : 0 };
 
   const props = new Props(physics, scene);
-  props.boxThing([0.8, 0.2, 3.9], [0.3, 0.3, 0.3], "#f3f2ee", "Spare helmet box", 1.2);
-  props.boxThing([-0.9, 0.05, 1.3], [0.32, 0.03, 0.42], "#ffcf3f", "Clipboard · 'cycle the lock, then the lever'", 0.4);
+  props.boxThing([0.8, 0.2, 3.9], [0.3, 0.3, 0.3], "#f3f2ee", "Helmet box", 1.2);
+  props.boxThing([-0.9, 0.05, 1.3], [0.32, 0.03, 0.42], "#ffcf3f", "Clipboard", 0.4);
   props.boxThing([-3.2, 0.2, -17.0], [0.55, 0.28, 0.3], "#ff4d6d", "Toolbox", 6);
-  props.ball([2.6, 0.4, -16.6], "#2fc6b3", "Training ball", 0.24, 0.6);
-  props.ball([-5.6, 0.3, -11.0], "#ffcf3f", "Squishy moon ball", 0.16, 0.3);
-  props.boxThing([-2.6, 0.08, -29.8], [0.1, 0.13, 0.1], "#f3f2ee", "Mug · 'world's okayest astronaut'", 0.3);
+  props.ball([2.6, 0.4, -16.6], "#2fc6b3", "Ball", 0.24, 0.6);
+  props.ball([-5.6, 0.3, -11.0], "#ffcf3f", "Squishy ball", 0.16, 0.3);
+  props.boxThing([-2.6, 0.08, -29.8], [0.1, 0.13, 0.1], "#f3f2ee", "Mug", 0.3);
   ["#ff4d6d", "#ffcf3f", "#2fc6b3", "#a26bff"].forEach((hex, i) => props.weight([-15.5 + i * 1.2, 0.25, -17.2 - (i % 2) * 0.6], hex));
-  props.boxThing([-12.0, 0.45, -22.6], [0.5, 0.9, 0.5], "#5d6680", "Bolted-down chair · not bolted", 8);
-  props.boxThing([-14.5, 0.07, -21.5], [0.1, 0.13, 0.1], "#ffcf3f", "Mug · floats nicely", 0.3);
+  props.boxThing([-12.0, 0.45, -22.6], [0.5, 0.9, 0.5], "#5d6680", "Chair", 8);
+  props.boxThing([-14.5, 0.07, -21.5], [0.1, 0.13, 0.1], "#ffcf3f", "Mug", 0.3);
+  props.boxThing([11.2, 1.4, -19.0], [0.08, 0.42, 0.06], "#ff4d6d", "Wrench", 1.2);
   const crates = props.crates(grid.cell);
   const crate7 = crates.find((c) => c.crate === CELL_CRATE)!;
   let cellReleased = grid.cell;
@@ -319,20 +308,9 @@ export function createStation(o: StationOptions) {
   let pearlPending = false;
   targets.add({
     id: "lodger",
-    label: () =>
-      ({ drift: "The lodger · minding its business", shy: "The lodger · startled", curious: "The lodger · curious about you", hungry: "The lodger · it can smell your pocket", eating: "The lodger · munching", content: "The lodger · content" })[lodger.mood],
-    verb: () => (pocket.has(ITEM.ration) ? "Feed" : "Wave at"),
+    label: () => "Lodger",
     meshes: lodgerView.meshes,
     reach: 4,
-    press: () => {
-      if (pocket.has(ITEM.ration)) {
-        pocket.at(PLACE.lodger, true);
-        pocket.hold(ITEM.ration);
-      } else {
-        play("chirp");
-        lodger.vel[1] += 0.8;
-      }
-    },
   });
 
   const off: (() => void)[] = [];
@@ -340,7 +318,6 @@ export function createStation(o: StationOptions) {
     pocket.onUse(ITEM.fuse, () => {
       grid.fuse = true;
       hub.showFuse();
-      toast("The fuse seats with a click. The DO NOT breaker is live.");
     }),
     pocket.onUse(ITEM.ration, () => {
       feed(lodger);
@@ -349,9 +326,9 @@ export function createStation(o: StationOptions) {
     }),
     pocket.onUse(ITEM.finder, () => {
       play("spin");
-      toast("There. Exactly where the card's empty hole says.");
     }),
     pocket.onUse(CHAIN.token, () => crew.vend()),
+    pocket.onUse(ITEM.glowbulb, () => tinker.wake()),
   );
 
   const player = new Player(physics, new THREE.Vector3(...SPAWN.pos));
@@ -397,16 +374,17 @@ export function createStation(o: StationOptions) {
     const notes = [0, 4, 7, 9, 7, 4, 2, 4, 0];
     notes.forEach((n, i) => window.setTimeout(() => alive && play(i % 3 === 2 ? "chirp" : "beep", 1), i * 260 + n * 3));
     if (area === "bay" || dist(lodger.pos) < 12) lodger.vel[1] += 0.5;
-    toast("A little looping tune. Somewhere, something chirps along.");
   };
 
   const dist = (p: V3) => player.feet.distanceTo(tmp.set(...p));
+  const dist3 = (p: V3) => eye.distanceTo(tmp.set(...p));
+  const aimed = (id: string) => mode === "play" && interact.hovered?.id.split(":")[0] === id;
 
   const enterScope = () => {
     mode = "scope";
     playView = { yaw: look.yaw, pitch: look.pitch };
     look.pitchRange = [-0.2, 1.2];
-    look.zoom = 0.25;
+    look.zoom = 5;
     look.set(Math.atan2(-MISSING_STAR.x, -MISSING_STAR.z) + 0.12, Math.asin(MISSING_STAR.y) - 0.03);
     pocket.at(PLACE.telescope, false);
   };
@@ -426,14 +404,27 @@ export function createStation(o: StationOptions) {
     o.hud.fade("#fff5dc", 1, 2400);
   };
 
-  const input = new Input(o.root, {
-    key: (code, down, repeat) => key(code, down, repeat),
-    gesture: () => {
-      sound.wake();
-      if (mode === "intro" && introT > 0.4) endIntro();
-    },
-  });
-  const unbindLook = bindLook(o.canvas, look, { claim: (e) => input.owns(e.pointerId) });
+  const controls = new Controls();
+  const touch = createTouchControls(o.root, controls);
+  const binding = bindLook(o.canvas, look, { controls, claim: touch.claim });
+  let suspended = false;
+  const gesture = () => {
+    sound.wake();
+    if (mode === "intro" && introT > 0.4) endIntro();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.target as HTMLElement).closest?.("a,button,input,textarea")) return;
+    const down = e.type === "keydown";
+    if (!down) return;
+    gesture();
+    if (!e.repeat && key(e.code)) e.preventDefault();
+  };
+  const onMenu = (e: Event) => e.preventDefault();
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKey);
+  o.root.addEventListener("pointerdown", gesture);
+  o.root.addEventListener("contextmenu", onMenu);
 
   const throwHeld = () => {
     const b = player.grabber.throw(aimDir.clone(), player.controller.up);
@@ -443,7 +434,6 @@ export function createStation(o: StationOptions) {
   const propTarget = (p: Prop): Target => ({
     id: `prop-${p.body.id}`,
     label: () => p.label,
-    verb: () => "Grab",
     meshes: [p.object],
     enabled: () => !player.grabber.held,
     press: () => {
@@ -454,20 +444,32 @@ export function createStation(o: StationOptions) {
 
   const propTargets = new Map<Prop, Target>();
   const addProp = (p: Prop) => propTargets.set(p, targets.add(propTarget(p)));
+  const partProps = new Map<Part, Prop>();
+  if (!tinker.awake) {
+    for (const part of Object.keys(PARTS) as Part[]) {
+      const d = PARTS[part];
+      const prop = props.add(partMesh(part), { shape: box(...d.size), position: new THREE.Vector3(...d.spawn), mass: d.mass, restitution: 0.3, friction: 0.6, angular: new THREE.Vector3(0, part === "wheel" ? 2.5 : 0, 0) }, d.label, "thing");
+      partProps.set(part, prop);
+    }
+  }
   props.list.forEach(addProp);
+  const removeProp = (p: Prop) => {
+    if (player.grabber.held === p.body) player.grabber.release();
+    targets.remove(propTargets.get(p)!);
+    propTargets.delete(p);
+    props.remove(p);
+  };
 
-  const key = (code: string, down: boolean, repeat: boolean) => {
-    if (!down) return false;
-    if (repeat) return code === "Space";
+  const key = (code: string) => {
     if ((code === "Escape" || code === "KeyE" || code === "Enter") && mode === "scope") {
       leaveScope();
       return true;
     }
-    if (code === "KeyQ" && player.grabber.held) {
+    if (code === "KeyE" && player.grabber.held) {
       player.grabber.release();
       return true;
     }
-    return code === "Space";
+    return false;
   };
 
   const resize = () => {
@@ -517,22 +519,17 @@ export function createStation(o: StationOptions) {
     const at = crate7.body.position.clone();
     cell = props.cell(at.add(new THREE.Vector3(0, 0.1, 0)), crate7.body.velocity.clone().add(new THREE.Vector3(0, Math.min(2, speed * 0.3), 0)));
     addProp(cell);
-    toast("The latch gives. A fresh fuel cell tumbles out.");
   };
 
   const insertCell = (p: Prop) => {
-    targets.remove(propTargets.get(p)!);
-    propTargets.delete(p);
-    props.remove(p);
+    removeProp(p);
     cell = null;
     grid.cell = true;
     play("clunk", 1.4);
     play("equal");
     pocket.unlock(UNLOCK.cell);
-    toast("The reactor gulps the cell. Output doubled.");
   };
 
-  const camQ = new THREE.Quaternion();
   const introFrom = new THREE.Vector3(36, 16, 44);
   const introTo = new THREE.Vector3(0, 1.6, 12);
   let raf = 0;
@@ -551,38 +548,26 @@ export function createStation(o: StationOptions) {
     impactBudget = Math.max(0, impactBudget - dt * 12);
     plateCooldown -= dt;
 
-    look.enabled = mode === "play" || mode === "scope";
     look.update(dt);
 
     const c = player.controller;
     const g = physics.gravityAt(c.body.position, tmp).length();
     const zeroG = g < 0.6;
-    const fwd = (input.held("KeyW") ? 1 : 0) - (input.held("KeyS") ? 1 : 0) - input.stick.y;
-    const side = (input.held("KeyD") ? 1 : 0) - (input.held("KeyA") ? 1 : 0) + input.stick.x;
     const playing = mode === "play";
-    c.yaw = look.yaw;
-    if (playing && zeroG) {
-      camera.quaternion.copy(c.view(look.pitch, camQ));
-      const dir = new THREE.Vector3();
-      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-      dir.addScaledVector(f, fwd).addScaledVector(r, side);
-      if (input.held("Space")) dir.add(c.up);
-      if (input.held("KeyC")) dir.sub(c.up);
-      player.drift(dir, dt);
-      c.input = { x: 0, z: 0, run: false, jump: false };
-    } else {
-      c.input = playing
-        ? { x: Math.max(-1, Math.min(1, side)), z: Math.max(-1, Math.min(1, fwd)), run: input.held("ShiftLeft", "ShiftRight") || Math.hypot(input.stick.x, input.stick.y) > 0.95, jump: input.held("Space") }
-        : { x: 0, z: 0, run: false, jump: false };
+    if (suspended !== !playing) {
+      binding.suspend((suspended = !playing));
+      look.enabled = playing || mode === "scope";
     }
-
+    c.yaw = look.yaw;
+    c.pitch = look.pitch;
+    if ((c.mode === "fly") !== (playing && zeroG)) c.fly(playing && zeroG);
+    if (playing) controls.read(c.input);
+    else Object.assign(c.input, { x: 0, z: 0, run: false, jump: false });
     const feetNow = player.feet;
     const ax = feetNow.x;
     const az = feetNow.z;
     const near = (x0: number, x1: number, z0: number, z1: number) => ax > x0 && ax < x1 && az > z0 && az < z1;
-    const wantCrouch = area === "duct" || near(-1.3, -0.35, -8, -6) || near(-5.2, -3.6, -9.7, -8.6);
-    if (wantCrouch !== player.crouched) player.crouch(wantCrouch);
+    c.input.crouch = playing && (c.input.crouch || area === "duct" || near(-1.3, -0.35, -8, -6) || near(-5.2, -3.6, -9.7, -8.6));
 
     for (const [i, leaf] of airlockLeaves.entries()) place(leaf, tmp.set((i ? 0.4 : -0.4) + (i ? 1 : -1) * airlock.model.door * 0.82, 1.1, 0), dt);
     place(cubeDoor, tmp.copy(cube.door.position), dt);
@@ -596,7 +581,7 @@ export function createStation(o: StationOptions) {
     } else if (floor && grid.on.gravity) cubeG.set(...DOWN[floor]).multiplyScalar(G);
     else cubeG.set(0, 0, 0);
 
-    const lodgerSense = { player: [ax, feetNow.y, az] as V3, playerSpeed: c.body.velocity.length(), dark: lit.value < 0.5, food: pocket.has(ITEM.ration) };
+    const lodgerSense = { player: [ax, feetNow.y, az] as V3, playerSpeed: c.body.velocity.length(), dark: lit.value < 0.5, food: pocket.held() === ITEM.ration };
     stepLodger(lodger, lodgerSense, { min: BAY.min, max: BAY.max }, dt);
     place(lodgerBody, tmp.set(...lodger.pos), dt);
     if (pearlPending && lodger.eatT <= 0) {
@@ -607,8 +592,7 @@ export function createStation(o: StationOptions) {
       const pm = pearl;
       targets.add({
         id: "pearl",
-        label: () => "The glowing pearl",
-        verb: () => "Take",
+        label: () => "Pearl",
         meshes: [pm],
         enabled: () => pm.visible,
         press: () => {
@@ -618,7 +602,6 @@ export function createStation(o: StationOptions) {
           return null;
         },
       });
-      toast("The lodger hums, and leaves something behind.");
     }
     if (pearl?.visible) {
       pearl.position.y += Math.sin(time * 1.3) * 0.002;
@@ -636,15 +619,18 @@ export function createStation(o: StationOptions) {
         play("whoosh");
         play("spin");
         wakeAll();
-        toast(`Down is now ${FACE_NAME[face]}.`);
       }
     }
 
     if (cell && cell.body.position.distanceTo(SOCKET) < 0.75 && !cell.body.held) insertCell(cell);
-    if (cell && cell.body.held && cell.body.position.distanceTo(SOCKET) < 0.6) {
-      player.grabber.release();
-      insertCell(cell);
+    if (cell && cell.body.held && cell.body.position.distanceTo(SOCKET) < 0.6) insertCell(cell);
+    for (const [part, prop] of partProps) {
+      if (prop.body.position.distanceTo(tinker.slot(part, tmp)) > SNAP) continue;
+      removeProp(prop);
+      partProps.delete(part);
+      tinker.attach(part);
     }
+    place(tinkerBody, tmp.set(tinker.position.x, 0.63, tinker.position.z), dt);
 
     if (airlock.flow > 0) {
       for (const p of props.list) {
@@ -653,14 +639,13 @@ export function createStation(o: StationOptions) {
       }
     }
 
-    const moonWant = pocket.held() === ITEM.moon && area === "cube";
+    const moonWant = pocket.held() === ITEM.moon && area === "cube" && (moonOn || aimed("cube-cradle"));
     if (moonWant !== moonOn) {
       moonOn = moonWant;
       if (moonOn) {
         physics.fields = [...stationFields, cubeField, moonField];
         moonBody = physics.add({ shape: sphere(1.5), kind: "static", position: new THREE.Vector3(...CUBE_CENTER) });
         play("spin");
-        toast("The pocket moon floats up and swells. Everything in here falls toward it.");
       } else {
         physics.fields = [...stationFields, cubeField];
         if (moonBody) physics.remove(moonBody);
@@ -671,7 +656,7 @@ export function createStation(o: StationOptions) {
     }
 
     if (player.grabber.held) {
-      ndc.set(look.input === "keys" ? 0 : look.aim.x, look.input === "keys" ? 0 : look.aim.y);
+      ndc.set(look.centered ? 0 : look.aim.x, look.centered ? 0 : look.aim.y);
       ray.setFromCamera(ndc, camera);
       aimDir.copy(ray.ray.direction);
       player.grabber.aim(eye, aimDir);
@@ -681,7 +666,7 @@ export function createStation(o: StationOptions) {
     physics.sync();
 
 
-    player.eye(physics.alpha, dt, calm, eye);
+    c.eye(physics.alpha, eye);
     const feet = player.feet;
     if (c.grounded) walked += Math.min(1, feet.distanceTo(lastFeet));
     lastFeet.copy(feet);
@@ -692,13 +677,22 @@ export function createStation(o: StationOptions) {
       setVisible(area);
       if (area === "nook") pocket.unlock(UNLOCK.crawlspace);
     }
-    pocket.at(PLACE.fuse, eye.distanceTo(hub.panelPosition) < 3.2);
-    pocket.at(PLACE.lodger, area === "bay" && dist(lodger.pos) < 5);
-    pocket.at(PLACE.cube, area === "cube");
-    pocket.at(VENDING_PLACE, mode === "play" && crew.facing(eye, camera.getWorldDirection(tmp)));
+    pocket.at(PLACE.fuse, aimed("fuse-socket"));
+    pocket.at(PLACE.lodger, area === "bay" && lodger.mood === "hungry" && dist3(lodger.pos) < 1.6);
+    if (moonOn && c.grounded) {
+      const u = tmp.subVectors(c.body.position, moonCenter).normalize();
+      const step = Math.acos(Math.max(-1, Math.min(1, u.dot(lastOrbit))));
+      if (step > 0.01) {
+        orbitWalk += step;
+        lastOrbit.copy(u);
+      }
+    } else if (moonOn) lastOrbit.subVectors(c.body.position, moonCenter).normalize();
+    else orbitWalk = 0;
+    pocket.at(PLACE.cube, area === "cube" && orbitWalk > Math.PI * 2);
+    pocket.at(PLACE.robot, tinker.assembled && !tinker.awake && aimed("tinker"));
+    pocket.at(VENDING_PLACE, aimed("vending"));
     if (area === "cube" && c.grounded && floor && !moonOn && visit(tour, floor)) {
       pocket.give(ITEM.sticker);
-      toast("You have stood on every side of this room. A sticker drops out of a vent.");
     }
 
     if (mode === "intro") {
@@ -721,8 +715,7 @@ export function createStation(o: StationOptions) {
         pocket.hold(ITEM.finder);
       }
     } else {
-      camera.position.copy(eye);
-      camera.quaternion.copy(c.view(look.pitch, camQ));
+      c.place(camera, look.pitch, physics.alpha, dt, { fov: camera.aspect < 0.8 ? 80 : 70, reduced: calm });
       deck.goldStar.visible = false;
     }
     if (mode === "launch") {
@@ -735,12 +728,12 @@ export function createStation(o: StationOptions) {
       }
     } else shake = Math.max(0, shake - dt);
     if (shake > 0 && !calm) camera.position.add(tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake));
-    camera.fov = mode === "scope" ? 14 : camera.aspect < 0.8 ? 80 : 70;
+    if (mode !== "play") {
+      camera.fov = mode === "scope" ? 14 : camera.aspect < 0.8 ? 80 : 70;
+      camera.updateProjectionMatrix();
+    }
     camera.layers.set(mode === "scope" ? SCOPE_LAYER : 0);
-    camera.updateProjectionMatrix();
 
-    targets.sync();
-    interact.note(mode === "play" && player.grabber.held ? { key: look.input === "touch" ? "Tap" : "Click", text: "Throw it · Q drops" } : null);
     interact.update();
 
     lit.value += ((grid.on.lights ? 1 : 0) - lit.value) * (1 - Math.exp(-(calm ? 30 : 2.5) * dt));
@@ -758,12 +751,14 @@ export function createStation(o: StationOptions) {
     airlock.update(dt, time);
     hub.update(dt, time);
     cube.update(dt, floor, grid.on.gravity, moonOn);
-    nook.update(dt, time);
+    nook.update(dt, time, calm);
+    grow.update(dt, time, lit.value, uvLevel.value, calm);
+    tinker.update(dt, time, eye, calm);
     crew.update(dt, time, calm);
     deck.update(dt, time, grid.on.shutters);
     uv.update(uvLevel.value, time);
     lodgerView.update(lodger, dt, time, tmp.set(eye.x, eye.y, eye.z), lit.value < 0.5);
-    for (const b of beacons) b.mesh.visible = (time * 0.8 + b.phase) % 1 < 0.18;
+    for (const b of beacons) b.mesh.visible = mode === "intro" && (time * 0.8 + b.phase) % 1 < 0.18;
 
     renderer.render(scene, camera);
 
@@ -783,8 +778,7 @@ export function createStation(o: StationOptions) {
         grounded: c.grounded,
         zeroG,
         walked: Math.round(walked * 10) / 10,
-        crouched: player.crouched,
-        finder: pocket.has(ITEM.finder),
+        crouched: c.crouched,
         frame,
       });
     }
@@ -810,19 +804,30 @@ export function createStation(o: StationOptions) {
         p.project(camera);
         return { x: (p.x * 0.5 + 0.5) * o.root.clientWidth, y: (-p.y * 0.5 + 0.5) * o.root.clientHeight, behind: p.z > 1 };
       },
+      face(at: string | V3) {
+        const p = typeof at === "string" ? new THREE.Box3().setFromObject(targets.list.find((x) => x.id === at)!.meshes[0]).getCenter(new THREE.Vector3()) : new THREE.Vector3(...at);
+        const d = p.sub(player.controller.eye(1)).normalize();
+        look.set(Math.atan2(-d.x, -d.z), Math.asin(d.y));
+      },
       skipIntro: endIntro,
       view: () => ({ yaw: look.yaw, pitch: look.pitch }),
       ids: () => targets.list.map((t) => t.id),
+      labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
+      state: () => ({ lever: airlock.model.lever, gripping: interact.gripping, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake }),
       use(id: string) {
-        targets.list.find((x) => x.id === id)?.press();
+        targets.list.find((x) => x.id === id)?.press?.();
       },
     },
     destroy() {
       alive = false;
       cancelAnimationFrame(raf);
       observer.disconnect();
-      unbindLook();
-      input.destroy();
+      binding.dispose();
+      touch.dispose();
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      o.root.removeEventListener("pointerdown", gesture);
+      o.root.removeEventListener("contextmenu", onMenu);
       targets.dispose();
       interact.dispose();
       off.forEach((f) => f());

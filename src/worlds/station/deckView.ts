@@ -15,6 +15,9 @@ export interface DeckHooks {
   launch(): void;
 }
 
+const HANDLE_TRAVEL = 0.55;
+const DOWN = new THREE.Vector3(0, -1, 0);
+
 export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
   const group = new THREE.Group();
   scene.add(group);
@@ -81,6 +84,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
   const hatchState = { value: 1 };
   let pulled = 0;
   let pulling = false;
+  let yank = 0;
   let launching = false;
   const podGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTexture(), color: "#ff4d6d", transparent: true, depthWrite: false, opacity: 0.5 }));
   podGlow.position.set(-7.0, 1.95, -33);
@@ -99,26 +103,33 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
     {
       id: "telescope",
       label: () => "Telescope",
-      verb: () => "Look through",
       meshes: [tube],
       press: () => hooks.scope(),
     },
     {
       id: "pod-handle",
-      label: () => (launching ? "Launching" : "Launch handle · pull to drop to the moon"),
-      verb: () => "Pull",
+      label: () => "Handle",
       meshes: [handle],
       enabled: () => !launching,
-      press: () => {
-        pulling = true;
+      grip: {
+        motion: { kind: "slide", axis: DOWN },
+        start: () => {
+          pulling = true;
+          yank = pulled;
+        },
+        move: (d) => {
+          const next = Math.min(1, Math.max(0, yank + d / HANDLE_TRAVEL));
+          const applied = (next - yank) * HANDLE_TRAVEL;
+          yank = next;
+          return applied;
+        },
+        end: () => (pulling = false),
       },
     },
     {
       id: "pod-hatch",
-      label: () => "Escape pod sign",
-      verb: () => "Tap",
+      label: () => "Sign",
       meshes: [podSign],
-      press: () => hooks.play("thud", 0.5),
     },
   ];
 
@@ -137,8 +148,9 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       open.value += open.vel * dt;
       floorSlats.forEach((s, i) => (s.rotation.x = Math.min(1, Math.max(0, open.value * 1.4 - i * 0.07)) * (Math.PI / 2)));
       windowSlats.forEach((s, i) => (s.rotation.x = Math.min(1, Math.max(0, open.value * 1.4 - i * 0.1)) * (Math.PI / 2)));
-      if (pulling) pulled = Math.min(1, pulled + dt * 1.6);
-      handle.position.y = 2.35 - pulled * 0.55;
+      if (pulling) pulled += (yank - pulled) * Math.min(1, dt * 14);
+      else if (!launching) pulled += (0 - pulled) * Math.min(1, dt * 5);
+      handle.position.y = 2.35 - pulled * HANDLE_TRAVEL;
       if (pulled >= 0.95 && !launching) {
         launching = true;
         hooks.play("clunk", 1.3);

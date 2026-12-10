@@ -2,11 +2,21 @@ import * as THREE from "three";
 import { conduit, CONDUIT_COLOR } from "./conduits";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, labelPlate, meshOf, Puffs } from "./parts";
-import { capacity, drawn, flip, LABEL, LOADS, type Grid, type Load } from "./power";
+import { capacity, drawn, flip, LOADS, type Grid, type Load } from "./power";
 import type { Cue } from "./sound";
 import type { Target } from "./targets";
 
 export const LOCKER_CODE = [6, 2, 8];
+const THROW = 0.6;
+const DIGIT_ANGLE = (Math.PI * 2) / 10;
+const X = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+
+function worldAxis(o: THREE.Object3D, local: THREE.Vector3, axis: THREE.Vector3, center: THREE.Vector3) {
+  o.updateWorldMatrix(true, false);
+  o.getWorldPosition(center);
+  axis.copy(local).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())).normalize();
+}
 const PANEL_YAW = (3 * Math.PI) / 4;
 const LOCKER_YAW = -Math.PI / 4;
 const wallPoint = (deg: number, inset: number) => {
@@ -16,10 +26,8 @@ const wallPoint = (deg: number, inset: number) => {
 
 export interface HubHooks {
   play(cue: Cue, strength?: number): void;
-  toast(text: string): void;
   calm: boolean;
   changed(load: Load, on: boolean): void;
-  tryFuse(): boolean;
   lockerOpened(): void;
   takeFinder(): void;
   hasFinder(): boolean;
@@ -29,6 +37,10 @@ interface Breaker {
   load: Load;
   pivot: THREE.Group;
   handle: THREE.Mesh;
+  held: boolean;
+  stuck: boolean;
+  axis: THREE.Vector3;
+  center: THREE.Vector3;
   angle: { value: number; vel: number };
 }
 
@@ -69,14 +81,13 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     b.box([-0.09, -0.05, 0.22], [0.09, 0.05, 0.3], color(CONDUIT_COLOR[load]));
     const handle = meshOf(b);
     pivot.add(handle);
-    const tag = labelPlate(load === "uv" ? "DO NOT" : LABEL[load].split(" ").slice(-1)[0].toUpperCase(), 0.44, 0.11, {
-      bg: load === "uv" ? "#ff4d6d" : "#f3f2ee",
-      fg: "#1a2138",
-      size: 0.62,
-    });
-    tag.position.set(x, 1.17, 0.09);
-    panel.add(tag);
-    return { load, pivot, handle, angle: { value: grid.on[load] ? -0.6 : 0.6, vel: 0 } };
+    if (load === "uv") {
+      const tag = labelPlate("DO NOT", 0.44, 0.11, { bg: "#ff4d6d", fg: "#1a2138", size: 0.62 });
+      tag.position.set(x, 1.17, 0.09);
+      tag.rotation.z = 0.08;
+      panel.add(tag);
+    }
+    return { load, pivot, handle, held: false, stuck: false, axis: new THREE.Vector3(), center: new THREE.Vector3(), angle: { value: grid.on[load] ? -THROW : THROW, vel: 0 } };
   });
 
   const fuseSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 8), new THREE.MeshLambertMaterial({ color: "#0a0e1f", flatShading: true }));
@@ -148,10 +159,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
   for (let y = 1.55; y < 1.9; y += 0.08) doorB.box([0.2, y, 0.03], [0.84, y + 0.03, 0.05], color("#363d52"));
   const lockerDoor = meshOf(doorB);
   doorPivot.add(lockerDoor);
-  const note = labelPlate("code? look up. way up.", 0.5, 0.13, { bg: "#fff5dc", fg: "#1a2138", size: 0.42 });
-  note.position.set(0.52, 1.3, 0.052);
-  note.rotation.z = 0.06;
-  doorPivot.add(note);
   const digitsTex: THREE.CanvasTexture[] = [];
   const wheels = LOCKER_CODE.map((_, i) => {
     const tex = canvasTexture(64, 640, (g) => {
@@ -170,7 +177,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     m.rotation.z = Math.PI / 2;
     m.position.set(0.37 + i * 0.15, 1.05, 0.08);
     doorPivot.add(m);
-    return { mesh: m, value: 0, shown: { value: 0, vel: 0 } };
+    return { mesh: m, value: 0, roll: 0, axis: new THREE.Vector3(), center: new THREE.Vector3(), shown: { value: 0, vel: 0 } };
   });
   const finderTex = canvasTexture(160, 112, (g) => {
     g.fillStyle = "#e9dcb4";
@@ -207,23 +214,37 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       b.angle.vel += -26;
       tripFlash.t = 0.5;
       for (let i = 0; i < 30; i++) sparks.emit(here, new THREE.Vector3(0, 1.2, 0), 3.5, 0.7);
-      hooks.toast(`Overload! ${LABEL[b.load]} needs ${needLabel(b.load)}, and the reactor only has ${capacity(grid) - drawn(grid)} spare.`);
     } else {
       hooks.play("dead");
       b.angle.vel += -8;
-      hooks.toast("Nothing. The DO NOT circuit has no fuse.");
     }
   };
-  const needLabel = (load: Load) => (load === "gravity" ? "2 units" : "1 unit");
 
   const breakerTargets: Target[] = breakers.map((b) => ({
     id: `breaker-${b.load}`,
-    label: () => `${LABEL[b.load]} · ${grid.on[b.load] ? "on" : "off"}`,
-    verb: () => (grid.on[b.load] ? "Switch off" : "Switch on"),
+    label: () => "Breaker",
     meshes: [b.handle],
     reach: 3,
-    press: () => {
-      flipBreaker(b);
+    grip: {
+      motion: { kind: "turn", axis: b.axis, center: b.center },
+      start: () => {
+        worldAxis(b.pivot, X, b.axis, b.center);
+        b.held = true;
+        b.stuck = false;
+      },
+      move: (angle) => {
+        if (b.stuck) return 0;
+        const before = b.angle.value;
+        b.angle.value = Math.min(THROW, Math.max(-THROW, before + angle));
+        const wantOn = !grid.on[b.load] && b.angle.value <= -THROW * 0.8;
+        const wantOff = grid.on[b.load] && b.angle.value >= THROW * 0.8;
+        if (wantOn || wantOff) {
+          flipBreaker(b);
+          b.stuck = true;
+        }
+        return b.angle.value - before;
+      },
+      end: () => (b.held = false),
     },
   }));
 
@@ -231,79 +252,67 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     ...breakerTargets,
     {
       id: "fuse-socket",
-      label: () => (grid.fuse ? "Fuse socket · fused" : "Fuse socket · empty"),
-      verb: () => "Check",
+      label: () => "Fuse socket",
       meshes: [fuseSocket, fuseTag],
-      reach: 3,
+      reach: 2,
       enabled: () => !grid.fuse,
-      press: () => {
-        if (!hooks.tryFuse()) {
-          hooks.play("dead");
-          hooks.toast("An empty fuse socket. It wants a fuse.");
-        }
-      },
     },
     {
       id: "capacity",
-      label: () => `Reactor output · ${drawn(grid)} of ${capacity(grid)} used`,
-      verb: () => "Read",
+      label: () => "Meter",
       meshes: meterCells,
-      press: () => null,
     },
     {
       id: "reactor",
-      label: () => (grid.cell ? "Reactor · humming happily" : "Reactor · running on a tired cell"),
-      verb: () => "Listen",
+      label: () => "Reactor",
       meshes: [core.children[2]],
-      press: () => {
-        hooks.play("purr");
-      },
     },
     {
       id: "cell-socket",
-      label: () => (grid.cell ? "Cell socket · fresh cell" : "Cell socket · empty, bring a fuel cell"),
-      verb: () => "Inspect",
+      label: () => "Socket",
       meshes: [cellSocket, socketTag],
-      press: () => {
-        hooks.play("beep");
-      },
     },
     ...wheels.map(
       (w, i): Target => ({
         id: `locker-wheel-${i}`,
         label: () => "Combination wheel",
-        verb: () => "Roll",
         meshes: [w.mesh],
         reach: 2.2,
         enabled: () => swing.target === 0,
-        press: () => {
-          w.value = (w.value + 1) % 10;
-          w.shown.vel += 14;
-          hooks.play("click");
-          if (wheels.every((x, k) => x.value === LOCKER_CODE[k])) {
-            swing.target = 1.9;
-            hooks.play("clunk");
-            hooks.play("bolt");
-            hooks.lockerOpened();
-          }
+        grip: {
+          motion: { kind: "turn", axis: w.axis, center: w.center },
+          start: () => {
+            worldAxis(w.mesh, UP, w.axis, w.center);
+            w.roll = 0;
+          },
+          move: (angle) => {
+            w.roll += angle;
+            while (Math.abs(w.roll) >= DIGIT_ANGLE && swing.target === 0) {
+              const step = Math.sign(w.roll);
+              w.roll -= step * DIGIT_ANGLE;
+              w.value = (w.value + step + 10) % 10;
+              w.shown.vel += 14 * step;
+              hooks.play("click");
+              if (wheels.every((x, k) => x.value === LOCKER_CODE[k])) {
+                swing.target = 1.9;
+                hooks.play("clunk");
+                hooks.play("bolt");
+                hooks.lockerOpened();
+              }
+            }
+          },
         },
       }),
     ),
     {
       id: "locker-door",
-      label: () => (swing.target ? "Locker · open" : "Locker · three digit code"),
-      verb: () => "Rattle",
-      meshes: [lockerDoor, note],
+      label: () => "Locker",
+      meshes: [lockerDoor],
       enabled: () => swing.target === 0,
-      press: () => {
-        swing.vel += 1.2;
-        hooks.play("thud", 0.4);
-      },
     },
     {
       id: "star-finder",
-      label: () => "The star finder card",
-      verb: () => "Take",
+      label: () => "Punched card",
       meshes: [finder],
       enabled: () => swing.value > 1 && !finderTaken,
       press: () => {
@@ -316,7 +325,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
 
   return {
     targets,
-    panelPosition: panel.position,
     showFuse() {
       fuse.visible = true;
       fuseIn = 0;
@@ -325,10 +333,12 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     update(dt: number, time: number) {
       const k = 260;
       for (const b of breakers) {
-        const target = grid.on[b.load] ? -0.6 : 0.6;
-        b.angle.vel += (k * (target - b.angle.value) - 14 * b.angle.vel) * dt;
-        b.angle.value += b.angle.vel * dt;
-        if (hooks.calm) b.angle.value = target;
+        const target = grid.on[b.load] ? -THROW : THROW;
+        if (!b.held || b.stuck) {
+          b.angle.vel += (k * (target - b.angle.value) - 14 * b.angle.vel) * dt;
+          b.angle.value += b.angle.vel * dt;
+          if (hooks.calm) b.angle.value = target;
+        }
         b.pivot.rotation.x = b.angle.value;
       }
       const used = drawn(grid);

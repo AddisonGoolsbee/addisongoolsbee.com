@@ -12,15 +12,6 @@ export const DOWN: Record<Face, V3> = {
   "+z": [0, 0, 1],
 };
 
-export const FACE_NAME: Record<Face, string> = {
-  "-y": "the floor",
-  "+y": "the ceiling",
-  "-x": "the far wall",
-  "+x": "the door wall",
-  "-z": "the left wall",
-  "+z": "the right wall",
-};
-
 export interface Tour {
   visited: Face[];
 }

@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { pocket } from "../../pocket";
+import { TUBE_PLACE } from "../../pocket/vaultArchive";
+import type { Use } from "../../pocket/types";
 import { palette } from "../../palette";
 import { buildAntechamber, flicker } from "./antechamber";
 import { buildArchive, LADDER } from "./archive";
@@ -10,7 +12,6 @@ import { buildFinds } from "./finds";
 import { disposeTree, glowTexture, hash } from "./geo";
 import { Input } from "./input";
 import {
-  ANTE,
   ARCADE_ANGLE,
   ARCHIVE,
   aroundArchive,
@@ -25,9 +26,11 @@ import {
   VERSION_ANGLES,
 } from "./layout";
 import { DialDrag, lockedAt, openLock, pull, step, undo, type Lock, type LockEvent } from "./lock";
-import { combination, footprints, muralAim, muralEye, mushrooms } from "./puzzle";
+import { combination, footprints, muralAim, muralEye } from "./puzzle";
 import { createVersionDoor, OPENING, type VersionDoor } from "./versionDoors";
 import { archiveVersions } from "./versions";
+import { createSwitchboard } from "./switchboard";
+import { createTube } from "./tube";
 import { slide, vaultWalkMap } from "./walk";
 
 export type Phase = "fall" | "walk" | "dial" | "inspect" | "cutscene" | "leaving";
@@ -159,6 +162,10 @@ export function createVault(opts: VaultOptions) {
   };
   const finds = buildFinds();
   scene.add(finds.group);
+  const tube = createTube((s, k) => audio.play(s, k));
+  scene.add(tube.group);
+  const board = createSwitchboard((s, k) => audio.play(s, k), glowTex);
+  scene.add(board.group);
   const cabinet = createCabinet((s) => audio.play(s));
   const cab = aroundArchive(ARCADE_ANGLE, ARCHIVE.r);
   cabinet.group.position.set(cab.x, 0, cab.z);
@@ -415,7 +422,7 @@ export function createVault(opts: VaultOptions) {
   };
 
   const notify = (text: string) => {
-    noticeT = 2.4;
+    noticeT = Math.max(2.4, text.length * 0.07);
     pushHud({ notice: text });
   };
 
@@ -627,6 +634,49 @@ export function createVault(opts: VaultOptions) {
       enabled: () => phase === "walk" && archiveLevel > 0.5 && !pocket.has("chart-left") && !pocket.has("chart"),
       act: () => void pocket.give("chart-left"),
       far: () => walkTo([finds.chart.front], () => pocket.give("chart-left")),
+    },
+    {
+      id: "tube",
+      get label() {
+        const held = pocket.held();
+        const def = held ? pocket.item(held) : undefined;
+        return def ? `Send the ${def.name} upstairs` : "Send a capsule upstairs";
+      },
+      detail: "Pneumatic post",
+      at: tube.at,
+      reach: 2.6,
+      look: true,
+      pick: proxy(0.9, 1.0, 0.6, tube.spot, 1.1),
+      enabled: () => inArchive() && tube.idle,
+      act: () => sendTube(),
+      far: () => walkTo([tube.standAt], () => sendTube()),
+    },
+    ...board.switches.map(
+      (sw, pos): Interactable => ({
+        id: `switch-v${sw.version}`,
+        get label() {
+          return `Switch v${sw.version} ${board.isOn(pos) ? "off" : "on"}`;
+        },
+        detail: "Archive lighting",
+        at: board.worldOf(pos),
+        reach: 2.6,
+        look: true,
+        pick: sw.pick,
+        enabled: () => inArchive() && board.ready,
+        act: () => flip(pos),
+        far: () => walkTo([board.standAt], () => flip(pos)),
+      }),
+    ),
+    {
+      id: "lantern",
+      label: "Bottle the lamplight",
+      at: board.lantern.at,
+      reach: 2.8,
+      look: true,
+      pick: board.lantern.pick,
+      enabled: () => inArchive() && board.lanternDown && !pocket.has("lamplight"),
+      act: () => bottleLamplight(),
+      far: () => walkTo([pedestalFront], () => bottleLamplight()),
     },
     {
       id: "pedestal",
@@ -973,6 +1023,30 @@ export function createVault(opts: VaultOptions) {
     const l = toLocal(player.x, player.z, v.x, v.z, v.facing);
     return Math.hypot(l.x, l.z) < 3.2 && archiveLevel > 0.5;
   };
+  const sendTube = () => {
+    let rule: Use | undefined;
+    const off = pocket.onUse("*", (u) => {
+      if (u.place === TUBE_PLACE) rule = u.rule;
+    });
+    pocket.at(TUBE_PLACE, true);
+    off();
+    tube.send(rule?.makes ? "express" : "plain", () => {
+      pocket.at(TUBE_PLACE, false);
+      if (!rule) notify(tube.note());
+      else if (rule.makes) notify("Upstairs: LINT! At last. Enclosed with our thanks.");
+    });
+  };
+
+  const bottleLamplight = () => {
+    if (pocket.give("lamplight")) board.drain();
+  };
+
+  const flip = (pos: number) => {
+    const result = board.flip(pos);
+    if (result === "trip") notify("The breaker trips. The archive came online one version at a time.");
+    else if (result === "ring") notify("Every version, all at once.");
+  };
+
   let rewind: { route: string; t: number } | null = null;
   const offWatch = pocket.onUse("watch", (u) => {
     if (u.place !== "vault:version-door") return;
@@ -1072,6 +1146,8 @@ export function createVault(opts: VaultOptions) {
     motes.points.position.y = Math.sin(time * 0.3) * 0.08;
 
     updateDoors(dt);
+    tube.update(dt);
+    board.update(dt, time);
     map = walkMap();
 
     if (climb >= 0) {
@@ -1218,6 +1294,12 @@ export function createVault(opts: VaultOptions) {
       return { x: p.x, z: p.z, yaw: -deg(VERSION_ANGLES[i]) };
     },
     dialPoint: dialScreen,
+    act(id: string) {
+      const it = interactables.find((i) => i.id === id)!;
+      const ok = it.enabled();
+      if (ok) it.act();
+      return ok;
+    },
     screenOf(id: string) {
       const it = interactables.find((i) => i.id === id)!;
       const v = it.pick!.getWorldPosition(new THREE.Vector3()).project(camera);
