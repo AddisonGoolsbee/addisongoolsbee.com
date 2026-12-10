@@ -113,7 +113,7 @@ describe("interact", () => {
     expect(root.querySelector("[data-testid=interact]")).toBeNull();
   });
 
-  it("turns a wheel from real mouse motion while held, freezes the look, and lets go on release", () => {
+  it("turns a wheel from real mouse motion while held, ignores a lock spike, freezes the look, and lets go on release", () => {
     const { interact, crate, look, surface } = scene();
     const turns: number[] = [];
     const wheel: Grip = { motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(-0.5, 0, -2) }, move: (a) => void turns.push(a) };
@@ -123,6 +123,7 @@ describe("interact", () => {
     expect(interact.gripping).toBe(true);
     expect(look.enabled).toBe(false);
     for (let i = 0; i < 10; i++) mouse(surface, "pointermove", { movementY: -2 });
+    mouse(surface, "pointermove", { movementX: 720, movementY: 464 });
     const total = turns.reduce((s, a) => s + a, 0);
     const perPx = (2 * 2 * Math.tan((35 * Math.PI) / 180)) / SIZE;
     expect(total).toBeGreaterThan(0);
