@@ -14,8 +14,6 @@ function digitStrip() {
     g.textAlign = "center";
     g.textBaseline = "middle";
     for (let k = 0; k < 10; k++) {
-      g.fillStyle = k % 2 ? "#ebe8df" : "#f6f4ee";
-      g.fillRect(k * 128, 0, 128, 128);
       g.save();
       g.translate(k * 128 + 64, 64);
       g.rotate(Math.PI / 2);
