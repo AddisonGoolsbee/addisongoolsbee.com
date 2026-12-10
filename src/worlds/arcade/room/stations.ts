@@ -13,18 +13,6 @@ export const layout = (games: ArcadeGame[]): Station[] => [
 
 export const stationAngle = (i: number, n: number) => (i - (n - 1) / 2) * SPACING;
 
-export const nearestStation = (yaw: number, n: number) =>
-  Math.min(n - 1, Math.max(0, Math.round(yaw / SPACING + (n - 1) / 2)));
-
-export const flickStation = (yaw: number, velocity: number, n: number) => nearestStation(yaw + velocity * 0.16, n);
-
-export function rubberBand(yaw: number, n: number) {
-  const edge = stationAngle(n - 1, n) + SPACING * 0.15;
-  const over = Math.abs(yaw) - edge;
-  if (over <= 0) return yaw;
-  return Math.sign(yaw) * (edge + over / (1 + over * 3));
-}
-
 export function homeStation(stations: Station[]) {
   const middle = (stations.length - 1) / 2;
   return stations.reduce(

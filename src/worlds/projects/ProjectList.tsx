@@ -110,7 +110,6 @@ const ProjectList: Component<{
           type="button"
           aria-label="Close project list"
           data-tip="Close the list"
-          data-kbd="Esc"
           class="w-9 h-9 shrink-0 rounded-full grid place-items-center hover:bg-white/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90"
           onClick={() => props.onClose()}
         >

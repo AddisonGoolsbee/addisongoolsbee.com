@@ -15,5 +15,3 @@ export function stepSpring(s: Spring, target: number, stiffness: number, damping
   }
   return s;
 }
-
-export const settled = (s: Spring, target: number, eps = 1e-3) => Math.abs(s.x - target) < eps && Math.abs(s.v) < eps * 10;
