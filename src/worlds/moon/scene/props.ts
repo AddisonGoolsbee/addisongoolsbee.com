@@ -247,7 +247,7 @@ export function buildHatch() {
 
   const away = scale(headingTowards(HATCH, SPAWN), -1);
   plant(group, HATCH, cross(normalize(HATCH), away));
-  return { group, pivot, wheel, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
+  return { group, collar, shaft, pivot, wheel, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
 }
 
 function clothTexture() {
@@ -339,29 +339,7 @@ export function buildPad() {
   const beam = buildBeam(6);
   beam.scale.set(1.9, 1, 1.9);
   group.add(beam);
-  return { group, ring: ringMat, chevrons: chevrons.flat(), spring, beam: beam.material as THREE.ShaderMaterial };
-}
-
-export function jugGeometry() {
-  const profile: [number, number][] = [
-    [0, 0],
-    [0.24, 0],
-    [0.27, 0.03],
-    [0.27, 0.2],
-    [0.25, 0.22],
-    [0.27, 0.25],
-    [0.27, 0.4],
-    [0.22, 0.47],
-    [0.08, 0.5],
-    [0.07, 0.56],
-    [0.085, 0.58],
-    [0.085, 0.62],
-    [0, 0.62],
-  ];
-  return new THREE.LatheGeometry(
-    profile.map(([x, y]) => new THREE.Vector2(x * 1.7, y * 1.7)),
-    10,
-  ).toNonIndexed();
+  return { group, base, ring: ringMat, chevrons: chevrons.flat(), spring, beam: beam.material as THREE.ShaderMaterial };
 }
 
 export function plaqueTexture() {

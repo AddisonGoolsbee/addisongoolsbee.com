@@ -16,6 +16,7 @@ const TEAL = color("#1f8f86");
 const CREAM = color(palette.moonlit);
 
 export const OPEN_ANGLE = (100 * Math.PI) / 180;
+const HEAVY = 0.45;
 const BOLT_ANGLES = [0, 60, 120, 180, 240, 300].map((d) => (d * Math.PI) / 180);
 const BOLT_TRAVEL = 0.42;
 const WINDOW_COLORS = clues.map((c) => palette[c.color]);
@@ -62,7 +63,7 @@ function dialFace() {
   });
 }
 
-type TumblerState = "set" | "live" | "empty" | "wrong" | "right" | "short";
+type TumblerState = "set" | "live" | "empty" | "wrong" | "right";
 
 class TumblerWindow {
   readonly texture: THREE.CanvasTexture;
@@ -79,7 +80,7 @@ class TumblerWindow {
     if (key === this.key) return;
     this.key = key;
     const g = this.g;
-    g.fillStyle = state === "wrong" ? "#4a1020" : state === "right" ? "#10302c" : state === "short" ? "#3a2a08" : "#0a0e1f";
+    g.fillStyle = state === "wrong" ? "#4a1020" : state === "right" ? "#10302c" : "#0a0e1f";
     g.fillRect(0, 0, 160, 112);
     g.fillStyle = "rgba(255,255,255,0.07)";
     g.fillRect(0, 0, 160, 40);
@@ -88,9 +89,9 @@ class TumblerWindow {
     g.font = "600 76px Fredoka, Nunito, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = state === "wrong" ? "#ff8a9a" : state === "short" ? "#ffc34d" : "#fff3d6";
+    g.fillStyle = state === "wrong" ? "#ff8a9a" : "#fff3d6";
     g.globalAlpha = state === "live" ? 0.72 : state === "empty" ? 0.3 : 1;
-    const text = value === null ? (state === "short" ? "?" : "··") : String(value).padStart(2, "0");
+    const text = value === null ? "··" : String(value).padStart(2, "0");
     g.fillText(text, 80, 56);
     g.globalAlpha = 1;
     this.texture.needsUpdate = true;
@@ -102,7 +103,7 @@ export class VaultDoor {
   readonly body = new THREE.Group();
   readonly wheel = new THREE.Group();
   readonly dial = new THREE.Group();
-  readonly wheelPick: THREE.Mesh;
+  readonly dialPick: THREE.Mesh;
   private readonly bolts: THREE.Object3D[] = [];
   private readonly windows = WINDOW_COLORS.map((c) => new TumblerWindow(c));
   private rattleT = -1;
@@ -110,11 +111,14 @@ export class VaultDoor {
   private seq = -1;
   private fired = new Set<string>();
   private wheelSpin = 0;
+  private spinFrom = 0;
+  wheelHeld: number | null = null;
   private dialShown = 0;
   private dialVel = 0;
   private dialTarget = 0;
   angle = 0;
   open = false;
+  free = false;
 
   constructor(private readonly emit: (e: DoorEvent, i?: number) => void) {
     const frontZ = DOOR.z + DOOR.depth / 2;
@@ -208,10 +212,10 @@ export class VaultDoor {
     this.wheel.position.z = 0.06;
     this.body.add(this.wheel);
 
-    const wheelHit = new THREE.Mesh(new THREE.CircleGeometry(1.1, 24), new THREE.MeshBasicMaterial({ visible: false }));
+    const hidden = new THREE.MeshBasicMaterial({ visible: false });
+    const wheelHit = new THREE.Mesh(new THREE.RingGeometry(0.46, 1.12, 24), hidden);
     wheelHit.position.z = 0.25;
     this.wheel.add(wheelHit);
-    this.wheelPick = wheelHit;
 
     const d = new Builder();
     d.cylinder([0, 0, 0], 0.42, 0.4, 0.12, 40, color("#d8cfb4"), { axis: "z", spin: 0 });
@@ -227,6 +231,9 @@ export class VaultDoor {
     this.dial.add(face);
     this.dial.position.z = 0.27;
     this.body.add(this.dial);
+    this.dialPick = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.44, 32), hidden);
+    this.dialPick.position.z = 0.13;
+    this.dial.add(this.dialPick);
 
     const h = new Builder();
     for (const y of [-1.25, 0, 1.25]) {
@@ -238,6 +245,7 @@ export class VaultDoor {
 
   setOpen() {
     this.open = true;
+    this.free = true;
     this.angle = OPEN_ANGLE;
     this.pivot.rotation.y = -OPEN_ANGLE;
     for (const bolt of this.bolts) bolt.position.x = 1.38 - BOLT_TRAVEL;
@@ -247,10 +255,9 @@ export class VaultDoor {
     this.dialTarget = shown;
   }
 
-  showTumblers(entered: readonly number[], live: number, flash?: "wrong" | "right" | "short") {
+  showTumblers(entered: readonly number[], live: number, flash?: "wrong" | "right") {
     this.windows.forEach((w, i) => {
-      if (flash === "short") w.show(i < entered.length ? entered[i] : i === entered.length ? live : null, i <= entered.length ? "set" : "short");
-      else if (flash) w.show(entered[i] ?? (i === entered.length ? live : null), flash);
+      if (flash) w.show(entered[i] ?? (i === entered.length ? live : null), flash);
       else if (i < entered.length) w.show(entered[i], "set");
       else if (i === entered.length) w.show(live, "live");
       else w.show(null, "empty");
@@ -267,6 +274,8 @@ export class VaultDoor {
 
   unlock() {
     this.seq = 0;
+    this.spinFrom = this.wheelSpin;
+    this.wheelHeld = null;
     this.fired.clear();
   }
 
@@ -287,6 +296,11 @@ export class VaultDoor {
     this.dialVel += ((this.dialTarget - this.dialShown) * k - this.dialVel * damp) * dt;
     this.dialShown += this.dialVel * dt;
     this.dial.rotation.z = (-this.dialShown * 2 * Math.PI) / POSITIONS;
+    if (this.seq < 0 && this.rattleT < 0 && this.nudgeT < 0) {
+      if (this.wheelHeld !== null) this.wheelSpin = -this.wheelHeld;
+      else this.wheelSpin *= Math.exp(-dt * 9);
+      this.wheel.rotation.z = this.wheelSpin;
+    }
 
     if (this.nudgeT >= 0) {
       this.nudgeT += dt;
@@ -325,23 +339,30 @@ export class VaultDoor {
     const tSpin = tHiss + 0.35;
     this.once("ratchet", tSpin, () => this.emit("ratchet"));
     const spinU = Math.max(0, Math.min(1, (s - tSpin) / 1.4));
-    this.wheelSpin = -Math.PI * 2.5 * (spinU * spinU * (3 - 2 * spinU));
+    this.wheelSpin = this.spinFrom - Math.PI * 2.5 * (spinU * spinU * (3 - 2 * spinU));
     this.wheel.rotation.z = this.wheelSpin;
-    const tSwing = tSpin + 1.5;
-    this.once("swing", tSwing, () => this.emit("swing"));
-    const sw = Math.max(0, s - tSwing);
-    const dur = 4.0;
-    const u = Math.min(1, sw / dur);
-    const heavy = u < 0.35 ? 0.5 * (u / 0.35) ** 2 * 0.35 * 2 : 0.35 + (1 - (1 - (u - 0.35) / 0.65) ** 2.4) * 0.65;
-    const settle = sw > dur ? Math.sin((sw - dur) * 9) * Math.exp(-(sw - dur) * 4) * 0.022 : 0;
-    this.angle = OPEN_ANGLE * Math.min(1, heavy) + settle;
-    this.pivot.rotation.y = -this.angle;
     this.body.position.z = 0.04 * seal;
-    this.once("settle", tSwing + dur, () => this.emit("settle"));
-    this.once("open", tSwing + dur + 0.6, () => {
-      this.open = true;
+    if (s > tSpin + 1.5) {
       this.seq = -1;
+      this.free = true;
+    }
+  }
+
+  swing(delta: number) {
+    if (!this.free || this.open) return 0;
+    const next = Math.max(0, Math.min(OPEN_ANGLE, this.angle + delta * HEAVY));
+    const taken = next - this.angle;
+    this.angle = next;
+    this.pivot.rotation.y = -next;
+    if (next > 0.03 && !this.fired.has("swing")) {
+      this.fired.add("swing");
+      this.emit("swing");
+    }
+    if (next >= OPEN_ANGLE) {
+      this.open = true;
+      this.emit("settle");
       this.emit("open");
-    });
+    }
+    return taken;
   }
 }

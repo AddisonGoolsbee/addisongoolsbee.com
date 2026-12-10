@@ -1,9 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ARCHIVE, DOOR_FRONT, PEDESTAL_R, PLAYER_R, VERSION_ANGLES } from "../../src/worlds/vault/layout";
+import { Scene, Vector3 } from "three";
+import { CharacterController, uniform, World } from "../../src/engine/physics3d";
+import { createJug } from "../../src/engine/props/jug";
+import { addRooms } from "../../src/worlds/vault/colliders";
+import { ARCHIVE, aroundArchive, deg, FACE_Z, JUGS, PEDESTAL_R, VERSION_ANGLES } from "../../src/worlds/vault/layout";
+import { OPENING } from "../../src/worlds/vault/versionDoors";
 import { archiveVersions } from "../../src/worlds/vault/versions";
-import { slide, vaultWalkMap, walkable, type VaultWalkState, type WalkMap } from "../../src/worlds/vault/walk";
 
 const root = resolve(__dirname, "../..");
 const changelog = readFileSync(resolve(root, "src/components/Changelog.tsx"), "utf8");
@@ -35,63 +39,53 @@ describe("vault archive", () => {
   });
 });
 
-describe("vault walking", () => {
-  const map: WalkMap = {
-    regions: [
-      { kind: "circle", x: 0, z: 0, r: 5 },
-      { kind: "rect", x0: -1, x1: 1, z0: -9, z1: -4 },
-    ],
-    blocks: [{ kind: "circle", x: 2, z: 0, r: 0.5 }],
+describe("vault rooms", () => {
+  const walk = (from: { x: number; z: number }, yaw: number, seconds: number) => {
+    const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+    addRooms(world);
+    const c = new CharacterController(world, { position: new Vector3(from.x, 0, from.z), eye: 1.6, speed: 3.2 });
+    c.yaw = yaw;
+    c.input = { x: 0, z: 1, run: false, jump: false };
+    for (let i = 0; i < seconds * 60; i++) world.step(1 / 60);
+    return c.feet;
   };
+  const radius = (p: Vector3) => Math.hypot(p.x - ARCHIVE.x, p.z - ARCHIVE.z);
 
-  it("keeps the player inside the rooms and out of obstacles", () => {
-    expect(walkable(map, 0, 0)).toBe(true);
-    expect(walkable(map, 4.9, 0)).toBe(false);
-    expect(walkable(map, 2, 0.6)).toBe(false);
-    expect(walkable(map, 0, -8.5)).toBe(true);
-    expect(walkable(map, 0.9, -8.5)).toBe(false);
-  });
-
-  it("slides along a curved wall instead of sticking", () => {
-    const [x, z] = slide(map, 0, 4.6, 0.05, 0.2);
-    expect(walkable(map, x, z)).toBe(true);
-    expect(x).toBeGreaterThan(0.01);
+  it("walks from the antechamber down the tunnel and stops at the pedestal", () => {
+    const f = walk({ x: 0, z: -2 }, 0, 6);
+    expect(Math.abs(f.x)).toBeLessThan(0.1);
+    expect(f.z).toBeCloseTo(ARCHIVE.z + PEDESTAL_R + 0.3, 0);
   });
 
   it("never lets the player through the archive wall", () => {
-    const archive: WalkMap = { regions: [{ kind: "circle", x: ARCHIVE.x, z: ARCHIVE.z, r: ARCHIVE.walk }], blocks: [] };
-    let x = ARCHIVE.x;
-    let z = ARCHIVE.z;
-    for (let i = 0; i < 400; i++) [x, z] = slide(archive, x, z, 0.1, 0.03);
-    expect(Math.hypot(x - ARCHIVE.x, z - ARCHIVE.z)).toBeLessThanOrEqual(ARCHIVE.walk);
+    for (const angle of [27, -27, 81, -81, 160]) {
+      const f = walk(aroundArchive(angle, 2), -deg(angle), 5);
+      expect(radius(f)).toBeLessThan(ARCHIVE.r - 0.2);
+      expect(radius(f)).toBeGreaterThan(ARCHIVE.r - 0.7);
+    }
   });
 
-  const closed: VaultWalkState = { lockOpen: false, doorOpen: false, versionsOpen: [false, false, false, false, false], cabinetOpen: false };
-  const opened: VaultWalkState = { ...closed, lockOpen: true, doorOpen: true };
-  const holdForward = (map: WalkMap, from: [number, number], dir: [number, number], seconds: number) => {
-    let [x, z] = from;
-    const dt = 1 / 60;
-    for (let i = 0; i < seconds * 60; i++) [x, z] = slide(map, x, z, dir[0] * 3.1 * dt, dir[1] * 3.1 * dt);
-    return [x, z];
-  };
-
-  it("walks straight from the open vault door to the pedestal", () => {
-    const [x, z] = holdForward(vaultWalkMap(opened), [0, -2], [0, -1], 6);
-    expect(Math.abs(x)).toBeLessThan(0.05);
-    expect(z).toBeCloseTo(ARCHIVE.z + PEDESTAL_R + 0.15 + PLAYER_R, 1);
+  it("keeps the antechamber face solid beside the vault door", () => {
+    const f = walk({ x: 3, z: -2 }, 0, 4);
+    expect(f.z).toBeGreaterThan(FACE_Z + 0.2);
   });
 
-  it("walks in from where the opening cutscene leaves the visitor", () => {
-    const map = vaultWalkMap(opened);
-    const [x0, z0] = holdForward(map, [2.3, -1.0], [-2.3 / Math.hypot(2.3, 3), -3 / Math.hypot(2.3, 3)], 1.2);
-    const [, z] = holdForward(map, [x0, z0], [0, -1], 4);
-    expect(z).toBeLessThan(ARCHIVE.z + 2);
+  it("lets the player into an open doorway as far as its back wall", () => {
+    const f = walk(aroundArchive(VERSION_ANGLES[2], 6), -deg(VERSION_ANGLES[2]), 5);
+    expect(radius(f)).toBeGreaterThan(ARCHIVE.r + 0.3);
+    expect(radius(f)).toBeLessThan(ARCHIVE.r + OPENING.depth);
   });
 
-  it("keeps a locked door at arm's length so the dial stays in view", () => {
-    const [, z] = holdForward(vaultWalkMap(closed), [0, 0], [0, -1], 4);
-    expect(z - DOOR_FRONT).toBeGreaterThan(1.7);
-    expect(z - DOOR_FRONT).toBeLessThan(2.0);
+  it("stands every jug upright where it was put, the open one on the crate included", () => {
+    const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+    addRooms(world);
+    const jugs = JUGS.map((spot) => ({ spot, jug: createJug(world, new Scene(), { position: new Vector3(...spot.at), fill: spot.fill, capped: spot.capped }) }));
+    for (let i = 0; i < 180; i++) world.step(1 / 60);
+    for (const { spot, jug } of jugs) {
+      expect(Math.hypot(jug.body.position.x - spot.at[0], jug.body.position.z - spot.at[2])).toBeLessThan(0.05);
+      expect(jug.tipped).toBe(false);
+      expect(jug.fill).toBeCloseTo(spot.fill, 3);
+    }
+    jugs.forEach(({ jug }) => jug.dispose());
   });
 });
-

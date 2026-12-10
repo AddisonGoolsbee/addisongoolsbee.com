@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HATCH_SPEC, closeHatch, createHatch, interactHatch, isPassable, stepHatch, type Hatch, type HatchEvent } from "../../src/worlds/moon/hatch";
+import { HATCH_SPEC, closeHatch, createHatch, turnWheel, isPassable, stepHatch, type Hatch, type HatchEvent } from "../../src/worlds/moon/hatch";
 
 const dt = 1 / 60;
 
@@ -27,15 +27,17 @@ describe("hatch", () => {
     expect(isPassable(h)).toBe(false);
   });
 
-  it("spins the wheel, unlocks, swings open with weight and comes to rest", () => {
+  it("unlocks only once the wheel has been turned all the way by hand, then swings open with weight and comes to rest", () => {
     const h = createHatch("closed");
-    expect(interactHatch(h)).toBe(true);
-    expect(h.phase).toBe("spinning");
-    const spin = runUntil(h, (x) => x.phase !== "spinning");
-    expect(spin.t).toBeCloseTo(HATCH_SPEC.spinTime, 1);
-    expect(spin.events.map((e) => e.type)).toEqual(["unlock"]);
-    expect(h.wheel).toBeCloseTo(HATCH_SPEC.spinTurns * Math.PI * 2, 6);
-    expect(h.lid).toBe(0);
+    const full = HATCH_SPEC.spinTurns * Math.PI * 2;
+    expect(turnWheel(h, 1)).toBe(1);
+    expect(turnWheel(h, -0.5)).toBe(-0.5);
+    expect(h.phase).toBe("closed");
+    let turned = 0.5;
+    while (h.phase === "closed") turned += turnWheel(h, 0.4);
+    expect(turned).toBeCloseTo(full, 6);
+    expect(stepHatch(h, dt).map((e) => e.type)).toEqual(["unlock"]);
+    expect(h.lid).toBeGreaterThan(0);
 
     const swing = runUntil(h, (x) => x.phase === "open");
     expect(h.phase).toBe("open");
@@ -50,13 +52,13 @@ describe("hatch", () => {
     expect(isPassable(h)).toBe(true);
   });
 
-  it("ignores the wheel while it is already moving or open", () => {
+  it("ignores the wheel while the lid is moving or open", () => {
     const h = createHatch("closed");
-    interactHatch(h);
+    turnWheel(h, 100);
     stepHatch(h, 0.2);
-    expect(interactHatch(h)).toBe(false);
+    expect(turnWheel(h, 1)).toBe(0);
     runUntil(h, (x) => x.phase === "open");
-    expect(interactHatch(h)).toBe(false);
+    expect(turnWheel(h, 1)).toBe(0);
   });
 
   it("slams shut from open, bounces, and locks closed", () => {
@@ -76,7 +78,8 @@ describe("hatch", () => {
     const h = createHatch("open");
     closeHatch(h);
     runUntil(h, (x) => x.phase === "closed");
-    expect(interactHatch(h)).toBe(true);
+    expect(h.wheel).toBe(0);
+    turnWheel(h, -100);
     runUntil(h, (x) => x.phase === "open");
     expect(h.phase).toBe("open");
   });

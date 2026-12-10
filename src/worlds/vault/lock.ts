@@ -3,12 +3,10 @@ export const DIGITS = 3;
 
 export type LockEvent =
   | { type: "detent"; value: number }
-  | { type: "near"; value: number }
   | { type: "set"; index: number; value: number }
   | { type: "reset" }
   | { type: "rattle"; tried: number[] }
   | { type: "short"; have: number }
-  | { type: "undo"; value: number }
   | { type: "unlock" };
 
 export interface Lock {
@@ -29,7 +27,7 @@ export const openLock = (combination: readonly number[]): Lock => ({
   open: true,
 });
 
-export function step(lock: Lock, delta: -1 | 1, combination: readonly number[]): [Lock, LockEvent[]] {
+export function step(lock: Lock, delta: -1 | 1): [Lock, LockEvent[]] {
   if (lock.open) return [lock, []];
   const events: LockEvent[] = [];
   let entered = lock.entered;
@@ -43,7 +41,6 @@ export function step(lock: Lock, delta: -1 | 1, combination: readonly number[]):
   }
   const value = wrap(lock.value + delta);
   events.push({ type: "detent", value });
-  if (entered.length < DIGITS && combination[entered.length] === value) events.push({ type: "near", value });
   return [{ value, dir: delta, entered, open: false }, events];
 }
 
@@ -57,12 +54,6 @@ export function pull(lock: Lock, combination: readonly number[]): [Lock, LockEve
     return [{ ...lock, entered: attempt, open: true }, [{ type: "unlock" }]];
   }
   return [{ value: lock.value, dir: 0, entered: [], open: false }, [{ type: "rattle", tried: attempt }]];
-}
-
-export function undo(lock: Lock): [Lock, LockEvent[]] {
-  if (lock.open || !lock.entered.length) return [lock, []];
-  const value = lock.entered[lock.entered.length - 1];
-  return [{ ...lock, dir: 0, entered: lock.entered.slice(0, -1) }, [{ type: "undo", value }]];
 }
 
 export class DialDrag {

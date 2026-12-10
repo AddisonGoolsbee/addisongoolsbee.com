@@ -4,7 +4,7 @@ import type { Sound } from "./audio";
 import { Builder, canvasTexture, color, hash, litMaterial } from "./geo";
 import { ARCHIVE, aroundArchive, VERSION_ANGLES } from "./layout";
 import { OPENING } from "./versionDoors";
-import { archiveVersions } from "./versions";
+import { archiveVersions, type DoorStyle } from "./versions";
 
 export const BOARD_ANGLE = -126;
 
@@ -35,6 +35,48 @@ function plateTexture(text: string, w: number, h: number, size: number) {
     g.textBaseline = "middle";
     g.font = `600 ${size}px Fredoka, Nunito, sans-serif`;
     g.fillText(text, w / 2, h / 2 + 2);
+  });
+}
+
+const ICON = "#2a1f0e";
+
+function iconTexture(style: DoorStyle) {
+  return canvasTexture(128, 56, (g) => {
+    g.fillStyle = "#e9dcc0";
+    g.fillRect(0, 0, 128, 56);
+    g.strokeStyle = "#5c4512";
+    g.lineWidth = 4;
+    g.strokeRect(3, 3, 122, 50);
+    g.fillStyle = ICON;
+    g.strokeStyle = ICON;
+    g.lineWidth = 3;
+    if (style === "template") {
+      g.strokeRect(50, 10, 28, 36);
+      for (let i = 0; i < 4; i++) g.fillRect(55, 16 + i * 7, i % 2 ? 12 : 18, 3);
+    } else if (style === "blank") {
+      g.strokeRect(50, 10, 28, 36);
+    } else if (style === "dots") {
+      for (let i = 0; i < 7; i++) {
+        g.beginPath();
+        g.arc(42 + hash(i, 3) * 44, 13 + hash(i, 5) * 30, 3.5, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (style === "slap") {
+      g.fillRect(54, 26, 20, 18);
+      [54, 59, 64, 69].forEach((x, i) => g.fillRect(x, 12 + (i === 1 || i === 2 ? -2 : 2), 4, 16));
+      g.fillRect(74, 30, 7, 5);
+    } else {
+      g.beginPath();
+      g.arc(64, 28, 17, 0, Math.PI * 2);
+      g.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(64 + Math.cos(a) * 17, 28 + Math.sin(a) * 17);
+        g.lineTo(64 + Math.cos(a + 2.2) * 6, 28 + Math.sin(a + 2.2) * 6);
+        g.stroke();
+      }
+    }
   });
 }
 
@@ -90,7 +132,7 @@ export function createSwitchboard(play: (s: Sound, k?: number) => void, glowTex:
     board.add(arm);
     const tag = new THREE.Mesh(
       new THREE.PlaneGeometry(0.2, 0.09),
-      new THREE.MeshLambertMaterial({ map: plateTexture(`v${archiveVersions[v].version}`, 128, 56, 34) }),
+      new THREE.MeshLambertMaterial({ map: iconTexture(archiveVersions[v].style) }),
     );
     tag.position.set(x, 1.08, 0.1);
     board.add(tag);
@@ -101,7 +143,7 @@ export function createSwitchboard(play: (s: Sound, k?: number) => void, glowTex:
     const pick = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.62, 0.3), proxyMaterial);
     pick.position.set(x, 1.33, 0.18);
     board.add(pick);
-    return { v, version: archiveVersions[v].version, arm, lamp, pick, angle: 2.3, level: 0 };
+    return { v, arm, lamp, pick, angle: 2.3, level: 0, held: false };
   });
 
   const doorLamps = VERSION_ANGLES.slice(0, count).map((angle) => {
@@ -169,23 +211,26 @@ export function createSwitchboard(play: (s: Sound, k?: number) => void, glowTex:
   return {
     group,
     switches,
-    lantern: { pick, at: new THREE.Vector3(ARCHIVE.x, lowered, ARCHIVE.z) },
-    standAt: aroundArchive(BOARD_ANGLE, ARCHIVE.walk - 0.9),
-    spot: { x: spot.x, z: spot.z, facing: spot.facing },
-    worldOf(pos: number) {
-      board.updateMatrixWorld(true);
-      return switches[pos].pick.getWorldPosition(new THREE.Vector3());
-    },
-    get ready() {
-      return tripT < 0 && ringT < 0 && order.length < count;
-    },
-    get ringing() {
-      return ringT >= 0;
-    },
+    lantern: { pick },
     get lanternDown() {
       return ringT > 3.2 && !drained;
     },
     isOn: (pos: number) => order.includes(switches[pos].v),
+    throwBy(pos: number, a: number): { taken: number; flip: Flip | null } {
+      const s = switches[pos];
+      if (tripT >= 0 || ringT >= 0) return { taken: 0, flip: null };
+      s.held = true;
+      const next = Math.max(0.2, Math.min(2.3, s.angle + a));
+      const taken = next - s.angle;
+      s.angle = next;
+      const on = order.includes(s.v);
+      const flip = on !== next < 1.25 ? this.flip(pos) : null;
+      if (flip === "trip") s.held = false;
+      return { taken, flip };
+    },
+    letGo(pos: number) {
+      switches[pos].held = false;
+    },
     flip(pos: number): Flip {
       const next = flipSwitch(order, switches[pos].v, count);
       play("bolt", 1.25);
@@ -213,7 +258,7 @@ export function createSwitchboard(play: (s: Sound, k?: number) => void, glowTex:
       }
       for (const s of switches) {
         const on = order.includes(s.v);
-        s.angle += ((on ? 0.2 : 2.3) - s.angle) * (1 - Math.exp(-dt * 18));
+        if (!s.held) s.angle += ((on ? 0.2 : 2.3) - s.angle) * (1 - Math.exp(-dt * 18));
         s.arm.rotation.x = s.angle;
         const want = on ? (tripT >= 0 ? 0.3 + 0.7 * Math.abs(Math.sin(time * 40)) : 1) : 0;
         s.level += (want - s.level) * (1 - Math.exp(-dt * 14));

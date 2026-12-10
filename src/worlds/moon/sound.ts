@@ -1,3 +1,5 @@
+import { setJugMuted } from "../../engine/props/jug";
+
 export type Sound = ReturnType<typeof createSound>;
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
@@ -7,6 +9,7 @@ export function createSound(muted: boolean) {
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let isMuted = muted;
+  setJugMuted(muted);
 
   const ensure = () => {
     if (ctx) return ctx;
@@ -69,6 +72,7 @@ export function createSound(muted: boolean) {
     },
     setMuted(value: boolean) {
       isMuted = value;
+      setJugMuted(value);
       if (master && ctx) master.gain.setTargetAtTime(value ? 0 : 0.22, ctx.currentTime, 0.05);
     },
     step() {

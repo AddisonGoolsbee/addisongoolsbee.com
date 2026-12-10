@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MOONLET, createMoonlet, knockMoonlet, orbitCenter, stepMoonlet } from "../../src/worlds/moon/moonlet";
 import { decode, decodeHere, encode, encodeHere } from "../../src/worlds/moon/save";
-import { DIP, surfaceRadius } from "../../src/worlds/moon/terrain";
-import { PHYSICS } from "../../src/worlds/moon/walker";
+import { CHARACTER } from "../../src/engine/physics3d";
+import { DIP, GRAVITY, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { angleBetween, length, normalize } from "../../src/worlds/moon/vec";
 
 const altitude = (phase: number) => {
@@ -14,7 +14,7 @@ describe("the gold moonlet", () => {
   it("swoops low enough over the dip to be jumped onto, and stays high elsewhere", () => {
     expect(angleBetween(normalize(orbitCenter(0)), DIP)).toBeLessThan(1e-6);
     const top = altitude(0) + MOONLET.radius;
-    expect(top).toBeLessThan(PHYSICS.jumpSpeed ** 2 / (2 * PHYSICS.gravity));
+    expect(top).toBeLessThan(CHARACTER.jump ** 2 / (2 * GRAVITY));
     expect(altitude(0) - MOONLET.radius).toBeGreaterThan(0.5);
     expect(altitude(Math.PI)).toBeCloseTo(MOONLET.high, 3);
   });

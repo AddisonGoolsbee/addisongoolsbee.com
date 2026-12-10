@@ -3,6 +3,8 @@ import { INSPECT_TIME_SCALE, RUN_SECONDS } from "./ramp";
 
 export type EndReason = "deadly" | "night" | "home";
 
+export const NIGHT_KEEPS = 0.5;
+
 export interface RunEnd {
   reason: EndReason;
   spawn: Spawn | null;
@@ -44,6 +46,13 @@ export class Run {
     this.basket.push(spawn);
     this.grams += spawn.grams;
     return null;
+  }
+
+  get banked() {
+    if (!this.end) return 0;
+    if (this.end.reason === "deadly") return 0;
+    if (this.end.reason === "night") return Math.floor(this.grams * NIGHT_KEEPS);
+    return this.grams;
   }
 
   goHome() {

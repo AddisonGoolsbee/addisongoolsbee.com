@@ -1,0 +1,112 @@
+import * as THREE from "three";
+import { TriMesh, World, box, capsule, convexGeometry, dominantField, sphere, type Body } from "../../engine/physics3d";
+import { createJug, type Jug } from "../../engine/props/jug";
+import { MOONLET, knockMoonlet, stepMoonlet, type Moonlet } from "./moonlet";
+import { HATCH, surfaceRadius } from "./terrain";
+import { normalize, scale } from "./vec";
+import { skyFields } from "./sky/layout";
+import { addColliders } from "./sky/shapes";
+import { SLAB, type buildWorld } from "./world";
+
+export const PLAYER = { speed: 5, sprint: 1.5 };
+export const LID_HEIGHT = 0.3;
+
+const Y = new THREE.Vector3(0, 1, 0);
+const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
+
+export interface Loose {
+  body: Body;
+  object: THREE.Object3D;
+  kind: "rock" | "jug";
+  index: number;
+  tower: number;
+  jug?: Jug;
+}
+
+const STACK = 0.537;
+const FILLS = [0.9, 0.55, 0.3];
+const OPEN_TOWER = 5;
+
+export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: Moonlet) {
+  const fields = skyFields();
+  const world = new World({ gravity: fields.list });
+  const still = { kind: "static" as const, friction: 0.9, restitution: 0.1, grabbable: false };
+
+  const ground = TriMesh.fromGeometry(view.ground.geometry, undefined, { cell: 2.5, friction: 0.9, restitution: 0.15 });
+  world.addMesh(ground);
+  view.scene.updateMatrixWorld(true);
+  for (const mesh of [view.hatch.collar, view.hatch.shaft, view.pad.base]) world.addMesh(TriMesh.fromGeometry(mesh.geometry, mesh.matrixWorld, { cell: 1, friction: 0.9, restitution: 0.1 }));
+  addColliders(world);
+
+  for (const b of view.boulders) world.add({ ...still, shape: sphere(b.radius), position: v(b.center) });
+  const signUp = v(normalize(view.signBase));
+  world.add({ ...still, shape: capsule(0.12, 1.3), position: v(view.signBase).addScaledVector(signUp, 0.65), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, signUp) });
+
+  const hatchUp = v(normalize(HATCH));
+  const lidAt = v(scale(normalize(HATCH), surfaceRadius(normalize(HATCH)))).addScaledVector(hatchUp, 0.44 - LID_HEIGHT / 2);
+  let lid: Body | null = null;
+  const setLid = (closed: boolean) => {
+    if (closed && !lid) lid = world.add({ ...still, shape: box(1.9, LID_HEIGHT, 1.9), position: lidAt, quaternion: view.hatch.group.quaternion });
+    else if (!closed && lid) {
+      world.remove(lid);
+      lid = null;
+    }
+  };
+
+  const moonletBody = world.add({ shape: sphere(MOONLET.radius), kind: "kinematic", position: v(moonlet.center), friction: 0.9, restitution: 0.2, grabbable: false, name: "moonlet" });
+  world.onStep((h) => {
+    const delta = stepMoonlet(moonlet, h);
+    moonletBody.velocity.set(delta[0] / h, delta[1] / h, delta[2] / h);
+  });
+  world.onImpact((imp) => {
+    const other = imp.a === moonletBody ? imp.b : imp.b === moonletBody ? imp.a : null;
+    if (!other?.dynamic) return;
+    const push = other.velocity.clone().multiplyScalar(Math.min(1, other.mass / 60) * 0.4);
+    knockMoonlet(moonlet, [push.x, push.y, push.z]);
+  });
+
+  const loose: Loose[] = [];
+  const bind = (mesh: THREE.Mesh, kind: Loose["kind"], index: number, tower: number, mass: number, friction: number, restitution: number) => {
+    const hull = convexGeometry(mesh.geometry, 40);
+    const position = hull.center.clone().applyQuaternion(mesh.quaternion).add(mesh.position);
+    const body = world.add({ shape: hull.shape, position, quaternion: mesh.quaternion, mass, friction, restitution, angularDamping: 0.3, sleeping: true, name: kind });
+    world.bind(body, mesh, hull.center.clone().negate());
+    loose.push({ body, object: mesh, kind, index, tower });
+  };
+  view.rocks.forEach((r, i) => bind(r.mesh, "rock", i, -1, 1.5 + r.radius * 6, 0.8, 0.25));
+
+  const turn = new THREE.Quaternion();
+  view.towers.forEach((t, i) => {
+    world.add({ ...still, shape: box(SLAB.width, SLAB.height, SLAB.width), position: t.slab.position, quaternion: t.quaternion });
+    for (let k = 0; k < t.count; k++) {
+      const quaternion = turn.setFromAxisAngle(t.up, k * 0.7 + i).clone().multiply(t.quaternion);
+      const top = k === t.count - 1;
+      const jug = createJug(world, view.scene, { position: t.base.clone().addScaledVector(t.up, k * STACK + 0.002), quaternion, fill: FILLS[k], capped: !(top && i === OPEN_TOWER), name: "jug" });
+      loose.push({ body: jug.body, object: jug.object, kind: "jug", index: k, tower: i, jug });
+    }
+  });
+
+  const keep = keepJugs(world, loose.flatMap((l) => (l.jug ? [{ jug: l.jug, fill: FILLS[l.index] }] : [])));
+  const dispose = () => {
+    for (const l of loose) l.jug?.dispose();
+  };
+
+  return { world, fields, ground, moonletBody, loose, setLid, keep, dispose };
+}
+
+export type MoonPhysics = ReturnType<typeof createMoonPhysics>;
+
+export function keepJugs(world: World, jugs: { jug: Jug; fill: number }[]) {
+  const home = jugs.map(({ jug, fill }) => ({ jug, fill, at: jug.body.position.clone(), turn: jug.body.quaternion.clone(), lost: 0 }));
+  return (dt: number) => {
+    for (const h of home) {
+      const b = h.jug.body;
+      const far = !b.held && (b.position.length() > 240 || dominantField(world.fields, b.position) < 0);
+      h.lost = far ? h.lost + dt : 0;
+      if (h.lost < 5) continue;
+      b.teleport(h.at, h.turn);
+      h.jug.fill = h.fill;
+      h.lost = 0;
+    }
+  };
+}

@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { pocket, type UseContext } from ".";
+import "./vaultArchive";
 
 const [version, setVersion] = createSignal(0);
 pocket.on("change", () => setVersion((v) => v + 1));
@@ -12,8 +13,9 @@ export const snapshot = () => {
 
 let chain: Promise<typeof import("./chain")> | undefined;
 export const loadChain = () =>
-  (chain ??= import("./chain").then((m) => {
+  (chain ??= Promise.all([import("./chain"), import("./sky")]).then(([m, s]) => {
     pocket.register(m.chain);
+    s.registerSky(pocket);
     setVersion((v) => v + 1);
     return m;
   }));

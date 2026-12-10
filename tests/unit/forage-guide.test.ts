@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, EDIBLE_COUNT, generateGuide, twinsOf } from "../../src/worlds/arcade/games/forage/guide";
+import { classify, closestEdible, EDIBLE_COUNT, generateGuide, twinsOf } from "../../src/worlds/arcade/games/forage/guide";
 import { generateForest, PLAY_RADIUS, segmentDistance } from "../../src/worlds/arcade/games/forage/forest";
 import { differingKeys, distance, TRAIT_KEYS, TRAITS } from "../../src/worlds/arcade/games/forage/traits";
 
@@ -33,6 +33,27 @@ describe("forage field guide", () => {
         }
       }
     }
+  });
+});
+
+describe("forage death card", () => {
+  it("names the edible a twin copies and the one detail that was off", () => {
+    for (const seed of seeds) {
+      const guide = generateGuide(seed);
+      for (const twin of guide.twins) {
+        const match = closestEdible(guide, twin.traits);
+        expect(match.species.id).toBe(twin.parent);
+        expect(match.off).toEqual([twin.differs]);
+      }
+    }
+  });
+
+  it("lists every differing detail for a stranger", () => {
+    const guide = generateGuide(77);
+    const traits = { ...guide.edible[0].traits, color: guide.edible[1].traits.color, stem: guide.edible[0].traits.stem === "bulb" ? "slender" : "bulb", ring: guide.edible[0].traits.ring === "bare" ? "ringed" : "bare" } as const;
+    const match = closestEdible(guide, traits);
+    expect(match.species).toBe(guide.edible[0]);
+    expect(match.off.sort()).toEqual(["color", "ring", "stem"]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { mulberry, pick, shuffle, type Rng } from "./rng";
-import { distance, sameTraits, TIER, TRAIT_KEYS, TRAITS, type TraitKey, type Traits } from "./traits";
+import { differingKeys, distance, sameTraits, TIER, TRAIT_KEYS, TRAITS, type TraitKey, type Traits } from "./traits";
 
 export interface Species {
   id: string;
@@ -94,6 +94,11 @@ export function strangerTraits(rng: Rng, guide: Guide): Traits {
     const traits = randomTraits(rng);
     if (guide.edible.every((s) => distance(s.traits, traits) >= 3)) return traits;
   }
+}
+
+export function closestEdible(guide: Guide, traits: Traits) {
+  const species = guide.edible.reduce((best, s) => (distance(s.traits, traits) < distance(best.traits, traits) ? s : best));
+  return { species, off: differingKeys(species.traits, traits) };
 }
 
 export const twinsOf = (guide: Guide, edible: Species) => guide.twins.filter((t) => t.parent === edible.id);
