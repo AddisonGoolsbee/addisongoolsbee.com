@@ -59,6 +59,8 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   let width = 1;
   let height = 1;
   let gainLeft = 0;
+  let toastLeft = 0;
+  let jugToast = false;
   let stepClock = 0;
   let popCooldown = 0;
   let lanternRung = false;
@@ -97,9 +99,11 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     field = new Field(run, container, canvas, reduced, events);
     resize();
     lanternRung = false;
+    jugToast = false;
+    toastLeft = 0;
     closing = 0;
     thumbQueue = run.guide.species.map((s, i) => ({ id: s.id, traits: s.traits, px: s.deadly ? 96 : 208, variant: Math.floor(hash2(seed, i, 5) * 1e9) }));
-    setUi({ phase, seed, guide: run.guide, thumbs: {}, grams: 0, count: 0, t: 0, end: null, guideOpen: false, confirmHome: false, paused: false, banked: 0, culprit: null, newBest: false, best: host.best(), gain: null });
+    setUi({ phase, seed, guide: run.guide, thumbs: {}, grams: 0, count: 0, t: 0, end: null, guideOpen: false, confirmHome: false, paused: false, banked: 0, culprit: null, newBest: false, best: host.best(), gain: null, toast: null });
     container.dataset.seed = String(seed);
   }
 
@@ -231,10 +235,16 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     }
     popCooldown -= dt;
     if (gainLeft > 0 && (gainLeft -= dt) <= 0) setUi("gain", null);
+    if (toastLeft > 0 && (toastLeft -= dt) <= 0) setUi("toast", null);
     const live = playing();
     field.suspend(!live);
     if (live) {
       run.advance(dt, !!field.held);
+      if (!jugToast && Math.hypot(run.forest.jug.x - field.player.x, run.forest.jug.z - field.player.z) < 1.8) {
+        jugToast = true;
+        setUi("toast", "A five gallon water jug, alone in the woods. Somebody's art installation.");
+        toastLeft = 2.8;
+      }
       stepClock += dt * field.speed;
       if (stepClock > 1.45) {
         stepClock = 0;

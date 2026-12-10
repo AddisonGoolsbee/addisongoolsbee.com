@@ -233,6 +233,16 @@ test("walks with the keys, Esc frees the mouse then pauses, and G and H work the
   await expect(game(page)).toHaveAttribute("data-phase", "over");
 });
 
+test("the water jug in the woods gets its one line", async ({ page }) => {
+  await open(page);
+  await begin(page);
+  await expect(page.getByTestId("forage-toast")).toHaveCount(0);
+  const { x, z } = forest.jug;
+  await page.evaluate(([x, z]) => window.__forage!.stand(x, z), [x + 1.2, z] as const);
+  await expect(page.getByTestId("forage-toast")).toHaveText("A five gallon water jug, alone in the woods. Somebody's art installation.");
+  await settle(page.getByTestId("forage-toast")).toHaveCount(0);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
