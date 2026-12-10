@@ -45,6 +45,7 @@ export interface HudState {
   zeroG: boolean;
   walked: number;
   crouched: boolean;
+  paused: boolean;
   frame: number;
 }
 
@@ -114,8 +115,8 @@ export function createStation(o: StationOptions) {
   scene.add(hemi);
   const lamp = new THREE.PointLight("#fff4e2", 6, 9, 1.4);
   scene.add(lamp);
-  const darkSky = new THREE.Color("#4a3070");
-  const darkGround = new THREE.Color("#1a1024");
+  const darkSky = new THREE.Color("#6a4c94");
+  const darkGround = new THREE.Color("#2a1c3a");
   const litSky = new THREE.Color("#a3a7ba");
   const litGround = new THREE.Color("#3a3e50");
   const darkLamp = new THREE.Color("#ff4d6d");
@@ -156,8 +157,10 @@ export function createStation(o: StationOptions) {
   let introT = 0;
 
   const PLAY_PITCH: [number, number] = [-1.3, 1.3];
-  const look = new Look({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH });
-  let playView = { yaw: SPAWN.yaw, pitch: 0 };
+  const resume = progress.airlock ? progress.spot : null;
+  const startYaw = resume ? resume.yaw : SPAWN.yaw + (o.root.clientWidth < o.root.clientHeight * 0.8 ? 0.7 : 0.25);
+  const look = new Look({ yaw: startYaw, pitchRange: PLAY_PITCH });
+  let playView = { yaw: startYaw, pitch: 0 };
   const eye = new THREE.Vector3();
   const near = new THREE.Vector3();
   const interact = createInteract({
@@ -172,7 +175,14 @@ export function createStation(o: StationOptions) {
       return true;
     },
   });
-  const targets = new Targets(interact, (t) => t.meshes[0].getWorldPosition(near).distanceTo(eye) < (t.reach ?? REACH) + 3);
+  const offers: Record<string, string[]> = { "fuse-socket": [ITEM.fuse], vending: [CHAIN.token], "cube-cradle": [ITEM.moon], tinker: [ITEM.glowbulb] };
+  const offer = (items: string[]) => {
+    const item = items.find((i) => pocket.has(i));
+    if (item) pocket.hold(item);
+    else play("dead", 0.5);
+  };
+  const withOffer = (t: Target): Target => (offers[t.id] ? { ...t, press: () => offer(offers[t.id]) } : t);
+  const targets = new Targets(interact, (t) => mode === "play" && t.meshes[0].getWorldPosition(near).distanceTo(eye) < (t.reach ?? REACH) + 3);
   const airlock = createAirlockView(scene, progress.airlock, {
     play,
     hiss: (l, p) => sound.setHiss(l, p),
@@ -183,7 +193,7 @@ export function createStation(o: StationOptions) {
     },
     relieved: () => pocket.unlock(UNLOCK.relief),
   });
-  airlock.targets.forEach((t) => targets.add(t));
+  airlock.targets.forEach((t) => targets.add(withOffer(t)));
   const airlockLeaves = [kinematic([0.8, 2.2, 0.14], new THREE.Vector3(-0.4, 1.1, 0)), kinematic([0.8, 2.2, 0.14], new THREE.Vector3(0.4, 1.1, 0))];
 
   const hub = createHubView(scene, grid, pocket.found(UNLOCK.locker), {
@@ -197,7 +207,7 @@ export function createStation(o: StationOptions) {
     },
     hasFinder: () => pocket.has(ITEM.finder),
   });
-  hub.targets.forEach((t) => targets.add(t));
+  hub.targets.forEach((t) => targets.add(withOffer(t)));
   physics.add({ shape: box(1.1, 2.1, 0.55), kind: "static", position: new THREE.Vector3(4.05, 1.05, -24.05), quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 4) });
 
   let floor: Face | null = grid.on.gravity ? "-y" : null;
@@ -210,7 +220,7 @@ export function createStation(o: StationOptions) {
   const cube = createCubeView(scene, LOCKER_CODE, {
     calm,
   });
-  cube.targets.forEach((t) => targets.add(t));
+  cube.targets.forEach((t) => targets.add(withOffer(t)));
   const cubeDoor = kinematic([0.12, 2.6, 2.4], cube.door.position);
 
   const nook = createNookView(scene, progress.pried, {
@@ -237,7 +247,8 @@ export function createStation(o: StationOptions) {
     },
     song: () => playSong(),
   });
-  nook.targets.forEach((t) => targets.add(t));
+  nook.targets.forEach((t) => targets.add(withOffer(t)));
+  nook.colliders.forEach(addStatic);
   const panelBody = physics.add({ shape: box(0.12, 1.1, 1.2), kind: "static", position: new THREE.Vector3(-1.29, 0.55, -7) });
   if (progress.pried) physics.remove(panelBody);
   [
@@ -247,18 +258,18 @@ export function createStation(o: StationOptions) {
   ].forEach((c) => addStatic({ center: c.center as V3, half: c.half as V3, yaw: 0 }));
 
   const crew = createCrew(scene, { play, has: (id) => pocket.has(id), give: (id) => pocket.give(id) });
-  crew.targets.forEach((t) => targets.add(t));
+  crew.targets.forEach((t) => targets.add(withOffer(t)));
   crew.colliders.forEach(addStatic);
 
   const grow = createGrowView(scene, pocket.has(ITEM.glowbulb) || pocket.found(UNLOCK.tinker), {
     play,
     harvest: () => pocket.give(ITEM.glowbulb),
   });
-  grow.targets.forEach((t) => targets.add(t));
+  grow.targets.forEach((t) => targets.add(withOffer(t)));
   grow.colliders.forEach(addStatic);
 
   const tinker = createTinker(scene, pocket.found(UNLOCK.tinker), { play });
-  tinker.targets.forEach((t) => targets.add(t));
+  tinker.targets.forEach((t) => targets.add(withOffer(t)));
   const tinkerBody = kinematic([0.6, 1.25, 0.45], tinker.position.clone().setY(0.63));
 
   const deck = createDeckView(scene, {
@@ -267,20 +278,13 @@ export function createStation(o: StationOptions) {
     scope: () => enterScope(),
     launch: () => launch(),
   });
-  deck.targets.forEach((t) => targets.add(t));
+  deck.targets.forEach((t) => targets.add(withOffer(t)));
   const podHatch = kinematic([0.1, 2.2, 1.6], deck.hatch.position);
 
   const bayDoorMesh = bayDoor();
   scene.add(bayDoorMesh);
   const bayDoorBody = kinematic([0.16, 2.6, 2.8], new THREE.Vector3(9.45, 1.3, -20));
   let bayOpen = progress.bay ? 1 : 0;
-  targets.add({
-    id: "bay-door",
-    label: () => "Cargo door",
-    meshes: [bayDoorMesh],
-    enabled: () => bayOpen < 0.5,
-  });
-
   const uv = createUvView(scene);
   const uvLevel = { value: grid.on.uv ? 1 : 0 };
   const lit = { value: grid.on.lights ? 1 : 0 };
@@ -307,13 +311,6 @@ export function createStation(o: StationOptions) {
   const lodgerBody = physics.add({ shape: sphere(0.5), kind: "kinematic", position: new THREE.Vector3(...LODGER_HOME) });
   let pearl: THREE.Mesh | null = null;
   let pearlPending = false;
-  targets.add({
-    id: "lodger",
-    label: () => "Lodger",
-    meshes: lodgerView.meshes,
-    reach: 4,
-  });
-
   const off: (() => void)[] = [];
   off.push(
     pocket.onUse(ITEM.fuse, () => {
@@ -332,7 +329,7 @@ export function createStation(o: StationOptions) {
     pocket.onUse(ITEM.glowbulb, () => tinker.wake()),
   );
 
-  const player = new Player(physics, new THREE.Vector3(...SPAWN.pos));
+  const player = new Player(physics, new THREE.Vector3(...(resume ? resume.pos : SPAWN.pos)));
   let area: Area = "airlock";
   let walked = 0;
   const lastFeet = player.feet.clone();
@@ -458,6 +455,7 @@ export function createStation(o: StationOptions) {
   }
   props.list.forEach(addProp);
   const jugs = createJugs(physics, scene);
+  const jugBodies = new Set(jugs.map((j) => j.body));
   jugs.forEach((j, i) =>
     targets.add({
       id: `jug-${i}`,
@@ -552,10 +550,28 @@ export function createStation(o: StationOptions) {
   let raf = 0;
   let last = performance.now();
 
+  let spotT = 0;
+  let hadLock = false;
+  let wasLocked = false;
+  let paused = false;
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
     if (document.hidden) {
       last = now;
+      return;
+    }
+    if (look.locked && !wasLocked) (document.activeElement as HTMLElement | null)?.blur();
+    wasLocked = look.locked;
+    if (look.locked) hadLock = true;
+    const pause = mode === "play" && hadLock && !look.locked && look.input === "mouse";
+    if (pause !== paused) {
+      paused = pause;
+      sound.pause(pause);
+      o.hud.state({ paused: pause });
+    }
+    if (paused) {
+      last = now;
+      renderer.render(scene, camera);
       return;
     }
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -574,6 +590,7 @@ export function createStation(o: StationOptions) {
     if (suspended !== !playing) {
       binding.suspend((suspended = !playing));
       look.enabled = playing || mode === "scope";
+      touch.layer.style.visibility = playing ? "" : "hidden";
     }
     c.yaw = look.yaw;
     c.pitch = look.pitch;
@@ -694,6 +711,13 @@ export function createStation(o: StationOptions) {
       setVisible(area);
       if (area === "nook") pocket.unlock(UNLOCK.crawlspace);
     }
+    spotT += dt;
+    if (spotT > 2 && playing && c.grounded && !zeroG && area !== "cube" && area !== "bay" && progress.airlock) {
+      spotT = 0;
+      const f = player.feet;
+      progress.spot = { pos: [+f.x.toFixed(2), +Math.max(0, f.y).toFixed(2), +f.z.toFixed(2)], yaw: +look.yaw.toFixed(3) };
+      save();
+    }
     pocket.at(PLACE.fuse, aimed("fuse-socket"));
     pocket.at(PLACE.lodger, area === "bay" && lodger.mood === "hungry" && dist3(lodger.pos) < 1.6);
     if (moonOn && c.grounded) {
@@ -782,12 +806,13 @@ export function createStation(o: StationOptions) {
     hudTimer -= dt;
     if (hudTimer <= 0) {
       hudTimer = 0.1;
-      const heldProp = player.grabber.held ? props.of(player.grabber.held) : null;
+      const held = player.grabber.held;
+      const heldName = !held ? null : jugBodies.has(held) ? "Water jug" : (props.of(held)?.label ?? null);
       o.hud.state({
         mode,
         area,
         hover: interact.hovered?.id.split(":")[0] ?? "",
-        held: heldProp?.label ?? null,
+        held: heldName,
         airlock: airlock.model.state,
         pressure: airlock.model.pressure.toFixed(2),
         floor: moonOn ? "moon" : floor ?? "none",
@@ -832,7 +857,7 @@ export function createStation(o: StationOptions) {
       at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
       slot: (part: Part) => tinker.slot(part).toArray(),
       labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
-      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
+      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
       use(id: string) {
         targets.list.find((x) => x.id === id)?.press?.();
       },

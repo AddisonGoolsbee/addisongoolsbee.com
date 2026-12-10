@@ -8,6 +8,7 @@ import type { Target } from "./targets";
 
 export const LOCKER_CODE = [6, 2, 8];
 const THROW = 0.6;
+const OVER = 0.15;
 const DIGIT_ANGLE = (Math.PI * 2) / 10;
 const X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -68,6 +69,8 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     return m;
   });
 
+  const uvLampMat = glowMaterial("#2a1420");
+  const uvLamp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.03), uvLampMat);
   const breakers: Breaker[] = LOADS.map((load, i) => {
     const x = -1.0 + i * 0.5;
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.52, 0.04), new THREE.MeshLambertMaterial({ color: "#1a2138", flatShading: true }));
@@ -82,6 +85,8 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     const handle = meshOf(b);
     pivot.add(handle);
     if (load === "uv") {
+      uvLamp.position.set(x, 1.88, 0.09);
+      panel.add(uvLamp);
       const tag = labelPlate("DO NOT", 0.44, 0.11, { bg: "#ff4d6d", fg: "#1a2138", size: 0.62 });
       tag.position.set(x, 1.17, 0.09);
       tag.rotation.z = 0.08;
@@ -95,8 +100,8 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
   fuseSocket.position.set(1.0, 0.95, 0.1);
   panel.add(fuseSocket);
   const fuse = new THREE.Group();
-  const fuseGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 8), glowMaterial("#fff5dc"));
-  const capA = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 8), glowMaterial("#ffcf3f"));
+  const fuseGlass = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.09), glowMaterial("#fff5dc"));
+  const capA = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.11), glowMaterial("#ffcf3f"));
   const capB = capA.clone();
   capA.position.y = 0.09;
   capB.position.y = -0.09;
@@ -161,19 +166,24 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
   doorPivot.add(lockerDoor);
   const digitsTex: THREE.CanvasTexture[] = [];
   const wheels = LOCKER_CODE.map((_, i) => {
-    const tex = canvasTexture(64, 640, (g) => {
+    const tex = canvasTexture(640, 64, (g) => {
       g.fillStyle = "#f3f2ee";
-      g.fillRect(0, 0, 64, 640);
+      g.fillRect(0, 0, 640, 64);
       g.fillStyle = "#1a2138";
-      g.font = "600 46px Fredoka, Nunito, sans-serif";
+      g.font = "700 50px Fredoka, Nunito, sans-serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
-      for (let d = 0; d < 10; d++) g.fillText(String(d), 32, 640 - (d * 64 + 32));
+      for (let d = 0; d < 10; d++) {
+        g.save();
+        g.translate(d * 64 + 32, 32);
+        g.rotate(Math.PI / 2);
+        g.fillText(String(d), 0, 2);
+        g.restore();
+      }
     });
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, 0.3);
+    tex.wrapS = THREE.RepeatWrapping;
     digitsTex.push(tex);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 12, 1, true), new THREE.MeshBasicMaterial({ map: tex }));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 20, 1, true), new THREE.MeshBasicMaterial({ map: tex }));
     m.rotation.z = Math.PI / 2;
     m.position.set(0.37 + i * 0.15, 1.05, 0.08);
     doorPivot.add(m);
@@ -224,7 +234,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     id: `breaker-${b.load}`,
     label: () => "Breaker",
     meshes: [b.handle],
-    reach: 3,
     grip: {
       motion: { kind: "turn", axis: b.axis, center: b.center },
       start: () => {
@@ -236,8 +245,8 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
         if (b.stuck) return 0;
         const before = b.angle.value;
         b.angle.value = Math.min(THROW, Math.max(-THROW, before + angle));
-        const wantOn = !grid.on[b.load] && b.angle.value <= -THROW * 0.8;
-        const wantOff = grid.on[b.load] && b.angle.value >= THROW * 0.8;
+        const wantOn = !grid.on[b.load] && b.angle.value <= -OVER;
+        const wantOff = grid.on[b.load] && b.angle.value >= OVER;
         if (wantOn || wantOff) {
           flipBreaker(b);
           b.stuck = true;
@@ -254,30 +263,13 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       id: "fuse-socket",
       label: () => "Fuse socket",
       meshes: [fuseSocket, fuseTag],
-      reach: 2,
       enabled: () => !grid.fuse,
-    },
-    {
-      id: "capacity",
-      label: () => "Meter",
-      meshes: meterCells,
-    },
-    {
-      id: "reactor",
-      label: () => "Reactor",
-      meshes: [core.children[2]],
-    },
-    {
-      id: "cell-socket",
-      label: () => "Socket",
-      meshes: [cellSocket, socketTag],
     },
     ...wheels.map(
       (w, i): Target => ({
         id: `locker-wheel-${i}`,
         label: () => "Combination wheel",
         meshes: [w.mesh],
-        reach: 2.2,
         enabled: () => swing.target === 0,
         grip: {
           motion: { kind: "turn", axis: w.axis, center: w.center },
@@ -304,12 +296,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
         },
       }),
     ),
-    {
-      id: "locker-door",
-      label: () => "Locker",
-      meshes: [lockerDoor],
-      enabled: () => swing.target === 0,
-    },
     {
       id: "star-finder",
       label: () => "Punched card",
@@ -359,6 +345,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       });
       halo.material.opacity = 0.15 + 0.35 * (used / 6) * (tripFlash.t > 0 ? Math.random() : 1);
       tripFlash.t -= dt;
+      uvLampMat.color.set(grid.on.uv ? "#d96bff" : grid.fuse ? (Math.sin(time * 4) > 0 ? "#ff4d6d" : "#5a1a2a") : "#2a1420");
       if (fuseIn < 1 && fuse.visible) {
         fuseIn = Math.min(1, fuseIn + dt * 2.5);
         fuse.position.z = 0.16 + (1 - fuseIn) * 0.35;
@@ -368,7 +355,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
         w.shown.vel += (200 * (target - w.shown.value) - 16 * w.shown.vel) * dt;
         w.shown.value += w.shown.vel * dt;
         if (w.value === 0 && w.shown.value > 5) w.shown.value -= 10;
-        digitsTex[wheels.indexOf(w)].offset.y = w.shown.value / 10 - 0.15 + 0.05;
+        digitsTex[wheels.indexOf(w)].offset.x = w.shown.value / 10 - 0.05;
       });
       swing.vel += (40 * (swing.target - swing.value) - (hooks.calm ? 40 : 4.5) * swing.vel) * dt;
       swing.value += swing.vel * dt;

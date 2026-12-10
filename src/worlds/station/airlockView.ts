@@ -10,7 +10,8 @@ const SWEEP = (270 * Math.PI) / 180;
 const needleAngle = (p: number) => -SWEEP / 2 + (Math.min(MAX_ATM, Math.max(0, p)) / MAX_ATM) * SWEEP;
 
 function gaugeFace() {
-  return canvasTexture(256, 256, (g) => {
+  return canvasTexture(512, 512, (g) => {
+    g.scale(2, 2);
     g.translate(128, 128);
     g.fillStyle = "#f3f2ee";
     g.beginPath();
@@ -51,7 +52,10 @@ export interface AirlockHooks {
 
 const X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
-const LEVER_SWING = 1.9;
+const LEVER_REST = 0.4;
+const LEVER_SWING = 1.75;
+const LEVER_TRAVEL = 0.55;
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hooks: AirlockHooks) {
   const model: Airlock = alreadyOpen ? openedAirlock() : createAirlock();
@@ -63,13 +67,13 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   group.add(wheel);
 
   const gaugeGroup = new THREE.Group();
-  gaugeGroup.position.set(1.41, 1.65, 2.0);
-  gaugeGroup.rotation.y = -Math.PI / 2;
+  gaugeGroup.position.set(-1.41, 1.8, 1.45);
+  gaugeGroup.rotation.y = Math.PI / 2;
   group.add(gaugeGroup);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), new THREE.MeshBasicMaterial({ map: gaugeFace() }));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.3, 48), new THREE.MeshBasicMaterial({ map: gaugeFace() }));
   gaugeGroup.add(face);
   const bezelB = new Builder();
-  bezelB.tube([0, 0, -0.04], [0, 0, 0.03], 0.33, 16, color("#8e97ad"));
+  bezelB.tube([0, 0, -0.04], [0, 0, 0.03], 0.33, 24, color("#8e97ad"));
   const bezel = meshOf(bezelB);
   gaugeGroup.add(bezel);
   const needle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.24, 0.01), glowMaterial("#ff4d6d"));
@@ -128,13 +132,15 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
 
   const frost = new Puffs(260, "#dff6ff", 0.5, emberTexture(), 1.1);
   group.add(frost.points);
-  const vents = [new THREE.Vector3(-0.6, 2.74, 1.6), new THREE.Vector3(0.6, 2.74, 3.3)];
+  const vents = [new THREE.Vector3(0.7, 2.74, 1.3), new THREE.Vector3(0.7, 2.74, 3.3)];
   const tmp = new THREE.Vector3();
   let emitCarry = 0;
 
   let grip: number | null = null;
+  let goal: number | null = null;
   let push = 0;
   let leverTarget: number | null = null;
+  let rattle = 0;
 
   const targets: Target[] = [
     {
@@ -144,7 +150,10 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       enabled: () => model.state !== "open" && model.state !== "unbolting",
       grip: {
         motion: { kind: "turn", axis: X, center: wheel.position },
-        start: () => (grip = model.wheel),
+        start: () => {
+          grip = model.wheel;
+          goal = null;
+        },
         move: (angle) => {
           if (grip === null) return 0;
           const next = Math.min(TURNS, Math.max(0, grip + angle / (Math.PI * 2)));
@@ -152,7 +161,10 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
           grip = next;
           return applied;
         },
-        end: () => (grip = null),
+        end: () => {
+          goal = grip;
+          grip = null;
+        },
       },
     },
     {
@@ -161,28 +173,17 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       meshes: [lever],
       enabled: () => model.state !== "open" && model.state !== "unbolting",
       grip: {
-        motion: { kind: "turn", axis: X, center: leverPivot.position },
+        motion: { kind: "slide", axis: DOWN },
         start: () => (leverTarget = model.lever),
-        move: (angle) => {
+        move: (d) => {
           if (leverTarget === null || leverTarget >= 1 || model.jammed) return 0;
-          const next = Math.min(1, Math.max(0, leverTarget + angle / LEVER_SWING));
-          const applied = (next - leverTarget) * LEVER_SWING;
+          const next = Math.min(1, Math.max(0, leverTarget + d / LEVER_TRAVEL));
+          const applied = (next - leverTarget) * LEVER_TRAVEL;
           leverTarget = next;
           return applied;
         },
         end: () => (leverTarget = null),
       },
-    },
-    {
-      id: "airlock-gauge",
-      label: () => "Pressure gauge",
-      meshes: [face, bezel],
-    },
-    {
-      id: "airlock-door",
-      label: () => "Inner door",
-      meshes: leaves,
-      enabled: () => model.state !== "open",
     },
     {
       id: "airlock-relief",
@@ -226,6 +227,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
         break;
       case "deny":
         hooks.play("deny");
+        rattle = 0.45;
         break;
       case "latch":
         hooks.play("clunk", 1.2);
@@ -251,12 +253,15 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       return model.door > 0.6;
     },
     update(dt: number, time: number) {
-      const torque = grip === null ? 0 : 40 * ((grip - model.wheel) * 6 - model.spin);
+      const want = grip ?? goal;
+      const torque = want === null ? 0 : ((want - model.wheel) * 6 - model.spin) * (1 - Math.exp(-40 * dt)) / dt;
+      if (grip === null && goal !== null && Math.abs(goal - model.wheel) < 0.005) goal = null;
       if (model.jammed && leverTarget !== null) leverTarget = model.lever;
       for (const e of stepAirlock(model, { torque, lever: leverTarget }, dt)) onEvent(e);
 
       wheel.rotation.x = model.wheel * Math.PI * 2;
-      leverPivot.rotation.x = model.lever * LEVER_SWING;
+      rattle = Math.max(0, rattle - dt);
+      leverPivot.rotation.x = LEVER_REST + model.lever * LEVER_SWING + (hooks.calm ? 0 : Math.sin(time * 70) * 0.06 * rattle);
       const k = 120;
       needleSpring.vel += (k * (model.pressure - needleSpring.value) - 7 * needleSpring.vel) * dt;
       needleSpring.value += needleSpring.vel * dt;
@@ -264,8 +269,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       needle.rotation.z = -needleAngle(needleSpring.value);
 
       const green = model.state === "equal" || model.state === "unbolting" || model.state === "open";
-      const blink = green || Math.sin(time * 6) > 0;
-      lampColor.set(green ? "#7fe283" : model.pressure > 0.05 ? "#ffcf3f" : "#ff4d6d");
+      const blink = rattle > 0 ? Math.sin(time * 30) > 0 : green || Math.sin(time * 6) > 0;
+      lampColor.set(rattle > 0 ? "#ff4d6d" : green ? "#7fe283" : model.pressure > 0.05 ? "#ffcf3f" : "#ff4d6d");
       (lamp.material as THREE.MeshBasicMaterial).color.copy(lampColor).multiplyScalar(blink ? 1 : 0.25);
       lampHalo.material.color.copy(lampColor);
       lampHalo.material.opacity = blink ? 0.7 : 0.1;

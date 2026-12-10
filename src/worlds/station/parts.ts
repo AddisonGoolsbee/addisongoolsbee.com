@@ -7,7 +7,7 @@ export const glowMaterial = (hex: string, opacity = 1) =>
   new THREE.MeshBasicMaterial({ color: hex, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
 
 export function labelPlate(text: string, w: number, h: number, opts: { bg?: string; fg?: string; size?: number } = {}) {
-  const px = 128;
+  const px = 512;
   const tex = canvasTexture(Math.round(w * px), Math.round(h * px), (g) => {
     g.fillStyle = opts.bg ?? "#1a2138";
     g.fillRect(0, 0, g.canvas.width, g.canvas.height);
@@ -15,7 +15,7 @@ export function labelPlate(text: string, w: number, h: number, opts: { bg?: stri
     g.font = `600 ${Math.round((opts.size ?? 0.5) * h * px)}px Fredoka, Nunito, sans-serif`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(text, g.canvas.width / 2, g.canvas.height / 2 + 2);
+    g.fillText(text, g.canvas.width / 2, g.canvas.height / 2 + px / 64);
   });
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
 }
