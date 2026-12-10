@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import { PHYSICS } from "../walker";
-import { isCraterFloor, surfaceRadius } from "../terrain";
+import { GRAVITY, isCraterFloor, surfaceRadius } from "../terrain";
 import { addScaled, anyPerpendicular, cross, length, normalize, rotateAround, scale, type V3 } from "../vec";
 import { mix, shade, toon } from "./look";
 
@@ -89,9 +88,9 @@ export function createDust(max: number) {
         const up = scale(p, 1 / r);
         const floor = surfaceRadius(up);
         if (r > floor + 0.02) {
-          vel[o] -= up[0] * PHYSICS.gravity * dt;
-          vel[o + 1] -= up[1] * PHYSICS.gravity * dt;
-          vel[o + 2] -= up[2] * PHYSICS.gravity * dt;
+          vel[o] -= up[0] * GRAVITY * dt;
+          vel[o + 1] -= up[1] * GRAVITY * dt;
+          vel[o + 2] -= up[2] * GRAVITY * dt;
           pos[o] += vel[o] * dt;
           pos[o + 1] += vel[o + 1] * dt;
           pos[o + 2] += vel[o + 2] * dt;

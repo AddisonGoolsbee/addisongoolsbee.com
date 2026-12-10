@@ -1,11 +1,11 @@
-export type HatchPhase = "closed" | "spinning" | "swinging" | "open" | "closing";
+export type HatchPhase = "closed" | "swinging" | "open" | "closing";
 
 export interface Hatch {
   phase: HatchPhase;
   wheel: number;
-  spin: number;
   lid: number;
   lidSpeed: number;
+  unlocked: boolean;
 }
 
 export interface HatchEvent {
@@ -14,7 +14,6 @@ export interface HatchEvent {
 }
 
 export const HATCH_SPEC = {
-  spinTime: 1.4,
   spinTurns: 1.75,
   stop: 1.95,
   gravity: 7.5,
@@ -29,43 +28,40 @@ export const HATCH_SPEC = {
 export const createHatch = (phase: "closed" | "open"): Hatch => ({
   phase,
   wheel: 0,
-  spin: 0,
   lid: phase === "open" ? HATCH_SPEC.stop : 0,
   lidSpeed: 0,
+  unlocked: false,
 });
 
-export function interactHatch(h: Hatch) {
-  if (h.phase !== "closed") return false;
-  h.phase = "spinning";
-  h.spin = 0;
-  return true;
+export function turnWheel(h: Hatch, angle: number) {
+  if (h.phase !== "closed") return 0;
+  const limit = HATCH_SPEC.spinTurns * Math.PI * 2;
+  const next = Math.max(-limit, Math.min(limit, h.wheel + angle));
+  const applied = next - h.wheel;
+  h.wheel = next;
+  if (Math.abs(next) >= limit) {
+    h.phase = "swinging";
+    h.lidSpeed = 0;
+    h.unlocked = true;
+  }
+  return applied;
 }
 
 export function closeHatch(h: Hatch) {
   if (h.phase !== "open") return false;
   h.phase = "closing";
+  h.wheel = 0;
   h.lidSpeed = HATCH_SPEC.closeKick;
   return true;
 }
 
 export const isPassable = (h: Hatch) => h.lid > HATCH_SPEC.passable;
 
-const easeOutBack = (t: number) => {
-  const c = 1.9;
-  return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
-};
-
 export function stepHatch(h: Hatch, dt: number): HatchEvent[] {
   const events: HatchEvent[] = [];
-  if (h.phase === "spinning") {
-    h.spin = Math.min(1, h.spin + dt / HATCH_SPEC.spinTime);
-    h.wheel = easeOutBack(h.spin) * HATCH_SPEC.spinTurns * Math.PI * 2;
-    if (h.spin >= 1) {
-      h.phase = "swinging";
-      h.lidSpeed = 0;
-      events.push({ type: "unlock", strength: 1 });
-    }
-    return events;
+  if (h.unlocked) {
+    h.unlocked = false;
+    events.push({ type: "unlock", strength: 1 });
   }
   if (h.phase !== "swinging" && h.phase !== "closing") return events;
 

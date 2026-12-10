@@ -1,12 +1,13 @@
 import * as THREE from "three";
-import { createBody, type Body } from "./body";
-import { DUST, HATCH, HENGE, PAD, RADIUS, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
+import { DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
-import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, jugGeometry, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
+import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
 import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
+
+export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
 
 export interface Boulder {
   center: V3;
@@ -14,16 +15,18 @@ export interface Boulder {
 }
 
 export interface Tower {
-  base: V3;
-  up: V3;
-  radius: number;
-  top: number;
+  base: THREE.Vector3;
+  up: THREE.Vector3;
+  quaternion: THREE.Quaternion;
+  count: number;
   note: number;
-  group: THREE.Group;
-  wobble: number;
-  wobbleVel: number;
-  axis: THREE.Vector3;
+  slab: THREE.Mesh;
   glow: THREE.ShaderMaterial & { uniforms: { uGlow: { value: number } } };
+}
+
+export interface Rock {
+  mesh: THREE.Mesh;
+  radius: number;
 }
 
 const rockTone = mix("moon", "paper-dim", 0.45);
@@ -34,7 +37,7 @@ function scatter(random: () => number, around: V3, minArc: number, maxArc: numbe
 }
 
 const clearOfSites = (dir: V3, margin: number) =>
-  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin;
+  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin && angleBetween(dir, SLING) * RADIUS > 3 + margin;
 
 export function buildWorld(reducedMotion: boolean) {
   const scene = new THREE.Scene();
@@ -58,7 +61,7 @@ export function buildWorld(reducedMotion: boolean) {
   const moonlet = buildMoonlet();
   scene.add(moonlet);
 
-  const rocks: { body: Body; mesh: THREE.Mesh }[] = [];
+  const rocks: Rock[] = [];
   const rockSpots: V3[] = [
     surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, -0.35), 4 / RADIUS),
     surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.5), 5.5 / RADIUS),
@@ -74,9 +77,9 @@ export function buildWorld(reducedMotion: boolean) {
     const radius = 0.22 + random() * 0.26;
     const geometry = rockGeometry(1000 + i, radius, i % 3 === 0 ? 1 : 0, rockTone, 0.4);
     const mesh = withHull(new THREE.Mesh(geometry, toon({ vertexColors: true })), 0.12);
-    const pos = scale(normalize(dir), surfaceRadius(normalize(dir)) + radius * 0.8);
-    const body = createBody(pos, radius * 0.85, [random() - 0.5, random() - 0.5, random() - 0.5, 1].map((v, _, a) => v / Math.hypot(...a)) as Body["rot"]);
-    rocks.push({ body, mesh });
+    mesh.position.set(...scale(normalize(dir), surfaceRadius(normalize(dir)) + radius * 0.8));
+    mesh.quaternion.set(random() - 0.5, random() - 0.5, random() - 0.5, 1).normalize();
+    rocks.push({ mesh, radius });
     scene.add(mesh);
   });
 
@@ -101,7 +104,7 @@ export function buildWorld(reducedMotion: boolean) {
     boulders.push({ center, radius: radius * 0.92 });
   });
 
-  const jug = faceted(jugGeometry(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
+  const slabGeometry = faceted(new THREE.BoxGeometry(SLAB.width, SLAB.height, SLAB.width).toNonIndexed(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
   const towers: Tower[] = [];
   const heights = [1, 2, 3, 2, 1, 3, 2];
   const hengeUp = normalize(HENGE);
@@ -109,29 +112,13 @@ export function buildWorld(reducedMotion: boolean) {
   heights.forEach((count, i) => {
     const a = (i / heights.length) * Math.PI * 2;
     const dir = surfacePoint(HENGE, rotateAround(hengeFwd, hengeUp, a), 4.4 / RADIUS);
-    const group = new THREE.Group();
-    plant(group, dir, headingTowards(dir, HENGE), -0.05);
-    const material = toon({ vertexColors: true, glow: 0.25, opacity: 0.82 }) as Tower["glow"];
-    for (let k = 0; k < count; k++) {
-      const m = new THREE.Mesh(jug, material);
-      m.position.y = k * 1.04;
-      m.rotation.y = k * 0.7 + i;
-      group.add(m);
-    }
-    scene.add(group);
-    const up = normalize(dir);
-    towers.push({
-      base: scale(up, surfaceRadius(up)),
-      up,
-      radius: 0.46,
-      top: surfaceRadius(up) + count * 1.04,
-      note: i,
-      group,
-      wobble: 0,
-      wobbleVel: 0,
-      axis: new THREE.Vector3(1, 0, 0),
-      glow: material,
-    });
+    const glow = toon({ vertexColors: true, glow: 0.25, opacity: 0.82 }) as Tower["glow"];
+    const slab = new THREE.Mesh(slabGeometry, glow);
+    plant(slab, dir, headingTowards(dir, HENGE), SLAB.lift - SLAB.height / 2);
+    scene.add(slab);
+    const up = new THREE.Vector3(...normalize(dir));
+    const base = slab.position.clone().addScaledVector(up, SLAB.height / 2);
+    towers.push({ base, up, quaternion: slab.quaternion.clone(), count, note: i, slab, glow });
   });
 
   const plaque = plaqueTexture();
