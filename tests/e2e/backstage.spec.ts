@@ -257,11 +257,13 @@ test("the cord and the planets stand aside while the page is turned around", asy
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("");
   await expect(page.getByTestId("destination-moon")).toHaveAttribute("tabindex", "-1");
+  await expect(page.getByTestId("pocket")).toHaveCSS("visibility", "hidden");
   await page.getByTestId("destination-moon").evaluate((el: HTMLElement) => el.click());
   await page.waitForTimeout(900);
   await expect(page).toHaveURL("/");
   await turnBack(page);
   await expect(cord).toHaveAttribute("data-available", "true");
+  await expect(page.getByTestId("pocket")).toHaveCSS("visibility", "visible");
 });
 
 test("resizing while the page is turned keeps the set in order and the page comes back untouched", async ({ page }) => {
