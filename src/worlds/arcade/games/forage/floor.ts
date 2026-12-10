@@ -31,6 +31,7 @@ const LEAF_TONES = ["#b4602a", "#c98a2f", "#8c4a26", "#a33f24", "#d2a446", "#6e4
 export interface Floor {
   group: Group;
   trunkMaterial: MeshLambertMaterial;
+  trunks: InstancedMesh;
   dispose(): void;
 }
 
@@ -316,6 +317,7 @@ export function buildFloor(forest: Forest): Floor {
   return {
     group,
     trunkMaterial,
+    trunks,
     dispose() {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

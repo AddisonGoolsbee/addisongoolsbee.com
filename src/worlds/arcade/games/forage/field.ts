@@ -18,7 +18,7 @@ import {
 } from "three";
 import { Atmosphere } from "./atmosphere";
 import { buildFloor, heightAt, type Floor } from "./floor";
-import { PLAY_RADIUS, segmentDistance, type Spawn } from "./forest";
+import { PLAY_RADIUS, type Log, type Spawn } from "./forest";
 import { Forager } from "./forager";
 import { Jug } from "./jug";
 import { buildMushroom, type MushroomModel } from "./mushroom";
@@ -27,8 +27,15 @@ import type { Run } from "./run";
 import { Spring } from "./spring";
 
 const SPEED = 4.2;
-const REACH = 1.9;
+export const REACH = 1.9;
 const PITCH = 0.8;
+const END_GAP = 0.32;
+
+function alongLog(log: Log, x: number, z: number) {
+  const ax = Math.cos(log.angle);
+  const az = Math.sin(log.angle);
+  return { ax, az, along: (x - log.x) * ax + (z - log.z) * az, side: -(x - log.x) * az + (z - log.z) * ax };
+}
 
 export interface Shroom {
   spawn: Spawn;
@@ -136,10 +143,13 @@ export class Field {
           float fgH = clamp(dot(vFgWorld - uCam, fgSeg) / dot(fgSeg, fgSeg), 0.0, 1.0);
           float fgD = length(vFgWorld - uCam - fgSeg * fgH);
           float fgR = 2.4 * smoothstep(0.0, 0.25, fgH) * (1.0 - smoothstep(0.92, 1.0, fgH));
-          float fgDither = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + 0.125 * mod(floor(gl_FragCoord.y), 2.0));
-          if (fgD < fgR * (0.6 + 0.4 * fgDither)) discard;`,
-        );
+          float fgAlpha = fgR > 0.0 ? smoothstep(fgR * 0.5, fgR, fgD) : 1.0;
+          if (fgAlpha < 0.02) discard;`,
+        )
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= fgAlpha;");
     };
+    this.floor.trunkMaterial.transparent = true;
+    this.floor.trunks.renderOrder = -1;
   }
 
   setSize(width: number, height: number) {
@@ -220,6 +230,7 @@ export class Field {
     for (const t of forest.trees) push(t.x, t.z, t.r + 0.32);
     for (const r of forest.rocks) push(r.x, r.z, r.r + 0.3);
     for (const s of forest.stumps) push(s.x, s.z, s.r + 0.3);
+    for (const log of forest.logs) this.capLog(log);
     if (Math.hypot(p.x - forest.jug.x, p.z - forest.jug.z) < 0.68 && this.speed > 0.5) this.jug.bump(this.reduced ? 0 : 2.5);
     push(forest.jug.x, forest.jug.z, 0.66);
     const d = Math.hypot(p.x, p.z);
@@ -229,13 +240,30 @@ export class Field {
     }
   }
 
+  private capLog(log: Log) {
+    const p = this.player;
+    const { along, side, ax, az } = alongLog(log, p.x, p.z);
+    const half = log.length / 2;
+    const out = half + END_GAP;
+    if (Math.abs(along) <= half || Math.abs(along) >= out || Math.abs(side) >= log.r + 0.1 || this.lift.x > log.r) return;
+    const sign = Math.sign(along);
+    p.x = log.x + ax * sign * out - az * side;
+    p.z = log.z + az * sign * out + ax * side;
+    const into = (p.vx * ax + p.vz * az) * sign;
+    if (into < 0) {
+      p.vx -= into * ax * sign;
+      p.vz -= into * az * sign;
+    }
+  }
+
   private climbHeight() {
     const p = this.player;
     let top = 0;
     for (const log of this.run.forest.logs) {
-      const d = segmentDistance(log, p.x, p.z);
+      const { along, side } = alongLog(log, p.x, p.z);
+      const d = Math.abs(side);
       const reach = log.r + 0.25;
-      if (d >= reach) continue;
+      if (d >= reach || Math.abs(along) > log.length / 2) continue;
       const k = Math.min(d, log.r * 0.999);
       const surface = log.r + Math.sqrt(log.r * log.r - k * k);
       top = Math.max(top, surface * Math.min(1, (reach - d) / 0.35));
@@ -380,7 +408,7 @@ export class Field {
 
     this.hemi.color.copy(SKY_NIGHT).lerp(SKY_DAY, sun);
     this.hemi.groundColor.copy(GROUND_NIGHT).lerp(GROUND_DAY, sun);
-    this.hemi.intensity = 0.32 + 1.25 * sun;
+    this.hemi.intensity = 0.42 + 1.15 * sun;
     this.sun.color.copy(SUN_LOW).lerp(SUN_HIGH, Math.pow(sun, 0.6));
     this.sun.intensity = 2.3 * Math.pow(sun, 1.3);
     this.sun.position.set(p.x - 8, 3 + 9 * sun, p.z - 4);
