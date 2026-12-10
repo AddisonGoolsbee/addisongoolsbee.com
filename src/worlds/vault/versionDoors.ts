@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Motion } from "../../engine/interact";
 import { palette } from "../../palette";
 import type { Sound } from "./audio";
 import { Builder, canvasTexture, color, hash, litMaterial } from "./geo";
@@ -6,12 +7,33 @@ import type { ArchiveVersion, DoorStyle } from "./versions";
 
 export const OPENING = { w: 1.4, h: 2.6, depth: 1.5 };
 
+export interface DoorGrip {
+  object: THREE.Object3D;
+  motion: Motion;
+  move(amount: number): number;
+  start?(): void;
+  end?(): void;
+}
+
+export interface DoorLeaf {
+  object: THREE.Object3D;
+  size: [number, number, number];
+  center: [number, number, number];
+  gone?: () => boolean;
+}
+
 export interface VersionDoor {
   version: ArchiveVersion;
   group: THREE.Group;
   progress: number;
-  update(dt: number, want: boolean, t: number): void;
+  grip: DoorGrip;
+  leaves: DoorLeaf[];
+  shut(): void;
+  update(dt: number, t: number): void;
 }
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+const AXIS = { up: new THREE.Vector3(0, 1, 0), left: new THREE.Vector3(-1, 0, 0), inward: new THREE.Vector3(0, 0, -1) };
 
 type Emit = (s: Sound, intensity?: number) => void;
 
@@ -165,29 +187,45 @@ function templateDoor(v: ArchiveVersion, emit: Emit): VersionDoor {
   slab(b, 1.18, 1.3, 1.0, 1.12, 0.02, 0.1, color("#d0d3d8"));
   hinge.add(new THREE.Mesh(b.geometry(), litMaterial()));
   group.add(hinge);
-  const spring = new Spring(0, 70, 3.2);
-  let was = false;
+  const spring = new Spring(0, 7, 3.4);
+  let held = false;
   let crooked = 0;
+  let creaked = false;
   const door: VersionDoor = {
     version: v,
     group,
     progress: 0,
-    update(dt, want) {
-      if (want !== was) emit(want ? "creak" : "whoosh", 0.7);
-      was = want;
-      const target = want ? 1.9 : 0;
-      spring.step(target, dt);
-      if (spring.x > 1.75) {
-        spring.x = 1.75;
-        if (spring.v > 0.6) {
-          emit("bang", Math.min(1, spring.v / 5));
-          crooked = Math.min(0.05, crooked + 0.025);
+    grip: {
+      object: hinge,
+      motion: { kind: "turn", axis: AXIS.up, center: hinge.position.clone() },
+      move(a) {
+        const next = clamp(spring.x + a, 0, 1.75);
+        const taken = next - spring.x;
+        spring.x = next;
+        spring.v = 0;
+        if (!creaked && next > 0.1) {
+          creaked = true;
+          emit("creak", 0.7);
         }
-        spring.v *= -0.45;
-      }
+        return taken;
+      },
+      start: () => (held = true),
+      end: () => (held = false),
+    },
+    leaves: [{ object: hinge, size: [w, h, 0.07], center: [w / 2, h / 2, -0.015] }],
+    shut() {
+      held = false;
+      spring.v = -4;
+    },
+    update(dt) {
+      if (!held) spring.step(0, dt);
+      if (spring.x < 0.05) creaked = false;
       if (spring.x < 0) {
         spring.x = 0;
-        if (spring.v < -0.8) emit("bang", Math.min(0.7, -spring.v / 6));
+        if (spring.v < -0.8) {
+          emit("bang", Math.min(1, -spring.v / 3));
+          crooked = Math.min(0.05, crooked + 0.012);
+        }
         spring.v *= -0.3;
       }
       hinge.rotation.y = spring.x;
@@ -224,23 +262,41 @@ function blankDoor(v: ArchiveVersion, emit: Emit): VersionDoor {
   bar.scale.x = 0.001;
   leaf.add(bar);
   group.add(leaf);
-  const slide = new Spring(0, 30, 11);
-  let load = 0;
-  let was = false;
+  const travel = w + 0.05;
+  let open = 0;
+  let closing = false;
+  let slid = false;
   const door: VersionDoor = {
     version: v,
     group,
     progress: 0,
-    update(dt, want) {
-      load = Math.max(0, Math.min(1, load + (want ? dt / 0.55 : -dt / 0.3)));
-      const go = want && load >= 1;
-      if (go !== was) emit("slide");
-      was = go;
-      slide.step(go ? 1 : 0, dt);
-      bar.scale.x = Math.max(0.001, load * 0.9);
-      bar.position.x = -0.45 + load * 0.45;
-      leaf.position.x = -slide.x * (w + 0.05);
-      door.progress = slide.x;
+    grip: {
+      object: leaf,
+      motion: { kind: "slide", axis: AXIS.left },
+      move(m) {
+        closing = false;
+        const next = clamp(open + m / travel, 0, 1);
+        const taken = (next - open) * travel;
+        open = next;
+        if (!slid && Math.abs(taken) > 0.01) {
+          slid = true;
+          emit("slide");
+        }
+        return taken;
+      },
+      end: () => (slid = false),
+    },
+    leaves: [{ object: leaf, size: [w, h, 0.06], center: [0, h / 2, -0.09] }],
+    shut() {
+      closing = true;
+      emit("slide");
+    },
+    update(dt) {
+      if (closing) open = Math.max(0, open - dt * 3);
+      bar.scale.x = Math.max(0.001, open * 0.9);
+      bar.position.x = -0.45 + open * 0.45;
+      leaf.position.x = -open * travel;
+      door.progress = open;
     },
   };
   return door;
@@ -272,18 +328,40 @@ function dotsDoor(v: ArchiveVersion, emit: Emit, glow: THREE.Texture): VersionDo
     new THREE.PointsMaterial({ size: 0.09, map: glow, color: "#fff5dc", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   group.add(dots);
-  const spring = new Spring(0, 34, 7.5);
-  let was = false;
+  const push = 0.6;
+  let a = 0;
+  let closing = false;
+  let thumped = false;
   let drift = 0;
   const door: VersionDoor = {
     version: v,
     group,
     progress: 0,
-    update(dt, want, t) {
-      if (want !== was) emit(want ? "thump" : "whoosh", 0.8);
-      was = want;
-      const a = spring.step(want ? 1.45 : 0, dt);
+    grip: {
+      object: group,
+      motion: { kind: "slide", axis: AXIS.inward },
+      move(m) {
+        closing = false;
+        const next = clamp(a + (m / push) * 1.45, 0, 1.45);
+        const taken = ((next - a) / 1.45) * push;
+        a = next;
+        if (!thumped && a > 0.05) {
+          thumped = true;
+          emit("thump", 0.8);
+        }
+        return taken;
+      },
+    },
+    leaves: leaves.map((l) => ({ object: l.pivot, size: [w / 2 - 0.02, h, 0.08] as [number, number, number], center: [(l.x0 + l.x1) / 2, h / 2, -0.02] as [number, number, number] })),
+    shut() {
+      closing = true;
+      emit("whoosh", 0.8);
+    },
+    update(dt, t) {
+      if (closing) a = Math.max(0, a - dt * 3);
+      if (a < 0.02) thumped = false;
       for (const l of leaves) l.pivot.rotation.y = -l.side * a;
+      const want = a > 0.9;
       drift = Math.max(0, Math.min(1, drift + (want ? dt / 2.2 : -dt / 0.6)));
       const pos = geo.getAttribute("position") as THREE.BufferAttribute;
       const arr = pos.array as Float32Array;
@@ -335,26 +413,44 @@ function slapDoor(v: ArchiveVersion, emit: Emit, glow: THREE.Texture): VersionDo
   const sparkMat = new THREE.PointsMaterial({ size: 0.12, map: glow, color: palette.gold, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const sparkPts = new THREE.Points(sparks, sparkMat);
   group.add(sparkPts);
-  const pop = new Spring(0, 160, 9);
   const lift = new Spring(0, 45, 6.5);
+  const depth = 0.24;
+  let pressed = 0;
   let clapT = -1;
-  let was = false;
-  let wait = 0;
+  let upT = -1;
   const door: VersionDoor = {
     version: v,
     group,
     progress: 0,
-    update(dt, want) {
-      if (want && !was) {
-        clapT = 0;
-        wait = 0;
+    grip: {
+      object: hand,
+      motion: { kind: "slide", axis: AXIS.inward },
+      move(m) {
+        if (upT >= 0) return 0;
+        const next = clamp(pressed + m, 0, depth);
+        const taken = next - pressed;
+        pressed = next;
+        if (pressed >= depth - 0.02) {
+          clapT = 0;
+          upT = 0;
+        }
+        return taken;
+      },
+    },
+    leaves: [{ object: slats[0], size: [w, h, 0.08], center: [0, h / 2, -0.035] }],
+    shut() {
+      if (upT >= 0) upT = 7;
+    },
+    update(dt) {
+      if (upT >= 0) {
+        if (upT < 0.45 && upT + dt >= 0.45) emit("slide");
+        upT += dt;
+        if (upT > 7 && upT - dt <= 7) emit("whoosh", 0.6);
+        if (upT > 7 && lift.x < 0.02) upT = -1;
       }
-      if (!want && was) emit("whoosh", 0.6);
-      was = want;
-      wait += dt;
-      pop.step(want && wait < 0.5 ? 1 : 0, dt);
-      hand.position.z = 0.02 + pop.x * 0.28;
-      hand.rotation.x = -pop.x * 0.25;
+      pressed = upT >= 0 ? pressed : Math.max(0, pressed - dt * 0.6);
+      hand.position.z = 0.3 - pressed;
+      hand.rotation.x = -(1 - pressed / depth) * 0.25;
       if (clapT >= 0) {
         if (clapT < 0.18 && clapT + dt >= 0.18) emit("clap");
         clapT += dt;
@@ -370,8 +466,7 @@ function slapDoor(v: ArchiveVersion, emit: Emit, glow: THREE.Texture): VersionDo
         sparkMat.opacity = u > 0 ? Math.max(0, 1 - u / 0.9) : 0;
         if (u > 1) clapT = -1;
       }
-      const up = lift.step(want && wait > 0.45 ? 1 : 0, dt);
-      if (want && wait > 0.45 && wait - dt <= 0.45) emit("slide");
+      const up = lift.step(upT >= 0.45 && upT <= 7 ? 1 : 0, dt);
       const sh = h / count;
       slats.forEach((s, i) => {
         s.position.y = i * sh + up * (h - 0.05) + Math.max(0, up) * i * 0.012;
@@ -459,20 +554,36 @@ function cipherDoor(v: ArchiveVersion, emit: Emit): VersionDoor {
     glyphTex.needsUpdate = true;
   };
   draw(0);
-  const iris = new Spring(0, 40, 9);
+  let k = 0;
+  let closing = false;
   let was = false;
+  const twist = 1.25;
   const door: VersionDoor = {
     version: v,
     group,
     progress: 0,
-    update(dt, want, t) {
-      solved = Math.max(0, Math.min(1.2, solved + (want ? dt / 0.7 : -dt / 0.4)));
-      const go = want && solved >= 1.2;
-      if (go && !was) emit("iris");
-      if (!go && was) emit("iris", 0.6);
+    grip: {
+      object: glyphs,
+      motion: { kind: "turn", axis: AXIS.inward, center: new THREE.Vector3(0, cy, 0) },
+      move(a) {
+        closing = false;
+        const next = clamp(k + a / twist, 0, 1);
+        const taken = (next - k) * twist;
+        k = next;
+        return taken;
+      },
+    },
+    leaves: [{ object: group, size: [w, h, 0.08], center: [0, h / 2, -0.02], gone: () => door.progress > 0.85 }],
+    shut() {
+      closing = true;
+    },
+    update(dt, t) {
+      if (closing) k = Math.max(0, k - dt * 2);
+      solved = Math.min(1.2, k * 2.4);
+      const go = k > 0.5;
+      if (go !== was) emit("iris", go ? 1 : 0.6);
       was = go;
-      const k = iris.step(go ? 1 : 0, dt);
-      blades.forEach((p) => (p.rotation.z = -k * 1.25));
+      blades.forEach((p) => (p.rotation.z = -k * twist));
       (glyphs.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - k * 1.6);
       glyphs.visible = k < 0.62;
       if (glyphs.visible) draw(t);

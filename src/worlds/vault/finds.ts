@@ -12,10 +12,12 @@ function hammer() {
   b.box([0.33, -0.05, -0.12], [0.42, 0.05, -0.06], steel.clone().multiplyScalar(1.1));
   const mesh = new THREE.Mesh(b.geometry(), litMaterial());
   const spot = aroundArchive(-81, 7.0);
-  mesh.position.set(spot.x, 0.05, spot.z);
+  mesh.position.set(spot.x, 0.07, spot.z);
   mesh.rotation.order = "YXZ";
   mesh.rotation.set(0, spot.facing + 0.5, 0.06);
-  return { mesh, spot: { x: spot.x, z: spot.z, facing: spot.facing + 0.5 }, at: new THREE.Vector3(spot.x, 0.1, spot.z) };
+  const group = new THREE.Group();
+  group.add(mesh);
+  return group;
 }
 
 function chartTexture() {
@@ -72,13 +74,13 @@ function chart() {
   mesh.position.set(x, 0.52, z);
   mesh.rotation.order = "YXZ";
   mesh.rotation.set(-0.07, a, 0.03);
-  return { mesh, at: new THREE.Vector3(x, 0.52, z), front: { x: ARCHIVE.x + Math.cos(a) * 1.3, z: ARCHIVE.z + Math.sin(a) * 1.3 } };
+  return mesh;
 }
 
 export function buildFinds() {
   const h = hammer();
   const c = chart();
   const group = new THREE.Group();
-  group.add(h.mesh, c.mesh);
+  group.add(h, c);
   return { group, hammer: h, chart: c };
 }

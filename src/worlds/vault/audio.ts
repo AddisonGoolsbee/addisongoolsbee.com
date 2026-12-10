@@ -1,6 +1,5 @@
 export type Sound =
   | "tick"
-  | "near"
   | "set"
   | "rattle"
   | "bolt"
@@ -172,9 +171,6 @@ export class VaultAudio {
       case "tick":
         this.hiss(t, "highpass", 4200, 3000, 0.012, 0.35 * v, 1, 0.2);
         this.tone(t, "triangle", 2900, 2200, 0.025, 0.12 * v, 0.2);
-        break;
-      case "near":
-        this.tone(t + 0.012, "sine", 150, 120, 0.07, 0.07, 0);
         break;
       case "set":
         this.tone(t, "square", 880, 620, 0.05, 0.08, 0.6);

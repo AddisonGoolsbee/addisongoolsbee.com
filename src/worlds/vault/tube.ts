@@ -109,17 +109,32 @@ export function createTube(play: (s: Sound, k?: number) => void) {
   let note = Math.floor(Math.random() * NOTES.length);
   const marks = { load: 0.3, up: 0.8, back: 2.4, down: 2.85 };
   let passed = 0;
+  let pulled = 0;
+  let held = false;
+  const PULL = 1.1;
 
-  group.updateMatrixWorld(true);
-  const world = (y: number) => group.localToWorld(new THREE.Vector3(0, y, 0.22));
 
   return {
     group,
-    at: world(1.1),
-    spot: { x: spot.x, z: spot.z, facing: spot.facing },
-    standAt: aroundArchive(TUBE_ANGLE, ARCHIVE.walk - 0.9),
+    lever,
+    leverAxis: new THREE.Vector3(0, 0, -1),
     get idle() {
       return t < 0;
+    },
+    get pulled() {
+      return pulled >= PULL - 0.05;
+    },
+    pull(a: number) {
+      if (t >= 0) return 0;
+      held = true;
+      const next = Math.max(0, Math.min(PULL, pulled + a));
+      const taken = next - pulled;
+      pulled = next;
+      lever.rotation.z = -pulled;
+      return taken;
+    },
+    letGo() {
+      held = false;
     },
     send(kind: TubeCargo, then: () => void) {
       if (t >= 0) return;
@@ -137,7 +152,13 @@ export function createTube(play: (s: Sound, k?: number) => void) {
       return NOTES[note];
     },
     update(dt: number) {
-      if (t < 0) return;
+      if (t < 0) {
+        if (!held && pulled > 0) {
+          pulled *= Math.exp(-dt * 9);
+          lever.rotation.z = -pulled;
+        }
+        return;
+      }
       t += dt;
       const cross = (mark: number, fn: () => void, i: number) => {
         if (t >= mark && passed === i) {
@@ -156,8 +177,8 @@ export function createTube(play: (s: Sound, k?: number) => void) {
         },
         3,
       );
-      const pull = t < marks.load ? t / marks.load : t < marks.up ? 1 : Math.max(0, 1 - (t - marks.up) / 0.4);
-      lever.rotation.z = -pull * 1.1;
+      pulled = t < marks.up ? PULL : Math.max(0, 1 - (t - marks.up) / 0.4) * PULL;
+      lever.rotation.z = -pulled;
       if (t < marks.load) plain.scale.setScalar(Math.max(0.01, t / marks.load));
       else if (t < marks.up) {
         plain.scale.setScalar(1);

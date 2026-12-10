@@ -59,13 +59,6 @@ export function createOdometer(slots: number) {
         w.dur = 1.3 + i * 0.28;
       });
     },
-    spin() {
-      wheels.forEach((w, i) => {
-        w.from = w.to + (1 + i) * 10 * STEP;
-        w.t0 = clock + i * 0.12;
-        w.dur = 1.3 + i * 0.28;
-      });
-    },
     update(dt: number, tick: () => void) {
       clock += dt;
       let turning = 0;
