@@ -10,6 +10,7 @@ export interface ArcadeMeta {
   tagline: string;
   unit?: string;
   accent: string;
+  sharedAudio?: boolean;
   showcase?: (storage: Storage) => ArcadeShowcase | undefined;
 }
 

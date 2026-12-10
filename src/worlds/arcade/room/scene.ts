@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { CharacterController, TriMesh, World, box, sphere, uniform, type Body } from "../../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
 import { createInteract } from "../../../engine/interact";
+import { holdAudio } from "../../../engine/audio";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { BOOT_DELAY, ITEM, PLACE, UNLOCK } from "../pocket";
@@ -451,23 +452,12 @@ export function createRoom(o: RoomOptions) {
     renderer.render(scene, camera);
   };
 
-  const voice = () => {
-    if (document.hidden || paused) sound.pause();
-    else sound.resume();
-  };
-  const onVisibility = () => {
-    voice();
-    run();
-  };
-  const unlockSound = () => {
-    if (!paused) sound.unlock();
-  };
+  const onVisibility = () => run();
+  let unhold: (() => void) | null = null;
 
   const ro = new ResizeObserver(resize);
   ro.observe(o.canvas.parentElement!);
   document.addEventListener("visibilitychange", onVisibility);
-  window.addEventListener("keydown", unlockSound);
-  o.root.addEventListener("pointerdown", unlockSound);
   binding.suspend(o.inside >= 0);
   resize();
   run();
@@ -505,9 +495,7 @@ export function createRoom(o: RoomOptions) {
 
   return {
     probe,
-    unlock: unlockSound,
     enter(i: number) {
-      sound.unlock();
       binding.suspend(true);
       controls.clear();
       fromPos.copy(camera.position);
@@ -558,9 +546,17 @@ export function createRoom(o: RoomOptions) {
       token = { body, mesh, age: 0 };
       thrown++;
     },
-    setPaused(next: boolean) {
+    setPaused(next: boolean, hold: boolean) {
       paused = next;
-      voice();
+      if (hold && !unhold) unhold = holdAudio();
+      else if (!hold && unhold) {
+        unhold();
+        unhold = null;
+      }
+      if (paused) {
+        pocket.at(PLACE.cabinet, false);
+        pocket.at(PLACE.claw, false);
+      }
       if (paused) {
         update(0);
         renderer.render(scene, camera);
@@ -583,8 +579,7 @@ export function createRoom(o: RoomOptions) {
       raf = 0;
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("keydown", unlockSound);
-      o.root.removeEventListener("pointerdown", unlockSound);
+      unhold?.();
       offs.forEach((off) => off());
       offBoot();
       pocket.at(PLACE.cabinet, false);

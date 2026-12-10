@@ -117,7 +117,11 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-game", "");
     await expect(room(page)).toHaveAttribute("data-frames", /\d+/);
     const reachable = page.getByRole("group", { name: "Things you can reach" });
-    await expect(reachable.getByRole("button")).toHaveCount(gameIds.length + 2);
+    await expect(reachable.getByRole("button")).toHaveText(["Red button"]);
+    for (const id of gameIds) {
+      await standAt(page, id, 1.6);
+      await expect(reachable.getByRole("button", { name: new RegExp(`^${id}$`, "i") })).toHaveCount(1);
+    }
     expect(await distinctColors(page, "arcade-room")).toBeGreaterThan(40);
     await expect(page.getByTestId("arcade-home")).toHaveAttribute("href", "/");
     await expect(page.getByText(/click|press|drag|swipe|WASD/i)).toHaveCount(0);
@@ -145,6 +149,30 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
     await expect(page).toHaveURL(/\/arcade$/);
     await expect(page).toHaveTitle("Arcade · Addison Goolsbee");
+  });
+
+  test("a game with its own sound holds the room's shared audio until you come back", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shared: AudioContext[] };
+      w.__shared = [];
+      const Base = window.AudioContext;
+      window.AudioContext = class extends Base {
+        constructor(options?: AudioContextOptions) {
+          super(options);
+          if (new Error().stack?.includes("/engine/audio/")) w.__shared.push(this);
+        }
+      };
+    });
+    const shared = () => page.evaluate(() => (window as unknown as { __shared: AudioContext[] }).__shared.map((a) => a.state));
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await standAt(page, "juggle", 1.6);
+    await pressAt(page, "juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await expect.poll(shared).toEqual(["suspended"]);
+    await page.keyboard.press("Escape");
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await expect.poll(shared).toEqual(["running"]);
   });
 
   test("walks with the movement keys and turns with the mouse", async ({ page }) => {

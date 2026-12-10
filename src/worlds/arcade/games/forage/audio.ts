@@ -1,9 +1,12 @@
+import { acquireAudio, sharedAudio } from "../../../../engine/audio";
+
 const LEVEL = 0.2;
 
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private release = acquireAudio();
   private nextCall = 2;
   muted = false;
 
@@ -12,8 +15,8 @@ export class Sound {
   }
 
   start() {
-    if (this.ctx) return;
-    const ctx = new AudioContext();
+    const ctx = sharedAudio();
+    if (!ctx || ctx === this.ctx) return;
     this.ctx = ctx;
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : LEVEL;
@@ -26,12 +29,6 @@ export class Sound {
   setMuted(muted: boolean) {
     this.muted = muted;
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : LEVEL, this.ctx.currentTime, 0.05);
-  }
-
-  pause(paused: boolean) {
-    if (!this.ctx) return;
-    if (paused) void this.ctx.suspend();
-    else void this.ctx.resume();
   }
 
   private tone(freq: number, dur: number, type: OscillatorType, gain: number, slide = freq, delay = 0) {
@@ -130,7 +127,8 @@ export class Sound {
   }
 
   dispose() {
-    void this.ctx?.close();
+    this.master?.disconnect();
+    this.release();
     this.ctx = null;
     this.master = null;
   }

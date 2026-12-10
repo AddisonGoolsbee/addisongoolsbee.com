@@ -62,7 +62,6 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
     const side = new THREE.Mesh(sideGeo, sideMat);
     side.position.x = s * (BODY_W + SIDE_W) * 0.5;
     const edges = new THREE.LineSegments(edgeGeo, edgeMat);
-    edges.raycast = () => undefined;
     side.add(edges);
     const art = new THREE.Mesh(artGeo, artMat);
     art.position.x = s * (BODY_W / 2 + SIDE_W + 0.003);
@@ -103,7 +102,6 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
     bulbGeo,
     new THREE.PointsMaterial({ size: 0.035, map: kit.dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
-  bulbs.raycast = () => undefined;
   group.add(bulbs);
 
   const panelMat = new THREE.MeshLambertMaterial({ color: "#0c0f22", flatShading: true });
@@ -155,7 +153,6 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   );
   spill.position.copy(SCREEN_CENTER).addScaledVector(SCREEN_NORMAL, 0.1);
   spill.scale.set(1.3, 1.1, 1);
-  halo.raycast = spill.raycast = () => undefined;
   group.add(halo, spill);
 
   const pool = new THREE.Mesh(

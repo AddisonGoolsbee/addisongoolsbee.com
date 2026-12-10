@@ -119,7 +119,7 @@ const Arcade: Component = () => {
         onReset: reset,
       });
       if (import.meta.env.DEV) (window as unknown as { __arcade: Room["probe"] }).__arcade = room.probe;
-      if (game) room.setPaused(true);
+      if (game) room.setPaused(true, !game.meta.sharedAudio);
       setRoomReady(true);
     });
   });
@@ -129,11 +129,11 @@ const Arcade: Component = () => {
       if (game) {
         if (mode() !== "entering") room?.inside(gameStation(stations, game.meta.id));
         setMode("game");
-        room?.setPaused(true);
+        room?.setPaused(true, !game.meta.sharedAudio);
       } else if (previous) {
         for (const g of games) refreshShowcase(g.meta.id);
         setMode("room");
-        room?.setPaused(false);
+        room?.setPaused(false, false);
         room?.leave();
       }
     }),
