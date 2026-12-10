@@ -138,6 +138,39 @@ describe("interact", () => {
     expect(turns.reduce((s, a) => s + a, 0)).toBe(total);
   });
 
+  const angles = [0, 45, 55, 80];
+  const cases = ["tilted", "to the side"].flatMap((how) => angles.flatMap((deg) => ["locked", "free"].map((mode) => ({ how, deg, mode }))));
+  it.each(cases)("turns a wheel $deg degrees $how exactly as far as the hand goes around it, mouse $mode", ({ how, deg, mode }) => {
+    const t = (deg * Math.PI) / 180;
+    const center = new Vector3(0, 0, -2);
+    const axis = how === "tilted" ? new Vector3(0, Math.sin(t), Math.cos(t)) : new Vector3(Math.sin(t), 0, Math.cos(t));
+    const u = how === "tilted" ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
+    const v = new Vector3().crossVectors(axis, u);
+    const rim = (a: number) => center.clone().addScaledVector(u, 0.4 * Math.cos(a)).addScaledVector(v, 0.4 * Math.sin(a));
+    const { interact, crate, camera, look, surface } = scene({}, rim(0));
+    crate.scale.setScalar(0.01);
+    crate.updateMatrixWorld();
+    camera.lookAt(rim(0));
+    camera.updateMatrixWorld();
+    let turned = 0;
+    interact.register({ id: "wheel", object: crate, grip: { motion: { kind: "turn", axis, center }, move: (a) => void (turned += a) } });
+    interact.update();
+    mouse(surface, "pointerdown");
+    expect(interact.gripping).toBe(true);
+    look.locked = mode === "locked";
+    const px = (a: number) => {
+      const p = rim(a).project(camera);
+      return { x: ((p.x + 1) / 2) * SIZE, y: ((1 - p.y) / 2) * SIZE };
+    };
+    let last = px(0);
+    for (let i = 1; i <= 6; i++) {
+      const next = px((i / 6) * (Math.PI / 2));
+      mouse(surface, "pointermove", { movementX: next.x - last.x, movementY: next.y - last.y, clientX: next.x, clientY: next.y });
+      last = next;
+    }
+    expect(turned).toBeCloseTo(Math.PI / 2, 2);
+  });
+
   it("slides a drawer toward you as the mouse pulls back, stops at its limit, and lets go when you walk away", () => {
     const at = new Vector3(0, -0.8, -1.8);
     const { interact, crate, camera, surface } = scene({}, at);

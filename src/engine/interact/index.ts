@@ -37,6 +37,7 @@ export type Source = "click" | "tap" | "key";
 const read = (t: Text) => (typeof t === "string" ? t : t());
 const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night/70 text-starlight font-display text-sm px-2.5 py-0.5 pointer-events-none transition-opacity duration-150";
 const STEEP = 0.35;
+const EDGE_ON = 0.1;
 
 export function createInteract(o: InteractOptions) {
   const targets = new Map<string, Target>();
@@ -96,6 +97,8 @@ export function createInteract(o: InteractOptions) {
   const plane = new Plane();
   const dir = new Vector3();
   const arm = new Vector3();
+  const axis = new Vector3();
+  const toward = new Vector3();
   const normal = new Vector3();
   const side = new Vector3();
   const hit = new Vector3();
@@ -106,31 +109,44 @@ export function createInteract(o: InteractOptions) {
     return out.set(screen.x, screen.y);
   };
 
+  const tangent = (at: Vector3, d: Vector3) => {
+    const view = ray.ray.direction;
+    normal.copy(view).addScaledVector(d, -view.dot(d));
+    if (normal.length() < STEEP) normal.crossVectors(d, side.setFromMatrixColumn(o.camera.matrixWorld, 0));
+    if (normal.lengthSq() < 1e-8) return null;
+    plane.setFromNormalAndCoplanarPoint(normal.normalize(), at);
+    return ray.ray.intersectPlane(plane, hit) ? hit.sub(at).dot(d) : null;
+  };
+
+  const turn = (at: Vector3, m: Extract<Motion, { kind: "turn" }>) => {
+    axis.copy(m.axis).normalize();
+    arm.copy(at).sub(m.center);
+    arm.addScaledVector(axis, -arm.dot(axis));
+    const radius = arm.length();
+    if (radius < 1e-4) return null;
+    if (Math.abs(ray.ray.direction.dot(axis)) < EDGE_ON) {
+      const along = tangent(at, dir.crossVectors(axis, arm).normalize());
+      return along === null ? null : along / radius;
+    }
+    plane.setFromNormalAndCoplanarPoint(axis, at);
+    if (!ray.ray.intersectPlane(plane, hit)) return null;
+    toward.copy(hit).sub(m.center);
+    toward.addScaledVector(axis, -toward.dot(axis));
+    if (toward.lengthSq() < 1e-8) return null;
+    return Math.atan2(dir.crossVectors(arm, toward).dot(axis), arm.dot(toward));
+  };
+
   const pull = (to: Vector2) => {
     const h = held;
     if (!h) return;
     const m = h.grip.motion;
-    let radius = 1;
-    if (m.kind === "turn") {
-      arm.copy(h.at).sub(m.center);
-      arm.addScaledVector(m.axis, -arm.dot(m.axis));
-      radius = arm.length();
-      if (radius < 1e-4) return;
-      dir.crossVectors(m.axis, arm).normalize();
-    } else dir.copy(m.axis).normalize();
     ray.setFromCamera(to, o.camera);
-    const view = ray.ray.direction;
-    normal.copy(view).addScaledVector(dir, -view.dot(dir));
-    if (normal.length() < STEEP) normal.crossVectors(dir, side.setFromMatrixColumn(o.camera.matrixWorld, 0));
-    if (normal.lengthSq() < 1e-8) return;
-    plane.setFromNormalAndCoplanarPoint(normal.normalize(), h.at);
-    if (!ray.ray.intersectPlane(plane, hit)) return;
-    const along = hit.sub(h.at).dot(dir);
-    const amount = m.kind === "turn" ? along / radius : along;
+    const amount = m.kind === "turn" ? turn(h.at, m) : tangent(h.at, dir.copy(m.axis).normalize());
+    if (amount === null) return;
     const moved = h.grip.move(amount);
     if (held !== h) return;
     const applied = typeof moved === "number" ? moved : amount;
-    if (m.kind === "turn") h.at.sub(m.center).applyAxisAngle(m.axis, applied).add(m.center);
+    if (m.kind === "turn") h.at.sub(m.center).applyAxisAngle(axis, applied).add(m.center);
     else h.at.addScaledVector(dir, applied);
   };
 
