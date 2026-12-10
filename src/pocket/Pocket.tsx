@@ -120,7 +120,7 @@ export default function Pocket() {
         ref={(el: HTMLDivElement) => {
           host = el;
           el.dataset.testid = "pocket";
-          el.addEventListener("keydown", (e) => e.stopPropagation());
+          el.addEventListener("keydown", (e) => (opened() || e.defaultPrevented) && e.stopPropagation());
         }}
       >
         <style>{css}</style>

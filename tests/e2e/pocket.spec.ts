@@ -271,6 +271,25 @@ test.describe("the pocket", () => {
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
     await expect(page.getByTestId("pocket-held")).toHaveCount(0);
     expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "")).not.toBe("pocket");
+    await page.evaluate(() => {
+      const w = window as unknown as { __walks: number };
+      w.__walks = 0;
+      window.addEventListener("keydown", (e) => e.code === "KeyW" && w.__walks++);
+    });
+    const walks = () => page.evaluate(() => (window as unknown as { __walks: number }).__walks);
+    await page.keyboard.press("w");
+    expect(await walks()).toBe(1);
+    await page.keyboard.press("i");
+    await page.getByTestId("pocket-item-token").click();
+    await expect(host(page)).toHaveAttribute("data-held", "");
+    await pouch(page).click();
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+    await page.keyboard.press("w");
+    expect(await walks()).toBe(2);
+    await pouch(page).focus();
+    await page.keyboard.press("w");
+    expect(await walks()).toBe(3);
+    await page.evaluate(() => document.exitPointerLock());
     await page.getByTestId("lab-home").click();
     await expect(host(page)).toHaveAttribute("data-hands", "0");
     await page.keyboard.press("i");
