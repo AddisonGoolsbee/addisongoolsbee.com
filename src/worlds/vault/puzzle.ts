@@ -34,7 +34,7 @@ export const lampPosition = (lamp: Lamp, inset = 0.42): V3 => {
   return [Math.sin(a) * r, lamp.y, -Math.cos(a) * r];
 };
 
-export const footprints = { x: 2.4, z: 1.1 };
+export const footprints = { x: 2.8, z: 3.6 };
 export const muralEye: V3 = [footprints.x, EYE, footprints.z];
 export const muralNumber = "23";
 export const muralAim: V3 = [-6.1, 1.25, -0.2];
