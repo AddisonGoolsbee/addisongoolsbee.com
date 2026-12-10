@@ -218,7 +218,6 @@ export function createLab(o: LabOptions) {
       id: "home-door",
       label: "Home",
       object: room.door,
-      reach: 3.5,
       grip: {
         motion: { kind: "turn", axis: hingeAxis, center: hingeAt },
         move: (angle) => {

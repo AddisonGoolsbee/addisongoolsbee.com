@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Sprite, SpriteMaterial, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, Sprite, SpriteMaterial, Vector3 } from "three";
 import { onHandUse } from "../../src/engine/hand";
-import { createInteract, type Grip, type InteractOptions } from "../../src/engine/interact";
-import { Look } from "../../src/engine/look";
+import { createInteract, type Grip, type Interact, type InteractOptions } from "../../src/engine/interact";
+import { Controls, Look, createTouchControls } from "../../src/engine/look";
+import { REACH } from "../../src/engine/reach";
 
 const SIZE = 400;
+const made: Interact[] = [];
 
 function scene(o: Partial<InteractOptions> = {}, at = new Vector3(0, 0, -2)) {
   const root = document.createElement("div");
@@ -22,6 +24,7 @@ function scene(o: Partial<InteractOptions> = {}, at = new Vector3(0, 0, -2)) {
   crate.position.copy(at);
   crate.updateMatrixWorld();
   const interact = createInteract({ root, surface, camera, look, ...o });
+  made.push(interact);
   return { root, interact, look, surface, crate, camera };
 }
 
@@ -35,7 +38,10 @@ const touch = (target: EventTarget, type: string, x: number, y: number, t = 0) =
 const label = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-testid=interact-label]")!;
 const crosshair = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-testid=crosshair]")!;
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  for (const i of made.splice(0)) i.dispose();
+  document.body.replaceChildren();
+});
 
 describe("interact", () => {
   it("shows only the plain name under the crosshair and a click acts, with no key prompt", () => {
@@ -72,9 +78,9 @@ describe("interact", () => {
     expect(acted).toEqual(["crate", "crate"]);
   });
 
-  it("does nothing out of reach: no name, no act, and an intercept still sees the click", () => {
+  it("does nothing beyond the one reach: no name, no act, and an intercept still sees the click", () => {
     const sources: string[] = [];
-    const { root, interact, crate, surface } = scene({ reach: 1.5, intercept: (s) => (sources.push(s), false) });
+    const { root, interact, crate, surface } = scene({ intercept: (s) => (sources.push(s), false) }, new Vector3(0, 0, -(REACH + 0.3)));
     const acted: string[] = [];
     interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
     interact.update();
@@ -98,11 +104,8 @@ describe("interact", () => {
     expect(crosshair(root).style.opacity).toBe("0");
   });
 
-  it("follows a changing name, and a wall in front hides what is behind it", () => {
+  it("follows a changing name, and any solid thing in the scene hides what is behind it, but glass, hidden things and what the camera carries do not", () => {
     let open = false;
-    const wall = new Mesh(new BoxGeometry(4, 4, 0.1), new MeshBasicMaterial());
-    wall.position.set(0, 0, -1);
-    wall.updateMatrixWorld();
     const a = scene();
     a.interact.register({ id: "hatch", label: () => (open ? "Open hatch" : "Hatch"), object: a.crate, act: () => (open = !open) });
     a.interact.update();
@@ -111,59 +114,80 @@ describe("interact", () => {
     a.interact.update();
     expect(label(a.root).textContent).toBe("Open hatch");
     a.interact.dispose();
-    const b = scene({ occluders: [wall] });
+    const b = scene();
+    const room = new Scene();
+    const pane = (z: number, material: MeshBasicMaterial) => {
+      const m = new Mesh(new BoxGeometry(4, 4, 0.1), material);
+      m.position.set(0, 0, z);
+      room.add(m);
+      return m;
+    };
+    room.add(b.crate, b.camera);
+    const inHand = new Mesh(new BoxGeometry(0.3, 0.3, 0.3), new MeshBasicMaterial());
+    inHand.position.set(0, 0, -0.4);
+    b.camera.add(inHand);
+    pane(-1.2, new MeshBasicMaterial({ transparent: true, opacity: 0.3 }));
+    pane(-1.4, new MeshBasicMaterial()).visible = false;
+    room.updateMatrixWorld(true);
     b.interact.register({ id: "hatch", label: "Hatch", object: b.crate, act: () => undefined });
     b.interact.update();
+    expect(b.interact.hovered?.id).toBe("hatch");
+    const wall = pane(-1, new MeshBasicMaterial());
+    wall.updateMatrixWorld();
+    b.interact.update();
     expect(b.interact.hovered).toBeNull();
-  });
-
-  it("keeps a hidden button per named act for keyboards and removes everything on dispose", () => {
-    const { root, interact, crate } = scene();
-    const acted: string[] = [];
-    const off = interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
-    interact.register({ id: "wheel", label: "Wheel", object: crate, grip: { motion: { kind: "slide", axis: new Vector3(1, 0, 0) }, move: () => 0 } });
-    interact.update();
-    const buttons = [...root.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent)).toEqual(["Crate"]);
-    buttons[0].click();
-    expect(acted).toEqual(["crate"]);
+    const off = b.interact.register({ id: "wall", label: "Wall", object: wall, act: () => undefined, enabled: () => false });
+    b.interact.update();
+    expect(b.interact.hovered).toBeNull();
     off();
-    expect(root.querySelectorAll("button")).toHaveLength(0);
-    interact.dispose();
-    expect(root.querySelector("[data-testid=interact]")).toBeNull();
   });
 
-  it("lists only what is enabled and in reach right now, and a stale button does nothing", () => {
-    const { root, interact, crate, camera } = scene();
+  it("gives keyboards one button, for the named act under the crosshair, that shows when focused and acts only on it", () => {
+    const { root, interact, crate, camera, look } = scene();
     const acted: string[] = [];
     let open = false;
+    const off = interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate"), enabled: () => open });
     const far = new Mesh(new BoxGeometry(0.3, 0.3, 0.3), new MeshBasicMaterial());
-    far.position.set(0, 0, -9);
+    far.position.set(2, 0, -2);
     far.updateMatrixWorld();
-    interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate"), enabled: () => open });
     interact.register({ id: "far", label: "Secret", object: far, act: () => acted.push("far") });
-    const names = () => [...root.querySelectorAll("button")].map((b) => b.textContent);
+    interact.register({ id: "wheel", label: "Wheel", object: far, grip: { motion: { kind: "slide", axis: new Vector3(1, 0, 0) }, move: () => 0 } });
+    const buttons = () => [...root.querySelectorAll("button")];
     interact.update();
-    expect(names()).toEqual([]);
+    expect(buttons()).toHaveLength(0);
     open = true;
     interact.update();
-    expect(names()).toEqual(["Crate"]);
-    const button = root.querySelector("button")!;
+    expect(buttons().map((b) => b.textContent)).toEqual(["Crate"]);
+    const key = buttons()[0];
+    expect(key.className).toContain("focus-visible:opacity-100");
+    expect(key.className).toContain("focus-visible:ring-2");
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    window.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(key);
+    interact.update();
+    expect(label(root).style.opacity).toBe("0");
+    key.click();
+    expect(acted).toEqual(["crate"]);
     camera.position.set(0, 0, 6);
     camera.updateMatrixWorld();
-    button.click();
-    expect(acted).toEqual([]);
+    key.click();
+    expect(acted).toEqual(["crate"]);
     interact.update();
-    expect(names()).toEqual([]);
-    camera.position.set(0, 0, -7);
-    camera.updateMatrixWorld();
-    interact.update();
-    expect(names()).toEqual(["Secret"]);
-    open = false;
+    expect(buttons()).toHaveLength(0);
     camera.position.set(0, 0, 0);
     camera.updateMatrixWorld();
-    button.click();
-    expect(acted).toEqual([]);
+    interact.update();
+    open = false;
+    key.click();
+    expect(acted).toEqual(["crate"]);
+    look.locked = false;
+    const free = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    window.dispatchEvent(free);
+    expect(free.defaultPrevented).toBe(false);
+    off();
+    interact.dispose();
+    expect(root.querySelector("[data-testid=interact]")).toBeNull();
   });
 
   it("looks past lines, points and sprites unless a target asks for them", () => {
@@ -305,5 +329,70 @@ describe("interact", () => {
     expect(turns.reduce((s, a) => s + a, 0)).toBeGreaterThan(0.2);
     touch(window, "pointerup", SIZE / 2, SIZE / 2 - 30);
     expect(b.interact.gripping).toBe(false);
+  });
+
+  it("on touch, shows an aim point and the name under it: at the finger while it is down, at the centre after", () => {
+    const { root, interact, crate, look, surface } = scene();
+    look.locked = false;
+    const side = new Mesh(new BoxGeometry(0.3, 0.3, 0.3), new MeshBasicMaterial());
+    side.position.set(0.8, 0, -2);
+    side.updateMatrixWorld();
+    interact.register({ id: "crate", label: "Crate", object: crate, act: () => undefined });
+    interact.register({ id: "side", label: "Lamp", object: side, act: () => undefined });
+    const x = (SIZE / 2) * (1 + 0.8 / (2 * Math.tan((35 * Math.PI) / 180)));
+    touch(surface, "pointerdown", x, SIZE / 2, 0);
+    interact.update();
+    expect(interact.hovered?.id).toBe("side");
+    expect(crosshair(root).style.opacity).toBe("1");
+    expect(crosshair(root).style.translate).not.toBe("");
+    expect(label(root).textContent).toBe("Lamp");
+    expect(label(root).style.opacity).toBe("1");
+    touch(window, "pointerup", x, SIZE / 2, 500);
+    interact.update();
+    expect(interact.hovered?.id).toBe("crate");
+    expect(crosshair(root).style.opacity).toBe("1");
+    expect(label(root).textContent).toBe("Crate");
+    expect(look.aim).toEqual({ x: 0, y: 0 });
+  });
+
+  it("never starts a grip or a tap from a joystick touch", () => {
+    const { root, interact, crate, look, surface } = scene();
+    look.locked = false;
+    const controls = new Controls();
+    window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
+    const pad = createTouchControls(root, controls);
+    Object.defineProperty(root, "clientWidth", { value: SIZE });
+    const turns: number[] = [];
+    const acted: string[] = [];
+    interact.register({ id: "valve", object: crate, act: () => acted.push("tap"), grip: { motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(-0.5, 0, -2) }, move: (a) => void turns.push(a) } });
+    crate.scale.set(20, 20, 1);
+    crate.updateMatrixWorld();
+    touch(surface, "pointerdown", 40, SIZE / 2, 0);
+    expect(interact.gripping).toBe(false);
+    touch(window, "pointermove", 60, SIZE / 2 - 30, 50);
+    touch(window, "pointerup", 60, SIZE / 2 - 30, 100);
+    expect(turns).toEqual([]);
+    expect(acted).toEqual([]);
+    pad.dispose();
+  });
+
+  it("does not pick a hidden mesh inside a target, but a proxy with a hidden material still works", () => {
+    const { interact, crate } = scene();
+    const blob = new Mesh(new BoxGeometry(3, 3, 0.1), new MeshBasicMaterial());
+    blob.visible = false;
+    blob.position.set(0, 0, 0.5);
+    const lamp = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshBasicMaterial());
+    lamp.position.set(2, 0, -2);
+    lamp.add(blob);
+    lamp.updateMatrixWorld(true);
+    interact.register({ id: "lamp", object: lamp, act: () => undefined });
+    interact.update();
+    expect(interact.hovered).toBeNull();
+    const proxy = new Mesh(new BoxGeometry(1, 1, 0.1), new MeshBasicMaterial({ visible: false }));
+    proxy.position.copy(crate.position);
+    proxy.updateMatrixWorld();
+    interact.register({ id: "dial", object: proxy, act: () => undefined });
+    interact.update();
+    expect(interact.hovered?.id).toBe("dial");
   });
 });

@@ -117,10 +117,13 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-game", "");
     await expect(room(page)).toHaveAttribute("data-frames", /\d+/);
     const reachable = page.getByRole("group", { name: "Things you can reach" });
-    await expect(reachable.getByRole("button")).toHaveText(["Red button"]);
+    await expect(reachable.getByRole("button")).toHaveCount(0);
+    const c = await center(page);
     for (const id of gameIds) {
       await standAt(page, id, 1.6);
-      await expect(reachable.getByRole("button", { name: new RegExp(`^${id}$`, "i") })).toHaveCount(1);
+      await page.mouse.move(c.x + 1, c.y);
+      await page.mouse.move(c.x, c.y);
+      await expect(reachable.getByRole("button")).toHaveText([new RegExp(`^${id}$`, "i")]);
     }
     expect(await distinctColors(page, "arcade-room")).toBeGreaterThan(40);
     await expect(page.getByTestId("arcade-home")).toHaveAttribute("href", "/");
