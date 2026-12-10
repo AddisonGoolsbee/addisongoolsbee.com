@@ -110,6 +110,10 @@ test.describe("station", () => {
   test("turns a held holey token into ice at the vending machine", async ({ page }) => {
     await open(page, { pocket: { v: 1, items: ["token"], found: ["token"], held: "token" }, progress: { airlock: true, pried: false, bay: false, on: [] } });
     await aim(page, [-0.3, 0, -10.6], "vending");
+    await page.waitForTimeout(1_000);
+    expect(await page.getByTestId("pocket").getAttribute("data-items")).toMatch(/\btoken\b/);
+    await page.mouse.down();
+    await page.mouse.up();
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\bice\b/, { timeout: 5_000 });
     expect(await page.getByTestId("pocket").getAttribute("data-items")).not.toMatch(/\btoken\b/);
   });

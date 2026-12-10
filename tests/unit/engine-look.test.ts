@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Controls, LOOK, Look, bindLook, createTouchControls } from "../../src/engine/look";
+import { Controls, LOOK, Look, bindLook, borrowLook, createTouchControls, looking } from "../../src/engine/look";
 
 const pointer = (el: EventTarget, type: string, init: Record<string, unknown>) =>
   el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: "mouse", pointerId: 1, button: 0, movementX: 0, movementY: 0, clientX: 0, clientY: 0, ...init }));
@@ -199,6 +199,39 @@ describe("binding", () => {
     b.suspend(true);
     grant();
     expect(document.pointerLockElement).toBeNull();
+    expect(look.locked).toBe(false);
+    b.dispose();
+  });
+
+  it("lends the look to a dialog, freeing the mouse and keys, then hands a held lock back", () => {
+    const { el, requests } = lockable();
+    const look = new Look();
+    const controls = new Controls();
+    const b = bindLook(el, look, { controls });
+    expect(looking()).toBe(true);
+    key("keydown", "KeyW");
+    expect(look.locked).toBe(true);
+    const giveBack = borrowLook();
+    expect(look.locked).toBe(false);
+    expect(controls.read().z).toBe(0);
+    key("keydown", "KeyD");
+    pointer(el, "pointerdown", {});
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(controls.read().x).toBe(0);
+    giveBack();
+    giveBack();
+    expect(requests).toHaveBeenCalledTimes(2);
+    expect(look.locked).toBe(true);
+    b.dispose();
+    expect(looking()).toBe(false);
+  });
+
+  it("hands a free mouse back free", () => {
+    const { el, requests } = lockable();
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    borrowLook()();
+    expect(requests).not.toHaveBeenCalled();
     expect(look.locked).toBe(false);
     b.dispose();
   });

@@ -276,8 +276,6 @@ test.describe("vault", () => {
     await page.waitForTimeout(300);
     expect((await state(page)).stone).toBe(false);
     await carry("hammer");
-    await page.getByRole("button", { name: "Pocket it" }).click();
-    await expect(page.getByTestId("pocket-reveal")).toHaveCount(0);
     await standAndFace(page, around(131, 7.4), "stone");
     await page.mouse.down();
     await page.mouse.up();
@@ -296,8 +294,6 @@ test.describe("vault", () => {
     await expect(page.getByTestId("vault-notice")).toContainText("Upstairs", { timeout: 10_000 });
     await expect.poll(async () => (await state(page)).capsule, { timeout: 10_000 }).toBe("loaded");
     await carry("lint");
-    await page.getByRole("button", { name: "Pocket it" }).click();
-    await expect(page.getByTestId("pocket-reveal")).toHaveCount(0);
     await expect.poll(async () => (await state(page)).tube, { timeout: 10_000 }).toBe(true);
     await hooks(page, (v) => v.grip("lever", 1.2));
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /express-capsule/, { timeout: 10_000 });
@@ -323,9 +319,6 @@ test.describe("vault", () => {
     await page.mouse.down();
     await page.mouse.up();
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /lamplight/);
-    await expect.poll(async () => (await state(page)).mouseFree).toBe(true);
-    await page.getByRole("button", { name: "Pocket it" }).click();
-    await expect.poll(async () => (await state(page)).mouseFree).toBe(false);
     await page.reload();
     await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     const after = await state(page);

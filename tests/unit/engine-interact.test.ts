@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Sprite, SpriteMaterial, Vector3 } from "three";
+import { onHandUse } from "../../src/engine/hand";
 import { createInteract, type Grip, type InteractOptions } from "../../src/engine/interact";
 import { Look } from "../../src/engine/look";
 
@@ -51,6 +52,24 @@ describe("interact", () => {
     expect(acted).toEqual([]);
     mouse(surface, "pointerdown");
     expect(acted).toEqual(["crate"]);
+  });
+
+  it("lets the thing in hand take a click first, telling it whether the click is on a target", () => {
+    const { interact, crate, surface } = scene();
+    const acted: string[] = [];
+    const seen: boolean[] = [];
+    let take = false;
+    const off = onHandUse((onTarget) => (seen.push(onTarget), take));
+    interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
+    interact.update();
+    mouse(surface, "pointerdown");
+    take = true;
+    mouse(surface, "pointerdown");
+    expect(acted).toEqual(["crate"]);
+    expect(seen).toEqual([true, true]);
+    off();
+    mouse(surface, "pointerdown");
+    expect(acted).toEqual(["crate", "crate"]);
   });
 
   it("does nothing out of reach: no name, no act, and an intercept still sees the click", () => {

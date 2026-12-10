@@ -28,7 +28,7 @@ import { pocket } from "../../pocket";
     if (!pocket.give("moon-dust")) hud.toast("Your pocket already has some.", "dust");
     return;
   ```
-  - `give` shows the reveal itself, so do not toast on success.
+  - `give` lifts the find into the hand and names it briefly, so do not toast on success.
   - The mound can dip by 20% for a moment as feedback.
 - **Do not add it to the moon log (`GOALS`).** The pocket keeps its own count, and the moon log's "n of N" should not change.
 

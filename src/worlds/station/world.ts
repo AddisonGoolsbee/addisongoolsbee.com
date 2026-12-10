@@ -3,6 +3,7 @@ import { box, planet, sphere, uniform, World as Physics, type Body, type Gravity
 import { createInteract } from "../../engine/interact";
 import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
 import { pocket } from "../../pocket";
+import { carryPocket } from "../../pocket/hand";
 import { createAirlockView } from "./airlockView";
 import { bayDoor, CELL_CRATE } from "./bayView";
 import { createCubeView } from "./cubeView";
@@ -88,6 +89,7 @@ export function createStation(o: StationOptions) {
   renderer.setClearColor("#05070f");
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 3000);
+  const hand = carryPocket(scene, camera);
 
   const progress = loadProgress();
   const save = () => storeProgress(progress);
@@ -176,12 +178,17 @@ export function createStation(o: StationOptions) {
     },
   });
   const offers: Record<string, string[]> = { "fuse-socket": [ITEM.fuse], vending: [CHAIN.token], "cube-cradle": [ITEM.moon], tinker: [ITEM.glowbulb] };
-  const offer = (items: string[]) => {
+  const offer = (t: Target, items: string[]) => {
     const item = items.find((i) => pocket.has(i));
-    if (item) pocket.hold(item);
-    else play("dead", 0.5);
+    if (!item) {
+      play("dead", 0.5);
+      return;
+    }
+    pocket.hold(item);
+    t.press?.();
+    pocket.use(true);
   };
-  const withOffer = (t: Target): Target => (offers[t.id] ? { ...t, press: () => offer(offers[t.id]) } : t);
+  const withOffer = (t: Target): Target => (offers[t.id] ? { ...t, press: () => offer(t, offers[t.id]) } : t);
   const targets = new Targets(interact, (t) => mode === "play" && t.meshes[0].getWorldPosition(near).distanceTo(eye) < (t.reach ?? REACH) + 3);
   const airlock = createAirlockView(scene, progress.airlock, {
     play,
@@ -213,12 +220,17 @@ export function createStation(o: StationOptions) {
   let floor: Face | null = grid.on.gravity ? "-y" : null;
   const tour: Tour = { visited: [] };
   let moonOn = false;
+  let cradled = false;
   let moonBody: Body | null = null;
   const moonCenter = new THREE.Vector3(...CUBE_CENTER);
   const lastOrbit = new THREE.Vector3();
   let orbitWalk = 0;
+  let orbited = false;
   const cube = createCubeView(scene, LOCKER_CODE, {
     calm,
+    cradle: () => {
+      if (pocket.held() === ITEM.moon) cradled = true;
+    },
   });
   cube.targets.forEach((t) => targets.add(withOffer(t)));
   const cubeDoor = kinematic([0.12, 2.6, 2.4], cube.door.position);
@@ -673,9 +685,9 @@ export function createStation(o: StationOptions) {
       }
     }
 
-    const moonWant = pocket.held() === ITEM.moon && area === "cube" && (moonOn || aimed("cube-cradle"));
-    if (moonWant !== moonOn) {
-      moonOn = moonWant;
+    cradled &&= pocket.held() === ITEM.moon && area === "cube";
+    if (cradled !== moonOn) {
+      moonOn = cradled;
       if (moonOn) {
         physics.fields = [...stationFields, cubeField, moonField];
         moonBody = physics.add({ shape: sphere(1.5), kind: "static", position: new THREE.Vector3(...CUBE_CENTER) });
@@ -729,7 +741,10 @@ export function createStation(o: StationOptions) {
       }
     } else if (moonOn) lastOrbit.subVectors(c.body.position, moonCenter).normalize();
     else orbitWalk = 0;
-    pocket.at(PLACE.cube, area === "cube" && orbitWalk > Math.PI * 2);
+    const round = area === "cube" && orbitWalk > Math.PI * 2;
+    pocket.at(PLACE.cube, round);
+    if (round && !orbited) pocket.use(true);
+    orbited = round;
     pocket.at(PLACE.robot, tinker.assembled && !tinker.awake && aimed("tinker"));
     pocket.at(VENDING_PLACE, aimed("vending"));
     if (area === "cube" && c.grounded && floor && !moonOn && visit(tour, floor)) {
@@ -751,10 +766,7 @@ export function createStation(o: StationOptions) {
       const aimed = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).angleTo(MISSING_STAR) < 0.03;
       deck.goldStar.visible = pocket.has(ITEM.finder);
       deck.goldStar.scale.setScalar(aimed ? 9 + Math.sin(time * 8) * 2 : 5);
-      if (aimed && pocket.has(ITEM.finder) && !pocket.has(ITEM.star)) {
-        pocket.at(PLACE.telescope, true);
-        pocket.hold(ITEM.finder);
-      }
+      pocket.at(PLACE.telescope, aimed && !pocket.has(ITEM.star));
     } else {
       c.place(camera, look.pitch, physics.alpha, dt, { fov: camera.aspect < 0.8 ? 80 : 70, reduced: calm });
       deck.goldStar.visible = false;
@@ -801,6 +813,7 @@ export function createStation(o: StationOptions) {
     lodgerView.update(lodger, dt, time, tmp.set(eye.x, eye.y, eye.z), lit.value < 0.5);
     for (const b of beacons) b.mesh.visible = mode === "intro" && (time * 0.8 + b.phase) % 1 < 0.18;
 
+    hand.update(dt);
     renderer.render(scene, camera);
 
     hudTimer -= dt;
@@ -874,6 +887,7 @@ export function createStation(o: StationOptions) {
       o.root.removeEventListener("contextmenu", onMenu);
       targets.dispose();
       interact.dispose();
+      hand.dispose();
       off.forEach((f) => f());
       for (const id of [...Object.values(PLACE), VENDING_PLACE]) pocket.at(id, false);
       jugs.forEach((j) => j.dispose());

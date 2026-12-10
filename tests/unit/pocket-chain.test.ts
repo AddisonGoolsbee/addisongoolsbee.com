@@ -78,6 +78,7 @@ describe("a full playthrough on the real pocket", () => {
       p.enter(world);
       if (place) p.at(place, true);
       p.hold(id);
+      expect(p.use(!!place)).toBe(true);
       vi.runAllTimers();
       if (place) p.at(place, false);
     };
