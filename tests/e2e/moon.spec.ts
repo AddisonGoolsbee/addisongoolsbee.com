@@ -385,10 +385,10 @@ test.describe("the moon", () => {
         p.combine("sky-pear", "sky-root");
         p.hold("sky-sapling");
       });
-      await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-testid=pocket]"))).toBe(true);
-      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
       await jumpOnSling(page);
       await expect(world(page)).toHaveAttribute("data-sky", "sprig", { timeout: 2_000 });
+      await expect(world(page)).toHaveAttribute("data-sky-grove", "false");
+      await clickCentre(page);
       await expect(world(page)).toHaveAttribute("data-sky-grove", "true", { timeout: 6_000 });
       await expect(page.getByTestId("pocket")).not.toHaveAttribute("data-items", /sky-sapling/);
     });

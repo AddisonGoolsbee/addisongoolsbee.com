@@ -32,6 +32,7 @@ describe("arcade secrets in the pocket", () => {
     p.give(ITEM.slug);
     p.hold(ITEM.slug);
     p.at(PLACE.claw, true);
+    p.use(true);
     vi.advanceTimersByTime(1000);
     expect(p.has(ITEM.slug)).toBe(false);
     expect(p.found(UNLOCK.credit)).toBe(true);
@@ -44,6 +45,7 @@ describe("arcade secrets in the pocket", () => {
     p.give("token");
     p.hold("token");
     p.at(PLACE.claw, true);
+    p.use(true);
     vi.advanceTimersByTime(1000);
     expect(p.has("token")).toBe(true);
     vi.useRealTimers();
@@ -63,6 +65,7 @@ describe("arcade secrets in the pocket", () => {
     expect(p.has(ITEM.bootleg)).toBe(true);
     p.hold(ITEM.bootleg);
     p.at(PLACE.cabinet, true);
+    p.use(true);
     vi.advanceTimersByTime(1500);
     expect(p.found(UNLOCK.killScreen)).toBe(true);
     expect(p.has(ITEM.bootleg)).toBe(true);
@@ -76,6 +79,7 @@ describe("arcade secrets in the pocket", () => {
     p.give(ITEM.slug);
     p.hold(ITEM.slug);
     p.at(PLACE.claw, true);
+    p.use(true);
     vi.advanceTimersByTime(1000);
     expect(p.has(ITEM.slug)).toBe(true);
     vi.useRealTimers();

@@ -17,7 +17,6 @@ interface Drag {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function Panel(props: { payoff: string }) {
-  const [picked, setPicked] = createSignal<string | null>(null);
   const [drag, setDrag] = createSignal<Drag | null>(null);
   const [over, setOver] = createSignal<string | null>(null);
   const [wobble, setWobble] = createSignal<{ ids: string[]; n: number }>({ ids: [], n: 0 });
@@ -32,28 +31,31 @@ export default function Panel(props: { payoff: string }) {
   const shake = (ids: string[]) => setWobble((w) => ({ ids, n: w.n + 1 }));
 
   function tryCombine(a: string, b: string) {
-    setPicked(null);
     const before = new Set(snapshot().found);
     const outcome = pocket.combine(a, b);
     if (outcome.kind === "made") {
       sounds.combine();
       const old = outcome.made.filter((id) => before.has(id));
       if (old.length) say(`Made ${old.map((id) => pocket.item(id)?.name).join(" and ")}.`, 2600);
-    } else if (outcome.kind === "hint") {
-      sounds.pick();
-      shake([a, b]);
-    } else {
-      sounds.nope();
-      shake([a, b]);
-      say("Nothing happens.", 1800);
+      return true;
     }
+    if (outcome.kind === "hint") sounds.pick();
+    else sounds.nope();
+    shake([a, b]);
+    return false;
   }
 
-  function hold(id: string) {
-    thumb(id);
-    pocket.hold(snapshot().held === id ? null : id);
-    setPicked(null);
-    if (snapshot().held) setOpened(false);
+  function hold(id: string | null) {
+    if (id) thumb(id);
+    pocket.hold(id);
+  }
+
+  function tap(id: string) {
+    const held = snapshot().held;
+    if (held === id) return hold(null);
+    if (held && tryCombine(held, id)) return;
+    sounds.pick();
+    hold(id);
   }
 
   const targetAt = (x: number, y: number, self: string) => {
@@ -93,25 +95,18 @@ export default function Panel(props: { payoff: string }) {
     const target = over();
     setOver(null);
     if (e.type === "pointercancel") return;
-    if (!d.live) {
-      const p = picked();
-      if (p && p !== id) tryCombine(p, id);
-      else {
-        sounds.pick();
-        setPicked(p === id ? null : id);
-      }
-      return;
-    }
+    if (!d.live) return tap(id);
     if (target) tryCombine(id, target);
-    else if (!inside(e.clientX, e.clientY)) hold(id);
+    else if (!inside(e.clientX, e.clientY)) {
+      hold(id);
+      setOpened(false);
+    }
   }
 
   function keyed(id: string, e: KeyboardEvent) {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    const p = picked();
-    if (p && p !== id) tryCombine(p, id);
-    else setPicked(p === id ? null : id);
+    tap(id);
   }
 
   onMount(() => {
@@ -121,9 +116,7 @@ export default function Panel(props: { payoff: string }) {
       if (!path.includes(panel) && !path.includes(pouchEl()!)) setOpened(false);
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (picked()) setPicked(null);
-      else setOpened(false);
+      if (e.key === "Escape") setOpened(false);
     };
     window.addEventListener("pointerdown", outside, true);
     panel.addEventListener("keydown", esc);
@@ -154,14 +147,13 @@ export default function Panel(props: { payoff: string }) {
         type="button"
         class="pk-cell"
         classList={{
-          "pk-picked": picked() === p.id,
           "pk-dragging": drag()?.id === p.id && drag()!.live,
           "pk-over": over() === p.id,
           "pk-in-hand": snapshot().held === p.id,
         }}
         data-testid={`pocket-item-${p.id}`}
         data-wobble={wobble().ids.includes(p.id) ? wobble().n % 2 : undefined}
-        aria-pressed={picked() === p.id}
+        aria-pressed={snapshot().held === p.id}
         aria-label={`${def.name}. ${def.blurb}`}
         style={style()}
         on:pointerdown={(e) => down(p.id, e)}
@@ -233,25 +225,9 @@ export default function Panel(props: { payoff: string }) {
         </div>
       </Show>
       <footer class="pk-foot" aria-live="polite">
-        <Show
-          when={picked()}
-          fallback={
-            <p class="pk-tip" data-testid="pocket-tip">
-              {bubble()?.text ?? (owned().length > 1 ? "Drag one onto another, or out to hold it." : owned().length ? "Tap it to take it out." : "")}
-            </p>
-          }
-        >
-          {(id) => (
-            <>
-              <p class="pk-tip">
-                <b>{pocket.item(id())?.name}</b> {owned().length > 1 ? "Tap another to combine." : ""}
-              </p>
-              <button type="button" class="pk-hold" data-testid="pocket-hold" onClick={() => hold(id())}>
-                {snapshot().held === id() ? "Put back" : "Hold it"}
-              </button>
-            </>
-          )}
-        </Show>
+        <p class="pk-tip" data-testid="pocket-tip">
+          {bubble()?.text ?? ""}
+        </p>
       </footer>
     </div>
   );

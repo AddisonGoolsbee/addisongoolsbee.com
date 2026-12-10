@@ -32,6 +32,7 @@ describe("station secrets in the pocket", () => {
     p.give("token");
     p.hold("token");
     p.at(VENDING_PLACE, true);
+    p.use(true);
     vi.advanceTimersByTime(1500);
     expect(p.has("ice")).toBe(true);
     expect(p.has("token")).toBe(false);
@@ -44,12 +45,14 @@ describe("station secrets in the pocket", () => {
     p.give(ITEM.ration);
     p.hold(ITEM.ration);
     p.at(PLACE.lodger, true);
+    p.use(true);
     vi.advanceTimersByTime(2000);
     expect(p.found(UNLOCK.fed)).toBe(true);
     expect(p.has(ITEM.ration)).toBe(false);
     p.give(ITEM.finder);
     p.hold(ITEM.finder);
     p.at(PLACE.telescope, true);
+    p.use(true);
     vi.advanceTimersByTime(2000);
     expect(p.has(ITEM.star)).toBe(true);
     expect(p.has(ITEM.finder)).toBe(true);
@@ -65,6 +68,7 @@ describe("station secrets in the pocket", () => {
     p.give(ITEM.glowbulb);
     p.hold(ITEM.glowbulb);
     p.at(PLACE.robot, true);
+    p.use(true);
     vi.advanceTimersByTime(1200);
     expect(p.found(UNLOCK.tinker)).toBe(true);
     expect(p.has(ITEM.glowbulb)).toBe(false);

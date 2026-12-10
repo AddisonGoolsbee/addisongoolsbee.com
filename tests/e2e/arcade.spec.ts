@@ -389,9 +389,10 @@ test.describe("arcade oddities", () => {
 
   test("a slug held at the claw machine buys a go", async ({ page }) => {
     await pocketCall(page, "give", "arcade-slug");
-    await page.getByRole("button", { name: "Pocket it" }).click();
     await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 2.6));
     await pocketCall(page, "hold", "arcade-slug");
+    const c = await aimAt(page, "claw");
+    await page.mouse.click(c.x, c.y);
     await expect.poll(async () => (await odd(page)).claw.phase, { timeout: 20_000 }).toBe("ready");
     await expect.poll(() => pocketCall(page, "found", "arcade-credit")).toBe(true);
     expect(await pocketCall(page, "has", "arcade-slug")).toBe(false);
@@ -425,14 +426,13 @@ test.describe("arcade oddities", () => {
 
   test("a bootleg cartridge played at a cabinet runs to a kill screen", async ({ page }) => {
     await pocketCall(page, "give", "arcade-bootleg");
-    await page.getByRole("button", { name: "Pocket it" }).click();
-    await expect(page.getByRole("button", { name: "Pocket it" })).toHaveCount(0);
     await standAt(page, "juggle", 1.6);
     const c = await center(page);
     await page.mouse.move(c.x + 2, c.y);
     await page.mouse.move(c.x, c.y);
     await expect(room(page)).toHaveAttribute("data-hover", "juggle");
     await pocketCall(page, "hold", "arcade-bootleg");
+    await page.mouse.click(c.x, c.y);
     await expect.poll(async () => (await odd(page)).glitching, { timeout: 20_000 }).toBe(true);
     await expect.poll(() => pocketCall(page, "found", "arcade-kill-screen")).toBe(true);
     expect(await pocketCall(page, "has", "arcade-bootleg")).toBe(true);

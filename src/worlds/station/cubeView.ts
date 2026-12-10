@@ -55,6 +55,7 @@ const faceFrame = (f: Face) => {
 
 export interface CubeHooks {
   calm: boolean;
+  cradle(): void;
 }
 
 export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHooks) {
@@ -145,6 +146,7 @@ export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHo
       id: "cube-cradle",
       label: () => "Cradle",
       meshes: [stand, cup],
+      press: () => hooks.cradle(),
     },
   ];
 

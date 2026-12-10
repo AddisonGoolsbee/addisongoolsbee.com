@@ -6,7 +6,7 @@ import { createJug } from "../../engine/props/jug";
 import { createRenderer, disposeShared, disposeTree, fit } from "../../engine/style";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
-import { opened, reveals } from "../../pocket/live";
+import { carryPocket } from "../../pocket/hand";
 import type { Use } from "../../pocket/types";
 import { TUBE_PLACE } from "../../pocket/vaultArchive";
 import { buildAntechamber, flicker } from "./antechamber";
@@ -83,6 +83,7 @@ export function createVault(opts: VaultOptions) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(palette.space, 9, 34);
   const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
+  const pocketHand = carryPocket(scene, camera);
 
   const glowTex = glowTexture();
   const audio = new VaultAudio();
@@ -456,6 +457,7 @@ export function createVault(opts: VaultOptions) {
       if (u.place === TUBE_PLACE) rule = u.rule;
     });
     pocket.at(TUBE_PLACE, true);
+    pocket.use(true);
     off();
     tube.send(rule?.makes ? "express" : "plain", () => {
       pocket.at(TUBE_PLACE, false);
@@ -804,7 +806,6 @@ export function createVault(opts: VaultOptions) {
   };
 
   let baseFov = 72;
-  let freed = false;
   const lamplight = new THREE.PointLight("#ffd98a", 0, 7, 1.6);
   scene.add(lamplight);
   const update = (dt: number) => {
@@ -818,8 +819,6 @@ export function createVault(opts: VaultOptions) {
       const u = smooth(1 - Math.max(0, c.feet.y) / FALL_FROM);
       look.set(0.85 * (1 - u), -1.3 + 1.38 * u);
     }
-    const card = reveals().length > 0 || opened();
-    if (card !== freed) binding.suspend((freed = card));
     c.yaw = look.yaw;
     c.pitch = look.pitch;
     if (phase === "walk") controls.read(c.input);
@@ -946,6 +945,7 @@ export function createVault(opts: VaultOptions) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     update(dt);
+    pocketHand.update(dt);
     renderer.render(scene, camera);
     if (!hud.ready) pushHud({ ready: true });
   };
@@ -1033,7 +1033,6 @@ export function createVault(opts: VaultOptions) {
         dark: blackout >= 0,
         hammer: !!hammer,
         answer,
-        mouseFree: freed,
         stone: stone.broken,
         capsule: capsuleBody ? "loose" : tube.loaded ? "loaded" : "none",
         held: grabber.held?.name ?? "",
@@ -1065,6 +1064,7 @@ export function createVault(opts: VaultOptions) {
       grabber.release();
       jugs.forEach(({ jug }) => jug.dispose());
       interact.dispose();
+      pocketHand.dispose();
       character.dispose();
       world.clear();
       audio.destroy();

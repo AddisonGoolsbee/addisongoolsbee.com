@@ -42,6 +42,12 @@ Nothing is explained and nothing is done for you. `createInteract({ root, surfac
 - `intercept(source)` sees every click or tap first, for throwing what the `Grabber` holds.
 - `update()` once a frame after the camera moves. `hovered`, `gripping`, `act(source)` and `release()` are there for worlds and tests. Named act targets also get a hidden focusable button for keyboards, listed only while the target is enabled and within its reach of the camera, so the list never names what you have not reached; a button checks both again before it acts.
 
+## hand
+
+`createHand(scene, camera, { reach, calm })` carries one thing at arm's length: it parents a grip to the camera (adding the camera to the scene if it has none), and `hold(object | null)` puts an object in it, sized to about 4.5 cm at 16 cm in front of the eye, low and to the right, where it never meets a wall. `lift(object)` raises a just-found thing into the middle of the view for a moment and puts it away, hiding what the hand carries meanwhile. Call `update(dt)` once a frame before drawing; `dispose()` frees everything it was given. `onHandUse(fn)` lets whatever the hand carries take a click or tap first: `createInteract` calls `fn(onTarget)` before any target or `intercept`, and a `true` return swallows the click. `src/pocket/hand.ts` `carryPocket(scene, camera)` wires the pocket's held item and finds to it.
+
+While a dialog owns the mouse, `borrowLook()` suspends every live `bindLook` binding (keys ignored, held keys dropped, pointer lock released) and returns a function that hands control back, relocking the bindings that were locked when it was borrowed. `looking()` is true while a first person binding is live. The pocket uses both.
+
 ## style
 
 `toon(tint)`, `faceted(geometry)`, `paint(geometry, tint, jitter)`, `rock(radius, seed)`, `withOutline(mesh)`, `moonlight(scene)`, `stars(count, radius)`, `createRenderer(canvas)` (DPR capped at 2), `fit(renderer, camera, el)` for resizes, and `disposeTree(root)` plus `disposeShared()` on teardown. Colours come from `src/palette.ts` by name.

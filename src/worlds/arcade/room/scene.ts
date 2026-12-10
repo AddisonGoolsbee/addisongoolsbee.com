@@ -5,6 +5,7 @@ import { createInteract } from "../../../engine/interact";
 import { holdAudio } from "../../../engine/audio";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../../engine/style";
 import { pocket } from "../../../pocket";
+import { carryPocket } from "../../../pocket/hand";
 import { BOOT_DELAY, ITEM, PLACE, UNLOCK } from "../pocket";
 import type { ArcadeShowcase } from "../types";
 import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
@@ -52,6 +53,7 @@ export function createRoom(o: RoomOptions) {
   const renderer = createRenderer(o.canvas);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 300);
+  const hand = carryPocket(scene, camera);
   const kit = { glow: glowTexture(), dot: dotTexture() };
   const sound = createRoomSound();
   moonlight(scene, { sun: 2.1, sky: 1.6 });
@@ -373,7 +375,7 @@ export function createRoom(o: RoomOptions) {
     const id = interact.hovered?.id ?? "";
     const hit = dolly.mode === "rest" ? nodes.findIndex((_, i) => stationKey(o.stations[i]) === id || id.startsWith(`${stationKey(o.stations[i])}:`) || (o.stations[i].kind === "board" && id === "reset")) : -1;
     pocket.at(PLACE.cabinet, hit >= 0 && o.stations[hit].kind === "game");
-    pocket.at(PLACE.claw, claw.near(character.feet));
+    pocket.at(PLACE.claw, claw.near(character.feet) && id.startsWith("claw"));
     rocking.update(dt);
     claw.update();
     jugs.update(dt);
@@ -434,6 +436,7 @@ export function createRoom(o: RoomOptions) {
     const dt = Math.min(0.25, (now - (last || now)) / 1000);
     last = now;
     update(dt);
+    hand.update(dt);
     renderer.render(scene, camera);
     if (++frames % 10 === 1) o.canvas.dataset.frames = String(frames);
   };
@@ -588,6 +591,7 @@ export function createRoom(o: RoomOptions) {
       rocking.dispose();
       claw.dispose();
       interact.dispose();
+      hand.dispose();
       binding.dispose();
       touch.dispose();
       character.dispose();
