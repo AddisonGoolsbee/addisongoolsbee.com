@@ -1,27 +1,31 @@
+import { createWorldAudio } from "../../engine/audio";
+
 export function createSound() {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let muted = false;
   let last = 0;
+  const audio = createWorldAudio();
 
   const ensure = () => {
-    if (ctx) return ctx;
-    ctx = new AudioContext();
+    const shared = audio.ctx;
+    if (!shared || ctx === shared) return;
+    ctx = shared;
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.5;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
-    return ctx;
   };
 
   return {
     unlock() {
-      ensure().resume();
+      ensure();
     },
     impact(speed: number, mass: number) {
+      ensure();
       if (!ctx || !master || !noise || muted) return;
       const now = ctx.currentTime;
       if (now - last < 0.035) return;
@@ -38,6 +42,7 @@ export function createSound() {
       src.start(now);
     },
     whoosh() {
+      ensure();
       if (!ctx || !master || muted) return;
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -54,17 +59,19 @@ export function createSound() {
     },
     setMuted(m: boolean) {
       muted = m;
+      audio.hold("mute", m);
       if (master) master.gain.value = m ? 0 : 0.5;
     },
     suspend() {
-      ctx?.suspend();
+      audio.hold("pause", true);
     },
     resume() {
-      ctx?.resume();
+      audio.hold("pause", false);
     },
     dispose() {
-      ctx?.close();
-      ctx = null;
+      master?.disconnect();
+      audio.dispose();
+      ctx = master = null;
     },
   };
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { acquireAudio, holdAudio, sharedAudio } from "../../src/engine/audio";
+import { acquireAudio, createWorldAudio, holdAudio, sharedAudio } from "../../src/engine/audio";
 import { acquireSound, clunk, releaseSound } from "../../src/engine/props/jug/sound";
 
 class FakeContext {
@@ -88,6 +88,29 @@ describe("shared audio", () => {
     b();
     expect(ctx.state).toBe("closed");
     expect(sharedAudio()).toBeNull();
+  });
+
+  it("gives each world named holds that stack, and leaving drops them all", () => {
+    const moon = createWorldAudio();
+    const lab = createWorldAudio();
+    gesture();
+    const ctx = moon.ctx!;
+    expect(lab.ctx).toBe(ctx);
+    moon.hold("mute", true);
+    moon.hold("pause", true);
+    moon.hold("pause", true);
+    moon.hold("mute", false);
+    expect(ctx.state).toBe("suspended");
+    moon.hold("pause", false);
+    expect(ctx.state).toBe("running");
+    moon.hold("pause", true);
+    lab.hold("mute", true);
+    moon.dispose();
+    expect(ctx.state).toBe("suspended");
+    lab.hold("mute", false);
+    expect(ctx.state).toBe("running");
+    lab.dispose();
+    expect(ctx.state).toBe("closed");
   });
 
   it("silences the jug prop while a world holds the audio", () => {

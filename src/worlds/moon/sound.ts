@@ -1,3 +1,4 @@
+import { createWorldAudio } from "../../engine/audio";
 import { setJugMuted } from "../../engine/props/jug";
 
 export type Sound = ReturnType<typeof createSound>;
@@ -10,17 +11,19 @@ export function createSound(muted: boolean) {
   let noise: AudioBuffer | null = null;
   let isMuted = muted;
   setJugMuted(muted);
+  const audio = createWorldAudio();
+  audio.hold("mute", muted);
 
   const ensure = () => {
-    if (ctx) return ctx;
-    ctx = new AudioContext();
+    const shared = audio.ctx;
+    if (!shared || ctx === shared) return;
+    ctx = shared;
     master = ctx.createGain();
     master.gain.value = isMuted ? 0 : 0.22;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    return ctx;
   };
 
   const envelope = (gain: GainNode, at: number, peak: number, attack: number, decay: number) => {
@@ -30,6 +33,7 @@ export function createSound(muted: boolean) {
   };
 
   const burst = (filter: BiquadFilterType, freq: number, q: number, peak: number, decay: number, sweepTo?: number) => {
+    ensure();
     if (!ctx || !master || !noise || isMuted) return;
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
@@ -47,6 +51,7 @@ export function createSound(muted: boolean) {
   };
 
   const tone = (type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0) => {
+    ensure();
     if (!ctx || !master || isMuted) return;
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
@@ -62,16 +67,17 @@ export function createSound(muted: boolean) {
 
   return {
     unlock() {
-      ensure().resume();
+      ensure();
     },
     suspend() {
-      ctx?.suspend();
+      audio.hold("pause", true);
     },
     resume() {
-      ctx?.resume();
+      audio.hold("pause", false);
     },
     setMuted(value: boolean) {
       isMuted = value;
+      audio.hold("mute", value);
       setJugMuted(value);
       if (master && ctx) master.gain.setTargetAtTime(value ? 0 : 0.22, ctx.currentTime, 0.05);
     },
@@ -144,8 +150,9 @@ export function createSound(muted: boolean) {
       burst("bandpass", 300, 1.5, 0.25, duration, 90);
     },
     close() {
-      ctx?.close();
-      ctx = null;
+      master?.disconnect();
+      audio.dispose();
+      ctx = master = null;
     },
   };
 }
