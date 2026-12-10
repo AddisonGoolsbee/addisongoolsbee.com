@@ -36,7 +36,7 @@ type Probe = {
   stand(key: string, distance: number): void;
   face(key: string): void;
   feet(): number[];
-  token(): number[] | null;
+  thrown(): number;
 };
 
 const probe = <T,>(page: Page, fn: (p: Probe) => T) => page.evaluate(fn, undefined as never) as Promise<T>;
@@ -53,6 +53,13 @@ async function center(page: Page) {
 async function clickAhead(page: Page) {
   const c = await center(page);
   await page.mouse.move(c.x, c.y);
+  await page.mouse.click(c.x, c.y);
+}
+
+async function pressAt(page: Page, key: string) {
+  const c = await center(page);
+  await page.mouse.move(c.x, c.y);
+  await expect(room(page)).toHaveAttribute("data-hover", key);
   await page.mouse.click(c.x, c.y);
 }
 
@@ -215,9 +222,9 @@ test.describe("arcade room", () => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await standAt(page, "board", 1.6);
-    await clickAhead(page);
+    await pressAt(page, "board");
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\btoken\b/);
-    expect(await probe(page, () => (window as unknown as { __arcade: Probe }).__arcade.token())).not.toBeNull();
+    expect(await probe(page, () => (window as unknown as { __arcade: Probe }).__arcade.thrown())).toBe(1);
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
   });
 
@@ -226,7 +233,7 @@ test.describe("arcade room", () => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await standAt(page, "board", 1.6);
-    await clickAhead(page);
+    await pressAt(page, "board");
     await page.waitForTimeout(300);
     await expect(page.getByTestId("pocket")).not.toHaveAttribute("data-items", /\btoken\b/);
   });

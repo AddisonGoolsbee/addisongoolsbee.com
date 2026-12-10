@@ -155,14 +155,17 @@ export function createRoom(o: RoomOptions) {
   const touch = createTouchControls(o.root, controls);
   const binding = bindLook(o.canvas, look, { controls, claim: touch.claim });
 
+  type Dolly = { mode: "rest" } | { mode: "in" | "out"; station: number; t: number } | { mode: "held"; station: number };
+  let dolly: Dolly = o.inside >= 0 ? { mode: "held", station: o.inside } : { mode: "rest" };
+  const walking = () => dolly.mode === "rest";
   const interact = createInteract({ root: o.root, surface: o.canvas, camera, look });
   const offs: (() => void)[] = [];
   o.stations.forEach((station, i) => {
     const node = nodes[i];
     if (station.kind === "game") {
-      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i) }));
+      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: walking }));
     } else if (station.kind === "board") {
-      offs.push(interact.register({ id: "board", object: board!.group, label: "High scores", act: () => o.onActivate(i) }));
+      offs.push(interact.register({ id: "board", object: board!.group, label: "High scores", act: () => o.onActivate(i), enabled: walking }));
       const reset = board!.reset;
       let travel = 0;
       let fired = false;
@@ -177,6 +180,7 @@ export function createRoom(o: RoomOptions) {
           object: reset,
           label: "Reset",
           reach: 1.6,
+          enabled: walking,
           grip: {
             motion: { kind: "slide", axis },
             move: (amount) => {
@@ -197,12 +201,10 @@ export function createRoom(o: RoomOptions) {
         }),
       );
     } else {
-      offs.push(interact.register({ id: "door", object: door!.group, label: "Home" }));
+      offs.push(interact.register({ id: "door", object: door!.group, label: "Home", enabled: walking }));
     }
   });
 
-  type Dolly = { mode: "rest" } | { mode: "in" | "out"; station: number; t: number } | { mode: "held"; station: number };
-  let dolly: Dolly = o.inside >= 0 ? { mode: "held", station: o.inside } : { mode: "rest" };
   let resolveEnter: (() => void) | null = null;
   if (o.inside >= 0) standBefore(o.inside, 1.4);
 
@@ -219,6 +221,7 @@ export function createRoom(o: RoomOptions) {
   const doorIndex = o.stations.findIndex((s) => s.kind === "door");
   let doorSide = 1;
   let token: { body: Body; mesh: THREE.Mesh; age: number } | null = null;
+  let thrown = 0;
 
   const hfov = () => 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
 
@@ -406,8 +409,8 @@ export function createRoom(o: RoomOptions) {
     press(code: string, down: boolean) {
       controls.press(code, down);
     },
-    token() {
-      return token ? token.body.position.toArray() : null;
+    thrown() {
+      return thrown;
     },
   };
 
@@ -464,6 +467,7 @@ export function createRoom(o: RoomOptions) {
       physics.bind(body, mesh);
       scene.add(mesh);
       token = { body, mesh, age: 0 };
+      thrown++;
     },
     setPaused(next: boolean) {
       paused = next;
