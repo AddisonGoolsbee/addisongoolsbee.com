@@ -28,6 +28,7 @@ export interface UiState {
   newBest: boolean;
   muted: boolean;
   gain: Gain | null;
+  toast: string | null;
   touch: boolean;
   reduced: boolean;
   narrow: boolean;
@@ -65,6 +66,7 @@ export const createUi = (touch: boolean, reduced: boolean) =>
     newBest: false,
     muted: false,
     gain: null,
+    toast: null,
     touch,
     reduced,
     narrow: false,

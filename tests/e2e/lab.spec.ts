@@ -84,6 +84,9 @@ test("the lab paints a room and turns 1:1 with the mouse, no click needed", asyn
 });
 
 test("the Home door swings open as you pull it, and the view holds still while you do", async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+  });
   await open(page);
   await page.evaluate(() => {
     window.__lab.stand(3.9, 6.6);

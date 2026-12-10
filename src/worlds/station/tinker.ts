@@ -8,7 +8,7 @@ import type { Target } from "./targets";
 export type Part = "arm" | "wheel" | "antenna";
 
 export const ROBOT_HOME: V3 = [3.8, 0, -30.4];
-export const SNAP = 0.35;
+export const SNAP = 0.5;
 const ROAM = { min: [2.6, -31.8], max: [5.2, -29.7] };
 
 export const PARTS: Record<Part, { spawn: V3; label: string; size: V3; mass: number; slot: V3 }> = {
