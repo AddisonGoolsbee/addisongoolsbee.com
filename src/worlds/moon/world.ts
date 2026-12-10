@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createBody, type Body } from "./body";
-import { HATCH, HENGE, PAD, RADIUS, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
+import { DUST, HATCH, HENGE, PAD, RADIUS, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
@@ -34,7 +34,7 @@ function scatter(random: () => number, around: V3, minArc: number, maxArc: numbe
 }
 
 const clearOfSites = (dir: V3, margin: number) =>
-  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin;
+  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin;
 
 export function buildWorld(reducedMotion: boolean) {
   const scene = new THREE.Scene();
@@ -156,6 +156,30 @@ export function buildWorld(reducedMotion: boolean) {
   beaconGroup.add(beacon);
   scene.add(beaconGroup);
 
+  const moundUp = normalize(DUST);
+  const mound = withHull(
+    new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.35, 0).scale(1, 0.35, 1),
+      toon({ color: shade(mix("moon", "moonlit", 0.1), 1.15) }),
+    ),
+    0.08,
+  );
+  const moundGroup = new THREE.Group();
+  plant(moundGroup, DUST, headingTowards(DUST, SPAWN), -0.05);
+  moundGroup.add(mound);
+  const sparkleMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color("#c9ccd4") });
+  const sparkleShape = new THREE.OctahedronGeometry(0.03, 0);
+  const sparkles = Array.from({ length: 6 }, (_, i) => {
+    const s = new THREE.Mesh(sparkleShape, sparkleMaterial);
+    const a = (i / 6) * Math.PI * 2 + random();
+    const r = 0.08 + random() * 0.22;
+    s.position.set(Math.cos(a) * r, 0.13 * (1 - r / 0.35) + 0.02, Math.sin(a) * r);
+    moundGroup.add(s);
+    return s;
+  });
+  scene.add(moundGroup);
+  const moundBase = scale(moundUp, surfaceRadius(moundUp));
+
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.45, 16),
     new THREE.MeshBasicMaterial({
@@ -185,7 +209,7 @@ export function buildWorld(reducedMotion: boolean) {
   flag.held.group.scale.setScalar(0.22);
   camera.add(flag.held.group);
 
-  return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };
+  return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => void) {

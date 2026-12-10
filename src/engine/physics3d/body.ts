@@ -31,7 +31,7 @@ let nextId = 1;
 
 export class Body {
   readonly id = nextId++;
-  readonly shape: Shape;
+  shape: Shape;
   readonly kind: BodyKind;
   readonly position: Vector3;
   readonly quaternion: Quaternion;
@@ -58,7 +58,7 @@ export class Body {
   item?: string;
   name?: string;
   held = false;
-  readonly radius: number;
+  radius: number;
   readonly min = new Vector3();
   readonly max = new Vector3();
   stamp = -1;
@@ -141,6 +141,13 @@ export class Body {
     if (!this.dynamic) return;
     this.force.add(force);
     if (point) this.torque.add(new Vector3().subVectors(point, this.position).cross(force));
+  }
+
+  reshape(shape: Shape) {
+    this.shape = shape;
+    this.radius = shapeRadius(shape);
+    this.stamp = -1;
+    this.wake();
   }
 
   teleport(position: Vector3, quaternion?: Quaternion) {

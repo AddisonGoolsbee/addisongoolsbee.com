@@ -16,12 +16,6 @@ export interface Rig {
   bounce: boolean;
 }
 
-export interface Drive {
-  yaw: number;
-  pitch: number;
-  dist: number;
-}
-
 export const createRig = (yaw = 0, pitch = 0, dist = 0): Rig => ({
   yaw,
   pitch,
@@ -43,15 +37,11 @@ export const shortestAngle = (from: number, to: number) => {
 
 export const grabScale = (rig: Rig) => (1 - rig.dist) / Math.max(0.35, Math.cos(rig.pitch));
 
-export function look(rig: Rig, dYaw: number, dPitch: number) {
+export function turn(rig: Rig, dYaw: number, dPitch: number) {
   rig.goal = null;
+  rig.vYaw = rig.vPitch = 0;
   rig.yaw += dYaw;
   rig.pitch = clamp(rig.pitch + dPitch, -MAX_PITCH, MAX_PITCH);
-}
-
-export function fling(rig: Rig, vYaw: number, vPitch: number) {
-  rig.vYaw = vYaw;
-  rig.vPitch = vPitch;
 }
 
 export function zoom(rig: Rig, delta: number) {
@@ -65,8 +55,6 @@ export function flyTo(rig: Rig, yaw: number, pitch: number, dist: number, bounce
   rig.bounce = bounce;
 }
 
-const FRICTION = 3.2;
-const DRIVE = 2.4;
 const STIFF = 26;
 
 function spring(x: number, v: number, goal: number, dt: number, ratio: number): [number, number] {
@@ -75,30 +63,19 @@ function spring(x: number, v: number, goal: number, dt: number, ratio: number): 
   return [x + v * dt, v];
 }
 
-export function stepRig(rig: Rig, drive: Drive, dt: number) {
+export function stepRig(rig: Rig, dt: number) {
   const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
   const h = dt / steps;
   const ratio = rig.bounce ? 0.62 : 1;
   for (let i = 0; i < steps; i++) {
-    if (drive.yaw || drive.pitch) rig.goal = null;
     if (rig.goal) {
       [rig.yaw, rig.vYaw] = spring(rig.yaw, rig.vYaw, rig.goal.yaw, h, ratio);
       [rig.pitch, rig.vPitch] = spring(rig.pitch, rig.vPitch, rig.goal.pitch, h, ratio);
-    } else {
-      const scale = grabScale(rig);
-      rig.vYaw += drive.yaw * DRIVE * scale * h;
-      rig.vPitch += drive.pitch * DRIVE * (1 - rig.dist) * h;
-      const decay = Math.exp(-FRICTION * h);
-      rig.vYaw *= decay;
-      rig.vPitch *= decay;
-      rig.yaw += rig.vYaw * h;
-      rig.pitch += rig.vPitch * h;
+      if (rig.pitch > MAX_PITCH || rig.pitch < -MAX_PITCH) {
+        rig.pitch = clamp(rig.pitch, -MAX_PITCH, MAX_PITCH);
+        rig.vPitch = 0;
+      }
     }
-    if (rig.pitch > MAX_PITCH || rig.pitch < -MAX_PITCH) {
-      rig.pitch = clamp(rig.pitch, -MAX_PITCH, MAX_PITCH);
-      rig.vPitch = 0;
-    }
-    if (drive.dist) rig.distGoal = clamp(rig.distGoal + drive.dist * 0.9 * h, MIN_DIST, MAX_DIST);
     [rig.dist, rig.vDist] = spring(rig.dist, rig.vDist, rig.distGoal, h, rig.goal ? ratio : 1);
     rig.dist = clamp(rig.dist, MIN_DIST - 0.05, MAX_DIST + 0.03);
   }

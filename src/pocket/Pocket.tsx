@@ -18,6 +18,7 @@ import {
   thumbs,
   universe,
 } from "./live";
+import { takeover } from "../utils/takeover";
 import Pouch from "./Pouch";
 import css from "./pouch.css?inline";
 
@@ -58,6 +59,12 @@ export default function Pocket() {
     host.dataset.world = s.world;
     host.dataset.anchor = anchor();
     host.dataset.revealing = reveals()[0] ?? "";
+  });
+
+  createEffect(() => {
+    const aside = takeover() === "backstage";
+    if (!host) return;
+    Object.assign(host.style, { visibility: aside ? "hidden" : "", pointerEvents: aside ? "none" : "" });
   });
 
   onMount(() => {

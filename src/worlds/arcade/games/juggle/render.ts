@@ -48,18 +48,16 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
   let H = 1;
   let dpr = 1;
   let scale = 0;
-  let stretch = 1;
   let across = 0;
+  let k = 0;
+  let ui = 1;
+  let floor = 0;
+  let hands = 0;
+  let top = 0;
 
-  const floorPx = () => H - Math.max(26, H * 0.075);
-  const topPad = () => (H < 560 ? 64 : 92);
   const sx = (x: number) => W / 2 + x * across;
-  const sy = (y: number) => floorPx() - y * scale;
-
-  const targetScale = (balls: number) => {
-    const span = HAND_Y + apexHeight(flightTime(balls)) + BALL_R + 0.45;
-    return Math.min((floorPx() - topPad()) / span, (W * 0.46) / ((CATCH_X + 0.4) * stretch));
-  };
+  const sy = (y: number) => (y >= HAND_Y ? hands - (y - HAND_Y) * scale : floor - (y / HAND_Y) * (floor - hands));
+  const targetScale = (balls: number) => (hands - top) / (apexHeight(flightTime(balls)) + BALL_R + 0.45);
 
   const glowFor = (color: string) => {
     let g = glow.get(color);
@@ -92,7 +90,6 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     bg.height = canvas.height;
     const c = bg.getContext("2d")!;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const floor = floorPx();
     const sky = c.createLinearGradient(0, 0, 0, floor);
     sky.addColorStop(0, "#0a0e1f");
     sky.addColorStop(1, "#070a17");
@@ -199,7 +196,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     ctx.fill();
   }
 
-  function drawHand(hand: Hand, fx: Effects, k: number, due: boolean) {
+  function drawHand(hand: Hand, fx: Effects, due: boolean) {
     const m = fx.hands[hand];
     const side = hand ? 1 : -1;
     const hx = sx(side * (CATCH_X - m.x));
@@ -262,27 +259,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     ctx.stroke();
   }
 
-  function keycap(x: number, y: number, label: string, alpha: number, hot: boolean) {
-    if (alpha <= 0.01) return;
-    ctx.globalAlpha = alpha;
-    ctx.font = `700 ${opts.touch ? 15 : 20}px ${FONT}`;
-    const w = Math.max(36, ctx.measureText(label).width + 20);
-    const h = 34;
-    ctx.fillStyle = hot ? GOLD : "rgba(232,237,255,0.12)";
-    ctx.strokeStyle = hot ? GOLD : "rgba(232,237,255,0.5)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(x - w / 2, y - h / 2, w, h, 9);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = hot ? INK : STAR;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, x, y + 1);
-    ctx.globalAlpha = 1;
-  }
-
-  function missMark(miss: Miss, k: number, r: number) {
+  function missMark(miss: Miss, r: number) {
     const side = miss.hand ? 1 : -1;
     const x = sx(side * CATCH_X);
     const y = sy(HAND_Y);
@@ -294,10 +271,10 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     ctx.stroke();
     ctx.setLineDash([]);
     const text = miss.early !== null ? `${miss.early.toFixed(2)} s early` : miss.late !== null ? `${miss.late.toFixed(2)} s late` : "missed";
-    ctx.font = `700 ${W < 520 ? 15 : 18}px ${FONT}`;
+    ctx.font = `700 ${(W < 520 ? 15 : 18) * ui}px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const ty = y + r * 1.25 + 0.12 * k + 18;
+    const ty = y + r * 1.25 + 0.12 * k + 18 * ui;
     const tx = Math.min(W - 60, Math.max(60, x));
     ctx.lineWidth = 4;
     ctx.strokeStyle = INK;
@@ -308,28 +285,31 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
 
   function hud(j: Juggle) {
     const small = W < 520;
+    const u = ui;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     if (j.phase !== "ready") {
-      ctx.font = `700 ${small ? 34 : 46}px ${FONT}`;
+      ctx.font = `700 ${(small ? 34 : 46) * u}px ${FONT}`;
       ctx.fillStyle = STAR;
-      ctx.fillText(String(j.score), W / 2, small ? 10 : 14);
+      ctx.fillText(String(j.score), W / 2, (small ? 10 : 14) * u);
       const mult = multiplier(j.combo);
-      const y = small ? 50 : 66;
-      ctx.font = `700 ${small ? 14 : 16}px ${FONT}`;
+      const y = (small ? 50 : 66) * u;
+      ctx.font = `700 ${(small ? 14 : 16) * u}px ${FONT}`;
       ctx.fillStyle = mult > 1 ? GOLD : "rgba(232,237,255,0.55)";
-      ctx.fillText(`×${mult}  ·  ${j.combo} combo`, W / 2, y);
-      const barW = small ? 90 : 120;
+      ctx.fillText(`×${mult}  ·  ${j.combo} in a row`, W / 2, y);
+      const barW = (small ? 90 : 120) * u;
       ctx.fillStyle = "rgba(232,237,255,0.12)";
-      ctx.fillRect(W / 2 - barW / 2, y + 20, barW, 3);
+      ctx.fillRect(W / 2 - barW / 2, y + 20 * u, barW, 3 * u);
       ctx.fillStyle = GOLD;
-      ctx.fillRect(W / 2 - barW / 2, y + 20, barW * (mult >= 8 ? 1 : (j.combo % 10) / 10), 3);
+      ctx.fillRect(W / 2 - barW / 2, y + 20 * u, barW * (mult >= 8 ? 1 : (j.combo % 10) / 10), 3 * u);
     }
-    const dot = small ? 5 : 6;
+    const dot = (small ? 5 : 6) * u;
+    const gap = dot * 2 + 6 * u;
+    const dotsY = j.phase === "ready" ? 22 * u : (small ? 84 : 104) * u;
     for (let i = 0; i < j.count; i++) {
-      const x = 18 + i * (dot * 2 + 6) + dot;
+      const x = W / 2 + (i - (j.count - 1) / 2) * gap;
       ctx.beginPath();
-      ctx.arc(x, 22, dot, 0, Math.PI * 2);
+      ctx.arc(x, dotsY, dot, 0, Math.PI * 2);
       ctx.fillStyle = ballColor(j.balls[i].id);
       ctx.fill();
       ctx.lineWidth = 1.5;
@@ -347,7 +327,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     ctx.globalAlpha = Math.min(1, (1.6 - a) * 3);
     ctx.translate(W / 2, sy(HAND_Y + apexHeight(flightTime(j.count)) * 0.55));
     ctx.scale(pop, pop);
-    ctx.font = `700 ${small ? 30 : 44}px ${FONT}`;
+    ctx.font = `700 ${(small ? 30 : 44) * ui}px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 6;
@@ -363,25 +343,29 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       W = Math.max(1, width);
       H = Math.max(1, height);
       dpr = ratio;
-      stretch = Math.min(2.2, Math.max(1, (W / H) * 1.05));
+      ui = Math.min(2, Math.max(1, Math.min(W / 1280, H / 800)));
+      floor = H - Math.max(26, H * 0.075);
+      top = (H < 560 ? 64 : 92) * ui;
+      hands = floor - (floor - top) * 0.2;
+      const stretch = Math.min(2.2, Math.max(1, (W / H) * 1.05));
+      const ref = Math.min(targetScale(1), (W * 0.46) / ((CATCH_X + 0.4) * stretch));
+      across = Math.min((W * 0.46) / (CATCH_X + 0.4), Math.max(ref * stretch, (W * 0.13) / CATCH_X));
+      k = Math.max(ref, 190);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       scale = 0;
       paintBackground();
     },
 
-    draw(j: Juggle, fx: Effects, dt: number, preview: number, hints: number) {
+    draw(j: Juggle, fx: Effects, dt: number, preview: number) {
       const target = targetScale(j.count);
       scale = scale === 0 || opts.calm ? target : scale + (target - scale) * (1 - Math.exp(-dt * 2.4));
-      across = Math.min((W * 0.46) / (CATCH_X + 0.4), Math.max(scale * stretch, (W * 0.13) / CATCH_X));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(bg, 0, 0);
       const shake = fx.shake * 9;
       ctx.setTransform(dpr, 0, 0, dpr, shake ? (Math.random() - 0.5) * shake * dpr : 0, shake ? (Math.random() - 0.5) * shake * dpr : 0);
 
-      const k = Math.max(scale, 190);
-      const r = Math.max(BALL_R * scale, Math.min(W, H) * 0.017);
-      const floor = floorPx();
+      const r = Math.max(BALL_R * k, Math.min(W, H) * 0.017);
       const t = j.time;
       const zone = j.zone();
 
@@ -405,7 +389,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
         const p = j.position(b);
         ctx.fillStyle = ballColor(b.id);
         ctx.beginPath();
-        ctx.arc(sx(p.x), floor + p.y * scale * 0.6, r, 0, Math.PI * 2);
+        ctx.arc(sx(p.x), floor + (floor - sy(p.y)) * 0.6, r, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -440,9 +424,9 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
       ctx.globalAlpha = 1;
 
       banner(j, fx);
-      drawHand(0, fx, k, zone[0]);
-      drawHand(1, fx, k, zone[1]);
-      if (j.miss) missMark(j.miss, k, r);
+      drawHand(0, fx, zone[0]);
+      drawHand(1, fx, zone[1]);
+      if (j.miss) missMark(j.miss, r);
 
       for (const b of j.balls) {
         if (b.mode === "flying" && t > b.launch) {
@@ -490,7 +474,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
         const u = p.age / p.life;
         const pop = 1 + 0.5 * Math.exp(-p.age * 12);
         ctx.globalAlpha = 1 - u * u;
-        ctx.font = `700 ${Math.round(p.size * pop)}px ${FONT}`;
+        ctx.font = `700 ${Math.round(p.size * pop * ui)}px ${FONT}`;
         const x = sx(p.x);
         const y = sy(p.y) - u * 0.5 * k;
         ctx.lineWidth = 4;
@@ -500,17 +484,6 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
         ctx.fillText(p.text, x, y);
       }
       ctx.globalAlpha = 1;
-
-      const capY = sy(HAND_Y) - 0.05 * k;
-      const ready = j.phase === "ready";
-      const pulse = 0.75 + 0.25 * Math.sin(fx.clock * 6);
-      for (const hand of [0, 1] as Hand[]) {
-        const side = hand ? 1 : -1;
-        const x = Math.min(W - 34, Math.max(34, sx(side * CATCH_X) + side * 0.36 * k));
-        const hot = ready ? hand === 1 : zone[hand];
-        const label = hot && !ready ? "now" : opts.touch ? "tap" : hand ? "→" : "←";
-        keycap(x, capY, label, ready ? (hand ? pulse : 0.45) : hints * (hot ? 1 : 0.55), hot);
-      }
 
       hud(j);
       if (fx.flash > 0) {

@@ -1,18 +1,22 @@
 import type { Hud } from "./hud";
 
-export const TURN = Math.PI / 12;
-export const EIGHTH = Math.PI / 4;
+export const TURN = Math.PI / 4;
+const WHEEL_NOTCH = 100;
+const LINE_PX = 40;
 
 export interface Handlers {
   aim(x: number, y: number): void;
   drop(): void;
-  turn(by: number): void;
+  turn(dir: number): void;
   exhibit(): void;
+  restart(): void;
+  mute(): void;
   again(): void;
   leave(): void;
   unlock(): void;
   press(): boolean;
   judged(): boolean;
+  viewing(): boolean;
   visible(shown: boolean): void;
 }
 
@@ -54,7 +58,7 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
     "contextmenu",
     (e) => {
       e.preventDefault();
-      on.turn(EIGHTH);
+      on.turn(1);
     },
     opts,
   );
@@ -62,10 +66,10 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
     "wheel",
     (e) => {
       e.preventDefault();
-      wheel += e.deltaY;
-      while (Math.abs(wheel) >= 50) {
-        on.turn(Math.sign(wheel) * TURN);
-        wheel -= Math.sign(wheel) * 50;
+      wheel += e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * LINE_PX : e.deltaY;
+      while (Math.abs(wheel) >= WHEEL_NOTCH) {
+        on.turn(Math.sign(wheel));
+        wheel -= Math.sign(wheel) * WHEEL_NOTCH;
       }
     },
     { signal, passive: false },
@@ -78,6 +82,10 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
       const key = keyOf(e);
       on.unlock();
       if (key === "Escape") return on.leave();
+      if (key === "m") {
+        e.preventDefault();
+        return on.mute();
+      }
       if (on.judged()) {
         if (!onButton && (key === "Enter" || key === " ")) {
           e.preventDefault();
@@ -85,11 +93,11 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
         }
         return;
       }
+      if (on.viewing()) return;
       if (STEERING.includes(key)) keys.add(key);
-      else if (key === "q" || key === "ArrowUp") on.turn(-TURN);
-      else if (key === "e" || key === "ArrowDown") on.turn(TURN);
-      else if (key === "r") on.turn(EIGHTH);
-      else if (key === " " && !onButton) on.drop();
+      else if (key === "q" || key === "ArrowUp") on.turn(-1);
+      else if (key === "e" || key === "r" || key === "ArrowDown") on.turn(1);
+      else if (key === " ") on.drop();
       else if (key === "Enter" && !onButton) on.exhibit();
       else return;
       e.preventDefault();
@@ -99,7 +107,9 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
   window.addEventListener("keyup", (e) => keys.delete(keyOf(e)), opts);
   window.addEventListener("blur", () => keys.clear(), opts);
   document.addEventListener("visibilitychange", () => on.visible(!document.hidden), opts);
-  hud.rotate.addEventListener("click", () => on.turn(EIGHTH), opts);
+  hud.rotate.addEventListener("click", () => on.turn(1), opts);
+  hud.restart.addEventListener("click", on.restart, opts);
+  hud.mute.addEventListener("click", on.mute, opts);
   hud.exhibit.addEventListener("click", on.exhibit, opts);
   hud.again.addEventListener("click", on.again, opts);
   hud.leave.addEventListener("click", on.leave, opts);
