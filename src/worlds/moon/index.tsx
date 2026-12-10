@@ -39,7 +39,6 @@ const Moon: Component = () => {
   const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion ? 0 : 1, ms: 900 });
   const [stick, setStick] = createSignal<StickView | null>(null);
   const [playing, setPlaying] = createSignal(false);
-  const [hinted, setHinted] = createSignal(false);
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
   const [muted, setMuted] = createSignal(loadMuted());
   const [title, setTitle] = createSignal(arrival.kind === "space");
@@ -98,7 +97,6 @@ const Moon: Component = () => {
         started() {
           setPlaying(true);
           setTitle(false);
-          later(() => setHinted(true), 10000);
           if (!touch()) later(() => setLogOpen(false), 16000);
         },
         aim: setAim,
@@ -235,17 +233,6 @@ const Moon: Component = () => {
       </div>
 
       <Show when={playing() && !help()}>
-        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ opacity: aim() ? 0 : 1 }}>
-          <div
-            data-testid="moon-reticle"
-            class="w-2.5 h-2.5 rounded-full transition-all duration-200 ease-spring"
-            style={{
-              background: prompt()?.action ? "#ffcf3f" : prompt() ? "#e8edff" : "rgba(232,237,255,0.85)",
-              transform: prompt()?.action ? "scale(1.7)" : "scale(1)",
-              "box-shadow": "0 0 0 2px rgba(5,7,15,0.7), 0 0 0 3.5px rgba(232,237,255,0.25)",
-            }}
-          />
-        </div>
         <Show when={prompt()}>
           {(p) => (
             <div
@@ -270,18 +257,6 @@ const Moon: Component = () => {
         </Show>
       </Show>
 
-      <Show when={playing() && !touch()}>
-        <div class="absolute bottom-4 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-4">
-          <p
-            data-testid="moon-hint"
-            class="text-center text-xs sm:text-sm text-starlight/80 bg-night/70 rounded-full px-4 py-1.5 transition-opacity duration-1000"
-            style={{ opacity: hinted() ? 0 : 1 }}
-          >
-            Move the mouse to look, WASD to walk, Space to jump, click or E to use, ? for controls
-          </p>
-        </div>
-      </Show>
-
       <Show when={touch() && playing()}>
         <Show
           when={stick()}
@@ -298,12 +273,6 @@ const Moon: Component = () => {
             </div>
           )}
         </Show>
-        <p
-          class="absolute left-1/2 -translate-x-1/2 bottom-2 whitespace-nowrap rounded-full bg-night/75 px-3 py-1 text-xs text-starlight/90 pointer-events-none transition-opacity duration-1000"
-          style={{ opacity: hinted() ? 0 : 1 }}
-        >
-          Left thumb walks, drag elsewhere to look, ? for help
-        </p>
         <div class="absolute right-4 bottom-10 flex flex-col items-end gap-3" on:pointerdown={stop}>
           <button
             type="button"
@@ -344,10 +313,10 @@ const Moon: Component = () => {
               fallback={
                 <ul class="mt-3 space-y-1.5 text-sm sm:text-base text-starlight/90">
                   <li><Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key> walk, <Key>Shift</Key> run</li>
-                  <li><Key>↑</Key> <Key>↓</Key> walk, <Key>←</Key> <Key>→</Key> turn</li>
-                  <li>Move the mouse to look. Near the edge of the window it keeps turning.</li>
+                  <li><Key>↑</Key> <Key>←</Key> <Key>↓</Key> <Key>→</Key> walk too</li>
+                  <li>Click or press a key to capture the mouse, then move it to look. <Key>Esc</Key> frees it.</li>
                   <li><Key>Space</Key> jump, hold it to go higher</li>
-                  <li>Click, or <Key>E</Key>, uses what the cursor is on</li>
+                  <li>Click, or <Key>E</Key>, uses what the crosshair is on</li>
                   <li><Key>M</Key> sound, <Key>L</Key> moon log, <Key>?</Key> this list</li>
                 </ul>
               }
@@ -422,7 +391,7 @@ const Compass = (props: { marks: CompassMark[]; touch: boolean }) => (
   <div
     data-testid="moon-compass"
     class="absolute left-1/2 -translate-x-1/2 top-16 sm:top-5 h-12 pointer-events-none"
-    style={{ width: props.touch ? "min(78vw, 320px)" : "min(42vw, 460px)" }}
+    style={{ width: props.touch ? "min(calc(100vw - 180px), 320px)" : "min(42vw, 460px)" }}
   >
     <div class="absolute inset-x-0 top-3 h-px bg-starlight/30" />
     <div class="absolute left-1/2 top-1.5 w-px h-3 bg-starlight/60" />

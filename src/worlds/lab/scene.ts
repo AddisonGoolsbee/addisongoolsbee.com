@@ -1,6 +1,6 @@
-import { PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
+import { Group, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
 import { CharacterController, Grabber, World, dominantField, solveLaunch, type Body } from "../../engine/physics3d";
-import { Look, bindLook } from "../../engine/look";
+import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
 import { buildOrbit, fields } from "./orbit";
@@ -15,6 +15,7 @@ export interface LabStatus {
   grounded: boolean;
   launches: number;
   throws: number;
+  door: number;
 }
 
 export interface LabOptions {
@@ -34,6 +35,8 @@ interface Placed {
 }
 
 const SPAWN = new Vector3(0.4, 0, 5.2);
+const DOOR_HALF = 0.7;
+const DOOR_OPEN = 1.25;
 const CYCLE = 5.5;
 
 function layout(): [Prop, [number, number, number], number?][] {
@@ -63,11 +66,12 @@ export function createLab(o: LabOptions) {
   scene.add(room.group, orbit.group);
   const character = new CharacterController(world, { position: SPAWN });
   const grabber = new Grabber(world, character.body);
-  const look = new Look({ pitchRange: [-1.4, 1.4], reduced: o.reduced, pitch: -0.08 });
+  const look = new Look({ pitch: -0.08 });
+  const controls = new Controls();
   const sound = createSound();
   const placed = new Map<string, Placed>();
   const byBody = new Map<Body, Placed>();
-  const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0 };
+  const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0, door: 0 };
 
   const flat = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
   for (const [prop, at, tilt] of layout()) {
@@ -89,15 +93,12 @@ export function createLab(o: LabOptions) {
   const ray = new Raycaster();
   const ndc = new Vector2();
   const aimDir = (out: Vector3) => {
-    const center = look.input === "keys";
+    const center = look.centered;
     ndc.set(center ? 0 : look.aim.x, center ? 0 : look.aim.y);
     ray.setFromCamera(ndc, camera);
     return out.copy(ray.ray.direction);
   };
 
-  const keys = new Set<string>();
-  const stick = { x: 0, y: 0 };
-  let touchJump = false;
 
   const drop = () => {
     grabber.release();
@@ -114,13 +115,9 @@ export function createLab(o: LabOptions) {
     surface: o.canvas,
     camera,
     look,
-    reach: 7,
-    intercept: (source) => {
+    intercept: () => {
       sound.unlock();
-      if (!grabber.held) return false;
-      if (source === "key") drop();
-      else throwHeld();
-      return true;
+      return throwHeld();
     },
   });
 
@@ -148,41 +145,58 @@ export function createLab(o: LabOptions) {
       interact.register({
         id: p.prop.id,
         label: p.prop.label,
-        verb: "Pick up",
         object: p.prop.object,
         enabled: () => !p.body.held,
         act: () => pickUp(p),
       }),
     );
   }
-  targets.set("home-door", interact.register({ id: "home-door", label: "Home", verb: "Go", object: room.door, reach: 3.5, act: () => o.onHome() }));
+  const hinge = new Group();
+  hinge.position.set(room.door.position.x - DOOR_HALF, 0, room.door.position.z);
+  room.door.position.set(DOOR_HALF, room.door.position.y, 0);
+  hinge.add(room.door);
+  room.group.add(hinge);
+  hinge.updateMatrixWorld(true);
+  const hingeAxis = new Vector3(0, 1, 0);
+  const hingeAt = hinge.position.clone();
+  targets.set(
+    "home-door",
+    interact.register({
+      id: "home-door",
+      label: "Home",
+      object: room.door,
+      reach: 3.5,
+      grip: {
+        motion: { kind: "turn", axis: hingeAxis, center: hingeAt },
+        move: (angle) => {
+          const next = Math.max(0, Math.min(DOOR_OPEN, hinge.rotation.y + angle));
+          const applied = next - hinge.rotation.y;
+          hinge.rotation.y = next;
+          hinge.updateMatrixWorld(true);
+          status.door = Math.round(next * 100) / 100;
+          if (next >= DOOR_OPEN && applied > 0) o.onHome();
+          return applied;
+        },
+      },
+    }),
+  );
   const offGrab = grabber.onChange((b) => {
     status.held = b ? byBody.get(b)!.prop.id : "";
-    interact.note(b ? { key: look.input === "touch" ? "Tap" : "Click", text: `Throw it${look.input === "touch" ? "" : " · E to set it down"}` } : null);
   });
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === "KeyE" && !e.repeat && grabber.held) drop();
+  };
+  window.addEventListener("keydown", onKey);
 
   const offImpact = world.onImpact((imp) => {
     const m = Math.min(imp.a.dynamic ? imp.a.mass : 50, imp.b.dynamic ? imp.b.mass : 50);
     sound.impact(imp.speed, m);
   });
 
-  const unbind = bindLook(o.canvas, look, {
-    claim: (e) => e.clientX < window.innerWidth * 0.45 && e.clientY > window.innerHeight * 0.4,
-  });
-  const MOVE = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
-  const onKey = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || !MOVE.has(e.code)) return;
-    if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA", "BUTTON", "A"].includes(e.target.tagName) && e.code === "Space") return;
-    e.preventDefault();
-    sound.unlock();
-    if (e.type === "keydown") keys.add(e.code);
-    else keys.delete(e.code);
-  };
-  const onBlur = () => keys.clear();
-  window.addEventListener("keydown", onKey);
-  window.addEventListener("keyup", onKey);
-  window.addEventListener("blur", onBlur);
-  o.canvas.addEventListener("pointerdown", sound.unlock);
+  const touch = createTouchControls(o.root, controls);
+  const binding = bindLook(o.canvas, look, { controls, claim: touch.claim });
+  window.addEventListener("keydown", sound.unlock);
+  o.root.addEventListener("pointerdown", sound.unlock);
 
   const still = new Quaternion();
   const drops: [string, Vector3][] = [
@@ -216,16 +230,9 @@ export function createLab(o: LabOptions) {
   let pad: { id: string; charge: number } | null = null;
   let lostSelf = 0;
   const step = (dt: number) => {
-    const fwd = (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0) - stick.y;
-    const side = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + stick.x;
-    character.input = {
-      x: side,
-      z: fwd,
-      run: keys.has("ShiftLeft") || keys.has("ShiftRight") || Math.hypot(stick.x, stick.y) > 0.97,
-      jump: keys.has("Space") || touchJump,
-    };
-    look.update(dt);
+    controls.read(character.input);
     character.yaw = look.yaw;
+    character.pitch = look.pitch;
     const feet = character.feet;
     const on = orbit.pads.find((p) => character.grounded && feet.distanceTo(p.at) < 0.75);
     if (on && !character.launched) {
@@ -265,11 +272,9 @@ export function createLab(o: LabOptions) {
     }
   };
 
-  const view = new Quaternion();
   let frame = 0;
   let raf = 0;
   let last = 0;
-  let bob = 0;
   const render = (now: number) => {
     raf = 0;
     if (document.hidden) return;
@@ -277,23 +282,15 @@ export function createLab(o: LabOptions) {
     last = now;
     step(dt);
     world.sync();
-    character.eye(world.alpha, camera.position);
-    const speed = character.body.velocity.clone().projectOnPlane(character.up).length();
-    if (!o.reduced && character.grounded) bob += dt * speed * 1.9;
-    if (!o.reduced) camera.position.addScaledVector(character.up, Math.sin(bob * 2) * 0.03 * Math.min(1, speed / 4));
-    camera.quaternion.copy(character.view(look.pitch, view));
-    const fov = character.launched && !o.reduced ? 82 : 70;
-    if (Math.abs(camera.fov - fov) > 0.1) {
-      camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
-      camera.updateProjectionMatrix();
-    }
-    camera.updateMatrixWorld();
+    character.place(camera, look.pitch, world.alpha, dt, { fov: character.launched && !o.reduced ? 80 : 70, reduced: o.reduced });
     interact.update();
     for (const p of orbit.pads) p.ring.rotation.z += dt * (pad?.id === p.id ? 9 : 0.8);
     renderer.render(scene, camera);
     frame++;
     o.root.dataset.frame = String(frame);
     o.root.dataset.yaw = look.yaw.toFixed(3);
+    o.root.dataset.pitch = look.pitch.toFixed(3);
+    o.root.dataset.locked = String(look.locked);
     o.root.dataset.awake = String(world.awake);
     o.onStatus({ ...status });
     raf = requestAnimationFrame(render);
@@ -316,7 +313,6 @@ export function createLab(o: LabOptions) {
     if (document.hidden) {
       cancelAnimationFrame(raf);
       raf = 0;
-      keys.clear();
       sound.suspend();
     } else {
       sound.resume();
@@ -344,8 +340,10 @@ export function createLab(o: LabOptions) {
     },
     face(id: string) {
       const p = placed.get(id);
-      if (!p) return;
-      const d = p.body.position.clone().sub(camera.position);
+      if (p) probe.facePoint(...(p.body.position.toArray() as [number, number, number]));
+    },
+    facePoint(x: number, y: number, z: number) {
+      const d = new Vector3(x, y, z).sub(character.eye(1));
       look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
     },
     colors() {
@@ -359,6 +357,15 @@ export function createLab(o: LabOptions) {
       for (let i = 0; i < px.length; i += 4 * 97) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4));
       return seen.size;
     },
+    view() {
+      return { eye: character.eye(1).toArray(), dir: camera.getWorldDirection(new Vector3()).toArray(), aim: aimDir(new Vector3()).toArray() };
+    },
+    look(dx: number, dy: number) {
+      look.move(dx, dy);
+    },
+    press(code: string, down: boolean) {
+      controls.press(code, down);
+    },
     grab(id: string) {
       const p = placed.get(id);
       if (p) pickUp(p);
@@ -371,14 +378,6 @@ export function createLab(o: LabOptions) {
   return {
     probe,
     look,
-    setStick(x: number, y: number) {
-      stick.x = x;
-      stick.y = y;
-    },
-    setJump(on: boolean) {
-      touchJump = on;
-      sound.unlock();
-    },
     drop,
     setMuted: sound.setMuted,
     dispose() {
@@ -386,11 +385,11 @@ export function createLab(o: LabOptions) {
       raf = 0;
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("keydown", sound.unlock);
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", onBlur);
-      o.canvas.removeEventListener("pointerdown", sound.unlock);
-      unbind();
+      o.root.removeEventListener("pointerdown", sound.unlock);
+      binding.dispose();
+      touch.dispose();
       offGrab();
       offImpact();
       offFlutter();

@@ -1,100 +1,208 @@
-import { describe, expect, it } from "vitest";
-import { LOOK, Look, bindLook, edgeStrength } from "../../src/engine/look";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Controls, LOOK, Look, bindLook, createTouchControls } from "../../src/engine/look";
 
-const settle = (look: Look, seconds = 1) => {
-  for (let i = 0; i < seconds * 60; i++) look.update(1 / 60);
-};
+const pointer = (el: EventTarget, type: string, init: Record<string, unknown>) =>
+  el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: "mouse", pointerId: 1, button: 0, movementX: 0, movementY: 0, clientX: 0, clientY: 0, ...init }));
+const key = (type: "keydown" | "keyup", code: string) => window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
 
-describe("mouse look", () => {
-  it("turns from movement deltas with no button held, right turns right and down looks down", () => {
+function lockable() {
+  const el = document.createElement("canvas");
+  document.body.append(el);
+  let lockedTo: Element | null = null;
+  Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => lockedTo });
+  const requests = vi.fn((): Promise<void> => {
+    lockedTo = el;
+    document.dispatchEvent(new Event("pointerlockchange"));
+    return Promise.resolve();
+  });
+  el.requestPointerLock = requests as unknown as typeof el.requestPointerLock;
+  document.exitPointerLock = () => {
+    lockedTo = null;
+    document.dispatchEvent(new Event("pointerlockchange"));
+  };
+  return { el, requests, escape: () => document.exitPointerLock() };
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+  delete (document as { pointerLockElement?: unknown }).pointerLockElement;
+});
+
+describe("look", () => {
+  it("turns 1:1 from raw deltas with no smoothing: right turns right, down looks down", () => {
     const look = new Look();
-    look.move(100, 50, "mouse");
-    settle(look);
-    expect(look.yaw).toBeCloseTo(-100 * LOOK.mouse, 4);
-    expect(look.pitch).toBeCloseTo(-50 * LOOK.mouse, 4);
+    look.move(100, 50);
+    expect(look.yaw).toBeCloseTo(-100 * LOOK.mouse, 10);
+    expect(look.pitch).toBeCloseTo(-50 * LOOK.mouse, 10);
+    look.update(1 / 60);
+    expect(look.yaw).toBeCloseTo(-100 * LOOK.mouse, 10);
+    expect(LOOK.mouse).toBe(0.0022);
   });
 
-  it("smooths with a light springy overshoot, and reduced motion applies deltas directly", () => {
+  it("turns slower when zoomed in and follows a changed sensitivity", () => {
     const look = new Look();
-    look.move(120, 0, "mouse");
-    let beyond = 0;
-    const target = -120 * LOOK.mouse;
-    for (let i = 0; i < 60; i++) {
-      look.update(1 / 60);
-      beyond = Math.max(beyond, target - look.yaw);
-    }
-    expect(beyond).toBeGreaterThan(0);
-    expect(beyond).toBeLessThan(Math.abs(target) * 0.1);
-    const calm = new Look({ reduced: true });
-    calm.move(120, 0, "mouse");
-    calm.update(1 / 60);
-    expect(calm.yaw).toBe(target);
+    look.zoom = 4;
+    look.move(100, 0);
+    expect(look.yaw).toBeCloseTo((-100 * LOOK.mouse) / 4, 10);
+    look.zoom = 1;
+    look.sensitivity = 0.001;
+    look.move(100, 0);
+    expect(look.yaw).toBeCloseTo((-100 * LOOK.mouse) / 4 - 0.1, 10);
   });
 
-  it("keeps turning in the outer 12 percent, faster toward the edge, and stops on leave", () => {
-    expect(edgeStrength(0.5)).toBe(0);
-    expect(edgeStrength(0.13)).toBe(0);
-    expect(edgeStrength(0.06)).toBeLessThan(0);
-    expect(Math.abs(edgeStrength(0.01))).toBeGreaterThan(Math.abs(edgeStrength(0.06)));
-    expect(edgeStrength(0.97)).toBeGreaterThan(0);
+  it("clamps pitch to 89 degrees and never rolls", () => {
     const look = new Look();
-    look.pointer(0.02, 0.5);
-    settle(look, 1);
-    const turned = look.yaw;
-    expect(turned).toBeGreaterThan(1);
-    look.leave();
-    settle(look, 1);
-    expect(look.yaw - turned).toBeLessThan(0.15);
-    const calm = new Look({ reduced: true });
-    calm.pointer(0.02, 0.5);
-    settle(calm, 1);
-    expect(calm.yaw).toBe(0);
+    look.move(0, -100000);
+    expect(look.pitch).toBeCloseTo((89 * Math.PI) / 180, 10);
+    look.move(0, 200000);
+    expect(look.pitch).toBeCloseTo((-89 * Math.PI) / 180, 10);
   });
 
-  it("clamps pitch, and orbit mode uses the same input inside its yaw range", () => {
-    const look = new Look({ pitchRange: [-0.5, 0.4] });
-    look.move(0, -5000, "mouse");
-    for (let i = 0; i < 40; i++) look.move(0, -140, "mouse");
-    settle(look);
-    expect(look.pitch).toBeCloseTo(0.4, 3);
-    const orbit = new Look({ mode: "orbit", yawRange: [-1, 1] });
-    for (let i = 0; i < 20; i++) orbit.move(-140, 0, "mouse");
-    settle(orbit);
-    expect(orbit.yaw).toBeCloseTo(1, 3);
+  it("orbits only while dragging, then coasts on a little inertia and settles", () => {
+    const look = new Look({ mode: "orbit" });
+    look.grab();
+    look.move(-30, 0);
+    look.update(1 / 60);
+    const dragged = look.yaw;
+    expect(dragged).toBeCloseTo(30 * LOOK.mouse, 10);
+    look.release();
+    look.update(1 / 60);
+    expect(look.yaw).toBeGreaterThan(dragged);
+    for (let i = 0; i < 120; i++) look.update(1 / 60);
+    expect(look.coasting).toBe(false);
+    expect(look.yaw - dragged).toBeLessThan(0.5);
+  });
+});
+
+describe("controls", () => {
+  it("maps WASD and arrows to movement, Shift to sprint and Space to jump, never Ctrl", () => {
+    const c = new Controls();
+    expect(c.press("KeyW", true)).toBe(true);
+    expect(c.press("ArrowRight", true)).toBe(true);
+    expect(c.press("ShiftLeft", true)).toBe(true);
+    expect(c.press("ControlLeft", true)).toBe(false);
+    const input = c.read();
+    expect(input.z).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(input.x).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(input.run).toBe(true);
+    expect(input.jump).toBe(false);
+    c.press("Space", true);
+    expect(c.read().jump).toBe(true);
+    c.clear();
+    c.press("KeyC", true);
+    expect(c.read().crouch).toBe(true);
+    c.clear();
+    expect(c.read()).toEqual({ x: 0, z: 0, run: false, jump: false, crouch: false });
+  });
+});
+
+describe("binding", () => {
+  it("turns from plain mouse movement before any lock, with no edge zone", () => {
+    const { el } = lockable();
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    pointer(el, "pointermove", { movementX: 40, clientX: 1, clientY: 1 });
+    expect(look.yaw).toBeCloseTo(-40 * LOOK.mouse, 10);
+    expect(look.locked).toBe(false);
+    b.dispose();
   });
 
-  it("turns with arrow keys and one finger drags", () => {
+  it("locks on the first click or movement key, aims at the centre, and Esc frees it until the next input", () => {
+    const { el, requests, escape } = lockable();
     const look = new Look();
-    expect(look.key("ArrowLeft", true)).toBe(true);
-    settle(look, 0.5);
-    expect(look.yaw).toBeGreaterThan(0.9);
-    look.key("ArrowLeft", false);
-    expect(look.key("KeyW", true)).toBe(false);
-    const el = document.createElement("div");
-    document.body.append(el);
-    const touch = new Look();
-    const off = bindLook(el, touch);
-    const ev = (type: string, x: number) =>
-      el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: "touch", pointerId: 3, clientX: x, clientY: 10 }));
-    ev("pointerdown", 100);
-    ev("pointermove", 160);
-    settle(touch);
-    expect(touch.yaw).toBeCloseTo(-60 * LOOK.touch, 4);
-    off();
-    el.remove();
+    const controls = new Controls();
+    const b = bindLook(el, look, { controls });
+    key("keydown", "KeyW");
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(look.locked).toBe(true);
+    expect(look.centered).toBe(true);
+    expect(controls.read().z).toBe(1);
+    pointer(el, "pointermove", { movementX: 10 });
+    expect(look.yaw).toBeCloseTo(-10 * LOOK.mouse, 10);
+    escape();
+    expect(look.locked).toBe(false);
+    key("keyup", "KeyW");
+    pointer(el, "pointerdown", {});
+    expect(requests).toHaveBeenCalledTimes(2);
+    expect(look.locked).toBe(true);
+    b.dispose();
+    expect(look.locked).toBe(false);
   });
 
-  it("follows plain mouse movement over the element through the binding", () => {
-    const el = document.createElement("div");
-    document.body.append(el);
+  it("swallows a refused relock and asks again only on the next input", async () => {
+    const { el, requests } = lockable();
+    requests.mockImplementationOnce((): Promise<void> => Promise.reject(new DOMException("cooldown", "SecurityError")));
     const look = new Look();
-    const off = bindLook(el, look);
-    el.dispatchEvent(Object.assign(new Event("pointermove"), { pointerType: "mouse", movementX: 40, movementY: 0, clientX: 0, clientY: 0 }));
-    el.dispatchEvent(Object.assign(new Event("pointerleave"), { pointerType: "mouse" }));
-    settle(look);
-    expect(look.yaw).toBeCloseTo(-40 * LOOK.mouse, 4);
-    expect(look.input).toBe("mouse");
-    off();
-    el.remove();
+    const b = bindLook(el, look, { controls: new Controls() });
+    key("keydown", "KeyA");
+    await Promise.resolve();
+    expect(look.locked).toBe(false);
+    expect(requests).toHaveBeenCalledTimes(1);
+    key("keydown", "KeyA");
+    expect(requests).toHaveBeenCalledTimes(2);
+    expect(look.locked).toBe(true);
+    b.dispose();
+  });
+
+  it("drops held keys on blur and stays unlocked while suspended", () => {
+    const { el, requests } = lockable();
+    const look = new Look();
+    const controls = new Controls();
+    const b = bindLook(el, look, { controls });
+    key("keydown", "KeyD");
+    window.dispatchEvent(new Event("blur"));
+    expect(controls.read().x).toBe(0);
+    b.suspend(true);
+    expect(look.locked).toBe(false);
+    key("keydown", "KeyD");
+    pointer(el, "pointerdown", {});
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(controls.read().x).toBe(0);
+    b.suspend(false);
+    key("keydown", "KeyD");
+    expect(look.locked).toBe(true);
+    b.dispose();
+  });
+
+  it("ignores keys typed into a text field", () => {
+    const { el, requests } = lockable();
+    const controls = new Controls();
+    const b = bindLook(el, new Look(), { controls });
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
+    expect(requests).not.toHaveBeenCalled();
+    expect(controls.read().z).toBe(0);
+    b.dispose();
+  });
+
+  it("looks with a finger on the right half and moves with a stick on the left half", () => {
+    window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
+    const root = document.createElement("div");
+    Object.defineProperty(root, "clientWidth", { value: 400 });
+    const el = document.createElement("canvas");
+    Object.defineProperty(el, "clientWidth", { value: 400 });
+    root.append(el);
+    document.body.append(root);
+    const look = new Look();
+    const controls = new Controls();
+    const touch = createTouchControls(root, controls);
+    const b = bindLook(el, look, { controls, claim: touch.claim });
+    const t = (type: string, id: number, x: number, y: number, target: EventTarget = el) => pointer(target, type, { pointerType: "touch", pointerId: id, clientX: x, clientY: y });
+    t("pointerdown", 7, 300, 200);
+    t("pointermove", 7, 340, 200);
+    expect(look.yaw).toBeCloseTo((-40 * LOOK.touchSpan) / 400, 10);
+    t("pointerdown", 8, 80, 300);
+    t("pointermove", 8, 80, 244, window);
+    expect(controls.read().z).toBeCloseTo(1, 6);
+    expect(look.yaw).toBeCloseTo((-40 * LOOK.touchSpan) / 400, 10);
+    t("pointerup", 8, 80, 244, window);
+    expect(controls.read().z).toBe(0);
+    const jump = root.querySelector<HTMLButtonElement>("[data-testid=touch-jump]")!;
+    pointer(jump, "pointerdown", { pointerType: "touch", pointerId: 9 });
+    expect(controls.read().jump).toBe(true);
+    b.dispose();
+    touch.dispose();
+    expect(root.querySelector("[data-testid=touch-controls]")).toBeNull();
   });
 });
