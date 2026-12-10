@@ -12,7 +12,7 @@ import { CEILING_CM, placard } from "./placard";
 import { dealJugs, forecastFor, gustProfile, windForce, type Forecast, type Upcoming } from "./queue";
 import { artworkFrame, Scene, type Artwork, type Camera, type JugLook } from "./render";
 import { seeded } from "./rng";
-import { isSettled, POINTS, scorePiece, type Sample } from "./score";
+import { isSettled, scorePiece, type Sample } from "./score";
 import { localWater } from "./slosh";
 import { analyze, overhangOf, standingSet, type Features } from "./structure";
 
@@ -37,7 +37,7 @@ const mount: ArcadeMount = (root, host) => {
   canvas.className = "absolute inset-0 w-full h-full touch-none";
   canvas.dataset.testid = "jugs-canvas";
   canvas.setAttribute("aria-label", "Gallery plinth. Drop water jugs to build a sculpture.");
-  const hud = new Hud(host.touch);
+  const hud = new Hud();
   const vignette = document.createElement("div");
   vignette.className = "absolute inset-0 pointer-events-none";
   vignette.style.background = "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(5,7,15,0.4))";
@@ -87,10 +87,8 @@ const mount: ArcadeMount = (root, host) => {
   let firstDrop = true;
   let stepCount = 0;
   let intro = 2.6;
-  let tipped = false;
   let pierced = false;
   let snapped = false;
-  let taughtOverhang = false;
   let viewing = false;
   let masterpiece = readMasterpiece(localStorage);
   let artwork = masterpiece && artworkOf(masterpiece);
@@ -149,7 +147,6 @@ const mount: ArcadeMount = (root, host) => {
     placed = draft ? draft.placed : 0;
     if (placed > 0) {
       firstDrop = false;
-      hud.showHint(false);
     }
     for (const k of draft?.jugs ?? []) {
       const jug = world.add(k.kind, k.gilded, { x: k.x, y: k.y }, k.angle, { x: 0, y: 0 }, 0);
@@ -234,7 +231,6 @@ const mount: ArcadeMount = (root, host) => {
     hud.setQueue(queue, false);
     if (firstDrop) {
       firstDrop = false;
-      hud.showHint(false);
     }
   };
 
@@ -312,10 +308,6 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   world.onImpact = ({ jug, other, speed, at }) => {
-    if (other === "floor" && !tipped && phase === "aim") {
-      tipped = true;
-      announce("Tip: turn a jug on its side to stack it", 3.4);
-    }
     if (speed < 1.5) return;
     sound.thunk(speed, jug.fill, typeof other !== "number");
     jug.slosh.rate += (Math.random() - 0.5) * speed * 0.6;
@@ -440,10 +432,6 @@ const mount: ArcadeMount = (root, host) => {
       const overhang = features.overhangs.reduce((a, o) => a + o.cm, 0);
       hud.setOverhang(overhang);
       wrap.dataset.overhang = String(overhang);
-      if (!taughtOverhang && overhang > 0 && phase === "aim") {
-        taughtOverhang = true;
-        announce(`Overhang pays ${POINTS.perCantileverCm} a cm past the edge`, 3.4);
-      }
       if (!pierced && features.heightCm >= CEILING_CM) {
         pierced = true;
         announce("Through the ceiling!", 2.4);
@@ -628,7 +616,6 @@ const mount: ArcadeMount = (root, host) => {
 
   const draft = readDraft(sessionStorage);
   newPiece(draft);
-  hud.say(draft ? "Welcome back. Your piece waited for you." : "Build it tall. It has to survive the wind.");
   resize();
   start();
 
