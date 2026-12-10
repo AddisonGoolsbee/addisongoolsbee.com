@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from "three";
+import { Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { Body } from "./body";
 import { capsule } from "./shapes";
 import type { RayHit, World } from "./world";
@@ -13,12 +13,14 @@ export interface ControllerOptions {
   eye?: number;
   mass?: number;
   speed?: number;
-  run?: number;
+  sprint?: number;
   jump?: number;
   slope?: number;
   accel?: number;
+  stop?: number;
   air?: number;
   turn?: number;
+  crouch?: number;
 }
 
 export interface MoveInput {
@@ -26,6 +28,7 @@ export interface MoveInput {
   z: number;
   run: boolean;
   jump: boolean;
+  crouch?: boolean;
 }
 
 export const CHARACTER = {
@@ -35,18 +38,31 @@ export const CHARACTER = {
   eye: 1.62,
   mass: 60,
   speed: 4.2,
-  run: 7,
+  sprint: 1.6,
   jump: 5.2,
   slope: (50 * Math.PI) / 180,
-  accel: 45,
-  air: 7,
+  accel: 0.08,
+  stop: 0.06,
+  air: 0.3,
   turn: 7,
   snap: 0.3,
   stiffness: 18,
   damping: 0.8,
-  coyote: 0.12,
-  buffer: 0.14,
+  coyote: 0.1,
+  buffer: 0.12,
+  bob: 0.03,
+  fov: 6,
+  crouch: 1.1,
+  crouchSpeed: 0.5,
+  flyAccel: 0.25,
+  eyeRate: 12,
 };
+
+export interface CameraOptions {
+  fov: number;
+  reduced?: boolean;
+  zoom?: number;
+}
 
 const Y = new Vector3(0, 1, 0);
 const NEG_Z = new Vector3(0, 0, -1);
@@ -81,9 +97,13 @@ export class CharacterController {
   readonly up: Vector3;
   readonly forward: Vector3;
   readonly o: Required<Omit<ControllerOptions, "position" | "up" | "forward">>;
-  readonly ride: number;
+  ride: number;
   input: MoveInput = { x: 0, z: 0, run: false, jump: false };
   yaw = 0;
+  pitch = 0;
+  crouched = false;
+  mode: "walk" | "fly" = "walk";
+  private eyeHeight: number;
   grounded = false;
   ground: RayHit | null = null;
   jumps = 0;
@@ -94,6 +114,8 @@ export class CharacterController {
   private jumpTimer = 0;
   private flying = 0;
   private wasJump = false;
+  private bobPhase = 0;
+  private headView = new Quaternion();
   private cut = false;
   private ignore = new Set<Body>();
   private off: () => void;
@@ -109,15 +131,18 @@ export class CharacterController {
       eye: o.eye ?? CHARACTER.eye,
       mass: o.mass ?? CHARACTER.mass,
       speed: o.speed ?? CHARACTER.speed,
-      run: o.run ?? CHARACTER.run,
+      sprint: o.sprint ?? CHARACTER.sprint,
       jump: o.jump ?? CHARACTER.jump,
       slope: o.slope ?? CHARACTER.slope,
       accel: o.accel ?? CHARACTER.accel,
+      stop: o.stop ?? CHARACTER.stop,
       air: o.air ?? CHARACTER.air,
       turn: o.turn ?? CHARACTER.turn,
+      crouch: o.crouch ?? CHARACTER.crouch,
     };
     const length = this.o.height - this.o.step;
     this.ride = this.o.step + length / 2;
+    this.eyeHeight = this.o.eye;
     this.up = (o.up ?? Y).clone().normalize();
     this.forward = (o.forward ?? NEG_Z).clone().projectOnPlane(this.up).normalize();
     this.body = world.add({
@@ -152,13 +177,62 @@ export class CharacterController {
 
   eye(alpha: number, out = new Vector3()) {
     out.lerpVectors(this.body.previous.position, this.body.position, alpha);
-    return out.addScaledVector(this.up, this.o.eye - this.ride);
+    return out.addScaledVector(this.up, this.eyeHeight - this.ride);
   }
 
   view(pitch: number, out = new Quaternion()) {
     frameQuaternion(this.up, this.forward, out);
     out.multiply(turnQ.setFromAxisAngle(Y, this.yaw));
     return out.multiply(turnQ.setFromAxisAngle(tmp.set(1, 0, 0), pitch));
+  }
+
+  get height() {
+    return this.crouched ? this.o.crouch : this.o.height;
+  }
+
+  fly(on: boolean) {
+    this.mode = on ? "fly" : "walk";
+    this.body.gravityScale = on ? 0 : 1;
+    this.grounded = false;
+    this.ground = null;
+    this.body.wake();
+  }
+
+  private setCrouch(on: boolean) {
+    if (on === this.crouched) return;
+    if (!on) {
+      const room = this.o.height - this.o.crouch + 0.05;
+      const top = this.body.position.clone().addScaledVector(this.up, this.ride - this.o.step / 2);
+      const filter = (b: Body) => b !== this.body && !b.held && !this.ignore.has(b);
+      if (this.world.raycast(top, this.up, room, filter)) return;
+    }
+    const before = this.ride;
+    this.crouched = on;
+    const length = this.height - this.o.step;
+    this.ride = this.o.step + length / 2;
+    this.body.reshape(capsule(this.o.radius, length));
+    const shift = this.ride - before;
+    this.body.position.addScaledVector(this.up, shift);
+    this.body.previous.position.addScaledVector(this.up, shift);
+  }
+
+  get sprinting() {
+    return this.grounded && this.input.run && this.body.velocity.clone().projectOnPlane(this.up).length() > this.o.speed * 1.1;
+  }
+
+  place(camera: PerspectiveCamera, pitch: number, alpha: number, dt: number, o: CameraOptions) {
+    this.eye(alpha, camera.position);
+    const speed = this.body.velocity.clone().projectOnPlane(this.up).length();
+    if (!o.reduced && this.grounded && speed > 0.3) this.bobPhase += dt * speed * 2.4;
+    else this.bobPhase = 0;
+    if (!o.reduced) camera.position.addScaledVector(this.up, Math.sin(this.bobPhase * 2) * CHARACTER.bob * Math.min(1, speed / this.o.speed));
+    camera.quaternion.copy(this.view(pitch, this.headView));
+    const fov = (o.fov + (!o.reduced && this.sprinting ? CHARACTER.fov : 0)) / (o.zoom ?? 1);
+    if (Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov += (fov - camera.fov) * Math.min(1, dt * 10);
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
   }
 
   launch(velocity: Vector3, time: number) {
@@ -232,9 +306,29 @@ export class CharacterController {
     return strength;
   }
 
+  private flyStep(h: number) {
+    this.forward.projectOnPlane(this.up).normalize();
+    frameQuaternion(this.up, this.forward, this.body.quaternion);
+    const look = this.heading(tmp2);
+    const right = new Vector3().crossVectors(look, this.up);
+    look.multiplyScalar(Math.cos(this.pitch)).addScaledVector(this.up, Math.sin(this.pitch));
+    const rise = (this.input.jump ? 1 : 0) - (this.input.crouch ? 1 : 0);
+    const wish = new Vector3().addScaledVector(look, this.input.z).addScaledVector(right, this.input.x).addScaledVector(this.up, rise);
+    if (wish.lengthSq() > 1) wish.normalize();
+    const top = this.o.speed * (this.input.run ? this.o.sprint : 1);
+    const delta = wish.multiplyScalar(top).sub(this.body.velocity);
+    const limit = (top / CHARACTER.flyAccel) * h;
+    if (delta.length() > limit) delta.setLength(limit);
+    this.body.velocity.add(delta);
+  }
+
   private step(h: number) {
     const b = this.body;
     const v = b.velocity;
+    this.setCrouch(!!this.input.crouch && this.mode === "walk");
+    const eyeTarget = this.crouched ? this.o.eye - (this.o.height - this.o.crouch) : this.o.eye;
+    this.eyeHeight += (eyeTarget - this.eyeHeight) * Math.min(1, CHARACTER.eyeRate * h);
+    if (this.mode === "fly") return this.flyStep(h);
     this.orient(h);
     this.jumpTimer -= h;
     this.flying -= h;
@@ -275,7 +369,8 @@ export class CharacterController {
       const right = new Vector3().crossVectors(fwd, this.up);
       wish.addScaledVector(fwd, this.input.z).addScaledVector(right, this.input.x);
       if (wish.lengthSq() > 1) wish.normalize();
-      wish.multiplyScalar(this.input.run ? this.o.run : this.o.speed);
+      const pushing = wish.lengthSq() > 1e-6;
+      wish.multiplyScalar(this.crouched ? this.o.speed * CHARACTER.crouchSpeed : this.input.run ? this.o.speed * this.o.sprint : this.o.speed);
       for (const m of this.world.contacts(b)) {
         const n = m.b === b ? m.normal.clone() : m.normal.clone().negate();
         const rise = n.dot(this.up);
@@ -297,7 +392,9 @@ export class CharacterController {
       else current.projectOnPlane(this.ground.normal);
       const delta = wish.sub(current);
       if (!this.ground) delta.projectOnPlane(this.up);
-      const limit = (this.ground ? this.o.accel : this.o.air) * h;
+      const top = this.o.speed * (this.crouched ? CHARACTER.crouchSpeed : this.input.run ? this.o.sprint : 1);
+      const rate = top / (pushing ? this.o.accel : this.o.stop);
+      const limit = rate * (this.ground ? 1 : this.o.air) * h;
       if (delta.length() > limit) delta.setLength(limit);
       v.add(delta);
     }
