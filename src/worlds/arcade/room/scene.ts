@@ -1,72 +1,55 @@
 import * as THREE from "three";
+import { CharacterController, TriMesh, World, box, sphere, uniform, type Body } from "../../../engine/physics3d";
+import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
+import { createInteract } from "../../../engine/interact";
+import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../../engine/style";
 import type { ArcadeShowcase } from "../types";
 import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
-import { buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
+import { FLOOR_R, RESET_OUT, RESET_TRAVEL, buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
 import { createRoomSound } from "./sfx";
-import { settled, stepSpring, type Spring } from "./spring";
-import { EDGE_PITCH_SPEED, EDGE_YAW_SPEED, LOOK_GAIN, clampPitch, clampYaw, edgePush } from "./look";
-import { RADIUS, flickStation, nearestStation, rubberBand, stationAngle, type Station } from "./stations";
+import { stepSpring, type Spring } from "./spring";
+import { RADIUS, stationAngle, type Station } from "./stations";
 import { dotTexture, glowTexture } from "./textures";
 
 export interface RoomOptions {
+  root: HTMLElement;
   canvas: HTMLCanvasElement;
   stations: Station[];
-  focus: number;
-  inside: boolean;
+  facing: number;
+  inside: number;
   calm: boolean;
-  intro: boolean;
   scores: Record<string, number | null>;
+  dates: Record<string, string | null>;
   showcases: Record<string, ArcadeShowcase | undefined>;
-  onFocus(i: number): void;
   onActivate(i: number): void;
-  onHover(i: number, x: number, y: number): void;
+  onReset(): void;
 }
 
 export type Room = ReturnType<typeof createRoom>;
 
-const EYE = 1.6;
+const FOV = 70;
 const ENTER_SECONDS = 1.15;
-const TOKEN_SECONDS = 0.7;
-const TOKEN_FALL = 20;
-const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
-const INTRO_SECONDS = 3.6;
+const LEAVE_SECONDS = 0.6;
+const SPAWN = new THREE.Vector3(0, 0, 0.8);
+const FALL = -8;
+const TOKEN_LIFE = 4;
+const UP = new THREE.Vector3(0, 1, 0);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-
-function progressAt(eased: number) {
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < 24; i++) {
-    const mid = (lo + hi) / 2;
-    if (easeInOut(mid) < eased) lo = mid;
-    else hi = mid;
-  }
-  return lo;
-}
-
-function bezier(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, t: number, out: THREE.Vector3) {
-  const u = 1 - t;
-  return out
-    .copy(a)
-    .multiplyScalar(u * u * u)
-    .addScaledVector(b, 3 * u * u * t)
-    .addScaledVector(c, 3 * u * t * t)
-    .addScaledVector(d, t * t * t);
-}
+const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
 
 export function createRoom(o: RoomOptions) {
   const n = o.stations.length;
-  const renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, alpha: true });
-  renderer.setClearColor(0x000000, 0);
+  const renderer = createRenderer(o.canvas);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.03, 300);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 300);
   const kit = { glow: glowTexture(), dot: dotTexture() };
   const sound = createRoomSound();
+  moonlight(scene, { sun: 2.1, sky: 1.6 });
 
-  scene.add(new THREE.HemisphereLight(0xc0caff, 0x2a1f4a, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff3dc, 2.1);
-  sun.position.set(-3, 7, 6);
-  scene.add(sun);
+  const physics = new World({ gravity: [uniform(new THREE.Vector3(0, -9.81, 0))] });
+  const floor = new THREE.CircleGeometry(FLOOR_R, 48).rotateX(-Math.PI / 2);
+  physics.addMesh(TriMesh.fromGeometry(floor, undefined, { friction: 0.8 }));
+  floor.dispose();
 
   const world = new THREE.Group();
   const pools = new THREE.Group();
@@ -74,12 +57,15 @@ export function createRoom(o: RoomOptions) {
   let door: ReturnType<typeof buildDoor> | null = null;
   let board: ReturnType<typeof buildBoard> | null = null;
 
+  const solid = (node: THREE.Object3D, size: [number, number, number], at: [number, number, number]) =>
+    physics.add({ shape: box(...size), kind: "static", position: node.localToWorld(new THREE.Vector3(...at)), quaternion: node.quaternion.clone(), friction: 0.6 });
+
   const nodes = o.stations.map((station, i) => {
     const angle = stationAngle(i, n);
     const node = new THREE.Group();
     node.position.set(Math.sin(angle) * RADIUS, 0, -Math.cos(angle) * RADIUS);
     node.rotation.y = -angle;
-    node.userData.station = i;
+    node.updateMatrixWorld(true);
     let pool: THREE.Mesh;
     if (station.kind === "game") {
       const cab = buildCabinet(station.game.meta, kit);
@@ -87,15 +73,20 @@ export function createRoom(o: RoomOptions) {
       cabinets.set(i, cab);
       node.add(cab.group);
       pool = cab.pool;
+      solid(node, [0.86, 2.27, 0.97], [0, 1.135, 0.045]);
     } else if (station.kind === "door") {
       door = buildDoor(kit);
       door.moon.name = "door-moon";
       node.add(door.group);
       pool = door.pool;
+      for (const x of [-0.62, 0.62]) solid(node, [0.16, 2.3, 0.22], [x, 1.15, 0]);
+      solid(node, [1.42, 0.18, 0.26], [0, 2.38, 0]);
     } else {
       board = buildBoard(kit);
       node.add(board.group);
       pool = board.pool;
+      for (const x of [-0.7, 0.7]) solid(node, [0.08, 1, 0.08], [x, 0.5, 0]);
+      solid(node, [1.8, 1.36, 0.1], [0, 1.62, 0]);
     }
     const spot = new THREE.Group();
     spot.position.copy(node.position);
@@ -123,70 +114,115 @@ export function createRoom(o: RoomOptions) {
     new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
   );
   coin.visible = false;
-  const token = new THREE.Mesh(
-    new THREE.TorusGeometry(0.045, 0.015, 8, 20),
-    new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
-  );
-  token.visible = false;
-  const tokenFrom = new THREE.Vector3();
-  const tokenVelocity = new THREE.Vector3();
-  let tokenAt = -1;
-  scene.add(buildIsland(), world, reflection, pools, sky.group, dust, coin, token);
+  scene.add(buildIsland(), world, reflection, pools, sky.group, dust, coin);
 
   const scores = { ...o.scores };
+  const dates = { ...o.dates };
   const paintScores = () =>
     board?.setScores(
       o.stations.flatMap((s) =>
-        s.kind === "game" ? [{ title: s.game.meta.title, accent: s.game.meta.accent, unit: s.game.meta.unit, best: scores[s.game.meta.id] }] : [],
+        s.kind === "game"
+          ? [{ title: s.game.meta.title, accent: s.game.meta.accent, unit: s.game.meta.unit, best: scores[s.game.meta.id], date: dates[s.game.meta.id] }]
+          : [],
       ),
     );
   paintScores();
 
-  const yaw: Spring = { x: stationAngle(o.focus, n), v: 0 };
-  let target = o.focus;
-  const dolly: Spring = { x: o.inside ? 1 : 0, v: 0 };
-  let dollyStation = o.focus;
-  let dollyMode: "rest" | "in" | "held" | "out" = o.inside ? "held" : "rest";
-  let enterProgress = o.inside ? 1 : 0;
+  const pos = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const fromPos = new THREE.Vector3();
+  const fromQuat = new THREE.Quaternion();
+  const goalPos = new THREE.Vector3();
+  const goalQuat = new THREE.Quaternion();
+  const goalLook = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+
+  const look = new Look();
+  const controls = new Controls();
+  const character = new CharacterController(physics, { position: SPAWN });
+  const face = (i: number) => {
+    const d = nodes[i].localToWorld(tmp.set(0, 1.35, 0)).sub(character.eye(1));
+    look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
+  };
+  const standBefore = (i: number, distance: number) => {
+    const node = nodes[i];
+    character.teleport(node.localToWorld(new THREE.Vector3(0, 0, distance)), UP);
+    face(i);
+  };
+  face(Math.max(0, o.facing));
+
+  const touch = createTouchControls(o.root, controls);
+  const binding = bindLook(o.canvas, look, { controls, claim: touch.claim });
+
+  const interact = createInteract({ root: o.root, surface: o.canvas, camera, look });
+  const offs: (() => void)[] = [];
+  o.stations.forEach((station, i) => {
+    const node = nodes[i];
+    if (station.kind === "game") {
+      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i) }));
+    } else if (station.kind === "board") {
+      offs.push(interact.register({ id: "board", object: board!.group, label: "High scores", act: () => o.onActivate(i) }));
+      const reset = board!.reset;
+      let travel = 0;
+      let fired = false;
+      const axis = new THREE.Vector3(0, 0, -1).applyQuaternion(node.quaternion);
+      const press = (next: number) => {
+        travel = next;
+        reset.position.z = RESET_OUT - travel;
+      };
+      offs.push(
+        interact.register({
+          id: "reset",
+          object: reset,
+          label: "Reset",
+          reach: 1.6,
+          grip: {
+            motion: { kind: "slide", axis },
+            move: (amount) => {
+              const before = travel;
+              press(Math.max(0, Math.min(RESET_TRAVEL, travel + amount)));
+              if (!fired && travel >= RESET_TRAVEL * 0.9) {
+                fired = true;
+                sound.tick();
+                o.onReset();
+              }
+              return travel - before;
+            },
+            end: () => {
+              press(0);
+              fired = false;
+            },
+          },
+        }),
+      );
+    } else {
+      offs.push(interact.register({ id: "door", object: door!.group, label: "Home" }));
+    }
+  });
+
+  type Dolly = { mode: "rest" } | { mode: "in" | "out"; station: number; t: number } | { mode: "held"; station: number };
+  let dolly: Dolly = o.inside >= 0 ? { mode: "held", station: o.inside } : { mode: "rest" };
   let resolveEnter: (() => void) | null = null;
-  let intro = o.calm || o.inside || !o.intro ? 1 : 0;
-  let introSpeed = 1;
+  if (o.inside >= 0) standBefore(o.inside, 1.4);
+
   let time = 0;
   let paused = false;
   let raf = 0;
   let last = 0;
   let frames = 0;
-  const focusLevel = o.stations.map((_, i) => (i === target ? 1 : 0));
+  let hovered = -1;
   const bounce: Spring[] = o.stations.map(() => ({ x: 0, v: 0 }));
+  const focusLevel = o.stations.map(() => 0);
   const coinFrom = new THREE.Vector3();
   const coinTo = new THREE.Vector3();
-  let hovered = -1;
-  const aim = { yaw: yaw.x, pitch: 0 };
-  const pitch: Spring = { x: 0, v: 0 };
-  const cursor = { inside: false, x: 0, y: 0 };
-  let hoverDue = false;
-
-  const pos = new THREE.Vector3();
-  const look = new THREE.Vector3();
-  const basePos = new THREE.Vector3();
-  const baseLook = new THREE.Vector3();
-  const goalPos = new THREE.Vector3();
-  const goalLook = new THREE.Vector3();
-  const tmp = new THREE.Vector3();
-  const INTRO = [new THREE.Vector3(0, 7.5, 17), new THREE.Vector3(0, 4.4, 10), new THREE.Vector3(0, 2.1, 3.6)];
-  const INTRO_LOOK = new THREE.Vector3(0, 0.6, -2.5);
+  const doorIndex = o.stations.findIndex((s) => s.kind === "door");
+  let doorSide = 1;
+  let token: { body: Body; mesh: THREE.Mesh; age: number } | null = null;
 
   const hfov = () => 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
 
-  function basePose(a: number) {
-    const dx = Math.sin(a);
-    const dz = -Math.cos(a);
-    const bob = o.calm ? 0 : Math.sin(time * 0.8) * 0.012;
-    basePos.set(-dx * 0.5, EYE + bob, -dz * 0.5);
-    baseLook.set(dx * RADIUS, 1.32 + Math.tan(pitch.x) * RADIUS, dz * RADIUS);
-  }
-
-  function goalPose(i: number) {
+  function screenPose(i: number) {
     const node = nodes[i];
     const station = o.stations[i];
     if (station.kind === "game") {
@@ -199,89 +235,79 @@ export function createRoom(o: RoomOptions) {
     } else {
       node.localToWorld(goalLook.set(0, 1.25, 0));
       tmp.set(0, 0, 1).applyQuaternion(node.quaternion);
-      goalPos.copy(goalLook).addScaledVector(tmp, -0.4);
-      goalLook.addScaledVector(tmp, -3);
+      goalPos.copy(goalLook).addScaledVector(tmp, 0.6);
     }
+    goalQuat.setFromRotationMatrix(matrix.lookAt(goalPos, goalLook, UP));
   }
 
-  function turn(dYaw: number, dPitch: number) {
-    aim.yaw = clampYaw(aim.yaw + dYaw, n);
-    aim.pitch = clampPitch(aim.pitch + dPitch);
-    introSpeed = 4;
-    const near = nearestStation(aim.yaw, n);
-    if (near !== target) setTarget(near);
-  }
-
-  function select(i: number) {
-    const next = Math.min(n - 1, Math.max(0, i));
-    aim.yaw = stationAngle(next, n);
-    setTarget(next);
-  }
-
-  function setTarget(i: number) {
-    const next = Math.min(n - 1, Math.max(0, i));
-    if (next === target) return;
-    target = next;
-    bounce[next].v += 2.4;
-    sound.tick();
-    o.onFocus(next);
+  function walk(dt: number) {
+    controls.read(character.input);
+    character.yaw = look.yaw;
+    character.pitch = look.pitch;
+    physics.step(dt);
+    const feet = character.feet;
+    if (feet.y < FALL) {
+      character.teleport(SPAWN, UP);
+      face(Math.max(0, o.facing));
+    }
+    if (doorIndex >= 0) {
+      const local = nodes[doorIndex].worldToLocal(tmp.copy(feet));
+      const side = local.z > 0 ? 1 : -1;
+      if (side < 0 && doorSide > 0 && Math.abs(local.x) < 0.5 && Math.abs(local.z) < 0.6) o.onActivate(doorIndex);
+      doorSide = side;
+    }
+    if (token) {
+      token.age += dt;
+      if (token.age > TOKEN_LIFE || token.body.position.y < FALL) {
+        physics.remove(token.body);
+        scene.remove(token.mesh);
+        disposeTree(token.mesh);
+        token = null;
+      }
+    }
   }
 
   function update(dt: number) {
     time += dt;
-    if (intro < 1) intro = Math.min(1, intro + (dt / INTRO_SECONDS) * introSpeed);
-    if (cursor.inside && !o.calm && dollyMode === "rest" && dt > 0) {
-      const push = edgePush(cursor.x, window.innerWidth);
-      const lift = edgePush(cursor.y, window.innerHeight);
-      if (push) turn(push * Math.abs(push) * EDGE_YAW_SPEED * dt, 0);
-      if (lift) turn(0, -lift * Math.abs(lift) * EDGE_PITCH_SPEED * dt);
-      if (push || lift || Math.abs(yaw.v) > 0.02) hoverDue = true;
-    }
-    if (o.calm) {
-      yaw.x = aim.yaw;
-      pitch.x = aim.pitch;
+    if (dolly.mode === "rest") {
+      walk(dt);
+      physics.sync();
+      character.place(camera, look.pitch, physics.alpha, dt, { fov: FOV, reduced: o.calm });
     } else {
-      if (!drag) stepSpring(yaw, aim.yaw, 90, 16, dt);
-      stepSpring(pitch, aim.pitch, 90, 16, dt);
-    }
-
-    if (dollyMode === "in") {
-      enterProgress = Math.min(1, enterProgress + dt / ENTER_SECONDS);
-      dolly.x = easeInOut(enterProgress);
-      if (enterProgress >= 1) {
-        dollyMode = "held";
-        resolveEnter?.();
-        resolveEnter = null;
+      physics.sync();
+      if (dolly.mode === "in" || dolly.mode === "out") {
+        dolly.t = Math.min(1, dolly.t + dt / (dolly.mode === "in" ? ENTER_SECONDS : LEAVE_SECONDS));
+        screenPose(dolly.station);
+        const k = easeInOut(dolly.mode === "in" ? dolly.t : 1 - dolly.t);
+        pos.lerpVectors(fromPos, goalPos, k);
+        quat.slerpQuaternions(fromQuat, goalQuat, k);
+        camera.position.copy(pos);
+        camera.quaternion.copy(quat);
+        if (dolly.t >= 1) {
+          if (dolly.mode === "in") {
+            dolly = { mode: "held", station: dolly.station };
+            resolveEnter?.();
+            resolveEnter = null;
+          } else {
+            dolly = { mode: "rest" };
+            binding.suspend(false);
+          }
+        }
+      } else {
+        screenPose(dolly.station);
+        camera.position.copy(goalPos);
+        camera.quaternion.copy(goalQuat);
       }
-    } else if (dollyMode === "out") {
-      stepSpring(dolly, 0, 34, 6.5, dt);
-      if (settled(dolly, 0)) {
-        dolly.x = dolly.v = 0;
-        dollyMode = "rest";
-      }
     }
-
-    basePose(yaw.x);
-    if (intro < 1) {
-      const e = easeInOut(intro);
-      bezier(INTRO[0], INTRO[1], INTRO[2], basePos, e, pos);
-      look.lerpVectors(INTRO_LOOK, baseLook, e);
-    } else {
-      pos.copy(basePos);
-      look.copy(baseLook);
+    camera.updateMatrixWorld();
+    interact.update();
+    const hit = dolly.mode === "rest" ? nodes.findIndex((_, i) => stationKey(o.stations[i]) === interact.hovered?.id || (o.stations[i].kind === "board" && interact.hovered?.id === "reset")) : -1;
+    if (hit !== hovered) {
+      if (hit >= 0 && !o.calm) bounce[hit].v += 1.6;
+      if (hit >= 0) sound.tick();
+      hovered = hit;
     }
-    if (dolly.x !== 0) {
-      goalPose(dollyStation);
-      pos.lerp(goalPos, dolly.x);
-      look.lerp(goalLook, dolly.x);
-    }
-    camera.position.copy(pos);
-    camera.lookAt(look);
-    if (hoverDue) {
-      hoverDue = false;
-      camera.updateMatrixWorld();
-      hover();
-    }
+    o.canvas.dataset.hover = interact.hovered?.id ?? "";
 
     if (!o.calm) {
       nodes.forEach((node, i) => {
@@ -292,30 +318,25 @@ export function createRoom(o: RoomOptions) {
       dust.rotation.y = time * 0.02;
       dust.position.y = Math.sin(time * 0.3) * 0.1;
     }
-    coin.visible = dollyMode === "in" && enterProgress < 0.32 && o.stations[dollyStation].kind === "game";
-    if (coin.visible) {
-      const u = enterProgress / 0.32;
+    const entering = dolly.mode === "in" ? dolly : null;
+    coin.visible = !!entering && entering.t < 0.32 && o.stations[entering.station].kind === "game";
+    if (entering && coin.visible) {
+      const u = entering.t / 0.32;
       coin.position.lerpVectors(coinFrom, coinTo, u);
       coin.position.y += Math.sin(u * Math.PI) * 0.35;
-      coin.rotation.set(Math.PI / 2, -yaw.x, u * 14);
+      coin.rotation.set(Math.PI / 2, look.yaw, u * 14);
     }
-
-    if (tokenAt >= 0) {
-      const u = time - tokenAt;
-      token.visible = u < TOKEN_SECONDS;
-      if (!token.visible) tokenAt = -1;
-      token.position.copy(tokenFrom).addScaledVector(tokenVelocity, u);
-      token.position.y -= 0.5 * TOKEN_FALL * u * u;
-      token.rotation.set(u * 9, u * 14, 0);
-    }
+    if (token) token.mesh.rotation.y += dt * 6;
 
     const fps = o.calm ? 2 : 24;
+    const near = dolly.mode === "rest" ? -1 : dolly.station;
     for (const [i, cab] of cabinets) {
-      focusLevel[i] += ((i === target ? 1 : 0) - focusLevel[i]) * (1 - Math.exp(-dt * 6));
-      const mode = dollyMode === "in" && i === dollyStation ? "enter" : i === target ? "focus" : "idle";
+      focusLevel[i] += ((i === hovered ? 1 : 0) - focusLevel[i]) * (1 - Math.exp(-dt * 6));
+      const mode = entering && i === entering.station ? "enter" : i === hovered ? "focus" : "idle";
       const station = o.stations[i];
       const best = station.kind === "game" ? scores[station.game.meta.id] : null;
-      cab.update(time, mode, best, enterProgress, focusLevel[i], i === target ? fps : fps / 2, i === dollyStation ? clamp01(dolly.x) : 0);
+      const progress = entering && i === entering.station ? entering.t : dolly.mode === "held" && i === dolly.station ? 1 : 0;
+      cab.update(time, mode, best, progress, focusLevel[i], i === hovered ? fps : fps / 2, i === near ? 1 : 0);
     }
     door?.update(time, o.calm ? 2 : 20);
     if (door) {
@@ -325,9 +346,7 @@ export function createRoom(o: RoomOptions) {
       reflectedMoon!.position.copy(door.moon.position);
     }
     sky.update(time);
-    const lit = INTRO_SECONDS * intro;
-    sign.material.opacity =
-      intro < 1 && lit < 1.7 ? (lit < 0.5 ? 0 : Math.sin(lit * 47) > 0.2 ? 1 : 0.15) : o.calm ? 1 : 0.92 + 0.08 * Math.sin(time * 9);
+    sign.material.opacity = o.calm ? 1 : time < 1.7 ? (time < 0.5 ? 0 : Math.sin(time * 47) > 0.2 ? 1 : 0.15) : 0.92 + 0.08 * Math.sin(time * 9);
   }
 
   const frame = (now: number) => {
@@ -348,150 +367,63 @@ export function createRoom(o: RoomOptions) {
   };
 
   const resize = () => {
-    const box = o.canvas.parentElement!;
-    const w = Math.max(1, box.clientWidth);
-    const h = Math.max(1, box.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.fov = camera.aspect >= 1 ? 50 : Math.min(74, 50 + (1 - camera.aspect) * 44);
-    camera.setViewOffset(w, h, 0, camera.aspect >= 1 ? 0 : h * 0.1, w, h);
-    camera.updateProjectionMatrix();
+    fit(renderer, camera, o.canvas.parentElement!, FOV);
     update(0);
     renderer.render(scene, camera);
   };
 
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  const stationAt = (x: number, y: number) => {
-    const box = o.canvas.getBoundingClientRect();
-    pointer.set(((x - box.left) / box.width) * 2 - 1, -((y - box.top) / box.height) * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
-    let hit: THREE.Object3D | null = raycaster.intersectObjects(nodes, true).find((h) => (h.object as THREE.Mesh).isMesh)?.object ?? null;
-    while (hit && hit.userData.station === undefined) hit = hit.parent;
-    return hit ? (hit.userData.station as number) : -1;
-  };
-
-  let drag: { id: number; x: number; yaw: number; lastX: number; lastT: number; vel: number; moved: boolean } | null = null;
-  let press: { id: number; x: number; y: number } | null = null;
-
-  function hover() {
-    const hit = dollyMode === "rest" ? stationAt(cursor.x, cursor.y) : -1;
-    if (hit !== hovered && hit >= 0 && !o.calm) bounce[hit].v += 0.9;
-    hovered = hit;
-    o.canvas.style.cursor = hit >= 0 ? "pointer" : "default";
-    o.canvas.dataset.hover = hit >= 0 ? stationKey(o.stations[hit]) : "";
-    o.canvas.dataset.hoverAt = `${Math.round(cursor.x)},${Math.round(cursor.y)}`;
-    o.onHover(hit, cursor.x, cursor.y);
-  }
-
-  const onDown = (e: PointerEvent) => {
-    if (e.button > 0 || dollyMode === "in" || dollyMode === "held") return;
-    sound.unlock();
-    introSpeed = 4;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    if (e.pointerType === "mouse") return;
-    o.canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, yaw: yaw.x, lastX: e.clientX, lastT: e.timeStamp, vel: 0, moved: false };
-  };
-
-  const onMove = (e: PointerEvent) => {
-    if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press = null;
-    if (e.pointerType === "mouse") {
-      const entering = !cursor.inside;
-      cursor.inside = true;
-      cursor.x = e.clientX;
-      cursor.y = e.clientY;
-      if (dollyMode === "rest" && !entering) {
-        const perPx = (hfov() / o.canvas.clientWidth) * LOOK_GAIN;
-        turn(e.movementX * perPx, -e.movementY * perPx * 0.5);
-      }
-      hover();
-      return;
-    }
-    if (!drag || drag.id !== e.pointerId) return;
-    const perPx = hfov() / o.canvas.clientWidth;
-    if (Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
-    const dt = Math.max(1, e.timeStamp - drag.lastT) / 1000;
-    drag.vel = drag.vel * 0.6 + ((-(e.clientX - drag.lastX) * perPx) / dt) * 0.4;
-    drag.lastX = e.clientX;
-    drag.lastT = e.timeStamp;
-    if (drag.moved) {
-      yaw.x = rubberBand(drag.yaw - (e.clientX - drag.x) * perPx, n);
-      yaw.v = 0;
-      aim.yaw = clampYaw(yaw.x, n);
-    }
-  };
-
-  const onUp = (e: PointerEvent) => {
-    const tap = press?.id === e.pointerId;
-    press = null;
-    if (drag?.id === e.pointerId) {
-      const { moved, lastT } = drag;
-      const vel = e.timeStamp - lastT > 120 ? 0 : drag.vel;
-      drag = null;
-      if (moved) {
-        yaw.v = vel * 0.3;
-        select(flickStation(yaw.x, vel, n));
-        return;
-      }
-    }
-    if (!tap || dollyMode !== "rest") return;
-    const hit = stationAt(e.clientX, e.clientY);
-    if (hit >= 0) o.onActivate(hit);
-  };
-
-  const onCancel = (e: PointerEvent) => {
-    press = null;
-    if (drag?.id !== e.pointerId) return;
-    drag = null;
-    select(nearestStation(yaw.x, n));
-  };
-
-  const onLeave = () => {
-    cursor.inside = false;
-    hovered = -1;
-    o.onHover(-1, 0, 0);
-  };
-
   const onVisibility = () => {
-    cursor.inside = false;
     if (document.hidden) sound.pause();
     else sound.resume();
     run();
   };
+  const unlockSound = () => sound.unlock();
 
   const ro = new ResizeObserver(resize);
   ro.observe(o.canvas.parentElement!);
-  o.canvas.addEventListener("pointerdown", onDown);
-  o.canvas.addEventListener("pointermove", onMove);
-  o.canvas.addEventListener("pointerup", onUp);
-  o.canvas.addEventListener("pointercancel", onCancel);
-  o.canvas.addEventListener("pointerleave", onLeave);
   document.addEventListener("visibilitychange", onVisibility);
-  window.addEventListener("blur", onLeave);
+  window.addEventListener("keydown", unlockSound);
+  o.root.addEventListener("pointerdown", unlockSound);
+  binding.suspend(o.inside >= 0);
   resize();
   run();
 
+  const probe = {
+    stand(key: string, distance: number) {
+      const i = o.stations.findIndex((s) => stationKey(s) === key);
+      if (i >= 0) standBefore(i, distance);
+    },
+    face(key: string) {
+      const i = o.stations.findIndex((s) => stationKey(s) === key);
+      if (i >= 0) face(i);
+    },
+    walk(x: number, z: number) {
+      character.teleport(new THREE.Vector3(x, 0, z), UP);
+    },
+    feet() {
+      return character.feet.toArray();
+    },
+    press(code: string, down: boolean) {
+      controls.press(code, down);
+    },
+    token() {
+      return token ? token.body.position.toArray() : null;
+    },
+  };
+
   return {
-    focus(i: number) {
-      introSpeed = 4;
-      select(i);
-    },
-    unlock() {
-      sound.unlock();
-    },
+    probe,
+    unlock: unlockSound,
     enter(i: number) {
-      select(i);
-      onLeave();
-      introSpeed = 4;
-      dollyStation = i;
+      sound.unlock();
+      binding.suspend(true);
+      controls.clear();
+      fromPos.copy(camera.position);
+      fromQuat.copy(camera.quaternion);
       nodes[i].localToWorld(coinTo.set(0, 0.58, 0.34));
       coinFrom.copy(camera.position).addScaledVector(camera.getWorldDirection(tmp), 0.8);
       coinFrom.y -= 0.45;
-      enterProgress = o.calm ? 1 : progressAt(clamp01(dolly.x));
-      dollyMode = o.calm ? "held" : "in";
-      dolly.v = 0;
+      dolly = o.calm ? { mode: "held", station: i } : { mode: "in", station: i, t: 0 };
       sound.coin();
       sound.whoosh(true);
       return new Promise<void>((resolve) => {
@@ -500,31 +432,38 @@ export function createRoom(o: RoomOptions) {
       });
     },
     inside(i: number) {
-      target = dollyStation = i;
-      yaw.x = aim.yaw = stationAngle(i, n);
-      aim.pitch = pitch.x = pitch.v = 0;
-      yaw.v = 0;
-      intro = 1;
-      dolly.x = enterProgress = 1;
-      dollyMode = "held";
+      binding.suspend(true);
+      standBefore(i, 1.4);
+      dolly = { mode: "held", station: i };
     },
     leave() {
       resolveEnter = null;
-      if (dollyMode === "rest") return;
+      if (dolly.mode === "rest") return;
+      const station = dolly.station;
       sound.whoosh(false);
+      character.place(camera, look.pitch, 1, 0, { fov: FOV, reduced: true });
+      screenPose(station);
+      fromPos.copy(camera.position);
+      fromQuat.copy(camera.quaternion);
       if (o.calm) {
-        dolly.x = 0;
-        dollyMode = "rest";
-      } else dollyMode = "out";
+        dolly = { mode: "rest" };
+        binding.suspend(false);
+      } else dolly = { mode: "out", station, t: 0 };
     },
     coin() {
       sound.chime();
       const i = o.stations.findIndex((s) => s.kind === "board");
-      if (i < 0 || o.calm) return;
+      if (i < 0 || o.calm || token) return;
       const node = nodes[i];
-      node.localToWorld(tokenFrom.set(0, 0.94, 0.12));
-      tokenVelocity.set(1.6, 3.6, -4.2).applyQuaternion(node.quaternion);
-      tokenAt = time;
+      const mesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.045, 0.015, 8, 20),
+        new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
+      );
+      const body = physics.add({ shape: sphere(0.06), position: node.localToWorld(new THREE.Vector3(0, 0.94, 0.25)), mass: 0.05, restitution: 0.4, friction: 0.5 });
+      body.velocity.set(1.6, 3.6, -4.2).applyQuaternion(node.quaternion);
+      physics.bind(body, mesh);
+      scene.add(mesh);
+      token = { body, mesh, age: 0 };
     },
     setPaused(next: boolean) {
       paused = next;
@@ -540,33 +479,29 @@ export function createRoom(o: RoomOptions) {
         if (station.kind === "game" && station.game.meta.id === id) cab.setShowcase(showcase);
       }
     },
-    setScore(id: string, best: number | null) {
+    setScore(id: string, best: number | null, date: string | null) {
       scores[id] = best;
+      dates[id] = date;
       paintScores();
     },
     dispose() {
       cancelAnimationFrame(raf);
+      raf = 0;
       ro.disconnect();
-      o.canvas.removeEventListener("pointerdown", onDown);
-      o.canvas.removeEventListener("pointermove", onMove);
-      o.canvas.removeEventListener("pointerup", onUp);
-      o.canvas.removeEventListener("pointercancel", onCancel);
-      o.canvas.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("blur", onLeave);
+      window.removeEventListener("keydown", unlockSound);
+      o.root.removeEventListener("pointerdown", unlockSound);
+      offs.forEach((off) => off());
+      interact.dispose();
+      binding.dispose();
+      touch.dispose();
+      character.dispose();
+      physics.clear();
       sound.dispose();
-      const textures = new Set<THREE.Texture>([kit.glow, kit.dot]);
-      scene.traverse((obj) => {
-        const item = obj as THREE.Mesh;
-        item.geometry?.dispose();
-        const mats = item.material ? (Array.isArray(item.material) ? item.material : [item.material]) : [];
-        for (const m of mats) {
-          const map = (m as THREE.MeshBasicMaterial).map;
-          if (map) textures.add(map);
-          m.dispose();
-        }
-      });
-      textures.forEach((t) => t.dispose());
+      disposeTree(scene);
+      kit.glow.dispose();
+      kit.dot.dispose();
+      disposeShared();
       renderer.dispose();
       renderer.forceContextLoss();
     },

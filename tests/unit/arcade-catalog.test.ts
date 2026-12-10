@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { catalog } from "../../src/worlds/arcade/catalog";
 import { bestKey, clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "../../src/worlds/arcade/scores";
-import { flickStation, gameStation, homeStation, layout, nearestStation, rubberBand, stationAngle, SPACING } from "../../src/worlds/arcade/room/stations";
-import { settled, stepSpring } from "../../src/worlds/arcade/room/spring";
+import { gameStation, homeStation, layout, stationAngle, SPACING } from "../../src/worlds/arcade/room/stations";
+import { stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
 
-const meta = (id: string, title = id): ArcadeMeta => ({ id, title, tagline: "", controls: "", accent: "#fff" });
+const meta = (id: string, title = id): ArcadeMeta => ({ id, title, tagline: "", accent: "#fff" });
 const mount: ArcadeMount = () => () => {};
 const load = () => Promise.resolve(mount);
 
@@ -111,22 +111,6 @@ describe("room stations", () => {
     expect(stationAngle(0, 5)).toBeCloseTo(-2 * SPACING, 9);
     expect(stationAngle(0, 5)).toBe(-stationAngle(4, 5));
   });
-
-  it("snaps to the nearest station and follows a flick", () => {
-    expect(nearestStation(0.1, 5)).toBe(2);
-    expect(nearestStation(SPACING * 0.6, 5)).toBe(3);
-    expect(nearestStation(99, 5)).toBe(4);
-    expect(nearestStation(-99, 5)).toBe(0);
-    expect(flickStation(0, 3, 5)).toBe(3);
-    expect(flickStation(0, -3, 5)).toBe(1);
-  });
-
-  it("resists dragging past the ends", () => {
-    const edge = stationAngle(4, 5) + SPACING * 0.15;
-    expect(rubberBand(0.3, 5)).toBe(0.3);
-    expect(rubberBand(edge + 1, 5)).toBeLessThan(edge + 0.5);
-    expect(rubberBand(-(edge + 1), 5)).toBeCloseTo(-rubberBand(edge + 1, 5), 9);
-  });
 });
 
 describe("spring", () => {
@@ -139,6 +123,6 @@ describe("spring", () => {
     }
     expect(peak).toBeGreaterThan(1);
     expect(peak).toBeLessThan(1.2);
-    expect(settled(s, 1)).toBe(true);
+    expect(Math.abs(s.x - 1)).toBeLessThan(1e-3);
   });
 });
