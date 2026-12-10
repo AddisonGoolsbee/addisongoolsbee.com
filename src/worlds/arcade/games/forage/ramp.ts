@@ -1,6 +1,8 @@
 export const RUN_SECONDS = 180;
-export const LANTERN_AT = 0.4;
-export const INSPECT_TIME_SCALE = 0.4;
+export const LANTERN_AT = 0.6;
+export const INSPECT_TIME_SCALE = 0.5;
+const DUSK_FROM = 0.05;
+const DUSK_TO = LANTERN_AT + 0.15;
 const DAY_RADIUS = 30;
 export const LANTERN_START = 11;
 export const LANTERN_END = 3.2;
@@ -11,7 +13,7 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
-export const sunlight = (t: number) => 1 - smooth(t / (LANTERN_AT + 0.12));
+export const sunlight = (t: number) => 1 - Math.pow(smooth((t - DUSK_FROM) / (DUSK_TO - DUSK_FROM)), 1.5);
 
 export const lanternLit = (t: number) => t >= LANTERN_AT;
 
