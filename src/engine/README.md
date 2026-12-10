@@ -11,7 +11,7 @@ Shared code for every world: one 3D rigid body core, one matter-js stage for the
 - Drawing: `world.bind(body, object3d)` then `world.sync()` once a frame writes interpolated poses into the scene.
 - Queries and events: `world.raycast(origin, dir, max, filter)`, `world.contacts(body)`, `world.onImpact(fn)` (fresh contacts above 0.8 m/s, for sound), `world.onStep(fn)`, `world.ignorePair(a, b)`, `world.clear()`.
 - Gravity: `new World({ gravity: [...] })` takes a list of fields that add up. `uniform(g, box3?, falloff)` is plain gravity, optionally limited to a region. `planet(center, radius, strength, range, name)` pulls toward a point with inverse square strength that fades out at `range`. `gravityAt`, `dominantField` and `solveLaunch(fields, from, to, seconds)` (the launch velocity that lands on `to`, integrated exactly like the world) cover galaxy style walking and launch pads.
-- Character: `new CharacterController(world, { position })` is a floating capsule. Each frame set `controller.input = { x, z, run, jump }` and `controller.yaw`, then read `controller.eye(alpha)` and `controller.view(pitch)` for the camera. It walks, runs, jumps with coyote time and a jump buffer, climbs 0.38 m steps and slopes up to 50 degrees, pushes bodies and is pushed by them, rides moving platforms, and turns its up vector to follow local gravity. `controller.launch(velocity, seconds)` flings it along an arc; `teleport(feet, up)` moves it.
+- Character: `new CharacterController(world, { position })` is a floating capsule. Each frame set `controller.input = { x, z, run, jump, crouch }`, `controller.yaw` and `controller.pitch`, then read `controller.eye(alpha)` and `controller.view(pitch)` for the camera. It walks, runs, jumps with coyote time and a jump buffer, climbs 0.38 m steps and slopes up to 50 degrees, pushes bodies and is pushed by them, rides moving platforms, and turns its up vector to follow local gravity. `controller.launch(velocity, seconds)` flings it along an arc; `teleport(feet, up)` moves it.
 - Grab and throw: `new Grabber(world, controller.body)` with `grab(body, point, eye)`, `aim(eye, dir)` every frame, `release()` and `throw(dir, up)`. It is a soft spring (4.2 Hz, damping 0.55, 900 N cap) so everything feels the same and heavy things lag. Throws are a 16 N·s impulse capped at 13 m/s. `body.item` is the pocket item id.
 - Tuning lives in `CHARACTER`, `GRAB`, `SOLVER` and `SLEEP`; read them, do not fork them.
 
@@ -27,11 +27,19 @@ One matter-js world for the home page, loaded lazily and shared by every feature
 
 ## look
 
-`new Look({ mode, yaw, pitch, pitchRange, yawRange, reduced })` is the single implementation of look-spec.md: mouse movement turns without a click, the outer 12% of the screen keeps turning, arrow keys turn, touch drags turn, and a spring smooths everything. `bindLook(canvas, look, { claim })` wires the DOM events (claim lets a joystick area keep its pointers) and returns an unbind function. Call `look.update(dt)` each frame and read `look.yaw`, `look.pitch`, `look.input` and `look.aim`.
+`new Look({ mode, yaw, pitch, pitchRange, yawRange, sensitivity })` is look-spec.md revision 2. Movement turns 1:1 at 0.0022 rad/px with no smoothing; `look.zoom` divides the rate and pitch clamps to 89 degrees. `new Controls()` maps WASD, arrows, Shift, Space and C into `controls.read(controller.input)`; Ctrl is never bound. `bindLook(canvas, look, { controls, claim })` takes pointer lock on the first click or movement key, turns from plain mouse movement before the lock and after Esc, swallows refused relocks, drops held keys on blur and ignores typing. It returns `{ locked, suspend(on), dispose() }`; `suspend(true)` frees the mouse while a game, dialog or text field needs it. `createTouchControls(root, controls)` adds the left half stick and a Jump button; pass its `claim` to `bindLook` so the right half looks. `createCrosshair(parent)` is the plus at the centre. In dev, `window.__look.move(dx, dy)` drives the look for tests. Orbit mode (`mode: "orbit"`) turns only while dragging and coasts on a little inertia; call `look.update(dt)` for it.
 
 ## interact
 
-`createInteract({ root, surface, camera, look, reach, intercept })` draws the moonlit label chip with the right prompt (`Click`, `E` or `Tap`), a centre dot for keyboard aiming, a tap button on touch and a hidden list of focusable buttons, one per target. `register({ id, label, verb, object, act, reach, enabled })` returns an unregister function. Call `update()` after the camera moves. `note({ key, text })` replaces the label with a hint such as "Throw it", and `intercept(source)` gets first refusal on click, key and tap while something is held.
+Nothing is explained and nothing is done for you. `createInteract({ root, surface, camera, look, reach, intercept, occluders })` aims through the crosshair while locked and through the cursor or finger otherwise, within `reach` (2.5 m unless a target sets its own). Beyond reach nothing hovers and clicks do nothing. The hovered target shows its plain `label`, if it has one, under the aim point; there are no key prompts.
+
+`register({ id, object, label?, act?, grip?, reach?, enabled? })` returns an unregister function. `label` may be a function and is read every frame. `occluders` block targets behind them.
+
+- `act()` runs on a left click or a tap. Keep it for trivial things like picking up a small item.
+- `grip` is the main model. Pressing on the target grabs that point, freezes the look and moves a hand with the real mouse (or finger) motion until release. `motion: { kind: "turn", axis, center }` is for dials, wheels, valves and doors: `move(radians)` gets the angle swept around `axis` through `center`. `motion: { kind: "slide", axis }` is for levers on rails, drawers, switches and pushing things in: `move(metres)` gets the travel along `axis`. Both are signed. Return the amount the mechanism actually took, so the hand stays on the handle at a stop. `start(point)` and `end()` are optional. Walking out of reach lets go.
+- On touch, a tap acts on what it hit and a drag that starts on a grip target works the grip; that finger never reaches the stick.
+- `intercept(source)` sees every click or tap first, for throwing what the `Grabber` holds.
+- `update()` once a frame after the camera moves. `hovered`, `gripping`, `act(source)` and `release()` are there for worlds and tests. Named act targets also get a hidden focusable button for keyboards.
 
 ## style
 
@@ -58,7 +66,7 @@ Line numbers are from v1.3 at 77ebe7e. Nothing outside `src/engine` and `src/wor
 | `moonlet.ts` `stepMoonlet` | A `kinematic` body moved each step; the controller rides it. |
 | Launch arcs in `engine.ts` | `solveLaunch(world.fields, from, to, seconds)` then `controller.launch(v, seconds)`. |
 | `input.ts` `createInput` look half and `edgeTurn` | `new Look({ ... })` plus `bindLook(canvas, look, { claim })`, with `claim` keeping the left 45% for the stick. Keep the WASD and stick half. |
-| `aim.ts` `aimAt`, `engine.ts` `aimRay`/`findTarget`/`act`, prompt chip in `index.tsx:249–262` and the touch button at `:308–315` | `createInteract` with one `register` per target; `note()` for the held hint. Keep `groundHit` for flag planting. |
+| `aim.ts` `aimAt`, `engine.ts` `aimRay`/`findTarget`/`act`, prompt chip in `index.tsx:249–262` and the touch button at `:308–315` | `createInteract` with one `register` per target. Keep `groundHit` for flag planting. |
 | `scene/look.ts` `ink`, `scene/props.ts` `withHull`, `faceted`, `jitter`, `shade`, `rockGeometry`, `scene/sky.ts` `stars` | `withOutline`, `faceted`, `paint`, `rock`, `stars`. Keep the custom baked toon shader if the look must match today's frames exactly; otherwise `toon` plus `moonlight`. |
 | Renderer and resize at `engine.ts:94` and `:792–802`, `world.ts` `disposeScene` | `createRenderer`, `fit`, `disposeTree` + `disposeShared`. |
 
@@ -93,7 +101,7 @@ Analytic arcs and a 2D rhythm loop. Keep. Nothing to port.
 | Replace | With |
 |---|---|
 | `world.ts` `turn`, `edge`, `mouseLook`, pointer, wheel and key handlers, `rig.ts` `look`/`fling`/`stepRig` | `Look` in orbit mode with `bindLook`; keep `rig.ts` `zoom`/`flyTo` for the camera dolly. |
-| `world.ts` `targetAt`/`updateHover` | Keep. Its screen space label picking is built for a dense star field; `createInteract` is for a few solid objects. Use `createInteract` only for the shell objects if they gain verbs. |
+| `world.ts` `targetAt`/`updateHover` | Keep. Its screen space label picking is built for a dense star field; `createInteract` is for a few solid objects. Use `createInteract` only for the shell objects if they gain acts. |
 | Shaders and renderer | Keep the shaders; `createRenderer`/`fit` for the renderer and resize. |
 
 ### Vault (`src/worlds/vault`)

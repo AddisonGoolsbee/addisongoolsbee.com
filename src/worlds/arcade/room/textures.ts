@@ -131,6 +131,7 @@ export interface Score {
   accent: string;
   unit: string | undefined;
   best: number | null;
+  date: string | null;
 }
 
 export function paintBoard(c: CanvasRenderingContext2D, scores: Score[]) {
@@ -167,6 +168,12 @@ export function paintBoard(c: CanvasRenderingContext2D, scores: Score[]) {
     } else {
       c.fillStyle = palette.starlight;
       c.fillText(formatRecord(s.best, s.unit), W - 36, y);
+      if (s.date) {
+        c.font = `600 ${size * 0.5}px ${FONT}`;
+        c.textAlign = "center";
+        c.fillStyle = "rgba(232,237,255,0.45)";
+        c.fillText(s.date, W * 0.46, y);
+      }
     }
     c.fillStyle = "rgba(232,237,255,0.08)";
     c.fillRect(36, y + step * 0.42, W - 72, 2);

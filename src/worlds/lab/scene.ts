@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
+import { Group, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
 import { CharacterController, Grabber, World, dominantField, solveLaunch, type Body } from "../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
@@ -16,7 +16,7 @@ export interface LabStatus {
   grounded: boolean;
   launches: number;
   throws: number;
-  walked: boolean;
+  door: number;
 }
 
 export interface LabOptions {
@@ -62,6 +62,8 @@ interface PlacedJug {
   spawn: { position: Vector3; quaternion: Quaternion };
   lost: number;
 }
+const DOOR_HALF = 0.7;
+const DOOR_OPEN = 1.25;
 const CYCLE = 5.5;
 
 function layout(): [Prop, [number, number, number], number?][] {
@@ -94,7 +96,7 @@ export function createLab(o: LabOptions) {
   const controls = new Controls();
   const sound = createSound();
   const placed = new Map<string, Placed>();
-  const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0, walked: false };
+  const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0, door: 0 };
 
   const flat = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
   for (const [prop, at, tilt] of layout()) {
@@ -149,13 +151,9 @@ export function createLab(o: LabOptions) {
     surface: o.canvas,
     camera,
     look,
-    reach: 7,
-    intercept: (source) => {
+    intercept: () => {
       sound.unlock();
-      if (!grabber.held) return false;
-      if (source === "key") drop();
-      else throwHeld();
-      return true;
+      return throwHeld();
     },
   });
 
@@ -183,7 +181,6 @@ export function createLab(o: LabOptions) {
       interact.register({
         id: p.prop.id,
         label: p.prop.label,
-        verb: "Pick up",
         object: p.prop.object,
         enabled: () => !p.body.held,
         act: () => pickUp(p),
@@ -196,7 +193,6 @@ export function createLab(o: LabOptions) {
       interact.register({
         id,
         label: "Water jug",
-        verb: "Pick up",
         object: j.jug.object,
         enabled: () => !j.jug.body.held,
         act: () => {
@@ -206,12 +202,43 @@ export function createLab(o: LabOptions) {
       }),
     );
   }
-  targets.set("home-door", interact.register({ id: "home-door", label: "Home", verb: "Go", object: room.door, reach: 3.5, act: () => o.onHome() }));
+  const hinge = new Group();
+  hinge.position.set(room.door.position.x - DOOR_HALF, 0, room.door.position.z);
+  room.door.position.set(DOOR_HALF, room.door.position.y, 0);
+  hinge.add(room.door);
+  room.group.add(hinge);
+  hinge.updateMatrixWorld(true);
+  const hingeAxis = new Vector3(0, 1, 0);
+  const hingeAt = hinge.position.clone();
+  targets.set(
+    "home-door",
+    interact.register({
+      id: "home-door",
+      label: "Home",
+      object: room.door,
+      reach: 3.5,
+      grip: {
+        motion: { kind: "turn", axis: hingeAxis, center: hingeAt },
+        move: (angle) => {
+          const next = Math.max(0, Math.min(DOOR_OPEN, hinge.rotation.y + angle));
+          const applied = next - hinge.rotation.y;
+          hinge.rotation.y = next;
+          hinge.updateMatrixWorld(true);
+          status.door = Math.round(next * 100) / 100;
+          if (next >= DOOR_OPEN && applied > 0) o.onHome();
+          return applied;
+        },
+      },
+    }),
+  );
   const jugBodies = new Set([...jugs.values()].map((j) => j.jug.body));
   const offGrab = grabber.onChange((b) => {
     status.held = b ? names.get(b)! : "";
-    interact.note(b ? { key: look.input === "touch" ? "Tap" : "Click", text: `Throw it${look.input === "touch" ? "" : " · E to set it down"}` } : null);
   });
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === "KeyE" && !e.repeat && grabber.held) drop();
+  };
+  window.addEventListener("keydown", onKey);
 
   const offImpact = world.onImpact((imp) => {
     if (jugBodies.has(imp.a) || jugBodies.has(imp.b)) return;
@@ -255,11 +282,8 @@ export function createLab(o: LabOptions) {
 
   let pad: { id: string; charge: number } | null = null;
   let lostSelf = 0;
-  let walking = 0;
   const step = (dt: number) => {
     controls.read(character.input);
-    if (controls.moving) walking += dt;
-    status.walked = walking > 3;
     character.yaw = look.yaw;
     character.pitch = look.pitch;
     const feet = character.feet;
@@ -395,9 +419,10 @@ export function createLab(o: LabOptions) {
     },
     face(id: string, lift = 0) {
       const b = bodyOf(id);
-      if (!b) return;
-      const d = b.position.clone().sub(character.eye(1));
-      d.y += lift;
+      if (b) probe.facePoint(b.position.x, b.position.y + lift, b.position.z);
+    },
+    facePoint(x: number, y: number, z: number) {
+      const d = new Vector3(x, y, z).sub(character.eye(1));
       look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
     },
     colors() {
@@ -443,6 +468,7 @@ export function createLab(o: LabOptions) {
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("keydown", sound.unlock);
+      window.removeEventListener("keydown", onKey);
       o.root.removeEventListener("pointerdown", sound.unlock);
       binding.dispose();
       touch.dispose();

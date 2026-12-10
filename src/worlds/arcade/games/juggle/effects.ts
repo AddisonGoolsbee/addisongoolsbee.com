@@ -74,7 +74,7 @@ export class Effects {
     for (const e of events) {
       if (e.kind === "catch") this.caught(e.hand, e.ball.id, e.perfect, e.points, e.combo);
       else if (e.kind === "throw") this.hands[e.hand].vx += 2.2;
-      else if (e.kind === "whiff") this.whiffed(e.hand);
+      else if (e.kind === "whiff") this.strayed(e.hand, e.cost);
       else if (e.kind === "fumble") this.fumbled(e.hand);
       else if (e.kind === "add") this.banner = { text: `${j.count} balls!`, age: 0 };
       else if (e.kind === "drop") this.dropped(j.position(e.ball));
@@ -149,6 +149,12 @@ export class Effects {
     const m = this.hands[hand];
     m.whiff = 1;
     m.vx += (Math.random() < 0.5 ? -1 : 1) * 1.6;
+  }
+
+  private strayed(hand: Hand, cost: number) {
+    this.whiffed(hand);
+    const x = (hand ? 1 : -1) * CATCH_X;
+    this.popups.push({ x, y: HAND_Y + 0.32, text: cost ? `stray −${cost}` : "stray", color: "#ff4d6d", age: 0, life: 0.8, size: 20 });
   }
 
   private fumbled(hand: Hand) {

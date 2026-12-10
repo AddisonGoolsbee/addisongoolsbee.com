@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { canvasTexture, color } from "./geo";
-import { DOWN, FACES, FACE_NAME, type Face } from "./gravity";
+import { DOWN, FACES, type Face } from "./gravity";
 import { CUBE, CUBE_CENTER } from "./layout";
 import { glowMaterial, labelPlate } from "./parts";
 import type { Target } from "./targets";
@@ -55,7 +55,6 @@ const faceFrame = (f: Face) => {
 
 export interface CubeHooks {
   calm: boolean;
-  tryMoon(): boolean;
 }
 
 export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHooks) {
@@ -91,6 +90,7 @@ export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHo
   faint.rotation.x = Math.PI / 2;
   group.add(faint);
   const swing = { value: 0, vel: 0, target: 0 };
+  const hinge = { axis: new THREE.Vector3(), center: new THREE.Vector3() };
 
   const doorMat = new THREE.MeshLambertMaterial({ color: "#8e97ad", flatShading: true });
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 2.4), doorMat);
@@ -124,32 +124,36 @@ export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHo
     ...plates.map(
       (p): Target => ({
         id: `plate-${p.face}`,
-        label: () => `Gravity plate · hit it with something to make ${FACE_NAME[p.face]} the floor`,
-        verb: () => "Inspect",
+        label: () => "Plate",
         meshes: [p.mesh],
         reach: 9,
-        press: () => null,
       }),
     ),
     {
       id: "cube-hatch",
-      label: () => (swing.target ? "Hatch · open" : "Little hatch · painted shut, mostly"),
-      verb: () => (swing.target ? "Close" : "Lift"),
+      label: () => "Hatch",
       meshes: [hatch, hatchHandle],
       reach: 2.6,
-      press: () => {
-        swing.target = swing.target ? 0 : 2.3;
-        swing.vel += swing.target ? 4 : -4;
+      grip: {
+        motion: { kind: "turn", axis: hinge.axis, center: hinge.center },
+        start: () => {
+          hatchPivot.updateWorldMatrix(true, false);
+          hatchPivot.getWorldPosition(hinge.center);
+          hinge.axis.set(0, 0, 1).applyQuaternion(hatchPivot.getWorldQuaternion(new THREE.Quaternion()));
+        },
+        move: (angle) => {
+          const next = Math.min(2.3, Math.max(0, swing.target - angle));
+          const applied = swing.target - next;
+          swing.target = swing.value = next;
+          swing.vel = 0;
+          return applied;
+        },
       },
     },
     {
       id: "cube-cradle",
-      label: () => "Cradle · something round and heavy goes here",
-      verb: () => "Place",
+      label: () => "Cradle",
       meshes: [stand, cup],
-      press: () => {
-        hooks.tryMoon();
-      },
     },
   ];
 

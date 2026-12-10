@@ -3,14 +3,6 @@ export type Load = (typeof LOADS)[number];
 
 export const DRAW: Record<Load, number> = { lights: 1, gravity: 2, bay: 1, shutters: 1, uv: 1 };
 
-export const LABEL: Record<Load, string> = {
-  lights: "Cabin lights",
-  gravity: "Orientation room plating",
-  bay: "Cargo bay door",
-  shutters: "Observation shutters",
-  uv: "DO NOT",
-};
-
 export const BASE_CAPACITY = 3;
 export const CELL_CAPACITY = 6;
 

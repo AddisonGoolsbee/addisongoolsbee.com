@@ -145,6 +145,35 @@ describe("character controller", () => {
     expect(calm.fov).toBe(70);
   });
 
+  it("crouches lower and slower, cannot stand up under a low ceiling, and flies freely in zero g", () => {
+    const w = flat();
+    w.add({ shape: box(4, 0.2, 4), kind: "static", position: v(0, 1.5, -6) });
+    const c = new CharacterController(w, { position: v(0, 0, 0) });
+    const cam = new PerspectiveCamera(70);
+    run(w, 1);
+    c.input = { x: 0, z: 0, run: false, jump: false, crouch: true };
+    run(w, 0.6, () => c.place(cam, 0, 1, w.fixed, { fov: 70, reduced: true }));
+    expect(c.crouched).toBe(true);
+    expect(cam.position.y).toBeLessThan(1.1);
+    c.input = { x: 0, z: 1, run: false, jump: false, crouch: true };
+    run(w, 2.6);
+    expect(Math.hypot(c.body.velocity.x, c.body.velocity.z)).toBeCloseTo(CHARACTER.speed * CHARACTER.crouchSpeed, 1);
+    expect(c.body.position.z).toBeLessThan(-5);
+    c.input = { x: 0, z: 0, run: false, jump: false, crouch: false };
+    run(w, 0.3);
+    expect(c.crouched).toBe(true);
+    const space = new World();
+    const f = new CharacterController(space, { position: v(0, 0, 0) });
+    f.fly(true);
+    f.pitch = Math.PI / 2;
+    f.input = { x: 0, z: 1, run: false, jump: false };
+    run(space, 1);
+    expect(f.body.position.y).toBeGreaterThan(3);
+    f.input = { x: 0, z: 0, run: false, jump: false };
+    run(space, 0.6);
+    expect(f.body.velocity.length()).toBeLessThan(0.05);
+  });
+
   it("jumps once per press and lands again", () => {
     const w = flat();
     const c = new CharacterController(w, { position: v(0, 0, 0) });

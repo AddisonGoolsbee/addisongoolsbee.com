@@ -13,6 +13,19 @@ export interface LookBinding {
   dispose(): void;
 }
 
+export interface LookHook {
+  move(dx: number, dy: number): void;
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly locked: boolean;
+}
+
+declare global {
+  interface Window {
+    __look?: LookHook;
+  }
+}
+
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 
@@ -30,6 +43,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     el.requestPointerLock().catch(() => undefined);
   };
   const onLockChange = () => {
+    if (suspended && document.pointerLockElement === el) return document.exitPointerLock();
     look.locked = document.pointerLockElement === el;
     if (look.locked) look.input = "mouse";
   };
@@ -98,6 +112,19 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   window.addEventListener("keyup", onKey);
   document.addEventListener("visibilitychange", onHidden);
   document.addEventListener("pointerlockchange", onLockChange);
+  const hook: LookHook = {
+    move: (dx, dy) => look.move(dx, dy),
+    get yaw() {
+      return look.yaw;
+    },
+    get pitch() {
+      return look.pitch;
+    },
+    get locked() {
+      return look.locked;
+    },
+  };
+  if (import.meta.env.DEV) window.__look = hook;
 
   return {
     get locked() {
@@ -122,6 +149,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       document.removeEventListener("pointerlockchange", onLockChange);
       if (document.pointerLockElement === el) document.exitPointerLock();
       look.locked = false;
+      if (window.__look === hook) delete window.__look;
     },
   };
 }

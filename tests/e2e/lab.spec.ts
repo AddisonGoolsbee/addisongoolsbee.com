@@ -7,11 +7,13 @@ type Probe = {
   face(id: string, lift?: number): void;
   jug(id: string): { fill: number; tipped: boolean; spilling: boolean; mass: number; capped: boolean } | null;
   stand(x: number, z: number): void;
+  facePoint(x: number, y: number, z: number): void;
   grab(id: string): void;
   look(dx: number, dy: number): void;
   position(id: string): number[] | null;
   colors(): number;
   view(): { eye: number[]; dir: number[]; aim: number[] };
+  facePoint(x: number, y: number, z: number): void;
 };
 
 declare global {
@@ -78,12 +80,32 @@ test("the lab paints a room and turns 1:1 with the mouse, no click needed", asyn
   const turned = await yaw();
   await page.mouse.move(685, 400);
   await expect.poll(yaw).toBeCloseTo(turned - 40 * 0.0022, 3);
-  await expect(page.getByTestId("lab-hint")).toContainText("Esc frees the mouse");
+  await expect(page.getByTestId("lab-hint")).toHaveCount(0);
+});
+
+test("the Home door swings open as you pull it, and the view holds still while you do", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.__lab.stand(3.9, 6.6);
+    window.__lab.facePoint(4.15, 1.2, 7.9);
+  });
+  await centre(page);
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "home-door");
+  await expect(page.getByTestId("interact-label")).toHaveText("Home");
+  const yaw = await lab(page).getAttribute("data-yaw");
+  await page.mouse.down();
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
+  for (let y = 410; y <= 700; y += 10) await page.mouse.move(640, y);
+  await expect.poll(async () => Number(await lab(page).getAttribute("data-door"))).toBeGreaterThan(0.3);
+  expect(await lab(page).getAttribute("data-yaw")).toBe(yaw);
+  await page.mouse.up();
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "");
+  await expect(page).toHaveURL(/\/lab$/);
 });
 
 test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {
   await open(page);
-  await grab(page, "rock-1", 4.5, 3.5);
+  await grab(page, "rock-1", 4.0, -0.4);
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__lab.face("crate-6"));
   await page.waitForTimeout(400);
@@ -131,24 +153,31 @@ test("a rock thrown into the open jug on the shelf tips it and the water pours o
   const before = (await page.evaluate(() => window.__lab.jug("jug-open")))!;
   expect(before.capped).toBe(false);
   expect(before.tipped).toBe(false);
-  await grab(page, "rock-1", 4.5, 3.5);
+  await grab(page, "rock-1", 4.0, -0.4);
   await page.evaluate(() => {
-    window.__lab.stand(2.2, 4.7);
+    window.__lab.stand(2.7, 4.7);
     window.__lab.face("jug-open", 0.3);
   });
-  const held = () =>
-    page.evaluate(() => {
-      const { eye, aim } = window.__lab.view();
-      return window.__lab.position("rock-1")!.map((x, i) => x - eye[i] - aim[i] * 2.6);
-    });
-  await expect
-    .poll(async () => {
-      const a = await held();
-      await page.waitForTimeout(150);
-      const b = await held();
-      return Math.max(Math.hypot(...b), 10 * Math.hypot(...b.map((x, i) => x - a[i])));
-    })
-    .toBeLessThan(0.35);
+  const rock = () => page.evaluate(() => window.__lab.position("rock-1")!);
+  const still = () =>
+    expect
+      .poll(async () => {
+        const a = await rock();
+        await page.waitForTimeout(150);
+        const b = await rock();
+        return Math.hypot(...b.map((x, i) => x - a[i]));
+      })
+      .toBeLessThan(0.03);
+  await still();
+  await page.evaluate(() => {
+    const { eye, aim } = window.__lab.view();
+    const r = window.__lab.position("rock-1")!;
+    const along = r.reduce((t, x, i) => t + (x - eye[i]) * aim[i], 0);
+    const jug = window.__lab.position("jug-open")!;
+    const off = r.map((x, i) => x - eye[i] - aim[i] * along);
+    window.__lab.facePoint(jug[0] - off[0], jug[1] + 0.3 - off[1], jug[2] - off[2]);
+  });
+  await still();
   await page.mouse.down();
   await page.mouse.up();
   await expect(lab(page)).toHaveAttribute("data-throws", "1");

@@ -1,6 +1,5 @@
 import { A, useNavigate } from "@solidjs/router";
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
-import { LOOK_HINT, TOUCH_HINT } from "../../engine/look";
 import { createLab, type Lab as LabScene, type LabStatus } from "./scene";
 
 const PLACES: Record<string, string> = { room: "Physics lab", pebble: "Pebble", kumquat: "Kumquat", space: "Open space" };
@@ -10,7 +9,7 @@ const Lab = () => {
   let canvas!: HTMLCanvasElement;
   let lab: LabScene | null = null;
   const navigate = useNavigate();
-  const [status, setStatus] = createSignal<LabStatus>({ held: "", field: "room", grounded: false, launches: 0, throws: 0, walked: false });
+  const [status, setStatus] = createSignal<LabStatus>({ held: "", field: "room", grounded: false, launches: 0, throws: 0, door: 0 });
   const [touch, setTouch] = createSignal(false);
   const [muted, setMuted] = createSignal(false);
   const [toast, setToast] = createSignal("");
@@ -55,6 +54,7 @@ const Lab = () => {
       ref={root}
       data-testid="lab"
       data-held={status().held}
+      data-door={status().door}
       data-field={status().field}
       data-grounded={String(status().grounded)}
       data-launches={status().launches}
@@ -95,15 +95,6 @@ const Lab = () => {
           </p>
         </div>
       </Show>
-
-      <div
-        class="absolute bottom-5 inset-x-0 flex justify-center pointer-events-none px-4 transition-opacity duration-1000"
-        style={{ opacity: status().walked ? 0 : 1 }}
-      >
-        <p data-testid="lab-hint" class="text-center text-xs sm:text-sm text-starlight/80 bg-night/65 rounded-full px-4 py-1.5">
-          {touch() ? TOUCH_HINT : LOOK_HINT}
-        </p>
-      </div>
 
       <Show when={touch() && status().held}>
         <button

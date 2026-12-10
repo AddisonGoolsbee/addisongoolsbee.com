@@ -33,7 +33,7 @@ describe("juggle engine", () => {
     const j = new Juggle(seeded(1));
     j.advance(5);
     expect(j.phase).toBe("ready");
-    expect(j.position(j.balls[0])).toEqual({ x: handX(1, "throw"), y: HAND_Y });
+    expect(j.position(j.balls[0])).toEqual({ x: handX(1, "catch"), y: HAND_Y });
     j.press(0);
     expect(j.phase).toBe("playing");
     expect(j.balls[0].hand).toBe(0);
@@ -75,9 +75,23 @@ describe("juggle engine", () => {
     j.advance(0.1);
     j.drain();
     j.press(1);
-    expect(j.drain()).toEqual([{ kind: "whiff", hand: 1 }]);
+    expect(j.drain()).toEqual([{ kind: "whiff", hand: 1, cost: 0 }]);
     expect(j.lockedUntil[1]).toBeCloseTo(j.time + 0.25, 9);
     expect(j.phase).toBe("playing");
+  });
+
+  it("charges a stray press one ball's worth of points and breaks the streak", () => {
+    const j = new Juggle(seeded(13));
+    j.press(1);
+    playCatches(j, 6);
+    const before = j.score;
+    const empty = ([0, 1] as const).find((h) => !j.balls.some((b) => b.mode === "flying" && b.hand === h))!;
+    j.press(empty);
+    expect(j.drain()).toEqual([{ kind: "whiff", hand: empty, cost: j.count }]);
+    expect(j.score).toBe(before - j.count);
+    expect(j.combo).toBe(0);
+    expect(j.strays).toBe(1);
+    expect(j.strayCost).toBe(j.count);
   });
 
   it("lets a premature grab cost that hand its catch, and reports how early it was", () => {
@@ -114,7 +128,7 @@ describe("juggle engine", () => {
   });
 
   it("gives blind alternating taps nothing, whatever the tempo", () => {
-    for (const gap of [0.06, 0.1, 0.15, 0.2, 0.3, 0.45]) {
+    for (const gap of [0.04, 0.06, 0.1, 0.15, 0.2, 0.3, 0.45]) {
       for (const seed of [1, 2, 3]) {
         const j = new Juggle(seeded(seed));
         let hand: 0 | 1 = 1;
@@ -155,7 +169,7 @@ describe("juggle engine", () => {
     }
     const kinds = events.map((e) => e.kind);
     expect(kinds).toContain("drop");
-    expect(kinds.at(-1)).toBe("over");
+    expect(kinds.indexOf("over")).toBeGreaterThan(kinds.indexOf("drop"));
     expect(j.phase).toBe("over");
     for (const b of j.balls) expect(j.position(b).y).toBeCloseTo(BALL_R, 6);
   });

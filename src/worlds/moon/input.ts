@@ -1,3 +1,5 @@
+import { Controls, Look, bindLook, createCrosshair } from "../../engine/look";
+
 export interface StickView {
   x: number;
   y: number;
@@ -22,47 +24,25 @@ export interface Cursor {
   y: number;
 }
 
-const MOUSE_LOOK = 0.0032;
-const TOUCH_LOOK = 0.0065;
-const KEY_TURN = 2.4;
 const STICK = 56;
-const SMOOTH = 22;
-const EDGE = 0.12;
-const EDGE_TURN = 2.4;
-const EDGE_PITCH = 1.3;
-
-const FORWARD = ["KeyW", "ArrowUp"];
-const BACK = ["KeyS", "ArrowDown"];
-const LEFT = ["KeyA"];
-const RIGHT = ["KeyD"];
-const TURN_LEFT = ["ArrowLeft"];
-const TURN_RIGHT = ["ArrowRight"];
-const CAPTURED = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...TURN_LEFT, ...TURN_RIGHT, "Space", "KeyE", "Enter"]);
+const STICK_ZONE = 0.45;
+const CAPTURED = new Set(["Space", "KeyE", "Enter"]);
 const HUD = "a, button, [data-hud]";
 
-export function edgeTurn(at: number, size: number) {
-  const band = size * EDGE;
-  if (at < band) return -(band - Math.max(0, at)) / band;
-  if (at > size - band) return (Math.min(size, at) - (size - band)) / band;
-  return 0;
-}
-
-export function createInput(root: HTMLElement, reducedMotion: boolean, events: { gesture(): void; stick(view: StickView | null): void }) {
-  const keys = new Set<string>();
-  let lookX = 0;
-  let lookY = 0;
-  let mouseX = 0;
-  let mouseY = 0;
+export function createInput(root: HTMLElement, canvas: HTMLCanvasElement, events: { gesture(): void; stick(view: StickView | null): void }) {
+  const look = new Look({ pitchRange: [-Infinity, Infinity] });
+  const controls = new Controls();
+  const crosshair = createCrosshair(root);
   let jumpPressed = false;
-  let jumpHeld = false;
   let interact = false;
   let touchJump = false;
   let cursor: (Cursor & { scene: boolean }) | null = null;
   let stick: (StickView & { id: number }) | null = null;
-  const lookers = new Map<number, { x: number; y: number }>();
+  let yaw = 0;
+  let pitch = 0;
 
-  const held = (codes: string[]) => codes.some((c) => keys.has(c));
   const onScene = (e: Event) => !(e.target as Element).closest?.(HUD) && root.contains(e.target as Node);
+  const binding = bindLook(canvas, look, { controls, claim: (e) => e.clientX < root.clientWidth * STICK_ZONE });
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -72,25 +52,12 @@ export function createInput(root: HTMLElement, reducedMotion: boolean, events: {
     events.gesture();
     if (CAPTURED.has(e.code)) e.preventDefault();
     if (e.repeat) return;
-    keys.add(e.code);
-    if (e.code === "Space") {
-      jumpPressed = true;
-      jumpHeld = true;
-    }
+    if (e.code === "Space") jumpPressed = true;
     if (e.code === "KeyE" || e.code === "Enter") interact = true;
   };
-  const onKeyUp = (e: KeyboardEvent) => {
-    if (e.code === "Space") e.preventDefault();
-    keys.delete(e.code);
-    if (e.code === "Space") jumpHeld = false;
-  };
   const stop = () => {
-    keys.clear();
-    jumpHeld = false;
     stick = null;
-    lookers.clear();
     cursor = null;
-    mouseX = mouseY = 0;
     events.stick(null);
   };
   const onLeave = (e: MouseEvent) => {
@@ -100,10 +67,10 @@ export function createInput(root: HTMLElement, reducedMotion: boolean, events: {
   const onPointerDown = (e: PointerEvent) => {
     events.gesture();
     if (e.pointerType === "touch") {
-      if (e.clientX < root.clientWidth * 0.45 && !stick) {
+      if (e.clientX < root.clientWidth * STICK_ZONE && !stick) {
         stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
         events.stick(stick);
-      } else lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
       return;
     }
     if (e.button === 0 && onScene(e)) interact = true;
@@ -125,25 +92,9 @@ export function createInput(root: HTMLElement, reducedMotion: boolean, events: {
       events.stick({ ...stick });
       return;
     }
-    const looker = lookers.get(e.pointerId);
-    if (looker) {
-      if (lookers.size === 1) {
-        lookX += (e.clientX - looker.x) * TOUCH_LOOK;
-        lookY += (e.clientY - looker.y) * TOUCH_LOOK;
-      }
-      looker.x = e.clientX;
-      looker.y = e.clientY;
-      return;
-    }
-    if (e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse" || look.locked) return;
     const rect = root.getBoundingClientRect();
-    const scene = onScene(e);
-    const first = !cursor;
-    cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top, scene };
-    if (scene && !first) {
-      mouseX += e.movementX * MOUSE_LOOK;
-      mouseY += e.movementY * MOUSE_LOOK;
-    }
+    cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top, scene: onScene(e) };
   };
 
   const onPointerUp = (e: PointerEvent) => {
@@ -151,7 +102,6 @@ export function createInput(root: HTMLElement, reducedMotion: boolean, events: {
       stick = null;
       events.stick(null);
     }
-    lookers.delete(e.pointerId);
   };
 
   const onContext = (e: Event) => e.preventDefault();
@@ -160,7 +110,6 @@ export function createInput(root: HTMLElement, reducedMotion: boolean, events: {
   };
 
   window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", stop);
   document.addEventListener("visibilitychange", onVisibility);
   document.addEventListener("mouseout", onLeave);
@@ -171,43 +120,44 @@ export function createInput(root: HTMLElement, reducedMotion: boolean, events: {
   root.addEventListener("contextmenu", onContext);
 
   return {
-    read(dt: number): FrameInput {
-      let moveX = (held(RIGHT) ? 1 : 0) - (held(LEFT) ? 1 : 0);
-      let moveY = (held(FORWARD) ? 1 : 0) - (held(BACK) ? 1 : 0);
+    read(): FrameInput {
+      const keys = controls.read();
+      let moveX = keys.x;
+      let moveY = keys.z;
       if (stick) {
         moveX += stick.dx / STICK;
         moveY -= stick.dy / STICK;
       }
-      const k = reducedMotion ? 1 : 1 - Math.exp(-SMOOTH * dt);
-      const mx = mouseX * k;
-      const my = mouseY * k;
-      mouseX -= mx;
-      mouseY -= my;
-      let edgeX = 0;
-      let edgeY = 0;
-      if (cursor?.scene && !reducedMotion) {
-        edgeX = edgeTurn(cursor.x, root.clientWidth) * EDGE_TURN * dt;
-        edgeY = edgeTurn(cursor.y, root.clientHeight) * EDGE_PITCH * dt;
-      }
-      const turn = ((held(TURN_RIGHT) ? 1 : 0) - (held(TURN_LEFT) ? 1 : 0)) * KEY_TURN * dt + lookX + mx + edgeX;
-      const pitch = lookY + my + edgeY;
+      const turn = yaw - look.yaw;
+      const lookDelta = look.pitch - pitch;
+      yaw = look.yaw;
+      pitch = look.pitch;
       const frame: FrameInput = {
         moveX,
         moveY,
         turn,
-        look: -pitch,
-        sprint: keys.has("ShiftLeft") || keys.has("ShiftRight") || (!!stick && Math.hypot(stick.dx, stick.dy) > STICK * 0.97),
+        look: lookDelta,
+        sprint: keys.run || (!!stick && Math.hypot(stick.dx, stick.dy) > STICK * 0.97),
         jumpPressed,
-        jumpHeld: jumpHeld || touchJump,
+        jumpHeld: keys.jump || touchJump,
         interact,
-        active: moveX !== 0 || moveY !== 0 || turn !== 0 || pitch !== 0,
+        active: moveX !== 0 || moveY !== 0 || turn !== 0 || lookDelta !== 0,
       };
-      lookX = lookY = 0;
       jumpPressed = interact = false;
       return frame;
     },
     cursor(): Cursor | null {
+      if (look.locked) return null;
       return cursor && { x: cursor.x, y: cursor.y };
+    },
+    get locked() {
+      return look.locked;
+    },
+    reticle(visible: boolean, hot: boolean) {
+      crosshair.set(visible, hot);
+    },
+    suspend(on: boolean) {
+      binding.suspend(on);
     },
     touchJump(down: boolean) {
       events.gesture();
@@ -219,8 +169,9 @@ export function createInput(root: HTMLElement, reducedMotion: boolean, events: {
       interact = true;
     },
     dispose() {
+      binding.dispose();
+      crosshair.dispose();
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", stop);
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("mouseout", onLeave);
