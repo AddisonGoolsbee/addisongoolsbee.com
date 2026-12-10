@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
 import { createInteract } from "../../engine/interact";
 import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
+import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { createAirlockView } from "./airlockView";
@@ -27,7 +28,7 @@ import type { Collider } from "./shell";
 import { StationSound } from "./sound";
 import { BEACONS, buildExterior } from "./exterior";
 import { buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
-import { REACH, Targets, type Target } from "./targets";
+import { Targets, type Target } from "./targets";
 import { createTinker, partMesh, PARTS, SNAP, type Part } from "./tinker";
 import { createUvView } from "./uvView";
 
@@ -189,7 +190,7 @@ export function createStation(o: StationOptions) {
     pocket.use(true);
   };
   const withOffer = (t: Target): Target => (offers[t.id] ? { ...t, press: () => offer(t, offers[t.id]) } : t);
-  const targets = new Targets(interact, (t) => mode === "play" && t.meshes[0].getWorldPosition(near).distanceTo(eye) < (t.reach ?? REACH) + 3);
+  const targets = new Targets(interact, (t) => mode === "play" && t.meshes[0].getWorldPosition(near).distanceTo(eye) < REACH + 3);
   const airlock = createAirlockView(scene, progress.airlock, {
     play,
     hiss: (l, p) => sound.setHiss(l, p),
@@ -201,6 +202,7 @@ export function createStation(o: StationOptions) {
     relieved: () => pocket.unlock(UNLOCK.relief),
   });
   airlock.targets.forEach((t) => targets.add(withOffer(t)));
+  airlock.colliders.forEach(addStatic);
   const airlockLeaves = [kinematic([0.8, 2.2, 0.14], new THREE.Vector3(-0.4, 1.1, 0)), kinematic([0.8, 2.2, 0.14], new THREE.Vector3(0.4, 1.1, 0))];
 
   const hub = createHubView(scene, grid, pocket.found(UNLOCK.locker), {
@@ -215,6 +217,7 @@ export function createStation(o: StationOptions) {
     hasFinder: () => pocket.has(ITEM.finder),
   });
   hub.targets.forEach((t) => targets.add(withOffer(t)));
+  hub.colliders.forEach(addStatic);
   physics.add({ shape: box(1.1, 2.1, 0.55), kind: "static", position: new THREE.Vector3(4.05, 1.05, -24.05), quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 4) });
 
   let floor: Face | null = grid.on.gravity ? "-y" : null;

@@ -1,6 +1,7 @@
-import { Box3, Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Object3D } from "three";
-import { handUse } from "../hand";
-import { LOOK, createCrosshair, type Look } from "../look";
+import { Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Material, type Object3D } from "three";
+import { handUse, inHand } from "../hand";
+import { LOOK, createCrosshair, onStick, type Look } from "../look";
+import { REACH } from "../reach";
 
 type Text = string | (() => string);
 
@@ -19,7 +20,6 @@ export interface Target {
   label?: Text;
   act?: () => void;
   grip?: Grip;
-  reach?: number;
   enabled?: () => boolean;
   thin?: boolean;
 }
@@ -29,15 +29,14 @@ export interface InteractOptions {
   surface: HTMLElement;
   camera: Camera;
   look: Look;
-  reach?: number;
   intercept?: (source: Source) => boolean;
-  occluders?: Object3D[];
 }
 
 export type Source = "click" | "tap" | "key";
 
 const read = (t: Text) => (typeof t === "string" ? t : t());
 const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night/70 text-starlight font-display text-sm px-2.5 py-0.5 pointer-events-none transition-opacity duration-150";
+const KEY = `${NAME} opacity-0 focus-visible:opacity-100 outline-none ring-gold focus-visible:ring-2`;
 const STEEP = 0.35;
 const EDGE_ON = 0.1;
 const THIN_PICK = 0.05;
@@ -47,16 +46,33 @@ const isThin = (object: Object3D) => {
   return !!(o.isLine || o.isPoints || o.isSprite);
 };
 
+const seen = (object: Object3D) => {
+  for (let node: Object3D | null = object; node; node = node.parent) if (!node.visible) return false;
+  return true;
+};
+
+const opaque = (m: Material) => !m.transparent && m.depthWrite && m.visible;
+
+const solid = (object: Object3D) => {
+  if (isThin(object)) return false;
+  const m = (object as Object3D & { material?: Material | Material[] }).material;
+  return !!m && (Array.isArray(m) ? m.some(opaque) : opaque(m));
+};
+
+const top = (object: Object3D) => {
+  let node = object;
+  while (node.parent) node = node.parent;
+  return node;
+};
+
 export function createInteract(o: InteractOptions) {
   const targets = new Map<string, Target>();
   const ray = new Raycaster();
   ray.params.Line.threshold = THIN_PICK;
   ray.params.Points.threshold = THIN_PICK;
   const ndc = new Vector2();
-  const reach = o.reach ?? 2.5;
   let hovered: Target | null = null;
   let point: Vector3 | null = null;
-  let focused: string | null = null;
 
   const layer = document.createElement("div");
   layer.className = "absolute inset-0 pointer-events-none overflow-hidden";
@@ -66,13 +82,22 @@ export function createInteract(o: InteractOptions) {
   name.style.opacity = "0";
   name.dataset.testid = "interact-label";
   const list = document.createElement("div");
-  list.className = "sr-only";
   list.setAttribute("role", "group");
   list.setAttribute("aria-label", "Things you can reach");
+  const key = document.createElement("button");
+  key.type = "button";
+  key.tabIndex = 0;
+  key.className = KEY;
+  key.dataset.testid = "interact-key";
+  let keyed: Target | null = null;
+  key.addEventListener("click", () => {
+    if (!keyed || pick()?.target !== keyed) return;
+    hovered = keyed;
+    act("key");
+  });
   const crosshair = createCrosshair(layer);
-  layer.append(name);
-  o.root.append(layer, list);
-  const buttons = new Map<string, HTMLButtonElement>();
+  layer.append(name, list);
+  o.root.append(layer);
 
   const enabled = (t: Target) => t.enabled?.() ?? true;
 
@@ -81,32 +106,32 @@ export function createInteract(o: InteractOptions) {
     return out.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
   };
 
+  const carried = (object: Object3D) => {
+    for (let node: Object3D | null = object; node; node = node.parent) if (node === o.camera) return true;
+    return false;
+  };
+
   const pick = (): { target: Target; point: Vector3 } | null => {
-    if (focused) {
-      const t = targets.get(focused);
-      return t ? { target: t, point: t.object.getWorldPosition(new Vector3()) } : null;
-    }
     const centered = o.look.centered;
     if (!centered && o.look.input === "mouse" && !o.look.hovering) return null;
     ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y);
     ray.setFromCamera(ndc, o.camera);
+    ray.far = REACH;
     const live = [...targets.values()].filter(enabled);
     const owner = (hit: Intersection) => {
       let node: Object3D | null = hit.object;
       while (node && !live.some((t) => t.object === node)) node = node.parent;
       return live.find((x) => x.object === node);
     };
-    for (const hit of ray.intersectObjects([...live.map((t) => t.object), ...(o.occluders ?? [])], true)) {
+    const roots = new Set([...targets.values()].map((t) => top(t.object)));
+    for (const hit of ray.intersectObjects([...roots], true)) {
+      if (!seen(hit.object) || inHand(hit.object)) continue;
       const t = owner(hit);
-      if (isThin(hit.object) && !t?.thin) continue;
-      return t && hit.distance <= (t.reach ?? reach) ? { target: t, point: hit.point.clone() } : null;
+      if (t && (!isThin(hit.object) || t.thin)) return { target: t, point: hit.point.clone() };
+      if (solid(hit.object) && !carried(hit.object)) return null;
     }
     return null;
   };
-
-  const box = new Box3();
-  const eye = new Vector3();
-  const reachable = (t: Target) => enabled(t) && box.setFromObject(t.object).distanceToPoint(o.camera.getWorldPosition(eye)) <= (t.reach ?? reach);
 
   interface Held {
     grip: Grip;
@@ -172,7 +197,7 @@ export function createInteract(o: InteractOptions) {
   };
 
   const begin = (t: Target, at: Vector3, pointer: number) => {
-    held = { grip: t.grip!, at, reach: (t.reach ?? reach) + 0.5, pointer };
+    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer };
     o.look.enabled = false;
     t.grip!.start?.(at.clone());
   };
@@ -194,6 +219,7 @@ export function createInteract(o: InteractOptions) {
   const tap = { id: -1, at: 0, x: 0, y: 0 };
   const onDown = (e: PointerEvent) => {
     if (e.pointerType === "touch") {
+      if (onStick(e.pointerId) || tap.id >= 0) return;
       const r = o.surface.getBoundingClientRect();
       o.look.touchAim((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
       const found = pick();
@@ -225,15 +251,24 @@ export function createInteract(o: InteractOptions) {
     pull(ndc);
   };
   const onUp = (e: PointerEvent) => {
+    const finger = e.pointerType === "touch" && (e.pointerId === tap.id || e.pointerId === held?.pointer);
     if (held && e.pointerId === held.pointer) letGo();
     else if (e.pointerId === tap.id) {
       tap.id = -1;
       if (e.timeStamp - tap.at <= 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 12) act("tap");
     }
-    if (e.pointerType === "touch") hovered = point = null;
+    if (finger) o.look.touchAim(0.5, 0.5);
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Tab" || !o.look.locked || (e.target instanceof Element && e.target.closest("[role=dialog]"))) return;
+    e.preventDefault();
+    if (key.isConnected) key.focus();
+    else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
 
   o.surface.addEventListener("pointerdown", onDown);
+  window.addEventListener("keydown", onKey, true);
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
@@ -242,7 +277,7 @@ export function createInteract(o: InteractOptions) {
   const placeName = (x: number, y: number) => {
     const w = o.surface.clientWidth;
     const h = o.surface.clientHeight;
-    name.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h + 18}px) translate(-50%, 0)`;
+    name.style.transform = key.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h + 18}px) translate(-50%, 0)`;
   };
 
   return {
@@ -254,54 +289,36 @@ export function createInteract(o: InteractOptions) {
     },
     register(t: Target) {
       targets.set(t.id, t);
-      if (t.act && t.label) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = read(t.label);
-        b.addEventListener("focus", () => (focused = t.id));
-        b.addEventListener("blur", () => focused === t.id && (focused = null));
-        b.addEventListener("click", () => {
-          const now = targets.get(t.id);
-          if (!now || !reachable(now)) return;
-          hovered = now;
-          act("key");
-        });
-        buttons.set(t.id, b);
-      }
       return () => {
         targets.delete(t.id);
-        buttons.get(t.id)?.remove();
-        buttons.delete(t.id);
         if (hovered?.id === t.id) hovered = null;
       };
     },
     update() {
       if (held && o.camera.getWorldPosition(hit).distanceTo(held.at) > held.reach) letGo();
-      if (!held && o.look.input === "mouse") {
+      if (!held) {
         const found = pick();
         hovered = found?.target ?? null;
         point = found?.point ?? null;
       }
-      for (const [id, b] of buttons) {
-        const t = targets.get(id)!;
-        const show = reachable(t);
-        if (show && !b.isConnected) list.append(b);
-        else if (!show && b.isConnected) b.remove();
-      }
       layer.dataset.hover = hovered?.id ?? "";
       layer.dataset.grip = held ? "1" : "";
-      if (held) {
-        project(held.at, ndc);
+      const touch = o.look.input === "touch" && !o.look.centered;
+      if (held || touch) {
+        if (held) project(held.at, ndc);
+        else ndc.set(o.look.aim.x, o.look.aim.y);
         const r = o.surface.getBoundingClientRect();
         crosshair.el.style.translate = `${(ndc.x * r.width) / 2}px ${(-ndc.y * r.height) / 2}px`;
       } else crosshair.el.style.translate = "";
-      crosshair.set(o.look.centered || !!held, !!hovered);
+      crosshair.set(o.look.centered || !!held || touch, !!hovered);
       const label = !held && hovered?.label ? read(hovered.label) : "";
-      name.style.opacity = label ? "1" : "0";
+      keyed = label && hovered?.act ? hovered : null;
+      if (keyed && !key.isConnected) list.append(key);
+      else if (!keyed && key.isConnected) key.remove();
+      name.style.opacity = label && document.activeElement !== key ? "1" : "0";
       if (label) {
         if (name.textContent !== label) name.textContent = label;
-        const b = buttons.get(hovered!.id);
-        if (b && b.textContent !== label) b.textContent = label;
+        if (keyed && key.textContent !== label) key.textContent = label;
         if (o.look.centered) placeName(0, 0);
         else placeName(o.look.aim.x, o.look.aim.y);
       }
@@ -310,13 +327,13 @@ export function createInteract(o: InteractOptions) {
     release: letGo,
     dispose() {
       o.surface.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       window.removeEventListener("blur", letGo);
       letGo();
       layer.remove();
-      list.remove();
       targets.clear();
     },
   };

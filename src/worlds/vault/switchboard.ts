@@ -7,6 +7,7 @@ import { OPENING } from "./versionDoors";
 import { archiveVersions, type DoorStyle } from "./versions";
 
 export const BOARD_ANGLE = -126;
+export const BOARD_WIDTH = 0.3 * archiveVersions.length + 0.2;
 
 export type Flip = "on" | "off" | "trip" | "ring";
 
@@ -102,7 +103,7 @@ export function createSwitchboard(play: (s: Sound, k?: number) => void, glowTex:
   board.rotation.y = spot.facing;
   group.add(board);
 
-  const width = 0.3 * count + 0.2;
+  const width = BOARD_WIDTH;
   const b = new Builder();
   b.box([-width / 2 - 0.05, 0.88, 0], [width / 2 + 0.05, 1.98, 0.06], BRASS.clone().multiplyScalar(0.75));
   b.box([-width / 2, 0.93, 0.06], [width / 2, 1.93, 0.09], SLATE);

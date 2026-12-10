@@ -25,19 +25,33 @@ export const isMoveKey = (code: string) => code in MOVE_KEYS || code === "Space"
 export class Controls {
   readonly held = new Set<string>();
   readonly stick = { x: 0, y: 0 };
-  touchJump = false;
+  private pressed = new Set<string>();
+  private jumpHeld = false;
+  private jumpTapped = false;
+
+  get touchJump() {
+    return this.jumpHeld;
+  }
+
+  set touchJump(on: boolean) {
+    this.jumpHeld = on;
+    if (on) this.jumpTapped = true;
+  }
 
   press(code: string, down: boolean) {
     if (!(code in MOVE_KEYS) && code !== "Space" && code !== CROUCH && !RUN.has(code)) return false;
-    if (down) this.held.add(code);
-    else this.held.delete(code);
+    if (down) {
+      this.held.add(code);
+      this.pressed.add(code);
+    } else this.held.delete(code);
     return true;
   }
 
   clear() {
     this.held.clear();
+    this.pressed.clear();
     this.stick.x = this.stick.y = 0;
-    this.touchJump = false;
+    this.jumpHeld = this.jumpTapped = false;
   }
 
   get moving() {
@@ -45,9 +59,11 @@ export class Controls {
   }
 
   read(out: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false }) {
+    const keys = new Set([...this.held, ...this.pressed]);
+    this.pressed.clear();
     let x = this.stick.x;
     let z = 0 - this.stick.y;
-    for (const code of this.held) {
+    for (const code of keys) {
       const k = MOVE_KEYS[code];
       if (!k) continue;
       x += k[0];
@@ -56,9 +72,10 @@ export class Controls {
     const len = Math.hypot(x, z);
     out.x = len > 1 ? x / len : x;
     out.z = len > 1 ? z / len : z;
-    out.run = this.held.has("ShiftLeft") || this.held.has("ShiftRight") || Math.hypot(this.stick.x, this.stick.y) > 0.97;
-    out.jump = this.held.has("Space") || this.touchJump;
-    out.crouch = this.held.has(CROUCH);
+    out.run = keys.has("ShiftLeft") || keys.has("ShiftRight") || Math.hypot(this.stick.x, this.stick.y) > 0.97;
+    out.jump = keys.has("Space") || this.jumpHeld || this.jumpTapped;
+    this.jumpTapped = false;
+    out.crouch = keys.has(CROUCH);
     return out;
   }
 }

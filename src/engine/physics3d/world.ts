@@ -57,11 +57,13 @@ export class World {
   private active: Manifold[] = [];
   private stepListeners = new Set<(h: number) => void>();
   private impactListeners = new Set<(impact: Impact) => void>();
+  private clearListeners = new Set<() => void>();
   private bindings: Binding[] = [];
   private noSleep = new Set<Body>();
   private ignored = new Set<string>();
   private triangle = triangleScratch();
   private gravity = new Vector3();
+  private probe = new Body({ shape: sphere(0.1), kind: "kinematic" });
 
   constructor(o: WorldOptions = {}) {
     this.fields = o.gravity ?? [];
@@ -121,6 +123,15 @@ export class World {
 
   bind(body: Body, object: Object3D, offset?: Vector3) {
     this.bindings.push({ body, object, offset: offset ?? null });
+  }
+
+  objectsOf(body: Body) {
+    return this.bindings.filter((b) => b.body === body).map((b) => b.object);
+  }
+
+  onClear(fn: () => void) {
+    this.clearListeners.add(fn);
+    return () => this.clearListeners.delete(fn);
   }
 
   unbind(object: Object3D) {
@@ -245,7 +256,7 @@ export class World {
   }
 
   private collide(h: number, first: boolean) {
-    const margin = (b: Body) => 0.01 + Math.min(0.5, b.velocity.length() * h);
+    const margin = (b: Body) => 0.01 + Math.min(0.5, (b.velocity.length() + b.angular.length() * b.radius) * h);
     for (const b of this.bodies) this.aabb(b, b.kind === "static" ? 0 : margin(b));
     const sorted = this.bodies.slice().sort((p, q) => p.min.x - q.min.x);
     const next = new Map<string, Manifold>();
@@ -275,6 +286,7 @@ export class World {
         if (!(a.group & b.mask) || !(b.group & a.mask)) continue;
         if (!a.dynamic && !b.dynamic) continue;
         if (!a.moving && !b.moving) continue;
+        if ((a.touch === "loose" && !loose(b)) || (b.touch === "loose" && !loose(a))) continue;
         const [p, q] = a.id < b.id ? [a, b] : [b, a];
         const key = `${p.id}:${q.id}`;
         if (this.ignored.has(key)) continue;
@@ -283,7 +295,7 @@ export class World {
     }
     for (const { mesh, body: ground } of this.meshes) {
       for (const b of this.bodies) {
-        if (!b.dynamic || b.sleeping) continue;
+        if (!b.dynamic || b.sleeping || b.touch === "loose") continue;
         const m = margin(b);
         const clusters: Collision[] = [];
         mesh.query(b.min, b.max, (t) => {
@@ -386,7 +398,7 @@ export class World {
     this.refresh();
     let best: RayHit | null = null;
     for (const b of this.bodies) {
-      if (filter && !filter(b)) continue;
+      if (!b.query || (filter && !filter(b))) continue;
       if (!rayBox(origin, dir, b.min, b.max, best ? best.distance : max)) continue;
       const s = b.shape;
       let t: number | null = null;
@@ -418,12 +430,41 @@ export class World {
     return best;
   }
 
+  clearance(point: Vector3, radius: number, filter?: (b: Body) => boolean, out = new Vector3()) {
+    this.refresh();
+    const probe = this.probe;
+    probe.reshape(sphere(radius));
+    out.copy(point);
+    for (let pass = 0; pass < 3; pass++) {
+      probe.position.copy(out);
+      this.aabb(probe, 0);
+      const push = PUSH.set(0, 0, 0);
+      const deepest = (c: Collision | null, sign: number) => {
+        if (!c) return;
+        let depth = 0;
+        for (const p of c.points) depth = Math.max(depth, p.depth);
+        if (depth > 1e-5) push.addScaledVector(c.normal, sign * depth);
+      };
+      for (const b of this.bodies) {
+        if (!b.query || b.touch === "loose" || (filter && !filter(b))) continue;
+        if (b.min.x > probe.max.x || b.max.x < probe.min.x || b.min.y > probe.max.y || b.max.y < probe.min.y || b.min.z > probe.max.z || b.max.z < probe.min.z) continue;
+        deepest(this.pair(b, probe, 0), 1);
+      }
+      for (const { mesh } of this.meshes) mesh.query(probe.min, probe.max, (t) => deepest(this.triangleContact(this.triangle.load(mesh, t), probe, 0), 1));
+      if (push.lengthSq() < 1e-10) break;
+      out.add(push);
+    }
+    return out;
+  }
+
   refresh() {
     this.stamp++;
     for (const b of this.bodies) this.aabb(b, 0);
   }
 
   clear() {
+    for (const fn of [...this.clearListeners]) fn();
+    this.clearListeners.clear();
     this.bodies.length = 0;
     this.meshes.length = 0;
     this.springs.clear();
@@ -437,6 +478,8 @@ export class World {
   }
 }
 
+const PUSH = new Vector3();
+const loose = (b: Body) => b.dynamic && !b.held && b.touch === "all";
 const P0 = new Vector3();
 const P1 = new Vector3();
 const Q0 = new Vector3();

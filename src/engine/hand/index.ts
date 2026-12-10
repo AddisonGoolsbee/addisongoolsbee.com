@@ -18,7 +18,21 @@ export function onHandUse(fn: Use) {
   return () => void uses.delete(fn);
 }
 
-export const handUse = (onTarget: boolean) => [...uses].some((fn) => fn(onTarget));
+const props = new Set<Object3D>();
+
+export function holdProp(objects: Object3D[], on: boolean) {
+  for (const object of objects) {
+    if (on) props.add(object);
+    else props.delete(object);
+  }
+}
+
+export function inHand(object: Object3D) {
+  for (let node: Object3D | null = object; node; node = node.parent) if (props.has(node)) return true;
+  return false;
+}
+
+export const handUse = (onTarget: boolean) => props.size === 0 && [...uses].some((fn) => fn(onTarget));
 
 const box = new Box3();
 const size = new Vector3();
@@ -59,7 +73,7 @@ export function createHand(scene: Scene, camera: PerspectiveCamera, o: { reach?:
     rise = o.calm ? 1 : Math.min(1, rise + dt / HAND.raise);
     const e = 1 - (1 - rise) ** 3;
     if (carried) {
-      carried.visible = !shown;
+      carried.visible = !shown && props.size === 0;
       carried.position.copy(rest).y -= (1 - e) * reach * 0.6;
       if (!o.calm) carried.rotation.y += dt * 0.4;
     }

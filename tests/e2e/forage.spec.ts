@@ -176,6 +176,7 @@ test("safe mushrooms go in the basket, a tossed one stays out, and heading home 
 
   await pick(page, safe[1]);
   await page.evaluate(() => window.__forage!.look(0, -300));
+  await expect(game(page)).toHaveAttribute("data-over", "0");
   await page.mouse.down();
   await page.mouse.up();
   await expect(game(page)).toHaveAttribute("data-held", "");

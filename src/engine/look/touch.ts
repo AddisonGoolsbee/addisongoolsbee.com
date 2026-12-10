@@ -1,6 +1,9 @@
 import type { Controls } from "./controls";
 
 const REACH = 56;
+const sticks = new Set<number>();
+
+export const onStick = (pointerId: number) => sticks.has(pointerId);
 
 export interface TouchControls {
   readonly layer: HTMLElement;
@@ -45,6 +48,7 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
     layer.style.display = "";
     if (id >= 0 || !claim(e)) return;
     id = e.pointerId;
+    sticks.add(id);
     const r = root.getBoundingClientRect();
     origin.x = e.clientX;
     origin.y = e.clientY;
@@ -63,6 +67,7 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
   };
   const onUp = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
+    sticks.delete(id);
     id = -1;
     controls.stick.x = controls.stick.y = 0;
     rest();
@@ -77,7 +82,7 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
   jump.addEventListener("pointerup", jumpUp);
   jump.addEventListener("pointercancel", jumpUp);
   jump.addEventListener("pointerleave", jumpUp);
-  root.addEventListener("pointerdown", onDown);
+  root.addEventListener("pointerdown", onDown, true);
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
@@ -86,7 +91,8 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
     actions,
     claim,
     dispose() {
-      root.removeEventListener("pointerdown", onDown);
+      root.removeEventListener("pointerdown", onDown, true);
+      sticks.delete(id);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);

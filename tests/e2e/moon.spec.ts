@@ -258,7 +258,7 @@ test.describe("the moon", () => {
 
   test("clicking the ground in reach plants the flag there, E does nothing, and clicking the flag pulls it up", async ({ page }) => {
     await play(page);
-    await turnView(page, 0, 200);
+    await turnView(page, 0, 360);
     await page.keyboard.press("KeyE");
     await page.waitForTimeout(200);
     await expect(world(page)).toHaveAttribute("data-flag", "held");
@@ -283,16 +283,27 @@ test.describe("the moon", () => {
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-held", "rock");
     await turnView(page, 0, -150);
+    const hand = (await probe(page, (m) => m.loose("rock", 0))) as Point;
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-held", "");
-    await expect.poll(async () => {
-      const now = (await probe(page, (m) => m.loose("rock", 0))) as Point;
-      return Math.hypot(now[0] - rock[0], now[1] - rock[1], now[2] - rock[2]);
-    }).toBeGreaterThan(1.5);
+    await expect
+      .poll(
+        async () => {
+          const now = (await probe(page, (m) => m.loose("rock", 0))) as Point;
+          return Math.hypot(now[0] - hand[0], now[1] - hand[1], now[2] - hand[2]);
+        },
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThan(3);
   });
 
   test("the far side dust mound goes into the pocket when you click it", async ({ page }) => {
     await standAt(page, "dust");
+    await page.evaluate(async () => {
+      const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+      const dust = v.normalize(t.DUST);
+      window.__moon!.face(v.scale(dust, t.surfaceRadius(dust) + 0.04));
+    });
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "dust");
     await expect(page.getByTestId("interact-label")).toHaveText("Moon dust");

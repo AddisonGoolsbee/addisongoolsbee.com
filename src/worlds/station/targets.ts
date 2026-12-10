@@ -5,13 +5,10 @@ export interface Target {
   id: string;
   label(): string;
   meshes: THREE.Object3D[];
-  reach?: number;
   enabled?(): boolean;
   press?(): void;
   grip?: Grip;
 }
-
-export const REACH = 2.5;
 
 export class Targets {
   readonly list: Target[] = [];
@@ -28,7 +25,7 @@ export class Targets {
     this.offs.set(
       t,
       t.meshes.map((object, i) =>
-        this.interact.register({ id: i ? `${t.id}:${i}` : t.id, label: () => t.label(), object, reach: t.reach, enabled: live, act: t.press && (() => t.press!()), grip: t.grip }),
+        this.interact.register({ id: i ? `${t.id}:${i}` : t.id, label: () => t.label(), object, enabled: live, act: t.press && (() => t.press!()), grip: t.grip }),
       ),
     );
     return t;
