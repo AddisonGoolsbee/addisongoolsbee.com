@@ -64,7 +64,7 @@ export interface World {
   resetView(): void;
   resize(): void;
   dispose(): void;
-  test: { flyTo(yaw: number, pitch: number, dist: number): void; look(dx: number, dy: number): void };
+  test: { flyTo(yaw: number, pitch: number, dist: number): void };
 }
 
 const MARK_STARS: [number, number][] = [
@@ -722,9 +722,6 @@ export function createWorld(opts: WorldOptions): World {
       flyTo(yaw, pitch, dist) {
         stopCinema();
         flyTo(rig, yaw, pitch, dist, false);
-      },
-      look(dx, dy) {
-        look.move(dx, dy);
       },
     },
     dispose() {

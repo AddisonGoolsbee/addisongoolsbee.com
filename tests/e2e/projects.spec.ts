@@ -155,7 +155,9 @@ test("keeps a free cursor, orbits by drag with a little coast, zooms with the wh
   expect((await pose(page)).pitch).toBeCloseTo(start.pitch, 3);
 
   const before = await labelX(page, "rankyale");
-  await page.evaluate(() => (window as unknown as { __projects: { look(dx: number, dy: number): void } }).__projects.look(-120, 0));
+  const hooked = await pose(page);
+  await page.evaluate(() => window.__look!.move(-120, 0));
+  await expect.poll(async () => turned(hooked.yaw, (await pose(page)).yaw)).toBeGreaterThan(0.05);
   await settle(page);
   expect(Math.abs(before - 120 - (await labelX(page, "rankyale")))).toBeLessThan(12);
 
