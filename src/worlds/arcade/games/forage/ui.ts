@@ -29,11 +29,15 @@ export interface UiState {
   moved: boolean;
   guideOpen: boolean;
   confirmHome: boolean;
+  paused: boolean;
   spawn: Spawn | null;
   underside: boolean;
+  seenUnder: boolean;
   press: PressResult | null;
   closing: boolean;
   end: RunEnd | null;
+  banked: number;
+  culprit: string | null;
   best: number;
   newBest: boolean;
   muted: boolean;
@@ -51,6 +55,8 @@ export interface Actions {
   askHome(): void;
   cancelHome(): void;
   goHome(): void;
+  pause(): void;
+  resume(): void;
   turnOver(): void;
   press(): void;
   pick(): void;
@@ -74,11 +80,15 @@ export const createUi = (touch: boolean, reduced: boolean) =>
     moved: false,
     guideOpen: false,
     confirmHome: false,
+    paused: false,
     spawn: null,
     underside: false,
+    seenUnder: false,
     press: null,
     closing: false,
     end: null,
+    banked: 0,
+    culprit: null,
     best: 0,
     newBest: false,
     muted: false,

@@ -2,7 +2,7 @@ import { createComponent, render } from "solid-js/web";
 import { Vector2, WebGLRenderer } from "three";
 import type { ArcadeHost } from "../../types";
 import { Sound } from "./audio";
-import { Field, type Shroom } from "./field";
+import { Field, REACH, type Shroom } from "./field";
 import type { Spawn } from "./forest";
 import { Hud } from "./hud";
 import { Inspector, type Press } from "./inspect";
@@ -120,6 +120,10 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       moved: false,
       guideOpen: false,
       confirmHome: false,
+      paused: false,
+      seenUnder: false,
+      banked: 0,
+      culprit: null,
       newBest: false,
       best: host.best(),
       gain: null,
@@ -130,9 +134,11 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   function finish() {
     if (ui.phase === "over") return;
     const before = host.best();
-    host.submit(run.grams);
+    const banked = run.banked;
+    host.submit(banked);
     const end = run.end!;
-    setUi({ phase: "over", end, best: host.best(), newBest: run.grams > before, spawn: null, guideOpen: false, confirmHome: false, near: false });
+    const culprit = end.spawn ? inspector.thumbnail(end.spawn.traits, end.spawn.variant, 192) : null;
+    setUi({ phase: "over", end, banked, culprit, best: host.best(), newBest: banked > before, spawn: null, guideOpen: false, confirmHome: false, paused: false, near: false });
     if (end.reason !== "deadly") sound.chime();
   }
 
@@ -143,7 +149,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     const list = presses.get(s.spawn.id) ?? [];
     presses.set(s.spawn.id, list);
     field.target = s;
-    setUi({ phase: "inspect", spawn: s.spawn, underside: false, press: null, closing: false, near: false });
+    setUi({ phase: "inspect", spawn: s.spawn, underside: false, seenUnder: false, press: null, closing: false, near: false });
     inspector.setSize(stageSize[0], stageSize[1], dpr());
     inspector.show(s.spawn, list);
     setUi("press", inspector.result);
@@ -167,13 +173,22 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       setUi("guideOpen", !ui.guideOpen);
     },
     askHome() {
-      if (ui.phase === "play") setUi({ confirmHome: true, guideOpen: false });
+      if (ui.phase === "play" && !run.end) setUi({ confirmHome: true, guideOpen: false, paused: false });
+    },
+    pause() {
+      if (!playing() || run.end) return;
+      held.clear();
+      dragging = false;
+      setUi("paused", true);
+    },
+    resume() {
+      setUi("paused", false);
     },
     cancelHome() {
       setUi("confirmHome", false);
     },
     goHome() {
-      setUi("confirmHome", false);
+      setUi({ confirmHome: false, paused: false });
       run.goHome();
       finish();
     },
@@ -265,7 +280,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     const rect = canvas.getBoundingClientRect();
     return new Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
   };
-  const playing = () => ui.phase === "play" && !ui.guideOpen && !ui.confirmHome;
+  const playing = () => ui.phase === "play" && !ui.guideOpen && !ui.confirmHome && !ui.paused;
 
   const onPointerDown = (e: PointerEvent) => {
     if (!playing()) return;
@@ -320,14 +335,17 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
-    if (key === "escape" && (ui.phase === "inspect" || ui.confirmHome || ui.guideOpen)) e.stopPropagation();
+    if (key === "escape" && (ui.phase === "play" || ui.phase === "inspect")) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
     if (key === "tab") tabbing = true;
     const activates = key === "enter" || key === " ";
     if (activates && chosen(e)) return;
     if (MOVE[key] || activates) e.preventDefault();
     if (MOVE[key]) {
       held.add(key);
-      if (ui.phase === "play") {
+      if (playing()) {
         steer.goal = null;
         pending = null;
         setUi("moved", true);
@@ -344,7 +362,10 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
         if (key === "enter" || key === " ") actions.enter();
         return;
       case "play":
-        if (ui.confirmHome) {
+        if (ui.paused) {
+          if (key === "escape" || key === "p" || key === "enter") actions.resume();
+          else if (key === "h") actions.goHome();
+        } else if (ui.confirmHome) {
           if (key === "enter") actions.goHome();
           if (key === "escape") actions.cancelHome();
         } else if (ui.guideOpen) {
@@ -352,7 +373,8 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
         } else if (key === "e" || key === "enter" || key === " ") {
           const target = field.nearest();
           if (target) openInspect(target);
-        } else if (key === "g") actions.toggleGuide();
+        } else if (key === "escape" || key === "p") actions.pause();
+        else if (key === "g") actions.toggleGuide();
         else if (key === "h") actions.askHome();
         return;
       case "inspect":
@@ -382,7 +404,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     const t = run.t;
     const sun = sunlight(t);
     if (!lanternLit(t)) {
-      dark.style.background = `radial-gradient(130% 100% at 50% 50%, rgba(5,7,15,0) 50%, rgba(5,7,15,${(0.3 + 0.4 * (1 - sun)).toFixed(3)}))`;
+      dark.style.background = `radial-gradient(130% 100% at 50% 50%, rgba(5,7,15,0) 50%, rgba(5,7,15,${(0.24 + 0.3 * (1 - sun)).toFixed(3)}))`;
       return;
     }
     const p = field.player;
@@ -391,7 +413,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     const [qx] = field.projectPoint(p.x + lightRadius(t), y, p.z, width, height);
     const r = Math.max(1, Math.abs(qx - px) * (1 - closing));
     const k = Math.min(1, (t - LANTERN_AT) / (1 - LANTERN_AT));
-    const depth = Math.min(0.97, 0.6 + 0.37 * k + closing);
+    const depth = Math.min(0.97, 0.45 + 0.45 * k + closing);
     dark.style.background = `radial-gradient(circle at ${px.toFixed(1)}px ${py.toFixed(1)}px, rgba(5,7,15,0) ${(r * 0.42).toFixed(1)}px, rgba(5,7,15,${(depth * 0.6).toFixed(3)}) ${(r * 0.82).toFixed(1)}px, rgba(5,7,15,${depth.toFixed(3)}) ${(r * 1.15).toFixed(1)}px)`;
   }
 
@@ -406,6 +428,9 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     d.end = run.end?.reason ?? "";
     d.thumbs = String(Object.keys(ui.thumbs).length);
     d.underside = ui.underside ? "1" : "0";
+    d.seen = ui.seenUnder ? "1" : "0";
+    d.menu = ui.paused ? "pause" : ui.confirmHome ? "home" : ui.guideOpen ? "guide" : "";
+    d.banked = String(ui.banked);
     d.player = `${field.player.x.toFixed(2)},${field.player.z.toFixed(2)}`;
     d.pressed = ui.press ? "1" : "0";
     spotsClock -= dt;
@@ -438,7 +463,10 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       if (pending !== null) {
         const s = field.shrooms.get(pending)!;
         if (!field.available(s)) pending = null;
-        else if (Math.hypot(s.spawn.x - field.player.x, s.spawn.z - field.player.z) < 1.3) openInspect(s);
+        else {
+          const d = Math.hypot(s.spawn.x - field.player.x, s.spawn.z - field.player.z);
+          if (d < 1.3 || (d < REACH && field.speed < 0.15)) openInspect(s);
+        }
       }
       if (!jugToast && Math.hypot(run.forest.jug.x - field.player.x, run.forest.jug.z - field.player.z) < 1.8) {
         jugToast = true;
@@ -458,7 +486,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       const pitch = (held.has("w") || held.has("arrowup") ? -1 : 0) + (held.has("s") || held.has("arrowdown") ? 1 : 0);
       if (yaw || pitch) inspector.drag(yaw * dt * 260, pitch * dt * 200);
       inspector.update(dt, time);
-      if (inspector.underside !== ui.underside && inspector.underside) setUi("underside", true);
+      if (inspector.underside !== ui.underside) setUi({ underside: inspector.underside, seenUnder: ui.seenUnder || inspector.underside });
       const result = inspector.result;
       if (result && result.id !== ui.press?.id) setUi("press", result);
     } else {
@@ -472,7 +500,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     }
     if (run.t >= 0.9 && !lateToast) {
       lateToast = true;
-      toast("The lantern is nearly out. Head home soon.");
+      toast("The lantern is nearly out. Head home or lose half the basket.");
     }
     if (run.end && ui.phase !== "over") {
       if (run.end.reason === "night") {

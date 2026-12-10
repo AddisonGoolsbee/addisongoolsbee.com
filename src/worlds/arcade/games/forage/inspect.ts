@@ -336,6 +336,7 @@ export class Inspector {
         const done = this.outro.done;
         this.outro = null;
         done();
+        return;
       }
     }
     this.pivot.scale.setScalar(s);

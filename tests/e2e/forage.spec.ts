@@ -122,9 +122,12 @@ test("a seeded run picks safe mushrooms, heads home and raises the best", async 
   await expect(game(page)).toHaveAttribute("data-grams", "0");
 });
 
-test("one deadly pick ends the run and names what gave it away", async ({ page }) => {
+test("one deadly pick loses the whole basket and shows what gave it away", async ({ page }) => {
   await open(page);
   await begin(page);
+  await walkTo(page, safe[0]);
+  await page.getByTestId("forage-pick").click();
+  await settle(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
   const bad = deadly[0];
   await walkTo(page, bad);
   await page.getByTestId("forage-pick").click();
@@ -132,8 +135,50 @@ test("one deadly pick ends the run and names what gave it away", async ({ page }
   const over = page.getByTestId("forage-over");
   await expect(over).toHaveAttribute("data-reason", "deadly");
   await expect(over).toContainText(bad.species ? bad.species.name : "wasn't in your guide");
+  await expect(game(page)).toHaveAttribute("data-banked", "0");
   await expect(page.getByTestId("forage-score")).toHaveText("0");
+  await expect(over).toContainText(`${safe[0].grams} g picked`);
+  await expect(page.getByTestId("forage-culprit").locator("img")).toHaveCount(2);
+  await expect(page.getByTestId("forage-off").first()).toBeVisible();
   await expect(page.getByTestId("arcade-best")).toHaveText("0");
+});
+
+test("Esc closes the panel it is printed on and pauses instead of leaving", async ({ page }) => {
+  await open(page);
+  await begin(page);
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-menu", "pause");
+  await expect(page.getByTestId("forage-paused")).toBeVisible();
+  const t = await game(page).getAttribute("data-t");
+  await page.waitForTimeout(400);
+  await expect(game(page)).toHaveAttribute("data-t", t!);
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-menu", "");
+  await page.keyboard.press("g");
+  await expect(game(page)).toHaveAttribute("data-menu", "guide");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-menu", "");
+  await page.keyboard.press("h");
+  await expect(game(page)).toHaveAttribute("data-menu", "home");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-menu", "");
+
+  await walkTo(page, safe[0]);
+  const turn = page.getByTestId("forage-turn");
+  await expect(turn).toContainText("Turn over");
+  await page.keyboard.press("f");
+  await expect(turn).toContainText("Turn back");
+  await page.keyboard.press("f");
+  await expect(turn).toContainText("Turn over");
+  await expect(game(page)).toHaveAttribute("data-underside", "0");
+  await expect(game(page)).toHaveAttribute("data-seen", "1");
+  await page.keyboard.press("Escape");
+  await settle(game(page)).toHaveAttribute("data-phase", "play");
+  await expect(page).toHaveURL(/game=forage/);
+
+  await page.getByTestId("forage-pause").click();
+  await page.getByTestId("forage-abandon").click();
+  await expect(game(page)).toHaveCount(0);
 });
 
 test("plays from the keyboard: walk, inspect, turn, press, leave and pick", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { For, onMount, Show, type JSX } from "solid-js";
-import { twinsOf, type Species } from "./guide";
+import { byLook, closestEdible, twinsOf, type Species } from "./guide";
 import { LANTERN_AT } from "./ramp";
 import { CAP_HEX, describe, type TraitKey, type Traits } from "./traits";
 import type { Actions, UiState } from "./ui";
@@ -22,6 +22,7 @@ const ICONS = {
   press: "M12 3v9m-4-4 4 4 4-4M5 18c2-2 4-3 7-3s5 1 7 3",
   check: "M5 12.5 10 17 19 7",
   arrow: "M5 12h13m-5-5 5 5-5 5",
+  pause: "M9 5v14M15 5v14",
 };
 
 const BRUISE_WORDS: Record<Traits["bruise"], string> = { none: "No bruise", blue: "Bruised blue", red: "Bruised red" };
@@ -76,22 +77,22 @@ function SpeciesCard(props: { ui: UiState; species: Species; compact: boolean })
 const Rules = () => (
   <ol class="fg-rules">
     <li>
-      <b>Match exactly.</b> Pick a mushroom only when every detail matches one of the three edible species.
+      <b>Match exactly.</b> Pick a mushroom only when every detail matches one of the three edible species. Not in the guide? Leave it.
     </li>
     <li>
       <b>Mind the twins.</b> Each has deadly twins one detail off. Turn it over. Press it to see if it bruises.
     </li>
     <li>
-      <b>Not in the guide? Leave it.</b> One bad pick ends the run. Night ends it too.
+      <b>Get home before dark.</b> Heading home banks the basket. One bad pick loses all of it, and nightfall spills half.
     </li>
   </ol>
 );
 
 function GuideBook(props: { ui: UiState; compact: boolean }) {
   const species = () => {
-    const edible = props.ui.guide?.edible ?? [];
-    const color = props.ui.spawn?.traits.color;
-    return props.compact && color ? [...edible].sort((a, b) => Number(b.traits.color === color) - Number(a.traits.color === color)) : edible;
+    const guide = props.ui.guide!;
+    const spawn = props.ui.spawn;
+    return props.compact && spawn ? byLook(guide, spawn.traits) : guide.edible;
   };
   return (
     <div class="fg-book" classList={{ "fg-book-compact": props.compact }}>
@@ -143,7 +144,13 @@ function TopBar(props: { ui: UiState; act: Actions }) {
         <button class="fg-tool" onClick={() => props.act.toggleMute()} aria-label={props.ui.muted ? "Unmute" : "Mute"}>
           <Icon d={props.ui.muted ? ICONS.mute : ICONS.sound} />
         </button>
-        <button class="fg-tool" data-testid="forage-home" onClick={() => props.act.askHome()} aria-label="Head home">
+        <button class="fg-tool" data-testid="forage-pause" onClick={() => props.act.pause()} aria-label="Pause">
+          <Icon d={ICONS.pause} />
+          <Show when={!props.ui.touch}>
+            <Keycap>Esc</Keycap>
+          </Show>
+        </button>
+        <button class="fg-tool" classList={{ "fg-tool-late": props.ui.t > 0.85 && props.ui.grams > 0 }} data-testid="forage-home" onClick={() => props.act.askHome()} aria-label="Head home">
           <Icon d={ICONS.home} />
           <span class="fg-tool-label">Head home</span>
         </button>
@@ -154,14 +161,14 @@ function TopBar(props: { ui: UiState; act: Actions }) {
 
 function Prompt(props: { ui: UiState }) {
   const kind = () => {
-    if (props.ui.phase !== "play" || props.ui.guideOpen || props.ui.confirmHome) return "";
+    if (props.ui.phase !== "play" || props.ui.guideOpen || props.ui.confirmHome || props.ui.paused) return "";
     if (props.ui.near) return "near";
     return props.ui.moved ? "" : "move";
   };
   return (
     <Show when={kind()} keyed>
       {(k) => (
-        <div class="fg-prompt" data-testid="forage-prompt">
+        <div class="fg-prompt" classList={{ "fg-prompt-hint": k === "move" }} data-testid="forage-prompt">
           <Show when={k === "near"} fallback={props.ui.touch ? "Tap to walk, hold to steer" : <><Keycap>WASD</Keycap> or click to walk</>}>
             {props.ui.touch ? "Tap the mushroom to look closer" : <><Keycap>E</Keycap> Look closer</>}
           </Show>
@@ -184,7 +191,7 @@ function Title(props: { ui: UiState; act: Actions }) {
         <p class="fg-lede">Dusk is coming. Fill your basket with mushrooms you are sure of.</p>
         <Rules />
         <button ref={go} class="fg-go" data-testid="forage-begin" onClick={() => props.act.begin()}>
-          Open today's field guide
+          Open the field guide
           <Show when={!props.ui.touch}>
             <Keycap>Enter</Keycap>
           </Show>
@@ -240,7 +247,7 @@ function Inspect(props: { ui: UiState; act: Actions }) {
               <Icon d={ICONS.check} size={14} />
               Cap
             </span>
-            <span class="fg-check" classList={{ "fg-check-on": props.ui.underside }}>
+            <span class="fg-check" classList={{ "fg-check-on": props.ui.seenUnder }}>
               <Icon d={ICONS.check} size={14} />
               Underside
             </span>
@@ -304,35 +311,77 @@ function Inspect(props: { ui: UiState; act: Actions }) {
 
 function verdict(ui: UiState) {
   const end = ui.end!;
-  if (end.reason === "night") return { title: "Night fell.", body: "You followed your lantern back to the trail." };
-  if (end.reason === "home") return { title: "You headed home.", body: "A careful forager lives to forage again." };
-  const species = end.spawn?.species;
-  if (!species) return { title: "That one wasn't in your guide.", body: "Anything you cannot match exactly is deadly in these woods." };
-  const parent = ui.guide?.edible.find((e) => e.id === species.parent);
-  return {
-    title: `That was a ${species.name}.`,
-    body: `A deadly twin of the ${parent?.name}. One detail gives it away: ${describe(species.differs!, species.traits)}.`,
-  };
+  const lost = ui.grams - ui.banked;
+  if (end.reason === "night") return { title: "Night fell.", body: lost ? `You found the trail by the last of the lantern, but spilled ${lost} g in the dark.` : "You found the trail by the last of the lantern." };
+  if (end.reason === "home") return { title: "You headed home.", body: "Everything in the basket is yours. A careful forager lives to forage again." };
+  const species = end.spawn!.species;
+  if (!species) return { title: "That one wasn't in your guide.", body: "Anything you cannot match exactly is deadly in these woods. The basket is lost." };
+  const parent = ui.guide!.edible.find((e) => e.id === species.parent)!;
+  return { title: `That was a ${species.name}.`, body: `A deadly twin of the ${parent.name}. The basket is lost.` };
+}
+
+const MAX_OFF = 3;
+
+function Culprit(props: { ui: UiState }) {
+  const spawn = props.ui.end!.spawn!;
+  const match = () => closestEdible(props.ui.guide!, spawn.traits);
+  const shown = () => ORDER.filter((k) => match().off.includes(k)).slice(0, MAX_OFF);
+  return (
+    <div class="fg-culprit" data-testid="forage-culprit">
+      <div class="fg-pair">
+        <figure>
+          <img class="fg-thumb" src={props.ui.culprit!} alt="The mushroom you picked" />
+          <figcaption>You picked</figcaption>
+        </figure>
+        <figure>
+          <img class="fg-thumb" src={props.ui.thumbs[match().species.id]} alt={`The guide's ${match().species.name}`} />
+          <figcaption>Guide: {match().species.name}</figcaption>
+        </figure>
+      </div>
+      <p class="fg-twins-label">{match().off.length === 1 ? "The detail that was off" : `${match().off.length} details were off`}</p>
+      <ul class="fg-off">
+        <For each={shown()}>
+          {(k) => (
+            <li data-testid="forage-off" data-key={k}>
+              <Chip k={k} traits={spawn.traits} odd />
+              <span class="fg-vs">guide says</span>
+              <Chip k={k} traits={match().species.traits} />
+            </li>
+          )}
+        </For>
+      </ul>
+      <Show when={match().off.length > MAX_OFF}>
+        <p class="fg-fine">and {match().off.length - MAX_OFF} more.</p>
+      </Show>
+    </div>
+  );
 }
 
 function Over(props: { ui: UiState; act: Actions }) {
   const v = () => verdict(props.ui);
+  const reason = () => props.ui.end!.reason;
   let go!: HTMLButtonElement;
   onMount(() => {
     if (!props.ui.touch) go.focus({ preventScroll: true });
   });
   return (
-    <div class="fg-veil" classList={{ "fg-veil-poison": props.ui.end?.reason === "deadly" }}>
-      <section class="fg-card fg-over" data-testid="forage-over" data-reason={props.ui.end?.reason}>
+    <div class="fg-veil" classList={{ "fg-veil-poison": reason() === "deadly" }}>
+      <section class="fg-card fg-over" data-testid="forage-over" data-reason={reason()}>
         <p class="fg-eyebrow">Woods no. {props.ui.seed}</p>
         <h2>{v().title}</h2>
         <p class="fg-lede">{v().body}</p>
+        <Show when={reason() === "deadly"}>
+          <Culprit ui={props.ui} />
+        </Show>
         <div class="fg-score">
-          <b data-testid="forage-score">{props.ui.grams}</b>
-          <span>g in the basket</span>
+          <b data-testid="forage-score">{props.ui.banked}</b>
+          <span>g banked</span>
+          <Show when={props.ui.grams > props.ui.banked}>
+            <s class="fg-lost">{props.ui.grams} g picked</s>
+          </Show>
         </div>
         <p class="fg-best">
-          {props.ui.count} {props.ui.count === 1 ? "mushroom" : "mushrooms"}.{" "}
+          {props.ui.count} {props.ui.count === 1 ? "mushroom" : "mushrooms"} picked.{" "}
           <Show when={props.ui.newBest} fallback={<>Best {props.ui.best} g.</>}>
             <span class="fg-newbest">New best!</span>
           </Show>
@@ -368,7 +417,7 @@ function Confirm(props: { ui: UiState; act: Actions }) {
     <div class="fg-veil">
       <section class="fg-card fg-confirm" data-testid="forage-confirm">
         <h2>Head home with {props.ui.grams} g?</h2>
-        <p class="fg-lede">Your run ends and the basket counts.</p>
+        <p class="fg-lede">Home is the only place the basket is safe. Your run ends here.</p>
         <div class="fg-row">
           <button class="fg-soft" onClick={() => props.act.cancelHome()}>
             Keep foraging
@@ -388,6 +437,39 @@ function Confirm(props: { ui: UiState; act: Actions }) {
   );
 }
 
+function Paused(props: { ui: UiState; act: Actions }) {
+  let go!: HTMLButtonElement;
+  onMount(() => {
+    if (!props.ui.touch) go.focus({ preventScroll: true });
+  });
+  return (
+    <div class="fg-veil">
+      <section class="fg-card fg-confirm" data-testid="forage-paused">
+        <p class="fg-eyebrow">Paused</p>
+        <h2>The woods will wait.</h2>
+        <p class="fg-lede">{props.ui.grams} g in the basket. Leaving the woods now throws the run away.</p>
+        <div class="fg-row">
+          <button ref={go} class="fg-go" data-testid="forage-resume" onClick={() => props.act.resume()}>
+            Keep foraging
+            <Show when={!props.ui.touch}>
+              <Keycap>Esc</Keycap>
+            </Show>
+          </button>
+          <button class="fg-soft" data-testid="forage-pause-home" onClick={() => props.act.goHome()}>
+            Head home
+            <Show when={!props.ui.touch}>
+              <Keycap>H</Keycap>
+            </Show>
+          </button>
+          <button class="fg-leave" data-testid="forage-abandon" onClick={() => props.act.exit()}>
+            Leave the woods
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function Hud(props: { ui: UiState; act: Actions }) {
   const ui = props.ui;
   return (
@@ -395,14 +477,16 @@ export function Hud(props: { ui: UiState; act: Actions }) {
       <Show when={ui.phase === "play" || ui.phase === "inspect"}>
         <TopBar ui={ui} act={props.act} />
       </Show>
-      <Prompt ui={ui} />
-      <Show when={(ui.phase === "play" || ui.phase === "inspect") && !ui.confirmHome && ui.toast} keyed>
-        {(toast) => (
-          <div class="fg-toast" role="status">
-            {toast.text}
-          </div>
-        )}
-      </Show>
+      <div class="fg-notes">
+        <Prompt ui={ui} />
+        <Show when={(ui.phase === "play" || ui.phase === "inspect") && !ui.confirmHome && !ui.paused && ui.toast} keyed>
+          {(toast) => (
+            <div class="fg-toast" role="status">
+              {toast.text}
+            </div>
+          )}
+        </Show>
+      </div>
       <Show when={ui.phase === "title"}>
         <Title ui={ui} act={props.act} />
       </Show>
@@ -417,6 +501,9 @@ export function Hud(props: { ui: UiState; act: Actions }) {
       </Show>
       <Show when={ui.confirmHome}>
         <Confirm ui={ui} act={props.act} />
+      </Show>
+      <Show when={ui.paused}>
+        <Paused ui={ui} act={props.act} />
       </Show>
     </>
   );

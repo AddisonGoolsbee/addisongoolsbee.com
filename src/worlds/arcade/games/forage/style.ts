@@ -31,10 +31,16 @@ export const css = `
 .fg-tool .fg-key, .fg-prompt .fg-key { background: rgba(232,237,255,.12); border-bottom-color: rgba(232,237,255,.22); }
 .fg-prompt .fg-key { margin-right: 6px; }
 
-.fg-prompt, .fg-toast { position: absolute; left: 50%; transform: translateX(-50%); padding: 11px 20px; border-radius: 999px; font: 500 16px Fredoka, sans-serif; white-space: nowrap; pointer-events: none; animation: fg-pop .55s ${spring} both; z-index: 2; }
-.fg-prompt { bottom: 28px; background: rgba(10,14,31,.74); color: #fffdf6; box-shadow: 0 10px 26px -12px rgba(0,0,0,.9); }
-.fg-toast { top: 72px; background: #ffcf3f; color: #1a2138; box-shadow: 0 12px 30px -12px rgba(185,138,0,.8); z-index: 6; }
-@keyframes fg-pop { from { opacity: 0; transform: translateX(-50%) translateY(12px) scale(.8); } to { opacity: 1; transform: translateX(-50%); } }
+.fg-notes { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 6; }
+.fg-prompt, .fg-toast { padding: 9px 18px; border-radius: 999px; font: 500 15px Fredoka, sans-serif; white-space: nowrap; animation: fg-pop .55s ${spring} both; }
+.fg-prompt { background: rgba(10,14,31,.74); color: #fffdf6; box-shadow: 0 10px 26px -12px rgba(0,0,0,.9); }
+.fg-prompt-hint { animation: fg-pop .55s ${spring} both, fg-hint-out .8s ease-in 8s forwards; }
+@keyframes fg-hint-out { to { opacity: 0; transform: translateY(-8px) scale(.9); } }
+.fg-toast { background: #ffcf3f; color: #1a2138; box-shadow: 0 12px 30px -12px rgba(185,138,0,.8); }
+@keyframes fg-pop { from { opacity: 0; transform: translateY(-10px) scale(.8); } }
+.fg-tool-late { background: #ffcf3f; color: #1a2138; animation: fg-late 1.4s ease-in-out infinite; }
+.fg-tool-late:hover { background: #ffe07a; }
+@keyframes fg-late { 50% { box-shadow: 0 0 0 7px rgba(255,207,63,.28), 0 8px 22px -10px rgba(0,0,0,.8); } }
 
 .fg-veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(5,7,15,.55); z-index: 5; animation: fg-fade .35s ease-out both; }
 .fg-veil-soft { background: radial-gradient(80% 70% at 50% 50%, rgba(5,7,15,.15), rgba(5,7,15,.6)); }
@@ -117,10 +123,22 @@ export const css = `
 
 .fg-over { width: min(540px, 100%); padding: 30px 34px 26px; }
 .fg-over h2 { font-size: 34px; line-height: 1.08; }
-.fg-score { display: flex; align-items: baseline; gap: 10px; margin-top: 18px; }
+.fg-score { display: flex; align-items: baseline; gap: 10px; margin-top: 16px; }
 .fg-score b { font: 600 68px/1 Fredoka, sans-serif; color: #115e59; animation: fg-bump .9s ${spring} .25s both; }
 .fg-score span { font-size: 18px; color: #4f556e; }
 .fg-newbest { color: #b98a00; font-weight: 800; }
+.fg-lost { font: 600 17px Fredoka, sans-serif; color: #a3132f; text-decoration-thickness: 2px; }
+.fg-culprit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: start; margin-top: 14px; padding: 12px 14px; border-radius: 20px; background: #fffdf6; box-shadow: inset 0 0 0 1px rgba(26,33,56,.06); }
+.fg-culprit > :not(.fg-pair) { grid-column: 2; }
+.fg-culprit .fg-twins-label { margin-top: 2px; }
+.fg-culprit .fg-fine { margin: 2px 0 0; }
+.fg-pair { grid-row: 1 / span 3; display: flex; gap: 10px; }
+.fg-pair .fg-thumb { width: 76px; height: 76px; border-radius: 14px; }
+.fg-pair figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font: 800 12.5px Nunito, sans-serif; color: #4f556e; text-align: center; }
+.fg-pair figure:first-child .fg-thumb { box-shadow: 0 0 0 3px #ff4d6d; }
+.fg-off { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.fg-off li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fg-vs { font-size: 13px; color: #4f556e; }
 .fg-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .fg-confirm { width: min(460px, 100%); padding: 26px 28px 22px; }
 .fg-confirm h2 { font-size: 26px; }
@@ -150,8 +168,12 @@ export const css = `
 .fg[data-narrow="1"] .fg-compare { padding: 12px 12px 8px; }
 .fg[data-narrow="1"] .fg-decide { padding: 10px; }
 .fg[data-narrow="1"] .fg-decide button { flex: 1; min-width: 0; }
-.fg[data-narrow="1"] .fg-prompt { bottom: 22px; font-size: 14.5px; }
-.fg[data-narrow="1"] .fg-toast { top: 62px; font-size: 14.5px; white-space: normal; width: max-content; max-width: 86%; text-align: center; }
+.fg[data-narrow="1"] .fg-notes { top: 60px; width: 92%; }
+.fg[data-narrow="1"] .fg-prompt { font-size: 14.5px; }
+.fg[data-narrow="1"] .fg-toast { font-size: 14.5px; white-space: normal; text-align: center; }
+.fg[data-narrow="1"] .fg-culprit { grid-template-columns: minmax(0, 1fr); }
+.fg[data-narrow="1"] .fg-culprit > :not(.fg-pair) { grid-column: 1; }
+.fg[data-narrow="1"] .fg-pair { grid-row: auto; }
 .fg[data-narrow="1"] .fg-over { padding: 24px 22px 20px; }
 .fg[data-narrow="1"] .fg-row button { flex: 1 1 auto; }
 .fg[data-reduced="1"] *, .fg[data-reduced="1"] *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
