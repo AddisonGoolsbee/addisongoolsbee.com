@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
 import { createInteract } from "../../engine/interact";
-import { bindLook } from "../../engine/look";
+import { bindLook, Controls, createTouchControls, Look, LOOK } from "../../engine/look";
 import { pocket } from "../../pocket";
 import { createAirlockView } from "./airlockView";
 import { bayDoor, CELL_CRATE } from "./bayView";
@@ -11,8 +11,6 @@ import { createDeckView, MISSING_STAR, SCOPE_EYE } from "./deckView";
 import { disposeTree, shared } from "./geo";
 import { DOWN, faceOnPlate, FACE_NAME, visit, type Face, type Tour } from "./gravity";
 import { createHubView, LOCKER_CODE } from "./hubView";
-import { Input } from "./input";
-import { ZoomLook } from "./zoomLook";
 import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./layout";
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
 import { createNookView } from "./nookView";
@@ -158,7 +156,7 @@ export function createStation(o: StationOptions) {
   let introT = 0;
 
   const PLAY_PITCH: [number, number] = [-1.3, 1.3];
-  const look = new ZoomLook({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH, reduced: calm });
+  const look = new Look({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH });
   let playView = { yaw: SPAWN.yaw, pitch: 0 };
   const eye = new THREE.Vector3();
   const near = new THREE.Vector3();
@@ -407,7 +405,7 @@ export function createStation(o: StationOptions) {
     mode = "scope";
     playView = { yaw: look.yaw, pitch: look.pitch };
     look.pitchRange = [-0.2, 1.2];
-    look.zoom = 0.25;
+    look.sensitivity = LOOK.mouse * 0.25;
     look.set(Math.atan2(-MISSING_STAR.x, -MISSING_STAR.z) + 0.12, Math.asin(MISSING_STAR.y) - 0.03);
     pocket.at(PLACE.telescope, false);
   };
@@ -415,7 +413,7 @@ export function createStation(o: StationOptions) {
     if (mode !== "scope") return;
     mode = "play";
     look.pitchRange = PLAY_PITCH;
-    look.zoom = 1;
+    look.sensitivity = LOOK.mouse;
     look.set(playView.yaw, playView.pitch);
     pocket.at(PLACE.telescope, false);
   };
@@ -427,14 +425,31 @@ export function createStation(o: StationOptions) {
     o.hud.fade("#fff5dc", 1, 2400);
   };
 
-  const input = new Input(o.root, {
-    key: (code, down, repeat) => key(code, down, repeat),
-    gesture: () => {
-      sound.wake();
-      if (mode === "intro" && introT > 0.4) endIntro();
-    },
-  });
-  const unbindLook = bindLook(o.canvas, look, { claim: (e) => input.owns(e.pointerId) });
+  const controls = new Controls();
+  const touch = createTouchControls(o.root, controls);
+  const binding = bindLook(o.canvas, look, { controls, claim: touch.claim });
+  let crouchKey = false;
+  let suspended = false;
+  const gesture = () => {
+    sound.wake();
+    if (mode === "intro" && introT > 0.4) endIntro();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.target as HTMLElement).closest?.("a,button,input,textarea")) return;
+    const down = e.type === "keydown";
+    if (e.code === "KeyC") crouchKey = down;
+    if (!down) return;
+    gesture();
+    if (!e.repeat && key(e.code)) e.preventDefault();
+  };
+  const onBlur = () => (crouchKey = false);
+  const onMenu = (e: Event) => e.preventDefault();
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKey);
+  window.addEventListener("blur", onBlur);
+  o.root.addEventListener("pointerdown", gesture);
+  o.root.addEventListener("contextmenu", onMenu);
 
   const throwHeld = () => {
     const b = player.grabber.throw(aimDir.clone(), player.controller.up);
@@ -457,9 +472,7 @@ export function createStation(o: StationOptions) {
   const addProp = (p: Prop) => propTargets.set(p, targets.add(propTarget(p)));
   props.list.forEach(addProp);
 
-  const key = (code: string, down: boolean, repeat: boolean) => {
-    if (!down) return false;
-    if (repeat) return code === "Space";
+  const key = (code: string) => {
     if ((code === "Escape" || code === "KeyE" || code === "Enter") && mode === "scope") {
       leaveScope();
       return true;
@@ -468,7 +481,7 @@ export function createStation(o: StationOptions) {
       player.grabber.release();
       return true;
     }
-    return code === "Space";
+    return false;
   };
 
   const resize = () => {
@@ -533,7 +546,6 @@ export function createStation(o: StationOptions) {
     toast("The reactor gulps the cell. Output doubled.");
   };
 
-  const camQ = new THREE.Quaternion();
   const introFrom = new THREE.Vector3(36, 16, 44);
   const introTo = new THREE.Vector3(0, 1.6, 12);
   let raf = 0;
@@ -558,32 +570,18 @@ export function createStation(o: StationOptions) {
     const c = player.controller;
     const g = physics.gravityAt(c.body.position, tmp).length();
     const zeroG = g < 0.6;
-    const fwd = (input.held("KeyW") ? 1 : 0) - (input.held("KeyS") ? 1 : 0) - input.stick.y;
-    const side = (input.held("KeyD") ? 1 : 0) - (input.held("KeyA") ? 1 : 0) + input.stick.x;
     const playing = mode === "play";
+    if (suspended !== !playing) binding.suspend((suspended = !playing));
     c.yaw = look.yaw;
-    if (playing && zeroG) {
-      camera.quaternion.copy(c.view(look.pitch, camQ));
-      const dir = new THREE.Vector3();
-      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-      dir.addScaledVector(f, fwd).addScaledVector(r, side);
-      if (input.held("Space")) dir.add(c.up);
-      if (input.held("KeyC")) dir.sub(c.up);
-      player.drift(dir, dt);
-      c.input = { x: 0, z: 0, run: false, jump: false };
-    } else {
-      c.input = playing
-        ? { x: Math.max(-1, Math.min(1, side)), z: Math.max(-1, Math.min(1, fwd)), run: input.held("ShiftLeft", "ShiftRight") || Math.hypot(input.stick.x, input.stick.y) > 0.95, jump: input.held("Space") }
-        : { x: 0, z: 0, run: false, jump: false };
-    }
-
+    c.pitch = look.pitch;
+    if ((c.mode === "fly") !== (playing && zeroG)) c.fly(playing && zeroG);
+    if (playing) controls.read(c.input);
+    else Object.assign(c.input, { x: 0, z: 0, run: false, jump: false });
     const feetNow = player.feet;
     const ax = feetNow.x;
     const az = feetNow.z;
     const near = (x0: number, x1: number, z0: number, z1: number) => ax > x0 && ax < x1 && az > z0 && az < z1;
-    const wantCrouch = area === "duct" || near(-1.3, -0.35, -8, -6) || near(-5.2, -3.6, -9.7, -8.6);
-    if (wantCrouch !== player.crouched) player.crouch(wantCrouch);
+    c.input.crouch = playing && (crouchKey || area === "duct" || near(-1.3, -0.35, -8, -6) || near(-5.2, -3.6, -9.7, -8.6));
 
     for (const [i, leaf] of airlockLeaves.entries()) place(leaf, tmp.set((i ? 0.4 : -0.4) + (i ? 1 : -1) * airlock.model.door * 0.82, 1.1, 0), dt);
     place(cubeDoor, tmp.copy(cube.door.position), dt);
@@ -672,7 +670,7 @@ export function createStation(o: StationOptions) {
     }
 
     if (player.grabber.held) {
-      ndc.set(look.input === "keys" ? 0 : look.aim.x, look.input === "keys" ? 0 : look.aim.y);
+      ndc.set(look.centered ? 0 : look.aim.x, look.centered ? 0 : look.aim.y);
       ray.setFromCamera(ndc, camera);
       aimDir.copy(ray.ray.direction);
       player.grabber.aim(eye, aimDir);
@@ -682,7 +680,7 @@ export function createStation(o: StationOptions) {
     physics.sync();
 
 
-    player.eye(physics.alpha, dt, calm, eye);
+    c.eye(physics.alpha, eye);
     const feet = player.feet;
     if (c.grounded) walked += Math.min(1, feet.distanceTo(lastFeet));
     lastFeet.copy(feet);
@@ -722,8 +720,7 @@ export function createStation(o: StationOptions) {
         pocket.hold(ITEM.finder);
       }
     } else {
-      camera.position.copy(eye);
-      camera.quaternion.copy(c.view(look.pitch, camQ));
+      c.place(camera, look.pitch, physics.alpha, dt, { fov: camera.aspect < 0.8 ? 80 : 70, reduced: calm });
       deck.goldStar.visible = false;
     }
     if (mode === "launch") {
@@ -736,9 +733,11 @@ export function createStation(o: StationOptions) {
       }
     } else shake = Math.max(0, shake - dt);
     if (shake > 0 && !calm) camera.position.add(tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake));
-    camera.fov = mode === "scope" ? 14 : camera.aspect < 0.8 ? 80 : 70;
+    if (mode !== "play") {
+      camera.fov = mode === "scope" ? 14 : camera.aspect < 0.8 ? 80 : 70;
+      camera.updateProjectionMatrix();
+    }
     camera.layers.set(mode === "scope" ? SCOPE_LAYER : 0);
-    camera.updateProjectionMatrix();
 
     targets.sync();
     interact.note(mode === "play" && player.grabber.held ? { key: look.input === "touch" ? "Tap" : "Click", text: "Throw it · Q drops" } : null);
@@ -784,7 +783,7 @@ export function createStation(o: StationOptions) {
         grounded: c.grounded,
         zeroG,
         walked: Math.round(walked * 10) / 10,
-        crouched: player.crouched,
+        crouched: c.crouched,
         finder: pocket.has(ITEM.finder),
         frame,
       });
@@ -811,6 +810,11 @@ export function createStation(o: StationOptions) {
         p.project(camera);
         return { x: (p.x * 0.5 + 0.5) * o.root.clientWidth, y: (-p.y * 0.5 + 0.5) * o.root.clientHeight, behind: p.z > 1 };
       },
+      face(id: string) {
+        const t = targets.list.find((x) => x.id === id)!;
+        const d = new THREE.Box3().setFromObject(t.meshes[0]).getCenter(new THREE.Vector3()).sub(player.controller.eye(1)).normalize();
+        look.set(Math.atan2(-d.x, -d.z), Math.asin(d.y));
+      },
       skipIntro: endIntro,
       view: () => ({ yaw: look.yaw, pitch: look.pitch }),
       ids: () => targets.list.map((t) => t.id),
@@ -822,8 +826,13 @@ export function createStation(o: StationOptions) {
       alive = false;
       cancelAnimationFrame(raf);
       observer.disconnect();
-      unbindLook();
-      input.destroy();
+      binding.dispose();
+      touch.dispose();
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", onBlur);
+      o.root.removeEventListener("pointerdown", gesture);
+      o.root.removeEventListener("contextmenu", onMenu);
       targets.dispose();
       interact.dispose();
       off.forEach((f) => f());

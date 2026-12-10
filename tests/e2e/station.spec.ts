@@ -38,12 +38,12 @@ async function frames(page: Page, n: number) {
   await expect.poll(async () => Number(await station(page).getAttribute("data-frame"))).toBeGreaterThanOrEqual(start + n);
 }
 
-async function aim(page: Page, pos: number[], yaw: number, pitch: number, id: string) {
-  await call(page, "place", pos, yaw, pitch);
-  await frames(page, 2);
-  const p = await call<{ x: number; y: number }>(page, "screenOf", id);
-  await page.mouse.move(p.x, p.y);
-  await call(page, "place", pos, yaw, pitch);
+async function aim(page: Page, pos: number[], id: string) {
+  const v = page.viewportSize()!;
+  await call(page, "place", pos, 0, 0);
+  await call(page, "face", id);
+  await page.mouse.move(v.width / 2, v.height / 2);
+  await call(page, "face", id);
   await expect(station(page)).toHaveAttribute("data-hover", id);
 }
 
@@ -63,13 +63,13 @@ test.describe("station", () => {
 
   test("cycles the airlock by hand and opens the inner door", async ({ page }) => {
     await open(page);
-    await aim(page, [0, 0, 2.5], 1.35, -0.05, "airlock-wheel");
+    await aim(page, [0, 0, 2.5], "airlock-wheel");
     for (let i = 0; i < 10; i++) {
       await page.mouse.down();
       await page.mouse.up();
     }
     await expect(station(page)).toHaveAttribute("data-airlock", "equal", { timeout: 20_000 });
-    await aim(page, [0.6, 0, 1.4], -0.5, -0.15, "airlock-lever");
+    await aim(page, [0.6, 0, 1.4], "airlock-lever");
     await page.mouse.down();
     await page.mouse.up();
     await expect(station(page)).toHaveAttribute("data-airlock", "open", { timeout: 10_000 });
@@ -81,7 +81,7 @@ test.describe("station", () => {
       const list = (window.__station as unknown as { ids(): string[] }).ids();
       return list.find((x) => x.startsWith("prop-"))!;
     });
-    await aim(page, [0.8, 0, 4.9], 0, -0.75, id);
+    await aim(page, [0.8, 0, 4.9], id);
     await page.mouse.down();
     await page.mouse.up();
     await expect(station(page)).toHaveAttribute("data-held", /helmet/i);
@@ -111,10 +111,10 @@ test.describe("station on a phone", () => {
 
   test("taps the valve wheel to turn it", async ({ page }) => {
     await open(page);
-    await call(page, "place", [0, 0, 2.5], 1.35, -0.05);
+    await call(page, "place", [0, 0, 2.5], 0, 0);
+    await call(page, "face", "airlock-wheel");
     await frames(page, 2);
-    const p = await call<{ x: number; y: number }>(page, "screenOf", "airlock-wheel");
-    await page.touchscreen.tap(p.x, p.y);
+    await page.touchscreen.tap(195, 422);
     await expect.poll(async () => Number(await station(page).getAttribute("data-pressure")), { timeout: 8_000 }).toBeGreaterThan(0.01);
   });
 });
