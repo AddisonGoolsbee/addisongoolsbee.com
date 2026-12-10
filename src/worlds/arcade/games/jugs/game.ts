@@ -224,7 +224,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const finish = () => {
     const after = features.standing;
-    const scored = scorePiece(features, before, after);
+    const scored = scorePiece(features, before, after, placed);
     const card = placard({ features, placed, before: Math.max(shown, before), after }, seeded(scored.total + piece * 31), piece);
     const best = host.best();
     const year = new Date().getFullYear();

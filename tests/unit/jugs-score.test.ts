@@ -21,11 +21,11 @@ const features = (over: Partial<Features> = {}): Features => ({
 
 describe("scoring", () => {
   it("scores nothing when nothing stands", () => {
-    expect(scorePiece(features(), 3, 0)).toEqual({ lines: [], total: 0 });
+    expect(scorePiece(features(), 3, 0, 0)).toEqual({ lines: [], total: 0 });
   });
 
   it("pays for height and gallons", () => {
-    const { lines, total } = scorePiece(features({ heightCm: 147, standing: 3 }), 3, 2);
+    const { lines, total } = scorePiece(features({ heightCm: 147, standing: 3 }), 3, 2, 3);
     expect(lines.map((l) => l.label)).toEqual(["Height 1.47 m", "15 gallons standing"]);
     expect(total).toBe(147 * POINTS.perCm + 3 * POINTS.perJug);
   });
@@ -41,17 +41,25 @@ describe("scoring", () => {
       heavyOverLight: 1,
       gildedTop: true,
     });
-    const { total, lines } = scorePiece(f, 5, 4);
+    const { total, lines } = scorePiece(f, 5, 4, 4);
     expect(lines).toHaveLength(8);
     expect(total).toBe(1000 + 200 + 20 * 15 + 250 + 300 + 200 + 200 + 500);
   });
 
   it("multiplies only when the gust took nothing", () => {
     const f = features({ heightCm: 100, standing: 2 });
-    const plain = scorePiece(f, 3, 2).total;
-    const unmoved = scorePiece(f, 2, 2);
+    const plain = scorePiece(f, 3, 2, 2).total;
+    const unmoved = scorePiece(f, 2, 2, 2);
     expect(unmoved.total).toBe(Math.round(plain * POINTS.unmoved));
     expect(unmoved.lines.at(-1)?.label).toMatch(/Unmoved/);
+  });
+
+  it("charges for every jug that did not end on the plinth, down to zero", () => {
+    const f = features({ heightCm: 49, standing: 1 });
+    const { lines, total } = scorePiece(f, 1, 1, 4);
+    expect(lines.at(-1)).toEqual({ label: "3 jugs off the plinth", points: -3 * POINTS.perFallen });
+    expect(total).toBe(Math.round((490 + 50) * POINTS.unmoved) - 3 * POINTS.perFallen);
+    expect(scorePiece(features(), 0, 0, 10).total).toBe(0);
   });
 });
 

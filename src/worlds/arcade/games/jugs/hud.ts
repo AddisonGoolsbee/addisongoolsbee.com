@@ -202,7 +202,8 @@ export class Hud {
     const list = el("ul", "mt-4 border-t border-ink/15 pt-3 space-y-1 text-sm");
     for (const line of c.lines) {
       const li = el("li", "flex justify-between gap-4");
-      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", `+${line.points.toLocaleString("en-US")}`));
+      const sign = line.points < 0 ? "−" : "+";
+      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", `${sign}${Math.abs(line.points).toLocaleString("en-US")}`));
       list.append(li);
     }
     if (!c.lines.length) list.append(el("li", "text-muted", "Nothing left standing to score."));
