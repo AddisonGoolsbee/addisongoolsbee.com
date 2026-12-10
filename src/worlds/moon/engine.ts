@@ -228,7 +228,7 @@ export function startMoon(o: MoonOptions) {
 
   const offTargets: (() => void)[] = [];
   physics.loose.forEach((l, i) =>
-    offTargets.push(interact.register({ id: `${l.kind}-${i}`, object: l.mesh, enabled: () => !l.body.held && !grabber.held, act: () => grab(l.body, l.body.position.clone()) })),
+    offTargets.push(interact.register({ id: `${l.kind}-${i}`, object: l.object, enabled: () => !l.body.held && !grabber.held, act: () => grab(l.body, l.body.position.clone()) })),
   );
   offTargets.push(
     interact.register({
@@ -411,6 +411,7 @@ export function startMoon(o: MoonOptions) {
     if (playing) controls.read(character.input);
     else Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
     sky.step(dt);
+    physics.keep(dt);
     if (grabber.held) {
       character.eye(world.alpha, eye);
       grabber.aim(eye, aim());
@@ -743,6 +744,7 @@ export function startMoon(o: MoonOptions) {
       character.dispose();
       binding.dispose();
       touch.dispose();
+      physics.dispose();
       world.clear();
       if (import.meta.env.DEV) delete (window as unknown as { __moon?: unknown }).__moon;
       dust.dispose();

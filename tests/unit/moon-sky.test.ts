@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { CharacterController, World, dominantField, flight, solveLaunch } from "../../src/engine/physics3d";
-import { CENTERS, CUBE, FINDS, HOLE_AXIS, HOOP, LANDINGS, LOCKET, ORDER, RING_TOP, ROUTES, SLING_AT, SPRIG, SPRIG_GAP, TREE, skyFields, type PlanetName } from "../../src/worlds/moon/sky/layout";
+import { CENTERS, CUBE, FINDS, HOLE_AXIS, HOOP, JUGS, LANDINGS, LOCKET, ORDER, RING_TOP, ROUTES, SLING_AT, SPRIG, SPRIG_GAP, TREE, skyFields, type PlanetName } from "../../src/worlds/moon/sky/layout";
 import { PLAYER } from "../../src/worlds/moon/physics";
 import { addColliders } from "../../src/worlds/moon/sky/shapes";
 
@@ -40,6 +40,13 @@ describe("moon sky layout", () => {
       expect(f.spot.at.distanceTo(LANDINGS[f.spot.planet].at), f.item).toBeGreaterThan(2.5);
     }
     for (const spot of [LANDINGS.sprig, SPRIG_GAP, ...ROUTES.filter((r) => r.from === "sprig").map((r) => r.pad)]) expect(TREE.at.distanceTo(spot.at)).toBeGreaterThan(2.5);
+  });
+
+  it("stands each jug clear of where you land, launch, find things and the tree", () => {
+    for (const j of JUGS) {
+      const spots = [...Object.values(LANDINGS), ...ROUTES.map((r) => r.pad), ...FINDS.map((f) => f.spot), TREE, SPRIG_GAP].filter((s) => s.planet === j.spot.planet);
+      for (const s of spots) expect(j.spot.at.distanceTo(s.at)).toBeGreaterThan(1.2);
+    }
   });
 
   it("keeps every flight clear of the planets it is not leaving or reaching", () => {

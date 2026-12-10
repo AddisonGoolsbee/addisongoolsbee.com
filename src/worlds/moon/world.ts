@@ -3,9 +3,11 @@ import { DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, DIP, surf
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
-import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, jugGeometry, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
+import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
 import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
+
+export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
 
 export interface Boulder {
   center: V3;
@@ -13,10 +15,12 @@ export interface Boulder {
 }
 
 export interface Tower {
-  base: V3;
-  up: V3;
+  base: THREE.Vector3;
+  up: THREE.Vector3;
+  quaternion: THREE.Quaternion;
+  count: number;
   note: number;
-  jugs: THREE.Mesh[];
+  slab: THREE.Mesh;
   glow: THREE.ShaderMaterial & { uniforms: { uGlow: { value: number } } };
 }
 
@@ -100,7 +104,7 @@ export function buildWorld(reducedMotion: boolean) {
     boulders.push({ center, radius: radius * 0.92 });
   });
 
-  const jug = faceted(jugGeometry(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
+  const slabGeometry = faceted(new THREE.BoxGeometry(SLAB.width, SLAB.height, SLAB.width).toNonIndexed(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
   const towers: Tower[] = [];
   const heights = [1, 2, 3, 2, 1, 3, 2];
   const hengeUp = normalize(HENGE);
@@ -108,24 +112,13 @@ export function buildWorld(reducedMotion: boolean) {
   heights.forEach((count, i) => {
     const a = (i / heights.length) * Math.PI * 2;
     const dir = surfacePoint(HENGE, rotateAround(hengeFwd, hengeUp, a), 4.4 / RADIUS);
-    const group = new THREE.Group();
-    plant(group, dir, headingTowards(dir, HENGE), -0.05);
-    group.updateMatrixWorld(true);
-    const material = toon({ vertexColors: true, glow: 0.25, opacity: 0.82 }) as Tower["glow"];
-    const jugs: THREE.Mesh[] = [];
-    for (let k = 0; k < count; k++) {
-      const m = new THREE.Mesh(jug, material);
-      m.position.y = k * 1.06;
-      m.rotation.y = k * 0.7 + i;
-      group.add(m);
-      m.updateMatrixWorld(true);
-      m.matrixWorld.decompose(m.position, m.quaternion, m.scale);
-      group.remove(m);
-      scene.add(m);
-      jugs.push(m);
-    }
-    const up = normalize(dir);
-    towers.push({ base: scale(up, surfaceRadius(up)), up, note: i, jugs, glow: material });
+    const glow = toon({ vertexColors: true, glow: 0.25, opacity: 0.82 }) as Tower["glow"];
+    const slab = new THREE.Mesh(slabGeometry, glow);
+    plant(slab, dir, headingTowards(dir, HENGE), SLAB.lift - SLAB.height / 2);
+    scene.add(slab);
+    const up = new THREE.Vector3(...normalize(dir));
+    const base = slab.position.clone().addScaledVector(up, SLAB.height / 2);
+    towers.push({ base, up, quaternion: slab.quaternion.clone(), count, note: i, slab, glow });
   });
 
   const plaque = plaqueTexture();

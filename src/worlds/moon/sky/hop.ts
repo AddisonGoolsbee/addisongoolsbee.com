@@ -1,11 +1,13 @@
-import { Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
+import { Quaternion, Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import { convexObject, dominantField, solveLaunch, type Body, type CharacterController, type World } from "../../../engine/physics3d";
 import type { Interact } from "../../../engine/interact";
+import { createJug } from "../../../engine/props/jug";
+import { keepJugs } from "../physics";
 import { disposeTree, moonlight } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { SKY_DELAYS, SKY_PLACES, registerSky } from "../../../pocket/sky";
 import type { Sound } from "../sound";
-import { FINDS, INKWELL, LANDINGS, ROUTES, SPRIG_GAP, arrivalPitch, type Route, type Spot, type Where } from "./layout";
+import { FINDS, INKWELL, JUGS, LANDINGS, ROUTES, SPRIG_GAP, arrivalPitch, type Route, type Spot, type Where } from "./layout";
 import { buildSkyScene } from "./scene";
 
 export interface SkyOptions {
@@ -61,6 +63,10 @@ export function createSky(o: SkyOptions) {
     finds.set(f.item, loose(obj, f.item));
   }
   const pebbles = view.inkRocks.map((m, i) => loose(m, undefined, 2 + (i % 3)));
+  const jugs = JUGS.map((j) =>
+    createJug(world, o.scene, { position: j.spot.at.clone().addScaledVector(j.spot.up, 0.002), quaternion: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), j.spot.up), fill: j.fill, capped: j.capped, name: "jug" }),
+  );
+  const keep = keepJugs(world, jugs.map((jug, i) => ({ jug, fill: JUGS[i].fill })));
 
   let where: Where = "moon";
   let last: Where = "moon";
@@ -117,6 +123,9 @@ export function createSky(o: SkyOptions) {
     if (!finds.has(f.item)) continue;
     unregister.set(f.item, o.interact.register({ id: f.item, label: f.label, object: view.finds.get(f.item)!, act: () => pickUp(f.item) }));
   }
+  jugs.forEach((jug, i) =>
+    unregister.set(`sky-jug-${i}`, o.interact.register({ id: `sky-jug-${i}`, object: jug.object, enabled: () => !jug.body.held, act: () => o.grab(jug.body, jug.body.position.clone()) })),
+  );
   pebbles.forEach((body, i) => {
     const m = view.inkRocks[i];
     unregister.set(`pebble-${i}`, o.interact.register({ id: `pebble-${i}`, object: m, enabled: () => !body.held, act: () => o.grab(body, body.position.clone()) }));
@@ -156,6 +165,7 @@ export function createSky(o: SkyOptions) {
 
   const step = (dt: number) => {
     time += dt;
+    keep(dt);
     for (let i = later.length - 1; i >= 0; i--) {
       if (later[i].at > time) continue;
       const run = later[i].run;
@@ -233,6 +243,7 @@ export function createSky(o: SkyOptions) {
       arrive({ at: f.spot.at.clone().addScaledVector(side, -1.4), up: f.spot.up, planet: f.spot.planet });
       return body.position.toArray();
     },
+    jug: (i: number) => jugs[i]?.body.position.toArray(),
     pad(id: string) {
       const r = ROUTES.find((x) => x.id === id);
       if (!r) return;
@@ -258,6 +269,7 @@ export function createSky(o: SkyOptions) {
     dispose() {
       for (const p of Object.values(SKY_PLACES)) pocket.at(p, false);
       for (const off of unregister.values()) off();
+      for (const jug of jugs) jug.dispose();
       offChange();
       offGrow();
       offLight();

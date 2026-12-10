@@ -164,6 +164,18 @@ export const SPRIG_GAP = sphereSpot("sprig", SPRIG.center, SPRIG.radius, GAP);
 export const TREE = sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([fromMoon(SPRIG.center).cross(toward(SPRIG.center, LOCKET.center)), -1], [MOON_UP, 0.4]));
 export const GROVE = sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([fromMoon(SPRIG.center), 0.3], [MOON_UP, -1]));
 
+export interface JugSpot {
+  spot: Spot;
+  fill: number;
+  capped: boolean;
+}
+
+export const JUGS: JugSpot[] = [
+  { spot: sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([TREE.up, 1], [fromMoon(SPRIG.center), 0.7])), fill: 0.6, capped: false },
+  { spot: { at: ringPoint(ringAngle(LOCKET.center) - Math.PI / 2), up: new Vector3(0, 1, 0), planet: "hoop" }, fill: 1, capped: true },
+  { spot: { at: onCube(CUBE_ARRIVE, -1.5, 1.4), up: CUBE_ARRIVE.clone(), planet: "cube" }, fill: 0.5, capped: true },
+];
+
 export interface Fields {
   list: GravityField[];
   owner: Where[];

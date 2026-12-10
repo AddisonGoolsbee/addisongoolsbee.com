@@ -342,28 +342,6 @@ export function buildPad() {
   return { group, base, ring: ringMat, chevrons: chevrons.flat(), spring, beam: beam.material as THREE.ShaderMaterial };
 }
 
-export function jugGeometry() {
-  const profile: [number, number][] = [
-    [0, 0],
-    [0.24, 0],
-    [0.27, 0.03],
-    [0.27, 0.2],
-    [0.25, 0.22],
-    [0.27, 0.25],
-    [0.27, 0.4],
-    [0.22, 0.47],
-    [0.08, 0.5],
-    [0.07, 0.56],
-    [0.085, 0.58],
-    [0.085, 0.62],
-    [0, 0.62],
-  ];
-  return new THREE.LatheGeometry(
-    profile.map(([x, y]) => new THREE.Vector2(x * 1.7, y * 1.7)),
-    10,
-  ).toNonIndexed();
-}
-
 export function plaqueTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
