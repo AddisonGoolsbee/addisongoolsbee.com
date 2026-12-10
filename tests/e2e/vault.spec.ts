@@ -178,15 +178,14 @@ test.describe("vault", () => {
     await page.mouse.down();
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).held).toBe("jug-prints");
-    await hooks(page, (v) => v.facePoint(2.4, 1.4, -3));
-    await page.waitForTimeout(400);
+    await hooks(page, (v) => v.facePoint(5, 1.4, 2.4));
+    await expect.poll(async () => (await jug("jug-prints")).x, { timeout: 10_000 }).toBeGreaterThan(3.3);
     await page.mouse.down();
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).held).toBe("");
-    await expect.poll(async () => {
-      const j = await jug("jug-prints");
-      return Math.hypot(j.x - 2.4, j.z - 1.1);
-    }).toBeGreaterThan(0.6);
+    await page.waitForTimeout(1500);
+    const put = await jug("jug-prints");
+    expect(Math.hypot(put.x - 2.4, put.z - 1.1)).toBeGreaterThan(1);
     await standAndFace(page, { x: -1.9, z: 0.6, yaw: 1.4 }, "jug-crate");
     await page.mouse.down();
     await page.mouse.up();
