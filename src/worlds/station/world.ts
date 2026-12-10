@@ -811,6 +811,8 @@ export function createStation(o: StationOptions) {
         return { x: (p.x * 0.5 + 0.5) * o.root.clientWidth, y: (-p.y * 0.5 + 0.5) * o.root.clientHeight, behind: p.z > 1 };
       },
       skipIntro: endIntro,
+      view: () => ({ yaw: look.yaw, pitch: look.pitch }),
+      ids: () => targets.list.map((t) => t.id),
       use(id: string) {
         targets.list.find((x) => x.id === id)?.press();
       },
