@@ -35,6 +35,7 @@ export interface Camera {
 export interface Frame {
   camera: Camera;
   jugs: JugLook[];
+  rubble: JugLook[];
   held?: JugLook & { rope: number };
   guide?: { x: number; from: number; to: number };
   wind: number;
@@ -198,8 +199,10 @@ export class Scene {
     this.ruler(f.top);
     this.floor(left, right, bottom, f);
     this.plinth(f.rise);
+    for (const j of f.rubble) this.shadow(j);
     for (const j of f.jugs) this.shadow(j);
     for (const p of f.effects.puddles) this.puddle(p.x, p.y, p.volume);
+    for (const j of f.rubble) this.jug(j, f.t);
     if (f.critic) drawCritic(ctx, f.critic);
     for (const j of f.jugs) this.jug(j, f.t);
     drawEdges(ctx, {
@@ -263,16 +266,6 @@ export class Scene {
       ctx.fillRect(left, CEILING - 8, right - left, 14);
       ctx.fillStyle = "rgba(26,33,56,0.16)";
       ctx.fillRect(left, CEILING + 6, right - left, 3);
-      ctx.fillStyle = "#1a2138";
-      ctx.fillRect(-40, CEILING - 2, 80, 6);
-      ctx.save();
-      ctx.translate(0, CEILING + 4);
-      ctx.rotate(0.12);
-      ctx.fillStyle = "#303f6f";
-      ctx.fillRect(-14, 0, 28, 24);
-      ctx.fillStyle = `rgba(255,236,170,${0.4 + 0.6 * light})`;
-      ctx.fillRect(-12, 22, 24, 4);
-      ctx.restore();
     }
     if (!wide) return;
     ctx.fillStyle = "rgba(26,33,56,0.72)";
@@ -427,6 +420,7 @@ export class Scene {
     ctx.transform(1, 0, 0, -0.6, 0, FLOOR_Y * 1.6);
     ctx.globalAlpha = 0.16;
     this.plinth(f.rise);
+    for (const j of f.rubble) this.jug(j, f.t);
     for (const j of f.jugs) this.jug(j, f.t);
     ctx.restore();
     const shade = ctx.createRadialGradient(0, FLOOR_Y + 2, 10, 0, FLOOR_Y + 2, 170);

@@ -58,4 +58,16 @@ describe("station secrets in the pocket", () => {
     expect(p.has(ITEM.moon)).toBe(true);
     vi.useRealTimers();
   });
+
+  it("wakes the robot with a grown glowbulb and spends the bulb", () => {
+    vi.useFakeTimers();
+    const p = fresh();
+    p.give(ITEM.glowbulb);
+    p.hold(ITEM.glowbulb);
+    p.at(PLACE.robot, true);
+    vi.advanceTimersByTime(1200);
+    expect(p.found(UNLOCK.tinker)).toBe(true);
+    expect(p.has(ITEM.glowbulb)).toBe(false);
+    vi.useRealTimers();
+  });
 });

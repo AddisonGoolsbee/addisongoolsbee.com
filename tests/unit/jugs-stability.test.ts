@@ -15,7 +15,7 @@ describe("standing set", () => {
       { a: 2, b: 3, y: -150 },
     ];
     const poses = [pose(1), pose(2, { y: -148 }), pose(3, { y: -200 }), pose(4)];
-    expect([...standingSet(poses, contacts)].sort()).toEqual([1, 2, 3]);
+    expect([...standingSet(poses, contacts, PLINTH)].sort()).toEqual([1, 2, 3]);
   });
 
   it("drops anything touching the floor and what only it holds up", () => {
@@ -25,7 +25,7 @@ describe("standing set", () => {
       { a: 2, b: "floor", y: 120 },
       { a: 2, b: 3, y: 0 },
     ];
-    expect([...standingSet([pose(1), pose(2, { y: 60 }), pose(3, { y: 0 })], contacts)]).toEqual([1]);
+    expect([...standingSet([pose(1), pose(2, { y: 60 }), pose(3, { y: 0 })], contacts, PLINTH)]).toEqual([1]);
   });
 
   it("treats a jug resting on fallen jugs as rubble", () => {
@@ -37,7 +37,7 @@ describe("standing set", () => {
       { a: 3, b: 2, y: -40 },
     ];
     const poses = [pose(1, { x: 140, y: 90 }), pose(2, { x: 110, y: 40 }), pose(3, { y: -50 })];
-    expect([...standingSet(poses, contacts)]).toEqual([3]);
+    expect([...standingSet(poses, contacts, PLINTH)]).toEqual([3]);
   });
 });
 

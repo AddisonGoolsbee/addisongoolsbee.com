@@ -10,6 +10,7 @@ export const ITEM = {
   star: "station-star",
   sticker: "station-sticker",
   moon: "station-pocket-moon",
+  glowbulb: "station-glowbulb",
 } as const;
 
 export const UNLOCK = {
@@ -20,6 +21,7 @@ export const UNLOCK = {
   locker: "station-locker",
   fed: "station-fed",
   orbit: "station-orbit",
+  tinker: "station-tinker",
 } as const;
 
 export const PLACE = {
@@ -27,6 +29,7 @@ export const PLACE = {
   lodger: "station-lodger",
   telescope: "station-telescope",
   cube: "station-orientation-room",
+  robot: "station-robot",
 } as const;
 
 export const STATION_DEFS: Defs = {
@@ -38,6 +41,7 @@ export const STATION_DEFS: Defs = {
     { id: ITEM.star, name: "Gold star", blurb: "Caught in the telescope, right where the card had a hole and the sky had nothing.", model: { shape: "shard", color: "#ffcf3f", accent: "#fff5dc" } },
     { id: ITEM.sticker, name: "Dizzy sticker", blurb: "Awarded for standing on every side of the same room.", model: { shape: "disc", color: "#a26bff", accent: "#7fe283" } },
     { id: ITEM.moon, name: "Pocket moon", blurb: "A pearl with a star stuck in it. It pulls on things, gently.", model: { shape: "orb", color: "#fff1c9", accent: "#ffcf3f" } },
+    { id: ITEM.glowbulb, name: "Glowbulb", blurb: "Grown, not made. The grow locker plant only fruits under the forbidden purple light.", model: { shape: "orb", color: "#7fffd0", accent: "#58c26a" } },
   ],
   unlocks: [
     { id: UNLOCK.crawlspace, name: "The crawlspace", blurb: "A loose panel in the spine hides a duct and somebody's nook.", model: { shape: "box", color: "#8f7a6a" } },
@@ -47,6 +51,7 @@ export const STATION_DEFS: Defs = {
     { id: UNLOCK.locker, name: "The locker", blurb: "Read the code off a ceiling by standing on it.", model: { shape: "box", color: "#ffcf3f" } },
     { id: UNLOCK.fed, name: "The lodger", blurb: "Fed the station's only resident.", model: { shape: "orb", color: "#a8f0dd" } },
     { id: UNLOCK.orbit, name: "Orbit", blurb: "Walked all the way around a moon the size of a pearl.", model: { shape: "orb", color: "#fff1c9" } },
+    { id: UNLOCK.tinker, name: "Tinker", blurb: "Found a robot's arm, wheel and antenna, and gave it a glowing eye.", model: { shape: "box", color: "#ffcf3f", accent: "#7fffd0" } },
   ],
   places: Object.values(PLACE).map((id) => ({ id, world: WORLD })),
   recipes: [{ a: ITEM.pearl, b: ITEM.star, makes: ITEM.moon }],
@@ -55,6 +60,7 @@ export const STATION_DEFS: Defs = {
     { item: ITEM.ration, world: WORLD, place: PLACE.lodger, unlock: UNLOCK.fed, delay: 1400 },
     { item: ITEM.finder, world: WORLD, place: PLACE.telescope, makes: ITEM.star, keep: true, delay: 1800 },
     { item: ITEM.moon, world: WORLD, place: PLACE.cube, unlock: UNLOCK.orbit, keep: true, delay: 400 },
+    { item: ITEM.glowbulb, world: WORLD, place: PLACE.robot, unlock: UNLOCK.tinker, delay: 900 },
   ],
 };
 
