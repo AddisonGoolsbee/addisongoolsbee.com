@@ -52,7 +52,7 @@ export class Props {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshLambertMaterial({ color: hex, flatShading: true }));
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 4, 12), new THREE.MeshLambertMaterial({ color: "#1a2138", flatShading: true }));
     m.add(band);
-    return this.add(m, { shape: sphere(0.2), position: v(pos), mass: 4, restitution: 0.25, friction: 0.6 }, "Gravity weight", "weight");
+    return this.add(m, { shape: sphere(0.2), position: v(pos), mass: 4, restitution: 0.25, friction: 0.6 }, "Weight", "weight");
   }
 
   boxThing(pos: V3, size: V3, hex: string, label: string, mass: number, extra: Partial<BodyOptions> = {}) {
@@ -86,7 +86,7 @@ export class Props {
           restitution: 0.35,
           friction: 0.4,
         },
-        spec.n === CELL_CRATE ? (open ? "Crate 7 · empty now" : "Crate 7 · latched tight, and heavy") : `Crate ${spec.n}`,
+        "Crate",
         "crate",
         spec.n,
       );
@@ -94,6 +94,6 @@ export class Props {
   }
 
   cell(pos: THREE.Vector3, vel: THREE.Vector3) {
-    return this.add(cellMesh(), { shape: capsule(0.19, 0.6), position: pos, velocity: vel, mass: 7, restitution: 0.2, linearDamping: 0.01 }, "Fuel cell · fresh", "cell");
+    return this.add(cellMesh(), { shape: capsule(0.19, 0.6), position: pos, velocity: vel, mass: 7, restitution: 0.2, linearDamping: 0.01 }, "Fuel cell", "cell");
   }
 }

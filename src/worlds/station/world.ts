@@ -501,8 +501,9 @@ export function createStation(o: StationOptions) {
   setVisible(area);
 
   physics.onImpact((imp) => {
-    const crate = imp.a === crate7.body || imp.b === crate7.body;
-    if (crate && !cellReleased && imp.speed > 2.6) releaseCell(imp.speed);
+    const other = imp.a === crate7.body ? imp.b : imp.b === crate7.body ? imp.a : null;
+    const hitter = other && props.of(other);
+    if (hitter && hitter.kind !== "crate" && !cellReleased && imp.speed > 2.6) releaseCell(imp.speed);
     if (imp.speed < 1.1 || impactBudget > 6) return;
     impactBudget++;
     const p = props.of(imp.a) ?? props.of(imp.b);
@@ -515,7 +516,6 @@ export function createStation(o: StationOptions) {
     play("clunk", 1.2);
     play("bolt");
     crate7.object.getObjectByName("latch")!.visible = false;
-    crate7.label = "Crate 7 · burst open";
     const at = crate7.body.position.clone();
     cell = props.cell(at.add(new THREE.Vector3(0, 0.1, 0)), crate7.body.velocity.clone().add(new THREE.Vector3(0, Math.min(2, speed * 0.3), 0)));
     addProp(cell);
@@ -812,8 +812,10 @@ export function createStation(o: StationOptions) {
       skipIntro: endIntro,
       view: () => ({ yaw: look.yaw, pitch: look.pitch }),
       ids: () => targets.list.map((t) => t.id),
+      at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
+      slot: (part: Part) => tinker.slot(part).toArray(),
       labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
-      state: () => ({ lever: airlock.model.lever, gripping: interact.gripping, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake }),
+      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake }),
       use(id: string) {
         targets.list.find((x) => x.id === id)?.press?.();
       },
