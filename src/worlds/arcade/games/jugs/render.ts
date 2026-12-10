@@ -35,6 +35,7 @@ export interface Camera {
 export interface Frame {
   camera: Camera;
   jugs: JugLook[];
+  rubble: JugLook[];
   held?: JugLook & { rope: number };
   guide?: { x: number; from: number; to: number };
   wind: number;
@@ -198,8 +199,10 @@ export class Scene {
     this.ruler(f.top);
     this.floor(left, right, bottom, f);
     this.plinth(f.rise);
+    for (const j of f.rubble) this.shadow(j);
     for (const j of f.jugs) this.shadow(j);
     for (const p of f.effects.puddles) this.puddle(p.x, p.y, p.volume);
+    for (const j of f.rubble) this.jug(j, f.t);
     if (f.critic) drawCritic(ctx, f.critic);
     for (const j of f.jugs) this.jug(j, f.t);
     drawEdges(ctx, {
@@ -417,6 +420,7 @@ export class Scene {
     ctx.transform(1, 0, 0, -0.6, 0, FLOOR_Y * 1.6);
     ctx.globalAlpha = 0.16;
     this.plinth(f.rise);
+    for (const j of f.rubble) this.jug(j, f.t);
     for (const j of f.jugs) this.jug(j, f.t);
     ctx.restore();
     const shade = ctx.createRadialGradient(0, FLOOR_Y + 2, 10, 0, FLOOR_Y + 2, 170);
