@@ -39,6 +39,17 @@ describe("look", () => {
     expect(LOOK.mouse).toBe(0.0022);
   });
 
+  it("turns slower when zoomed in and follows a changed sensitivity", () => {
+    const look = new Look();
+    look.zoom = 4;
+    look.move(100, 0);
+    expect(look.yaw).toBeCloseTo((-100 * LOOK.mouse) / 4, 10);
+    look.zoom = 1;
+    look.sensitivity = 0.001;
+    look.move(100, 0);
+    expect(look.yaw).toBeCloseTo((-100 * LOOK.mouse) / 4 - 0.1, 10);
+  });
+
   it("clamps pitch to 89 degrees and never rolls", () => {
     const look = new Look();
     look.move(0, -100000);
@@ -78,7 +89,10 @@ describe("controls", () => {
     c.press("Space", true);
     expect(c.read().jump).toBe(true);
     c.clear();
-    expect(c.read()).toEqual({ x: 0, z: 0, run: false, jump: false });
+    c.press("KeyC", true);
+    expect(c.read().crouch).toBe(true);
+    c.clear();
+    expect(c.read()).toEqual({ x: 0, z: 0, run: false, jump: false, crouch: false });
   });
 });
 
