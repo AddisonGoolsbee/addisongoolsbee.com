@@ -128,10 +128,6 @@ function plaqueTexture() {
       g.font = "600 34px Nunito, sans-serif";
       g.fillText(i % 2 ? "↺" : "↻", 44, y);
     });
-    g.textBaseline = "alphabetic";
-    g.fillStyle = "#5c4512";
-    g.font = "700 26px Nunito, sans-serif";
-    g.fillText("then pull", 192, 470);
   });
 }
 
@@ -404,7 +400,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
   group.add(lampGlow.points, capGlow.points, ringGlow.points);
 
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), new THREE.MeshLambertMaterial({ map: plaqueTexture() }));
-  plaque.position.set(3.05, 1.5, FACE_Z + 0.012);
+  plaque.position.set(3.38, 1.5, FACE_Z + 0.012);
   group.add(plaque);
 
   return { group, plaque, lampGlow, capGlow, ringGlow };

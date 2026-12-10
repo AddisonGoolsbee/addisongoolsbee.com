@@ -136,8 +136,8 @@ export class VaultDoor {
       b.cylinder([Math.cos(a) * 1.83, Math.sin(a) * 1.83, 0.03], 0.05, 0.035, 0.05, 6, BRASS, { axis: "z", caps: true });
     }
     for (const [i, x] of [-0.42, 0, 0.42].entries()) {
-      b.box([x - 0.22, 1.18, -0.02], [x + 0.22, 1.47, 0.07], STEEL_DARK);
-      b.box([x - 0.2, 1.14, -0.02], [x + 0.2, 1.18, 0.09], color(WINDOW_COLORS[i]));
+      b.box([x - 0.22, 1.11, -0.02], [x + 0.22, 1.4, 0.32], STEEL_DARK);
+      b.box([x - 0.2, 1.4, -0.02], [x + 0.2, 1.44, 0.34], color(WINDOW_COLORS[i]));
     }
     b.box([-0.05, 0.62, 0.05], [0.05, 0.78, 0.36], BRASS);
     for (const a of BOLT_ANGLES) {
@@ -169,7 +169,7 @@ export class VaultDoor {
 
     for (const [i, x] of [-0.42, 0, 0.42].entries()) {
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.26), new THREE.MeshBasicMaterial({ map: this.windows[i].texture }));
-      pane.position.set(x, 1.325, 0.075);
+      pane.position.set(x, 1.255, 0.325);
       this.body.add(pane);
     }
 
@@ -231,7 +231,7 @@ export class VaultDoor {
     this.dial.add(face);
     this.dial.position.z = 0.27;
     this.body.add(this.dial);
-    this.dialPick = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.44, 32), hidden);
+    this.dialPick = new THREE.Mesh(new THREE.CircleGeometry(0.44, 32), hidden);
     this.dialPick.position.z = 0.13;
     this.dial.add(this.dialPick);
 
@@ -314,10 +314,10 @@ export class VaultDoor {
     if (this.rattleT >= 0) {
       this.rattleT += dt;
       const u = this.rattleT;
-      const fade = Math.max(0, 1 - u / 0.75);
-      this.wheel.rotation.z = this.wheelSpin + Math.sin(u * 55) * 0.07 * fade;
-      this.body.position.x = -DOOR.hingeX + Math.sin(u * 83) * 0.008 * fade;
-      if (u > 0.75) {
+      const fade = Math.max(0, 1 - u / 1.1);
+      this.wheel.rotation.z = this.wheelSpin + Math.sin(u * 55) * 0.2 * fade;
+      this.body.position.x = -DOOR.hingeX + Math.sin(u * 83) * 0.03 * fade;
+      if (u > 1.1) {
         this.rattleT = -1;
         this.wheel.rotation.z = this.wheelSpin;
         this.body.position.x = -DOOR.hingeX;
@@ -328,12 +328,12 @@ export class VaultDoor {
     this.seq += dt;
     const s = this.seq;
     this.bolts.forEach((bolt, i) => {
-      const start = 0.35 + i * 0.26;
+      const start = 0.08 + i * 0.18;
       this.once(`bolt${i}`, start, () => this.emit("bolt", i));
       const u = ease((s - start) / 0.16);
       bolt.position.x = 1.38 - BOLT_TRAVEL * (u + Math.sin(Math.min(1, Math.max(0, (s - start - 0.16) / 0.2)) * Math.PI) * 0.06);
     });
-    const tHiss = 0.35 + this.bolts.length * 0.26 + 0.2;
+    const tHiss = 0.08 + this.bolts.length * 0.18 + 0.2;
     this.once("hiss", tHiss, () => this.emit("hiss"));
     const seal = ease((s - tHiss) / 0.4);
     const tSpin = tHiss + 0.35;

@@ -32,6 +32,7 @@ const StationWorld: Component = () => {
     zeroG: false,
     walked: 0,
     crouched: false,
+    paused: false,
     frame: 0,
   });
   let root!: HTMLDivElement;
@@ -95,15 +96,25 @@ const StationWorld: Component = () => {
       data-held={hud.held ?? ""}
       data-hover={hud.hover}
       data-crouched={String(hud.crouched)}
+      data-paused={String(hud.paused)}
       class="fixed inset-0 overflow-hidden bg-space select-none font-display text-starlight"
       style={{ "touch-action": "none", "-webkit-user-select": "none" }}
     >
       <canvas ref={canvas} data-testid="station-canvas" class="absolute inset-0 w-full h-full block outline-none" />
 
-      <div class="absolute inset-x-0 top-[38%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: intro() ? 1 : 0 }}>
+      <div class="absolute inset-x-0 bottom-[12%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: intro() ? 1 : 0 }}>
         <h1 class="text-6xl sm:text-8xl font-semibold tracking-tight text-moonlit motion-safe:animate-pop-in drop-shadow-[0_6px_30px_rgba(47,198,179,0.45)]">Perigee</h1>
         <p class="mt-2 text-lg sm:text-xl text-starlight/75 motion-safe:animate-fade-in">a station, slightly derelict</p>
       </div>
+
+      <Show when={hud.mode === "scope"}>
+        <div class="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(circle at 50% 50%, transparent 32vmin, rgba(5,7,15,0.96) 36vmin)" }} />
+        <div class="absolute left-1/2 top-1/2 w-6 h-6 -ml-3 -mt-3 rounded-full ring-2 ring-gold/70 pointer-events-none" />
+      </Show>
+
+      <Show when={hud.paused}>
+        <div data-testid="station-paused" class="absolute inset-0 pointer-events-none bg-night/45 transition-opacity" />
+      </Show>
 
       <div class="absolute top-0 inset-x-0 p-4 flex items-start justify-between pointer-events-none" on:pointerdown={stop}>
         <A href="/" data-testid="station-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
@@ -126,11 +137,6 @@ const StationWorld: Component = () => {
           </button>
         </div>
       </div>
-
-      <Show when={hud.mode === "scope"}>
-        <div class="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(circle at 50% 50%, transparent 32vmin, rgba(5,7,15,0.96) 36vmin)" }} />
-        <div class="absolute left-1/2 top-1/2 w-6 h-6 -ml-3 -mt-3 rounded-full ring-2 ring-gold/70 pointer-events-none" />
-      </Show>
 
       <Show when={touch() && playing()}>
         <div class="absolute right-5 bottom-40 flex flex-col items-end gap-3" on:pointerdown={stop}>

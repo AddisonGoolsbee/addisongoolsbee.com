@@ -39,7 +39,9 @@ function signTexture() {
   });
 }
 
-function capsule(body: THREE.Color, band: THREE.Color) {
+export const INTAKE = { x: 0.26, y0: 0.86, y1: 1.36, z0: 0.06, z1: 0.44 };
+
+export function capsule(body: THREE.Color, band: THREE.Color) {
   const b = new Builder();
   b.cylinder([0, -0.14, 0], 0.07, 0.07, 0.28, 10, body, { caps: true });
   b.cylinder([0, -0.03, 0], 0.074, 0.074, 0.06, 10, band);
@@ -76,12 +78,6 @@ export function createTube(play: (s: Sound, k?: number) => void) {
   );
   glass.position.set(0, 2.34, 0.22);
   group.add(glass);
-  const window_ = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.52, 0.5),
-    new THREE.MeshLambertMaterial({ color: "#7fb6c9", transparent: true, opacity: 0.22, depthWrite: false }),
-  );
-  window_.position.set(0, 1.11, 0.445);
-  group.add(window_);
 
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.19), new THREE.MeshLambertMaterial({ map: signTexture() }));
   sign.position.set(-0.52, 1.86, 0.03);
@@ -104,6 +100,7 @@ export function createTube(play: (s: Sound, k?: number) => void) {
   }
 
   let t = -1;
+  let loaded = false;
   let cargo: TubeCargo = "plain";
   let done: (() => void) | null = null;
   let note = Math.floor(Math.random() * NOTES.length);
@@ -124,6 +121,31 @@ export function createTube(play: (s: Sound, k?: number) => void) {
     get pulled() {
       return pulled >= PULL - 0.05;
     },
+    get loaded() {
+      return loaded;
+    },
+    loadedCapsule: plain,
+    unload() {
+      loaded = false;
+      plain.visible = false;
+    },
+    holds(world: THREE.Vector3) {
+      const p = group.worldToLocal(world.clone());
+      return Math.abs(p.x) < INTAKE.x && p.y > INTAKE.y0 - 0.04 && p.y < INTAKE.y1 && p.z > INTAKE.z0 && p.z < INTAKE.z1 + 0.02;
+    },
+    load() {
+      loaded = true;
+      plain.visible = true;
+      plain.position.y = LOW;
+      plain.scale.setScalar(1);
+      play("hatch", 0.5);
+    },
+    puff() {
+      play("hiss", 0.4);
+    },
+    mouth() {
+      return group.localToWorld(new THREE.Vector3(0, LOW, (INTAKE.z0 + INTAKE.z1) / 2));
+    },
     pull(a: number) {
       if (t >= 0) return 0;
       held = true;
@@ -137,14 +159,12 @@ export function createTube(play: (s: Sound, k?: number) => void) {
       held = false;
     },
     send(kind: TubeCargo, then: () => void) {
-      if (t >= 0) return;
+      if (t >= 0 || !loaded) return;
       t = 0;
       passed = 0;
       cargo = kind;
       done = then;
-      plain.visible = true;
-      plain.position.y = LOW;
-      plain.scale.setScalar(0.01);
+      loaded = false;
       play("hatch", 0.6);
     },
     note() {
@@ -179,7 +199,7 @@ export function createTube(play: (s: Sound, k?: number) => void) {
       );
       pulled = t < marks.up ? PULL : Math.max(0, 1 - (t - marks.up) / 0.4) * PULL;
       lever.rotation.z = -pulled;
-      if (t < marks.load) plain.scale.setScalar(Math.max(0.01, t / marks.load));
+      if (t < marks.load) plain.position.y = LOW;
       else if (t < marks.up) {
         plain.scale.setScalar(1);
         const u = (t - marks.load) / (marks.up - marks.load);
@@ -193,20 +213,14 @@ export function createTube(play: (s: Sound, k?: number) => void) {
         const u = (t - marks.back) / (marks.down - marks.back);
         live.position.y = HIGH - (HIGH - LOW) * u * u;
       } else {
-        const live = cargo === "express" ? express : plain;
-        live.position.y = LOW + Math.abs(Math.sin((t - marks.down) * 14)) * Math.max(0, 0.05 - (t - marks.down) * 0.12);
-        if (t > marks.down + 1.6) {
-          live.scale.setScalar(Math.max(0.01, 1 - (t - marks.down - 1.6) / 0.3));
-          if (t > marks.down + 1.9) {
-            live.visible = false;
-            t = -1;
-          }
-        }
-        if (done) {
-          const fn = done;
-          done = null;
-          fn();
-        }
+        express.visible = false;
+        plain.visible = true;
+        plain.position.y = LOW;
+        loaded = true;
+        t = -1;
+        const fn = done;
+        done = null;
+        fn?.();
       }
     },
   };

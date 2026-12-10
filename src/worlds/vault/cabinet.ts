@@ -94,7 +94,7 @@ export function createCabinet(emit: (s: Sound) => void) {
     sg.textAlign = "center";
     if (f % 12 < 8) {
       sg.fillStyle = palette.gold;
-      sg.fillText("WALK IN", 96, 60);
+      sg.fillText("ARCADE", 96, 60);
     }
     sg.fillStyle = "rgba(232,237,255,0.5)";
     sg.font = "700 11px monospace";
@@ -139,6 +139,7 @@ export function createCabinet(emit: (s: Sound) => void) {
   let was = false;
   const api = {
     group,
+    screen,
     progress: 0,
     update(dt: number, want: boolean, t: number) {
       if (want && !was) {
