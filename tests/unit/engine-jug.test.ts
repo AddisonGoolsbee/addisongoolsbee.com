@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Quaternion, Scene, Vector3 } from "three";
-import { World, box, sphere, uniform } from "../../src/engine/physics3d";
+import { Grabber, World, box, sphere, uniform } from "../../src/engine/physics3d";
 import { JUG, createJug, massProps, sloshOmega, sloshStep, spillRate } from "../../src/engine/props/jug";
 import { SLICES, below, level } from "../../src/engine/props/jug/model";
 
@@ -164,6 +164,31 @@ describe("jug body", () => {
     expect(shut.fill).toBeCloseTo(0.7, 6);
     expect(seen.slice(0, 2)).toEqual(["tipped", "spilled"]);
     expect(seen.filter((e) => e === "spilled").length).toBe(1);
+  });
+
+  it("lags heavily on the grabber when full", () => {
+    const swing = (fill: number) => {
+      const w = room();
+      const jug = createJug(w, new Scene(), { position: v(0, 0, -1.5), fill });
+      run(w, 1);
+      const g = new Grabber(w);
+      const eye = v(0, 1.6, 0);
+      g.grab(jug.body, jug.body.position.clone().add(v(0, 0.25, 0)), eye);
+      for (let i = 0; i < 60; i++) {
+        g.aim(eye, v(0, 0, -1));
+        w.fixedStep();
+      }
+      const start = jug.body.position.clone();
+      const dir = v(-1, 0, -1).normalize();
+      let steps = 0;
+      while (jug.body.position.distanceTo(start) < 1.2 && steps < 300) {
+        g.aim(eye, dir);
+        w.fixedStep();
+        steps++;
+      }
+      return steps;
+    };
+    expect(swing(1)).toBeGreaterThan(swing(0) * 1.8);
   });
 
   it("settles and sleeps after sloshing", () => {

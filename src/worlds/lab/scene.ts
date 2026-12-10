@@ -301,9 +301,9 @@ export function createLab(o: LabOptions) {
     }
     for (const j of jugs.values()) {
       const b = j.jug.body;
-      const far = b.position.length() > 80 || (dominantField(world.fields, b.position) < 0 && !b.held && !j.jug.blob);
+      const far = b.position.length() > 80 || (dominantField(world.fields, b.position) < 0 && !b.held);
       j.lost = far ? j.lost + dt : 0;
-      if (j.lost > 5 || b.position.length() > 120) {
+      if (j.lost > 5) {
         b.teleport(j.spawn.position, j.spawn.quaternion);
         j.jug.fill = j.spot.fill;
         j.jug.object.scale.setScalar(0.01);
@@ -385,6 +385,13 @@ export function createLab(o: LabOptions) {
     jug(id: string) {
       const j = jugs.get(id)?.jug;
       return j ? { fill: j.fill, tipped: j.tipped, spilling: j.spilling, mass: j.body.mass, capped: j.capped, blob: j.blob } : null;
+    },
+    place(id: string, at: [number, number, number], velocity: [number, number, number], spin: [number, number, number]) {
+      const b = jugs.get(id)?.jug.body;
+      if (!b) return;
+      b.teleport(new Vector3(...at));
+      b.velocity.set(...velocity);
+      b.angular.set(...spin);
     },
     face(id: string, lift = 0) {
       const b = bodyOf(id);

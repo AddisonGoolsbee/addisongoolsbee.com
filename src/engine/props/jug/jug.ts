@@ -57,17 +57,17 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
   const kit = acquireKit();
   const spill = acquireSpill(world, scene);
   acquireSound();
-  const look = tintFor(kit, o.tint ?? DEFAULT_TINT);
+  const skin = tintFor(kit, o.tint ?? DEFAULT_TINT);
 
   const object = new Group();
   object.name = o.name ?? "jug";
   const inner = new Group();
   object.add(inner);
-  const back = new Mesh(kit.shell, look.back);
+  const back = new Mesh(kit.shell, skin.back);
   back.renderOrder = 1;
-  const front = withOutline(new Mesh(kit.shell, look.front));
+  const front = withOutline(new Mesh(kit.shell, skin.front));
   front.renderOrder = 2;
-  const cap = withOutline(new Mesh(kit.cap, look.cap));
+  const cap = withOutline(new Mesh(kit.cap, skin.cap));
   const water = new Mesh(kit.water, waterMaterial());
   const blob = new Mesh(kit.blob, blobMaterial());
   blob.visible = false;
@@ -302,7 +302,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
     }
     const exit = Math.sqrt(2 * gm * Math.max(0.01, lv.d - nL.dot(MOUTH) + JUG.mouth.radius));
     pourAcc += dv;
-    for (let i = 0; i < 6 && pourAcc >= SPILL.dropVolume; i++) {
+    for (let i = 0; i < 8 && pourAcc >= SPILL.dropVolume; i++) {
       body.pointVelocity(mouthW, jet).addScaledVector(axis, exit * 0.5);
       jet.x += rand() * 0.3;
       jet.y += rand() * 0.3;

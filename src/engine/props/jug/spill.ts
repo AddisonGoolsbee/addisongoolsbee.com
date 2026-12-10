@@ -4,7 +4,7 @@ import { acquireKit, blobMaterial, releaseKit } from "./parts";
 
 export const SPILL = {
   drops: 220,
-  dropVolume: 0.00003,
+  dropVolume: 0.000015,
   puddles: 10,
   blobs: 5,
   thickness: 0.0035,
@@ -97,7 +97,7 @@ export class Spill {
       if (floor?.pools) this.pool(floor.point, floor.normal, volume);
       return;
     }
-    this.drops.push({ p: p.clone(), v: v.clone(), age: 0, size: 0.011 + this.random() * 0.012, volume, floor });
+    this.drops.push({ p: p.clone(), v: v.clone(), age: 0, size: 0.018 + this.random() * 0.016, volume, floor });
   }
 
   release(p: Vector3, v: Vector3, volume: number, ignore: Body) {

@@ -11,6 +11,7 @@ type Probe = {
   look(dx: number, dy: number): void;
   position(id: string): number[] | null;
   colors(): number;
+  view(): { eye: number[]; dir: number[]; aim: number[] };
 };
 
 declare global {
@@ -131,10 +132,23 @@ test("a rock thrown into the open jug on the shelf tips it and the water pours o
   expect(before.capped).toBe(false);
   expect(before.tipped).toBe(false);
   await grab(page, "rock-1", 4.5, 3.5);
-  await page.evaluate(() => window.__lab.stand(2.2, 4.7));
-  await page.waitForTimeout(500);
-  await page.evaluate(() => window.__lab.face("jug-open", 0.3));
-  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    window.__lab.stand(2.2, 4.7);
+    window.__lab.face("jug-open", 0.3);
+  });
+  const held = () =>
+    page.evaluate(() => {
+      const { eye, aim } = window.__lab.view();
+      return window.__lab.position("rock-1")!.map((x, i) => x - eye[i] - aim[i] * 2.6);
+    });
+  await expect
+    .poll(async () => {
+      const a = await held();
+      await page.waitForTimeout(150);
+      const b = await held();
+      return Math.max(Math.hypot(...b), 10 * Math.hypot(...b.map((x, i) => x - a[i])));
+    })
+    .toBeLessThan(0.35);
   await page.mouse.down();
   await page.mouse.up();
   await expect(lab(page)).toHaveAttribute("data-throws", "1");

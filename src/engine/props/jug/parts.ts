@@ -1,12 +1,12 @@
 import {
   BackSide,
+  DoubleSide,
   CircleGeometry,
   Color,
   IcosahedronGeometry,
   LatheGeometry,
   ShaderMaterial,
   Vector2,
-  Vector3,
   Vector4,
   type BufferGeometry,
   type MeshToonMaterial,
@@ -139,10 +139,13 @@ varying vec3 vLocal;
 varying vec3 vNormal;
 ${SHADE}
 void main() {
-  if (dot(vLocal, uPlane.xyz) > uPlane.w) discard;
+  float depth = uPlane.w - dot(vLocal, uPlane.xyz);
+  if (depth < 0.0) discard;
   vec3 c;
-  if (gl_FrontFacing) c = uDeep * band(normalize(vNormal), uSun);
-  else {
+  if (gl_FrontFacing) {
+    c = uDeep * band(normalize(vNormal), uSun) * (0.78 + 0.32 * smoothstep(-0.3, 0.0, -depth));
+    if (depth < 0.007) c = uSurface;
+  } else {
     float rip = sin(dot(vLocal, vec3(61.0, 13.0, 47.0)) + uTime * 4.0) * sin(dot(vLocal, vec3(-29.0, 7.0, 53.0)) - uTime * 3.1);
     c = uSurface * (1.0 + rip * (0.04 + uStir * 0.14));
   }
@@ -154,27 +157,26 @@ export function waterMaterial() {
   return new ShaderMaterial({
     uniforms: {
       uPlane: { value: new Vector4(0, 1, 0, 0) },
-      uDeep: { value: color("#2f78d6") },
-      uSurface: { value: color("#9fe0ff") },
+      uDeep: { value: color("#2a6fd0") },
+      uSurface: { value: color("#c4f1ff") },
       uSun: { value: SUN.clone() },
       uTime: { value: 0 },
       uStir: { value: 0 },
     },
     vertexShader: WATER_VERT,
     fragmentShader: WATER_FRAG,
+    side: DoubleSide,
   });
 }
 
 const BLOB_VERT = `
 uniform float uTime;
 uniform float uAmp;
-uniform vec3 uScale;
 varying vec3 vWorld;
 void main() {
   vec3 p = position;
   float w = sin(p.x * 3.1 + uTime * 7.3) * 0.5 + sin(p.y * 2.7 - uTime * 5.9) * 0.35 + sin(p.z * 3.7 + uTime * 9.1) * 0.25;
   p *= 1.0 + uAmp * w;
-  p *= uScale;
   vec4 world = modelMatrix * vec4(p, 1.0);
   vWorld = world.xyz;
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -196,7 +198,6 @@ export function blobMaterial() {
     uniforms: {
       uTime: { value: 0 },
       uAmp: { value: 0 },
-      uScale: { value: new Vector3(1, 1, 1) },
       uColor: { value: color("#58a8f0") },
       uSun: { value: SUN.clone() },
     },

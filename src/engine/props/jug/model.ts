@@ -16,7 +16,7 @@ export const JUG = {
   tipAt: (55 * Math.PI) / 180,
   rightAt: (20 * Math.PI) / 180,
   blobBelow: 0.6,
-  slices: 96,
+  slices: 64,
 };
 
 export const OUTER: [number, number][] = [
