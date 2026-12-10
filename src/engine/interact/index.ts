@@ -1,5 +1,5 @@
 import { Plane, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
-import { createCrosshair, type Look } from "../look";
+import { LOOK, createCrosshair, type Look } from "../look";
 
 type Text = string | (() => string);
 
@@ -179,6 +179,7 @@ export function createInteract(o: InteractOptions) {
   const onMove = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.pointer) return;
     if (e.pointerType === "mouse" && o.look.locked) {
+      if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
       const r = o.surface.getBoundingClientRect();
       project(held.at, ndc);
       ndc.x += (e.movementX * 2) / r.width;

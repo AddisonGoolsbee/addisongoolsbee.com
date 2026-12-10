@@ -15,7 +15,7 @@ import {
   twinSpread,
   twinTiers,
 } from "../../src/worlds/arcade/games/forage/ramp";
-import { Run } from "../../src/worlds/arcade/games/forage/run";
+import { NIGHT_KEEPS, Run } from "../../src/worlds/arcade/games/forage/run";
 
 const samples = Array.from({ length: 101 }, (_, i) => i / 100);
 const nonIncreasing = (values: number[]) => values.every((v, i) => i === 0 || v <= values[i - 1] + 1e-9);
@@ -32,6 +32,12 @@ describe("forage dusk ramp", () => {
     expect(lightRadius(LANTERN_AT)).toBeCloseTo(LANTERN_START);
     expect(lightRadius(1)).toBeCloseTo(LANTERN_END);
     expect(nonIncreasing(samples.map(lightRadius))).toBe(true);
+  });
+
+  it("keeps the woods in daylight through the first half of the run", () => {
+    expect(sunlight(0.25)).toBeGreaterThan(0.85);
+    expect(sunlight(0.5)).toBeGreaterThan(0.35);
+    expect(lanternLit(0.55)).toBe(false);
   });
 
   it("makes the deadly mushrooms subtler, commoner and closer as dusk falls", () => {
@@ -96,16 +102,29 @@ describe("forage run", () => {
     expect(run.basket).toHaveLength(3);
   });
 
-  it("ends the run on one deadly pick, keeping what was already gathered", () => {
+  it("ends the run on one deadly pick and banks nothing", () => {
     const run = new Run(11);
     const safe = firstSafe(run);
     run.pick(safe);
+    expect(run.banked).toBe(0);
     const bad = firstDeadly(run);
     expect(run.pick(bad)).toEqual({ reason: "deadly", spawn: bad });
     expect(run.grams).toBe(safe.grams);
+    expect(run.banked).toBe(0);
     const another = run.forest.spawns.find((s) => s.emerge === 0 && !s.deadly && s !== safe)!;
     expect(run.pick(another)).toBeNull();
-    expect(run.grams).toBe(safe.grams);
+    expect(run.banked).toBe(0);
+  });
+
+  it("spills half the basket when night falls before heading home", () => {
+    const run = new Run(19);
+    const safe = run.forest.spawns.filter((s) => s.emerge === 0 && !s.deadly).slice(0, 3);
+    for (const s of safe) run.pick(s);
+    run.advance(RUN_SECONDS, false);
+    expect(run.end?.reason).toBe("night");
+    expect(NIGHT_KEEPS).toBeLessThan(1);
+    expect(run.banked).toBe(Math.floor(run.grams * NIGHT_KEEPS));
+    expect(run.banked).toBeLessThan(run.grams);
   });
 
   it("only offers mushrooms that have come up", () => {
@@ -120,8 +139,11 @@ describe("forage run", () => {
   it("lets the forager head home with the basket", () => {
     const run = new Run(17);
     run.pick(firstSafe(run));
+    expect(run.banked).toBe(0);
     run.goHome();
     expect(run.end).toEqual({ reason: "home", spawn: null });
+    expect(run.banked).toBe(run.grams);
+    expect(run.banked).toBeGreaterThan(0);
     run.advance(RUN_SECONDS, false);
     expect(run.end?.reason).toBe("home");
   });
