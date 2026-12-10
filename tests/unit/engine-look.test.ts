@@ -194,7 +194,7 @@ describe("binding", () => {
     b.dispose();
   });
 
-  it("looks with a finger on the right half and moves with a stick on the left half", () => {
+  it("looks with a finger on the right half, slowed by zoom like the mouse, and moves with a stick on the left half", () => {
     window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
     const root = document.createElement("div");
     Object.defineProperty(root, "clientWidth", { value: 400 });
@@ -209,6 +209,13 @@ describe("binding", () => {
     const t = (type: string, id: number, x: number, y: number, target: EventTarget = el) => pointer(target, type, { pointerType: "touch", pointerId: id, clientX: x, clientY: y });
     t("pointerdown", 7, 300, 200);
     t("pointermove", 7, 340, 200);
+    expect(look.yaw).toBeCloseTo((-40 * LOOK.touchSpan) / 400, 10);
+    look.zoom = 5;
+    t("pointermove", 7, 380, 200);
+    expect(look.yaw).toBeCloseTo((-40 * LOOK.touchSpan) / 400 - (40 * LOOK.touchSpan) / 400 / 5, 10);
+    look.zoom = 1;
+    look.set(0, 0);
+    t("pointermove", 7, 420, 200);
     expect(look.yaw).toBeCloseTo((-40 * LOOK.touchSpan) / 400, 10);
     t("pointerdown", 8, 80, 300);
     t("pointermove", 8, 80, 244, window);

@@ -1,3 +1,5 @@
+import { createWorldAudio } from "../../engine/audio";
+
 export type Sound =
   | "tick"
   | "set"
@@ -23,6 +25,7 @@ export type Sound =
 
 export class VaultAudio {
   private ctx: AudioContext | null = null;
+  private audio = createWorldAudio();
   private master!: GainNode;
   private room!: GainNode;
   private noise!: AudioBuffer;
@@ -34,11 +37,8 @@ export class VaultAudio {
   }
 
   wake() {
-    if (this.ctx) {
-      if (this.ctx.state === "suspended") this.ctx.resume();
-      return;
-    }
-    const ctx = new AudioContext();
+    const ctx = this.audio.ctx;
+    if (!ctx || this.ctx === ctx) return;
     this.ctx = ctx;
     this.master = ctx.createGain();
     this.master.gain.value = 0.32;
@@ -64,14 +64,15 @@ export class VaultAudio {
   }
 
   pause(hidden: boolean) {
-    if (!this.ctx) return;
-    if (hidden) this.ctx.suspend();
-    else this.ctx.resume();
+    this.audio.hold("pause", hidden);
   }
 
   destroy() {
     window.clearTimeout(this.dripTimer);
-    this.ctx?.close();
+    for (const o of this.drone) o.stop();
+    this.drone = [];
+    this.master?.disconnect();
+    this.audio.dispose();
     this.ctx = null;
   }
 

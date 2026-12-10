@@ -1,3 +1,5 @@
+import { createWorldAudio } from "../../engine/audio";
+
 export type Cue =
   | "click"
   | "stop"
@@ -32,17 +34,17 @@ export class StationSound {
   private hiss: { gain: GainNode; filter: BiquadFilterNode } | null = null;
   private hum: { gain: GainNode; osc: OscillatorNode[] } | null = null;
   private muted: boolean;
+  private audio = createWorldAudio();
+  private sources: AudioScheduledSourceNode[] = [];
 
   constructor(muted: boolean) {
     this.muted = muted;
+    this.audio.hold("mute", muted);
   }
 
   wake() {
-    if (this.ctx) {
-      if (this.ctx.state === "suspended") this.ctx.resume();
-      return;
-    }
-    const ctx = new AudioContext();
+    const ctx = this.audio.ctx;
+    if (!ctx || this.ctx === ctx) return;
     this.ctx = ctx;
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.3;
@@ -62,6 +64,7 @@ export class StationSound {
     gain.gain.value = 0;
     src.connect(filter).connect(gain).connect(this.master);
     src.start();
+    this.sources.push(src);
     this.hiss = { gain, filter };
 
     const humGain = ctx.createGain();
@@ -80,6 +83,7 @@ export class StationSound {
       return o;
     });
     humFilter.connect(humGain).connect(this.master);
+    this.sources.push(...osc);
     this.hum = { gain: humGain, osc };
   }
 
@@ -89,6 +93,7 @@ export class StationSound {
 
   setMuted(m: boolean) {
     this.muted = m;
+    this.audio.hold("mute", m);
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.3, this.ctx.currentTime, 0.05);
   }
 
@@ -226,7 +231,11 @@ export class StationSound {
   }
 
   close() {
-    this.ctx?.close();
+    for (const s of this.sources) s.stop();
+    this.sources = [];
+    this.master?.disconnect();
+    this.audio.dispose();
     this.ctx = null;
+    this.hiss = this.hum = null;
   }
 }

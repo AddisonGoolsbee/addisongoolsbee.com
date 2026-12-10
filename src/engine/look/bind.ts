@@ -51,7 +51,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     if (e.pointerType === "touch") {
       const last = touches.get(e.pointerId);
       if (!last) return;
-      look.move(e.clientX - last.x, e.clientY - last.y, LOOK.touchSpan / Math.max(1, el.clientWidth));
+      look.move(e.clientX - last.x, e.clientY - last.y, LOOK.touchSpan / Math.max(1, el.clientWidth) / look.zoom);
       last.x = e.clientX;
       last.y = e.clientY;
       return;

@@ -43,3 +43,25 @@ export function holdAudio() {
     sync();
   };
 }
+
+export function createWorldAudio() {
+  const release = acquireAudio();
+  const held = new Map<string, () => void>();
+  const hold = (reason: string, on: boolean) => {
+    if (on && !held.has(reason)) held.set(reason, holdAudio());
+    if (!on) {
+      held.get(reason)?.();
+      held.delete(reason);
+    }
+  };
+  return {
+    get ctx() {
+      return sharedAudio();
+    },
+    hold,
+    dispose() {
+      for (const r of [...held.keys()]) hold(r, false);
+      release();
+    },
+  };
+}
