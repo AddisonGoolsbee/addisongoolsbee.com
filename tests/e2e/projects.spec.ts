@@ -99,6 +99,7 @@ test("renders a lit sphere, not a blank canvas", async ({ page }) => {
   await skipIntro(page);
   await expect.poll(() => litPixels(page)).toBeGreaterThan(40);
   await expect(page.locator("[data-testid^=project-label-][data-shown=true]").first()).toBeVisible();
+  await expect(root(page)).not.toContainText(/\b(click|scroll|drag|pinch|tap|wasd|press)\b/i);
 });
 
 test("picks a project from the searchable list and reads its card", async ({ page }) => {
@@ -139,44 +140,39 @@ test("flies to a project clicked on the sphere", async ({ page }) => {
   await expect(card(page)).toHaveCount(0);
 });
 
-test("looks around with the mouse alone, turns at the edges, scrolls to fly in and drifts with keys", async ({ page }) => {
+async function labelX(page: Page, name: string) {
+  return Number(await page.locator(`[data-testid=project-label-${name}][data-shown=true]`).getAttribute("data-x"));
+}
+
+test("keeps a free cursor, orbits by drag with a little coast, zooms with the wheel and turns with keys", async ({ page }) => {
   await open(page);
   await skipIntro(page);
   await settle(page);
   const start = await pose(page);
-  await page.mouse.move(720, 400);
-  for (let i = 1; i <= 12; i++) {
-    await page.mouse.move(720 - i * 25, 400 + i * 6);
-    await page.waitForTimeout(16);
-  }
+  for (const [x, y] of [[700, 420], [300, 500], [1430, 450], [720, 6]]) await page.mouse.move(x, y, { steps: 3 });
+  await page.waitForTimeout(400);
+  expect(turned(start.yaw, (await pose(page)).yaw)).toBeCloseTo(0, 3);
+  expect((await pose(page)).pitch).toBeCloseTo(start.pitch, 3);
+
+  const before = await labelX(page, "rankyale");
+  await page.evaluate(() => (window as unknown as { __projects: { look(dx: number, dy: number): void } }).__projects.look(-120, 0));
   await settle(page);
-  const looked = await pose(page);
-  expect(turned(start.yaw, looked.yaw)).toBeLessThan(-0.05);
-  expect(looked.pitch).toBeLessThan(start.pitch - 0.005);
+  expect(Math.abs(before - 120 - (await labelX(page, "rankyale")))).toBeLessThan(12);
+
+  await page.mouse.move(720, 470);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) {
-    await page.mouse.move(420 - i * 25, 472);
-    await page.waitForTimeout(16);
-  }
+  await page.mouse.move(520, 470, { steps: 4 });
   await page.mouse.up();
+  const released = await pose(page);
+  await expect.poll(async () => Math.abs(turned(released.yaw, (await pose(page)).yaw))).toBeGreaterThan(0.005);
   await settle(page);
   const dragged = await pose(page);
-  expect(turned(looked.yaw, dragged.yaw)).toBeLessThan(-0.03);
+  expect(turned(start.yaw, dragged.yaw)).toBeGreaterThan(0.05);
   await expect(root(page)).toHaveAttribute("data-selected", "");
-  await page.mouse.move(1430, 450, { steps: 4 });
-  await page.waitForTimeout(300);
-  const edgeA = await pose(page);
-  await page.waitForTimeout(700);
-  const edgeB = await pose(page);
-  expect(turned(edgeA.yaw, edgeB.yaw)).toBeGreaterThan(0.1);
-  await page.getByTestId("scrubber").hover();
-  await page.waitForTimeout(300);
-  const restA = await pose(page);
-  await page.waitForTimeout(500);
-  expect(turned(restA.yaw, (await pose(page)).yaw)).toBeCloseTo(0, 3);
+
   await page.mouse.move(720, 450);
   await page.mouse.wheel(0, -600);
-  await expect.poll(async () => (await pose(page)).dist).toBeGreaterThan(restA.dist + 0.3);
+  await expect.poll(async () => (await pose(page)).dist).toBeGreaterThan(dragged.dist + 0.3);
   await settle(page);
   const zoomed = await pose(page);
   await page.keyboard.down("KeyD");
@@ -300,8 +296,7 @@ test("a project name always opens its own project and says what it is on hover",
   const { x, y } = await labelCenter(page, "rankyale");
   await page.mouse.move(x, y);
   const popup = page.getByTestId("popup-region");
-  await expect(popup).toContainText("rankyale");
-  await expect(popup).toContainText("TypeScript, 2025, 93 commits");
+  await expect(popup).toHaveText("rankyale");
   const tip = (await page.getByTestId("popup").boundingBox())!;
   expect(tip.y + tip.height <= y - 8 || tip.y >= y + 8).toBe(true);
   expect(tip.x).toBeGreaterThanOrEqual(0);
@@ -311,11 +306,11 @@ test("a project name always opens its own project and says what it is on hover",
   await expect(page).toHaveURL(/\?project=rankyale$/);
 });
 
-test("controls explain themselves on hover", async ({ page }) => {
+test("controls name themselves on hover", async ({ page }) => {
   await open(page);
   await skipIntro(page);
   await page.getByTestId("play").hover();
-  await expect(page.getByTestId("popup-control")).toContainText("Replay every commit since 2019");
+  await expect(page.getByTestId("popup-control")).toHaveText("Replay every commit since 2019");
   await page.getByTestId("project-list-toggle").hover();
   await expect(page.getByTestId("popup-control")).toContainText("Search and browse every project");
   const slider = page.getByRole("slider", { name: "History timeline" });
@@ -341,8 +336,7 @@ test("a star says which commit it is before you open it", async ({ page }) => {
     }
   }
   expect(found).toBe(true);
-  await expect(page.getByTestId("popup-star")).toContainText("wiry");
-  await expect(page.getByTestId("popup-star")).toContainText(/\w{3} \d+, 2026/);
+  expect(data.repos.find((r) => r.name === "wiry")!.subjects).toContain(await page.getByTestId("popup-star").textContent());
 });
 
 test("keeps the selected project and commit in the address", async ({ page }) => {
@@ -435,9 +429,11 @@ test("steps through the search results and draws honest bars", async ({ page }) 
   for (const { n, w } of widths) if (n / most.n > 0.05) expect(w / most.w).toBeCloseTo(n / most.n, 1);
 });
 
-test("explains the sky with a key that stays open", async ({ page }) => {
+test("keeps the key closed until asked, then keeps it open", async ({ page }) => {
   await open(page);
   await skipIntro(page);
+  await expect(page.getByTestId("legend")).toHaveCount(0);
+  await page.getByTestId("legend-toggle").click();
   await expect(page.getByTestId("legend")).toBeVisible();
   await expect(page.getByTestId("legend")).toContainText("A star is one commit");
   await page.mouse.move(720, 450);
@@ -464,8 +460,7 @@ test("on a phone a tap previews and a second tap opens, and the covered controls
   const name = (await label.getAttribute("data-testid"))!.slice("project-label-".length);
   const box = (await label.boundingBox())!;
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.getByTestId("popup-region")).toContainText(name);
-  await expect(page.getByTestId("popup-region")).toContainText("Tap again to open");
+  await expect(page.getByTestId("popup-region")).toHaveText(name);
   await expect(card(page)).toHaveCount(0);
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await expect(card(page)).toHaveAttribute("data-repo", name);
