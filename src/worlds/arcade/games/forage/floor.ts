@@ -9,13 +9,13 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
   Object3D,
   PlaneGeometry,
   Quaternion,
   Vector3,
   type Material,
 } from "three";
+import { toon } from "../../../../engine/style";
 import type { Forest, Log } from "./forest";
 import { lathe, Mesher, mix, shade, type Ring, type V3 } from "./mesher";
 import { leaf } from "./mushroom";
@@ -30,8 +30,6 @@ const LEAF_TONES = ["#b4602a", "#c98a2f", "#8c4a26", "#a33f24", "#d2a446", "#6e4
 
 export interface Floor {
   group: Group;
-  trunkMaterial: MeshLambertMaterial;
-  trunks: InstancedMesh;
   dispose(): void;
 }
 
@@ -214,8 +212,8 @@ export function buildFloor(forest: Forest): Floor {
   const group = new Group();
   const geometries: BufferGeometry[] = [];
   const materials: Material[] = [];
-  const lambert = (opts: ConstructorParameters<typeof MeshLambertMaterial>[0]) => {
-    const material = new MeshLambertMaterial({ flatShading: true, ...opts });
+  const paint = (tint: string, vertexColors = false) => {
+    const material = toon(tint, { vertexColors });
     materials.push(material);
     return material;
   };
@@ -236,13 +234,13 @@ export function buildFloor(forest: Forest): Floor {
     forest.stumps.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + pad);
   const nearSpawn = (x: number, z: number, d: number) => forest.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < d);
 
-  group.add(new Mesh(track(ground(seed, height)), lambert({ vertexColors: true })));
+  group.add(new Mesh(track(ground(seed, height)), paint("#ffffff", true)));
 
   const dummy = new Object3D();
   const color = new Color();
 
   const leafSpots = scatter(rng, 5200, 44, (x, z) => fbm(x * 0.17 + 40, z * 0.17, seed + 2) > 0.4 || rng() < 0.3);
-  const leaves = new InstancedMesh(track(leafGeometry()), lambert({ vertexColors: true }), leafSpots.length);
+  const leaves = new InstancedMesh(track(leafGeometry()), paint("#ffffff", true), leafSpots.length);
   leafSpots.forEach(([x, z], i) => {
     dummy.position.set(x, height(x, z) + 0.012 + rng() * 0.02, z);
     dummy.rotation.set(range(rng, -0.12, 0.12), rng() * Math.PI * 2, range(rng, -0.12, 0.12));
@@ -254,7 +252,7 @@ export function buildFloor(forest: Forest): Floor {
   group.add(leaves);
 
   const mossSpots = scatter(rng, 420, 42, (x, z) => fbm(x * 0.11, z * 0.11, seed + 1) > 0.5 && !occupied(x, z, 0.4) && !nearSpawn(x, z, 0.5));
-  const moss = new InstancedMesh(track(new IcosahedronGeometry(1, 1)), lambert({}), mossSpots.length);
+  const moss = new InstancedMesh(track(new IcosahedronGeometry(1, 1)), paint("#ffffff"), mossSpots.length);
   mossSpots.forEach(([x, z], i) => {
     const s = range(rng, 0.22, 0.7);
     dummy.position.set(x, height(x, z) - s * 0.05, z);
@@ -268,7 +266,7 @@ export function buildFloor(forest: Forest): Floor {
 
   const fernSpots = scatter(rng, 70, 40, (x, z) => !occupied(x, z, 0.8) && !nearSpawn(x, z, 1.4) && Math.hypot(x, z) > 3);
   const fronds = fernSpots.length * 7;
-  const ferns = new InstancedMesh(track(fernGeometry()), lambert({ vertexColors: true }), fronds);
+  const ferns = new InstancedMesh(track(fernGeometry()), paint("#ffffff", true), fronds);
   let f = 0;
   for (const [x, z] of fernSpots) {
     const size = range(rng, 0.6, 1.2);
@@ -286,7 +284,7 @@ export function buildFloor(forest: Forest): Floor {
   group.add(ferns);
 
   const twigSpots = scatter(rng, 260, 40, (x, z) => !occupied(x, z, 0.3));
-  const twigs = new InstancedMesh(track(new CylinderGeometry(0.02, 0.03, 1, 4)), lambert({ color: "#4a3322" }), twigSpots.length);
+  const twigs = new InstancedMesh(track(new CylinderGeometry(0.02, 0.03, 1, 4)), paint("#4a3322"), twigSpots.length);
   twigSpots.forEach(([x, z], i) => {
     dummy.position.set(x, height(x, z) + 0.03, z);
     dummy.rotation.set(Math.PI / 2, 0, rng() * Math.PI * 2, "ZXY");
@@ -296,7 +294,7 @@ export function buildFloor(forest: Forest): Floor {
   });
   group.add(twigs);
 
-  const trunkMaterial = lambert({ vertexColors: true });
+  const trunkMaterial = paint("#ffffff", true);
   const trunks = new InstancedMesh(track(trunkGeometry()), trunkMaterial, forest.trees.length);
   const up = new Vector3(0, 1, 0);
   forest.trees.forEach((t, i) => {
@@ -310,14 +308,12 @@ export function buildFloor(forest: Forest): Floor {
   });
   group.add(trunks);
 
-  group.add(new Mesh(track(mossyLogs(forest.logs, forest, height)), lambert({ vertexColors: true })));
+  group.add(new Mesh(track(mossyLogs(forest.logs, forest, height)), paint("#ffffff", true)));
 
   for (const mesh of [leaves, moss, ferns, twigs, trunks]) mesh.computeBoundingSphere();
 
   return {
     group,
-    trunkMaterial,
-    trunks,
     dispose() {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

@@ -101,11 +101,6 @@ export function closestEdible(guide: Guide, traits: Traits) {
   return { species, off: differingKeys(species.traits, traits) };
 }
 
-const VISIBLE: TraitKey[] = ["color", "shape", "spots", "substrate"];
-
-export const byLook = (guide: Guide, traits: Traits) =>
-  [...guide.edible].sort((a, b) => VISIBLE.filter((k) => b.traits[k] === traits[k]).length - VISIBLE.filter((k) => a.traits[k] === traits[k]).length);
-
 export const twinsOf = (guide: Guide, edible: Species) => guide.twins.filter((t) => t.parent === edible.id);
 
 export function baseGrams(traits: Traits) {

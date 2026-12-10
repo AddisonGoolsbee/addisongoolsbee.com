@@ -1,41 +1,22 @@
-import {
-  AdditiveBlending,
-  Color,
-  DirectionalLight,
-  DoubleSide,
-  Fog,
-  HemisphereLight,
-  Mesh,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
-  PerspectiveCamera,
-  Ray,
-  RingGeometry,
-  Scene,
-  Vector2,
-  Vector3,
-  type WebGLRenderer,
-} from "three";
+import { Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
+import { createInteract, type Interact } from "../../../../engine/interact";
+import { Controls, Look, bindLook, createTouchControls, type LookBinding, type TouchControls } from "../../../../engine/look";
+import { CharacterController, Grabber, TriMesh, World, box, capsule, convexObject, sphere, uniform, type Body, type Shape } from "../../../../engine/physics3d";
+import { disposeTree, moonlight, toon } from "../../../../engine/style";
 import { Atmosphere } from "./atmosphere";
+import { Bruises } from "./bruise";
 import { buildFloor, heightAt, type Floor } from "./floor";
-import { PLAY_RADIUS, type Log, type Spawn } from "./forest";
-import { Forager } from "./forager";
+import { PLAY_RADIUS, type Spawn } from "./forest";
+import { Basket, Lantern } from "./gear";
 import { Jug } from "./jug";
 import { buildMushroom, type MushroomModel } from "./mushroom";
 import { lanternLit, lightRadius, sunlight } from "./ramp";
 import type { Run } from "./run";
 import { Spring } from "./spring";
 
-const SPEED = 4.2;
-export const REACH = 1.9;
-const PITCH = 0.8;
-const END_GAP = 0.32;
+const FIELD = { speed: 3.2, snap: 1.25, underside: 0.75, hold: 0.8, press: 0.03 };
 
-function alongLog(log: Log, x: number, z: number) {
-  const ax = Math.cos(log.angle);
-  const az = Math.sin(log.angle);
-  return { ax, az, along: (x - log.x) * ax + (z - log.z) * az, side: -(x - log.x) * az + (z - log.z) * ax };
-}
+type State = "hidden" | "rooted" | "held" | "loose" | "basket";
 
 export interface Shroom {
   spawn: Spawn;
@@ -43,16 +24,25 @@ export interface Shroom {
   model: MushroomModel;
   grow: Spring;
   squash: Spring;
-  shown: boolean;
-  leaving: number;
-  brushed: boolean;
+  bend: Spring;
+  axis: Vector3;
+  away: Vector3;
+  state: State;
   delay: number;
+  brushed: boolean;
+  gripped: boolean;
+  bruises: Bruises;
+  body: Body | null;
+  group: Group | null;
+  off: (() => void) | null;
 }
 
-export interface Steer {
-  dir: [number, number] | null;
-  goal: [number, number] | null;
-  stopAt: number;
+export interface FieldEvents {
+  emerge(spawn: Spawn): void;
+  press(): void;
+  snap(): void;
+  toss(): void;
+  basket(spawn: Spawn): void;
 }
 
 const DAY_FOG = new Color("#5d6a45");
@@ -64,379 +54,379 @@ const GROUND_DAY = new Color("#4a3a22");
 const GROUND_NIGHT = new Color("#080a14");
 const SUN_HIGH = new Color("#fff0d0");
 const SUN_LOW = new Color("#ff7a3a");
+const UP = new Vector3(0, 1, 0);
+const START = new Vector3(0, 0, 1.2);
 
 export class Field {
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(40, 1, 0.1, 140);
-  readonly forager = new Forager();
-  readonly jug: Jug;
-  readonly height: (x: number, z: number) => number;
+  readonly camera = new PerspectiveCamera(70, 1, 0.05, 140);
+  readonly world = new World({ gravity: [uniform(new Vector3(0, -9.81, 0))] });
+  readonly look = new Look({ pitch: -0.25 });
+  readonly controls = new Controls();
+  readonly character: CharacterController;
+  readonly grabber: Grabber;
+  readonly basket = new Basket();
   readonly shrooms = new Map<number, Shroom>();
-  readonly player = { x: 0, z: 1.2, vx: 0, vz: 0, facing: 0 };
+  readonly height: (x: number, z: number) => number;
+  readonly jug: Jug;
+  fov = 70;
+  pressed = -1;
   private floor: Floor;
   private atmosphere: Atmosphere;
-  private hemi = new HemisphereLight("#ffffff", "#000000", 1);
-  private sun = new DirectionalLight("#ffffff", 2);
+  private lantern: Lantern;
+  private sun: DirectionalLight;
+  private sky: HemisphereLight;
   private fog = new Fog("#000000", 20, 60);
-  private shroomMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide });
-  private ring: Mesh;
-  private ringMaterial = new MeshBasicMaterial({ color: "#ffcf3f", transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending });
-  private focus = new Vector3();
-  private zoom: Spring;
-  private lift: Spring;
-  private cutaway = { cam: { value: new Vector3() }, player: { value: new Vector3() } };
-  private aspect = 1;
-  target: Shroom | null = null;
-  speed = 0;
+  private material = toon("#ffffff", { vertexColors: true });
+  private interact: Interact;
+  private binding: LookBinding;
+  private touch: TouchControls;
+  private heading = new Vector3();
+  private side = new Vector3();
+  private dir = new Vector3();
+  private turnQ = new Quaternion();
+  private yawQ = new Quaternion();
+  private grabAt = new Vector3();
+  private moved = 0;
+  private lever = 1;
 
   constructor(
     private run: Run,
+    root: HTMLElement,
+    canvas: HTMLCanvasElement,
     private reduced: boolean,
-    private onEmerge: (spawn: Spawn) => void,
+    private events: FieldEvents,
   ) {
     const forest = run.forest;
     this.height = heightAt(forest.seed);
     this.floor = buildFloor(forest);
     this.atmosphere = new Atmosphere(forest, reduced);
     this.jug = new Jug(forest, this.height(forest.jug.x, forest.jug.z), reduced);
-    this.scene.add(this.floor.group, this.atmosphere.group, this.forager.group, this.jug.group, this.hemi, this.sun, this.sun.target);
+    const lights = moonlight(this.scene);
+    this.sun = lights.children[0] as DirectionalLight;
+    this.sky = lights.children[1] as HemisphereLight;
+    this.scene.add(this.sun.target, this.floor.group, this.atmosphere.group, this.jug.group, this.basket.group, this.camera);
     this.scene.fog = this.fog;
     this.scene.background = new Color();
-    this.ring = new Mesh(new RingGeometry(0.46, 0.56, 40), this.ringMaterial);
-    this.ring.rotation.x = -Math.PI / 2;
-    this.ring.visible = false;
-    this.scene.add(this.ring);
-    this.zoom = Spring.make(1, reduced, 60, 12);
-    this.lift = Spring.make(0, reduced, 220, 14);
-    this.installCutaway();
+    this.lantern = new Lantern(this.camera);
+    this.material.side = DoubleSide;
+
+    this.world.addMesh(TriMesh.heightfield(this.height, { size: PLAY_RADIUS * 2 + 8, segments: 80 }));
+    const fixed = (shape: Shape, x: number, y: number, z: number, q?: Quaternion) =>
+      this.world.add({ shape, kind: "static", position: new Vector3(x, y, z), quaternion: q });
+    for (const t of forest.trees) fixed(capsule(t.r, t.height), t.x, this.height(t.x, t.z) + t.height / 2, t.z);
+    for (const r of forest.rocks) fixed(box(r.r * 1.8, r.r * 0.8, r.r * 1.8), r.x, this.height(r.x, r.z) + r.r * 0.25, r.z);
+    for (const s of forest.stumps) fixed(box(s.r * 2, s.h, s.r * 2), s.x, this.height(s.x, s.z) + s.h / 2, s.z);
+    for (const l of forest.logs) {
+      const along = new Vector3(Math.cos(l.angle), 0, Math.sin(l.angle));
+      fixed(capsule(l.r, l.length + l.r * 2), l.x, this.height(l.x, l.z) + l.r, l.z, new Quaternion().setFromUnitVectors(UP, along));
+    }
+    fixed(capsule(0.35, 0.93), forest.jug.x, this.height(forest.jug.x, forest.jug.z) + 0.47, forest.jug.z);
+
+    this.character = new CharacterController(this.world, { position: START.clone().setY(this.height(START.x, START.z)), speed: FIELD.speed });
+    this.grabber = new Grabber(this.world, this.character.body);
+    this.touch = createTouchControls(root, this.controls);
+    this.binding = bindLook(canvas, this.look, { controls: this.controls, claim: this.touch.claim });
+    this.interact = createInteract({
+      root,
+      surface: canvas,
+      camera: this.camera,
+      look: this.look,
+      intercept: () => this.release(),
+    });
+    this.interact.register({ id: "jug", label: "Water jug", object: this.jug.group });
+
     for (const spawn of forest.spawns) {
       const model = buildMushroom(spawn.traits, spawn.variant, spawn.size, "field", spawn.traits.substrate !== "wood");
-      const mesh = new Mesh(model.geometry, this.shroomMaterial);
+      const mesh = new Mesh(model.geometry, this.material);
       mesh.position.set(spawn.x, this.height(spawn.x, spawn.z) + spawn.y, spawn.z);
       mesh.rotation.y = spawn.yaw;
       mesh.visible = false;
       mesh.scale.setScalar(0.001);
       this.scene.add(mesh);
-      this.shrooms.set(spawn.id, { spawn, mesh, model, grow: Spring.make(0, reduced, 120, 9), squash: Spring.make(1, reduced, 260, 9), shown: false, leaving: 0, brushed: false, delay: spawn.emerge === 0 && !reduced ? 0.35 + 0.08 * Math.hypot(spawn.x - this.player.x, spawn.z - this.player.z) : 0 });
+      const near = Math.hypot(spawn.x - START.x, spawn.z - START.z);
+      this.shrooms.set(spawn.id, {
+        spawn,
+        mesh,
+        model,
+        grow: Spring.make(0, reduced, 120, 9),
+        squash: Spring.make(1, reduced, 260, 9),
+        bend: Spring.make(0, reduced, 90, 7),
+        axis: new Vector3(1, 0, 0),
+        away: new Vector3(0, 0, -1),
+        state: "hidden",
+        delay: spawn.emerge === 0 && !reduced ? 0.35 + 0.08 * near : 0,
+        brushed: false,
+        gripped: false,
+        bruises: new Bruises(model, spawn.traits.bruise),
+        body: null,
+        group: null,
+        off: null,
+      });
     }
-    this.focus.set(this.player.x, 0, this.player.z);
-    this.update(0, 0, false, 1);
+    this.update(0, 0, false);
   }
 
-  private installCutaway() {
-    const u = this.cutaway;
-    this.floor.trunkMaterial.onBeforeCompile = (shader) => {
-      shader.uniforms.uCam = u.cam;
-      shader.uniforms.uPlayer = u.player;
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vFgWorld;")
-        .replace(
-          "#include <project_vertex>",
-          "#include <project_vertex>\nvec4 fgW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nfgW = instanceMatrix * fgW;\n#endif\nvFgWorld = (modelMatrix * fgW).xyz;",
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vFgWorld;\nuniform vec3 uCam;\nuniform vec3 uPlayer;")
-        .replace(
-          "#include <clipping_planes_fragment>",
-          `#include <clipping_planes_fragment>
-          vec3 fgSeg = uPlayer - uCam;
-          float fgH = clamp(dot(vFgWorld - uCam, fgSeg) / dot(fgSeg, fgSeg), 0.0, 1.0);
-          float fgD = length(vFgWorld - uCam - fgSeg * fgH);
-          float fgR = 2.4 * smoothstep(0.0, 0.25, fgH) * (1.0 - smoothstep(0.92, 1.0, fgH));
-          float fgAlpha = fgR > 0.0 ? smoothstep(fgR * 0.5, fgR, fgD) : 1.0;
-          if (fgAlpha < 0.02) discard;`,
-        )
-        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= fgAlpha;");
-    };
-    this.floor.trunkMaterial.transparent = true;
-    this.floor.trunks.renderOrder = -1;
+  private emerge(s: Shroom) {
+    s.state = "rooted";
+    s.mesh.visible = true;
+    s.grow.target = 1;
+    s.body = this.world.add({ shape: sphere(Math.max(0.08, s.model.radius * 0.6)), kind: "static", position: s.mesh.position.clone().addScaledVector(UP, s.model.height * 0.55) });
+    s.off = this.interact.register({
+      id: `shroom:${s.spawn.id}`,
+      object: s.mesh,
+      enabled: () => s.state === "rooted" && !this.grabber.held,
+      grip: {
+        motion: { kind: "slide", axis: s.away },
+        start: (point) => {
+          s.gripped = true;
+          this.moved = 0;
+          this.grabAt.copy(point);
+          s.away.copy(s.mesh.position).sub(this.character.feet).setY(0).normalize();
+          s.axis.crossVectors(UP, s.away);
+          this.lever = Math.max(0.03, point.y - s.mesh.position.y);
+        },
+        move: (push) => {
+          const next = Math.max(-0.25, Math.min(FIELD.snap, s.bend.x + push / this.lever));
+          const applied = next - s.bend.x;
+          s.bend.x = next;
+          s.bend.v = 0;
+          this.moved += Math.abs(applied);
+          if (next >= FIELD.snap) this.snap(s);
+          return applied * this.lever;
+        },
+        end: () => {
+          s.gripped = false;
+          if (s.state !== "rooted") return;
+          s.bend.target = 0;
+          if (this.moved < FIELD.press) this.press(s);
+        },
+      },
+    });
   }
 
-  setSize(width: number, height: number) {
-    this.aspect = width / Math.max(1, height);
-    this.camera.aspect = this.aspect;
-    this.camera.fov = this.aspect < 0.8 ? 46 : 40;
-    this.camera.updateProjectionMatrix();
+  private press(s: Shroom) {
+    s.mesh.updateMatrixWorld();
+    s.bruises.press(s.mesh.worldToLocal(this.grabAt.clone()));
+    s.squash.v -= this.reduced ? 0 : 3;
+    this.pressed = s.spawn.id;
+    this.events.press();
   }
 
-  get distance() {
-    return (this.aspect < 0.8 ? 21 : this.aspect < 1.2 ? 15.5 : 13.5) * this.zoom.x;
+  private snap(s: Shroom) {
+    this.interact.release();
+    s.off?.();
+    s.off = null;
+    if (s.body) this.world.remove(s.body);
+    s.gripped = false;
+    s.grow.x = s.grow.target = 1;
+    s.squash.x = s.squash.target = 1;
+    s.mesh.scale.setScalar(1);
+    const group = new Group();
+    group.position.copy(s.mesh.position);
+    group.quaternion.copy(s.mesh.quaternion);
+    s.mesh.position.set(0, 0, 0);
+    s.mesh.quaternion.identity();
+    group.add(s.mesh);
+    this.scene.add(group);
+    const hull = convexObject(group, 40);
+    const body = this.world.add({ shape: hull.shape, position: group.position.clone().add(hull.center.clone().applyQuaternion(group.quaternion)), quaternion: group.quaternion, mass: 0.15, friction: 0.8, restitution: 0.1 });
+    this.world.bind(body, group);
+    s.body = body;
+    s.group = group;
+    s.state = "held";
+    this.grabber.grab(body, body.position.clone(), this.camera.position);
+    this.grabber.distance = FIELD.hold;
+    s.off = this.interact.register({
+      id: `loose:${s.spawn.id}`,
+      object: group,
+      enabled: () => s.state === "loose",
+      act: () => {
+        s.state = "held";
+        this.grabber.grab(body, body.position, this.camera.position);
+        this.grabber.distance = FIELD.hold;
+        this.events.snap();
+      },
+    });
+    this.events.snap();
+  }
+
+  get held() {
+    for (const s of this.shrooms.values()) if (s.state === "held") return s;
+    return null;
+  }
+
+  get overBasket() {
+    const body = this.grabber.held;
+    if (!body) return false;
+    const b = this.basket.group.position;
+    return Math.hypot(body.position.x - b.x, body.position.z - b.z) < 0.28 && body.position.y > b.y - 0.08 && body.position.y < b.y + 0.5;
+  }
+
+  private release() {
+    const s = this.held;
+    if (!s || !s.body) return false;
+    if (this.overBasket) {
+      this.grabber.release();
+      this.world.remove(s.body);
+      this.world.unbind(s.group!);
+      this.scene.remove(s.group!);
+      s.model.geometry.dispose();
+      s.off?.();
+      s.off = null;
+      s.state = "basket";
+      this.basket.add(s.spawn.traits);
+      this.events.basket(s.spawn);
+      return true;
+    }
+    this.grabber.throw(this.camera.getWorldDirection(this.dir), UP);
+    s.state = "loose";
+    this.events.toss();
+    return true;
+  }
+
+  get hovered() {
+    const id = this.interact.hovered?.id ?? "";
+    return id.startsWith("shroom:") ? Number(id.slice(7)) : -1;
+  }
+
+  get underside() {
+    for (const s of this.shrooms.values()) if (s.gripped && s.bend.x > FIELD.underside) return true;
+    return false;
+  }
+
+  get speed() {
+    return this.character.body.velocity.clone().setY(0).length();
+  }
+
+  get player() {
+    return this.character.feet;
+  }
+
+  get locked() {
+    return this.binding.locked;
+  }
+
+  suspend(on: boolean) {
+    this.binding.suspend(on);
+    if (on) {
+      this.interact.release();
+      this.controls.clear();
+    }
   }
 
   available(s: Shroom) {
-    return s.shown && s.leaving === 0 && this.run.available(s.spawn);
+    return s.state === "rooted" && this.run.available(s.spawn);
   }
 
-  move(dt: number, steer: Steer, frozen: boolean) {
-    const p = this.player;
-    let dx = 0;
-    let dz = 0;
-    if (!frozen && steer.dir) [dx, dz] = steer.dir;
-    else if (!frozen && steer.goal) {
-      const gx = steer.goal[0] - p.x;
-      const gz = steer.goal[1] - p.z;
-      const d = Math.hypot(gx, gz);
-      if (d > steer.stopAt) {
-        const k = Math.min(1, (d - steer.stopAt) / 0.5) / d;
-        dx = gx * k;
-        dz = gz * k;
-      }
-    }
-    const rate = 1 - Math.exp(-dt * 11);
-    const pace = SPEED * (this.lift.target > 0.3 ? 0.7 : 1);
-    p.vx += (dx * pace - p.vx) * rate;
-    p.vz += (dz * pace - p.vz) * rate;
-    p.x += p.vx * dt;
-    p.z += p.vz * dt;
-    this.collide();
-    this.speed = Math.hypot(p.vx, p.vz);
-    this.lift.target = this.climbHeight();
-    this.lift.step(dt);
-    this.brush();
-    if (this.speed > 0.3) {
-      const want = Math.atan2(p.vx, p.vz);
-      let delta = want - p.facing;
-      delta = Math.atan2(Math.sin(delta), Math.cos(delta));
-      p.facing += delta * (1 - Math.exp(-dt * 12));
-    }
+  stand(x: number, z: number) {
+    this.character.teleport(new Vector3(x, this.height(x, z), z));
   }
 
-  face(x: number, z: number, dt: number) {
-    const p = this.player;
-    const want = Math.atan2(x - p.x, z - p.z);
-    const delta = Math.atan2(Math.sin(want - p.facing), Math.cos(want - p.facing));
-    p.facing += delta * (1 - Math.exp(-dt * 10));
+  face(target: Vector3) {
+    const d = target.clone().sub(this.character.eye(1));
+    this.look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
   }
 
-  private collide() {
-    const p = this.player;
-    const forest = this.run.forest;
-    const push = (cx: number, cz: number, r: number) => {
-      const dx = p.x - cx;
-      const dz = p.z - cz;
-      const d = Math.hypot(dx, dz);
-      if (d >= r || d < 1e-5) return;
-      const nx = dx / d;
-      const nz = dz / d;
-      p.x = cx + nx * r;
-      p.z = cz + nz * r;
-      const into = p.vx * nx + p.vz * nz;
-      if (into < 0) {
-        const side = p.vx * -nz + p.vz * nx >= 0 ? 1 : -1;
-        p.vx -= into * nx - side * nz * into * 0.8;
-        p.vz -= into * nz + side * nx * into * 0.8;
-      }
-    };
-    for (const t of forest.trees) push(t.x, t.z, t.r + 0.32);
-    for (const r of forest.rocks) push(r.x, r.z, r.r + 0.3);
-    for (const s of forest.stumps) push(s.x, s.z, s.r + 0.3);
-    for (const log of forest.logs) this.capLog(log);
-    if (Math.hypot(p.x - forest.jug.x, p.z - forest.jug.z) < 0.68 && this.speed > 0.5) this.jug.bump(this.reduced ? 0 : 2.5);
-    push(forest.jug.x, forest.jug.z, 0.66);
-    const d = Math.hypot(p.x, p.z);
-    if (d > PLAY_RADIUS) {
-      p.x *= PLAY_RADIUS / d;
-      p.z *= PLAY_RADIUS / d;
-    }
+  lookAtBasket() {
+    const d = this.basket.group.position.clone().sub(this.character.eye(1));
+    this.look.set(this.look.yaw, Math.atan2(d.y, Math.hypot(d.x, d.z)));
   }
 
-  private capLog(log: Log) {
-    const p = this.player;
-    const { along, side, ax, az } = alongLog(log, p.x, p.z);
-    const half = log.length / 2;
-    const out = half + END_GAP;
-    if (Math.abs(along) <= half || Math.abs(along) >= out || Math.abs(side) >= log.r + 0.1 || this.lift.x > log.r) return;
-    const sign = Math.sign(along);
-    p.x = log.x + ax * sign * out - az * side;
-    p.z = log.z + az * sign * out + ax * side;
-    const into = (p.vx * ax + p.vz * az) * sign;
-    if (into < 0) {
-      p.vx -= into * ax * sign;
-      p.vz -= into * az * sign;
-    }
+  capOf(id: number) {
+    const s = this.shrooms.get(id)!;
+    return s.mesh.position.clone().addScaledVector(UP, s.model.height * 0.75);
   }
 
-  private climbHeight() {
-    const p = this.player;
-    let top = 0;
-    for (const log of this.run.forest.logs) {
-      const { along, side } = alongLog(log, p.x, p.z);
-      const d = Math.abs(side);
-      const reach = log.r + 0.25;
-      if (d >= reach || Math.abs(along) > log.length / 2) continue;
-      const k = Math.min(d, log.r * 0.999);
-      const surface = log.r + Math.sqrt(log.r * log.r - k * k);
-      top = Math.max(top, surface * Math.min(1, (reach - d) / 0.35));
+  private bound() {
+    const p = this.character.body.position;
+    const r = Math.hypot(p.x, p.z);
+    if (r <= PLAY_RADIUS) return;
+    p.x *= PLAY_RADIUS / r;
+    p.z *= PLAY_RADIUS / r;
+    const v = this.character.body.velocity;
+    const out = (v.x * p.x + v.z * p.z) / PLAY_RADIUS;
+    if (out > 0) {
+      v.x -= (out * p.x) / PLAY_RADIUS;
+      v.z -= (out * p.z) / PLAY_RADIUS;
     }
-    return top;
   }
 
   private brush() {
-    const p = this.player;
+    const feet = this.character.feet;
+    const speed = this.speed;
     for (const s of this.shrooms.values()) {
-      if (!this.available(s)) continue;
-      const near = Math.hypot(s.spawn.x - p.x, s.spawn.z - p.z) < 0.45 + s.model.radius;
-      if (near && !s.brushed && this.speed > 1) this.poke(s);
+      if (s.state !== "rooted") continue;
+      const near = Math.hypot(s.spawn.x - feet.x, s.spawn.z - feet.z) < 0.45 + s.model.radius;
+      if (near && !s.brushed && speed > 1) s.squash.v += this.reduced ? 0 : 5;
       s.brushed = near;
     }
+    const jug = this.run.forest.jug;
+    if (Math.hypot(feet.x - jug.x, feet.z - jug.z) < 0.75 && speed > 0.5) this.jug.bump(this.reduced ? 0 : 2.5);
   }
 
-  nearest(reach = REACH) {
-    let best: Shroom | null = null;
-    let bestD = reach;
-    for (const s of this.shrooms.values()) {
-      if (!this.available(s)) continue;
-      const d = Math.hypot(s.spawn.x - this.player.x, s.spawn.z - this.player.z);
-      if (d < bestD) {
-        bestD = d;
-        best = s;
-      }
-    }
-    return best;
-  }
-
-  private ray(ndc: Vector2) {
-    this.camera.updateMatrixWorld();
-    const origin = this.camera.position.clone();
-    return new Ray(origin, new Vector3(ndc.x, ndc.y, 0.5).unproject(this.camera).sub(origin).normalize());
-  }
-
-  groundAt(ndc: Vector2): [number, number] | null {
-    const { origin, direction: dir } = this.ray(ndc);
-    if (dir.y >= -1e-3) return null;
-    const t = (this.focus.y - origin.y) / dir.y;
-    return [origin.x + dir.x * t, origin.z + dir.z * t];
-  }
-
-  pickAt(ndc: Vector2): { shroom: Shroom } | { ground: [number, number] } | null {
-    const ray = this.ray(ndc);
-    const { origin, direction: dir } = ray;
-    let best: Shroom | null = null;
-    let bestT = Infinity;
-    const centre = new Vector3();
-    for (const s of this.shrooms.values()) {
-      if (!this.available(s)) continue;
-      centre.copy(s.mesh.position).y += s.model.height * 0.55;
-      const r = Math.max(0.5, s.model.radius * 1.5);
-      if (ray.distanceSqToPoint(centre) < r * r) {
-        const t = centre.clone().sub(origin).dot(dir);
-        if (t < bestT) {
-          bestT = t;
-          best = s;
-        }
-      }
-    }
-    if (best) return { shroom: best };
-    const ground = this.groundAt(ndc);
-    return ground ? { ground } : null;
-  }
-
-  project(s: Shroom, width: number, height: number): [number, number] | null {
-    const v = s.mesh.position.clone();
-    v.y += s.model.height * 0.5;
-    v.project(this.camera);
-    if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
-    return [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height];
-  }
-
-  projectPoint(x: number, y: number, z: number, width: number, height: number): [number, number] {
-    const v = new Vector3(x, y, z).project(this.camera);
-    return [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height];
-  }
-
-  remove(id: number) {
-    const s = this.shrooms.get(id);
-    if (!s) return;
-    s.leaving = 1e-3;
-    s.grow.target = 0;
-    s.squash.v -= 6;
-  }
-
-  poke(s: Shroom) {
-    s.squash.v += this.reduced ? 0 : 5;
-  }
-
-  update(dt: number, time: number, inspecting: boolean, zoom: number) {
+  update(dt: number, time: number, playing: boolean) {
     const t = this.run.t;
     const sun = sunlight(t);
     const lit = lanternLit(t);
     const radius = lightRadius(t);
-    const p = this.player;
+
+    if (playing) this.controls.read(this.character.input);
+    else Object.assign(this.character.input, { x: 0, z: 0, run: false, jump: false, crouch: false });
+    this.character.yaw = this.look.yaw;
+    this.character.pitch = this.look.pitch;
+    this.grabber.aim(this.character.eye(1), this.camera.getWorldDirection(this.dir));
+    if (dt > 0) this.world.step(dt);
+    this.bound();
+    this.world.sync();
+    this.brush();
+    this.character.place(this.camera, this.look.pitch, this.world.alpha, dt, { fov: this.fov, reduced: this.reduced });
+
+    this.character.heading(this.heading);
+    this.side.crossVectors(this.heading, UP);
+    const feet = this.character.feet;
+    this.basket.group.position.copy(feet).addScaledVector(UP, 0.75).addScaledVector(this.heading, 0.25).addScaledVector(this.side, 0.24);
+    this.basket.group.rotation.y = this.look.yaw;
 
     for (const s of this.shrooms.values()) {
-      if (!s.shown && s.spawn.emerge <= t) {
+      if (s.state === "hidden") {
+        if (s.spawn.emerge > t) continue;
         s.delay -= dt;
         if (s.delay > 0) continue;
-        s.shown = true;
-        s.mesh.visible = true;
-        s.grow.target = 1;
-        if (s.spawn.emerge > 0) this.onEmerge(s.spawn);
+        this.emerge(s);
+        if (s.spawn.emerge > 0) this.events.emerge(s.spawn);
         else if (this.reduced) s.grow.x = 1;
       }
-      if (!s.mesh.visible) continue;
-      const g = s.grow.step(dt);
+      if (s.state === "basket") continue;
+      s.bruises.update(dt);
+      if (s.state !== "rooted") continue;
+      const g = Math.max(0.001, s.grow.step(dt));
       const q = s.squash.step(dt);
-      if (s.leaving > 0) {
-        s.leaving += dt;
-        s.mesh.position.y += dt * 1.5;
-        if (s.leaving > 0.6 || g < 0.02) {
-          s.mesh.visible = false;
-          continue;
-        }
-      }
-      const k = Math.max(0.001, g);
-      s.mesh.scale.set(k * (2 - q) ** 0.5, k * q, k * (2 - q) ** 0.5);
+      if (!s.gripped) s.bend.step(dt);
+      this.yawQ.setFromAxisAngle(UP, s.spawn.yaw);
+      s.mesh.quaternion.copy(this.turnQ.setFromAxisAngle(s.axis, s.bend.x)).multiply(this.yawQ);
+      s.mesh.scale.set(g * (2 - q) ** 0.5, g * q, g * (2 - q) ** 0.5);
     }
 
-    this.target = inspecting ? this.target : this.nearest();
-    this.ring.visible = !!this.target && !inspecting && this.run.end === null;
-    if (this.target) {
-      const tp = this.target.mesh.position;
-      this.ring.position.set(tp.x, tp.y + 0.05, tp.z);
-      const pulse = this.reduced ? 1 : 1 + 0.06 * Math.sin(time * 6);
-      this.ring.scale.setScalar(Math.max(0.8, this.target.model.radius * 2.4) * pulse);
-      this.ringMaterial.opacity = 0.45 + 0.35 * (1 - sun);
-    }
-
-    const ground = this.height(p.x, p.z);
-    this.forager.group.position.set(p.x, ground + Math.max(0, this.lift.x), p.z);
-    this.forager.group.rotation.y = p.facing;
     const flicker = this.reduced ? 1 : 0.92 + 0.08 * Math.sin(time * 13) * Math.sin(time * 7.3);
-    this.forager.setLantern(lit, lit ? 30 : 0);
-    this.forager.light.distance = radius * 1.7;
-    this.forager.update(dt, this.speed, inspecting, this.reduced, flicker);
+    this.lantern.set(lit, (lit ? 30 : 0) * flicker, radius * 1.7, this.reduced ? 0 : Math.sin(time * 1.7) * 0.05 * Math.min(1, this.speed / 3));
 
-    this.hemi.color.copy(SKY_NIGHT).lerp(SKY_DAY, sun);
-    this.hemi.groundColor.copy(GROUND_NIGHT).lerp(GROUND_DAY, sun);
-    this.hemi.intensity = 0.42 + 1.15 * sun;
+    this.sky.color.copy(SKY_NIGHT).lerp(SKY_DAY, sun);
+    this.sky.groundColor.copy(GROUND_NIGHT).lerp(GROUND_DAY, sun);
+    this.sky.intensity = 0.42 + 1.15 * sun;
     this.sun.color.copy(SUN_LOW).lerp(SUN_HIGH, Math.pow(sun, 0.6));
     this.sun.intensity = 2.3 * Math.pow(sun, 1.3);
-    this.sun.position.set(p.x - 8, 3 + 9 * sun, p.z - 4);
-    this.sun.target.position.set(p.x, 0, p.z);
+    this.sun.position.set(feet.x - 8, 3 + 9 * sun, feet.z - 4);
+    this.sun.target.position.copy(feet);
     const fogColor = sun > 0.5 ? DUSK_FOG.clone().lerp(DAY_FOG, (sun - 0.5) * 2) : NIGHT_FOG.clone().lerp(DUSK_FOG, sun * 2);
     this.fog.color.copy(fogColor);
     (this.scene.background as Color).copy(fogColor);
+    this.fog.near = lit ? radius * 0.3 : 18 + 10 * sun;
+    this.fog.far = lit ? radius * 1.7 : 46 + 20 * sun;
 
-    this.zoom.target = zoom;
-    this.zoom.step(dt);
-    const dist = this.distance;
-    this.fog.near = lit ? dist * 0.92 : 24 + 10 * sun;
-    this.fog.far = lit ? dist + radius * 1.5 : 52 + 20 * sun;
-
-    const lead = this.reduced ? 0 : 0.35;
-    const fx = p.x + p.vx * lead;
-    const fz = p.z + p.vz * lead;
-    const follow = 1 - Math.exp(-dt * (this.reduced ? 12 : 4.5));
-    this.focus.x += (fx - this.focus.x) * follow;
-    this.focus.z += (fz - this.focus.z) * follow;
-    this.focus.y = ground;
-    this.camera.position.set(this.focus.x, this.focus.y + Math.sin(PITCH) * dist, this.focus.z + Math.cos(PITCH) * dist);
-    this.camera.lookAt(this.focus.x, this.focus.y + 0.5, this.focus.z);
-    this.cutaway.cam.value.copy(this.camera.position);
-    this.cutaway.player.value.set(p.x, ground + 0.9, p.z);
-
-    this.atmosphere.update(time, sun, this.focus.x, this.focus.z, this.camera);
+    this.atmosphere.update(time, sun, feet.x, feet.z, this.camera);
     this.jug.update(dt);
+    this.interact.update();
   }
 
   render(renderer: WebGLRenderer) {
@@ -444,15 +434,21 @@ export class Field {
   }
 
   dispose() {
-    for (const s of this.shrooms.values()) s.model.geometry.dispose();
-    this.shroomMaterial.dispose();
-    this.ring.geometry.dispose();
-    this.ringMaterial.dispose();
+    this.interact.dispose();
+    this.binding.dispose();
+    this.touch.dispose();
+    this.grabber.release();
+    this.character.dispose();
+    this.world.clear();
+    for (const s of this.shrooms.values()) if (s.state !== "basket") s.model.geometry.dispose();
+    this.material.dispose();
     this.floor.dispose();
     this.atmosphere.dispose();
-    this.forager.dispose();
     this.jug.dispose();
-    this.hemi.dispose();
+    disposeTree(this.basket.group);
+    disposeTree(this.lantern.group);
+    this.lantern.light.dispose();
     this.sun.dispose();
+    this.sky.dispose();
   }
 }

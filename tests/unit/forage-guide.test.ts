@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byLook, classify, closestEdible, EDIBLE_COUNT, generateGuide, twinsOf } from "../../src/worlds/arcade/games/forage/guide";
+import { classify, closestEdible, EDIBLE_COUNT, generateGuide, twinsOf } from "../../src/worlds/arcade/games/forage/guide";
 import { generateForest, PLAY_RADIUS, segmentDistance } from "../../src/worlds/arcade/games/forage/forest";
 import { differingKeys, distance, TRAIT_KEYS, TRAITS } from "../../src/worlds/arcade/games/forage/traits";
 
@@ -54,13 +54,6 @@ describe("forage death card", () => {
     const match = closestEdible(guide, traits);
     expect(match.species).toBe(guide.edible[0]);
     expect(match.off.sort()).toEqual(["color", "ring", "stem"]);
-  });
-
-  it("puts the edible that looks alike first beside the specimen", () => {
-    for (const seed of seeds) {
-      const guide = generateGuide(seed);
-      for (const twin of guide.twins) if (twin.tier >= 3) expect(byLook(guide, twin.traits)[0].id).toBe(twin.parent);
-    }
   });
 });
 

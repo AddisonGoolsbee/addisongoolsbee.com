@@ -1,5 +1,5 @@
 import { For, onMount, Show } from "solid-js";
-import { byLook, closestEdible, twinsOf, type Species } from "./guide";
+import { closestEdible, twinsOf, type Species } from "./guide";
 import { LANTERN_AT } from "./ramp";
 import { CAP_HEX, describe, type TraitKey, type Traits } from "./traits";
 import type { Actions, UiState } from "./ui";
@@ -18,14 +18,9 @@ const ICONS = {
   home: "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z",
   sound: "M5 9h3l5-4v14l-5-4H5V9Zm11 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12",
   mute: "M5 9h3l5-4v14l-5-4H5V9Zm11 1 5 5m0-5-5 5",
-  turn: "M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4",
-  press: "M12 3v9m-4-4 4 4 4-4M5 18c2-2 4-3 7-3s5 1 7 3",
-  arrow: "M5 12h13m-5-5 5 5-5 5",
   pause: "M9 5v14M15 5v14",
   differs: "M5 9.5h14M5 14.5h14M15 5 9 19",
 };
-
-const BRUISE_WORDS: Record<Traits["bruise"], string> = { none: "No bruise", blue: "Bruised blue", red: "Bruised red" };
 
 function Chip(props: { k: TraitKey; traits: Traits; odd?: boolean }) {
   return (
@@ -38,7 +33,7 @@ function Chip(props: { k: TraitKey; traits: Traits; odd?: boolean }) {
   );
 }
 
-function SpeciesCard(props: { ui: UiState; species: Species; compact: boolean }) {
+function SpeciesCard(props: { ui: UiState; species: Species }) {
   const twins = () => twinsOf(props.ui.guide!, props.species);
   return (
     <article class="fg-species" data-testid="forage-species">
@@ -59,7 +54,7 @@ function SpeciesCard(props: { ui: UiState; species: Species; compact: boolean })
         <For each={twins()}>
           {(twin) => (
             <li>
-              <Show when={!props.compact && props.ui.thumbs[twin.id]}>
+              <Show when={props.ui.thumbs[twin.id]}>
                 <img class="fg-mini" src={props.ui.thumbs[twin.id]} alt="" />
               </Show>
               <span class="fg-twin-name">{twin.name}</span>
@@ -72,15 +67,10 @@ function SpeciesCard(props: { ui: UiState; species: Species; compact: boolean })
   );
 }
 
-function GuideBook(props: { ui: UiState; compact: boolean }) {
-  const species = () => {
-    const guide = props.ui.guide!;
-    const spawn = props.ui.spawn;
-    return props.compact && spawn ? byLook(guide, spawn.traits) : guide.edible;
-  };
+function GuideBook(props: { ui: UiState }) {
   return (
-    <div class="fg-book" classList={{ "fg-book-compact": props.compact }}>
-      <For each={species()}>{(s) => <SpeciesCard ui={props.ui} species={s} compact={props.compact} />}</For>
+    <div class="fg-book">
+      <For each={props.ui.guide!.edible}>{(sp) => <SpeciesCard ui={props.ui} species={sp} />}</For>
     </div>
   );
 }
@@ -151,59 +141,12 @@ function GuideSheet(props: { ui: UiState; act: Actions }) {
             <p class="fg-eyebrow">Field guide, woods no. {props.ui.seed}</p>
             <h2>Three edible species grow here</h2>
           </header>
-          <GuideBook ui={props.ui} compact={false} />
+          <GuideBook ui={props.ui} />
           <p class="fg-fine">Every species here is invented. Not a real identification guide.</p>
         </div>
         <footer class="fg-sheet-foot">
           <button ref={go} class="fg-go" data-testid="forage-enter" onClick={() => (starting() ? props.act.enter() : props.act.toggleGuide())}>
             {starting() ? "Into the woods" : "Back to the woods"}
-          </button>
-        </footer>
-      </section>
-    </div>
-  );
-}
-
-function Inspect(props: { ui: UiState; act: Actions }) {
-  onMount(() => (document.activeElement as HTMLElement | null)?.blur());
-  return (
-    <div class="fg-veil fg-veil-inspect" classList={{ "fg-veil-out": props.ui.closing }}>
-      <section class="fg-card fg-inspect" classList={{ "fg-out": props.ui.closing }} data-testid="forage-inspect">
-        <div class="fg-specimen">
-          <div class="fg-stage" ref={(el) => props.act.stage(el)} data-testid="forage-specimen" />
-          <div class="fg-outcome-slot" aria-live="polite">
-            <Show when={props.ui.press} keyed>
-              {(press) => (
-                <p class="fg-outcome" classList={{ "fg-outcome-none": press.bruise === "none" }} data-testid="forage-outcome" data-bruise={press.bruise}>
-                  <i class="fg-dot" style={{ background: press.before }} title="Before" />
-                  <Icon d={ICONS.arrow} size={14} />
-                  <i class="fg-dot" style={{ background: press.after }} title="After" />
-                  {BRUISE_WORDS[press.bruise]}
-                </p>
-              )}
-            </Show>
-          </div>
-          <div class="fg-handle">
-            <button class="fg-soft" data-testid="forage-turn" onClick={() => props.act.turnOver()}>
-              <Icon d={ICONS.turn} />
-              {props.ui.underside ? "Turn back" : "Turn over"}
-            </button>
-            <button class="fg-soft" data-testid="forage-press" onClick={() => props.act.press()}>
-              <Icon d={ICONS.press} />
-              Press
-            </button>
-          </div>
-        </div>
-        <aside class="fg-compare">
-          <p class="fg-eyebrow">Field guide</p>
-          <GuideBook ui={props.ui} compact />
-        </aside>
-        <footer class="fg-decide">
-          <button class="fg-leave" data-testid="forage-leave" onClick={() => props.act.leave()}>
-            Leave it
-          </button>
-          <button class="fg-go" data-testid="forage-pick" onClick={() => props.act.pick()}>
-            Pick it
           </button>
         </footer>
       </section>
@@ -357,23 +300,11 @@ export function Hud(props: { ui: UiState; act: Actions }) {
   const ui = props.ui;
   return (
     <>
-      <Show when={ui.phase === "play" || ui.phase === "inspect"}>
+      <Show when={ui.phase === "play"}>
         <TopBar ui={ui} act={props.act} />
       </Show>
-      <div class="fg-notes">
-        <Show when={(ui.phase === "play" || ui.phase === "inspect") && !ui.confirmHome && !ui.paused && ui.toast} keyed>
-          {(toast) => (
-            <div class="fg-toast" role="status">
-              {toast.text}
-            </div>
-          )}
-        </Show>
-      </div>
       <Show when={ui.phase === "guide" || (ui.guideOpen && ui.phase === "play")}>
         <GuideSheet ui={ui} act={props.act} />
-      </Show>
-      <Show when={ui.phase === "inspect"}>
-        <Inspect ui={ui} act={props.act} />
       </Show>
       <Show when={ui.phase === "over"}>
         <Over ui={ui} act={props.act} />
