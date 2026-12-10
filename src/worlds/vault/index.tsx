@@ -123,7 +123,6 @@ const VaultWorld: Component = () => {
     });
     if (import.meta.env.DEV) window.__vault = vault.test;
     requestAnimationFrame(() => setArrived(true));
-    const timer = window.setTimeout(() => setIntro(false), 9000);
     const keeper = window.setInterval(() => saveSpot(vault!.spot()), 1000);
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -148,7 +147,6 @@ const VaultWorld: Component = () => {
     };
     window.addEventListener("keydown", onKey, true);
     onCleanup(() => {
-      window.clearTimeout(timer);
       window.clearInterval(keeper);
       window.removeEventListener("keydown", onKey, true);
       if (import.meta.env.DEV) delete window.__vault;
@@ -157,8 +155,37 @@ const VaultWorld: Component = () => {
   });
 
   const inDial = () => hud.phase === "dial";
+  let introTimer = 0;
+  createEffect(() => {
+    if (hud.phase === "dial") setIntro(false);
+    else if (hud.phase === "walk" && !introTimer) introTimer = window.setTimeout(() => setIntro(false), 10000);
+  });
+  onCleanup(() => clearTimeout(introTimer));
+  let repeat = 0;
+  const stopTurn = () => clearTimeout(repeat);
+  const startTurn = (dir: -1 | 1) => {
+    stopTurn();
+    vault?.turn(dir);
+    const again = (wait: number) => (repeat = window.setTimeout(() => (vault?.turn(dir), again(110)), wait));
+    again(380);
+  };
+  onCleanup(stopTurn);
+  const turnButton = (dir: -1 | 1) => (
+    <button
+      data-testid={dir < 0 ? "vault-turn-left" : "vault-turn-right"}
+      aria-label={dir < 0 ? "Turn the dial left" : "Turn the dial right"}
+      onPointerDown={() => startTurn(dir)}
+      onPointerUp={stopTurn}
+      onPointerLeave={stopTurn}
+      onPointerCancel={stopTurn}
+      onContextMenu={(e) => e.preventDefault()}
+      class={`${pill} w-14 h-14 px-0 text-2xl touch-none`}
+    >
+      {dir < 0 ? "←" : "→"}
+    </button>
+  );
   const dialHint = () =>
-    touch ? "Drag around the dial. Reverse direction to set each number." : "Drag around the dial or use ← →. Reverse direction to set each number.";
+    touch ? "Drag anywhere around the dial or use the arrows. Reverse direction to set each number." : "Drag around the dial or use ← →. Reverse direction to set each number.";
 
   return (
     <div
@@ -226,7 +253,7 @@ const VaultWorld: Component = () => {
       </div>
 
       <Show when={inDial()}>
-        <p class="absolute inset-x-0 top-20 mx-auto w-fit max-w-[90vw] text-center rounded-2xl bg-space/75 px-4 py-2 text-sm font-sans font-bold text-starlight/90 pointer-events-none">
+        <p class={`absolute inset-x-0 ${touch ? "bottom-48" : "top-20"} mx-auto w-fit max-w-[90vw] text-center rounded-2xl bg-space/75 px-4 py-2 text-sm font-sans font-bold text-starlight/90 pointer-events-none`}>
           {dialHint()}
         </p>
       </Show>
@@ -239,6 +266,26 @@ const VaultWorld: Component = () => {
         >
           {hud.notice}
         </p>
+      </Show>
+
+      <Show when={intro() && hud.phase === "walk" && hud.lock === "locked"}>
+        <div
+          data-testid="vault-welcome"
+          class="absolute inset-x-0 top-[24%] mx-auto w-fit max-w-[88vw] text-center rounded-3xl bg-space/70 px-6 py-4 pointer-events-none animate-fade-in"
+        >
+          <p class="text-2xl text-gold">You're in the vault</p>
+          <p class="mt-1 text-base font-sans font-bold text-starlight/90">Look around, walk up to the door and crack its combination.</p>
+        </div>
+      </Show>
+
+      <Show when={touch && inDial() && hud.lock === "locked"}>
+        <div class="absolute inset-x-0 bottom-28 z-10 mx-auto flex w-fit items-center gap-3 rounded-full bg-space/80 p-1.5">
+          {turnButton(-1)}
+          <span data-testid="vault-turn-value" class="w-12 text-center text-3xl text-starlight tabular-nums">
+            {String(hud.dial).padStart(2, "0")}
+          </span>
+          {turnButton(1)}
+        </div>
       </Show>
 
       <Show when={inDial() && hud.entered && hud.lock === "locked"}>
