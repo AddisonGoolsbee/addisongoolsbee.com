@@ -1,4 +1,5 @@
 import { Box3, Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Object3D } from "three";
+import { handUse } from "../hand";
 import { LOOK, createCrosshair, type Look } from "../look";
 
 type Text = string | (() => string);
@@ -184,7 +185,7 @@ export function createInteract(o: InteractOptions) {
   };
 
   const act = (source: Source) => {
-    if (o.intercept?.(source)) return true;
+    if (handUse(!!hovered) || o.intercept?.(source)) return true;
     if (!hovered?.act) return false;
     hovered.act();
     return true;
@@ -208,7 +209,7 @@ export function createInteract(o: InteractOptions) {
       return;
     }
     if (e.button !== 0 || held) return;
-    if (o.intercept?.("click")) return;
+    if (handUse(!!hovered) || o.intercept?.("click")) return;
     if (hovered?.grip && point) begin(hovered, point.clone(), e.pointerId);
     else hovered?.act?.();
   };

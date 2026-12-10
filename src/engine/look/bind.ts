@@ -26,24 +26,48 @@ declare global {
   }
 }
 
-const typing = (t: EventTarget | null) =>
+interface Lender {
+  lockable: boolean;
+  lend(): void;
+  back(): void;
+}
+
+const lenders = new Set<Lender>();
+let loans = 0;
+
+export function borrowLook() {
+  if (loans++ === 0) lenders.forEach((l) => l.lend());
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--loans === 0) lenders.forEach((l) => l.back());
+  };
+}
+
+export const looking = () => [...lenders].some((l) => l.lockable);
+
+export const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 
 export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): LookBinding {
   const lockable = (o.lock ?? look.mode === "first") && typeof el.requestPointerLock === "function";
   const touches = new Map<number, { x: number; y: number }>();
   let suspended = false;
+  let borrowed = loans > 0;
+  let relock = false;
+  const off = () => suspended || borrowed;
 
   const relative = (e: PointerEvent) => {
     const r = el.getBoundingClientRect();
     return [(e.clientX - r.left) / Math.max(1, r.width), (e.clientY - r.top) / Math.max(1, r.height)] as const;
   };
   const lock = () => {
-    if (!lockable || suspended || look.locked || document.pointerLockElement === el) return;
+    if (!lockable || off() || look.locked || document.pointerLockElement === el) return;
     el.requestPointerLock().catch(() => undefined);
   };
   const onLockChange = () => {
-    if (suspended && document.pointerLockElement === el) return document.exitPointerLock();
+    if (off() && document.pointerLockElement === el) return document.exitPointerLock();
     look.locked = document.pointerLockElement === el;
     if (look.locked) look.input = "mouse";
   };
@@ -97,7 +121,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   const onKey = (e: KeyboardEvent) => {
     if (!o.controls || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     const down = e.type === "keydown";
-    if (down && suspended) return;
+    if (down && off()) return;
     if (o.controls.press(e.code, down)) e.preventDefault();
     if (down && isMoveKey(e.code)) lock();
   };
@@ -125,6 +149,21 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     },
   };
   if (import.meta.env.DEV) window.__look = hook;
+  const lender: Lender = {
+    lockable,
+    lend() {
+      borrowed = true;
+      relock = document.pointerLockElement === el;
+      stop();
+      if (relock) document.exitPointerLock();
+    },
+    back() {
+      borrowed = false;
+      if (relock) lock();
+      relock = false;
+    },
+  };
+  lenders.add(lender);
 
   return {
     get locked() {
@@ -137,6 +176,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       if (document.pointerLockElement === el) document.exitPointerLock();
     },
     dispose() {
+      lenders.delete(lender);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointerleave", onLeave);
