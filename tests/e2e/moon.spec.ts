@@ -402,6 +402,9 @@ test.describe("the moon", () => {
   });
 
   test("turning the wheel by hand opens the hatch, walking in reaches the vault, and Back returns to the open hatch", async ({ page }) => {
+    await page.addInitScript(() => {
+      Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+    });
     await page.goto("/");
     await page.evaluate(() => sessionStorage.setItem("vault:solved", "1"));
     await openMoon(page, "/moon?from=vault");
