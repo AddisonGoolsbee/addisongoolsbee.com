@@ -28,7 +28,7 @@ const Planet: Component<{
     }
     if (!renderer) return;
     const scale = 2 / props.frame;
-    const toy = animateToy({ wrapper, canvas, renderer, reach: props.reach / props.frame, destination: props.destination, pose: (p) => props.pose(p, scale) });
+    const toy = animateToy({ wrapper, canvas, renderer, reach: props.reach / props.frame, destination: props.destination, layer: "planet", pose: (p) => props.pose(p, scale) });
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     let last: Home | undefined;
