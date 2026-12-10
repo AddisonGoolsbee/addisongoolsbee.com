@@ -1,16 +1,20 @@
 import * as THREE from "three";
-import { pocket } from "../../pocket";
-import { TUBE_PLACE } from "../../pocket/vaultArchive";
-import type { Use } from "../../pocket/types";
+import { createInteract, type Grip, type Target } from "../../engine/interact";
+import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
+import { box, CharacterController, convexObject, uniform, World, type Body } from "../../engine/physics3d";
+import { createRenderer, disposeShared, disposeTree, fit } from "../../engine/style";
 import { palette } from "../../palette";
+import { pocket } from "../../pocket";
+import type { Use } from "../../pocket/types";
+import { TUBE_PLACE } from "../../pocket/vaultArchive";
 import { buildAntechamber, flicker } from "./antechamber";
 import { buildArchive, LADDER } from "./archive";
 import { VaultAudio } from "./audio";
 import { createCabinet } from "./cabinet";
 import { VaultDoor, type DoorEvent } from "./door";
+import { addRooms, wrapDeg } from "./colliders";
 import { buildFinds } from "./finds";
-import { disposeTree, glowTexture, hash } from "./geo";
-import { Input } from "./input";
+import { glowTexture, hash } from "./geo";
 import {
   ARCADE_ANGLE,
   ARCHIVE,
@@ -22,18 +26,16 @@ import {
   EYE,
   FACE_Z,
   LADDER_ANGLE,
-  TUNNEL,
   VERSION_ANGLES,
 } from "./layout";
-import { DialDrag, lockedAt, openLock, pull, step, undo, type Lock, type LockEvent } from "./lock";
-import { combination, footprints, muralAim, muralEye } from "./puzzle";
-import { createVersionDoor, OPENING, type VersionDoor } from "./versionDoors";
-import { archiveVersions } from "./versions";
+import { DialDrag, lockedAt, openLock, POSITIONS, pull, step, type Lock, type LockEvent } from "./lock";
+import { combination } from "./puzzle";
 import { createSwitchboard } from "./switchboard";
 import { createTube } from "./tube";
-import { slide, vaultWalkMap } from "./walk";
+import { createVersionDoor, OPENING } from "./versionDoors";
+import { archiveVersions } from "./versions";
 
-export type Phase = "fall" | "walk" | "dial" | "inspect" | "cutscene" | "leaving";
+export type Phase = "fall" | "walk" | "leaving";
 
 export interface Spot {
   x: number;
@@ -43,15 +45,10 @@ export interface Spot {
 
 export interface HudState {
   phase: Phase;
-  prompt: string | null;
-  detail: string | null;
-  hover: string | null;
   notice: string | null;
   lock: "locked" | "open";
   entered: string;
   dial: number;
-  target: string;
-  aim: string;
   area: "antechamber" | "tunnel" | "archive";
   highfives: string;
   fade: string | null;
@@ -59,118 +56,117 @@ export interface HudState {
 }
 
 export interface VaultOptions {
+  root: HTMLElement;
   canvas: HTMLCanvasElement;
   solved: boolean;
   spawn: Spot | null;
   reducedMotion: boolean;
-  touch: boolean;
   highfives: Promise<number>;
   hud(state: Partial<HudState>): void;
-  clue(): void;
   leave(route: string, spot: Spot | null): void;
 }
 
-interface Pose {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch: number;
-}
-
-interface Interactable {
-  id: string;
-  label: string;
-  detail?: string;
-  at: THREE.Vector3;
-  reach: number;
-  look: boolean;
-  pick?: THREE.Object3D;
-  inner?: boolean;
-  enabled(): boolean;
-  act(): void;
-  far?(): void;
-}
-
-interface Waypoint {
-  x: number;
-  z: number;
-  wait?: () => boolean;
-}
+type V3 = [number, number, number];
 
 const FALL_FROM = 19;
-const PITCH = 1.25;
-const EDGE = 0.12;
+const Y = new THREE.Vector3(0, 1, 0);
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const lookAt = (from: THREE.Vector3Like, to: THREE.Vector3Like) => {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const dz = to.z - from.z;
-  return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
-};
 
 export function createVault(opts: VaultOptions) {
   const calm = opts.reducedMotion;
-  const renderer = new THREE.WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(palette.space);
+  const renderer = createRenderer(opts.canvas);
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(palette.space, 9, 34);
   const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
-  camera.rotation.order = "YXZ";
 
   const glowTex = glowTexture();
   const audio = new VaultAudio();
   const ante = buildAntechamber(glowTex);
-  scene.add(ante.group);
   const archive = buildArchive(glowTex);
-  scene.add(archive.group);
-
+  scene.add(ante.group, archive.group);
   scene.add(new THREE.HemisphereLight("#3a4670", "#1c1812", 1.1));
   const doorLight = new THREE.PointLight("#ffd08a", 14, 16, 1.4);
   doorLight.position.set(1.2, 3.9, -2.2);
-  scene.add(doorLight);
   const archiveLight = new THREE.PointLight("#ffd9a0", 0, 18, 1.2);
   archiveLight.position.set(ARCHIVE.x, 4.6, ARCHIVE.z + 2);
-  scene.add(archiveLight);
+  scene.add(doorLight, archiveLight);
+
+  const world = new World({ gravity: [uniform(new THREE.Vector3(0, -9.8, 0))] });
+  addRooms(world);
 
   let lock: Lock = opts.solved ? openLock(combination) : lockedAt(0);
   const drag = new DialDrag();
   let rawDial = 0;
-  let flash: { kind: "wrong" | "right" | "short"; t: number } | null = null;
+  let flash = -1;
   const door = new VaultDoor((e, i) => doorEvent(e, i ?? 0));
   scene.add(door.pivot);
   if (lock.open) door.setOpen();
   door.showTumblers(lock.entered, lock.value);
 
-  const versionDoors: { door: VersionDoor; angle: number; facing: number; x: number; z: number }[] = archiveVersions.map((v, i) => {
+  const versionDoors = archiveVersions.map((v, i) => {
     const d = createVersionDoor(v, (s, k) => audio.play(s, k), glowTex);
-    const p = aroundArchive(VERSION_ANGLES[i], ARCHIVE.r);
-    d.group.position.set(p.x, 0, p.z);
-    d.group.rotation.y = p.facing;
+    const spot = aroundArchive(VERSION_ANGLES[i], ARCHIVE.r);
+    d.group.position.set(spot.x, 0, spot.z);
+    d.group.rotation.y = spot.facing;
+    d.group.updateMatrixWorld(true);
     scene.add(d.group);
-    return { door: d, angle: VERSION_ANGLES[i], facing: p.facing, x: p.x, z: p.z };
+    return { door: d, angle: VERSION_ANGLES[i], spot };
   });
-  const proxyMaterial = new THREE.MeshBasicMaterial({ visible: false });
-  const proxy = (w: number, h: number, d: number, at: { x: number; z: number; facing: number }, y: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), proxyMaterial);
-    m.position.set(at.x, y, at.z);
-    m.rotation.y = at.facing;
-    scene.add(m);
-    return m;
-  };
   const finds = buildFinds();
-  scene.add(finds.group);
   const tube = createTube((s, k) => audio.play(s, k));
-  scene.add(tube.group);
   const board = createSwitchboard((s, k) => audio.play(s, k), glowTex);
-  scene.add(board.group);
   const cabinet = createCabinet((s) => audio.play(s));
   const cab = aroundArchive(ARCADE_ANGLE, ARCHIVE.r);
   cabinet.group.position.set(cab.x, 0, cab.z);
   cabinet.group.rotation.y = cab.facing;
-  scene.add(cabinet.group);
+  scene.add(finds.group, tube.group, board.group, cabinet.group);
+  scene.updateMatrixWorld(true);
+
+  const followers: { body: Body; object: THREE.Object3D; center: THREE.Vector3; gone?: () => boolean }[] = [];
+  const follow = (object: THREE.Object3D, size: V3, center: V3, gone?: () => boolean) => {
+    const c = new THREE.Vector3(...center);
+    const body = world.add({ shape: box(...size), kind: "kinematic", position: c.clone().applyMatrix4(object.matrixWorld), quaternion: object.getWorldQuaternion(new THREE.Quaternion()) });
+    followers.push({ body, object, center: c, gone });
+  };
+  const fq = new THREE.Quaternion();
+  const fp = new THREE.Vector3();
+  const dq = new THREE.Quaternion();
+  world.onStep((h) => {
+    for (const f of followers) {
+      f.object.updateWorldMatrix(true, false);
+      fp.copy(f.center).applyMatrix4(f.object.matrixWorld);
+      f.object.getWorldQuaternion(fq);
+      const b = f.body;
+      if (f.gone?.()) {
+        b.position.set(fp.x, -30, fp.z);
+        b.velocity.set(0, 0, 0);
+        b.angular.set(0, 0, 0);
+        continue;
+      }
+      b.velocity.subVectors(fp, b.position).divideScalar(h);
+      dq.copy(fq).multiply(b.quaternion.clone().invert());
+      if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
+      const angle = 2 * Math.acos(Math.min(1, dq.w));
+      const s = Math.sqrt(Math.max(1e-12, 1 - dq.w * dq.w));
+      b.angular.set(dq.x / s, dq.y / s, dq.z / s).multiplyScalar(angle > 1e-6 ? angle / h : 0);
+      b.wake();
+    }
+  });
+  follow(door.body, [DOOR.r * 2, DOOR.r * 2, DOOR.depth - 0.04], [0, 0, -DOOR.depth / 2 - 0.02]);
+  for (const v of versionDoors) for (const l of v.door.leaves) follow(l.object, l.size, l.center, l.gone);
+  follow(cabinet.group, [CABINET.w, CABINET.h, 0.3], [0, CABINET.y0 + CABINET.h / 2, CABINET.front - 0.45], () => cabinet.progress > 0.6);
+
+  const hammerGroup = finds.hammer;
+  const hammerHull = convexObject(hammerGroup, 32);
+  hammerGroup.visible = false;
+  let hammer: Body | null = null;
+  const findThings = () => {
+    finds.chart.visible = !pocket.has("chart-left") && !pocket.has("chart");
+    if (hammer || pocket.has("hammer")) return;
+    hammer = world.add({ shape: hammerHull.shape, position: hammerHull.center, mass: 1.2, item: "hammer", name: "hammer" });
+    world.bind(hammer, hammerGroup);
+    hammerGroup.visible = true;
+  };
 
   const motes = (() => {
     const n = 160;
@@ -188,7 +184,7 @@ export function createVault(opts: VaultOptions) {
       new THREE.PointsMaterial({ size: 0.035, color: "#ffe3a8", transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     scene.add(m);
-    return { points: m, home: pts.slice() };
+    return m;
   })();
 
   const burst = (() => {
@@ -233,40 +229,34 @@ export function createVault(opts: VaultOptions) {
     };
   })();
 
-  const pose: Pose = { x: 0, y: EYE, z: 0, yaw: 0, pitch: 0 };
-  const player = { x: 0, z: 0.4, feet: 0, vy: 0, yaw: 0, pitch: -0.05, vx: 0, vz: 0, bob: 0, land: 0, landV: 0, airborne: false };
   let phase: Phase = "walk";
   let shake = 0;
-  let tween: { from: Pose; to: () => Pose; t: number; dur: number; then?: () => void } | null = null;
   let archiveLevel = 0;
+  let blackout = -1;
   let litLamps = 0;
   let lampTimer = -1;
   let leaving: { route: string; spot: Spot | null; t: number; push: THREE.Vector3 } | null = null;
-  let entering: string | null = null;
-  let auto: { steps: Waypoint[]; then?: () => void; still: number } | null = null;
-  let modal = false;
-  let noticeT = 0;
-  let hoverAt: { x: number; y: number } | null = null;
-  const lookPending = { yaw: 0, pitch: 0 };
-  let hovered: Interactable | null = null;
-  let climb = -1;
   let hatchOpen = 0;
   let hatchV = 0;
   let time = 0;
   let count: number | null = null;
   let counted = false;
   let odometer: ReturnType<typeof archive.placeOdometer> | null = null;
+  let noticeT = 0;
+  let dropGrip = false;
+  let wheelTurn = 0;
+  let pushed = 0;
+  let broken = false;
+  let walked = 0;
+  let climbed = 0;
+  let landed = 0;
+  let jumps = 0;
   const hud: HudState = {
     phase,
-    prompt: null,
-    detail: null,
-    hover: null,
     notice: null,
     lock: lock.open ? "open" : "locked",
     entered: lock.entered.join(","),
     dial: lock.value,
-    target: "",
-    aim: "",
     area: "antechamber",
     highfives: "",
     fade: null,
@@ -284,169 +274,63 @@ export function createVault(opts: VaultOptions) {
     }
     if (any) opts.hud(changed);
   };
-
-  const setArchiveLevel = (level: number) => {
-    archiveLevel = level;
-    archive.material.color.setScalar(0.12 + 0.88 * level);
-    archiveLight.intensity = 16 * level;
-  };
-  const lightLamp = (i: number) => {
-    const g = archive.sconceGlow;
-    g.base.set(archive.sconceFull.subarray(i * 3, i * 3 + 3), i * 3);
-  };
-  const lampCount = archive.sconceFull.length / 3;
-  if (lock.open) {
-    for (let i = 0; i < lampCount; i++) lightLamp(i);
-    litLamps = lampCount;
-    setArchiveLevel(1);
-  } else setArchiveLevel(0);
-
-  const doorOpen = () => lock.open && door.angle > 1.2;
-
-  const walkMap = () =>
-    vaultWalkMap({
-      lockOpen: lock.open,
-      doorOpen: doorOpen(),
-      versionsOpen: versionDoors.map((v) => v.door.progress > 0.6),
-      cabinetOpen: cabinet.progress > 0.6,
-    });
-  let map = walkMap();
-
-  const toLocal = (x: number, z: number, ox: number, oz: number, facing: number) => {
-    const dx = x - ox;
-    const dz = z - oz;
-    return { x: dx * Math.cos(facing) - dz * Math.sin(facing), z: dx * Math.sin(facing) + dz * Math.cos(facing) };
-  };
-
-  const walkPose = (): Pose => ({
-    x: player.x,
-    y: player.feet + EYE + (calm ? 0 : Math.abs(Math.sin(player.bob)) * 0.055) - player.land,
-    z: player.z,
-    yaw: player.yaw,
-    pitch: player.pitch,
-  });
-
-  const dialWorld = new THREE.Vector3();
-  const dialPose = (): Pose => {
-    const p = { x: 0, y: DOOR.y + 0.25, z: DOOR_FRONT + 2.6 };
-    return { ...p, ...lookAt(p, { x: 0, y: DOOR.y + 0.42, z: DOOR_FRONT }) };
-  };
-  const pedestalFront = { x: ARCHIVE.x, z: ARCHIVE.z + 1.45 };
-  const pedestalPose = (): Pose => {
-    const p = { x: ARCHIVE.x, y: 1.68, z: ARCHIVE.z + 1.75 };
-    return { ...p, ...lookAt(p, { x: ARCHIVE.x, y: 1.0, z: ARCHIVE.z + 0.1 }) };
-  };
-  const standBackPose = (): Pose => {
-    const p = { x: 2.3, y: EYE, z: -1.0 };
-    return { ...p, ...lookAt(p, { x: -0.3, y: DOOR.y - 0.2, z: DOOR_FRONT - 1 }) };
-  };
-
-  const startTween = (to: () => Pose, dur: number, then?: () => void) => {
-    tween = { from: { ...pose }, to, t: 0, dur: calm ? Math.min(dur, 0.35) : dur, then };
-  };
-
   const setPhase = (p: Phase) => {
     phase = p;
     pushHud({ phase: p });
   };
-
-  const settlePlayer = (p: Pose) => {
-    player.x = p.x;
-    player.z = p.z;
-    player.yaw = p.yaw;
-    player.pitch = p.pitch;
-  };
-
-  const enterDial = () => {
-    setPhase("dial");
-    startTween(dialPose, 0.75);
-  };
-  const leaveDial = () => {
-    if (phase !== "dial" && phase !== "inspect") return;
-    const back = phase === "dial" ? { x: 0.3, z: DOOR_FRONT + 2.5 } : { x: pedestalFront.x, z: pedestalFront.z + 0.4 };
-    const look = phase === "dial" ? { x: 0, y: DOOR.y, z: DOOR_FRONT } : { x: ARCHIVE.x, y: 1.1, z: ARCHIVE.z };
-    setPhase("cutscene");
-    const target = (): Pose => {
-      const p = { x: back.x, y: EYE, z: back.z };
-      return { ...p, ...lookAt(p, look) };
-    };
-    startTween(target, 0.6, () => {
-      settlePlayer(target());
-      setPhase("walk");
-    });
-  };
-
-  const lockEvents = (events: LockEvent[]) => {
-    for (const e of events) {
-      if (e.type === "detent") {
-        audio.play("tick");
-        if (opts.touch) navigator.vibrate?.(5);
-      } else if (e.type === "near") audio.play("near");
-      else if (e.type === "set") {
-        audio.play("set");
-        if (opts.touch) navigator.vibrate?.(18);
-      } else if (e.type === "rattle") {
-        audio.play("rattle");
-        door.rattle();
-        flash = { kind: "wrong", t: 0.9 };
-        door.showTumblers(e.tried, lock.value, "wrong");
-        notify("Wrong combination. The tumblers reset.");
-        if (opts.touch) navigator.vibrate?.([30, 40, 30, 40, 30]);
-      } else if (e.type === "short") {
-        audio.play("thump", 0.6);
-        door.nudge();
-        flash = { kind: "short", t: 1.1 };
-        door.showTumblers(lock.entered, lock.value, "short");
-        notify(e.have === 1 ? "Set all three numbers before pulling." : `Only ${e.have} of 3 numbers set. Keep going.`);
-        if (opts.touch) navigator.vibrate?.(40);
-      } else if (e.type === "undo") {
-        audio.play("set", 0.7);
-        notify(`Took back ${String(e.value).padStart(2, "0")}.`);
-      } else if (e.type === "unlock") unlock();
-    }
-    if (!flash) door.showTumblers(lock.entered, lock.value);
-    pushHud({ entered: lock.entered.join(","), dial: lock.value, lock: lock.open ? "open" : "locked" });
-  };
-
-  const turnDial = (delta: -1 | 1) => {
-    const [next, events] = step(lock, delta, combination);
-    lock = next;
-    lockEvents(events);
-  };
-
-  const nudgeDial = (delta: -1 | 1) => {
-    if (phase !== "dial" || door.busy) return;
-    rawDial = drag.detent + delta;
-    for (const s of drag.moveTo(rawDial)) turnDial(s);
-    door.setDial(drag.detent);
-  };
-
   const notify = (text: string) => {
     noticeT = Math.max(2.4, text.length * 0.07);
     pushHud({ notice: text });
   };
 
-  const undoNumber = () => {
-    if (phase !== "dial") return;
-    const [next, events] = undo(lock);
-    lock = next;
-    lockEvents(events);
+  const lampCount = archive.sconceFull.length / 3;
+  const lightLamp = (i: number) => archive.sconceGlow.base.set(archive.sconceFull.subarray(i * 3, i * 3 + 3), i * 3);
+  if (lock.open) {
+    for (let i = 0; i < lampCount; i++) lightLamp(i);
+    litLamps = lampCount;
+    archiveLevel = 1;
+  }
+  const dim = () => (blackout < 0 ? 1 : blackout > 0.7 ? 0.03 : 1 - (blackout / 0.7) * 0.97);
+  const shade = () => {
+    const k = archiveLevel * dim();
+    archive.material.color.setScalar(0.12 + 0.88 * k);
+    archiveLight.intensity = 16 * k;
   };
+  shade();
 
-  const pullWheel = () => {
-    if (phase !== "dial" || door.busy) return;
-    const [next, events] = pull(lock, combination);
-    lock = next;
-    lockEvents(events);
+  const vibrate = (pattern: number | number[]) => {
+    if (look.input === "touch") navigator.vibrate?.(pattern);
   };
-
-  const unlock = () => {
-    flash = { kind: "right", t: 99 };
-    door.showTumblers(lock.entered, lock.value, "right");
-    setPhase("cutscene");
-    startTween(standBackPose, 1.3);
-    door.unlock();
-    sessionStorage.setItem("vault:solved", "1");
+  const lockEvents = (events: LockEvent[]) => {
+    for (const e of events) {
+      if (e.type === "detent") {
+        audio.play("tick");
+        vibrate(5);
+      } else if (e.type === "set") {
+        audio.play("set");
+        vibrate(18);
+      } else if (e.type === "rattle") {
+        audio.play("rattle");
+        door.rattle();
+        flash = 0.9;
+        door.showTumblers(e.tried, lock.value, "wrong");
+        dropGrip = true;
+        vibrate([30, 40, 30, 40, 30]);
+      } else if (e.type === "short") {
+        audio.play("thump", 0.6);
+        door.nudge();
+        dropGrip = true;
+        vibrate(40);
+      } else if (e.type === "unlock") {
+        flash = 99;
+        door.showTumblers(lock.entered, lock.value, "right");
+        door.unlock();
+        dropGrip = true;
+        sessionStorage.setItem("vault:solved", "1");
+      }
+    }
+    if (flash < 0) door.showTumblers(lock.entered, lock.value);
+    pushHud({ entered: lock.entered.join(","), dial: lock.value, lock: lock.open ? "open" : "locked" });
   };
 
   function doorEvent(e: DoorEvent, i: number) {
@@ -460,569 +344,23 @@ export function createVault(opts: VaultOptions) {
     else if (e === "swing") {
       audio.play("swing");
       lampTimer = 0.9;
-      notify("The vault is open. Walk through to the archive.");
     } else if (e === "settle") {
       audio.play("thud", 0.7);
       shake = Math.max(shake, 0.03);
-    } else if (e === "open") {
-      map = walkMap();
-      settlePlayer(standBackPose());
-      setPhase("walk");
-      pushHud({ lock: "open" });
     }
   }
-
-  const goTo = (x: number, z: number, yaw: number, pitch = 0) => {
-    player.x = x;
-    player.z = z;
-    player.yaw = yaw;
-    player.pitch = pitch;
-  };
-
-  const standOnFootprints = () => {
-    setPhase("cutscene");
-    const target = (): Pose => ({ x: muralEye[0], y: muralEye[1], z: muralEye[2], ...lookAt({ x: muralEye[0], y: muralEye[1], z: muralEye[2] }, { x: muralAim[0], y: muralAim[1], z: muralAim[2] }) });
-    startTween(target, 1.1, () => {
-      settlePlayer(target());
-      setPhase("walk");
-    });
-  };
-
-  const ladderBase = aroundArchive(LADDER_ANGLE, LADDER.bottom - 0.6);
-  const climbLadder = () => {
-    setPhase("cutscene");
-    const yawOut = -deg(LADDER_ANGLE);
-    startTween(() => ({ x: ladderBase.x, y: EYE, z: ladderBase.z, yaw: yawOut, pitch: 0.25 }), 0.7, () => {
-      climb = 0;
-    });
-  };
 
   const facingIn = (angle: number, r: number): Spot => {
     const p = aroundArchive(angle, r);
     return { x: p.x, z: p.z, yaw: Math.PI - deg(angle) };
   };
-  const aroundPedestal = (from: { x: number; z: number }, to: Waypoint): Waypoint[] => {
-    const dx = to.x - from.x;
-    const dz = to.z - from.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const t = Math.max(0, Math.min(1, ((ARCHIVE.x - from.x) * dx + (ARCHIVE.z - from.z) * dz) / (len * len)));
-    const near = Math.hypot(from.x + dx * t - ARCHIVE.x, from.z + dz * t - ARCHIVE.z);
-    if (near > 1.3 || t <= 0 || t >= 1) return [to];
-    const nx = -dz / len;
-    const nz = dx / len;
-    const side = (from.x - ARCHIVE.x) * nx + (from.z - ARCHIVE.z) * nz < 0 ? -1 : 1;
-    return [{ x: ARCHIVE.x + nx * side * 1.8, z: ARCHIVE.z + nz * side * 1.8 }, to];
-  };
-  const walkTo = (steps: Waypoint[], then?: () => void) => {
-    const route: Waypoint[] = [];
-    let from = { x: player.x, z: player.z };
-    for (const step of steps) {
-      route.push(...aroundPedestal(from, step));
-      from = step;
-    }
-    auto = { steps: route, then, still: 0 };
-  };
-  const inArchive = () => phase === "walk" && player.z < FACE_Z;
-  const doorFront = (angle: number) => aroundArchive(angle, 6.4);
-  const enterThrough = (route: string, angle: number, open: () => number) => {
-    entering = route;
-    const beyond = aroundArchive(angle, ARCHIVE.r + 0.7);
-    walkTo([doorFront(angle), { ...beyond, wait: () => open() > 0.6 }]);
-  };
-  const inspectPedestal = () => {
-    setPhase("inspect");
-    startTween(pedestalPose, 0.8, () => {
-      odometer?.spin();
-    });
-  };
-
   const leaveThrough = (route: string, spot: Spot | null, fade: string, push: THREE.Vector3) => {
     if (leaving) return;
-    auto = null;
     leaving = { route, spot, t: 0, push };
     setPhase("leaving");
     pushHud({ fade });
   };
 
-  const interactables: Interactable[] = [
-    {
-      id: "dial",
-      label: "Turn the dial",
-      at: dialWorld,
-      reach: 3.6,
-      look: true,
-      pick: proxy(DOOR.r * 2, DOOR.r * 2, 0.2, { x: 0, z: DOOR_FRONT + 0.12, facing: 0 }, DOOR.y),
-      enabled: () => !lock.open && phase === "walk",
-      act: enterDial,
-      far: () => walkTo([{ x: 0, z: DOOR_FRONT + 2.2 }], enterDial),
-    },
-    {
-      id: "wheel",
-      label: "Pull the wheel",
-      at: dialWorld,
-      reach: 3.6,
-      look: false,
-      pick: door.wheelPick,
-      enabled: () => !lock.open && phase === "dial",
-      act: pullWheel,
-    },
-    {
-      id: "plaque",
-      label: "Read the plaque",
-      at: ante.plaque.position,
-      reach: 3.2,
-      look: true,
-      pick: ante.plaque,
-      enabled: () => phase === "walk" || phase === "dial",
-      act: () => opts.clue(),
-      far: () => opts.clue(),
-    },
-    {
-      id: "footprints",
-      label: "Stand on the footprints",
-      at: new THREE.Vector3(footprints.x, 0, footprints.z),
-      reach: 1.25,
-      look: false,
-      enabled: () => phase === "walk" && Math.hypot(player.x - muralEye[0], player.z - muralEye[2]) > 0.08,
-      act: standOnFootprints,
-    },
-    {
-      id: "ladder",
-      label: "Climb to the moon",
-      at: new THREE.Vector3(ladderBase.x, 1, ladderBase.z),
-      reach: 1.9,
-      look: false,
-      pick: proxy(0.9, 5.6, 0.5, aroundArchive(LADDER_ANGLE, (LADDER.bottom + LADDER.top) / 2), 2.8),
-      enabled: inArchive,
-      act: climbLadder,
-      far: () => walkTo([ladderBase], climbLadder),
-    },
-    (() => {
-      const go = () => walkTo([{ x: 0, z: FACE_Z + 1.2 }, { x: 0, z: ARCHIVE.z + ARCHIVE.walk - 1.2 }]);
-      return {
-        id: "archive",
-        label: "Walk into the archive",
-        detail: "Five old versions, an arcade and a way up",
-        at: new THREE.Vector3(0, DOOR.y, DOOR_FRONT),
-        reach: 5.6,
-        look: true,
-        pick: proxy(TUNNEL.x1 - TUNNEL.x0, 3.4, 0.3, { x: 0, z: FACE_Z - 0.5, facing: 0 }, 1.7),
-        enabled: () => phase === "walk" && doorOpen() && player.z > FACE_Z,
-        act: go,
-        far: go,
-      };
-    })(),
-    {
-      id: "hammer",
-      label: "Pick up the hammer",
-      at: finds.hammer.at,
-      reach: 1.8,
-      look: true,
-      pick: proxy(0.95, 0.6, 0.5, finds.hammer.spot, 0.2),
-      enabled: () => phase === "walk" && archiveLevel > 0.5 && !pocket.has("hammer"),
-      act: () => pocket.give("hammer"),
-      far: () => walkTo([aroundArchive(-81, 6.0)], () => pocket.give("hammer")),
-    },
-    {
-      id: "chart",
-      label: "Peel off the chart",
-      at: finds.chart.at,
-      reach: 2.0,
-      look: true,
-      inner: true,
-      pick: finds.chart.mesh,
-      enabled: () => phase === "walk" && archiveLevel > 0.5 && !pocket.has("chart-left") && !pocket.has("chart"),
-      act: () => void pocket.give("chart-left"),
-      far: () => walkTo([finds.chart.front], () => pocket.give("chart-left")),
-    },
-    {
-      id: "tube",
-      get label() {
-        const held = pocket.held();
-        const def = held ? pocket.item(held) : undefined;
-        return def ? `Send the ${def.name} upstairs` : "Send a capsule upstairs";
-      },
-      detail: "Pneumatic post",
-      at: tube.at,
-      reach: 2.6,
-      look: true,
-      pick: proxy(0.9, 1.0, 0.6, tube.spot, 1.1),
-      enabled: () => inArchive() && tube.idle,
-      act: () => sendTube(),
-      far: () => walkTo([tube.standAt], () => sendTube()),
-    },
-    ...board.switches.map(
-      (sw, pos): Interactable => ({
-        id: `switch-v${sw.version}`,
-        get label() {
-          return `Switch v${sw.version} ${board.isOn(pos) ? "off" : "on"}`;
-        },
-        detail: "Archive lighting",
-        at: board.worldOf(pos),
-        reach: 2.6,
-        look: true,
-        pick: sw.pick,
-        enabled: () => inArchive() && board.ready,
-        act: () => flip(pos),
-        far: () => walkTo([board.standAt], () => flip(pos)),
-      }),
-    ),
-    {
-      id: "lantern",
-      label: "Bottle the lamplight",
-      at: board.lantern.at,
-      reach: 2.8,
-      look: true,
-      pick: board.lantern.pick,
-      enabled: () => inArchive() && board.lanternDown && !pocket.has("lamplight"),
-      act: () => bottleLamplight(),
-      far: () => walkTo([pedestalFront], () => bottleLamplight()),
-    },
-    {
-      id: "pedestal",
-      label: "Read the high five count",
-      detail: "Live from the home page's high five button",
-      at: new THREE.Vector3(ARCHIVE.x, 1.1, ARCHIVE.z),
-      reach: 3.6,
-      look: true,
-      pick: proxy(1.3, 1.9, 1.3, { x: ARCHIVE.x, z: ARCHIVE.z, facing: 0 }, 0.95),
-      enabled: inArchive,
-      act: () => walkTo([pedestalFront], inspectPedestal),
-      far: () => walkTo([pedestalFront], inspectPedestal),
-    },
-    ...versionDoors.map((v): Interactable => {
-      const go = () => enterThrough(v.door.version.route, v.angle, () => v.door.progress);
-      return {
-        id: v.door.version.route,
-        label: `Enter v${v.door.version.version}`,
-        detail: `${v.door.version.description} · ${v.door.version.date}`,
-        at: new THREE.Vector3(v.x, 1.3, v.z),
-        reach: 3.6,
-        look: true,
-        pick: proxy(OPENING.w + 0.3, OPENING.h + 0.5, 0.4, aroundArchive(v.angle, ARCHIVE.r - 0.15), (OPENING.h + 0.5) / 2),
-        enabled: inArchive,
-        act: go,
-        far: go,
-      };
-    }),
-    (() => {
-      const go = () => enterThrough("/arcade", ARCADE_ANGLE, () => cabinet.progress);
-      return {
-        id: "/arcade",
-        label: "Enter the arcade",
-        detail: "Walk into the cabinet to play",
-        at: new THREE.Vector3(cab.x, 1.2, cab.z),
-        reach: 3.6,
-        look: true,
-        pick: proxy(CABINET.w + 0.2, CABINET.h, 0.5, aroundArchive(ARCADE_ANGLE, ARCHIVE.r - CABINET.front), CABINET.y0 + CABINET.h / 2),
-        enabled: inArchive,
-        act: go,
-        far: go,
-      };
-    })(),
-  ];
-  let target: Interactable | null = null;
-
-  const pickTarget = (aimed: Interactable | null) => {
-    if (phase === "dial") return interactables[1];
-    if (phase !== "walk" || auto) return null;
-    const reachOf = (it: Interactable) => Math.hypot(it.at.x - player.x, it.at.z - player.z);
-    if (aimed && reachOf(aimed) <= aimed.reach) return aimed;
-    let best: Interactable | null = null;
-    for (const it of interactables) {
-      if (it.look || !it.enabled() || reachOf(it) > it.reach) continue;
-      if (!best || reachOf(it) < reachOf(best)) best = it;
-    }
-    return best;
-  };
-
-  const interact = () => {
-    if (modal) return;
-    if (phase === "inspect") return leaveDial();
-    if (phase === "dial") return pullWheel();
-    if (phase === "walk" && target) target.act();
-  };
-
-  const useFromAfar = (it: Interactable) => {
-    if (Math.hypot(it.at.x - player.x, it.at.z - player.z) <= it.reach) it.act();
-    else it.far?.();
-  };
-
-  const back = () => {
-    if (phase === "dial" || phase === "inspect") leaveDial();
-  };
-
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-  const pickAt = (x: number, y: number) => {
-    const rect = opts.canvas.getBoundingClientRect();
-    ndc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
-    const candidates = interactables.filter((it) => it.pick && it.enabled());
-    const hits = raycaster.intersectObjects(
-      candidates.map((c) => c.pick!),
-      false,
-    );
-    const owner = (o: THREE.Object3D) => candidates.find((c) => c.pick === o)!;
-    const hit = hits.find((h) => owner(h.object).inner) ?? hits[0];
-    return hit ? owner(hit.object) : null;
-  };
-
-  const screenAt = (p: THREE.Vector3) => {
-    const v = p.clone().project(camera);
-    const rect = opts.canvas.getBoundingClientRect();
-    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
-  };
-  const dialScreen = () => screenAt(dialWorld);
-  const dialRadius = () => {
-    const c = dialScreen();
-    const e = screenAt(new THREE.Vector3(0.42, 0, 0).applyQuaternion(camera.quaternion).add(dialWorld));
-    return Math.hypot(e.x - c.x, e.y - c.y);
-  };
-  let dialGrip = { x: 0, y: 0, sx: 0, sy: 0, moved: 0, wheel: false, slack: 0 };
-  let swallowTap = false;
-
-  const input = new Input(
-    opts.canvas,
-    {
-      down(x, y, touch) {
-        swallowTap = false;
-        if (modal) return "none";
-        if (phase === "dial") {
-          const hit = pickAt(x, y);
-          if (hit?.id === "plaque") {
-            opts.clue();
-            return "none";
-          }
-          if (door.busy) return "none";
-          const c = dialScreen();
-          const r = dialRadius();
-          const wheel = hit?.id === "wheel" && Math.hypot(x - c.x, y - c.y) > opts.canvas.getBoundingClientRect().height * 0.18;
-          dialGrip = { x, y, sx: x, sy: y, moved: 0, wheel, slack: r * (touch ? 1.6 : 0.5) };
-          rawDial = drag.detent;
-          return "dial";
-        }
-        if (phase === "walk") {
-          const hit = pickAt(x, y);
-          if (hit?.id === "dial") {
-            swallowTap = true;
-            useFromAfar(hit);
-            return "none";
-          }
-        }
-        if (phase === "inspect") {
-          leaveDial();
-          return "none";
-        }
-        return "drag";
-      },
-      look(dx, dy, source) {
-        if (modal || (phase !== "walk" && phase !== "fall")) return;
-        if (source === "touch") {
-          player.yaw -= dx * 0.0062;
-          player.pitch = Math.max(-PITCH, Math.min(PITCH, player.pitch - dy * 0.0062));
-          return;
-        }
-        const k = mouseLook();
-        lookPending.yaw -= dx * k;
-        lookPending.pitch -= dy * k;
-      },
-      dial(x, y) {
-        if (phase !== "dial" || door.busy) return;
-        const c = dialScreen();
-        const rx = dialGrip.x - c.x;
-        const ry = dialGrip.y - c.y;
-        const dx = x - dialGrip.x;
-        const dy = y - dialGrip.y;
-        const r = Math.max(1, Math.hypot(rx, ry));
-        dialGrip.x = x;
-        dialGrip.y = y;
-        dialGrip.moved = Math.max(dialGrip.moved, Math.hypot(x - dialGrip.sx, y - dialGrip.sy));
-        const delta = (rx * dy - ry * dx) / (r * Math.max(r, dialGrip.slack));
-        rawDial += (delta / (Math.PI * 2)) * 40;
-        for (const s of drag.moveTo(rawDial)) turnDial(s);
-        door.setDial(drag.shown(rawDial));
-      },
-      release() {
-        rawDial = drag.detent;
-        door.setDial(drag.detent);
-        if (dialGrip.wheel && dialGrip.moved < 10) pullWheel();
-      },
-      tap(x, y) {
-        if (swallowTap) {
-          swallowTap = false;
-          return;
-        }
-        if (phase !== "walk" || modal) return;
-        const hit = pickAt(x, y);
-        if (hit) useFromAfar(hit);
-      },
-      hover(x, y) {
-        hoverAt = x < 0 ? null : { x, y };
-      },
-    },
-    (code, repeat) => {
-      if (modal) return false;
-      if (code === "Backspace" && phase === "dial") {
-        undoNumber();
-        return true;
-      }
-      if (code === "KeyE" || code === "Enter") {
-        if (!repeat) interact();
-        return true;
-      }
-      if (code === "Escape" || ((code === "KeyS" || code === "ArrowDown") && phase !== "walk")) {
-        back();
-        return phase !== "walk";
-      }
-      if (phase === "dial") {
-        if (code === "ArrowRight" || code === "KeyD") nudgeDial(1);
-        else if (code === "ArrowLeft" || code === "KeyA") nudgeDial(-1);
-        else if (code === "Space") {
-          if (!repeat) pullWheel();
-        } else return false;
-        return true;
-      }
-      if (phase === "inspect" && /^(Key[WASD]|Arrow)/.test(code)) {
-        leaveDial();
-        return true;
-      }
-      if (code === "Space" && phase === "walk") {
-        if (!player.airborne && !repeat) {
-          player.vy = 3.3;
-          player.airborne = true;
-          audio.play("step", 0.8);
-        }
-        return true;
-      }
-      return code.startsWith("Arrow");
-    },
-    () => audio.wake(),
-  );
-
-  if (opts.spawn) goTo(opts.spawn.x, opts.spawn.z, opts.spawn.yaw);
-  else if (!calm) {
-    phase = "fall";
-    player.feet = FALL_FROM;
-    player.vy = -3.2;
-    player.yaw = 0.85;
-    player.pitch = -1.38;
-    player.airborne = true;
-  }
-  hud.phase = phase;
-  hud.area = areaAt(player.z);
-  opts.hud({ ...hud });
-
-  opts.highfives.then(
-    (n) => {
-      count = n;
-      odometer = archive.placeOdometer(n);
-      pushHud({ highfives: String(n) });
-    },
-    () => pushHud({ highfives: "failed" }),
-  );
-
-  const fallUpdate = (dt: number) => {
-    player.vy -= 3.4 * dt;
-    player.feet += player.vy * dt;
-    const h = Math.max(0, player.feet);
-    const near = smooth(1 - h / 4);
-    player.yaw = 0.25 + 0.6 * Math.min(1, h / FALL_FROM);
-    player.pitch = -1.38 + 0.5 * near + Math.sin(time * 1.7) * 0.03;
-    if (player.feet <= 0) {
-      player.feet = 0;
-      player.airborne = false;
-      const impact = -player.vy;
-      player.vy = 0;
-      player.landV = -impact * 0.16;
-      audio.play("thud", 1);
-      burst.ring(player.x, 0, player.z, 0.4, "floor", 1.6);
-      shake = 0.05;
-      setPhase("walk");
-      player.yaw = 0;
-      player.pitch = 0.03;
-      startTween(walkPose, 1.25);
-    }
-  };
-
-  const autoVelocity = (dt: number): [number, number] => {
-    const step = auto!.steps[0];
-    const dx = step.x - player.x;
-    const dz = step.z - player.z;
-    const dist = Math.hypot(dx, dz);
-    const turnTo = (yaw: number) => {
-      player.yaw += wrapAngle(yaw - player.yaw) * (1 - Math.exp(-dt * 6));
-      player.pitch += (0.02 - player.pitch) * (1 - Math.exp(-dt * 4));
-    };
-    if (dist > 0.05) turnTo(Math.atan2(-dx, -dz));
-    if (step.wait && !step.wait()) {
-      auto!.still = 0;
-      return [0, 0];
-    }
-    if (dist < 0.15) {
-      auto!.steps.shift();
-      if (!auto!.steps.length) {
-        const then = auto!.then;
-        auto = null;
-        then?.();
-      }
-      return [0, 0];
-    }
-    const v = Math.min(1, dist / 0.5) * 2.6;
-    return [(dx / dist) * v, (dz / dist) * v];
-  };
-
-  const walkUpdate = (dt: number) => {
-    const fwd = modal ? 0 : (input.held("KeyW", "ArrowUp") ? 1 : 0) - (input.held("KeyS", "ArrowDown") ? 1 : 0) - input.stick.y;
-    const strafe = modal ? 0 : (input.held("KeyD") ? 1 : 0) - (input.held("KeyA") ? 1 : 0) + input.stick.x;
-    const turn = modal ? 0 : (input.held("ArrowLeft") ? 1 : 0) - (input.held("ArrowRight") ? 1 : 0);
-    if (auto && (fwd || strafe || turn)) {
-      auto = null;
-      entering = null;
-    }
-    player.yaw += turn * dt * 2.1;
-    const len = Math.min(1, Math.hypot(fwd, strafe));
-    const speed = 3.1;
-    const dirAngle = Math.atan2(strafe, fwd);
-    let tx = len ? -Math.sin(player.yaw - dirAngle) * len * speed : 0;
-    let tz = len ? -Math.cos(player.yaw - dirAngle) * len * speed : 0;
-    if (auto) [tx, tz] = autoVelocity(dt);
-    const a = 1 - Math.exp(-dt * (len || auto ? 9 : 6));
-    player.vx += (tx - player.vx) * a;
-    player.vz += (tz - player.vz) * a;
-    const [nx, nz] = slide(map, player.x, player.z, player.vx * dt, player.vz * dt);
-    const moved = Math.hypot(nx - player.x, nz - player.z);
-    if (auto && Math.hypot(tx, tz) > 0.5) {
-      auto.still = moved < 0.004 ? auto.still + dt : 0;
-      if (auto.still > 0.8) {
-        auto = null;
-        entering = null;
-      }
-    }
-    player.x = nx;
-    player.z = nz;
-    if (!player.airborne && moved > 0.0005) {
-      const before = Math.floor(player.bob / Math.PI);
-      player.bob += moved * 2.3;
-      if (Math.floor(player.bob / Math.PI) !== before) audio.play("step", 0.7);
-    }
-    if (player.airborne) {
-      player.vy -= 3.4 * dt;
-      player.feet += player.vy * dt;
-      if (player.feet <= 0) {
-        player.feet = 0;
-        player.airborne = false;
-        player.landV = player.vy * 0.08;
-        player.vy = 0;
-        audio.play("thud", 0.45);
-      }
-    }
-  };
-
-  const nearDoor = (v: (typeof versionDoors)[number]) => {
-    const l = toLocal(player.x, player.z, v.x, v.z, v.facing);
-    return Math.hypot(l.x, l.z) < 3.2 && archiveLevel > 0.5;
-  };
   const sendTube = () => {
     let rule: Use | undefined;
     const off = pocket.onUse("*", (u) => {
@@ -1037,89 +375,316 @@ export function createVault(opts: VaultOptions) {
     });
   };
 
-  const bottleLamplight = () => {
-    if (pocket.give("lamplight")) board.drain();
-  };
+  const look = new Look({ yaw: 0, pitch: 0 });
+  const controls = new Controls();
+  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, occluders: [door.dial] });
+  const touch = createTouchControls(opts.root, controls);
+  const binding = bindLook(opts.canvas, look, { controls, claim: touch.claim });
 
-  const flip = (pos: number) => {
-    const result = board.flip(pos);
-    if (result === "trip") notify("The breaker trips. The archive came online one version at a time.");
-    else if (result === "ring") notify("Every version, all at once.");
-  };
+  const center = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
+  const dialCenter = center(door.dial);
+  const doorZ = new THREE.Vector3(0, 0, 1);
+  const turn = (axis: THREE.Vector3, at: THREE.Vector3, move: (a: number) => number, end?: () => void): Grip => ({ motion: { kind: "turn", axis, center: at }, move, end });
+  const hinge = new THREE.Vector3(DOOR.hingeX, DOOR.y, DOOR_FRONT);
+  const targets: Target[] = [
+    {
+      id: "dial",
+      label: "Dial",
+      object: door.dialPick,
+      enabled: () => !lock.open,
+      grip: turn(
+        doorZ,
+        dialCenter,
+        (a) => {
+          if (door.busy || lock.open) return 0;
+          rawDial -= (a * POSITIONS) / (2 * Math.PI);
+          for (const s of drag.moveTo(rawDial)) {
+            const [next, events] = step(lock, s);
+            lock = next;
+            lockEvents(events);
+          }
+          door.setDial(drag.shown(rawDial));
+          return a;
+        },
+        () => {
+          rawDial = drag.detent;
+          door.setDial(drag.detent);
+        },
+      ),
+    },
+    {
+      id: "wheel",
+      label: "Wheel",
+      object: door.wheel,
+      enabled: () => !lock.open,
+      grip: turn(
+        doorZ,
+        dialCenter,
+        (a) => {
+          if (door.busy || lock.open || dropGrip) return 0;
+          const next = Math.max(-1.5, Math.min(1.5, wheelTurn + a));
+          const taken = next - wheelTurn;
+          wheelTurn = next;
+          door.wheelHeld = -wheelTurn;
+          if (Math.abs(wheelTurn) >= 1.2) {
+            const [after, events] = pull(lock, combination);
+            lock = after;
+            lockEvents(events);
+          }
+          return taken;
+        },
+        () => {
+          wheelTurn = 0;
+          door.wheelHeld = null;
+        },
+      ),
+    },
+    {
+      id: "door",
+      label: "Vault door",
+      object: door.body,
+      reach: 3,
+      enabled: () => door.free && !door.open,
+      grip: turn(new THREE.Vector3(0, -1, 0), hinge, (a) => door.swing(a)),
+    },
+    {
+      id: "hammer",
+      label: "Rock hammer",
+      object: hammerGroup,
+      enabled: () => !!hammer,
+      act: () => {
+        if (!hammer || !pocket.give("hammer")) return;
+        world.remove(hammer);
+        world.unbind(hammerGroup);
+        hammer = null;
+        hammerGroup.visible = false;
+      },
+    },
+    {
+      id: "chart",
+      label: "Star chart",
+      object: finds.chart,
+      enabled: () => !pocket.has("chart-left") && !pocket.has("chart"),
+      act: () => void pocket.give("chart-left"),
+    },
+    {
+      id: "lever",
+      label: "Lever",
+      object: tube.lever,
+      enabled: () => tube.idle,
+      grip: turn(
+        tube.leverAxis.clone().transformDirection(tube.group.matrixWorld),
+        center(tube.lever),
+        (a) => {
+          const taken = tube.pull(a);
+          if (tube.pulled && tube.idle && !dropGrip) {
+            sendTube();
+            dropGrip = true;
+          }
+          return taken;
+        },
+        () => tube.letGo(),
+      ),
+    },
+    ...board.switches.map(
+      (sw, pos): Target => ({
+        id: `switch-${pos}`,
+        label: "Switch",
+        object: sw.pick,
+        grip: turn(
+          new THREE.Vector3(1, 0, 0).transformDirection(sw.arm.parent!.matrixWorld),
+          center(sw.arm),
+          (a) => {
+            if (dropGrip) return 0;
+            const r = board.throwBy(pos, a);
+            if (r.flip === "trip") {
+              blackout = 2.8;
+              dropGrip = true;
+            }
+            return r.taken;
+          },
+          () => board.letGo(pos),
+        ),
+      }),
+    ),
+    {
+      id: "lantern",
+      label: "Lantern",
+      object: board.lantern.pick,
+      enabled: () => board.lanternDown && !pocket.has("lamplight"),
+      act: () => {
+        if (pocket.give("lamplight")) board.drain();
+      },
+    },
+    ...versionDoors.map(({ door: d }): Target => {
+      const m = d.grip.motion;
+      const toWorld = d.group.matrixWorld;
+      return {
+        id: d.version.route,
+        label: `v${d.version.version}`,
+        object: d.grip.object,
+        grip: {
+          motion: m.kind === "turn" ? { kind: "turn", axis: m.axis.clone().transformDirection(toWorld), center: m.center.clone().applyMatrix4(toWorld) } : { kind: "slide", axis: m.axis.clone().transformDirection(toWorld) },
+          move: (a) => d.grip.move(a),
+          start: () => d.grip.start?.(),
+          end: () => d.grip.end?.(),
+        },
+      };
+    }),
+    {
+      id: "/arcade",
+      label: "Arcade",
+      object: cabinet.group,
+      grip: {
+        motion: { kind: "slide", axis: new THREE.Vector3(0, 0, -1).applyAxisAngle(Y, cab.facing) },
+        move(m) {
+          if (broken) return 0;
+          pushed = Math.max(0, pushed + m);
+          if (pushed > 0.12) {
+            broken = true;
+            dropGrip = true;
+          }
+          return m;
+        },
+        end: () => (pushed = 0),
+      },
+    },
+  ];
+  const offTargets = targets.map((t) => interact.register(t));
 
-  let rewind: { route: string; t: number } | null = null;
+  let rewind = false;
+  const nearDoor = (v: (typeof versionDoors)[number]) => {
+    const l = toLocal(v.spot);
+    return Math.hypot(l.x, l.z) < 3.2 && archiveLevel > 0.5;
+  };
   const offWatch = pocket.onUse("watch", (u) => {
     if (u.place !== "vault:version-door") return;
     const v = versionDoors.find(nearDoor);
     if (!v) return;
-    rewind = { route: v.door.version.route, t: 1.2 };
+    v.door.shut();
+    rewind = true;
     audio.play("swing", 0.6);
   });
 
+  const feet = new THREE.Vector3();
+  const toLocal = (o: { x: number; z: number; facing: number }) => new THREE.Vector3(feet.x - o.x, 0, feet.z - o.z).applyAxisAngle(Y, -o.facing);
+
+  const start = opts.spawn ?? (calm ? { x: 0, z: 0.4, yaw: 0 } : null);
+  const character = new CharacterController(world, { position: new THREE.Vector3(start?.x ?? 0, start ? 0 : FALL_FROM, start?.z ?? 0.4), eye: EYE, speed: 3.2, sprint: 1.6 });
+  if (start) look.set(start.yaw, 0);
+  else {
+    phase = "fall";
+    look.set(0.85, -1.3);
+  }
+  hud.phase = phase;
+  opts.hud({ ...hud });
+
+  opts.highfives.then(
+    (n) => {
+      count = n;
+      odometer = archive.placeOdometer(n);
+      pushHud({ highfives: String(n) });
+    },
+    () => pushHud({ highfives: "failed" }),
+  );
+
+  const areaAt = (z: number): HudState["area"] => (z < ARCHIVE.z + ARCHIVE.r ? "archive" : z < FACE_Z ? "tunnel" : "antechamber");
+  const heading = new THREE.Vector3();
+  const ladderWalk = () => {
+    const dx = feet.x - ARCHIVE.x;
+    const dz = feet.z - ARCHIVE.z;
+    const angle = (Math.atan2(dx, -dz) * 180) / Math.PI;
+    const out = new THREE.Vector3(dx, 0, dz).normalize();
+    heading.set(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
+    const at = Math.hypot(dx, dz) > ARCHIVE.walk - 0.7 && Math.abs(wrapDeg(angle - LADDER_ANGLE)) < 4.5 && heading.dot(out) > 0.55;
+    const c = character;
+    const climbing = at && phase === "walk" && (c.input.z > 0 || feet.y > 0.25);
+    if (climbing !== (c.mode === "fly")) c.fly(climbing);
+    if (!climbing) {
+      climbed = 0;
+      return;
+    }
+    c.pitch = 1.35;
+    if (Math.abs(feet.y - climbed) > 0.32) {
+      climbed = feet.y;
+      audio.play("rung", 0.9 + hash(Math.round(feet.y * 3)) * 0.15);
+    }
+    if (feet.y > LADDER.topY - EYE - 0.55 && hatchOpen === 0) {
+      hatchOpen = 0.001;
+      archive.moonlight.visible = true;
+      audio.play("hatch");
+    }
+    if (feet.y > LADDER.topY - EYE - 0.2) leaveThrough("/moon?from=vault", facingIn(LADDER_ANGLE, 6.2), "#e8edff", Y.clone());
+  };
+
   const updateDoors = (dt: number) => {
-    if (rewind && (rewind.t -= dt) <= 0) rewind = null;
     for (const v of versionDoors) {
-      const l = toLocal(player.x, player.z, v.x, v.z, v.facing);
-      const route = v.door.version.route;
-      const want = nearDoor(v) || entering === route || leaving?.route === route;
-      v.door.update(dt, want && rewind?.route !== route, time);
+      v.door.update(dt, time);
+      const l = toLocal(v.spot);
       if (phase === "walk" && v.door.progress > 0.6 && Math.abs(l.x) < OPENING.w / 2 && l.z < -0.3) {
-        const inward = new THREE.Vector3(Math.sin(deg(v.angle)), 0, -Math.cos(deg(v.angle)));
-        leaveThrough(route, facingIn(v.angle, 6.2), v.door.version.beyond, inward);
+        leaveThrough(v.door.version.route, facingIn(v.angle, 6.2), v.door.version.beyond, new THREE.Vector3(Math.sin(deg(v.angle)), 0, -Math.cos(deg(v.angle))));
       }
     }
-    const lc = toLocal(player.x, player.z, cab.x, cab.z, cab.facing);
-    cabinet.update(dt, (Math.hypot(lc.x, lc.z - 0.8) < 3.0 && archiveLevel > 0.5) || entering === "/arcade" || leaving?.route === "/arcade", time);
+    const lc = toLocal(cab);
+    const near = Math.hypot(lc.x, lc.z - 0.8) < 4;
+    if (!near) broken = false;
+    cabinet.update(dt, broken || leaving?.route === "/arcade", time);
     if (phase === "walk" && cabinet.progress > 0.6 && Math.abs(lc.x) < CABINET.w / 2 && lc.z < -0.2) {
       leaveThrough("/arcade", facingIn(ARCADE_ANGLE, 6.2), palette.portal, new THREE.Vector3(Math.sin(deg(ARCADE_ANGLE)), 0, -Math.cos(deg(ARCADE_ANGLE))));
     }
-    pocket.at("vault:version-door", phase === "walk" && versionDoors.some(nearDoor));
-    finds.hammer.mesh.visible = !pocket.has("hammer");
-    finds.chart.mesh.visible = !pocket.has("chart-left") && !pocket.has("chart");
+    const atDoor = phase === "walk" && versionDoors.some(nearDoor);
+    if (!atDoor) rewind = false;
+    pocket.at("vault:version-door", atDoor && !rewind);
   };
 
-  function areaAt(z: number): HudState["area"] {
-    return z < ARCHIVE.z + ARCHIVE.r ? "archive" : z < FACE_Z ? "tunnel" : "antechamber";
-  }
-
-  const mouseLook = () => {
-    const hfov = 2 * Math.atan(Math.tan(deg(camera.fov) / 2) * camera.aspect);
-    return (0.4 * hfov) / Math.max(1, opts.canvas.clientWidth);
-  };
-
-  const applyLook = (dt: number) => {
-    const u = calm ? 1 : 1 - Math.exp(-dt * 20);
-    player.yaw += lookPending.yaw * u;
-    player.pitch += lookPending.pitch * u;
-    lookPending.yaw *= 1 - u;
-    lookPending.pitch *= 1 - u;
-    if (!calm && hoverAt && !input.pressed && !modal) {
-      const rect = opts.canvas.getBoundingClientRect();
-      const band = (t: number) => (t < EDGE ? -(((EDGE - t) / EDGE) ** 1.4) : t > 1 - EDGE ? ((t - 1 + EDGE) / EDGE) ** 1.4 : 0);
-      player.yaw -= band((hoverAt.x - rect.left) / rect.width) * 2.2 * dt;
-      player.pitch -= band((hoverAt.y - rect.top) / rect.height) * 1.1 * dt;
-    }
-    player.pitch = Math.max(-PITCH, Math.min(PITCH, player.pitch));
-  };
-
+  let baseFov = 72;
   const update = (dt: number) => {
     time += dt;
-    if (phase === "walk" || phase === "fall") applyLook(dt);
-    else lookPending.yaw = lookPending.pitch = 0;
-    door.dial.getWorldPosition(dialWorld);
-    if (phase === "fall") fallUpdate(dt);
-    else if (phase === "walk") walkUpdate(dt);
+    if (dropGrip) {
+      dropGrip = false;
+      interact.release();
+    }
+    const c = character;
+    c.yaw = look.yaw;
+    c.pitch = look.pitch;
+    if (phase === "walk") controls.read(c.input);
+    else Object.assign(c.input, { x: 0, z: 0, run: false, jump: false });
+    feet.copy(c.feet);
+    findThings();
+    ladderWalk();
+    world.step(dt);
+    world.sync();
+    feet.copy(c.feet);
 
-    player.landV += (-player.land * 140 - player.landV * 11) * dt;
-    player.land += player.landV * dt;
+    if (c.landed !== landed) {
+      landed = c.landed;
+      if (phase === "fall") {
+        audio.play("thud", 1);
+        burst.ring(feet.x, 0, feet.z, 0.4, "floor", 1.6);
+        shake = 0.05;
+        setPhase("walk");
+      } else if (time > 0.3) audio.play("thud", 0.45);
+    }
+    if (c.jumps !== jumps) {
+      jumps = c.jumps;
+      audio.play("step", 0.8);
+    }
+    if (c.grounded) {
+      walked += c.body.velocity.length() * dt;
+      if (walked > 1.15) {
+        walked = 0;
+        audio.play("step", 0.7);
+      }
+    }
 
-    if (flash) {
-      flash.t -= dt;
-      if (flash.t <= 0) {
-        flash = null;
+    if (flash > 0) {
+      flash -= dt;
+      if (flash <= 0) {
+        flash = -1;
         door.showTumblers(lock.entered, lock.value);
       }
     }
+    dialCenter.copy(center(door.dial));
     door.update(dt);
     burst.update(dt);
 
@@ -1129,10 +694,15 @@ export function createVault(opts: VaultOptions) {
         lightLamp(litLamps);
         litLamps++;
         audio.play("lamp");
-        setArchiveLevel(litLamps / lampCount);
+        archiveLevel = litLamps / lampCount;
         lampTimer = litLamps < lampCount ? 0.32 : -1;
       }
     }
+    if (blackout >= 0) {
+      blackout -= dt;
+      if (blackout < 0) audio.play("lamp", 0.6);
+    }
+    shade();
     if (odometer && !counted && archiveLevel > 0.4) {
       counted = true;
       odometer.roll(count!);
@@ -1141,110 +711,53 @@ export function createVault(opts: VaultOptions) {
 
     flicker(ante.lampGlow, time);
     flicker(ante.capGlow, time * 0.4);
-    flicker(archive.sconceGlow, time);
-    motes.points.rotation.y = Math.sin(time * 0.05) * 0.04;
-    motes.points.position.y = Math.sin(time * 0.3) * 0.08;
+    flicker(archive.sconceGlow, time, dim());
+    motes.rotation.y = Math.sin(time * 0.05) * 0.04;
+    motes.position.y = Math.sin(time * 0.3) * 0.08;
 
     updateDoors(dt);
     tube.update(dt);
     board.update(dt, time);
-    map = walkMap();
 
-    if (climb >= 0) {
-      climb += dt;
-      const u = Math.min(1, climb / 3.4);
-      const r = LADDER.bottom - 0.6 + (LADDER.top - LADDER.bottom) * u;
-      const p = aroundArchive(LADDER_ANGLE, r);
-      const rungBefore = Math.floor(((climb - dt) / 3.4) * 12);
-      if (Math.floor(u * 12) !== rungBefore && u < 1) audio.play("rung", 0.9 + (Math.floor(u * 12) % 3) * 0.05);
-      pose.x = p.x;
-      pose.z = p.z;
-      pose.y = EYE + u * (LADDER.topY - EYE - 0.6) + Math.sin(climb * 11) * 0.025;
-      pose.pitch = 0.25 + u * 0.95;
-      if (u >= 1 && hatchOpen === 0) {
-        hatchOpen = 0.001;
-        archive.moonlight.visible = true;
-        audio.play("hatch");
-      }
-      if (u >= 1 && climb > 3.9) leaveThrough("/moon?from=vault", facingIn(LADDER_ANGLE, 6.2), "#e8edff", new THREE.Vector3(0, 1, 0));
-    }
     if (hatchOpen > 0) {
       hatchV += ((1 - hatchOpen) * 60 - hatchV * 6) * dt;
       hatchOpen += hatchV * dt;
       archive.hatchPivot.rotation.z = hatchOpen * 1.9;
     }
 
-    if (tween) {
-      tween.t += dt;
-      const u = smooth(tween.t / tween.dur);
-      const to = tween.to();
-      pose.x = tween.from.x + (to.x - tween.from.x) * u;
-      pose.y = tween.from.y + (to.y - tween.from.y) * u;
-      pose.z = tween.from.z + (to.z - tween.from.z) * u;
-      pose.yaw = tween.from.yaw + wrapAngle(to.yaw - tween.from.yaw) * u;
-      pose.pitch = tween.from.pitch + (to.pitch - tween.from.pitch) * u;
-      if (tween.t >= tween.dur) {
-        const done = tween.then;
-        tween = null;
-        done?.();
-      }
-    } else if (phase === "walk" || phase === "fall") Object.assign(pose, walkPose());
-
+    c.place(camera, look.pitch, world.alpha, dt, { fov: baseFov, reduced: calm });
     if (leaving) {
       leaving.t += dt;
-      const u = smooth(leaving.t / 0.7);
-      pose.x += leaving.push.x * dt * 1.6 * (1 - u);
-      pose.y += leaving.push.y * dt * 1.6 * (1 - u);
-      pose.z += leaving.push.z * dt * 1.6 * (1 - u);
+      camera.position.addScaledVector(leaving.push, 1.1 * smooth(leaving.t / 0.75));
       if (leaving.t > 0.75) {
         const { route, spot } = leaving;
         leaving.t = -Infinity;
         opts.leave(route, spot);
       }
     }
+    shake *= Math.exp(-dt * 7);
+    if (shake > 0.001 && !calm) camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake));
+    camera.updateMatrixWorld();
+    interact.update();
 
-    const rect = opts.canvas.getBoundingClientRect();
-    const aimAt = !opts.touch && hoverAt ? hoverAt : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    let aimed = (phase === "walk" || phase === "dial") && !modal && !auto ? pickAt(aimAt.x, aimAt.y) : null;
-    if (aimed?.id === "wheel") aimed = null;
-    target = pickTarget(aimed);
-    hovered = !opts.touch && hoverAt ? aimed : null;
-    opts.canvas.style.cursor = hovered ? "pointer" : "";
     if (noticeT > 0) {
       noticeT -= dt;
       if (noticeT <= 0) pushHud({ notice: null });
     }
-    pushHud({
-      prompt: target?.label ?? null,
-      detail: target?.detail ?? null,
-      hover: hovered ? (hovered.detail ? `${hovered.label} · ${hovered.detail}` : hovered.label) : null,
-      target: target?.id ?? "",
-      aim: aimed?.id ?? "",
-      area: areaAt(player.z),
-    });
-
-    shake *= Math.exp(-dt * 7);
-    placeCamera(calm ? 0 : shake);
-  };
-
-  const placeCamera = (s: number) => {
-    camera.position.set(pose.x + (Math.random() - 0.5) * s, pose.y + (Math.random() - 0.5) * s, pose.z + (Math.random() - 0.5) * s);
-    camera.rotation.set(pose.pitch, pose.yaw, (Math.random() - 0.5) * s * 0.5);
-    camera.updateMatrixWorld();
+    pushHud({ area: areaAt(feet.z) });
   };
 
   const resize = () => {
-    const w = opts.canvas.clientWidth;
-    const h = opts.canvas.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.fov = w / h < 0.8 ? 84 : 72;
-    camera.updateProjectionMatrix();
+    fit(renderer, camera, opts.root, 72);
+    baseFov = camera.fov;
   };
   const ro = new ResizeObserver(resize);
-  ro.observe(opts.canvas);
+  ro.observe(opts.root);
   resize();
+
+  const wake = () => audio.wake();
+  opts.root.addEventListener("pointerdown", wake);
+  window.addEventListener("keydown", wake);
 
   let raf = 0;
   let last = performance.now();
@@ -1258,7 +771,6 @@ export function createVault(opts: VaultOptions) {
   };
   const onVisibility = () => {
     cancelAnimationFrame(raf);
-    hoverAt = null;
     audio.pause(document.hidden);
     if (!document.hidden) {
       last = performance.now();
@@ -1268,86 +780,99 @@ export function createVault(opts: VaultOptions) {
   document.addEventListener("visibilitychange", onVisibility);
   onVisibility();
 
-  const testHooks = {
-    enterDial() {
-      goTo(0, DOOR_FRONT + 2.4, 0);
-      Object.assign(pose, walkPose());
-      if (phase !== "walk") setPhase("walk");
-      enterDial();
-      tween = null;
-      Object.assign(pose, dialPose());
-      shake = 0;
-      placeCamera(0);
+  const points: Record<string, () => THREE.Vector3> = {
+    dial: () => door.dial.localToWorld(new THREE.Vector3(0, 0.28, 0.13)),
+    wheel: () => door.wheel.localToWorld(new THREE.Vector3(0, 0.8, 0.25)),
+    door: () => door.wheel.localToWorld(new THREE.Vector3(0.8, 0, 0.25)),
+    lever: () => tube.lever.localToWorld(new THREE.Vector3(0.03, 0.22, 0)),
+    hammer: () => center(hammerGroup),
+    chart: () => center(finds.chart),
+    lantern: () => center(board.lantern.pick),
+    "/arcade": () => cabinet.group.localToWorld(new THREE.Vector3(0, 1.5, CABINET.front)),
+    ...Object.fromEntries(board.switches.map((sw, pos) => [`switch-${pos}`, () => sw.arm.localToWorld(new THREE.Vector3(0, 0.19, 0))])),
+    ...Object.fromEntries(versionDoors.map((v) => [v.door.version.route, () => grabPoint(v.door.version.style, v.door.grip.object)])),
+  };
+  function grabPoint(style: string, o: THREE.Object3D) {
+    if (style === "template") return o.localToWorld(new THREE.Vector3(OPENING.w - 0.15, 1.2, 0.03));
+    if (style === "blank") return o.localToWorld(new THREE.Vector3(0.4, 1.2, -0.06));
+    if (style === "dots") return o.localToWorld(new THREE.Vector3(0.3, 1.2, 0.05));
+    if (style === "slap") return center(o);
+    return o.localToWorld(new THREE.Vector3(0, 0.45, 0));
+  }
+
+  const test = {
+    teleport(x: number, z: number, yaw: number, pitch = 0) {
+      character.teleport(new THREE.Vector3(x, 0, z));
+      character.body.velocity.set(0, 0, 0);
+      look.set(yaw, pitch);
+      if (phase === "fall") setPhase("walk");
     },
-    teleport(x: number, z: number, yaw: number) {
-      tween = null;
-      if (phase === "fall") {
-        player.feet = 0;
-        player.airborne = false;
-      }
-      goTo(x, z, yaw);
-      setPhase("walk");
+    facePoint(x: number, y: number, z: number) {
+      const d = new THREE.Vector3(x, y, z).sub(character.eye(1));
+      look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
+    },
+    point(id: string): V3 {
+      return points[id]().toArray() as V3;
     },
     doorSpot(route: string) {
       const i = archiveVersions.findIndex((v) => v.route === route);
-      const p = aroundArchive(VERSION_ANGLES[i], 6.6);
-      return { x: p.x, z: p.z, yaw: -deg(VERSION_ANGLES[i]) };
-    },
-    dialPoint: dialScreen,
-    act(id: string) {
-      const it = interactables.find((i) => i.id === id)!;
-      const ok = it.enabled();
-      if (ok) it.act();
-      return ok;
-    },
-    screenOf(id: string) {
-      const it = interactables.find((i) => i.id === id)!;
-      const v = it.pick!.getWorldPosition(new THREE.Vector3()).project(camera);
-      const rect = opts.canvas.getBoundingClientRect();
-      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height, behind: v.z > 1 };
-    },
-    where() {
-      return { x: player.x, z: player.z, yaw: player.yaw };
+      const angle = i < 0 ? ARCADE_ANGLE : VERSION_ANGLES[i];
+      const p = aroundArchive(angle, ARCHIVE.r - 1.9);
+      return { x: p.x, z: p.z, yaw: -deg(angle) };
     },
     ladderSpot() {
-      return { x: ladderBase.x, z: ladderBase.z, yaw: -deg(LADDER_ANGLE) };
+      const p = aroundArchive(LADDER_ANGLE, ARCHIVE.walk - 0.4);
+      return { x: p.x, z: p.z, yaw: -deg(LADDER_ANGLE) };
+    },
+    where() {
+      return { x: feet.x, y: feet.y, z: feet.z, yaw: look.yaw };
+    },
+    grip(id: string, amount: number) {
+      const g = targets.find((t) => t.id === id)!.grip!;
+      g.start?.(new THREE.Vector3());
+      const taken = g.move(amount);
+      g.end?.();
+      return taken;
+    },
+    state() {
+      return {
+        door: door.angle,
+        free: door.free,
+        versions: versionDoors.map((v) => v.door.progress),
+        cabinet: cabinet.progress,
+        tube: tube.idle,
+        switches: board.switches.map((sw, pos) => ({ v: sw.v, on: board.isOn(pos) })),
+        lantern: board.lanternDown,
+        dark: blackout >= 0,
+        hammer: !!hammer,
+      };
     },
   };
 
   return {
-    interact,
-    back,
-    undo: undoNumber,
-    turn: nudgeDial,
-    setModal(open: boolean) {
-      modal = open;
-      input.keys.clear();
-      input.stick = { x: 0, y: 0 };
-      if (open) {
-        auto = null;
-        entering = null;
-      }
-    },
-    plaqueImage: () => ((ante.plaque.material as THREE.MeshLambertMaterial).map!.image as HTMLCanvasElement).toDataURL(),
     spot(): Spot | null {
       if (leaving) return leaving.spot;
-      if (phase === "fall" || climb >= 0) return null;
-      return { x: player.x, z: player.z, yaw: player.yaw };
+      if (phase === "fall" || character.mode === "fly") return null;
+      return { x: feet.x, z: feet.z, yaw: look.yaw };
     },
-    setStick(x: number, y: number) {
-      input.stick.x = x;
-      input.stick.y = y;
-    },
-    test: testHooks,
+    test,
     destroy() {
       cancelAnimationFrame(raf);
       pocket.at("vault:version-door", false);
       offWatch();
+      offTargets.forEach((off) => off());
       document.removeEventListener("visibilitychange", onVisibility);
+      opts.root.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
       ro.disconnect();
-      input.destroy();
+      binding.dispose();
+      touch.dispose();
+      interact.dispose();
+      character.dispose();
+      world.clear();
       audio.destroy();
       disposeTree(scene);
+      disposeShared();
       glowTex.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

@@ -1,7 +1,6 @@
 export type V3 = [number, number, number];
 
 export const EYE = 1.6;
-export const PLAYER_R = 0.32;
 
 export const ANTE = { r: 6.8, walk: 6.1, wallTop: 3.6, ceiling: 5.6 };
 export const SHAFT = { r: 1.45, top: 30, hatch: 27 };
@@ -22,7 +21,6 @@ export function aroundArchive(angleDeg: number, radius: number) {
   return { x: ARCHIVE.x + Math.sin(a) * radius, z: ARCHIVE.z - Math.cos(a) * radius, facing: -a };
 }
 
-export const SWUNG_DOOR = { x0: -3.0, x1: -1.7, z0: -5.6, z1: -1.3 };
 export const FACE_BLOCKS = [
   { x0: -7, x1: TUNNEL.x0, z0: -6.6, z1: -5.35 },
   { x0: TUNNEL.x1, x1: 7, z0: -6.6, z1: -5.35 },
@@ -37,4 +35,3 @@ export const CRATES: { min: V3; max: V3 }[] = [
 export const SLAB = { x: -5.6, z0: -3.3, z1: 3.3, y1: 4.2 };
 export const PEDESTAL_R = 0.6;
 export const CABINET = { w: 1.2, h: 2.2, y0: 0.1, depth: 1.4, front: 0.75 };
-export const DOOR_APRON = { x0: -2.6, x1: 2.6, z0: -6.3, z1: DOOR_FRONT + 1.5 };

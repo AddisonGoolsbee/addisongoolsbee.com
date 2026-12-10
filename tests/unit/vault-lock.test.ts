@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DialDrag, lockedAt, openLock, POSITIONS, pull, step, tried, undo, wrap, type Lock, type LockEvent } from "../../src/worlds/vault/lock";
+import { DialDrag, lockedAt, openLock, POSITIONS, pull, step, tried, wrap, type Lock, type LockEvent } from "../../src/worlds/vault/lock";
 
 const combo = [11, 6, 23];
 
@@ -7,7 +7,7 @@ function turn(lock: Lock, delta: number) {
   const events: LockEvent[] = [];
   let l = lock;
   for (let i = 0; i < Math.abs(delta); i++) {
-    const [next, ev] = step(l, delta > 0 ? 1 : -1, combo);
+    const [next, ev] = step(l, delta > 0 ? 1 : -1);
     l = next;
     events.push(...ev);
   }
@@ -56,7 +56,7 @@ describe("vault lock", () => {
     const [opened, events] = pull(lock, combo);
     expect(events).toEqual([{ type: "unlock" }]);
     expect(opened.open).toBe(true);
-    expect(step(opened, 1, combo)).toEqual([opened, []]);
+    expect(step(opened, 1)).toEqual([opened, []]);
     expect(pull(opened, combo)).toEqual([opened, []]);
   });
 
@@ -78,19 +78,6 @@ describe("vault lock", () => {
     expect(pull(lockedAt(3), combo)[1]).toEqual([{ type: "short", have: 1 }]);
   });
 
-  it("undoes the last number so an overshoot can be corrected", () => {
-    let lock = turn(turn(lockedAt(0), 12).lock, -1).lock;
-    expect(lock.entered).toEqual([12]);
-    const [undone, events] = undo(lock);
-    expect(events).toEqual([{ type: "undo", value: 12 }]);
-    expect(undone.entered).toEqual([]);
-    expect(undone.dir).toBe(0);
-    lock = turn(turn(undone, -1).lock, 1).lock;
-    expect(lock.entered).toEqual([10]);
-    expect(undo(lockedAt(4))).toEqual([lockedAt(4), []]);
-    expect(undo(openLock(combo))[1]).toEqual([]);
-  });
-
   it("accepts a third number set by reversal and restarts on a fourth", () => {
     let lock = dialIn(combo);
     lock = turn(lock, -2).lock;
@@ -108,12 +95,9 @@ describe("vault lock", () => {
     expect(tried(lock)).toEqual([11, 16, 35]);
   });
 
-  it("whispers when the dial passes the next number of the combination", () => {
+  it("says nothing when the dial passes a number of the combination", () => {
     const { events } = turn(lockedAt(9), 3);
-    expect(events).toContainEqual({ type: "near", value: 11 });
-    const second = turn(turn(lockedAt(0), 11).lock, -6).events;
-    expect(second).toContainEqual({ type: "near", value: 6 });
-    expect(second.filter((e) => e.type === "near")).toHaveLength(1);
+    expect(events.map((e) => e.type)).toEqual(["detent", "detent", "detent"]);
   });
 
   it("starts open when the session already solved it", () => {

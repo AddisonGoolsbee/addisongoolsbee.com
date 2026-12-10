@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { pocket, type UseContext } from ".";
+import "./vaultArchive";
 
 const [version, setVersion] = createSignal(0);
 pocket.on("change", () => setVersion((v) => v + 1));
