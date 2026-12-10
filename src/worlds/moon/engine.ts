@@ -607,6 +607,7 @@ export function startMoon(o: MoonOptions) {
       place: place(),
       found: [...found].sort().join(" "),
       look: [dir.x, dir.y, dir.z].map((n) => n.toFixed(2)).join(" "),
+      aim: look.centered ? "center" : "cursor",
       pos: a(character.feet).map((n) => n.toFixed(1)).join(" "),
       hover: interact.hovered?.id ?? "",
       held: grabber.held?.name ?? "",
