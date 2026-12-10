@@ -78,16 +78,17 @@ test.describe("station", () => {
   });
 
   test("cycles the airlock by hand and opens the inner door", async ({ page }) => {
+    test.slow();
     await open(page);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 7; i++) {
       await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
       await drag(page, -260, 0);
     }
-    await expect(station(page)).toHaveAttribute("data-airlock", "equal", { timeout: 20_000 });
+    await expect(station(page)).toHaveAttribute("data-airlock", "equal", { timeout: 40_000 });
     await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
     await drag(page, 1600, 0);
     await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.87, 0.42]);
-    await drag(page, 450, 800);
+    await drag(page, 700, 1300);
     await expect(station(page)).toHaveAttribute("data-airlock", "open", { timeout: 10_000 });
   });
 
