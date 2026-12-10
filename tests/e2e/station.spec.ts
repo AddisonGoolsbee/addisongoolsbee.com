@@ -6,14 +6,12 @@ const station = (page: Page) => page.getByTestId("station");
 declare global {
   interface Window {
     __stationGl: WebGL2RenderingContext[];
-    __mouse?: { x: number; y: number };
   }
 }
 
 async function open(page: Page, seed: { progress?: object; pocket?: object } = {}) {
   await page.addInitScript(() => {
     window.__stationGl = [];
-    addEventListener("pointermove", (e) => (window.__mouse = { x: e.clientX, y: e.clientY }), true);
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       const ctx = (getContext as (...a: unknown[]) => RenderingContext | null).call(this, type, ...rest);
@@ -50,9 +48,18 @@ async function aim(page: Page, pos: number[], id: string, at: string | number[] 
 }
 
 async function drag(page: Page, dx: number, dy: number) {
-  const from = await page.evaluate(() => ({ x: window.__mouse?.x ?? innerWidth / 2, y: window.__mouse?.y ?? innerHeight / 2 }));
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (dx * i) / 8, from.y + (dy * i) / 8);
+  await page.evaluate(async ([dx, dy]) => {
+    const steps = 12;
+    let x = innerWidth / 2;
+    let y = innerHeight / 2;
+    for (let i = 0; i < steps; i++) {
+      x += dx / steps;
+      y += dy / steps;
+      dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y, movementX: dx / steps, movementY: dy / steps }));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  }, [dx, dy]);
   await page.mouse.up();
 }
 
@@ -77,8 +84,10 @@ test.describe("station", () => {
       await drag(page, -260, 0);
     }
     await expect(station(page)).toHaveAttribute("data-airlock", "equal", { timeout: 20_000 });
+    await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
+    await drag(page, 1600, 0);
     await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.87, 0.42]);
-    await drag(page, 300, 300);
+    await drag(page, 450, 800);
     await expect(station(page)).toHaveAttribute("data-airlock", "open", { timeout: 10_000 });
   });
 
