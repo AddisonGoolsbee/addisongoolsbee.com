@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Quaternion, Vector3 } from "three";
+import { PerspectiveCamera } from "three";
 import {
+  CHARACTER,
   CharacterController,
   World,
   box,
@@ -40,6 +42,136 @@ describe("character controller", () => {
     const start = c.body.position.z;
     run(w, 1);
     expect(start - c.body.position.z).toBeCloseTo(4.2, 0);
+  });
+
+  it("reaches full speed in about 0.08 s and stops in about 0.06 s, sprinting at 1.6 times", () => {
+    const w = flat();
+    const c = new CharacterController(w, { position: v(0, 0, 0) });
+    run(w, 1);
+    const speed = () => Math.hypot(c.body.velocity.x, c.body.velocity.z);
+    const timeTo = (done: () => boolean) => {
+      let t = 0;
+      while (!done() && t < 1) {
+        w.fixedStep();
+        t += w.fixed;
+      }
+      return t;
+    };
+    c.input = { x: 0, z: 1, run: false, jump: false };
+    const up = timeTo(() => speed() > CHARACTER.speed * 0.98);
+    expect(up).toBeGreaterThan(0.05);
+    expect(up).toBeLessThan(0.11);
+    run(w, 0.5);
+    c.input = { x: 0, z: 0, run: false, jump: false };
+    const down = timeTo(() => speed() < 0.05);
+    expect(down).toBeGreaterThan(0.03);
+    expect(down).toBeLessThan(0.09);
+    c.input = { x: 0, z: 1, run: true, jump: false };
+    run(w, 0.5);
+    expect(speed()).toBeCloseTo(CHARACTER.speed * 1.6, 1);
+    expect(c.sprinting).toBe(true);
+  });
+
+  it("steers in the air at about 30 percent of ground control", () => {
+    const sideways = (airborne: boolean) => {
+      const w = flat();
+      const c = new CharacterController(w, { position: v(0, airborne ? 30 : 0, 0) });
+      run(w, airborne ? 0.2 : 1);
+      c.input = { x: 1, z: 0, run: false, jump: false };
+      run(w, 0.03);
+      return c.body.velocity.x;
+    };
+    expect(sideways(true) / sideways(false)).toBeCloseTo(0.3, 1);
+  });
+
+  it("buffers a jump pressed about 100 ms before landing but not 250 ms before, and allows one 60 ms after walking off", () => {
+    const drop = (pressAt: number) => {
+      const w = flat();
+      const c = new CharacterController(w, { position: v(0, 2.2, 0) });
+      while (c.feet.y > pressAt) w.fixedStep();
+      expect(c.grounded).toBe(false);
+      c.input = { x: 0, z: 0, run: false, jump: true };
+      w.fixedStep();
+      c.input = { x: 0, z: 0, run: false, jump: false };
+      run(w, 0.6);
+      return c.jumps;
+    };
+    expect(drop(0.85)).toBe(1);
+    expect(drop(1.9)).toBe(0);
+    const ledge = new World({ gravity: [uniform(v(0, -9.81, 0))] });
+    ledge.add({ shape: box(4, 1, 4), kind: "static", position: v(0, -0.5, 0) });
+    const d = new CharacterController(ledge, { position: v(0, 0, 1.5) });
+    run(ledge, 0.5);
+    d.input = { x: 0, z: -1, run: false, jump: false };
+    let off = 0;
+    while (d.grounded && off < 3) {
+      ledge.fixedStep();
+      off += ledge.fixed;
+    }
+    run(ledge, 0.06);
+    d.input = { x: 0, z: -1, run: false, jump: true };
+    run(ledge, 0.05);
+    expect(d.jumps).toBe(1);
+    const e = new CharacterController(ledge, { position: v(10, 0, 0) });
+    expect(e.jumps).toBe(0);
+  });
+
+  it("places the camera at eye height with a small bob and a sprint FOV kick, both off under reduced motion", () => {
+    const sample = (reduced: boolean) => {
+      const w = flat();
+      const c = new CharacterController(w, { position: v(0, 0, 0) });
+      const cam = new PerspectiveCamera(70);
+      run(w, 1);
+      c.input = { x: 0, z: 1, run: true, jump: false };
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 0; i < 90; i++) {
+        w.fixedStep();
+        c.place(cam, 0, 1, w.fixed, { fov: 70, reduced });
+        if (i > 30) {
+          lo = Math.min(lo, cam.position.y);
+          hi = Math.max(hi, cam.position.y);
+        }
+      }
+      return { bob: hi - lo, fov: cam.fov, eye: (hi + lo) / 2 };
+    };
+    const lively = sample(false);
+    expect(lively.bob).toBeGreaterThan(0.03);
+    expect(lively.bob).toBeLessThan(0.08);
+    expect(lively.fov).toBeGreaterThan(75);
+    expect(lively.eye).toBeCloseTo(CHARACTER.eye, 1);
+    const calm = sample(true);
+    expect(calm.bob).toBeLessThan(0.01);
+    expect(calm.fov).toBe(70);
+  });
+
+  it("crouches lower and slower, cannot stand up under a low ceiling, and flies freely in zero g", () => {
+    const w = flat();
+    w.add({ shape: box(4, 0.2, 4), kind: "static", position: v(0, 1.5, -6) });
+    const c = new CharacterController(w, { position: v(0, 0, 0) });
+    const cam = new PerspectiveCamera(70);
+    run(w, 1);
+    c.input = { x: 0, z: 0, run: false, jump: false, crouch: true };
+    run(w, 0.6, () => c.place(cam, 0, 1, w.fixed, { fov: 70, reduced: true }));
+    expect(c.crouched).toBe(true);
+    expect(cam.position.y).toBeLessThan(1.1);
+    c.input = { x: 0, z: 1, run: false, jump: false, crouch: true };
+    run(w, 2.6);
+    expect(Math.hypot(c.body.velocity.x, c.body.velocity.z)).toBeCloseTo(CHARACTER.speed * CHARACTER.crouchSpeed, 1);
+    expect(c.body.position.z).toBeLessThan(-5);
+    c.input = { x: 0, z: 0, run: false, jump: false, crouch: false };
+    run(w, 0.3);
+    expect(c.crouched).toBe(true);
+    const space = new World();
+    const f = new CharacterController(space, { position: v(0, 0, 0) });
+    f.fly(true);
+    f.pitch = Math.PI / 2;
+    f.input = { x: 0, z: 1, run: false, jump: false };
+    run(space, 1);
+    expect(f.body.position.y).toBeGreaterThan(3);
+    f.input = { x: 0, z: 0, run: false, jump: false };
+    run(space, 0.6);
+    expect(f.body.velocity.length()).toBeLessThan(0.05);
   });
 
   it("jumps once per press and lands again", () => {

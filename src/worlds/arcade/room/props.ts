@@ -224,6 +224,9 @@ export function buildDoor(kit: Kit) {
   };
 }
 
+export const RESET_OUT = 0.1;
+export const RESET_TRAVEL = 0.035;
+
 export function buildBoard(kit: Kit) {
   const group = new THREE.Group();
   const darkMat = new THREE.MeshLambertMaterial({ color: "#1e2650", flatShading: true });
@@ -251,9 +254,19 @@ export function buildBoard(kit: Kit) {
   );
   pool.rotation.x = -Math.PI / 2;
   pool.position.set(0, 0.012, 0.7);
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.06), darkMat);
+  housing.position.set(0.7, 0.78, 0.05);
+  const reset = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.035, 0.05, 12),
+    new THREE.MeshLambertMaterial({ color: palette.berry, emissive: "#4a0a18", flatShading: true }),
+  );
+  reset.rotation.x = Math.PI / 2;
+  reset.position.set(0.7, 0.78, RESET_OUT);
+  group.add(housing, reset);
   return {
     group,
     pool,
+    reset,
     setScores(scores: Score[]) {
       paintBoard(texture.image.getContext("2d"), scores);
       texture.needsUpdate = true;

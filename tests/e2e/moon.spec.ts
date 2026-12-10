@@ -7,7 +7,7 @@ const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`
 const num = async (page: Page, key: string) => Number(await stat(page, key));
 const position = async (page: Page) => (await stat(page, "pos"))!.split(" ").map(Number);
 
-type Spot = "rock" | "jug" | "pad" | "landing";
+type Spot = "rock" | "jug" | "pad" | "dust" | "landing";
 
 async function openMoon(page: Page, path = "/moon") {
   await page.goto(path);
@@ -38,20 +38,19 @@ async function standAt(page: Page, spot: Spot) {
     } else if (spot === "pad") {
       const pad = v.normalize(t.PAD);
       face(v.surfacePoint(pad, v.headingTowards(pad, t.SPAWN), 0.3 / R), t.SPAWN, 0);
+    } else if (spot === "dust") {
+      const dust = v.normalize(t.DUST);
+      face(v.surfacePoint(dust, v.headingTowards(dust, t.SPAWN), 1.5 / R), dust, -0.9);
     } else face(t.SPAWN, v.surfacePoint(t.SPAWN, t.SPAWN_HEADING, 0.1), 0);
   }, spot);
   await openMoon(page);
   await expect(world(page)).toHaveAttribute("data-mode", "play");
 }
 
-async function dragLook(page: Page, dx: number, dy: number) {
-  const box = (await page.getByTestId("moon-canvas").boundingBox())!;
-  const x = box.width / 2;
-  const y = box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let i = 1; i <= 12; i++) await page.mouse.move(x + 8 + (dx * i) / 12, y + 8 + (dy * i) / 12);
-  await page.mouse.up();
+const freeMouse = (page: Page) => page.evaluate(() => document.exitPointerLock());
+
+async function turnView(page: Page, dx: number, dy: number) {
+  await page.evaluate(([dx, dy]) => window.__look!.move(dx, dy), [dx, dy]);
 }
 
 function distinctColors(page: Page) {
@@ -119,14 +118,13 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
   });
 
-  test("moving the mouse looks with no click, and clicking empty sky does nothing", async ({ page }) => {
+  test("a movement key captures the mouse, look turns through the crosshair, and clicking empty sky does nothing", async ({ page }) => {
     await play(page);
-    await page.mouse.move(720, 420);
+    await expect(world(page)).toHaveAttribute("data-aim", "center");
+    await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "1");
     const before = await stat(page, "look");
-    await page.mouse.move(840, 400, { steps: 8 });
+    await turnView(page, 200, 0);
     await expect.poll(() => stat(page, "look")).not.toBe(before);
-    await expect(world(page)).toHaveAttribute("data-aim", "cursor");
-    await page.waitForTimeout(500);
     const settled = await stat(page, "look");
     await page.mouse.down();
     await page.mouse.up();
@@ -136,25 +134,22 @@ test.describe("the moon", () => {
     expect(await num(page, "kicks")).toBe(0);
   });
 
-  test("the cursor near the edge keeps turning, and leaving the window stops it", async ({ page }) => {
+  test("Esc frees the mouse, the cursor aims again, and the view holds still", async ({ page }) => {
     await play(page);
+    await freeMouse(page);
+    await page.mouse.move(700, 450);
     await page.mouse.move(720, 450);
-    await page.mouse.move(1420, 450, { steps: 10 });
+    await expect(world(page)).toHaveAttribute("data-aim", "cursor");
+    await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "0");
     const a = await stat(page, "look");
-    await page.waitForTimeout(500);
-    const b = await stat(page, "look");
-    expect(b).not.toBe(a);
-    await page.evaluate(() => document.dispatchEvent(new MouseEvent("mouseout", { relatedTarget: null, bubbles: true })));
-    await expect(world(page)).toHaveAttribute("data-aim", "center");
-    await page.waitForTimeout(500);
-    const c = await stat(page, "look");
-    await page.waitForTimeout(500);
-    expect(await stat(page, "look")).toBe(c);
+    await page.waitForTimeout(600);
+    expect(await stat(page, "look")).toBe(a);
   });
 
   test("after clicking Sound, Space still jumps and M toggles the sound", async ({ page }) => {
     await play(page);
     const mute = page.getByTestId("moon-mute");
+    await freeMouse(page);
     await mute.click();
     await expect(mute).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Space");
@@ -172,7 +167,7 @@ test.describe("the moon", () => {
     await page.keyboard.press("KeyE");
     await page.waitForTimeout(400);
     await expect(world(page)).toHaveAttribute("data-flag", "held");
-    await dragLook(page, 0, 130);
+    await turnView(page, 0, 130);
     await expect(world(page)).toHaveAttribute("data-target", "plant:0");
     await expect(page.getByTestId("moon-prompt")).toHaveText(/Plant the flag here/);
     await page.keyboard.press("KeyE");
@@ -195,14 +190,23 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-found", "kick");
   });
 
+  test("the far side dust mound goes into the pocket, not the moon log", async ({ page }) => {
+    await standAt(page, "dust");
+    await expect(world(page)).toHaveAttribute("data-target", "dust:0");
+    await expect(page.getByTestId("moon-prompt")).toHaveText(/Scoop some dust/);
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /moon-dust/);
+    await expect(world(page)).toHaveAttribute("data-found", "");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByText("Your pocket already has some.")).toBeVisible();
+  });
+
   test("jugs answer only when you face them, and stay lit", async ({ page }) => {
     await standAt(page, "jug");
     await expect(world(page)).toHaveAttribute("data-target", "tower:0");
     await page.keyboard.press("KeyE");
     await expect(page.locator("[data-testid=moon-goal]", { hasText: "1 of 7" })).toBeVisible();
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(1300);
-    await page.keyboard.up("ArrowRight");
+    await turnView(page, 700, 0);
     await expect(world(page)).not.toHaveAttribute("data-target", /^tower:/);
     await expect(page.getByTestId("moon-prompt").filter({ hasText: /Tap the jug/ })).toHaveCount(0);
   });
@@ -244,6 +248,7 @@ test.describe("the moon", () => {
     await page.keyboard.up("KeyW");
     await page.waitForTimeout(800);
     const before = await position(page);
+    await freeMouse(page);
     await page.getByTestId("moon-home").click();
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
@@ -299,6 +304,9 @@ test.describe("the moon", () => {
       await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
       await expect(page.getByTestId("moon-stick-idle")).toBeVisible();
+      const compass = (await page.getByTestId("moon-compass").boundingBox())!;
+      const pouch = (await page.getByTestId("pocket-pouch").boundingBox())!;
+      expect(compass.x + compass.width + 14).toBeLessThan(pouch.x);
       await page.getByTestId("moon-jump").tap();
       await expect.poll(() => num(page, "jumps")).toBe(1);
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
@@ -355,6 +363,7 @@ test.describe("the moon", () => {
   test("Home returns to the site and leaves nothing running", async ({ page }) => {
     await play(page);
     const root = await world(page).elementHandle();
+    await freeMouse(page);
     await page.getByTestId("moon-home").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(nameEl(page)).toHaveText(DEFAULT_NAME);

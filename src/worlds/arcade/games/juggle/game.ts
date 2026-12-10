@@ -9,7 +9,16 @@ import { missText, plural, timingBar } from "./verdict";
 const LEFT = new Set(["ArrowLeft", "KeyA", "KeyF", "KeyZ"]);
 const RIGHT = new Set(["ArrowRight", "KeyD", "KeyJ", "KeyM"]);
 const RESTART_DELAY = 600;
-const KBD = "inline-block min-w-[1.6em] rounded-md border-2 border-ink/25 bg-white px-1 font-display font-bold text-ink";
+const MUTED = "arcade:juggle:muted";
+const ICONS = {
+  pause: '<path d="M7 5v10M13 5v10" />',
+  play: '<path d="M7 4.5v11l9-5.5-9-5.5Z" fill="currentColor" />',
+  sound: '<path d="M3.5 8v4h3l4 3.5v-11L6.5 8h-3ZM13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" />',
+  muted: '<path d="M3.5 8v4h3l4 3.5v-11L6.5 8h-3ZM13.5 8l4 4M17.5 8l-4 4" />',
+};
+const TOOL = "press grid h-9 w-9 place-items-center rounded-full bg-white/10 text-starlight hover:bg-white/20";
+const icon = (name: keyof typeof ICONS) =>
+  `<svg viewBox="0 0 20 20" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
 const CARD =
   "paper absolute left-1/2 w-[min(88%,25rem)] -translate-x-1/2 rounded-3xl px-6 py-5 text-center text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring";
@@ -21,11 +30,6 @@ function card(html: string, extra: string) {
   return el;
 }
 
-function show(el: HTMLElement, on: boolean) {
-  el.style.opacity = on ? "1" : "0";
-  el.style.transform = `translateX(-50%) scale(${on ? 1 : 0.85})`;
-  el.style.visibility = on ? "visible" : "hidden";
-}
 
 const mount: ArcadeMount = (root, host) => {
   const el = document.createElement("div");
@@ -36,13 +40,6 @@ const mount: ArcadeMount = (root, host) => {
   canvas.className = "absolute inset-0 h-full w-full";
   el.append(canvas);
 
-  const keys = host.touch
-    ? "Tap the <b>right</b> side to throw. Tap a side just as a ball drops into its ring."
-    : `Press <kbd class="${KBD}">→</kbd> to throw. Press <kbd class="${KBD}">←</kbd> or <kbd class="${KBD}">→</kbd> just as a ball drops into that hand's ring.`;
-  const ready = card(
-    `<p class="text-2xl font-bold">Keep them all up</p><p class="mt-2 font-sans text-[15px] leading-snug text-muted">${keys} Grab too early and it slips through. More balls join as you go.</p>`,
-    "pointer-events-none top-[16%]",
-  );
   const over = card(
     `<p class="text-lg font-bold text-berry" data-role="title">Dropped!</p>
      <p class="text-6xl font-bold leading-none mt-1" data-role="score">0</p>
@@ -58,19 +55,33 @@ const mount: ArcadeMount = (root, host) => {
      </div>
      <p class="mt-1 font-sans text-sm text-muted" data-role="stats"></p>
      <p class="mt-1 font-sans text-sm font-bold text-turquoise" data-role="best"></p>
-     <button data-testid="juggle-restart" class="press mt-4 rounded-full bg-gold px-6 py-2 text-lg font-bold text-ink hover:scale-105 active:scale-95">Play again</button>
-     <p class="mt-2 font-sans text-xs text-muted">${host.touch ? "or tap anywhere" : "or press space"}</p>`,
+     <button data-testid="juggle-restart" class="press mt-4 rounded-full bg-gold px-6 py-2 text-lg font-bold text-ink hover:scale-105 active:scale-95">Play again</button>`,
     "top-[7%]",
   );
   const paused = card(
-    `<p class="text-2xl font-bold">Paused</p><p class="mt-1 font-sans text-sm text-muted">${host.touch ? "Tap" : "Press any key"} to keep juggling.</p>`,
-    "pointer-events-none top-[16%]",
+    `<p class="text-2xl font-bold">Paused</p>
+     <div class="mt-4 flex justify-center gap-3">
+       <button data-testid="juggle-resume" class="press rounded-full bg-gold px-5 py-1.5 font-bold text-ink hover:scale-105 active:scale-95">Resume</button>
+       <button data-testid="juggle-restart-run" class="press rounded-full bg-ink/10 px-5 py-1.5 font-bold text-ink hover:scale-105 active:scale-95">Restart${host.touch ? "" : " (R)"}</button>
+     </div>`,
+    "top-[16%]",
   );
-  el.append(ready, over, paused);
+  const tools = document.createElement("div");
+  tools.className = "absolute left-3 top-3 flex gap-2";
+  tools.style.transformOrigin = "0 0";
+  tools.innerHTML = `<button data-testid="juggle-pause" aria-label="Pause" class="${TOOL}"></button><button data-testid="juggle-mute" class="${TOOL}"></button>`;
+  const [pauseButton, muteButton] = tools.querySelectorAll("button");
+  el.append(tools, over, paused);
   root.append(el);
   const field = (name: string) => over.querySelector<HTMLElement>(`[data-role=${name}]`)!;
 
-  const sound = createSound();
+  let muted = localStorage.getItem(MUTED) === "1";
+  const sound = createSound(muted);
+  const paintMute = () => {
+    muteButton.innerHTML = icon(muted ? "muted" : "sound");
+    muteButton.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+    muteButton.setAttribute("aria-pressed", String(muted));
+  };
   const view = createView(canvas, { calm: host.reducedMotion, touch: host.touch });
   let fx = new Effects(host.reducedMotion);
   let game = new Juggle();
@@ -79,11 +90,23 @@ const mount: ArcadeMount = (root, host) => {
   let bestBefore = host.best();
   let raf = 0;
   let last = 0;
-  let shownPhase = "";
+  let ui = 1;
+  const shown = new Map<HTMLElement, boolean>();
+
+  const show = (card: HTMLElement, on: boolean) => {
+    shown.set(card, on);
+    card.style.opacity = on ? "1" : "0";
+    card.style.transformOrigin = "50% 0";
+    card.style.transform = `translateX(-50%) scale(${(on ? 1 : 0.85) * ui})`;
+    card.style.visibility = on ? "visible" : "hidden";
+  };
 
   const resize = () => {
+    ui = Math.min(2, Math.max(1, Math.min(root.clientWidth / 1280, root.clientHeight / 800)));
+    tools.style.transform = `scale(${ui})`;
+    for (const [card, on] of shown) show(card, on);
     view.resize(root.clientWidth, root.clientHeight, Math.min(window.devicePixelRatio, 2));
-    if (!raf) view.draw(game, fx, 0, 0, 1);
+    if (!raf) view.draw(game, fx, 0, 0);
   };
   const ro = new ResizeObserver(resize);
   ro.observe(root);
@@ -100,6 +123,7 @@ const mount: ArcadeMount = (root, host) => {
       miss: game.miss ? missText(game.miss) : "",
     };
     for (const [key, value] of Object.entries(data)) if (el.dataset[key] !== value) el.dataset[key] = value;
+    pauseButton.style.visibility = game.phase === "playing" ? "visible" : "hidden";
   };
 
   const handle = (events: JuggleEvent[]) => {
@@ -120,13 +144,13 @@ const mount: ArcadeMount = (root, host) => {
         Object.assign(field("window").style, { left: `${bar.windowFrom * 100}%`, width: `${(bar.windowTo - bar.windowFrom) * 100}%` });
         field("press").style.left = `${(bar.press ?? 0) * 100}%`;
         field("press").style.visibility = bar.press === null ? "hidden" : "visible";
-        field("stats").textContent = `${plural(game.catches, "catch", "catches")} · ${plural(game.count, "ball", "balls")} · best combo ${game.bestCombo}`;
+        const strays = game.strays ? ` · ${plural(game.strays, "stray press", "stray presses")} −${game.strayCost}` : "";
+        field("stats").textContent = `${plural(game.catches, "catch", "catches")} · ${plural(game.count, "ball", "balls")} · ${game.perfects} perfect · best run ${game.bestCombo}${strays}`;
         field("best").textContent = e.score > bestBefore ? "New best!" : `Best ${host.best()}`;
         overAt = performance.now();
         show(over, true);
       }
     }
-    if (game.phase !== shownPhase) show(ready, (shownPhase = game.phase) === "ready");
   };
 
   const frame = (now: number) => {
@@ -138,7 +162,7 @@ const mount: ArcadeMount = (root, host) => {
     handle(game.drain());
     fx.step(dt);
     const preview = game.phase === "playing" ? Math.max(0, 1 - game.catches / 28) * 0.55 : 0;
-    view.draw(game, fx, dt, preview, Math.max(0, 1 - game.catches / 14));
+    view.draw(game, fx, dt, preview);
     sync();
   };
 
@@ -146,20 +170,37 @@ const mount: ArcadeMount = (root, host) => {
     game = new Juggle();
     fx = new Effects(host.reducedMotion);
     bestBefore = host.best();
+    isPaused = false;
+    show(paused, false);
     show(over, false);
+    pauseButton.innerHTML = icon("pause");
+    sound.resume();
     handle([]);
+    sync();
+  };
+
+  const pause = () => {
+    if (game.phase !== "playing" || isPaused) return;
+    isPaused = true;
+    show(paused, true);
+    pauseButton.innerHTML = icon("play");
+    pauseButton.setAttribute("aria-label", "Resume");
+    sound.pause();
+    sync();
+  };
+
+  const resume = () => {
+    isPaused = false;
+    show(paused, false);
+    pauseButton.innerHTML = icon("pause");
+    pauseButton.setAttribute("aria-label", "Pause");
+    sound.resume();
     sync();
   };
 
   const act = (hand: Hand | null) => {
     sound.unlock();
-    if (isPaused) {
-      isPaused = false;
-      show(paused, false);
-      sound.resume();
-      sync();
-      return;
-    }
+    if (isPaused) return resume();
     if (game.phase === "over") {
       if (performance.now() - overAt > RESTART_DELAY) restart();
       return;
@@ -171,8 +212,24 @@ const mount: ArcadeMount = (root, host) => {
     sync();
   };
 
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.code !== "Escape" || game.phase !== "playing" || isPaused) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pause();
+  };
+
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.code === "Escape") return;
+    if (e.code === "KeyP") {
+      e.preventDefault();
+      return isPaused ? resume() : pause();
+    }
+    if (e.code === "KeyR" && game.phase !== "ready") {
+      e.preventDefault();
+      sound.unlock();
+      return restart();
+    }
     const hand = LEFT.has(e.code) ? 0 : RIGHT.has(e.code) ? 1 : null;
     const start = e.code === "Space" || e.code === "Enter";
     if (hand === null && !start && !isPaused) return;
@@ -192,12 +249,8 @@ const mount: ArcadeMount = (root, host) => {
     if (document.hidden) {
       cancelAnimationFrame(raf);
       raf = 0;
+      pause();
       sound.pause();
-      if (game.phase === "playing") {
-        isPaused = true;
-        show(paused, true);
-        sync();
-      }
       return;
     }
     if (!isPaused) sound.resume();
@@ -205,22 +258,48 @@ const mount: ArcadeMount = (root, host) => {
     raf = requestAnimationFrame(frame);
   };
 
-  const restartButton = over.querySelector("button")!;
-  const onRestart = (e: Event) => {
-    e.stopPropagation();
+  const onRestart = () => {
     sound.unlock();
     restart();
   };
+  const onToggleMute = () => {
+    muted = !muted;
+    localStorage.setItem(MUTED, muted ? "1" : "0");
+    sound.mute(muted);
+    paintMute();
+  };
+  const onTogglePause = () => (isPaused ? resume() : pause());
+  const buttons: [HTMLButtonElement, () => void][] = [
+    [over.querySelector("button")!, onRestart],
+    [paused.querySelector("[data-testid=juggle-resume]")!, resume],
+    [paused.querySelector("[data-testid=juggle-restart-run]")!, onRestart],
+    [pauseButton, onTogglePause],
+    [muteButton, onToggleMute],
+  ];
+  const click = new Map(
+    buttons.map(([button, run]) => [
+      button,
+      (e: Event) => {
+        e.stopPropagation();
+        run();
+      },
+    ]),
+  );
   const stop = (e: Event) => e.stopPropagation();
   const noMenu = (e: Event) => e.preventDefault();
 
-  restartButton.addEventListener("click", onRestart);
-  restartButton.addEventListener("pointerdown", stop);
+  for (const [button, run] of click) {
+    button.addEventListener("click", run);
+    button.addEventListener("pointerdown", stop);
+  }
   el.addEventListener("pointerdown", onPointer);
   el.addEventListener("contextmenu", noMenu);
+  window.addEventListener("keydown", onEscape, true);
   window.addEventListener("keydown", onKey);
   document.addEventListener("visibilitychange", onVisibility);
 
+  pauseButton.innerHTML = icon("pause");
+  paintMute();
   show(over, false);
   show(paused, false);
   resize();
@@ -232,10 +311,13 @@ const mount: ArcadeMount = (root, host) => {
     cancelAnimationFrame(raf);
     raf = 0;
     ro.disconnect();
-    restartButton.removeEventListener("click", onRestart);
-    restartButton.removeEventListener("pointerdown", stop);
+    for (const [button, run] of click) {
+      button.removeEventListener("click", run);
+      button.removeEventListener("pointerdown", stop);
+    }
     el.removeEventListener("pointerdown", onPointer);
     el.removeEventListener("contextmenu", noMenu);
+    window.removeEventListener("keydown", onEscape, true);
     window.removeEventListener("keydown", onKey);
     document.removeEventListener("visibilitychange", onVisibility);
     sound.dispose();

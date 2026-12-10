@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { pocket } from "../../pocket";
 import { aimAt, groundHit, type Aimable } from "./aim";
 import { collideBodies, kick, stepBody } from "./body";
 import { closeHatch, createHatch, interactHatch, isPassable, stepHatch } from "./hatch";
@@ -74,7 +75,7 @@ const FIXED = 1 / 60;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
 type Goal = (typeof GOALS)[number];
 
-type Kind = "rock" | "boulder" | "hatch" | "enter" | "beam" | "pad" | "tower" | "sign" | "henge" | "flag" | "moonlet" | "card" | "plant";
+type Kind = "rock" | "boulder" | "hatch" | "enter" | "beam" | "pad" | "tower" | "sign" | "henge" | "flag" | "moonlet" | "card" | "plant" | "dust";
 
 interface Target {
   kind: Kind;
@@ -179,6 +180,8 @@ export function startMoon(o: MoonOptions) {
   let footSide = 1;
   let dip = 0;
   let dipVel = 0;
+  let moundSquash = 0;
+  let moundVel = 0;
   let bob = 0;
   let roll = 0;
   let shake = 0;
@@ -199,7 +202,7 @@ export function startMoon(o: MoonOptions) {
   let alive = true;
   let saveTimer = 0;
 
-  const input = createInput(root, reducedMotion, {
+  const input = createInput(root, canvas, {
     gesture: () => sound.unlock(),
     stick: (view) => hud.stick(view),
   });
@@ -323,6 +326,7 @@ export function startMoon(o: MoonOptions) {
     const far = (p: V3) => meters(angleBetween(normalize(p), up) * RADIUS);
 
     rocks.forEach((r, i) => offer("rock", i, point(r.body.pos, r.body.radius + 0.25, 9), 3.4, "Kick the rock", "A rock", "Walk up and kick it"));
+    offer("dust", 0, point(world.moundBase, 0.7, 12), 3.0, "Scoop some dust", "A pale mound", "Walk up to it");
     boulders.forEach((b, i) => offer("boulder", i, point(b.center, b.radius, 9), 0, null, "A boulder", "Jump on top of it"));
 
     const hatchName = seen.has("hatch") ? "The hatch" : "Something half buried";
@@ -349,7 +353,7 @@ export function startMoon(o: MoonOptions) {
       const hit = groundHit(eye, look, 5.5, surfaceRadius);
       const flat = hit ? angleBetween(normalize(hit), up) * RADIUS : 0;
       const d = hit ? distance(hit, eye) : Infinity;
-      const clear = hit && distance(hit, hatchBase) > 2.6 && angleBetween(normalize(hit), padUp) * RADIUS > 2.2;
+      const clear = hit && distance(hit, hatchBase) > 2.6 && angleBetween(normalize(hit), padUp) * RADIUS > 2.2 && distance(hit, world.moundBase) > 1.5;
       if (hit && clear && flat > 1.1 && (!chosen.t || chosen.t.distance > d))
         chosen.t = { kind: "plant", index: 0, action: true, text: "Plant the flag here", detail: null, distance: d, at: hit };
     }
@@ -442,6 +446,11 @@ export function startMoon(o: MoonOptions) {
         return;
       case "plant":
         if (t.at) plantFlag(t.at);
+        return;
+      case "dust":
+        sound.plant();
+        moundVel = reducedMotion ? 0 : -4;
+        if (!pocket.give("moon-dust")) hud.toast("Your pocket already has some.", "dust");
         return;
       case "pad":
         if (armed === null) {
@@ -658,6 +667,8 @@ export function startMoon(o: MoonOptions) {
     });
     dipVel += (-dip * 70 - dipVel * 9) * h;
     dip += dipVel * h;
+    moundVel += (-moundSquash * 60 - moundVel * 11) * h;
+    moundSquash += moundVel * h;
   };
 
   const viewQuaternion = () => {
@@ -738,6 +749,8 @@ export function startMoon(o: MoonOptions) {
       r.mesh.position.copy(v(r.body.pos));
       r.mesh.quaternion.set(...r.body.rot);
     });
+    world.mound.scale.y = Math.max(0.8, 1 + moundSquash);
+    world.sparkles.forEach((s, i) => s.scale.setScalar(reducedMotion ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * 0.8 + i * 2.1)) ** 3));
     hatchView.wheel.rotation.y = -hatch.wheel;
     hatchView.pivot.rotation.z = -hatch.lid;
     const blink = reducedMotion ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * 3.2)) ** 6;
@@ -888,7 +901,8 @@ export function startMoon(o: MoonOptions) {
     last = now;
     time += dt;
     frameCount++;
-    const raw = input.read(dt);
+    const raw = input.read();
+    input.suspend(o.blocked());
     const inp = o.blocked() ? { ...raw, ...idleInput(), interact: false, active: false } : raw;
     for (let i = later.length - 1; i >= 0; i--) {
       if (later[i].at > time) continue;
@@ -917,6 +931,7 @@ export function startMoon(o: MoonOptions) {
       shown = key;
       hud.prompt(p);
     }
+    input.reticle(mode === "play" && !o.blocked() && !input.cursor(), !!target?.action);
 
     const steps = Math.max(1, Math.ceil(dt / FIXED - 1e-6));
     for (let i = 0; i < steps; i++) simulate(dt / steps, inp, i === 0);
