@@ -379,6 +379,9 @@ test.describe("the moon", () => {
       });
       await nearSling(page);
       await expect(world(page)).toHaveAttribute("data-sky", "sprig", { timeout: 2_000 });
+      await expect(world(page)).toHaveAttribute("data-sky-grove", "false");
+      const box = (await page.getByTestId("moon-canvas").boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await expect(world(page)).toHaveAttribute("data-sky-grove", "true", { timeout: 6_000 });
       await expect(page.getByTestId("pocket")).not.toHaveAttribute("data-items", /sky-sapling/);
     });

@@ -92,7 +92,7 @@ describe("pocket uses", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it("fires a held item at a place after its delay and only once", () => {
+  it("does nothing until the held item is used, then fires once after its delay", () => {
     const p = createPocket(memory());
     p.register({ uses: [{ item: "token", place: "station:vending", makes: "ice", delay: 300 }] });
     const handler = vi.fn();
@@ -101,24 +101,28 @@ describe("pocket uses", () => {
     p.hold("token");
     p.enter("station");
     p.at("station:vending", true);
+    vi.runAllTimers();
+    expect(handler).not.toHaveBeenCalled();
+    expect(p.use(true)).toBe(true);
+    expect(p.use(true)).toBe(false);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(p.has("ice")).toBe(false);
     vi.advanceTimersByTime(300);
     expect(p.has("ice")).toBe(true);
     expect(p.has("token")).toBe(false);
     expect(p.held()).toBeNull();
-    p.at("station:vending", false);
-    p.at("station:vending", true);
-    expect(handler).toHaveBeenCalledTimes(1);
+    expect(p.use(true)).toBe(false);
   });
 
-  it("fires world uses on entering the world and clears places on leaving it", () => {
+  it("uses world rules only on a bare use, and forgets places on leaving a world", () => {
     const p = createPocket(memory());
     p.register({ uses: [{ item: "comet", world: "projects", makes: "comet-tail", delay: 0 }] });
     p.give("comet");
     p.hold("comet");
     p.at("moon:crater", true);
     p.enter("projects");
+    expect(p.use(true)).toBe(false);
+    expect(p.use()).toBe(true);
     vi.runAllTimers();
     expect(p.items()).toEqual(["comet-tail"]);
   });
@@ -136,18 +140,19 @@ describe("pocket uses", () => {
     p.give("s");
     p.hold("s");
     p.enter("projects");
+    p.use();
     vi.runAllTimers();
     p.at("gap", true);
-    vi.runAllTimers();
-    expect(p.found("big")).toBe(false);
+    expect(p.use(true)).toBe(false);
     p.give("chart");
+    p.use(true);
     vi.runAllTimers();
     expect(p.found("big")).toBe(true);
     expect(p.has("s")).toBe(false);
     expect(hints).toEqual(["not here"]);
   });
 
-  it("does not repeat a hint while nothing changes", () => {
+  it("gives a hint once per use and keeps the item", () => {
     const p = createPocket(memory());
     p.register({ uses: [{ item: "ice", world: "moon", hint: "nervous", delay: 0 }] });
     const hints = vi.fn();
@@ -155,8 +160,10 @@ describe("pocket uses", () => {
     p.give("ice");
     p.hold("ice");
     p.enter("moon");
-    vi.runAllTimers();
     p.give("other");
+    vi.runAllTimers();
+    expect(hints).not.toHaveBeenCalled();
+    p.use();
     vi.runAllTimers();
     expect(hints).toHaveBeenCalledTimes(1);
     expect(p.has("ice")).toBe(true);
@@ -168,6 +175,7 @@ describe("pocket uses", () => {
     p.give("watch");
     p.hold("watch");
     p.at("door", true);
+    p.use(true);
     p.hold(null);
     vi.advanceTimersByTime(500);
     expect(p.has("running")).toBe(false);

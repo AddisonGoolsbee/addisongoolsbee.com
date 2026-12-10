@@ -22,7 +22,6 @@ export function createPocket(storage: PocketStorage) {
   const useHandlers = new Map<string, Set<Listener<UseContext>>>();
   const here = new Set<string>();
   let world = "home";
-  let lastRule: Use | undefined;
   let pending: ReturnType<typeof setTimeout> | undefined;
 
   function emit<K extends EventName>(type: K, detail?: Detail<K>) {
@@ -72,19 +71,13 @@ export function createPocket(storage: PocketStorage) {
 
   function give(id: string) {
     const added = add(id);
-    if (added) {
-      commit();
-      evaluate();
-    }
+    if (added) commit();
     return added;
   }
 
   function take(id: string) {
     const removed = remove(id);
-    if (removed) {
-      commit();
-      evaluate();
-    }
+    if (removed) commit();
     return removed;
   }
 
@@ -98,7 +91,6 @@ export function createPocket(storage: PocketStorage) {
     state.held = next;
     emit("hold", { id: next });
     commit();
-    evaluate();
   }
 
   function combine(a: string, b: string): Outcome {
@@ -113,7 +105,6 @@ export function createPocket(storage: PocketStorage) {
     }
     emit("combine", { a, b, outcome });
     if (outcome.kind === "hint") emit("hint", { text: outcome.text });
-    evaluate();
     return outcome;
   }
 
@@ -126,20 +117,18 @@ export function createPocket(storage: PocketStorage) {
       if (rule.hint !== undefined) emit("hint", { text: rule.hint });
       commit();
     }
-    evaluate();
   }
 
-  function evaluate() {
-    if (pending) return;
-    const rule = matchUse(uses, { held: state.held, world, places: here, has });
-    if (rule === lastRule) return;
-    lastRule = rule;
-    if (!rule) return;
+  function use(onTarget = false) {
+    if (pending) return false;
+    const rule = matchUse(onTarget ? uses.filter((u) => u.place) : uses, { held: state.held, world, places: here, has });
+    if (!rule) return false;
     const ctx: UseContext = { item: rule.item, world, place: rule.place, rule };
     useHandlers.get(rule.item)?.forEach((fn) => fn(ctx));
     useHandlers.get("*")?.forEach((fn) => fn(ctx));
     emit("use", ctx);
     pending = setTimeout(() => apply(rule), rule.delay ?? 700);
+    return true;
   }
 
   function at(place: string, present: boolean) {
@@ -149,7 +138,6 @@ export function createPocket(storage: PocketStorage) {
     if (present) here.add(place);
     else here.delete(place);
     emit("place", { id: place, here: present });
-    evaluate();
   }
 
   function enter(next: string) {
@@ -157,7 +145,6 @@ export function createPocket(storage: PocketStorage) {
     world = next;
     here.clear();
     emit("world", { id: next });
-    evaluate();
   }
 
   function register(defs: Defs) {
@@ -166,7 +153,6 @@ export function createPocket(storage: PocketStorage) {
     defs.places?.forEach((d) => places.set(d.id, d));
     if (defs.recipes) recipes.push(...defs.recipes);
     if (defs.uses) uses.push(...defs.uses);
-    evaluate();
   }
 
   function onUse(item: string, fn: Listener<UseContext>) {
@@ -178,9 +164,7 @@ export function createPocket(storage: PocketStorage) {
 
   function reload(raw: string | null) {
     state = parse(raw);
-    lastRule = undefined;
     emit("change");
-    evaluate();
   }
 
   function reset() {
@@ -188,7 +172,6 @@ export function createPocket(storage: PocketStorage) {
     pending = undefined;
     state = empty();
     here.clear();
-    lastRule = undefined;
     commit();
   }
 
@@ -203,6 +186,7 @@ export function createPocket(storage: PocketStorage) {
     unlock,
     found,
     at,
+    use,
     enter,
     world: () => world,
     onUse,

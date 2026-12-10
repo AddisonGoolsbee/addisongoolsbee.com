@@ -40,3 +40,4 @@ export function say(text: string, ms = 4200) {
 }
 
 export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const [hands, setHands] = createSignal(0);

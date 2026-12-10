@@ -37,7 +37,6 @@ export default function PocketTest() {
     });
   });
 
-
   const toggle = (p: string) => {
     if (present.has(p)) present.delete(p);
     else present.add(p);
@@ -67,6 +66,12 @@ export default function PocketTest() {
             </button>
           )}
         </For>
+      </div>
+      <h2>Hand</h2>
+      <div class="pt-row">
+        <button type="button" data-testid="pt-use" onClick={() => pocket.use()}>
+          use
+        </button>
       </div>
       <h2>Finds</h2>
       <div class="pt-row">

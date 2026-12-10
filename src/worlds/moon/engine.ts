@@ -3,6 +3,7 @@ import { CharacterController, Grabber, type Body } from "../../engine/physics3d"
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
 import { pocket } from "../../pocket";
+import { carryPocket } from "../../pocket/hand";
 import { closeHatch, createHatch, isPassable, stepHatch, turnWheel } from "./hatch";
 import { createMoonlet } from "./moonlet";
 import { PLAYER, createMoonPhysics } from "./physics";
@@ -51,6 +52,7 @@ export function startMoon(o: MoonOptions) {
   renderer.setClearColor("#05070f");
   const view = buildWorld(reducedMotion);
   const { scene, camera, sky: stars, hatch: hatchView, pad, flag, towers, dust, prints } = view;
+  const hand = carryPocket(scene, camera);
 
   const hatchUp = normalize(HATCH);
   const hatchBase = scale(hatchUp, surfaceRadius(hatchUp));
@@ -678,6 +680,7 @@ export function startMoon(o: MoonOptions) {
     const pixel = renderer.getPixelRatio();
     stars.update(time, camera, pixel);
     dust.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    hand.update(dt);
     renderer.render(scene, camera);
     writeStatus();
     saveTimer += dt;
@@ -740,6 +743,7 @@ export function startMoon(o: MoonOptions) {
       offTargets.forEach((off) => off());
       sky.dispose();
       interact.dispose();
+      hand.dispose();
       grabber.release();
       character.dispose();
       binding.dispose();

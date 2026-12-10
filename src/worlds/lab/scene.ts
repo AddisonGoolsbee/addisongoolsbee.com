@@ -5,6 +5,7 @@ import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
 import { buildOrbit, fields } from "./orbit";
 import { pocket } from "../../pocket";
+import { carryPocket } from "../../pocket/hand";
 import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
 import { berryPlanet, crate, feather, flag, juggleBall, moonRock, mushroom, page, ringPlanet, steelBall, vaultDial, type Prop } from "./props";
 import { DROP, RAMP, buildRoom, rampAt } from "./room";
@@ -85,6 +86,7 @@ export function createLab(o: LabOptions) {
   const renderer = createRenderer(o.canvas);
   const scene = new Scene();
   const camera = new PerspectiveCamera(70, 1, 0.05, 400);
+  const hand = carryPocket(scene, camera);
   moonlight(scene, { sun: 1.4, sky: 1.25 });
   const world = new World({ gravity: fields() });
   const room = buildRoom(world);
@@ -351,6 +353,7 @@ export function createLab(o: LabOptions) {
     character.place(camera, look.pitch, world.alpha, dt, { fov: character.launched && !o.reduced ? 80 : 70, reduced: o.reduced });
     interact.update();
     for (const p of orbit.pads) p.ring.rotation.z += dt * (pad?.id === p.id ? 9 : 0.8);
+    hand.update(dt);
     renderer.render(scene, camera);
     frame++;
     o.root.dataset.frame = String(frame);
@@ -480,6 +483,7 @@ export function createLab(o: LabOptions) {
       jugs.forEach((j) => j.jug.dispose());
       jugs.clear();
       interact.dispose();
+      hand.dispose();
       character.dispose();
       world.clear();
       sound.dispose();

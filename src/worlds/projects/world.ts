@@ -302,6 +302,10 @@ export function createWorld(opts: WorldOptions): World {
       if (e.type === "pointerup" && press?.id === e.pointerId && !press.moved) {
         const pt = local(e);
         const hit = targetAt(pt.x, pt.y, false);
+        if (pocket.use(!!hit)) {
+          press = null;
+          return;
+        }
         if (hit) {
           target = null;
           events.select(hit.repo, hit.commit);
@@ -318,6 +322,10 @@ export function createWorld(opts: WorldOptions): World {
       if (!gesture.dragged && e.type === "pointerup") {
         const pt = local(e);
         const hit = targetAt(pt.x, pt.y, true);
+        if (pocket.use(!!hit)) {
+          gesture = null;
+          return;
+        }
         if (!hit) {
           target = null;
           events.select(null, null);

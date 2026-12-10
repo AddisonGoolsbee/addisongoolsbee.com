@@ -6,6 +6,7 @@ import { createJug } from "../../engine/props/jug";
 import { createRenderer, disposeShared, disposeTree, fit } from "../../engine/style";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
+import { carryPocket } from "../../pocket/hand";
 import type { Use } from "../../pocket/types";
 import { TUBE_PLACE } from "../../pocket/vaultArchive";
 import { buildAntechamber, flicker } from "./antechamber";
@@ -80,6 +81,7 @@ export function createVault(opts: VaultOptions) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(palette.space, 9, 34);
   const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
+  const hand = carryPocket(scene, camera);
 
   const glowTex = glowTexture();
   const audio = new VaultAudio();
@@ -369,6 +371,7 @@ export function createVault(opts: VaultOptions) {
       if (u.place === TUBE_PLACE) rule = u.rule;
     });
     pocket.at(TUBE_PLACE, true);
+    pocket.use(true);
     off();
     tube.send(rule?.makes ? "express" : "plain", () => {
       pocket.at(TUBE_PLACE, false);
@@ -799,6 +802,7 @@ export function createVault(opts: VaultOptions) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     update(dt);
+    hand.update(dt);
     renderer.render(scene, camera);
     if (!hud.ready) pushHud({ ready: true });
   };
@@ -908,6 +912,7 @@ export function createVault(opts: VaultOptions) {
       grabber.release();
       jugs.forEach(({ jug }) => jug.dispose());
       interact.dispose();
+      hand.dispose();
       character.dispose();
       world.clear();
       audio.destroy();
