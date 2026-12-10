@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { CharacterController, Grabber, type Body } from "../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
+import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, stepHatch, turnWheel } from "./hatch";
@@ -37,7 +38,6 @@ export interface MoonOptions {
 
 const PAD_ZONE = 1.3;
 const STRIDE = 0.85;
-const REACH = 4.5;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
 type Goal = (typeof GOALS)[number];
 
@@ -219,7 +219,6 @@ export function startMoon(o: MoonOptions) {
     surface: canvas,
     camera,
     look,
-    reach: REACH,
     intercept: (source) => {
       sound.unlock();
       if (mode !== "play") return true;
@@ -668,7 +667,6 @@ export function startMoon(o: MoonOptions) {
   const onKey = (e: KeyboardEvent) => {
     sound.unlock();
     if (e.code === "KeyQ" && !e.repeat && grabber.held) grabber.release();
-    if (e.code === "Tab" && look.locked) e.preventDefault();
   };
   window.addEventListener("keydown", onKey);
   root.addEventListener("pointerdown", sound.unlock);

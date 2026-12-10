@@ -243,7 +243,6 @@ export function createRoom(o: RoomOptions) {
           id: "reset",
           object: reset,
           label: "Reset",
-          reach: 1.6,
           enabled: walking,
           grip: {
             motion: { kind: "slide", axis },

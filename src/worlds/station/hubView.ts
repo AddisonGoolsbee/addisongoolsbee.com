@@ -3,6 +3,7 @@ import { conduit, CONDUIT_COLOR } from "./conduits";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, labelPlate, meshOf, Puffs } from "./parts";
 import { capacity, drawn, flip, LOADS, type Grid, type Load } from "./power";
+import type { Collider } from "./shell";
 import type { Cue } from "./sound";
 import type { Target } from "./targets";
 
@@ -310,6 +311,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
   ];
 
   return {
+    colliders: [{ center: new THREE.Vector3(0, 1.65, 0.19).applyAxisAngle(UP, PANEL_YAW).add(panel.position).toArray(), half: [1.36, 0.85, 0.23], yaw: PANEL_YAW }] as Collider[],
     targets,
     showFuse() {
       fuse.visible = true;

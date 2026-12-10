@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { createInteract, type Grip, type Target } from "../../engine/interact";
 import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
-import { box, CharacterController, convexObject, Grabber, uniform, World, type Body } from "../../engine/physics3d";
+import { box, CharacterController, convex, convexObject, Grabber, uniform, World, type Body, type Centered } from "../../engine/physics3d";
 import { createJug } from "../../engine/props/jug";
 import { createRenderer, disposeShared, disposeTree, fit } from "../../engine/style";
 import { palette } from "../../palette";
@@ -131,14 +131,15 @@ export function createVault(opts: VaultOptions) {
   scene.updateMatrixWorld(true);
 
   const followers: { body: Body; object: THREE.Object3D; center: THREE.Vector3; gone?: () => boolean }[] = [];
-  const follow = (object: THREE.Object3D, size: V3, center: V3, gone?: () => boolean) => {
-    const c = new THREE.Vector3(...center);
-    const body = world.add({ shape: box(...size), kind: "kinematic", position: c.clone().applyMatrix4(object.matrixWorld), quaternion: object.getWorldQuaternion(new THREE.Quaternion()) });
-    followers.push({ body, object, center: c, gone });
+  const follow = (object: THREE.Object3D, { shape, center }: Centered, gone?: () => boolean) => {
+    const body = world.add({ shape, kind: "kinematic", position: center.clone().applyMatrix4(object.matrixWorld), quaternion: object.getWorldQuaternion(new THREE.Quaternion()) });
+    followers.push({ body, object, center, gone });
   };
+  const boxAt = (size: V3, center: V3): Centered => ({ shape: box(...size), center: new THREE.Vector3(...center) });
+  const disk = (r: number, z0: number, z1: number) =>
+    convex(Array.from({ length: 32 }, (_, i) => new THREE.Vector3(Math.cos(((i % 16) * Math.PI) / 8) * r, Math.sin(((i % 16) * Math.PI) / 8) * r, i < 16 ? z0 : z1)));
   const fq = new THREE.Quaternion();
   const fp = new THREE.Vector3();
-  const dq = new THREE.Quaternion();
   world.onStep((h) => {
     for (const f of followers) {
       f.object.updateWorldMatrix(true, false);
@@ -151,18 +152,15 @@ export function createVault(opts: VaultOptions) {
         b.angular.set(0, 0, 0);
         continue;
       }
-      b.velocity.subVectors(fp, b.position).divideScalar(h);
-      dq.copy(fq).multiply(b.quaternion.clone().invert());
-      if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
-      const angle = 2 * Math.acos(Math.min(1, dq.w));
-      const s = Math.sqrt(Math.max(1e-12, 1 - dq.w * dq.w));
-      b.angular.set(dq.x / s, dq.y / s, dq.z / s).multiplyScalar(angle > 1e-6 ? angle / h : 0);
+      b.drive(fp, fq, h);
       b.wake();
     }
   });
-  follow(door.body, [DOOR.r * 2, DOOR.r * 2, DOOR.depth - 0.04], [0, 0, -DOOR.depth / 2 - 0.02]);
-  for (const v of versionDoors) for (const l of v.door.leaves) follow(l.object, l.size, l.center, l.gone);
-  follow(cabinet.group, [CABINET.w, CABINET.h, 0.3], [0, CABINET.y0 + CABINET.h / 2, CABINET.front - 0.15], () => cabinet.progress > 0.6);
+  follow(door.body, boxAt([DOOR.r * 2, DOOR.r * 2, DOOR.depth - 0.04], [0, 0, -DOOR.depth / 2 - 0.02]));
+  follow(door.body, disk(1.1, -0.04, 0.44));
+  follow(door.body, disk(0.42, 0.27, 0.51));
+  for (const v of versionDoors) for (const l of v.door.leaves) follow(l.object, boxAt(l.size, l.center), l.gone);
+  follow(cabinet.group, boxAt([CABINET.w, CABINET.h, 0.45], [0, CABINET.y0 + CABINET.h / 2, CABINET.front - 0.075]), () => cabinet.progress > 0.6);
 
   const hammerGroup = finds.hammer;
   const hammerHull = convexObject(hammerGroup, 32);
@@ -479,7 +477,7 @@ export function createVault(opts: VaultOptions) {
     grabber.throw(aimDir(), character.up);
     return true;
   };
-  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, occluders: [door.dial], intercept: throwHeld });
+  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, intercept: throwHeld });
   const touch = createTouchControls(opts.root, controls);
   const binding = bindLook(opts.canvas, look, { controls, claim: touch.claim });
 
@@ -545,7 +543,6 @@ export function createVault(opts: VaultOptions) {
       id: "door",
       label: "Vault door",
       object: door.body,
-      reach: 3,
       enabled: () => door.free && !door.open,
       grip: turn(new THREE.Vector3(0, -1, 0), hinge, (a) => door.swing(a)),
     },

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BAND, BOLTS, createAirlock, flow, LINE, openedAirlock, RELIEF_AT, stepAirlock, TURNS, type Airlock, type AirlockEvent } from "./airlock";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, meshOf, Puffs, wheelMesh } from "./parts";
+import type { Collider } from "./shell";
 import type { Cue } from "./sound";
 import type { Target } from "./targets";
 
@@ -244,6 +245,10 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
 
   const lampColor = new THREE.Color();
   return {
+    colliders: [
+      { center: [-1.31, 1.45, 2.5], half: [0.11, 0.48, 0.48], yaw: 0 },
+      { center: [1.395, 1.4, 0.68], half: [0.105, 0.55, 0.38], yaw: 0 },
+    ] as Collider[],
     model,
     targets,
     get flow() {
