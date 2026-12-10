@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack, type Component } from "solid-js";
 import { A, useNavigate, useSearchParams } from "@solidjs/router";
 import { pocket } from "../../pocket";
+import "./pocket";
 import { catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
@@ -240,18 +241,21 @@ const Arcade: Component = () => {
     const meta = props.game.meta;
     return (
       <div ref={pop(calm)} class="sky absolute inset-0 z-20 flex flex-col bg-space">
-        <header class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 sm:h-16 sm:px-6 2xl:h-24">
+        <header class="grid h-[132px] shrink-0 grid-cols-[1fr_auto] grid-rows-[48px_1fr] items-center gap-x-2 px-2 sm:h-16 sm:grid-cols-[1fr_auto_1fr] sm:grid-rows-1 sm:px-6 2xl:h-24">
           <button
             data-testid="arcade-exit"
             onClick={exit}
-            class="press justify-self-start rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold text-starlight hover:bg-white/20 sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl"
+            class="press col-start-1 row-start-1 justify-self-start rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold text-starlight hover:bg-white/20 sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl"
           >
             ← Arcade
           </button>
-          <span class="truncate text-xl font-bold sm:text-3xl 2xl:text-5xl" style={{ color: meta.accent, "text-shadow": `0 0 20px ${meta.accent}88` }}>
+          <span
+            class="col-span-2 row-start-2 max-w-[calc(100%-80px)] justify-self-start pl-2 text-4xl sm:truncate font-bold sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:max-w-none sm:justify-self-center sm:pl-0 sm:text-3xl 2xl:text-5xl"
+            style={{ color: meta.accent, "text-shadow": `0 0 20px ${meta.accent}88` }}
+          >
             {meta.title}
           </span>
-          <span class="justify-self-end rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl">
+          <span class="col-start-2 row-start-1 justify-self-end rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold sm:col-start-3 sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl">
             Best <span data-testid="arcade-best">{best()}</span>
           </span>
         </header>
