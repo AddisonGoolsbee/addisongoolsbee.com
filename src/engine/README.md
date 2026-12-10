@@ -22,8 +22,9 @@ One matter-js world for the home page, loaded lazily and shared by every feature
 - `const stage = await acquireStage("planets")` loads matter-js on first use and starts the single loop (paused when the tab is hidden); `releaseStage("planets")` removes everything that owner added and stops the loop when the last owner leaves.
 - `stage.add(body, { owner, layer, collides, gravityScale })` registers a matter body and returns a handle; `stage.remove(handle)` or `stage.removeOwner(owner)` takes it out. Layers are `wall`, `card`, `piece`, `planet`, `cord`, `particle`, `button` and `moon`; by default a body collides with all of them.
 - `stage.element(el, { owner, layer, shape, static, padding, chamfer, body })` turns a DOM element into a body sized from its untransformed rect; call `measure()` after layout changes and `write()` each frame to move the element.
-- `stage.particles(capacity, opts)` is a light particle field that collides with and pushes stage bodies, for portrait dust.
-- Units are px and seconds: `stage.velocity(body, vx, vy)` and `stage.setGravity(x, y)` take px/s and px/s². `stage.onCollide(owner, fn)` reports hits with speed and point, `stage.onFrame(fn)` runs after each step, and `stage.bounds(w, h)` sets the walls.
+- `stage.particles(capacity, opts)` is a light particle field that collides with and pushes stage bodies (any body whose mask includes `particle`). Particles that come to rest fall asleep and become solid for the rest, so they pile; a pile wakes when its support moves, goes away or gravity turns. `field.spawn(i, x, y, vx, vy, ghost)` with `ghost` passes through bodies until the particle is falling and clear, so confetti can leave a button and launches can come up from under the floor.
+- Units are px and seconds: `stage.velocity(body, vx, vy)` and `stage.setGravity(x, y)` take px/s and px/s². `stage.onCollide(owner, fn)` reports hits with speed, normal and point, `stage.onStep(fn)` runs before every fixed step, `stage.onFrame((alpha, dt) => busy)` runs after the steps of a frame, and `stage.bounds(w, h)` sets the walls.
+- One loop drives everything, with or without matter loaded: `onTick(fn)` runs every frame for things that animate before any physics exists (the cord, the planets' spin), and returning `true` from a tick or frame keeps the loop running; `wakeStage()` restarts it after input. `joinStage(fn)` registers a passive member: `fn(stage)` runs whenever a stage exists and its returned cleanup runs when the stage goes, so static page furniture and the planets are in the world without loading matter themselves. Import the loop from `physics2d/loop` and the constants from `physics2d/layers` to keep the stage code out of eager chunks.
 
 ## look
 
@@ -39,7 +40,7 @@ One matter-js world for the home page, loaded lazily and shared by every feature
 
 ## Porting guide
 
-Line numbers are from v1.3 at 77ebe7e. Nothing outside `src/engine` and `src/worlds/lab` imports the engine yet. Port one row at a time and keep each world's own tests green; where a row says keep, the engine has no better answer.
+Line numbers are from v1.3 at 77ebe7e. The home page rows below are done: collapse, cord, planets, moon, portrait, confetti and the page furniture all live in the one stage. Port one row at a time and keep each world's own tests green; where a row says keep, the engine has no better answer.
 
 ### Moon (`src/worlds/moon`)
 
