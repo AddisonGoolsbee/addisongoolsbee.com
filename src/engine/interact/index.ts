@@ -1,14 +1,24 @@
-import { Box3, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
-import type { InputKind, Look } from "../look";
+import { Plane, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
+import { createCrosshair, type Look } from "../look";
+
+type Text = string | (() => string);
+
+export type Motion = { kind: "turn"; axis: Vector3; center: Vector3 } | { kind: "slide"; axis: Vector3 };
+
+export interface Grip {
+  motion: Motion;
+  move(amount: number): number | void;
+  start?(point: Vector3): void;
+  end?(): void;
+}
 
 export interface Target {
   id: string;
-  label: string;
-  verb: string;
   object: Object3D;
-  act: () => void;
+  label?: Text;
+  act?: () => void;
+  grip?: Grip;
   reach?: number;
-  anchor?: (out: Vector3) => Vector3;
   enabled?: () => boolean;
 }
 
@@ -19,183 +29,204 @@ export interface InteractOptions {
   look: Look;
   reach?: number;
   intercept?: (source: Source) => boolean;
+  occluders?: Object3D[];
 }
 
-export type Source = "click" | "key" | "tap";
+export type Source = "click" | "tap" | "key";
 
-export const keyFor = (input: InputKind) => (input === "touch" ? "Tap" : "Click");
-
-const CHIP =
-  "absolute left-0 top-0 flex items-center gap-2 whitespace-nowrap rounded-full bg-moonlit text-ink font-display font-medium text-sm sm:text-base pl-1.5 pr-3.5 py-1 shadow-float ring-1 ring-ink/10 pointer-events-none transition-opacity duration-150";
-const KBD = "rounded-full bg-ink text-moonlit px-2 py-0.5 text-xs font-semibold leading-none";
-const POP = "motion-safe:animate-pop-in";
+const read = (t: Text) => (typeof t === "string" ? t : t());
+const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night/70 text-starlight font-display text-sm px-2.5 py-0.5 pointer-events-none transition-opacity duration-150";
+const STEEP = 0.35;
 
 export function createInteract(o: InteractOptions) {
-  const targets = new Map<string, Target & { top: number }>();
+  const targets = new Map<string, Target>();
   const ray = new Raycaster();
   const ndc = new Vector2();
-  const anchor = new Vector3();
-  const reach = o.reach ?? 6;
-  let hovered: (Target & { top: number }) | null = null;
+  const reach = o.reach ?? 2.5;
+  let hovered: Target | null = null;
+  let point: Vector3 | null = null;
   let focused: string | null = null;
-  let note: { key: string; text: string } | null = null;
 
   const layer = document.createElement("div");
   layer.className = "absolute inset-0 pointer-events-none overflow-hidden";
   layer.dataset.testid = "interact";
-  const chip = document.createElement("div");
-  chip.className = CHIP;
-  chip.style.opacity = "0";
-  chip.dataset.testid = "interact-label";
-  const inner = document.createElement("div");
-  inner.className = "flex items-center gap-2";
-  const kbd = document.createElement("kbd");
-  kbd.className = KBD;
-  const text = document.createElement("span");
-  inner.append(kbd, text);
-  chip.append(inner);
-  const tap = document.createElement("button");
-  tap.type = "button";
-  tap.className = "absolute inset-0 rounded-full pointer-events-auto";
-  tap.style.display = "none";
-  tap.setAttribute("aria-hidden", "true");
-  tap.tabIndex = -1;
-  chip.append(tap);
-  const dot = document.createElement("div");
-  dot.dataset.testid = "crosshair";
-  dot.className = "absolute left-1/2 top-1/2 -ml-2 -mt-2 w-4 h-4 transition-transform duration-200 ease-spring";
-  for (const bar of ["left-0 top-[7px] w-4 h-0.5", "left-[7px] top-0 w-0.5 h-4"]) {
-    const line = document.createElement("div");
-    line.className = `absolute rounded-full bg-current ${bar}`;
-    line.style.boxShadow = "0 0 0 1px rgba(5,7,15,0.5)";
-    dot.append(line);
-  }
+  const name = document.createElement("div");
+  name.className = NAME;
+  name.style.opacity = "0";
+  name.dataset.testid = "interact-label";
   const list = document.createElement("div");
   list.className = "sr-only";
   list.setAttribute("role", "group");
   list.setAttribute("aria-label", "Things you can reach");
-  layer.append(dot, chip);
+  const crosshair = createCrosshair(layer);
+  layer.append(name);
   o.root.append(layer, list);
-
   const buttons = new Map<string, HTMLButtonElement>();
 
-  const show = (t: (Target & { top: number }) | null, popped: boolean) => {
-    const input = o.look.input;
-    const label = note ?? (t ? { key: keyFor(input), text: `${t.verb} ${t.label.toLowerCase()}` } : null);
-    layer.dataset.hover = t?.id ?? "";
-    chip.style.opacity = label ? "1" : "0";
-    tap.style.display = t && input === "touch" && !note ? "block" : "none";
-    if (!label) return;
-    if (kbd.textContent !== label.key) kbd.textContent = label.key;
-    if (text.textContent !== label.text) text.textContent = label.text;
-    if (popped) {
-      inner.classList.remove(POP);
-      void inner.offsetWidth;
-      inner.classList.add(POP);
-    }
+  const toNdc = (x: number, y: number, out: Vector2) => {
+    const r = o.surface.getBoundingClientRect();
+    return out.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
   };
 
-  const place = () => {
-    const w = o.surface.clientWidth;
-    const h = o.surface.clientHeight;
-    if (hovered) {
-      if (hovered.anchor) hovered.anchor(anchor);
-      else hovered.object.getWorldPosition(anchor).y += hovered.top;
-      anchor.project(o.camera);
-      const visible = anchor.z < 1;
-      const x = Math.min(w - 90, Math.max(90, ((anchor.x + 1) / 2) * w));
-      const y = Math.min(h - 16, Math.max(48, ((1 - anchor.y) / 2) * h - 14));
-      chip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-      if (!visible) chip.style.opacity = "0";
-    } else if (note) {
-      chip.style.transform = `translate(${w / 2}px, ${h - 72}px) translate(-50%, -100%)`;
+  const pick = (): { target: Target; point: Vector3 } | null => {
+    if (focused) {
+      const t = targets.get(focused);
+      return t ? { target: t, point: t.object.getWorldPosition(new Vector3()) } : null;
     }
-  };
-
-  const pick = () => {
-    const input = o.look.input;
-    if (focused) return targets.get(focused) ?? null;
     const centered = o.look.centered;
-    if (!centered && input === "mouse" && !o.look.hovering) return null;
+    if (!centered && o.look.input === "mouse" && !o.look.hovering) return null;
     ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y);
     ray.setFromCamera(ndc, o.camera);
     const live = [...targets.values()].filter((t) => t.enabled?.() ?? true);
-    const hits = ray.intersectObjects(
-      live.map((t) => t.object),
-      true,
-    );
-    for (const hit of hits) {
-      let node: Object3D | null = hit.object;
-      while (node && !live.some((t) => t.object === node)) node = node.parent;
-      const t = live.find((x) => x.object === node);
-      if (t && hit.distance <= (t.reach ?? reach)) return t;
-      if (t) return null;
-    }
-    return null;
+    const hit = ray.intersectObjects([...live.map((t) => t.object), ...(o.occluders ?? [])], true)[0];
+    if (!hit) return null;
+    let node: Object3D | null = hit.object;
+    while (node && !live.some((t) => t.object === node)) node = node.parent;
+    const t = live.find((x) => x.object === node);
+    return t && hit.distance <= (t.reach ?? reach) ? { target: t, point: hit.point.clone() } : null;
+  };
+
+  interface Held {
+    grip: Grip;
+    at: Vector3;
+    reach: number;
+    pointer: number;
+  }
+  let held: Held | null = null;
+  const plane = new Plane();
+  const dir = new Vector3();
+  const arm = new Vector3();
+  const normal = new Vector3();
+  const side = new Vector3();
+  const hit = new Vector3();
+  const screen = new Vector3();
+
+  const project = (p: Vector3, out: Vector2) => {
+    screen.copy(p).project(o.camera);
+    return out.set(screen.x, screen.y);
+  };
+
+  const pull = (to: Vector2) => {
+    if (!held) return;
+    const m = held.grip.motion;
+    let radius = 1;
+    if (m.kind === "turn") {
+      arm.copy(held.at).sub(m.center);
+      arm.addScaledVector(m.axis, -arm.dot(m.axis));
+      radius = arm.length();
+      if (radius < 1e-4) return;
+      dir.crossVectors(m.axis, arm).normalize();
+    } else dir.copy(m.axis).normalize();
+    ray.setFromCamera(to, o.camera);
+    const view = ray.ray.direction;
+    normal.copy(view).addScaledVector(dir, -view.dot(dir));
+    if (normal.length() < STEEP) normal.crossVectors(dir, side.setFromMatrixColumn(o.camera.matrixWorld, 0));
+    if (normal.lengthSq() < 1e-8) return;
+    plane.setFromNormalAndCoplanarPoint(normal.normalize(), held.at);
+    if (!ray.ray.intersectPlane(plane, hit)) return;
+    const along = hit.sub(held.at).dot(dir);
+    const amount = m.kind === "turn" ? along / radius : along;
+    const moved = held.grip.move(amount);
+    const applied = typeof moved === "number" ? moved : amount;
+    if (m.kind === "turn") held.at.sub(m.center).applyAxisAngle(m.axis, applied).add(m.center);
+    else held.at.addScaledVector(dir, applied);
+  };
+
+  const begin = (t: Target, at: Vector3, pointer: number) => {
+    held = { grip: t.grip!, at, reach: (t.reach ?? reach) + 0.5, pointer };
+    o.look.enabled = false;
+    t.grip!.start?.(at.clone());
+  };
+  const letGo = () => {
+    if (!held) return;
+    const g = held.grip;
+    held = null;
+    o.look.enabled = true;
+    g.end?.();
   };
 
   const act = (source: Source) => {
     if (o.intercept?.(source)) return true;
-    if (!hovered) return false;
+    if (!hovered?.act) return false;
     hovered.act();
     return true;
   };
 
-  const onTap = (e: PointerEvent) => {
-    const r = o.surface.getBoundingClientRect();
-    o.look.touchAim((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-    const t = pick();
-    if (t) {
-      hovered = t;
-      show(t, true);
-    }
-  };
-  const down = { at: 0, x: 0, y: 0 };
-  const onTapUp = (e: PointerEvent) => {
-    if (e.pointerType !== "touch" || e.timeStamp - down.at > 350) return;
-    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
-    act("tap");
-  };
+  const tap = { id: -1, at: 0, x: 0, y: 0 };
   const onDown = (e: PointerEvent) => {
-    if (e.pointerType !== "touch") {
-      if (e.button === 0) act("click");
+    if (e.pointerType === "touch") {
+      const r = o.surface.getBoundingClientRect();
+      o.look.touchAim((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      const found = pick();
+      hovered = found?.target ?? null;
+      point = found?.point ?? null;
+      if (held) return;
+      if (found?.target.grip) {
+        e.stopPropagation();
+        begin(found.target, found.point, e.pointerId);
+        return;
+      }
+      Object.assign(tap, { id: e.pointerId, at: e.timeStamp, x: e.clientX, y: e.clientY });
       return;
     }
-    down.at = e.timeStamp;
-    down.x = e.clientX;
-    down.y = e.clientY;
-    onTap(e);
+    if (e.button !== 0 || held) return;
+    if (o.intercept?.("click")) return;
+    if (hovered?.grip && point) begin(hovered, point.clone(), e.pointerId);
+    else hovered?.act?.();
   };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.code !== "KeyE" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
-    if (act("key")) e.preventDefault();
+  const onMove = (e: PointerEvent) => {
+    if (!held || e.pointerId !== held.pointer) return;
+    if (e.pointerType === "mouse" && o.look.locked) {
+      const r = o.surface.getBoundingClientRect();
+      project(held.at, ndc);
+      ndc.x += (e.movementX * 2) / r.width;
+      ndc.y -= (e.movementY * 2) / r.height;
+    } else toNdc(e.clientX, e.clientY, ndc);
+    pull(ndc);
   };
-  tap.addEventListener("click", () => act("tap"));
+  const onUp = (e: PointerEvent) => {
+    if (held && e.pointerId === held.pointer) letGo();
+    else if (e.pointerId === tap.id) {
+      tap.id = -1;
+      if (e.timeStamp - tap.at <= 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 12) act("tap");
+    }
+    if (e.pointerType === "touch") hovered = point = null;
+  };
+
   o.surface.addEventListener("pointerdown", onDown);
-  o.surface.addEventListener("pointerup", onTapUp);
-  window.addEventListener("keydown", onKey);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
+  window.addEventListener("blur", letGo);
+
+  const placeName = (x: number, y: number) => {
+    const w = o.surface.clientWidth;
+    const h = o.surface.clientHeight;
+    name.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h + 18}px) translate(-50%, 0)`;
+  };
 
   return {
     get hovered() {
       return hovered;
     },
+    get gripping() {
+      return !!held;
+    },
     register(t: Target) {
-      const box = new Box3().setFromObject(t.object);
-      const center = t.object.getWorldPosition(new Vector3());
-      const top = box.isEmpty() ? 0.3 : box.max.y - center.y + 0.12;
-      targets.set(t.id, { ...t, top });
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = `${t.verb} ${t.label.toLowerCase()}`;
-      b.addEventListener("focus", () => (focused = t.id));
-      b.addEventListener("blur", () => focused === t.id && (focused = null));
-      b.addEventListener("click", () => {
-        hovered = targets.get(t.id) ?? null;
-        act("key");
-      });
-      buttons.set(t.id, b);
-      list.append(b);
+      targets.set(t.id, t);
+      if (t.act && t.label) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = read(t.label);
+        b.addEventListener("focus", () => (focused = t.id));
+        b.addEventListener("blur", () => focused === t.id && (focused = null));
+        b.addEventListener("click", () => {
+          hovered = targets.get(t.id) ?? null;
+          act("key");
+        });
+        buttons.set(t.id, b);
+        list.append(b);
+      }
       return () => {
         targets.delete(t.id);
         buttons.get(t.id)?.remove();
@@ -203,26 +234,40 @@ export function createInteract(o: InteractOptions) {
         if (hovered?.id === t.id) hovered = null;
       };
     },
-    note(next: { key: string; text: string } | null) {
-      const changed = next?.text !== note?.text || next?.key !== note?.key;
-      note = next;
-      if (changed) show(hovered, true);
-    },
     update() {
-      const next = note ? null : pick();
-      const changed = next?.id !== hovered?.id;
-      hovered = next;
-      dot.style.opacity = o.look.centered ? "1" : "0";
-      dot.style.color = hovered ? "#ffcf3f" : "rgba(232,237,255,0.8)";
-      dot.style.transform = hovered ? "scale(1.35) rotate(45deg)" : "scale(1)";
-      show(hovered, changed && !!hovered);
-      place();
+      if (held && o.camera.getWorldPosition(hit).distanceTo(held.at) > held.reach) letGo();
+      if (!held && o.look.input === "mouse") {
+        const found = pick();
+        hovered = found?.target ?? null;
+        point = found?.point ?? null;
+      }
+      layer.dataset.hover = hovered?.id ?? "";
+      layer.dataset.grip = held ? "1" : "";
+      if (held) {
+        project(held.at, ndc);
+        const r = o.surface.getBoundingClientRect();
+        crosshair.el.style.translate = `${(ndc.x * r.width) / 2}px ${(-ndc.y * r.height) / 2}px`;
+      } else crosshair.el.style.translate = "";
+      crosshair.set(o.look.centered || !!held, !!hovered);
+      const label = !held && hovered?.label ? read(hovered.label) : "";
+      name.style.opacity = label ? "1" : "0";
+      if (label) {
+        if (name.textContent !== label) name.textContent = label;
+        const b = buttons.get(hovered!.id);
+        if (b && b.textContent !== label) b.textContent = label;
+        if (o.look.centered) placeName(0, 0);
+        else placeName(o.look.aim.x, o.look.aim.y);
+      }
     },
     act,
+    release: letGo,
     dispose() {
       o.surface.removeEventListener("pointerdown", onDown);
-      o.surface.removeEventListener("pointerup", onTapUp);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("blur", letGo);
+      letGo();
       layer.remove();
       list.remove();
       targets.clear();
