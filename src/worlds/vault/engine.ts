@@ -718,17 +718,25 @@ export function createVault(opts: VaultOptions) {
     return hit ? owner(hit.object) : null;
   };
 
-  let dialAngle = 0;
-  const dialScreen = () => {
-    const v = dialWorld.clone().project(camera);
+  const screenAt = (p: THREE.Vector3) => {
+    const v = p.clone().project(camera);
     const rect = opts.canvas.getBoundingClientRect();
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
   };
+  const dialScreen = () => screenAt(dialWorld);
+  const dialRadius = () => {
+    const c = dialScreen();
+    const e = screenAt(new THREE.Vector3(0.42, 0, 0).applyQuaternion(camera.quaternion).add(dialWorld));
+    return Math.hypot(e.x - c.x, e.y - c.y);
+  };
+  let dialGrip = { x: 0, y: 0, sx: 0, sy: 0, moved: 0, wheel: false, slack: 0 };
+  let swallowTap = false;
 
   const input = new Input(
     opts.canvas,
     {
-      down(x, y) {
+      down(x, y, touch) {
+        swallowTap = false;
         if (modal) return "none";
         if (phase === "dial") {
           const hit = pickAt(x, y);
@@ -737,19 +745,20 @@ export function createVault(opts: VaultOptions) {
             return "none";
           }
           if (door.busy) return "none";
-          if (hit?.id === "wheel") {
-            const c = dialScreen();
-            const r = Math.hypot(x - c.x, y - c.y);
-            const scale = opts.canvas.getBoundingClientRect().height * 0.18;
-            if (r > scale) {
-              pullWheel();
-              return "none";
-            }
-          }
           const c = dialScreen();
-          dialAngle = Math.atan2(y - c.y, x - c.x);
+          const r = dialRadius();
+          const wheel = hit?.id === "wheel" && Math.hypot(x - c.x, y - c.y) > opts.canvas.getBoundingClientRect().height * 0.18;
+          dialGrip = { x, y, sx: x, sy: y, moved: 0, wheel, slack: r * (touch ? 1.6 : 0.5) };
           rawDial = drag.detent;
           return "dial";
+        }
+        if (phase === "walk") {
+          const hit = pickAt(x, y);
+          if (hit?.id === "dial") {
+            swallowTap = true;
+            useFromAfar(hit);
+            return "none";
+          }
         }
         if (phase === "inspect") {
           leaveDial();
@@ -771,9 +780,15 @@ export function createVault(opts: VaultOptions) {
       dial(x, y) {
         if (phase !== "dial" || door.busy) return;
         const c = dialScreen();
-        const a = Math.atan2(y - c.y, x - c.x);
-        const delta = wrapAngle(a - dialAngle);
-        dialAngle = a;
+        const rx = dialGrip.x - c.x;
+        const ry = dialGrip.y - c.y;
+        const dx = x - dialGrip.x;
+        const dy = y - dialGrip.y;
+        const r = Math.max(1, Math.hypot(rx, ry));
+        dialGrip.x = x;
+        dialGrip.y = y;
+        dialGrip.moved = Math.max(dialGrip.moved, Math.hypot(x - dialGrip.sx, y - dialGrip.sy));
+        const delta = (rx * dy - ry * dx) / (r * Math.max(r, dialGrip.slack));
         rawDial += (delta / (Math.PI * 2)) * 40;
         for (const s of drag.moveTo(rawDial)) turnDial(s);
         door.setDial(drag.shown(rawDial));
@@ -781,8 +796,13 @@ export function createVault(opts: VaultOptions) {
       release() {
         rawDial = drag.detent;
         door.setDial(drag.detent);
+        if (dialGrip.wheel && dialGrip.moved < 10) pullWheel();
       },
       tap(x, y) {
+        if (swallowTap) {
+          swallowTap = false;
+          return;
+        }
         if (phase !== "walk" || modal) return;
         const hit = pickAt(x, y);
         if (hit) useFromAfar(hit);
@@ -1216,6 +1236,7 @@ export function createVault(opts: VaultOptions) {
     interact,
     back,
     undo: undoNumber,
+    turn: nudgeDial,
     setModal(open: boolean) {
       modal = open;
       input.keys.clear();
