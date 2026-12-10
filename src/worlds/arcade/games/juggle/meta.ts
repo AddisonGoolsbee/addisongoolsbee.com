@@ -5,7 +5,7 @@ const meta: ArcadeMeta = {
   id: "juggle",
   title: "Juggle",
   tagline: "Catch, throw, keep every ball up",
-  controls: "← → just as each ball drops into its hand's ring",
+  controls: "Catch each ball as it drops into its hand's ring",
   touchControls: "Tap a side just as its ball drops into the ring",
   unit: "points",
   accent: palette.berry,

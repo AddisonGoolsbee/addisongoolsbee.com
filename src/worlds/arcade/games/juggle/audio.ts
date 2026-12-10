@@ -1,6 +1,7 @@
 const SCALE = [0, 2, 4, 7, 9];
+const VOLUME = 0.16;
 
-export function createSound() {
+export function createSound(muted: boolean) {
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
 
@@ -25,7 +26,7 @@ export function createSound() {
       if (ctx) return;
       ctx = new AudioContext();
       out = ctx.createGain();
-      out.gain.value = 0.16;
+      out.gain.value = muted ? 0 : VOLUME;
       out.connect(ctx.destination);
     },
     caught(combo: number, perfect: boolean) {
@@ -46,6 +47,10 @@ export function createSound() {
     },
     bounce(speed: number) {
       tone(90 + speed * 10, 0, 0.08, "sine", Math.min(0.4, speed * 0.08));
+    },
+    mute(on: boolean) {
+      muted = on;
+      if (out) out.gain.value = on ? 0 : VOLUME;
     },
     pause() {
       void ctx?.suspend();
