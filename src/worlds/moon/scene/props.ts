@@ -209,6 +209,9 @@ export function buildHatch() {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.7, 6), toon({ color: mix("starlight", "dusk", 0.3) }));
   pole.position.y = 0.85;
   mast.add(pole);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2, 6), new THREE.MeshBasicMaterial({ visible: false }));
+  post.position.y = 1;
+  mast.add(post);
   const bulbMat = toon({ color: "gold", glow: 1.2 });
   const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 1), bulbMat);
   bulb.position.y = 1.78;
@@ -247,7 +250,7 @@ export function buildHatch() {
 
   const away = scale(headingTowards(HATCH, SPAWN), -1);
   plant(group, HATCH, cross(normalize(HATCH), away));
-  return { group, collar, shaft, pivot, wheel, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
+  return { group, collar, shaft, pivot, wheel, mast, post, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
 }
 
 function clothTexture() {
@@ -307,39 +310,22 @@ export function buildFlag() {
   return { planted: make(), held: make(), cloth };
 }
 
-export function buildPad() {
+export function buildPad(toward: THREE.Vector3) {
   const group = new THREE.Group();
   const base = new THREE.Mesh(lathe([[0, 0.12], [1.25, 0.12], [1.5, 0.02], [1.6, -0.3]], 18, mix("dusk", "starlight", 0.2)), toon({ vertexColors: true }));
   group.add(base);
-  const ringMat = toon({ color: "gold", glow: 0.5 });
+  const ringMat = toon({ color: "turquoise", glow: 0.5 });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 4, 24), ringMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.16;
   group.add(ring);
-  const spring = new THREE.Group();
-  group.add(spring);
-  const chevronMat = toon({ color: "gold", glow: 0.7 });
-  const chevron = new THREE.Shape();
-  chevron.moveTo(-0.32, 0);
-  chevron.lineTo(0, 0.28);
-  chevron.lineTo(0.32, 0);
-  chevron.lineTo(0.32, -0.12);
-  chevron.lineTo(0, 0.16);
-  chevron.lineTo(-0.32, -0.12);
-  const chevronGeo = new THREE.ShapeGeometry(chevron);
-  const chevrons = [0, 1, 2].map((i) => {
-    const c = new THREE.Mesh(chevronGeo, chevronMat);
-    c.position.y = 0.5 + i * 0.42;
-    spring.add(c);
-    const back = c.clone();
-    back.rotation.y = Math.PI / 2;
-    spring.add(back);
-    return [c, back];
-  });
-  const beam = buildBeam(6);
-  beam.scale.set(1.9, 1, 1.9);
-  group.add(beam);
-  return { group, base, ring: ringMat, chevrons: chevrons.flat(), spring, beam: beam.material as THREE.ShaderMaterial };
+  const aim = new THREE.Group();
+  group.add(aim);
+  const beam = buildBeam(toward.length(), palette.turquoise);
+  beam.scale.set(0.9, 1, 0.9);
+  aim.add(beam);
+  const point = (worldUp: THREE.Quaternion) => aim.quaternion.copy(worldUp.clone().invert()).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), toward.clone().normalize()));
+  return { group, base, ring: ringMat, point, beam: beam.material as THREE.ShaderMaterial };
 }
 
 export function plaqueTexture() {

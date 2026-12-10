@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
+import { CARD_DIR, CARD_DISTANCE, DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
@@ -51,8 +51,10 @@ export function buildWorld(reducedMotion: boolean) {
   const hatch = buildHatch();
   scene.add(hatch.group);
 
-  const pad = buildPad();
+  const padAt = new THREE.Vector3(...scale(normalize(PAD), surfaceRadius(normalize(PAD))));
+  const pad = buildPad(new THREE.Vector3(...scale(CARD_DIR, CARD_DISTANCE)).sub(padAt).multiplyScalar(0.92));
   plant(pad.group, PAD, headingTowards(PAD, SPAWN));
+  pad.point(pad.group.quaternion);
   scene.add(pad.group);
 
   const flag = buildFlag();

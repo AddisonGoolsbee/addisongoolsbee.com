@@ -44,14 +44,22 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
 
   const hatchUp = v(normalize(HATCH));
   const lidAt = v(scale(normalize(HATCH), surfaceRadius(normalize(HATCH)))).addScaledVector(hatchUp, 0.44 - LID_HEIGHT / 2);
-  let lid: Body | null = null;
+  const wheelAt = lidAt.clone().addScaledVector(hatchUp, LID_HEIGHT / 2 + 0.2);
+  let lid: Body[] = [];
   const setLid = (closed: boolean) => {
-    if (closed && !lid) lid = world.add({ ...still, shape: box(1.9, LID_HEIGHT, 1.9), position: lidAt, quaternion: view.hatch.group.quaternion });
-    else if (!closed && lid) {
-      world.remove(lid);
-      lid = null;
+    if (closed && !lid.length)
+      lid = [
+        world.add({ ...still, shape: box(1.9, LID_HEIGHT, 1.9), position: lidAt, quaternion: view.hatch.group.quaternion }),
+        world.add({ ...still, shape: box(1.05, 0.4, 1.05), position: wheelAt, quaternion: view.hatch.group.quaternion }),
+      ];
+    else if (!closed && lid.length) {
+      for (const b of lid) world.remove(b);
+      lid = [];
     }
   };
+  const mast = view.hatch.mast.getWorldPosition(new THREE.Vector3());
+  const mastUp = mast.clone().normalize();
+  world.add({ ...still, shape: capsule(0.08, 1.8), position: mast.clone().addScaledVector(mastUp, 0.95), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, mastUp) });
 
   const moonletBody = world.add({ shape: sphere(MOONLET.radius), kind: "kinematic", position: v(moonlet.center), friction: 0.9, restitution: 0.2, grabbable: false, name: "moonlet" });
   world.onStep((h) => {
