@@ -168,6 +168,36 @@ test.describe("vault", () => {
     expect((await state(page)).hammer).toBe(false);
   });
 
+  test("a jug is carried by hand and thrown, and an open one spills when knocked off the crates", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openVault(page);
+    await landed(page);
+    const jug = async (id: string) => (await state(page)).jugs.find((j) => j.id === id)!;
+    await standAndFace(page, { x: 2.4, z: 2.4, yaw: 0 }, "jug-prints");
+    await expect(page.getByTestId("interact-label")).toHaveText("Water jug");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).held).toBe("jug-prints");
+    await hooks(page, (v) => v.facePoint(2.4, 1.4, -3));
+    await page.waitForTimeout(400);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).held).toBe("");
+    await expect.poll(async () => {
+      const j = await jug("jug-prints");
+      return Math.hypot(j.x - 2.4, j.z - 1.1);
+    }).toBeGreaterThan(0.6);
+    await standAndFace(page, { x: -1.9, z: 0.6, yaw: 1.4 }, "jug-crate");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).held).toBe("jug-crate");
+    await hooks(page, (v) => v.facePoint(-1.9, 0.2, 4));
+    await page.waitForTimeout(400);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await jug("jug-crate")).fill, { timeout: 10_000 }).toBeLessThan(0.75);
+  });
+
   test("after the right code the door has to be hauled open by hand", async ({ page }) => {
     test.setTimeout(60_000);
     await openVault(page);

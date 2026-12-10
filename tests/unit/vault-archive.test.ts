@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Vector3 } from "three";
+import { Scene, Vector3 } from "three";
 import { CharacterController, uniform, World } from "../../src/engine/physics3d";
+import { createJug } from "../../src/engine/props/jug";
 import { addRooms } from "../../src/worlds/vault/colliders";
-import { ARCHIVE, aroundArchive, deg, FACE_Z, PEDESTAL_R, VERSION_ANGLES } from "../../src/worlds/vault/layout";
+import { ARCHIVE, aroundArchive, deg, FACE_Z, JUGS, PEDESTAL_R, VERSION_ANGLES } from "../../src/worlds/vault/layout";
 import { OPENING } from "../../src/worlds/vault/versionDoors";
 import { archiveVersions } from "../../src/worlds/vault/versions";
 
@@ -73,5 +74,18 @@ describe("vault rooms", () => {
     const f = walk(aroundArchive(VERSION_ANGLES[2], 6), -deg(VERSION_ANGLES[2]), 5);
     expect(radius(f)).toBeGreaterThan(ARCHIVE.r + 0.3);
     expect(radius(f)).toBeLessThan(ARCHIVE.r + OPENING.depth);
+  });
+
+  it("stands every jug upright where it was put, the open one on the crate included", () => {
+    const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+    addRooms(world);
+    const jugs = JUGS.map((spot) => ({ spot, jug: createJug(world, new Scene(), { position: new Vector3(...spot.at), fill: spot.fill, capped: spot.capped }) }));
+    for (let i = 0; i < 180; i++) world.step(1 / 60);
+    for (const { spot, jug } of jugs) {
+      expect(Math.hypot(jug.body.position.x - spot.at[0], jug.body.position.z - spot.at[2])).toBeLessThan(0.05);
+      expect(jug.tipped).toBe(false);
+      expect(jug.fill).toBeCloseTo(spot.fill, 3);
+    }
+    jugs.forEach(({ jug }) => jug.dispose());
   });
 });

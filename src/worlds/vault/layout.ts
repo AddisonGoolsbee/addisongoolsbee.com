@@ -35,3 +35,17 @@ export const CRATES: { min: V3; max: V3 }[] = [
 export const SLAB = { x: -5.6, z0: -3.3, z1: 3.3, y1: 4.2 };
 export const PEDESTAL_R = 0.6;
 export const CABINET = { w: 1.2, h: 2.2, y0: 0.1, depth: 1.4, front: 0.75 };
+
+const inArchive = (angle: number, r: number): V3 => {
+  const p = aroundArchive(angle, r);
+  return [p.x, 0, p.z];
+};
+
+export const JUGS: { id: string; at: V3; fill: number; capped: boolean }[] = [
+  { id: "jug-prints", at: [2.4, 0, 1.1], fill: 1, capped: true },
+  { id: "jug-crate", at: [-3.45, 1.85, 0.9], fill: 0.8, capped: false },
+  { id: "jug-column", at: [-1.75, 0, 2.3], fill: 1, capped: true },
+  { id: "jug-board", at: inArchive(-136, 6.9), fill: 0.55, capped: false },
+  { id: "jug-shelf", at: inArchive(-28, 7.0), fill: 0.3, capped: true },
+  { id: "jug-tube", at: inArchive(82, 7.2), fill: 1, capped: true },
+];

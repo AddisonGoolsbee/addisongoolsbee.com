@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { createInteract, type Grip, type Target } from "../../engine/interact";
 import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
-import { box, CharacterController, convexObject, uniform, World, type Body } from "../../engine/physics3d";
+import { box, CharacterController, convexObject, Grabber, uniform, World, type Body } from "../../engine/physics3d";
+import { createJug } from "../../engine/props/jug";
 import { createRenderer, disposeShared, disposeTree, fit } from "../../engine/style";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
@@ -25,6 +26,7 @@ import {
   DOOR_FRONT,
   EYE,
   FACE_Z,
+  JUGS,
   LADDER_ANGLE,
   VERSION_ANGLES,
 } from "./layout";
@@ -377,7 +379,18 @@ export function createVault(opts: VaultOptions) {
 
   const look = new Look({ yaw: 0, pitch: 0 });
   const controls = new Controls();
-  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, occluders: [door.dial] });
+  const aimRay = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const aimDir = () => {
+    aimRay.setFromCamera(look.centered ? ndc.set(0, 0) : ndc.set(look.aim.x, look.aim.y), camera);
+    return aimRay.ray.direction.clone();
+  };
+  const throwHeld = () => {
+    if (!grabber.held) return false;
+    grabber.throw(aimDir(), character.up);
+    return true;
+  };
+  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, occluders: [door.dial], intercept: throwHeld });
   const touch = createTouchControls(opts.root, controls);
   const binding = bindLook(opts.canvas, look, { controls, claim: touch.claim });
 
@@ -579,6 +592,25 @@ export function createVault(opts: VaultOptions) {
   hud.phase = phase;
   opts.hud({ ...hud });
 
+  const grabber = new Grabber(world, character.body);
+  const jugs = JUGS.map((spot) => ({ spot, jug: createJug(world, scene, { position: new THREE.Vector3(...spot.at), quaternion: new THREE.Quaternion().setFromAxisAngle(Y, hash(spot.at[0], spot.at[2]) * 6.28), fill: spot.fill, capped: spot.capped, name: spot.id }) }));
+  const offJugs = jugs.map(({ spot, jug }) =>
+    interact.register({
+      id: spot.id,
+      label: "Water jug",
+      object: jug.object,
+      enabled: () => !jug.body.held,
+      act: () => {
+        const hit = aimRay.intersectObject(jug.object, true)[0];
+        grabber.grab(jug.body, hit ? hit.point : jug.body.position.clone(), camera.position);
+      },
+    }),
+  );
+  const onDrop = (e: KeyboardEvent) => {
+    if (e.code === "KeyE" && !e.repeat) grabber.release();
+  };
+  window.addEventListener("keydown", onDrop);
+
   opts.highfives.then(
     (n) => {
       count = n;
@@ -652,6 +684,7 @@ export function createVault(opts: VaultOptions) {
     feet.copy(c.feet);
     findThings();
     ladderWalk();
+    grabber.aim(c.eye(1), aimDir());
     world.step(dt);
     world.sync();
     feet.copy(c.feet);
@@ -790,6 +823,7 @@ export function createVault(opts: VaultOptions) {
     lantern: () => center(board.lantern.pick),
     "/arcade": () => cabinet.group.localToWorld(new THREE.Vector3(0, 1.5, CABINET.front)),
     ...Object.fromEntries(board.switches.map((sw, pos) => [`switch-${pos}`, () => sw.arm.localToWorld(new THREE.Vector3(0, 0.19, 0))])),
+    ...Object.fromEntries(jugs.map(({ spot, jug }) => [spot.id, () => jug.body.position.clone().add(new THREE.Vector3(0, 0.3, 0))])),
     ...Object.fromEntries(versionDoors.map((v) => [v.door.version.route, () => grabPoint(v.door.version.style, v.door.grip.object)])),
   };
   function grabPoint(style: string, o: THREE.Object3D) {
@@ -845,6 +879,8 @@ export function createVault(opts: VaultOptions) {
         lantern: board.lanternDown,
         dark: blackout >= 0,
         hammer: !!hammer,
+        held: grabber.held?.name ?? "",
+        jugs: jugs.map(({ spot, jug }) => ({ id: spot.id, x: jug.body.position.x, z: jug.body.position.z, fill: jug.fill, tipped: jug.tipped })),
       };
     },
   };
@@ -864,9 +900,13 @@ export function createVault(opts: VaultOptions) {
       document.removeEventListener("visibilitychange", onVisibility);
       opts.root.removeEventListener("pointerdown", wake);
       window.removeEventListener("keydown", wake);
+      window.removeEventListener("keydown", onDrop);
       ro.disconnect();
       binding.dispose();
       touch.dispose();
+      offJugs.forEach((off) => off());
+      grabber.release();
+      jugs.forEach(({ jug }) => jug.dispose());
       interact.dispose();
       character.dispose();
       world.clear();
