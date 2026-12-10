@@ -27,6 +27,7 @@ export interface VersionDoor {
   group: THREE.Group;
   progress: number;
   grip: DoorGrip;
+  shove?: number;
   leaves: DoorLeaf[];
   shut(): void;
   update(dt: number, t: number): void;
@@ -212,6 +213,7 @@ function templateDoor(v: ArchiveVersion, emit: Emit): VersionDoor {
       start: () => (held = true),
       end: () => (held = false),
     },
+    shove: 1.3,
     leaves: [{ object: hinge, size: [w, h, 0.07], center: [w / 2, h / 2, -0.015] }],
     shut() {
       held = false;
@@ -305,6 +307,8 @@ function blankDoor(v: ArchiveVersion, emit: Emit): VersionDoor {
 function dotsDoor(v: ArchiveVersion, emit: Emit, glow: THREE.Texture): VersionDoor {
   const { group } = shell(v, color("#1e293b"));
   const { w, h } = OPENING;
+  const panel = new THREE.Group();
+  group.add(panel);
   const leaves = [-1, 1].map((side) => {
     const pivot = new THREE.Group();
     pivot.position.set((side * w) / 2, 0, -0.02);
@@ -315,7 +319,7 @@ function dotsDoor(v: ArchiveVersion, emit: Emit, glow: THREE.Texture): VersionDo
     slab(b, x0 + 0.01, x1 - 0.01, 0.01, 0.42, 0.02, 0.04, color(palette.turquoise));
     slab(b, side < 0 ? x1 - 0.12 : x0 + 0.06, side < 0 ? x1 - 0.06 : x0 + 0.12, 1.0, 1.35, 0.02, 0.08, color("#c9a24a"));
     pivot.add(new THREE.Mesh(b.geometry(), litMaterial()));
-    group.add(pivot);
+    panel.add(pivot);
     return { pivot, side, x0, x1 };
   });
   const n = 46;
@@ -338,7 +342,7 @@ function dotsDoor(v: ArchiveVersion, emit: Emit, glow: THREE.Texture): VersionDo
     group,
     progress: 0,
     grip: {
-      object: group,
+      object: panel,
       motion: { kind: "slide", axis: AXIS.inward },
       move(m) {
         closing = false;
@@ -352,6 +356,7 @@ function dotsDoor(v: ArchiveVersion, emit: Emit, glow: THREE.Texture): VersionDo
         return taken;
       },
     },
+    shove: 0.5,
     leaves: leaves.map((l) => ({ object: l.pivot, size: [w / 2 - 0.02, h, 0.08] as [number, number, number], center: [(l.x0 + l.x1) / 2, h / 2, -0.02] as [number, number, number] })),
     shut() {
       closing = true;

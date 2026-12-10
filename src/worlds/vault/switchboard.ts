@@ -247,6 +247,15 @@ export function createSwitchboard(play: (s: Sound, k?: number) => void, glowTex:
       drained = true;
       play("whoosh", 0.5);
     },
+    restore(taken: boolean) {
+      order = [...switches].map((sw) => sw.v).sort((a, b) => a - b);
+      ringT = 10;
+      drained = taken;
+      for (const d of doorLamps) d.chimed = true;
+    },
+    get solved() {
+      return ringT >= 0;
+    },
     update(dt: number, time: number) {
       if (tripT >= 0) {
         tripT += dt;
@@ -286,7 +295,7 @@ export function createSwitchboard(play: (s: Sound, k?: number) => void, glowTex:
         lantern.rotation.y = Math.sin(time * 0.8) * 0.15;
         setChain();
       }
-      const want = ringT >= 1.8 ? (drained ? 0.25 : 1) : 0;
+      const want = ringT >= 1.8 && !drained ? 1 : 0;
       lanternLevel += (want - lanternLevel) * (1 - Math.exp(-dt * 3));
       (flame.material as THREE.MeshBasicMaterial).color.set("#3b3528").lerp(new THREE.Color("#ffe8a8"), lanternLevel);
       (halo.material as THREE.SpriteMaterial).opacity = lanternLevel * 0.95;
