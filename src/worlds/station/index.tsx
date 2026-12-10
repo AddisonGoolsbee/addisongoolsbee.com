@@ -1,6 +1,7 @@
 import { A, useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
+import { setJugMuted } from "../../engine/props/jug";
 import { loadMuted, StationSound, storeMuted } from "./sound";
 import { createStation, type HudState, type Station } from "./world";
 
@@ -37,6 +38,7 @@ const StationWorld: Component = () => {
   let canvas!: HTMLCanvasElement;
   let station: Station | undefined;
   const sound = new StationSound(muted());
+  setJugMuted(muted());
   const timers: number[] = [];
 
   onMount(() => {
@@ -71,6 +73,7 @@ const StationWorld: Component = () => {
     setMuted(next);
     storeMuted(next);
     sound.setMuted(next);
+    setJugMuted(next);
   };
   const stop = (e: Event) => e.stopPropagation();
   const playing = () => hud.mode === "play";

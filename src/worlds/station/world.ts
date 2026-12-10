@@ -14,6 +14,7 @@ import { createHubView, LOCKER_CODE } from "./hubView";
 import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./layout";
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
 import { createGrowView } from "./growView";
+import { createJugs } from "./jugs";
 import { createNookView } from "./nookView";
 import { Player } from "./player";
 import { ITEM, PLACE, UNLOCK } from "./pocket";
@@ -368,7 +369,10 @@ export function createStation(o: StationOptions) {
     if (load === "lights") shared.flicker.value = 0.3;
   };
 
-  const wakeAll = () => props.list.forEach((p) => p.body.wake());
+  const wakeAll = () => {
+    props.list.forEach((p) => p.body.wake());
+    jugs.forEach((j) => j.body.wake());
+  };
 
   const playSong = () => {
     const notes = [0, 4, 7, 9, 7, 4, 2, 4, 0];
@@ -453,6 +457,19 @@ export function createStation(o: StationOptions) {
     }
   }
   props.list.forEach(addProp);
+  const jugs = createJugs(physics, scene);
+  jugs.forEach((j, i) =>
+    targets.add({
+      id: `jug-${i}`,
+      label: () => "Water jug",
+      meshes: [j.object],
+      enabled: () => !player.grabber.held,
+      press: () => {
+        player.grabber.grab(j.body, j.body.position.clone(), eye);
+        play("pickup");
+      },
+    }),
+  );
   const removeProp = (p: Prop) => {
     if (player.grabber.held === p.body) player.grabber.release();
     targets.remove(propTargets.get(p)!);
@@ -815,7 +832,7 @@ export function createStation(o: StationOptions) {
       at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
       slot: (part: Part) => tinker.slot(part).toArray(),
       labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
-      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake }),
+      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
       use(id: string) {
         targets.list.find((x) => x.id === id)?.press?.();
       },
@@ -834,6 +851,7 @@ export function createStation(o: StationOptions) {
       interact.dispose();
       off.forEach((f) => f());
       for (const id of [...Object.values(PLACE), VENDING_PLACE]) pocket.at(id, false);
+      jugs.forEach((j) => j.dispose());
       player.dispose();
       physics.clear();
       disposeTree(scene);
