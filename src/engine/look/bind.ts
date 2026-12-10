@@ -1,71 +1,127 @@
-import type { Look } from "./look";
+import { Controls, isMoveKey } from "./controls";
+import { LOOK, type Look } from "./look";
 
 export interface BindOptions {
+  controls?: Controls;
   claim?: (e: PointerEvent) => boolean;
-  keys?: boolean;
+  lock?: boolean;
+}
+
+export interface LookBinding {
+  readonly locked: boolean;
+  suspend(on: boolean): void;
+  dispose(): void;
 }
 
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 
-export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}) {
+export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): LookBinding {
+  const lockable = (o.lock ?? look.mode === "first") && typeof el.requestPointerLock === "function";
   const touches = new Map<number, { x: number; y: number }>();
+  let suspended = false;
+
   const relative = (e: PointerEvent) => {
     const r = el.getBoundingClientRect();
     return [(e.clientX - r.left) / Math.max(1, r.width), (e.clientY - r.top) / Math.max(1, r.height)] as const;
+  };
+  const lock = () => {
+    if (!lockable || suspended || look.locked || document.pointerLockElement === el) return;
+    el.requestPointerLock().catch(() => undefined);
+  };
+  const onLockChange = () => {
+    look.locked = document.pointerLockElement === el;
+    if (look.locked) look.input = "mouse";
   };
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === "touch") {
       const last = touches.get(e.pointerId);
       if (!last) return;
-      look.move(e.clientX - last.x, e.clientY - last.y, "touch");
+      look.move(e.clientX - last.x, e.clientY - last.y, LOOK.touchSpan / Math.max(1, el.clientWidth));
       last.x = e.clientX;
       last.y = e.clientY;
       return;
     }
-    const [nx, ny] = relative(e);
-    look.pointer(nx, ny);
-    look.move(e.movementX, e.movementY, "mouse");
+    if (!look.locked) {
+      const [nx, ny] = relative(e);
+      look.pointer(nx, ny);
+    }
+    if (look.mode === "orbit" && !look.dragging) return;
+    // Chrome sometimes reports one huge movement on lock changes; a real hand never moves this far in one event.
+    if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
+    look.move(e.movementX, e.movementY);
   };
   const onDown = (e: PointerEvent) => {
-    if (e.pointerType !== "touch" || o.claim?.(e)) return;
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const [nx, ny] = relative(e);
-    look.touchAim(nx, ny);
+    if (e.pointerType === "touch") {
+      if (o.claim?.(e)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const [nx, ny] = relative(e);
+      look.touchAim(nx, ny);
+      if (look.mode === "orbit") look.grab();
+      return;
+    }
+    if (e.button !== 0) return;
+    if (look.mode === "orbit") {
+      look.grab();
+      el.setPointerCapture(e.pointerId);
+    } else lock();
   };
-  const onUp = (e: PointerEvent) => touches.delete(e.pointerId);
+  const onUp = (e: PointerEvent) => {
+    touches.delete(e.pointerId);
+    if (look.mode === "orbit" && touches.size === 0) look.release();
+  };
   const onLeave = (e: PointerEvent) => {
     if (e.pointerType !== "touch") look.leave();
   };
   const stop = () => {
     look.leave();
+    look.release();
     touches.clear();
+    o.controls?.clear();
   };
   const onHidden = () => document.hidden && stop();
   const onKey = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
-    if (look.key(e.code, e.type === "keydown")) e.preventDefault();
+    if (!o.controls || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+    const down = e.type === "keydown";
+    if (down && suspended) return;
+    if (o.controls.press(e.code, down)) e.preventDefault();
+    if (down && isMoveKey(e.code)) lock();
   };
+
   el.addEventListener("pointermove", onMove);
   el.addEventListener("pointerdown", onDown);
   el.addEventListener("pointerleave", onLeave);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
   window.addEventListener("blur", stop);
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKey);
   document.addEventListener("visibilitychange", onHidden);
-  if (o.keys !== false) {
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
-  }
-  return () => {
-    el.removeEventListener("pointermove", onMove);
-    el.removeEventListener("pointerdown", onDown);
-    el.removeEventListener("pointerleave", onLeave);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onUp);
-    window.removeEventListener("blur", stop);
-    document.removeEventListener("visibilitychange", onHidden);
-    window.removeEventListener("keydown", onKey);
-    window.removeEventListener("keyup", onKey);
+  document.addEventListener("pointerlockchange", onLockChange);
+
+  return {
+    get locked() {
+      return look.locked;
+    },
+    suspend(on: boolean) {
+      suspended = on;
+      if (!on) return;
+      o.controls?.clear();
+      if (document.pointerLockElement === el) document.exitPointerLock();
+    },
+    dispose() {
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      document.removeEventListener("visibilitychange", onHidden);
+      document.removeEventListener("pointerlockchange", onLockChange);
+      if (document.pointerLockElement === el) document.exitPointerLock();
+      look.locked = false;
+    },
   };
 }

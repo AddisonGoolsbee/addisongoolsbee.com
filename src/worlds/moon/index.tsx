@@ -422,7 +422,7 @@ const Compass = (props: { marks: CompassMark[]; touch: boolean }) => (
   <div
     data-testid="moon-compass"
     class="absolute left-1/2 -translate-x-1/2 top-16 sm:top-5 h-12 pointer-events-none"
-    style={{ width: props.touch ? "min(78vw, 320px)" : "min(42vw, 460px)" }}
+    style={{ width: props.touch ? "min(calc(100vw - 180px), 320px)" : "min(42vw, 460px)" }}
   >
     <div class="absolute inset-x-0 top-3 h-px bg-starlight/30" />
     <div class="absolute left-1/2 top-1.5 w-px h-3 bg-starlight/60" />

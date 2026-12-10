@@ -13,6 +13,8 @@ export const GRAB = {
   throwImpulse: 16,
   throwSpeed: 13,
   lift: 0.12,
+  lead: 10,
+  spin: 0.25,
 };
 
 export class Grabber {
@@ -20,6 +22,7 @@ export class Grabber {
   distance = 0;
   private spring: Spring | null = null;
   private damping = 0;
+  private eye = new Vector3();
   private listeners = new Set<(body: Body | null) => void>();
 
   constructor(
@@ -48,6 +51,7 @@ export class Grabber {
     this.world.springs.add(this.spring);
     this.held = body;
     this.distance = Math.min(GRAB.far, Math.max(GRAB.near, point.distanceTo(eye)));
+    this.eye.copy(eye);
     this.damping = body.angularDamping;
     body.angularDamping = GRAB.heldDamping;
     body.held = true;
@@ -58,6 +62,7 @@ export class Grabber {
   }
 
   aim(eye: Vector3, dir: Vector3) {
+    this.eye.copy(eye);
     if (this.spring) this.spring.target.copy(eye).addScaledVector(dir, this.distance);
   }
 
@@ -79,7 +84,9 @@ export class Grabber {
     const body = this.release();
     if (!body) return null;
     const speed = Math.min(GRAB.throwSpeed, GRAB.throwImpulse / body.mass);
-    body.velocity.addScaledVector(dir.clone().addScaledVector(up, GRAB.lift).normalize(), speed);
+    const toward = this.eye.clone().addScaledVector(dir, this.distance + GRAB.lead).sub(body.position).normalize();
+    body.velocity.copy(toward.addScaledVector(up, GRAB.lift).normalize()).multiplyScalar(speed);
+    body.angular.multiplyScalar(GRAB.spin);
     return body;
   }
 
