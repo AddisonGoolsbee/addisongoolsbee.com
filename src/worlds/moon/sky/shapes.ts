@@ -1,6 +1,5 @@
 import { LatheGeometry, Matrix4, Quaternion, Vector2, Vector3, type BufferGeometry } from "three";
 import { TriMesh, box, capsule, sphere, type World } from "../../../engine/physics3d";
-import { RADIUS } from "../terrain";
 import { CUBE, HOLE_AXIS, HOOP, INKWELL, LOCKET, SPRIG, TREE } from "./layout";
 
 const Y = new Vector3(0, 1, 0);
@@ -46,7 +45,6 @@ export const TRUNK = 1.5;
 export function addColliders(world: World) {
   const still = (shape: ReturnType<typeof sphere>, position: Vector3, quaternion?: Quaternion) =>
     world.add({ shape, kind: "static", position: position.clone(), quaternion, friction: 0.9, restitution: 0.1, grabbable: false });
-  still(sphere(RADIUS - 1.2), new Vector3());
   still(sphere(SPRIG.radius), SPRIG.center);
   still(sphere(LOCKET.core), LOCKET.center);
   still(sphere(HOOP.radius), HOOP.center);

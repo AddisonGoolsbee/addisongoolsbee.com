@@ -22,9 +22,8 @@ import {
   type Material,
   type Object3D,
 } from "three";
-import { flight, solveLaunch, type GravityField } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, rock, toon, withOutline } from "../../../engine/style";
-import { CUBE, FINDS, GROVE, HOLE_AXIS, HOOP, INKWELL, LANDINGS, LOCKET, ROUTES, SPRIG, TREE, type Route, type Spot } from "./layout";
+import { CUBE, FINDS, GROVE, HOLE_AXIS, HOOP, INKWELL, LOCKET, ROUTES, SPRIG, STREAM, TREE, type Spot } from "./layout";
 import { TRUNK, ringGeometry, ringMatrix, shellGeometry, shellMatrix } from "./shapes";
 
 const Y = new Vector3(0, 1, 0);
@@ -203,16 +202,26 @@ function padMesh(spot: Spot, tint: string, size = 1) {
   return { group: g, ring };
 }
 
-function arc(fields: GravityField[], r: Route, tint: string) {
-  const to = LANDINGS[r.to];
-  const from = r.pad.at.clone().addScaledVector(r.pad.up, 1.1);
-  const v = solveLaunch(fields, from, to.at.clone().addScaledVector(to.up, 1.1), r.time, 1 / 120);
-  const pts: number[] = [];
-  const n = Math.round(r.time / 0.09);
-  for (let i = 2; i < n - 1; i++) pts.push(...flight(fields, from, v, (i / n) * r.time, 1 / 120).toArray());
+function motes() {
+  const n = 46;
+  const pts = new Float32Array(n * 3);
+  const seeds: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) seeds.push([(hash(i, 2, 5) * 2 - 1) * STREAM.half * 0.8, hash(5, i, 2), (hash(2, 5, i) * 2 - 1) * STREAM.half * 0.8]);
   const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));
-  return new Points(g, new PointsMaterial({ color: color(tint), size: 3, sizeAttenuation: false, transparent: true, opacity: 0.75, depthWrite: false }));
+  g.setAttribute("position", new BufferAttribute(pts, 3));
+  const points = new Points(g, new PointsMaterial({ color: color("starlight"), size: 2.4, sizeAttenuation: false, transparent: true, opacity: 0.7, depthWrite: false }));
+  points.position.copy(SPRIG.center);
+  points.frustumCulled = false;
+  const span = STREAM.to - STREAM.from + 1;
+  const update = (time: number) => {
+    seeds.forEach(([x, k, z], i) => {
+      const t = (k + time * 0.18) % 1;
+      pts.set([x, STREAM.from - 0.5 + t * span, z], i * 3);
+    });
+    g.attributes.position.needsUpdate = true;
+  };
+  update(0);
+  return { points, update };
 }
 
 export interface SkyScene {
@@ -225,10 +234,11 @@ export interface SkyScene {
   grove: { group: Group; crown: Group };
   lamps: LampMaterial[];
   lanterns: Group;
-  arcs: Points[];
+  inkRocks: Mesh[];
+  motes: ReturnType<typeof motes>;
 }
 
-export function buildSkyScene(fields: GravityField[]): SkyScene {
+export function buildSkyScene(): SkyScene {
   const group = new Group();
   group.name = "sky";
 
@@ -277,6 +287,7 @@ export function buildSkyScene(fields: GravityField[]): SkyScene {
   group.add(cube);
 
   const lamps: LampMaterial[] = [];
+  const inkRocks: Mesh[] = [];
   const inkGeometry = rock(INKWELL.radius, 7.7, 2, 0.04, 1);
   paint(inkGeometry, "dusk", 0.12, (c) => (Math.sin(c.x * 2.1) * Math.sin(c.z * 1.7 + 1) > 0.6 ? color("muted") : null));
   const ink = new Mesh(inkGeometry, lampMaterial("#ffffff", { vertexColors: true, rim: 0.55 }));
@@ -290,7 +301,8 @@ export function buildSkyScene(fields: GravityField[]): SkyScene {
     const dir = new Vector3(Math.cos(a) * s, u, Math.sin(a) * s);
     const m = new Mesh(rock(0.25 + hash(i, 3, 3) * 0.3, i + 2.2, 0, 0.3, 0.7), lampMaterial(i % 3 ? "muted" : "crystal", { glow: i % 3 ? 0 : 0.05 }));
     lamps.push(m.material as LampMaterial);
-    group.add(place(m, { at: INKWELL.center.clone().addScaledVector(dir, INKWELL.radius), up: dir }, 0.05, i));
+    group.add(place(m, { at: INKWELL.center.clone().addScaledVector(dir, INKWELL.radius), up: dir }, 0.25, i));
+    inkRocks.push(m);
   }
   const lanterns = new Group();
   for (let i = 0; i < 8; i++) {
@@ -320,13 +332,12 @@ export function buildSkyScene(fields: GravityField[]): SkyScene {
       obj = n.group;
     }
     obj.name = f.item;
-    group.add(place(obj, f.spot, -0.02, 0.8));
+    group.add(place(obj, f.spot, 0.03, 0.8));
     finds.set(f.item, obj);
   }
 
   const pads = new Map<string, { ring: Mesh; group: Group }>();
   let sling: { spinner: Mesh; group: Group } | null = null;
-  const arcs: Points[] = [];
   for (const r of ROUTES) {
     const tint = r.kind === "on" ? "gold" : "starlight";
     if (r.id === "sling") {
@@ -343,12 +354,10 @@ export function buildSkyScene(fields: GravityField[]): SkyScene {
       group.add(p.group);
       pads.set(r.id, p);
     }
-    if (r.kind === "on") {
-      const a = arc(fields, r, "gold");
-      arcs.push(a);
-      group.add(a);
-    }
   }
 
-  return { group, pads, sling: sling!, finds, echoGlow: echoGlow!, tree: t.group, grove, lamps, lanterns, arcs };
+  const stream = motes();
+  group.add(stream.points);
+
+  return { group, pads, sling: sling!, finds, echoGlow: echoGlow!, tree: t.group, grove, lamps, lanterns, inkRocks, motes: stream };
 }

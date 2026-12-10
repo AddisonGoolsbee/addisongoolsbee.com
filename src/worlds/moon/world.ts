@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { createBody, type Body } from "./body";
 import { DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
@@ -16,14 +15,14 @@ export interface Boulder {
 export interface Tower {
   base: V3;
   up: V3;
-  radius: number;
-  top: number;
   note: number;
-  group: THREE.Group;
-  wobble: number;
-  wobbleVel: number;
-  axis: THREE.Vector3;
+  jugs: THREE.Mesh[];
   glow: THREE.ShaderMaterial & { uniforms: { uGlow: { value: number } } };
+}
+
+export interface Rock {
+  mesh: THREE.Mesh;
+  radius: number;
 }
 
 const rockTone = mix("moon", "paper-dim", 0.45);
@@ -58,7 +57,7 @@ export function buildWorld(reducedMotion: boolean) {
   const moonlet = buildMoonlet();
   scene.add(moonlet);
 
-  const rocks: { body: Body; mesh: THREE.Mesh }[] = [];
+  const rocks: Rock[] = [];
   const rockSpots: V3[] = [
     surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, -0.35), 4 / RADIUS),
     surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.5), 5.5 / RADIUS),
@@ -74,9 +73,9 @@ export function buildWorld(reducedMotion: boolean) {
     const radius = 0.22 + random() * 0.26;
     const geometry = rockGeometry(1000 + i, radius, i % 3 === 0 ? 1 : 0, rockTone, 0.4);
     const mesh = withHull(new THREE.Mesh(geometry, toon({ vertexColors: true })), 0.12);
-    const pos = scale(normalize(dir), surfaceRadius(normalize(dir)) + radius * 0.8);
-    const body = createBody(pos, radius * 0.85, [random() - 0.5, random() - 0.5, random() - 0.5, 1].map((v, _, a) => v / Math.hypot(...a)) as Body["rot"]);
-    rocks.push({ body, mesh });
+    mesh.position.set(...scale(normalize(dir), surfaceRadius(normalize(dir)) + radius * 0.8));
+    mesh.quaternion.set(random() - 0.5, random() - 0.5, random() - 0.5, 1).normalize();
+    rocks.push({ mesh, radius });
     scene.add(mesh);
   });
 
@@ -111,27 +110,22 @@ export function buildWorld(reducedMotion: boolean) {
     const dir = surfacePoint(HENGE, rotateAround(hengeFwd, hengeUp, a), 4.4 / RADIUS);
     const group = new THREE.Group();
     plant(group, dir, headingTowards(dir, HENGE), -0.05);
+    group.updateMatrixWorld(true);
     const material = toon({ vertexColors: true, glow: 0.25, opacity: 0.82 }) as Tower["glow"];
+    const jugs: THREE.Mesh[] = [];
     for (let k = 0; k < count; k++) {
       const m = new THREE.Mesh(jug, material);
-      m.position.y = k * 1.04;
+      m.position.y = k * 1.06;
       m.rotation.y = k * 0.7 + i;
       group.add(m);
+      m.updateMatrixWorld(true);
+      m.matrixWorld.decompose(m.position, m.quaternion, m.scale);
+      group.remove(m);
+      scene.add(m);
+      jugs.push(m);
     }
-    scene.add(group);
     const up = normalize(dir);
-    towers.push({
-      base: scale(up, surfaceRadius(up)),
-      up,
-      radius: 0.46,
-      top: surfaceRadius(up) + count * 1.04,
-      note: i,
-      group,
-      wobble: 0,
-      wobbleVel: 0,
-      axis: new THREE.Vector3(1, 0, 0),
-      glow: material,
-    });
+    towers.push({ base: scale(up, surfaceRadius(up)), up, note: i, jugs, glow: material });
   });
 
   const plaque = plaqueTexture();

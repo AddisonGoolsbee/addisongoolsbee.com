@@ -1,6 +1,7 @@
 import { angleBetween, dot, mulberry32, normalize, rotateAround, surfacePoint, type V3 } from "./vec";
 
 export const RADIUS = 36;
+export const GRAVITY = 4.2;
 
 export interface Crater {
   dir: V3;

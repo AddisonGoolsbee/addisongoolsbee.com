@@ -247,7 +247,7 @@ export function buildHatch() {
 
   const away = scale(headingTowards(HATCH, SPAWN), -1);
   plant(group, HATCH, cross(normalize(HATCH), away));
-  return { group, pivot, wheel, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
+  return { group, collar, shaft, pivot, wheel, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
 }
 
 function clothTexture() {
@@ -339,7 +339,7 @@ export function buildPad() {
   const beam = buildBeam(6);
   beam.scale.set(1.9, 1, 1.9);
   group.add(beam);
-  return { group, ring: ringMat, chevrons: chevrons.flat(), spring, beam: beam.material as THREE.ShaderMaterial };
+  return { group, base, ring: ringMat, chevrons: chevrons.flat(), spring, beam: beam.material as THREE.ShaderMaterial };
 }
 
 export function jugGeometry() {

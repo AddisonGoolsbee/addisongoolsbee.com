@@ -1,14 +1,13 @@
 import { Box3, Vector3 } from "three";
 import { planet, uniform, type GravityField } from "../../../engine/physics3d";
-import { RADIUS, SLING, SPAWN, surfaceRadius } from "../terrain";
-import { cross, normalize, scale, sub, tangent } from "../vec";
-import { PHYSICS } from "../walker";
+import { GRAVITY, RADIUS, SLING, SPAWN, surfaceRadius } from "../terrain";
+import { cross, headingTowards, normalize, scale, sub, surfacePoint, tangent } from "../vec";
 
 export type PlanetName = "sprig" | "locket" | "hoop" | "cube" | "inkwell";
 export type Where = PlanetName | "moon" | "space";
 
 export const PULL = 9;
-export const MOON_RANGE = 50;
+export const MOON_RANGE = 56;
 
 const up = normalize(SLING);
 const ahead = normalize(tangent(sub(SLING, scale(SPAWN, RADIUS)), up));
@@ -18,9 +17,13 @@ const local = (a: number, u: number, s: number) =>
 
 export const MOON_UP = new Vector3(...up);
 export const SLING_AT = new Vector3(...scale(SLING, surfaceRadius(SLING)));
+const homeDir = surfacePoint(normalize(SLING), headingTowards(normalize(SLING), SPAWN), 3.5 / RADIUS);
+const HOME_AT = new Vector3(...scale(homeDir, surfaceRadius(homeDir)));
 
-export const SPRIG = { center: local(26, 18, 0), radius: 3.2, range: 8 };
-export const LOCKET = { center: local(46, 30, 14), radius: 5, inner: 4.3, core: 1.3, hole: 0.42, range: 12 };
+export const SPRIG = { center: local(26, 18, 0), radius: 3.2, pull: 15, hold: 7, range: 11 };
+const GAP = new Vector3(0, 1, 0);
+export const LOCKET = { center: SPRIG.center.clone().addScaledVector(GAP, 15.6), radius: 5, inner: 4.3, core: 1.3, hole: 0.42, range: 14 };
+export const STREAM = { half: 0.9, from: SPRIG.radius + 1.5, to: 15.6 - LOCKET.radius - 1.5, pull: 21, falloff: 0.3 };
 export const HOOP = { center: local(64, 22, -6), radius: 3, range: 6.5, inside: 5.5, outside: 9, rail: 0.7, thick: 0.3, clear: 3.8 };
 export const CUBE = { center: local(48, 46, -28), half: 3.2, depth: 3.5, falloff: 1.4 };
 export const INKWELL = { center: local(22, 36, -30), radius: 4.5, range: 11 };
@@ -106,8 +109,8 @@ const mixDir = (...parts: [Vector3, number][]) => parts.reduce((s, [v, k]) => s.
 const fromMoon = (c: Vector3) => toward(c, SLING_AT);
 
 export const LANDINGS: Record<Where, Spot> = {
-  moon: { at: SLING_AT.clone(), up: MOON_UP.clone(), planet: "moon" },
-  space: { at: SLING_AT.clone(), up: MOON_UP.clone(), planet: "moon" },
+  moon: { at: HOME_AT.clone(), up: HOME_AT.clone().normalize(), planet: "moon" },
+  space: { at: HOME_AT.clone(), up: HOME_AT.clone().normalize(), planet: "moon" },
   sprig: sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([fromMoon(SPRIG.center), 1], [MOON_UP, 1.2])),
   locket: sphereSpot("locket", LOCKET.center, LOCKET.radius, mixDir([toward(LOCKET.center, SPRIG.center), 1], [MOON_UP, 0.8])),
   hoop: { at: ringPoint(ringAngle(LOCKET.center)), up: new Vector3(0, 1, 0), planet: "hoop" },
@@ -132,7 +135,6 @@ function route(id: string, kind: "on" | "home", pad: Spot, to: Where): Route {
 
 export const ROUTES: Route[] = [
   route("sling", "on", { at: SLING_AT.clone(), up: MOON_UP.clone(), planet: "moon" }, "sprig"),
-  route("sprig-on", "on", sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([toward(SPRIG.center, LOCKET.center), 1], [MOON_UP, 0.5])), "locket"),
   route("sprig-home", "home", sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([fromMoon(SPRIG.center), 1], [toward(SPRIG.center, LOCKET.center), -0.6])), "moon"),
   route("locket-on", "on", { at: LOCKET.center.clone().addScaledVector(HOLE_AXIS, LOCKET.core), up: HOLE_AXIS.clone(), planet: "locket" }, "hoop"),
   route("locket-home", "home", sphereSpot("locket", LOCKET.center, LOCKET.radius, mixDir([fromMoon(LOCKET.center), 1], [HOLE_AXIS, -0.4])), "moon"),
@@ -157,7 +159,9 @@ export const FINDS: Find[] = [
   { item: "sky-night", label: "Scrap of night", spot: sphereSpot("inkwell", INKWELL.center, INKWELL.radius, toward(INKWELL.center, CUBE.center).cross(MOON_UP)) },
 ];
 
-export const TREE = sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([fromMoon(SPRIG.center), -0.4], [MOON_UP, 1]));
+export const SPRIG_GAP = sphereSpot("sprig", SPRIG.center, SPRIG.radius, GAP);
+
+export const TREE = sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([fromMoon(SPRIG.center).cross(toward(SPRIG.center, LOCKET.center)), -1], [MOON_UP, 0.4]));
 export const GROVE = sphereSpot("sprig", SPRIG.center, SPRIG.radius, mixDir([fromMoon(SPRIG.center), 0.3], [MOON_UP, -1]));
 
 export interface Fields {
@@ -199,8 +203,11 @@ export function skyFields(): Fields {
     list.push(f);
     owner.push(w);
   };
-  add(planet(new Vector3(), RADIUS, PHYSICS.gravity, MOON_RANGE, "moon"), "moon");
-  add(planet(SPRIG.center, SPRIG.radius, PULL, SPRIG.range, "sprig"), "sprig");
+  add(planet(new Vector3(), RADIUS, GRAVITY, MOON_RANGE, "moon"), "moon");
+  add(planet(SPRIG.center, SPRIG.hold, SPRIG.pull, SPRIG.range, "sprig"), "sprig");
+  const c = SPRIG.center;
+  const { half, from, to, pull, falloff } = STREAM;
+  add(uniform(GAP.clone().multiplyScalar(pull), new Box3(new Vector3(c.x - half, c.y + from, c.z - half), new Vector3(c.x + half, c.y + to, c.z + half)), falloff), "space");
   add(planet(LOCKET.center, LOCKET.radius, PULL, LOCKET.range, "locket"), "locket");
   add(planet(HOOP.center, HOOP.radius, PULL, HOOP.range, "hoop"), "hoop");
   for (const region of ringBoxes()) add(uniform(new Vector3(0, -PULL, 0), region, 0.6), "hoop");

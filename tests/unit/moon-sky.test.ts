@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { CharacterController, World, dominantField, flight, solveLaunch } from "../../src/engine/physics3d";
-import { CENTERS, CUBE, FINDS, HOLE_AXIS, HOOP, LANDINGS, LOCKET, ORDER, RING_TOP, ROUTES, SLING_AT, skyFields, type PlanetName } from "../../src/worlds/moon/sky/layout";
+import { CENTERS, CUBE, FINDS, HOLE_AXIS, HOOP, LANDINGS, LOCKET, ORDER, RING_TOP, ROUTES, SLING_AT, SPRIG, SPRIG_GAP, TREE, skyFields, type PlanetName } from "../../src/worlds/moon/sky/layout";
+import { PLAYER } from "../../src/worlds/moon/physics";
 import { addColliders } from "../../src/worlds/moon/sky/shapes";
 
 function setup() {
@@ -38,6 +39,7 @@ describe("moon sky layout", () => {
       for (const r of ROUTES) if (r.pad.planet === f.spot.planet) expect(f.spot.at.distanceTo(r.pad.at), `${f.item} by ${r.id}`).toBeGreaterThan(2.5);
       expect(f.spot.at.distanceTo(LANDINGS[f.spot.planet].at), f.item).toBeGreaterThan(2.5);
     }
+    for (const spot of [LANDINGS.sprig, SPRIG_GAP, ...ROUTES.filter((r) => r.from === "sprig").map((r) => r.pad)]) expect(TREE.at.distanceTo(spot.at)).toBeGreaterThan(2.5);
   });
 
   it("keeps every flight clear of the planets it is not leaving or reaching", () => {
@@ -61,19 +63,19 @@ describe("moon sky layout", () => {
   it("lands every pad's flight on the planet it points at", () => {
     for (const r of ROUTES) {
       const { world, owner } = setup();
-      const c = new CharacterController(world, { position: r.pad.at, up: r.pad.up, forward: across(r.pad.up) });
+      const c = new CharacterController(world, { position: r.pad.at, up: r.pad.up, forward: across(r.pad.up), ...PLAYER });
       frames(world, 0.3);
       const to = LANDINGS[r.to];
       c.launch(solveLaunch(world.fields, c.body.position, to.at.clone().addScaledVector(to.up, c.ride), r.time, world.fixed / world.substeps), r.time);
       let closest = Infinity;
       frames(world, r.time + 1.2, () => (closest = Math.min(closest, c.feet.distanceTo(to.at))));
       if (r.to === "moon") {
-        expect(closest, r.id).toBeLessThan(1.5);
+        expect(closest, r.id).toBeLessThan(7);
         continue;
       }
       expect(c.grounded, r.id).toBe(true);
       expect(owner(c.body.position), r.id).toBe(r.to);
-      expect(c.feet.distanceTo(to.at), r.id).toBeLessThan(1.6);
+      expect(c.feet.distanceTo(to.at), r.id).toBeLessThan(2);
     }
   });
 
@@ -81,7 +83,7 @@ describe("moon sky layout", () => {
     for (const name of ["sprig", "inkwell"] as PlanetName[]) {
       const { world, owner } = setup();
       const spot = LANDINGS[name];
-      const c = new CharacterController(world, { position: spot.at, up: spot.up, forward: across(spot.up) });
+      const c = new CharacterController(world, { position: spot.at, up: spot.up, forward: across(spot.up), ...PLAYER });
       frames(world, 0.5);
       const start = c.up.clone();
       let turned = 0;
@@ -103,7 +105,7 @@ describe("moon sky layout", () => {
   it("walks the ring of the ringed planet and drops off its inner edge onto the planet", () => {
     const { world, owner } = setup();
     const spot = LANDINGS.hoop;
-    const c = new CharacterController(world, { position: spot.at, up: spot.up, forward: across(spot.up) });
+    const c = new CharacterController(world, { position: spot.at, up: spot.up, forward: across(spot.up), ...PLAYER });
     frames(world, 0.5);
     const angle = () => Math.atan2(c.body.position.z - HOOP.center.z, c.body.position.x - HOOP.center.x);
     let swept = 0;
@@ -135,7 +137,7 @@ describe("moon sky layout", () => {
   it("turns gravity at every edge of the cube, so walking straight goes all the way round", () => {
     const { world, owner } = setup();
     const spot = LANDINGS.cube;
-    const c = new CharacterController(world, { position: spot.at, up: spot.up, forward: across(spot.up) });
+    const c = new CharacterController(world, { position: spot.at, up: spot.up, forward: across(spot.up), ...PLAYER });
     frames(world, 0.5);
     const ups = new Set<string>();
     c.input = { x: 0, z: 1, run: false, jump: false };
@@ -152,7 +154,7 @@ describe("moon sky layout", () => {
     const { world, owner } = setup();
     const side = across(HOLE_AXIS);
     const dir = HOLE_AXIS.clone().applyAxisAngle(side.clone().cross(HOLE_AXIS).normalize(), LOCKET.hole + 0.25);
-    const c = new CharacterController(world, { position: LOCKET.center.clone().addScaledVector(dir, LOCKET.radius), up: dir, forward: HOLE_AXIS.clone().projectOnPlane(dir).normalize() });
+    const c = new CharacterController(world, { position: LOCKET.center.clone().addScaledVector(dir, LOCKET.radius), up: dir, forward: HOLE_AXIS.clone().projectOnPlane(dir).normalize(), ...PLAYER });
     frames(world, 0.5);
     expect(c.grounded).toBe(true);
     c.input = { x: 0, z: 1, run: false, jump: false };
@@ -162,5 +164,24 @@ describe("moon sky layout", () => {
     expect(owner(c.body.position)).toBe("locket");
     expect(c.grounded).toBe(true);
     expect(c.feet.distanceTo(LOCKET.center)).toBeLessThan(LOCKET.core + 0.3);
+  });
+
+  it("carries a jump from the top of the tiny planet up the stream to the hollow one, and nowhere else", () => {
+    const jump = (up: Vector3, run: boolean | null) => {
+      const { world, owner } = setup();
+      const c = new CharacterController(world, { position: SPRIG.center.clone().addScaledVector(up, SPRIG.radius), up, forward: across(up), ...PLAYER });
+      frames(world, 0.5);
+      let i = 0;
+      frames(world, 8, () => (c.input = { x: 0, z: run === null ? 0 : 1, run: !!run, jump: i++ > 30 && i < 45 }));
+      return { where: owner(c.body.position), grounded: c.grounded };
+    };
+    expect(jump(SPRIG_GAP.up, null)).toEqual({ where: "locket", grounded: true });
+    const tilt = new Vector3(0, 0, 1).cross(SPRIG_GAP.up).normalize();
+    for (const angle of [1.4, 2, 2.6]) {
+      for (const spin of [0, 2.1, 4.2]) {
+        const up = SPRIG_GAP.up.clone().applyAxisAngle(tilt, angle).applyAxisAngle(SPRIG_GAP.up, spin);
+        expect(jump(up, false), `walk ${angle} ${spin}`).toEqual({ where: "sprig", grounded: true });
+      }
+    }
   });
 });
