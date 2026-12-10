@@ -568,7 +568,7 @@ export function createStation(o: StationOptions) {
       const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
       dir.addScaledVector(f, fwd).addScaledVector(r, side);
       if (input.held("Space")) dir.add(c.up);
-      if (input.held("ControlLeft", "KeyC")) dir.sub(c.up);
+      if (input.held("KeyC")) dir.sub(c.up);
       player.drift(dir, dt);
       c.input = { x: 0, z: 0, run: false, jump: false };
     } else {
