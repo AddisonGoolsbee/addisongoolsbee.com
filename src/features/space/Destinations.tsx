@@ -8,10 +8,6 @@ import { bodies, departure, DESTINATIONS, forgetTaps, hovered, setDeparture, set
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
 const prefetch = (d: Destination) => void worlds[`../../worlds${d.href}/index.tsx`]();
 
-const INTRO_AT = 2200;
-const INTRO_STEP = 260;
-const INTRO_HOLD = 2600;
-const INTRO_SOLO = 1500;
 const EDGE = 8;
 const GAP = 12;
 const CONTROLS = ".navbarButton, img[alt=logo]";
@@ -22,8 +18,6 @@ const SIDES: Side[] = ["above", "below", "left", "right"];
 type Rect = { x: number; y: number; w: number; h: number };
 type Obstacle = Rect & { weight: number };
 type Spot = { anchor: HTMLAnchorElement; chip: HTMLSpanElement; tail: HTMLSpanElement; side?: Side };
-
-let introduced = false;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
@@ -51,7 +45,6 @@ const Destinations: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const navigate = useNavigate();
   const [focused, setFocused] = createSignal<DestinationId | null>(null);
-  const [intro, setIntro] = createSignal<DestinationId[]>([]);
   const [travelling, setTravelling] = createSignal<DestinationId | null>(null);
   const spots: Partial<Record<DestinationId, Spot>> = {};
   let veil!: HTMLDivElement;
@@ -60,7 +53,7 @@ const Destinations: Component = () => {
   holdTakeover("travel", () => travelling() !== null);
   const open = () => !changelogVisible() && freeFor("travel");
   const shown = (id: DestinationId) =>
-    travelling() === id || (open() && (hovered() === id || focused() === id || tapped() === id || intro().includes(id)));
+    travelling() === id || (open() && (hovered() === id || focused() === id || tapped() === id));
   const anyShown = () => DESTINATIONS.some((d) => shown(d.id));
 
   const place = () => {
@@ -170,14 +163,7 @@ const Destinations: Component = () => {
   onMount(() => {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", replace);
-    const solo = window.matchMedia("(pointer: coarse)").matches;
-    const timers = introduced ? [] : DESTINATIONS.map((d, i) =>
-      setTimeout(() => setIntro((all) => (solo ? [d.id] : [...all, d.id])), INTRO_AT + i * (solo ? INTRO_SOLO : INTRO_STEP)),
-    );
-    if (!introduced) timers.push(setTimeout(() => setIntro([]), INTRO_AT + (solo ? DESTINATIONS.length * INTRO_SOLO : INTRO_HOLD + DESTINATIONS.length * INTRO_STEP)));
-    introduced = true;
     onCleanup(() => {
-      timers.forEach(clearTimeout);
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", replace);
@@ -233,11 +219,7 @@ const Destinations: Component = () => {
                   <span class="relative flex items-center gap-1.5 font-display text-[15px] font-semibold leading-tight text-ink">
                     <span class="h-2 w-2 shrink-0 rounded-full" style={{ background: d.core, "box-shadow": `0 0 8px ${d.glow}` }} />
                     {d.title}
-                    <span class="text-turquoise" aria-hidden="true">
-                      →
-                    </span>
                   </span>
-                  <span class="relative mt-0.5 block font-sans text-xs leading-snug text-muted">{d.line}</span>
                 </span>
               </a>
             </Show>
