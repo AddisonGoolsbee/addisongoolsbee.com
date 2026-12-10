@@ -6,6 +6,7 @@ type Probe = {
   moved(id: string): number;
   face(id: string): void;
   stand(x: number, z: number): void;
+  facePoint(x: number, y: number, z: number): void;
   grab(id: string): void;
   look(dx: number, dy: number): void;
   position(id: string): number[] | null;
@@ -76,12 +77,32 @@ test("the lab paints a room and turns 1:1 with the mouse, no click needed", asyn
   const turned = await yaw();
   await page.mouse.move(685, 400);
   await expect.poll(yaw).toBeCloseTo(turned - 40 * 0.0022, 3);
-  await expect(page.getByTestId("lab-hint")).toContainText("Esc frees the mouse");
+  await expect(page.getByTestId("lab-hint")).toHaveCount(0);
+});
+
+test("the Home door swings open as you pull it, and the view holds still while you do", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.__lab.stand(3.9, 6.6);
+    window.__lab.facePoint(4.15, 1.2, 7.9);
+  });
+  await centre(page);
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "home-door");
+  await expect(page.getByTestId("interact-label")).toHaveText("Home");
+  const yaw = await lab(page).getAttribute("data-yaw");
+  await page.mouse.down();
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
+  for (let y = 410; y <= 700; y += 10) await page.mouse.move(640, y);
+  await expect.poll(async () => Number(await lab(page).getAttribute("data-door"))).toBeGreaterThan(0.3);
+  expect(await lab(page).getAttribute("data-yaw")).toBe(yaw);
+  await page.mouse.up();
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "");
+  await expect(page).toHaveURL(/\/lab$/);
 });
 
 test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {
   await open(page);
-  await grab(page, "rock-1", 4.5, 3.5);
+  await grab(page, "rock-1", 4.0, -0.4);
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__lab.face("crate-6"));
   await page.waitForTimeout(400);
