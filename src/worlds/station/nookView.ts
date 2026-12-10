@@ -156,12 +156,11 @@ export function createNookView(scene: THREE.Scene, pried: boolean, hooks: NookHo
           hooks.play("clatter");
           hooks.pried();
         }
-        return null;
       },
     },
     {
       id: "taped-fuse",
-      label: () => "A spare fuse, taped inside the duct",
+      label: () => "The spare fuse taped inside the duct",
       verb: () => "Take",
       meshes: [fuse],
       reach: 2.4,
@@ -169,24 +168,22 @@ export function createNookView(scene: THREE.Scene, pried: boolean, hooks: NookHo
       press: () => {
         fuse.visible = false;
         hooks.takeFuse();
-        return null;
       },
     },
     {
       id: "ration",
-      label: () => "Half a ration bar",
+      label: () => "The half eaten ration bar",
       verb: () => "Take",
       meshes: [ration],
       enabled: () => ration.visible,
       press: () => {
         ration.visible = false;
         hooks.takeRation();
-        return null;
       },
     },
     {
       id: "tape-player",
-      label: () => "A tape player · one tape, very worn",
+      label: () => "Tape player · one tape, very worn",
       verb: () => "Play",
       meshes: [tape2],
       press: () => {
@@ -194,13 +191,12 @@ export function createNookView(scene: THREE.Scene, pried: boolean, hooks: NookHo
           songCooldown = 6;
           hooks.song();
         }
-        return null;
       },
     },
     ...papers.map(
       (p, i): Target => ({
         id: `drawing-${i}`,
-        label: () => ["A drawing: 'my lodger'", "A map of the station, crate 7 circled", "'it feeds on rations'"][i],
+        label: () => ["Drawing · 'my lodger'", "Map of the station · crate 7 circled", "Note · 'it feeds on rations'"][i],
         verb: () => "Look",
         meshes: [p],
         press: () => null,

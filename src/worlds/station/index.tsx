@@ -29,7 +29,7 @@ const StationWorld: Component = () => {
   const [hud, setHud] = createStore<HudState>({
     mode: "intro",
     area: "airlock",
-    prompt: null,
+    hover: "",
     held: null,
     airlock: "vacuum",
     pressure: "0.00",
@@ -54,7 +54,6 @@ const StationWorld: Component = () => {
       root,
       canvas,
       reducedMotion,
-      touch: touch(),
       sound,
       navigate: (path) => navigate(path),
       hud: {
@@ -110,10 +109,10 @@ const StationWorld: Component = () => {
       data-zerog={String(hud.zeroG)}
       data-walked={hud.walked}
       data-held={hud.held ?? ""}
-      data-prompt={hud.prompt?.label ?? ""}
+      data-hover={hud.hover}
       data-crouched={String(hud.crouched)}
       class="fixed inset-0 overflow-hidden bg-space select-none font-display text-starlight"
-      style={{ "touch-action": "none", "-webkit-user-select": "none", cursor: hud.prompt ? "pointer" : "default" }}
+      style={{ "touch-action": "none", "-webkit-user-select": "none" }}
     >
       <canvas ref={canvas} data-testid="station-canvas" class="absolute inset-0 w-full h-full block outline-none" />
 
@@ -167,17 +166,6 @@ const StationWorld: Component = () => {
         </p>
       </Show>
 
-      <Show when={playing() && !touch() && hud.prompt}>
-        {(p) => (
-          <div class="absolute pointer-events-none" style={{ left: `${Math.min(p().x + 18, window.innerWidth - 260)}px`, top: `${p().y + 18}px` }}>
-            <div data-testid="station-prompt" class="flex items-center gap-2 rounded-full bg-night/85 pl-1.5 pr-3 py-1 ring-1 ring-gold/40 motion-safe:animate-pop-in whitespace-nowrap">
-              <kbd class="rounded-full bg-gold text-ink px-2 text-sm font-semibold">{p().verb}</kbd>
-              <span class="text-sm">{p().label}</span>
-            </div>
-          </div>
-        )}
-      </Show>
-
       <Show when={playing() && hud.held}>
         <div class="absolute bottom-16 inset-x-0 flex justify-center pointer-events-none">
           <p data-testid="station-held" class="rounded-full bg-night/80 px-4 py-1.5 text-sm ring-1 ring-lagoon/50">
@@ -190,10 +178,10 @@ const StationWorld: Component = () => {
         <div class="absolute bottom-5 inset-x-0 flex justify-center pointer-events-none px-4">
           <p data-testid="station-hint" class="text-center text-xs sm:text-sm text-starlight/75 bg-night/60 rounded-full px-4 py-1.5">
             {touch()
-              ? "Left thumb moves, drag to look, tap things to use them"
+              ? "Left thumb moves, drag on the right to look, tap things to use them"
               : hud.zeroG
                 ? "Zero g: WASD drifts where you look, Space and C go up and down"
-                : "WASD to walk · Move the mouse to look · Click or E to use · Space to jump"}
+                : "Move the mouse to look, WASD to move, Space to jump, Esc frees the mouse"}
           </p>
         </div>
       </Show>
@@ -202,20 +190,6 @@ const StationWorld: Component = () => {
         <div class="absolute left-8 bottom-14 w-28 h-28 rounded-full ring-2 ring-starlight/20 pointer-events-none" />
         <div class="absolute left-1/2 top-1/2 w-2 h-2 -ml-1 -mt-1 rounded-full bg-starlight/70 pointer-events-none" />
         <div class="absolute right-5 bottom-10 flex flex-col items-end gap-3" on:pointerdown={stop}>
-          <Show when={!hud.held && hud.prompt}>
-            {(p) => (
-              <button
-                type="button"
-                data-testid="station-act"
-                class="press pointer-events-auto max-w-[55vw] rounded-full press-gold text-ink px-5 py-3 text-base font-semibold motion-safe:animate-pop-in"
-                on:pointerdown={() => station?.act(true)}
-                on:pointerup={() => station?.act(false)}
-                on:pointercancel={() => station?.act(false)}
-              >
-                {p().verb} · {p().label.split(" · ")[0]}
-              </button>
-            )}
-          </Show>
           <Show when={hud.held}>
             <div class="flex gap-2">
               <button type="button" class="press pointer-events-auto rounded-full bg-night/80 text-starlight px-4 py-3 font-semibold ring-1 ring-starlight/30" on:pointerdown={() => station?.drop()}>

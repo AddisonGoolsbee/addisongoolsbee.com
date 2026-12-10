@@ -80,6 +80,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
   group.add(hatch);
   const hatchState = { value: 1 };
   let pulled = 0;
+  let pulling = false;
   let launching = false;
   const podGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTexture(), color: "#ff4d6d", transparent: true, depthWrite: false, opacity: 0.5 }));
   podGlow.position.set(-7.0, 1.95, -33);
@@ -100,10 +101,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       label: () => "Telescope",
       verb: () => "Look through",
       meshes: [tube],
-      press: () => {
-        hooks.scope();
-        return null;
-      },
+      press: () => hooks.scope(),
     },
     {
       id: "pod-handle",
@@ -111,24 +109,16 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       verb: () => "Pull",
       meshes: [handle],
       enabled: () => !launching,
-      press: () => ({
-        drag(_dx, dy) {
-          pulled = Math.min(1, Math.max(0, pulled + dy / 120));
-        },
-        hold(dt) {
-          pulled = Math.min(1, pulled + dt * 1.4);
-        },
-        release() {
-          if (pulled < 0.95) pulled = 0;
-        },
-      }),
+      press: () => {
+        pulling = true;
+      },
     },
     {
       id: "pod-hatch",
-      label: () => "Escape pod",
-      verb: () => "Peek in",
+      label: () => "Escape pod sign",
+      verb: () => "Tap",
       meshes: [podSign],
-      press: () => null,
+      press: () => hooks.play("thud", 0.5),
     },
   ];
 
@@ -147,6 +137,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       open.value += open.vel * dt;
       floorSlats.forEach((s, i) => (s.rotation.x = Math.min(1, Math.max(0, open.value * 1.4 - i * 0.07)) * (Math.PI / 2)));
       windowSlats.forEach((s, i) => (s.rotation.x = Math.min(1, Math.max(0, open.value * 1.4 - i * 0.1)) * (Math.PI / 2)));
+      if (pulling) pulled = Math.min(1, pulled + dt * 1.6);
       handle.position.y = 2.35 - pulled * 0.55;
       if (pulled >= 0.95 && !launching) {
         launching = true;

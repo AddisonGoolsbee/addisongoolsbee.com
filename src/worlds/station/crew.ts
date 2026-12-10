@@ -259,8 +259,8 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
   const targets: Target[] = [
     {
       id: "clock-watch",
-      label: () => "A stopped pocket watch · it says 7:59",
-      verb: () => "Take the watch",
+      label: () => "The watch · stopped at 7:59",
+      verb: () => "Take",
       meshes: [watch],
       enabled: () => watch.visible,
       press: () => {
@@ -268,13 +268,12 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
           hooks.play("pickup");
           watch.visible = false;
         }
-        return null;
       },
     },
     {
       id: "nav-chart",
-      label: () => "Torn star chart · something circled twice",
-      verb: () => "Pull the chart",
+      label: () => "The chart · torn, one spot circled twice",
+      verb: () => "Pull",
       meshes: [sheet],
       enabled: () => sheet.visible,
       press: () => {
@@ -282,7 +281,6 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
           hooks.play("pickup");
           sheet.visible = false;
         }
-        return null;
       },
     },
     {
@@ -295,7 +293,6 @@ export function createCrew(scene: THREE.Scene, hooks: CrewHooks) {
         hooks.play("thud", 0.9);
         for (const s of vending.spirals) s.rotation.z += 0.3;
         hooks.toast(hooks.has(CHAIN.token) ? "It rattles. The slot looks like it wants something in your pocket." : "It rattles. Nothing drops. The coin slot sticker shows a ring with a hole in it.");
-        return null;
       },
     },
   ];

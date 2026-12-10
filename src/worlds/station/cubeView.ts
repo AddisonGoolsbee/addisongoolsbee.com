@@ -140,7 +140,6 @@ export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHo
       press: () => {
         swing.target = swing.target ? 0 : 2.3;
         swing.vel += swing.target ? 4 : -4;
-        return null;
       },
     },
     {
@@ -150,7 +149,6 @@ export function createCubeView(scene: THREE.Scene, code: number[], hooks: CubeHo
       meshes: [stand, cup],
       press: () => {
         hooks.tryMoon();
-        return null;
       },
     },
   ];

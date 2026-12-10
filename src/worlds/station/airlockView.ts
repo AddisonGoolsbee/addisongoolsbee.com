@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { BAND, BOLTS, createAirlock, flow, inBand, LINE, openedAirlock, RELIEF_AT, stepAirlock, valve, type Airlock, type AirlockEvent } from "./airlock";
+import { BAND, BOLTS, createAirlock, flow, inBand, LINE, openedAirlock, RELIEF_AT, stepAirlock, TURNS, valve, type Airlock, type AirlockEvent } from "./airlock";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, labelPlate, meshOf, Puffs, wheelMesh } from "./parts";
 import type { Cue } from "./sound";
-import type { Handle, Target } from "./targets";
+import type { Target } from "./targets";
 
 const MAX_ATM = 1.2;
 const SWEEP = (270 * Math.PI) / 180;
@@ -136,42 +136,21 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   const tmp = new THREE.Vector3();
   let emitCarry = 0;
 
-  let pendingTurns = 0;
-  let grabbedWheel = false;
-  let crank = 0;
+  let turnGoal = model.wheel;
+  let turnDir = 1;
+  let pulling = false;
   let leverTarget: number | null = null;
-  let lastAngle: number | null = null;
-  let wheelScreen = { x: 0, y: 0 };
 
   const targets: Target[] = [
     {
       id: "airlock-wheel",
       label: () => (model.state === "open" ? "Pressure valve (closed off)" : `Pressure valve · ${Math.round(valve(model) * 100)}% open`),
-      verb: () => "Turn",
+      verb: () => (turnDir > 0 ? "Turn" : "Close"),
       meshes: [wheel],
       enabled: () => model.state !== "open" && model.state !== "unbolting",
-      press: (): Handle => {
-        grabbedWheel = true;
-        lastAngle = null;
-        return {
-            drag(_dx, _dy, x, y) {
-              const a = Math.atan2(y - wheelScreen.y, x - wheelScreen.x);
-              if (lastAngle !== null) {
-                let d = a - lastAngle;
-                if (d > Math.PI) d -= Math.PI * 2;
-                if (d < -Math.PI) d += Math.PI * 2;
-                pendingTurns += -d / (Math.PI * 2);
-              }
-              lastAngle = a;
-            },
-            hold() {
-              crank = 0.6;
-            },
-            release() {
-              grabbedWheel = false;
-              crank = 0;
-            },
-          };
+      press: () => {
+        turnGoal = Math.min(TURNS, Math.max(0, turnGoal + turnDir * 0.25));
+        if (turnGoal >= TURNS || turnGoal <= 0) turnDir = -turnDir;
       },
     },
     {
@@ -181,18 +160,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       meshes: [lever],
       enabled: () => model.state !== "open" && model.state !== "unbolting",
       press: () => {
+        pulling = true;
         leverTarget = model.lever;
-        return {
-          drag(_dx, dy) {
-            leverTarget = Math.min(1, Math.max(0, (leverTarget ?? 0) + dy / 140));
-          },
-          hold(dt) {
-            leverTarget = Math.min(1, (leverTarget ?? 0) + dt * 1.6);
-          },
-          release() {
-            leverTarget = null;
-          },
-        };
       },
     },
     {
@@ -203,7 +172,6 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       press: () => {
         needleSpring.vel += 2.5 * (Math.random() > 0.5 ? 1 : -1);
         hooks.play("click");
-        return null;
       },
     },
     {
@@ -212,10 +180,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       verb: () => "Knock",
       meshes: leaves,
       enabled: () => model.state !== "open",
-      press: () => {
-        hooks.play("thud", 0.6);
-        return null;
-      },
+      press: () => hooks.play("thud", 0.6),
     },
     {
       id: "airlock-relief",
@@ -226,7 +191,6 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       press: () => {
         model.relief = 0.5;
         popRelief();
-        return null;
       },
     },
   ];
@@ -281,14 +245,16 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
     get open() {
       return model.door > 0.6;
     },
-    update(dt: number, time: number, camera: THREE.Camera, w: number, h: number) {
-      tmp.copy(wheel.position).project(camera);
-      wheelScreen = { x: (tmp.x * 0.5 + 0.5) * w, y: (-tmp.y * 0.5 + 0.5) * h };
-      let torque = 0;
-      if (grabbedWheel) torque = crank ? 9 * (crank - model.spin) : 16 * (pendingTurns / Math.max(dt, 1e-3) - model.spin);
-      pendingTurns = 0;
+    update(dt: number, time: number) {
+      const torque = Math.abs(turnGoal - model.wheel) > 0.004 ? 18 * ((turnGoal - model.wheel) * 5 - model.spin) : 0;
+      if (pulling) {
+        leverTarget = Math.min(1, (leverTarget ?? 0) + dt * 2.4);
+        if (model.jammed || model.state === "unbolting") {
+          pulling = false;
+          leverTarget = null;
+        }
+      }
       for (const e of stepAirlock(model, { torque, lever: leverTarget }, dt)) onEvent(e);
-      if (crank) crank = 0;
 
       wheel.rotation.x = model.wheel * Math.PI * 2;
       leverPivot.rotation.x = model.lever * 1.9;

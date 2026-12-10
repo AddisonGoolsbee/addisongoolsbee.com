@@ -1,10 +1,5 @@
 import * as THREE from "three";
-
-export interface Handle {
-  drag?(dx: number, dy: number, x: number, y: number): void;
-  hold?(dt: number): void;
-  release?(): void;
-}
+import type { Interact } from "../../engine/interact";
 
 export interface Target {
   id: string;
@@ -13,45 +8,51 @@ export interface Target {
   meshes: THREE.Object3D[];
   reach?: number;
   enabled?(): boolean;
-  press(): Handle | null;
+  press(): void;
 }
 
-export interface Hover {
-  target: Target;
-  distance: number;
-  point: THREE.Vector3;
-}
+const REACH = 2.8;
 
 export class Targets {
   readonly list: Target[] = [];
-  private ray = new THREE.Raycaster();
-  private ndc = new THREE.Vector2();
-  private owner = new Map<THREE.Object3D, Target>();
+  private live = new Map<string, { text: string; off: (() => void)[] }>();
+
+  constructor(
+    private readonly interact: Interact,
+    private readonly near: (t: Target) => boolean,
+  ) {}
 
   add(t: Target) {
     this.list.push(t);
-    for (const m of t.meshes) m.traverse((o) => this.owner.set(o, t));
     return t;
   }
 
-  pick(camera: THREE.Camera, x: number, y: number, w: number, h: number, blockers: THREE.Object3D[]): Hover | null {
-    this.ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
-    this.ray.setFromCamera(this.ndc, camera);
-    this.ray.far = 6;
-    const candidates = this.list.filter((t) => t.enabled?.() !== false && t.meshes.some((m) => m.visible));
-    const hits = this.ray.intersectObjects([...candidates.flatMap((t) => t.meshes), ...blockers.filter((b) => b.visible)], true);
-    for (const hit of hits) {
-      let o: THREE.Object3D | null = hit.object;
-      let target: Target | undefined;
-      while (o && !target) {
-        target = this.owner.get(o);
-        o = o.parent;
-      }
-      if (!target) return null;
-      if (!candidates.includes(target)) continue;
-      if (hit.distance > (target.reach ?? 2.8)) return null;
-      return { target, distance: hit.distance, point: hit.point.clone() };
+  remove(t: Target) {
+    this.list.splice(this.list.indexOf(t), 1);
+    this.drop(t.id);
+  }
+
+  private drop(id: string) {
+    this.live.get(id)?.off.forEach((f) => f());
+    this.live.delete(id);
+  }
+
+  sync() {
+    for (const t of this.list) {
+      const on = this.near(t) && t.enabled?.() !== false && t.meshes.some((m) => m.visible);
+      const text = on ? `${t.verb()}\u0000${t.label()}` : "";
+      const was = this.live.get(t.id);
+      if (was?.text === text) continue;
+      this.drop(t.id);
+      if (!on) continue;
+      const off = t.meshes.map((object, i) =>
+        this.interact.register({ id: i ? `${t.id}:${i}` : t.id, label: t.label(), verb: t.verb(), object, reach: t.reach ?? REACH, act: () => t.press() }),
+      );
+      this.live.set(t.id, { text, off });
     }
-    return null;
+  }
+
+  dispose() {
+    for (const id of [...this.live.keys()]) this.drop(id);
   }
 }

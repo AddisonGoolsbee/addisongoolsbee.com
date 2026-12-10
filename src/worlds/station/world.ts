@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
+import { createInteract } from "../../engine/interact";
 import { bindLook } from "../../engine/look";
 import { pocket } from "../../pocket";
 import { createAirlockView } from "./airlockView";
@@ -24,22 +25,15 @@ import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
 import { StationSound } from "./sound";
 import { BEACONS, buildExterior, buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
-import { Targets, type Handle, type Hover } from "./targets";
+import { Targets, type Target } from "./targets";
 import { createUvView } from "./uvView";
 
 export type Mode = "intro" | "play" | "scope" | "launch";
 
-export interface Prompt {
-  label: string;
-  verb: string;
-  x: number;
-  y: number;
-}
-
 export interface HudState {
   mode: Mode;
   area: Area;
-  prompt: Prompt | null;
+  hover: string;
   held: string | null;
   airlock: string;
   pressure: string;
@@ -57,7 +51,6 @@ export interface StationOptions {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
   reducedMotion: boolean;
-  touch: boolean;
   sound: StationSound;
   hud: {
     ready(): void;
@@ -163,7 +156,25 @@ export function createStation(o: StationOptions) {
   let mode: Mode = calm ? "play" : "intro";
   let introT = 0;
 
-  const targets = new Targets();
+  const PLAY_PITCH: [number, number] = [-1.3, 1.3];
+  const look = new ZoomLook({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH, reduced: calm });
+  let playView = { yaw: SPAWN.yaw, pitch: 0 };
+  const eye = new THREE.Vector3();
+  const near = new THREE.Vector3();
+  const interact = createInteract({
+    root: o.root,
+    surface: o.canvas,
+    camera,
+    look,
+    intercept: (source) => {
+      if (mode !== "play") return true;
+      if (!player.grabber.held) return false;
+      if (source === "key") player.grabber.release();
+      else throwHeld();
+      return true;
+    },
+  });
+  const targets = new Targets(interact, (t) => t.meshes[0].getWorldPosition(near).distanceTo(eye) < (t.reach ?? 2.8) + 3);
   const airlock = createAirlockView(scene, progress.airlock, {
     play,
     toast,
@@ -278,7 +289,6 @@ export function createStation(o: StationOptions) {
     press: () => {
       play("thud", 0.8);
       if (!grid.on.bay) toast("Sealed. The breaker panel in the hub runs this door.");
-      return null;
     },
   });
 
@@ -311,7 +321,7 @@ export function createStation(o: StationOptions) {
     id: "lodger",
     label: () =>
       ({ drift: "The lodger · minding its business", shy: "The lodger · startled", curious: "The lodger · curious about you", hungry: "The lodger · it can smell your pocket", eating: "The lodger · munching", content: "The lodger · content" })[lodger.mood],
-    verb: () => (pocket.has(ITEM.ration) ? "Offer the ration" : "Wave"),
+    verb: () => (pocket.has(ITEM.ration) ? "Feed" : "Wave at"),
     meshes: lodgerView.meshes,
     reach: 4,
     press: () => {
@@ -322,7 +332,6 @@ export function createStation(o: StationOptions) {
         play("chirp");
         lodger.vel[1] += 0.8;
       }
-      return null;
     },
   });
 
@@ -345,17 +354,10 @@ export function createStation(o: StationOptions) {
     pocket.onUse(CHAIN.token, () => crew.vend()),
   );
 
-  const PLAY_PITCH: [number, number] = [-1.3, 1.3];
-  const look = new ZoomLook({ yaw: SPAWN.yaw, pitchRange: PLAY_PITCH, reduced: calm });
-  let playView = { yaw: SPAWN.yaw, pitch: 0 };
   const player = new Player(physics, new THREE.Vector3(...SPAWN.pos));
   let area: Area = "airlock";
   let walked = 0;
   const lastFeet = player.feet.clone();
-  let hover: Hover | null = null;
-  let hoverBody: { body: Body; point: THREE.Vector3 } | null = null;
-  let mouseHandle: Handle | null = null;
-  let keyHandle: Handle | null = null;
   let launchT = 0;
   let shake = 0;
   let frame = 0;
@@ -363,7 +365,6 @@ export function createStation(o: StationOptions) {
   let impactBudget = 0;
   let hudTimer = 0;
   let plateCooldown = 0;
-  const eye = new THREE.Vector3();
   const aimDir = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   const ray = new THREE.Raycaster();
@@ -426,88 +427,40 @@ export function createStation(o: StationOptions) {
   };
 
   const input = new Input(o.root, {
-    press: (x, y) => press(x, y),
-    drag: (dx, dy, x, y) => mouseHandle?.drag?.(dx, dy, x, y),
-    release: () => {
-      mouseHandle?.release?.();
-      mouseHandle = null;
-    },
     key: (code, down, repeat) => key(code, down, repeat),
     gesture: () => {
       sound.wake();
       if (mode === "intro" && introT > 0.4) endIntro();
     },
   });
-  const unbindLook = bindLook(o.root, look, { claim: (e) => input.owns(e.pointerId) });
-
-  const pointerHover = (x: number, y: number): { hover: Hover | null; body: { body: Body; point: THREE.Vector3 } | null } => {
-    const w = o.root.clientWidth;
-    const h = o.root.clientHeight;
-    const blockers = rooms.meshes.map((r) => r.mesh);
-    const hit = targets.pick(camera, x, y, w, h, blockers);
-    ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
-    const held = player.grabber.held;
-    const bh = physics.raycast(ray.ray.origin, ray.ray.direction, 2.8, (b) => b.dynamic && b.grabbable && b !== held && b !== player.controller.body);
-    const body = bh?.body && props.of(bh.body) ? { body: bh.body, point: bh.point.clone() } : null;
-    if (hit && body) return hit.distance <= bh!.distance ? { hover: hit, body: null } : { hover: null, body };
-    return { hover: hit, body };
-  };
-
-  const aimPoint = () => (o.touch || !input.cursor.inside ? { x: o.root.clientWidth / 2, y: o.root.clientHeight / 2 } : input.cursor);
-
-  const act = (x: number, y: number): Handle | null => {
-    if (mode === "scope") return null;
-    if (player.grabber.held) {
-      throwHeld();
-      return null;
-    }
-    const { hover: h, body } = pointerHover(x, y);
-    if (h) {
-      sound.wake();
-      return h.target.press();
-    }
-    if (body) {
-      player.grabber.grab(body.body, body.point, eye);
-      play("pickup");
-    }
-    return null;
-  };
-
-  const press = (x: number, y: number) => {
-    if (mode === "intro") return false;
-    const handle = act(x, y);
-    if (!handle) return false;
-    mouseHandle = handle;
-    return true;
-  };
+  const unbindLook = bindLook(o.canvas, look, { claim: (e) => input.owns(e.pointerId) });
 
   const throwHeld = () => {
-    const c = player.controller;
-    const b = player.grabber.throw(aimDir.clone(), c.up);
+    const b = player.grabber.throw(aimDir.clone(), player.controller.up);
     if (b) play("whoosh", 0.4);
   };
 
+  const propTarget = (p: Prop): Target => ({
+    id: `prop-${p.body.id}`,
+    label: () => p.label,
+    verb: () => "Grab",
+    meshes: [p.object],
+    enabled: () => !player.grabber.held,
+    press: () => {
+      player.grabber.grab(p.body, p.body.position.clone(), eye);
+      play("pickup");
+    },
+  });
+
+  const propTargets = new Map<Prop, Target>();
+  const addProp = (p: Prop) => propTargets.set(p, targets.add(propTarget(p)));
+  props.list.forEach(addProp);
+
   const key = (code: string, down: boolean, repeat: boolean) => {
-    if (!down) {
-      if (code === "KeyE" || code === "Enter") {
-        keyHandle?.release?.();
-        keyHandle = null;
-      }
-      return false;
-    }
-    if (repeat) return code === "KeyE" || code === "Space";
-    if (code === "Escape" && mode === "scope") {
+    if (!down) return false;
+    if (repeat) return code === "Space";
+    if ((code === "Escape" || code === "KeyE" || code === "Enter") && mode === "scope") {
       leaveScope();
-      return true;
-    }
-    if (code === "KeyE" || code === "Enter") {
-      if (mode === "scope") {
-        leaveScope();
-        return true;
-      }
-      const p = aimPoint();
-      keyHandle = act(p.x, p.y);
       return true;
     }
     if (code === "KeyQ" && player.grabber.held) {
@@ -563,10 +516,13 @@ export function createStation(o: StationOptions) {
     crate7.label = "Crate 7 · burst open";
     const at = crate7.body.position.clone();
     cell = props.cell(at.add(new THREE.Vector3(0, 0.1, 0)), crate7.body.velocity.clone().add(new THREE.Vector3(0, Math.min(2, speed * 0.3), 0)));
+    addProp(cell);
     toast("The latch gives. A fresh fuel cell tumbles out.");
   };
 
   const insertCell = (p: Prop) => {
+    targets.remove(propTargets.get(p)!);
+    propTargets.delete(p);
     props.remove(p);
     cell = null;
     grid.cell = true;
@@ -595,7 +551,7 @@ export function createStation(o: StationOptions) {
     impactBudget = Math.max(0, impactBudget - dt * 12);
     plateCooldown -= dt;
 
-    look.enabled = (mode === "play" || mode === "scope") && !mouseHandle;
+    look.enabled = mode === "play" || mode === "scope";
     look.update(dt);
 
     const c = player.controller;
@@ -651,7 +607,7 @@ export function createStation(o: StationOptions) {
       const pm = pearl;
       targets.add({
         id: "pearl",
-        label: () => "A glowing pearl",
+        label: () => "The glowing pearl",
         verb: () => "Take",
         meshes: [pm],
         enabled: () => pm.visible,
@@ -714,9 +670,8 @@ export function createStation(o: StationOptions) {
       wakeAll();
     }
 
-    const aim = aimPoint();
     if (player.grabber.held) {
-      ndc.set((aim.x / o.root.clientWidth) * 2 - 1, -(aim.y / o.root.clientHeight) * 2 + 1);
+      ndc.set(look.input === "keys" ? 0 : look.aim.x, look.input === "keys" ? 0 : look.aim.y);
       ray.setFromCamera(ndc, camera);
       aimDir.copy(ray.ray.direction);
       player.grabber.aim(eye, aimDir);
@@ -725,8 +680,6 @@ export function createStation(o: StationOptions) {
     physics.step(dt);
     physics.sync();
 
-    keyHandle?.hold?.(dt);
-    mouseHandle?.hold?.(0);
 
     player.eye(physics.alpha, dt, calm, eye);
     const feet = player.feet;
@@ -786,14 +739,9 @@ export function createStation(o: StationOptions) {
     camera.layers.set(mode === "scope" ? SCOPE_LAYER : 0);
     camera.updateProjectionMatrix();
 
-    if (mode === "play" && !input.grabbing && !keyHandle) {
-      const p = pointerHover(aim.x, aim.y);
-      hover = p.hover;
-      hoverBody = p.body;
-    } else if (mode !== "play") {
-      hover = null;
-      hoverBody = null;
-    }
+    targets.sync();
+    interact.note(mode === "play" && player.grabber.held ? { key: look.input === "touch" ? "Tap" : "Click", text: "Throw it · Q drops" } : null);
+    interact.update();
 
     lit.value += ((grid.on.lights ? 1 : 0) - lit.value) * (1 - Math.exp(-(calm ? 30 : 2.5) * dt));
     uvLevel.value += ((grid.on.uv ? 1 : 0) - uvLevel.value) * (1 - Math.exp(-3 * dt));
@@ -807,7 +755,7 @@ export function createStation(o: StationOptions) {
     lamp.position.copy(eye).add(tmp.set(0, 0.9, 0));
     sound.setHum(drawn(grid) / 6);
 
-    airlock.update(dt, time, camera, o.root.clientWidth, o.root.clientHeight);
+    airlock.update(dt, time);
     hub.update(dt, time);
     cube.update(dt, floor, grid.on.gravity, moonOn);
     nook.update(dt, time);
@@ -822,13 +770,11 @@ export function createStation(o: StationOptions) {
     hudTimer -= dt;
     if (hudTimer <= 0) {
       hudTimer = 0.1;
-      const target = hover?.target;
-      const label = target ? target.label() : hoverBody ? props.of(hoverBody.body)?.label ?? null : null;
       const heldProp = player.grabber.held ? props.of(player.grabber.held) : null;
       o.hud.state({
         mode,
         area,
-        prompt: label && mode === "play" ? { label, verb: target ? target.verb() : "Grab", x: aim.x, y: aim.y } : null,
+        hover: interact.hovered?.id.split(":")[0] ?? "",
         held: heldProp?.label ?? null,
         airlock: airlock.model.state,
         pressure: airlock.model.pressure.toFixed(2),
@@ -849,15 +795,6 @@ export function createStation(o: StationOptions) {
 
   return {
     leaveScope,
-    act: (down: boolean) => {
-      if (down) {
-        const p = aimPoint();
-        keyHandle = act(p.x, p.y);
-      } else {
-        keyHandle?.release?.();
-        keyHandle = null;
-      }
-    },
     throwHeld,
     drop: () => player.grabber.release(),
     test: {
@@ -875,7 +812,7 @@ export function createStation(o: StationOptions) {
       },
       skipIntro: endIntro,
       use(id: string) {
-        targets.list.find((x) => x.id === id)?.press()?.release?.();
+        targets.list.find((x) => x.id === id)?.press();
       },
     },
     destroy() {
@@ -884,6 +821,8 @@ export function createStation(o: StationOptions) {
       observer.disconnect();
       unbindLook();
       input.destroy();
+      targets.dispose();
+      interact.dispose();
       off.forEach((f) => f());
       for (const id of [...Object.values(PLACE), VENDING_PLACE]) pocket.at(id, false);
       player.dispose();

@@ -224,7 +224,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     reach: 2.4,
     press: () => {
       flipBreaker(b);
-      return null;
     },
   }));
 
@@ -233,7 +232,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     {
       id: "fuse-socket",
       label: () => (grid.fuse ? "Fuse socket · fused" : "Fuse socket · empty"),
-      verb: () => "Insert fuse",
+      verb: () => "Check",
       meshes: [fuseSocket, fuseTag],
       reach: 2.4,
       enabled: () => !grid.fuse,
@@ -242,7 +241,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
           hooks.play("dead");
           hooks.toast("An empty fuse socket. It wants a fuse.");
         }
-        return null;
       },
     },
     {
@@ -259,7 +257,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       meshes: [core.children[2]],
       press: () => {
         hooks.play("purr");
-        return null;
       },
     },
     {
@@ -269,13 +266,12 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       meshes: [cellSocket, socketTag],
       press: () => {
         hooks.play("beep");
-        return null;
       },
     },
     ...wheels.map(
       (w, i): Target => ({
         id: `locker-wheel-${i}`,
-        label: () => "Locker combination",
+        label: () => "Combination wheel",
         verb: () => "Roll",
         meshes: [w.mesh],
         reach: 2.2,
@@ -290,7 +286,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
             hooks.play("bolt");
             hooks.lockerOpened();
           }
-          return null;
         },
       }),
     ),
@@ -303,12 +298,11 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       press: () => {
         swing.vel += 1.2;
         hooks.play("thud", 0.4);
-        return null;
       },
     },
     {
       id: "star-finder",
-      label: () => "Rolled star finder",
+      label: () => "The star finder card",
       verb: () => "Take",
       meshes: [finder],
       enabled: () => swing.value > 1 && !finderTaken,
@@ -316,7 +310,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
         finderTaken = true;
         finder.visible = false;
         hooks.takeFinder();
-        return null;
       },
     },
   ];
