@@ -25,6 +25,8 @@ export interface BodyOptions {
   grabbable?: boolean;
   item?: string;
   name?: string;
+  touch?: "all" | "loose";
+  query?: boolean;
 }
 
 let nextId = 1;
@@ -58,6 +60,8 @@ export class Body {
   item?: string;
   name?: string;
   held = false;
+  readonly touch: "all" | "loose";
+  readonly query: boolean;
   radius: number;
   readonly min = new Vector3();
   readonly max = new Vector3();
@@ -88,6 +92,8 @@ export class Body {
     this.grabbable = o.grabbable ?? dynamic;
     this.item = o.item;
     this.name = o.name;
+    this.touch = o.touch ?? "all";
+    this.query = o.query ?? true;
     this.radius = shapeRadius(o.shape);
     this.previous.position.copy(this.position);
     this.previous.quaternion.copy(this.quaternion);
@@ -162,11 +168,24 @@ export class Body {
     this.wake();
   }
 
+  drive(position: Vector3, quaternion: Quaternion, h: number) {
+    this.velocity.subVectors(position, this.position).divideScalar(h);
+    turn.copy(quaternion).multiply(inverse.copy(this.quaternion).invert());
+    if (turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);
+    const s = Math.sqrt(Math.max(0, 1 - turn.w * turn.w));
+    const angle = 2 * Math.atan2(s, turn.w);
+    if (s < 1e-9) this.angular.set(0, 0, 0);
+    else this.angular.set(turn.x / s, turn.y / s, turn.z / s).multiplyScalar(angle / h);
+  }
+
   interpolate(alpha: number, position: Vector3, quaternion: Quaternion) {
     position.lerpVectors(this.previous.position, this.position, alpha);
     quaternion.slerpQuaternions(this.previous.quaternion, this.quaternion, alpha);
   }
 }
+
+const turn = new Quaternion();
+const inverse = new Quaternion();
 
 export function applyTensor(m: number[], v: Vector3) {
   const { x, y, z } = v;

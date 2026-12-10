@@ -56,6 +56,8 @@ export const CHARACTER = {
   crouchSpeed: 0.5,
   flyAccel: 0.25,
   eyeRate: 12,
+  head: 0.12,
+  lift: 0.04,
 };
 
 export interface CameraOptions {
@@ -94,6 +96,7 @@ export function frameQuaternion(up: Vector3, forward: Vector3, out = new Quatern
 
 export class CharacterController {
   readonly body: Body;
+  readonly legs: Body;
   readonly up: Vector3;
   readonly forward: Vector3;
   readonly o: Required<Omit<ControllerOptions, "position" | "up" | "forward">>;
@@ -116,8 +119,9 @@ export class CharacterController {
   private wasJump = false;
   private bobPhase = 0;
   private headView = new Quaternion();
-  private cut = false;
   private ignore = new Set<Body>();
+  private legsFrom = new Vector3();
+  private legsVelocity = new Vector3();
   private off: () => void;
 
   constructor(
@@ -159,11 +163,65 @@ export class CharacterController {
       name: "character",
     });
     world.keepAwake(this.body);
-    this.off = world.onStep((h) => this.step(h));
+    this.legs = world.add({
+      shape: capsule(this.o.radius, this.legLength),
+      position: this.legsAt(new Vector3()),
+      quaternion: this.body.quaternion,
+      mass: this.o.mass,
+      fixedRotation: true,
+      friction: 0,
+      restitution: 0,
+      linearDamping: 0,
+      angularDamping: 0,
+      gravityScale: 0,
+      grabbable: false,
+      touch: "loose",
+      query: false,
+      name: "legs",
+    });
+    world.keepAwake(this.legs);
+    world.ignorePair(this.body, this.legs);
+    this.legsFrom.copy(this.legs.position);
+    this.off = world.onStep((h) => {
+      this.kicked();
+      this.step(h);
+      this.placeLegs();
+    });
+  }
+
+  private get legLength() {
+    return this.o.step + this.o.radius - CHARACTER.lift;
+  }
+
+  private legsAt(out: Vector3) {
+    return out.copy(this.body.position).addScaledVector(this.up, CHARACTER.lift + this.legLength / 2 - this.ride);
+  }
+
+  private kicked() {
+    const l = this.legs;
+    const drift = tmp.copy(l.position).sub(this.legsFrom).addScaledVector(this.legsVelocity, -this.world.fixed);
+    drift.addScaledVector(this.up, -drift.dot(this.up));
+    this.body.position.add(drift);
+    const dv = tmp.subVectors(l.velocity, this.legsVelocity);
+    this.body.velocity.addScaledVector(dv, 1).addScaledVector(this.up, -dv.dot(this.up));
+  }
+
+  private placeLegs() {
+    const l = this.legs;
+    this.legsAt(l.position);
+    l.previous.position.copy(l.position);
+    l.quaternion.copy(this.body.quaternion);
+    l.velocity.copy(this.body.velocity);
+    this.legsFrom.copy(l.position);
+    this.legsVelocity.copy(l.velocity);
   }
 
   get feet() {
     return this.body.position.clone().addScaledVector(this.up, -this.ride);
+  }
+
+  private mine(b: Body) {
+    return b !== this.body && b !== this.legs && !b.held && !this.ignore.has(b);
   }
 
   setIgnored(body: Body, on: boolean) {
@@ -203,7 +261,7 @@ export class CharacterController {
     if (!on) {
       const room = this.o.height - this.o.crouch + 0.05;
       const top = this.body.position.clone().addScaledVector(this.up, this.ride - this.o.step / 2);
-      const filter = (b: Body) => b !== this.body && !b.held && !this.ignore.has(b);
+      const filter = (b: Body) => this.mine(b);
       if (this.world.raycast(top, this.up, room, filter)) return;
     }
     const before = this.ride;
@@ -226,6 +284,7 @@ export class CharacterController {
     if (!o.reduced && this.grounded && speed > 0.3) this.bobPhase += dt * speed * 2.4;
     else this.bobPhase = 0;
     if (!o.reduced) camera.position.addScaledVector(this.up, Math.sin(this.bobPhase * 2) * CHARACTER.bob * Math.min(1, speed / this.o.speed));
+    this.world.clearance(camera.position, CHARACTER.head, (b) => this.mine(b), camera.position);
     camera.quaternion.copy(this.view(pitch, this.headView));
     const fov = (o.fov + (!o.reduced && this.sprinting ? CHARACTER.fov : 0)) / (o.zoom ?? 1);
     if (Math.abs(camera.fov - fov) > 0.05) {
@@ -239,7 +298,6 @@ export class CharacterController {
     this.body.velocity.copy(velocity);
     this.body.wake();
     this.flying = time * 0.85;
-    this.cut = true;
     this.grounded = false;
     this.coyote = 0;
   }
@@ -254,18 +312,21 @@ export class CharacterController {
       this.forward.projectOnPlane(this.up).normalize();
     }
     this.body.teleport(feet.clone().addScaledVector(this.up, this.ride), frameQuaternion(this.up, this.forward));
+    this.legs.teleport(this.legsAt(tmp2), this.body.quaternion);
+    this.placeLegs();
     this.flying = 0;
   }
 
   dispose() {
     this.off();
     this.world.remove(this.body);
+    this.world.remove(this.legs);
   }
 
   private probe() {
     const down = tmp2.copy(this.up).negate();
     const max = this.ride + CHARACTER.snap;
-    const filter = (b: Body) => b !== this.body && !b.held && !this.ignore.has(b);
+    const filter = (b: Body) => this.mine(b);
     let hit = this.world.raycast(this.body.position, down, max, filter);
     if (hit) return hit;
     const side = new Vector3().crossVectors(this.up, this.forward);
@@ -342,7 +403,6 @@ export class CharacterController {
     this.ground = walkable ? hit : null;
     if (this.grounded) {
       this.coyote = CHARACTER.coyote;
-      this.cut = false;
       if (!wasGrounded) {
         this.landed++;
         this.airTime = 0;
@@ -409,11 +469,6 @@ export class CharacterController {
       this.grounded = false;
       this.ground = null;
       this.jumps++;
-    }
-    const rising = v.dot(this.up);
-    if (!this.grounded && !this.input.jump && rising > 0 && !this.cut && this.flying <= 0 && this.jumpTimer < 0.15) {
-      v.addScaledVector(this.up, -rising * 0.45);
-      this.cut = true;
     }
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Quaternion, Vector3 } from "three";
-import { PerspectiveCamera } from "three";
+import { PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
+import { createJug } from "../../src/engine/props/jug";
 import {
   CHARACTER,
   CharacterController,
@@ -186,6 +186,91 @@ describe("character controller", () => {
     expect(c.jumps).toBe(1);
     expect(peak).toBeGreaterThan(1.1);
     expect(c.grounded).toBe(true);
+  });
+
+  it("jumps the same whether Space is tapped or held, as high as the gravity allows", () => {
+    const jump = (g: number, frames: number) => {
+      const w = new World({ gravity: [uniform(v(0, -g, 0))] });
+      w.add({ shape: box(60, 1, 60), kind: "static", position: v(0, -0.5, 0) });
+      const c = new CharacterController(w, { position: v(0, 0, 0) });
+      run(w, 0.5);
+      let n = 0;
+      let peak = 0;
+      let air = 0;
+      run(w, 5, () => {
+        c.input = { x: 0, z: 0, run: false, jump: n++ < frames };
+        peak = Math.max(peak, c.feet.y);
+        if (!c.grounded) air += w.fixed;
+      });
+      return { peak, air };
+    };
+    for (const g of [4.2, 9.81]) {
+      const tap = jump(g, 1);
+      const held = jump(g, 40);
+      expect(tap.peak).toBeCloseTo(held.peak, 1);
+      expect(tap.peak).toBeCloseTo(CHARACTER.jump ** 2 / (2 * g), 0);
+      expect(tap.air).toBeCloseTo((2 * CHARACTER.jump) / g, 0);
+    }
+    expect(jump(4.2, 1).air).toBeGreaterThan(2.2);
+  });
+
+  it("kicks loose things at its feet, standing or lying, and never walks through a jug", () => {
+    for (const lying of [false, true])
+      for (const fill of [1, 0.4]) {
+        const w = flat();
+        const jug = createJug(w, new Scene(), { position: v(0, 0, -1.5), fill, quaternion: lying ? new Quaternion().setFromAxisAngle(v(0, 0, 1), Math.PI / 2) : undefined });
+        const start = jug.body.position.clone();
+        const c = new CharacterController(w, { position: v(0, 0, 0) });
+        run(w, 0.5);
+        c.input = { x: 0, z: 1, run: false, jump: false };
+        let through = false;
+        run(w, 1.2, () => {
+          const d = Math.hypot(c.body.position.x - jug.body.position.x, c.body.position.z - jug.body.position.z);
+          if (d < CHARACTER.radius * 0.8) through = true;
+        });
+        expect(through).toBe(false);
+        expect(jug.body.position.distanceTo(start)).toBeGreaterThan(0.5);
+        jug.dispose();
+      }
+  });
+
+  it("keeps the camera a head's width out of anything it is pressed into", () => {
+    const w = flat();
+    const c = new CharacterController(w, { position: v(0, 0, 0) });
+    run(w, 0.5);
+    const cam = new PerspectiveCamera(70);
+    const slab = w.add({ shape: box(2, 2, 0.2), kind: "kinematic", position: v(0, CHARACTER.eye, -0.15) });
+    c.place(cam, 0, 1, w.fixed, { fov: 70, reduced: true });
+    expect(cam.position.z).toBeGreaterThan(-0.05 + CHARACTER.head - 1e-3);
+    w.remove(slab);
+    c.place(cam, 0, 1, w.fixed, { fov: 70, reduced: true });
+    expect(cam.position.z).toBeCloseTo(0, 3);
+  });
+
+  it("is pushed smoothly by a door driven by velocity, never jumped", () => {
+    const w = flat();
+    const hinge = v(-1, 1.1, 0);
+    const width = 1.6;
+    const door = w.add({ shape: box(width, 2.2, 0.12), kind: "kinematic", position: v(-1 + width / 2, 1.1, 0) });
+    const c = new CharacterController(w, { position: v(0, 0, 0.5) });
+    run(w, 0.5);
+    let angle = 0;
+    const q = new Quaternion();
+    const at = new Vector3();
+    w.onStep((h) => {
+      angle = Math.min(1.6, angle + 1.4 * h);
+      q.setFromAxisAngle(v(0, 1, 0), -angle);
+      door.drive(at.set(width / 2, 0, 0).applyQuaternion(q).add(hinge), q, h);
+    });
+    let last = c.body.position.clone();
+    let jump = 0;
+    run(w, 1.6, () => {
+      jump = Math.max(jump, c.body.position.distanceTo(last));
+      last = c.body.position.clone();
+    });
+    expect(c.body.position.z).toBeGreaterThan(1);
+    expect(jump).toBeLessThan(1.4 * width * w.fixed * 1.5);
+    expect(door.quaternion.angleTo(q)).toBeLessThan(1e-3);
   });
 
   it("climbs a low step and is stopped by a tall one", () => {
