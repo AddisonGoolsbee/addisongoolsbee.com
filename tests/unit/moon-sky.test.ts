@@ -173,7 +173,7 @@ describe("moon sky layout", () => {
     expect(c.feet.distanceTo(LOCKET.center)).toBeLessThan(LOCKET.core + 0.3);
   });
 
-  it("carries a jump from the top of the tiny planet up the stream to the hollow one, and nowhere else", () => {
+  it("carries a jump from on or near the top of the tiny planet up the stream to the hollow one, and nowhere else", () => {
     const jump = (up: Vector3, run: boolean | null) => {
       const { world, owner } = setup();
       const c = new CharacterController(world, { position: SPRIG.center.clone().addScaledVector(up, SPRIG.radius), up, forward: across(up), ...PLAYER });
@@ -184,6 +184,7 @@ describe("moon sky layout", () => {
     };
     expect(jump(SPRIG_GAP.up, null)).toEqual({ where: "locket", grounded: true });
     const tilt = new Vector3(0, 0, 1).cross(SPRIG_GAP.up).normalize();
+    for (const spin of [0, 2.1, 4.2]) expect(jump(SPRIG_GAP.up.clone().applyAxisAngle(tilt, 0.25).applyAxisAngle(SPRIG_GAP.up, spin), null), `near the top ${spin}`).toEqual({ where: "locket", grounded: true });
     for (const angle of [1.4, 2, 2.6]) {
       for (const spin of [0, 2.1, 4.2]) {
         const up = SPRIG_GAP.up.clone().applyAxisAngle(tilt, angle).applyAxisAngle(SPRIG_GAP.up, spin);

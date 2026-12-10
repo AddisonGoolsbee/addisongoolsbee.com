@@ -41,10 +41,6 @@ export function createGrowView(scene: THREE.Scene, harvested: boolean, hooks: Gr
   const plate = labelPlate("GROW-2 · HYDROPONICS", 0.9, 0.12, { bg: "#7fe283", fg: "#1a2138", size: 0.55 });
   plate.position.set(0, 0.56, 0.525);
   root.add(plate);
-  const note = labelPlate("UV only. pick when it glows", 0.5, 0.12, { bg: "#fff5dc", fg: "#1a2138", size: 0.4 });
-  note.position.set(0.18, 1.86, 0.5);
-  note.rotation.z = -0.07;
-  root.add(note);
 
   const lampMat = glowMaterial("#3a2a4a");
   const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.08), lampMat);
@@ -83,12 +79,10 @@ export function createGrowView(scene: THREE.Scene, harvested: boolean, hooks: Gr
   const open = { value: 1, vel: 0 };
 
   const targets: Target[] = [
-    { id: "grow-plant", label: () => (growth >= 1 ? "Plant" : "Sprout"), meshes: [plant], reach: 2.4 },
     {
       id: "glowbulb",
       label: () => "Bulb",
       meshes: [bulb],
-      reach: 2.4,
       press: () => {
         picked = true;
         bulb.visible = false;

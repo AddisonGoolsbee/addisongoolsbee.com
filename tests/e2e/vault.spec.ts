@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, HIGH_FIVES_BEFORE } from "../support/fixtures";
+import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
 import { nameEl } from "../support/site";
 
 type Hooks = NonNullable<Window["__vault"]>;
@@ -102,10 +102,14 @@ test.describe("vault", () => {
     await watchResources(page);
   });
 
-  test("falls into the antechamber, paints the room and explains nothing", async ({ page }) => {
+  test("falls into the antechamber facing the door, paints the room and explains nothing", async ({ page }) => {
     await openVault(page);
     await expect(vault(page)).toHaveAttribute("data-phase", "fall");
     await landed(page);
+    const view = await page.evaluate(() => ({ yaw: window.__look!.yaw, pitch: window.__look!.pitch }));
+    expect(Math.abs(view.yaw)).toBeLessThan(0.05);
+    expect(view.pitch).toBeGreaterThan(0);
+    expect(view.pitch).toBeLessThan(0.2);
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
     await expect(vault(page)).toHaveAttribute("data-area", "antechamber");
     expect((await page.getByTestId("vault-canvas").screenshot()).byteLength).toBeGreaterThan(30_000);
@@ -144,7 +148,11 @@ test.describe("vault", () => {
     await hooks(page, (v) => v.grip("wheel", 1.3));
     await expect(vault(page)).toHaveAttribute("data-entered", "");
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
+    await page.waitForTimeout(1500);
+    expect((await state(page)).answer).toBe("wrong");
     await expect(page.getByTestId("vault-notice")).toHaveCount(0);
+    await hooks(page, (v) => v.grip("dial", (2 * Math.PI) / 40));
+    expect((await state(page)).answer).toBe("");
   });
 
   test("clicking from afar does nothing and the hammer is picked up within reach", async ({ page }) => {
@@ -165,7 +173,7 @@ test.describe("vault", () => {
     await page.mouse.down();
     await page.mouse.up();
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /hammer/);
-    expect((await state(page)).hammer).toBe(false);
+    await expect.poll(async () => (await state(page)).hammer).toBe(false);
   });
 
   test("a jug is carried by hand and thrown, and an open one spills when knocked off the crates", async ({ page }) => {
@@ -173,19 +181,19 @@ test.describe("vault", () => {
     await openVault(page);
     await landed(page);
     const jug = async (id: string) => (await state(page)).jugs.find((j) => j.id === id)!;
-    await standAndFace(page, { x: 2.4, z: 2.4, yaw: 0 }, "jug-prints");
+    await standAndFace(page, { x: 1.6, z: 3.6, yaw: -Math.PI / 2 }, "jug-prints");
     await expect(page.getByTestId("interact-label")).toHaveText("Water jug");
     await page.mouse.down();
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).held).toBe("jug-prints");
-    await hooks(page, (v) => v.facePoint(5, 1.4, 2.4));
-    await expect.poll(async () => (await jug("jug-prints")).x, { timeout: 10_000 }).toBeGreaterThan(3.3);
+    await hooks(page, (v) => v.facePoint(1.6, 1.4, 0));
+    await expect.poll(async () => (await jug("jug-prints")).z, { timeout: 10_000 }).toBeLessThan(2.9);
     await page.mouse.down();
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).held).toBe("");
     await page.waitForTimeout(1500);
     const put = await jug("jug-prints");
-    expect(Math.hypot(put.x - 2.4, put.z - 1.1)).toBeGreaterThan(1);
+    expect(Math.hypot(put.x - 2.8, put.z - 3.6)).toBeGreaterThan(1);
     await standAndFace(page, { x: -1.9, z: 0.6, yaw: 1.4 }, "jug-crate");
     await page.mouse.down();
     await page.mouse.up();
@@ -239,22 +247,43 @@ test.describe("vault", () => {
     await expect(vault(page)).toHaveAttribute("data-area", "archive");
   });
 
-  test("the arcade cabinet gives way when its screen is pushed in", async ({ page }) => {
-    test.setTimeout(60_000);
-    await openSolved(page);
-    const spot = await hooks(page, (v) => v.doorSpot("/arcade"));
-    await page.waitForTimeout(600);
-    expect((await state(page)).cabinet).toBe(0);
-    await hooks(page, (v) => v.grip("/arcade", 0.2));
-    await hooks(page, (v, s: { x: number; z: number; yaw: number }) => v.teleport(s.x, s.z, s.yaw), spot);
-    await page.keyboard.down("KeyW");
-    await expect(page).toHaveURL(/\/arcade$/, { timeout: 20_000 });
-    await page.keyboard.up("KeyW");
-  });
+  for (const route of ["/arcade", "/v0_1"]) {
+    test(`walking into ${route} pushes it open and goes through`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await openSolved(page);
+      const spot = await hooks(page, (v, r: string) => v.doorSpot(r), route);
+      await page.waitForTimeout(600);
+      await hooks(page, (v, s: { x: number; z: number; yaw: number }) => v.teleport(s.x, s.z, s.yaw), spot);
+      await page.keyboard.down("KeyW");
+      await expect(page).toHaveURL(new RegExp(`${route}$`), { timeout: 20_000 });
+      await page.keyboard.up("KeyW");
+    });
+  }
 
-  test("the pneumatic post lever sends a capsule, and lint comes back express", async ({ page }) => {
+  test("the hammer breaks the cracked stone, and the capsule behind it rides the pneumatic post", async ({ page }) => {
     test.setTimeout(60_000);
     await openSolved(page);
+    const carry = (id: string) =>
+      page.evaluate((item) => {
+        const p = (window as unknown as { __pocket: { give(id: string): boolean; hold(id: string): void } }).__pocket;
+        p.give(item);
+        p.hold(item);
+      }, id);
+    await standAndFace(page, around(131, 7.4), "stone");
+    await expect(page.getByTestId("interact-label")).toHaveText("Stone");
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    expect((await state(page)).stone).toBe(false);
+    await carry("hammer");
+    await standAndFace(page, around(131, 7.4), "stone");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).capsule).toBe("loose");
+    expect((await state(page)).stone).toBe(true);
+    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string | null): void } }).__pocket.hold(null));
+    await hooks(page, (v) => v.putCapsule());
+    await expect.poll(async () => (await state(page)).capsule).toBe("loaded");
     await standAndFace(page, around(121, 7.0), "lever");
     await expect(page.getByTestId("interact-label")).toHaveText("Lever");
     await page.mouse.down();
@@ -263,12 +292,9 @@ test.describe("vault", () => {
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).tube).toBe(false);
     await expect(page.getByTestId("vault-notice")).toContainText("Upstairs", { timeout: 10_000 });
+    await expect.poll(async () => (await state(page)).capsule, { timeout: 10_000 }).toBe("loaded");
+    await carry("lint");
     await expect.poll(async () => (await state(page)).tube, { timeout: 10_000 }).toBe(true);
-    await page.evaluate(() => {
-      const p = (window as unknown as { __pocket: { give(id: string): boolean; hold(id: string): void } }).__pocket;
-      p.give("lint");
-      p.hold("lint");
-    });
     await hooks(page, (v) => v.grip("lever", 1.2));
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /express-capsule/, { timeout: 10_000 });
   });
@@ -293,12 +319,23 @@ test.describe("vault", () => {
     await page.mouse.down();
     await page.mouse.up();
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /lamplight/);
+    await page.reload();
+    await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    const after = await state(page);
+    expect(after.switches.every((s) => s.on)).toBe(true);
+    expect(after.lantern).toBe(false);
   });
 
-  test("the pedestal reads the global high five count without adding one", async ({ page }) => {
-    await openVault(page);
+  test("the pedestal reads the global high five count, and the hand takes a high five", async ({ page }) => {
+    await openSolved(page);
     await expect(vault(page)).toHaveAttribute("data-highfives", String(HIGH_FIVES_BEFORE));
     expect(await page.evaluate(() => window.__counterPosts)).toBe(0);
+    await standAndFace(page, { x: 0, z: -14.6, yaw: 0 }, "hand");
+    await expect(page.getByTestId("interact-label")).toHaveText("Hand");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(vault(page)).toHaveAttribute("data-highfives", String(HIGH_FIVES_AFTER));
+    expect(await page.evaluate(() => window.__counterPosts)).toBe(1);
   });
 
   test("climbing the ladder leads out to the moon", async ({ page }) => {

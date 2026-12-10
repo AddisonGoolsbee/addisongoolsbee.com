@@ -23,10 +23,12 @@ import {
   type Object3D,
 } from "three";
 import { color, faceted, hash, paint, rock, toon, withOutline } from "../../../engine/style";
-import { CUBE, FINDS, GROVE, HOLE_AXIS, HOOP, INKWELL, LOCKET, ROUTES, SPRIG, STREAM, TREE, type Spot } from "./layout";
-import { TRUNK, ringGeometry, ringMatrix, shellGeometry, shellMatrix } from "./shapes";
+import { CUBE, FINDS, GROVE, HOLE_AXIS, HOOP, INKWELL, LOCKET, ROUTES, SPRIG, STREAM, TREE, type Spot, type Where } from "./layout";
+import { CROWN, GROVE_POSE, TREE_POSE, TRUNK, ringGeometry, ringMatrix, shellGeometry, shellMatrix } from "./shapes";
 
 const Y = new Vector3(0, 1, 0);
+
+const PAD_TINT: Record<Where, string> = { moon: "moon", space: "moon", sprig: "seafoam", locket: "portal", hoop: "berry", cube: "cream", inkwell: "dusk" };
 
 const LAMP_VERT = `
 varying vec3 vWorld;
@@ -109,11 +111,7 @@ export function tree(scale = 1) {
   const g = new Group();
   const trunk = shaded(new CylinderGeometry(0.1 * scale, 0.16 * scale, TRUNK * scale, 6).translate(0, (TRUNK * scale) / 2, 0), "#b07a45", 0.08);
   const crown = new Group();
-  [
-    [0.85, 0, 1.55, 0],
-    [0.62, 0.32, 1.95, 0.25],
-    [0.5, -0.3, 2.1, -0.2],
-  ].forEach(([r, x, y, z], i) => {
+  CROWN.forEach(([r, x, y, z], i) => {
     const m = shaded(new IcosahedronGeometry(r * scale, 0), i === 1 ? "go" : "lagoon", 0.1);
     m.position.set(x * scale, y * scale, z * scale);
     crown.add(m);
@@ -243,10 +241,10 @@ export function buildSkyScene(): SkyScene {
   group.name = "sky";
 
   group.add(planetMesh(SPRIG.center, SPRIG.radius, "seafoam", "lagoon", 3.1));
-  const t = tree();
-  group.add(place(t.group, TREE, -0.05, 0.6));
-  const grove = tree(0.7);
-  place(grove.group, GROVE, -0.05, 2.1);
+  const t = tree(TREE_POSE.scale);
+  group.add(place(t.group, TREE, TREE_POSE.lift, TREE_POSE.spin));
+  const grove = tree(GROVE_POSE.scale);
+  place(grove.group, GROVE, GROVE_POSE.lift, GROVE_POSE.spin);
   grove.group.visible = false;
   group.add(grove.group);
 
@@ -339,9 +337,9 @@ export function buildSkyScene(): SkyScene {
   const pads = new Map<string, { ring: Mesh; group: Group }>();
   let sling: { spinner: Mesh; group: Group } | null = null;
   for (const r of ROUTES) {
-    const tint = r.kind === "on" ? "gold" : "starlight";
+    const tint = PAD_TINT[r.to];
     if (r.id === "sling") {
-      const p = padMesh(r.pad, "gold", 1.7);
+      const p = padMesh(r.pad, tint, 1.7);
       const spinner = withOutline(new Mesh(faceted(new TorusGeometry(0.75, 0.09, 4, 10)), toon("gold")));
       spinner.position.y = 1.2;
       spinner.rotation.x = Math.PI / 2;

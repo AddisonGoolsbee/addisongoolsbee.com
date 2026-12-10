@@ -3,11 +3,12 @@ import { convexObject, dominantField, solveLaunch, type Body, type CharacterCont
 import type { Interact } from "../../../engine/interact";
 import { createJug } from "../../../engine/props/jug";
 import { keepJugs } from "../physics";
+import { GROVE_POSE, addTree } from "./shapes";
 import { disposeTree, moonlight } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { SKY_DELAYS, SKY_PLACES, registerSky } from "../../../pocket/sky";
 import type { Sound } from "../sound";
-import { FINDS, INKWELL, JUGS, LANDINGS, ROUTES, SPRIG_GAP, arrivalPitch, type Route, type Spot, type Where } from "./layout";
+import { FINDS, GROVE, INKWELL, JUGS, LANDINGS, ROUTES, SPRIG_GAP, arrivalPitch, type Route, type Spot, type Where } from "./layout";
 import { buildSkyScene } from "./scene";
 
 export interface SkyOptions {
@@ -24,7 +25,6 @@ export interface SkyOptions {
   face(yaw: number, pitch: number): void;
 }
 
-const CHARGE = 0.35;
 const ON_PAD = 0.85;
 const SLING_PAD = 1.3;
 const CLEAR = 1.6;
@@ -72,7 +72,8 @@ export function createSky(o: SkyOptions) {
   let last: Where = "moon";
   let flying: Route | null = null;
   let flights = 0;
-  let charge: { id: string; t: number } | null = null;
+  let standing: string | null = null;
+  let jumps = character.jumps;
   let armed = true;
   let lostT = 0;
   let time = 0;
@@ -86,8 +87,15 @@ export function createSky(o: SkyOptions) {
     return i < 0 ? "space" : o.owner[i];
   };
 
+  let groveSolid = false;
+  const solidGrove = () => {
+    if (groveSolid) return;
+    groveSolid = true;
+    addTree(world, GROVE, GROVE_POSE);
+  };
   const refreshUnlocks = () => {
     view.grove.group.visible = pocket.found("sky-grove");
+    if (view.grove.group.visible) solidGrove();
     view.lanterns.visible = pocket.found("sky-lantern");
     for (const m of view.lamps) m.uniforms.uBase.value = view.lanterns.visible ? 0.32 : 0.05;
   };
@@ -98,6 +106,7 @@ export function createSky(o: SkyOptions) {
     grow = 0;
     view.grove.group.visible = true;
     view.grove.group.scale.setScalar(0.01);
+    solidGrove();
   });
   const offLight = pocket.onUse("sky-orbit", (ctx) => {
     if (ctx.rule.unlock !== "sky-lantern") return;
@@ -141,7 +150,7 @@ export function createSky(o: SkyOptions) {
   };
 
   const fly = (r: Route) => {
-    charge = null;
+    standing = null;
     flights++;
     flying = r;
     armed = false;
@@ -175,10 +184,11 @@ export function createSky(o: SkyOptions) {
     const feet = character.feet;
     const near = ROUTES.map((r) => ({ r, d: feet.distanceTo(r.pad.at) })).sort((a, b) => a.d - b.d)[0];
     if (near.d > CLEAR) armed = true;
-    if (!flying && armed && character.grounded && near.d < (near.r.id === "sling" ? SLING_PAD : ON_PAD)) {
-      charge = { id: near.r.id, t: charge?.id === near.r.id ? charge.t + dt : 0 };
-      if (charge.t > CHARGE) fly(near.r);
-    } else charge = null;
+    const onIt = !flying && armed && near.d < (near.r.id === "sling" ? SLING_PAD : ON_PAD);
+    const jumped = character.jumps !== jumps;
+    jumps = character.jumps;
+    standing = onIt && character.grounded ? near.r.id : null;
+    if (onIt && jumped) fly(near.r);
     if (flying && !o.reducedMotion && !character.launched) flying = null;
 
     const now = ownerAt(character.body.position);
@@ -205,7 +215,7 @@ export function createSky(o: SkyOptions) {
     const spin = o.reducedMotion ? 0 : 1;
     view.sling.spinner.rotation.z += dt * 1.4 * spin;
     view.sling.spinner.position.y = 1.2 + Math.sin(time * 1.6) * 0.12 * spin;
-    for (const [id, p] of view.pads) p.ring.rotation.z += dt * (charge?.id === id ? 9 : 0.8) * spin;
+    for (const [id, p] of view.pads) p.ring.rotation.z += dt * (standing === id ? 9 : 0.8) * spin;
     view.echoGlow.scale.setScalar(1 + 0.25 * Math.sin(time * 2.2) * spin);
     view.lanterns.rotation.y += dt * 0.25 * spin;
     view.motes.update(o.reducedMotion ? 0 : time);

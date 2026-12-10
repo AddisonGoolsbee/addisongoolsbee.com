@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from "three";
 import { box, type World } from "../../engine/physics3d";
 import { ANTE, ARCADE_ANGLE, ARCHIVE, aroundArchive, CABINET, COLUMN, CRATES, deg, FACE_BLOCKS, FACE_Z, PEDESTAL_R, SLAB, TUNNEL, VERSION_ANGLES, type V3 } from "./layout";
 import { mushrooms } from "./puzzle";
-import { TUBE_ANGLE } from "./tube";
+import { INTAKE, TUBE_ANGLE } from "./tube";
 import { OPENING } from "./versionDoors";
 
 const Y = new Vector3(0, 1, 0);
@@ -44,5 +44,9 @@ export function addRooms(world: World) {
   }
   solid([PEDESTAL_R * 2, 1.8, PEDESTAL_R * 2], new Vector3(ARCHIVE.x, 0.9, ARCHIVE.z));
   const tube = aroundArchive(TUBE_ANGLE, ARCHIVE.r - 0.08);
-  solid([0.85, 3.6, 0.5], local(tube, 0, 1.8, 0.22), tube.facing);
+  const side = 0.425 - INTAKE.x;
+  solid([0.85, INTAKE.y0, 0.5], local(tube, 0, INTAKE.y0 / 2, 0.22), tube.facing);
+  solid([0.85, 3.6 - INTAKE.y1, 0.5], local(tube, 0, (3.6 + INTAKE.y1) / 2, 0.22), tube.facing);
+  solid([2 * INTAKE.x, INTAKE.y1 - INTAKE.y0, INTAKE.z0], local(tube, 0, (INTAKE.y0 + INTAKE.y1) / 2, INTAKE.z0 / 2), tube.facing);
+  for (const s of [-1, 1]) solid([side, INTAKE.y1 - INTAKE.y0, 0.5], local(tube, s * (INTAKE.x + side / 2), (INTAKE.y0 + INTAKE.y1) / 2, 0.22), tube.facing);
 }

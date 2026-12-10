@@ -161,11 +161,17 @@ function pedestal(b: Builder) {
   b.cylinder(c, 0.72, 0.66, 0.16, 8, stone.clone().multiplyScalar(0.8), { caps: true, spin: Math.PI / 8 });
   b.cylinder([c[0], 0.16, c[2]], 0.46, 0.4, 0.82, 8, stone, { spin: Math.PI / 8, jitter: 0.04 });
   b.cylinder([c[0], 0.98, c[2]], 0.6, 0.62, 0.12, 8, stone.clone().multiplyScalar(0.9), { caps: true, spin: Math.PI / 8 });
+}
+
+function highFiveHand() {
+  const b = new Builder();
   const gold = color(palette.gold);
-  const z = c[2] + 0.42;
-  b.box([c[0] - 0.12, 0.42, z], [c[0] + 0.12, 0.64, z + 0.04], gold, { glow: 0.3 });
-  [-0.09, -0.03, 0.03, 0.09].forEach((x, i) => b.box([c[0] + x - 0.022, 0.64, z], [c[0] + x + 0.022, 0.78 + (i === 1 || i === 2 ? 0.03 : 0), z + 0.035], gold, { glow: 0.3 }));
-  b.box([c[0] + 0.12, 0.5, z], [c[0] + 0.2, 0.56, z + 0.035], gold, { glow: 0.3 });
+  b.box([-0.12, -0.18, 0], [0.12, 0.04, 0.04], gold, { glow: 0.3 });
+  [-0.09, -0.03, 0.03, 0.09].forEach((x, i) => b.box([x - 0.022, 0.04, 0], [x + 0.022, 0.18 + (i === 1 || i === 2 ? 0.03 : 0), 0.035], gold, { glow: 0.3 }));
+  b.box([0.12, -0.1, 0], [0.2, -0.04, 0.035], gold, { glow: 0.3 });
+  const hand = new THREE.Mesh(b.geometry(), litMaterial());
+  hand.position.set(ARCHIVE.x, 0.6, ARCHIVE.z + 0.42);
+  return hand;
 }
 
 function plateTexture() {
@@ -266,5 +272,8 @@ export function buildArchive(glowTex: THREE.Texture) {
   moonlight.visible = false;
   group.add(moonlight);
 
-  return { group, material, sconceGlow, sconceFull, placeOdometer, hatchPivot, moonlight };
+  const hand = highFiveHand();
+  group.add(hand);
+
+  return { group, material, sconceGlow, sconceFull, placeOdometer, hatchPivot, moonlight, hand };
 }

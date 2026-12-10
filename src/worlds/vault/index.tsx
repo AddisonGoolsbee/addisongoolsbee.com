@@ -10,13 +10,15 @@ declare global {
   }
 }
 
-async function readHighFives() {
-  const res = await fetch(`${counterUrl}/get/highfive`);
+async function counted(res: Response) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const { value } = await res.json();
   if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Bad count ${JSON.stringify(value)}`);
   return value as number;
 }
+
+const readHighFives = async () => counted(await fetch(`${counterUrl}/get/highfive`));
+const giveHighFive = async () => counted(await fetch(`${counterUrl}/hit/highfive`, { method: "POST" }));
 
 const savedSpot = (): Spot | null => {
   const s = (history.state as { vaultSpot?: Spot } | null)?.vaultSpot;
@@ -55,6 +57,7 @@ const VaultWorld: Component = () => {
       spawn: savedSpot(),
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       highfives,
+      highFive: giveHighFive,
       hud: (patch) => setHud(patch),
       leave: (route, spot) => {
         saveSpot(spot);

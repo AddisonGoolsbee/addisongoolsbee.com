@@ -4,7 +4,7 @@ import { Controls, Look, bindLook, createTouchControls } from "../../engine/look
 import { createInteract } from "../../engine/interact";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
-import { closeHatch, createHatch, isPassable, stepHatch, turnWheel } from "./hatch";
+import { HATCH_SPEC, closeHatch, createHatch, isPassable, stepHatch, turnWheel } from "./hatch";
 import { createMoonlet } from "./moonlet";
 import { PLAYER, createMoonPhysics } from "./physics";
 import { SAVED_PRINTS, load, store, storeHere, type Here, type Mark } from "./save";
@@ -12,7 +12,7 @@ import { cardFonts } from "./scene/card";
 import { frame as surfaceFrame } from "./scene/props";
 import type { Sound } from "./sound";
 import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
-import { addScaled, angleBetween, cross, distance, dot, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
+import { addScaled, angleBetween, cross, distance, dot, headingTowards, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
 import { buildWorld, disposeScene } from "./world";
 import { createSky } from "./sky/hop";
 
@@ -36,7 +36,6 @@ export interface MoonOptions {
 }
 
 const PAD_ZONE = 1.3;
-const COUNTDOWN = 3;
 const STRIDE = 0.85;
 const REACH = 4.5;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
@@ -78,7 +77,7 @@ export function startMoon(o: MoonOptions) {
   let dirty = false;
 
   const aspect = Math.max(1, root.clientWidth) / Math.max(1, root.clientHeight);
-  const startHeading = aspect < 1 ? rotateAround(SPAWN_HEADING, SPAWN, -0.32) : SPAWN_HEADING;
+  const startHeading = aspect < 1 ? headingTowards(SPAWN, CARD_DIR) : SPAWN_HEADING;
   const ground = (dir: V3) => v(scale(normalize(dir), surfaceRadius(normalize(dir))));
   const rimSpot = (arc: number) => surfacePoint(hatchUp, rimOut, arc / RADIUS);
 
@@ -135,7 +134,8 @@ export function startMoon(o: MoonOptions) {
   let fallT = 0;
   let launchT = 0;
   let launchFrom: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
-  let armed: number | null = null;
+  let wheelKick = 0;
+  let mastRing = 0;
   let closeTimer = -1;
   let riding = false;
   let alive = true;
@@ -167,12 +167,22 @@ export function startMoon(o: MoonOptions) {
     return aimDir.copy(aimRay.ray.direction);
   };
 
+  const mastBase = hatchView.mast.getWorldPosition(new THREE.Vector3());
+  const mastUp = mastBase.clone().normalize();
+  const mastAway = a(mastBase.clone().sub(v(hatchBase)).projectOnPlane(mastUp).normalize());
+  const mastFlag = a(mastBase.clone().addScaledVector(v(cross(a(mastUp), mastAway)), 0.12));
+  const onMast = () => !!flagMark && distance(flagMark.pos, mastFlag) < 0.3;
+  const flagBase = (m: Mark) => {
+    if (distance(m.pos, mastFlag) < 0.3) return v(m.pos);
+    const up = normalize(m.pos);
+    return v(scale(up, surfaceRadius(up)));
+  };
+
   const restoreFlag = () => {
     flag.planted.group.visible = !!flagMark;
     if (flagMark) {
-      const up = normalize(flagMark.pos);
-      flag.planted.group.position.copy(v(scale(up, surfaceRadius(up))));
-      flag.planted.group.quaternion.copy(surfaceFrame(up, flagMark.fwd));
+      flag.planted.group.position.copy(flagBase(flagMark));
+      flag.planted.group.quaternion.copy(surfaceFrame(normalize(flagMark.pos), flagMark.fwd));
     }
   };
   restoreFlag();
@@ -257,11 +267,35 @@ export function startMoon(o: MoonOptions) {
       },
     }),
     interact.register({
+      id: "mast",
+      label: "Lamp post",
+      object: hatchView.post,
+      enabled: () => !grabber.held && !onMast(),
+      act: () => {
+        if (!flagMark && mode === "play") {
+          flagMark = { pos: mastFlag, fwd: mastAway };
+          flagDrop = 0;
+          restoreFlag();
+          sound.latch();
+          dirty = true;
+          complete("flag");
+          return;
+        }
+        mastRing = 1;
+        sound.clang(0.35);
+      },
+    }),
+    interact.register({
       id: "wheel",
       object: hatchView.wheel,
       enabled: () => hatch.phase === "closed",
       grip: {
         motion: { kind: "turn", axis: v(hatchUp), center: hatchView.wheel.getWorldPosition(new THREE.Vector3()) },
+        start: () => {
+          wheelKick = 1;
+          sound.creak();
+          dust.emit(addScaled(hatchBase, hatchUp, 0.5), hatchUp, 5, 0.4, 0.3);
+        },
         move: (angle) => {
           const before = Math.floor(Math.abs(hatch.wheel) / (Math.PI / 2));
           const applied = turnWheel(hatch, -angle);
@@ -337,7 +371,6 @@ export function startMoon(o: MoonOptions) {
   const startLaunch = () => {
     mode = "launch";
     launchT = 0;
-    armed = null;
     launchFrom = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
     sound.boing();
     dust.emit(padBase, padUp, 40, 2.5, 1.5);
@@ -365,6 +398,10 @@ export function startMoon(o: MoonOptions) {
     const up = a(character.up);
     if (character.jumps !== jumped) {
       jumped = character.jumps;
+      if (mode === "play" && onPad()) {
+        complete("pad");
+        startLaunch();
+      }
       sound.jump();
       if (sky.where === "moon") dust.emit(a(feet), up, 6, 0.8, 0.5);
     }
@@ -531,31 +568,34 @@ export function startMoon(o: MoonOptions) {
     view.moonlet.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(v(normalize(moonlet.spin)), Math.hypot(...moonlet.spin) * dt));
     view.mound.scale.y = Math.max(0.8, 1 + moundSquash);
     view.sparkles.forEach((s, i) => s.scale.setScalar(reducedMotion ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * 0.8 + i * 2.1)) ** 3));
-    hatchView.wheel.rotation.y = -hatch.wheel;
-    hatchView.pivot.rotation.z = -hatch.lid;
-    const blink = reducedMotion ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * 3.2)) ** 6;
-    hatchView.bulb.uniforms.uGlow.value = 0.4 + 1.4 * blink;
-    (hatchView.halo.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * blink;
+    const loose = hatch.phase === "closed" ? Math.abs(hatch.wheel) / (HATCH_SPEC.spinTurns * Math.PI * 2) : 0;
+    wheelKick = Math.max(0, wheelKick - dt * 2.5);
+    mastRing = Math.max(0, mastRing - dt * 1.2);
+    const rattle = reducedMotion ? 0 : wheelKick * Math.sin(time * 38);
+    hatchView.wheel.rotation.y = -hatch.wheel + rattle * 0.12;
+    hatchView.pivot.rotation.z = -hatch.lid - (loose * 0.05 + Math.abs(rattle) * 0.02);
+    hatchView.mast.rotation.x = reducedMotion ? 0 : mastRing * 0.08 * Math.sin(time * 14);
+    const blink = reducedMotion || onMast() ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * (3.2 + loose * 10))) ** 6;
+    const flash = Math.max(blink, mastRing, wheelKick);
+    hatchView.bulb.uniforms.uGlow.value = 0.4 + 1.4 * flash;
+    (hatchView.halo.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * flash;
     for (const beam of [hatchView.beam, pad.beam, view.beacon]) {
       beam.uniforms.uTime.value = time;
       beam.uniforms.uPulse.value = reducedMotion ? 0 : 1;
     }
     hatchView.beam.uniforms.uStrength.value = hatch.phase === "closed" ? 1 : 0.45;
     view.beacon.uniforms.uStrength.value = found.has("jugs") ? 0.35 : 0.8;
-    const pulse = armed === null ? 4 : 14;
-    pad.ring.uniforms.uGlow.value = (armed === null ? 0.45 : 0.9) + (reducedMotion ? 0 : 0.25 * Math.sin(time * pulse));
-    const padNear = Math.min(1, Math.max(0, (angleBetween(a(character.feet.normalize()), padUp) * RADIUS - 1) / 1.6));
-    pad.spring.scale.setScalar(Math.max(0.001, padNear));
-    pad.spring.position.y = reducedMotion ? 0 : Math.abs(Math.sin(time * 2.4)) * 0.25;
-    pad.spring.rotation.y = time * (armed === null ? 0.6 : 3);
+    const standing = mode === "play" && onPad() && character.grounded;
+    pad.ring.uniforms.uGlow.value = (standing ? 0.95 : 0.45) + (reducedMotion ? 0 : 0.25 * Math.sin(time * (standing ? 9 : 3)));
     if (flagMark) {
-      const up = normalize(flagMark.pos);
       const drop = 1 - (1 - flagDrop) ** 2;
-      flag.planted.group.position.copy(v(scale(up, surfaceRadius(up) + 1.4 * (1 - drop))));
+      flag.planted.group.position.copy(flagBase(flagMark)).addScaledVector(v(normalize(flagMark.pos)), 1.4 * (1 - drop));
     }
     flag.held.group.visible = !flagMark && mode === "play" && !grabber.held;
     const halfW = 0.85 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
-    flag.held.group.position.set(Math.min(0.36, halfW - 0.3), character.grounded ? -0.5 : -0.53, -0.85);
+    const small = camera.aspect < 1 ? 0.6 : 1;
+    flag.held.group.scale.setScalar(small);
+    flag.held.group.position.set(Math.min(0.36, halfW - 0.3 * small), (character.grounded ? -0.5 : -0.53) * (small < 1 ? 0.9 : 1), -0.85);
     flag.held.group.rotation.set(0.1, 0.35, -0.32);
     down.copy(character.up).negate();
     const below = mode === "play" || mode === "arrive" ? world.raycast(character.body.position, down, 12, (b) => b !== character.body && !b.held) : null;
@@ -602,11 +642,11 @@ export function startMoon(o: MoonOptions) {
       walked: Math.floor(walked),
       hatch: hatch.phase,
       wheel: (Math.abs(hatch.wheel) / (Math.PI * 2)).toFixed(2),
-      flag: flagMark ? "planted" : "held",
+      flag: onMast() ? "mast" : flagMark ? "planted" : "held",
       prints: prints.mesh.count,
       kicks,
       riding,
-      armed: armed === null ? "" : Math.ceil(armed),
+      armed: mode === "play" && onPad() && character.grounded ? 1 : "",
       place: place(),
       found: [...found].sort().join(" "),
       look: [dir.x, dir.y, dir.z].map((n) => n.toFixed(2)).join(" "),
@@ -628,6 +668,7 @@ export function startMoon(o: MoonOptions) {
   const onKey = (e: KeyboardEvent) => {
     sound.unlock();
     if (e.code === "KeyQ" && !e.repeat && grabber.held) grabber.release();
+    if (e.code === "Tab" && look.locked) e.preventDefault();
   };
   window.addEventListener("keydown", onKey);
   root.addEventListener("pointerdown", sound.unlock);
@@ -654,23 +695,7 @@ export function startMoon(o: MoonOptions) {
       const at = place();
       if (at === "henge") seen.add("henge");
       if (at === "hatch") seen.add("hatch");
-      if (onPad() && character.grounded) {
-        seen.add("pad");
-        complete("pad");
-        if (armed === null) {
-          armed = COUNTDOWN;
-          sound.tick();
-        }
-      }
-      if (armed !== null) {
-        const was = Math.ceil(armed);
-        armed -= dt;
-        if (!onPad()) {
-          armed = null;
-          sound.cancel();
-        } else if (armed <= 0) startLaunch();
-        else if (Math.ceil(armed) !== was) sound.tick();
-      }
+      if (onPad() && character.grounded) seen.add("pad");
     }
 
     placeCamera(dt, mode === "intro" && controls.moving);
@@ -706,6 +731,7 @@ export function startMoon(o: MoonOptions) {
     loose: (kind: "rock" | "jug", i: number) => physics.loose.filter((l) => l.kind === kind)[i]?.body.position.toArray(),
     wheel: () => hatchView.wheel.getWorldPosition(new THREE.Vector3()).toArray(),
     turned: () => hatch.wheel,
+    mast: () => [...a(mastBase), ...mastAway],
     screen(p: number[]) {
       const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
       return [((q.x + 1) / 2) * root.clientWidth, ((1 - q.y) / 2) * root.clientHeight];

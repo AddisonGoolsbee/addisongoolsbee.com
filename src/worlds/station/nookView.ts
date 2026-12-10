@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Collider } from "./shell";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, meshOf, Puffs } from "./parts";
 import type { Cue } from "./sound";
@@ -162,8 +163,8 @@ export function createNookView(scene: THREE.Scene, pried: boolean, hooks: NookHo
   panel.visible = !pried;
 
   const fuse = new THREE.Group();
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 8), glowMaterial("#fff5dc"));
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 8), glowMaterial("#ffcf3f"));
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.09), glowMaterial("#fff5dc"));
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.11), glowMaterial("#ffcf3f"));
   const cap2 = cap.clone();
   cap.position.y = 0.09;
   cap2.position.y = -0.09;
@@ -351,7 +352,6 @@ export function createNookView(scene: THREE.Scene, pried: boolean, hooks: NookHo
       id: "taped-fuse",
       label: () => "Fuse",
       meshes: [fuse],
-      reach: 2.4,
       enabled: () => fuse.visible && pries >= 3,
       press: () => {
         fuse.visible = false;
@@ -415,31 +415,10 @@ export function createNookView(scene: THREE.Scene, pried: boolean, hooks: NookHo
         },
       },
     },
-    {
-      id: "nook-mug",
-      label: () => "Mug",
-      meshes: [mug],
-    },
-    {
-      id: "lava-lamp",
-      label: () => "Lava lamp",
-      meshes: [lava],
-    },
-    {
-      id: "nook-calendar",
-      label: () => "Calendar",
-      meshes: [cal],
-    },
-    ...papers.map(
-      (p, i): Target => ({
-        id: `drawing-${i}`,
-        label: () => "Drawing",
-        meshes: [p],
-      }),
-    ),
   ];
 
   return {
+    colliders: [{ center: [-7.65, 0.28, -9.35], half: [0.09, 0.28, 0.09], yaw: 0 }] as Collider[],
     targets,
     panel,
     update(dt: number, time: number, calm: boolean) {
