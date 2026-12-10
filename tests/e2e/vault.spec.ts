@@ -187,7 +187,7 @@ test.describe("vault", () => {
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).held).toBe("jug-prints");
     await hooks(page, (v) => v.facePoint(1.6, 1.4, 0));
-    await expect.poll(async () => (await jug("jug-prints")).z, { timeout: 10_000 }).toBeLessThan(2.9);
+    await expect.poll(async () => (await jug("jug-prints")).z, { timeout: 10_000 }).toBeLessThan(3.2);
     await page.mouse.down();
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).held).toBe("");

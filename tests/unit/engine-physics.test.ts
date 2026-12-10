@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Quaternion, Vector3 } from "three";
-import { Body, Grabber, TriMesh, World, box, capsule, convex, sphere, uniform } from "../../src/engine/physics3d";
+import { BoxGeometry, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
+import { HAND, createHand, handUse, inHand, onHandUse } from "../../src/engine/hand";
+import { Body, GRAB, Grabber, TriMesh, World, box, capsule, convex, sphere, uniform } from "../../src/engine/physics3d";
+import { REACH } from "../../src/engine/reach";
 
 const G = new Vector3(0, -9.81, 0);
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -207,24 +209,31 @@ describe("raycast", () => {
 });
 
 describe("grab and throw", () => {
-  it("pulls a body to the hand with a springy settle", () => {
+  const owner = (w: World, at: Vector3) => w.add({ shape: sphere(0.2), kind: "kinematic", position: at.clone() });
+  const hand = (eye: Vector3, dir: Vector3) => {
+    const right = dir.clone().cross(v(0, 1, 0)).normalize();
+    const lift = right.clone().cross(dir);
+    return eye.clone().addScaledVector(dir, GRAB.hold).addScaledVector(right, HAND.side * GRAB.hold).addScaledVector(lift, -HAND.drop * GRAB.hold);
+  };
+
+  it("pulls a body to the hand at arm's length, below and right of the aim, with a springy settle", () => {
     const w = world();
     const b = w.add({ shape: sphere(0.15), position: v(0, 0.15, -1.5), mass: 0.5 });
-    const g = new Grabber(w);
     const eye = v(0, 1.6, 0);
+    const g = new Grabber(w, owner(w, eye));
     g.grab(b, b.position.clone(), eye);
     const dir = v(0, 0, -1);
-    let closest = Infinity;
     let overshoot = 0;
-    const target = () => eye.clone().addScaledVector(dir, g.distance);
+    const target = hand(eye, dir);
     for (let i = 0; i < 90; i++) {
       g.aim(eye, dir);
       w.fixedStep();
-      const d = b.position.distanceTo(target());
-      closest = Math.min(closest, d);
-      if (b.position.y > target().y) overshoot = Math.max(overshoot, b.position.y - target().y);
+      if (b.position.y > target.y) overshoot = Math.max(overshoot, b.position.y - target.y);
     }
-    expect(b.position.distanceTo(target())).toBeLessThan(0.05);
+    expect(b.position.distanceTo(target)).toBeLessThan(0.05);
+    expect(b.position.distanceTo(eye)).toBeLessThan(0.8);
+    expect(b.position.x).toBeGreaterThan(0.1);
+    expect(b.position.y).toBeLessThan(eye.y - 0.15);
     expect(overshoot).toBeGreaterThan(0.005);
     expect(overshoot).toBeLessThan(0.4);
   });
@@ -233,8 +242,8 @@ describe("grab and throw", () => {
     const lag = (mass: number) => {
       const w = world();
       const b = w.add({ shape: box(0.3, 0.3, 0.3), position: v(0, 0.15, -1.5), mass });
-      const g = new Grabber(w);
       const eye = v(0, 1.6, 0);
+      const g = new Grabber(w, owner(w, eye));
       g.grab(b, b.position.clone(), eye);
       for (let i = 0; i < 20; i++) {
         g.aim(eye, v(0, 0, -1));
@@ -246,13 +255,106 @@ describe("grab and throw", () => {
     expect(lag(40)).toBeLessThan(lag(2) - 0.3);
   });
 
-  it("throws light bodies fast and heavy ones gently, and a throw knocks a crate", () => {
+  it("keeps a held thing the way up it was, held low or high, and turns it with the heading", () => {
+    const w = world();
+    const post = w.add({ shape: box(0.2, 0.6, 0.2), position: v(0, 0.3, -1.2), mass: 3 });
+    run(w, 0.5);
+    const eye = v(0, 1.6, 0);
+    const g = new Grabber(w, owner(w, eye));
+    g.grab(post, post.position.clone().add(v(0, -0.25, 0)), eye);
+    const up = () => v(0, 1, 0).applyQuaternion(post.quaternion);
+    for (let i = 0; i < 120; i++) {
+      g.aim(eye, v(0, -0.3, -1).normalize());
+      w.fixedStep();
+    }
+    expect(up().y).toBeGreaterThan(0.97);
+    const side = v(1, 0, 0).applyQuaternion(post.quaternion);
+    for (let i = 0; i < 120; i++) {
+      g.aim(eye, v(1, 0, 0));
+      w.fixedStep();
+    }
+    expect(up().y).toBeGreaterThan(0.97);
+    expect(v(1, 0, 0).applyQuaternion(post.quaternion).dot(side)).toBeLessThan(0.2);
+  });
+
+  it("shares the one hand: a held prop hides the pocket item, takes clicks from it and lets go when the world is cleared", () => {
+    const w = world();
+    const mesh = new Mesh(new BoxGeometry(0.2, 0.2, 0.2));
+    const b = w.add({ shape: box(0.2, 0.2, 0.2), position: v(0, 0.1, -1.2), mass: 1 });
+    w.bind(b, mesh);
+    const eye = v(0, 1.6, 0);
+    const g = new Grabber(w, owner(w, eye));
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(70, 1, 0.05, 100);
+    const pocket = createHand(scene, camera);
+    const item = new Mesh(new BoxGeometry(0.1, 0.1, 0.1));
+    pocket.hold(item);
+    let used = 0;
+    const off = onHandUse(() => (used++, true));
+    pocket.update(0.1);
+    expect(item.parent!.visible).toBe(true);
+    g.grab(b, b.position.clone(), eye);
+    pocket.update(0.1);
+    expect(inHand(mesh)).toBe(true);
+    expect(item.parent!.visible).toBe(false);
+    expect(handUse(true)).toBe(false);
+    expect(used).toBe(0);
+    w.clear();
+    expect(g.held).toBeNull();
+    expect(inHand(mesh)).toBe(false);
+    expect(handUse(true)).toBe(true);
+    off();
+    pocket.dispose();
+  });
+
+  it("will not grab beyond reach, and lets go when you walk away", () => {
+    const w = world();
+    const near = w.add({ shape: sphere(0.15), position: v(0, 0.15, -1.5), mass: 0.5 });
+    const far = w.add({ shape: sphere(0.15), position: v(0, 0.15, -(REACH + 1)), mass: 0.5 });
+    const eye = v(0, 1.6, 0);
+    const g = new Grabber(w, owner(w, eye));
+    expect(g.grab(far, far.position.clone(), eye)).toBe(false);
+    expect(g.held).toBeNull();
+    expect(g.grab(near, near.position.clone(), eye)).toBe(true);
+    w.add({ shape: box(4, 3, 0.2), kind: "static", position: v(0, 1.5, -2.2) });
+    near.teleport(v(0, 0.15, -2.6));
+    g.aim(v(0, 1.6, 2), v(0, 0, -1));
+    expect(g.held).toBeNull();
+  });
+
+  it("sets a held thing down upright on the floor below the hand and lets go", () => {
+    const w = world();
+    const crate = w.add({ shape: box(0.3, 0.4, 0.3), position: v(0, 0.2, -1.2), mass: 2 });
+    run(w, 0.5);
+    const eye = v(0, 1.6, 0);
+    const g = new Grabber(w, owner(w, eye));
+    g.grab(crate, crate.position.clone().add(v(0, 0.15, 0)), eye);
+    for (let i = 0; i < 60; i++) {
+      g.aim(eye, v(0, 0, -1));
+      w.fixedStep();
+    }
+    expect(crate.position.y).toBeGreaterThan(0.8);
+    expect(g.place()).toBe(true);
+    let peak = 0;
+    for (let i = 0; i < 120 && g.held; i++) {
+      g.aim(eye, v(0, 0, -1));
+      w.fixedStep();
+      peak = Math.max(peak, crate.velocity.length());
+    }
+    expect(g.held).toBeNull();
+    run(w, 0.5);
+    expect(crate.position.y).toBeCloseTo(0.2, 1);
+    expect(v(0, 1, 0).applyQuaternion(crate.quaternion).y).toBeGreaterThan(0.98);
+    expect(peak).toBeLessThan(3);
+  });
+
+  it("throws light bodies fast and a full jug heavily but still off the hand, and a throw knocks a crate", () => {
     const w = world();
     const ball = w.add({ shape: sphere(0.1), position: v(0, 1.5, -1), mass: 0.2 });
     const jug = w.add({ shape: box(0.3, 0.5, 0.3), position: v(1, 1.5, -1), mass: 19 });
     const crate = w.add({ shape: box(0.5, 0.5, 0.5), position: v(0, 0.25, -6), mass: 2 });
     run(w, 1);
-    const g = new Grabber(w);
+    const g = new Grabber(w, owner(w, v(1, 1.6, 0)));
     const eye = v(1, 1.6, 0);
     g.grab(jug, jug.position.clone(), eye);
     run(w, 0.3);
@@ -263,6 +365,7 @@ describe("grab and throw", () => {
     const light = g.throw(v(0, -0.15, -1).normalize(), v(0, 1, 0))!.velocity.length();
     expect(light).toBeGreaterThan(10);
     expect(heavy).toBeLessThan(2);
+    expect(heavy).toBeGreaterThan(1.5);
     run(w, 1.5);
     expect(crate.position.distanceTo(crateStart)).toBeGreaterThan(0.05);
   });

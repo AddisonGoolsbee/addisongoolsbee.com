@@ -110,7 +110,10 @@ test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {
   await open(page);
   await grab(page, "rock-1", 4.0, -0.4);
   await page.waitForTimeout(400);
-  await page.evaluate(() => window.__lab.face("crate-6"));
+  await page.evaluate(() => {
+    window.__lab.stand(2.9, 0.3);
+    window.__lab.face("crate-6");
+  });
   await page.waitForTimeout(400);
   const settled = await page.evaluate((ids) => ids.map((i) => window.__lab.moved(i)), CRATES);
   await page.mouse.down();
@@ -157,10 +160,14 @@ test("a rock thrown into the open jug on the shelf tips it and the water pours o
   expect(before.capped).toBe(false);
   expect(before.tipped).toBe(false);
   await grab(page, "rock-1", 4.0, -0.4);
-  await page.evaluate(() => {
-    window.__lab.stand(2.7, 4.7);
-    window.__lab.face("jug-open", 0.3);
-  });
+  for (let i = 1; i <= 10; i++) {
+    await page.evaluate((t) => {
+      window.__lab.stand(4.0 - 0.1 * t, -0.4 + 5.1 * t);
+      window.__lab.face("jug-open", 0.3);
+    }, i / 10);
+    await page.waitForTimeout(120);
+  }
+  await expect(lab(page)).toHaveAttribute("data-held", "rock-1");
   const rock = () => page.evaluate(() => window.__lab.position("rock-1")!);
   const still = () =>
     expect
