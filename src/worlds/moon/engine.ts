@@ -701,6 +701,7 @@ export function startMoon(o: MoonOptions) {
     },
     loose: (kind: "rock" | "jug", i: number) => physics.loose.filter((l) => l.kind === kind)[i]?.body.position.toArray(),
     wheel: () => hatchView.wheel.getWorldPosition(new THREE.Vector3()).toArray(),
+    turned: () => hatch.wheel,
     screen(p: number[]) {
       const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
       return [((q.x + 1) / 2) * root.clientWidth, ((1 - q.y) / 2) * root.clientHeight];

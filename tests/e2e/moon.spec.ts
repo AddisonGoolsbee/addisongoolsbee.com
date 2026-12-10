@@ -9,6 +9,7 @@ interface MoonProbe {
   stand(p: Point, toward: Point): void;
   loose(kind: "rock" | "jug", i: number): Point;
   wheel(): Point;
+  turned(): number;
   screen(p: Point): [number, number];
   sky: { go(spot: string): void; near(item: string): Point; pad(id: string): void };
 }
@@ -87,22 +88,27 @@ const rim = (page: Page) =>
     return { w, up, t, s };
   }) as Promise<{ w: Point; up: Point; t: Point; s: Point }>;
 
-async function turnWheel(page: Page, laps = 5) {
-  const { w, up, t, s } = await rim(page);
-  const path = (await probe(
-    page,
-    (m, a: { w: Point; up: Point; t: Point; s: Point }) =>
-      Array.from({ length: 25 }, (_, k) => {
-        const angle = (k / 24) * Math.PI * 2;
-        return m.screen(a.w.map((x, i) => x + (a.s[i] * Math.cos(angle) + a.t[i] * Math.sin(angle)) * 0.45 + a.up[i] * 0.03) as Point);
-      }),
-    { w, up, t, s },
-  )) as [number, number][];
-  const [x, y] = centre(page);
+async function turnWheel(page: Page) {
+  const r = await rim(page);
+  let [x, y] = centre(page);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let lap = 0; lap < laps && (await stat(page, "hatch")) === "closed"; lap++)
-    for (const [px, py] of path.slice(1)) await page.mouse.move(x + px - path[0][0], y + py - path[0][1]);
+  for (let k = 0; k < 160 && (await stat(page, "hatch")) === "closed"; k++) {
+    const [dx, dy] = (await probe(
+      page,
+      (m, a: { w: Point; up: Point; t: Point; s: Point }) => {
+        const at = (angle: number) =>
+          m.screen(a.w.map((x, i) => x + (a.s[i] * Math.cos(angle) + a.t[i] * Math.sin(angle)) * 0.45 + a.up[i] * 0.03) as Point);
+        const here = -m.turned();
+        const [p, q] = [at(here), at(here + 0.25)];
+        return [q[0] - p[0], q[1] - p[1]];
+      },
+      r,
+    )) as [number, number];
+    x += dx;
+    y += dy;
+    await page.mouse.move(x, y);
+  }
   await page.mouse.up();
 }
 
@@ -193,8 +199,15 @@ test.describe("the moon", () => {
     await turnView(page, 0, -300);
     const before = await stat(page, "look");
     await turnView(page, 200, 0);
-    await expect.poll(() => stat(page, "look")).not.toBe(before);
-    const settled = await stat(page, "look");
+    let settled = before;
+    await expect
+      .poll(async () => {
+        const now = await stat(page, "look");
+        const still = now === settled && now !== before;
+        settled = now;
+        return still;
+      }, { intervals: [150] })
+      .toBe(true);
     await page.mouse.down();
     await page.mouse.up();
     await page.waitForTimeout(400);
