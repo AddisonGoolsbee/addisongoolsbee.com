@@ -112,7 +112,6 @@ const Card: Component<{
               type="button"
               aria-label="Previous project"
               data-tip={`Previous ${props.stepLabel}`}
-              data-kbd="["
               class={`${button()} rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring active:scale-90`}
               onClick={() => props.onStep(-1)}
             >
@@ -122,7 +121,6 @@ const Card: Component<{
               type="button"
               aria-label="Next project"
               data-tip={`Next ${props.stepLabel}`}
-              data-kbd="]"
               class={`${button()} rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring active:scale-90`}
               onClick={() => props.onStep(1)}
             >
@@ -133,7 +131,6 @@ const Card: Component<{
               data-testid="project-card-close"
               aria-label="Close project"
               data-tip="Close the card"
-              data-kbd="Esc"
               class={`${button()} rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90`}
               onClick={() => props.onClose()}
             >
