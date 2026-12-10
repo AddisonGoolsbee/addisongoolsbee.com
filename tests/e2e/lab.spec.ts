@@ -7,6 +7,7 @@ type Probe = {
   face(id: string): void;
   stand(x: number, z: number): void;
   grab(id: string): void;
+  look(dx: number, dy: number): void;
   position(id: string): number[] | null;
   colors(): number;
 };
@@ -22,7 +23,6 @@ declare global {
 
 const lab = (page: Page) => page.getByTestId("lab");
 const CRATES = ["crate-0", "crate-1", "crate-2", "crate-3", "crate-4", "crate-5", "crate-6"];
-let mouse = { x: 640, y: 400 };
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -42,44 +42,41 @@ async function open(page: Page) {
       }
     };
   });
+  await page.mouse.move(640, 400);
   await page.goto("/lab");
   await expect(lab(page)).toHaveAttribute("data-ready", "1");
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>("[data-testid=lab]")!.dataset.frame) > 5);
-  mouse = { x: 640, y: 400 };
-  await page.mouse.move(mouse.x, mouse.y);
 }
 
-async function steer(page: Page, id: string, done: () => Promise<boolean>) {
-  for (let k = 0; k < 14; k++) {
-    const s = await page.evaluate((i) => window.__lab.screen(i), id);
-    if (await done()) return;
-    mouse = { x: mouse.x + (s.x - mouse.x) * 0.4, y: mouse.y + (s.y - mouse.y) * 0.4 };
-    await page.mouse.move(mouse.x, mouse.y, { steps: 2 });
-    await page.waitForTimeout(120);
-  }
-  expect(await done()).toBe(true);
+async function centre(page: Page) {
+  await page.mouse.move(641, 400);
+  await page.mouse.move(640, 400);
 }
-
-const hoverOn = (page: Page, id: string) => steer(page, id, async () => (await page.getByTestId("interact").getAttribute("data-hover")) === id);
 
 async function grab(page: Page, id: string, x: number, z: number) {
   await page.evaluate(([i, sx, sz]) => {
     window.__lab.stand(sx as number, sz as number);
     window.__lab.face(i as string);
   }, [id, x, z] as const);
-  await page.waitForTimeout(300);
-  await hoverOn(page, id);
+  await centre(page);
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", id);
   await page.mouse.down();
   await page.mouse.up();
   await expect(lab(page)).toHaveAttribute("data-held", id);
 }
 
-test("the lab paints a room and turns with the mouse alone", async ({ page }) => {
+test("the lab paints a room and turns 1:1 with the mouse, no click needed", async ({ page }) => {
   await open(page);
   expect(await page.evaluate(() => window.__lab.colors())).toBeGreaterThan(12);
-  const before = Number(await lab(page).getAttribute("data-yaw"));
-  for (let i = 1; i <= 6; i++) await page.mouse.move(640 + i * 25, 400);
-  await expect.poll(async () => Math.abs(Number(await lab(page).getAttribute("data-yaw")) - before)).toBeGreaterThan(0.1);
+  const yaw = async () => Number(await lab(page).getAttribute("data-yaw"));
+  const before = await yaw();
+  await page.evaluate(() => window.__lab.look(100, 0));
+  await expect.poll(yaw).toBeCloseTo(before - 0.22, 2);
+  await page.mouse.move(645, 400);
+  const turned = await yaw();
+  await page.mouse.move(685, 400);
+  await expect.poll(yaw).toBeCloseTo(turned - 40 * 0.0022, 3);
+  await expect(page.getByTestId("lab-hint")).toContainText("Esc frees the mouse");
 });
 
 test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {
@@ -89,10 +86,6 @@ test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {
   await page.evaluate(() => window.__lab.face("crate-6"));
   await page.waitForTimeout(400);
   const settled = await page.evaluate((ids) => ids.map((i) => window.__lab.moved(i)), CRATES);
-  await steer(page, "crate-6", async () => {
-    const s = await page.evaluate(() => window.__lab.screen("crate-6"));
-    return Math.hypot(s.x - mouse.x, s.y - mouse.y) < 8;
-  });
   await page.mouse.down();
   await page.mouse.up();
   await expect(lab(page)).toHaveAttribute("data-throws", "1");
@@ -110,6 +103,7 @@ test("leaving the lab stops its frames and frees the GPU and audio", async ({ pa
   await page.mouse.down();
   await page.mouse.up();
   await page.evaluate(() => (window.__labCanvas = document.querySelector<HTMLCanvasElement>("[data-testid=lab-canvas]")!));
+  await page.evaluate(() => document.exitPointerLock());
   await page.getByTestId("lab-home").click();
   await expect(page).toHaveURL(/\/$/);
   const frames = await page.evaluate(() => window.__labFrames);

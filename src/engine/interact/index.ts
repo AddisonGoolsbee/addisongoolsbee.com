@@ -23,7 +23,7 @@ export interface InteractOptions {
 
 export type Source = "click" | "key" | "tap";
 
-export const keyFor = (input: InputKind) => (input === "touch" ? "Tap" : input === "keys" ? "E" : "Click");
+export const keyFor = (input: InputKind) => (input === "touch" ? "Tap" : "Click");
 
 const CHIP =
   "absolute left-0 top-0 flex items-center gap-2 whitespace-nowrap rounded-full bg-moonlit text-ink font-display font-medium text-sm sm:text-base pl-1.5 pr-3.5 py-1 shadow-float ring-1 ring-ink/10 pointer-events-none transition-opacity duration-150";
@@ -62,8 +62,14 @@ export function createInteract(o: InteractOptions) {
   tap.tabIndex = -1;
   chip.append(tap);
   const dot = document.createElement("div");
-  dot.className = "absolute left-1/2 top-1/2 -ml-1 -mt-1 w-2 h-2 rounded-full transition-transform duration-200 ease-spring";
-  dot.style.boxShadow = "0 0 0 2px rgba(5,7,15,0.45)";
+  dot.dataset.testid = "crosshair";
+  dot.className = "absolute left-1/2 top-1/2 -ml-2 -mt-2 w-4 h-4 transition-transform duration-200 ease-spring";
+  for (const bar of ["left-0 top-[7px] w-4 h-0.5", "left-[7px] top-0 w-0.5 h-4"]) {
+    const line = document.createElement("div");
+    line.className = `absolute rounded-full bg-current ${bar}`;
+    line.style.boxShadow = "0 0 0 1px rgba(5,7,15,0.5)";
+    dot.append(line);
+  }
   const list = document.createElement("div");
   list.className = "sr-only";
   list.setAttribute("role", "group");
@@ -109,8 +115,9 @@ export function createInteract(o: InteractOptions) {
   const pick = () => {
     const input = o.look.input;
     if (focused) return targets.get(focused) ?? null;
-    if (input === "mouse" && !o.look.hovering) return null;
-    ndc.set(input === "keys" ? 0 : o.look.aim.x, input === "keys" ? 0 : o.look.aim.y);
+    const centered = o.look.centered;
+    if (!centered && input === "mouse" && !o.look.hovering) return null;
+    ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y);
     ray.setFromCamera(ndc, o.camera);
     const live = [...targets.values()].filter((t) => t.enabled?.() ?? true);
     const hits = ray.intersectObjects(
@@ -134,12 +141,7 @@ export function createInteract(o: InteractOptions) {
     return true;
   };
 
-  const onClick = (e: MouseEvent) => {
-    if ((e as PointerEvent).pointerType === "touch") return;
-    act("click");
-  };
   const onTap = (e: PointerEvent) => {
-    if (e.pointerType !== "touch") return;
     const r = o.surface.getBoundingClientRect();
     o.look.touchAim((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     const t = pick();
@@ -155,6 +157,10 @@ export function createInteract(o: InteractOptions) {
     act("tap");
   };
   const onDown = (e: PointerEvent) => {
+    if (e.pointerType !== "touch") {
+      if (e.button === 0) act("click");
+      return;
+    }
     down.at = e.timeStamp;
     down.x = e.clientX;
     down.y = e.clientY;
@@ -163,11 +169,9 @@ export function createInteract(o: InteractOptions) {
   const onKey = (e: KeyboardEvent) => {
     if (e.code !== "KeyE" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
-    if (o.look.input === "mouse" && !o.look.hovering) o.look.input = "keys";
     if (act("key")) e.preventDefault();
   };
   tap.addEventListener("click", () => act("tap"));
-  o.surface.addEventListener("click", onClick);
   o.surface.addEventListener("pointerdown", onDown);
   o.surface.addEventListener("pointerup", onTapUp);
   window.addEventListener("keydown", onKey);
@@ -208,16 +212,14 @@ export function createInteract(o: InteractOptions) {
       const next = note ? null : pick();
       const changed = next?.id !== hovered?.id;
       hovered = next;
-      const keys = o.look.input === "keys";
-      dot.style.opacity = keys ? "1" : "0";
-      dot.style.background = hovered ? "#ffcf3f" : "rgba(232,237,255,0.75)";
-      dot.style.transform = hovered ? "scale(1.8)" : "scale(1)";
+      dot.style.opacity = o.look.centered ? "1" : "0";
+      dot.style.color = hovered ? "#ffcf3f" : "rgba(232,237,255,0.8)";
+      dot.style.transform = hovered ? "scale(1.35) rotate(45deg)" : "scale(1)";
       show(hovered, changed && !!hovered);
       place();
     },
     act,
     dispose() {
-      o.surface.removeEventListener("click", onClick);
       o.surface.removeEventListener("pointerdown", onDown);
       o.surface.removeEventListener("pointerup", onTapUp);
       window.removeEventListener("keydown", onKey);
