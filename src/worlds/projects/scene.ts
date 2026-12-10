@@ -3,6 +3,7 @@ import { languageColor, rgbOf } from "./colors";
 import { pictureUrl, shown, type Projects } from "./data";
 import { angles, direction, hashString, HEAT_LAT, heatMap, lonOf, mulberry32, SEAM, type Layout } from "./layout";
 import type { Rig } from "./rig";
+import { createRenderer } from "../../engine/style";
 import * as glsl from "./shaders";
 import type { Timeline } from "./timeline";
 
@@ -77,8 +78,7 @@ const material = (vertexShader: string, fragmentShader: string, uniforms: Record
   });
 
 export function createScene(canvas: HTMLCanvasElement, projects: Projects, timeline: Timeline, layout: Layout): Scene {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
-  renderer.setClearColor(0x05070f, 1);
+  const renderer = createRenderer(canvas);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.5, R * 3);
   const repoCount = projects.repos.length;
