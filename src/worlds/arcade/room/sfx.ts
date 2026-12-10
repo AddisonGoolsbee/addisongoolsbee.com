@@ -1,9 +1,25 @@
+import { acquireAudio, sharedAudio } from "../../../engine/audio";
+
 export function createRoomSound() {
-  let ctx: AudioContext | null = null;
+  const release = acquireAudio();
+  let wired: AudioContext | null = null;
   let out: GainNode | null = null;
 
+  const voice = () => {
+    const ctx = sharedAudio();
+    if (ctx && ctx !== wired) {
+      wired = ctx;
+      out = ctx.createGain();
+      out.gain.value = 0.12;
+      out.connect(ctx.destination);
+    }
+    return ctx && out ? { ctx, out } : null;
+  };
+
   const blip = (freq: number, at: number, length: number, type: OscillatorType, gain: number, to = freq) => {
-    if (!ctx || !out) return;
+    const v = voice();
+    if (!v) return;
+    const { ctx, out } = v;
     const t = ctx.currentTime + at;
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
@@ -19,13 +35,6 @@ export function createRoomSound() {
   };
 
   return {
-    unlock() {
-      if (ctx) return;
-      ctx = new AudioContext();
-      out = ctx.createGain();
-      out.gain.value = 0.12;
-      out.connect(ctx.destination);
-    },
     tick() {
       blip(880, 0, 0.05, "square", 0.12, 660);
     },
@@ -57,16 +66,9 @@ export function createRoomSound() {
     whoosh(up: boolean) {
       blip(up ? 140 : 520, 0, 0.6, "sawtooth", 0.06, up ? 520 : 140);
     },
-    pause() {
-      void ctx?.suspend();
-    },
-    resume() {
-      void ctx?.resume();
-    },
     dispose() {
-      void ctx?.close();
-      ctx = null;
-      out = null;
+      release();
+      wired = out = null;
     },
   };
 }

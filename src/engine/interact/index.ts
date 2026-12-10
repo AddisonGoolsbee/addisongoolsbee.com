@@ -1,4 +1,4 @@
-import { Plane, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
+import { Box3, Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Object3D } from "three";
 import { LOOK, createCrosshair, type Look } from "../look";
 
 type Text = string | (() => string);
@@ -20,6 +20,7 @@ export interface Target {
   grip?: Grip;
   reach?: number;
   enabled?: () => boolean;
+  thin?: boolean;
 }
 
 export interface InteractOptions {
@@ -38,10 +39,18 @@ const read = (t: Text) => (typeof t === "string" ? t : t());
 const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night/70 text-starlight font-display text-sm px-2.5 py-0.5 pointer-events-none transition-opacity duration-150";
 const STEEP = 0.35;
 const EDGE_ON = 0.1;
+const THIN_PICK = 0.05;
+
+const isThin = (object: Object3D) => {
+  const o = object as Object3D & { isLine?: boolean; isPoints?: boolean; isSprite?: boolean };
+  return !!(o.isLine || o.isPoints || o.isSprite);
+};
 
 export function createInteract(o: InteractOptions) {
   const targets = new Map<string, Target>();
   const ray = new Raycaster();
+  ray.params.Line.threshold = THIN_PICK;
+  ray.params.Points.threshold = THIN_PICK;
   const ndc = new Vector2();
   const reach = o.reach ?? 2.5;
   let hovered: Target | null = null;
@@ -64,6 +73,8 @@ export function createInteract(o: InteractOptions) {
   o.root.append(layer, list);
   const buttons = new Map<string, HTMLButtonElement>();
 
+  const enabled = (t: Target) => t.enabled?.() ?? true;
+
   const toNdc = (x: number, y: number, out: Vector2) => {
     const r = o.surface.getBoundingClientRect();
     return out.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
@@ -78,14 +89,23 @@ export function createInteract(o: InteractOptions) {
     if (!centered && o.look.input === "mouse" && !o.look.hovering) return null;
     ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y);
     ray.setFromCamera(ndc, o.camera);
-    const live = [...targets.values()].filter((t) => t.enabled?.() ?? true);
-    const hit = ray.intersectObjects([...live.map((t) => t.object), ...(o.occluders ?? [])], true)[0];
-    if (!hit) return null;
-    let node: Object3D | null = hit.object;
-    while (node && !live.some((t) => t.object === node)) node = node.parent;
-    const t = live.find((x) => x.object === node);
-    return t && hit.distance <= (t.reach ?? reach) ? { target: t, point: hit.point.clone() } : null;
+    const live = [...targets.values()].filter(enabled);
+    const owner = (hit: Intersection) => {
+      let node: Object3D | null = hit.object;
+      while (node && !live.some((t) => t.object === node)) node = node.parent;
+      return live.find((x) => x.object === node);
+    };
+    for (const hit of ray.intersectObjects([...live.map((t) => t.object), ...(o.occluders ?? [])], true)) {
+      const t = owner(hit);
+      if (isThin(hit.object) && !t?.thin) continue;
+      return t && hit.distance <= (t.reach ?? reach) ? { target: t, point: hit.point.clone() } : null;
+    }
+    return null;
   };
+
+  const box = new Box3();
+  const eye = new Vector3();
+  const reachable = (t: Target) => enabled(t) && box.setFromObject(t.object).distanceToPoint(o.camera.getWorldPosition(eye)) <= (t.reach ?? reach);
 
   interface Held {
     grip: Grip;
@@ -240,11 +260,12 @@ export function createInteract(o: InteractOptions) {
         b.addEventListener("focus", () => (focused = t.id));
         b.addEventListener("blur", () => focused === t.id && (focused = null));
         b.addEventListener("click", () => {
-          hovered = targets.get(t.id) ?? null;
+          const now = targets.get(t.id);
+          if (!now || !reachable(now)) return;
+          hovered = now;
           act("key");
         });
         buttons.set(t.id, b);
-        list.append(b);
       }
       return () => {
         targets.delete(t.id);
@@ -259,6 +280,12 @@ export function createInteract(o: InteractOptions) {
         const found = pick();
         hovered = found?.target ?? null;
         point = found?.point ?? null;
+      }
+      for (const [id, b] of buttons) {
+        const t = targets.get(id)!;
+        const show = reachable(t);
+        if (show && !b.isConnected) list.append(b);
+        else if (!show && b.isConnected) b.remove();
       }
       layer.dataset.hover = hovered?.id ?? "";
       layer.dataset.grip = held ? "1" : "";

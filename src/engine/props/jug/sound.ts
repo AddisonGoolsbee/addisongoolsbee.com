@@ -1,47 +1,38 @@
-let ctx: AudioContext | null = null;
+import { acquireAudio, sharedAudio } from "../../audio";
+
 let master: GainNode | null = null;
 let noise: AudioBuffer | null = null;
+let wired: AudioContext | null = null;
+let release: (() => void) | null = null;
 let users = 0;
 let muted = false;
 
 const LEVEL = 0.32;
-const GESTURES = ["pointerdown", "keydown", "touchend"] as const;
 
-function unlock() {
-  if (!ctx) {
-    ctx = new AudioContext();
-    master = ctx.createGain();
-    master.gain.value = muted ? 0 : LEVEL;
-    master.connect(ctx.destination);
-    noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.5), ctx.sampleRate);
-    const data = noise.getChannelData(0);
-    let seed = 7;
-    for (let i = 0; i < data.length; i++) {
-      seed = (seed * 16807) % 2147483647;
-      data[i] = (seed / 2147483647) * 2 - 1;
-    }
+function wire(ctx: AudioContext) {
+  if (wired === ctx) return;
+  wired = ctx;
+  master = ctx.createGain();
+  master.gain.value = muted ? 0 : LEVEL;
+  master.connect(ctx.destination);
+  noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.5), ctx.sampleRate);
+  const data = noise.getChannelData(0);
+  let seed = 7;
+  for (let i = 0; i < data.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    data[i] = (seed / 2147483647) * 2 - 1;
   }
-  if (!document.hidden) ctx.resume();
-}
-
-function onVisibility() {
-  if (!ctx) return;
-  if (document.hidden) ctx.suspend();
-  else ctx.resume();
 }
 
 export function acquireSound() {
-  if (users++ > 0) return;
-  for (const g of GESTURES) window.addEventListener(g, unlock, { capture: true, passive: true });
-  document.addEventListener("visibilitychange", onVisibility);
+  if (users++ === 0) release = acquireAudio();
 }
 
 export function releaseSound() {
   if (--users > 0) return;
-  for (const g of GESTURES) window.removeEventListener(g, unlock, { capture: true });
-  document.removeEventListener("visibilitychange", onVisibility);
-  ctx?.close();
-  ctx = master = noise = null;
+  release?.();
+  release = null;
+  wired = master = noise = null;
 }
 
 export function setJugMuted(m: boolean) {
@@ -49,7 +40,12 @@ export function setJugMuted(m: boolean) {
   if (master) master.gain.value = m ? 0 : LEVEL;
 }
 
-const live = () => (ctx && master && noise && !muted && ctx.state === "running" ? { ctx, master, noise } : null);
+const live = () => {
+  const ctx = sharedAudio();
+  if (!ctx || muted || ctx.state !== "running") return null;
+  wire(ctx);
+  return { ctx, master: master!, noise: noise! };
+};
 
 function envelope(c: AudioContext, peak: number, attack: number, decay: number) {
   const g = c.createGain();

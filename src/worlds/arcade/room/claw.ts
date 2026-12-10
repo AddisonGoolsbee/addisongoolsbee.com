@@ -110,7 +110,6 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   );
   halo.position.set(0, TOP + 0.12, 0.5);
   halo.scale.set(1.5, 0.7, 1);
-  halo.raycast = () => undefined;
   shell.add(halo);
   const slotMat = new THREE.MeshBasicMaterial({ color: "#3a2010" });
   const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.05), slotMat);

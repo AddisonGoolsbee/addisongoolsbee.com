@@ -294,7 +294,6 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   const onVisibility = () => {
     const hidden = document.hidden;
     container.dataset.paused = hidden ? "1" : "0";
-    sound.pause(hidden);
     cancelAnimationFrame(raf);
     if (!hidden) {
       last = performance.now();

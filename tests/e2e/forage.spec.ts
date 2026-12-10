@@ -308,7 +308,7 @@ test("honours reduced motion", async ({ page }) => {
   await settle(game(page)).toHaveAttribute("data-grams", String(safe[0].grams));
 });
 
-test("leaving stops the game, frees the GPU and audio, and the way home still works", async ({ page }) => {
+test("leaving stops the game, frees the GPU, plays through the shared audio, and the way home still works", async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __gl: WebGLRenderingContext[]; __audio: AudioContext[]; __frames: number };
     w.__gl = [];
@@ -324,7 +324,7 @@ test("leaving stops the game, frees the GPU and audio, and the way home still wo
     window.AudioContext = class extends Audio {
       constructor(...args: ConstructorParameters<typeof AudioContext>) {
         super(...args);
-        if (new Error().stack?.includes("/games/forage/")) w.__audio.push(this);
+        w.__audio.push(this);
       }
     };
     const raf = window.requestAnimationFrame.bind(window);
@@ -339,6 +339,7 @@ test("leaving stops the game, frees the GPU and audio, and the way home still wo
   await open(page);
   await begin(page);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __frames: number }).__frames)).toBeGreaterThan(3);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __audio: AudioContext[] }).__audio.map((a) => a.state))).toEqual(["running"]);
   await page.evaluate(() => document.exitPointerLock());
   await page.getByTestId("arcade-exit").click();
   await expect(game(page)).toHaveCount(0);
@@ -349,8 +350,7 @@ test("leaving stops the game, frees the GPU and audio, and the way home still wo
   });
   expect(state.gl.length).toBeGreaterThanOrEqual(2);
   expect(state.gl.every(Boolean)).toBe(true);
-  expect(state.audio).toHaveLength(1);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __audio: AudioContext[] }).__audio[0].state)).toBe("closed");
+  expect(state.audio).toEqual(["running"]);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => (window as unknown as { __frames: number }).__frames)).toBe(state.frames);
   expect(await page.evaluate(() => "__forage" in window)).toBe(false);
