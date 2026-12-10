@@ -138,10 +138,13 @@ describe("interact", () => {
     expect(turns.reduce((s, a) => s + a, 0)).toBe(total);
   });
 
-  it.each([60, 80])("turns a wheel seen %i degrees off face-on exactly as far as the hand goes around it", (tilt) => {
+  const angles = [0, 45, 55, 80];
+  const cases = ["tilted", "to the side"].flatMap((how) => angles.flatMap((deg) => ["locked", "free"].map((mode) => ({ how, deg, mode }))));
+  it.each(cases)("turns a wheel $deg degrees $how exactly as far as the hand goes around it, mouse $mode", ({ how, deg, mode }) => {
+    const t = (deg * Math.PI) / 180;
     const center = new Vector3(0, 0, -2);
-    const axis = new Vector3(0, Math.sin((tilt * Math.PI) / 180), Math.cos((tilt * Math.PI) / 180));
-    const u = new Vector3(1, 0, 0);
+    const axis = how === "tilted" ? new Vector3(0, Math.sin(t), Math.cos(t)) : new Vector3(Math.sin(t), 0, Math.cos(t));
+    const u = how === "tilted" ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
     const v = new Vector3().crossVectors(axis, u);
     const rim = (a: number) => center.clone().addScaledVector(u, 0.4 * Math.cos(a)).addScaledVector(v, 0.4 * Math.sin(a));
     const { interact, crate, camera, look, surface } = scene({}, rim(0));
@@ -154,6 +157,7 @@ describe("interact", () => {
     interact.update();
     mouse(surface, "pointerdown");
     expect(interact.gripping).toBe(true);
+    look.locked = mode === "locked";
     const px = (a: number) => {
       const p = rim(a).project(camera);
       return { x: ((p.x + 1) / 2) * SIZE, y: ((1 - p.y) / 2) * SIZE };
@@ -161,7 +165,7 @@ describe("interact", () => {
     let last = px(0);
     for (let i = 1; i <= 6; i++) {
       const next = px((i / 6) * (Math.PI / 2));
-      mouse(surface, "pointermove", { movementX: next.x - last.x, movementY: next.y - last.y });
+      mouse(surface, "pointermove", { movementX: next.x - last.x, movementY: next.y - last.y, clientX: next.x, clientY: next.y });
       last = next;
     }
     expect(turned).toBeCloseTo(Math.PI / 2, 2);
