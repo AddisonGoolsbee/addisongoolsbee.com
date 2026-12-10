@@ -263,16 +263,6 @@ export class Scene {
       ctx.fillRect(left, CEILING - 8, right - left, 14);
       ctx.fillStyle = "rgba(26,33,56,0.16)";
       ctx.fillRect(left, CEILING + 6, right - left, 3);
-      ctx.fillStyle = "#1a2138";
-      ctx.fillRect(-40, CEILING - 2, 80, 6);
-      ctx.save();
-      ctx.translate(0, CEILING + 4);
-      ctx.rotate(0.12);
-      ctx.fillStyle = "#303f6f";
-      ctx.fillRect(-14, 0, 28, 24);
-      ctx.fillStyle = `rgba(255,236,170,${0.4 + 0.6 * light})`;
-      ctx.fillRect(-12, 22, 24, 4);
-      ctx.restore();
     }
     if (!wide) return;
     ctx.fillStyle = "rgba(26,33,56,0.72)";
