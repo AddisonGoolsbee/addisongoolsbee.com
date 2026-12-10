@@ -24,7 +24,8 @@ import { buildRooms } from "./rooms";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
 import { StationSound } from "./sound";
-import { BEACONS, buildExterior, buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
+import { BEACONS, buildExterior } from "./exterior";
+import { buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
 import { Targets, type Target } from "./targets";
 import { createUvView } from "./uvView";
 
@@ -104,7 +105,7 @@ export function createStation(o: StationOptions) {
   scene.add(stars, buildScopeField(SCOPE_EYE, MISSING_STAR));
   for (const o of [moon, stars]) o.layers.enable(SCOPE_LAYER);
   const beacons = BEACONS.map((b) => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: b.color }));
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(b.size, 0), new THREE.MeshBasicMaterial({ color: b.color }));
     m.position.set(...b.pos);
     scene.add(m);
     return { mesh: m, phase: b.phase };
@@ -763,7 +764,7 @@ export function createStation(o: StationOptions) {
     deck.update(dt, time, grid.on.shutters);
     uv.update(uvLevel.value, time);
     lodgerView.update(lodger, dt, time, tmp.set(eye.x, eye.y, eye.z), lit.value < 0.5);
-    for (const b of beacons) b.mesh.visible = (time * 0.8 + b.phase) % 1 < 0.18;
+    for (const b of beacons) b.mesh.visible = mode === "intro" && (time * 0.8 + b.phase) % 1 < 0.18;
 
     renderer.render(scene, camera);
 
