@@ -243,9 +243,6 @@ void main() {
   });
 }
 
-export const litMaterial = (hex: string | number, extra: THREE.MeshLambertMaterialParameters = {}) =>
-  new THREE.MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
-
 export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -255,17 +252,6 @@ export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingCon
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
-}
-
-export function glowTexture() {
-  return canvasTexture(64, 64, (g) => {
-    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, "rgba(255,255,255,1)");
-    grad.addColorStop(0.3, "rgba(255,255,255,0.4)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 64);
-  });
 }
 
 export function disposeTree(root: THREE.Object3D) {

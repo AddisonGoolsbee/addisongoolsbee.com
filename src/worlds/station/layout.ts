@@ -9,8 +9,6 @@ export type Area = "airlock" | "spine" | "duct" | "nook" | "hub" | "cube" | "bay
 
 const box = (min: V3, max: V3): Box => ({ min, max });
 
-export const EYE = 1.62;
-export const CROUCH_EYE = 0.72;
 
 export const ROOMS: Record<Area, Box[]> = {
   airlock: [box([-1.5, 0, 0], [1.5, 2.8, 5])],
@@ -39,4 +37,3 @@ export function areaAt(p: V3): Area | null {
   return null;
 }
 
-export const ZERO_G: Area[] = ["bay"];

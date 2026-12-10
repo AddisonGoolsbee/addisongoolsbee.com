@@ -426,7 +426,7 @@ export function createStation(o: StationOptions) {
   };
 
   const input = new Input(o.root, {
-    press: (x, y, touch) => press(x, y, touch),
+    press: (x, y) => press(x, y),
     drag: (dx, dy, x, y) => mouseHandle?.drag?.(dx, dy, x, y),
     release: () => {
       mouseHandle?.release?.();
@@ -474,9 +474,9 @@ export function createStation(o: StationOptions) {
     return null;
   };
 
-  const press = (x: number, y: number, touch: boolean) => {
+  const press = (x: number, y: number) => {
     if (mode === "intro") return false;
-    const handle = act(touch ? o.root.clientWidth / 2 : x, touch ? o.root.clientHeight / 2 : y);
+    const handle = act(x, y);
     if (!handle) return false;
     mouseHandle = handle;
     return true;
@@ -645,7 +645,6 @@ export function createStation(o: StationOptions) {
     place(lodgerBody, tmp.set(...lodger.pos), dt);
     if (pearlPending && lodger.eatT <= 0) {
       pearlPending = false;
-      lodger.mood = "content";
       pearl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 1), new THREE.MeshBasicMaterial({ color: "#fff1c9" }));
       pearl.position.set(lodger.pos[0], lodger.pos[1] - 0.5, lodger.pos[2]);
       scene.add(pearl);

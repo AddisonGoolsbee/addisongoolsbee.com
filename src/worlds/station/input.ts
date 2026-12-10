@@ -1,5 +1,5 @@
 export interface InputHandlers {
-  press(x: number, y: number, touch: boolean): boolean;
+  press(x: number, y: number): boolean;
   drag(dx: number, dy: number, x: number, y: number): void;
   release(): void;
   key(code: string, down: boolean, repeat: boolean): boolean;
@@ -73,7 +73,7 @@ export class Input {
       this.stick = { x: 0, y: 0, ox: e.clientX, oy: e.clientY, active: true };
       return;
     }
-    if (this.grab === null && this.h.press(e.clientX, e.clientY, touch)) {
+    if (this.grab === null && this.h.press(e.clientX, e.clientY)) {
       this.grab = e.pointerId;
       this.last = { x: e.clientX, y: e.clientY };
     }

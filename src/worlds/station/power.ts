@@ -30,7 +30,6 @@ export const createGrid = (fuse = false, cell = false): Grid => ({
 
 export const capacity = (g: Grid) => (g.cell ? CELL_CAPACITY : BASE_CAPACITY);
 export const drawn = (g: Grid) => LOADS.reduce((sum, l) => sum + (g.on[l] ? DRAW[l] : 0), 0);
-export const live = (g: Grid, l: Load) => g.on[l];
 
 export function flip(g: Grid, load: Load): FlipResult {
   if (g.on[load]) {
@@ -42,5 +41,3 @@ export function flip(g: Grid, load: Load): FlipResult {
   g.on[load] = true;
   return "on";
 }
-
-export const headroom = (g: Grid) => capacity(g) - drawn(g);

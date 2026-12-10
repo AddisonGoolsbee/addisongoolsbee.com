@@ -31,7 +31,7 @@ export interface LodgerSense {
 }
 
 export function moodFor(s: LodgerState, sense: LodgerSense): Mood {
-  if (s.mood === "eating" && s.eatT > 0) return "eating";
+  if (s.mood === "eating") return s.eatT > 0 ? "eating" : "content";
   const d = len([sense.player[0] - s.pos[0], sense.player[1] - s.pos[1], sense.player[2] - s.pos[2]]);
   if (sense.food && d < 9) return "hungry";
   if (sense.playerSpeed > 1.6 && d < 3.5) return "shy";
