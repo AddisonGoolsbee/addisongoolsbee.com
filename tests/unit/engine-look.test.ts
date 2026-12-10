@@ -94,6 +94,27 @@ describe("controls", () => {
     c.clear();
     expect(c.read()).toEqual({ x: 0, z: 0, run: false, jump: false, crouch: false });
   });
+
+  it("counts a key or Jump button tapped and let go between two reads, once", () => {
+    const c = new Controls();
+    c.press("Space", true);
+    c.press("Space", false);
+    c.press("KeyW", true);
+    c.press("KeyW", false);
+    const tapped = c.read();
+    expect(tapped.jump).toBe(true);
+    expect(tapped.z).toBe(1);
+    expect(c.read()).toEqual({ x: 0, z: 0, run: false, jump: false, crouch: false });
+    c.touchJump = true;
+    c.touchJump = false;
+    expect(c.read().jump).toBe(true);
+    expect(c.read().jump).toBe(false);
+    c.press("Space", true);
+    c.read();
+    expect(c.read().jump).toBe(true);
+    c.press("Space", false);
+    expect(c.read().jump).toBe(false);
+  });
 });
 
 describe("binding", () => {
