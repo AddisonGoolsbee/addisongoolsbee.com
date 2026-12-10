@@ -31,6 +31,7 @@ export const HATCH = surfacePoint(SPAWN, heading(36), 1.12);
 export const PAD = surfacePoint(SPAWN, heading(-66), 8 / RADIUS);
 export const HENGE: V3 = normalize([0.18, -0.55, 1]);
 export const DIP = surfacePoint(SPAWN, heading(-28), 0.32);
+export const DUST: V3 = normalize([-0.62, -0.68, -0.39]);
 
 export const HATCH_CRATER = 0.17;
 
@@ -47,6 +48,7 @@ const keepClear: { dir: V3; radius: number }[] = [
   { dir: PAD, radius: 0.12 },
   { dir: HENGE, radius: 0.3 },
   { dir: DIP, radius: 0.16 },
+  { dir: DUST, radius: 0.12 },
 ];
 
 function scatterCraters(): Crater[] {
@@ -57,6 +59,7 @@ function scatterCraters(): Crater[] {
     crater(surfacePoint(SPAWN, heading(-70), 0.75), 0.26, 0.15),
     crater(HATCH, HATCH_CRATER, 0.16),
     crater(surfacePoint(HENGE, heading(0), 0.75), 0.34, 0.14),
+    crater(DUST, 0.07, 0.22),
   ];
   let tries = 0;
   while (out.length < 46 && tries++ < 4000) {

@@ -7,7 +7,7 @@ const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`
 const num = async (page: Page, key: string) => Number(await stat(page, key));
 const position = async (page: Page) => (await stat(page, "pos"))!.split(" ").map(Number);
 
-type Spot = "rock" | "jug" | "pad" | "landing";
+type Spot = "rock" | "jug" | "pad" | "dust" | "landing";
 
 async function openMoon(page: Page, path = "/moon") {
   await page.goto(path);
@@ -38,6 +38,9 @@ async function standAt(page: Page, spot: Spot) {
     } else if (spot === "pad") {
       const pad = v.normalize(t.PAD);
       face(v.surfacePoint(pad, v.headingTowards(pad, t.SPAWN), 0.3 / R), t.SPAWN, 0);
+    } else if (spot === "dust") {
+      const dust = v.normalize(t.DUST);
+      face(v.surfacePoint(dust, v.headingTowards(dust, t.SPAWN), 1.5 / R), dust, -0.9);
     } else face(t.SPAWN, v.surfacePoint(t.SPAWN, t.SPAWN_HEADING, 0.1), 0);
   }, spot);
   await openMoon(page);
@@ -195,6 +198,17 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-found", "kick");
   });
 
+  test("the far side dust mound goes into the pocket, not the moon log", async ({ page }) => {
+    await standAt(page, "dust");
+    await expect(world(page)).toHaveAttribute("data-target", "dust:0");
+    await expect(page.getByTestId("moon-prompt")).toHaveText(/Scoop some dust/);
+    await page.keyboard.press("KeyE");
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /moon-dust/);
+    await expect(world(page)).toHaveAttribute("data-found", "");
+    await page.keyboard.press("KeyE");
+    await expect(page.getByText("Your pocket already has some.")).toBeVisible();
+  });
+
   test("jugs answer only when you face them, and stay lit", async ({ page }) => {
     await standAt(page, "jug");
     await expect(world(page)).toHaveAttribute("data-target", "tower:0");
@@ -299,6 +313,9 @@ test.describe("the moon", () => {
       await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
       await expect(page.getByTestId("moon-stick-idle")).toBeVisible();
+      const compass = (await page.getByTestId("moon-compass").boundingBox())!;
+      const pouch = (await page.getByTestId("pocket-pouch").boundingBox())!;
+      expect(compass.x + compass.width + 14).toBeLessThan(pouch.x);
       await page.getByTestId("moon-jump").tap();
       await expect.poll(() => num(page, "jumps")).toBe(1);
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
