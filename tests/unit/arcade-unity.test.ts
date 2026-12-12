@@ -3,21 +3,20 @@ import { TITLE_MAX, catalog } from "../../src/worlds/arcade/catalog";
 import type { ArcadeMeta } from "../../src/worlds/arcade/types";
 
 const UNITY = ["bicycle-scramble", "falling-blocks", "headstrong", "ice-puzzle", "orange-addison"];
-const OWN = ["moonlet", "morse-game", "motion-mapper", "pokemon-quiz", ...UNITY];
+const OWN = ["morse-game", "pokemon-quiz", ...UNITY];
 
 const metas = import.meta.glob<ArcadeMeta>("../../src/worlds/arcade/games/*/meta.ts", { eager: true, import: "default" });
 const own = Object.fromEntries(Object.entries(metas).filter(([path]) => OWN.some((id) => path.includes(`/games/${id}/`))));
-const mounts = { "../../src/worlds/arcade/games/moonlet/game.ts": () => Promise.resolve(() => () => {}) };
 const built = (ids: string[]) => new Set(ids);
 
 describe("Addison's own cabinets", () => {
   it("leave out every Unity game until its build folder exists", () => {
-    const ids = catalog(own, mounts, built(["morse-game", "motion-mapper", "pokemon-quiz"])).map((g) => g.meta.id);
-    expect(ids.sort()).toEqual(["moonlet", "morse-game", "motion-mapper", "pokemon-quiz"]);
+    const ids = catalog(own, {}, built(["morse-game", "pokemon-quiz"])).map((g) => g.meta.id);
+    expect(ids.sort()).toEqual(["morse-game", "pokemon-quiz"]);
   });
 
   it("add each Unity game once Addison drops its build in", () => {
-    const ids = catalog(own, mounts, built(["morse-game", "motion-mapper", "pokemon-quiz", "headstrong", "falling-blocks"])).map((g) => g.meta.id);
+    const ids = catalog(own, {}, built(["morse-game", "pokemon-quiz", "headstrong", "falling-blocks"])).map((g) => g.meta.id);
     expect(ids).toContain("headstrong");
     expect(ids).toContain("falling-blocks");
     expect(ids).not.toContain("ice-puzzle");
