@@ -2971,6 +2971,7 @@ l l l
         state = "gameOver";
         if (!exports.isReplaying) {
             clearJustPressed();
+            parent.postMessage({ arcade: "score", score: Math.floor(exports.score) }, location.origin);
         }
         exports.ticks = -1;
         drawGameOver();

@@ -1236,6 +1236,7 @@ function wdScore(n,o,d,v){ var p=wdCall('getOrCreateLeaderboard',n,o,d);
     wdCall('uploadLeaderboardScore',r.data.id,v|0,true); }); }
 // End of run, won or lost. A score of zero is still a score.
 function wdEnd(w){ wdScore('unicorns-felled-v1',1,0,kills);
+  parent.postMessage({ arcade: 'score', score: kills }, location.origin);
   if(w){ wdAward('ROYGBIV');
     if(lit>=7) wdAward('PERFECT_PRISM');
     if(T<150) wdAward('SPEED_OF_LIGHT');     // 150 s: a scripted playthrough took 167
@@ -1254,4 +1255,4 @@ function loop(t){ var dt=mn(0.05,(t-last)/1000)||0; last=t;
   if(freeze>0){ freeze-=dt; dt*=0.14; }
   update(dt); render(); requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
-</script></body></html>
+</script><script src="../cabinet-kit/cabinet.js"></script></body></html>

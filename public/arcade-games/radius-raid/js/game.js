@@ -686,8 +686,8 @@ $.mousemovecb = function( e ) {
 };
 
 $.mousescreen = function() {
-	$.mouse.sx = $.mouse.ax - $.cOffset.left;
-	$.mouse.sy = $.mouse.ay - $.cOffset.top;
+	$.mouse.sx = ( $.mouse.ax - $.cOffset.left ) / $.cOffset.k;
+	$.mouse.sy = ( $.mouse.ay - $.cOffset.top ) / $.cOffset.k;
 	$.mouse.x = $.mouse.sx - $.screen.x;
 	$.mouse.y = $.mouse.sy - $.screen.y;
 };
@@ -728,7 +728,8 @@ $.resizecb = function( e ) {
 	var rect = $.cmg.getBoundingClientRect();
 	$.cOffset = {
 		left: rect.left,
-		top: rect.top
+		top: rect.top,
+		k: rect.width / $.cw
 	}
 }
 
@@ -1035,7 +1036,6 @@ $.setState = function( state ) {
 			scale: 3,
 			title: 'JS13KGAMES',
 			action: function() {				
-				location.href = 'http://js13kgames.com';
 				$.mouse.down = 0;
 			}
 		} );
@@ -1122,6 +1122,7 @@ $.setState = function( state ) {
 		} );
 		$.buttons.push( menuButton );
 
+		parent.postMessage( { arcade: 'score', score: $.score }, location.origin );
 		$.storage['score'] = Math.max( $.storage['score'], $.score );
 		$.storage['level'] = Math.max( $.storage['level'], $.level.current );		
 		$.storage['rounds'] += 1;

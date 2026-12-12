@@ -88,6 +88,8 @@ GameManager.prototype.actuate = function () {
     this.storageManager.setGameState(this.serialize());
   }
 
+  if (this.isGameTerminated()) parent.postMessage({ arcade: "score", score: this.score }, location.origin);
+
   this.actuator.actuate(this.grid, {
     score:      this.score,
     over:       this.over,
