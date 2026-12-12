@@ -16,6 +16,7 @@ import {
   muralNumber,
   muralSurfaces,
   mushrooms,
+  viewBasis,
   viewedFrom,
 } from "../../src/worlds/vault/puzzle";
 
@@ -30,6 +31,33 @@ const distanceToStrokes = (p: [number, number], strokes: [number, number][][]) =
       best = Math.min(best, Math.hypot(p[0] - ax - t * (bx - ax), p[1] - ay - t * (by - ay)));
     }
   return best;
+};
+
+const solve3 = (m: number[][], v: number[]) => {
+  const a = m.map((r, i) => [...r, v[i]]);
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      if (j === i) continue;
+      const f = a[j][i] / a[i][i];
+      for (let k = i; k < 4; k++) a[j][k] -= f * a[i][k];
+    }
+  }
+  return a.map((r, i) => r[3] / r[i]);
+};
+
+const bestFitError = (eye: V3) => {
+  const { samples } = buildMural();
+  const c = samples.reduce<V3>((s, x) => [s[0] + x.point[0] / samples.length, s[1] + x.point[1] / samples.length, s[2] + x.point[2] / samples.length], [0, 0, 0]);
+  const { forward, right, up } = viewBasis(eye, c);
+  const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const seen = samples.map((x) => {
+    const d: V3 = [x.point[0] - eye[0], x.point[1] - eye[1], x.point[2] - eye[2]];
+    return [dot(d, right) / dot(d, forward), dot(d, up) / dot(d, forward), 1];
+  });
+  const m = [0, 1, 2].map((i) => [0, 1, 2].map((j) => seen.reduce((s, r) => s + r[i] * r[j], 0)));
+  const fit = [0, 1].map((k) => solve3(m, [0, 1, 2].map((i) => seen.reduce((s, r, n) => s + r[i] * samples[n].glyph[k], 0))));
+  const off = seen.map((r, n) => Math.hypot(...[0, 1].map((k) => fit[k][0] * r[0] + fit[k][1] * r[1] + fit[k][2] - samples[n].glyph[k])));
+  return off.reduce((a, b) => a + b, 0) / off.length;
 };
 
 describe("vault puzzle", () => {
@@ -93,6 +121,11 @@ describe("vault puzzle", () => {
     expect(error(muralEye)).toBeLessThan(0.005);
     expect(error([muralEye[0] - 1.2, muralEye[1], muralEye[2] + 0.4])).toBeGreaterThan(0.06);
     expect(error([muralEye[0] + 0.8, muralEye[1], muralEye[2] - 1.2])).toBeGreaterThan(0.06);
+  });
+
+  it("stays noise from the landing, the back wall, the middle and the east side, even allowing any skew", () => {
+    expect(bestFitError(muralEye)).toBeLessThan(0.05);
+    for (const eye of [[0, 1.6, 0.4], [0, 1.6, 5.8], [0.5, 1.6, 1.5], [5.5, 1.6, 0.5]] as V3[]) expect(bestFitError(eye)).toBeGreaterThan(0.18);
   });
 
   it("covers every digit of the number from the footprints", () => {

@@ -2,6 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
 import { setJugMuted } from "../../engine/props/jug";
+import { clearProgress } from "./save";
 import { loadMuted, StationSound, storeMuted } from "./sound";
 import { createStation, type HudState, type Station } from "./world";
 
@@ -77,6 +78,10 @@ const StationWorld: Component = () => {
     setJugMuted(next);
   };
   const stop = (e: Event) => e.stopPropagation();
+  const restart = () => {
+    clearProgress();
+    location.reload();
+  };
   const playing = () => hud.mode === "play";
 
   return (
@@ -113,7 +118,11 @@ const StationWorld: Component = () => {
       </Show>
 
       <Show when={hud.paused}>
-        <div data-testid="station-paused" class="absolute inset-0 pointer-events-none bg-night/45 transition-opacity" />
+        <div data-testid="station-paused" class="absolute inset-0 pointer-events-none bg-night/45 transition-opacity flex items-end justify-center pb-[18%]" on:pointerdown={stop}>
+          <button type="button" data-testid="station-restart" onClick={restart} class="press pointer-events-auto rounded-full bg-night/80 text-starlight px-4 py-2 text-base font-semibold ring-1 ring-starlight/20">
+            Start over
+          </button>
+        </div>
       </Show>
 
       <div class="absolute top-0 inset-x-0 p-4 flex items-start justify-between pointer-events-none" on:pointerdown={stop}>

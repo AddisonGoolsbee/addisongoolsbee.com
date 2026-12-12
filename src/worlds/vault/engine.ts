@@ -10,6 +10,7 @@ import { carryPocket } from "../../pocket/hand";
 import type { Use } from "../../pocket/types";
 import { TUBE_PLACE } from "../../pocket/vaultArchive";
 import { buildAntechamber, flicker } from "./antechamber";
+import { createLooseCrates } from "./crates";
 import { buildArchive, LADDER } from "./archive";
 import { VaultAudio } from "./audio";
 import { createCabinet } from "./cabinet";
@@ -104,6 +105,9 @@ export function createVault(opts: VaultOptions) {
   const drag = new DialDrag();
   let rawDial = 0;
   let answer: "" | "wrong" | "right" = lock.open ? "right" : "";
+  let answerT = 0;
+  let wrongShown: number[] = [];
+  let jammed = false;
   const door = new VaultDoor((e, i) => doorEvent(e, i ?? 0));
   scene.add(door.pivot);
   if (lock.open) door.setOpen();
@@ -259,7 +263,7 @@ export function createVault(opts: VaultOptions) {
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
     const m = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ size: 0.035, color: "#ffe3a8", transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.PointsMaterial({ size: 0.05, map: glowTex, color: "#ffe3a8", transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     scene.add(m);
     return m;
@@ -386,22 +390,28 @@ export function createVault(opts: VaultOptions) {
         audio.play(e.type === "set" ? "set" : "tick");
         vibrate(e.type === "set" ? 18 : 5);
         if (answer === "wrong") answer = "";
+      } else if (e.type === "reset") {
+        audio.play("thump", 0.5);
+        door.nudge();
+        vibrate(25);
       } else if (e.type === "rattle") {
         audio.play("rattle");
         audio.play("bang", 0.5);
         door.rattle();
         answer = "wrong";
-        door.showTumblers(e.tried, lock.value, "wrong");
+        answerT = 0;
+        wrongShown = e.tried;
         shake = Math.max(shake, 0.035);
-        dropGrip = true;
+        jammed = true;
         vibrate([30, 40, 30, 40, 30]);
       } else if (e.type === "short") {
         audio.play("thump", 0.8);
         door.nudge();
         answer = "wrong";
-        door.showTumblers(tried(lock), lock.value, "wrong");
+        answerT = 0;
+        wrongShown = tried(lock);
         shake = Math.max(shake, 0.02);
-        dropGrip = true;
+        jammed = true;
         vibrate(40);
       } else if (e.type === "unlock") {
         answer = "right";
@@ -490,7 +500,7 @@ export function createVault(opts: VaultOptions) {
     {
       id: "dial",
       label: "Dial",
-      object: door.dialPick,
+      object: door.dial,
       enabled: () => !lock.open,
       grip: turn(
         doorZ,
@@ -521,7 +531,7 @@ export function createVault(opts: VaultOptions) {
         doorZ,
         dialCenter,
         (a) => {
-          if (door.busy || lock.open || dropGrip) return 0;
+          if (door.busy || lock.open || dropGrip || jammed) return 0;
           const next = Math.max(-1.5, Math.min(1.5, wheelTurn + a));
           const taken = next - wheelTurn;
           wheelTurn = next;
@@ -535,6 +545,7 @@ export function createVault(opts: VaultOptions) {
         },
         () => {
           wheelTurn = 0;
+          jammed = false;
           door.wheelHeld = null;
         },
       ),
@@ -546,6 +557,7 @@ export function createVault(opts: VaultOptions) {
       enabled: () => door.free && !door.open,
       grip: turn(new THREE.Vector3(0, -1, 0), hinge, (a) => door.swing(a)),
     },
+    { id: "plaque", label: "Plaque", object: ante.plaque },
     {
       id: "hammer",
       label: "Rock hammer",
@@ -715,6 +727,19 @@ export function createVault(opts: VaultOptions) {
 
   const grabber = new Grabber(world, character.body);
   const jugs = JUGS.map((spot) => ({ spot, jug: createJug(world, scene, { position: new THREE.Vector3(...spot.at), quaternion: new THREE.Quaternion().setFromAxisAngle(Y, hash(spot.at[0], spot.at[2]) * 6.28), fill: spot.fill, capped: spot.capped, name: spot.id }) }));
+  const crates = createLooseCrates(world, scene);
+  const offCrates = crates.map(({ id, mesh, body }) =>
+    interact.register({
+      id,
+      label: "Crate",
+      object: mesh,
+      enabled: () => !body.held,
+      act: () => {
+        const hit = aimRay.intersectObject(mesh)[0];
+        grabber.grab(body, hit ? hit.point : body.position.clone(), camera.position);
+      },
+    }),
+  );
   const offJugs = jugs.map(({ spot, jug }) =>
     interact.register({
       id: spot.id,
@@ -811,6 +836,13 @@ export function createVault(opts: VaultOptions) {
       dropGrip = false;
       interact.release();
     }
+    if (answer === "wrong") {
+      answerT += dt;
+      if (answerT > 1.6) {
+        answer = "";
+        door.showTumblers(lock.entered, lock.value);
+      } else door.showTumblers(wrongShown, lock.value, Math.floor(answerT * 5) % 2 ? "empty" : "wrong");
+    }
     const c = character;
     if (phase === "fall") {
       const u = smooth(1 - Math.max(0, c.feet.y) / FALL_FROM);
@@ -820,6 +852,7 @@ export function createVault(opts: VaultOptions) {
     c.pitch = look.pitch;
     if (phase === "walk") controls.read(c.input);
     else Object.assign(c.input, { x: 0, z: 0, run: false, jump: false });
+    if (interact.gripping && (interact.hovered?.id === "dial" || interact.hovered?.id === "wheel")) Object.assign(c.input, { x: 0, z: 0, jump: false });
     feet.copy(c.feet);
     findThings();
     ladderWalk();
@@ -959,6 +992,7 @@ export function createVault(opts: VaultOptions) {
 
   const points: Record<string, () => THREE.Vector3> = {
     dial: () => door.dial.localToWorld(new THREE.Vector3(0, 0.28, 0.13)),
+    hub: () => door.dial.localToWorld(new THREE.Vector3(0, 0, 0.24)),
     wheel: () => door.wheel.localToWorld(new THREE.Vector3(0, 0.8, 0.25)),
     door: () => door.wheel.localToWorld(new THREE.Vector3(0.8, 0, 0.25)),
     lever: () => tube.lever.localToWorld(new THREE.Vector3(0.03, 0.22, 0)),
@@ -971,6 +1005,7 @@ export function createVault(opts: VaultOptions) {
     "/arcade": () => cabinet.group.localToWorld(new THREE.Vector3(0, 1.5, CABINET.front)),
     ...Object.fromEntries(board.switches.map((sw, pos) => [`switch-${pos}`, () => sw.arm.localToWorld(new THREE.Vector3(0, 0.19, 0))])),
     ...Object.fromEntries(jugs.map(({ spot, jug }) => [spot.id, () => jug.body.position.clone().add(new THREE.Vector3(0, 0.3, 0))])),
+    ...Object.fromEntries(crates.map(({ id, body }) => [id, () => body.position.clone()])),
     ...Object.fromEntries(versionDoors.map((v) => [v.door.version.route, () => grabPoint(v.door.version.style, v.door.grip.object)])),
   };
   function grabPoint(style: string, o: THREE.Object3D) {
@@ -1034,6 +1069,7 @@ export function createVault(opts: VaultOptions) {
         capsule: capsuleBody ? "loose" : tube.loaded ? "loaded" : "none",
         held: grabber.held?.name ?? "",
         jugs: jugs.map(({ spot, jug }) => ({ id: spot.id, x: jug.body.position.x, z: jug.body.position.z, fill: jug.fill, tipped: jug.tipped })),
+        crates: crates.map(({ id, body }) => ({ id, x: body.position.x, y: body.position.y, z: body.position.z })),
       };
     },
   };
@@ -1058,6 +1094,7 @@ export function createVault(opts: VaultOptions) {
       binding.dispose();
       touch.dispose();
       offJugs.forEach((off) => off());
+      offCrates.forEach((off) => off());
       grabber.release();
       jugs.forEach(({ jug }) => jug.dispose());
       interact.dispose();

@@ -1,3 +1,4 @@
+import { JUG, UNITS_PER_CM } from "./geometry";
 import type { Features } from "./structure";
 
 export interface ScoreLine {
@@ -30,6 +31,8 @@ export const POINTS = {
   perFallen: 125,
 };
 
+const ONE_JUG_CM = (JUG.bottom - JUG.capTop) / UNITS_PER_CM;
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function scorePiece(f: Features, before: number, after: number, placed: number): Scored {
@@ -45,11 +48,12 @@ export function scorePiece(f: Features, before: number, after: number, placed: n
   add("Full over empty", f.heavyOverLight * POINTS.heavyOverLight);
   add("Gilded summit", f.gildedTop ? POINTS.gilded : 0);
   const sum = lines.reduce((a, l) => a + l.points, 0);
-  const unmoved = f.standing > 0 && before > 0 && after >= before;
+  const couldTopple = f.standing >= 2 || f.heightCm > ONE_JUG_CM;
+  const unmoved = couldTopple && before > 0 && after >= before;
   if (unmoved) add(`Unmoved by the gust ×${POINTS.unmoved}`, sum * (POINTS.unmoved - 1));
   const fallen = placed - f.standing;
   if (fallen > 0) lines.push({ label: `${plural(fallen, "jug")} off the plinth`, points: -fallen * POINTS.perFallen });
-  return { lines, total: Math.max(0, lines.reduce((a, l) => a + l.points, 0)) };
+  return { lines, total: lines.reduce((a, l) => a + l.points, 0) };
 }
 
 export function isSettled(frames: Sample[][], posTol = 1.2, angleTol = 0.015): boolean {

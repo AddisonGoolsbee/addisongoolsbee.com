@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CharacterController, TriMesh, World, box, sphere, uniform, type Body } from "../../../engine/physics3d";
+import { CharacterController, Grabber, TriMesh, World, box, sphere, uniform, type Body } from "../../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
 import { createInteract } from "../../../engine/interact";
 import { holdAudio } from "../../../engine/audio";
@@ -12,7 +12,7 @@ import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
 import { buildClaw } from "./claw";
 import { placeJugs } from "./jugs";
 import { createRocking } from "./rocking";
-import { FLOOR_R, RESET_OUT, RESET_TRAVEL, buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
+import { FLOOR_R, RAIL_H, RESET_OUT, RESET_TRAVEL, buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
 import { createRoomSound } from "./sfx";
 import { stepSpring, type Spring } from "./spring";
 import { RADIUS, gameStation, stationAngle, type Station } from "./stations";
@@ -38,13 +38,20 @@ const FOV = 70;
 const ENTER_SECONDS = 1.15;
 const LEAVE_SECONDS = 0.6;
 const SPAWN = new THREE.Vector3(0, 0, 0.8);
+const SPAWN_NARROW = new THREE.Vector3(0, 0, 2.2);
+const NARROW = 0.8;
+const WIDE_VIEW = 60;
+const MAX_FOV = 90;
 const FALL = -8;
+const LOST = -26;
+const DROP_IN = 7;
 const TOKEN_LIFE = 4;
 const UP = new THREE.Vector3(0, 1, 0);
 const SLUG_CABINET = "juggle";
 const CARTRIDGE_CABINET = "jugs";
 const KILL_SCREEN_SECONDS = 9;
-const TOWER_OFFSET = 0.62;
+const ROW_OFFSET = 0.58;
+const ROW_GAP = 0.29;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
 
@@ -62,12 +69,29 @@ export function createRoom(o: RoomOptions) {
   const floor = new THREE.CircleGeometry(FLOOR_R, 48).rotateX(-Math.PI / 2);
   physics.addMesh(TriMesh.fromGeometry(floor, undefined, { friction: 0.8 }));
   floor.dispose();
+  const RAIL_SEGMENTS = 48;
+  for (let k = 0; k < RAIL_SEGMENTS; k++) {
+    const a = ((k + 0.5) / RAIL_SEGMENTS) * Math.PI * 2;
+    physics.add({
+      shape: box(0.08, RAIL_H, ((FLOOR_R * Math.PI * 2) / RAIL_SEGMENTS) * 1.05),
+      kind: "static",
+      position: new THREE.Vector3(Math.cos(a) * (FLOOR_R - 0.06), RAIL_H / 2, Math.sin(a) * (FLOOR_R - 0.06)),
+      quaternion: new THREE.Quaternion().setFromAxisAngle(UP, -a),
+      friction: 0.4,
+    });
+  }
 
   const look = new Look();
   type Dolly = { mode: "rest" } | { mode: "in" | "out"; station: number; t: number } | { mode: "held"; station: number };
   let dolly: Dolly = o.inside >= 0 ? { mode: "held", station: o.inside } : { mode: "rest" };
   const walking = () => dolly.mode === "rest";
-  const interact = createInteract({ root: o.root, surface: o.canvas, camera, look });
+  const aimRay = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const aimDir = () => {
+    aimRay.setFromCamera(look.centered ? ndc.set(0, 0) : ndc.set(look.aim.x, look.aim.y), camera);
+    return aimRay.ray.direction.clone();
+  };
+  const interact = createInteract({ root: o.root, surface: o.canvas, camera, look, intercept: () => throwHeld() });
 
   const world = new THREE.Group();
   const pools = new THREE.Group();
@@ -150,7 +174,12 @@ export function createRoom(o: RoomOptions) {
     scene,
     interact,
     walking,
-    tower: onNode(gameStation(o.stations, CARTRIDGE_CABINET), TOWER_OFFSET, 0.045),
+    grab: (body, object) => {
+      aimDir();
+      const hit = aimRay.intersectObject(object, true)[0];
+      grabber.grab(body, hit ? hit.point : body.position.clone(), camera.position);
+    },
+    row: [-1, 0, 1].map((k) => onNode(gameStation(o.stations, CARTRIDGE_CABINET), ROW_OFFSET, 0.045 + k * ROW_GAP)),
     stool: claw.stool,
     appliances: [
       ...[...cabinets].map(([i, cab]) => {
@@ -205,10 +234,25 @@ export function createRoom(o: RoomOptions) {
   const goalQuat = new THREE.Quaternion();
   const goalLook = new THREE.Vector3();
   const tmp = new THREE.Vector3();
+  const here = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
 
   const controls = new Controls();
-  const character = new CharacterController(physics, { position: SPAWN });
+  const aspect = () => o.canvas.parentElement!.clientWidth / Math.max(1, o.canvas.parentElement!.clientHeight);
+  const spawn = () => (aspect() < NARROW ? SPAWN_NARROW : SPAWN);
+  const viewFor = (a: number) => THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(WIDE_VIEW / 2)) / a)), FOV, MAX_FOV);
+  let fov = viewFor(aspect());
+  const character = new CharacterController(physics, { position: spawn() });
+  const grabber = new Grabber(physics, character.body);
+  const throwHeld = () => {
+    if (!grabber.held) return false;
+    grabber.throw(aimDir(), UP);
+    return true;
+  };
+  const onDrop = (e: KeyboardEvent) => {
+    if (e.code === "KeyE" && !e.repeat) grabber.release();
+  };
+  window.addEventListener("keydown", onDrop);
   const face = (i: number) => {
     const d = nodes[i].localToWorld(tmp.set(0, 1.35, 0)).sub(character.eye(1));
     look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
@@ -227,9 +271,22 @@ export function createRoom(o: RoomOptions) {
   o.stations.forEach((station, i) => {
     const node = nodes[i];
     if (station.kind === "game") {
-      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: walking }));
+      const front = () => node.worldToLocal(here.copy(character.feet)).z > 0.2;
+      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() }));
     } else if (station.kind === "board") {
-      offs.push(interact.register({ id: "board", object: board!.group, label: "High scores", act: () => o.onActivate(i), enabled: walking }));
+      offs.push(
+        interact.register({
+          id: "board",
+          object: board!.group,
+          label: "High scores",
+          act: () => {
+            tapped = time;
+            sound.tick();
+            o.onActivate(i);
+          },
+          enabled: walking,
+        }),
+      );
       const reset = board!.reset;
       let travel = 0;
       let fired = false;
@@ -264,7 +321,7 @@ export function createRoom(o: RoomOptions) {
         }),
       );
     } else {
-      offs.push(interact.register({ id: "door", object: door!.group, label: "Home", enabled: walking }));
+      offs.push(interact.register({ id: "door", object: door!.group, label: "Home", act: () => o.onActivate(i), enabled: walking }));
     }
   });
 
@@ -272,6 +329,7 @@ export function createRoom(o: RoomOptions) {
   if (o.inside >= 0) standBefore(o.inside, 1.4);
 
   let time = 0;
+  let tapped = -9;
   let paused = false;
   let raf = 0;
   let last = 0;
@@ -314,10 +372,12 @@ export function createRoom(o: RoomOptions) {
     controls.read(character.input);
     character.yaw = look.yaw;
     character.pitch = look.pitch;
+    grabber.aim(character.eye(1), aimDir());
     physics.step(dt);
     const feet = character.feet;
-    if (feet.y < FALL) {
-      character.teleport(SPAWN, UP);
+    if (feet.y < LOST) {
+      grabber.release();
+      character.teleport(tmp.copy(spawn()).setY(DROP_IN), UP);
       face(Math.max(0, o.facing));
     }
     if (doorIndex >= 0) {
@@ -342,7 +402,7 @@ export function createRoom(o: RoomOptions) {
     if (dolly.mode === "rest") {
       walk(dt);
       physics.sync();
-      character.place(camera, look.pitch, physics.alpha, dt, { fov: FOV, reduced: o.calm });
+      character.place(camera, look.pitch, physics.alpha, dt, { fov, reduced: o.calm });
     } else {
       physics.sync();
       if (dolly.mode === "in" || dolly.mode === "out") {
@@ -377,6 +437,7 @@ export function createRoom(o: RoomOptions) {
     pocket.at(PLACE.claw, claw.near(character.feet) && id.startsWith("claw"));
     rocking.update(dt);
     claw.update();
+    board?.group.scale.setScalar(1 + 0.03 * Math.max(0, 1 - (time - tapped) / 0.3));
     jugs.update(dt);
     if (hit !== hovered) {
       if (hit >= 0 && !o.calm) bounce[hit].v += 1.6;
@@ -450,6 +511,9 @@ export function createRoom(o: RoomOptions) {
 
   const resize = () => {
     fit(renderer, camera, o.canvas.parentElement!, FOV);
+    fov = viewFor(camera.aspect);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
     update(0);
     renderer.render(scene, camera);
   };
@@ -523,7 +587,7 @@ export function createRoom(o: RoomOptions) {
       if (dolly.mode === "rest") return;
       const station = dolly.station;
       sound.whoosh(false);
-      character.place(camera, look.pitch, 1, 0, { fov: FOV, reduced: true });
+      character.place(camera, look.pitch, 1, 0, { fov, reduced: true });
       screenPose(station);
       fromPos.copy(camera.position);
       fromQuat.copy(camera.quaternion);
@@ -549,6 +613,7 @@ export function createRoom(o: RoomOptions) {
       thrown++;
     },
     setPaused(next: boolean, hold: boolean) {
+      if (next) grabber.release();
       paused = next;
       hand.suspend(next);
       if (hold && !unhold) unhold = holdAudio();
@@ -590,6 +655,7 @@ export function createRoom(o: RoomOptions) {
       jugs.dispose();
       rocking.dispose();
       claw.dispose();
+      window.removeEventListener("keydown", onDrop);
       interact.dispose();
       hand.dispose();
       binding.dispose();

@@ -35,9 +35,10 @@ export function step(lock: Lock, delta: -1 | 1): [Lock, LockEvent[]] {
     if (entered.length === DIGITS) {
       entered = [];
       events.push({ type: "reset" });
+    } else {
+      entered = [...entered, lock.value];
+      events.push({ type: "set", index: entered.length - 1, value: lock.value });
     }
-    entered = [...entered, lock.value];
-    events.push({ type: "set", index: entered.length - 1, value: lock.value });
   }
   const value = wrap(lock.value + delta);
   events.push({ type: "detent", value });

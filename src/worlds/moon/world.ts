@@ -3,6 +3,7 @@ import { CARD_DIR, CARD_DISTANCE, DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN,
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
+import type { CardShape } from "./scene/card";
 import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
 import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
@@ -10,8 +11,7 @@ import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
 
 export interface Boulder {
-  center: V3;
-  radius: number;
+  mesh: THREE.Mesh;
 }
 
 export interface Tower {
@@ -39,13 +39,13 @@ function scatter(random: () => number, around: V3, minArc: number, maxArc: numbe
 const clearOfSites = (dir: V3, margin: number) =>
   angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin && angleBetween(dir, SLING) * RADIUS > 3 + margin;
 
-export function buildWorld(reducedMotion: boolean) {
+export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   const scene = new THREE.Scene();
   const random = mulberry32(0xa11);
 
   const ground = buildGround();
   scene.add(ground);
-  const sky = buildSky(reducedMotion);
+  const sky = buildSky(reducedMotion, shape);
   scene.add(sky.far, sky.card);
 
   const hatch = buildHatch();
@@ -103,7 +103,7 @@ export function buildWorld(reducedMotion: boolean) {
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir));
     mesh.rotateY(random() * 6);
     scene.add(mesh);
-    boulders.push({ center, radius: radius * 0.92 });
+    boulders.push({ mesh });
   });
 
   const slabGeometry = faceted(new THREE.BoxGeometry(SLAB.width, SLAB.height, SLAB.width).toNonIndexed(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
@@ -195,7 +195,6 @@ export function buildWorld(reducedMotion: boolean) {
 
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 2400);
   scene.add(camera);
-  flag.held.group.scale.setScalar(0.22);
   camera.add(flag.held.group);
 
   return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };

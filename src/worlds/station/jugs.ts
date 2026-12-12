@@ -12,7 +12,7 @@ interface Spot {
 
 export const JUG_SPOTS: Spot[] = [
   { at: [2.0, 0, -25.0], fill: 1, capped: true },
-  { at: [2.0, 0.537, -25.0], fill: 0.7, capped: true },
+  { at: [2.45, 0, -25.3], fill: 0.7, capped: true },
   { at: [2.75, 0, -24.45], fill: 0.55, capped: false },
   { at: [-3.8, 0, -9.7], fill: 0.25, capped: false },
   { at: [15.5, 3.1, -22.5], fill: 0.6, capped: false, tilt: [[1, 0, 0.4], 1.1] },

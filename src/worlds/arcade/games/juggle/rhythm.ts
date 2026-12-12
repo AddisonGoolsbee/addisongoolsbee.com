@@ -3,7 +3,7 @@ const MAX_FLIGHT = 2.1;
 const MIN_FLIGHT = 0.3;
 
 export const MAX_BALLS = NOMINAL_BEATS.length;
-export const ADD_AT = [4, 12, 24, 40, 60, 84, 112, 144];
+export const ADD_AT = [3, 8, 15, 26, 40, 60, 84, 112];
 
 export const flightTime = (balls: number) => Math.min(balls * NOMINAL_BEATS[balls - 1], MAX_FLIGHT);
 export const beatOf = (balls: number) => flightTime(balls) / balls;
@@ -16,9 +16,9 @@ export interface CatchWindow {
 
 export function catchWindow(catches: number): CatchWindow {
   const shrink = Math.pow(0.991, catches);
-  const warmup = 0.08 * Math.max(0, 1 - catches / 8);
-  const early = Math.max(0.06, 0.14 * shrink) + warmup;
-  return { early, late: Math.max(0.075, 0.18 * shrink) + warmup, perfect: Math.max(0.035, early * 0.3) };
+  const warmup = 0.04 * Math.max(0, 1 - catches / 5);
+  const early = Math.max(0.06, 0.11 * shrink) + warmup;
+  return { early, late: Math.max(0.075, 0.14 * shrink) + warmup, perfect: Math.max(0.035, early * 0.3) };
 }
 
 export const assistFor = (catches: number) => Math.max(0.55, 1 - catches / 250);

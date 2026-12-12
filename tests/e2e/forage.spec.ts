@@ -143,6 +143,8 @@ test("opens straight on the run's field guide over a painted forest, with no con
   await expect(page.getByTestId("forage-species")).toHaveCount(3);
   for (const edible of forest.guide.edible) await expect(page.getByTestId("forage-guide")).toContainText(edible.name);
   for (const twin of forest.guide.twins) await expect(page.getByTestId("forage-guide")).toContainText(twin.name);
+  await expect(page.locator(".fg-twins .fg-chip")).not.toHaveCount(0);
+  await expect(page.locator(".fg-twins .fg-chip-odd")).toHaveCount(0);
   await expect(game(page)).toHaveAttribute("data-thumbs", String(forest.guide.species.length), { timeout: 20_000 });
 });
 
@@ -152,7 +154,7 @@ test("pushing a mushroom over shows its underside, a click bruises it, and pushi
   await begin(page);
   const s = safe[0];
   await approach(page, s);
-  await expect(game(page).getByTestId("interact-label")).toHaveCSS("opacity", "0");
+  await expect(game(page).getByTestId("interact-label")).toHaveText("Mushroom");
   await bend(page, underside);
   await expect(game(page)).toHaveAttribute("data-held", "");
   await expect(game(page)).toHaveAttribute("data-underside", "0");
@@ -184,6 +186,7 @@ test("safe mushrooms go in the basket, a tossed one stays out, and heading home 
 
   await page.getByTestId("forage-home").click();
   await expect(page.getByTestId("forage-confirm")).toContainText(`${safe[0].grams} g`);
+  await expect(page.getByTestId("forage-confirm")).toHaveAttribute("data-armed", "1");
   await page.getByTestId("forage-confirm-home").click();
   await expect(game(page)).toHaveAttribute("data-end", "home");
   await expect(page.getByTestId("forage-score")).toHaveText(String(safe[0].grams));
@@ -192,6 +195,89 @@ test("safe mushrooms go in the basket, a tossed one stays out, and heading home 
   await expect(game(page)).toHaveAttribute("data-phase", "guide");
   await expect(game(page)).toHaveAttribute("data-seed", String(SEED));
   await expect(game(page)).toHaveAttribute("data-grams", "0");
+});
+
+test("holding the press pulls a mushroom over and free, the basket comes up, and a click on it keeps the mushroom", async ({ page }) => {
+  await open(page);
+  await begin(page);
+  const s = safe[0];
+  await approach(page, s);
+  await page.mouse.down();
+  await settle(game(page)).toHaveAttribute("data-underside", "1");
+  await settle(game(page)).toHaveAttribute("data-held", String(s.id));
+  await page.mouse.up();
+  await expect(game(page)).toHaveAttribute("data-locked", "true");
+  await expect(game(page)).toHaveAttribute("data-over", "0");
+  await page.evaluate(() => window.__forage!.basket());
+  await settle(game(page)).toHaveAttribute("data-over", "1");
+  await expect(game(page).getByTestId("interact-label")).toHaveText("Basket");
+  await page.mouse.down();
+  await page.mouse.up();
+  await settle(game(page)).toHaveAttribute("data-grams", String(s.grams));
+  await expect(game(page)).toHaveAttribute("data-held", "");
+});
+
+test("the keyboard reaches the mushroom under the aim like a click: Enter tugs it, more pull it free, and Enter on the basket keeps it", async ({ page }) => {
+  await freeMouse(page);
+  await open(page);
+  await begin(page);
+  await expect(page.getByRole("img", { name: "The woods" })).toBeVisible();
+  const s = safe[0];
+  await approach(page, s);
+  const reach = page.getByRole("group", { name: "Things you can reach" });
+  await reach.getByRole("button", { name: "Mushroom" }).press("Enter");
+  await expect(game(page)).toHaveAttribute("data-pressed", String(s.id));
+  await expect(game(page)).toHaveAttribute("data-held", "");
+  for (let i = 0; i < 6 && !(await holding(page)); i++) await reach.getByRole("button", { name: "Mushroom" }).press("Enter");
+  await expect(game(page)).toHaveAttribute("data-held", String(s.id));
+  await page.evaluate(() => window.__forage!.basket());
+  await settle(game(page)).toHaveAttribute("data-over", "1");
+  await reach.getByRole("button", { name: "Basket" }).press("Enter");
+  await settle(game(page)).toHaveAttribute("data-grams", String(s.grams));
+});
+
+test("a click right after H cannot head home, and the confirm sits clear of the crosshair", async ({ page }) => {
+  await freeMouse(page);
+  await open(page);
+  await begin(page);
+  const { x, y } = await centre(page);
+  const early = await page.evaluate(
+    async ([x, y]) => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "h", bubbles: true }));
+      await Promise.resolve();
+      const home = document.querySelector<HTMLElement>("[data-testid=forage-confirm-home]")!;
+      home.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      return { armed: document.querySelector<HTMLElement>("[data-testid=forage-confirm]")!.dataset.armed, under: !!document.elementFromPoint(x, y)?.closest("[data-testid=forage-confirm]") };
+    },
+    [x, y] as const,
+  );
+  expect(early).toEqual({ armed: "0", under: false });
+  await expect(game(page)).toHaveAttribute("data-phase", "play");
+  const confirm = page.getByTestId("forage-confirm");
+  await expect(confirm).toHaveAttribute("data-armed", "1");
+  await page.mouse.click(x, y);
+  await expect(game(page)).toHaveAttribute("data-phase", "play");
+  await page.getByTestId("forage-confirm-home").click();
+  await expect(game(page)).toHaveAttribute("data-end", "home");
+});
+
+test("the top bar keeps the pocket's corner clear at every size", async ({ page }) => {
+  await open(page);
+  await begin(page);
+  const pouch = page.getByTestId("pocket-pouch");
+  for (const [width, height] of [[1440, 900], [1024, 768], [2560, 1440], [900, 300], [700, 500], [641, 700], [640, 700], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await expect(pouch).toBeVisible();
+    await expect
+      .poll(async () => {
+        const p = (await pouch.boundingBox())!;
+        const boxes = await page.locator(".fg-top > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+        const stage = (await page.getByTestId("arcade-stage").boundingBox())!;
+        return boxes.every((b) => (b.right <= p.x || b.left >= p.x + p.width || b.bottom <= p.y || b.top >= p.y + p.height) && b.right <= stage.x + stage.width);
+      }, { message: `${width}x${height}` })
+      .toBe(true);
+  }
+  await expect(page.getByTestId("forage-basket")).toHaveCSS("white-space", "nowrap");
 });
 
 test("a deadly one in the basket ends the run, names it and shows it beside the guide's", async ({ page }) => {
@@ -268,8 +354,9 @@ test.describe("on a phone", () => {
     await expect(game(page)).toHaveAttribute("data-held", String(s.id));
     await page.evaluate(() => window.__forage!.basket());
     await settle(game(page)).toHaveAttribute("data-over", "1");
-    await touch("pointerdown", 300, 500);
-    await touch("pointerup", 300, 500);
+    const field = (await page.locator(".fg-field").boundingBox())!;
+    await touch("pointerdown", field.x + field.width / 2, field.y + field.height / 2);
+    await touch("pointerup", field.x + field.width / 2, field.y + field.height / 2);
     await settle(game(page)).toHaveAttribute("data-grams", String(s.grams));
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(game(page)).toHaveAttribute("data-narrow", "0");
@@ -277,6 +364,43 @@ test.describe("on a phone", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(game(page)).toHaveAttribute("data-narrow", "1");
     expect(await variance(page, page.locator(".fg-field"))).toBeGreaterThan(150);
+  });
+  test("a held thumb pulls a mushroom free, Crouch lowers the view under the caps, and the buttons stay off the aim", async ({ page }) => {
+    await open(page);
+    await begin(page, true);
+    const crouch = page.getByTestId("forage-crouch");
+    await expect(crouch).toBeVisible();
+    await expect(crouch).toHaveAttribute("aria-pressed", "false");
+    await crouch.tap();
+    await expect(crouch).toHaveAttribute("aria-pressed", "true");
+    await settle(game(page)).toHaveAttribute("data-crouched", "1");
+    await crouch.tap();
+    await expect(crouch).toHaveAttribute("aria-pressed", "false");
+    await settle(game(page)).toHaveAttribute("data-crouched", "0");
+    const field = (await page.locator(".fg-field").boundingBox())!;
+    for (const id of ["forage-crouch", "touch-jump"]) {
+      const b = (await game(page).getByTestId(id).boundingBox())!;
+      expect(b.y).toBeGreaterThan(field.y + field.height * 0.7);
+    }
+    const s = safe[0];
+    await stand(page, s);
+    const at = await page.evaluate((id) => window.__forage!.screen(id), s.id);
+    const touch = (type: string, x: number, y: number) =>
+      page.evaluate(
+        ([type, x, y]) => {
+          const target = type === "pointerdown" ? document.querySelector(".fg-field")! : window;
+          target.dispatchEvent(new PointerEvent(type as string, { pointerId: 7, pointerType: "touch", clientX: x as number, clientY: y as number, bubbles: true }));
+        },
+        [type, x, y] as const,
+      );
+    await touch("pointerdown", at.x, at.y);
+    await settle(game(page)).toHaveAttribute("data-held", String(s.id));
+    await touch("pointerup", at.x, at.y);
+    await page.evaluate(() => window.__forage!.basket());
+    await settle(game(page)).toHaveAttribute("data-over", "1");
+    await touch("pointerdown", field.x + field.width / 2, field.y + field.height / 2);
+    await touch("pointerup", field.x + field.width / 2, field.y + field.height / 2);
+    await settle(game(page)).toHaveAttribute("data-grams", String(s.grams));
   });
 });
 

@@ -17,6 +17,7 @@ const CREAM = color(palette.moonlit);
 
 export const OPEN_ANGLE = (100 * Math.PI) / 180;
 const HEAVY = 0.45;
+const AJAR = 0.07;
 const BOLT_ANGLES = [0, 60, 120, 180, 240, 300].map((d) => (d * Math.PI) / 180);
 const BOLT_TRAVEL = 0.42;
 const WINDOW_COLORS = clues.map((c) => palette[c.color]);
@@ -80,7 +81,7 @@ class TumblerWindow {
     if (key === this.key) return;
     this.key = key;
     const g = this.g;
-    g.fillStyle = state === "wrong" ? "#4a1020" : state === "right" ? "#10302c" : "#0a0e1f";
+    g.fillStyle = state === "wrong" ? "#c4243c" : state === "right" ? "#1f8a5a" : "#0a0e1f";
     g.fillRect(0, 0, 160, 112);
     g.fillStyle = "rgba(255,255,255,0.07)";
     g.fillRect(0, 0, 160, 40);
@@ -89,7 +90,7 @@ class TumblerWindow {
     g.font = "600 76px Fredoka, Nunito, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = state === "wrong" ? "#ff8a9a" : "#fff3d6";
+    g.fillStyle = "#fff3d6";
     g.globalAlpha = state === "live" ? 0.72 : state === "empty" ? 0.3 : 1;
     const text = value === null ? "··" : String(value).padStart(2, "0");
     g.fillText(text, 80, 56);
@@ -103,12 +104,12 @@ export class VaultDoor {
   readonly body = new THREE.Group();
   readonly wheel = new THREE.Group();
   readonly dial = new THREE.Group();
-  readonly dialPick: THREE.Mesh;
   private readonly bolts: THREE.Object3D[] = [];
   private readonly windows = WINDOW_COLORS.map((c) => new TumblerWindow(c));
   private rattleT = -1;
   private nudgeT = -1;
   private seq = -1;
+  private ajarT = -1;
   private fired = new Set<string>();
   private wheelSpin = 0;
   private spinFrom = 0;
@@ -231,9 +232,9 @@ export class VaultDoor {
     this.dial.add(face);
     this.dial.position.z = 0.27;
     this.body.add(this.dial);
-    this.dialPick = new THREE.Mesh(new THREE.CircleGeometry(0.44, 32), hidden);
-    this.dialPick.position.z = 0.13;
-    this.dial.add(this.dialPick);
+    const dialPick = new THREE.Mesh(new THREE.CircleGeometry(0.44, 32), hidden);
+    dialPick.position.z = 0.25;
+    this.dial.add(dialPick);
 
     const h = new Builder();
     for (const y of [-1.25, 0, 1.25]) {
@@ -255,7 +256,7 @@ export class VaultDoor {
     this.dialTarget = shown;
   }
 
-  showTumblers(entered: readonly number[], live: number, flash?: "wrong" | "right") {
+  showTumblers(entered: readonly number[], live: number, flash?: "wrong" | "right" | "empty") {
     this.windows.forEach((w, i) => {
       if (flash) w.show(entered[i] ?? (i === entered.length ? live : null), flash);
       else if (i < entered.length) w.show(entered[i], "set");
@@ -324,6 +325,15 @@ export class VaultDoor {
       }
     }
 
+    if (this.ajarT >= 0) {
+      this.ajarT += dt;
+      const a = AJAR * ease(this.ajarT / 0.7);
+      if (a > this.angle) {
+        this.angle = a;
+        this.pivot.rotation.y = -a;
+      }
+      if (this.ajarT >= 0.7) this.ajarT = -1;
+    }
     if (this.seq < 0) return;
     this.seq += dt;
     const s = this.seq;
@@ -345,6 +355,7 @@ export class VaultDoor {
     if (s > tSpin + 1.5) {
       this.seq = -1;
       this.free = true;
+      this.ajarT = 0;
     }
   }
 

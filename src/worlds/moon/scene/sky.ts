@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { palette } from "../../../palette";
 import { CARD_DIR, CARD_DISTANCE } from "../terrain";
 import { mulberry32 } from "../vec";
-import { CARD_ASPECT, cardTexture } from "./card";
+import { cardAspect, cardTexture, type CardShape } from "./card";
 import { radialTexture } from "./look";
 
 const STAR_VERT = `
@@ -76,7 +76,7 @@ function sprite(texture: THREE.Texture, color: string, opacity: number, size: nu
   return s;
 }
 
-export function buildSky(reducedMotion: boolean) {
+export function buildSky(reducedMotion: boolean, shape: CardShape) {
   const far = new THREE.Group();
   const field = stars(1700);
   field.material.uniforms.uTwinkle.value = reducedMotion ? 0 : 1;
@@ -92,9 +92,9 @@ export function buildSky(reducedMotion: boolean) {
   far.renderOrder = -10;
 
   const card = new THREE.Group();
-  const { texture, redraw } = cardTexture();
-  const width = 150;
-  const height = width * CARD_ASPECT;
+  const { texture, redraw } = cardTexture(shape);
+  const width = shape === "tall" ? 150 : 190;
+  const height = width * cardAspect(shape);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }));
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(width * 1.7, height * 2),

@@ -5,7 +5,7 @@ import { gameStation, homeStation, layout, stationAngle, SPACING } from "../../s
 import { stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
 
-const meta = (id: string, title = id): ArcadeMeta => ({ id, title, tagline: "", accent: "#fff" });
+const meta = (id: string, title = id): ArcadeMeta => ({ id, title, accent: "#fff" });
 const mount: ArcadeMount = () => () => {};
 const load = () => Promise.resolve(mount);
 
@@ -69,6 +69,7 @@ describe("best scores", () => {
     expect(formatRecord(1631, "points")).toBe("1,631 points");
     expect(formatRecord(61, "g")).toBe("61 g");
     expect(formatRecord(7, undefined)).toBe("7");
+    expect(formatRecord(1, "points")).toBe("1 point");
   });
 
   it("stamps the date of a new best and formats it", () => {

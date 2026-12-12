@@ -32,6 +32,10 @@ export const CRATES: { min: V3; max: V3 }[] = [
   { min: [-3.85, 1.1, 0.55], max: [-3.1, 1.85, 1.3] },
   { min: [-2.75, 0, 1.85], max: [-2.05, 0.7, 2.55] },
 ];
+export const LOOSE_CRATES: { id: string; at: V3; size: number }[] = [
+  { id: "crate-low", at: [4.7, 0.3, 1.2], size: 0.6 },
+  { id: "crate-top", at: [4.68, 0.83, 1.22], size: 0.46 },
+];
 export const SLAB = { x: -5.6, z0: -3.3, z1: 3.3, y1: 4.2 };
 export const PEDESTAL_R = 0.6;
 export const CABINET = { w: 1.2, h: 2.2, y0: 0.1, depth: 1.4, front: 0.75 };
