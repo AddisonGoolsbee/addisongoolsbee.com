@@ -170,9 +170,9 @@ export function createLab(o: LabOptions) {
     },
   });
   const portals = createPortals({ scene, world, cell: "room" });
-  portals.follow(character, grabber);
+  portals.follow(character, grabber, look);
   const offLabCell = portals.cell("room", [room.group, orbit.group, moon.group]);
-  const fold = mountImpossible({ scene, world, portals, interact, grabber, character, camera, root: o.root, origin: new Vector3(0, -30, 0), door: portalFrame(new Vector3(-3.7, 0, -5.4), new Vector3(-1, 0, 0)), cell: "room", grab: (body, object) => {
+  const fold = mountImpossible({ scene, world, portals, interact, grabber, character, camera, look, root: o.root, origin: new Vector3(0, -30, 0), door: portalFrame(new Vector3(-3.7, 0, -5.4), new Vector3(-1, 0, 0)), cell: "room", grab: (body, object) => {
     const hit = ray.intersectObject(object, true)[0];
     grabber.grab(body, hit ? hit.point : body.position.clone(), camera.position);
   } });

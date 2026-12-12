@@ -26,10 +26,17 @@ interface Traveller {
   doubles: Map<string, Object3D>;
 }
 
+export interface Heading {
+  yaw: number;
+  pitch: number;
+  set(yaw: number, pitch: number): void;
+}
+
 interface Player {
   character: CharacterController;
   grabber: Grabber | null;
   cell: string;
+  look: Heading | null;
 }
 
 export interface Crossing {
@@ -165,8 +172,13 @@ export function createPortals(o: PortalsOptions) {
     const velocity = c.body.velocity.clone().applyQuaternion(p.rotation).multiplyScalar(p.scale);
     const before = c.body.previous.position.clone().applyMatrix4(p.link);
     const feet = c.feet.applyMatrix4(p.link);
-    c.forward.applyQuaternion(p.rotation);
+    const turned = c.forward.clone().applyQuaternion(p.rotation);
     const up = c.up.clone().applyQuaternion(p.rotation);
+    if (pl.look && up.dot(c.up) > 1 - 1e-9) {
+      const turn = Math.atan2(spot.crossVectors(c.forward, turned).dot(c.up), c.forward.dot(turned));
+      pl.look.set(pl.look.yaw + turn, pl.look.pitch);
+      c.yaw += turn;
+    } else c.forward.copy(turned);
     if (Math.abs(p.scale - 1) > 1e-6) resizeCharacter(c, p.scale);
     c.teleport(feet, up);
     c.body.velocity.copy(velocity);
@@ -295,8 +307,8 @@ export function createPortals(o: PortalsOptions) {
       };
     },
     loose: looseGroup,
-    follow(character: CharacterController, grabber: Grabber | null, cell = o.cell) {
-      player = { character, grabber, cell };
+    follow(character: CharacterController, grabber: Grabber | null, look: Heading | null, cell = o.cell) {
+      player = { character, grabber, cell, look };
     },
     track(body: Body, object: Object3D | null, cell: string) {
       const t: Traveller = { body, object, cell, doubles: new Map() };

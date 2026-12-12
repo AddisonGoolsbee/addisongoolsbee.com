@@ -98,7 +98,7 @@ describe("portal travel", () => {
   it("walks the player through with a continuous eye and view", () => {
     const { world, portals, ab } = doorway();
     const c = new CharacterController(world, { position: v(0, 0, 3) });
-    portals.follow(c, null, "a");
+    portals.follow(c, null, null, "a");
     steps(world, 30);
     const eyes: Vector3[] = [];
     const views: Quaternion[] = [];
@@ -118,10 +118,26 @@ describe("portal travel", () => {
     expect(c.grounded).toBe(true);
   });
 
+  it("turns the look instead of the body frame for a turn about up", () => {
+    const { world, portals } = doorway();
+    const c = new CharacterController(world, { position: v(0, 0, 3) });
+    const look = { yaw: 0, pitch: 0.1, set(y: number, p: number) { look.yaw = y; look.pitch = p; } };
+    portals.follow(c, null, look, "a");
+    steps(world, 120, () => {
+      c.input = { x: 0, z: 1, run: false, jump: false };
+      c.yaw = look.yaw;
+    });
+    expect(portals.current).toBe("b");
+    expect(c.forward.toArray().map((x) => +x.toFixed(6))).toEqual([0, 0, -1]);
+    expect(look.yaw).toBeCloseTo(Math.PI / 2, 6);
+    expect(look.pitch).toBe(0.1);
+    expect(c.heading().x).toBeCloseTo(-1, 3);
+  });
+
   it("grows the player through a scaled opening without a pop", () => {
     const { world, portals, ab } = doorway(2);
     const c = new CharacterController(world, { position: v(0, 0, 2) });
-    portals.follow(c, null, "a");
+    portals.follow(c, null, null, "a");
     steps(world, 30);
     const eye0 = c.eye(1).y;
     const eyes: Vector3[] = [];
@@ -155,7 +171,7 @@ describe("portal travel", () => {
     const c = new CharacterController(world, { position: v(0, 0, 3) });
     const grab = new Grabber(world, c.body);
     const jug = world.add({ shape: sphere(0.15), position: v(0.3, 1.2, 2.3), mass: 2 });
-    portals.follow(c, grab, "a");
+    portals.follow(c, grab, null, "a");
     portals.track(jug, null, "a");
     steps(world, 20);
     expect(grab.grab(jug, jug.position.clone(), c.eye(1))).toBe(true);

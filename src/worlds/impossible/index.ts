@@ -1,6 +1,7 @@
 import { Box3, Group, Vector3, type Matrix4, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import { uniform, type Body, type CharacterController, type Grabber, type World } from "../../engine/physics3d";
 import type { Interact } from "../../engine/interact";
+import type { Look } from "../../engine/look";
 import type { Portals } from "../../engine/portal";
 import { createJug, type Jug } from "../../engine/props/jug";
 import { disposeTree } from "../../engine/style";
@@ -20,6 +21,7 @@ export interface ImpossibleHost {
   grabber: Grabber;
   character: CharacterController;
   camera: PerspectiveCamera;
+  look: Look;
   root: HTMLElement;
   origin: Vector3;
   door: Matrix4;
@@ -93,6 +95,12 @@ export function mountImpossible(h: ImpossibleHost) {
     avatar.group.visible = pass.level > 0;
   });
 
+  const route: string[] = [];
+  const offCross = portals.onCross((c) => {
+    if (!c.player) return;
+    route.push(c.portal.id);
+    if (route.length > 16) route.shift();
+  });
   const d = h.root.dataset;
   return {
     get cell() {
@@ -104,6 +112,7 @@ export function mountImpossible(h: ImpossibleHost) {
       d.foldDoor = door.open.toFixed(2);
       d.foldPasses = String(portals.renderer.passes);
       d.foldDepth = String(portals.renderer.deepest);
+      d.foldRoute = route.join(" ");
     },
     probe: {
       cell: () => portals.current,
@@ -117,12 +126,22 @@ export function mountImpossible(h: ImpossibleHost) {
       stand: (x: number, y: number, z: number, cell: string) => {
         h.grabber.release();
         h.character.teleport(h.origin.clone().add(new Vector3(x, y, z)), new Vector3(0, 1, 0));
-        portals.follow(h.character, h.grabber, cell);
+        portals.follow(h.character, h.grabber, h.look, cell);
+      },
+      face: (x: number, y: number, z: number) => {
+        const c = h.character;
+        const dd = h.origin.clone().add(new Vector3(x, y, z)).sub(c.eye(1));
+        const fwd = c.forward.clone().projectOnPlane(c.up).normalize();
+        const right = fwd.clone().cross(c.up).normalize();
+        const vertical = dd.dot(c.up);
+        const flat = dd.clone().addScaledVector(c.up, -vertical);
+        h.look.set(Math.atan2(-flat.dot(right), flat.dot(fwd)), Math.atan2(vertical, flat.length()));
       },
     },
     dispose() {
       offStep();
       offPass();
+      offCross();
       unregisterDoor();
       for (const j of jugs.splice(0)) j.off();
       for (const off of offCells) off();

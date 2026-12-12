@@ -82,12 +82,12 @@ export function buildCorridor(b: Build) {
     lamp(b, [x1 - x0 - 0.2, 0.04, 0.16], [cx, y1 - 0.03, z], i % 5 === 4 ? "gold" : "paper");
     for (const x of [x0 + 0.06, x1 - 0.06]) block(b, [0.12, y1, 0.14], [x, y1 / 2, z], "ink", { solid: false });
   }
-  block(b, [0.7, 0.5, 0.7], [cx, 0.25, MIDDLE], "night", { outline: true });
+  block(b, [0.45, 0.5, 0.7], [x1 - 0.225, 0.25, MIDDLE], "night", { outline: true });
   const width = x1 - x0;
   const height = y1;
   const skipFrom = frame(world(b, [cx, 0, SKIP.from]), new Vector3(0, 0, 1), Y);
   const skipTo = frame(world(b, [cx, 0, SKIP.to]), new Vector3(0, 0, -1), Y);
-  return { start: at(CORRIDOR_HOLES.start), end: at(CORRIDOR_HOLES.end), skip: { from: skipFrom, to: skipTo, size: [width, height] as [number, number] }, plinth: world(b, [cx, 0.5, MIDDLE]) };
+  return { start: at(CORRIDOR_HOLES.start), end: at(CORRIDOR_HOLES.end), skip: { from: skipFrom, to: skipTo, size: [width, height] as [number, number] }, plinth: world(b, [x1 - 0.225, 0.5, MIDDLE]) };
 }
 
 export type Frames = Record<string, Matrix4>;
