@@ -1,0 +1,273 @@
+import { describe, expect, it } from "vitest";
+import { Group, Vector3 } from "three";
+import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
+import { Look } from "../../src/engine/look";
+import type { Interact } from "../../src/engine/interact";
+import { createKit } from "../../src/worlds/galaxy/kit/art";
+import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
+import type { Spot } from "../../src/worlds/galaxy/kit/types";
+import { PLAYER } from "../../src/worlds/galaxy/game";
+import { PLANETS } from "../../src/worlds/galaxy/planets";
+import { RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
+import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
+import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
+
+function setup(reduced = false) {
+  const world = new World({ gravity: [] });
+  const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
+  const moves = new Moves(character);
+  const interact = { register: () => () => undefined } as unknown as Interact;
+  const lit = new Set<string>();
+  const glints = new Set<string>();
+  const runtime = createRuntime({
+    world,
+    scene: new Group(),
+    kit: createKit(),
+    reduced,
+    character,
+    moves,
+    interact,
+    look: new Look(),
+    planets: PLANETS,
+    lit,
+    glints,
+    grab: () => undefined,
+    onLit: () => undefined,
+    onGlint: () => undefined,
+    onFly: () => undefined,
+    onPetal: () => undefined,
+    onDie: () => undefined,
+  });
+  return { world, character, moves, runtime, lit, glints };
+}
+
+type S = ReturnType<typeof setup>;
+const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
+const flat = new Vector3();
+
+function tick(s: S, input: MoveInput = idle) {
+  s.character.input = { ...input };
+  s.moves.input(input);
+  s.world.fixedStep();
+}
+
+const run = (s: S, seconds: number, input: MoveInput = idle) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) tick(s, input);
+};
+
+const wait = (s: S, until: () => boolean, seconds = 10) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    if (until()) return true;
+    tick(s);
+  }
+  return false;
+};
+
+const off = (s: S, to: Vector3) => flat.copy(to).sub(s.character.feet).projectOnPlane(s.character.up).length();
+
+function face(s: S, to: Vector3) {
+  const c = s.character;
+  const d = to.clone().sub(c.body.position).projectOnPlane(c.up);
+  if (d.lengthSq() < 1e-6) return;
+  d.normalize();
+  c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
+}
+
+interface Leg {
+  to: Vector3;
+  jump?: number;
+  run?: boolean;
+  steerAfter?: number;
+  seconds?: number;
+  near?: number;
+}
+
+function go(s: S, leg: Leg) {
+  let away = false;
+  const n = (leg.seconds ?? 4) * 60;
+  for (let i = 0; i < n; i++) {
+    const t = i / 60;
+    face(s, leg.to);
+    const steer = t >= (leg.steerAfter ?? 0) && off(s, leg.to) > 0.25;
+    const jump = leg.jump !== undefined && t < leg.jump;
+    tick(s, { x: 0, z: steer ? 1 : 0, run: !!leg.run, jump, crouch: false });
+    if (s.runtime.dying) return false;
+    if (!s.character.grounded) away = true;
+    if ((leg.jump === undefined || away) && s.character.grounded && off(s, leg.to) < (leg.near ?? 0.6) && t > 0.05) return true;
+  }
+  return false;
+}
+
+const start = (s: S, planet: string, spot: Spot) => {
+  s.runtime.last = planet;
+  s.runtime.land(spot);
+  run(s, 0.5);
+};
+
+const crumbsOf = (s: S, name: string) => s.world.bodies.filter((b) => b.name === name);
+const bodyAt = (s: S, name: string, at: Vector3) => s.world.bodies.find((b) => b.name === name && b.position.distanceTo(at) < 0.6);
+
+describe("the reach", () => {
+  it("shakes a Rusk tile under you, drops it, and puts it back on respawn", () => {
+    const s = setup();
+    const route = ruskRoute();
+    const tile = route.cell(2);
+    const before = crumbsOf(s, "rusk-crumb").length;
+    const under = tile.at.clone().addScaledVector(tile.up, -0.25);
+    expect(bodyAt(s, "rusk-crumb", under)).toBeDefined();
+    s.runtime.last = "rusk";
+    s.runtime.land(tile);
+    let gone = 0;
+    for (let i = 1; i < 120 && !gone; i++) {
+      tick(s);
+      if (!bodyAt(s, "rusk-crumb", under)) gone = i / 60;
+    }
+    expect(gone).toBeGreaterThan(RUSK_DELAY.teach - 0.05);
+    expect(gone).toBeLessThan(RUSK_DELAY.teach + 0.15);
+    expect(s.runtime.status().ruskCrumbled).toBe(1);
+    expect(wait(s, () => s.runtime.dying, 3)).toBe(true);
+    run(s, 0.6);
+    expect(s.runtime.dying).toBe(false);
+    expect(bodyAt(s, "rusk-crumb", under)).toBeDefined();
+    expect(crumbsOf(s, "rusk-crumb").length).toBe(before);
+    expect(s.runtime.status().ruskCrumbled).toBe(0);
+    expect(s.character.grounded).toBe(true);
+    expect(s.runtime.current).toBe("rusk");
+  });
+
+  it("walks the gentle Rusk path from the safe ledge to the checkpoint", () => {
+    const s = setup();
+    const route = ruskRoute();
+    start(s, "rusk", s.runtime.spotOf("rusk"));
+    for (const i of [1, 2, 3, 4, 5, 6]) expect(go(s, { to: route.cell(i).at }), `cell ${i}`).toBe(true);
+    expect(s.glints.has("rusk:g0")).toBe(true);
+    expect(s.runtime.checkpoint).toBe("rusk:c0");
+    run(s, 1.5);
+    expect(s.runtime.status().ruskCrumbled).toBe(3);
+    expect(s.runtime.dying).toBe(false);
+    expect(go(s, { to: route.cell(6, 2).at })).toBe(true);
+    expect(go(s, { to: route.cell(6, 1).at })).toBe(true);
+    expect(s.glints.has("rusk:g1")).toBe(true);
+    run(s, 1.5);
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("climbs the crumbling Rusk stairs to its beacon, and the stairs mend once you leave", () => {
+    const s = setup();
+    const route = ruskRoute();
+    start(s, "rusk", route.cell(6));
+    for (const i of [7, 8, 9]) expect(go(s, { to: route.cell(i).at }), `cell ${i}`).toBe(true);
+    route.stairs.forEach((st, k) => expect(go(s, { to: route.point(st.phi, st.h).at, jump: 0.5 }), `stair ${k}`).toBe(true));
+    expect(go(s, { to: route.summit(-1).at, jump: 0.5 })).toBe(true);
+    expect(go(s, { to: route.summit(0, -1).at })).toBe(true);
+    expect(s.lit.has("rusk")).toBe(true);
+    expect(s.glints.has("rusk:g2")).toBe(true);
+    run(s, 1.5);
+    expect(s.runtime.dying).toBe(false);
+    expect(s.runtime.status().ruskCrumbled).toBe(7);
+    const before = crumbsOf(s, "rusk-crumb").length;
+    s.runtime.land(s.runtime.spotOf("gust"));
+    run(s, 0.1);
+    expect(s.runtime.status().ruskCrumbled).toBe(0);
+    expect(crumbsOf(s, "rusk-crumb").length).toBe(before + 7);
+  });
+
+  it("blows outward on Gust only while the planet breathes out, and pushes you when it starts", () => {
+    const s = setup();
+    const g = new Vector3();
+    const inA = ZONES.a.getCenter(new Vector3());
+    const gusting = () => breath(s.runtime.t, false) > 0.99;
+    const calm = () => breath(s.runtime.t, false) === 0;
+    expect(wait(s, gusting)).toBe(true);
+    s.world.gravityAt(inA, g);
+    expect(g.x).toBeLessThan(-5);
+    expect(wait(s, calm)).toBe(true);
+    s.world.gravityAt(inA, g);
+    expect(Math.abs(g.x)).toBeLessThan(1e-6);
+    s.world.gravityAt(COURSE.start.at.clone().add(new Vector3(0, 1, 0)), g);
+    expect(Math.abs(g.x)).toBeLessThan(1e-6);
+
+    const drop = (onset: boolean) => {
+      const w = setup();
+      const above = deck(-11, 1, 3);
+      const phase = onset ? (p: number) => p > BREATH.calm - 0.05 && p < BREATH.calm : (p: number) => p > 0.2 && p < 0.3;
+      expect(wait(w, () => phase(w.runtime.t % BREATH.period))).toBe(true);
+      w.runtime.last = "gust";
+      w.character.teleport(above.at, above.up);
+      run(w, 0.7);
+      return w.character.feet.x - above.at.x;
+    };
+    expect(Math.abs(drop(false))).toBeLessThan(0.05);
+    expect(drop(true)).toBeLessThan(-0.5);
+  });
+
+  it("lifts you over the vent to the ledge only during a breath", () => {
+    const jumpFrom = (gust: boolean, high: boolean, reduced = false) => {
+      const s = setup(reduced);
+      start(s, "gust", COURSE.vent);
+      expect(wait(s, () => (gust ? breath(s.runtime.t, reduced) > 0.99 : breath(s.runtime.t, reduced) === 0 && s.runtime.t % BREATH.period < 0.5))).toBe(true);
+      const y0 = s.character.feet.y;
+      let top = 0;
+      for (let i = 0; i < 120; i++) {
+        tick(s, { ...idle, jump: i < 40 || (high && i > 45 && i < 50), crouch: high && i < 3 });
+        top = Math.max(top, s.character.feet.y - y0);
+      }
+      return top;
+    };
+    const ledge = COURSE.ledge.at.y - COURSE.vent.at.y;
+    expect(jumpFrom(false, false)).toBeLessThan(ledge - 3);
+    expect(jumpFrom(false, true)).toBeLessThan(ledge - 0.4);
+    expect(jumpFrom(true, false)).toBeGreaterThan(ledge + 1);
+    expect(jumpFrom(true, false, true)).toBeGreaterThan(ledge + 1);
+  });
+
+  it("fires you off the bellows only when you pound it", () => {
+    const peak = (pound: boolean, high: boolean) => {
+      const s = setup();
+      start(s, "gust", deck(-15, -2.6, 1));
+      expect(go(s, { to: COURSE.bellows.at, seconds: 1, near: 0.2 })).toBe(true);
+      const y0 = COURSE.bellows.at.y;
+      let top = -Infinity;
+      for (let i = 0; i < 200; i++) {
+        tick(s, { ...idle, jump: i < 20 || (!pound && i > 40 && i < 44), crouch: (high && i < 2) || (pound && i === 24) });
+        top = Math.max(top, s.character.feet.y - y0);
+      }
+      return top;
+    };
+    const summit = COURSE.summit.at.y - COURSE.bellows.at.y;
+    expect(peak(false, false)).toBeLessThan(summit - 1);
+    expect(peak(false, true)).toBeLessThan(summit - 1);
+    expect(peak(true, false)).toBeGreaterThan(summit + 1);
+  });
+
+  it("reaches the Gust mastery beacon by scripted input", () => {
+    const s = setup();
+    start(s, "gust", s.runtime.spotOf("gust:vane"));
+    const calmStart = () => {
+      const p = s.runtime.t % BREATH.period;
+      return p > 0.05 && p < 0.1;
+    };
+    expect(wait(s, calmStart)).toBe(true);
+    COURSE.tiles.forEach((t, i) => expect(go(s, { to: t.at, jump: 0.12 }), `tile ${i}`).toBe(true));
+    expect(go(s, { to: COURSE.rest.at, jump: 0.12 })).toBe(true);
+    expect(s.runtime.checkpoint).toBe("gust:c1");
+    expect(go(s, { to: COURSE.vent.at })).toBe(true);
+    expect(wait(s, () => breath(s.runtime.t, false) > 0.99)).toBe(true);
+    expect(go(s, { to: deck(-11, 10.4, 6).at, jump: 0.8, steerAfter: 0.75, seconds: 4 })).toBe(true);
+    expect(s.runtime.checkpoint).toBe("gust:c2");
+    expect(go(s, { to: deck(-15, 10.4, 6).at })).toBe(true);
+    expect(wait(s, calmStart)).toBe(true);
+    for (const t of COURSE.runway) expect(go(s, { to: t.at })).toBe(true);
+    expect(go(s, { to: COURSE.landing.at, jump: 0.6, seconds: 3 })).toBe(true);
+    expect(go(s, { to: deck(-15, -2.2, 1).at })).toBe(true);
+    expect(s.runtime.checkpoint).toBe("gust:c3");
+    expect(wait(s, calmStart)).toBe(true);
+    expect(go(s, { to: COURSE.bellows.at, near: 0.2 })).toBe(true);
+    for (let i = 0; i < 24; i++) tick(s, { ...idle, jump: i < 20, crouch: i === 23 });
+    expect(go(s, { to: COURSE.summit.at, steerAfter: 0.9, seconds: 3 })).toBe(true);
+    expect(go(s, { to: deck(-15.8, -6.6, 8).at })).toBe(true);
+    expect(s.lit.has("gust")).toBe(true);
+    expect(s.runtime.dying).toBe(false);
+    expect(s.glints.size).toBeGreaterThanOrEqual(2);
+  });
+});

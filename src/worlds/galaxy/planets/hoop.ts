@@ -6,7 +6,7 @@ import { registerSky } from "../../../pocket/sky";
 import { shaded, type Kit } from "../kit/art";
 import { PULL, beside, facing, globe, on, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
-import { CUBE, HOOP } from "../layout";
+import { CUBE, HOOP, RUSK } from "../layout";
 
 export const RING = { inside: 5.5, outside: 9, rail: 0.7, thick: 0.3, clear: 3.8 };
 const TOP = HOOP.center.y + RING.thick / 2;
@@ -89,5 +89,8 @@ export const hoop: Planet = {
     b.beacon("hoop", "Hoop", ringPoint(from + Math.PI));
     for (let i = 1; i < 6; i++) b.glint(ringPoint(from + (i * Math.PI) / 3 + 0.25));
     b.glint(on(HOOP.center, HOOP.radius, toward(HOOP.center, ringPoint(from + Math.PI).at)));
+    const onDir = facing(HOOP.center, RUSK.center, 0.4);
+    b.bloom({ id: "hoop-on", pad: on(HOOP.center, HOOP.radius, onDir), to: "rusk:hoop", tint: "gold" });
+    b.spot("rusk", beside(HOOP.center, HOOP.radius, onDir, 1.8));
   },
 };
