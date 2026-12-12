@@ -17,8 +17,10 @@ export class Held {
   water: Water;
   wave = 0;
   ready = 0.45;
+  release?: number;
   private ax = 0;
   private ay = 0;
+  private rotTarget: number;
 
   constructor(
     readonly item: Upcoming,
@@ -30,6 +32,7 @@ export class Held {
     this.x = x;
     this.y = y;
     this.rot = rot;
+    this.rotTarget = rot;
     this.water = localWater(FILL[item.kind], 0, rot);
   }
 
@@ -37,18 +40,32 @@ export class Held {
     return this.rot + this.lean;
   }
 
+  get steady() {
+    return (
+      this.release !== undefined &&
+      Math.abs(this.x - this.release) < 1 &&
+      Math.abs(this.vx) < 30 &&
+      Math.abs(this.lean) < 0.02 &&
+      Math.abs(this.leanRate) < 0.2 &&
+      Math.abs(this.rot - this.rotTarget) < 0.01 &&
+      Math.abs(this.spin) < 0.2
+    );
+  }
+
   step(dt: number, aimX: number, holdY: number, rotTarget: number) {
-    const zeta = this.bounce;
+    const settling = this.release !== undefined;
+    const zeta = settling ? 1 : this.bounce;
     const spring = (pos: number, vel: number, target: number, k: number) => k * (target - pos) - 2 * zeta * Math.sqrt(k) * vel;
-    const ax = spring(this.x, this.vx, aimX, 170);
+    this.rotTarget = rotTarget;
+    const ax = spring(this.x, this.vx, this.release ?? aimX, settling ? 600 : 170);
     const ay = spring(this.y, this.vy, holdY, 120);
     this.vx += ax * dt;
     this.x += this.vx * dt;
     this.vy += ay * dt;
     this.y += this.vy * dt;
-    this.spin += spring(this.rot, this.spin, rotTarget, 160) * dt;
+    this.spin += spring(this.rot, this.spin, rotTarget, settling ? 400 : 160) * dt;
     this.rot += this.spin * dt;
-    const leanAcc = -18 * this.lean - 3.2 * this.leanRate - (ax / UNITS_PER_M) * 1.4;
+    const leanAcc = settling ? -400 * this.lean - 40 * this.leanRate : -18 * this.lean - 3.2 * this.leanRate - (ax / UNITS_PER_M) * 1.4;
     this.leanRate += leanAcc * dt;
     this.lean = Math.max(-0.7, Math.min(0.7, this.lean + this.leanRate * dt));
     this.ready = Math.max(0, this.ready - dt);

@@ -15,6 +15,7 @@ const WATER = 7;
 const STEP = 1000 / 60;
 const UNITS_PER_M = 200;
 const WIND = 0.95e-5;
+const SLOSH_TORQUE = 0.25;
 
 export interface Jug {
   id: number;
@@ -180,7 +181,7 @@ export class World {
       if (b.isSleeping) continue;
       if (jug.fill > 0 && jug.water.poly.length) {
         const r = rotate({ x: jug.water.centroid.x - jug.offset.x, y: jug.water.centroid.y - jug.offset.y }, b.angle);
-        b.torque += r.x * WATER * jug.fill * GRAVITY;
+        b.torque += r.x * WATER * jug.fill * GRAVITY * SLOSH_TORQUE;
       }
       if (wind !== 0) {
         const extent = b.bounds.max.y - b.bounds.min.y;

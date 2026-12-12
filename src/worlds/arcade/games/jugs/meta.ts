@@ -4,7 +4,6 @@ import { readMasterpiece } from "./keep";
 const meta: ArcadeMeta = {
   id: "jugs",
   title: "Jugs",
-  tagline: "Stack five gallon water jugs into gallery sculpture. Then the wind gets a vote.",
   unit: "points",
   accent: "#6fb8ff",
   showcase: (storage) => {
