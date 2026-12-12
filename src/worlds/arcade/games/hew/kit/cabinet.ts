@@ -5,8 +5,6 @@ export interface Press {
   action: string;
   down: boolean;
   time: number;
-  x?: number;
-  y?: number;
 }
 
 export interface Cabinet {
@@ -174,7 +172,7 @@ export function cabinet(root: HTMLElement, host: ArcadeHost, opts: Options, crea
     const action = opts.tap(x, y, c);
     if (!action) return;
     held.set(e.pointerId, action);
-    send({ action, down: true, time: e.timeStamp, x, y });
+    send({ action, down: true, time: e.timeStamp });
   };
 
   const onUp = (e: PointerEvent) => {

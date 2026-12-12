@@ -15,20 +15,6 @@ export interface Difficulty {
   absFillGap: number;
 }
 
-export const EASY: Difficulty = {
-  parts: ["lead", "kick"],
-  grid: { lead: 2, kick: 1 },
-  gapBeats: 0.9,
-  laneGapBeats: 1.8,
-  absMinGap: 0.3,
-  absLaneGap: 0.46,
-  maxPerSecond: 3,
-  maxChord: 1,
-  lanes: 4,
-  fillGapBeats: 2.0,
-  absFillGap: 1.0,
-};
-
 export const NORMAL: Difficulty = {
   parts: ["lead", "kick", "snare"],
   grid: { lead: 2, kick: 2, snare: 2 },
@@ -245,7 +231,7 @@ export function judgeFor(errorSeconds: number) {
   return JUDGE.MISS;
 }
 
-export const comboMultiplier = (combo: number) => 1 + Math.min(combo, 200) / 200;
+const comboMultiplier = (combo: number) => 1 + Math.min(combo, 200) / 200;
 
 export const noteValue = (judge: Judge, combo: number) => judge.value * comboMultiplier(combo);
 
@@ -255,7 +241,7 @@ export function perfectRun(notes: Note[]) {
   return raw || 1;
 }
 
-export const GRADES = [
+const GRADES = [
   { min: 100, letter: "SSS" },
   { min: 98, letter: "SS" },
   { min: 95, letter: "S" },
