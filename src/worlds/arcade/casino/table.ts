@@ -2,8 +2,10 @@ import { palette } from "../../../palette";
 import { AudioManager, type Sfx } from "../../../vendor/chipstack/lib/audio";
 import { createRng, hashSeed } from "../../../vendor/chipstack/lib/rng";
 import type { ArcadeHost } from "../types";
+import { createDealer, type Mood } from "./dealer";
 import { mix, shade } from "./glyphs";
-import { BETS, clampBet, createWallet, STAKE } from "./wallet";
+import { JINGLES, type Jingle } from "./jingle";
+import { createPurse, MAX_BET, STAKE } from "./wallet";
 
 export interface Action {
   id: string;
@@ -23,12 +25,22 @@ export interface TableOptions {
   sayAt?: string;
 }
 
+type Point = readonly [number, number];
+type Spot = "purse" | "pot" | Point;
+interface Flight {
+  at: number;
+  from: Point;
+  to: Point;
+  home: boolean;
+}
+
 export type Table = ReturnType<typeof createTable>;
 
 const BTN = "press pointer-events-auto rounded-full px-[3.4cqw] py-[1.5cqw] text-[3.7cqw] font-bold leading-none disabled:opacity-40";
-const ROUND = "press grid h-[5.8cqw] w-[5.8cqw] place-items-center rounded-full bg-white/10 text-starlight disabled:opacity-30";
 const LESS = ["Minus", "NumpadSubtract", "BracketLeft"];
 const MORE = ["Equal", "NumpadAdd", "BracketRight"];
+const COIN = "inline-block rounded-full border-[0.55cqw] border-gold-deep bg-gold shadow-[inset_0_-0.4cqw_0_rgba(0,0,0,.18)]";
+const FLY = 520;
 
 export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions) {
   const el = document.createElement("div");
@@ -37,15 +49,10 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
   el.style.containerType = "size";
   el.innerHTML = `<canvas role="img" aria-label="${o.label}" class="absolute inset-0 h-full w-full" style="touch-action:manipulation"></canvas>
 <div class="pointer-events-none absolute inset-x-[2.5cqw] top-[2.2cqw] flex items-start justify-between">
-  <div class="paper flex items-center gap-[1.2cqw] rounded-full py-[0.9cqw] pl-[1cqw] pr-[2.4cqw] text-[3.5cqw] font-bold text-ink shadow-float">
-    <span class="inline-block h-[3.8cqw] w-[3.8cqw] rounded-full border-[0.8cqw] border-dashed border-cream bg-berry"></span>
-    <span data-role="count"></span><span data-role="wait" class="text-[2.8cqw] text-muted"></span>
+  <div data-role="purse" class="paper flex items-center gap-[1.2cqw] rounded-full py-[0.9cqw] pl-[1cqw] pr-[2.4cqw] text-[3.6cqw] font-bold text-ink shadow-float">
+    <span class="${COIN} h-[3.9cqw] w-[3.9cqw]"></span><span data-role="count"></span><span data-role="wait" class="text-[2.8cqw] text-muted"></span>
   </div>
-  <div class="pointer-events-auto flex items-center gap-[1cqw] rounded-full bg-white/10 p-[0.6cqw] text-[3.4cqw] font-bold">
-    <button data-testid="${o.id}-less" aria-label="Lower bet" class="${ROUND}">−</button>
-    <span data-role="bet" class="min-w-[8cqw] text-center text-gold"></span>
-    <button data-testid="${o.id}-more" aria-label="Raise bet" class="${ROUND}">+</button>
-  </div>
+  <button data-testid="${o.id}-bet" aria-label="Bet" class="press pointer-events-auto flex items-center gap-[0.7cqw] rounded-full bg-white/10 px-[1.4cqw] py-[1.1cqw] disabled:opacity-60"></button>
 </div>
 <div data-role="say" aria-live="polite" style="top:${o.sayAt ?? "49.5%"};opacity:0;transform:translate(-50%,-50%) scale(.6)" class="paper pointer-events-none absolute left-1/2 flex items-baseline gap-[1.6cqw] whitespace-nowrap rounded-full px-[3.4cqw] py-[1cqw] text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring">
   <p data-role="title" class="text-[4.2cqw] font-bold leading-none"></p><p data-role="sub" class="text-[3.4cqw] font-bold leading-none text-turquoise"></p>
@@ -60,21 +67,25 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
   const q = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!;
   const canvas = q<HTMLCanvasElement>("canvas");
   const ctx = canvas.getContext("2d")!;
-  const [lessBtn, moreBtn] = el.querySelectorAll<HTMLButtonElement>("[aria-label$=bet]");
+  const betBtn = q<HTMLButtonElement>("[aria-label=Bet]");
+  betBtn.innerHTML = Array.from({ length: MAX_BET }, () => `<span class="${COIN} h-[3.4cqw] w-[3.4cqw] transition-transform duration-300 ease-spring"></span>`).join("");
+  const pips = [...betBtn.children] as HTMLElement[];
+  const purseEl = q("[data-role=purse]");
   const countEl = q("[data-role=count]");
   const waitEl = q("[data-role=wait]");
-  const betEl = q("[data-role=bet]");
   const sayEl = q("[data-role=say]");
   const bars = { left: q("[data-role=left]"), right: q("[data-role=right]") };
 
-  const wallet = createWallet(localStorage);
+  const purse = createPurse(localStorage);
   const sfx = new AudioManager();
+  const dealer = createDealer();
   const betKey = `arcade:${o.id}:bet`;
-  let wanted = Number(localStorage.getItem(betKey)) || 25;
+  let wanted = Number(localStorage.getItem(betKey)) || 1;
+  let cap = MAX_BET;
   let locked = false;
   let idle = true;
   let broke = false;
-  let shown = wallet.chips();
+  let shown = purse.coins();
   let w = 1;
   let h = 1;
   let dpr = 1;
@@ -83,6 +94,13 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
   let raf = 0;
   let nextBrokeCheck = 0;
   let list: Action[] = [];
+  let pot: Point = [0, 0];
+  let seat: Point = [0, 0];
+  let seatR = 1;
+  let showDealer = true;
+  let betHook: (() => void) | null = null;
+  let forced: number | null = null;
+  const flights: Flight[] = [];
   const timers: { at: number; fn: () => void }[] = [];
   const buttons = new Map<string, HTMLButtonElement>();
   const offs: (() => void)[] = [];
@@ -171,12 +189,18 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
     }
   };
 
+  const place = () => {
+    pot = [w / 2, h * 0.52];
+    seatR = w * 0.052;
+    seat = [w / 2, h * 0.145];
+  };
   const resize = () => {
     w = Math.max(1, root.clientWidth);
     h = Math.max(1, root.clientHeight);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
+    place();
     paintBg();
   };
   const ro = new ResizeObserver(resize);
@@ -184,30 +208,31 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
   offs.push(() => ro.disconnect());
   resize();
 
-  const bet = () => clampBet(wanted, wallet.chips());
+  const bet = () => forced ?? Math.max(1, Math.min(wanted, cap, purse.coins() || 1));
   const refresh = () => {
-    const chips = wallet.chips();
+    const coins = purse.coins();
     const b = bet();
-    betEl.textContent = String(b);
-    lessBtn.disabled = locked || b <= BETS[0];
-    moreBtn.disabled = locked || BETS.every((x) => x <= b || x > chips);
-    el.dataset.chips = String(chips);
+    pips.forEach((p, i) => {
+      p.style.opacity = i < cap ? (i < b ? "1" : "0.22") : "0.06";
+      p.style.transform = `translateY(${i < b ? "-0.5cqw" : "0"}) scale(${i < b ? 1 : 0.82})`;
+    });
+    betBtn.disabled = locked && !betHook;
+    el.dataset.coins = String(coins);
     el.dataset.bet = String(b);
+    el.dataset.cap = String(cap);
     el.dataset.broke = String(broke);
   };
   const step = (dir: number) => {
+    if (betHook) return dir > 0 && betHook();
     if (locked) return;
+    const top = Math.min(cap, Math.max(1, purse.coins()));
     const b = bet();
-    const i = BETS.indexOf(b as (typeof BETS)[number]);
-    const next = BETS[Math.max(0, Math.min(BETS.length - 1, i + dir))];
-    if (next > wallet.chips()) return;
-    wanted = next;
+    wanted = dir > 0 ? (b >= top ? 1 : b + 1) : Math.max(1, b - 1);
     localStorage.setItem(betKey, String(wanted));
-    sfx.play("click");
+    sfx.play("coin");
     refresh();
   };
-  listen(lessBtn, "click", () => step(-1));
-  listen(moreBtn, "click", () => step(1));
+  listen(betBtn, "click", () => step(1));
 
   const actions = (next: Action[]) => {
     list = next;
@@ -245,15 +270,64 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
     sayEl.style.transform = `translate(-50%,-50%) scale(${on ? 1 : 0.6})`;
   };
 
+  const pursePoint = (): Point => {
+    const a = purseEl.getBoundingClientRect();
+    const c = canvas.getBoundingClientRect();
+    const k = w / (c.width || 1);
+    return [(a.left - c.left + a.height * 0.6) * k, (a.top - c.top + a.height / 2) * k];
+  };
+  const spot = (s: Spot): Point => (s === "purse" ? pursePoint() : s === "pot" ? pot : s);
+  const fly = (n: number, from: Spot, to: Spot) => {
+    const a = spot(from);
+    const b = spot(to);
+    const count = Math.min(n, 24);
+    for (let i = 0; i < count; i++) {
+      const j = (k: number) => (Math.sin(i * 12.9898 + k) * 43758.5453) % 1;
+      flights.push({ at: clock + i * (host.reducedMotion ? 0 : 55), from: [a[0] + j(1) * w * 0.02, a[1] + j(2) * w * 0.02], to: [b[0] + j(3) * w * 0.03, b[1] + j(4) * w * 0.02], home: to === "purse" });
+    }
+  };
+  const drawCoin = (x: number, y: number, r: number, spin: number) => {
+    const sx = Math.max(0.25, Math.abs(Math.cos(spin)));
+    ctx.fillStyle = palette["gold-deep"];
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.18, r * sx, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = palette.gold;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * sx, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = shade(palette.gold, 0.45);
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.25 * sx, y - r * 0.3, r * 0.3 * sx, r * 0.22, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const flightsStep = () => {
+    for (let i = flights.length - 1; i >= 0; i--) {
+      const f = flights[i];
+      const p = (clock - f.at) / (host.reducedMotion ? 160 : FLY);
+      if (p < 0) continue;
+      if (p >= 1) {
+        flights.splice(i, 1);
+        sfx.play("coin");
+        continue;
+      }
+      const e = 1 - (1 - p) * (1 - p);
+      const x = f.from[0] + (f.to[0] - f.from[0]) * e;
+      const y = f.from[1] + (f.to[1] - f.from[1]) * e - Math.sin(p * Math.PI) * h * (host.reducedMotion ? 0 : 0.12);
+      drawCoin(x, y, w * 0.018, p * 9);
+    }
+  };
+
   const checkBroke = () => {
-    const left = wallet.refillIn();
+    const left = purse.refillIn();
     const was = broke;
     broke = left !== null;
     const s = Math.ceil((left ?? 0) / 1000);
     waitEl.textContent = left === null ? "" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     if (was && !broke) {
-      sfx.play("chipWin");
-      say(`+${STAKE}`);
+      fly(STAKE, seat, "purse");
+      dealer.react("glad", clock);
+      sfx.melody(JINGLES.win);
     }
     if (was !== broke) {
       actions(list);
@@ -274,15 +348,17 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
       nextBrokeCheck = clock + 250;
       checkBroke();
     }
-    const chips = wallet.chips();
-    if (shown !== chips) {
-      shown += (chips - shown) * Math.min(1, dt / 90);
-      if (Math.abs(chips - shown) < 0.5) shown = chips;
+    const coins = purse.coins();
+    if (shown !== coins) {
+      shown += (coins - shown) * Math.min(1, dt / 160);
+      if (Math.abs(coins - shown) < 0.5) shown = coins;
     }
     countEl.textContent = Math.round(shown).toLocaleString("en-US");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.drawImage(bg, 0, 0, w, h);
+    if (showDealer) dealer.draw(ctx, seat[0], seat[1], seatR, clock, host.reducedMotion, seat[0] > w * 0.6 ? -1 : 1);
     draw(ctx, clock, dt);
+    flightsStep();
   };
   const start = () => {
     if (raf || document.hidden) return;
@@ -323,9 +399,10 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
   checkBroke();
   start();
 
+  const react = (m: Mood) => dealer.react(m, clock);
+
   return {
     el,
-    sfx,
     calm: host.reducedMotion,
     get w() {
       return w;
@@ -354,28 +431,66 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
     play(s: Sfx) {
       sfx.play(s);
     },
-    chips: () => wallet.chips(),
+    jingle(j: Jingle) {
+      sfx.melody(JINGLES[j], j === "lose" ? "sine" : "triangle");
+    },
+    react,
+    dealer,
+    host(x: number, y: number, r: number, visible = true) {
+      seat = [x, y];
+      seatR = r;
+      showDealer = visible;
+    },
+    pot(x: number, y: number) {
+      pot = [x, y];
+    },
+    fly,
+    coins: () => purse.coins(),
+    coin: drawCoin,
+    pile(x: number, y: number, n: number, r = w * 0.022) {
+      for (let i = 0; i < n; i++) drawCoin(x + ((i * 7) % 3) * r * 0.08, y - i * r * 0.42, r, 0);
+    },
+    onBet(fn: (() => void) | null) {
+      betHook = fn;
+      refresh();
+    },
+    showBet(n: number | null) {
+      forced = n;
+      refresh();
+    },
     bet,
+    cap(n: number) {
+      cap = Math.max(1, Math.min(MAX_BET, n));
+      refresh();
+    },
     busy(on: boolean, lock = on) {
       locked = lock;
       idle = !on;
       if (idle) checkBroke();
       refresh();
     },
-    stake(n = bet()) {
-      if (!wallet.take(n)) return false;
-      sfx.play("chipBet");
+    lockBet(on: boolean) {
+      locked = on;
+      refresh();
+    },
+    stake(n = bet(), to: Spot = "pot") {
+      if (!purse.take(n)) return false;
+      fly(n, "purse", to);
       refresh();
       return true;
     },
     refund(n: number) {
-      wallet.give(n);
+      purse.give(n);
+      fly(n, "pot", "purse");
       refresh();
     },
-    pay(gross: number, staked: number) {
-      wallet.give(gross);
-      host.submit(wallet.chips());
-      sfx.play(gross >= staked * 10 && gross > 0 ? "bigWin" : gross > staked ? "chipWin" : gross === staked ? "click" : "lose");
+    pay(gross: number, staked: number, from: Spot = "pot") {
+      purse.give(gross);
+      host.submit(purse.coins());
+      if (gross > 0) fly(gross, from, "purse");
+      const big = gross >= staked * 4 && gross > 0;
+      sfx.melody(JINGLES[big ? "big" : gross > staked ? "win" : gross === staked ? "push" : "lose"], gross < staked ? "sine" : "triangle");
+      react(big ? "wow" : gross > staked ? "sad" : gross === staked ? "think" : "glad");
       refresh();
     },
     dispose() {
