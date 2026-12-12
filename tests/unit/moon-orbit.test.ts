@@ -48,11 +48,11 @@ describe("the gold moonlet", () => {
 });
 
 describe("saved footprints, flag and log", () => {
-  const empty = { prints: [], flag: null, found: [], seen: [], best: 0 };
+  const empty = { prints: [], flag: null, pod: null, found: [], seen: [], best: 0 };
 
   it("round-trips through storage text, rounded to centimetres", () => {
-    const text = encode({ prints: [{ pos: [1.234, 36.001, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] }, found: ["flag", "kick"], seen: ["hatch"], best: 12.345 });
-    expect(decode(text)).toEqual({ prints: [{ pos: [1.23, 36, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] }, found: ["flag", "kick"], seen: ["hatch"], best: 12.35 });
+    const text = encode({ prints: [{ pos: [1.234, 36.001, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] }, pod: { pos: [8.306, 30.409, 14.387], fwd: [0, 0, 1] }, found: ["flag", "kick"], seen: ["hatch"], best: 12.345 });
+    expect(decode(text)).toEqual({ prints: [{ pos: [1.23, 36, -2], fwd: [0, 0, -1] }], flag: { pos: [0, 36, 0], fwd: [1, 0, 0] }, pod: { pos: [8.31, 30.41, 14.39], fwd: [0, 0, 1] }, found: ["flag", "kick"], seen: ["hatch"], best: 12.35 });
   });
 
   it("ignores missing or damaged data", () => {

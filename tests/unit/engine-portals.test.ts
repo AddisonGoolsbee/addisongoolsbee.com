@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EDGES, absolute, across, basis, frameOf, isFrame, placeOn, relative, type EdgeId, type Frame, type Pose, type V3 } from "../../src/engine/portals";
-import { HATCH, PAD, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
+import { HATCH, PAD, POD_SITE, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
 import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/worlds/vault/layout";
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
@@ -104,7 +104,7 @@ describe("edge table", () => {
 });
 
 describe("frames match the world code", () => {
-  it("moon hatch is the hatch group the moon builds", async () => {
+  it("moon hatch is the hatch group the moon builds, turned so its rungs face away from the hinge", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) as unknown as RenderingContext);
     const { buildHatch } = await import("../../src/worlds/moon/scene/props");
     const { group, hingeDir } = buildHatch();
@@ -112,10 +112,18 @@ describe("frames match the world code", () => {
     const f = frameOf("shaft", "moon");
     close(f.origin, group.position.toArray() as V3, 1e-5);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(group.quaternion);
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion);
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion);
     close(f.up, up.toArray() as V3, 1e-5);
     close(f.forward, forward.toArray() as V3, 1e-5);
-    close(basis(f).right, normalize(hingeDir), 1e-5);
+    close(basis(f).right, scale(normalize(hingeDir), -1), 1e-5);
+  });
+
+  it("moon pod site is POD_SITE on the ground, facing the landing spot", () => {
+    const up = normalize(POD_SITE);
+    const f = frameOf("pod", "moon");
+    close(f.origin, scale(up, surfaceRadius(up)), 1e-5);
+    close(f.up, up, 1e-5);
+    close(f.forward, normalize(tangent(headingTowards(POD_SITE, SPAWN), up)), 1e-5);
   });
 
   it("moon pad is the planted pad", () => {

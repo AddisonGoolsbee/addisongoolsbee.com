@@ -75,7 +75,7 @@ const edges = {
     both: true,
     frames: {
       backstage: { unframed: "2D page: the STAGE DOOR in features/backstage" },
-      moon: { pending: "the brick door frame on the catwalk behind the bio card (moon/scene/sky.ts card group), not built yet" },
+      moon: { unframed: "scripted: the brick door on the catwalk behind the bio card (moon/scene/loft.ts), placed by the card layout" },
     },
   },
   shaft: {
@@ -86,7 +86,7 @@ const edges = {
       moon: {
         origin: [18.679079015, 15.382108181, -25.709546647],
         up: [0.529065765, 0.435682446, -0.728196554],
-        forward: [-0.809016994, 0, -0.587785252],
+        forward: [0.809016994, 0, 0.587785252],
       },
       vault: { origin: [0, 27, 0], up: Y, forward: [0, 0, -1] },
     },
@@ -119,7 +119,11 @@ const edges = {
     both: false,
     frames: {
       station: { origin: [-7.3, 0, -33], up: Y, forward: [1, 0, 0] },
-      moon: { pending: "POD_SITE in moon/terrain.ts (heading 150 degrees, 0.5 rad from SPAWN), not built yet" },
+      moon: {
+        origin: [8.306295773, 30.40914485, 14.386926301],
+        up: [0.239712769, 0.877582562, 0.415194696],
+        forward: [-0.438791281, 0.479425539, -0.760008793],
+      },
     },
   },
   "station-dock": {

@@ -1,10 +1,12 @@
 import * as THREE from "three";
-import { CARD_DIR, CARD_DISTANCE, DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
+import { CARD_DIR, CARD_DISTANCE, DUST, FAR_SEAM, HATCH, HENGE, PAD, POD_SITE, RADIUS, ROPE_FEET, SLING, SPAWN, SPAWN_HEADING, DIP, ropeFoot, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
 import type { CardShape } from "./scene/card";
-import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
+import { buildPod, buildPodCrater, buildStation } from "./scene/pod";
+import { buildLoft, buildRope, buildRopeFoot } from "./scene/loft";
+import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, frame, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
 import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
 
@@ -37,7 +39,7 @@ function scatter(random: () => number, around: V3, minArc: number, maxArc: numbe
 }
 
 const clearOfSites = (dir: V3, margin: number) =>
-  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin && angleBetween(dir, SLING) * RADIUS > 3 + margin;
+  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin && angleBetween(dir, SLING) * RADIUS > 3 + margin && angleBetween(dir, POD_SITE) * RADIUS > 4 + margin && ROPE_FEET.every((f) => angleBetween(dir, f) * RADIUS > 3 + margin) && angleBetween(dir, FAR_SEAM) * RADIUS > 3 + margin;
 
 export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   const scene = new THREE.Scene();
@@ -50,6 +52,22 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
 
   const hatch = buildHatch();
   scene.add(hatch.group);
+  const pod = buildPod();
+  const podCrater = buildPodCrater();
+  plant(podCrater, POD_SITE);
+  scene.add(pod.group, podCrater);
+  const station = buildStation();
+  station.group.position.set(...scale(normalize(POD_SITE), RADIUS + 150));
+  station.group.quaternion.copy(frame(normalize(POD_SITE), headingTowards(POD_SITE, SPAWN)));
+  scene.add(station.group);
+
+  const loft = buildLoft(shape);
+  sky.card.add(loft.group);
+  const footDir = ropeFoot(shape);
+  const foot = buildRopeFoot();
+  plant(foot.group, footDir, headingTowards(footDir, SPAWN));
+  const rope = buildRope();
+  scene.add(foot.group, rope.rope);
 
   const padAt = new THREE.Vector3(...scale(normalize(PAD), surfaceRadius(normalize(PAD))));
   const pad = buildPad(new THREE.Vector3(...scale(CARD_DIR, CARD_DISTANCE)).sub(padAt).multiplyScalar(0.92));
@@ -169,22 +187,6 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(moundGroup);
   const moundBase = scale(moundUp, surfaceRadius(moundUp));
 
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.45, 16),
-    new THREE.MeshBasicMaterial({
-      map: radialTexture([
-        [0, "rgba(5,7,15,0.55)"],
-        [0.6, "rgba(5,7,15,0.3)"],
-        [1, "rgba(5,7,15,0)"],
-      ]),
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  const shadowGroup = new THREE.Group();
-  shadowGroup.add(shadow);
-  scene.add(shadowGroup);
 
   const dust = createDust(reducedMotion ? 160 : 420);
   scene.add(dust.points);
@@ -197,7 +199,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(camera);
   camera.add(flag.held.group);
 
-  return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };
+  return { scene, camera, sky, hatch, pod, podCrater, station, loft, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => void) {
