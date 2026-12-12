@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { catalog } from "../../src/worlds/arcade/catalog";
+import { catalog, TITLE_MAX } from "../../src/worlds/arcade/catalog";
 import type { ArcadeMeta } from "../../src/worlds/arcade/types";
 
 const IDS = ["minesweeper", "klondike", "chess", "snake", "reversi", "net", "same-game", "fifteen", "pinball", "micro-racer"];
@@ -18,11 +18,11 @@ const run = (file: string, dataset: Record<string, string> = {}) => {
 
 describe("copied frame games", () => {
   it("are all accepted by the catalog as frame games with real names", () => {
-    const games = catalog(metas, {}, () => () => Promise.reject(new Error("not loaded")));
+    const games = catalog(metas, {}, new Set(IDS), () => () => Promise.reject(new Error("not loaded")));
     expect(games.map((g) => g.meta.id).sort()).toEqual([...IDS].sort());
     for (const { meta } of games) {
       expect(meta.frame).toBe(`/arcade-games/${meta.id}/index.html`);
-      expect(meta.title.length).toBeLessThanOrEqual(14);
+      expect(meta.title.length).toBeLessThanOrEqual(TITLE_MAX);
       expect(meta.showcase!(localStorage)!.title).toMatch(new RegExp(`^${meta.title} by (Tejas Wavde|Simon Tatham|Frank Force)$`));
     }
   });
