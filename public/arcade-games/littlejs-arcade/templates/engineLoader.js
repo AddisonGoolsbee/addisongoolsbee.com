@@ -89,5 +89,6 @@
         canvasMaxAspect = 2.5;
         canvasMaxSize = vec2(2048); // use full canvas resolution for sharper rendering on high-DPI displays
         setCanvasPixelRatio(); // use device pixel ratio by default for sharper rendering
+        soundVolume = .25;
     <\/script>`);
 }

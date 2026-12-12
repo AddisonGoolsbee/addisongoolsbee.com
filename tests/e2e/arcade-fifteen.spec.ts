@@ -19,3 +19,20 @@ test("fifteen draws its tiles and an arrow key slides one", async ({ page }) => 
 test("fifteen steps away on Escape and leaves nothing behind", async ({ page }) => {
   await stepAway(page, "fifteen", (frame) => frame.locator("#statusbar", { hasText: "Moves" }));
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("fifteen slides a tile on a tap", async ({ page }) => {
+    const frame = await solo(page, "fifteen");
+    const canvas = frame.locator("#puzzlecanvas");
+    const status = frame.locator("#statusbar");
+    await expect(status).toHaveText("Moves: 0");
+    const box = (await canvas.boundingBox())!;
+    for (const [x, y] of [[0.3, 0.3], [0.7, 0.7], [0.3, 0.7], [0.7, 0.3]]) {
+      if ((await status.textContent()) !== "Moves: 0") break;
+      await canvas.tap({ position: { x: box.width * x, y: box.height * y } });
+    }
+    await expect(status).toHaveText(/Moves: [1-9]/);
+  });
+});

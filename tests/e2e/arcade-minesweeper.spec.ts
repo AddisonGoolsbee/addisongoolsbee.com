@@ -16,3 +16,15 @@ test("minesweeper loads on its stage and a click opens the field", async ({ page
 test("minesweeper steps away on Escape and leaves nothing behind", async ({ page }) => {
   await stepAway(page, "minesweeper", (frame) => frame.locator("#board .c").first());
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("minesweeper opens the field on a tap", async ({ page }) => {
+    const frame = await solo(page, "minesweeper");
+    const cells = frame.locator("#board .c");
+    await expect(cells).toHaveCount(81);
+    await cells.nth(40).tap();
+    await expect(frame.locator("#board .c.open").first()).toBeVisible();
+  });
+});
