@@ -57,7 +57,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   plant(podCrater, POD_SITE);
   scene.add(pod.group, podCrater);
   const station = buildStation();
-  station.group.position.set(...scale(normalize(POD_SITE), RADIUS + 150));
+  station.group.position.set(...scale(normalize(POD_SITE), surfaceRadius(normalize(POD_SITE)) + 150));
   station.group.quaternion.copy(frame(normalize(POD_SITE), headingTowards(POD_SITE, SPAWN)));
   scene.add(station.group);
 

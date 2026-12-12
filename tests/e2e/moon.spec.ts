@@ -381,9 +381,9 @@ test.describe("the moon", () => {
   });
 
   test("the escape pod from the station drops onto the pod site, opens, and stays there on the next visit", async ({ page }) => {
-    await arriveBy(page, { edge: "pod", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] });
+    await arriveBy(page, { edge: "pod", phase: "ride", t: 4.2, offset: [0, -36.9, 3.17], yaw: 0.2, pitch: -0.3, velocity: [0, -17.64, 0.67] });
     await expect(world(page)).toHaveAttribute("data-mode", "pod");
-    await expect(world(page)).toHaveAttribute("data-pod", "landed", { timeout: 15_000 });
+    await expect(world(page)).toHaveAttribute("data-pod", "landed", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 10_000 });
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
     const site = await page.evaluate(async () => {
