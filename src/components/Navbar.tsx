@@ -18,6 +18,7 @@ const Navbar: Component<Props> = (props) => {
     <div class="relative flex flex-row items-center z-[2000] justify-between animate-navBar m-[0.95rem] sm:mx-6 sm:text-xl text-lg">
       <a
         href="/"
+        rel="external"
         aria-label="home"
         class="relative h-[60%] w-10 sm:w-12 shrink-0 z-[2000] transition-transform duration-300 ease-spring hover:-rotate-6 hover:scale-110 motion-reduce:transition-none"
       >

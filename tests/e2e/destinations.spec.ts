@@ -179,13 +179,13 @@ test.describe("desktop", () => {
   });
 });
 
-test("the nav keeps its logo whole at every phone width and shows projects once it fits", async ({ page }) => {
+test("the nav keeps its logo whole and projects in reach at every phone width", async ({ page }) => {
   for (const width of [320, 360, 390, 414]) {
     await page.setViewportSize({ width, height: 800 });
     await openHome(page);
     expect(Math.round((await page.getByAltText("logo").boundingBox())!.width)).toBe(40);
     for (const b of await page.locator(".navbarButton:visible").all()) expect((await b.boundingBox())!.x + (await b.boundingBox())!.width).toBeLessThanOrEqual(width);
-    await expect(page.getByRole("link", { name: "projects", exact: true })).toBeVisible({ visible: width >= 400 });
+    await expect(page.getByRole("link", { name: "projects", exact: true })).toBeVisible();
   }
 });
 

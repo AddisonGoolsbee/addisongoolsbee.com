@@ -216,12 +216,27 @@ const Blurb: Component<Props> = (props) => {
 
         <div
           ref={pinHighFive}
-          class="sm:sticky bottom-3 z-10 flex justify-center mt-6 sm:mt-9"
+          class="sticky bottom-3 z-10 flex justify-center mt-6 sm:mt-9"
           classList={{
             "bg-moonlit shadow-[0_12px_0_#f3f2ee] before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-moonlit before:pointer-events-none":
               pinned(),
           }}
         >
+          <Show when={pinned() && more()}>
+            <svg
+              data-testid="blurb-more"
+              viewBox="0 0 24 12"
+              class="absolute -top-4 left-1/2 -translate-x-1/2 w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 3l8 6 8-6" />
+            </svg>
+          </Show>
           <HighFiveButton key="highfive" />
         </div>
       </div>
