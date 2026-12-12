@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, type World } from "../../../engine/physics3d";
 import { palette } from "../../../palette";
-import { AXIS, BACK, BRIDGE, CAGE, GIRDER, HALL, SIGN_BOX, SIGN_TOP, WELL } from "./layout";
+import { AXIS, BACK, BRIDGE, CAGE, EAVES, GIRDER, HALL, SIGN_BOX, SIGN_TOP, WELL } from "./layout";
 import { canvasTexture } from "./textures";
 
 type Paint = "floor" | "wall" | "slab" | "trim" | "gold" | "berry" | "glass" | "dark" | "stair";
@@ -129,14 +129,15 @@ export function buildWing(physics: World) {
   block("slab", [cat.x0, cat.x1], [loftBottom, loftTop], [WELL.z0, WELL.z1]);
   for (const x of [cat.x0, cat.x1]) block("dark", [x - rw, x + rw], [loftTop, railTop], [WELL.z0, WELL.z1]);
 
-  for (const z of lofts) block("slab", [x0, x1], [HALL.roof.y, top], [z[0] === z0 + w ? z0 : z[0], z[0] === z0 + w ? z[1] : z1]);
-  block("slab", [part, x1], [HALL.roof.y, top], [WELL.z0, WELL.z1]);
-  for (const x of HALL.beams) block("dark", [x - HALL.beamW / 2, x + HALL.beamW / 2], [top - HALL.beamH, top], [WELL.z0, WELL.z1]);
+  block("slab", [x0, x1], [HALL.roof.y, top], [z0, EAVES.z0]);
+  block("slab", [x0, x1], [HALL.roof.y, top], [EAVES.z1, z1]);
+  block("slab", [part, x1], [HALL.roof.y, top], [EAVES.z0, EAVES.z1]);
+  for (const x of HALL.beams) block("dark", [x - HALL.beamW / 2, x + HALL.beamW / 2], [top - HALL.beamH, top], [EAVES.z0, EAVES.z1]);
   block("trim", [x0, x1], [top, top + 0.03], [z0, z0 + 0.04], false);
   block("trim", [x0, x1], [top, top + 0.03], [z1 - 0.04, z1], false);
 
   block("berry", [SIGN_BOX.x0, SIGN_BOX.x1], [SIGN_BOX.y0, SIGN_BOX.y1], [SIGN_BOX.z0, SIGN_BOX.z1]);
-  for (const x of [SIGN_BOX.x0 + 0.1, SIGN_BOX.x1 - 0.1]) block("dark", [x - 0.01, x + 0.01], [SIGN_BOX.y1, top - HALL.beamH], [SIGN_BOX.z0 + 0.29, SIGN_BOX.z0 + 0.31], false);
+  for (const x of [SIGN_BOX.x0 + 0.1, SIGN_BOX.x1 - 0.1]) beam("dark", new THREE.Vector3(x, SIGN_BOX.y1, SIGN_BOX.z0 + 0.1), new THREE.Vector3(x, HALL.roof.y, EAVES.z0 - 0.1), 0.02, 0.02, false);
 
   const walk = BACK.walk;
   const stair = BACK.stair;
@@ -155,8 +156,8 @@ export function buildWing(physics: World) {
   block("wall", [CAGE.x0, CAGE.x0 + CAGE.wall], [CAGE.floor, CAGE.roof], [CAGE.z0, CAGE.z1]);
   block("wall", [CAGE.x1 - CAGE.wall, CAGE.x1], [CAGE.floor, CAGE.roof], [CAGE.z0, CAGE.z1]);
   const h = CAGE.hole;
-  const hx: Range = [h.x - h.size / 2, h.x + h.size / 2];
-  const hz: Range = [h.z - h.size / 2, h.z + h.size / 2];
+  const hx: Range = [h.x - h.sx / 2, h.x + h.sx / 2];
+  const hz: Range = [h.z - h.sz / 2, h.z + h.sz / 2];
   const roof: Range = [CAGE.roof, CAGE.roof + CAGE.slab];
   block("slab", [CAGE.x0, CAGE.x1], roof, [CAGE.z0, hz[0]]);
   block("slab", [CAGE.x0, CAGE.x1], roof, [hz[1], CAGE.z1]);
