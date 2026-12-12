@@ -3,10 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const [svgPath, out, clip] = process.argv.slice(2);
-const browser = await chromium.connect("ws://127.0.0.1:4499/", {
-  exposeNetwork: "<loopback>",
-  headers: { "x-playwright-launch-options": JSON.stringify({ args: ["--no-sandbox"] }) },
-});
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROME_PATH, args: ["--no-sandbox"] });
 const svg = readFileSync(svgPath, "utf8");
 const [, w, h] = svg.match(/width="(\d+)" height="(\d+)"/).map(Number);
 const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });

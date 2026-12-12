@@ -7,11 +7,12 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
 const round = args.round ?? "round";
-const base = args.base ?? "http://127.0.0.1:4486";
+const base = args.base ?? "http://127.0.0.1:4752";
 const runs = Number(args.runs ?? 2);
 const width = Number(args.concurrency ?? 4);
 const minutes = Number(args.minutes ?? 15);
 const models = (args.models ?? "fable,astra").split(",");
+const resultsDir = args.out ?? join(here, "results");
 const HOME = process.env.HOME;
 const SECTIONS = ["knee", "shelves", "flue", "brow", "glass", "drums", "needles", "moons", "spire"];
 const FROM = [-1, 10, 38, 62, 86, 104, 123, 150, 176];
@@ -38,7 +39,7 @@ Run commands from ${dir}:
 
 How the stick works: if the button is not held when the stick touches down, you bounce a small hop along the stick. If it is held when the stick touches down, the stick plants and stays planted while you hold; let go to jump along the stick, harder the longer it was held (it stops growing after about 0.8 s). While planted you can still change the lean. Some surfaces are slippery, some are bouncy. Only the stick's tip grips; hitting things with your body just knocks you around.
 
-The state: foot is your stick tip in metres (x right, y up), height is its height, tilt is the current lean in degrees, state is planted or air, charge is how charged a planted jump is (0 to 1). surfaces lists nearby edges relative to your stick tip: from and to are [right, up] metres, facing says which way the edge faces (up means you can stand on it), kind is the material. goal.above is how far the goal height is above you. events lists what just happened, including falls.
+The state: foot is your stick tip in metres (x right, y up), height is its height, tilt is the current lean in degrees, state is planted or air, charge is how charged a planted jump is (0 to 1). surfaces lists nearby edges relative to your stick tip: from and to are [right, up] metres, facing says which way the edge faces (up means you can stand on it), kind is the material. goal.above is how far the goal height is above you. wallGripSeconds appears while you are planted on a wall: how long until the grip gives out. events lists what just happened, including falls.
 
 You have ${process.env.PLAYTEST_ACTS ?? 80} act calls. Stop as soon as the output says "done": true, or when you run out. End with one line: SUCCESS or GAVE UP, then where you got stuck or what was hardest, and anything that felt unfair or unpredictable.`;
 
@@ -130,8 +131,8 @@ function write() {
     const s = r.summary;
     lines.push(`| ${r.c.id} | ${r.model} | ${r.n} | ${s.success ? "yes" : "no"} | ${s.acts} | ${s.falls} | ${s.drops.join(" ") || "-"} | ${s.best.toFixed(1)} | ${s.shots} | ${s.wall} | ${r.usage} | ${r.note.replace(/\|/g, "/").replace(/\n/g, " ")} |`);
   }
-  mkdirSync(join(here, "results"), { recursive: true });
-  writeFileSync(join(here, "results", `${round}.md`), lines.join("\n") + "\n");
+  mkdirSync(resultsDir, { recursive: true });
+  writeFileSync(join(resultsDir, `${round}.md`), lines.join("\n") + "\n");
 }
 
 const lane = async () => {

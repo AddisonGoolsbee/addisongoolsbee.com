@@ -12,10 +12,7 @@ const sock = join(dir, "sock");
 const log = join(dir, "log.jsonl");
 const state = { acts: 0, shots: 0, falls: 0, drops: [], success: false, best: sy, t: 0, at: null, started: Date.now(), last: null };
 
-const browser = await chromium.connect("ws://127.0.0.1:4499/", {
-  exposeNetwork: "<loopback>",
-  headers: { "x-playwright-launch-options": JSON.stringify({ args: ["--no-sandbox"] }) },
-});
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROME_PATH, args: ["--no-sandbox"] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
