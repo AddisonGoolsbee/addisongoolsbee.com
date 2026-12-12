@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Index, on, type Component } from "solid-js";
+import { createEffect, createSignal, For, Index, on, onMount, type Component } from "solid-js";
 import type { Rect } from "./layers";
 import { at } from "./room";
 import { RUNGS, rungSpan, type FloorCable, type FloorMark } from "./set";
@@ -102,9 +102,25 @@ export const PropTable: Component<{ rect: Rect; u: number }> = (props) => (
   </div>
 );
 
-export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: boolean; reduced: boolean; sound: Sound; onThrough: () => void }> = (props) => {
+export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: boolean; reduced: boolean; sound: Sound; shut: boolean; onThrough: () => void }> = (props) => {
   let door!: HTMLButtonElement;
   const [open, setOpen] = createSignal(false);
+  const [closing, setClosing] = createSignal(props.shut && !props.reduced);
+  onMount(() => {
+    if (!closing()) return;
+    setTimeout(() => props.sound.thud(), 900);
+    door
+      .animate(
+        [
+          { transform: "rotateY(-96deg)", offset: 0 },
+          { transform: "rotateY(-96deg)", offset: 0.25, easing: "cubic-bezier(.5,0,.75,0)" },
+          { transform: "rotateY(3deg)", offset: 0.82, easing: "ease-out" },
+          { transform: "rotateY(0deg)", offset: 1 },
+        ],
+        { duration: 1100 },
+      )
+      .finished.then(() => setClosing(false));
+  });
   const enter = async () => {
     if (open()) return;
     setOpen(true);
@@ -130,7 +146,7 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
     props.onThrough();
   };
   return (
-    <div class="bs-doorwall" classList={{ "bs-open": open(), "bs-door-narrow": props.narrow }} style={{ ...at(props.rect, props.z, false), "--u": `${props.u}px`, "--dw": `${props.rect.w}px` }}>
+    <div class="bs-doorwall" classList={{ "bs-open": open() || closing(), "bs-door-narrow": props.narrow }} data-door={closing() ? "closing" : open() ? "open" : "shut"} style={{ ...at(props.rect, props.z, false), "--u": `${props.u}px`, "--dw": `${props.rect.w}px` }}>
       <svg class="bs-bricks" aria-hidden="true">
         <defs>
           <pattern id="bs-brick" width="44" height="28" patternUnits="userSpaceOnUse">

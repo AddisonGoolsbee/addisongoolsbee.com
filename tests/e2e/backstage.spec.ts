@@ -304,12 +304,29 @@ for (const [width, height] of [
   });
 }
 
-test("the stage door opens onto the vault and leaving cleans up everything", async ({ page }) => {
+const STILL = { offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] };
+
+async function recordPushes(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pushed: unknown[] };
+    w.__pushed = [];
+    const push = history.pushState.bind(history);
+    history.pushState = (state, unused, url) => {
+      w.__pushed.push(structuredClone(state));
+      push(state, unused, url);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __pushed: { handoff?: unknown }[] }).__pushed.map((s) => s?.handoff ?? null));
+}
+
+test("the stage door opens onto space and hands off to the moon, and leaving cleans up everything", async ({ page }) => {
+  const pushed = await recordPushes(page);
   await openHome(page);
   await turnAround(page);
   await page.getByTestId("backstage-stage-door").click();
-  await page.waitForURL("**/vault", SETTLE);
-  expect(new URL(page.url()).pathname).toBe("/vault");
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "open");
+  await page.waitForURL("**/moon", SETTLE);
+  expect(await pushed()).toContainEqual({ edge: "stage-door", ...STILL });
   expect(await page.evaluate(() => document.querySelectorAll(".bs-own, .bs-rig, .bs-hall").length)).toBe(0);
   expect(await page.evaluate(() => document.querySelector("[class*=bs-turning]"))).toBeNull();
 
@@ -317,6 +334,22 @@ test("the stage door opens onto the vault and leaving cleans up everything", asy
   await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
   await expect(corner(page)).toHaveAttribute("data-state", "front");
   expect(await leftovers(page)).toEqual({ own: ["backstage-corner"], rootClasses: [], rootStyle: null, wings: null });
+});
+
+test("coming back through the stage door lands backstage with the door swinging shut", async ({ page }) => {
+  await page.goto("/pocket-test");
+  await page.evaluate((still) => {
+    const state = { handoff: { edge: "stage-door", ...still } };
+    history.pushState(state, "", "/");
+    dispatchEvent(new PopStateEvent("popstate", { state }));
+  }, STILL);
+  await expect(corner(page)).toHaveAttribute("data-state", "back", SETTLE);
+  await expect(rig(page)).toHaveAttribute("data-state", "back");
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "closing");
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut", SETTLE);
+  expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
+  await turnBack(page);
+  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
 });
 
 test("stops polling the tally once the page faces front again", async ({ page }) => {
