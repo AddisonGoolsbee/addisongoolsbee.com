@@ -1,8 +1,10 @@
-import { TAU } from "./layout";
+import { lonOf, TAU } from "./layout";
 
 export const MIN_DIST = -0.45;
+export const ENTRY_DIST = -0.97;
 export const MAX_DIST = 0.66;
 export const MAX_PITCH = 1.1;
+export const OVERVIEW = { yaw: lonOf(0.6), pitch: 0.05, dist: MIN_DIST * 0.9 };
 
 export interface Rig {
   yaw: number;
@@ -77,7 +79,7 @@ export function stepRig(rig: Rig, dt: number) {
       }
     }
     [rig.dist, rig.vDist] = spring(rig.dist, rig.vDist, rig.distGoal, h, rig.goal ? ratio : 1);
-    rig.dist = clamp(rig.dist, MIN_DIST - 0.05, MAX_DIST + 0.03);
+    rig.dist = clamp(rig.dist, ENTRY_DIST, MAX_DIST + 0.03);
   }
   rig.yaw = ((rig.yaw % TAU) + TAU) % TAU;
   if (rig.goal) {
