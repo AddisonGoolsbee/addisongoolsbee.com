@@ -1,5 +1,5 @@
 import { cross, kindOf, rng, wild, type Genome } from "./genome";
-import { BEDS, cellAt, cellCenter, ELDER, shadeAt, SOIL_CELLS, soilTop } from "./layout";
+import { BEDS, CATWALK, cellAt, cellCenter, ELDER, ROOM, shadeAt, SOIL_CELLS, soilTop } from "./layout";
 import { SPECIES, type Clock, type SpeciesId } from "./species";
 
 export const HOUR = 3_600_000;
@@ -157,7 +157,10 @@ export function plant(s: GardenState, g: Genome, x: number, z: number, growth = 
 export function drop(s: GardenState, kind: LooseKind, g: Genome, x: number, y: number, z: number): Loose {
   const l: Loose = { id: s.seq++, kind, g, x, y, z, t: 0, age: 0 };
   s.loose.push(l);
-  while (s.loose.length > LOOSE_CAP) s.loose.shift();
+  while (s.loose.length > LOOSE_CAP) {
+    const i = s.loose.findIndex((l) => l.y < ROOM.wall);
+    s.loose.splice(Math.max(0, i), 1);
+  }
   return l;
 }
 
@@ -181,6 +184,7 @@ export function sow(now: number, seed: number): GardenState {
   drop(s, "seed", g("bell"), -3.4, BEDS[0].top, -12.6);
   drop(s, "seed", g("plate"), 4.4, BEDS[3].top, -21.0);
   drop(s, "seed", g("cane"), 5.8, BEDS[3].top, -23.4);
+  drop(s, "seed", g("moss"), 0.1, CATWALK.deck, CATWALK.z1 - 0.5);
   SOIL_CELLS.forEach((c, i) => {
     const [x, z] = cellCenter(c);
     s.water[i] = x < 0 && z > -16 ? 0.06 : 0.48 + 0.1 * r();
@@ -361,7 +365,7 @@ function tick(s: GardenState, h: number, at: number, env: Env, events: SimEvent[
       events.push({ kind: "sprout", id: p.id });
       return false;
     }
-    if (l.age > 96) {
+    if (l.age > 96 && l.y < ROOM.wall) {
       if (i >= 0) s.food[i] = clamp(s.food[i] + 0.05);
       return false;
     }

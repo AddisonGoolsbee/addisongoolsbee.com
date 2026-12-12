@@ -17,7 +17,7 @@ export const SOIL = 0.42;
 
 export const CORRIDOR = { half: 0.7, height: 2.4, length: 8.2, jog: 2.6, bend: [-2.6, -4.6] as [number, number] };
 export const ENTRY_X = CORRIDOR.jog;
-export const ROOM = { x0: -8, x1: 8, z0: -28.2, z1: -8.2, wall: 2.6, ridge: 7.2 };
+export const ROOM = { x0: -8, x1: 8, z0: -28.2, z1: -8.2, wall: 2.6, ridge: 8.4 };
 
 export const BEDS: Bed[] = [
   { id: "a", x0: -7.2, x1: -2.6, z0: -15.4, z1: -10.2, top: SOIL },
@@ -32,9 +32,13 @@ export const POND = { x: 0, z: -25.2, r: 1.9, level: 0.22, depth: 0.7 };
 export const PERGOLA = { x0: -7.4, x1: -2.4, z0: -25.8, z1: -18.2, top: 2.55 };
 export const SHADE: (Rect & { light: number })[] = [{ ...PERGOLA, light: 0.32 }];
 
-export const STAND = { x: -7.55, z0: -17.6, steps: 6, rise: 0.36, depth: 0.42, width: 1.1 };
+export const STAND = { x: -7.55, z0: -15.5, steps: 7, rise: 0.36, depth: 0.38, width: 1.1 };
 export const RAIL = { y: 6.1, z0: -9.6, z1: -26.8 };
-export const HATCH = { x: 0, z: -27.4, w: 1.1 };
+export const HATCH = { half: 0.6, z0: -28.2, z1: -26.0 };
+export const LEDGE = { half: 0.6, z0: -28.2, z1: -26.2, top: 6.15, crates: [[-27.6, -27.0, 7.0], [-28.2, -27.6, 7.85]] as [number, number, number][] };
+export const CATWALK = { half: 0.8, deck: 8.62, z0: HATCH.z1, z1: -8.3, rail: 1.8 };
+export const HANGING: V3[] = [[-5.0, 3.35, -24.6], [-3.2, 4.15, -26.2], [-1.3, 4.95, -25.4]];
+export const NEST: V3 = [-2.9, PERGOLA.top + 0.07, -22.0];
 
 export const DOOR = { width: 1.2, height: 2.2 };
 

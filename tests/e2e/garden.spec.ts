@@ -96,6 +96,18 @@ test.describe("garden", () => {
   });
 });
 
+test("standing on the pergola roof and on the glass each leave a mark in the pocket", async ({ page }) => {
+  await open(page);
+  const found = () => page.evaluate(() => (window as unknown as { __pocket: { discovered(): string[] } }).__pocket.discovered());
+  await stand(page, [-3.7, 2.7, -21.7], [-2.9, 2.6, -22.0]);
+  await expect.poll(found).toContain("garden-nest");
+  expect(await found()).not.toContain("garden-roof");
+  await stand(page, [0, 8.7, -24.0], [0, 8.6, -12]);
+  await expect.poll(found).toContain("garden-roof");
+  const moss = (await garden<{ loose: { g: { sp: string }; y: number }[] }>(page, "state")).loose.find((l) => l.g.sp === "moss");
+  expect(moss?.y).toBeGreaterThan(8);
+});
+
 test.describe("garden on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

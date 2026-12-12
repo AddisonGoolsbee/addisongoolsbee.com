@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cross, nameOf, rng, wild } from "../../src/worlds/garden/genome";
-import { cellAt, SOIL_CELLS } from "../../src/worlds/garden/layout";
+import { CATWALK, cellAt, ROOM, SOIL_CELLS } from "../../src/worlds/garden/layout";
 import { decode, encode } from "../../src/worlds/garden/save";
 import { addWater, advance, alive, DAY, drop, emptyState, HOUR, isOpen, plant, sow, stageOf, waterAt, type GardenState } from "../../src/worlds/garden/sim";
 import { SPECIES } from "../../src/worlds/garden/species";
@@ -144,5 +144,16 @@ describe("garden sim", () => {
     expect(decode(JSON.stringify({ ...JSON.parse(encode(s)), water: [1] }))).toBeNull();
     expect(SOIL_CELLS.every((c) => c >= 0)).toBe(true);
     expect(cellAt(0, -9)).toBe(-1);
+  });
+
+  it("leaves a moss seed only on the roof catwalk, and never lets falling seeds push it out", () => {
+    const s = sow(T0, 5);
+    const moss = s.loose.find((l) => l.g.sp === "moss")!;
+    expect(moss.y).toBe(CATWALK.deck);
+    expect(s.plants.some((p) => p.g.sp === "moss")).toBe(false);
+    for (let i = 0; i < 40; i++) drop(s, "seed", wild("bell", () => 0.5), -5, 0.42, -12);
+    expect(s.loose.filter((l) => l.y > ROOM.wall).map((l) => l.id)).toEqual([moss.id]);
+    advance(s, T0 + 12 * DAY, away);
+    expect(s.loose.some((l) => l.id === moss.id)).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import { pocket } from "../../pocket";
 import { nameOf } from "./genome";
 import { buildDoor, buildHouse, buildLamp, type Solid } from "./house";
 import { materials, Shape } from "./kit";
-import { BEDS, CORRIDOR, DOOR, inPond, POND, RAIL, ROOM, soilTop, SOIL_CELLS, cellCenter, CELL } from "./layout";
+import { BEDS, CATWALK, CORRIDOR, DOOR, inPond, NEST, POND, RAIL, ROOM, soilTop, SOIL_CELLS, cellCenter, CELL } from "./layout";
 import { createLumes } from "./lumes";
 import { ITEM, PLACE, UNLOCK } from "./pocket";
 import { buildCutting, buildPlant, buildSeed, lookKey, progress, type Look } from "./plants";
@@ -48,7 +48,7 @@ export function gardenRegion(frame: Frame) {
   const root = placeOn(new THREE.Object3D(), frame);
   root.updateMatrixWorld(true);
   const b = new THREE.Box3();
-  for (const x of [ROOM.x0 - 0.5, ROOM.x1 + 0.5]) for (const y of [-1, ROOM.ridge + 2.5]) for (const z of [ROOM.z0 - 0.5, 0]) b.expandByPoint(V(x, y, z).applyMatrix4(root.matrixWorld));
+  for (const x of [ROOM.x0 - 0.5, ROOM.x1 + 0.5]) for (const y of [-1, ROOM.ridge + 4.5]) for (const z of [ROOM.z0 - 0.5, 0]) b.expandByPoint(V(x, y, z).applyMatrix4(root.matrixWorld));
   return b;
 }
 
@@ -426,11 +426,8 @@ export function mountGarden(h: GardenHost) {
     return corridor || inRoom();
   };
   const inRoom = () => eyeLocal.x > ROOM.x0 - 0.3 && eyeLocal.x < ROOM.x1 + 0.3 && eyeLocal.z > ROOM.z0 - 0.3 && eyeLocal.z < ROOM.z1 - 0.2 && eyeLocal.y < ROOM.ridge + 3;
-  const onRoof = () => eyeLocal.y > ROOM.wall + 0.5 && Math.abs(eyeLocal.x) < ROOM.x1 + 1 && eyeLocal.z < ROOM.z1 + 1 && eyeLocal.z > ROOM.z0 - 1 && eyeLocal.y > roofY(eyeLocal.x) + 0.6;
-  const roofY = (x: number) => {
-    const t = Math.acos(Math.max(-1, Math.min(1, x / ROOM.x1)));
-    return ROOM.wall + (ROOM.ridge - ROOM.wall) * Math.sin(t);
-  };
+  const onRoof = () => eyeLocal.y > CATWALK.deck + 1 && Math.abs(eyeLocal.x) < ROOM.x1 + 1 && eyeLocal.z < ROOM.z1 + 1 && eyeLocal.z > ROOM.z0 - 1;
+  const onNest = () => eyeLocal.y > NEST[1] + 1.2 && eyeLocal.y < NEST[1] + 2.4 && Math.hypot(eyeLocal.x - NEST[0], eyeLocal.z - NEST[2]) < 1.3;
 
   let present = false;
   let shown = true;
@@ -492,26 +489,18 @@ export function mountGarden(h: GardenHost) {
     }
   };
 
+  let soilPoint: THREE.Vector3 | null = null;
   const plantSeed = () => {
     const g = state.pouch;
-    if (!g) return;
-    const dir = V(0, 0, -1).applyQuaternion(h.camera.getWorldQuaternion(new THREE.Quaternion()));
-    const o = toLocal(h.eye.clone());
-    const d = toLocal(h.eye.clone().add(dir)).sub(o);
-    for (const top of [BEDS[0].top, 0.5]) {
-      if (d.y >= -1e-3) break;
-      const t = (top - o.y) / d.y;
-      const x = o.x + d.x * t;
-      const z = o.z + d.z * t;
-      if (t > 0 && soilTop(x, z) === top) {
-        state.pouch = null;
-        const l: Loose = { id: state.seq++, kind: "seed", g, x, y: top, z, t: 0, age: 0 };
-        state.loose.push(l);
-        spawnLoose(l, false);
-        synth.tone(420, { dur: 0.1, gain: 0.04, to: 300 });
-        return;
-      }
-    }
+    if (!g || !soilPoint) return;
+    const { x, z } = toLocal(soilPoint);
+    const top = soilTop(x, z);
+    if (top === null) return;
+    state.pouch = null;
+    const l: Loose = { id: state.seq++, kind: "seed", g, x, y: top, z, t: 0, age: 0 };
+    state.loose.push(l);
+    spawnLoose(l, false);
+    synth.tone(420, { dur: 0.1, gain: 0.04, to: 300 });
   };
   offs.push(pocket.onUse(ITEM.seed, () => window.setTimeout(plantSeed, 0)));
   const soilTarget = h.interact.register({ id: "garden-soil", object: soilMesh });
@@ -532,6 +521,7 @@ export function mountGarden(h: GardenHost) {
       }
       const roof = onRoof();
       if (roof && !wasRoof) pocket.unlock(UNLOCK.roof);
+      if (onNest()) pocket.unlock(UNLOCK.nest);
       wasRoof = roof;
       const out = roof || inRoom();
       if (out !== wasOutside) {
@@ -572,7 +562,9 @@ export function mountGarden(h: GardenHost) {
         saveT = 0;
         saveAll();
       }
-      pocket.at(PLACE.soil, h.interact.hovered?.id === "garden-soil");
+      const onSoil = h.interact.hovered?.id === "garden-soil" && !!h.interact.point;
+      if (onSoil) soilPoint = (soilPoint ?? V()).copy(h.interact.point!);
+      pocket.at(PLACE.soil, onSoil);
 
       if (!shown) return;
       const hour = hourNow();
@@ -626,6 +618,7 @@ export function mountGarden(h: GardenHost) {
         stepT = STEP_S;
       },
       hostOf: (p: [number, number, number]) => toHost(V(...p)).toArray(),
+      eye: () => toLocal(h.eye).toArray(),
       localOf: (p: [number, number, number]) => toLocal(V(...p)).toArray(),
       water: (x: number, z: number) => state.water[SOIL_CELLS.findIndex((c) => { const [cx, cz] = cellCenter(c); return Math.abs(cx - x) < CELL / 2 && Math.abs(cz - z) < CELL / 2; })] ?? -1,
       jugs: () => jugs.map((j) => ({ body: j.body.id, fill: j.fill, at: toLocal(j.body.position).toArray() })),

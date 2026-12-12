@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { box, convex, type Shape as BodyShape } from "../../engine/physics3d";
 import { hsl, Shape, type Materials } from "./kit";
-import { BEDS, CORRIDOR, DOOR, ELDER, HATCH, PERGOLA, POND, RAIL, ROOM, STAND, type Bed } from "./layout";
+import { BEDS, CATWALK, CORRIDOR, DOOR, ELDER, HANGING, HATCH, LEDGE, NEST, PERGOLA, POND, RAIL, ROOM, STAND, type Bed } from "./layout";
 
 export interface Solid {
   shape: BodyShape;
@@ -30,6 +30,7 @@ export const vaultPoint = (t: number): [number, number] => {
   return [ROOM.x1 * Math.cos(a), ROOM.wall + (ROOM.ridge - ROOM.wall) * Math.sin(a)];
 };
 export const VAULT_SEGMENTS = 10;
+const vaultY = (x: number) => ROOM.wall + (ROOM.ridge - ROOM.wall) * Math.sin(Math.acos(Math.max(-1, Math.min(1, x / ROOM.x1))));
 
 export function buildHouse(m: Materials) {
   const s = new Shape();
@@ -111,21 +112,34 @@ export function buildHouse(m: Materials) {
   for (const x of [R.x0 + 0.01, R.x1 - 0.09]) for (let z = R.z0 + 1.2; z < R.z1; z += 2.5) s.box(V(x, 0.4, z - 0.5), V(x + 0.08, 2.2, z + 0.5), hsl(0.08, 0.15, 0.6));
 
   const segs = VAULT_SEGMENTS;
+  const H = HATCH;
+  const panel = (x0: number, y0: number, x1: number, y1: number, za: number, zb: number) => glass.quad(V(x0, y0, zb), V(x1, y1, zb), V(x1, y1, za), V(x0, y0, za), new THREE.Color(1, 1, 1), 0);
+  const roofSlab = (x0: number, y0: number, x1: number, y1: number, za: number, zb: number) => {
+    const mid = V((x0 + x1) / 2, (y0 + y1) / 2, (za + zb) / 2);
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const q = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.atan2(y1 - y0, x1 - x0));
+    const n = V(-(y1 - y0), x1 - x0, 0).normalize();
+    solid(V(len + 0.04, 0.12, zb - za), mid.addScaledVector(n, 0.06), { tag: "roof" }, q);
+  };
   for (let i = 0; i < segs; i++) {
     const [x0, y0] = vaultPoint(i / segs);
     const [x1, y1] = vaultPoint((i + 1) / segs);
-    glass.quad(V(x0, y0, R.z1), V(x1, y1, R.z1), V(x1, y1, R.z0), V(x0, y0, R.z0), new THREE.Color(1, 1, 1), 0);
     for (let z = R.z0; z <= R.z1 + 1e-6; z += 2.5) s.tube(V(x0, y0, z), V(x1, y1, z), 0.06, 0.06, 4, STEEL);
     s.tube(V(x0, y0, R.z0), V(x0, y0, R.z1), 0.04, 0.04, 4, STEEL);
-    const mid = V((x0 + x1) / 2, (y0 + y1) / 2, (R.z0 + R.z1) / 2);
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    const ang = Math.atan2(y1 - y0, x1 - x0);
-    const q = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), ang);
-    const n = V(-(y1 - y0), x1 - x0, 0).normalize();
-    solid(V(len + 0.04, 0.12, R.z1 - R.z0 + 0.5), mid.clone().addScaledVector(n, 0.06), { tag: "roof" }, q);
-    for (const z of [R.z0, R.z1]) {
-      glass.tri(V(0, R.wall, z), V(x0, y0, z), V(x1, y1, z), new THREE.Color(1, 1, 1), 0);
+    for (const z of [R.z0, R.z1]) glass.tri(V(0, R.wall, z), V(x0, y0, z), V(x1, y1, z), new THREE.Color(1, 1, 1), 0);
+    if (i !== segs / 2 - 1 && i !== segs / 2) {
+      panel(x0, y0, x1, y1, R.z0, R.z1);
+      roofSlab(x0, y0, x1, y1, R.z0 - 0.25, R.z1 + 0.25);
+      continue;
     }
+    const outer = Math.abs(x0) > Math.abs(x1) ? [x0, y0] : [x1, y1];
+    const sx = Math.sign(outer[0]);
+    const u = (Math.abs(outer[0]) - H.half) / Math.abs(outer[0]);
+    const cut = [outer[0] - sx * u * Math.abs(outer[0]), outer[1] + (ROOM.ridge - outer[1]) * u];
+    panel(x0, y0, x1, y1, H.z1, R.z1);
+    roofSlab(x0, y0, x1, y1, H.z1, R.z1 + 0.25);
+    panel(outer[0], outer[1], cut[0], cut[1], R.z0, H.z1);
+    roofSlab(outer[0], outer[1], cut[0], cut[1], R.z0 - 0.25, H.z1);
   }
   for (const z of [R.z0, R.z1]) {
     const pts: [number, number][] = [];
@@ -137,12 +151,38 @@ export function buildHouse(m: Materials) {
       s.tube(V(x, R.wall, z), V(x, y, z), 0.035, 0.035, 4, STEEL);
     }
   }
-  const hx0 = HATCH.x - HATCH.w / 2;
-  s.box(V(hx0 - 0.08, ROOM.ridge - 0.08, HATCH.z - 0.7), V(hx0 + HATCH.w + 0.08, ROOM.ridge + 0.05, HATCH.z + 0.6), STEEL_DARK);
+  s.box(V(-H.half - 0.08, ROOM.ridge - 0.25, H.z1 - 0.08), V(H.half + 0.08, ROOM.ridge + 0.1, H.z1), STEEL_DARK);
+  for (const x of [-H.half - 0.08, H.half]) s.box(V(x, ROOM.ridge - 0.25, H.z0), V(x + 0.08, ROOM.ridge + 0.1, H.z1), STEEL_DARK);
+
+  const W = CATWALK;
+  s.box(V(-W.half, W.deck - 0.1, W.z0), V(W.half, W.deck, W.z1), STEEL_DARK, hsl(0.6, 0.1, 0.4));
+  slab(V(-W.half, W.deck - 0.1, W.z0), V(W.half, W.deck, W.z1));
+  for (let z = W.z0 + 0.3; z < W.z1; z += 0.5) s.box(V(-W.half + 0.05, W.deck, z - 0.03), V(W.half - 0.05, W.deck + 0.012, z + 0.03), hsl(0.6, 0.1, 0.5));
+  for (const sx of [-1, 1]) {
+    const x = sx * (W.half + 0.03);
+    slab(V(x - 0.03, W.deck, R.z0), V(x + 0.03, W.deck + W.rail, W.z1));
+    for (let z = R.z0 + 0.05; z <= W.z1 + 1e-6; z += 1.6) s.tube(V(x, ROOM.ridge, z), V(x, W.deck + W.rail, z), 0.03, 0.03, 4, STEEL);
+    for (const y of [0.55, 1.1, W.rail]) s.tube(V(x, W.deck + y, R.z0), V(x, W.deck + y, W.z1), 0.018, 0.018, 4, STEEL);
+  }
+  slab(V(-W.half, W.deck, W.z1 - 0.06), V(W.half, W.deck + W.rail, W.z1));
+  for (const y of [0.55, 1.1, W.rail]) s.tube(V(-W.half, W.deck + y, W.z1), V(W.half, W.deck + y, W.z1), 0.018, 0.018, 4, STEEL);
+  for (let y = W.deck + 0.3; y < W.deck + W.rail; y += 0.3) for (let x = -W.half + 0.1; x < W.half; x += 0.3) s.tube(V(x, W.deck, W.z1 - 0.02), V(x, W.deck + W.rail, W.z1 - 0.02), 0.006, 0.006, 3, STEEL);
 
   s.tube(V(0, RAIL.y, RAIL.z0), V(0, RAIL.y, RAIL.z1), 0.07, 0.07, 6, STEEL_DARK);
-  slab(V(-0.18, RAIL.y - 0.1, RAIL.z1 - 0.2), V(0.18, RAIL.y + 0.05, RAIL.z0 + 0.2));
-  for (const z of [RAIL.z0, (RAIL.z0 + RAIL.z1) / 2, RAIL.z1]) s.tube(V(0, RAIL.y, z), V(0, ROOM.ridge, z), 0.04, 0.04, 4, STEEL);
+  s.box(V(-0.25, RAIL.y + 0.02, RAIL.z1), V(0.25, RAIL.y + 0.07, RAIL.z0), STEEL, hsl(0.6, 0.1, 0.5));
+  slab(V(-0.25, RAIL.y - 0.1, RAIL.z1), V(0.25, RAIL.y + 0.07, RAIL.z0 + 0.2));
+  s.tube(V(0, RAIL.y, RAIL.z0), V(0, ROOM.ridge, RAIL.z0), 0.05, 0.05, 4, STEEL);
+  slab(V(-0.06, RAIL.y, RAIL.z0 - 0.06), V(0.06, ROOM.ridge, RAIL.z0 + 0.06));
+  const L = LEDGE;
+  s.box(V(-L.half, L.top - 0.12, L.z0), V(L.half, L.top, L.z1), STEEL_DARK, hsl(0.6, 0.1, 0.42));
+  slab(V(-L.half, L.top - 0.12, L.z0), V(L.half, L.top, L.z1));
+  for (const sx of [-1, 1]) s.tube(V(sx * L.half, L.top - 0.12, L.z1), V(sx * 1.6, L.top - 1.4, R.z0), 0.035, 0.035, 4, STEEL);
+  L.crates.forEach(([z0, z1, top], k) => {
+    const c = k ? hsl(0.1, 0.35, 0.42) : hsl(0.33, 0.25, 0.38);
+    s.box(V(-L.half + 0.05, L.top, z0), V(L.half - 0.05, top, z1), c, c.clone().multiplyScalar(1.15));
+    s.box(V(-L.half + 0.04, (L.top + top) / 2 - 0.04, z1), V(L.half - 0.04, (L.top + top) / 2 + 0.04, z1 + 0.01), STEEL);
+    slab(V(-L.half + 0.05, L.top, z0), V(L.half - 0.05, top, z1));
+  });
 
   for (const bed of BEDS) {
     const t = 0.1;
@@ -211,6 +251,17 @@ export function buildHouse(m: Materials) {
   for (let z = P.z0 + 0.15; z < P.z1; z += 0.42) s.box(V(P.x0 - 0.2, P.top, z - 0.07), V(P.x1 + 0.2, P.top + 0.07, z + 0.07), WOOD);
   slab(V(P.x0 - 0.2, P.top - 0.02, P.z0), V(P.x1 + 0.2, P.top + 0.07, P.z1));
 
+  const [nx, ny, nz] = NEST;
+  const straw = hsl(0.11, 0.45, 0.52);
+  for (let k = 0; k < 22; k++) {
+    const a = k * 0.83;
+    const r0 = 0.2 + (k % 3) * 0.03;
+    const y = ny + 0.02 + (k % 4) * 0.025;
+    s.tube(V(nx + Math.cos(a) * r0, y, nz + Math.sin(a) * r0), V(nx + Math.cos(a + 1.3) * r0, y + 0.03, nz + Math.sin(a + 1.3) * r0), 0.014, 0.012, 3, straw.clone().multiplyScalar(0.8 + (k % 5) * 0.08));
+  }
+  s.ico(V(nx, ny + 0.04, nz), 0.17, straw.clone().multiplyScalar(0.6), 0.25, 0, 1);
+  for (const [dx, dz, c] of [[0.05, 0.02, 0.6], [-0.06, 0.04, 0.12], [0.0, -0.07, 0.92]] as const) s.ico(V(nx + dx, ny + 0.1, nz + dz), 0.045, hsl(c, 0.55, 0.62), 1.25);
+
   const St = STAND;
   for (let k = 0; k < St.steps; k++) {
     const top = (k + 1) * St.rise;
@@ -231,16 +282,16 @@ export function buildHouse(m: Materials) {
     }
   }
 
-  const hanging: THREE.Vector3[] = [V(-5.0, 3.35, -24.6), V(-3.2, 4.15, -26.2), V(-1.3, 4.95, -25.4)];
+  const hanging = HANGING.map((p) => V(...p));
   for (const h of hanging) {
-    s.box(V(h.x - 0.38, h.y - 0.24, h.z - 0.38), V(h.x + 0.38, h.y, h.z + 0.38), WOOD, SOIL_C);
-    for (const [dx, dz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) s.tube(V(h.x + dx, h.y, h.z + dz), V(h.x, h.y + 1.6, h.z), 0.008, 0.008, 3, STEEL_DARK);
+    s.box(V(h.x - 0.5, h.y - 0.24, h.z - 0.5), V(h.x + 0.5, h.y, h.z + 0.5), WOOD, SOIL_C);
+    for (const [dx, dz] of [[-0.47, -0.47], [0.47, -0.47], [-0.47, 0.47], [0.47, 0.47]]) s.tube(V(h.x + dx, h.y, h.z + dz), V(h.x + dx, vaultY(h.x + dx), h.z + dz), 0.008, 0.008, 3, STEEL_DARK);
     s.ico(V(h.x + 0.1, h.y + 0.12, h.z), 0.2, hsl(0.34, 0.45, 0.34), 0.7, 0, 1);
     for (let i = 0; i < 5; i++) {
       const a = i * 1.3;
       s.path([V(h.x + Math.cos(a) * 0.35, h.y - 0.05, h.z + Math.sin(a) * 0.35), V(h.x + Math.cos(a) * 0.45, h.y - 0.4 - i * 0.05, h.z + Math.sin(a) * 0.45), V(h.x + Math.cos(a) * 0.42, h.y - 0.75 - i * 0.08, h.z + Math.sin(a) * 0.42)], 0.012, 0.006, 3, hsl(0.33, 0.45, 0.32));
     }
-    slab(V(h.x - 0.38, h.y - 0.24, h.z - 0.38), V(h.x + 0.38, h.y, h.z + 0.38));
+    slab(V(h.x - 0.5, h.y - 0.24, h.z - 0.5), V(h.x + 0.5, h.y, h.z + 0.5));
   }
 
   const mesh = new THREE.Mesh(s.geometry(), m.solid);
