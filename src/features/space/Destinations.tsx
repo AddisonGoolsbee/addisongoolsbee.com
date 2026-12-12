@@ -1,4 +1,5 @@
 import { useNavigate } from "@solidjs/router";
+import { still } from "../../engine/handoff";
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type Component } from "solid-js";
 import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
@@ -149,7 +150,7 @@ const Destinations: Component = () => {
         { duration: 760, easing: "cubic-bezier(.6,0,.35,1)", fill: "forwards" },
       ).finished;
     }
-    navigate(d.href);
+    navigate(d.href, { state: { handoff: still(`home-${d.id}`) } });
   };
 
   createEffect(
