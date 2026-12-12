@@ -85,10 +85,10 @@ test.describe("station", () => {
       await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
       await drag(page, dx, 0);
     };
-    for (let i = 0; i < 3; i++) await stroke(-260);
-    await expect.poll(async () => (await state()).pressure, { timeout: 40_000 }).toBeGreaterThan(0.93);
+    for (let i = 0; i < 6; i++) await stroke(-260);
+    await expect.poll(async () => (await state()).pressure, { timeout: 60_000 }).toBeGreaterThan(0.96);
     await expect(station(page)).not.toHaveAttribute("data-airlock", "equal");
-    for (let i = 0; i < 8 && (await state()).wheel > 0.05; i++) await stroke(260);
+    for (let i = 0; i < 12 && (await state()).wheel > 0.05; i++) await stroke(260);
     await expect(station(page)).toHaveAttribute("data-airlock", "equal", { timeout: 10_000 });
     await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
     await drag(page, 0, 900);
@@ -101,7 +101,7 @@ test.describe("station", () => {
       const list = (window.__station as unknown as { ids(): string[] }).ids();
       return list.find((x) => x.startsWith("prop-"))!;
     });
-    await aim(page, [0.8, 0, 4.9], id);
+    await aim(page, [0.8, 0, 4.6], id);
     await page.mouse.down();
     await page.mouse.up();
     await expect(station(page)).toHaveAttribute("data-held", /helmet/i);
@@ -201,7 +201,7 @@ test.describe("station on a phone", () => {
   test("taps a box to pick it up", async ({ page }) => {
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
     const id = await page.evaluate(() => (window.__station as unknown as { ids(): string[] }).ids().find((x) => x.startsWith("prop-"))!);
-    await call(page, "place", [0.8, 0, 4.9], 0, 0);
+    await call(page, "place", [0.8, 0, 4.6], 0, 0);
     await call(page, "face", id);
     await frames(page, 2);
     await page.touchscreen.tap(195, 422);
