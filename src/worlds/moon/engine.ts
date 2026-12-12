@@ -99,6 +99,8 @@ export function startMoon(o: MoonOptions) {
 
   let mode: Mode = "intro";
   let introT = 0;
+  let introHurry = false;
+  const introInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   if (arrival.kind === "resume") {
     stand(ground(arrival.here.pos), arrival.here.fwd, arrival.here.pitch);
     mode = "play";
@@ -716,7 +718,11 @@ export function startMoon(o: MoonOptions) {
       if (onPad() && character.grounded) seen.add("pad");
     }
 
-    placeCamera(dt, mode === "intro" && controls.moving);
+    if (mode === "intro") {
+      controls.read(introInput);
+      introHurry ||= introInput.x !== 0 || introInput.z !== 0 || introInput.jump;
+    }
+    placeCamera(dt, introHurry);
     sky.frame(dt);
     placeProps(dt);
     interact.update();
