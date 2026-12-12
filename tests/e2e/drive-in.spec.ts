@@ -24,15 +24,18 @@ type Probe = {
   jug(name: string): { at: V; fill: number } | null;
 };
 
+type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean; hold(id: string | null): void };
+
 declare global {
   interface Window {
-    __pocket: { found(id: string): boolean; items(): string[] };
+    __pocket: PocketHook;
   }
 }
 
 const root = (page: Page) => page.getByTestId("drive-in");
 const hover = (page: Page) => page.getByTestId("interact");
 const num = async (page: Page, name: string) => Number(await root(page).getAttribute(`data-${name}`));
+const DEG = Math.PI / 180;
 
 async function open(page: Page, pocket?: { items: string[]; found: string[]; held: string | null }) {
   await page.addInitScript(() => {
@@ -178,3 +181,26 @@ test("letting the Comet go here sends it home to the big one", async ({ page }) 
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__pocket.found("drivein-homecoming")), { timeout: 6_000 }).toBe(true);
 });
+
+test("standing in the far lighthouse's beam and pushing up it carries you onto the lamp gallery", async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page);
+  const dir = [Math.sin(80 * DEG) * Math.cos(6 * DEG), Math.sin(6 * DEG), Math.cos(80 * DEG) * Math.cos(6 * DEG)];
+  await probe(page, (p, a) => {
+    const d = a as V;
+    p.stand(14, 0.02, 9.5);
+    p.facePoint(14 + d[0] * 60, 1.065 + d[1] * 60, 9.5 + d[2] * 60);
+    p.press("KeyW", true);
+  }, dir);
+  await expect(root(page)).toHaveAttribute("data-riding", "1", { timeout: 3_000 });
+  await expect(page).toHaveURL(/\/lighthouse$/, { timeout: 15_000 });
+  const lamp = page.getByTestId("lighthouse");
+  await expect(lamp).toHaveAttribute("data-via", "comet", { timeout: 20_000 });
+  await expect(lamp).toHaveAttribute("data-shutter", "1");
+  await expect(lamp).toHaveAttribute("data-riding", "", { timeout: 12_000 });
+  await expect(lamp).toHaveAttribute("data-area", "lamp");
+  const feet = await page.evaluate(() => (window as unknown as { __lighthouse: { feet(): V } }).__lighthouse.feet());
+  expect(feet[1]).toBeGreaterThan(4.4);
+  expect(Math.hypot(feet[0], feet[2])).toBeGreaterThan(2.7);
+});
+

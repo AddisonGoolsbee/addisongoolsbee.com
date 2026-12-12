@@ -12,12 +12,13 @@ import { SAVED_PRINTS, load, store, storeHere, type Here, type Mark } from "./sa
 import { cardFonts } from "./scene/card";
 import { plant, frame as surfaceFrame } from "./scene/props";
 import type { Sound } from "./sound";
-import { CARD_DIR, HATCH, PAD, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
+import { CARD_DIR, HATCH, HENGE, PAD, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
 import { buildWorld, disposeScene } from "./world";
 import { createSky } from "./sky/hop";
 import { dissolve, still, type Handoff } from "../../engine/handoff";
 import { absolute, basis, frameOf, relative } from "../../engine/portals";
+import { createBeaconRide } from "../lighthouse/beacon";
 
 export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff };
@@ -188,6 +189,8 @@ export function startMoon(o: MoonOptions) {
     stand(feet, pose.look, Math.asin(Math.max(-1, Math.min(1, dot(pose.look, normalize(pose.position))))));
     character.body.velocity.copy(v(pose.velocity));
     mode = "play";
+  } else if (arrival.kind === "handoff" && arrival.h.edge === "beacon") {
+    mode = "play";
   } else {
     stand(ground(SPAWN), startHeading, 0);
     if (reducedMotion) mode = "play";
@@ -196,6 +199,17 @@ export function startMoon(o: MoonOptions) {
   const doorArrival = arrival.kind === "handoff" && arrival.h.edge === "stage-door";
   let safe: Here = arrival.kind === "resume" ? arrival.here : shaftArrival ? rimHere() : doorArrival ? loftHere() : { pos: scale(SPAWN, RADIUS), fwd: startHeading, pitch: 0, hatch: false };
   if (shaftArrival) seen.add("hatch");
+  const beacon = createBeaconRide({
+    world,
+    character,
+    look,
+    base: v(view.signBase),
+    up: v(normalize(HENGE)),
+    playing: () => mode === "play",
+    arrival: arrival.kind === "handoff" && arrival.h.edge === "beacon" ? arrival.h : null,
+    fade: hud.fade,
+    leave: (h) => o.handoff("/lighthouse", h),
+  });
 
   let time = 0;
   let frameCount = 0;
@@ -982,6 +996,7 @@ export function startMoon(o: MoonOptions) {
       introHurry ||= introInput.x !== 0 || introInput.z !== 0 || introInput.jump;
     }
     placeCamera(dt, introHurry);
+    beacon.frame();
     sky.frame(dt);
     placeProps(dt);
     interact.update();
@@ -1058,6 +1073,7 @@ export function startMoon(o: MoonOptions) {
       root.removeEventListener("pointerdown", sound.unlock);
       ro.disconnect();
       offImpact();
+      beacon.dispose();
       offTargets.forEach((off) => off());
       sky.dispose();
       interact.dispose();

@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Material } from "three";
+import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Material, type Object3D } from "three";
 import { box, type Body, type World } from "../../engine/physics3d";
 import { faceted, toon, withOutline } from "../../engine/style";
 import { FLOOR, frame } from "./rock";
@@ -36,12 +36,14 @@ export function carPose(theta: number, s: number, position: Vector3, q: Quaterni
   return frame(up, new Vector3(-Math.sin(c), 0, Math.cos(c)), q);
 }
 
-export function buildTrain(world: World, scene: Group, theta: number) {
+export type CarPose = (at: number, s: number, position: Vector3, q: Quaternion) => void;
+
+export function buildTrain(world: World, scene: Object3D, theta: number, pose: CarPose = carPose) {
   const bodies = new Set<Body>();
   const cars: Car[] = [];
   const car = (name: string, s: number, length: number) => {
     const c: Car = { name, s, length, group: new Group(), parts: [], position: new Vector3(), q: new Quaternion() };
-    carPose(theta, s, c.position, c.q);
+    pose(theta, s, c.position, c.q);
     c.group.position.copy(c.position);
     c.group.quaternion.copy(c.q);
     scene.add(c.group);
@@ -104,6 +106,7 @@ export function buildTrain(world: World, scene: Group, theta: number) {
   add(loco, [0.08, 1.95, 1.2], 0.51, 1.07, -0.9, red);
   add(loco, [1.2, 0.08, 1.4], 0, 2.08, -0.9, dark);
   add(loco, [0.08, 1.95, 0.08], -0.51, 1.07, -1.46, brass);
+  add(loco, [0.94, 1.5, 0.08], 0.04, 0.85, -1.42, red);
   add(loco, [0.22, 0.85, 0.36], 0.3, 0.52, -0.62, wood);
   const slot = new Mesh(new BoxGeometry(0.05, 0.03, 0.3), toon("ink"));
   slot.position.set(0.3, 0.96, -0.62);
@@ -199,7 +202,7 @@ export function buildTrain(world: World, scene: Group, theta: number) {
       const q = new Quaternion();
       const tip = new Quaternion().setFromAxisAngle(Z, -alpha);
       for (const c of cars) {
-        carPose(theta, c.s, c.position, c.q);
+        pose(theta, c.s, c.position, c.q);
         if (offset) c.position.add(offset);
         for (const part of c.parts) part.body.drive(p.copy(part.at).applyQuaternion(c.q).add(c.position), c.q, h);
       }
@@ -209,7 +212,7 @@ export function buildTrain(world: World, scene: Group, theta: number) {
     show(theta: number, alpha: number, lever: number, offset?: Vector3) {
       knob.rotation.x = LEVER_REST + lever;
       for (const c of cars) {
-        carPose(theta, c.s, c.group.position, c.group.quaternion);
+        pose(theta, c.s, c.group.position, c.group.quaternion);
         if (offset) c.group.position.add(offset);
       }
       cradle.quaternion.setFromAxisAngle(Z, -alpha);

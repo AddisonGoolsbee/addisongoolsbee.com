@@ -28,7 +28,13 @@ export function buildSky() {
   sun.scale.setScalar(160);
   sun.position.copy(TAIL).multiplyScalar(-1400);
   group.add(sun);
+  const tail = buildTail(dot);
+  group.add(tail.group);
+  return { group, boost: tail.boost, update: tail.update };
+}
 
+export function buildTail(dot = softDot()) {
+  const group = new Group();
   const origin = new Vector3(0, -6, -3);
   const side = new Vector3().crossVectors(TAIL, new Vector3(0, 1, 0)).normalize();
   const lift = new Vector3().crossVectors(side, TAIL).normalize();

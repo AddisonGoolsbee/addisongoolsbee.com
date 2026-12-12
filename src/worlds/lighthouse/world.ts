@@ -12,6 +12,7 @@ import {
   type Object3D,
 } from "three";
 import { box, convex, uniform, type Body } from "../../engine/physics3d";
+import type { Handoff } from "../../engine/handoff";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
 import { faceted, moonlight, toon, withOutline } from "../../engine/style";
@@ -22,7 +23,9 @@ import { FAR, FAR_PLACE } from "../../pocket/farPlaces";
 import { createBeam, type Light } from "./beam";
 import { at, buildIsland, DEG, FLOOR_FROM, mesh, SPAWN, TOWER } from "./build";
 import { ANSWER, BRIDGE, buildAnswer, buildBridge, buildFilm, buildLastRock, buildSea, LAST_ROCK } from "./deep";
+import { LENS } from "./routes";
 import { buildSky } from "./sky";
+import { createWays } from "./ways";
 
 export interface LighthouseStatus {
   shutter: number;
@@ -33,6 +36,9 @@ export interface LighthouseStatus {
   door: number;
   area: string;
   film: number;
+  riding: string;
+  via: string;
+  train: number;
 }
 
 export interface LighthouseOptions {
@@ -40,8 +46,10 @@ export interface LighthouseOptions {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   onStatus(s: LighthouseStatus): void;
-  onFade(on: boolean): void;
+  arrival: Handoff | null;
+  onFade(on: boolean, color?: string): void;
   onHome(): void;
+  onTravel(route: string, h: Handoff, snapshot: boolean): void;
 }
 
 const TABLE_Y = TOWER.floor + 0.95;
@@ -390,6 +398,29 @@ export function createLighthouse(o: LighthouseOptions) {
   }
   world.sync();
 
+  const ways = createWays({
+    rig,
+    synth,
+    arrival: o.arrival,
+    reduced: o.reduced,
+    fade: o.onFade,
+    travel: o.onTravel,
+    lamp: {
+      on: () => state.opening > 0.55,
+      from: LENS,
+      dir: (out) => out.set(Math.sin(state.physYaw) * Math.cos(state.pitch), Math.sin(state.pitch), Math.cos(state.physYaw) * Math.cos(state.pitch)),
+      point(yaw, pitch) {
+        state.yaw = state.physYaw = yaw;
+        state.physVel = 0;
+        state.pitch = pitch;
+        state.lever = LEVER_TRAVEL;
+        state.open = true;
+        state.opening = 1;
+      },
+    },
+  });
+  rig.use({ after: () => ways.after() });
+
   const onUseLamp = pocket.onUse("lamplight", (ctx) => {
     if (ctx.place !== FAR_PLACE.lamp) return;
     synth.tone(523, { dur: 1.6, gain: 0.06, attack: 0.3 });
@@ -481,6 +512,8 @@ export function createLighthouse(o: LighthouseOptions) {
       hum.set(Math.min(0.12, Math.abs(state.spin) * 0.08 + (state.gripRing ? 0.03 : 0)), 60 + Math.abs(state.spin) * 40);
       edge.set(0.012 + state.opening * 0.01, state.light === "sea" ? 180 : state.light === "gold" ? 262 : 240);
 
+      ways.frame(dt);
+
       const radius = Math.hypot(near.x, near.z);
       const area =
         near.y > TOWER.floor + 0.5 ? "lamp" : near.distanceTo(LAST_ROCK) < 6 ? "last-rock" : radius < 9.8 ? "isle" : Math.abs(near.x) < 1.2 && near.z > 9 ? "jetty" : Math.abs(Math.atan2(near.x, near.z) - BRIDGE.bearing) < 0.3 ? "bridge" : "void";
@@ -493,6 +526,9 @@ export function createLighthouse(o: LighthouseOptions) {
         door: Math.round(state.door * 100) / 100,
         area,
         film: showing ? 1 : 0,
+        riding: ways.riding,
+        via: ways.via,
+        train: ways.train ? Math.round(ways.train.z * 100) / 100 : 0,
       });
     },
   });
@@ -566,6 +602,9 @@ export function createLighthouse(o: LighthouseOptions) {
     eyeAngle: () => beam.angleTo(sea.eye) / DEG,
     answer: () => ANSWER.toArray(),
     floorFrom: FLOOR_FROM / DEG,
+    ways: () => ({ riding: ways.riding, via: ways.via, train: ways.train }),
+    cab: ways.cab,
+    throttle: ways.throttle,
   };
 
   return {
@@ -576,6 +615,7 @@ export function createLighthouse(o: LighthouseOptions) {
     },
     dispose() {
       offs.forEach((off) => off());
+      ways.dispose();
       loose.forEach((l) => l.jug?.dispose());
       synth.dispose();
       rig.dispose();

@@ -11,6 +11,7 @@ import {
   MeshStandardMaterial,
   Quaternion,
   Shape,
+  TorusGeometry,
   Vector2,
   Vector3,
   type BufferGeometry,
@@ -18,6 +19,7 @@ import {
 } from "three";
 import { TriMesh, box, type World } from "../../engine/physics3d";
 import { faceted, hash, paint, rock, toon, withOutline } from "../../engine/style";
+import { COMET, WELL } from "./routes";
 
 export const DEG = Math.PI / 180;
 const Y = new Vector3(0, 1, 0);
@@ -40,6 +42,9 @@ export const FLOOR_FROM = TOWER.start + TOWER.steps * TOWER.per - 2 * Math.PI;
 export const FLOOR_TO = TOWER.start + 10 * TOWER.per;
 export const SPAWN = new Vector3(0, 0.05, 15.4);
 export const ISLE = 9.6;
+export const GALLERY_SIDE = Math.round(COMET.bearing / (Math.PI / 4)) % 8;
+const JETTY_END = SPAWN.z + 1.2;
+const LANDING = { x0: -0.85, x1: WELL.x + 1.65, z1: WELL.z + 1.15, hole: 0.6 };
 
 export const at = (angle: number, r: number, y: number) => new Vector3(Math.sin(angle) * r, y, Math.cos(angle) * r);
 const yawQ = (a: number) => new Quaternion().setFromAxisAngle(Y, a);
@@ -134,6 +139,21 @@ export function buildIsland(world: World): Built {
       m.quaternion.copy(q);
       group.add(m);
     };
+    if (k === GALLERY_SIDE) {
+      solid(world, [side, TOWER.floor, TOWER.wall], at(a, mid, TOWER.floor / 2), a);
+      solid(world, [side, TOWER.roof - 6.9, TOWER.wall], at(a, mid, (6.9 + TOWER.roof) / 2), a);
+      for (const [y0, y1, m] of bands) place(mesh(new BoxGeometry(side, y1 - y0, TOWER.wall), m), 0, (y0 + y1) / 2);
+      place(mesh(new BoxGeometry(side, TOWER.roof - 6.9, TOWER.wall), wallMat), 0, (6.9 + TOWER.roof) / 2);
+      const deck = mesh(new BoxGeometry(side + 0.6, 0.14, 1.25), toon("ink"));
+      deck.position.copy(at(a, TOWER.outer + 0.55, TOWER.floor - 0.07));
+      deck.quaternion.copy(q);
+      group.add(deck);
+      solid(world, [side + 0.6, 0.14, 1.25], deck.position.clone(), a);
+      const edge = mesh(new BoxGeometry(0.12, TOWER.roof - TOWER.glass, 0.12), toon("ink"), false);
+      edge.position.copy(at(a + Math.PI / 8, TOWER.outer / Math.cos(Math.PI / 8) - 0.1, (TOWER.glass + TOWER.roof) / 2));
+      group.add(edge);
+      continue;
+    }
     if (k === 0) {
       for (const sx of [-1, 1]) {
         const x = sx * (TOWER.door / 2 + doorSide / 2);
@@ -201,12 +221,29 @@ export function buildIsland(world: World): Built {
 
   const jetty = new Group();
   const plank = toon("#a87a4e");
-  for (let z = ISLE - 0.6; z < SPAWN.z + 1.2; z += 0.42) {
+  for (let z = ISLE - 0.6; z < JETTY_END; z += 0.42) {
     const p = mesh(new BoxGeometry(1.7, 0.1, 0.38), plank);
     p.position.set((hash(z, 1, 2) - 0.5) * 0.06, -0.03, z);
     p.rotation.y = (hash(z, 2, 3) - 0.5) * 0.05;
     jetty.add(p);
   }
+  const { x0, x1, z1, hole } = LANDING;
+  const strips: [number, number, number, number][] = [
+    [x0, WELL.x - hole, JETTY_END, z1],
+    [WELL.x + hole, x1, JETTY_END, z1],
+    [WELL.x - hole, WELL.x + hole, JETTY_END, WELL.z - hole],
+    [WELL.x - hole, WELL.x + hole, WELL.z + hole, z1],
+  ];
+  for (const [ax, bx, az, bz] of strips) {
+    const p = mesh(new BoxGeometry(bx - ax, 0.1, bz - az), plank);
+    p.position.set((ax + bx) / 2, -0.03, (az + bz) / 2);
+    jetty.add(p);
+    solid(world, [bx - ax, 0.2, bz - az], new Vector3((ax + bx) / 2, -0.13, (az + bz) / 2), 0, 0.9);
+  }
+  const collar = mesh(new TorusGeometry(hole + 0.03, 0.05, 4, 16), toon("gold"));
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(WELL.x, 0.03, WELL.z);
+  jetty.add(collar);
   for (const z of [11.2, 13.6, 16]) {
     for (const x of [-0.95, 0.95]) {
       const post = mesh(new CylinderGeometry(0.1, 0.12, 1.6, 6), toon("#6b4a32"));

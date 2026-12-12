@@ -1,6 +1,7 @@
 import { A, useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
+import { dissolve, leave, take } from "../../engine/handoff";
 import { createDriveIn, type DriveIn, type DriveInStatus } from "./world";
 
 declare global {
@@ -13,8 +14,9 @@ const MUTE_KEY = "drive-in:muted";
 
 const DriveInWorld: Component = () => {
   const navigate = useNavigate();
-  const [status, setStatus] = createStore<DriveInStatus>({ delay: 4, tau: 0, film: "empty", plugged: 0, vents: "0,0", lift: 0, area: "lot" });
-  const [fade, setFade] = createSignal(true);
+  const arrival = take();
+  const [status, setStatus] = createStore<DriveInStatus>({ delay: 4, tau: 0, film: "empty", plugged: 0, vents: "0,0", lift: 0, area: "lot", riding: 0, via: "" });
+  const [fade, setFade] = createSignal(arrival?.edge !== "comet");
   const [muted, setMuted] = createSignal(localStorage.getItem(MUTE_KEY) === "1");
   let root!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
@@ -26,12 +28,17 @@ const DriveInWorld: Component = () => {
       canvas,
       reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       onStatus: (s) => setStatus(s),
+      arrival,
       onFade: setFade,
       onHome: () => navigate("/"),
+      onTravel: (route, h) => leave(navigate, route, h, canvas),
     });
     world.setMuted(muted());
     if (import.meta.env.DEV) window.__drivein = world.probe;
-    requestAnimationFrame(() => setFade(false));
+    requestAnimationFrame(() => {
+      setFade(false);
+      dissolve();
+    });
   });
 
   onCleanup(() => {
@@ -59,6 +66,8 @@ const DriveInWorld: Component = () => {
       data-vents={status.vents}
       data-lift={status.lift}
       data-area={status.area}
+      data-riding={status.riding}
+      data-via={status.via}
       class="fixed inset-0 overflow-hidden bg-space text-starlight font-display select-none"
       style={{ "touch-action": "none" }}
     >

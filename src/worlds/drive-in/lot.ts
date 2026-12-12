@@ -21,7 +21,7 @@ export function part(world: World, parent: Group, size: [number, number, number]
   if (solid) world.add({ shape: box(...size), kind: "static", position: new Vector3(...at), friction: 0.8 });
 }
 
-export function buildNucleus(world: World) {
+export function nucleusGeometry() {
   const g = new IcosahedronGeometry(1, 4);
   const pos = g.getAttribute("position");
   const v = new Vector3();
@@ -36,7 +36,11 @@ export function buildNucleus(world: World) {
   const ice = new Color("#cfe6f2");
   const dark = new Color("#4a4f66");
   const dust = new Color("#7d7a8f");
-  const geometry = paint(faceted(g), "#7d7a8f", 0.08, (c) => (c.y > -0.2 ? dust : c.y > -6 ? (hash(c.x, c.z, 3) > 0.6 ? ice : dust) : dark));
+  return paint(faceted(g), "#7d7a8f", 0.08, (c) => (c.y > -0.2 ? dust : c.y > -6 ? (hash(c.x, c.z, 3) > 0.6 ? ice : dust) : dark));
+}
+
+export function buildNucleus(world: World) {
+  const geometry = nucleusGeometry();
   const mesh = withOutline(new Mesh(geometry, toon("#ffffff", { vertexColors: true })));
   world.addMesh(TriMesh.fromGeometry(geometry, new Matrix4()));
   return mesh;
