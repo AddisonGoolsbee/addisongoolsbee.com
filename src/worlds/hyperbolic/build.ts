@@ -24,15 +24,17 @@ export function floorGeometry(n: number) {
   return paint(faceted(g), "#ffffff", 0.07, (c) => (n > 4 && Math.max(Math.abs(c.x), Math.abs(c.z)) > edge ? color("#cfe9e4") : null));
 }
 
+const BAND = 0.9;
+
 export function wallGeometry(kind: "solid" | "door", segs: number) {
   const t = WALL.thick / 2;
-  if (kind === "solid") return finish([slab(M - t, M + t, -M, M, 0, WALL.height, segs)], "moonlit", 0.04);
   const g = along(DOOR.width / 2);
-  return finish(
-    [slab(M - t, M + t, -M, -g, 0, WALL.height, segs), slab(M - t, M + t, g, M, 0, WALL.height, segs), slab(M - t, M + t, -g, g, DOOR.height, WALL.height, 1)],
-    "moonlit",
-    0.04,
-  );
+  const spans: [number, number][] = kind === "solid" ? [[-M, M]] : [[-M, -g], [g, M]];
+  const low = spans.map(([z0, z1]) => slab(M - t, M + t, z0, z1, 0, BAND, segs));
+  const high = spans.map(([z0, z1]) => slab(M - t, M + t, z0, z1, BAND, WALL.height, segs));
+  if (kind === "door") high.push(slab(M - t, M + t, -g, g, DOOR.height, WALL.height, 1));
+  const geometry = mergeGeometries([finish(low, "plum-deep", 0.05), finish(high, "paper", 0.04)]);
+  return geometry;
 }
 
 export function trimGeometry(kind: "solid" | "door" | "open") {
