@@ -165,16 +165,16 @@ export function createView(canvas: HTMLCanvasElement, calm: boolean) {
         const v = g[index(c, r)];
         const x = c * CELL;
         const y = r * CELL;
-        const border = c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1;
+        const rim = c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1;
         if (v === WALL) {
-          const tone = border ? rimTones : wallTones;
+          const tone = rim ? rimTones : wallTones;
           const open = [!solid(c, r - 1), !solid(c + 1, r), !solid(c, r + 1), !solid(c - 1, r)];
-          const b = border ? 5 : 7;
+          const b = rim ? 5 : 7;
           const x1 = x + CELL;
           const y1 = y + CELL;
           wctx.fillStyle = tone[0];
           wctx.fillRect(x, y, CELL, CELL);
-          if (!border && hash(c, r, 4) < 0.5) {
+          if (!rim && hash(c, r, 4) < 0.5) {
             wctx.fillStyle = "rgba(232,237,255,0.035)";
             wctx.beginPath();
             wctx.moveTo(x, y);

@@ -29,7 +29,7 @@ const MOVE: Record<string, [number, number]> = {
 const REACHED = "arcade:caromite:reached";
 const MINE_KEYS = new Set(["KeyE", "KeyQ", "ShiftLeft", "ShiftRight"]);
 const CARD =
-  "paper absolute left-1/2 top-1/2 w-[min(86%,23rem)] rounded-3xl px-6 py-5 text-center text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring";
+  "paper absolute left-1/2 top-1/2 w-[min(88%,25rem)] rounded-3xl px-6 py-5 text-center text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring";
 const BUTTON = "press rounded-full px-5 py-1.5 font-bold hover:scale-105 active:scale-95";
 
 function card(html: string) {
@@ -154,10 +154,10 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const paintStarts = () => {
-    starts.replaceChildren(...(checkpoints().length ? [0, ...checkpoints()] : []).map((l) => startButton(l, "bg-white/10 text-starlight min-w-[2.5rem]")));
+    starts.replaceChildren(...(checkpoints().length ? [0, ...checkpoints()] : []).map((l) => startButton(l, "bg-white/10 text-starlight")));
     const row = field("starts");
     const others = checkpoints().length ? [0, ...checkpoints()].filter((l) => l !== runStart) : [];
-    row.replaceChildren(row.querySelector("[data-testid=caromite-again]")!, ...others.map((l) => startButton(l, "bg-ink/10 text-ink min-w-[2.5rem]")));
+    row.replaceChildren(row.querySelector("[data-testid=caromite-again]")!, ...others.map((l) => startButton(l, "bg-ink/10 text-ink")));
     starts.style.visibility = state === "ready" ? "visible" : "hidden";
   };
 
