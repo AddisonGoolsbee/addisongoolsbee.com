@@ -12,6 +12,7 @@ import { createFilm } from "./film";
 import { BOOTH, buildBooth, buildCars, buildGate, buildLot, buildNucleus, buildScreen, buildSnackBar, buildVent, CATWALK, GATE, SCREEN, SPAWN, VENT_A, VENT_B } from "./lot";
 import { buildSky, TAIL } from "./sky";
 import { createWays } from "./ways";
+import { mountHidden } from "./hidden";
 
 export interface DriveInStatus {
   delay: number;
@@ -192,6 +193,7 @@ export function createDriveIn(o: DriveInOptions) {
     }),
   );
 
+  rig.own(mountHidden({ scene, world, character, interact, grabber }));
   for (let i = 0; i < 90; i++) world.fixedStep();
   for (const l of loose) {
     l.home.copy(l.body.position);

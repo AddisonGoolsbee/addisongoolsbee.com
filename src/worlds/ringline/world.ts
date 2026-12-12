@@ -16,6 +16,7 @@ import { buildAsteroid, buildScatter, buildStations, buildTrack, FLOOR, SPAWN, S
 import { buildClock, buildExitRails, buildSky, buildSteam, buildSuitcase, buildTurnstile, DIAL_STEP } from "./props";
 import { buildTrain, LEVER_MAX, PIVOT, TANK_MAX, TIP_MAX } from "./train";
 import { HEADLAMP, JUNCTION, LAMP_AT, SPUR } from "./routes";
+import { mountHidden } from "./hidden";
 
 export interface RinglineStatus {
   tank: number;
@@ -271,6 +272,7 @@ export function createRingline(o: RinglineOptions) {
   addBox("bag-1", [0.36, 0.26, 0.24], B.local(-0.45, 0.62, -1.4), B.q, "#7fe283", 2.5);
   addBox("hatbox", [0.3, 0.22, 0.3], B.local(-0.2, 0.27, -2.2), B.q, "#ff9ad0", 1);
 
+  rig.own(mountHidden({ scene, world, character, interact, grabber }));
   train.drive(state.theta, 0, world.fixed);
   for (let i = 0; i < 90; i++) world.fixedStep();
   for (const l of loose) {
