@@ -9,12 +9,13 @@ export interface Destination {
   title: string;
   glow: string;
   core: string;
+  lock?: boolean;
 }
 
 export const DESTINATIONS: Destination[] = [
-  { id: "moon", href: "/moon", title: "Moon", glow: "#fff1c9", core: "#c9bb94" },
+  { id: "moon", href: "/moon", title: "Moon", glow: "#fff1c9", core: "#c9bb94", lock: true },
   { id: "ring", href: "/projects", title: "Projects", glow: "#a8f0dd", core: "#1d9a8f" },
-  { id: "berry", href: "/arcade", title: "Arcade", glow: "#c4a3ff", core: "#5e33a8" },
+  { id: "berry", href: "/arcade", title: "Arcade", glow: "#c4a3ff", core: "#5e33a8", lock: true },
 ];
 
 export const DESTINATION_KEY: Record<DestinationId, Key> = { moon: "moon", ring: "projects", berry: "arcade" };
