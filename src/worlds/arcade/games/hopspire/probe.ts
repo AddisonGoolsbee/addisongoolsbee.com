@@ -1,4 +1,4 @@
-import { Climb, terrain, type ClimbEvent } from "./climb";
+import { blank, Climb, terrain, type ClimbEvent } from "./climb";
 import { BELL, SECTIONS } from "./mountain";
 import { charge, footX, footY, REACH, STEP, type Input } from "./rig";
 
@@ -41,6 +41,7 @@ function describe(c: Climb, events: ClimbEvent[]) {
       if (e.kind === "slip") return "slipped off";
       if (e.kind === "summit") return "rang the bell";
       if (e.kind === "enter") return `entered ${SECTIONS[e.section].id}`;
+      if (e.kind === "spark") return "picked up a spark";
       return e.kind;
     })
     .filter((s, i, all) => s !== "hopped" || all[i - 1] !== "hopped");
@@ -68,7 +69,7 @@ export function installProbe(host: ProbeHost) {
     pause: (on: boolean) => host.pause(on),
     observe: () => describe(host.climb(), []),
     place(x: number, y: number) {
-      host.set(new Climb({ v: 1, x, y, time: 0, peak: y, started: true, done: false, attempts: [], falls: [], fallen: 0, longest: 0, trail: [] }));
+      host.set(new Climb({ v: 1, x, y, time: 0, peak: y, started: true, done: false, attempts: blank(), falls: blank(), fallen: 0, longest: 0, trail: [], sparks: [] }));
       host.render();
     },
     reset: () => host.reset(),

@@ -116,6 +116,9 @@ export function createSound(muted: boolean) {
         ])
           tone(root * ratio, at, len, "sine", gain * 0.5, root * ratio * 0.998);
     },
+    spark() {
+      for (const [i, f] of [1318.5, 1760, 2349.3].entries()) tone(f, i * 0.07, 0.5, "sine", 0.16, f);
+    },
     mute(on: boolean) {
       out.gain.value = on ? 0 : VOLUME;
     },

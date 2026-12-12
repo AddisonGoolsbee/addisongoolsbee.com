@@ -3,7 +3,7 @@ import { createSound, type Sound } from "./audio";
 import { Climb, score, terrain, type ClimbEvent, type Saved } from "./climb";
 import { createInput } from "./input";
 import { C, type RGB } from "./look";
-import { SECTIONS } from "./mountain";
+import { SECTIONS, SPARKS } from "./mountain";
 import { createRenderer, VIEW, type Camera, type Particle } from "./render";
 import { charge, footX, footY, STEP } from "./rig";
 import type { Shape } from "./terrain";
@@ -118,7 +118,7 @@ const mount: ArcadeMount = (root, host) => {
     field(card, "time").textContent = clock(climb.time);
     const best = bestTime();
     const falls = climb.falls.reduce((a, b) => a + b, 0);
-    field(card, "stats").textContent = `${falls} ${falls === 1 ? "fall" : "falls"} · ${Math.round(climb.fallen)} m fallen${best !== null ? ` · best ${clock(best)}` : ""}`;
+    field(card, "stats").textContent = `${falls} ${falls === 1 ? "fall" : "falls"} · ${Math.round(climb.fallen)} m fallen · ${climb.sparks.size} of ${SPARKS.length} sparks${best !== null ? ` · best ${clock(best)}` : ""}`;
   };
 
   const resize = () => {
@@ -168,6 +168,10 @@ const mount: ArcadeMount = (root, host) => {
         sound?.bonk(e.speed, e.mat);
         burst(climb.rig.x, climb.rig.y + 0.6, 4, C.gold, 2.5, 0.06);
       } else if (e.kind === "slip") sound?.slip();
+      else if (e.kind === "spark") {
+        sound?.spark();
+        burst(climb.rig.x, climb.rig.y, 10, C.gold, 3, 0.07);
+      }
       else if (e.kind === "fall") {
         sound?.thud(e.drop);
         if (e.drop >= 8) {
@@ -199,6 +203,7 @@ const mount: ArcadeMount = (root, host) => {
       section: SECTIONS[climb.section].id,
       falls: String(climb.falls.reduce((a, b) => a + b, 0)),
       time: climb.time.toFixed(1),
+      sparks: String(climb.sparks.size),
       aim: r.a.toFixed(2),
     };
     for (const [k, v] of Object.entries(data)) if (el.dataset[k] !== v) el.dataset[k] = v;
@@ -231,6 +236,7 @@ const mount: ArcadeMount = (root, host) => {
       bellRing,
       calm: host.reducedMotion,
       drumPulse,
+      sparks: climb.sparks,
     });
   };
 

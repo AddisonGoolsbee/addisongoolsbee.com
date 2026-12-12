@@ -1,4 +1,4 @@
-import { BELL, BELL_RADIUS, SECTIONS, SHAPES, START, sectionAt } from "./mountain";
+import { BELL, BELL_RADIUS, SECTIONS, SHAPES, SPARKS, START, sectionAt } from "./mountain";
 import { createRig, footY, LEG, step, STEP, type Input, type Rig, type RigEvent } from "./rig";
 import { Terrain } from "./terrain";
 
@@ -25,11 +25,18 @@ export interface Saved {
   fallen: number;
   longest: number;
   trail: number[];
+  sparks: number[];
 }
 
-export type ClimbEvent = RigEvent | { kind: "fall"; drop: number; section: number } | { kind: "summit"; time: number } | { kind: "enter"; section: number };
+export type ClimbEvent =
+  | RigEvent
+  | { kind: "fall"; drop: number; section: number }
+  | { kind: "summit"; time: number }
+  | { kind: "enter"; section: number }
+  | { kind: "spark"; index: number };
 
 export const terrain = new Terrain(SHAPES);
+export const blank = () => SECTIONS.map(() => 0);
 export const touchesBell = (r: Rig) => Math.hypot(r.x - BELL[0], r.y + 0.4 - BELL[1]) < BELL_RADIUS + 0.5;
 
 export class Climb {
@@ -40,10 +47,11 @@ export class Climb {
   started = false;
   done = false;
   attempts: number[] = SECTIONS.map((_, i) => (i === 0 ? 1 : 0));
-  falls: number[] = SECTIONS.map(() => 0);
+  falls: number[] = blank();
   fallen = 0;
   longest = 0;
   trail: number[] = [];
+  sparks = new Set<number>();
   lastFoot: number;
   rest: [number, number];
   section = 0;
@@ -57,11 +65,12 @@ export class Climb {
       this.peak = saved.peak;
       this.started = saved.started;
       this.done = saved.done;
-      this.attempts = SECTIONS.map((_, i) => saved.attempts[i] ?? 0);
-      this.falls = SECTIONS.map((_, i) => saved.falls[i] ?? 0);
+      this.attempts = saved.attempts.slice();
+      this.falls = saved.falls.slice();
       this.fallen = saved.fallen;
       this.longest = saved.longest;
       this.trail = saved.trail.slice();
+      this.sparks = new Set(saved.sparks);
     } else this.rig = createRig(START[0], START[1]);
     this.lastFoot = this.rig.y - LEG;
     this.rest = [this.rig.x, this.lastFoot];
@@ -110,6 +119,11 @@ export class Climb {
     }
     const h = this.height;
     if (h > this.peak) this.peak = h;
+    for (let i = 0; i < SPARKS.length; i++)
+      if (!this.sparks.has(i) && Math.hypot(this.rig.x - SPARKS[i][0], this.rig.y - SPARKS[i][1]) < 1.1) {
+        this.sparks.add(i);
+        this.events.push({ kind: "spark", index: i });
+      }
     if (this.ticks % TRAIL_EVERY === 0 && this.started && !this.done) this.mark();
     if (!this.done && touchesBell(this.rig)) {
       this.done = true;
@@ -137,6 +151,7 @@ export class Climb {
       fallen: this.fallen,
       longest: this.longest,
       trail: this.trail,
+      sparks: [...this.sparks],
     };
   }
 }

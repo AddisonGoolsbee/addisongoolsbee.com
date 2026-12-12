@@ -1,4 +1,4 @@
-import { BACKDROP, BELL, sectionAt, SECTIONS } from "./mountain";
+import { BACKDROP, BELL, sectionAt, SECTIONS, SPARKS } from "./mountain";
 import { LEG, type Rig } from "./rig";
 import type { Point, Shape, Terrain } from "./terrain";
 import { C, css, hash, mix, RIM, ROCK, type RGB } from "./look";
@@ -33,6 +33,7 @@ export interface Frame {
   bellRing: number;
   calm: boolean;
   drumPulse: Map<Shape, number>;
+  sparks: Set<number>;
 }
 
 const bounds = (pts: readonly Point[]) => {
@@ -133,16 +134,39 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     const px = w * 0.8 - cam.x * scale * pz;
     const py = h * 0.24;
     const pr = Math.min(w, h) * 0.16;
-    for (let i = 0; i < 9; i++) {
-      const a0 = (i / 9) * Math.PI * 2;
-      const a1 = ((i + 1) / 9) * Math.PI * 2;
-      ctx.fillStyle = css(mix(C["plum-deep"], C.portal, 0.15 + 0.5 * Math.max(0, Math.cos(a0 - 2.3))), 0.5);
+    const ring = (back: boolean) => {
+      ctx.strokeStyle = css(mix(C.lagoon, C.night, 0.45), 0.55);
+      ctx.lineWidth = pr * 0.09;
       ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px + Math.cos(a0) * pr, py + Math.sin(a0) * pr);
-      ctx.lineTo(px + Math.cos(a1) * pr, py + Math.sin(a1) * pr);
+      ctx.ellipse(px, py, pr * 1.7, pr * 0.38, -0.32, back ? Math.PI : 0, back ? Math.PI * 2 : Math.PI);
+      ctx.stroke();
+    };
+    ring(true);
+    const N = 10;
+    const inner = (i: number): Point => {
+      const a = ((i + 0.5) / N) * Math.PI * 2;
+      return [px + Math.cos(a) * pr * 0.55, py + Math.sin(a) * pr * 0.55];
+    };
+    const outer = (i: number): Point => {
+      const a = (i / N) * Math.PI * 2;
+      return [px + Math.cos(a) * pr, py + Math.sin(a) * pr];
+    };
+    const facet = (pts: Point[], a: number, k: number) => {
+      const lit = Math.max(0, Math.cos(a + 2.4)) * k;
+      ctx.fillStyle = css(mix(mix(C.night, C["plum-deep"], 0.7), C.portal, 0.1 + 0.55 * lit));
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
+      ctx.closePath();
       ctx.fill();
+    };
+    for (let i = 0; i < N; i++) {
+      const a = ((i + 0.5) / N) * Math.PI * 2;
+      facet([outer(i), outer(i + 1), inner(i)], a, 0.8);
+      facet([inner(i), outer(i + 1), inner(i + 1)], a + Math.PI / N, 0.95);
+      facet([[px, py], inner(i), inner(i + 1)], a + Math.PI / N, 1);
     }
+    ring(false);
     const fz = f.calm ? 0 : 0.25;
     const fs = scale * 0.45;
     for (const sp of spires) {
@@ -276,6 +300,35 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     ctx.arc(0, 2.25 * s, 0.22 * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  function sparks(f: Frame) {
+    for (const [i, [x, y]] of SPARKS.entries()) {
+      if (!visible({ x0: x - 1, x1: x + 1, y0: y - 1, y1: y + 1 })) continue;
+      const got = f.sparks.has(i);
+      const pulse = f.calm ? 1 : 0.8 + 0.2 * Math.sin(f.time * 3 + i);
+      const r = scale * (got ? 0.18 : 0.34) * pulse;
+      if (!got) {
+        const glow = ctx.createRadialGradient(sx(x), sy(y), 0, sx(x), sy(y), scale * 1.1);
+        glow.addColorStop(0, css(C.gold, 1, 0.45));
+        glow.addColorStop(1, css(C.gold, 1, 0));
+        ctx.fillStyle = glow;
+        ctx.fillRect(sx(x) - scale * 1.2, sy(y) - scale * 1.2, scale * 2.4, scale * 2.4);
+      }
+      ctx.save();
+      ctx.translate(sx(x), sy(y));
+      ctx.rotate(f.calm ? 0 : f.time * 0.6 + i);
+      ctx.fillStyle = css(got ? C.muted : C.gold, 1, got ? 0.5 : 1);
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const d = k % 2 ? r * 0.32 : r;
+        if (k) ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+        else ctx.moveTo(d, 0);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function rider(r: Rig, f: Frame) {
@@ -437,6 +490,7 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
       sky(f);
       terrainLayer(f);
       bell(f);
+      sparks(f);
       trail(f);
       particles(f);
       rider(f.rig, f);

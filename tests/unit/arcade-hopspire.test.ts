@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Climb, terrain } from "../../src/worlds/arcade/games/hopspire/climb";
+import { blank, Climb, terrain } from "../../src/worlds/arcade/games/hopspire/climb";
 import { aimFromX } from "../../src/worlds/arcade/games/hopspire/input";
 import { BELL, SECTIONS, SHAPES, sectionAt } from "../../src/worlds/arcade/games/hopspire/mountain";
 import { createRig, DRUM, GRAVITY, HOP, LAUNCH, launchSpeed, REACH, step, STEP, WALL_HOLD, type Input, type Rig, type RigEvent } from "../../src/worlds/arcade/games/hopspire/rig";
@@ -198,10 +198,10 @@ describe("hopspire terrain and mountain", () => {
 
 describe("hopspire climb", () => {
   it("counts a long drop as a fall in the section it started from", () => {
-    const c = new Climb({ v: 1, x: -18, y: 36.4, time: 0, peak: 36, started: true, done: false, attempts: [], falls: [], fallen: 0, longest: 0, trail: [] });
-    c.rig.x = -17;
+    const c = new Climb({ v: 1, x: -18, y: 38, time: 0, peak: 38, started: true, done: false, attempts: blank(), falls: blank(), fallen: 0, longest: 0, trail: [], sparks: [] });
+    c.rig.x = -19;
     for (let i = 0; i < 2000 && !c.falls.some(Boolean); i++) c.tick({ aim: i < 150 ? -0.9 : 0, hold: false });
-    expect(c.falls[sectionAt(36.4)]).toBe(1);
+    expect(c.falls[sectionAt(38)]).toBe(1);
     expect(c.fallen).toBeGreaterThan(4);
     expect(c.drain().some((e) => e.kind === "fall")).toBe(true);
   });
