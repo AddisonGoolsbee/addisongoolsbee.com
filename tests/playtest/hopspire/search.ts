@@ -77,17 +77,44 @@ export const nodeKey = (r: Rig) =>
 const AIMS = Array.from({ length: 41 }, (_, i) => -1.4 + i * 0.07);
 const HOLDS = [0.06, 0.14, 0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78];
 
-export function* jumps(from: Rig): Generator<Jump> {
+export interface Cell {
+  jump: Jump;
+  a: number;
+  h: number;
+  m: number;
+}
+
+export function* jumps(from: Rig): Generator<Cell> {
   if (from.mode === "air") {
-    for (const air of AIMS) yield { aim: air, hold: 0, air };
+    for (const [a, air] of AIMS.entries()) yield { jump: { aim: air, hold: 0, air }, a, h: 0, m: 0 };
     return;
   }
-  for (const aim of AIMS)
-    for (const hold of HOLDS) {
-      yield { aim, hold, air: aim };
-      yield { aim, hold, air: 0 };
-      yield { aim, hold, air: -aim };
+  for (const [a, aim] of AIMS.entries())
+    for (const [h, hold] of HOLDS.entries()) {
+      yield { jump: { aim, hold, air: aim }, a, h, m: 0 };
+      yield { jump: { aim, hold, air: 0 }, a, h, m: 1 };
+      yield { jump: { aim, hold, air: -aim }, a, h, m: 2 };
     }
+}
+
+const cellKey = (a: number, h: number, m: number) => (a * 16 + h) * 4 + m;
+
+export function surface(r: Rig) {
+  let best = -1;
+  let dist = 0.05;
+  for (const id of terrain.near(r.fx - 0.1, r.fy - 0.1, r.fx + 0.1, r.fy + 0.1)) {
+    const s = terrain.segs[id];
+    if (Math.abs(s.nx - r.nx) > 1e-6 || Math.abs(s.ny - r.ny) > 1e-6) continue;
+    const ex = s.bx - s.ax;
+    const ey = s.by - s.ay;
+    const k = Math.max(0, Math.min(1, ((r.fx - s.ax) * ex + (r.fy - s.ay) * ey) / (ex * ex + ey * ey)));
+    const d = Math.hypot(r.fx - s.ax - ex * k, r.fy - s.ay - ey * k);
+    if (d < dist) {
+      dist = d;
+      best = id;
+    }
+  }
+  return best;
 }
 
 interface Node {
@@ -105,7 +132,7 @@ export interface Found {
   best: number;
 }
 
-export function search(from: Rig, limit: number, goal: (r: Rig, bell: boolean) => boolean = (_, bell) => bell, log = false, floor = -Infinity): Found {
+export function search(from: Rig, limit: number, goal: (r: Rig, bell: boolean) => boolean = (_, bell) => bell, log = false, floor = -Infinity, sturdy = 1): Found {
   const root: Node = { rig: from, key: nodeKey(from), parent: null, via: null, depth: 0 };
   const seen = new Map<string, Node>([[root.key, root]]);
   const open: Node[] = [root];
@@ -121,10 +148,23 @@ export function search(from: Rig, limit: number, goal: (r: Rig, bell: boolean) =
     const n = open.shift()!;
     expanded++;
     if (log && expanded % 20 === 0) console.error(`expanded ${expanded} open ${open.length} at ${n.rig.fx.toFixed(1)},${n.rig.fy.toFixed(1)} best ${best.rig.fy.toFixed(1)}`);
-    for (const j of jumps(n.rig)) {
-      const land = jump(n.rig, j);
-      if (!land.ok) continue;
-      const child: Node = { rig: land.rig, key: nodeKey(land.rig), parent: n, via: j, depth: n.depth + 1 };
+    const outcomes = new Map<number, { key: string; land: Landing; cell: Cell }>();
+    for (const cell of jumps(n.rig)) {
+      const land = jump(n.rig, cell.jump);
+      if (land.ok) outcomes.set(cellKey(cell.a, cell.h, cell.m), { key: land.bell ? "bell" : `${surface(land.rig)}`, land, cell });
+    }
+    for (const o of outcomes.values()) {
+      if (sturdy > 1) {
+        let score = 0;
+        for (let da = -1; da <= 1; da++)
+          for (let dh = -1; dh <= 1; dh++) {
+            const h = n.rig.mode === "air" ? 0 : Math.min(HOLDS.length - 1, o.cell.h + dh);
+            if (outcomes.get(cellKey(o.cell.a + da, h, o.cell.m))?.key === o.key) score++;
+          }
+        if (score < sturdy) continue;
+      }
+      const { land, cell } = o;
+      const child: Node = { rig: land.rig, key: nodeKey(land.rig), parent: n, via: cell.jump, depth: n.depth + 1 };
       if (goal(land.rig, land.bell)) return finish(child, land.bell);
       if (seen.has(child.key) || land.rig.fy < floor) continue;
       seen.set(child.key, child);

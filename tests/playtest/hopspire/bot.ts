@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { BELL, SECTIONS, sectionAt } from "../../../src/worlds/arcade/games/hopspire/mountain";
-import { jump, search, settle, start, terrain, type Jump, type Run } from "./search";
+import { BELL, SECTIONS, SPARKS, sectionAt } from "../../../src/worlds/arcade/games/hopspire/mountain";
+import { jump, search, settle, start, surface, terrain, type Jump, type Landing, type Run } from "./search";
+import { seeded } from "./noisy";
 import { noisyClimb, type ClimbResult } from "./noisy";
 import { createRig, type Rig } from "../../../src/worlds/arcade/games/hopspire/rig";
 
@@ -69,7 +70,7 @@ if (cmd === "climb") {
   const limit = Number(opt.limit ?? 4000);
   const t0 = Date.now();
   const from = opt.from ? opt.from.split(",").map(Number) : null;
-  const found = search(from ? settle(createRig(from[0], from[1])) : start(), limit, undefined, true, from ? from[1] - 14 : -Infinity);
+  const found = search(from ? settle(createRig(from[0], from[1])) : start(), limit, undefined, true, from ? from[1] - 14 : -Infinity, Number(opt.sturdy ?? 1));
   const plan: Plan = { jumps: found.path.map((p) => p.jump), lands: found.path.map((p) => ({ x: p.to.fx, y: p.to.fy })) };
   if (!from) {
     const runs: Run = [];
@@ -114,5 +115,77 @@ if (cmd === "noisy") {
     lines.push("");
   }
   writeFileSync(opt.out ?? "/tmp/hopspire/noisy.md", lines.join("\n"));
+  console.log(lines.join("\n"));
+}
+
+if (cmd === "sparks") {
+  const plan: Plan = JSON.parse(readFileSync(opt.plan, "utf8"));
+  for (const [i, [sx, sy]] of SPARKS.entries()) {
+    const starts = plan.lands.filter((l) => l.y < sy + 1).sort((a, b) => Math.hypot(a.x - sx, a.y - sy) - Math.hypot(b.x - sx, b.y - sy)).slice(0, 3);
+    let best: { jumps: number; from: string; drop: number } | null = null;
+    for (const l of starts) {
+      const from = settle(createRig(l.x, l.y + 0.02));
+      const found = search(from, Number(opt.limit ?? 40), (n) => n.mode === "planted" && Math.hypot(n.fx - sx, n.fy - (sy - 0.7)) < 1.3, false, l.y - 30);
+      if (found.path.length && Math.hypot(found.path[found.path.length - 1].to.fx - sx, found.path[found.path.length - 1].to.fy - (sy - 0.7)) < 1.3) {
+        best = { jumps: found.path.length, from: `${l.x.toFixed(1)},${l.y.toFixed(1)}`, drop: 0 };
+        break;
+      }
+    }
+    const below = terrain.ground(sx, sy - 1.2, 300);
+    console.log(JSON.stringify({ spark: i, at: [sx, sy], reachable: !!best, ...best, missLandsAt: Number.isFinite(below) ? Math.round(below) : null, missDrop: Number.isFinite(below) ? Math.round(sy - below) : null }));
+  }
+}
+
+const gauss = (rand: () => number) => Math.sqrt(-2 * Math.log(Math.max(1e-9, rand()))) * Math.cos(2 * Math.PI * rand());
+const target = (l: Landing) => (l.bell ? "bell" : `${surface(l.rig)}`);
+
+if (cmd === "odds") {
+  const plan: Plan = JSON.parse(readFileSync(opt.plan, "utf8"));
+  const samples = Number(opt.samples ?? 200);
+  const levels = [
+    { name: "steady", aim: (1.5 * Math.PI) / 180, hold: 0.02 },
+    { name: "shaky", aim: (3 * Math.PI) / 180, hold: 0.04 },
+  ];
+  const rand = seeded(7);
+  let r = start();
+  const per = SECTIONS.map(() => levels.map(() => ({ jumps: 0, p: [] as number[], drops: [] as number[] })));
+  const worst: string[] = [];
+  for (const j of plan.jumps) {
+    const exact = jump(r, j);
+    const goal = target(exact);
+    const sec = sectionAt(r.fy);
+    levels.forEach((lv, li) => {
+      let ok = 0;
+      for (let k = 0; k < samples; k++) {
+        const nj = { aim: j.aim + gauss(rand) * lv.aim, hold: Math.max(0.01, j.hold + gauss(rand) * lv.hold), air: j.air + gauss(rand) * lv.aim };
+        const l = jump(r, nj);
+        if (l.ok && target(l) === goal) ok++;
+        else {
+          const end = l.ok ? l.rig : settle(l.rig);
+          const drop = r.fy - end.fy;
+          if (drop > 4) per[sec][li].drops.push(drop);
+        }
+      }
+      per[sec][li].jumps++;
+      per[sec][li].p.push(ok / samples);
+      if (li === 0 && ok / samples < 0.6) worst.push(`${SECTIONS[sec].id} from ${r.fx.toFixed(1)},${r.fy.toFixed(1)}: ${Math.round((ok / samples) * 100)}%`);
+    });
+    r = exact.rig;
+    if (exact.bell) break;
+  }
+  const lines = ["| section | jumps | steady: chance to clear first try | steady: expected tries per jump | shaky: chance to clear first try | shaky: expected tries per jump | misses that fall > 4 m (steady) | median fall on a miss m (steady) | longest fall on a miss m |", "|---|---|---|---|---|---|---|---|---|"];
+  SECTIONS.forEach((sec, i) => {
+    const cells = levels.map((_, li) => {
+      const p = per[i][li].p;
+      const all = p.reduce((a, b) => a * b, 1);
+      const tries = p.reduce((a, b) => a + 1 / Math.max(b, 0.005), 0) / Math.max(1, p.length);
+      return [`${Math.round(all * 100)}%`, tries.toFixed(2)];
+    });
+    const d = per[i][0].drops.sort((a, b) => a - b);
+    const misses = per[i][0].p.reduce((a, b) => a + (1 - b) * samples, 0);
+    lines.push(`| ${sec.id} | ${per[i][0].jumps} | ${cells[0][0]} | ${cells[0][1]} | ${cells[1][0]} | ${cells[1][1]} | ${misses ? Math.round((d.length / misses) * 100) : 0}% | ${d.length ? Math.round(d[Math.floor(d.length / 2)]) : "-"} | ${d.length ? Math.round(Math.max(...per[i][1].drops, d[d.length - 1])) : "-"} |`);
+  });
+  lines.push("", "Hardest jumps (steady, under 60%):", ...worst.map((w) => `- ${w}`));
+  writeFileSync(opt.out ?? "/tmp/hopspire/odds.md", lines.join("\n") + "\n");
   console.log(lines.join("\n"));
 }
