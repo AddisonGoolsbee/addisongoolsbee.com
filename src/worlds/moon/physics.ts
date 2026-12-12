@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { TriMesh, World, box, capsule, convex, convexGeometry, dominantField, sphere, type Body } from "../../engine/physics3d";
+import { TriMesh, World, box, capsule, convex, convexGeometry, dominantField, sphere, uniform, type Body } from "../../engine/physics3d";
 import { createJug, type Jug } from "../../engine/props/jug";
 import { addHatchShaftColliders } from "../../engine/props/hatchShaft";
 import { MOONLET, knockMoonlet, stepMoonlet, type Moonlet } from "./moonlet";
-import { HATCH, surfaceRadius } from "./terrain";
+import { GRAVITY, HATCH, surfaceRadius } from "./terrain";
 import { normalize, scale } from "./vec";
 import { skyFields } from "./sky/layout";
 import { addColliders } from "./sky/shapes";
@@ -84,6 +84,17 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
     if (podBody) world.remove(podBody);
     podBody = world.add({ ...still, shape: podHull.shape, position: podHull.center.clone().applyQuaternion(pod.quaternion).add(pod.position), quaternion: pod.quaternion.clone() });
   };
+  const card = view.sky.card;
+  const cardTurn = card.getWorldQuaternion(new THREE.Quaternion());
+  for (const solid of view.loft.solids) world.add({ ...still, shape: box(solid.size.x, solid.size.y, solid.size.z), position: solid.center.clone().applyMatrix4(card.matrixWorld), quaternion: cardTurn });
+  const [lo, hi] = view.loft.region;
+  const region = new THREE.Box3();
+  for (const x of [lo.x, hi.x]) for (const y of [lo.y, hi.y]) for (const z of [lo.z, hi.z]) region.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(card.matrixWorld));
+  fields.list.push(uniform(view.loft.up.clone().applyQuaternion(cardTurn).multiplyScalar(-GRAVITY), region, 2));
+  fields.owner.push("moon");
+  const footUp = view.foot.group.position.clone().normalize();
+  world.add({ ...still, shape: capsule(0.1, 1.3), position: view.foot.group.position.clone().addScaledVector(footUp, 0.65), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, footUp) });
+
   const mast = view.hatch.mast.getWorldPosition(new THREE.Vector3());
   const mastUp = mast.clone().normalize();
   world.add({ ...still, shape: capsule(0.08, 1.8), position: mast.clone().addScaledVector(mastUp, 0.95), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, mastUp) });

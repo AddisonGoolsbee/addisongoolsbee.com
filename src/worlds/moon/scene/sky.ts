@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { palette } from "../../../palette";
-import { CARD_DIR, CARD_DISTANCE } from "../terrain";
+import { CARD_DIR, CARD_DISTANCE, CARD_HEIGHT, CARD_WIDTH } from "../terrain";
 import { mulberry32 } from "../vec";
-import { cardAspect, cardTexture, type CardShape } from "./card";
+import { cardTexture, type CardShape } from "./card";
+import { buildCardBack } from "./loft";
 import { radialTexture } from "./look";
 
 const STAR_VERT = `
@@ -93,15 +94,15 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
 
   const card = new THREE.Group();
   const { texture, redraw } = cardTexture(shape);
-  const width = shape === "tall" ? 150 : 190;
-  const height = width * cardAspect(shape);
+  const width = CARD_WIDTH[shape];
+  const height = CARD_HEIGHT[shape];
   const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }));
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(width * 1.7, height * 2),
     new THREE.MeshBasicMaterial({ map: soft, color: "#96aaff", opacity: 0.22, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   glow.position.z = -2;
-  card.add(glow, face);
+  card.add(glow, face, buildCardBack(shape));
   const blink = radialTexture([
     [0, "rgba(255,255,255,1)"],
     [0.2, "rgba(255,240,190,0.8)"],
@@ -128,12 +129,12 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
     card,
     cardSize: { width, height },
     redraw,
-    update(time: number, camera: THREE.PerspectiveCamera, pixelScale: number) {
+    update(time: number, camera: THREE.PerspectiveCamera, pixelScale: number, swing = 1) {
       far.position.copy(camera.position);
       field.material.uniforms.uTime.value = time;
       field.material.uniforms.uScale.value = pixelScale;
       if (!reducedMotion) {
-        euler.set(Math.sin(time * 0.21) * 0.03, Math.sin(time * 0.17 + 1) * 0.04, Math.sin(time * 0.13) * 0.02);
+        euler.set(Math.sin(time * 0.21) * 0.03 * swing, Math.sin(time * 0.17 + 1) * 0.04 * swing, Math.sin(time * 0.13) * 0.02 * swing);
         card.quaternion.copy(rest).multiply(sway.setFromEuler(euler));
       }
       lights.forEach((l, i) => {

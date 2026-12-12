@@ -75,7 +75,7 @@ const edges = {
     both: true,
     frames: {
       backstage: { unframed: "2D page: the STAGE DOOR in features/backstage" },
-      moon: { pending: "the brick door frame on the catwalk behind the bio card (moon/scene/sky.ts card group), not built yet" },
+      moon: { unframed: "scripted: the brick door on the catwalk behind the bio card (moon/scene/loft.ts), placed by the card layout" },
     },
   },
   shaft: {

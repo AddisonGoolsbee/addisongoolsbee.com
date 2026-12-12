@@ -13,6 +13,7 @@ interface MoonProbe {
   mast(): number[];
   screen(p: Point): [number, number];
   sky: { go(spot: string): void; near(item: string): Point; pad(id: string): void };
+  loft(): { arrive: Point; grip: Point; foot: Point; end: Point; up: Point };
 }
 
 declare global {
@@ -34,6 +35,7 @@ async function openMoon(page: Page, path = "/moon") {
   await page.waitForFunction(() => !!window.__moon);
 }
 
+const STAGE_DOOR = { edge: "stage-door", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] };
 const RUNGS_UP = { edge: "shaft", phase: "climb", offset: [0.3, -3, 0], yaw: -Math.PI / 2, pitch: 0.5, velocity: [0, 0.6, 0] };
 
 async function recordHandoffs(page: Page) {
@@ -549,6 +551,74 @@ test.describe("the moon", () => {
     expect(sent!.offset[1]).toBeLessThan(-3);
     expect(sent!.offset[0]).toBeGreaterThan(0.2);
     expect(sent!.velocity[1]).toBeLessThan(0);
+  });
+
+  test("the stage door opens onto the catwalk behind the card facing out, and walking back through it returns to the page", async ({ page }) => {
+    await recordHandoffs(page);
+    await arriveBy(page, STAGE_DOOR);
+    await expect(world(page)).toHaveAttribute("data-mode", "play");
+    await expect(world(page)).toHaveAttribute("data-place", "loft");
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    expect(await page.evaluate(() => history.state?.handoff ?? null)).toBeNull();
+    const { arrive, end } = await probe(page, (m) => m.loft());
+    const out = end.map((c, i) => c - arrive[i]);
+    const n = Math.hypot(...out);
+    const look = (await stat(page, "look"))!.split(" ").map(Number);
+    expect(look.reduce((sum, c, i) => sum + (c * out[i]) / n, 0)).toBeGreaterThan(0.8);
+    await page.waitForTimeout(1_500);
+    await expect(world(page)).toHaveAttribute("data-place", "loft");
+    await page.keyboard.down("KeyS");
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+    await page.keyboard.up("KeyS");
+    expect(await lastHandoff(page)).toEqual(STAGE_DOOR);
+    await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut", { timeout: 15_000 });
+    await page.goBack();
+    await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(world(page)).toHaveAttribute("data-place", "loft");
+  });
+
+  test("the fly line rides you down from the catwalk to the rope foot and back up again", async ({ page }) => {
+    await arriveBy(page, STAGE_DOOR);
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    const { grip, foot, end } = await probe(page, (m) => m.loft());
+    await probe(page, (m, p: Point) => m.face(p), end);
+    await page.keyboard.down("KeyW");
+    await expect.poll(async () => Math.hypot(...(await position(page)).map((c, i) => c - end[i])), { timeout: 10_000 }).toBeLessThan(1.2);
+    await page.keyboard.up("KeyW");
+    await probe(page, (m, p: Point) => m.face(p), grip);
+    await aimCentre(page);
+    await expect(world(page)).toHaveAttribute("data-hover", "line-top");
+    await expect(page.getByTestId("interact-label")).toHaveText("Fly line");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-mode", "line");
+    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+    await expect(world(page)).toHaveAttribute("data-place", "rope");
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await probe(page, (m, p: Point) => m.face(p), foot);
+    await aimCentre(page);
+    await expect(world(page)).toHaveAttribute("data-hover", "line-foot");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-mode", "line");
+    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+    await expect(world(page)).toHaveAttribute("data-place", "loft");
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+  });
+
+  test("under reduced motion the fly line fades you straight to the rope foot", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await arriveBy(page, STAGE_DOOR);
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    const { grip, end } = await probe(page, (m) => m.loft());
+    await probe(page, (m, p: Point) => m.face(p), end);
+    await page.keyboard.down("KeyW");
+    await expect.poll(async () => Math.hypot(...(await position(page)).map((c, i) => c - end[i])), { timeout: 10_000 }).toBeLessThan(1.2);
+    await page.keyboard.up("KeyW");
+    await probe(page, (m, p: Point) => m.face(p), grip);
+    await aimCentre(page);
+    await expect(world(page)).toHaveAttribute("data-hover", "line-top");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-place", "rope", { timeout: 3_000 });
+    await expect(world(page)).toHaveAttribute("data-mode", "play");
   });
 
   test("turning the wheel by hand opens the hatch, falling in hands the fall to the vault, and Back returns to the open hatch", async ({ page }) => {

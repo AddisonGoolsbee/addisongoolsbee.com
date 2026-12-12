@@ -1,4 +1,4 @@
-import { angleBetween, dot, mulberry32, normalize, rotateAround, surfacePoint, type V3 } from "./vec";
+import { addScaled, angleBetween, cross, dot, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 
 export const RADIUS = 36;
 export const GRAVITY = 4.2;
@@ -35,7 +35,17 @@ export const DIP = surfacePoint(SPAWN, heading(-28), 0.32);
 export const DUST: V3 = normalize([-0.62, -0.68, -0.39]);
 export const SLING = surfacePoint(SPAWN, heading(70), 8 / RADIUS);
 export const POD_SITE = surfacePoint(SPAWN, heading(150), 0.5);
-export const ROPE_FOOT = CARD_DIR;
+export type CardLayout = "wide" | "tall";
+export const CARD_WIDTH: Record<CardLayout, number> = { wide: 190, tall: 150 };
+export const CARD_HEIGHT: Record<CardLayout, number> = { wide: (190 * 960) / 1600, tall: (150 * 1500) / 1100 };
+export const CARD_AXES = (() => {
+  const z = scale(CARD_DIR, -1);
+  const x = normalize(cross([0, 1, 0], z));
+  return { x, y: cross(z, x), z };
+})();
+export const LOFT_REACH = 11.5;
+export const ropeFoot = (layout: CardLayout) => normalize(addScaled(scale(CARD_DIR, CARD_DISTANCE), CARD_AXES.y, -(CARD_HEIGHT[layout] / 2 + LOFT_REACH)));
+export const ROPE_FEET = [ropeFoot("wide"), ropeFoot("tall")];
 export const FAR_SEAM = normalize([-0.2, -0.95, 0.15]);
 
 export const HATCH_CRATER = 0.17;
@@ -59,7 +69,7 @@ const keepClear: { dir: V3; radius: number }[] = [
 
 const keepClearSites: { dir: V3; radius: number }[] = [
   { dir: POD_SITE, radius: 0.12 },
-  { dir: ROPE_FOOT, radius: 0.1 },
+  ...ROPE_FEET.map((dir) => ({ dir, radius: 0.1 })),
   { dir: FAR_SEAM, radius: 0.1 },
 ];
 

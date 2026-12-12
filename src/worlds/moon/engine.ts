@@ -13,13 +13,13 @@ import { cardFonts } from "./scene/card";
 import { plant, frame as surfaceFrame } from "./scene/props";
 import type { Sound } from "./sound";
 import { CARD_DIR, HATCH, PAD, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
-import { addScaled, angleBetween, cross, distance, dot, headingTowards, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
+import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
 import { buildWorld, disposeScene } from "./world";
 import { createSky } from "./sky/hop";
-import { dissolve, type Handoff } from "../../engine/handoff";
+import { dissolve, still, type Handoff } from "../../engine/handoff";
 import { absolute, frameOf, relative } from "../../engine/portals";
 
-export type Mode = "intro" | "play" | "launch" | "descend" | "pod";
+export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff };
 
 export interface Hud {
@@ -45,6 +45,9 @@ const PAD_EXIT = 60;
 const POD_DROP = 150;
 const CLIMB_PITCH = Math.PI / 2;
 const CLIMB_SPEED = 0.44;
+const ALOFT = 200;
+const LINE_TIME = 9;
+const LINE_JOIN = 0.8;
 const STRIDE = 0.85;
 const HELD_FLAG = 0.22;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
@@ -59,7 +62,7 @@ export function startMoon(o: MoonOptions) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setClearColor("#05070f");
   const view = buildWorld(reducedMotion, root.clientWidth < root.clientHeight ? "tall" : "wide");
-  const { scene, camera, sky: stars, hatch: hatchView, pad, flag, towers, dust, prints } = view;
+  const { scene, camera, sky: stars, hatch: hatchView, pad, flag, towers, dust, prints, loft } = view;
   const hand = carryPocket(scene, camera);
 
   const hatchUp = normalize(HATCH);
@@ -107,8 +110,7 @@ export function startMoon(o: MoonOptions) {
   const character = new CharacterController(world, { position: ground(SPAWN), up: v(SPAWN), forward: v(startHeading), shadow: scene, ...PLAYER });
   const grabber = new Grabber(world, character.body);
 
-  const stand = (feet: THREE.Vector3, fwd: V3, pitch: number) => {
-    const up = feet.clone().normalize();
+  const stand = (feet: THREE.Vector3, fwd: V3, pitch: number, up = feet.clone().normalize()) => {
     character.teleport(feet.clone().addScaledVector(up, 0.02), up);
     character.forward.copy(v(fwd)).projectOnPlane(up).normalize();
     character.yaw = 0;
@@ -122,8 +124,29 @@ export function startMoon(o: MoonOptions) {
   let introT = 0;
   let introHurry = false;
   const introInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
+  const card = stars.card;
+  card.updateMatrixWorld(true);
+  const loftMatrix = card.matrixWorld.clone();
+  const loftInverse = loftMatrix.clone().invert();
+  const loftUp = loft.up.clone().transformDirection(loftMatrix);
+  const loftOut = loft.out.clone().transformDirection(loftMatrix);
+  const loftSide = new THREE.Vector3(1, 0, 0).transformDirection(loftMatrix);
+  const loftArrive = loft.arrive.clone().applyMatrix4(loftMatrix);
+  const loftEnd = loft.end.clone().applyMatrix4(loftMatrix);
+  const loftHere = (): Here => ({ pos: a(loftArrive), fwd: a(loftOut), pitch: -0.3, hatch: false });
+  const standInLoft = (feet: THREE.Vector3, fwd: THREE.Vector3, pitch: number) => stand(feet, a(fwd), pitch, loftUp);
+  const aloft = () => character.body.position.length() > ALOFT;
+  const footUp = v(view.footDir);
+  const footAnchor = view.foot.group.localToWorld(view.foot.anchor.clone());
+  const footFacing = headingTowards(view.footDir, SPAWN);
+  const footSpot = ground(surfacePoint(view.footDir, footFacing, 1.3 / RADIUS));
+
   if (arrival.kind === "resume") {
-    stand(ground(arrival.here.pos), arrival.here.fwd, arrival.here.pitch);
+    if (length(arrival.here.pos) > ALOFT) standInLoft(loftArrive, loftOut, arrival.here.pitch);
+    else stand(ground(arrival.here.pos), arrival.here.fwd, arrival.here.pitch);
+    mode = "play";
+  } else if (arrival.kind === "handoff" && arrival.h.edge === "stage-door") {
+    standInLoft(loftArrive, loftOut, -0.3);
     mode = "play";
   } else if (arrival.kind === "handoff" && arrival.h.edge === "moon-pad") {
     const pose = absolute(frameOf("moon-pad", "moon"), arrival.h);
@@ -149,7 +172,8 @@ export function startMoon(o: MoonOptions) {
     if (reducedMotion) mode = "play";
   }
   const rimHere = (): Here => ({ pos: scale(rimSpot(2.4), RADIUS), fwd: rimOut, pitch: -0.35, hatch: true });
-  let safe: Here = arrival.kind === "resume" ? arrival.here : shaftArrival ? rimHere() : { pos: scale(SPAWN, RADIUS), fwd: startHeading, pitch: 0, hatch: false };
+  const doorArrival = arrival.kind === "handoff" && arrival.h.edge === "stage-door";
+  let safe: Here = arrival.kind === "resume" ? arrival.here : shaftArrival ? rimHere() : doorArrival ? loftHere() : { pos: scale(SPAWN, RADIUS), fwd: startHeading, pitch: 0, hatch: false };
   if (shaftArrival) seen.add("hatch");
 
   let time = 0;
@@ -170,6 +194,7 @@ export function startMoon(o: MoonOptions) {
     character.fly(true);
   }
   let pendingLeave: { route: string; h: Handoff } | null = null;
+  let line: { down: boolean; t: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion }; settle: { pos: THREE.Vector3; quat: THREE.Quaternion } | null; after: number } | null = null;
   let launchT = 0;
   let wheelKick = 0;
   let padPress = 0;
@@ -350,6 +375,40 @@ export function startMoon(o: MoonOptions) {
     }),
   );
 
+  const landLine = (down: boolean) => {
+    if (down) {
+      stand(footSpot, footFacing, 0);
+      safe = { pos: a(footSpot), fwd: footFacing, pitch: 0, hatch: false };
+    } else {
+      standInLoft(loftEnd, loftOut.clone().negate(), 0);
+      safe = loftHere();
+    }
+    sound.land(3);
+  };
+  const ride = (down: boolean) => {
+    if (grabber.held) return;
+    mode = "line";
+    sound.creak();
+    if (reducedMotion) {
+      hud.fade("#05070f", 1, 200);
+      later.push({
+        at: time + 0.25,
+        run: () => {
+          landLine(down);
+          mode = "play";
+          hud.fade("#05070f", 0, 300);
+        },
+      });
+      return;
+    }
+    sound.whoosh(LINE_TIME * 0.8);
+    line = { down, t: 0, from: { pos: camera.position.clone(), quat: camera.quaternion.clone() }, settle: null, after: 0 };
+  };
+  offTargets.push(
+    interact.register({ id: "line-top", label: "Fly line", object: loft.grip, enabled: () => mode === "play" && aloft() && !grabber.held, act: () => ride(true) }),
+    interact.register({ id: "line-foot", label: "Fly line", object: view.foot.grip, enabled: () => mode === "play" && !aloft() && !grabber.held, act: () => ride(false) }),
+  );
+
   const sky = createSky({
     world,
     owner: physics.fields.owner,
@@ -437,13 +496,13 @@ export function startMoon(o: MoonOptions) {
         startLaunch();
       }
       sound.jump();
-      if (sky.where === "moon") dust.emit(a(feet), up, 6, 0.8, 0.5);
+      if (sky.where === "moon" && !aloft()) dust.emit(a(feet), up, 6, 0.8, 0.5);
     }
     if (character.landed !== landed) {
       landed = character.landed;
       if (fallSpeed > 0.6) {
         const k = Math.min(1, fallSpeed / 7);
-        if (sky.where === "moon") dust.emit(a(feet), up, Math.round(8 + 30 * k), 0.8 + 2 * k, 0.5 + k);
+        if (sky.where === "moon" && !aloft()) dust.emit(a(feet), up, Math.round(8 + 30 * k), 0.8 + 2 * k, 0.5 + k);
         sound.land(fallSpeed);
       }
       if (closeAfterClimb && !climbing && character.grounded) {
@@ -528,7 +587,7 @@ export function startMoon(o: MoonOptions) {
       wheelKick = Math.max(wheelKick, 0.3);
       Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
     }
-    sky.step(dt);
+    if (!aloft()) sky.step(dt);
     physics.keep(dt);
     if (grabber.held) {
       character.eye(world.alpha, eye);
@@ -553,6 +612,10 @@ export function startMoon(o: MoonOptions) {
           ...relative(frameOf("shaft", "moon"), { position: a(character.feet), look: a(camera.getWorldDirection(new THREE.Vector3())), velocity: a(character.body.velocity) }),
         },
       };
+    }
+    if (mode === "play" && !pendingLeave && aloft() && loft.door(character.feet.applyMatrix4(loftInverse))) {
+      safe = loftHere();
+      pendingLeave = { route: "/", h: still("stage-door") };
     }
     if (mode === "launch") launchT += dt;
 
@@ -653,6 +716,41 @@ export function startMoon(o: MoonOptions) {
     hud.started();
   };
 
+  const ropeTop = () => card.localToWorld(loft.top.clone());
+  const rideLine = (dt: number, r: NonNullable<typeof line>) => {
+    if (!r.settle) {
+      r.t += dt;
+      const u = Math.min(1, r.t / LINE_TIME);
+      const e = u * u * u * (u * (u * 6 - 15) + 10);
+      const top = ropeTop();
+      const span = top.distanceTo(footAnchor);
+      const high = 1.4 / span;
+      const low = 1 - 0.4 / span;
+      const w = r.down ? high + (low - high) * e : low + (high - low) * e;
+      const up = loftUp.clone().lerp(footUp, w).normalize();
+      const at = top.clone().lerp(footAnchor, w).addScaledVector(loftSide, 0.35);
+      const target = r.down ? footAnchor.clone().addScaledVector(v(footFacing), 30) : loftArrive.clone().addScaledVector(loftUp, 1.6);
+      const join = Math.min(1, r.t / LINE_JOIN);
+      const j = join * join * (3 - 2 * join);
+      camera.position.lerpVectors(r.from.pos, at, j);
+      camera.quaternion.slerpQuaternions(r.from.quat, new THREE.Quaternion().setFromRotationMatrix(lookAt.lookAt(at, target, up)), j);
+      camera.fov = fieldOfView();
+      camera.updateProjectionMatrix();
+      if (u < 1) return;
+      r.settle = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
+      landLine(r.down);
+      return;
+    }
+    r.after += dt;
+    const k = Math.min(1, r.after / LINE_JOIN);
+    const e = k * k * (3 - 2 * k);
+    camera.position.lerpVectors(r.settle.pos, camera.position.clone(), e);
+    camera.quaternion.slerpQuaternions(r.settle.quat, camera.quaternion.clone(), e);
+    if (k < 1) return;
+    line = null;
+    mode = "play";
+  };
+
   const placeCamera = (dt: number, hurry: boolean) => {
     if (mode === "intro") {
       introT += dt * (hurry ? 4 : 1);
@@ -674,6 +772,10 @@ export function startMoon(o: MoonOptions) {
     character.place(camera, look.pitch, world.alpha, dt, { fov: fieldOfView() + sky.kick, reduced: reducedMotion });
     if (mode === "pod" && podRide) {
       ridePod(dt, podRide);
+      return;
+    }
+    if (mode === "line" && line) {
+      rideLine(dt, line);
       return;
     }
     const up = v(padUp);
@@ -706,6 +808,7 @@ export function startMoon(o: MoonOptions) {
 
   const stationSpin = new THREE.Vector3(0, 1, 0);
   const placeProps = (dt: number) => {
+    view.rope.span(ropeTop(), footAnchor);
     if (!reducedMotion) view.station.group.rotateOnAxis(stationSpin, dt * 0.03);
     view.station.lights.forEach((l, i) => (l.material.opacity = reducedMotion ? 1 : 0.25 + 0.75 * Math.max(0, Math.sin(time * 1.7 + i * 1.6)) ** 6));
     view.moonlet.position.lerpVectors(physics.moonletBody.previous.position, physics.moonletBody.position, world.alpha);
@@ -762,7 +865,9 @@ export function startMoon(o: MoonOptions) {
 
   const place = () => {
     const feet = a(character.feet);
+    if (aloft()) return "loft";
     if (sky.where !== "moon") return sky.where;
+    if (angleBetween(normalize(feet), view.footDir) * RADIUS < 3) return "rope";
     if (distance(feet, hatchBase) < 5) return "hatch";
     if (angleBetween(normalize(feet), padUp) * RADIUS < 3) return "pad";
     if (angleBetween(normalize(feet), normalize(view.signBase)) * RADIUS < 9) return "henge";
@@ -850,7 +955,7 @@ export function startMoon(o: MoonOptions) {
     placeProps(dt);
     interact.update();
     const pixel = renderer.getPixelRatio();
-    stars.update(time, camera, pixel);
+    stars.update(time, camera, pixel, Math.min(1, Math.max(0, (260 - camera.position.length()) / 120)));
     dust.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
     hand.update(dt);
     renderer.render(scene, camera);
@@ -892,6 +997,7 @@ export function startMoon(o: MoonOptions) {
       return [((q.x + 1) / 2) * root.clientWidth, ((1 - q.y) / 2) * root.clientHeight];
     },
     sky: sky.probe,
+    loft: () => ({ arrive: loftArrive.toArray(), grip: loft.grip.getWorldPosition(new THREE.Vector3()).toArray(), foot: view.foot.grip.getWorldPosition(new THREE.Vector3()).toArray(), end: loftEnd.toArray(), up: loftUp.toArray() }),
   };
   if (import.meta.env.DEV) (window as unknown as { __moon: typeof probe }).__moon = probe;
 
