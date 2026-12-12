@@ -208,20 +208,21 @@ export function createInteract(o: InteractOptions) {
 
   const pull = (from: Vector2, to: Vector2) => {
     const h = held;
-    if (!h) return;
+    if (!h) return false;
     const m = h.grip.motion;
     ray.setFromCamera(to, o.camera);
     const amount = m.kind === "turn" ? turn(h.at, m, from, to) : tangent(h.at, dir.copy(m.axis).normalize());
-    if (amount === null) return;
+    if (amount === null) return false;
     const moved = h.grip.move(amount);
-    if (held !== h) return;
+    if (held !== h) return false;
     const applied = typeof moved === "number" ? moved : amount;
     if (m.kind === "turn") h.at.sub(m.center).applyAxisAngle(axis, applied).add(m.center);
     else h.at.addScaledVector(dir, applied);
+    return Math.abs(applied - amount) > 1e-9;
   };
 
   const begin = (t: Target, at: Vector3, e: PointerEvent) => {
-    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last: toNdc(e.clientX, e.clientY, new Vector2()) };
+    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last: project(at, new Vector2()) };
     o.look.enabled = false;
     t.grip!.start?.(at.clone());
   };
@@ -278,11 +279,15 @@ export function createInteract(o: InteractOptions) {
     if (e.pointerType === "mouse" && o.look.locked) {
       if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
       const r = o.surface.getBoundingClientRect();
-      project(held.at, held.last);
       ndc.copy(held.last);
       ndc.x += (e.movementX * 2) / r.width;
       ndc.y -= (e.movementY * 2) / r.height;
-    } else toNdc(e.clientX, e.clientY, ndc);
+      const from = before.copy(held.last);
+      held.last.copy(ndc);
+      if (pull(from, ndc) && held) project(held.at, held.last);
+      return;
+    }
+    toNdc(e.clientX, e.clientY, ndc);
     const from = before.copy(held.last);
     held.last.copy(ndc);
     pull(from, ndc);
@@ -292,11 +297,11 @@ export function createInteract(o: InteractOptions) {
       press.id = -1;
       const found = pick();
       if (o.look.paused) return;
-      if (found && found.target === press.target) point = found.point;
+      hovered = press.target;
       if ((found?.target ?? null) === press.target) {
-        hovered = press.target;
+        if (found) point = found.point;
         act("click");
-      }
+      } else if (!handUse(!!press.target)) o.intercept?.("click");
     }
     const finger = e.pointerType === "touch" && (e.pointerId === tap.id || e.pointerId === held?.pointer);
     if (held && e.pointerId === held.pointer) letGo();

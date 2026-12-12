@@ -1,17 +1,16 @@
 import * as THREE from "three";
-import { TriMesh, World, box, capsule, convex, convexGeometry, dominantField, sphere, uniform, type Body } from "../../engine/physics3d";
+import { TriMesh, World, box, capsule, convex, convexGeometry, dominantField, planet, sphere, uniform, type Body, type GravityField } from "../../engine/physics3d";
 import { createJug, type Jug } from "../../engine/props/jug";
 import { addHatchShaftColliders } from "../../engine/props/hatchShaft";
 import { MOONLET, knockMoonlet, stepMoonlet, type Moonlet } from "./moonlet";
-import { GRAVITY, HATCH, surfaceRadius } from "./terrain";
+import { GRAVITY, HATCH, RADIUS, surfaceRadius } from "./terrain";
 import { normalize, scale } from "./vec";
-import { skyFields } from "./sky/layout";
-import { addColliders } from "./sky/shapes";
 import { SLAB, type buildWorld } from "./world";
 import { COLLAR, COLLAR_SEGMENTS } from "./scene/props";
 
 export const PLAYER = { speed: 5, sprint: 1.5 };
 export const LID_HEIGHT = 0.3;
+const MOON_RANGE = 56;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -30,8 +29,8 @@ const FILLS = [0.9, 0.55, 0.3];
 const OPEN_TOWER = 5;
 
 export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: Moonlet) {
-  const fields = skyFields();
-  const world = new World({ gravity: fields.list });
+  const fields: GravityField[] = [planet(new THREE.Vector3(), RADIUS, GRAVITY, MOON_RANGE, "moon")];
+  const world = new World({ gravity: fields });
   const still = { kind: "static" as const, friction: 0.9, restitution: 0.1, grabbable: false };
 
   const ground = TriMesh.fromGeometry(view.ground.geometry, undefined, { cell: 2.5, friction: 0.9, restitution: 0.15 });
@@ -52,7 +51,6 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
     }
   addHatchShaftColliders(world, view.hatch.shaft);
   for (const mesh of [view.pad.base]) world.addMesh(TriMesh.fromGeometry(mesh.geometry, mesh.matrixWorld, { cell: 1, friction: 0.9, restitution: 0.1 }));
-  addColliders(world);
 
   for (const { mesh } of view.boulders) {
     const hull = convexGeometry(mesh.geometry, 48);
@@ -90,8 +88,7 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
   const [lo, hi] = view.loft.region;
   const region = new THREE.Box3();
   for (const x of [lo.x, hi.x]) for (const y of [lo.y, hi.y]) for (const z of [lo.z, hi.z]) region.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(card.matrixWorld));
-  fields.list.push(uniform(view.loft.up.clone().applyQuaternion(cardTurn).multiplyScalar(-GRAVITY), region, 2));
-  fields.owner.push("moon");
+  fields.push(uniform(view.loft.up.clone().applyQuaternion(cardTurn).multiplyScalar(-GRAVITY), region, 2));
   const footUp = view.foot.group.position.clone().normalize();
   world.add({ ...still, shape: capsule(0.1, 1.3), position: view.foot.group.position.clone().addScaledVector(footUp, 0.65), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, footUp) });
 
@@ -137,7 +134,7 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
     for (const l of loose) l.jug?.dispose();
   };
 
-  return { world, fields, ground, moonletBody, loose, setLid, placePod, keep, dispose };
+  return { world, ground, moonletBody, loose, setLid, placePod, keep, dispose };
 }
 
 export type MoonPhysics = ReturnType<typeof createMoonPhysics>;

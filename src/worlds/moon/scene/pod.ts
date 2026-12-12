@@ -94,35 +94,3 @@ export function buildPodCrater() {
   group.visible = false;
   return group;
 }
-
-export function buildStation() {
-  const group = new THREE.Group();
-  const hull = toon({ color: mix("starlight", "dusk", 0.2) });
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 7, 10), hull);
-  hub.rotation.z = Math.PI / 2;
-  group.add(hub);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.7, 6, 18), toon({ color: mix("starlight", "gold", 0.15) }));
-  ring.rotation.y = Math.PI / 2;
-  group.add(ring);
-  const truss = new THREE.Mesh(new THREE.BoxGeometry(34, 0.5, 0.5), toon({ color: "dusk" }));
-  group.add(truss);
-  const panelMat = toon({ color: mix("dusk", "crystal", 0.25), glow: 0.15 });
-  for (const x of [-12.5, -7, 7, 12.5])
-    for (const z of [-2.6, 2.6]) {
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 4), panelMat);
-      panel.position.set(x, 0, z);
-      group.add(panel);
-    }
-  const lights = [
-    ["rgba(255,207,63,0.9)", new THREE.Vector3(17.2, 0, 0)],
-    ["rgba(255,77,109,0.9)", new THREE.Vector3(-17.2, 0, 0)],
-    ["rgba(255,207,63,0.9)", new THREE.Vector3(0, 2.4, 0)],
-    ["rgba(111,233,255,0.9)", new THREE.Vector3(0, -5.4, 0)],
-  ].map(([color, at]) => {
-    const s = glowSprite(color as string, 3);
-    s.position.copy(at as THREE.Vector3);
-    group.add(s);
-    return s;
-  });
-  return { group, lights };
-}

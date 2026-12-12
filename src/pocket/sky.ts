@@ -1,11 +1,5 @@
 import type { Defs } from "./types";
 
-export const SKY_PLACES = {
-  sprig: "moon:sprig",
-  locket: "moon:locket",
-  inkwell: "moon:inkwell",
-} as const;
-
 export const GALAXY_SKY_PLACES = {
   sprig: "galaxy:sprig",
   locket: "galaxy:locket",
@@ -29,9 +23,6 @@ export const sky: Defs = {
     { id: "sky-lantern", name: "A Lit Inkwell", blurb: "Little lights go round it now.", model: { shape: "orb", color: "#ffcf3f", accent: "#a26bff" } },
   ],
   places: [
-    { id: SKY_PLACES.sprig, world: "moon" },
-    { id: SKY_PLACES.locket, world: "moon" },
-    { id: SKY_PLACES.inkwell, world: "moon" },
     { id: GALAXY_SKY_PLACES.sprig, world: "galaxy" },
     { id: GALAXY_SKY_PLACES.locket, world: "galaxy" },
     { id: GALAXY_SKY_PLACES.inkwell, world: "galaxy" },
@@ -40,10 +31,10 @@ export const sky: Defs = {
     { a: "sky-pear", b: "sky-root", makes: "sky-sapling" },
     { a: "sky-night", b: "sky-grit", makes: "sky-orbit" },
   ],
-  uses: [SKY_PLACES, GALAXY_SKY_PLACES].flatMap((at) => [
-    { item: "sky-sapling", place: at.sprig, unlock: "sky-grove", delay: SKY_DELAYS.grow },
-    { item: "sky-orbit", place: at.inkwell, unlock: "sky-lantern", delay: SKY_DELAYS.light },
-  ]),
+  uses: [
+    { item: "sky-sapling", place: GALAXY_SKY_PLACES.sprig, unlock: "sky-grove", delay: SKY_DELAYS.grow },
+    { item: "sky-orbit", place: GALAXY_SKY_PLACES.inkwell, unlock: "sky-lantern", delay: SKY_DELAYS.light },
+  ],
 };
 
 let registered = false;
