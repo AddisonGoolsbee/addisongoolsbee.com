@@ -97,7 +97,7 @@ export function drawCard(repo: Repo) {
   const top = 92 + title.length * 54;
   g.font = "600 21px Nunito, sans-serif";
   g.fillStyle = "rgba(232,237,255,.72)";
-  wrapLines(g, repo.description || `${repo.commits.length} commits`, CARD_W - 72, 3).forEach((t, i) => g.fillText(t, 36, top + 6 + i * 28));
+  wrapLines(g, repo.description || `${repo.commits.length} ${repo.commits.length === 1 ? "commit" : "commits"}`, CARD_W - 72, 3).forEach((t, i) => g.fillText(t, 36, top + 6 + i * 28));
   g.font = "700 19px Nunito, sans-serif";
   g.fillStyle = tint;
   g.fillText([repo.language, yearsActive(repo)].filter(Boolean).join("  ·  "), 36, CARD_H - 30);
