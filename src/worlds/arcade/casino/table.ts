@@ -356,7 +356,7 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
     countEl.textContent = Math.round(shown).toLocaleString("en-US");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.drawImage(bg, 0, 0, w, h);
-    if (showDealer) dealer.draw(ctx, seat[0], seat[1], seatR, clock, host.reducedMotion, seat[0] > w * 0.6 ? -1 : 1);
+    if (showDealer) dealer.draw(ctx, seat[0], seat[1], seatR, clock, host.reducedMotion, seat[0] > w * 0.75 ? 0 : seat[0] > w * 0.6 ? -1 : 1);
     draw(ctx, clock, dt);
     flightsStep();
   };

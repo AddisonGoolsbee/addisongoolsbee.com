@@ -133,14 +133,17 @@ const mount: ArcadeMount = (root, host) => {
     ctx.ellipse(x, y + r * 0.08, r * 1.05, r * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
     const top = y - up * r * 1.1;
-    const n = 7;
+    const n = 8;
     for (let i = 0; i < n; i++) {
-      const a0 = Math.PI + (i / n) * Math.PI;
-      const a1 = Math.PI + ((i + 1) / n) * Math.PI;
-      for (const [b0, b1, k] of [[0, 0.55, 0], [0.55, 1, 1]] as const) {
-        const ring = (a: number, b: number): [number, number] => [x + Math.cos(a) * r * Math.cos((b * Math.PI) / 2), top + Math.sin(a) * r * 0.2 * Math.cos((b * Math.PI) / 2) - Math.sin((b * Math.PI) / 2) * r * 1.05];
-        const lit = Math.cos(((i + 0.5) / n) * Math.PI + 0.9) * 0.28 + k * 0.1;
-        ctx.fillStyle = shade(palette.go, lit - 0.1);
+      const a0 = (i / n) * Math.PI;
+      const a1 = ((i + 1) / n) * Math.PI;
+      for (const [b0, b1, k] of [[0, 0.5, 0], [0.5, 0.8, 1], [0.8, 1, 2]] as const) {
+        const ring = (a: number, b: number): [number, number] => {
+          const q = Math.cos((b * Math.PI) / 2);
+          return [x + Math.cos(a) * r * q, top + Math.sin(a) * r * 0.22 * q - Math.sin((b * Math.PI) / 2) * r * 1.05];
+        };
+        const lit = -Math.cos(((i + 0.5) / n) * Math.PI + 0.5) * 0.22 + k * 0.08;
+        ctx.fillStyle = shade(palette.go, lit - 0.08);
         ctx.beginPath();
         ctx.moveTo(...ring(a0, b0));
         ctx.lineTo(...ring(a1, b0));
@@ -148,16 +151,16 @@ const mount: ArcadeMount = (root, host) => {
         ctx.lineTo(...ring(a0, b1));
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
       }
     }
-    ctx.fillStyle = palette.gold;
+    ctx.strokeStyle = palette.gold;
+    ctx.lineWidth = r * 0.1;
     ctx.beginPath();
-    ctx.ellipse(x, top, r, r * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = shade(palette.go, -0.2);
-    ctx.beginPath();
-    ctx.ellipse(x, top - r * 0.03, r * 0.9, r * 0.16, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
+    ctx.ellipse(x, top, r, r * 0.22, 0, 0, Math.PI);
+    ctx.stroke();
     ctx.fillStyle = palette.gold;
     ctx.beginPath();
     ctx.arc(x, top - r * 1.1, 1.4 * u, 0, Math.PI * 2);

@@ -15,6 +15,12 @@ describe("twin peek", () => {
     }
   });
 
+  it("shuffles the pairs apart", () => {
+    const rng = createRng(8);
+    const apart = Array.from({ length: 40 }, () => layout(rng, 3)).filter((b) => b[0] !== b[1] || b[2] !== b[3]);
+    expect(apart.length).toBeGreaterThan(30);
+  });
+
   it("gets harder each board: never fewer cards, fewer misses per pair, a shorter peek", () => {
     for (let i = 1; i < LADDER.length; i++) {
       expect(LADDER[i].pairs).toBeGreaterThanOrEqual(LADDER[i - 1].pairs);

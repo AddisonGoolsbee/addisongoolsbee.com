@@ -98,7 +98,7 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const geometry = () => {
-    const s = t.h * 0.7;
+    const s = t.h * 0.64;
     const c = s / 5;
     return { c, x0: t.w * 0.47 - s / 2, y0: t.h * 0.52 - s / 2 };
   };
@@ -114,12 +114,12 @@ const mount: ArcadeMount = (root, host) => {
   const sidePoint = (side: Side): [number, number] => {
     const { c, x0, y0 } = geometry();
     const mid = [x0 + 2.5 * c, y0 + 2.5 * c];
-    const out = 2.5 * c + c * 0.62;
+    const out = 2.5 * c + c * 0.5;
     return side === "top" ? [mid[0], mid[1] - out] : side === "bottom" ? [mid[0], mid[1] + out] : side === "left" ? [mid[0] - out, mid[1]] : [mid[0] + out, mid[1]];
   };
   const at = (s: Spot): [number, number] => (s.kind === "side" ? sidePoint(s.side) : s.kind === "corner" ? cellPoint(s.cell) : tilePoint(PICTURES.indexOf(s.p)));
 
-  t.host(t.w * 0.89, t.h * 0.42, t.w * 0.05);
+  t.host(t.w * 0.885, t.h * 0.42, t.w * 0.05);
   t.tap((x, y) => {
     const { c, x0, y0 } = geometry();
     const cx = Math.floor((x - x0) / c);
@@ -152,7 +152,7 @@ const mount: ArcadeMount = (root, host) => {
 
   t.draw((ctx, now) => {
     const u = t.w / 100;
-    t.host(t.w * 0.89, t.h * 0.42, t.w * 0.05);
+    t.host(t.w * 0.885, t.h * 0.42, t.w * 0.05);
     if (phase === "running") {
       const p = Math.min(1, (now - began) / span);
       const pos = from + Math.round(steps * (1 - (1 - p) ** 3));
@@ -181,7 +181,14 @@ const mount: ArcadeMount = (root, host) => {
         ctx.lineWidth = c * 0.06;
         ctx.stroke();
       }
-      drawGlyph(ctx, RING[i], px, py, c * 0.27);
+      drawGlyph(ctx, RING[i], px, py - (corner ? c * 0.08 : 0), c * 0.27);
+      if (corner) {
+        ctx.font = font(c * 0.17, 700);
+        ctx.fillStyle = glow ? palette.ink : palette.gold;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("×15", px, py + c * 0.3);
+      }
     }
     for (const side of SIDES) {
       const [sx, sy] = sidePoint(side);
@@ -203,8 +210,8 @@ const mount: ArcadeMount = (root, host) => {
     });
     for (const b of bets) {
       const [bx, by] = at(b.spot);
-      t.pile(bx + c * 0.22, by + c * 0.2, Math.min(5, b.coins), c * 0.14);
-      if (b.coins > 1) pill(ctx, String(b.coins), bx + c * 0.22, by - c * 0.25, c * 0.17, palette.night, palette.gold);
+      t.pile(bx + c * 0.3, by - c * 0.12, Math.min(5, b.coins), c * 0.13);
+      if (b.coins > 1) pill(ctx, String(b.coins), bx + c * 0.3, by - c * 0.52, c * 0.16, palette.night, palette.gold);
     }
   });
 

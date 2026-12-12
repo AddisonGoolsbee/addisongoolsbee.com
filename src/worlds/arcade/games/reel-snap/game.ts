@@ -77,7 +77,7 @@ const mount: ArcadeMount = (root, host) => {
     return { u, cell, x0: t.w / 2 - 1.5 * cell, y0: t.h * 0.5 - 1.5 * cell };
   };
 
-  t.host(t.w * 0.86, t.h * 0.3, t.w * 0.05);
+  t.host(t.w * 0.885, t.h * 0.34, t.w * 0.05);
   t.tap((x, y) => {
     const g = geometry();
     if (phase === "spinning" && y > g.y0 - g.cell && y < g.y0 + g.cell * 4 && x > g.x0 - g.cell && x < g.x0 + g.cell * 4) next();
@@ -96,7 +96,7 @@ const mount: ArcadeMount = (root, host) => {
         else sync();
       }
     }
-    t.host(t.w * 0.86, t.h * 0.3, t.w * 0.05);
+    t.host(t.w * 0.885, t.h * 0.34, t.w * 0.05);
     const { u, cell, x0, y0 } = geometry();
     const pad = 2.2 * u;
     const lit = phase === "idle" ? t.bet() : lines;

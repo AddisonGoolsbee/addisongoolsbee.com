@@ -34,7 +34,7 @@ test.describe(id, () => {
     await solo(page, id);
     await page.getByTestId(`${id}-bet`).click();
     await expect(game(page, id)).toHaveAttribute("data-bet", "2");
-    await tapAt(page, id, 0.26, 0.24);
+    await tapAt(page, id, 0.278, 0.264);
     await expect(game(page, id)).toHaveAttribute("data-bets", "corner:0=2");
     await coinsAre(page, id, 18);
   });

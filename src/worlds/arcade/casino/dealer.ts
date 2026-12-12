@@ -130,16 +130,22 @@ export function createDealer() {
       ctx.save();
       ctx.font = font(r * 0.62);
       const tw = ctx.measureText(say).width + r * 0.6;
-      ctx.translate(x + side * r * 1.15 - (side < 0 ? tw : 0), y - r * 0.9);
+      ctx.translate(side ? x + side * r * 1.15 - (side < 0 ? tw : 0) : x - tw / 2, y - r * (side ? 0.9 : 2.05));
       ctx.scale(pop, pop);
       ctx.fillStyle = palette.cream;
       roundRect(ctx, 0, -r * 0.42, tw, r * 0.84, r * 0.42);
       ctx.fill();
-      const tip = side > 0 ? 0 : tw;
       ctx.beginPath();
-      ctx.moveTo(tip + side * r * 0.12, r * 0.2);
-      ctx.lineTo(tip - side * r * 0.2, r * 0.55);
-      ctx.lineTo(tip + side * r * 0.45, r * 0.3);
+      if (side) {
+        const tip = side > 0 ? 0 : tw;
+        ctx.moveTo(tip + side * r * 0.12, r * 0.2);
+        ctx.lineTo(tip - side * r * 0.2, r * 0.55);
+        ctx.lineTo(tip + side * r * 0.45, r * 0.3);
+      } else {
+        ctx.moveTo(tw / 2 - r * 0.18, r * 0.38);
+        ctx.lineTo(tw / 2, r * 0.66);
+        ctx.lineTo(tw / 2 + r * 0.18, r * 0.38);
+      }
       ctx.fill();
       ctx.fillStyle = palette.ink;
       ctx.textAlign = "left";
