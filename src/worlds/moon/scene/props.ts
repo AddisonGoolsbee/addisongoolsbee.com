@@ -94,24 +94,19 @@ export function buildBeam(height: number, color = "#ffe39a") {
   return beam;
 }
 
+export const COLLAR: [number, number][] = [
+  [0.96, 0.22],
+  [1.08, 0.3],
+  [1.32, 0.28],
+  [1.55, -0.12],
+  [1.85, -0.45],
+];
+export const COLLAR_SEGMENTS = 16;
+
 export function buildHatch() {
   const group = new THREE.Group();
   const steel = mix("dusk", "ink", 0.15);
-  const collar = new THREE.Mesh(
-    lathe(
-      [
-        [0.96, -0.6],
-        [0.96, 0.22],
-        [1.08, 0.3],
-        [1.32, 0.28],
-        [1.55, -0.12],
-        [1.85, -0.45],
-      ],
-      16,
-      steel,
-    ),
-    toon({ vertexColors: true, side: THREE.DoubleSide }),
-  );
+  const collar = new THREE.Mesh(lathe([[0.96, -0.6], ...COLLAR], COLLAR_SEGMENTS, steel), toon({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(collar);
   const apron = new THREE.Mesh(lathe([[2.2, -0.4], [0.96, -0.4]], 16, shade("paper-dim", 0.9)), toon({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(apron);
