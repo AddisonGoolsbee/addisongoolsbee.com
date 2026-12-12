@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { builtFrames, catalog } from "../../src/worlds/arcade/catalog";
+import { TITLE_MAX, catalog } from "../../src/worlds/arcade/catalog";
 import type { ArcadeMeta } from "../../src/worlds/arcade/types";
 
 const UNITY = ["bicycle-scramble", "falling-blocks", "headstrong", "ice-puzzle", "orange-addison"];
@@ -8,7 +8,7 @@ const OWN = ["moonlet", "morse-game", "motion-mapper", "pokemon-quiz", ...UNITY]
 const metas = import.meta.glob<ArcadeMeta>("../../src/worlds/arcade/games/*/meta.ts", { eager: true, import: "default" });
 const own = Object.fromEntries(Object.entries(metas).filter(([path]) => OWN.some((id) => path.includes(`/games/${id}/`))));
 const mounts = { "../../src/worlds/arcade/games/moonlet/game.ts": () => Promise.resolve(() => () => {}) };
-const built = (ids: string[]) => builtFrames(Object.fromEntries(ids.map((id) => [`/public/arcade-games/${id}/index.html`, () => ""])));
+const built = (ids: string[]) => new Set(ids);
 
 describe("Addison's own cabinets", () => {
   it("leave out every Unity game until its build folder exists", () => {
@@ -24,7 +24,7 @@ describe("Addison's own cabinets", () => {
   });
 
   it("keep titles short, ids matched, Unity games optional, and only falling-blocks asks for a reload control", () => {
-    for (const meta of Object.values(own)) expect(meta.title.length).toBeLessThanOrEqual(14);
+    for (const meta of Object.values(own)) expect(meta.title.length).toBeLessThanOrEqual(TITLE_MAX);
     for (const id of UNITY) {
       const meta = Object.values(own).find((m) => m.id === id)!;
       expect(meta.optional).toBe(true);
