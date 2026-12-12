@@ -233,6 +233,33 @@ test("works on a phone with taps", async ({ browser }) => {
   await context.close();
 });
 
+test("flies in through the ring planet's surface from the galaxy, then lets the frozen frame go", async ({ page }) => {
+  await page.goto("/");
+  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+  await page.evaluate(async () => {
+    const { leave } = await import("/src/engine/handoff.ts" as string);
+    const shot = document.body.appendChild(document.createElement("canvas"));
+    const go = (route: string, o: { state: object }) => {
+      const state = { ...o.state, _depth: ((history.state as { _depth?: number } | null)?._depth ?? 0) + 1 };
+      history.pushState(state, "", route);
+      dispatchEvent(new PopStateEvent("popstate", { state }));
+    };
+    leave(go, "/projects", { edge: "ring", offset: [0, 0, 0.5], yaw: 0.3, pitch: 0.1, velocity: [0, 0, -6] }, shot);
+    shot.remove();
+  });
+  await expect(root(page)).toHaveAttribute("data-arrived", "ring");
+  await expect(root(page)).toHaveAttribute("data-intro", "false");
+  await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
+  await settle(page);
+  const { yaw, dist } = await pose(page);
+  expect(dist).toBeCloseTo(-0.41, 1);
+  expect(turned(3.74 - 0.3, yaw)).toBeCloseTo(0, 1);
+  expect(await page.evaluate(() => (history.state as { handoff?: unknown }).handoff)).toBeUndefined();
+  await page.reload();
+  await expect(root(page)).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+  await expect(root(page)).toHaveAttribute("data-arrived", "");
+});
+
 test("respects reduced motion by showing the whole history at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);

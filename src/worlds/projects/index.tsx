@@ -1,4 +1,4 @@
-import { A, useSearchParams } from "@solidjs/router";
+import { useSearchParams } from "@solidjs/router";
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type Component } from "solid-js";
 import Card from "./Card";
 import { languageColor } from "./colors";
@@ -12,6 +12,8 @@ import Scrubber from "./Scrubber";
 import { css } from "./style";
 import { createTimeline } from "./timeline";
 import { createWorld, type HoverInfo, type World } from "./world";
+import HomePill from "../../components/HomePill";
+import { dissolve, take } from "../../engine/handoff";
 
 const projects = decode(raw as RawData);
 const timeline = createTimeline(
@@ -26,11 +28,13 @@ const picks = featured(projects.repos, 8, "addisongoolsbee.com");
 const SEEN = "projects-intro-seen";
 
 const Projects: Component = () => {
+  const handoff = take();
+  const entry = handoff?.edge === "ring" ? handoff : null;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [params, setParams] = useSearchParams<{ project?: string; commit?: string }>();
   const linked = projects.repos.find((r) => r.name === params.project) ?? null;
   const linkedCommit = linked && params.commit ? linked.commits.findIndex((c) => c.hash === params.commit) : -1;
-  const playIntro = !calm && !linked && !sessionStorage.getItem(SEEN);
+  const playIntro = !calm && !linked && !entry && !sessionStorage.getItem(SEEN);
   sessionStorage.setItem(SEEN, "1");
   const still = !playIntro;
   const [phone, setPhone] = createSignal(window.innerWidth < 640);
@@ -117,7 +121,8 @@ const Projects: Component = () => {
       layout,
       calm,
       intro: playIntro,
-      blockers: () => [...root.querySelectorAll("[data-blocks]"), ...document.querySelectorAll("[data-testid=pocket-pouch]")],
+      entry,
+      blockers: () => [...root.querySelectorAll("[data-blocks], [data-testid=projects-home]"), ...document.querySelectorAll("[data-testid=pocket-pouch]")],
       events: {
         select: (index, commit) => pick(index, false, commit),
         hover: setHover,
@@ -126,7 +131,10 @@ const Projects: Component = () => {
           setPlaying(isPlaying);
           setIntro(isIntro);
         },
-        ready: () => setReady(true),
+        ready: () => {
+          setReady(true);
+          dissolve();
+        },
       },
     });
     if (linked) show(linked.index, linkedCommit >= 0 ? linkedCommit : null);
@@ -283,6 +291,7 @@ const Projects: Component = () => {
       data-time={u().toFixed(4)}
       data-playing={String(playing())}
       data-intro={String(intro())}
+      data-arrived={entry?.edge ?? ""}
       data-selected={repo()?.name ?? ""}
       ref={root}
       class="sky fixed inset-0 overflow-hidden text-starlight select-none"
@@ -331,16 +340,15 @@ const Projects: Component = () => {
       </div>
 
       <header class="pj-in absolute top-0 inset-x-0 z-20 flex items-start gap-2 sm:gap-3 p-3 sm:p-5 pointer-events-none">
-        <A
-          href="/"
-          data-testid="projects-home"
-          data-blocks
-          data-tip="Back to the home page"
+        <HomePill
+          scene={() => root}
+          toward="ring"
+          testid="projects-home"
           class="press paper pointer-events-auto shrink-0 flex items-center gap-1.5 rounded-full pl-3 pr-4 py-2 font-display font-medium text-ink"
         >
           <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <span class="max-[359px]:sr-only">Home</span>
-        </A>
+        </HomePill>
         <div data-blocks class="min-w-0 pt-0.5">
           <h1 class="font-display font-semibold text-2xl sm:text-[1.7rem] leading-none text-starlight">
             Projects
