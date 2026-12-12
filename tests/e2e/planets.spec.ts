@@ -25,6 +25,14 @@ async function park(page: Page, id: string, target: Locator) {
   await expect.poll(async () => Math.round((await center(page.getByTestId(id))).x)).toBe(Math.round(x));
 }
 
+async function steadyHand(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000;
+  let n = 0;
+  return (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+    cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, timestamp: start + n++ * 0.016 });
+}
+
 test.describe("desktop", () => {
   for (const id of toys) {
     test(`${id} draws something`, async ({ page }) => {
@@ -44,12 +52,13 @@ test.describe("desktop", () => {
       const toy = page.getByTestId(id);
       const home = await center(toy);
       await page.mouse.move(home.x, home.y);
-      await page.mouse.down();
-      for (let i = 1; i <= 10; i++) await page.mouse.move(home.x - i * 15, home.y + i * 8);
+      const hand = await steadyHand(page);
+      await hand("mousePressed", home.x, home.y);
+      for (let i = 1; i <= 10; i++) await hand("mouseMoved", home.x - i * 15, home.y + i * 8);
       await expect(toy).toHaveAttribute("data-state", "held");
       await expect.poll(async () => (await center(toy)).x).toBeLessThan(home.x - 100);
-      for (let i = 1; i <= 3; i++) await page.mouse.move(home.x - 150 - i * 30, home.y + 80 + i * 16);
-      await page.mouse.up();
+      for (let i = 1; i <= 3; i++) await hand("mouseMoved", home.x - 150 - i * 30, home.y + 80 + i * 16);
+      await hand("mouseReleased", home.x - 240, home.y + 128);
       await expect(toy).toHaveAttribute("data-state", "flying");
       await page.mouse.move(5, 5);
       await expect(toy).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
