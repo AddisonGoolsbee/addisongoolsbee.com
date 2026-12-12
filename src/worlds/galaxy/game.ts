@@ -9,7 +9,7 @@ import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../.
 import { carryPocket } from "../../pocket/hand";
 import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
-import { ARRIVALS, EXITS, RIDE_SPEED, type Exit } from "./exits";
+import { ARRIVALS, EXITS, RIDE_SPEED, endOf, type Exit } from "./exits";
 import { createHook } from "./hook";
 import { aim as aimFlight } from "./kit/aim";
 import { createKit } from "./kit/art";
@@ -17,6 +17,7 @@ import { mix, toward } from "./kit/place";
 import { createRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
+import { inGalaxy, outOfGalaxy } from "./sky";
 import { PLANETS } from "./planets";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
 import { createRig } from "./rig";
@@ -239,7 +240,7 @@ export function startGalaxy(o: GalaxyOptions) {
       pending = { route: x.route, handoff: { edge: x.edge, ...x.end } };
       return;
     }
-    const end = absolute(frame, x.end);
+    const end = endOf(x);
     const up = v3(frame.up);
     const ahead = v3(end.look).projectOnPlane(up).normalize();
     start(
@@ -252,13 +253,13 @@ export function startGalaxy(o: GalaxyOptions) {
         turn: [frameQuaternion(character.up, character.heading()), frameQuaternion(up, ahead)],
         pitch: [look.pitch, x.end.pitch],
       },
-      () => (pending = { route: x.route, handoff: { edge: x.edge, ...relative(frame, pose(end.velocity)) } }),
+      () => (pending = { route: x.route, handoff: { edge: x.edge, ...outOfGalaxy(x.edge, relative(frame, pose(end.velocity))) } }),
     );
   };
 
   const arrive = (h: Handoff, spot: string) => {
     const frame = frameOf(h.edge, "galaxy");
-    const from = absolute(frame, h);
+    const from = absolute(frame, inGalaxy(h.edge, h));
     const up = v3(frame.up);
     const ahead = v3(absolute(frame, { ...h, pitch: 0 }).look);
     const landing = runtime.spotOf(spot);

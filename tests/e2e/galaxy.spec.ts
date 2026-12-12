@@ -227,7 +227,8 @@ test.describe("the shoal", () => {
     await expect(page).toHaveURL(/\/station$/, { timeout: 20_000 });
     const [h] = await pushed();
     expect(h.edge).toBe("station-dock");
-    [36, 16, 39].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 0));
+    [0, 1.62, 6].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 1));
+    [0, 0, -2.5].forEach((x, i) => expect(h.velocity[i]).toBeCloseTo(x, 0));
   });
 
   test("with reduced motion the ring bloom hands off into the ring planet at once", async ({ page }) => {
