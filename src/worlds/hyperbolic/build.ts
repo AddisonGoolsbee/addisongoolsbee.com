@@ -48,15 +48,16 @@ export function wallGeometry(kind: "solid" | "door" | "window", segs: number) {
   return geometry;
 }
 
-export function trimGeometry(kind: "solid" | "door" | "open") {
+export function trimGeometry(kind: "solid" | "door" | "open", segs = 8) {
   const t = WALL.thick / 2 + 0.03;
   const h = 0.12;
-  if (kind === "open") return finish([slab(M - 0.08, M + 0.08, -M, M, 0, 0.05, 8)], "gold", 0.03);
-  if (kind === "solid") return finish([slab(M - t, M + t, -M, M, WALL.height - h, WALL.height, 8)], "lagoon-deep", 0.03);
+  if (kind === "open") return finish([slab(M - 0.08, M + 0.08, -M, M, 0, 0.05, segs)], "gold", 0.03);
+  const top = WALL.height + 0.02;
+  if (kind === "solid") return finish([slab(M - t, M + t, -M, M, WALL.height - h, top, segs)], "lagoon-deep", 0.03);
   const g = along(DOOR.width / 2);
   return finish(
     [
-      slab(M - t, M + t, -M, M, WALL.height - h, WALL.height, 8),
+      slab(M - t, M + t, -M, M, WALL.height - h, top, segs),
       slab(M - t, M + t, -g - 0.06, -g + 0.02, 0, DOOR.height, 1),
       slab(M - t, M + t, g - 0.02, g + 0.06, 0, DOOR.height, 1),
     ],
@@ -69,13 +70,13 @@ export const BACKING = 0.62;
 
 export function backingGeometry() {
   const g = along(DOOR.width / 2) + 0.1;
-  return finish([slab(M + BACKING, M + BACKING + 0.08, -g, g, 0, DOOR.height + 0.05, 2)], "plum-deep", 0.06);
+  return finish([slab(M + BACKING, M + BACKING + 0.08, -g, g, 0, DOOR.height + 0.05, 2)], "night", 0.03);
 }
 
-export function postGeometry() {
-  const g = new CylinderGeometry(POST, POST * 1.12, WALL.height + 0.2, 8, 2);
+export function postGeometry(sides = 8) {
+  const g = new CylinderGeometry(POST, POST * 1.12, WALL.height + 0.2, sides, sides > 5 ? 2 : 1, sides <= 5);
   g.translate(M, (WALL.height + 0.2) / 2, M);
-  const cap = new CylinderGeometry(POST * 0.4, POST * 1.05, 0.22, 8, 1);
+  const cap = new CylinderGeometry(POST * 0.4, POST * 1.05, 0.22, sides, 1, sides <= 5);
   cap.translate(M, WALL.height + 0.31, M);
   return finish([g, cap], "plum-deep", 0.05);
 }

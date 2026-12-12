@@ -7,7 +7,7 @@ type Hyper = {
   cell: string;
   seen: number;
   instances: number;
-  plan: { pentagon: string[]; behind: string; plinth: string; gallery: string[]; pickups: string[] };
+  plan: { pentagon: string[]; behind: string; plinth: string; gallery: string[]; hall: string[]; ring: string[]; pickups: string[] };
   pose(): { dx: number; dy: number; angle: number };
   travel(a: number, b: number): void;
   center(): void;
@@ -262,4 +262,19 @@ test("a capped jug in the room of five corners can be picked up and carried, and
     return !j.held && j.position[1] < 0.6 && j.position[1] > -0.1;
   });
   expect((await page.evaluate(() => window.__hyper.jug())).fill).toBeCloseTo(0.7, 2);
+});
+
+test("going all the way round the outside of the hall takes forty-eight rooms, and only a full lap counts", async ({ page }) => {
+  await open(page);
+  await walkIn(page);
+  const ring = await page.evaluate(() => window.__hyper.plan.ring);
+  expect(ring).toHaveLength(48);
+  for (let i = 0; i < ring.length; i++) {
+    expect(await page.evaluate((k) => window.__hyper.visit(k), ring[i])).toBe(true);
+    await waitFrames(page, 2);
+  }
+  expect(await found(page, "hyper-long")).toBe(false);
+  await page.evaluate((k) => window.__hyper.visit(k), ring[0]);
+  await waitFrames(page, 2);
+  expect(await found(page, "hyper-long")).toBe(true);
 });

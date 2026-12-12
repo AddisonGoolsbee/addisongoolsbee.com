@@ -39,6 +39,41 @@ describe("the hyperbolic place plan", () => {
     expect(lamps.length).toBeGreaterThan(25);
   });
 
+  it("has a hall three rooms across that holds thirteen, with forty-eight rooms round its outside", () => {
+    expect(plan.hall).toHaveLength(13);
+    expect(plan.ring).toHaveLength(48);
+    const hall = new Set(plan.hall);
+    plan.ring.forEach((k, i) => {
+      const a = cell(k);
+      const b = cell(plan.ring[(i + 1) % plan.ring.length]);
+      expect(a.next.includes(b)).toBe(true);
+      expect(plan.edges.get(pair(a.key, b.key))).toBe("open");
+      expect(hall.has(k)).toBe(false);
+    });
+    const doors = plan.hall.flatMap((k) => [0, 1, 2, 3].map((e) => t.neighbor(cell(k), e)).filter((n) => !hall.has(n.key) && plan.edges.get(pair(k, n.key)) === "door"));
+    expect(doors).toHaveLength(2);
+    const across = (a: string, b: string) => {
+      const seen = new Map([[a, 0]]);
+      const queue = [a];
+      while (queue.length) {
+        const k = queue.shift()!;
+        for (let e = 0; e < 4; e++) {
+          const n = t.neighbor(cell(k), e);
+          const kind = plan.edges.get(pair(k, n.key));
+          if (seen.has(n.key) || (kind !== "open" && kind !== "door") || !(hall.has(n.key) || plan.ring.includes(n.key))) continue;
+          seen.set(n.key, seen.get(k)! + 1);
+          queue.push(n.key);
+        }
+      }
+      return seen.get(b);
+    };
+    const [d0, d1] = doors.map((d) => d.key);
+    expect(across(d0, d1)).toBe(4);
+    const i0 = plan.ring.indexOf(d0);
+    const i1 = plan.ring.indexOf(d1);
+    expect(Math.min(Math.abs(i0 - i1), 48 - Math.abs(i0 - i1))).toBeGreaterThan(15);
+  });
+
   it("hides three things and keeps them where the plan says", () => {
     expect(plan.pickups.map((p) => p.id).sort()).toEqual(["hyper-parallels", "hyper-point", "hyper-sock"]);
     expect(plan.pickups.find((p) => p.id === "hyper-sock")!.cell).toBe(plan.plinth);

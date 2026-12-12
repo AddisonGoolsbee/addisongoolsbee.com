@@ -28,6 +28,8 @@ export interface Plan {
   behind: string;
   plinth: string;
   gallery: string[];
+  hall: string[];
+  ring: string[];
   jug: { cell: string; local: M3 };
 }
 
@@ -78,7 +80,7 @@ const kleinOf = (local: M3): [number, number] => {
 };
 
 export function makePlan(t: Tiling): Plan {
-  const plan: Plan = { edges: new Map(), floors: new Map(), noPost: new Set(), decor: new Map(), walls: new Map(), pickups: [], pentagon: [], behind: "", plinth: "", gallery: [], jug: { cell: "", local: new Float64Array(9) } };
+  const plan: Plan = { edges: new Map(), floors: new Map(), noPost: new Set(), decor: new Map(), walls: new Map(), pickups: [], pentagon: [], behind: "", plinth: "", gallery: [], hall: [], ring: [], jug: { cell: "", local: new Float64Array(9) } };
   const root = t.root;
   const edge = (a: Cell, e: number, kind: EdgeKind) => plan.edges.set(pair(a.key, t.neighbor(a, e).key), kind);
   const place = (c: Cell, name: string, local: M3) => {
@@ -203,5 +205,43 @@ export function makePlan(t: Tiling): Plan {
   const side = row(mul(centerStart, boost(0, -ROW.offset)), ROW.side - ROW.start, true);
   plan.pickups.push({ id: "hyper-parallels", label: "Parallels", part: "parallels", cell: side.cell.key, local: mul(side.local, boost(0.12, 0)), y: 0 });
   plan.floors.set(side.cell.key, "#2f6a5a");
+
+  const y = room.cells[3];
+  const out = [0, 1, 2, 3].find((k) => plan.edges.get(pair(y.key, t.neighbor(y, k).key)) === "door")!;
+  const line = straight(t, y, out, 5).cells;
+  const q = line[3];
+  const ball = new Set<Cell>([q]);
+  for (let v = 0; v < 4; v++) around(t, q, v).cells.forEach((c) => ball.add(c));
+  const ringSet = new Set<Cell>();
+  for (const c of ball) for (let v = 0; v < 4; v++) for (const n of around(t, c, v).cells) if (!ball.has(n)) ringSet.add(n);
+  const ring: Cell[] = [line[1]];
+  for (let prev: Cell | null = null, at = line[1]; ring.length < ringSet.size; ) {
+    const next = at.next.find((n): n is Cell => !!n && ringSet.has(n) && n !== prev && n !== ring[0]) ?? null;
+    if (!next) break;
+    ring.push(next);
+    prev = at;
+    at = next;
+  }
+  plan.hall = [...ball].map((c) => c.key);
+  plan.ring = ring.map((c) => c.key);
+  for (const c of ball) {
+    plan.floors.set(c.key, "#2b8189");
+    for (let k = 0; k < 4; k++) {
+      const n = t.neighbor(c, k);
+      if (ball.has(n)) plan.edges.set(pair(c.key, n.key), "open");
+      else if ((c === line[2] && n === line[1]) || (c === line[4] && n === line[5])) plan.edges.set(pair(c.key, n.key), "door");
+      else plan.edges.set(pair(c.key, n.key), "solid");
+    }
+  }
+  ring.forEach((c, i) => {
+    plan.floors.set(c.key, "#1a4a5c");
+    plan.edges.set(pair(c.key, ring[(i + 1) % ring.length].key), "open");
+    for (let k = 0; k < 4; k++) {
+      const n = t.neighbor(c, k);
+      const key = pair(c.key, n.key);
+      if (plan.edges.has(key)) continue;
+      plan.edges.set(key, (c === line[1] && n === y) || (c === line[5] && n === line[6]) ? "door" : "solid");
+    }
+  });
   return plan;
 }

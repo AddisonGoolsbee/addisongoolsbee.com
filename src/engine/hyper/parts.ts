@@ -87,6 +87,16 @@ export class Parts {
     return n;
   }
 
+  get triangles() {
+    const per: Record<string, number> = {};
+    for (const [name, p] of this.parts) {
+      const g = p.mesh.geometry;
+      const tris = (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+      per[name] = p.count * tris * (p.outline ? 2 : 1);
+    }
+    return per;
+  }
+
   dispose() {
     for (const p of this.parts.values()) {
       p.mesh.geometry.dispose();

@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
+import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import { box, type Body, type CharacterController, type World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
 import type { createInteract } from "../../engine/interact";
@@ -61,14 +61,14 @@ interface Item {
 }
 
 const FLOORS = ["#1d5f66", "#22717a", "#184f5a", "#2a7f86"].map((c) => new Color(c));
-const FAR = new Set(["floor", "solid", "door", "window"]);
+const FAR = new Set(["floor", "solid", "door", "window", "post", "trim-solid", "trim-door", "trim-open"]);
 const LIT: Record<string, string> = { "lantern-glow": "lantern-lit" };
 
 export function mountHyperbolic(host: PlaceHost) {
   registerHyperbolic();
   const tiling = new Tiling();
   const plan = makePlan(tiling);
-  for (const key of [...plan.pentagon, plan.behind, plan.plinth, plan.jug.cell, ...plan.pickups.map((p) => p.cell)]) tiling.cells.get(key)!.pins++;
+  for (const key of [...plan.pentagon, plan.behind, plan.plinth, plan.jug.cell, plan.ring[0], plan.hall[0], ...plan.pickups.map((p) => p.cell)]) tiling.cells.get(key)!.pins++;
   const uniforms = hyperUniforms(R);
   const group = new Group();
   group.name = "hyperbolic";
@@ -86,7 +86,11 @@ export function mountHyperbolic(host: PlaceHost) {
   parts.define("trim-solid", trimGeometry("solid"), { capacity: 900, outline: false });
   parts.define("trim-door", trimGeometry("door"), { capacity: 900, outline: false });
   parts.define("trim-open", trimGeometry("open"), { capacity: 900, outline: false });
+  parts.define("trim-solid-far", trimGeometry("solid", 2), { capacity: 900, outline: false });
+  parts.define("trim-door-far", trimGeometry("door", 2), { capacity: 900, outline: false });
+  parts.define("trim-open-far", trimGeometry("open", 2), { capacity: 900, outline: false });
   parts.define("post", postGeometry(), { capacity: 900 });
+  parts.define("post-far", postGeometry(5), { capacity: 900, outline: false });
   parts.define("backing", backingGeometry(), { capacity: 2 });
   parts.define("lantern", lanternGeometry(), { capacity: 2 });
   parts.define("lantern-glow", lanternGlowGeometry(), { capacity: 2, glow: 0.45, outline: false });
@@ -100,7 +104,8 @@ export function mountHyperbolic(host: PlaceHost) {
   parts.define("parallels", parallelsGeometry(), { capacity: 2, glow: 0.6 });
   parts.define("point", pointGeometry(), { capacity: 2, glow: 1, clear: 0.5 });
 
-  const sky = new Mesh(new SphereGeometry(34, 32, 16), skyMaterial(uniforms));
+  const twist = { value: 0 };
+  const sky = new Mesh(new SphereGeometry(34, 32, 16), skyMaterial(uniforms, twist));
   sky.frustumCulled = false;
   sky.renderOrder = -2000;
   sky.raycast = () => {};
@@ -112,6 +117,12 @@ export function mountHyperbolic(host: PlaceHost) {
   host.scene.add(frame);
   frame.traverse((o) => (o.renderOrder = -1500));
   const axis = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), frame.rotation.y);
+  const skyWindow = new Mesh(new PlaneGeometry(DOOR.width, DOOR.height), skyMaterial(uniforms, twist, { window: true }));
+  skyWindow.position.copy(ENTRANCE.origin).addScaledVector(ENTRANCE.forward, 0.02).setY(DOOR.height / 2);
+  skyWindow.rotation.y = frame.rotation.y;
+  skyWindow.renderOrder = -2100;
+  skyWindow.raycast = () => {};
+  group.add(skyWindow);
   const mask = createMask(ENTRANCE.origin, axis, ENTRANCE.forward, DOOR.width, DOOR.height);
   group.add(mask.mesh);
   const frameBodies: Body[] = [];
@@ -208,9 +219,16 @@ export function mountHyperbolic(host: PlaceHost) {
   const inv = new Float64Array(9);
   const draw = () => {
     const cam = host.camera;
-    cam.getWorldDirection(forward).setY(0).normalize();
-    const pitch = Math.abs(host.look.pitch);
-    const cone = pitch > 0.95 ? Math.PI : Math.atan(Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect) + 0.25 + pitch * 0.5;
+    let cone: number;
+    if (space.inside) {
+      cam.getWorldDirection(forward).setY(0).normalize();
+      const pitch = Math.abs(host.look.pitch);
+      cone = pitch > 0.95 ? Math.PI : Math.atan(Math.tan(((cam.fov / 2) * Math.PI) / 180) * cam.aspect) + 0.25 + pitch * 0.5;
+    } else {
+      forward.subVectors(ENTRANCE.origin, cam.position).setY(0);
+      cone = Math.atan2(DOOR.width / 2 + 0.3, forward.length()) + 0.08;
+      forward.normalize();
+    }
     invert(space.pose, inv);
     const cb = Math.cos(space.beta);
     const sb = Math.sin(space.beta);
@@ -271,37 +289,14 @@ export function mountHyperbolic(host: PlaceHost) {
   space.placeLoose(jug.body, jugCell, plan.jug.local, 0.3);
   offs.push(host.interact.register({ id: "hyper-jug", label: "Water jug", object: jug.object, enabled: () => !jug.body.held && space.inside, act: () => host.grab(jug.body, jug.object) }));
 
+  const loops = [loop(plan.pentagon, HYPER_UNLOCK.five), loop(plan.ring, HYPER_UNLOCK.long)];
   let lastCell = "";
-  let round = -1;
-  let way = 0;
-  let laps = 0;
   const track = () => {
     const key = space.inside ? space.cell.key : "";
     if (key === lastCell) return;
     lastCell = key;
-    if (!key) {
-      round = -1;
-      return;
-    }
     if (key === plan.behind) pocket.unlock(HYPER_UNLOCK.behind);
-    const i = plan.pentagon.indexOf(key);
-    if (i < 0) {
-      round = -1;
-      laps = 0;
-      return;
-    }
-    if (round >= 0) {
-      const d = (i - round + 5) % 5;
-      const s = d === 1 ? 1 : d === 4 ? -1 : 0;
-      if (s !== 0 && (way === 0 || s === way)) laps++;
-      else laps = s === 0 ? 0 : 1;
-      way = s;
-    } else {
-      way = 0;
-      laps = 0;
-    }
-    round = i;
-    if (laps >= 5) pocket.unlock(HYPER_UNLOCK.five);
+    for (const l of loops) l(key);
   };
 
   let cost = 0;
@@ -310,7 +305,7 @@ export function mountHyperbolic(host: PlaceHost) {
     get root() {
       return tiling.root.key;
     },
-    plan: { pentagon: plan.pentagon, behind: plan.behind, plinth: plan.plinth, gallery: plan.gallery, pickups: plan.pickups.map((p) => p.id) },
+    plan: { pentagon: plan.pentagon, behind: plan.behind, plinth: plan.plinth, gallery: plan.gallery, hall: plan.hall, ring: plan.ring, pickups: plan.pickups.map((p) => p.id) },
     pose() {
       return split(space.pose);
     },
@@ -358,6 +353,10 @@ export function mountHyperbolic(host: PlaceHost) {
     cost() {
       return costFrames ? cost / costFrames : 0;
     },
+    resetCost() {
+      cost = 0;
+      costFrames = 0;
+    },
     get inside() {
       return space.inside;
     },
@@ -369,6 +368,9 @@ export function mountHyperbolic(host: PlaceHost) {
     },
     get instances() {
       return parts.instances;
+    },
+    get triangles() {
+      return parts.triangles;
     },
     get seen() {
       return space.seen.size;
@@ -396,8 +398,10 @@ export function mountHyperbolic(host: PlaceHost) {
       if (seesDoor) draw();
       placeProxies();
       sky.position.copy(host.camera.position);
+      sky.visible = space.inside;
+      skyWindow.visible = !space.inside;
       mask.update(space.inside);
-      (sky.material as unknown as { uniforms: { uTwist: { value: number } } }).uniforms.uTwist.value = -space.beta;
+      twist.value = -space.beta;
       if (host.root) {
         host.root.dataset.hyper = space.inside ? "in" : "out";
         host.root.dataset.hyperCell = space.cell.key;
@@ -421,6 +425,31 @@ export function mountHyperbolic(host: PlaceHost) {
       group.removeFromParent();
       boxGeometry.dispose();
     },
+  };
+}
+
+function loop(order: string[], unlock: string) {
+  let at = -1;
+  let way = 0;
+  let steps = 0;
+  return (key: string) => {
+    const i = order.indexOf(key);
+    if (i < 0) {
+      at = -1;
+      steps = 0;
+      return;
+    }
+    if (at >= 0) {
+      const d = (i - at + order.length) % order.length;
+      const s = d === 1 ? 1 : d === order.length - 1 ? -1 : 0;
+      steps = s !== 0 && (way === 0 || s === way) ? steps + 1 : s === 0 ? 0 : 1;
+      way = s;
+    } else {
+      way = 0;
+      steps = 0;
+    }
+    at = i;
+    if (steps >= order.length) pocket.unlock(unlock);
   };
 }
 

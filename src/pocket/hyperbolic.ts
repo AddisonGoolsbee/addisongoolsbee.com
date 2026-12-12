@@ -11,6 +11,7 @@ export const HYPER_ITEM = {
 export const HYPER_UNLOCK = {
   five: "hyper-five",
   behind: "hyper-behind",
+  long: "hyper-long",
 } as const;
 
 const I = HYPER_ITEM;
@@ -25,6 +26,7 @@ export const hyperbolic: Defs = {
   ],
   unlocks: [
     { id: U.five, name: "Five Right Angles", blurb: "Walked once round a corner with five right angles at it.", model: { shape: "shard", color: "#fff5dc", accent: "#ffcf3f" } },
+    { id: U.long, name: "The Long Way Round", blurb: "Walked all the way round the outside of a hall three rooms across. Forty-eight rooms. Straight through is three.", model: { shape: "ring", color: "#1d9a8f", accent: "#ffcf3f" } },
     { id: U.behind, name: "Behind the Door", blurb: "Went four rooms round one post and came out behind the door you came in by.", model: { shape: "box", color: "#5e33a8", accent: "#ffcf3f" } },
   ],
   recipes: [

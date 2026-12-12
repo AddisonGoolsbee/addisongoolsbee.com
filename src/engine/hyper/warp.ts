@@ -1,4 +1,4 @@
-import { BackSide, Color, Matrix3, ShaderMaterial, Vector2, Vector3 } from "three";
+import { BackSide, DoubleSide, Color, Matrix3, ShaderMaterial, Vector2, Vector3 } from "three";
 import { color } from "../style";
 
 export interface HyperUniforms {
@@ -153,11 +153,9 @@ void main() {
 
 const SKY_VERT = /* glsl */ `
 varying vec3 vWorld;
-varying vec3 vDir;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
-  vDir = normalize(position);
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -168,11 +166,10 @@ uniform vec3 hFog;
 uniform vec3 uTop;
 uniform float uTwist;
 varying vec3 vWorld;
-varying vec3 vDir;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   clipDoor(vWorld);
-  vec3 d = normalize(vDir);
+  vec3 d = normalize(vWorld - cameraPosition);
   float up = clamp(d.y, 0.0, 1.0);
   vec3 c = mix(hFog, uTop, pow(up, 0.6));
   float a = atan(d.z, d.x) + uTwist;
@@ -204,11 +201,12 @@ export function ink(u: HyperUniforms) {
   });
 }
 
-export function skyMaterial(u: HyperUniforms) {
+export function skyMaterial(u: HyperUniforms, twist: { value: number }, o: { window?: boolean } = {}) {
   return new ShaderMaterial({
-    uniforms: { ...u, uTop: { value: new Color("#060918") }, uTwist: { value: 0 } },
+    uniforms: { ...u, uTop: { value: new Color("#0a0f2a") }, uTwist: twist },
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
-    side: BackSide,
+    side: o.window ? DoubleSide : BackSide,
+    depthWrite: !o.window,
   });
 }
