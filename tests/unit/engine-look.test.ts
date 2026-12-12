@@ -156,6 +156,25 @@ describe("binding", () => {
     expect(look.locked).toBe(false);
   });
 
+  it("keeps the aim and the view through the moves Chrome sends at the corner while the lock is granted", () => {
+    const { el } = lockable();
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    pointer(el, "pointermove", { clientX: 300, clientY: 100 });
+    const aim = { ...look.aim };
+    const yaw = look.yaw;
+    pointer(el, "pointermove", { movementX: -720, movementY: -450, clientX: 0, clientY: 0 });
+    expect(look.aim).toEqual(aim);
+    expect(look.yaw).toBe(yaw);
+    Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => el });
+    pointer(el, "pointermove", { movementX: 5, clientX: 0, clientY: 0 });
+    expect(look.locked).toBe(false);
+    expect(look.aim).toEqual(aim);
+    expect(look.yaw).toBeCloseTo(yaw - 5 * LOOK.mouse, 10);
+    b.dispose();
+  });
+
   it("swallows a refused relock and asks again only on the next input", async () => {
     const { el, requests } = lockable();
     requests.mockImplementationOnce((): Promise<void> => Promise.reject(new DOMException("cooldown", "SecurityError")));
