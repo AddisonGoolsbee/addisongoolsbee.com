@@ -15,6 +15,8 @@ import Cord from "../features/collapse/Cord";
 import BackstageCorner from "../features/backstage/Corner";
 import { take } from "../engine/handoff";
 import { keys } from "../secrets/keys";
+import { hidePlaces, printBack } from "../secrets/places";
+import { look } from "../secrets/look";
 import { settleCard } from "../features/space/settle";
 
 import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel } from "../utils/state";
@@ -81,6 +83,7 @@ const Home: Component = () => {
     updateTopPoint();
 
     fetch("/suspicious.json");
+    onCleanup(hidePlaces());
 
     console.log("blurry face");
   });
@@ -90,7 +93,12 @@ const Home: Component = () => {
     window.removeEventListener("beforeprint", handlePrint);
   });
 
-  const handlePrint = () => printer();
+  const [back, setBack] = createSignal<string[]>([]);
+  const handlePrint = () => {
+    const t = printBack();
+    if (t) setBack(look().persona.id === "printer" ? [t.plain, t.printer] : [t.plain]);
+    printer();
+  };
 
   const updateTopPoint = () => {
     if (imgRef) {
@@ -139,6 +147,13 @@ const Home: Component = () => {
         <Blurb imgTop={topPoint()} />
       </Show>
       <Changelog handleRecursion={handleRecursion} />
+      <Show when={back().length}>
+        <section aria-hidden="true" class="hidden print:flex flex-col items-center justify-center gap-6 h-screen break-before-page text-ink font-display text-7xl">
+          {back().map((line) => (
+            <p>{line}</p>
+          ))}
+        </section>
+      </Show>
       <Show when={keys().has("cord")}>
         <Cord />
       </Show>
