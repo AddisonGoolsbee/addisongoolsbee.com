@@ -43,8 +43,10 @@ Unlocks (secrets that are not items):
 | `polished-sky` | Polished Sky | Click the projects sky with the Star Duster in hand |
 | `pocket-universe` | A Pocket Universe | Click at the missing star in the projects sky with Folded Spacetime in hand and the Star Chart in your pocket. The payoff |
 | `all-the-way-down` | Pockets All the Way Down | Inside the pocket universe, click the little pouch orbiting the new star and fall into it |
+| `home-collapse` | The Fallen Page | Pull the cord on the home page until the page falls down (`src/pocket/home.ts`) |
+| `home-backstage` | Backstage | Turn the home page over by its curled corner (`src/pocket/home.ts`) |
 
-That is 18 items and 3 unlocks: 21 discoveries. The pocket counts them as "07 found of ??", and the total is never shown.
+That is 18 items and 5 unlocks: 23 discoveries. The pocket counts them as "07 found", and the total is never shown.
 
 ## Recipes
 
@@ -160,4 +162,5 @@ pocket.register({ items, places, recipes, uses });
 - Items registered by a world need a model: a key from `src/pocket/ui/models.ts` or `{ shape: "gem" | "orb" | "box" | "shard" | "ring" | "disc", color, accent? }`.
 - Worlds built on `src/engine/physics3d` can tag a collectible body with `item: "<id>"`; when the `Grabber` grabs it, call `pocket.give(body.item)` and remove the body on success.
 - Keep the pouch's square clear: 64 px at top right, 80 px from the top (68 px on phones), 14 px from the right edge.
+- `pouchCorner()` from `src/pocket/live.ts` returns the screen rectangle the pouch corner takes up right now (pouch plus the held item chip, after any zoom), or nothing while the pocket is not on the page. Read it instead of copying the pocket's spacing.
 - Tests can read the pocket's state from the `pocket` test id (shadow root host): `data-items`, `data-held`, `data-count`, `data-world`, `data-open` and `data-hands` (how many worlds draw a hand right now).

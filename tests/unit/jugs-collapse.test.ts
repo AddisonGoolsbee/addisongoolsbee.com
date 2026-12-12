@@ -3,7 +3,7 @@ import { PLINTH } from "../../src/worlds/arcade/games/jugs/geometry";
 import { World } from "../../src/worlds/arcade/games/jugs/physics";
 import { dealJugs } from "../../src/worlds/arcade/games/jugs/queue";
 import { seeded } from "../../src/worlds/arcade/games/jugs/rng";
-import { scorePiece } from "../../src/worlds/arcade/games/jugs/score";
+import { POINTS, scorePiece } from "../../src/worlds/arcade/games/jugs/score";
 import { analyze, type Contact, type Pose } from "../../src/worlds/arcade/games/jugs/structure";
 
 const holdY = (world: World) => Math.min(-110, world.jugs.reduce((top, j) => Math.min(top, j.body.bounds.min.y), PLINTH.top) - 82);
@@ -54,10 +54,10 @@ const stack = () => {
 };
 
 describe("only the plinth counts", () => {
-  it("scores nothing for a tower that fell onto the floor and leans on the plinth", () => {
+  it("charges a tower that fell onto the floor and leans on the plinth for every fallen jug", () => {
     const f = collapsed();
     expect(f).toMatchObject({ standing: 0, heightCm: 0, inverted: 0, corners: 0, overhangs: [] });
-    expect(scorePiece(f, 2, 0, 10).total).toBe(0);
+    expect(scorePiece(f, 2, 0, 10).total).toBe(-10 * POINTS.perFallen);
   });
 
   it("pays a careful three jug stack far more than the collapse", () => {

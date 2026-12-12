@@ -1,4 +1,4 @@
-import { type Component, For } from "solid-js";
+import { type Component, For, onCleanup } from "solid-js";
 import { Transition } from "solid-transition-group";
 import { changelogVisible, toggleChangelog } from "../utils/state";
 import { useLocation, useNavigate } from "@solidjs/router";
@@ -54,7 +54,25 @@ const Changelog: Component<Props> = (props) => {
   const dimmerKeyFrames = [{ opacity: "0" }, { opacity: "0.5" }];
   const dimmerAnimation = { duration: 600, easing: "ease-in-out" };
 
-  let changelogRef;
+  const hold = (el: HTMLDivElement) => {
+    const opener = document.activeElement as HTMLElement | null;
+    requestAnimationFrame(() => el.querySelector<HTMLElement>("[data-testid=changelog-close]")?.focus({ preventScroll: true }));
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return toggleChangelog();
+      if (e.key !== "Tab") return;
+      const stops = [...el.querySelectorAll<HTMLElement>("button, a[href]")];
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const edge = e.shiftKey ? 0 : stops.length - 1;
+      if (at >= 0 && at !== edge) return;
+      e.preventDefault();
+      stops[e.shiftKey ? stops.length - 1 : 0].focus();
+    };
+    window.addEventListener("keydown", key);
+    onCleanup(() => {
+      window.removeEventListener("keydown", key);
+      if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+    });
+  };
 
   return (
     <>
@@ -75,7 +93,9 @@ const Changelog: Component<Props> = (props) => {
           <div
             data-testid="changelog"
             class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full paper shadow-[-24px_0_70px_-16px_rgba(0,0,0,.7)] px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000] text-ink"
-            ref={changelogRef}
+            ref={hold}
+            role="dialog"
+            aria-label="Changelog"
           >
             <button
               data-testid="changelog-close"

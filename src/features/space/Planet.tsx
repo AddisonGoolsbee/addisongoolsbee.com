@@ -3,7 +3,7 @@ import { takeover } from "../../utils/takeover";
 import type { Mesh } from "../moon/mesh";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import type { Home } from "./layout";
-import { animateToy, type Pose } from "./toy";
+import { animateToy, type Band, type Pose } from "./toy";
 import type { DestinationId } from "./destinations";
 
 const Planet: Component<{
@@ -14,6 +14,7 @@ const Planet: Component<{
   reach: number;
   delay: number;
   home: Home;
+  band?: Band;
   pose: (p: Pose, scale: number) => Body[];
 }> = (props) => {
   let wrapper!: HTMLDivElement;
@@ -28,20 +29,20 @@ const Planet: Component<{
     }
     if (!renderer) return;
     const scale = 2 / props.frame;
-    const toy = animateToy({ wrapper, canvas, renderer, reach: props.reach / props.frame, destination: props.destination, layer: "planet", pose: (p) => props.pose(p, scale) });
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const toy = animateToy({
+      wrapper,
+      canvas,
+      renderer,
+      reach: props.reach / props.frame,
+      destination: props.destination,
+      layer: "planet",
+      band: props.band,
+      pose: (p) => props.pose(p, scale),
+    });
 
-    let last: Home | undefined;
     createEffect(() => {
       const { x, y, r } = props.home;
-      if (last && untrack(takeover) !== "backstage") toy.shift(last.x - x, last.y - y);
-      last = props.home;
-      const size = r * props.frame;
-      wrapper.style.width = wrapper.style.height = `${size}px`;
-      wrapper.style.left = `${x - size / 2}px`;
-      wrapper.style.top = `${y - size / 2}px`;
-      renderer!.resize(size, dpr);
-      toy.draw();
+      toy.place(x, y, r * props.frame, untrack(takeover) !== "backstage");
     });
 
     onCleanup(() => {

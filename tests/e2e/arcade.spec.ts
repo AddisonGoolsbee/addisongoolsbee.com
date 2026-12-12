@@ -36,7 +36,7 @@ type Oddities = {
   claw: { phase: string; credits: number };
   tilts: Record<string, number>;
   loose: { item: string; y: number }[];
-  jugs: { id: string; spilling: boolean }[];
+  jugs: { id: string; spilling: boolean; at: number[] }[];
   glitching: boolean;
 };
 
@@ -425,6 +425,30 @@ test.describe("arcade oddities", () => {
     }
     await page.mouse.up();
     expect(await fallen()).toBe(true);
+  });
+
+  test("the jug row waits, a jug lifts and throws, and the rail keeps you on the disc", async ({ page }) => {
+    const row = async () => (await odd(page)).jugs.filter((j) => j.id.startsWith("jug-row")).map((j) => j.at);
+    const start = await row();
+    await page.waitForTimeout(6000);
+    expect((await row()).every((at, k) => Math.hypot(at[0] - start[k][0], at[2] - start[k][2]) < 0.05)).toBe(true);
+    await standAt(page, "jugs", 1.3, 1);
+    const c = await aimAt(page, "jug-row-2");
+    await expect(room(page)).toHaveAttribute("data-hover", "jug-row-2");
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(async () => (await row())[2][1], { timeout: 10_000 }).toBeGreaterThan(start[2][1] + 0.02);
+    await page.evaluate(() => (window as unknown as { __look: { move(x: number, y: number): void } }).__look.move(0, -250));
+    await page.waitForTimeout(600);
+    const held = (await row())[2];
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(async () => Math.hypot(...(await row())[2].map((v, k) => v - held[k])), { timeout: 10_000 }).toBeGreaterThan(0.3);
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 0));
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", true));
+    await page.waitForTimeout(4000);
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", false));
+    const feet = await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.feet());
+    expect(feet[1]).toBeGreaterThan(-0.1);
+    expect(Math.hypot(feet[0], feet[2])).toBeLessThan(6.4);
   });
 
   test("a bootleg cartridge played at a cabinet runs to a kill screen", async ({ page }) => {

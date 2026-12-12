@@ -2,6 +2,8 @@ import { For, onMount, Show, type Component, type JSX } from "solid-js";
 import type { Layer, Prop } from "./discover";
 import type { Rect } from "./layers";
 import { at, mirror } from "./room";
+import { apply, planeToScreen } from "./plane";
+import { placeLabel, planeX, type Span } from "./set";
 import type { Metrics } from "./spring";
 
 export const Stencil: Component<{ class?: string; style?: JSX.CSSProperties; children: JSX.Element }> = (props) => (
@@ -10,29 +12,8 @@ export const Stencil: Component<{ class?: string; style?: JSX.CSSProperties; chi
   </span>
 );
 
-export const Tape: Component<{ x: string; y: string; w: string; angle: number; kind?: "gaffer" | "masking"; children?: JSX.Element }> = (
-  props,
-) => (
-  <span
-    class={`bs-tape bs-tape-${props.kind ?? "gaffer"}`}
-    style={{ left: props.x, top: props.y, width: props.w, transform: `translate(-50%, -50%) rotate(${props.angle}deg)` }}
-  >
-    {props.children}
-  </span>
-);
-
-const Sandbag: Component<{ x: string; size: number; z?: number }> = (props) => (
-  <span
-    class="bs-sandbag"
-    style={{
-      left: props.x,
-      width: `${props.size}px`,
-      height: `${props.size * 0.52}px`,
-      transform: `translateX(-50%) translateZ(${props.z ?? 0}px)`,
-    }}
-  >
-    <span class="bs-sandbag-text">25 LB</span>
-  </span>
+const Tape: Component<{ x: string; y: string; w: string; angle: number }> = (props) => (
+  <span class="bs-tape" style={{ left: props.x, top: props.y, width: props.w, transform: `translate(-50%, -50%) rotate(${props.angle}deg)` }} />
 );
 
 const Legs: Component<{ rect: Rect; height: number; u: number }> = (props) => {
@@ -43,7 +24,6 @@ const Legs: Component<{ rect: Rect; height: number; u: number }> = (props) => {
         {(f) => (
           <span class="bs-leg" style={{ left: `${f * 100}%`, top: "100%", height: `${below()}px`, width: `${props.u * 1.4}px` }}>
             <span class="bs-jack" style={{ width: `${Math.min(props.u * 16, below() * 1.6 + props.u * 4)}px` }} />
-            <Sandbag x="50%" size={props.u * 7} z={props.u * 6} />
           </span>
         )}
       </For>
@@ -51,7 +31,14 @@ const Legs: Component<{ rect: Rect; height: number; u: number }> = (props) => {
   );
 };
 
-export const Curtain: Component<{ layer: Layer; m: Metrics; lit: boolean }> = (props) => {
+const DRAW = 0.78;
+
+export const Curtain: Component<{ layer: Layer; m: Metrics; u: number; lit: boolean }> = (props) => {
+  const labelAt = (half: { side: "left" | "right"; x: number; w: number }) => {
+    const edge = Math.max(14, props.m.width * 0.025);
+    const x = planeX(props.m, -props.layer.z + 1, half.side === "left" ? edge : props.m.width - edge);
+    return x - half.x + (half.side === "left" ? DRAW : -DRAW) * half.w;
+  };
   const halves = () => {
     const w = props.m.width * 0.58;
     return [
@@ -86,7 +73,7 @@ export const Curtain: Component<{ layer: Layer; m: Metrics; lit: boolean }> = (p
         return (
           <div
             class={`bs-curtain bs-curtain-${half.side}`}
-            style={at({ x: half.x, y: -props.m.height * 0.04, w: half.w, h: props.m.height * 1.04 }, -props.layer.z + 1)}
+            style={{ ...at({ x: half.x, y: -props.m.height * 0.04, w: half.w, h: props.m.height * 1.04 }, -props.layer.z + 1), "--bs-draw": `${DRAW * 100}%` }}
           >
             <div class="bs-cloth">
               <canvas ref={canvas} data-testid={`backstage-pinholes-${half.side}`} class="bs-pinholes" classList={{ "bs-dark": !props.lit }} />
@@ -94,7 +81,9 @@ export const Curtain: Component<{ layer: Layer; m: Metrics; lit: boolean }> = (p
                 <div class="bs-pool" classList={{ "bs-dark": !props.lit }} />
               </Show>
               <div class="bs-hem" />
-              <Stencil class="bs-curtain-label">{half.side === "left" ? props.layer.label : "STAGE LEFT"}</Stencil>
+              <Stencil class="bs-curtain-label" style={{ left: `${labelAt(half)}px`, "font-size": `${Math.max(11, props.u * 2.4)}px` }}>
+                {half.side === "left" ? props.layer.label : "STAGE LEFT"}
+              </Stencil>
             </div>
           </div>
         );
@@ -134,9 +123,6 @@ export const CanvasFlat: Component<{ layer: Layer; m: Metrics; u: number; slot: 
       </Stencil>
       <Tape x="12%" y="8%" w={`${props.u * 9}px`} angle={-38} />
       <Tape x="86%" y="72%" w={`${props.u * 12}px`} angle={12} />
-      <Tape x="74%" y="20%" w={`${props.u * 15}px`} angle={-3} kind="masking">
-        if you can read this, turn it back around
-      </Tape>
       <Show when={hole()}>
         {(h) => (
           <>
@@ -151,7 +137,7 @@ export const CanvasFlat: Component<{ layer: Layer; m: Metrics; u: number; slot: 
                 d={`M40 0 C 52 ${(props.m.height - props.layer.rect.y - h().y) * 0.35}, 18 ${(props.m.height - props.layer.rect.y - h().y) * 0.6}, 44 ${props.m.height - props.layer.rect.y - h().y}`}
               />
             </svg>
-            <Stencil class="bs-hole-label" style={{ left: `${h().x}px`, top: `${h().y + props.u * 2.4}px`, "font-size": `${Math.max(8, props.u * 1.2)}px` }}>
+            <Stencil class="bs-hole-label" style={{ left: `${h().x}px`, top: `${h().y + props.u * 2.4}px`, "font-size": `${Math.max(9, props.u * 1.2)}px` }}>
               HIGH FIVE WIRE
             </Stencil>
           </>
@@ -188,24 +174,38 @@ export const Cutouts: Component<{ layer: Layer; m: Metrics; u: number }> = (prop
           </div>
           </div>
           <span class="bs-brace" style={{ width: `${props.u * 1.3}px` }} />
-          <Sandbag x="38%" size={props.u * 8} z={props.u * 2} />
-          <Sandbag x="62%" size={props.u * 7} z={props.u * 4} />
         </div>
       );
     }}
   </For>
 );
 
-export const Header: Component<{ layer: Layer; m: Metrics; u: number }> = (props) => {
+export const Header: Component<{ layer: Layer; m: Metrics; u: number; avoid: Span[] }> = (props) => {
   const r = () => mirror(props.layer.rect, props.m.width);
+  const text = () => `${props.layer.label} · FLY ON CUE 1`;
+  const size = () => Math.max(11, props.u * 2.2);
+  const span = () => text().length * size() * 0.7;
+  const under = () => span() > r().w * 0.9;
+  const shift = () => {
+    const h = planeToScreen(props.m, Math.PI, -props.layer.z + 1);
+    const c = r().x + r().w / 2;
+    const y = under() ? r().y + r().h + size() * 0.6 : r().y + r().h / 2 - size() / 2;
+    const a = apply(h, c, y);
+    const b = apply(h, c + span() / 2, y + size() * (under() ? 1.8 : 1));
+    const scale = (b.x - a.x) / (span() / 2);
+    return placeLabel(a.x, b.x - a.x, a.y, b.y, props.m.width, props.avoid) / scale;
+  };
   return (
     <div class="bs-skin bs-header" style={at(r(), -props.layer.z + 1)}>
       <div class="bs-art">
         <span class="bs-cable-up" style={{ left: "8%", height: `${props.layer.rect.y + 60}px` }} />
         <span class="bs-cable-up" style={{ left: "92%", height: `${props.layer.rect.y + 60}px` }} />
         <div class="bs-ply bs-ply-strip" />
-        <Stencil class="bs-header-label" style={{ "font-size": `${Math.max(11, props.u * 2.2)}px` }}>
-          {props.layer.label} · FLY ON CUE 1
+        <Stencil
+          class={under() ? "bs-header-label bs-header-under" : "bs-header-label"}
+          style={{ "font-size": `${size()}px`, "margin-left": `${shift()}px` }}
+        >
+          {text()}
         </Stencil>
       </div>
     </div>
@@ -233,7 +233,7 @@ export const HungProp: Component<{ prop: Prop; layer: Layer; m: Metrics; u: numb
       <span class="bs-wire-line" style={{ top: "-40px", height: `${motorY() + 40}px` }} />
       <div class="bs-motor" style={{ top: `${motorY() - props.u * 3}px`, width: `${props.u * 7}px`, height: `${props.u * 4.4}px` }}>
         <span class="bs-pulley" style={{ width: `${props.u * 3.2}px`, height: `${props.u * 3.2}px` }} />
-        <span class="bs-motor-label" style={{ "font-size": `${Math.max(7, props.u * 0.95)}px` }}>
+        <span class="bs-motor-label" style={{ "font-size": `${Math.max(9, props.u * 0.95)}px` }}>
           {props.prop.label} MOTOR
         </span>
       </div>
@@ -247,7 +247,7 @@ export const HungProp: Component<{ prop: Prop; layer: Layer; m: Metrics; u: numb
       >
         <span class="bs-orb-facets" />
         <span class="bs-orb-shade" />
-        <span class="bs-orb-tag" style={{ "font-size": `${Math.max(7, props.u * 1)}px` }}>
+        <span class="bs-orb-tag" style={{ "font-size": `${Math.max(9, props.u * 1)}px` }}>
           FAR SIDE
         </span>
       </div>

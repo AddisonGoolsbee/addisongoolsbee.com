@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from "three";
+import { Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type WebGLRenderer } from "three";
 import { createInteract, type Interact } from "../../../../engine/interact";
 import { Controls, Look, bindLook, createTouchControls, type LookBinding, type TouchControls } from "../../../../engine/look";
 import { CharacterController, Grabber, TriMesh, World, box, capsule, convexObject, sphere, uniform, type Body, type Shape } from "../../../../engine/physics3d";
@@ -14,7 +14,8 @@ import { lanternLit, lightRadius, sunlight } from "./ramp";
 import type { Run } from "./run";
 import { Spring } from "./spring";
 
-const FIELD = { speed: 3.2, snap: 1.25, underside: 0.75, hold: 0.8, press: 0.03 };
+const FIELD = { speed: 3.2, snap: 1.25, underside: 0.75, hold: 0.8, press: 0.03, tug: 0.12, pull: 0.9, nudge: 0.45, rest: 0.6 };
+const LABEL = "Mushroom";
 
 type State = "hidden" | "rooted" | "held" | "loose" | "basket";
 
@@ -31,6 +32,7 @@ export interface Shroom {
   delay: number;
   brushed: boolean;
   gripped: boolean;
+  rest: number;
   bruises: Bruises;
   body: Body | null;
   group: Group | null;
@@ -81,12 +83,20 @@ export class Field {
   private interact: Interact;
   private binding: LookBinding;
   private touch: TouchControls;
+  private crouch = document.createElement("button");
   private heading = new Vector3();
   private side = new Vector3();
   private dir = new Vector3();
   private turnQ = new Quaternion();
   private yawQ = new Quaternion();
   private grabAt = new Vector3();
+  private ray = new Raycaster();
+  private ndc = new Vector2();
+  private eye = new Vector3();
+  private hip = new Vector3();
+  private offer = new Vector3();
+  private carry: Spring;
+  private wobble: Spring;
   private moved = 0;
   private lever = 1;
 
@@ -126,6 +136,14 @@ export class Field {
     this.character = new CharacterController(this.world, { position: START.clone().setY(this.height(START.x, START.z)), speed: FIELD.speed });
     this.grabber = new Grabber(this.world, this.character.body);
     this.touch = createTouchControls(root, this.controls);
+    this.crouch.type = "button";
+    this.crouch.dataset.testid = "forage-crouch";
+    this.crouch.textContent = "Crouch";
+    this.crouch.setAttribute("aria-pressed", "false");
+    this.crouch.className = "press pointer-events-auto w-16 h-16 rounded-full bg-moonlit aria-pressed:bg-gold text-ink text-base font-semibold font-display";
+    this.crouch.addEventListener("click", () => this.controls.press("KeyC", !this.controls.held.has("KeyC")));
+    this.touch.actions.prepend(this.crouch);
+    this.touch.actions.style.bottom = "1.25rem";
     this.binding = bindLook(canvas, this.look, { controls: this.controls, claim: this.touch.claim });
     this.interact = createInteract({
       root,
@@ -134,6 +152,9 @@ export class Field {
       look: this.look,
       intercept: () => this.release(),
     });
+    this.carry = Spring.make(0, reduced, 70, 12);
+    this.wobble = Spring.make(0, reduced, 160, 6);
+    this.interact.register({ id: "basket", object: this.basket.group, label: "Basket", act: () => (this.wobble.v += reduced ? 0 : 4) });
 
     for (const spawn of forest.spawns) {
       const model = buildMushroom(spawn.traits, spawn.variant, spawn.size, "field", spawn.traits.substrate !== "wood");
@@ -157,6 +178,7 @@ export class Field {
         delay: spawn.emerge === 0 && !reduced ? 0.35 + 0.08 * near : 0,
         brushed: false,
         gripped: false,
+        rest: 0,
         bruises: new Bruises(model, spawn.traits.bruise),
         body: null,
         group: null,
@@ -174,7 +196,9 @@ export class Field {
     s.off = this.interact.register({
       id: `shroom:${s.spawn.id}`,
       object: s.mesh,
+      label: LABEL,
       enabled: () => s.state === "rooted" && !this.grabber.held,
+      act: () => this.nudge(s),
       grip: {
         motion: { kind: "slide", axis: s.away },
         start: (point) => {
@@ -184,14 +208,11 @@ export class Field {
           s.away.copy(s.mesh.position).sub(this.character.feet).setY(0).normalize();
           s.axis.crossVectors(UP, s.away);
           this.lever = Math.max(0.03, point.y - s.mesh.position.y);
+          this.pull(s, FIELD.tug);
         },
         move: (push) => {
-          const next = Math.max(-0.25, Math.min(FIELD.snap, s.bend.x + push / this.lever));
-          const applied = next - s.bend.x;
-          s.bend.x = next;
-          s.bend.v = 0;
+          const applied = this.pull(s, push / this.lever);
           this.moved += Math.abs(applied);
-          if (next >= FIELD.snap) this.snap(s);
           return applied * this.lever;
         },
         end: () => {
@@ -204,6 +225,26 @@ export class Field {
     });
   }
 
+  private pull(s: Shroom, amount: number) {
+    const next = Math.max(-0.25, Math.min(FIELD.snap, s.bend.x + amount));
+    const applied = next - s.bend.x;
+    s.bend.x = next;
+    s.bend.v = 0;
+    if (next >= FIELD.snap) this.snap(s);
+    return applied;
+  }
+
+  private nudge(s: Shroom) {
+    this.ndc.set(this.look.centered ? 0 : this.look.aim.x, this.look.centered ? 0 : this.look.aim.y);
+    this.ray.setFromCamera(this.ndc, this.camera);
+    this.grabAt.copy(this.ray.intersectObject(s.mesh)[0].point);
+    s.away.copy(s.mesh.position).sub(this.character.feet).setY(0).normalize();
+    s.axis.crossVectors(UP, s.away);
+    this.press(s);
+    s.rest = FIELD.rest;
+    this.pull(s, FIELD.nudge);
+  }
+
   private press(s: Shroom) {
     s.mesh.updateMatrixWorld();
     s.bruises.press(s.mesh.worldToLocal(this.grabAt.clone()));
@@ -213,7 +254,9 @@ export class Field {
   }
 
   private snap(s: Shroom) {
+    s.state = "held";
     this.interact.release();
+    if (this.look.input === "touch") this.look.touchAim(0.5, 0.5);
     s.off?.();
     s.off = null;
     if (s.body) this.world.remove(s.body);
@@ -233,12 +276,12 @@ export class Field {
     this.world.bind(body, group);
     s.body = body;
     s.group = group;
-    s.state = "held";
     this.grabber.grab(body, body.position.clone(), this.camera.position);
     this.grabber.distance = FIELD.hold;
     s.off = this.interact.register({
       id: `loose:${s.spawn.id}`,
       object: group,
+      label: LABEL,
       enabled: () => s.state === "loose",
       act: () => {
         s.state = "held";
@@ -256,10 +299,7 @@ export class Field {
   }
 
   get overBasket() {
-    const body = this.grabber.held;
-    if (!body) return false;
-    const b = this.basket.group.position;
-    return Math.hypot(body.position.x - b.x, body.position.z - b.z) < 0.28 && body.position.y > b.y - 0.08 && body.position.y < b.y + 0.5;
+    return !!this.grabber.held && this.interact.hovered?.id === "basket";
   }
 
   private release() {
@@ -274,6 +314,7 @@ export class Field {
       s.off?.();
       s.off = null;
       s.state = "basket";
+      this.wobble.v += this.reduced ? 0 : 3;
       this.basket.add(s.spawn.traits);
       this.events.basket(s.spawn);
       return true;
@@ -290,7 +331,7 @@ export class Field {
   }
 
   get underside() {
-    for (const s of this.shrooms.values()) if (s.gripped && s.bend.x > FIELD.underside) return true;
+    for (const s of this.shrooms.values()) if (s.state === "rooted" && s.bend.x > FIELD.underside) return true;
     return false;
   }
 
@@ -304,6 +345,10 @@ export class Field {
 
   get locked() {
     return this.binding.locked;
+  }
+
+  get crouched() {
+    return this.character.crouched;
   }
 
   suspend(on: boolean) {
@@ -328,8 +373,7 @@ export class Field {
   }
 
   lookAtBasket() {
-    const d = this.basket.group.position.clone().sub(this.character.eye(1));
-    this.look.set(this.look.yaw, Math.atan2(d.y, Math.hypot(d.x, d.z)));
+    this.face(this.offer);
   }
 
   capOf(id: number) {
@@ -370,6 +414,8 @@ export class Field {
     const lit = lanternLit(t);
     const radius = lightRadius(t);
 
+    const low = String(this.controls.held.has("KeyC"));
+    if (this.crouch.getAttribute("aria-pressed") !== low) this.crouch.setAttribute("aria-pressed", low);
     if (playing) this.controls.read(this.character.input);
     else Object.assign(this.character.input, { x: 0, z: 0, run: false, jump: false, crouch: false });
     this.character.yaw = this.look.yaw;
@@ -384,8 +430,13 @@ export class Field {
     this.character.heading(this.heading);
     this.side.crossVectors(this.heading, UP);
     const feet = this.character.feet;
-    this.basket.group.position.copy(feet).addScaledVector(UP, 0.75).addScaledVector(this.heading, 0.25).addScaledVector(this.side, 0.24);
-    this.basket.group.rotation.y = this.look.yaw;
+    const eye = this.character.eye(this.world.alpha, this.eye);
+    this.hip.copy(feet).addScaledVector(UP, Math.max(0.3, eye.y - feet.y - 1)).addScaledVector(this.heading, 0.05).addScaledVector(this.side, 0.36);
+    this.offer.copy(eye).addScaledVector(UP, -0.85).addScaledVector(this.heading, 0.3);
+    this.carry.target = this.grabber.held ? 1 : 0;
+    if (this.reduced) this.carry.x = this.carry.target;
+    this.basket.group.position.lerpVectors(this.hip, this.offer, this.carry.step(dt));
+    this.basket.group.rotation.set(0, this.look.yaw, this.wobble.step(dt));
 
     for (const s of this.shrooms.values()) {
       if (s.state === "hidden") {
@@ -397,11 +448,16 @@ export class Field {
         else if (this.reduced) s.grow.x = 1;
       }
       if (s.state === "basket") continue;
+      if (s.state === "held" && this.grabber.held !== s.body) s.state = "loose";
       s.bruises.update(dt);
       if (s.state !== "rooted") continue;
+      if (s.gripped) {
+        this.pull(s, FIELD.pull * dt);
+        if (s.state !== "rooted") continue;
+      } else if (s.rest > 0) s.rest -= dt;
+      else s.bend.step(dt);
       const g = Math.max(0.001, s.grow.step(dt));
       const q = s.squash.step(dt);
-      if (!s.gripped) s.bend.step(dt);
       this.yawQ.setFromAxisAngle(UP, s.spawn.yaw);
       s.mesh.quaternion.copy(this.turnQ.setFromAxisAngle(s.axis, s.bend.x)).multiply(this.yawQ);
       s.mesh.scale.set(g * (2 - q) ** 0.5, g * q, g * (2 - q) ** 0.5);

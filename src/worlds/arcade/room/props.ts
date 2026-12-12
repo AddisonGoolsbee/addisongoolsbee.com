@@ -4,6 +4,8 @@ import type { Kit } from "./cabinet";
 import { canvasTexture, floorTexture, paintBoard, signTexture, type Score } from "./textures";
 
 export const FLOOR_R = 6.4;
+export const RAIL_H = 0.8;
+export const RAIL_POSTS = 36;
 
 function rand(seed: number) {
   return () => {
@@ -42,9 +44,21 @@ export function buildIsland() {
   floor.renderOrder = 1;
   group.add(floor);
 
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R, 0.035, 6, 96), new THREE.MeshBasicMaterial({ color: "#2dd4bf" }));
-  rim.rotation.x = Math.PI / 2;
-  group.add(rim);
+  const teal = new THREE.MeshBasicMaterial({ color: "#2dd4bf" });
+  for (const y of [0, RAIL_H]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R - (y ? 0.06 : 0), 0.035, 6, 96), teal);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = y;
+    group.add(rim);
+  }
+  const post = new THREE.CylinderGeometry(0.018, 0.018, RAIL_H, 5).translate(0, RAIL_H / 2, 0);
+  const posts = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: "#1e2650", flatShading: true }), RAIL_POSTS);
+  const m = new THREE.Matrix4();
+  for (let k = 0; k < RAIL_POSTS; k++) {
+    const a = (k / RAIL_POSTS) * Math.PI * 2;
+    posts.setMatrixAt(k, m.makeTranslation(Math.cos(a) * (FLOOR_R - 0.06), 0, Math.sin(a) * (FLOOR_R - 0.06)));
+  }
+  group.add(posts);
   const lip = new THREE.Mesh(
     new THREE.CylinderGeometry(FLOOR_R, FLOOR_R - 0.05, 0.16, 72, 1, true),
     new THREE.MeshLambertMaterial({ color: "#1e2650", flatShading: true }),

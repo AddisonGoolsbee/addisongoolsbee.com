@@ -1,6 +1,6 @@
 import type { ArcadeMount } from "../../types";
 import { Sound } from "./audio";
-import { Critic } from "./critic";
+import { Critic, FEET } from "./critic";
 import { Effects } from "./effects";
 import { JUG, JUG_COM, PLINTH, rotate, UNITS_PER_CM } from "./geometry";
 import { Held } from "./held";
@@ -103,7 +103,7 @@ const mount: ArcadeMount = (root, host) => {
     hud.say(BANNERS[next] ?? null);
     hud.showPlay(next !== "result");
     if (next === "judge") {
-      const to = wide ? -160 : 165;
+      const to = clearSpot(wide ? -160 : 165);
       const edge = w / 2 / camera.scale + 90;
       critic.arrive(reduced ? to : to < 0 ? camera.x - edge : camera.x + edge, to);
     }
@@ -208,11 +208,15 @@ const mount: ArcadeMount = (root, host) => {
     return Math.abs(camera.scale - target.scale) < target.scale * 0.01 && Math.abs(camera.y - target.y) < 3;
   };
 
-  const canDrop = () => phase === "aim" && !viewing && !!held && held.ready <= 0 && framed();
+  const canDrop = () => phase === "aim" && !viewing && !!held && held.release === undefined && held.ready <= 0 && framed();
+  const letting = () => held?.release !== undefined;
 
   const drop = () => {
     if (!canDrop() || !held) return;
-    const h0 = held;
+    held.release = aimX;
+  };
+
+  const release = (h0: Held) => {
     const jug = world.add(
       h0.item.kind,
       h0.item.gilded,
@@ -222,6 +226,7 @@ const mount: ArcadeMount = (root, host) => {
       clamp((h0.spin + h0.leanRate) / 60, 0.12),
     );
     jug.slosh = { ...h0.slosh };
+    wrap.dataset.dropped = String(Math.round(h0.x));
     queue.shift();
     placed++;
     wrap.dataset.placed = String(placed);
@@ -235,7 +240,7 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const exhibit = () => {
-    if (phase !== "aim" || viewing || placed === 0) return;
+    if (phase !== "aim" || viewing || placed === 0 || letting()) return;
     clearDraft(sessionStorage);
     held = undefined;
     shown = features.standing;
@@ -265,7 +270,7 @@ const mount: ArcadeMount = (root, host) => {
       writeMasterpiece(localStorage, masterpiece);
       artwork = artworkOf(masterpiece);
     }
-    host.submit(scored.total);
+    host.submit(Math.max(0, scored.total));
     wrap.dataset.score = String(scored.total);
     wrap.dataset.mood = card.mood;
     setPhase("result");
@@ -286,7 +291,7 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const turn = (dir: number) => {
-    if (phase !== "aim") return;
+    if (phase !== "aim" || letting()) return;
     rotTarget += dir * TURN;
     wrap.dataset.turns = String(Math.round(rotTarget / TURN));
   };
@@ -363,8 +368,29 @@ const mount: ArcadeMount = (root, host) => {
       const scale = Math.min(w / span, (h * 0.42) / (FLOOR_Y + 20 - top), 3);
       return { scale, x: 0, y: FLOOR_Y + 20 - (h * 0.42) / scale + h / 2 / scale };
     }
-    const scale = Math.min(w / span, h / (bottom - frameTop), 3);
-    return { scale, x: 0, y: bottom - h / 2 / scale };
+    if (wide) {
+      const scale = Math.min(w / span, h / (bottom - frameTop), 3);
+      return { scale, x: 0, y: bottom - h / 2 / scale };
+    }
+    const above = hud.insets.top + 8;
+    const below = hud.insets.bottom + 16;
+    const scale = Math.min(w / span, (h - above - below) / (FLOOR_Y - frameTop), 3);
+    return { scale, x: 0, y: FLOOR_Y - (h / 2 - below) / scale };
+  };
+
+  const ground = (x: number) => {
+    let lift = 0;
+    for (const j of world.jugs) {
+      const bb = j.body.bounds;
+      if (bb.max.y > FLOOR_Y - 12 && bb.max.x > x - FEET && bb.min.x < x + FEET) lift = Math.max(lift, FLOOR_Y - bb.min.y);
+    }
+    return lift;
+  };
+
+  const clearSpot = (to: number) => {
+    const out = Math.sign(to);
+    for (let x = to; Math.abs(x - to) <= 240; x += out * 8) if (ground(x) === 0) return x;
+    return to;
   };
 
   const surfaceBelow = (x: number, from: number) => {
@@ -413,6 +439,7 @@ const mount: ArcadeMount = (root, host) => {
         if (nextIn <= 0) exhibit();
       }
       held?.step(dt, aimX, holdY(), rotTarget);
+      if (held?.steady) release(held);
     }
     const scale = slowmo > 0 ? 0.35 : 1;
     slowmo = Math.max(0, slowmo - dt);
@@ -420,7 +447,7 @@ const mount: ArcadeMount = (root, host) => {
     if (wind !== 0 && stepCount % 20 === 0) world.wake();
     world.step(wind, scale);
     effects.update(dt * scale);
-    critic.update(dt, phase === "result");
+    critic.update(dt, phase === "result", ground);
     for (const j of [...world.jugs]) {
       drain(j, dt * scale);
       if (Math.abs(j.body.position.x) > 3000) world.remove(j);
@@ -570,7 +597,7 @@ const mount: ArcadeMount = (root, host) => {
     h = Math.max(1, root.clientHeight);
     wide = w >= 720;
     scene.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
-    hud.layout(wide);
+    hud.layout(wide, w, h);
     cardLeft = hud.cardLeft();
     if (!snapped) Object.assign(camera, cameraTarget());
     snapped = true;

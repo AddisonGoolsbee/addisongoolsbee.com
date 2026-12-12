@@ -82,7 +82,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   strip.position.set(0, 0.04, 0.33);
   group.add(bezel, screen, strip);
 
-  const marqueeTex = marqueeTexture(meta.title, meta.tagline, meta.accent);
+  const marqueeTex = marqueeTexture(meta.title, meta.accent);
   const marqueeMat = new THREE.MeshBasicMaterial({ map: marqueeTex, toneMapped: false });
   const marquee = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.28), marqueeMat);
   marquee.position.set(0, 2.01, 0.236);

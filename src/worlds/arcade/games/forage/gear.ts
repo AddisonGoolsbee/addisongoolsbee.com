@@ -17,6 +17,7 @@ export class Basket {
     handle.position.y = 0.05;
     handle.rotation.y = Math.PI / 2;
     this.group.add(wall, floor, handle);
+    this.group.scale.setScalar(0.6);
   }
 
   add(traits: Traits) {

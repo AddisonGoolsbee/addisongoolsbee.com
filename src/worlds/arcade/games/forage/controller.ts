@@ -5,6 +5,7 @@ import { Sound } from "./audio";
 import { Field } from "./field";
 import type { Spawn } from "./forest";
 import { Hud } from "./hud";
+import { clearPouch } from "./pouch";
 import { LANTERN_AT, LANTERN_START, lanternLit, lightRadius, sunlight } from "./ramp";
 import { hash2 } from "./rng";
 import { Run } from "./run";
@@ -44,6 +45,8 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
   style.textContent = css;
   const canvas = document.createElement("canvas");
   canvas.className = "fg-field";
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", "The woods");
   const renderer = createRenderer(canvas);
   const dark = document.createElement("div");
   dark.className = "fg-dark";
@@ -218,6 +221,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     d.held = held ? String(held.spawn.id) : "";
     d.over = field.overBasket ? "1" : "0";
     d.underside = field.underside ? "1" : "0";
+    d.crouched = field.crouched ? "1" : "0";
     d.pressed = field.pressed >= 0 ? String(field.pressed) : "";
     d.end = run.end?.reason ?? "";
     d.thumbs = String(Object.keys(ui.thumbs).length);
@@ -286,6 +290,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     }
     const narrow = width < 760 || width / height < 0.85;
     container.dataset.narrow = narrow ? "1" : "0";
+    clearPouch(container, narrow);
     setUi("narrow", narrow);
   }
   const rootObserver = new ResizeObserver(resize);

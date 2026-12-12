@@ -12,19 +12,24 @@ import {
   opened,
   reveals,
   say,
+  setCornerEl,
   setAnchor,
   setEffects,
   setOpened,
   setReveals,
   snapshot,
+  takeFree,
   thumbs,
   universe,
 } from "./live";
 import { takeover } from "../utils/takeover";
+import { HOME_FINDS, home } from "./home";
 import Pouch from "./Pouch";
 import css from "./pouch.css?inline";
 
 const Layer = lazy(() => import("./ui/Layer"));
+
+pocket.register(home);
 
 const TOP_RIGHT = new Set(["moon", "vault", "arcade", "projects", "lab", "station"]);
 
@@ -67,9 +72,14 @@ export default function Pocket() {
     if (!opened()) return;
     const giveBack = borrowLook();
     onCleanup(() => {
-      giveBack();
+      giveBack(!takeFree());
       if (looking() && document.activeElement === host) host.blur();
     });
+  });
+
+  createEffect(() => {
+    const t = takeover();
+    if (t === "collapse" || t === "backstage") pocket.unlock(HOME_FINDS[t]);
   });
 
   createEffect(() => {
@@ -125,7 +135,7 @@ export default function Pocket() {
       >
         <style>{css}</style>
         <div class="pk" classList={{ "pk-tr": anchor() === "tr", "pk-bl": anchor() === "bl" }}>
-          <div class="pk-corner">
+          <div class="pk-corner" ref={setCornerEl}>
             <Pouch
               golden={pocket.found("pocket-universe") && snapshot().count > 0}
               open={opened()}

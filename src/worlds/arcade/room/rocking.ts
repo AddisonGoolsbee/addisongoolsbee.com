@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { box, convex, type Body, type Shape, type World } from "../../../engine/physics3d";
 import type { Interact } from "../../../engine/interact";
+import { disposeTree } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { ITEM } from "../pocket";
 import { CABINET_CENTER, CABINET_SIZE, RETURN, type Cabinet } from "./cabinet";
@@ -87,9 +88,7 @@ export function createRocking(o: { physics: World; interact: Interact; scene: TH
     const body = o.physics.add({ shape, position: at, quaternion: rotation, velocity, mass, friction, restitution: 0.15 });
     o.physics.bind(body, mesh);
     o.scene.add(mesh);
-    const proxy = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial());
-    proxy.visible = false;
-    mesh.add(proxy);
+    mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ visible: false })));
     const entry: Loose = { body, mesh, item, label, off: null };
     loose.push(entry);
     return entry;
@@ -119,7 +118,7 @@ export function createRocking(o: { physics: World; interact: Interact; scene: TH
     o.physics.remove(entry.body);
     o.physics.unbind(entry.mesh);
     o.scene.remove(entry.mesh);
-    entry.mesh.geometry.dispose();
+    disposeTree(entry.mesh);
     loose.splice(loose.indexOf(entry), 1);
   };
   const lying = (item: string) => loose.some((l) => l.item === item);
@@ -140,11 +139,15 @@ export function createRocking(o: { physics: World; interact: Interact; scene: TH
   const CART: [number, number, number] = [0.13, 0.026, 0.17];
   const cartridgeRest = new THREE.Vector3(HALF - 0.18, CABINET_SIZE[1] + CART[1] / 2 + 0.002, -0.2);
   const placeCartridge = (r: Rocker) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...CART), new THREE.MeshLambertMaterial({ color: "#5b6478", flatShading: true }));
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.08), new THREE.MeshBasicMaterial({ color: "#ff4d6d" }));
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...CART), new THREE.MeshLambertMaterial({ color: "#8a93ab", flatShading: true }));
+    const labelMat = new THREE.MeshBasicMaterial({ color: "#ff4d6d", side: THREE.DoubleSide });
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.08), labelMat);
     label.rotation.x = -Math.PI / 2;
     label.position.y = CART[1] / 2 + 0.001;
-    mesh.add(label);
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(CART[2] * 0.8, CART[1] * 0.6), labelMat);
+    edge.rotation.y = Math.PI / 2;
+    edge.position.x = CART[0] / 2 + 0.001;
+    mesh.add(label, edge);
     const rotation = r.node.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.5));
     drop(ITEM.cartridge, "Cartridge", mesh, box(...CART), toWorld(r.node, cartridgeRest.clone()), rotation, new THREE.Vector3(), 0.2, 0.15);
   };
@@ -200,7 +203,6 @@ export function createRocking(o: { physics: World; interact: Interact; scene: TH
         o.interact.register({
           id: `${r.id}:side${k}`,
           object: panel,
-          label: r.title,
           enabled: o.walking,
           grip: {
             motion: { kind: "turn", axis: Z.clone().applyQuaternion(r.node.quaternion), center: toWorld(r.node, new THREE.Vector3(0, 0, CABINET_CENTER[2])) },

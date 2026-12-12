@@ -14,16 +14,13 @@ type Props = {
 };
 
 const Navbar: Component<Props> = (props) => {
-  const handleLogoClick = () => {
-    // props.handleRecursion();
-    window.location.reload();
-  };
-
   return (
     <div class="relative flex flex-row items-center z-[2000] justify-between animate-navBar m-[0.95rem] sm:mx-6 sm:text-xl text-lg">
-      <div
-        class="relative h-[60%] cursor-pointer w-10 sm:w-12 z-[2000] transition-transform duration-300 ease-spring hover:-rotate-6 hover:scale-110 motion-reduce:transition-none"
-        onClick={handleLogoClick}
+      <a
+        href="/"
+        rel="external"
+        aria-label="home"
+        class="relative h-[60%] w-10 sm:w-12 shrink-0 z-[2000] transition-transform duration-300 ease-spring hover:-rotate-6 hover:scale-110 motion-reduce:transition-none"
       >
         <img
           src="/images/whiteLogo.svg"
@@ -31,8 +28,8 @@ const Navbar: Component<Props> = (props) => {
           class="h-full w-full object-cover select-none drop-shadow-[0_2px_8px_rgba(0,0,0,.45)]"
           draggable="false"
         />
-      </div>
-      <div class="flex flex-row items-center space-x-3 sm:space-x-7 sm:pr-2">
+      </a>
+      <div class="flex flex-row items-center space-x-3 max-[399px]:space-x-1 max-[399px]:text-base max-[359px]:text-sm sm:space-x-7 sm:pr-2">
         <button
           class="navbarButton"
           onClick={() => setBlurbType(blurbType() === "secrets" ? "default" : "secrets")}
@@ -46,7 +43,7 @@ const Navbar: Component<Props> = (props) => {
         <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
           changelog
         </button>
-        <A href="/projects" class="navbarButton max-[399px]:hidden" activeClass="" inactiveClass="">
+        <A href="/projects" class="navbarButton" activeClass="" inactiveClass="">
           projects
         </A>
       </div>

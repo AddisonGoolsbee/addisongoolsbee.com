@@ -1,15 +1,12 @@
 import * as THREE from "three";
-import type { World } from "../../../engine/physics3d";
+import type { Body, World } from "../../../engine/physics3d";
 import type { Interact } from "../../../engine/interact";
 import { createJug, type Jug } from "../../../engine/props/jug";
 
-const STACK = 0.537;
 const SHORT_REACH = 1;
 const SHORT_COOLDOWN = 6;
 const FALL = -8;
-const HIT_HEIGHT = 0.52;
-const HIT = new THREE.CylinderGeometry(0.14, 0.14, HIT_HEIGHT, 10);
-const HIT_MATERIAL = new THREE.MeshBasicMaterial();
+const CLEAR = 0.6;
 
 export interface Appliance {
   id: string;
@@ -30,11 +27,9 @@ interface Placed {
   off: () => void;
 }
 
-export function placeJugs(o: { physics: World; scene: THREE.Scene; interact: Interact; walking: () => boolean; tower: THREE.Vector3; stool: THREE.Vector3; appliances: Appliance[] }) {
+export function placeJugs(o: { physics: World; scene: THREE.Scene; interact: Interact; walking: () => boolean; grab: (body: Body, object: THREE.Object3D) => void; row: THREE.Vector3[]; stool: THREE.Vector3; appliances: Appliance[] }) {
   const spots: Spot[] = [
-    { id: "jug-tower-0", at: o.tower.clone(), fill: 1, capped: true },
-    { id: "jug-tower-1", at: o.tower.clone().setY(STACK), fill: 0.5, capped: true },
-    { id: "jug-tower-2", at: o.tower.clone().setY(STACK * 2), fill: 0.8, capped: false },
+    ...o.row.map((at, k) => ({ id: `jug-row-${k}`, at, fill: [1, 0.8, 0.5][k], capped: k !== 1 })),
     { id: "jug-stool", at: o.stool.clone(), fill: 0.7, capped: false },
   ];
   const placed: Placed[] = [];
@@ -43,15 +38,12 @@ export function placeJugs(o: { physics: World; scene: THREE.Scene; interact: Int
 
   const place = (spot: Spot) => {
     const jug = createJug(o.physics, o.scene, { position: spot.at, fill: spot.fill, capped: spot.capped, name: spot.id });
-    jug.object.traverse((node) => (node.raycast = () => undefined));
-    const hit = new THREE.Mesh(HIT, HIT_MATERIAL);
-    hit.position.y = HIT_HEIGHT / 2;
-    hit.visible = false;
-    jug.object.children[0].add(hit);
-    const off = o.interact.register({ id: spot.id, object: hit, label: "Water jug", enabled: o.walking });
+    const off = o.interact.register({ id: spot.id, object: jug.object, label: "Water jug", enabled: () => o.walking() && !jug.body.held, act: () => o.grab(jug.body, jug.object) });
     placed.push({ spot, jug, off });
   };
   spots.forEach(place);
+  const clear = (spot: Spot) => placed.every((p) => p.jug.body.position.distanceTo(spot.at) > CLEAR);
+  const waiting = new Set<Spot>();
 
   const remove = (p: Placed) => {
     p.off();
@@ -62,10 +54,15 @@ export function placeJugs(o: { physics: World; scene: THREE.Scene; interact: Int
   return {
     update(dt: number) {
       time += dt;
+      for (const spot of [...waiting])
+        if (clear(spot)) {
+          waiting.delete(spot);
+          place(spot);
+        }
       for (const p of [...placed]) {
         if (p.jug.body.position.y < FALL) {
           remove(p);
-          place(p.spot);
+          waiting.add(p.spot);
           continue;
         }
         if (!p.jug.spilling) continue;

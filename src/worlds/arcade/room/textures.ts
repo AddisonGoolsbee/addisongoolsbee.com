@@ -53,7 +53,7 @@ function fit(c: CanvasRenderingContext2D, text: string, weight: number, size: nu
   if (w > width) c.font = `${weight} ${Math.floor((size * width) / w)}px ${FONT}`;
 }
 
-export const marqueeTexture = (title: string, tagline: string, accent: string) =>
+export const marqueeTexture = (title: string, accent: string) =>
   canvasTexture(512, 192, (c) => {
     const bg = c.createLinearGradient(0, 0, 0, 192);
     bg.addColorStop(0, "#0d1126");
@@ -73,13 +73,8 @@ export const marqueeTexture = (title: string, tagline: string, accent: string) =
     c.shadowBlur = 0;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    fit(c, title.toUpperCase(), 700, 84, 440);
-    neon(c, title.toUpperCase(), 256, 82, accent, 18);
-    fit(c, tagline, 600, 26, 450);
-    c.fillStyle = palette.starlight;
-    c.globalAlpha = 0.9;
-    c.fillText(tagline, 256, 148);
-    c.globalAlpha = 1;
+    fit(c, title.toUpperCase(), 700, 96, 440);
+    neon(c, title.toUpperCase(), 256, 98, accent, 18);
   });
 
 export const signTexture = (text: string, color: string, core: string, width: number, height: number) =>

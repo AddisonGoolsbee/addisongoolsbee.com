@@ -6,7 +6,10 @@ export interface CriticLook {
   stride: number;
   tilt: number;
   writing: number;
+  lift: number;
 }
+
+export const FEET = 26;
 
 export class Critic {
   x = 0;
@@ -14,6 +17,7 @@ export class Critic {
   private stride = 0;
   private tilt = 0;
   private writing = 0;
+  private lift = 0;
   present = false;
 
   arrive(from: number, to: number) {
@@ -22,6 +26,7 @@ export class Critic {
     this.target = to;
     this.writing = 0;
     this.tilt = 0;
+    this.lift = 0;
   }
 
   leave() {
@@ -32,8 +37,9 @@ export class Critic {
     return Math.abs(this.target - this.x) < 1;
   }
 
-  update(dt: number, writing: boolean) {
+  update(dt: number, writing: boolean, ground: (x: number) => number) {
     if (!this.present) return;
+    this.lift += (ground(this.x) - this.lift) * (1 - Math.exp(-dt * 14));
     const gap = this.target - this.x;
     const step = Math.sign(gap) * Math.min(Math.abs(gap), 150 * dt);
     this.x += step;
@@ -44,7 +50,7 @@ export class Critic {
 
   look(): CriticLook | undefined {
     if (!this.present) return undefined;
-    return { x: this.x, facing: Math.sign(this.target - this.x) || Math.sign(-this.x) || 1, stride: this.stride, tilt: this.tilt, writing: this.writing };
+    return { x: this.x, facing: Math.sign(this.target - this.x) || Math.sign(-this.x) || 1, stride: this.stride, tilt: this.tilt, writing: this.writing, lift: this.lift };
   }
 }
 
@@ -55,7 +61,7 @@ export function drawCritic(ctx: CanvasRenderingContext2D, c: CriticLook) {
   const bob = Math.abs(Math.cos(c.stride)) * 3;
   const hip = -150 - bob;
   ctx.save();
-  ctx.translate(c.x, FLOOR_Y - 3);
+  ctx.translate(c.x, FLOOR_Y - 3 - c.lift);
   ctx.fillStyle = "rgba(26,33,56,0.18)";
   ctx.beginPath();
   ctx.ellipse(0, 3, 46, 5, 0, 0, Math.PI * 2);

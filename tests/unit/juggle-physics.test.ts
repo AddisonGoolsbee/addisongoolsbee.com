@@ -60,12 +60,12 @@ describe("rhythm", () => {
     expect(ADD_AT).toHaveLength(MAX_BALLS - 1);
   });
 
-  it("starts with a generous catch window that tightens to a floor", () => {
+  it("starts with a modest catch window that tightens to a floor", () => {
     const start = catchWindow(0);
     const later = catchWindow(80);
     const floor = catchWindow(10_000);
-    expect(start.early + start.late).toBeCloseTo(0.48, 9);
-    expect(catchWindow(8).early).toBeCloseTo(0.14 * Math.pow(0.991, 8), 9);
+    expect(start.early + start.late).toBeCloseTo(0.33, 9);
+    expect(catchWindow(5).early).toBeCloseTo(0.11 * Math.pow(0.991, 5), 9);
     expect(later.early).toBeLessThan(start.early);
     expect(later.late).toBeLessThan(start.late);
     expect(floor).toEqual({ early: 0.06, late: 0.075, perfect: 0.035 });

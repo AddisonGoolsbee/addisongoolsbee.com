@@ -54,12 +54,12 @@ describe("scoring", () => {
     expect(unmoved.lines.at(-1)?.label).toMatch(/Unmoved/);
   });
 
-  it("charges for every jug that did not end on the plinth, down to zero", () => {
+  it("charges for every jug that did not end on the plinth, below zero if it must", () => {
     const f = features({ heightCm: 49, standing: 1 });
     const { lines, total } = scorePiece(f, 1, 1, 4);
     expect(lines.at(-1)).toEqual({ label: "3 jugs off the plinth", points: -3 * POINTS.perFallen });
-    expect(total).toBe(Math.round((490 + 50) * POINTS.unmoved) - 3 * POINTS.perFallen);
-    expect(scorePiece(features(), 0, 0, 10).total).toBe(0);
+    expect(total).toBe(490 + 50 - 3 * POINTS.perFallen);
+    expect(scorePiece(features(), 0, 0, 10).total).toBe(-10 * POINTS.perFallen);
   });
 });
 
@@ -101,8 +101,8 @@ describe("jug supply", () => {
       expect(jugs.filter((j) => j.gilded).length).toBeLessThanOrEqual(1);
       const f = forecastFor(seeded(s));
       expect(Math.abs(f.dir)).toBe(1);
-      expect(f.strength).toBeGreaterThanOrEqual(2);
-      expect(f.strength).toBeLessThanOrEqual(4);
+      expect(f.strength).toBeGreaterThanOrEqual(1);
+      expect(f.strength).toBeLessThanOrEqual(5);
     }
   });
 
