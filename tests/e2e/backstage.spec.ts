@@ -352,6 +352,46 @@ test("coming back through the stage door lands backstage with the door swinging 
   await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
 });
 
+test("a stage door swing that gets cancelled, or left mid swing, ends quietly", async ({ page }) => {
+  await page.goto("/pocket-test");
+  await page.evaluate((still) => {
+    const state = { handoff: { edge: "stage-door", ...still } };
+    history.pushState(state, "", "/");
+    dispatchEvent(new PopStateEvent("popstate", { state }));
+  }, STILL);
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "closing", SETTLE);
+  await page.getByTestId("backstage-stage-door").evaluate((door) => door.getAnimations().forEach((a) => a.cancel()));
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut");
+  await page.getByTestId("backstage-stage-door").click();
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "open");
+  await page.keyboard.press("Escape");
+  await expect(corner(page)).toHaveAttribute("data-state", "front", SETTLE);
+  await page.waitForTimeout(1_500);
+  expect(new URL(page.url()).pathname).toBe("/");
+  expect(await page.evaluate(() => document.querySelectorAll(".bs-rig, .bs-hall").length)).toBe(0);
+});
+
+test("the stage door round trip: through to the moon's catwalk and back through the same door", async ({ page }) => {
+  test.slow();
+  const pushed = await recordPushes(page);
+  await openHome(page);
+  await turnAround(page);
+  await page.getByTestId("backstage-stage-door").click();
+  await page.waitForURL("**/moon", SETTLE);
+  const moon = page.getByTestId("moon-world");
+  await expect(moon).toHaveAttribute("data-place", "loft", SETTLE);
+  await expect(moon).toHaveAttribute("data-grounded", "true", SETTLE);
+  await page.keyboard.down("KeyS");
+  await page.waitForURL((url) => url.pathname === "/", SETTLE);
+  await page.keyboard.up("KeyS");
+  expect((await pushed()).filter((h) => (h as { edge?: string } | null)?.edge === "stage-door")).toHaveLength(2);
+  await expect(corner(page)).toHaveAttribute("data-state", "back", SETTLE);
+  await expect(rig(page)).toHaveAttribute("data-state", "back");
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut", SETTLE);
+  await turnBack(page);
+  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+});
+
 test("stops polling the tally once the page faces front again", async ({ page }) => {
   const reads: number[] = [];
   page.on("request", (request) => {
