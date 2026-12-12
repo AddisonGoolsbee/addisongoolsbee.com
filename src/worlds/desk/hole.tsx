@@ -1,25 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { onCleanup, onMount, type Component } from "solid-js";
 import { dissolve, still } from "../../engine/handoff";
-
-export const HOLE = { ms: 720, open: 900, ink: "#05070f" };
-
-const ink = () => {
-  const el = document.createElement("div");
-  el.dataset.testid = "mouse-hole-iris";
-  el.setAttribute("aria-hidden", "true");
-  el.className = "bs-own fixed rounded-full pointer-events-none";
-  Object.assign(el.style, { zIndex: "2500", boxShadow: `0 0 0 300vmax ${HOLE.ink}`, background: HOLE.ink, left: "0", top: "0", width: "0", height: "0" });
-  document.body.append(el);
-  return el;
-};
-
-let waiting: HTMLDivElement | undefined;
-
-export function coverHole() {
-  waiting ??= ink();
-  dissolve();
-}
+import { HOLE, ink, takeCover } from "../../features/backstage/holeCover";
 
 export const MouseHole: Component<{ emerge: boolean; reduced: boolean }> = (props) => {
   const navigate = useNavigate();
@@ -38,8 +20,7 @@ export const MouseHole: Component<{ emerge: boolean; reduced: boolean }> = (prop
   onMount(() => {
     if (!props.emerge) return;
     busy = true;
-    iris = waiting ?? ink();
-    waiting = undefined;
+    iris = takeCover();
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(async () => {
         const wide = fit();

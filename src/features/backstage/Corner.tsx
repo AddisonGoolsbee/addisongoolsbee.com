@@ -2,7 +2,7 @@ import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
 import { cardReady } from "../../utils/cardReady";
-import { coverHole } from "../../worlds/desk/hole";
+import { coverHole } from "./holeCover";
 import type { Start, StageState } from "./Stage";
 
 type StageModule = typeof import("./Stage");
