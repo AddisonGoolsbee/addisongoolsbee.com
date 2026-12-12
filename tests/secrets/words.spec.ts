@@ -73,9 +73,9 @@ test("every word in the local file hashes to its entry, and no word fires early 
 test.describe("the raw site", () => {
   test.use({ access: "none" });
 
-  test("shows only projects until a word is found, and the ring planet stays grounded", async ({ page }) => {
+  test("shows only projects and the changelog until a word is found, and the ring planet stays grounded", async ({ page }) => {
     await openHome(page);
-    await expect(page.locator("button.navbarButton")).toHaveCount(0);
+    await expect(page.locator("button.navbarButton")).toHaveText(["changelog"]);
     await expect(page.locator("a.navbarButton[href='/projects']")).toHaveCount(1);
     await expect(page.getByTestId("planet-ring")).toHaveCount(1);
     await expect(page.getByTestId("destination-ring")).toHaveCount(0);

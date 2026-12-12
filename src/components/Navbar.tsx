@@ -47,11 +47,9 @@ const Navbar: Component<Props> = (props) => {
             party
           </button>
         </Show>
-        <Show when={keys().has("past")}>
-          <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
-            changelog
-          </button>
-        </Show>
+        <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
+          changelog
+        </button>
         <A href="/projects" class="navbarButton" activeClass="" inactiveClass="">
           projects
         </A>

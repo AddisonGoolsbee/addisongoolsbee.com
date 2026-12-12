@@ -8,7 +8,6 @@ export const KEYS = [
   "cord",
   "backstage",
   "party",
-  "past",
   "tab",
   "vault",
   "galaxy",

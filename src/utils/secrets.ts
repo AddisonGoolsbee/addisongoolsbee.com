@@ -40,7 +40,6 @@ export const secrets: Secret[] = [
   {
     hash: "d201cbb3301653ecc4764d351c73afa79420b5c5c471673e7bef06aa9c82cb94",
     id: "past",
-    keys: ["past"],
     onUnlock: () => setChangelogVisible(!changelogVisible()),
   },
   {

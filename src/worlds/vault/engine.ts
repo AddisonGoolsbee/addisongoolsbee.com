@@ -44,7 +44,7 @@ import { createStone } from "./stone";
 import { capsule, createTube } from "./tube";
 import { createVersionDoor, OPENING } from "./versionDoors";
 import { archiveVersions } from "./versions";
-import { edgeOpen, hasKey } from "../../secrets/keys";
+import { edgeOpen } from "../../secrets/keys";
 
 export type Phase = "fall" | "walk" | "ride" | "leaving";
 
@@ -687,7 +687,7 @@ export function createVault(opts: VaultOptions) {
         object: d.grip.object,
         grip: {
           motion: m.kind === "turn" ? { kind: "turn", axis: m.axis.clone().transformDirection(toWorld), center: m.center.clone().applyMatrix4(toWorld) } : { kind: "slide", axis: m.axis.clone().transformDirection(toWorld) },
-          move: (a) => (hasKey("past") ? d.grip.move(a) : 0),
+          move: (a) => d.grip.move(a),
           start: () => d.grip.start?.(),
           end: () => d.grip.end?.(),
         },
