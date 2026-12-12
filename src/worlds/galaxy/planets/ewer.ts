@@ -70,6 +70,8 @@ export function sloshAt(t: number, reduced: boolean, center = new Vector3()) {
   return { center, radius: SLOSH.level + SLOSH.rise * Math.sin(2 * phi + 0.6), phi };
 }
 
+export const LAMP = around(80, 110);
+
 export const SPOUT = { az: 75, polar: 32, length: 3, width: 1.4, thick: 0.35, top: 6.3, pad: 39.5 };
 const HANDLE_AZ = 255;
 const HANDLE: [number, number][] = [
@@ -150,7 +152,8 @@ export const ewer: Planet = {
       phi = s.phi;
     };
     place(0);
-    b.hazard({ kind: "sea", at: C, radius: SLOSH.level + SLOSH.rise + SLOSH.tilt, hit: (feet) => feet.distanceTo(wc) < wr - SLOSH.sunk });
+    const under = (p: Vector3) => p.distanceTo(wc) < wr - SLOSH.sunk;
+    b.hazard({ kind: "sea", at: wc, radius: SLOSH.level - SLOSH.sunk, hit: under });
 
     const homeDir = around(17, 180);
     b.bloom({ id: "ewer-home", pad: ground(homeDir), to: "locket:ewer", tint: "crystal" });
@@ -160,8 +163,10 @@ export const ewer: Planet = {
     b.bloom({ id: "ewer-on", pad: { at: padAt, up: padUp }, to: "tide:ewer", tint: "plum" });
     b.spot("tide", ground(around(12, 60)));
 
-    b.beacon("ewer", "Ewer", handleTop(4));
+    const lamp = ground(LAMP);
+    b.beacon("ewer", "Ewer", lamp, { locked: () => under(lamp.at) });
     b.glint(ground(AXIS.clone().negate()));
+    b.glint(handleTop(4));
     b.checkpoint(ground(around(160, HANDLE_AZ)));
     b.glint(handleTop(2));
     b.glint(ground(around(95, SPOUT.az)));
