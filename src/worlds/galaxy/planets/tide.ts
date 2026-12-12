@@ -16,7 +16,7 @@ export const MOON = { center: C.clone().addScaledVector(MOON_DIR, SPAN), radius:
 export const TIDE_PULL = { flood: 8.6, ebb: 8.9, period: 14, calm: 20 };
 const SEA = new Box3(new Vector3(MOON.center.x + 0.3, C.y - 7, C.z - 7), new Vector3(C.x - 0.3, C.y + 7, C.z + 7));
 export const LANE = perpendicular(MOON_DIR);
-export const THORNS = { polar: 0.95, slots: 10, size: 0.8, reach: 0.85 };
+export const THORNS = { polar: 0.95, slots: 12, size: 0.8, reach: 0.85 };
 export const thornDir = (slot: number) => {
   const a = (slot / THORNS.slots) * Math.PI * 2;
   const across = MOON_DIR.clone().cross(LANE);

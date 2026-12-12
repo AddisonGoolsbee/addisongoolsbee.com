@@ -198,8 +198,8 @@ describe("the deep", () => {
     for (let deg = 0; deg < 360; deg += 3) {
       const a = (deg * Math.PI) / 180;
       const off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-      const open = off < 0.25;
-      if (!open && off < 0.35) continue;
+      const open = off < 0.12;
+      if (!open && off < 0.3) continue;
       for (const polar of [THORNS.polar - 0.15, THORNS.polar, THORNS.polar + 0.15]) {
         const d = MOON_DIR.clone().multiplyScalar(Math.cos(polar)).addScaledVector(LANE, Math.sin(polar) * Math.cos(a)).addScaledVector(across, Math.sin(polar) * Math.sin(a)).normalize();
         const p = on(MOON.center, MOON.radius, d).at;
