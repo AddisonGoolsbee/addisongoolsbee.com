@@ -56,10 +56,22 @@ async function open(page: Page, o: { lock?: boolean; pocket?: object } = {}) {
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>("[data-testid=desk]")!.dataset.frame) > 4);
 }
 
+const drawn = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const el = document.querySelector<HTMLElement>("[data-testid=desk]")!;
+        const seen = Number(el.dataset.frame);
+        const wait = () => (Number(el.dataset.frame) > seen ? done() : requestAnimationFrame(wait));
+        requestAnimationFrame(wait);
+      }),
+  );
+
 async function aimAt(page: Page, x: number, y: number, face: () => Promise<void>) {
   await page.mouse.move(x + 1, y);
   await page.mouse.move(x, y);
   await face();
+  await drawn(page);
 }
 
 test("the desk paints and turns 1:1 with the mouse, with nothing explained", async ({ page }) => {
@@ -102,17 +114,18 @@ test("a full jug holds the left button down so the mouse can drag gravity down",
 
 test("scrolling the wheel finds the lamp, a click turns it off, and the fly on the desk lights up and can be caught", async ({ page }) => {
   await open(page);
-  await page.evaluate(() => window.__desk.stand(24, 5.9, 3.7));
+  await page.evaluate(() => window.__desk.stand(25.4, 5.9, 3.7));
   await page.waitForTimeout(800);
-  const face = () => page.evaluate(() => window.__desk.face("wheel", 0.55));
+  const face = () => page.evaluate(() => window.__desk.face("wheel", 0.4));
   for (let i = 0; i < 2; i++) {
     await aimAt(page, 640, 400, face);
     await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "wheel");
     await page.mouse.down();
     await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
-    for (let y = 410; y <= 700; y += 10) await page.mouse.move(640, y);
+    for (let y = 410; y <= 550; y += 10) await page.mouse.move(640, y);
     await page.mouse.up();
   }
+  await drawn(page);
   await expect.poll(async () => Number(await desk(page).getAttribute("data-scroll"))).toBeGreaterThan(0.4);
   const scroll = Number(await desk(page).getAttribute("data-scroll"));
   await page.evaluate((v) => window.__desk.park(0.2, v), 1.18 - scroll);
@@ -131,6 +144,7 @@ test("scrolling the wheel finds the lamp, a click turns it off, and the fly on t
           if (y < 3) window.__desk.stand(x, z + 1.4);
           window.__desk.face("fly");
         });
+        await drawn(page);
         if ((await page.getByTestId("interact").getAttribute("data-hover")) !== "fly") return false;
         await page.mouse.down();
         await page.mouse.up();
