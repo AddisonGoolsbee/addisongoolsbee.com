@@ -27,9 +27,10 @@ export interface Sample {
   t: number;
 }
 
-export function releaseVelocity(samples: Sample[], max: number, window = 90): [number, number] {
+export function releaseVelocity(samples: Sample[], max: number, now: number, window = 90, stale = 160): [number, number] {
   if (samples.length < 2) return [0, 0];
   const last = samples[samples.length - 1];
+  if (now - last.t > stale) return [0, 0];
   let first = samples[samples.length - 2];
   for (let i = samples.length - 2; i >= 0 && last.t - samples[i].t <= window; i--) first = samples[i];
   const dt = (last.t - first.t) / 1000;
@@ -42,6 +43,8 @@ export function releaseVelocity(samples: Sample[], max: number, window = 90): [n
 }
 
 export interface Feel {
+  fling: number;
+  drag: number;
   pull: SpringFeel;
   ramp: number;
   follow: SpringFeel;
@@ -59,6 +62,8 @@ export interface Feel {
 const TAU = Math.PI * 2;
 
 export const lively: Feel = {
+  fling: 1,
+  drag: 1.4,
   pull: { omega: TAU * 0.95, zeta: 0.3 },
   ramp: 0.32,
   follow: { omega: 38, zeta: 0.55 },
@@ -74,6 +79,8 @@ export const lively: Feel = {
 };
 
 export const calm: Feel = {
+  fling: 0,
+  drag: 12,
   pull: { omega: 16, zeta: 1 },
   ramp: 0,
   follow: { omega: 60, zeta: 1 },
@@ -88,7 +95,17 @@ export const calm: Feel = {
   throwWobble: 0,
 };
 
-export type Mode = "home" | "held" | "flying";
+export type Mode = "home" | "gliding" | "held" | "flying" | "rest";
+
+export interface Limits {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+const REST_SPEED = 14;
+const BOUNCE = 0.55;
 
 export class Toy {
   x = 0;
@@ -111,12 +128,21 @@ export class Toy {
   mode: Mode = "home";
   hover = false;
   flight = 0;
+  limits: Limits | null = null;
 
   constructor(public feel: Feel) {}
 
+  get free() {
+    return this.mode !== "home" && this.mode !== "gliding";
+  }
+
+  get pinned() {
+    return this.mode !== "held" && this.mode !== "flying";
+  }
+
   get state() {
-    if (this.mode !== "home") return this.mode;
-    return Math.abs(this.jelly) > 0.004 || Math.abs(this.vJelly) > 0.05 ? "bouncing" : "home";
+    if (!this.pinned) return this.mode;
+    return Math.abs(this.jelly) > 0.004 || Math.abs(this.vJelly) > 0.05 ? "bouncing" : this.mode;
   }
 
   grab() {
@@ -134,19 +160,36 @@ export class Toy {
     const f = this.feel;
     this.mode = "flying";
     this.flight = 0;
-    this.vx = vx;
-    this.vy = vy;
-    this.spin += vx * f.throwSpin;
-    this.vWobX += vy * f.throwWobble;
-    this.vWobY -= vx * f.throwWobble;
+    this.vx = vx * f.fling;
+    this.vy = vy * f.fling;
+    this.spin += this.vx * f.throwSpin;
+    this.vWobX += this.vy * f.throwWobble;
+    this.vWobY -= this.vx * f.throwWobble;
   }
 
   shift(dx: number, dy: number) {
-    if (this.mode === "held" || (!dx && !dy)) return;
+    if (this.free || (!dx && !dy)) return;
     this.x += dx;
     this.y += dy;
-    this.mode = "flying";
+    this.mode = "gliding";
     this.flight = this.feel.ramp;
+  }
+
+  contain() {
+    const l = this.limits;
+    if (!l) return false;
+    let hit = false;
+    if (this.x < l.minX || this.x > l.maxX) {
+      this.x = Math.min(Math.max(this.x, l.minX), l.maxX);
+      this.vx = (this.x === l.minX ? 1 : -1) * Math.abs(this.vx) * BOUNCE;
+      hit = true;
+    }
+    if (this.y < l.minY || this.y > l.maxY) {
+      this.y = Math.min(Math.max(this.y, l.minY), l.maxY);
+      this.vy = (this.y === l.minY ? 1 : -1) * Math.abs(this.vy) * BOUNCE;
+      hit = true;
+    }
+    return hit;
   }
 
   bump(speed: number) {
@@ -161,21 +204,42 @@ export class Toy {
     this.vWobX += f.pokeSpin * 0.08;
   }
 
-  step(dt: number): boolean {
+  private move(dt: number) {
     const f = this.feel;
     if (this.mode === "held") {
       [this.x, this.vx] = springStep(this.x, this.vx, this.tx, f.follow, dt);
       [this.y, this.vy] = springStep(this.y, this.vy, this.ty, f.follow, dt);
-    } else {
+    } else if (this.mode === "flying") {
+      this.flight += dt;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      const k = Math.exp(-f.drag * dt);
+      this.vx *= k;
+      this.vy *= k;
+      if (this.contain()) this.bump(Math.hypot(this.vx, this.vy) / BOUNCE);
+      if (this.flight > 0.1 && Math.hypot(this.vx, this.vy) < REST_SPEED) {
+        this.mode = "rest";
+        this.vx = this.vy = 0;
+      }
+    } else if (this.mode === "gliding") {
       this.flight += dt;
       const ramp = f.ramp > 0 ? Math.min(1, this.flight / f.ramp) : 1;
       const pull = { omega: f.pull.omega * ramp * ramp, zeta: f.pull.zeta };
       [this.x, this.vx] = springStep(this.x, this.vx, 0, pull, dt);
       [this.y, this.vy] = springStep(this.y, this.vy, 0, pull, dt);
+      if (Math.hypot(this.x, this.y) < 0.5 && Math.hypot(this.vx, this.vy) < 8) {
+        this.mode = "home";
+        this.x = this.y = this.vx = this.vy = 0;
+      }
     }
+  }
+
+  step(dt: number): boolean {
+    const f = this.feel;
+    this.move(dt);
     const speed = Math.hypot(this.vx, this.vy);
     let stretch = 0;
-    if (this.mode !== "home" && speed > 60 && f.stretch > 0) {
+    if (this.mode !== "home" && this.mode !== "rest" && speed > 60 && f.stretch > 0) {
       stretch = Math.min(speed * f.stretch, 0.22);
       this.axis = Math.atan2(this.vy, this.vx);
     }
@@ -186,12 +250,8 @@ export class Toy {
     [this.wobY, this.vWobY] = springStep(this.wobY, this.vWobY, 0, f.wobble, dt);
     this.angle += this.spin * dt;
     this.spin *= Math.exp(-f.spinDecay * dt);
-    if (this.mode === "flying" && Math.hypot(this.x, this.y) < 0.5 && speed < 8) {
-      this.mode = "home";
-      this.x = this.y = this.vx = this.vy = 0;
-    }
     const quiet =
-      this.mode === "home" &&
+      (this.mode === "home" || this.mode === "rest") &&
       Math.abs(this.scale - grown) < 0.001 &&
       Math.abs(this.vScale) < 0.01 &&
       Math.abs(this.jelly) < 0.001 &&

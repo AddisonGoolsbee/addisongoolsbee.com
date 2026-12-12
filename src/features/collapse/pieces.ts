@@ -6,6 +6,7 @@ export interface Found {
   box: Box;
   radius: number;
   tile: Tile | null;
+  control: HTMLElement | null;
   make(): HTMLElement;
 }
 
@@ -162,8 +163,11 @@ interface Raw {
   box: Box;
   radius: number;
   tile: Tile | null;
+  control: HTMLElement | null;
   make(): HTMLElement;
 }
+
+const CONTROL = "a, button";
 
 function words(node: Text, surface: Element, clip: Box, out: Raw[]) {
   if (!visibleText(node, surface)) return;
@@ -180,6 +184,7 @@ function words(node: Text, surface: Element, clip: Box, out: Raw[]) {
       box,
       radius: Math.min(5, box.height / 3),
       tile: "paper",
+      control: parent.closest<HTMLElement>(CONTROL),
       make: () => wordClone(span.text, parent, surface, box),
     });
   }
@@ -204,6 +209,7 @@ function walk(node: Node, surface: Element, clip: Box, out: Raw[]) {
       box,
       radius: radiusOf(child, box),
       tile: child.tagName === "BUTTON" ? null : child.querySelector("svg, img") ? "teal" : "paper",
+      control: child.closest<HTMLElement>(CONTROL),
       make: () => solidClone(child, box),
     });
   }
@@ -211,7 +217,7 @@ function walk(node: Node, surface: Element, clip: Box, out: Raw[]) {
 
 function top(el: HTMLElement, name: string): Raw {
   const box = toBox(el.getBoundingClientRect());
-  return { name, kind: "top", box, radius: Math.min(8, box.height / 3), tile: "night", make: () => solidClone(el, box) };
+  return { name, kind: "top", box, radius: Math.min(8, box.height / 3), tile: "night", control: el.closest<HTMLElement>(CONTROL), make: () => solidClone(el, box) };
 }
 
 export function scanPage(): Scan | null {
@@ -231,6 +237,7 @@ export function scanPage(): Scan | null {
       box: cardBox,
       radius: radiusOf(card, cardBox),
       tile: null,
+      control: null,
       make: cardClone(card, cardBox),
     },
   ];
@@ -241,7 +248,7 @@ export function scanPage(): Scan | null {
   const keys = occurrenceKeys(raw.map((r) => r.name));
   return {
     card: cardBox,
-    found: raw.map((r, i) => ({ key: keys[i], kind: r.kind, box: r.box, radius: r.radius, tile: r.tile, make: r.make })),
+    found: raw.map((r, i) => ({ key: keys[i], kind: r.kind, box: r.box, radius: r.radius, tile: r.tile, control: r.control, make: r.make })),
     originals: [card, logo, ...nav],
   };
 }
@@ -328,7 +335,7 @@ export function overlay() {
   const root = document.createElement("div");
   root.dataset.collapse = "scene";
   root.setAttribute("aria-hidden", "true");
-  root.className = "fixed inset-0 overflow-hidden pointer-events-none z-[2500] select-none";
+  root.className = "fixed inset-0 overflow-hidden pointer-events-none z-[2400] select-none";
   const layer = document.createElement("div");
   layer.className = "absolute inset-0";
   root.append(layer);

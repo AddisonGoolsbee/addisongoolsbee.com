@@ -101,4 +101,29 @@ describe("pull cord rope", () => {
     run(rope, 2);
     expect(rope.tip().y).toBeLessThan(0);
   });
+
+  it("hangs along whatever way gravity pulls", () => {
+    const rope = make();
+    rope.pull = { x: 1, y: 0 };
+    run(rope, 4);
+    expect(rope.tip().x).toBeGreaterThan(280);
+    expect(rope.tip().y).toBeLessThan(20);
+  });
+
+  it("drifts without gravity instead of dropping", () => {
+    const rope = make();
+    run(rope, 2);
+    rope.pull = { x: 0, y: 0 };
+    rope.brush(rope.x[10], rope.y[10], 1500, 0);
+    run(rope, 2);
+    expect(rope.tip().x).toBeGreaterThan(215);
+  });
+
+  it("lies along the top edge when gravity points up", () => {
+    const rope = make();
+    rope.pull = { x: 0.1, y: -1 };
+    run(rope, 4);
+    for (let i = 0; i <= rope.n; i++) expect(rope.y[i]).toBeGreaterThanOrEqual(rope.y[0]);
+    expect(rope.tip().y).toBeLessThan(5);
+  });
 });

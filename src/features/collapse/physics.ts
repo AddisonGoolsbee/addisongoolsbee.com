@@ -1,16 +1,20 @@
 import type Matter from "matter-js";
 import { acquireStage, LAYERS, releaseStage, STAGE, wakeStage, type Collide, type Handle, type Layer } from "../../engine/physics2d";
+import { releaseVelocity, type Sample } from "../space/physics";
+import { createFurniture } from "./furniture";
 import { centroid, planFall, riseDelays, shardCount, shatter, type Box, type PieceKind } from "./layout";
 import { TILES, frame, hide, overlay, scanPage, shardFrame, transformAt, type Found } from "./pieces";
+import { press } from "./press";
 import { createSound } from "./sound";
 import { Sparks } from "./sparks";
 import { settled, springStep, type Spring } from "./spring";
 import type { Collapse, CollapseOptions, Gravity } from "./types";
 
 const OWNER = "collapse";
-const STEP = 1000 / 60;
 const THICK = 800;
-const HITS: Layer[] = ["wall", "piece", "planet", "moon", "cord", "particle"];
+const HITS: Layer[] = ["wall", "piece", "planet", "moon", "cord", "particle", "button"];
+const THROW = 2520;
+const TAP_SLOP = 6;
 const TAU = Math.PI * 2;
 
 const DIRS: Record<string, [number, number, Gravity]> = {
@@ -38,6 +42,7 @@ interface Piece {
   homeKey: string;
   start: Box;
   wrap: HTMLElement;
+  control: HTMLElement | null;
   body: Matter.Body;
   handle: Handle | null;
   ox: number;
@@ -56,7 +61,8 @@ interface Piece {
 interface Drag {
   piece: Piece;
   c: Matter.Constraint;
-  trail: { x: number; y: number; t: number }[];
+  trail: Sample[];
+  moved: boolean;
 }
 
 const cardOptions = (): Matter.IChamferableBodyDefinition => ({
@@ -114,6 +120,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
     homeKey: found.key,
     start: found.box,
     wrap: frame(found),
+    control: found.control,
     body: makeBody(M, found),
     handle: null,
     ox: found.box.width / 2,
@@ -189,6 +196,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
 
   sizeCanvas();
   buildCeiling();
+  const furniture = createFurniture(stage, OWNER, scan.card);
 
   const loose = () => pieces.filter((p) => p.live && !p.gone && !p.flight);
   const wakeAll = () => loose().forEach((p) => Sleeping.set(p.body, false));
@@ -217,13 +225,13 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
     sparks.burst(at.x, at.y, 0, -1, 9);
     sound.ping();
     Body.setAngularVelocity(card.body, card.body.angularVelocity + kick);
-    if (i === 1) for (const t of layer.querySelectorAll<HTMLElement>("[data-tile]")) t.style.opacity = "1";
   };
 
   const release = (p: Piece) => {
     if (p.live) return;
     p.live = true;
     enter(p);
+    for (const t of p.wrap.querySelectorAll<HTMLElement>("[data-tile]")) t.style.opacity = "1";
     const top = p.kind === "top";
     Body.setVelocity(p.body, {
       x: (random() - 0.5) * (top ? 4 : 5),
@@ -234,33 +242,32 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
 
   const drags = new Map<number, Drag>();
   let z = 1;
+  const idle = (p: Piece) => (rising ? "" : p.control ? "pointer" : "grab");
 
   const dropDrag = (id: number) => {
     const d = drags.get(id);
     if (!d) return null;
     drags.delete(id);
     Composite.remove(world, d.c);
-    d.piece.wrap.style.cursor = rising ? "" : "grab";
+    d.piece.wrap.style.cursor = idle(d.piece);
     return d;
   };
 
-  const endDrag = (e: PointerEvent, toss: boolean) => {
+  const endDrag = (e: PointerEvent) => {
     const d = dropDrag(e.pointerId);
-    if (!d || !toss || d.piece.gone) return;
-    const first = d.trail[0];
-    const last = d.trail[d.trail.length - 1];
-    const span = last.t - first.t;
-    if (span <= 0) return;
-    const b = d.piece.body;
-    const vx = ((last.x - first.x) / span) * STEP;
-    const vy = ((last.y - first.y) / span) * STEP;
-    const k = Math.min(1, 42 / (Math.hypot(vx, vy) || 1));
-    Body.setVelocity(b, { x: b.velocity.x * 0.4 + vx * 0.6 * k, y: b.velocity.y * 0.4 + vy * 0.6 * k });
+    if (!d || d.piece.gone || rising) return;
+    const p = d.piece;
+    if (!d.moved) {
+      if (p.control) press(p.control, p.body.position, e);
+      return;
+    }
+    const [vx, vy] = releaseVelocity(d.trail, THROW, e.timeStamp);
+    stage.velocity(p.body, vx, vy);
   };
 
   const bind = (p: Piece) => {
     const w = p.wrap;
-    Object.assign(w.style, { pointerEvents: "auto", touchAction: "none", cursor: "grab" });
+    Object.assign(w.style, { pointerEvents: "auto", touchAction: "none", cursor: idle(p) });
     w.addEventListener("pointerdown", (e) => {
       if (rising || p.gone) return;
       e.preventDefault();
@@ -281,7 +288,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
         length: 0,
       });
       Composite.add(world, c);
-      drags.set(e.pointerId, { piece: p, c, trail: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] });
+      drags.set(e.pointerId, { piece: p, c, trail: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }], moved: false });
       if (p.kind !== "card") w.style.zIndex = String(++z);
       w.style.cursor = "grabbing";
       wakeStage();
@@ -290,12 +297,14 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
       const d = drags.get(e.pointerId);
       if (!d) return;
       d.c.pointA = { x: e.clientX, y: e.clientY };
+      const from = d.trail[0];
+      d.moved ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) > TAP_SLOP;
       d.trail.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
-      while (d.trail.length > 2 && e.timeStamp - d.trail[0].t > 90) d.trail.shift();
+      if (d.trail.length > 16) d.trail.splice(1, 1);
       Sleeping.set(d.piece.body, false);
     });
-    w.addEventListener("pointerup", (e) => endDrag(e, true));
-    w.addEventListener("pointercancel", (e) => endDrag(e, false));
+    w.addEventListener("pointerup", endDrag);
+    w.addEventListener("pointercancel", (e) => void dropDrag(e.pointerId));
   };
   pieces.forEach(bind);
 
@@ -325,6 +334,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
         homeKey: card.homeKey,
         start: card.start,
         wrap: shardFrame(cardFound, poly, [cx, cy], (random() - 0.5) * 0.14),
+        control: null,
         body,
         handle: stage.add(body, { owner: OWNER, layer: "card", collides: HITS }),
         ox: cx,
@@ -403,6 +413,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
     vh = innerHeight;
     sizeCanvas();
     buildCeiling();
+    furniture.rebuild();
     for (const p of loose()) {
       const b = p.body;
       let bw = b.bounds.max.x - b.bounds.min.x;
@@ -419,6 +430,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
   };
 
   let elapsed = 0;
+  let frames = 0;
   let painted = false;
   const fallDone = Math.max(...plan.delays, plan.secondPin);
   let fell = false;
@@ -544,6 +556,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
       }
     }
 
+    if (++frames % 15 === 0) furniture.follow();
     sparks.step(dt, stage.gravity.x / G, stage.gravity.y / G);
     if (sparks.count || painted) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

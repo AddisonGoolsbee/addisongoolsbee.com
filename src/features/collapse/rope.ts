@@ -24,6 +24,7 @@ export class Rope {
   threshold: number;
   maxSlack: number;
   gravity: number;
+  pull = { x: 0, y: 1 };
   handleMass: number;
   breeze: number;
   anchorX: number;
@@ -195,8 +196,8 @@ export class Rope {
       px[i] = x[i];
       py[i] = y[i];
       const sway = this.breeze * (i / n) * (26 * Math.sin(t * 1.3 + i * 0.32) + 14 * Math.sin(t * 0.47 + 1.7));
-      x[i] += vx + sway * h2;
-      y[i] += vy + this.gravity * h2;
+      x[i] += vx + (sway + this.gravity * this.pull.x) * h2;
+      y[i] += vy + this.gravity * this.pull.y * h2;
     }
 
     if (this.held >= 0) {
@@ -246,6 +247,7 @@ export class Rope {
         y[j] -= dy * diff * wj;
       }
     }
+    for (let i = 1; i <= n; i++) y[i] = Math.max(y[i], y[0]);
     return triggered;
   }
 }

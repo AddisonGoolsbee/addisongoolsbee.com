@@ -99,7 +99,7 @@ test.describe("desktop", () => {
     await expect(label(page, "ring")).toHaveAttribute("data-shown", "false");
     await page.mouse.up();
     await page.mouse.move(5, 5);
-    await expect(toy).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    await expect(toy).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
     await page.waitForTimeout(800);
     await expect(page).toHaveURL("/");
     await expect(veil(page)).toBeHidden();

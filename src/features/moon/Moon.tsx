@@ -27,7 +27,6 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       console.warn("moon unavailable", error);
     }
     if (!renderer) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let img: HTMLImageElement | undefined;
 
     const toy = animateToy({
@@ -61,13 +60,8 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       const h = w * aspect;
       const left = img.offsetLeft + (img.offsetWidth - w) / 2;
       const top = img.offsetTop + (img.offsetHeight - h) / 2;
-      const radius = w * 0.092;
-      const size = radius * CANVAS;
-      wrapper.style.width = wrapper.style.height = `${size}px`;
-      wrapper.style.left = `${left + w * 0.77 - size / 2}px`;
-      wrapper.style.top = `${top + h * 0.12 - size / 2}px`;
-      renderer!.resize(size, dpr);
-      toy.draw();
+      const size = w * 0.092 * CANVAS;
+      toy.place(left + w * 0.77, top + h * 0.12, size, false);
     };
 
     const ro = new ResizeObserver(place);

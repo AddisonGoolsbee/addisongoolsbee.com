@@ -1,12 +1,12 @@
 import { joinStage, onTick, wakeStage } from "../../engine/physics2d/loop";
-import type { Layer, Stage } from "../../engine/physics2d/stage";
+import type { Layer, MBody, Stage } from "../../engine/physics2d/stage";
 import type { Body, MoonRenderer } from "../moon/renderer";
 import { grabbable, pointer } from "./interaction";
 import type { DestinationId } from "./destinations";
 import { calm as calmFeel, lively, Toy } from "./physics";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
-const resting = (toy: Toy) => toy.mode === "home";
+const LIFTED = "2420";
 
 export type Mat = Float32Array;
 
@@ -28,6 +28,21 @@ export interface Pose {
   tilt: { x: number; y: number };
 }
 
+export interface Band {
+  length: number;
+  thickness: number;
+  angle: number;
+}
+
+function makeBody(stage: Stage, x: number, y: number, r: number, band?: Band): MBody {
+  const { Bodies, Body } = stage.matter;
+  const feel = { frictionAir: 0, friction: 0.05, restitution: 0.55, density: 0.004 };
+  const core = Bodies.circle(x, y, r, feel);
+  if (!band) return core;
+  const ring = Bodies.rectangle(x, y, r * band.length, r * band.thickness, { ...feel, angle: band.angle, chamfer: { radius: (r * band.thickness) / 2 - 0.5 } });
+  return Body.create({ ...feel, parts: [core, ring] });
+}
+
 export function animateToy(opts: {
   wrapper: HTMLElement;
   canvas: HTMLCanvasElement;
@@ -35,37 +50,87 @@ export function animateToy(opts: {
   reach: number;
   destination: DestinationId;
   layer: "planet" | "moon";
+  band?: Band;
   pose: (p: Pose) => Body[];
 }) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const toy = new Toy(calm ? calmFeel : lively);
   const tilt = { x: 0, y: 0 };
+  const { wrapper, canvas } = opts;
   let t = 0;
   let state = "";
   let shown = { x: 0, y: 0 };
   let attached = false;
   let stirring = false;
+  let lifted = false;
+  let moved = false;
+  let placed: { x: number; y: number } | null = null;
+
+  const disc = document.createElement("div");
+  Object.assign(disc.style, {
+    position: "absolute",
+    left: "50%",
+    top: "50%",
+    width: `${opts.reach * 200}%`,
+    height: `${opts.reach * 200}%`,
+    translate: "-50% -50%",
+    borderRadius: "50%",
+    touchAction: "none",
+  });
+  wrapper.append(disc);
 
   const draw = () => opts.renderer.draw(opts.pose({ t, toy, tilt }));
 
+  const home = () => {
+    const r = wrapper.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - shown.x, y: r.top + r.height / 2 - shown.y };
+  };
+  const radius = () => wrapper.offsetWidth * opts.reach * 0.85;
+
+  const limits = (at: { x: number; y: number }) => {
+    const r = wrapper.offsetWidth * opts.reach;
+    const b = opts.band;
+    const along = b ? (radius() * b.length) / 2 : 0;
+    const across = b ? (radius() * b.thickness) / 2 : 0;
+    const ex = b ? Math.max(r, along * Math.cos(b.angle) + across * Math.sin(b.angle)) : r;
+    const ey = b ? Math.max(r, along * Math.sin(b.angle) + across * Math.cos(b.angle)) : r;
+    return { minX: ex - at.x, maxX: innerWidth - ex - at.x, minY: ey - at.y, maxY: innerHeight - ey - at.y };
+  };
+
+  const lift = () => {
+    lifted = true;
+    const at = home();
+    const size = wrapper.offsetWidth;
+    if (getComputedStyle(wrapper).position !== "fixed") {
+      canvas.classList.remove("animate-pop-in");
+      document.body.append(wrapper);
+      moved = true;
+    }
+    Object.assign(wrapper.style, { position: "fixed", left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, zIndex: LIFTED });
+    disc.style.pointerEvents = "auto";
+  };
+
   const apply = () => {
+    if (toy.free && !lifted) lift();
     const sx = toy.scale * (1 + toy.jelly);
     const sy = toy.scale / (1 + toy.jelly);
     const still = !toy.x && !toy.y && sx === 1 && sy === 1;
     shown = { x: toy.x, y: toy.y };
-    const w = opts.wrapper.style;
+    const w = wrapper.style;
     w.translate = still ? "" : `${toy.x}px ${toy.y}px`;
     w.rotate = still ? "" : `${toy.axis}rad`;
     w.scale = still ? "" : `${sx} ${sy}`;
-    opts.canvas.style.rotate = still ? "" : `${-toy.axis}rad`;
-    if (!opts.canvas.getAttribute("style")) opts.canvas.removeAttribute("style");
+    canvas.style.rotate = still ? "" : `${-toy.axis}rad`;
+    if (!canvas.getAttribute("style")) canvas.removeAttribute("style");
     if (toy.state !== state) {
       state = toy.state;
-      opts.canvas.dataset.state = state;
+      canvas.dataset.state = state;
     }
   };
 
   const tick = (dt: number) => {
+    if (!attached && toy.mode === "flying") toy.limits = limits(home());
     const busy = attached ? stirring : toy.step(dt);
     let moving = false;
     if (!calm) {
@@ -80,21 +145,16 @@ export function animateToy(opts: {
     return busy || moving;
   };
 
-  const home = () => {
-    const r = opts.wrapper.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - shown.x, y: r.top + r.height / 2 - shown.y };
-  };
-  const radius = () => opts.wrapper.offsetWidth * opts.reach * 0.85;
-
   const join = (stage: Stage) => {
-    const { Bodies, Body } = stage.matter;
+    const { Body } = stage.matter;
     const owner = `toy-${opts.destination}`;
     let at = home();
     let size = Math.max(radius(), 4);
-    const body = Bodies.circle(at.x, at.y, size, { frictionAir: 0, friction: 0.05, restitution: 0.55, density: 0.004 });
+    const body = makeBody(stage, at.x, at.y, size, opts.band);
     const handle = stage.add(body, { owner, layer: opts.layer, collides: HITS, gravityScale: 0 });
     Body.setStatic(body, true);
     attached = true;
+    const target = () => ({ x: at.x + toy.x, y: at.y + toy.y });
     const offFrame = stage.onFrame(() => {
       at = home();
       const r = radius();
@@ -102,19 +162,24 @@ export function animateToy(opts: {
         Body.scale(body, r / size, r / size);
         size = r;
       }
-      if (body.isStatic) Body.setPosition(body, at);
+      if (body.isStatic) Body.setPosition(body, target());
     });
+    let was = toy.mode;
     const offStep = stage.onStep((dt) => {
-      if (resting(toy)) {
+      toy.limits = limits(at);
+      const thrown = was === "held" && toy.mode === "flying";
+      was = toy.mode;
+      if (toy.pinned) {
         stirring = toy.step(dt);
         if (!body.isStatic) Body.setStatic(body, true);
-        Body.setPosition(body, at);
+        Body.setPosition(body, target());
         return;
       }
       if (body.isStatic) {
         Body.setStatic(body, false);
-        Body.setPosition(body, { x: at.x + toy.x, y: at.y + toy.y });
-      } else {
+        Body.setInertia(body, Infinity);
+        Body.setPosition(body, target());
+      } else if (!thrown) {
         const v = stage.speed(body);
         toy.x = body.position.x - at.x;
         toy.y = body.position.y - at.y;
@@ -122,8 +187,9 @@ export function animateToy(opts: {
         toy.vy = v.y;
       }
       stirring = toy.step(dt);
-      if (resting(toy)) return;
-      stage.velocity(body, (at.x + toy.x - body.position.x) / dt, (at.y + toy.y - body.position.y) / dt);
+      if (toy.pinned) return;
+      const to = target();
+      stage.velocity(body, (to.x - body.position.x) / dt, (to.y - body.position.y) / dt);
     });
     const offHit = stage.onCollide(owner, (c) => {
       if (c.speed > 150) toy.bump(c.speed);
@@ -137,21 +203,39 @@ export function animateToy(opts: {
     };
   };
 
+  const onResize = () => {
+    if (!toy.free) return;
+    toy.limits = limits(home());
+    toy.contain();
+    apply();
+  };
+
   apply();
+  addEventListener("resize", onResize);
   const stopLoop = onTick(tick);
   const leaveStage = joinStage(join);
-  const stopGrab = grabbable({ el: opts.wrapper, reach: opts.reach, toy, destination: opts.destination });
+  const stopGrab = grabbable({ el: wrapper, reach: opts.reach, toy, destination: opts.destination });
   return {
     draw,
-    shift(dx: number, dy: number) {
-      toy.shift(dx, dy);
+    place(x: number, y: number, size: number, glide: boolean) {
+      if (lifted) {
+        const at = home();
+        x = at.x;
+        y = at.y;
+      } else if (placed && glide) toy.shift(placed.x - x, placed.y - y);
+      placed = { x, y };
+      Object.assign(wrapper.style, { width: `${size}px`, height: `${size}px`, left: `${x - size / 2}px`, top: `${y - size / 2}px` });
+      opts.renderer.resize(size, dpr);
       apply();
+      draw();
       wakeStage();
     },
     destroy() {
+      removeEventListener("resize", onResize);
       stopLoop();
       leaveStage();
       stopGrab();
+      if (moved) wrapper.remove();
     },
   };
 }
