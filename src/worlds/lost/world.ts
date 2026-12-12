@@ -136,9 +136,10 @@ export function createLost(o: LostOptions) {
     surface: o.canvas,
     camera,
     look,
-    intercept: () => {
+    intercept: (source) => {
       sound.unlock();
       if (!grabber.held) return false;
+      if (source === "key") return true;
       grabber.throw(aimDir(new Vector3()), character.up);
       return true;
     },
