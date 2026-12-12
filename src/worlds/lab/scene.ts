@@ -14,6 +14,8 @@ import { berryPlanet, crate, feather, flag, juggleBall, moonRock, mushroom, page
 import { buildMoonBelow, moonMatrix } from "../station/moonBelow";
 import { DOOR, DROP, PASSAGE, RAMP, buildRoom, rampAt } from "./room";
 import { createSound } from "./sound";
+import { createPortals, frame as portalFrame } from "../../engine/portal";
+import { mountImpossible } from "../impossible";
 
 export interface LabStatus {
   held: string;
@@ -167,6 +169,13 @@ export function createLab(o: LabOptions) {
       return source === "key" ? !!grabber.held : throwHeld();
     },
   });
+  const portals = createPortals({ scene, world, cell: "room" });
+  portals.follow(character, grabber);
+  const offLabCell = portals.cell("room", [room.group, orbit.group, moon.group]);
+  const fold = mountImpossible({ scene, world, portals, interact, grabber, character, camera, root: o.root, origin: new Vector3(0, -30, 0), door: portalFrame(new Vector3(-3.7, 0, -5.4), new Vector3(-1, 0, 0)), cell: "room", grab: (body, object) => {
+    const hit = ray.intersectObject(object, true)[0];
+    grabber.grab(body, hit ? hit.point : body.position.clone(), camera.position);
+  } });
 
   const targets = new Map<string, () => void>();
   const pickUp = (p: Placed) => {
@@ -375,7 +384,8 @@ export function createLab(o: LabOptions) {
     for (const p of orbit.pads) p.ring.rotation.z += dt * (pad?.id === p.id ? 9 : 0.8);
     moon.update(now / 1000);
     hand.update(dt);
-    renderer.render(scene, camera);
+    fold.update();
+    portals.render(renderer, scene, camera);
     if (frame === 0) o.shown();
     if (departure) {
       o.leave("/station", departure);
@@ -393,7 +403,7 @@ export function createLab(o: LabOptions) {
 
   const resize = () => {
     fit(renderer, camera, o.root, 70);
-    renderer.render(scene, camera);
+    portals.render(renderer, scene, camera);
   };
   const observer = new ResizeObserver(resize);
   observer.observe(o.root);
@@ -421,6 +431,7 @@ export function createLab(o: LabOptions) {
   const bodyOf = (id: string) => placed.get(id)?.body ?? jugs.get(id)?.jug.body;
   const spawnOf = (id: string) => placed.get(id)?.spawn.position ?? jugs.get(id)?.spawn.position;
   const probe = {
+    fold: fold.probe,
     screen(id: string) {
       const b = bodyOf(id);
       if (!b) return null;
@@ -510,6 +521,9 @@ export function createLab(o: LabOptions) {
       jugs.clear();
       interact.dispose();
       hand.dispose();
+      fold.dispose();
+      offLabCell();
+      portals.dispose();
       character.dispose();
       world.clear();
       sound.dispose();
