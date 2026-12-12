@@ -7,7 +7,7 @@ import { KEYS } from "../../secrets/keys";
 import "./pocket";
 import { builtFrames, catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
-import { screenSize } from "./room/screen";
+import { headerBeside, screenSize } from "./room/screen";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
 import { clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "./scores";
 import type { ArcadeHost, ArcadeMeta, ArcadeMount } from "./types";
@@ -277,6 +277,11 @@ const Arcade: Component = () => {
     const meta = props.game.meta;
     let stage!: HTMLDivElement;
     setBest(readBest(localStorage, meta.id));
+    const view = () => ({ width: window.innerWidth, height: window.innerHeight });
+    const [beside, setBeside] = createSignal(headerBeside(view()));
+    const fit = () => setBeside(headerBeside(view()));
+    window.addEventListener("resize", fit);
+    onCleanup(() => window.removeEventListener("resize", fit));
     onMount(() => {
       stage.dataset.title = meta.title;
       room!.screen(stage, gameStation(stations, meta.id));
@@ -300,7 +305,7 @@ const Arcade: Component = () => {
     return (
       <>
         <div ref={stage} data-testid="arcade-stage" class="absolute left-0 top-0 z-10 overflow-hidden bg-[#04060d]" style={{ "will-change": "transform" }} />
-        <div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-2 p-3 sm:p-5">
+        <div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex gap-2 p-3 sm:p-5" classList={{ "flex-col items-start": beside(), "items-center": !beside() }}>
           <button
             data-testid="arcade-exit"
             onClick={exit}

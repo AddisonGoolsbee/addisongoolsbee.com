@@ -432,7 +432,7 @@ export function createRoom(o: RoomOptions) {
     const station = o.stations[i];
     if (station.kind === "game") {
       const cab = cabinets.get(i)!;
-      node.localToWorld(goalLook.copy(cab.screenCenter));
+      node.localToWorld(goalLook.copy(cab.screen.position));
       tmp.copy(cab.screenNormal).applyQuaternion(node.quaternion);
       const vf = (camera.fov * Math.PI) / 180;
       const view = viewSize();
@@ -793,6 +793,7 @@ export function createRoom(o: RoomOptions) {
     },
     playing(on: boolean, hold: boolean) {
       if (on) grabber.release();
+      touch.show(!on && !landing);
       hand.suspend(on);
       if (hold && !unhold) unhold = holdAudio();
       else if (!hold && unhold) {

@@ -217,6 +217,20 @@ test.describe("arcade room", () => {
     const view = page.viewportSize()!;
     expect(stage.height).toBeLessThan(view.height * 0.7);
     expect(Math.abs(stage.x + stage.width / 2 - view.width / 2)).toBeLessThan(4);
+    const pills = [page.getByTestId("arcade-exit"), page.getByTestId("arcade-best").locator("..")];
+    for (const [width, height] of [[844, 390], [700, 500], [900, 300], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(async () => {
+          const s = (await page.getByTestId("arcade-stage").boundingBox())!;
+          const clear = await Promise.all(pills.map(async (p) => {
+            const b = (await p.boundingBox())!;
+            return b.x + b.width <= s.x || b.x >= s.x + s.width || b.y + b.height <= s.y || b.y >= s.y + s.height;
+          }));
+          return clear.every(Boolean) && s.y >= 0 && s.y + s.height <= height && (height >= 600 || s.height > height * 0.6);
+        }, { message: `${width}x${height}` })
+        .toBe(true);
+    }
     await page.mouse.click(view.width - 30, view.height - 30);
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
     await expect(juggle(page)).toHaveCount(0);

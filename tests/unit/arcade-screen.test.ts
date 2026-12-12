@@ -27,7 +27,7 @@ describe("cabinet screen projection", () => {
     expect(cssMatrix(quadMatrix(400, 300, [[10, 20], [410, 20], [410, 320], [10, 320]]))).toBe("matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,10,20,0,1)");
   });
 
-  it("sizes a 4:3 screen that leaves the room in view on desktop and fills a phone's width", () => {
+  it("sizes a 4:3 screen that leaves the room in view on desktop and fills a phone's width or a short screen's height", () => {
     for (const view of [{ width: 1280, height: 800 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
       const s = screenSize(view);
       expect(Math.abs(s.width / s.height - ASPECT)).toBeLessThan(0.01);
@@ -35,6 +35,8 @@ describe("cabinet screen projection", () => {
       expect(s.height).toBeLessThan(view.height);
     }
     expect(screenSize({ width: 390, height: 844 }).width).toBeGreaterThan(360);
+    expect(screenSize({ width: 1920, height: 1080 }).height / 1080).toBeLessThan(0.6);
+    expect(screenSize({ width: 844, height: 390 }).height / 390).toBeGreaterThan(0.9);
   });
 });
 

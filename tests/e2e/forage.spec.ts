@@ -358,9 +358,11 @@ test.describe("on a phone", () => {
     await touch("pointerdown", field.x + field.width / 2, field.y + field.height / 2);
     await touch("pointerup", field.x + field.width / 2, field.y + field.height / 2);
     await settle(game(page)).toHaveAttribute("data-grams", String(s.grams));
+    const tall = (await page.getByTestId("arcade-stage").boundingBox())!;
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(game(page)).toHaveAttribute("data-narrow", "0");
+    await expect.poll(async () => (await page.getByTestId("arcade-stage").boundingBox())!.height).toBeGreaterThan(tall.height);
     await expect.poll(async () => (await page.locator(".fg-field").boundingBox())?.width).toBe((await page.getByTestId("arcade-stage").boundingBox())?.width);
+    await expect(game(page)).toHaveAttribute("data-grams", String(s.grams));
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(game(page)).toHaveAttribute("data-narrow", "1");
     expect(await variance(page, page.locator(".fg-field"))).toBeGreaterThan(150);
