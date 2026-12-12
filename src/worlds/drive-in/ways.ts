@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { createLightRide, poseOf, putAt, type Shaft } from "../../engine/lightRide";
 import { absolute, frameOf, relative } from "../../engine/portals";
+import { edgeOpen } from "../../secrets/keys";
 import type { Rig } from "../../engine/rig";
 import { COMET } from "../lighthouse/routes";
 import { buildDistantLighthouse } from "../lighthouse/distant";
@@ -36,7 +37,7 @@ export function createWays(o: WaysOptions) {
   const off = world.onStep((h) => {
     if (pending) return;
     if (!ride.shaft) {
-      if (ride.inside(shaft) && ride.leaning(shaft)) ride.start(shaft, 0);
+      if (ride.inside(shaft) && ride.leaning(shaft) && edgeOpen("comet", "drive-in")) ride.start(shaft, 0);
       return;
     }
     if (ride.step(h) === "low") ride.stop();

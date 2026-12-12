@@ -13,6 +13,7 @@ export interface BeaconOptions {
   up: Vector3;
   playing(): boolean;
   arrival: Handoff | null;
+  open(): boolean;
   fade(color: string, opacity: number, ms: number): void;
   leave(h: Handoff): void;
 }
@@ -35,7 +36,7 @@ export function createBeaconRide(o: BeaconOptions) {
   const off = o.world.onStep((h) => {
     if (gone) return;
     if (!ride.shaft) {
-      if (o.playing() && ride.inside(shaft) && ride.leaning(shaft)) ride.start(shaft);
+      if (o.playing() && o.open() && ride.inside(shaft) && ride.leaning(shaft)) ride.start(shaft);
       return;
     }
     if (ride.step(h) === "low") ride.stop();

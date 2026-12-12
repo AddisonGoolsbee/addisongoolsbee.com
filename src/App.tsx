@@ -42,6 +42,8 @@ const worlds = Object.entries(worldModules).map(([path, load]) => {
   };
 });
 
+export const WORLD_PATHS: ReadonlySet<string> = new Set(worlds.map((w) => w.path));
+
 const devRoutes = import.meta.env.DEV ? [{ path: "pocket-test", component: lazy(() => import("./pocket/test/PocketTest")) }] : [];
 
 const Live = () => (

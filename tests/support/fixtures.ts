@@ -1,4 +1,6 @@
 import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 export const HIGH_FIVES_BEFORE = 1234;
 export const HIGH_FIVES_AFTER = 1235;
@@ -107,6 +109,26 @@ function installLite() {
   window.cancelAnimationFrame = (id) => void queue.delete(id);
 }
 
+export const ALL_KEYS = JSON.parse(
+  readFileSync(resolve(__dirname, "../../src/secrets/keys.ts"), "utf8")
+    .match(/export const KEYS = (\[[^\]]*\])/)![1]
+    .replace(/,\s*\]/, "]"),
+) as string[];
+
+function seedKeys(keys: string[]) {
+  if (location.protocol === "about:") return;
+  const seed = () => localStorage.setItem("keys", JSON.stringify({ v: 1, keys }));
+  if (localStorage.getItem("keys") === null && !sessionStorage.getItem("__keysSeeded")) {
+    seed();
+    sessionStorage.setItem("__keysSeeded", "1");
+  }
+  const clear = Storage.prototype.clear;
+  Storage.prototype.clear = function () {
+    clear.call(this);
+    if (this === localStorage) seed();
+  };
+}
+
 export async function readProbe(page: Page): Promise<SiteProbe> {
   return page.evaluate(() => ({
     played: [...window.__probe.played],
@@ -119,20 +141,23 @@ export async function readProbe(page: Page): Promise<SiteProbe> {
   }));
 }
 
-type Options = { allowExternalRequests: boolean };
+export type Access = "all" | "none";
+type Options = { allowExternalRequests: boolean; access: Access };
 type Fixtures = { expectedErrors: RegExp[]; siteGuard: void };
 
 export const test = base.extend<Options & Fixtures>({
   allowExternalRequests: [false, { option: true }],
+  access: ["all", { option: true }],
   expectedErrors: async ({}, use) => {
     await use([]);
   },
   siteGuard: [
-    async ({ context, baseURL, allowExternalRequests, expectedErrors }, use, testInfo) => {
+    async ({ context, baseURL, allowExternalRequests, expectedErrors, access }, use, testInfo) => {
       const problems: string[] = [];
       const origin = new URL(baseURL!).origin;
 
       await context.addInitScript(installProbe);
+      if (access === "all") await context.addInitScript(seedKeys, ALL_KEYS);
       if (testInfo.project.name === "e2e") await context.addInitScript(installLite);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());

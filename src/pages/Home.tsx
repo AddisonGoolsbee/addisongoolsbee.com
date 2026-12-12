@@ -7,7 +7,6 @@ import Navbar from "../components/Navbar";
 import { useCanonical } from "../utils/canonical";
 import Party from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
-import SecretTypingOverlay from "../components/SecretTypingOverlay";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
 import Planets from "../features/space/Planets";
@@ -15,23 +14,19 @@ import Destinations from "../features/space/Destinations";
 import Cord from "../features/collapse/Cord";
 import BackstageCorner from "../features/backstage/Corner";
 import { take } from "../engine/handoff";
+import { keys } from "../secrets/keys";
 import { settleCard } from "../features/space/settle";
 
-import {
-  profileSrc,
-  setProfileSrc,
-  setMyName,
-  partyModeActive,
-  setBlurbStart,
-  setRecursionLevel,
-  recursionLevel,
-} from "../utils/state";
-import { defaultBlurbStart } from "../components/Blurb";
+import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel } from "../utils/state";
+import { printer } from "../utils/handlers";
+import LookDriver, { applyLookNow } from "../secrets/Driver";
+import LookDefs from "../secrets/LookDefs";
 import KumquatHint from "../components/KumquatHint";
 import SecretMessage from "../components/SecretMessage";
 
 const Home: Component = () => {
   useCanonical();
+  applyLookNow();
   const arrival = take();
   let sky!: HTMLDivElement;
   onMount(() => {
@@ -95,11 +90,7 @@ const Home: Component = () => {
     window.removeEventListener("beforeprint", handlePrint);
   });
 
-  const handlePrint = () => {
-    setProfileSrc(printerURL);
-    setMyName("Printer");
-    setBlurbStart(defaultBlurbStart);
-  };
+  const handlePrint = () => printer();
 
   const updateTopPoint = () => {
     if (imgRef) {
@@ -119,8 +110,9 @@ const Home: Component = () => {
 
   return (
     <div ref={sky} class="sky h-[100dvh] overflow-hidden relative">
+      <LookDriver />
+      <LookDefs />
       <Starfield />
-      <SecretTypingOverlay />
       <KumquatHint />
       <SecretMessage />
       <Show when={partyModeActive()}>
@@ -147,8 +139,12 @@ const Home: Component = () => {
         <Blurb imgTop={topPoint()} />
       </Show>
       <Changelog handleRecursion={handleRecursion} />
-      <Cord />
-      <BackstageCorner arrive={arrival?.edge === "stage-door" || arrival?.edge === "mouse-hole" ? arrival.edge : undefined} />
+      <Show when={keys().has("cord")}>
+        <Cord />
+      </Show>
+      <Show when={keys().has("backstage")}>
+        <BackstageCorner arrive={arrival?.edge === "stage-door" || arrival?.edge === "mouse-hole" ? arrival.edge : undefined} />
+      </Show>
     </div>
   );
 };

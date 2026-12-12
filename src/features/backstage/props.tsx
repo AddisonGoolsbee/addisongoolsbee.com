@@ -1,4 +1,5 @@
 import { createEffect, createSignal, For, Index, on, onCleanup, onMount, type Component, type JSX } from "solid-js";
+import { edgeOpen } from "../../secrets/keys";
 import type { Rect } from "./layers";
 import { at } from "./room";
 import { RUNGS, rungSpan, type FloorCable, type FloorMark } from "./set";
@@ -150,6 +151,11 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
   });
   const enter = async () => {
     if (open()) return;
+    if (!edgeOpen("stage-door", "backstage")) {
+      props.sound.latch();
+      if (!props.reduced) door.animate([{ translate: "0 0" }, { translate: "2px 0" }, { translate: "-2px 0" }, { translate: "0 0" }], { duration: 220 });
+      return;
+    }
     setOpen(true);
     props.sound.latch();
     if (props.reduced) {

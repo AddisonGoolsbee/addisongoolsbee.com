@@ -121,13 +121,25 @@ export function createPocket(storage: PocketStorage) {
 
   function use(onTarget = false) {
     if (pending) return false;
-    const rule = matchUse(onTarget ? uses.filter((u) => u.place) : uses, { held: state.held, world, places: here, has });
+    const rule = matchUse(uses.filter((u) => !u.word && (!onTarget || u.place)), { held: state.held, world, places: here, has });
     if (!rule) return false;
     const ctx: UseContext = { item: rule.item, world, place: rule.place, rule };
     useHandlers.get(rule.item)?.forEach((fn) => fn(ctx));
     useHandlers.get("*")?.forEach((fn) => fn(ctx));
     emit("use", ctx);
     pending = setTimeout(() => apply(rule), rule.delay ?? 700);
+    return true;
+  }
+
+  function say(hash: string) {
+    emit("say", { hash });
+    if (pending) return false;
+    const rule = matchUse(uses.filter((u) => u.word === hash), { held: state.held, world, places: here, has });
+    if (!rule) return false;
+    const ctx: UseContext = { item: rule.item, world, place: rule.place, rule };
+    useHandlers.get(rule.item)?.forEach((fn) => fn(ctx));
+    emit("use", ctx);
+    apply(rule);
     return true;
   }
 
@@ -187,6 +199,7 @@ export function createPocket(storage: PocketStorage) {
     found,
     at,
     use,
+    say,
     enter,
     world: () => world,
     onUse,

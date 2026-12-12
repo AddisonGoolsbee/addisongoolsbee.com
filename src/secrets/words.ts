@@ -1,0 +1,129 @@
+import { pocket } from "../pocket";
+import type { ItemDef } from "../pocket/types";
+import { toggleMoves, type Move, type ParticleMode } from "./look";
+
+const UNSTYLED_MS = 6000;
+
+const flip = (...moves: Move[]) => () => toggleMoves(moves);
+const stars = (id: ParticleMode["kind"]) => flip({ channel: "particles", id, data: { kind: id } as ParticleMode });
+
+function unstyled() {
+  const sheets = [...document.styleSheets].filter((s) => !s.disabled);
+  sheets.forEach((s) => (s.disabled = true));
+  document.documentElement.dataset.unstyled = "1";
+  setTimeout(() => {
+    sheets.forEach((s) => (s.disabled = false));
+    delete document.documentElement.dataset.unstyled;
+  }, UNSTYLED_MS);
+}
+
+const none = () => {};
+
+export const WORDS: Record<string, () => void> = {
+  moon: none,
+  vault: none,
+  arcade: none,
+  galaxy: none,
+  station: none,
+  lab: none,
+  projects: none,
+  cord: none,
+  backstage: none,
+  desk: none,
+  lost: none,
+  inside: none,
+  lighthouse: none,
+  ringline: none,
+  "drive-in": none,
+  juggle: none,
+  jugs: none,
+  forage: none,
+  tab: none,
+  mirror: flip({ channel: "filter", id: "mirror" }),
+  facets: flip({ channel: "filter", id: "facets" }),
+  upside: flip({ channel: "name", id: "upside" }),
+  moons: stars("moons"),
+  lines: flip({ channel: "marks", id: "lines" }),
+  slow: flip({ channel: "scene", id: "slow" }),
+  gravity: flip({ channel: "scene", id: "gravity" }),
+  echo: flip({ channel: "name", id: "echo" }),
+  highlight: stars("highlight"),
+  sketch: flip({ channel: "filter", id: "sketch" }),
+  squircle: flip({ channel: "filter", id: "squircle" }),
+  unstyled,
+  "spare-key": () => void pocket.give("spare-key"),
+  choir: flip({ channel: "marks", id: "choir" }),
+  commits: stars("commits"),
+  segments: flip({ channel: "name", id: "segments" }),
+  eclipse: flip({ channel: "backdrop", id: "eclipse" }),
+};
+
+const NAMES: Record<string, string> = {
+  sandwich: "Lunch Break",
+  past: "The Past",
+  party: "Party Mode",
+  link: "A Link",
+  mask: "Blurry",
+  rainbow: "Rainbow Name",
+  emoji: "Emoji Sky",
+  image: "Picture Sky",
+  flyer: "Flyer",
+  hint: "A Hint",
+  reset: "Clean Slate",
+  tune: "A Tune",
+  persona0: "Alias One",
+  persona1: "Alias Two",
+  persona2: "Alias Three",
+  persona3: "Alias Four",
+  moon: "The Moon",
+  vault: "Down the Hatch",
+  arcade: "Insert Coin",
+  galaxy: "Liftoff",
+  station: "Docking Clearance",
+  lab: "Lab Access",
+  projects: "The Ring",
+  cord: "A Loose Cord",
+  backstage: "Behind the Page",
+  desk: "A Way In",
+  lost: "Unclaimed",
+  inside: "Message in a Jug",
+  lighthouse: "The Beam",
+  ringline: "Ticket Punched",
+  "drive-in": "Now Showing",
+  juggle: "Juggle Credits",
+  jugs: "Jug Credits",
+  forage: "Forage Credits",
+  tab: "The Fine Print",
+  mirror: "Mirror Image",
+  facets: "Mosaic",
+  upside: "Upside Down",
+  moons: "Many Moons",
+  lines: "Connected",
+  slow: "Slow Motion",
+  gravity: "Falling Stars",
+  echo: "Echo",
+  highlight: "Highlighted",
+  sketch: "Sketched",
+  squircle: "App Icon",
+  unstyled: "No Styles",
+  "spare-key": "Copied Key",
+  choir: "Star Choir",
+  commits: "Commit Stars",
+  segments: "Digital",
+  eclipse: "Eclipse",
+};
+
+export const wordUnlock = (id: string) => `word:${id}`;
+
+const MODEL = { shape: "gem", color: "#ffcf3f", accent: "#2fc6b3" } as const;
+
+export const WORD_UNLOCKS: ItemDef[] = Object.entries(NAMES).map(([id, name]) => ({ id: wordUnlock(id), name, blurb: "Said out loud.", model: MODEL }));
+
+export const SPARE_KEY: ItemDef = {
+  id: "spare-key",
+  name: "Spare Key",
+  blurb: "Cut from a riddle. It fits one door, once, and then it is just a riddle again.",
+  model: { shape: "shard", color: "#d9a35b", accent: "#fff1c9" },
+};
+
+pocket.register({ items: [SPARE_KEY] });

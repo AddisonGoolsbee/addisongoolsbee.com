@@ -35,6 +35,7 @@ import type { Collider } from "./shell";
 import { StationSound } from "./sound";
 import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
+import { edgeOpen } from "../../secrets/keys";
 import { buildMoonBelow, MOON_SCALE, moonMatrix } from "./moonBelow";
 import { createPodRig, HANDOFF, RELEASE, SEAT_EYE, SEAT_PITCH, SEAT_YAW, SETTLE } from "./podRide";
 import { buildScopeField, buildStars, SCOPE_LAYER } from "./space";
@@ -318,7 +319,7 @@ export function createStation(o: StationOptions) {
     play,
     calm,
     scope: () => enterScope(),
-    launch: () => launch(),
+    launch: () => edgeOpen("pod", "station") && launch(),
   });
   deck.targets.forEach((t) => targets.add(withOffer(t)));
   const podHatch = kinematic([0.1, 2.2, 1.6], deck.hatch.position);
@@ -551,7 +552,7 @@ export function createStation(o: StationOptions) {
     ...jugs.map((j, i): Loose => ({ key: `j${i}`, body: j.body, jug: j, live: () => true })),
   ];
   if (progress.airlock) restoreLoose(loose, progress.loose);
-  const mouth = jugMouth({ jugs, world: physics, controller: player.controller, look, camera, arrival: o.arrival });
+  const mouth = jugMouth({ jugs, world: physics, controller: player.controller, look, camera, arrival: o.arrival, open: () => edgeOpen("jug", "station") });
   jugs.forEach((j, i) =>
     targets.add({
       id: `jug-${i}`,
@@ -806,8 +807,8 @@ export function createStation(o: StationOptions) {
     const depth = labHatch.depth(feet);
     if (depth < TUBE - CROSS - 0.2) labArmed = true;
     const posed = (): Pose => ({ position: feet.toArray(), look: camera.getWorldDirection(tmp).toArray(), velocity: c.body.velocity.toArray() });
-    if (playing && labArmed && depth >= TUBE - CROSS && labHatch.across(feet) < HATCH_W / 2) departure = { route: "/lab", handoff: { edge: "lab", ...relative(frameOf("lab", "station"), posed()) } };
-    if (playing && collar.open && feet.z > UNDOCK_AT && Math.abs(feet.x) < 0.6) departure = { route: "/galaxy", handoff: { edge: "station-undock", ...relative(frameOf("station-undock", "station"), posed()) } };
+    if (playing && labArmed && depth >= TUBE - CROSS && labHatch.across(feet) < HATCH_W / 2 && edgeOpen("lab", "station")) departure = { route: "/lab", handoff: { edge: "lab", ...relative(frameOf("lab", "station"), posed()) } };
+    if (playing && collar.open && feet.z > UNDOCK_AT && Math.abs(feet.x) < 0.6 && edgeOpen("station-undock", "station")) departure = { route: "/galaxy", handoff: { edge: "station-undock", ...relative(frameOf("station-undock", "station"), posed()) } };
     if (c.grounded) walked += Math.min(1, feet.distanceTo(lastFeet));
     lastFeet.copy(feet);
 
@@ -861,7 +862,7 @@ export function createStation(o: StationOptions) {
       deck.goldStar.scale.setScalar(aimed ? 9 + Math.sin(time * 8) * 2 : 5);
       pocket.at(PLACE.telescope, aimed && !pocket.has(ITEM.star));
       const onLamp = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).angleTo(SIGHT.dir) < SIGHT.aim;
-      if (sight.update(dt, onLamp && leaning.size > 0) >= 1) departure = { route: "/ringline", handoff: sight.handoff() };
+      if (sight.update(dt, onLamp && leaning.size > 0 && edgeOpen("headlamp", "station")) >= 1) departure = { route: "/ringline", handoff: sight.handoff() };
     } else {
       c.place(camera, look.pitch, physics.alpha, dt, { fov: camera.aspect < 0.8 ? 80 : 70, reduced: calm });
       mouth.update(dt);

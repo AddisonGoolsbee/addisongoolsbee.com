@@ -37,6 +37,7 @@ export interface Use {
   hint?: string;
   keep?: boolean;
   delay?: number;
+  word?: string;
 }
 
 export interface Defs {
@@ -74,4 +75,5 @@ export interface PocketEvents {
   use: UseContext;
   place: { id: string; here: boolean };
   world: { id: string };
+  say: { hash: string };
 }

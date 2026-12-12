@@ -4,6 +4,7 @@ import { Controls, Look, bindLook, createTouchControls } from "../../engine/look
 import type { Handoff } from "../../engine/handoff";
 import { createInteract } from "../../engine/interact";
 import { absolute, frameOf, relative } from "../../engine/portals";
+import { edgeOpen } from "../../secrets/keys";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
 import { buildOrbit, fields } from "./orbit";
 import { pocket } from "../../pocket";
@@ -319,7 +320,7 @@ export function createLab(o: LabOptions) {
     world.step(dt);
     const at = character.feet;
     if (at.z < PASSAGE.cross - 0.2) armed = true;
-    if (armed && at.z >= PASSAGE.cross && at.x > PASSAGE.x0 && at.x < PASSAGE.x1) {
+    if (armed && at.z >= PASSAGE.cross && at.x > PASSAGE.x0 && at.x < PASSAGE.x1 && edgeOpen("lab", "lab")) {
       const pose = { position: at.toArray(), look: camera.getWorldDirection(new Vector3()).toArray(), velocity: character.body.velocity.toArray() };
       departure = { edge: "lab", ...relative(LAB_FRAME, pose) };
     }

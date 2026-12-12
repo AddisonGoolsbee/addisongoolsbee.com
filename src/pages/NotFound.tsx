@@ -1,9 +1,11 @@
 import { A, useLocation } from "@solidjs/router";
-import { For, onCleanup, onMount, type Component } from "solid-js";
+import { For, onCleanup, onMount, Show, type Component } from "solid-js";
 import Starfield from "../components/Starfield";
 import { useCanonical } from "../utils/canonical";
 import { take } from "../engine/handoff";
 import ClaimTag from "../worlds/lost/tag";
+import { keys, type Key } from "../secrets/keys";
+import { speak } from "../secrets/speak";
 
 type Point = [number, number];
 
@@ -114,10 +116,22 @@ const Bobbing: Component<{ children: string; delay: number }> = (props) => {
   );
 };
 
+const TRIES: { key: Key; href: string; label: string }[] = [
+  { key: "projects", href: "/projects", label: "projects" },
+  { key: "moon", href: "/moon", label: "the moon" },
+  { key: "arcade", href: "/arcade", label: "the arcade" },
+];
+
 const NotFound: Component = () => {
   useCanonical();
   const location = useLocation();
   const arrival = take();
+  const tries = () => TRIES.filter((t) => keys().has(t.key));
+  onMount(() => {
+    try {
+      void speak(decodeURIComponent(location.pathname.slice(1)));
+    } catch {}
+  });
   onMount(() => {
     const title = document.title;
     document.title = "Lost in space · Addison Goolsbee";
@@ -148,20 +162,21 @@ const NotFound: Component = () => {
         <A href="/" data-testid="not-found-home" class="press press-gold mt-9 rounded-full px-8 pt-2 pb-2.5 font-display text-xl sm:text-2xl font-semibold text-ink">
           Take me home
         </A>
-        <p class="mt-7 text-sm sm:text-base text-starlight/60">
-          or try{" "}
-          <A href="/projects" class="font-semibold text-seafoam underline decoration-2 underline-offset-[3px] decoration-seafoam/40 hover:decoration-seafoam">
-            projects
-          </A>
-          ,{" "}
-          <A href="/moon" class="font-semibold text-seafoam underline decoration-2 underline-offset-[3px] decoration-seafoam/40 hover:decoration-seafoam">
-            the moon
-          </A>{" "}
-          or{" "}
-          <A href="/arcade" class="font-semibold text-seafoam underline decoration-2 underline-offset-[3px] decoration-seafoam/40 hover:decoration-seafoam">
-            the arcade
-          </A>
-        </p>
+        <Show when={tries().length}>
+          <p class="mt-7 text-sm sm:text-base text-starlight/60">
+            or try{" "}
+            <For each={tries()}>
+              {(t, i) => (
+                <>
+                  {i() === 0 ? "" : i() === tries().length - 1 ? " or " : ", "}
+                  <A href={t.href} class="font-semibold text-seafoam underline decoration-2 underline-offset-[3px] decoration-seafoam/40 hover:decoration-seafoam">
+                    {t.label}
+                  </A>
+                </>
+              )}
+            </For>
+          </p>
+        </Show>
       </div>
     </main>
   );

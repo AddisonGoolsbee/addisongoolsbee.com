@@ -21,50 +21,67 @@ import {
   setPartyModeActive,
 } from "./state";
 
+import type { Key } from "../secrets/keys";
+import { WORDS } from "../secrets/words";
+
 export interface Secret {
   hash: string;
+  id: string;
+  keys?: Key[];
   onUnlock: () => void;
 }
 
 export const secrets: Secret[] = [
   {
     hash: "defd366dfb7858db279a4bedcf8fa6be6195b6ad817fd38504e52406c3dc797a",
+    id: "sandwich",
     onUnlock: sandwich,
   },
   {
     hash: "d201cbb3301653ecc4764d351c73afa79420b5c5c471673e7bef06aa9c82cb94",
+    id: "past",
+    keys: ["past"],
     onUnlock: () => setChangelogVisible(!changelogVisible()),
   },
   {
     hash: "678d17c5cc93650ae1103104773895cce95b38cba1eea62bc678701a6961b8f5",
+    id: "party",
+    keys: ["party"],
     onUnlock: () => setPartyModeActive(!partyModeActive()),
   },
   {
     hash: "e024e33d8db99e959fd85c1b38c28fb7abbace536365db956009060733d38c9b",
+    id: "link",
     onUnlock: () => carbonara(),
   },
   {
     hash: "037525c583a2ca4e3a5ff24c475b9d6070e2314c6295674b6a87b1ad5f61afc7",
+    id: "mask",
     onUnlock: () => cremebrulee(),
   },
   {
     hash: "08d25679c37f07b2605a15537c7f5338f020c5887c35a46469aa51bd3e189b53",
+    id: "rainbow",
     onUnlock: () => eggshell(),
   },
   {
     hash: "1716131c789f581164846ebe440c4edc7a315f35b96efe7cc0083a2900cde67f",
+    id: "emoji",
     onUnlock: () => pancake(),
   },
   {
     hash: "223ef71359c426788e306b6bfe08a07201519827eb9787179261d504fa4fe11c",
+    id: "image",
     onUnlock: () => waffle(),
   },
   {
     hash: "32d1abff5e189d2736c4a126c7da616f51a7f569bdd2572354898c21a0271446",
+    id: "flyer",
     onUnlock: () => kumquat(),
   },
   {
     hash: "64e2cd93723972a599b18aaf3a65de0b07925794620247d653525c2e2122da5e",
+    id: "hint",
     onUnlock: () =>
       giveHint(
         "0ca76bdbd3232953dfe0c1dd519c6cc0913d7943bddaee32236b5314c48fe6dc1ca1fd2d5aa4f64ab7c0a2cec9ba2a488128235456557038f1f96ae36a6d1141e89c7e7fc5312ab33d449cc3"
@@ -72,26 +89,231 @@ export const secrets: Secret[] = [
   },
   {
     hash: "a00649668afccad4ce6cb6a8249a4ade8898e98395648b79e0f53c12945b72bc",
+    id: "reset",
     onUnlock: () => reset(),
   },
   {
     hash: "d417d021f3f3bbb5a0d86ec88187316ae9d9e7a5a8902c26fad644d806f34908",
+    id: "tune",
     onUnlock: () => gnocchi(),
   },
   {
     hash: "624fea22c51974a45962a8d4db89ef7bed04ecf9d15961fe69a7019a69527b2f",
+    id: "persona0",
     onUnlock: () => cheesecake0(),
   },
   {
     hash: "1ae9c4f5336214779a8b3d7795df4d0cda049a41e92572a1da4946c0f6cfac2e",
+    id: "persona1",
     onUnlock: () => cheesecake1(),
   },
   {
     hash: "91c703301fe7fc4e742b8df9cee991b64cef9905639a4a6b01dfe1f71d1efeef",
+    id: "persona2",
     onUnlock: () => cheesecake2(),
   },
   {
     hash: "8705a499ddf1933db73ff571f09876748e36bc96e1f1128a46b1220f1fa37003",
+    id: "persona3",
     onUnlock: () => cheesecake3(),
+  },
+  {
+    hash: "6b41a4f075caaa57c64c3491ab4c1aec700a4b01c0868616220d73591148b7d2",
+    id: "moon",
+    keys: ["moon"],
+    onUnlock: WORDS["moon"],
+  },
+  {
+    hash: "6707942f6f88bd40f577e6544808e9e47a678453feebc05e6cd98f451ac01bed",
+    id: "vault",
+    keys: ["vault"],
+    onUnlock: WORDS["vault"],
+  },
+  {
+    hash: "c40c589e47aa0c1a7897ccc722e78896416d62b55bdcd4671bd678e9628e2d62",
+    id: "arcade",
+    keys: ["arcade"],
+    onUnlock: WORDS["arcade"],
+  },
+  {
+    hash: "bae50377c94313ad9ebf29958d24f979d7946caacea403f796b56a32685eccc1",
+    id: "galaxy",
+    keys: ["galaxy"],
+    onUnlock: WORDS["galaxy"],
+  },
+  {
+    hash: "6af0b8cbcc81d8ddc5561840593d7ad90303939c8310b39da2677f3319b912db",
+    id: "station",
+    keys: ["station"],
+    onUnlock: WORDS["station"],
+  },
+  {
+    hash: "b0b770bd9a58121feb69decbc4212dfc957503c02323624541dad4f51c8bb2bb",
+    id: "lab",
+    keys: ["lab"],
+    onUnlock: WORDS["lab"],
+  },
+  {
+    hash: "96631ae75f8cffd3780c2e46d2266634d53bb1d3e5fa15e4bfdd82f1f0fef4ce",
+    id: "projects",
+    keys: ["projects"],
+    onUnlock: WORDS["projects"],
+  },
+  {
+    hash: "022a8c287e7ecbfa56f5cdd68b0d9b2861bc8f4a29eceb39518a3ca4fb0eb273",
+    id: "cord",
+    keys: ["cord"],
+    onUnlock: WORDS["cord"],
+  },
+  {
+    hash: "8eee68509dfe00a136cf8fcb18c2f4d3804d10e74297f29108de1dd4db1144d6",
+    id: "backstage",
+    keys: ["backstage"],
+    onUnlock: WORDS["backstage"],
+  },
+  {
+    hash: "9840ef473601b7a62815114374013b664398989f1d1fc4c3103ca30cd46dc386",
+    id: "desk",
+    keys: ["desk"],
+    onUnlock: WORDS["desk"],
+  },
+  {
+    hash: "f11dde7fddef7fa7f804311030347845368fb119b18da8b29fff6eb8647a947a",
+    id: "lost",
+    keys: ["lost"],
+    onUnlock: WORDS["lost"],
+  },
+  {
+    hash: "f49ce720ff33dcde8b2f9895aaed5febb9afcf443a2068673b29f2dc49b9210a",
+    id: "inside",
+    keys: ["inside"],
+    onUnlock: WORDS["inside"],
+  },
+  {
+    hash: "96a1202ad7fcbd51e1f6ff774710ea47267626474e74f14c5c5ae010c0f51f49",
+    id: "lighthouse",
+    keys: ["lighthouse"],
+    onUnlock: WORDS["lighthouse"],
+  },
+  {
+    hash: "db116eeb86540328deaa34854b22b0762ae574a3db240b1498273d2bc03e49ee",
+    id: "ringline",
+    keys: ["ringline"],
+    onUnlock: WORDS["ringline"],
+  },
+  {
+    hash: "e40a97f5054c5769b00a44fbe3a8e0e30582a880e27c5410f3436ca5ed6d9540",
+    id: "drive-in",
+    keys: ["drive-in"],
+    onUnlock: WORDS["drive-in"],
+  },
+  {
+    hash: "b3495931f33f71d0972b26f291309933fcecce4cb685cedf335183f84bbc3046",
+    id: "juggle",
+    keys: ["juggle"],
+    onUnlock: WORDS["juggle"],
+  },
+  {
+    hash: "edff21a225acfe15bf50fdaed62a3c8675327de57b498dde3d4851ff51fce951",
+    id: "jugs",
+    keys: ["jugs"],
+    onUnlock: WORDS["jugs"],
+  },
+  {
+    hash: "606313c17b9c7723a8f5774e7b477ecc8c3297865aab4e2be24baaf4b5448fdd",
+    id: "forage",
+    keys: ["forage"],
+    onUnlock: WORDS["forage"],
+  },
+  {
+    hash: "4b7c98aabddc3e91e1454902f6f380f17e9b920095f170c1cec1a7a844ecbdfe",
+    id: "tab",
+    keys: ["tab"],
+    onUnlock: WORDS["tab"],
+  },
+  {
+    hash: "6720634f2fdcf95bd49f9783a93a6c96dc7092aeeca0902d1b4dfc1e7c7cf506",
+    id: "mirror",
+    onUnlock: WORDS["mirror"],
+  },
+  {
+    hash: "ef4375e283be3b8ee3e2c6923ce73f58d6751b3d7fcd0781b07d54974a1dc0dc",
+    id: "facets",
+    onUnlock: WORDS["facets"],
+  },
+  {
+    hash: "0bf83ab9ea62690704b639f8c5a8ec089f42e13e7185951cc61169e62ed35443",
+    id: "upside",
+    onUnlock: WORDS["upside"],
+  },
+  {
+    hash: "07cad210f3e4e50fd5c2cfa18a16868cc4f982496dae8aeee96463b6f2a7b7f9",
+    id: "moons",
+    onUnlock: WORDS["moons"],
+  },
+  {
+    hash: "fea36780d4b3444bb2bd3464b8ee8ba2fa1af01da5ffe9a8b81f0a5dc3dbfcc4",
+    id: "lines",
+    onUnlock: WORDS["lines"],
+  },
+  {
+    hash: "6ff9f2399163bbb954a6891dea7e27b48896c452965ef102b42f301eda943886",
+    id: "slow",
+    onUnlock: WORDS["slow"],
+  },
+  {
+    hash: "68183d98c8a8bad05109f5167285effeed1c650de40183a676bbace2f7c04726",
+    id: "gravity",
+    onUnlock: WORDS["gravity"],
+  },
+  {
+    hash: "2ec2f03d266363c77abc7caee158f36473006428eef5b9c483328e63d7cb4952",
+    id: "echo",
+    onUnlock: WORDS["echo"],
+  },
+  {
+    hash: "26be6f151dff342c7c2b8498e675c9d3ad4797f7bde8629c02ffec27becdf020",
+    id: "highlight",
+    onUnlock: WORDS["highlight"],
+  },
+  {
+    hash: "8fa4bc12a0ec8813dfe851d728ddb391de4e2eccfc55a66d2df17db988ab2ac3",
+    id: "sketch",
+    onUnlock: WORDS["sketch"],
+  },
+  {
+    hash: "d85f7996196598c1b2ef68e1eed499f18591c9d703114703ead82980619165e9",
+    id: "squircle",
+    onUnlock: WORDS["squircle"],
+  },
+  {
+    hash: "1e607354debf888e4413f37aa0a9cd2750efa857eaa49e590ad322020bb563da",
+    id: "unstyled",
+    onUnlock: WORDS["unstyled"],
+  },
+  {
+    hash: "fb244c557b4dad1fdad1556a19e0765cf33c07707e4b60c968c37e28f57cc4fc",
+    id: "spare-key",
+    onUnlock: WORDS["spare-key"],
+  },
+  {
+    hash: "53ceb2c078a0d5cad1762206977018477937a5efdedab546ca1cdcf17aef42a1",
+    id: "choir",
+    onUnlock: WORDS["choir"],
+  },
+  {
+    hash: "417c5d36e5047a46fcdc6ee68b19e783624c7897490a0599a8d1e52cec8bafc7",
+    id: "commits",
+    onUnlock: WORDS["commits"],
+  },
+  {
+    hash: "6234c3723d8fb4bce25af4d9788bc14df71a6781186dabf12856ea6629689841",
+    id: "segments",
+    onUnlock: WORDS["segments"],
+  },
+  {
+    hash: "d5fd53698482da4df850a73d7c98e5b43c0ed7605470f97966d00b9d4cb63fa2",
+    id: "eclipse",
+    onUnlock: WORDS["eclipse"],
   },
 ];

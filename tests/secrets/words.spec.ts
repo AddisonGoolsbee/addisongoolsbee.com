@@ -1,0 +1,175 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Page } from "@playwright/test";
+import { test, expect } from "../support/fixtures";
+import { nameEl, openHome, portraits, typeSecret } from "../support/site";
+import { secretHashes, secretsSourcePath } from "../support/secretHashes";
+import { candidates, normalize } from "../../src/secrets/spell";
+import { sha256 } from "../../src/utils/cryptography";
+
+const passwordsPath = resolve(__dirname, "..", "passwords.local.json");
+const words: Record<string, string> = existsSync(passwordsPath) ? JSON.parse(readFileSync(passwordsPath, "utf8")) : {};
+
+const entries = [...readFileSync(secretsSourcePath, "utf8").matchAll(/hash:\s*"([0-9a-f]{64})",\s*id:\s*"([^"]+)"(?:,\s*keys:\s*\[([^\]]*)\])?/g)].map((m) => ({
+  hash: m[1],
+  id: m[2],
+  keys: m[3] ? [...m[3].matchAll(/"([^"]+)"/g)].map((k) => k[1]) : [],
+}));
+const byId = new Map(entries.map((e) => [e.id, e]));
+
+function word(id: string) {
+  const e = byId.get(id);
+  if (!e) throw new Error(`no secret with id ${id}`);
+  const w = words[e.hash];
+  if (typeof w !== "string" || !w.trim()) throw new Error(`tests/passwords.local.json has no word for ${e.hash.slice(0, 6)}`);
+  return w;
+}
+
+const PAD: Record<string, string> = { a: "2", b: "22", c: "222", d: "3", e: "33", f: "333", g: "4", h: "44", i: "444", j: "5", k: "55", l: "555", m: "6", n: "66", o: "666", p: "7", q: "77", r: "777", s: "7777", t: "8", u: "88", v: "888", w: "9", x: "99", y: "999", z: "9999" };
+const onKeypad = (w: string) => [...normalize(w)].map((c) => PAD[c]).join(" ");
+const QWERTY = "qwertyuiop[]asdfghjkl;'zxcvbnm,./";
+const DVORAK = "',.pyfgcrl/=aoeuidhtns-;qjkxbmwvz";
+const onDvorak = (w: string) => [...normalize(w)].map((c) => QWERTY[DVORAK.indexOf(c)] ?? c).join("");
+
+const heldKeys = (page: Page) => page.evaluate(() => (document.documentElement.dataset.keys ?? "").split(" ").filter(Boolean));
+const portraitStyle = (page: Page) => portraits(page).first().getAttribute("style");
+const listening = (page: Page) =>
+  expect(async () => {
+    await typeSecret(page, "x");
+    await expect(page.getByTestId("secret-typing-text")).toBeVisible({ timeout: 500 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+const say = async (page: Page, w: string) => {
+  await listening(page);
+  await typeSecret(page, w);
+  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+  await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
+};
+
+test.use({ allowExternalRequests: true });
+
+test("every word in the local file hashes to its entry, and no word fires early while another is typed", async () => {
+  const known = secretHashes.filter((h) => typeof words[h] === "string" && words[h].trim());
+  expect(known.length, "tests/passwords.local.json is empty").toBeGreaterThan(0);
+  const plain = new Map<string, string>();
+  for (const h of known) {
+    expect(await sha256(normalize(words[h])), `entry ${h.slice(0, 6)} does not hash to itself`).toBe(h);
+    plain.set(normalize(words[h]), h);
+  }
+  const clashes: string[] = [];
+  for (const [w, h] of plain) {
+    const typed = [w, onKeypad(w)];
+    for (const t of typed)
+      for (let i = 1; i <= t.length; i++)
+        for (const c of candidates(t.slice(0, i))) {
+          const other = plain.get(c);
+          if (other && other !== h) clashes.push(`${other.slice(0, 6)} fires while typing ${h.slice(0, 6)}`);
+        }
+  }
+  expect([...new Set(clashes)]).toEqual([]);
+});
+
+test.describe("the raw site", () => {
+  test.use({ access: "none" });
+
+  test("shows no way off the page until a word is found", async ({ page }) => {
+    await openHome(page);
+    await expect(page.locator("button.navbarButton")).toHaveCount(0);
+    await expect(page.getByTestId("planet-ring")).toHaveCount(0);
+    await expect(page.getByTestId("planet-berry")).toHaveCount(0);
+    await expect(page.getByTestId("destination-moon")).toHaveCount(0);
+    await expect(page.getByTestId("pocket")).toHaveCount(0);
+    expect(await heldKeys(page)).toEqual([]);
+  });
+
+  for (const e of entries.filter((x) => x.keys.length && words[x.hash])) {
+    test(`${e.hash.slice(0, 6)} hands over its keys`, async ({ page }) => {
+      await openHome(page);
+      await say(page, word(e.id));
+      await expect.poll(() => heldKeys(page)).toEqual(expect.arrayContaining(e.keys));
+      await expect(page.getByTestId("pocket")).toHaveCount(1);
+    });
+  }
+
+  test("the moon word lets the moon fly, and the keys outlast a reload", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("moon"));
+    await expect(page.getByTestId("destination-moon")).toHaveCount(1);
+    await openHome(page);
+    expect(await heldKeys(page)).toContain("moon");
+  });
+
+  test("direct URLs still load without any key", async ({ page }) => {
+    await page.goto("/moon");
+    await expect(page.locator("canvas").first()).toBeVisible();
+    expect(await heldKeys(page)).toEqual([]);
+  });
+
+  test("a word as the path is heard by the 404 page", async ({ page }) => {
+    await page.goto(`/${encodeURIComponent(word("cord"))}`);
+    await expect(page.getByTestId("not-found")).toBeVisible();
+    await expect.poll(() => heldKeys(page)).toContain("cord");
+  });
+
+  test("a word as the fragment is heard and then taken out of the URL", async ({ page }) => {
+    await page.goto(`/#${encodeURIComponent(word("cord"))}`);
+    await expect.poll(() => heldKeys(page)).toContain("cord");
+    expect(new URL(page.url()).hash).toBe("");
+  });
+
+  test("a pasted word is heard", async ({ page }) => {
+    await openHome(page);
+    await page.evaluate((w) => {
+      const data = new DataTransfer();
+      data.setData("text", w);
+      window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, word("cord"));
+    await expect.poll(() => heldKeys(page)).toContain("cord");
+  });
+});
+
+test.describe("looks", () => {
+  test("two filter words stack, and saying one again takes only it off", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("mirror"));
+    await say(page, word("sketch"));
+    await expect.poll(() => portraitStyle(page)).toMatch(/scale: -1 1.*url\("?#look-sketch"?\)/);
+    await say(page, word("mirror"));
+    await expect.poll(() => portraitStyle(page)).not.toMatch(/scale: -1 1/);
+    expect(await portraitStyle(page)).toMatch(/url\("?#look-sketch"?\)/);
+  });
+
+  test("a look lasts through a reload in the same tab", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("upside"));
+    await expect(nameEl(page)).toHaveCSS("rotate", "180deg");
+    await openHome(page);
+    await expect(nameEl(page)).toHaveCSS("rotate", "180deg");
+  });
+
+  test("a word typed on a keypad is heard", async ({ page }) => {
+    await openHome(page);
+    await say(page, onKeypad(word("segments")));
+    await expect(nameEl(page)).toHaveCSS("font-style", "italic");
+  });
+
+  test("a word typed on a Dvorak layout is heard", async ({ page }) => {
+    await openHome(page);
+    await say(page, onDvorak(word("mirror")));
+    await expect.poll(() => portraitStyle(page)).toContain("scale: -1 1");
+  });
+});
+
+test("in a world, words are heard only with the pocket open", async ({ page }) => {
+  await page.goto("/moon");
+  await expect(page.getByTestId("pocket-pouch")).toBeVisible();
+  await page.waitForTimeout(3_000);
+  await page.keyboard.type("xyz");
+  await expect(page.getByTestId("secret-typing-text")).toHaveCount(0);
+  await page.getByTestId("pocket-pouch").click();
+  await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
+  await page.keyboard.type(word("mirror"));
+  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+  await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
+});

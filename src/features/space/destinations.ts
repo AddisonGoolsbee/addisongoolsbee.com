@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import type { Key } from "../../secrets/keys";
 
 export type DestinationId = "moon" | "ring" | "berry";
 
@@ -15,6 +16,8 @@ export const DESTINATIONS: Destination[] = [
   { id: "ring", href: "/projects", title: "Projects", glow: "#a8f0dd", core: "#1d9a8f" },
   { id: "berry", href: "/arcade", title: "Arcade", glow: "#c4a3ff", core: "#5e33a8" },
 ];
+
+export const DESTINATION_KEY: Record<DestinationId, Key> = { moon: "moon", ring: "projects", berry: "arcade" };
 
 export interface Body {
   el: HTMLElement;

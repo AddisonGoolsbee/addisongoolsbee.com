@@ -23,6 +23,8 @@ import {
   universe,
 } from "./live";
 import { takeover } from "../utils/takeover";
+import { keys } from "../secrets/keys";
+import { midWord } from "../secrets/typing";
 import { HOME_FINDS, home } from "./home";
 import Pouch from "./Pouch";
 import css from "./pouch.css?inline";
@@ -102,7 +104,7 @@ export default function Pocket() {
     ];
     const wake = pocket.items().length ? window.setTimeout(() => void loadChain(), 1200) : 0;
     const key = (e: KeyboardEvent) => {
-      if (e.code !== "KeyI" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !looking()) return;
+      if (e.code !== "KeyI" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || midWord() || !looking()) return;
       e.preventDefault();
       setOpened(!opened());
     };
@@ -124,7 +126,7 @@ export default function Pocket() {
   };
 
   return (
-    <Show when={!past()}>
+    <Show when={!past() && (snapshot().count > 0 || keys().size > 0)}>
       <Portal
         useShadow
         ref={(el: HTMLDivElement) => {

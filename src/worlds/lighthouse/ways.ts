@@ -9,6 +9,7 @@ import { buildDistantLot } from "../drive-in/distant";
 import { toLighthouse } from "../drive-in/routes";
 import { buildTrain, LEVER_MAX, type CarPose } from "../ringline/train";
 import { COMET, RAILS, WELL, cometDir } from "./routes";
+import { edgeOpen } from "../../secrets/keys";
 
 const Y = new Vector3(0, 1, 0);
 const FACING = new Quaternion().setFromAxisAngle(Y, Math.PI);
@@ -138,7 +139,7 @@ export function createWays(o: WaysOptions) {
     world.onStep((h) => {
       if (gone) return;
       if (train) {
-        if (run.leaving || run.lever > 0.12) {
+        if (run.leaving || (run.lever > 0.12 && edgeOpen("last-stop", "lighthouse"))) {
           run.leaving = true;
           run.speed = Math.min(6, run.speed + 1.6 * h * (run.lever / LEVER_MAX + 0.3));
           run.z += run.speed * h;
@@ -150,8 +151,8 @@ export function createWays(o: WaysOptions) {
         train.drive(run.z, 0, h);
       }
       if (!ride.shaft) {
-        if (ride.inside(well) && ride.along(well) < WELL.deep - 0.5) ride.start(well);
-        else if (o.lamp.on()) {
+        if (ride.inside(well) && ride.along(well) < WELL.deep - 0.5 && edgeOpen("beacon", "lighthouse")) ride.start(well);
+        else if (o.lamp.on() && edgeOpen("comet", "lighthouse")) {
           const sh = beamShaft(o.lamp.dir(lampDir));
           if (ride.inside(sh) && ride.along(sh) < COMET.gallery + 1.5 && ride.leaning(sh)) ride.start(sh, 0);
         }

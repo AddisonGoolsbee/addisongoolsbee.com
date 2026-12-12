@@ -1,12 +1,18 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Motion } from "@motionone/solid";
-import { GLOBAL_SALT, sha256 } from "../utils/cryptography";
-import { secrets } from "../utils/secrets";
+import { hear, normalize, obey } from "../secrets/speak";
+import { setMidWord } from "../secrets/typing";
 
-import { setCurrentDecoderSecret, particleImageSrc, setParticleImageSrc, setParticleEmoji } from "../utils/state";
+export type TypingMode = "free" | "pouch" | "off";
 
-const SecretTypingOverlay = () => {
-  const [typed, setTyped] = createSignal("");
+const pouchOpen = () => (document.querySelector("[data-testid=pocket]") as HTMLElement | null)?.dataset.open === "1";
+
+const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
+  const mode = () => props.mode?.() ?? "free";
+  const listening = () => mode() === "free" || (mode() === "pouch" && pouchOpen());
+
+  const [typed, setTypedSignal] = createSignal("");
+  const setTyped = (next: string | ((prev: string) => string)) => setMidWord(setTypedSignal(next) !== "");
   const [visible, setVisible] = createSignal(false);
   const [fading, setFading] = createSignal(false);
   const [pulsing, setPulsing] = createSignal(false);
@@ -14,6 +20,7 @@ const SecretTypingOverlay = () => {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let fadeTimeout: ReturnType<typeof setTimeout> | undefined;
   let pulseTimeout: ReturnType<typeof setTimeout> | undefined;
+  let fadeStart: ReturnType<typeof setTimeout> | undefined;
 
   const resetTyping = () => {
     setTyped("");
@@ -22,121 +29,120 @@ const SecretTypingOverlay = () => {
     setPulsing(false);
   };
 
-  const isEditableEl = (el: Element | null) => !!el && !!el.closest?.('input, textarea, [contenteditable="true"]');
-
-  const handleKey = (e: KeyboardEvent) => {
-    // If the user is typing in any editable (including your secret input), don't interfere
-    const target = e.target as Element | null;
-    const active = document.activeElement as HTMLElement | null;
-
-    if (isEditableEl(target) || (active && (isEditableEl(active) || active.id === "secret-input"))) {
-      return; // let typing happen normally
-    }
-
-    if (e.metaKey || e.ctrlKey) return;
-    if (e.key === "Tab" || (e.key === "Enter" && active && active !== document.body)) return;
-
-    // prevent "start with space"
-    if (typed() === "" && e.key === " ") return;
-
-    // From here on, you're in "global secret capture" mode (no focused input).
-    e.preventDefault();
-
-    const key = e.key;
-    if (key.length === 1 && /^[\w\s\p{P}\p{S}]$/u.test(key)) {
-      setTyped((prev) => {
-        const next = prev + key.toLowerCase();
-        checkSecret(next);
-        return next;
-      });
-      setVisible(true);
-      setFading(false);
-      resetTimeout();
-    } else if (key === "Backspace") {
-      setTyped((prev) => {
-        const next = prev.slice(0, -1);
-        setFading(false);
-        resetTimeout();
-        return next;
-      });
-    } else if (key === "Escape" || key === "Enter") {
-      resetTyping();
-    }
-  };
-
-  const checkSecret = async (word: string) => {
-    word = word.replace(/\s+/g, "");
-    const wordHash = await sha256(word);
-    for (const secret of secrets) {
-      if (wordHash === secret.hash) {
-        setPulsing(true);
-        clearTimeout(pulseTimeout);
-        pulseTimeout = setTimeout(() => {
-          setPulsing(false);
-        }, 600); // Duration of pulse animation
-        setCurrentDecoderSecret(GLOBAL_SALT + word);
-        secret.onUnlock();
-
-        // Start fading immediately after finding secret
-        clearTimeout(timeout);
-        clearTimeout(fadeTimeout);
-        setTimeout(() => {
-          setFading(true);
-          fadeTimeout = setTimeout(() => {
-            resetTyping();
-          }, 300); // matches fade duration
-        }, 400); // Start fading after pulse animation begins
-
-        break;
-      }
-    }
+  const fadeOut = () => {
+    setFading(true);
+    fadeTimeout = setTimeout(resetTyping, 300);
   };
 
   const resetTimeout = () => {
     clearTimeout(timeout);
     clearTimeout(fadeTimeout);
-    timeout = setTimeout(() => {
-      setFading(true);
-      fadeTimeout = setTimeout(() => {
-        resetTyping();
-      }, 300); // matches fade duration
-    }, 1000);
+    timeout = setTimeout(fadeOut, 1000);
+  };
+
+  const show = (text: string) => {
+    setTyped(text);
+    setVisible(text.length > 0);
+    setFading(false);
+    resetTimeout();
+  };
+
+  const isEditableEl = (el: Element | null) => !!el && !!el.closest?.('input, textarea, [contenteditable="true"]');
+
+  const checkSecret = async (raw: string) => {
+    const heard = await hear(raw);
+    if (!heard) return false;
+    setPulsing(true);
+    clearTimeout(pulseTimeout);
+    pulseTimeout = setTimeout(() => setPulsing(false), 600);
+    obey(heard);
+    clearTimeout(timeout);
+    clearTimeout(fadeTimeout);
+    clearTimeout(fadeStart);
+    fadeStart = setTimeout(fadeOut, 400);
+    return true;
+  };
+
+  const handleKey = (e: KeyboardEvent) => {
+    if (!listening()) return;
+    const target = e.target as Element | null;
+    const active = document.activeElement as HTMLElement | null;
+
+    if (isEditableEl(target) || (active && (isEditableEl(active) || active.id === "secret-input"))) return;
+    if (e.metaKey || e.ctrlKey) return;
+    if (e.key === "Tab" || (e.key === "Enter" && active && active !== document.body && mode() === "free")) return;
+    if (typed() === "" && e.key === " ") return;
+
+    const key = e.key;
+    const printable = key.length === 1 && /^[\w\s\p{P}\p{S}]$/u.test(key);
+    if (mode() === "pouch") {
+      if (key === "Escape") return resetTyping();
+      if (printable && !(typed() === "" && key.toLowerCase() === "i")) e.stopImmediatePropagation();
+      else if (key !== "Backspace" && key !== "Enter") return;
+    }
+
+    e.preventDefault();
+
+    if (printable) {
+      const next = typed() + key.toLowerCase();
+      show(next);
+      void checkSecret(next);
+    } else if (key === "Backspace") {
+      setTyped((prev) => prev.slice(0, -1));
+      setFading(false);
+      resetTimeout();
+    } else if (key === "Escape" || key === "Enter") {
+      resetTyping();
+    }
+  };
+
+  const mirror = (e: Event) => {
+    const target = e.target as HTMLInputElement | null;
+    if (!target || target.id !== "secret-input") return;
+    show(target.value);
+    void checkSecret(target.value);
+  };
+
+  const paste = (e: ClipboardEvent) => {
+    if (!listening() || isEditableEl(e.target as Element | null)) return;
+    const text = e.clipboardData?.getData("text") ?? "";
+    if (!normalize(text)) return;
+    e.preventDefault();
+    show(text.trim().toLowerCase());
+    void checkSecret(text);
+  };
+
+  const fragment = async () => {
+    if (mode() === "off" || location.hash.length < 2) return;
+    let raw: string;
+    try {
+      raw = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return;
+    }
+    const heard = await hear(raw);
+    if (!heard) return;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    obey(heard);
   };
 
   onMount(() => {
-    window.addEventListener("keydown", handleKey);
-
-    const mirror = (e: Event) => {
-      const target = e.target as HTMLInputElement | null;
-      if (!target || target.id !== "secret-input") return;
-
-      const raw = target.value;
-
-      // Show exactly what they typed
-      setTyped(raw);
-      setVisible(raw.length > 0);
-      setFading(false);
-      resetTimeout();
-
-      // Normalize for secret matching (matches your desktop path)
-      const normalized = raw.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
-
-      void checkSecret(normalized);
-    };
-
+    window.addEventListener("keydown", handleKey, true);
     window.addEventListener("input", mirror, { passive: true });
-
-    onCleanup(() => {
-      window.removeEventListener("keydown", handleKey);
-      window.removeEventListener("input", mirror);
-    });
+    window.addEventListener("paste", paste);
+    window.addEventListener("hashchange", fragment);
+    void fragment();
   });
 
   onCleanup(() => {
-    window.removeEventListener("keydown", handleKey);
+    window.removeEventListener("keydown", handleKey, true);
+    window.removeEventListener("input", mirror);
+    window.removeEventListener("paste", paste);
+    window.removeEventListener("hashchange", fragment);
     clearTimeout(timeout);
     clearTimeout(fadeTimeout);
     clearTimeout(pulseTimeout);
+    clearTimeout(fadeStart);
   });
 
   return (

@@ -44,7 +44,7 @@ async function expectSettled(page: Page) {
     .toBe(true);
 }
 
-test.use({ allowExternalRequests: true });
+test.use({ allowExternalRequests: true, access: "none" });
 
 for (const hash of secretHashes) {
   test(`secret ${hash}`, async ({ page }) => {

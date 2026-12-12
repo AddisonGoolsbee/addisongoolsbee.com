@@ -30,6 +30,7 @@ export interface MouthOptions {
   look: Look;
   camera: PerspectiveCamera;
   arrival: Handoff | null;
+  open?: () => boolean;
 }
 
 export function jugMouth(o: MouthOptions) {
@@ -77,6 +78,7 @@ export function jugMouth(o: MouthOptions) {
   }
 
   const find = () => {
+    if (o.open && !o.open()) return -1;
     camera.getWorldDirection(view);
     ray.set(camera.position, view);
     for (const [i, jug] of o.jugs.entries()) {

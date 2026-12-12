@@ -11,6 +11,7 @@ import { carryPocket } from "../../../pocket/hand";
 import { BOOT_DELAY, ITEM, PLACE, UNLOCK } from "../pocket";
 import type { ArcadeShowcase } from "../types";
 import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
+import { edgeOpen, keys, type Key } from "../../../secrets/keys";
 import { buildClaw } from "./claw";
 import { placeJugs } from "./jugs";
 import { createRocking } from "./rocking";
@@ -275,7 +276,7 @@ export function createRoom(o: RoomOptions) {
     const node = nodes[i];
     if (station.kind === "game") {
       const front = () => node.worldToLocal(here.copy(character.feet)).z > 0.2;
-      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() }));
+      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() && keys().has(station.game.meta.id as Key) }));
     } else if (station.kind === "board") {
       offs.push(
         interact.register({
@@ -412,7 +413,7 @@ export function createRoom(o: RoomOptions) {
     physics.step(dt);
     const feet = character.feet;
     const dock = freight.update(dt, feet);
-    if (dock.boarding && !busy) {
+    if (dock.boarding && !busy && edgeOpen("freight", "arcade")) {
       grabber.release();
       freight.board(camera.position);
       character.teleport(freight.seat(), UP);
@@ -429,7 +430,7 @@ export function createRoom(o: RoomOptions) {
     if (doorIndex >= 0) {
       const local = nodes[doorIndex].worldToLocal(tmp.copy(feet));
       const side = local.z > 0 ? 1 : -1;
-      if (side < 0 && doorSide > 0 && Math.abs(local.x) < 0.5 && Math.abs(local.z) < 0.6 && !outgoing) {
+      if (side < 0 && doorSide > 0 && Math.abs(local.x) < 0.5 && Math.abs(local.z) < 0.6 && !outgoing && edgeOpen("berry-launch", "arcade")) {
         const pose = { position: feet.toArray() as V3, look: camera.getWorldDirection(here).toArray() as V3, velocity: character.body.velocity.toArray() as V3 };
         leave("/galaxy", { edge: "berry-launch", ...relative(frameOf("berry-launch", "arcade"), pose) });
       }

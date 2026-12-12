@@ -6,10 +6,8 @@ export const [blurbStart, _setBlurbStart] = createSignal<string>(null);
 export const [changelogVisible, setChangelogVisible] = createSignal(false);
 export const [partyModeActive, setPartyModeActive] = createSignal(false);
 export const [currentDecoderSecret, setCurrentDecoderSecret] = createSignal<string | null>(null);
-export const [isBlurry, setIsBlurry] = createSignal(false);
-export const [isRainbowName, setIsRainbowName] = createSignal(false);
-
-export type ParticleMode = { kind: "circle" } | { kind: "emoji"; emoji: string } | { kind: "image"; src: string };
+import type { ParticleMode } from "../secrets/look";
+export type { ParticleMode };
 
 export const [particleMode, setParticleMode] = createSignal<ParticleMode>({
   kind: "circle",

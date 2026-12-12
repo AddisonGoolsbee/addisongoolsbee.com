@@ -1,4 +1,5 @@
-import { createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { createMemo, createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
+import { keys } from "../../secrets/keys";
 import { partyModeActive } from "../../utils/state";
 import { berryMoonletMesh, berryPlanetMesh, ringBandsMesh, ringPlanetMesh } from "./meshes";
 import { layout } from "./layout";
@@ -16,51 +17,55 @@ const Planets: Component = () => {
 
   return (
     <>
-      <Planet
-        name="ring"
-        destination="ring"
-        meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
-        frame={4.6}
-        reach={1.3}
-        delay={0.35}
-        home={homes().ring}
-        band={{ length: 3.6, thickness: 0.32, angle: 0.39 }}
-        pose={({ t, toy, tilt }, scale) => {
-          const rot = mul(
-            rotZ(-0.38 + toy.wobX + tilt.x * 0.04),
-            rotX(0.42 + toy.wobY + tilt.y * 0.25),
-            rotY(0.3 + t * 0.22 + toy.angle + tilt.x * 0.4),
-          );
-          return [
-            { rot, offset: [0, 0, 0], scale },
-            { rot, offset: [0, 0, 0], scale },
-          ];
-        }}
-      />
-      <Planet
-        name="berry"
-        destination="berry"
-        meshes={() => [berryPlanetMesh(), berryMoonletMesh()]}
-        frame={4.2}
-        reach={1.15}
-        delay={0.5}
-        home={homes().berry}
-        pose={({ t, toy, tilt }, scale) => {
-          const o = 1.2 + t * 0.6 + toy.angle * 0.3;
-          return [
-            {
-              rot: mul(rotZ(0.2 + toy.wobX), rotX(0.3 + toy.wobY + tilt.y * 0.3), rotY(t * 0.35 + toy.angle + tilt.x * 0.5)),
-              offset: [0, 0, 0],
-              scale,
-            },
-            {
-              rot: mul(rotX(o * 1.7), rotY(o * 2.1)),
-              offset: [Math.cos(o) * 1.6 * scale, Math.sin(o) * 0.45 * scale + tilt.y * -0.03, Math.sin(o) * 1.6 * scale],
-              scale: scale * 0.22,
-            },
-          ];
-        }}
-      />
+      <Show when={keys().has("projects")}>
+        <Planet
+          name="ring"
+          destination="ring"
+          meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
+          frame={4.6}
+          reach={1.3}
+          delay={0.35}
+          home={homes().ring}
+          band={{ length: 3.6, thickness: 0.32, angle: 0.39 }}
+          pose={({ t, toy, tilt }, scale) => {
+            const rot = mul(
+              rotZ(-0.38 + toy.wobX + tilt.x * 0.04),
+              rotX(0.42 + toy.wobY + tilt.y * 0.25),
+              rotY(0.3 + t * 0.22 + toy.angle + tilt.x * 0.4),
+            );
+            return [
+              { rot, offset: [0, 0, 0], scale },
+              { rot, offset: [0, 0, 0], scale },
+            ];
+          }}
+        />
+      </Show>
+      <Show when={keys().has("arcade")}>
+        <Planet
+          name="berry"
+          destination="berry"
+          meshes={() => [berryPlanetMesh(), berryMoonletMesh()]}
+          frame={4.2}
+          reach={1.15}
+          delay={0.5}
+          home={homes().berry}
+          pose={({ t, toy, tilt }, scale) => {
+            const o = 1.2 + t * 0.6 + toy.angle * 0.3;
+            return [
+              {
+                rot: mul(rotZ(0.2 + toy.wobX), rotX(0.3 + toy.wobY + tilt.y * 0.3), rotY(t * 0.35 + toy.angle + tilt.x * 0.5)),
+                offset: [0, 0, 0],
+                scale,
+              },
+              {
+                rot: mul(rotX(o * 1.7), rotY(o * 2.1)),
+                offset: [Math.cos(o) * 1.6 * scale, Math.sin(o) * 0.45 * scale + tilt.y * -0.03, Math.sin(o) * 1.6 * scale],
+                scale: scale * 0.22,
+              },
+            ];
+          }}
+        />
+      </Show>
     </>
   );
 };
