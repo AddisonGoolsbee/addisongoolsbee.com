@@ -8,7 +8,6 @@ export type Wall = "n" | "s" | "e" | "w";
 
 export const WALL = 0.3;
 export const STUB = 0.8;
-export const DOOR: [number, number] = [1.1, 2.3];
 
 const Y = new Vector3(0, 1, 0);
 const X = new Vector3(1, 0, 0);

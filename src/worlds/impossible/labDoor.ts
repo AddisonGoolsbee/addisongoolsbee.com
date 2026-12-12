@@ -90,5 +90,3 @@ export function buildLabDoor(world: World, at: Matrix4) {
     },
   };
 }
-
-export type LabDoor = ReturnType<typeof buildLabDoor>;

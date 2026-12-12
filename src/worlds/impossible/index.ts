@@ -39,8 +39,8 @@ export interface ImpossibleHost {
   depart(route: string, handoff: Handoff): void;
 }
 
-export const CELLS = ["foyer", "hall", "corridor", "squareA", "squareB", "stairs", "overlook", "watched", "torus", "burrow"] as const;
-export type Cell = (typeof CELLS)[number];
+const CELLS = ["foyer", "hall", "corridor", "squareA", "squareB", "stairs", "overlook", "watched", "torus", "burrow"] as const;
+type Cell = (typeof CELLS)[number];
 
 const DOOR: [number, number] = [DOOR_W, DOOR_H];
 const X = new Vector3(1, 0, 0);
@@ -252,5 +252,3 @@ export function mountImpossible(h: ImpossibleHost) {
     },
   };
 }
-
-export type Impossible = ReturnType<typeof mountImpossible>;
