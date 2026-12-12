@@ -16,6 +16,7 @@ import { sandwich, showSecretMessage } from "../utils/handlers";
 import { nudgePortrait } from "../features/portrait/bus";
 import { look } from "../secrets/look";
 import { nameCss } from "../secrets/render";
+import NameIs from "../secrets/spots/NameIs";
 
 const isRainbowName = () => look().nameStyles.includes("rainbow");
 
@@ -23,8 +24,10 @@ type Props = {
   imgTop: number;
 };
 
+export const GREETING = "Howdy!";
+
 export const defaultBlurbStart =
-  "Hey there! I'm an Amazon software engineer living in Seattle with a love for building stuff. I've made web apps, video games, physical gadgets, five gallon water jug 'art installations', and more.";
+  "Howdy! I'm an Amazon software engineer living in Seattle with a love for building stuff. I've made web apps, video games, physical gadgets, five gallon water jug 'art installations', and more.";
 
 const Blurb: Component<Props> = (props) => {
   const [windowWidth, setWindowWidth] = createSignal(window.innerWidth);
@@ -177,8 +180,18 @@ const Blurb: Component<Props> = (props) => {
             </span>
           )}
         </p>
+        <NameIs />
         <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
-        <p class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>{blurbStart()}</p>
+        <p class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
+          {blurbStart().startsWith(GREETING) ? (
+            <>
+              <span data-greeting>{GREETING}</span>
+              {blurbStart().slice(GREETING.length)}
+            </>
+          ) : (
+            blurbStart()
+          )}
+        </p>
         <p class="mb-4">
           When I'm not coding, you might find me hiking, juggling, foraging for mushrooms,{" "}
           <span class="text-xs">or locked away in a dark room playing video games.</span> I've also co-founded a soap
@@ -249,7 +262,9 @@ const Blurb: Component<Props> = (props) => {
     </div>
   );
 
-  const SecretsBlurb = () => (
+  const SecretsBlurb = () => {
+    onMount(() => void import("../secrets/spots/chains").then((m) => m.startCookies()));
+    return (
     <div class="p-5p">
       <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
         {isRainbowName() ? (
@@ -296,7 +311,8 @@ const Blurb: Component<Props> = (props) => {
         <span class="text-transparent select-text secret-select">garbfpamfrlms</span>
       </p>
     </div>
-  );
+    );
+  };
 
   return (
     <div

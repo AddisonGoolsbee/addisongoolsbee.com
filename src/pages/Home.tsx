@@ -25,6 +25,7 @@ import LookDriver, { applyLookNow } from "../secrets/Driver";
 import LookDefs from "../secrets/LookDefs";
 import KumquatHint from "../components/KumquatHint";
 import SecretMessage from "../components/SecretMessage";
+import HomeSpots from "../secrets/spots/HomeSpots";
 
 const Home: Component = () => {
   useCanonical();
@@ -145,6 +146,7 @@ const Home: Component = () => {
         </div>
       </Show>
       <ParticlePortrait image={frontImage()} />
+      <HomeSpots image={frontImage()} />
       <Show when={imageLoaded()}>
         <Blurb imgTop={topPoint()} />
       </Show>

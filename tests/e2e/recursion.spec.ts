@@ -10,7 +10,7 @@ for (const [query, copies] of [
   ["?recursion=-2", 1],
 ] as const) {
   test(`/${query} stacks ${copies} portrait${copies > 1 ? "s" : ""}`, async ({ page }) => {
-    await openHome(page, `/${query}`);
+    await openHome(page, `/${query}`, copies === 11 ? null : undefined);
     await expect(portraits(page)).toHaveCount(copies);
   });
 }
@@ -29,7 +29,7 @@ test("clicking the current version's card recurses one level deeper", async ({ p
 });
 
 test("recursion stops at ten levels", async ({ page }) => {
-  await openHome(page, "/?recursion=10");
+  await openHome(page, "/?recursion=10", null);
   await navButton(page, "changelog").click();
   await Promise.all([
     page.waitForEvent("load"),

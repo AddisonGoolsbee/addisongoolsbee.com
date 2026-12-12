@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 export const DEFAULT_NAME = "Addison Goolsbee";
-export const BLURB_OPENING = "Hey there! I'm an Amazon software engineer living in Seattle";
+export const BLURB_OPENING = "Howdy! I'm an Amazon software engineer living in Seattle";
 
 const previousVersionsDir = resolve(__dirname, "../../src/previousVersions");
 
@@ -33,16 +33,22 @@ export async function waitForEntrance(page: Page) {
   });
 }
 
-export async function openHome(page: Page, path = "/") {
+export async function openHome(page: Page, path = "/", name: string | null = DEFAULT_NAME) {
   await page.goto(path);
-  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+  if (name) await expect(nameEl(page)).toHaveText(name);
   await expect(portraits(page).first()).toBeVisible();
   await waitForImages(page);
 }
 
 export async function typeSecret(page: Page, text: string) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.type(text);
+  for (const run of text.match(/[\x20-\x7e]+|[^\x20-\x7e]+/g) ?? []) {
+    if (/^[\x20-\x7e]/.test(run)) await page.keyboard.type(run);
+    else
+      await page.evaluate((t) => {
+        for (const key of t) window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      }, run);
+  }
 }
 
 export async function expectPortrait(page: Page, path: string) {
