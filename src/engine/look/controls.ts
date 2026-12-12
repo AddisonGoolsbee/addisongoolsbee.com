@@ -22,6 +22,13 @@ const CROUCH = "KeyC";
 
 export const isMoveKey = (code: string) => code in MOVE_KEYS || code === "Space";
 
+const jumpers = new Set<() => void>();
+
+export function onJump(fn: () => void) {
+  jumpers.add(fn);
+  return () => jumpers.delete(fn);
+}
+
 export class Controls {
   readonly held = new Set<string>();
   readonly stick = { x: 0, y: 0 };
@@ -34,6 +41,7 @@ export class Controls {
   }
 
   set touchJump(on: boolean) {
+    if (on && !this.jumpHeld) jumpers.forEach((fn) => fn());
     this.jumpHeld = on;
     if (on) this.jumpTapped = true;
   }
@@ -41,6 +49,7 @@ export class Controls {
   press(code: string, down: boolean) {
     if (!(code in MOVE_KEYS) && code !== "Space" && code !== CROUCH && !RUN.has(code)) return false;
     if (down) {
+      if (code === "Space" && !this.held.has(code)) jumpers.forEach((fn) => fn());
       this.held.add(code);
       this.pressed.add(code);
     } else this.held.delete(code);

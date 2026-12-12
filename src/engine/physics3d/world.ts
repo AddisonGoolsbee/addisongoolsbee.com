@@ -56,6 +56,7 @@ export class World {
   private manifolds = new Map<string, Manifold>();
   private active: Manifold[] = [];
   private stepListeners = new Set<(h: number) => void>();
+  private stepEndListeners = new Set<(h: number) => void>();
   private impactListeners = new Set<(impact: Impact) => void>();
   private clearListeners = new Set<() => void>();
   private bindings: Binding[] = [];
@@ -152,6 +153,11 @@ export class World {
     return () => this.stepListeners.delete(fn);
   }
 
+  onStepEnd(fn: (h: number) => void) {
+    this.stepEndListeners.add(fn);
+    return () => this.stepEndListeners.delete(fn);
+  }
+
   onImpact(fn: (impact: Impact) => void) {
     this.impactListeners.add(fn);
     return () => this.impactListeners.delete(fn);
@@ -190,6 +196,7 @@ export class World {
     for (const fn of this.stepListeners) fn(this.fixed);
     const h = this.fixed / this.substeps;
     for (let i = 0; i < this.substeps; i++) this.substep(h, i === 0);
+    for (const fn of this.stepEndListeners) fn(this.fixed);
     for (const b of this.bodies) {
       b.force.set(0, 0, 0);
       b.torque.set(0, 0, 0);
@@ -472,6 +479,7 @@ export class World {
     this.active = [];
     this.bindings = [];
     this.stepListeners.clear();
+    this.stepEndListeners.clear();
     this.impactListeners.clear();
     this.noSleep.clear();
     this.ignored.clear();
