@@ -1,6 +1,6 @@
 import { blank, Climb, terrain, type ClimbEvent } from "./climb";
 import { BELL, SECTIONS } from "./mountain";
-import { charge, footX, footY, REACH, STEP, type Input } from "./rig";
+import { charge, footX, footY, gripLeft, REACH, STEP, type Input } from "./rig";
 
 export interface ProbeHost {
   climb(): Climb;
@@ -53,6 +53,7 @@ function describe(c: Climb, events: ClimbEvent[]) {
     state: r.mode === "planted" ? "planted" : "air",
     tilt: Math.round(r.a / DEG),
     charge: r.mode === "planted" ? round(charge(r.hold)) : 0,
+    wallGripSeconds: gripLeft(r) === null ? undefined : round(gripLeft(r)!),
     foot: { x: round(fx), y: round(fy) },
     velocity: { right: round(r.vx), up: round(r.vy) },
     falls: c.falls.reduce((a, b) => a + b, 0),

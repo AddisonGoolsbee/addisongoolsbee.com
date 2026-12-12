@@ -115,6 +115,8 @@ function planted(r: Rig, input: Input, t: Terrain, ev: RigEvent[]) {
   }
 }
 
+export const gripLeft = (r: Rig) => (r.mode === "planted" && r.ny < STEEP ? Math.max(0, WALL_HOLD - r.hold) : null);
+
 function body(r: Rig, t: Terrain, ev: RigEvent[]) {
   const ux = Math.sin(r.a);
   const uy = Math.cos(r.a);

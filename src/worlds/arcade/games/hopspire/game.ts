@@ -5,7 +5,7 @@ import { createInput } from "./input";
 import { C, type RGB } from "./look";
 import { SECTIONS, SPARKS } from "./mountain";
 import { createRenderer, VIEW, type Camera, type Particle } from "./render";
-import { charge, footX, footY, STEP } from "./rig";
+import { charge, footX, footY, gripLeft, STEP } from "./rig";
 import type { Shape } from "./terrain";
 import { installProbe } from "./probe";
 
@@ -280,6 +280,8 @@ const mount: ArcadeMount = (root, host) => {
     const r = climb.rig;
     sound?.fall(r.mode === "air" ? -r.vy : 0);
     sound?.charge(r.mode === "planted" ? charge(r.hold) : null);
+    const grip = gripLeft(r);
+    if (grip !== null && grip < 0.5 && Math.random() < dt * 40 * (1 - grip / 0.5)) burst(r.fx, r.fy, 1, C.muted, 0.8, 0.05);
     for (const p of particles) {
       p.life -= dt;
       p.vy -= 9 * dt;

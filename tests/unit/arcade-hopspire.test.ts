@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { blank, Climb, terrain } from "../../src/worlds/arcade/games/hopspire/climb";
 import { aimFromX } from "../../src/worlds/arcade/games/hopspire/input";
 import { BELL, SECTIONS, SHAPES, sectionAt } from "../../src/worlds/arcade/games/hopspire/mountain";
-import { createRig, DRUM, GRAVITY, HOP, LAUNCH, launchSpeed, REACH, step, STEP, WALL_HOLD, type Input, type Rig, type RigEvent } from "../../src/worlds/arcade/games/hopspire/rig";
+import { createRig, DRUM, gripLeft, GRAVITY, HOP, LAUNCH, launchSpeed, REACH, step, STEP, WALL_HOLD, type Input, type Rig, type RigEvent } from "../../src/worlds/arcade/games/hopspire/rig";
 import { area, Terrain, type Shape } from "../../src/worlds/arcade/games/hopspire/terrain";
 
 const floor: Shape = {
@@ -161,6 +161,7 @@ describe("hopspire rig", () => {
     r.vx = 6;
     r.vy = 2;
     until(r, wall, { aim: -0.6, hold: true }, () => r.mode === "planted", 120);
+    expect(gripLeft(r)).toBeCloseTo(WALL_HOLD - r.hold, 6);
     const ev = run(r, wall, { aim: -0.6, hold: true }, Math.ceil(WALL_HOLD / STEP) + 2);
     expect(ev.some((e) => e.kind === "slip")).toBe(true);
     expect(r.mode).toBe("air");

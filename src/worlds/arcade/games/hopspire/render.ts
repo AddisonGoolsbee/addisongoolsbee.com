@@ -1,5 +1,5 @@
 import { BACKDROP, BELL, sectionAt, SECTIONS, SPARKS } from "./mountain";
-import { LEG, type Rig } from "./rig";
+import { gripLeft, LEG, type Rig } from "./rig";
 import type { Point, Shape, Terrain } from "./terrain";
 import { C, css, hash, mix, RIM, ROCK, type RGB } from "./look";
 
@@ -132,8 +132,8 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     }
     const pz = f.calm ? 0 : 0.02;
     const px = w * 0.8 - cam.x * scale * pz;
-    const py = h * 0.24;
-    const pr = Math.min(w, h) * 0.16;
+    const py = h * 0.26;
+    const pr = Math.min(w, h) * 0.11;
     const ring = (back: boolean) => {
       ctx.strokeStyle = css(mix(C.lagoon, C.night, 0.45), 0.55);
       ctx.lineWidth = pr * 0.09;
@@ -153,7 +153,7 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     };
     const facet = (pts: Point[], a: number, k: number) => {
       const lit = Math.max(0, Math.cos(a + 2.4)) * k;
-      ctx.fillStyle = css(mix(mix(C.night, C["plum-deep"], 0.7), C.portal, 0.1 + 0.55 * lit));
+      ctx.fillStyle = css(mix(mix(C.night, C["plum-deep"], 0.7), C.portal, 0.06 + 0.34 * lit), 0.9);
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
@@ -332,8 +332,11 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
   }
 
   function rider(r: Rig, f: Frame) {
+    const g = gripLeft(r);
+    const strain = g === null ? 0 : Math.max(0, 1 - g / 0.5);
+    const shake = f.calm ? 0 : Math.sin(f.time * 75) * 0.035 * strain * scale;
     ctx.save();
-    ctx.translate(sx(r.x), sy(r.y));
+    ctx.translate(sx(r.x) + shake * r.nx, sy(r.y));
     ctx.rotate(r.a);
     const s = scale;
     const Y = (y: number) => -y * s;
@@ -347,7 +350,7 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     ctx.moveTo(0, Y(foot + 0.06));
     ctx.lineTo(0, Y(0.45));
     ctx.stroke();
-    ctx.strokeStyle = css(C.crystal);
+    ctx.strokeStyle = css(mix(C.crystal, C.berry, strain));
     ctx.lineWidth = 0.05 * s;
     ctx.beginPath();
     const coilTop = peg - 0.04;
