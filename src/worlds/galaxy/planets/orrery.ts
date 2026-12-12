@@ -45,7 +45,7 @@ export const orrery: Planet = {
       const mesh = ball(b.kit, new Vector3(), o.size, o.tint, o.floor, 20 + i, 1);
       b.add(mesh);
       b.world.bind(body, mesh);
-      const field = b.field(planet(center.clone(), o.size + 1.2, 13, o.size + 9, "orrery")) as Extract<GravityField, { kind: "point" }>;
+      const field = b.field(planet(center.clone(), o.size + 0.8, 14, o.size + 3.6, "orrery")) as Extract<GravityField, { kind: "point" }>;
       const spots: { spot: Spot; d: Vector3; aim?: Vector3 }[] = [];
       const pin = (d: Vector3, h = 0, aim?: Vector3) => {
         const up = d.clone().normalize();

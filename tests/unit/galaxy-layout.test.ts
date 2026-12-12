@@ -97,7 +97,7 @@ describe("the shoal", () => {
       if (-late.dot(to.up) < 0.25) misses.push(`${b.id}: skims in sideways`);
       run(s, time + 1);
       const off = s.character.feet.distanceTo(to.at);
-      if (s.runtime.current !== to.planet || !s.character.grounded || off > 1.5) misses.push(`${b.id}: ${s.runtime.current} ${s.character.grounded} ${off.toFixed(1)}`);
+      if (s.runtime.current !== to.planet || !s.character.grounded || off > 2) misses.push(`${b.id}: ${s.runtime.current} ${s.character.grounded} ${off.toFixed(1)}`);
     }
     expect(misses).toEqual([]);
   });

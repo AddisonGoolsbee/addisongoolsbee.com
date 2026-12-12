@@ -36,7 +36,7 @@ export const pebbles: Planet = {
   size: 14,
   build(b) {
     const centers = pebbleCenters();
-    centers.forEach((c, i) => globe(b, { center: c, radius: RADII[i], tint: TINTS[i][0], floor: TINTS[i][1], seed: 11 + i * 1.7, hold: 1.2, range: 11, detail: 1 }));
+    centers.forEach((c, i) => globe(b, { center: c, radius: RADII[i], tint: TINTS[i][0], floor: TINTS[i][1], seed: 11 + i * 1.7, pull: 26, hold: 1, range: 3.5, detail: 1 }));
     const up = new Vector3(0, 1, 0);
     const back = facing(centers[0], SPRIG.center, 0.5);
     b.bloom({ id: "pebbles-home", pad: on(centers[0], RADII[0], back), to: "sprig:pebbles", tint: "seafoam" });
