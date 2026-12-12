@@ -6,3 +6,4 @@ export { dominantField, fieldAt, flight, gravityAt, planet, solveLaunch, spin, u
 export { CHARACTER, CharacterController, frameQuaternion, type CameraOptions, type ControllerOptions, type MoveInput } from "./controller";
 export { GRAB, Grabber } from "./grab";
 export { SOLVER } from "./solver";
+export { MOVES, Moves, type MoveEvent, type MoveKind, type MoveState } from "./moves";

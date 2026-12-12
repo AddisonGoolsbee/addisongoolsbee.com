@@ -1,0 +1,474 @@
+import { Group, Quaternion, Vector3, type Mesh, type Object3D } from "three";
+import { convexObject, dominantField, type Body, type BodyOptions, type CharacterController, type GravityField, type Moves, type TriMesh, type World } from "../../../engine/physics3d";
+import type { Interact, Target } from "../../../engine/interact";
+import type { Look } from "../../../engine/look";
+import { createJug, type Jug } from "../../../engine/props/jug";
+import { disposeTree } from "../../../engine/style";
+import { pocket } from "../../../pocket";
+import { aim } from "./aim";
+import { beaconMesh, bloomMesh, glintMesh, orient, type Kit } from "./art";
+import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Planet, Spot } from "./types";
+
+export const LOST = 1.4;
+export const FAR = 420;
+const ON_BLOOM = 0.95;
+const SETTLE = 2.5;
+const TOUCH = 1.05;
+
+export interface RuntimeOptions {
+  world: World;
+  scene: Group;
+  kit: Kit;
+  reduced: boolean;
+  character: CharacterController;
+  moves: Moves;
+  interact: Interact;
+  look: Look;
+  planets: Planet[];
+  lit: Set<string>;
+  glints: Set<string>;
+  grab(body: Body): void;
+  onLit(b: Beacon): void;
+  onGlint(g: Glint): void;
+  onFly(b: Bloom): void;
+  onPetal(b: Bloom, open: boolean): void;
+  onDie(reason: string): void;
+}
+
+export type Runtime = ReturnType<typeof createRuntime>;
+
+const flightTime = (a: Vector3, b: Vector3) => Math.min(3.4, Math.max(1.6, a.distanceTo(b) / 12));
+
+export function createRuntime(o: RuntimeOptions) {
+  const { world, character, moves, kit } = o;
+  const owner: string[] = [];
+  const spots = new Map<string, Spot & { planet: string }>();
+  const blooms: (Bloom & { view: ReturnType<typeof bloomMesh>; press: number; under: boolean })[] = [];
+  const beacons: (Beacon & { view: ReturnType<typeof beaconMesh>; glow: number })[] = [];
+  const glints: (Glint & { mesh: Mesh; taken: boolean })[] = [];
+  const checkpoints: (Checkpoint & { view: ReturnType<typeof beaconMesh> })[] = [];
+  const hazards: Hazard[] = [];
+  const steps: { planet: string; fn: (f: Frame) => void }[] = [];
+  const frames: ((dt: number, t: number) => void)[] = [];
+  const resets = new Map<string, (() => void)[]>();
+  const statuses: (() => Record<string, string | number | boolean>)[] = [];
+  const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
+  const litListeners: ((id: string) => void)[] = [];
+  const bouncy = new Map<Body, number>();
+  const places = new Set<string>();
+  const jugs: { jug: Jug; home: Vector3; turn: Quaternion; fill: number; lost: number }[] = [];
+  const offs: (() => void)[] = [];
+  const finds = new Map<string, { body: Body; object: Object3D; off: () => void }>();
+  const byId = new Map(o.planets.map((p) => [p.id, p]));
+
+  let t = 0;
+  let current = "space";
+  let last = o.planets[0].id;
+  let checkpoint: Record<string, string> = {};
+  let lostT = 0;
+  let flight: (Bloom & { left: number }) | null = null;
+  let dying = -1;
+  let deathReason = "";
+
+  for (const planet of o.planets) {
+    const group = new Group();
+    group.name = planet.id;
+    o.scene.add(group);
+    const b: Builder = {
+      world,
+      scene: group,
+      kit,
+      reduced: o.reduced,
+      planet,
+      character,
+      moves,
+      interact: o.interact,
+      look: o.look,
+      field(f: GravityField) {
+        world.fields.push(f);
+        owner.push(planet.id);
+        return f;
+      },
+      body(opts: BodyOptions) {
+        return world.add(opts);
+      },
+      still(shape, position, quaternion, extra) {
+        return world.add({ shape, kind: "static", position: position.clone(), quaternion, friction: 0.9, restitution: 0.05, grabbable: false, ...extra });
+      },
+      mesh(m: TriMesh) {
+        return world.addMesh(m);
+      },
+      add(...objs: Object3D[]) {
+        group.add(...objs);
+      },
+      spot(id, spot) {
+        const s = Object.assign(spot, { planet: planet.id });
+        spots.set(`${planet.id}:${id}`, s);
+        return s;
+      },
+      arrival(spot) {
+        spots.set(planet.id, Object.assign(spot, { planet: planet.id }));
+      },
+      bloom(def) {
+        const tint = def.tint ?? "seafoam";
+        const view = bloomMesh(kit, tint, def.leave ? 1.5 : 1);
+        orient(view.group, def.pad, -0.04);
+        group.add(view.group);
+        blooms.push({ ...def, planet: planet.id, time: def.time ?? 0, need: def.need ?? 0, tint, view, press: 0, under: false });
+      },
+      beacon(id, name, spot, opts = {}) {
+        const mastery = opts.mastery;
+        const view = beaconMesh(kit);
+        orient(view.group, spot);
+        if (mastery) view.group.scale.setScalar(1.3);
+        group.add(view.group);
+        beacons.push({ id, planet: planet.id, name, spot, mastery, locked: opts.locked, view, glow: o.lit.has(id) ? 1 : 0 });
+      },
+      glint(spot) {
+        const id = `${planet.id}:g${glints.filter((g) => g.planet === planet.id).length}`;
+        const mesh = glintMesh(kit);
+        orient(mesh, spot, 0.55);
+        const taken = o.glints.has(id);
+        mesh.visible = !taken;
+        group.add(mesh);
+        glints.push({ id, planet: planet.id, spot, mesh, taken });
+      },
+      checkpoint(spot) {
+        const view = beaconMesh(kit);
+        view.group.scale.setScalar(0.55);
+        orient(view.group, spot);
+        group.add(view.group);
+        checkpoints.push({ id: `${planet.id}:c${checkpoints.filter((c) => c.planet === planet.id).length}`, planet: planet.id, spot, view });
+      },
+      hazard(h) {
+        hazards.push({ ...h, planet: planet.id, id: h.id ?? `${planet.id}:${h.kind}${hazards.length}` });
+      },
+      jug(spot, fill, capped = true) {
+        const quaternion = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), spot.up);
+        const jug = createJug(world, o.scene, { position: spot.at.clone().addScaledVector(spot.up, 0.002), quaternion, fill, capped, name: "jug" });
+        jugs.push({ jug, home: jug.body.position.clone(), turn: jug.body.quaternion.clone(), fill, lost: 0 });
+        offs.push(o.interact.register({ id: `jug-${jugs.length}`, label: "Water jug", object: jug.object, enabled: () => !jug.body.held, act: () => o.grab(jug.body) }));
+        return jug;
+      },
+      loose(body, object, label) {
+        offs.push(o.interact.register({ id: `${planet.id}:${label}-${body.id}`, label, object, enabled: () => !body.held, act: () => o.grab(body) }));
+      },
+      target(tg: Target) {
+        offs.push(o.interact.register(tg));
+      },
+      find(item, label, object, spot) {
+        orient(object, spot, 0.03, 0.8);
+        if (pocket.has(item)) {
+          disposeTree(object);
+          return;
+        }
+        group.add(object);
+        object.updateMatrixWorld(true);
+        const hull = convexObject(object, 32);
+        const position = hull.center.clone().applyQuaternion(object.quaternion).add(object.position);
+        const body = world.add({ shape: hull.shape, position, quaternion: object.quaternion, mass: 0.4, friction: 0.8, restitution: 0.2, angularDamping: 0.4, item, name: item });
+        world.bind(body, object);
+        const off = o.interact.register({ id: item, label, object, act: () => take(item) });
+        finds.set(item, { body, object, off });
+      },
+      bouncy(body, speed) {
+        bouncy.set(body, speed);
+      },
+      place(id) {
+        places.add(id);
+      },
+      step(fn) {
+        steps.push({ planet: planet.id, fn });
+      },
+      frame(fn) {
+        frames.push(fn);
+      },
+      reset(fn) {
+        const list = resets.get(planet.id) ?? [];
+        list.push(fn);
+        resets.set(planet.id, list);
+      },
+      status(fn) {
+        statuses.push(fn);
+      },
+      pound(fn) {
+        pounds.push(fn);
+      },
+      lit: (id) => o.lit.has(id),
+      taken: () => glints.filter((g) => g.planet === planet.id && g.taken).length,
+      count: () => o.lit.size,
+      dispose(fn) {
+        offs.push(fn);
+      },
+      on(_event, fn) {
+        litListeners.push(fn);
+      },
+    };
+    planet.build(b);
+  }
+
+  const take = (item: string) => {
+    const f = finds.get(item);
+    if (!f) return;
+    if (!pocket.give(item)) return o.grab(f.body);
+    world.unbind(f.object);
+    world.remove(f.body);
+    f.object.removeFromParent();
+    disposeTree(f.object);
+    f.off();
+    finds.delete(item);
+  };
+
+  const ownerAt = (p: Vector3) => {
+    const i = dominantField(world.fields, p);
+    return i < 0 ? "space" : owner[i];
+  };
+
+  const spotOf = (id: string) => {
+    const s = spots.get(id);
+    if (!s) throw new Error(`no spot ${id}`);
+    return s;
+  };
+
+  const openBloom = (b: Bloom) => o.lit.size >= b.need;
+
+  const land = (spot: Spot) => {
+    character.teleport(spot.at.clone().addScaledVector(spot.up, 0.05), spot.up);
+    moves.reset();
+    current = ownerAt(character.body.position);
+    lostT = 0;
+    flight = null;
+  };
+
+  const fly = (b: Bloom, from: Vector3) => {
+    const to = spotOf(b.to);
+    const time = b.time || flightTime(from, to.at);
+    if (o.reduced && !b.leave) {
+      land(to);
+      o.onFly({ ...b, time: 0 });
+      return;
+    }
+    const v = aim(world.fields, from, to.at.clone().addScaledVector(to.up, character.ride - 0.25), time, world.fixed / world.substeps);
+    character.launch(v, (time - 2 / 60) / 0.85);
+    moves.launched();
+    flight = { ...b, time, left: time };
+    o.onFly(flight);
+  };
+
+  const respawnSpot = () => {
+    const id = checkpoint[last];
+    if (id) return checkpoints.find((c) => c.id === id)!.spot;
+    return spotOf(last);
+  };
+
+  const die = (reason: string) => {
+    if (dying >= 0) return;
+    dying = 0;
+    deathReason = reason;
+    o.onDie(reason);
+  };
+
+  const respawn = () => {
+    dying = -1;
+    for (const fn of resets.get(last) ?? []) fn();
+    land(respawnSpot());
+  };
+
+  const offMoves = moves.on((e) => {
+    if (e.kind === "jump") {
+      const feet = character.feet;
+      const near = blooms.filter((b) => b.planet === current && (!b.hidden || !b.hidden())).find((b) => feet.distanceTo(b.pad.at) < ON_BLOOM);
+      if (near && openBloom(near)) fly(near, character.body.position.clone());
+      return;
+    }
+    if (e.kind === "land" || e.kind === "slam") {
+      const ground = character.ground?.body ?? null;
+      const speed = ground ? bouncy.get(ground) : undefined;
+      if (e.kind === "slam") for (const fn of pounds) fn(e.point, ground);
+      if (speed !== undefined) {
+        const up = character.up;
+        const flat = character.body.velocity.clone().projectOnPlane(up);
+        moves.boost(flat.addScaledVector(up, speed * (e.kind === "slam" ? 1.3 : 1)), 0.2);
+      }
+    }
+  });
+
+  const step = (h: number) => {
+    t += h;
+    const p = character.body.position;
+    current = ownerAt(p);
+    if (current !== "space" && character.grounded) last = current;
+    for (const s of steps) s.fn({ h, t });
+    if (flight) {
+      flight.left -= h;
+      if (flight.left <= 0 || (character.grounded && flight.left < flight.time * 0.5)) {
+        const to = spotOf(flight.to);
+        if (character.feet.distanceTo(to.at) < SETTLE) {
+          const v = character.body.velocity;
+          const down = Math.min(0, v.dot(to.up));
+          v.copy(to.up).multiplyScalar(down);
+        }
+        flight = null;
+      }
+    }
+    if (dying >= 0) {
+      dying += h;
+      if (dying > 0.32) respawn();
+      return;
+    }
+    lostT = !flight && !character.launched && current === "space" ? lostT + h : 0;
+    if (lostT > LOST || p.length() > FAR) die("space");
+    const feet = character.feet;
+    for (const hz of hazards) {
+      if (hz.active && !hz.active()) continue;
+      if (feet.distanceToSquared(hz.at) > (hz.radius + 2.5) ** 2) continue;
+      if (hz.hit(feet)) {
+        die(hz.id);
+        break;
+      }
+    }
+    const touchAt = p.clone().addScaledVector(character.up, -character.ride * 0.4);
+    for (const b of beacons) {
+      if (o.lit.has(b.id) || b.locked?.()) continue;
+      const top = b.spot.at.clone().addScaledVector(b.spot.up, 0.9 * (b.mastery ? 1.3 : 1));
+      if (touchAt.distanceTo(top) < TOUCH + 0.4) {
+        o.lit.add(b.id);
+        o.onLit(b);
+        for (const fn of litListeners) fn(b.id);
+      }
+    }
+    for (const g of glints) {
+      if (g.taken) continue;
+      if (touchAt.distanceTo(g.spot.at.clone().addScaledVector(g.spot.up, 0.55)) < TOUCH) {
+        g.taken = true;
+        g.mesh.visible = false;
+        o.glints.add(g.id);
+        o.onGlint(g);
+      }
+    }
+    for (const c of checkpoints) {
+      if (checkpoint[c.planet] === c.id) continue;
+      if (touchAt.distanceTo(c.spot.at.clone().addScaledVector(c.spot.up, 0.5)) < TOUCH) checkpoint = { ...checkpoint, [c.planet]: c.id };
+    }
+    for (const j of jugs) {
+      const b = j.jug.body;
+      const far = !b.held && (b.position.length() > FAR || dominantField(world.fields, b.position) < 0);
+      j.lost = far ? j.lost + h : 0;
+      if (j.lost < 5) continue;
+      b.teleport(j.home, j.turn);
+      j.jug.fill = j.fill;
+      j.lost = 0;
+    }
+  };
+  offs.push(world.onStep(step));
+
+  const frame = (dt: number, eye: Vector3) => {
+    for (const fn of frames) fn(dt, t);
+    const spin = o.reduced ? 0 : 1;
+    const feet = character.feet;
+    for (const b of blooms) {
+      const open = openBloom(b);
+      const hidden = b.hidden?.() ?? false;
+      b.view.group.visible = !hidden;
+      const under = current === b.planet && feet.distanceTo(b.pad.at) < ON_BLOOM && character.grounded;
+      if (under && !b.under) {
+        b.press = 1;
+        o.onPetal(b, open);
+      }
+      b.under = under;
+      b.press += ((under ? 0.45 : 0) - b.press) * Math.min(1, dt * 9);
+      orient(b.view.group, b.pad, -0.04 - 0.09 * b.press);
+      b.view.heart.scale.setScalar(1 + 0.35 * b.press);
+      const on = open && under;
+      b.view.ring.rotation.z += dt * (on ? 8 : open ? 0.8 : 0) * spin;
+      b.view.petals.children.forEach((pivot, i) => {
+        const petal = pivot.children[0];
+        const target = !open ? 1.25 : on ? 0.15 + 0.08 * Math.sin(t * 14 + i) * spin : 0.5;
+        petal.rotation.x += (target - petal.rotation.x) * Math.min(1, dt * 8);
+      });
+      (b.view.heart.material as { opacity: number }).opacity = open ? (on ? 0.8 : 0.35) : 0.04;
+      (b.view.ring.material as { opacity: number }).opacity = open ? 0.9 : 0.15;
+    }
+    for (const b of beacons) {
+      orient(b.view.group, b.spot);
+      if (b.mastery) b.view.group.scale.setScalar(1.3);
+      const target = o.lit.has(b.id) ? 1 : 0;
+      b.glow += (target - b.glow) * Math.min(1, dt * 3);
+      const k = b.glow;
+      (b.view.flame.material as { color: { setRGB(r: number, g: number, b: number): void } }).color.setRGB(0.31 + 0.69 * k, 0.33 + 0.48 * k, 0.43 - 0.18 * k);
+      b.view.flame.rotation.y += dt * (0.5 + 2 * k) * spin;
+      b.view.flame.scale.setScalar(1 + k * 0.25 * (1 + 0.15 * Math.sin(t * 9) * spin));
+      (b.view.halo.material as { opacity: number }).opacity = 0.35 * k;
+      b.view.halo.lookAt(eye);
+    }
+    for (const c of checkpoints) {
+      const on = checkpoint[c.planet] === c.id ? 1 : 0;
+      (c.view.flame.material as { color: { setRGB(r: number, g: number, b: number): void } }).color.setRGB(0.31 + 0.6 * on, 0.33 + 0.6 * on, 0.43 + 0.5 * on);
+      (c.view.halo.material as { opacity: number }).opacity = 0.25 * on;
+    }
+    for (const g of glints) if (!g.taken) orient(g.mesh, g.spot, 0.55, t * 2.4 * spin);
+    for (const id of places) pocket.at(id, current === id.split(":")[1]);
+  };
+
+  return {
+    step,
+    frame,
+    spots,
+    blooms,
+    beacons,
+    glints,
+    checkpoints,
+    hazards,
+    owner,
+    planets: byId,
+    get t() {
+      return t;
+    },
+    get current() {
+      return current;
+    },
+    get last() {
+      return last;
+    },
+    set last(id: string) {
+      last = id;
+    },
+    get flying() {
+      return flight;
+    },
+    get dying() {
+      return dying >= 0;
+    },
+    get deathReason() {
+      return deathReason;
+    },
+    get checkpoint() {
+      return checkpoint[last] ?? "";
+    },
+    clearCheckpoints() {
+      checkpoint = {};
+    },
+    ownerAt,
+    spotOf,
+    openBloom,
+    land,
+    fly,
+    die,
+    respawn,
+    resetPlanet(id: string) {
+      for (const fn of resets.get(id) ?? []) fn();
+    },
+    status() {
+      return Object.assign({}, ...statuses.map((fn) => fn())) as Record<string, string | number | boolean>;
+    },
+    finds,
+    jugs,
+    dispose() {
+      offMoves();
+      offs.forEach((off) => off());
+      for (const f of finds.values()) f.off();
+      for (const j of jugs) j.jug.dispose();
+      for (const id of places) pocket.at(id, false);
+    },
+  };
+}
