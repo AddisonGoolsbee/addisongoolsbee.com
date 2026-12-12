@@ -200,7 +200,7 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
   });
 
-  test("look turns through the crosshair, and clicking empty sky does nothing", async ({ page }) => {
+  test("look turns through the crosshair, and clicking at the sky plants the flag in front of you", async ({ page }) => {
     await play(page);
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "1");
     await turnView(page, 0, -300);
@@ -219,7 +219,7 @@ test.describe("the moon", () => {
     await page.mouse.up();
     await page.waitForTimeout(400);
     expect(await stat(page, "look")).toBe(settled);
-    await expect(world(page)).toHaveAttribute("data-flag", "held");
+    await expect(world(page)).toHaveAttribute("data-flag", "planted");
     await expect(world(page)).toHaveAttribute("data-held", "");
   });
 
@@ -271,7 +271,7 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-flag", "held");
   });
 
-  test("a rock under the crosshair has no label, picks up on a click and flies on the next", async ({ page }) => {
+  test("a rock under the crosshair shows its name, picks up on a click and flies on the next", async ({ page }) => {
     await play(page);
     const rock = (await probe(page, (m) => m.loose("rock", 0))) as Point;
     await probe(page, (m, r: Point) => m.stand([r[0] + 2.2, r[1], r[2]], r), rock);
@@ -279,7 +279,7 @@ test.describe("the moon", () => {
     await probe(page, (m, r: Point) => m.face(r), rock);
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "rock-0");
-    await expect(page.getByTestId("interact-label")).toHaveCSS("opacity", "0");
+    await expect(page.getByTestId("interact-label")).toHaveText("Rock");
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-held", "rock");
     await turnView(page, 0, -150);
