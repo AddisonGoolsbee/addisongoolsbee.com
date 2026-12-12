@@ -14,6 +14,7 @@ import { berryPlanet, crate, feather, flag, juggleBall, moonRock, mushroom, page
 import { buildMoonBelow, moonMatrix } from "../station/moonBelow";
 import { DOOR, DROP, PASSAGE, RAMP, buildRoom, rampAt } from "./room";
 import { createSound } from "./sound";
+import { mountHidden } from "./hidden";
 
 export interface LabStatus {
   held: string;
@@ -213,6 +214,7 @@ export function createLab(o: LabOptions) {
       }),
     );
   }
+  mountHidden({ scene, world, character, interact, grabber });
   const hinge = new Group();
   hinge.position.set(room.door.position.x - DOOR.half, 0, room.door.position.z);
   hinge.rotation.y = status.door;
