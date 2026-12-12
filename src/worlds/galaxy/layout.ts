@@ -1,3 +1,4 @@
+import type { Vector3 } from "three";
 import { vec } from "./kit/place";
 
 export const MOON = { center: vec(0, -150, 130), radius: 36 };
@@ -32,3 +33,30 @@ export const RING = { center: vec(150, 40, -150), radius: 16 };
 export const GATES = { sprig: 0, hoop: 2, inkwell: 5, locket: 8 };
 
 export const TITLE = "the shoal";
+
+export interface Backdrop {
+  id: string;
+  center: Vector3;
+  radius: number;
+  tint: string;
+  shape: "ball" | "cube" | "ring";
+}
+
+export const SHOAL: Backdrop[] = [
+  { id: "wick", ...WICK, tint: "lagoon", shape: "ball" },
+  { id: "sprig", ...SPRIG, tint: "seafoam", shape: "ball" },
+  { id: "pebbles", center: PEBBLES.center, radius: 1.7, tint: "paper-dim", shape: "ball" },
+  { id: "puffball", ...PUFFBALL, tint: "plum", shape: "ball" },
+  { id: "orrery", center: ORRERY.center, radius: 2, tint: "berry", shape: "ball" },
+  { id: "cube", center: CUBE.center, radius: CUBE.half, tint: "paper", shape: "cube" },
+  { id: "hoop", center: HOOP.center, radius: 9, tint: "paper-dim", shape: "ring" },
+  { id: "rusk", ...RUSK, tint: "#f6a91c", shape: "ball" },
+  { id: "gust", ...GUST, tint: "seafoam", shape: "ball" },
+  { id: "inkwell", ...INKWELL, tint: "dusk", shape: "ball" },
+  { id: "lodestone", ...LODESTONE, tint: "dusk", shape: "ball" },
+  { id: "tick", ...TICK, tint: "night", shape: "ball" },
+  { id: "locket", ...LOCKET, tint: "portal", shape: "ball" },
+  { id: "ewer", ...EWER, tint: "moon", shape: "ball" },
+  { id: "tide", ...TIDE, tint: "plum", shape: "ball" },
+  { id: "hush", ...HUSH, tint: "night", shape: "ball" },
+];
