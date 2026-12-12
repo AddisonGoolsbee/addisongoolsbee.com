@@ -1,6 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { onCleanup, onMount, type Component } from "solid-js";
 import { dissolve, still } from "../../engine/handoff";
+import { edgeOpen } from "../../secrets/keys";
 
 export const SENDER = "lost:sender";
 export const UNCLAIMED = "/unclaimed";
@@ -33,6 +34,10 @@ const ClaimTag: Component<{ returned: boolean }> = (props) => {
 
   const claim = async () => {
     if (gone) return;
+    if (!edgeOpen("claim-tag", "notFound")) {
+      if (!calm) tag.animate([{ transform: "translateY(0)" }, { transform: "translateY(-6px)", offset: 0.3 }, { transform: "translateY(0)" }], { duration: 380, easing: "ease-out" });
+      return;
+    }
     gone = true;
     sessionStorage.setItem(SENDER, location.pathname + location.search);
     const go = () => navigate("/lost", { state: { handoff: still("claim-tag") } });

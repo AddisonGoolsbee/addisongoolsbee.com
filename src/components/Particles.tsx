@@ -2,6 +2,26 @@ import { onCleanup, onMount, createSignal, createEffect } from "solid-js";
 import type { Component } from "solid-js";
 import { particleMode } from "../utils/state";
 import { palette } from "../palette";
+import { look } from "../secrets/look";
+
+const COMMIT_GREENS = ["#0e4429", "#006d32", "#26a641", "#39d353"];
+const CHOIR = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+let choir: AudioContext | undefined;
+
+function chime(at: number) {
+  choir ??= new AudioContext();
+  const ctx = choir;
+  if (ctx.state !== "running") return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = CHOIR[Math.floor(at * CHOIR.length) % CHOIR.length];
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.025, ctx.currentTime + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.4);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 1.5);
+}
 
 interface Particle {
   x: number;
@@ -13,6 +33,7 @@ interface Particle {
   speedY: number;
   emoji?: string;
   isImage?: boolean;
+  tint?: string;
 }
 
 const Particles: Component = () => {
@@ -22,6 +43,7 @@ const Particles: Component = () => {
   const MAX_AMOUNT = 120;
   const COLOR = palette.starlight;
   const ALPHA = 0.5;
+  const LINK = 110;
 
   const EMOJI_SIZE = 50;
   const EMOJI_GROWTH = 0.1;
@@ -73,7 +95,7 @@ const Particles: Component = () => {
       const mode = particleMode();
       const isEmojiMode = mode.kind === "emoji";
       const isImageMode = mode.kind === "image";
-      const particleSize = isEmojiMode ? EMOJI_SIZE : isImageMode ? IMAGE_SIZE : SIZE;
+      const particleSize = isEmojiMode ? EMOJI_SIZE : isImageMode ? IMAGE_SIZE : mode.kind === "moons" ? SIZE * 4 : mode.kind === "commits" ? SIZE * 2.5 : SIZE;
 
       const particle: Particle = {
         x: Math.random() * canvas.width,
@@ -93,6 +115,8 @@ const Particles: Component = () => {
         particle.isImage = true;
       }
 
+      if (mode.kind === "commits") particle.tint = COMMIT_GREENS[Math.floor(Math.random() * COMMIT_GREENS.length)];
+
       particles.push(particle);
     };
 
@@ -101,7 +125,25 @@ const Particles: Component = () => {
       const mode = particleMode();
       const isEmojiMode = mode.kind === "emoji";
       const isImageMode = mode.kind === "image";
-      const currentGrowth = isEmojiMode ? EMOJI_GROWTH : isImageMode ? IMAGE_GROWTH : GROWTH;
+      const { scene, marks } = look();
+      const pace = scene.slow ? 0.25 : 1;
+      const currentGrowth = (isEmojiMode ? EMOJI_GROWTH : isImageMode ? IMAGE_GROWTH : GROWTH) * pace;
+
+      if (marks.includes("lines")) {
+        ctx.strokeStyle = COLOR;
+        ctx.lineWidth = 0.6;
+        for (let i = 0; i < particles.length; i++)
+          for (let j = i + 1; j < particles.length; j++) {
+            const d = Math.hypot(particles[i].x - particles[j].x, particles[i].y - particles[j].y);
+            if (d > LINK) continue;
+            ctx.globalAlpha = 0.18 * (1 - d / LINK);
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+          }
+        ctx.globalAlpha = 1;
+      }
 
       const img = spriteImage();
       const canDrawImage = isImageMode && spriteReady() && img;
@@ -132,6 +174,31 @@ const Particles: Component = () => {
           ctx.drawImage(img, p.x - size / 2, p.y - size / 2, size, size);
 
           ctx.globalAlpha = 1;
+        } else if (mode.kind === "moons") {
+          const r = Math.max(0.5, p.currentSize);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, -Math.PI / 2, Math.PI / 2);
+          ctx.ellipse(p.x, p.y, r * 0.45, r, 0, Math.PI / 2, -Math.PI / 2, true);
+          ctx.globalAlpha = 0.8;
+          ctx.fillStyle = palette.moon;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        } else if (mode.kind === "commits") {
+          const r = Math.max(0.5, p.currentSize);
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = p.tint ?? COMMIT_GREENS[2];
+          ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+          ctx.globalAlpha = 1;
+        } else if (mode.kind === "highlight") {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.currentSize, 0, Math.PI * 2);
+          ctx.shadowColor = palette.gold;
+          ctx.shadowBlur = 8;
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = palette.gold;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
         } else {
           // Render circle
           ctx.beginPath();
@@ -142,15 +209,19 @@ const Particles: Component = () => {
           ctx.globalAlpha = 1;
         }
 
-        p.x += p.speedX;
-        p.y += p.speedY;
+        if (scene.gravity) p.speedY = Math.min(4, p.speedY + 0.015);
+        p.x += p.speedX * pace;
+        p.y += p.speedY * pace;
         if (p.increasing) {
           p.currentSize += currentGrowth;
-          if (p.currentSize >= p.maxSize) p.increasing = false;
+          if (p.currentSize >= p.maxSize) {
+            p.increasing = false;
+            if (marks.includes("choir") && Math.random() < 0.04) chime(p.x / canvas.width);
+          }
         } else {
           p.currentSize -= currentGrowth;
           const minSize = p.emoji || p.isImage ? 2 : 0.2;
-          if (p.currentSize <= minSize) {
+          if (p.currentSize <= minSize || p.y > canvas.height + p.maxSize) {
             particles.splice(i, 1);
             i--;
             currentAmount--;

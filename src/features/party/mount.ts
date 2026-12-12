@@ -1,7 +1,7 @@
 import { createEffect, createRoot, createSignal } from "solid-js";
 import { startConfetti } from "./confetti";
 import { readLook } from "./fromLook";
-import type { Look, PartyInput } from "./look";
+import type { Look, PartyInput } from "../../secrets/look";
 import type { PartyHandle, PartyProbe } from "./scene";
 
 type DevProbe = PartyProbe & {

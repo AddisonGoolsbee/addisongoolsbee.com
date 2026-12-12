@@ -18,6 +18,7 @@ import { buildWorld, disposeScene } from "./world";
 import { dissolve, still, type Handoff } from "../../engine/handoff";
 import { absolute, basis, frameOf, relative } from "../../engine/portals";
 import { createBeaconRide } from "../lighthouse/beacon";
+import { edgeOpen } from "../../secrets/keys";
 
 export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff };
@@ -207,6 +208,7 @@ export function startMoon(o: MoonOptions) {
     playing: () => mode === "play",
     arrival: arrival.kind === "handoff" && arrival.h.edge === "beacon" ? arrival.h : null,
     fade: hud.fade,
+    open: () => edgeOpen("beacon", "moon"),
     leave: (h) => o.handoff("/lighthouse", h),
   });
 
@@ -309,7 +311,7 @@ export function startMoon(o: MoonOptions) {
 
   const spinWheel = (angle: number) => {
     const before = Math.floor(Math.abs(hatch.wheel) / (Math.PI / 2));
-    const applied = turnWheel(hatch, angle);
+    const applied = edgeOpen("shaft", "moon") || hatch.phase !== "closed" ? turnWheel(hatch, angle) : ((hatch.wheel = (hatch.wheel + angle) % (Math.PI * 2)), angle);
     if (Math.floor(Math.abs(hatch.wheel) / (Math.PI / 2)) !== before) sound.wheel();
     return applied;
   };
@@ -511,7 +513,7 @@ export function startMoon(o: MoonOptions) {
     const up = a(character.up);
     if (character.jumps !== jumped) {
       jumped = character.jumps;
-      if (mode === "play" && onPad()) {
+      if (mode === "play" && onPad() && edgeOpen("moon-pad", "moon")) {
         complete("pad");
         startLaunch();
       }
@@ -621,7 +623,7 @@ export function startMoon(o: MoonOptions) {
     if (riding) complete("ride");
 
     const tube = inTube();
-    if (mode === "play" && !pendingLeave && isPassable(hatch) && tube.depth > SHAFT_HANDOFF && tube.radial < 1 && character.body.velocity.dot(character.up) < 0) {
+    if (mode === "play" && !pendingLeave && isPassable(hatch) && edgeOpen("shaft", "moon") && tube.depth > SHAFT_HANDOFF && tube.radial < 1 && character.body.velocity.dot(character.up) < 0) {
       safe = rimHere();
       pendingLeave = {
         route: "/vault",
@@ -632,7 +634,7 @@ export function startMoon(o: MoonOptions) {
         },
       };
     }
-    if (mode === "play" && !pendingLeave && aloft() && loft.door(character.feet.applyMatrix4(loftInverse))) {
+    if (mode === "play" && !pendingLeave && aloft() && edgeOpen("stage-door", "moon") && loft.door(character.feet.applyMatrix4(loftInverse))) {
       safe = loftHere();
       pendingLeave = { route: "/", h: still("stage-door") };
     }

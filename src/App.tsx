@@ -4,6 +4,7 @@ import Stylesheet from "./components/Stylesheet";
 import liveCss from "./index.css?inline";
 
 const Home = lazy(() => import("./pages/Home"));
+const VersionZero = lazy(() => import("./pages/VersionZero"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const versionApps = import.meta.glob<{ default: Component }>("./previousVersions/*/App.tsx");
@@ -42,6 +43,8 @@ const worlds = Object.entries(worldModules).map(([path, load]) => {
   };
 });
 
+export const WORLD_PATHS: ReadonlySet<string> = new Set(worlds.map((w) => w.path));
+
 const devRoutes = import.meta.env.DEV ? [{ path: "pocket-test", component: lazy(() => import("./pocket/test/PocketTest")) }] : [];
 
 const Live = () => (
@@ -71,6 +74,7 @@ export default function App() {
       {devRoutes.map(({ path, component }) => (
         <Route path={path} component={component} />
       ))}
+      <Route path="v0_0" component={VersionZero} />
       <Route path="*" component={Lost} />
     </>
   );

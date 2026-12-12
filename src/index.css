@@ -47,6 +47,10 @@ body {
       theme(colors.space);
   }
 
+  html[data-backdrop="eclipse"] .sky {
+    background: radial-gradient(circle at 78% 18%, #000 0 7vmin, rgba(255, 241, 201, 0.75) 7.4vmin, rgba(255, 207, 63, 0.16) 10vmin, transparent 21vmin), #020309;
+  }
+
   .star {
     position: absolute;
     border-radius: 999px;

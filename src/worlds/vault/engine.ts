@@ -44,6 +44,7 @@ import { createStone } from "./stone";
 import { capsule, createTube } from "./tube";
 import { createVersionDoor, OPENING } from "./versionDoors";
 import { archiveVersions } from "./versions";
+import { edgeOpen } from "../../secrets/keys";
 
 export type Phase = "fall" | "walk" | "ride" | "leaving";
 
@@ -699,7 +700,7 @@ export function createVault(opts: VaultOptions) {
       grip: {
         motion: { kind: "slide", axis: new THREE.Vector3(0, 0, -1).applyAxisAngle(Y, cab.facing) },
         move(m) {
-          if (broken) return 0;
+          if (broken || !edgeOpen("freight", "vault")) return 0;
           pushed = Math.max(0, pushed + m);
           if (pushed > 0.12) {
             broken = true;
@@ -822,7 +823,7 @@ export function createVault(opts: VaultOptions) {
       climbed = feet.y;
       audio.play("rung", 0.9 + hash(Math.round(feet.y * 3)) * 0.15);
     }
-    if (feet.y > SHAFT.hatch - 3) leaveBy("/moon", { edge: "shaft", ...relative(shaftFrame, footPose()), phase: "climb" }, FOOT);
+    if (feet.y > SHAFT.hatch - 3 && edgeOpen("shaft", "vault")) leaveBy("/moon", { edge: "shaft", ...relative(shaftFrame, footPose()), phase: "climb" }, FOOT);
   };
   const podEye = (out: THREE.Vector3) => pod.localToWorld(out.set(0, FREIGHT.eye, 0));
   const boardPod = () => {

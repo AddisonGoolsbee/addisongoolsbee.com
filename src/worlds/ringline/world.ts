@@ -2,6 +2,7 @@ import { AdditiveBlending, AmbientLight, BoxGeometry, ConeGeometry, DirectionalL
 import type { Handoff } from "../../engine/handoff";
 import { createLightRide, poseOf, putAt, type Shaft } from "../../engine/lightRide";
 import { absolute, frameOf, relative, type Frame } from "../../engine/portals";
+import { edgeOpen } from "../../secrets/keys";
 import { box, planet, type Body } from "../../engine/physics3d";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
@@ -284,6 +285,7 @@ export function createRingline(o: RinglineOptions) {
   const locoFrame = (): Frame => ({ origin: train.loco.position.toArray(), up: spurUp.toArray(), forward: state.exitDir.toArray() });
 
   const exit = () => {
+    if (!edgeOpen("last-stop", "ringline")) return;
     state.armed = true;
     state.armedAt = t;
     layRails();
@@ -355,7 +357,7 @@ export function createRingline(o: RinglineOptions) {
     if (!lightRide.shaft) {
       if (state.speed > 0.05 || state.departing >= 0 || state.returning || state.armed) return;
       const sh = lampShaft();
-      if (lightRide.inside(sh) && lightRide.leaning(sh)) lightRide.start(sh);
+      if (lightRide.inside(sh) && lightRide.leaning(sh) && edgeOpen("headlamp", "ringline")) lightRide.start(sh);
       return;
     }
     if (state.speed > 0.05) return void lightRide.stop();

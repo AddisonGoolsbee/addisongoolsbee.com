@@ -7,15 +7,17 @@ import {
   blurbStart,
   blurbType,
   changelogVisible,
-  isRainbowName,
   myName,
   partyModeActive,
-  setBlurbStart,
   setChangelogVisible,
 } from "../utils/state";
 import HighFiveButton from "./HighFiveButton";
 import { sandwich, showSecretMessage } from "../utils/handlers";
 import { nudgePortrait } from "../features/portrait/bus";
+import { look } from "../secrets/look";
+import { nameCss } from "../secrets/render";
+
+const isRainbowName = () => look().nameStyles.includes("rainbow");
 
 type Props = {
   imgTop: number;
@@ -72,12 +74,12 @@ const Blurb: Component<Props> = (props) => {
     });
   };
 
-  const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void; testId?: string }) => (
+  const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void; testId?: string; style?: Record<string, string> }) => (
     <span
       data-testid={props.testId}
       class={`inline-block font-semibold ${props.additionalClasses || ""}`}
       onClick={props.onClick}
-      style={{ display: "inline-flex" }}
+      style={{ display: "inline-flex", ...props.style }}
     >
       {props.text.split("").map((char, i) => (
         <span
@@ -125,7 +127,6 @@ const Blurb: Component<Props> = (props) => {
   });
 
   onMount(() => {
-    setBlurbStart(defaultBlurbStart);
     nudgePortrait();
 
     const handleResize = () => setWindowWidth(window.innerWidth);
@@ -159,6 +160,7 @@ const Blurb: Component<Props> = (props) => {
             <RainbowText
               text={myName()}
               testId="name"
+              style={nameCss(look().nameStyles)}
               additionalClasses="cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105"
               onClick={sandwich}
             />
@@ -168,6 +170,7 @@ const Blurb: Component<Props> = (props) => {
               class={`text-turquoise inline-block font-semibold rounded-lg cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105 ${
                 popped() ? "animate-pop-blurb" : ""
               }`}
+              style={nameCss(look().nameStyles)}
               onClick={sandwich}
             >
               {myName()}
@@ -325,7 +328,7 @@ const Blurb: Component<Props> = (props) => {
           <BlurbButton href="https://github.com/addisongoolsbee" text="GitHub" icon={<FaBrandsGithub />} />
           <BlurbButton href="mailto:addisongoolsbee@gmail.com" text="Email" icon={<FiMail />} />
           <BlurbButton
-            href={myName() === "Printer" ? "printer.pdf" : "resume.pdf"}
+            href={look().persona.resume}
             text="Resume"
             icon={<FiFileText />}
           />

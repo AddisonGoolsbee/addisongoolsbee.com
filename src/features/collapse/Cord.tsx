@@ -24,7 +24,8 @@ const toBox = (el: Element | null): Box | null => {
 function spot() {
   const card = toBox(document.querySelector('[data-testid="blurb"]'));
   const logo = toBox(document.querySelector('img[alt="logo"]'));
-  const nav = toBox(document.querySelector(".navbarButton"));
+  const row = document.querySelector("[data-nav]")?.getBoundingClientRect();
+  const nav = row && { left: row.left, top: row.top, width: row.width, height: row.height };
   return card && logo && nav ? placeCord(logo, nav, card) : null;
 }
 
