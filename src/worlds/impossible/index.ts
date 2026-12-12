@@ -111,7 +111,8 @@ export function mountImpossible(h: ImpossibleHost) {
   portals.pair("wrap-ns", { at: torus.n, cell: "torus" }, { at: torus.s, cell: "torus" }, DOOR);
   const [east] = portals.pair("wrap-ew", { at: torus.e, cell: "torus" }, { at: torus.w, cell: "torus" }, DOOR);
   const lost = () => !facing(X) && hasKey("lost");
-  east.open = () => !lost();
+  east.open = () => facing(X);
+  portals.add({ id: "back-out", at: torus.e, to: foyer.square, size: DOOR, from: "torus", into: "foyer", open: () => !facing(X) && !hasKey("lost") });
   portals.pair("burrow", { at: hall.burrow, cell: "hall" }, { at: burrow.start, cell: "burrow" }, DOOR);
   portals.pair("mouse", { at: burrow.end, cell: "burrow" }, { at: hall.mouse, cell: "hall" }, DOOR);
 

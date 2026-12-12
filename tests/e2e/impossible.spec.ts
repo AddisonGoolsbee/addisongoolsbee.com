@@ -268,3 +268,17 @@ test("the round room wraps forwards, and backing out of it lands in lost and fou
   await page.keyboard.up("KeyS");
   await expect(page.getByTestId("lost")).toBeVisible();
 });
+
+test.describe("with only the lab key", () => {
+  test.use({ access: "none" });
+
+  test("without the lost key, backing out of the round room puts you back in the foyer", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["lab"] })));
+    await open(page);
+    await stand(page, -20.6, 0, 40, "torus");
+    await faceFold(page, -26, 1.6, 40);
+    await walk(page, (r) => r.endsWith("back-out"), 400, "KeyS");
+    await expect(lab(page)).toHaveAttribute("data-fold-cell", "foyer");
+    await expect(page).toHaveURL(/\/lab$/);
+  });
+});
