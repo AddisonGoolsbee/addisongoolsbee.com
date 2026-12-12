@@ -3,8 +3,8 @@ import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf } from "../../engine/portals";
 import { SPAWN } from "./layout";
 
-export const INTRO_TIME = 6;
-export const APPROACH = 4.2;
+const INTRO_APPROACH = 4.2;
+const SETTLE = 1.8;
 const FROM = new THREE.Vector3(36, 16, 44);
 const GATE = new THREE.Vector3(0, 1.62, 11);
 const GATE_AIM = new THREE.Vector3(0, 1.62, 0);
@@ -31,18 +31,21 @@ export function dockPath(arrival: Handoff | null, endYaw: number) {
   const from = start ? new THREE.Vector3(...start.position) : FROM.clone();
   const vel = start ? new THREE.Vector3(...start.velocity) : STILL;
   const aim = start ? from.clone().addScaledVector(new THREE.Vector3(...start.look), AHEAD) : GATE.clone();
+  const approach = start ? Math.min(INTRO_APPROACH, (2 * from.distanceTo(GATE)) / (vel.length() + GATE_VEL.length())) : INTRO_APPROACH;
+  const end = approach + SETTLE;
   const endQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, endYaw, 0, "YXZ"));
   const gateQ = new THREE.Quaternion();
   const look = new THREE.Vector3();
-  return (t: number, camera: THREE.Camera) => {
-    if (t < APPROACH) {
-      const u = t / APPROACH;
-      hermite(camera.position, from, vel, GATE, GATE_VEL, APPROACH, u);
+  const place = (t: number, camera: THREE.Camera) => {
+    if (t < approach) {
+      const u = t / approach;
+      hermite(camera.position, from, vel, GATE, GATE_VEL, approach, u);
       camera.lookAt(look.lerpVectors(aim, GATE_AIM, smooth(u)));
       return;
     }
-    const u = Math.min(1, (t - APPROACH) / (INTRO_TIME - APPROACH));
-    hermite(camera.position, GATE, GATE_VEL, END, STILL, INTRO_TIME - APPROACH, u);
+    const u = Math.min(1, (t - approach) / SETTLE);
+    hermite(camera.position, GATE, GATE_VEL, END, STILL, SETTLE, u);
     camera.quaternion.slerpQuaternions(gateQ, endQ, smooth(u));
   };
+  return { approach, end, place };
 }

@@ -9,7 +9,7 @@ import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { createAirlockView } from "./airlockView";
 import { createCollar, LEAF_SIZE, UNDOCK_AT } from "./collar";
-import { APPROACH, dockPath, INTRO_TIME } from "./dock";
+import { dockPath } from "./dock";
 import { bayDoor, CELL_CRATE } from "./bayView";
 import { createCubeView } from "./cubeView";
 import { CHAIN, createCrew, VENDING_PLACE } from "./crew";
@@ -597,7 +597,7 @@ export function createStation(o: StationOptions) {
   const setVisible = (a: Area) => {
     if (mode === "launch") return;
     const show = VISIBLE[a];
-    for (const r of rooms.meshes) r.mesh.visible = (mode !== "intro" || introT >= APPROACH) && show.includes(r.area);
+    for (const r of rooms.meshes) r.mesh.visible = (mode !== "intro" || introT >= dock.approach) && show.includes(r.area);
     exterior.visible = mode === "intro";
     collar.ship.visible = mode !== "intro" && (a === "airlock" || a === "spine");
   };
@@ -848,9 +848,9 @@ export function createStation(o: StationOptions) {
 
     if (mode === "intro") {
       introT += dt;
-      if (introT >= APPROACH && introT - dt < APPROACH) setVisible(area);
-      dock(introT, camera);
-      if (introT >= INTRO_TIME) endIntro();
+      if (introT >= dock.approach && introT - dt < dock.approach) setVisible(area);
+      dock.place(introT, camera);
+      if (introT >= dock.end) endIntro();
     } else if (mode === "launch") {
       ride(dt);
     } else if (mode === "scope") {
