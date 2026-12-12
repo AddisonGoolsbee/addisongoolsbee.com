@@ -89,6 +89,7 @@ export class Juggle {
   private anchor = 0;
   private nextId = 0;
   private missedAt = 0;
+  private fumbled = false;
 
   constructor(private random: () => number = Math.random) {
     this.balls.push(this.ball(1));
@@ -105,7 +106,7 @@ export class Juggle {
   press(hand: Hand) {
     if (this.phase === "ready") return this.start();
     if (this.phase === "dropped") return this.readLate(hand);
-    if (this.phase !== "playing" || this.time < this.lockedUntil[hand]) return;
+    if (this.phase !== "playing" || this.fumbled || this.time < this.lockedUntil[hand]) return;
     const w = this.window();
     const mine = this.balls.filter((b) => b.mode === "flying" && b.hand === hand && b.grabbedAt === null);
     const due = mine
@@ -116,6 +117,7 @@ export class Juggle {
       this.combo = 0;
       if (incoming) {
         incoming.grabbedAt = this.time;
+        this.fumbled = true;
         this.lockedUntil[hand] = incoming.arrive + w.late;
         this.events.push({ kind: "fumble", hand, ball: incoming, early: incoming.arrive - this.time });
       } else {

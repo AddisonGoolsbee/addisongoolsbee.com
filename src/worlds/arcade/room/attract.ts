@@ -214,19 +214,13 @@ export function createAttract(meta: ArcadeMeta) {
       } else {
         const card = t % 9 > 6.2;
         if (show && mode === "focus") drawShowcase(show);
-        else if (card) {
-          center(meta.title.toUpperCase(), 40, H * 0.4, meta.accent);
-          c.globalAlpha = 0.85;
-          center(meta.tagline, 15, H * 0.6, "#e8edff");
-          c.globalAlpha = 1;
-        } else pattern(c, t, meta.accent, seed);
+        else if (card) center(meta.title.toUpperCase(), 40, H * 0.5, meta.accent);
+        else pattern(c, t, meta.accent, seed);
         c.font = `700 14px ${FONT}`;
         c.textAlign = "left";
         c.fillStyle = "#e8edff";
         c.fillText(`HI ${best ?? "---"}`, 12, 16);
         c.textAlign = "center";
-        const blink = mode === "focus" ? Math.sin(time * 9) > -0.3 : Math.sin(time * 3) > 0;
-        if (blink) center(mode === "focus" ? "PRESS START" : "FREE PLAY", 18, H - 18, mode === "focus" ? "#ffffff" : meta.accent);
       }
       if (time < glitchUntil && mode !== "enter") garbage(time);
       c.drawImage(overlay, 0, 0);

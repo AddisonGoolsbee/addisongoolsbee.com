@@ -112,9 +112,12 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   halo.scale.set(1.5, 0.7, 1);
   shell.add(halo);
   const slotMat = new THREE.MeshBasicMaterial({ color: "#3a2010" });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.008), lambert("#8a8fa3"));
+  plate.position.set(-0.05, 0.7, 0.424);
   const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.05), slotMat);
-  slot.position.set(-0.05, 0.7, 0.4205);
-  shell.add(slot);
+  slot.position.z = 0.0045;
+  plate.add(slot);
+  shell.add(plate);
 
   const steel = lambert("#c3c9d8");
   const rail = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.02, 0.03), steel);
@@ -211,7 +214,6 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       if (next !== claw.z) hum();
       claw.z = next;
     }
-    if (phase !== "ready") leverAt = 0;
     if (phase === "down") {
       claw.y -= 0.45 * h;
       let stop = FLOOR + 0.004;
@@ -292,13 +294,36 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   });
 
   const ready = () => o.walking() && phase === "ready";
+  let pressed = -1;
+  let refused = -1;
+  let ticked = 0;
+  const tick = (amount: number) => {
+    ticked += Math.abs(amount);
+    if (ticked < 0.35) return;
+    ticked = 0;
+    o.sound.clack();
+  };
+  const knock = () => {
+    if (!o.walking()) return;
+    o.sound.thunk();
+    for (const p of prizes) {
+      p.body.wake();
+      p.body.velocity.set((Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.4);
+    }
+  };
+  const refuse = () => {
+    if (!o.walking()) return;
+    refused = time;
+    o.sound.buzz();
+  };
   const hum = () => {
     if (time - whirred < 0.14) return;
     whirred = time;
     o.sound.whirr(0.14);
   };
   const offs = [
-    o.interact.register({ id: "claw", object: shell, label: "Claw machine", enabled: o.walking }),
+    o.interact.register({ id: "claw", object: shell, label: "Claw machine", enabled: o.walking, act: knock }),
+    o.interact.register({ id: "claw:slot", object: plate, label: "Coin slot", enabled: o.walking, act: refuse }),
     o.interact.register({
       id: "claw:dial",
       object: dial,
@@ -307,7 +332,11 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       grip: {
         motion: { kind: "turn", axis: new THREE.Vector3(0, 1, 0), center: live.localToWorld(dial.position.clone()) },
         move: (amount) => {
-          if (!ready()) return 0;
+          if (!ready()) {
+            dialAngle += amount;
+            tick(amount);
+            return amount;
+          }
           const next = THREE.MathUtils.clamp(claw.x - amount * DIAL_STEP, -RANGE, RANGE);
           const applied = (claw.x - next) / DIAL_STEP;
           claw.x = next;
@@ -325,7 +354,6 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       grip: {
         motion: { kind: "slide", axis: new THREE.Vector3(0, 0, 1).applyQuaternion(shell.quaternion) },
         move: (amount) => {
-          if (!ready()) return 0;
           const next = THREE.MathUtils.clamp(leverAt + amount, -LEVER_TRAVEL, LEVER_TRAVEL);
           const applied = next - leverAt;
           leverAt = next;
@@ -341,6 +369,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       enabled: o.walking,
       act: () => {
         if (!o.walking()) return;
+        pressed = time;
         if (phase !== "ready") {
           o.sound.buzz();
           return;
@@ -408,11 +437,12 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       for (const arm of prongs) arm.rotation.z = claw.open;
       dial.rotation.y = dialAngle;
       lever.position.set(0.24, 0.926, 0.5 + leverAt);
-      slotMat.color.set(phase === "idle" ? "#3a2010" : palette.gold);
+      slotMat.color.set(time - refused < 0.5 && Math.sin((time - refused) * 40) > 0 ? palette.berry : phase === "idle" ? "#3a2010" : palette.gold);
+      button.position.y = 0.932 - (time - pressed < 0.15 ? 0.01 : 0);
       (halo.material as THREE.SpriteMaterial).opacity = phase === "idle" ? 0.2 : 0.45;
     },
     part: (id: string): THREE.Object3D | undefined =>
-      ({ claw: shell, "claw:dial": dial, "claw:knob": knob, "claw:lever": lever, "claw:button": button, "claw:capsule": prizes.find((p) => p.capsule)?.mesh })[id],
+      ({ claw: shell, "claw:dial": dial, "claw:knob": knob, "claw:lever": lever, "claw:button": button, "claw:slot": plate, "claw:capsule": prizes.find((p) => p.capsule)?.mesh })[id],
     probe: () => ({ phase, credits, x: claw.x, z: claw.z, y: claw.y, caught: !!caught, capsule: prizes.some((p) => p.capsule), tray: prizes.some((p) => p.capsule && p.tray > 0.4) }),
     dispose() {
       offStep();

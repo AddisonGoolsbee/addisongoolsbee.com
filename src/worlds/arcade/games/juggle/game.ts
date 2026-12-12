@@ -8,7 +8,7 @@ import { missText, plural, timingBar } from "./verdict";
 
 const LEFT = new Set(["ArrowLeft", "KeyA", "KeyF", "KeyZ"]);
 const RIGHT = new Set(["ArrowRight", "KeyD", "KeyJ", "KeyM"]);
-const RESTART_DELAY = 600;
+const RESTART_DELAY = 1100;
 const MUTED = "arcade:juggle:muted";
 const ICONS = {
   pause: '<path d="M7 5v10M13 5v10" />',
@@ -38,6 +38,8 @@ const mount: ArcadeMount = (root, host) => {
   el.style.touchAction = "none";
   const canvas = document.createElement("canvas");
   canvas.className = "absolute inset-0 h-full w-full";
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", "Two hands juggling");
   el.append(canvas);
 
   const over = card(
@@ -144,7 +146,8 @@ const mount: ArcadeMount = (root, host) => {
         Object.assign(field("window").style, { left: `${bar.windowFrom * 100}%`, width: `${(bar.windowTo - bar.windowFrom) * 100}%` });
         field("press").style.left = `${(bar.press ?? 0) * 100}%`;
         field("press").style.visibility = bar.press === null ? "hidden" : "visible";
-        const strays = game.strays ? ` · ${plural(game.strays, "stray press", "stray presses")} −${game.strayCost}` : "";
+        const cost = game.strayCost ? `\u00a0−${game.strayCost}` : "";
+        const strays = game.strays ? ` · ${plural(game.strays, "stray press", "stray presses")}${cost}` : "";
         field("stats").textContent = `${plural(game.catches, "catch", "catches")} · ${plural(game.count, "ball", "balls")} · ${game.perfects} perfect · best run ${game.bestCombo}${strays}`;
         field("best").textContent = e.score > bestBefore ? "New best!" : `Best ${host.best()}`;
         overAt = performance.now();

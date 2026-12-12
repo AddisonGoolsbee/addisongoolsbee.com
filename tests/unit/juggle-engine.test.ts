@@ -112,6 +112,20 @@ describe("juggle engine", () => {
     expect(j.miss!.early).toBeCloseTo(early, 9);
   });
 
+  it("ends the run at a fumble, so catches made while the ball falls never count", () => {
+    const j = new Juggle(seeded(4));
+    j.press(1);
+    playCatches(j, ADD_AT[0] + 2);
+    const before = { catches: j.catches, best: j.bestCombo };
+    const mine = j.balls.find((b) => b.mode === "flying")!;
+    j.press(mine.hand);
+    j.drain();
+    run(j, 2);
+    expect(j.catches).toBe(before.catches);
+    expect(j.bestCombo).toBe(before.catches);
+    expect(before.best).toBe(before.catches);
+  });
+
   it("reads how late the missed hand pressed after the drop", () => {
     const j = new Juggle(seeded(11));
     j.press(1);
