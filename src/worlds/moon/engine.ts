@@ -437,6 +437,7 @@ export function startMoon(o: MoonOptions) {
     const moved = feet.distanceTo(prev);
     prev.copy(feet);
     if (!character.grounded || moved > 1) return;
+    if (mode === "play" && character.ground?.mesh === physics.ground) safe = { ...safe, pos: a(feet), fwd: a(character.heading()) };
     stride += moved;
     walked += moved;
     if (stride < STRIDE) return;
@@ -452,7 +453,6 @@ export function startMoon(o: MoonOptions) {
     prints.add(at, fwd);
     dirty = true;
     dust.emit(at, up, 2, 0.4, 0.3, [0.04, 0.07]);
-    if (mode === "play" && distance(a(feet), hatchBase) > 2.6) safe = { ...safe, pos: a(feet), fwd };
   };
 
   const simulate = (dt: number) => {

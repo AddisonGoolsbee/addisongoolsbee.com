@@ -405,13 +405,16 @@ test.describe("the moon", () => {
     });
   });
 
-  test("Back returns you where you were, without the arrival", async ({ page }) => {
+  test("Back returns you where you stood and the way you faced, without the arrival", async ({ page }) => {
     await play(page);
     await page.keyboard.down("KeyW");
     await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(4);
     await page.keyboard.up("KeyW");
     await page.waitForTimeout(800);
+    await turnView(page, 700, 0);
+    await page.waitForTimeout(500);
     const before = await position(page);
+    const facing = (await stat(page, "look"))!.split(" ").map(Number);
     await freeMouse(page);
     await page.getByTestId("moon-home").click();
     await expect(page).toHaveURL(/\/$/);
@@ -419,7 +422,9 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play");
     const after = await position(page);
-    expect(Math.hypot(...after.map((n, i) => n - before[i]))).toBeLessThan(1.5);
+    expect(Math.hypot(...after.map((n, i) => n - before[i]))).toBeLessThan(0.5);
+    const now = (await stat(page, "look"))!.split(" ").map(Number);
+    expect(now.reduce((sum, n, i) => sum + n * facing[i], 0)).toBeGreaterThan(0.95);
   });
 
   test("the lamp post by the hatch shows its name in reach and takes your flag on a click", async ({ page }) => {
