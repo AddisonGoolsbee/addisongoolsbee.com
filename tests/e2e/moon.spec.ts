@@ -75,18 +75,23 @@ async function walkToRail(page: Page, end: Point) {
   await page.keyboard.up("KeyW");
 }
 
+async function withinFrames(page: Page, n: number, key: string, value: string) {
+  const start = await num(page, "frame");
+  let outcome = "waiting";
+  await expect.poll(async () => {
+    const s = await page.evaluate((k) => {
+      const d = document.querySelector<HTMLElement>("[data-testid=moon-world]")!.dataset;
+      return { value: d[k], frame: Number(d.frame) };
+    }, key);
+    outcome = s.value === value ? "reached" : s.frame - start > n ? `still ${s.value} after ${s.frame - start} frames` : "waiting";
+    return outcome;
+  }, { timeout: 170_000 }).not.toBe("waiting");
+  expect(outcome, `data-${key}`).toBe("reached");
+}
+
 async function rideLine(page: Page) {
   await expect(world(page)).toHaveAttribute("data-mode", "line");
-  const start = await num(page, "frame");
-  const state = () => page.evaluate(() => {
-    const d = document.querySelector<HTMLElement>("[data-testid=moon-world]")!.dataset;
-    return { mode: d.mode, frame: Number(d.frame) };
-  });
-  await expect.poll(async () => {
-    const s = await state();
-    return s.mode === "play" ? "landed" : s.frame - start > 1200 ? "late" : "riding";
-  }, { timeout: 170_000 }).not.toBe("riding");
-  expect((await state()).mode).toBe("play");
+  await withinFrames(page, 1200, "mode", "play");
 }
 
 async function jump(page: Page) {
@@ -237,30 +242,25 @@ test.describe("the moon", () => {
   test("space jumps in low gravity and lands again", async ({ page }) => {
     await play(page);
     await page.keyboard.down("Space");
-    await expect(world(page)).toHaveAttribute("data-grounded", "false");
+    await withinFrames(page, 10, "grounded", "false");
     expect(await num(page, "jumps")).toBe(1);
     await page.keyboard.up("Space");
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
+    await withinFrames(page, 300, "grounded", "true");
   });
 
   test("look turns through the crosshair, and clicking at the sky plants the flag in front of you", async ({ page }) => {
     await play(page);
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "1");
     await turnView(page, 0, -300);
+    await frames(page, 1);
     const before = await stat(page, "look");
     await turnView(page, 200, 0);
-    let settled = before;
-    await expect
-      .poll(async () => {
-        const now = await stat(page, "look");
-        const still = now === settled && now !== before;
-        settled = now;
-        return still;
-      }, { intervals: [150] })
-      .toBe(true);
+    await frames(page, 1);
+    const settled = await stat(page, "look");
+    expect(settled).not.toBe(before);
     await page.mouse.down();
     await page.mouse.up();
-    await page.waitForTimeout(400);
+    await frames(page, 10);
     expect(await stat(page, "look")).toBe(settled);
     await expect(world(page)).toHaveAttribute("data-flag", "planted");
     await expect(world(page)).toHaveAttribute("data-held", "");
