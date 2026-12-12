@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, OctahedronGeometry, Quaternion, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, Group, Mesh, OctahedronGeometry, Quaternion, TorusGeometry, Vector3 } from "three";
 import { box, frameQuaternion, type Body } from "../../../engine/physics3d";
 import { color, faceted, paint } from "../../../engine/style";
 import { orient, shaded } from "../kit/art";
@@ -68,12 +68,6 @@ export const spoke: Planet = {
     });
 
     const ledge = ledgeSpot();
-    const pillarH = LEDGE.height;
-    const pillar = shaded(b.kit, new CylinderGeometry(0.55, 0.75, pillarH, 7).translate(0, pillarH / 2, 0), "dusk", 0.06);
-    const base = on(C, R, ledge.up);
-    orient(pillar, base);
-    b.add(pillar);
-    b.still(box(1.1, pillarH, 1.1), lift(base, pillarH / 2).at, frame(base.up));
     b.still(box(LEDGE.top * 2, 0.3, LEDGE.top * 2), lift(ledge, -0.15).at, frame(ledge.up));
     const cap = shaded(b.kit, new BoxGeometry(LEDGE.top * 2, 0.3, LEDGE.top * 2).translate(0, -0.15, 0), "gold-deep", 0.05);
     orient(cap, ledge);

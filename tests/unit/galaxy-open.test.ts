@@ -184,6 +184,10 @@ describe("the open pieces", () => {
     expect(height).toBeGreaterThan(top + 0.5);
     expect(height - (RAIL.deck + RAIL.height)).toBeLessThan(top - 0.5);
     expect(LEDGE.side - LEDGE.top).toBeLessThan(RAIL.width / 2 + 0.3);
+    const s = setup();
+    const foot = on(SPOKE.center, SPOKE.radius, ledge.up);
+    const hit = s.world.raycast(foot.at.clone().addScaledVector(foot.up, 0.2), foot.up, 20, (b) => !b.name?.startsWith("spoke-car"));
+    expect(hit!.distance).toBeGreaterThan(LEDGE.height - 0.6);
     expect(carPose(0, 0).at.distanceTo(SPOKE.center) - SPOKE.radius).toBeCloseTo(RAIL.deck + RAIL.height / 2, 3);
   });
 
