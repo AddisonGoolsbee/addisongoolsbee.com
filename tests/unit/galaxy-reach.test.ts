@@ -39,6 +39,9 @@ function setup(reduced = false) {
     onFly: () => undefined,
     onPetal: () => undefined,
     onNote: () => undefined,
+    pieces: new Set(),
+    sees: () => true,
+    onPiece: () => undefined,
     onDie: () => undefined,
   });
   return { world, character, moves, runtime, lit, glints };

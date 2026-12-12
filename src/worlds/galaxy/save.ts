@@ -6,6 +6,7 @@ export interface Saved {
   lit: string[];
   glints: string[];
   seen: string[];
+  pieces: string[];
 }
 
 const words = (a: unknown) => (Array.isArray(a) ? a.filter((w): w is string => typeof w === "string") : []);
@@ -21,7 +22,7 @@ const parse = (text: string | null) => {
 
 export function load(): Saved {
   const raw = parse(localStorage.getItem(KEY));
-  return { lit: words(raw?.lit), glints: words(raw?.glints), seen: words(raw?.seen) };
+  return { lit: words(raw?.lit), glints: words(raw?.glints), seen: words(raw?.seen), pieces: words(raw?.pieces) };
 }
 
 export const store = (s: Saved) => localStorage.setItem(KEY, JSON.stringify(s));

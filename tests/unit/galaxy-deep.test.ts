@@ -40,6 +40,9 @@ function setup() {
     onFly: () => undefined,
     onPetal: () => undefined,
     onNote: (e) => notes.push(e),
+    pieces: new Set(),
+    sees: () => true,
+    onPiece: () => undefined,
     onDie: (r) => deaths.push(r),
   });
   return { world, character, moves, runtime, lit, deaths, notes };

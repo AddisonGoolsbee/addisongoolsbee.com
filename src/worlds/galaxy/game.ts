@@ -1,5 +1,5 @@
 import type { Navigator } from "@solidjs/router";
-import { Group, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
+import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import { dissolve, leave as handOff, type Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type Pose, type V3 } from "../../engine/portals";
@@ -70,6 +70,7 @@ export function startGalaxy(o: GalaxyOptions) {
   const saved = load();
   const lit = new Set(saved.lit);
   const glints = new Set(saved.glints);
+  const pieces = new Set(saved.pieces);
   let dirty = false;
 
   const world = new World({ gravity: [] });
@@ -117,6 +118,13 @@ export function startGalaxy(o: GalaxyOptions) {
 
   const planets = new Group();
   scene.add(planets);
+  const pieceListeners = new Set<(id: string) => void>();
+  const frustum = new Frustum();
+  const view = new Matrix4();
+  const sees = (p: Vector3) => {
+    camera.updateMatrixWorld();
+    return frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).containsPoint(p);
+  };
   const events: string[] = [];
   const note = (e: string) => {
     events.push(e);
@@ -136,7 +144,15 @@ export function startGalaxy(o: GalaxyOptions) {
     planets: PLANETS,
     lit,
     glints,
+    pieces,
+    sees,
     grab,
+    onPiece: (p) => {
+      dirty = true;
+      sound.lit();
+      note(`piece:${p.id}`);
+      for (const fn of pieceListeners) fn(p.id);
+    },
     onLit: (b: Beacon) => {
       dirty = true;
       sound.lit();
@@ -196,7 +212,7 @@ export function startGalaxy(o: GalaxyOptions) {
     storeHere(runtime.last);
     if (!dirty) return;
     dirty = false;
-    store({ lit: [...lit], glints: [...glints], seen: saved.seen });
+    store({ lit: [...lit], glints: [...glints], seen: saved.seen, pieces: [...pieces] });
   };
 
   const turn = new Quaternion();
@@ -422,9 +438,15 @@ export function startGalaxy(o: GalaxyOptions) {
       place(1 / 60, true);
       hud.started();
     },
+    onPiece: (fn) => {
+      pieceListeners.add(fn);
+      return () => pieceListeners.delete(fn);
+    },
     clear: () => {
       lit.clear();
       glints.clear();
+      pieces.clear();
+      runtime.clearPieces();
       dirty = true;
     },
   });

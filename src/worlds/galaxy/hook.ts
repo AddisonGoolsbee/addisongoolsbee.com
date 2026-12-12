@@ -22,6 +22,7 @@ export interface HookOptions {
   render(): void;
   start(planet: string): void;
   clear(): void;
+  onPiece(fn: (id: string) => void): () => void;
 }
 
 export interface Step {
@@ -97,8 +98,10 @@ export function createHook(o: HookOptions) {
     const feet = character.feet;
     const v = character.body.velocity;
     const up = character.up;
-    const g = goal ? runtime.beacons.find((b) => b.id === goal) : undefined;
+    const piece = goal?.startsWith("piece:") ? runtime.pieces.find((p) => `piece:${p.id}` === goal) : undefined;
+    const g = piece ? { ...piece, lit: piece.finished } : goal ? runtime.beacons.find((b) => b.id === goal) : undefined;
     const flame = g?.spot.at.clone().addScaledVector(g.spot.up, 0.9);
+    const done = (id: string) => (piece ? piece.finished : o.lit.has(id));
     const dark = !!runtime.planets.get(runtime.current)?.dark;
     const events = o.events.splice(0, o.events.length);
     drained += events.length;
@@ -118,7 +121,7 @@ export function createHook(o: HookOptions) {
       glints: o.glints.size,
       deaths: o.deaths,
       checkpoint: runtime.checkpoint,
-      goal: g && flame ? { id: g.id, name: g.name, planet: g.planet, lit: o.lit.has(g.id), ...(o.lit.has(g.id) || sees(flame) ? { distance: r1(g.spot.at.distanceTo(feet)), ...local(g.spot.at) } : { seen: false }) } : null,
+      goal: g && flame ? { id: g.id, name: g.name, planet: g.planet, lit: done(g.id), ...(done(g.id) || sees(flame) ? { distance: r1(g.spot.at.distanceTo(feet)), ...local(g.spot.at) } : { seen: false }) } : null,
       blooms: near(
         runtime.blooms.filter((b) => !b.hidden?.()).map((b) => ({ at: b.pad.at, b })),
         30,
@@ -169,6 +172,8 @@ export function createHook(o: HookOptions) {
     },
     clear: o.clear,
     challenges: () => runtime.beacons.map((b) => ({ id: b.id, planet: b.planet, name: b.name, mastery: !!b.mastery })),
+    pieces: () => runtime.pieces.map((p) => ({ id: p.id, planet: p.planet, name: p.name, done: p.finished, at: p.spot.at.toArray() })),
+    onPiece: o.onPiece,
     pad(id: string) {
       const b = runtime.blooms.find((x) => x.id === id);
       if (!b) return false;
@@ -209,6 +214,7 @@ export function createHook(o: HookOptions) {
       held: o.grabber.held?.name ?? "",
       pos: character.feet.toArray().map(r1).join(" "),
       events: drained + o.events.length,
+      pieces: runtime.pieces.filter((p) => p.finished).map((p) => p.id).sort().join(" "),
       ...runtime.status(),
     };
     for (const [k, value] of Object.entries(s)) {
