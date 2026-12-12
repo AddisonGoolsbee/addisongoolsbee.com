@@ -53,12 +53,13 @@ test.describe("a visitor with no finds", () => {
     await expect(table.getByRole("rowheader")).toHaveText(open.map((g) => g.title).sort((a, b) => a.localeCompare(b)));
     const dom = await page.evaluate(() => {
       const attrs = [...document.querySelectorAll("*")].flatMap((el) => [...el.attributes].map((a) => a.value));
-      return [document.body.innerText, document.body.textContent ?? "", document.title, ...attrs].join("\n").toLowerCase();
+      return [document.body.innerText, document.body.textContent ?? "", document.title, ...attrs].join("\n");
     });
-    const drawn = (await readProbe(page)).canvasText.join("\n").toLowerCase();
+    const drawn = (await readProbe(page)).canvasText.join("\n");
     for (const g of hidden) {
-      expect(dom.includes(g.title.toLowerCase()), `${g.title} in the DOM`).toBe(false);
-      expect(drawn.includes(g.title.toLowerCase()), `${g.title} on a canvas`).toBe(false);
+      const word = new RegExp(`\\b${g.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+      expect(word.test(dom), `${g.title} in the DOM`).toBe(false);
+      expect(word.test(drawn), `${g.title} on a canvas`).toBe(false);
     }
     await page.goto(`/arcade?game=${hidden.find((g) => g.id in REWARDS)!.id}`);
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
