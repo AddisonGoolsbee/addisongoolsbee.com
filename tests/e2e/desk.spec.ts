@@ -15,7 +15,7 @@ type Probe = {
   feet(): [number, number, number];
 };
 
-type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean };
+type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean; hold(id: string | null): void };
 
 declare global {
   interface Window {
