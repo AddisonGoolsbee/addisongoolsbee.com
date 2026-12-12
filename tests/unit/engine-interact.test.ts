@@ -312,10 +312,10 @@ describe("interact", () => {
     expect(turned).toBeCloseTo(Math.PI / 2, 2);
   });
 
-  it.each(["locked", "free"])("turns a wheel seen from behind and above smoothly as the view swings through edge-on, with the same turn for the same drag near straight behind, mouse %s", (mode) => {
+  it("turns a wheel seen from behind and above smoothly as the view swings through edge-on, the same for a locked or free mouse, and the same for the same drag near straight behind", () => {
     const center = new Vector3(0, -1.6, -2.2);
     const up = new Vector3(0, 1, 0);
-    const drag = (deg: number) => {
+    const drag = (deg: number, mode: string) => {
       const t = (deg * Math.PI) / 180;
       const axis = new Vector3(Math.cos(t), 0, Math.sin(t));
       const back = new Vector3().crossVectors(axis, up);
@@ -339,12 +339,85 @@ describe("interact", () => {
       interact.dispose();
       return turned;
     };
-    const sweep = Array.from({ length: 97 }, (_, i) => drag(-12 + i * 0.25));
-    const behind = sweep[48];
-    expect(behind).toBeGreaterThan(0.6);
-    expect(Math.min(...sweep)).toBeGreaterThan(0.08);
-    for (let i = 44; i <= 52; i++) expect(sweep[i]).toBeCloseTo(behind, 2);
-    for (let i = 1; i < sweep.length; i++) expect(Math.abs(sweep[i] - sweep[i - 1])).toBeLessThan(0.04);
+    for (const mode of ["locked", "free"]) {
+      const sweep = Array.from({ length: 97 }, (_, i) => drag(-12 + i * 0.25, mode));
+      const behind = sweep[48];
+      expect(behind).toBeGreaterThan(0.6);
+      expect(Math.min(...sweep)).toBeGreaterThan(0.3);
+      for (let i = 44; i <= 52; i++) expect(sweep[i]).toBeCloseTo(behind, 2);
+      for (let i = 1; i < sweep.length; i++) expect(Math.abs(sweep[i] - sweep[i - 1])).toBeLessThan(0.04);
+      if (mode === "free") continue;
+      sweep.forEach((locked, i) => expect(Math.abs(locked - drag(-12 + i * 0.25, "free"))).toBeLessThan(0.02));
+    }
+  });
+
+  it("stops a locked drag at the wheel's stop and turns back on the first move back, with nothing to unwind", () => {
+    const { interact, crate, camera, surface } = scene({}, new Vector3(0, 0.4, -2));
+    crate.scale.setScalar(0.01);
+    crate.updateMatrixWorld();
+    camera.lookAt(crate.position);
+    camera.updateMatrixWorld();
+    let angle = 0;
+    const steps: number[] = [];
+    interact.register({
+      id: "dial",
+      object: crate,
+      grip: {
+        motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(0, 0, -2) },
+        move: (a) => {
+          const took = Math.min(0.3, angle + a) - angle;
+          steps.push(took);
+          angle += took;
+          return took;
+        },
+      },
+    });
+    interact.update();
+    mouse(surface, "pointerdown");
+    for (let i = 0; i < 20; i++) mouse(surface, "pointermove", { movementX: -10 });
+    expect(angle).toBeCloseTo(0.3, 6);
+    steps.length = 0;
+    mouse(surface, "pointermove", { movementX: 10 });
+    expect(steps[0]).toBeLessThan(-0.01);
+    expect(angle).toBeLessThan(0.29);
+  });
+
+  it("throws what is held on release even when the aim drifted off the target pressed, but a plain act still needs the same target", () => {
+    const sources: string[] = [];
+    let holding = true;
+    const { interact, crate, camera, surface } = scene({ intercept: (src) => (holding ? (sources.push(src), true) : false) });
+    const acted: string[] = [];
+    interact.register({ id: "crate", object: crate, act: () => acted.push("crate") });
+    const away = () => {
+      camera.rotation.y = 1;
+      camera.updateMatrixWorld();
+    };
+    const back = () => {
+      camera.rotation.y = 0;
+      camera.updateMatrixWorld();
+      interact.update();
+    };
+    interact.update();
+    mouse(surface, "pointerdown");
+    away();
+    mouse(surface, "pointerup");
+    expect(sources).toEqual(["click"]);
+    back();
+    holding = false;
+    mouse(surface, "pointerdown");
+    away();
+    mouse(surface, "pointerup");
+    expect(acted).toEqual([]);
+    back();
+    let taking = true;
+    const off = onHandUse(() => taking);
+    mouse(surface, "pointerdown");
+    away();
+    mouse(surface, "pointerup");
+    expect(acted).toEqual([]);
+    taking = false;
+    off();
+    expect(sources).toEqual(["click"]);
   });
 
   it("slides a drawer toward you as the mouse pulls back, stops at its limit, and lets go when you walk away", () => {
