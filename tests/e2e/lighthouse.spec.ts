@@ -149,10 +149,11 @@ test("a full jug in front of the lens turns the light to sea, and the sea light 
       const d = [e[0] - l[0], e[1] - l[1], e[2] - l[2]];
       const ty = (Math.atan2(d[0], d[2]) * 180) / Math.PI;
       const tp = (Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI;
-      yaw += Math.max(-4, Math.min(4, ty - yaw));
-      pitch += Math.max(-1.5, Math.min(1.5, tp - pitch));
+      const dy = ((((ty - yaw) % 360) + 540) % 360) - 180;
+      yaw += Math.max(-2, Math.min(2, dy));
+      pitch += Math.max(-1, Math.min(1, tp - pitch));
       p.lampAim(yaw, pitch);
-      setTimeout(follow, 50);
+      requestAnimationFrame(follow);
     };
     follow();
   });

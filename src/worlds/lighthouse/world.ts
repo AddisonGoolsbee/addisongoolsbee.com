@@ -50,7 +50,7 @@ const PITCH: [number, number] = [-34 * DEG, 8 * DEG];
 const RING_R = 0.72;
 const CUP = 0.8;
 const CUP_R = 0.165;
-const CUP_H = 0.16;
+const CUP_H = 0.24;
 const LEVER_A = 150 * DEG;
 const LEVER_TRAVEL = 0.36;
 const DOORWAY = at(Math.PI, TOWER.outer + 0.15, 0);
@@ -217,8 +217,8 @@ export function createLighthouse(o: LighthouseOptions) {
   const tmpP = new Vector3();
   const tmpQ = new Quaternion();
   const offDrive = world.onStep((h) => {
-    const want = Math.max(-2.4, Math.min(2.4, (state.yaw - state.physYaw) * 14));
-    state.physVel += Math.max(-9 * h, Math.min(9 * h, want - state.physVel));
+    const want = Math.max(-1.6, Math.min(1.6, (state.yaw - state.physYaw) * 10));
+    state.physVel += Math.max(-3.5 * h, Math.min(3.5 * h, want - state.physVel));
     state.physYaw += state.physVel * h;
     qYaw.setFromAxisAngle(Y, state.physYaw);
     housingBody.drive(localOf(0, LENS_UP, 0, tmpP), qYaw, h);
