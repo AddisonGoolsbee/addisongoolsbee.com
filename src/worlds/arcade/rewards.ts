@@ -1,4 +1,4 @@
-export const OPEN = ["2048", "pin-climb", "thunder", "radius-raid", "backbeat", "needle", "bust", "swingby"];
+export const OPEN = ["2048", "pin-climb", "thunder", "radius-raid", "backbeat", "needle", "minesweeper", "swingby"];
 
 export const REWARDS: Record<string, string> = {
   hew: "lint",
@@ -6,15 +6,15 @@ export const REWARDS: Record<string, string> = {
   echo: "home-backstage",
   "ball-tour": "party:odd-ball",
   survivor: "moon-dust",
-  reelstop: "easter-egg",
-  redraw: "hammer",
-  streak: "watch",
+  "reel-snap": "easter-egg",
+  "hold-five": "hammer",
+  "dome-shuffle": "watch",
   liftoff: "feather",
-  twinstars: "galaxy-wick",
-  moonwheel: "word:moon",
+  "pair-drift": "galaxy-wick",
+  "twin-peek": "word:moon",
+  "lamp-loop": "lighthouse-edge",
   "hyper-laser": "station-crawlspace",
   snake: "chart-left",
-  minesweeper: "chart-right",
   fifteen: "home-collapse",
   "same-game": "party:juggle",
   reversi: "party:encore",
