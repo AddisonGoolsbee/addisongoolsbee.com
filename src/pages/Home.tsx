@@ -133,13 +133,15 @@ const Home: Component = () => {
       <Navbar handleRecursion={handleRecursion} />
 
       <Show when={isProfileLoaded()}>
-        <div
-          class={`absolute w-5/6 h-9/10 -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] ${
-            partyModeActive() ? "sm:left-1/2" : "sm:left-22p"
-          }`}
-        >
-          <Moon image={frontImage()} />
-          <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
+        <div data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
+          <div
+            class={`absolute w-5/6 h-9/10 -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
+              partyModeActive() ? "sm:left-1/2" : "sm:left-22p"
+            }`}
+          >
+            <Moon image={frontImage()} />
+            <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
+          </div>
         </div>
       </Show>
       <ParticlePortrait image={frontImage()} />
