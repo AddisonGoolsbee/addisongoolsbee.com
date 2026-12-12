@@ -124,6 +124,16 @@ describe("the open pieces", () => {
     expect(best).toBeLessThan(0.8);
   });
 
+  it("fires you out of the Hoop cannon when you jump from its seat", () => {
+    const s = setup();
+    const seat = cannonSpot();
+    s.runtime.land({ at: seat.at.clone().addScaledVector(seat.up, BORE.height), up: seat.up.clone() });
+    for (let i = 0; i < 40; i++) tick(s, {});
+    expect(s.character.grounded).toBe(true);
+    for (let i = 0; i < 6; i++) tick(s, { jump: true });
+    expect(s.character.body.velocity.length()).toBeGreaterThan(BORE.speed * 0.8);
+  });
+
   it("carries you through a ring with your speed", () => {
     const s = setup();
     const a = WARPS.sprig;

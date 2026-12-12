@@ -33,8 +33,12 @@ export function bore(b: Builder, spot: Spot, rest: Vector3) {
   const heading = new Vector3();
   const seated = () => b.character.grounded && b.character.feet.distanceTo(seat.at) < BORE.seat;
   const aimNow = () => aimOf(b.character.heading(heading), b.character.up, b.look.pitch, aim);
+  let sat = false;
+  b.step(() => {
+    sat = seated();
+  });
   const off = b.moves.on((e) => {
-    if (e.kind !== "jump" || !seated()) return;
+    if (e.kind !== "jump" || !sat) return;
     b.character.launch(aimNow().clone().multiplyScalar(BORE.speed), BORE.flight);
     b.moves.launched();
     b.note("bore:fire");
