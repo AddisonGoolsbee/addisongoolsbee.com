@@ -64,13 +64,15 @@ async function drag(page: Page, dx: number, dy: number, release = true) {
 }
 
 test.describe("station", () => {
-  test("paints, walks, and turns with the mouse without a click", async ({ page }) => {
+  test("paints, walks, holds the view still under a free mouse, and turns with the look", async ({ page }) => {
     await open(page);
     const shot = await page.getByTestId("station-canvas").screenshot();
     expect(shot.byteLength).toBeGreaterThan(20_000);
     const before = await call<{ yaw: number }>(page, "view");
     await page.mouse.move(640, 450);
     await page.mouse.move(560, 450);
+    expect((await call<{ yaw: number }>(page, "view")).yaw).toBe(before.yaw);
+    await page.evaluate(() => window.__look!.move(-80, 0));
     await expect.poll(async () => (await call<{ yaw: number }>(page, "view")).yaw - before.yaw).toBeGreaterThan(0.05);
     await page.keyboard.down("KeyW");
     await expect.poll(async () => Number(await station(page).getAttribute("data-walked")), { timeout: 10_000 }).toBeGreaterThan(0.5);

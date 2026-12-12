@@ -1,3 +1,5 @@
+import type { ScoreOrder } from "./types";
+
 export const bestKey = (id: string) => `arcade:${id}:best`;
 export const bestDateKey = (id: string) => `arcade:${id}:best-at`;
 
@@ -13,9 +15,12 @@ export function storedBestDate(storage: Storage, id: string) {
   return value === null ? null : new Date(Number(value));
 }
 
-export function recordBest(storage: Storage, id: string, score: number, now = Date.now()) {
+export const beats = (score: number, prior: number, order: ScoreOrder = "high") => (order === "low" ? score < prior : score > prior);
+
+export function recordBest(storage: Storage, id: string, score: number, now = Date.now(), order: ScoreOrder = "high") {
+  if (!Number.isFinite(score)) return false;
   const prior = storedBest(storage, id);
-  if (prior !== null && score <= prior) return false;
+  if (prior !== null && !beats(score, prior, order)) return false;
   storage.setItem(bestKey(id), String(score));
   storage.setItem(bestDateKey(id), String(now));
   return true;

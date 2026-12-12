@@ -207,6 +207,60 @@ test.describe("arcade room", () => {
     await expect.poll(shared).toEqual(["running"]);
   });
 
+  test("the game plays on the cabinet's own screen with the room around it", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    const screen = await page.evaluate(() => (window as unknown as { __arcade: { screen(): { width: number; height: number; transform: string } } }).__arcade.screen());
+    expect(screen.width / screen.height).toBeCloseTo(4 / 3, 1);
+    expect(screen.transform).toMatch(/^matrix3d\(/);
+    const stage = (await page.getByTestId("arcade-stage").boundingBox())!;
+    const view = page.viewportSize()!;
+    expect(stage.height).toBeLessThan(view.height * 0.7);
+    expect(Math.abs(stage.x + stage.width / 2 - view.width / 2)).toBeLessThan(4);
+    await page.mouse.click(view.width - 30, view.height - 30);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await expect(juggle(page)).toHaveCount(0);
+  });
+
+  test("a framed game posts its score and steps away by message", async ({ page }) => {
+    await page.addInitScript(() => ((window as unknown as { __arcadeStubFrames: number }).__arcadeStubFrames = 1));
+    await page.route("**/arcade-games/stub-frame-0/index.html*", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<body style="margin:0;background:#2dd4bf"><script>
+          const q = new URLSearchParams(location.search);
+          document.body.dataset.reduced = q.get("reduced");
+          addEventListener("keydown", (e) => {
+            if (e.key === "s") parent.postMessage({ arcade: "score", score: 42 }, location.origin);
+            if (e.key === "Escape") parent.postMessage({ arcade: "exit" }, location.origin);
+          });
+        </script></body>`,
+      }),
+    );
+    await page.goto("/arcade?game=stub-frame-0");
+    const frame = page.frameLocator("[data-testid=arcade-frame]");
+    await expect(frame.locator("body")).toHaveAttribute("data-reduced", /[01]/);
+    await page.getByTestId("arcade-frame").click();
+    await page.keyboard.press("s");
+    await expect(page.getByTestId("arcade-best")).toHaveText("42");
+    expect(await page.evaluate(() => localStorage.getItem("arcade:stub-frame-0:best"))).toBe("42");
+    await page.keyboard.press("Escape");
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await expect(page.getByTestId("arcade-frame")).toHaveCount(0);
+  });
+
+  test("a DEV solo route runs one game alone at its cabinet size", async ({ page }) => {
+    await page.goto("/arcade?solo=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await expect(room(page)).toHaveCount(0);
+    const stage = (await page.getByTestId("arcade-stage").boundingBox())!;
+    expect(stage.width / stage.height).toBeCloseTo(4 / 3, 1);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await expect(juggle(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
+    await expect(page.getByTestId("arcade-solo")).toHaveAttribute("data-best", "0");
+  });
+
   test("walks with the movement keys and turns with the mouse", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
