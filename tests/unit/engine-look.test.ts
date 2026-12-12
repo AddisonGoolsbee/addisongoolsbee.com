@@ -226,6 +226,18 @@ describe("binding", () => {
     expect(looking()).toBe(false);
   });
 
+  it("leaves a held lock off when the dialog closes toward a link", () => {
+    const { el, requests } = lockable();
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    key("keydown", "KeyW");
+    expect(requests).toHaveBeenCalledTimes(1);
+    borrowLook()(false);
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(look.locked).toBe(false);
+    b.dispose();
+  });
+
   it("hands a free mouse back free", () => {
     const { el, requests } = lockable();
     const look = new Look();

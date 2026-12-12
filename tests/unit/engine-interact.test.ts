@@ -165,6 +165,9 @@ describe("interact", () => {
     window.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(key);
+    const onward = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    window.dispatchEvent(onward);
+    expect(onward.defaultPrevented).toBe(false);
     interact.update();
     expect(label(root).style.opacity).toBe("0");
     key.click();

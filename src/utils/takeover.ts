@@ -8,7 +8,7 @@ export { takeover };
 
 export const freeFor = (who: Takeover) => {
   const now = takeover();
-  return now === null || now === who;
+  return now === null || now === who || now === "collapse";
 };
 
 export function holdTakeover(who: Takeover, active: () => boolean) {

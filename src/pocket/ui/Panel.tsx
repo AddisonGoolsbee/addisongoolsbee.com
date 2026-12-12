@@ -1,8 +1,8 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { pocket } from "..";
-import { anchor, bubble, pouchEl, say, setOpened, setUniverse, snapshot } from "../live";
+import { anchor, bubble, closeFree, pouchEl, say, setOpened, setUniverse, snapshot } from "../live";
 import { isMuted, setMuted, sounds } from "./sound";
-import { addView, thumb } from "./stage";
+import { addModel, addView, thumb } from "./stage";
 
 interface Drag {
   id: string;
@@ -27,6 +27,7 @@ export default function Panel(props: { payoff: string }) {
 
   const owned = () => snapshot().items.filter((id) => pocket.item(id) && !pocket.isUnlock(id));
   const unlocked = () => snapshot().found.filter((id) => pocket.isUnlock(id));
+  const cols = () => Math.min(3, owned().length || 3);
 
   const shake = (ids: string[]) => setWobble((w) => ({ ids, n: w.n + 1 }));
 
@@ -113,7 +114,9 @@ export default function Panel(props: { payoff: string }) {
     sounds.open();
     const outside = (e: PointerEvent) => {
       const path = e.composedPath();
-      if (!path.includes(panel) && !path.includes(pouchEl()!)) setOpened(false);
+      if (path.includes(panel) || path.includes(pouchEl()!)) return;
+      if (path[0] instanceof Element && path[0].closest("a[href], button")) closeFree();
+      else setOpened(false);
     };
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpened(false);
@@ -169,6 +172,15 @@ export default function Panel(props: { payoff: string }) {
     );
   };
 
+  const Ghost = () => {
+    let slot!: HTMLDivElement;
+    onMount(() => {
+      const view = addModel(slot, "lint", { ghost: true, spin: 0.25, clip: () => grid });
+      onCleanup(() => view.remove());
+    });
+    return <div class="pk-ghost" ref={slot} data-testid="pocket-ghost" aria-hidden="true" />;
+  };
+
   const toggleMute = () => {
     setMuted(!muted());
     setMute(!muted());
@@ -180,6 +192,7 @@ export default function Panel(props: { payoff: string }) {
       class="pk-panel"
       classList={{ "pk-panel-tr": anchor() === "tr", "pk-panel-bl": anchor() === "bl" }}
       data-testid="pocket-panel"
+      style={{ "--pk-cols": cols(), "--pk-w": `${Math.max(300, cols() * 110 + (cols() - 1) * 8 + 24)}px` }}
       role="dialog"
       aria-label="Your pocket"
       tabindex="-1"
@@ -189,7 +202,6 @@ export default function Panel(props: { payoff: string }) {
         <div class="pk-tally" data-testid="pocket-tally" aria-label={`${snapshot().count} found so far`}>
           <b>{pad(snapshot().count)}</b>
           <span>found</span>
-          <i aria-hidden="true">of ??</i>
         </div>
         <button type="button" class="pk-icon" aria-label={muted() ? "Sound on" : "Sound off"} aria-pressed={muted()} onClick={toggleMute}>
           {muted() ? "♪̸" : "♪"}
@@ -199,7 +211,7 @@ export default function Panel(props: { payoff: string }) {
         </button>
       </header>
       <div class="pk-grid" ref={grid} classList={{ "pk-empty": !owned().length }}>
-        <For each={owned()} fallback={<p class="pk-nothing">Nothing in here. Yet.</p>}>
+        <For each={owned()} fallback={<Ghost />}>
           {(id) => <Cell id={id} />}
         </For>
       </div>
@@ -224,7 +236,7 @@ export default function Panel(props: { payoff: string }) {
           </For>
         </div>
       </Show>
-      <footer class="pk-foot" aria-live="polite">
+      <footer class="pk-foot" classList={{ "pk-foot-idle": !bubble() }} aria-live="polite">
         <p class="pk-tip" data-testid="pocket-tip">
           {bubble()?.text ?? ""}
         </p>
