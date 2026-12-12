@@ -4,7 +4,7 @@ import { color, rock, toon } from "../../../engine/style";
 import { orient, shaded } from "../kit/art";
 import { beside, dir, facing, frame, globe, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
-import { CUBE, GATES, INKWELL, LOCKET, MOON, SPRIG, WICK } from "../layout";
+import { CUBE, GATES, GUST, HUSH, INKWELL, LOCKET, MOON, SPRIG, TICK, WICK } from "../layout";
 
 const Y = new Vector3(0, 1, 0);
 export const WINDOWS = 20;
@@ -85,6 +85,7 @@ export const wick: Planet = {
     dock("cube", CUBE.center, 0.8, "cream", GATES.hoop);
     dock("inkwell", INKWELL.center, 0.7, "portal", GATES.inkwell);
     dock("locket", LOCKET.center, 0.1, "crystal", GATES.locket);
+    for (const [id, at] of [["gust", GUST.center], ["tick", TICK.center], ["hush", HUSH.center]] as const) b.spot(id, on(c, r, facing(c, at, at.y < 0 ? -0.2 : 0.6)));
 
     b.jug(on(c, r, mix([toMoon, -0.4], [Y, 1], [dir(1, 0, 0), 0.45])), 0.8, true);
     b.jug(on(c, r, mix([toMoon, -1], [Y, 1], [dir(1, 0, 0), 0.05])), 0.35, false);

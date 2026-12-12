@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync, createWriteStream } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHALLENGES } from "./challenges.mjs";
@@ -49,7 +49,8 @@ async function once(job) {
   const { c, model, n } = job;
   const dir = resolve(here, ".runs", round, `${c.id}-${model}-${n}`);
   mkdirSync(dir, { recursive: true });
-  const session = spawn(process.execPath, [join(here, "session.mjs"), dir, base, c.planet, c.goal], { stdio: ["ignore", createWriteStream(join(dir, "session.log")), createWriteStream(join(dir, "session.log"))] });
+  const logFd = openSync(join(dir, "session.log"), "a");
+  const session = spawn(process.execPath, [join(here, "session.mjs"), dir, base, c.planet, c.goal], { stdio: ["ignore", logFd, logFd] });
   for (let i = 0; i < 240 && !existsSync(join(dir, "ready")); i++) await wait(500);
   if (!existsSync(join(dir, "ready"))) {
     session.kill("SIGTERM");

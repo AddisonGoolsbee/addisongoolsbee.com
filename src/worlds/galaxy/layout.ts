@@ -11,11 +11,18 @@ export const ORRERY = { center: vec(86, 30, -20) };
 
 export const CUBE = { center: vec(-32, 9, -3), half: 3.2 };
 export const HOOP = { center: vec(-58, 16, 12), radius: 3 };
+export const RUSK = { center: vec(-84, 22, 0), radius: 4.5 };
+export const GUST = { center: vec(-104, 34, 18), radius: 5 };
 
 export const INKWELL = { center: vec(6, 9, -38), radius: 4.5 };
+export const LODESTONE = { center: vec(24, 16, -64), radius: 4.5 };
+export const TICK = { center: vec(-6, 24, -88), radius: 5 };
 
 export const LOCKET = { center: vec(-8, -34, -10), radius: 5 };
+export const EWER = { center: vec(20, -52, 10), radius: 5 };
+export const TIDE = { center: vec(-30, -60, 22), radius: 4 };
+export const HUSH = { center: vec(0, -84, -14), radius: 7 };
 
-export const GATES = { sprig: 0, hoop: 2, inkwell: 4, locket: 6 };
+export const GATES = { sprig: 0, hoop: 2, inkwell: 5, locket: 8 };
 
 export const TITLE = "the shoal";
