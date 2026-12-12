@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { frameOf } from "../../src/engine/portals";
 import { BERRY, RING, SHOAL } from "../../src/worlds/galaxy/layout";
-import { PERIGEE, toMoon } from "../../src/worlds/galaxy/sky";
+import { PERIGEE, fromStation, toMoon } from "../../src/worlds/galaxy/sky";
 import { buildShoal } from "../../src/worlds/moon/scene/shoal";
 import { POD_SITE } from "../../src/worlds/moon/terrain";
 
@@ -22,7 +22,7 @@ describe("galaxy shoal in the moon sky", () => {
   });
 
   it("hangs Perigee over POD_SITE, and the galaxy's launch pad lands on the moon's", () => {
-    expect(shoal.perigee.position.clone().normalize().angleTo(v(POD_SITE))).toBeLessThan(1e-6);
+    expect(toMoon(fromStation(frameOf("pod", "station").origin)).normalize().angleTo(v(POD_SITE))).toBeLessThan(1e-6);
     expect(shoal.perigee.position.distanceTo(toMoon(PERIGEE.position))).toBeLessThan(1e-6);
     expect(toMoon(v(frameOf("moon-pad", "galaxy").origin)).distanceTo(v(frameOf("moon-pad", "moon").origin))).toBeLessThan(1e-4);
   });

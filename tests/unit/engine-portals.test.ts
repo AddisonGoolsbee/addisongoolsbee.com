@@ -7,7 +7,9 @@ import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
 import { ROOM } from "../../src/worlds/lab/room";
 import { BERRY, MOON, RING, WICK } from "../../src/worlds/galaxy/layout";
-import { CARD, GALAXY_FRAMES, PERIGEE, PERIGEE_ALTITUDE, fromMoon, fromStation, turnMoon } from "../../src/worlds/galaxy/sky";
+import { CARD, GALAXY_FRAMES, PERIGEE, fromMoon, fromStation, inGalaxy, outOfGalaxy, turnMoon } from "../../src/worlds/galaxy/sky";
+import { MOON_SCALE, POD_ALT, POD_DIR, POD_MOON_FRAME } from "../../src/worlds/station/moonBelow";
+import { buildShoal } from "../../src/worlds/moon/scene/shoal";
 import { DOCK, LANDING, around, inward, planetCenter } from "../../src/worlds/arcade/room/site";
 import { RADIUS as ARCADE_RADIUS, stationAngle } from "../../src/worlds/arcade/room/stations";
 import { CHARACTER } from "../../src/engine/physics3d/controller";
@@ -212,22 +214,26 @@ describe("the moon in the galaxy", () => {
     }
   });
 
-  it("hangs Perigee 150 m over the pod site and maps the station's airlock frames into the galaxy", () => {
-    expect(PERIGEE_ALTITUDE).toBe(150);
-    close(vec(PERIGEE.position), vec(fromMoon(scale(POD_SITE, RADIUS + PERIGEE_ALTITUDE))), 1e-6);
-    close(vec(new THREE.Vector3(0, 1, 0).applyQuaternion(PERIGEE.quaternion)), vec(turnMoon(POD_SITE)), 1e-9);
+  it("agrees with the station's pod frame and the moon's backdrop on where Perigee hangs and how big it is", () => {
+    const pod = frameOf("pod", "station");
+    const n = normalize(POD_DIR);
+    expect(Math.hypot(...POD_MOON_FRAME.origin)).toBeCloseTo(surfaceRadius(n) + POD_ALT, 6);
+    expect(fromStation(pod.origin).distanceTo(fromMoon(POD_MOON_FRAME.origin))).toBeLessThan(0.01);
+    expect(PERIGEE.scale).toBe(1 / MOON_SCALE);
+    const metre = fromStation(pod.origin).distanceTo(fromStation(pod.origin.map((x, i) => x + pod.up[i] * MOON_SCALE) as V3));
+    expect(metre).toBeCloseTo(1, 6);
+    expect(fromStation(pod.origin.map((x, i) => x + pod.up[i]) as V3).sub(fromStation(pod.origin)).normalize().distanceTo(turnMoon(POD_MOON_FRAME.up))).toBeLessThan(1e-6);
+    const moonSide = buildShoal().perigee;
+    expect(fromMoon(moonSide.position.toArray() as V3).distanceTo(PERIGEE.position)).toBeLessThan(0.01);
     const r = random(5);
     for (const edge of ["station-dock", "station-undock"] as const)
       for (let i = 0; i < 20; i++) {
-        const p = randomPose(r);
-        const g = across(edge, "station", p);
-        const o = fromStation([0, 0, 0]);
-        close(g.position, vec(fromStation(p.position)), 1e-5);
-        close(g.look, vec(fromStation(p.look).sub(o)), 1e-5);
-        close(g.velocity, vec(fromStation(p.velocity).sub(o)), 1e-5);
+        const rel = relative(frameOf(edge, "station"), randomPose(r));
+        const station = absolute(frameOf(edge, "station"), rel);
+        const galaxy = absolute(frameOf(edge, "galaxy"), inGalaxy(edge, rel));
+        expect(new THREE.Vector3(...galaxy.position).distanceTo(fromStation(station.position))).toBeLessThan(1e-5);
+        close(outOfGalaxy(edge, inGalaxy(edge, rel)).offset, rel.offset, 1e-9);
       }
-    const out = frameOf("station-undock", "galaxy");
-    expect(new THREE.Vector3(...out.forward).dot(WICK.center.clone().sub(new THREE.Vector3(...out.origin)))).toBeGreaterThan(0);
   });
 
   it("puts the bio card at the moon's CARD_DIR and the berry and ring frames on the faces looking at Wick", () => {

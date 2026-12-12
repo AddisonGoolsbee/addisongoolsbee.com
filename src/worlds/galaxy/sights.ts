@@ -13,6 +13,7 @@ function perigee() {
   const group = new Group();
   group.position.copy(PERIGEE.position);
   group.quaternion.copy(PERIGEE.quaternion);
+  group.scale.setScalar(PERIGEE.scale);
   group.add(buildExterior());
   const lamp = new OctahedronGeometry(1, 0);
   const lights = BEACONS.map((b) => {

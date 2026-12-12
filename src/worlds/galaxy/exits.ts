@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import { ROUTES, absolute, frameOf, relative, type EdgeId, type Relative, type V3 } from "../../engine/portals";
 import { facing, mix, on, toward } from "./kit/place";
 import { BERRY, MOON, RING, WICK } from "./layout";
-import { CARD, PERIGEE } from "./sky";
+import { CARD, PERIGEE, inGalaxy } from "./sky";
 
 export const RIDE_SPEED = 36;
 
@@ -17,10 +17,8 @@ export interface Exit {
 }
 
 const Y = new Vector3(0, 1, 0);
-const DOCK_FROM: V3 = [36, 16, 44];
-const DOCK_TO: V3 = [0, 1.6, 12];
-const dock = DOCK_TO.map((x, i) => x - DOCK_FROM[i]) as V3;
-const drift = Math.hypot(...dock) / 3;
+const GATE: V3 = [0, 1.62, 11];
+const GATE_VELOCITY: V3 = [0, 0, -2.5];
 
 const exits: Omit<Exit, "time">[] = [
   {
@@ -37,7 +35,7 @@ const exits: Omit<Exit, "time">[] = [
     route: ROUTES.station,
     dir: facing(WICK.center, PERIGEE.position, 0),
     tint: "berry",
-    end: relative(frameOf("station-dock", "station"), { position: DOCK_FROM, look: dock, velocity: dock.map((x) => x / drift) as V3 }),
+    end: relative(frameOf("station-dock", "station"), { position: GATE, look: [0, 0, -1], velocity: GATE_VELOCITY }),
   },
   {
     id: "berry",
@@ -65,7 +63,7 @@ const exits: Omit<Exit, "time">[] = [
   },
 ];
 
-export const endOf = (x: Pick<Exit, "edge" | "end">) => absolute(frameOf(x.edge, "galaxy"), x.end);
+export const endOf = (x: Pick<Exit, "edge" | "end">) => absolute(frameOf(x.edge, "galaxy"), inGalaxy(x.edge, x.end));
 
 export const EXITS: Exit[] = exits.map((x) => {
   const from = on(WICK.center, WICK.radius, x.dir).at;

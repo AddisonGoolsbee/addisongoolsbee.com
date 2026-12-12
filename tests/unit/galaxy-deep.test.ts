@@ -9,7 +9,7 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { SLOSH, around, ground, handleTop, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { MOON, MOON_DIR, tideAt } from "../../src/worlds/galaxy/planets/tide";
-import { FLOWERS } from "../../src/worlds/galaxy/planets/hush";
+import { FLOWERS, HUSH_TOP } from "../../src/worlds/galaxy/planets/hush";
 import { EWER, HUSH, TIDE } from "../../src/worlds/galaxy/layout";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
@@ -250,6 +250,15 @@ describe("the deep", () => {
     run(s, 0.5);
     expect(status(s).hushHits).toBe(1);
     expect(status(s).hushState).toBe("circle");
+  });
+
+  it("makes the Hush's first dive for the lamp-flower nearest you", () => {
+    for (const [i, f] of FLOWERS.entries()) {
+      const t = setup();
+      stand(t, "hush", on(HUSH.center, HUSH.radius, f.clone().add(HUSH_TOP.clone().multiplyScalar(0.3)).normalize()));
+      expect(run(t, 30, still, () => status(t).hushState === "travel")).toBe(true);
+      expect(status(t).hushFlower).toBe(i);
+    }
   });
 
   it("spares you while the Hush drinks", () => {

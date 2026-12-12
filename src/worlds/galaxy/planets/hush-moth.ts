@@ -10,7 +10,7 @@ export const MOTH = {
   perch: 1.45,
   arc: (110 * Math.PI) / 180,
   rise: 1.1,
-  circle: 2.6,
+  circle: 1.6,
   settle: 1.5,
   speed: 9,
   mark: 1.5,
@@ -105,9 +105,9 @@ export function createMoth(o: MothOptions) {
   };
 
   const plan = (player: Vector3) => {
-    flower = (flower + 1) % o.flowers.length;
-    const f = o.flowers[flower];
     const p = player.clone().sub(o.center).normalize();
+    flower = flower < 0 ? o.flowers.reduce((best, f, i) => (f.angleTo(p) < o.flowers[best].angleTo(p) ? i : best), 0) : (flower + 1) % o.flowers.length;
+    const f = o.flowers[flower];
     const gap = p.angleTo(f);
     axis.copy(gap > 0.15 && gap < MOTH.arc ? p : dir).cross(f);
     if (axis.lengthSq() < 1e-6) axis.copy(perpendicular(f));

@@ -1,7 +1,8 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from "three";
-import type { Frame } from "../../engine/portals";
-import { CARD_DIR, CARD_DISTANCE, PAD, POD_SITE, RADIUS, SPAWN, surfaceRadius } from "../moon/terrain";
-import { cross, headingTowards, normalize, scale, sub, tangent, type V3 } from "../moon/vec";
+import type { EdgeId, Frame, Relative } from "../../engine/portals";
+import { CARD_DIR, CARD_DISTANCE, PAD, SPAWN, surfaceRadius } from "../moon/terrain";
+import { MOON_SCALE, moonMatrix } from "../station/moonBelow";
+import { headingTowards, normalize, scale, tangent, type V3 } from "../moon/vec";
 import { BERRY, MOON, RING, WICK } from "./layout";
 
 const v = (p: V3) => new Vector3(p[0], p[1], p[2]);
@@ -17,22 +18,23 @@ export const turnMoon = (d: V3) => v(d).applyQuaternion(MOON_TURN);
 const MOON_UNTURN = MOON_TURN.clone().invert();
 export const toMoon = (p: Vector3) => p.clone().sub(MOON.center).applyQuaternion(MOON_UNTURN);
 
-export const PERIGEE_ALTITUDE = 150;
-
 const padBase = scale(normalize(PAD), surfaceRadius(normalize(PAD)));
 const padForward = normalize(tangent(headingTowards(PAD, SPAWN), normalize(PAD)));
 
-const stationAt: V3 = scale(POD_SITE, RADIUS + PERIGEE_ALTITUDE);
-const stationOut = normalize(tangent(sub(scale(normalize(PAD), MOON.center.distanceTo(WICK.center)), stationAt), POD_SITE));
-const stationRight = cross(POD_SITE, stationOut);
+const fromStationMatrix = new Matrix4().compose(MOON.center, MOON_TURN, new Vector3(1, 1, 1)).multiply(moonMatrix().invert());
+const perigeeAt = new Vector3();
+const perigeeTurn = new Quaternion();
+fromStationMatrix.decompose(perigeeAt, perigeeTurn, new Vector3());
 
-export const PERIGEE = {
-  position: fromMoon(stationAt),
-  quaternion: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(turnMoon(stationRight), turnMoon(POD_SITE), turnMoon(stationOut))),
-};
+export const PERIGEE = { position: perigeeAt, quaternion: perigeeTurn, scale: 1 / MOON_SCALE };
 
-export const fromStation = (p: V3) => v(p).applyQuaternion(PERIGEE.quaternion).add(PERIGEE.position);
+export const fromStation = (p: V3) => v(p).applyMatrix4(fromStationMatrix);
 const turnStation = (d: V3) => v(d).applyQuaternion(PERIGEE.quaternion);
+
+const edgeScale = (edge: EdgeId) => (edge === "station-dock" || edge === "station-undock" ? PERIGEE.scale : 1);
+const rescale = <T extends Relative>(r: T, k: number): T => ({ ...r, offset: scale(r.offset, k), velocity: scale(r.velocity, k) });
+export const inGalaxy = <T extends Relative>(edge: EdgeId, r: T): T => rescale(r, edgeScale(edge));
+export const outOfGalaxy = <T extends Relative>(edge: EdgeId, r: T): T => rescale(r, 1 / edgeScale(edge));
 
 const cardPose = new Object3D();
 cardPose.position.set(...scale(CARD_DIR, CARD_DISTANCE));
