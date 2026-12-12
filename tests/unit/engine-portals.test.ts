@@ -88,8 +88,8 @@ describe("edge table", () => {
     }
   });
 
-  it("refuses to convert through a side that has no frame yet", () => {
-    expect(() => frameOf("lab", "station")).toThrow(/lab.*station/);
+  it("refuses to convert through a side that has no frame", () => {
+    expect(() => frameOf("home-moon", "home")).toThrow(/home-moon.*home/);
   });
 
   it("gives every filled frame a unit up and a forward across it", () => {
