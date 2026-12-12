@@ -68,7 +68,7 @@ export function createHook(o: HookOptions) {
     character.heading(fwd).applyAxisAngle(character.up, -angle);
     const down = character.up.clone().negate();
     const out: Record<string, number | null> = {};
-    for (const d of [1.5, 3, 5]) {
+    for (const d of [0, 1.5, 3, 5]) {
       const from = character.body.position.clone().addScaledVector(fwd, d).addScaledVector(character.up, 0.8);
       const hit = world.raycast(from, down, 8, (b) => b !== character.body && b !== character.legs);
       out[`${d}m`] = hit ? r1(hit.distance - 0.8 - character.ride) : null;
