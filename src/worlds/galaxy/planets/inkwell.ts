@@ -6,7 +6,7 @@ import { SKY_PLACES, registerSky } from "../../../pocket/sky";
 import { lampMaterial, orient, type LampMaterial } from "../kit/art";
 import { HOLD, PULL, RANGE, beside, facing, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
-import { INKWELL, WICK } from "../layout";
+import { INKWELL, LODESTONE, WICK } from "../layout";
 
 export const inkwell: Planet = {
   id: "inkwell",
@@ -35,6 +35,9 @@ export const inkwell: Planet = {
     const homeDir = facing(c, WICK.center, 0.4);
     b.bloom({ id: "inkwell-home", pad: on(c, r, homeDir), to: "wick:inkwell", tint: "portal" });
     b.arrival(b.spot("wick", beside(c, r, homeDir, 1.9)));
+    const onDir = facing(c, LODESTONE.center, 0.8).applyAxisAngle(up, -0.9);
+    b.bloom({ id: "inkwell-on", pad: on(c, r, onDir), to: "lodestone:inkwell", tint: "crystal" });
+    b.spot("lodestone", beside(c, r, onDir, 1.8));
 
     for (let i = 0; i < 9; i++) {
       const u = hash(i, 8, 1) * 2 - 1;
