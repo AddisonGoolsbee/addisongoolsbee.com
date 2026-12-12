@@ -14,10 +14,11 @@ export const FOYER_HOLES = {
 export const FOYER: RoomSpec = {
   center: [0, 0, 0],
   size: [10, 4.2, 10],
-  wall: "dusk",
-  floor: ["night", "ink"],
-  ceiling: "abyss",
+  wall: "moonlit",
+  floor: ["paper-dim", "dusk"],
+  ceiling: "ink",
   holes: Object.values(FOYER_HOLES),
+  band: { height: 1.1, tint: "turquoise", rail: "gold" },
 };
 
 export const BOOTH = { center: [1.4, 0, 0.6] as [number, number, number], half: 0.8, height: 2.75, wall: 0.12 };
@@ -32,9 +33,9 @@ export const HALL_HOLES = {
 export const HALL: RoomSpec = {
   center: [-21, 0, 0],
   size: [12, 7.5, 26],
-  wall: "night",
-  floor: ["dusk", "night"],
-  ceiling: "abyss",
+  wall: "dusk",
+  floor: ["moonlit", "muted"],
+  ceiling: "night",
   tile: 2,
   holes: Object.values(HALL_HOLES),
 };
@@ -47,9 +48,9 @@ export const CORRIDOR_HOLES = {
 export const CORRIDOR: RoomSpec = {
   center: [21, 0, 0],
   size: [1.7, 2.6, 40],
-  wall: "muted",
-  floor: ["ink", "dusk"],
-  ceiling: "night",
+  wall: "paper-dim",
+  floor: ["turquoise", "lagoon-deep"],
+  ceiling: "ink",
   holes: Object.values(CORRIDOR_HOLES),
 };
 

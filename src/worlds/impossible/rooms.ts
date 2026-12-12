@@ -26,9 +26,7 @@ export function buildFoyer(b: Build) {
     [x0 + 0.25, z1 - 0.25],
     [x1 - 0.25, z1 - 0.25],
   ])
-    block(b, [0.5, y1, 0.5], [x, y1 / 2, z], "night", { outline: true });
-  for (const z of [z0 + 0.02, z1 - 0.02]) block(b, [x1 - x0, 0.08, 0.04], [0, 3.3, z], "gold", { solid: false });
-  for (const x of [x0 + 0.02, x1 - 0.02]) block(b, [0.04, 0.08, z1 - z0], [x, 3.3, 0], "gold", { solid: false });
+    block(b, [0.5, y1, 0.5], [x, y1 / 2, z], "turquoise", { outline: true });
   lamp(b, [1.6, 0.05, 1.6], [0, y1 - 0.03, 0], "paper");
   return { lab: at(FOYER_HOLES.lab), corridor: at(FOYER_HOLES.corridor), booth: buildBooth(b) };
 }
@@ -65,7 +63,7 @@ export function buildHall(b: Build) {
   for (const h of [HALL_HOLES.front, HALL_HOLES.back, HALL_HOLES.corridor]) stub(b, at(h), h.size, "gold-deep");
   const { x0, x1, z0, z1, y1 } = shell.inner;
   const [cx] = HALL.center;
-  for (let z = z0 + 3; z < z1 - 2; z += 4) for (const x of [cx - 3.6, cx + 3.6]) pillar(b, [x, 0, z], y1, 0.42, "dusk");
+  for (let z = z0 + 3; z < z1 - 2; z += 4) for (const x of [cx - 3.6, cx + 3.6]) pillar(b, [x, 0, z], y1, 0.42, "moonlit");
   block(b, [2.2, 0.03, z1 - z0 - 1.2], [cx, 0.015, (z0 + z1) / 2], "plum-deep", { solid: false, jitter: 0.08 });
   for (let z = z0 + 3; z < z1 - 2; z += 4) lamp(b, [0.3, 0.3, 0.3], [cx, y1 - 0.6, z], "paper");
   for (const x of [x0 + 0.02, x1 - 0.02]) block(b, [0.04, 0.12, z1 - z0], [x, 5.4, (z0 + z1) / 2], "gold", { solid: false });
@@ -80,7 +78,7 @@ export function buildCorridor(b: Build) {
   const [cx] = CORRIDOR.center;
   for (let z = z0 + 2, i = 0; z < z1 - 0.5; z += 2, i++) {
     lamp(b, [x1 - x0 - 0.2, 0.04, 0.16], [cx, y1 - 0.03, z], i % 5 === 4 ? "gold" : "paper");
-    for (const x of [x0 + 0.06, x1 - 0.06]) block(b, [0.12, y1, 0.14], [x, y1 / 2, z], "ink", { solid: false });
+    for (const x of [x0 + 0.06, x1 - 0.06]) block(b, [0.12, y1, 0.14], [x, y1 / 2, z], "turquoise", { solid: false });
   }
   block(b, [0.45, 0.5, 0.7], [x1 - 0.225, 0.25, MIDDLE], "night", { outline: true });
   const width = x1 - x0;

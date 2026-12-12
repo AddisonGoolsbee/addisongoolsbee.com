@@ -107,6 +107,7 @@ export interface RoomSpec {
   ceiling: string;
   holes?: Hole[];
   tile?: number;
+  band?: { height: number; tint: string; rail: string };
 }
 
 export interface Shell {
@@ -195,6 +196,28 @@ export function room(b: Build, spec: RoomSpec): Shell {
   wallRun(b, "x", z1 + WALL / 2, x0 - WALL, x1 + WALL, cy, h, of("s").map((x) => ({ ...x, at: x.at + cx })), spec.wall);
   wallRun(b, "z", x0 - WALL / 2, z0, z1, cy, h, of("w").map((x) => ({ ...x, at: x.at + cz })), spec.wall);
   wallRun(b, "z", x1 + WALL / 2, z0, z1, cy, h, of("e").map((x) => ({ ...x, at: x.at + cz })), spec.wall);
+  if (spec.band) {
+    const { height, tint, rail } = spec.band;
+    const skirt = (axis: "x" | "z", fixed: number, from: number, to: number, list: Hole[]) => {
+      const run = (a: number, c: number) => {
+        if (c - a < 1e-3) return;
+        const mid = (a + c) / 2;
+        block(b, axis === "x" ? [c - a, height, 0.06] : [0.06, height, c - a], axis === "x" ? [mid, cy + height / 2, fixed] : [fixed, cy + height / 2, mid], tint, { solid: false });
+        block(b, axis === "x" ? [c - a, 0.08, 0.1] : [0.1, 0.08, c - a], axis === "x" ? [mid, cy + height + 0.04, fixed] : [fixed, cy + height + 0.04, mid], rail, { solid: false });
+      };
+      let cursor = from;
+      for (const hole of [...list].sort((p, q) => p.at - q.at)) {
+        if ((hole.sill ?? 0) > height) continue;
+        run(cursor, hole.at - hole.size[0] / 2 - 0.1);
+        cursor = hole.at + hole.size[0] / 2 + 0.1;
+      }
+      run(cursor, to);
+    };
+    skirt("x", z0 + 0.03, x0, x1, of("n").map((x) => ({ ...x, at: x.at + cx })));
+    skirt("x", z1 - 0.03, x0, x1, of("s").map((x) => ({ ...x, at: x.at + cx })));
+    skirt("z", x0 + 0.03, z0, z1, of("w").map((x) => ({ ...x, at: x.at + cz })));
+    skirt("z", x1 - 0.03, z0, z1, of("e").map((x) => ({ ...x, at: x.at + cz })));
+  }
   const frames = new Map<Hole, Matrix4>();
   for (const hole of holes) {
     const f = holeFrame(b, spec, hole);
