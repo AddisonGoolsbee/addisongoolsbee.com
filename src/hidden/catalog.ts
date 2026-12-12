@@ -1,4 +1,10 @@
 import type { ModelSpec } from "../pocket/types";
+import { driveIn } from "./spots/driveIn";
+import { galaxy } from "./spots/galaxy";
+import { lab } from "./spots/lab";
+import { lighthouse } from "./spots/lighthouse";
+import { ringline } from "./spots/ringline";
+import { station } from "./spots/station";
 
 export interface Spot {
   id: string;
@@ -58,6 +64,12 @@ export const SPOTS: Spot[] = [
     route: "Ride a bubble. Stand on a bubble as it rises from the water and step off onto the cork as the bubble passes it, before the bubble pops",
     find: { name: "Cork Crumb", blurb: "A crumb of cork. It floats in water, in air, and in this, whatever this is.", model: { shape: "gem", color: "#d9a35b", accent: "#fff1c9" } },
   },
+  ...driveIn,
+  ...ringline,
+  ...lighthouse,
+  ...station,
+  ...galaxy,
+  ...lab,
 ];
 
 export const SPOT: Record<string, Spot> = Object.fromEntries(SPOTS.map((s) => [s.id, s]));
