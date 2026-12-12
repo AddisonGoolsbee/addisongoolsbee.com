@@ -288,7 +288,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions) {
     const u = ui;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    if (j.phase !== "ready") {
+    if (j.phase === "playing" || j.phase === "dropped") {
       ctx.font = `700 ${(small ? 34 : 46) * u}px ${FONT}`;
       ctx.fillStyle = STAR;
       ctx.fillText(String(j.score), W / 2, (small ? 10 : 14) * u);

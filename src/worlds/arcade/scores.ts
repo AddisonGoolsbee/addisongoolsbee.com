@@ -29,6 +29,6 @@ export function clearBests(storage: Storage, ids: string[]) {
 }
 
 export const formatRecord = (best: number, unit: string | undefined) =>
-  unit ? `${best.toLocaleString("en-US")} ${unit}` : best.toLocaleString("en-US");
+  unit ? `${best.toLocaleString("en-US")} ${best === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit}` : best.toLocaleString("en-US");
 
 export const formatDate = (date: Date) => date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
