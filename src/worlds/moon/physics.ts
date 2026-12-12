@@ -38,7 +38,10 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
   for (const mesh of [view.hatch.collar, view.hatch.shaft, view.pad.base]) world.addMesh(TriMesh.fromGeometry(mesh.geometry, mesh.matrixWorld, { cell: 1, friction: 0.9, restitution: 0.1 }));
   addColliders(world);
 
-  for (const b of view.boulders) world.add({ ...still, shape: sphere(b.radius), position: v(b.center) });
+  for (const { mesh } of view.boulders) {
+    const hull = convexGeometry(mesh.geometry, 48);
+    world.add({ ...still, shape: hull.shape, position: hull.center.clone().applyQuaternion(mesh.quaternion).add(mesh.position), quaternion: mesh.quaternion });
+  }
   const signUp = v(normalize(view.signBase));
   world.add({ ...still, shape: capsule(0.12, 1.3), position: v(view.signBase).addScaledVector(signUp, 0.65), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, signUp) });
 
