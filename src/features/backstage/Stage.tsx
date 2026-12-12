@@ -308,6 +308,7 @@ const Stage: Component<Props> = (props) => {
             metrics={metrics()}
             breakers={breakers()}
             reduced={reduced}
+            live={settledBack()}
             sound={sound}
             onBreaker={setBreaker}
             onDoor={() => navigate("/vault")}

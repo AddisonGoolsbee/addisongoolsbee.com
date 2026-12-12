@@ -147,6 +147,11 @@ test.describe("pull cord collapse", () => {
     await page.mouse.up();
     await expect.poll(async () => (await word.boundingBox())!.y).not.toBeCloseTo(start.y, -1);
 
+    const hanging = await handleCenter(page);
+    await page.keyboard.press("ArrowLeft");
+    await expect(cord(page)).toHaveAttribute("data-gravity", "left");
+    await expect.poll(async () => hanging.x - (await handleCenter(page)).x, { timeout: 8_000 }).toBeGreaterThan(30);
+
     await page.keyboard.press("ArrowUp");
     await expect(cord(page)).toHaveAttribute("data-gravity", "up");
     await expect
@@ -230,36 +235,57 @@ test.describe("pull cord collapse", () => {
     await back();
   });
 
-  test("the page corner steps aside while the page lies in a pile and returns after the rebuild", async ({ page }) => {
-    const corner = page.getByTestId("backstage-corner");
+  test("fallen buttons still work on a plain click while a drag still grabs them", async ({ page }) => {
     await ready(page);
-    await expect(corner).toHaveAttribute("aria-hidden", "false");
     await collapse(page);
-    await expect(corner).toHaveAttribute("aria-hidden", "true");
-    expect(await corner.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
-    await corner.focus();
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(600);
-    await expect(corner).toHaveAttribute("data-state", "front");
-    await expect(page.getByTestId("backstage")).toHaveCount(0);
-    await rebuild(page);
-    await expect(corner).toHaveAttribute("aria-hidden", "false");
+    const tile = (name: string) => scene(page).locator("button", { hasText: name }).first();
+    const at = async (name: string) => {
+      const b = (await tile(name).boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const five = await at("High five");
+    await page.mouse.click(five.x, five.y);
+    await expect(blurb(page)).toContainText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`);
+    await expect(cord(page)).toHaveAttribute("data-state", "down");
+
+    const log = await at("changelog");
+    await page.mouse.move(log.x, log.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(log.x - i * 12, log.y - i * 10);
+    await page.mouse.up();
+    await expect(changelog(page)).toHaveCount(0);
+    await expect.poll(async () => Math.hypot((await at("changelog")).x - log.x, (await at("changelog")).y - log.y)).toBeGreaterThan(30);
+
+    const moved = await at("changelog");
+    await page.mouse.click(moved.x, moved.y);
+    await expect(changelog(page)).toBeVisible();
+    await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
   });
 
-  test("the planets lead nowhere while the page lies in a pile and lead home again after the rebuild", async ({ page }) => {
-    const moon = page.getByTestId("destination-moon");
+  test("the page corner still turns the page while it lies in a pile, which rebuilds it first", async ({ page }) => {
+    const corner = page.getByTestId("backstage-corner");
+    await ready(page);
+    await collapse(page);
+    await expect(corner).toHaveAttribute("aria-hidden", "false");
+    const b = (await corner.boundingBox())!;
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), { x: b.x + b.width - 6, y: b.y + b.height - 6 })).toBe(
+      "backstage-corner",
+    );
+    await corner.focus();
+    await page.keyboard.press("Enter");
+    await expect(corner).not.toHaveAttribute("data-state", "front");
+    await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
+    await expect(scene(page)).toHaveCount(0);
+  });
+
+  test("the planets still lead to their worlds while the page lies in a pile", async ({ page }) => {
     await ready(page);
     const box = (await page.getByTestId("planet-berry").boundingBox())!;
-    await expect(moon).toHaveAttribute("tabindex", "0");
     await collapse(page);
-    await expect(moon).toHaveAttribute("tabindex", "-1");
+    await expect(page.getByTestId("destination-moon")).toHaveAttribute("tabindex", "0");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await moon.evaluate((el: HTMLElement) => el.click());
-    await page.waitForTimeout(900);
-    await expect(page).toHaveURL("/");
-    await expect(page.getByTestId("destination-veil")).toBeHidden();
-    await rebuild(page);
-    await expect(moon).toHaveAttribute("tabindex", "0");
+    await expect(page).toHaveURL("/arcade", { timeout: 15_000 });
+    await expect(page.locator("[data-collapse]")).toHaveCount(0);
   });
 
   test("a thrown planet knocks the pile, and pieces flying up swing the cord", async ({ page }) => {
@@ -283,7 +309,7 @@ test.describe("pull cord collapse", () => {
     await page.mouse.down();
     for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + ((width * 0.6 - from.x) * i) / 10, from.y + ((height * 0.75 - from.y) * i) / 10);
     await page.mouse.up();
-    await expect(berry).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    await expect(berry).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
     expect(Number(await scene(page).getAttribute("data-impacts"))).toBeGreaterThan(impacts);
     const moved = (await spots()).filter(([x, y], i) => Math.hypot(x - pile[i][0], y - pile[i][1]) > 15).length;
     expect(moved).toBeGreaterThan(0);
@@ -341,6 +367,19 @@ test.describe("pull cord collapse on a phone", () => {
     const start = (await word.boundingBox())!;
     await swipe(cdp, { x: start.x + start.width / 2, y: start.y + start.height / 2 }, 120, -300, 10);
     await expect.poll(async () => (await word.boundingBox())!.y).not.toBeCloseTo(start.y, -1);
+
+    const words = scene(page).locator(":scope > div > div");
+    const n = await words.count();
+    for (let k = 0; k < 4; k++) {
+      const b = (await words.nth(n - 2 - k * 7).boundingBox())!;
+      await swipe(cdp, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, 40 - (b.x + b.width / 2), 800 - (b.y + b.height / 2), 10);
+    }
+    const bag = await page.getByTestId("pocket").evaluate((host) => {
+      const r = host.shadowRoot!.querySelector('[data-testid="pocket-pouch"]')!.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.waitForTimeout(1_000);
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), bag)).toBe("pocket");
 
     await flick(cdp, page, /rising|idle/);
     await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });

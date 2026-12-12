@@ -66,7 +66,7 @@ const Lab = () => {
       <canvas ref={canvas} data-testid="lab-canvas" class="absolute inset-0 w-full h-full block" />
 
       <div class="absolute top-4 left-4 right-4 flex items-center gap-3 pointer-events-none">
-        <A href="/" data-testid="lab-home" class="press pointer-events-auto rounded-full bg-moonlit text-ink px-4 py-2 text-base font-semibold" on:pointerdown={stop}>
+        <A href="/" data-testid="lab-home" class="press pointer-events-auto rounded-full bg-moonlit text-ink px-4 py-2 text-base font-semibold 2xl:px-6 2xl:py-3 2xl:text-xl" on:pointerdown={stop}>
           ← Home
         </A>
         <div data-testid="lab-place" class="rounded-full bg-night/70 px-3 py-1.5 font-display text-sm sm:text-base text-starlight/90 ring-1 ring-starlight/10">

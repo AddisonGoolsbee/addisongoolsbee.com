@@ -23,9 +23,9 @@ export function dealJugs(rand: Rand, count = SUPPLY): Upcoming[] {
   return out;
 }
 
-export const forecastFor = (rand: Rand): Forecast => ({ dir: rand() < 0.5 ? -1 : 1, strength: 2 + Math.floor(rand() * 3) });
+export const forecastFor = (rand: Rand): Forecast => ({ dir: rand() < 0.5 ? -1 : 1, strength: 1 + Math.floor(rand() * 5) });
 
-export const windForce = (strength: number) => 0.4 + strength * 0.22;
+export const windForce = (strength: number) => 0.3 * strength ** 1.25;
 
 export function gustProfile(t: number) {
   if (t <= 0 || t >= 1) return 0;

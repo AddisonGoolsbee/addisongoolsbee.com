@@ -10,7 +10,7 @@ const BlurbButton: Component<Props> = (props) => {
   return (
     <div class="blurbButtons group">
       <span class="blurbButtonLabel">{props.text}</span>
-      <a href={props.href} target="_blank" rel="noopener">
+      <a href={props.href} target="_blank" rel="noopener" aria-label={props.text}>
         {props.icon}
       </a>
     </div>

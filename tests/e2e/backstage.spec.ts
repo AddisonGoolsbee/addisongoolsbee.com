@@ -169,6 +169,141 @@ test("a breaker switch changes the front of the page and is restored when it tur
   await expectUntouched(page, before);
 });
 
+type Pose = { x: number; y: number; a: number };
+
+const poseOf = (page: Page, id: string) =>
+  page.getByTestId(`prop-${id}`).evaluate((el: HTMLElement): Pose | null => {
+    const m = /translate\(([-\d.]+)px, ([-\d.]+)px\) rotate\(([-\d.]+)rad\)/.exec(el.style.transform);
+    return m ? { x: Number(m[1]), y: Number(m[2]), a: Number(m[3]) } : null;
+  });
+
+async function settledPose(page: Page, id: string) {
+  let last: Pose | null = null;
+  await expect
+    .poll(
+      async () => {
+        const now = await poseOf(page, id);
+        const still = !!now && !!last && Math.abs(now.x - last.x) < 0.05 && Math.abs(now.y - last.y) < 0.05;
+        last = now;
+        return still;
+      },
+      { intervals: [250], timeout: 15_000 },
+    )
+    .toBe(true);
+  return last!;
+}
+
+async function lift(page: Page, id: string, dy: number) {
+  const box = (await page.getByTestId(`prop-${id}`).boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(x, y - (dy * i) / 6);
+  return { x, y: y - dy };
+}
+
+test("the props are real bodies: a ball thrown up comes back down and a shoved water jug tips over", async ({ page }) => {
+  await openHome(page);
+  await turnAround(page);
+  await expect(page.getByTestId("prop-jug")).toHaveCSS("cursor", "grab");
+  const start = await settledPose(page, "ball-teal");
+
+  await lift(page, "ball-teal", 220);
+  await page.mouse.up();
+  await expect.poll(async () => (await poseOf(page, "ball-teal"))!.y, { intervals: [20] }).toBeLessThan(start.y - 120);
+  const landed = await settledPose(page, "ball-teal");
+  expect(landed.y).toBeGreaterThan(start.y - 5);
+
+  const jug = await settledPose(page, "jug");
+  expect(Math.abs(jug.a)).toBeLessThan(0.05);
+  await page.getByTestId("prop-jug").focus();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(120);
+  }
+  await expect.poll(async () => Math.abs((await poseOf(page, "jug"))!.a), { timeout: 10_000 }).toBeGreaterThan(0.9);
+  await turnBack(page);
+});
+
+test("every breaker changes the set: the lamp dims it, the dust settles and the motors stop the props mid air", async ({ page }) => {
+  await openHome(page);
+  await turnAround(page);
+  const table = page.locator(".bs-table");
+  expect(await table.evaluate((el) => getComputedStyle(el).filter)).toBe("none");
+  await page.getByTestId("breaker-stars").click();
+  await expect.poll(() => table.evaluate((el) => getComputedStyle(el).filter)).toContain("brightness");
+
+  const dust = page.getByTestId("backstage-dust");
+  await expect(dust).toHaveCSS("opacity", "1");
+  await page.getByTestId("breaker-dust").click();
+  await expect(dust).toHaveCSS("opacity", "0");
+
+  const start = await settledPose(page, "ball-red");
+  await page.getByTestId("breaker-motion").click();
+  await expect.poll(() => page.locator(".bs-orb").first().evaluate((el) => getComputedStyle(el).translate)).not.toBe("none");
+  await lift(page, "ball-red", 150);
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  const hung = (await poseOf(page, "ball-red"))!;
+  expect(hung.y).toBeLessThan(start.y - 100);
+  await page.waitForTimeout(500);
+  expect((await poseOf(page, "ball-red"))!.y).toBeCloseTo(hung.y, 1);
+
+  await page.getByTestId("breaker-motion").click();
+  await expect.poll(async () => (await poseOf(page, "ball-red"))!.y).toBeGreaterThan(hung.y + 80);
+  await turnBack(page);
+});
+
+test("the set carries no instructions", async ({ page }) => {
+  await openHome(page);
+  await turnAround(page);
+  await expect(rig(page).getByText(/turn it back|reset/i)).toHaveCount(0);
+  await turnBack(page);
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 800],
+  [390, 844],
+  [320, 568],
+]) {
+  test.describe(`at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("labels and breakers are readable, uncovered and on screen", async ({ page }) => {
+      await openHome(page);
+      await turnAround(page);
+      const report = await page.evaluate(() => {
+        const box = (el: Element) => el.getBoundingClientRect();
+        const hits = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const cover = [...document.querySelectorAll(".bs-orb, .bs-motor")].map(box);
+        return {
+          headers: [...document.querySelectorAll(".bs-header-label")].map((el) => {
+            const r = box(el);
+            return { left: r.left, right: r.right, covered: cover.some((c) => hits(r, c)) };
+          }),
+          curtains: [...document.querySelectorAll(".bs-curtain-label")].map((el) => [box(el).left, box(el).right]),
+          breakers: [...document.querySelectorAll(".bs-breaker-label")].map((el) => {
+            const r = box(el);
+            return { size: parseFloat(getComputedStyle(el).fontSize), left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+          }),
+        };
+      });
+      for (const h of report.headers) expect(h).toMatchObject({ covered: false });
+      for (const h of report.headers) expect(h.left >= 0 && h.right <= width).toBe(true);
+      for (const [left, right] of report.curtains) expect(left >= 0 && right <= width).toBe(true);
+      expect(report.breakers).toHaveLength(4);
+      for (const b of report.breakers) {
+        expect(b.size).toBeGreaterThanOrEqual(10);
+        expect(b.left >= 0 && b.right <= width && b.top >= 0 && b.bottom <= height).toBe(true);
+      }
+      await expect(page.getByTestId("backstage-stage-door")).toBeInViewport({ ratio: 0.9 });
+      await turnBack(page);
+    });
+  });
+}
+
 test("the stage door opens onto the vault and leaving cleans up everything", async ({ page }) => {
   await openHome(page);
   await turnAround(page);

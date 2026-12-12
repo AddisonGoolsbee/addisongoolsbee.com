@@ -98,7 +98,7 @@ const VaultWorld: Component = () => {
       <A
         href="/"
         data-testid="vault-home"
-        class="press absolute top-4 left-4 z-10 rounded-full bg-moonlit-hi px-4 py-2 text-ink font-semibold text-base hover:-translate-y-0.5 active:translate-y-0.5"
+        class="press absolute top-4 left-4 z-10 rounded-full bg-moonlit-hi px-4 py-2 text-ink font-semibold text-base 2xl:px-6 2xl:py-3 2xl:text-xl hover:-translate-y-0.5 active:translate-y-0.5"
         on:pointerdown={(e) => e.stopPropagation()}
       >
         ← Home

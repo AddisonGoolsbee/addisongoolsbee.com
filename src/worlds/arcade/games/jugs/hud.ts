@@ -50,6 +50,8 @@ const ICON = {
 const glyph = (d: string) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
+const signed = (n: number, plus: string) => `${n < 0 ? "−" : n > 0 ? plus : ""}${Math.abs(n).toLocaleString("en-US")}`;
+
 const action = "h-11 flex-1 min-w-0 whitespace-nowrap px-3 text-sm sm:text-base";
 const chip = "pointer-events-auto rounded-2xl bg-moonlit/90 shadow-float px-3 py-2 text-ink";
 const tool = "w-9 h-9 grid place-items-center bg-moonlit/90 text-ink/70 shadow-float";
@@ -84,34 +86,39 @@ export class Hud {
     "div",
     "w-[min(23rem,calc(100vw-2rem))] max-h-full flex flex-col overflow-hidden paper rounded-3xl shadow-float text-ink font-sans transition-all duration-700 ease-spring",
   );
-  private readonly body = el("div", "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-4 sm:px-6 sm:pt-6");
-  private readonly more = el(
-    "div",
-    "pointer-events-none absolute inset-x-0 bottom-full flex h-12 items-end justify-center pb-1 bg-gradient-to-t from-moonlit via-moonlit/80 to-transparent transition-opacity duration-300",
-  );
+  private readonly body = el("div", "grid content-start min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-4 sm:px-6 sm:pt-6");
+  private readonly more = el("div", "pointer-events-none hidden justify-center -mt-1 mb-2 transition-opacity duration-300");
+  private details?: HTMLElement;
   private readonly sum = el("div", "flex items-center justify-between gap-3");
   private readonly actions = el("div", "flex gap-2 mt-3");
-  private readonly footer = el("div", "relative shrink-0 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 border-t border-ink/15");
-  private readonly playing: HTMLElement[] = [];
-  private readonly sizes = new ResizeObserver(() => this.fade());
+  private readonly footer = el("div", "shrink-0 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 border-t border-ink/15");
+  private readonly top = el("div", "absolute left-3 right-3 sm:right-[60px] top-3 flex items-start justify-between gap-2");
+  private readonly bottom = el("div", "absolute inset-x-3 bottom-3 flex items-end justify-between gap-3");
+  private readonly zoomed: HTMLElement[] = [];
+  private readonly playing = [this.top, this.bottom];
+  private readonly sizes = new ResizeObserver(() => this.measure());
+  private narrow = false;
+  private icons = { first: 34, rest: 22 };
+  private items: { items: Upcoming[]; holding: boolean } = { items: [], holding: false };
+  insets = { top: 0, bottom: 0 };
   private lastQueue = "";
   private countUp = 0;
 
   constructor() {
-    const top = el("div", "absolute left-3 right-12 top-3 flex items-start justify-between gap-2");
     const topLeft = el("div", `${chip} min-w-0`);
     topLeft.append(this.piece, this.queue);
     const topRight = el("div", `${chip} shrink-0 text-right`);
-    top.append(topLeft, topRight);
-    const tools = el("div", "absolute right-1.5 top-16 flex flex-col gap-2");
+    topLeft.dataset.testid = "jugs-pieces";
+    topRight.dataset.testid = "jugs-stats";
+    this.top.append(topLeft, topRight);
+    const tools = el("div", "flex gap-2");
     tools.append(this.restart, this.mute);
     this.overhang.append(this.overhangValue, el("span", "text-xs text-muted ml-1", "overhang"));
     topRight.append(this.height, el("div", "text-xs text-muted", "tallest standing"), this.overhang, this.forecast);
-    const bottom = el("div", "absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-end gap-3");
-    const actions = el("div", "flex items-center gap-3 ml-auto");
+    const actions = el("div", "flex items-center gap-3");
     actions.append(this.rotate, this.exhibit);
-    bottom.append(actions);
-    this.playing.push(top, tools, bottom);
+    this.bottom.append(tools, actions);
+    this.zoomed.push(topLeft, topRight, tools, actions, this.banner, this.card);
     for (const e of this.playing) e.classList.add("transition-opacity", "duration-300");
     this.rotate.setAttribute("aria-label", "Turn jug");
     this.rotate.dataset.testid = "jugs-rotate";
@@ -129,19 +136,35 @@ export class Hud {
     this.artwork.dataset.testid = "jugs-artwork";
     this.card.dataset.testid = "jugs-placard";
     this.more.append(el("span", "rounded-full bg-ink/80 px-3 py-0.5 text-[0.7rem] font-display text-moonlit shadow-float", "more below ↓"));
+    this.more.dataset.testid = "jugs-more";
     this.footer.append(this.more, this.sum, this.actions);
     this.card.append(this.body, this.footer);
     this.body.addEventListener("scroll", () => this.fade(), { passive: true });
-    this.sizes.observe(this.body);
+    for (const e of [this.body, this.top, this.bottom]) this.sizes.observe(e);
     this.hideCard();
     this.slot.append(this.card);
-    this.el.append(this.artwork, top, tools, this.banner, bottom, this.slot);
+    this.el.append(this.artwork, this.top, this.banner, this.bottom, this.slot);
   }
 
-  layout(wide: boolean) {
+  layout(wide: boolean, w: number, h: number) {
+    const zoom = wide ? Math.round(Math.min(2, Math.max(1, Math.min(w / 1280, h / 760))) * 20) / 20 : 1;
+    for (const e of this.zoomed) e.style.zoom = String(zoom);
     this.slot.className = wide
-      ? "absolute inset-y-4 right-[6%] flex items-center pointer-events-none"
-      : "absolute inset-x-4 bottom-4 top-[38%] flex items-end justify-center pointer-events-none";
+      ? "absolute inset-y-4 right-[max(6%,60px)] flex items-center pointer-events-none"
+      : "absolute inset-x-4 bottom-4 flex items-end justify-center pointer-events-none";
+    this.slot.style.top = wide ? "" : "max(0.75rem, min(38%, calc(100% - 28rem)))";
+    const narrow = w < 420;
+    if (narrow !== this.narrow) {
+      this.narrow = narrow;
+      this.icons = narrow ? { first: 26, rest: 16 } : { first: 34, rest: 22 };
+      this.lastQueue = "";
+      this.setQueue(this.items.items, this.items.holding);
+    }
+  }
+
+  private measure() {
+    this.insets = { top: this.top.offsetTop + this.top.offsetHeight, bottom: this.el.offsetHeight - this.bottom.offsetTop };
+    this.fade();
   }
 
   setMuted(muted: boolean) {
@@ -152,7 +175,7 @@ export class Hud {
   }
 
   cardLeft() {
-    return this.slot.offsetLeft + this.card.offsetLeft;
+    return this.slot.offsetLeft;
   }
 
   setPiece(n: number, forecast: { dir: number; strength: number }) {
@@ -162,11 +185,12 @@ export class Hud {
   }
 
   setQueue(items: Upcoming[], holding: boolean) {
+    this.items = { items, holding };
     const key = items.map((u) => u.kind + u.gilded).join() + holding;
     if (key === this.lastQueue) return;
     this.lastQueue = key;
     this.queue.innerHTML = items
-      .map((u, i) => `<span class="${i === 0 && holding ? "" : "opacity-60"}">${icon(u, i === 0 ? 34 : 22)}</span>`)
+      .map((u, i) => `<span class="${i === 0 && holding ? "" : "opacity-60"}">${icon(u, i === 0 ? this.icons.first : this.icons.rest)}</span>`)
       .join("");
   }
 
@@ -197,6 +221,10 @@ export class Hud {
 
   private fade() {
     const b = this.body;
+    const over = b.scrollHeight > b.clientHeight + 1;
+    this.details?.classList.toggle("order-last", over);
+    this.more.classList.toggle("hidden", !over);
+    this.more.classList.toggle("flex", over);
     this.more.classList.toggle("opacity-0", b.scrollTop + b.clientHeight >= b.scrollHeight - 4);
   }
 
@@ -216,21 +244,26 @@ export class Hud {
     const body = this.body;
     body.replaceChildren();
     body.scrollTop = 0;
-    const list = el("ul", "mt-4 border-t border-ink/15 pt-3 space-y-1 text-sm");
+    const list = el("ul", "mt-3 border-t border-ink/15 pt-3 space-y-1 text-sm");
+    list.dataset.testid = "jugs-lines";
     for (const line of c.lines) {
       const li = el("li", "flex justify-between gap-4");
-      const sign = line.points < 0 ? "−" : "+";
-      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", `${sign}${Math.abs(line.points).toLocaleString("en-US")}`));
+      li.append(el("span", "", line.label), el("span", "tabular-nums font-semibold", signed(line.points, "+")));
       list.append(li);
     }
     if (!c.lines.length) list.append(el("li", "text-muted", "Nothing left standing to score."));
-    body.append(
-      el("div", "text-[0.7rem] uppercase tracking-[0.2em] text-muted", c.kicker),
-      el("h2", "font-display text-xl sm:text-2xl font-semibold italic leading-tight mt-2", c.placard.title),
-      el("div", "text-sm mt-1", `You, ${c.year}`),
+    const details = el("div", "mt-3");
+    details.append(
+      el("div", "text-sm", `You, ${c.year}`),
       el("div", "text-sm text-muted", c.placard.medium),
       el("blockquote", "mt-3 font-display italic text-base leading-snug", `“${c.placard.critic}”`),
       el("div", "text-xs text-muted mt-1", "said a critic, deadpan"),
+    );
+    this.details = details;
+    body.append(
+      el("div", "text-[0.7rem] uppercase tracking-[0.2em] text-muted", c.kicker),
+      el("h2", "font-display text-xl sm:text-2xl font-semibold italic leading-tight mt-2", c.placard.title),
+      details,
       list,
     );
     const value = el("span", "font-display text-3xl sm:text-4xl font-semibold leading-none text-turquoise tabular-nums", "0");
@@ -249,7 +282,7 @@ export class Hud {
     const start = performance.now();
     const tick = (now: number) => {
       const k = c.animate ? Math.min(1, (now - start) / 900) : 1;
-      value.textContent = Math.round(c.total * (1 - Math.pow(1 - k, 3))).toLocaleString("en-US");
+      value.textContent = signed(Math.round(c.total * (1 - Math.pow(1 - k, 3))), "");
       if (k < 1 && this.card.isConnected) this.countUp = requestAnimationFrame(tick);
     };
     this.countUp = requestAnimationFrame(tick);

@@ -3,6 +3,7 @@ import Confetti from "./Confetti";
 
 const Party = () => {
   const isMobile = window.innerWidth < 640;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   createEffect(() => {
     const spawnCircles = () => {
@@ -22,7 +23,7 @@ const Party = () => {
 
       const getRainbowColor = (index: number, total: number): string => {
         const hue = (index / total) * 360;
-        return `hsl(${hue}, 100%, 50%)`;
+        return `hsl(${hue}, 80%, 62%)`;
       };
 
       const rowHeight = 100 / (numRows - 1);
@@ -54,7 +55,8 @@ const Party = () => {
             row * rowHeight * sphereHeightScale +
             (100 - sphereHeightScale * 100)
           }dvh - ${ballRadius * ((row + (row > 0 ? 1 : 0)) / numRows)}px)`;
-          circle.style.animationDelay = `${animationDelay}s`;
+          circle.style.animationDelay = `${still ? -animationDelay : animationDelay}s`;
+          if (still) circle.style.animationPlayState = "paused";
           circle.style.animationDuration = `${speed}s`;
           circle.style.animationIterationCount = "infinite";
 

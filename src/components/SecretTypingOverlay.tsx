@@ -34,6 +34,7 @@ const SecretTypingOverlay = () => {
     }
 
     if (e.metaKey || e.ctrlKey) return;
+    if (e.key === "Tab" || (e.key === "Enter" && active && active !== document.body)) return;
 
     // prevent "start with space"
     if (typed() === "" && e.key === " ") return;

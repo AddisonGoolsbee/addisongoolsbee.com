@@ -292,10 +292,9 @@ export function createInteract(o: InteractOptions) {
       act("key");
       return;
     }
-    if (e.key !== "Tab") return;
+    if (e.key !== "Tab" || !key.isConnected || document.activeElement === key) return;
     e.preventDefault();
-    if (key.isConnected) key.focus();
-    else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    key.focus();
   };
 
   o.surface.addEventListener("pointerdown", onDown);

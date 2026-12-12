@@ -87,6 +87,43 @@ test("every turn input turns by the same step, and Space still drops after click
   expect(await turns()).toBe("3");
 });
 
+test("a quick flick and a click drop the jug where the pointer is", async ({ page }) => {
+  await open(page);
+  await ready(page);
+  const box = (await canvas(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height * 0.45);
+  await page.waitForTimeout(120);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45);
+  await expect(jugs(page)).toHaveAttribute("data-placed", "1");
+  expect(Math.abs(Number(await jugs(page).getAttribute("data-dropped")))).toBeLessThanOrEqual(1);
+  await expect(jugs(page)).toHaveAttribute("data-standing", "1", { timeout: 10_000 });
+});
+
+const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+test("the HUD leaves the pocket corner clear and grows with a big screen", async ({ page }) => {
+  await open(page);
+  await ready(page);
+  const ids = ["jugs-pieces", "jugs-stats", "jugs-restart", "jugs-mute", "jugs-rotate", "jugs-exhibit"];
+  const heights: number[] = [];
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 700, height: 900 },
+    { width: 1440, height: 900 },
+    { width: 2560, height: 1440 },
+  ]) {
+    await page.setViewportSize(size);
+    await ready(page);
+    const pouch = await page.getByTestId("pocket-pouch").evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+    for (const id of ids) {
+      const rect = await page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+      expect(overlaps(rect, pouch), `${id} at ${size.width}x${size.height}`).toBe(false);
+    }
+    heights.push((await page.getByTestId("jugs-exhibit").boundingBox())!.height);
+  }
+  expect(heights[3]).toBeGreaterThan(heights[2] * 1.5);
+});
+
 test("arrow keys aim the jug", async ({ page }) => {
   await open(page);
   await ready(page);
@@ -244,6 +281,20 @@ test.describe("on a phone", () => {
       await expect(page.getByTestId("jugs-total")).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId("jugs-again")).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId("jugs-leave")).toBeInViewport({ ratio: 1 });
+      const lines = await page.getByTestId("jugs-lines").evaluate((list) => {
+        const view = list.parentElement!.getBoundingClientRect();
+        const pill = document.querySelector('[data-testid="jugs-more"]')!.getBoundingClientRect();
+        const rows = [...list.children].map((li) => li.getBoundingClientRect());
+        return {
+          covered: rows.filter((r) => pill.height > 0 && Math.max(r.top, view.top) < pill.bottom && pill.top < Math.min(r.bottom, view.bottom)).length,
+          cut: rows.filter((r) => r.top < view.top || r.bottom > view.bottom + 1).length,
+        };
+      });
+      expect(lines.covered, `${size.width}x${size.height}`).toBe(0);
+      if (size.height > size.width) expect(lines.cut, `${size.width}x${size.height}`).toBe(0);
+      const pouch = await page.getByTestId("pocket-pouch").evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+      const card = await page.getByTestId("jugs-placard").evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+      expect(overlaps(card, pouch), `placard at ${size.width}x${size.height}`).toBe(false);
     }
   });
 });

@@ -148,6 +148,16 @@ body {
     }
   }
 
+  .group:focus-within .blurbButtonLabel {
+    @apply opacity-100;
+    transform: translate(-50%, 0) rotate(6deg);
+  }
+
+  .blurb-scroll[data-more] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+  }
+
   @media (hover: none) and (pointer: coarse) {
     .group:active .blurbButtonLabel {
       @apply opacity-100;
@@ -338,6 +348,15 @@ img[data-portrait="particles"] {
   }
   .starfield {
     display: none;
+  }
+  .navbarButton:not(.text-transparent) {
+    color: theme(colors.ink);
+  }
+  .navbarButton::after {
+    display: none;
+  }
+  img[alt="logo"] {
+    filter: invert(1);
   }
   .shadow-float {
     box-shadow: none;

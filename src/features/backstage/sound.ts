@@ -63,6 +63,15 @@ export function createSound() {
       tone(420, 300, 0.05, 0.12, "square", 0.002);
       noise(0.03, 1800, 3, 0.16, 0.07);
     },
+    bump(strength: number, heavy: boolean) {
+      if (heavy) {
+        tone(88, 46, 0.22, 0.12 + 0.3 * strength, "sine");
+        noise(0.08, 420, 1.2, 0.05 + 0.14 * strength);
+        return;
+      }
+      tone(320 + 200 * strength, 180, 0.06, 0.04 + 0.14 * strength, "triangle");
+      noise(0.03, 1800, 2, 0.04 + 0.1 * strength);
+    },
     knock() {
       tone(95, 55, 0.16, 0.3, "sine");
       noise(0.06, 500, 1.5, 0.12);
