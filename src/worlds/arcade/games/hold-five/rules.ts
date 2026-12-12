@@ -3,7 +3,7 @@ import { PICTURES, rankOf, type Picture } from "../../casino/glyphs";
 
 export const COPIES = 5;
 export const HANDS = ["Nothing", "One pair", "Two pairs", "Three of a kind", "Full house", "Four of a kind", "Five of a kind"];
-export const PAYS = [0, 2, 3, 4, 6, 8, 16];
+export const PAYS = [1, 2, 2, 2, 2, 4, 8];
 export const capFor = (streak: number) => Math.min(5, 2 + streak);
 
 export const shuffled = (rng: Rng): Picture[] => rng.shuffle(PICTURES.flatMap((p) => Array<Picture>(COPIES).fill(p)));
