@@ -412,7 +412,7 @@ export class CharacterController {
       this.airTime += h;
     }
     const groundVel = new Vector3();
-    if (this.ground?.body) this.ground.body.pointVelocity(this.ground.point, groundVel);
+    if (this.ground?.body) this.ground.body.pointVelocity(b.position, groundVel);
     this.world.gravityAt(b.position, g);
     if (this.ground) {
       const x = this.ground.distance - this.ride;
