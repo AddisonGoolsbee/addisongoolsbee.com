@@ -3,6 +3,7 @@ import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js
 import { createStore } from "solid-js/store";
 import HomePill from "../../components/HomePill";
 import { dissolve, leave, take } from "../../engine/handoff";
+import { HEADLAMP } from "../ringline/routes";
 import { setJugMuted } from "../../engine/props/jug";
 import { clearProgress } from "./save";
 import { loadMuted, StationSound, storeMuted } from "./sound";
@@ -22,7 +23,7 @@ const StationWorld: Component = () => {
   const [ready, setReady] = createSignal(false);
   const [intro, setIntro] = createSignal(false);
   const [muted, setMuted] = createSignal(loadMuted());
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || arrival ? 0 : 1, ms: 0 });
+  const [fade, setFade] = createSignal(arrival?.edge === "headlamp" ? { color: HEADLAMP.color, opacity: 1, ms: 0 } : { color: "#05070f", opacity: reducedMotion || arrival ? 0 : 1, ms: 0 });
   const [hud, setHud] = createStore<HudState>({
     mode: "intro",
     area: "airlock",

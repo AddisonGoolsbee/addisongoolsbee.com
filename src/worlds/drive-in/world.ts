@@ -1,5 +1,6 @@
 import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Object3D } from "three";
 import { box, solveLaunch, uniform, type Body } from "../../engine/physics3d";
+import type { Handoff } from "../../engine/handoff";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
 import { faceted, moonlight, toon, withOutline } from "../../engine/style";
@@ -10,6 +11,7 @@ import { FAR } from "../../pocket/farPlaces";
 import { createFilm } from "./film";
 import { BOOTH, buildBooth, buildCars, buildGate, buildLot, buildNucleus, buildScreen, buildSnackBar, buildVent, CATWALK, GATE, SCREEN, SPAWN, VENT_A, VENT_B } from "./lot";
 import { buildSky, TAIL } from "./sky";
+import { createWays } from "./ways";
 
 export interface DriveInStatus {
   delay: number;
@@ -19,6 +21,8 @@ export interface DriveInStatus {
   vents: string;
   lift: number;
   area: string;
+  riding: number;
+  via: string;
 }
 
 export interface DriveInOptions {
@@ -26,8 +30,10 @@ export interface DriveInOptions {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   onStatus(s: DriveInStatus): void;
+  arrival: Handoff | null;
   onFade(on: boolean): void;
   onHome(): void;
+  onTravel(route: string, h: Handoff): void;
 }
 
 const G = 6;
@@ -194,6 +200,10 @@ export function createDriveIn(o: DriveInOptions) {
   world.sync();
   film.settle();
 
+  const ways = createWays({ rig, arrival: o.arrival, travel: o.onTravel });
+  rig.own(ways.dispose);
+  rig.use({ after: () => ways.after() });
+
   const streak = new Mesh(new IcosahedronGeometry(0.25, 1), new MeshBasicMaterial({ color: "#e8f8ff" }));
   streak.visible = false;
   scene.add(streak);
@@ -337,6 +347,7 @@ export function createDriveIn(o: DriveInOptions) {
         if (k >= 1 && state.streak < 2.6) sky.boost();
       }
       sky.update(dt, o.reduced);
+      ways.frame();
 
       o.onStatus({
         delay: Math.round(state.delay * 10) / 10,
@@ -346,6 +357,8 @@ export function createDriveIn(o: DriveInOptions) {
         vents: vents.map((_, i) => (erupting(i) ? 1 : 0)).join(","),
         lift: Math.round(state.lift * 100) / 100,
         area: area(),
+        riding: ways.riding ? 1 : 0,
+        via: ways.via,
       });
     },
   });

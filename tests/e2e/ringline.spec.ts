@@ -25,11 +25,14 @@ type Probe = {
   setDial(i: number, glyph: string): void;
   ticket(): V;
   turnstile(): V;
+  lamp(): { from: V; dir: V; up: V };
 };
+
+type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean; hold(id: string | null): void };
 
 declare global {
   interface Window {
-    __pocket: { found(id: string): boolean; items(): string[] };
+    __pocket: PocketHook;
   }
 }
 
@@ -207,15 +210,71 @@ test("jumping off and beating the train across the rock to the next platform is 
   await expect.poll(() => page.evaluate(() => window.__pocket.found("ringline-shortcut")), { timeout: 5_000 }).toBe(true);
 });
 
-test("the Ticket to the Edge punched in the cab takes the train off the loop to the lighthouse", async ({ page }) => {
+test("the Ticket to the Edge punched in the cab takes the train off the loop to the lighthouse jetty, and its regulator backs you onto the loop", async ({ page }) => {
+  test.setTimeout(90_000);
   await open(page, { items: ["ringline-edge-ticket"], found: ["ringline-edge-ticket"], held: "ringline-edge-ticket" });
   await probe(page, intoCab);
   await expect(root(page)).toHaveAttribute("data-cab", "1");
   await page.mouse.down();
   await page.mouse.up();
   await expect(root(page)).toHaveAttribute("data-leaving", "1", { timeout: 4_000 });
-  await expect(page).toHaveURL(/\/lighthouse$/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/lighthouse$/, { timeout: 20_000 });
   expect(await page.evaluate(() => window.__pocket.found("ringline-last-stop"))).toBe(true);
+  type Lamp = { feet(): V; cab(x: number, y: number, z: number): V; throttle(): V; stand(x: number, y: number, z: number): void; facePoint(x: number, y: number, z: number): void };
+  const lamp = page.getByTestId("lighthouse");
+  const lh = <T>(fn: (p: Lamp, a: unknown) => T, a?: unknown) => page.evaluate(([f, x]) => new Function("p", "a", `return (${f})(p, a)`)((window as unknown as { __lighthouse: Lamp }).__lighthouse, x) as T, [fn.toString(), a] as const);
+  await expect(lamp).toHaveAttribute("data-via", "last-stop", { timeout: 20_000 });
+  await expect.poll(async () => Number(await lamp.getAttribute("data-train")), { timeout: 15_000 }).toBe(12.6);
+  const feet = await lh((p) => p.feet());
+  const cab = await lh((p) => p.cab(0, 0, -1));
+  expect(Math.hypot(feet[0] - cab[0], feet[2] - cab[2])).toBeLessThan(1.2);
+  await page.mouse.move(640, 400);
+  await lh((p) => {
+    p.stand(...p.cab(-0.2, 0.15, -1.05));
+  });
+  await page.waitForTimeout(200);
+  await lh((p) => p.facePoint(...p.throttle()));
+  await page.mouse.move(641, 400);
+  await page.mouse.move(640, 400);
+  await expect(hover(page)).toHaveAttribute("data-hover", "throttle");
+  await drag(page, 0, -340);
+  await expect(page).toHaveURL(/\/ringline$/, { timeout: 20_000 });
+  await expect(root(page)).toHaveAttribute("data-via", "last-stop", { timeout: 20_000 });
+  await expect(root(page)).toHaveAttribute("data-cab", "1");
+  await expect.poll(async () => (await probe(page, (p) => p.train())).dir, { timeout: 12_000 }).toBe(-1);
+});
+
+test("pushing out along the parked engine's headlamp beam lands you behind the station telescope, and the telescope pulls you back down it", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  const lamp = await probe(page, (p) => p.lamp());
+  await probe(page, (p, a) => {
+    const { from, dir, up } = a as { from: V; dir: V; up: V };
+    const at = (k: number, u: number) => [0, 1, 2].map((i) => from[i] + dir[i] * k + up[i] * u) as V;
+    p.stand(...at(2.2, -0.9), ...up);
+    p.facePoint(...at(40, 0));
+    p.press("KeyW", true);
+  }, lamp);
+  await expect(root(page)).toHaveAttribute("data-riding", "1", { timeout: 4_000 });
+  await expect(page).toHaveURL(/\/station$/, { timeout: 15_000 });
+  const station = page.getByTestId("station");
+  await expect(station).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(station).toHaveAttribute("data-mode", "play");
+  type Station = { use(id: string): void; face(at: V): void };
+  const st = <T>(fn: (p: Station, a: unknown) => T, a?: unknown) => page.evaluate(([f, x]) => new Function("p", "a", `return (${f})(p, a)`)((window as unknown as { __station: Station }).__station, x) as T, [fn.toString(), a] as const);
+  await st((p) => p.use("telescope"));
+  await expect(station).toHaveAttribute("data-mode", "scope");
+  const sight = [-0.35, 0.1, -1].map((x) => x / Math.hypot(0.35, 0.1, 1));
+  await st((p, a) => p.face((a as number[]).map((d, i) => [2.6, 1.55, -35.6][i] + d * 640) as V), sight);
+  await page.keyboard.down("KeyW");
+  await expect(page).toHaveURL(/\/ringline$/, { timeout: 10_000 });
+  await page.keyboard.up("KeyW");
+  await expect(root(page)).toHaveAttribute("data-via", "headlamp", { timeout: 20_000 });
+  await expect(root(page)).toHaveAttribute("data-riding", "0", { timeout: 12_000 });
+  await page.waitForTimeout(600);
+  const feet = await probe(page, (p) => p.feet());
+  const back = await probe(page, (p) => p.lamp());
+  expect(Math.hypot(...feet.map((x, i) => x - back.from[i]))).toBeLessThan(3.2);
 });
 
 test("pushing through the turnstile goes home, and nothing keeps running", async ({ page }) => {
