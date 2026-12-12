@@ -196,6 +196,7 @@ describe("the deep", () => {
     stand(s, "hush", on(HUSH.center, HUSH.radius, f.clone().negate()));
     expect(run(s, 10, still, () => status(s).hushState === "drink")).toBe(true);
     expect(s.runtime.dying).toBe(false);
+    expect(s.runtime.hazards.find((h) => h.id === "hush:moth")!.looks!()).toMatch(/drinking/);
     return f;
   };
 

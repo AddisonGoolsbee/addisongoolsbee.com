@@ -5,7 +5,7 @@ import { Y, halo, orient, shaded, type Kit } from "../kit/art";
 import { beside, facing, globe, lift, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { HUSH, TIDE, WICK } from "../layout";
-import { createMoth } from "./hush-moth";
+import { MOTH, createMoth, type MothState } from "./hush-moth";
 
 const C = HUSH.center;
 const R = HUSH.radius;
@@ -21,6 +21,17 @@ export const crown = (polar: number, az: number) =>
     .addScaledVector(REF, Math.sin(polar * DEG) * Math.cos(az * DEG))
     .addScaledVector(SIDE, Math.sin(polar * DEG) * Math.sin(az * DEG))
     .normalize();
+
+const LOOKS: Record<MothState, string> = {
+  rise: "lifting off a dimmed flower",
+  circle: "circling high overhead",
+  travel: "flying high toward a flower",
+  mark: "hovering, shedding a line of dust on the ground",
+  swoop: "swooping low along the dust line",
+  drink: "perched on a lamp flower, drinking its glow",
+  leave: "flying off into space",
+  gone: "gone",
+};
 
 export const FLOWERS = [crown(82, 45), crown(118, 135), crown(82, 225), crown(118, 315)];
 const HOME = crown(125, 180);
@@ -172,11 +183,12 @@ export const hush: Planet = {
     });
     b.pound((point) => {
       if (!moth.pound(point)) return;
+      jolt = 1;
       b.note(`hit:hush:${moth.hits}`);
       if (free()) b.note("free:hush");
     });
     b.reset(() => moth.reset());
-    b.hazard({ id: "hush:moth", kind: "moth", at: moth.position, radius: 2.5, hit: (feet) => moth.touches(feet, b.character.up), active: () => moth.state === "swoop" });
+    b.hazard({ id: "hush:moth", kind: "moth", at: moth.position, radius: 2.5, hit: (feet) => moth.touches(feet, b.character.up), active: () => moth.state === "swoop", looks: () => LOOKS[moth.state] });
     b.status(() => ({ hushState: moth.state, hushHits: moth.hits, hushFlower: moth.flower }));
 
     const basis = new Matrix4();
@@ -188,6 +200,7 @@ export const hush: Planet = {
     const along = new Vector3();
     let carried = 0;
     let shrink = beaten ? 0 : 1;
+    let jolt = 0;
     b.frame((dt, t) => {
       const calm = b.reduced ? 0.4 : 1;
       flowers.forEach((f, i) => {
@@ -196,9 +209,11 @@ export const hush: Planet = {
         f.bulb.scale.setScalar(0.55 + 0.45 * l);
         (f.pool.material as { opacity: number }).opacity = 0.5 * l;
       });
-      if (free()) shrink = Math.max(0, shrink - dt / 1.5);
+      const whole = free() ? 0 : 1 - (0.6 * moth.hits) / MOTH.hits;
+      shrink = Math.max(whole, shrink - dt / 1.5);
+      jolt = Math.max(0, jolt - dt * 3);
       cocoon.visible = shrink > 0.01;
-      cocoon.scale.setScalar(Math.max(0.01, shrink));
+      cocoon.scale.setScalar(Math.max(0.01, shrink) * (1 + 0.15 * jolt * Math.sin(t * 40)));
       view.group.visible = moth.state !== "gone";
       if (!view.group.visible) {
         shadow.visible = false;

@@ -126,7 +126,7 @@ export function createHook(o: HookOptions) {
       hazards: near(
         runtime.hazards,
         dark ? LAMP : 9,
-      ).map(({ x, d }) => ({ kind: x.kind, ...(x.active ? { active: x.active() } : {}), distance: r1(Math.max(0, d - x.radius)), ...local(x.at) })),
+      ).map(({ x, d }) => ({ kind: x.kind, ...(x.active ? { active: x.active() } : {}), ...(x.looks ? { looks: x.looks() } : {}), distance: r1(Math.max(0, d - x.radius)), ...local(x.at) })),
       checkpoints: near(
         runtime.checkpoints.map((c) => ({ at: c.spot.at, c })),
         15,
