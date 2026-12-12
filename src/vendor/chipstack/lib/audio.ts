@@ -7,7 +7,7 @@ export type Sfx =
   | 'countdown' | 'go'
   | 'chipWin' | 'bigWin' | 'chipBet' | 'lose'
   | 'reelStop' | 'spin' | 'cardFlip' | 'cardDeal'
-  | 'click' | 'hover'
+  | 'click' | 'hover' | 'coin'
 
 export class AudioManager {
   private ctx: AudioContext | null = null
@@ -51,6 +51,10 @@ export class AudioManager {
     void this.ctx?.close()
     this.ctx = null
     this.master = null
+  }
+
+  melody(notes: readonly (readonly [number, number, number])[], type: OscillatorType = 'triangle', gain = 0.2) {
+    for (const [freq, delay, dur] of notes) this.tone(freq, dur, { type, gain, delay })
   }
 
   setVolume(v: number) {
@@ -146,6 +150,7 @@ export class AudioManager {
       case 'cardDeal': this.noise(0.09, { gain: 0.12, filter: 2200 }); break
       case 'click': this.tone(600, 0.03, { type: 'square', gain: 0.1 }); break
       case 'hover': this.tone(800, 0.02, { type: 'sine', gain: 0.05 }); break
+      case 'coin': this.tone(2637, 0.06, { type: 'square', gain: 0.08 }); this.tone(3951, 0.12, { type: 'square', gain: 0.07, delay: 0.05 }); break
     }
   }
 }
