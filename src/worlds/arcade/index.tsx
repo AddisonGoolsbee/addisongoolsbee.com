@@ -4,7 +4,7 @@ import HomePill from "../../components/HomePill";
 import { dissolve, leave, take } from "../../engine/handoff";
 import { pocket } from "../../pocket";
 import "./pocket";
-import { catalog, type ArcadeGame } from "./catalog";
+import { builtFrames, catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
 import { screenSize } from "./room/screen";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
@@ -33,6 +33,7 @@ const games = [
   ...catalog(
     import.meta.glob<ArcadeMeta>("./games/*/meta.ts", { eager: true, import: "default" }),
     import.meta.glob<ArcadeMount>("./games/*/game.ts", { import: "default" }),
+    builtFrames(import.meta.glob("/public/arcade-games/*/index.html", { query: "?url", import: "default" })),
   ),
   ...(import.meta.env.DEV ? devStubs() : []),
 ];

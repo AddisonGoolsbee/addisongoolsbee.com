@@ -14,6 +14,7 @@ export interface ArcadeMeta {
   sharedAudio?: boolean;
   showcase?: (storage: Storage) => ArcadeShowcase | undefined;
   frame?: string;
+  optional?: boolean;
   order?: ScoreOrder;
 }
 
