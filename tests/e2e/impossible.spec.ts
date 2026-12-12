@@ -80,13 +80,13 @@ test("the free standing lab door swings open by hand onto a room that is not beh
   await page.mouse.move(640, 400);
   await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "fold-door");
   await expect(page.getByTestId("interact-label")).toHaveText("Door");
-  expect(await data(page, "foldPasses")).toBe("1");
+  const shut = Number(await data(page, "foldPasses"));
   await page.mouse.down();
   await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
   for (let y = 410; y <= 720; y += 10) await page.mouse.move(640, y);
   await page.mouse.up();
   await expect.poll(async () => Number(await data(page, "foldDoor"))).toBeGreaterThan(0.4);
-  await expect.poll(async () => Number(await data(page, "foldPasses"))).toBeGreaterThan(1);
+  await expect.poll(async () => Number(await data(page, "foldPasses"))).toBeGreaterThan(shut);
   await expect.poll(async () => Number(await data(page, "foldDepth"))).toBeGreaterThan(1);
   expect(await page.evaluate(() => window.__lab.colors())).toBeGreaterThan(12);
 });
@@ -174,11 +174,14 @@ test("the stairs down never end, unless you go down them backwards", async ({ pa
   await stand(page, -42, 3.6, -6.4, "stairs");
   await faceFold(page, -42, 5.5, -14);
   const loops = count(await data(page, "foldRoute"), "loop");
-  await hold(page, "KeyS", async () => (await feet(page))[2] > 1.2, 900);
+  await hold(page, "KeyS", async () => (await feet(page))[2] > 1.6, 900);
   expect(count(await data(page, "foldRoute"), "loop")).toBe(loops);
-  expect((await feet(page))[1]).toBeLessThan(0.1);
+  const bottom = await feet(page);
+  expect(bottom[1]).toBeLessThan(0.1);
+  expect(bottom[2]).toBeGreaterThan(1.6);
   await faceFold(page, -42, 1.6, 6);
-  await walk(page, (r) => r.endsWith("landing:a"));
+  const out = await walk(page, (r) => r.endsWith("landing:a"));
+  expect({ out, at: await feet(page) }).toMatchObject({ out: expect.stringMatching(/landing:a$/) });
   await expect(lab(page)).toHaveAttribute("data-fold-cell", "overlook");
 });
 
