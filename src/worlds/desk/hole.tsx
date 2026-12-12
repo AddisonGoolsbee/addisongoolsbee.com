@@ -2,6 +2,7 @@ import { useNavigate } from "@solidjs/router";
 import { onCleanup, onMount, type Component } from "solid-js";
 import { edgeOpen } from "../../secrets/keys";
 import { dissolve, still } from "../../engine/handoff";
+import { carryLock } from "../../engine/look/carry";
 import { HOLE, ink, takeCover } from "../../features/backstage/holeCover";
 
 export const MouseHole: Component<{ emerge: boolean; reduced: boolean }> = (props) => {
@@ -45,6 +46,7 @@ export const MouseHole: Component<{ emerge: boolean; reduced: boolean }> = (prop
       return;
     }
     busy = true;
+    carryLock("/desk");
     const go = () => navigate("/desk", { state: { handoff: still("mouse-hole") } });
     if (props.reduced) return go();
     iris = ink();
