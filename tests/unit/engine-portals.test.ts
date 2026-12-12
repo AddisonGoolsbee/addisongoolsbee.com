@@ -230,6 +230,7 @@ describe("the moon in the galaxy", () => {
     expect(fromStation(pod.origin.map((x, i) => x + pod.up[i]) as V3).sub(fromStation(pod.origin)).normalize().distanceTo(turnMoon(POD_MOON_FRAME.up))).toBeLessThan(1e-6);
     const moonSide = buildShoal().perigee;
     expect(fromMoon(moonSide.position.toArray() as V3).distanceTo(PERIGEE.position)).toBeLessThan(0.01);
+    expect(moonSide.scale.x).toBeCloseTo(PERIGEE.scale);
     const r = random(5);
     for (const edge of ["station-dock", "station-undock"] as const)
       for (let i = 0; i < 20; i++) {

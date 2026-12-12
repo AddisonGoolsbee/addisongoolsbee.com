@@ -188,6 +188,7 @@ export function animateToy(opts: {
       }
       stirring = toy.step(dt);
       if (toy.pinned) return;
+      if (toy.mode === "flying") return stage.velocity(body, toy.vx, toy.vy);
       const to = target();
       stage.velocity(body, (to.x - body.position.x) / dt, (to.y - body.position.y) / dt);
     });

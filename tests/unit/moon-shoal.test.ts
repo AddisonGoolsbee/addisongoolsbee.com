@@ -24,6 +24,8 @@ describe("galaxy shoal in the moon sky", () => {
   it("hangs Perigee over POD_SITE, and the galaxy's launch pad lands on the moon's", () => {
     expect(toMoon(fromStation(frameOf("pod", "station").origin)).normalize().angleTo(v(POD_SITE))).toBeLessThan(1e-6);
     expect(shoal.perigee.position.distanceTo(toMoon(PERIGEE.position))).toBeLessThan(1e-6);
+    shoal.group.updateMatrixWorld(true);
+    for (const p of [[0, 0, 0], [30, -10, 20], frameOf("pod", "station").origin]) expect(shoal.perigee.localToWorld(v(p)).distanceTo(toMoon(fromStation(p as [number, number, number])))).toBeLessThan(1e-4);
     expect(toMoon(v(frameOf("moon-pad", "galaxy").origin)).distanceTo(v(frameOf("moon-pad", "moon").origin))).toBeLessThan(1e-4);
   });
 });

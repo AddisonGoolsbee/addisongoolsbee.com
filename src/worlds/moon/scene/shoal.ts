@@ -55,6 +55,7 @@ export function buildShoal() {
   const perigee = new THREE.Group();
   perigee.position.copy(toMoon(PERIGEE.position));
   perigee.quaternion.copy(UNTURN).multiply(PERIGEE.quaternion);
+  perigee.scale.setScalar(PERIGEE.scale);
   perigee.add(buildExterior());
   const lamp = new THREE.OctahedronGeometry(1, 0);
   const lights = BEACONS.map((b) => {
