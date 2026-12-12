@@ -93,17 +93,20 @@ async function grab(page: Page, id: string, x: number, z: number) {
   await expect(lab(page)).toHaveAttribute("data-held", id);
 }
 
-test("the lab paints a room and turns 1:1 with the mouse, no click needed", async ({ page }) => {
+test("the lab paints a room, holds still under a free mouse, and turns 1:1 once a click captures it", async ({ page }) => {
   await open(page);
   expect(await page.evaluate(() => window.__lab.colors())).toBeGreaterThan(12);
   const yaw = async () => Number(await lab(page).getAttribute("data-yaw"));
   const before = await yaw();
-  await page.evaluate(() => window.__lab.look(100, 0));
-  await expect.poll(yaw).toBeCloseTo(before - 0.22, 2);
   await page.mouse.move(645, 400);
-  const turned = await yaw();
   await page.mouse.move(685, 400);
-  await expect.poll(yaw).toBeCloseTo(turned - 40 * 0.0022, 3);
+  await frames(page, 3);
+  expect(await yaw()).toBe(before);
+  await page.mouse.click(640, 400);
+  await expect.poll(() => page.evaluate(() => window.__look?.locked)).toBe(true);
+  const held = await yaw();
+  await page.evaluate(() => window.__lab.look(100, 0));
+  await expect.poll(yaw).toBeCloseTo(held - 0.22, 2);
   await expect(page.getByTestId("lab-hint")).toHaveCount(0);
 });
 
