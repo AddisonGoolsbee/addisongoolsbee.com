@@ -4,7 +4,7 @@ import { color, faceted, hash, paint, rock } from "../../../engine/style";
 import { orient } from "../kit/art";
 import { PULL, beside, facing, lift, mix, on } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
-import { LODESTONE, TICK, WICK } from "../layout";
+import { CRUMBLE, LODESTONE, TICK, WICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
 import { stud } from "./lodestone-magnet";
 import { framed, gate, offset, plate, slab, type Frame3 } from "./tick-gate";
@@ -64,6 +64,7 @@ export const tick: Planet = {
     b.bloom({ id: "tick-home", pad: on(c, r, homeDir), to: "lodestone:tick", tint: "crystal" });
     b.arrival(b.spot("lodestone", beside(c, r, homeDir, 1.9)));
     b.bloom({ id: "tick-wick", pad: on(c, r, wickDir), to: "wick:tick", tint: "gold" });
+    b.bloom({ id: "tick-crumble", pad: on(c, r, facing(c, CRUMBLE.center, 0.3)), to: "crumble:tick", tint: "paper" });
 
     const shard = new OctahedronGeometry(0.2, 0).scale(0.6, 1.8, 0.6);
     const shardMat = dark.lamp("crystal", { glow: 0.05 });

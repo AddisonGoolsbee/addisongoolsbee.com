@@ -3,6 +3,7 @@ import { box, uniform } from "../../../engine/physics3d";
 import { faceted, paint, withOutline } from "../../../engine/style";
 import { Y, halo, orient } from "../kit/art";
 import { PULL, beside, facing, globe, lift, mix, on, toward } from "../kit/place";
+import { WARPS, warp } from "./warp";
 import type { Planet, Spot } from "../kit/types";
 import { GUST, RUSK, WICK } from "../layout";
 import { crumbs } from "./rusk-crumb";
@@ -97,6 +98,7 @@ export const gust: Planet = {
     b.bloom({ id: "gust-off", pad: deck(L - 0.9, -13.9, 0), to: "gust:back", tint: "seafoam" });
     b.spot("top", on(g, r, mix([Y, 1], [toward(g, COURSE.summit.at), 0.35])));
 
+    warp(b, WARPS.gust);
     b.checkpoint(deck(L, -12.2, 0));
     b.checkpoint(deck(L, 6, 0));
     b.checkpoint(deck(L, 10.6, 6));

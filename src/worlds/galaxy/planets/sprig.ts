@@ -5,6 +5,7 @@ import { pocket } from "../../../pocket";
 import { SKY_DELAYS, GALAXY_SKY_PLACES, registerSky } from "../../../pocket/sky";
 import { orient, shaded, tree, type Kit } from "../kit/art";
 import { beside, dir, facing, frame, globe, lift, mix, on, rotateDir, toward } from "../kit/place";
+import { WARPS, warp } from "./warp";
 import type { Builder, Planet, Spot } from "../kit/types";
 import { MOTE, PEBBLES, SPRIG, WICK } from "../layout";
 
@@ -160,6 +161,7 @@ export const sprig: Planet = {
     const moteDir = facing(c, MOTE.center, 0.2);
     b.bloom({ id: "sprig-mote", pad: on(c, r, moteDir), to: "mote:sprig", tint: "gold", hidden: () => b.taken() < 5 });
     b.spot("mote", beside(c, r, moteDir, 1.7));
+    warp(b, WARPS.sprig);
     b.jug(on(c, r, mix([treeSpot.up, 1], [fromHub, 0.7])), 0.6, false);
     const onDir = facing(c, PEBBLES.center, 0.4);
     b.bloom({ id: "sprig-on", pad: on(c, r, onDir), to: "pebbles:sprig", tint: "go" });
