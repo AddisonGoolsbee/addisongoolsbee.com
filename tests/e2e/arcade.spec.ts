@@ -448,7 +448,7 @@ test.describe("arcade room", () => {
   test("walking off the disc lands on the berry planet, and the stairs climb back up", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    await call(page, (p) => p.walk(7.4, 0));
+    await call(page, (p) => p.walk(-7.4, 0));
     await page.waitForTimeout(2500);
     const down = await call(page, (p) => p.feet());
     expect(down[1]).toBeLessThan(-5.5);

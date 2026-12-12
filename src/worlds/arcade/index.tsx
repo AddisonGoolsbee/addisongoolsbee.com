@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import HomePill from "../../components/HomePill";
 import { dissolve, leave, take } from "../../engine/handoff";
 import { pocket } from "../../pocket";
+import { KEYS } from "../../secrets/keys";
 import "./pocket";
 import { builtFrames, catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
@@ -37,7 +38,7 @@ const games = [
   ),
   ...(import.meta.env.DEV ? devStubs() : []),
 ];
-const stations = layout(games);
+const stations = layout(games, (id) => (KEYS as readonly string[]).includes(id));
 const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
 const LAST_STOP = "arcade:last-stop";
 
