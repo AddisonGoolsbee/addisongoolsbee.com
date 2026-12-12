@@ -1,0 +1,277 @@
+import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
+
+export type V3 = [number, number, number];
+
+export interface Frame {
+  origin: V3;
+  up: V3;
+  forward: V3;
+}
+
+export interface Pending {
+  pending: string;
+}
+
+export interface Unframed {
+  unframed: string;
+}
+
+export type Slot = Frame | Pending | Unframed;
+
+export const ROUTES = {
+  home: "/",
+  backstage: "/",
+  moon: "/moon",
+  vault: "/vault",
+  arcade: "/arcade",
+  galaxy: "/galaxy",
+  station: "/station",
+  lab: "/lab",
+  projects: "/projects",
+} as const;
+
+export type Place = keyof typeof ROUTES;
+
+export interface Edge {
+  from: Place;
+  to: Place;
+  both: boolean;
+  frames: Partial<Record<Place, Slot>>;
+}
+
+const Y: V3 = [0, 1, 0];
+
+const edges = {
+  "home-moon": {
+    from: "home",
+    to: "moon",
+    both: false,
+    frames: {
+      home: { unframed: "2D page: the moon disc in features/space" },
+      moon: { unframed: "scripted: the swoop from space always plays, ending at the saved spot or the landing spot" },
+    },
+  },
+  "home-ring": {
+    from: "home",
+    to: "projects",
+    both: false,
+    frames: {
+      home: { unframed: "2D page: the ring planet in features/space" },
+      projects: { unframed: "scripted: the projects arrival as today" },
+    },
+  },
+  "home-berry": {
+    from: "home",
+    to: "arcade",
+    both: false,
+    frames: {
+      home: { unframed: "2D page: the berry planet in features/space" },
+      arcade: { pending: "the landing approach onto the berry planet (arcade room/scene.ts), not built yet" },
+    },
+  },
+  "stage-door": {
+    from: "backstage",
+    to: "moon",
+    both: true,
+    frames: {
+      backstage: { unframed: "2D page: the STAGE DOOR in features/backstage" },
+      moon: { pending: "the brick door frame on the catwalk behind the bio card (moon/scene/sky.ts card group), not built yet" },
+    },
+  },
+  shaft: {
+    from: "moon",
+    to: "vault",
+    both: true,
+    frames: {
+      moon: {
+        origin: [18.679079015, 15.382108181, -25.709546647],
+        up: [0.529065765, 0.435682446, -0.728196554],
+        forward: [-0.809016994, 0, -0.587785252],
+      },
+      vault: { origin: [0, 27, 0], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  "moon-pad": {
+    from: "moon",
+    to: "galaxy",
+    both: true,
+    frames: {
+      moon: {
+        origin: [-7.286952128, 35.301718856, -3.244360116],
+        up: [-0.201343357, 0.975410085, -0.089643838],
+        forward: [0.891081453, 0.220397743, 0.396735024],
+      },
+      galaxy: { pending: "low orbit over the moon pad, galaxy world not on v1.3" },
+    },
+  },
+  freight: {
+    from: "vault",
+    to: "arcade",
+    both: true,
+    frames: {
+      vault: { origin: [3.925, 0, -9.80170058], up: Y, forward: [0.5, 0, 0.866025404] },
+      arcade: { pending: "the back panel of the FREIGHT cabinet in the arcade room, not built yet" },
+    },
+  },
+  pod: {
+    from: "station",
+    to: "moon",
+    both: false,
+    frames: {
+      station: { origin: [-7.3, 0, -33], up: Y, forward: [1, 0, 0] },
+      moon: { pending: "POD_SITE in moon/terrain.ts (heading 150 degrees, 0.5 rad from SPAWN), not built yet" },
+    },
+  },
+  "station-dock": {
+    from: "galaxy",
+    to: "station",
+    both: false,
+    frames: {
+      galaxy: { pending: "the docking approach to Perigee, galaxy world not on v1.3" },
+      station: { origin: [0, 0, 5], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  "station-undock": {
+    from: "station",
+    to: "galaxy",
+    both: false,
+    frames: {
+      station: { origin: [0, 0, 5], up: Y, forward: [0, 0, 1] },
+      galaxy: { pending: "beside Perigee's airlock, galaxy world not on v1.3" },
+    },
+  },
+  lab: {
+    from: "station",
+    to: "lab",
+    both: true,
+    frames: {
+      station: { pending: "the LAB hatch on the hub (station/rooms.ts, hubView.ts), not built yet" },
+      lab: { origin: [3.6, 0, 8], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  "berry-launch": {
+    from: "arcade",
+    to: "galaxy",
+    both: false,
+    frames: {
+      arcade: { pending: "the LAUNCH door; its node angle depends on the station count, which the FREIGHT cabinet changes" },
+      galaxy: { pending: "above the berry planet, galaxy world not on v1.3" },
+    },
+  },
+  "berry-land": {
+    from: "galaxy",
+    to: "arcade",
+    both: false,
+    frames: {
+      galaxy: { pending: "the berry planet landing, galaxy world not on v1.3" },
+      arcade: { pending: "the landing approach onto the berry planet (arcade room/scene.ts), not built yet" },
+    },
+  },
+  ring: {
+    from: "galaxy",
+    to: "projects",
+    both: false,
+    frames: {
+      galaxy: { pending: "the ring planet surface, galaxy world not on v1.3" },
+      projects: { pending: "the fly in through the ring planet's surface (projects world), not built yet" },
+    },
+  },
+  card: {
+    from: "galaxy",
+    to: "home",
+    both: false,
+    frames: {
+      galaxy: { pending: "the bio card at the moon's CARD_DIR, galaxy world not on v1.3" },
+      home: { unframed: "2D page: the card settles into place" },
+    },
+  },
+} satisfies Record<string, Edge>;
+
+export type EdgeId = keyof typeof edges;
+
+export const EDGES: Record<EdgeId, Edge> = edges;
+
+export const isFrame = (s: Slot | undefined): s is Frame => !!s && "origin" in s;
+
+export function frameOf(edge: EdgeId, place: Place): Frame {
+  const slot = EDGES[edge].frames[place];
+  if (!isFrame(slot)) throw new Error(`portal ${edge} has no frame on the ${place} side${slot ? `: ${"pending" in slot ? slot.pending : slot.unframed}` : ""}`);
+  return slot;
+}
+
+export interface Pose {
+  position: V3;
+  look: V3;
+  velocity: V3;
+}
+
+export interface Relative {
+  offset: V3;
+  yaw: number;
+  pitch: number;
+  velocity: V3;
+}
+
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]);
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+
+export function basis(frame: Frame) {
+  const up = unit(frame.up);
+  const f = frame.forward;
+  const forward = unit([f[0] - up[0] * dot(f, up), f[1] - up[1] * dot(f, up), f[2] - up[2] * dot(f, up)]);
+  return { right: cross(forward, up), up, forward };
+}
+
+const local = (frame: Frame, v: V3): V3 => {
+  const { right, up, forward } = basis(frame);
+  return [dot(v, right), dot(v, up), -dot(v, forward)];
+};
+
+const world = (frame: Frame, v: V3): V3 => {
+  const { right, up, forward } = basis(frame);
+  return [0, 1, 2].map((i) => right[i] * v[0] + up[i] * v[1] - forward[i] * v[2]) as V3;
+};
+
+export function headingAngle(up: V3, forward: V3, dir: V3) {
+  const { right, forward: f } = basis({ origin: [0, 0, 0], up, forward });
+  return Math.atan2(-dot(dir, right), dot(dir, f));
+}
+
+export function relative(frame: Frame, pose: Pose): Relative {
+  const d: V3 = [pose.position[0] - frame.origin[0], pose.position[1] - frame.origin[1], pose.position[2] - frame.origin[2]];
+  const look = unit(pose.look);
+  return {
+    offset: local(frame, d),
+    yaw: headingAngle(frame.up, frame.forward, look),
+    pitch: Math.asin(Math.max(-1, Math.min(1, dot(look, unit(frame.up))))),
+    velocity: local(frame, pose.velocity),
+  };
+}
+
+export function absolute(frame: Frame, rel: Relative): Pose {
+  const p = world(frame, rel.offset);
+  const c = Math.cos(rel.pitch);
+  return {
+    position: [frame.origin[0] + p[0], frame.origin[1] + p[1], frame.origin[2] + p[2]],
+    look: world(frame, [-c * Math.sin(rel.yaw), Math.sin(rel.pitch), -c * Math.cos(rel.yaw)]),
+    velocity: world(frame, rel.velocity),
+  };
+}
+
+export function across(edge: EdgeId, from: Place, pose: Pose): Pose {
+  const e = EDGES[edge];
+  const to = e.from === from ? e.to : e.from;
+  return absolute(frameOf(edge, to), relative(frameOf(edge, from), pose));
+}
+
+export function placeOn(object: Object3D, frame: Frame) {
+  const { right, up, forward } = basis(frame);
+  const m = new Matrix4().makeBasis(new Vector3(...right), new Vector3(...up), new Vector3(-forward[0], -forward[1], -forward[2]));
+  object.position.set(...frame.origin);
+  object.quaternion.copy(new Quaternion().setFromRotationMatrix(m));
+  return object;
+}
