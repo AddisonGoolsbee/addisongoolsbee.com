@@ -10,6 +10,7 @@ export const aimOf = (heading: Vector3, up: Vector3, pitch: number, out = new Ve
 
 export function bore(b: Builder, spot: Spot, rest: Vector3) {
   const seat = lift(spot, BORE.height);
+  b.glint(lift(seat, 0.3));
   const hull = convexGeometry(new CylinderGeometry(0.75, 0.9, BORE.height, 8));
   b.still(hull.shape, lift(spot, BORE.height / 2).at, frame(spot.up));
   const base = shaded(b.kit, new CylinderGeometry(0.75, 0.9, BORE.height, 8).translate(0, BORE.height / 2, 0), "dusk", 0.06);
