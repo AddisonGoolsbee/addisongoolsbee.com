@@ -6,6 +6,7 @@ const pouch = (page: Page) => page.getByTestId("pocket-pouch");
 const items = (page: Page) => host(page).getAttribute("data-items");
 
 async function fresh(page: Page, path: string) {
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
   await page.goto(path);
   await page.evaluate(() => localStorage.removeItem("pocket"));
   await page.goto(path);

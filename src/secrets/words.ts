@@ -1,6 +1,7 @@
 import { pocket } from "../pocket";
 import type { ItemDef } from "../pocket/types";
-import { toggleMoves, type Move, type ParticleMode } from "./look";
+import { showMoves, toggleMoves, type Move, type ParticleMode } from "./look";
+import { setPartyModeActive } from "../utils/state";
 
 const UNSTYLED_MS = 6000;
 
@@ -56,6 +57,28 @@ export const WORDS: Record<string, () => void> = {
   commits: stars("commits"),
   segments: flip({ channel: "name", id: "segments" }),
   eclipse: flip({ channel: "backdrop", id: "eclipse" }),
+  foreign: flip({ channel: "marks", id: "trail" }),
+  howdy: flip({ channel: "props", id: "hat" }),
+  "upside-back": flip({ channel: "name", id: "upside" }),
+  "upside-swap": flip({ channel: "name", id: "upside" }),
+  invert: flip({ channel: "filter", id: "invert" }),
+  gnome: flip({ channel: "marks", id: "gnome" }),
+  spectrogram: () => {
+    pocket.unlock("party-blob");
+    setPartyModeActive(true);
+  },
+  super: () => {
+    pocket.unlock("the-last-secret");
+    showMoves([
+      { channel: "backdrop", id: "daylight" },
+      { channel: "name", id: "rainbow" },
+      { channel: "particles", id: "super", data: { kind: "emoji", emoji: "🏆" } },
+    ]);
+    setPartyModeActive(true);
+  },
+  ...Object.fromEntries(["chad", "mad", "glad", "grad", "plad", "dad", "sad", "troll"].map((id) => [`cast-${id}`, () => void import("./spots/cast").then((m) => m.persona(id as never))])),
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`cookie-${n}`, () => void import("./spots/chains").then((m) => m.cookie(n))])),
+  ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [n ? `name-${n}` : "my-name-is", () => void import("./spots/chains").then((m) => m.name(n))])),
 };
 
 const NAMES: Record<string, string> = {
@@ -111,6 +134,33 @@ const NAMES: Record<string, string> = {
   commits: "Commit Stars",
   segments: "Digital",
   eclipse: "Eclipse",
+  foreign: "Other Keyboard",
+  howdy: "Ten Gallon",
+  "upside-back": "Backwards",
+  "upside-swap": "Last Name First",
+  invert: "Negative",
+  gnome: "Gnome Home",
+  "cast-chad": "The Chad One",
+  "cast-mad": "The Angry One",
+  "cast-glad": "The Glad One",
+  "cast-grad": "The Graduate",
+  "cast-plad": "The Flannel One",
+  "cast-dad": "The Dad One",
+  "cast-sad": "The Sad One",
+  "cast-troll": "The Better Goolsbee",
+  belly: "Blackmail",
+  spectrogram: "Seen, Not Heard",
+  super: "The Last One",
+  "cookie-1": "First Cookie",
+  "cookie-2": "Second Cookie",
+  "cookie-3": "Third Cookie",
+  "cookie-4": "Fourth Cookie",
+  "cookie-5": "Last Cookie",
+  "my-name-is": "Hi, My Name Is",
+  "name-1": "Who?",
+  "name-2": "What?",
+  "name-3": "Chika Chika",
+  "name-4": "The Real One",
 };
 
 export const wordUnlock = (id: string) => `word:${id}`;

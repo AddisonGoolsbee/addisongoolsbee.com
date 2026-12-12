@@ -68,25 +68,30 @@ async function frames(page: Page, n: number) {
   await expect.poll(() => num(page, "frame"), { timeout: 60_000 }).toBeGreaterThanOrEqual(start + n);
 }
 
+async function inFrames(page: Page, n: number, what: string, done: () => Promise<boolean>) {
+  const start = await num(page, "frame");
+  let outcome = "waiting";
+  await expect.poll(async () => {
+    const frame = await num(page, "frame");
+    outcome = (await done()) ? "reached" : frame - start > n ? `not after ${frame - start} frames` : "waiting";
+    return outcome;
+  }, { timeout: 170_000 }).not.toBe("waiting");
+  expect(outcome, what).toBe("reached");
+}
+
+const withinFrames = (page: Page, n: number, key: string, value: string) =>
+  inFrames(page, n, `data-${key} ${value}`, async () => (await stat(page, key)) === value);
+
 async function walkToRail(page: Page, end: Point) {
   await probe(page, (m, p: Point) => m.face(p), end);
   await page.keyboard.down("KeyW");
-  await expect.poll(async () => Math.hypot(...(await position(page)).map((c, i) => c - end[i])), { timeout: 60_000 }).toBeLessThan(0.7);
+  await inFrames(page, 200, "at the rail", async () => Math.hypot(...(await position(page)).map((c, i) => c - end[i])) < 0.7);
   await page.keyboard.up("KeyW");
 }
 
 async function rideLine(page: Page) {
   await expect(world(page)).toHaveAttribute("data-mode", "line");
-  const start = await num(page, "frame");
-  const state = () => page.evaluate(() => {
-    const d = document.querySelector<HTMLElement>("[data-testid=moon-world]")!.dataset;
-    return { mode: d.mode, frame: Number(d.frame) };
-  });
-  await expect.poll(async () => {
-    const s = await state();
-    return s.mode === "play" ? "landed" : s.frame - start > 1200 ? "late" : "riding";
-  }, { timeout: 170_000 }).not.toBe("riding");
-  expect((await state()).mode).toBe("play");
+  await withinFrames(page, 1200, "mode", "play");
 }
 
 async function jump(page: Page) {
@@ -99,9 +104,9 @@ async function jump(page: Page) {
 async function play(page: Page) {
   await openMoon(page);
   await page.keyboard.press("KeyA");
-  await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
-  await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
-  await expect.poll(() => page.evaluate(() => window.__look!.locked)).toBe(true);
+  await withinFrames(page, 120, "mode", "play");
+  await withinFrames(page, 60, "grounded", "true");
+  await inFrames(page, 60, "pointer lock", () => page.evaluate(() => window.__look!.locked));
 }
 
 async function standAt(page: Page, spot: Spot) {
@@ -228,39 +233,34 @@ test.describe("the moon", () => {
   test("walking moves you across the surface and leaves footprints", async ({ page }) => {
     await play(page);
     await page.keyboard.down("KeyW");
-    await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(2);
+    await inFrames(page, 120, "walked 2 m", async () => (await num(page, "walked")) > 2);
     await page.keyboard.up("KeyW");
     expect(await num(page, "prints")).toBeGreaterThan(0);
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
+    await withinFrames(page, 120, "grounded", "true");
   });
 
   test("space jumps in low gravity and lands again", async ({ page }) => {
     await play(page);
     await page.keyboard.down("Space");
-    await expect(world(page)).toHaveAttribute("data-grounded", "false");
+    await withinFrames(page, 10, "grounded", "false");
     expect(await num(page, "jumps")).toBe(1);
     await page.keyboard.up("Space");
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
+    await withinFrames(page, 300, "grounded", "true");
   });
 
   test("look turns through the crosshair, and clicking at the sky plants the flag in front of you", async ({ page }) => {
     await play(page);
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "1");
     await turnView(page, 0, -300);
+    await frames(page, 1);
     const before = await stat(page, "look");
     await turnView(page, 200, 0);
-    let settled = before;
-    await expect
-      .poll(async () => {
-        const now = await stat(page, "look");
-        const still = now === settled && now !== before;
-        settled = now;
-        return still;
-      }, { intervals: [150] })
-      .toBe(true);
+    await frames(page, 1);
+    const settled = await stat(page, "look");
+    expect(settled).not.toBe(before);
     await page.mouse.down();
     await page.mouse.up();
-    await page.waitForTimeout(400);
+    await frames(page, 10);
     expect(await stat(page, "look")).toBe(settled);
     await expect(world(page)).toHaveAttribute("data-flag", "planted");
     await expect(world(page)).toHaveAttribute("data-held", "");
@@ -274,17 +274,11 @@ test.describe("the moon", () => {
     await page.mouse.move(760, 450);
     await expect(world(page)).toHaveAttribute("data-aim", "cursor");
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "0");
-    let last = before;
-    await expect
-      .poll(async () => {
-        const now = await stat(page, "look");
-        const settled = now === last && now !== before;
-        last = now;
-        return settled;
-      }, { intervals: [150] })
-      .toBe(true);
-    await page.waitForTimeout(600);
-    expect(await stat(page, "look")).toBe(last);
+    await frames(page, 1);
+    const moved = await stat(page, "look");
+    expect(moved).not.toBe(before);
+    await frames(page, 12);
+    expect(await stat(page, "look")).toBe(moved);
   });
 
   test("after clicking Sound, Space still jumps and M toggles the sound", async ({ page }) => {
@@ -422,11 +416,11 @@ test.describe("the moon", () => {
   test("Back returns you where you stood and the way you faced, without the arrival", async ({ page }) => {
     await play(page);
     await page.keyboard.down("KeyW");
-    await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(4);
+    await inFrames(page, 200, "walked 4 m", async () => (await num(page, "walked")) > 4);
     await page.keyboard.up("KeyW");
-    await page.waitForTimeout(800);
+    await frames(page, 16);
     await turnView(page, 700, 0);
-    await page.waitForTimeout(500);
+    await frames(page, 10);
     const before = await position(page);
     const facing = (await stat(page, "look"))!.split(" ").map(Number);
     await freeMouse(page);
@@ -466,7 +460,7 @@ test.describe("the moon", () => {
     await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 5_000 });
     await page.keyboard.down("KeyW");
     await expect(world(page)).toHaveAttribute("data-climb", "rungs");
-    await expect(world(page)).toHaveAttribute("data-climb", "mantle", { timeout: 15_000 });
+    await withinFrames(page, 200, "climb", "mantle");
     await page.keyboard.up("KeyW");
     const highest = page.evaluate(async () => {
       const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
@@ -474,19 +468,19 @@ test.describe("the moon", () => {
       const base = t.surfaceRadius(up);
       const el = document.querySelector<HTMLElement>("[data-testid=moon-world]")!;
       let top = -Infinity;
-      const end = performance.now() + 3000;
-      while (performance.now() < end) {
+      const end = Number(el.dataset.frame) + 60;
+      while (Number(el.dataset.frame) < end) {
         const feet = el.dataset.pos!.split(" ").map(Number);
         top = Math.max(top, v.dot(feet, up) - base);
         await new Promise(requestAnimationFrame);
       }
       return top;
     });
-    await expect(world(page)).toHaveAttribute("data-climb", "", { timeout: 10_000 });
+    await withinFrames(page, 120, "climb", "");
     expect(await highest).toBeLessThan(1.2);
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await withinFrames(page, 120, "grounded", "true");
     await expect(world(page)).toHaveAttribute("data-place", "hatch");
-    await expect(world(page)).toHaveAttribute("data-hatch", "closed", { timeout: 10_000 });
+    await withinFrames(page, 120, "hatch", "closed");
   });
 
   test("looking down on the rungs, W climbs down and hands the climb to the vault", async ({ page }) => {
@@ -531,7 +525,7 @@ test.describe("the moon", () => {
   test("the fly line rides you down from the catwalk to the rope foot and back up again", async ({ page }) => {
     test.slow();
     await arriveBy(page, STAGE_DOOR);
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await withinFrames(page, 120, "grounded", "true");
     const { grip, foot, end } = await probe(page, (m) => m.loft());
     await walkToRail(page, end);
     await probe(page, (m, p: Point) => m.face(p), grip);
@@ -541,14 +535,14 @@ test.describe("the moon", () => {
     await clickCentre(page);
     await rideLine(page);
     await expect(world(page)).toHaveAttribute("data-place", "rope");
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await withinFrames(page, 120, "grounded", "true");
     await probe(page, (m, p: Point) => m.face(p), foot);
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "line-foot");
     await clickCentre(page);
     await rideLine(page);
     await expect(world(page)).toHaveAttribute("data-place", "loft");
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await withinFrames(page, 120, "grounded", "true");
   });
 
   test("under reduced motion the fly line fades you straight to the rope foot", async ({ page }) => {

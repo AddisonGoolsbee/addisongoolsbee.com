@@ -3,6 +3,7 @@ import type { Burst } from "../features/portrait/burst";
 import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
+import { countHighFive } from "../secrets/spots/highfives";
 
 interface HighFiveButtonProps {
   key: string;
@@ -47,6 +48,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   });
 
   const handleClick = async () => {
+    countHighFive();
     try {
       // Play sound
       clapSound.currentTime = 0;
@@ -75,11 +77,18 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     <div class="flex flex-col items-center">
       <button
         ref={buttonRef}
+        data-high-five
         class="press press-gold px-8 pt-2 pb-2.5 text-xl sm:text-2xl rounded-full font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
         onPointerDown={handleClick}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          void handleClick();
+        }}
       >
-        High five
+        <span class="alt-hide">High five</span>
+        <span class="alt-show">Low five</span>
       </button>
       <Switch>
         <Match when={count() === "loading"}>

@@ -1,4 +1,5 @@
-import { type Component, For, onCleanup } from "solid-js";
+import { type Component, createSignal, For, onCleanup, onMount } from "solid-js";
+import { unseal } from "../secrets/places";
 import { Transition } from "solid-transition-group";
 import { changelogVisible, toggleChangelog } from "../utils/state";
 import { useLocation, useNavigate } from "@solidjs/router";
@@ -14,6 +15,16 @@ type VersionProps = {
   changes: string[];
   url: string;
   onRecursionClick?: () => void;
+};
+
+const ChangelogInk = () => {
+  const [ink, setInk] = createSignal("");
+  onMount(() => void unseal("changelog-ink").then(setInk));
+  return (
+    <p data-testid="changelog-ink" class="text-moonlit select-text text-xs text-center mt-2">
+      {ink()}
+    </p>
+  );
 };
 
 const ChangelogVersionCard: Component<VersionProps> = (props) => {
@@ -195,6 +206,7 @@ const Changelog: Component<Props> = (props) => {
               ]}
               url="v0_1"
             />
+            <ChangelogInk />
           </div>
         )}
       </Transition>

@@ -22,16 +22,20 @@ import {
 } from "./state";
 
 import type { Key } from "../secrets/keys";
-import { WORDS } from "../secrets/words";
+import { WORDS, wordUnlock } from "../secrets/words";
+import { ready } from "../secrets/waiting";
+import { pocket } from "../pocket";
 
 export interface Secret {
   hash: string;
   id: string;
   keys?: Key[];
   chain?: true;
+  gate?: () => boolean;
   onUnlock: () => void;
 }
 
+// There are no secrets you can find in the codebase. But I'll give you just this one: ask the DNS.
 export const secrets: Secret[] = [
   {
     hash: "defd366dfb7858db279a4bedcf8fa6be6195b6ad817fd38504e52406c3dc797a",
@@ -316,4 +320,138 @@ export const secrets: Secret[] = [
     id: "eclipse",
     onUnlock: WORDS["eclipse"],
   },
+  {
+    hash: "15d99241218ab3a4c7f2eb28c86522eff6508c647a24f4b2ea45aca9ae0c8c2e",
+    id: "foreign",
+    onUnlock: WORDS["foreign"],
+  },
+  {
+    hash: "d407287032b3f0a4d20200e2ed1b0d808c427a3023f8162ae0b9468f7eb67d51",
+    id: "howdy",
+    onUnlock: WORDS["howdy"],
+  },
+  {
+    hash: "e8e201a7722943775b8b5985ec27e79150d90fe93390beb524e33ac9658dcae0",
+    id: "upside-back",
+    onUnlock: WORDS["upside-back"],
+  },
+  {
+    hash: "7efc062ca55dff8d28cf90ac35694ebb190f2223db4263ebb5d50917fe5fc4c7",
+    id: "upside-swap",
+    onUnlock: WORDS["upside-swap"],
+  },
+  {
+    hash: "abb81ecaabc59bb79a52f2f2fdefb0638bfc8d6aa9f15fbcf5290d1ed5af03cf",
+    id: "invert",
+    onUnlock: WORDS["invert"],
+  },
+  {
+    hash: "ac0bcf07118dcc754160b4debadb805621fed0dca8d6e79d24cd63be1cbfd5a3",
+    id: "gnome",
+    onUnlock: WORDS["gnome"],
+  },
+  {
+    hash: "bf542f4479840cee3c4514f4ec04092a8cdbd73f7afe187d9edc554759554dd6",
+    id: "cookie-1",
+    onUnlock: WORDS["cookie-1"],
+  },
+  {
+    hash: "5eafb040c873eef5f8e9e4a5d45578c809b9a834c8a9c1bc32c30bb0cd467e5c",
+    id: "cookie-2",
+    onUnlock: WORDS["cookie-2"],
+  },
+  {
+    hash: "3783f1f5bdf0a0155dc7d4044a1937565e754c601e46fc578652cfaac5f49cc5",
+    id: "cookie-3",
+    onUnlock: WORDS["cookie-3"],
+  },
+  {
+    hash: "3d65900a2ef4d249dd3c499dc69ab0508e06f827d88e3988184f7e2d4f43a100",
+    id: "cookie-4",
+    onUnlock: WORDS["cookie-4"],
+  },
+  {
+    hash: "f96f76b8e86f461ae1d9079a38928236707a98d04488b37204a6ba81b5601f71",
+    id: "cookie-5",
+    onUnlock: WORDS["cookie-5"],
+  },
+  {
+    hash: "106f818f1476960111af4f798aab6bb0671c42a643a32c0efdb7aec6efa4bf56",
+    id: "my-name-is",
+    onUnlock: WORDS["my-name-is"],
+  },
+  {
+    hash: "15316631620977758e87a4516bb2d2485ee7f9c61dd0c236359be2c035b8357c",
+    id: "name-1",
+    onUnlock: WORDS["name-1"],
+  },
+  {
+    hash: "c32fb2e0e875e2aaf742c61fcfd7128dfc92c4b7b634f60586bc813895b096df",
+    id: "name-2",
+    onUnlock: WORDS["name-2"],
+  },
+  {
+    hash: "05ebacef11b65a89c6d4a036837119669fb32774e0305f4ac4a01682db53cb5a",
+    id: "name-3",
+    onUnlock: WORDS["name-3"],
+  },
+  {
+    hash: "42ed92f4edd12c33516fa248a113559caf23435d8e16a620d8e725ba8a80446b",
+    id: "name-4",
+    onUnlock: WORDS["name-4"],
+  },
+  {
+    hash: "9a3fc3e23b45f96f6b4a671143cc539ac512c018bbc88632e252cfc21973d3a6",
+    id: "cast-chad",
+    onUnlock: WORDS["cast-chad"],
+  },
+  {
+    hash: "b3dba01166e17f157128c6ef2c51ec65f5f053650cfe8f65eedee4520e6d543a",
+    id: "cast-mad",
+    onUnlock: WORDS["cast-mad"],
+  },
+  {
+    hash: "2da24ee3bd458b04f9c7d1fefb01a8659b213297dacefcd0f2d18407e56cfbd9",
+    id: "cast-glad",
+    onUnlock: WORDS["cast-glad"],
+  },
+  {
+    hash: "232d71bc0090ff163b7249dd339e12281a2109e6b97c1df01e1a30326282dcb4",
+    id: "cast-grad",
+    onUnlock: WORDS["cast-grad"],
+  },
+  {
+    hash: "80d7f9e6861c3d8618f9bb3d76967fb8365c1d134bbdca931dd776bce5303eea",
+    id: "cast-plad",
+    onUnlock: WORDS["cast-plad"],
+  },
+  {
+    hash: "9de27e5cba74f66f798f139cb6eae50b50bcd5750ff5145a011fd0f5a798a507",
+    id: "cast-dad",
+    onUnlock: WORDS["cast-dad"],
+  },
+  {
+    hash: "7c4bc562ea4be7d1e09178a29903315dd2adfdc5edd7ef28a4dbff7bcfce40b9",
+    id: "cast-sad",
+    onUnlock: WORDS["cast-sad"],
+  },
+  {
+    hash: "01f3e158dce39751e6a2b8db70be2c56e6c8d899b2478a72d41165a0053077bc",
+    id: "cast-troll",
+    onUnlock: WORDS["cast-troll"],
+  },
+  {
+    hash: "dad9aed373df2fa2e79e35e923824ee2d0f576757a2d397ed3a4a2a3a59b3439",
+    id: "spectrogram",
+    onUnlock: WORDS["spectrogram"],
+  },
+  {
+    hash: "f64a6c0b04dc6a4db7bc4288b8f99047475f08feac2eb59107e2454e526abb2d",
+    id: "super",
+    gate: () => everythingElse(),
+    onUnlock: WORDS["super"],
+  },
+  ...ready(),
 ];
+
+export const everythingElse = () => secrets.every((s) => s.id === "super" || pocket.found(wordUnlock(s.id)));

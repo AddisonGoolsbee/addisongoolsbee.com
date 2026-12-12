@@ -68,7 +68,7 @@ export function drawCard(canvas: HTMLCanvasElement, shape: CardShape) {
   let y = top + 46 + line * 1.4;
   y = wrap(
     ctx,
-    "Hey there! I'm an Amazon software engineer living in Seattle with a love for building stuff. I've made web apps, video games, physical gadgets, five gallon water jug 'art installations', and more.",
+    "Howdy! I'm an Amazon software engineer living in Seattle with a love for building stuff. I've made web apps, video games, physical gadgets, five gallon water jug 'art installations', and more.",
     PAD,
     y,
     W - PAD * 2,

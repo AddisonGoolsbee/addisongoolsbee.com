@@ -28,6 +28,10 @@ export const hideoutUnlock = (id: HideoutId) => `party:${id}`;
 pocket.register({
   unlocks: [
     ...Object.values(EXTRAS),
+    { id: "jukebox", name: "Jukebox", blurb: "Two songs. One of them is for looking at.", model: { shape: "box", color: "#ff4d6d", accent: "#ffcf3f" } },
+    { id: "party-blob", name: "The Blob", blurb: "It only comes out at parties.", model: { shape: "orb", color: "#ff9ad5", accent: "#7b5cff" } },
+    { id: "the-last-secret", name: "The Last Secret", blurb: "Everything, then one more thing.", model: { shape: "gem", color: "#ffcf3f", accent: "#ff4d6d" } },
+    { id: "all-at-once", name: "All of It", blurb: "Every filter and every name style at once. Something new came out.", model: disco },
     ...HIDEOUTS.map((id) => ({ id: hideoutUnlock(id), name: HIDEOUT_NAMES[id][0], blurb: HIDEOUT_NAMES[id][1], model: disco })),
   ],
 });

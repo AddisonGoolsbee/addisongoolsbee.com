@@ -6,7 +6,7 @@ import { secretHashes } from "../support/secretHashes";
 
 const ROOT = resolve(__dirname, "../..");
 const SKIP = new Set(["node_modules", ".git", "dist", "test-results", "playwright-report", "baselines"]);
-const KNOWN = new Set(["defd36", "d201cb", "678d17", "037525", "08d256", "171613", "223ef7", "32d1ab", "a00649", "d417d0", "8705a4", "6b41a4"]);
+const KNOWN = new Set(["defd36", "d201cb", "678d17", "037525", "08d256", "171613", "223ef7", "32d1ab", "a00649", "d417d0", "8705a4", "6b41a4", "d40728", "7efc06", "106f81"]);
 
 const hash = (s: string) => createHash("sha256").update("addisongoolsbee-" + s.normalize("NFKC").toLowerCase().replace(/\s+/g, "")).digest("hex");
 

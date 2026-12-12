@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { nameEl, openHome, portraits, typeSecret } from "../support/site";
+import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
 import { sha256 } from "../../src/utils/cryptography";
@@ -37,6 +37,7 @@ const QWERTY = "qwertyuiop[]asdfghjkl;'zxcvbnm,./";
 const DVORAK = "',.pyfgcrl/=aoeuidhtns-;qjkxbmwvz";
 const onDvorak = (w: string) => [...normalize(w)].map((c) => QWERTY[DVORAK.indexOf(c)] ?? c).join("");
 
+const bottomMessage = (page: Page) => page.locator('div[role="status"]');
 const heldKeys = (page: Page) => page.evaluate(() => (document.documentElement.dataset.keys ?? "").split(" ").filter(Boolean));
 const portraitStyle = (page: Page) => portraits(page).first().getAttribute("style");
 const listening = (page: Page) =>
@@ -191,4 +192,252 @@ test("in a world, words are heard only with the pocket open", async ({ page }) =
   await page.keyboard.type(word("mirror"));
   await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
+});
+
+test.describe("from Addison's notes", () => {
+  const keysOf = async (page: Page, text: string) => {
+    await page.evaluate((t) => {
+      for (const key of t) window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    }, text);
+  };
+
+  test("a word with a letter a US keyboard can't type is heard from another layout", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    await keysOf(page, word("foreign"));
+    await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+    await expect(page.getByTestId("cursor-trail")).toBeAttached();
+  });
+
+  test("a near miss gets a short reply at the bottom and nothing else", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    const before = await page.evaluate(() => sessionStorage.getItem("looks"));
+    await typeSecret(page, words[Object.keys(words).find((h) => h.startsWith("e63cf3"))!]);
+    await expect(bottomMessage(page)).toHaveText("Say it like you mean it.");
+    expect(await page.evaluate(() => sessionStorage.getItem("looks"))).toBe(before);
+  });
+
+  test("select all picks only the greeting, and the greeting is a word that puts a hat on", async ({ page }) => {
+    await openHome(page);
+    await page.locator("body").click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press("ControlOrMeta+a");
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe("Howdy!");
+    await say(page, word("howdy"));
+    await expect(page.getByTestId("prop-hat")).toBeVisible();
+  });
+
+  test("the reversed name and last name first both turn the name upside down", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("upside-back"));
+    await expect(nameEl(page)).toHaveCSS("rotate", "180deg");
+    await say(page, word("upside-swap"));
+    await expect(nameEl(page)).not.toHaveCSS("rotate", "180deg");
+  });
+
+  test("the inverse word inverts the portrait", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("invert"));
+    await expect.poll(() => portraitStyle(page)).toContain("invert(1)");
+  });
+
+  test("every filter and name style on at once brings out a new look", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("looks")) return;
+      const looks = { v: 1, persona: [], particles: [], backdrop: [], filter: ["mirror", "squircle", "facets", "sketch", "blur", "invert"], name: ["rainbow", "echo", "upside", "segments"], marks: [], props: [], scene: [] };
+      sessionStorage.setItem("looks", JSON.stringify(looks));
+    });
+    await openHome(page);
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.look)).toContain("filter:prism");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? [])).toContain("all-at-once");
+  });
+
+  test("at the deepest recursion the name and blurb change and a word waits at the bottom", async ({ page }) => {
+    await page.goto("/?recursion=10");
+    await expect(nameEl(page)).toHaveText("Addison Goolsbee, all the way down");
+    const text = (await page.getByTestId("blurb").textContent()) ?? "";
+    expect(text).toContain(normalize(word("gnome")));
+    await say(page, word("gnome"));
+    await expect(page.getByTestId("gnome")).toBeVisible();
+  });
+
+  test("the cookie quest runs from the secrets page through five stores, each cookie opening the next", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect(bottomMessage(page)).toHaveText("A cookie has been stored in the page.");
+    const first = await page.evaluate(() => decodeURIComponent(document.cookie.match(/cookie=([^;]*)/)![1]));
+    await say(page, first);
+    const second = await page.evaluate(() => atob(localStorage.getItem("cookie")!));
+    await say(page, second);
+    const third = await page.evaluate(() => new TextDecoder().decode(new Uint8Array(sessionStorage.getItem("cookie")!.split(" ").map((b) => parseInt(b, 16)))));
+    await say(page, third);
+    const rotted = await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<string | null>((done) => {
+              const open = indexedDB.open("cookie jar");
+              open.onsuccess = () => {
+                if (!open.result.objectStoreNames.contains("jar")) return done(null);
+                const get = open.result.transaction("jar").objectStore("jar").get("cookie");
+                get.onsuccess = () => done(get.result ?? null);
+              };
+            }),
+        ),
+      )
+      .not.toBeNull();
+    void rotted;
+    const fourth = await page.evaluate(
+      () =>
+        new Promise<string>((done) => {
+          const open = indexedDB.open("cookie jar");
+          open.onsuccess = () => {
+            const get = open.result.transaction("jar").objectStore("jar").get("cookie");
+            get.onsuccess = () => done((get.result as string).replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 84) % 26) + 97)));
+          };
+        }),
+    );
+    await say(page, fourth);
+    await expect.poll(() => page.evaluate(async () => !!(await (await caches.open("cookie jar")).match("/cookie")))).toBe(true);
+    const fifth = await page.evaluate(async () => {
+      const bits = await (await (await caches.open("cookie jar")).match("/cookie"))!.text();
+      return new TextDecoder().decode(new Uint8Array(bits.split(" ").map((b) => parseInt(b, 2))));
+    });
+    await say(page, fifth);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").items ?? [])).toContain("cookie-jar");
+  });
+
+  test("my name is: hidden, in the tab, in the font, then after a wait", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openHome(page);
+    await navButton(page, "changelog").click();
+    const start = page.getByTestId("changelog-ink");
+    await expect(start).not.toBeEmpty();
+    const opener = (await start.textContent())!;
+    await page.getByTestId("changelog-close").click();
+    await say(page, opener);
+    const hidden = page.getByTestId("name-is-hidden");
+    await expect(hidden).not.toBeEmpty();
+    await expect(hidden).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    await say(page, (await hidden.textContent())!);
+    await expect(page.getByTestId("name-is")).toHaveText("My name is in the browser tab");
+    await say(page, await page.title());
+    const font = await page.getByTestId("name-is").locator("span").evaluate((el) => getComputedStyle(el).fontFamily.replace(/"/g, ""));
+    await say(page, font);
+    await expect(page.getByTestId("name-is")).toHaveText(/^My name is wait for it\.*$/);
+    await expect(page.getByTestId("name-is")).toHaveText(/wait for it [a-z ]+$/, { timeout: 25_000 });
+    const last = (await page.getByTestId("name-is").textContent())!.replace("My name is wait for it ", "");
+    await say(page, last);
+    await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
+    await expect(page.getByTestId("jukebox")).toBeVisible();
+  });
+
+  test("high fives count up to rewards, and after a hundred the site says so", async ({ page }) => {
+    await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
+    await openHome(page);
+    const five = page.getByRole("button", { name: "High five" });
+    await five.click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("looks") ?? "")).toContain("✋");
+    await page.evaluate(() => localStorage.setItem("high-fives", "99"));
+    await five.focus();
+    await page.keyboard.press("Enter");
+    await expect(bottomMessage(page)).toHaveText("There has to be a better way...");
+  });
+
+  for (const [id, prop] of [["chad", "shades"], ["glad", "sparkles"], ["grad", "cap"], ["dad", "mustache"], ["sad", "cloud"]] as const)
+    test(`the ${id} cast member takes the stage with a prop`, async ({ page }) => {
+      await openHome(page);
+      await say(page, word(`cast-${id}`));
+      await expect(nameEl(page)).not.toHaveText("Addison Goolsbee");
+      await expect(page.getByTestId(`prop-${prop}`)).toBeVisible();
+    });
+
+  test("the angry one hates the hat, then comes round to it", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("cast-mad"));
+    const angry = await blurb(page).textContent();
+    await say(page, word("howdy"));
+    await expect(page.getByTestId("prop-hat")).toBeVisible();
+    await expect.poll(() => blurb(page).textContent()).not.toBe(angry);
+    await say(page, word("howdy"));
+    await expect.poll(() => blurb(page).textContent()).toBe(angry);
+  });
+
+  test("meeting the troll leaves his note on the 404 page", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("cast-troll"));
+    await expect(page.getByTestId("prop-mustache")).toBeVisible();
+    await page.goto("/not-a-real-page");
+    await expect(page.getByTestId("troll-graffiti")).toBeVisible();
+  });
+
+  test("the troll's own site lives on his subdomain, with a fund, a roller, spoilers and his own 404", async ({ page }) => {
+    const host = `${normalize(word("cast-troll"))}.addisongoolsbee.com`;
+    const base = test.info().project.use.baseURL!;
+    await page.routeWebSocket(new RegExp(host.replace(/\./g, "\\.")), () => {});
+    await page.route(`https://${host}/**`, async (route) => {
+      const u = new URL(route.request().url());
+      await route.fulfill({ response: await route.fetch({ url: new URL(u.pathname + u.search, base).toString() }) });
+    });
+    await page.goto(`https://${host}/`);
+    await expect(page.getByTestId("troll-site")).toBeVisible();
+    await page.getByTestId("troll-fund").getByRole("button").click();
+    await expect(page.getByTestId("troll-declined")).toBeVisible();
+    await page.getByTestId("troll-roll").click();
+    await expect(page.getByTestId("troll-rolled")).toHaveText(/^\d+$/);
+    await expect(page.getByTestId("troll-spoiler")).toHaveCount(5);
+    await page.goto(`https://${host}/nope`);
+    await expect(page.getByTestId("troll-404")).toBeVisible();
+  });
+
+  test("the secrets page hides ten hints and lists what you've found in order", async ({ page }) => {
+    const logs: string[] = [];
+    page.on("console", (m) => m.type() === "info" && m.text().trim() && logs.push(m.text()));
+    await openHome(page);
+    await say(page, word("mirror"));
+    await navButton(page, "secrets").click();
+    await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
+    await expect(page.locator("[data-hint]")).toHaveCount(5);
+    for (const n of [1, 2, 4, 8]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
+    await expect.poll(() => logs.length).toBeGreaterThan(0);
+    await page.keyboard.down("Alt");
+    await expect(page.locator('[data-hint="9"]')).toBeVisible();
+    await page.keyboard.up("Alt");
+    await page.getByTestId("blurb").locator("p").first().dblclick();
+    await expect(page.locator('[data-hint="10"]')).toBeVisible();
+  });
+
+  test("the last word only answers once everything else is found", async ({ page }) => {
+    const ids = entries.map((e) => e.id);
+    await openHome(page);
+    await say(page, word("super"));
+    await expect(bottomMessage(page)).toHaveText("Not yet.");
+    await page.evaluate((all) => {
+      const saved = JSON.parse(localStorage.getItem("pocket") ?? '{"v":1,"items":[],"found":[],"held":null}');
+      saved.found = [...new Set([...saved.found, ...all.filter((id) => id !== "super").map((id) => `word:${id}`)])];
+      localStorage.setItem("pocket", JSON.stringify(saved));
+    }, ids);
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect(page.getByTestId("secrets-last")).toContainText("One more");
+    await say(page, word("super"));
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket")!).found)).toContain("the-last-secret");
+  });
+
+  test("alt click gives the name a second action", async ({ page }) => {
+    await openHome(page);
+    await nameEl(page).click({ modifiers: ["Alt"] });
+    await expect(nameEl(page)).toHaveAttribute("data-backwards", "1");
+    await expect(nameEl(page)).toHaveCSS("unicode-bidi", "bidi-override");
+    await expect(nameEl(page)).not.toHaveAttribute("data-backwards", "1", { timeout: 4_000 });
+    await expect(nameEl(page)).toHaveText("Addison Goolsbee");
+  });
+
+  test("the spectrogram word brings the blob to the party", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("spectrogram"));
+    await expect(page.getByTestId("party-blob")).toBeVisible();
+  });
 });
