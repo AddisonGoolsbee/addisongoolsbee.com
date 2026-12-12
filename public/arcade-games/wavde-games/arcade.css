@@ -1,0 +1,26 @@
+:root { --tap: max(22px, 7vh); --side: 100vh; }
+html, body { height: 100%; overflow: hidden; }
+.topbar, .man-trigger, .footer-note { display: none !important; }
+body[class*="g-"] .wrap { max-width: none; height: 100%; padding: 1.5vh; box-sizing: border-box; }
+body[class*="g-"] .panel {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 2vh;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-auto-rows: min-content;
+  align-content: center;
+  gap: 1.5vh 2.5vh;
+  border-radius: 3vh;
+}
+body[class*="g-"] .panel > * { grid-column: 2; margin: 0; min-width: 0; }
+body[class*="g-"] .panel > #board { grid-column: 1; grid-row: 1 / span 9; align-self: center; margin: 0; width: calc(var(--side) - 7vh - 4px); max-height: calc(100vh - 7vh - 4px); }
+body[class*="g-"] .panel .row { display: flex; flex-direction: column; gap: 0.5vh; align-items: flex-start; }
+body[class*="g-"] .panel .status { margin: 0; min-height: 0; font-size: max(9px, 2.7vh); line-height: 1.3; }
+body[class*="g-"] .panel .game-controls, body[class*="g-"] .panel .toolbar { display: flex; flex-wrap: wrap; gap: 1vh; margin: 0; justify-content: flex-start; }
+body[class*="g-"] .panel .chips { flex-wrap: wrap; gap: 1vh; }
+body[class*="g-"] .panel > :not(#board) :is(button, select) { min-height: var(--tap); padding: 0 1.6vh; font-size: max(9px, 2.6vh); line-height: 1.2; border-radius: 1.6vh; }
+body[class*="g-"] .panel select { max-width: 100%; padding-right: 4vh; background-position: right 1.4vh center; }
+body.g-minesweeper .panel > #board { width: auto; overflow: auto; }
+body.g-klondike .panel > #board { --gap: 1vh; }
+body.g-snake .panel .sn-pad { grid-template-columns: repeat(3, 9vh); grid-template-rows: repeat(2, 8vh); gap: 1vh; margin: 0; justify-content: start; }
