@@ -8,11 +8,11 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
+import { HONEY, RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
 import { ringPoint } from "../../src/worlds/galaxy/planets/hoop";
-import { CUBE, HOOP } from "../../src/worlds/galaxy/layout";
+import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
 
 function setup(reduced = false) {
   const world = new World({ gravity: [] });
@@ -283,5 +283,18 @@ describe("the reach", () => {
     expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, -1, 0), HOOP.radius), near: 0.4 })).toBe(true);
     expect(s.lit.has("hoop")).toBe(true);
     expect(s.runtime.dying).toBe(false);
+  });
+
+  it("lets you jump out of Rusk's honey if you are quick, and drowns you if you stay", () => {
+    const s = setup();
+    const honey = { at: RUSK.center.clone().addScaledVector(new Vector3(0, 0, 1), RUSK.radius), up: new Vector3(0, 0, 1) };
+    start(s, "rusk", ruskRoute().cell(0));
+    s.runtime.land(honey);
+    run(s, HONEY * 0.5);
+    expect(s.runtime.dying).toBe(false);
+    run(s, 0.3, { ...idle, jump: true });
+    expect(s.runtime.dying).toBe(false);
+    s.runtime.land(honey);
+    expect(wait(s, () => s.runtime.dying, HONEY + 0.5)).toBe(true);
   });
 });

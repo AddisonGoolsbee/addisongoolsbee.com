@@ -6,6 +6,7 @@ import { crumbs } from "./rusk-crumb";
 
 export const CRUST = { top: 0.7, cell: 1.5, rise: 1, step: 1.9, high: 5.5 };
 export const RUSK_DELAY = { teach: 0.9, path: 0.65 };
+export const HONEY = 0.6;
 const BISCUIT = { tint: "#d9a05b", trim: "#f2cf8f", dots: "#8a5326", h: 0.9 };
 const CRUMBLY = "#f0d7a4";
 
@@ -48,7 +49,9 @@ export const rusk: Planet = {
     const c = RUSK.center;
     const r = RUSK.radius;
     globe(b, { center: c, radius: r, tint: "#f6a91c", floor: "gold", seed: 11.1, hold: 8, range: 12.5 });
-    b.hazard({ kind: "honey", at: c.clone(), radius: r + 0.3, hit: (feet) => feet.distanceTo(c) < r + 0.3 });
+    let stuck = 0;
+    b.dispose(b.world.onStep((h) => (stuck = b.character.feet.distanceTo(c) < r + 0.3 ? stuck + h : 0)));
+    b.hazard({ kind: "honey", at: c.clone(), radius: r + 0.3, hit: () => stuck > HONEY });
     const route = ruskRoute();
     const { cell, along, ground, stairs, top, summit } = route;
     const kit = crumbs(b, "rusk-crumb", 20);
@@ -74,8 +77,8 @@ export const rusk: Planet = {
     b.glint(lift(route.point(side.phi, side.h, 1.5), 1));
     b.glint(lift(summit(-1, 0), 2));
     b.beacon("rusk", "Rusk", summit(0, -1));
-    b.bloom({ id: "rusk-on", pad: summit(0, 1), to: "gust:rusk", tint: "seafoam" });
-    b.spot("gust", summit(1, 1));
+    b.bloom({ id: "rusk-on", pad: summit(1, 1), to: "gust:rusk", tint: "seafoam" });
+    b.spot("gust", summit(1, 0));
 
     const bubbles: { mesh: Mesh; up: Vector3; phase: number }[] = [];
     const bead = new IcosahedronGeometry(0.16, 0);
