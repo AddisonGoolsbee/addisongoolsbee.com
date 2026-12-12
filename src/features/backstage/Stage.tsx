@@ -2,6 +2,7 @@ import { createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { Portal } from "solid-js/web";
 import { useNavigate } from "@solidjs/router";
 import { still } from "../../engine/handoff";
+import { carryLock } from "../../engine/look/carry";
 import css from "./stage.css?inline";
 import { depthRules, discoverLayers, OWN, type Layer } from "./discover";
 import {
@@ -316,7 +317,10 @@ const Stage: Component<Props> = (props) => {
             sound={sound}
             onBreaker={setBreaker}
             arrived={props.start.kind === "arrive" ? props.start.by : null}
-            onDoor={() => navigate("/moon", { state: { handoff: still("stage-door") } })}
+            onDoor={() => {
+              carryLock("/moon");
+              navigate("/moon", { state: { handoff: still("stage-door") } });
+            }}
           />
         </div>
       </Portal>

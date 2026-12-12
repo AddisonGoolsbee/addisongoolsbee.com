@@ -266,19 +266,17 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-held", "");
   });
 
-  test("Esc frees the mouse, the cursor aims again, moving it still turns, and the view holds still once it stops", async ({ page }) => {
+  test("Esc frees the mouse, the cursor aims again, and moving it no longer turns the view", async ({ page }) => {
     await play(page);
     await freeMouse(page);
-    const before = await stat(page, "look");
+    const view = () => page.evaluate(() => [window.__look!.yaw, window.__look!.pitch]);
+    const before = await view();
     await page.mouse.move(700, 450);
-    await page.mouse.move(760, 450);
+    await page.mouse.move(760, 420);
     await expect(world(page)).toHaveAttribute("data-aim", "cursor");
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "0");
-    await frames(page, 1);
-    const moved = await stat(page, "look");
-    expect(moved).not.toBe(before);
-    await frames(page, 12);
-    expect(await stat(page, "look")).toBe(moved);
+    await frames(page, 6);
+    expect(await view()).toEqual(before);
   });
 
   test("after clicking Sound, Space still jumps and M toggles the sound", async ({ page }) => {
