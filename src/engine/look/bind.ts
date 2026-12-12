@@ -76,9 +76,10 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       return;
     }
     look.locking = true;
-    el.requestPointerLock().catch(() => {
+    const settle = () => {
       look.locking = false;
-    });
+    };
+    el.requestPointerLock().then(settle, settle);
   };
   const resume = (again = false) => {
     pause();
