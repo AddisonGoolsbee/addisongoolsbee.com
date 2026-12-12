@@ -62,6 +62,8 @@ export const WORDS: Record<string, () => void> = {
   "upside-swap": flip({ channel: "name", id: "upside" }),
   invert: flip({ channel: "filter", id: "invert" }),
   gnome: flip({ channel: "marks", id: "gnome" }),
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`cookie-${n}`, () => void import("./spots/chains").then((m) => m.cookie(n))])),
+  ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [n ? `name-${n}` : "my-name-is", () => void import("./spots/chains").then((m) => m.name(n))])),
 };
 
 const NAMES: Record<string, string> = {
@@ -123,6 +125,16 @@ const NAMES: Record<string, string> = {
   "upside-swap": "Last Name First",
   invert: "Negative",
   gnome: "Gnome Home",
+  "cookie-1": "First Cookie",
+  "cookie-2": "Second Cookie",
+  "cookie-3": "Third Cookie",
+  "cookie-4": "Fourth Cookie",
+  "cookie-5": "Last Cookie",
+  "my-name-is": "Hi, My Name Is",
+  "name-1": "Who?",
+  "name-2": "What?",
+  "name-3": "Chika Chika",
+  "name-4": "The Real One",
 };
 
 export const wordUnlock = (id: string) => `word:${id}`;

@@ -16,6 +16,7 @@ import { sandwich, showSecretMessage } from "../utils/handlers";
 import { nudgePortrait } from "../features/portrait/bus";
 import { look } from "../secrets/look";
 import { nameCss } from "../secrets/render";
+import NameIs from "../secrets/spots/NameIs";
 
 const isRainbowName = () => look().nameStyles.includes("rainbow");
 
@@ -179,6 +180,7 @@ const Blurb: Component<Props> = (props) => {
             </span>
           )}
         </p>
+        <NameIs />
         <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
         <p class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
           {blurbStart().startsWith(GREETING) ? (
@@ -260,7 +262,9 @@ const Blurb: Component<Props> = (props) => {
     </div>
   );
 
-  const SecretsBlurb = () => (
+  const SecretsBlurb = () => {
+    onMount(() => void import("../secrets/spots/chains").then((m) => m.startCookies()));
+    return (
     <div class="p-5p">
       <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
         {isRainbowName() ? (
@@ -307,7 +311,8 @@ const Blurb: Component<Props> = (props) => {
         <span class="text-transparent select-text secret-select">garbfpamfrlms</span>
       </p>
     </div>
-  );
+    );
+  };
 
   return (
     <div

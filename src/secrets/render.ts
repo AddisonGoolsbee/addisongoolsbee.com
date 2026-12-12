@@ -3,7 +3,10 @@ import type { FilterId, NameStyleId } from "./look";
 export function portraitCss(filters: readonly FilterId[]): Record<string, string> {
   const css: Record<string, string> = {};
   const fx: string[] = [];
-  if (filters.includes("mirror")) css.scale = "-1 1";
+  const size = filters.includes("big") ? 1.35 : filters.includes("small") ? 0.45 : 1;
+  const flipX = filters.includes("mirror") ? -1 : 1;
+  if (size !== 1 || flipX !== 1) css.scale = `${flipX * size} ${size}`;
+  if (size !== 1) css["transform-origin"] = "50% 100%";
   if (filters.includes("squircle")) {
     css.background = "radial-gradient(circle at 30% 20%, #2fc6b3, #115e59 70%)";
     css["border-radius"] = "22%";

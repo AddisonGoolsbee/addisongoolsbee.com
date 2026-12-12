@@ -1,7 +1,7 @@
 import { createSignal, type Accessor } from "solid-js";
 import { partyModeActive, recursionLevel } from "../utils/state";
 
-export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur" | "invert" | "prism";
+export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur" | "invert" | "prism" | "big" | "small";
 export type NameStyleId = "rainbow" | "echo" | "upside" | "segments";
 export type ParticleMode =
   | { kind: "circle" }
@@ -15,7 +15,7 @@ export type MarkId = "lines" | "choir" | "trail" | "gnome";
 export type PropId = "hat";
 export type SceneId = "slow" | "gravity" | "app";
 
-export const FILTER_ORDER: readonly FilterId[] = ["mirror", "squircle", "facets", "sketch", "blur", "invert", "prism"];
+export const FILTER_ORDER: readonly FilterId[] = ["mirror", "squircle", "facets", "sketch", "blur", "invert", "prism", "big", "small"];
 export const NAME_ORDER: readonly NameStyleId[] = ["rainbow", "echo", "upside", "segments"];
 export const MARK_ORDER: readonly MarkId[] = ["lines", "choir", "trail", "gnome"];
 export const PROP_ORDER: readonly PropId[] = ["hat"];

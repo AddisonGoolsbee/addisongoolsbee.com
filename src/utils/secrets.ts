@@ -32,6 +32,7 @@ export interface Secret {
   onUnlock: () => void;
 }
 
+// There are no secrets you can find in the codebase. But I'll give you just this one: ask the DNS.
 export const secrets: Secret[] = [
   {
     hash: "defd366dfb7858db279a4bedcf8fa6be6195b6ad817fd38504e52406c3dc797a",
@@ -345,5 +346,55 @@ export const secrets: Secret[] = [
     hash: "ac0bcf07118dcc754160b4debadb805621fed0dca8d6e79d24cd63be1cbfd5a3",
     id: "gnome",
     onUnlock: WORDS["gnome"],
+  },
+  {
+    hash: "bf542f4479840cee3c4514f4ec04092a8cdbd73f7afe187d9edc554759554dd6",
+    id: "cookie-1",
+    onUnlock: WORDS["cookie-1"],
+  },
+  {
+    hash: "5eafb040c873eef5f8e9e4a5d45578c809b9a834c8a9c1bc32c30bb0cd467e5c",
+    id: "cookie-2",
+    onUnlock: WORDS["cookie-2"],
+  },
+  {
+    hash: "3783f1f5bdf0a0155dc7d4044a1937565e754c601e46fc578652cfaac5f49cc5",
+    id: "cookie-3",
+    onUnlock: WORDS["cookie-3"],
+  },
+  {
+    hash: "3d65900a2ef4d249dd3c499dc69ab0508e06f827d88e3988184f7e2d4f43a100",
+    id: "cookie-4",
+    onUnlock: WORDS["cookie-4"],
+  },
+  {
+    hash: "f96f76b8e86f461ae1d9079a38928236707a98d04488b37204a6ba81b5601f71",
+    id: "cookie-5",
+    onUnlock: WORDS["cookie-5"],
+  },
+  {
+    hash: "106f818f1476960111af4f798aab6bb0671c42a643a32c0efdb7aec6efa4bf56",
+    id: "my-name-is",
+    onUnlock: WORDS["my-name-is"],
+  },
+  {
+    hash: "15316631620977758e87a4516bb2d2485ee7f9c61dd0c236359be2c035b8357c",
+    id: "name-1",
+    onUnlock: WORDS["name-1"],
+  },
+  {
+    hash: "c32fb2e0e875e2aaf742c61fcfd7128dfc92c4b7b634f60586bc813895b096df",
+    id: "name-2",
+    onUnlock: WORDS["name-2"],
+  },
+  {
+    hash: "05ebacef11b65a89c6d4a036837119669fb32774e0305f4ac4a01682db53cb5a",
+    id: "name-3",
+    onUnlock: WORDS["name-3"],
+  },
+  {
+    hash: "42ed92f4edd12c33516fa248a113559caf23435d8e16a620d8e725ba8a80446b",
+    id: "name-4",
+    onUnlock: WORDS["name-4"],
   },
 ];

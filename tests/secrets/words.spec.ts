@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { nameEl, openHome, portraits, typeSecret } from "../support/site";
+import { nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
 import { sha256 } from "../../src/utils/cryptography";
@@ -37,6 +37,7 @@ const QWERTY = "qwertyuiop[]asdfghjkl;'zxcvbnm,./";
 const DVORAK = "',.pyfgcrl/=aoeuidhtns-;qjkxbmwvz";
 const onDvorak = (w: string) => [...normalize(w)].map((c) => QWERTY[DVORAK.indexOf(c)] ?? c).join("");
 
+const bottomMessage = (page: Page) => page.locator('div[role="status"]');
 const heldKeys = (page: Page) => page.evaluate(() => (document.documentElement.dataset.keys ?? "").split(" ").filter(Boolean));
 const portraitStyle = (page: Page) => portraits(page).first().getAttribute("style");
 const listening = (page: Page) =>
@@ -213,7 +214,7 @@ test.describe("from Addison's notes", () => {
     await listening(page);
     const before = await page.evaluate(() => sessionStorage.getItem("looks"));
     await typeSecret(page, words[Object.keys(words).find((h) => h.startsWith("e63cf3"))!]);
-    await expect(page.getByRole("status")).toHaveText("Say it like you mean it.");
+    await expect(bottomMessage(page)).toHaveText("Say it like you mean it.");
     expect(await page.evaluate(() => sessionStorage.getItem("looks"))).toBe(before);
   });
 
@@ -258,5 +259,88 @@ test.describe("from Addison's notes", () => {
     expect(text).toContain(normalize(word("gnome")));
     await say(page, word("gnome"));
     await expect(page.getByTestId("gnome")).toBeVisible();
+  });
+
+  test("the cookie quest runs from the secrets page through five stores, each cookie opening the next", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect(bottomMessage(page)).toHaveText("A cookie has been stored in the page.");
+    const first = await page.evaluate(() => decodeURIComponent(document.cookie.match(/cookie=([^;]*)/)![1]));
+    await say(page, first);
+    const second = await page.evaluate(() => atob(localStorage.getItem("cookie")!));
+    await say(page, second);
+    const third = await page.evaluate(() => new TextDecoder().decode(new Uint8Array(sessionStorage.getItem("cookie")!.split(" ").map((b) => parseInt(b, 16)))));
+    await say(page, third);
+    const rotted = await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<string | null>((done) => {
+              const open = indexedDB.open("cookie jar");
+              open.onsuccess = () => {
+                if (!open.result.objectStoreNames.contains("jar")) return done(null);
+                const get = open.result.transaction("jar").objectStore("jar").get("cookie");
+                get.onsuccess = () => done(get.result ?? null);
+              };
+            }),
+        ),
+      )
+      .not.toBeNull();
+    void rotted;
+    const fourth = await page.evaluate(
+      () =>
+        new Promise<string>((done) => {
+          const open = indexedDB.open("cookie jar");
+          open.onsuccess = () => {
+            const get = open.result.transaction("jar").objectStore("jar").get("cookie");
+            get.onsuccess = () => done((get.result as string).replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 84) % 26) + 97)));
+          };
+        }),
+    );
+    await say(page, fourth);
+    await expect.poll(() => page.evaluate(async () => !!(await (await caches.open("cookie jar")).match("/cookie")))).toBe(true);
+    const fifth = await page.evaluate(async () => {
+      const bits = await (await (await caches.open("cookie jar")).match("/cookie"))!.text();
+      return new TextDecoder().decode(new Uint8Array(bits.split(" ").map((b) => parseInt(b, 2))));
+    });
+    await say(page, fifth);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").items ?? [])).toContain("cookie-jar");
+  });
+
+  test("my name is: hidden, in the tab, in the font, then after a wait", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openHome(page);
+    await navButton(page, "changelog").click();
+    const start = page.getByTestId("changelog-ink");
+    await expect(start).not.toBeEmpty();
+    const opener = (await start.textContent())!;
+    await page.getByTestId("changelog-close").click();
+    await say(page, opener);
+    const hidden = page.getByTestId("name-is-hidden");
+    await expect(hidden).not.toBeEmpty();
+    await expect(hidden).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    await say(page, (await hidden.textContent())!);
+    await expect(page.getByTestId("name-is")).toHaveText("My name is in the browser tab");
+    await say(page, await page.title());
+    const font = await page.getByTestId("name-is").locator("span").evaluate((el) => getComputedStyle(el).fontFamily.replace(/"/g, ""));
+    await say(page, font);
+    await expect(page.getByTestId("name-is")).toHaveText(/^My name is wait for it\.*$/);
+    await expect(page.getByTestId("name-is")).toHaveText(/wait for it [a-z ]+$/, { timeout: 25_000 });
+    const last = (await page.getByTestId("name-is").textContent())!.replace("My name is wait for it ", "");
+    await say(page, last);
+    await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
+  });
+
+  test("high fives count up to rewards, and after a hundred the site says so", async ({ page }) => {
+    await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
+    await openHome(page);
+    const five = page.getByRole("button", { name: "High five" });
+    await five.click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("looks") ?? "")).toContain("✋");
+    await page.evaluate(() => localStorage.setItem("high-fives", "99"));
+    await five.focus();
+    await page.keyboard.press("Enter");
+    await expect(bottomMessage(page)).toHaveText("There has to be a better way...");
   });
 });

@@ -6,7 +6,7 @@ import { pocket } from "../pocket";
 import "./extras";
 import { currentLooks, FILTER_ORDER, look, NAME_ORDER, showMoves } from "./look";
 
-const EVERY_FILTER = FILTER_ORDER.filter((f) => f !== "prism");
+const EVERY_FILTER = FILTER_ORDER.filter((f) => f !== "prism" && f !== "big" && f !== "small");
 
 const layerIds = () => {
   const l = currentLooks();

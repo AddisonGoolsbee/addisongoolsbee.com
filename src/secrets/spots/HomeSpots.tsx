@@ -4,6 +4,7 @@ import { hideMoves, look, showMoves, type Move } from "../look";
 import { unseal } from "../places";
 import { phoneFlip } from "./flip";
 import { selectGreeting } from "./greeting";
+import { pageZoom } from "./zoom";
 import Props from "./Props";
 
 const Gnome = lazy(() => import("./Gnome"));
@@ -19,6 +20,7 @@ const deep = async (): Promise<Move[]> => {
 export default function HomeSpots(props: { image?: HTMLImageElement }) {
   onMount(() => onCleanup(selectGreeting()));
   onMount(() => onCleanup(phoneFlip()));
+  onMount(() => onCleanup(pageZoom()));
   createEffect(
     on(recursionLevel, (level) => {
       if (level >= MAX_RECURSION) void deep().then(showMoves);
