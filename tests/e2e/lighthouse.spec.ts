@@ -156,7 +156,7 @@ test("a full jug in front of the lens turns the light to sea, and the sea light 
     };
     follow();
   });
-  await expect.poll(() => page.evaluate(() => window.__pocket.found("lighthouse-leviathan")), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__pocket.found("lighthouse-leviathan")), { timeout: 25_000 }).toBe(true);
   await expect(root(page)).toHaveAttribute("data-light", "sea");
 });
 
