@@ -4,9 +4,9 @@ import { color, faceted, hash, paint, withOutline } from "../../../engine/style"
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
 import { shaded, type Kit } from "../kit/art";
-import { PULL, beside, facing, globe, on, toward } from "../kit/place";
+import { PULL, beside, facing, globe, mix, on, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
-import { CUBE, DIAL, HOOP, RUSK } from "../layout";
+import { CUBE, DIAL, HOOP, RUSK, YONDER } from "../layout";
 import { bore } from "./bore";
 
 export const RING = { inside: 5.5, outside: 9, rail: 0.7, thick: 0.3, clear: 3.8 };
@@ -98,6 +98,6 @@ export const hoop: Planet = {
     b.spot("rusk", beside(HOOP.center, HOOP.radius, onDir, 1.8));
     b.bloom({ id: "hoop-dial", pad: on(HOOP.center, HOOP.radius, facing(HOOP.center, DIAL.center, 0.3)), to: "dial:hoop", tint: "go" });
     b.spot("dial", beside(HOOP.center, HOOP.radius, facing(HOOP.center, DIAL.center, 0.3), 1.8));
-    bore(b, cannonSpot());
+    bore(b, cannonSpot(), mix([toward(cannonSpot().at, YONDER.center), 1], [cannonSpot().up, 0.6]));
   },
 };

@@ -4,11 +4,11 @@ import { orient, shaded } from "../kit/art";
 import { frame, lift } from "../kit/place";
 import type { Builder, Spot } from "../kit/types";
 
-export const BORE = { speed: 22, seat: 0.7, flight: 6.5, dots: 36, every: 4, h: 1 / 30, height: 0.5 };
+export const BORE = { speed: 22, seat: 0.7, near: 3, flight: 6.5, dots: 36, every: 4, h: 1 / 30, height: 0.5 };
 
 export const aimOf = (heading: Vector3, up: Vector3, pitch: number, out = new Vector3()) => out.copy(heading).multiplyScalar(Math.cos(pitch)).addScaledVector(up, Math.sin(pitch)).normalize();
 
-export function bore(b: Builder, spot: Spot) {
+export function bore(b: Builder, spot: Spot, rest: Vector3) {
   const seat = lift(spot, BORE.height);
   const hull = convexGeometry(new CylinderGeometry(0.75, 0.9, BORE.height, 8));
   b.still(hull.shape, lift(spot, BORE.height / 2).at, frame(spot.up));
@@ -44,10 +44,10 @@ export function bore(b: Builder, spot: Spot) {
   const v = new Vector3();
   const g = new Vector3();
   b.frame(() => {
-    const on = seated();
+    const on = b.character.feet.distanceTo(seat.at) < BORE.near;
     pivot.position.copy(seat.at).addScaledVector(seat.up, 1.1);
     if (on) aimNow();
-    else aim.copy(seat.up).addScaledVector(b.character.heading(heading), 0.4).normalize();
+    else aim.copy(rest);
     pivot.lookAt(pivot.position.clone().sub(aim));
     for (const m of dots) m.visible = on;
     if (!on) return;
