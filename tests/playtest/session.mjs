@@ -43,7 +43,7 @@ const track = (o) => {
     const why = e.slice(5).replace(/[0-9]+$/, "");
     state.reasons[why] = (state.reasons[why] ?? 0) + 1;
   }
-  if (o.goal) state.closest = Math.min(state.closest, o.goal.distance);
+  if (o.goal?.distance !== undefined) state.closest = Math.min(state.closest, o.goal.distance);
   if (o.goal?.lit && !state.success) {
     state.success = true;
     state.t = o.t;

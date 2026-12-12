@@ -32,6 +32,7 @@ export interface Step {
 }
 
 const DEG = 180 / Math.PI;
+const LAMP = 4.5;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const MOVE: Record<string, [number, number]> = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -82,11 +83,22 @@ export function createHook(o: HookOptions) {
       .filter((e) => e.d < range)
       .sort((a, b) => a.d - b.d);
 
+  const eye = new Vector3();
+  const sees = (at: Vector3) => {
+    character.eye(world.alpha, eye);
+    const to = at.clone().sub(eye);
+    const d = to.length();
+    const hit = world.raycast(eye, to.divideScalar(d), d, (b) => b !== character.body && b !== character.legs);
+    return !hit || hit.distance > d - 0.6;
+  };
+
   const observe = (goal?: string) => {
     const feet = character.feet;
     const v = character.body.velocity;
     const up = character.up;
     const g = goal ? runtime.beacons.find((b) => b.id === goal) : undefined;
+    const flame = g?.spot.at.clone().addScaledVector(g.spot.up, 0.9);
+    const dark = !!runtime.planets.get(runtime.current)?.dark;
     const events = o.events.splice(0, o.events.length);
     drained += events.length;
     return {
@@ -105,14 +117,14 @@ export function createHook(o: HookOptions) {
       glints: o.glints.size,
       deaths: o.deaths,
       checkpoint: runtime.checkpoint,
-      goal: g ? { id: g.id, name: g.name, planet: g.planet, lit: o.lit.has(g.id), distance: r1(g.spot.at.distanceTo(feet)), ...local(g.spot.at) } : null,
+      goal: g && flame ? { id: g.id, name: g.name, planet: g.planet, lit: o.lit.has(g.id), ...(o.lit.has(g.id) || sees(flame) ? { distance: r1(g.spot.at.distanceTo(feet)), ...local(g.spot.at) } : { seen: false }) } : null,
       blooms: near(
         runtime.blooms.filter((b) => !b.hidden?.()).map((b) => ({ at: b.pad.at, b })),
         30,
       ).map(({ x, d }) => ({ id: x.b.id, to: x.b.to, open: runtime.openBloom(x.b), need: x.b.need, distance: r1(d), ...local(x.at) })),
       hazards: near(
         runtime.hazards.filter((h) => !h.active || h.active()),
-        9,
+        dark ? LAMP : 9,
       ).map(({ x, d }) => ({ kind: x.kind, distance: r1(Math.max(0, d - x.radius)), ...local(x.at) })),
       checkpoints: near(
         runtime.checkpoints.map((c) => ({ at: c.spot.at, c })),

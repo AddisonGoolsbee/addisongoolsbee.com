@@ -29,7 +29,7 @@ Run commands from ${dir}:
 
 Keys: KeyW KeyA KeyS KeyD move relative to your heading, ShiftLeft runs, Space jumps (hold longer to jump higher), KeyC crouches. Tap Space again in mid air for a spin. KeyC in mid air is a ground pound. KeyC with Space while running is a long jump, standing still it is a high back flip. Space in mid air against a wall kicks off it. Jumping on a flower pad launches you to another planet. Thorns and drifting off into space respawn you at the planet's arrival or the last lantern you touched.
 
-The state uses your own frame: ahead, right and above are metres from your feet along your heading, your right and your up. goal shows where the lamp is. ground shows the drop 1.5, 3 and 5 m away in four directions (null means no ground, a fall into space) and the distance to a wall. events lists what just happened.
+The state uses your own frame: ahead, right and above are metres from your feet along your heading, your right and your up. goal shows where the lamp is while you can see it, and "seen": false when it is hidden behind the planet or something else. On dark planets hazards only show inside your own lamp's small pool of light. ground shows the drop 1.5, 3 and 5 m away in four directions (null means no ground, a fall into space) and the distance to a wall. events lists what just happened.
 
 You have ${process.env.PLAYTEST_ACTS ?? 100} act calls. Stop as soon as the output says "done": true, or when you run out. End with one line: SUCCESS or GAVE UP, then where you got stuck or what was hardest.`;
 
