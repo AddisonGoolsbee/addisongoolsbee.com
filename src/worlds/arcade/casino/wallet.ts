@@ -1,26 +1,25 @@
-export const CHIPS_KEY = "arcade:casino:chips";
-export const BROKE_KEY = "arcade:casino:broke-at";
-export const START = 500;
-export const STAKE = 100;
-export const WAIT = 90_000;
-export const BETS = [5, 10, 25, 50, 100, 250, 500] as const;
-export const MIN_BET = BETS[0];
+export const COINS_KEY = "arcade:coins:purse";
+export const BROKE_KEY = "arcade:coins:broke-at";
+export const START = 20;
+export const STAKE = 5;
+export const WAIT = 60_000;
+export const MAX_BET = 5;
 
-export interface Wallet {
-  chips(): number;
+export interface Purse {
+  coins(): number;
   take(n: number): boolean;
   give(n: number): void;
   refillIn(): number | null;
 }
 
-export function createWallet(storage: Storage, clock: () => number = Date.now): Wallet {
+export function createPurse(storage: Storage, clock: () => number = Date.now): Purse {
   const read = () => {
-    const v = storage.getItem(CHIPS_KEY);
+    const v = storage.getItem(COINS_KEY);
     return v === null ? START : Math.max(0, Math.floor(Number(v)) || 0);
   };
-  const write = (n: number) => storage.setItem(CHIPS_KEY, String(n));
+  const write = (n: number) => storage.setItem(COINS_KEY, String(n));
   return {
-    chips: read,
+    coins: read,
     take(n) {
       const have = read();
       if (!(n > 0) || n > have) return false;
@@ -32,7 +31,7 @@ export function createWallet(storage: Storage, clock: () => number = Date.now): 
     },
     refillIn() {
       const have = read();
-      if (have >= MIN_BET) {
+      if (have > 0) {
         storage.removeItem(BROKE_KEY);
         return null;
       }
@@ -49,10 +48,4 @@ export function createWallet(storage: Storage, clock: () => number = Date.now): 
       return null;
     },
   };
-}
-
-export function clampBet(want: number, chips: number) {
-  let best: number = MIN_BET;
-  for (const b of BETS) if (b <= want && b <= chips) best = b;
-  return best;
 }
