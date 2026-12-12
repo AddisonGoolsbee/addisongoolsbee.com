@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { palette } from "../../../palette";
 import type { Kit } from "./cabinet";
-import { FLOOR_R, GAP, inGap } from "./site";
+import { FLOOR_R, GAPS, inGap } from "./site";
 import { canvasTexture, floorTexture, paintBoard, signTexture, type Score } from "./textures";
 
 export const RAIL_H = 0.8;
@@ -47,14 +47,20 @@ export function buildIsland() {
   const teal = new THREE.MeshBasicMaterial({ color: "#2dd4bf" });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R, 0.035, 6, 96), teal);
   rim.rotation.x = Math.PI / 2;
-  const rail = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R - 0.06, 0.035, 6, 96, Math.PI * 2 - GAP.width), teal);
-  rail.rotation.set(Math.PI / 2, 0, GAP.angle + GAP.width / 2 - Math.PI / 2);
-  rail.position.y = RAIL_H;
-  group.add(rim, rail);
+  group.add(rim);
+  const gaps = [...GAPS].sort((p, q) => p.angle - q.angle);
+  gaps.forEach((gap, k) => {
+    const next = gaps[(k + 1) % gaps.length];
+    const start = gap.angle + gap.width / 2;
+    const end = next.angle - next.width / 2 + (k === gaps.length - 1 ? Math.PI * 2 : 0);
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R - 0.06, 0.035, 6, Math.ceil(((end - start) / (Math.PI * 2)) * 96), end - start), teal);
+    rail.rotation.set(Math.PI / 2, 0, start - Math.PI / 2);
+    rail.position.y = RAIL_H;
+    group.add(rail);
+  });
   const angles = [
     ...Array.from({ length: RAIL_POSTS }, (_, k) => (k / RAIL_POSTS) * Math.PI * 2).filter((a) => !inGap(a, 0.01)),
-    GAP.angle - GAP.width / 2,
-    GAP.angle + GAP.width / 2,
+    ...GAPS.flatMap((gap) => [gap.angle - gap.width / 2, gap.angle + gap.width / 2]),
   ];
   const post = new THREE.CylinderGeometry(0.018, 0.018, RAIL_H, 5).translate(0, RAIL_H / 2, 0);
   const posts = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: "#1e2650", flatShading: true }), angles.length);
