@@ -28,6 +28,7 @@ export interface Secret {
   hash: string;
   id: string;
   keys?: Key[];
+  chain?: true;
   onUnlock: () => void;
 }
 

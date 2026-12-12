@@ -1,6 +1,7 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Motion } from "@motionone/solid";
-import { hear, normalize, obey } from "../secrets/speak";
+import { hear, normalize, obey, type Heard } from "../secrets/speak";
+import { createEar } from "../secrets/ear";
 import { setMidWord } from "../secrets/typing";
 
 export type TypingMode = "free" | "pouch" | "off";
@@ -20,9 +21,9 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let fadeTimeout: ReturnType<typeof setTimeout> | undefined;
   let pulseTimeout: ReturnType<typeof setTimeout> | undefined;
-  let fadeStart: ReturnType<typeof setTimeout> | undefined;
 
   const resetTyping = () => {
+    ear.reset();
     setTyped("");
     setVisible(false);
     setFading(false);
@@ -49,19 +50,14 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
   const isEditableEl = (el: Element | null) => !!el && !!el.closest?.('input, textarea, [contenteditable="true"]');
 
-  const checkSecret = async (raw: string) => {
-    const heard = await hear(raw);
-    if (!heard) return false;
+  const heardIt = (heard: Heard) => {
     setPulsing(true);
     clearTimeout(pulseTimeout);
     pulseTimeout = setTimeout(() => setPulsing(false), 600);
     obey(heard);
-    clearTimeout(timeout);
-    clearTimeout(fadeTimeout);
-    clearTimeout(fadeStart);
-    fadeStart = setTimeout(fadeOut, 400);
-    return true;
   };
+
+  const ear = createEar({ hear, fire: heardIt });
 
   const handleKey = (e: KeyboardEvent) => {
     if (!listening()) return;
@@ -74,7 +70,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     if (typed() === "" && e.key === " ") return;
 
     const key = e.key;
-    const printable = key.length === 1 && /^[\w\s\p{P}\p{S}]$/u.test(key);
+    const printable = [...key].length === 1 && /^[\p{L}\p{M}\p{N}\s\p{P}\p{S}]$/u.test(key);
     if (mode() === "pouch") {
       if (key === "Escape") return resetTyping();
       if (printable && !(typed() === "" && key.toLowerCase() === "i")) e.stopImmediatePropagation();
@@ -86,11 +82,13 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     if (printable) {
       const next = typed() + key.toLowerCase();
       show(next);
-      void checkSecret(next);
+      void ear.set(next);
     } else if (key === "Backspace") {
-      setTyped((prev) => prev.slice(0, -1));
+      const next = typed().slice(0, -1);
+      setTyped(next);
       setFading(false);
       resetTimeout();
+      void ear.set(next);
     } else if (key === "Escape" || key === "Enter") {
       resetTyping();
     }
@@ -100,7 +98,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     const target = e.target as HTMLInputElement | null;
     if (!target || target.id !== "secret-input") return;
     show(target.value);
-    void checkSecret(target.value);
+    void ear.set(target.value);
   };
 
   const paste = (e: ClipboardEvent) => {
@@ -109,7 +107,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     if (!normalize(text)) return;
     e.preventDefault();
     show(text.trim().toLowerCase());
-    void checkSecret(text);
+    void hear(text).then((heard) => heard && heardIt(heard));
   };
 
   const fragment = async () => {
@@ -142,7 +140,6 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     clearTimeout(timeout);
     clearTimeout(fadeTimeout);
     clearTimeout(pulseTimeout);
-    clearTimeout(fadeStart);
   });
 
   return (

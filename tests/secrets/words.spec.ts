@@ -16,6 +16,12 @@ const entries = [...readFileSync(secretsSourcePath, "utf8").matchAll(/hash:\s*"(
   keys: m[3] ? [...m[3].matchAll(/"([^"]+)"/g)].map((k) => k[1]) : [],
 }));
 const byId = new Map(entries.map((e) => [e.id, e]));
+const chained = new Set(
+  readFileSync(secretsSourcePath, "utf8")
+    .split(/(?=hash:\s*")/)
+    .filter((block) => /chain:\s*true/.test(block.split(/onUnlock/)[0]))
+    .map((block) => block.match(/hash:\s*"([0-9a-f]{64})"/)![1]),
+);
 
 function word(id: string) {
   const e = byId.get(id);
@@ -49,7 +55,7 @@ const say = async (page: Page, w: string) => {
 
 test.use({ allowExternalRequests: true });
 
-test("every word in the local file hashes to its entry, and no word fires early while another is typed", async () => {
+test("every word in the local file hashes to its entry, and no word fires early while another is typed, except inside a chain", async () => {
   const known = secretHashes.filter((h) => typeof words[h] === "string" && words[h].trim());
   expect(known.length, "tests/passwords.local.json is empty").toBeGreaterThan(0);
   const plain = new Map<string, string>();
@@ -64,7 +70,7 @@ test("every word in the local file hashes to its entry, and no word fires early 
       for (let i = 1; i <= t.length; i++)
         for (const c of candidates(t.slice(0, i))) {
           const other = plain.get(c);
-          if (other && other !== h) clashes.push(`${other.slice(0, 6)} fires while typing ${h.slice(0, 6)}`);
+          if (other && other !== h && !(chained.has(other) && chained.has(h))) clashes.push(`${other.slice(0, 6)} fires while typing ${h.slice(0, 6)}`);
         }
   }
   expect([...new Set(clashes)]).toEqual([]);
@@ -154,6 +160,17 @@ test.describe("looks", () => {
     await openHome(page);
     await say(page, onKeypad(word("segments")));
     await expect(nameEl(page)).toHaveCSS("font-style", "italic");
+  });
+
+  test("Backspace and the last letter say a word again without retyping it", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    const w = word("mirror");
+    await typeSecret(page, w);
+    await expect.poll(() => portraitStyle(page)).toContain("scale: -1 1");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type(w.slice(-1));
+    await expect.poll(() => portraitStyle(page)).not.toContain("scale: -1 1");
   });
 
   test("a word typed on a Dvorak layout is heard", async ({ page }) => {
