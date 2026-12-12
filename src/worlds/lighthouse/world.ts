@@ -22,6 +22,7 @@ import { carryPocket } from "../../pocket/hand";
 import { FAR, FAR_PLACE } from "../../pocket/farPlaces";
 import { createBeam, type Light } from "./beam";
 import { at, buildIsland, DEG, FLOOR_FROM, mesh, SPAWN, TOWER } from "./build";
+import { mountHidden } from "./hidden";
 import { ANSWER, BRIDGE, buildAnswer, buildBridge, buildFilm, buildLastRock, buildSea, LAST_ROCK } from "./deep";
 import { LENS } from "./routes";
 import { buildSky } from "./sky";
@@ -391,6 +392,7 @@ export function createLighthouse(o: LighthouseOptions) {
   loose.push({ body: oilCan, object: can, home: canAt.clone(), q: new Quaternion() });
   offs.push(interact.register({ id: "oil-can", label: "Oil can", object: can, enabled: () => !oilCan.held, act: () => void rig.grab(oilCan, can) }));
 
+  rig.own(mountHidden({ scene, world, character, interact, grabber }));
   for (let i = 0; i < 120; i++) world.fixedStep();
   for (const l of loose) {
     l.home.copy(l.body.position);

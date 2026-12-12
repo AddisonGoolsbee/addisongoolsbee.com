@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { createPhysics, setGravity } from "../../src/worlds/desk/physics";
-import { DESK, MONITOR, SPAWN } from "../../src/worlds/desk/layout";
-import { DRAWER, MONITOR_TOP, NOTE, mountHidden } from "../../src/worlds/desk/hidden";
+import { DESK, LAMP, MONITOR, MOUSE, MUG, PAD, SPAWN } from "../../src/worlds/desk/layout";
+import { CORD_FOOT, CORD_TOP, DRAWER, MONITOR_TOP, NOTE, SHADE, mountHidden } from "../../src/worlds/desk/hidden";
 import { sim } from "./hidden-harness";
 
 const desk = (feet: Vector3, g = 9.8) => {
@@ -75,5 +75,45 @@ describe("the drawer under the desk", () => {
     s.run(2);
     expect(s.feet().y).toBeLessThan(-7);
     expect(s.reached("desk-drawer")).toBe(false);
+  });
+});
+
+describe("on top of the lamp shade", () => {
+  const cap = new Vector3(SHADE.x, SHADE.y, SHADE.z);
+
+  it("is a walk up the lamp cord at full gravity", () => {
+    const s = desk(new Vector3(CORD_FOOT.x + 2.5, 0, CORD_FOOT.z - 0.3));
+    s.run(0.5);
+    expect(s.walkTo(CORD_FOOT.clone().setZ(CORD_FOOT.z - 0.3), { seconds: 4, within: 0.1 })).toBe(true);
+    let low = 99;
+    expect(
+      s.until(14, () => s.distance(CORD_TOP) < 0.3, () => {
+        s.face(CORD_TOP);
+        low = Math.min(low, s.feet().y - (CORD_FOOT.z - s.feet().z) * Math.tan((35 * Math.PI) / 180));
+        return { z: 1 };
+      }),
+    ).toBe(true);
+    expect(low).toBeGreaterThan(-0.3);
+    s.walkTo(cap, { seconds: 3 });
+    s.run(0.5);
+    expect(s.feet().y).toBeGreaterThan(SHADE.y);
+    expect(s.reached("desk-cord")).toBe(true);
+  });
+
+  it("is out of jumping reach from the desk, the lamp, the mouse and the mug, even at the lowest gravity", () => {
+    const rim = new Vector3(MUG.x + MUG.r - MUG.wall / 2, MUG.h, MUG.z);
+    for (const [from, g] of [
+      [new Vector3(SHADE.x, 0, SHADE.z + 3), 1],
+      [new Vector3(SHADE.x, 0, SHADE.z + 3), 9.8],
+      [new Vector3(LAMP.x - 1.2, 1.2, LAMP.z + 1.2), 1],
+      [new Vector3(PAD.x, PAD.h + MOUSE.h, PAD.z), 1],
+      [rim, 1],
+    ] as const) {
+      const s = desk(from.clone(), g);
+      s.run(0.5);
+      s.hop(cap, { seconds: 16, run: true });
+      s.run(1);
+      expect([from.toArray(), g, s.reached("desk-cord")]).toEqual([from.toArray(), g, false]);
+    }
   });
 });

@@ -1,10 +1,11 @@
-import { MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, Quaternion, SphereGeometry, Vector3 } from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { convex } from "../../../engine/physics3d";
 import { mountSpots, type Host, type Kit } from "../../../hidden/kit";
-import { BUBBLE, R_NECK, inward, radial, standing } from "../layout";
+import { BUBBLE, R_NECK, R_WALL, inward, radial, standing } from "../layout";
 
 export const JAR = { phi: Math.PI / 2, z: 28.2, w: 2.4, body: 1.1, shoulder: 1.2, mouth: 1 };
+export const GROTTO = { phi: -1.6, z: -12, w: 3, d: 2.8, h: 2, wall: 0.5, roof: 0.3 };
 export const CORK = { phi: BUBBLE.phi, top: 3.75, z: BUBBLE.z - 3.2, w: 3, d: 2.6, thick: 0.6 };
 
 const Y = new Vector3(0, 1, 0);
@@ -50,6 +51,31 @@ function cork(k: Kit) {
   k.spot("inside-cork", { center: radial(phi, top - 0.5, z), size: new Vector3(2.2, 2.2, d) }, radial(phi, top - 0.45, z - 0.5), { up: inward(phi) });
 }
 
+function grotto(k: Kit) {
+  const { phi, z, w, d, h, wall, roof } = GROTTO;
+  const q = standing(phi);
+  const rock = "#1f5f66";
+  const at = (x: number, y: number, dz: number) => local(phi, R_WALL, z, x, y, dz);
+  k.solid([wall, h, d + wall], at(-(w + wall) / 2, h / 2, -wall / 2), rock, { q });
+  k.solid([wall, h, d + wall], at((w + wall) / 2, h / 2, -wall / 2), rock, { q });
+  k.solid([w, h, wall], at(0, h / 2, -(d + wall) / 2), rock, { q });
+  k.solid([w + wall * 2 + 0.4, roof, d + wall + 0.4], at(0, h + roof / 2, -wall / 2), "#174850", { q });
+  for (let i = 0; i < 5; i++) {
+    const side = i % 2 ? 1 : -1;
+    k.solid([0.5 + i * 0.07, 0.45, 0.6], at(side * (w / 2 + wall + 0.15), h + roof + 0.1 - i * 0.05, -d / 2 + i * 0.6), "#174850", { q, collide: false });
+  }
+  const glow = new MeshBasicMaterial({ color: "#8ff7e4" });
+  for (const [x, dz] of [[-0.9, -0.9], [1, -0.7], [0.6, 0.6]]) {
+    const bead = new Mesh(new SphereGeometry(0.12, 6, 4), glow);
+    bead.position.copy(at(x, 0.12, dz));
+    k.group.add(bead);
+  }
+  const light = new PointLight("#8ff7e4", 6, 7, 2);
+  light.position.copy(at(0, 1.2, -0.4));
+  k.group.add(light);
+  k.spot("inside-grotto", { center: radial(phi, R_WALL - 0.6, z - 0.3), size: new Vector3(2.4, 2.4, d - 0.4) }, at(0.5, 0.5, -0.6), { up: inward(phi) });
+}
+
 export function mountHidden(host: Host) {
-  return mountSpots(host, jar, cork);
+  return mountSpots(host, jar, cork, grotto);
 }

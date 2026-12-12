@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { BUBBLE, R_NECK, R_WATER, inward, rOf, radial } from "../../src/worlds/inside/layout";
+import { BUBBLE, R_NECK, R_WALL, R_WATER, inward, rOf, radial } from "../../src/worlds/inside/layout";
 import { createPhysics, stepBubbles } from "../../src/worlds/inside/physics";
-import { CORK, JAR, mountHidden } from "../../src/worlds/inside/hidden";
+import { CORK, GROTTO, JAR, mountHidden } from "../../src/worlds/inside/hidden";
 import { sim } from "./hidden-harness";
+import { water } from "./hidden-inside-helpers";
 
 const inside = (phi: number, r: number, z: number) => {
   const p = createPhysics();
@@ -91,5 +92,41 @@ describe("the cork crumb over the vent", () => {
     s.run(3);
     expect(s.reached("inside-cork")).toBe(false);
     expect(rOf(s.feet())).toBeGreaterThan(R_WATER - 1);
+  });
+});
+
+describe("the grotto under the water", () => {
+  const start = { phi: GROTTO.phi + 0.25, z: GROTTO.z + 4 };
+  const swim = (fill: number) => {
+    const p = createPhysics();
+    const s = sim({ world: p.world, gravity: [], feet: radial(start.phi, R_WATER, start.z), up: inward(start.phi), mount: mountHidden });
+    const w = water(s, p, { phi: start.phi + 0.08, z: start.z, fill });
+    s.run(0.6);
+    s.grab("test-jug");
+    s.run(1.5);
+    return { s, w };
+  };
+  const inside = radial(GROTTO.phi, R_WALL, GROTTO.z - 0.6);
+
+  it("is a walk along the bottom while a full jug holds you down", () => {
+    const { s, w } = swim(1);
+    expect(w.under).toBe(true);
+    expect(s.until(8, () => s.character.grounded && rOf(s.feet()) > R_WALL - 0.4)).toBe(true);
+    expect(s.walkTo(radial(GROTTO.phi, R_WALL, GROTTO.z + 2.4), { seconds: 12, within: 0.4 })).toBe(true);
+    expect(s.walkTo(inside, { seconds: 8, within: 0.4 })).toBe(true);
+    s.run(0.5);
+    expect(s.reached("inside-grotto")).toBe(true);
+  });
+
+  it("stays out of reach on the surface with a light jug or none", () => {
+    for (const fill of [0, 0.5]) {
+      const { s, w } = swim(fill);
+      expect(w.under).toBe(false);
+      s.walkTo(inside, { seconds: 8, within: 0.4 });
+      s.jump(1.5);
+      s.run(0.5);
+      expect(rOf(s.feet())).toBeLessThan(R_WATER + 0.2);
+      expect(s.reached("inside-grotto")).toBe(false);
+    }
   });
 });
