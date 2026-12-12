@@ -115,15 +115,6 @@ export function buildLoft(layout: CardLayout) {
   block([-half, half], [0.2, length], [deck - 0.15, deck], grate);
   for (const x of [-half + 0.08, half - 0.08]) block([x - 0.08, x + 0.08], [0.2, length], [deck - 0.35, deck - 0.15], steel, false);
   for (let s = 1.4; s < length; s += 1.6) block([-half, half], [s - 0.05, s + 0.05], [deck - 0.3, deck - 0.15], steel, false);
-  for (const x of [-1.1, 1.1]) {
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), steel);
-    const a = at(x, 0.4, deck - 0.3);
-    const b = at(x, -7, 0.5);
-    strut.position.copy(a).add(b).multiplyScalar(0.5);
-    strut.scale.y = a.distanceTo(b);
-    strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    group.add(strut);
-  }
 
   const rail = toon({ color: mix("gold", "dusk", 0.35) });
   for (const x of [-half, half]) {

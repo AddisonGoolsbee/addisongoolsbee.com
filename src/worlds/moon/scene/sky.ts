@@ -102,7 +102,8 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
     new THREE.MeshBasicMaterial({ map: soft, color: "#96aaff", opacity: 0.22, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   glow.position.z = -2;
-  card.add(glow, face, buildCardBack(shape));
+  const back = buildCardBack(shape);
+  card.add(glow, face, back);
   const blink = radialTexture([
     [0, "rgba(255,255,255,1)"],
     [0.2, "rgba(255,240,190,0.8)"],
@@ -123,6 +124,7 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
   const rest = card.quaternion.clone();
   const sway = new THREE.Quaternion();
   const euler = new THREE.Euler();
+  const eye = new THREE.Vector3();
 
   return {
     far,
@@ -131,6 +133,7 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
     redraw,
     update(time: number, camera: THREE.PerspectiveCamera, pixelScale: number, swing = 1) {
       far.position.copy(camera.position);
+      back.visible = card.worldToLocal(eye.copy(camera.position)).z < 0;
       field.material.uniforms.uTime.value = time;
       field.material.uniforms.uScale.value = pixelScale;
       if (!reducedMotion) {
