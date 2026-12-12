@@ -78,14 +78,15 @@ describe("vault lock", () => {
     expect(pull(lockedAt(3), combo)[1]).toEqual([{ type: "short", have: 1 }]);
   });
 
-  it("accepts a third number set by reversal and restarts on a fourth", () => {
+  it("accepts a third number set by reversal and clears on a fourth without latching anything", () => {
     let lock = dialIn(combo);
     lock = turn(lock, -2).lock;
     expect(lock.entered).toEqual(combo);
     expect(pull(lock, combo)[0].open).toBe(true);
     const { lock: restarted, events } = turn(lock, 1);
     expect(events[0]).toEqual({ type: "reset" });
-    expect(restarted.entered).toEqual([21]);
+    expect(restarted.entered).toEqual([]);
+    expect(turn(restarted, -3).lock.entered).toEqual([22]);
   });
 
   it("works starting in either direction", () => {

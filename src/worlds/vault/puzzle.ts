@@ -37,8 +37,8 @@ export const lampPosition = (lamp: Lamp, inset = 0.42): V3 => {
 export const footprints = { x: 2.8, z: 3.6 };
 export const muralEye: V3 = [footprints.x, EYE, footprints.z];
 export const muralNumber = "23";
-export const muralAim: V3 = [-6.1, 1.25, -0.2];
-export const muralSpan = { height: 0.52, gap: 0.12 };
+export const muralAim: V3 = [-2.1, -0.5, 2.2];
+export const muralSpan = { height: 0.9, gap: 0.12 };
 
 export const clues = [
   { color: "turquoise", icon: "mushroom" },
