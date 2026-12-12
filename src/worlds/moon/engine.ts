@@ -16,9 +16,11 @@ import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, RADIUS, SPAWN, SPAWN_HEADING, surf
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
 import { buildWorld, disposeScene } from "./world";
 import { createSky } from "./sky/hop";
+import { dissolve, type Handoff } from "../../engine/handoff";
+import { absolute, frameOf, relative } from "../../engine/portals";
 
-export type Mode = "intro" | "arrive" | "play" | "falling" | "launch";
-export type Arrival = { kind: "space" } | { kind: "vault" } | { kind: "resume"; here: Here };
+export type Mode = "intro" | "play" | "launch";
+export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff };
 
 export interface Hud {
   toast(text: string, key?: string): void;
@@ -34,9 +36,13 @@ export interface MoonOptions {
   sound: Sound;
   hud: Hud;
   navigate(path: string): void;
+  handoff(route: string, h: Handoff): void;
 }
 
 const PAD_ZONE = 1.3;
+const SHAFT_HANDOFF = 3.1;
+const CLIMB_PITCH = Math.PI / 2;
+const CLIMB_SPEED = 0.44;
 const STRIDE = 0.85;
 const HELD_FLAG = 0.22;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
@@ -58,7 +64,8 @@ export function startMoon(o: MoonOptions) {
   const hatchBase = scale(hatchUp, surfaceRadius(hatchUp));
   const rimOut = scale(hatchView.hingeDir, -1);
   const arrival = o.arrival;
-  const hatch = createHatch((arrival.kind === "vault" && !reducedMotion) || (arrival.kind === "resume" && arrival.here.hatch) ? "open" : "closed");
+  const shaftArrival = arrival.kind === "handoff" && arrival.h.edge === "shaft";
+  const hatch = createHatch(shaftArrival || (arrival.kind === "resume" && arrival.here.hatch) ? "open" : "closed");
   const moonlet = createMoonlet();
   const physics = createMoonPhysics(view, moonlet);
   const { world } = physics;
@@ -104,26 +111,19 @@ export function startMoon(o: MoonOptions) {
   if (arrival.kind === "resume") {
     stand(ground(arrival.here.pos), arrival.here.fwd, arrival.here.pitch);
     mode = "play";
-  } else if (arrival.kind === "vault") {
-    if (reducedMotion) {
-      stand(ground(rimSpot(2.6)), hatchView.hingeDir, -0.45);
-      mode = "play";
-    } else {
-      stand(v(addScaled(addScaled(hatchBase, hatchUp, -2.2), hatchView.hingeDir, 0.6)), hatchView.hingeDir, -0.45);
-      character.launch(v(addScaled(scale(hatchUp, 5.6), rimOut, 1.3)), 2.6);
-      mode = "arrive";
-    }
+  } else if (shaftArrival) {
+    const pose = absolute(frameOf("shaft", "moon"), arrival.h);
+    const feet = v(pose.position);
+    stand(feet, pose.look, Math.asin(Math.max(-1, Math.min(1, dot(pose.look, normalize(pose.position))))));
+    character.body.velocity.copy(v(pose.velocity));
+    mode = "play";
   } else {
     stand(ground(SPAWN), startHeading, 0);
     if (reducedMotion) mode = "play";
   }
-  let safe: Here =
-    arrival.kind === "resume"
-      ? arrival.here
-      : arrival.kind === "vault"
-        ? { pos: scale(rimSpot(2.4), RADIUS), fwd: hatchView.hingeDir, pitch: -0.35, hatch: false }
-        : { pos: scale(SPAWN, RADIUS), fwd: startHeading, pitch: 0, hatch: false };
-  if (arrival.kind === "vault") seen.add("hatch");
+  const rimHere = (): Here => ({ pos: scale(rimSpot(2.4), RADIUS), fwd: rimOut, pitch: -0.35, hatch: true });
+  let safe: Here = arrival.kind === "resume" ? arrival.here : shaftArrival ? rimHere() : { pos: scale(SPAWN, RADIUS), fwd: startHeading, pitch: 0, hatch: false };
+  if (shaftArrival) seen.add("hatch");
 
   let time = 0;
   let frameCount = 0;
@@ -134,7 +134,15 @@ export function startMoon(o: MoonOptions) {
   let footSide = 1;
   let moundSquash = 0;
   let moundVel = 0;
-  let fallT = 0;
+  let climbing = false;
+  let mantle = 0;
+  let rungAt = 0;
+  let closeAfterClimb = shaftArrival;
+  if (shaftArrival && arrival.h.phase === "climb") {
+    climbing = true;
+    character.fly(true);
+  }
+  let pendingLeave: { route: string; h: Handoff } | null = null;
   let launchT = 0;
   let launchFrom: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
   let wheelKick = 0;
@@ -370,14 +378,6 @@ export function startMoon(o: MoonOptions) {
 
   const safeHere = (): Here => ({ ...safe, pitch: look.pitch, hatch: hatch.phase === "open" || hatch.phase === "swinging" });
 
-  const startFall = () => {
-    mode = "falling";
-    fallT = 0;
-    safe = { pos: scale(rimSpot(2.4), RADIUS), fwd: hatchView.hingeDir, pitch: -0.35, hatch: true };
-    sound.whoosh(1.4);
-    hud.fade("#000000", 1, reducedMotion ? 250 : 900);
-  };
-
   const startLaunch = () => {
     mode = "launch";
     launchT = 0;
@@ -388,7 +388,7 @@ export function startMoon(o: MoonOptions) {
   };
 
   const persist = () => {
-    storeHere(mode === "falling" ? safe : safeHere());
+    storeHere(safeHere());
     if (!dirty) return;
     dirty = false;
     store({ prints: prints.ordered().slice(-SAVED_PRINTS), flag: flagMark, found: [...found], seen: [...seen], best });
@@ -422,10 +422,9 @@ export function startMoon(o: MoonOptions) {
         if (sky.where === "moon") dust.emit(a(feet), up, Math.round(8 + 30 * k), 0.8 + 2 * k, 0.5 + k);
         sound.land(fallSpeed);
       }
-      if (mode === "arrive") {
-        mode = "play";
+      if (closeAfterClimb && !climbing && character.grounded) {
+        closeAfterClimb = false;
         closeTimer = 0.35;
-        hud.started();
       }
     }
     fallSpeed = character.grounded ? 0 : Math.max(0, -character.body.velocity.dot(character.up));
@@ -455,12 +454,51 @@ export function startMoon(o: MoonOptions) {
     dust.emit(at, up, 2, 0.4, 0.3, [0.04, 0.07]);
   };
 
+  const inTube = () => {
+    const rel = a(character.feet.sub(v(hatchBase)));
+    return { depth: -dot(rel, hatchUp), radial: Math.hypot(...tangent(rel, hatchUp)) };
+  };
+
+  const climb = () => {
+    const tube = inTube();
+    const input = character.input;
+    if (mantle > 0) {
+      Object.assign(input, { x: 0, z: mantle === 1 ? 0.5 : 0.6, jump: false, run: false });
+      character.pitch = mantle === 1 ? CLIMB_PITCH : 0;
+      if (mantle === 1 && tube.depth < -0.55) mantle = 2;
+      if (mantle === 2 && tube.radial > 1.7) {
+        mantle = 0;
+        climbing = false;
+        character.fly(false);
+      }
+      return;
+    }
+    const facing = dot(a(character.heading()), rimOut) > 0.45;
+    const reach = mode === "play" && isPassable(hatch) && tube.radial < 0.9 && tube.depth > 0.1 && tube.depth < 15;
+    const want = reach && facing && (climbing || input.z !== 0);
+    if (want !== climbing) {
+      climbing = want;
+      character.fly(want);
+      rungAt = tube.depth;
+    }
+    if (!climbing) return;
+    const down = look.pitch < -0.35;
+    character.pitch = down ? -CLIMB_PITCH : CLIMB_PITCH;
+    Object.assign(input, { x: 0, z: input.z * CLIMB_SPEED, jump: false, run: false });
+    if (Math.abs(tube.depth - rungAt) > 0.42) {
+      rungAt = tube.depth;
+      sound.step();
+    }
+    if (tube.depth < 0.6 && input.z * (down ? -1 : 1) > 0) mantle = 1;
+  };
+
   const simulate = (dt: number) => {
     const playing = mode === "play";
     character.yaw = look.yaw;
     character.pitch = look.pitch;
     if (playing) controls.read(character.input);
     else Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
+    climb();
     if (interact.gripping && interact.hovered?.id === "wheel") {
       spinWheel(character.input.x * dt * 2.4);
       wheelKick = Math.max(wheelKick, 0.3);
@@ -480,9 +518,18 @@ export function startMoon(o: MoonOptions) {
     riding = character.grounded && character.ground?.body === physics.moonletBody;
     if (riding) complete("ride");
 
-    const rel = a(character.feet.sub(v(hatchBase)));
-    if (mode === "play" && isPassable(hatch) && dot(rel, hatchUp) < -1.1 && Math.hypot(...tangent(rel, hatchUp)) < 1.1) startFall();
-    if (mode === "falling") fallT += dt;
+    const tube = inTube();
+    if (mode === "play" && !pendingLeave && isPassable(hatch) && tube.depth > SHAFT_HANDOFF && tube.radial < 1 && character.body.velocity.dot(character.up) < 0) {
+      safe = rimHere();
+      pendingLeave = {
+        route: "/vault",
+        h: {
+          edge: "shaft",
+          phase: climbing ? "climb" : "fall",
+          ...relative(frameOf("shaft", "moon"), { position: a(character.feet), look: a(camera.getWorldDirection(new THREE.Vector3())), velocity: a(character.body.velocity) }),
+        },
+      };
+    }
     if (mode === "launch") launchT += dt;
 
     if (kicked) {
@@ -573,9 +620,7 @@ export function startMoon(o: MoonOptions) {
       if (u >= 1) leave("/");
       return;
     }
-    if (mode === "falling") look.set(look.yaw, look.pitch + (-1.2 - look.pitch) * (1 - Math.exp(-2 * dt)));
     character.place(camera, look.pitch, world.alpha, dt, { fov: fieldOfView() + sky.kick, reduced: reducedMotion });
-    if (mode === "falling" && fallT > (reducedMotion ? 0.3 : 1.1)) leave("/vault");
   };
 
   const shadowMat = (view.shadow.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
@@ -619,7 +664,7 @@ export function startMoon(o: MoonOptions) {
     flag.held.group.position.set(Math.min(0.36, halfW - 0.3 * small), character.grounded ? -0.5 : -0.53, -0.85);
     flag.held.group.rotation.set(0.1, 0.35, -0.32);
     down.copy(character.up).negate();
-    const below = mode === "play" || mode === "arrive" ? world.raycast(character.body.position, down, 12, (b) => b !== character.body && !b.held) : null;
+    const below = mode === "play" ? world.raycast(character.body.position, down, 12, (b) => b !== character.body && !b.held) : null;
     view.shadow.visible = !!below;
     if (below) {
       const height = below.distance - character.ride;
@@ -667,6 +712,7 @@ export function startMoon(o: MoonOptions) {
       prints: prints.mesh.count,
       kicks,
       riding,
+      climb: mantle ? "mantle" : climbing ? "rungs" : "",
       armed: mode === "play" && onPad() && character.grounded ? 1 : "",
       place: place(),
       found: [...found].sort().join(" "),
@@ -708,7 +754,7 @@ export function startMoon(o: MoonOptions) {
       later[i].run();
       later.splice(i, 1);
     }
-    binding.suspend(mode !== "play" && mode !== "arrive" && mode !== "intro");
+    binding.suspend(mode !== "play" && mode !== "intro");
     simulate(dt);
 
     if (mode === "play") {
@@ -731,6 +777,14 @@ export function startMoon(o: MoonOptions) {
     dust.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
     hand.update(dt);
     renderer.render(scene, camera);
+    if (frameCount === 1 && arrival.kind === "handoff") dissolve();
+    if (pendingLeave && alive) {
+      const { route, h } = pendingLeave;
+      persist();
+      alive = false;
+      o.handoff(route, h);
+      return;
+    }
     writeStatus();
     saveTimer += dt;
     if (saveTimer > 4) {

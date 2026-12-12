@@ -102,7 +102,7 @@ describe("edge table", () => {
 });
 
 describe("frames match the world code", () => {
-  it("moon hatch is the hatch group the moon builds", async () => {
+  it("moon hatch is the hatch group the moon builds, turned so its rungs face away from the hinge", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) as unknown as RenderingContext);
     const { buildHatch } = await import("../../src/worlds/moon/scene/props");
     const { group, hingeDir } = buildHatch();
@@ -110,10 +110,10 @@ describe("frames match the world code", () => {
     const f = frameOf("shaft", "moon");
     close(f.origin, group.position.toArray() as V3, 1e-5);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(group.quaternion);
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion);
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion);
     close(f.up, up.toArray() as V3, 1e-5);
     close(f.forward, forward.toArray() as V3, 1e-5);
-    close(basis(f).right, normalize(hingeDir), 1e-5);
+    close(basis(f).right, scale(normalize(hingeDir), -1), 1e-5);
   });
 
   it("moon pad is the planted pad", () => {

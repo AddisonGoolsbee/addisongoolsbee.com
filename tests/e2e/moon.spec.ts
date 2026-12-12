@@ -34,6 +34,18 @@ async function openMoon(page: Page, path = "/moon") {
   await page.waitForFunction(() => !!window.__moon);
 }
 
+const RUNGS_UP = { edge: "shaft", phase: "climb", offset: [0.3, -3, 0], yaw: -Math.PI / 2, pitch: 0.5, velocity: [0, 0.6, 0] };
+
+async function arriveByShaft(page: Page, handoff: object) {
+  await page.goto("/");
+  await page.evaluate((h) => {
+    history.pushState({ handoff: h }, "", "/moon");
+    dispatchEvent(new PopStateEvent("popstate", { state: { handoff: h } }));
+  }, handoff);
+  await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__moon);
+}
+
 async function jump(page: Page) {
   const before = await num(page, "jumps");
   await page.keyboard.down("Space");
@@ -444,18 +456,69 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-found", /flag/);
   });
 
-  test("turning the wheel by hand opens the hatch, walking in reaches the vault, and Back returns to the open hatch", async ({ page }) => {
+  test("climbing up the rungs from the vault brings you out onto the rim, and the lid closes behind you", async ({ page }) => {
+    await arriveByShaft(page, RUNGS_UP);
+    await expect(world(page)).toHaveAttribute("data-mode", "play");
+    await expect(world(page)).toHaveAttribute("data-hatch", "open");
+    expect(await page.evaluate(() => history.state?.handoff ?? null)).toBeNull();
+    await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 5_000 });
+    await page.keyboard.down("KeyW");
+    await expect(world(page)).toHaveAttribute("data-climb", "rungs");
+    await expect(world(page)).toHaveAttribute("data-climb", "mantle", { timeout: 15_000 });
+    await page.keyboard.up("KeyW");
+    const highest = page.evaluate(async () => {
+      const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+      const up = v.normalize(t.HATCH);
+      const base = t.surfaceRadius(up);
+      const el = document.querySelector<HTMLElement>("[data-testid=moon-world]")!;
+      let top = -Infinity;
+      const end = performance.now() + 3000;
+      while (performance.now() < end) {
+        const feet = el.dataset.pos!.split(" ").map(Number);
+        top = Math.max(top, v.dot(feet, up) - base);
+        await new Promise(requestAnimationFrame);
+      }
+      return top;
+    });
+    await expect(world(page)).toHaveAttribute("data-climb", "", { timeout: 10_000 });
+    expect(await highest).toBeLessThan(1.2);
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await expect(world(page)).toHaveAttribute("data-place", "hatch");
+    await expect(world(page)).toHaveAttribute("data-hatch", "closed", { timeout: 10_000 });
+  });
+
+  test("looking down on the rungs, W climbs down and hands the climb to the vault", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __pushed: unknown[] };
+      w.__pushed = [];
+      const push = history.pushState.bind(history);
+      history.pushState = (state, ...rest) => {
+        w.__pushed.push(JSON.parse(JSON.stringify(state)));
+        return push(state, ...rest);
+      };
+    });
+    await arriveByShaft(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
+    await page.keyboard.down("KeyW");
+    await expect(world(page)).toHaveAttribute("data-climb", "rungs");
+    await expect(page).toHaveURL(/\/vault$/, { timeout: 20_000 });
+    await page.keyboard.up("KeyW");
+    const sent = await page.evaluate(() => (window as unknown as { __pushed: { handoff?: { edge: string; phase: string; offset: number[]; velocity: number[] } }[] }).__pushed.map((s) => s?.handoff).filter(Boolean).pop());
+    expect(sent?.edge).toBe("shaft");
+    expect(sent?.phase).toBe("climb");
+    expect(sent!.offset[1]).toBeLessThan(-3);
+    expect(sent!.offset[0]).toBeGreaterThan(0.2);
+    expect(sent!.velocity[1]).toBeLessThan(0);
+  });
+
+  test("turning the wheel by hand opens the hatch, falling in hands the fall to the vault, and Back returns to the open hatch", async ({ page }) => {
     await page.addInitScript(() => {
       Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
     });
     await page.goto("/");
     await page.evaluate(() => sessionStorage.setItem("vault:solved", "1"));
-    await openMoon(page, "/moon?from=vault");
-    await expect(page).toHaveURL(/\/moon$/);
-    await expect(world(page)).toHaveAttribute("data-place", "hatch");
-    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
-    await expect(world(page)).toHaveAttribute("data-hatch", "closed", { timeout: 20_000 });
+    await openMoon(page);
     await page.keyboard.press("KeyA");
+    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
     const { w, up, t, s } = await rim(page);
     await probe(page, (m, a: { w: Point; up: Point; t: Point }) => m.stand(a.w.map((x, i) => x + a.t[i] * 2.2 + a.up[i] * 0.3) as Point, a.w), { w, up, t });
     await page.waitForTimeout(1200);

@@ -1,5 +1,7 @@
-import { A, useNavigate, useSearchParams } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
+import HomePill from "../../components/HomePill";
+import { leave, take } from "../../engine/handoff";
 import { startMoon, type Arrival } from "./engine";
 import { loadHere, loadMuted, storeMuted } from "./save";
 import { createSound } from "./sound";
@@ -24,13 +26,12 @@ const Speaker = (props: { muted: boolean }) => (
 
 const Moon: Component = () => {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fromVault = params.from === "vault";
-  const here = fromVault ? null : loadHere();
-  const arrival: Arrival = fromVault ? { kind: "vault" } : here ? { kind: "resume", here } : { kind: "space" };
+  const handoff = take();
+  const here = handoff ? null : loadHere();
+  const arrival: Arrival = handoff ? { kind: "handoff", h: handoff } : here ? { kind: "resume", here } : { kind: "space" };
   const [toasts, setToasts] = createSignal<Toast[]>([]);
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion ? 0 : 1, ms: 900 });
+  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff ? 0 : 1, ms: 900 });
   const [muted, setMuted] = createSignal(loadMuted());
   const [title, setTitle] = createSignal(arrival.kind === "space");
   let root!: HTMLDivElement;
@@ -62,6 +63,7 @@ const Moon: Component = () => {
       arrival,
       sound,
       navigate: (path) => navigate(path),
+      handoff: (route, h) => leave(navigate, route, h, canvas),
       hud: {
         toast(text, key = `t${toastId + 1}`) {
           const id = ++toastId;
@@ -72,8 +74,7 @@ const Moon: Component = () => {
         started: () => setTitle(false),
       },
     });
-    if (fromVault) navigate("/moon", { replace: true });
-    requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : arrival.kind === "resume" ? 600 : 1100 }));
+    if (!handoff) requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : arrival.kind === "resume" ? 600 : 1100 }));
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (e.code === "KeyM") toggleMute();
@@ -104,9 +105,9 @@ const Moon: Component = () => {
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
-        <A href="/" data-testid="moon-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base 2xl:px-6 2xl:py-3 2xl:text-xl`}>
+        <HomePill scene={() => root} toward="moon" testid="moon-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base 2xl:px-6 2xl:py-3 2xl:text-xl`}>
           ← Home
-        </A>
+        </HomePill>
         <button
           type="button"
           data-testid="moon-mute"

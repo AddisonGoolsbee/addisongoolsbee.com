@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildHatchShaft } from "../../../engine/props/hatchShaft";
 import { palette } from "../../../palette";
 import { HATCH, SPAWN, surfaceRadius } from "../terrain";
 import { anyPerpendicular, cross, headingTowards, mulberry32, normalize, scale, tangent, type V3 } from "../vec";
@@ -111,27 +112,9 @@ export function buildHatch() {
   const apron = new THREE.Mesh(lathe([[2.2, -0.4], [0.96, -0.4]], 16, shade("paper-dim", 0.9)), toon({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(apron);
 
-  const depth = 16;
-  const shaftGeo = new THREE.CylinderGeometry(0.96, 0.96, depth, 16, 6, true);
-  const sp = shaftGeo.getAttribute("position");
-  const shaftColors = new Float32Array(sp.count * 3);
-  const top = shade("dusk", 1.1);
-  for (let i = 0; i < sp.count; i++) {
-    const k = Math.pow((sp.getY(i) + depth / 2) / depth, 3.5);
-    shaftColors.set([top[0] * k, top[1] * k, top[2] * k], i * 3);
-  }
-  shaftGeo.setAttribute("color", new THREE.BufferAttribute(shaftColors, 3));
-  const shaft = new THREE.Mesh(shaftGeo, toon({ vertexColors: true, lit: false, side: THREE.BackSide }));
-  shaft.position.y = 0.2 - depth / 2;
-  group.add(shaft);
-
-  const rungGeo = new THREE.BoxGeometry(0.06, 0.06, 0.55);
-  for (let i = 0; i < 14; i++) {
-    const k = Math.pow(1 - i / 14, 2.5);
-    const rung = new THREE.Mesh(rungGeo, toon({ color: shade("gold", 0.25 + 0.75 * k), lit: false, glow: 0 }));
-    rung.position.set(0.86, -0.15 - i * 0.42, 0);
-    group.add(rung);
-  }
+  const shaft = buildHatchShaft(15.8);
+  shaft.group.rotation.y = Math.PI;
+  group.add(shaft.group);
   const deep = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: radialTexture([
@@ -145,7 +128,7 @@ export function buildHatch() {
     }),
   );
   deep.scale.setScalar(1.6);
-  deep.position.y = -depth + 1.2;
+  deep.position.y = -shaft.depth + 1.2;
   group.add(deep);
 
   const pivot = new THREE.Group();

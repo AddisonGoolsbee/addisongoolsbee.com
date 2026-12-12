@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { TriMesh, World, box, capsule, convex, convexGeometry, dominantField, sphere, type Body } from "../../engine/physics3d";
 import { createJug, type Jug } from "../../engine/props/jug";
+import { addHatchShaftColliders } from "../../engine/props/hatchShaft";
 import { MOONLET, knockMoonlet, stepMoonlet, type Moonlet } from "./moonlet";
 import { HATCH, surfaceRadius } from "./terrain";
 import { normalize, scale } from "./vec";
@@ -49,7 +50,8 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
       const hull = convex(points);
       world.add({ ...still, shape: hull.shape, position: hull.center.applyMatrix4(view.hatch.collar.matrixWorld), quaternion: collarTurn });
     }
-  for (const mesh of [view.hatch.shaft, view.pad.base]) world.addMesh(TriMesh.fromGeometry(mesh.geometry, mesh.matrixWorld, { cell: 1, friction: 0.9, restitution: 0.1 }));
+  addHatchShaftColliders(world, view.hatch.shaft);
+  for (const mesh of [view.pad.base]) world.addMesh(TriMesh.fromGeometry(mesh.geometry, mesh.matrixWorld, { cell: 1, friction: 0.9, restitution: 0.1 }));
   addColliders(world);
 
   for (const { mesh } of view.boulders) {
