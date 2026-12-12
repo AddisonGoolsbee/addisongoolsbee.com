@@ -64,6 +64,32 @@ async function arriveBy(page: Page, handoff: object) {
   await page.waitForFunction(() => !!window.__moon);
 }
 
+async function frames(page: Page, n: number) {
+  const start = await num(page, "frame");
+  await expect.poll(() => num(page, "frame"), { timeout: 60_000 }).toBeGreaterThanOrEqual(start + n);
+}
+
+async function walkToRail(page: Page, end: Point) {
+  await probe(page, (m, p: Point) => m.face(p), end);
+  await page.keyboard.down("KeyW");
+  await expect.poll(async () => Math.hypot(...(await position(page)).map((c, i) => c - end[i])), { timeout: 60_000 }).toBeLessThan(0.7);
+  await page.keyboard.up("KeyW");
+}
+
+async function rideLine(page: Page) {
+  await expect(world(page)).toHaveAttribute("data-mode", "line");
+  const start = await num(page, "frame");
+  const state = () => page.evaluate(() => {
+    const d = document.querySelector<HTMLElement>("[data-testid=moon-world]")!.dataset;
+    return { mode: d.mode, frame: Number(d.frame) };
+  });
+  await expect.poll(async () => {
+    const s = await state();
+    return s.mode === "play" ? "landed" : s.frame - start > 1200 ? "late" : "riding";
+  }, { timeout: 170_000 }).not.toBe("riding");
+  expect((await state()).mode).toBe("play");
+}
+
 async function jump(page: Page) {
   const before = await num(page, "jumps");
   await page.keyboard.down("Space");
@@ -565,7 +591,7 @@ test.describe("the moon", () => {
     const n = Math.hypot(...out);
     const look = (await stat(page, "look"))!.split(" ").map(Number);
     expect(look.reduce((sum, c, i) => sum + (c * out[i]) / n, 0)).toBeGreaterThan(0.8);
-    await page.waitForTimeout(1_500);
+    await frames(page, 60);
     await expect(world(page)).toHaveAttribute("data-place", "loft");
     await page.keyboard.down("KeyS");
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
@@ -578,28 +604,24 @@ test.describe("the moon", () => {
   });
 
   test("the fly line rides you down from the catwalk to the rope foot and back up again", async ({ page }) => {
+    test.slow();
     await arriveBy(page, STAGE_DOOR);
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
     const { grip, foot, end } = await probe(page, (m) => m.loft());
-    await probe(page, (m, p: Point) => m.face(p), end);
-    await page.keyboard.down("KeyW");
-    await expect.poll(async () => Math.hypot(...(await position(page)).map((c, i) => c - end[i])), { timeout: 10_000 }).toBeLessThan(1.2);
-    await page.keyboard.up("KeyW");
+    await walkToRail(page, end);
     await probe(page, (m, p: Point) => m.face(p), grip);
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "line-top");
     await expect(page.getByTestId("interact-label")).toHaveText("Fly line");
     await clickCentre(page);
-    await expect(world(page)).toHaveAttribute("data-mode", "line");
-    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+    await rideLine(page);
     await expect(world(page)).toHaveAttribute("data-place", "rope");
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
     await probe(page, (m, p: Point) => m.face(p), foot);
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "line-foot");
     await clickCentre(page);
-    await expect(world(page)).toHaveAttribute("data-mode", "line");
-    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+    await rideLine(page);
     await expect(world(page)).toHaveAttribute("data-place", "loft");
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
   });
@@ -609,10 +631,7 @@ test.describe("the moon", () => {
     await arriveBy(page, STAGE_DOOR);
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
     const { grip, end } = await probe(page, (m) => m.loft());
-    await probe(page, (m, p: Point) => m.face(p), end);
-    await page.keyboard.down("KeyW");
-    await expect.poll(async () => Math.hypot(...(await position(page)).map((c, i) => c - end[i])), { timeout: 10_000 }).toBeLessThan(1.2);
-    await page.keyboard.up("KeyW");
+    await walkToRail(page, end);
     await probe(page, (m, p: Point) => m.face(p), grip);
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "line-top");
