@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, Vector3, type Material } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Material } from "three";
 import { box, type Body, type World } from "../../engine/physics3d";
 import { frame } from "../../engine/portal";
 import { color, faceted, hash, paint, toon, withOutline } from "../../engine/style";
@@ -11,6 +11,7 @@ export const STUB = 0.8;
 export const DOOR: [number, number] = [1.1, 2.3];
 
 const Y = new Vector3(0, 1, 0);
+const X = new Vector3(1, 0, 0);
 
 const NORMAL: Record<Wall, V3> = { n: [0, 0, -1], s: [0, 0, 1], e: [1, 0, 0], w: [-1, 0, 0] };
 
@@ -56,6 +57,25 @@ export function block(b: Build, size: V3, at: V3, tint: string, o: { outline?: b
   b.group.add(mesh);
   if (o.solid ?? true) collider(b, size, at);
   return mesh;
+}
+
+export function slope(b: Build, size: V3, at: V3, angle: number) {
+  const body = b.world.add({ shape: box(...size), kind: "static", position: world(b, at), quaternion: new Quaternion().setFromAxisAngle(X, angle), friction: 0.9, restitution: 0.05 });
+  b.bodies.push(body);
+  return body;
+}
+
+export function footprint(b: Build, at: V3, heading: number, tint = "ink") {
+  const print = new Group();
+  const sole = new Mesh(new BoxGeometry(0.1, 0.012, 0.17), glow(tint));
+  sole.position.z = -0.05;
+  const heel = new Mesh(new BoxGeometry(0.085, 0.012, 0.075), glow(tint));
+  heel.position.z = 0.09;
+  print.add(sole, heel);
+  print.position.copy(world(b, at));
+  print.rotation.y = heading;
+  b.group.add(print);
+  return print;
 }
 
 export function lamp(b: Build, size: V3, at: V3, tint = "paper") {

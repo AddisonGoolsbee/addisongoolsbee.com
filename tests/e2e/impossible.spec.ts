@@ -8,6 +8,10 @@ type Fold = {
   stand(x: number, y: number, z: number, cell: string): void;
   face(x: number, y: number, z: number): void;
   jugCell(id: string): string | null;
+  jugSize(id: string): number | null;
+  put(id: string, x: number, y: number, z: number, cell: string, push?: [number, number, number]): void;
+  feet(): number[];
+  layout(): string;
 };
 
 type Probe = {
@@ -47,13 +51,21 @@ async function faceFold(page: Page, x: number, y: number, z: number) {
   await page.evaluate(([px, py, pz]) => window.__lab.fold.face(px, py, pz), [x, y, z] as const);
 }
 
-async function walk(page: Page, until: (route: string) => boolean, max = 400) {
-  await page.keyboard.down("KeyW");
+async function hold(page: Page, key: string, until: () => Promise<boolean>, max: number) {
+  await page.keyboard.down(key);
   const start = await frame(page);
-  await expect.poll(async () => until(await data(page, "foldRoute")) || (await frame(page)) - start > max, { timeout: 60_000 }).toBe(true);
-  await page.keyboard.up("KeyW");
+  await expect.poll(async () => (await until()) || (await frame(page)) - start > max, { timeout: 60_000 }).toBe(true);
+  await page.keyboard.up(key);
+}
+
+async function walk(page: Page, until: (route: string) => boolean, max = 400, key = "KeyW") {
+  await hold(page, key, async () => until(await data(page, "foldRoute")), max);
   return data(page, "foldRoute");
 }
+
+const stand = (page: Page, x: number, y: number, z: number, cell: string) => page.evaluate(([px, py, pz, c]) => window.__lab.fold.stand(px, py, pz, c), [x, y, z, cell] as const);
+const feet = (page: Page) => page.evaluate(() => window.__lab.fold.feet());
+const count = (route: string, id: string) => route.split(" ").filter((r) => r === id).length;
 
 test("the free standing lab door swings open by hand onto a room that is not behind it", async ({ page }) => {
   await page.addInitScript(() => {
@@ -126,4 +138,133 @@ test("leaving from inside the Fold stops everything", async ({ page }) => {
   await page.getByTestId("lab-home").click();
   await expect(page).toHaveURL(/\/$/);
   expect(await page.evaluate(() => "__lab" in window)).toBe(false);
+});
+
+test("four right turns do not bring you back to the door you came in by", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stand(page, -3.7, 0, -20.6, "squareA");
+  await faceFold(page, -3.7, 1.6, -15);
+  expect(await walk(page, (r) => r.endsWith("square:b"))).toMatch(/square:b$/);
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "foyer");
+  await stand(page, 3.7, 0, -20.3, "squareA");
+  await faceFold(page, -4, 1.6, -20.3);
+  await walk(page, (r) => r.endsWith("ring:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "squareB");
+  await stand(page, -3.7, 0, 27.4, "squareB");
+  await faceFold(page, -3.7, 1.6, 33);
+  const before = await data(page, "foldRoute");
+  await hold(page, "KeyW", async () => false, 90);
+  expect(await data(page, "foldRoute")).toBe(before);
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "squareB");
+  await stand(page, -3.7, 0, 20.6, "squareB");
+  await faceFold(page, -3.7, 1.6, 15);
+  await walk(page, (r) => r.endsWith("onward:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "stairs");
+});
+
+test("the stairs down never end, unless you go down them backwards", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stand(page, -42, 3.6, -7, "stairs");
+  await faceFold(page, -42, 0.8, 3);
+  const down = await walk(page, (r) => count(r, "loop") >= 2, 900);
+  expect(count(down, "loop")).toBeGreaterThanOrEqual(2);
+  expect((await feet(page))[1]).toBeGreaterThan(0.4);
+  await stand(page, -42, 3.6, -6.4, "stairs");
+  await faceFold(page, -42, 5.5, -14);
+  const loops = count(await data(page, "foldRoute"), "loop");
+  await hold(page, "KeyS", async () => (await feet(page))[2] > 1.2, 900);
+  expect(count(await data(page, "foldRoute"), "loop")).toBe(loops);
+  expect((await feet(page))[1]).toBeLessThan(0.1);
+  await faceFold(page, -42, 1.6, 6);
+  await walk(page, (r) => r.endsWith("landing:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "overlook");
+});
+
+test("the window shows the room you stand in, and the picture lets you out onto the lab shelf", async ({ page }) => {
+  await open(page);
+  await stand(page, -40.4, 0, 23.6, "overlook");
+  await faceFold(page, -38, 1.8, 22);
+  await expect.poll(async () => Number(await data(page, "foldDepth"))).toBeGreaterThanOrEqual(2);
+  await stand(page, -44.6, 0, 24.6, "overlook");
+  await faceFold(page, -44.6, 1.6, 30);
+  await walk(page, (r) => r.endsWith("picture:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "room");
+  await frames(page, 20);
+  const eye = (await page.evaluate(() => window.__lab.view().eye)) as number[];
+  expect(eye[1]).toBeGreaterThan(3.5);
+  expect(eye[0]).toBeLessThan(-5);
+  expect(eye[2]).toBeGreaterThan(-4.3);
+  await expect(page.getByTestId("lab-place")).toHaveText("Physics lab");
+});
+
+test("two jugs open the south door, and the tiny one has to grow through the mouse hole first", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await page.evaluate(() => {
+    window.__lab.fold.put("fold-jug-middle", 0.7, 0.3, 4.1, "foyer");
+    window.__lab.fold.put("fold-jug-tiny", 3.7, 0.1, 4.1, "foyer");
+  });
+  await stand(page, 2.2, 0, 1.6, "foyer");
+  await faceFold(page, 2.2, 1, 5);
+  await expect(lab(page)).toHaveAttribute("data-fold-lit", "1");
+  await frames(page, 30);
+  expect(Number(await data(page, "foldSlab"))).toBe(0);
+  expect(await page.evaluate(() => window.__lab.fold.jugSize("fold-jug-tiny"))).toBeCloseTo(0.25, 3);
+  await page.evaluate(() => window.__lab.fold.put("fold-jug-tiny", -15.4, 0.1, 8, "hall", [4, 0, 0]));
+  await expect.poll(() => page.evaluate(() => window.__lab.fold.jugCell("fold-jug-tiny"))).toBe("burrow");
+  expect(await page.evaluate(() => window.__lab.fold.jugSize("fold-jug-tiny"))).toBeCloseTo(1, 3);
+  await page.evaluate(() => window.__lab.fold.put("fold-jug-tiny", 3.7, 0.3, 4.1, "foyer"));
+  await expect(lab(page)).toHaveAttribute("data-fold-lit", "2");
+  await expect.poll(async () => Number(await data(page, "foldSlab"))).toBeGreaterThan(2.2);
+  await walk(page, (r) => r.endsWith("watched:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "watched");
+});
+
+test("the furniture only moves while nobody is looking at it", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stand(page, 23.2, 0, 30.1, "watched");
+  await faceFold(page, 23.2, 1.4, 38);
+  await frames(page, 10);
+  const watched = await page.evaluate(() => window.__lab.fold.layout());
+  await frames(page, 60);
+  expect(await page.evaluate(() => window.__lab.fold.layout())).toBe(watched);
+  await faceFold(page, 23.2, 1.4, 25);
+  await expect.poll(() => page.evaluate(() => window.__lab.fold.layout())).not.toBe(watched);
+  await faceFold(page, 23.2, 1.4, 38);
+  await frames(page, 10);
+  const again = await page.evaluate(() => window.__lab.fold.layout());
+  await frames(page, 60);
+  expect(await page.evaluate(() => window.__lab.fold.layout())).toBe(again);
+});
+
+test("the burrow shrinks you into the hall through a mouse hole, and going back grows you", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stand(page, -30, 0, -25, "burrow");
+  await faceFold(page, -30, 1, -19);
+  await walk(page, (r) => r.endsWith("mouse:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "hall");
+  expect(Number(await data(page, "foldSize"))).toBeCloseTo(1.75 * 0.25, 2);
+  await faceFold(page, -14, 0.3, 8);
+  await walk(page, (r) => r.endsWith("mouse:b"), 900);
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "burrow");
+  expect(Number(await data(page, "foldSize"))).toBeCloseTo(1.75, 2);
+});
+
+test("the round room wraps forwards, and backing out of it lands in lost and found", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stand(page, -23, 0, 40, "torus");
+  await faceFold(page, -18, 1.6, 40);
+  await walk(page, (r) => r.endsWith("wrap-ew:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "torus");
+  await stand(page, -20.6, 0, 40, "torus");
+  await faceFold(page, -26, 1.6, 40);
+  await page.keyboard.down("KeyS");
+  await expect(page).toHaveURL(/\/lost$/, { timeout: 30_000 });
+  await page.keyboard.up("KeyS");
+  await expect(page.getByTestId("lost")).toBeVisible();
 });

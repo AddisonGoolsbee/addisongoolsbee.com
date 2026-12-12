@@ -1,8 +1,8 @@
-import { CylinderGeometry, Matrix4, Mesh, Vector3 } from "three";
+import { CylinderGeometry, Mesh, Vector3 } from "three";
 import { frame } from "../../engine/portal";
 import { faceted, paint, withOutline } from "../../engine/style";
 import { block, collider, lamp, painted, room, stub, trim, wallRun, world, type Build, type Hole, type V3 } from "./kit";
-import { BOOTH, BOOTH_DOOR, CORRIDOR, CORRIDOR_HOLES, FOYER, FOYER_HOLES, HALL, HALL_HOLES, MIDDLE, PEEP, SKIP } from "./layout";
+import { BOOTH, BOOTH_DOOR, CORRIDOR, CORRIDOR_HOLES, FOYER, FOYER_HOLES, HALL, HALL_HOLES, MIDDLE, PEEP, SKIP, TINY } from "./layout";
 
 const Y = new Vector3(0, 1, 0);
 
@@ -28,7 +28,7 @@ export function buildFoyer(b: Build) {
   ])
     block(b, [0.5, y1, 0.5], [x, y1 / 2, z], "turquoise", { outline: true });
   lamp(b, [1.6, 0.05, 1.6], [0, y1 - 0.03, 0], "paper");
-  return { lab: at(FOYER_HOLES.lab), corridor: at(FOYER_HOLES.corridor), booth: buildBooth(b) };
+  return { lab: at(FOYER_HOLES.lab), corridor: at(FOYER_HOLES.corridor), square: at(FOYER_HOLES.square), watched: at(FOYER_HOLES.watched), booth: buildBooth(b) };
 }
 
 function buildBooth(b: Build) {
@@ -60,14 +60,21 @@ function buildBooth(b: Build) {
 export function buildHall(b: Build) {
   const shell = room(b, HALL);
   const at = (h: Hole) => shell.frames.get(h)!;
-  for (const h of [HALL_HOLES.front, HALL_HOLES.back, HALL_HOLES.corridor]) stub(b, at(h), h.size, "gold-deep");
+  for (const h of [HALL_HOLES.front, HALL_HOLES.back, HALL_HOLES.corridor, HALL_HOLES.burrow, HALL_HOLES.mouse]) stub(b, at(h), h.size, "gold-deep");
   const { x0, x1, z0, z1, y1 } = shell.inner;
   const [cx] = HALL.center;
   for (let z = z0 + 3; z < z1 - 2; z += 4) for (const x of [cx - 3.6, cx + 3.6]) pillar(b, [x, 0, z], y1, 0.42, "moonlit");
   block(b, [2.2, 0.03, z1 - z0 - 1.2], [cx, 0.015, (z0 + z1) / 2], "plum-deep", { solid: false, jitter: 0.08 });
   for (let z = z0 + 3; z < z1 - 2; z += 4) lamp(b, [0.3, 0.3, 0.3], [cx, y1 - 0.6, z], "paper");
   for (const x of [x0 + 0.02, x1 - 0.02]) block(b, [0.04, 0.12, z1 - z0], [x, 5.4, (z0 + z1) / 2], "gold", { solid: false });
-  return { front: at(HALL_HOLES.front), back: at(HALL_HOLES.back), corridor: at(HALL_HOLES.corridor), peep: at(HALL_HOLES.peep) };
+  return {
+    front: at(HALL_HOLES.front),
+    back: at(HALL_HOLES.back),
+    corridor: at(HALL_HOLES.corridor),
+    peep: at(HALL_HOLES.peep),
+    burrow: at(HALL_HOLES.burrow),
+    mouse: at(HALL_HOLES.mouse).clone().scale(new Vector3(TINY, TINY, TINY)),
+  };
 }
 
 export function buildCorridor(b: Build) {
@@ -87,5 +94,3 @@ export function buildCorridor(b: Build) {
   const skipTo = frame(world(b, [cx, 0, SKIP.to]), new Vector3(0, 0, -1), Y);
   return { start: at(CORRIDOR_HOLES.start), end: at(CORRIDOR_HOLES.end), skip: { from: skipFrom, to: skipTo, size: [width, height] as [number, number] }, plinth: world(b, [x1 - 0.225, 0.5, MIDDLE]) };
 }
-
-export type Frames = Record<string, Matrix4>;

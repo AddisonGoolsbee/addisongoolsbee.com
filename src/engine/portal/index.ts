@@ -79,7 +79,7 @@ export function scaleShape(shape: Shape, k: number): Shape {
   };
 }
 
-function rescale(body: Body, k: number) {
+export function resizeBody(body: Body, k: number) {
   body.reshape(scaleShape(body.shape, k));
   if (!body.dynamic) return;
   body.mass *= k ** 3;
@@ -111,7 +111,7 @@ function carryBody(body: Body, p: Portal) {
   body.previous.quaternion.premultiply(p.rotation);
   body.velocity.applyQuaternion(p.rotation).multiplyScalar(p.scale);
   body.angular.applyQuaternion(p.rotation);
-  if (Math.abs(p.scale - 1) > 1e-6) rescale(body, p.scale);
+  if (Math.abs(p.scale - 1) > 1e-6) resizeBody(body, p.scale);
   body.updateInertia();
   body.stamp = -1;
   body.wake();

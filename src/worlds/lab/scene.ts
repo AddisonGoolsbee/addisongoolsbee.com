@@ -175,6 +175,9 @@ export function createLab(o: LabOptions) {
   const fold = mountImpossible({ scene, world, portals, interact, grabber, character, camera, look, root: o.root, origin: new Vector3(0, -30, 0), door: portalFrame(new Vector3(-3.7, 0, -5.4), new Vector3(-1, 0, 0)), cell: "room", grab: (body, object) => {
     const hit = ray.intersectObject(object, true)[0];
     grabber.grab(body, hit ? hit.point : body.position.clone(), camera.position);
+  }, depart: (route, handoff) => {
+    away = route;
+    departure = handoff;
   } });
 
   const targets = new Map<string, () => void>();
@@ -255,6 +258,7 @@ export function createLab(o: LabOptions) {
   );
   let armed = false;
   let departure: Handoff | null = null;
+  let away = "/station";
   const jugBodies = new Set([...jugs.values()].map((j) => j.jug.body));
   const offGrab = grabber.onChange((b) => {
     status.held = b ? names.get(b)! : "";
@@ -388,7 +392,7 @@ export function createLab(o: LabOptions) {
     portals.render(renderer, scene, camera);
     if (frame === 0) o.shown();
     if (departure) {
-      o.leave("/station", departure);
+      o.leave(away, departure);
       return;
     }
     frame++;
