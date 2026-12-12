@@ -178,22 +178,6 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(moundGroup);
   const moundBase = scale(moundUp, surfaceRadius(moundUp));
 
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.45, 16),
-    new THREE.MeshBasicMaterial({
-      map: radialTexture([
-        [0, "rgba(5,7,15,0.55)"],
-        [0.6, "rgba(5,7,15,0.3)"],
-        [1, "rgba(5,7,15,0)"],
-      ]),
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  const shadowGroup = new THREE.Group();
-  shadowGroup.add(shadow);
-  scene.add(shadowGroup);
 
   const dust = createDust(reducedMotion ? 160 : 420);
   scene.add(dust.points);
@@ -206,7 +190,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(camera);
   camera.add(flag.held.group);
 
-  return { scene, camera, sky, hatch, pod, podCrater, station, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };
+  return { scene, camera, sky, hatch, pod, podCrater, station, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => void) {

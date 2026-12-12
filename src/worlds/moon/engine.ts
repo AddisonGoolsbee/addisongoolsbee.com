@@ -104,7 +104,7 @@ export function startMoon(o: MoonOptions) {
   const controls = new Controls();
   const touch = createTouchControls(root, controls);
   const binding = bindLook(canvas, look, { controls, claim: touch.claim });
-  const character = new CharacterController(world, { position: ground(SPAWN), up: v(SPAWN), forward: v(startHeading), ...PLAYER });
+  const character = new CharacterController(world, { position: ground(SPAWN), up: v(SPAWN), forward: v(startHeading), shadow: scene, ...PLAYER });
   const grabber = new Grabber(world, character.body);
 
   const stand = (feet: THREE.Vector3, fwd: V3, pitch: number) => {
@@ -704,8 +704,6 @@ export function startMoon(o: MoonOptions) {
     }
   };
 
-  const shadowMat = (view.shadow.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
-  const down = new THREE.Vector3();
   const stationSpin = new THREE.Vector3(0, 1, 0);
   const placeProps = (dt: number) => {
     if (!reducedMotion) view.station.group.rotateOnAxis(stationSpin, dt * 0.03);
@@ -747,16 +745,6 @@ export function startMoon(o: MoonOptions) {
     flag.held.group.scale.setScalar(HELD_FLAG * small);
     flag.held.group.position.set(Math.min(0.36, halfW - 0.3 * small), character.grounded ? -0.5 : -0.53, -0.85);
     flag.held.group.rotation.set(0.1, 0.35, -0.32);
-    down.copy(character.up).negate();
-    const below = mode === "play" ? world.raycast(character.body.position, down, 12, (b) => b !== character.body && !b.held) : null;
-    view.shadow.visible = !!below;
-    if (below) {
-      const height = below.distance - character.ride;
-      view.shadow.position.copy(below.point).addScaledVector(below.normal, 0.03);
-      view.shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), below.normal);
-      view.shadow.scale.setScalar(1 + height * 0.12);
-      shadowMat.opacity = Math.max(0, 1 - height / 9);
-    }
     dust.update(dt);
   };
 
@@ -827,6 +815,7 @@ export function startMoon(o: MoonOptions) {
   if (mode === "play") hud.started();
 
   let raf = 0;
+  let touchShown = true;
   let last = performance.now();
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
@@ -838,6 +827,10 @@ export function startMoon(o: MoonOptions) {
       if (later[i].at > time) continue;
       later[i].run();
       later.splice(i, 1);
+    }
+    if ((mode === "play") !== touchShown) {
+      touchShown = mode === "play";
+      touch.show(touchShown);
     }
     simulate(dt);
 
