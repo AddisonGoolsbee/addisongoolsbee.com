@@ -1,3 +1,4 @@
+import { carried, passLock } from "./carry";
 import { Controls, isMoveKey } from "./controls";
 import { LOOK, type Look } from "./look";
 import { pauseTouch } from "./touch";
@@ -58,6 +59,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   let borrowed = loans > 0;
   let relock = false;
   let wanted = false;
+  const here = location.pathname;
   const off = () => suspended || borrowed;
   const pause = () => {
     look.paused = off();
@@ -83,7 +85,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   };
   const resume = (again = false) => {
     pause();
-    if (!off() && (again || (wanted && navigator.userActivation.isActive))) lock();
+    if (!off() && (again || carried() || (wanted && navigator.userActivation.isActive))) lock();
     wanted = false;
   };
   const onLockChange = () => {
@@ -93,6 +95,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     look.locked = document.pointerLockElement === el;
     if (look.locked) look.input = "mouse";
     else if (was) o.controls?.clear();
+    if (lockable && carried()) lock();
   };
   const onMove = (e: PointerEvent) => {
     if (off()) return;
@@ -108,7 +111,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       const [nx, ny] = relative(e);
       look.pointer(nx, ny);
     }
-    if (look.mode === "orbit" && !look.dragging) return;
+    if (look.mode === "orbit" ? !look.dragging : !look.locked && document.pointerLockElement !== el) return;
     // Chrome sends one huge movement, and moves at 0,0, while a lock is being taken; a real hand never moves this far in one event.
     if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
     look.move(e.movementX, e.movementY);
@@ -191,6 +194,10 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     },
   };
   lenders.add(lender);
+  if (carried()) {
+    if (lockable) lock();
+    else document.exitPointerLock();
+  }
 
   return {
     get locked() {
@@ -215,7 +222,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       window.removeEventListener("keyup", onKey);
       document.removeEventListener("visibilitychange", onHidden);
       document.removeEventListener("pointerlockchange", onLockChange);
-      if (document.pointerLockElement === el) document.exitPointerLock();
+      if (document.pointerLockElement === el) passLock(here);
       look.locked = false;
       if (window.__look === hook) delete window.__look;
     },
