@@ -7,6 +7,7 @@ export interface ArcadeShowcase {
 export interface ArcadeMeta {
   id: string;
   title: string;
+  tagline: string;
   unit?: string;
   accent: string;
   sharedAudio?: boolean;
