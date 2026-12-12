@@ -33,6 +33,7 @@ export class Liftoff {
   cause: Cause = null;
   clock = 0;
   pumps = 0;
+  raced = 0;
   private last = -1;
   private nextRival = 0;
   private counted = 0;
@@ -88,6 +89,7 @@ export class Liftoff {
     if (this.me.alt >= GOAL) {
       this.phase = "won";
       this.wins++;
+      this.raced = this.clock;
       this.clock = 0;
       this.events.push({ kind: "won", heat: this.heat });
     } else if (this.rival.alt >= GOAL) {

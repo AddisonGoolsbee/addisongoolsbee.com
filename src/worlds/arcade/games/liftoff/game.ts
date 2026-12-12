@@ -107,7 +107,7 @@ const mount: ArcadeMount = (root, host) =>
             a?.hat(t, 0.05, false, a.sfxBus);
           } else if (e.kind === "won") {
             countLabel = "";
-            rate = game.pumps / Math.max(0.1, game.clock);
+            rate = game.pumps / game.raced;
             sparks.burst(mx, track().top, 20, [palette.gold, palette.cream, palette.lagoon], 360 * c.u, 6 * c.u, 100 * c.u);
             shake.hit(5 * c.u);
             if (a) [0, 4, 7, 12, 16].forEach((n, i) => a.pluck(t + i * 0.06, 72 + n, 0.25, 0.18, a.sfxBus));
@@ -197,7 +197,7 @@ const mount: ArcadeMount = (root, host) =>
           game.advance(dt);
           handle();
           if (game.phase === "lost") lostFor += dt;
-          scroll += game.me.vel * dt * 40 * c.u;
+          if (!c.calm) scroll += game.me.vel * dt * 40 * c.u;
           lit.left = Math.max(0, lit.left - dt * 6);
           lit.right = Math.max(0, lit.right - dt * 6);
           countPop.step(dt);

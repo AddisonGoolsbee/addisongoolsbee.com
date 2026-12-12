@@ -45,6 +45,8 @@ describe("liftoff", () => {
     expect(l.phase).toBe("won");
     expect(l.me.alt).toBeGreaterThanOrEqual(GOAL);
     expect(l.rival.alt).toBeLessThan(GOAL);
+    expect(l.pumps / l.raced).toBeGreaterThan(8);
+    expect(l.pumps / l.raced).toBeLessThan(9.5);
     toRace(l);
     expect(l.heat).toBe(2);
     expect(l.me.alt).toBe(0);

@@ -109,13 +109,17 @@ const mount: ArcadeMount = (root, host) =>
               branch: e.cut,
             });
             chips.burst(cx + e.side * bw * 0.5, ground - bh * 0.5, 7, [WOOD[0], WOOD[1], palette["paper-dim"]], 340 * c.u, 5 * c.u, 160 * c.u);
+            if (bestBefore > 0 && e.score === bestBefore + 1) {
+              pop.x = 1.8;
+              if (c.audio) [0, 7, 12, 16].forEach((n, i) => c.audio!.pluck(t + i * 0.05, 76 + n, 0.25, 0.16, c.audio!.sfxBus));
+            }
             if (c.audio) {
               c.audio.kick(t, 0.55, c.audio.sfxBus);
               c.audio.snare(t, 0.16, c.audio.sfxBus);
               c.audio.blip(520 + (e.score % 8) * 40, 0.05, "square", 0.05);
             }
           } else if (e.kind === "level") {
-            flash = 1;
+            flash = c.calm ? 0 : 1;
             skyMix.target = e.level;
             if (c.audio) [0, 4, 7, 12].forEach((n, i) => c.audio!.pluck(t + i * 0.06, 72 + n, 0.2, 0.18, c.audio!.sfxBus));
           } else {
@@ -219,7 +223,7 @@ const mount: ArcadeMount = (root, host) =>
         ctx.translate(34 * u, 66 * u);
         const p = pop.x;
         ctx.scale(p, p);
-        text(ctx, String(game.score), 0, 0, 54 * u, palette.cream, "left", 700);
+        text(ctx, String(game.score), 0, 0, 54 * u, bestBefore > 0 && game.score > bestBefore ? palette.gold : palette.cream, "left", 700);
         ctx.restore();
         if (best > 0 && game.phase !== "over") text(ctx, `Best ${best}`, 36 * u, 104 * u, 17 * u, palette.seafoam, "left");
         if (game.phase === "ready") {
@@ -294,7 +298,7 @@ const mount: ArcadeMount = (root, host) =>
               [game.cause === "time" ? "Out of time" : "Crushed", 22, palette.berry],
               [String(game.score), 64, palette.ink],
               [fresh ? "New best!" : `Best ${best}`, 20, palette.turquoise],
-            ]);
+            ], c.h * 0.4);
           }
         },
         press(p: Press) {

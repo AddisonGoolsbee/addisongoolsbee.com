@@ -33,6 +33,7 @@ test.describe("on a phone", () => {
   test("echo answers with taps on the two halves", async ({ page }) => {
     await page.goto("/arcade?solo=echo");
     const game = page.getByTestId("echo");
+    await expect(game).toHaveAttribute("data-state", "ready");
     const box = (await page.getByTestId("arcade-stage").boundingBox())!;
     await page.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await untilState(game, "input", 120);

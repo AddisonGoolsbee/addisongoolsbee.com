@@ -175,12 +175,12 @@ export class Shake {
   }
 }
 
-export function card(ctx: Ctx, w: number, h: number, u: number, pop: number, lines: [string, number, string][]) {
+export function card(ctx: Ctx, w: number, h: number, u: number, pop: number, lines: [string, number, string][], cy = h / 2) {
   if (pop <= 0.01) return;
   const cw = Math.min(w * 0.78, 400 * u);
   const ch = lines.reduce((s, [, size]) => s + size * 1.35 * u, 0) + 36 * u;
   ctx.save();
-  ctx.translate(w / 2, h / 2);
+  ctx.translate(w / 2, cy);
   ctx.scale(pop, pop);
   ctx.globalAlpha = Math.min(1, pop);
   rounded(ctx, -cw / 2, -ch / 2 + 6 * u, cw, ch, 22 * u, "rgba(5,7,15,0.45)");

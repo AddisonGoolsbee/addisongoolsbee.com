@@ -58,6 +58,10 @@ const mount: ArcadeMount = (root, host) =>
           scorePop.x = 1.3;
           floats.push({ label: e.perfect ? `Perfect +${e.points}` : `+${e.points}`, color: e.perfect ? palette.gold : palette.seafoam, age: 0 });
           shards.burst(tip[0], tip[1], e.perfect ? 16 : 9, [palette.gold, palette.cream, palette.crystal], 320 * c.u, 5 * c.u, 120 * c.u);
+          if (bestBefore > 0 && game.score > bestBefore && game.score - e.points <= bestBefore) {
+            scorePop.x = 1.7;
+            floats.push({ label: "Past your best", color: palette.gold, age: -0.35 });
+          }
           if (a) {
             const n = 67 + SCALE[Math.min(SCALE.length - 1, game.streak - 1)];
             a.pluck(a.now + 0.001, n, 0.25, 0.22, a.sfxBus);
@@ -127,11 +131,12 @@ const mount: ArcadeMount = (root, host) =>
       ctx.save();
       ctx.translate(24 * u, 38 * u);
       ctx.scale(scorePop.x, scorePop.x);
-      text(ctx, game.score.toLocaleString("en-US"), 0, 0, 40 * u, palette.cream, "left", 700);
+      text(ctx, game.score.toLocaleString("en-US"), 0, 0, 40 * u, bestBefore > 0 && game.score > bestBefore ? palette.gold : palette.cream, "left", 700);
       ctx.restore();
       if (game.streak > 1) text(ctx, `×${(1 + game.streak * 0.1).toFixed(1)}`, 26 * u, 72 * u, 18 * u, palette.gold, "left");
       for (let i = 0; i < LIVES; i++) gem(ctx, w - (28 + i * 26) * u, 36 * u, 9 * u, i < game.lives ? palette.berry : palette.dusk, 6, 0.5);
       for (const f of floats) {
+        if (f.age < 0) continue;
         ctx.globalAlpha = Math.max(0, 1 - f.age / 0.9);
         text(ctx, f.label, w / 2, h * 0.36 - f.age * 40 * u, 28 * u, f.color, "center", 700);
       }

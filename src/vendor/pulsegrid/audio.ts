@@ -72,11 +72,20 @@ export class AudioEngine {
   }
 
   suspend() {
+    this.halt();
     void this.ctx.suspend();
   }
 
   resume() {
     void this.ctx.resume();
+    if (this.events && this.timer === null) this.timer = setInterval(() => this.pump(), SCHED_INTERVAL_MS);
+  }
+
+  private halt() {
+    if (this.timer !== null) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
   }
 
   close() {
@@ -389,10 +398,7 @@ export class AudioEngine {
   }
 
   stopTimeline(fade = true) {
-    if (this.timer !== null) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.halt();
     this.events = null;
     const t = this.now;
     if (fade) {

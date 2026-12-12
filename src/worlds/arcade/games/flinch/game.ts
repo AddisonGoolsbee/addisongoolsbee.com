@@ -78,6 +78,7 @@ const mount: ArcadeMount = (root, host) =>
     const readout = new Spring(0, 0, 380, 14);
     const cardPop = new Spring(0, 0, 260, 15);
     const lean = new Spring(0, 0, 60, 9);
+    const push = new Spring(1, 1, 90, 14);
     const shake = new Shake(c.calm);
     const shards = new Shards(1000);
     let winner: "me" | "them" | null = null;
@@ -301,8 +302,12 @@ const mount: ArcadeMount = (root, host) =>
         for (const e of game.take()) play(e);
         animate(dt);
         const { ctx } = c;
+        push.target = c.calm || (game.phase !== "standoff" && game.phase !== "signal") ? 1 : 1 + Math.min(1, since / 5) * 0.05;
+        const zoom = push.step(dt);
         ctx.save();
-        ctx.translate(shake.x, shake.y);
+        ctx.translate(c.w / 2 + shake.x, c.h * 0.6 + shake.y);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-c.w / 2, -c.h * 0.6);
         drawScene(ctx);
         ctx.restore();
         drawHud(ctx);
