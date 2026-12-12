@@ -41,6 +41,7 @@ export interface Hazard {
   radius: number;
   hit(p: Vector3): boolean;
   active?: () => boolean;
+  looks?: () => string;
 }
 
 export interface Checkpoint {

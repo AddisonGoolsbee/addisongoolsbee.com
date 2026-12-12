@@ -9,11 +9,10 @@ import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../.
 import { carryPocket } from "../../pocket/hand";
 import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
-import { ARRIVALS, EXITS, RIDE_SPEED, endOf, hops, type Exit, type Hop } from "./exits";
+import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, type Exit, type Hop } from "./exits";
 import { createHook } from "./hook";
 import { aim as aimFlight } from "./kit/aim";
 import { createKit } from "./kit/art";
-import { mix, toward } from "./kit/place";
 import { createRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
@@ -27,7 +26,6 @@ import type { Sound } from "./sound";
 
 export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 
-const APPROACH = 14;
 const LAND_TIME = 1.8;
 
 export interface Hud {
@@ -267,22 +265,13 @@ export function startGalaxy(o: GalaxyOptions) {
       mode = "play";
       return;
     }
-    const body = character.body.position.clone();
-    const approach = landing.at.clone().addScaledVector(mix([landing.up, 1], [toward(WICK.center, body), 1]), APPROACH);
     const target = landing.at.clone().addScaledVector(landing.up, character.ride - 0.25);
-    const q = frameQuaternion(up, ahead);
-    start(
-      {
-        from: body,
-        v0: v3(from.velocity),
-        to: approach,
-        v1: aimFlight(world.fields, approach, target, LAND_TIME, world.fixed / world.substeps),
-        time: Math.min(5, Math.max(1.6, body.distanceTo(approach) / RIDE_SPEED)),
-        turn: [q, new Quaternion().setFromUnitVectors(up, landing.up).multiply(q)],
-        pitch: [look.pitch, -0.25],
-      },
-      () => runtime.fly({ id: `${h.edge}-arrive`, planet: "space", pad: { at: approach, up: landing.up.clone() }, to: spot, time: LAND_TIME, need: 0, tint: "moon" }, character.body.position.clone()),
-    );
+    const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => aimFlight(world.fields, approach, target, LAND_TIME, world.fixed / world.substeps));
+    const fly = (i: number) =>
+      start(legs[i], () =>
+        i + 1 < legs.length ? fly(i + 1) : runtime.fly({ id: `${h.edge}-arrive`, planet: "space", pad: { at: legs[i].to, up: landing.up.clone() }, to: spot, time: LAND_TIME, need: 0, tint: "moon" }, character.body.position.clone()),
+      );
+    fly(0);
   };
 
   const toMoon = MOON.center.clone().sub(WICK.center).normalize();

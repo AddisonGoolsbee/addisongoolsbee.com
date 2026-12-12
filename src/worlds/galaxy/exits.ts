@@ -1,10 +1,14 @@
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
+import { frameQuaternion } from "../../engine/physics3d";
 import { ROUTES, absolute, frameOf, relative, type EdgeId, type Relative, type V3 } from "../../engine/portals";
 import { facing, mix, on, toward } from "./kit/place";
 import { BERRY, MOON, RING, WICK } from "./layout";
 import { CARD, PERIGEE, fromStation, inGalaxy } from "./sky";
+import type { Spot } from "./kit/types";
+import type { Leg } from "./ride";
 
 export const RIDE_SPEED = 36;
+export const APPROACH = 14;
 
 export interface Exit {
   id: string;
@@ -23,7 +27,7 @@ export interface Hop {
   time: number;
 }
 
-export const VIA_TIME = 1.4;
+export const VIA_SPEED = 6;
 
 const Y = new Vector3(0, 1, 0);
 const GATE: V3 = [0, 1.62, 11];
@@ -31,6 +35,14 @@ const GATE_VELOCITY: V3 = [0, 0, -2.5];
 const AROUND: V3[] = [
   [-90, -10, -20],
   [0, 1.62, 90],
+  [0, 1.62, 50],
+];
+const OUT: V3[] = [
+  [0, 0, 14],
+  [0, 0, 20],
+  [0, 16, 30],
+  [0, 34, 24],
+  [0, 34, -50],
 ];
 
 const exits: Omit<Exit, "time">[] = [
@@ -93,8 +105,38 @@ export function hops(x: Exit, ride: number): Hop[] {
   const end = endOf(x);
   const up = new Vector3(...frameOf(x.edge, "galaxy").up);
   const points = [...x.via, new Vector3(...end.position)].map((p) => p.clone().addScaledVector(up, ride));
-  const times = points.map((_, i) => (i === 0 ? x.time : VIA_TIME));
-  return points.map((to, i) => ({ to, v: i === points.length - 1 ? new Vector3(...end.velocity) : points[i + 1].clone().sub(to).divideScalar(times[i + 1]), time: times[i] }));
+  return chain(on(WICK.center, WICK.radius, x.dir).at, points, points.map((p, i) => (i === 0 ? x.time : viaTime(points[i - 1], p))), new Vector3(...end.velocity));
+}
+
+const viaTime = (a: Vector3, b: Vector3) => Math.max(0.8, a.distanceTo(b) / VIA_SPEED);
+
+function chain(from: Vector3, points: Vector3[], times: number[], last: Vector3): Hop[] {
+  return points.map((to, i) => ({ to, v: i === points.length - 1 ? last : points[i + 1].clone().sub(i === 0 ? from : points[i - 1]).divideScalar(times[i] + times[i + 1]), time: times[i] }));
+}
+
+export const ARRIVAL_VIA: Partial<Record<EdgeId, Vector3[]>> = { "station-undock": OUT.map(fromStation) };
+
+export function arrivalLegs(edge: EdgeId, ride: number, from: Vector3, v0: Vector3, facing: Quaternion, pitch: number, landing: Spot, aim: (approach: Vector3) => Vector3): Leg[] {
+  const up = new Vector3(...frameOf(edge, "galaxy").up);
+  const via = (ARRIVAL_VIA[edge] ?? []).map((p) => p.clone().addScaledVector(up, ride));
+  const last = via.length ? via[via.length - 1] : from;
+  const approach = landing.at.clone().addScaledVector(mix([landing.up, 1], [toward(WICK.center, last), 1]), APPROACH);
+  const times = [...via.map((p, i) => viaTime(i === 0 ? from : via[i - 1], p)), Math.min(5, Math.max(1.6, last.distanceTo(approach) / RIDE_SPEED))];
+  const hopsTo = chain(from, [...via, approach], times, aim(approach));
+  let turn = facing;
+  let start = from;
+  let speed = v0;
+  let look = pitch;
+  return hopsTo.map((hop, i) => {
+    const travel = hop.to.clone().sub(start).projectOnPlane(i === hopsTo.length - 1 ? landing.up : up);
+    const next = travel.lengthSq() > 1e-6 ? frameQuaternion(i === hopsTo.length - 1 ? landing.up : up, travel.normalize()) : turn;
+    const leg: Leg = { from: start, v0: speed, to: hop.to, v1: hop.v, time: hop.time, turn: [turn, next.clone()], pitch: [look, -0.25] };
+    turn = leg.turn[1];
+    start = hop.to;
+    speed = hop.v;
+    look = -0.25;
+    return leg;
+  });
 }
 
 export const ARRIVALS: Partial<Record<EdgeId, string>> = {

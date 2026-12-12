@@ -10,10 +10,13 @@ import { BERRY, MOON, RING, WICK } from "../../src/worlds/galaxy/layout";
 import { CARD, GALAXY_FRAMES, PERIGEE, fromMoon, fromStation, inGalaxy, outOfGalaxy, turnMoon } from "../../src/worlds/galaxy/sky";
 import { MOON_SCALE, POD_ALT, POD_DIR, POD_MOON_FRAME } from "../../src/worlds/station/moonBelow";
 import { buildExterior } from "../../src/worlds/station/exterior";
-import { EXITS, hops } from "../../src/worlds/galaxy/exits";
+import { EXITS, arrivalLegs, hops } from "../../src/worlds/galaxy/exits";
+import type { Leg } from "../../src/worlds/galaxy/ride";
+import { UNDOCK_AT } from "../../src/worlds/station/collar";
+import { frameQuaternion } from "../../src/engine/physics3d";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { along } from "../../src/worlds/galaxy/ride";
-import { on as onSphere } from "../../src/worlds/galaxy/kit/place";
+import { beside, on as onSphere } from "../../src/worlds/galaxy/kit/place";
 import { buildShoal } from "../../src/worlds/moon/scene/shoal";
 import { DOCK, LANDING, around, inward, planetCenter } from "../../src/worlds/arcade/room/site";
 import { RADIUS as ARCADE_RADIUS, stationAngle } from "../../src/worlds/arcade/room/stations";
@@ -309,31 +312,62 @@ describe("places B light rides", () => {
   });
 });
 
-describe("the flight to Perigee's airlock", () => {
-  it("stays outside the station's exterior at a tenth scale every step, and comes in along the dock axis", () => {
-    const exterior = buildExterior();
-    exterior.updateMatrixWorld(true);
-    const hull = new THREE.Box3().setFromObject(exterior).expandByScalar(1);
-    const toStation = new THREE.Matrix4().compose(PERIGEE.position, PERIGEE.quaternion, new THREE.Vector3(1, 1, 1).multiplyScalar(PERIGEE.scale)).invert();
-    const x = EXITS.find((e) => e.edge === "station-dock")!;
-    const ride = CHARACTER.step + (CHARACTER.height - CHARACTER.step) / 2;
-    const pad = onSphere(WICK.center, WICK.radius, x.dir);
+describe("the flights between Wick and Perigee's airlock", () => {
+  const exterior = buildExterior();
+  exterior.updateMatrixWorld(true);
+  const hull = new THREE.Box3().setFromObject(exterior).expandByScalar(1);
+  const toStation = new THREE.Matrix4().compose(PERIGEE.position, PERIGEE.quaternion, new THREE.Vector3(1, 1, 1).multiplyScalar(PERIGEE.scale)).invert();
+  const ride = CHARACTER.step + (CHARACTER.height - CHARACTER.step) / 2;
+  const perigee = EXITS.find((e) => e.edge === "station-dock")!;
+  const up = new THREE.Vector3(...frameOf("station-dock", "galaxy").up);
+  const steps = (legs: Leg[], each: (feet: THREE.Vector3, k: number, t: number) => void) =>
+    legs.forEach((leg, k) => {
+      for (let t = 0; t <= leg.time; t += 1 / 120) each(along(leg, t / leg.time).addScaledVector(up, -ride).applyMatrix4(toStation), k, t);
+    });
+  const where = (p: THREE.Vector3, k: number, t: number) => `leg ${k} at ${t.toFixed(2)} s: ${p.toArray().map((n) => n.toFixed(1))}`;
+
+  it("flies the dock route outside the exterior at a tenth scale every step, and in along the dock axis", () => {
+    const pad = onSphere(WICK.center, WICK.radius, perigee.dir);
     let from = pad.at.clone().addScaledVector(pad.up, ride);
     let v0 = pad.up.clone().multiplyScalar(PLAYER.jump);
-    const path = hops(x, ride);
-    const p = new THREE.Vector3();
-    path.forEach((hop, k) => {
-      const leg = { from, v0, to: hop.to, v1: hop.v, time: hop.time, turn: [new THREE.Quaternion(), new THREE.Quaternion()] as [THREE.Quaternion, THREE.Quaternion], pitch: [0, 0] as [number, number] };
-      for (let t = 0; t <= hop.time; t += 1 / 120) {
-        along(leg, t / hop.time, p).applyMatrix4(toStation);
-        expect(hull.containsPoint(p), `hop ${k} at ${t.toFixed(2)} s: ${p.toArray().map((n) => n.toFixed(1))}`).toBe(false);
-        if (k === path.length - 1) {
-          expect(Math.hypot(p.x, p.y - 1.62 - ride / PERIGEE.scale)).toBeLessThan(0.5);
-          expect(p.z).toBeGreaterThan(hull.max.z);
-        }
-      }
+    const still = new THREE.Quaternion();
+    const legs = hops(perigee, ride).map((hop) => {
+      const leg: Leg = { from, v0, to: hop.to, v1: hop.v, time: hop.time, turn: [still, still], pitch: [0, 0] };
       from = hop.to;
       v0 = hop.v;
+      return leg;
     });
+    steps(legs, (p, k, t) => {
+      expect(hull.containsPoint(p), where(p, k, t)).toBe(false);
+      if (k < legs.length - 1) return;
+      expect(Math.hypot(p.x, p.y - 1.62), where(p, k, t)).toBeLessThan(0.5);
+      expect(p.z).toBeGreaterThan(hull.max.z);
+    });
+  });
+
+  it("flies the undock route out through the collar, over the hull and round to face Wick", () => {
+    const frame = frameOf("station-undock", "galaxy");
+    const h = { edge: "station-undock" as const, ...relative(frameOf("station-undock", "station"), { position: [0, 0, UNDOCK_AT], look: [0, 0, 1], velocity: [0, 0, 4] }) };
+    const start = absolute(frame, inGalaxy(h.edge, h));
+    const body = new THREE.Vector3(...start.position).addScaledVector(up, ride);
+    const looking = frameQuaternion(up, new THREE.Vector3(...absolute(frame, { ...inGalaxy(h.edge, h), pitch: 0 }).look));
+    const landing = beside(WICK.center, WICK.radius, perigee.dir, 1.9);
+    const legs = arrivalLegs(h.edge, ride, body, new THREE.Vector3(...start.velocity), looking, 0, landing, (approach) => landing.at.clone().sub(approach).divideScalar(1.8));
+    expect(legs.length).toBe(6);
+    let lastZ = -Infinity;
+    let out = false;
+    steps(legs, (p, k, t) => {
+      out ||= p.z > hull.max.z;
+      if (!out) {
+        expect(Math.abs(p.x) < 1.4 && p.y > -0.1 && p.y < 2.4 && p.z >= lastZ, where(p, k, t)).toBe(true);
+        lastZ = p.z;
+      } else expect(hull.containsPoint(p), where(p, k, t)).toBe(false);
+    });
+    expect(out).toBe(true);
+    for (const leg of legs) {
+      const travel = along(leg, 1).sub(along(leg, 0.97)).normalize();
+      const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(leg.turn[1]);
+      expect(ahead.dot(travel.projectOnPlane(new THREE.Vector3(0, 1, 0).applyQuaternion(leg.turn[1])).normalize())).toBeGreaterThan(0.8);
+    }
   });
 });

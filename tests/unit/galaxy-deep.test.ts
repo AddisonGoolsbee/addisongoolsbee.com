@@ -7,8 +7,8 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { SLOSH, around, ground, handleTop, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
-import { MOON, MOON_DIR, tideAt } from "../../src/worlds/galaxy/planets/tide";
+import { AXIS, SLOSH, around, ground, handleTop, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
+import { LANE, MOON, MOON_DIR, THORNS, thornDir, tideAt } from "../../src/worlds/galaxy/planets/tide";
 import { FLOWERS, HUSH_TOP } from "../../src/worlds/galaxy/planets/hush";
 import { EWER, HUSH, TIDE } from "../../src/worlds/galaxy/layout";
 import { on } from "../../src/worlds/galaxy/kit/place";
@@ -105,7 +105,8 @@ describe("the deep", () => {
       ["tide landing", s.runtime.spotOf("ewer:tide")],
       ["handle", handleTop(1)],
       ["spout", spout],
-      ["foot", beacon],
+      ["handle's low end", beacon],
+      ["foot", ground(AXIS.clone().negate())],
       ["checkpoint", s.runtime.checkpoints.find((c) => c.planet === "ewer")!.spot],
     ];
     for (const [name, spot] of safe) {
@@ -131,6 +132,22 @@ describe("the deep", () => {
     expect(s.runtime.deathReason).toMatch(/^ewer:sea/);
     const { center, radius } = sloshAt(s.runtime.t, false);
     expect(s.character.feet.distanceTo(center)).toBeLessThan(radius);
+  });
+
+  it("walks the Ewer's handle from the rim down to the beacon at its low end", () => {
+    const s = setup();
+    stand(s, "ewer", handleTop(0));
+    let i = 1;
+    let walked = false;
+    for (let f = 0; f < 12 * 60 && !walked && !s.runtime.dying; f++) {
+      const next = handleTop(i).at;
+      if (s.character.feet.distanceTo(next) < 0.6) i = Math.min(4, i + 1);
+      s.character.forward.copy(next).sub(s.character.feet).projectOnPlane(s.character.up).normalize();
+      tick(s, { ...still, z: 1 });
+      walked = s.lit.has("ewer");
+    }
+    expect(s.runtime.dying).toBe(false);
+    expect(walked).toBe(true);
   });
 
   it("floats the Ewer's water jugs up on the sea and sets them down in the trough", () => {
@@ -168,6 +185,26 @@ describe("the deep", () => {
     expect(high.moon).toBeLessThan(-15);
   });
 
+  it("rings Tide's far-side beacon with thistles, open only down the lane", () => {
+    const s = setup();
+    const thorns = s.runtime.hazards.filter((h) => h.planet === "tide" && h.kind === "thistle");
+    expect(thorns.length).toBe(THORNS.slots - 1);
+    const across = MOON_DIR.clone().cross(LANE);
+    for (let deg = 0; deg < 360; deg += 3) {
+      const a = (deg * Math.PI) / 180;
+      const off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      const open = off < 0.25;
+      if (!open && off < 0.35) continue;
+      for (const polar of [THORNS.polar - 0.15, THORNS.polar, THORNS.polar + 0.15]) {
+        const d = MOON_DIR.clone().multiplyScalar(Math.cos(polar)).addScaledVector(LANE, Math.sin(polar) * Math.cos(a)).addScaledVector(across, Math.sin(polar) * Math.sin(a)).normalize();
+        const p = on(MOON.center, MOON.radius, d).at;
+        if (polar === THORNS.polar) expect(thorns.some((h) => h.hit(p)), `${deg} deg`).toBe(!open);
+        if (open) expect(thorns.some((h) => h.hit(p)), `${deg} deg at ${polar}`).toBe(false);
+      }
+    }
+    expect(thornDir(1).angleTo(MOON_DIR)).toBeCloseTo(THORNS.polar, 5);
+  });
+
   const leap = (s: Setup, from: Spot, phase: number, high = false) => {
     run(s, 30, still, () => Math.abs(tideAt(s.runtime.t, false) - phase) < 1e-6 && tideAt(s.runtime.t + 0.5, false) === phase);
     stand(s, "tide", from);
@@ -196,6 +233,7 @@ describe("the deep", () => {
     stand(s, "hush", on(HUSH.center, HUSH.radius, f.clone().negate()));
     expect(run(s, 10, still, () => status(s).hushState === "drink")).toBe(true);
     expect(s.runtime.dying).toBe(false);
+    expect(s.runtime.hazards.find((h) => h.id === "hush:moth")!.looks!()).toMatch(/drinking/);
     return f;
   };
 

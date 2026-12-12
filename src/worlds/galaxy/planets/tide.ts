@@ -1,7 +1,7 @@
 import { Box3, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector3 } from "three";
 import { uniform, type GravityField } from "../../../engine/physics3d";
 import { color, rock } from "../../../engine/style";
-import { halo, orient, shaded } from "../kit/art";
+import { halo, orient, shaded, thistle } from "../kit/art";
 import { beside, facing, globe, mix, on, perpendicular, rotateDir } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { EWER, HUSH, TIDE } from "../layout";
@@ -15,6 +15,17 @@ const SPAN = 15;
 export const MOON = { center: C.clone().addScaledVector(MOON_DIR, SPAN), radius: 3 };
 export const TIDE_PULL = { flood: 8.6, ebb: 8.9, period: 14, calm: 20 };
 const SEA = new Box3(new Vector3(MOON.center.x + 0.3, C.y - 7, C.z - 7), new Vector3(C.x - 0.3, C.y + 7, C.z + 7));
+export const LANE = perpendicular(MOON_DIR);
+export const THORNS = { polar: 0.95, slots: 10, size: 0.8, reach: 0.85 };
+export const thornDir = (slot: number) => {
+  const a = (slot / THORNS.slots) * Math.PI * 2;
+  const across = MOON_DIR.clone().cross(LANE);
+  return MOON_DIR.clone()
+    .multiplyScalar(Math.cos(THORNS.polar))
+    .addScaledVector(LANE, Math.sin(THORNS.polar) * Math.cos(a))
+    .addScaledVector(across, Math.sin(THORNS.polar) * Math.sin(a))
+    .normalize();
+};
 const LEAN = MOON_DIR.clone().add(new Vector3(0, 0.1, 0.1)).normalize();
 
 const smooth = (a: number, z: number, x: number) => {
@@ -47,8 +58,15 @@ export const tide: Planet = {
     b.bloom({ id: "tide-on", pad: on(C, R, onDir), to: "hush:tide", tint: "portal" });
     b.spot("hush", beside(C, R, onDir, 1.8));
 
-    const side = perpendicular(MOON_DIR);
+    const side = LANE;
     b.beacon("tide", "Tide", on(m, mr, MOON_DIR));
+    for (let i = 1; i < THORNS.slots; i++) {
+      const s = on(m, mr, thornDir(i));
+      const patch = thistle(b.kit, THORNS.size);
+      orient(patch, s);
+      b.add(patch);
+      b.hazard({ kind: "thistle", at: s.at, radius: THORNS.size, hit: (feet) => feet.distanceTo(s.at) < THORNS.reach });
+    }
     b.glint({ at: C.clone().addScaledVector(MOON_DIR, (R + SPAN - mr) / 2), up: MOON_DIR.clone() });
     b.glint(on(C, R, rotateDir(MOON_DIR, side, 0.45)));
     b.glint(on(m, mr, side));
