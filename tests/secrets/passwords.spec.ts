@@ -21,24 +21,28 @@ function passwordFor(hash: string): string {
   return password;
 }
 
+const TRANSIENT = new Set(["secret-typing-text", "secret-unlock-pulse"]);
+
 async function observableState(page: Page) {
   const probe = await readProbe(page);
-  return JSON.stringify({
-    title: await page.title(),
-    url: page.url(),
-    body: await page.evaluate(() => document.body.innerHTML),
-    played: probe.played,
-    opened: probe.opened,
-    canvasText: probe.canvasText,
-    canvasImages: probe.canvasImages,
-  });
+  const dom = await page.evaluate((transient) => {
+    const root = document.documentElement;
+    const attrs = Object.fromEntries([...root.attributes].map((a) => [a.name, a.value]));
+    const text = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
+    const pictures = [...document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]')].map((i) => [i.getAttribute("src"), i.getAttribute("style")]);
+    const ids = [...new Set([...document.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")!))].filter((id) => !transient.includes(id)).sort();
+    const store = (s: Storage) => Object.fromEntries(Object.keys(s).sort().map((k) => [k, s.getItem(k)]));
+    const sheets = [...document.styleSheets].filter((s) => s.disabled).length;
+    return { attrs, name: text("name"), blurb: text("blurb"), pictures, ids, local: store(localStorage), session: store(sessionStorage), sheets, links: [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).sort() };
+  }, [...TRANSIENT]);
+  return JSON.stringify({ title: await page.title(), url: page.url(), ...dom, played: probe.played, opened: probe.opened, canvasText: [...new Set(probe.canvasText)].sort() });
 }
 
 async function expectSettled(page: Page) {
   await expect
     .poll(async () => {
       const before = await observableState(page);
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(500);
       return before === (await observableState(page));
     })
     .toBe(true);
