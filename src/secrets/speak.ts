@@ -5,6 +5,7 @@ import { grant } from "./keys";
 import { pocket } from "../pocket";
 import { WORD_UNLOCKS, wordUnlock } from "./words";
 import { candidates } from "./spell";
+import { showSecretMessage } from "../utils/handlers";
 
 export { candidates, dvorak, normalize, t9 } from "./spell";
 
@@ -23,6 +24,7 @@ export async function hear(raw: string): Promise<Heard | null> {
 }
 
 export function obey({ secret, word }: Heard) {
+  if (secret.gate && !secret.gate()) return void showSecretMessage("Not yet.");
   setCurrentDecoderSecret(GLOBAL_SALT + word);
   if (secret.keys?.length) grant(...secret.keys);
   if (secret.id) pocket.unlock(wordUnlock(secret.id));

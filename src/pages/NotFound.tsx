@@ -159,6 +159,13 @@ const NotFound: Component = () => {
           <code class="rounded-md bg-white/10 px-1.5 py-0.5 font-sans text-[0.92em] text-seafoam break-all">{location.pathname}</code>. It must have
           drifted out of orbit.
         </p>
+        <Show when={localStorage.getItem("met-troll")}>
+          {(note) => (
+            <p data-testid="troll-graffiti" class="mb-6 -rotate-3 font-display text-xl text-[#ff5a3c]">
+              {note()}
+            </p>
+          )}
+        </Show>
         <A href="/" data-testid="not-found-home" class="press press-gold mt-9 rounded-full px-8 pt-2 pb-2.5 font-display text-xl sm:text-2xl font-semibold text-ink">
           Take me home
         </A>

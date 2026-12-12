@@ -11,7 +11,8 @@ const sealed = {};
 const byWord = {};
 for (const [place, p] of Object.entries(payloads)) {
   const word = p.word && (p.raw ? words[p.word]?.trim().toLowerCase() : norm(words[p.word]));
-  const plain = p.template ? word && JSON.stringify(p.template).replaceAll("{word}", word) : p.word ? word : p.text;
+  const cap = word && word.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+  const plain = p.template ? word && JSON.stringify(p.template).replaceAll("{word}", word).replaceAll("{Word}", cap) : p.word ? word : p.text;
   if (!plain) throw new Error(`nothing to seal for ${place}`);
   if (p.after) {
     const key = norm(words[p.after]);

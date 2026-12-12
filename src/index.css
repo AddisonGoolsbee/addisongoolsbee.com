@@ -220,6 +220,40 @@ body {
   initial-value: 0deg;
 }
 
+.alt-show,
+html[data-alt] .alt-hide {
+  display: none;
+}
+
+html[data-alt] .alt-show {
+  display: inline;
+}
+
+[data-backwards] {
+  unicode-bidi: bidi-override;
+  direction: rtl;
+}
+
+.light-only {
+  display: none;
+}
+
+@media (prefers-color-scheme: light) {
+  .light-only {
+    display: block;
+  }
+}
+
+.animate-blob {
+  animation: blob-drift 14s ease-in-out infinite alternate;
+}
+
+@keyframes blob-drift {
+  to {
+    translate: 60vw 40vh;
+  }
+}
+
 .animate-gnome {
   animation: gnome-bob 2.4s ease-in-out infinite;
 }

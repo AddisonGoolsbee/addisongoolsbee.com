@@ -70,6 +70,7 @@ export async function name(step: number) {
     const shown = next.replace(/\b\w/g, (c) => c.toUpperCase());
     setNameStep(null);
     pocket.unlock("my-name-is");
+    pocket.unlock("jukebox");
     showMoves([{ channel: "persona", id: "my-name-is", data: { name: shown } }]);
   }
 }

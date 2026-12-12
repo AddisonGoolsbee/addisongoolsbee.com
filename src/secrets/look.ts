@@ -12,13 +12,13 @@ export type ParticleMode =
   | { kind: "commits" };
 export type BackdropId = "space" | "eclipse" | "daylight" | "planetarium";
 export type MarkId = "lines" | "choir" | "trail" | "gnome";
-export type PropId = "hat";
+export type PropId = "hat" | "shades" | "brows" | "cap" | "sparkles" | "mustache" | "cloud";
 export type SceneId = "slow" | "gravity" | "app";
 
 export const FILTER_ORDER: readonly FilterId[] = ["mirror", "squircle", "facets", "sketch", "blur", "invert", "prism", "big", "small"];
 export const NAME_ORDER: readonly NameStyleId[] = ["rainbow", "echo", "upside", "segments"];
 export const MARK_ORDER: readonly MarkId[] = ["lines", "choir", "trail", "gnome"];
-export const PROP_ORDER: readonly PropId[] = ["hat"];
+export const PROP_ORDER: readonly PropId[] = ["cloud", "cap", "hat", "brows", "shades", "mustache", "sparkles"];
 export const SCENE_ORDER: readonly SceneId[] = ["slow", "gravity", "app"];
 
 export interface PersonaFields {

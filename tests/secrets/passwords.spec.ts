@@ -33,7 +33,8 @@ async function observableState(page: Page) {
     const ids = [...new Set([...document.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")!))].filter((id) => !transient.includes(id)).sort();
     const store = (s: Storage) => Object.fromEntries(Object.keys(s).sort().map((k) => [k, s.getItem(k)]));
     const sheets = [...document.styleSheets].filter((s) => s.disabled).length;
-    return { attrs, name: text("name"), blurb: text("blurb"), pictures, ids, local: store(localStorage), session: store(sessionStorage), sheets, links: [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).sort() };
+    const message = document.querySelector('div[role="status"]')?.textContent ?? null;
+    return { attrs, name: text("name"), blurb: text("blurb"), pictures, ids, local: store(localStorage), session: store(sessionStorage), sheets, message, links: [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).sort() };
   }, [...TRANSIENT]);
   return JSON.stringify({ title: await page.title(), url: page.url(), ...dom, played: probe.played, opened: probe.opened, canvasText: [...new Set(probe.canvasText)].sort() });
 }

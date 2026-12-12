@@ -17,6 +17,7 @@ import { nudgePortrait } from "../features/portrait/bus";
 import { look } from "../secrets/look";
 import { nameCss } from "../secrets/render";
 import NameIs from "../secrets/spots/NameIs";
+import SecretsPage from "../secrets/spots/SecretsPage";
 
 const isRainbowName = () => look().nameStyles.includes("rainbow");
 
@@ -263,10 +264,11 @@ const Blurb: Component<Props> = (props) => {
   );
 
   const SecretsBlurb = () => {
+    let title!: HTMLParagraphElement;
     onMount(() => void import("../secrets/spots/chains").then((m) => m.startCookies()));
     return (
     <div class="p-5p">
-      <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
+      <p ref={title} class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
         {isRainbowName() ? (
           <RainbowText text="Secrets" />
         ) : (
@@ -310,6 +312,7 @@ const Blurb: Component<Props> = (props) => {
         Maybe there are some secrets hidden in this very window...&nbsp;
         <span class="text-transparent select-text secret-select">garbfpamfrlms</span>
       </p>
+      <SecretsPage title={title} />
     </div>
     );
   };
