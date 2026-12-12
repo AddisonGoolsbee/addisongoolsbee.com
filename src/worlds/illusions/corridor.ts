@@ -63,7 +63,7 @@ export function buildCorridor(ctx: Ctx): Room {
   kit.wallZ(HUB.x1, MIRROR_DOORS.west.z1 + 0.1, HUB.z1, y, ceiling, 0.2, TONE.inner, [{ a: HUB.cellar.z0, b: HUB.cellar.z1, c: y, d: y + door }]);
   kit.wallX(HUB.z1 + 0.1, HUB.x0, CELLAR.x0, y, ceiling, 0.2, TONE.inner);
   kit.wallX(HUB.cellar.z0 - 0.1, HUB.x1, CELLAR.x0, y, ceiling, 0.2, TONE.inner);
-  kit.floor(HUB.x0 - 0.1, CELLAR.x0, -9.9, HUB.z1 + 0.2, ceiling + 0.2, 0.2, TONE.dark);
+  kit.floor(HUB.x0 - 0.1, CELLAR.x0, -9.9, HUB.z1 + 0.2, ceiling + 0.19, 0.19, TONE.dark);
   kit.floor(HUB.x0, CELLAR.x0, HUB.z0, HUB.z1, y + 0.02, 0.02, "#2b3a5c");
 
   for (let i = 0; i < 6; i++) {

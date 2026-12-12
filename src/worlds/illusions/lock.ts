@@ -7,7 +7,7 @@ import { LOCK, MASK, MIRROR, MIRROR_DOORS, WING } from "./layout";
 import { reflect } from "./mirror";
 import { TONE } from "./shell";
 
-const TOP = 3.2;
+const TOP = 3.0;
 const PILLAR = { x: 9.5, z: -19.9, r: 0.55 };
 const SUN = new Vector3(11.3, TOP - 0.5, -23.4);
 const LIGHT = color("#d9cfb8");
