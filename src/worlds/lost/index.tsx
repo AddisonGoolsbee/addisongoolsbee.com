@@ -1,5 +1,8 @@
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import HomePill from "../../components/HomePill";
+import { dissolve, leave, take } from "../../engine/handoff";
+import { SENDER, UNCLAIMED } from "./tag";
 import { createLost, type Lost, type LostStatus } from "./world";
 
 type Hook = { __lost?: Lost["probe"] };
@@ -9,6 +12,7 @@ const LostWorld = () => {
   let canvas!: HTMLCanvasElement;
   let lost: Lost | null = null;
   const navigate = useNavigate();
+  const arrival = take();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [status, setStatus] = createSignal<LostStatus>({ phase: "play", held: "", table: 0, tilt: 0, open: false, returned: 0, edge: false });
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
@@ -24,8 +28,9 @@ const LostWorld = () => {
         const prev = status();
         if ((Object.keys(s) as (keyof LostStatus)[]).some((k) => prev[k] !== s[k])) setStatus(s);
       },
-      onFade: (color, ms) => setFade({ color, opacity: 1, ms }),
-      onLeave: () => navigate("/"),
+      arrival,
+      onHandoff: (h) => leave(navigate, sessionStorage.getItem(SENDER) ?? UNCLAIMED, h, canvas),
+      onRendered: dissolve,
     });
     root.dataset.ready = "1";
     requestAnimationFrame(() => setFade((f) => ({ ...f, opacity: 0, ms: reduced ? 0 : 900 })));
@@ -57,9 +62,11 @@ const LostWorld = () => {
     >
       <canvas ref={canvas} data-testid="lost-canvas" class="absolute inset-0 w-full h-full block outline-none" />
       <div class="absolute top-4 left-4 right-4 flex items-center gap-3 pointer-events-none">
-        <A href="/" data-testid="lost-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold" on:pointerdown={stop}>
-          ← Home
-        </A>
+        <span class="pointer-events-auto" on:pointerdown={stop}>
+          <HomePill scene={() => root} toward="moon" testid="lost-home" class="press inline-block rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
+            ← Home
+          </HomePill>
+        </span>
         <button
           type="button"
           data-testid="lost-mute"

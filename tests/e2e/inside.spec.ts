@@ -85,7 +85,7 @@ test("a full jug in your arms breaks the surface and sinks you; letting go float
   await expect.poll(() => page.evaluate(() => window.__inside.feet().r), { timeout: 8_000 }).toBeLessThan(11.3);
 });
 
-test("the cap only gives the way its mirrored arrow points, then the air blows you out of the mouth and home", async ({ page }) => {
+test("the cap only gives the way its mirrored arrow points, then the air blows you out of the mouth beside the station jug", async ({ page }) => {
   await open(page);
   const face = () =>
     page.evaluate(() => {
@@ -120,8 +120,63 @@ test("the cap only gives the way its mirrored arrow points, then the air blows y
     for (let i = 0; i < 40; i++) window.__inside.turnCap(0.4);
   });
   await expect(inside(page)).toHaveAttribute("data-open", "true");
-  await expect(inside(page)).toHaveAttribute("data-phase", "leaving", { timeout: 8_000 });
-  await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
+  await besideTheJug(page);
+});
+
+const JUG_MOUTH = [2.75, 0.508, -24.45];
+
+async function besideTheJug(page: Page) {
+  await page.waitForURL("**/station", { timeout: 10_000 });
+  const station = page.getByTestId("station");
+  await expect(station).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(station).toHaveAttribute("data-mode", "play");
+  await expect(station).toHaveAttribute("data-area", "hub");
+  await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
+  await expect(station).toHaveAttribute("data-grounded", "true");
+  const view = await page.evaluate(() => (window as unknown as { __station: { view(): { yaw: number; pitch: number } } }).__station.view());
+  expect(view.pitch).toBeLessThan(-0.7);
+  expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
+}
+
+test("leaning into the open station jug drops you down its neck, and walking back out of the mouth stands you beside it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+  });
+  await page.goto("/station");
+  const station = page.getByTestId("station");
+  await expect(station).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  type Hook = { __station: { skipIntro(): void; place(p: number[], yaw: number, pitch: number): void; face(at: number[]): void } };
+  await page.evaluate(() => (window as unknown as Hook).__station.skipIntro());
+  await expect(station).toHaveAttribute("data-mode", "play");
+  await page.mouse.move(640, 400);
+  await page.evaluate((m) => {
+    const s = (window as unknown as Hook).__station;
+    s.place([m[0] + 0.5, 0, m[2]], 0, 0);
+    s.face(m);
+  }, JUG_MOUTH);
+  await page.waitForTimeout(150);
+  await page.evaluate((m) => (window as unknown as Hook).__station.face(m), JUG_MOUTH);
+  await page.keyboard.down("KeyW");
+  await page.waitForURL("**/inside", { timeout: 10_000 });
+  await page.keyboard.up("KeyW");
+  await expect(inside(page)).toHaveAttribute("data-ready", "1");
+  await expect(inside(page)).toHaveAttribute("data-open", "true");
+  await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
+  const first = await page.evaluate(() => window.__inside.feet());
+  expect(first.z).toBeGreaterThan(24);
+  expect(first.r).toBeLessThan(3.5);
+  await expect.poll(() => page.evaluate(() => window.__inside.feet().grounded), { timeout: 10_000 }).toBe(true);
+  const landed = await page.evaluate(() => window.__inside.feet());
+  expect(landed.r).toBeGreaterThan(3.4);
+  expect(landed.z).toBeLessThan(first.z);
+  await page.evaluate(() => {
+    window.__inside.stand(0, 30.6, 3.5);
+    window.__inside.facePoint(0, -3, 40);
+  });
+  await page.keyboard.down("KeyW");
+  await besideTheJug(page);
+  await page.keyboard.up("KeyW");
 });
 
 test("the drop floating on the axis goes in the pocket", async ({ page }) => {

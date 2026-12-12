@@ -2,6 +2,7 @@ import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
 import { cardReady } from "../../utils/cardReady";
+import { coverHole } from "../../worlds/desk/hole";
 import type { Start, StageState } from "./Stage";
 
 type StageModule = typeof import("./Stage");
@@ -10,7 +11,7 @@ const load = () => (loading ??= import("./Stage"));
 
 const SPRING = "cubic-bezier(.34,1.56,.64,1)";
 
-const BackstageCorner: Component<{ arrive?: boolean }> = (props) => {
+const BackstageCorner: Component<{ arrive?: "stage-door" | "mouse-hole" }> = (props) => {
   let button!: HTMLButtonElement;
   let curl!: HTMLSpanElement;
   const coarse = window.matchMedia("(pointer: coarse)").matches;
@@ -49,7 +50,9 @@ const BackstageCorner: Component<{ arrive?: boolean }> = (props) => {
   };
 
   onMount(() => {
-    if (props.arrive) void cardReady(button.closest(".sky") as HTMLElement).then(() => begin({ kind: "arrive" }));
+    const by = props.arrive;
+    if (by === "mouse-hole") coverHole();
+    if (by) void cardReady(button.closest(".sky") as HTMLElement).then(() => begin({ kind: "arrive", by }));
     if (calm) return;
     const flutter = setInterval(() => {
       if (!hover() && available() && !document.hidden) bend([rest, rest + 10, rest - 3, rest + 4, rest - 1, rest], 1300);

@@ -28,6 +28,10 @@ export const ROUTES = {
   station: "/station",
   lab: "/lab",
   projects: "/projects",
+  inside: "/inside",
+  desk: "/desk",
+  lost: "/lost",
+  notFound: "*",
 } as const;
 
 export type Place = keyof typeof ROUTES;
@@ -211,6 +215,33 @@ const edges = {
         forward: [0.265295703, 0.933856108, 0.239856123],
       },
       home: { unframed: "2D page: the card settles into place" },
+    },
+  },
+  jug: {
+    from: "station",
+    to: "inside",
+    both: true,
+    frames: {
+      station: { origin: [2.75, 0.508, -24.45], up: Y, forward: [0, 0, -1] },
+      inside: { origin: [0, 0, 31.9], up: [0, 0, 1], forward: [0, 1, 0] },
+    },
+  },
+  "mouse-hole": {
+    from: "backstage",
+    to: "desk",
+    both: true,
+    frames: {
+      backstage: { unframed: "2D page: the mouse hole at the foot of the STAGE DOOR wall in features/backstage" },
+      desk: { origin: [18, 0, 23], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  "claim-tag": {
+    from: "notFound",
+    to: "lost",
+    both: true,
+    frames: {
+      notFound: { unframed: "2D page: the claim tag on the lost path in pages/NotFound" },
+      lost: { origin: [9.5, 6.5, 7.5], up: Y, forward: [0, 0, -1] },
     },
   },
 } satisfies Record<string, Edge>;

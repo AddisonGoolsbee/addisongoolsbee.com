@@ -21,7 +21,7 @@ import { createSound } from "./sound";
 import Backstage from "./Backstage";
 import { BackCorner, type Breakers } from "./props";
 
-export type Start = { kind: "key" } | { kind: "arrive" } | { kind: "pointer"; id: number; startX: number; x: number; released: boolean };
+export type Start = { kind: "key" } | { kind: "arrive"; by: "stage-door" | "mouse-hole" } | { kind: "pointer"; id: number; startX: number; x: number; released: boolean };
 export type StageState = "turning" | "back";
 
 type Props = {
@@ -315,7 +315,7 @@ const Stage: Component<Props> = (props) => {
             live={settledBack()}
             sound={sound}
             onBreaker={setBreaker}
-            arrived={props.start.kind === "arrive"}
+            arrived={props.start.kind === "arrive" ? props.start.by : null}
             onDoor={() => navigate("/moon", { state: { handoff: still("stage-door") } })}
           />
         </div>

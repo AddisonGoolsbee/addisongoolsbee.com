@@ -148,11 +148,49 @@ test("the firefly under the night sky becomes a star", async ({ page }) => {
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /desk-star/);
 });
 
-test("stepping off the edge of the desk falls you home", async ({ page }) => {
+async function outOfTheHole(page: Page) {
+  await page.waitForURL(/\/$/, { timeout: 10_000 });
+  await expect(page.getByTestId("backstage-corner")).toHaveAttribute("data-state", "back", { timeout: 45_000 });
+  await expect(page.getByTestId("backstage-mouse-hole")).toBeVisible();
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut");
+  await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
+  await expect(page.getByTestId("mouse-hole-iris")).toBeHidden({ timeout: 5_000 });
+  expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
+}
+
+test("stepping off the edge of the desk drops you back out of the mouse hole backstage", async ({ page }) => {
   await open(page);
   await page.evaluate(() => window.__desk.stand(43.5, 18));
-  await expect(desk(page)).toHaveAttribute("data-phase", "leaving", { timeout: 8_000 });
-  await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
+  await outOfTheHole(page);
+});
+
+test("the mouse hole at the foot of the stage door wall comes out over the front edge of the desk, and the edge is the way back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+  });
+  await page.goto("/");
+  await page.getByTestId("backstage-corner").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("backstage-corner")).toHaveAttribute("data-state", "back", { timeout: 45_000 });
+  await page.getByTestId("backstage-mouse-hole").click();
+  await expect(page.getByTestId("mouse-hole-iris")).toBeVisible();
+  await page.waitForURL("**/desk", { timeout: 10_000 });
+  await expect(desk(page)).toHaveAttribute("data-ready", "1");
+  const start = await page.evaluate(() => window.__desk.feet());
+  expect(start[1]).toBeLessThan(-1);
+  expect(start[2]).toBeGreaterThan(23);
+  await expect.poll(async () => (await page.evaluate(() => window.__desk.feet()))[2], { timeout: 6_000 }).toBeLessThan(22.5);
+  await page.waitForTimeout(500);
+  const on = await page.evaluate(() => window.__desk.feet());
+  expect(on[1]).toBeGreaterThan(-0.1);
+  expect(on[1]).toBeLessThan(0.3);
+  await expect(desk(page)).toHaveAttribute("data-phase", "play");
+  await page.evaluate(() => window.__desk.stand(18, 22.6));
+  await page.evaluate(() => window.__desk.facePoint(18, 1.6, 40));
+  await page.keyboard.down("KeyW");
+  await outOfTheHole(page);
+  await page.keyboard.up("KeyW");
 });
 
 test("leaving the desk stops its frames and frees the GPU and audio", async ({ page }) => {

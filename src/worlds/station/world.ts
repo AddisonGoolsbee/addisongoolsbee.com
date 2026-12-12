@@ -21,6 +21,7 @@ import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./lay
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
 import { createGrowView } from "./growView";
 import { createJugs } from "./jugs";
+import { jugMouth } from "../inside/mouth";
 import { restoreLoose, snapLoose, type Loose } from "./loose";
 import { createNookView } from "./nookView";
 import { CROSS, HATCH_H, HATCH_W, TUBE } from "./passage";
@@ -542,6 +543,7 @@ export function createStation(o: StationOptions) {
     ...jugs.map((j, i): Loose => ({ key: `j${i}`, body: j.body, jug: j, live: () => true })),
   ];
   if (progress.airlock) restoreLoose(loose, progress.loose);
+  const mouth = jugMouth({ jugs, world: physics, controller: player.controller, look, camera, arrival: o.arrival });
   jugs.forEach((j, i) =>
     targets.add({
       id: `jug-${i}`,
@@ -685,6 +687,7 @@ export function createStation(o: StationOptions) {
     if ((c.mode === "fly") !== (playing && zeroG)) c.fly(playing && zeroG);
     if (playing) controls.read(c.input);
     else Object.assign(c.input, { x: 0, z: 0, run: false, jump: false });
+    mouth.gate(c.input);
     const feetNow = player.feet;
     const ax = feetNow.x;
     const az = feetNow.z;
@@ -851,6 +854,7 @@ export function createStation(o: StationOptions) {
       pocket.at(PLACE.telescope, aimed && !pocket.has(ITEM.star));
     } else {
       c.place(camera, look.pitch, physics.alpha, dt, { fov: camera.aspect < 0.8 ? 80 : 70, reduced: calm });
+      mouth.update(dt);
       deck.goldStar.visible = false;
     }
     shake = mode === "launch" && launchT < RELEASE ? Math.min(0.05, launchT * 0.03) : Math.max(0, shake - dt);
@@ -892,6 +896,12 @@ export function createStation(o: StationOptions) {
     hand.update(dt);
     renderer.render(scene, camera);
     if (frame === 1) o.shown();
+    const into = mouth.after();
+    if (into) {
+      progress.loose = snapLoose(loose);
+      save();
+      departure = { route: "/inside", handoff: into };
+    }
     if (departure && alive) {
       alive = false;
       cancelAnimationFrame(raf);

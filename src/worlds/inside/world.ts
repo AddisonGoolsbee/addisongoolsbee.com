@@ -7,6 +7,8 @@ import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_ITEM, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
+import type { Handoff } from "../../engine/handoff";
+import { absolute, frameOf, relative, type V3 } from "../../engine/portals";
 import { CAP, OMEGA, R_WATER, SPAWN, Z_CAP, angleBetween, inward, phiOf, rOf, radial, standing } from "./layout";
 import { capPose, createPhysics, stepBubbles } from "./physics";
 import { bubbleMesh, buildScene, coinModel, dropModel, flake, grain } from "./scene";
@@ -27,8 +29,9 @@ export interface InsideOptions {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   onStatus: (s: InsideStatus) => void;
-  onFade: (color: string, ms: number) => void;
-  onLeave: () => void;
+  arrival: Handoff | null;
+  onHandoff: (h: Handoff) => void;
+  onRendered: () => void;
 }
 
 interface JugSpot {
@@ -164,11 +167,12 @@ export function createInside(o: InsideOptions) {
     }),
   );
 
+  const arrival = o.arrival?.edge === "jug" ? o.arrival : null;
   let turned = 0;
   let strain = 0;
-  let seal = true;
-  let open = false;
-  let openClock = 0;
+  let seal = !arrival;
+  let open = !!arrival;
+  let openClock = arrival ? 3.5 : 0;
   let lastClick = 0;
   let lastCreak = 0;
   let clock = 0;
@@ -320,8 +324,23 @@ export function createInside(o: InsideOptions) {
   let slow = 0;
   const offTime = pocket.onUse(PLACES_ITEM.time, () => (slow = 2.6));
 
+  const mouth = frameOf("jug", "inside");
+  if (arrival) {
+    const pose = absolute(mouth, arrival);
+    const eyeAt = new Vector3(...pose.position);
+    const v = new Vector3(...pose.velocity);
+    const out = new Vector3(v.x, v.y, 0);
+    if (out.lengthSq() < 1e-8) out.set(eyeAt.x, eyeAt.y, 0);
+    const up = out.normalize().negate();
+    character.teleport(eyeAt.clone().addScaledVector(up, -character.o.eye), up);
+    character.launch(v, 1.2);
+    const d = new Vector3(...pose.look).applyQuaternion(character.view(0).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -character.yaw)).invert());
+    look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
+  }
+
   let spinAngle = 0;
   let leaving = false;
+  let outgoing: Handoff | null = null;
   const step = (dt: number) => {
     controls.read(character.input);
     character.yaw = look.yaw;
@@ -335,8 +354,8 @@ export function createInside(o: InsideOptions) {
     if (!leaving && character.body.position.z > Z_CAP + CAP.thick + 0.9) {
       leaving = true;
       status.phase = "leaving";
-      o.onFade("#e8edff", o.reduced ? 0 : 900);
-      window.setTimeout(() => o.onLeave(), o.reduced ? 0 : 950);
+      const v = character.body.velocity;
+      outgoing = { edge: "jug", ...relative(mouth, { position: camera.position.toArray() as V3, look: camera.getWorldDirection(new Vector3()).toArray() as V3, velocity: [v.x, v.y, v.z] }) };
     }
   };
 
@@ -375,6 +394,11 @@ export function createInside(o: InsideOptions) {
     hand.update(dt);
     renderer.render(scene, camera);
     frame++;
+    if (frame === 1) o.onRendered();
+    if (outgoing) {
+      o.onHandoff(outgoing);
+      outgoing = null;
+    }
     status.under = under;
     status.cap = Math.round(turned * 100) / 100;
     status.seal = seal;

@@ -161,11 +161,42 @@ for (const c of [
   });
 }
 
-test("stepping off the end of the universe fades to white and lands you home", async ({ page }) => {
+async function returnedTo(page: Page, path: string) {
+  await page.waitForURL((u) => u.pathname === path, { timeout: 10_000 });
+  await expect(page.getByTestId("not-found")).toBeVisible();
+  await expect(page.getByTestId("not-found").locator("code")).toHaveText(path);
+  await expect(page.getByTestId("not-found-tag")).toBeVisible();
+  await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
+  expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
+}
+
+test("stepping off the end of the universe with no sender returns you to the unclaimed shelf of space", async ({ page }) => {
   await open(page);
   await page.evaluate((z) => window.__lost.stand(0, z - 0.8, 0.4), END_Z);
-  await expect(lost(page)).toHaveAttribute("data-phase", "leaving", { timeout: 8_000 });
-  await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
+  await returnedTo(page, "/unclaimed");
+});
+
+test("the claim tag on a 404 sends you down the JUST IN chute, and falling off the depot returns you to the page you lost", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+  });
+  await page.goto("/nope");
+  await page.getByTestId("not-found-tag").click();
+  await page.waitForURL("**/lost", { timeout: 10_000 });
+  await expect(lost(page)).toHaveAttribute("data-ready", "1");
+  const start = await page.evaluate(() => window.__lost.feet());
+  expect(start[1]).toBeGreaterThan(3);
+  expect(Math.hypot(start[0] - 9.5, start[2] - 7.5)).toBeLessThan(0.3);
+  await expect.poll(async () => (await page.evaluate(() => window.__lost.feet()))[1], { timeout: 6_000 }).toBeLessThan(0.1);
+  const binned = await page.evaluate(() => window.__lost.feet());
+  expect(Math.abs(binned[0] - 9.5)).toBeLessThan(0.85);
+  expect(Math.abs(binned[2] - 7.5)).toBeLessThan(0.85);
+  await page.evaluate(() => window.__lost.stand(12.6, 7.5));
+  await page.evaluate(() => window.__lost.facePoint(20, 1.6, 7.5));
+  await page.keyboard.down("KeyW");
+  await returnedTo(page, "/nope");
+  await page.keyboard.up("KeyW");
 });
 
 test("leaving the lost and found stops its frames and frees the GPU and audio", async ({ page }) => {

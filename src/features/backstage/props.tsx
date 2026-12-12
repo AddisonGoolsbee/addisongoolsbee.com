@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Index, on, onCleanup, onMount, type Component } from "solid-js";
+import { createEffect, createSignal, For, Index, on, onCleanup, onMount, type Component, type JSX } from "solid-js";
 import type { Rect } from "./layers";
 import { at } from "./room";
 import { RUNGS, rungSpan, type FloorCable, type FloorMark } from "./set";
@@ -102,7 +102,7 @@ export const PropTable: Component<{ rect: Rect; u: number }> = (props) => (
   </div>
 );
 
-export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: boolean; reduced: boolean; sound: Sound; shut: boolean; onThrough: () => void }> = (props) => {
+export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: boolean; reduced: boolean; sound: Sound; shut: boolean; onThrough: () => void; children?: JSX.Element }> = (props) => {
   let door!: HTMLButtonElement;
   const [open, setOpen] = createSignal(false);
   const [closing, setClosing] = createSignal(props.shut && !props.reduced);
@@ -189,6 +189,7 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
         </button>
         <div class="bs-spill" />
       </div>
+      {props.children}
     </div>
   );
 };

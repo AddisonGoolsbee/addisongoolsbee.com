@@ -20,6 +20,7 @@ export const SPAWN = { x: 18, z: 18, yaw: 0.55 };
 export const CAMP = new Vector3(13, 0, 17);
 
 export const FALL = -7;
+export const CLIMB = { from: -1.6, out: 0.55, lip: 0.05, onto: 0.8 };
 export const PRESS = 8;
 
 export interface Ui {
