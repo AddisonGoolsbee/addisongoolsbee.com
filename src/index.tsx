@@ -4,7 +4,8 @@ import { Router, useLocation } from "@solidjs/router";
 
 import App, { WORLD_PATHS } from "./App";
 import Pocket from "./pocket/Mount";
-import { createSignal, onMount, Show, type Component } from "solid-js";
+import { createSignal, lazy, Match, onMount, Show, Switch, type Component } from "solid-js";
+import { trollKey, trollLabel } from "./secrets/troll/host";
 import type { TypingMode } from "./components/SecretTypingOverlay";
 
 const Typing = () => {
@@ -26,19 +27,32 @@ if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
   );
 }
 
+const TrollSite = lazy(() => import("./secrets/troll/TrollSite"));
+const [troll, setTroll] = createSignal<string | null | undefined>(trollLabel(location.hostname) ? undefined : null);
+if (troll() === undefined) void trollKey(location.hostname).then(setTroll);
+
+const Site = () => (
+  <Router
+    root={(props) => (
+      <>
+        {props.children}
+        <Pocket />
+        <Typing />
+      </>
+    )}
+  >
+    <App />
+  </Router>
+);
+
 render(
   () => (
-    <Router
-      root={(props) => (
-        <>
-          {props.children}
-          <Pocket />
-          <Typing />
-        </>
-      )}
-    >
-      <App />
-    </Router>
+    <Switch>
+      <Match when={troll() === null}>
+        <Site />
+      </Match>
+      <Match when={troll()}>{(k) => <TrollSite keyword={k()} />}</Match>
+    </Switch>
   ),
   document.getElementById("root")
 );

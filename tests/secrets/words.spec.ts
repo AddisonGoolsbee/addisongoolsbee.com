@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
+import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
 import { sha256 } from "../../src/utils/cryptography";
@@ -330,6 +330,7 @@ test.describe("from Addison's notes", () => {
     const last = (await page.getByTestId("name-is").textContent())!.replace("My name is wait for it ", "");
     await say(page, last);
     await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
+    await expect(page.getByTestId("jukebox")).toBeVisible();
   });
 
   test("high fives count up to rewards, and after a hundred the site says so", async ({ page }) => {
@@ -342,5 +343,101 @@ test.describe("from Addison's notes", () => {
     await five.focus();
     await page.keyboard.press("Enter");
     await expect(bottomMessage(page)).toHaveText("There has to be a better way...");
+  });
+
+  for (const [id, prop] of [["chad", "shades"], ["glad", "sparkles"], ["grad", "cap"], ["dad", "mustache"], ["sad", "cloud"]] as const)
+    test(`the ${id} cast member takes the stage with a prop`, async ({ page }) => {
+      await openHome(page);
+      await say(page, word(`cast-${id}`));
+      await expect(nameEl(page)).not.toHaveText("Addison Goolsbee");
+      await expect(page.getByTestId(`prop-${prop}`)).toBeVisible();
+    });
+
+  test("the angry one hates the hat, then comes round to it", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("cast-mad"));
+    const angry = await blurb(page).textContent();
+    await say(page, word("howdy"));
+    await expect(page.getByTestId("prop-hat")).toBeVisible();
+    await expect.poll(() => blurb(page).textContent()).not.toBe(angry);
+    await say(page, word("howdy"));
+    await expect.poll(() => blurb(page).textContent()).toBe(angry);
+  });
+
+  test("meeting the troll leaves his note on the 404 page", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("cast-troll"));
+    await expect(page.getByTestId("prop-mustache")).toBeVisible();
+    await page.goto("/not-a-real-page");
+    await expect(page.getByTestId("troll-graffiti")).toBeVisible();
+  });
+
+  test("the troll's own site lives on his subdomain, with a fund, a roller, spoilers and his own 404", async ({ page }) => {
+    const host = `${normalize(word("cast-troll"))}.addisongoolsbee.com`;
+    const base = test.info().project.use.baseURL!;
+    await page.routeWebSocket(new RegExp(host.replace(/\./g, "\\.")), () => {});
+    await page.route(`https://${host}/**`, async (route) => {
+      const u = new URL(route.request().url());
+      await route.fulfill({ response: await route.fetch({ url: new URL(u.pathname + u.search, base).toString() }) });
+    });
+    await page.goto(`https://${host}/`);
+    await expect(page.getByTestId("troll-site")).toBeVisible();
+    await page.getByTestId("troll-fund").getByRole("button").click();
+    await expect(page.getByTestId("troll-declined")).toBeVisible();
+    await page.getByTestId("troll-roll").click();
+    await expect(page.getByTestId("troll-rolled")).toHaveText(/^\d+$/);
+    await expect(page.getByTestId("troll-spoiler")).toHaveCount(5);
+    await page.goto(`https://${host}/nope`);
+    await expect(page.getByTestId("troll-404")).toBeVisible();
+  });
+
+  test("the secrets page hides ten hints and lists what you've found in order", async ({ page }) => {
+    const logs: string[] = [];
+    page.on("console", (m) => m.type() === "info" && m.text().trim() && logs.push(m.text()));
+    await openHome(page);
+    await say(page, word("mirror"));
+    await navButton(page, "secrets").click();
+    await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
+    await expect(page.locator("[data-hint]")).toHaveCount(5);
+    for (const n of [1, 2, 4, 8]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
+    await expect.poll(() => logs.length).toBeGreaterThan(0);
+    await page.keyboard.down("Alt");
+    await expect(page.locator('[data-hint="9"]')).toBeVisible();
+    await page.keyboard.up("Alt");
+    await page.getByTestId("blurb").locator("p").first().dblclick();
+    await expect(page.locator('[data-hint="10"]')).toBeVisible();
+  });
+
+  test("the last word only answers once everything else is found", async ({ page }) => {
+    const ids = entries.map((e) => e.id);
+    await openHome(page);
+    await say(page, word("super"));
+    await expect(bottomMessage(page)).toHaveText("Not yet.");
+    await page.evaluate((all) => {
+      const saved = JSON.parse(localStorage.getItem("pocket") ?? '{"v":1,"items":[],"found":[],"held":null}');
+      saved.found = [...new Set([...saved.found, ...all.filter((id) => id !== "super").map((id) => `word:${id}`)])];
+      localStorage.setItem("pocket", JSON.stringify(saved));
+    }, ids);
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect(page.getByTestId("secrets-last")).toContainText("One more");
+    await say(page, word("super"));
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket")!).found)).toContain("the-last-secret");
+  });
+
+  test("alt click gives the name a second action", async ({ page }) => {
+    await openHome(page);
+    await nameEl(page).click({ modifiers: ["Alt"] });
+    await expect(nameEl(page)).toHaveAttribute("data-backwards", "1");
+    await expect(nameEl(page)).toHaveCSS("unicode-bidi", "bidi-override");
+    await expect(nameEl(page)).not.toHaveAttribute("data-backwards", "1", { timeout: 4_000 });
+    await expect(nameEl(page)).toHaveText("Addison Goolsbee");
+  });
+
+  test("the spectrogram word brings the blob to the party", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("spectrogram"));
+    await expect(page.getByTestId("party-blob")).toBeVisible();
   });
 });

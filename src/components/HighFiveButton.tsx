@@ -77,6 +77,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     <div class="flex flex-col items-center">
       <button
         ref={buttonRef}
+        data-high-five
         class="press press-gold px-8 pt-2 pb-2.5 text-xl sm:text-2xl rounded-full font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
         onPointerDown={handleClick}
@@ -86,7 +87,8 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           void handleClick();
         }}
       >
-        High five
+        <span class="alt-hide">High five</span>
+        <span class="alt-show">Low five</span>
       </button>
       <Switch>
         <Match when={count() === "loading"}>
