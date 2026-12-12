@@ -17,29 +17,27 @@ const Planets: Component = () => {
 
   return (
     <>
-      <Show when={keys().has("projects")}>
-        <Planet
-          name="ring"
-          destination="ring"
-          meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
-          frame={4.6}
-          reach={1.3}
-          delay={0.35}
-          home={homes().ring}
-          band={{ length: 3.6, thickness: 0.32, angle: 0.39 }}
-          pose={({ t, toy, tilt }, scale) => {
-            const rot = mul(
-              rotZ(-0.38 + toy.wobX + tilt.x * 0.04),
-              rotX(0.42 + toy.wobY + tilt.y * 0.25),
-              rotY(0.3 + t * 0.22 + toy.angle + tilt.x * 0.4),
-            );
-            return [
-              { rot, offset: [0, 0, 0], scale },
-              { rot, offset: [0, 0, 0], scale },
-            ];
-          }}
-        />
-      </Show>
+      <Planet
+        name="ring"
+        destination="ring"
+        meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
+        frame={4.6}
+        reach={1.3}
+        delay={0.35}
+        home={homes().ring}
+        band={{ length: 3.6, thickness: 0.32, angle: 0.39 }}
+        pose={({ t, toy, tilt }, scale) => {
+          const rot = mul(
+            rotZ(-0.38 + toy.wobX + tilt.x * 0.04),
+            rotX(0.42 + toy.wobY + tilt.y * 0.25),
+            rotY(0.3 + t * 0.22 + toy.angle + tilt.x * 0.4),
+          );
+          return [
+            { rot, offset: [0, 0, 0], scale },
+            { rot, offset: [0, 0, 0], scale },
+          ];
+        }}
+      />
       <Show when={keys().has("arcade")}>
         <Planet
           name="berry"

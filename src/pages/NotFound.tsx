@@ -116,8 +116,8 @@ const Bobbing: Component<{ children: string; delay: number }> = (props) => {
   );
 };
 
-const TRIES: { key: Key; href: string; label: string }[] = [
-  { key: "projects", href: "/projects", label: "projects" },
+const TRIES: { key?: Key; href: string; label: string }[] = [
+  { href: "/projects", label: "projects" },
   { key: "moon", href: "/moon", label: "the moon" },
   { key: "arcade", href: "/arcade", label: "the arcade" },
 ];
@@ -126,7 +126,7 @@ const NotFound: Component = () => {
   useCanonical();
   const location = useLocation();
   const arrival = take();
-  const tries = () => TRIES.filter((t) => keys().has(t.key));
+  const tries = () => TRIES.filter((t) => !t.key || keys().has(t.key));
   onMount(() => {
     try {
       void speak(decodeURIComponent(location.pathname.slice(1)));
