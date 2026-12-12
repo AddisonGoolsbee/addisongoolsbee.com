@@ -5,7 +5,7 @@ import type { Jug } from "../../../engine/props/jug";
 import type { Look } from "../../../engine/look";
 import type { Kit } from "./art";
 
-export type RegionId = "hub" | "sprig" | "hoop" | "inkwell" | "locket" | "hidden";
+export type RegionId = "hub" | "sprig" | "hoop" | "inkwell" | "locket" | "open" | "hidden";
 
 export interface Spot {
   at: Vector3;
@@ -42,6 +42,18 @@ export interface Hazard {
   hit(p: Vector3): boolean;
   active?: () => boolean;
   looks?: () => string;
+}
+
+export interface Piece {
+  id: string;
+  planet: string;
+  name: string;
+  spot: Spot;
+}
+
+export interface PieceHandle {
+  done(): void;
+  readonly finished: boolean;
 }
 
 export interface Checkpoint {
@@ -92,6 +104,8 @@ export interface Builder {
   beacon(id: string, name: string, spot: Spot, o?: { mastery?: boolean; locked?: () => boolean }): void;
   glint(spot: Spot): void;
   checkpoint(spot: Spot): void;
+  piece(id: string, name: string, spot: Spot): PieceHandle;
+  sees(p: Vector3): boolean;
   hazard(h: Omit<Hazard, "planet" | "id"> & { id?: string }): void;
   jug(spot: Spot, fill: number, capped?: boolean): Jug;
   target(t: Target): void;

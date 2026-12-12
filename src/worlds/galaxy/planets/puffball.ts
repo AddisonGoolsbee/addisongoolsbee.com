@@ -3,7 +3,7 @@ import { box, capsule, convex } from "../../../engine/physics3d";
 import { mushroom, orient, slab, thistle } from "../kit/art";
 import { beside, facing, frame, globe, lift, on, rotateDir, turned } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
-import { ORRERY, PEBBLES, PUFFBALL } from "../layout";
+import { ORRERY, PEBBLES, PUFFBALL, SQUALL } from "../layout";
 
 export const BOUNCE = 11;
 const ISLAND = 8.2;
@@ -43,6 +43,9 @@ export const puffball: Planet = {
     b.bloom({ id: "puffball-home", pad: on(c, r, back), to: "pebbles:puffball", tint: "seafoam" });
     const arrive = b.spot("pebbles", beside(c, r, back, 1.9));
     b.arrival(arrive);
+    const storm = facing(c, SQUALL.center, 0.3);
+    b.bloom({ id: "puffball-squall", pad: on(c, r, storm), to: "squall:puffball", tint: "paper" });
+    b.spot("squall", beside(c, r, storm, 1.9));
 
     const path = turned(arrive.up, 1.2).cross(arrive.up).normalize();
     const at = (k: number, side = 0) => rotateDir(rotateDir(arrive.up, path, k), arrive.up.clone().cross(path), side);

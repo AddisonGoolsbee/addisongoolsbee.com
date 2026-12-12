@@ -7,7 +7,7 @@ import { disposeTree } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { aim } from "./aim";
 import { beaconMesh, bloomMesh, glintMesh, orient, type Kit } from "./art";
-import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Planet, Spot } from "./types";
+import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Piece, Planet, Spot } from "./types";
 
 export const LOST = 1.4;
 export const FAR = 420;
@@ -27,7 +27,10 @@ export interface RuntimeOptions {
   planets: Planet[];
   lit: Set<string>;
   glints: Set<string>;
+  pieces: Set<string>;
+  sees(p: Vector3): boolean;
   grab(body: Body): void;
+  onPiece(p: Piece): void;
   onLit(b: Beacon): void;
   onGlint(g: Glint): void;
   onFly(b: Bloom): void;
@@ -49,6 +52,7 @@ export function createRuntime(o: RuntimeOptions) {
   const glints: (Glint & { mesh: Mesh; taken: boolean })[] = [];
   const checkpoints: (Checkpoint & { view: ReturnType<typeof beaconMesh> })[] = [];
   const hazards: Hazard[] = [];
+  const pieces: (Piece & { finished: boolean })[] = [];
   const steps: { planet: string; fn: (f: Frame) => void }[] = [];
   const frames: ((dt: number, t: number) => void)[] = [];
   const resets = new Map<string, (() => void)[]>();
@@ -141,6 +145,23 @@ export function createRuntime(o: RuntimeOptions) {
         group.add(view.group);
         checkpoints.push({ id: `${planet.id}:c${checkpoints.filter((c) => c.planet === planet.id).length}`, planet: planet.id, spot, view });
       },
+      piece(id, name, spot) {
+        const known = pieces.find((x) => x.id === id);
+        const p = known ?? { id, planet: planet.id, name, spot, finished: o.pieces.has(id) };
+        if (!known) pieces.push(p);
+        return {
+          done() {
+            if (p.finished) return;
+            p.finished = true;
+            o.pieces.add(id);
+            o.onPiece(p);
+          },
+          get finished() {
+            return p.finished;
+          },
+        };
+      },
+      sees: (p) => o.sees(p),
       hazard(h) {
         hazards.push({ ...h, planet: planet.id, id: h.id ?? `${planet.id}:${h.kind}${hazards.length}` });
       },
@@ -421,6 +442,7 @@ export function createRuntime(o: RuntimeOptions) {
     glints,
     checkpoints,
     hazards,
+    pieces,
     owner,
     planets: byId,
     get t() {
@@ -449,6 +471,9 @@ export function createRuntime(o: RuntimeOptions) {
     },
     clearCheckpoints() {
       checkpoint = {};
+    },
+    clearPieces() {
+      for (const p of pieces) p.finished = false;
     },
     ownerAt,
     spotOf,

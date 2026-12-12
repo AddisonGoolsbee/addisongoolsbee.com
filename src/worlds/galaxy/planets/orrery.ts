@@ -7,16 +7,16 @@ import type { Planet, Spot } from "../kit/types";
 import { ORRERY, PUFFBALL, WICK } from "../layout";
 
 export const ORBITS = [
-  { radius: 6, speed: 0.35, phase: 0, size: 1.6, tint: "seafoam", floor: "go" },
-  { radius: 10, speed: -0.24, phase: 2.2, size: 1.6, tint: "moon", floor: "paper-dim" },
-  { radius: 14, speed: 0.17, phase: 4.1, size: 1.55, tint: "crystal", floor: "lagoon" },
-  { radius: 18, speed: -0.13, phase: 1.3, size: 1.7, tint: "gold", floor: "gold-deep" },
+  { radius: 6, y: 0, speed: 0.35, phase: 0, size: 1.6, tint: "seafoam", floor: "go" },
+  { radius: 10, y: 2.5, speed: -0.24, phase: 2.2, size: 1.6, tint: "moon", floor: "paper-dim" },
+  { radius: 14, y: 5, speed: 0.17, phase: 4.1, size: 1.55, tint: "crystal", floor: "lagoon" },
+  { radius: 18, y: 8, speed: -0.21, phase: 1.3, size: 1.7, tint: "gold", floor: "gold-deep" },
 ];
 
 export const orbitAt = (i: number, t: number, out = new Vector3()) => {
   const o = ORBITS[i];
   const a = o.phase + o.speed * t;
-  return out.set(Math.cos(a) * o.radius, 0, Math.sin(a) * o.radius).add(ORRERY.center);
+  return out.set(Math.cos(a) * o.radius, o.y, Math.sin(a) * o.radius).add(ORRERY.center);
 };
 
 export const orrery: Planet = {
@@ -34,7 +34,7 @@ export const orrery: Planet = {
     for (const o of ORBITS) {
       const ring = new Mesh(new TorusGeometry(o.radius, 0.03, 3, 64), new MeshBasicMaterial({ color: color("starlight"), transparent: true, opacity: 0.18, blending: AdditiveBlending, depthWrite: false }));
       ring.rotation.x = Math.PI / 2;
-      ring.position.copy(c);
+      ring.position.copy(c).setY(c.y + o.y);
       b.add(ring);
     }
 

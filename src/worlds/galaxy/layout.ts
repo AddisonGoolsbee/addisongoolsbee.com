@@ -20,12 +20,20 @@ export const LODESTONE = { center: vec(24, 16, -64), radius: 4.5 };
 export const TICK = { center: vec(-6, 24, -88), radius: 5 };
 
 export const LOCKET = { center: vec(-8, -34, -10), radius: 5 };
+export const LOCKET_HOLE = WICK.center.clone().sub(LOCKET.center).normalize();
 export const EWER = { center: vec(20, -52, 10), radius: 5 };
 export const TIDE = { center: vec(-30, -60, 22), radius: 4 };
 export const HUSH = { center: vec(0, -84, -14), radius: 7 };
 
 export const MOTE = { center: vec(22, 26, -16), radius: 1.6 };
 export const LULL = { center: vec(-14, 30, 22), radius: 2.2 };
+
+export const DIVOT = { center: vec(46, 36, 20), radius: 3 };
+export const YONDER = { center: vec(-60, 50, 36), radius: 2.2 };
+export const CRUMBLE = { center: vec(-40, 30, -60), radius: 5, core: 1.8 };
+export const SPOKE = { center: vec(60, -30, -40), radius: 7 };
+export const DIAL = { center: vec(-70, -10, 40), radius: 6 };
+export const SQUALL = { center: vec(70, 50, -60), radius: 7 };
 
 export const BERRY = { center: vec(-150, 0, -150), radius: 14 };
 export const RING = { center: vec(150, 40, -150), radius: 16 };
@@ -59,4 +67,10 @@ export const SHOAL: Backdrop[] = [
   { id: "ewer", ...EWER, tint: "moon", shape: "ball" },
   { id: "tide", ...TIDE, tint: "plum", shape: "ball" },
   { id: "hush", ...HUSH, tint: "night", shape: "ball" },
+  { id: "divot", ...DIVOT, tint: "go", shape: "ball" },
+  { id: "yonder", ...YONDER, tint: "cream", shape: "ball" },
+  { id: "crumble", center: CRUMBLE.center, radius: CRUMBLE.radius, tint: "paper-dim", shape: "ball" },
+  { id: "spoke", ...SPOKE, tint: "moon", shape: "ball" },
+  { id: "dial", ...DIAL, tint: "go", shape: "ball" },
+  { id: "squall", ...SQUALL, tint: "paper", shape: "ball" },
 ];

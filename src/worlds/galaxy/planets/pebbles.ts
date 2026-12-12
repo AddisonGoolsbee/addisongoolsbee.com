@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import { orient, thistle } from "../kit/art";
 import { beside, dir, facing, globe, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
-import { PEBBLES, PUFFBALL, SPRIG } from "../layout";
+import { DIVOT, PEBBLES, PUFFBALL, SPRIG } from "../layout";
 
 const RADII = [1.7, 1.4, 1.3, 1.25, 1.6];
 const GAPS = [2.4, 3.0, 3.4, 4.4];
@@ -64,6 +64,10 @@ export const pebbles: Planet = {
     }
     const safe = toNext.clone().cross(up).normalize();
     b.glint(on(tc, RADII[thorny], safe));
+
+    const toDivot = facing(centers[2], DIVOT.center, 0.6);
+    b.bloom({ id: "pebbles-divot", pad: on(centers[2], RADII[2], toDivot), to: "divot:pebbles", tint: "go" });
+    b.spot("divot", beside(centers[2], RADII[2], toDivot, 1.2));
 
     const last = centers[4];
     const onDir = facing(last, PUFFBALL.center, 0.4);

@@ -4,12 +4,13 @@ import { color, faceted, hash, paint, rock, toon, withOutline } from "../../../e
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
 import { shaded, type Kit } from "../kit/art";
-import { PULL, beside, facing, mix, on, toward } from "../kit/place";
+import { PULL, beside, facing, mix, on } from "../kit/place";
+import { WARPS, warp } from "./warp";
 import type { Planet } from "../kit/types";
-import { EWER, LOCKET, WICK } from "../layout";
+import { EWER, LOCKET, LOCKET_HOLE } from "../layout";
 
 export const SHELL = { inner: 4.3, core: 1.3, hole: 0.42 };
-export const HOLE_AXIS = toward(LOCKET.center, WICK.center);
+export const HOLE_AXIS = LOCKET_HOLE;
 
 export function shellGeometry() {
   const R = LOCKET.radius;
@@ -81,6 +82,7 @@ export const locket: Planet = {
     b.bloom({ id: "locket-home", pad: on(c, LOCKET.radius, homeDir), to: "wick:locket", tint: "crystal" });
     b.arrival(b.spot("wick", beside(c, LOCKET.radius, homeDir, 1.9, HOLE_AXIS)));
     b.bloom({ id: "locket-out", pad: on(c, SHELL.core, HOLE_AXIS), to: "wick:locket", tint: "gold" });
+    warp(b, WARPS.locket);
     b.find("sky-echo", "Bottled echo", bottle(b.kit), on(c, SHELL.core, mix([HOLE_AXIS, -1], [side, 0.3])));
     b.beacon("locket", "Locket", on(c, SHELL.core, mix([HOLE_AXIS, -0.2], [side, -1])));
     b.glint(on(c, SHELL.core, mix([HOLE_AXIS, 0.2], [side, 1])));

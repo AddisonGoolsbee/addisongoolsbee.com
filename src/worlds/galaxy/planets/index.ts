@@ -1,5 +1,9 @@
 import type { Planet } from "../kit/types";
+import { blink } from "./blink";
+import { crumble } from "./crumble";
 import { cube } from "./cube";
+import { dial } from "./dial";
+import { divot } from "./divot";
 import { ewer } from "./ewer";
 import { gust } from "./gust";
 import { hoop } from "./hoop";
@@ -13,9 +17,13 @@ import { orrery } from "./orrery";
 import { pebbles } from "./pebbles";
 import { puffball } from "./puffball";
 import { rusk } from "./rusk";
+import { spoke } from "./spoke";
 import { sprig } from "./sprig";
+import { squall } from "./squall";
+import { thaw } from "./thaw";
 import { tick } from "./tick";
 import { tide } from "./tide";
 import { wick } from "./wick";
+import { yonder } from "./yonder";
 
-export const PLANETS: Planet[] = [wick, sprig, pebbles, puffball, orrery, cube, hoop, rusk, gust, inkwell, lodestone, tick, locket, ewer, tide, hush, mote, lull];
+export const PLANETS: Planet[] = [wick, sprig, pebbles, puffball, orrery, cube, hoop, rusk, gust, inkwell, lodestone, tick, locket, ewer, tide, hush, mote, lull, divot, yonder, crumble, spoke, dial, squall, blink, thaw];

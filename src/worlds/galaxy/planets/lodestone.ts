@@ -3,8 +3,9 @@ import { planet, sphere } from "../../../engine/physics3d";
 import { color, hash, paint, rock } from "../../../engine/style";
 import { orient } from "../kit/art";
 import { HOLD, PULL, beside, facing, lift, mix, on, rotateDir } from "../kit/place";
+import { WARPS, warp } from "./warp";
 import type { Planet } from "../kit/types";
-import { INKWELL, LODESTONE, TICK } from "../layout";
+import { INKWELL, LODESTONE, SPOKE, TICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
 import { flip, stone, stud, type Stone } from "./lodestone-magnet";
 
@@ -60,6 +61,7 @@ export const lodestone: Planet = {
     b.bloom({ id: "lodestone-home", pad: on(c, r, homeDir), to: "inkwell:lodestone", tint: "portal" });
     b.arrival(b.spot("inkwell", beside(c, r, homeDir, 1.9)));
     b.bloom({ id: "lodestone-on", pad: on(c, r, onDir), to: "tick:lodestone", tint: "crystal" });
+    b.bloom({ id: "lodestone-spoke", pad: on(c, r, facing(c, SPOKE.center, 0.4)), to: "spoke:lodestone", tint: "moon" });
     b.spot("tick", beside(c, r, onDir, 1.8));
 
     const crystal = new OctahedronGeometry(0.22, 0).scale(0.7, 1.6, 0.7);
@@ -124,6 +126,7 @@ export const lodestone: Planet = {
     });
     b.status(() => ({ lodestoneA: a.on, lodestoneB: bStone.on, lodestoneAnvil: anvil.on }));
 
+    warp(b, WARPS.lodestone);
     b.glint(on(a.center, a.radius, aDir));
     b.glint(on(bStone.center, bStone.radius, rotateDir(tower, toHome, 1.7)));
     b.glint({ at: LODE.between.clone(), up: tower.clone() });
