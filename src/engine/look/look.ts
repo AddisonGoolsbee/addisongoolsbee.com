@@ -29,6 +29,7 @@ export class Look {
   enabled = true;
   paused = false;
   locked = false;
+  locking = false;
   dragging = false;
   input: InputKind = "mouse";
   hovering = false;

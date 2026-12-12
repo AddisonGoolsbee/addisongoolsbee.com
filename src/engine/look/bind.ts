@@ -75,7 +75,10 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       wanted = true;
       return;
     }
-    el.requestPointerLock().catch(() => undefined);
+    look.locking = true;
+    el.requestPointerLock().catch(() => {
+      look.locking = false;
+    });
   };
   const resume = (again = false) => {
     pause();
@@ -85,6 +88,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   const onLockChange = () => {
     if (off() && document.pointerLockElement === el) return document.exitPointerLock();
     const was = look.locked;
+    look.locking = false;
     look.locked = document.pointerLockElement === el;
     if (look.locked) look.input = "mouse";
     else if (was) o.controls?.clear();
@@ -99,13 +103,13 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       last.y = e.clientY;
       return;
     }
-    // Chrome sends a huge movement, and moves at 0,0, while a lock is being granted; a real hand never moves this far in one event.
-    if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
-    if (!look.locked && document.pointerLockElement !== el) {
+    if (!look.locked && !look.locking && document.pointerLockElement !== el) {
       const [nx, ny] = relative(e);
       look.pointer(nx, ny);
     }
     if (look.mode === "orbit" && !look.dragging) return;
+    // Chrome sends one huge movement, and moves at 0,0, while a lock is being taken; a real hand never moves this far in one event.
+    if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
     look.move(e.movementX, e.movementY);
   };
   const onDown = (e: PointerEvent) => {
