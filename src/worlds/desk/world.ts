@@ -8,7 +8,7 @@ import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_ITEM, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
 import { CAMP, FALL, FLY, G_MAX, PAD, PRESS, SCREEN, SCROLL_MAX, SPAWN, TRAVEL, cursorFor, follow, press, release, type Ui } from "./layout";
-import { buttonPressure, createPhysics, setGravity } from "./physics";
+import { buttonPressure, createPhysics, mouseLoad, pushFrom, setGravity, stepMouse } from "./physics";
 import { buildScene, coinModel, crumbModel, drawScreen, eraserModel, flyModel, mouseModel, pencilModel } from "./scene";
 import { createSound } from "./sound";
 
@@ -122,9 +122,10 @@ export function createDesk(o: DeskOptions) {
     surface: o.canvas,
     camera,
     look,
-    intercept: () => {
+    intercept: (source) => {
       sound.unlock();
       if (!grabber.held) return false;
+      if (source === "key") return true;
       grabber.throw(aimDir(new Vector3()), character.up);
       return true;
     },
@@ -197,7 +198,10 @@ export function createDesk(o: DeskOptions) {
   const pressedKeys = new Set<number>();
   const keyDown = new Vector3();
   const still = new Quaternion();
+  const push = new Vector3();
   const offStep = world.onStep((h) => {
+    pushFrom(physics, character, push);
+    stepMouse(physics, push, character.body.position, mouseLoad(physics, character.ground?.body ?? null, character.o.mass), h);
     const weight = buttonPressure(physics, character.ground?.body ?? null, character.ground?.point ?? null, character.o.mass);
     const now = weight >= PRESS;
     const m = physics.mouse.position;
@@ -423,13 +427,13 @@ export function createDesk(o: DeskOptions) {
     park(u: number, v: number) {
       const at = new Vector3(PAD.x + (u - 0.5) * 2 * TRAVEL.x, physics.mouse.position.y, PAD.z + (v - 0.5) * 2 * TRAVEL.z).add(physics.mouseCenter).setY(physics.mouse.position.y);
       physics.mouse.teleport(at);
+      physics.glide.v.set(0, 0, 0);
     },
     move(id: string, x: number, y: number, z: number) {
       bodyOf(id)?.teleport(new Vector3(x, y, z));
     },
     shove(dx: number, dz: number) {
-      physics.mouse.velocity.set(dx, 0, dz);
-      physics.mouse.wake();
+      physics.glide.v.set(dx, 0, dz);
     },
     setLamp(on: boolean) {
       ui.lamp = on;

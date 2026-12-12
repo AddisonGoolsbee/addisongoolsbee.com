@@ -90,9 +90,9 @@ test("a full jug holds the left button down so the mouse can drag gravity down",
   await page.evaluate(() => window.__desk.placeOnButton("jug-full"));
   await expect(desk(page)).toHaveAttribute("data-button", "true");
   await page.evaluate(() => {
-    const [x, , z] = window.__desk.position("mouse")!;
-    window.__desk.stand(x + 4.6, z - 1.5, 0.3);
-    window.__desk.facePoint(x - 10, 1.4, z - 1.5);
+    const [x] = window.__desk.position("mouse")!;
+    window.__desk.stand(x + 4.6, 5.9, 0.3);
+    window.__desk.facePoint(x - 10, 1.4, 5.9);
   });
   await page.keyboard.down("KeyW");
   await expect.poll(async () => Number(await desk(page).getAttribute("data-g")), { timeout: 12_000 }).toBeLessThan(6);

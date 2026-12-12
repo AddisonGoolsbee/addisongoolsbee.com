@@ -13,9 +13,10 @@ export const snapshot = () => {
 
 let chain: Promise<typeof import("./chain")> | undefined;
 export const loadChain = () =>
-  (chain ??= Promise.all([import("./chain"), import("./sky"), import("../worlds/station/pocket"), import("../worlds/arcade/pocket")]).then(([m, s]) => {
+  (chain ??= Promise.all([import("./chain"), import("./sky"), import("../worlds/station/pocket"), import("../worlds/arcade/pocket"), import("./places")]).then(([m, s, , , places]) => {
     pocket.register(m.chain);
     s.registerSky(pocket);
+    places.registerPlaces();
     setVersion((v) => v + 1);
     return m;
   }));
