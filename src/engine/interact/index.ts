@@ -38,7 +38,7 @@ const read = (t: Text) => (typeof t === "string" ? t : t());
 const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night/70 text-starlight font-display text-sm px-2.5 py-0.5 pointer-events-none transition-opacity duration-150";
 const KEY = `${NAME} opacity-0 focus-visible:opacity-100 outline-none ring-gold focus-visible:ring-2`;
 const STEEP = 0.35;
-const EDGE_ON = 0.1;
+const EDGE_ON = { from: 0.02, to: 0.15 };
 const THIN_PICK = 0.05;
 
 const isThin = (object: Object3D) => {
@@ -71,6 +71,7 @@ export function createInteract(o: InteractOptions) {
   ray.params.Line.threshold = THIN_PICK;
   ray.params.Points.threshold = THIN_PICK;
   const ndc = new Vector2();
+  const before = new Vector2();
   let hovered: Target | null = null;
   let point: Vector3 | null = null;
 
@@ -142,6 +143,7 @@ export function createInteract(o: InteractOptions) {
     reach: number;
     pointer: number;
     touch: boolean;
+    last: Vector2;
   }
   let held: Held | null = null;
   const plane = new Plane();
@@ -152,6 +154,9 @@ export function createInteract(o: InteractOptions) {
   const normal = new Vector3();
   const side = new Vector3();
   const hit = new Vector3();
+  const start = new Vector3();
+  const eye = new Vector3();
+  const facing = new Vector3();
   const screen = new Vector3();
 
   const project = (p: Vector3, out: Vector2) => {
@@ -168,16 +173,7 @@ export function createInteract(o: InteractOptions) {
     return ray.ray.intersectPlane(plane, hit) ? hit.sub(at).dot(d) : null;
   };
 
-  const turn = (at: Vector3, m: Extract<Motion, { kind: "turn" }>) => {
-    axis.copy(m.axis).normalize();
-    arm.copy(at).sub(m.center);
-    arm.addScaledVector(axis, -arm.dot(axis));
-    const radius = arm.length();
-    if (radius < 1e-4) return null;
-    if (Math.abs(ray.ray.direction.dot(axis)) < EDGE_ON) {
-      const along = tangent(at, dir.crossVectors(axis, arm).normalize());
-      return along === null ? null : along / radius;
-    }
+  const around = (at: Vector3, m: Extract<Motion, { kind: "turn" }>) => {
     plane.setFromNormalAndCoplanarPoint(axis, at);
     if (!ray.ray.intersectPlane(plane, hit)) return null;
     toward.copy(hit).sub(m.center);
@@ -186,12 +182,36 @@ export function createInteract(o: InteractOptions) {
     return Math.atan2(dir.crossVectors(arm, toward).dot(axis), arm.dot(toward));
   };
 
-  const pull = (to: Vector2) => {
+  const rolled = (at: Vector3, from: Vector2, to: Vector2, radius: number) => {
+    plane.setFromNormalAndCoplanarPoint(facing, at);
+    ray.setFromCamera(from, o.camera);
+    const a = ray.ray.intersectPlane(plane, start);
+    ray.setFromCamera(to, o.camera);
+    if (!a || !ray.ray.intersectPlane(plane, hit)) return null;
+    return -hit.sub(start).dot(dir.crossVectors(axis, facing).normalize()) / radius;
+  };
+
+  const turn = (at: Vector3, m: Extract<Motion, { kind: "turn" }>, from: Vector2, to: Vector2) => {
+    axis.copy(m.axis).normalize();
+    arm.copy(at).sub(m.center);
+    arm.addScaledVector(axis, -arm.dot(axis));
+    const radius = arm.length();
+    if (radius < 1e-4) return null;
+    facing.copy(at).sub(o.camera.getWorldPosition(eye)).normalize();
+    const t = Math.min(1, Math.max(0, (Math.abs(facing.dot(axis)) - EDGE_ON.from) / (EDGE_ON.to - EDGE_ON.from)));
+    const face = t * t * (3 - 2 * t);
+    const edge = face < 1 ? rolled(at, from, to, radius) : 0;
+    ray.setFromCamera(to, o.camera);
+    const exact = face > 0 ? around(at, m) : 0;
+    return edge === null || exact === null ? null : face * exact + (1 - face) * edge;
+  };
+
+  const pull = (from: Vector2, to: Vector2) => {
     const h = held;
     if (!h) return;
     const m = h.grip.motion;
     ray.setFromCamera(to, o.camera);
-    const amount = m.kind === "turn" ? turn(h.at, m) : tangent(h.at, dir.copy(m.axis).normalize());
+    const amount = m.kind === "turn" ? turn(h.at, m, from, to) : tangent(h.at, dir.copy(m.axis).normalize());
     if (amount === null) return;
     const moved = h.grip.move(amount);
     if (held !== h) return;
@@ -201,7 +221,7 @@ export function createInteract(o: InteractOptions) {
   };
 
   const begin = (t: Target, at: Vector3, e: PointerEvent) => {
-    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch" };
+    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last: toNdc(e.clientX, e.clientY, new Vector2()) };
     o.look.enabled = false;
     t.grip!.start?.(at.clone());
   };
@@ -258,11 +278,14 @@ export function createInteract(o: InteractOptions) {
     if (e.pointerType === "mouse" && o.look.locked) {
       if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
       const r = o.surface.getBoundingClientRect();
-      project(held.at, ndc);
+      project(held.at, held.last);
+      ndc.copy(held.last);
       ndc.x += (e.movementX * 2) / r.width;
       ndc.y -= (e.movementY * 2) / r.height;
     } else toNdc(e.clientX, e.clientY, ndc);
-    pull(ndc);
+    const from = before.copy(held.last);
+    held.last.copy(ndc);
+    pull(from, ndc);
   };
   const onUp = (e: PointerEvent) => {
     if (e.pointerId === press.id) {
