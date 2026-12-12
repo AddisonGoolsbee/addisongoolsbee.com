@@ -36,7 +36,23 @@ async function openMoon(page: Page, path = "/moon") {
 
 const RUNGS_UP = { edge: "shaft", phase: "climb", offset: [0.3, -3, 0], yaw: -Math.PI / 2, pitch: 0.5, velocity: [0, 0.6, 0] };
 
-async function arriveByShaft(page: Page, handoff: object) {
+async function recordHandoffs(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pushed: unknown[] };
+    w.__pushed = [];
+    const push = history.pushState.bind(history);
+    history.pushState = (state, ...rest) => {
+      w.__pushed.push(JSON.parse(JSON.stringify(state)));
+      return push(state, ...rest);
+    };
+  });
+}
+
+type Sent = { edge: string; phase?: string; offset: number[]; velocity: number[]; yaw: number; pitch: number };
+const lastHandoff = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __pushed: { handoff?: Sent }[] }).__pushed.map((s) => s?.handoff).filter(Boolean).pop() ?? null) as Promise<Sent | null>;
+
+async function arriveBy(page: Page, handoff: object) {
   await page.goto("/");
   await page.evaluate((h) => {
     history.pushState({ handoff: h }, "", "/moon");
@@ -344,7 +360,8 @@ test.describe("the moon", () => {
     expect(Math.hypot(after[0] - jug[0], after[1] - jug[1], after[2] - jug[2])).toBeGreaterThan(0.3);
   });
 
-  test("standing on the home pad does nothing until you jump on it, and then it flies you home", async ({ page }) => {
+  test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up and hands you to the galaxy", async ({ page }) => {
+    await recordHandoffs(page);
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
     await page.waitForTimeout(3_500);
@@ -352,7 +369,22 @@ test.describe("the moon", () => {
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
     await jump(page);
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
-    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
+    await expect(world(page)).toHaveAttribute("data-mode", "launch");
+    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 20_000 });
+    const sent = await lastHandoff(page);
+    expect(sent?.edge).toBe("moon-pad");
+    expect(sent!.offset[1]).toBeGreaterThan(55);
+    expect(Math.hypot(sent!.offset[0], sent!.offset[2])).toBeLessThan(1.5);
+    expect(sent!.velocity[1]).toBeGreaterThan(20);
+  });
+
+  test("coming down from the galaxy lands you on the launch pad", async ({ page }) => {
+    await arriveBy(page, { edge: "moon-pad", offset: [0, 40, 0], yaw: 0, pitch: -0.4, velocity: [0, -20, 0] });
+    await expect(world(page)).toHaveAttribute("data-mode", "descend");
+    expect(await page.evaluate(() => history.state?.handoff ?? null)).toBeNull();
+    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 15_000 });
+    await expect(world(page)).toHaveAttribute("data-place", "pad");
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
   });
 
   test.describe("the planets", () => {
@@ -457,7 +489,7 @@ test.describe("the moon", () => {
   });
 
   test("climbing up the rungs from the vault brings you out onto the rim, and the lid closes behind you", async ({ page }) => {
-    await arriveByShaft(page, RUNGS_UP);
+    await arriveBy(page, RUNGS_UP);
     await expect(world(page)).toHaveAttribute("data-mode", "play");
     await expect(world(page)).toHaveAttribute("data-hatch", "open");
     expect(await page.evaluate(() => history.state?.handoff ?? null)).toBeNull();
@@ -488,21 +520,13 @@ test.describe("the moon", () => {
   });
 
   test("looking down on the rungs, W climbs down and hands the climb to the vault", async ({ page }) => {
-    await page.addInitScript(() => {
-      const w = window as unknown as { __pushed: unknown[] };
-      w.__pushed = [];
-      const push = history.pushState.bind(history);
-      history.pushState = (state, ...rest) => {
-        w.__pushed.push(JSON.parse(JSON.stringify(state)));
-        return push(state, ...rest);
-      };
-    });
-    await arriveByShaft(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
+    await recordHandoffs(page);
+    await arriveBy(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
     await page.keyboard.down("KeyW");
     await expect(world(page)).toHaveAttribute("data-climb", "rungs");
     await expect(page).toHaveURL(/\/vault$/, { timeout: 20_000 });
     await page.keyboard.up("KeyW");
-    const sent = await page.evaluate(() => (window as unknown as { __pushed: { handoff?: { edge: string; phase: string; offset: number[]; velocity: number[] } }[] }).__pushed.map((s) => s?.handoff).filter(Boolean).pop());
+    const sent = await lastHandoff(page);
     expect(sent?.edge).toBe("shaft");
     expect(sent?.phase).toBe("climb");
     expect(sent!.offset[1]).toBeLessThan(-3);
