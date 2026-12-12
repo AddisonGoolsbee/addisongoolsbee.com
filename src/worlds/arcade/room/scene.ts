@@ -11,7 +11,7 @@ import { carryPocket } from "../../../pocket/hand";
 import { BOOT_DELAY, ITEM, PLACE, UNLOCK } from "../pocket";
 import type { ArcadeShowcase } from "../types";
 import { buildCabinet, SCREEN, type Cabinet } from "./cabinet";
-import { edgeOpen, keys, type Key } from "../../../secrets/keys";
+import { KEYS, edgeOpen, keys, type Key } from "../../../secrets/keys";
 import { buildClaw } from "./claw";
 import { placeJugs } from "./jugs";
 import { createRocking } from "./rocking";
@@ -24,6 +24,7 @@ import { createRoomSound } from "./sfx";
 import { stepSpring, type Spring } from "./spring";
 import { RADIUS, gameStation, stationAngle, type Station } from "./stations";
 import { dotTexture, glowTexture } from "./textures";
+import { cssMatrix, quadMatrix, screenSize, type Quad } from "./screen";
 
 export interface RoomOptions {
   root: HTMLElement;
@@ -60,6 +61,15 @@ const ROW_OFFSET = 0.58;
 const ROW_GAP = 0.29;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
+const keyed = (id: string) => (KEYS as readonly string[]).includes(id);
+const unlocked = (id: string) => !keyed(id) || keys().has(id as Key);
+const CORNERS = [
+  [-0.5, 0.5],
+  [0.5, 0.5],
+  [0.5, -0.5],
+  [-0.5, -0.5],
+] as const;
+const HELD_FPS = 20;
 
 export function createRoom(o: RoomOptions) {
   const n = o.stations.length;
@@ -276,7 +286,7 @@ export function createRoom(o: RoomOptions) {
     const node = nodes[i];
     if (station.kind === "game") {
       const front = () => node.worldToLocal(here.copy(character.feet)).z > 0.2;
-      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() && keys().has(station.game.meta.id as Key) }));
+      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() && unlocked(station.game.meta.id) }));
     } else if (station.kind === "board") {
       offs.push(
         interact.register({
@@ -360,7 +370,6 @@ export function createRoom(o: RoomOptions) {
 
   let time = 0;
   let tapped = -9;
-  let paused = false;
   let raf = 0;
   let last = 0;
   let frames = 0;
@@ -378,7 +387,38 @@ export function createRoom(o: RoomOptions) {
     if (ctx.place === PLACE.cabinet) bootAt = time + BOOT_DELAY / 1000;
   });
 
-  const hfov = () => 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+  const viewSize = () => ({ width: Math.max(1, o.canvas.clientWidth), height: Math.max(1, o.canvas.clientHeight) });
+  let mounted: { el: HTMLElement; station: number; width: number; height: number; matrix: string } | null = null;
+  const corner = new THREE.Vector3();
+  const quad: [number, number][] = CORNERS.map(() => [0, 0]);
+  const sizeScreen = () => {
+    if (!mounted) return;
+    const size = screenSize(viewSize());
+    if (size.width === mounted.width && size.height === mounted.height) return;
+    mounted.width = size.width;
+    mounted.height = size.height;
+    mounted.el.style.width = `${size.width}px`;
+    mounted.el.style.height = `${size.height}px`;
+  };
+  const trackScreen = () => {
+    if (!mounted) return;
+    const cab = cabinets.get(mounted.station)!;
+    const view = viewSize();
+    let front = true;
+    CORNERS.forEach(([x, y], k) => {
+      cab.screen.localToWorld(corner.set(x * SCREEN.width, y * SCREEN.height, 0));
+      corner.applyMatrix4(camera.matrixWorldInverse);
+      if (corner.z > -camera.near) front = false;
+      corner.applyMatrix4(camera.projectionMatrix);
+      quad[k][0] = ((corner.x + 1) / 2) * view.width;
+      quad[k][1] = ((1 - corner.y) / 2) * view.height;
+    });
+    const matrix = front ? cssMatrix(quadMatrix(mounted.width, mounted.height, quad as unknown as Quad)) : "";
+    if (matrix === mounted.matrix) return;
+    mounted.matrix = matrix;
+    mounted.el.style.visibility = front ? "visible" : "hidden";
+    if (front) mounted.el.style.transform = matrix;
+  };
 
   function screenPose(i: number) {
     const node = nodes[i];
@@ -388,7 +428,8 @@ export function createRoom(o: RoomOptions) {
       node.localToWorld(goalLook.copy(cab.screenCenter));
       tmp.copy(cab.screenNormal).applyQuaternion(node.quaternion);
       const vf = (camera.fov * Math.PI) / 180;
-      const d = Math.min(SCREEN.height / 2 / Math.tan(vf / 2), SCREEN.width / 2 / Math.tan(hfov() / 2)) * 0.9;
+      const view = viewSize();
+      const d = (SCREEN.height * view.height) / (2 * Math.tan(vf / 2) * screenSize(view).height);
       goalPos.copy(goalLook).addScaledVector(tmp, d);
     } else {
       node.localToWorld(goalLook.set(0, 1.25, 0));
@@ -538,7 +579,7 @@ export function createRoom(o: RoomOptions) {
       const best = station.kind === "game" ? scores[station.game.meta.id] : null;
       const progress = entering && i === entering.station ? entering.t : dolly.mode === "held" && i === dolly.station ? 1 : 0;
       if (bootAt >= 0 && time >= bootAt) cab.glitch(time + KILL_SCREEN_SECONDS + i * 0.4);
-      cab.update(time, mode, best, progress, focusLevel[i], i === hovered ? fps : fps / 2, i === near ? 1 : 0);
+      cab.update(time, mode, best, progress, focusLevel[i], mounted?.station === i ? 0 : i === hovered ? fps : fps / 2, i === near ? 1 : 0);
     }
     if (bootAt >= 0 && time >= bootAt) {
       bootAt = -1;
@@ -551,11 +592,13 @@ export function createRoom(o: RoomOptions) {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
+    if (last && dolly.mode === "held" && mounted && now - last < 1000 / HELD_FPS) return;
     const dt = Math.min(0.25, (now - (last || now)) / 1000);
     last = now;
     update(dt);
     hand.update(dt);
     renderer.render(scene, camera);
+    trackScreen();
     if (outgoing && !outgoing.sent) {
       outgoing.sent = true;
       o.handoff(outgoing.route, outgoing.h);
@@ -568,15 +611,17 @@ export function createRoom(o: RoomOptions) {
   const run = () => {
     cancelAnimationFrame(raf);
     raf = 0;
-    if (paused || document.hidden) return;
+    if (document.hidden) return;
     last = 0;
     raf = requestAnimationFrame(frame);
   };
 
   const resize = () => {
     fit(renderer, camera, o.canvas.parentElement!, FOV);
+    sizeScreen();
     update(0);
     renderer.render(scene, camera);
+    trackScreen();
   };
 
   const onVisibility = () => run();
@@ -625,6 +670,9 @@ export function createRoom(o: RoomOptions) {
       toward(freight.seat().setY(1.2));
     },
     standFoot: toFoot,
+    screen() {
+      return mounted && { width: mounted.width, height: mounted.height, transform: mounted.matrix, station: stationKey(o.stations[mounted.station]) };
+    },
     oddities() {
       return { claw: claw.probe(), ...rocking.probe(), jugs: jugs.probe(), glitching: [...cabinets.values()].some((c) => c.glitching(time)) };
     },
@@ -683,24 +731,25 @@ export function createRoom(o: RoomOptions) {
       token = { body, mesh, age: 0 };
       thrown++;
     },
-    setPaused(next: boolean, hold: boolean) {
-      if (next) grabber.release();
-      paused = next;
-      hand.suspend(next);
+    screen(el: HTMLElement | null, station = -1) {
+      mounted = el && station >= 0 ? { el, station, width: 0, height: 0, matrix: "-" } : null;
+      if (!mounted) return;
+      el.style.transformOrigin = "0 0";
+      sizeScreen();
+      trackScreen();
+    },
+    playing(on: boolean, hold: boolean) {
+      if (on) grabber.release();
+      hand.suspend(on);
       if (hold && !unhold) unhold = holdAudio();
       else if (!hold && unhold) {
         unhold();
         unhold = null;
       }
-      if (paused) {
+      if (on) {
         pocket.at(PLACE.cabinet, false);
         pocket.at(PLACE.claw, false);
       }
-      if (paused) {
-        update(0);
-        renderer.render(scene, camera);
-      }
-      run();
     },
     setShowcase(id: string, showcase: ArcadeShowcase | undefined) {
       for (const [i, cab] of cabinets) {

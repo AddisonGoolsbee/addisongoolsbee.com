@@ -1,5 +1,6 @@
 import { useNavigate } from "@solidjs/router";
 import { still } from "../../engine/handoff";
+import { carryLock } from "../../engine/look/carry";
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type Component } from "solid-js";
 import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
@@ -120,6 +121,7 @@ const Destinations: Component = () => {
     const body = bodies()[d.id];
     if (!body || travelling() || !open() || !allowed(d.id)) return;
     prefetch(d);
+    if (d.lock) carryLock(d.href);
     setTravelling(d.id);
     place();
     const box = body.el.getBoundingClientRect();
