@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Index, on, onMount, type Component } from "solid-js";
+import { createEffect, createSignal, For, Index, on, onCleanup, onMount, type Component } from "solid-js";
 import type { Rect } from "./layers";
 import { at } from "./room";
 import { RUNGS, rungSpan, type FloorCable, type FloorMark } from "./set";
@@ -106,32 +106,48 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
   let door!: HTMLButtonElement;
   const [open, setOpen] = createSignal(false);
   const [closing, setClosing] = createSignal(props.shut && !props.reduced);
+  const timers: number[] = [];
+  const swings: Animation[] = [];
+  const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
+  const swing = (keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+    const a = door.animate(keyframes, options);
+    swings.push(a);
+    return a.finished.then(
+      () => true,
+      (e: unknown) => {
+        if (e instanceof DOMException && e.name === "AbortError") return false;
+        throw e;
+      },
+    );
+  };
+  onCleanup(() => {
+    timers.forEach(clearTimeout);
+    swings.forEach((a) => a.cancel());
+  });
   onMount(() => {
     if (!closing()) return;
-    setTimeout(() => props.sound.thud(), 900);
-    door
-      .animate(
-        [
-          { transform: "rotateY(-96deg)", offset: 0 },
-          { transform: "rotateY(-96deg)", offset: 0.25, easing: "cubic-bezier(.5,0,.75,0)" },
-          { transform: "rotateY(3deg)", offset: 0.82, easing: "ease-out" },
-          { transform: "rotateY(0deg)", offset: 1 },
-        ],
-        { duration: 1100 },
-      )
-      .finished.then(() => setClosing(false));
+    later(() => props.sound.thud(), 900);
+    void swing(
+      [
+        { transform: "rotateY(-96deg)", offset: 0 },
+        { transform: "rotateY(-96deg)", offset: 0.25, easing: "cubic-bezier(.5,0,.75,0)" },
+        { transform: "rotateY(3deg)", offset: 0.82, easing: "ease-out" },
+        { transform: "rotateY(0deg)", offset: 1 },
+      ],
+      { duration: 1100 },
+    ).then(() => setClosing(false));
   });
   const enter = async () => {
     if (open()) return;
     setOpen(true);
     props.sound.latch();
     if (props.reduced) {
-      setTimeout(props.onThrough, 250);
+      later(props.onThrough, 250);
       return;
     }
-    setTimeout(() => props.sound.creak(), 240);
-    setTimeout(() => props.sound.thud(), 1060);
-    const swing = door.animate(
+    later(() => props.sound.creak(), 240);
+    later(() => props.sound.thud(), 1060);
+    const through = await swing(
       [
         { transform: "rotateY(0deg)", offset: 0 },
         { transform: "rotateY(-4deg)", offset: 0.12 },
@@ -142,8 +158,7 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
       ],
       { duration: 1500, fill: "forwards" },
     );
-    await swing.finished;
-    props.onThrough();
+    if (through) props.onThrough();
   };
   return (
     <div class="bs-doorwall" classList={{ "bs-open": open() || closing(), "bs-door-narrow": props.narrow }} data-door={closing() ? "closing" : open() ? "open" : "shut"} style={{ ...at(props.rect, props.z, false), "--u": `${props.u}px`, "--dw": `${props.rect.w}px` }}>
