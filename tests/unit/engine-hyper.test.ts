@@ -133,7 +133,7 @@ describe("the five squares at a corner tiling", () => {
     const leg = 2 * TILE.halfEdge;
     const exterior = Math.PI - (2 * Math.PI) / AT_VERTEX;
     const start = mul(boost(0, -TILE.mid), boost(-TILE.halfEdge, 0));
-    let pose = new Float64Array(start);
+    let pose: M3 = new Float64Array(start);
     let turned = 0;
     for (let i = 0; i < 4; i++) {
       for (let s = 0; s < 200; s++) pose = mul(pose, boost(leg / 200, 0));
@@ -149,7 +149,7 @@ describe("the five squares at a corner tiling", () => {
     const leg = 2 * TILE.halfEdge;
     const exterior = Math.PI - (2 * Math.PI) / AT_VERTEX;
     const start = mul(boost(0, -TILE.mid), boost(-TILE.halfEdge, 0));
-    let pose = new Float64Array(start);
+    let pose: M3 = new Float64Array(start);
     for (let i = 0; i < 4; i++) pose = mul(pose, boost(leg * Math.cos(i * exterior), leg * Math.sin(i * exterior)));
     const back = mul(invert(start), pose);
     expect(distance(origin(back), [0, 0, 1])).toBeLessThan(1e-9);
@@ -157,7 +157,7 @@ describe("the five squares at a corner tiling", () => {
   });
 
   it("does not close a square of right angles", () => {
-    let pose = identity();
+    let pose: M3 = identity();
     const leg = 2 * TILE.halfEdge;
     for (let i = 0; i < 4; i++) {
       pose = mul(pose, boost(leg, 0));
