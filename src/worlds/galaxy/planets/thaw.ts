@@ -19,16 +19,18 @@ export function cometAt(t: number, out = new Vector3()) {
     .addScaledVector(MINOR, B * Math.sin(phase));
 }
 
+const LIVE = cometAt(0);
+
 export const meltAt = (p: Vector3) => p.distanceTo(WICK.center) < THAW.melt;
 
 export const thaw: Planet = {
   id: "thaw",
   name: "Thaw",
   region: "hidden",
-  center: cometAt(0),
+  center: LIVE,
   size: THAW.shell,
   build(b) {
-    const center = cometAt(0);
+    const center = cometAt(0, LIVE);
     const q = new Quaternion();
     const coreBody = b.body({ shape: sphere(THAW.core), kind: "kinematic", position: center.clone(), friction: 0.9, restitution: 0.05, grabbable: false, name: "thaw-core" });
     let shell: Body | null = null;
@@ -89,20 +91,18 @@ export const thaw: Planet = {
       if (!hot && melt < 0.5) freeze();
       place();
       const touch = b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4);
-      if (!piece.finished && !shell && touch.distanceTo(seed.at) < 1.1) {
-        piece.done();
-        gem.material = b.kit.glow("paper-dim");
-      }
+      if (!piece.finished && !shell && touch.distanceTo(seed.at) < 1.1) piece.done();
     });
     b.frame((_dt, t) => {
       ice.position.copy(center);
       core.position.copy(center);
       ice.scale.setScalar(Math.max(0.01, 1 - melt * 0.98));
       gem.position.copy(seed.at);
-      gem.rotation.y = t * 2;
+      gem.rotation.y = b.reduced ? 0 : t * 2;
+      gem.material = b.kit.glow(piece.finished ? "paper-dim" : "gold");
       tail.forEach((m, i) => {
         const k = (i + 1) / THAW.tail;
-        m.position.copy(center).addScaledVector(out, 1.6 + k * 9 * (0.6 + 0.4 * melt)).addScaledVector(MINOR, Math.sin(t * 2 + i) * 0.3 * k);
+        m.position.copy(center).addScaledVector(out, 1.6 + k * 9 * (0.6 + 0.4 * melt)).addScaledVector(MINOR, b.reduced ? 0 : Math.sin(t * 2 + i) * 0.3 * k);
         m.scale.setScalar(1.4 - k);
       });
     });

@@ -13,7 +13,7 @@ const U = perpendicular(RAIL.normal);
 const V = RAIL.normal.clone().cross(U).normalize();
 const RIDE = R + RAIL.deck + RAIL.height / 2;
 const OMEGA = RAIL.speed / RIDE;
-export const LEDGE = { angle: 2.4, side: 2.1, height: 5.7, top: 1.3 };
+export const LEDGE = { angle: 2.4, side: 2.1, height: 6.3, top: 1.3 };
 
 export const railDir = (angle: number, out = new Vector3()) => out.copy(U).multiplyScalar(Math.cos(angle)).addScaledVector(V, Math.sin(angle)).normalize();
 const tangent = (angle: number) => railDir(angle + Math.PI / 2);
@@ -37,7 +37,7 @@ export const spoke: Planet = {
   center: C,
   size: R,
   build(b) {
-    globe(b, { center: C, radius: R, tint: "moon", floor: "paper-dim", seed: 71.1 });
+    globe(b, { center: C, radius: R, tint: "moon", floor: "paper-dim", seed: 71.1, hold: 10, range: 16 });
     const rail = new Mesh(new TorusGeometry(R + 0.1, 0.09, 3, 64), b.kit.glow("gold-deep"));
     rail.position.copy(C);
     rail.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), RAIL.normal);
@@ -91,13 +91,11 @@ export const spoke: Planet = {
         body.drive(pose.at, pose.q, h);
       });
       const touch = b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4);
-      if (!piece.finished && touch.distanceTo(lift(ledge, 0.6).at) < 1.1) {
-        piece.done();
-        token.material = b.kit.glow("paper-dim");
-      }
+      if (!piece.finished && touch.distanceTo(lift(ledge, 0.6).at) < 1.1) piece.done();
     });
     b.frame((_dt, t) => {
-      token.rotation.y = t * 1.6;
+      token.rotation.y = b.reduced ? 0 : t * 1.6;
+      token.material = b.kit.glow(piece.finished ? "paper-dim" : "gold");
     });
     b.status(() => ({ spokeCar: Number(cars[0].position.distanceTo(ledge.at).toFixed(1)) }));
   },

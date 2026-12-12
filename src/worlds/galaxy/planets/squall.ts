@@ -95,13 +95,11 @@ export const squall: Planet = {
         body.drive(pose.at, pose.q, h);
       });
       const touch = b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4);
-      if (!piece.finished && touch.distanceTo(EYE) < STORM.eye + 1.1) {
-        piece.done();
-        gem.material = b.kit.glow("paper-dim");
-      }
+      if (!piece.finished && touch.distanceTo(EYE) < STORM.eye + 1.1) piece.done();
     });
     b.frame((_dt, t) => {
-      gem.rotation.y = t * 1.5;
+      gem.rotation.y = b.reduced ? 0 : t * 1.5;
+      gem.material = b.kit.glow(piece.finished ? "paper-dim" : "gold");
       if (!b.reduced) ring.rotation.z = t * 0.6;
     });
     b.status(() => ({ squallHigh: high }));

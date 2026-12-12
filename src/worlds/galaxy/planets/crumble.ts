@@ -144,10 +144,7 @@ export const crumble: Planet = {
           if (t.r <= stop(t)) settle(t);
         }
       }
-      if (!piece.finished && b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4).distanceTo(seedSpot.at) < 1.2) {
-        piece.done();
-        seed.material = b.kit.glow("paper-dim");
-      }
+      if (!piece.finished && b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4).distanceTo(seedSpot.at) < 1.2) piece.done();
     });
     b.reset(mend);
     b.frame((_dt, time) => {
@@ -157,7 +154,8 @@ export const crumble: Planet = {
         if (t.state === "shake" && !b.reduced) t.mesh.position.addScaledVector(t.dir, Math.sin(time * 60) * 0.04);
         if (t.state === "down") t.mesh.position.copy(C).addScaledVector(t.dir, t.r);
       }
-      seed.rotation.y = time * 1.5;
+      seed.rotation.y = b.reduced ? 0 : time * 1.5;
+      seed.material = b.kit.glow(piece.finished ? "paper-dim" : "gold");
     });
     b.status(() => ({ crumbleDown: tiles.filter((t) => t.state === "down").length, crumbleFalling: tiles.filter((t) => t.state === "fall").length }));
   },

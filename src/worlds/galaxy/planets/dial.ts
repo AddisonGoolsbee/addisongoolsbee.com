@@ -9,6 +9,7 @@ import { DIAL, HOOP } from "../layout";
 const C = DIAL.center;
 const R = DIAL.radius;
 export const POLE = facing(C, HOOP.center, -0.2).negate();
+export const CURTAIN = { height: 6.5, corridor: 0.75 };
 export const SUN = { axis: perpendicular(POLE), distance: 26, period: 40, calm: 64, size: 1.3 };
 export const MOATS = [
   { polar: 0.75, width: 0.3, at: [0, 120, 240] },
@@ -29,6 +30,10 @@ export const sunDir = (t: number, reduced: boolean, out = new Vector3()) => out.
 
 export const inMoat = (d: Vector3) => MOATS.some((m) => Math.abs(Math.acos(Math.min(1, Math.max(-1, d.dot(POLE)))) - m.polar) < m.width / 2);
 
+function curtain(polar: number) {
+  return new LatheGeometry([new Vector2(Math.sin(polar) * R, Math.cos(polar) * R), new Vector2(Math.sin(polar) * (R + CURTAIN.height), Math.cos(polar) * (R + CURTAIN.height))], 36);
+}
+
 function band(polar: number, width: number) {
   const pts: Vector2[] = [];
   for (let i = 0; i <= 4; i++) {
@@ -45,7 +50,7 @@ export const dial: Planet = {
   center: C,
   size: R,
   build(b) {
-    globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 81.9 });
+    globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 81.9, hold: 10, range: 16 });
     const arrive = POLE.clone().negate();
     b.arrival(b.spot("hoop", beside(C, R, arrive, 1.4)));
     b.bloom({ id: "dial-home", pad: on(C, R, rotateDir(arrive, SUN.axis, 0.32)), to: "wick:dial", tint: "seafoam" });
@@ -56,9 +61,11 @@ export const dial: Planet = {
       const mesh = new Mesh(band(m.polar, m.width), new MeshBasicMaterial({ color: color("abyss"), side: DoubleSide }));
       mesh.position.copy(C);
       mesh.quaternion.copy(turn);
-      b.add(mesh);
+      const veil = new Mesh(curtain(m.polar), new MeshBasicMaterial({ color: color("plum"), transparent: true, opacity: 0.2, side: DoubleSide, blending: AdditiveBlending, depthWrite: false }));
+      veil.position.copy(C);
+      veil.quaternion.copy(turn);
+      b.add(mesh, veil);
     }
-    b.hazard({ kind: "void", at: C, radius: R, hit: (feet) => feet.distanceTo(C) < R + 0.18 && inMoat(feet.clone().sub(C).normalize()), looks: () => "black trenches round the far pole" });
 
     const sun = new Mesh(faceted(new IcosahedronGeometry(SUN.size, 1)), b.kit.glow("gold"));
     b.add(sun);
@@ -79,9 +86,20 @@ export const dial: Planet = {
         mesh.position.copy(at);
         mesh.quaternion.copy(q);
         b.add(mesh);
-        return { d, at, q, mat: mat as Material & { opacity: number }, body: null as Body | null };
+        return { d, across: d.clone().cross(along).normalize(), at, q, mat: mat as Material & { opacity: number }, body: null as Body | null };
       }),
     );
+    const bridged = (f: Vector3) => bridges.some((x) => x.body && f.dot(x.d) > 0.95 && Math.abs(f.dot(x.across)) * R < CURTAIN.corridor);
+    b.hazard({
+      kind: "void",
+      at: C,
+      radius: R,
+      hit: (feet) => {
+        const f = feet.clone().sub(C).normalize();
+        return feet.distanceTo(C) < R + CURTAIN.height && inMoat(f) && !bridged(f);
+      },
+      looks: () => "black trenches round the far pole under a violet veil",
+    });
     b.dispose(() => bridges.forEach((x) => x.mat.dispose()));
 
     const goal = on(C, R, POLE);
@@ -111,10 +129,7 @@ export const dial: Planet = {
         }
       }
       const touch = b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4);
-      if (!piece.finished && touch.distanceTo(lift(goal, 0.7).at) < 1.1) {
-        piece.done();
-        gem.material = b.kit.glow("paper-dim");
-      }
+      if (!piece.finished && touch.distanceTo(lift(goal, 0.7).at) < 1.1) piece.done();
     });
     b.frame((_dt, t) => {
       sunDir(t, b.reduced, s);
@@ -122,7 +137,8 @@ export const dial: Planet = {
       night.quaternion.setFromUnitVectors(Y, s.clone().negate());
       for (const x of bridges) x.mat.opacity = x.body ? 0.85 : 0.12;
       for (const { f, d } of flowers) f.scale.setScalar(0.4 + 0.8 * Math.max(0, d.dot(s)));
-      gem.rotation.y = t * 1.4;
+      gem.rotation.y = b.reduced ? 0 : t * 1.4;
+      gem.material = b.kit.glow(piece.finished ? "paper-dim" : "gold");
     });
     b.status(() => ({ dialBridges: dark }));
   },

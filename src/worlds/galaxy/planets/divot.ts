@@ -64,7 +64,13 @@ export const divot: Planet = {
       ball.angular.set(0, 0, 0);
       lost = 0;
       sinking = -1;
-      mesh.visible = !sunk.every(Boolean);
+      const over = sunk.every(Boolean);
+      mesh.visible = !over;
+      if (over) b.world.remove(ball);
+      else if (!b.world.bodies.includes(ball)) {
+        b.world.add(ball);
+        b.world.bind(ball, mesh);
+      }
     };
     home();
 
@@ -88,6 +94,11 @@ export const divot: Planet = {
     b.dispose(off);
 
     b.step(({ h }) => {
+      if (!piece.finished && sunk.every(Boolean)) {
+        sunk.fill(false);
+        flags.forEach((f) => (f.cloth.material = b.kit.glow("berry")));
+        home();
+      }
       if (sinking >= 0) {
         sinking += h;
         if (sinking > 0.5) home();
@@ -111,7 +122,7 @@ export const divot: Planet = {
     b.reset(home);
     b.frame((_dt, t) => {
       flags.forEach((f, i) => {
-        f.cloth.rotation.y = Math.sin(t * 2 + i) * 0.25;
+        f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);
       });
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));

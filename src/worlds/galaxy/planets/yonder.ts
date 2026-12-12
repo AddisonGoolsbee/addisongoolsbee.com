@@ -30,10 +30,10 @@ export const yonder: Planet = {
     b.step(() => {
       if (piece.finished || !b.character.grounded || b.character.feet.distanceTo(C) > R + 0.6) return;
       piece.done();
-      pennant.material = b.kit.glow("gold");
     });
     b.frame((_dt, t) => {
-      pennant.rotation.y = Math.sin(t * 1.7) * 0.3;
+      pennant.rotation.y = b.reduced ? 0 : Math.sin(t * 1.7) * 0.3;
+      pennant.material = b.kit.glow(piece.finished ? "gold" : "plum");
     });
   },
 };

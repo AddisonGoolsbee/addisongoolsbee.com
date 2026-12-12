@@ -85,7 +85,7 @@ export function warp(b: Builder, e: WarpEnd) {
   });
   b.frame((dt, t) => {
     if (!b.reduced) mini.rotateOnAxis(Y, dt * 0.6);
-    (film.material as MeshBasicMaterial).opacity = 0.3 + 0.1 * Math.sin(t * 3);
+    (film.material as MeshBasicMaterial).opacity = b.reduced ? 0.35 : 0.3 + 0.1 * Math.sin(t * 3);
   });
   return { end: e, rest: () => rest };
 }

@@ -13,18 +13,20 @@ const V = NORMAL.clone().cross(U).normalize();
 
 export const blinkAt = (phase: number, out = new Vector3()) => out.copy(SPRIG.center).addScaledVector(U, Math.cos(phase) * BLINK.orbit).addScaledVector(V, Math.sin(phase) * BLINK.orbit);
 
+const LIVE = blinkAt(0);
+
 export const blink: Planet = {
   id: "blink",
   name: "Blink",
   region: "hidden",
-  center: blinkAt(0),
+  center: LIVE,
   size: BLINK.radius,
   build(b) {
     let phase = 0;
     let unseen = 0;
     let hops = 0;
     let stood = 0;
-    const center = blinkAt(phase);
+    const center = blinkAt(phase, LIVE);
     const body = b.body({ shape: sphere(BLINK.radius), kind: "kinematic", position: center.clone(), friction: 0.9, restitution: 0.05, grabbable: false, name: "blink" });
     const mesh: Mesh = ball(b.kit, new Vector3(), BLINK.radius, "paper", "moon", 51.5, 1);
     b.add(mesh);
