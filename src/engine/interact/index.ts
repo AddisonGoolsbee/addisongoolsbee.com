@@ -276,8 +276,8 @@ export function createInteract(o: InteractOptions) {
   };
   const onMove = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.pointer) return;
-    if (e.pointerType === "mouse" && (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike)) return;
-    if (e.pointerType === "mouse" && (o.look.locked || document.pointerLockElement)) {
+    if (e.pointerType === "mouse" && (o.look.locked || o.look.locking || document.pointerLockElement)) {
+      if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
       const r = o.surface.getBoundingClientRect();
       ndc.copy(held.last);
       ndc.x += (e.movementX * 2) / r.width;
