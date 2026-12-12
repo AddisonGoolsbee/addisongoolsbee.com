@@ -159,7 +159,7 @@ if (cmd === "odds") {
       for (let k = 0; k < samples; k++) {
         const nj = { aim: j.aim + gauss(rand) * lv.aim, hold: Math.max(0.01, j.hold + gauss(rand) * lv.hold), air: j.air + gauss(rand) * lv.aim };
         const l = jump(r, nj);
-        if (l.ok && target(l) === goal) ok++;
+        if (l.ok && (l.bell || target(l) === goal || l.rig.fy >= exact.rig.fy - 0.5)) ok++;
         else {
           const end = l.ok ? l.rig : settle(l.rig);
           const drop = r.fy - end.fy;
