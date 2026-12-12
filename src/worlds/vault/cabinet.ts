@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { palette } from "../../palette";
 import type { Sound } from "./audio";
 import { Builder, canvasTexture, color, hash, litMaterial } from "./geo";
+import { FREIGHT } from "./freight";
 import { CABINET } from "./layout";
 
 
@@ -56,7 +57,13 @@ export function createCabinet(emit: (s: Sound) => void) {
   const purple = color(palette.portal);
   body.quad([-w / 2, y0, front], [-w / 2, y0, -depth], [-w / 2, y0 + h, -depth], [-w / 2, y0 + h, front], purple.clone().multiplyScalar(0.35), 0.6);
   body.quad([w / 2, y0, -depth], [w / 2, y0, front], [w / 2, y0 + h, front], [w / 2, y0 + h, -depth], purple.clone().multiplyScalar(0.35), 0.6);
-  body.quad([-w / 2, y0 + h, front], [-w / 2, y0 + h, -depth], [w / 2, y0 + h, -depth], [w / 2, y0 + h, front], purple.clone().multiplyScalar(0.25), 0.6);
+  const hole = { z: front - FREIGHT.seat, r: FREIGHT.tubeR };
+  const roof = (x0: number, x1: number, z0: number, z1: number) =>
+    body.quad([x0, y0 + h, z0], [x0, y0 + h, z1], [x1, y0 + h, z1], [x1, y0 + h, z0], purple.clone().multiplyScalar(0.25), 0.6);
+  roof(-w / 2, w / 2, front, hole.z + hole.r);
+  roof(-w / 2, w / 2, hole.z - hole.r, -depth);
+  roof(-w / 2, -hole.r, hole.z + hole.r, hole.z - hole.r);
+  roof(hole.r, w / 2, hole.z + hole.r, hole.z - hole.r);
   body.quad([-w / 2, y0 + h, -depth], [-w / 2, y0, -depth], [w / 2, y0, -depth], [w / 2, y0 + h, -depth], purple, 1.2);
   group.add(new THREE.Mesh(body.geometry(), litMaterial()));
 
