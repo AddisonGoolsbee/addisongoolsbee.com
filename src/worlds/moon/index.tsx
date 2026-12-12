@@ -26,9 +26,9 @@ const Moon: Component = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fromVault = params.from === "vault";
-  const here = fromVault ? null : loadHere();
-  const arrival: Arrival = fromVault ? { kind: "vault" } : here ? { kind: "resume", here } : { kind: "space" };
+  const handoff = params.from === "vault" ? "vault" : params.from === "galaxy" ? "galaxy" : null;
+  const here = handoff ? null : loadHere();
+  const arrival: Arrival = handoff ? { kind: handoff } : here ? { kind: "resume", here } : { kind: "space" };
   const [toasts, setToasts] = createSignal<Toast[]>([]);
   const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion ? 0 : 1, ms: 900 });
   const [muted, setMuted] = createSignal(loadMuted());
@@ -72,7 +72,7 @@ const Moon: Component = () => {
         started: () => setTitle(false),
       },
     });
-    if (fromVault) navigate("/moon", { replace: true });
+    if (handoff) navigate("/moon", { replace: true });
     requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : arrival.kind === "resume" ? 600 : 1100 }));
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;

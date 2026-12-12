@@ -12,7 +12,6 @@ interface MoonProbe {
   turned(): number;
   mast(): number[];
   screen(p: Point): [number, number];
-  sky: { go(spot: string): void; near(item: string): Point; pad(id: string): void };
 }
 
 declare global {
@@ -112,18 +111,6 @@ async function turnWheel(page: Page) {
     await page.mouse.move(x, y);
   }
   await page.mouse.up();
-}
-
-async function jumpOnSling(page: Page) {
-  await page.evaluate(async (path) => {
-    const L = await import(path);
-    const at = L.SLING_AT.clone().add(L.LANDINGS.moon.at.clone().sub(L.SLING_AT).setLength(1));
-    window.__moon!.stand(at.toArray(), L.SLING_AT.toArray());
-  }, "/src/worlds/moon/sky/layout.ts");
-  await page.waitForTimeout(600);
-  await expect(world(page)).toHaveAttribute("data-grounded", "true");
-  expect(await stat(page, "sky")).toBe("");
-  await jump(page);
 }
 
 const centre = (page: Page) => {
@@ -332,7 +319,7 @@ test.describe("the moon", () => {
     expect(Math.hypot(after[0] - jug[0], after[1] - jug[1], after[2] - jug[2])).toBeGreaterThan(0.3);
   });
 
-  test("standing on the home pad does nothing until you jump on it, and then it flies you home", async ({ page }) => {
+  test("standing on the launch pad does nothing until you jump on it, and then it flies you up into the shoal", async ({ page }) => {
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
     await page.waitForTimeout(3_500);
@@ -340,69 +327,16 @@ test.describe("the moon", () => {
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
     await jump(page);
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
-    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 20_000 });
   });
 
-  test.describe("the planets", () => {
-    async function flyUp(page: Page) {
-      await play(page);
-      await jumpOnSling(page);
-      await expect(world(page)).toHaveAttribute("data-sky", "sprig", { timeout: 15_000 });
-      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
-    }
-
-    test("a jump on the ring flings you to the tiny planet, and a jump on its home pad brings you back to the moon", async ({ page }) => {
-      await flyUp(page);
-      expect(await num(page, "sky-flights")).toBe(1);
-      await probe(page, (m) => m.sky.pad("sprig-home"));
-      await page.waitForTimeout(1_500);
-      expect(await num(page, "sky-flights")).toBe(1);
-      await jump(page);
-      await expect(world(page)).toHaveAttribute("data-sky-flights", "2", { timeout: 5_000 });
-      await expect(world(page)).toHaveAttribute("data-sky", "", { timeout: 15_000 });
-      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 15_000 });
-      await expect(world(page)).toHaveAttribute("data-mode", "play");
-    });
-
-    test("a jump from the top of the tiny planet rides the stream up to the hollow one", async ({ page }) => {
-      await flyUp(page);
-      await probe(page, (m) => m.sky.go("gap"));
-      await expect(world(page)).toHaveAttribute("data-grounded", "true");
-      await jump(page);
-      await expect(world(page)).toHaveAttribute("data-sky", "locket", { timeout: 6_000 });
-      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 6_000 });
-      await expect(world(page)).toHaveAttribute("data-sky-flying", "");
-    });
-
-    test("the echo inside the hollow planet shows its name in reach and goes into the pocket on a click", async ({ page }) => {
-      await flyUp(page);
-      const at = (await probe(page, (m) => m.sky.near("sky-echo"))) as Point;
-      await page.waitForTimeout(500);
-      await probe(page, (m, p: Point) => m.face(p), at);
-      await aimCentre(page);
-      await expect(world(page)).toHaveAttribute("data-hover", "sky-echo");
-      await expect(page.getByTestId("interact-label")).toHaveText("Bottled echo");
-      await clickCentre(page);
-      await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /sky-echo/);
-    });
-
-    test("under reduced motion the ring fades you across, and a sapling held on the tiny planet grows a second tree", async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await openMoon(page);
-      await page.evaluate(() => {
-        const p = (window as unknown as { __pocket: { give(id: string): boolean; combine(a: string, b: string): unknown; hold(id: string): void } }).__pocket;
-        p.give("sky-pear");
-        p.give("sky-root");
-        p.combine("sky-pear", "sky-root");
-        p.hold("sky-sapling");
-      });
-      await jumpOnSling(page);
-      await expect(world(page)).toHaveAttribute("data-sky", "sprig", { timeout: 2_000 });
-      await expect(world(page)).toHaveAttribute("data-sky-grove", "false");
-      await clickCentre(page);
-      await expect(world(page)).toHaveAttribute("data-sky-grove", "true", { timeout: 6_000 });
-      await expect(page.getByTestId("pocket")).not.toHaveAttribute("data-items", /sky-sapling/);
-    });
+  test("coming back from the shoal drops you onto the launch pad", async ({ page }) => {
+    await openMoon(page, "/moon?from=galaxy");
+    await expect(page).toHaveURL(/\/moon$/);
+    await expect(world(page)).toHaveAttribute("data-mode", "arrive");
+    await expect(world(page)).toHaveAttribute("data-grounded", "false");
+    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 15_000 });
+    await expect(world(page)).toHaveAttribute("data-place", "pad");
   });
 
   test("Back returns you where you were, without the arrival", async ({ page }) => {

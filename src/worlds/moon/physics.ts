@@ -1,15 +1,14 @@
 import * as THREE from "three";
-import { TriMesh, World, box, capsule, convexGeometry, dominantField, sphere, type Body } from "../../engine/physics3d";
+import { TriMesh, World, box, capsule, convexGeometry, dominantField, planet, sphere, type Body } from "../../engine/physics3d";
 import { createJug, type Jug } from "../../engine/props/jug";
 import { MOONLET, knockMoonlet, stepMoonlet, type Moonlet } from "./moonlet";
-import { HATCH, surfaceRadius } from "./terrain";
+import { GRAVITY, HATCH, RADIUS, surfaceRadius } from "./terrain";
 import { normalize, scale } from "./vec";
-import { skyFields } from "./sky/layout";
-import { addColliders } from "./sky/shapes";
 import { SLAB, type buildWorld } from "./world";
 
 export const PLAYER = { speed: 5, sprint: 1.5 };
 export const LID_HEIGHT = 0.3;
+const RANGE = 56;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -28,15 +27,13 @@ const FILLS = [0.9, 0.55, 0.3];
 const OPEN_TOWER = 5;
 
 export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: Moonlet) {
-  const fields = skyFields();
-  const world = new World({ gravity: fields.list });
+  const world = new World({ gravity: [planet(new THREE.Vector3(), RADIUS, GRAVITY, RANGE, "moon")] });
   const still = { kind: "static" as const, friction: 0.9, restitution: 0.1, grabbable: false };
 
   const ground = TriMesh.fromGeometry(view.ground.geometry, undefined, { cell: 2.5, friction: 0.9, restitution: 0.15 });
   world.addMesh(ground);
   view.scene.updateMatrixWorld(true);
   for (const mesh of [view.hatch.collar, view.hatch.shaft, view.pad.base]) world.addMesh(TriMesh.fromGeometry(mesh.geometry, mesh.matrixWorld, { cell: 1, friction: 0.9, restitution: 0.1 }));
-  addColliders(world);
 
   for (const { mesh } of view.boulders) {
     const hull = convexGeometry(mesh.geometry, 48);
@@ -102,7 +99,7 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
     for (const l of loose) l.jug?.dispose();
   };
 
-  return { world, fields, ground, moonletBody, loose, setLid, keep, dispose };
+  return { world, ground, moonletBody, loose, setLid, keep, dispose };
 }
 
 export type MoonPhysics = ReturnType<typeof createMoonPhysics>;

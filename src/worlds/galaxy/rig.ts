@@ -1,0 +1,55 @@
+import { Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { frameQuaternion, type Body, type CharacterController, type World } from "../../engine/physics3d";
+import type { Look } from "../../engine/look";
+
+export const RIG = { distance: 5.4, flight: 8.5, height: 0.35, near: 0.9, rate: 7, fov: 62, sprint: 6, flightFov: 8 };
+
+const Y = new Vector3(0, 1, 0);
+const XAXIS = new Vector3(1, 0, 0);
+const tmp = new Quaternion();
+
+export function createRig(camera: PerspectiveCamera, character: CharacterController, world: World, look: Look) {
+  const frame = frameQuaternion(character.up, character.forward);
+  const target = new Quaternion();
+  const view = new Quaternion();
+  const pivot = new Vector3();
+  const back = new Vector3();
+  const want = new Vector3();
+  let distance = RIG.distance;
+  let fov = RIG.fov;
+  const mine = (b: Body) => b !== character.body && b !== character.legs && b.kind !== "dynamic";
+
+  const update = (dt: number, o: { alpha: number; fov: number; flying: boolean; sprinting: boolean; reduced: boolean; snap?: boolean }) => {
+    frameQuaternion(character.up, character.forward, target);
+    if (o.snap) frame.copy(target);
+    else frame.slerp(target, 1 - Math.exp(-RIG.rate * dt));
+    view.copy(frame).multiply(tmp.setFromAxisAngle(Y, look.yaw)).multiply(tmp.setFromAxisAngle(XAXIS, look.pitch));
+    const up = Y.clone().applyQuaternion(frame);
+    character.eye(o.alpha, pivot).addScaledVector(up, RIG.height - 0.6);
+    back.set(0, 0, 1).applyQuaternion(view);
+    const reach = (o.flying ? RIG.flight : RIG.distance) * (1 - 0.4 * Math.max(0, look.pitch));
+    const hit = world.raycast(pivot, back, reach + 0.3, mine);
+    const room = hit ? Math.max(RIG.near, hit.distance - 0.3) : reach;
+    distance = room < distance || o.snap ? room : distance + (room - distance) * Math.min(1, dt * 3);
+    want.copy(pivot).addScaledVector(back, distance);
+    camera.position.copy(want);
+    camera.quaternion.copy(view);
+    const f = o.fov + (o.flying && !o.reduced ? RIG.flightFov : 0) + (o.sprinting && !o.reduced ? RIG.sprint : 0);
+    fov += (f - fov) * Math.min(1, dt * 6);
+    if (Math.abs(camera.fov - fov) > 0.02) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+  };
+
+  return {
+    update,
+    pivot,
+    get distance() {
+      return distance;
+    },
+  };
+}
+
+export type Rig = ReturnType<typeof createRig>;
