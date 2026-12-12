@@ -9,6 +9,11 @@ import { ROOM } from "../../src/worlds/lab/room";
 import { BERRY, MOON, RING, WICK } from "../../src/worlds/galaxy/layout";
 import { CARD, GALAXY_FRAMES, PERIGEE, fromMoon, fromStation, inGalaxy, outOfGalaxy, turnMoon } from "../../src/worlds/galaxy/sky";
 import { MOON_SCALE, POD_ALT, POD_DIR, POD_MOON_FRAME } from "../../src/worlds/station/moonBelow";
+import { buildExterior } from "../../src/worlds/station/exterior";
+import { EXITS, hops } from "../../src/worlds/galaxy/exits";
+import { PLAYER } from "../../src/worlds/galaxy/game";
+import { along } from "../../src/worlds/galaxy/ride";
+import { on as onSphere } from "../../src/worlds/galaxy/kit/place";
 import { buildShoal } from "../../src/worlds/moon/scene/shoal";
 import { DOCK, LANDING, around, inward, planetCenter } from "../../src/worlds/arcade/room/site";
 import { RADIUS as ARCADE_RADIUS, stationAngle } from "../../src/worlds/arcade/room/stations";
@@ -301,5 +306,34 @@ describe("places B light rides", () => {
     close(there.toArray() as V3, LIGHT.pool.clone().add(new THREE.Vector3(0, RIDE_UP, 0)).addScaledVector(lightDir(), COMET.cut).toArray() as V3, 1e-6);
     const fwd = new THREE.Vector3(...di.forward).transformDirection(toLighthouse());
     close(fwd.toArray() as V3, lh.forward, 1e-6);
+  });
+});
+
+describe("the flight to Perigee's airlock", () => {
+  it("stays outside the station's exterior at a tenth scale every step, and comes in along the dock axis", () => {
+    const exterior = buildExterior();
+    exterior.updateMatrixWorld(true);
+    const hull = new THREE.Box3().setFromObject(exterior).expandByScalar(1);
+    const toStation = new THREE.Matrix4().compose(PERIGEE.position, PERIGEE.quaternion, new THREE.Vector3(1, 1, 1).multiplyScalar(PERIGEE.scale)).invert();
+    const x = EXITS.find((e) => e.edge === "station-dock")!;
+    const ride = CHARACTER.step + (CHARACTER.height - CHARACTER.step) / 2;
+    const pad = onSphere(WICK.center, WICK.radius, x.dir);
+    let from = pad.at.clone().addScaledVector(pad.up, ride);
+    let v0 = pad.up.clone().multiplyScalar(PLAYER.jump);
+    const path = hops(x, ride);
+    const p = new THREE.Vector3();
+    path.forEach((hop, k) => {
+      const leg = { from, v0, to: hop.to, v1: hop.v, time: hop.time, turn: [new THREE.Quaternion(), new THREE.Quaternion()] as [THREE.Quaternion, THREE.Quaternion], pitch: [0, 0] as [number, number] };
+      for (let t = 0; t <= hop.time; t += 1 / 120) {
+        along(leg, t / hop.time, p).applyMatrix4(toStation);
+        expect(hull.containsPoint(p), `hop ${k} at ${t.toFixed(2)} s: ${p.toArray().map((n) => n.toFixed(1))}`).toBe(false);
+        if (k === path.length - 1) {
+          expect(Math.hypot(p.x, p.y - 1.62 - ride / PERIGEE.scale)).toBeLessThan(0.5);
+          expect(p.z).toBeGreaterThan(hull.max.z);
+        }
+      }
+      from = hop.to;
+      v0 = hop.v;
+    });
   });
 });

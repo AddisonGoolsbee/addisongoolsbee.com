@@ -9,7 +9,7 @@ import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../.
 import { carryPocket } from "../../pocket/hand";
 import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
-import { ARRIVALS, EXITS, RIDE_SPEED, endOf, type Exit } from "./exits";
+import { ARRIVALS, EXITS, RIDE_SPEED, endOf, hops, type Exit, type Hop } from "./exits";
 import { createHook } from "./hook";
 import { aim as aimFlight } from "./kit/aim";
 import { createKit } from "./kit/art";
@@ -243,18 +243,14 @@ export function startGalaxy(o: GalaxyOptions) {
     const end = endOf(x);
     const up = v3(frame.up);
     const ahead = v3(end.look).projectOnPlane(up).normalize();
-    start(
-      {
-        from: character.body.position.clone(),
-        v0: character.body.velocity.clone(),
-        to: v3(end.position).addScaledVector(up, character.ride),
-        v1: v3(end.velocity),
-        time: x.time,
-        turn: [frameQuaternion(character.up, character.heading()), frameQuaternion(up, ahead)],
-        pitch: [look.pitch, x.end.pitch],
-      },
-      () => (pending = { route: x.route, handoff: { edge: x.edge, ...outOfGalaxy(x.edge, relative(frame, pose(end.velocity))) } }),
-    );
+    const facing = frameQuaternion(up, ahead);
+    const fly = (path: Hop[], from: Vector3, v0: Vector3, turn: Quaternion, pitch: number) => {
+      const [hop, ...rest] = path;
+      start({ from, v0, to: hop.to, v1: hop.v, time: hop.time, turn: [turn, facing], pitch: [pitch, x.end.pitch] }, () =>
+        rest.length ? fly(rest, hop.to.clone(), hop.v.clone(), facing, x.end.pitch) : (pending = { route: x.route, handoff: { edge: x.edge, ...outOfGalaxy(x.edge, relative(frame, pose(end.velocity))) } }),
+      );
+    };
+    fly(hops(x, character.ride), character.body.position.clone(), character.body.velocity.clone(), frameQuaternion(character.up, character.heading()), look.pitch);
   };
 
   const arrive = (h: Handoff, spot: string) => {
