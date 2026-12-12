@@ -1,5 +1,6 @@
-import { A, useNavigate, useSearchParams } from "@solidjs/router";
+import { A, useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
+import { take } from "../../engine/handoff";
 import { startGalaxy } from "./game";
 import { TITLE } from "./layout";
 import { loadMuted, storeMuted } from "./save";
@@ -31,12 +32,11 @@ const Glint = () => (
 
 const Galaxy: Component = () => {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const handoff = take();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fromMoon = params.from === "moon";
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion ? 0 : 1, ms: 900 });
+  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff ? 0 : 1, ms: 900 });
   const [muted, setMuted] = createSignal(loadMuted());
-  const [title, setTitle] = createSignal(fromMoon);
+  const [title, setTitle] = createSignal(handoff?.edge === "moon-pad");
   const [lit, setLit] = createSignal(0);
   const [glints, setGlints] = createSignal(0);
   const [pop, setPop] = createSignal(0);
@@ -60,9 +60,9 @@ const Galaxy: Component = () => {
       root,
       canvas,
       reducedMotion,
-      arrival: fromMoon ? "moon" : "resume",
+      arrival: handoff,
       sound,
-      navigate: (path) => navigate(path),
+      navigate,
       hud: {
         fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
         started: () => timers.push(window.setTimeout(() => setTitle(false), 1400)),
@@ -77,7 +77,6 @@ const Galaxy: Component = () => {
         glints: setGlints,
       },
     });
-    if (fromMoon) navigate("/galaxy", { replace: true });
     requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : 900 }));
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;

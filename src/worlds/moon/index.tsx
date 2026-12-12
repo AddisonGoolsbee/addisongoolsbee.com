@@ -1,5 +1,6 @@
 import { A, useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
+import { dissolve, take } from "../../engine/handoff";
 import { startMoon, type Arrival } from "./engine";
 import { loadHere, loadMuted, storeMuted } from "./save";
 import { createSound } from "./sound";
@@ -26,11 +27,13 @@ const Moon: Component = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const handoff = params.from === "vault" ? "vault" : params.from === "galaxy" ? "galaxy" : null;
-  const here = handoff ? null : loadHere();
-  const arrival: Arrival = handoff ? { kind: handoff } : here ? { kind: "resume", here } : { kind: "space" };
+  const handed = take();
+  const pad = handed?.edge === "moon-pad" ? handed : null;
+  const fromVault = params.from === "vault";
+  const here = fromVault || pad ? null : loadHere();
+  const arrival: Arrival = fromVault ? { kind: "vault" } : pad ? { kind: "galaxy", h: pad } : here ? { kind: "resume", here } : { kind: "space" };
   const [toasts, setToasts] = createSignal<Toast[]>([]);
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion ? 0 : 1, ms: 900 });
+  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || pad ? 0 : 1, ms: 900 });
   const [muted, setMuted] = createSignal(loadMuted());
   const [title, setTitle] = createSignal(arrival.kind === "space");
   let root!: HTMLDivElement;
@@ -61,7 +64,7 @@ const Moon: Component = () => {
       reducedMotion,
       arrival,
       sound,
-      navigate: (path) => navigate(path),
+      navigate,
       hud: {
         toast(text, key = `t${toastId + 1}`) {
           const id = ++toastId;
@@ -72,8 +75,11 @@ const Moon: Component = () => {
         started: () => setTitle(false),
       },
     });
-    if (handoff) navigate("/moon", { replace: true });
-    requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : arrival.kind === "resume" ? 600 : 1100 }));
+    if (fromVault) navigate("/moon", { replace: true });
+    requestAnimationFrame(() => {
+      setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : arrival.kind === "resume" ? 600 : 1100 });
+      dissolve();
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (e.code === "KeyM") toggleMute();

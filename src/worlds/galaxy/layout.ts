@@ -26,6 +26,9 @@ export const HUSH = { center: vec(0, -84, -14), radius: 7 };
 export const MOTE = { center: vec(22, 26, -16), radius: 1.6 };
 export const LULL = { center: vec(-14, 30, 22), radius: 2.2 };
 
+export const BERRY = { center: vec(-150, 0, -150), radius: 14 };
+export const RING = { center: vec(150, 40, -150), radius: 16 };
+
 export const GATES = { sprig: 0, hoop: 2, inkwell: 5, locket: 8 };
 
 export const TITLE = "the shoal";

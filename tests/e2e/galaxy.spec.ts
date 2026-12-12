@@ -29,6 +29,45 @@ async function open(page: Page, path = "/galaxy") {
   await page.waitForFunction(() => !!window.__galaxy);
 }
 
+type Handed = { edge: string; offset: number[]; yaw: number; pitch: number; velocity: number[] };
+
+async function recordPushes(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pushed: unknown[] };
+    w.__pushed = [];
+    const push = history.pushState.bind(history);
+    history.pushState = (state, unused, url) => {
+      w.__pushed.push(structuredClone(state));
+      push(state, unused, url);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __pushed: { handoff?: Handed }[] }).__pushed.map((s) => s?.handoff).filter((h): h is Handed => !!h));
+}
+
+async function handIn(page: Page, handoff: Handed) {
+  await page.goto("/pocket-test");
+  await page.evaluate(
+    ([handoff]) => {
+      localStorage.removeItem("galaxy:v1");
+      sessionStorage.removeItem("galaxy:here");
+      const state = { handoff };
+      history.pushState(state, "", "/galaxy");
+      dispatchEvent(new PopStateEvent("popstate", { state }));
+    },
+    [handoff],
+  );
+  await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__galaxy);
+}
+
+const fromWick = async (page: Page) => Math.hypot(...(await stat(page, "pos"))!.split(" ").map(Number));
+
+async function leaveBy(page: Page, bloom: string) {
+  await page.evaluate((id) => window.__galaxy!.pad(id), bloom);
+  await page.waitForTimeout(400);
+  await jump(page);
+}
+
 async function play(page: Page, path?: string) {
   await open(page, path);
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
@@ -90,14 +129,33 @@ test.describe("the shoal", () => {
     });
   }
 
-  test("arriving from the moon flies you in and lands you on Wick", async ({ page }) => {
-    await open(page, "/galaxy?from=moon");
+  test("a launch off the moon pad hands you in high over the pad, still climbing, and flies you down onto Wick", async ({ page }) => {
+    await handIn(page, { edge: "moon-pad", offset: [0, 70, 0], yaw: 0, pitch: -1.5, velocity: [0, 66.7, 0] });
     await expect(page).toHaveURL(/\/galaxy$/);
+    expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
     await expect(world(page)).toHaveAttribute("data-mode", "arrive");
+    expect(await fromWick(page)).toBeGreaterThan(60);
+    await expect(page.getByRole("heading", { name: "the shoal" })).toBeVisible();
+    await expect(world(page)).toHaveAttribute("data-flying", "moon-pad-arrive", { timeout: 10_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-planet", "wick");
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
   });
+
+  for (const [edge, spot] of [
+    ["station-undock", "Perigee's airlock"],
+    ["berry-launch", "the berry planet"],
+  ] as const) {
+    test(`a ${edge} handoff starts you by ${spot} and flies you to Wick`, async ({ page }) => {
+      await handIn(page, { edge, offset: [0, 2, 0], yaw: 0, pitch: 0, velocity: [0, 0, -2] });
+      await expect(world(page)).toHaveAttribute("data-mode", "arrive");
+      expect(await fromWick(page)).toBeGreaterThan(90);
+      await expect(world(page)).toHaveAttribute("data-flying", `${edge}-arrive`, { timeout: 10_000 });
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+      await expect(world(page)).toHaveAttribute("data-planet", "wick");
+      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    });
+  }
 
   test("walking moves you round the planet and Space jumps and lands", async ({ page }) => {
     await play(page);
@@ -134,14 +192,54 @@ test.describe("the shoal", () => {
     await expect(page.getByTestId("galaxy-named")).toBeVisible();
   });
 
-  test("the moon bloom flies you back down to the moon's launch pad", async ({ page }) => {
+  test("the moon bloom flies you to the moon and hands off just over the launch pad, which the moon lands you on", async ({ page }) => {
+    const pushed = await recordPushes(page);
     await play(page);
-    await page.evaluate(() => window.__galaxy!.pad("wick-moon"));
-    await page.waitForTimeout(400);
-    await jump(page);
+    await leaveBy(page, "wick-moon");
+    await expect(world(page)).toHaveAttribute("data-mode", "leave");
     await expect(page).toHaveURL(/\/moon$/, { timeout: 20_000 });
+    const [h] = await pushed();
+    expect(h.edge).toBe("moon-pad");
+    [0, 9, 0].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 0));
+    expect(h.velocity[1]).toBeLessThan(0);
+    expect(h.velocity[1]).toBeGreaterThan(-6);
     await expect(page.getByTestId("moon-world")).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
     await expect(page.getByTestId("moon-world")).toHaveAttribute("data-place", "pad");
+  });
+
+  test("the card bloom flies you into the bio card and hands off to the home page", async ({ page }) => {
+    const pushed = await recordPushes(page);
+    await play(page);
+    await leaveBy(page, "wick-card");
+    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
+    const [h] = await pushed();
+    expect(h.edge).toBe("card");
+    [0, 0, 6].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 0));
+    expect(h.velocity[2]).toBeLessThan(-5);
+    await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+    await expect(world(page)).toHaveCount(0);
+  });
+
+  test("the Perigee bloom flies you up to the station and hands off outside its airlock", async ({ page }) => {
+    const pushed = await recordPushes(page);
+    await play(page);
+    await leaveBy(page, "wick-perigee");
+    await expect(page).toHaveURL(/\/station$/, { timeout: 20_000 });
+    const [h] = await pushed();
+    expect(h.edge).toBe("station-dock");
+    [36, 16, 39].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 0));
+  });
+
+  test("with reduced motion the ring bloom hands off into the ring planet at once", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const pushed = await recordPushes(page);
+    await play(page);
+    await page.evaluate(() => window.__galaxy!.pad("wick-ring"));
+    await page.waitForTimeout(300);
+    await page.keyboard.down("Space");
+    await expect(page).toHaveURL(/\/projects$/, { timeout: 10_000 });
+    await page.keyboard.up("Space");
+    expect(await pushed()).toContainEqual({ edge: "ring", offset: [0, 1, 0], yaw: 0, pitch: -1.1, velocity: [0, -8, 0] });
   });
 
   test("reduced motion lands a bloom jump straight on the next planet", async ({ page }) => {

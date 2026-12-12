@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EDGES, absolute, across, basis, frameOf, isFrame, placeOn, relative, type EdgeId, type Frame, type Pose, type V3 } from "../../src/engine/portals";
-import { HATCH, PAD, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
+import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, RADIUS, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
 import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/worlds/vault/layout";
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
 import { ROOM } from "../../src/worlds/lab/room";
+import { BERRY, MOON, RING, WICK } from "../../src/worlds/galaxy/layout";
+import { CARD, GALAXY_FRAMES, PERIGEE, PERIGEE_ALTITUDE, POD_SITE, fromMoon, fromStation, turnMoon } from "../../src/worlds/galaxy/sky";
 
 const close = (a: V3, b: V3, eps = 1e-6) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], -Math.log10(eps)));
 const unit = (v: V3): V3 => normalize(v);
@@ -144,5 +146,73 @@ describe("frames match the world code", () => {
 
   it("lab frame sits in the back wall", () => {
     expect(frameOf("lab", "lab").origin[2]).toBe(ROOM.halfZ);
+  });
+
+  it("galaxy frames are the galaxy code's moon pad, Perigee airlock, berry and ring faces and card", () => {
+    for (const [edge, f] of Object.entries(GALAXY_FRAMES)) {
+      const g = frameOf(edge as EdgeId, "galaxy");
+      close(g.origin, f.origin, 1e-6);
+      close(g.up, f.up, 1e-6);
+      close(g.forward, f.forward, 1e-6);
+    }
+  });
+});
+
+describe("the moon in the galaxy", () => {
+  const vec = (p: THREE.Vector3): V3 => [p.x, p.y, p.z];
+  const toWick = normalize([WICK.center.x - MOON.center.x, WICK.center.y - MOON.center.y, WICK.center.z - MOON.center.z]);
+
+  it("is the moon world at its own radius, turned so the launch pad faces Wick", () => {
+    expect(MOON.radius).toBe(RADIUS);
+    close(vec(turnMoon(normalize(PAD))), toWick, 1e-9);
+    const moon = frameOf("moon-pad", "moon");
+    const galaxy = frameOf("moon-pad", "galaxy");
+    close(vec(fromMoon(moon.origin)), galaxy.origin, 1e-6);
+    close(vec(turnMoon(moon.up)), galaxy.up, 1e-6);
+    close(vec(turnMoon(moon.forward)), galaxy.forward, 1e-6);
+  });
+
+  it("carries a pose across the pad by the same turn, both ways", () => {
+    const r = random(11);
+    for (let i = 0; i < 50; i++) {
+      const p = randomPose(r);
+      const g = across("moon-pad", "moon", p);
+      close(g.position, vec(fromMoon(p.position)), 1e-5);
+      close(g.look, vec(turnMoon(p.look)), 1e-6);
+      close(g.velocity, vec(turnMoon(p.velocity)), 1e-6);
+      samePose(across("moon-pad", "galaxy", g), p);
+    }
+  });
+
+  it("hangs Perigee 150 m over the pod site and maps the station's airlock frames into the galaxy", () => {
+    expect(PERIGEE_ALTITUDE).toBe(150);
+    close(vec(PERIGEE.position), vec(fromMoon(scale(POD_SITE, RADIUS + PERIGEE_ALTITUDE))), 1e-6);
+    close(vec(new THREE.Vector3(0, 1, 0).applyQuaternion(PERIGEE.quaternion)), vec(turnMoon(POD_SITE)), 1e-9);
+    const r = random(5);
+    for (const edge of ["station-dock", "station-undock"] as const)
+      for (let i = 0; i < 20; i++) {
+        const p = randomPose(r);
+        const g = across(edge, "station", p);
+        const o = fromStation([0, 0, 0]);
+        close(g.position, vec(fromStation(p.position)), 1e-5);
+        close(g.look, vec(fromStation(p.look).sub(o)), 1e-5);
+        close(g.velocity, vec(fromStation(p.velocity).sub(o)), 1e-5);
+      }
+    const out = frameOf("station-undock", "galaxy");
+    expect(new THREE.Vector3(...out.forward).dot(WICK.center.clone().sub(new THREE.Vector3(...out.origin)))).toBeGreaterThan(0);
+  });
+
+  it("puts the bio card at the moon's CARD_DIR and the berry and ring frames on the faces looking at Wick", () => {
+    close(vec(CARD.position), vec(fromMoon(scale(CARD_DIR, CARD_DISTANCE))), 1e-6);
+    const card = frameOf("card", "galaxy");
+    const back = new THREE.Vector3(0, 0, 1).applyQuaternion(CARD.quaternion);
+    close(vec(back), normalize(vec(MOON.center.clone().sub(CARD.position))), 1e-6);
+    close(card.forward, vec(back.negate()), 1e-6);
+    for (const [edge, body] of [["berry-land", BERRY], ["berry-launch", BERRY], ["ring", RING]] as const) {
+      const f = frameOf(edge, "galaxy");
+      const up = normalize(vec(WICK.center.clone().sub(body.center)));
+      close(f.up, up, 1e-6);
+      close(f.origin, vec(body.center.clone().addScaledVector(new THREE.Vector3(...up), body.radius)), 1e-6);
+    }
   });
 });

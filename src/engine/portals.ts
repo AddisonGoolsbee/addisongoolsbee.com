@@ -101,7 +101,11 @@ const edges = {
         up: [-0.201343357, 0.975410085, -0.089643838],
         forward: [0.891081453, 0.220397743, 0.396735024],
       },
-      galaxy: { pending: "low orbit over the moon pad, galaxy world not on v1.3" },
+      galaxy: {
+        origin: [0, -122.650350921, 106.296970799],
+        up: [0, 0.755689083, -0.654930538],
+        forward: [-0.999550703, 0.01963036, 0.022650415],
+      },
     },
   },
   freight: {
@@ -127,7 +131,11 @@ const edges = {
     to: "station",
     both: false,
     frames: {
-      galaxy: { pending: "the docking approach to Perigee, galaxy world not on v1.3" },
+      galaxy: {
+        origin: [-104.362319269, -70.466675353, -1.924056136],
+        up: [-0.579932638, 0.409020043, -0.70454293],
+        forward: [-0.70103027, -0.691119319, 0.175814241],
+      },
       station: { origin: [0, 0, 5], up: Y, forward: [0, 0, -1] },
     },
   },
@@ -137,7 +145,11 @@ const edges = {
     both: false,
     frames: {
       station: { origin: [0, 0, 5], up: Y, forward: [0, 0, 1] },
-      galaxy: { pending: "beside Perigee's airlock, galaxy world not on v1.3" },
+      galaxy: {
+        origin: [-104.362319269, -70.466675353, -1.924056136],
+        up: [-0.579932638, 0.409020043, -0.70454293],
+        forward: [0.70103027, 0.691119319, -0.175814241],
+      },
     },
   },
   lab: {
@@ -155,7 +167,7 @@ const edges = {
     both: false,
     frames: {
       arcade: { pending: "the LAUNCH door; its node angle depends on the station count, which the FREIGHT cabinet changes" },
-      galaxy: { pending: "above the berry planet, galaxy world not on v1.3" },
+      galaxy: { origin: [-140.100505063, 0, -140.100505063], up: [0.707106781, 0, 0.707106781], forward: Y },
     },
   },
   "berry-land": {
@@ -163,7 +175,7 @@ const edges = {
     to: "arcade",
     both: false,
     frames: {
-      galaxy: { pending: "the berry planet landing, galaxy world not on v1.3" },
+      galaxy: { origin: [-140.100505063, 0, -140.100505063], up: [0.707106781, 0, 0.707106781], forward: Y },
       arcade: { pending: "the landing approach onto the berry planet (arcade room/scene.ts), not built yet" },
     },
   },
@@ -172,7 +184,11 @@ const edges = {
     to: "projects",
     both: false,
     frames: {
-      galaxy: { pending: "the ring planet surface, galaxy world not on v1.3" },
+      galaxy: {
+        origin: [138.882214689, 37.03525725, -138.882214689],
+        up: [-0.694861582, -0.185296422, 0.694861582],
+        forward: [-0.131024356, 0.982682673, 0.131024356],
+      },
       projects: { pending: "the fly in through the ring planet's surface (projects world), not built yet" },
     },
   },
@@ -181,7 +197,11 @@ const edges = {
     to: "home",
     both: false,
     frames: {
-      galaxy: { pending: "the bio card at the moon's CARD_DIR, galaxy world not on v1.3" },
+      galaxy: {
+        origin: [84.894624946, 148.833954551, 206.753959262],
+        up: [-0.397333225, 0.332555559, -0.855297088],
+        forward: [0.265295703, 0.933856108, 0.239856123],
+      },
       home: { unframed: "2D page: the card settles into place" },
     },
   },

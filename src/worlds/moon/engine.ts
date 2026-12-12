@@ -1,7 +1,10 @@
+import type { Navigator } from "@solidjs/router";
 import * as THREE from "three";
+import { leave as handOff, type Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, type Body } from "../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
+import { ROUTES, absolute, frameOf, relative } from "../../engine/portals";
 import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
@@ -17,7 +20,7 @@ import { addScaled, angleBetween, cross, distance, dot, headingTowards, normaliz
 import { buildWorld, disposeScene } from "./world";
 
 export type Mode = "intro" | "arrive" | "play" | "falling" | "launch";
-export type Arrival = { kind: "space" } | { kind: "vault" } | { kind: "galaxy" } | { kind: "resume"; here: Here };
+export type Arrival = { kind: "space" } | { kind: "vault" } | { kind: "galaxy"; h: Handoff } | { kind: "resume"; here: Here };
 
 export interface Hud {
   toast(text: string, key?: string): void;
@@ -32,12 +35,11 @@ export interface MoonOptions {
   arrival: Arrival;
   sound: Sound;
   hud: Hud;
-  navigate(path: string): void;
+  navigate: Navigator;
 }
 
 const PAD_ZONE = 1.3;
 const CLIMB = 70;
-const DESCENT = 9;
 const KNOCK = 1.6;
 const STRIDE = 0.85;
 const HELD_FLAG = 0.22;
@@ -118,8 +120,10 @@ export function startMoon(o: MoonOptions) {
       stand(ground(surfacePoint(padUp, normalize(padAhead), 2.2 / RADIUS)), padAhead, -0.2);
       mode = "play";
     } else {
-      stand(v(addScaled(padBase, padUp, DESCENT)), padAhead, -0.6);
-      character.launch(v(scale(padUp, -2.5)), 1.4);
+      const frame = frameOf("moon-pad", "moon");
+      const from = absolute(frame, arrival.h);
+      stand(v(from.position), absolute(frame, { ...arrival.h, pitch: 0 }).look, arrival.h.pitch);
+      character.launch(v(from.velocity), 1.4);
       mode = "arrive";
     }
   } else {
@@ -147,7 +151,8 @@ export function startMoon(o: MoonOptions) {
   let moundVel = 0;
   let fallT = 0;
   let launchT = 0;
-  let launchFrom: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
+  let launchFrom: { pos: THREE.Vector3; quat: THREE.Quaternion; feet: THREE.Vector3 } | null = null;
+  let launched: Handoff | null = null;
   let wheelKick = 0;
   let padPress = 0;
   let lastPrint: V3 | null = null;
@@ -390,10 +395,9 @@ export function startMoon(o: MoonOptions) {
   const startLaunch = () => {
     mode = "launch";
     launchT = 0;
-    launchFrom = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
+    launchFrom = { pos: camera.position.clone(), quat: camera.quaternion.clone(), feet: character.feet };
     sound.boing();
     dust.emit(padBase, padUp, 40, 2.5, 1.5);
-    hud.fade("#05070f", 1, reducedMotion ? 300 : 1900);
   };
 
   const persist = () => {
@@ -568,14 +572,23 @@ export function startMoon(o: MoonOptions) {
       return;
     }
     if (mode === "launch" && launchFrom) {
-      const u = Math.min(1, launchT / (reducedMotion ? 0.35 : 2.1));
+      const climb = reducedMotion ? 0.35 : 2.1;
+      const u = Math.min(1, launchT / climb);
       const e = u * u * (3 - 2 * u);
       const up = v(padUp);
       camera.position.copy(launchFrom.pos).addScaledVector(up, CLIMB * u * u);
       const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(launchFrom.quat).projectOnPlane(up).normalize();
       const below = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, v(padBase), ahead));
       camera.quaternion.copy(launchFrom.quat).slerp(below, Math.min(1, e * 1.6));
-      if (u >= 1) leave("/galaxy?from=moon");
+      if (u >= 1 && !launched)
+        launched = {
+          edge: "moon-pad",
+          ...relative(frameOf("moon-pad", "moon"), {
+            position: a(launchFrom.feet.clone().addScaledVector(up, CLIMB)),
+            look: a(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)),
+            velocity: a(up.clone().multiplyScalar((2 * CLIMB) / climb)),
+          }),
+        };
       return;
     }
     if (mode === "falling") look.set(look.yaw, look.pitch + (-1.2 - look.pitch) * (1 - Math.exp(-2 * dt)));
@@ -729,6 +742,11 @@ export function startMoon(o: MoonOptions) {
     dust.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
     hand.update(dt);
     renderer.render(scene, camera);
+    if (launched && alive) {
+      persist();
+      alive = false;
+      handOff(o.navigate, ROUTES.galaxy, launched, canvas);
+    }
     writeStatus();
     saveTimer += dt;
     if (saveTimer > 4) {

@@ -1,24 +1,33 @@
-import { Group, PerspectiveCamera, Scene, Vector3 } from "three";
-import { CharacterController, Grabber, Moves, World, type Body, type MoveInput } from "../../engine/physics3d";
+import type { Navigator } from "@solidjs/router";
+import { Group, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
+import { dissolve, leave as handOff, type Handoff } from "../../engine/handoff";
+import { CharacterController, Grabber, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../engine/physics3d";
+import { absolute, frameOf, relative, type Pose, type V3 } from "../../engine/portals";
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
 import { carryPocket } from "../../pocket/hand";
 import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
+import { ARRIVALS, EXITS, RIDE_SPEED, type Exit } from "./exits";
 import { createHook } from "./hook";
+import { aim as aimFlight } from "./kit/aim";
 import { createKit } from "./kit/art";
+import { mix, toward } from "./kit/place";
 import { createRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
 import { PLANETS } from "./planets";
+import { along, pitchAt, turnAt, type Leg } from "./ride";
 import { createRig } from "./rig";
 import { load, loadHere, store, storeHere } from "./save";
+import { createSights } from "./sights";
 import type { Sound } from "./sound";
 
 export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 
-export type Arrival = "moon" | "resume";
+const APPROACH = 14;
+const LAND_TIME = 1.8;
 
 export interface Hud {
   fade(color: string, opacity: number, ms: number): void;
@@ -31,15 +40,18 @@ export interface GalaxyOptions {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
   reducedMotion: boolean;
-  arrival: Arrival;
+  arrival: Handoff | null;
   sound: Sound;
   hud: Hud;
-  navigate(path: string): void;
+  navigate: Navigator;
 }
 
 export type Mode = "arrive" | "play" | "leave";
 
 const blank = (): MoveInput => ({ x: 0, z: 0, run: false, jump: false, crouch: false });
+const v3 = (p: V3) => new Vector3(p[0], p[1], p[2]);
+const arr = (p: Vector3): V3 => [p.x, p.y, p.z];
+const exitOf = new Map(EXITS.map((x) => [`wick-${x.id}`, x]));
 
 export function startGalaxy(o: GalaxyOptions) {
   const { root, canvas, reducedMotion: reduced, sound, hud } = o;
@@ -51,6 +63,9 @@ export function startGalaxy(o: GalaxyOptions) {
   const kit = createKit();
   const backdrop = createBackdrop(kit);
   scene.add(backdrop.group);
+  const sights = createSights(kit, root.clientWidth < root.clientHeight ? "tall" : "wide");
+  scene.add(sights.group);
+  sights.fonts(() => alive);
   moonlight(scene, { sun: 2.1, sky: 1.2 });
 
   const saved = load();
@@ -139,11 +154,8 @@ export function startGalaxy(o: GalaxyOptions) {
     onFly: (b) => {
       sound.bloom();
       note(`fly:${b.id}`);
-      if (b.leave) {
-        mode = "leave";
-        leaveAt = runtime.t + (reduced ? 0.3 : 1.5);
-        hud.fade("#05070f", 1, reduced ? 250 : 1400);
-      }
+      const exit = exitOf.get(b.id);
+      if (exit) depart(exit);
     },
     onDie: (reason) => {
       deaths++;
@@ -176,8 +188,9 @@ export function startGalaxy(o: GalaxyOptions) {
   const timers: { at: number; run: () => void }[] = [];
   let clock = 0;
   const later = (s: number, run: () => void) => timers.push({ at: clock + s, run });
-  let leaveAt = Infinity;
   let alive = true;
+  let pending: { route: string; handoff: Handoff } | null = null;
+  let ride: { leg: Leg; t: number; finish: () => void } | null = null;
 
   const persist = () => {
     storeHere(runtime.last);
@@ -186,11 +199,92 @@ export function startGalaxy(o: GalaxyOptions) {
     store({ lit: [...lit], glints: [...glints], seen: saved.seen });
   };
 
-  const leave = (path: string) => {
-    if (!alive) return;
-    persist();
-    alive = false;
-    o.navigate(path);
+  const turn = new Quaternion();
+  const at = new Vector3();
+  const next = new Vector3();
+  const offRide = world.onStep((h) => {
+    if (!ride) return;
+    const { leg } = ride;
+    if (ride.t >= leg.time) {
+      const finish = ride.finish;
+      ride = null;
+      finish();
+      return;
+    }
+    const s = ride.t / leg.time;
+    ride.t = Math.min(leg.time, ride.t + h);
+    turnAt(leg, s, turn);
+    character.up.set(0, 1, 0).applyQuaternion(turn);
+    character.forward.set(0, 0, -1).applyQuaternion(turn);
+    look.set(0, pitchAt(leg, s));
+    character.body.position.copy(along(leg, s, at));
+    character.body.velocity.copy(along(leg, ride.t / leg.time, next)).sub(at).divideScalar(h);
+  });
+  const start = (leg: Leg, finish: () => void) => {
+    ride = { leg, t: 0, finish };
+    character.launch(leg.v0, leg.time / 0.85 + 0.5);
+  };
+
+  const pose = (velocity: V3): Pose => {
+    const p = look.pitch;
+    const view = character.heading(new Vector3()).multiplyScalar(Math.cos(p)).addScaledVector(character.up, Math.sin(p));
+    return { position: arr(character.feet), look: arr(view), velocity };
+  };
+
+  const depart = (x: Exit) => {
+    mode = "leave";
+    const frame = frameOf(x.edge, "galaxy");
+    if (reduced) {
+      pending = { route: x.route, handoff: { edge: x.edge, ...x.end } };
+      return;
+    }
+    const end = absolute(frame, x.end);
+    const up = v3(frame.up);
+    const ahead = v3(end.look).projectOnPlane(up).normalize();
+    start(
+      {
+        from: character.body.position.clone(),
+        v0: character.body.velocity.clone(),
+        to: v3(end.position).addScaledVector(up, character.ride),
+        v1: v3(end.velocity),
+        time: x.time,
+        turn: [frameQuaternion(character.up, character.heading()), frameQuaternion(up, ahead)],
+        pitch: [look.pitch, x.end.pitch],
+      },
+      () => (pending = { route: x.route, handoff: { edge: x.edge, ...relative(frame, pose(end.velocity)) } }),
+    );
+  };
+
+  const arrive = (h: Handoff, spot: string) => {
+    const frame = frameOf(h.edge, "galaxy");
+    const from = absolute(frame, h);
+    const up = v3(frame.up);
+    const ahead = v3(absolute(frame, { ...h, pitch: 0 }).look);
+    const landing = runtime.spotOf(spot);
+    character.forward.copy(ahead);
+    character.teleport(v3(from.position), up);
+    look.set(0, h.pitch);
+    if (reduced) {
+      runtime.land(landing);
+      mode = "play";
+      return;
+    }
+    const body = character.body.position.clone();
+    const approach = landing.at.clone().addScaledVector(mix([landing.up, 1], [toward(WICK.center, body), 1]), APPROACH);
+    const target = landing.at.clone().addScaledVector(landing.up, character.ride - 0.25);
+    const q = frameQuaternion(up, ahead);
+    start(
+      {
+        from: body,
+        v0: v3(from.velocity),
+        to: approach,
+        v1: aimFlight(world.fields, approach, target, LAND_TIME, world.fixed / world.substeps),
+        time: Math.min(5, Math.max(1.6, body.distanceTo(approach) / RIDE_SPEED)),
+        turn: [q, new Quaternion().setFromUnitVectors(up, landing.up).multiply(q)],
+        pitch: [look.pitch, -0.25],
+      },
+      () => runtime.fly({ id: `${h.edge}-arrive`, planet: "space", pad: { at: approach, up: landing.up.clone() }, to: spot, time: LAND_TIME, need: 0, tint: "moon" }, character.body.position.clone()),
+    );
   };
 
   const toMoon = MOON.center.clone().sub(WICK.center).normalize();
@@ -208,8 +302,10 @@ export function startGalaxy(o: GalaxyOptions) {
     }
     runtime.fly({ id: "moon-arrive", planet: "space", pad: { at: from, up: new Vector3(0, 1, 0) }, to: "wick", time: 2.8, need: 0, tint: "moon" }, from);
   };
-  const here = o.arrival === "resume" ? loadHere() : null;
-  if (here && runtime.planets.has(here)) {
+  const handed = o.arrival && ARRIVALS[o.arrival.edge];
+  const here = o.arrival ? null : loadHere();
+  if (o.arrival && handed) arrive(o.arrival, handed);
+  else if (here && runtime.planets.has(here)) {
     runtime.last = here;
     runtime.land(runtime.spotOf(here));
     mode = "play";
@@ -217,6 +313,7 @@ export function startGalaxy(o: GalaxyOptions) {
 
   const input = blank();
   const simulate = (dt: number, given: MoveInput | null) => {
+    if (!alive) return;
     clock += dt;
     for (let i = timers.length - 1; i >= 0; i--) {
       if (timers[i].at > clock) continue;
@@ -243,12 +340,11 @@ export function startGalaxy(o: GalaxyOptions) {
       mode = "play";
       hud.started();
     }
-    if (mode === "leave" && runtime.t >= leaveAt) leave("/moon?from=galaxy");
   };
 
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
-    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying: !!runtime.flying || mode === "arrive", sprinting: character.sprinting, reduced, snap });
+    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying: !!runtime.flying || !!ride || mode === "arrive", sprinting: character.sprinting, reduced, snap });
     aim.position.copy(camera.position).addScaledVector(aimWith(), Math.max(0, rig.distance - 0.4));
     aim.quaternion.copy(camera.quaternion);
     aim.fov = camera.fov;
@@ -258,6 +354,7 @@ export function startGalaxy(o: GalaxyOptions) {
     avatar.update(dt, world.alpha);
     avatar.root.visible = rig.distance > 1.1;
     runtime.frame(dt, camera.position);
+    sights.update(runtime.t, reduced);
     interact.update();
     hand.update(dt);
   };
@@ -269,6 +366,7 @@ export function startGalaxy(o: GalaxyOptions) {
   place(0, true);
 
   let paused = false;
+  let shown = false;
   const render = () => renderer.render(scene, camera);
   let raf = 0;
   let last = performance.now();
@@ -283,6 +381,15 @@ export function startGalaxy(o: GalaxyOptions) {
       place(dt);
     }
     render();
+    if (!shown) {
+      shown = true;
+      dissolve();
+    }
+    if (pending && alive) {
+      persist();
+      alive = false;
+      handOff(o.navigate, pending.route, pending.handoff, canvas);
+    }
     hook.write();
     saveT += dt;
     if (saveT > 4) {
@@ -319,6 +426,7 @@ export function startGalaxy(o: GalaxyOptions) {
     },
     render,
     start: (planet) => {
+      ride = null;
       mode = "play";
       runtime.last = planet;
       runtime.clearCheckpoints();
@@ -363,6 +471,7 @@ export function startGalaxy(o: GalaxyOptions) {
       window.removeEventListener("keydown", onKey);
       ro.disconnect();
       hook.dispose();
+      offRide();
       offMoves();
       runtime.dispose();
       avatar.dispose();

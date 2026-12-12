@@ -3,6 +3,8 @@ import { TriMesh, capsule } from "../../../engine/physics3d";
 import { pocket } from "../../../pocket";
 import { GALAXY_PLACES, registerGalaxy } from "../../../pocket/galaxy";
 import { color, rock, toon } from "../../../engine/style";
+import { frameOf } from "../../../engine/portals";
+import { ARRIVALS, EXITS, endOf } from "../exits";
 import { orient, shaded } from "../kit/art";
 import { beside, dir, facing, frame, globe, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
@@ -91,8 +93,12 @@ export const wick: Planet = {
 
     const toMoon = toward(c, MOON.center);
     b.arrival(on(c, r, mix([toMoon, 0.55], [Y, 1])));
-    b.spot("moonward", { at: c.clone().addScaledVector(toMoon, 46), up: toMoon.clone().negate() });
-    b.bloom({ id: "wick-moon", pad: on(c, r, mix([toMoon, 1.4], [Y, 1])), to: "wick:moonward", leave: "/moon?from=galaxy", tint: "moon", time: 2.8 });
+    for (const x of EXITS) {
+      const end = endOf(x);
+      b.bloom({ id: `wick-${x.id}`, pad: on(c, r, x.dir), to: `wick:${x.id}ward`, leave: x.route, tint: x.tint, time: x.time });
+      b.spot(`${x.id}ward`, { at: new Vector3(...end.position), up: new Vector3(...frameOf(x.edge, "galaxy").up) });
+      if (Object.values(ARRIVALS).includes(`wick:${x.id}`)) b.spot(x.id, beside(c, r, x.dir, 1.9));
+    }
     const dock = (id: string, target: Vector3, lean: number, tint: string, need: number) => {
       const d = facing(c, target, lean);
       b.bloom({ id: `wick-${id}`, pad: on(c, r, d), to: `${id}:wick`, tint, need });

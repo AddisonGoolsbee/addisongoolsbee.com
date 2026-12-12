@@ -1,7 +1,10 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Mesh, Points, ShaderMaterial } from "three";
-import { color, hash, paint, rock, stars, withOutline } from "../../engine/style";
-import type { Kit } from "./kit/art";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Points, ShaderMaterial, Vector3 } from "three";
+import { frameOf } from "../../engine/portals";
+import { color, faceted, hash, paint, stars, withOutline } from "../../engine/style";
+import { isCraterFloor, surfaceRadius } from "../moon/terrain";
+import { halo, orient, type Kit } from "./kit/art";
 import { MOON } from "./layout";
+import { MOON_TURN } from "./sky";
 
 const DUST_VERT = `
 attribute float aSize;
@@ -22,6 +25,29 @@ void main() {
   gl_FragColor = vec4(vColor * a * 0.16, 1.0);
 }`;
 
+function moonOf(kit: Kit) {
+  const g = new IcosahedronGeometry(1, 14);
+  const pos = g.getAttribute("position");
+  const d = new Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    d.fromBufferAttribute(pos, i).normalize();
+    d.multiplyScalar(surfaceRadius([d.x, d.y, d.z]));
+    pos.setXYZ(i, d.x, d.y, d.z);
+  }
+  const crater = color("paper-dim").multiplyScalar(0.9);
+  const moon = withOutline(new Mesh(paint(faceted(g), "moon", 0.05, (c) => (isCraterFloor(c.clone().normalize().toArray()) ? crater : null)), kit.lit));
+  moon.position.copy(MOON.center);
+  moon.quaternion.copy(MOON_TURN);
+
+  const pad = frameOf("moon-pad", "galaxy");
+  const spot = { at: new Vector3(...pad.origin), up: new Vector3(...pad.up) };
+  const ring = halo("gold", 1.7, 0.8);
+  orient(ring, spot, 0.15).rotateX(Math.PI / 2);
+  const beam = new Mesh(new CylinderGeometry(0.5, 1.6, 26, 8, 1, true).translate(0, 13, 0), new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0.12, blending: AdditiveBlending, depthWrite: false }));
+  orient(beam, spot);
+  return [moon, ring, beam];
+}
+
 export function createBackdrop(kit: Kit) {
   const group = new Group();
   const far = stars(1600, 700, 7);
@@ -29,14 +55,7 @@ export function createBackdrop(kit: Kit) {
   (near.material as { size: number }).size = 2.2;
   group.add(far, near);
 
-  const g = rock(MOON.radius, 2.3, 3, 0.03, 1);
-  paint(g, "moon", 0.05, (c) => {
-    const k = Math.sin(c.x * 0.31) * Math.sin(c.y * 0.27 + 1) * Math.sin(c.z * 0.29 + 2);
-    return k > 0.35 ? color("paper-dim") : k < -0.5 ? color("#e6d6a8") : null;
-  });
-  const moon = withOutline(new Mesh(g, kit.lit));
-  moon.position.copy(MOON.center);
-  group.add(moon);
+  group.add(...moonOf(kit));
 
   const n = 90;
   const pos = new Float32Array(n * 3);
@@ -60,5 +79,5 @@ export function createBackdrop(kit: Kit) {
   dust.frustumCulled = false;
   group.add(dust);
   far.frustumCulled = near.frustumCulled = false;
-  return { group, moon };
+  return { group };
 }

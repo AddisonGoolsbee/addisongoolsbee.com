@@ -320,6 +320,15 @@ test.describe("the moon", () => {
   });
 
   test("standing on the launch pad does nothing until you jump on it, and then it flies you up into the shoal", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __pushed: unknown[] };
+      w.__pushed = [];
+      const push = history.pushState.bind(history);
+      history.pushState = (state, unused, url) => {
+        w.__pushed.push(structuredClone(state));
+        push(state, unused, url);
+      };
+    });
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
     await page.waitForTimeout(3_500);
@@ -328,11 +337,27 @@ test.describe("the moon", () => {
     await jump(page);
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
     await expect(page).toHaveURL(/\/galaxy$/, { timeout: 20_000 });
+    const handed = await page.evaluate(() =>
+      (window as unknown as { __pushed: { handoff?: { edge: string; offset: number[]; velocity: number[] } }[] }).__pushed.map((s) => s?.handoff).filter((h) => !!h),
+    );
+    expect(handed).toHaveLength(1);
+    expect(handed[0]!.edge).toBe("moon-pad");
+    expect(handed[0]!.offset[1]).toBeGreaterThan(60);
+    expect(Math.hypot(handed[0]!.offset[0], handed[0]!.offset[2])).toBeLessThan(1);
+    expect(handed[0]!.velocity[1]).toBeGreaterThan(40);
+    await expect(page.getByTestId("galaxy-world")).toHaveAttribute("data-mode", "arrive", { timeout: 20_000 });
   });
 
   test("coming back from the shoal drops you onto the launch pad", async ({ page }) => {
-    await openMoon(page, "/moon?from=galaxy");
+    await page.goto("/pocket-test");
+    await page.evaluate(() => {
+      const state = { handoff: { edge: "moon-pad", offset: [0, 9, 0], yaw: 0, pitch: -0.6, velocity: [0, -2.5, 0] } };
+      history.pushState(state, "", "/moon");
+      dispatchEvent(new PopStateEvent("popstate", { state }));
+    });
+    await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(page).toHaveURL(/\/moon$/);
+    expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
     await expect(world(page)).toHaveAttribute("data-mode", "arrive");
     await expect(world(page)).toHaveAttribute("data-grounded", "false");
     await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 15_000 });
