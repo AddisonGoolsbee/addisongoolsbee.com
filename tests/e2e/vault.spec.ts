@@ -144,12 +144,15 @@ test.describe("vault", () => {
     expect(await vault(page).locator("p").count()).toBe(0);
   });
 
-  test("the mouse turns the view one to one without a click", async ({ page }) => {
+  test("the free mouse never turns the view, and the look turns one to one", async ({ page }) => {
     await openVault(page);
     await landed(page);
     await page.mouse.move(640, 400);
     const before = await page.evaluate(() => window.__look!.yaw);
     await page.mouse.move(680, 400);
+    await page.mouse.move(700, 380);
+    expect(await page.evaluate(() => window.__look!.yaw)).toBe(before);
+    await page.evaluate(() => window.__look!.move(40, 0));
     await expect.poll(() => page.evaluate(() => window.__look!.yaw)).toBeCloseTo(before - 40 * 0.0022, 3);
   });
 
