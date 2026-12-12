@@ -3,10 +3,11 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import HomePill from "../../components/HomePill";
 import { dissolve, leave, take } from "../../engine/handoff";
 import { pocket } from "../../pocket";
+import { KEYS } from "../../secrets/keys";
 import "./pocket";
 import { catalog, type ArcadeGame } from "./catalog";
 import type { Room } from "./room/scene";
-import { screenSize } from "./room/screen";
+import { headerBeside, screenSize } from "./room/screen";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
 import { clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "./scores";
 import type { ArcadeHost, ArcadeMeta, ArcadeMount } from "./types";
@@ -29,14 +30,17 @@ function devStubs(): ArcadeGame[] {
   return [...stubs, ...frames];
 }
 
+declare const __ARCADE_BUILDS__: string[];
+
 const games = [
   ...catalog(
     import.meta.glob<ArcadeMeta>("./games/*/meta.ts", { eager: true, import: "default" }),
     import.meta.glob<ArcadeMount>("./games/*/game.ts", { import: "default" }),
+    new Set(__ARCADE_BUILDS__),
   ),
   ...(import.meta.env.DEV ? devStubs() : []),
 ];
-const stations = layout(games);
+const stations = layout(games, (id) => (KEYS as readonly string[]).includes(id));
 const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
 const LAST_STOP = "arcade:last-stop";
 
@@ -275,6 +279,11 @@ const Arcade: Component = () => {
     const meta = props.game.meta;
     let stage!: HTMLDivElement;
     setBest(readBest(localStorage, meta.id));
+    const view = () => ({ width: window.innerWidth, height: window.innerHeight });
+    const [beside, setBeside] = createSignal(headerBeside(view()));
+    const fit = () => setBeside(headerBeside(view()));
+    window.addEventListener("resize", fit);
+    onCleanup(() => window.removeEventListener("resize", fit));
     onMount(() => {
       stage.dataset.title = meta.title;
       room!.screen(stage, gameStation(stations, meta.id));
@@ -298,7 +307,7 @@ const Arcade: Component = () => {
     return (
       <>
         <div ref={stage} data-testid="arcade-stage" class="absolute left-0 top-0 z-10 overflow-hidden bg-[#04060d]" style={{ "will-change": "transform" }} />
-        <div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-2 p-3 sm:p-5">
+        <div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex gap-2 p-3 sm:p-5" classList={{ "flex-col items-start": beside(), "items-center": !beside() }}>
           <button
             data-testid="arcade-exit"
             onClick={exit}

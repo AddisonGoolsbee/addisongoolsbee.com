@@ -50,7 +50,16 @@ function neon(c: CanvasRenderingContext2D, text: string, x: number, y: number, c
 function fit(c: CanvasRenderingContext2D, text: string, weight: number, size: number, width: number) {
   c.font = `${weight} ${size}px ${FONT}`;
   const w = c.measureText(text).width;
-  if (w > width) c.font = `${weight} ${Math.floor((size * width) / w)}px ${FONT}`;
+  const fitted = w > width ? Math.floor((size * width) / w) : size;
+  c.font = `${weight} ${fitted}px ${FONT}`;
+  return fitted;
+}
+
+function lines(c: CanvasRenderingContext2D, text: string) {
+  if (fit(c, text, 700, 96, 440) >= 64 || !text.includes(" ")) return [text];
+  const words = text.split(" ");
+  const splits = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  return splits.reduce((a, b) => (Math.max(a[0].length, a[1].length) <= Math.max(b[0].length, b[1].length) ? a : b));
 }
 
 export const marqueeTexture = (title: string, accent: string) =>
@@ -73,8 +82,11 @@ export const marqueeTexture = (title: string, accent: string) =>
     c.shadowBlur = 0;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    fit(c, title.toUpperCase(), 700, 96, 440);
-    neon(c, title.toUpperCase(), 256, 98, accent, 18);
+    const rows = lines(c, title.toUpperCase());
+    if (rows.length === 1) return neon(c, rows[0], 256, 98, accent, 18);
+    const size = Math.min(...rows.map((r) => fit(c, r, 700, 72, 440)));
+    c.font = `700 ${size}px ${FONT}`;
+    rows.forEach((r, i) => neon(c, r, 256, 98 + (i - 0.5) * size * 0.98, accent, 14));
   });
 
 export const signTexture = (text: string, color: string, core: string, width: number, height: number) =>
