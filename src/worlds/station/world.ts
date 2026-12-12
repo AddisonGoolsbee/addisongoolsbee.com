@@ -17,6 +17,7 @@ import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./lay
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
 import { createGrowView } from "./growView";
 import { createJugs } from "./jugs";
+import { restoreLoose, snapLoose, type Loose } from "./loose";
 import { createNookView } from "./nookView";
 import { Player } from "./player";
 import { ITEM, PLACE, UNLOCK } from "./pocket";
@@ -156,7 +157,7 @@ export function createStation(o: StationOptions) {
 
   const play = sound.play.bind(sound);
   let alive = true;
-  let mode: Mode = calm ? "play" : "intro";
+  let mode: Mode = calm || progress.seen ? "play" : "intro";
   let introT = 0;
 
   const PLAY_PITCH: [number, number] = [-1.3, 1.3];
@@ -305,8 +306,8 @@ export function createStation(o: StationOptions) {
   const lit = { value: grid.on.lights ? 1 : 0 };
 
   const props = new Props(physics, scene);
-  props.boxThing([0.8, 0.2, 3.9], [0.3, 0.3, 0.3], "#f3f2ee", "Helmet box", 1.2);
-  props.boxThing([-0.9, 0.05, 1.3], [0.32, 0.03, 0.42], "#ffcf3f", "Clipboard", 0.4);
+  props.helmetBox([0.8, 0.14, 3.9]);
+  props.clipboard([-0.9, 0.02, 1.3]);
   props.boxThing([-3.2, 0.2, -17.0], [0.55, 0.28, 0.3], "#ff4d6d", "Toolbox", 6);
   props.ball([2.6, 0.4, -16.6], "#2fc6b3", "Ball", 0.24, 0.6);
   props.ball([-5.6, 0.3, -11.0], "#ffcf3f", "Squishy ball", 0.16, 0.3);
@@ -471,6 +472,11 @@ export function createStation(o: StationOptions) {
   props.list.forEach(addProp);
   const jugs = createJugs(physics, scene);
   const jugBodies = new Set(jugs.map((j) => j.body));
+  const loose: Loose[] = [
+    ...props.list.map((p, i): Loose => ({ key: `p${i}`, body: p.body, live: () => props.of(p.body) === p })),
+    ...jugs.map((j, i): Loose => ({ key: `j${i}`, body: j.body, jug: j, live: () => true })),
+  ];
+  if (progress.airlock) restoreLoose(loose, progress.loose);
   jugs.forEach((j, i) =>
     targets.add({
       id: `jug-${i}`,
@@ -523,6 +529,8 @@ export function createStation(o: StationOptions) {
   const endIntro = () => {
     if (mode !== "intro") return;
     mode = "play";
+    progress.seen = true;
+    save();
     o.hud.intro(false);
     o.hud.fade("#05070f", 0, calm ? 0 : 700);
     setVisible(area);
@@ -731,6 +739,7 @@ export function createStation(o: StationOptions) {
       spotT = 0;
       const f = player.feet;
       progress.spot = { pos: [+f.x.toFixed(2), +Math.max(0, f.y).toFixed(2), +f.z.toFixed(2)], yaw: +look.yaw.toFixed(3) };
+      progress.loose = snapLoose(loose);
       save();
     }
     pocket.at(PLACE.fuse, aimed("fuse-socket"));
@@ -873,7 +882,7 @@ export function createStation(o: StationOptions) {
       at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
       slot: (part: Part) => tinker.slot(part).toArray(),
       labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
-      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
+      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
       use(id: string) {
         targets.list.find((x) => x.id === id)?.press?.();
       },

@@ -3,10 +3,11 @@ export const LINE = 1.15;
 export const RELIEF_AT = 1.13;
 export const BAND: [number, number] = [0.94, 1.11];
 export const BOLTS = 4;
+export const SHUT = 0.06;
 
 const FLOW = 0.42;
-const RELIEF_RATE = 0.16;
-const RELIEF_TIME = 0.75;
+const RELIEF_RATE = 0.3;
+const RELIEF_TIME = 1.2;
 const WHEEL_DRAG = 3.2;
 const WHEEL_STOP_BOUNCE = 0.28;
 const LEVER_SPRING = 7;
@@ -50,6 +51,7 @@ export const openedAirlock = (): Airlock => ({ ...createAirlock(), pressure: 1, 
 export const valve = (a: Airlock) => a.wheel / TURNS;
 export const flow = (a: Airlock) => (a.state === "open" ? 0 : FLOW * valve(a) * Math.max(0, LINE - a.pressure));
 export const inBand = (p: number) => p >= BAND[0] && p <= BAND[1];
+export const steady = (a: Airlock) => inBand(a.pressure) && valve(a) <= SHUT;
 
 export interface AirlockInput {
   torque: number;
@@ -82,7 +84,7 @@ export function stepAirlock(a: Airlock, input: AirlockInput, dt: number): Airloc
     }
     a.pressure = Math.max(0, a.pressure);
 
-    if (inBand(a.pressure)) {
+    if (steady(a)) {
       if (!a.equalOnce) events.push("equal");
       a.equalOnce = true;
       a.state = "equal";

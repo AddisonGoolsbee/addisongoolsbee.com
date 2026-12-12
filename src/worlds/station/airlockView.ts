@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { BAND, BOLTS, createAirlock, flow, LINE, openedAirlock, RELIEF_AT, stepAirlock, TURNS, type Airlock, type AirlockEvent } from "./airlock";
+import { BAND, BOLTS, createAirlock, flow, LINE, openedAirlock, RELIEF_AT, steady, stepAirlock, TURNS, type Airlock, type AirlockEvent } from "./airlock";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, meshOf, Puffs, wheelMesh } from "./parts";
 import type { Collider } from "./shell";
 import type { Cue } from "./sound";
+import { tapper } from "./tap";
 import type { Target } from "./targets";
 
 const MAX_ATM = 1.2;
@@ -66,6 +67,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   const wheel = wheelMesh(0.42, 4, "#d94a5e", "#363d52");
   wheel.position.set(-1.33, 1.45, 2.5);
   group.add(wheel);
+  const wheelHit = new THREE.Mesh(new THREE.CircleGeometry(0.46, 14), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  wheelHit.rotation.y = Math.PI / 2;
+  wheel.add(wheelHit);
 
   const gaugeGroup = new THREE.Group();
   gaugeGroup.position.set(-1.41, 1.8, 1.45);
@@ -142,6 +146,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   let push = 0;
   let leverTarget: number | null = null;
   let rattle = 0;
+  let kick = 0;
+  const wheelTap = tapper(0.02);
+  const leverTap = tapper(0.01);
 
   const targets: Target[] = [
     {
@@ -152,10 +159,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       grip: {
         motion: { kind: "turn", axis: X, center: wheel.position },
         start: () => {
+          wheelTap.start();
           grip = model.wheel;
           goal = null;
         },
         move: (angle) => {
+          wheelTap.move(angle);
           if (grip === null) return 0;
           const next = Math.min(TURNS, Math.max(0, grip + angle / (Math.PI * 2)));
           const applied = (next - grip) * Math.PI * 2;
@@ -163,7 +172,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
           return applied;
         },
         end: () => {
-          goal = grip;
+          goal = wheelTap.tapped() ? Math.min(TURNS, Math.max(0, model.wheel + (model.wheel > TURNS - 0.05 ? -1 : 1) / 8)) : grip;
           grip = null;
         },
       },
@@ -175,15 +184,26 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       enabled: () => model.state !== "open" && model.state !== "unbolting",
       grip: {
         motion: { kind: "slide", axis: DOWN },
-        start: () => (leverTarget = model.lever),
+        start: () => {
+          leverTap.start();
+          leverTarget = model.lever;
+        },
         move: (d) => {
+          leverTap.move(d);
           if (leverTarget === null || leverTarget >= 1 || model.jammed) return 0;
           const next = Math.min(1, Math.max(0, leverTarget + d / LEVER_TRAVEL));
           const applied = (next - leverTarget) * LEVER_TRAVEL;
           leverTarget = next;
           return applied;
         },
-        end: () => (leverTarget = null),
+        end: () => {
+          leverTarget = null;
+          if (!leverTap.tapped()) return;
+          kick = 0.22;
+          if (steady(model)) return;
+          rattle = 0.45;
+          hooks.play("deny");
+        },
       },
     },
     {
@@ -266,7 +286,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
 
       wheel.rotation.x = model.wheel * Math.PI * 2;
       rattle = Math.max(0, rattle - dt);
-      leverPivot.rotation.x = LEVER_REST + model.lever * LEVER_SWING + (hooks.calm ? 0 : Math.sin(time * 70) * 0.06 * rattle);
+      kick *= Math.exp(-9 * dt);
+      leverPivot.rotation.x = LEVER_REST + (model.lever + kick) * LEVER_SWING + (hooks.calm ? 0 : Math.sin(time * 70) * 0.06 * rattle);
       const k = 120;
       needleSpring.vel += (k * (model.pressure - needleSpring.value) - 7 * needleSpring.vel) * dt;
       needleSpring.value += needleSpring.vel * dt;
