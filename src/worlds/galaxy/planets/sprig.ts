@@ -6,7 +6,7 @@ import { SKY_DELAYS, SKY_PLACES, registerSky } from "../../../pocket/sky";
 import { orient, shaded, tree, type Kit } from "../kit/art";
 import { beside, dir, facing, frame, globe, lift, mix, on, rotateDir, toward } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
-import { PEBBLES, SPRIG, WICK } from "../layout";
+import { MOTE, PEBBLES, SPRIG, WICK } from "../layout";
 
 function pear(kit: Kit) {
   const g = new Group();
@@ -157,6 +157,9 @@ export const sprig: Planet = {
     b.status(() => ({ sprigCrate: cage ? "shut" : "broken" }));
 
     for (let i = 0; i < 5; i++) b.glint(on(c, r, rotateDir(arrive.up, side, -0.42 * (i + 1))));
+    const moteDir = facing(c, MOTE.center, 0.2);
+    b.bloom({ id: "sprig-mote", pad: on(c, r, moteDir), to: "mote:sprig", tint: "gold", hidden: () => b.taken() < 5 });
+    b.spot("mote", beside(c, r, moteDir, 1.7));
     b.jug(on(c, r, mix([treeSpot.up, 1], [fromHub, 0.7])), 0.6, false);
     const onDir = facing(c, PEBBLES.center, 0.4);
     b.bloom({ id: "sprig-on", pad: on(c, r, onDir), to: "pebbles:sprig", tint: "go" });

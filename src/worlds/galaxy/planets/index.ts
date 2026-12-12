@@ -7,6 +7,8 @@ import { hush } from "./hush";
 import { inkwell } from "./inkwell";
 import { locket } from "./locket";
 import { lodestone } from "./lodestone";
+import { lull } from "./lull";
+import { mote } from "./mote";
 import { orrery } from "./orrery";
 import { pebbles } from "./pebbles";
 import { puffball } from "./puffball";
@@ -16,4 +18,4 @@ import { tick } from "./tick";
 import { tide } from "./tide";
 import { wick } from "./wick";
 
-export const PLANETS: Planet[] = [wick, sprig, pebbles, puffball, orrery, cube, hoop, rusk, gust, inkwell, lodestone, tick, locket, ewer, tide, hush];
+export const PLANETS: Planet[] = [wick, sprig, pebbles, puffball, orrery, cube, hoop, rusk, gust, inkwell, lodestone, tick, locket, ewer, tide, hush, mote, lull];

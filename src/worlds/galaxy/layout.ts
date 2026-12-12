@@ -23,6 +23,9 @@ export const EWER = { center: vec(20, -52, 10), radius: 5 };
 export const TIDE = { center: vec(-30, -60, 22), radius: 4 };
 export const HUSH = { center: vec(0, -84, -14), radius: 7 };
 
+export const MOTE = { center: vec(22, 26, -16), radius: 1.6 };
+export const LULL = { center: vec(-14, 30, 22), radius: 2.2 };
+
 export const GATES = { sprig: 0, hoop: 2, inkwell: 5, locket: 8 };
 
 export const TITLE = "the shoal";

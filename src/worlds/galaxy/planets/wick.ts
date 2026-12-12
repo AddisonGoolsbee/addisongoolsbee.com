@@ -1,13 +1,20 @@
-import { AdditiveBlending, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector2, Vector3 } from "three";
-import { capsule } from "../../../engine/physics3d";
+import { AdditiveBlending, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector2, Vector3 } from "three";
+import { TriMesh, capsule } from "../../../engine/physics3d";
+import { pocket } from "../../../pocket";
+import { GALAXY_PLACES, registerGalaxy } from "../../../pocket/galaxy";
 import { color, rock, toon } from "../../../engine/style";
 import { orient, shaded } from "../kit/art";
 import { beside, dir, facing, frame, globe, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
-import { CUBE, GATES, GUST, HUSH, INKWELL, LOCKET, MOON, SPRIG, TICK, WICK } from "../layout";
+import { CUBE, GATES, GUST, HUSH, INKWELL, LOCKET, LULL, MOON, SPRIG, TICK, WICK } from "../layout";
 
 const Y = new Vector3(0, 1, 0);
 export const WINDOWS = 20;
+const GALLERY = 2.7;
+const ROOF = 6.6;
+
+const gallery = () => new CylinderGeometry(1.95, 1.95, 0.16, 10, 1);
+const roof = () => new CylinderGeometry(1.32, 1.32, 0.18, 10, 1);
 
 function lantern() {
   const pts = [
@@ -33,12 +40,17 @@ export const wick: Planet = {
   build(b) {
     const c = WICK.center;
     const r = WICK.radius;
-    globe(b, { center: c, radius: r, tint: "lagoon", floor: "seafoam", seed: 1.3 });
+    registerGalaxy(pocket);
+    const ground = globe(b, { center: c, radius: r, tint: "lagoon", floor: "seafoam", seed: 1.3 }).mesh;
+    b.place(GALAXY_PLACES.wick);
+    b.target({ id: "wick-ground", object: ground });
     const top = on(c, r, Y);
     const tower = new Group();
     tower.add(shaded(b.kit, new CylinderGeometry(0.85, 1.2, 4.2, 8).translate(0, 2.1, 0), "cream", 0.05));
     for (let i = 0; i < 3; i++) tower.add(shaded(b.kit, new CylinderGeometry(1.24 - i * 0.12, 1.24 - i * 0.12, 0.3, 8).translate(0, 0.6 + i * 1.35, 0), "berry", 0.04));
     tower.add(shaded(b.kit, new CylinderGeometry(1.25, 1.25, 0.2, 8).translate(0, 4.3, 0), "dusk", 0.04));
+    tower.add(shaded(b.kit, gallery().translate(0, GALLERY, 0), "dusk", 0.04));
+    tower.add(shaded(b.kit, roof().translate(0, ROOF, 0), "berry", 0.04));
     const glass = new Mesh(lantern().translate(0, 4.4, 0), toon("crystal", { transparent: true }));
     (glass.material as { opacity: number }).opacity = 0.45;
     tower.add(glass);
@@ -63,6 +75,11 @@ export const wick: Planet = {
     orient(tower, top);
     b.add(tower);
     b.still(capsule(1.15, 6.5), top.at.clone().addScaledVector(Y, 3.2), frame(Y));
+    const lift = new Matrix4().makeTranslation(top.at.x, top.at.y, top.at.z);
+    b.mesh(TriMesh.fromGeometry(gallery().translate(0, GALLERY, 0), lift, { cell: 1, friction: 0.9, restitution: 0.05 }));
+    b.mesh(TriMesh.fromGeometry(roof().translate(0, ROOF, 0), lift, { cell: 1, friction: 0.9, restitution: 0.05 }));
+    b.bloom({ id: "wick-lull", pad: { at: top.at.clone().addScaledVector(Y, ROOF + 0.1), up: Y.clone() }, to: "lull:wick", tint: "plum" });
+    b.spot("lull", on(c, r, facing(c, LULL.center, 0.2)));
 
     for (let i = 0; i < 7; i++) {
       const d = mix([dir(Math.sin(i * 2.3), Math.cos(i * 1.7) * 0.6, Math.cos(i * 2.3)), 1]);
@@ -91,11 +108,13 @@ export const wick: Planet = {
     b.jug(on(c, r, mix([toMoon, -1], [Y, 1], [dir(1, 0, 0), 0.05])), 0.35, false);
 
     b.frame((dt, t) => {
-      const n = b.count();
+      const gold = pocket.found("galaxy-gold");
+      const n = gold ? WINDOWS : b.count();
       windows.forEach((m, i) => (m.material as MeshBasicMaterial).color.set(color(i < n ? "gold" : "muted")));
       (core.material as MeshBasicMaterial).color.set(color(n > 0 ? "gold" : "muted"));
-      core.rotation.y += dt * (0.4 + n * 0.1);
-      (beam.material as MeshBasicMaterial).opacity = n > 0 ? 0.08 + 0.01 * Math.min(n, 12) : 0;
+      core.scale.setScalar(gold ? 1.5 : 1);
+      core.rotation.y += dt * (0.4 + Math.min(n, 12) * 0.1);
+      (beam.material as MeshBasicMaterial).opacity = gold ? 0.3 : n > 0 ? 0.08 + 0.01 * Math.min(n, 12) : 0;
       sweep.rotation.y = b.reduced ? 0.6 : t * 0.5;
     });
   },

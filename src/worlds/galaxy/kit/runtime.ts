@@ -195,6 +195,7 @@ export function createRuntime(o: RuntimeOptions) {
         pounds.push(fn);
       },
       lit: (id) => o.lit.has(id),
+      taken: () => glints.filter((g) => g.planet === planet.id && g.taken).length,
       count: () => o.lit.size,
       dispose(fn) {
         offs.push(fn);
