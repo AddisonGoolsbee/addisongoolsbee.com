@@ -6,7 +6,7 @@ import { registerSky } from "../../../pocket/sky";
 import { shaded, type Kit } from "../kit/art";
 import { PULL, beside, facing, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
-import { LOCKET, WICK } from "../layout";
+import { EWER, LOCKET, WICK } from "../layout";
 
 export const SHELL = { inner: 4.3, core: 1.3, hole: 0.42 };
 export const HOLE_AXIS = toward(LOCKET.center, WICK.center);
@@ -85,5 +85,8 @@ export const locket: Planet = {
     b.beacon("locket", "Locket", on(c, SHELL.core, mix([HOLE_AXIS, -0.2], [side, -1])));
     b.glint(on(c, SHELL.core, mix([HOLE_AXIS, 0.2], [side, 1])));
     for (let i = 0; i < 3; i++) b.glint(on(c, LOCKET.radius, mix([HOLE_AXIS, 0.2 - i * 0.6], [side, 1.2 - i * 0.3])));
+    const onDir = facing(c, EWER.center, 0.4);
+    b.bloom({ id: "locket-on", pad: on(c, LOCKET.radius, onDir), to: "ewer:locket", tint: "lagoon" });
+    b.spot("ewer", beside(c, LOCKET.radius, onDir, 1.8));
   },
 };
