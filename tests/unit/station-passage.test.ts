@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { across, frameOf } from "../../src/engine/portals";
 import { surfaceRadius } from "../../src/worlds/moon/terrain";
 import { PASSAGE } from "../../src/worlds/lab/room";
-import { INTRO_TIME, dockPath } from "../../src/worlds/station/dock";
+import { dockPath } from "../../src/worlds/station/dock";
 import { moonMatrix, MOON_SCALE, POD_ALT, POD_DIR, POD_MOON_FRAME } from "../../src/worlds/station/moonBelow";
 import { CROSS, TUBE } from "../../src/worlds/station/passage";
 import { createPodRig, HANDOFF, RELEASE } from "../../src/worlds/station/podRide";
@@ -69,7 +69,8 @@ describe("pod ride", () => {
 describe("docking", () => {
   it("ends at the spawn eye facing the start yaw", () => {
     const cam = new THREE.PerspectiveCamera();
-    dockPath(null, 0.25)(INTRO_TIME, cam);
+    const dock = dockPath(null, 0.25);
+    dock.place(dock.end, cam);
     near(cam.position.toArray(), [0, 1.62, 3.6]);
     const e = new THREE.Euler().setFromQuaternion(cam.quaternion, "YXZ");
     expect(e.y).toBeCloseTo(0.25, 6);
@@ -77,7 +78,24 @@ describe("docking", () => {
 
   it("starts where the handoff puts the ship", () => {
     const cam = new THREE.PerspectiveCamera();
-    dockPath({ edge: "station-dock", offset: [2, 3, 20], yaw: 0, pitch: 0, velocity: [0, 0, -4] }, 0)(0, cam);
+    dockPath({ edge: "station-dock", offset: [2, 3, 20], yaw: 0, pitch: 0, velocity: [0, 0, -4] }, 0).place(0, cam);
     near(cam.position.toArray(), [2, 3, 25]);
+  });
+
+  it("carries a galaxy flight that ends at the collar gate straight in, without backing out", () => {
+    const cam = new THREE.PerspectiveCamera();
+    const dock = dockPath({ edge: "station-dock", offset: [0, 1.62, 6], yaw: 0, pitch: 0, velocity: [0, 0, -2.5] }, 0);
+    expect(dock.approach).toBe(0);
+    dock.place(0, cam);
+    near(cam.position.toArray(), [0, 1.62, 11]);
+    const h = 1e-3;
+    dock.place(h, cam);
+    expect((cam.position.z - 11) / h).toBeCloseTo(-2.5, 2);
+    let z = 11;
+    for (let t = 0.05; t <= dock.end; t += 0.05) {
+      dock.place(t, cam);
+      expect(cam.position.z).toBeLessThan(z);
+      z = cam.position.z;
+    }
   });
 });
