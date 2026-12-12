@@ -1,7 +1,7 @@
 import { Mesh, MeshBasicMaterial, Quaternion, Vector3, type BoxGeometry, type Object3D } from "three";
 import { box, type Body, type CharacterController, type World } from "../physics3d";
 import type { Look } from "../look";
-import { apply, boost, distance, invert, kleinPoint, logPoint, minkowski, mul, origin, renormalize, rotation, split, type M3, type P3 } from "./lorentz";
+import { apply, boost, distance, invert, kleinPoint, logPoint, mul, origin, renormalize, rotation, split, type M3, type P3 } from "./lorentz";
 import { TILE, Tiling, edgeAngle, type Cell } from "./tiling";
 import { gather, type Seen } from "./view";
 import type { HyperUniforms } from "./warp";
@@ -35,6 +35,7 @@ export interface SpaceOptions {
   uniforms: HyperUniforms;
   proxies: Object3D;
   boxGeometry: BoxGeometry;
+  held: () => Body | null;
 }
 
 interface Loose {
@@ -46,6 +47,7 @@ interface Loose {
   gravity: number;
   hidden: boolean;
   offset: number;
+  y: number;
 }
 
 interface Solid {
@@ -61,6 +63,7 @@ const NEAR = 3.2;
 const ENTRY = 2.2;
 const DEEP = 60;
 const PARK = new Vector3(0, -3000, 0);
+const HIDE = new Vector3(0, 600, 3000);
 
 const rotY = (v: Vector3, a: number) => {
   const c = Math.cos(a);
@@ -151,32 +154,15 @@ export class HyperSpace {
   }
 
   private recell(pose: M3, cell: Cell) {
-    for (let guard = 0; guard < 8; guard++) {
-      const p = origin(pose);
-      const here = -p[2];
-      let best = -1;
-      let bestD = here;
-      for (let e = 0; e < 4; e++) {
-        const c = origin(this.o.tiling.step(cell, e).rel);
-        const d = minkowski(p, c);
-        if (d > bestD + 1e-12) {
-          bestD = d;
-          best = e;
-        }
-      }
-      if (best < 0) break;
-      const s = this.o.tiling.step(cell, best);
-      mul(invert(s.rel), pose, pose);
-      renormalize(pose);
-      cell = s.cell;
-    }
-    return cell;
+    return this.o.tiling.locate(pose, cell);
   }
 
   private enter() {
     this.inside = true;
     this.ideal = true;
     this.floor.teleport(new Vector3().copy(this.o.door.origin).addScaledVector(this.o.door.forward, 80.02).setY(-0.5));
+    const held = this.o.held();
+    if (held && !this.loose.some((l) => l.body === held)) this.adopt(held, this.o.world.objectsOf(held));
     for (const l of this.loose) this.show(l);
   }
 
@@ -184,6 +170,9 @@ export class HyperSpace {
     this.inside = false;
     this.floor.teleport(PARK);
     for (const [, p] of this.pool) this.park(p);
+    const held = this.o.held();
+    const out = this.loose.findIndex((l) => l.body === held);
+    if (out >= 0) this.loose.splice(out, 1)[0].cell.pins--;
     for (const l of this.loose) this.hide(l);
   }
 
@@ -257,31 +246,47 @@ export class HyperSpace {
     const ch = this.o.character;
     const turn = this.beta - beta0;
     const body = ch.body;
-    const shift = (b: Body, to: Vector3, angle: number) => {
-      const prev = b.previous.position.clone().sub(b.position);
-      rotY(prev, angle);
-      b.position.copy(to);
-      b.previous.position.copy(to).add(prev);
-      rotY(b.velocity, angle);
-      rotY(b.angular, angle);
-      if (angle !== 0) {
-        const r = new Quaternion().setFromAxisAngle(Y, angle);
-        b.quaternion.premultiply(r);
-        b.previous.quaternion.premultiply(r);
-        b.updateInertia();
-      }
-      b.stamp = -1;
-    };
     const loose = this.loose.map((l) => (l.hidden ? null : this.read(l, beta0, anchor0, pose0, cell0)));
-    shift(body, new Vector3(this.anchor.x, body.position.y, this.anchor.z), turn);
+    this.shift(body, new Vector3(this.anchor.x, body.position.y, this.anchor.z), turn);
     if (turn !== 0) this.o.look.turn(turn, 0);
     this.loose.forEach((l, i) => {
       if (l.hidden) return this.show(l);
       if (!loose[i]) return;
       const placed = this.place(l);
       if (!placed) return this.hide(l);
-      shift(l.body, placed.at, placed.turn);
+      this.shift(l.body, placed.at, placed.turn);
     });
+  }
+
+  private shift(b: Body, to: Vector3, angle: number) {
+    const prev = b.previous.position.clone().sub(b.position);
+    rotY(prev, angle);
+    b.position.copy(to);
+    b.previous.position.copy(to).add(prev);
+    rotY(b.velocity, angle);
+    rotY(b.angular, angle);
+    if (angle !== 0) {
+      const r = new Quaternion().setFromAxisAngle(Y, angle);
+      b.quaternion.premultiply(r);
+      b.previous.quaternion.premultiply(r);
+      b.updateInertia();
+    }
+    b.stamp = -1;
+  }
+
+  private jump(change: () => void) {
+    const left = this.loose.filter((l) => !l.hidden && !l.body.held);
+    for (const l of left) this.read(l, this.beta, this.anchor, this.pose, this.cell);
+    this.lastUb = NaN;
+    change();
+    renormalize(this.pose);
+    this.cell = this.recell(this.pose, this.cell);
+    this.regather(true);
+    for (const l of left) {
+      const placed = this.place(l);
+      if (placed) this.shift(l.body, placed.at, placed.turn);
+      else this.hide(l);
+    }
   }
 
   private read(l: Loose, beta0: number, anchor0: Vector3, pose0: M3, cell0: Cell) {
@@ -311,8 +316,11 @@ export class HyperSpace {
   }
 
   adopt(body: Body, objects: Object3D[]) {
-    const l: Loose = { body, objects, cell: this.cell, h: new Float64Array(this.pose), q: body.quaternion.clone().premultiply(new Quaternion().setFromAxisAngle(Y, -this.beta)), gravity: body.gravityScale, hidden: false, offset: this.beta };
-    this.cell.pins++;
+    const [cx, cy] = this.toChart(body.position);
+    const h = mul(this.pose, boost(cx, cy));
+    const cell = this.recell(h, this.cell);
+    const l: Loose = { body, objects, cell, h, q: body.quaternion.clone().premultiply(new Quaternion().setFromAxisAngle(Y, -this.beta)), gravity: body.gravityScale, hidden: false, offset: this.beta, y: body.position.y };
+    cell.pins++;
     this.loose.push(l);
     return l;
   }
@@ -333,10 +341,11 @@ export class HyperSpace {
   private hide(l: Loose) {
     if (l.hidden) return;
     l.hidden = true;
+    l.y = l.body.position.y;
     l.gravity = l.body.gravityScale;
     l.body.gravityScale = 0;
     l.body.sleep();
-    l.body.teleport(PARK.clone().add(new Vector3(this.loose.indexOf(l) * 4, 0, 0)));
+    l.body.teleport(HIDE.clone().add(new Vector3(this.loose.indexOf(l) * 4, 0, 0)));
     l.body.sleep();
     for (const o of l.objects) o.visible = false;
   }
@@ -347,7 +356,7 @@ export class HyperSpace {
     if (!placed) return;
     l.hidden = false;
     l.body.gravityScale = l.gravity;
-    l.body.teleport(placed.at, new Quaternion().setFromAxisAngle(Y, l.offset).multiply(l.q));
+    l.body.teleport(placed.at.setY(l.y), new Quaternion().setFromAxisAngle(Y, l.offset).multiply(l.q));
     for (const o of l.objects) o.visible = true;
   }
 
@@ -440,20 +449,23 @@ export class HyperSpace {
   }
 
   travel(a: number, b: number) {
-    mul(this.pose, boost(a, b), this.pose);
-    renormalize(this.pose);
-    this.cell = this.recell(this.pose, this.cell);
-    this.regather(true);
+    this.jump(() => mul(this.pose, boost(a, b), this.pose));
   }
 
   settle(pose: M3) {
-    this.pose.set(pose);
-    this.cell = this.recell(this.pose, this.cell);
-    this.regather(true);
+    this.jump(() => this.pose.set(pose));
   }
 
-  relativeTo(s: Seen, out: M3 = new Float64Array(9)) {
-    return mul(invert(this.pose), s.m, out);
+  chart(s: Seen, local: M3, y: number, out: Vector3) {
+    const sp = split(mul(mul(invert(this.pose), s.m), local));
+    return { at: this.toEuclid(sp.dx, sp.dy, y, out), angle: this.beta - sp.angle };
+  }
+
+  teleport(cell: Cell, pose: M3) {
+    this.jump(() => {
+      this.cell = cell;
+      this.pose.set(pose);
+    });
   }
 
   get heading() {

@@ -97,7 +97,6 @@ export function createLost(o: LostOptions) {
   const grabber = new Grabber(world, character.body);
   const look = new Look({ yaw: SPAWN.yaw, pitch: -0.05 });
   const controls = new Controls();
-  const hyper = mountHyperbolic({ scene, world, character, look, camera, root: o.root });
 
   const names = new Map<Body, string>();
   const jugs = new Map<string, Jug>();
@@ -153,6 +152,7 @@ export function createLost(o: LostOptions) {
     const hit = ray.intersectObject(object, true)[0];
     grabber.grab(body, hit ? hit.point : body.position.clone(), camera.position);
   };
+  const hyper = mountHyperbolic({ scene, world, character, look, camera, interact, grab: grabAt, held: () => grabber.held, root: o.root });
 
   let tableAngle = 0;
   let tableTarget = 0;

@@ -38,8 +38,8 @@ export class Parts {
     this.group.name = "hyper-parts";
   }
 
-  define(name: string, geometry: BufferGeometry, o: { capacity: number; tint?: Color; glow?: number; outline?: boolean }) {
-    const mesh = new InstancedMesh(geometry, surface(this.u, { tint: o.tint, glow: o.glow, vertexColors: !!geometry.getAttribute("color") }), o.capacity);
+  define(name: string, geometry: BufferGeometry, o: { capacity: number; tint?: Color; glow?: number; clear?: number; outline?: boolean }) {
+    const mesh = new InstancedMesh(geometry, surface(this.u, { tint: o.tint, glow: o.glow, clear: o.clear, vertexColors: !!geometry.getAttribute("color") }), o.capacity);
     mesh.frustumCulled = false;
     mesh.count = 0;
     mesh.name = name;

@@ -16,7 +16,7 @@ export const ENTRANCE = {
   edge: 2,
 };
 
-export type EdgeKind = "door" | "open" | "solid" | "portal";
+export type EdgeKind = "door" | "open" | "solid" | "portal" | "window";
 
 export const hashKey = (s: string) => {
   let h = 2166136261;

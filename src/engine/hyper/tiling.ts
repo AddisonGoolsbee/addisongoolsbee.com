@@ -1,4 +1,4 @@
-import { boost, identity, mul, renormalize, type M3 } from "./lorentz";
+import { boost, identity, invert, minkowski, mul, origin, renormalize, type M3 } from "./lorentz";
 import { PHI, z, zcolumn, zkey, zless, zmmul, type ZM } from "./zphi";
 
 export const SIDES = 4;
@@ -111,6 +111,27 @@ export class Tiling {
       cell = s.cell;
     }
     return { cell, m };
+  }
+
+  locate(pose: M3, cell: Cell) {
+    for (let guard = 0; guard < 64; guard++) {
+      const p = origin(pose);
+      let best = -1;
+      let bestD = -p[2];
+      for (let e = 0; e < 4; e++) {
+        const d = minkowski(p, origin(this.step(cell, e).rel));
+        if (d > bestD + 1e-12) {
+          bestD = d;
+          best = e;
+        }
+      }
+      if (best < 0) break;
+      const s = this.step(cell, best);
+      mul(invert(s.rel), pose, pose);
+      renormalize(pose);
+      cell = s.cell;
+    }
+    return cell;
   }
 
   prune(keep: Set<Cell>, limit: number) {

@@ -1,0 +1,41 @@
+import { pocket } from ".";
+import type { Defs } from "./types";
+
+export const HYPER_ITEM = {
+  sock: "hyper-sock",
+  parallels: "hyper-parallels",
+  point: "hyper-point",
+  saddle: "hyper-saddle",
+} as const;
+
+export const HYPER_UNLOCK = {
+  five: "hyper-five",
+  behind: "hyper-behind",
+} as const;
+
+const I = HYPER_ITEM;
+const U = HYPER_UNLOCK;
+
+export const hyperbolic: Defs = {
+  items: [
+    { id: I.sock, name: "The Other Sock", blurb: "Every Tuesday one goes missing. This is where they go. It is a long walk back.", model: { shape: "box", color: "#ff4d6d", accent: "#fff5dc" } },
+    { id: I.parallels, name: "Two Parallels", blurb: "They set off a hand apart and neither one ever turned.", model: { shape: "shard", color: "#6fe9ff", accent: "#1d9a8f" } },
+    { id: I.point, name: "Vanishing Point", blurb: "Lines were supposed to meet up here. None came.", model: { shape: "gem", color: "#ffcf3f", accent: "#fff5dc" } },
+    { id: I.saddle, name: "A Saddle of Space", blurb: "Parallels that never meet, not even at the vanishing point. Out there the ground curves like a saddle, all the way out.", model: { shape: "disc", color: "#a26bff", accent: "#6fe9ff" } },
+  ],
+  unlocks: [
+    { id: U.five, name: "Five Right Angles", blurb: "Walked once round a corner with five right angles at it.", model: { shape: "shard", color: "#fff5dc", accent: "#ffcf3f" } },
+    { id: U.behind, name: "Behind the Door", blurb: "Went four rooms round one post and came out behind the door you came in by.", model: { shape: "box", color: "#5e33a8", accent: "#ffcf3f" } },
+  ],
+  recipes: [
+    { a: I.parallels, b: I.point, makes: I.saddle },
+  ],
+};
+
+let registered = false;
+
+export function registerHyperbolic() {
+  if (registered) return;
+  registered = true;
+  pocket.register(hyperbolic);
+}

@@ -108,6 +108,7 @@ uniform vec3 hLight;
 uniform vec3 hSky;
 uniform vec3 hGround;
 uniform float uGlow;
+uniform float uClear;
 varying vec3 vWorld;
 varying vec3 vNormalM;
 varying vec3 vColor;
@@ -120,7 +121,7 @@ void main() {
   vec3 c = mix(vColor * light * 0.3183, vColor, uGlow);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
-  gl_FragColor.rgb = fogged(gl_FragColor.rgb, vWorld);
+  gl_FragColor.rgb = mix(fogged(gl_FragColor.rgb, vWorld), gl_FragColor.rgb, uClear);
 }
 `;
 
@@ -185,9 +186,9 @@ void main() {
 }
 `;
 
-export function surface(u: HyperUniforms, o: { tint?: Color; glow?: number; vertexColors?: boolean } = {}) {
+export function surface(u: HyperUniforms, o: { tint?: Color; glow?: number; clear?: number; vertexColors?: boolean } = {}) {
   return new ShaderMaterial({
-    uniforms: { ...u, uTint: { value: o.tint ?? new Color(1, 1, 1) }, uGlow: { value: o.glow ?? 0 } },
+    uniforms: { ...u, uTint: { value: o.tint ?? new Color(1, 1, 1) }, uGlow: { value: o.glow ?? 0 }, uClear: { value: o.clear ?? 0 } },
     vertexShader: SURFACE_VERT,
     fragmentShader: SURFACE_FRAG,
     vertexColors: o.vertexColors ?? true,
