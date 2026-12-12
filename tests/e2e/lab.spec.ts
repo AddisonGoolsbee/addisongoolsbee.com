@@ -83,7 +83,7 @@ test("the lab paints a room and turns 1:1 with the mouse, no click needed", asyn
   await expect(page.getByTestId("lab-hint")).toHaveCount(0);
 });
 
-test("the Home door swings open as you pull it, and the view holds still while you do", async ({ page }) => {
+test("the Station door swings open as you pull it, and the view holds still while you do", async ({ page }) => {
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
   });
@@ -93,8 +93,10 @@ test("the Home door swings open as you pull it, and the view holds still while y
     window.__lab.facePoint(4.15, 1.2, 7.9);
   });
   await centre(page);
-  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "home-door");
-  await expect(page.getByTestId("interact-label")).toHaveText("Home");
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "station-door");
+  await expect(page.getByTestId("interact-label")).toHaveText("Station");
+  const frame = Number(await lab(page).getAttribute("data-frame"));
+  await expect.poll(async () => Number(await lab(page).getAttribute("data-frame"))).toBeGreaterThan(frame + 1);
   const yaw = await lab(page).getAttribute("data-yaw");
   await page.mouse.down();
   await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
@@ -104,6 +106,22 @@ test("the Home door swings open as you pull it, and the view holds still while y
   await page.mouse.up();
   await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "");
   await expect(page).toHaveURL(/\/lab$/);
+});
+
+test("walking through the Station door's tube arrives in the station hub", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.__lab.stand(3.6, 8.8);
+    window.__lab.facePoint(3.6, 1.6, 14);
+  });
+  await page.keyboard.down("KeyW");
+  await expect(page).toHaveURL(/\/station$/, { timeout: 10_000 });
+  await page.keyboard.up("KeyW");
+  const station = page.getByTestId("station");
+  await expect(station).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(station).toHaveAttribute("data-mode", "play");
+  await expect(station).toHaveAttribute("data-area", "hub");
+  await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 5_000 });
 });
 
 test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {

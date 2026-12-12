@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Builder, bakedMaterial, color, type Bake } from "./geo";
 import type { Area, V3 } from "./layout";
+import { HATCH_H, HATCH_W } from "./passage";
 import { buildOctagon, buildRoom, DARK, emergency, frameDoor, HAZARD, powered, TRIM, WALL_DIM, type Collider } from "./shell";
 
 export interface AreaMesh {
@@ -38,16 +39,27 @@ function pipeRun(b: Builder, points: V3[], r: number, col: THREE.Color) {
 }
 
 function airlock(b: Builder, c: Collider[]) {
-  buildRoom(b, { area: "airlock", min: [-1.5, 0, 0], max: [1.5, 2.8, 5], holes: [{ face: "-z", a0: -0.8, a1: 0.8, b0: 0, b1: 2.2 }], wall: WALL_DIM, tile: 1 }, c);
+  buildRoom(
+    b,
+    {
+      area: "airlock",
+      min: [-1.5, 0, 0],
+      max: [1.5, 2.8, 5],
+      holes: [
+        { face: "-z", a0: -0.8, a1: 0.8, b0: 0, b1: 2.2 },
+        { face: "+z", a0: -0.6, a1: 0.6, b0: 0, b1: 2.1 },
+      ],
+      wall: WALL_DIM,
+      tile: 1,
+    },
+    c,
+  );
   ribs(b, -1.5, 1.5, 2.8, [0.9, 2.5, 4.1]);
   chamfers(b, -1.5, 1.5, 2.8, 0, 5, 0.45, STEEL);
   frameDoor(b, [0, 0, 0.01], "z", 1.6, 2.2);
-  b.disc([0, 1.35, 4.98], [0, 0, -1], 0.95, 16, STEEL_DARK);
-  b.disc([0, 1.35, 4.95], [0, 0, -1], 0.42, 12, color("#0c1430"), -0.2);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    b.box([Math.cos(a) * 0.78 - 0.06, 1.35 + Math.sin(a) * 0.78 - 0.06, 4.9], [Math.cos(a) * 0.78 + 0.06, 1.35 + Math.sin(a) * 0.78 + 0.06, 4.98], HAZARD);
-  }
+  frameDoor(b, [0, 0, 4.99], "z", 1.2, 2.1, HAZARD);
+  buildRoom(b, { area: "airlock", min: [-0.8, 0, 5], max: [0.8, 2.3, 8.4], open: ["-z"], holes: [{ face: "+z", a0: -0.6, a1: 0.6, b0: 0, b1: 2.1 }], wall: STEEL_DARK, tile: 0.7 }, c);
+  for (const z of [5.9, 7.1]) b.box([-0.8, 0, z - 0.06], [0.8, 0.03, z + 0.06], HAZARD);
   for (const z of [1.6, 3.3]) b.box([-0.5, 2.78, z - 0.3], [0.5, 2.8, z + 0.3], DARK);
   b.box([-1.5, 1.0, 1.9], [-1.42, 1.9, 3.1], STEEL_DARK);
   b.box([1.42, 1.2, 1.5], [1.5, 2.1, 2.5], STEEL_DARK);
@@ -103,6 +115,7 @@ function hub(b: Builder, c: Collider[]) {
       apothem: 6,
       height: 4.5,
       holes: [
+        { side: 0, width: HATCH_W, height: HATCH_H },
         { side: 1, width: 2.4, height: 2.4 },
         { side: 3, width: 2.4, height: 2.6 },
         { side: 5, width: 2.4, height: 2.6 },
@@ -192,7 +205,7 @@ function deck(b: Builder, c: Collider[]) {
 }
 
 const LAMPS: Record<Area, { dark: V3[]; lit: V3[] }> = {
-  airlock: { dark: [[0, 1.9, 2.5]], lit: [[0, 2.6, 1.4], [0, 2.6, 3.8]] },
+  airlock: { dark: [[0, 1.9, 2.5], [0, 2.0, 6.8]], lit: [[0, 2.6, 1.4], [0, 2.6, 3.8], [0, 2.1, 6.8]] },
   spine: { dark: [[0, 2.4, -1], [0, 2.4, -7], [0, 2.4, -13]], lit: [[0, 2.5, -2.5], [0, 2.5, -7], [0, 2.5, -11.5]] },
   duct: { dark: [[-3, 0.9, -7]], lit: [[-3, 0.95, -7]] },
   nook: { dark: [[-5.5, 2, -10.8]], lit: [[-5.5, 2.1, -10.8]] },

@@ -145,7 +145,7 @@ const edges = {
     to: "lab",
     both: true,
     frames: {
-      station: { pending: "the LAB hatch on the hub (station/rooms.ts, hubView.ts), not built yet" },
+      station: { origin: [5.939696962, 0, -14.060303038], up: Y, forward: [0.707106781, 0, 0.707106781] },
       lab: { origin: [3.6, 0, 8], up: Y, forward: [0, 0, -1] },
     },
   },

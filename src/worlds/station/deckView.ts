@@ -65,7 +65,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
   const pod = new THREE.Group();
   group.add(pod);
   const seatB = new Builder();
-  seatB.box([-8.3, 0, -33.5], [-7.4, 0.5, -32.5], color("#ff4d6d"));
+  seatB.box([-8.3, 0, -33.5], [-7.75, 0.5, -32.5], color("#ff4d6d"));
   seatB.box([-8.55, 0.5, -33.5], [-8.3, 1.5, -32.5], color("#ff4d6d"));
   pod.add(meshOf(seatB));
   const handleB = new Builder();
@@ -156,6 +156,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       podGlow.material.opacity = launching ? 0.4 + 0.4 * Math.sin(time * 14) : 0.35 + 0.1 * Math.sin(time * 2);
     },
     hatch,
+    pod,
     hatchClosed: () => hatchState.value < 0.3,
   };
 }

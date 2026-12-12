@@ -1,6 +1,8 @@
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
+import HomePill from "../../components/HomePill";
+import { dissolve, leave, take } from "../../engine/handoff";
 import { setJugMuted } from "../../engine/props/jug";
 import { clearProgress } from "./save";
 import { loadMuted, StationSound, storeMuted } from "./sound";
@@ -14,12 +16,13 @@ declare global {
 
 const StationWorld: Component = () => {
   const navigate = useNavigate();
+  const arrival = take();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
   const [ready, setReady] = createSignal(false);
   const [intro, setIntro] = createSignal(false);
   const [muted, setMuted] = createSignal(loadMuted());
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion ? 0 : 1, ms: 0 });
+  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || arrival ? 0 : 1, ms: 0 });
   const [hud, setHud] = createStore<HudState>({
     mode: "intro",
     area: "airlock",
@@ -49,15 +52,16 @@ const StationWorld: Component = () => {
       canvas,
       reducedMotion,
       sound,
-      navigate: (path) => navigate(path),
+      arrival,
+      leave: (route, handoff) => leave(navigate, route, handoff, canvas),
+      shown: dissolve,
       hud: {
         ready: () => setReady(true),
         state: (patch) => setHud(patch),
-        fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
         intro: (on) => setIntro(on),
       },
     });
-    requestAnimationFrame(() => setFade((f) => (intro() ? { ...f, opacity: 0, ms: 900 } : { ...f, opacity: 0, ms: reducedMotion ? 0 : 900 })));
+    requestAnimationFrame(() => setFade((f) => ({ ...f, opacity: 0, ms: reducedMotion ? 0 : 900 })));
     if (import.meta.env.DEV) window.__station = station.test;
     const onTouch = (e: PointerEvent) => e.pointerType === "touch" && setTouch(true);
     root.addEventListener("pointerdown", onTouch);
@@ -126,9 +130,9 @@ const StationWorld: Component = () => {
       </Show>
 
       <div class="absolute top-0 inset-x-0 p-4 flex items-start justify-between pointer-events-none" on:pointerdown={stop}>
-        <A href="/" data-testid="station-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold 2xl:px-6 2xl:py-3 2xl:text-xl">
+        <HomePill scene={() => root} toward="moon" testid="station-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold 2xl:px-6 2xl:py-3 2xl:text-xl">
           ← Home
-        </A>
+        </HomePill>
         <div class="flex gap-2">
           <Show when={hud.mode === "scope"}>
             <button type="button" data-testid="station-back" onClick={() => station?.leaveScope()} class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
