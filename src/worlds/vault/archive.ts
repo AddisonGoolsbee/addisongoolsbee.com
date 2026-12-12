@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { palette } from "../../palette";
 import { floorDisc, glowPoints, ROCK } from "./antechamber";
 import { Builder, bakedMaterial, canvasTexture, color, hash, litMaterial, rockLathe, type BakeLight } from "./geo";
-import { ARCADE_ANGLE, ARCHIVE, aroundArchive, DOOR, FACE_Z, LADDER_ANGLE, TUNNEL, TUNNEL_HALF, VERSION_ANGLES, type V3 } from "./layout";
+import { ARCADE_ANGLE, ARCHIVE, aroundArchive, DOOR, FACE_Z, TUNNEL, TUNNEL_HALF, VERSION_ANGLES, type V3 } from "./layout";
 import { createOdometer } from "./odometer";
 import { OPENING } from "./versionDoors";
 
@@ -16,7 +16,6 @@ export const openings = [
   { angle: 180, half: TUNNEL_HALF + 7.5, top: 5.6 },
 ];
 
-export const LADDER = { bottom: 8.35, top: 7.7, topY: 5.75 };
 
 const sconceAngles = (() => {
   const sorted = [...openings].sort((a, b) => a.angle - b.angle);
@@ -25,7 +24,7 @@ const sconceAngles = (() => {
     const span = ((next.angle - o.angle + 360) % 360) / 2;
     const a = o.angle + span;
     return a > 180 ? a - 360 : a;
-  }).filter((a) => Math.abs(a - LADDER_ANGLE) > 6);
+  });
 })();
 
 const at = (angle: number, r: number, y: number): V3 => {
@@ -105,46 +104,6 @@ function tunnel(b: Builder) {
   b.ring([0, DOOR.y, pz], TUNNEL.r, TUNNEL.r + 0.25, -0.2, 0, 24, color("#c9a24a"), color("#8a6a24"));
 }
 
-function ladder(b: Builder) {
-  const iron = color("#3a3f4c");
-  const steps = 16;
-  for (const side of [-0.28, 0.28]) {
-    for (let i = 0; i < steps; i++) {
-      const u0 = i / steps;
-      const u1 = (i + 1) / steps;
-      const p = (u: number) => {
-        const r = LADDER.bottom + (LADDER.top - LADDER.bottom) * u;
-        const base = aroundArchive(LADDER_ANGLE, r);
-        const a = (LADDER_ANGLE * Math.PI) / 180;
-        return [base.x + Math.cos(a) * side, LADDER.topY * u, base.z + Math.sin(a) * side] as V3;
-      };
-      const q0 = p(u0);
-      const q1 = p(u1);
-      b.box([Math.min(q0[0], q1[0]) - 0.035, q0[1], Math.min(q0[2], q1[2]) - 0.035], [Math.max(q0[0], q1[0]) + 0.035, q1[1], Math.max(q0[2], q1[2]) + 0.035], iron);
-    }
-  }
-  for (let y = 0.35; y < LADDER.topY - 0.1; y += 0.36) {
-    const u = y / LADDER.topY;
-    const r = LADDER.bottom + (LADDER.top - LADDER.bottom) * u;
-    const a = (LADDER_ANGLE * Math.PI) / 180;
-    const c = aroundArchive(LADDER_ANGLE, r);
-    const dx = Math.cos(a) * 0.28;
-    const dz = Math.sin(a) * 0.28;
-    for (let k = 0; k < 5; k++) {
-      const t0 = -1 + (k * 2) / 5;
-      const t1 = -1 + ((k + 1) * 2) / 5;
-      b.box(
-        [Math.min(c.x + dx * t0, c.x + dx * t1) - 0.022, y - 0.022, Math.min(c.z + dz * t0, c.z + dz * t1) - 0.022],
-        [Math.max(c.x + dx * t0, c.x + dx * t1) + 0.022, y + 0.022, Math.max(c.z + dz * t0, c.z + dz * t1) + 0.022],
-        color("#c9a24a").multiplyScalar(0.8),
-      );
-    }
-  }
-  const top = aroundArchive(LADDER_ANGLE, LADDER.top - 0.1);
-  b.cylinder([top.x, LADDER.topY + 0.15, top.z], 0.7, 0.7, 1.4, 12, color("#4b536a"), { inward: true });
-  b.cylinder([top.x, LADDER.topY + 0.1, top.z], 0.78, 0.72, 0.12, 12, color("#c9a24a"));
-}
-
 function sconce(b: Builder, angle: number) {
   const p = at(angle, ARCHIVE.r - 0.25, 2.65);
   const w = at(angle, ARCHIVE.r - 0.02, 2.65);
@@ -213,11 +172,10 @@ export function buildArchive(glowTex: THREE.Texture) {
       cz: ARCHIVE.z,
       seed: 17,
       bump: 0.06,
-      skip: (a, y) => (Math.abs(Math.abs(a) - 180) < 22 && y < 5.2) || (Math.abs(a - LADDER_ANGLE) < 6 && y > 5),
+      skip: (a, y) => (Math.abs(Math.abs(a) - 180) < 22 && y < 5.2),
     },
   );
   tunnel(b);
-  ladder(b);
   pedestal(b);
   const sconces = sconceAngles.map((a) => sconce(b, a));
 
@@ -257,23 +215,8 @@ export function buildArchive(glowTex: THREE.Texture) {
     return odometer;
   };
 
-  const hatchTop = aroundArchive(LADDER_ANGLE, LADDER.top - 0.1);
-  const hatchPivot = new THREE.Group();
-  hatchPivot.position.set(hatchTop.x - 0.62, LADDER.topY + 0.18, hatchTop.z);
-  const hb = new Builder();
-  hb.cylinder([0.62, 0, 0], 0.64, 0.64, 0.1, 12, color("#5d6680"), { caps: true });
-  hb.box([0.45, -0.12, -0.05], [0.79, -0.02, 0.05], color("#c9a24a"));
-  const hatch = new THREE.Mesh(hb.geometry(), litMaterial());
-  hatchPivot.add(hatch);
-  group.add(hatchPivot);
-  const moonlight = new THREE.Mesh(new THREE.CircleGeometry(0.66, 16), new THREE.MeshBasicMaterial({ color: "#dfe7ff", fog: false }));
-  moonlight.rotation.x = Math.PI / 2;
-  moonlight.position.set(hatchTop.x, LADDER.topY + 1.5, hatchTop.z);
-  moonlight.visible = false;
-  group.add(moonlight);
-
   const hand = highFiveHand();
   group.add(hand);
 
-  return { group, material, sconceGlow, sconceFull, placeOdometer, hatchPivot, moonlight, hand };
+  return { group, material, sconceGlow, sconceFull, placeOdometer, hand };
 }

@@ -49,6 +49,31 @@ async function openVault(page: Page) {
   await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
 }
 
+type Handed = { edge: string; offset: number[]; yaw: number; pitch: number; velocity: number[]; phase?: string; t?: number };
+
+async function arrive(page: Page, handoff: Handed) {
+  await page.goto("/");
+  await page.evaluate((h) => {
+    history.pushState({ handoff: h }, "", "/vault");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, handoff);
+  await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+}
+
+function recordHandoffs(page: Page) {
+  return page.addInitScript(() => {
+    const w = window as unknown as { __handed: unknown[] };
+    w.__handed = [];
+    const push = history.pushState.bind(history);
+    history.pushState = (state, unused, url) => {
+      if (state && typeof state === "object" && "handoff" in state) w.__handed.push((state as { handoff: unknown }).handoff);
+      push(state, unused, url);
+    };
+  });
+}
+
+const handed = (page: Page) => page.evaluate(() => (window as unknown as { __handed: Handed[] }).__handed);
+
 async function landed(page: Page) {
   await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 20_000 });
 }
@@ -102,14 +127,14 @@ test.describe("vault", () => {
     await watchResources(page);
   });
 
-  test("falls into the antechamber facing the door, paints the room and explains nothing", async ({ page }) => {
+  test("a direct visit stands at the shaft foot facing the door, paints the room and explains nothing", async ({ page }) => {
     await openVault(page);
-    await expect(vault(page)).toHaveAttribute("data-phase", "fall");
-    await landed(page);
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk");
     const view = await page.evaluate(() => ({ yaw: window.__look!.yaw, pitch: window.__look!.pitch }));
     expect(Math.abs(view.yaw)).toBeLessThan(0.05);
-    expect(view.pitch).toBeGreaterThan(0);
-    expect(view.pitch).toBeLessThan(0.2);
+    expect(Math.abs(view.pitch)).toBeLessThan(0.05);
+    const at = await hooks(page, (v) => v.where());
+    expect(Math.hypot(at.x, at.z)).toBeLessThan(0.5);
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
     await expect(vault(page)).toHaveAttribute("data-area", "antechamber");
     expect((await page.getByTestId("vault-canvas").screenshot()).byteLength).toBeGreaterThan(30_000);
@@ -282,7 +307,83 @@ test.describe("vault", () => {
     await expect(vault(page)).toHaveAttribute("data-area", "archive");
   });
 
-  for (const route of ["/arcade", "/v0_1"]) {
+  test("falling in from the moon hatch keeps the handed heading and speed, and lands at the shaft foot", async ({ page }) => {
+    await arrive(page, { edge: "shaft", offset: [0.2, -3, -0.1], yaw: 0.4, pitch: -0.3, velocity: [0, -6, 0], phase: "fall" });
+    await expect(vault(page)).toHaveAttribute("data-phase", "fall");
+    const first = await hooks(page, (v) => v.where());
+    expect(first.y).toBeGreaterThan(15);
+    expect(first.yaw).toBeCloseTo(0.4, 2);
+    expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff)).toBeUndefined();
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 20_000 });
+    const at = await hooks(page, (v) => v.where());
+    expect(Math.hypot(at.x - 0.2, at.z + 0.1)).toBeLessThan(0.5);
+    expect(at.y).toBeLessThan(0.1);
+  });
+
+  test("climbing down from the moon holds the rungs", async ({ page }) => {
+    await arrive(page, { edge: "shaft", offset: [0.45, -3, 0], yaw: -Math.PI / 2, pitch: 0, velocity: [0, 0, 0], phase: "climb" });
+    await page.waitForTimeout(1200);
+    expect((await hooks(page, (v) => v.where())).y).toBeGreaterThan(22);
+    await page.keyboard.down("KeyS");
+    await expect.poll(async () => (await hooks(page, (v) => v.where())).y, { timeout: 8_000 }).toBeLessThan(21);
+    await page.keyboard.up("KeyS");
+  });
+
+  test("the rungs at the shaft foot climb all the way up and hand off to the moon at the same depth", async ({ page }) => {
+    test.setTimeout(60_000);
+    await recordHandoffs(page);
+    await openVault(page);
+    await hooks(page, (v) => {
+      const s = v.shaftSpot();
+      v.teleport(s.x, s.z, s.yaw);
+    });
+    await page.keyboard.down("ShiftLeft");
+    await page.keyboard.down("KeyW");
+    await expect(page).toHaveURL(/\/moon$/, { timeout: 40_000 });
+    await page.keyboard.up("KeyW");
+    await page.keyboard.up("ShiftLeft");
+    const [h] = await handed(page);
+    expect(h.edge).toBe("shaft");
+    expect(h.phase).toBe("climb");
+    expect(h.offset[1]).toBeGreaterThan(-3.3);
+    expect(h.offset[1]).toBeLessThan(-2.5);
+    expect(h.velocity[1]).toBeGreaterThan(0);
+  });
+
+  test("the broken cabinet seats you in a freight capsule that rides up and hands off to the arcade", async ({ page }) => {
+    test.setTimeout(60_000);
+    await recordHandoffs(page);
+    await openSolved(page);
+    const spot = await hooks(page, (v) => v.doorSpot("/arcade"));
+    await page.waitForTimeout(600);
+    await hooks(page, (v, s: { x: number; z: number; yaw: number }) => v.teleport(s.x, s.z, s.yaw), spot);
+    await page.keyboard.down("KeyW");
+    await expect(vault(page)).toHaveAttribute("data-phase", "ride", { timeout: 20_000 });
+    await page.keyboard.up("KeyW");
+    await expect(page).toHaveURL(/\/arcade$/, { timeout: 20_000 });
+    const [h] = await handed(page);
+    expect(h.edge).toBe("freight");
+    expect(h.phase).toBe("ride");
+    expect(h.offset[0]).toBeCloseTo(0, 1);
+    expect(h.offset[2]).toBeCloseTo(-1.5, 1);
+    expect(h.velocity[1]).toBeGreaterThan(5);
+  });
+
+  test("arriving by freight rides down into the cabinet and steps out into the archive", async ({ page }) => {
+    await arrive(page, { edge: "freight", offset: [0, 6, -1.5], yaw: Math.PI, pitch: 0, velocity: [0, -9, 0], phase: "ride" });
+    await expect(vault(page)).toHaveAttribute("data-phase", "ride");
+    await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 10_000 });
+    await expect(vault(page)).toHaveAttribute("data-area", "archive");
+    await expect(vault(page)).toHaveAttribute("data-lock", "open");
+    await expect.poll(async () => (await state(page)).cabinet).toBeGreaterThan(0.6);
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(1500);
+    await page.keyboard.up("KeyW");
+    const at = await hooks(page, (v) => v.where());
+    expect(Math.hypot(at.x, at.z + 16.6)).toBeLessThan(6.5);
+  });
+
+  for (const route of ["/v0_1"]) {
     test(`walking into ${route} pushes it open and goes through`, async ({ page }) => {
       test.setTimeout(60_000);
       await openSolved(page);
@@ -371,21 +472,6 @@ test.describe("vault", () => {
     await page.mouse.up();
     await expect(vault(page)).toHaveAttribute("data-highfives", String(HIGH_FIVES_AFTER));
     expect(await page.evaluate(() => window.__counterPosts)).toBe(1);
-  });
-
-  test("climbing the ladder leads out to the moon", async ({ page }) => {
-    test.setTimeout(60_000);
-    await openSolved(page);
-    await hooks(page, (v) => {
-      const s = v.ladderSpot();
-      v.teleport(s.x, s.z, s.yaw);
-    });
-    const seen: string[] = [];
-    page.on("framenavigated", (f) => seen.push(f.url()));
-    await page.keyboard.down("KeyW");
-    await expect(page).toHaveURL(/\/moon/, { timeout: 30_000 });
-    await page.keyboard.up("KeyW");
-    expect(seen.some((u) => u.endsWith("/moon?from=vault"))).toBe(true);
   });
 
   test("Back from Home returns to where you stood", async ({ page }) => {

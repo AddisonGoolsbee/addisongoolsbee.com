@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { createInteract, type Grip, type Target } from "../../engine/interact";
 import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
 import { box, CharacterController, convex, convexObject, Grabber, uniform, World, type Body, type Centered } from "../../engine/physics3d";
+import type { Handoff } from "../../engine/handoff";
+import { absolute, frameOf, placeOn, relative } from "../../engine/portals";
+import { addHatchShaftColliders } from "../../engine/props/hatchShaft";
 import { createJug } from "../../engine/props/jug";
 import { createRenderer, disposeShared, disposeTree, fit } from "../../engine/style";
 import { palette } from "../../palette";
@@ -11,9 +14,10 @@ import type { Use } from "../../pocket/types";
 import { TUBE_PLACE } from "../../pocket/vaultArchive";
 import { buildAntechamber, flicker } from "./antechamber";
 import { createLooseCrates } from "./crates";
-import { buildArchive, LADDER } from "./archive";
+import { buildArchive } from "./archive";
 import { VaultAudio } from "./audio";
 import { createCabinet } from "./cabinet";
+import { buildCapsule, buildFreightTube, FREIGHT, freightRide } from "./freight";
 import { VaultDoor, type DoorEvent } from "./door";
 import { addRooms, wrapDeg } from "./colliders";
 import { buildFinds } from "./finds";
@@ -29,7 +33,8 @@ import {
   EYE,
   FACE_Z,
   JUGS,
-  LADDER_ANGLE,
+  ANTE,
+  SHAFT,
   VERSION_ANGLES,
 } from "./layout";
 import { DialDrag, lockedAt, openLock, POSITIONS, pull, step, tried, type Lock, type LockEvent } from "./lock";
@@ -40,7 +45,7 @@ import { capsule, createTube } from "./tube";
 import { createVersionDoor, OPENING } from "./versionDoors";
 import { archiveVersions } from "./versions";
 
-export type Phase = "fall" | "walk" | "leaving";
+export type Phase = "fall" | "walk" | "ride" | "leaving";
 
 export interface Spot {
   x: number;
@@ -65,16 +70,18 @@ export interface VaultOptions {
   canvas: HTMLCanvasElement;
   solved: boolean;
   spawn: Spot | null;
+  arrival: Handoff | null;
   reducedMotion: boolean;
   highfives: Promise<number>;
   highFive(): Promise<number>;
   hud(state: Partial<HudState>): void;
   leave(route: string, spot: Spot | null): void;
+  handoff(route: string, h: Handoff, spot: Spot): void;
+  rendered(): void;
 }
 
 type V3 = [number, number, number];
 
-const FALL_FROM = 19;
 const Y = new THREE.Vector3(0, 1, 0);
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
@@ -100,6 +107,9 @@ export function createVault(opts: VaultOptions) {
 
   const world = new World({ gravity: [uniform(new THREE.Vector3(0, -9.8, 0))] });
   addRooms(world);
+  addHatchShaftColliders(world, ante.shaft);
+  for (const z of [-SHAFT.rail, SHAFT.rail])
+    world.add({ shape: box(0.06, ANTE.ceiling, 0.06), kind: "static", position: new THREE.Vector3(SHAFT.rungX, ANTE.ceiling / 2, z), grabbable: false, name: "rail" });
 
   let lock: Lock = opts.solved ? openLock(combination) : lockedAt(0);
   const drag = new DialDrag();
@@ -131,8 +141,17 @@ export function createVault(opts: VaultOptions) {
   const cab = aroundArchive(ARCADE_ANGLE, ARCHIVE.r);
   cabinet.group.position.set(cab.x, 0, cab.z);
   cabinet.group.rotation.y = cab.facing;
-  scene.add(finds.group, tube.group, board.group, cabinet.group);
+  const freightFrame = frameOf("freight", "vault");
+  const shaftFrame = frameOf("shaft", "vault");
+  const freight = placeOn(new THREE.Group(), freightFrame);
+  const pod = buildCapsule();
+  pod.position.set(0, CABINET.y0, -FREIGHT.seat);
+  const freightTube = buildFreightTube();
+  freightTube.position.z = -FREIGHT.seat;
+  freight.add(freightTube, pod);
+  scene.add(finds.group, tube.group, board.group, cabinet.group, freight);
   scene.updateMatrixWorld(true);
+  const seat = freight.localToWorld(new THREE.Vector3(0, 0, -FREIGHT.seat));
 
   const followers: { body: Body; object: THREE.Object3D; center: THREE.Vector3; gone?: () => boolean }[] = [];
   const follow = (object: THREE.Object3D, { shape, center }: Centered, gone?: () => boolean) => {
@@ -318,8 +337,9 @@ export function createVault(opts: VaultOptions) {
   let litLamps = 0;
   let lampTimer = -1;
   let leaving: { route: string; spot: Spot | null; t: number; push: THREE.Vector3 } | null = null;
-  let hatchOpen = 0;
-  let hatchV = 0;
+  let ride: { t: number; up: boolean; from: number; v: number; end: number; eye: THREE.Vector3; rushing: boolean } | null = null;
+  let alighting = false;
+  let outgoing: { route: string; h: Handoff; spot: Spot } | null = null;
   let time = 0;
   let count: number | null = null;
   let counted = false;
@@ -710,12 +730,25 @@ export function createVault(opts: VaultOptions) {
   const feet = new THREE.Vector3();
   const toLocal = (o: { x: number; z: number; facing: number }) => new THREE.Vector3(feet.x - o.x, 0, feet.z - o.z).applyAxisAngle(Y, -o.facing);
 
-  const start = opts.spawn ?? (calm ? { x: 0, z: 0.4, yaw: 0 } : null);
-  const character = new CharacterController(world, { position: new THREE.Vector3(start?.x ?? 0, start ? 0 : FALL_FROM, start?.z ?? 0.4), eye: EYE, speed: 3.2, sprint: 1.6 });
-  if (start) look.set(start.yaw, 0);
-  else {
-    phase = "fall";
-    look.set(0.85, -1.3);
+  const FOOT: Spot = { x: 0, z: 0.2, yaw: 0 };
+  const arrival = opts.arrival?.edge === "shaft" || opts.arrival?.edge === "freight" ? opts.arrival : null;
+  const pose = arrival && absolute(arrival.edge === "shaft" ? shaftFrame : freightFrame, arrival);
+  const riding = arrival?.edge === "freight" && arrival.phase === "ride";
+  const start = riding ? { x: seat.x, z: seat.z } : pose ? { x: pose.position[0], z: pose.position[2] } : (opts.spawn ?? FOOT);
+  const character = new CharacterController(world, { position: new THREE.Vector3(start.x, pose && !riding ? pose.position[1] : 0, start.z), eye: EYE, speed: 3.2, sprint: 1.6 });
+  if (pose) look.set(Math.atan2(-pose.look[0], -pose.look[2]), Math.asin(Math.max(-1, Math.min(1, pose.look[1]))));
+  else look.set((start as Spot).yaw, 0);
+  if (arrival?.edge === "shaft") {
+    character.body.velocity.set(...pose!.velocity);
+    if (arrival.phase === "climb") character.fly(true);
+    else phase = "fall";
+  }
+  if (riding) {
+    const drop = Math.max(0, arrival!.offset[1]);
+    const end = drop > 0 ? Math.min(1.2, (2 * drop) / Math.abs(arrival!.velocity[1])) : 0;
+    ride = { t: 0, up: false, from: CABINET.y0 + drop, v: end ? (2 * drop) / end : 0, end, eye: new THREE.Vector3(), rushing: false };
+    character.fly(true);
+    phase = "ride";
   }
   hud.phase = phase;
   opts.hud({ ...hud });
@@ -768,13 +801,15 @@ export function createVault(opts: VaultOptions) {
 
   const areaAt = (z: number): HudState["area"] => (z < ARCHIVE.z + ARCHIVE.r ? "archive" : z < FACE_Z ? "tunnel" : "antechamber");
   const heading = new THREE.Vector3();
-  const ladderWalk = () => {
-    const dx = feet.x - ARCHIVE.x;
-    const dz = feet.z - ARCHIVE.z;
-    const angle = (Math.atan2(dx, -dz) * 180) / Math.PI;
-    const out = new THREE.Vector3(dx, 0, dz).normalize();
+  const footPose = () => ({ position: feet.toArray() as V3, look: camera.getWorldDirection(new THREE.Vector3()).toArray() as V3, velocity: character.body.velocity.toArray() as V3 });
+  const leaveBy = (route: string, h: Handoff, spot: Spot) => {
+    if (outgoing) return;
+    outgoing = { route, h, spot };
+    setPhase("leaving");
+  };
+  const shaftWalk = () => {
     heading.set(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
-    const at = Math.hypot(dx, dz) > ARCHIVE.walk - 0.7 && Math.abs(wrapDeg(angle - LADDER_ANGLE)) < 4.5 && heading.dot(out) > 0.55;
+    const at = Math.hypot(feet.x, feet.z) < SHAFT.r && feet.x > 0.1 && Math.abs(feet.z) < SHAFT.rail && heading.x > 0.55;
     const c = character;
     const climbing = at && phase === "walk" && (c.input.z > 0 || feet.y > 0.25);
     if (climbing !== (c.mode === "fly")) c.fly(climbing);
@@ -783,16 +818,49 @@ export function createVault(opts: VaultOptions) {
       return;
     }
     c.pitch = 1.35;
-    if (Math.abs(feet.y - climbed) > 0.32) {
+    if (Math.abs(feet.y - climbed) > 0.42) {
       climbed = feet.y;
       audio.play("rung", 0.9 + hash(Math.round(feet.y * 3)) * 0.15);
     }
-    if (feet.y > LADDER.topY - EYE - 0.55 && hatchOpen === 0) {
-      hatchOpen = 0.001;
-      archive.moonlight.visible = true;
-      audio.play("hatch");
+    if (feet.y > SHAFT.hatch - 3) leaveBy("/moon", { edge: "shaft", ...relative(shaftFrame, footPose()), phase: "climb" }, FOOT);
+  };
+  const podEye = (out: THREE.Vector3) => pod.localToWorld(out.set(0, FREIGHT.eye, 0));
+  const boardPod = () => {
+    ride = { t: 0, up: true, from: CABINET.y0, v: 0, end: FREIGHT.cut, eye: camera.position.clone(), rushing: false };
+    character.teleport(seat);
+    character.body.velocity.set(0, 0, 0);
+    character.fly(true);
+    setPhase("ride");
+    audio.play("hatch");
+  };
+  const updateRide = (dt: number) => {
+    if (!ride) return;
+    ride.t += dt;
+    if (ride.up) {
+      const { y, v } = freightRide(ride.t);
+      pod.position.y = y;
+      if (ride.t > FREIGHT.board && !ride.rushing) {
+        ride.rushing = true;
+        audio.play("whoosh");
+      }
+      if (ride.t >= FREIGHT.cut && !outgoing) {
+        const feetAt = pod.getWorldPosition(new THREE.Vector3());
+        const look3 = camera.getWorldDirection(new THREE.Vector3());
+        leaveBy("/arcade", { edge: "freight", ...relative(freightFrame, { position: feetAt.toArray() as V3, look: look3.toArray() as V3, velocity: [0, v, 0] }), phase: "ride", t: ride.t }, facingIn(ARCADE_ANGLE, 6.2));
+      }
+      return;
     }
-    if (feet.y > LADDER.topY - EYE - 0.2) leaveThrough("/moon?from=vault", facingIn(LADDER_ANGLE, 6.2), "#e8edff", Y.clone());
+    if (ride.t < ride.end) {
+      pod.position.y = ride.from - ride.v * ride.t + (0.5 * ride.v * ride.t * ride.t) / ride.end;
+      return;
+    }
+    pod.position.y = CABINET.y0;
+    ride = null;
+    character.fly(false);
+    broken = true;
+    alighting = true;
+    audio.play("thud", 0.8);
+    setPhase("walk");
   };
 
   let shoved = 0;
@@ -818,10 +886,10 @@ export function createVault(opts: VaultOptions) {
     if (!near) broken = false;
     shoved = pressing(cab, lc, CABINET.front, CABINET.w / 2) ? shoved + dt : 0;
     if (shoved > 0.35) broken = true;
-    cabinet.update(dt, broken || leaving?.route === "/arcade", time);
-    if (phase === "walk" && cabinet.progress > 0.6 && Math.abs(lc.x) < CABINET.w / 2 && lc.z < -0.2) {
-      leaveThrough("/arcade", facingIn(ARCADE_ANGLE, 6.2), palette.portal, new THREE.Vector3(Math.sin(deg(ARCADE_ANGLE)), 0, -Math.cos(deg(ARCADE_ANGLE))));
-    }
+    cabinet.update(dt, broken, time);
+    const inside = Math.abs(lc.x) < CABINET.w / 2 && lc.z < -0.2;
+    if (!inside) alighting = false;
+    if (phase === "walk" && !ride && !alighting && cabinet.progress > 0.6 && inside) boardPod();
     const atDoor = phase === "walk" && versionDoors.some(nearDoor);
     if (!atDoor) rewind = false;
     pocket.at("vault:version-door", atDoor && !rewind);
@@ -844,10 +912,6 @@ export function createVault(opts: VaultOptions) {
       } else door.showTumblers(wrongShown, lock.value, Math.floor(answerT * 5) % 2 ? "empty" : "wrong");
     }
     const c = character;
-    if (phase === "fall") {
-      const u = smooth(1 - Math.max(0, c.feet.y) / FALL_FROM);
-      look.set(0.85 * (1 - u), -1.3 + 1.38 * u);
-    }
     c.yaw = look.yaw;
     c.pitch = look.pitch;
     if (phase === "walk") controls.read(c.input);
@@ -855,7 +919,7 @@ export function createVault(opts: VaultOptions) {
     if (interact.gripping && (interact.hovered?.id === "dial" || interact.hovered?.id === "wheel")) Object.assign(c.input, { x: 0, z: 0, jump: false });
     feet.copy(c.feet);
     findThings();
-    ladderWalk();
+    shaftWalk();
     grabber.aim(c.eye(1), aimDir());
     world.step(dt);
     world.sync();
@@ -928,13 +992,13 @@ export function createVault(opts: VaultOptions) {
     tube.update(dt);
     board.update(dt, time);
 
-    if (hatchOpen > 0) {
-      hatchV += ((1 - hatchOpen) * 60 - hatchV * 6) * dt;
-      hatchOpen += hatchV * dt;
-      archive.hatchPivot.rotation.z = hatchOpen * 1.9;
-    }
+    updateRide(dt);
 
     c.place(camera, look.pitch, world.alpha, dt, { fov: baseFov, reduced: calm });
+    if (ride) {
+      const target = podEye(new THREE.Vector3());
+      camera.position.copy(ride.up && ride.t < FREIGHT.board ? ride.eye.lerp(target, smooth(ride.t / FREIGHT.board)) : target);
+    }
     if (leaving) {
       leaving.t += dt;
       camera.position.addScaledVector(leaving.push, 1.1 * smooth(leaving.t / 0.75));
@@ -969,6 +1033,7 @@ export function createVault(opts: VaultOptions) {
   window.addEventListener("keydown", wake);
 
   let raf = 0;
+  let sent = false;
   let last = performance.now();
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
@@ -977,7 +1042,14 @@ export function createVault(opts: VaultOptions) {
     update(dt);
     pocketHand.update(dt);
     renderer.render(scene, camera);
-    if (!hud.ready) pushHud({ ready: true });
+    if (!hud.ready) {
+      pushHud({ ready: true });
+      opts.rendered();
+    }
+    if (outgoing && !sent) {
+      sent = true;
+      opts.handoff(outgoing.route, outgoing.h, outgoing.spot);
+    }
   };
   const onVisibility = () => {
     cancelAnimationFrame(raf);
@@ -1036,9 +1108,8 @@ export function createVault(opts: VaultOptions) {
       const p = aroundArchive(angle, ARCHIVE.r - 1.9);
       return { x: p.x, z: p.z, yaw: -deg(angle) };
     },
-    ladderSpot() {
-      const p = aroundArchive(LADDER_ANGLE, ARCHIVE.walk - 0.4);
-      return { x: p.x, z: p.z, yaw: -deg(LADDER_ANGLE) };
+    shaftSpot() {
+      return { x: 0.25, z: 0, yaw: -Math.PI / 2 };
     },
     where() {
       return { x: feet.x, y: feet.y, z: feet.z, yaw: look.yaw };
@@ -1077,7 +1148,8 @@ export function createVault(opts: VaultOptions) {
   return {
     spot(): Spot | null {
       if (leaving) return leaving.spot;
-      if (phase === "fall" || character.mode === "fly") return null;
+      if (outgoing) return outgoing.spot;
+      if (phase === "fall" || phase === "ride" || character.mode === "fly") return null;
       return { x: feet.x, z: feet.z, yaw: look.yaw };
     },
     test,

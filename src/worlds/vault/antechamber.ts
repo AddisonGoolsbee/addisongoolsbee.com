@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { palette } from "../../palette";
-import { Builder, bakedMaterial, canvasTexture, color, hash, rockLathe, type BakeLight } from "./geo";
+import { Builder, bakedMaterial, canvasTexture, color, hash, litMaterial, rockLathe, type BakeLight } from "./geo";
+import { frameOf, placeOn } from "../../engine/portals";
+import { buildHatchShaft, type HatchShaft } from "../../engine/props/hatchShaft";
 import { ANTE, COLUMN, CRATES, DOOR, FACE_Z, SHAFT, SLAB, type V3 } from "./layout";
 import { buildMural, footprints, lampPosition, lamps, muralAim, muralEye, mushrooms } from "./puzzle";
 
@@ -260,6 +262,21 @@ export function flicker(g: Glows, t: number, level = 1) {
   attr.needsUpdate = true;
 }
 
+function buildShaft(): HatchShaft & { rails: THREE.Mesh } {
+  const tube = buildHatchShaft(SHAFT.hatch - ANTE.ceiling);
+  const ladder = buildHatchShaft(SHAFT.hatch);
+  tube.rungs.geometry.dispose();
+  ladder.lining.geometry.dispose();
+  const group = new THREE.Group();
+  placeOn(group, frameOf("shaft", "vault"));
+  group.name = "vault-shaft";
+  const rb = new Builder();
+  for (const z of [-SHAFT.rail, SHAFT.rail]) rb.box([SHAFT.rungX - 0.03, -SHAFT.hatch, z - 0.03], [SHAFT.rungX + 0.03, ANTE.ceiling - SHAFT.hatch, z + 0.03], color("#6e5a2a"));
+  const rails = new THREE.Mesh(rb.geometry(), litMaterial());
+  group.add(tube.lining, ladder.rungs, rails);
+  return { group, lining: tube.lining, rungs: ladder.rungs, rails, depth: SHAFT.hatch, depths: ladder.depths };
+}
+
 export function buildAntechamber(glowTex: THREE.Texture) {
   const group = new THREE.Group();
   const b = new Builder();
@@ -296,18 +313,6 @@ export function buildAntechamber(glowTex: THREE.Texture) {
     ROCK,
     { cx: 0, cz: 0, seed: 3, bump: 0.07, skip: (a, y) => (Math.abs(a) < 24 && y < 4.7) },
   );
-
-  const shaftRings: [number, number][] = [];
-  for (let y = ANTE.ceiling; y <= SHAFT.top; y += 2.2) shaftRings.push([SHAFT.r + (hash(y) - 0.5) * 0.1, y]);
-  rockLathe(b, shaftRings, 12, ROCK.clone().multiplyScalar(0.8), { cx: 0, cz: 0, seed: 11, bump: 0.05 });
-  const shaftGlow: V3[] = [];
-  for (let y = 8; y < SHAFT.hatch - 1; y += 3.4) {
-    b.cylinder([0, y, 0], SHAFT.r - 0.06, SHAFT.r - 0.06, 0.22, 16, PLATE, { inward: true });
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2 + y;
-      shaftGlow.push([Math.sin(a) * (SHAFT.r - 0.12), y + 0.11, -Math.cos(a) * (SHAFT.r - 0.12)]);
-    }
-  }
 
   const half = 3.4;
   const segs = 32;
@@ -399,8 +404,9 @@ export function buildAntechamber(glowTex: THREE.Texture) {
     0.55,
     glowTex,
   );
-  const ringGlow = glowPoints(shaftGlow, color("#9fb6ff"), 0.6, glowTex);
-  group.add(lampGlow.points, capGlow.points, ringGlow.points);
+  group.add(lampGlow.points, capGlow.points);
+  const shaft = buildShaft();
+  group.add(shaft.group);
 
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), new THREE.MeshLambertMaterial({ map: plaqueTexture() }));
   plaque.position.set(3.38, 1.5, FACE_Z + 0.07);
@@ -409,5 +415,5 @@ export function buildAntechamber(glowTex: THREE.Texture) {
   plaque.add(backing);
   group.add(plaque);
 
-  return { group, plaque, lampGlow, capGlow, ringGlow };
+  return { group, plaque, lampGlow, capGlow, shaft };
 }
