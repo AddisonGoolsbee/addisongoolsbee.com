@@ -66,7 +66,7 @@ const edges = {
     both: false,
     frames: {
       home: { unframed: "2D page: the berry planet in features/space" },
-      arcade: { pending: "the landing approach onto the berry planet (arcade room/scene.ts), not built yet" },
+      arcade: { unframed: "scripted: the landing approach onto the berry planet, ending at the foot of the stairs (arcade room/scene.ts)" },
     },
   },
   "stage-door": {
@@ -75,7 +75,7 @@ const edges = {
     both: true,
     frames: {
       backstage: { unframed: "2D page: the STAGE DOOR in features/backstage" },
-      moon: { pending: "the brick door frame on the catwalk behind the bio card (moon/scene/sky.ts card group), not built yet" },
+      moon: { unframed: "scripted: the brick door on the catwalk behind the bio card (moon/scene/loft.ts), placed by the card layout" },
     },
   },
   shaft: {
@@ -86,7 +86,7 @@ const edges = {
       moon: {
         origin: [18.679079015, 15.382108181, -25.709546647],
         up: [0.529065765, 0.435682446, -0.728196554],
-        forward: [-0.809016994, 0, -0.587785252],
+        forward: [0.809016994, 0, 0.587785252],
       },
       vault: { origin: [0, 27, 0], up: Y, forward: [0, 0, -1] },
     },
@@ -114,7 +114,7 @@ const edges = {
     both: true,
     frames: {
       vault: { origin: [3.925, 0, -9.80170058], up: Y, forward: [0.5, 0, 0.866025404] },
-      arcade: { pending: "the back panel of the FREIGHT cabinet in the arcade room, not built yet" },
+      arcade: { origin: [-4.918790709805658, 0, 3.7743208598540683], up: Y, forward: [0.7933533402912352, 0, -0.6087614290087207] },
     },
   },
   pod: {
@@ -123,7 +123,11 @@ const edges = {
     both: false,
     frames: {
       station: { origin: [-7.3, 0, -33], up: Y, forward: [1, 0, 0] },
-      moon: { pending: "POD_SITE in moon/terrain.ts (heading 150 degrees, 0.5 rad from SPAWN), not built yet" },
+      moon: {
+        origin: [8.306295773, 30.40914485, 14.386926301],
+        up: [0.239712769, 0.877582562, 0.415194696],
+        forward: [-0.438791281, 0.479425539, -0.760008793],
+      },
     },
   },
   "station-dock": {
@@ -157,7 +161,7 @@ const edges = {
     to: "lab",
     both: true,
     frames: {
-      station: { pending: "the LAB hatch on the hub (station/rooms.ts, hubView.ts), not built yet" },
+      station: { origin: [5.939696962, 0, -14.060303038], up: Y, forward: [0.707106781, 0, 0.707106781] },
       lab: { origin: [3.6, 0, 8], up: Y, forward: [0, 0, -1] },
     },
   },
@@ -166,7 +170,7 @@ const edges = {
     to: "galaxy",
     both: false,
     frames: {
-      arcade: { pending: "the LAUNCH door; its node angle depends on the station count, which the FREIGHT cabinet changes" },
+      arcade: { origin: [-4.066871197633017, 0, -1.3966240230867377], up: Y, forward: [-0.945783999449539, 0, -0.32479628443877623] },
       galaxy: { origin: [-140.100505063, 0, -140.100505063], up: [0.707106781, 0, 0.707106781], forward: Y },
     },
   },
@@ -176,7 +180,11 @@ const edges = {
     both: false,
     frames: {
       galaxy: { origin: [-140.100505063, 0, -140.100505063], up: [0.707106781, 0, 0.707106781], forward: Y },
-      arcade: { pending: "the landing approach onto the berry planet (arcade room/scene.ts), not built yet" },
+      arcade: {
+        origin: [12.027236638815127, -6.229878444099086, 9.228823263772206],
+        up: [0.024054473277630252, 0.9995402431118017, 0.01845764652754441],
+        forward: [-0.7929885906282613, 0.03031999999999999, -0.6084815467484646],
+      },
     },
   },
   ring: {

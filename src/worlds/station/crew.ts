@@ -54,8 +54,8 @@ function clockFace() {
 
 function buildClock(group: THREE.Group) {
   const clock = new THREE.Group();
-  clock.position.copy(hubWall(45, 0.03));
-  clock.rotation.y = (-3 * Math.PI) / 4;
+  clock.position.copy(hubWall(225, 0.03));
+  clock.rotation.y = Math.PI / 4;
   group.add(clock);
   const plate = new Builder();
   plate.disc([0, 2.05, 0.02], [0, 0, 1], 0.42, 16, color("#363d52"));

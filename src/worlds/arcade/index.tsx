@@ -1,5 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack, type Component } from "solid-js";
-import { A, useNavigate, useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
+import HomePill from "../../components/HomePill";
+import { dissolve, leave, take } from "../../engine/handoff";
 import { pocket } from "../../pocket";
 import "./pocket";
 import { catalog, type ArcadeGame } from "./catalog";
@@ -43,6 +45,7 @@ const Arcade: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const touch = window.matchMedia("(pointer: coarse)").matches;
   const opening = untrack(current);
+  const arrival = take();
   const [mode, setMode] = createSignal<Mode>(opening ? "game" : "room");
   const [best, setBest] = createSignal(0);
   const [bests, setBests] = createSignal<Record<string, number | null>>(
@@ -80,10 +83,7 @@ const Arcade: Component = () => {
       }
       return;
     }
-    if (station.kind === "door") {
-      navigate("/");
-      return;
-    }
+    if (station.kind !== "game") return;
     sessionStorage.setItem(LAST_STOP, station.game.meta.id);
     setMode("entering");
     if (room) await room.enter(i);
@@ -115,8 +115,11 @@ const Arcade: Component = () => {
         scores: bests(),
         dates: Object.fromEntries(games.map((g) => [g.meta.id, dateOf(g.meta.id)])),
         showcases: showcases(),
+        arrival: game ? null : arrival,
         onActivate: (i) => void activate(i),
         onReset: reset,
+        handoff: (route, h) => leave(navigate, route, h, canvas),
+        rendered: dissolve,
       });
       if (import.meta.env.DEV) (window as unknown as { __arcade: Room["probe"] }).__arcade = room.probe;
       if (game) room.setPaused(true, !game.meta.sharedAudio);
@@ -284,14 +287,14 @@ const Arcade: Component = () => {
       <canvas ref={canvas} data-testid="arcade-room" aria-hidden="true" class="absolute inset-0 h-full w-full touch-none" />
       <Show when={!current()}>
         <div class="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 transition-opacity duration-300 sm:p-5" classList={{ "opacity-0": mode() === "entering" }}>
-          <A
-            href="/"
-            data-testid="arcade-home"
-            on:pointerdown={(e: PointerEvent) => e.stopPropagation()}
+          <HomePill
+            scene={() => shell}
+            toward="berry"
+            testid="arcade-home"
             class="press pointer-events-auto inline-block rounded-full bg-moonlit px-4 py-2 text-base font-bold text-ink hover:scale-105 2xl:px-6 2xl:py-3 2xl:text-xl"
           >
             ← Home
-          </A>
+          </HomePill>
         </div>
         <Scores />
       </Show>

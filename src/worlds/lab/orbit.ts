@@ -1,7 +1,7 @@
 import { AdditiveBlending, Box3, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, Vector3 } from "three";
 import { TriMesh, planet, uniform, type GravityField, type World } from "../../engine/physics3d";
 import { color, faceted, paint, rock, stars, toon, withOutline } from "../../engine/style";
-import { ROOM } from "./room";
+import { PASSAGE, ROOM } from "./room";
 
 export interface Planetoid {
   name: string;
@@ -28,7 +28,7 @@ export const ORBIT = {
 };
 
 export function fields(): GravityField[] {
-  const room = new Box3(new Vector3(-ROOM.halfX, -1, -ROOM.halfZ), new Vector3(ROOM.halfX, ROOM.height, ROOM.halfZ));
+  const room = new Box3(new Vector3(-ROOM.halfX, -1, -ROOM.halfZ), new Vector3(ROOM.halfX, ROOM.height, PASSAGE.end));
   const p = ORBIT.pebble;
   const k = ORBIT.kumquat;
   return [
@@ -78,7 +78,7 @@ export function buildOrbit(world: World, roomPad: Vector3, roomRing: Mesh) {
   const kumquat = planetoid(world, group, "kumquat", k.center, k.radius, "gold", "gold-deep", 7.1);
   const far = new Mesh(paint(rock(14, 4.4, 2, 0.06, 1), "moon", 0.06), toon("#ffffff", { vertexColors: true }));
   far.position.set(-46, -16, -120);
-  group.add(far, stars(900, 220));
+  group.add(far, stars(900, 2600));
 
   const pebbleTop = surface(pebble, new Vector3(0, 1, 0.15), world);
   const toKumquat = k.center.clone().sub(p.center).normalize();

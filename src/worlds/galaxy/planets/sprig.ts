@@ -2,7 +2,7 @@ import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, Quater
 import { box, capsule, sphere, type Body } from "../../../engine/physics3d";
 import { faceted, toon, withOutline } from "../../../engine/style";
 import { pocket } from "../../../pocket";
-import { SKY_DELAYS, SKY_PLACES, registerSky } from "../../../pocket/sky";
+import { SKY_DELAYS, GALAXY_SKY_PLACES, registerSky } from "../../../pocket/sky";
 import { orient, shaded, tree, type Kit } from "../kit/art";
 import { beside, dir, facing, frame, globe, lift, mix, on, rotateDir, toward } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
@@ -103,7 +103,7 @@ export const sprig: Planet = {
         }
       }),
     );
-    b.place(SKY_PLACES.sprig);
+    b.place(GALAXY_SKY_PLACES.sprig);
     b.target({ id: "sprig-ground", object: ground });
     b.frame((dt) => {
       if (grow < 0) return;

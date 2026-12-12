@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EDGES, absolute, across, basis, frameOf, isFrame, placeOn, relative, type EdgeId, type Frame, type Pose, type V3 } from "../../src/engine/portals";
-import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, RADIUS, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
+import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, POD_SITE, RADIUS, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
 import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/worlds/vault/layout";
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
 import { ROOM } from "../../src/worlds/lab/room";
 import { BERRY, MOON, RING, WICK } from "../../src/worlds/galaxy/layout";
-import { CARD, GALAXY_FRAMES, PERIGEE, PERIGEE_ALTITUDE, POD_SITE, fromMoon, fromStation, turnMoon } from "../../src/worlds/galaxy/sky";
+import { CARD, GALAXY_FRAMES, PERIGEE, PERIGEE_ALTITUDE, fromMoon, fromStation, turnMoon } from "../../src/worlds/galaxy/sky";
+import { DOCK, LANDING, around, inward, planetCenter } from "../../src/worlds/arcade/room/site";
+import { RADIUS as ARCADE_RADIUS, stationAngle } from "../../src/worlds/arcade/room/stations";
 
 const close = (a: V3, b: V3, eps = 1e-6) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], -Math.log10(eps)));
 const unit = (v: V3): V3 => normalize(v);
@@ -88,8 +90,8 @@ describe("edge table", () => {
     }
   });
 
-  it("refuses to convert through a side that has no frame yet", () => {
-    expect(() => frameOf("freight", "arcade")).toThrow(/freight.*arcade/);
+  it("refuses to convert through a side that has no frame", () => {
+    expect(() => frameOf("home-moon", "home")).toThrow(/home-moon.*home/);
   });
 
   it("gives every filled frame a unit up and a forward across it", () => {
@@ -104,7 +106,7 @@ describe("edge table", () => {
 });
 
 describe("frames match the world code", () => {
-  it("moon hatch is the hatch group the moon builds", async () => {
+  it("moon hatch is the hatch group the moon builds, turned so its rungs face away from the hinge", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) as unknown as RenderingContext);
     const { buildHatch } = await import("../../src/worlds/moon/scene/props");
     const { group, hingeDir } = buildHatch();
@@ -112,10 +114,18 @@ describe("frames match the world code", () => {
     const f = frameOf("shaft", "moon");
     close(f.origin, group.position.toArray() as V3, 1e-5);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(group.quaternion);
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion);
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion);
     close(f.up, up.toArray() as V3, 1e-5);
     close(f.forward, forward.toArray() as V3, 1e-5);
-    close(basis(f).right, normalize(hingeDir), 1e-5);
+    close(basis(f).right, scale(normalize(hingeDir), -1), 1e-5);
+  });
+
+  it("moon pod site is POD_SITE on the ground, facing the landing spot", () => {
+    const up = normalize(POD_SITE);
+    const f = frameOf("pod", "moon");
+    close(f.origin, scale(up, surfaceRadius(up)), 1e-5);
+    close(f.up, up, 1e-5);
+    close(f.forward, normalize(tangent(headingTowards(POD_SITE, SPAWN), up)), 1e-5);
   });
 
   it("moon pad is the planted pad", () => {
@@ -147,6 +157,18 @@ describe("frames match the world code", () => {
   it("lab frame sits in the back wall", () => {
     expect(frameOf("lab", "lab").origin[2]).toBe(ROOM.halfZ);
   });
+
+  it("arcade frames sit at the LAUNCH door, the FREIGHT cabinet face and the foot of the stairs", () => {
+    const door = stationAngle(0, 5);
+    close(frameOf("berry-launch", "arcade").origin, around(door, ARCADE_RADIUS));
+    close(frameOf("berry-launch", "arcade").forward, scale(inward(door), -1));
+    close(frameOf("freight", "arcade").origin, around(DOCK.angle, DOCK.face));
+    close(frameOf("freight", "arcade").forward, inward(DOCK.angle));
+    const land = frameOf("berry-land", "arcade");
+    close(land.origin, LANDING.origin);
+    const c = planetCenter();
+    close(land.up, unit([land.origin[0] - c[0], land.origin[1] - c[1], land.origin[2] - c[2]]));
+    });
 
   it("galaxy frames are the galaxy code's moon pad, Perigee airlock, berry and ring faces and card", () => {
     for (const [edge, f] of Object.entries(GALAXY_FRAMES)) {

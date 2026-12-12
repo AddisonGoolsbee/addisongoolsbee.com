@@ -256,7 +256,6 @@ export class Field {
   private snap(s: Shroom) {
     s.state = "held";
     this.interact.release();
-    if (this.look.input === "touch") this.look.touchAim(0.5, 0.5);
     s.off?.();
     s.off = null;
     if (s.body) this.world.remove(s.body);

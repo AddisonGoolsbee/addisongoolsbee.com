@@ -1,7 +1,7 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from "three";
 import type { Frame } from "../../engine/portals";
-import { CARD_DIR, CARD_DISTANCE, PAD, RADIUS, SPAWN, surfaceRadius } from "../moon/terrain";
-import { cross, headingTowards, normalize, scale, sub, surfacePoint, tangent, type V3 } from "../moon/vec";
+import { CARD_DIR, CARD_DISTANCE, PAD, POD_SITE, RADIUS, SPAWN, surfaceRadius } from "../moon/terrain";
+import { cross, headingTowards, normalize, scale, sub, tangent, type V3 } from "../moon/vec";
 import { BERRY, MOON, RING, WICK } from "./layout";
 
 const v = (p: V3) => new Vector3(p[0], p[1], p[2]);
@@ -15,8 +15,6 @@ export const MOON_TURN = new Quaternion().setFromAxisAngle(TO_WICK, MOON_ROLL).m
 export const fromMoon = (p: V3) => v(p).applyQuaternion(MOON_TURN).add(MOON.center);
 export const turnMoon = (d: V3) => v(d).applyQuaternion(MOON_TURN);
 
-const heading = (degrees: number): V3 => [Math.sin((degrees * Math.PI) / 180), 0, -Math.cos((degrees * Math.PI) / 180)];
-export const POD_SITE: V3 = surfacePoint(SPAWN, heading(150), 0.5);
 export const PERIGEE_ALTITUDE = 150;
 
 const padBase = scale(normalize(PAD), surfaceRadius(normalize(PAD)));

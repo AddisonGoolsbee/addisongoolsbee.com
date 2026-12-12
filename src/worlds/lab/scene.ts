@@ -1,14 +1,17 @@
 import { Group, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
-import { CharacterController, Grabber, World, dominantField, solveLaunch, type Body } from "../../engine/physics3d";
+import { CharacterController, Grabber, World, box, dominantField, solveLaunch, type Body } from "../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
+import type { Handoff } from "../../engine/handoff";
 import { createInteract } from "../../engine/interact";
+import { absolute, frameOf, relative } from "../../engine/portals";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
 import { buildOrbit, fields } from "./orbit";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
 import { berryPlanet, crate, feather, flag, juggleBall, moonRock, mushroom, page, ringPlanet, steelBall, vaultDial, type Prop } from "./props";
-import { DROP, RAMP, buildRoom, rampAt } from "./room";
+import { buildMoonBelow, moonMatrix } from "../station/moonBelow";
+import { DOOR, DROP, PASSAGE, RAMP, buildRoom, rampAt } from "./room";
 import { createSound } from "./sound";
 
 export interface LabStatus {
@@ -25,7 +28,9 @@ export interface LabOptions {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   onStatus: (s: LabStatus) => void;
-  onHome: () => void;
+  arrival: Handoff | null;
+  leave: (route: string, handoff: Handoff) => void;
+  shown: () => void;
   onToast: (text: string) => void;
 }
 
@@ -37,6 +42,7 @@ interface Placed {
 }
 
 const SPAWN = new Vector3(0.4, 0, 5.2);
+const LAB_FRAME = frameOf("lab", "lab");
 
 interface JugSpot {
   id: string;
@@ -63,8 +69,6 @@ interface PlacedJug {
   spawn: { position: Vector3; quaternion: Quaternion };
   lost: number;
 }
-const DOOR_HALF = 0.7;
-const DOOR_OPEN = 1.25;
 const CYCLE = 5.5;
 
 function layout(): [Prop, [number, number, number], number?][] {
@@ -85,20 +89,24 @@ function layout(): [Prop, [number, number, number], number?][] {
 export function createLab(o: LabOptions) {
   const renderer = createRenderer(o.canvas);
   const scene = new Scene();
-  const camera = new PerspectiveCamera(70, 1, 0.05, 400);
+  const camera = new PerspectiveCamera(70, 1, 0.05, 3000);
   const hand = carryPocket(scene, camera);
   moonlight(scene, { sun: 1.4, sky: 1.25 });
   const world = new World({ gravity: fields() });
   const room = buildRoom(world);
   const orbit = buildOrbit(world, room.pad, room.ring);
-  scene.add(room.group, orbit.group);
-  const character = new CharacterController(world, { position: SPAWN });
+  const moon = buildMoonBelow(moonMatrix({ station: frameOf("lab", "station"), here: LAB_FRAME }));
+  scene.add(room.group, orbit.group, moon.group);
+  const arrived = o.arrival?.edge === "lab" ? absolute(LAB_FRAME, o.arrival) : null;
+  const character = new CharacterController(world, { position: arrived ? new Vector3(...arrived.position) : SPAWN });
+  if (arrived) character.body.velocity.set(...arrived.velocity);
   const grabber = new Grabber(world, character.body);
   const look = new Look({ pitch: -0.08 });
+  if (arrived) look.set(Math.atan2(-arrived.look[0], -arrived.look[2]), Math.asin(arrived.look[1]));
   const controls = new Controls();
   const sound = createSound();
   const placed = new Map<string, Placed>();
-  const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0, door: 0 };
+  const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0, door: arrived ? DOOR.open : 0 };
 
   const flat = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
   for (const [prop, at, tilt] of layout()) {
@@ -205,33 +213,38 @@ export function createLab(o: LabOptions) {
     );
   }
   const hinge = new Group();
-  hinge.position.set(room.door.position.x - DOOR_HALF, 0, room.door.position.z);
-  room.door.position.set(DOOR_HALF, room.door.position.y, 0);
+  hinge.position.set(room.door.position.x - DOOR.half, 0, room.door.position.z);
+  hinge.rotation.y = status.door;
+  room.door.position.set(DOOR.half, room.door.position.y, 0);
   hinge.add(room.door);
   room.group.add(hinge);
   hinge.updateMatrixWorld(true);
+  const doorAt = new Vector3();
+  const doorTurn = new Quaternion();
+  const doorBody = world.add({ shape: box(DOOR.half * 2, DOOR.height, 0.08), kind: "kinematic", position: room.door.getWorldPosition(doorAt).clone(), quaternion: room.door.getWorldQuaternion(doorTurn).clone() });
   const hingeAxis = new Vector3(0, 1, 0);
   const hingeAt = hinge.position.clone();
   targets.set(
-    "home-door",
+    "station-door",
     interact.register({
-      id: "home-door",
-      label: "Home",
+      id: "station-door",
+      label: "Station",
       object: room.door,
       grip: {
         motion: { kind: "turn", axis: hingeAxis, center: hingeAt },
         move: (angle) => {
-          const next = Math.max(0, Math.min(DOOR_OPEN, hinge.rotation.y + angle));
+          const next = Math.max(0, Math.min(DOOR.open, hinge.rotation.y + angle));
           const applied = next - hinge.rotation.y;
           hinge.rotation.y = next;
           hinge.updateMatrixWorld(true);
           status.door = Math.round(next * 100) / 100;
-          if (next >= DOOR_OPEN && applied > 0) o.onHome();
           return applied;
         },
       },
     }),
   );
+  let armed = false;
+  let departure: Handoff | null = null;
   const jugBodies = new Set([...jugs.values()].map((j) => j.jug.body));
   const offGrab = grabber.onChange((b) => {
     status.held = b ? names.get(b)! : "";
@@ -302,7 +315,14 @@ export function createLab(o: LabOptions) {
     const dir = aimDir(new Vector3());
     grabber.aim(character.eye(1), dir);
     dropTest(dt);
+    doorBody.drive(room.door.getWorldPosition(doorAt), room.door.getWorldQuaternion(doorTurn), dt);
     world.step(dt);
+    const at = character.feet;
+    if (at.z < PASSAGE.cross - 0.2) armed = true;
+    if (armed && at.z >= PASSAGE.cross && at.x > PASSAGE.x0 && at.x < PASSAGE.x1) {
+      const pose = { position: at.toArray(), look: camera.getWorldDirection(new Vector3()).toArray(), velocity: character.body.velocity.toArray() };
+      departure = { edge: "lab", ...relative(LAB_FRAME, pose) };
+    }
     const dominant = dominantField(world.fields, character.body.position);
     status.field = dominant < 0 ? "space" : dominant === 0 ? "room" : (world.fields[dominant] as { name: string }).name;
     status.grounded = character.grounded;
@@ -352,8 +372,14 @@ export function createLab(o: LabOptions) {
     character.place(camera, look.pitch, world.alpha, dt, { fov: character.launched && !o.reduced ? 80 : 70, reduced: o.reduced });
     interact.update();
     for (const p of orbit.pads) p.ring.rotation.z += dt * (pad?.id === p.id ? 9 : 0.8);
+    moon.update(now / 1000);
     hand.update(dt);
     renderer.render(scene, camera);
+    if (frame === 0) o.shown();
+    if (departure) {
+      o.leave("/station", departure);
+      return;
+    }
     frame++;
     o.root.dataset.frame = String(frame);
     o.root.dataset.yaw = look.yaw.toFixed(3);

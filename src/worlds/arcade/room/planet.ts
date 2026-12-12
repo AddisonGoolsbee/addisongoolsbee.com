@@ -1,0 +1,98 @@
+import * as THREE from "three";
+import { box, convex, sphere, type World } from "../../../engine/physics3d";
+import { paint } from "../../../engine/style";
+import { palette } from "../../../palette";
+import { lowPoly } from "./props";
+import { FLOOR_R, GAP, PLANET, SPIRE, STAIRS, around, planetCenter, stairs } from "./site";
+
+const UP = new THREE.Vector3(0, 1, 0);
+const LIP = 0.16;
+const SPIRE_SIDES = 16;
+
+function surface() {
+  const n = 64;
+  const profile = Array.from({ length: n + 1 }, (_, i) => {
+    const t = Math.PI * ((n - i) / n) ** 1.5;
+    return new THREE.Vector2(PLANET.radius * Math.sin(t), PLANET.radius * Math.cos(t));
+  });
+  const geo = new THREE.LatheGeometry(profile, 72).toNonIndexed();
+  geo.computeVertexNormals();
+  paint(geo, new THREE.Color(palette.berry).multiplyScalar(0.42), 0.14);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  mesh.position.set(...planetCenter());
+  return mesh;
+}
+
+function spire() {
+  const height = PLANET.ground - LIP + SPIRE.sink;
+  const top = FLOOR_R - 0.05;
+  const geo = lowPoly(new THREE.CylinderGeometry(top, SPIRE.base, height, SPIRE_SIDES, 5, true), 0.5, 7, (v) => v.y > height / 2 - 1e-3);
+  geo.translate(0, -LIP - height / 2, 0);
+  const group = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(SPIRE.base, SPIRE_SIDES).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#04050c" }));
+  floor.position.y = -PLANET.ground + 0.05;
+  group.add(
+    new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: "#3a3f6e", flatShading: true })),
+    new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#04050c", side: THREE.BackSide })),
+    floor,
+  );
+  const ring = (r: number, y: number) => Array.from({ length: SPIRE_SIDES }, (_, k) => new THREE.Vector3(Math.cos((k / SPIRE_SIDES) * Math.PI * 2) * r, y, Math.sin((k / SPIRE_SIDES) * Math.PI * 2) * r));
+  return { group, hull: convex([...ring(top - 0.1, -LIP), ...ring(SPIRE.base - 0.1, -LIP - height)]) };
+}
+
+function flight() {
+  const { blocks } = stairs();
+  const out = new THREE.Vector3(...around(GAP.angle, 1));
+  const turn = new THREE.Quaternion().setFromAxisAngle(UP, -GAP.angle);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: "#4a5596", flatShading: true }), blocks.length);
+  const edge = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: "#2dd4bf" }), blocks.length);
+  const m = new THREE.Matrix4();
+  const solids = blocks.map((b, i) => {
+    const size = new THREE.Vector3(STAIRS.width, b.top - b.bottom, b.r1 - b.r0);
+    const at = out.clone().multiplyScalar((b.r0 + b.r1) / 2).setY((b.top + b.bottom) / 2);
+    mesh.setMatrixAt(i, m.compose(at, turn, size));
+    edge.setMatrixAt(i, m.compose(out.clone().multiplyScalar(b.r1 - 0.02).setY(b.top - 0.012), turn, new THREE.Vector3(STAIRS.width, 0.024, 0.04)));
+    return { size, at };
+  });
+  const group = new THREE.Group();
+  group.add(mesh, edge);
+  return { group, solids, turn };
+}
+
+const STONES = [
+  [0.4, 9, 0.9],
+  [1.1, 12, 0.6],
+  [2.6, 10.5, 1.1],
+  [3.3, 15, 0.7],
+  [4.4, 8.5, 0.8],
+  [5.2, 18, 1.4],
+  [5.9, 11, 0.5],
+  [1.8, 22, 1.2],
+  [3.9, 26, 1.6],
+];
+
+function stones() {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(palette.berry).multiplyScalar(0.62), flatShading: true });
+  const solids = STONES.filter(([a]) => Math.abs(Math.atan2(Math.sin(a - GAP.angle), Math.cos(a - GAP.angle))) > 0.5).map(([a, r, size], i) => {
+    const mesh = new THREE.Mesh(lowPoly(new THREE.IcosahedronGeometry(size, 0), size * 0.3, 21 + i), mat);
+    const ground = new THREE.Vector3(...around(a, r)).sub(new THREE.Vector3(...planetCenter())).setLength(PLANET.radius).add(new THREE.Vector3(...planetCenter()));
+    mesh.position.copy(ground).addScaledVector(UP, size * 0.35);
+    group.add(mesh);
+    return { at: mesh.position.clone(), r: size * 0.8 };
+  });
+  return { group, solids };
+}
+
+export function buildPlanet(physics: World) {
+  const group = new THREE.Group();
+  const s = spire();
+  const f = flight();
+  const r = stones();
+  group.add(surface(), s.group, f.group, r.group);
+  physics.add({ shape: sphere(PLANET.radius), kind: "static", position: new THREE.Vector3(...planetCenter()), friction: 0.9 });
+  physics.add({ shape: s.hull.shape, kind: "static", position: s.hull.center, friction: 0.7 });
+  for (const b of f.solids) physics.add({ shape: box(b.size.x, b.size.y, b.size.z), kind: "static", position: b.at, quaternion: f.turn, friction: 0.8 });
+  for (const b of r.solids) physics.add({ shape: sphere(b.r), kind: "static", position: b.at, friction: 0.8 });
+  return group;
+}

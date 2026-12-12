@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { palette } from "../../../palette";
 import type { Kit } from "./cabinet";
+import { FLOOR_R, GAP, inGap } from "./site";
 import { canvasTexture, floorTexture, paintBoard, signTexture, type Score } from "./textures";
 
-export const FLOOR_R = 6.4;
 export const RAIL_H = 0.8;
 export const RAIL_POSTS = 36;
 
@@ -14,7 +14,7 @@ function rand(seed: number) {
   };
 }
 
-function lowPoly(geo: THREE.BufferGeometry, jitter: number, seed: number, keep?: (v: THREE.Vector3) => boolean) {
+export function lowPoly(geo: THREE.BufferGeometry, jitter: number, seed: number, keep?: (v: THREE.Vector3) => boolean) {
   const r = rand(seed);
   const pos = geo.attributes.position;
   const moved = new Map<string, THREE.Vector3>();
@@ -45,19 +45,21 @@ export function buildIsland() {
   group.add(floor);
 
   const teal = new THREE.MeshBasicMaterial({ color: "#2dd4bf" });
-  for (const y of [0, RAIL_H]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R - (y ? 0.06 : 0), 0.035, 6, 96), teal);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = y;
-    group.add(rim);
-  }
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R, 0.035, 6, 96), teal);
+  rim.rotation.x = Math.PI / 2;
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(FLOOR_R - 0.06, 0.035, 6, 96, Math.PI * 2 - GAP.width), teal);
+  rail.rotation.set(Math.PI / 2, 0, GAP.angle + GAP.width / 2 - Math.PI / 2);
+  rail.position.y = RAIL_H;
+  group.add(rim, rail);
+  const angles = [
+    ...Array.from({ length: RAIL_POSTS }, (_, k) => (k / RAIL_POSTS) * Math.PI * 2).filter((a) => !inGap(a, 0.01)),
+    GAP.angle - GAP.width / 2,
+    GAP.angle + GAP.width / 2,
+  ];
   const post = new THREE.CylinderGeometry(0.018, 0.018, RAIL_H, 5).translate(0, RAIL_H / 2, 0);
-  const posts = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: "#1e2650", flatShading: true }), RAIL_POSTS);
+  const posts = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: "#1e2650", flatShading: true }), angles.length);
   const m = new THREE.Matrix4();
-  for (let k = 0; k < RAIL_POSTS; k++) {
-    const a = (k / RAIL_POSTS) * Math.PI * 2;
-    posts.setMatrixAt(k, m.makeTranslation(Math.cos(a) * (FLOOR_R - 0.06), 0, Math.sin(a) * (FLOOR_R - 0.06)));
-  }
+  angles.forEach((a, k) => posts.setMatrixAt(k, m.makeTranslation(Math.sin(a) * (FLOOR_R - 0.06), 0, -Math.cos(a) * (FLOOR_R - 0.06))));
   group.add(posts);
   const lip = new THREE.Mesh(
     new THREE.CylinderGeometry(FLOOR_R, FLOOR_R - 0.05, 0.16, 72, 1, true),
@@ -65,13 +67,6 @@ export function buildIsland() {
   );
   lip.position.y = -0.08;
   group.add(lip);
-
-  const cone = lowPoly(new THREE.ConeGeometry(FLOOR_R - 0.05, 5.5, 16, 4, true), 0.9, 7, (v) => v.y < -2.7);
-  cone.rotateX(Math.PI);
-  cone.translate(0, -2.75 - 0.16, 0);
-  const rock = new THREE.Mesh(cone, new THREE.MeshLambertMaterial({ color: "#3a3f6e", flatShading: true }));
-  const inside = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: "#04050c", side: THREE.BackSide }));
-  group.add(rock, inside);
   return group;
 }
 
@@ -98,7 +93,7 @@ export function buildSky(kit: Kit) {
       new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, map: kit.dot, transparent: true, depthWrite: false }),
     );
   };
-  group.add(layer(1600, 2.2, 90), layer(140, 4.5, 88));
+  group.add(layer(1600, 2.2, 700), layer(140, 4.5, 690));
 
   const moon = new THREE.Mesh(
     lowPoly(new THREE.IcosahedronGeometry(9, 1), 1.2, 3),
@@ -164,6 +159,9 @@ export function buildDust(kit: Kit) {
   );
 }
 
+const starRand = rand(4242);
+const SKY_STARS = Array.from({ length: 26 }, () => [Math.floor(starRand() * 124), Math.floor(starRand() * 200), starRand() > 0.8 ? 2 : 1] as const);
+
 export function buildDoor(kit: Kit) {
   const group = new THREE.Group();
   const frameMat = new THREE.MeshLambertMaterial({ color: palette.moonlit, flatShading: true });
@@ -192,17 +190,10 @@ export function buildDoor(kit: Kit) {
 
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(1.1, 0.34),
-    new THREE.MeshBasicMaterial({ map: signTexture("HOME", palette.gold, "#fff3c2", 512, 160), transparent: true, depthWrite: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: signTexture("LAUNCH", palette.gold, "#fff3c2", 512, 160), transparent: true, depthWrite: false, toneMapped: false }),
   );
   sign.position.set(0, 2.7, 0.05);
   group.add(sign);
-
-  const moon = new THREE.Mesh(
-    lowPoly(new THREE.IcosahedronGeometry(0.2, 1), 0.04, 9),
-    new THREE.MeshLambertMaterial({ color: palette.moon, flatShading: true }),
-  );
-  moon.position.set(0, 1.35, 0.25);
-  group.add(moon);
 
   const pool = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 1.8),
@@ -215,22 +206,26 @@ export function buildDoor(kit: Kit) {
   return {
     group,
     pool,
-    moon,
     update(t: number, fps: number) {
       if (t - last < 1 / fps) return;
       last = t;
       const g = pc.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, "#0b3d3a");
-      g.addColorStop(0.55, "#115e59");
-      g.addColorStop(1, "#ffcf3f");
+      g.addColorStop(0, "#05070f");
+      g.addColorStop(0.5, "#2a1240");
+      g.addColorStop(0.82, "#7a1f45");
+      g.addColorStop(1, palette.berry);
       pc.fillStyle = g;
       pc.fillRect(0, 0, 128, 256);
-      for (let i = 0; i < 7; i++) {
-        const u = (i / 7 + t * 0.12) % 1;
-        pc.strokeStyle = `rgba(232,237,255,${0.45 * (1 - u)})`;
-        pc.lineWidth = 2 + u * 4;
+      for (const [x, y, s] of SKY_STARS) {
+        pc.fillStyle = `rgba(232,237,255,${0.35 + 0.35 * Math.sin(t * 1.7 + x)})`;
+        pc.fillRect(x, (y + t * 6) % 200, s, s);
+      }
+      for (let i = 0; i < 4; i++) {
+        const u = (i / 4 + t * 0.1) % 1;
+        pc.strokeStyle = `rgba(255,140,170,${0.4 * (1 - u)})`;
+        pc.lineWidth = 2;
         pc.beginPath();
-        pc.ellipse(64, 150, 10 + u * 70, 18 + u * 130, 0, 0, Math.PI * 2);
+        pc.ellipse(64, 256 - u * 150, 60 * (1 - u * 0.6), 8, 0, 0, Math.PI * 2);
         pc.stroke();
       }
       portalTex.needsUpdate = true;

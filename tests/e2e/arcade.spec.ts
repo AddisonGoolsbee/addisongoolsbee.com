@@ -49,10 +49,39 @@ type Probe = {
   thrown(): number;
   aim(part: string): void;
   oddities(): Oddities;
+  dock(): { ride: string; pod: number; swing: number; seat: number[] };
+  standDock(distance: number): void;
+  standFoot(): void;
 };
+
+type Handed = { edge: string; offset: number[]; yaw: number; pitch: number; velocity: number[]; phase?: string; t?: number };
+
+function recordHandoffs(page: Page) {
+  return page.addInitScript(() => {
+    const w = window as unknown as { __handed: unknown[] };
+    w.__handed = [];
+    const push = history.pushState.bind(history);
+    history.pushState = (state, unused, url) => {
+      if (state && typeof state === "object" && "handoff" in state) w.__handed.push((state as { handoff: unknown }).handoff);
+      push(state, unused, url);
+    };
+  });
+}
+
+const handed = (page: Page) => page.evaluate(() => (window as unknown as { __handed: Handed[] }).__handed);
+
+async function arrive(page: Page, handoff: Handed) {
+  await page.goto("/");
+  await page.evaluate((h) => {
+    history.pushState({ handoff: h }, "", "/arcade");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, handoff);
+  await expect(page.getByTestId("arcade")).toHaveAttribute("data-room", "ready", { timeout: 20_000 });
+}
 
 
 const probe = <T,>(page: Page, fn: (p: Probe) => T) => page.evaluate(fn, undefined as never) as Promise<T>;
+const call = <T,>(page: Page, fn: (p: Probe) => T) => page.evaluate(`(${fn.toString()})(window.__arcade)`) as Promise<T>;
 
 async function standAt(page: Page, key: string, distance: number, side = 0) {
   await page.evaluate(([k, d, s]) => (window as unknown as { __arcade: Probe }).__arcade.stand(k as string, d as number, s as number), [key, distance, side] as const);
@@ -347,15 +376,76 @@ test.describe("arcade room", () => {
     expect(after.lost).toBe(true);
   });
 
-  test("walking through the door goes home, and Back returns to the arcade", async ({ page }) => {
+  test("walking through the LAUNCH door hands off to the galaxy, and Back returns to the arcade", async ({ page }) => {
+    await recordHandoffs(page);
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await standAt(page, "door", 1.2);
     await page.keyboard.down("KeyW");
-    await expect(nameEl(page)).toHaveText(DEFAULT_NAME, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 10_000 });
     await page.keyboard.up("KeyW");
+    const [h] = await handed(page);
+    expect(h.edge).toBe("berry-launch");
+    expect(h.velocity[2]).toBeLessThan(-0.5);
     await page.goBack();
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+  });
+
+  test("walking off the disc lands on the berry planet, and the stairs climb back up", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await call(page, (p) => p.walk(7.4, 0));
+    await page.waitForTimeout(2500);
+    const down = await call(page, (p) => p.feet());
+    expect(down[1]).toBeLessThan(-5.5);
+    expect(down[1]).toBeGreaterThan(-6.6);
+    await expect(page).toHaveURL(/\/arcade$/);
+    await call(page, (p) => p.standFoot());
+    await call(page, (p) => p.press("KeyW", true));
+    await expect.poll(async () => (await call(page, (p) => p.feet()))[1], { timeout: 15_000 }).toBeGreaterThan(-0.05);
+    await call(page, (p) => p.press("KeyW", false));
+    const up = await call(page, (p) => p.feet());
+    expect(Math.hypot(up[0], up[2])).toBeLessThan(6.4);
+  });
+
+  test("arriving from home flies down onto the berry planet at the foot of the stairs", async ({ page }) => {
+    await arrive(page, { edge: "home-berry", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] });
+    await expect(room(page)).toHaveAttribute("data-phase", "land");
+    await expect(room(page)).toHaveAttribute("data-phase", "walk", { timeout: 15_000 });
+    const feet = await call(page, (p) => p.feet());
+    expect(feet[1]).toBeLessThan(-5.5);
+    expect(Math.hypot(feet[0], feet[2])).toBeGreaterThan(13);
+  });
+
+  test("the FREIGHT cabinet opens, seats you in the capsule and rides down to the vault", async ({ page }) => {
+    await recordHandoffs(page);
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await call(page, (p) => p.standDock(3.4));
+    await call(page, (p) => p.press("KeyW", true));
+    await expect(room(page)).toHaveAttribute("data-phase", "ride", { timeout: 10_000 });
+    await call(page, (p) => p.press("KeyW", false));
+    await expect(page).toHaveURL(/\/vault$/, { timeout: 15_000 });
+    const [h] = await handed(page);
+    expect(h.edge).toBe("freight");
+    expect(h.phase).toBe("ride");
+    expect(h.offset[0]).toBeCloseTo(0, 1);
+    expect(h.offset[2]).toBeCloseTo(-1.5, 1);
+    expect(h.offset[1]).toBeGreaterThan(5);
+    expect(h.velocity[1]).toBeLessThan(-5);
+  });
+
+  test("arriving by freight rides up into the cabinet and steps out into the room", async ({ page }) => {
+    await arrive(page, { edge: "freight", offset: [0, 9.06, -1.5], yaw: 0, pitch: 0, velocity: [0, 11.2, 0], phase: "ride", t: 2.3 });
+    await expect(room(page)).toHaveAttribute("data-phase", "ride");
+    await expect(room(page)).toHaveAttribute("data-phase", "walk", { timeout: 10_000 });
+    expect((await call(page, (p) => p.dock())).pod).toBeCloseTo(0.1, 2);
+    await call(page, (p) => p.press("KeyW", true));
+    await page.waitForTimeout(1200);
+    await call(page, (p) => p.press("KeyW", false));
+    const feet = await call(page, (p) => p.feet());
+    expect(feet[1]).toBeGreaterThan(-0.1);
+    expect(Math.hypot(feet[0], feet[2])).toBeLessThan(4);
   });
 });
 

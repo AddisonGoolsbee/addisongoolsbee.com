@@ -2,7 +2,7 @@ import { ConeGeometry, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, Vecto
 import { planet, sphere } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, rock } from "../../../engine/style";
 import { pocket } from "../../../pocket";
-import { SKY_PLACES, registerSky } from "../../../pocket/sky";
+import { GALAXY_SKY_PLACES, registerSky } from "../../../pocket/sky";
 import { lampMaterial, orient, type LampMaterial } from "../kit/art";
 import { HOLD, PULL, RANGE, beside, facing, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
@@ -100,7 +100,7 @@ export const inkwell: Planet = {
     };
     refresh();
     b.dispose(pocket.on("change", refresh));
-    b.place(SKY_PLACES.inkwell);
+    b.place(GALAXY_SKY_PLACES.inkwell);
 
     const lamp = new Vector3();
     b.frame((dt) => {
