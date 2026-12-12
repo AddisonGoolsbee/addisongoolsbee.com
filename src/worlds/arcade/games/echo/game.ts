@@ -132,8 +132,8 @@ const mount: ArcadeMount = (root, host) =>
           ctx.save();
           ctx.translate(p.x, p.y - l * 10 * c.u);
           ctx.scale(1 + l * 0.08, (1 + l * 0.08) * 0.62);
-          gem(ctx, 0, 0, p.r, l > 0.05 ? lighten(PADS[side], l * 0.4) : darken(PADS[side], 0.25), 8, Math.PI / 8);
-          gem(ctx, 0, -p.r * 0.05, p.r * 0.5, lighten(PADS[side], 0.3 + l * 0.4), 8, Math.PI / 8);
+          gem(ctx, 0, 0, p.r, l > 0.05 ? lighten(PADS[side], l * 0.4) : darken(PADS[side], 0.55), 8, Math.PI / 8);
+          gem(ctx, 0, -p.r * 0.05, p.r * 0.5, l > 0.05 ? lighten(PADS[side], 0.3 + l * 0.4) : darken(PADS[side], 0.35), 8, Math.PI / 8);
           ctx.restore();
         });
       };

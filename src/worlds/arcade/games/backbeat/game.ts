@@ -141,6 +141,12 @@ const mount: ArcadeMount = (root, host) =>
         shards.burst(laneX(lane, 1), line, j.id === "PERFECT" ? 9 : 5, [LANES[lane], palette.cream], 260 * c.u, 5 * c.u, 220 * c.u);
       };
 
+      const tickDue = () => {
+        const b = sync!.beat(clockAudio - c.audio!.latency);
+        const k = Math.round(b);
+        return k >= 0 && k < TOTAL && Math.abs(b - k) * INTERVAL <= 0.04 ? "0" : "";
+      };
+
       const startSync = () => {
         const a = c.audio!;
         sync = new Sync(a.now + 1.2);
@@ -178,6 +184,19 @@ const mount: ArcadeMount = (root, host) =>
         const { line, vy, W, cx } = geom();
         const far = project(APPROACH);
         const near = 1 + (c.h - line) / (line - vy);
+        const glow = ctx.createLinearGradient(0, far.y - c.h * 0.16, 0, far.y + 2);
+        glow.addColorStop(0, "rgba(0,0,0,0)");
+        glow.addColorStop(1, accent);
+        ctx.globalAlpha = 0.35 + beatPulse.x * 0.15;
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, far.y - c.h * 0.16, c.w, c.h * 0.16 + 2);
+        ctx.globalAlpha = 1;
+        const peaks = 11;
+        const ridge: [number, number][] = [[0, far.y + 1]];
+        for (let i = 0; i <= peaks; i++) ridge.push([(i / peaks) * c.w, far.y - c.h * (i % 2 ? 0.07 : 0.025) * (1 + ((i * 7) % 3) * 0.3)]);
+        ridge.push([c.w, far.y + 1]);
+        poly(ctx, ridge, darken(accent, 0.72));
+        poly(ctx, [[0, far.y], [c.w, far.y], [c.w, c.h], [0, c.h]], "#070a1a");
         for (let lane = 0; lane < 4; lane++) {
           const x0f = cx + (lane - 2) * (W / 4) * far.s;
           const x1f = cx + (lane - 1) * (W / 4) * far.s;
@@ -206,9 +225,13 @@ const mount: ArcadeMount = (root, host) =>
           ctx.fillRect(cx - half, p.y - 0.5, half * 2, k % 4 === 0 ? 2 : 1);
         }
         ctx.globalAlpha = 1;
-        const glow = 0.5 + beatPulse.x * 0.5;
+        for (let k = first; k * spb < t + APPROACH; k++) {
+          const p = project(k * spb - t);
+          for (const side of [-1, 1]) gem(ctx, cx + side * (W / 2 + 14 * c.u) * p.s, p.y - 6 * c.u * p.s, 7 * c.u * p.s, k % 4 === 0 ? accent : palette.dusk, 4, 0);
+        }
+        const pulse = 0.5 + beatPulse.x * 0.5;
         ctx.fillStyle = lighten(accent, 0.2);
-        ctx.globalAlpha = 0.35 + glow * 0.4;
+        ctx.globalAlpha = 0.35 + pulse * 0.4;
         ctx.fillRect(cx - W / 2, line - 2 * c.u, W, 4 * c.u);
         ctx.globalAlpha = 1;
         for (let lane = 0; lane < 4; lane++) {
@@ -431,7 +454,7 @@ const mount: ArcadeMount = (root, host) =>
           score: run?.score ?? 0,
           combo: run?.combo ?? 0,
           life: Math.round(run?.life ?? LIFE_MAX),
-          due: phase === "play" && run ? run.due(songT).join(",") : "",
+          due: phase === "play" && run ? run.due(songT).join(",") : phase === "sync" && sync && synced === null ? tickDue() : "",
           grade: phase === "result" && run ? run.grade : "",
           offset,
         }),

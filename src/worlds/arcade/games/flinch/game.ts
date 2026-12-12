@@ -189,7 +189,7 @@ const mount: ArcadeMount = (root, host) =>
       if (meteor >= 0) meteor += dt / 0.55;
       if (meteor > 1) meteor = -1;
       slash = Math.max(0, slash - dt * 2.2);
-      flash = Math.max(0, flash - dt * 6);
+      flash = Math.max(0, flash - dt * 9);
       signal.step(dt);
       readout.step(dt);
       cardPop.step(dt);
@@ -278,8 +278,8 @@ const mount: ArcadeMount = (root, host) =>
         ctx.restore();
       }
       if (flash > 0) {
-        ctx.globalAlpha = flash * 0.5;
-        ctx.fillStyle = palette.cream;
+        ctx.globalAlpha = flash * 0.28;
+        ctx.fillStyle = palette.gold;
         ctx.fillRect(0, 0, w, h);
         ctx.globalAlpha = 1;
       }

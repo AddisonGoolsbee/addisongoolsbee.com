@@ -40,10 +40,10 @@ export class AudioEngine {
   private startTime = 0;
   private voices: AudioScheduledSourceNode[] = [];
 
-  constructor(muted = false) {
+  constructor() {
     this.ctx = new AudioContext({ latencyHint: "interactive" });
     this.master = this.ctx.createGain();
-    this.master.gain.value = muted ? 0 : MASTER;
+    this.master.gain.value = MASTER;
     this.master.connect(this.ctx.destination);
     const limiter = this.ctx.createDynamicsCompressor();
     limiter.threshold.value = -8;
@@ -69,10 +69,6 @@ export class AudioEngine {
     const out = this.ctx.outputLatency;
     const l = Number.isFinite(out) && out > 0 ? out : this.ctx.baseLatency || 0;
     return Math.min(Math.max(l, 0), 0.25);
-  }
-
-  mute(on: boolean) {
-    this.master.gain.setTargetAtTime(on ? 0 : MASTER, this.now, 0.02);
   }
 
   suspend() {
