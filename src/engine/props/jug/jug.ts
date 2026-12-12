@@ -1,5 +1,5 @@
 import { Group, Mesh, Quaternion, Vector3, type Object3D } from "three";
-import { convex, type Body, type Shape, type World } from "../../physics3d";
+import { SLEEP, convex, type Body, type Shape, type World } from "../../physics3d";
 import { withOutline } from "../../style";
 import { HULL_PROFILE, JUG, SLICES, SLOSH_K, level, massProps, sloshNormal, sloshOmega, sloshStep, spillRate, type Slosh } from "./model";
 import { DEFAULT_TINT, SIDES, acquireKit, blobMaterial, releaseKit, tint as tintFor, waterMaterial } from "./parts";
@@ -145,6 +145,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
   let quiet = true;
   let emptied = volume <= 0;
   let awake = false;
+  let still = JUG.settle;
   let floor: Floor | null = null;
   let floorAge = 1;
   let pourAcc = 0;
@@ -281,7 +282,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
     dry = rate > 0 ? 0 : dry + h;
     if (rate <= 0) {
       pouring = false;
-      return stir > 0.02 || s.d.length() * SLOSH_K > 0.01;
+      return still < JUG.settle && (stir > 0.02 || s.d.length() * SLOSH_K > 0.01);
     }
     if (!pouring && dry === 0 && quiet) {
       glugPhase = 0;
@@ -323,6 +324,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
 
   const offStep = world.onStep((h) => {
     clock += h;
+    still = body.velocity.lengthSq() > SLEEP.linear ** 2 || body.angular.lengthSq() > SLEEP.angular ** 2 ? 0 : still + h;
     body.pointVelocity(surface(attach), tmp);
     accel.subVectors(tmp, lastVel).divideScalar(h);
     if (accel.lengthSq() > 3600) accel.setLength(60);

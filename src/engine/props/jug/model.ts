@@ -13,6 +13,7 @@ export const JUG = {
   escape: 0.6,
   maxTilt: Math.tan((55 * Math.PI) / 180),
   wobble: 3,
+  settle: 20,
   tipAt: (55 * Math.PI) / 180,
   rightAt: (20 * Math.PI) / 180,
   blobBelow: 0.6,

@@ -221,6 +221,21 @@ describe("jug body", () => {
     expect(jug.body.sleeping).toBe(true);
   });
 
+  it("lets a standing tower of jugs fall asleep in moon gravity, and again after a bump", () => {
+    const w = new World({ gravity: [uniform(v(0, -4.2, 0))] });
+    w.add({ shape: box(40, 1, 40), kind: "static", position: v(0, -0.5, 0), friction: 0.8 });
+    const tower = [0.9, 0.55, 0.3].map((fill, k) =>
+      createJug(w, new Scene(), { position: v(0, k * 0.537 + 0.002, 0), quaternion: new Quaternion().setFromAxisAngle(v(0, 1, 0), k * 0.7), fill }),
+    );
+    run(w, 10);
+    expect(tower.map((j) => j.body.sleeping)).toEqual([true, true, true]);
+    tower[0].body.applyImpulse(v(1.5, 0, 0), tower[0].body.position.clone().add(v(0, 0.2, 0)));
+    run(w, 1);
+    expect(tower[0].body.sleeping).toBe(false);
+    run(w, JUG.settle + 5);
+    expect(tower.map((j) => j.body.sleeping)).toEqual([true, true, true]);
+  });
+
   it("turns the water into a blob in zero g that can leave an open jug", () => {
     const w = new World();
     const open = createJug(w, new Scene(), { position: v(0, 0, 0), fill: 0.5, capped: false });
