@@ -36,11 +36,9 @@ const fileCount = (c: Commit) => (c.files ? `, ${c.files} ${c.files === 1 ? "fil
 
 const Card: Component<{
   repo: Repo;
-  star: Commit | null;
   phone: boolean;
   onClose: () => void;
   onStep: (dir: 1 | -1) => void;
-  onStar: (commit: number) => void;
   stepLabel: string;
   ref: (el: HTMLElement) => void;
   frame: (el: HTMLElement) => void;
@@ -74,9 +72,6 @@ const Card: Component<{
       sheet.style.transform = "";
     },
   };
-  const star = () => props.star;
-  const starIndex = () => star()?.index ?? -1;
-  const walk = (dir: 1 | -1) => props.onStar((starIndex() + dir + r().commits.length) % r().commits.length);
 
   return (
     <section
@@ -129,12 +124,13 @@ const Card: Component<{
             <button
               type="button"
               data-testid="project-card-close"
-              aria-label="Close project"
-              data-tip="Close the card"
-              class={`${button()} rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90`}
+              aria-label="Back to the sphere"
+              data-tip="Back to the sphere"
+              class={`${props.phone ? "h-10" : "h-8"} ml-1 rounded-full pl-2.5 pr-3.5 flex items-center gap-1 bg-ink/[.07] hover:bg-ink/[.14] font-display font-medium text-ink transition-transform duration-300 ease-spring active:scale-90`}
               onClick={() => props.onClose()}
             >
-              <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+              <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Back
             </button>
           </div>
         </div>
@@ -179,54 +175,6 @@ const Card: Component<{
               View on GitHub
             </a>
           </div>
-          <Show
-            when={star()}
-            fallback={
-              <button
-                type="button"
-                data-testid="project-card-walk"
-                data-tip="Step through every commit, newest first"
-                class="mt-3 text-sm font-semibold text-turquoise underline decoration-2 underline-offset-4 hover:text-ink"
-                onClick={() => props.onStar(r().commits.length - 1)}
-              >
-                Walk through all {r().commits.length} {r().commits.length === 1 ? "commit" : "commits"}
-              </button>
-            }
-          >
-            {(c) => (
-              <div data-testid="project-card-star" class="mt-4 rounded-2xl bg-gold/25 pl-3.5 pr-1.5 py-2.5 flex gap-2 items-start">
-                <svg viewBox="0 0 20 20" class="w-5 h-5 shrink-0 mt-0.5 text-gold-deep" aria-hidden="true">
-                  <path d="M10 1.5 12 8l6.5 2-6.5 2-2 6.5L8 12l-6.5-2L8 8z" fill="currentColor" />
-                </svg>
-                <a
-                  href={commitUrl(r(), c())}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-tip="Open this commit on GitHub"
-                  class="group min-w-0 flex-1"
-                >
-                  <span class="block text-[0.7rem] font-bold uppercase tracking-wider text-gold-deep">
-                    Commit {c().index + 1} of {r().commits.length}
-                  </span>
-                  <span class="block font-semibold leading-snug break-words">{c().subject}</span>
-                  <span class="block text-xs text-muted">
-                    {formatDay(c().time)}
-                    {fileCount(c())}, <span class="underline decoration-2 underline-offset-2 group-hover:text-turquoise">view {c().hash}</span>
-                  </span>
-                </a>
-                <Show when={r().commits.length > 1}>
-                  <div class="flex shrink-0">
-                    <button type="button" aria-label="Earlier commit" data-tip="Earlier commit" class="w-8 h-8 rounded-full grid place-items-center hover:bg-ink/10 active:scale-90 transition-transform duration-300 ease-spring" onClick={() => walk(-1)}>
-                      <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                    </button>
-                    <button type="button" aria-label="Later commit" data-tip="Later commit" class="w-8 h-8 rounded-full grid place-items-center hover:bg-ink/10 active:scale-90 transition-transform duration-300 ease-spring" onClick={() => walk(1)}>
-                      <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                    </button>
-                  </div>
-                </Show>
-              </div>
-            )}
-          </Show>
           <div class="h-[2px] rounded-full bg-ink/10 my-4" />
           <dl class={`grid gap-2 text-center ${r().stars ? "grid-cols-3" : "grid-cols-2"}`}>
             <div class="rounded-2xl bg-ink/[.05] py-2">

@@ -1,424 +1,249 @@
 import * as THREE from "three";
-import { languageColor, rgbOf } from "./colors";
-import { pictureUrl, shown, type Projects } from "./data";
-import { angles, direction, hashString, HEAT_LAT, heatMap, lonOf, mulberry32, SEAM, type Layout } from "./layout";
-import type { Rig } from "./rig";
-import { createRenderer } from "../../engine/style";
-import * as glsl from "./shaders";
-import type { Timeline } from "./timeline";
+import { createRenderer, hash, stars } from "../../engine/style";
+import { direction, GAP_LAT, GAP_LON, R, type Grid } from "./sphere";
 
-export const R = 100;
-export const GAP_LON = 0.35;
-export const GAP_LAT = 0.85;
 export const GAP = direction(GAP_LON, GAP_LAT).map((x) => x * R);
-const GAP_CLEAR = Math.cos(0.08);
-const DUST_CAP = 420;
+
+export type Box = [number, number, number, number];
 
 export interface View {
-  x: number;
-  y: number;
-  depth: number;
-  front: boolean;
-}
-
-export interface Scene {
-  commitAt(x: number, y: number, radius: number, time: number): number;
-  hitShell(x: number, y: number): { lon: number; lat: number };
-  project(x: number, y: number, z: number, out: View): View;
-  render(rig: Rig, frame: Frame): void;
-  resize(width: number, height: number, dpr: number): void;
-  vfov(): number;
-  pictureRepos: number[];
-  loadPicture(repo: number): void;
-  setPicture(repo: number, alpha: number): void;
-  pictureReady(repo: number): boolean;
-  addMark(stars: number[][], ring: number[][]): void;
-  dispose(): void;
-  positions: Float32Array;
-  commitRefs: { repo: number; index: number; time: number }[];
-}
-
-export interface Frame {
-  time: number;
-  flare: number;
-  clock: number;
-  front: number;
-  frontAlpha: number;
-  emphasis: Float32Array;
+  yaw: number;
+  pitch: number;
+  fov: number;
   offsetX: number;
   offsetY: number;
 }
 
-function densityTexture(projects: Projects, layout: Layout) {
-  const W = 256;
-  const H = 64;
-  const heat = heatMap(projects, layout, W, H);
-  const bytes = new Uint8Array(W * H * 4);
-  heat.forEach((v, i) => {
-    bytes[i * 4] = Math.round(v * 255);
-    bytes[i * 4 + 3] = 255;
-  });
-  const tex = new THREE.DataTexture(bytes, W, H, THREE.RGBAFormat);
-  tex.magFilter = tex.minFilter = THREE.LinearFilter;
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.needsUpdate = true;
-  return tex;
+export interface TileLook {
+  scale: number;
+  lift: number;
+  glow: number;
+  dim: number;
 }
 
-const material = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, defines: Record<string, number>) =>
-  new THREE.ShaderMaterial({
-    vertexShader,
-    fragmentShader,
-    uniforms,
-    defines,
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.AdditiveBlending,
-  });
+export interface Scene {
+  readonly count: number;
+  render(view: View): void;
+  resize(width: number, height: number, dpr: number): void;
+  pick(x: number, y: number): number;
+  box(index: number): Box | null;
+  onScreen(index: number, out: { x: number; y: number; size: number; front: boolean }): void;
+  project(point: number[], out: { x: number; y: number; front: boolean }): void;
+  style(index: number, look: TileLook): void;
+  setPicture(index: number, texture: THREE.Texture | null, aspect: number): void;
+  setFrame(index: number, color: string): void;
+  dispose(): void;
+}
 
-export function createScene(canvas: HTMLCanvasElement, projects: Projects, timeline: Timeline, layout: Layout): Scene {
-  const renderer = createRenderer(canvas);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.5, R * 3);
-  const repoCount = projects.repos.length;
-  const defines = { REPOS: repoCount };
+const BORDER = 0.07;
+const RELEASE_MS = 1200;
+const SPACE = new THREE.Color("#05070f");
 
-  const shared = {
-    uTime: { value: 1 },
-    uFlare: { value: 0 },
-    uClock: { value: 0 },
-    uScale: { value: 1 },
-    uEmph: { value: new Float32Array(repoCount).fill(1) },
-  };
-
-  const commitRefs = projects.commits.map((c) => ({ repo: c.repo, index: c.index, time: timeline.toU(c.time) }));
-  const n = commitRefs.length;
-  const positions = new Float32Array(n * 3);
-  const cTime = new Float32Array(n);
-  const cSize = new Float32Array(n);
-  const cColor = new Float32Array(n * 3);
-  const cRepo = new Float32Array(n);
-  const cSeed = new Float32Array(n);
-  const globalIndex = projects.repos.map((r) => new Int32Array(r.commits.length));
-  const v = [0, 0, 0];
-  projects.commits.forEach((c, i) => {
-    const place = layout.placed[c.repo][c.index];
-    direction(place.lon, place.lat, v);
-    positions.set([v[0] * R * place.depth, v[1] * R * place.depth, v[2] * R * place.depth], i * 3);
-    cTime[i] = commitRefs[i].time;
-    cSize[i] = 0.42 + 0.24 * Math.log2(1 + c.files);
-    cColor.set(rgbOf(languageColor(c.language || projects.repos[c.repo].language)), i * 3);
-    cRepo[i] = c.repo;
-    cSeed[i] = (hashString(c.subject + i) % 1000) / 1000;
-    globalIndex[c.repo][c.index] = i;
-  });
-
-  const geometries: THREE.BufferGeometry[] = [];
-  const materials: THREE.ShaderMaterial[] = [];
-  const add = (geo: THREE.BufferGeometry, mat: THREE.ShaderMaterial, kind: "points" | "lines" | "mesh", order: number) => {
-    geometries.push(geo);
-    materials.push(mat);
-    const obj = kind === "points" ? new THREE.Points(geo, mat) : kind === "lines" ? new THREE.LineSegments(geo, mat) : new THREE.Mesh(geo, mat);
-    obj.frustumCulled = false;
-    obj.renderOrder = order;
-    scene.add(obj);
-  };
-
-  const attr = (geo: THREE.BufferGeometry, name: string, data: Float32Array, size: number) =>
-    geo.setAttribute(name, new THREE.BufferAttribute(data, size));
-
-  const commitGeo = new THREE.BufferGeometry();
-  attr(commitGeo, "position", positions, 3);
-  attr(commitGeo, "aTime", cTime, 1);
-  attr(commitGeo, "aSize", cSize, 1);
-  attr(commitGeo, "aColor", cColor, 3);
-  attr(commitGeo, "aRepo", cRepo, 1);
-  attr(commitGeo, "aSeed", cSeed, 1);
-
-  const rand = mulberry32(0x9e3779b9);
-  const dust: number[][] = [[], [], [], [], [], []];
-  projects.commits.forEach((c, i) => {
-    const place = layout.placed[c.repo][c.index];
-    const count = Math.min(c.files, DUST_CAP);
-    const spread = 0.004 + 0.0026 * Math.sqrt(count);
-    for (let k = 0; k < count; k++) {
-      const a = rand() * Math.PI * 2;
-      const r = spread * Math.sqrt(rand());
-      direction(place.lon + (Math.cos(a) * r) / Math.cos(place.lat), place.lat + Math.sin(a) * r, v);
-      const depth = place.depth - rand() * 0.012 * (1 + r * 30);
-      dust[0].push(v[0] * R * depth, v[1] * R * depth, v[2] * R * depth);
-      dust[1].push(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
-      dust[2].push(cTime[i] + rand() * 0.0008);
-      dust[3].push(cColor[i * 3], cColor[i * 3 + 1], cColor[i * 3 + 2]);
-      dust[4].push(c.repo);
-      dust[5].push(rand());
-    }
-  });
-  const dustGeo = new THREE.BufferGeometry();
-  attr(dustGeo, "position", new Float32Array(dust[0]), 3);
-  attr(dustGeo, "aOrigin", new Float32Array(dust[1]), 3);
-  attr(dustGeo, "aTime", new Float32Array(dust[2]), 1);
-  attr(dustGeo, "aColor", new Float32Array(dust[3]), 3);
-  attr(dustGeo, "aRepo", new Float32Array(dust[4]), 1);
-  attr(dustGeo, "aSeed", new Float32Array(dust[5]), 1);
-
-  const line: number[][] = [[], [], [], [], [], [], []];
-  projects.repos.forEach((repo) => {
-    const ids = globalIndex[repo.index];
-    const color = rgbOf(languageColor(repo.language));
-    const links = layout.links[repo.index];
-    for (let k = 1; k < ids.length; k++) {
-      const a = ids[links[k]];
-      const b = ids[k];
-      const pa = [positions[a * 3], positions[a * 3 + 1], positions[a * 3 + 2]];
-      const pb = [positions[b * 3], positions[b * 3 + 1], positions[b * 3 + 2]];
-      const length = Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]) / R;
-      const fade = Math.min(1, Math.max(0, (0.2 - length) / 0.12));
-      if (fade <= 0) continue;
-      line[0].push(...pa, ...pb);
-      line[1].push(...pa, ...pa);
-      line[2].push(cTime[b], cTime[b]);
-      line[3].push(0, 1);
-      line[4].push(fade, fade);
-      line[5].push(repo.index, repo.index);
-      line[6].push(...color, ...color);
-    }
-  });
-  const lineGeo = new THREE.BufferGeometry();
-  attr(lineGeo, "position", new Float32Array(line[0]), 3);
-  attr(lineGeo, "aFrom", new Float32Array(line[1]), 3);
-  attr(lineGeo, "aTime", new Float32Array(line[2]), 1);
-  attr(lineGeo, "aEnd", new Float32Array(line[3]), 1);
-  attr(lineGeo, "aFade", new Float32Array(line[4]), 1);
-  attr(lineGeo, "aRepo", new Float32Array(line[5]), 1);
-  attr(lineGeo, "aColor", new Float32Array(line[6]), 3);
-
-  const blobGeo = new THREE.InstancedBufferGeometry();
-  blobGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-  blobGeo.setIndex([0, 1, 2, 0, 2, 3]);
-  const blobs = layout.blobs;
-  const inst = (name: string, data: number[], size: number) =>
-    blobGeo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(data), size));
-  inst("aCenter", blobs.flatMap((b) => direction(b.lon, b.lat).map((x) => x * R * 0.985)), 3);
-  inst("aSize", blobs.map((b) => b.size * R), 1);
-  inst("aColor", blobs.flatMap((b) => rgbOf(languageColor(projects.repos[b.repo].language))), 3);
-  inst("aRepo", blobs.map((b) => b.repo), 1);
-  inst("aSpan", blobs.flatMap((b) => [b.u0, b.u1, b.weight]), 3);
-  blobGeo.instanceCount = blobs.length;
-
-  const starCount = 2600;
-  const starPos = new Float32Array(starCount * 3);
-  const starSize = new Float32Array(starCount);
-  const starSeed = new Float32Array(starCount);
-  for (let i = 0; i < starCount; i++) {
-    let y = 0;
-    let a = 0;
-    let s = 0;
-    do {
-      y = rand() * 2 - 1;
-      a = rand() * Math.PI * 2;
-      s = Math.sqrt(1 - y * y);
-    } while ((Math.cos(a) * s * GAP[0] + y * GAP[1] + Math.sin(a) * s * GAP[2]) / R > GAP_CLEAR);
-    starPos.set([Math.cos(a) * s * R * 0.995, y * R * 0.995, Math.sin(a) * s * R * 0.995], i * 3);
-    starSize[i] = 0.12 + rand() ** 5 * 0.35;
-    starSeed[i] = rand();
+function patch(w: number, h: number, radius: number) {
+  const g = new THREE.PlaneGeometry(1, 1, 10, 6);
+  const pos = g.getAttribute("position") as THREE.BufferAttribute;
+  const p = [0, 0, 0];
+  for (let i = 0; i < pos.count; i++) {
+    direction(pos.getX(i) * w, pos.getY(i) * h, p);
+    pos.setXYZ(i, p[0] * radius, p[1] * radius, p[2] * radius);
   }
-  const starGeo = new THREE.BufferGeometry();
-  attr(starGeo, "position", starPos, 3);
-  attr(starGeo, "aSize", starSize, 1);
-  attr(starGeo, "aSeed", starSeed, 1);
+  g.computeBoundingSphere();
+  return g;
+}
 
-  const shellUniforms = {
-    uYears: { value: timeline.years.map((y) => lonOf(timeline.warp(y.u))) },
-    uFront: { value: 0 },
-    uFrontAlpha: { value: 0 },
-    uReveal: { value: 1 },
-    uDensity: { value: densityTexture(projects, layout) },
-    uSeam: { value: SEAM },
-    uHeatLat: { value: HEAT_LAT },
-  };
-  const shellMat = new THREE.ShaderMaterial({
-    vertexShader: glsl.shellVertex,
-    fragmentShader: glsl.shellFragment,
-    uniforms: shellUniforms,
-    defines: { YEARS: timeline.years.length },
-    side: THREE.BackSide,
-    depthWrite: false,
-    depthTest: false,
-  });
-  add(new THREE.SphereGeometry(R, 96, 64), shellMat, "mesh", 0);
-  add(starGeo, material(glsl.starVertex, glsl.starFragment, { uClock: shared.uClock, uScale: shared.uScale }, {}), "points", 1);
-  add(blobGeo, material(glsl.blobVertex, glsl.blobFragment, shared, defines), "mesh", 2);
-  add(lineGeo, material(glsl.lineVertex, glsl.lineFragment, shared, defines), "lines", 3);
-  add(dustGeo, material(glsl.dustVertex, glsl.dustFragment, shared, defines), "points", 4);
-  add(commitGeo, material(glsl.commitVertex, glsl.commitFragment, shared, defines), "points", 5);
+function shell() {
+  const g = new THREE.IcosahedronGeometry(R * 1.3, 3);
+  const pos = g.getAttribute("position");
+  const colors = new Float32Array(pos.count * 3);
+  const a = new THREE.Color("#0a0e1f");
+  const b = new THREE.Color("#18204a");
+  const c = new THREE.Color();
+  for (let f = 0; f < pos.count; f += 3) {
+    const t = hash(Math.round(pos.getX(f) * 10), Math.round(pos.getY(f) * 10), Math.round(pos.getZ(f) * 10));
+    c.copy(a).lerp(b, t * t);
+    for (let k = 0; k < 3; k++) colors.set([c.r, c.g, c.b], (f + k) * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }));
+}
 
-  const pictureGeo = new THREE.PlaneGeometry(1, 1);
-  geometries.push(pictureGeo);
-  const textures: THREE.Texture[] = [];
-  const pictures = new Map(
-    projects.repos
-      .filter(shown)
-      .map((r) => {
-        const image = r.images.find((p) => p.kind !== "code")!;
-        const region = layout.regions[r.index];
-        const blob = layout.blobs.filter((b) => b.repo === r.index).sort((a, b) => b.weight - a.weight || b.size - a.size)[0];
-        const lon = Math.min(region.lon1, Math.max(region.lon0, blob.lon));
-        const aspect = image.w / image.h;
-        let h = region.height * R * 0.9;
-        const w = Math.min(h * aspect, Math.max((region.lon1 - region.lon0) * Math.cos(region.lat) * R, h));
-        h = w / aspect;
-        const uniforms = {
-          uMap: { value: null as THREE.Texture | null },
-          uAlpha: { value: 0 },
-          uSize: { value: new THREE.Vector2(w, h) },
-          uTint: { value: new THREE.Color(languageColor(r.language)) },
-        };
-        const mat = new THREE.ShaderMaterial({
-          vertexShader: glsl.pictureVertex,
-          fragmentShader: glsl.pictureFragment,
-          uniforms,
-          transparent: true,
-          depthWrite: false,
-          depthTest: false,
-        });
-        materials.push(mat);
-        const mesh = new THREE.Mesh(pictureGeo, mat);
-        mesh.position.fromArray(direction(lon, region.lat).map((x) => x * R * 0.96));
-        mesh.lookAt(0, 0, 0);
-        mesh.scale.set(w, h, 1);
-        mesh.renderOrder = 2.5;
-        mesh.visible = false;
-        mesh.frustumCulled = false;
-        scene.add(mesh);
-        const entry = { mesh, uniforms, url: pictureUrl(image, "large"), loading: false };
-        return [r.index, entry] as const;
-      }),
+function mark() {
+  const around = (angle: number, radius: number) =>
+    direction(GAP_LON + (Math.cos(angle) * radius) / Math.cos(GAP_LAT), GAP_LAT + Math.sin(angle) * radius).map((x) => x * R * 1.1);
+  const group = new THREE.Group();
+  const dots = new THREE.BufferGeometry();
+  dots.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      [
+        [0.15, 0.04],
+        [1.75, 0.046],
+        [3.05, 0.036],
+        [4.6, 0.043],
+      ].flatMap(([a, r]) => around(a, r)),
+      3,
+    ),
   );
-  const loader = new THREE.TextureLoader();
+  group.add(new THREE.Points(dots, new THREE.PointsMaterial({ color: "#e8edff", size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.7 })));
+  const ring = new THREE.BufferGeometry();
+  ring.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 48 }, (_, i) => around((i / 48) * Math.PI * 2, 0.025)).flat(), 3));
+  group.add(new THREE.LineLoop(ring, new THREE.LineBasicMaterial({ color: "#e8edff", transparent: true, opacity: 0.12 })));
+  return group;
+}
 
+export function createScene(canvas: HTMLCanvasElement, grid: Grid): Scene {
+  const renderer = createRenderer(canvas);
+  renderer.setClearColor(SPACE, 1);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 1, R * 4);
+  camera.rotation.order = "YXZ";
+  const backdrop = shell();
+  const sky = stars(900, R * 1.22, 7);
+  scene.add(backdrop, sky, mark());
+
+  const pictureGeo = patch(grid.w, grid.h, R);
+  const frameGeo = patch(grid.w + grid.h * BORDER * 2, grid.h * (1 + BORDER * 2), R * 1.004);
+  const blank = new THREE.Color("#121838");
+  const tiles = grid.slots.map((slot) => {
+    const group = new THREE.Group();
+    group.rotation.set(slot.lat, -slot.lon, 0, "YXZ");
+    const frameMat = new THREE.MeshBasicMaterial({ color: "#303f6f" });
+    const pictureMat = new THREE.MeshBasicMaterial({ color: blank });
+    group.add(new THREE.Mesh(frameGeo, frameMat), new THREE.Mesh(pictureGeo, pictureMat));
+    group.updateMatrixWorld(true);
+    scene.add(group);
+    const inverse = group.quaternion.clone().invert();
+    return { group, frameMat, pictureMat, inverse, base: new THREE.Color("#303f6f"), texture: null as THREE.Texture | null, light: 1 };
+  });
+
+  const ray = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const gold = new THREE.Color("#ffcf3f");
+  const white = new THREE.Color(1, 1, 1);
   let width = 1;
   let height = 1;
-  let dpr = 1;
-  const forward = new THREE.Vector3();
-  const tmp = new THREE.Vector3();
-  const origin = new THREE.Vector3();
 
-  const place = (rig: Rig) => {
-    direction(rig.yaw, rig.pitch, v);
-    forward.set(v[0], v[1], v[2]);
-    camera.position.copy(forward).multiplyScalar(rig.dist * R);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(tmp.copy(camera.position).add(forward));
-    camera.updateMatrixWorld();
+  const toScreen = (x: number, y: number, z: number, out: { x: number; y: number; front: boolean }) => {
+    v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+    out.front = v.z < 0;
+    v.applyMatrix4(camera.projectionMatrix);
+    out.x = ((v.x + 1) / 2) * width;
+    out.y = ((1 - v.y) / 2) * height;
   };
 
-  const vfov = () => {
-    const aspect = width / height;
-    const h = (60 * Math.PI) / 180;
-    return Math.min((100 * Math.PI) / 180, Math.max((58 * Math.PI) / 180, 2 * Math.atan(Math.tan(h / 2) / Math.min(1, aspect * 1.15))));
-  };
-
-  const ray = (x: number, y: number) => {
-    tmp.set((x / width) * 2 - 1, -(y / height) * 2 + 1, 0.5).unproject(camera);
-    origin.copy(camera.position);
-    return tmp.sub(origin).normalize();
-  };
+  const corner = [0, 0, 0];
+  const cornerView = { x: 0, y: 0, front: false };
 
   return {
-    positions,
-    commitRefs,
-    vfov,
-    resize(w, h, ratio) {
-      width = Math.max(1, w);
-      height = Math.max(1, h);
-      dpr = ratio;
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      camera.fov = (vfov() * 180) / Math.PI;
-      camera.updateProjectionMatrix();
-      shared.uScale.value = (height * dpr) / (2 * Math.tan(vfov() / 2));
-    },
-    render(rig, frame) {
-      shared.uTime.value = frame.time;
-      shared.uFlare.value = frame.flare;
-      shared.uClock.value = frame.clock;
-      shared.uEmph.value.set(frame.emphasis);
-      shellUniforms.uFront.value = frame.front;
-      shellUniforms.uFrontAlpha.value = frame.frontAlpha;
-      shellUniforms.uReveal.value = timeline.warp(frame.time) + (frame.time >= 1 ? 1 : 0);
-      if (frame.offsetX || frame.offsetY) camera.setViewOffset(width, height, frame.offsetX, frame.offsetY, width, height);
+    count: tiles.length,
+    render(view) {
+      camera.rotation.set(view.pitch, -view.yaw, 0, "YXZ");
+      if (camera.fov !== view.fov) {
+        camera.fov = view.fov;
+        camera.updateProjectionMatrix();
+      }
+      if (view.offsetX || view.offsetY) camera.setViewOffset(width, height, -view.offsetX, -view.offsetY, width, height);
       else camera.clearViewOffset();
-      place(rig);
+      camera.updateMatrixWorld();
       renderer.render(scene, camera);
     },
-    project(x, y, z, out) {
-      tmp.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
-      out.depth = -tmp.z;
-      out.front = tmp.z < 0;
-      tmp.applyMatrix4(camera.projectionMatrix);
-      out.x = (tmp.x * 0.5 + 0.5) * width;
-      out.y = (-tmp.y * 0.5 + 0.5) * height;
-      return out;
+    resize(w, h, dpr) {
+      width = w;
+      height = h;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
     },
-    pictureRepos: [...pictures.keys()],
-    addMark(stars, ring) {
-      const starGeo = new THREE.BufferGeometry();
-      attr(starGeo, "position", new Float32Array(stars.flat()), 3);
-      attr(starGeo, "aSize", new Float32Array(stars.length).fill(0.66), 1);
-      attr(starGeo, "aSeed", new Float32Array(stars.map((_, i) => 0.42 + i * 0.05)), 1);
-      add(starGeo, material(glsl.starVertex, glsl.starFragment, { uClock: shared.uClock, uScale: shared.uScale }, {}), "points", 1.5);
-      const ringGeo = new THREE.BufferGeometry();
-      attr(ringGeo, "position", new Float32Array(ring.flatMap((p, i) => [...p, ...ring[(i + 1) % ring.length]])), 3);
-      add(ringGeo, material(glsl.ringVertex, glsl.ringFragment, {}, {}), "lines", 1.5);
-    },
-    loadPicture(repo) {
-      const pic = pictures.get(repo);
-      if (!pic || pic.loading) return;
-      pic.loading = true;
-      loader.load(pic.url, (tex) => {
-        tex.anisotropy = 4;
-        textures.push(tex);
-        pic.uniforms.uMap.value = tex;
-      });
-    },
-    setPicture(repo, alpha) {
-      const pic = pictures.get(repo)!;
-      pic.uniforms.uAlpha.value = alpha;
-      pic.mesh.visible = alpha > 0.003 && !!pic.uniforms.uMap.value;
-    },
-    pictureReady(repo) {
-      return !!pictures.get(repo)?.uniforms.uMap.value;
-    },
-    hitShell(x, y) {
-      const d = ray(x, y);
-      const b = origin.dot(d);
-      const c = origin.lengthSq() - (R * 0.97) ** 2;
-      const t = -b + Math.sqrt(b * b - c);
-      return angles(origin.x + d.x * t, origin.y + d.y * t, origin.z + d.z * t);
-    },
-    commitAt(x, y, radius, time) {
-      const view: View = { x: 0, y: 0, depth: 0, front: false };
+    pick(x, y) {
+      ray.set((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera).normalize();
       let best = -1;
-      let bestD = radius * radius;
-      for (let i = 0; i < n; i++) {
-        if (commitRefs[i].time > time) continue;
-        this.project(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2], view);
-        if (!view.front) continue;
-        const d = (view.x - x) ** 2 + (view.y - y) ** 2;
-        if (d < bestD) [best, bestD] = [i, d];
-      }
+      let lift = -Infinity;
+      tiles.forEach((t, i) => {
+        v.copy(ray).applyQuaternion(t.inverse);
+        if (v.z >= 0) return;
+        const s = t.group.scale;
+        const lon = Math.atan2(v.x, -v.z);
+        const lat = Math.asin(v.y);
+        if (Math.abs(lon) < (grid.w / 2 + grid.h * BORDER) * s.x && Math.abs(lat) < grid.h * (0.5 + BORDER) * s.y && -s.z > lift) {
+          best = i;
+          lift = -s.z;
+        }
+      });
       return best;
     },
+    box(index) {
+      const t = tiles[index];
+      if (!t) return null;
+      const s = t.group.scale;
+      const b: Box = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const [cx, cy] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+        [0, 1],
+        [0, -1],
+      ]) {
+        direction(((cx * grid.w) / 2) * s.x, ((cy * grid.h) / 2) * s.y, corner);
+        v.set(corner[0] * R * s.z, corner[1] * R * s.z, corner[2] * R * s.z).applyQuaternion(t.group.quaternion);
+        toScreen(v.x, v.y, v.z, cornerView);
+        if (!cornerView.front) return null;
+        b[0] = Math.min(b[0], cornerView.x);
+        b[1] = Math.min(b[1], cornerView.y);
+        b[2] = Math.max(b[2], cornerView.x);
+        b[3] = Math.max(b[3], cornerView.y);
+      }
+      return b;
+    },
+    onScreen(index, out) {
+      const slot = grid.slots[index];
+      direction(slot.lon, slot.lat, corner);
+      toScreen(corner[0] * R, corner[1] * R, corner[2] * R, out);
+      out.size = (grid.w / ((camera.fov * Math.PI) / 180)) * height * tiles[index].group.scale.x;
+    },
+    project(point, out) {
+      toScreen(point[0], point[1], point[2], out);
+    },
+    style(index, look) {
+      const t = tiles[index];
+      t.group.scale.set(look.scale, look.scale, 1 - look.lift * 0.04);
+      const light = 1 - 0.68 * look.dim;
+      t.frameMat.color.copy(t.base).lerp(gold, look.glow).multiplyScalar(light);
+      t.pictureMat.color.copy(t.texture ? white : blank).multiplyScalar(light);
+      t.light = light;
+      t.group.visible = look.scale > 0.002;
+    },
+    setPicture(index, texture, aspect) {
+      const t = tiles[index];
+      if (texture) {
+        const tileAspect = grid.w / grid.h;
+        texture.repeat.set(Math.min(1, tileAspect / aspect), Math.min(1, aspect / tileAspect));
+        texture.offset.set((1 - texture.repeat.x) / 2, (1 - texture.repeat.y) / 2);
+      }
+      t.pictureMat.map = texture;
+      t.pictureMat.color.copy(texture ? white : blank).multiplyScalar(t.light);
+      t.pictureMat.needsUpdate = true;
+      t.texture = texture;
+    },
+    setFrame(index, color) {
+      tiles[index].base.set(color);
+      tiles[index].frameMat.color.set(color);
+    },
     dispose() {
-      geometries.forEach((g) => g.dispose());
-      textures.forEach((t) => t.dispose());
-      materials.forEach((m) => m.dispose());
-      shellUniforms.uDensity.value.dispose();
+      for (const t of tiles) {
+        t.frameMat.dispose();
+        t.pictureMat.dispose();
+      }
+      pictureGeo.dispose();
+      frameGeo.dispose();
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.geometry && m.geometry !== pictureGeo && m.geometry !== frameGeo) m.geometry.dispose();
+        if (m.material && !Array.isArray(m.material) && !tiles.some((t) => t.frameMat === m.material || t.pictureMat === m.material)) m.material.dispose();
+      });
       renderer.dispose();
-      renderer.forceContextLoss();
+      setTimeout(() => renderer.forceContextLoss(), RELEASE_MS);
     },
   };
 }
