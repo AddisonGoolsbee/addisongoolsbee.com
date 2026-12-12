@@ -9,7 +9,7 @@ import { pocket } from "../../pocket";
 import { nameOf } from "./genome";
 import { buildDoor, buildHouse, buildLamp, type Solid } from "./house";
 import { materials, Shape } from "./kit";
-import { BEDS, CATWALK, CORRIDOR, DOOR, inPond, NEST, POND, RAIL, ROOM, soilTop, SOIL_CELLS, cellCenter, CELL } from "./layout";
+import { CATWALK, CORRIDOR, DOOR, inPond, NEST, POND, RAIL, ROOM, soilTop, SOIL_CELLS, cellCenter, CELL } from "./layout";
 import { createLumes } from "./lumes";
 import { ITEM, PLACE, UNLOCK } from "./pocket";
 import { buildCutting, buildPlant, buildSeed, lookKey, progress, type Look } from "./plants";

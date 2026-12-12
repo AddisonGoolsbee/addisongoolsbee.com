@@ -232,7 +232,7 @@ export function conditions(s: GardenState, p: Plant, hour: number) {
   return { w, dryness, wet, lit, lightF, waterF, foodF: 0.55 + 0.45 * food, spaceF: 1 / (1 + 1.6 * crowd), vigor: (1 - over * 0.7) * (1 + Math.min(p.cuts, 2) * 0.15) };
 }
 
-function kill(s: GardenState, p: Plant, at: number, events: SimEvent[]) {
+function kill(p: Plant, at: number, events: SimEvent[]) {
   p.dead = at;
   events.push({ kind: "die", id: p.id });
 }
@@ -273,7 +273,7 @@ function tick(s: GardenState, h: number, at: number, env: Env, events: SimEvent[
     p.rot = c.wet > 0.35 && sp.rot > 0.3 ? p.rot + h * sp.rot : Math.max(0, p.rot - h);
     const perennial = !Number.isFinite(sp.life);
     if (p.dry > (perennial ? 120 : 36) || p.rot > 30 || (p.g.sp === "moss" && c.lit > 0.75 && p.health < 0.3)) {
-      kill(s, p, at, events);
+      kill(p, at, events);
       continue;
     }
     const resting = perennial && p.dry > 24;
@@ -281,7 +281,7 @@ function tick(s: GardenState, h: number, at: number, env: Env, events: SimEvent[
     p.growth += h * rate;
     if (p.growth > sp.life) {
       if (p.seeded === 0 && p.growth >= sp.bloom) scatter(s, p, sp.seeds, r);
-      kill(s, p, at, events);
+      kill(p, at, events);
       continue;
     }
     p.cuts = Math.max(0, p.cuts - h / 48);
