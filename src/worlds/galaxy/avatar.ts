@@ -1,9 +1,24 @@
-import { AdditiveBlending, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Object3D } from "three";
+import { AdditiveBlending, DataTexture, LinearFilter, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Object3D } from "three";
 import { frameQuaternion, type CharacterController, type MoveEvent, type Moves } from "../../engine/physics3d";
 import { color, faceted, paint, withOutline } from "../../engine/style";
 import type { Kit } from "./kit/art";
 
 const quiet = (root: Object3D) => root.traverse((o) => ((o as Mesh).raycast = () => {}));
+
+function softDisc(size = 32) {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+      const a = Math.max(0, 1 - d) ** 2;
+      data.set([255, 255, 255, Math.round(a * 255)], (y * size + x) * 4);
+    }
+  const t = new DataTexture(data, size, size);
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 
 export function createAvatar(kit: Kit, character: CharacterController, moves: Moves, reduced: boolean) {
   const root = new Group();
@@ -36,7 +51,8 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
   stick.rotation.x = 0.5;
   const lamp = new Mesh(new OctahedronGeometry(0.09, 0).scale(1, 1.3, 1), kit.glow("gold"));
   lamp.position.set(0, 1.62, 0.34);
-  const glow = new Mesh(new CircleGeometry(0.32, 8), new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false }));
+  const soft = softDisc();
+  const glow = new Mesh(new PlaneGeometry(0.9, 0.9), new MeshBasicMaterial({ color: color("gold"), map: soft, transparent: true, opacity: 0.7, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
   glow.position.copy(lamp.position);
   const feet: Mesh[] = [];
   for (const s of [-1, 1]) {
@@ -131,6 +147,7 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
     },
     dispose() {
       off();
+      soft.dispose();
     },
   };
 }
