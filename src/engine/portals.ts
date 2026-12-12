@@ -66,7 +66,7 @@ const edges = {
     both: false,
     frames: {
       home: { unframed: "2D page: the berry planet in features/space" },
-      arcade: { pending: "the landing approach onto the berry planet (arcade room/scene.ts), not built yet" },
+      arcade: { unframed: "scripted: the landing approach onto the berry planet, ending at the foot of the stairs (arcade room/scene.ts)" },
     },
   },
   "stage-door": {
@@ -110,7 +110,7 @@ const edges = {
     both: true,
     frames: {
       vault: { origin: [3.925, 0, -9.80170058], up: Y, forward: [0.5, 0, 0.866025404] },
-      arcade: { pending: "the back panel of the FREIGHT cabinet in the arcade room, not built yet" },
+      arcade: { origin: [-4.918790709805658, 0, 3.7743208598540683], up: Y, forward: [0.7933533402912352, 0, -0.6087614290087207] },
     },
   },
   pod: {
@@ -154,7 +154,7 @@ const edges = {
     to: "galaxy",
     both: false,
     frames: {
-      arcade: { pending: "the LAUNCH door; its node angle depends on the station count, which the FREIGHT cabinet changes" },
+      arcade: { origin: [-4.066871197633017, 0, -1.3966240230867377], up: Y, forward: [-0.945783999449539, 0, -0.32479628443877623] },
       galaxy: { pending: "above the berry planet, galaxy world not on v1.3" },
     },
   },
@@ -164,7 +164,11 @@ const edges = {
     both: false,
     frames: {
       galaxy: { pending: "the berry planet landing, galaxy world not on v1.3" },
-      arcade: { pending: "the landing approach onto the berry planet (arcade room/scene.ts), not built yet" },
+      arcade: {
+        origin: [12.027236638815127, -6.229878444099086, 9.228823263772206],
+        up: [0.024054473277630252, 0.9995402431118017, 0.01845764652754441],
+        forward: [-0.7929885906282613, 0.03031999999999999, -0.6084815467484646],
+      },
     },
   },
   ring: {

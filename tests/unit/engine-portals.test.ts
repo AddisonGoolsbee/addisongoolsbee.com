@@ -6,6 +6,8 @@ import { headingTowards, normalize, scale, tangent } from "../../src/worlds/moon
 import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/worlds/vault/layout";
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
 import { ROOM } from "../../src/worlds/lab/room";
+import { DOCK, LANDING, around, inward, planetCenter } from "../../src/worlds/arcade/room/site";
+import { RADIUS, stationAngle } from "../../src/worlds/arcade/room/stations";
 
 const close = (a: V3, b: V3, eps = 1e-6) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], -Math.log10(eps)));
 const unit = (v: V3): V3 => normalize(v);
@@ -87,7 +89,7 @@ describe("edge table", () => {
   });
 
   it("refuses to convert through a side that has no frame yet", () => {
-    expect(() => frameOf("freight", "arcade")).toThrow(/freight.*arcade/);
+    expect(() => frameOf("lab", "station")).toThrow(/lab.*station/);
   });
 
   it("gives every filled frame a unit up and a forward across it", () => {
@@ -144,5 +146,17 @@ describe("frames match the world code", () => {
 
   it("lab frame sits in the back wall", () => {
     expect(frameOf("lab", "lab").origin[2]).toBe(ROOM.halfZ);
+  });
+
+  it("arcade frames sit at the LAUNCH door, the FREIGHT cabinet face and the foot of the stairs", () => {
+    const door = stationAngle(0, 5);
+    close(frameOf("berry-launch", "arcade").origin, around(door, RADIUS));
+    close(frameOf("berry-launch", "arcade").forward, scale(inward(door), -1));
+    close(frameOf("freight", "arcade").origin, around(DOCK.angle, DOCK.face));
+    close(frameOf("freight", "arcade").forward, inward(DOCK.angle));
+    const land = frameOf("berry-land", "arcade");
+    close(land.origin, LANDING.origin);
+    const c = planetCenter();
+    close(land.up, unit([land.origin[0] - c[0], land.origin[1] - c[1], land.origin[2] - c[2]]));
   });
 });
