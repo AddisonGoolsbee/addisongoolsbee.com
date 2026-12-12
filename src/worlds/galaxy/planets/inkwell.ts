@@ -58,8 +58,14 @@ export const inkwell: Planet = {
     const thorns = lampMaterial("#ffffff", { vertexColors: true, glow: 0.02 });
     lamps.push(thorns);
     const far = home.clone().negate();
-    for (let k = 0; k < 7; k++) {
-      const d = mix([far, 1], [new Vector3(Math.sin(k * 2.1), Math.cos(k * 1.3), Math.sin(k * 0.7 + 1)), 0.75]);
+    const lampDir = mix([far, 1], [up, -0.35]);
+    const startDir = beside(c, r, homeDir, 1.9).up;
+    const across = startDir.clone().cross(lampDir).normalize();
+    const middle = startDir.clone().add(lampDir).normalize();
+    const clear = [onDir, beside(c, r, onDir, 1.8).up, homeDir, startDir];
+    const hedge = [-2, -1, 0, 1].map((k) => middle.clone().applyAxisAngle(middle.clone().cross(across).normalize(), (k * 1.7) / r)).filter((d) => clear.every((x) => x.angleTo(d) * r > 2));
+    const scattered = Array.from({ length: 7 }, (_, k) => mix([far, 1], [new Vector3(Math.sin(k * 2.1), Math.cos(k * 1.3), Math.sin(k * 0.7 + 1)), 0.75])).filter((d) => d.angleTo(lampDir) * r > 1.8 && hedge.every((h) => h.angleTo(d) * r > 1.6));
+    for (const d of [...hedge, ...scattered]) {
       const s = on(c, r, d);
       const patch = new Group();
       for (let i = 0; i < 9; i++) {
@@ -82,7 +88,7 @@ export const inkwell: Planet = {
     lamps.push(shard.material as LampMaterial);
     night.add(shard);
     b.find("sky-night", "Scrap of night", night, on(c, r, home.clone().cross(up).normalize()));
-    b.beacon("inkwell", "Inkwell", on(c, r, mix([far, 1], [up, -0.35])));
+    b.beacon("inkwell", "Inkwell", on(c, r, lampDir));
     for (let i = 0; i < 4; i++) b.glint(on(c, r, mix([far, 1], [new Vector3(Math.cos(i * 1.6), 0.3, Math.sin(i * 1.6)), 1.3])));
 
     const lanterns = new Group();

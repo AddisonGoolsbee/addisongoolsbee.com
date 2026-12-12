@@ -12,7 +12,7 @@ import { HONEY, RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/ru
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
 import { ringPoint } from "../../src/worlds/galaxy/planets/hoop";
-import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
+import { CUBE, HOOP, INKWELL, RUSK } from "../../src/worlds/galaxy/layout";
 
 function setup(reduced = false) {
   const world = new World({ gravity: [] });
@@ -296,5 +296,26 @@ describe("the reach", () => {
     expect(s.runtime.dying).toBe(false);
     s.runtime.land(honey);
     expect(wait(s, () => s.runtime.dying, HONEY + 0.5)).toBe(true);
+  });
+
+  it("hedges the straight walk to Inkwell's lamp with thorns", () => {
+    const s = setup();
+    const lamp = s.runtime.beacons.find((b) => b.id === "inkwell")!;
+    const arrival = s.runtime.spots.get("inkwell:wick")!;
+    start(s, "inkwell", arrival);
+    expect(go(s, { to: lamp.spot.at, seconds: 6 })).toBe(false);
+    expect(s.runtime.dying).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^inkwell:/);
+    run(s, 1);
+    const R = INKWELL.radius;
+    const across = arrival.up.clone().cross(lamp.spot.up).normalize();
+    const fwd = across.clone().cross(arrival.up).normalize();
+    const at = (u: number, w: number) => {
+      const d = arrival.up.clone().multiplyScalar(Math.cos(u / R)).addScaledVector(fwd, Math.sin(u / R));
+      return INKWELL.center.clone().addScaledVector(d.multiplyScalar(Math.cos(w / R)).addScaledVector(across, Math.sin(w / R)).normalize(), R);
+    };
+    for (const [u, w] of [[6, 3.6], [10, 3.4]]) expect(go(s, { to: at(u, w), seconds: 6 }), `${u},${w}`).toBe(true);
+    expect(go(s, { to: lamp.spot.at, seconds: 6 })).toBe(true);
+    expect(s.lit.has("inkwell")).toBe(true);
   });
 });
