@@ -39,10 +39,12 @@ const settle = (page: Page, world: string, frames = 40) =>
 test("the dev hook lists every hidden spot and none are reached on a fresh visit", async ({ page }) => {
   await open(page, "lost");
   const list = await page.evaluate(() => window.__hidden.list());
-  expect(list.length).toBeGreaterThanOrEqual(6);
+  expect(list.length).toBe(24);
   expect(new Set(list.map((s) => s.id)).size).toBe(list.length);
   expect(list.every((s) => !s.reached)).toBe(true);
-  expect(await page.evaluate(() => [...window.__hidden.zones.keys()].filter((k) => k.startsWith("lost-")).sort())).toEqual(["lost-den", "lost-void"]);
+  const lost = list.filter((s) => s.world === "lost").map((s) => s.id).sort();
+  expect(lost.length).toBeGreaterThan(1);
+  expect(await page.evaluate(() => [...window.__hidden.zones.keys()].sort())).toEqual(lost);
   await expect(page.getByText(/hidden|secret spot|press|click/i)).toHaveCount(0);
 });
 
