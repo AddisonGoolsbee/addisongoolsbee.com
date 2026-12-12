@@ -30,7 +30,7 @@ const end = (id: string, piece: string, partner: string, center: Vector3, radius
 const LOCKET_SIDE = perpendicular(LOCKET_HOLE);
 
 export const WARPS: Record<string, WarpEnd> = {
-  sprig: end("sprig", "warp", "lodestone", SPRIG.center, SPRIG.radius, mix([toward(SPRIG.center, LODESTONE.center), 1], [Y, 0.9]), toward(SPRIG.center, LODESTONE.center), "dusk", "portal"),
+  sprig: end("sprig", "warp", "lodestone", SPRIG.center, SPRIG.radius, mix([toward(SPRIG.center, LODESTONE.center), 1], [Y, -0.7]), toward(SPRIG.center, LODESTONE.center), "dusk", "portal"),
   lodestone: end("lodestone", "warp", "sprig", LODESTONE.center, LODESTONE.radius, mix([toward(LODESTONE.center, SPRIG.center), 1], [Y, -0.7]), toward(LODESTONE.center, SPRIG.center), "seafoam", "go"),
   gust: end("gust", "warp-deep", "locket", GUST.center, GUST.radius, mix([Y, -1], [toward(GUST.center, LOCKET.center), 0.4]), toward(GUST.center, LOCKET.center), "portal", "plum"),
   locket: { ...end("locket", "warp-deep", "gust", LOCKET.center, 1.3, LOCKET_SIDE, LOCKET_HOLE.clone().cross(LOCKET_SIDE), "seafoam", "gold"), at: LOCKET.center.clone().addScaledVector(LOCKET_SIDE, 2.8) },
