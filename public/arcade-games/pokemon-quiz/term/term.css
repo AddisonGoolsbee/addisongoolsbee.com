@@ -1,0 +1,46 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #04060d;
+}
+
+#term {
+  position: absolute;
+  inset: 8px 8px 8px 10px;
+}
+
+body.touch #term {
+  bottom: 52px;
+}
+
+#keys {
+  position: absolute;
+  inset: auto 6px 6px 6px;
+  display: flex;
+  gap: 6px;
+  height: 40px;
+}
+
+#keys button {
+  flex: 1;
+  border: 0;
+  border-radius: 10px;
+  background: #1a2138;
+  color: #e8edff;
+  font: 600 17px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#keys button:active {
+  background: #303f6f;
+}
+
+#keys button[data-key="end"] {
+  flex: 1.4;
+  color: #ff4d6d;
+}

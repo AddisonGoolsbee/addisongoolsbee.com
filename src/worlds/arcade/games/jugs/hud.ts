@@ -150,7 +150,7 @@ export class Hud {
   }
 
   layout(wide: boolean, w: number, h: number) {
-    const zoom = wide ? Math.round(Math.min(2, Math.max(1, Math.min(w / 1280, h / 760))) * 20) / 20 : 1;
+    const zoom = wide ? Math.round(Math.min(2, Math.max(1, Math.min(w / 1280, h / 760))) * 20) / 20 : h < 320 ? 0.85 : 1;
     for (const e of this.zoomed) e.style.zoom = String(zoom);
     this.slot.className = wide
       ? "absolute inset-y-4 right-[6%] flex items-center pointer-events-none"

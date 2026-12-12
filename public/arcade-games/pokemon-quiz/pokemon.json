@@ -1,0 +1,3291 @@
+[
+    {
+        "name": "placeholder",
+        "set": false
+    },
+    {
+        "name": "bulbasaur",
+        "set": true
+    },
+    {
+        "name": "ivysaur",
+        "set": false
+    },
+    {
+        "name": "venusaur",
+        "set": false
+    },
+    {
+        "name": "charmander",
+        "set": true
+    },
+    {
+        "name": "charmeleon",
+        "set": false
+    },
+    {
+        "name": "charizard",
+        "set": false
+    },
+    {
+        "name": "squirtle",
+        "set": true
+    },
+    {
+        "name": "wartortle",
+        "set": false
+    },
+    {
+        "name": "blastoise",
+        "set": false
+    },
+    {
+        "name": "caterpie",
+        "set": true
+    },
+    {
+        "name": "metapod",
+        "set": false
+    },
+    {
+        "name": "butterfree",
+        "set": false
+    },
+    {
+        "name": "weedle",
+        "set": true
+    },
+    {
+        "name": "kakuna",
+        "set": false
+    },
+    {
+        "name": "beedrill",
+        "set": false
+    },
+    {
+        "name": "pidgey",
+        "set": true
+    },
+    {
+        "name": "pidgeotto",
+        "set": false
+    },
+    {
+        "name": "pidgeot",
+        "set": false
+    },
+    {
+        "name": "rattata",
+        "set": true
+    },
+    {
+        "name": "raticate",
+        "set": false
+    },
+    {
+        "name": "spearow",
+        "set": true
+    },
+    {
+        "name": "fearow",
+        "set": false
+    },
+    {
+        "name": "ekans",
+        "set": true
+    },
+    {
+        "name": "arbok",
+        "set": false
+    },
+    {
+        "name": "pikachu",
+        "set": true
+    },
+    {
+        "name": "raichu",
+        "set": false
+    },
+    {
+        "name": "sandshrew",
+        "set": true
+    },
+    {
+        "name": "sandslash",
+        "set": false
+    },
+    {
+        "name": "nidoran-f",
+        "set": true,
+        "length": 9,
+        "skipNextSet": true
+    },
+    {
+        "name": "nidorina",
+        "set": false,
+        "length": 8
+    },
+    {
+        "name": "nidoqueen",
+        "set": false
+    },
+    {
+        "name": "nidoran-m",
+        "set": true,
+        "length": 9
+    },
+    {
+        "name": "nidorino",
+        "set": false,
+        "length": 8
+    },
+    {
+        "name": "nidoking",
+        "set": false
+    },
+    {
+        "name": "clefairy",
+        "set": true
+    },
+    {
+        "name": "clefable",
+        "set": false
+    },
+    {
+        "name": "vulpix",
+        "set": true
+    },
+    {
+        "name": "ninetales",
+        "set": false
+    },
+    {
+        "name": "jigglypuff",
+        "set": true
+    },
+    {
+        "name": "wigglytuff",
+        "set": false
+    },
+    {
+        "name": "zubat",
+        "set": true
+    },
+    {
+        "name": "golbat",
+        "set": false
+    },
+    {
+        "name": "oddish",
+        "set": true
+    },
+    {
+        "name": "gloom",
+        "set": false
+    },
+    {
+        "name": "vileplume",
+        "set": false
+    },
+    {
+        "name": "paras",
+        "set": true
+    },
+    {
+        "name": "parasect",
+        "set": false
+    },
+    {
+        "name": "venonat",
+        "set": true
+    },
+    {
+        "name": "venomoth",
+        "set": false
+    },
+    {
+        "name": "diglett",
+        "set": true
+    },
+    {
+        "name": "dugtrio",
+        "set": false
+    },
+    {
+        "name": "meowth",
+        "set": true
+    },
+    {
+        "name": "persian",
+        "set": false
+    },
+    {
+        "name": "psyduck",
+        "set": true
+    },
+    {
+        "name": "golduck",
+        "set": false
+    },
+    {
+        "name": "mankey",
+        "set": true
+    },
+    {
+        "name": "primeape",
+        "set": false
+    },
+    {
+        "name": "growlithe",
+        "set": true
+    },
+    {
+        "name": "arcanine",
+        "set": false
+    },
+    {
+        "name": "poliwag",
+        "set": true
+    },
+    {
+        "name": "poliwhirl",
+        "set": false
+    },
+    {
+        "name": "poliwrath",
+        "set": false
+    },
+    {
+        "name": "abra",
+        "set": true
+    },
+    {
+        "name": "kadabra",
+        "set": false
+    },
+    {
+        "name": "alakazam",
+        "set": false
+    },
+    {
+        "name": "machop",
+        "set": true
+    },
+    {
+        "name": "machoke",
+        "set": false
+    },
+    {
+        "name": "machamp",
+        "set": false
+    },
+    {
+        "name": "bellsprout",
+        "set": true
+    },
+    {
+        "name": "weepinbell",
+        "set": false
+    },
+    {
+        "name": "victreebel",
+        "set": false
+    },
+    {
+        "name": "tentacool",
+        "set": true
+    },
+    {
+        "name": "tentacruel",
+        "set": false
+    },
+    {
+        "name": "geodude",
+        "set": true
+    },
+    {
+        "name": "graveler",
+        "set": false
+    },
+    {
+        "name": "golem",
+        "set": false
+    },
+    {
+        "name": "ponyta",
+        "set": true
+    },
+    {
+        "name": "rapidash",
+        "set": false
+    },
+    {
+        "name": "slowpoke",
+        "set": true
+    },
+    {
+        "name": "slowbro",
+        "set": false
+    },
+    {
+        "name": "magnemite",
+        "set": true
+    },
+    {
+        "name": "magneton",
+        "set": false
+    },
+    {
+        "name": "farfetch'd",
+        "set": true
+    },
+    {
+        "name": "doduo",
+        "set": true
+    },
+    {
+        "name": "dodrio",
+        "set": false
+    },
+    {
+        "name": "seel",
+        "set": true
+    },
+    {
+        "name": "dewgong",
+        "set": false
+    },
+    {
+        "name": "grimer",
+        "set": true
+    },
+    {
+        "name": "muk",
+        "set": false
+    },
+    {
+        "name": "shellder",
+        "set": true
+    },
+    {
+        "name": "cloyster",
+        "set": false
+    },
+    {
+        "name": "gastly",
+        "set": true
+    },
+    {
+        "name": "haunter",
+        "set": false
+    },
+    {
+        "name": "gengar",
+        "set": false
+    },
+    {
+        "name": "onix",
+        "set": true
+    },
+    {
+        "name": "drowzee",
+        "set": true
+    },
+    {
+        "name": "hypno",
+        "set": false
+    },
+    {
+        "name": "krabby",
+        "set": true
+    },
+    {
+        "name": "kingler",
+        "set": false
+    },
+    {
+        "name": "voltorb",
+        "set": true
+    },
+    {
+        "name": "electrode",
+        "set": false
+    },
+    {
+        "name": "exeggcute",
+        "set": true
+    },
+    {
+        "name": "exeggutor",
+        "set": false
+    },
+    {
+        "name": "cubone",
+        "set": true
+    },
+    {
+        "name": "marowak",
+        "set": false
+    },
+    {
+        "name": "hitmonlee",
+        "set": true,
+        "length": 7,
+        "skipNextSet": true
+    },
+    {
+        "name": "hitmonchan",
+        "set": true,
+        "length": 7
+    },
+    {
+        "name": "lickitung",
+        "set": true
+    },
+    {
+        "name": "koffing",
+        "set": true
+    },
+    {
+        "name": "weezing",
+        "set": false
+    },
+    {
+        "name": "rhyhorn",
+        "set": true
+    },
+    {
+        "name": "rhydon",
+        "set": false
+    },
+    {
+        "name": "chansey",
+        "set": true
+    },
+    {
+        "name": "tangela",
+        "set": true
+    },
+    {
+        "name": "kangaskhan",
+        "set": true
+    },
+    {
+        "name": "horsea",
+        "set": true
+    },
+    {
+        "name": "seadra",
+        "set": false
+    },
+    {
+        "name": "goldeen",
+        "set": true
+    },
+    {
+        "name": "seaking",
+        "set": false
+    },
+    {
+        "name": "staryu",
+        "set": true
+    },
+    {
+        "name": "starmie",
+        "set": false
+    },
+    {
+        "name": "mr. mime",
+        "set": true
+    },
+    {
+        "name": "scyther",
+        "set": true
+    },
+    {
+        "name": "jynx",
+        "set": true
+    },
+    {
+        "name": "electabuzz",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "magmar",
+        "set": true
+    },
+    {
+        "name": "pinsir",
+        "set": true
+    },
+    {
+        "name": "tauros",
+        "set": true
+    },
+    {
+        "name": "magikarp",
+        "set": true
+    },
+    {
+        "name": "gyarados",
+        "set": false
+    },
+    {
+        "name": "lapras",
+        "set": true
+    },
+    {
+        "name": "ditto",
+        "set": true
+    },
+    {
+        "name": "eevee",
+        "set": true
+    },
+    {
+        "name": "vaporeon",
+        "set": true
+    },
+    {
+        "name": "jolteon",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "flareon",
+        "set": true
+    },
+    {
+        "name": "porygon",
+        "set": true
+    },
+    {
+        "name": "omanyte",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "omastar",
+        "set": false
+    },
+    {
+        "name": "kabuto",
+        "set": true
+    },
+    {
+        "name": "kabutops",
+        "set": false
+    },
+    {
+        "name": "aerodactyl",
+        "set": true
+    },
+    {
+        "name": "snorlax",
+        "set": true
+    },
+    {
+        "name": "articuno",
+        "set": true
+    },
+    {
+        "name": "zapdos",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "moltres",
+        "set": true
+    },
+    {
+        "name": "dratini",
+        "set": true
+    },
+    {
+        "name": "dragonair",
+        "set": false
+    },
+    {
+        "name": "dragonite",
+        "set": false
+    },
+    {
+        "name": "mewtwo",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "mew",
+        "set": true
+    },
+    {
+        "name": "chikorita",
+        "set": true
+    },
+    {
+        "name": "bayleef",
+        "set": false
+    },
+    {
+        "name": "meganium",
+        "set": false
+    },
+    {
+        "name": "cyndaquil",
+        "set": true
+    },
+    {
+        "name": "quilava",
+        "set": false
+    },
+    {
+        "name": "typhlosion",
+        "set": false
+    },
+    {
+        "name": "totodile",
+        "set": true
+    },
+    {
+        "name": "croconaw",
+        "set": false
+    },
+    {
+        "name": "feraligatr",
+        "set": false
+    },
+    {
+        "name": "sentret",
+        "set": true
+    },
+    {
+        "name": "furret",
+        "set": false
+    },
+    {
+        "name": "hoothoot",
+        "set": true
+    },
+    {
+        "name": "noctowl",
+        "set": false
+    },
+    {
+        "name": "ledyba",
+        "set": true
+    },
+    {
+        "name": "ledian",
+        "set": false
+    },
+    {
+        "name": "spinarak",
+        "set": true
+    },
+    {
+        "name": "ariados",
+        "set": false
+    },
+    {
+        "name": "crobat",
+        "set": true
+    },
+    {
+        "name": "chinchou",
+        "set": true
+    },
+    {
+        "name": "lanturn",
+        "set": false
+    },
+    {
+        "name": "pichu",
+        "set": true
+    },
+    {
+        "name": "cleffa",
+        "set": true
+    },
+    {
+        "name": "igglybuff",
+        "set": true
+    },
+    {
+        "name": "togepi",
+        "set": true
+    },
+    {
+        "name": "togetic",
+        "set": false
+    },
+    {
+        "name": "natu",
+        "set": true
+    },
+    {
+        "name": "xatu",
+        "set": false
+    },
+    {
+        "name": "mareep",
+        "set": true
+    },
+    {
+        "name": "flaaffy",
+        "set": false
+    },
+    {
+        "name": "ampharos",
+        "set": false
+    },
+    {
+        "name": "bellossom",
+        "set": true
+    },
+    {
+        "name": "marill",
+        "set": true
+    },
+    {
+        "name": "azumarill",
+        "set": false
+    },
+    {
+        "name": "sudowoodo",
+        "set": true
+    },
+    {
+        "name": "politoed",
+        "set": true
+    },
+    {
+        "name": "hoppip",
+        "set": true
+    },
+    {
+        "name": "skiploom",
+        "set": false
+    },
+    {
+        "name": "jumpluff",
+        "set": false
+    },
+    {
+        "name": "aipom",
+        "set": true
+    },
+    {
+        "name": "sunkern",
+        "set": true
+    },
+    {
+        "name": "sunflora",
+        "set": false
+    },
+    {
+        "name": "yanma",
+        "set": true
+    },
+    {
+        "name": "wooper",
+        "set": true
+    },
+    {
+        "name": "quagsire",
+        "set": false
+    },
+    {
+        "name": "espeon",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "umbreon",
+        "set": true
+    },
+    {
+        "name": "murkrow",
+        "set": true
+    },
+    {
+        "name": "slowking",
+        "set": true
+    },
+    {
+        "name": "misdreavus",
+        "set": true
+    },
+    {
+        "name": "unown",
+        "set": true
+    },
+    {
+        "name": "wobbuffet",
+        "set": true
+    },
+    {
+        "name": "girafarig",
+        "set": true
+    },
+    {
+        "name": "pineco",
+        "set": true
+    },
+    {
+        "name": "forretress",
+        "set": false
+    },
+    {
+        "name": "dunsparce",
+        "set": true
+    },
+    {
+        "name": "gligar",
+        "set": true
+    },
+    {
+        "name": "steelix",
+        "set": true
+    },
+    {
+        "name": "snubbull",
+        "set": true
+    },
+    {
+        "name": "granbull",
+        "set": false
+    },
+    {
+        "name": "qwilfish",
+        "set": true
+    },
+    {
+        "name": "scizor",
+        "set": true
+    },
+    {
+        "name": "shuckle",
+        "set": true
+    },
+    {
+        "name": "heracross",
+        "set": true
+    },
+    {
+        "name": "sneasel",
+        "set": true
+    },
+    {
+        "name": "teddiursa",
+        "set": true
+    },
+    {
+        "name": "ursaring",
+        "set": false
+    },
+    {
+        "name": "slugma",
+        "set": true
+    },
+    {
+        "name": "magcargo",
+        "set": false
+    },
+    {
+        "name": "swinub",
+        "set": true
+    },
+    {
+        "name": "piloswine",
+        "set": false
+    },
+    {
+        "name": "corsola",
+        "set": true
+    },
+    {
+        "name": "remoraid",
+        "set": true
+    },
+    {
+        "name": "octillery",
+        "set": false
+    },
+    {
+        "name": "delibird",
+        "set": true
+    },
+    {
+        "name": "mantine",
+        "set": true
+    },
+    {
+        "name": "skarmory",
+        "set": true
+    },
+    {
+        "name": "houndour",
+        "set": true
+    },
+    {
+        "name": "houndoom",
+        "set": false
+    },
+    {
+        "name": "kingdra",
+        "set": true
+    },
+    {
+        "name": "phanpy",
+        "set": true
+    },
+    {
+        "name": "donphan",
+        "set": false
+    },
+    {
+        "name": "porygon2",
+        "set": true
+    },
+    {
+        "name": "stantler",
+        "set": true
+    },
+    {
+        "name": "smeargle",
+        "set": true
+    },
+    {
+        "name": "tyrogue",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "hitmontop",
+        "set": true,
+        "length": 7
+    },
+    {
+        "name": "smoochum",
+        "set": true
+    },
+    {
+        "name": "elekid",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "magby",
+        "set": true
+    },
+    {
+        "name": "miltank",
+        "set": true
+    },
+    {
+        "name": "blissey",
+        "set": true
+    },
+    {
+        "name": "raikou",
+        "set": true
+    },
+    {
+        "name": "entei",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "suicune",
+        "set": true
+    },
+    {
+        "name": "larvitar",
+        "set": true
+    },
+    {
+        "name": "pupitar",
+        "set": false
+    },
+    {
+        "name": "tyranitar",
+        "set": false
+    },
+    {
+        "name": "lugia",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "ho-oh",
+        "set": true
+    },
+    {
+        "name": "celebi",
+        "set": true
+    },
+    {
+        "name": "treecko",
+        "set": true
+    },
+    {
+        "name": "grovyle",
+        "set": false
+    },
+    {
+        "name": "sceptile",
+        "set": false
+    },
+    {
+        "name": "torchic",
+        "set": true
+    },
+    {
+        "name": "combusken",
+        "set": false
+    },
+    {
+        "name": "blaziken",
+        "set": false
+    },
+    {
+        "name": "mudkip",
+        "set": true
+    },
+    {
+        "name": "marshtomp",
+        "set": false
+    },
+    {
+        "name": "swampert",
+        "set": false
+    },
+    {
+        "name": "poochyena",
+        "set": true
+    },
+    {
+        "name": "mightyena",
+        "set": false
+    },
+    {
+        "name": "zigzagoon",
+        "set": true
+    },
+    {
+        "name": "linoone",
+        "set": false
+    },
+    {
+        "name": "wurmple",
+        "set": true
+    },
+    {
+        "name": "silcoon",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "beautifly",
+        "set": false
+    },
+    {
+        "name": "cascoon",
+        "set": true
+    },
+    {
+        "name": "dustox",
+        "set": false
+    },
+    {
+        "name": "lotad",
+        "set": true
+    },
+    {
+        "name": "lombre",
+        "set": false
+    },
+    {
+        "name": "ludicolo",
+        "set": false
+    },
+    {
+        "name": "seedot",
+        "set": true
+    },
+    {
+        "name": "nuzleaf",
+        "set": false
+    },
+    {
+        "name": "shiftry",
+        "set": false
+    },
+    {
+        "name": "taillow",
+        "set": true
+    },
+    {
+        "name": "swellow",
+        "set": false
+    },
+    {
+        "name": "wingull",
+        "set": true
+    },
+    {
+        "name": "pelipper",
+        "set": false
+    },
+    {
+        "name": "ralts",
+        "set": true
+    },
+    {
+        "name": "kirlia",
+        "set": false
+    },
+    {
+        "name": "gardevoir",
+        "set": false
+    },
+    {
+        "name": "surskit",
+        "set": true
+    },
+    {
+        "name": "masquerain",
+        "set": false
+    },
+    {
+        "name": "shroomish",
+        "set": true
+    },
+    {
+        "name": "breloom",
+        "set": false
+    },
+    {
+        "name": "slakoth",
+        "set": true
+    },
+    {
+        "name": "vigoroth",
+        "set": false
+    },
+    {
+        "name": "slaking",
+        "set": false
+    },
+    {
+        "name": "nincada",
+        "set": true
+    },
+    {
+        "name": "ninjask",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "shedinja",
+        "set": true
+    },
+    {
+        "name": "whismur",
+        "set": true
+    },
+    {
+        "name": "loudred",
+        "set": false
+    },
+    {
+        "name": "exploud",
+        "set": false
+    },
+    {
+        "name": "makuhita",
+        "set": true
+    },
+    {
+        "name": "hariyama",
+        "set": false
+    },
+    {
+        "name": "azurill",
+        "set": true
+    },
+    {
+        "name": "nosepass",
+        "set": true
+    },
+    {
+        "name": "skitty",
+        "set": true
+    },
+    {
+        "name": "delcatty",
+        "set": false
+    },
+    {
+        "name": "sableye",
+        "set": true
+    },
+    {
+        "name": "mawile",
+        "set": true
+    },
+    {
+        "name": "aron",
+        "set": true
+    },
+    {
+        "name": "lairon",
+        "set": false
+    },
+    {
+        "name": "aggron",
+        "set": false
+    },
+    {
+        "name": "meditite",
+        "set": true
+    },
+    {
+        "name": "medicham",
+        "set": false
+    },
+    {
+        "name": "electrike",
+        "set": true
+    },
+    {
+        "name": "manectric",
+        "set": false
+    },
+    {
+        "name": "plusle",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "minun",
+        "set": true
+    },
+    {
+        "name": "volbeat",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "illumise",
+        "set": true
+    },
+    {
+        "name": "roselia",
+        "set": true
+    },
+    {
+        "name": "gulpin",
+        "set": true
+    },
+    {
+        "name": "swalot",
+        "set": false
+    },
+    {
+        "name": "carvanha",
+        "set": true
+    },
+    {
+        "name": "sharpedo",
+        "set": false
+    },
+    {
+        "name": "wailmer",
+        "set": true
+    },
+    {
+        "name": "wailord",
+        "set": false
+    },
+    {
+        "name": "numel",
+        "set": true
+    },
+    {
+        "name": "camerupt",
+        "set": false
+    },
+    {
+        "name": "torkoal",
+        "set": true
+    },
+    {
+        "name": "spoink",
+        "set": true
+    },
+    {
+        "name": "grumpig",
+        "set": false
+    },
+    {
+        "name": "spinda",
+        "set": true
+    },
+    {
+        "name": "trapinch",
+        "set": true
+    },
+    {
+        "name": "vibrava",
+        "set": false
+    },
+    {
+        "name": "flygon",
+        "set": false
+    },
+    {
+        "name": "cacnea",
+        "set": true
+    },
+    {
+        "name": "cacturne",
+        "set": false
+    },
+    {
+        "name": "swablu",
+        "set": true
+    },
+    {
+        "name": "altaria",
+        "set": false
+    },
+    {
+        "name": "zangoose",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "seviper",
+        "set": true
+    },
+    {
+        "name": "lunatone",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "solrock",
+        "set": true
+    },
+    {
+        "name": "barboach",
+        "set": true
+    },
+    {
+        "name": "whiscash",
+        "set": false
+    },
+    {
+        "name": "corphish",
+        "set": true
+    },
+    {
+        "name": "crawdaunt",
+        "set": false
+    },
+    {
+        "name": "baltoy",
+        "set": true
+    },
+    {
+        "name": "claydol",
+        "set": false
+    },
+    {
+        "name": "lileep",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "cradily",
+        "set": false
+    },
+    {
+        "name": "anorith",
+        "set": true
+    },
+    {
+        "name": "armaldo",
+        "set": false
+    },
+    {
+        "name": "feebas",
+        "set": true
+    },
+    {
+        "name": "milotic",
+        "set": false
+    },
+    {
+        "name": "castform",
+        "set": true
+    },
+    {
+        "name": "kecleon",
+        "set": true
+    },
+    {
+        "name": "shuppet",
+        "set": true
+    },
+    {
+        "name": "banette",
+        "set": false
+    },
+    {
+        "name": "duskull",
+        "set": true
+    },
+    {
+        "name": "dusclops",
+        "set": false
+    },
+    {
+        "name": "tropius",
+        "set": true
+    },
+    {
+        "name": "chimecho",
+        "set": true
+    },
+    {
+        "name": "absol",
+        "set": true
+    },
+    {
+        "name": "wynaut",
+        "set": true
+    },
+    {
+        "name": "snorunt",
+        "set": true
+    },
+    {
+        "name": "glalie",
+        "set": false
+    },
+    {
+        "name": "spheal",
+        "set": true
+    },
+    {
+        "name": "sealeo",
+        "set": false
+    },
+    {
+        "name": "walrein",
+        "set": false
+    },
+    {
+        "name": "clamperl",
+        "set": true
+    },
+    {
+        "name": "huntail",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "gorebyss",
+        "set": true
+    },
+    {
+        "name": "relicanth",
+        "set": true
+    },
+    {
+        "name": "luvdisc",
+        "set": true
+    },
+    {
+        "name": "bagon",
+        "set": true
+    },
+    {
+        "name": "shelgon",
+        "set": false
+    },
+    {
+        "name": "salamence",
+        "set": false
+    },
+    {
+        "name": "beldum",
+        "set": true
+    },
+    {
+        "name": "metang",
+        "set": false
+    },
+    {
+        "name": "metagross",
+        "set": false
+    },
+    {
+        "name": "regirock",
+        "set": true
+    },
+    {
+        "name": "regice",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "registeel",
+        "set": true
+    },
+    {
+        "name": "latias",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "latios",
+        "set": true
+    },
+    {
+        "name": "kyogre",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "groudon",
+        "set": true
+    },
+    {
+        "name": "rayquaza",
+        "set": true
+    },
+    {
+        "name": "jirachi",
+        "set": true
+    },
+    {
+        "name": "deoxys",
+        "set": true
+    },
+    {
+        "name": "turtwig",
+        "set": true
+    },
+    {
+        "name": "grotle",
+        "set": false
+    },
+    {
+        "name": "torterra",
+        "set": false
+    },
+    {
+        "name": "chimchar",
+        "set": true
+    },
+    {
+        "name": "monferno",
+        "set": false
+    },
+    {
+        "name": "infernape",
+        "set": false
+    },
+    {
+        "name": "piplup",
+        "set": true
+    },
+    {
+        "name": "prinplup",
+        "set": false
+    },
+    {
+        "name": "empoleon",
+        "set": false
+    },
+    {
+        "name": "starly",
+        "set": true
+    },
+    {
+        "name": "staravia",
+        "set": false
+    },
+    {
+        "name": "staraptor",
+        "set": false
+    },
+    {
+        "name": "bidoof",
+        "set": true
+    },
+    {
+        "name": "bibarel",
+        "set": false
+    },
+    {
+        "name": "kricketot",
+        "set": true
+    },
+    {
+        "name": "kricketune",
+        "set": false
+    },
+    {
+        "name": "shinx",
+        "set": true
+    },
+    {
+        "name": "luxio",
+        "set": false
+    },
+    {
+        "name": "luxray",
+        "set": false
+    },
+    {
+        "name": "budew",
+        "set": true
+    },
+    {
+        "name": "roserade",
+        "set": false
+    },
+    {
+        "name": "cranidos",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "rampardos",
+        "set": false
+    },
+    {
+        "name": "shieldon",
+        "set": true
+    },
+    {
+        "name": "bastiodon",
+        "set": false
+    },
+    {
+        "name": "burmy",
+        "set": true
+    },
+    {
+        "name": "wormadam",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "mothim",
+        "set": true
+    },
+    {
+        "name": "combee",
+        "set": true
+    },
+    {
+        "name": "vespiquen",
+        "set": false
+    },
+    {
+        "name": "pachirisu",
+        "set": true
+    },
+    {
+        "name": "buizel",
+        "set": true
+    },
+    {
+        "name": "floatzel",
+        "set": false
+    },
+    {
+        "name": "cherubi",
+        "set": true
+    },
+    {
+        "name": "cherrim",
+        "set": false
+    },
+    {
+        "name": "shellos",
+        "set": true
+    },
+    {
+        "name": "gastrodon",
+        "set": false
+    },
+    {
+        "name": "ambipom",
+        "set": true
+    },
+    {
+        "name": "drifloon",
+        "set": true
+    },
+    {
+        "name": "drifblim",
+        "set": false
+    },
+    {
+        "name": "buneary",
+        "set": true
+    },
+    {
+        "name": "lopunny",
+        "set": false
+    },
+    {
+        "name": "mismagius",
+        "set": true
+    },
+    {
+        "name": "honchkrow",
+        "set": true
+    },
+    {
+        "name": "glameow",
+        "set": true
+    },
+    {
+        "name": "purugly",
+        "set": false
+    },
+    {
+        "name": "chingling",
+        "set": true
+    },
+    {
+        "name": "stunky",
+        "set": true
+    },
+    {
+        "name": "skuntank",
+        "set": false
+    },
+    {
+        "name": "bronzor",
+        "set": true
+    },
+    {
+        "name": "bronzong",
+        "set": false
+    },
+    {
+        "name": "bonsly",
+        "set": true
+    },
+    {
+        "name": "mime jr.",
+        "set": true
+    },
+    {
+        "name": "happiny",
+        "set": true
+    },
+    {
+        "name": "chatot",
+        "set": true
+    },
+    {
+        "name": "spiritomb",
+        "set": true
+    },
+    {
+        "name": "gible",
+        "set": true
+    },
+    {
+        "name": "gabite",
+        "set": false
+    },
+    {
+        "name": "garchomp",
+        "set": false
+    },
+    {
+        "name": "munchlax",
+        "set": true
+    },
+    {
+        "name": "riolu",
+        "set": true
+    },
+    {
+        "name": "lucario",
+        "set": false
+    },
+    {
+        "name": "hippopotas",
+        "set": true
+    },
+    {
+        "name": "hippowdon",
+        "set": false
+    },
+    {
+        "name": "skorupi",
+        "set": true
+    },
+    {
+        "name": "drapion",
+        "set": false
+    },
+    {
+        "name": "croagunk",
+        "set": true
+    },
+    {
+        "name": "toxicroak",
+        "set": false
+    },
+    {
+        "name": "carnivine",
+        "set": true
+    },
+    {
+        "name": "finneon",
+        "set": true
+    },
+    {
+        "name": "lumineon",
+        "set": false
+    },
+    {
+        "name": "mantyke",
+        "set": true
+    },
+    {
+        "name": "snover",
+        "set": true
+    },
+    {
+        "name": "abomasnow",
+        "set": false
+    },
+    {
+        "name": "weavile",
+        "set": true
+    },
+    {
+        "name": "magnezone",
+        "set": true
+    },
+    {
+        "name": "lickilicky",
+        "set": true
+    },
+    {
+        "name": "rhyperior",
+        "set": true
+    },
+    {
+        "name": "tangrowth",
+        "set": true
+    },
+    {
+        "name": "electivire",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "magmortar",
+        "set": true
+    },
+    {
+        "name": "togekiss",
+        "set": true
+    },
+    {
+        "name": "yanmega",
+        "set": true
+    },
+    {
+        "name": "leafeon",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "glaceon",
+        "set": true
+    },
+    {
+        "name": "gliscor",
+        "set": true
+    },
+    {
+        "name": "mamoswine",
+        "set": true
+    },
+    {
+        "name": "porygon-z",
+        "set": true
+    },
+    {
+        "name": "gallade",
+        "set": true
+    },
+    {
+        "name": "probopass",
+        "set": true
+    },
+    {
+        "name": "dusknoir",
+        "set": true
+    },
+    {
+        "name": "froslass",
+        "set": true
+    },
+    {
+        "name": "rotom",
+        "set": true
+    },
+    {
+        "name": "uxie",
+        "set": true
+    },
+    {
+        "name": "mesprit",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "azelf",
+        "set": true
+    },
+    {
+        "name": "dialga",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "palkia",
+        "set": true
+    },
+    {
+        "name": "heatran",
+        "set": true
+    },
+    {
+        "name": "regigigas",
+        "set": true
+    },
+    {
+        "name": "giratina",
+        "set": true
+    },
+    {
+        "name": "cresselia",
+        "set": true
+    },
+    {
+        "name": "phione",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "manaphy",
+        "set": true
+    },
+    {
+        "name": "darkrai",
+        "set": true
+    },
+    {
+        "name": "shaymin",
+        "set": true
+    },
+    {
+        "name": "arceus",
+        "set": true
+    },
+    {
+        "name": "victini",
+        "set": true
+    },
+    {
+        "name": "snivy",
+        "set": true
+    },
+    {
+        "name": "servine",
+        "set": false
+    },
+    {
+        "name": "serperior",
+        "set": false
+    },
+    {
+        "name": "tepig",
+        "set": true
+    },
+    {
+        "name": "pignite",
+        "set": false
+    },
+    {
+        "name": "emboar",
+        "set": false
+    },
+    {
+        "name": "oshawott",
+        "set": true
+    },
+    {
+        "name": "dewott",
+        "set": false
+    },
+    {
+        "name": "samurott",
+        "set": false
+    },
+    {
+        "name": "patrat",
+        "set": true
+    },
+    {
+        "name": "watchog",
+        "set": false
+    },
+    {
+        "name": "lillipup",
+        "set": true
+    },
+    {
+        "name": "herdier",
+        "set": false
+    },
+    {
+        "name": "stoutland",
+        "set": false
+    },
+    {
+        "name": "purrloin",
+        "set": true
+    },
+    {
+        "name": "liepard",
+        "set": false
+    },
+    {
+        "name": "pansage",
+        "set": true
+    },
+    {
+        "name": "simisage",
+        "set": false
+    },
+    {
+        "name": "pansear",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "simisear",
+        "set": false
+    },
+    {
+        "name": "panpour",
+        "set": true
+    },
+    {
+        "name": "simipour",
+        "set": false
+    },
+    {
+        "name": "munna",
+        "set": true
+    },
+    {
+        "name": "musharna",
+        "set": false
+    },
+    {
+        "name": "pidove",
+        "set": true
+    },
+    {
+        "name": "tranquill",
+        "set": false
+    },
+    {
+        "name": "unfezant",
+        "set": false
+    },
+    {
+        "name": "blitzle",
+        "set": true
+    },
+    {
+        "name": "zebstrika",
+        "set": false
+    },
+    {
+        "name": "roggenrola",
+        "set": true
+    },
+    {
+        "name": "boldore",
+        "set": false
+    },
+    {
+        "name": "gigalith",
+        "set": false
+    },
+    {
+        "name": "woobat",
+        "set": true
+    },
+    {
+        "name": "swoobat",
+        "set": false
+    },
+    {
+        "name": "drilbur",
+        "set": true
+    },
+    {
+        "name": "excadrill",
+        "set": false
+    },
+    {
+        "name": "audino",
+        "set": true
+    },
+    {
+        "name": "timburr",
+        "set": true
+    },
+    {
+        "name": "gurduurr",
+        "set": false
+    },
+    {
+        "name": "conkeldurr",
+        "set": false
+    },
+    {
+        "name": "tympole",
+        "set": true
+    },
+    {
+        "name": "palpitoad",
+        "set": false
+    },
+    {
+        "name": "seismitoad",
+        "set": false
+    },
+    {
+        "name": "throh",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "sawk",
+        "set": true
+    },
+    {
+        "name": "sewaddle",
+        "set": true
+    },
+    {
+        "name": "swadloon",
+        "set": false
+    },
+    {
+        "name": "leavanny",
+        "set": false
+    },
+    {
+        "name": "venipede",
+        "set": true
+    },
+    {
+        "name": "whirlipede",
+        "set": false
+    },
+    {
+        "name": "scolipede",
+        "set": false
+    },
+    {
+        "name": "cottonee",
+        "set": true
+    },
+    {
+        "name": "whimsicott",
+        "set": false
+    },
+    {
+        "name": "petilil",
+        "set": true
+    },
+    {
+        "name": "lilligant",
+        "set": false
+    },
+    {
+        "name": "basculin",
+        "set": true
+    },
+    {
+        "name": "sandile",
+        "set": true
+    },
+    {
+        "name": "krokorok",
+        "set": false
+    },
+    {
+        "name": "krookodile",
+        "set": false
+    },
+    {
+        "name": "darumaka",
+        "set": true
+    },
+    {
+        "name": "darmanitan",
+        "set": false
+    },
+    {
+        "name": "maractus",
+        "set": true
+    },
+    {
+        "name": "dwebble",
+        "set": true
+    },
+    {
+        "name": "crustle",
+        "set": false
+    },
+    {
+        "name": "scraggy",
+        "set": true
+    },
+    {
+        "name": "scrafty",
+        "set": false
+    },
+    {
+        "name": "sigilyph",
+        "set": true
+    },
+    {
+        "name": "yamask",
+        "set": true
+    },
+    {
+        "name": "cofagrigus",
+        "set": false
+    },
+    {
+        "name": "tirtouga",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "carracosta",
+        "set": false
+    },
+    {
+        "name": "archen",
+        "set": true
+    },
+    {
+        "name": "archeops",
+        "set": false
+    },
+    {
+        "name": "trubbish",
+        "set": true
+    },
+    {
+        "name": "garbodor",
+        "set": false
+    },
+    {
+        "name": "zorua",
+        "set": true
+    },
+    {
+        "name": "zoroark",
+        "set": false
+    },
+    {
+        "name": "minccino",
+        "set": true
+    },
+    {
+        "name": "cinccino",
+        "set": false
+    },
+    {
+        "name": "gothita",
+        "set": true
+    },
+    {
+        "name": "gothorita",
+        "set": false
+    },
+    {
+        "name": "gothitelle",
+        "set": false
+    },
+    {
+        "name": "solosis",
+        "set": true
+    },
+    {
+        "name": "duosion",
+        "set": false
+    },
+    {
+        "name": "reuniclus",
+        "set": false
+    },
+    {
+        "name": "ducklett",
+        "set": true
+    },
+    {
+        "name": "swanna",
+        "set": false
+    },
+    {
+        "name": "vanillite",
+        "set": true
+    },
+    {
+        "name": "vanillish",
+        "set": false
+    },
+    {
+        "name": "vanilluxe",
+        "set": false
+    },
+    {
+        "name": "deerling",
+        "set": true
+    },
+    {
+        "name": "sawsbuck",
+        "set": false
+    },
+    {
+        "name": "emolga",
+        "set": true
+    },
+    {
+        "name": "karrablast",
+        "set": true
+    },
+    {
+        "name": "escavalier",
+        "set": false
+    },
+    {
+        "name": "foongus",
+        "set": true
+    },
+    {
+        "name": "amoonguss",
+        "set": false
+    },
+    {
+        "name": "frillish",
+        "set": true
+    },
+    {
+        "name": "jellicent",
+        "set": false
+    },
+    {
+        "name": "alomomola",
+        "set": true
+    },
+    {
+        "name": "joltik",
+        "set": true
+    },
+    {
+        "name": "galvantula",
+        "set": false
+    },
+    {
+        "name": "ferroseed",
+        "set": true
+    },
+    {
+        "name": "ferrothorn",
+        "set": false
+    },
+    {
+        "name": "klink",
+        "set": true
+    },
+    {
+        "name": "klang",
+        "set": false
+    },
+    {
+        "name": "klinklang",
+        "set": false
+    },
+    {
+        "name": "tynamo",
+        "set": true
+    },
+    {
+        "name": "eelektrik",
+        "set": false
+    },
+    {
+        "name": "eelektross",
+        "set": false
+    },
+    {
+        "name": "elgyem",
+        "set": true
+    },
+    {
+        "name": "beheeyem",
+        "set": false
+    },
+    {
+        "name": "litwick",
+        "set": true
+    },
+    {
+        "name": "lampent",
+        "set": false
+    },
+    {
+        "name": "chandelure",
+        "set": false
+    },
+    {
+        "name": "axew",
+        "set": true
+    },
+    {
+        "name": "fraxure",
+        "set": false
+    },
+    {
+        "name": "haxorus",
+        "set": false
+    },
+    {
+        "name": "cubchoo",
+        "set": true
+    },
+    {
+        "name": "beartic",
+        "set": false
+    },
+    {
+        "name": "cryogonal",
+        "set": true
+    },
+    {
+        "name": "shelmet",
+        "set": true
+    },
+    {
+        "name": "accelgor",
+        "set": false
+    },
+    {
+        "name": "stunfisk",
+        "set": true
+    },
+    {
+        "name": "mienfoo",
+        "set": true
+    },
+    {
+        "name": "mienshao",
+        "set": false
+    },
+    {
+        "name": "druddigon",
+        "set": true
+    },
+    {
+        "name": "golett",
+        "set": true
+    },
+    {
+        "name": "golurk",
+        "set": false
+    },
+    {
+        "name": "pawniard",
+        "set": true
+    },
+    {
+        "name": "bisharp",
+        "set": false
+    },
+    {
+        "name": "bouffalant",
+        "set": true
+    },
+    {
+        "name": "rufflet",
+        "set": true
+    },
+    {
+        "name": "braviary",
+        "set": false
+    },
+    {
+        "name": "vullaby",
+        "set": true
+    },
+    {
+        "name": "mandibuzz",
+        "set": false
+    },
+    {
+        "name": "heatmor",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "durant",
+        "set": true
+    },
+    {
+        "name": "deino",
+        "set": true
+    },
+    {
+        "name": "zweilous",
+        "set": false
+    },
+    {
+        "name": "hydreigon",
+        "set": false
+    },
+    {
+        "name": "larvesta",
+        "set": true
+    },
+    {
+        "name": "volcarona",
+        "set": false
+    },
+    {
+        "name": "cobalion",
+        "set": true
+    },
+    {
+        "name": "terrakion",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "virizion",
+        "set": true
+    },
+    {
+        "name": "tornadus",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "thundurus",
+        "set": true
+    },
+    {
+        "name": "reshiram",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "zekrom",
+        "set": true
+    },
+    {
+        "name": "landorus",
+        "set": true
+    },
+    {
+        "name": "kyurem",
+        "set": true
+    },
+    {
+        "name": "keldeo",
+        "set": true
+    },
+    {
+        "name": "meloetta",
+        "set": true
+    },
+    {
+        "name": "genesect",
+        "set": true
+    },
+    {
+        "name": "chespin",
+        "set": true
+    },
+    {
+        "name": "quilladin",
+        "set": false
+    },
+    {
+        "name": "chesnaught",
+        "set": false
+    },
+    {
+        "name": "fennekin",
+        "set": true
+    },
+    {
+        "name": "braixen",
+        "set": false
+    },
+    {
+        "name": "delphox",
+        "set": false
+    },
+    {
+        "name": "froakie",
+        "set": true
+    },
+    {
+        "name": "frogadier",
+        "set": false
+    },
+    {
+        "name": "greninja",
+        "set": false
+    },
+    {
+        "name": "bunnelby",
+        "set": true
+    },
+    {
+        "name": "diggersby",
+        "set": false
+    },
+    {
+        "name": "fletchling",
+        "set": true
+    },
+    {
+        "name": "fletchinder",
+        "set": false
+    },
+    {
+        "name": "talonflame",
+        "set": false
+    },
+    {
+        "name": "scatterbug",
+        "set": true
+    },
+    {
+        "name": "spewpa",
+        "set": false
+    },
+    {
+        "name": "vivillon",
+        "set": false
+    },
+    {
+        "name": "litleo",
+        "set": true
+    },
+    {
+        "name": "pyroar",
+        "set": false
+    },
+    {
+        "name": "flabebe",
+        "set": true
+    },
+    {
+        "name": "floette",
+        "set": false
+    },
+    {
+        "name": "florges",
+        "set": false
+    },
+    {
+        "name": "skiddo",
+        "set": true
+    },
+    {
+        "name": "gogoat",
+        "set": false
+    },
+    {
+        "name": "pancham",
+        "set": true
+    },
+    {
+        "name": "pangoro",
+        "set": false
+    },
+    {
+        "name": "furfrou",
+        "set": true
+    },
+    {
+        "name": "espurr",
+        "set": true
+    },
+    {
+        "name": "meowstic",
+        "set": false
+    },
+    {
+        "name": "honedge",
+        "set": true
+    },
+    {
+        "name": "doublade",
+        "set": false
+    },
+    {
+        "name": "aegislash",
+        "set": false
+    },
+    {
+        "name": "spritzee",
+        "set": true
+    },
+    {
+        "name": "aromatisse",
+        "set": false
+    },
+    {
+        "name": "swirlix",
+        "set": true
+    },
+    {
+        "name": "slurpuff",
+        "set": false
+    },
+    {
+        "name": "inkay",
+        "set": true
+    },
+    {
+        "name": "malamar",
+        "set": false
+    },
+    {
+        "name": "binacle",
+        "set": true
+    },
+    {
+        "name": "barbaracle",
+        "set": false
+    },
+    {
+        "name": "skrelp",
+        "set": true
+    },
+    {
+        "name": "dragalge",
+        "set": false
+    },
+    {
+        "name": "clauncher",
+        "set": true
+    },
+    {
+        "name": "clawitzer",
+        "set": false
+    },
+    {
+        "name": "helioptile",
+        "set": true
+    },
+    {
+        "name": "heliolisk",
+        "set": false
+    },
+    {
+        "name": "tyrunt",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "tyrantrum",
+        "set": false
+    },
+    {
+        "name": "amaura",
+        "set": true
+    },
+    {
+        "name": "aurorus",
+        "set": false
+    },
+    {
+        "name": "sylveon",
+        "set": true
+    },
+    {
+        "name": "hawlucha",
+        "set": true
+    },
+    {
+        "name": "dedenne",
+        "set": true
+    },
+    {
+        "name": "carbink",
+        "set": true
+    },
+    {
+        "name": "goomy",
+        "set": true
+    },
+    {
+        "name": "sliggoo",
+        "set": false
+    },
+    {
+        "name": "goodra",
+        "set": false
+    },
+    {
+        "name": "klefki",
+        "set": true
+    },
+    {
+        "name": "phantump",
+        "set": true
+    },
+    {
+        "name": "trevenant",
+        "set": false
+    },
+    {
+        "name": "pumpkaboo",
+        "set": true
+    },
+    {
+        "name": "gourgeist",
+        "set": false
+    },
+    {
+        "name": "bergmite",
+        "set": true
+    },
+    {
+        "name": "avalugg",
+        "set": false
+    },
+    {
+        "name": "noibat",
+        "set": true
+    },
+    {
+        "name": "noivern",
+        "set": false
+    },
+    {
+        "name": "xerneas",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "yveltal",
+        "set": true
+    },
+    {
+        "name": "zygarde",
+        "set": true
+    },
+    {
+        "name": "diancie",
+        "set": true
+    },
+    {
+        "name": "hoopa",
+        "set": true
+    },
+    {
+        "name": "volcanion",
+        "set": true
+    },
+    {
+        "name": "rowlet",
+        "set": true
+    },
+    {
+        "name": "dartrix",
+        "set": false
+    },
+    {
+        "name": "decidueye",
+        "set": false
+    },
+    {
+        "name": "litten",
+        "set": true
+    },
+    {
+        "name": "torracat",
+        "set": false
+    },
+    {
+        "name": "incineroar",
+        "set": false
+    },
+    {
+        "name": "popplio",
+        "set": true
+    },
+    {
+        "name": "brionne",
+        "set": false
+    },
+    {
+        "name": "primarina",
+        "set": false
+    },
+    {
+        "name": "pikipek",
+        "set": true
+    },
+    {
+        "name": "trumbeak",
+        "set": false
+    },
+    {
+        "name": "toucannon",
+        "set": false
+    },
+    {
+        "name": "yungoos",
+        "set": true
+    },
+    {
+        "name": "gumshoos",
+        "set": false
+    },
+    {
+        "name": "grubbin",
+        "set": true
+    },
+    {
+        "name": "charjabug",
+        "set": false
+    },
+    {
+        "name": "vikavolt",
+        "set": false
+    },
+    {
+        "name": "crabrawler",
+        "set": true
+    },
+    {
+        "name": "crabominable",
+        "set": false
+    },
+    {
+        "name": "oricorio",
+        "set": true
+    },
+    {
+        "name": "cutiefly",
+        "set": true
+    },
+    {
+        "name": "ribombee",
+        "set": false
+    },
+    {
+        "name": "rockruff",
+        "set": true
+    },
+    {
+        "name": "lycanroc",
+        "set": false
+    },
+    {
+        "name": "wishiwashi",
+        "set": true
+    },
+    {
+        "name": "mareanie",
+        "set": true
+    },
+    {
+        "name": "toxapex",
+        "set": false
+    },
+    {
+        "name": "mudbray",
+        "set": true
+    },
+    {
+        "name": "mudsdale",
+        "set": false
+    },
+    {
+        "name": "dewpider",
+        "set": true
+    },
+    {
+        "name": "araquanid",
+        "set": false
+    },
+    {
+        "name": "fomantis",
+        "set": true
+    },
+    {
+        "name": "lurantis",
+        "set": false
+    },
+    {
+        "name": "morelull",
+        "set": true
+    },
+    {
+        "name": "shiinotic",
+        "set": false
+    },
+    {
+        "name": "salandit",
+        "set": true
+    },
+    {
+        "name": "salazzle",
+        "set": false
+    },
+    {
+        "name": "stufful",
+        "set": true
+    },
+    {
+        "name": "bewear",
+        "set": false
+    },
+    {
+        "name": "bounsweet",
+        "set": true
+    },
+    {
+        "name": "steenee",
+        "set": false
+    },
+    {
+        "name": "tsareena",
+        "set": false
+    },
+    {
+        "name": "comfey",
+        "set": true
+    },
+    {
+        "name": "oranguru",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "passimian",
+        "set": true
+    },
+    {
+        "name": "wimpod",
+        "set": true
+    },
+    {
+        "name": "golisopod",
+        "set": false
+    },
+    {
+        "name": "sandygast",
+        "set": true
+    },
+    {
+        "name": "palossand",
+        "set": false
+    },
+    {
+        "name": "pyukumuku",
+        "set": true
+    },
+    {
+        "name": "type: null",
+        "set": true
+    },
+    {
+        "name": "silvally",
+        "set": false
+    },
+    {
+        "name": "minior",
+        "set": true
+    },
+    {
+        "name": "komala",
+        "set": true
+    },
+    {
+        "name": "turtonator",
+        "set": true
+    },
+    {
+        "name": "togedemaru",
+        "set": true
+    },
+    {
+        "name": "mimikyu",
+        "set": true
+    },
+    {
+        "name": "bruxish",
+        "set": true
+    },
+    {
+        "name": "drampa",
+        "set": true
+    },
+    {
+        "name": "dhelmise",
+        "set": true
+    },
+    {
+        "name": "jangmo-o",
+        "set": true
+    },
+    {
+        "name": "hakamo-o",
+        "set": false
+    },
+    {
+        "name": "kommo-o",
+        "set": false
+    },
+    {
+        "name": "tapu koko",
+        "set": true
+    },
+    {
+        "name": "tapu lele",
+        "set": true
+    },
+    {
+        "name": "tapu bulu",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "tapu fini",
+        "set": true
+    },
+    {
+        "name": "cosmog",
+        "set": true
+    },
+    {
+        "name": "cosmoem",
+        "set": false
+    },
+    {
+        "name": "solgaleo",
+        "set": true,
+        "skipNextSet": true
+    },
+    {
+        "name": "lunala",
+        "set": true
+    },
+    {
+        "name": "nihilego",
+        "set": true
+    },
+    {
+        "name": "buzzwole",
+        "set": true
+    },
+    {
+        "name": "pheromosa",
+        "set": true
+    },
+    {
+        "name": "xurkitree",
+        "set": true
+    },
+    {
+        "name": "celesteela",
+        "set": true
+    },
+    {
+        "name": "kartana",
+        "set": true
+    },
+    {
+        "name": "guzzlord",
+        "set": true
+    },
+    {
+        "name": "necrozma",
+        "set": true
+    },
+    {
+        "name": "magearna",
+        "set": true
+    },
+    {
+        "name": "marshadow",
+        "set": true
+    },
+    {
+        "name": "poipole",
+        "set": true
+    },
+    {
+        "name": "naganadel",
+        "set": false
+    },
+    {
+        "name": "stakataka",
+        "set": true
+    },
+    {
+        "name": "blacephalon",
+        "set": true
+    },
+    {
+        "name": "zeraora",
+        "set": true
+    },
+    {
+        "name": "meltan",
+        "set": true
+    },
+    {
+        "name": "melmetal",
+        "set": false
+    }
+]
