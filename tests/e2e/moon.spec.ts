@@ -378,6 +378,23 @@ test.describe("the moon", () => {
     expect(sent!.velocity[1]).toBeGreaterThan(20);
   });
 
+  test("the escape pod from the station drops onto the pod site, opens, and stays there on the next visit", async ({ page }) => {
+    await arriveBy(page, { edge: "pod", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] });
+    await expect(world(page)).toHaveAttribute("data-mode", "pod");
+    await expect(world(page)).toHaveAttribute("data-pod", "landed", { timeout: 15_000 });
+    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 10_000 });
+    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
+    const site = await page.evaluate(async () => {
+      const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+      return v.scale(v.normalize(t.POD_SITE), t.surfaceRadius(v.normalize(t.POD_SITE)));
+    });
+    const feet = await position(page);
+    expect(Math.hypot(...feet.map((n, i) => n - site[i]))).toBeLessThan(3);
+    await page.evaluate(() => sessionStorage.clear());
+    await openMoon(page);
+    await expect(world(page)).toHaveAttribute("data-pod", "landed");
+  });
+
   test("coming down from the galaxy lands you on the launch pad", async ({ page }) => {
     await arriveBy(page, { edge: "moon-pad", offset: [0, 40, 0], yaw: 0, pitch: -0.4, velocity: [0, -20, 0] });
     await expect(world(page)).toHaveAttribute("data-mode", "descend");

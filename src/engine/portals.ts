@@ -119,7 +119,11 @@ const edges = {
     both: false,
     frames: {
       station: { origin: [-7.3, 0, -33], up: Y, forward: [1, 0, 0] },
-      moon: { pending: "POD_SITE in moon/terrain.ts (heading 150 degrees, 0.5 rad from SPAWN), not built yet" },
+      moon: {
+        origin: [8.306295773, 30.40914485, 14.386926301],
+        up: [0.239712769, 0.877582562, 0.415194696],
+        forward: [-0.438791281, 0.479425539, -0.760008793],
+      },
     },
   },
   "station-dock": {

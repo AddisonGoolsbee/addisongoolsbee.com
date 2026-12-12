@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EDGES, absolute, across, basis, frameOf, isFrame, placeOn, relative, type EdgeId, type Frame, type Pose, type V3 } from "../../src/engine/portals";
-import { HATCH, PAD, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
+import { HATCH, PAD, POD_SITE, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
 import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/worlds/vault/layout";
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
@@ -114,6 +114,14 @@ describe("frames match the world code", () => {
     close(f.up, up.toArray() as V3, 1e-5);
     close(f.forward, forward.toArray() as V3, 1e-5);
     close(basis(f).right, scale(normalize(hingeDir), -1), 1e-5);
+  });
+
+  it("moon pod site is POD_SITE on the ground, facing the landing spot", () => {
+    const up = normalize(POD_SITE);
+    const f = frameOf("pod", "moon");
+    close(f.origin, scale(up, surfaceRadius(up)), 1e-5);
+    close(f.up, up, 1e-5);
+    close(f.forward, normalize(tangent(headingTowards(POD_SITE, SPAWN), up)), 1e-5);
   });
 
   it("moon pad is the planted pad", () => {

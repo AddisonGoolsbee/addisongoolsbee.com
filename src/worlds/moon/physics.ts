@@ -78,6 +78,12 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
       lid = [];
     }
   };
+  const podHull = convexGeometry(view.pod.shell.geometry, 32);
+  let podBody: Body | null = null;
+  const placePod = (pod: THREE.Object3D) => {
+    if (podBody) world.remove(podBody);
+    podBody = world.add({ ...still, shape: podHull.shape, position: podHull.center.clone().applyQuaternion(pod.quaternion).add(pod.position), quaternion: pod.quaternion.clone() });
+  };
   const mast = view.hatch.mast.getWorldPosition(new THREE.Vector3());
   const mastUp = mast.clone().normalize();
   world.add({ ...still, shape: capsule(0.08, 1.8), position: mast.clone().addScaledVector(mastUp, 0.95), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, mastUp) });
@@ -120,7 +126,7 @@ export function createMoonPhysics(view: ReturnType<typeof buildWorld>, moonlet: 
     for (const l of loose) l.jug?.dispose();
   };
 
-  return { world, fields, ground, moonletBody, loose, setLid, keep, dispose };
+  return { world, fields, ground, moonletBody, loose, setLid, placePod, keep, dispose };
 }
 
 export type MoonPhysics = ReturnType<typeof createMoonPhysics>;

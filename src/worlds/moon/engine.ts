@@ -10,7 +10,7 @@ import { createMoonlet } from "./moonlet";
 import { PLAYER, createMoonPhysics } from "./physics";
 import { SAVED_PRINTS, load, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
-import { frame as surfaceFrame } from "./scene/props";
+import { plant, frame as surfaceFrame } from "./scene/props";
 import type { Sound } from "./sound";
 import { CARD_DIR, HATCH, PAD, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
@@ -19,7 +19,7 @@ import { createSky } from "./sky/hop";
 import { dissolve, type Handoff } from "../../engine/handoff";
 import { absolute, frameOf, relative } from "../../engine/portals";
 
-export type Mode = "intro" | "play" | "launch" | "descend";
+export type Mode = "intro" | "play" | "launch" | "descend" | "pod";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff };
 
 export interface Hud {
@@ -42,6 +42,7 @@ export interface MoonOptions {
 const PAD_ZONE = 1.3;
 const SHAFT_HANDOFF = 3.1;
 const PAD_EXIT = 60;
+const POD_DROP = 150;
 const CLIMB_PITCH = Math.PI / 2;
 const CLIMB_SPEED = 0.44;
 const STRIDE = 0.85;
@@ -77,6 +78,16 @@ export function startMoon(o: MoonOptions) {
   const saved = load();
   saved.prints.forEach((p) => prints.add(p.pos, p.fwd));
   let flagMark: Mark | null = saved.flag;
+  let podMark: Mark | null = saved.pod;
+  const showPod = (mark: Mark) => {
+    plant(view.pod.group, mark.pos, mark.fwd);
+    view.pod.group.visible = true;
+    view.pod.flame.visible = false;
+    view.pod.hinge.rotation.y = -1.9;
+    view.podCrater.visible = true;
+    physics.placePod(view.pod.group);
+  };
+  if (podMark) showPod(podMark);
   const found = new Set<string>(saved.found.filter((f) => (GOALS as readonly string[]).includes(f)));
   const seen = new Set<string>(saved.seen);
   let best = saved.best;
@@ -106,6 +117,8 @@ export function startMoon(o: MoonOptions) {
 
   let mode: Mode = "intro";
   let descent: { alt: number; side: V3; time: number; t: number } | null = null;
+  let podRide: { facing: V3; time: number; t: number; after: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion } | null } | null = null;
+  const podFrame = frameOf("pod", "moon");
   let introT = 0;
   let introHurry = false;
   const introInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
@@ -120,6 +133,11 @@ export function startMoon(o: MoonOptions) {
     const speed = Math.max(1, -dot(pose.velocity, padUp));
     descent = { alt, side: tangent(rel, padUp), time: reducedMotion ? 0.4 : Math.min(6, Math.max(1.2, (2 * alt) / speed)), t: 0 };
     mode = "descend";
+  } else if (arrival.kind === "handoff" && arrival.h.edge === "pod") {
+    const facing = rotateAround(podFrame.forward, podFrame.up, arrival.h.yaw);
+    stand(ground(addScaled(podFrame.origin, facing, 1.7)), facing, -0.1);
+    podRide = { facing, time: reducedMotion ? 0.8 : 4.5, t: 0, after: 0, from: null };
+    mode = "pod";
   } else if (shaftArrival) {
     const pose = absolute(frameOf("shaft", "moon"), arrival.h);
     const feet = v(pose.position);
@@ -397,7 +415,7 @@ export function startMoon(o: MoonOptions) {
     storeHere(safeHere());
     if (!dirty) return;
     dirty = false;
-    store({ prints: prints.ordered().slice(-SAVED_PRINTS), flag: flagMark, found: [...found], seen: [...seen], best });
+    store({ prints: prints.ordered().slice(-SAVED_PRINTS), flag: flagMark, pod: podMark, found: [...found], seen: [...seen], best });
   };
 
   const leave = (path: string) => {
@@ -594,6 +612,47 @@ export function startMoon(o: MoonOptions) {
     return ratio < 1 ? Math.min(95, (2 * Math.atan(tan(70) / ratio) * 180) / Math.PI) : Math.min(70, (2 * Math.atan(tan(100) / ratio) * 180) / Math.PI);
   };
 
+  const ridePod = (dt: number, ride: NonNullable<typeof podRide>) => {
+    const up = v(podFrame.up);
+    const base = v(podFrame.origin);
+    const side = cross(ride.facing, podFrame.up);
+    if (!ride.from) {
+      ride.t += dt;
+      const u = Math.min(1, ride.t / ride.time);
+      const h = POD_DROP * (1 - (0.35 * u + 0.65 * u * u));
+      const pod = view.pod.group;
+      pod.visible = true;
+      view.pod.flame.visible = true;
+      view.pod.hinge.rotation.y = 0;
+      pod.position.copy(base).addScaledVector(up, h);
+      pod.quaternion.copy(surfaceFrame(podFrame.up, ride.facing)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(ride.t * 7) * 0.04 * (1 - u), 0, Math.cos(ride.t * 5) * 0.04 * (1 - u))));
+      camera.position.copy(pod.position).addScaledVector(up, 3 + 1.5 * u).add(v(scale(side, 1.2 + 2 * u))).add(v(scale(ride.facing, 1 + 1.5 * u)));
+      camera.quaternion.setFromRotationMatrix(lookAt.lookAt(camera.position, base, v(ride.facing)));
+      camera.fov = fieldOfView();
+      camera.updateProjectionMatrix();
+      if (u < 1) return;
+      podMark = { pos: podFrame.origin, fwd: ride.facing };
+      dirty = true;
+      showPod(podMark);
+      view.pod.hinge.rotation.y = 0;
+      dust.emit(podFrame.origin, podFrame.up, 90, 4.5, 2.2);
+      sound.land(9);
+      ride.from = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
+      return;
+    }
+    ride.after += dt;
+    view.pod.hinge.rotation.y = -1.9 * Math.min(1, ride.after / 0.35);
+    character.place(camera, look.pitch, world.alpha, dt, { fov: fieldOfView(), reduced: reducedMotion });
+    const k = Math.min(1, Math.max(0, (ride.after - 0.3) / 0.9));
+    const e = k * k * (3 - 2 * k);
+    camera.position.lerpVectors(ride.from.pos, camera.position.clone(), e);
+    camera.quaternion.slerpQuaternions(ride.from.quat, camera.quaternion.clone(), e);
+    if (ride.after < 1.2) return;
+    podRide = null;
+    mode = "play";
+    hud.started();
+  };
+
   const placeCamera = (dt: number, hurry: boolean) => {
     if (mode === "intro") {
       introT += dt * (hurry ? 4 : 1);
@@ -613,6 +672,10 @@ export function startMoon(o: MoonOptions) {
       return;
     }
     character.place(camera, look.pitch, world.alpha, dt, { fov: fieldOfView() + sky.kick, reduced: reducedMotion });
+    if (mode === "pod" && podRide) {
+      ridePod(dt, podRide);
+      return;
+    }
     const up = v(padUp);
     if (mode === "launch") {
       const accel = reducedMotion ? 40 : 10;
@@ -643,7 +706,10 @@ export function startMoon(o: MoonOptions) {
 
   const shadowMat = (view.shadow.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
   const down = new THREE.Vector3();
+  const stationSpin = new THREE.Vector3(0, 1, 0);
   const placeProps = (dt: number) => {
+    if (!reducedMotion) view.station.group.rotateOnAxis(stationSpin, dt * 0.03);
+    view.station.lights.forEach((l, i) => (l.material.opacity = reducedMotion ? 1 : 0.25 + 0.75 * Math.max(0, Math.sin(time * 1.7 + i * 1.6)) ** 6));
     view.moonlet.position.lerpVectors(physics.moonletBody.previous.position, physics.moonletBody.position, world.alpha);
     view.moonlet.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(v(normalize(moonlet.spin)), Math.hypot(...moonlet.spin) * dt));
     view.mound.scale.y = Math.max(0.8, 1 + moundSquash);
@@ -731,6 +797,7 @@ export function startMoon(o: MoonOptions) {
       kicks,
       riding,
       climb: mantle ? "mantle" : climbing ? "rungs" : "",
+      pod: podMark ? "landed" : "",
       armed: mode === "play" && onPad() && character.grounded ? 1 : "",
       place: place(),
       found: [...found].sort().join(" "),

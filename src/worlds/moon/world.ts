@@ -4,7 +4,8 @@ import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, 
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
 import type { CardShape } from "./scene/card";
-import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
+import { buildPod, buildPodCrater, buildStation } from "./scene/pod";
+import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, frame, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
 import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
 
@@ -50,6 +51,14 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
 
   const hatch = buildHatch();
   scene.add(hatch.group);
+  const pod = buildPod();
+  const podCrater = buildPodCrater();
+  plant(podCrater, POD_SITE);
+  scene.add(pod.group, podCrater);
+  const station = buildStation();
+  station.group.position.set(...scale(normalize(POD_SITE), RADIUS + 150));
+  station.group.quaternion.copy(frame(normalize(POD_SITE), headingTowards(POD_SITE, SPAWN)));
+  scene.add(station.group);
 
   const padAt = new THREE.Vector3(...scale(normalize(PAD), surfaceRadius(normalize(PAD))));
   const pad = buildPad(new THREE.Vector3(...scale(CARD_DIR, CARD_DISTANCE)).sub(padAt).multiplyScalar(0.92));
@@ -197,7 +206,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(camera);
   camera.add(flag.held.group);
 
-  return { scene, camera, sky, hatch, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };
+  return { scene, camera, sky, hatch, pod, podCrater, station, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, shadow: shadowGroup };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => void) {
