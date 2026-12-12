@@ -24,7 +24,7 @@ describe("copied open source cabinets", () => {
   const metas = Object.fromEntries(Object.entries(all).filter(([, m]) => IDS.includes(m.id)));
 
   it("register as frame games with the real title, an accent and an author on the attract screen", () => {
-    const games = catalog(metas, {}, () => () => Promise.reject(new Error("not loaded")));
+    const games = catalog(metas, {}, new Set(readdirSync(pub()).filter((id) => existsSync(pub(id, "index.html")))), () => () => Promise.reject(new Error("not loaded")));
     expect(games.map((g) => g.meta.id).sort()).toEqual([...IDS].sort());
     for (const { meta } of games) {
       expect(meta.frame).toBe(`/arcade-games/${meta.id}/index.html`);

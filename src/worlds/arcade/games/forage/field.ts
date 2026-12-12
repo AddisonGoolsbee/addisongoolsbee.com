@@ -346,6 +346,14 @@ export class Field {
     return this.binding.locked;
   }
 
+  fitTouch(height: number) {
+    const short = height < 480;
+    const jump = this.touch.actions.querySelector<HTMLElement>("[data-testid=touch-jump]")!;
+    Object.assign(this.touch.actions.style, { flexDirection: short ? "row" : "", bottom: short ? "0.5rem" : "1.25rem", right: short ? "0.5rem" : "" });
+    for (const b of [jump, this.crouch]) Object.assign(b.style, { width: short ? "3.5rem" : "", height: short ? "3.5rem" : "" });
+    this.crouch.style.fontSize = short ? "0.8rem" : "";
+  }
+
   get crouched() {
     return this.character.crouched;
   }

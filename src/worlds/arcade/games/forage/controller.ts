@@ -287,6 +287,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     if (field) {
       fit(renderer, field.camera, root, 70);
       field.fov = field.camera.fov;
+      field.fitTouch(height);
     }
     const narrow = width < 760 || width / height < 0.85;
     container.dataset.narrow = narrow ? "1" : "0";
