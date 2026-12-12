@@ -13,6 +13,8 @@ export const SPILL = {
   dropLife: 2.6,
   blobLife: 30,
   burstAbove: 1.5,
+  footprint: 0.14,
+  edge: 0.75,
 };
 
 export interface Floor {
@@ -28,6 +30,7 @@ interface Drop {
   size: number;
   volume: number;
   floor: Floor | null;
+  source: Body | null;
 }
 
 interface Puddle {
@@ -38,6 +41,7 @@ interface Puddle {
   r: number;
   rv: number;
   born: number;
+  source: Body | null;
 }
 
 interface FreeBlob {
@@ -57,6 +61,9 @@ const q = new Quaternion();
 const s = new Vector3();
 const g = new Vector3();
 const dir = new Vector3();
+const size = (volume: number) => Math.min(SPILL.maxPuddle, Math.sqrt(volume / (Math.PI * SPILL.thickness)));
+const foot = new Vector3();
+const off = new Vector3();
 
 export class Spill {
   readonly drops: Drop[] = [];
@@ -92,12 +99,12 @@ export class Spill {
     return { point: hit.point, normal: hit.normal.clone(), pools: !hit.body || hit.body.kind === "static" };
   }
 
-  pour(p: Vector3, v: Vector3, volume: number, floor: Floor | null) {
+  pour(p: Vector3, v: Vector3, volume: number, floor: Floor | null, source: Body | null = null) {
     if (this.drops.length >= SPILL.drops) {
-      if (floor?.pools) this.pool(floor.point, floor.normal, volume);
+      if (floor?.pools) this.pool(floor.point, floor.normal, volume, source);
       return;
     }
-    this.drops.push({ p: p.clone(), v: v.clone(), age: 0, size: 0.018 + this.random() * 0.016, volume, floor });
+    this.drops.push({ p: p.clone(), v: v.clone(), age: 0, size: 0.018 + this.random() * 0.016, volume, floor, source });
   }
 
   release(p: Vector3, v: Vector3, volume: number, ignore: Body) {
@@ -113,12 +120,13 @@ export class Spill {
     return this.puddles.reduce((t, p) => t + p.volume, 0);
   }
 
-  private pool(at: Vector3, normal: Vector3, volume: number) {
+  private pool(at: Vector3, normal: Vector3, volume: number, source: Body | null = null) {
     let best: Puddle | null = null;
     for (const p of this.puddles) {
       if (p.normal.dot(normal) < 0.95) continue;
-      const reach = Math.max(0.3, p.r) * SPILL.merge + 0.15;
-      if (p.center.distanceTo(at) < reach && (!best || p.center.distanceTo(at) < best.center.distanceTo(at))) best = p;
+      const d = p.center.distanceTo(at);
+      const reach = source && p.source === source ? SPILL.footprint + 2 * size(p.volume) + 0.15 : Math.max(0.3, p.r) * SPILL.merge + 0.15;
+      if (d < reach && (!best || d < best.center.distanceTo(at))) best = p;
     }
     if (!best) {
       if (this.puddles.length >= SPILL.puddles) {
@@ -131,12 +139,25 @@ export class Spill {
       mesh.rotateY(this.random() * Math.PI * 2);
       mesh.scale.setScalar(0.001);
       this.scene.add(mesh);
-      best = { mesh, center: at.clone(), normal: normal.clone(), volume: 0, r: 0, rv: 0, born: this.clock };
+      best = { mesh, center: at.clone(), normal: normal.clone(), volume: 0, r: 0, rv: 0, born: this.clock, source };
       this.puddles.push(best);
     }
     const total = best.volume + volume;
     best.center.lerp(at, volume / total);
     best.volume = total;
+    if (source) this.clearOf(best, source);
+  }
+
+  private clearOf(p: Puddle, source: Body) {
+    const axis = dir.set(0, 1, 0).applyQuaternion(source.quaternion);
+    if (axis.dot(p.normal) < 0.9) return;
+    foot.copy(source.position).addScaledVector(p.normal, -off.subVectors(source.position, p.center).dot(p.normal));
+    off.subVectors(p.center, foot);
+    const need = SPILL.footprint + SPILL.edge * size(p.volume);
+    if (off.length() >= need) return;
+    if (off.lengthSq() < 1e-8) off.copy(axis).addScaledVector(p.normal, -axis.dot(p.normal));
+    if (off.lengthSq() < 1e-8) off.set(1, 0, 0).addScaledVector(p.normal, -p.normal.x);
+    p.center.copy(foot).addScaledVector(off.normalize(), need);
   }
 
   private burst(b: FreeBlob, fall: number) {
@@ -162,7 +183,7 @@ export class Spill {
       d.p.addScaledVector(d.v, h);
       const f = d.floor;
       const depth = f ? s.subVectors(d.p, f.point).dot(f.normal) : 1;
-      if (f && depth <= 0 && f.pools) this.pool(d.p.addScaledVector(f.normal, -depth), f.normal, d.volume);
+      if (f && depth <= 0 && f.pools) this.pool(d.p.addScaledVector(f.normal, -depth), f.normal, d.volume, d.source);
       if (depth <= 0 || d.age > SPILL.dropLife) continue;
       this.drops[alive++] = d;
       const fade = Math.min(1, (SPILL.dropLife - d.age) * 3);
@@ -176,7 +197,7 @@ export class Spill {
     if (alive) this.mesh.instanceMatrix.needsUpdate = true;
 
     for (const p of this.puddles) {
-      const target = Math.min(SPILL.maxPuddle, Math.sqrt(p.volume / (Math.PI * SPILL.thickness)));
+      const target = size(p.volume);
       p.rv += (-(p.r - target) * 90 - p.rv * 9) * h;
       p.r += p.rv * h;
       p.mesh.position.copy(p.center).addScaledVector(p.normal, 0.006);
