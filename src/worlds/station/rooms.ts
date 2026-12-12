@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Builder, bakedMaterial, color, type Bake } from "./geo";
-import type { Area, V3 } from "./layout";
+import { GARDEN_DOOR, type Area, type V3 } from "./layout";
 import { HATCH_H, HATCH_W } from "./passage";
 import { buildOctagon, buildRoom, DARK, emergency, frameDoor, HAZARD, powered, TRIM, WALL_DIM, type Collider } from "./shell";
 
@@ -18,6 +18,9 @@ const TEAL_WALL = color("#7fb8b4");
 const GOLD_WALL = color("#d9c07a");
 const BERRY_WALL = color("#c98a9a");
 const PLUM_WALL = color("#9d8ad1");
+const GARDEN_Z = GARDEN_DOOR.origin[2];
+const GARDEN_W = 1.2;
+const GARDEN_H = 2.2;
 
 function ribs(b: Builder, x0: number, x1: number, y1: number, zs: number[]) {
   for (const z of zs) {
@@ -27,9 +30,9 @@ function ribs(b: Builder, x0: number, x1: number, y1: number, zs: number[]) {
   }
 }
 
-function chamfers(b: Builder, x0: number, x1: number, y1: number, z0: number, z1: number, s: number, col: THREE.Color) {
+function chamfers(b: Builder, x0: number, x1: number, y1: number, z0: number, z1: number, s: number, col: THREE.Color, gap?: [number, number]) {
   b.quad([x0, s, z1], [x0, s, z0], [x0 + s, 0.002, z0], [x0 + s, 0.002, z1], col);
-  b.quad([x1 - s, 0.002, z1], [x1 - s, 0.002, z0], [x1, s, z0], [x1, s, z1], col);
+  for (const [a, c] of gap ? [[z0, gap[0]], [gap[1], z1]] : [[z0, z1]]) b.quad([x1 - s, 0.002, c], [x1 - s, 0.002, a], [x1, s, a], [x1, s, c], col);
   b.quad([x0 + s, y1, z1], [x0 + s, y1, z0], [x0, y1 - s, z0], [x0, y1 - s, z1], col);
   b.quad([x1, y1 - s, z1], [x1, y1 - s, z0], [x1 - s, y1, z0], [x1 - s, y1, z1], col);
 }
@@ -78,12 +81,14 @@ function spine(b: Builder, c: Collider[]) {
         { face: "+z", a0: -0.8, a1: 0.8, b0: 0, b1: 2.2 },
         { face: "-z", a0: -1.2, a1: 1.2, b0: 0, b1: 2.4 },
         { face: "-x", a0: 0, a1: 1.1, b0: -7.6, b1: -6.4 },
+        { face: "+x", a0: 0, a1: GARDEN_H, b0: GARDEN_Z - GARDEN_W / 2, b1: GARDEN_Z + GARDEN_W / 2 },
       ],
     },
     c,
   );
   ribs(b, -1.3, 1.3, 2.7, [-1.5, -4.5, -9.5, -12.5]);
-  chamfers(b, -1.3, 1.3, 2.7, -14, 0, 0.35, STEEL);
+  chamfers(b, -1.3, 1.3, 2.7, -14, 0, 0.35, STEEL, [GARDEN_Z - GARDEN_W / 2, GARDEN_Z + GARDEN_W / 2]);
+  frameDoor(b, [1.29, 0, GARDEN_Z], "x", GARDEN_W, GARDEN_H, color("#58c26a"));
   frameDoor(b, [0, 0, -0.01], "z", 1.6, 2.2);
   frameDoor(b, [0, 0, -13.99], "z", 2.4, 2.4, TRIM);
   b.box([-1.3, 0, -7.75], [-1.2, 1.25, -7.6], DARK);
