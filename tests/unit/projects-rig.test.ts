@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TAU } from "../../src/worlds/projects/layout";
-import { createRig, flyTo, MAX_DIST, MAX_PITCH, MIN_DIST, shortestAngle, stepRig, turn, zoom } from "../../src/worlds/projects/rig";
+import { frameOf } from "../../src/engine/portals";
+import { direction } from "../../src/worlds/projects/layout";
+import { createRig, ENTRY_DIST, flyTo, MAX_DIST, MAX_PITCH, MIN_DIST, OVERVIEW, shortestAngle, stepRig, turn, zoom } from "../../src/worlds/projects/rig";
+import { R } from "../../src/worlds/projects/scene";
 
 const run = (rig: ReturnType<typeof createRig>, seconds: number) => {
   for (let t = 0; t < seconds; t += 1 / 60) stepRig(rig, 1 / 60);
@@ -81,5 +84,18 @@ describe("camera rig", () => {
     flyTo(rig, 2, 0, 0);
     turn(rig, 0.1, 0);
     expect(rig.goal).toBeNull();
+  });
+
+  it("enters through the ring portal behind the overview and flies in to it", () => {
+    const frame = frameOf("ring", "projects");
+    const ahead = direction(OVERVIEW.yaw, 0);
+    frame.forward.forEach((x, i) => expect(x).toBeCloseTo(ahead[i], 9));
+    frame.origin.forEach((x, i) => expect(x).toBeCloseTo(-ahead[i] * R, 7));
+    const rig = createRig(OVERVIEW.yaw, 0, ENTRY_DIST);
+    flyTo(rig, rig.yaw, OVERVIEW.pitch, OVERVIEW.dist, false);
+    run(rig, 0.05);
+    expect(rig.dist).toBeLessThan(MIN_DIST - 0.4);
+    run(rig, 3);
+    expect(rig.dist).toBeCloseTo(OVERVIEW.dist, 3);
   });
 });

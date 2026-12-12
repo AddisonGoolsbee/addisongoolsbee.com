@@ -1,6 +1,7 @@
 import { createSignal, onCleanup, Show } from "solid-js";
 import { createShaker, rubber, settled, stepSpring, type Spring } from "./shake";
 import { pulse, reducedMotion, setPouchEl } from "./live";
+import { looking } from "../engine/look/bind";
 
 const FACETS: [string, string][] = [
   ["23,20 32,21 33,37", "#a77af0"],
@@ -111,6 +112,7 @@ export default function Pouch(props: PouchProps) {
     sx.v = sy.v = 0;
     release();
     if (tap && e.type === "pointerup") props.onToggle();
+    if (looking()) (e.currentTarget as HTMLElement).blur();
   };
 
   const key = (e: KeyboardEvent) => {

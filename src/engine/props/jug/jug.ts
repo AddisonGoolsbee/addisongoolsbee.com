@@ -307,7 +307,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
       jet.x += rand() * 0.3;
       jet.y += rand() * 0.3;
       jet.z += rand() * 0.3;
-      spill.pour(tmp.copy(mouthW).addScaledVector(axis, 0.01), jet, SPILL.dropVolume, floor);
+      spill.pour(tmp.copy(mouthW).addScaledVector(axis, 0.01), jet, SPILL.dropVolume, floor, body);
       pourAcc -= SPILL.dropVolume;
     }
     lose(dv);

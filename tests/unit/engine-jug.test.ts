@@ -3,6 +3,7 @@ import { Quaternion, Scene, Vector3 } from "three";
 import { Grabber, World, box, sphere, uniform } from "../../src/engine/physics3d";
 import { JUG, createJug, massProps, sloshOmega, sloshStep, spillRate } from "../../src/engine/props/jug";
 import { SLICES, below, level } from "../../src/engine/props/jug/model";
+import { SPILL, acquireSpill, releaseSpill } from "../../src/engine/props/jug/spill";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const run = (w: World, seconds: number) => {
@@ -164,6 +165,24 @@ describe("jug body", () => {
     expect(shut.fill).toBeCloseTo(0.7, 6);
     expect(seen.slice(0, 2)).toEqual(["tipped", "spilled"]);
     expect(seen.filter((e) => e === "spilled").length).toBe(1);
+  });
+
+  it("pools water poured beside a standing jug outside it, never under it", () => {
+    const w = room();
+    const scene = new Scene();
+    const jug = createJug(w, scene, { position: v(0, 0, 0), fill: 0.5, capped: false });
+    run(w, 0.5);
+    const spill = acquireSpill(w, scene);
+    const from = v(0.04, 0.3, 0.02);
+    const floor = spill.floor(from, v(0, -1, 0), jug.body);
+    for (let i = 0; i < 160; i++) spill.pour(from, v(0, 0, 0), SPILL.dropVolume, floor, jug.body);
+    run(w, 1.5);
+    expect(spill.puddles.length).toBe(1);
+    const p = spill.puddles[0];
+    expect(p.r).toBeGreaterThan(0.15);
+    expect(Math.hypot(p.center.x - jug.body.position.x, p.center.z - jug.body.position.z)).toBeGreaterThan(SPILL.footprint + SPILL.edge * p.r - 0.02);
+    releaseSpill(w);
+    jug.dispose();
   });
 
   it("lags heavily on the grabber when full", () => {

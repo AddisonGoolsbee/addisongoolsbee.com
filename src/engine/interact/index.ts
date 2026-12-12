@@ -1,6 +1,6 @@
 import { Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Material, type Object3D } from "three";
 import { handUse, inHand } from "../hand";
-import { LOOK, createCrosshair, onStick, type Look } from "../look";
+import { LOOK, createCrosshair, onJump, onStick, takeTouch, typing, type Look } from "../look";
 import { REACH } from "../reach";
 
 type Text = string | (() => string);
@@ -111,11 +111,14 @@ export function createInteract(o: InteractOptions) {
     return false;
   };
 
-  const pick = (): { target: Target; point: Vector3 } | null => {
+  const pick = () => {
     const centered = o.look.centered;
-    if (!centered && o.look.input === "mouse" && !o.look.hovering) return null;
-    ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y);
-    ray.setFromCamera(ndc, o.camera);
+    if (o.look.paused || (!centered && o.look.input === "mouse" && !o.look.hovering)) return null;
+    return pickAt(ndc.set(centered ? 0 : o.look.aim.x, centered ? 0 : o.look.aim.y));
+  };
+
+  const pickAt = (at: Vector2): { target: Target; point: Vector3 } | null => {
+    ray.setFromCamera(at, o.camera);
     ray.far = REACH;
     const live = [...targets.values()].filter(enabled);
     const owner = (hit: Intersection) => {
@@ -138,6 +141,7 @@ export function createInteract(o: InteractOptions) {
     at: Vector3;
     reach: number;
     pointer: number;
+    touch: boolean;
   }
   let held: Held | null = null;
   const plane = new Plane();
@@ -196,14 +200,15 @@ export function createInteract(o: InteractOptions) {
     else h.at.addScaledVector(dir, applied);
   };
 
-  const begin = (t: Target, at: Vector3, pointer: number) => {
-    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer };
+  const begin = (t: Target, at: Vector3, e: PointerEvent) => {
+    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch" };
     o.look.enabled = false;
     t.grip!.start?.(at.clone());
   };
   const letGo = () => {
     if (!held) return;
     const g = held.grip;
+    if (held.touch) o.look.touchAim(0.5, 0.5);
     held = null;
     o.look.enabled = true;
     g.end?.();
@@ -216,8 +221,18 @@ export function createInteract(o: InteractOptions) {
     return true;
   };
 
+  const finger = new Vector2();
+  const offTake = takeTouch((x, y) => {
+    if (o.look.paused || held) return false;
+    toNdc(x, y, finger);
+    return Math.abs(finger.x) <= 1 && Math.abs(finger.y) <= 1 && !!pickAt(finger);
+  });
+  const offJump = onJump(letGo);
+
   const tap = { id: -1, at: 0, x: 0, y: 0 };
+  const press: { id: number; target: Target | null } = { id: -1, target: null };
   const onDown = (e: PointerEvent) => {
+    if (o.look.paused) return;
     if (e.pointerType === "touch") {
       if (onStick(e.pointerId) || tap.id >= 0) return;
       const r = o.surface.getBoundingClientRect();
@@ -228,16 +243,15 @@ export function createInteract(o: InteractOptions) {
       if (held) return;
       if (found?.target.grip) {
         e.stopPropagation();
-        begin(found.target, found.point, e.pointerId);
+        begin(found.target, found.point, e);
         return;
       }
       Object.assign(tap, { id: e.pointerId, at: e.timeStamp, x: e.clientX, y: e.clientY });
       return;
     }
     if (e.button !== 0 || held) return;
-    if (handUse(!!hovered) || o.intercept?.("click")) return;
-    if (hovered?.grip && point) begin(hovered, point.clone(), e.pointerId);
-    else hovered?.act?.();
+    if (!hovered?.grip || !point) return Object.assign(press, { id: e.pointerId, target: hovered });
+    if (!handUse(true) && !o.intercept?.("click")) begin(hovered, point.clone(), e);
   };
   const onMove = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.pointer) return;
@@ -251,6 +265,16 @@ export function createInteract(o: InteractOptions) {
     pull(ndc);
   };
   const onUp = (e: PointerEvent) => {
+    if (e.pointerId === press.id) {
+      press.id = -1;
+      const found = pick();
+      if (o.look.paused) return;
+      if (found && found.target === press.target) point = found.point;
+      if ((found?.target ?? null) === press.target) {
+        hovered = press.target;
+        act("click");
+      }
+    }
     const finger = e.pointerType === "touch" && (e.pointerId === tap.id || e.pointerId === held?.pointer);
     if (held && e.pointerId === held.pointer) letGo();
     else if (e.pointerId === tap.id) {
@@ -261,8 +285,14 @@ export function createInteract(o: InteractOptions) {
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Tab" || !o.look.locked || !key.isConnected || document.activeElement === key) return;
-    if (e.target instanceof Element && e.target.closest("[role=dialog]")) return;
+    if (!o.look.locked || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || (e.target instanceof Element && e.target.closest("[role=dialog]"))) return;
+    if ((e.code === "KeyE" || e.code === "Enter") && document.activeElement !== key) {
+      if (e.repeat || held || !hovered?.act) return;
+      e.preventDefault();
+      act("key");
+      return;
+    }
+    if (e.key !== "Tab" || !key.isConnected || document.activeElement === key) return;
     e.preventDefault();
     key.focus();
   };
@@ -295,7 +325,7 @@ export function createInteract(o: InteractOptions) {
       };
     },
     update() {
-      if (held && o.camera.getWorldPosition(hit).distanceTo(held.at) > held.reach) letGo();
+      if (held && (o.look.paused || o.camera.getWorldPosition(hit).distanceTo(held.at) > held.reach)) letGo();
       if (!held) {
         const found = pick();
         hovered = found?.target ?? null;
@@ -310,7 +340,7 @@ export function createInteract(o: InteractOptions) {
         const r = o.surface.getBoundingClientRect();
         crosshair.el.style.translate = `${(ndc.x * r.width) / 2}px ${(-ndc.y * r.height) / 2}px`;
       } else crosshair.el.style.translate = "";
-      crosshair.set(o.look.centered || !!held || touch, !!hovered);
+      crosshair.set(!o.look.paused && (o.look.centered || !!held || touch), !!hovered);
       const label = !held && hovered?.label ? read(hovered.label) : "";
       keyed = label && hovered?.act ? hovered : null;
       if (keyed && !key.isConnected) list.append(key);
@@ -332,6 +362,8 @@ export function createInteract(o: InteractOptions) {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       window.removeEventListener("blur", letGo);
+      offTake();
+      offJump();
       letGo();
       layer.remove();
       targets.clear();

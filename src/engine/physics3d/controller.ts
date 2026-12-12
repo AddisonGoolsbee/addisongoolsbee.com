@@ -1,7 +1,8 @@
-import { Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { CircleGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Object3D, type PerspectiveCamera } from "three";
 import { Body } from "./body";
 import { capsule } from "./shapes";
 import type { RayHit, World } from "./world";
+import { viewFov, widenFov } from "../view";
 
 export interface ControllerOptions {
   position: Vector3;
@@ -21,6 +22,7 @@ export interface ControllerOptions {
   air?: number;
   turn?: number;
   crouch?: number;
+  shadow?: Object3D;
 }
 
 export interface MoveInput {
@@ -57,17 +59,23 @@ export const CHARACTER = {
   flyAccel: 0.25,
   eyeRate: 12,
   head: 0.12,
+  standoff: 0.4,
+  shove: 2.4,
+  shoveMass: 8,
   lift: 0.04,
+  shadow: 0.32,
+  shadowReach: 30,
 };
 
 export interface CameraOptions {
-  fov: number;
+  fov?: number;
   reduced?: boolean;
   zoom?: number;
 }
 
 const Y = new Vector3(0, 1, 0);
 const NEG_Z = new Vector3(0, 0, -1);
+const Z = new Vector3(0, 0, 1);
 const tmp = new Vector3();
 const tmp2 = new Vector3();
 const g = new Vector3();
@@ -99,7 +107,8 @@ export class CharacterController {
   readonly legs: Body;
   readonly up: Vector3;
   readonly forward: Vector3;
-  readonly o: Required<Omit<ControllerOptions, "position" | "up" | "forward">>;
+  readonly o: Required<Omit<ControllerOptions, "position" | "up" | "forward" | "shadow">>;
+  private shadow: Mesh<CircleGeometry, MeshBasicMaterial> | null = null;
   ride: number;
   input: MoveInput = { x: 0, z: 0, run: false, jump: false };
   yaw = 0;
@@ -182,11 +191,21 @@ export class CharacterController {
     world.keepAwake(this.legs);
     world.ignorePair(this.body, this.legs);
     this.legsFrom.copy(this.legs.position);
-    this.off = world.onStep((h) => {
+    if (o.shadow) {
+      this.shadow = new Mesh(new CircleGeometry(this.o.radius, 24), new MeshBasicMaterial({ color: "#05070f", transparent: true, opacity: CHARACTER.shadow, depthWrite: false }));
+      this.shadow.renderOrder = 1;
+      o.shadow.add(this.shadow);
+    }
+    const offStep = world.onStep((h) => {
       this.kicked();
       this.step(h);
       this.placeLegs();
     });
+    const offEnd = world.onStepEnd(() => this.shove());
+    this.off = () => {
+      offStep();
+      offEnd();
+    };
   }
 
   private get legLength() {
@@ -195,6 +214,20 @@ export class CharacterController {
 
   private legsAt(out: Vector3) {
     return out.copy(this.body.position).addScaledVector(this.up, CHARACTER.lift + this.legLength / 2 - this.ride);
+  }
+
+  private shove() {
+    const along = tmp2.copy(this.body.velocity).addScaledVector(this.up, -this.body.velocity.dot(this.up));
+    const speed = along.length();
+    if (speed < 1e-3) return;
+    along.divideScalar(speed);
+    for (const m of [...this.world.contacts(this.legs), ...this.world.contacts(this.body)]) {
+      const other = m.a === this.legs || m.a === this.body ? m.b : m.a;
+      if (!other.dynamic || other.held) continue;
+      const cap = (CHARACTER.shove * CHARACTER.shoveMass) / (CHARACTER.shoveMass + other.mass);
+      const pushed = other.velocity.dot(along);
+      if (pushed > cap) other.velocity.addScaledVector(along, cap - pushed);
+    }
   }
 
   private kicked() {
@@ -284,9 +317,13 @@ export class CharacterController {
     if (!o.reduced && this.grounded && speed > 0.3) this.bobPhase += dt * speed * 2.4;
     else this.bobPhase = 0;
     if (!o.reduced) camera.position.addScaledVector(this.up, Math.sin(this.bobPhase * 2) * CHARACTER.bob * Math.min(1, speed / this.o.speed));
-    this.world.clearance(camera.position, CHARACTER.head, (b) => this.mine(b), camera.position);
     camera.quaternion.copy(this.view(pitch, this.headView));
-    const fov = (o.fov + (!o.reduced && this.sprinting ? CHARACTER.fov : 0)) / (o.zoom ?? 1);
+    const ahead = tmp.copy(NEG_Z).applyQuaternion(camera.quaternion);
+    const back = this.world.clearance(camera.position, CHARACTER.standoff, (b) => this.mine(b), tmp2).sub(camera.position).dot(ahead);
+    if (back < 0) camera.position.addScaledVector(ahead, back);
+    this.world.clearance(camera.position, CHARACTER.head, (b) => this.mine(b), camera.position);
+    this.cast(alpha);
+    const fov = ((o.fov === undefined ? viewFov(camera.aspect) : widenFov(o.fov, camera.aspect)) + (!o.reduced && this.sprinting ? CHARACTER.fov : 0)) / (o.zoom ?? 1);
     if (Math.abs(camera.fov - fov) > 0.05) {
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 10);
       camera.updateProjectionMatrix();
@@ -321,6 +358,24 @@ export class CharacterController {
     this.off();
     this.world.remove(this.body);
     this.world.remove(this.legs);
+    if (!this.shadow) return;
+    this.shadow.removeFromParent();
+    this.shadow.geometry.dispose();
+    this.shadow.material.dispose();
+  }
+
+  private cast(alpha: number) {
+    const s = this.shadow;
+    if (!s) return;
+    const from = this.eye(alpha, tmp2);
+    const hit = this.world.raycast(from, tmp.copy(this.up).negate(), CHARACTER.shadowReach, (b) => this.mine(b));
+    s.visible = !!hit;
+    if (!hit) return;
+    const height = Math.max(0, from.distanceTo(hit.point) - this.eyeHeight);
+    s.position.copy(hit.point).addScaledVector(hit.normal, 0.02);
+    s.quaternion.setFromUnitVectors(Z, hit.normal);
+    s.scale.setScalar(1 + height * 0.1);
+    s.material.opacity = CHARACTER.shadow / (1 + height * 0.4);
   }
 
   private probe() {

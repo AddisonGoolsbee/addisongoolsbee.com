@@ -1,9 +1,12 @@
+import { pouchCorner } from "../../../../pocket/live";
 import { jugOutline, type Poly } from "./geometry";
 import { FILL, type Kind } from "./physics";
 import type { Placard } from "./placard";
 import type { Upcoming } from "./queue";
 import type { ScoreLine } from "./score";
 import { water } from "./slosh";
+
+const POUCH_GAP = 8;
 
 const pathOf = (poly: Poly) => poly.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("") + "Z";
 const OUTLINE = pathOf(jugOutline());
@@ -92,7 +95,7 @@ export class Hud {
   private readonly sum = el("div", "flex items-center justify-between gap-3");
   private readonly actions = el("div", "flex gap-2 mt-3");
   private readonly footer = el("div", "shrink-0 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 border-t border-ink/15");
-  private readonly top = el("div", "absolute left-3 right-3 sm:right-[60px] top-3 flex items-start justify-between gap-2");
+  private readonly top = el("div", "absolute left-3 right-3 top-3 flex items-start justify-between gap-2");
   private readonly bottom = el("div", "absolute inset-x-3 bottom-3 flex items-end justify-between gap-3");
   private readonly zoomed: HTMLElement[] = [];
   private readonly playing = [this.top, this.bottom];
@@ -150,9 +153,12 @@ export class Hud {
     const zoom = wide ? Math.round(Math.min(2, Math.max(1, Math.min(w / 1280, h / 760))) * 20) / 20 : 1;
     for (const e of this.zoomed) e.style.zoom = String(zoom);
     this.slot.className = wide
-      ? "absolute inset-y-4 right-[max(6%,60px)] flex items-center pointer-events-none"
+      ? "absolute inset-y-4 right-[6%] flex items-center pointer-events-none"
       : "absolute inset-x-4 bottom-4 flex items-end justify-center pointer-events-none";
     this.slot.style.top = wide ? "" : "max(0.75rem, min(38%, calc(100% - 28rem)))";
+    const clear = this.pouchClearance();
+    this.top.style.right = clear ? `${clear}px` : "";
+    this.slot.style.right = wide && clear ? `max(6%, ${clear}px)` : "";
     const narrow = w < 420;
     if (narrow !== this.narrow) {
       this.narrow = narrow;
@@ -160,6 +166,13 @@ export class Hud {
       this.lastQueue = "";
       this.setQueue(this.items.items, this.items.holding);
     }
+  }
+
+  private pouchClearance() {
+    const corner = pouchCorner();
+    if (!corner) return 0;
+    const box = this.el.getBoundingClientRect();
+    return corner.left < box.right && corner.bottom > box.top && corner.top < box.bottom ? box.right - corner.left + POUCH_GAP : 0;
   }
 
   private measure() {

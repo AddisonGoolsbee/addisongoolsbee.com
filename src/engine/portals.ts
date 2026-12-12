@@ -177,7 +177,7 @@ const edges = {
     both: false,
     frames: {
       galaxy: { pending: "the ring planet surface, galaxy world not on v1.3" },
-      projects: { pending: "the fly in through the ring planet's surface (projects world), not built yet" },
+      projects: { origin: [56.32538993475021, 0, -82.62838766851462], up: Y, forward: [-0.5632538993475021, 0, 0.8262838766851462] },
     },
   },
   card: {

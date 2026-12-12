@@ -1,5 +1,6 @@
 import { Controls, isMoveKey } from "./controls";
 import { LOOK, type Look } from "./look";
+import { pauseTouch } from "./touch";
 
 export interface BindOptions {
   controls?: Controls;
@@ -56,26 +57,44 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   let suspended = false;
   let borrowed = loans > 0;
   let relock = false;
+  let wanted = false;
   const off = () => suspended || borrowed;
+  const pause = () => {
+    look.paused = off();
+    pauseTouch(el, look.paused);
+  };
+  pause();
 
   const relative = (e: PointerEvent) => {
     const r = el.getBoundingClientRect();
     return [(e.clientX - r.left) / Math.max(1, r.width), (e.clientY - r.top) / Math.max(1, r.height)] as const;
   };
   const lock = () => {
-    if (!lockable || off() || look.locked || document.pointerLockElement === el) return;
+    if (!lockable || look.locked || document.pointerLockElement === el) return;
+    if (off()) {
+      wanted = true;
+      return;
+    }
     el.requestPointerLock().catch(() => undefined);
+  };
+  const resume = (again = false) => {
+    pause();
+    if (!off() && (again || (wanted && navigator.userActivation.isActive))) lock();
+    wanted = false;
   };
   const onLockChange = () => {
     if (off() && document.pointerLockElement === el) return document.exitPointerLock();
+    const was = look.locked;
     look.locked = document.pointerLockElement === el;
     if (look.locked) look.input = "mouse";
+    else if (was) o.controls?.clear();
   };
   const onMove = (e: PointerEvent) => {
+    if (off()) return;
     if (e.pointerType === "touch") {
       const last = touches.get(e.pointerId);
       if (!last) return;
-      look.move(e.clientX - last.x, e.clientY - last.y, LOOK.touchSpan / Math.max(1, el.clientWidth) / look.zoom);
+      if (touches.size === 1) look.move(e.clientX - last.x, e.clientY - last.y, LOOK.touchSpan / Math.max(1, el.clientWidth) / look.zoom);
       last.x = e.clientX;
       last.y = e.clientY;
       return;
@@ -91,7 +110,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   };
   const onDown = (e: PointerEvent) => {
     if (e.pointerType === "touch") {
-      if (o.claim?.(e)) return;
+      if (off() || o.claim?.(e)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const [nx, ny] = relative(e);
       look.touchAim(nx, ny);
@@ -153,14 +172,17 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     lockable,
     lend() {
       borrowed = true;
+      pause();
       relock = document.pointerLockElement === el;
       stop();
       if (relock) document.exitPointerLock();
     },
-    back(again) {
+    back(give) {
       borrowed = false;
-      if (relock && again) lock();
+      const again = relock && give;
       relock = false;
+      if (!give) wanted = false;
+      resume(again);
     },
   };
   lenders.add(lender);
@@ -171,7 +193,8 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     },
     suspend(on: boolean) {
       suspended = on;
-      if (!on) return;
+      if (!on) return resume();
+      pause();
       o.controls?.clear();
       if (document.pointerLockElement === el) document.exitPointerLock();
     },

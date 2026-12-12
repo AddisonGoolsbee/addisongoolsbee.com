@@ -1,0 +1,172 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "../support/fixtures";
+
+type Probe = {
+  stand(x: number, z: number, y?: number): void;
+  facePoint(x: number, y: number, z: number): void;
+  face(id: string, lift?: number): void;
+  look(dx: number, dy: number): void;
+  position(id: string): [number, number, number] | null;
+  placeOnButton(id: string): boolean;
+  park(u: number, v: number): void;
+  move(id: string, x: number, y: number, z: number): void;
+  shove(dx: number, dz: number): void;
+  colors(): number;
+  feet(): [number, number, number];
+};
+
+type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean; hold(id: string | null): void };
+
+declare global {
+  interface Window {
+    __desk: Probe;
+    __pocket: PocketHook;
+    __deskFrames: number;
+    __audio: AudioContext[];
+    __deskCanvas: HTMLCanvasElement;
+  }
+}
+
+const desk = (page: Page) => page.getByTestId("desk");
+const cursor = async (page: Page) => (await desk(page).getAttribute("data-cursor"))!.split(",").map(Number);
+
+async function open(page: Page, o: { lock?: boolean; pocket?: object } = {}) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript((seed) => {
+    window.__deskFrames = 0;
+    window.__audio = [];
+    if (seed.pocket) localStorage.setItem("pocket", JSON.stringify(seed.pocket));
+    if (!seed.lock) Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => {
+      if (new Error().stack?.includes("/worlds/desk/")) window.__deskFrames++;
+      return raf(cb);
+    };
+    const Audio = window.AudioContext;
+    window.AudioContext = class extends Audio {
+      constructor(...args: ConstructorParameters<typeof AudioContext>) {
+        super(...args);
+        window.__audio.push(this);
+      }
+    };
+  }, o);
+  await page.mouse.move(640, 400);
+  await page.goto("/desk");
+  await expect(desk(page)).toHaveAttribute("data-ready", "1");
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>("[data-testid=desk]")!.dataset.frame) > 4);
+}
+
+async function aimAt(page: Page, x: number, y: number, face: () => Promise<void>) {
+  await page.mouse.move(x + 1, y);
+  await page.mouse.move(x, y);
+  await face();
+}
+
+test("the desk paints and turns 1:1 with the mouse, with nothing explained", async ({ page }) => {
+  await open(page, { lock: true });
+  expect(await page.evaluate(() => window.__desk.colors())).toBeGreaterThan(12);
+  const yaw = async () => Number(await desk(page).getAttribute("data-yaw"));
+  const before = await yaw();
+  await page.evaluate(() => window.__desk.look(100, 0));
+  await expect.poll(yaw).toBeCloseTo(before - 0.22, 2);
+  await expect(page.getByText(/press|click|walk|WASD|gravity slider/i)).toHaveCount(0);
+});
+
+test("shoving the giant's mouse moves the cursor on the giant's screen", async ({ page }) => {
+  await open(page);
+  const [u0] = await cursor(page);
+  await page.evaluate(() => window.__desk.shove(-14, 0));
+  await expect.poll(async () => (await cursor(page))[0], { timeout: 5_000 }).toBeLessThan(u0 - 0.1);
+});
+
+test("a full jug holds the left button down so the mouse can drag gravity down", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.__desk.park(0.8, 0.4));
+  await expect.poll(() => cursor(page)).toEqual([0.8, 0.4]);
+  await page.evaluate(() => window.__desk.placeOnButton("jug-empty"));
+  await page.waitForTimeout(800);
+  await expect(desk(page)).toHaveAttribute("data-button", "false");
+  await page.evaluate(() => window.__desk.move("jug-empty", 13, 1, 22));
+  await page.evaluate(() => window.__desk.placeOnButton("jug-full"));
+  await expect(desk(page)).toHaveAttribute("data-button", "true");
+  await page.evaluate(() => {
+    const [x, , z] = window.__desk.position("mouse")!;
+    window.__desk.stand(x + 4.6, z - 1.5, 0.3);
+    window.__desk.facePoint(x - 10, 1.4, z - 1.5);
+  });
+  await page.keyboard.down("KeyW");
+  await expect.poll(async () => Number(await desk(page).getAttribute("data-g")), { timeout: 12_000 }).toBeLessThan(6);
+  await page.keyboard.up("KeyW");
+  expect(await page.evaluate(() => window.__pocket.found("desk-edit"))).toBe(true);
+});
+
+test("scrolling the wheel finds the lamp, a click turns it off, and the fly on the desk lights up and can be caught", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.__desk.stand(24, 5.9, 3.7));
+  await page.waitForTimeout(800);
+  const face = () => page.evaluate(() => window.__desk.face("wheel", 0.55));
+  for (let i = 0; i < 2; i++) {
+    await aimAt(page, 640, 400, face);
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "wheel");
+    await page.mouse.down();
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
+    for (let y = 410; y <= 700; y += 10) await page.mouse.move(640, y);
+    await page.mouse.up();
+  }
+  await expect.poll(async () => Number(await desk(page).getAttribute("data-scroll"))).toBeGreaterThan(0.4);
+  const scroll = Number(await desk(page).getAttribute("data-scroll"));
+  await page.evaluate((v) => window.__desk.park(0.2, v), 1.18 - scroll);
+  await page.evaluate(() => window.__desk.placeOnButton("jug-full"));
+  await expect(desk(page)).toHaveAttribute("data-button", "true");
+  await page.evaluate(() => window.__desk.move("jug-full", 13, 1, 22));
+  await expect(desk(page)).toHaveAttribute("data-lamp", "false");
+  await expect(desk(page)).toHaveAttribute("data-fly", "awake", { timeout: 6_000 });
+  await page.mouse.move(641, 400);
+  await page.mouse.move(640, 400);
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => {
+          const [x, y, z] = window.__desk.position("fly-now")!;
+          if (y < 3) window.__desk.stand(x, z + 1.4);
+          window.__desk.face("fly");
+        });
+        if ((await page.getByTestId("interact").getAttribute("data-hover")) !== "fly") return false;
+        await page.mouse.down();
+        await page.mouse.up();
+        return true;
+      },
+      { timeout: 20_000, intervals: [150] },
+    )
+    .toBe(true);
+  await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /desk-firefly/);
+});
+
+test("the firefly under the night sky becomes a star", async ({ page }) => {
+  await open(page, { pocket: { v: 1, items: ["desk-firefly", "sky-night"], found: ["desk-firefly", "sky-night"], held: null } });
+  await page.evaluate(() => window.__pocket.combine("desk-firefly", "sky-night"));
+  await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /desk-star/);
+});
+
+test("stepping off the edge of the desk falls you home", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.__desk.stand(43.5, 18));
+  await expect(desk(page)).toHaveAttribute("data-phase", "leaving", { timeout: 8_000 });
+  await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
+});
+
+test("leaving the desk stops its frames and frees the GPU and audio", async ({ page }) => {
+  await open(page);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.evaluate(() => (window.__deskCanvas = document.querySelector<HTMLCanvasElement>("[data-testid=desk-canvas]")!));
+  await page.getByTestId("desk-home").click();
+  await expect(page).toHaveURL(/\/$/);
+  const frames = await page.evaluate(() => window.__deskFrames);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__deskFrames)).toBe(frames);
+  expect(await page.evaluate(() => window.__audio.length)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__audio.every((a) => a.state === "closed"))).toBe(true);
+  expect(await page.evaluate(() => window.__deskCanvas.getContext("webgl2")!.isContextLost())).toBe(true);
+  expect(await page.evaluate(() => "__desk" in window)).toBe(false);
+});

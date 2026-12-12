@@ -172,10 +172,10 @@ export function createStation(o: StationOptions) {
     surface: o.canvas,
     camera,
     look,
-    intercept: () => {
+    intercept: (source) => {
       if (mode !== "play") return true;
       if (!player.grabber.held) return false;
-      throwHeld();
+      if (source !== "key") throwHeld();
       return true;
     },
   });

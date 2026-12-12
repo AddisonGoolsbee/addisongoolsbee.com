@@ -14,6 +14,8 @@ import Planets from "../features/space/Planets";
 import Destinations from "../features/space/Destinations";
 import Cord from "../features/collapse/Cord";
 import BackstageCorner from "../features/backstage/Corner";
+import { take } from "../engine/handoff";
+import { settleCard } from "../features/space/settle";
 
 import {
   profileSrc,
@@ -30,6 +32,11 @@ import SecretMessage from "../components/SecretMessage";
 
 const Home: Component = () => {
   useCanonical();
+  const arrival = take();
+  let sky!: HTMLDivElement;
+  onMount(() => {
+    if (arrival?.edge === "card") void settleCard(sky);
+  });
   let imgRef;
 
   const sandwichURL = "/images/sandwich.webp";
@@ -111,7 +118,7 @@ const Home: Component = () => {
   };
 
   return (
-    <div class="sky h-[100dvh] overflow-hidden relative">
+    <div ref={sky} class="sky h-[100dvh] overflow-hidden relative">
       <Starfield />
       <SecretTypingOverlay />
       <KumquatHint />
@@ -141,7 +148,7 @@ const Home: Component = () => {
       </Show>
       <Changelog handleRecursion={handleRecursion} />
       <Cord />
-      <BackstageCorner />
+      <BackstageCorner arrive={arrival?.edge === "stage-door"} />
     </div>
   );
 };
