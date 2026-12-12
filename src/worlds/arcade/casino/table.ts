@@ -479,9 +479,9 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
       refresh();
       return true;
     },
-    refund(n: number) {
+    refund(n: number, from: Spot = "pot") {
       purse.give(n);
-      fly(n, "pot", "purse");
+      fly(n, from, "purse");
       refresh();
     },
     pay(gross: number, staked: number, from: Spot = "pot") {
