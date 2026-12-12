@@ -15,6 +15,7 @@ test("same game selects a group and clears it for points", async ({ page }) => {
   for (let i = 0; i < 25 && !scoring.test((await status.textContent()) ?? ""); i++) {
     at = { x: box.width * (0.18 + 0.16 * (i % 5)), y: box.height * (0.18 + 0.16 * Math.floor(i / 5)) };
     await canvas.click({ position: at });
+    await inFrames(frame, 3);
   }
   await expect(status).toHaveText(scoring);
   await inFrames(frame, 4);
