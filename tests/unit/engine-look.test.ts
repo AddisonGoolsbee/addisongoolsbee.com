@@ -156,22 +156,37 @@ describe("binding", () => {
     expect(look.locked).toBe(false);
   });
 
-  it("keeps the aim and the view through the moves Chrome sends at the corner while the lock is granted", () => {
+  it("keeps the aim and the view through the moves Chrome sends at the corner while a click takes the lock, but follows a free flick of any size", () => {
     const { el } = lockable();
     el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
     const look = new Look();
     const b = bindLook(el, look, { controls: new Controls() });
+    pointer(el, "pointermove", { movementX: 500, clientX: 380, clientY: 100 });
+    expect(look.aim.x).toBeCloseTo(0.9, 6);
     pointer(el, "pointermove", { clientX: 300, clientY: 100 });
     const aim = { ...look.aim };
     const yaw = look.yaw;
+    let grant = () => undefined as void;
+    el.requestPointerLock = (() =>
+      new Promise<void>((done) => {
+        grant = () => {
+          Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => el });
+          done();
+        };
+      })) as unknown as typeof el.requestPointerLock;
+    pointer(el, "pointerdown", { clientX: 300, clientY: 100 });
+    expect(look.locking).toBe(true);
     pointer(el, "pointermove", { movementX: -720, movementY: -450, clientX: 0, clientY: 0 });
     expect(look.aim).toEqual(aim);
     expect(look.yaw).toBe(yaw);
-    Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => el });
+    grant();
     pointer(el, "pointermove", { movementX: 5, clientX: 0, clientY: 0 });
     expect(look.locked).toBe(false);
     expect(look.aim).toEqual(aim);
     expect(look.yaw).toBeCloseTo(yaw - 5 * LOOK.mouse, 10);
+    document.dispatchEvent(new Event("pointerlockchange"));
+    expect(look.locked).toBe(true);
+    expect(look.locking).toBe(false);
     b.dispose();
   });
 
