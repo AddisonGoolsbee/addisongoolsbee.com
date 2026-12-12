@@ -160,7 +160,8 @@ export const ewer: Planet = {
     b.bloom({ id: "ewer-on", pad: { at: padAt, up: padUp }, to: "tide:ewer", tint: "plum" });
     b.spot("tide", ground(around(12, 60)));
 
-    b.beacon("ewer", "Ewer", ground(AXIS.clone().negate()));
+    b.beacon("ewer", "Ewer", handleTop(4));
+    b.glint(ground(AXIS.clone().negate()));
     b.checkpoint(ground(around(160, HANDLE_AZ)));
     b.glint(handleTop(2));
     b.glint(ground(around(95, SPOUT.az)));
