@@ -63,8 +63,8 @@ const Moon: Component = () => {
       arrival,
       sound,
       navigate: (path) => navigate(path),
-      // Home has no canvas to dissolve a snapshot into.
-      handoff: (route, h) => (route === "/" ? navigate(route, { state: { handoff: h } }) : leave(navigate, route, h, canvas)),
+      // Home has no canvas to dissolve a snapshot into, and the beacon leaves through a cyan fade.
+      handoff: (route, h) => (route === "/" || h.edge === "beacon" ? navigate(route, { state: { handoff: h } }) : leave(navigate, route, h, canvas)),
       hud: {
         toast(text, key = `t${toastId + 1}`) {
           const id = ++toastId;

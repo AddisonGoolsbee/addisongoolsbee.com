@@ -1,5 +1,7 @@
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import HomePill from "../../components/HomePill";
+import { dissolve, leave, take } from "../../engine/handoff";
 import { createInside, type Inside, type InsideStatus } from "./world";
 
 type Hook = { __inside?: Inside["probe"] };
@@ -9,11 +11,12 @@ const InsideWorld = () => {
   let canvas!: HTMLCanvasElement;
   let inside: Inside | null = null;
   const navigate = useNavigate();
+  const arrival = take();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [status, setStatus] = createSignal<InsideStatus>({ phase: "play", held: "", under: false, cap: 0, seal: true, open: false, grounded: false });
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
   const [muted, setMuted] = createSignal(false);
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reduced ? 0 : 1, ms: 0 });
+  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reduced || arrival ? 0 : 1, ms: 0 });
 
   onMount(() => {
     inside = createInside({
@@ -24,8 +27,9 @@ const InsideWorld = () => {
         const prev = status();
         if ((Object.keys(s) as (keyof InsideStatus)[]).some((k) => prev[k] !== s[k])) setStatus(s);
       },
-      onFade: (color, ms) => setFade({ color, opacity: 1, ms }),
-      onLeave: () => navigate("/"),
+      arrival,
+      onHandoff: (h) => leave(navigate, "/station", h, canvas),
+      onRendered: dissolve,
     });
     root.dataset.ready = "1";
     requestAnimationFrame(() => setFade((f) => ({ ...f, opacity: 0, ms: reduced ? 0 : 1200 })));
@@ -61,9 +65,11 @@ const InsideWorld = () => {
         style={{ background: "radial-gradient(ellipse at 50% 40%, rgba(47,198,179,0.05), rgba(10,60,90,0.55))", opacity: status().under ? 1 : 0 }}
       />
       <div class="absolute top-4 left-4 right-4 flex items-center gap-3 pointer-events-none">
-        <A href="/" data-testid="inside-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold" on:pointerdown={stop}>
-          ← Home
-        </A>
+        <span class="pointer-events-auto" on:pointerdown={stop}>
+          <HomePill scene={() => root} toward="moon" testid="inside-home" class="press inline-block rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
+            ← Home
+          </HomePill>
+        </span>
         <button
           type="button"
           data-testid="inside-mute"

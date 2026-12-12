@@ -353,6 +353,20 @@ test("coming back through the stage door lands backstage with the door swinging 
 });
 
 test("a stage door swing that gets cancelled, or left mid swing, ends quietly", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __swings: Animation[] };
+    w.__swings = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...args: Parameters<Element["animate"]>) {
+      const a = animate.apply(this, args);
+      if (this.matches("[data-testid=backstage-stage-door]")) {
+        a.pause();
+        w.__swings.push(a);
+      }
+      return a;
+    };
+  });
+  const swing = (n: number) => page.evaluate((n) => (window as unknown as { __swings: Animation[] }).__swings[n]?.playState, n);
   await page.goto("/pocket-test");
   await page.evaluate((still) => {
     const state = { handoff: { edge: "stage-door", ...still } };
@@ -360,13 +374,20 @@ test("a stage door swing that gets cancelled, or left mid swing, ends quietly", 
     dispatchEvent(new PopStateEvent("popstate", { state }));
   }, STILL);
   await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "closing", SETTLE);
-  await page.getByTestId("backstage-stage-door").evaluate((door) => door.getAnimations().forEach((a) => a.cancel()));
+  await expect(rig(page)).toHaveAttribute("data-state", "back", SETTLE);
+  expect(await swing(0)).toBe("paused");
+  await page.evaluate(() => (window as unknown as { __swings: Animation[] }).__swings[0].cancel());
   await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut");
   await page.getByTestId("backstage-stage-door").click();
   await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "open");
-  await page.keyboard.press("Escape");
+  expect(await swing(1)).toBe("paused");
+  const halted = await page.evaluate(() => {
+    dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    return [(window as unknown as { __swings: Animation[] }).__swings[1].playState, document.querySelector("[data-testid=backstage]")?.getAttribute("data-state")];
+  });
+  expect(halted).toEqual(["idle", "turning"]);
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut");
   await expect(corner(page)).toHaveAttribute("data-state", "front", SETTLE);
-  await page.waitForTimeout(1_500);
   expect(new URL(page.url()).pathname).toBe("/");
   expect(await page.evaluate(() => document.querySelectorAll(".bs-rig, .bs-hall").length)).toBe(0);
 });

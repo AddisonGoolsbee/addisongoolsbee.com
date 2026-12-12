@@ -312,6 +312,41 @@ describe("interact", () => {
     expect(turned).toBeCloseTo(Math.PI / 2, 2);
   });
 
+  it.each(["locked", "free"])("turns a wheel seen from behind and above smoothly as the view swings through edge-on, with the same turn for the same drag near straight behind, mouse %s", (mode) => {
+    const center = new Vector3(0, -1.6, -2.2);
+    const up = new Vector3(0, 1, 0);
+    const drag = (deg: number) => {
+      const t = (deg * Math.PI) / 180;
+      const axis = new Vector3(Math.cos(t), 0, Math.sin(t));
+      const back = new Vector3().crossVectors(axis, up);
+      const rim = (a: number) => center.clone().addScaledVector(up, 0.7 * Math.cos(a)).addScaledVector(back, 0.7 * Math.sin(a));
+      const along = (a: number) => Math.abs(rim(a + 1e-4).sub(rim(a)).normalize().dot(rim(a).normalize()));
+      let edge = 0;
+      for (let a = 0; a < Math.PI / 2; a += 0.001) if (along(a) > along(edge)) edge = a;
+      const grab = rim(edge + 0.08);
+      const { interact, crate, camera, look, surface } = scene({}, grab);
+      crate.scale.setScalar(0.01);
+      crate.updateMatrixWorld();
+      camera.lookAt(grab);
+      camera.updateMatrixWorld();
+      let turned = 0;
+      interact.register({ id: "wheel", object: crate, grip: { motion: { kind: "turn", axis, center }, move: (a) => void (turned += a) } });
+      interact.update();
+      mouse(surface, "pointerdown", { clientX: SIZE / 2, clientY: SIZE / 2 });
+      look.locked = mode === "locked";
+      for (let i = 1; i <= 10; i++) mouse(surface, "pointermove", { movementY: 6, clientX: SIZE / 2, clientY: SIZE / 2 + 6 * i });
+      mouse(window, "pointerup");
+      interact.dispose();
+      return turned;
+    };
+    const sweep = Array.from({ length: 97 }, (_, i) => drag(-12 + i * 0.25));
+    const behind = sweep[48];
+    expect(behind).toBeGreaterThan(0.6);
+    expect(Math.min(...sweep)).toBeGreaterThan(0.08);
+    for (let i = 44; i <= 52; i++) expect(sweep[i]).toBeCloseTo(behind, 2);
+    for (let i = 1; i < sweep.length; i++) expect(Math.abs(sweep[i] - sweep[i - 1])).toBeLessThan(0.04);
+  });
+
   it("slides a drawer toward you as the mouse pulls back, stops at its limit, and lets go when you walk away", () => {
     const at = new Vector3(0, -0.8, -1.8);
     const { interact, crate, camera, surface } = scene({}, at);

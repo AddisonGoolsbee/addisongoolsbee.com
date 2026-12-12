@@ -1,6 +1,7 @@
 import { A, useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
+import { dissolve, take } from "../../engine/handoff";
 import { createRingline, type Ringline, type RinglineStatus } from "./world";
 
 declare global {
@@ -13,8 +14,10 @@ const MUTE_KEY = "ringline:muted";
 
 const RinglineWorld: Component = () => {
   const navigate = useNavigate();
-  const [status, setStatus] = createStore<RinglineStatus>({ tank: 0, throttle: 0, speed: 0, angle: 0, on: 0, cab: 0, tip: 0, dials: "", lid: 0, area: "", turn: 0, leaving: 0 });
+  const arrival = take();
+  const [status, setStatus] = createStore<RinglineStatus>({ tank: 0, throttle: 0, speed: 0, angle: 0, on: 0, cab: 0, tip: 0, dials: "", lid: 0, area: "", turn: 0, leaving: 0, riding: 0, via: "" });
   const [fade, setFade] = createSignal(true);
+  const [fadeColor, setFadeColor] = createSignal("#05070f");
   const [muted, setMuted] = createSignal(localStorage.getItem(MUTE_KEY) === "1");
   let root!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
@@ -26,12 +29,19 @@ const RinglineWorld: Component = () => {
       canvas,
       reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       onStatus: (s) => setStatus(s),
-      onFade: setFade,
-      onTravel: (path) => navigate(path),
+      arrival,
+      onFade: (on, color) => {
+        setFadeColor(color ?? "#05070f");
+        setFade(on);
+      },
+      onTravel: (path, h) => navigate(path, h ? { state: { handoff: h } } : undefined),
     });
     world.setMuted(muted());
     if (import.meta.env.DEV) window.__ringline = world.probe;
-    requestAnimationFrame(() => setFade(false));
+    requestAnimationFrame(() => {
+      setFade(false);
+      dissolve();
+    });
   });
 
   onCleanup(() => {
@@ -64,6 +74,8 @@ const RinglineWorld: Component = () => {
       data-area={status.area}
       data-turn={status.turn}
       data-leaving={status.leaving}
+      data-riding={status.riding}
+      data-via={status.via}
       class="fixed inset-0 overflow-hidden bg-space text-starlight font-display select-none"
       style={{ "touch-action": "none" }}
     >
@@ -83,7 +95,7 @@ const RinglineWorld: Component = () => {
           {muted() ? "Sound off" : "Sound on"}
         </button>
       </div>
-      <div class="absolute inset-0 pointer-events-none bg-space transition-opacity duration-700 ease-in-out" style={{ opacity: fade() ? 1 : 0 }} />
+      <div class="absolute inset-0 pointer-events-none transition-opacity duration-700 ease-in-out" style={{ opacity: fade() ? 1 : 0, background: fadeColor() }} />
     </div>
   );
 };

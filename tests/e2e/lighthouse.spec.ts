@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
+import { HENGE, surfaceRadius } from "../../src/worlds/moon/terrain";
+import { normalize } from "../../src/worlds/moon/vec";
 
 type V = [number, number, number];
 type Probe = {
@@ -21,11 +23,15 @@ type Probe = {
   eye(): V;
   answer(): V;
   putJug(name: string, x: number, y: number, z: number): void;
+  cab(x: number, y: number, z: number): V;
+  throttle(): V;
 };
+
+type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean; hold(id: string | null): void };
 
 declare global {
   interface Window {
-    __pocket: { found(id: string): boolean; items(): string[] };
+    __pocket: PocketHook;
   }
 }
 
@@ -201,3 +207,69 @@ test("the little door on the back of the tower opens onto home, and nothing keep
   await expect(root(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.__lighthouse)).toBeUndefined();
 });
+
+test("dropping into the light well at the end of the jetty comes down the moon's henge beacon, and floating back up it rises out of the well", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await probe(page, (p) => {
+    p.stand(0.8, 0.6, 17.6);
+    p.facePoint(0.8, -30, 17.8);
+  });
+  await expect(root(page)).toHaveAttribute("data-riding", "well", { timeout: 5_000 });
+  await probe(page, (p) => p.press("KeyW", true));
+  await expect(page).toHaveURL(/\/moon$/, { timeout: 15_000 });
+  const moon = page.getByTestId("moon-world");
+  await expect(moon).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(moon).toHaveAttribute("data-mode", "play");
+  await expect(moon).toHaveAttribute("data-place", "henge");
+  await expect(moon).toHaveAttribute("data-grounded", "true", { timeout: 12_000 });
+  const up = normalize(HENGE);
+  const top = up.map((u) => u * (surfaceRadius(up) + 40));
+  await page.evaluate((t) => (window as unknown as { __moon: { face(p: number[]): void } }).__moon.face(t), top);
+  await page.keyboard.down("KeyW");
+  await expect(page).toHaveURL(/\/lighthouse$/, { timeout: 15_000 });
+  await page.keyboard.up("KeyW");
+  await expect(root(page)).toHaveAttribute("data-via", "beacon", { timeout: 20_000 });
+  await expect(root(page)).toHaveAttribute("data-riding", "well");
+  await expect.poll(async () => (await probe(page, (p) => p.feet()))[1], { timeout: 10_000 }).toBeGreaterThan(0.1);
+  await probe(page, (p) => {
+    p.facePoint(0.8, 1, 12);
+    p.press("KeyW", true);
+  });
+  await expect(root(page)).toHaveAttribute("data-riding", "", { timeout: 4_000 });
+  await page.waitForTimeout(300);
+  await probe(page, (p) => p.press("KeyW", false));
+  await page.waitForTimeout(800);
+  const feet = await probe(page, (p) => p.feet());
+  expect(feet[1]).toBeGreaterThan(-0.2);
+  expect(Math.abs(feet[0])).toBeLessThan(1.2);
+  expect(feet[2]).toBeGreaterThan(10);
+});
+
+test("with the beam aimed at the comet, stepping off the lamp gallery into it carries you to the drive-in", async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page);
+  await probe(page, (p) => {
+    p.lampAim(225, -6);
+    p.shutter(true);
+  });
+  await expect.poll(async () => Number(await root(page).getAttribute("data-lamp-yaw")), { timeout: 8_000 }).toBeCloseTo(225 * DEG, 2);
+  const out = [Math.sin(225 * DEG) * Math.cos(6 * DEG), -Math.sin(6 * DEG), Math.cos(225 * DEG) * Math.cos(6 * DEG)];
+  await probe(page, (p, a) => {
+    const d = a as V;
+    p.stand(d[0] * 3.15, 4.65, d[2] * 3.15);
+    p.facePoint(d[0] * 60, 6 + d[1] * 60, d[2] * 60);
+    p.press("KeyW", true);
+  }, out);
+  await expect(root(page)).toHaveAttribute("data-riding", "beam", { timeout: 3_000 });
+  await expect(page).toHaveURL(/\/drive-in$/, { timeout: 15_000 });
+  const lot = page.getByTestId("drive-in");
+  await expect(lot).toHaveAttribute("data-via", "comet", { timeout: 20_000 });
+  await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 4_000 });
+  await expect(lot).toHaveAttribute("data-riding", "0", { timeout: 12_000 });
+  await page.waitForTimeout(600);
+  const feet = await page.evaluate(() => (window as unknown as { __drivein: { feet(): V } }).__drivein.feet());
+  expect(Math.hypot(feet[0] - 14, feet[2] - 9.5)).toBeLessThan(1.5);
+  expect(Math.abs(feet[1])).toBeLessThan(0.2);
+});
+

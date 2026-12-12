@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import { JUG } from "../../engine/props/jug";
 
 export const G = 9.8;
 export const R_WALL = 14;
@@ -9,6 +10,7 @@ export const Z_SHOULDER = 12;
 export const Z_NECK = 26;
 export const Z_CAP = 31;
 export const R_NECK = 3.5;
+export const JUG_SCALE = R_NECK / JUG.mouth.radius;
 export const Z_WET = Z_SHOULDER + ((R_WALL - R_WATER) * (Z_NECK - Z_SHOULDER)) / (R_WALL - R_NECK);
 export const SIDES = 20;
 export const ROWS = 8;
@@ -21,6 +23,8 @@ export const CAP = {
   radius: R_NECK - 0.04,
   thick: 0.4,
 };
+
+export const Z_MOUTH = Z_CAP + CAP.thick + 0.5;
 
 export const BUBBLE = {
   radius: 1.5,

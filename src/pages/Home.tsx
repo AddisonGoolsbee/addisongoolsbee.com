@@ -148,7 +148,7 @@ const Home: Component = () => {
       </Show>
       <Changelog handleRecursion={handleRecursion} />
       <Cord />
-      <BackstageCorner arrive={arrival?.edge === "stage-door"} />
+      <BackstageCorner arrive={arrival?.edge === "stage-door" || arrival?.edge === "mouse-hole" ? arrival.edge : undefined} />
     </div>
   );
 };

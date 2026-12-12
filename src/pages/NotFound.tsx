@@ -2,6 +2,8 @@ import { A, useLocation } from "@solidjs/router";
 import { For, onCleanup, onMount, type Component } from "solid-js";
 import Starfield from "../components/Starfield";
 import { useCanonical } from "../utils/canonical";
+import { take } from "../engine/handoff";
+import ClaimTag from "../worlds/lost/tag";
 
 type Point = [number, number];
 
@@ -115,6 +117,7 @@ const Bobbing: Component<{ children: string; delay: number }> = (props) => {
 const NotFound: Component = () => {
   useCanonical();
   const location = useLocation();
+  const arrival = take();
   onMount(() => {
     const title = document.title;
     document.title = "Lost in space · Addison Goolsbee";
@@ -131,7 +134,10 @@ const NotFound: Component = () => {
         >
           <Bobbing delay={0}>4</Bobbing>
           <MoonZero />
-          <Bobbing delay={-1300}>4</Bobbing>
+          <span class="relative inline-block">
+            <Bobbing delay={-1300}>4</Bobbing>
+            <ClaimTag returned={arrival?.edge === "claim-tag"} />
+          </span>
         </p>
         <h1 class="mt-6 font-display text-3xl sm:text-4xl font-semibold text-moonlit">Lost in space</h1>
         <p class="mt-3 max-w-lg text-base sm:text-lg text-starlight/75">

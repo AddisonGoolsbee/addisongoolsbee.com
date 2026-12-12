@@ -21,6 +21,7 @@ import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./lay
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
 import { createGrowView } from "./growView";
 import { createJugs } from "./jugs";
+import { jugMouth } from "../inside/mouth";
 import { restoreLoose, snapLoose, type Loose } from "./loose";
 import { createNookView } from "./nookView";
 import { CROSS, HATCH_H, HATCH_W, TUBE } from "./passage";
@@ -40,6 +41,8 @@ import { buildScopeField, buildStars, SCOPE_LAYER } from "./space";
 import { Targets, type Target } from "./targets";
 import { createTinker, partMesh, PARTS, SNAP, type Part } from "./tinker";
 import { createUvView } from "./uvView";
+import { SIGHT } from "../ringline/routes";
+import { buildSight } from "../ringline/sight";
 
 export type Mode = "intro" | "play" | "scope" | "launch";
 
@@ -122,6 +125,10 @@ export function createStation(o: StationOptions) {
   scene.add(stars, buildScopeField(SCOPE_EYE, MISSING_STAR));
   moon.group.traverse((m) => m.layers.enable(SCOPE_LAYER));
   stars.layers.enable(SCOPE_LAYER);
+  const sight = buildSight(SCOPE_LAYER, SCOPE_EYE);
+  scene.add(sight.group);
+  const leaning = new Set<string>();
+  const fromLamp = o.arrival?.edge === "headlamp" ? absolute(frameOf("headlamp", "station"), o.arrival) : null;
   const beacons = BEACONS.map((b) => {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(b.size, 0), new THREE.MeshBasicMaterial({ color: b.color }));
     m.position.set(...b.pos);
@@ -379,8 +386,9 @@ export function createStation(o: StationOptions) {
     pocket.onUse(ITEM.glowbulb, () => tinker.wake()),
   );
 
-  const player = new Player(physics, new THREE.Vector3(...(fromLab ? fromLab.position : resume ? resume.pos : SPAWN.pos)));
+  const player = new Player(physics, new THREE.Vector3(...(fromLab ? fromLab.position : fromLamp ? fromLamp.position : resume ? resume.pos : SPAWN.pos)));
   if (fromLab) player.controller.body.velocity.set(...fromLab.velocity);
+  if (fromLamp) look.set(Math.atan2(-fromLamp.look[0], -fromLamp.look[2]), 0);
   let area: Area = "airlock";
   let walked = 0;
   const lastFeet = player.feet.clone();
@@ -498,6 +506,7 @@ export function createStation(o: StationOptions) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as HTMLElement).closest?.("a,button,input,textarea")) return;
     const down = e.type === "keydown";
+    if (e.code === "KeyW" || e.code === "ArrowUp") down ? leaning.add(e.code) : leaning.delete(e.code);
     if (!down) return;
     gesture();
     if (!e.repeat && key(e.code)) e.preventDefault();
@@ -542,6 +551,7 @@ export function createStation(o: StationOptions) {
     ...jugs.map((j, i): Loose => ({ key: `j${i}`, body: j.body, jug: j, live: () => true })),
   ];
   if (progress.airlock) restoreLoose(loose, progress.loose);
+  const mouth = jugMouth({ jugs, world: physics, controller: player.controller, look, camera, arrival: o.arrival });
   jugs.forEach((j, i) =>
     targets.add({
       id: `jug-${i}`,
@@ -685,6 +695,7 @@ export function createStation(o: StationOptions) {
     if ((c.mode === "fly") !== (playing && zeroG)) c.fly(playing && zeroG);
     if (playing) controls.read(c.input);
     else Object.assign(c.input, { x: 0, z: 0, run: false, jump: false });
+    mouth.gate(c.input);
     const feetNow = player.feet;
     const ax = feetNow.x;
     const az = feetNow.z;
@@ -849,14 +860,17 @@ export function createStation(o: StationOptions) {
       deck.goldStar.visible = pocket.has(ITEM.finder);
       deck.goldStar.scale.setScalar(aimed ? 9 + Math.sin(time * 8) * 2 : 5);
       pocket.at(PLACE.telescope, aimed && !pocket.has(ITEM.star));
+      const onLamp = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).angleTo(SIGHT.dir) < SIGHT.aim;
+      if (sight.update(dt, onLamp && leaning.size > 0) >= 1) departure = { route: "/ringline", handoff: sight.handoff() };
     } else {
       c.place(camera, look.pitch, physics.alpha, dt, { fov: camera.aspect < 0.8 ? 80 : 70, reduced: calm });
+      mouth.update(dt);
       deck.goldStar.visible = false;
     }
     shake = mode === "launch" && launchT < RELEASE ? Math.min(0.05, launchT * 0.03) : Math.max(0, shake - dt);
     if (shake > 0 && !calm) camera.position.add(tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake));
     if (mode !== "play") {
-      camera.fov = mode === "scope" ? 14 : camera.aspect < 0.8 ? 80 : 70;
+      camera.fov = mode === "scope" ? 14 / (1 + sight.pull * sight.pull * 6) : camera.aspect < 0.8 ? 80 : 70;
       camera.updateProjectionMatrix();
     }
     camera.layers.set(mode === "scope" ? SCOPE_LAYER : 0);
@@ -892,6 +906,12 @@ export function createStation(o: StationOptions) {
     hand.update(dt);
     renderer.render(scene, camera);
     if (frame === 1) o.shown();
+    const into = mouth.after();
+    if (into) {
+      progress.loose = snapLoose(loose);
+      save();
+      departure = { route: "/inside", handoff: into };
+    }
     if (departure && alive) {
       alive = false;
       cancelAnimationFrame(raf);

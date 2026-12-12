@@ -7,6 +7,16 @@ import { DISSOLVE_MS, OVERLAY_TIMEOUT_MS, dissolve, leave, take, type Handoff } 
 const handoff = (t = 0.25): Handoff => ({ edge: "shaft", offset: [0.1, -3, 0.2], yaw: 0.4, pitch: -0.3, velocity: [0, -4.1, 0], phase: "fall", t });
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const stripped = () =>
+  history.state?.handoff === undefined
+    ? Promise.resolve()
+    : new Promise<void>((done) => {
+        const real = history.replaceState.bind(history);
+        vi.spyOn(history, "replaceState").mockImplementation((...args) => {
+          real(...args);
+          if (history.state?.handoff === undefined) done();
+        });
+      });
 const overlays = () => document.querySelectorAll("[data-testid=handoff-overlay]");
 
 let drawn: unknown[] = [];
@@ -29,13 +39,27 @@ afterEach(() => {
 function mount() {
   let navigate!: Navigator;
   const got: (Handoff | null)[] = [];
+  const counts = { from: 0, to: 0 };
+  const waits: { page: keyof typeof counts; n: number; done: () => void }[] = [];
+  const arrive = (page: keyof typeof counts) => {
+    counts[page]++;
+    for (const w of waits.filter((w) => counts[w.page] >= w.n)) {
+      waits.splice(waits.indexOf(w), 1);
+      w.done();
+    }
+  };
+  const reached = (page: keyof typeof counts, n = 1) => (counts[page] >= n ? Promise.resolve() : new Promise<void>((done) => waits.push({ page, n, done })));
   const From = () => {
     navigate = useNavigate();
+    onMount(() => arrive("from"));
     return <p>from</p>;
   };
   const To = () => {
     got.push(take());
-    onMount(() => got.push(take()));
+    onMount(() => {
+      got.push(take());
+      arrive("to");
+    });
     return <p>to</p>;
   };
   const Lazy = lazy(async () => {
@@ -53,7 +77,7 @@ function mount() {
     ),
     root,
   );
-  return { navigate: () => navigate, got, dispose };
+  return { navigate: () => navigate, got, reached, dispose };
 }
 
 describe("take", () => {
@@ -63,7 +87,8 @@ describe("take", () => {
       const canvas = document.body.appendChild(document.createElement("canvas"));
       const h = handoff();
       leave(app.navigate(), route, h, canvas);
-      await tick(30);
+      await app.reached("to");
+      await stripped();
       expect(location.pathname).toBe(route);
       expect(app.got[0]).toEqual(h);
       expect(app.got.slice(1)).toEqual([null]);
@@ -76,20 +101,21 @@ describe("take", () => {
   it("never replays on reload or when Back returns to the entry", async () => {
     const app = mount();
     leave(app.navigate(), "/to", handoff(), document.body.appendChild(document.createElement("canvas")));
-    await tick(30);
+    await app.reached("to");
+    await stripped();
     expect(app.got[0]).not.toBeNull();
     app.dispose();
 
     const reloaded = mount();
-    await tick(10);
+    await reloaded.reached("to");
     expect(location.pathname).toBe("/to");
     expect(reloaded.got).toEqual([null, null]);
 
     history.back();
-    await tick(30);
+    await reloaded.reached("from");
     expect(location.pathname).toBe("/");
     history.forward();
-    await tick(30);
+    await reloaded.reached("to", 2);
     expect(location.pathname).toBe("/to");
     expect(reloaded.got).toEqual([null, null, null, null]);
     reloaded.dispose();
@@ -98,7 +124,7 @@ describe("take", () => {
   it("finds nothing on a plain visit", async () => {
     const app = mount();
     app.navigate()("/to");
-    await tick(30);
+    await app.reached("to");
     expect(app.got).toEqual([null, null]);
     app.dispose();
   });

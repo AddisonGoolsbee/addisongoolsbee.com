@@ -7,10 +7,12 @@ import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_ITEM, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
-import { CAMP, FALL, FLY, G_MAX, PAD, PRESS, SCREEN, SCROLL_MAX, SPAWN, TRAVEL, cursorFor, follow, press, release, type Ui } from "./layout";
+import { CAMP, CLIMB, FALL, FLY, G_MAX, PAD, PRESS, SCREEN, SCROLL_MAX, SPAWN, TRAVEL, cursorFor, follow, press, release, type Ui } from "./layout";
 import { buttonPressure, createPhysics, mouseLoad, pushFrom, setGravity, stepMouse } from "./physics";
 import { buildScene, coinModel, crumbModel, drawScreen, eraserModel, flyModel, mouseModel, pencilModel } from "./scene";
 import { createSound } from "./sound";
+import type { Handoff } from "../../engine/handoff";
+import { absolute, frameOf, relative, type V3 } from "../../engine/portals";
 
 export interface DeskStatus {
   phase: "play" | "leaving";
@@ -27,8 +29,9 @@ export interface DeskOptions {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   onStatus: (s: DeskStatus) => void;
-  onFade: (color: string, ms: number) => void;
-  onLeave: () => void;
+  arrival: Handoff | null;
+  onHandoff: (h: Handoff) => void;
+  onRendered: () => void;
 }
 
 const JUGS = [
@@ -248,8 +251,25 @@ export function createDesk(o: DeskOptions) {
   let flyT = 0;
   let clock = 0;
   let leaving = false;
+  let outgoing: Handoff | null = null;
+  const hole = frameOf("mouse-hole", "desk");
+  let climbing = o.arrival?.edge === "mouse-hole";
+  if (climbing) {
+    const pose = absolute(hole, o.arrival!);
+    character.teleport(new Vector3(hole.origin[0], CLIMB.from, hole.origin[2] + CLIMB.out));
+    character.fly(true);
+    look.set(Math.atan2(-pose.look[0], -pose.look[2]), Math.asin(pose.look[1]));
+  }
+  const climb = () => {
+    const feet = character.feet;
+    Object.assign(character.input, { x: 0, z: feet.y > CLIMB.lip ? 1 : 0, run: false, jump: feet.y <= CLIMB.lip, crouch: false });
+    if (feet.z > hole.origin[2] - CLIMB.onto) return;
+    character.fly(false);
+    climbing = false;
+  };
   const step = (dt: number) => {
-    controls.read(character.input);
+    if (climbing) climb();
+    else controls.read(character.input);
     character.yaw = look.yaw;
     character.pitch = look.pitch;
     grabber.aim(character.eye(1), aimDir(new Vector3()));
@@ -288,8 +308,8 @@ export function createDesk(o: DeskOptions) {
     if (!leaving && character.feet.y < FALL) {
       leaving = true;
       status.phase = "leaving";
-      o.onFade("#05070f", o.reduced ? 0 : 800);
-      window.setTimeout(() => o.onLeave(), o.reduced ? 0 : 850);
+      const v = character.body.velocity;
+      outgoing = { edge: "mouse-hole", ...relative(hole, { position: camera.position.toArray() as V3, look: camera.getWorldDirection(new Vector3()).toArray() as V3, velocity: [v.x, v.y, v.z] }), phase: "fall" };
     }
   };
 
@@ -357,6 +377,11 @@ export function createDesk(o: DeskOptions) {
     hand.update(dt);
     renderer.render(scene, camera);
     frame++;
+    if (frame === 1) o.onRendered();
+    if (outgoing) {
+      o.onHandoff(outgoing);
+      outgoing = null;
+    }
     status.g = Math.round(ui.g * 100) / 100;
     status.lamp = ui.lamp;
     status.scroll = Math.round(ui.scroll * 100) / 100;

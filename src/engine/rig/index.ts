@@ -30,6 +30,7 @@ export interface RigOptions {
 export interface RigHooks {
   step?(dt: number): void;
   frame?(dt: number): void;
+  after?(): void;
 }
 
 export function createRig(o: RigOptions) {
@@ -108,6 +109,7 @@ export function createRig(o: RigOptions) {
     for (const h of hooks) h.frame?.(dt);
     carry?.update(dt);
     renderer.render(scene, camera);
+    for (const h of hooks) h.after?.();
     frame++;
     const d = o.root.dataset;
     d.frame = String(frame);

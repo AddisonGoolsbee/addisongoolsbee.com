@@ -52,6 +52,30 @@ async function open(page: Page) {
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>("[data-testid=lab]")!.dataset.frame) > 5);
 }
 
+const frame = (page: Page) => page.evaluate(() => Number(document.querySelector<HTMLElement>("[data-testid=lab]")!.dataset.frame));
+
+async function frames(page: Page, n: number) {
+  const from = await frame(page);
+  await expect.poll(() => frame(page)).toBeGreaterThanOrEqual(from + n);
+}
+
+async function still(page: Page, ids: string[]) {
+  const sample = async () => ({ frame: await frame(page), at: await page.evaluate((list) => list.flatMap((i) => window.__lab.position(i)!), ids) });
+  let last = await sample();
+  await expect
+    .poll(
+      async () => {
+        const now = await sample();
+        if (now.frame < last.frame + 12) return Infinity;
+        const moved = Math.max(...now.at.map((v, i) => Math.abs(v - last.at[i])));
+        last = now;
+        return moved;
+      },
+      { timeout: 20_000 },
+    )
+    .toBeLessThan(0.002);
+}
+
 async function centre(page: Page) {
   await page.mouse.move(641, 400);
   await page.mouse.move(640, 400);
@@ -125,14 +149,17 @@ test("walking through the Station door's tube arrives in the station hub", async
 });
 
 test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {
+  test.slow();
   await open(page);
   await grab(page, "rock-1", 4.0, -0.4);
-  await page.waitForTimeout(400);
   await page.evaluate(() => {
     window.__lab.stand(2.9, 0.3);
-    window.__lab.face("crate-6");
+    window.__lab.facePoint(4.0, 1.2, -0.4);
   });
-  await page.waitForTimeout(400);
+  await still(page, ["rock-1"]);
+  await page.evaluate(() => window.__lab.face("crate-6"));
+  await still(page, ["rock-1", ...CRATES]);
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "crate-6");
   const settled = await page.evaluate((ids) => ids.map((i) => window.__lab.moved(i)), CRATES);
   await page.mouse.down();
   await page.mouse.up();
@@ -173,6 +200,7 @@ test("catching the falling feather puts it in the pocket", async ({ page }) => {
 });
 
 test("a rock thrown into the open jug on the shelf tips it and the water pours out", async ({ page }) => {
+  test.slow();
   await open(page);
   const before = (await page.evaluate(() => window.__lab.jug("jug-open")))!;
   expect(before.capped).toBe(false);
@@ -183,20 +211,10 @@ test("a rock thrown into the open jug on the shelf tips it and the water pours o
       window.__lab.stand(4.0 - 0.1 * t, -0.4 + 5.1 * t);
       window.__lab.face("jug-open", 0.3);
     }, i / 10);
-    await page.waitForTimeout(120);
+    await frames(page, 3);
   }
   await expect(lab(page)).toHaveAttribute("data-held", "rock-1");
-  const rock = () => page.evaluate(() => window.__lab.position("rock-1")!);
-  const still = () =>
-    expect
-      .poll(async () => {
-        const a = await rock();
-        await page.waitForTimeout(150);
-        const b = await rock();
-        return Math.hypot(...b.map((x, i) => x - a[i]));
-      })
-      .toBeLessThan(0.03);
-  await still();
+  await still(page, ["rock-1"]);
   await page.evaluate(() => {
     const { eye, aim } = window.__lab.view();
     const r = window.__lab.position("rock-1")!;
@@ -205,7 +223,7 @@ test("a rock thrown into the open jug on the shelf tips it and the water pours o
     const off = r.map((x, i) => x - eye[i] - aim[i] * along);
     window.__lab.facePoint(jug[0] - off[0], jug[1] + 0.3 - off[1], jug[2] - off[2]);
   });
-  await still();
+  await still(page, ["rock-1"]);
   await page.mouse.down();
   await page.mouse.up();
   await expect(lab(page)).toHaveAttribute("data-throws", "1");

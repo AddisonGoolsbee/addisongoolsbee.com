@@ -1,4 +1,7 @@
-import { AmbientLight, BoxGeometry, DirectionalLight, Mesh, Quaternion, Vector3, type Object3D } from "three";
+import { AdditiveBlending, AmbientLight, BoxGeometry, ConeGeometry, DirectionalLight, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Object3D } from "three";
+import type { Handoff } from "../../engine/handoff";
+import { createLightRide, poseOf, putAt, type Shaft } from "../../engine/lightRide";
+import { absolute, frameOf, relative, type Frame } from "../../engine/portals";
 import { box, planet, type Body } from "../../engine/physics3d";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
@@ -11,6 +14,7 @@ import { GLYPHS, LOOP_CODE } from "../../pocket/farGlyphs";
 import { buildAsteroid, buildScatter, buildStations, buildTrack, FLOOR, SPAWN, SPAWN_UP } from "./rock";
 import { buildClock, buildExitRails, buildSky, buildSteam, buildSuitcase, buildTurnstile, DIAL_STEP } from "./props";
 import { buildTrain, LEVER_MAX, PIVOT, TANK_MAX, TIP_MAX } from "./train";
+import { HEADLAMP, JUNCTION, LAMP_AT, SPUR } from "./routes";
 
 export interface RinglineStatus {
   tank: number;
@@ -25,6 +29,8 @@ export interface RinglineStatus {
   area: string;
   turn: number;
   leaving: number;
+  riding: number;
+  via: string;
 }
 
 export interface RinglineOptions {
@@ -32,8 +38,9 @@ export interface RinglineOptions {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   onStatus(s: RinglineStatus): void;
-  onFade(on: boolean): void;
-  onTravel(path: string): void;
+  arrival: Handoff | null;
+  onFade(on: boolean, color?: string): void;
+  onTravel(path: string, handoff?: Handoff): void;
 }
 
 const TOP_SPEED = 5;
@@ -78,6 +85,14 @@ export function createRingline(o: RinglineOptions) {
   const rails = buildExitRails(track);
   const train = buildTrain(world, track, START);
   const trainBodies = train.bodies;
+  const lampLight = (radius: number, opacity: number) => {
+    const m = new Mesh(new ConeGeometry(radius, 28, 18, 1, true), new MeshBasicMaterial({ color: HEADLAMP.color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(LAMP_AT.x, LAMP_AT.y, LAMP_AT.z + 14);
+    train.loco.group.add(m);
+  };
+  lampLight(2.2, 0.05);
+  lampLight(HEADLAMP.r * 0.9, 0.09);
 
   const state = {
     theta: START,
@@ -101,6 +116,12 @@ export function createRingline(o: RinglineOptions) {
     exitDir: new Vector3(),
     on: false,
     lastOn: { phi: 0, theta: 0, t: 0 },
+    armed: false,
+    armedAt: 0,
+    returning: false,
+    backAt: -1,
+    gone: false,
+    via: "",
     offAt: null as null | { phi: number; theta: number; t: number },
     puff: 0,
     clack: 0,
@@ -257,13 +278,15 @@ export function createRingline(o: RinglineOptions) {
   }
   world.sync();
 
+  const spurUp = new Vector3(Math.cos(JUNCTION), 0, Math.sin(JUNCTION));
+  state.exitDir.set(-Math.sin(JUNCTION), 0, Math.cos(JUNCTION));
+  const layRails = () => rails.lay(spurUp.clone().multiplyScalar(FLOOR - 0.32), spurUp, state.exitDir);
+  const locoFrame = (): Frame => ({ origin: train.loco.position.toArray(), up: spurUp.toArray(), forward: state.exitDir.toArray() });
+
   const exit = () => {
-    state.departing = 0;
-    const c = train.loco;
-    const tangent = new Vector3(-Math.sin(state.theta), 0, Math.cos(state.theta)).multiplyScalar(state.dir);
-    state.exitDir.copy(tangent);
-    const up = c.position.clone().normalize();
-    rails.lay(c.position.clone().addScaledVector(up, -0.32), up, tangent);
+    state.armed = true;
+    state.armedAt = t;
+    layRails();
     whistle();
     synth.tone(196, { dur: 2.5, type: "triangle", gain: 0.06, attack: 0.5, at: 0.4 });
   };
@@ -288,24 +311,58 @@ export function createRingline(o: RinglineOptions) {
     state.prevTheta = state.theta;
     state.prevOffset.copy(state.offset);
     const want = state.tank > 0 ? (state.lever / LEVER_MAX) * TOP_SPEED : 0;
-    if (state.departing >= 0) {
+    if (state.returning) {
+      state.offset.addScaledVector(state.exitDir, -state.speed * h);
+      if (state.offset.dot(state.exitDir) <= 0) {
+        state.offset.set(0, 0, 0);
+        state.returning = false;
+        state.dir = -1;
+      }
+    } else if (state.departing >= 0) {
       state.departing += h;
-      state.speed = Math.max(state.speed, 2) + 3.5 * h;
+      state.speed = Math.min(8, Math.max(state.speed, 2) + 3.5 * h);
       state.offset.addScaledVector(state.exitDir, state.speed * h);
     } else {
       state.speed += Math.max(-ACCEL * h, Math.min(ACCEL * h, want - state.speed));
+      if (state.armed) state.speed = Math.max(state.speed, 2.5);
       state.theta += (state.dir * state.speed * h) / FLOOR;
       state.tank = Math.max(0, state.tank - state.speed * h * BURN);
+      if (state.armed && state.dir > 0 && wrap(state.theta - JUNCTION) >= 0 && wrap(state.prevTheta - JUNCTION) < 0) {
+        state.theta -= wrap(state.theta - JUNCTION);
+        state.prevTheta = state.theta;
+        state.departing = 0;
+      }
     }
     state.prevTip = state.tipPhys;
     state.tipPhys += Math.max(-TIP_RATE * h, Math.min(TIP_RATE * h, state.tip - state.tipPhys));
-    train.drive(state.theta, state.tipPhys, h, state.departing >= 0 ? state.offset : undefined);
+    train.drive(state.theta, state.tipPhys, h, state.departing >= 0 || state.returning ? state.offset : undefined);
     if (state.open) state.lid = Math.min(1, state.lid + h * (o.reduced ? 4 : 1.2));
     suitcase.drive(state.lid, h);
     if (state.leaving) state.turn += Math.sign(state.turn) * Math.max(0, TAU / 3 - Math.abs(state.turn)) * Math.min(1, h * 8);
     turnstile.drive(state.turn, h);
   });
   rig.own(offStep);
+
+  const lightRide = createLightRide(character);
+  const lampUp = new Vector3();
+  const lampShaft = (): Shaft => {
+    const c = train.loco;
+    lampUp.copy(c.position).normalize();
+    return { from: LAMP_AT.clone().applyQuaternion(c.q).add(c.position), dir: new Vector3(0, 0, 1).applyQuaternion(c.q), radius: HEADLAMP.r, hold: [HEADLAMP.low, 60] };
+  };
+  const offRide = world.onStep((h) => {
+    if (state.gone) return;
+    if (!lightRide.shaft) {
+      if (state.speed > 0.05 || state.departing >= 0 || state.returning || state.armed) return;
+      const sh = lampShaft();
+      if (lightRide.inside(sh) && lightRide.leaning(sh)) lightRide.start(sh);
+      return;
+    }
+    if (state.speed > 0.05) return void lightRide.stop();
+    const e = lightRide.step(h);
+    if (e === "low" || e === "high") lightRide.stop();
+  });
+  rig.own(offRide);
 
   const rumble = synth.drone(48, "noise", 3);
   const hum = synth.drone(90, "triangle");
@@ -404,7 +461,7 @@ export function createRingline(o: RinglineOptions) {
       t += dt;
       const a = world.alpha;
       const theta = state.prevTheta + (state.theta - state.prevTheta) * a;
-      const offset = state.departing >= 0 ? tmp.copy(state.prevOffset).lerp(state.offset, a) : undefined;
+      const offset = state.departing >= 0 || state.returning ? tmp.copy(state.prevOffset).lerp(state.offset, a) : undefined;
       train.show(theta, state.prevTip + (state.tipPhys - state.prevTip) * a, state.lever, offset);
       const level = state.tank / TANK_MAX;
       train.water.visible = state.tank > 0.01;
@@ -447,13 +504,22 @@ export function createRingline(o: RinglineOptions) {
       rumble.set(Math.min(0.08, state.speed * 0.015), 50 + state.speed * 8);
       hum.set(cab ? 0.012 : 0.004, 90 + state.speed * 6);
 
-      if (state.departing >= 0) {
-        rails.set(state.departing * 0.8);
-        if (state.departing > 2.6 && !travelled) {
-          travelled = true;
-          o.onFade(true);
-          window.setTimeout(() => o.onTravel("/lighthouse"), 900);
-        }
+      if (state.via === "last-stop" && !state.returning && state.backAt < 0) state.backAt = t;
+      if (state.armed || state.departing >= 0) rails.set(state.departing >= 0 ? 1 : Math.min(1, t - state.armedAt));
+      if (state.returning) rails.set(1);
+      else if (state.via === "last-stop" && state.departing < 0 && !state.armed) rails.set(Math.max(0, 1 - (t - state.backAt) * 0.5));
+      const along = state.offset.dot(state.exitDir);
+      if (state.departing >= 0 && along > SPUR - 10 && !travelled) o.onFade(true, "#05070f");
+      if (state.departing >= 0 && along >= SPUR && !travelled) {
+        travelled = true;
+        o.onTravel("/lighthouse", { edge: "last-stop", phase: "ride", t: state.speed, ...relative(locoFrame(), poseOf(character, spurUp)) });
+      }
+      if (lightRide.shaft && !state.gone) o.onFade(lightRide.speed > 0 && lightRide.s > HEADLAMP.cut - 12, HEADLAMP.color);
+      if (lightRide.shaft && lightRide.speed > 0 && lightRide.s >= HEADLAMP.cut && !state.gone) {
+        state.gone = true;
+        const sh = lightRide.shaft;
+        const origin = sh.from.clone().addScaledVector(sh.dir, HEADLAMP.cut).addScaledVector(lampUp, -character.ride);
+        o.onTravel("/station", { edge: "headlamp", ...relative({ origin: origin.toArray(), up: lampUp.toArray(), forward: sh.dir.clone().negate().toArray() }, poseOf(character)) });
       }
 
       o.onStatus({
@@ -468,10 +534,35 @@ export function createRingline(o: RinglineOptions) {
         lid: Math.round(state.lid * 100) / 100,
         area: area(),
         turn: Math.round(state.turn * 100) / 100,
-        leaving: state.departing >= 0 ? 1 : 0,
+        leaving: state.armed || state.departing >= 0 ? 1 : 0,
+        riding: lightRide.shaft ? 1 : 0,
+        via: state.via,
       });
     },
   });
+
+  if (o.arrival?.edge === "headlamp") {
+    state.via = "headlamp";
+    const sh = lampShaft();
+    putAt(character, look, absolute(frameOf("headlamp", "ringline"), o.arrival), lampUp);
+    lightRide.start(sh, -Math.max(6, Math.hypot(...o.arrival.velocity)), true);
+    o.onFade(true, HEADLAMP.color);
+  }
+  if (o.arrival?.edge === "last-stop") {
+    state.via = "last-stop";
+    state.returning = true;
+    state.theta = state.prevTheta = JUNCTION;
+    state.speed = Math.max(2, o.arrival.t!);
+    state.offset.copy(state.exitDir).multiplyScalar(SPUR);
+    state.prevOffset.copy(state.offset);
+    layRails();
+    rails.set(1);
+    train.drive(state.theta, 0, world.fixed, state.offset);
+    world.fixedStep();
+    train.show(state.theta, 0, 0, state.offset);
+    putAt(character, look, absolute(locoFrame(), o.arrival), spurUp);
+    o.onFade(true, "#05070f");
+  }
 
   rig.start();
   o.root.dataset.ready = "1";
@@ -516,6 +607,10 @@ export function createRingline(o: RinglineOptions) {
     ticket: () => worldOf(suitcase.ticket),
     turnstile: () => turnstile.arm().toArray(),
     turnCenter: () => turnCenter.toArray(),
+    lamp: () => {
+      const sh = lampShaft();
+      return { from: sh.from.toArray(), dir: sh.dir.toArray(), up: lampUp.toArray() };
+    },
   };
 
   return {

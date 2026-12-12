@@ -1,5 +1,7 @@
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import HomePill from "../../components/HomePill";
+import { dissolve, leave, take } from "../../engine/handoff";
 import { createDesk, type Desk, type DeskStatus } from "./world";
 
 type Hook = { __desk?: Desk["probe"] };
@@ -9,6 +11,7 @@ const DeskWorld = () => {
   let canvas!: HTMLCanvasElement;
   let desk: Desk | null = null;
   const navigate = useNavigate();
+  const arrival = take();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [status, setStatus] = createSignal<DeskStatus>({ phase: "play", held: "", g: 9.8, lamp: true, scroll: 0, button: false, fly: "dead" });
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
@@ -24,8 +27,9 @@ const DeskWorld = () => {
         const prev = status();
         if ((Object.keys(s) as (keyof DeskStatus)[]).some((k) => prev[k] !== s[k])) setStatus(s);
       },
-      onFade: (color, ms) => setFade({ color, opacity: 1, ms }),
-      onLeave: () => navigate("/"),
+      arrival,
+      onHandoff: (h) => leave(navigate, "/", h, canvas),
+      onRendered: dissolve,
     });
     root.dataset.ready = "1";
     requestAnimationFrame(() => setFade((f) => ({ ...f, opacity: 0, ms: reduced ? 0 : 900 })));
@@ -57,9 +61,11 @@ const DeskWorld = () => {
     >
       <canvas ref={canvas} data-testid="desk-canvas" class="absolute inset-0 w-full h-full block outline-none" />
       <div class="absolute top-4 left-4 right-4 flex items-center gap-3 pointer-events-none">
-        <A href="/" data-testid="desk-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold" on:pointerdown={stop}>
-          ← Home
-        </A>
+        <span class="pointer-events-auto" on:pointerdown={stop}>
+          <HomePill scene={() => root} toward="moon" testid="desk-home" class="press inline-block rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
+            ← Home
+          </HomePill>
+        </span>
         <button
           type="button"
           data-testid="desk-mute"

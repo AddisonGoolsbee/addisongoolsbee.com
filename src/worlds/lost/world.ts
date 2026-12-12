@@ -7,7 +7,7 @@ import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_DELAY, PLACES_ITEM, PLACES_PLACE, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
-import { CHUTE, COUNTER, CRANK, END_Z, FALL, HOLD, HOUR, RETURN_AFTER, SCALE, SPAWN, TABLE, VOID, atEdge, balance, jugMass, lostOverboard, pastEnd, tiltFor } from "./layout";
+import { CHUTE, COUNTER, CRANK, FALL, HOLD, HOUR, RETURN_AFTER, SCALE, SPAWN, TABLE, VOID, atEdge, balance, jugMass, lostOverboard, pastEnd, tiltFor } from "./layout";
 import { carry, createPhysics, driveCase, drivePans, driveTable, panLoad } from "./physics";
 import {
   buildScene,
@@ -25,6 +25,8 @@ import {
   umbrellaModel,
 } from "./scene";
 import { createSound } from "./sound";
+import type { Handoff } from "../../engine/handoff";
+import { absolute, frameOf, relative, type V3 } from "../../engine/portals";
 
 export interface LostStatus {
   phase: "play" | "leaving";
@@ -41,8 +43,9 @@ export interface LostOptions {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   onStatus: (s: LostStatus) => void;
-  onFade: (color: string, ms: number) => void;
-  onLeave: () => void;
+  arrival: Handoff | null;
+  onHandoff: (h: Handoff) => void;
+  onRendered: () => void;
 }
 
 const Y = new Vector3(0, 1, 0);
@@ -302,6 +305,14 @@ export function createLost(o: LostOptions) {
 
   let clock = 0;
   let leaving = false;
+  let outgoing: Handoff | null = null;
+  const chute = frameOf("claim-tag", "lost");
+  if (o.arrival?.edge === "claim-tag") {
+    const pose = absolute(chute, o.arrival);
+    character.teleport(new Vector3(...pose.position).addScaledVector(Y, -character.o.eye));
+    character.body.velocity.set(...pose.velocity).addScaledVector(Y, -2);
+    look.set(Math.atan2(-pose.look[0], -pose.look[2]), Math.asin(pose.look[1]));
+  }
   const step = (dt: number) => {
     controls.read(character.input);
     character.yaw = look.yaw;
@@ -326,8 +337,8 @@ export function createLost(o: LostOptions) {
     if (!leaving && character.feet.y < FALL) {
       leaving = true;
       status.phase = "leaving";
-      o.onFade(character.feet.z < END_Z ? "#e8edff" : "#05070f", o.reduced ? 0 : 900);
-      window.setTimeout(() => o.onLeave(), o.reduced ? 0 : 950);
+      const v = character.body.velocity;
+      outgoing = { edge: "claim-tag", ...relative(chute, { position: camera.position.toArray() as V3, look: camera.getWorldDirection(new Vector3()).toArray() as V3, velocity: [v.x, v.y, v.z] }), phase: "fall" };
     }
   };
 
@@ -357,6 +368,11 @@ export function createLost(o: LostOptions) {
     hand.update(dt);
     renderer.render(scene, camera);
     frame++;
+    if (frame === 1) o.onRendered();
+    if (outgoing) {
+      o.onHandoff(outgoing);
+      outgoing = null;
+    }
     status.table = Math.round(tableAngle * 100) / 100;
     status.tilt = Math.round(tilt * 1000) / 1000;
     status.open = open;
