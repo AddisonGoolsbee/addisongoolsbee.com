@@ -7,7 +7,6 @@ import Navbar from "../components/Navbar";
 import { useCanonical } from "../utils/canonical";
 import Party from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
-import SecretTypingOverlay from "../components/SecretTypingOverlay";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
 import Planets from "../features/space/Planets";
@@ -15,23 +14,21 @@ import Destinations from "../features/space/Destinations";
 import Cord from "../features/collapse/Cord";
 import BackstageCorner from "../features/backstage/Corner";
 import { take } from "../engine/handoff";
+import { keys } from "../secrets/keys";
+import { hidePlaces, printBack } from "../secrets/places";
+import { look } from "../secrets/look";
 import { settleCard } from "../features/space/settle";
 
-import {
-  profileSrc,
-  setProfileSrc,
-  setMyName,
-  partyModeActive,
-  setBlurbStart,
-  setRecursionLevel,
-  recursionLevel,
-} from "../utils/state";
-import { defaultBlurbStart } from "../components/Blurb";
+import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel } from "../utils/state";
+import { printer } from "../utils/handlers";
+import LookDriver, { applyLookNow } from "../secrets/Driver";
+import LookDefs from "../secrets/LookDefs";
 import KumquatHint from "../components/KumquatHint";
 import SecretMessage from "../components/SecretMessage";
 
 const Home: Component = () => {
   useCanonical();
+  applyLookNow();
   const arrival = take();
   let sky!: HTMLDivElement;
   onMount(() => {
@@ -86,6 +83,7 @@ const Home: Component = () => {
     updateTopPoint();
 
     fetch("/suspicious.json");
+    onCleanup(hidePlaces());
 
     console.log("blurry face");
   });
@@ -95,10 +93,11 @@ const Home: Component = () => {
     window.removeEventListener("beforeprint", handlePrint);
   });
 
+  const [back, setBack] = createSignal<string[]>([]);
   const handlePrint = () => {
-    setProfileSrc(printerURL);
-    setMyName("Printer");
-    setBlurbStart(defaultBlurbStart);
+    const t = printBack();
+    if (t) setBack(look().persona.id === "printer" ? [t.plain, t.printer] : [t.plain]);
+    printer();
   };
 
   const updateTopPoint = () => {
@@ -119,8 +118,9 @@ const Home: Component = () => {
 
   return (
     <div ref={sky} class="sky h-[100dvh] overflow-hidden relative">
+      <LookDriver />
+      <LookDefs />
       <Starfield />
-      <SecretTypingOverlay />
       <KumquatHint />
       <SecretMessage />
       <Show when={partyModeActive()}>
@@ -133,13 +133,15 @@ const Home: Component = () => {
       <Navbar handleRecursion={handleRecursion} />
 
       <Show when={isProfileLoaded()}>
-        <div
-          class={`absolute w-5/6 h-9/10 -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] ${
-            partyModeActive() ? "sm:left-1/2" : "sm:left-22p"
-          }`}
-        >
-          <Moon image={frontImage()} />
-          <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
+        <div data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
+          <div
+            class={`absolute w-5/6 h-9/10 -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
+              partyModeActive() ? "sm:left-1/2" : "sm:left-22p"
+            }`}
+          >
+            <Moon image={frontImage()} />
+            <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
+          </div>
         </div>
       </Show>
       <ParticlePortrait image={frontImage()} />
@@ -147,8 +149,19 @@ const Home: Component = () => {
         <Blurb imgTop={topPoint()} />
       </Show>
       <Changelog handleRecursion={handleRecursion} />
-      <Cord />
-      <BackstageCorner arrive={arrival?.edge === "stage-door" || arrival?.edge === "mouse-hole" ? arrival.edge : undefined} />
+      <Show when={back().length}>
+        <section aria-hidden="true" class="hidden print:flex flex-col items-center justify-center gap-6 h-screen break-before-page text-ink font-display text-7xl">
+          {back().map((line) => (
+            <p>{line}</p>
+          ))}
+        </section>
+      </Show>
+      <Show when={keys().has("cord")}>
+        <Cord />
+      </Show>
+      <Show when={keys().has("backstage")}>
+        <BackstageCorner arrive={arrival?.edge === "stage-door" || arrival?.edge === "mouse-hole" ? arrival.edge : undefined} />
+      </Show>
     </div>
   );
 };

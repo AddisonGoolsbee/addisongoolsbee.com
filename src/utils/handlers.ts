@@ -1,28 +1,19 @@
 import {
-  myName,
-  setMyName,
   profileSrc,
   setProfileSrc,
-  setBlurbStart,
   currentDecoderSecret,
-  isBlurry,
-  setIsBlurry,
-  setIsRainbowName,
-  isRainbowName,
-  setParticleEmoji,
   setPartyModeActive,
   setChangelogVisible,
   setRecursionLevel,
   setSecretMessage,
   setSecretMessageVisible,
-  setParticleImageSrc,
 } from "./state";
+import { clearLooks, currentLooks, hideMoves, isClean, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
+import { forgetEverything } from "../secrets/forget";
 import { decryptWithPassword } from "./cryptography";
-import { defaultBlurbStart } from "../components/Blurb";
 import { beginPortraitSwap } from "../features/portrait/bus";
 
 const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-const addisonImage = "/images/profile.webp";
 let gnocchiLoopActive = false;
 let gnocchiLoopTimeout: ReturnType<typeof setTimeout> | null = null;
 let gnocchiFirstPlayTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -93,12 +84,9 @@ export function giveHint(encryptedHint: string) {
 }
 
 export const reset = () => {
-  setBlurbStart(defaultBlurbStart);
-  setMyName("Addison Goolsbee");
-  setProfileImage(addisonImage);
-  setIsRainbowName(false);
-  setIsBlurry(false);
-  setParticleEmoji("");
+  const wipe = isClean(currentLooks()) && Date.now() - lastReset < WIPE_WINDOW;
+  lastReset = Date.now();
+  clearLooks();
   setPartyModeActive(false);
   setChangelogVisible(false);
   setRecursionLevel(0);
@@ -106,33 +94,25 @@ export const reset = () => {
     const url = window.location.origin + window.location.pathname + window.location.search;
     window.history.replaceState({}, document.title, url);
   }
-  gnocchiLoopActive = false;
-  if (gnocchiLoopTimeout) {
-    clearTimeout(gnocchiLoopTimeout);
-    gnocchiLoopTimeout = null;
-  }
-  if (gnocchiFirstPlayTimeout) {
-    clearTimeout(gnocchiFirstPlayTimeout);
-    gnocchiFirstPlayTimeout = null;
-  }
-  try {
-    gnocchiSound.pause();
-    gnocchiSound.currentTime = 0;
-  } catch {
-    // ignore
-  }
+  stopTune();
   if (typeof document !== "undefined") {
     document.title = "Addison Goolsbee";
   }
+  if (wipe) forgetEverything();
 };
 
-export const sandwich = () => {
-  const newSrc = myName() === "Sandwich" ? addisonImage : isSafari ? "/images/sandwich.gif" : "/images/sandwich.webp";
-  setProfileImage(newSrc);
-  const newName = myName() === "Sandwich" ? "Addison Goolsbee" : "Sandwich";
-  setMyName(newName);
-  setBlurbStart(defaultBlurbStart);
-};
+export const WIPE_WINDOW = 5000;
+let lastReset = -Infinity;
+
+export const SANDWICH = (): Move[] => [
+  { channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: isSafari ? "/images/sandwich.gif" : "/images/sandwich.webp" } },
+];
+
+export const PRINTER: Move[] = [{ channel: "persona", id: "printer", data: { name: "Printer", portrait: "/images/printer.png", resume: "printer.pdf" } }];
+
+export const sandwich = () => toggleMoves(SANDWICH());
+
+export const printer = () => showMoves(PRINTER);
 
 export const carbonara = async () => {
   try {
@@ -148,32 +128,24 @@ export const carbonara = async () => {
 
 export const cremebrulee = async () => {
   try {
-    const newBlurb = await decryptWithPassword(
+    const blurb = await decryptWithPassword(
       "f249ab4ab0b1dc6eaa9932d1ecc9bbd1a2d34638951c7c702aae7bff16e4de7d84e506e6d924358f723bf436aa1900de64767576cfa4b054dfdd53144323d573243a139efc01",
       currentDecoderSecret()
     );
-    setBlurbStart(newBlurb);
-    const newName = await decryptWithPassword(
+    const name = await decryptWithPassword(
       "8cfe20a759d28689943f98cea4faa0af43cc9bacadefaed4088b369a7c77261f94c9fc19d9cab8be953efca0997ecf18a4610286ccd64f",
       currentDecoderSecret()
     );
-    setMyName(newName);
-    setIsBlurry(!isBlurry());
+    toggleMoves([
+      { channel: "persona", id: "mask", data: { name, blurb } },
+      { channel: "filter", id: "blur" },
+    ]);
   } catch (error) {
     console.error("Failed to unlock cremebrulee secret:", error);
   }
 };
 
-export const eggshell = async () => {
-  try {
-    setBlurbStart(defaultBlurbStart);
-    setMyName("Addison Goolsbee");
-    setProfileImage(addisonImage);
-    setIsRainbowName(!isRainbowName());
-  } catch (error) {
-    console.error("Failed to unlock eggshell secret:", error);
-  }
-};
+export const eggshell = () => toggleMoves([{ channel: "name", id: "rainbow" }]);
 
 export const pancake = async () => {
   try {
@@ -181,7 +153,7 @@ export const pancake = async () => {
       "5b9d01ba01e779641e653e4b7256d50ac6e2ad59bfbdc242eddcf228b3cfbbd2f2fb9339c727068e1b4dc83f003c7d7767894e1701ad0d82c2",
       currentDecoderSecret()
     );
-    setParticleEmoji(newParticleEmoji);
+    toggleMoves([{ channel: "particles", id: "emoji", data: { kind: "emoji", emoji: newParticleEmoji.trim() } }]);
   } catch (error) {
     console.error("Failed to unlock pancake secret:", error);
   }
@@ -193,8 +165,7 @@ export const waffle = async () => {
       "78cc4d1d337efb59d5976866607036b320d4743a2acdb0984ec3f458353df7870864e9a8c3f1920d450c55075ce5b6606a19969e888ff18483a269e6a0cb32fc97237ab7e5b83d9cd1f1a7527b6ccc942001f43565afafa1d80f104a0e2a19f13c8fbe93b38b26d2596d11",
       currentDecoderSecret()
     );
-    setParticleEmoji("");
-    setParticleImageSrc(imageSrc);
+    toggleMoves([{ channel: "particles", id: "image", data: { kind: "image", src: imageSrc.trim() } }]);
   } catch (error) {
     console.error("Failed to unlock waffle secret:", error);
   }
@@ -254,17 +225,15 @@ export const kumquat = async () => {
       "6a70a356222bbf6b3c322591a8b0c21c9552814771a75594f35792f15b415a0eea6765e4f4516160762f3eeafca83742278cadbbd40f",
       currentDecoderSecret()
     );
-    setBlurbStart(newBlurb);
     const newName = await decryptWithPassword(
       "740f64c46cb6640b48f5351cbb55eebe98e948d6ac5e56a9ae563fa17f818f2fc11b8125c62d1152865f6e4fb5a92c5cd0ebf5",
       currentDecoderSecret()
     );
-    setMyName(newName);
     const newProfileSrc = await decryptWithPassword(
       "7862662757bf235b0a81c6048b35444957c8fc23acc9252bf3bff8643c7677cdd438a6a9c81775ba5c342de5d2aefed2f4479327b787db2a4be61a2ed7d8fb9ca458bae52141f8c411d0f7c5ceb9230edfeb8acd4f",
       currentDecoderSecret()
     );
-    setProfileImage(newProfileSrc);
+    showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc } }]);
     kumquatSound.currentTime = 0;
     kumquatSound.volume = 0.7;
     kumquatSound.playbackRate = 0.2;
@@ -280,17 +249,42 @@ export const kumquat = async () => {
 
 const gnocchiSound = new Audio("/sounds/gnocchi.mp3");
 gnocchiSound.load();
+const TUNE = "/sounds/gnocchi.mp3";
+
+export function stopTune() {
+  gnocchiLoopActive = false;
+  if (gnocchiLoopTimeout) {
+    clearTimeout(gnocchiLoopTimeout);
+    gnocchiLoopTimeout = null;
+  }
+  if (gnocchiFirstPlayTimeout) {
+    clearTimeout(gnocchiFirstPlayTimeout);
+    gnocchiFirstPlayTimeout = null;
+  }
+  try {
+    gnocchiSound.pause();
+    gnocchiSound.currentTime = 0;
+  } catch {
+    // ignore
+  }
+}
+
 export const gnocchi = async () => {
   try {
     const newProfileSrc = await decryptWithPassword(
       "d812810726df0a7aaa9477aaa71132e40aa2c691fed5952fb139f85e7182edef644f5f6fafe5881ef3439df43adfaf68a819e18f272da6980cdeca72ac71b8ec1c24e8dfe615d2203e18aceb80a616064d2fe0b103d3317b88bfe495bfac32388c6ba87922e7f23252691d",
       currentDecoderSecret()
     );
-    setProfileImage(newProfileSrc);
-    const firstTime = !gnocchiLoopActive;
+    const moves: Move[] = [{ channel: "persona", id: "tune", data: { portrait: newProfileSrc, sound: TUNE } }];
+    if (movesOn(moves)) {
+      hideMoves(moves);
+      stopTune();
+      return;
+    }
+    showMoves(moves);
     gnocchiSound.currentTime = 0;
     gnocchiSound.volume = 0.7;
-    if (firstTime) {
+    if (!gnocchiLoopActive) {
       gnocchiLoopActive = true;
       gnocchiFirstPlayTimeout = setTimeout(() => {
         gnocchiSound.play().catch((err) => console.error("Failed to play sound:", err));
@@ -330,9 +324,7 @@ export const cheesecake0 = async () => {
     "ea842171dfe2f9de68869dc4b868554768f7b5518f20da97adce0228de0beee3538000dce1448d0617ed5b5f39b69e776452c017803a6504abfc8f3a757da161b08e2c035bcd273c0e3f2b5c1fed1fdcf2aa453492bb57e6275a7feb3597a9e809232ca2e6f5188b10d160",
     currentDecoderSecret()
   );
-  setMyName(name);
-  setBlurbStart(blurb);
-  setProfileImage(image);
+  toggleMoves([{ channel: "persona", id: "persona0", data: { name, blurb, portrait: image } }]);
 };
 
 export const cheesecake1 = async () => {
@@ -348,9 +340,7 @@ export const cheesecake1 = async () => {
     "87ee071b96daeef3aafc54275c191aa75eee1c86a857061d8fb9936d18b7da7af9114e40478069f39a3d9703a8d164dc3d669a685624f8e776408565337b8d418771240527a8880ab5c5460f860239f8bbfe77b7025e1071d6283cf46824569a5642c7c248f38a155f941c",
     currentDecoderSecret()
   );
-  setMyName(name);
-  setBlurbStart(blurb);
-  setProfileImage(image);
+  toggleMoves([{ channel: "persona", id: "persona1", data: { name, blurb, portrait: image } }]);
 };
 
 export const cheesecake2 = async () => {
@@ -366,12 +356,7 @@ export const cheesecake2 = async () => {
     "8eda3b574a0b37ce9af641d428cd63605a1c53c57721103adad6018ab1aa520214d4316d96c61a6a09344392864ae4d741e3e91f624c4e7c7625872df721e5ccce137c8f3f68a8583220fd84531d4070d29aea63be47739abd0c8b2434eeaa7ed76cb6c72e2397f2ffc86d",
     currentDecoderSecret()
   );
-  setMyName(name);
-  setBlurbStart(blurb);
-  setProfileImage(image);
-  if (typeof document !== "undefined") {
-    document.title = "Slungus Slim";
-  }
+  toggleMoves([{ channel: "persona", id: "persona2", data: { name, blurb, portrait: image, title: "Slungus Slim" } }]);
 };
 
 export const cheesecake3 = async () => {
@@ -387,7 +372,5 @@ export const cheesecake3 = async () => {
     "32e787c67563a0708e040b5a030c7b6a0fd78ab427455b66bcbe908a46ac1b74a107f627aae437558d3f72f4cffde3f9bfde7c118ec6231f925fdaf2340a4b01db77e2fa33ec1d9450c1f181beacb7e48590dc3d977de066fafb016842b4834137845605a4c57a800fc8e3",
     currentDecoderSecret()
   );
-  setMyName(name);
-  setBlurbStart(blurb);
-  setProfileImage(image);
+  toggleMoves([{ channel: "persona", id: "persona3", data: { name, blurb, portrait: image } }]);
 };

@@ -1,5 +1,6 @@
 import { useNavigate } from "@solidjs/router";
 import { onCleanup, onMount, type Component } from "solid-js";
+import { edgeOpen } from "../../secrets/keys";
 import { dissolve, still } from "../../engine/handoff";
 import { HOLE, ink, takeCover } from "../../features/backstage/holeCover";
 
@@ -39,6 +40,10 @@ export const MouseHole: Component<{ emerge: boolean; reduced: boolean }> = (prop
 
   const enter = async () => {
     if (busy) return;
+    if (!edgeOpen("mouse-hole", "backstage")) {
+      hole.animate([{ scale: "1" }, { scale: "0.94" }, { scale: "1" }], { duration: 200 });
+      return;
+    }
     busy = true;
     const go = () => navigate("/desk", { state: { handoff: still("mouse-hole") } });
     if (props.reduced) return go();

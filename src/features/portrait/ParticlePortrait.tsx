@@ -1,5 +1,7 @@
 import { createEffect, createSignal, on, onCleanup, untrack, type Component } from "solid-js";
-import { isBlurry, profileSrc } from "../../utils/state";
+import { profileSrc } from "../../utils/state";
+import { look } from "../../secrets/look";
+import { portraitCss } from "../../secrets/render";
 import { connectPortrait, portraitBurst, portraitPrepared } from "./bus";
 import { createPortraitController, type PortraitMode } from "./controller";
 
@@ -62,7 +64,7 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
       data-pieces={pieces()}
       aria-hidden="true"
       class="fixed inset-0 w-full h-full pointer-events-none z-[550]"
-      style={{ filter: isBlurry() ? "blur(8px)" : "none" }}
+      style={portraitCss(look().filters)}
     />
   );
 };

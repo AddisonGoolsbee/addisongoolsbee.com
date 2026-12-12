@@ -10,6 +10,7 @@ import { carryPocket } from "../../pocket/hand";
 import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
 import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, type Exit, type Hop } from "./exits";
+import { edgeOpen } from "../../secrets/keys";
 import { createHook } from "./hook";
 import { aim as aimFlight } from "./kit/aim";
 import { createKit } from "./kit/art";
@@ -171,7 +172,7 @@ export function startGalaxy(o: GalaxyOptions) {
       sound.bloom();
       note(`fly:${b.id}`);
       const exit = exitOf.get(b.id);
-      if (exit) depart(exit);
+      if (exit && edgeOpen(exit.edge, "galaxy")) depart(exit);
     },
     onDie: (reason) => {
       deaths++;

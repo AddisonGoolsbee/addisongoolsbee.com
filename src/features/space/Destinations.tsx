@@ -4,7 +4,8 @@ import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type Com
 import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
-import { bodies, departure, DESTINATIONS, forgetTaps, hovered, setDeparture, setTapped, tapped, type Destination, type DestinationId } from "./destinations";
+import { keys } from "../../secrets/keys";
+import { bodies, departure, DESTINATION_KEY, DESTINATIONS, forgetTaps, hovered, setDeparture, setTapped, tapped, type Destination, type DestinationId } from "./destinations";
 
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
 const prefetch = (d: Destination) => void worlds[`../../worlds${d.href}/index.tsx`]();
@@ -53,6 +54,7 @@ const Destinations: Component = () => {
 
   holdTakeover("travel", () => travelling() !== null);
   const open = () => !changelogVisible() && freeFor("travel");
+  const allowed = (id: DestinationId) => keys().has(DESTINATION_KEY[id]);
   const shown = (id: DestinationId) =>
     travelling() === id || (open() && (hovered() === id || focused() === id || tapped() === id));
   const anyShown = () => DESTINATIONS.some((d) => shown(d.id));
@@ -116,7 +118,7 @@ const Destinations: Component = () => {
 
   const fly = async (d: Destination) => {
     const body = bodies()[d.id];
-    if (!body || travelling() || !open()) return;
+    if (!body || travelling() || !open() || !allowed(d.id)) return;
     prefetch(d);
     setTravelling(d.id);
     place();
@@ -177,7 +179,7 @@ const Destinations: Component = () => {
       <div data-testid="destinations" class="pointer-events-none fixed inset-0 z-[2700] print:hidden">
         <For each={DESTINATIONS}>
           {(d) => (
-            <Show when={bodies()[d.id]}>
+            <Show when={bodies()[d.id] && allowed(d.id)}>
               <a
                 ref={(anchor) => (spots[d.id] = { ...(spots[d.id] as Spot), anchor })}
                 href={d.href}

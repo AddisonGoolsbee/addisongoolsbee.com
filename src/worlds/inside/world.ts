@@ -9,6 +9,7 @@ import { carryPocket } from "../../pocket/hand";
 import { PLACES_ITEM, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
 import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf, relative, type V3 } from "../../engine/portals";
+import { edgeOpen } from "../../secrets/keys";
 import { CAP, OMEGA, R_WATER, SPAWN, Z_CAP, angleBetween, inward, phiOf, rOf, radial, standing } from "./layout";
 import { capPose, createPhysics, stepBubbles } from "./physics";
 import { bubbleMesh, buildScene, coinModel, dropModel, flake, grain } from "./scene";
@@ -351,7 +352,7 @@ export function createInside(o: InsideOptions) {
     watchFlight();
     slow = Math.max(0, slow - dt);
     spinAngle -= OMEGA * dt * (slow > 0 ? 0.25 : 1);
-    if (!leaving && character.body.position.z > Z_CAP + CAP.thick + 0.9) {
+    if (!leaving && character.body.position.z > Z_CAP + CAP.thick + 0.9 && edgeOpen("jug", "inside")) {
       leaving = true;
       status.phase = "leaving";
       const v = character.body.velocity;
