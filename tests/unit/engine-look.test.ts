@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Controls, LOOK, Look, bindLook, borrowLook, createTouchControls, looking } from "../../src/engine/look";
+import { Controls, LOOK, Look, bindLook, borrowLook, carrier, carryLock, createTouchControls, looking } from "../../src/engine/look";
 
 const pointer = (el: EventTarget, type: string, init: Record<string, unknown>) =>
   el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: "mouse", pointerId: 1, button: 0, movementX: 0, movementY: 0, clientX: 0, clientY: 0, ...init }));
@@ -16,6 +16,11 @@ function lockable() {
     return Promise.resolve();
   });
   el.requestPointerLock = requests as unknown as typeof el.requestPointerLock;
+  HTMLElement.prototype.requestPointerLock = function (this: HTMLElement) {
+    lockedTo = this;
+    document.dispatchEvent(new Event("pointerlockchange"));
+    return Promise.resolve();
+  } as typeof HTMLElement.prototype.requestPointerLock;
   const activation = { isActive: false };
   Object.defineProperty(navigator, "userActivation", { configurable: true, value: activation });
   document.exitPointerLock = () => {
@@ -26,6 +31,7 @@ function lockable() {
 }
 
 afterEach(() => {
+  delete (HTMLElement.prototype as { requestPointerLock?: unknown }).requestPointerLock;
   document.body.replaceChildren();
   delete (document as { pointerLockElement?: unknown }).pointerLockElement;
 });
@@ -123,13 +129,20 @@ describe("controls", () => {
 });
 
 describe("binding", () => {
-  it("turns from plain mouse movement before any lock, with no edge zone", () => {
-    const { el } = lockable();
+  it("never turns the view while the mouse is free, before the first lock or after Esc, and the cursor only aims", () => {
+    const { el, escape } = lockable();
     const look = new Look();
     const b = bindLook(el, look, { controls: new Controls() });
     pointer(el, "pointermove", { movementX: 40, clientX: 1, clientY: 1 });
-    expect(look.yaw).toBeCloseTo(-40 * LOOK.mouse, 10);
+    expect(look.yaw).toBe(0);
     expect(look.locked).toBe(false);
+    pointer(el, "pointerdown", {});
+    pointer(el, "pointermove", { movementX: 40 });
+    expect(look.yaw).toBeCloseTo(-40 * LOOK.mouse, 10);
+    escape();
+    pointer(el, "pointermove", { movementX: 40, movementY: 30, clientX: 5, clientY: 5 });
+    expect(look.yaw).toBeCloseTo(-40 * LOOK.mouse, 10);
+    expect(look.pitch).toBe(0);
     b.dispose();
   });
 
@@ -413,5 +426,121 @@ describe("binding", () => {
     expect(layer.style.opacity).toBe("1");
     b.dispose();
     touch.dispose();
+  });
+});
+
+function chrome() {
+  let lockedTo: Element | null = null;
+  const activation = { isActive: false };
+  Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => lockedTo });
+  Object.defineProperty(navigator, "userActivation", { configurable: true, value: activation });
+  const change = () => document.dispatchEvent(new Event("pointerlockchange"));
+  const grants: Element[] = [];
+  HTMLElement.prototype.requestPointerLock = function (this: HTMLElement) {
+    if (!lockedTo && !activation.isActive) return Promise.reject(new DOMException("needs a gesture", "NotAllowedError"));
+    lockedTo = this;
+    grants.push(this);
+    change();
+    return Promise.resolve();
+  } as typeof HTMLElement.prototype.requestPointerLock;
+  document.exitPointerLock = () => {
+    lockedTo = null;
+    change();
+  };
+  const canvas = () => document.body.appendChild(document.createElement("canvas"));
+  const gesture = (fn: () => void) => {
+    activation.isActive = true;
+    fn();
+    activation.isActive = false;
+  };
+  return { canvas, gesture, grants, locked: () => lockedTo };
+}
+
+describe("arrival capture", () => {
+  afterEach(() => history.replaceState(null, "", "/"));
+
+  it("starts still and free on a cold load: no gesture, no lock, and the mouse never turns", () => {
+    const c = chrome();
+    history.replaceState(null, "", "/moon");
+    const el = c.canvas();
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    pointer(el, "pointermove", { movementX: 80, movementY: 20, clientX: 9, clientY: 9 });
+    expect(c.locked()).toBe(null);
+    expect([look.yaw, look.pitch]).toEqual([0, 0]);
+    b.dispose();
+  });
+
+  it("carries a held lock across a crossing into the next space with no gesture there", async () => {
+    const c = chrome();
+    history.replaceState(null, "", "/moon");
+    const from = c.canvas();
+    const a = bindLook(from, new Look(), { controls: new Controls() });
+    c.gesture(() => pointer(from, "pointerdown", {}));
+    expect(c.locked()).toBe(from);
+    a.dispose();
+    from.remove();
+    history.pushState(null, "", "/vault");
+    await new Promise((r) => setTimeout(r));
+    const to = c.canvas();
+    const look = new Look();
+    const b = bindLook(to, look, { controls: new Controls() });
+    expect(c.locked()).toBe(to);
+    expect(look.locked).toBe(true);
+    pointer(to, "pointermove", { movementX: 50 });
+    expect(look.yaw).toBeCloseTo(-50 * LOOK.mouse, 10);
+    b.dispose();
+  });
+
+  it("lets go when the crossing leads out of the spaces, home or a page", async () => {
+    const c = chrome();
+    history.replaceState(null, "", "/moon");
+    const el = c.canvas();
+    const b = bindLook(el, new Look(), { controls: new Controls() });
+    c.gesture(() => key("keydown", "KeyW"));
+    key("keyup", "KeyW");
+    expect(c.locked()).toBe(el);
+    b.dispose();
+    history.pushState(null, "", "/");
+    await new Promise((r) => setTimeout(r));
+    expect(c.locked()).toBe(null);
+  });
+
+  it("takes the lock at the click on a home entrance and hands it to the space that mounts later", async () => {
+    const c = chrome();
+    c.gesture(() => carryLock("/moon"));
+    expect(c.locked()).toBe(carrier());
+    history.pushState(null, "", "/moon");
+    const el = c.canvas();
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    expect(look.locked).toBe(true);
+    b.dispose();
+    await new Promise((r) => setTimeout(r));
+    expect(c.locked()).toBe(null);
+    carryLock("/");
+    carryLock("/moon");
+    expect(c.locked()).toBe(null);
+  });
+
+  it("keeps a carried lock parked through an intro that suspends the look, then takes it when the look resumes", () => {
+    const c = chrome();
+    c.gesture(() => carryLock("/moon"));
+    history.pushState(null, "", "/moon");
+    const el = c.canvas();
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    b.suspend(true);
+    document.exitPointerLock();
+    c.gesture(() => carryLock("/moon"));
+    const parked = bindLook(c.canvas(), new Look({ mode: "orbit" }));
+    expect(c.locked()).toBe(null);
+    parked.dispose();
+    c.gesture(() => carryLock("/moon"));
+    expect(c.locked()).toBe(carrier());
+    b.suspend(false);
+    expect(c.locked()).toBe(el);
+    expect(look.locked).toBe(true);
+    b.dispose();
   });
 });
