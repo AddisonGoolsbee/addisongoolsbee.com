@@ -1,4 +1,4 @@
-import { For, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { closestEdible, twinsOf, type Species } from "./guide";
 import { LANTERN_AT } from "./ramp";
 import { CAP_HEX, describe, type TraitKey, type Traits } from "./traits";
@@ -58,7 +58,7 @@ function SpeciesCard(props: { ui: UiState; species: Species }) {
                 <img class="fg-mini" src={props.ui.thumbs[twin.id]} alt="" />
               </Show>
               <span class="fg-twin-name">{twin.name}</span>
-              <Chip k={twin.differs!} traits={twin.traits} odd />
+              <Chip k={twin.differs!} traits={twin.traits} />
             </li>
           )}
         </For>
@@ -247,20 +247,33 @@ function Over(props: { ui: UiState; act: Actions }) {
   );
 }
 
+const ARM_MS = 500;
+
+function armed() {
+  const [ready, setReady] = createSignal(false);
+  const timer = setTimeout(() => setReady(true), ARM_MS);
+  onCleanup(() => clearTimeout(timer));
+  const guard = (fn: () => void) => (e: MouseEvent) => {
+    if (e.detail === 0 || ready()) fn();
+  };
+  return { ready, guard };
+}
+
 function Confirm(props: { ui: UiState; act: Actions }) {
+  const arm = armed();
   let go!: HTMLButtonElement;
   onMount(() => {
     if (!props.ui.touch) go.focus({ preventScroll: true });
   });
   return (
-    <div class="fg-veil">
-      <section class="fg-card fg-confirm" data-testid="forage-confirm">
+    <div class="fg-veil fg-veil-low">
+      <section class="fg-card fg-confirm" data-testid="forage-confirm" data-armed={arm.ready() ? "1" : "0"}>
         <h2>Head home with {props.ui.grams} g?</h2>
         <div class="fg-row">
-          <button class="fg-soft" onClick={() => props.act.cancelHome()}>
+          <button class="fg-soft" onClick={arm.guard(() => props.act.cancelHome())}>
             Keep foraging
           </button>
-          <button ref={go} class="fg-go" data-testid="forage-confirm-home" onClick={() => props.act.goHome()}>
+          <button ref={go} class="fg-go" data-testid="forage-confirm-home" onClick={arm.guard(() => props.act.goHome())}>
             Head home
           </button>
         </div>
@@ -270,24 +283,25 @@ function Confirm(props: { ui: UiState; act: Actions }) {
 }
 
 function Paused(props: { ui: UiState; act: Actions }) {
+  const arm = armed();
   let go!: HTMLButtonElement;
   onMount(() => {
     if (!props.ui.touch) go.focus({ preventScroll: true });
   });
   return (
-    <div class="fg-veil">
-      <section class="fg-card fg-confirm" data-testid="forage-paused">
+    <div class="fg-veil fg-veil-low">
+      <section class="fg-card fg-confirm" data-testid="forage-paused" data-armed={arm.ready() ? "1" : "0"}>
         <p class="fg-eyebrow">Paused</p>
         <h2>The woods will wait.</h2>
         <p class="fg-lede">{props.ui.grams} g in the basket.</p>
         <div class="fg-row">
-          <button ref={go} class="fg-go" data-testid="forage-resume" onClick={() => props.act.resume()}>
+          <button ref={go} class="fg-go" data-testid="forage-resume" onClick={arm.guard(() => props.act.resume())}>
             Keep foraging
           </button>
-          <button class="fg-soft" data-testid="forage-pause-home" onClick={() => props.act.goHome()}>
+          <button class="fg-soft" data-testid="forage-pause-home" onClick={arm.guard(() => props.act.goHome())}>
             Head home
           </button>
-          <button class="fg-leave" data-testid="forage-abandon" onClick={() => props.act.exit()}>
+          <button class="fg-leave" data-testid="forage-abandon" onClick={arm.guard(() => props.act.exit())}>
             Leave the woods
           </button>
         </div>
