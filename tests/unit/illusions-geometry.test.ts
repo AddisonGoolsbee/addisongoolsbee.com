@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { area, jugOutline, project, split } from "../../src/worlds/illusions/anamorphic";
 import { amesRoom } from "../../src/worlds/illusions/ames";
 import { cut } from "../../src/worlds/illusions/kit";
-import { AMES, ATTIC, DRIVE_IN, LEDGE, PEEP, SHELL, SPOT } from "../../src/worlds/illusions/layout";
+import { AMES, ATTIC, CELLAR, CORRIDOR, DRIVE_IN, LANDING, LEDGE, MASK, MIRROR, PEEP, PERCH, PERCH_STAIR, SHELL, SPOT, UPSTAIR, WING } from "../../src/worlds/illusions/layout";
+import { tribar } from "../../src/worlds/illusions/atrium";
+import { corridorHeight, corridorWidth } from "../../src/worlds/illusions/corridor";
+import { checker, lightAt, shadowAt } from "../../src/worlds/illusions/lock";
+import { reflect } from "../../src/worlds/illusions/mirror";
 import { anamorphView, placePieces } from "../../src/worlds/illusions/loft";
 import { castScale, heldScale, SIZE } from "../../src/worlds/illusions/resize";
 import { amesSpec, realAt } from "../../src/worlds/illusions/shop";
@@ -125,5 +129,63 @@ describe("placement on the drive-in", () => {
 
   it("keeps the ledge out of jumping reach from the balcony", () => {
     expect(LEDGE.y - 6.6).toBeGreaterThan(1.4 + 0.38 + 0.2);
+  });
+});
+
+describe("the back rooms", () => {
+  it("builds the twin room as the exact mirror image across the glass", () => {
+    expect(reflect(MIRROR.z0)).toBe(MIRROR.z0);
+    expect(reflect(reflect(-11.3))).toBeCloseTo(-11.3, 9);
+    expect(reflect(MIRROR.z1)).toBeGreaterThan(SHELL.z0);
+  });
+
+  it("narrows the corridor but leaves the far end tall and wide enough to walk", () => {
+    expect(corridorWidth(CORRIDOR.x0)).toBeCloseTo(CORRIDOR.far.w, 9);
+    expect(corridorHeight(CORRIDOR.x0)).toBeGreaterThan(1.9);
+    expect(CORRIDOR.door.w).toBeGreaterThan(0.6 + 0.05);
+    expect(CORRIDOR.door.h).toBeGreaterThan(1.75 + 0.05);
+    expect(corridorHeight(CORRIDOR.x1) / corridorHeight(CORRIDOR.x0)).toBeGreaterThan(1.7);
+  });
+
+  it("lines the two loose ends of the triangle up with the eye on the perch, at the same size", () => {
+    const t = tribar();
+    const toNear = t.near.clone().sub(t.eye).normalize();
+    const toFar = t.far.clone().sub(t.eye).normalize();
+    expect(toNear.dot(toFar)).toBeGreaterThan(1 - 1e-9);
+    expect(t.width(t.near) / t.near.distanceTo(t.eye)).toBeCloseTo(t.width(t.far) / t.far.distanceTo(t.eye), 9);
+    expect(t.eye.y - PERCH.y).toBeCloseTo(1.62, 6);
+    expect(t.top.near.y).toBeCloseTo(PERCH.y, 6);
+    expect(t.eye.x).toBeLessThan(PERCH.x1 - 0.3);
+    expect(t.eye.z).toBeLessThan(PERCH.z1 - 0.3);
+  });
+
+  it("puts the glass case out of reach from the floor and the bridge at a walkable slope", () => {
+    const t = tribar();
+    expect(t.top.far.y - WING.y).toBeGreaterThan(1.8);
+    const run = t.top.near.clone().setY(0).distanceTo(t.top.far.clone().setY(0));
+    expect(Math.atan2(t.top.near.y - t.top.far.y, run)).toBeLessThan((40 * Math.PI) / 180);
+    expect(t.top.far.x).toBeGreaterThan(LANDING.x0);
+    expect(t.top.far.z).toBeGreaterThan(LANDING.z0);
+    expect(t.top.far.z).toBeLessThan(LANDING.z1);
+    expect((PERCH.y - WING.y) / PERCH_STAIR.steps).toBeLessThan(0.38);
+  });
+
+  it("paints two tiles the same shade, one dark in the light and one light in the shadow", () => {
+    const { plates, same } = checker();
+    const [a, b] = same;
+    expect(a.color.getHex()).toBe(b.color.getHex());
+    expect(a.dark).toBe(true);
+    expect(b.dark).toBe(false);
+    expect(shadowAt(a.x, a.z)).toBeLessThan(0.01);
+    expect(shadowAt(b.x, b.z)).toBeGreaterThan(0.97);
+    for (const d of plates.slice(2)) expect(d.color.getHex()).not.toBe(a.color.getHex());
+    expect(lightAt(a.x, a.z)).toBeGreaterThan(0.6);
+  });
+
+  it("opens the mouth of the face onto the cellar clear of the stairs", () => {
+    expect(MASK.door.x0).toBeGreaterThan(UPSTAIR.x + UPSTAIR.steps * UPSTAIR.run + 0.05);
+    expect(MASK.door.x1).toBeLessThan(CELLAR.x1 - 0.3);
+    expect(MASK.mouth.y1 - MASK.mouth.y0).toBeGreaterThan(1.8);
+    expect(MASK.mouth.y0 - WING.y).toBeLessThan(1.38);
   });
 });

@@ -37,6 +37,20 @@ export const UPSTAIR = { x: 6.4, z0: -6.35, z1: -4.85, steps: 11, run: 0.3 };
 export const EXIT = { x: 8.5, w: 1.15, h: 2.3 };
 export const DECK = { x: EXIT.x, w: 1.6, z0: IN, z1: 4.05 };
 
+export const WING = { y: LEVEL.l0, ceiling: LEVEL.l1 - SLAB, door: 2.15 };
+export const MIRROR = { x0: 0.4, x1: 6.4, z0: -14.6, z1: -8.65, glass: { x0: 1.4, x1: 5.4, y0: 0.35, y1: 2.85 } };
+export const MIRROR_DOORS = { south: { x0: 1.2, x1: 2.2 }, west: { z0: -12.2, z1: -11.1 }, strip: -6.65, cellar: { x0: 4.3, x1: 5.3 } };
+export const HUB = { x0: -1.8, x1: -0.6, z0: -12.3, z1: -5.0, cellar: { z0: -6.2, z1: -5.0 } };
+export const CORRIDOR = { x0: -10.05, x1: -1.8, z: -8.2, near: { w: 2.4, h: 3.6 }, far: { w: 0.9, h: 2.0 }, door: { w: 0.7, h: 1.85 } };
+export const PASSAGE = { x0: -11.75, x1: -10.25, z0: -12.4, z1: -7.2 };
+export const ATRIUM = { x0: -11.85, x1: 0.2, z0: -23.85, z1: -12.4, ceiling: 8 };
+export const PERCH = { x0: -11.85, x1: -8.45, z0: -23.85, z1: -18.4, y: 2.4 };
+export const PERCH_STAIR = { x0: -11.85, x1: -10.65, z0: -13.4, steps: 17 };
+export const TRIBAR = { near: new Vector3(-7.5, PERCH.y, -19.96), heading: new Vector3(0.926, 0, -0.377).normalize(), side: 4.2, k: 0.107 };
+export const LANDING = { x0: -2.6, x1: -0.6, z0: -23.0, z1: -20.3 };
+export const LOCK = { x0: 6.6, x1: 11.85, z0: -23.85, z1: -14.8, tile: 0.75 };
+export const MASK = { x0: 6.6, x1: 11.85, z0: -14.6, z1: -6.65, door: { x0: 9.8, x1: 10.8 }, mouth: { y0: -3.5, y1: -1.6, half: 0.5, back: -7.5 }, lock: { x0: 8.6, x1: 9.8 }, rim: -8.15, depth: 1.3, height: 6.4, width: 4.6 };
+
 export const LAMPS = [
   { at: new Vector3(6.3, 14.6, -1.4), tint: "#ffd98a", power: 0.75, radius: 10 },
   { at: new Vector3(-8, 15, -9), tint: "#6fa8ff", power: 0.45, radius: 12 },
@@ -50,6 +64,18 @@ export const LAMPS = [
   { at: new Vector3(8.5, 2.9, -3.3), tint: "#ffd98a", power: 0.55, radius: 7 },
   { at: new Vector3(5, -0.8, -3.3), tint: "#7fe283", power: 0.5, radius: 8 },
   { at: new Vector3(-11.2, 6.5, -7), tint: "#ffd98a", power: 0.5, radius: 6 },
+];
+
+export const WING_LAMPS = [
+  { at: new Vector3(-3.2, -1.0, -8.2), tint: "#ffd98a", power: 0.55, radius: 5 },
+  { at: new Vector3(-7.2, -2.0, -8.2), tint: "#ffd98a", power: 0.5, radius: 4 },
+  { at: new Vector3(-1.2, -1.0, -6.0), tint: "#a8f0dd", power: 0.4, radius: 4 },
+  { at: new Vector3(-11.0, -1.2, -10.0), tint: "#c9a6ff", power: 0.5, radius: 4.5 },
+  { at: new Vector3(-5.5, 7.2, -18.0), tint: "#fff5dc", power: 0.6, radius: 15 },
+  { at: new Vector3(-10.4, 4.6, -21.6), tint: "#ffcf3f", power: 0.45, radius: 6 },
+  { at: new Vector3(-1.4, 0.6, -21.8), tint: "#a8f0dd", power: 0.5, radius: 5 },
+  { at: new Vector3(11.3, 2.7, -23.4), tint: "#fff5dc", power: 0.8, radius: 12 },
+  { at: new Vector3(9.2, 1.8, -11.6), tint: "#ffd98a", power: 0.6, radius: 9 },
 ];
 
 export const DRIVE_IN = new Matrix4().makeTranslation(0, 0, -25);

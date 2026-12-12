@@ -4,10 +4,14 @@ import { createJug, type Jug } from "../../engine/props/jug";
 import { uniform } from "../../engine/physics3d";
 import { disposeTree } from "../../engine/style";
 import type { Ctx, Host, Room } from "./context";
+import { buildAtrium } from "./atrium";
+import { buildCorridor } from "./corridor";
 import { buildHall } from "./hall";
 import { bakedLight, Kit, Space } from "./kit";
-import { GRAVITY, LAMPS, LEVEL, SHELL } from "./layout";
+import { ATRIUM, GRAVITY, LAMPS, LEVEL, LOCK, MIRROR, SHELL, WING_LAMPS } from "./layout";
+import { buildLock } from "./lock";
 import { buildLoft } from "./loft";
+import { buildMirror, MIRROR_LAMPS } from "./mirror";
 import { buildShell, inside } from "./shell";
 import { buildShop } from "./shop";
 
@@ -33,7 +37,13 @@ const AREAS: [string, (p: Vector3) => boolean][] = [
   ["ames", (p) => p.x < -1.6 && p.y > 5.5],
   ["balcony", (p) => p.y > LEVEL.balcony - 0.2 && p.x < 2.4],
   ["shop", (p) => p.y > LEVEL.shop - 0.2],
+  ["atrium", (p) => p.x < ATRIUM.x1 && p.z < ATRIUM.z1],
   ["hall", (p) => p.y > LEVEL.l1 - 1],
+  ["corridor", (p) => p.x < 0.2 && p.z < -4.8],
+  ["mirror", (p) => p.x < LOCK.x0 && p.z > MIRROR.z0 && p.z < -6.5],
+  ["twin", (p) => p.x < LOCK.x0 && p.z < MIRROR.z0],
+  ["lock", (p) => p.z < LOCK.z1 + 0.1],
+  ["mask", (p) => p.z < -6.5],
   ["cellar", () => true],
 ];
 
@@ -52,6 +62,8 @@ export function mountIllusions(o: IllusionsOptions) {
   const jugs: Jug[] = [];
   const kit = new Kit(space, host.world, bakedLight(LAMPS));
   const shellKit = new Kit(space, host.world);
+  const mirrorKit = new Kit(space, host.world, bakedLight(MIRROR_LAMPS));
+  const wingKit = new Kit(space, host.world, bakedLight(WING_LAMPS));
 
   const box = new Box3();
   for (const x of [SHELL.x0, SHELL.x1]) for (const y of [SHELL.bottom, SHELL.top]) for (const z of [SHELL.z0, SHELL.z1]) box.expandByPoint(space.point(new Vector3(x, y, z)));
@@ -69,6 +81,7 @@ export function mountIllusions(o: IllusionsOptions) {
     synth,
     reduced: o.reduced,
     own: (...fn) => cleanups.push(...fn),
+    jugs,
     jug(name, at, fill, j = {}) {
       const jug = createJug(host.world, host.scene, { position: space.point(at), quaternion: space.turn(j.q ?? new Quaternion()), fill, capped: j.capped ?? false, name, tint: j.tint });
       jugs.push(jug);
@@ -78,9 +91,10 @@ export function mountIllusions(o: IllusionsOptions) {
   };
 
   buildShell(shellKit);
-  const rooms: Room[] = [buildLoft(ctx), buildShop(ctx), buildHall(ctx)];
-  shellKit.build(outer);
-  kit.build(inner);
+  const wing = { ...ctx, kit: wingKit };
+  const rooms: Room[] = [buildLoft(ctx), buildShop(ctx), buildHall(ctx), buildMirror({ ...ctx, kit: mirrorKit }), buildCorridor(wing), buildAtrium(wing), buildLock(wing)];
+  for (const k of [shellKit]) k.build(outer);
+  for (const k of [kit, mirrorKit, wingKit]) k.build(inner);
   root.updateMatrixWorld(true);
 
   const eye = new Vector3();
@@ -105,6 +119,7 @@ export function mountIllusions(o: IllusionsOptions) {
       const b = new Box3().setFromObject(j.object);
       return { at: j.body.position.toArray(), min: b.min.toArray(), max: b.max.toArray(), fill: j.fill };
     },
+    putJug: (name: string, x: number, y: number, z: number) => jugs.find((j) => j.body.name === name)!.body.teleport(new Vector3(x, y, z)),
   };
   for (const r of rooms) Object.assign(probe, r.probe);
   if (import.meta.env.DEV) window.__illusions = probe;
@@ -133,8 +148,7 @@ export function mountIllusions(o: IllusionsOptions) {
       if (import.meta.env.DEV && window.__illusions === probe) delete window.__illusions;
       for (const fn of cleanups.splice(0).reverse()) fn();
       for (const j of jugs) j.dispose();
-      kit.dispose();
-      shellKit.dispose();
+      for (const k of [kit, shellKit, mirrorKit, wingKit]) k.dispose();
       synth.dispose();
       root.removeFromParent();
       disposeTree(root);

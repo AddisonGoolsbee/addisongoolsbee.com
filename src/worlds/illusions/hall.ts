@@ -1,9 +1,9 @@
-import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "three";
+import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
-import { box } from "../../engine/physics3d";
 import type { Ctx, Room, Sense } from "./context";
+import { swingDoor } from "./door";
 import { cut } from "./kit";
-import { AMES, CELLAR, DOWNSTAIR, EXIT, HALL, HOLE, PAINTED, SHOP, UPSTAIR, VANTAGE } from "./layout";
+import { AMES, CELLAR, DOWNSTAIR, EXIT, HALL, HOLE, HUB, MASK, MIRROR_DOORS, PAINTED, SHOP, UPSTAIR, VANTAGE, WING } from "./layout";
 import { paintMaterial } from "./paint";
 import { TONE } from "./shell";
 import { amesSpec, realAt } from "./shop";
@@ -53,7 +53,7 @@ function doorCanvas(w: number, h: number) {
 }
 
 export function buildHall(ctx: Ctx): Room {
-  const { kit, group, host, space, synth } = ctx;
+  const { kit, group, space } = ctx;
   const { x0, x1, z0, z1, y, ceiling } = HALL;
   const holeRect = { a: HOLE.x0, b: HOLE.x1, c: z0, d: z1 };
   const stairRect = { a: UPSTAIR.x, b: UPSTAIR.x + UPSTAIR.steps * UPSTAIR.run, c: UPSTAIR.z0, d: UPSTAIR.z1 };
@@ -110,8 +110,11 @@ export function buildHall(ctx: Ctx): Room {
   kit.floor(x0, -1.5, north, z0, ceiling + 0.4, 0.2, TONE.dark);
 
   const { x0: cx0, x1: cx1, z0: cz0, z1: cz1, y: cy, ceiling: cc } = CELLAR;
-  kit.wallZ(cx0, cz0, cz1, cy, cc, 0.2, TONE.inner);
-  kit.wallX(cz0, cx0, cx1, cy, cc, 0.2, TONE.inner);
+  kit.wallZ(cx0, cz0, cz1, cy, cc, 0.2, TONE.inner, [{ a: HUB.cellar.z0, b: HUB.cellar.z1, c: cy, d: cy + WING.door }]);
+  kit.wallX(cz0, cx0, cx1, cy, cc, 0.2, TONE.inner, [
+    { a: MIRROR_DOORS.cellar.x0, b: MIRROR_DOORS.cellar.x1, c: cy, d: cy + WING.door },
+    { a: MASK.door.x0, b: MASK.door.x1, c: MASK.mouth.y0, d: MASK.mouth.y1 },
+  ]);
   kit.floor(cx0, cx1, cz0, cz1, cy + 0.01, 0.02, "#2a3158");
   kit.stairs([UPSTAIR.x, cy, (UPSTAIR.z0 + UPSTAIR.z1) / 2], [1, 0, 0], UPSTAIR.steps, (y - cy) / UPSTAIR.steps, UPSTAIR.run, UPSTAIR.z1 - UPSTAIR.z0, TONE.plank);
   kit.block([stairRect.b - stairRect.a, 1.0, 0.06], [(stairRect.a + stairRect.b) / 2, y + 0.5, stairRect.d + 0.03], TONE.trim);
@@ -119,59 +122,20 @@ export function buildHall(ctx: Ctx): Room {
   ctx.jug("jug-hall", new Vector3(-8.2, y + 0.01, -5.6), 0.9);
   ctx.jug("jug-cellar", new Vector3(10.6, cy + 0.01, -1.2), 0.4, { capped: true });
 
-  const hinge = new Vector3(EXIT.x - EXIT.w / 2, y, 0);
-  const door = new Group();
-  door.position.copy(hinge);
-  group.add(door);
-  const leafSize: [number, number, number] = [EXIT.w - 0.02, EXIT.h - 0.02, 0.12];
   const art = new MeshBasicMaterial({ map: doorCanvas(EXIT.w, EXIT.h) });
-  const leaf = new Mesh(new BoxGeometry(...leafSize), [kit.material(WALL), kit.material(WALL), kit.material(WALL), kit.material(WALL), art, art]);
-  leaf.position.set(EXIT.w / 2, EXIT.h / 2, 0);
-  door.add(leaf);
-  const doorBody = host.world.add({ shape: box(...leafSize), kind: "kinematic", position: space.point(hinge.clone().add(leaf.position)), friction: 0.5 });
-  host.world.keepAwake(doorBody);
-  ctx.own(() => host.world.remove(doorBody));
-  const state = { door: 0, opened: false, eye: new Vector3() };
-  const q = new Quaternion();
-  const Y = new Vector3(0, 1, 0);
-  ctx.own(
-    host.world.onStep((h) => {
-      q.setFromAxisAngle(Y, state.door);
-      const c = leaf.position.clone().applyQuaternion(q).add(hinge);
-      doorBody.drive(space.point(c), space.turn(q), h);
-    }),
-    host.interact.register({
-      id: "painted-door",
-      object: leaf,
-      grip: {
-        motion: { kind: "turn", axis: space.dir(Y), center: space.point(hinge) },
-        move: (a) => {
-          if (!state.opened && state.eye.z > 0) return 0;
-          const next = Math.max(-1.7, Math.min(0, state.door + a));
-          const took = next - state.door;
-          state.door = next;
-          if (next < -0.05 && !state.opened) {
-            state.opened = true;
-            synth.noise({ dur: 0.4, freq: 600, gain: 0.08, q: 2 });
-          }
-          if (Math.abs(took) > 0.02 && Math.random() < 0.3) synth.tone(150 + Math.random() * 40, { dur: 0.12, type: "triangle", gain: 0.03, to: 120 });
-          return took;
-        },
-      },
-    }),
-  );
+  const plain = kit.material(WALL);
+  const exit = swingDoor(ctx, { id: "painted-door", hinge: new Vector3(EXIT.x - EXIT.w / 2, y, 0), size: [EXIT.w, EXIT.h, 0.12], faces: [plain, plain, plain, plain, art, art], limit: -1.7, from: (eye) => eye.z < 0 });
 
   return {
     frame(s: Sense) {
-      state.eye.copy(s.eye);
-      door.rotation.y = state.door;
+      exit.frame(s.eye);
     },
-    status: () => ({ door: state.opened ? 1 : 0 }),
+    status: () => ({ door: exit.state.opened ? 1 : 0 }),
     probe: {
       vantage: (which: "pit" | "hole") => space.point(VANTAGE[which].clone()).toArray(),
       painted: () => space.point(new Vector3((PAINTED.x0 + PAINTED.x1) / 2, y, (z0 + z1) / 2)).toArray(),
       hole: () => space.point(new Vector3((HOLE.x0 + HOLE.x1) / 2, y, (z0 + z1) / 2)).toArray(),
-      exitHandle: () => space.point(hinge.clone().add(new Vector3(EXIT.w - 0.2, 1.05, -0.07))).toArray(),
+      exitHandle: exit.handle,
     },
   };
 }

@@ -14,6 +14,7 @@ export interface Ctx {
   synth: ReturnType<typeof createSynth>;
   reduced: boolean;
   own(...fn: (() => void)[]): void;
+  jugs: Jug[];
   jug(name: string, at: Vector3, fill: number, o?: { capped?: boolean; q?: Quaternion; tint?: string }): Jug;
 }
 
