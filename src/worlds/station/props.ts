@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { box, capsule, sphere, type Body, type BodyOptions, type World } from "../../engine/physics3d";
 import { CELL_CRATE, CRATES, cellMesh, crateMesh } from "./bayView";
-import { Builder, color } from "./geo";
+import { Builder, canvasTexture, color } from "./geo";
 import type { V3 } from "./layout";
-import { meshOf } from "./parts";
+import { labelPlate, meshOf } from "./parts";
 
 export interface Prop {
   body: Body;
@@ -14,6 +14,29 @@ export interface Prop {
 }
 
 const v = (p: V3) => new THREE.Vector3(...p);
+
+const LOG = ["SHIFT LOG  day 212", "", "filter swapped", "sprout watered", "arm still sulking", "lamp left on (again)", "moon looks closer?"];
+
+function logTexture() {
+  return canvasTexture(420, 560, (g) => {
+    g.fillStyle = "#fff8e6";
+    g.fillRect(0, 0, 420, 560);
+    g.strokeStyle = "#c9d6ee";
+    g.lineWidth = 3;
+    for (let y = 120; y < 560; y += 60) {
+      g.beginPath();
+      g.moveTo(24, y + 14);
+      g.lineTo(396, y + 14);
+      g.stroke();
+    }
+    g.fillStyle = "#1a2138";
+    g.textBaseline = "alphabetic";
+    LOG.forEach((line, i) => {
+      g.font = `${i ? 500 : 700} ${i ? 34 : 36}px Fredoka, Nunito, sans-serif`;
+      g.fillText(line, 28, 80 + i * 60);
+    });
+  });
+}
 
 export class Props {
   readonly list: Prop[] = [];
@@ -59,6 +82,34 @@ export class Props {
     const b = new Builder();
     b.box([-size[0] / 2, -size[1] / 2, -size[2] / 2], [size[0] / 2, size[1] / 2, size[2] / 2], color(hex), 0, 0.05);
     return this.add(meshOf(b), { shape: box(...size), position: v(pos), mass, ...extra }, label, "thing");
+  }
+
+  clipboard(pos: V3) {
+    const size: V3 = [0.22, 0.016, 0.3];
+    const b = new Builder();
+    b.box([-0.11, -0.008, -0.15], [0.11, 0.008, 0.15], color("#c88a3a"), 0, 0.05);
+    b.box([-0.05, 0.008, -0.155], [0.05, 0.022, -0.12], color("#b9bdc9"));
+    const board = meshOf(b);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.25), new THREE.MeshLambertMaterial({ map: logTexture() }));
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.set(0, 0.0095, 0.012);
+    board.add(sheet);
+    return this.add(board, { shape: box(...size), position: v(pos), mass: 0.4 }, "Clipboard", "thing");
+  }
+
+  helmetBox(pos: V3) {
+    const s = 0.26;
+    const b = new Builder();
+    b.box([-s / 2, -s / 2, -s / 2], [s / 2, s / 2, s / 2], color("#f3f2ee"), 0, 0.05);
+    b.box([-s / 2 - 0.003, s / 2 - 0.05, -s / 2 - 0.003], [s / 2 + 0.003, s / 2 - 0.035, s / 2 + 0.003], color("#2fc6b3"));
+    const m = meshOf(b);
+    for (const side of [1, -1]) {
+      const plate = labelPlate("HELMET", 0.18, 0.05, { bg: "#ff4d6d", fg: "#fff5dc", size: 0.7 });
+      plate.position.set(0, -0.02, (side * s) / 2 + side * 0.002);
+      plate.rotation.y = side > 0 ? 0 : Math.PI;
+      m.add(plate);
+    }
+    return this.add(m, { shape: box(s, s, s), position: v(pos), mass: 1.2 }, "Helmet box", "thing");
   }
 
   ball(pos: V3, hex: string, label: string, radius: number, mass: number) {

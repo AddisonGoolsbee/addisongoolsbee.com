@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BAND, createAirlock, inBand, RELIEF_AT, stepAirlock, TURNS, type Airlock, type AirlockEvent } from "../../src/worlds/station/airlock";
+import { BAND, createAirlock, inBand, RELIEF_AT, SHUT, stepAirlock, TURNS, type Airlock, type AirlockEvent } from "../../src/worlds/station/airlock";
 
 function run(a: Airlock, seconds: number, input: { torque: number; lever: number | null }) {
   const events: AirlockEvent[] = [];
@@ -9,6 +9,12 @@ function run(a: Airlock, seconds: number, input: { torque: number; lever: number
 
 function crankOpen(a: Airlock) {
   while (a.wheel < TURNS - 0.01) run(a, 0.1, { torque: 20, lever: null });
+}
+
+function crankShut(a: Airlock) {
+  const events: AirlockEvent[] = [];
+  while (a.wheel > 0.01) events.push(...run(a, 0.05, { torque: -40, lever: null }));
+  return events;
 }
 
 describe("the airlock", () => {
@@ -36,11 +42,21 @@ describe("the airlock", () => {
     expect(a.lever).toBeLessThan(0.2);
   });
 
-  it("fills into the green band, then unbolts and opens on a full pull", () => {
+  it("stays amber in the band while the valve is open", () => {
     const a = createAirlock();
     crankOpen(a);
-    const fill: AirlockEvent[] = [];
-    for (let i = 0; i < 600 && !inBand(a.pressure); i++) fill.push(...stepAirlock(a, { torque: 0, lever: null }, 1 / 60));
+    for (let i = 0; i < 1200 && !inBand(a.pressure); i++) stepAirlock(a, { torque: 0, lever: null }, 1 / 60);
+    expect(inBand(a.pressure)).toBe(true);
+    expect(a.state).toBe("filling");
+    expect(run(a, 0.1, { torque: 0, lever: 1 })).toContain("deny");
+  });
+
+  it("goes green once the valve is shut in the band, then unbolts and opens on a full pull", () => {
+    const a = createAirlock();
+    crankOpen(a);
+    for (let i = 0; i < 1200 && !inBand(a.pressure); i++) stepAirlock(a, { torque: 0, lever: null }, 1 / 60);
+    const fill = [...crankShut(a), ...run(a, 0.2, { torque: 0, lever: null })];
+    expect(a.wheel / TURNS).toBeLessThanOrEqual(SHUT);
     expect(fill).toContain("equal");
     expect(a.pressure).toBeGreaterThanOrEqual(BAND[0]);
     const events = run(a, 0.1, { torque: 0, lever: 1 });
@@ -57,6 +73,10 @@ describe("the airlock", () => {
     crankOpen(a);
     const events = run(a, 20, { torque: 0, lever: null });
     expect(events).toContain("relief");
+    expect(events).not.toContain("equal");
     expect(a.pressure).toBeLessThan(RELIEF_AT + 0.02);
+    for (let i = 0; i < 600 && a.relief <= 0; i++) stepAirlock(a, { torque: 0, lever: null }, 1 / 60);
+    run(a, 1.2, { torque: 0, lever: null });
+    expect(a.pressure).toBeLessThan(BAND[0]);
   });
 });

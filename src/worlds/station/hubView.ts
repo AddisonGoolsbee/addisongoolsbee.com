@@ -5,6 +5,7 @@ import { emberTexture, glowMaterial, labelPlate, meshOf, Puffs } from "./parts";
 import { capacity, drawn, flip, LOADS, type Grid, type Load } from "./power";
 import type { Collider } from "./shell";
 import type { Cue } from "./sound";
+import { tapper } from "./tap";
 import type { Target } from "./targets";
 
 export const LOCKER_CODE = [6, 2, 8];
@@ -231,32 +232,40 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     }
   };
 
-  const breakerTargets: Target[] = breakers.map((b) => ({
-    id: `breaker-${b.load}`,
-    label: () => "Breaker",
-    meshes: [b.handle],
-    grip: {
-      motion: { kind: "turn", axis: b.axis, center: b.center },
-      start: () => {
-        worldAxis(b.pivot, X, b.axis, b.center);
-        b.held = true;
-        b.stuck = false;
+  const breakerTargets: Target[] = breakers.map((b) => {
+    const tap = tapper(0.03);
+    return {
+      id: `breaker-${b.load}`,
+      label: () => "Breaker",
+      meshes: [b.handle],
+      grip: {
+        motion: { kind: "turn", axis: b.axis, center: b.center },
+        start: () => {
+          tap.start();
+          worldAxis(b.pivot, X, b.axis, b.center);
+          b.held = true;
+          b.stuck = false;
+        },
+        move: (angle) => {
+          tap.move(angle);
+          if (b.stuck) return 0;
+          const before = b.angle.value;
+          b.angle.value = Math.min(THROW, Math.max(-THROW, before + angle));
+          const wantOn = !grid.on[b.load] && b.angle.value <= -OVER;
+          const wantOff = grid.on[b.load] && b.angle.value >= OVER;
+          if (wantOn || wantOff) {
+            flipBreaker(b);
+            b.stuck = true;
+          }
+          return b.angle.value - before;
+        },
+        end: () => {
+          b.held = false;
+          if (!b.stuck && tap.tapped()) flipBreaker(b);
+        },
       },
-      move: (angle) => {
-        if (b.stuck) return 0;
-        const before = b.angle.value;
-        b.angle.value = Math.min(THROW, Math.max(-THROW, before + angle));
-        const wantOn = !grid.on[b.load] && b.angle.value <= -OVER;
-        const wantOff = grid.on[b.load] && b.angle.value >= OVER;
-        if (wantOn || wantOff) {
-          flipBreaker(b);
-          b.stuck = true;
-        }
-        return b.angle.value - before;
-      },
-      end: () => (b.held = false),
-    },
-  }));
+    };
+  });
 
   const targets: Target[] = [
     ...breakerTargets,
@@ -266,8 +275,19 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       meshes: [fuseSocket, fuseTag],
       enabled: () => !grid.fuse,
     },
-    ...wheels.map(
-      (w, i): Target => ({
+    ...wheels.map((w, i): Target => {
+      const tap = tapper(0.03);
+      const roll = (step: number) => {
+        w.value = (w.value + step + 10) % 10;
+        w.shown.vel += 14 * step;
+        hooks.play("click");
+        if (!wheels.every((x, k) => x.value === LOCKER_CODE[k])) return;
+        swing.target = 1.9;
+        hooks.play("clunk");
+        hooks.play("bolt");
+        hooks.lockerOpened();
+      };
+      return {
         id: `locker-wheel-${i}`,
         label: () => "Combination wheel",
         meshes: [w.mesh],
@@ -275,28 +295,25 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
         grip: {
           motion: { kind: "turn", axis: w.axis, center: w.center },
           start: () => {
+            tap.start();
             worldAxis(w.mesh, UP, w.axis, w.center);
             w.roll = 0;
           },
           move: (angle) => {
+            tap.move(angle);
             w.roll += angle;
             while (Math.abs(w.roll) >= DIGIT_ANGLE && swing.target === 0) {
               const step = Math.sign(w.roll);
               w.roll -= step * DIGIT_ANGLE;
-              w.value = (w.value + step + 10) % 10;
-              w.shown.vel += 14 * step;
-              hooks.play("click");
-              if (wheels.every((x, k) => x.value === LOCKER_CODE[k])) {
-                swing.target = 1.9;
-                hooks.play("clunk");
-                hooks.play("bolt");
-                hooks.lockerOpened();
-              }
+              roll(step);
             }
           },
+          end: () => {
+            if (tap.tapped() && swing.target === 0) roll(1);
+          },
         },
-      }),
-    ),
+      };
+    }),
     {
       id: "star-finder",
       label: () => "Punched card",
