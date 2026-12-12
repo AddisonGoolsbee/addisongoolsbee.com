@@ -135,6 +135,42 @@ test("a seed picked off the soil rides in the pocket and goes back into a bed", 
   expect(Math.hypot(planted.x + 3.4, planted.z + 11.6)).toBeLessThan(0.3);
 });
 
+test("pulling a cane shoot snaps off a cutting", async ({ page }) => {
+  await open(page);
+  type P = { id: number; g: { sp: string }; shoots: number; cuts: number };
+  const cane = () => garden<{ plants: P[] }>(page, "state").then((s) => s.plants.find((p) => p.g.sp === "cane")!);
+  const before = await cane();
+  expect(before.shoots).toBeGreaterThan(1);
+  await frames(page, 5);
+  const v = page.viewportSize()!;
+  await page.mouse.move(v.width / 2, v.height / 2);
+  let grip = -1;
+  for (let i = 0; i < before.shoots && grip < 0; i++) {
+    const at = (await garden<V3 | null>(page, "shoot", before.id, i))!;
+    const local = await page.evaluate((p) => (window.__station as unknown as { garden: { localOf(p: V3): V3 } }).garden.localOf(p), at);
+    await stand(page, [2.1, 0, local[2]], local);
+    await frames(page, 3);
+    await call(page, "face", at);
+    await frames(page, 2);
+    if ((await station(page).getAttribute("data-hover")) === `garden-shoot-${before.id}-${i}`) grip = i;
+  }
+  expect(grip).toBeGreaterThanOrEqual(0);
+  await page.mouse.down();
+  await page.evaluate(async () => {
+    let y = innerHeight / 2;
+    for (let i = 0; i < 16; i++) {
+      y -= 14;
+      dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: innerWidth / 2, clientY: y, movementX: 0, movementY: -14 }));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  });
+  await page.mouse.up();
+  await expect.poll(async () => (await cane()).cuts).toBeGreaterThan(before.cuts + 0.9);
+  expect((await cane()).shoots).toBe(before.shoots - 1);
+  const cuttings = (await garden<{ loose: { kind: string }[] }>(page, "state")).loose.filter((l) => l.kind === "cutting");
+  expect(cuttings.length).toBe(1);
+});
+
 test.describe("garden on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

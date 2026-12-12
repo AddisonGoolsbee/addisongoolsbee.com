@@ -246,7 +246,7 @@ export function mountGarden(h: GardenHost) {
       }),
     );
     for (let i = 0; i < Math.ceil(Math.max(sp.shoots, 1) * 1.5); i++) {
-      const m = proxy(0.16);
+      const m = proxy(0.24);
       const axis = up.clone();
       m.userData.axis = axis;
       sway.add(m);
@@ -620,6 +620,7 @@ export function mountGarden(h: GardenHost) {
       },
       hostOf: (p: [number, number, number]) => toHost(V(...p)).toArray(),
       eye: () => toLocal(h.eye).toArray(),
+      shoot: (id: number, i: number) => views.get(id)?.shoots[i]?.getWorldPosition(V()).toArray() ?? null,
       localOf: (p: [number, number, number]) => toLocal(V(...p)).toArray(),
       water: (x: number, z: number) => state.water[SOIL_CELLS.findIndex((c) => { const [cx, cz] = cellCenter(c); return Math.abs(cx - x) < CELL / 2 && Math.abs(cz - z) < CELL / 2; })] ?? -1,
       jugs: () => jugs.map((j) => ({ body: j.body.id, fill: j.fill, at: toLocal(j.body.position).toArray() })),
