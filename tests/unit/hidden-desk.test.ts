@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { Vector3 } from "three";
+import { createPhysics, setGravity } from "../../src/worlds/desk/physics";
+import { DESK, MONITOR, SPAWN } from "../../src/worlds/desk/layout";
+import { DRAWER, MONITOR_TOP, NOTE, mountHidden } from "../../src/worlds/desk/hidden";
+import { sim } from "./hidden-harness";
+
+const desk = (feet: Vector3, g = 9.8) => {
+  const p = createPhysics();
+  setGravity(p, g);
+  return sim({ world: p.world, gravity: [], feet, mount: mountHidden });
+};
+
+beforeEach(() => localStorage.clear());
+
+describe("on top of the giant's monitor", () => {
+  it("is reached by a low gravity jump chain up the back", () => {
+    const s = desk(new Vector3(MONITOR.x, 0.8, MONITOR.z - 4), 1);
+    s.run(0.5);
+    s.hop(new Vector3(MONITOR.x, 14, MONITOR.z - 1.75), { seconds: 14 });
+    expect(s.feet().y).toBeGreaterThan(13.9);
+    s.hop(new Vector3(NOTE.x, NOTE.y, NOTE.z), { seconds: 14, delay: 3.5 });
+    expect(s.feet().y).toBeGreaterThan(NOTE.y - 0.1);
+    s.hop(new Vector3(NOTE.x, MONITOR_TOP, MONITOR.z), { seconds: 14, delay: 3.5 });
+    s.run(0.5);
+    expect(s.feet().y).toBeGreaterThan(MONITOR_TOP - 0.1);
+    expect(s.reached("desk-monitor")).toBe(true);
+  });
+
+  it("is out of reach from the desk, the lamp and the front, even in low gravity", () => {
+    for (const [from, g] of [
+      [new Vector3(MONITOR.x, 0, MONITOR.z + 3), 1],
+      [new Vector3(34, 16, -15), 1],
+      [new Vector3(MONITOR.x, 0.8, MONITOR.z - 4), 9.8],
+    ] as const) {
+      const s = desk(from.clone(), g);
+      s.run(0.5);
+      s.hop(new Vector3(MONITOR.x, MONITOR_TOP, MONITOR.z), { seconds: 16, run: true });
+      s.run(1);
+      expect(s.reached("desk-monitor")).toBe(false);
+      expect(s.feet().y).toBeLessThan(MONITOR_TOP - 1);
+    }
+  });
+
+  it("only gets you onto the neck from behind in low gravity", () => {
+    const s = desk(new Vector3(MONITOR.x, 0.8, MONITOR.z - 4), 9.8);
+    s.run(0.5);
+    s.hop(new Vector3(MONITOR.x, 14, MONITOR.z - 1.75), { seconds: 4 });
+    expect(s.feet().y).toBeLessThan(2);
+  });
+});
+
+describe("the drawer under the desk", () => {
+  it("takes a drop off the front edge and climbs back out on the coins", () => {
+    const s = desk(new Vector3(-9, 0, DESK.d / 2 - 1.5));
+    s.run(0.5);
+    s.walkTo(new Vector3(-9, 0, DESK.d / 2 + 1.2), { seconds: 3 });
+    s.run(2);
+    expect(s.feet().y).toBeLessThan(-4);
+    s.walkTo(new Vector3(-6, DRAWER.floor, 16), { seconds: 6 });
+    s.run(0.3);
+    expect(s.reached("desk-drawer")).toBe(true);
+    s.walkTo(new Vector3(DRAWER.x1 - 0.4, DRAWER.floor, DRAWER.front - 0.6), { seconds: 8 });
+    s.walkTo(new Vector3(DRAWER.x1 - 0.4 - 11 * 0.55, DRAWER.floor, DRAWER.front - 0.6), { seconds: 10 });
+    expect(s.feet().y).toBeGreaterThan(DRAWER.lip - 0.15);
+    s.hop(new Vector3(-7, 0, DESK.d / 2 - 1), { seconds: 3 });
+    s.run(0.3);
+    expect(s.feet().y).toBeGreaterThan(-0.1);
+  });
+
+  it("is a fall to the floor anywhere else along the edge", () => {
+    const s = desk(new Vector3(SPAWN.x, 0, DESK.d / 2 - 1.5));
+    s.run(0.5);
+    s.walkTo(new Vector3(SPAWN.x, 0, DESK.d / 2 + 2), { seconds: 3 });
+    s.run(2);
+    expect(s.feet().y).toBeLessThan(-7);
+    expect(s.reached("desk-drawer")).toBe(false);
+  });
+});

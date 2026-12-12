@@ -13,6 +13,7 @@ import { buildScene, coinModel, crumbModel, drawScreen, eraserModel, flyModel, m
 import { createSound } from "./sound";
 import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf, relative, type V3 } from "../../engine/portals";
+import { mountHidden } from "./hidden";
 
 export interface DeskStatus {
   phase: "play" | "leaving";
@@ -139,6 +140,7 @@ export function createDesk(o: DeskOptions) {
   };
   const offs: (() => void)[] = [];
   for (const [id, jug] of jugs) offs.push(interact.register({ id, label: "Water jug", object: jug.object, enabled: () => !jug.body.held, act: () => grabAt(jug.body, jug.object) }));
+  offs.push(mountHidden({ scene, world, character, interact, grabber }));
   for (const [id, p] of props) offs.push(interact.register({ id, label: p.label, object: p.object, enabled: () => !p.body.held, act: () => grabAt(p.body, p.object) }));
   offs.push(
     interact.register({
