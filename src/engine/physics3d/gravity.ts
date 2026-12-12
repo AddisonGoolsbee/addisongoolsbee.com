@@ -2,7 +2,8 @@ import { Box3, Vector3 } from "three";
 
 export type GravityField =
   | { kind: "uniform"; g: Vector3; region?: Box3; falloff?: number }
-  | { kind: "point"; center: Vector3; strength: number; radius: number; range: number; name?: string };
+  | { kind: "point"; center: Vector3; strength: number; radius: number; range: number; name?: string }
+  | { kind: "spin"; origin: Vector3; axis: Vector3; omega: number; region?: Box3; falloff?: number };
 
 export const uniform = (g: Vector3, region?: Box3, falloff = 2): GravityField => ({ kind: "uniform", g, region, falloff });
 
@@ -13,6 +14,15 @@ export const planet = (center: Vector3, radius: number, strength: number, range 
   strength,
   range,
   name,
+});
+
+export const spin = (origin: Vector3, axis: Vector3, omega: number, region?: Box3, falloff = 2): GravityField => ({
+  kind: "spin",
+  origin,
+  axis: axis.clone().normalize(),
+  omega,
+  region,
+  falloff,
 });
 
 const smooth = (e0: number, e1: number, x: number) => {
@@ -26,6 +36,11 @@ export function fieldAt(field: GravityField, p: Vector3, out: Vector3) {
   if (field.kind === "uniform") {
     const w = field.region ? 1 - smooth(0, field.falloff ?? 2, field.region.distanceToPoint(p)) : 1;
     return out.copy(field.g).multiplyScalar(w);
+  }
+  if (field.kind === "spin") {
+    const w = field.region ? 1 - smooth(0, field.falloff ?? 2, field.region.distanceToPoint(p)) : 1;
+    out.subVectors(p, field.origin);
+    return out.addScaledVector(field.axis, -out.dot(field.axis)).multiplyScalar(field.omega * field.omega * w);
   }
   tmp.subVectors(field.center, p);
   const d = tmp.length();
