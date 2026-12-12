@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EDGES, absolute, across, basis, frameOf, isFrame, placeOn, relative, type EdgeId, type Frame, type Pose, type V3 } from "../../src/engine/portals";
 import { HATCH, PAD, POD_SITE, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
-import { headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
+import { cross, headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
 import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/worlds/vault/layout";
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
 import { ROOM } from "../../src/worlds/lab/room";
@@ -118,12 +118,13 @@ describe("frames match the world code", () => {
     close(basis(f).right, scale(normalize(hingeDir), -1), 1e-5);
   });
 
-  it("moon pod site is POD_SITE on the ground, facing the landing spot", () => {
+  it("moon pod frame hangs 150 m over POD_SITE with the landing spot on its left", () => {
     const up = normalize(POD_SITE);
     const f = frameOf("pod", "moon");
-    close(f.origin, scale(up, surfaceRadius(up)), 1e-5);
+    close(POD_SITE, [0.239712769, 0.877582562, 0.415194696], 1e-8);
+    close(f.origin, scale(up, surfaceRadius(up) + 150), 1e-5);
     close(f.up, up, 1e-5);
-    close(f.forward, normalize(tangent(headingTowards(POD_SITE, SPAWN), up)), 1e-5);
+    close(f.forward, cross(normalize(tangent(headingTowards(POD_SITE, SPAWN), up)), up), 1e-5);
   });
 
   it("moon pad is the planted pad", () => {

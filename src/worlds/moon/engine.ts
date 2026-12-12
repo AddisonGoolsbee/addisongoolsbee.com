@@ -17,7 +17,7 @@ import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, 
 import { buildWorld, disposeScene } from "./world";
 import { createSky } from "./sky/hop";
 import { dissolve, still, type Handoff } from "../../engine/handoff";
-import { absolute, frameOf, relative } from "../../engine/portals";
+import { absolute, basis, frameOf, relative } from "../../engine/portals";
 
 export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff };
@@ -42,7 +42,9 @@ export interface MoonOptions {
 const PAD_ZONE = 1.3;
 const SHAFT_HANDOFF = 3.1;
 const PAD_EXIT = 60;
-const POD_DROP = 150;
+const POD_TILT = 0.7;
+const POD_SEAT = new THREE.Vector3(0, 1.15, -0.2);
+const POD_TOUCH = 2;
 const CLIMB_PITCH = Math.PI / 2;
 const CLIMB_SPEED = 0.44;
 const ALOFT = 200;
@@ -119,8 +121,15 @@ export function startMoon(o: MoonOptions) {
 
   let mode: Mode = "intro";
   let descent: { alt: number; side: V3; time: number; t: number } | null = null;
-  let podRide: { facing: V3; time: number; t: number; after: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion } | null } | null = null;
   const podFrame = frameOf("pod", "moon");
+  const podUp = v(podFrame.up);
+  const podFwd = v(podFrame.forward);
+  const podRight = v(basis(podFrame).right);
+  const podOut = scale(podFrame.forward, -1);
+  const podSite = ground(podFrame.up);
+  const podUpright = surfaceFrame(podFrame.up, podOut);
+  const podTilted = new THREE.Quaternion().setFromAxisAngle(podRight, -POD_TILT).multiply(podUpright);
+  let podRide: { time: number; t: number; after: number; start: V3; vel: V3; look: THREE.Quaternion; from: { pos: THREE.Vector3; quat: THREE.Quaternion } | null } | null = null;
   let introT = 0;
   let introHurry = false;
   const introInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
@@ -157,10 +166,22 @@ export function startMoon(o: MoonOptions) {
     descent = { alt, side: tangent(rel, padUp), time: reducedMotion ? 0.4 : Math.min(6, Math.max(1.2, (2 * alt) / speed)), t: 0 };
     mode = "descend";
   } else if (arrival.kind === "handoff" && arrival.h.edge === "pod") {
-    const facing = rotateAround(podFrame.forward, podFrame.up, arrival.h.yaw);
-    stand(ground(addScaled(podFrame.origin, facing, 1.7)), facing, -0.1);
-    podRide = { facing, time: reducedMotion ? 0.8 : 4.5, t: 0, after: 0, from: null };
-    mode = "pod";
+    stand(ground(addScaled(a(podSite), podOut, 1.7)), podOut, -0.1);
+    if (reducedMotion) {
+      podMark = { pos: a(podSite), fwd: podOut };
+      showPod(podMark);
+      mode = "play";
+    } else {
+      const pose = absolute(podFrame, arrival.h);
+      const eye = v(pose.position);
+      const local = (x: THREE.Vector3): V3 => [x.dot(podRight), x.dot(podUp), x.dot(podFwd)];
+      const start = local(eye.clone().sub(POD_SEAT.clone().applyQuaternion(podTilted)).sub(podSite));
+      const vel = local(v(pose.velocity));
+      const facing = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, eye.clone().add(v(pose.look)), new THREE.Vector3(0, 1, 0).applyQuaternion(podTilted)));
+      const time = Math.min(12, Math.max(3, (1.1 * start[1]) / Math.max(8, -vel[1])));
+      podRide = { time, t: 0, after: 0, start, vel, look: podTilted.clone().invert().multiply(facing), from: null };
+      mode = "pod";
+    }
   } else if (shaftArrival) {
     const pose = absolute(frameOf("shaft", "moon"), arrival.h);
     const feet = v(pose.position);
@@ -675,30 +696,40 @@ export function startMoon(o: MoonOptions) {
     return ratio < 1 ? Math.min(95, (2 * Math.atan(tan(70) / ratio) * 180) / Math.PI) : Math.min(70, (2 * Math.atan(tan(100) / ratio) * 180) / Math.PI);
   };
 
+  const smooth = (e0: number, e1: number, x: number) => {
+    const k = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    return k * k * (3 - 2 * k);
+  };
   const ridePod = (dt: number, ride: NonNullable<typeof podRide>) => {
-    const up = v(podFrame.up);
-    const base = v(podFrame.origin);
-    const side = cross(ride.facing, podFrame.up);
     if (!ride.from) {
       ride.t += dt;
-      const u = Math.min(1, ride.t / ride.time);
-      const h = POD_DROP * (1 - (0.35 * u + 0.65 * u * u));
+      const T = ride.time;
+      const u = Math.min(1, ride.t / T);
+      const u2 = u * u;
+      const u3 = u2 * u;
+      const at = (i: number) => (2 * u3 - 3 * u2 + 1) * ride.start[i] + (u3 - 2 * u2 + u) * T * ride.vel[i] + (u3 - u2) * T * (i === 1 ? -POD_TOUCH : 0);
       const pod = view.pod.group;
-      pod.visible = true;
-      view.pod.flame.visible = true;
+      pod.position.copy(podSite).addScaledVector(podRight, at(0)).addScaledVector(podUp, at(1)).addScaledVector(podFwd, at(2));
+      pod.quaternion.slerpQuaternions(podTilted, podUpright, smooth(0.15, 0.6, u));
+      view.pod.flame.visible = u > 0.5;
       view.pod.hinge.rotation.y = 0;
-      pod.position.copy(base).addScaledVector(up, h);
-      pod.quaternion.copy(surfaceFrame(podFrame.up, ride.facing)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(ride.t * 7) * 0.04 * (1 - u), 0, Math.cos(ride.t * 5) * 0.04 * (1 - u))));
-      camera.position.copy(pod.position).addScaledVector(up, 3 + 1.5 * u).add(v(scale(side, 1.2 + 2 * u))).add(v(scale(ride.facing, 1 + 1.5 * u)));
-      camera.quaternion.setFromRotationMatrix(lookAt.lookAt(camera.position, base, v(ride.facing)));
+      const centre = pod.position.clone().addScaledVector(podUp, 0.9);
+      const eye = POD_SEAT.clone().applyQuaternion(pod.quaternion).add(pod.position);
+      const inside = pod.quaternion.clone().multiply(ride.look);
+      const chase = pod.position.clone().addScaledVector(podUp, 2.5 + 1.5 * u).addScaledVector(podRight, 2.2 + 1.5 * u).add(v(scale(podOut, 1.5 + 1.5 * u)));
+      const chaseQ = new THREE.Quaternion().setFromRotationMatrix(lookAt.lookAt(chase, centre, podUp));
+      const b = smooth(1, 2.6, ride.t);
+      camera.position.lerpVectors(eye, chase, b);
+      camera.quaternion.slerpQuaternions(inside, chaseQ, b);
+      pod.visible = camera.position.distanceTo(centre) > 1.4;
       camera.fov = fieldOfView();
       camera.updateProjectionMatrix();
       if (u < 1) return;
-      podMark = { pos: podFrame.origin, fwd: ride.facing };
+      podMark = { pos: a(podSite), fwd: podOut };
       dirty = true;
       showPod(podMark);
       view.pod.hinge.rotation.y = 0;
-      dust.emit(podFrame.origin, podFrame.up, 90, 4.5, 2.2);
+      dust.emit(podMark.pos, podFrame.up, 90, 4.5, 2.2);
       sound.land(9);
       ride.from = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
       return;
