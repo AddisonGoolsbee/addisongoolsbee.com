@@ -7,7 +7,7 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { AXIS, SLOSH, around, ground, handleTop, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
+import { AXIS, LAMP, SLOSH, around, ground, handleTop, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { LANE, MOON, MOON_DIR, THORNS, thornDir, tideAt } from "../../src/worlds/galaxy/planets/tide";
 import { FLOWERS, HUSH_TOP } from "../../src/worlds/galaxy/planets/hush";
 import { EWER, HUSH, TIDE } from "../../src/worlds/galaxy/layout";
@@ -99,13 +99,12 @@ describe("the deep", () => {
   it("keeps the Ewer's rim, handle, spout and foot above the highest slosh", () => {
     const s = setup();
     const spout = s.runtime.blooms.find((b) => b.id === "ewer-on")!.pad;
-    const beacon = s.runtime.beacons.find((b) => b.id === "ewer")!.spot;
     const safe: [string, Spot][] = [
       ["arrival", s.runtime.spotOf("ewer")],
       ["tide landing", s.runtime.spotOf("ewer:tide")],
       ["handle", handleTop(1)],
       ["spout", spout],
-      ["handle's low end", beacon],
+      ["handle's low end", handleTop(4)],
       ["foot", ground(AXIS.clone().negate())],
       ["checkpoint", s.runtime.checkpoints.find((c) => c.planet === "ewer")!.spot],
     ];
@@ -134,20 +133,23 @@ describe("the deep", () => {
     expect(s.character.feet.distanceTo(center)).toBeLessThan(radius);
   });
 
-  it("walks the Ewer's handle from the rim down to the beacon at its low end", () => {
+  it("keeps the Ewer's lamp dark under the sea and lights it in the trough", () => {
     const s = setup();
-    stand(s, "ewer", handleTop(0));
-    let i = 1;
-    let walked = false;
-    for (let f = 0; f < 12 * 60 && !walked && !s.runtime.dying; f++) {
-      const next = handleTop(i).at;
-      if (s.character.feet.distanceTo(next) < 0.6) i = Math.min(4, i + 1);
-      s.character.forward.copy(next).sub(s.character.feet).projectOnPlane(s.character.up).normalize();
-      tick(s, { ...still, z: 1 });
-      walked = s.lit.has("ewer");
+    const beacon = s.runtime.beacons.find((b) => b.id === "ewer")!;
+    expect(beacon.spot.at.distanceTo(ground(LAMP).at)).toBeLessThan(1e-6);
+    let wet = 0;
+    for (let i = 0; i < SLOSH.period * 12; i++) {
+      run(s, 1 / 12);
+      const { center, radius } = sloshAt(s.runtime.t, false);
+      const covered = beacon.spot.at.distanceTo(center) < radius - SLOSH.sunk;
+      expect(beacon.locked!()).toBe(covered);
+      if (covered) wet++;
     }
-    expect(s.runtime.dying).toBe(false);
-    expect(walked).toBe(true);
+    expect(wet / (SLOSH.period * 12)).toBeGreaterThan(0.4);
+    run(s, SLOSH.period, still, () => beacon.locked!());
+    run(s, SLOSH.period, still, () => !beacon.locked!());
+    stand(s, "ewer", beacon.spot);
+    expect(run(s, 1, still, () => s.lit.has("ewer"))).toBe(true);
   });
 
   it("floats the Ewer's water jugs up on the sea and sets them down in the trough", () => {
