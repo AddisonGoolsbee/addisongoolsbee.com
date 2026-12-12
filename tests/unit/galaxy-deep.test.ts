@@ -212,6 +212,9 @@ describe("the deep", () => {
     expect(beacon.mastery).toBe(true);
     expect(beacon.locked!()).toBe(true);
     expect(home.hidden!()).toBe(true);
+    const shellAt = beacon.spot.at.clone().addScaledVector(beacon.spot.up, 1.1);
+    const shell = () => s.world.bodies.some((b) => b.position.distanceTo(shellAt) < 0.01);
+    expect(shell()).toBe(true);
     for (let hit = 1; hit <= 3; hit++) {
       const f = perch(s);
       pound(s, FLOWERS[(FLOWERS.indexOf(f) + 2) % FLOWERS.length]);
@@ -225,6 +228,7 @@ describe("the deep", () => {
     run(s, 4);
     expect(status(s).hushState).toBe("gone");
     expect(home.hidden!()).toBe(false);
+    expect(shell()).toBe(false);
     stand(s, "hush", beacon.spot);
     run(s, 0.5);
     expect(s.lit.has("hush")).toBe(true);
