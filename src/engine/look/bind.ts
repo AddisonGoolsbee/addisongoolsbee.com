@@ -99,13 +99,13 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       last.y = e.clientY;
       return;
     }
-    if (!look.locked) {
+    // Chrome sends a huge movement, and moves at 0,0, while a lock is being granted; a real hand never moves this far in one event.
+    if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
+    if (!look.locked && document.pointerLockElement !== el) {
       const [nx, ny] = relative(e);
       look.pointer(nx, ny);
     }
     if (look.mode === "orbit" && !look.dragging) return;
-    // Chrome sometimes reports one huge movement on lock changes; a real hand never moves this far in one event.
-    if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
     look.move(e.movementX, e.movementY);
   };
   const onDown = (e: PointerEvent) => {

@@ -382,6 +382,40 @@ describe("interact", () => {
     expect(angle).toBeLessThan(0.29);
   });
 
+  it("ignores the moves Chrome sends at the corner while a first click takes the lock, so the grip and its drag are untouched", () => {
+    const drag = (handover: boolean) => {
+      const { interact, crate, camera, look, surface } = scene({}, new Vector3(0, 0.4, -2));
+      crate.scale.setScalar(0.01);
+      crate.updateMatrixWorld();
+      camera.lookAt(crate.position);
+      camera.updateMatrixWorld();
+      let angle = 0;
+      const steps: number[] = [];
+      interact.register({ id: "dial", object: crate, grip: { motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(0, 0, -2) }, move: (a) => void (angle += a, steps.push(a)) } });
+      look.locked = !handover;
+      if (handover) look.pointer(0.5, 0.5);
+      interact.update();
+      mouse(surface, "pointerdown", { clientX: SIZE / 2, clientY: SIZE / 2 });
+      if (handover) {
+        mouse(surface, "pointermove", { movementX: -720, movementY: -450, clientX: 0, clientY: 0 });
+        Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => surface });
+        mouse(surface, "pointermove", { movementX: 0, movementY: 0, clientX: 0, clientY: 0 });
+        mouse(surface, "pointermove", { movementX: 0, movementY: 0, clientX: 0, clientY: 0 });
+        look.locked = true;
+      }
+      for (let i = 0; i < 10; i++) mouse(surface, "pointermove", { movementX: -10, clientX: 0, clientY: 0 });
+      mouse(window, "pointerup");
+      delete (document as { pointerLockElement?: unknown }).pointerLockElement;
+      interact.dispose();
+      return { angle, steps };
+    };
+    const clean = drag(false);
+    const raced = drag(true);
+    expect(clean.angle).toBeGreaterThan(0.3);
+    expect(raced.angle).toBeCloseTo(clean.angle, 6);
+    expect(raced.steps.filter((a) => a !== 0).map((a) => a.toFixed(6))).toEqual(clean.steps.map((a) => a.toFixed(6)));
+  });
+
   it("throws what is held on release even when the aim drifted off the target pressed, but a plain act still needs the same target", () => {
     const sources: string[] = [];
     let holding = true;
