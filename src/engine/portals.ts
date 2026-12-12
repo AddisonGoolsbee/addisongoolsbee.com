@@ -32,6 +32,9 @@ export const ROUTES = {
   desk: "/desk",
   lost: "/lost",
   notFound: "*",
+  lighthouse: "/lighthouse",
+  ringline: "/ringline",
+  "drive-in": "/drive-in",
 } as const;
 
 export type Place = keyof typeof ROUTES;
@@ -242,6 +245,50 @@ const edges = {
     frames: {
       notFound: { unframed: "2D page: the claim tag on the lost path in pages/NotFound" },
       lost: { origin: [9.5, 6.5, 7.5], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  beacon: {
+    from: "moon",
+    to: "lighthouse",
+    both: true,
+    frames: {
+      moon: {
+        origin: [8.131173361925015, -24.21984447807915, 45.17318534402786],
+        up: [0.15579307112260632, -0.47603438398574155, 0.8655170617922573],
+        forward: [0.08433091842423435, 0.8794266684967632, 0.4685051023568576],
+      },
+      lighthouse: { origin: [0.8, -7.065, 17.6], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  headlamp: {
+    from: "station",
+    to: "ringline",
+    both: true,
+    frames: {
+      station: { origin: [2.6, 0, -34.3], up: Y, forward: [-0.3303504247281061, 0, -0.9438583563660174] },
+      ringline: {
+        origin: [2.4837456666072324, 0, 33.061842544897736],
+        up: [0.9703214767358602, 0, 0.2418185927201205],
+        forward: [0.2418185927201205, 0, -0.9703214767358602],
+      },
+    },
+  },
+  "last-stop": {
+    from: "ringline",
+    to: "lighthouse",
+    both: true,
+    frames: {
+      ringline: { origin: [-15.359609690826527, 0, 21.39637563106116], up: [0.5, 0, 0.8660254037844386], forward: [-0.8660254037844386, 0, 0.5] },
+      lighthouse: { origin: [-1.55, -0.13, 28.6], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  comet: {
+    from: "lighthouse",
+    to: "drive-in",
+    both: true,
+    frames: {
+      lighthouse: { origin: [-28.129327050136162, 0.7538614692938608, -28.129327050136173], up: Y, forward: [-0.7071067811865475, 0, -0.7071067811865477] },
+      "drive-in": { origin: [53.176514923962856, 4.181138530706139, 16.40787659122249], up: Y, forward: [-0.9848077530122079, 0, -0.1736481776669304] },
     },
   },
 } satisfies Record<string, Edge>;

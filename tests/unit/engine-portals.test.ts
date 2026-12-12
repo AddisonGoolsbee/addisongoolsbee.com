@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EDGES, absolute, across, basis, frameOf, isFrame, placeOn, relative, type EdgeId, type Frame, type Pose, type V3 } from "../../src/engine/portals";
-import { CARD_DIR, CARD_DISTANCE, HATCH, PAD, POD_SITE, RADIUS, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
-import { cross, headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
+import { CARD_DIR, CARD_DISTANCE, HATCH, HENGE, PAD, POD_SITE, RADIUS, SPAWN, surfaceRadius } from "../../src/worlds/moon/terrain";
+import { addScaled, cross, headingTowards, normalize, scale, tangent } from "../../src/worlds/moon/vec";
 import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/worlds/vault/layout";
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
 import { ROOM } from "../../src/worlds/lab/room";
@@ -10,6 +10,11 @@ import { BERRY, MOON, RING, WICK } from "../../src/worlds/galaxy/layout";
 import { CARD, GALAXY_FRAMES, PERIGEE, PERIGEE_ALTITUDE, fromMoon, fromStation, turnMoon } from "../../src/worlds/galaxy/sky";
 import { DOCK, LANDING, around, inward, planetCenter } from "../../src/worlds/arcade/room/site";
 import { RADIUS as ARCADE_RADIUS, stationAngle } from "../../src/worlds/arcade/room/stations";
+import { CHARACTER } from "../../src/engine/physics3d/controller";
+import { BEACON, COMET, LENS, RAILS, RIDE_UP, WELL, cometDir } from "../../src/worlds/lighthouse/routes";
+import { FLOOR } from "../../src/worlds/ringline/rock";
+import { HEADLAMP, JUNCTION, LAMP_AT, SIGHT, SPUR } from "../../src/worlds/ringline/routes";
+import { LIGHT, lightDir, toLighthouse } from "../../src/worlds/drive-in/routes";
 
 const close = (a: V3, b: V3, eps = 1e-6) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], -Math.log10(eps)));
 const unit = (v: V3): V3 => normalize(v);
@@ -82,7 +87,7 @@ describe("frame conversion", () => {
 
 describe("edge table", () => {
   it("names every edge in the target map with a slot on both sides", () => {
-    const ids: EdgeId[] = ["stage-door", "pod", "moon-pad", "station-dock", "station-undock", "lab", "freight", "berry-launch", "berry-land", "ring", "card", "home-moon", "home-ring", "home-berry", "shaft", "jug", "mouse-hole", "claim-tag"];
+    const ids: EdgeId[] = ["stage-door", "pod", "moon-pad", "station-dock", "station-undock", "lab", "freight", "berry-launch", "berry-land", "ring", "card", "home-moon", "home-ring", "home-berry", "shaft", "jug", "mouse-hole", "claim-tag", "beacon", "headlamp", "last-stop", "comet"];
     expect(Object.keys(EDGES).sort()).toEqual([...ids].sort());
     for (const id of ids) {
       const e = EDGES[id];
@@ -237,5 +242,57 @@ describe("the moon in the galaxy", () => {
       close(f.up, up, 1e-6);
       close(f.origin, vec(body.center.clone().addScaledVector(new THREE.Vector3(...up), body.radius)), 1e-6);
     }
+  });
+});
+
+describe("places B light rides", () => {
+  it("light rides put the body on the beam axis at the default character height", () => {
+    expect(RIDE_UP).toBeCloseTo(CHARACTER.step + (CHARACTER.height - CHARACTER.step) / 2, 6);
+  });
+
+  it("beacon leaves the moon at the cut above the henge sign and the lighthouse well below the jetty", () => {
+    const up = normalize(HENGE);
+    const moon = frameOf("beacon", "moon");
+    close(moon.up, up, 1e-6);
+    const base = scale(up, surfaceRadius(up));
+    const offset = addScaled(base, up, BEACON.cut - RIDE_UP).map((x, i) => moon.origin[i] - x) as V3;
+    expect(Math.hypot(...offset)).toBeCloseTo(BEACON.side, 6);
+    expect(BEACON.side).toBeLessThan(BEACON.radius);
+    close(frameOf("beacon", "lighthouse").origin, [WELL.x, -WELL.cut - RIDE_UP, WELL.z]);
+  });
+
+  it("headlamp frames sit on the parked lamp beam and behind the station eyepiece", () => {
+    const start = 2.65 / FLOOR;
+    const up: V3 = [Math.cos(start), 0, Math.sin(start)];
+    const fwd: V3 = [-Math.sin(start), 0, Math.cos(start)];
+    const ring = frameOf("headlamp", "ringline");
+    close(ring.origin, [0, 1, 2].map((i) => up[i] * (FLOOR + LAMP_AT.y - RIDE_UP) + fwd[i] * (LAMP_AT.z + HEADLAMP.cut)) as V3, 1e-6);
+    close(ring.up, up, 1e-6);
+    close(ring.forward, scale(fwd, -1), 1e-6);
+    const station = frameOf("headlamp", "station");
+    const flat = new THREE.Vector3(SIGHT.dir.x, 0, SIGHT.dir.z).normalize();
+    close(station.forward, flat.toArray() as V3, 1e-6);
+    expect(Math.hypot(station.origin[0] - 2.6, station.origin[2] + 35.6)).toBeLessThan(1.5);
+  });
+
+  it("last stop runs from the spur end to the lighthouse rails", () => {
+    const up: V3 = [Math.cos(JUNCTION), 0, Math.sin(JUNCTION)];
+    const fwd: V3 = [-Math.sin(JUNCTION), 0, Math.cos(JUNCTION)];
+    const ring = frameOf("last-stop", "ringline");
+    close(ring.origin, [0, 1, 2].map((i) => up[i] * FLOOR + fwd[i] * SPUR) as V3, 1e-6);
+    close(ring.forward, fwd, 1e-6);
+    close(frameOf("last-stop", "lighthouse").origin, [RAILS.x, RAILS.y, RAILS.cut]);
+  });
+
+  it("comet frames are the same point of one beam seen from both ends", () => {
+    const lh = frameOf("comet", "lighthouse");
+    const body = new THREE.Vector3(...lh.origin).add(new THREE.Vector3(0, RIDE_UP, 0));
+    close(body.toArray() as V3, LENS.clone().addScaledVector(cometDir(), COMET.cut).toArray() as V3, 1e-6);
+    const di = frameOf("comet", "drive-in");
+    const there = new THREE.Vector3(...di.origin).add(new THREE.Vector3(0, RIDE_UP, 0));
+    close(there.clone().applyMatrix4(toLighthouse()).toArray() as V3, LENS.clone().addScaledVector(cometDir(), COMET.far - COMET.cut).toArray() as V3, 1e-6);
+    close(there.toArray() as V3, LIGHT.pool.clone().add(new THREE.Vector3(0, RIDE_UP, 0)).addScaledVector(lightDir(), COMET.cut).toArray() as V3, 1e-6);
+    const fwd = new THREE.Vector3(...di.forward).transformDirection(toLighthouse());
+    close(fwd.toArray() as V3, lh.forward, 1e-6);
   });
 });
