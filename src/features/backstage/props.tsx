@@ -1,8 +1,9 @@
 import { createEffect, createSignal, For, Index, on, type Component } from "solid-js";
 import type { Rect } from "./layers";
 import { at } from "./room";
+import { RUNGS, rungSpan, type FloorCable, type FloorMark } from "./set";
 import type { Sound } from "./sound";
-import { Stencil, Tape } from "./skins";
+import { Stencil } from "./skins";
 import { createTally, tallyDigits } from "./tally";
 
 export type Breakers = { house: boolean; stars: boolean; dust: boolean; motion: boolean };
@@ -14,15 +15,13 @@ const BREAKERS: { key: keyof Breakers; label: string }[] = [
   { key: "motion", label: "MOTION" },
 ];
 
-export const RoadCase: Component<{ rect: Rect; z: number; u: number; columns: number; breakers: Breakers; onBreaker: (k: keyof Breakers) => void }> = (
-  props,
-) => (
-  <div class="bs-case" style={{ ...at(props.rect, props.z, false), "--u": `${props.u}px` }}>
+export const RoadCase: Component<{ rect: Rect; u: number; columns: number; breakers: Breakers; onBreaker: (k: keyof Breakers) => void }> = (props) => (
+  <div class="bs-case" classList={{ "bs-case-narrow": props.columns < 4 }} style={{ ...at(props.rect, 0, false), "--u": `${props.u}px` }}>
     <span class="bs-case-cap bs-tl" />
     <span class="bs-case-cap bs-tr" />
     <span class="bs-case-cap bs-bl" />
     <span class="bs-case-cap bs-br" />
-    <Stencil class="bs-case-label">ELECTRIC · STAGE RIGHT</Stencil>
+    <Stencil class="bs-case-label">{props.columns < 4 ? "ELECTRIC" : "ELECTRIC · STAGE RIGHT"}</Stencil>
     <div class="bs-panel" style={{ "grid-template-columns": `repeat(${props.columns}, 1fr)` }}>
       <span class="bs-panel-title">BREAKERS</span>
       <For each={BREAKERS}>
@@ -45,9 +44,6 @@ export const RoadCase: Component<{ rect: Rect; z: number; u: number; columns: nu
         )}
       </For>
     </div>
-    <Tape x="72%" y="92%" w="58%" angle={-2} kind="masking">
-      breakers reset when the page turns back
-    </Tape>
     <span class="bs-caster" style={{ left: "16%" }} />
     <span class="bs-caster" style={{ left: "84%" }} />
   </div>
@@ -92,66 +88,21 @@ export const Tally: Component<{ onCount: () => void; reduced: boolean }> = (prop
   );
 };
 
-export const PropTable: Component<{ rect: Rect; z: number; u: number; reduced: boolean; onCount: () => void }> = (props) => (
-  <div class="bs-table" style={at(props.rect, props.z, false)}>
-    <svg class="bs-table-art" viewBox="0 0 300 200" preserveAspectRatio="xMidYMax meet">
-      <g transform="translate(-12 0)">
-        <rect x="18" y="44" width="62" height="68" rx="14" fill="rgba(120,190,255,.22)" stroke="rgba(180,225,255,.55)" stroke-width="2" />
-        <rect x="21" y="62" width="56" height="48" rx="10" fill="rgba(70,150,235,.32)" />
-        <path d="M22 70h54M22 90h54" stroke="rgba(200,235,255,.35)" stroke-width="2" />
-        <rect x="40" y="28" width="18" height="18" fill="rgba(140,200,255,.3)" stroke="rgba(180,225,255,.5)" stroke-width="2" />
-        <rect x="37" y="20" width="24" height="10" rx="2" fill="#2f7fd1" />
-        <path d="M28 52c-2 14-2 34 0 52" stroke="rgba(255,255,255,.35)" stroke-width="3" fill="none" stroke-linecap="round" />
-        <rect x="27" y="76" width="44" height="12" fill="#efe0b8" transform="rotate(-4 49 82)" />
-        <text x="49" y="85" font-size="6.2" text-anchor="middle" fill="#3a3326" transform="rotate(-4 49 82)" font-family="Fredoka, sans-serif">
-          INSTALLATION No. 5
-        </text>
-      </g>
-      <g transform="translate(-20 0)">
-        <circle cx="96" cy="99" r="11" fill="#ff4d6d" />
-        <circle cx="118" cy="99" r="11" fill="#ffcf3f" />
-        <circle cx="107" cy="80" r="11" fill="#2ec4b6" />
-        <path d="M86 96q10 8 20 0M108 96q10 8 20 0M97 77q10 8 20 0" stroke="rgba(255,255,255,.7)" stroke-width="2.5" fill="none" />
-      </g>
-      <g transform="translate(16 0)">
-        <rect x="196" y="95" width="32" height="15" rx="6" fill="#e6d3f0" />
-        <rect x="199" y="97" width="26" height="4" rx="2" fill="rgba(255,255,255,.5)" />
-        <text x="212" y="108" font-size="7" text-anchor="middle" fill="#b39ac4" font-family="Fredoka, sans-serif" font-weight="700">
-          SOAP
-        </text>
-      </g>
-      <g transform="translate(10 0)">
-        <path d="M236 92h46l-6 18h-34z" fill="#8a5a2b" />
-        <path d="M240 98h38M242 104h34" stroke="#5f3c1a" stroke-width="1.5" />
-        <path d="M244 92q15-26 30 0" stroke="#6b4420" stroke-width="2.5" fill="none" />
-        <rect x="253" y="80" width="6" height="13" rx="2" fill="#f1e3c6" />
-        <ellipse cx="256" cy="80" rx="12" ry="6" fill="#d9822b" />
-        <ellipse cx="252" cy="78" rx="4" ry="1.6" fill="rgba(255,255,255,.35)" />
-        <rect x="262" y="86" width="22" height="8" fill="#efe0b8" transform="rotate(10 273 90)" />
-        <text x="273" y="92" font-size="4.6" text-anchor="middle" fill="#3a3326" transform="rotate(10 273 90)" font-family="Fredoka, sans-serif">
-          FORAGED
-        </text>
-      </g>
-      <g>
-        <rect x="0" y="110" width="300" height="9" rx="1.5" fill="#c79a5e" />
-        <rect x="0" y="110" width="300" height="2.5" fill="#e2b97c" />
-        <rect x="8" y="119" width="284" height="10" fill="#8f6a3d" />
-        <rect x="16" y="129" width="7" height="71" fill="#7a5a33" />
-        <rect x="277" y="129" width="7" height="71" fill="#7a5a33" />
-        <path d="M23 150l254 40M277 150l-254 40" stroke="#5f4526" stroke-width="3" />
-        <rect x="104" y="121" width="92" height="7" fill="#efe0b8" transform="rotate(-1 150 124)" />
-        <text x="150" y="126.6" font-size="5.2" text-anchor="middle" fill="#3a3326" transform="rotate(-1 150 124)" font-family="Fredoka, sans-serif">
-          PROPS · HANDS OFF · THAT MEANS YOU
-        </text>
-      </g>
+export const PropTable: Component<{ rect: Rect; u: number }> = (props) => (
+  <div class="bs-table" style={{ ...at(props.rect, 0, false), "--u": `${props.u}px` }}>
+    <svg class="bs-table-art" viewBox="0 110 300 90" preserveAspectRatio="none">
+      <rect x="0" y="110" width="300" height="9" rx="1.5" fill="#c79a5e" />
+      <rect x="0" y="110" width="300" height="2.5" fill="#e2b97c" />
+      <rect x="8" y="119" width="284" height="10" fill="#8f6a3d" />
+      <rect x="16" y="129" width="7" height="71" fill="#7a5a33" />
+      <rect x="277" y="129" width="7" height="71" fill="#7a5a33" />
+      <path d="M23 150l254 40M277 150l-254 40" stroke="#5f4526" stroke-width="3" />
     </svg>
-    <div class="bs-table-tally" style={{ "font-size": `${props.u * 2.3}px` }}>
-      <Tally onCount={props.onCount} reduced={props.reduced} />
-    </div>
+    <span class="bs-table-sign">HANDS OFF</span>
   </div>
 );
 
-export const StageDoor: Component<{ rect: Rect; z: number; u: number; reduced: boolean; sound: Sound; onThrough: () => void }> = (props) => {
+export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: boolean; reduced: boolean; sound: Sound; onThrough: () => void }> = (props) => {
   let door!: HTMLButtonElement;
   const [open, setOpen] = createSignal(false);
   const enter = async () => {
@@ -179,7 +130,7 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; reduced: b
     props.onThrough();
   };
   return (
-    <div class="bs-doorwall" classList={{ "bs-open": open() }} style={{ ...at(props.rect, props.z, false), "--u": `${props.u}px` }}>
+    <div class="bs-doorwall" classList={{ "bs-open": open(), "bs-door-narrow": props.narrow }} style={{ ...at(props.rect, props.z, false), "--u": `${props.u}px`, "--dw": `${props.rect.w}px` }}>
       <svg class="bs-bricks" aria-hidden="true">
         <defs>
           <pattern id="bs-brick" width="44" height="28" patternUnits="userSpaceOnUse">
@@ -211,15 +162,13 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; reduced: b
   );
 };
 
-export const Ladder: Component<{ rect: Rect; z: number }> = (props) => {
-  const rungs = [0, 1, 2, 3, 4, 5].map((i) => 214 - i * 36);
-  const inner = (y: number) => [28 + (20 * (258 - y)) / 248, 72 - (20 * (258 - y)) / 248];
+export const Ladder: Component<{ rect: Rect }> = (props) => {
   return (
-    <div class="bs-prop" style={at(props.rect, props.z)}>
-      <svg viewBox="0 0 100 260" preserveAspectRatio="xMidYMax meet" class="bs-fill">
-        <For each={rungs}>
+    <div class="bs-prop" style={at(props.rect, 0, false)}>
+      <svg viewBox="0 0 100 260" preserveAspectRatio="none" class="bs-fill">
+        <For each={RUNGS}>
           {(y) => {
-            const [a, b] = inner(y);
+            const [a, b] = rungSpan(y);
             return (
               <>
                 <rect x={a - 1} y={y} width={b - a + 2} height="6" fill="#9aa1aa" />
@@ -248,26 +197,6 @@ export const Ladder: Component<{ rect: Rect; z: number }> = (props) => {
     </div>
   );
 };
-
-export const GhostLight: Component<{ rect: Rect; z: number }> = (props) => (
-  <div class="bs-prop bs-ghost" style={at(props.rect, props.z)}>
-    <span class="bs-ghost-glow" />
-    <svg viewBox="0 0 60 200" preserveAspectRatio="xMidYMax meet" class="bs-fill">
-      <path d="M30 150L7 194M30 150l23 44M30 150v46" stroke="#2c2c30" stroke-width="3" stroke-linecap="round" />
-      <circle cx="7" cy="195" r="3" fill="#111" />
-      <circle cx="53" cy="195" r="3" fill="#111" />
-      <rect x="28.4" y="40" width="3.2" height="112" fill="#3a3a40" />
-      <rect x="28.9" y="40" width="1" height="112" fill="#6a6a72" />
-      <circle class="bs-bulb" cx="30" cy="26" r="9" fill="#fff4cf" />
-      <path d="M21 26a9 11 0 0 1 18 0M21 26a9 11 0 0 0 18 0M30 13v26M22 19h16M22 33h16" stroke="#1c1c20" stroke-width="1.2" fill="none" />
-      <rect x="25" y="37" width="10" height="5" fill="#2a2a2e" />
-      <rect x="18" y="160" width="24" height="9" fill="#efe0b8" transform="rotate(-3 30 164)" />
-      <text x="30" y="166" font-size="3.6" text-anchor="middle" fill="#3a3326" transform="rotate(-3 30 164)" font-family="Fredoka, sans-serif">
-        GHOST LIGHT
-      </text>
-    </svg>
-  </div>
-);
 
 export const WorkLight: Component<{ rect: Rect; z: number; lit: boolean }> = (props) => (
   <div class="bs-prop bs-work" classList={{ "bs-dark": !props.lit }} style={at(props.rect, props.z)}>
@@ -311,9 +240,6 @@ export const BackCorner: Component<{ size: number; shown: boolean; onGrab: (e: P
     </span>
   </button>
 );
-
-export type FloorMark = { x: number; z: number; label: string; color: string };
-export type FloorCable = { from: [number, number]; to: [number, number]; bend: number };
 
 export const Floor: Component<{ width: number; height: number; center: number; radius: number; marks: FloorMark[]; cables: FloorCable[]; pools: { x: number; z: number; r: number; color: string }[] }> = (
   props,
@@ -378,6 +304,13 @@ export const Floor: Component<{ width: number; height: number; center: number; r
     </div>
   );
 };
+
+export const Dust: Component<{ m: { width: number; height: number }; z: number; on: boolean }> = (props) => (
+  <div class="bs-dust" classList={{ "bs-dust-on": props.on }} data-testid="backstage-dust" style={at({ x: 0, y: 0, w: props.m.width, h: props.m.height }, props.z, false)}>
+    <span class="bs-motes" />
+    <span class="bs-motes bs-motes-far" />
+  </div>
+);
 
 export const Haze: Component<{ m: { width: number; height: number }; z: number; lit: boolean }> = (props) => (
   <div

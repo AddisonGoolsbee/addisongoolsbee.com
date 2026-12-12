@@ -39,7 +39,7 @@ test.describe("desktop", () => {
   }
 
   for (const id of ["planet-ring", "planet-berry", "moon"]) {
-    test(`dragging ${id} moves it, and it springs back home after the throw`, async ({ page }) => {
+    test(`dragging ${id} throws it, and it rests where it stops`, async ({ page }) => {
       await ready(page);
       const toy = page.getByTestId(id);
       const home = await center(toy);
@@ -52,12 +52,42 @@ test.describe("desktop", () => {
       await page.mouse.up();
       await expect(toy).toHaveAttribute("data-state", "flying");
       await page.mouse.move(5, 5);
-      await expect(toy).toHaveAttribute("data-state", "home", { timeout: 15_000 });
-      const back = await center(toy);
-      expect(Math.abs(back.x - home.x)).toBeLessThan(1);
-      expect(Math.abs(back.y - home.y)).toBeLessThan(1);
+      await expect(toy).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
+      const at = await center(toy);
+      expect(Math.hypot(at.x - home.x, at.y - home.y)).toBeGreaterThan(150);
+      const { width, height } = page.viewportSize()!;
+      expect(at.x).toBeGreaterThan(0);
+      expect(at.x).toBeLessThan(width);
+      expect(at.y).toBeGreaterThan(0);
+      expect(at.y).toBeLessThan(height);
+      await page.waitForTimeout(1_000);
+      const still = await center(toy);
+      expect(Math.hypot(still.x - at.x, still.y - at.y)).toBeLessThan(1);
     });
   }
+
+  test("a held planet stays in front of the card and owns the pointer, even after it lands there", async ({ page }) => {
+    await ready(page);
+    const toy = page.getByTestId("planet-ring");
+    const home = await center(toy);
+    const name = await center(nameEl(page));
+    const to = { x: name.x, y: name.y + 120 };
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(home.x + ((to.x - home.x) * i) / 12, home.y + ((to.y - home.y) * i) / 12);
+    await expect.poll(async () => Math.hypot((await center(toy)).x - to.x, (await center(toy)).y - to.y)).toBeLessThan(20);
+    const over = () => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid="blurb"]'), to);
+    expect(await over()).toBe(false);
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await expect(toy).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
+    const at = await center(toy);
+    expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid="blurb"]'), at)).toBe(false);
+    await page.mouse.move(at.x, at.y);
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.cursor)).toBe("grab");
+    await page.mouse.click(at.x, at.y);
+    await expect(page).toHaveURL("/projects", { timeout: 15_000 });
+  });
 
   test("clicking a planet makes it bounce on its way into its world", async ({ page }) => {
     await ready(page);
@@ -116,7 +146,7 @@ test.describe("desktop", () => {
     const ring = page.getByTestId("planet-ring");
     const home = await center(ring);
     await navButton(page, "party").click();
-    await expect(ring).toHaveAttribute("data-state", "flying");
+    await expect(ring).toHaveAttribute("data-state", "gliding");
     await expect(ring).toHaveAttribute("data-state", "home", { timeout: 15_000 });
     expect((await center(ring)).x).toBeLessThan(home.x - 300);
     await navButton(page, "party").click();
@@ -128,12 +158,12 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("a touch drag throws a planet and it comes back", async ({ page }) => {
+  test("a touch drag throws a planet and it stays where it lands", async ({ page }) => {
     await ready(page);
     const toy = page.getByTestId("planet-ring");
     const home = await center(toy);
     const cdp = await page.context().newCDPSession(page);
-    const touch = (type: string, x: number, y: number) =>
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     await touch("touchStart", home.x, home.y);
     for (let i = 1; i <= 8; i++) await touch("touchMove", home.x - i * 20, home.y - i * 25);
@@ -141,8 +171,11 @@ test.describe("phone", () => {
     await expect.poll(async () => (await center(toy)).y).toBeLessThan(home.y - 100);
     await touch("touchEnd", 0, 0);
     await expect(toy).toHaveAttribute("data-state", "flying");
-    await expect(toy).toHaveAttribute("data-state", "home", { timeout: 15_000 });
-    expect(Math.abs((await center(toy)).y - home.y)).toBeLessThan(1);
+    await expect(toy).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
+    const at = await center(toy);
+    expect(at.y).toBeLessThan(home.y - 100);
+    expect(at.x).toBeGreaterThan(0);
+    expect(at.y).toBeGreaterThan(0);
   });
 
   test("triple tapping the moon bounces it and still opens the secret field", async ({ page }) => {

@@ -110,7 +110,7 @@ function onUp(e: PointerEvent) {
   press = null;
   if (dragging) {
     const max = Math.min(window.innerWidth, window.innerHeight) * 2.4;
-    const [vx, vy] = e.type === "pointercancel" ? [0, 0] : releaseVelocity(samples, max);
+    const [vx, vy] = e.type === "pointercancel" ? [0, 0] : releaseVelocity(samples, max, e.timeStamp);
     item.toy.release(vx, vy);
   } else if (e.type !== "pointercancel") {
     const r = item.el.getBoundingClientRect();

@@ -1,4 +1,5 @@
-import { createEffect, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { STAGE } from "../../engine/physics2d/layers";
 import { joinStage, onTick } from "../../engine/physics2d/loop";
 import type { Stage } from "../../engine/physics2d/stage";
 import { blurbType, changelogVisible, partyModeActive } from "../../utils/state";
@@ -69,7 +70,7 @@ const Cord: Component = () => {
   const [placed, setPlaced] = createSignal(false);
   const available = () => !partyModeActive() && !changelogVisible() && blurbType() === "default" && freeFor("collapse");
   const loose = () => phase() === "falling" || phase() === "down";
-  holdTakeover("collapse", () => phase() !== "idle");
+  holdTakeover("collapse", createMemo(() => phase() !== "idle"));
 
   const main = {} as Strand;
   const float = {} as Strand;
@@ -247,8 +248,10 @@ const Cord: Component = () => {
       return { s, body, handle, vx: 0, vy: 0 };
     });
     const offStep = stage.onStep(() => {
+      const g = stage.gravity;
       for (const b of beads) {
         const r = b.s.rope;
+        r.pull = { x: g.x / STAGE.gravity, y: g.y / STAGE.gravity };
         const v = stage.speed(b.body);
         const dx = v.x - b.vx;
         const dy = v.y - b.vy;
@@ -262,7 +265,10 @@ const Cord: Component = () => {
     });
     return () => {
       offStep();
-      for (const b of beads) stage.remove(b.handle);
+      for (const b of beads) {
+        b.s.rope.pull = { x: 0, y: 1 };
+        stage.remove(b.handle);
+      }
     };
   };
 

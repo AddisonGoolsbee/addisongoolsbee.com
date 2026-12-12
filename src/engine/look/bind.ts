@@ -29,7 +29,7 @@ declare global {
 interface Lender {
   lockable: boolean;
   lend(): void;
-  back(): void;
+  back(again: boolean): void;
 }
 
 const lenders = new Set<Lender>();
@@ -38,10 +38,10 @@ let loans = 0;
 export function borrowLook() {
   if (loans++ === 0) lenders.forEach((l) => l.lend());
   let done = false;
-  return () => {
+  return (again = true) => {
     if (done) return;
     done = true;
-    if (--loans === 0) lenders.forEach((l) => l.back());
+    if (--loans === 0) lenders.forEach((l) => l.back(again));
   };
 }
 
@@ -157,9 +157,9 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
       stop();
       if (relock) document.exitPointerLock();
     },
-    back() {
+    back(again) {
       borrowed = false;
-      if (relock) lock();
+      if (relock && again) lock();
       relock = false;
     },
   };

@@ -1,6 +1,7 @@
-import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector2, WebGLRenderer } from "three";
+import { DirectionalLight, HemisphereLight, MeshBasicMaterial, PerspectiveCamera, Scene, Vector2, WebGLRenderer } from "three";
 import { pocket } from "..";
 import { reducedMotion, setThumbs, thumbs } from "../live";
+import type { ModelSpec } from "../types";
 import { buildModel, disposeModel, type Model } from "./models";
 
 export interface ViewOptions {
@@ -8,6 +9,7 @@ export interface ViewOptions {
   pop?: number;
   clip?: () => HTMLElement | undefined;
   tilt?: number;
+  ghost?: boolean;
 }
 
 interface View extends ViewOptions {
@@ -21,6 +23,7 @@ let canvas: HTMLCanvasElement | undefined;
 let renderer: WebGLRenderer | undefined;
 let scene: Scene | undefined;
 let camera: PerspectiveCamera | undefined;
+let ghost: MeshBasicMaterial | undefined;
 let frame = 0;
 let idle: ReturnType<typeof setTimeout> | undefined;
 let last = 0;
@@ -52,6 +55,7 @@ function boot() {
   scene.add(key, rim);
   camera = new PerspectiveCamera(30, 1, 0.1, 20);
   camera.position.set(0, 0, 3.9);
+  ghost = new MeshBasicMaterial({ color: 0xe8edff, wireframe: true, transparent: true, opacity: 0.22, depthWrite: false });
   last = performance.now();
   frame = requestAnimationFrame(loop);
 }
@@ -60,6 +64,8 @@ function shutdown() {
   idle = undefined;
   cancelAnimationFrame(frame);
   frame = 0;
+  ghost?.dispose();
+  ghost = undefined;
   renderer?.dispose();
   renderer?.forceContextLoss();
   canvas?.remove();
@@ -125,8 +131,10 @@ function loop(t: number) {
     if (!still) v.angle += dt * (v.spin ?? 0.7);
     v.model.tick?.(still ? 0 : t / 1000);
     r.setScissor(x0, vh - y1, x1 - x0, y1 - y0);
+    scene!.overrideMaterial = v.ghost ? ghost! : null;
     draw(v.model, box.left, box.top, box.width, box.height, v.angle, v.tilt ?? 0.18, v.pop ?? 1);
   }
+  scene!.overrideMaterial = null;
   while (queue.length) snap(queue.shift()!);
   settle();
 }
@@ -153,8 +161,10 @@ export function thumb(id: string) {
   boot();
 }
 
-export function addView(el: HTMLElement, id: string, opts: ViewOptions = {}) {
-  const view: View = { el, model: buildModel(pocket.item(id)!.model), angle: Math.random() * Math.PI * 2, ...opts };
+export const addView = (el: HTMLElement, id: string, opts: ViewOptions = {}) => addModel(el, pocket.item(id)!.model, opts);
+
+export function addModel(el: HTMLElement, model: string | ModelSpec, opts: ViewOptions = {}) {
+  const view: View = { el, model: buildModel(model), angle: Math.random() * Math.PI * 2, ...opts };
   views.add(view);
   boot();
   return {

@@ -104,7 +104,7 @@ const Moon: Component = () => {
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
-        <A href="/" data-testid="moon-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base`}>
+        <A href="/" data-testid="moon-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base 2xl:px-6 2xl:py-3 2xl:text-xl`}>
           ← Home
         </A>
         <button

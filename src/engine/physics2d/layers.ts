@@ -7,6 +7,7 @@ export const LAYERS = {
   particle: 32,
   button: 64,
   moon: 128,
+  prop: 256,
 } as const;
 
 export type Layer = keyof typeof LAYERS;

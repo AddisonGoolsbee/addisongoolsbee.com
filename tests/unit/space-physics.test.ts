@@ -50,14 +50,14 @@ describe("releaseVelocity", () => {
     Array.from({ length: n }, (_, i) => ({ x: (vx * i * step) / 1000, y: 0, t: i * step }));
 
   it("measures the recent pointer speed", () => {
-    const [vx, vy] = releaseVelocity(line(10, 16, 1200), 5000);
+    const [vx, vy] = releaseVelocity(line(10, 16, 1200), 5000, 150);
     expect(vx).toBeCloseTo(1200, 3);
     expect(vy).toBe(0);
   });
 
   it("ignores samples older than the window", () => {
     const samples = [{ x: -500, y: 0, t: -400 }, ...line(6, 16, 800)];
-    expect(releaseVelocity(samples, 5000)[0]).toBeCloseTo(800, 3);
+    expect(releaseVelocity(samples, 5000, 90)[0]).toBeCloseTo(800, 3);
   });
 
   it("clamps the speed and keeps the direction", () => {
@@ -65,13 +65,22 @@ describe("releaseVelocity", () => {
       { x: 0, y: 0, t: 0 },
       { x: 300, y: 400, t: 50 },
     ];
-    const [vx, vy] = releaseVelocity(samples, 1000);
+    const [vx, vy] = releaseVelocity(samples, 1000, 60);
     expect(Math.hypot(vx, vy)).toBeCloseTo(1000, 6);
     expect(vx / vy).toBeCloseTo(0.75, 6);
   });
 
   it("is zero without movement", () => {
-    expect(releaseVelocity([{ x: 1, y: 1, t: 0 }], 1000)).toEqual([0, 0]);
+    expect(releaseVelocity([{ x: 1, y: 1, t: 0 }], 1000, 0)).toEqual([0, 0]);
+  });
+
+  it("is zero when the pointer held still before letting go", () => {
+    expect(releaseVelocity(line(10, 16, 1200), 5000, 144 + 200)).toEqual([0, 0]);
+  });
+
+  it("still throws when moves arrive a slow frame apart", () => {
+    const samples = [0, 70, 140].map((t) => ({ x: t * 0.6, y: 0, t }));
+    expect(releaseVelocity(samples, 5000, 230)[0]).toBeCloseTo(600, 3);
   });
 });
 
@@ -87,22 +96,44 @@ describe("Toy", () => {
     expect(toy.scale).toBeGreaterThan(1.1);
   });
 
-  it("flies after a throw, overshoots home and settles there spinning", () => {
+  it("flies after a throw, slows down and rests where it stops", () => {
     const toy = new Toy(lively);
     toy.grab();
     toy.release(1500, 0);
     expect(toy.state).toBe("flying");
-    let farthest = 0;
-    let crossed = false;
-    run(toy, 8, 1 / 60, (t) => {
-      farthest = Math.max(farthest, t.x);
-      if (t.x < -5) crossed = true;
-    });
-    expect(farthest).toBeGreaterThan(200);
-    expect(crossed).toBe(true);
-    expect(toy.state).toBe("home");
-    expect([toy.x, toy.y]).toEqual([0, 0]);
+    run(toy, 8);
+    expect(toy.state).toBe("rest");
+    expect(toy.free).toBe(true);
+    expect(toy.x).toBeGreaterThan(800);
+    expect(toy.y).toBe(0);
     expect(Math.abs(toy.angle)).toBeGreaterThan(1);
+  });
+
+  it("bounces off its limits and stays inside them", () => {
+    const toy = new Toy(lively);
+    toy.limits = { minX: -100, maxX: 200, minY: -50, maxY: 50 };
+    toy.grab();
+    toy.release(3000, -2000);
+    let lowest = 0;
+    run(toy, 8, 1 / 60, (t) => (lowest = Math.min(lowest, t.vx)));
+    expect(lowest).toBeLessThan(0);
+    expect(toy.x).toBeGreaterThanOrEqual(-100);
+    expect(toy.x).toBeLessThanOrEqual(200);
+    expect(toy.y).toBeGreaterThanOrEqual(-50);
+    expect(toy.y).toBeLessThanOrEqual(50);
+    expect(toy.state).toBe("rest");
+  });
+
+  it("is picked up again from where it rests", () => {
+    const toy = new Toy(lively);
+    toy.grab();
+    toy.release(900, 300);
+    run(toy, 8);
+    const at = [toy.x, toy.y];
+    toy.grab();
+    expect([toy.tx, toy.ty]).toEqual(at);
+    toy.shift(50, 50);
+    expect([toy.x, toy.y]).toEqual(at);
   });
 
   it("squashes, stretches and spins when poked", () => {
@@ -141,21 +172,18 @@ describe("Toy", () => {
     expect(toy.scale).toBeCloseTo(1.08, 3);
   });
 
-  it("settles fast and without overshoot under reduced motion", () => {
+  it("drops in place without a throw under reduced motion", () => {
     const toy = new Toy(calm);
     toy.grab();
     toy.hold(200, 0);
     run(toy, 0.3);
+    const dropped = toy.x;
     toy.release(1500, 0);
     let elapsed = 0;
-    let lowest = Infinity;
-    while (toy.step(1 / 60)) {
-      elapsed += 1 / 60;
-      lowest = Math.min(lowest, toy.x);
-    }
-    expect(lowest).toBeGreaterThanOrEqual(0);
+    while (toy.step(1 / 60)) elapsed += 1 / 60;
+    expect(toy.x).toBeCloseTo(dropped, 0);
     expect(elapsed).toBeLessThan(1.5);
-    expect(toy.state).toBe("home");
+    expect(toy.state).toBe("rest");
 
     toy.poke(1);
     elapsed = 0;
@@ -166,7 +194,7 @@ describe("Toy", () => {
   it("glides to a new home", () => {
     const toy = new Toy(lively);
     toy.shift(300, -100);
-    expect([toy.x, toy.y, toy.state]).toEqual([300, -100, "flying"]);
+    expect([toy.x, toy.y, toy.state]).toEqual([300, -100, "gliding"]);
     run(toy, 8);
     expect(toy.state).toBe("home");
   });
