@@ -16,11 +16,13 @@ function lockable() {
     return Promise.resolve();
   });
   el.requestPointerLock = requests as unknown as typeof el.requestPointerLock;
+  const activation = { isActive: false };
+  Object.defineProperty(navigator, "userActivation", { configurable: true, value: activation });
   document.exitPointerLock = () => {
     lockedTo = null;
     document.dispatchEvent(new Event("pointerlockchange"));
   };
-  return { el, requests, escape: () => document.exitPointerLock() };
+  return { el, requests, activation, escape: () => document.exitPointerLock() };
 }
 
 afterEach(() => {
@@ -142,6 +144,7 @@ describe("binding", () => {
     expect(look.yaw).toBeCloseTo(-10 * LOOK.mouse, 10);
     escape();
     expect(look.locked).toBe(false);
+    expect(controls.read().z).toBe(0);
     key("keyup", "KeyW");
     pointer(el, "pointerdown", {});
     expect(requests).toHaveBeenCalledTimes(2);
@@ -182,6 +185,31 @@ describe("binding", () => {
     b.suspend(false);
     key("keydown", "KeyD");
     expect(look.locked).toBe(true);
+    b.dispose();
+  });
+
+  it("takes the lock when a pause lifts right after the click that lifted it, and shows the pause on the look", () => {
+    const { el, requests, activation } = lockable();
+    const look = new Look();
+    const b = bindLook(el, look, { controls: new Controls() });
+    b.suspend(true);
+    expect(look.paused).toBe(true);
+    pointer(el, "pointerdown", {});
+    expect(requests).not.toHaveBeenCalled();
+    activation.isActive = true;
+    b.suspend(false);
+    expect(look.paused).toBe(false);
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(look.locked).toBe(true);
+    document.exitPointerLock();
+    b.suspend(true);
+    pointer(el, "pointerdown", {});
+    activation.isActive = false;
+    b.suspend(false);
+    expect(requests).toHaveBeenCalledTimes(1);
+    b.suspend(true);
+    b.suspend(false);
+    expect(requests).toHaveBeenCalledTimes(1);
     b.dispose();
   });
 
@@ -283,5 +311,58 @@ describe("binding", () => {
     b.dispose();
     touch.dispose();
     expect(root.querySelector("[data-testid=touch-controls]")).toBeNull();
+  });
+
+  it("ignores a pinch and all look while paused, fades the touch controls while paused or hidden, and draws jump as an icon", () => {
+    window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
+    const root = document.createElement("div");
+    Object.defineProperty(root, "clientWidth", { value: 320 });
+    const el = document.createElement("canvas");
+    Object.defineProperty(el, "clientWidth", { value: 320 });
+    root.append(el);
+    document.body.append(root);
+    const look = new Look();
+    const controls = new Controls();
+    const touch = createTouchControls(root, controls);
+    const b = bindLook(el, look, { controls, claim: touch.claim });
+    const layer = root.querySelector<HTMLElement>("[data-testid=touch-controls]")!;
+    const jump = root.querySelector<HTMLButtonElement>("[data-testid=touch-jump]")!;
+    expect(jump.textContent).toBe("");
+    expect(jump.getAttribute("aria-label")).toBe("Jump");
+    expect(jump.querySelector("svg")).not.toBeNull();
+    const base = layer.firstElementChild as HTMLElement;
+    expect(parseFloat(base.style.width)).toBeLessThan(96);
+    expect(parseFloat(base.style.left) + parseFloat(base.style.width) / 2).toBeLessThan(320 * 0.33);
+    const t = (type: string, id: number, x: number, y: number, target: EventTarget = el) => pointer(target, type, { pointerType: "touch", pointerId: id, clientX: x, clientY: y });
+    t("pointerdown", 1, 200, 100);
+    t("pointerdown", 2, 280, 200);
+    t("pointermove", 1, 180, 80);
+    t("pointermove", 2, 300, 220);
+    expect(look.yaw).toBe(0);
+    t("pointerup", 2, 300, 220, window);
+    t("pointermove", 1, 200, 80);
+    expect(look.yaw).toBeLessThan(0);
+    t("pointerup", 1, 200, 80, window);
+    look.set(0, 0);
+    expect(layer.style.opacity).toBe("1");
+    b.suspend(true);
+    expect(layer.style.opacity).toBe("0");
+    t("pointerdown", 3, 200, 100);
+    t("pointermove", 3, 240, 100);
+    t("pointerdown", 4, 60, 200);
+    t("pointermove", 4, 60, 150, window);
+    expect(look.yaw).toBe(0);
+    expect(controls.stick.y).toBe(0);
+    t("pointerup", 3, 240, 100, window);
+    t("pointerup", 4, 60, 150, window);
+    b.suspend(false);
+    expect(layer.style.opacity).toBe("1");
+    touch.show(false);
+    expect(layer.style.opacity).toBe("0");
+    expect(touch.claim(Object.assign(new Event("pointerdown"), { pointerType: "touch", clientX: 40, clientY: 200 }) as PointerEvent)).toBe(false);
+    touch.show(true);
+    expect(layer.style.opacity).toBe("1");
+    b.dispose();
+    touch.dispose();
   });
 });

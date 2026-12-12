@@ -487,7 +487,7 @@ export function createVault(opts: VaultOptions) {
     grabber.throw(aimDir(), character.up);
     return true;
   };
-  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, intercept: throwHeld });
+  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, intercept: (source) => (source === "key" ? !!grabber.held : throwHeld()) });
   const touch = createTouchControls(opts.root, controls);
   const binding = bindLook(opts.canvas, look, { controls, claim: touch.claim });
 

@@ -35,6 +35,15 @@ const mouse = (target: EventTarget, type: string, init: Record<string, unknown> 
   return target.dispatchEvent(e);
 };
 const touch = (target: EventTarget, type: string, x: number, y: number, t = 0) => mouse(target, type, { pointerType: "touch", pointerId: 5, clientX: x, clientY: y, timeStamp: t });
+const click = (target: EventTarget) => {
+  mouse(target, "pointerdown");
+  mouse(target, "pointerup");
+};
+const key = (code: string, target: EventTarget = window) => {
+  const e = new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true });
+  target.dispatchEvent(e);
+  return e.defaultPrevented;
+};
 const label = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-testid=interact-label]")!;
 const crosshair = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-testid=crosshair]")!;
 
@@ -44,8 +53,8 @@ afterEach(() => {
 });
 
 describe("interact", () => {
-  it("shows only the plain name under the crosshair and a click acts, with no key prompt", () => {
-    const { root, interact, crate, surface } = scene();
+  it("shows only the plain name under the crosshair, and a click acts on release over the same thing", () => {
+    const { root, interact, crate, surface, camera } = scene();
     const acted: string[] = [];
     interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
     interact.update();
@@ -54,10 +63,36 @@ describe("interact", () => {
     expect(label(root).style.opacity).toBe("1");
     expect(root.querySelector("kbd")).toBeNull();
     expect(crosshair(root).style.opacity).toBe("1");
-    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE" }));
-    expect(acted).toEqual([]);
     mouse(surface, "pointerdown");
+    expect(acted).toEqual([]);
+    mouse(surface, "pointerup");
     expect(acted).toEqual(["crate"]);
+    mouse(surface, "pointerdown");
+    camera.rotation.y = 1;
+    camera.updateMatrixWorld();
+    mouse(surface, "pointerup");
+    expect(acted).toEqual(["crate"]);
+  });
+
+  it("acts on E or Enter under the crosshair, but not while typing, unlocked, or on nothing", () => {
+    const { root, interact, crate, look, camera } = scene();
+    const acted: string[] = [];
+    interact.register({ id: "crate", object: crate, act: () => acted.push("crate") });
+    interact.update();
+    expect(key("KeyE")).toBe(true);
+    expect(key("Enter")).toBe(true);
+    expect(acted).toEqual(["crate", "crate"]);
+    const field = document.createElement("input");
+    root.append(field);
+    expect(key("KeyE", field)).toBe(false);
+    look.locked = false;
+    expect(key("KeyE")).toBe(false);
+    look.locked = true;
+    camera.rotation.y = 1;
+    camera.updateMatrixWorld();
+    interact.update();
+    expect(key("KeyE")).toBe(false);
+    expect(acted).toEqual(["crate", "crate"]);
   });
 
   it("lets the thing in hand take a click first, telling it whether the click is on a target", () => {
@@ -68,13 +103,13 @@ describe("interact", () => {
     const off = onHandUse((onTarget) => (seen.push(onTarget), take));
     interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
     interact.update();
-    mouse(surface, "pointerdown");
+    click(surface);
     take = true;
-    mouse(surface, "pointerdown");
+    click(surface);
     expect(acted).toEqual(["crate"]);
     expect(seen).toEqual([true, true]);
     off();
-    mouse(surface, "pointerdown");
+    click(surface);
     expect(acted).toEqual(["crate", "crate"]);
   });
 
@@ -86,7 +121,7 @@ describe("interact", () => {
     interact.update();
     expect(interact.hovered).toBeNull();
     expect(label(root).style.opacity).toBe("0");
-    mouse(surface, "pointerdown");
+    click(surface);
     expect(acted).toEqual([]);
     expect(sources).toEqual(["click"]);
   });
@@ -110,7 +145,7 @@ describe("interact", () => {
     a.interact.register({ id: "hatch", label: () => (open ? "Open hatch" : "Hatch"), object: a.crate, act: () => (open = !open) });
     a.interact.update();
     expect(label(a.root).textContent).toBe("Hatch");
-    mouse(a.surface, "pointerdown");
+    click(a.surface);
     a.interact.update();
     expect(label(a.root).textContent).toBe("Open hatch");
     a.interact.dispose();
@@ -329,6 +364,11 @@ describe("interact", () => {
     expect(turns.reduce((s, a) => s + a, 0)).toBeGreaterThan(0.2);
     touch(window, "pointerup", SIZE / 2, SIZE / 2 - 30);
     expect(b.interact.gripping).toBe(false);
+    touch(b.surface, "pointerdown", SIZE / 2 + 20, SIZE / 2 + 20);
+    expect(b.interact.gripping).toBe(true);
+    expect(b.look.aim.x).toBeGreaterThan(0);
+    b.interact.release();
+    expect(b.look.aim).toEqual({ x: 0, y: 0 });
   });
 
   it("on touch, shows an aim point and the name under it: at the finger while it is down, at the centre after", () => {
@@ -355,25 +395,74 @@ describe("interact", () => {
     expect(look.aim).toEqual({ x: 0, y: 0 });
   });
 
-  it("never starts a grip or a tap from a joystick touch", () => {
-    const { root, interact, crate, look, surface } = scene();
+  it("makes a left half touch the stick only on empty space, and a touch that starts on something in reach grabs it", () => {
+    const { root, interact, crate, look, surface } = scene({}, new Vector3(-0.8, 0, -2));
     look.locked = false;
     const controls = new Controls();
     window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
     const pad = createTouchControls(root, controls);
     Object.defineProperty(root, "clientWidth", { value: SIZE });
+    root.getBoundingClientRect = surface.getBoundingClientRect;
     const turns: number[] = [];
     const acted: string[] = [];
-    interact.register({ id: "valve", object: crate, act: () => acted.push("tap"), grip: { motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(-0.5, 0, -2) }, move: (a) => void turns.push(a) } });
-    crate.scale.set(20, 20, 1);
+    interact.register({ id: "valve", object: crate, act: () => acted.push("tap"), grip: { motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(-0.8, 0, -2) }, move: (a) => void turns.push(a) } });
+    crate.scale.set(3, 3, 1);
     crate.updateMatrixWorld();
-    touch(surface, "pointerdown", 40, SIZE / 2, 0);
+    const onCrate = (SIZE / 2) * (1 - 0.8 / (2 * Math.tan((35 * Math.PI) / 180)));
+    touch(surface, "pointerdown", 185, SIZE / 2, 0);
     expect(interact.gripping).toBe(false);
-    touch(window, "pointermove", 60, SIZE / 2 - 30, 50);
-    touch(window, "pointerup", 60, SIZE / 2 - 30, 100);
+    touch(window, "pointermove", 160, SIZE / 2 - 30, 50);
+    expect(controls.stick.x).toBeLessThan(0);
+    touch(window, "pointerup", 160, SIZE / 2 - 30, 100);
     expect(turns).toEqual([]);
     expect(acted).toEqual([]);
+    touch(surface, "pointerdown", onCrate, SIZE / 2 - 40, 200);
+    expect(interact.gripping).toBe(true);
+    expect(controls.stick.x).toBe(0);
+    touch(window, "pointermove", onCrate + 30, SIZE / 2 - 40, 250);
+    expect(turns.length).toBeGreaterThan(0);
+    expect(controls.stick.x).toBe(0);
+    touch(window, "pointerup", onCrate + 30, SIZE / 2 - 40, 300);
+    expect(interact.gripping).toBe(false);
     pad.dispose();
+  });
+
+  it("lets go of a grip on a jump press, from the keyboard or the touch button", () => {
+    const { interact, crate, surface } = scene();
+    const controls = new Controls();
+    const ended: string[] = [];
+    interact.register({ id: "lever", object: crate, grip: { motion: { kind: "slide", axis: new Vector3(0, 1, 0) }, move: () => undefined, end: () => ended.push("end") } });
+    interact.update();
+    mouse(surface, "pointerdown");
+    expect(interact.gripping).toBe(true);
+    controls.press("Space", true);
+    expect(interact.gripping).toBe(false);
+    expect(controls.read().jump).toBe(true);
+    controls.press("Space", false);
+    interact.update();
+    mouse(surface, "pointerdown");
+    expect(interact.gripping).toBe(true);
+    controls.touchJump = true;
+    expect(interact.gripping).toBe(false);
+    expect(ended).toEqual(["end", "end"]);
+  });
+
+  it("hides the crosshair and the name, and ignores clicks, while the look is paused", () => {
+    const { root, interact, crate, look, surface } = scene();
+    const acted: string[] = [];
+    interact.register({ id: "crate", label: "Crate", object: crate, act: () => acted.push("crate") });
+    look.paused = true;
+    interact.update();
+    expect(interact.hovered).toBeNull();
+    expect(crosshair(root).style.opacity).toBe("0");
+    expect(label(root).style.opacity).toBe("0");
+    click(surface);
+    expect(acted).toEqual([]);
+    look.paused = false;
+    interact.update();
+    expect(crosshair(root).style.opacity).toBe("1");
+    click(surface);
+    expect(acted).toEqual(["crate"]);
   });
 
   it("does not pick a hidden mesh inside a target, but a proxy with a hidden material still works", () => {
