@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CARD_DIR, CARD_DISTANCE, DUST, HATCH, HENGE, PAD, RADIUS, SLING, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
+import { CARD_DIR, CARD_DISTANCE, DUST, FAR_SEAM, HATCH, HENGE, PAD, POD_SITE, RADIUS, ROPE_FOOT, SLING, SPAWN, SPAWN_HEADING, DIP, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { buildGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
@@ -37,7 +37,7 @@ function scatter(random: () => number, around: V3, minArc: number, maxArc: numbe
 }
 
 const clearOfSites = (dir: V3, margin: number) =>
-  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin && angleBetween(dir, SLING) * RADIUS > 3 + margin;
+  angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin && angleBetween(dir, SLING) * RADIUS > 3 + margin && angleBetween(dir, POD_SITE) * RADIUS > 4 + margin && angleBetween(dir, ROPE_FOOT) * RADIUS > 3 + margin && angleBetween(dir, FAR_SEAM) * RADIUS > 3 + margin;
 
 export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   const scene = new THREE.Scene();

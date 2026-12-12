@@ -34,6 +34,9 @@ export const HENGE: V3 = normalize([0.18, -0.55, 1]);
 export const DIP = surfacePoint(SPAWN, heading(-28), 0.32);
 export const DUST: V3 = normalize([-0.62, -0.68, -0.39]);
 export const SLING = surfacePoint(SPAWN, heading(70), 8 / RADIUS);
+export const POD_SITE = surfacePoint(SPAWN, heading(150), 0.5);
+export const ROPE_FOOT = CARD_DIR;
+export const FAR_SEAM = normalize([-0.2, -0.95, 0.15]);
 
 export const HATCH_CRATER = 0.17;
 
@@ -52,6 +55,12 @@ const keepClear: { dir: V3; radius: number }[] = [
   { dir: DIP, radius: 0.16 },
   { dir: DUST, radius: 0.12 },
   { dir: SLING, radius: 0.1 },
+];
+
+const keepClearSites: { dir: V3; radius: number }[] = [
+  { dir: POD_SITE, radius: 0.12 },
+  { dir: ROPE_FOOT, radius: 0.1 },
+  { dir: FAR_SEAM, radius: 0.1 },
 ];
 
 function scatterCraters(): Crater[] {
@@ -74,7 +83,9 @@ function scatterCraters(): Crater[] {
     const blocked =
       keepClear.some((k) => angleBetween(k.dir, dir) < k.radius + size * 1.4) ||
       out.some((c) => angleBetween(c.dir, dir) < (c.size + size) * 0.8);
-    if (!blocked) out.push(crater(dir, size, 0.16 + random() * 0.1));
+    if (blocked) continue;
+    const depth = 0.16 + random() * 0.1;
+    if (!keepClearSites.some((k) => angleBetween(k.dir, dir) < k.radius + size * 1.4)) out.push(crater(dir, size, depth));
   }
   return out;
 }
