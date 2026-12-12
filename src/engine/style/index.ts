@@ -24,6 +24,7 @@ import {
   type Scene,
 } from "three";
 import { palette, type PaletteName } from "../../palette";
+import { viewFov, widenFov } from "../view";
 
 export const color = (name: PaletteName | string) => new Color(name in palette ? palette[name as PaletteName] : name);
 
@@ -186,14 +187,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   return renderer;
 }
 
-export function fit(renderer: WebGLRenderer, camera: PerspectiveCamera, el: HTMLElement, fov = 70) {
+export function fit(renderer: WebGLRenderer, camera: PerspectiveCamera, el: HTMLElement, fov?: number) {
   const w = Math.max(1, el.clientWidth);
   const h = Math.max(1, el.clientHeight);
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const portrait = (2 * Math.atan(Math.tan(((fov / 2) * Math.PI) / 180) / camera.aspect) * 180) / Math.PI;
-  camera.fov = camera.aspect < 1 ? Math.min(95, Math.max(fov, portrait * 0.62)) : fov;
+  camera.fov = fov === undefined ? viewFov(camera.aspect) : widenFov(fov, camera.aspect);
   camera.updateProjectionMatrix();
 }
 

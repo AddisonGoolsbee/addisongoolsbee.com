@@ -4,6 +4,7 @@ import { createJug } from "../../src/engine/props/jug";
 import {
   CHARACTER,
   CharacterController,
+  GRAB,
   World,
   box,
   dominantField,
@@ -14,6 +15,7 @@ import {
   sphere,
   uniform,
 } from "../../src/engine/physics3d";
+import { VIEW, viewFov, widenFov } from "../../src/engine/view";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
@@ -247,6 +249,45 @@ describe("character controller", () => {
     expect(cam.position.z).toBeCloseTo(0, 3);
   });
 
+  it("backs the camera off a wall ahead so it never fills the view, and leaves it alone with the wall behind", () => {
+    const w = flat();
+    w.add({ shape: box(4, 3, 0.2), kind: "static", position: v(0, 1.5, -1.5) });
+    const c = new CharacterController(w, { position: v(0, 0, 0) });
+    const cam = new PerspectiveCamera(70);
+    c.input = { x: 0, z: 1, run: false, jump: false };
+    let nearest = Infinity;
+    run(w, 2, () => {
+      c.place(cam, 0, 1, w.fixed, { fov: 70, reduced: true });
+      nearest = Math.min(nearest, -1.4 - cam.position.z);
+    });
+    expect(CHARACTER.standoff).toBeGreaterThanOrEqual(0.4);
+    expect(-nearest).toBeGreaterThan(CHARACTER.standoff - 0.01);
+    c.yaw = Math.PI;
+    c.input = { x: 0, z: -1, run: false, jump: false };
+    run(w, 1.5);
+    c.place(cam, 0, 1, w.fixed, { fov: 70, reduced: true });
+    expect(c.eye(1).z).toBeLessThan(-1.4 + CHARACTER.radius + 0.05);
+    expect(cam.position.z).toBeCloseTo(c.eye(1).z, 3);
+  });
+
+  it("defaults to a calm view: 80 degrees across on a wide screen, at least 55 across on a phone, and widens a given fov on a phone", () => {
+    const across = (aspect: number) => (2 * Math.atan(Math.tan((viewFov(aspect) * Math.PI) / 360) * aspect) * 180) / Math.PI;
+    expect(across(1.6)).toBeCloseTo(VIEW.horizontal, 6);
+    expect(across(16 / 9)).toBeCloseTo(VIEW.horizontal, 6);
+    expect(across(0.55)).toBeCloseTo(VIEW.narrowest, 6);
+    expect(viewFov(0.4)).toBe(VIEW.tallest);
+    expect(widenFov(70, 1.6)).toBe(70);
+    expect(widenFov(70, 0.55)).toBeGreaterThan(85);
+    const w = flat();
+    const c = new CharacterController(w, { position: v(0, 0, 0) });
+    const cam = new PerspectiveCamera(70, 1.6);
+    for (let i = 0; i < 120; i++) c.place(cam, 0, 1, 1 / 60, { reduced: true });
+    expect(cam.fov).toBeCloseTo(viewFov(1.6), 1);
+    const phone = new PerspectiveCamera(70, 0.55);
+    for (let i = 0; i < 120; i++) c.place(phone, 0, 1, 1 / 60, { fov: 70, reduced: true });
+    expect(phone.fov).toBeCloseTo(widenFov(70, 0.55), 1);
+  });
+
   it("is pushed smoothly by a door driven by velocity, never jumped", () => {
     const w = flat();
     const hinge = v(-1, 1.1, 0);
@@ -321,6 +362,42 @@ describe("character controller", () => {
     w.add({ shape: sphere(0.3), position: c.body.position.clone().add(v(3, 0.2, 0)), velocity: v(-14, 0, 0), mass: 30 });
     run(w, 0.4);
     expect(c.body.position.x).toBeLessThan(before.x - 0.2);
+  });
+
+  it("bumps a loose rock far slower than a throw of the same rock, even at a sprint", () => {
+    const w = flat();
+    const rock = w.add({ shape: sphere(0.15), position: v(0, 0.15, -1.5), mass: 2 });
+    const c = new CharacterController(w, { position: v(0, 0, 0) });
+    run(w, 0.5);
+    c.input = { x: 0, z: 1, run: true, jump: false };
+    let peak = 0;
+    run(w, 1.5, () => {
+      peak = Math.max(peak, Math.hypot(rock.velocity.x, rock.velocity.z));
+    });
+    expect(rock.position.z).toBeLessThan(-1.7);
+    expect(peak).toBeLessThan((CHARACTER.shove * CHARACTER.shoveMass) / (CHARACTER.shoveMass + 2) + 0.3);
+    expect(peak * 3).toBeLessThan((GRAB.throwSpeed * GRAB.arm) / (GRAB.arm + 2));
+  });
+
+  it("casts a soft shadow under itself only when asked, and hides it over nothing", () => {
+    const w = flat();
+    const scene = new Scene();
+    new CharacterController(w, { position: v(0, 0, 0) });
+    expect(scene.children).toHaveLength(0);
+    const c = new CharacterController(w, { position: v(3, 0, 0), shadow: scene });
+    run(w, 0.5);
+    const cam = new PerspectiveCamera(70);
+    c.place(cam, 0, 1, w.fixed, { reduced: true });
+    const shadow = scene.children[0];
+    expect(shadow.visible).toBe(true);
+    expect(shadow.position.y).toBeGreaterThan(0);
+    expect(shadow.position.y).toBeLessThan(0.05);
+    expect(Math.hypot(shadow.position.x - 3, shadow.position.z)).toBeLessThan(0.05);
+    c.body.position.set(80, 1, 0);
+    c.place(cam, 0, 1, w.fixed, { reduced: true });
+    expect(shadow.visible).toBe(false);
+    c.dispose();
+    expect(scene.children).toHaveLength(0);
   });
 
   it("rides a moving platform", () => {
