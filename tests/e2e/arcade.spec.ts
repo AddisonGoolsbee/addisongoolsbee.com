@@ -585,6 +585,7 @@ test.describe("arcade oddities", () => {
     for (let n = 0; n < 200 && !(await fallen()); n++) {
       const tilt = (await odd(page)).tilts.jugs;
       await page.mouse.move(c.x, c.y + (tilt >= last ? 70 : -70), { steps: 2 });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       last = tilt;
     }
     await page.mouse.up();

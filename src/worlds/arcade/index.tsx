@@ -6,6 +6,8 @@ import { pocket } from "../../pocket";
 import { KEYS } from "../../secrets/keys";
 import "./pocket";
 import { catalog, type ArcadeGame } from "./catalog";
+import { createLocks } from "./locks";
+import { withRewards } from "./rewards";
 import type { Room } from "./room/scene";
 import { headerBeside, screenSize } from "./room/screen";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
@@ -33,10 +35,12 @@ function devStubs(): ArcadeGame[] {
 declare const __ARCADE_BUILDS__: string[];
 
 const games = [
-  ...catalog(
-    import.meta.glob<ArcadeMeta>("./games/*/meta.ts", { eager: true, import: "default" }),
-    import.meta.glob<ArcadeMount>("./games/*/game.ts", { import: "default" }),
-    new Set(__ARCADE_BUILDS__),
+  ...withRewards(
+    catalog(
+      import.meta.glob<ArcadeMeta>("./games/*/meta.ts", { eager: true, import: "default" }),
+      import.meta.glob<ArcadeMount>("./games/*/game.ts", { import: "default" }),
+      new Set(__ARCADE_BUILDS__),
+    ),
   ),
   ...(import.meta.env.DEV ? devStubs() : []),
 ];
@@ -106,9 +110,12 @@ const Solo: Component<{ game: ArcadeGame }> = (props) => {
 const Arcade: Component = () => {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const current = createMemo(() => games.find((g) => g.meta.id === params.game));
+  const locks = createLocks(games.map((g) => g.meta));
+  onCleanup(locks.dispose);
+  const current = createMemo(() => games.find((g) => g.meta.id === params.game && locks.open(g.meta)));
   const reduced = calm();
   const opening = untrack(current);
+  if (opening) locks.see(opening.meta.id);
   const arrival = take();
   const [mode, setMode] = createSignal<Mode>(opening ? "game" : "room");
   const [best, setBest] = createSignal(0);
@@ -180,8 +187,10 @@ const Arcade: Component = () => {
         scores: bests(),
         dates: Object.fromEntries(games.map((g) => [g.meta.id, dateOf(g.meta.id)])),
         showcases: showcases(),
+        veiled: new Set(games.filter((g) => untrack(() => locks.veiled(g.meta))).map((g) => g.meta.id)),
         arrival: game ? null : arrival,
         onActivate: (i) => void activate(i),
+        onUnveil: locks.see,
         onReset: reset,
         handoff: (route, h) => leave(navigate, route, h, canvas),
         rendered: dissolve,
@@ -208,6 +217,11 @@ const Arcade: Component = () => {
 
   createEffect(() => {
     if (params.game && !current()) setParams({ game: undefined }, { replace: true });
+  });
+
+  createEffect(() => {
+    if (!roomReady()) return;
+    for (const g of games) if (locks.open(g.meta) && locks.veiled(g.meta)) room!.unveil(g.meta.id);
   });
 
   createEffect(() => {
@@ -244,13 +258,15 @@ const Arcade: Component = () => {
             {(g) => {
               const record = () => bests()[g.meta.id];
               return (
-                <tr>
-                  <th scope="row">{g.meta.title}</th>
-                  <Show when={record() !== null} fallback={<td colSpan={2}>Not played</td>}>
-                    <td>{formatRecord(record()!, g.meta.unit)}</td>
-                    <td>{dateOf(g.meta.id) ?? ""}</td>
-                  </Show>
-                </tr>
+                <Show when={!locks.veiled(g.meta)}>
+                  <tr>
+                    <th scope="row">{g.meta.title}</th>
+                    <Show when={record() !== null} fallback={<td colSpan={2}>Not played</td>}>
+                      <td>{formatRecord(record()!, g.meta.unit)}</td>
+                      <td>{dateOf(g.meta.id) ?? ""}</td>
+                    </Show>
+                  </tr>
+                </Show>
               );
             }}
           </For>
@@ -258,7 +274,7 @@ const Arcade: Component = () => {
       </table>
       <For each={games}>
         {(g) => (
-          <Show when={showcases()[g.meta.id]}>
+          <Show when={!locks.veiled(g.meta) && showcases()[g.meta.id]}>
             {(sc) => (
               <p data-testid="arcade-showcase">
                 {g.meta.title}: {sc().title} {sc().caption}
