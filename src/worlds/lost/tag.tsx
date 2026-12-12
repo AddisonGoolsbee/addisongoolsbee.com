@@ -1,6 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { onCleanup, onMount, type Component } from "solid-js";
 import { dissolve, still } from "../../engine/handoff";
+import { carryLock } from "../../engine/look/carry";
 import { edgeOpen } from "../../secrets/keys";
 
 export const SENDER = "lost:sender";
@@ -39,6 +40,7 @@ const ClaimTag: Component<{ returned: boolean }> = (props) => {
       return;
     }
     gone = true;
+    carryLock("/lost");
     sessionStorage.setItem(SENDER, location.pathname + location.search);
     const go = () => navigate("/lost", { state: { handoff: still("claim-tag") } });
     if (calm) return go();

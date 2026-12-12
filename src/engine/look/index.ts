@@ -4,3 +4,4 @@ export { bindLook, borrowLook, looking, typing, type BindOptions, type LookBindi
 export { createTouchControls, onStick, pauseTouch, takeTouch, type TouchControls } from "./touch";
 export { createCrosshair, type Crosshair } from "./crosshair";
 
+export { carried, carrier, carryLock, isSpace } from "./carry";

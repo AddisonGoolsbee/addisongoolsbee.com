@@ -16,7 +16,11 @@ export const inward = (angle: number): V3 => [-Math.sin(angle), 0, Math.cos(angl
 export const planetCenter = (): V3 => [0, -PLANET.ground - PLANET.radius, 0];
 export const groundAt = (r: number) => -PLANET.ground - PLANET.radius + Math.sqrt(PLANET.radius ** 2 - r * r);
 
-export const inGap = (angle: number, pad = 0) => Math.abs(Math.atan2(Math.sin(angle - GAP.angle), Math.cos(angle - GAP.angle))) < GAP.width / 2 + pad;
+export const BRIDGE_GAP = { angle: (13 * Math.PI * 2) / RAIL_SEGMENTS, width: GAP.width };
+export const GAPS = [GAP, BRIDGE_GAP];
+
+const within = (angle: number, gap: { angle: number; width: number }, pad: number) => Math.abs(Math.atan2(Math.sin(angle - gap.angle), Math.cos(angle - gap.angle))) < gap.width / 2 + pad;
+export const inGap = (angle: number, pad = 0) => GAPS.some((gap) => within(angle, gap, pad));
 
 export function stairs() {
   const foot = FLOOR_R + STAIRS.blocks * STAIRS.tread;
