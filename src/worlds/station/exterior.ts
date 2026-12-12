@@ -162,8 +162,8 @@ function windows(b: Builder, from: V3, step: V3, count: number, size: V3) {
 
 export function buildExterior() {
   const b = new Builder();
-  module(b, { axis: 2, center: [0, 1.35, 0], from: 4.2, to: 8.4, r: 1.45, sides: 8, col: HULL, bands: [6.3] });
-  module(b, { axis: 2, center: [0, 1.35, 0], from: 8.4, to: 8.7, r: 1.2, sides: 8, col: HATCH });
+  module(b, { axis: 2, center: [0, 1.15, 0], from: 4.2, to: 8.4, r: 1.7, sides: 8, col: HULL, bands: [6.3] });
+  module(b, { axis: 2, center: [0, 1.15, 0], from: 8.4, to: 8.7, r: 1.45, sides: 8, col: HATCH });
   module(b, { axis: 2, center: [0, 1.35, 0], from: -13.2, to: 4.2, r: 1.8, sides: 8, col: HULL, caps: [0, 0.4], bands: [-9, -4, 1] });
   module(b, { axis: 0, center: [0, 1.15, -10.75], from: -8.6, to: -1.6, r: 1.35, sides: 8, col: FOIL, caps: [0.6, 0] });
   module(b, { axis: 1, center: [0, 0, -20], from: -0.6, to: 5, r: 7.2, sides: 10, col: HULL, caps: [1.4, 1.6], bands: [2.2] });
@@ -173,7 +173,6 @@ export function buildExterior() {
   module(b, { axis: 0, center: [0, 1.4, -20], from: 6.6, to: 8.6, r: 1.2, sides: 8, col: BAND });
   module(b, { axis: 2, center: [0, 1.8, 0], from: -37.4, to: -26.6, r: 3.8, sides: 10, col: HULL, caps: [1.6, 0], bands: [-33.2, -29.8] });
   module(b, { axis: 2, center: [0, 1.8, 0], from: -39.1, to: -38.9, r: 1.6, sides: 10, col: GLASS });
-  module(b, { axis: 0, center: [0, 1.2, -33], from: -9, to: -4.6, r: 1.05, sides: 8, col: POD, caps: [0.9, 0] });
   module(b, { axis: 1, center: [0, 0, -20], from: 6.4, to: TRUSS_Y, r: 0.55, sides: 6, col: BAND });
   module(b, { axis: 1, center: [-13.6, 0, -20], from: 8, to: TRUSS_Y, r: 0.4, sides: 6, col: BAND });
   module(b, { axis: 1, center: [16.5, 0, -20], from: 8.3, to: TRUSS_Y, r: 0.4, sides: 6, col: BAND });
@@ -193,12 +192,20 @@ export function buildExterior() {
   windows(b, [24.5, 4.2, -21.4], [0, 0, 1.4], 3, [0.08, 0.45, 0.6]);
   windows(b, [-8.7, 1.4, -10.75], [0, 0, 0], 1, [0.08, 0.5, 0.5]);
   windows(b, [0, 5.1, -18], [-2, 0, 0], 3, [0.5, 0.08, 0.5]);
+  return baked(b);
+}
+
+export function buildExteriorPod() {
+  const b = new Builder();
+  module(b, { axis: 0, center: [0, 1.2, -33], from: -9, to: -4.6, r: 1.6, sides: 8, col: POD, caps: [0.9, 0] });
+  return baked(b);
+}
+
+function baked(b: Builder) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(b.positions, 3));
   g.setAttribute("color", new THREE.BufferAttribute(b.bake(sunBake(1.0, "#6b7398", "#262b48"), false), 3));
-  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }));
-  mesh.matrixAutoUpdate = false;
-  return mesh;
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }));
 }
 
 const chase = Array.from({ length: 8 }, (_, i) => ({ pos: [-21 + i * 6, TRUSS_Y + TRUSS_HALF + 0.15, TRUSS_Z + TRUSS_HALF] as V3, color: "#ffb347", phase: i / 8, size: 0.16 }));

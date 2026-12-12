@@ -18,6 +18,7 @@ import {
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { box, convex, type World } from "../../engine/physics3d";
 import { color, faceted, paint, toon, withOutline } from "../../engine/style";
+import { CROSS, HATCH_H, HATCH_OPEN, HATCH_W, TUBE } from "../station/passage";
 
 export const ROOM = { halfX: 6, halfZ: 8, height: 5, bayHalf: 4.2, bayTop: 4.3, rail: 1.45 };
 
@@ -28,6 +29,10 @@ export interface Room {
   ring: Mesh;
   drop: { feather: Vector3; ball: Vector3 };
 }
+
+export const DOOR = { x: 3.6, half: HATCH_W / 2, height: 2.3, open: 1.25 };
+export const PASSAGE = { x0: DOOR.x - DOOR.half, x1: DOOR.x + DOOR.half, cross: ROOM.halfZ + CROSS, end: ROOM.halfZ + TUBE };
+const PANE = { x0: -0.8, x1: 0.8, z0: -3.4, z1: -1 };
 
 export const DROP = { x: 3.6, z: -5.2, gap: 0.65, release: 3.9 };
 
@@ -64,10 +69,94 @@ function sign(text: string, w: number, h: number) {
   return new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map: t, toneMapped: false }));
 }
 
+function floor(world: World, g: Group) {
+  const { halfX: X, halfZ: Z } = ROOM;
+  const x0 = -X - 0.5;
+  const x1 = X + 0.5;
+  const z0 = -Z - 0.5;
+  const z1 = Z + 0.5;
+  const slab = (a: number, b: number, c: number, d: number) => solid(world, g, [b - a, 1, d - c], [(a + b) / 2, -0.5, (c + d) / 2], "dusk");
+  slab(x0, PANE.x0, z0, z1);
+  slab(PANE.x1, x1, z0, z1);
+  slab(PANE.x0, PANE.x1, z0, PANE.z0);
+  slab(PANE.x0, PANE.x1, PANE.z1, z1);
+  const w = PANE.x1 - PANE.x0;
+  const d = PANE.z1 - PANE.z0;
+  const glass = new Mesh(new BoxGeometry(w, 0.04, d), new MeshToonMaterial({ color: color("crystal"), transparent: true, opacity: 0.12, depthWrite: false }));
+  glass.position.set((PANE.x0 + PANE.x1) / 2, -0.02, (PANE.z0 + PANE.z1) / 2);
+  g.add(glass);
+  world.add({ shape: box(w, 0.04, d), kind: "static", position: glass.position.clone(), friction: 0.8, restitution: 0.1 });
+  for (const [sx, sz, px, pz] of [
+    [w + 0.16, 0.08, 0, PANE.z0 - 0.04],
+    [w + 0.16, 0.08, 0, PANE.z1 + 0.04],
+    [0.08, d, PANE.x0 - 0.04, (PANE.z0 + PANE.z1) / 2],
+    [0.08, d, PANE.x1 + 0.04, (PANE.z0 + PANE.z1) / 2],
+  ]) {
+    const rim = new Mesh(new BoxGeometry(sx, 0.02, sz), toon("gold"));
+    rim.position.set(px, 0.01, pz);
+    g.add(rim);
+  }
+}
+
+function backWall(world: World, g: Group) {
+  const { halfX: X, halfZ: Z, height: H } = ROOM;
+  const z = Z + 0.25;
+  solid(world, g, [PASSAGE.x0 + X + 0.5, H, 0.5], [(PASSAGE.x0 - X - 0.5) / 2, H / 2, z], "night");
+  solid(world, g, [X + 0.5 - PASSAGE.x1, H, 0.5], [(PASSAGE.x1 + X + 0.5) / 2, H / 2, z], "night");
+  solid(world, g, [HATCH_W, H - HATCH_H, 0.5], [DOOR.x, (H + HATCH_H) / 2, z], "night");
+}
+
+const HUB_FLOOR = "#3f4562";
+const HUB_WALL = "#dcd8cc";
+const HUB_CEIL = "#c8c9cf";
+const HUB_TRIM = "#2fc6b3";
+
+function passage(world: World, g: Group) {
+  const z0 = ROOM.halfZ + 0.5;
+  const z1 = PASSAGE.end;
+  const zc = (z0 + z1) / 2;
+  const len = z1 - z0;
+  solid(world, g, [HATCH_W, 1, len], [DOOR.x, -0.5, zc], HUB_FLOOR);
+  solid(world, g, [0.08, HATCH_H, len], [PASSAGE.x0 - 0.04, HATCH_H / 2, zc], HUB_CEIL);
+  solid(world, g, [0.08, HATCH_H, len], [PASSAGE.x1 + 0.04, HATCH_H / 2, zc], HUB_CEIL);
+  solid(world, g, [HATCH_W + 0.16, 0.08, len], [DOOR.x, HATCH_H + 0.04, zc], HUB_CEIL);
+  for (const z of [z1 - 0.6, z1 - 1.4]) {
+    const strip = new Mesh(new BoxGeometry(HATCH_W, 0.06, 0.1), new MeshBasicMaterial({ color: color(HUB_TRIM) }));
+    strip.position.set(DOOR.x, HATCH_H - 0.03, z);
+    g.add(strip);
+  }
+  world.add({ shape: box(HATCH_W, HATCH_H, 0.1), kind: "static", position: new Vector3(DOOR.x, HATCH_H / 2, z1 + 0.08) });
+
+  const part = (size: [number, number, number], at: [number, number, number], tint: string) => {
+    const m = new Mesh(new BoxGeometry(...size), toon(tint));
+    m.position.set(...at);
+    g.add(m);
+    return m;
+  };
+  part([0.16, HATCH_H + 0.16, 0.22], [PASSAGE.x0 - 0.08, (HATCH_H + 0.16) / 2, z1 + 0.09], HUB_TRIM);
+  part([0.16, HATCH_H + 0.16, 0.22], [PASSAGE.x1 + 0.08, (HATCH_H + 0.16) / 2, z1 + 0.09], HUB_TRIM);
+  part([HATCH_W + 0.32, 0.16, 0.22], [DOOR.x, HATCH_H + 0.08, z1 + 0.09], "#262b40");
+  const hub = z1 + 0.2;
+  const deep = 4;
+  part([6, 0.02, deep], [DOOR.x, -0.01, hub + deep / 2], HUB_FLOOR);
+  part([6, 4.5, 0.1], [DOOR.x, 2.25, hub + deep], HUB_WALL);
+  part([0.1, 4.5, deep], [DOOR.x - 3, 2.25, hub + deep / 2], HUB_WALL);
+  part([0.1, 4.5, deep], [DOOR.x + 3, 2.25, hub + deep / 2], HUB_WALL);
+  part([6, 0.1, deep], [DOOR.x, 4.5, hub + deep / 2], HUB_CEIL);
+  part([6, 0.12, 0.02], [DOOR.x, 0.38, hub + deep - 0.06], HUB_TRIM);
+  const hinge = new Group();
+  hinge.position.set(PASSAGE.x0, 0, z1 + 0.1);
+  hinge.rotation.y = HATCH_OPEN;
+  g.add(hinge);
+  const hatch = new Mesh(new BoxGeometry(HATCH_W, HATCH_H - 0.04, 0.06), toon(HUB_TRIM));
+  hatch.position.set(HATCH_W / 2, HATCH_H / 2, 0);
+  hinge.add(hatch);
+}
+
 export function buildRoom(world: World): Room {
   const g = new Group();
   const { halfX: X, halfZ: Z, height: H, bayHalf, bayTop, rail } = ROOM;
-  solid(world, g, [X * 2 + 1, 1, Z * 2 + 1], [0, -0.5, 0], "dusk");
+  floor(world, g);
   for (let i = -X + 1; i < X; i += 2) {
     const strip = new Mesh(new BoxGeometry(0.04, 0.01, Z * 2 - 0.4), new MeshBasicMaterial({ color: color("lagoon-deep") }));
     strip.position.set(i, 0.006, 0);
@@ -75,7 +164,8 @@ export function buildRoom(world: World): Room {
   }
   solid(world, g, [0.5, H, Z * 2 + 1], [-X - 0.25, H / 2, 0], "night");
   solid(world, g, [0.5, H, Z * 2 + 1], [X + 0.25, H / 2, 0], "night");
-  solid(world, g, [X * 2 + 1, H, 0.5], [0, H / 2, Z + 0.25], "night");
+  backWall(world, g);
+  passage(world, g);
   solid(world, g, [X * 2 + 1, 0.4, Z * 2 + 1], [0, H + 0.2, 0], "abyss");
   const side = X - bayHalf;
   solid(world, g, [side, H, 0.5], [-X + side / 2, H / 2, -Z - 0.25], "night");
@@ -142,18 +232,18 @@ export function buildRoom(world: World): Room {
   title.position.set(0, 3.3, Z - 0.01);
   title.rotation.y = Math.PI;
   g.add(title);
-  const door = new Mesh(paint(faceted(new BoxGeometry(1.4, 2.3, 0.08)), "turquoise", 0.03), toon("#ffffff", { vertexColors: true }));
-  door.position.set(3.6, 1.15, Z - 0.05);
+  const door = new Mesh(paint(faceted(new BoxGeometry(HATCH_W, DOOR.height, 0.08)), "turquoise", 0.03), toon("#ffffff", { vertexColors: true }));
+  door.position.set(DOOR.x, DOOR.height / 2, Z - 0.05);
   withOutline(door);
   g.add(door);
-  const doorSign = sign("HOME", 1, 0.32);
-  doorSign.position.set(3.6, 2.55, Z - 0.02);
+  const doorSign = sign("STATION", 1.2, 0.32);
+  doorSign.position.set(DOOR.x, 2.55, Z - 0.02);
   doorSign.rotation.y = Math.PI;
   g.add(doorSign);
   const knob = new Mesh(new CylinderGeometry(0.05, 0.05, 0.08, 8), toon("gold"));
   knob.rotation.x = Math.PI / 2;
-  knob.position.set(3.1, 1.1, Z - 0.12);
-  g.add(knob);
+  knob.position.set(DOOR.half - 0.2, -0.05, -0.07);
+  door.add(knob);
 
   const pad = new Vector3(0, 0, -Z + 1.7);
   const base = new Mesh(faceted(new CylinderGeometry(0.9, 1, 0.12, 8)), toon("night"));

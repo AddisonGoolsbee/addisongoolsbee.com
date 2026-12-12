@@ -1,11 +1,15 @@
 import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
+import type { Handoff } from "../../engine/handoff";
 import { createInteract } from "../../engine/interact";
 import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
+import { absolute, frameOf, relative, type Pose } from "../../engine/portals";
 import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { createAirlockView } from "./airlockView";
+import { createCollar, LEAF_SIZE, UNDOCK_AT } from "./collar";
+import { APPROACH, dockPath, INTRO_TIME } from "./dock";
 import { bayDoor, CELL_CRATE } from "./bayView";
 import { createCubeView } from "./cubeView";
 import { CHAIN, createCrew, VENDING_PLACE } from "./crew";
@@ -19,6 +23,7 @@ import { createGrowView } from "./growView";
 import { createJugs } from "./jugs";
 import { restoreLoose, snapLoose, type Loose } from "./loose";
 import { createNookView } from "./nookView";
+import { CROSS, HATCH_H, HATCH_W, TUBE } from "./passage";
 import { Player } from "./player";
 import { ITEM, PLACE, UNLOCK } from "./pocket";
 import { capacity, createGrid, drawn, LOADS, type Load } from "./power";
@@ -27,8 +32,11 @@ import { buildRooms } from "./rooms";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
 import { StationSound } from "./sound";
-import { BEACONS, buildExterior } from "./exterior";
-import { buildMoon, buildScopeField, buildStars, SCOPE_LAYER } from "./space";
+import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
+import { createLabHatch } from "./labHatch";
+import { buildMoonBelow, MOON_SCALE, moonMatrix } from "./moonBelow";
+import { createPodRig, HANDOFF, RELEASE, SEAT_EYE, SEAT_PITCH, SEAT_YAW, SETTLE } from "./podRide";
+import { buildScopeField, buildStars, SCOPE_LAYER } from "./space";
 import { Targets, type Target } from "./targets";
 import { createTinker, partMesh, PARTS, SNAP, type Part } from "./tinker";
 import { createUvView } from "./uvView";
@@ -60,10 +68,11 @@ export interface StationOptions {
   hud: {
     ready(): void;
     state(patch: Partial<HudState>): void;
-    fade(color: string, opacity: number, ms: number): void;
     intro(on: boolean): void;
   };
-  navigate(path: string): void;
+  arrival: Handoff | null;
+  leave(route: string, handoff: Handoff): void;
+  shown(): void;
 }
 
 const VISIBLE: Record<Area, Area[]> = {
@@ -79,7 +88,9 @@ const VISIBLE: Record<Area, Area[]> = {
 
 const G = 9.8;
 const region = (min: V3, max: V3) => new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
-const INTRO_TIME = 5.2;
+const SEAT_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(SEAT_PITCH, SEAT_YAW, 0, "YXZ"));
+const STATION_POD = frameOf("pod", "station");
+const yawOf = (d: V3) => Math.atan2(-d[0], -d[2]);
 const SOCKET = new THREE.Vector3(0, 0.75, -18.55);
 const LODGER_HOME: V3 = [18, 4, -16];
 
@@ -103,11 +114,14 @@ export function createStation(o: StationOptions) {
   for (const r of rooms.meshes) scene.add(r.mesh);
   const exterior = buildExterior();
   scene.add(exterior);
-  const moon = buildMoon();
-  scene.add(moon);
+  const exteriorPod = buildExteriorPod();
+  scene.add(exteriorPod);
+  const moon = buildMoonBelow(moonMatrix());
+  scene.add(moon.group);
   const stars = buildStars();
   scene.add(stars, buildScopeField(SCOPE_EYE, MISSING_STAR));
-  for (const o of [moon, stars]) o.layers.enable(SCOPE_LAYER);
+  moon.group.traverse((m) => m.layers.enable(SCOPE_LAYER));
+  stars.layers.enable(SCOPE_LAYER);
   const beacons = BEACONS.map((b) => {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(b.size, 0), new THREE.MeshBasicMaterial({ color: b.color }));
     m.position.set(...b.pos);
@@ -127,7 +141,7 @@ export function createStation(o: StationOptions) {
   const litLamp = new THREE.Color("#fff4e2");
 
   const stationFields: GravityField[] = [
-    uniform(new THREE.Vector3(0, -G, 0), region([-6.5, -1, -38], [6.5, 5.2, 6]), 0.05),
+    uniform(new THREE.Vector3(0, -G, 0), region([-6.5, -1, -38], [6.5, 5.2, 8.5]), 0.05),
     uniform(new THREE.Vector3(0, -G, 0), region([-8.2, -1, -12.6], [-6.5, 3, -9]), 0.05),
     uniform(new THREE.Vector3(0, -G, 0), region([-9.38, -1, -21.4], [-6.5, 3, -18.6]), 0.05),
     uniform(new THREE.Vector3(0, -G, 0), region([6.5, -1, -21.6], [9.38, 3, -18.4]), 0.05),
@@ -157,13 +171,18 @@ export function createStation(o: StationOptions) {
 
   const play = sound.play.bind(sound);
   let alive = true;
-  let mode: Mode = calm || progress.seen ? "play" : "intro";
+  const arrival = o.arrival;
+  const docking = arrival?.edge === "station-dock";
+  const fromLab = arrival?.edge === "lab" ? absolute(frameOf("lab", "station"), arrival) : null;
+  let mode: Mode = !calm && (docking || (!arrival && !progress.seen)) ? "intro" : "play";
   let introT = 0;
 
   const PLAY_PITCH: [number, number] = [-1.3, 1.3];
-  const resume = progress.airlock ? progress.spot : null;
-  const startYaw = resume ? resume.yaw : SPAWN.yaw + (o.root.clientWidth < o.root.clientHeight * 0.8 ? 0.7 : 0.25);
+  const resume = !arrival && progress.airlock ? progress.spot : null;
+  const startYaw = fromLab ? yawOf(fromLab.look) : resume ? resume.yaw : SPAWN.yaw + (o.root.clientWidth < o.root.clientHeight * 0.8 ? 0.7 : 0.25);
   const look = new Look({ yaw: startYaw, pitchRange: PLAY_PITCH });
+  if (fromLab) look.set(startYaw, Math.asin(fromLab.look[1]));
+  const dock = dockPath(docking ? arrival : null, startYaw);
   let playView = { yaw: startYaw, pitch: 0 };
   const eye = new THREE.Vector3();
   const near = new THREE.Vector3();
@@ -296,6 +315,21 @@ export function createStation(o: StationOptions) {
   });
   deck.targets.forEach((t) => targets.add(withOffer(t)));
   const podHatch = kinematic([0.1, 2.2, 1.6], deck.hatch.position);
+  const pod = createPodRig(scene);
+  let boarded = false;
+  const launchFrom = new THREE.Vector3();
+  const launchQ = new THREE.Quaternion();
+
+  const labHatch = createLabHatch(scene, { play, open: !!fromLab });
+  labHatch.targets.forEach((t) => targets.add(t));
+  labHatch.colliders.forEach(addStatic);
+  const hatchPose = labHatch.pose();
+  const labDoor = physics.add({ shape: box(HATCH_W, HATCH_H - 0.04, 0.06), kind: "kinematic", position: hatchPose.position.clone(), quaternion: hatchPose.quaternion.clone() });
+  let labArmed = false;
+  const collar = createCollar(scene, { play, open: mode === "intro" });
+  collar.targets.forEach((t) => targets.add(t));
+  const collarLeaves = collar.update(0, true).map((p) => kinematic(LEAF_SIZE, p));
+  let departure: { route: string; handoff: Handoff } | null = null;
 
   const bayDoorMesh = bayDoor();
   scene.add(bayDoorMesh);
@@ -345,7 +379,8 @@ export function createStation(o: StationOptions) {
     pocket.onUse(ITEM.glowbulb, () => tinker.wake()),
   );
 
-  const player = new Player(physics, new THREE.Vector3(...(resume ? resume.pos : SPAWN.pos)));
+  const player = new Player(physics, new THREE.Vector3(...(fromLab ? fromLab.position : resume ? resume.pos : SPAWN.pos)));
+  if (fromLab) player.controller.body.velocity.set(...fromLab.velocity);
   let area: Area = "airlock";
   let walked = 0;
   const lastFeet = player.feet.clone();
@@ -418,7 +453,37 @@ export function createStation(o: StationOptions) {
     mode = "launch";
     launchT = 0;
     play("launch");
-    o.hud.fade("#fff5dc", 1, 2400);
+    player.grabber.release();
+    launchFrom.copy(camera.position);
+    launchQ.copy(camera.quaternion);
+  };
+
+  const board = () => {
+    boarded = true;
+    pod.board([deck.pod, deck.hatch, exteriorPod]);
+    const keep = new Set<THREE.Object3D>([exterior, pod.rig, moon.group, stars, hemi, lamp, ...beacons.map((b) => b.mesh)]);
+    for (const child of scene.children) child.visible = keep.has(child);
+    look.pitchRange = [-1.45, 1.2];
+    look.set(SEAT_YAW, SEAT_PITCH);
+  };
+
+  const ride = (dt: number) => {
+    launchT += dt;
+    pod.step(launchT);
+    if (launchT < SETTLE) {
+      const u = launchT / SETTLE;
+      const e = u * u * (3 - 2 * u);
+      camera.position.lerpVectors(launchFrom, SEAT_EYE, e);
+      camera.quaternion.slerpQuaternions(launchQ, SEAT_Q, e);
+      return;
+    }
+    if (!boarded) board();
+    pod.eye(camera.position);
+    camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, "YXZ")).premultiply(pod.rig.quaternion);
+    if (launchT < HANDOFF) return;
+    const rel = relative(STATION_POD, { position: camera.position.toArray(), look: camera.getWorldDirection(tmp).toArray(), velocity: pod.velocity.toArray() });
+    const down = (v: V3): V3 => [v[0] / MOON_SCALE, v[1] / MOON_SCALE, v[2] / MOON_SCALE];
+    departure = { route: "/moon", handoff: { edge: "pod", phase: "ride", t: launchT - RELEASE, offset: down(rel.offset), yaw: rel.yaw, pitch: rel.pitch, velocity: down(rel.velocity) } };
   };
 
   const controls = new Controls();
@@ -520,10 +585,11 @@ export function createStation(o: StationOptions) {
   observer.observe(o.root);
 
   const setVisible = (a: Area) => {
+    if (mode === "launch") return;
     const show = VISIBLE[a];
-    for (const r of rooms.meshes) r.mesh.visible = mode === "intro" ? false : show.includes(r.area);
+    for (const r of rooms.meshes) r.mesh.visible = (mode !== "intro" || introT >= APPROACH) && show.includes(r.area);
     exterior.visible = mode === "intro";
-    moon.visible = mode === "intro" || a === "deck" || a === "hub";
+    collar.ship.visible = mode !== "intro" && (a === "airlock" || a === "spine");
   };
 
   const endIntro = () => {
@@ -532,7 +598,7 @@ export function createStation(o: StationOptions) {
     progress.seen = true;
     save();
     o.hud.intro(false);
-    o.hud.fade("#05070f", 0, calm ? 0 : 700);
+    collar.shut();
     setVisible(area);
   };
   if (mode === "intro") o.hud.intro(true);
@@ -568,8 +634,6 @@ export function createStation(o: StationOptions) {
     pocket.unlock(UNLOCK.cell);
   };
 
-  const introFrom = new THREE.Vector3(36, 16, 44);
-  const introTo = new THREE.Vector3(0, 1.6, 12);
   let raf = 0;
   let last = performance.now();
 
@@ -610,9 +674,10 @@ export function createStation(o: StationOptions) {
     const g = physics.gravityAt(c.body.position, tmp).length();
     const zeroG = g < 0.6;
     const playing = mode === "play";
-    if (suspended !== !playing) {
-      binding.suspend((suspended = !playing));
-      look.enabled = playing || mode === "scope";
+    const free = playing || boarded;
+    if (suspended !== !free) {
+      binding.suspend((suspended = !free));
+      look.enabled = free || mode === "scope";
       touch.layer.style.visibility = playing ? "" : "hidden";
     }
     c.yaw = look.yaw;
@@ -629,6 +694,9 @@ export function createStation(o: StationOptions) {
     for (const [i, leaf] of airlockLeaves.entries()) place(leaf, tmp.set((i ? 0.4 : -0.4) + (i ? 1 : -1) * airlock.model.door * 0.82, 1.1, 0), dt);
     place(cubeDoor, tmp.copy(cube.door.position), dt);
     place(podHatch, tmp.copy(deck.hatch.position), dt);
+    const hp = labHatch.pose();
+    labDoor.drive(hp.position, hp.quaternion, dt);
+    collar.update(dt, calm).forEach((p, i) => place(collarLeaves[i], p, dt));
     if (grid.on.bay && bayOpen < 1) bayOpen = Math.min(1, bayOpen + dt / 2.2);
     bayDoorMesh.position.y = (calm ? Math.round(bayOpen) : 1 - (1 - bayOpen) ** 3) * 2.62;
     place(bayDoorBody, tmp.set(9.45, 1.3 + bayDoorMesh.position.y, -20), dt);
@@ -722,9 +790,13 @@ export function createStation(o: StationOptions) {
     physics.step(dt);
     physics.sync();
 
-
     c.eye(physics.alpha, eye);
     const feet = player.feet;
+    const depth = labHatch.depth(feet);
+    if (depth < TUBE - CROSS - 0.2) labArmed = true;
+    const posed = (): Pose => ({ position: feet.toArray(), look: camera.getWorldDirection(tmp).toArray(), velocity: c.body.velocity.toArray() });
+    if (playing && labArmed && depth >= TUBE - CROSS && labHatch.across(feet) < HATCH_W / 2) departure = { route: "/lab", handoff: { edge: "lab", ...relative(frameOf("lab", "station"), posed()) } };
+    if (playing && collar.open && feet.z > UNDOCK_AT && Math.abs(feet.x) < 0.6) departure = { route: "/galaxy", handoff: { edge: "station-undock", ...relative(frameOf("station-undock", "station"), posed()) } };
     if (c.grounded) walked += Math.min(1, feet.distanceTo(lastFeet));
     lastFeet.copy(feet);
 
@@ -765,13 +837,11 @@ export function createStation(o: StationOptions) {
 
     if (mode === "intro") {
       introT += dt;
-      const t = Math.min(1, introT / INTRO_TIME);
-      const e = t * t * (3 - 2 * t);
-      camera.position.lerpVectors(introFrom, introTo, e);
-      camera.position.y += Math.sin(t * Math.PI) * 4;
-      camera.lookAt(tmp.set(0, 1.6 - e * 0.2, -6 + e * 8));
-      if (introT > INTRO_TIME - 0.6 && introT - dt <= INTRO_TIME - 0.6) o.hud.fade("#05070f", 1, 500);
+      if (introT >= APPROACH && introT - dt < APPROACH) setVisible(area);
+      dock(introT, camera);
       if (introT >= INTRO_TIME) endIntro();
+    } else if (mode === "launch") {
+      ride(dt);
     } else if (mode === "scope") {
       camera.position.copy(SCOPE_EYE);
       camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, "YXZ"));
@@ -783,15 +853,7 @@ export function createStation(o: StationOptions) {
       c.place(camera, look.pitch, physics.alpha, dt, { fov: camera.aspect < 0.8 ? 80 : 70, reduced: calm });
       deck.goldStar.visible = false;
     }
-    if (mode === "launch") {
-      launchT += dt;
-      shake = Math.min(0.06, launchT * 0.03);
-      if (launchT > 2.6 && alive) {
-        alive = false;
-        o.navigate("/moon");
-        return;
-      }
-    } else shake = Math.max(0, shake - dt);
+    shake = mode === "launch" && launchT < RELEASE ? Math.min(0.05, launchT * 0.03) : Math.max(0, shake - dt);
     if (shake > 0 && !calm) camera.position.add(tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake));
     if (mode !== "play") {
       camera.fov = mode === "scope" ? 14 : camera.aspect < 0.8 ? 80 : 70;
@@ -810,7 +872,7 @@ export function createStation(o: StationOptions) {
     hemi.color.copy(darkSky).lerp(litSky, lit.value);
     hemi.groundColor.copy(darkGround).lerp(litGround, lit.value);
     lamp.color.copy(darkLamp).lerp(litLamp, lit.value);
-    lamp.position.copy(eye).add(tmp.set(0, 0.9, 0));
+    lamp.position.copy(mode === "launch" ? camera.position : eye).add(tmp.set(0, 0.9, 0));
     sound.setHum(drawn(grid) / 6);
 
     airlock.update(dt, time);
@@ -821,12 +883,21 @@ export function createStation(o: StationOptions) {
     tinker.update(dt, time, eye, calm);
     crew.update(dt, time, calm);
     deck.update(dt, time, grid.on.shutters);
+    labHatch.update(dt);
+    moon.update(time);
     uv.update(uvLevel.value, time);
     lodgerView.update(lodger, dt, time, tmp.set(eye.x, eye.y, eye.z), lit.value < 0.5);
-    for (const b of beacons) b.mesh.visible = mode === "intro" && (time * 0.8 + b.phase) % 1 < 0.18;
+    for (const b of beacons) b.mesh.visible = (mode === "intro" || boarded) && (time * 0.8 + b.phase) % 1 < 0.18;
 
     hand.update(dt);
     renderer.render(scene, camera);
+    if (frame === 1) o.shown();
+    if (departure && alive) {
+      alive = false;
+      cancelAnimationFrame(raf);
+      o.leave(departure.route, departure.handoff);
+      return;
+    }
 
     hudTimer -= dt;
     if (hudTimer <= 0) {
@@ -882,7 +953,7 @@ export function createStation(o: StationOptions) {
       at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
       slot: (part: Part) => tinker.slot(part).toArray(),
       labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
-      state: () => ({ crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
+      state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
       use(id: string) {
         targets.list.find((x) => x.id === id)?.press?.();
       },

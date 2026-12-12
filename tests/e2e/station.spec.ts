@@ -47,7 +47,7 @@ async function aim(page: Page, pos: number[], id: string, at: string | number[] 
   await expect(station(page)).toHaveAttribute("data-hover", id);
 }
 
-async function drag(page: Page, dx: number, dy: number) {
+async function drag(page: Page, dx: number, dy: number, release = true) {
   await page.mouse.down();
   await page.evaluate(async ([dx, dy]) => {
     const steps = 12;
@@ -60,7 +60,7 @@ async function drag(page: Page, dx: number, dy: number) {
       await new Promise((r) => requestAnimationFrame(r));
     }
   }, [dx, dy]);
-  await page.mouse.up();
+  if (release) await page.mouse.up();
 }
 
 test.describe("station", () => {
@@ -119,6 +119,71 @@ test.describe("station", () => {
     await page.mouse.up();
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\bice\b/, { timeout: 5_000 });
     expect(await page.getByTestId("pocket").getAttribute("data-items")).not.toMatch(/\btoken\b/);
+  });
+
+  test("the LAB hatch swings open on the hub and its tube leads into the lab", async ({ page }) => {
+    await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    await aim(page, [2.97, 0, -17.03], "lab-hatch");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await call<{ hatch: boolean }>(page, "state")).hatch).toBe(true);
+    await call(page, "place", [4.67, 0, -15.33], (-3 * Math.PI) / 4, 0);
+    await page.keyboard.down("KeyW");
+    await expect(page).toHaveURL(/\/lab$/, { timeout: 10_000 });
+    await page.keyboard.up("KeyW");
+    await expect(page.getByTestId("lab")).toHaveAttribute("data-door", "1.25");
+    await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test("opens the outer door onto the docked ship and undocks for the galaxy", async ({ page }) => {
+    await open(page, { progress: { seen: true } });
+    await aim(page, [0, 0, 3.6], "outer-door");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(true);
+    await call(page, "place", [0, 0, 6.2], Math.PI, 0);
+    await page.keyboard.down("KeyW");
+    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 10_000 });
+    await page.keyboard.up("KeyW");
+  });
+
+  test("pulling the pod handle rides the pod off the station and down toward the moon", async ({ page }) => {
+    test.slow();
+    await page.addInitScript(() => {
+      const push = history.pushState.bind(history);
+      (window as unknown as { __pushed: unknown[] }).__pushed = [];
+      history.pushState = (state, ...rest) => {
+        (window as unknown as { __pushed: unknown[] }).__pushed.push(state);
+        push(state, ...rest);
+      };
+    });
+    await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    await aim(page, [-7.2, 0, -32.2], "pod-handle");
+    await drag(page, 0, 600, false);
+    await expect(station(page)).toHaveAttribute("data-mode", "launch");
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/moon$/, { timeout: 15_000 });
+    const handoff = await page.evaluate(() => ((window as unknown as { __pushed: { handoff?: { edge: string; phase: string; t: number; offset: number[]; velocity: number[] } }[] }).__pushed.find((s) => s?.handoff)?.handoff));
+    expect(handoff?.edge).toBe("pod");
+    expect(handoff?.phase).toBe("ride");
+    expect(handoff!.t).toBeGreaterThan(4);
+    expect(handoff!.offset[1]).toBeLessThan(-30);
+    expect(handoff!.velocity[1]).toBeLessThan(-15);
+  });
+
+  test("a docking arrival glides in through the collar and settles in the airlock", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem("station:v1", JSON.stringify({ seen: true }));
+      history.pushState({ handoff: { edge: "station-dock", offset: [4, 6, 40], yaw: 0, pitch: -0.1, velocity: [0, 0, -6] } }, "", "/station");
+      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    });
+    await expect(station(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(station(page)).toHaveAttribute("data-mode", "intro");
+    await expect(station(page)).toHaveAttribute("data-mode", "play", { timeout: 15_000 });
+    await expect(station(page)).toHaveAttribute("data-area", "airlock");
+    await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(false);
   });
 
   test("leaves for home and stops everything", async ({ page }) => {

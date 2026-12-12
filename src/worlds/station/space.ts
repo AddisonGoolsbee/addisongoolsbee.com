@@ -1,9 +1,7 @@
 import * as THREE from "three";
-import { Builder, color, hash, type Bake } from "./geo";
+import { color, hash, type Bake } from "./geo";
 import type { V3 } from "./layout";
 
-export const MOON_CENTER: V3 = [0, -700, -400];
-export const MOON_RADIUS = 360;
 export const SUN_DIR: V3 = [0.62, 0.48, 0.62];
 
 export const sunBake = (power: number, sky: string, ground: string): Bake => ({
@@ -11,57 +9,6 @@ export const sunBake = (power: number, sky: string, ground: string): Bake => ({
   sky: color(sky),
   ground: color(ground),
 });
-
-function craterField(seed: number) {
-  const out: { d: THREE.Vector3; r: number; depth: number }[] = [];
-  for (let i = 0; i < 60; i++) {
-    const u = hash(i, seed) * 2 - 1;
-    const t = hash(i, seed + 1) * Math.PI * 2;
-    const s = Math.sqrt(1 - u * u);
-    const r = 0.05 + hash(i, seed + 2) ** 2.4 * 0.22;
-    out.push({ d: new THREE.Vector3(s * Math.cos(t), u, s * Math.sin(t)), r, depth: 0.04 + hash(i, seed + 3) * 0.05 });
-  }
-  return out;
-}
-
-export function buildMoon() {
-  const ico = new THREE.IcosahedronGeometry(1, 4).toNonIndexed();
-  const pos = ico.getAttribute("position");
-  const craters = craterField(7);
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i).normalize();
-    let h = 1 + (hash(Math.round(v.x * 40), Math.round(v.y * 40), Math.round(v.z * 40)) - 0.5) * 0.012;
-    for (const c of craters) {
-      const a = v.angleTo(c.d) / c.r;
-      if (a < 1.35) h += a < 1 ? -c.depth * (1 - a * a) : c.depth * 0.35 * Math.sin(((a - 1) / 0.35) * Math.PI);
-    }
-    v.multiplyScalar(h * MOON_RADIUS);
-    pos.setXYZ(i, v.x + MOON_CENTER[0], v.y + MOON_CENTER[1], v.z + MOON_CENTER[2]);
-  }
-  const b = new Builder();
-  const p = pos.array as Float32Array;
-  b.positions = Array.from(p);
-  const moon = color("#fff1c9");
-  const lowland = color("#d9ccae");
-  for (let f = 0; f < pos.count / 3; f++) {
-    let r = 0;
-    for (let k = 0; k < 3; k++) {
-      const o = (f * 3 + k) * 3;
-      r += Math.hypot(p[o] - MOON_CENTER[0], p[o + 1] - MOON_CENTER[1], p[o + 2] - MOON_CENTER[2]) / 3;
-    }
-    const tone = (r < MOON_RADIUS * 0.995 ? lowland : moon).clone().multiplyScalar(0.92 + 0.12 * hash(f));
-    for (let k = 0; k < 3; k++) b.colors.push(tone.r, tone.g, tone.b);
-    b.glows.push(0);
-  }
-  ico.dispose();
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(b.positions, 3));
-  g.setAttribute("color", new THREE.BufferAttribute(b.bake(sunBake(1.05, "#5a5f86", "#1c1f3a"), false), 3));
-  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
-  mesh.matrixAutoUpdate = false;
-  return mesh;
-}
 
 export function buildStars() {
   const n = 1400;
