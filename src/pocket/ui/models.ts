@@ -10,6 +10,7 @@ import {
   DoubleSide,
   EdgesGeometry,
   ExtrudeGeometry,
+  FrontSide,
   Group,
   IcosahedronGeometry,
   LatheGeometry,
@@ -17,6 +18,7 @@ import {
   LineSegments,
   Mesh,
   MeshStandardMaterial,
+  NormalBlending,
   OctahedronGeometry,
   PlaneGeometry,
   Shape,
@@ -67,11 +69,11 @@ function mat(color: string, o: MatOpts = {}): Material {
     roughness: o.rough ?? 0.75,
     emissive: new Color(o.glow ?? "#000000"),
     emissiveIntensity: o.glowAmount ?? 1,
-    transparent: o.opacity !== undefined || o.additive,
+    transparent: o.opacity !== undefined || !!o.additive,
     opacity: o.opacity ?? 1,
-    blending: o.additive ? AdditiveBlending : undefined,
+    blending: o.additive ? AdditiveBlending : NormalBlending,
     depthWrite: !o.additive,
-    side: o.side ? DoubleSide : undefined,
+    side: o.side ? DoubleSide : FrontSide,
   });
   return m;
 }
