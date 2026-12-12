@@ -156,7 +156,7 @@ test("the Last Reel on the catwalk goes in the pocket", async ({ page }) => {
 
 test("winding up the gate grille lets you drive out home, and nothing keeps running", async ({ page }) => {
   await open(page);
-  for (let i = 0; i < 6 && (await num(page, "lift")) < 2.1; i++) {
+  for (let i = 0; i < 10 && (await num(page, "lift")) < 2.2; i++) {
     const w = await probe(page, (p) => p.wheel());
     await aim(page, [w[0] - 0.4, 0.02, w[2] - 1.3], (p) => p.wheel(), "gate-wheel");
     await drag(page, 300, 0);
