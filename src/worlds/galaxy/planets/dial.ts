@@ -93,7 +93,7 @@ export const dial: Planet = {
     b.hazard({
       kind: "void",
       at: C,
-      radius: R,
+      radius: R + CURTAIN.height,
       hit: (feet) => {
         const f = feet.clone().sub(C).normalize();
         return feet.distanceTo(C) < R + CURTAIN.height && inMoat(f) && !bridged(f);

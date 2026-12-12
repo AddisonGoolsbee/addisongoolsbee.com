@@ -159,6 +159,7 @@ describe("the open pieces", () => {
     expect(bottom).toBeGreaterThan(PLAYER.jump ** 2 / 26 + 1);
     expect(peak("sprig")).toBeGreaterThan(bottom + 1);
     const away = setup(() => false);
+    away.runtime.land(away.runtime.spotOf("sprig"));
     run(away, BLINK.unseen + 0.3);
     expect(away.runtime.status().blinkHops).toBeGreaterThan(0);
   });
@@ -198,7 +199,14 @@ describe("the open pieces", () => {
     const veil = s.runtime.hazards.find((h) => h.planet === "dial")!;
     const top = peak("dial");
     expect(CURTAIN.height).toBeGreaterThan(top + 0.5);
-    for (const h of [0.1, 2, top]) expect(veil.hit(DIAL.center.clone().addScaledVector(polarDir(MOATS[0].polar, 90), DIAL.radius + h))).toBe(true);
+    for (const h of [0.1, 2, top]) {
+      const over = setup();
+      const d = polarDir(MOATS[0].polar, 90);
+      over.character.teleport(DIAL.center.clone().addScaledVector(d, DIAL.radius + h), d);
+      run(over, 1 / 60);
+      expect(over.runtime.dying, `${h} m over the trench`).toBe(true);
+    }
+    expect(veil.kind).toBe("void");
     const counts = new Set<number>();
     for (let i = 0; i < 40; i++) {
       run(s, 1);

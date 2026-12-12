@@ -6,7 +6,7 @@ import { dir, on, perpendicular } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { SPRIG } from "../layout";
 
-export const BLINK = { radius: 1.2, orbit: 11, speed: 0.12, unseen: 0.25, hop: Math.PI / 2, settle: 0.6, pull: 16 };
+export const BLINK = { radius: 1.2, orbit: 11, watch: 30, speed: 0.12, unseen: 0.25, hop: Math.PI / 2, settle: 0.6, pull: 16 };
 const NORMAL = dir(0.9, 0.25, 0.35);
 const U = perpendicular(NORMAL);
 const V = NORMAL.clone().cross(U).normalize();
@@ -52,7 +52,7 @@ export const blink: Planet = {
       const on = b.character.grounded && b.character.ground?.body === body;
       stood = on ? stood + h : 0;
       if (stood > BLINK.settle) piece.done();
-      unseen = !on && !b.sees(center) ? unseen + h : 0;
+      unseen = !on && b.character.feet.distanceTo(center) < BLINK.watch && !b.sees(center) ? unseen + h : 0;
       if (unseen > BLINK.unseen) {
         hops++;
         phase += BLINK.hop + hash(hops, 3, 7) * Math.PI;
