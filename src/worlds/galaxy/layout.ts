@@ -10,7 +10,7 @@ export const PUFFBALL = { center: vec(74, 16, 10), radius: 5 };
 export const ORRERY = { center: vec(86, 30, -20) };
 
 export const CUBE = { center: vec(-32, 9, -3), half: 3.2 };
-export const HOOP = { center: vec(-58, 16, 12), radius: 3 };
+export const HOOP = { center: vec(-58, 16, 12), radius: 2 };
 export const RUSK = { center: vec(-84, 22, 0), radius: 4.5 };
 export const GUST = { center: vec(-104, 34, 18), radius: 5 };
 

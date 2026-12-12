@@ -64,7 +64,7 @@ export const hoop: Planet = {
   size: RING.outside,
   build(b) {
     registerSky(pocket);
-    globe(b, { center: HOOP.center, radius: HOOP.radius, tint: "berry", floor: "plum", seed: 5.5, hold: 1.5, range: 3.5 });
+    globe(b, { center: HOOP.center, radius: HOOP.radius, tint: "berry", floor: "plum", seed: 5.5, hold: 2.5, range: 4.5 });
     for (const region of ringBoxes()) b.field(uniform(new Vector3(0, -PULL, 0), region, 0.6));
     const matrix = new Matrix4().makeTranslation(HOOP.center.x, HOOP.center.y, HOOP.center.z);
     b.mesh(TriMesh.fromGeometry(ringGeometry(), matrix, { cell: 1.5, friction: 0.9, restitution: 0.05 }));
@@ -86,9 +86,11 @@ export const hoop: Planet = {
     b.arrival(b.spot("cube", ringPoint(from)));
     b.find("sky-grit", "Ring grit", grit(b.kit), ringPoint(from + Math.PI / 2));
     b.jug(ringPoint(from - Math.PI / 2), 1, true);
-    b.beacon("hoop", "Hoop", ringPoint(from + Math.PI));
+    b.beacon("hoop", "Hoop", on(HOOP.center, HOOP.radius, new Vector3(0, -1, 0)));
     for (let i = 1; i < 6; i++) b.glint(ringPoint(from + (i * Math.PI) / 3 + 0.25));
+    b.glint(ringPoint(from + Math.PI));
     b.glint(on(HOOP.center, HOOP.radius, toward(HOOP.center, ringPoint(from + Math.PI).at)));
+    b.glint(on(HOOP.center, HOOP.radius, toward(HOOP.center, ringPoint(from + Math.PI).at).setY(-0.5).normalize()));
     const onDir = facing(HOOP.center, RUSK.center, 0.4);
     b.bloom({ id: "hoop-on", pad: on(HOOP.center, HOOP.radius, onDir), to: "rusk:hoop", tint: "gold" });
     b.spot("rusk", beside(HOOP.center, HOOP.radius, onDir, 1.8));

@@ -11,6 +11,8 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
+import { ringPoint } from "../../src/worlds/galaxy/planets/hoop";
+import { CUBE, HOOP } from "../../src/worlds/galaxy/layout";
 
 function setup(reduced = false) {
   const world = new World({ gravity: [] });
@@ -269,5 +271,17 @@ describe("the reach", () => {
     expect(s.lit.has("gust")).toBe(true);
     expect(s.runtime.dying).toBe(false);
     expect(s.glints.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("drops you through Hoop's hole onto its core, round to the beacon underneath", () => {
+    const s = setup();
+    start(s, "hoop", ringPoint(Math.atan2(CUBE.center.z - HOOP.center.z, CUBE.center.x - HOOP.center.x)));
+    expect(s.character.grounded).toBe(true);
+    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, 1, 0), HOOP.radius), seconds: 6 })).toBe(true);
+    expect(s.runtime.current).toBe("hoop");
+    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(1, 0, 0), HOOP.radius) })).toBe(true);
+    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, -1, 0), HOOP.radius), near: 0.4 })).toBe(true);
+    expect(s.lit.has("hoop")).toBe(true);
+    expect(s.runtime.dying).toBe(false);
   });
 });
