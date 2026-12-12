@@ -234,7 +234,7 @@ describe("the deep", () => {
     expect(s.lit.has("hush")).toBe(true);
   });
 
-  it("kills you when the Hush swoops through you, which sets its hits back to zero", () => {
+  it("kills you when the Hush swoops through you, and keeps the hits you already landed", () => {
     const s = setup();
     pound(s, perch(s));
     expect(status(s).hushHits).toBe(1);
@@ -245,7 +245,7 @@ describe("the deep", () => {
     expect(status(s).hushState).toBe("swoop");
     expect(s.runtime.deathReason).toBe("hush:moth");
     run(s, 0.5);
-    expect(status(s).hushHits).toBe(0);
+    expect(status(s).hushHits).toBe(1);
     expect(status(s).hushState).toBe("circle");
   });
 
