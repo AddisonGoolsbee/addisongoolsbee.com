@@ -64,7 +64,7 @@ export class Controls {
   }
 
   get moving() {
-    return [...this.held].some((c) => c in MOVE_KEYS) || Math.hypot(this.stick.x, this.stick.y) > 0.15;
+    return [...this.held, ...this.pressed].some((c) => c in MOVE_KEYS) || Math.hypot(this.stick.x, this.stick.y) > 0.15;
   }
 
   read(out: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false }) {

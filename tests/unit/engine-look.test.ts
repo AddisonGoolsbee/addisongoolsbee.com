@@ -103,7 +103,10 @@ describe("controls", () => {
     c.press("Space", false);
     c.press("KeyW", true);
     c.press("KeyW", false);
+    expect(c.moving).toBe(true);
+    expect(c.moving).toBe(true);
     const tapped = c.read();
+    expect(c.moving).toBe(false);
     expect(tapped.jump).toBe(true);
     expect(tapped.z).toBe(1);
     expect(c.read()).toEqual({ x: 0, z: 0, run: false, jump: false, crouch: false });
