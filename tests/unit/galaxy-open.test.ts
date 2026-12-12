@@ -16,7 +16,7 @@ import { LEDGE, RAIL, carPose, ledgeSpot } from "../../src/worlds/galaxy/planets
 import { EYE, STORM, islandPose } from "../../src/worlds/galaxy/planets/squall";
 import { THAW, cometAt, meltAt } from "../../src/worlds/galaxy/planets/thaw";
 import { WARPS } from "../../src/worlds/galaxy/planets/warp";
-import { CRUMBLE, DIAL, DIVOT, SPOKE, SQUALL, YONDER } from "../../src/worlds/galaxy/layout";
+import { CRUMBLE, DIAL, DIVOT, SPOKE, SPRIG, SQUALL, YONDER } from "../../src/worlds/galaxy/layout";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import { SEED } from "../../src/worlds/galaxy/planets/crumble";
 
@@ -155,6 +155,9 @@ describe("the open pieces", () => {
     const watched = setup();
     run(watched, 1);
     expect(watched.runtime.status().blinkHops).toBe(0);
+    const bottom = BLINK.orbit - BLINK.radius - SPRIG.radius;
+    expect(bottom).toBeGreaterThan(PLAYER.jump ** 2 / 26 + 1);
+    expect(peak("sprig")).toBeGreaterThan(bottom + 1);
     const away = setup(() => false);
     run(away, BLINK.unseen + 0.3);
     expect(away.runtime.status().blinkHops).toBeGreaterThan(0);

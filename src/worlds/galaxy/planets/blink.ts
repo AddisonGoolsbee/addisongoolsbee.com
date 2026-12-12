@@ -6,7 +6,7 @@ import { dir, on, perpendicular } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { SPRIG } from "../layout";
 
-export const BLINK = { radius: 1.2, orbit: 8.6, speed: 0.12, unseen: 0.25, hop: Math.PI / 2, settle: 0.6, pull: 16 };
+export const BLINK = { radius: 1.2, orbit: 11, speed: 0.12, unseen: 0.25, hop: Math.PI / 2, settle: 0.6, pull: 16 };
 const NORMAL = dir(0.9, 0.25, 0.35);
 const U = perpendicular(NORMAL);
 const V = NORMAL.clone().cross(U).normalize();
