@@ -65,6 +65,10 @@ One `AudioContext` for every world. `acquireAudio()` returns a release function;
 
 The handle has `body`, `object`, `fill` (read and write, 0 to 1), `capped` (read and write), `tipped`, `spilling`, `blob`, `on("tipped" | "spilled" | "empty", fn)` (returns an unsubscribe) and `dispose()`. Grab it with the `Grabber` like any body; register `object` with `createInteract` yourself, as `/lab` does. `item` goes on the body for the pocket. Geometry, materials, the droplet pool (`SPILL.drops`) and puddles (`SPILL.puddles`) are shared per world and freed with the last jug. Tuning lives in `JUG` and `SPILL`.
 
+## rig
+
+`createRig({ root, canvas, gravity, feet, up, forward, yaw, pitch, fov, far, reduced, character, carry, intercept })` wires one first person world from the pieces above: renderer, scene, camera, `World`, `CharacterController`, `Grabber`, `Look` with `bindLook` and touch controls, `createInteract` (a click with a held body throws it, E sets it down), the shared audio and one frame loop that pauses with the tab. `rig.use({ step(dt), frame(dt) })` adds per frame work before the physics step and after the camera moves; `rig.grab(body, object)` grabs at the aimed point; `rig.own(fn)` registers cleanup; `rig.start()` and `rig.dispose()` begin and end everything. Pass `carry: carryPocket` for the pocket hand. `rig.probe` has the test helpers (`look`, `press`, `stand`, `facePoint`, `feet`, `screen`, `colors`). `rig/synth` `createSynth(rig.audio)` gives quiet `tone`, `noise` and looping `drone` voices on the shared context.
+
 ## Porting guide
 
 Line numbers are from v1.3 at 77ebe7e. The home page rows below are done: collapse, cord, planets, moon, portrait, confetti and the page furniture all live in the one stage. Port one row at a time and keep each world's own tests green; where a row says keep, the engine has no better answer.
