@@ -36,6 +36,27 @@ const Blurb: Component<Props> = (props) => {
   const isMobile = () => windowWidth() < 640;
   let scrollableContainerRef: HTMLDivElement;
   const [pinned, setPinned] = createSignal(false);
+  const [more, setMore] = createSignal(false);
+
+  const watchMore = (box: HTMLDivElement) => {
+    scrollableContainerRef = box;
+    const check = () => setMore(box.scrollHeight - box.scrollTop - box.clientHeight > 4);
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    const mo = new MutationObserver(check);
+    mo.observe(box, { childList: true, subtree: true });
+    box.addEventListener("scroll", check, { passive: true });
+    onCleanup(() => {
+      ro.disconnect();
+      mo.disconnect();
+      box.removeEventListener("scroll", check);
+    });
+  };
+
+  createEffect(() => {
+    blurbType();
+    scrollableContainerRef?.scrollTo({ top: 0 });
+  });
 
   const pinHighFive = (el: HTMLDivElement) => {
     const box = scrollableContainerRef;
@@ -187,15 +208,15 @@ const Blurb: Component<Props> = (props) => {
         </p>
         <p class="mb-4">
           Feeling nostalgic? You can interact with{" "}
-          <a onClick={() => setChangelogVisible(!changelogVisible())} class="link">
+          <button type="button" onClick={() => setChangelogVisible(!changelogVisible())} class="link">
             past versions of the site
-          </a>{" "}
+          </button>{" "}
           in the changelog menu.
         </p>
 
         <div
           ref={pinHighFive}
-          class="sticky bottom-3 z-10 flex justify-center mt-6 sm:mt-9"
+          class="sm:sticky bottom-3 z-10 flex justify-center mt-6 sm:mt-9"
           classList={{
             "bg-moonlit shadow-[0_12px_0_#f3f2ee] before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-moonlit before:pointer-events-none":
               pinned(),
@@ -269,10 +290,11 @@ const Blurb: Component<Props> = (props) => {
     >
       <div
         data-testid="blurb"
-        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl shadow-float animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
+        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl shadow-float animate-pop-in transition-all z-[600] sm:max-h-[75dvh] sm:max-w-[48rem] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
         <div
-          ref={(el) => (scrollableContainerRef = el!)}
-          class="paper text-ink text-sm sm:text-base leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
+          ref={watchMore}
+          data-more={more() && !pinned() ? "1" : undefined}
+          class="paper blurb-scroll text-ink text-sm sm:text-base leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
         >
           <Switch fallback={<DefaultBlurb />}>
             <Match when={blurbType() === "default"}>

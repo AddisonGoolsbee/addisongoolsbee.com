@@ -13,7 +13,8 @@ export default function ConfettiEffect() {
         startVelocity: isMobile ? 20 : 40,
         angle: Math.random() * 360,
         origin: { x: Math.random(), y: Math.random() },
-        zIndex: 499, 
+        zIndex: 499,
+        disableForReducedMotion: true,
       });
     }, 400);
 
