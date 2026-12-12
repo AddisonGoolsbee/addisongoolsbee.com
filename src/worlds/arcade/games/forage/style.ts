@@ -123,7 +123,6 @@ export const css = `
 .fg[data-narrow="1"] .fg-over { padding: 24px 22px 20px; }
 .fg[data-narrow="1"] .fg-row button { flex: 1 1 auto; }
 @media (max-width: 360px) { .fg[data-narrow="1"] .fg-top { gap: 6px; } .fg[data-narrow="1"] .fg-tools { gap: 4px; } .fg[data-narrow="1"] .fg-tool { width: 36px; min-width: 36px; } .fg[data-narrow="1"] .fg-basket { padding: 0 10px 0 8px; } }
-.fg[data-pouch="1"] .fg-top { padding-right: max(0px, calc(max(14px, env(safe-area-inset-right)) + 68px - var(--fg-edge))); }
-@media (max-width: 640px) { .fg[data-pouch="1"] .fg-top { padding-right: max(0px, calc(78px - var(--fg-edge))); } }
+.fg-top { padding-right: var(--fg-pouch); }
 .fg[data-reduced="1"] *, .fg[data-reduced="1"] *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 `;
