@@ -8,6 +8,8 @@ export type Handoff = Relative & {
   t?: number;
 };
 
+export const still = (edge: EdgeId): Handoff => ({ edge, offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] });
+
 export const DISSOLVE_MS = 200;
 export const OVERLAY_TIMEOUT_MS = 2000;
 

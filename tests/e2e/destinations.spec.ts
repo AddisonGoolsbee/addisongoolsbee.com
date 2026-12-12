@@ -61,11 +61,22 @@ const apart = (a: { x: number; y: number; w: number; h: number }, b: { x: number
 test.describe("desktop", () => {
   for (const { id, toy, path } of bodies) {
     test(`clicking the ${id} flies into ${path}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { __pushed: unknown[] };
+        w.__pushed = [];
+        const push = history.pushState.bind(history);
+        history.pushState = (state, unused, url) => {
+          w.__pushed.push(structuredClone(state));
+          push(state, unused, url);
+        };
+      });
       await ready(page);
       const { x, y } = await center(page.getByTestId(toy));
       await page.mouse.click(x, y);
       await expect(veil(page)).toBeVisible();
       await expect(page).toHaveURL(path, { timeout: 15_000 });
+      const pushed = await page.evaluate(() => (window as unknown as { __pushed: { handoff?: unknown }[] }).__pushed.map((s) => s?.handoff));
+      expect(pushed).toContainEqual({ edge: `home-${id}`, offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] });
     });
   }
 
@@ -187,6 +198,21 @@ test("the nav keeps its logo whole and projects in reach at every phone width", 
     for (const b of await page.locator(".navbarButton:visible").all()) expect((await b.boundingBox())!.x + (await b.boundingBox())!.width).toBeLessThanOrEqual(width);
     await expect(page.getByRole("link", { name: "projects", exact: true })).toBeVisible();
   }
+});
+
+test("arriving from the galaxy through the card settles the page from a zoom", async ({ page }) => {
+  await page.goto("/pocket-test");
+  await page.evaluate(() => {
+    const state = { handoff: { edge: "card", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] } };
+    history.pushState(state, "", "/");
+    dispatchEvent(new PopStateEvent("popstate", { state }));
+  });
+  const sky = page.locator(".sky");
+  await expect(sky).toHaveAttribute("data-arrival", "card");
+  await expect.poll(() => sky.evaluate((el) => el.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes()[0].transform)), { intervals: [50] }).toContain("scale(2.8)");
+  await expect(sky).not.toHaveAttribute("data-arrival", "card");
+  expect(await sky.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+  await expect(page.getByTestId("blurb")).toBeVisible();
 });
 
 test.describe("with reduced motion", () => {
