@@ -103,7 +103,7 @@ const Backstage: Component<Props> = (props) => {
         </Show>
       </div>
       <Dust m={props.metrics} z={p().z + 24} on={props.breakers.dust} />
-      <StageDoor rect={p().door.rect} z={p().door.z} u={p().k} narrow={!p().wide} reduced={props.reduced} sound={props.sound} shut={props.arrived === "stage-door"} onThrough={props.onDoor}>
+      <StageDoor rect={p().door.rect} z={p().door.z} u={p().k} narrow={!p().wide} reduced={props.reduced} sound={props.sound} shut={props.arrived === "stage-door"} live={props.live} onThrough={props.onDoor}>
         <MouseHole emerge={props.arrived === "mouse-hole"} reduced={props.reduced} />
       </StageDoor>
     </div>
