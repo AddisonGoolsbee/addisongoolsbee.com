@@ -69,7 +69,8 @@ test.describe("the pocket", () => {
     expect(await threeLoaded(page)).toBe(false);
     await pouch(page).click();
     await expect(page.getByTestId("pocket-panel")).toBeVisible();
-    await expect(page.getByTestId("pocket-tally")).toContainText("00");
+    await expect(page.getByTestId("pocket-tally")).toHaveText("00found");
+    await expect(page.getByTestId("pocket-ghost")).toBeVisible();
     expect(await threeLoaded(page)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
@@ -289,11 +290,31 @@ test.describe("the pocket", () => {
     await pouch(page).focus();
     await page.keyboard.press("w");
     expect(await walks()).toBe(3);
-    await page.evaluate(() => document.exitPointerLock());
+    await page.keyboard.press("i");
+    await expect(page.getByTestId("pocket-panel")).toBeVisible();
     await page.getByTestId("lab-home").click();
+    await expect(page).toHaveURL("/");
     await expect(host(page)).toHaveAttribute("data-hands", "0");
     await page.keyboard.press("i");
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+  });
+
+  test("counts the page turning over and shows every find it counts", async ({ page }) => {
+    await page.goto("/pocket-test");
+    await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["station-relief"], held: null })));
+    await page.goto("/");
+    await expect(host(page)).toHaveAttribute("data-count", "1");
+    const corner = page.getByTestId("backstage-corner");
+    await corner.focus();
+    await page.keyboard.press("Enter");
+    await expect(host(page)).toHaveAttribute("data-count", "2", { timeout: 10_000 });
+    await expect(corner).toHaveAttribute("data-state", "back", { timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await expect(corner).toHaveAttribute("data-state", "front", { timeout: 10_000 });
+    await open(page);
+    await expect(page.getByTestId("pocket-unlock-station-relief")).toHaveText("✶ Pop!");
+    await expect(page.getByTestId("pocket-unlock-home-backstage")).toHaveText("✶ Backstage");
+    await expect(page.getByTestId("pocket-ghost")).toBeVisible();
   });
 
   test("fits a phone", async ({ page }) => {

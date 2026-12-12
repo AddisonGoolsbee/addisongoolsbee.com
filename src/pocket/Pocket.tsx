@@ -17,14 +17,18 @@ import {
   setOpened,
   setReveals,
   snapshot,
+  takeFree,
   thumbs,
   universe,
 } from "./live";
 import { takeover } from "../utils/takeover";
+import { HOME_FINDS, home } from "./home";
 import Pouch from "./Pouch";
 import css from "./pouch.css?inline";
 
 const Layer = lazy(() => import("./ui/Layer"));
+
+pocket.register(home);
 
 const TOP_RIGHT = new Set(["moon", "vault", "arcade", "projects", "lab", "station"]);
 
@@ -67,9 +71,14 @@ export default function Pocket() {
     if (!opened()) return;
     const giveBack = borrowLook();
     onCleanup(() => {
-      giveBack();
+      giveBack(!takeFree());
       if (looking() && document.activeElement === host) host.blur();
     });
+  });
+
+  createEffect(() => {
+    const t = takeover();
+    if (t === "collapse" || t === "backstage") pocket.unlock(HOME_FINDS[t]);
   });
 
   createEffect(() => {

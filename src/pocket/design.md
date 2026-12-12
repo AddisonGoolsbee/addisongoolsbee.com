@@ -43,8 +43,10 @@ Unlocks (secrets that are not items):
 | `polished-sky` | Polished Sky | Click the projects sky with the Star Duster in hand |
 | `pocket-universe` | A Pocket Universe | Click at the missing star in the projects sky with Folded Spacetime in hand and the Star Chart in your pocket. The payoff |
 | `all-the-way-down` | Pockets All the Way Down | Inside the pocket universe, click the little pouch orbiting the new star and fall into it |
+| `home-collapse` | The Fallen Page | Pull the cord on the home page until the page falls down (`src/pocket/home.ts`) |
+| `home-backstage` | Backstage | Turn the home page over by its curled corner (`src/pocket/home.ts`) |
 
-That is 18 items and 3 unlocks: 21 discoveries. The pocket counts them as "07 found of ??", and the total is never shown.
+That is 18 items and 5 unlocks: 23 discoveries. The pocket counts them as "07 found", and the total is never shown.
 
 ## Recipes
 

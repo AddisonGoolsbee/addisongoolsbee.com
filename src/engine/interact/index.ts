@@ -261,10 +261,10 @@ export function createInteract(o: InteractOptions) {
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Tab" || !o.look.locked || (e.target instanceof Element && e.target.closest("[role=dialog]"))) return;
+    if (e.key !== "Tab" || !o.look.locked || !key.isConnected || document.activeElement === key) return;
+    if (e.target instanceof Element && e.target.closest("[role=dialog]")) return;
     e.preventDefault();
-    if (key.isConnected) key.focus();
-    else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    key.focus();
   };
 
   o.surface.addEventListener("pointerdown", onDown);

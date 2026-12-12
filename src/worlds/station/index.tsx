@@ -117,7 +117,7 @@ const StationWorld: Component = () => {
       </Show>
 
       <div class="absolute top-0 inset-x-0 p-4 flex items-start justify-between pointer-events-none" on:pointerdown={stop}>
-        <A href="/" data-testid="station-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
+        <A href="/" data-testid="station-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold 2xl:px-6 2xl:py-3 2xl:text-xl">
           ← Home
         </A>
         <div class="flex gap-2">

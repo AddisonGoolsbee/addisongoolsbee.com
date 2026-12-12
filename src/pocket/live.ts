@@ -13,7 +13,7 @@ export const snapshot = () => {
 
 let chain: Promise<typeof import("./chain")> | undefined;
 export const loadChain = () =>
-  (chain ??= Promise.all([import("./chain"), import("./sky")]).then(([m, s]) => {
+  (chain ??= Promise.all([import("./chain"), import("./sky"), import("../worlds/station/pocket"), import("../worlds/arcade/pocket")]).then(([m, s]) => {
     pocket.register(m.chain);
     s.registerSky(pocket);
     setVersion((v) => v + 1);
@@ -21,6 +21,17 @@ export const loadChain = () =>
   }));
 
 export const [opened, setOpened] = createSignal(false);
+
+let free = false;
+export const closeFree = () => {
+  free = true;
+  setOpened(false);
+};
+export const takeFree = () => {
+  const f = free;
+  free = false;
+  return f;
+};
 export const [anchor, setAnchor] = createSignal<"bl" | "tr">("bl");
 export const [pouchEl, setPouchEl] = createSignal<HTMLElement>();
 export const [pulse, setPulse] = createSignal(0);
