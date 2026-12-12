@@ -8,8 +8,7 @@ export interface ArcadeGame {
 const folder = (path: string) => path.split("/").at(-2)!;
 
 export const FRAME_ROOT = "/arcade-games/";
-
-export const builtFrames = (paths: Record<string, unknown>) => new Set(Object.keys(paths).map(folder));
+export const TITLE_MAX = 24;
 
 export function catalog(
   metas: Record<string, ArcadeMeta>,
@@ -23,6 +22,7 @@ export function catalog(
       const id = folder(path);
       if (meta.id !== id) throw new Error(`arcade game in games/${id} declares id "${meta.id}"`);
       if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`arcade game id "${id}" must be lowercase letters, digits and dashes`);
+      if (meta.title.length > TITLE_MAX) throw new Error(`arcade game ${id} title is over ${TITLE_MAX} characters`);
       if (!/^#[0-9a-f]{6}$/i.test(meta.accent)) throw new Error(`arcade game ${id} accent must be #rrggbb`);
       const load = loaders.get(id);
       if (meta.frame === undefined) {

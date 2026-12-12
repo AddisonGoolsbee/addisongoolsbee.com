@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ASPECT, apply, cssMatrix, quadMatrix, screenSize, type Quad } from "../../src/worlds/arcade/room/screen";
 import { frameUrl } from "../../src/worlds/arcade/room/frame";
-import { builtFrames, catalog } from "../../src/worlds/arcade/catalog";
+import { TITLE_MAX, catalog } from "../../src/worlds/arcade/catalog";
 import { recordBest, storedBest } from "../../src/worlds/arcade/scores";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
 
@@ -54,7 +54,7 @@ describe("framed games", () => {
   it("leaves out an optional frame game until its build folder exists, and refuses a missing required one", () => {
     const metas = { "./games/unity/meta.ts": meta("unity", { frame: "/arcade-games/unity/index.html", optional: true }) };
     expect(catalog(metas, {}, new Set())).toHaveLength(0);
-    expect(catalog(metas, {}, builtFrames({ "/public/arcade-games/unity/index.html": () => "" }))).toHaveLength(1);
+    expect(catalog(metas, {}, new Set(["unity"]))).toHaveLength(1);
     expect(() => catalog({ "./games/a/meta.ts": meta("a", { frame: "/arcade-games/a/index.html" }) }, {})).toThrow(/no public\/arcade-games\/a/);
   });
 
@@ -63,10 +63,12 @@ describe("framed games", () => {
     expect(() => catalog({ "./games/live/meta.ts": meta("live", { frame: "https://example.com/", optional: true }) }, {})).toThrow(/optional/);
   });
 
-  it("refuses a frame outside its own folder, a frame with a game.ts, and odd ids", () => {
+  it("refuses a frame outside its own folder, a frame with a game.ts, odd ids and long titles", () => {
     expect(() => catalog({ "./games/a/meta.ts": meta("a", { frame: "/arcade-games/b/index.html" }) }, {})).toThrow(/must live under/);
     expect(() => catalog({ "./games/a/meta.ts": meta("a", { frame: "/arcade-games/a/index.html" }) }, { "./games/a/game.ts": load }, new Set(["a"]))).toThrow(/both/);
     expect(() => catalog({ "./games/A_b/meta.ts": meta("A_b") }, { "./games/A_b/game.ts": load })).toThrow(/lowercase/);
+    expect(catalog({ "./games/a/meta.ts": { ...meta("a"), title: "x".repeat(TITLE_MAX) } }, { "./games/a/game.ts": load })).toHaveLength(1);
+    expect(() => catalog({ "./games/a/meta.ts": { ...meta("a"), title: "x".repeat(TITLE_MAX + 1) } }, { "./games/a/game.ts": load })).toThrow(/title/);
   });
 
   it("passes motion, touch and the record to the frame in its query", () => {

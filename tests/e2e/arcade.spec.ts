@@ -1,12 +1,18 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl } from "../support/site";
 
-const gameIds = readdirSync(resolve(__dirname, "../../src/worlds/arcade/games"), { withFileTypes: true })
+const games = readdirSync(resolve(__dirname, "../../src/worlds/arcade/games"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name);
+  .map((entry) => {
+    const meta = readFileSync(resolve(__dirname, "../../src/worlds/arcade/games", entry.name, "meta.ts"), "utf8");
+    const built = existsSync(resolve(__dirname, "../../public/arcade-games", entry.name, "index.html"));
+    return { id: entry.name, title: /title: "([^"]+)"/.exec(meta)![1], present: built || !/optional: true/.test(meta) };
+  })
+  .filter((g) => g.present);
+const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -148,11 +154,11 @@ test.describe("arcade room", () => {
     const reachable = page.getByRole("group", { name: "Things you can reach" });
     await expect(reachable.getByRole("button")).toHaveCount(0);
     const c = await center(page);
-    for (const id of gameIds) {
-      await standAt(page, id, 1.6);
+    for (const g of games) {
+      await standAt(page, g.id, 1.6);
       await page.mouse.move(c.x + 1, c.y);
       await page.mouse.move(c.x, c.y);
-      await expect(reachable.getByRole("button")).toHaveText([new RegExp(`^${id}$`, "i")]);
+      await expect(reachable.getByRole("button"), g.id).toHaveText([exactly(g.title)]);
     }
     expect(await distinctColors(page, "arcade-room")).toBeGreaterThan(40);
     await expect(page.getByTestId("arcade-home")).toHaveAttribute("href", "/");
@@ -363,10 +369,10 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     const table = page.getByRole("table", { name: /Your best run on every cabinet/ });
     await expect(table.getByRole("columnheader")).toHaveText(["Game", "Best", "Set"]);
-    await expect(table.getByRole("rowheader")).toHaveCount(gameIds.length);
+    await expect(table.getByRole("rowheader")).toHaveCount(games.length);
     await expect(table.getByRole("row", { name: /Juggle/ })).toContainText("0 points");
-    for (const id of gameIds.filter((g) => g !== "juggle"))
-      await expect(table.getByRole("row", { name: new RegExp(id, "i") })).toContainText("Not played");
+    for (const g of games.filter((g) => g.id !== "juggle"))
+      await expect(table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: g.title, exact: true }) })).toContainText("Not played");
     await page.getByTestId("arcade-reset").focus();
     await page.keyboard.press("Enter");
     await expect(table.getByRole("row", { name: /Juggle/ })).toContainText("Not played");
