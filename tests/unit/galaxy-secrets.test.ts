@@ -18,7 +18,7 @@ function setup(glints = new Set<string>()) {
   const world = new World({ gravity: [] });
   const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
   const moves = new Moves(character);
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit: new Set(), glints, grab: () => undefined, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onDie: () => undefined });
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit: new Set(), glints, grab: () => undefined, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, onDie: () => undefined });
   const run = (keys: string[], ms: number) => {
     for (let i = 0; i < Math.round((ms / 1000) * 60); i++) {
       character.input = inputOf(keys);

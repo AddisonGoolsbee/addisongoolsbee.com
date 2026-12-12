@@ -7,6 +7,8 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
+import { SHOAL } from "../../src/worlds/galaxy/layout";
+import { fromMoon, toMoon } from "../../src/worlds/galaxy/sky";
 
 function setup() {
   const world = new World({ gravity: [] });
@@ -31,6 +33,7 @@ function setup() {
     onGlint: () => undefined,
     onFly: () => undefined,
     onPetal: () => undefined,
+    onNote: () => undefined,
     onDie: () => undefined,
   });
   return { world, character, moves, runtime, lit };
@@ -100,5 +103,13 @@ describe("the shoal", () => {
       if (s.runtime.current !== to.planet || !s.character.grounded || off > 2) misses.push(`${b.id}: ${s.runtime.current} ${s.character.grounded} ${off.toFixed(1)}`);
     }
     expect(misses).toEqual([]);
+  });
+
+  it("lists every planet but the hidden ones for the moon's backdrop, where the moon can place them", () => {
+    expect(SHOAL.map((p) => p.id).sort()).toEqual(PLANETS.filter((p) => p.region !== "hidden").map((p) => p.id).sort());
+    for (const p of SHOAL) expect(PLANETS.find((x) => x.id === p.id)!.center.distanceTo(p.center), p.id).toBeLessThan(1e-9);
+    const p = new Vector3(12, -40, 7);
+    const back = fromMoon(toMoon(p).toArray() as [number, number, number]);
+    expect(back.distanceTo(p)).toBeLessThan(1e-9);
   });
 });

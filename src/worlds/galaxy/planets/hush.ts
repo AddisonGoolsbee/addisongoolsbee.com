@@ -1,4 +1,5 @@
 import { CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Shape, ShapeGeometry, Vector3, type Material } from "three";
+import { sphere } from "../../../engine/physics3d";
 import { color, faceted, paint, toon } from "../../../engine/style";
 import { Y, halo, orient, shaded, type Kit } from "../kit/art";
 import { beside, facing, globe, lift, on, toward } from "../kit/place";
@@ -138,6 +139,7 @@ export const hush: Planet = {
     orient(cocoon, lift(nest, 1.1));
     cocoon.visible = !beaten;
     b.add(cocoon);
+    let shell = beaten ? null : b.still(sphere(1.05), lift(nest, 1.1).at);
 
     const flowers = FLOWERS.map((f) => {
       const v = lampFlower(b.kit);
@@ -163,8 +165,16 @@ export const hush: Planet = {
     b.step(({ h }) => {
       const feet = b.character.feet;
       moth.step(h, feet, feet.distanceTo(C) < R + 4);
+      if (free() && shell) {
+        b.world.remove(shell);
+        shell = null;
+      }
     });
-    b.pound((point) => moth.pound(point));
+    b.pound((point) => {
+      if (!moth.pound(point)) return;
+      b.note(`hit:hush:${moth.hits}`);
+      if (free()) b.note("free:hush");
+    });
     b.reset(() => moth.reset());
     b.hazard({ id: "hush:moth", kind: "moth", at: moth.position, radius: 2.5, hit: (feet) => moth.touches(feet, b.character.up), active: () => moth.state === "swoop" });
     b.status(() => ({ hushState: moth.state, hushHits: moth.hits, hushFlower: moth.flower }));

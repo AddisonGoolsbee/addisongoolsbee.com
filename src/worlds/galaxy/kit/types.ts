@@ -103,6 +103,7 @@ export interface Builder {
   reset(fn: () => void): void;
   status(fn: () => Record<string, string | number | boolean>): void;
   pound(fn: (point: Vector3, ground: Body | null) => void): void;
+  note(event: string): void;
   lit(id: string): boolean;
   taken(): number;
   count(): number;

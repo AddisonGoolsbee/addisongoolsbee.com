@@ -15,10 +15,10 @@ export const MOTH = {
   speed: 9,
   mark: 1.5,
   swoop: 2,
-  drink: 5,
+  drink: 6.5,
   recover: 4,
   leave: 2.5,
-  reach: 1.8,
+  reach: 2.6,
   touch: 0.7,
   span: 1.2,
   hits: 3,
@@ -182,7 +182,6 @@ export function createMoth(o: MothOptions) {
 
   const reset = () => {
     if (state === "gone" || state === "leave") return;
-    hits = 0;
     flower = -1;
     dir.copy(o.home).normalize();
     alt = MOTH.high;

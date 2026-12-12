@@ -21,6 +21,7 @@ function setup() {
   const interact = { register: () => () => undefined } as unknown as Interact;
   const lit = new Set<string>();
   const deaths: string[] = [];
+  const notes: string[] = [];
   const runtime = createRuntime({
     world,
     scene: new Group(),
@@ -38,9 +39,10 @@ function setup() {
     onGlint: () => undefined,
     onFly: () => undefined,
     onPetal: () => undefined,
+    onNote: (e) => notes.push(e),
     onDie: (r) => deaths.push(r),
   });
-  return { world, character, moves, runtime, lit, deaths };
+  return { world, character, moves, runtime, lit, deaths, notes };
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -212,6 +214,9 @@ describe("the deep", () => {
     expect(beacon.mastery).toBe(true);
     expect(beacon.locked!()).toBe(true);
     expect(home.hidden!()).toBe(true);
+    const shellAt = beacon.spot.at.clone().addScaledVector(beacon.spot.up, 1.1);
+    const shell = () => s.world.bodies.some((b) => b.position.distanceTo(shellAt) < 0.01);
+    expect(shell()).toBe(true);
     for (let hit = 1; hit <= 3; hit++) {
       const f = perch(s);
       pound(s, FLOWERS[(FLOWERS.indexOf(f) + 2) % FLOWERS.length]);
@@ -222,15 +227,17 @@ describe("the deep", () => {
       expect(s.runtime.dying).toBe(false);
       expect(beacon.locked!()).toBe(hit < 3);
     }
+    expect(s.notes).toEqual(["hit:hush:1", "hit:hush:2", "hit:hush:3", "free:hush"]);
     run(s, 4);
     expect(status(s).hushState).toBe("gone");
     expect(home.hidden!()).toBe(false);
+    expect(shell()).toBe(false);
     stand(s, "hush", beacon.spot);
     run(s, 0.5);
     expect(s.lit.has("hush")).toBe(true);
   });
 
-  it("kills you when the Hush swoops through you, which sets its hits back to zero", () => {
+  it("kills you when the Hush swoops through you, and keeps the hits you already landed", () => {
     const s = setup();
     pound(s, perch(s));
     expect(status(s).hushHits).toBe(1);
@@ -241,7 +248,7 @@ describe("the deep", () => {
     expect(status(s).hushState).toBe("swoop");
     expect(s.runtime.deathReason).toBe("hush:moth");
     run(s, 0.5);
-    expect(status(s).hushHits).toBe(0);
+    expect(status(s).hushHits).toBe(1);
     expect(status(s).hushState).toBe("circle");
   });
 

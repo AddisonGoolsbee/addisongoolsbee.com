@@ -14,6 +14,8 @@ export const MOON_TURN = new Quaternion().setFromAxisAngle(TO_WICK, MOON_ROLL).m
 
 export const fromMoon = (p: V3) => v(p).applyQuaternion(MOON_TURN).add(MOON.center);
 export const turnMoon = (d: V3) => v(d).applyQuaternion(MOON_TURN);
+const MOON_UNTURN = MOON_TURN.clone().invert();
+export const toMoon = (p: Vector3) => p.clone().sub(MOON.center).applyQuaternion(MOON_UNTURN);
 
 export const PERIGEE_ALTITUDE = 150;
 

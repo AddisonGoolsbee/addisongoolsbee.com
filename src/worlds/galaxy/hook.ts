@@ -33,6 +33,7 @@ export interface Step {
 
 const DEG = 180 / Math.PI;
 const LAMP = 4.5;
+const SHELL = 1.3;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const MOVE: Record<string, [number, number]> = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -89,7 +90,7 @@ export function createHook(o: HookOptions) {
     const to = at.clone().sub(eye);
     const d = to.length();
     const hit = world.raycast(eye, to.divideScalar(d), d, (b) => b !== character.body && b !== character.legs);
-    return !hit || hit.distance > d - 0.6;
+    return !hit || hit.distance > d - SHELL;
   };
 
   const observe = (goal?: string) => {
@@ -123,9 +124,9 @@ export function createHook(o: HookOptions) {
         30,
       ).map(({ x, d }) => ({ id: x.b.id, to: x.b.to, open: runtime.openBloom(x.b), need: x.b.need, distance: r1(d), ...local(x.at) })),
       hazards: near(
-        runtime.hazards.filter((h) => !h.active || h.active()),
+        runtime.hazards,
         dark ? LAMP : 9,
-      ).map(({ x, d }) => ({ kind: x.kind, distance: r1(Math.max(0, d - x.radius)), ...local(x.at) })),
+      ).map(({ x, d }) => ({ kind: x.kind, ...(x.active ? { active: x.active() } : {}), distance: r1(Math.max(0, d - x.radius)), ...local(x.at) })),
       checkpoints: near(
         runtime.checkpoints.map((c) => ({ at: c.spot.at, c })),
         15,
