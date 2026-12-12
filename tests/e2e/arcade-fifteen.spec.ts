@@ -8,7 +8,7 @@ test("fifteen draws its tiles and an arrow key slides one", async ({ page }) => 
   const canvas = frame.locator("#puzzlecanvas");
   const status = frame.locator("#statusbar");
   await expect(status).toHaveText("Moves: 0");
-  expect(await colors(page, canvas)).toBeGreaterThan(3);
+  await expect.poll(() => colors(page, canvas)).toBeGreaterThan(3);
   for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
     if ((await status.textContent()) !== "Moves: 0") break;
     await canvas.press(key);

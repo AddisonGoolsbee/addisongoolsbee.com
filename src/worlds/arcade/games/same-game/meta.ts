@@ -6,6 +6,7 @@ const meta: ArcadeMeta = {
   unit: "points",
   accent: "#a26bff",
   frame: "/arcade-games/same-game/index.html",
+  showcase: () => ({ title: "Same Game by Simon Tatham", caption: "" }),
 };
 
 export default meta;

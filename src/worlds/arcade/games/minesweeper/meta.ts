@@ -7,6 +7,7 @@ const meta: ArcadeMeta = {
   order: "low",
   accent: "#ff4d6d",
   frame: "/arcade-games/minesweeper/index.html",
+  showcase: () => ({ title: "Minesweeper by Tejas Wavde", caption: "" }),
 };
 
 export default meta;

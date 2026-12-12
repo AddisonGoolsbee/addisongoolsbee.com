@@ -7,7 +7,7 @@ test("snake starts on a key, runs into the wall and posts its score", async ({ p
   const frame = await solo(page, "snake");
   const board = frame.locator("#board");
   await expect(board).toBeVisible();
-  expect(await colors(page, page.getByTestId("arcade-stage"))).toBeGreaterThan(4);
+  await expect.poll(() => colors(page, page.getByTestId("arcade-stage"))).toBeGreaterThan(4);
   await expect(frame.locator("#play-btn")).toHaveText("▶ play");
   await board.press("ArrowUp");
   await expect(frame.locator("#play-btn")).toHaveText("❚❚ pause");

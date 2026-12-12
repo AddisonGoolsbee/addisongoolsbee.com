@@ -7,7 +7,7 @@ test("net draws its grid and a click turns a tile", async ({ page }) => {
   const frame = await solo(page, "net");
   const canvas = frame.locator("#puzzlecanvas");
   await expect(frame.locator("#statusbar")).toHaveText(/Active: \d+\/25/);
-  expect(await colors(page, canvas)).toBeGreaterThan(3);
+  await expect.poll(() => colors(page, canvas)).toBeGreaterThan(3);
   const before = await canvas.screenshot();
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.3, y: box.height * 0.3 } });

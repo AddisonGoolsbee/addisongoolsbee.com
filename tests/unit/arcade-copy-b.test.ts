@@ -23,6 +23,7 @@ describe("copied frame games", () => {
     for (const { meta } of games) {
       expect(meta.frame).toBe(`/arcade-games/${meta.id}/index.html`);
       expect(meta.title.length).toBeLessThanOrEqual(14);
+      expect(meta.showcase!(localStorage)!.title).toMatch(new RegExp(`^${meta.title} by (Tejas Wavde|Simon Tatham|Frank Force)$`));
     }
   });
 
@@ -50,7 +51,9 @@ describe("copied frame games", () => {
 });
 
 describe("copy kit bridge", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("posts exit on Escape and rounds scores to hundredths", () => {
     const post = vi.spyOn(window, "postMessage").mockImplementation(() => undefined);

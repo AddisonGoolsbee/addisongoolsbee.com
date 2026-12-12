@@ -6,6 +6,7 @@ const meta: ArcadeMeta = {
   unit: "wins",
   accent: "#ffcf3f",
   frame: "/arcade-games/chess/index.html",
+  showcase: () => ({ title: "Chess by Tejas Wavde", caption: "" }),
 };
 
 export default meta;

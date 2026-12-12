@@ -7,6 +7,7 @@ const meta: ArcadeMeta = {
   order: "low",
   accent: "#7fe283",
   frame: "/arcade-games/klondike/index.html",
+  showcase: () => ({ title: "Klondike by Tejas Wavde", caption: "" }),
 };
 
 export default meta;

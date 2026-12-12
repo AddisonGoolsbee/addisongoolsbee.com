@@ -7,6 +7,7 @@ const meta: ArcadeMeta = {
   order: "low",
   accent: "#fff1c9",
   frame: "/arcade-games/fifteen/index.html",
+  showcase: () => ({ title: "Fifteen by Simon Tatham", caption: "" }),
 };
 
 export default meta;

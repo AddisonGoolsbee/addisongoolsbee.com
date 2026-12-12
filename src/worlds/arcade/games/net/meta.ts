@@ -6,6 +6,7 @@ const meta: ArcadeMeta = {
   unit: "tiles",
   accent: "#6fe9ff",
   frame: "/arcade-games/net/index.html",
+  showcase: () => ({ title: "Net by Simon Tatham", caption: "" }),
 };
 
 export default meta;

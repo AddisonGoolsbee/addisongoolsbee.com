@@ -8,7 +8,7 @@ test("same game selects a group and clears it for points", async ({ page }) => {
   const canvas = frame.locator("#puzzlecanvas");
   const status = frame.locator("#statusbar");
   await expect(status).toHaveText("Score: 0");
-  expect(await colors(page, canvas)).toBeGreaterThan(3);
+  await expect.poll(() => colors(page, canvas)).toBeGreaterThan(3);
   const box = (await canvas.boundingBox())!;
   let at = { x: 0, y: 0 };
   const scoring = /Selected: \d+ \([1-9]\d*\)/;
