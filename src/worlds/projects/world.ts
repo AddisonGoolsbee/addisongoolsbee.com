@@ -1,7 +1,7 @@
 import { createChimes, type Chimes } from "./chimes";
 import { countUpTo, type Projects } from "./data";
 import { direction, lonOf, MAX_LAT, regionAt, type Layout } from "./layout";
-import { createRig, flyTo, grabScale, shortestAngle, stepRig, turn, zoom, MIN_DIST } from "./rig";
+import { clamp, createRig, flyTo, grabScale, shortestAngle, stepRig, turn, zoom, ENTRY_DIST, MAX_PITCH, OVERVIEW } from "./rig";
 import { Controls, LOOK, Look, MOVE_KEYS, bindLook, type MoveInput } from "../../engine/look";
 import { pocket } from "../../pocket";
 import { createScene, GAP, GAP_LAT, GAP_LON, R, type View } from "./scene";
@@ -48,6 +48,7 @@ export interface WorldOptions {
   layout: Layout;
   calm: boolean;
   intro: boolean;
+  entry: { yaw: number; pitch: number } | null;
   blockers: () => Iterable<Element>;
   events: WorldEvents;
 }
@@ -139,8 +140,14 @@ export function createWorld(opts: WorldOptions): World {
 
   const introStart = timeline.warp(timeline.toU(projects.commits[0].time));
   const startYaw = lonOf(introStart) + 0.06;
-  const overview = { yaw: lonOf(0.6), pitch: 0.05, dist: MIN_DIST * 0.9 };
-  const rig = still ? createRig(overview.yaw, overview.pitch, overview.dist) : createRig(startYaw, track(introStart) * 0.55, 0.5);
+  const overview = OVERVIEW;
+  const entering = !!opts.entry && !calm;
+  const rig = opts.entry && entering
+    ? createRig(overview.yaw - opts.entry.yaw, clamp(opts.entry.pitch, -MAX_PITCH, MAX_PITCH), ENTRY_DIST)
+    : still
+      ? createRig(overview.yaw, overview.pitch, overview.dist)
+      : createRig(startYaw, track(introStart) * 0.55, 0.5);
+  if (entering) flyTo(rig, rig.yaw, overview.pitch, overview.dist, false);
   const emphasis = new Float32Array(repoCount).fill(1);
   let matchesFlags = new Array<boolean>(repoCount).fill(true);
   let selected = -1;

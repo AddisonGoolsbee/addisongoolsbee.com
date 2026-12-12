@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from "three";
+import { Matrix4, Quaternion, Vector3 } from "three";
 import { HAND, holdProp } from "../hand";
 import { REACH } from "../reach";
 import type { Body } from "./body";
@@ -11,12 +11,15 @@ export const GRAB = {
   damping: 0.55,
   maxForce: 900,
   hold: 0.6,
+  read: 0.45,
+  readDrop: 0.08,
+  flat: 0.25,
   steady: 0.3,
   turnRate: 12,
   settle: 0.2,
   lower: 1.2,
   heldDamping: 4,
-  arm: 3,
+  arm: 8,
   throwSpeed: 13,
   lift: 0.12,
   lead: 10,
@@ -33,6 +36,30 @@ const goal = new Quaternion();
 const error = new Quaternion();
 const point = new Vector3();
 const spin = new Vector3();
+const view = new Quaternion();
+const basis = new Matrix4();
+const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+
+function readingPose(body: Body, eye: Vector3, out: Quaternion) {
+  if (body.shape.type !== "hull") return false;
+  const lo = new Vector3(Infinity, Infinity, Infinity);
+  const hi = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const v of body.shape.hull.verts) {
+    lo.min(v);
+    hi.max(v);
+  }
+  const size = hi.sub(lo).toArray();
+  const order = [0, 1, 2].sort((a, b) => size[a] - size[b]);
+  if (size[order[0]] > GRAB.flat * size[order[1]]) return false;
+  const inverse = body.quaternion.clone().invert();
+  const toEye = eye.clone().sub(body.position).applyQuaternion(inverse);
+  const worldUp = Y.clone().applyQuaternion(inverse);
+  const face = AXES[order[0]].clone().multiplyScalar(Math.sign(toEye.getComponent(order[0])) || 1);
+  const long = AXES[order[2]].clone().multiplyScalar(Math.sign(worldUp.getComponent(order[2])) || 1);
+  basis.makeBasis(new Vector3().crossVectors(long, face), long, face).transpose();
+  out.setFromRotationMatrix(basis);
+  return true;
+}
 
 export class Grabber {
   held: Body | null = null;
@@ -43,6 +70,7 @@ export class Grabber {
   private dir = new Vector3(0, 0, -1);
   private heading = new Vector3(0, 0, -1);
   private relative = new Quaternion();
+  private reading = false;
   private placing: Vector3 | null = null;
   private listeners = new Set<(body: Body | null) => void>();
 
@@ -67,11 +95,10 @@ export class Grabber {
     if (!body.dynamic || !body.grabbable) return false;
     if (eye.distanceTo(body.position) - body.radius > REACH) return false;
     this.release();
-    const local = at.clone().sub(body.position).applyQuaternion(body.quaternion.clone().invert());
     this.spring = {
       body,
-      local,
-      target: at.clone(),
+      local: new Vector3(),
+      target: body.position.clone(),
       frequency: GRAB.frequency,
       damping: GRAB.damping,
       maxForce: GRAB.maxForce,
@@ -79,11 +106,12 @@ export class Grabber {
     };
     this.world.springs.add(this.spring);
     this.held = body;
-    this.distance = GRAB.hold;
     this.eye.copy(eye);
     this.dir.subVectors(at, eye).normalize();
     this.face();
-    this.relative.copy(frame).invert().multiply(body.quaternion);
+    this.reading = readingPose(body, eye, this.relative);
+    this.distance = this.reading ? GRAB.read : GRAB.hold + body.radius;
+    if (!this.reading) this.relative.copy(frame).invert().multiply(body.quaternion);
     this.damping = body.angularDamping;
     body.angularDamping = GRAB.heldDamping;
     body.held = true;
@@ -109,11 +137,9 @@ export class Grabber {
     if (right.lengthSq() < 1e-6) right.crossVectors(this.heading, up);
     right.normalize();
     lift.crossVectors(right, this.dir);
-    s.target
-      .copy(eye)
-      .addScaledVector(this.dir, this.distance)
-      .addScaledVector(right, HAND.side * this.distance)
-      .addScaledVector(lift, -HAND.drop * this.distance);
+    s.target.copy(eye).addScaledVector(this.dir, this.distance);
+    if (this.reading) s.target.addScaledVector(lift, -GRAB.readDrop);
+    else s.target.addScaledVector(right, HAND.side * this.distance).addScaledVector(lift, -HAND.drop * this.distance);
   }
 
   place() {
@@ -160,6 +186,11 @@ export class Grabber {
     if (flat.lengthSq() > 0.04) this.heading.copy(flat).normalize();
     else this.heading.projectOnPlane(up).normalize();
     frameQuaternion(up, this.heading, frame);
+    if (!this.reading) return;
+    right.crossVectors(this.dir, up);
+    if (right.lengthSq() < 1e-6) right.crossVectors(this.heading, up);
+    lift.crossVectors(right.normalize(), this.dir);
+    frameQuaternion(lift, this.dir, view);
   }
 
   private steady(h: number) {
@@ -178,7 +209,7 @@ export class Grabber {
       }
     }
     this.face();
-    goal.copy(frame).multiply(this.relative);
+    goal.copy(this.reading ? view : frame).multiply(this.relative);
     error.copy(goal).multiply(body.quaternion.clone().invert());
     if (error.w < 0) error.set(-error.x, -error.y, -error.z, -error.w);
     const sin = Math.sqrt(Math.max(0, 1 - error.w * error.w));

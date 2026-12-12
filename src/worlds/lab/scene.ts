@@ -153,9 +153,9 @@ export function createLab(o: LabOptions) {
     surface: o.canvas,
     camera,
     look,
-    intercept: () => {
+    intercept: (source) => {
       sound.unlock();
-      return throwHeld();
+      return source === "key" ? !!grabber.held : throwHeld();
     },
   });
 

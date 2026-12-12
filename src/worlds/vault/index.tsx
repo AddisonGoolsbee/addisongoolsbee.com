@@ -1,6 +1,8 @@
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
+import HomePill from "../../components/HomePill";
+import { dissolve, leave, take } from "../../engine/handoff";
 import { counterUrl } from "../../utils/counter";
 import { createVault, type HudState, type Spot, type Vault } from "./engine";
 
@@ -32,6 +34,7 @@ const saveSpot = (spot: Spot | null) => {
 
 const VaultWorld: Component = () => {
   const navigate = useNavigate();
+  const arrival = take();
   const [hud, setHud] = createStore<HudState>({
     phase: "walk",
     notice: null,
@@ -43,18 +46,20 @@ const VaultWorld: Component = () => {
     fade: null,
     ready: false,
   });
-  const [arrived, setArrived] = createSignal(false);
+  const [arrived, setArrived] = createSignal(!!arrival);
   let root!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
 
   onMount(() => {
     const highfives = readHighFives();
     highfives.catch((err) => console.error("Failed to fetch high fives:", err));
+    if (arrival?.edge === "freight") sessionStorage.setItem("vault:solved", "1");
     const vault = createVault({
       root,
       canvas,
       solved: sessionStorage.getItem("vault:solved") === "1",
       spawn: savedSpot(),
+      arrival,
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       highfives,
       highFive: giveHighFive,
@@ -63,6 +68,11 @@ const VaultWorld: Component = () => {
         saveSpot(spot);
         navigate(route);
       },
+      handoff: (route, h, spot) => {
+        saveSpot(spot);
+        leave(navigate, route, h, canvas);
+      },
+      rendered: dissolve,
     });
     if (import.meta.env.DEV) window.__vault = vault.test;
     requestAnimationFrame(() => setArrived(true));
@@ -95,14 +105,14 @@ const VaultWorld: Component = () => {
         style={{ "background-color": hud.fade ?? "#05070f", opacity: hud.fade ? 1 : arrived() ? 0 : 1 }}
       />
 
-      <A
-        href="/"
-        data-testid="vault-home"
+      <HomePill
+        scene={() => root}
+        toward="moon"
+        testid="vault-home"
         class="press absolute top-4 left-4 z-10 rounded-full bg-moonlit-hi px-4 py-2 text-ink font-semibold text-base 2xl:px-6 2xl:py-3 2xl:text-xl hover:-translate-y-0.5 active:translate-y-0.5"
-        on:pointerdown={(e) => e.stopPropagation()}
       >
         ← Home
-      </A>
+      </HomePill>
 
       <Show when={hud.notice}>
         <p

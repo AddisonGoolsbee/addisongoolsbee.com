@@ -1,6 +1,6 @@
 export const LOOK = {
   mouse: 0.0022,
-  touchSpan: 2.8,
+  touchSpan: 1.6,
   pitch: (89 * Math.PI) / 180,
   spike: 400,
   inertia: 5,
@@ -27,6 +27,7 @@ export class Look {
   sensitivity: number;
   zoom = 1;
   enabled = true;
+  paused = false;
   locked = false;
   dragging = false;
   input: InputKind = "mouse";

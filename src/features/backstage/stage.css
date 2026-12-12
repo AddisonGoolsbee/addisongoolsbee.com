@@ -892,7 +892,16 @@
 .bs-beyond {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 72%, #fff7dc, #ffcf3f 32%, #b46a12 72%, #3a1d05);
+  overflow: hidden;
+  background:
+    radial-gradient(130% 60% at 38% 108%, rgba(255, 255, 255, 0.28), transparent 40%),
+    radial-gradient(130% 60% at 50% 108%, #c9ccd1 0 40%, #8d9198 46%, #5c6068 49.4%, transparent 50%),
+    radial-gradient(1.4px 1.4px at 30% 40%, #fff 60%, transparent 100%),
+    radial-gradient(1px 1px at 70% 20%, #e8edff 60%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 50% 70%, #fff1c9 60%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 15% 85%, #e8edff 60%, transparent 100%),
+    radial-gradient(ellipse at 50% 20%, #10173a, #05070f 70%);
+  background-size: 100% 100%, 100% 100%, 23px 29px, 31px 17px, 41px 37px, 13px 19px, 100% 100%;
   opacity: 0;
   transition: opacity 0.9s 0.2s;
 }
@@ -964,7 +973,7 @@
   height: calc(var(--u) * 42);
   transform-origin: top center;
   transform: rotateX(90deg);
-  background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(255, 214, 120, 0.75), transparent 75%);
+  background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(200, 212, 240, 0.5), transparent 75%);
   opacity: 0;
   transition: opacity 1s 0.3s;
   pointer-events: none;

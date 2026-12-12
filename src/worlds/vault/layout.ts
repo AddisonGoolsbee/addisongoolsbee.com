@@ -1,15 +1,16 @@
+import { HATCH_SHAFT } from "../../engine/props/hatchShaft";
+
 export type V3 = [number, number, number];
 
 export const EYE = 1.6;
 
 export const ANTE = { r: 6.8, walk: 6.1, wallTop: 3.6, ceiling: 5.6 };
-export const SHAFT = { r: 1.45, top: 30, hatch: 27 };
+export const SHAFT = { r: HATCH_SHAFT.radius, hatch: 27, rungX: HATCH_SHAFT.rung.radius, rail: HATCH_SHAFT.rung.size[2] / 2 + 0.03 };
 export const FACE_Z = -5.6;
 export const DOOR = { y: 2.1, z: -5.75, r: 2.0, depth: 0.6, hingeX: -2.05, frameR: 2.6 };
 export const DOOR_FRONT = DOOR.z + DOOR.depth / 2;
 export const TUNNEL = { r: 2.35, x0: -1.1, x1: 1.1, z0: -8.5, z1: -5.0 };
 export const ARCHIVE = { x: 0, z: -16.6, r: 8.6, walk: 8.0, rock: 9.5, wallTop: 3.4, ceiling: 7.6 };
-export const LADDER_ANGLE = -150;
 export const ARCADE_ANGLE = 150;
 export const VERSION_ANGLES = [-108, -54, 0, 54, 108];
 export const TUNNEL_HALF = 12;

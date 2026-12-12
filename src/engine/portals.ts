@@ -189,7 +189,7 @@ const edges = {
         up: [-0.694861582, -0.185296422, 0.694861582],
         forward: [-0.131024356, 0.982682673, 0.131024356],
       },
-      projects: { pending: "the fly in through the ring planet's surface (projects world), not built yet" },
+      projects: { origin: [56.32538993475021, 0, -82.62838766851462], up: Y, forward: [-0.5632538993475021, 0, 0.8262838766851462] },
     },
   },
   card: {

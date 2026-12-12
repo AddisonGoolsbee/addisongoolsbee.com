@@ -1,6 +1,7 @@
 import { createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { Portal } from "solid-js/web";
 import { useNavigate } from "@solidjs/router";
+import { still } from "../../engine/handoff";
 import css from "./stage.css?inline";
 import { depthRules, discoverLayers, OWN, type Layer } from "./discover";
 import {
@@ -20,7 +21,7 @@ import { createSound } from "./sound";
 import Backstage from "./Backstage";
 import { BackCorner, type Breakers } from "./props";
 
-export type Start = { kind: "key" } | { kind: "pointer"; id: number; startX: number; x: number; released: boolean };
+export type Start = { kind: "key" } | { kind: "arrive" } | { kind: "pointer"; id: number; startX: number; x: number; released: boolean };
 export type StageState = "turning" | "back";
 
 type Props = {
@@ -93,7 +94,7 @@ const Stage: Component<Props> = (props) => {
     props.onState(state);
   };
 
-  const settle = () => {
+  const settle = (quiet = false) => {
     turn.angle = turn.target = restAngle(turn.target);
     turn.velocity = 0;
     if (!facesBack(turn.angle)) {
@@ -106,7 +107,7 @@ const Stage: Component<Props> = (props) => {
       return;
     }
     apply();
-    sound.knock();
+    if (!quiet) sound.knock();
     report("back");
     if (keyboard) hall?.querySelector<HTMLElement>("[data-testid=backstage-back-corner]")?.focus({ preventScroll: true });
   };
@@ -269,7 +270,10 @@ const Stage: Component<Props> = (props) => {
     sky.addEventListener("transitionend", onSettled);
 
     const start = props.start;
-    if (start.kind === "key" || start.released) toggle();
+    if (start.kind === "arrive") {
+      turn.angle = turn.target = Math.PI;
+      settle(true);
+    } else if (start.kind === "key" || start.released) toggle();
     else {
       beginDrag(start.id, start.startX, true);
       moveDrag(start.x);
@@ -311,7 +315,8 @@ const Stage: Component<Props> = (props) => {
             live={settledBack()}
             sound={sound}
             onBreaker={setBreaker}
-            onDoor={() => navigate("/vault")}
+            arrived={props.start.kind === "arrive"}
+            onDoor={() => navigate("/moon", { state: { handoff: still("stage-door") } })}
           />
         </div>
       </Portal>

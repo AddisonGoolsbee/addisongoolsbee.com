@@ -210,10 +210,11 @@ describe("raycast", () => {
 
 describe("grab and throw", () => {
   const owner = (w: World, at: Vector3) => w.add({ shape: sphere(0.2), kind: "kinematic", position: at.clone() });
-  const hand = (eye: Vector3, dir: Vector3) => {
+  const hand = (eye: Vector3, dir: Vector3, body: Body) => {
+    const d = GRAB.hold + body.radius;
     const right = dir.clone().cross(v(0, 1, 0)).normalize();
     const lift = right.clone().cross(dir);
-    return eye.clone().addScaledVector(dir, GRAB.hold).addScaledVector(right, HAND.side * GRAB.hold).addScaledVector(lift, -HAND.drop * GRAB.hold);
+    return eye.clone().addScaledVector(dir, d).addScaledVector(right, HAND.side * d).addScaledVector(lift, -HAND.drop * d);
   };
 
   it("pulls a body to the hand at arm's length, below and right of the aim, with a springy settle", () => {
@@ -224,14 +225,14 @@ describe("grab and throw", () => {
     g.grab(b, b.position.clone(), eye);
     const dir = v(0, 0, -1);
     let overshoot = 0;
-    const target = hand(eye, dir);
+    const target = hand(eye, dir, b);
     for (let i = 0; i < 90; i++) {
       g.aim(eye, dir);
       w.fixedStep();
       if (b.position.y > target.y) overshoot = Math.max(overshoot, b.position.y - target.y);
     }
     expect(b.position.distanceTo(target)).toBeLessThan(0.05);
-    expect(b.position.distanceTo(eye)).toBeLessThan(0.8);
+    expect(b.position.distanceTo(eye)).toBeLessThan(1);
     expect(b.position.x).toBeGreaterThan(0.1);
     expect(b.position.y).toBeLessThan(eye.y - 0.15);
     expect(overshoot).toBeGreaterThan(0.005);
@@ -275,6 +276,45 @@ describe("grab and throw", () => {
     }
     expect(up().y).toBeGreaterThan(0.97);
     expect(v(1, 0, 0).applyQuaternion(post.quaternion).dot(side)).toBeLessThan(0.2);
+  });
+
+  it("holds a thing by its middle, so one grabbed by the top still sits at the hand", () => {
+    const w = world();
+    const post = w.add({ shape: box(0.25, 0.5, 0.25), position: v(0, 0.25, -1.2), mass: 4 });
+    const eye = v(0, 1.6, 0);
+    const g = new Grabber(w, owner(w, eye));
+    g.grab(post, post.position.clone().add(v(0, 0.24, 0)), eye);
+    const dir = v(0, 0, -1);
+    for (let i = 0; i < 120; i++) {
+      g.aim(eye, dir);
+      w.fixedStep();
+    }
+    expect(post.position.distanceTo(hand(eye, dir, post))).toBeLessThan(0.05);
+  });
+
+  it("holds a flat thing up to read: facing you, its long side up, closer than arm's length, and it follows your gaze", () => {
+    const w = world();
+    const board = w.add({ shape: box(0.3, 0.02, 0.42), position: v(0.4, 0.01, -1.1), mass: 0.4 });
+    run(w, 0.3);
+    const eye = v(0, 1.6, 0);
+    const g = new Grabber(w, owner(w, eye));
+    g.grab(board, board.position.clone(), eye);
+    const check = (dir: Vector3) => {
+      for (let i = 0; i < 150; i++) {
+        g.aim(eye, dir);
+        w.fixedStep();
+      }
+      const face = v(0, 1, 0).applyQuaternion(board.quaternion);
+      const long = v(0, 0, 1).applyQuaternion(board.quaternion);
+      const right = dir.clone().cross(v(0, 1, 0)).normalize();
+      const lift = right.clone().cross(dir);
+      expect(Math.abs(face.dot(dir))).toBeGreaterThan(0.97);
+      expect(Math.abs(long.dot(lift))).toBeGreaterThan(0.97);
+      expect(board.position.clone().sub(eye).dot(right)).toBeCloseTo(0, 1);
+      expect(board.position.distanceTo(eye)).toBeLessThan(GRAB.hold);
+    };
+    check(v(0, 0, -1));
+    check(v(0, -0.5, -1).normalize());
   });
 
   it("shares the one hand: a held prop hides the pocket item, takes clicks from it and lets go when the world is cleared", () => {
@@ -364,8 +404,8 @@ describe("grab and throw", () => {
     const crateStart = crate.position.clone();
     const light = g.throw(v(0, -0.15, -1).normalize(), v(0, 1, 0))!.velocity.length();
     expect(light).toBeGreaterThan(10);
-    expect(heavy).toBeLessThan(2);
-    expect(heavy).toBeGreaterThan(1.5);
+    expect(heavy).toBeLessThan(4.5);
+    expect(heavy).toBeGreaterThan(3);
     run(w, 1.5);
     expect(crate.position.distanceTo(crateStart)).toBeGreaterThan(0.05);
   });
