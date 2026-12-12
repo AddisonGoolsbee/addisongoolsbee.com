@@ -18,7 +18,7 @@ const HOME = process.env.HOME;
 
 const prompt = (c, dir) => `You are playtesting a small 3D platformer through a command line tool. Judge it as a player would: play, do not read the game's source code.
 
-Goal: light the lamp "${c.name}" (goal id ${c.goal}) by touching it. You start on the planet ${c.planetName}.
+${c.goal.startsWith("piece:") ? `Goal: finish the place "${c.name}" (goal id ${c.goal}). Something near where you start can be finished; work out what and do it. goal shows where it finishes while you can see it.` : `Goal: light the lamp "${c.name}" (goal id ${c.goal}) by touching it.`} You start on the planet ${c.planetName}.
 
 Run commands from ${dir}:
 - node ${here}/play.mjs observe  prints the current state as JSON.
