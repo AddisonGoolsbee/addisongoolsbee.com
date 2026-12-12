@@ -1,6 +1,6 @@
 import { Quaternion, SphereGeometry, Vector3 } from "three";
-import { World, box, convex, convexGeometry, uniform, type Body } from "../../engine/physics3d";
-import { DESK, G_MAX, KEYS, LAMP, MONITOR, MOUSE, MUG, NOTES, PAD } from "./layout";
+import { World, box, convex, convexGeometry, uniform, type Body, type CharacterController } from "../../engine/physics3d";
+import { DESK, G_MAX, KEYS, LAMP, MONITOR, MOUSE, MUG, NOTES, PAD, TRAVEL } from "./layout";
 
 const profile = (nx: number, nz: number) => {
   const rho = Math.min(1, Math.hypot(nx, nz));
@@ -80,15 +80,14 @@ export function createPhysics() {
   const mouse = world.add({
     shape: mouseHull.shape,
     position: new Vector3(PAD.x, PAD.h, PAD.z).add(mouseHull.center),
-    mass: MOUSE.mass,
+    kind: "kinematic",
     friction: 0.9,
     restitution: 0.05,
-    angularDamping: 0.6,
-    linearDamping: 0.4,
     name: "mouse",
   });
 
-  return { world, gravity, desk, pad, coffee, keys, mouse, mouseCenter: mouseHull.center };
+  const glide = { v: new Vector3(), yaw: 0, spin: 0, last: new Vector3(), grace: 0 };
+  return { world, gravity, desk, pad, coffee, keys, mouse, mouseCenter: mouseHull.center, glide };
 }
 
 export type DeskPhysics = ReturnType<typeof createPhysics>;
@@ -117,4 +116,89 @@ export function buttonPressure(p: DeskPhysics, standing: Body | null, standPoint
     if (c.contacts.some((k) => inButton(k.point))) mass += other.mass;
   }
   return mass;
+}
+
+export const PUSH = { speed: 1.6, accel: 2, drag: 1.8, turn: 0.05, spinDrag: 3, margin: 1, grace: 0.15 };
+
+const wish = new Vector3();
+const side = new Vector3();
+const normal = new Vector3();
+const lever = new Vector3();
+
+export function pushFrom(p: DeskPhysics, c: CharacterController, out: Vector3) {
+  out.set(0, 0, 0);
+  if (c.ground?.body === p.mouse) return out;
+  const look = c.heading(wish);
+  side.crossVectors(look, c.up);
+  look.multiplyScalar(c.input.z).addScaledVector(side, c.input.x).setY(0);
+  if (look.lengthSq() > 1) look.normalize();
+  if (look.lengthSq() < 1e-4) return out;
+  for (const m of p.world.contacts(c.body)) {
+    if (m.a !== p.mouse && m.b !== p.mouse) continue;
+    normal.copy(m.normal).setY(0);
+    if (normal.lengthSq() < 1e-6) continue;
+    normal.normalize();
+    if (normal.dot(lever.subVectors(p.mouse.position, c.body.position).setY(0)) < 0) normal.negate();
+    const into = look.dot(normal);
+    if (into > 0) out.addScaledVector(normal, into);
+  }
+  if (out.lengthSq() > 1) out.normalize();
+  return out;
+}
+
+export function mouseLoad(p: DeskPhysics, standing: Body | null, characterMass: number) {
+  let mass = standing === p.mouse ? characterMass : 0;
+  for (const c of p.world.contacts(p.mouse)) {
+    const other = c.a === p.mouse ? c.b : c.a;
+    if (other.dynamic && other.name !== "legs" && c.contacts.some((k) => k.point.y > p.mouse.position.y)) mass += other.mass;
+  }
+  return mass;
+}
+
+const next = new Vector3();
+const turnQ = new Quaternion();
+
+export function stepMouse(p: DeskPhysics, push: Vector3, at: Vector3 | null, load: number, h: number) {
+  const g = p.glide;
+  if (push.lengthSq() > 1e-6) {
+    g.last.copy(push);
+    g.grace = PUSH.grace;
+  }
+  g.grace -= h;
+  const dir = g.last;
+  const pushing = g.grace > 0;
+  if (pushing) {
+    const target = next.copy(dir).multiplyScalar((PUSH.speed * MOUSE.mass) / (MOUSE.mass + load));
+    const dv = target.sub(g.v);
+    const most = PUSH.accel * h;
+    if (dv.length() > most) dv.setLength(most);
+    g.v.add(dv);
+    if (at) g.spin += lever.subVectors(at, p.mouse.position).setY(0).cross(dir).y * PUSH.turn * h;
+  } else {
+    const speed = g.v.length();
+    g.v.multiplyScalar(speed > 0 ? Math.max(0, speed - PUSH.drag * h) / speed : 0);
+  }
+  g.spin *= 1 / (1 + PUSH.spinDrag * h);
+  g.yaw += g.spin * h;
+  next.copy(p.mouse.position).addScaledVector(g.v, h);
+  const cx = PAD.x + p.mouseCenter.x;
+  const cz = PAD.z + p.mouseCenter.z;
+  const rx = TRAVEL.x + PUSH.margin;
+  const rz = TRAVEL.z + PUSH.margin;
+  if (Math.abs(next.x - cx) > rx) {
+    next.x = cx + Math.sign(next.x - cx) * rx;
+    g.v.x = 0;
+  }
+  if (Math.abs(next.z - cz) > rz) {
+    next.z = cz + Math.sign(next.z - cz) * rz;
+    g.v.z = 0;
+  }
+  if (g.v.lengthSq() > 1e-6 || Math.abs(g.spin) > 1e-4)
+    for (const c of p.world.contacts(p.mouse)) {
+      const other = c.a === p.mouse ? c.b : c.a;
+      if (!other.dynamic || other.held || other.name === "character" || other.name === "legs" || !c.contacts.some((k) => k.point.y > p.mouse.position.y)) continue;
+      lever.subVectors(other.position, p.mouse.position);
+      other.velocity.set(g.v.x + g.spin * lever.z, other.velocity.y, g.v.z - g.spin * lever.x);
+    }
+  p.mouse.drive(next, turnQ.setFromAxisAngle(Y, g.yaw), h);
 }

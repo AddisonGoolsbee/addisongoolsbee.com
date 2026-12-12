@@ -3,10 +3,17 @@ import { Scene, Vector3 } from "three";
 import { CharacterController } from "../../src/engine/physics3d";
 import { createJug } from "../../src/engine/props/jug";
 import { G_MAX, G_MIN, KEYS, PAD, SLIDER, cursorFor, follow, gAt, knobU, press, release, type Ui } from "../../src/worlds/desk/layout";
-import { buttonPressure, createPhysics, setGravity } from "../../src/worlds/desk/physics";
+import { buttonPressure, createPhysics, mouseLoad, pushFrom, setGravity, stepMouse, type DeskPhysics } from "../../src/worlds/desk/physics";
 
 const run = (seconds: number, step: (h: number) => void) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60);
+};
+
+const push = new Vector3();
+const deskStep = (p: DeskPhysics, c: CharacterController, h: number) => {
+  pushFrom(p, c, push);
+  stepMouse(p, push, c.body.position, mouseLoad(p, c.ground?.body ?? null, c.o.mass), h);
+  p.world.step(h);
 };
 
 const ui = (): Ui => ({ g: G_MAX, lamp: true, scroll: 0, cursor: { u: 0.5, v: 0.5 }, drag: null });
@@ -59,21 +66,27 @@ describe("the desk", () => {
     const p = createPhysics();
     const c = new CharacterController(p.world, { position: new Vector3(PAD.x + 7, PAD.h, PAD.z) });
     c.yaw = Math.PI / 2;
-    run(0.5, (h) => p.world.step(h));
+    run(0.5, (h) => deskStep(p, c, h));
     const before = p.mouse.position.clone();
     c.input = { x: 0, z: 1, run: false, jump: false };
-    run(3, (h) => p.world.step(h));
+    run(3, (h) => deskStep(p, c, h));
     expect(before.x - p.mouse.position.x).toBeGreaterThan(1.5);
+    const pushed = p.mouse.position.clone();
+    c.input = { x: 0, z: 0, run: false, jump: false };
+    run(2, (h) => deskStep(p, c, h));
+    const coast = pushed.x - p.mouse.position.x;
+    expect(coast).toBeGreaterThan(0.05);
+    expect(coast).toBeLessThan(1.5);
   });
 
   it("lets you walk up the gentle back of the giant's mouse", () => {
     const p = createPhysics();
     const c = new CharacterController(p.world, { position: new Vector3(PAD.x, PAD.h, PAD.z + 9) });
-    run(0.5, (h) => p.world.step(h));
+    run(0.5, (h) => deskStep(p, c, h));
     c.input = { x: 0, z: 1, run: false, jump: false };
     let top = 0;
     run(6, (h) => {
-      p.world.step(h);
+      deskStep(p, c, h);
       top = Math.max(top, c.feet.y);
     });
     expect(top).toBeGreaterThan(2.6);
