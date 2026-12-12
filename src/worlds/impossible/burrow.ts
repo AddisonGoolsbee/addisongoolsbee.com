@@ -25,6 +25,7 @@ export function buildNiche(b: Build) {
   block(b, [t, h, z1 - z0 + t * 2], [x1 + t / 2, h / 2, (z0 + z1) / 2], "plum-deep");
   for (const z of [z0 - t / 2, z1 + t / 2]) block(b, [x1 - x0, h, t], [(x0 + x1) / 2, h / 2, z], "plum-deep");
   lamp(b, [0.08, 0.06, 0.08], [x1 - 0.2, h - 0.04, (z0 + z1) / 2], "gold");
+  lamp(b, [0.5, 0.012, 0.22], [x0 + 0.05, 0.006, (z0 + z1) / 2], "gold");
   block(b, [0.36, 0.12, 0.2], [x1 - 0.3, 0.06, z0 + 0.2], "paper-dim");
   block(b, [0.06, 0.14, 0.06], [x1 - 0.3, 0.19, z0 + 0.2], "gold", { solid: false });
   return { jug: world(b, [(x0 + x1) / 2 + 0.15, 0.02, (z0 + z1) / 2 + 0.15]), scale: TINY };

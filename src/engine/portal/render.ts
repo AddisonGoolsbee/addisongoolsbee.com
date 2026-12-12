@@ -24,7 +24,7 @@ import {
 import { clipPlane, local, oblique } from "./math";
 import type { Portal } from "./portal";
 
-export const PORTAL_VIEW = { depth: 3, budget: 24, nearZone: 0.35, nearPad: 0.25, box: 0.5 };
+export const PORTAL_VIEW = { depth: 3, budget: 24, nearZone: 0.35, nearPad: 0.25, box: 0.5, small: 0.07 };
 
 const FAR_VERT = /* glsl */ `
 void main() {
@@ -175,6 +175,10 @@ export class PortalRenderer {
     return out.sort((a, b) => a[1] - b[1]).map((e) => e[0]);
   }
 
+  private small(p: Portal, cam: Camera) {
+    return p.sphere.radius < PORTAL_VIEW.small * p.sphere.center.distanceTo(eye.setFromMatrixPosition(cam.matrixWorld));
+  }
+
   private draw(p: Portal, cam: Camera, material: Material, ref: number) {
     const s = this.shape(p);
     this.mesh.geometry = this.near(p, cam) ? s.box : s.plane;
@@ -216,7 +220,7 @@ export class PortalRenderer {
     this.show({ level, cell, camera: cam });
     this.sceneAt(cam, level);
     for (const p of list) {
-      if (level >= this.depth || this.passes >= this.budget) {
+      if (level >= this.depth || this.passes >= this.budget || (level > 0 && this.small(p, cam))) {
         this.draw(p, cam, this.flat, level);
         continue;
       }
