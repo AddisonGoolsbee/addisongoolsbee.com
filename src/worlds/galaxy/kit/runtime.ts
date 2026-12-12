@@ -32,6 +32,7 @@ export interface RuntimeOptions {
   onGlint(g: Glint): void;
   onFly(b: Bloom): void;
   onPetal(b: Bloom, open: boolean): void;
+  onNote(event: string): void;
   onDie(reason: string): void;
 }
 
@@ -194,6 +195,7 @@ export function createRuntime(o: RuntimeOptions) {
       pound(fn) {
         pounds.push(fn);
       },
+      note: (event) => o.onNote(event),
       lit: (id) => o.lit.has(id),
       taken: () => glints.filter((g) => g.planet === planet.id && g.taken).length,
       count: () => o.lit.size,

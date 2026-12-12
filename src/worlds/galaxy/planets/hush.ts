@@ -170,7 +170,11 @@ export const hush: Planet = {
         shell = null;
       }
     });
-    b.pound((point) => moth.pound(point));
+    b.pound((point) => {
+      if (!moth.pound(point)) return;
+      b.note(`hit:hush:${moth.hits}`);
+      if (free()) b.note("free:hush");
+    });
     b.reset(() => moth.reset());
     b.hazard({ id: "hush:moth", kind: "moth", at: moth.position, radius: 2.5, hit: (feet) => moth.touches(feet, b.character.up), active: () => moth.state === "swoop" });
     b.status(() => ({ hushState: moth.state, hushHits: moth.hits, hushFlower: moth.flower }));

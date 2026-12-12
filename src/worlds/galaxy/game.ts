@@ -151,6 +151,7 @@ export function startGalaxy(o: GalaxyOptions) {
       note("glint");
     },
     onPetal: (_b, open) => sound.petal(open),
+    onNote: note,
     onFly: (b) => {
       sound.bloom();
       note(`fly:${b.id}`);

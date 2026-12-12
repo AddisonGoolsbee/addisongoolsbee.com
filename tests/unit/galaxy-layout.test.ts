@@ -31,6 +31,7 @@ function setup() {
     onGlint: () => undefined,
     onFly: () => undefined,
     onPetal: () => undefined,
+    onNote: () => undefined,
     onDie: () => undefined,
   });
   return { world, character, moves, runtime, lit };

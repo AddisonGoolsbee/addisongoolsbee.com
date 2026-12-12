@@ -21,6 +21,7 @@ function setup() {
   const interact = { register: () => () => undefined } as unknown as Interact;
   const lit = new Set<string>();
   const deaths: string[] = [];
+  const notes: string[] = [];
   const runtime = createRuntime({
     world,
     scene: new Group(),
@@ -38,9 +39,10 @@ function setup() {
     onGlint: () => undefined,
     onFly: () => undefined,
     onPetal: () => undefined,
+    onNote: (e) => notes.push(e),
     onDie: (r) => deaths.push(r),
   });
-  return { world, character, moves, runtime, lit, deaths };
+  return { world, character, moves, runtime, lit, deaths, notes };
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -225,6 +227,7 @@ describe("the deep", () => {
       expect(s.runtime.dying).toBe(false);
       expect(beacon.locked!()).toBe(hit < 3);
     }
+    expect(s.notes).toEqual(["hit:hush:1", "hit:hush:2", "hit:hush:3", "free:hush"]);
     run(s, 4);
     expect(status(s).hushState).toBe("gone");
     expect(home.hidden!()).toBe(false);

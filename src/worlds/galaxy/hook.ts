@@ -124,9 +124,9 @@ export function createHook(o: HookOptions) {
         30,
       ).map(({ x, d }) => ({ id: x.b.id, to: x.b.to, open: runtime.openBloom(x.b), need: x.b.need, distance: r1(d), ...local(x.at) })),
       hazards: near(
-        runtime.hazards.filter((h) => !h.active || h.active()),
+        runtime.hazards,
         dark ? LAMP : 9,
-      ).map(({ x, d }) => ({ kind: x.kind, distance: r1(Math.max(0, d - x.radius)), ...local(x.at) })),
+      ).map(({ x, d }) => ({ kind: x.kind, ...(x.active ? { active: x.active() } : {}), distance: r1(Math.max(0, d - x.radius)), ...local(x.at) })),
       checkpoints: near(
         runtime.checkpoints.map((c) => ({ at: c.spot.at, c })),
         15,
