@@ -60,6 +60,14 @@ export function markFeature(m: MarkId): PartyFeature {
         order: 45,
         music: [{ id: "choir", gain: 0.8, play: (b) => (b.step % 8 === 4 ? [{ freq: pentatonic(b.bar % 5, 1), at: 0, dur: 0.9, gain: 0.05, type: "sine", attack: 0.08 }] : null) }],
       };
+    case "gnome":
+      return {
+        id: "look:gnome",
+        order: 45,
+        music: [{ id: "gnome", gain: 0.6, play: (b) => (b.step % 16 === 10 && b.bar % 2 ? [{ freq: pentatonic(4, 0), to: pentatonic(7, 0), at: 0, dur: 0.25, gain: 0.04, type: "triangle" }] : null) }],
+      };
+    case "trail":
+      return { id: "look:trail", order: 45, light: { pulse: 0.5 } };
     default:
       return never(m);
   }
@@ -76,6 +84,8 @@ export function mirrored(filters: readonly FilterId[]) {
       case "facets":
       case "sketch":
       case "squircle":
+      case "invert":
+      case "prism":
         break;
       default:
         never(f);

@@ -1,7 +1,7 @@
 import { createSignal, type Accessor } from "solid-js";
 import { partyModeActive, recursionLevel } from "../utils/state";
 
-export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur";
+export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur" | "invert" | "prism";
 export type NameStyleId = "rainbow" | "echo" | "upside" | "segments";
 export type ParticleMode =
   | { kind: "circle" }
@@ -11,12 +11,14 @@ export type ParticleMode =
   | { kind: "highlight" }
   | { kind: "commits" };
 export type BackdropId = "space" | "eclipse" | "daylight" | "planetarium";
-export type MarkId = "lines" | "choir";
+export type MarkId = "lines" | "choir" | "trail" | "gnome";
+export type PropId = "hat";
 export type SceneId = "slow" | "gravity" | "app";
 
-export const FILTER_ORDER: readonly FilterId[] = ["mirror", "squircle", "facets", "sketch", "blur"];
+export const FILTER_ORDER: readonly FilterId[] = ["mirror", "squircle", "facets", "sketch", "blur", "invert", "prism"];
 export const NAME_ORDER: readonly NameStyleId[] = ["rainbow", "echo", "upside", "segments"];
-export const MARK_ORDER: readonly MarkId[] = ["lines", "choir"];
+export const MARK_ORDER: readonly MarkId[] = ["lines", "choir", "trail", "gnome"];
+export const PROP_ORDER: readonly PropId[] = ["hat"];
 export const SCENE_ORDER: readonly SceneId[] = ["slow", "gravity", "app"];
 
 export interface PersonaFields {
@@ -61,6 +63,7 @@ export interface Looks {
   filter: FilterId[];
   name: NameStyleId[];
   marks: MarkId[];
+  props: PropId[];
   scene: SceneId[];
 }
 
@@ -71,6 +74,7 @@ export interface Look {
   particles: ParticleMode;
   backdrop: BackdropId;
   marks: MarkId[];
+  props: PropId[];
   scene: { party: boolean; slow: boolean; gravity: boolean; app: boolean; recursion: number };
   guests: string[];
 }
@@ -90,9 +94,10 @@ export type Move =
   | { channel: "filter"; id: FilterId }
   | { channel: "name"; id: NameStyleId }
   | { channel: "marks"; id: MarkId }
+  | { channel: "props"; id: PropId }
   | { channel: "scene"; id: SceneId };
 
-export const emptyLooks = (): Looks => ({ v: 1, persona: [], particles: [], backdrop: [], filter: [], name: [], marks: [], scene: [] });
+export const emptyLooks = (): Looks => ({ v: 1, persona: [], particles: [], backdrop: [], filter: [], name: [], marks: [], props: [], scene: [] });
 
 const top = <T,>(stack: Entry<T>[]) => stack[stack.length - 1];
 
@@ -121,6 +126,7 @@ export function resolve(looks: Looks, extra: { party: boolean; recursion: number
     particles: top(looks.particles)?.data ?? { kind: "circle" },
     backdrop: top(looks.backdrop)?.data ?? "space",
     marks: ordered(looks.marks, MARK_ORDER),
+    props: ordered(looks.props, PROP_ORDER),
     scene: { party: extra.party, slow: looks.scene.includes("slow"), gravity: looks.scene.includes("gravity"), app: looks.scene.includes("app"), recursion: extra.recursion },
     guests: extra.guests.filter((src) => src !== persona.portrait),
   };
@@ -129,7 +135,7 @@ export function resolve(looks: Looks, extra: { party: boolean; recursion: number
 const stackOf = (looks: Looks, m: Move) =>
   m.channel === "persona" ? looks.persona : m.channel === "particles" ? looks.particles : m.channel === "backdrop" ? looks.backdrop : null;
 const setOf = (looks: Looks, m: Move) =>
-  (m.channel === "filter" ? looks.filter : m.channel === "name" ? looks.name : m.channel === "marks" ? looks.marks : looks.scene) as string[];
+  (m.channel === "filter" ? looks.filter : m.channel === "name" ? looks.name : m.channel === "marks" ? looks.marks : m.channel === "props" ? looks.props : looks.scene) as string[];
 
 export function moveOn(looks: Looks, m: Move) {
   const stack = stackOf(looks, m);
@@ -146,6 +152,7 @@ const clone = (l: Looks): Looks => ({
   filter: [...l.filter],
   name: [...l.name],
   marks: [...l.marks],
+  props: [...l.props],
   scene: [...l.scene],
 });
 
@@ -169,7 +176,7 @@ export function apply(looks: Looks, moves: readonly Move[], on: boolean): Looks 
 
 export const toggle = (looks: Looks, moves: readonly Move[]) => apply(looks, moves, !isOn(looks, moves));
 
-export const isClean = (l: Looks) => !l.persona.length && !l.particles.length && !l.backdrop.length && !l.filter.length && !l.name.length && !l.marks.length && !l.scene.length;
+export const isClean = (l: Looks) => !l.persona.length && !l.particles.length && !l.backdrop.length && !l.filter.length && !l.name.length && !l.marks.length && !l.props.length && !l.scene.length;
 
 export const LOOKS_STORE = "looks";
 
@@ -187,6 +194,7 @@ export function parseLooks(raw: string | null): Looks {
       filter: ordered(arr<FilterId>(d.filter), FILTER_ORDER),
       name: ordered(arr<NameStyleId>(d.name), NAME_ORDER),
       marks: ordered(arr<MarkId>(d.marks), MARK_ORDER),
+      props: ordered(arr<PropId>(d.props), PROP_ORDER),
       scene: ordered(arr<SceneId>(d.scene), SCENE_ORDER),
     };
   } catch {

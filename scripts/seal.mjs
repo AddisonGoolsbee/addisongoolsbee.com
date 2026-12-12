@@ -8,7 +8,8 @@ const words = JSON.parse(readFileSync(resolve(root, "tests/passwords.local.json"
 
 const sealed = {};
 for (const [place, p] of Object.entries(payloads)) {
-  const plain = p.word ? words[p.word]?.normalize("NFKC").toLowerCase().replace(/\s+/g, "") : p.text;
+  const word = p.word && words[p.word]?.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+  const plain = p.template ? word && JSON.stringify(p.template).replaceAll("{word}", word) : p.word ? word : p.text;
   if (!plain) throw new Error(`nothing to seal for ${place}`);
   sealed[place] = await encryptWithPassword(plain, `addisongoolsbee-place:${place}`);
 }

@@ -7,7 +7,7 @@ export function createEar(o: { hear: (raw: string) => Promise<Heard | null>; fir
   let mark = 0;
   let pending: { heard: Heard; at: number } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let queue = Promise.resolve();
+  let queue: Promise<boolean> = Promise.resolve(false);
 
   const fire = (heard: Heard, at: number) => {
     mark = at;
@@ -21,12 +21,12 @@ export function createEar(o: { hear: (raw: string) => Promise<Heard | null>; fir
     if (p) fire(p.heard, p.at);
   };
 
-  const step = async (text: string) => {
+  const step = async (text: string): Promise<boolean> => {
     let heard: Heard | null = null;
     for (const t of mark > 0 && mark < text.length ? [text, text.slice(mark)] : [text]) if ((heard = await o.hear(t))) break;
     if (!heard) {
       flush();
-      return;
+      return false;
     }
     clearTimeout(timer);
     if (heard.secret.chain) {
@@ -36,6 +36,7 @@ export function createEar(o: { hear: (raw: string) => Promise<Heard | null>; fir
       pending = null;
       fire(heard, text.length);
     }
+    return true;
   };
 
   const set = (text: string) => {

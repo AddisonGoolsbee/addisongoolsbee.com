@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 export const DEFAULT_NAME = "Addison Goolsbee";
-export const BLURB_OPENING = "Hey there! I'm an Amazon software engineer living in Seattle";
+export const BLURB_OPENING = "Howdy! I'm an Amazon software engineer living in Seattle";
 
 const previousVersionsDir = resolve(__dirname, "../../src/previousVersions");
 

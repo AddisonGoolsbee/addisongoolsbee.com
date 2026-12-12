@@ -316,4 +316,34 @@ export const secrets: Secret[] = [
     id: "eclipse",
     onUnlock: WORDS["eclipse"],
   },
+  {
+    hash: "15d99241218ab3a4c7f2eb28c86522eff6508c647a24f4b2ea45aca9ae0c8c2e",
+    id: "foreign",
+    onUnlock: WORDS["foreign"],
+  },
+  {
+    hash: "d407287032b3f0a4d20200e2ed1b0d808c427a3023f8162ae0b9468f7eb67d51",
+    id: "howdy",
+    onUnlock: WORDS["howdy"],
+  },
+  {
+    hash: "e8e201a7722943775b8b5985ec27e79150d90fe93390beb524e33ac9658dcae0",
+    id: "upside-back",
+    onUnlock: WORDS["upside-back"],
+  },
+  {
+    hash: "7efc062ca55dff8d28cf90ac35694ebb190f2223db4263ebb5d50917fe5fc4c7",
+    id: "upside-swap",
+    onUnlock: WORDS["upside-swap"],
+  },
+  {
+    hash: "abb81ecaabc59bb79a52f2f2fdefb0638bfc8d6aa9f15fbcf5290d1ed5af03cf",
+    id: "invert",
+    onUnlock: WORDS["invert"],
+  },
+  {
+    hash: "ac0bcf07118dcc754160b4debadb805621fed0dca8d6e79d24cd63be1cbfd5a3",
+    id: "gnome",
+    onUnlock: WORDS["gnome"],
+  },
 ];

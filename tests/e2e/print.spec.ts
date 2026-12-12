@@ -19,5 +19,5 @@ test("printing from sandwich mode still shows the default blurb", async ({ page 
   await expect(nameEl(page)).toHaveText("Sandwich");
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await expect(nameEl(page)).toHaveText("Printer");
-  await expect(blurb(page)).toContainText("Hey there! I'm an Amazon software engineer");
+  await expect(blurb(page)).toContainText("Howdy! I'm an Amazon software engineer");
 });

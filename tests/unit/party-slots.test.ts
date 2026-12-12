@@ -238,6 +238,7 @@ describe("party look", () => {
     particles: { kind: "circle" },
     backdrop: "space",
     marks: [],
+    props: [],
     scene: { party: true, slow: false, gravity: false, app: false, recursion: 0 },
     guests: [],
     ...o,

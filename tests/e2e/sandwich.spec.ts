@@ -6,7 +6,7 @@ test("clicking the name toggles sandwich mode", async ({ page }) => {
   await nameEl(page).click();
   await expect(nameEl(page)).toHaveText("Sandwich");
   await expectPortrait(page, "/images/sandwich.webp");
-  await expect(blurb(page)).toContainText("Hey there! I'm an Amazon software engineer");
+  await expect(blurb(page)).toContainText("Howdy! I'm an Amazon software engineer");
 
   await nameEl(page).click();
   await expect(nameEl(page)).toHaveText(DEFAULT_NAME);

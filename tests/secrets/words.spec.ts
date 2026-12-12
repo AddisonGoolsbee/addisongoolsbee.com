@@ -192,3 +192,71 @@ test("in a world, words are heard only with the pocket open", async ({ page }) =
   await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
 });
+
+test.describe("from Addison's notes", () => {
+  const keysOf = async (page: Page, text: string) => {
+    await page.evaluate((t) => {
+      for (const key of t) window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    }, text);
+  };
+
+  test("a word with a letter a US keyboard can't type is heard from another layout", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    await keysOf(page, word("foreign"));
+    await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+    await expect(page.getByTestId("cursor-trail")).toBeAttached();
+  });
+
+  test("a near miss gets a short reply at the bottom and nothing else", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    const before = await page.evaluate(() => sessionStorage.getItem("looks"));
+    await typeSecret(page, words[Object.keys(words).find((h) => h.startsWith("e63cf3"))!]);
+    await expect(page.getByRole("status")).toHaveText("Say it like you mean it.");
+    expect(await page.evaluate(() => sessionStorage.getItem("looks"))).toBe(before);
+  });
+
+  test("select all picks only the greeting, and the greeting is a word that puts a hat on", async ({ page }) => {
+    await openHome(page);
+    await page.locator("body").click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press("ControlOrMeta+a");
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe("Howdy!");
+    await say(page, word("howdy"));
+    await expect(page.getByTestId("prop-hat")).toBeVisible();
+  });
+
+  test("the reversed name and last name first both turn the name upside down", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("upside-back"));
+    await expect(nameEl(page)).toHaveCSS("rotate", "180deg");
+    await say(page, word("upside-swap"));
+    await expect(nameEl(page)).not.toHaveCSS("rotate", "180deg");
+  });
+
+  test("the inverse word inverts the portrait", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("invert"));
+    await expect.poll(() => portraitStyle(page)).toContain("invert(1)");
+  });
+
+  test("every filter and name style on at once brings out a new look", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("looks")) return;
+      const looks = { v: 1, persona: [], particles: [], backdrop: [], filter: ["mirror", "squircle", "facets", "sketch", "blur", "invert"], name: ["rainbow", "echo", "upside", "segments"], marks: [], props: [], scene: [] };
+      sessionStorage.setItem("looks", JSON.stringify(looks));
+    });
+    await openHome(page);
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.look)).toContain("filter:prism");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? [])).toContain("all-at-once");
+  });
+
+  test("at the deepest recursion the name and blurb change and a word waits at the bottom", async ({ page }) => {
+    await page.goto("/?recursion=10");
+    await expect(nameEl(page)).toHaveText("Addison Goolsbee, all the way down");
+    const text = (await page.getByTestId("blurb").textContent()) ?? "";
+    expect(text).toContain(normalize(word("gnome")));
+    await say(page, word("gnome"));
+    await expect(page.getByTestId("gnome")).toBeVisible();
+  });
+});

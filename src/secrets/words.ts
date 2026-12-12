@@ -56,6 +56,12 @@ export const WORDS: Record<string, () => void> = {
   commits: stars("commits"),
   segments: flip({ channel: "name", id: "segments" }),
   eclipse: flip({ channel: "backdrop", id: "eclipse" }),
+  foreign: flip({ channel: "marks", id: "trail" }),
+  howdy: flip({ channel: "props", id: "hat" }),
+  "upside-back": flip({ channel: "name", id: "upside" }),
+  "upside-swap": flip({ channel: "name", id: "upside" }),
+  invert: flip({ channel: "filter", id: "invert" }),
+  gnome: flip({ channel: "marks", id: "gnome" }),
 };
 
 const NAMES: Record<string, string> = {
@@ -111,6 +117,12 @@ const NAMES: Record<string, string> = {
   commits: "Commit Stars",
   segments: "Digital",
   eclipse: "Eclipse",
+  foreign: "Other Keyboard",
+  howdy: "Ten Gallon",
+  "upside-back": "Backwards",
+  "upside-swap": "Last Name First",
+  invert: "Negative",
+  gnome: "Gnome Home",
 };
 
 export const wordUnlock = (id: string) => `word:${id}`;

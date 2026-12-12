@@ -11,6 +11,8 @@ export function portraitCss(filters: readonly FilterId[]): Record<string, string
   if (filters.includes("facets")) fx.push("url(#look-facets)");
   if (filters.includes("sketch")) fx.push("url(#look-sketch)");
   if (filters.includes("blur")) fx.push("blur(8px)");
+  if (filters.includes("invert")) fx.push("invert(1)");
+  if (filters.includes("prism")) fx.push("saturate(1.8) hue-rotate(var(--look-hue))");
   css.filter = fx.length ? fx.join(" ") : "none";
   return css;
 }

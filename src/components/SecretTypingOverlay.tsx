@@ -2,6 +2,10 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Motion } from "@motionone/solid";
 import { hear, normalize, obey, type Heard } from "../secrets/speak";
 import { createEar } from "../secrets/ear";
+import { nearMiss } from "../secrets/near";
+import { showSecretMessage } from "../utils/handlers";
+
+const NEAR_WAIT = 800;
 import { setMidWord } from "../secrets/typing";
 
 export type TypingMode = "free" | "pouch" | "off";
@@ -59,6 +63,15 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
   const ear = createEar({ hear, fire: heardIt });
 
+  let nearTimer: ReturnType<typeof setTimeout> | undefined;
+  const listen = (text: string) => {
+    clearTimeout(nearTimer);
+    void ear.set(text).then((heard) => {
+      if (heard) return;
+      nearTimer = setTimeout(() => void nearMiss(text).then((reply) => reply && ear.text() === text && showSecretMessage(reply)), NEAR_WAIT);
+    });
+  };
+
   const handleKey = (e: KeyboardEvent) => {
     if (!listening()) return;
     const target = e.target as Element | null;
@@ -82,13 +95,13 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     if (printable) {
       const next = typed() + key.toLowerCase();
       show(next);
-      void ear.set(next);
+      listen(next);
     } else if (key === "Backspace") {
       const next = typed().slice(0, -1);
       setTyped(next);
       setFading(false);
       resetTimeout();
-      void ear.set(next);
+      listen(next);
     } else if (key === "Escape" || key === "Enter") {
       resetTyping();
     }
@@ -98,7 +111,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     const target = e.target as HTMLInputElement | null;
     if (!target || target.id !== "secret-input") return;
     show(target.value);
-    void ear.set(target.value);
+    listen(target.value);
   };
 
   const paste = (e: ClipboardEvent) => {
@@ -140,6 +153,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     clearTimeout(timeout);
     clearTimeout(fadeTimeout);
     clearTimeout(pulseTimeout);
+    clearTimeout(nearTimer);
   });
 
   return (
