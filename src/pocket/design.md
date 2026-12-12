@@ -162,4 +162,5 @@ pocket.register({ items, places, recipes, uses });
 - Items registered by a world need a model: a key from `src/pocket/ui/models.ts` or `{ shape: "gem" | "orb" | "box" | "shard" | "ring" | "disc", color, accent? }`.
 - Worlds built on `src/engine/physics3d` can tag a collectible body with `item: "<id>"`; when the `Grabber` grabs it, call `pocket.give(body.item)` and remove the body on success.
 - Keep the pouch's square clear: 64 px at top right, 80 px from the top (68 px on phones), 14 px from the right edge.
+- `pouchCorner()` from `src/pocket/live.ts` returns the screen rectangle the pouch corner takes up right now (pouch plus the held item chip, after any zoom), or nothing while the pocket is not on the page. Read it instead of copying the pocket's spacing.
 - Tests can read the pocket's state from the `pocket` test id (shadow root host): `data-items`, `data-held`, `data-count`, `data-world`, `data-open` and `data-hands` (how many worlds draw a hand right now).

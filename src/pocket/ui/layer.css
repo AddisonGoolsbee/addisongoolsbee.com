@@ -9,7 +9,7 @@
 .pk-panel {
   position: fixed;
   z-index: 2460;
-  width: min(372px, calc(100vw - 20px));
+  width: min(var(--pk-w, 372px), calc(100vw - 20px));
   max-height: min(560px, calc(100dvh - 170px));
   display: flex;
   flex-direction: column;
@@ -33,16 +33,17 @@
   transform-origin: 26px calc(100% + 40px);
 }
 .pk-panel-tr {
-  right: 14px;
-  top: 150px;
-  max-height: min(560px, calc(100dvh - 166px));
-  transform-origin: calc(100% - 30px) -40px;
+  right: 84px;
+  top: 80px;
+  max-height: min(560px, calc(100dvh - 96px));
+  transform-origin: calc(100% + 30px) 30px;
 }
 @media (max-width: 640px) {
   .pk-panel-tr {
     right: 10px;
     top: 134px;
     max-height: calc(100dvh - 146px);
+    transform-origin: calc(100% - 30px) -40px;
   }
 }
 @media (max-width: 640px) and (pointer: coarse) {
@@ -115,7 +116,7 @@
 }
 .pk-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--pk-cols, 3), minmax(0, 1fr));
   gap: 8px;
   padding: 4px 12px 12px;
   overflow-y: auto;

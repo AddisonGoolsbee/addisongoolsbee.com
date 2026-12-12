@@ -550,6 +550,7 @@ export function createRoom(o: RoomOptions) {
     },
     setPaused(next: boolean, hold: boolean) {
       paused = next;
+      hand.suspend(next);
       if (hold && !unhold) unhold = holdAudio();
       else if (!hold && unhold) {
         unhold();

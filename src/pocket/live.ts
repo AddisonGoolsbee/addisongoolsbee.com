@@ -34,6 +34,11 @@ export const takeFree = () => {
 };
 export const [anchor, setAnchor] = createSignal<"bl" | "tr">("bl");
 export const [pouchEl, setPouchEl] = createSignal<HTMLElement>();
+export const [cornerEl, setCornerEl] = createSignal<HTMLElement>();
+export const pouchCorner = () => {
+  const el = cornerEl();
+  return el?.isConnected ? el.getBoundingClientRect() : undefined;
+};
 export const [pulse, setPulse] = createSignal(0);
 export const [reveals, setReveals] = createSignal<string[]>([]);
 export const [effects, setEffects] = createSignal<UseContext[]>([]);

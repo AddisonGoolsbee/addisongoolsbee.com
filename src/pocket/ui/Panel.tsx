@@ -27,6 +27,7 @@ export default function Panel(props: { payoff: string }) {
 
   const owned = () => snapshot().items.filter((id) => pocket.item(id) && !pocket.isUnlock(id));
   const unlocked = () => snapshot().found.filter((id) => pocket.isUnlock(id));
+  const cols = () => Math.min(3, owned().length || 3);
 
   const shake = (ids: string[]) => setWobble((w) => ({ ids, n: w.n + 1 }));
 
@@ -191,6 +192,7 @@ export default function Panel(props: { payoff: string }) {
       class="pk-panel"
       classList={{ "pk-panel-tr": anchor() === "tr", "pk-panel-bl": anchor() === "bl" }}
       data-testid="pocket-panel"
+      style={{ "--pk-cols": cols(), "--pk-w": `${Math.max(300, cols() * 110 + (cols() - 1) * 8 + 24)}px` }}
       role="dialog"
       aria-label="Your pocket"
       tabindex="-1"

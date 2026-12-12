@@ -12,6 +12,7 @@ import {
   opened,
   reveals,
   say,
+  setCornerEl,
   setAnchor,
   setEffects,
   setOpened,
@@ -134,7 +135,7 @@ export default function Pocket() {
       >
         <style>{css}</style>
         <div class="pk" classList={{ "pk-tr": anchor() === "tr", "pk-bl": anchor() === "bl" }}>
-          <div class="pk-corner">
+          <div class="pk-corner" ref={setCornerEl}>
             <Pouch
               golden={pocket.found("pocket-universe") && snapshot().count > 0}
               open={opened()}
