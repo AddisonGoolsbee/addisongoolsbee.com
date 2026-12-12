@@ -108,6 +108,33 @@ test("standing on the pergola roof and on the glass each leave a mark in the poc
   expect(moss?.y).toBeGreaterThan(8);
 });
 
+test("a seed picked off the soil rides in the pocket and goes back into a bed", async ({ page }) => {
+  await open(page);
+  type Loose = { id: number; g: { sp: string }; x: number; y: number; z: number };
+  const loose = async () => (await garden<{ loose: Loose[] }>(page, "state")).loose;
+  const seed = (await loose()).find((l) => l.g.sp === "bell" && l.x < 0)!;
+  const v = page.viewportSize()!;
+  await stand(page, [seed.x + 1.6, 0, seed.z + 0.4], [seed.x, seed.y + 0.03, seed.z]);
+  await page.mouse.move(v.width / 2, v.height / 2);
+  await call(page, "face", await garden<V3>(page, "hostOf", [seed.x, seed.y + 0.03, seed.z]));
+  await expect(station(page)).toHaveAttribute("data-hover", `garden-loose-${seed.id}`);
+  await page.mouse.down();
+  await page.mouse.up();
+  const pocket = () => page.evaluate(() => (window as unknown as { __pocket: { has(id: string): boolean } }).__pocket.has("garden-seed"));
+  await expect.poll(pocket).toBe(true);
+  expect((await loose()).some((l) => l.id === seed.id)).toBe(false);
+  const known = new Set((await loose()).map((l) => l.id));
+  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("garden-seed"));
+  await call(page, "face", await garden<V3>(page, "hostOf", [-3.4, 0.42, -11.6]));
+  await expect(station(page)).toHaveAttribute("data-hover", "garden-soil");
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(pocket).toBe(false);
+  const planted = (await loose()).find((l) => !known.has(l.id))!;
+  expect(planted.g.sp).toBe("bell");
+  expect(Math.hypot(planted.x + 3.4, planted.z + 11.6)).toBeLessThan(0.3);
+});
+
 test.describe("garden on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

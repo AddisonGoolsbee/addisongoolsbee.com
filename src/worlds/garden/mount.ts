@@ -497,6 +497,7 @@ export function mountGarden(h: GardenHost) {
     const top = soilTop(x, z);
     if (top === null) return;
     state.pouch = null;
+    pocket.take(ITEM.seed);
     const l: Loose = { id: state.seq++, kind: "seed", g, x, y: top, z, t: 0, age: 0 };
     state.loose.push(l);
     spawnLoose(l, false);
