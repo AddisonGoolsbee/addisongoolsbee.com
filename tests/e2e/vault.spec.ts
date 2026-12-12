@@ -148,11 +148,29 @@ test.describe("vault", () => {
     await hooks(page, (v) => v.grip("wheel", 1.3));
     await expect(vault(page)).toHaveAttribute("data-entered", "");
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
-    await page.waitForTimeout(1500);
     expect((await state(page)).answer).toBe("wrong");
     await expect(page.getByTestId("vault-notice")).toHaveCount(0);
-    await hooks(page, (v) => v.grip("dial", (2 * Math.PI) / 40));
-    expect((await state(page)).answer).toBe("");
+    await expect.poll(async () => (await state(page)).answer, { timeout: 5_000 }).toBe("");
+  });
+
+  test("the whole dial grabs, and holding it keeps you in place", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    await hooks(page, (v) => {
+      v.teleport(0.2, -4.1, 0);
+      v.facePoint(...v.point("hub"));
+    });
+    await page.mouse.move(641, 400);
+    await page.mouse.move(640, 400);
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "dial");
+    const at = await hooks(page, (v) => v.where());
+    await page.mouse.down();
+    await page.keyboard.down("KeyA");
+    await page.waitForTimeout(600);
+    await page.keyboard.up("KeyA");
+    await page.mouse.up();
+    const after = await hooks(page, (v) => v.where());
+    expect(Math.hypot(after.x - at.x, after.z - at.z)).toBeLessThan(0.05);
   });
 
   test("clicking from afar does nothing and the hammer is picked up within reach", async ({ page }) => {
@@ -205,6 +223,22 @@ test.describe("vault", () => {
     await expect.poll(async () => (await jug("jug-crate")).fill, { timeout: 10_000 }).toBeLessThan(0.75);
   });
 
+  test("the loose crates shove when walked into and can be picked up", async ({ page }) => {
+    await openVault(page);
+    await landed(page);
+    const crate = async (id: string) => (await state(page)).crates.find((c: { id: string }) => c.id === id)!;
+    const before = await crate("crate-low");
+    await hooks(page, (v) => v.teleport(3.6, 1.2, -Math.PI / 2));
+    await page.keyboard.down("KeyW");
+    await expect.poll(async () => (await crate("crate-low")).x - before.x, { timeout: 6_000 }).toBeGreaterThan(0.15);
+    await page.keyboard.up("KeyW");
+    await standAndFace(page, { x: 3.4, z: 2.4, yaw: -1 }, "crate-top");
+    await expect(page.getByTestId("interact-label")).toHaveText("Crate");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await state(page)).held).toBe("crate-top");
+  });
+
   test("after the right code the door has to be hauled open by hand", async ({ page }) => {
     test.setTimeout(60_000);
     await openVault(page);
@@ -212,10 +246,11 @@ test.describe("vault", () => {
     await hooks(page, (v) => v.teleport(0.6, -3.6, 0));
     await solve(page);
     await expect.poll(async () => (await state(page)).free, { timeout: 10_000 }).toBe(true);
-    expect((await state(page)).door).toBe(0);
+    await expect.poll(async () => (await state(page)).door).toBeGreaterThan(0.05);
+    expect((await state(page)).door).toBeLessThan(0.1);
     await standAndFace(page, { x: 1.6, z: -3.2, yaw: 0.3 }, "door");
     await drag(page, -250, 0, 30);
-    await expect.poll(async () => (await state(page)).door).toBeGreaterThan(0.05);
+    await expect.poll(async () => (await state(page)).door).toBeGreaterThan(0.1);
     await hooks(page, (v) => {
       for (let i = 0; i < 20; i++) v.grip("door", 0.3);
     });

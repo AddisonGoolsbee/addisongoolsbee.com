@@ -100,9 +100,12 @@ function plaqueTexture() {
       g.arc(x, y, 7, 0, Math.PI * 2);
       g.fill();
     }
-    g.font = "600 30px Fredoka, Nunito, sans-serif";
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(192, 66, 22, 0, Math.PI * 2);
+    g.stroke();
+    g.fillRect(189, 40, 6, 14);
     g.textAlign = "center";
-    g.fillText("VAULT 1.3", 192, 70);
     const rows: [string, (y: number) => void, string][] = [
       [palette.turquoise, (y) => drawMushroom(g, 150, y), "#"],
       [palette.gold, (y) => drawLamp(g, 150, y), "#"],
@@ -400,7 +403,10 @@ export function buildAntechamber(glowTex: THREE.Texture) {
   group.add(lampGlow.points, capGlow.points, ringGlow.points);
 
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), new THREE.MeshLambertMaterial({ map: plaqueTexture() }));
-  plaque.position.set(3.38, 1.5, FACE_Z + 0.012);
+  plaque.position.set(3.38, 1.5, FACE_Z + 0.07);
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.84, 0.07), new THREE.MeshLambertMaterial({ color: "#5c4512" }));
+  backing.position.set(0, 0, -0.036);
+  plaque.add(backing);
   group.add(plaque);
 
   return { group, plaque, lampGlow, capGlow, ringGlow };
