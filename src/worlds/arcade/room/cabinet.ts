@@ -17,7 +17,7 @@ const ART: P[] = [[-0.36, 0.08], [-0.1, 0.08], [0.3, 1.0], [0.24, 1.9], [0.08, 1
 const BODY_W = 0.76;
 const SIDE_W = 0.05;
 
-export const SCREEN = { width: 0.64, height: 0.52, tilt: Math.atan2(0.12, 0.7) };
+export const SCREEN = { width: 0.64, height: 0.48, tilt: Math.atan2(0.12, 0.7) };
 const SCREEN_CENTER = new THREE.Vector3(0, 1.45, 0.14);
 const SCREEN_NORMAL = new THREE.Vector3(0, Math.sin(SCREEN.tilt), Math.cos(SCREEN.tilt));
 export const RETURN = { y: 0.3, z: 0.33 };
@@ -166,6 +166,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   return {
     group,
     pool,
+    screen,
     screenCenter: SCREEN_CENTER,
     screenNormal: SCREEN_NORMAL,
     panels,

@@ -5,7 +5,7 @@ import { gameStation, homeStation, layout, stationAngle, SPACING } from "../../s
 import { stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
 
-const meta = (id: string, title = id): ArcadeMeta => ({ id, title, accent: "#fff" });
+const meta = (id: string, title = id): ArcadeMeta => ({ id, title, accent: "#ffffff" });
 const mount: ArcadeMount = () => () => {};
 const load = () => Promise.resolve(mount);
 
