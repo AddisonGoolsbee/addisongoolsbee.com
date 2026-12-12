@@ -28,8 +28,14 @@ export function apply(m: number[], x: number, y: number): Point {
 
 export const cssMatrix = (m: number[]) => `matrix3d(${m.map((v) => +v.toFixed(6)).join(",")})`;
 
+const HEADER = { top: 64, side: 140 };
+
 export function screenSize(view: { width: number; height: number }) {
   const portrait = view.width / view.height < 1;
-  const width = portrait ? view.width * 0.94 : Math.min(view.width * 0.62, view.height * 0.56 * ASPECT);
+  const fill = Math.min(0.92, Math.max(0.56, 0.92 - ((view.height - 450) / 450) * 0.36));
+  let width = portrait ? view.width * 0.94 : Math.min(view.width * 0.94, view.height * fill * ASPECT);
+  if (!portrait && (view.height - width / ASPECT) / 2 < HEADER.top) width = Math.min(width, view.width - 2 * HEADER.side);
   return { width: Math.round(width), height: Math.round(width / ASPECT) };
 }
+
+export const headerBeside = (view: { width: number; height: number }) => (view.height - screenSize(view).height) / 2 < HEADER.top;
