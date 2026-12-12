@@ -87,9 +87,11 @@ test("the party escalates through its stages and loops crazier", async ({ page }
 test("the look fills party's slots: light, tempo, floor, banner, guests and extras", async ({ page }) => {
   await startParty(page);
   await page.evaluate(async () => {
-    const s: typeof import("../../src/utils/state") = await import("/src/utils/state.ts" as string);
-    s.setParticleEmoji("🥪");
-    s.setIsRainbowName(true);
+    const s: typeof import("../../src/secrets/look") = await import("/src/secrets/look.ts" as string);
+    s.showMoves([
+      { channel: "particles", id: "sandwich-confetti", data: { kind: "emoji", emoji: "🥪" } },
+      { channel: "name", id: "rainbow" },
+    ]);
   });
   await expect.poll(() => party(page, (p) => p.params()?.confetti)).toEqual({ kind: "emoji", emoji: "🥪" });
   expect(await party(page, (p) => p.params()?.banner.styles)).toEqual(["rainbow"]);

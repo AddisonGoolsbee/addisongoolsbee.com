@@ -1,6 +1,6 @@
 import confetti from "canvas-confetti";
 import { palette } from "../../palette";
-import type { ParticleMode } from "./look";
+import type { ParticleMode } from "../../secrets/look";
 
 type Burst = { shapes?: confetti.Shape[]; colors?: string[]; scalar?: number; flat?: boolean };
 

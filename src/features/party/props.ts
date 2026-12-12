@@ -22,7 +22,7 @@ import {
 import { box, sphere, type Body, type World } from "../../engine/physics3d";
 import { rock, toon } from "../../engine/style";
 import { palette } from "../../palette";
-import type { NameStyleId } from "./look";
+import type { NameStyleId } from "../../secrets/look";
 import type { PartyTime } from "./slots";
 
 export interface PropContext {

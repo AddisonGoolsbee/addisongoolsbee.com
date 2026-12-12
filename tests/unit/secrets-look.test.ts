@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, DEFAULT_PERSONA, emptyLooks, isClean, isOn, parseLooks, resolve, toggle, type Move } from "../../src/secrets/look";
+import { apply, clearLooks, DEFAULT_PERSONA, forgetGuests, look, setLooks, emptyLooks, isClean, isOn, parseLooks, resolve, toggle, type Move } from "../../src/secrets/look";
 import { nameCss, portraitCss } from "../../src/secrets/render";
 
 const extra = { party: false, recursion: 0, guests: [] };
@@ -75,5 +75,18 @@ describe("parseLooks", () => {
     expect(parseLooks("{")).toEqual(emptyLooks());
     expect(parseLooks(JSON.stringify({ v: 2, filter: ["blur"] }))).toEqual(emptyLooks());
     expect(parseLooks(JSON.stringify({ v: 1, filter: ["blur", "mirror", "nope"] })).filter).toEqual(["mirror", "blur"]);
+  });
+});
+
+describe("guests", () => {
+  it("are the portraits of every persona met, minus the one on stage", () => {
+    forgetGuests();
+    setLooks(apply(emptyLooks(), [{ channel: "persona", id: "a", data: { portrait: "/a.webp" } }, { channel: "persona", id: "n", data: { name: "N" } }], true));
+    setLooks(apply(emptyLooks(), [{ channel: "persona", id: "b", data: { portrait: "/b.webp" } }], true));
+    expect(look().guests).toEqual(["/a.webp"]);
+    clearLooks();
+    expect(look().guests).toEqual(["/a.webp", "/b.webp"]);
+    forgetGuests();
+    expect(look().guests).toEqual([]);
   });
 });

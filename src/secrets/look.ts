@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, type Accessor } from "solid-js";
 import { partyModeActive, recursionLevel } from "../utils/state";
 
 export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur";
@@ -75,6 +75,14 @@ export interface Look {
   guests: string[];
 }
 
+export const PARTY_EXTRAS = ["disco-name", "two-moons", "loose-logo", "satellite"] as const;
+export type PartyExtra = (typeof PARTY_EXTRAS)[number];
+
+export interface PartyInput {
+  look: Accessor<Look>;
+  found: Accessor<ReadonlySet<string>>;
+}
+
 export type Move =
   | { channel: "persona"; id: string; data: PersonaFields }
   | { channel: "particles"; id: string; data: ParticleMode }
@@ -105,15 +113,16 @@ export function resolvePersona(stack: Entry<PersonaFields>[]): Persona {
 const ordered = <T,>(set: readonly T[], order: readonly T[]) => order.filter((x) => set.includes(x));
 
 export function resolve(looks: Looks, extra: { party: boolean; recursion: number; guests: string[] }): Look {
+  const persona = resolvePersona(looks.persona);
   return {
-    persona: resolvePersona(looks.persona),
+    persona,
     filters: ordered(looks.filter, FILTER_ORDER),
     nameStyles: ordered(looks.name, NAME_ORDER),
     particles: top(looks.particles)?.data ?? { kind: "circle" },
     backdrop: top(looks.backdrop)?.data ?? "space",
     marks: ordered(looks.marks, MARK_ORDER),
     scene: { party: extra.party, slow: looks.scene.includes("slow"), gravity: looks.scene.includes("gravity"), app: looks.scene.includes("app"), recursion: extra.recursion },
-    guests: extra.guests,
+    guests: extra.guests.filter((src) => src !== persona.portrait),
   };
 }
 
@@ -204,7 +213,7 @@ const [guests, setGuests] = createSignal<string[]>(readGuests());
 
 export function setLooks(next: Looks) {
   sessionStorage.setItem(LOOKS_STORE, JSON.stringify(next));
-  const met = next.persona.map((e) => e.id).filter((id) => !guests().includes(id));
+  const met = [...new Set(next.persona.map((e) => e.data.portrait).filter((src): src is string => !!src && !guests().includes(src)))];
   if (met.length) {
     const all = [...guests(), ...met];
     localStorage.setItem(GUESTS_STORE, JSON.stringify(all));

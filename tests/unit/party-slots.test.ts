@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { band, beatAt, playNote } from "../../src/features/party/band";
 import { DEMOS } from "../../src/features/party/demos";
-import { backdropFeature, mirrored, readLook } from "../../src/features/party/fromLook";
+import { backdropFeature, markFeature, mirrored, particleFeature, readLook } from "../../src/features/party/fromLook";
 import { addCombo, matchCombos, type ClickedBall } from "../../src/features/party/hideouts";
-import type { Look } from "../../src/features/party/look";
+import { DEFAULT_PERSONA, type Look } from "../../src/secrets/look";
 import { BASE_TINTS, LIMITS, SHAPES, STAGES, addPartyFeature, compose, onPartyFeatures, partyFeatures, pickShape, type BallView, type PartyFeature, type PartyTime } from "../../src/features/party/slots";
 import { REFORM_SECONDS, STAGE_SECONDS, bpm, cycleSeconds, stageStart, timeAt } from "../../src/features/party/timeline";
 import { TWISTS } from "../../src/features/party/twists";
@@ -232,7 +232,7 @@ describe("party hideouts", () => {
 
 describe("party look", () => {
   const look = (o: Partial<Look> = {}): Look => ({
-    persona: { name: "Addison Goolsbee", blurb: "", portrait: "/images/profile.webp" },
+    persona: { ...DEFAULT_PERSONA },
     filters: [],
     nameStyles: [],
     particles: { kind: "circle" },
@@ -256,7 +256,18 @@ describe("party look", () => {
     const r = readLook(look({ nameStyles: ["segments", "upside", "rainbow", "echo"], scene: { party: true, slow: true, gravity: true, app: true, recursion: 4 }, guests: ["a", "b", "a"], backdrop: "daylight" }), new Set(["satellite", "disco-name", "unrelated"]));
     expect(r.params.banner.styles).toEqual(["rainbow", "echo", "upside", "segments"]);
     expect(r.params).toMatchObject({ tempo: 0.5, floor: true, guests: ["a", "b"], extras: ["disco-name", "satellite"] });
-    expect(r.features.map((f) => f.id)).toEqual(["look:daylight", "look:slow"]);
+    expect(r.features.map((f) => f.id)).toEqual(["look:daylight", "look:slow", "look:gravity", "look:upside"]);
     expect(compose([band, ...r.features]).light.level).toBeCloseTo(1.7);
+  });
+
+  it("turns particle modes and marks into party features", () => {
+    for (const kind of ["circle", "image", "emoji"] as const) expect(particleFeature({ kind } as never)).toBeNull();
+    expect(particleFeature({ kind: "moons" })?.shapes?.[0].kind).toBe("geode");
+    expect(particleFeature({ kind: "commits" })?.shapes?.[0].kind).toBe("cube");
+    expect(particleFeature({ kind: "highlight" })?.material?.glow).toBeGreaterThan(0);
+    expect(markFeature("lines").material?.wire).toBe(true);
+    expect(markFeature("choir").music?.[0].id).toBe("choir");
+    const r = readLook(look({ particles: { kind: "moons" }, marks: ["lines", "choir"] }), new Set());
+    expect(r.features.map((f) => f.id)).toEqual(["look:moons", "look:lines", "look:choir"]);
   });
 });
