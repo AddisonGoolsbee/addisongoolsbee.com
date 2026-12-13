@@ -4,7 +4,7 @@ import type { Source } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
-import { HATCH_SPEC, closeHatch, createHatch, isPassable, stepHatch, turnWheel } from "./hatch";
+import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
 import { createMoonlet } from "./moonlet";
 import { PLAYER, buildMoonPhysics } from "./physics";
 import { GAIT, heavyFall } from "./gait";
@@ -298,10 +298,17 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     return true;
   };
 
+  let jamCool = 0;
   const spinWheel = (angle: number) => {
+    const locked = !edgeOpen("shaft", "moon");
     const before = Math.floor(Math.abs(hatch.wheel) / (Math.PI / 2));
-    const applied = edgeOpen("shaft", "moon") || hatch.phase !== "closed" ? turnWheel(hatch, angle) : ((hatch.wheel = (hatch.wheel + angle) % (Math.PI * 2)), angle);
+    const applied = turnWheel(hatch, angle, locked);
     if (Math.floor(Math.abs(hatch.wheel) / (Math.PI / 2)) !== before) sound.wheel();
+    if (locked && Math.abs(angle - applied) > 1e-4 && jamCool <= 0) {
+      jamCool = 0.35;
+      wheelKick = 1;
+      sound.clang(0.3);
+    }
     return applied;
   };
 
@@ -579,11 +586,12 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (playing) controls.read(character.input);
     else Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
     climb();
+    jamCool -= dt;
     if (interact.gripping && interact.hovered?.id === "wheel") {
       spinWheel(character.input.x * dt * 2.4);
       wheelKick = Math.max(wheelKick, 0.3);
       Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
-    }
+    } else if (!interact.gripping && !edgeOpen("shaft", "moon")) springBack(hatch, dt);
     physics.keep(dt);
     if (grabber.held) {
       character.eye(world.alpha, eye);
@@ -797,7 +805,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     view.moonlet.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(v(normalize(moonlet.spin)), Math.hypot(...moonlet.spin) * dt));
     view.mound.scale.y = Math.max(0.8, 1 + moundSquash);
     view.sparkles.forEach((s, i) => s.scale.setScalar(reducedMotion ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * 0.8 + i * 2.1)) ** 3));
-    const loose = hatch.phase === "closed" ? Math.abs(hatch.wheel) / (HATCH_SPEC.spinTurns * Math.PI * 2) : 0;
+    const loose = hatch.phase === "closed" && edgeOpen("shaft", "moon") ? Math.abs(hatch.wheel) / (HATCH_SPEC.spinTurns * Math.PI * 2) : 0;
     wheelKick = Math.max(0, wheelKick - dt * 2.5);
     mastRing = Math.max(0, mastRing - dt * 1.2);
     const rattle = reducedMotion ? 0 : wheelKick * Math.sin(time * 38);
@@ -951,6 +959,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     wheel: () => hatchView.wheel.getWorldPosition(new THREE.Vector3()).toArray(),
     turned: () => hatch.wheel,
     depth: () => inTube().depth,
+    cam: () => [...camera.position.toArray(), ...camera.quaternion.toArray(), ...character.feet.toArray(), ...character.body.velocity.toArray()],
     mast: () => [...a(mastBase), ...mastAway],
     screen(p: number[]) {
       const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
