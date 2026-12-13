@@ -19,6 +19,7 @@ import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
 import { inGalaxy, outOfGalaxy } from "./sky";
 import { PLANETS } from "./planets";
+import { hiddenPlanets } from "./hidden";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
 import { createRig } from "./rig";
 import { load, loadHere, store, storeHere } from "./save";
@@ -142,7 +143,7 @@ export function startGalaxy(o: GalaxyOptions) {
     moves,
     interact,
     look,
-    planets: PLANETS,
+    planets: [...PLANETS, ...hiddenPlanets(grabber)],
     lit,
     glints,
     pieces,

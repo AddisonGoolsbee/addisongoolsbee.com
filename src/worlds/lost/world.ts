@@ -27,6 +27,7 @@ import {
 import { createSound } from "./sound";
 import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf, relative, type V3 } from "../../engine/portals";
+import { mountHidden } from "./hidden";
 
 export interface LostStatus {
   phase: "play" | "leaving";
@@ -166,6 +167,7 @@ export function createLost(o: LostOptions) {
   const status: LostStatus = { phase: "play", held: "", table: 0, tilt: 0, open, returned: 0, edge: false };
   const offs: (() => void)[] = [];
   for (const [id, jug] of jugs) offs.push(interact.register({ id, label: "Water jug", object: jug.object, enabled: () => !jug.body.held, act: () => grabAt(jug.body, jug.object) }));
+  offs.push(mountHidden({ scene, world, character, interact, grabber }));
   for (const [id, p] of props) offs.push(interact.register({ id, label: p.label, object: p.object, enabled: () => !p.body.held, act: () => grabAt(p.body, p.object) }));
   offs.push(
     interact.register({
