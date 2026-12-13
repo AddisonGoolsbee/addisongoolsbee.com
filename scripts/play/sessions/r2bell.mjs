@@ -25,7 +25,7 @@ async function bell(h) {
   await h.sleep(7000);
   await h.page.mouse.click(20, 780);
   h.mark("bell element", { box: await box(h, "[data-hits]"), hits: await hits(h) });
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 8 && (await hits(h)) !== "3"; i++) {
     const m = await box(h, "[data-testid=moon]");
     const [x0, y0] = mid(m);
     const target = [1014, 400];
@@ -37,6 +37,16 @@ async function bell(h) {
     await h.sleep(3000);
     h.mark(`after throw ${i}`, { moon: await box(h, "[data-testid=moon]"), hits: await hits(h) });
     await h.shot(`throw-${i}`);
+  }
+  await h.sleep(3000);
+  const b = await box(h, "[data-hits]");
+  h.mark("loose bell", b);
+  await h.shot("loose-bell");
+  if (b) {
+    await h.sound("click the bell");
+    await h.click(...mid(b));
+    await h.sleep(2500);
+    await h.shot("bell-clicked");
   }
   await h.sound("end");
   h.mark("pocket", await h.page.evaluate(() => localStorage.getItem("pocket")));
