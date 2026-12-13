@@ -469,15 +469,26 @@ function boot(config: RealmConfig, first: PlaceId) {
     return true;
   };
 
-  const behind = (id: PlaceId) => {
-    for (const l of config.links) {
-      if (!l.sky) continue;
-      const [a, b] = linkSides(l.edge);
-      if (a !== id && b !== id) continue;
-      const there = slots.get(a === id ? b : a);
-      if (there?.ready && there.place && (id === current || there.def.id !== current)) return { edge: l.edge, there };
-    }
-    return null;
+  const skies = (id: PlaceId) => {
+    const out: { there: Slot; edge: EdgeId; from: PlaceId; m: Matrix4 }[] = [];
+    const seen = new Set<PlaceId>([id, current]);
+    const walk = (from: PlaceId, m: Matrix4 | null) => {
+      for (const l of config.links) {
+        if (!l.sky) continue;
+        const [a, b] = linkSides(l.edge);
+        if (a !== from && b !== from) continue;
+        const to = a === from ? b : a;
+        const there = slots.get(to);
+        if (seen.has(to) || !there?.ready || !there.place) continue;
+        seen.add(to);
+        const step = between(l.edge, from, to);
+        const at = m ? step.clone().multiply(m) : step;
+        out.push({ there, edge: l.edge, from, m: at });
+        walk(to, at);
+      }
+    };
+    walk(id, null);
+    return out;
   };
 
   const urgency = new Map<PlaceId, number>();
@@ -501,12 +512,14 @@ function boot(config: RealmConfig, first: PlaceId) {
     }
     for (const id of [...near]) {
       if (id === current) continue;
-      const sky = behind(id);
       const place = slots.get(id)?.place;
-      if (!sky || !place) continue;
+      if (!place) continue;
       const at = place.feet();
-      const o = frameOf(sky.edge, id).origin;
-      if (Math.hypot(at.x - o[0], at.y - o[1], at.z - o[2]) < config.links.find((l) => l.edge === sky.edge)!.unload) near.add(sky.there.def.id);
+      for (const sky of skies(id)) {
+        if (sky.from !== id) continue;
+        const o = frameOf(sky.edge, id).origin;
+        if (Math.hypot(at.x - o[0], at.y - o[1], at.z - o[2]) < config.links.find((l) => l.edge === sky.edge)!.unload) near.add(sky.there.def.id);
+      }
     }
     for (const id of [...slots.keys()]) if (!near.has(id)) unload(id);
   };
@@ -572,13 +585,13 @@ function boot(config: RealmConfig, first: PlaceId) {
     rt.scissor.set(0, 0, r.z, r.w);
     rt.scissorTest = true;
     renderer.setRenderTarget(rt);
-    const sky = behind(portal.to);
-    renderer.setClearColor((sky ? sky.there : there).place!.clear, 1);
+    const behind = skies(portal.to);
+    renderer.setClearColor((behind[0]?.there ?? there).place!.clear, 1);
     renderer.clear();
-    if (sky) {
+    for (const sky of behind.reverse()) {
       const s = performance.now();
       const far = sky.there.ctx.camera;
-      const n = between(sky.edge, portal.to, sky.there.def.id);
+      const n = sky.m;
       follow(far, n, cam);
       far.setViewOffset(rt.width, rt.height, r.x, rt.height - r.y - r.w, r.z, r.w);
       renderer.clippingPlanes = [farClip.copy(clip).applyMatrix4(n)];
@@ -607,13 +620,13 @@ function boot(config: RealmConfig, first: PlaceId) {
   const draw = () => {
     const here = slots.get(current)!;
     renderer.setRenderTarget(null);
-    const sky = behind(current);
-    renderer.setClearColor((sky ? sky.there : here).place!.clear, 1);
+    const behind = skies(current);
+    renderer.setClearColor((behind[0]?.there ?? here).place!.clear, 1);
     renderer.clear();
-    if (sky) {
+    for (const sky of behind.reverse()) {
       const t = performance.now();
       const cam = sky.there.ctx.camera;
-      follow(cam, between(sky.edge, current, sky.there.def.id), here.ctx.camera);
+      follow(cam, sky.m, here.ctx.camera);
       renderer.render(sky.there.place!.scene, cam);
       sky.there.idleMs += performance.now() - t;
     }
