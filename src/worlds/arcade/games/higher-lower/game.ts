@@ -14,7 +14,7 @@ interface Card {
 const STREAK = "arcade:higher-lower:streak";
 
 const mount: ArcadeMount = (root, host) => {
-  const t = createTable(root, host, { id: "higher-lower", label: "A numbered card and the next one face down", accent: palette.lagoon });
+  const t = createTable(root, host, { id: "higher-lower", label: "A numbered card and the next one face down", accent: palette.lagoon, sayAt: "61%" });
   const rng = createRng(randomSeed());
   let phase: Phase = "idle";
   let shoe: number[] = freshShoe(rng);
@@ -119,7 +119,7 @@ const mount: ArcadeMount = (root, host) => {
     phase = "settled";
     streak = gross > stake ? streak + 1 : streak;
     localStorage.setItem(STREAK, String(streak));
-    t.pay(gross, stake, [t.w * 0.79, rungY(steps)], streak);
+    t.pay(gross, stake, [t.w * 0.6, rungY(steps)], streak);
     t.say(`Banked ${gross}`, gross > stake ? `+${gross - stake}` : "coins back");
     t.set({ outcome: gross > stake ? "win" : "push" });
     t.busy(false);
@@ -127,7 +127,7 @@ const mount: ArcadeMount = (root, host) => {
     sync();
   };
 
-  const rungY = (k: number) => t.h * 0.86 - (k / TOP) * t.h * 0.62;
+  const rungY = (k: number) => t.h * 0.84 - (k / TOP) * t.h * 0.66;
 
   t.key((e) => {
     if (phase === "guess" && (e.code === "ArrowUp" || e.code === "KeyW")) return guess("higher"), true;
@@ -161,28 +161,28 @@ const mount: ArcadeMount = (root, host) => {
 
   t.tap((x, y) => {
     if (phase !== "guess" || !current) return;
-    const cx = t.w * 0.27;
-    if (Math.abs(x - cx) < t.w * 0.1 && Math.abs(y - t.h * 0.5) < t.h * 0.3) guess(y < t.h * 0.5 ? "higher" : "lower");
+    const cx = t.w * 0.22;
+    if (Math.abs(x - cx) < t.w * 0.1 && Math.abs(y - t.h * 0.4) < t.h * 0.3) guess(y < t.h * 0.4 ? "higher" : "lower");
   });
 
   t.draw((ctx, now, dt) => {
     const u = t.w / 100;
     const sx = t.w * 0.08;
-    const sy = t.h * 0.42;
-    t.pot(t.w * 0.08, t.h * 0.75);
+    const sy = t.h * 0.4;
+    t.pot(t.w * 0.08, t.h * 0.66);
     drawStack(ctx, sx, sy, 7 * u, Math.max(1, Math.ceil(shoe.length / 4)));
-    t.pile(t.w * 0.08, t.h * 0.78, phase === "guess" || phase === "turning" ? stake : 0);
-    const cw = 15 * u;
-    if (current && steer(current.look, t.w * 0.27, t.h * 0.47, sx, sy, now, dt, t.calm))
+    t.pile(t.w * 0.08, t.h * 0.68, phase === "guess" || phase === "turning" ? stake : 0);
+    const cw = 14 * u;
+    if (current && steer(current.look, t.w * 0.22, t.h * 0.4, sx, sy, now, dt, t.calm))
       drawCard(ctx, current.look.x, current.look.y, cw, null, { flip: flipOf(current.look, now, t.calm) }, face(current.n));
-    if (next && steer(next.look, t.w * 0.5, t.h * 0.47, sx, sy, now, dt, t.calm)) drawCard(ctx, next.look.x, next.look.y, cw, null, { flip: flipOf(next.look, now, t.calm) }, face(next.n));
+    if (next && steer(next.look, t.w * 0.43, t.h * 0.4, sx, sy, now, dt, t.calm)) drawCard(ctx, next.look.x, next.look.y, cw, null, { flip: flipOf(next.look, now, t.calm) }, face(next.n));
     if (phase === "guess" && current) {
-      if (current.n < RANKS) pill(ctx, "▲ higher", t.w * 0.27, t.h * 0.47 - cw * 0.92, 2.2 * u, palette.cream);
-      if (current.n > 1) pill(ctx, "▼ lower", t.w * 0.27, t.h * 0.47 + cw * 0.92, 2.2 * u, palette.cream);
+      if (current.n < RANKS) pill(ctx, "▲ higher", t.w * 0.22, t.h * 0.4 - cw * 0.92, 2.2 * u, palette.cream);
+      if (current.n > 1) pill(ctx, "▼ lower", t.w * 0.22, t.h * 0.4 + cw * 0.92, 2.2 * u, palette.cream);
     }
-    if (picked && phase === "turning") pill(ctx, picked, t.w * 0.5, t.h * 0.47 - cw * 0.92, 2.2 * u, palette.gold);
+    if (picked && phase === "turning") pill(ctx, picked, t.w * 0.43, t.h * 0.4 - cw * 0.92, 2.2 * u, palette.gold);
 
-    const lx = t.w * 0.79;
+    const lx = t.w * 0.6;
     ctx.fillStyle = palette.ink;
     roundRect(ctx, lx - 6.5 * u, rungY(TOP) - 3 * u, 13 * u, rungY(0) - rungY(TOP) + 6 * u, 2.5 * u);
     ctx.fill();
@@ -192,10 +192,10 @@ const mount: ArcadeMount = (root, host) => {
       const on = k === steps && (phase === "guess" || phase === "turning");
       const reached = k <= steps && phase !== "idle";
       ctx.fillStyle = on ? palette.gold : reached ? palette["lagoon-deep"] : palette["turquoise-deep"];
-      roundRect(ctx, lx - 5.5 * u, y - 2 * u, 11 * u, 4 * u, 1.4 * u);
+      roundRect(ctx, lx - 5.5 * u, y - 1.6 * u, 11 * u, 3.2 * u, 1.2 * u);
       ctx.fill();
       ctx.fillStyle = on ? palette.ink : palette.starlight;
-      ctx.font = font(2.3 * u, 600);
+      ctx.font = font(2.1 * u, 600);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(LADDER[k] * b), lx, y + 0.1 * u);
@@ -205,8 +205,8 @@ const mount: ArcadeMount = (root, host) => {
     ctx.fillText("Pot", lx, rungY(0) + 1.5 * u);
 
     const counts = countsOf(shoe);
-    const rx = t.w * 0.39;
-    const ry = t.h * 0.86;
+    const rx = t.w * 0.32;
+    const ry = t.h * 0.72;
     ctx.font = font(1.9 * u, 700);
     ctx.fillStyle = palette.starlight;
     ctx.textAlign = "center";

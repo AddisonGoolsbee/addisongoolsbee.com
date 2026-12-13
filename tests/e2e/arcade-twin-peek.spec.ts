@@ -14,7 +14,7 @@ async function flip(page: Page, to: number) {
 }
 
 test.describe(id, () => {
-  test("shows the board, hides it, and pays a clean board five times the stake", async ({ page }) => {
+  test("shows the board, hides it, and pays a clean board three times the stake", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await solo(page, id);
     await painted(page, id);
@@ -36,7 +36,7 @@ test.describe(id, () => {
       await expect(g).toHaveAttribute("data-done", String(done + 2));
     }
     await expect(g).toHaveAttribute("data-state", "settled");
-    await coinsAre(page, id, 24);
+    await coinsAre(page, id, 22);
     await bestIsCoins(page, id);
   });
 

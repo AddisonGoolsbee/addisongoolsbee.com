@@ -4,11 +4,11 @@ import type { Glyph } from "../../casino/glyphs";
 export const COLS = 4;
 export const PAIRS = 8;
 export const PEEK_MS = 1300;
-export const PEEK_CARDS = 3;
+export const PEEK_CARDS = 4;
 export const MISSES = 4;
 export const PRIZES: readonly (readonly [most: number, pays: number])[] = [
-  [1, 5],
-  [2, 3],
+  [1, 3],
+  [2, 2],
   [3, 1],
 ];
 export const FACES: readonly Glyph[] = ["saucer", "comet", "moon", "rocket", "planet", "crystal", "portal", "satellite"];

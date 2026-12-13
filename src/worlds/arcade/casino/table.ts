@@ -21,6 +21,7 @@ export interface TableOptions {
   id: string;
   label: string;
   accent: string;
+  sayAt?: string;
 }
 
 type Point = readonly [number, number];
@@ -64,7 +65,7 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
     <div data-role="card" class="paper rounded-2xl px-[1.8cqw] py-[1.2cqw] text-[2.4cqw] font-sans font-bold leading-snug text-ink" style="display:none"></div>
   </div>
 </div>
-<div data-role="say" aria-live="polite" style="opacity:0;transform:translate(-50%,-50%) scale(.6)" class="paper pointer-events-none absolute left-1/2 top-[50%] flex items-baseline gap-[1.6cqw] whitespace-nowrap rounded-full px-[3.4cqw] py-[1cqw] text-ink transition-[transform,opacity] duration-300 ease-spring">
+<div data-role="say" aria-live="polite" style="top:${o.sayAt ?? "50%"};opacity:0;transform:translate(-50%,-50%) scale(.6)" class="paper pointer-events-none absolute left-1/2 flex items-baseline gap-[1.6cqw] whitespace-nowrap rounded-full px-[3.4cqw] py-[1cqw] text-ink transition-[transform,opacity] duration-300 ease-spring">
   <p data-role="title" class="text-[4.4cqw] font-semibold leading-none"></p><p data-role="sub" class="text-[3.6cqw] font-semibold leading-none text-turquoise"></p>
 </div>
 <div class="pointer-events-none absolute inset-x-[2.5cqw] bottom-[2.4cqw] flex items-end justify-between gap-[2cqw]">
@@ -139,7 +140,7 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
         pts[j].push([(i + (edge ? 0 : rng.next() - 0.5) * 0.8) * (w / cols), (j + (edge ? 0 : rng.next() - 0.5) * 0.8) * (h / rows)]);
       }
     }
-    const felt = mix(palette.night, o.accent, 0.22);
+    const felt = mix(palette["turquoise-deep"], o.accent, 0.12);
     const tone = createRng(`${o.id}:tone`);
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < cols; i++) {
@@ -309,7 +310,7 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
 
   const frame = (t: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = last ? Math.min(250, t - last) : 16;
+    const dt = last ? Math.min(1000, t - last) : 16;
     last = t;
     clock += dt;
     for (let i = 0; i < timers.length; ) {
@@ -330,8 +331,10 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
     purseEl.style.transform = bump ? "scale(1.08) rotate(-2deg)" : "";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const k = Math.max(0, 1 - (clock - shake) / 320);
-    if (k > 0 && !host.reducedMotion) ctx.translate(Math.sin(clock * 0.09) * k * w * 0.008, Math.cos(clock * 0.11) * k * w * 0.005);
-    ctx.drawImage(bg, -w * 0.02, -h * 0.02, w * 1.04, h * 1.04);
+    if (k > 0 && !host.reducedMotion) {
+      ctx.translate(Math.sin(clock * 0.09) * k * w * 0.008, Math.cos(clock * 0.11) * k * w * 0.005);
+      ctx.drawImage(bg, -w * 0.02, -h * 0.02, w * 1.04, h * 1.04);
+    } else ctx.drawImage(bg, 0, 0, w, h);
     draw(ctx, clock, dt);
     flightsStep();
     const f = Math.max(0, 1 - (clock - flash) / 260);

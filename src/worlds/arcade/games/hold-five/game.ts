@@ -148,7 +148,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const slot = (i: number, top: boolean) => {
     const u = t.w / 100;
-    return { x: t.w * 0.43 + (i - 2) * 12.5 * u, y: t.h * (top ? 0.3 : 0.7), w: 11 * u };
+    return { x: t.w * 0.39 + (i - 2) * 11.8 * u, y: t.h * (top ? 0.33 : 0.72), w: 10.5 * u };
   };
 
   t.tap((x, y) => {
@@ -177,10 +177,10 @@ const mount: ArcadeMount = (root, host) => {
     const u = t.w / 100;
     const sx = t.w * 0.06;
     const sy = t.h * 0.5;
-    t.pot(t.w * 0.43, t.h * 0.5);
+    t.pot(t.w * 0.39, t.h * 0.52);
     drawStack(ctx, sx, sy, 7 * u);
-    t.pile(t.w * 0.43, t.h * 0.52, phase === "idle" || phase === "settled" ? 0 : stake);
-    if (stake > ante && phase !== "settled") pill(ctx, "Raised", t.w * 0.43 + 6 * u, t.h * 0.5, 2.2 * u, palette.gold);
+    t.pile(t.w * 0.39, t.h * 0.52, phase === "idle" || phase === "settled" ? 0 : stake);
+    if (stake > ante && phase !== "settled") pill(ctx, "Raised", t.w * 0.39 + 6 * u, t.h * 0.5, 2.2 * u, palette.gold);
     if (!you.length) for (let i = 0; i < 5; i++) for (const top of [true, false]) drawSlot(ctx, slot(i, top).x, slot(i, top).y, slot(i, top).w);
     const row = (cards: Card[], top: boolean, lift: boolean[]) =>
       cards.forEach((c, i) => {
@@ -193,7 +193,7 @@ const mount: ArcadeMount = (root, host) => {
     ctx.font = font(2.3 * u, 700);
     ctx.textAlign = "center";
     ctx.fillStyle = palette.starlight;
-    ctx.fillText(revealed ? `House · ${HANDS[shapeOf(pics(house))]}` : "House", t.w * 0.43, t.h * 0.3 - 10.5 * u);
+    ctx.fillText(revealed ? `House · ${HANDS[shapeOf(pics(house))]}` : "House", t.w * 0.39, t.h * 0.33 - 10 * u);
     row(house, true, phase === "drawing" && !revealed ? houseHeld : []);
     row(you, false, phase === "hold" ? held : []);
     if (phase === "hold" || phase === "idle")
@@ -201,7 +201,7 @@ const mount: ArcadeMount = (root, host) => {
         const l = slot(i, false);
         pill(ctx, held[i] && phase === "hold" ? `${i + 1} held` : String(i + 1), l.x, l.y + l.w * 0.95, 1.9 * u, held[i] && phase === "hold" ? palette.gold : palette.cream);
       }
-    if (you.length) pill(ctx, HANDS[shapeOf(pics(you))], t.w * 0.43, t.h * 0.7 - 10.6 * u, 2.6 * u);
+    if (you.length) pill(ctx, HANDS[shapeOf(pics(you))], t.w * 0.39, t.h * 0.72 - 10.2 * u, 2.6 * u);
   });
 
   t.showBet(null);

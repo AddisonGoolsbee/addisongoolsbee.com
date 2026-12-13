@@ -19,8 +19,8 @@ export const STRIP: readonly Segment[] = ORDER.reduce<Segment[]>((list, p) => {
 
 export const OFFSETS = [0, 0.37, 0.71];
 export const LAPS_PER_SECOND = 0.9;
-export const SPEED_STEP = 1.1;
-export const SPEED_CAP = 1.6;
+export const SPEED_STEP = 1.12;
+export const SPEED_CAP = 2.5;
 export const speedFor = (streak: number) => LAPS_PER_SECOND * Math.min(SPEED_CAP, SPEED_STEP ** streak);
 
 export const wrap = (x: number) => ((x % 1) + 1) % 1;

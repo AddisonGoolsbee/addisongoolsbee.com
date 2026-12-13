@@ -7,7 +7,7 @@ import { createTable, PRIMARY } from "../../casino/table";
 import type { ArcadeMount } from "../../types";
 import { COLS, layout, MISSES, PEEK_CARDS, PEEK_MS, PRIZES, prizeFor } from "./rules";
 
-type Phase = "idle" | "peek" | "play" | "settled";
+type Phase = "idle" | "peek" | "play" | "ending" | "settled";
 interface Card {
   p: Glyph;
   look: Sprite;
@@ -111,12 +111,16 @@ const mount: ArcadeMount = (root, host) => {
       a.done = b.done = true;
       open = [];
       sound.step(cards.filter((x) => x.done).length / 2);
-      if (cards.every((x) => x.done)) t.after(t.calm ? 60 : 260, () => end(true));
+      if (cards.every((x) => x.done)) {
+        phase = "ending";
+        t.after(t.calm ? 60 : 260, () => end(true));
+      }
       return sync();
     }
     misses++;
     sound.lose();
     if (misses >= MISSES) {
+      phase = "ending";
       sync();
       t.after(t.calm ? 60 : 380, () => end(false));
       return;
@@ -190,7 +194,7 @@ const mount: ArcadeMount = (root, host) => {
         ctx.lineWidth = 0.4 * u;
         ctx.stroke();
       }
-      if (phase === "peek") pill(ctx, "Remember these three", mx, my + 4 * u, 2.2 * u, palette.gold);
+      if (phase === "peek") pill(ctx, "Remember these four", mx, my + 4 * u, 2.2 * u, palette.gold);
     }
     cards.forEach((c, i) => {
       const g = cell(i);
@@ -205,6 +209,7 @@ const mount: ArcadeMount = (root, host) => {
 
   return () => {
     if (phase === "peek" || phase === "play") end(false);
+    else if (phase === "ending") end(cards.every((c) => c.done));
     t.dispose();
   };
 };

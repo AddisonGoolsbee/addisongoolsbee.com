@@ -11,7 +11,7 @@ const STREAK = "arcade:reel-snap:streak";
 const ORDER: Picture[] = ["crystal", "planet", "rocket", "moon", "comet", "saucer"];
 
 const mount: ArcadeMount = (root, host) => {
-  const t = createTable(root, host, { id: "reel-snap", label: "Three reels you stop yourself", accent: palette.portal });
+  const t = createTable(root, host, { id: "reel-snap", label: "Three reels you stop yourself", accent: palette.portal, sayAt: "90%" });
   let phase: Phase = "idle";
   let stake = 0;
   let streak = Number(localStorage.getItem(STREAK)) || 0;
