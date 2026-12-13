@@ -53,8 +53,8 @@ function tunnel(kit: Kit, which: "real" | "decoy") {
   }
   const panel = new Shape().moveTo(-PANEL / 2, -PANEL / 2).lineTo(PANEL / 2, -PANEL / 2).lineTo(PANEL / 2, PANEL / 2).lineTo(-PANEL / 2, PANEL / 2);
   panel.holes.push(new Path().absarc(0, 0, clear, 0, Math.PI * 2, true));
-  kit.shape(new ShapeGeometry(panel, SIDES).rotateY(Math.PI / 2).translate(PORTHOLE.face + 0.03, PORTHOLE.y, HOLES[which].z), TONE.flat, false, 0.02);
-  for (const d of surround(which)) kit.shape(new CircleGeometry(d.r, 24).rotateY(Math.PI / 2).translate(PORTHOLE.face + 0.036, d.y, d.z), "#ff8a3d", false, 0);
+  kit.shape(new ShapeGeometry(panel, SIDES).rotateY(Math.PI / 2).translate(PORTHOLE.face + 0.08, PORTHOLE.y, HOLES[which].z), TONE.flat, false, 0.02);
+  for (const d of surround(which)) kit.shape(new CircleGeometry(d.r, 24).rotateY(Math.PI / 2).translate(PORTHOLE.face + 0.086, d.y, d.z), "#ff8a3d", false, 0);
 }
 
 export function* buildPorthole(ctx: Ctx): Generator<unknown, Room> {

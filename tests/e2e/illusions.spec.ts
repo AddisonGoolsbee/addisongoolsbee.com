@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { CDPSession, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 
 type V = [number, number, number];
@@ -72,14 +72,14 @@ async function frames(page: Page, n: number) {
 
 const withinFrames = (page: Page, n: number, key: string, value: string) => inFrames(page, n, `data-${key} ${value}`, async () => (await attr(page, key)) === value);
 
-async function open(page: Page) {
+async function open(page: Page, phone = false) {
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
   });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  if (!phone) await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
-  await page.mouse.move(640, 400);
+  if (!phone) await page.mouse.move(640, 400);
   await page.goto("/drive-in");
   await expect(root(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await inFrames(page, 600, "running", async () => (await num(page, "frame")) > 3);
@@ -369,6 +369,39 @@ test("in the white room the way out is a door painted the same white as the wall
   await frames(page, 60);
   expect(await attr(page, "il-area")).toBe("sill");
   await run(page, (p) => p.press("KeyW", false));
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a thumb pushed up the white door opens it onto the sill", async ({ page }) => {
+    await open(page, true);
+    const cdp: CDPSession = await page.context().newCDPSession(page);
+    await run(page, (p, il) => {
+      const h = il.whiteHandle();
+      p.stand(h[0] + 1.2, il.whiteSpot()[1], h[2] + 0.4);
+      p.facePoint(...h);
+    });
+    await frames(page, 30);
+    await run(page, (p, il) => p.facePoint(...il.whiteHandle()));
+    await frames(page, 2);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: 195, y, id: 1 }] });
+    await touch("touchStart", 422);
+    for (let i = 1; i <= 14; i++) {
+      await touch("touchMove", 422 - i * 18);
+      await frames(page, 1);
+    }
+    await touch("touchEnd", 422 - 14 * 18);
+    await expect(root(page)).toHaveAttribute("data-il-white", "1");
+    await run(page, (p, il) => {
+      const d = il.whiteDoor();
+      p.stand(...il.whiteSpot());
+      p.facePoint(d[0] - 3, d[1], d[2]);
+      p.press("KeyW", true);
+    });
+    await withinFrames(page, 600, "il-area", "sill");
+    await run(page, (p) => p.press("KeyW", false));
+  });
 });
 
 test("walking away from the backlot halfway through building it leaves nothing behind", async ({ page }) => {
