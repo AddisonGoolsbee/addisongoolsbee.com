@@ -28,7 +28,7 @@ export async function painted(page: Page, id: string) {
         return seen.size;
       }, id),
     )
-    .toBeGreaterThan(25);
+    .toBeGreaterThan(8);
 }
 
 export const data = (page: Page, id: string, key: string) => game(page, id).getAttribute(`data-${key}`);

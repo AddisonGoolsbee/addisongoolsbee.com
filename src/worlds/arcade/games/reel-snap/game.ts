@@ -21,7 +21,6 @@ const mount: ArcadeMount = (root, host) => {
   let stopped: (number | null)[] = [...OFFSETS];
   let landed: Picture[] = [];
   let won = 0;
-  let stopAt = 0;
   const now = () => performance.now();
   const posOf = (r: number) => stopped[r] ?? wrap(rest[r] + (speed * (now() - started)) / 1000);
 
@@ -58,10 +57,9 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const stop = () => {
-    if (phase !== "spinning" || now() - stopAt < 90) return;
+    if (phase !== "spinning") return;
     const r = stopped.indexOf(null);
     if (r < 0) return;
-    stopAt = now();
     stopped[r] = posOf(r);
     landed.push(segmentAt(stopped[r]!).p);
     sound.stop();

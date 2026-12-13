@@ -20,7 +20,7 @@ test.describe(id, () => {
     await coinsAre(page, id, 16);
     await expect(page.getByTestId(`${id}-raise`)).toBeDisabled();
     await page.keyboard.press("Digit1");
-    await tapAt(page, id, 0.39, 0.72);
+    await tapAt(page, id, 0.37, 0.72);
     await expect(g).toHaveAttribute("data-held", "10100");
     const kept = (await data(page, id, "hand"))!.split(" ");
     await page.keyboard.press("Space");
