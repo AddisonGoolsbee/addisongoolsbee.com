@@ -43,6 +43,7 @@ export function createOdometer(slots: number) {
 
   return {
     group,
+    slots,
     get value() {
       return shown;
     },

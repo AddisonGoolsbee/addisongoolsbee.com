@@ -69,13 +69,10 @@ test.describe("arriving in a space", () => {
   });
 
   test("climbing down the moon hatch into the vault keeps the mouse captured the whole way", async ({ page }) => {
-    await page.goto("/");
-    const handoff = { edge: "shaft", phase: "climb", offset: [0.3, -1.2, 0], yaw: -Math.PI / 2, pitch: -0.9, velocity: [0, 0, 0] };
-    await page.evaluate((h) => {
-      history.pushState({ handoff: h }, "", "/moon");
-      dispatchEvent(new PopStateEvent("popstate", { state: { handoff: h } }));
-    }, handoff);
+    await page.goto("/moon");
     await expect(page.getByTestId("moon-world")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await page.evaluate(() => (window as unknown as { __moon: { shaft(h: object): void } }).__moon.shaft({ edge: "shaft", phase: "climb", offset: [0.3, -1.2, 0], yaw: -Math.PI / 2, pitch: -0.9, velocity: [0, 0, 0] }));
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("vault"), null, { timeout: 30_000 });
     await page.keyboard.down("KeyW");
     await expect.poll(() => lockedTo(page)).toBe("moon-canvas");
     await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });

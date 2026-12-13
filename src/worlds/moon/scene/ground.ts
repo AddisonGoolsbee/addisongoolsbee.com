@@ -54,8 +54,18 @@ function clearMouth(dir: V3): [V3, number, boolean] {
 }
 
 export function buildGround() {
+  const build = growGround();
+  for (let r = build.next(); ; r = build.next()) if (r.done) return r.value;
+}
+
+export function* growGround() {
   const ico = icosphere(5);
-  const placed = ico.verts.map(clearMouth);
+  yield;
+  const placed: ReturnType<typeof clearMouth>[] = [];
+  for (let i = 0; i < ico.verts.length; i++) {
+    placed.push(clearMouth(ico.verts[i]));
+    if (i % 2500 === 2499) yield;
+  }
   const verts = placed.map(([d]) => d);
   const radii = placed.map(([, r]) => r);
   const fromAxis = (d: V3) => length(tangent(d, HATCH)) * RADIUS;
@@ -70,7 +80,9 @@ export function buildGround() {
   const colors = new Float32Array(kept.length * 9);
   const base = mix("moon", "moonlit", 0.1);
   const floor = shade("paper-dim", 0.9);
-  kept.forEach((face, f) => {
+  yield;
+  for (let f = 0; f < kept.length; f++) {
+    const face = kept[f];
     const c = normalize(face.reduce<V3>((s, i) => [s[0] + verts[i][0], s[1] + verts[i][1], s[2] + verts[i][2]], [0, 0, 0]));
     const tone = isCraterFloor(c) ? floor : base;
     const j = jitter(f * 0.37 + c[0] * 9);
@@ -83,7 +95,9 @@ export function buildGround() {
       colors[o + 1] = tone[1] * j;
       colors[o + 2] = tone[2] * j;
     });
-  });
+    if (f % 6000 === 5999) yield;
+  }
+  yield;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));

@@ -3,6 +3,7 @@ import { palette } from "../../palette";
 import { floorDisc, glowPoints, ROCK } from "./antechamber";
 import { Builder, bakedMaterial, canvasTexture, color, hash, litMaterial, rockLathe, type BakeLight } from "./geo";
 import { ARCADE_ANGLE, ARCHIVE, aroundArchive, DOOR, FACE_Z, TUNNEL, TUNNEL_HALF, VERSION_ANGLES, type V3 } from "./layout";
+import { disposeTree } from "../../engine/style";
 import { createOdometer } from "./odometer";
 import { OPENING } from "./versionDoors";
 
@@ -193,8 +194,10 @@ export function buildArchive(glowTex: THREE.Texture) {
   const sconceFull = sconceGlow.base.slice();
   sconceGlow.base.fill(0);
 
-  const placeOdometer = (value: number) => {
-    const digits = Math.max(6, String(value).length);
+  let placed: THREE.Object3D[] = [];
+  const placeOdometer = (digits: number) => {
+    group.remove(...placed);
+    placed.forEach((o) => disposeTree(o));
     const odometer = createOdometer(digits);
     odometer.group.position.set(ARCHIVE.x, 1.26, ARCHIVE.z + 0.12);
     odometer.group.rotation.x = -0.55;
@@ -211,12 +214,14 @@ export function buildArchive(glowTex: THREE.Texture) {
     odometer.group.add(new THREE.Mesh(housing.geometry(), litMaterial()));
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.094), new THREE.MeshLambertMaterial({ map: plateTexture() }));
     plate.position.set(ARCHIVE.x, 0.9, ARCHIVE.z + 0.4);
-    group.add(odometer.group, plate);
+    placed = [odometer.group, plate];
+    group.add(...placed);
     return odometer;
   };
+  const showOdometer = (shown: boolean) => placed.forEach((o) => (o.visible = shown));
 
   const hand = highFiveHand();
   group.add(hand);
 
-  return { group, material, sconceGlow, sconceFull, placeOdometer, hand };
+  return { group, material, sconceGlow, sconceFull, placeOdometer, showOdometer, hand };
 }

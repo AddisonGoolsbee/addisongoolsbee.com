@@ -3,7 +3,7 @@ import { faceted, toon, withOutline } from "../../engine/style";
 import { amesRoom, type Ames } from "./ames";
 import type { Ctx, Room, Sense } from "./context";
 import { cut, type Hole, type Kit } from "./kit";
-import { AMES, AMES_DOOR, ATTIC, BALCONY, BENCH, LEDGE, PEEP, SHOP, WINDOW } from "./layout";
+import { AMES, AMES_DOOR, ATTIC, BALCONY, BENCH, LEDGE, PEEP, SHOP, UPPER, WINDOW } from "./layout";
 import { createToys } from "./resize";
 import { TONE } from "./shell";
 
@@ -73,7 +73,9 @@ export function* buildShop(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group, host, space, synth } = ctx;
   const { x0, x1, z0, z1, y, ceiling } = SHOP;
   kit.floor(x0, x1, z0, z1, y, 0.2, TONE.wood);
-  kit.wallX(z0, x0, x1, y - 0.2, ceiling, 0.25, TONE.inner);
+  kit.wallX(z0, x0, x1, y - 0.2, ceiling, 0.25, TONE.inner, [{ a: UPPER.door.x0, b: UPPER.door.x1, c: y, d: y + UPPER.door.h }]);
+  for (const s of [UPPER.door.x0 - 0.06, UPPER.door.x1 + 0.06]) kit.block([0.12, UPPER.door.h + 0.12, 0.34], [s, y + (UPPER.door.h + 0.12) / 2, z0], TONE.trim, { solid: false });
+  kit.block([UPPER.door.x1 - UPPER.door.x0 + 0.24, 0.12, 0.34], [(UPPER.door.x0 + UPPER.door.x1) / 2, y + UPPER.door.h + 0.06, z0], TONE.trim, { solid: false });
   kit.floor(BALCONY.x0, BALCONY.x1, z0, z1, BALCONY.y, 0.2, TONE.wood);
   kit.block([0.2, BALCONY.y - 0.2 - y, z1 - z0], [BALCONY.x1 - 0.1, (BALCONY.y - 0.2 + y) / 2, (z0 + z1) / 2], TONE.wall);
   kit.block([0.12, 0.1, z1 - z0], [BALCONY.x1 - 0.03, BALCONY.y - 0.04, (z0 + z1) / 2], TONE.trim, { solid: false });

@@ -1,5 +1,6 @@
-import { BackSide, DoubleSide, Color, Matrix3, ShaderMaterial, Vector2, Vector3 } from "three";
+import { BackSide, DoubleSide, FrontSide, Color, Matrix3, ShaderMaterial, Vector2, Vector3 } from "three";
 import { color } from "../style";
+import { EXTENT } from "./sphere";
 
 export interface HyperUniforms {
   [name: string]: { value: unknown };
@@ -7,6 +8,7 @@ export interface HyperUniforms {
   hAnchor: { value: Vector3 };
   hTurn: { value: Vector2 };
   hR: { value: number };
+  hCurve: { value: number };
   hDoorO: { value: Vector3 };
   hDoorF: { value: Vector3 };
   hDoorA: { value: Vector3 };
@@ -19,12 +21,13 @@ export interface HyperUniforms {
   hGround: { value: Color };
 }
 
-export function hyperUniforms(radius: number): HyperUniforms {
+export function hyperUniforms(radius: number, curve: -1 | 1 = -1): HyperUniforms {
   return {
     hView: { value: new Matrix3() },
     hAnchor: { value: new Vector3() },
     hTurn: { value: new Vector2(1, 0) },
     hR: { value: radius },
+    hCurve: { value: curve },
     hDoorO: { value: new Vector3() },
     hDoorF: { value: new Vector3(0, 0, 1) },
     hDoorA: { value: new Vector3(1, 0, 0) },
@@ -43,13 +46,61 @@ uniform mat3 hView;
 uniform vec3 hAnchor;
 uniform vec2 hTurn;
 uniform float hR;
+uniform float hCurve;
+uniform float hImage;
+uniform float hLift;
+varying float vSpread;
+varying float vExpect;
+varying float vMirror;
+vec2 sphereLog(vec3 q, float image) {
+  float s = length(q.xy);
+  float d = atan(s, q.z);
+  vec2 u = s < 1e-6 ? vec2(1.0, 0.0) : q.xy / s;
+  return image < 0.5 ? u * d : -u * (6.28318530718 - d);
+}
 vec3 hyperWarp(vec3 pos, mat3 inst) {
   vec2 k = pos.xz / hR;
-  float w = inversesqrt(max(1e-6, 1.0 - dot(k, k)));
-  vec3 q = hView * (inst * vec3(k * w, w));
-  float s = length(q.xy);
-  vec2 c = (s < 1e-5 ? q.xy : q.xy * (asinh(s) / s)) * hR;
-  return hAnchor + vec3(hTurn.x * c.x + hTurn.y * c.y, pos.y, -hTurn.y * c.x + hTurn.x * c.y);
+  vec2 c;
+  vSpread = 0.0;
+  vMirror = 0.0;
+  if (hCurve < 0.0) {
+    float w = inversesqrt(max(1e-6, 1.0 - dot(k, k)));
+    vec3 q = hView * (inst * vec3(k * w, w));
+    float s = length(q.xy);
+    c = s < 1e-5 ? q.xy : q.xy * (asinh(s) / s);
+  } else {
+    vec3 q = hView * (inst * (vec3(k, 1.0) * inversesqrt(1.0 + dot(k, k))));
+    vec2 near = sphereLog(q, 0.0);
+    vec2 far = sphereLog(q, 1.0);
+    vec3 qc = hView * (inst * vec3(0.0, 0.0, 1.0));
+    float dc = atan(length(qc.xy), qc.z);
+    if (dc > ${(Math.PI - EXTENT).toFixed(4)}) {
+      vec2 center = sphereLog(qc, hImage);
+      vMirror = distance(near, center) <= distance(far, center) ? 0.0 : 1.0;
+      c = vMirror > 0.5 ? far : near;
+      vSpread = 1.0;
+    } else {
+      vMirror = hImage;
+      c = hImage < 0.5 ? near : far;
+      vSpread = hImage > 0.5 && dc < ${EXTENT.toFixed(3)} ? 1.0 : 0.0;
+    }
+  }
+  c *= hR;
+  vExpect = length(c);
+  return hAnchor + vec3(hTurn.x * c.x + hTurn.y * c.y, pos.y + hLift, -hTurn.y * c.x + hTurn.x * c.y);
+}
+`;
+
+const TORN = /* glsl */ `
+uniform vec3 hAnchor;
+varying float vSpread;
+varying float vExpect;
+varying float vMirror;
+void clipTorn(vec3 at) {
+  if (vSpread > 0.5 && length(at.xz - hAnchor.xz) < vExpect - 0.6) discard;
+}
+bool outward() {
+  return gl_FrontFacing != (vMirror > 0.5);
 }
 `;
 
@@ -103,6 +154,7 @@ void main() {
 
 const SURFACE_FRAG = /* glsl */ `
 ${CLIP}
+${TORN}
 ${FOG}
 uniform vec3 hLight;
 uniform vec3 hSky;
@@ -114,6 +166,8 @@ varying vec3 vNormalM;
 varying vec3 vColor;
 void main() {
   clipDoor(vWorld);
+  clipTorn(vWorld);
+  if (!outward()) discard;
   vec3 n = normalize(vNormalM);
   float i = floor(clamp(dot(n, hLight) * 0.5 + 0.5, 0.0, 0.999) * 4.0);
   float ramp = i < 1.0 ? 0.1216 : i < 2.0 ? 0.502 : i < 3.0 ? 0.7804 : 1.0;
@@ -140,11 +194,14 @@ void main() {
 
 const INK_FRAG = /* glsl */ `
 ${CLIP}
+${TORN}
 ${FOG}
 uniform vec3 uColor;
 varying vec3 vWorld;
 void main() {
   clipDoor(vWorld);
+  clipTorn(vWorld);
+  if (outward()) discard;
   gl_FragColor = vec4(uColor, 1.0);
   #include <colorspace_fragment>
   gl_FragColor.rgb = fogged(gl_FragColor.rgb, vWorld);
@@ -183,21 +240,22 @@ void main() {
 }
 `;
 
-export function surface(u: HyperUniforms, o: { tint?: Color; glow?: number; clear?: number; vertexColors?: boolean } = {}) {
+export function surface(u: HyperUniforms, o: { tint?: Color; glow?: number; clear?: number; vertexColors?: boolean; image?: number; lift?: { value: number } } = {}) {
   return new ShaderMaterial({
-    uniforms: { ...u, uTint: { value: o.tint ?? new Color(1, 1, 1) }, uGlow: { value: o.glow ?? 0 }, uClear: { value: o.clear ?? 0 } },
+    uniforms: { ...u, uTint: { value: o.tint ?? new Color(1, 1, 1) }, uGlow: { value: o.glow ?? 0 }, uClear: { value: o.clear ?? 0 }, hImage: { value: o.image ?? 0 }, hLift: o.lift ?? { value: 0 } },
     vertexShader: SURFACE_VERT,
     fragmentShader: SURFACE_FRAG,
     vertexColors: o.vertexColors ?? true,
+    side: u.hCurve.value > 0 ? DoubleSide : FrontSide,
   });
 }
 
-export function ink(u: HyperUniforms) {
+export function ink(u: HyperUniforms, image = 0, lift = { value: 0 }) {
   return new ShaderMaterial({
-    uniforms: { ...u, uColor: { value: color("ink") } },
+    uniforms: { ...u, uColor: { value: color("ink") }, hImage: { value: image }, hLift: lift },
     vertexShader: INK_VERT,
     fragmentShader: INK_FRAG,
-    side: BackSide,
+    side: u.hCurve.value > 0 ? DoubleSide : BackSide,
   });
 }
 

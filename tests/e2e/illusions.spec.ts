@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { CDPSession, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 
 type V = [number, number, number];
@@ -28,7 +28,17 @@ type Il = Record<string, (...a: never[]) => unknown> & {
   cardColor(): string;
   maskHandle(): V;
   maskRoom(): V;
-  putJug(name: string, x: number, y: number, z: number): void;
+  putJug(name: string, x: number, y: number, z: number, tilt?: number): void;
+  disc(): V;
+  gateSpot(): V;
+  bore(which: "real" | "decoy"): { at: V; tilt: number };
+  portholeDoor(): V;
+  whiteSpot(): V;
+  whiteDoor(): V;
+  whiteHandle(): V;
+  whiteShades(): { wall: string; door: string[]; outlined: boolean };
+  sill(): V;
+  abandon(steps: number): Record<"before" | "during" | "after", Record<string, number>>;
 };
 
 const root = (page: Page) => page.getByTestId("drive-in");
@@ -62,14 +72,14 @@ async function frames(page: Page, n: number) {
 
 const withinFrames = (page: Page, n: number, key: string, value: string) => inFrames(page, n, `data-${key} ${value}`, async () => (await attr(page, key)) === value);
 
-async function open(page: Page) {
+async function open(page: Page, phone = false) {
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
   });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  if (!phone) await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
-  await page.mouse.move(640, 400);
+  if (!phone) await page.mouse.move(640, 400);
   await page.goto("/drive-in");
   await expect(root(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await inFrames(page, 600, "running", async () => (await num(page, "frame")) > 3);
@@ -274,10 +284,140 @@ test("the hollow face's mouth is a way out that only opens from inside", async (
   await expect(root(page)).toHaveAttribute("data-il-mask", "1");
 });
 
+test("the snake wheel only turns while you look away from it, and its turning lifts the gate", async ({ page }) => {
+  await open(page);
+  await run(page, (p, il) => {
+    const d = il.disc();
+    p.stand(d[0] - 3.8, il.gateSpot()[1], d[2]);
+    p.facePoint(...d);
+  });
+  await withinFrames(page, 60, "il-seen", "1");
+  await frames(page, 240);
+  expect(await attr(page, "il-drift")).toBe("0.00");
+  await run(page, (p, il) => {
+    const d = il.disc();
+    p.facePoint(d[0], d[1], d[2] + 1.8);
+  });
+  await withinFrames(page, 60, "il-seen", "2");
+  await withinFrames(page, 1200, "il-gate", "1");
+  await run(page, (p, il) => {
+    const g = il.gateSpot();
+    p.stand(g[0], g[1], g[2] + 1.5);
+    p.facePoint(g[0], g[1] + 1.4, g[2] - 6);
+    p.press("KeyW", true);
+  });
+  await withinFrames(page, 600, "il-area", "porthole");
+  await run(page, (p) => p.press("KeyW", false));
+});
+
+test("of two holes the one that looks smaller is the one a jug fits through, and the jug it lets through opens the way on", async ({ page }) => {
+  await open(page);
+  await run(page, (p, il) => {
+    const d = il.portholeDoor();
+    p.stand(d[0] + 2, d[1], d[2] - 2);
+    p.facePoint(d[0] - 1, d[1] + 1, d[2] - 3);
+  });
+  await frames(page, 30);
+  await run(page, (_, il) => {
+    const b = il.bore("decoy");
+    il.putJug("jug-porthole", ...b.at, b.tilt);
+  });
+  await frames(page, 120);
+  const stuck = await run(page, (_, il) => il.jug("jug-porthole").at);
+  const back = await run(page, (_, il) => il.toWorld(5.6, 0, 0)[0]);
+  expect(stuck[0]).toBeGreaterThan(back);
+  expect(await attr(page, "il-plate")).toBe("0");
+  await run(page, (_, il) => {
+    const b = il.bore("real");
+    il.putJug("jug-porthole", ...b.at, b.tilt);
+  });
+  await withinFrames(page, 300, "il-plate", "1");
+  await withinFrames(page, 300, "il-portal", "1");
+  await run(page, (p, il) => {
+    const s = il.whiteSpot();
+    const d = il.portholeDoor();
+    p.stand(...s);
+    p.facePoint(d[0], d[1] + 1.4, d[2]);
+    p.press("KeyW", true);
+  });
+  await withinFrames(page, 600, "il-area", "porthole");
+  await run(page, (p) => p.press("KeyW", false));
+});
+
+test("in the white room the way out is a door painted the same white as the walls, and it lets you out onto a sill high in the atrium", async ({ page }) => {
+  await open(page);
+  const shades = await run(page, (_, il) => il.whiteShades());
+  expect(shades.outlined).toBe(false);
+  for (const d of shades.door) expect(d).toBe(shades.wall);
+  await aimAt(page, (il) => {
+    const h = il.whiteHandle();
+    return [h[0] + 1.2, il.whiteSpot()[1], h[2] + 0.4] as V;
+  }, (il) => il.whiteHandle(), "white-door");
+  await page.mouse.down();
+  await expect(hover(page)).toHaveAttribute("data-grip", "1");
+  for (let i = 1; i <= 12; i++) await page.mouse.move(640, 400 - i * 15);
+  await page.mouse.up();
+  await expect(root(page)).toHaveAttribute("data-il-white", "1");
+  await run(page, (p, il) => {
+    const s = il.whiteSpot();
+    const d = il.whiteDoor();
+    p.stand(...s);
+    p.facePoint(d[0] - 3, d[1], d[2]);
+    p.press("KeyW", true);
+  });
+  await withinFrames(page, 600, "il-area", "sill");
+  await frames(page, 60);
+  expect(await attr(page, "il-area")).toBe("sill");
+  await run(page, (p) => p.press("KeyW", false));
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a thumb pushed up the white door opens it onto the sill", async ({ page }) => {
+    await open(page, true);
+    const cdp: CDPSession = await page.context().newCDPSession(page);
+    await run(page, (p, il) => {
+      const h = il.whiteHandle();
+      p.stand(h[0] + 1.2, il.whiteSpot()[1], h[2] + 0.4);
+      p.facePoint(...h);
+    });
+    await frames(page, 30);
+    await run(page, (p, il) => p.facePoint(...il.whiteHandle()));
+    await frames(page, 2);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: 195, y, id: 1 }] });
+    await touch("touchStart", 422);
+    for (let i = 1; i <= 14; i++) {
+      await touch("touchMove", 422 - i * 18);
+      await frames(page, 1);
+    }
+    await touch("touchEnd", 422 - 14 * 18);
+    await expect(root(page)).toHaveAttribute("data-il-white", "1");
+    await run(page, (p, il) => {
+      const d = il.whiteDoor();
+      p.stand(...il.whiteSpot());
+      p.facePoint(d[0] - 3, d[1], d[2]);
+      p.press("KeyW", true);
+    });
+    await withinFrames(page, 600, "il-area", "sill");
+    await run(page, (p) => p.press("KeyW", false));
+  });
+});
+
+test("walking away from the backlot halfway through building it leaves nothing behind", async ({ page }) => {
+  await open(page);
+  for (const steps of [5, 40, 90]) {
+    const { before, during, after } = await run(page, (_, il, a) => il.abandon(a as number), steps);
+    expect(during.scene).toBeGreaterThan(before.scene);
+    expect(after).toEqual(before);
+  }
+});
+
 test("leaving the drive-in for home takes the backlot down with it", async ({ page }) => {
   await open(page);
   await run(page, (p, il) => p.stand(...il.toWorld(6, 3.42, -6)));
   await withinFrames(page, 60, "il-area", "shop");
+  await expect(root(page)).toHaveAttribute("data-area", "backlot");
   await page.getByTestId("drive-in-home").click();
   await expect(page).toHaveURL(/\/$/, { timeout: 8_000 });
   await expect(root(page)).toHaveCount(0);
