@@ -4,18 +4,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default async function play(page, { until, log }) {
   const game = page.locator("[data-testid=minesweeper]");
-  const attr = (k) => game.getAttribute(`data-${k}`);
+  const read = () => game.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { ...el.dataset, left: r.left, top: r.top };
+  });
+  const attr = async (k) => (await read())[k];
   const stats = { boards: 0, wins: 0, losses: 0, hearts: 0, actions: 0, times: [] };
-  const point = async (i, w) => {
-    const [gx, gy, c] = (await attr("grid")).split(",").map(Number);
-    const box = await game.boundingBox();
+  let d = null;
+  const point = (i, w) => {
+    const [gx, gy, c] = d.grid.split(",").map(Number);
     const x = i % w;
     const y = Math.floor(i / w);
-    return [box.x + gx + (x + 0.5) * c + (Math.random() - 0.5) * c * 0.4, box.y + gy + (y + 0.5) * c + (Math.random() - 0.5) * c * 0.4];
+    return [d.left + gx + (x + 0.5) * c + (Math.random() - 0.5) * c * 0.4, d.top + gy + (y + 0.5) * c + (Math.random() - 0.5) * c * 0.4];
   };
   const click = async (i, w, button = "left") => {
-    const [x, y] = await point(i, w);
-    await page.mouse.move(x, y, { steps: 6 });
+    const [x, y] = point(i, w);
+    await page.mouse.move(x, y, { steps: 3 });
     await wait(60 + Math.random() * 80);
     await page.mouse.click(x, y, { button });
     stats.actions++;
@@ -26,14 +30,15 @@ export default async function play(page, { until, log }) {
   }
   let lives = 3;
   while (Date.now() < until) {
-    const state = await attr("state");
+    d = await read();
+    const state = d.state;
     if (state === "over" || state === "won") {
       stats.boards++;
       if (state === "won") {
         stats.wins++;
-        stats.times.push(Number(await attr("time")));
+        stats.times.push(Number(d.time));
       } else stats.losses++;
-      log?.({ board: stats.boards, state, time: Number(await attr("time")) });
+      log?.({ board: stats.boards, state, time: Number(d.time), hearts: 3 - Number(d.lives) });
       await wait(1800);
       await page.keyboard.press("Space");
       lives = 3;
@@ -44,16 +49,16 @@ export default async function play(page, { until, log }) {
       await wait(200);
       continue;
     }
-    const nowLives = Number(await attr("lives"));
+    const nowLives = Number(d.lives);
     if (nowLives < lives) stats.hearts += lives - nowLives;
     lives = nowLives;
-    const view = parse(await attr("board"));
-    const mines = Number(await attr("mines"));
-    const d = deduce(view, true);
-    await wait(250 + Math.random() * 300);
-    if (d.chords.length) await click(d.chords[0], view.w);
-    else if (d.mines.length) await click(d.mines[0], view.w, "right");
-    else if (d.safe.length) await click(d.safe[0], view.w);
+    const view = parse(d.board);
+    const mines = Number(d.mines);
+    const plan = deduce(view, true);
+    await wait(200 + Math.random() * 250);
+    if (plan.chords.length) await click(plan.chords[0], view.w);
+    else if (plan.mines.length) await click(plan.mines[0], view.w, "right");
+    else if (plan.safe.length) await click(plan.safe[0], view.w);
     else {
       const flagged = view.cells.filter((c) => c === "F" || c === "*").length;
       const g = guess(view, mines - flagged, Math.random, true);

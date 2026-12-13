@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
-import { leftCleanly, openInRoom } from "./arcade-reaction-kit";
+import { openInRoom } from "./arcade-reaction-kit";
 
 const cellPoint = async (page: Page, game: Locator, x: number, y: number) => {
   const [gx, gy, c] = (await game.getAttribute("data-grid"))!.split(",").map(Number);
@@ -40,7 +40,13 @@ test("minesweeper mounts on its cabinet and Escape on the menu steps away cleanl
   const game = page.getByTestId("minesweeper");
   await expect(game).toHaveAttribute("data-state", "menu");
   await page.keyboard.press("Escape");
-  await leftCleanly(page);
+  await expect(page.getByTestId("arcade")).toHaveAttribute("data-mode", "room");
+  await expect(game).toHaveCount(0);
+  await page.evaluate(() => ((window as unknown as { __rafFrom: object }).__rafFrom = {}));
+  const room = page.getByTestId("arcade-room");
+  const start = Number(await room.getAttribute("data-frames"));
+  await expect.poll(async () => Number(await room.getAttribute("data-frames"))).toBeGreaterThanOrEqual(start + 10);
+  expect(await page.evaluate(() => Object.keys((window as unknown as { __rafFrom: object }).__rafFrom).filter((k) => k.includes("minesweeper")))).toEqual([]);
 });
 
 test.describe("on a phone", () => {
