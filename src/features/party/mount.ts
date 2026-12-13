@@ -1,8 +1,14 @@
 import { createEffect, createRoot, createSignal } from "solid-js";
 import { startConfetti } from "./confetti";
 import { readLook } from "./fromLook";
+import { LEAVE_SECONDS } from "./timeline";
 import type { Look, PartyInput } from "../../secrets/look";
 import type { PartyHandle, PartyProbe } from "./scene";
+
+export interface PartyMount {
+  leave(done: () => void): void;
+  dispose(): void;
+}
 
 type DevProbe = PartyProbe & {
   demo(id: string, on?: boolean): Promise<void>;
@@ -16,7 +22,7 @@ declare global {
   }
 }
 
-export default function mountParty(host: HTMLElement, o: PartyInput): () => void {
+export default function mountParty(host: HTMLElement, o: PartyInput): PartyMount {
   const back = document.createElement("canvas");
   back.dataset.testid = "party-back";
   back.setAttribute("aria-hidden", "true");
@@ -25,7 +31,11 @@ export default function mountParty(host: HTMLElement, o: PartyInput): () => void
   front.dataset.testid = "party-front";
   front.setAttribute("aria-hidden", "true");
   front.className = "fixed inset-0 w-full h-full pointer-events-none z-[560]";
-  host.append(back, front);
+  const sprinkles = document.createElement("canvas");
+  sprinkles.dataset.testid = "party-confetti";
+  sprinkles.setAttribute("aria-hidden", "true");
+  sprinkles.className = "fixed inset-0 w-full h-full pointer-events-none z-[499] transition-opacity duration-500";
+  host.append(back, sprinkles, front);
 
   const [patch, setPatch] = createSignal<Partial<Look> | null>(null);
   const [extraFound, setExtraFound] = createSignal<ReadonlySet<string> | null>(null);
@@ -35,7 +45,7 @@ export default function mountParty(host: HTMLElement, o: PartyInput): () => void
   };
   const found = () => extraFound() ?? o.found();
 
-  const stopConfetti = startConfetti(() => look().particles);
+  const confetti = startConfetti(sprinkles, () => look().particles);
   let handle: PartyHandle | undefined;
   let gone = false;
   const demos = new Map<string, () => void>();
@@ -66,14 +76,29 @@ export default function mountParty(host: HTMLElement, o: PartyInput): () => void
     });
   });
 
-  return () => {
+  let leaving = 0;
+  const dispose = () => {
     gone = true;
-    stopConfetti();
+    clearTimeout(leaving);
+    confetti.dispose();
     disposeRoot();
     for (const off of demos.values()) off();
     handle?.dispose();
     back.remove();
+    sprinkles.remove();
     front.remove();
     if (import.meta.env.DEV) delete window.__party;
+  };
+
+  return {
+    leave(done) {
+      if (gone || leaving) return;
+      confetti.stop();
+      if (!handle) return done();
+      handle.leave();
+      sprinkles.style.opacity = "0";
+      leaving = window.setTimeout(done, LEAVE_SECONDS * 1000);
+    },
+    dispose,
   };
 }

@@ -13,6 +13,7 @@ export interface Mark {
 export interface Saved {
   prints: Mark[];
   flag: Mark | null;
+  ride: Mark | null;
   pod: Mark | null;
   found: string[];
   seen: string[];
@@ -39,7 +40,7 @@ const parse = (text: string | null) => {
 };
 
 export function encode(s: Saved) {
-  return JSON.stringify({ prints: s.prints.slice(-SAVED_PRINTS).map(pack), flag: s.flag && pack(s.flag), pod: s.pod && pack(s.pod), found: s.found, seen: s.seen, best: round(s.best) });
+  return JSON.stringify({ prints: s.prints.slice(-SAVED_PRINTS).map(pack), flag: s.flag && pack(s.flag), ride: s.ride && pack(s.ride), pod: s.pod && pack(s.pod), found: s.found, seen: s.seen, best: round(s.best) });
 }
 
 export function decode(text: string | null): Saved {
@@ -47,6 +48,7 @@ export function decode(text: string | null): Saved {
   return {
     prints: Array.isArray(raw?.prints) ? raw.prints.filter((a: unknown) => valid(a)).map(unpack) : [],
     flag: valid(raw?.flag) ? unpack(raw.flag) : null,
+    ride: valid(raw?.ride) ? unpack(raw.ride) : null,
     pod: valid(raw?.pod) ? unpack(raw.pod) : null,
     found: words(raw?.found),
     seen: words(raw?.seen),

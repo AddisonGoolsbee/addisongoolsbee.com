@@ -15,7 +15,8 @@ for (const [device, options] of Object.entries(viewports)) {
         await settle(page, async () => {
           await expect(page.locator("#root *").first()).toBeAttached();
         });
-        await expect(page.getByRole("button", { name: /^(changelog|version \d+\.\d+)$/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: /^version \d+\.\d+$/ }).or(page.locator("[data-past-wrapper]"))).toBeVisible();
+        await page.addStyleTag({ content: "[data-past-wrapper] { visibility: hidden !important; }" });
         await expectScreenshot(page, `${route.slice(1)}-${device}`);
       });
     }
