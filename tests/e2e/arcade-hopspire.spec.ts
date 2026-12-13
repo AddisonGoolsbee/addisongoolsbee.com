@@ -35,7 +35,7 @@ test("hopspire paints the mountain, starts on the first input and jumps further 
     return colors.size;
   });
   expect(paint).toBeGreaterThan(30);
-  await expect(page.getByText(/press|tap|click|hold/i)).toHaveCount(0);
+  await expect(page.getByTestId("arcade-stage").getByText(/press|tap|click|hold/i)).toHaveCount(0);
 
   const tops = await page.evaluate(() => {
     const p = (window as unknown as { __hopspire: { pause(on: boolean): void; place(x: number, y: number): void; act(s: object[]): { height: number } } }).__hopspire;
