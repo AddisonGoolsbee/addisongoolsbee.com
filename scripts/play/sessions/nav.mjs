@@ -100,3 +100,36 @@ export async function hud(h) {
     return { mode, hatch, wheel, armed, hover, held, climb, riding, place, flag, pos };
   });
 }
+
+export async function sweepAll(h, { yaw = [-180, 180], pit = [-60, 30], step = 10 } = {}) {
+  const seen = {};
+  await pitch(h, pit[0]);
+  await turn(h, yaw[0], 300);
+  let y = yaw[0];
+  let dir = 1;
+  for (let p = pit[0]; p <= pit[1]; p += step) {
+    const span = Math.round((yaw[1] - yaw[0]) / step);
+    for (let i = 0; i <= span; i++) {
+      const s = await h.page.evaluate(() => ({
+        hover: document.querySelector("[data-testid=moon-world]")?.dataset.hover ?? "",
+        label: document.querySelector("[data-testid=interact-label]")?.textContent ?? "",
+        hot: document.querySelector("[data-testid=crosshair]")?.dataset.hot === "true",
+      }));
+      if (s.hover || s.hot) {
+        const k = s.hover || "hot:" + s.label;
+        if (!seen[k]) seen[k] = { label: s.label, yaw: y, pitch: p };
+      }
+      if (i < span) {
+        await turn(h, dir * step, 100);
+        y += dir * step;
+        await h.sleep(110);
+      }
+    }
+    dir = -dir;
+    await pitch(h, step, 100);
+    await h.sleep(110);
+  }
+  await pitch(h, -(pit[1] + step));
+  await turn(h, -y, 300);
+  return seen;
+}

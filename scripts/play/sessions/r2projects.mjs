@@ -1,0 +1,108 @@
+import { centre } from "./common.mjs";
+
+const state = (h) =>
+  h.page.evaluate(() => {
+    const c = document.querySelector("[data-testid=projects-canvas]");
+    const d = c?.dataset ?? {};
+    return { pose: d.pose, depth: d.depth, hovered: d.hovered, out: d.out, url: location.pathname };
+  });
+
+async function step(h, label, fn) {
+  await fn();
+  await h.sleep(1200);
+  await h.shot(label);
+  h.mark(label, await state(h));
+}
+
+async function drag(h, dx, dy, n = 1, ms = 500) {
+  for (let i = 0; i < n; i++) {
+    await h.drag(640 - dx / 2, 420 - dy / 2, 640 + dx / 2, 420 + dy / 2, { steps: 20, ms });
+    await h.sleep(250);
+  }
+}
+
+async function projects(h) {
+  await h.goto("/");
+  await h.sleep(6000);
+  const p = (await h.census("home")).find((i) => i.text === "projects");
+  await h.click(...centre(p));
+  await h.page.waitForFunction(() => document.querySelector("[data-testid=projects]")?.getAttribute("data-ready") === "true", null, { timeout: 60000 }).catch(() => {});
+  await h.sleep(3000);
+  await h.shot("arrived");
+  h.mark("arrived", await state(h));
+  h.mark("text", (await h.text()).slice(0, 800));
+  await h.census("arrived");
+
+  await step(h, "north-pole", () => drag(h, 0, 500, 5));
+  await h.census("north");
+  await step(h, "north-centre-click", () => h.click(640, 420));
+  await h.census("north-panel");
+  h.mark("panel text", (await h.text()).slice(0, 1200));
+  await step(h, "north-escape", () => h.page.keyboard.press("Escape"));
+  await step(h, "south-pole", () => drag(h, 0, -500, 10));
+  await h.census("south");
+  await step(h, "south-centre-click", () => h.click(640, 420));
+  await h.census("south-panel");
+  h.mark("panel text", (await h.text()).slice(0, 1200));
+  await step(h, "south-escape", () => h.page.keyboard.press("Escape"));
+  await step(h, "reset-r", () => h.press("KeyR"));
+
+  const inputs = (await h.census("search")).filter((i) => i.tag === "input" || /search/i.test(i.label + i.text + i.id));
+  h.mark("search controls", inputs);
+  if (inputs[0]) {
+    await h.click(...centre(inputs[0]));
+    await h.type("beeps", 140);
+    await step(h, "search-beeps", () => h.sleep(800));
+    h.mark("search result text", (await h.text()).slice(0, 1200));
+    await h.press("Backspace", 5, 80);
+    await h.type("matrix", 140);
+    await step(h, "search-matrix", () => h.sleep(800));
+    h.mark("search result text", (await h.text()).slice(0, 1200));
+    await h.page.keyboard.press("Escape");
+  } else {
+    await h.page.mouse.click(30, 760);
+    await h.type("beeps", 140);
+    await step(h, "typed-beeps", () => h.sleep(800));
+  }
+
+  await step(h, "zoom-in-max", () => h.wheel(-240, 20, 120));
+  await h.census("zoomed-in");
+  await step(h, "zoom-in-click", () => h.click(640, 420));
+  await step(h, "zoom-in-escape", () => h.page.keyboard.press("Escape"));
+  await step(h, "zoom-out-max", () => h.wheel(240, 30, 120));
+  await h.census("zoomed-out");
+  await step(h, "zoom-out-click-centre", () => h.click(640, 420));
+  await step(h, "zoom-out-click-empty", () => h.click(120, 700));
+  await step(h, "fast-spin", () => drag(h, 900, 0, 4, 150));
+  await step(h, "dblclick-centre", async () => {
+    await h.move(640, 420);
+    await h.page.mouse.dblclick(640, 420);
+  });
+  await step(h, "escape", () => h.page.keyboard.press("Escape"));
+  await step(h, "hold-centre-3s", async () => {
+    await h.move(640, 420);
+    await h.page.mouse.down();
+    await h.sleep(3000);
+    await h.page.mouse.up();
+  });
+  await step(h, "escape2", () => h.page.keyboard.press("Escape"));
+  await step(h, "right-click", () => h.page.mouse.click(640, 420, { button: "right" }));
+  for (const k of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Enter", "Tab"]) await step(h, "key-" + k, () => h.press(k, 3, 150));
+  await step(h, "escape3", () => h.page.keyboard.press("Escape"));
+  const all = await h.census("final");
+  h.mark("final census", all.map((i) => ({ text: i.text, label: i.label, id: i.id, box: i.box })).slice(0, 60));
+  for (const c of all.filter((i) => i.box[1] > 60 && i.box[1] < 760 && !/projects-canvas/.test(i.id)).slice(0, 6)) {
+    await step(h, "click-" + (c.text || c.label || c.id).slice(0, 20).replace(/\W+/g, "_"), () => h.click(...centre(c)));
+    await h.page.keyboard.press("Escape");
+    await h.sleep(800);
+  }
+  await step(h, "corners-hover", async () => {
+    for (const [x, y] of [[5, 5], [1275, 5], [1275, 795], [5, 795]]) {
+      await h.move(x, y);
+      await h.sleep(1500);
+    }
+  });
+  h.mark("storage", await h.storage());
+}
+
+export const sessions = [{ name: "projects-blind", run: projects }];
