@@ -5,6 +5,7 @@ import { grabbable, pointer } from "./interaction";
 import type { DestinationId } from "./destinations";
 import { calm as calmFeel, lively, Toy } from "./physics";
 import { RESET_EVENT } from "../../secrets/resetEvent";
+import { sfx } from "../../engine/sound";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
 const LIFTED = "2420";
@@ -81,6 +82,7 @@ export function animateToy(opts: {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const toy = new Toy(calm ? calmFeel : lively);
+  toy.voice = opts.layer;
   const tilt = { x: 0, y: 0 };
   const { wrapper, canvas } = opts;
   let t = 0;
@@ -234,7 +236,9 @@ export function animateToy(opts: {
       stage.velocity(body, (to.x - body.position.x) / dt, (to.y - body.position.y) / dt);
     });
     const offHit = stage.onCollide(owner, (c) => {
-      if (c.speed > 150) toy.bump(c.speed);
+      if (c.speed <= 150) return;
+      toy.bump(c.speed);
+      sfx(c.other.layer === "planet" || c.other.layer === "moon" ? "toy.clash" : "toy.bump", { kind: opts.layer, speed: c.speed });
     });
     return () => {
       attached = false;

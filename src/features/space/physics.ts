@@ -1,3 +1,5 @@
+import { sfx } from "../../engine/sound";
+
 export interface SpringFeel {
   omega: number;
   zeta: number;
@@ -129,6 +131,7 @@ export class Toy {
   hover = false;
   flight = 0;
   limits: Limits | null = null;
+  voice = "";
 
   constructor(public feel: Feel) {}
 
@@ -146,6 +149,7 @@ export class Toy {
   }
 
   grab() {
+    sfx("toy.grab", { kind: this.voice });
     this.mode = "held";
     this.tx = this.x;
     this.ty = this.y;
@@ -162,6 +166,7 @@ export class Toy {
     this.flight = 0;
     this.vx = vx * f.fling;
     this.vy = vy * f.fling;
+    sfx("toy.throw", { kind: this.voice, speed: Math.hypot(this.vx, this.vy) });
     this.spin += this.vx * f.throwSpin;
     this.vWobX += this.vy * f.throwWobble;
     this.vWobY -= this.vx * f.throwWobble;
@@ -204,6 +209,7 @@ export class Toy {
   }
 
   poke(side: number) {
+    sfx("toy.poke", { kind: this.voice });
     const f = this.feel;
     if (Math.abs(this.jelly) < 0.05) this.axis = Math.PI / 2;
     this.vJelly -= f.pokeJelly;
@@ -223,7 +229,11 @@ export class Toy {
       const k = Math.exp(-f.drag * dt);
       this.vx *= k;
       this.vy *= k;
-      if (this.contain()) this.bump(Math.hypot(this.vx, this.vy) / BOUNCE);
+      if (this.contain()) {
+        const speed = Math.hypot(this.vx, this.vy) / BOUNCE;
+        this.bump(speed);
+        if (speed > 80) sfx("toy.bump", { kind: this.voice, speed });
+      }
       if (this.flight > 0.1 && Math.hypot(this.vx, this.vy) < REST_SPEED) {
         this.mode = "rest";
         this.vx = this.vy = 0;

@@ -1,0 +1,144 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Scheduler } from "../../src/engine/sound/scheduler";
+import { hz } from "../../src/engine/sound/scale";
+import { CUES } from "../../src/engine/sound/cues";
+import { voices } from "../../src/engine/sound/voices";
+import { FakeContext, installFakeAudio } from "../support/fakeAudio";
+
+describe("scheduler", () => {
+  it("spaces repeats of one sound and caps how many of it ring at once", () => {
+    const s = new Scheduler();
+    expect(s.admit("tap", 0, 0.5, { gap: 0.05, max: 2 })).not.toBeNull();
+    expect(s.admit("tap", 0.02, 0.5, { gap: 0.05, max: 2 })).toBeNull();
+    expect(s.admit("tap", 0.06, 0.5, { gap: 0.05, max: 2 })).not.toBeNull();
+    expect(s.admit("tap", 0.12, 0.5, { gap: 0.05, max: 2 })).toBeNull();
+    expect(s.admit("tap", 0.6, 0.5, { gap: 0.05, max: 2 })).not.toBeNull();
+  });
+
+  it("caps total voices and lets an important sound steal the oldest quiet one", () => {
+    const s = new Scheduler(3);
+    const stops = [vi.fn(), vi.fn(), vi.fn()];
+    stops.forEach((stop, i) => expect(s.admit(`v${i}`, i * 0.01, 1, {}, stop)).not.toBeNull());
+    expect(s.admit("extra", 0.05, 1)).toBeNull();
+    expect(s.active(0.05)).toBe(3);
+    expect(s.admit("find", 0.05, 1, { priority: 2 })).not.toBeNull();
+    expect(stops[0]).toHaveBeenCalledOnce();
+    expect(stops[1]).not.toHaveBeenCalled();
+    expect(s.active(0.05)).toBe(3);
+    expect(s.admit("later", 2, 1)).not.toBeNull();
+  });
+
+  it("frees a slot when a voice ends", () => {
+    const s = new Scheduler(1);
+    const v = s.admit("a", 0, 1)!;
+    v.end = 0.2;
+    expect(s.admit("b", 0.1, 1)).toBeNull();
+    expect(s.admit("b", 0.25, 1)).not.toBeNull();
+  });
+});
+
+describe("scale", () => {
+  it("tunes every voice to C major pentatonic", () => {
+    expect(hz(0)).toBeCloseTo(261.63, 1);
+    expect(hz(3)).toBeCloseTo(392, 0);
+    expect(hz(5)).toBeCloseTo(523.25, 1);
+    expect(hz(-1)).toBeCloseTo(220, 0);
+  });
+});
+
+describe("cues", () => {
+  it("every cue builds and stays quiet", () => {
+    const ctx = new FakeContext() as unknown as AudioContext;
+    const peaks: number[] = [];
+    const out = ctx.createGain();
+    const v = voices(ctx, out);
+    const spy = new Proxy(v, {
+      get(target, key) {
+        const fn = target[key as keyof typeof target];
+        if (typeof fn !== "function") return fn;
+        return (...args: number[]) => {
+          const gain = key === "air" ? args[3] : key === "glide" ? args[3] : key === "buffer" ? args[2] : args[2];
+          peaks.push(gain);
+          return (fn as (...a: number[]) => number).apply(target, args);
+        };
+      },
+    });
+    let n = 0;
+    for (const [id, cue] of Object.entries(CUES)) {
+      const end = cue.play(spy, 1, { speed: 4000, value: 3 }, () => 0.5);
+      expect(end, id).toBeGreaterThan(1);
+      expect(end, id).toBeLessThan(3);
+      n++;
+    }
+    expect(n).toBeGreaterThan(30);
+    expect(Math.max(...peaks)).toBeLessThanOrEqual(0.16);
+  });
+});
+
+describe("sound layer", () => {
+  beforeEach(() => {
+    installFakeAudio();
+    localStorage.clear();
+    vi.resetModules();
+  });
+
+  const load = async () => {
+    const index = await import("../../src/engine/sound");
+    const context = await import("../../src/engine/audio/context");
+    const { createLayer } = await import("../../src/engine/sound/layer");
+    return { ...index, ...context, createLayer };
+  };
+
+  it("drops every sound before the first gesture", async () => {
+    const s = await load();
+    s.sfx("ui.press");
+    s.sfx("pocket.find");
+    expect(FakeContext.made).toHaveLength(0);
+    expect(s.probe!.fired).toEqual([]);
+  });
+
+  it("holds sounds asked for while the layer loads, then plays them", async () => {
+    const s = await load();
+    s.unlockAudio();
+    s.sfx("ui.press");
+    expect(s.probe!.fired).toEqual([]);
+    const ctx = s.siteAudio()!;
+    s.bindLayer(s.createLayer(ctx, ctx.ui));
+    expect(s.probe!.fired).toEqual(["ui.press"]);
+  });
+
+  it("plays nothing while muted", async () => {
+    const s = await load();
+    s.unlockAudio();
+    const ctx = s.siteAudio()!;
+    s.bindLayer(s.createLayer(ctx, ctx.ui));
+    s.setMuted(true);
+    s.sfx("ui.press");
+    s.sfx("type.right");
+    expect(s.probe!.fired).toEqual([]);
+    s.setMuted(false);
+    s.sfx("ui.press");
+    expect(s.probe!.fired).toEqual(["ui.press"]);
+  });
+
+  it("caps a burst of different sounds at the polyphony limit", async () => {
+    const s = await load();
+    s.unlockAudio();
+    const ctx = s.siteAudio()!;
+    s.bindLayer(s.createLayer(ctx, ctx.ui));
+    const quiet = Object.entries(CUES).filter(([, c]) => !c.rule?.priority).map(([id]) => id);
+    expect(quiet.length).toBeGreaterThan(12);
+    for (const id of quiet) s.sfx(id, { speed: 1000 });
+    expect(s.probe!.fired.length).toBe(10);
+    s.sfx("pocket.find");
+    expect(s.probe!.fired.at(-1)).toBe("pocket.find");
+  });
+
+  it("names an unknown cue loudly", async () => {
+    const s = await load();
+    s.unlockAudio();
+    const ctx = s.siteAudio()!;
+    s.bindLayer(s.createLayer(ctx, ctx.ui));
+    expect(() => s.sfx("nope.nope")).toThrow(/nope\.nope/);
+  });
+});
