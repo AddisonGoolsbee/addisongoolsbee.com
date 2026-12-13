@@ -53,7 +53,7 @@ test.describe("a visitor with no finds", () => {
     }
     for (const g of hidden) {
       await standAt(page, g.id, 1.6);
-      await expect(reachable(page), g.id).toHaveCount(0);
+      await expect(reachable(page), g.id).toHaveText(["Locked"]);
       await expect(room(page)).not.toHaveAttribute("data-hover", g.id);
     }
     const table = page.getByRole("table", { name: /Your best run on every cabinet/ });
@@ -73,6 +73,19 @@ test.describe("a visitor with no finds", () => {
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await expect(arcade(page)).toHaveAttribute("data-game", "");
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+  });
+
+  test("clicking a locked cabinet rattles its sheet and padlock and plays nothing", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    const g = hidden.find((x) => x.id === "liftoff")!;
+    await standAt(page, g.id, 1.6);
+    await expect(reachable(page)).toHaveText(["Locked"]);
+    await reachable(page).click();
+    await page.waitForTimeout(400);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await expect(arcade(page)).toHaveAttribute("data-game", "");
+    expect(await veils(page)).toContain(g.id);
   });
 
   test("setting a best and pressing the board pockets the token, and Flinch comes out from under its sheet", async ({ page }) => {

@@ -315,6 +315,18 @@ export function createRoom(o: RoomOptions) {
     if (station.kind === "game") {
       const front = () => node.worldToLocal(here.copy(character.feet)).z > 0.2;
       offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() && !cabinets.get(i)!.veiled }));
+      offs.push(
+        interact.register({
+          id: `locked:${i}`,
+          object: cabinets.get(i)!.group,
+          label: "Locked",
+          act: () => {
+            cabinets.get(i)!.rattle(time);
+            sound.buzz();
+          },
+          enabled: () => walking() && front() && cabinets.get(i)!.veiled,
+        }),
+      );
     } else if (station.kind === "board") {
       offs.push(
         interact.register({
