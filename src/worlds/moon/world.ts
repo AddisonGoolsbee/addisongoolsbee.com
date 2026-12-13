@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { CARD_DIR, CARD_DISTANCE, DUST, FAR_SEAM, HATCH, HENGE, PAD, POD_SITE, RADIUS, ROPE_FEET, SPAWN, SPAWN_HEADING, DIP, ropeFoot, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
-import { buildGround } from "./scene/ground";
+import { growGround } from "./scene/ground";
 import { buildSky } from "./scene/sky";
 import type { CardShape } from "./scene/card";
 import { buildPod, buildPodCrater } from "./scene/pod";
@@ -42,23 +42,28 @@ function scatter(random: () => number, around: V3, minArc: number, maxArc: numbe
 const clearOfSites = (dir: V3, margin: number) =>
   angleBetween(dir, HATCH) * RADIUS > 4.5 + margin && angleBetween(dir, PAD) * RADIUS > 2.6 + margin && angleBetween(dir, HENGE) * RADIUS > 7 + margin && angleBetween(dir, DUST) * RADIUS > 3.5 + margin && angleBetween(dir, POD_SITE) * RADIUS > 4 + margin && ROPE_FEET.every((f) => angleBetween(dir, f) * RADIUS > 3 + margin) && angleBetween(dir, FAR_SEAM) * RADIUS > 3 + margin;
 
-export function buildWorld(reducedMotion: boolean, shape: CardShape) {
+export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const scene = new THREE.Scene();
   const random = mulberry32(0xa11);
 
-  const ground = buildGround();
+  const ground = yield* growGround();
   scene.add(ground);
+  yield;
   const sky = buildSky(reducedMotion, shape);
   scene.add(sky.far, sky.card);
+  yield;
 
   const hatch = buildHatch();
   scene.add(hatch.group);
+  yield;
   const pod = buildPod();
   const podCrater = buildPodCrater();
   plant(podCrater, POD_SITE);
   scene.add(pod.group, podCrater);
+  yield;
   const shoal = buildShoal();
   scene.add(shoal.group);
+  yield;
 
   const loft = buildLoft(shape);
   sky.card.add(loft.group);
@@ -79,6 +84,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
 
   const moonlet = buildMoonlet();
   scene.add(moonlet);
+  yield;
 
   const rocks: Rock[] = [];
   const rockSpots: V3[] = [
@@ -101,6 +107,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
     rocks.push({ mesh, radius });
     scene.add(mesh);
   });
+  yield;
 
   const boulders: Boulder[] = [];
   const boulderSpots: [V3, number][] = [
@@ -122,6 +129,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
     scene.add(mesh);
     boulders.push({ mesh });
   });
+  yield;
 
   const slabGeometry = faceted(new THREE.BoxGeometry(SLAB.width, SLAB.height, SLAB.width).toNonIndexed(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
   const towers: Tower[] = [];
@@ -194,11 +202,7 @@ export function buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(prints.mesh, trail.mesh);
   layTrail(trail.add);
 
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 2400);
-  scene.add(camera);
-  camera.add(flag.held.group);
-
-  return { scene, camera, sky, hatch, pod, podCrater, shoal, loft, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
+  return { scene, sky, hatch, pod, podCrater, shoal, loft, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => void) {
@@ -220,6 +224,8 @@ function layTrail(add: (pos: V3, fwd: V3) => void) {
     prev = at;
   }
 }
+
+export type MoonView = ReturnType<typeof buildWorld> extends Generator<unknown, infer V> ? V : never;
 
 export function disposeScene(scene: THREE.Scene) {
   const geometries = new Set<THREE.BufferGeometry>();

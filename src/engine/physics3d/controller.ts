@@ -354,6 +354,10 @@ export class CharacterController {
     this.flying = 0;
   }
 
+  hideShadow() {
+    if (this.shadow) this.shadow.visible = false;
+  }
+
   dispose() {
     this.off();
     this.world.remove(this.body);

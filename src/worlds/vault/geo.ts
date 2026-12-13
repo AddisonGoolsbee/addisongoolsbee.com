@@ -104,11 +104,11 @@ export class Builder {
     return this.glow.length;
   }
 
-  bake(lights: BakeLight[], ambient: Ambient, from = 0) {
+  bake(lights: BakeLight[], ambient: Ambient, from = 0, to = this.glow.length) {
     const p = this.positions;
     const c = this.colors;
     const tmp = new THREE.Color();
-    for (let f = from; f < this.glow.length; f++) {
+    for (let f = from; f < Math.min(to, this.glow.length); f++) {
       const o = f * 9;
       const ax = p[o + 3] - p[o];
       const ay = p[o + 4] - p[o + 1];

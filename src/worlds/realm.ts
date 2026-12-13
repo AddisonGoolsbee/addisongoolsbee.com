@@ -1,0 +1,15 @@
+import type { RealmConfig } from "../engine/realm";
+import { HATCH_SHAFT } from "../engine/props/hatchShaft";
+import { carryPocket } from "../pocket/hand";
+
+const OPENING = HATCH_SHAFT.radius + 0.05;
+const NECK = 6;
+
+export const REALM_CONFIG: RealmConfig = {
+  places: [
+    { id: "moon", load: () => import("./moon/engine").then((m) => ({ build: m.buildMoon })) },
+    { id: "vault", load: () => import("./vault/engine").then((m) => ({ build: m.buildVault })) },
+  ],
+  links: [{ edge: "shaft", load: 30, unload: 36, openings: { moon: { offset: -NECK, radius: OPENING }, vault: { offset: 0, radius: OPENING } } }],
+  carry: carryPocket,
+};
