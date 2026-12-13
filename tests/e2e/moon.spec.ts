@@ -146,6 +146,21 @@ async function standAt(page: Page, spot: Spot) {
 const probe = <T>(page: Page, fn: (m: MoonProbe, arg: T) => unknown, arg?: T) =>
   page.evaluate(([src, a]) => new Function("m", "a", `return (${src})(m, a)`)(window.__moon, a), [fn.toString(), arg] as const);
 
+async function padSpot(page: Page) {
+  return page.evaluate(async (paths) => {
+    const [t, v] = await Promise.all(paths.map((path) => import(path)));
+    const up = v.normalize(t.PAD);
+    const side = v.normalize(v.tangent([0, 0, 1], up));
+    const at = v.normalize(v.addScaled(up, side, 0.8 / t.RADIUS));
+    return { drop: v.scale(at, t.surfaceRadius(at) + 0.3) as Point, up: up as Point, base: t.surfaceRadius(up) as number };
+  }, ["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"]);
+}
+
+async function rockRise(page: Page, spot: { up: Point; base: number }) {
+  const r = await page.evaluate(() => window.__moon!.loose("rock", 0));
+  return r.reduce((sum, c, i) => sum + c * spot.up[i], 0) - spot.base;
+}
+
 const freeMouse = (page: Page) => page.evaluate(() => document.exitPointerLock());
 
 async function turnView(page: Page, dx: number, dy: number) {
@@ -416,18 +431,10 @@ test.describe("the moon", () => {
   test("the open pad flings a rock dropped on it, winds up and bounces you while you stand, and a jump in the bounce launches you", async ({ page }) => {
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
-    const spot = await page.evaluate(async (paths) => {
-      const [t, v] = await Promise.all(paths.map((path) => import(path)));
-      const up = v.normalize(t.PAD);
-      const side = v.normalize(v.tangent([0, 0, 1], up));
-      const at = v.normalize(v.addScaled(up, side, 0.8 / t.RADIUS));
-      return { drop: v.scale(at, t.surfaceRadius(at) + 0.3), up, base: t.surfaceRadius(up) };
-    }, ["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"]);
+    await expect(world(page)).toHaveAttribute("data-ring", "whole");
+    const spot = await padSpot(page);
     await page.evaluate((p) => window.__moon!.drop("rock", 0, p), spot.drop);
-    await expect.poll(async () => {
-      const r = await page.evaluate(() => window.__moon!.loose("rock", 0));
-      return r.reduce((sum, c, i) => sum + c * spot.up[i], 0) - spot.base;
-    }, { timeout: 10_000 }).toBeGreaterThan(3);
+    await expect.poll(() => rockRise(page, spot), { timeout: 10_000 }).toBeGreaterThan(3);
     await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
     await expect.poll(() => num(page, "hops"), { timeout: 20_000 }).toBeGreaterThan(0);
     await expect(page).toHaveURL(/\/moon$/);
@@ -437,6 +444,7 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-mode", "launch");
     await page.keyboard.up("Space");
     expect(await num(page, "hops")).toBeGreaterThan(0);
+    expect(await num(page, "sputters")).toBe(0);
   });
 
   test("the escape pod from the station drops onto the pod site, opens, and stays there on the next visit", async ({ page }) => {
@@ -738,5 +746,31 @@ test.describe("the moon", () => {
     expect(await root!.evaluate((el: HTMLElement) => el.dataset.frame)).toBe(frame);
     expect(await canvas!.evaluate((el: HTMLCanvasElement) => el.getContext("webgl2")!.isContextLost())).toBe(true);
     await expect(page.getByTestId("realm")).toHaveCount(0);
+  });
+});
+
+test.describe("the moon without keys", () => {
+  test.slow();
+  test.use({ access: "none" });
+
+  test("the launch pad has a piece missing and only sputters when you step on it, drop a rock on it or jump on it, and never bounces or launches you", async ({ page }) => {
+    await standAt(page, "pad");
+    await expect(world(page)).toHaveAttribute("data-armed", "1");
+    await expect(world(page)).toHaveAttribute("data-ring", "gap");
+    await expect.poll(() => num(page, "sputters")).toBe(1);
+    await frames(page, 150);
+    expect(await num(page, "hops")).toBe(0);
+    const spot = await padSpot(page);
+    await page.evaluate((p) => window.__moon!.drop("rock", 0, p), spot.drop);
+    await expect.poll(() => num(page, "sputters"), { timeout: 10_000 }).toBe(2);
+    await frames(page, 90);
+    expect(await rockRise(page, spot)).toBeLessThan(1);
+    await jump(page);
+    await expect.poll(() => num(page, "sputters")).toBe(3);
+    await withinFrames(page, 300, "grounded", "true");
+    await expect(world(page)).toHaveAttribute("data-mode", "play");
+    await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
+    await expect(page).toHaveURL(/\/moon$/);
+    expect(await num(page, "hops")).toBe(0);
   });
 });

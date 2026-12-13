@@ -34,8 +34,8 @@ export interface Hud {
 
 const PAD_ZONE = 1.3;
 const PAD_WIND = 1.1;
-const PAD_NUDGE = 1.6;
-const PAD_FLING = 10;
+const PAD_HOP = 0.3;
+const PAD_FLING = 12;
 const SHAFT_HANDOFF = 3.1;
 const LAUNCH = (reduced: boolean) => (reduced ? 40 : 10);
 const POD_SEAT = SEAT_EYE.clone().sub(POD_CENTER);
@@ -245,6 +245,9 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let padHop = false;
   let padHops = 0;
   let pressed = false;
+  let sputter = 0;
+  let sputters = 0;
+  const padRocks = new Set<unknown>();
   let lastPrint: V3 | null = null;
   let onPadBefore = false;
   const padRest = pad.group.position.clone();
@@ -530,17 +533,36 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     padHop = true;
     padHops++;
     const g = -world.gravityAt(character.body.position).dot(character.up);
-    character.launch(character.body.velocity.clone().addScaledVector(character.up, PAD_NUDGE), (2 * PAD_NUDGE) / g);
+    const hop = Math.sqrt(2 * g * PAD_HOP);
+    character.launch(character.body.velocity.clone().addScaledVector(character.up, hop), (2 * hop) / g);
     sound.tick();
   };
 
+  const fizzle = () => {
+    if (sputter > 0.3) return;
+    sputter = 1;
+    sputters++;
+    sound.fizzle();
+    dust.emit(padBase, padUp, 6, 0.6, 0.4, [0.03, 0.06]);
+  };
+
   const padThrow = () => {
-    if (!edgeOpen("moon-pad", "moon")) return;
+    const open = edgeOpen("moon-pad", "moon");
     for (const l of physics.loose) {
       const b = l.body;
-      if (l.kind !== "rock" || b.held || !onPadZone(b.position, 0.6) || b.velocity.dot(v(padUp)) > 1) continue;
+      if (l.kind !== "rock" || b.held || !onPadZone(b.position, 0.6)) {
+        padRocks.delete(b);
+        continue;
+      }
+      if (!open) {
+        if (!padRocks.has(b)) fizzle();
+        padRocks.add(b);
+        continue;
+      }
+      if (b.velocity.dot(v(padUp)) > 1) continue;
       b.wake();
-      b.velocity.copy(v(padUp)).multiplyScalar(PAD_FLING).addScaledVector(padAcross, 1.2);
+      const g = -world.gravityAt(b.position).dot(v(padUp));
+      b.velocity.copy(v(padUp)).multiplyScalar(Math.sqrt(2 * g * PAD_FLING)).addScaledVector(padAcross, 1.2);
       sound.boing();
       dust.emit(padBase, padUp, 24, 1.8, 1.2);
     }
@@ -556,7 +578,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if (mode === "play" && onPad() && edgeOpen("moon-pad", "moon") && ctx.ready("galaxy")) {
         complete("pad");
         startLaunch();
-      }
+      } else if (mode === "play" && onPad() && !edgeOpen("moon-pad", "moon")) fizzle();
       sound.jump();
       if (!aloft()) dust.emit(a(feet), up, 6, 0.8, 0.5);
     }
@@ -890,13 +912,18 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     hatchView.beam.uniforms.uStrength.value = hatch.phase === "closed" ? 1 : 0.45;
     view.beacon.uniforms.uStrength.value = found.has("jugs") ? 0.35 : 0.8;
     const standing = mode === "play" && onPad() && character.grounded;
-    if (standing && !onPadBefore) sound.tick();
-    onPadBefore = standing;
-    padPress += ((standing ? 1 : 0) - padPress) * Math.min(1, dt * 12);
     const live = edgeOpen("moon-pad", "moon");
+    if (standing && !onPadBefore) {
+      if (live) sound.tick();
+      else fizzle();
+    }
+    onPadBefore = standing;
+    sputter = Math.max(0, sputter - dt / 0.7);
+    padPress += ((standing ? 1 : 0) - padPress) * Math.min(1, dt * 12);
     const wind = padCharge / PAD_WIND;
     pad.group.position.copy(padRest).addScaledVector(v(padUp), -0.07 * padPress - 0.08 * wind * wind);
-    pad.ring.uniforms.uGlow.value = live ? 0.45 + 0.6 * padPress + 0.6 * wind + (reducedMotion ? 0 : 0.25 * Math.sin(time * (standing ? 9 : 3))) : 0.3;
+    pad.ring.uniforms.uGlow.value = live ? 0.45 + 0.6 * padPress + 0.6 * wind + (reducedMotion ? 0 : 0.25 * Math.sin(time * (standing ? 9 : 3))) : 0.12 + sputter * (reducedMotion || Math.sin(time * 53) * Math.sin(time * 29) > 0 ? 1.1 : 0.05);
+    pad.piece.visible = live;
     if (flagMark) {
       const drop = 1 - (1 - flagDrop) ** 2;
       flag.planted.group.position.copy(flagBase(flagMark)).addScaledVector(v(normalize(flagMark.pos)), 1.4 * (1 - drop));
@@ -940,6 +967,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       pod: podMark ? "landed" : "",
       armed: mode === "play" && onPad() && character.grounded ? 1 : "",
       hops: padHops,
+      sputters,
+      ring: pad.piece.visible ? "whole" : "gap",
       place: place(),
       found: [...found].sort().join(" "),
       look: [dir.x, dir.y, dir.z].map((n) => n.toFixed(2)).join(" "),
