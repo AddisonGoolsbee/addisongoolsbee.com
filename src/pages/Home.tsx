@@ -18,6 +18,7 @@ import { keys } from "../secrets/keys";
 import { hidePlaces, printBack } from "../secrets/places";
 import { look } from "../secrets/look";
 import { settleCard } from "../features/space/settle";
+import { takePointArrival } from "../features/space/arrive";
 
 import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel, MAX_RECURSION } from "../utils/state";
 import { preloadSandwich, printer } from "../utils/handlers";
@@ -32,9 +33,33 @@ const Home: Component = () => {
   applyLookNow();
   const arrival = take();
   let sky!: HTMLDivElement;
+  let veil: HTMLDivElement | undefined;
+  const point = takePointArrival();
+  const [entering, setEntering] = createSignal(point);
   onMount(() => {
     if (arrival?.edge === "card") void settleCard(sky);
+    if (point) void enter();
   });
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const mounted = () =>
+    new Promise<void>((done) => {
+      const card = () => sky.querySelector("[data-testid=blurb]");
+      if (card()) return done();
+      const watch = new MutationObserver(() => card() && (watch.disconnect(), done()));
+      watch.observe(sky, { childList: true, subtree: true });
+    });
+  const enter = async () => {
+    await mounted();
+    await frame();
+    await frame();
+    const stars = sky.querySelector<HTMLElement>("[data-testid=starfield]")!;
+    const timing = { duration: 650, easing: "cubic-bezier(.3,0,.4,1)", fill: "both" } as const;
+    const fade = stars.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    veil!.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+    await fade.finished;
+    setEntering(false);
+    fade.cancel();
+  };
   let imgRef;
 
   const printerURL = "/images/printer.png";
@@ -109,7 +134,10 @@ const Home: Component = () => {
   };
 
   return (
-    <div ref={sky} class="sky h-[100dvh] overflow-hidden relative">
+    <div ref={sky} data-enter={entering() ? "point" : undefined} class="sky h-[100dvh] overflow-hidden relative">
+      <Show when={entering()}>
+        <div ref={veil} data-enter-veil class="absolute inset-0 bg-space" />
+      </Show>
       <LookDriver />
       <LookDefs />
       <Starfield />
