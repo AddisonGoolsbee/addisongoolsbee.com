@@ -28,7 +28,7 @@ export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 const LAND_TIME = 1.8;
 const BLEND = 1.2;
 const PITCH: [number, number] = [-1.2, 1.0];
-const SPECK = 2;
+const SPECK = 4;
 
 export interface Hud {
   root: HTMLElement;

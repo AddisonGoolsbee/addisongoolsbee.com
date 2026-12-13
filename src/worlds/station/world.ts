@@ -107,6 +107,7 @@ const yawOf = (d: V3) => Math.atan2(-d[0], -d[2]);
 const SOCKET = new THREE.Vector3(0, 0.75, -18.55);
 const LODGER_HOME: V3 = [18, 4, -16];
 const SHIP = new THREE.Box3(new THREE.Vector3(-1.5, -0.1, 8.3), new THREE.Vector3(1.5, 2.6, 11.2));
+const DECK = [new THREE.Box3(new THREE.Vector3(-4.5, 0.8, -37.1), new THREE.Vector3(4.5, 3.2, -36.9)), new THREE.Box3(new THREE.Vector3(-3, -0.1, -35), new THREE.Vector3(3, 0.05, -31))];
 const spawnYaw = () => SPAWN.yaw + (innerWidth < innerHeight * 0.8 ? 0.7 : 0.25);
 
 export type StationTest = { skipIntro(): void } & Record<string, unknown>;
@@ -1098,6 +1099,15 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       stow(!areaAt(viewer.copy(camera.position).toArray()) && !SHIP.containsPoint(viewer));
       collar.ramp(collar.open && player.feet.z > 5.4, dt, calm);
       blink();
+    },
+    windows() {
+      if (mode === "intro" || mode === "launch" || boarded) return null;
+      const ship = collar.ajar ? [SHIP] : [];
+      const out = deck.shutters > 0 ? DECK : [];
+      const inner = airlock.model.door > 0;
+      if (area === "airlock") return inner ? [...ship, ...out] : ship;
+      if (area === "spine") return inner ? [...out, ...ship] : out;
+      return area === "hub" || area === "deck" ? out : [];
     },
     intercept,
     neighbour(id, ready) {

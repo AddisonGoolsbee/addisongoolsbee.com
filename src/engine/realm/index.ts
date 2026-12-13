@@ -1,4 +1,5 @@
 import {
+  Box3,
   CircleGeometry,
   DoubleSide,
   Frustum,
@@ -55,6 +56,7 @@ export interface Place {
   attach?(hud: unknown): void;
   pause?(hidden: boolean): void;
   neighbour?(place: PlaceId, ready: boolean): void;
+  windows?(): readonly Box3[] | null;
   aim?: PerspectiveCamera;
   dispose(): void;
 }
@@ -123,6 +125,7 @@ interface Slot {
   offs: (() => void)[];
   targets: Map<Target, (() => void) | null>;
   idleMs: number;
+  calls: number;
 }
 
 export interface RealmStats {
@@ -133,6 +136,7 @@ export interface RealmStats {
   crossings: number;
   slices: number[];
   idle: Record<string, number>;
+  calls: Record<string, number>;
   frames: number[];
   work: number[];
   crossingWorst: number;
@@ -308,7 +312,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     camera.matrixAutoUpdate = true;
     const group = new Group();
     eye.add(group);
-    const slot: Slot = { def, ctx: null!, loading: null, builder: null, warming: null, place: null, ready: false, gone: false, hud: null, offs: [], targets: new Map(), idleMs: 0 };
+    const slot: Slot = { def, ctx: null!, loading: null, builder: null, warming: null, place: null, ready: false, gone: false, hud: null, offs: [], targets: new Map(), idleMs: 0, calls: 0 };
     const mine = () => current === def.id && slot.ready;
     slot.ctx = {
       id: def.id,
@@ -356,7 +360,6 @@ function boot(config: RealmConfig, first: PlaceId) {
   const unclipped: Plane[] = [];
   const clipped = [new Plane()];
   const blank = new Scene();
-  const speck = new WebGLRenderTarget(1, 1);
   const WAIT = Symbol();
   function* warm(slot: Slot): Generator<unknown, void, unknown> {
     const { scene } = slot.place!;
@@ -384,16 +387,33 @@ function boot(config: RealmConfig, first: PlaceId) {
       waiting = waiting.filter((p) => !warmed.has(p) && renderer.info.programs!.includes(p));
     }
     const culled: Object3D[] = [];
+    const lights = new Set<Object3D>();
+    scene.traverseVisible((o) => "isLight" in o && lights.add(o));
+    const shown: Object3D[] = [];
+    const dark: Object3D[] = [];
     scene.traverse((o) => {
       if (o.frustumCulled) culled.push(o);
       o.frustumCulled = false;
+      if ("isLight" in o) return;
+      if (!o.visible) shown.push(o);
+      o.visible = true;
     });
-    renderer.setRenderTarget(speck);
-    renderer.clippingPlanes = clipped;
-    renderer.render(scene, slot.ctx.camera);
-    renderer.clippingPlanes = unclipped;
+    scene.traverse((o) => {
+      if ("isLight" in o && o.visible && !lights.has(o)) dark.push(o);
+    });
+    for (const o of dark) o.visible = false;
+    const cam = slot.ctx.camera;
+    const mask = cam.layers.mask;
+    cam.layers.enableAll();
     renderer.setRenderTarget(null);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    renderer.render(scene, cam);
+    renderer.setScissorTest(false);
+    cam.layers.mask = mask;
     for (const o of culled) o.frustumCulled = true;
+    for (const o of shown) o.visible = false;
+    for (const o of dark) o.visible = true;
   }
   const tell = (slot: Slot, ready: boolean) => {
     for (const s of slots.values()) {
@@ -547,12 +567,12 @@ function boot(config: RealmConfig, first: PlaceId) {
     for (const s of slots.values()) s.ctx.overlay.visible = s.def.id === current;
   };
 
-  const rect = (camera: PerspectiveCamera, portal: Portal, width: number, height: number) => {
+  const rect = (camera: PerspectiveCamera, points: readonly Vector3[], width: number, height: number) => {
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
-    for (const p of portal.rim) {
+    for (const p of points) {
       point.copy(p).applyMatrix4(camera.matrixWorldInverse);
       if (point.z > -camera.near) return new Vector4(0, 0, width, height);
       point.applyMatrix4(camera.projectionMatrix);
@@ -566,6 +586,29 @@ function boot(config: RealmConfig, first: PlaceId) {
     const right = Math.min(width, Math.ceil(((x1 + 1) / 2) * width) + 2);
     const top = Math.min(height, Math.ceil(((y1 + 1) / 2) * height) + 2);
     return new Vector4(left, bottom, Math.max(0, right - left), Math.max(0, top - bottom));
+  };
+
+  const size = new Vector2();
+  const corners = Array.from({ length: 8 }, () => new Vector3());
+  const seen = (camera: PerspectiveCamera, panes: readonly Box3[]) => {
+    projected.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projected);
+    renderer.getDrawingBufferSize(size);
+    let r: Vector4 | null = null;
+    for (const b of panes) {
+      if (!frustum.intersectsBox(b)) continue;
+      corners.forEach((c, i) => c.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+      const q = rect(camera, corners, size.x, size.y);
+      if (!r) r = q;
+      else {
+        const x1 = Math.max(r.x + r.z, q.x + q.z);
+        const y1 = Math.max(r.y + r.w, q.y + q.w);
+        r.set(Math.min(r.x, q.x), Math.min(r.y, q.y), 0, 0);
+        r.z = x1 - r.x;
+        r.w = y1 - r.y;
+      }
+    }
+    return r && r.z > 0 && r.w > 0 ? r : null;
   };
 
   const through = (here: Slot, portal: Portal) => {
@@ -582,7 +625,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     const side = Math.sign(point.copy(camera.position).sub(portal.center).dot(portal.normal)) || 1;
     clip.setFromNormalAndCoplanarPoint(point.copy(portal.normal).multiplyScalar(-side), portal.center).applyMatrix4(m);
     const rt = view();
-    const r = rect(camera, portal, rt.width, rt.height);
+    const r = rect(camera, portal.rim, rt.width, rt.height);
     if (r.z === 0 || r.w === 0) return;
     cam.setViewOffset(rt.width, rt.height, r.x, rt.height - r.y - r.w, r.z, r.w);
     rt.viewport.set(0, 0, r.z, r.w);
@@ -628,7 +671,11 @@ function boot(config: RealmConfig, first: PlaceId) {
     renderer.setClearColor((behind[0]?.there ?? here).place!.clear, 1);
     renderer.clear();
     const order = behind.reverse().sort((a, b) => Number(b.clear) - Number(a.clear));
+    const panes = order.length ? here.place!.windows?.() : null;
+    const r = panes ? seen(here.ctx.camera, panes) : null;
     order.forEach((sky, i) => {
+      sky.there.calls = 0;
+      if (panes && !r) return;
       const t = performance.now();
       const cam = sky.there.ctx.camera;
       follow(cam, sky.m, here.ctx.camera);
@@ -638,11 +685,25 @@ function boot(config: RealmConfig, first: PlaceId) {
         cam.far = REALM.far / k;
         cam.updateProjectionMatrix();
       }
+      if (r) {
+        cam.setViewOffset(size.x, size.y, r.x, size.y - r.y - r.w, r.z, r.w);
+        const k = renderer.getPixelRatio();
+        renderer.setViewport(r.x / k, r.y / k, r.z / k, r.w / k);
+        renderer.setScissor(r.x / k, r.y / k, r.z / k, r.w / k);
+        renderer.setScissorTest(true);
+      }
       renderer.render(sky.there.place!.scene, cam);
+      sky.there.calls = renderer.info.render.calls;
+      if (r) {
+        cam.clearViewOffset();
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, size.x / renderer.getPixelRatio(), size.y / renderer.getPixelRatio());
+      }
       if (sky.clear && !order[i + 1]?.clear) renderer.clearDepth();
       sky.there.idleMs += performance.now() - t;
     });
     renderer.render(here.place!.scene, here.ctx.camera);
+    here.calls = renderer.info.render.calls;
     for (const p of portals) if (p.from === current) through(here, p);
     renderer.clearDepth();
     renderer.render(overlay, eye);
@@ -755,6 +816,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     crossings,
     slices: [...slices],
     idle: Object.fromEntries([...slots.values()].map((s) => [s.def.id, s.idleMs])),
+    calls: Object.fromEntries([...slots.values()].map((s) => [s.def.id, s.calls])),
     frames: [...frames],
     work: [...work],
     crossingWorst,
@@ -791,7 +853,6 @@ function boot(config: RealmConfig, first: PlaceId) {
     interact.dispose();
     carry.dispose();
     target?.dispose();
-    speck.dispose();
     for (const p of portals) {
       p.mesh.geometry.dispose();
       p.mesh.material.dispose();

@@ -65,6 +65,9 @@ export function createCollar(scene: THREE.Scene, hooks: { play(cue: "clunk" | "r
     get open() {
       return state.open > 0.9;
     },
+    get ajar() {
+      return state.open > 0;
+    },
     shut() {
       state.want = 0;
     },

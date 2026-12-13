@@ -342,7 +342,7 @@ describe("the flights between Wick and Perigee's airlock", () => {
     steps(legs, (p, k, t) => {
       expect(hull.containsPoint(p), where(p, k, t)).toBe(false);
       if (k < legs.length - 1) return;
-      expect(Math.hypot(p.x, p.y - 1.62), where(p, k, t)).toBeLessThan(0.5);
+      expect(Math.hypot(p.x, p.y), where(p, k, t)).toBeLessThan(0.5);
       expect(p.z).toBeGreaterThan(hull.max.z);
     });
   });
