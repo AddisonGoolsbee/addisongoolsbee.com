@@ -587,19 +587,22 @@ test.describe("arcade oddities", () => {
     await expect(room(page)).toHaveAttribute("data-hover", "jugs:side0");
     await page.mouse.down();
     await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
-    const hand = async () => {
-      const [x, y] = (await page.getByTestId("crosshair").evaluate((el: HTMLElement) => el.style.translate)).split(" ").map(parseFloat);
-      return { x: c.x + x, y: c.y + y };
-    };
+    await page.evaluate(([cx, cy]) => {
+      const arcade = (window as unknown as { __arcade: Probe }).__arcade;
+      const layer = document.querySelector<HTMLElement>("[data-testid=interact]")!;
+      const hand = document.querySelector<HTMLElement>("[data-testid=crosshair]")!;
+      const rock = () => {
+        if (layer.dataset.grip !== "1") return;
+        const [x, y] = hand.style.translate.split(" ").map(parseFloat);
+        const ahead = arcade.oddities().spins.jugs >= 0 ? 70 : -70;
+        window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true, clientX: cx + x, clientY: cy + y + ahead }));
+        requestAnimationFrame(rock);
+      };
+      requestAnimationFrame(rock);
+    }, [c.x, c.y] as const);
     const fallen = async () => (await odd(page)).loose.some((l) => l.item === "arcade-cartridge" && l.y < 1);
-    for (let n = 0; n < 200 && !(await fallen()); n++) {
-      const spin = (await odd(page)).spins.jugs;
-      const at = await hand();
-      await page.mouse.move(at.x, at.y + (spin >= 0 ? 70 : -70), { steps: 2 });
-      await page.evaluate(() => new Promise(requestAnimationFrame));
-    }
+    await expect.poll(fallen, { timeout: 60_000 }).toBe(true);
     await page.mouse.up();
-    expect(await fallen()).toBe(true);
   });
 
   test("the jug row waits, a jug lifts and throws, and the rail keeps you on the disc", async ({ page }) => {
