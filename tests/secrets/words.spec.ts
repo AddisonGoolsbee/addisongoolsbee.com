@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, readProbe } from "../support/fixtures";
+import { test, expect } from "../support/fixtures";
 import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
@@ -80,13 +80,13 @@ test("every word in the local file hashes to its entry, and no word fires early 
 test.describe("the raw site", () => {
   test.use({ access: "none" });
 
-  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet and no pouch", async ({ page }) => {
+  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet and no pouch, but the arcade planet open to all", async ({ page }) => {
     await openHome(page);
     await expect(page.locator("button.navbarButton")).toHaveText(["secrets", "changelog"]);
     await expect(page.locator("a.navbarButton[href='/projects']")).toHaveCount(1);
     await expect(page.getByTestId("planet-ring")).toHaveCount(0);
     await expect(page.getByTestId("destination-ring")).toHaveCount(0);
-    await expect(page.getByTestId("planet-berry")).toHaveCount(0);
+    await expect(page.getByTestId("planet-berry")).toHaveCount(1);
     await expect(page.getByTestId("destination-moon")).toHaveCount(0);
     await expect(page.getByTestId("pocket")).toHaveCount(0);
     expect(await heldKeys(page)).toEqual([]);
@@ -259,7 +259,7 @@ test.describe("from Addison's notes", () => {
     expect(text).toContain(normalize(word("gnome")));
     await say(page, word("gnome"));
     await expect(page.getByTestId("gnome")).toBeVisible();
-    await expect.poll(async () => (await readProbe(page)).played, { timeout: 15_000 }).toContain("/sounds/gnocchi.mp3");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired), { timeout: 15_000 }).toContain("gnome.tune");
   });
 
   test("ten kumquats bring the goose in upright", async ({ page }) => {
@@ -358,7 +358,7 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("jukebox-playing")).toHaveText("moon");
   });
 
-  test("high fives count up to rewards, and after a hundred the site says so", async ({ page }) => {
+  test("high fives count up to rewards, and at a hundred the site says where the next one is", async ({ page }) => {
     await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
     await openHome(page);
     const five = page.getByRole("button", { name: "High five" });
@@ -367,10 +367,10 @@ test.describe("from Addison's notes", () => {
     await page.evaluate(() => localStorage.setItem("high-fives", "99"));
     await five.focus();
     await page.keyboard.press("Enter");
-    await expect(bottomMessage(page)).toHaveText("There has to be a better way...");
+    await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
   });
 
-  for (const [id, prop] of [["chad", "shades"], ["glad", "sparkles"], ["grad", "cap"], ["dad", "mustache"], ["sad", "cloud"]] as const)
+  for (const [id, prop] of [["glad", "sparkles"], ["grad", "cap"], ["sad", "cloud"]] as const)
     test(`the ${id} cast member takes the stage with a prop`, async ({ page }) => {
       await openHome(page);
       await say(page, word(`cast-${id}`));
@@ -392,7 +392,7 @@ test.describe("from Addison's notes", () => {
   test("meeting the troll leaves his note on the 404 page", async ({ page }) => {
     await openHome(page);
     await say(page, word("cast-troll"));
-    await expect(page.getByTestId("prop-mustache")).toBeVisible();
+    await expect(page.getByTestId("prop-brows")).toBeVisible();
     await page.goto("/not-a-real-page");
     await expect(page.getByTestId("troll-graffiti")).toBeVisible();
   });

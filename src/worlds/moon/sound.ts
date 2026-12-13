@@ -108,6 +108,11 @@ export function createSound() {
     wheel() {
       for (let i = 0; i < 6; i++) tone("square", 1300 + i * 90, 900, 0.025, 0.05, i * 0.2);
     },
+    refuse() {
+      tone("square", 150, 110, 0.14, 0.09);
+      tone("square", 150, 110, 0.1, 0.09, 0.11);
+      burst("bandpass", 2400, 4, 0.08, 0.06);
+    },
     latch() {
       tone("square", 240, 120, 0.12, 0.12);
       tone("triangle", 1800, 1500, 0.08, 0.25, 0.03);
@@ -140,6 +145,10 @@ export function createSound() {
     },
     cancel() {
       tone("triangle", 520, 260, 0.12, 0.22);
+    },
+    fizzle() {
+      [0, 0.09, 0.22].forEach((d, i) => tone("square", 340 - i * 70, 110, 0.05 / (i + 1), 0.07, d));
+      burst("highpass", 2600, 0.7, 0.06, 0.3, 900);
     },
     boing() {
       tone("sine", 160, 640, 0.35, 0.5);

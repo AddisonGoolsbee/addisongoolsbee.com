@@ -1,5 +1,6 @@
 import { pocket } from "../../pocket";
 import { apply, currentLooks, setLooks, type Move } from "../look";
+import { setPageScale } from "../render";
 
 pocket.register({
   unlocks: [
@@ -29,6 +30,7 @@ export const sizeFor = (zoom: number) => (zoom >= 1.9 ? "big" : zoom <= 0.6 ? "s
 export function pageZoom() {
   let was: "big" | "small" | null = null;
   const check = () => {
+    setPageScale(outerWidth && innerWidth ? Math.min(1, outerWidth / innerWidth) : 1);
     const size = sizeFor(zoomOf({ w: outerWidth, h: outerHeight }, { w: innerWidth, h: innerHeight }));
     if (size === was) return;
     let next = apply(currentLooks(), [...BIG, ...SMALL], false);
@@ -41,5 +43,8 @@ export function pageZoom() {
   };
   addEventListener("resize", check);
   check();
-  return () => removeEventListener("resize", check);
+  return () => {
+    removeEventListener("resize", check);
+    setPageScale(1);
+  };
 }

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { across, frameOf } from "../../src/engine/portals";
-import { surfaceRadius } from "../../src/worlds/moon/terrain";
+import { GRAVITY, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { PASSAGE } from "../../src/worlds/lab/room";
 import { dockPath } from "../../src/worlds/station/dock";
 import { moonMatrix, MOON_SCALE, POD_ALT, POD_DIR, POD_MOON_FRAME } from "../../src/worlds/station/moonBelow";
@@ -62,7 +62,7 @@ describe("pod ride", () => {
     }
     const v0 = pod.step(HANDOFF - 0.5) && pod.velocity.y;
     pod.step(HANDOFF);
-    expect((v0 - pod.velocity.y) / 0.5).toBeCloseTo(4.2 * MOON_SCALE, 6);
+    expect((v0 - pod.velocity.y) / 0.5).toBeCloseTo(GRAVITY * MOON_SCALE, 6);
   });
 });
 

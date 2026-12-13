@@ -2,18 +2,21 @@ import { Box3, Vector3 } from "three";
 
 export type GravityField =
   | { kind: "uniform"; g: Vector3; region?: Box3; falloff?: number }
-  | { kind: "point"; center: Vector3; strength: number; radius: number; range: number; name?: string }
+  | { kind: "point"; center: Vector3; strength: number; radius: number; range: number; name?: string; hold?: number; shade?: Box3; falloff?: number }
   | { kind: "spin"; origin: Vector3; axis: Vector3; omega: number; region?: Box3; falloff?: number };
 
 export const uniform = (g: Vector3, region?: Box3, falloff = 2): GravityField => ({ kind: "uniform", g, region, falloff });
 
-export const planet = (center: Vector3, radius: number, strength: number, range = radius * 3, name?: string): GravityField => ({
+export const planet = (center: Vector3, radius: number, strength: number, range = radius * 3, name?: string, hold?: number, shade?: Box3, falloff = 2): GravityField => ({
   kind: "point",
   center,
   radius,
   strength,
   range,
   name,
+  hold,
+  shade,
+  falloff,
 });
 
 export const spin = (origin: Vector3, axis: Vector3, omega: number, region?: Box3, falloff = 2): GravityField => ({
@@ -31,6 +34,7 @@ const smooth = (e0: number, e1: number, x: number) => {
 };
 
 const tmp = new Vector3();
+const HOLD_RAMP = 10;
 
 export function fieldAt(field: GravityField, p: Vector3, out: Vector3) {
   if (field.kind === "uniform") {
@@ -45,7 +49,9 @@ export function fieldAt(field: GravityField, p: Vector3, out: Vector3) {
   tmp.subVectors(field.center, p);
   const d = tmp.length();
   if (d < 1e-6) return out.set(0, 0, 0);
-  const s = field.strength * (field.radius / Math.max(d, field.radius)) ** 2 * (1 - smooth(field.range * 0.7, field.range, d));
+  const shaded = field.shade ? smooth(0, field.falloff ?? 2, field.shade.distanceToPoint(p)) : 1;
+  const fall = field.strength * (field.radius / Math.max(d, field.radius)) ** 2 * (1 - smooth(field.range * 0.7, field.range, d));
+  const s = (field.hold === undefined ? fall : Math.max(fall, field.strength * smooth(field.hold, field.hold + HOLD_RAMP, d))) * shaded;
   return out.copy(tmp).multiplyScalar(s / d);
 }
 

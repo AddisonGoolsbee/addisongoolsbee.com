@@ -268,6 +268,26 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL("/arcade", { timeout: 15_000 });
   });
 
+  for (const sandwich of [false, true]) {
+    test(`four taps on the moon fly there as ${sandwich ? "the sandwich" : "Addison"}`, async ({ page }) => {
+      await ready(page);
+      if (sandwich) {
+        const name = await center(page.getByTestId("name"));
+        await page.touchscreen.tap(name.x, name.y);
+        await expect(page.getByTestId("name")).toHaveText("Sandwich");
+        await page.waitForTimeout(1200);
+      }
+      const { x, y } = await center(page.getByTestId("moon"));
+      const underCard = () => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[data-testid=blurb]"), [x, y]);
+      await expect.poll(underCard, { message: "the card does not reach over the moon" }).toBe(false);
+      for (let i = 0; i < 4; i++) {
+        await page.touchscreen.tap(x, y);
+        await page.waitForTimeout(250);
+      }
+      await expect(page).toHaveURL("/moon", { timeout: 15_000 });
+    });
+  }
+
   test("a double tap bounces a planet without travelling", async ({ page }) => {
     await ready(page);
     const toy = page.getByTestId("planet-ring");

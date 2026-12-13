@@ -72,19 +72,22 @@ uniform float uTime;
 uniform float uPulse;
 uniform vec3 uColor;
 uniform float uStrength;
+uniform float uBase;
 varying float vH;
 varying float vDepth;
 void main() {
-  float fade = pow(1.0 - vH, 1.6) * clamp((vDepth - 3.0) / 14.0, 0.0, 1.0);
+  float fade = pow(1.0 - vH, 1.6) * clamp((vDepth - 3.0) / 14.0, 0.0, 1.0) * smoothstep(0.0, uBase, vH);
   float ripple = 0.75 + 0.25 * sin(vH * 60.0 - uTime * 3.0) * uPulse;
   gl_FragColor = vec4(uColor, fade * ripple * 0.5 * uStrength);
 }`;
+
+const BEAM_BASE = 1.5;
 
 export function buildBeam(height: number, color = "#ffe39a") {
   const material = new THREE.ShaderMaterial({
     vertexShader: BEAM_VERT,
     fragmentShader: BEAM_FRAG,
-    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uColor: { value: new THREE.Color(color) } },
+    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uBase: { value: Math.min(1, BEAM_BASE / height) }, uColor: { value: new THREE.Color(color) } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -156,6 +159,8 @@ export function buildHatch() {
   }
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8), toon({ color: "gold-deep" }));
   wheel.add(hub);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.16, 16), new THREE.MeshBasicMaterial({ visible: false }));
+  wheel.add(grip);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 6), toon({ color: "dusk" }));
   stem.position.y = 0.22;
   lid.add(stem);
@@ -280,7 +285,11 @@ export function buildPad(toward: THREE.Vector3) {
   const base = new THREE.Mesh(lathe([[0, 0.12], [1.25, 0.12], [1.5, 0.02], [1.6, -0.3]], 18, mix("dusk", "starlight", 0.2)), toon({ vertexColors: true }));
   group.add(base);
   const ringMat = toon({ color: "turquoise", glow: 0.5 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 4, 24), ringMat);
+  const gap = Math.PI / 4;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 4, 21, Math.PI * 2 - gap), ringMat);
+  const piece = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 4, 3, gap), ringMat);
+  piece.rotation.z = Math.PI * 2 - gap;
+  ring.add(piece);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.16;
   group.add(ring);
@@ -290,7 +299,7 @@ export function buildPad(toward: THREE.Vector3) {
   beam.scale.set(0.9, 1, 0.9);
   aim.add(beam);
   const point = (worldUp: THREE.Quaternion) => aim.quaternion.copy(worldUp.clone().invert()).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), toward.clone().normalize()));
-  return { group, base, ring: ringMat, point, beam: beam.material as THREE.ShaderMaterial };
+  return { group, base, ring: ringMat, piece, point, beam: beam.material as THREE.ShaderMaterial };
 }
 
 export function plaqueTexture() {

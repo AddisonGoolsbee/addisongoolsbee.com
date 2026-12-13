@@ -1,10 +1,11 @@
 import { Vector3 } from "three";
 import { buildMoon } from "../../../src/worlds/moon/engine";
 import { CARD_DIR, HATCH, HENGE, RADIUS, surfaceRadius } from "../../../src/worlds/moon/terrain";
+import { MOON_HOLD } from "../../../src/worlds/moon/physics";
 import { BEACON } from "../../../src/worlds/lighthouse/routes";
 import { grant, KEYS } from "../../../src/secrets/keys";
 import type { Build } from "../../../src/engine/realm";
-import type { Known, PlaceSpec } from "../kit/driver";
+import type { PlaceSpec } from "../kit/driver";
 import { headlessRealm, realmProbe, type HeadlessRealm } from "../kit/realm";
 
 const norm = (v: readonly number[]) => new Vector3(v[0], v[1], v[2]).normalize();
@@ -13,8 +14,6 @@ const hatchBase = hatchUp.clone().multiplyScalar(surfaceRadius([hatchUp.x, hatch
 const hengeUp = norm(HENGE);
 const signBase = hengeUp.clone().multiplyScalar(surfaceRadius([hengeUp.x, hengeUp.y, hengeUp.z]));
 const card = norm(CARD_DIR);
-
-export const MOON_TOP = 12;
 
 const column = (feet: Vector3, base: Vector3, up: Vector3, radius: number, below: number, above: number) => {
   const rel = feet.clone().sub(base);
@@ -29,7 +28,7 @@ export function insideMoon(feet: Vector3) {
   if (column(feet, signBase, hengeUp, 1.6, 1, BEACON.cut + 8)) return true;
   const dir = feet.clone().divideScalar(r);
   const s = surfaceRadius([dir.x, dir.y, dir.z]);
-  return r > s - 1.2 && r < s + MOON_TOP;
+  return r > s - 1.2 && r < MOON_HOLD;
 }
 
 export const grantAll = () => grant(...KEYS);
@@ -66,7 +65,3 @@ export const nearMoon = (p: { state(): { feet: Vector3 } | null }) => (at: Vecto
   (window as unknown as { __moon: { stand(p: number[], toward: number[]): void } }).__moon.stand(spot.toArray(), at.toArray());
 };
 
-export const FLOAT_AWAY: Known[] = [
-  { id: "F1", invariant: "rise", place: "moon" },
-  { id: "F1", invariant: "bounds", place: "moon" },
-];

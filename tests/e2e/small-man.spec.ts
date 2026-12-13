@@ -27,6 +27,6 @@ test("zooming the page out to small man shrinks the portrait, moon and planets w
   await expect(nameEl(page)).toHaveText("Small Man");
   await settled(page);
   const small = await sizes(page);
-  for (const part of ["portrait", "moon", "ring"] as const) expect(small[part] / full[part]).toBeCloseTo(0.45, 1);
+  for (const part of ["portrait", "moon", "ring"] as const) expect(small[part] / full[part]).toBeCloseTo(0.5, 1);
   expect(small.card).toBe(full.card);
 });

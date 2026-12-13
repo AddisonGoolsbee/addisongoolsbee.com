@@ -449,6 +449,27 @@ html[data-alt] .alt-show {
 
 img[data-portrait="particles"] {
   opacity: 0 !important;
+  transition: none;
+}
+
+div[data-quad] > img {
+  position: absolute;
+  width: auto;
+  height: auto;
+  max-width: 50%;
+  max-height: 50%;
+}
+div[data-quad] > img:nth-of-type(odd) {
+  right: 50%;
+}
+div[data-quad] > img:nth-of-type(even) {
+  left: 50%;
+}
+div[data-quad] > img:nth-of-type(-n + 2) {
+  bottom: 50%;
+}
+div[data-quad] > img:nth-of-type(n + 3) {
+  top: 50%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -507,50 +528,84 @@ img[data-turned] {
   rotate: 180deg;
 }
 
-img[data-turned].animate-slide-up {
-  animation-name: slideUpTurned;
-}
-
-img[data-turned].animate-slide-down-out {
-  animation-name: slideDownOutTurned;
-}
-
-@keyframes slideUpTurned {
-  0% {
-    transform: translateY(-50%);
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideDownOutTurned {
-  0% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-100vh);
-    opacity: 0;
-  }
-}
-
 .star[data-sprite] {
   border-radius: 0;
   line-height: 1;
   text-align: center;
+  animation-name: star-swell;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes star-swell {
+  0%,
+  100% {
+    scale: 0.35;
+  }
+  50% {
+    scale: var(--peak);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star[data-sprite] {
+    animation: none;
+  }
 }
 
 img[data-echo] {
   opacity: 0 !important;
+  transition: none;
+}
+
+img[data-back]:not([data-turned]):not([data-settled]).animate-slide-up {
+  animation: slideUpUnfold 0.45s ease-out forwards;
+}
+
+:not([data-landed]) > div > img[data-back].animate-slide-up {
+  animation-play-state: paused !important;
+}
+
+@keyframes slideUpUnfold {
+  0% {
+    transform: translate(calc(-1 * var(--unfold)), var(--unfold));
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+img.animate-slide-down-out,
+[data-rides].animate-slide-down-out {
+  animation-delay: 0s !important;
 }
 
 [data-settled].animate-slide-up {
   animation: none;
   opacity: 1;
+}
+
+.animate-bell {
+  animation-duration: 0.7s;
+  animation-timing-function: ease-out;
+  transform-origin: 50% 84%;
+}
+
+@keyframes bellA {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: -14deg; }
+  45% { rotate: 10deg; }
+  70% { rotate: -5deg; }
+}
+
+@keyframes bellB {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: -14deg; }
+  45% { rotate: 10deg; }
+  70% { rotate: -5deg; }
 }

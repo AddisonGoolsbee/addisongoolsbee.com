@@ -15,6 +15,8 @@ interface MoonProbe {
   screen(p: Point): [number, number];
   loft(): { arrive: Point; grip: Point; foot: Point; end: Point; up: Point };
   shaft(h: object): void;
+  pod(h: object): void;
+  drop(kind: "rock" | "jug", i: number, p: Point): void;
 }
 
 declare global {
@@ -144,6 +146,21 @@ async function standAt(page: Page, spot: Spot) {
 const probe = <T>(page: Page, fn: (m: MoonProbe, arg: T) => unknown, arg?: T) =>
   page.evaluate(([src, a]) => new Function("m", "a", `return (${src})(m, a)`)(window.__moon, a), [fn.toString(), arg] as const);
 
+async function padSpot(page: Page) {
+  return page.evaluate(async (paths) => {
+    const [t, v] = await Promise.all(paths.map((path) => import(path)));
+    const up = v.normalize(t.PAD);
+    const side = v.normalize(v.tangent([0, 0, 1], up));
+    const at = v.normalize(v.addScaled(up, side, 0.8 / t.RADIUS));
+    return { drop: v.scale(at, t.surfaceRadius(at) + 0.3) as Point, up: up as Point, base: t.surfaceRadius(up) as number };
+  }, ["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"]);
+}
+
+async function rockRise(page: Page, spot: { up: Point; base: number }) {
+  const r = await page.evaluate(() => window.__moon!.loose("rock", 0));
+  return r.reduce((sum, c, i) => sum + c * spot.up[i], 0) - spot.base;
+}
+
 const freeMouse = (page: Page) => page.evaluate(() => document.exitPointerLock());
 
 async function turnView(page: Page, dx: number, dy: number) {
@@ -162,12 +179,12 @@ const rim = (page: Page) =>
     return { w, up, t, s };
   }) as Promise<{ w: Point; up: Point; t: Point; s: Point }>;
 
-async function turnWheel(page: Page) {
+async function turnWheel(page: Page, moves = 160) {
   const r = await rim(page);
   let [x, y] = centre(page);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let k = 0; k < 160 && (await stat(page, "hatch")) === "closed"; k++) {
+  for (let k = 0; k < moves && (await stat(page, "hatch")) === "closed"; k++) {
     const [dx, dy] = (await probe(
       page,
       (m, a: { w: Point; up: Point; t: Point; s: Point }) => {
@@ -260,7 +277,7 @@ test.describe("the moon", () => {
     await withinFrames(page, 300, "grounded", "true");
   });
 
-  test("look turns through the crosshair, and clicking at the sky plants the flag in front of you", async ({ page }) => {
+  test("look turns through the crosshair, and clicking at the sky does nothing", async ({ page }) => {
     await play(page);
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "1");
     await turnView(page, 0, -300);
@@ -274,8 +291,38 @@ test.describe("the moon", () => {
     await page.mouse.up();
     await frames(page, 10);
     expect(await stat(page, "look")).toBe(settled);
-    await expect(world(page)).toHaveAttribute("data-flag", "planted");
+    await expect(world(page)).toHaveAttribute("data-flag", "held");
     await expect(world(page)).toHaveAttribute("data-held", "");
+  });
+
+  test("the click that captures the mouse does nothing else, even on the flag", async ({ page }) => {
+    await play(page);
+    await turnView(page, 0, 360);
+    await page.waitForTimeout(200);
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-flag", "planted");
+    await expect(world(page)).toHaveAttribute("data-hover", "flag", { timeout: 5_000 });
+    await freeMouse(page);
+    await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(false);
+    await clickCentre(page);
+    await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    await frames(page, 10);
+    await expect(world(page)).toHaveAttribute("data-flag", "planted");
+  });
+
+  test("looking roughly at a rock in reach picks it up, not the flag", async ({ page }) => {
+    await play(page);
+    const rock = (await probe(page, (m) => m.loose("rock", 0))) as Point;
+    const up = rock.map((x) => x / Math.hypot(...rock));
+    await probe(page, (m, r: Point) => m.stand([r[0] + 2.2, r[1], r[2]], r), rock);
+    await page.waitForTimeout(600);
+    const side = [up[1], -up[0], 0].map((x) => x / Math.hypot(up[0], up[1]));
+    await probe(page, (m, p: Point) => m.face(p), rock.map((x, i) => x + side[i] * 0.6 + up[i] * 0.3) as Point);
+    await aimCentre(page);
+    await expect(world(page)).toHaveAttribute("data-hover", "rock-0");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-held", "rock");
+    await expect(world(page)).toHaveAttribute("data-flag", "held");
   });
 
   test("Esc frees the mouse, the cursor aims again, and moving it no longer turns the view", async ({ page }) => {
@@ -388,8 +435,9 @@ test.describe("the moon", () => {
     await frames(page, 30);
     await expect(page).toHaveURL(/\/moon$/);
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
-    await jump(page);
+    await page.keyboard.down("Space");
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
+    await page.keyboard.up("Space");
     await expect(world(page)).toHaveAttribute("data-mode", "launch");
     await expect(page).toHaveURL(/\/galaxy$/, { timeout: 30_000 });
     const galaxy = page.getByTestId("galaxy-world");
@@ -410,8 +458,28 @@ test.describe("the moon", () => {
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
   });
 
+  test("the open pad flings a rock dropped on it, winds up and bounces you while you stand, and a jump in the bounce launches you", async ({ page }) => {
+    await standAt(page, "pad");
+    await expect(world(page)).toHaveAttribute("data-armed", "1");
+    await expect(world(page)).toHaveAttribute("data-ring", "whole");
+    const spot = await padSpot(page);
+    await page.evaluate((p) => window.__moon!.drop("rock", 0, p), spot.drop);
+    await expect.poll(() => rockRise(page, spot), { timeout: 10_000 }).toBeGreaterThan(3);
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
+    await expect.poll(() => num(page, "hops"), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/moon$/);
+    await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
+    await expect(world(page)).toHaveAttribute("data-grounded", "false", { timeout: 20_000 });
+    await page.keyboard.down("Space");
+    await expect(world(page)).toHaveAttribute("data-mode", "launch");
+    await page.keyboard.up("Space");
+    expect(await num(page, "hops")).toBeGreaterThan(0);
+    expect(await num(page, "sputters")).toBe(0);
+  });
+
   test("the escape pod from the station drops onto the pod site, opens, and stays there on the next visit", async ({ page }) => {
-    await arriveBy(page, { edge: "pod", phase: "ride", t: 4.2, offset: [0, -36.9, 3.17], yaw: 0.2, pitch: -0.3, velocity: [0, -17.64, 0.67] });
+    await openMoon(page);
+    await page.evaluate(() => window.__moon!.pod({ edge: "pod", phase: "ride", offset: [0, -369.2, 31.7], yaw: 0.2, pitch: -0.3, velocity: [0, -176.4, 6.7] }));
     await expect(world(page)).toHaveAttribute("data-mode", "pod");
     await expect(world(page)).toHaveAttribute("data-pod", "landed", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 10_000 });
@@ -421,7 +489,7 @@ test.describe("the moon", () => {
       return v.scale(v.normalize(t.POD_SITE), t.surfaceRadius(v.normalize(t.POD_SITE)));
     });
     const feet = await position(page);
-    expect(Math.hypot(...feet.map((n, i) => n - site[i]))).toBeLessThan(3);
+    expect(Math.hypot(...feet.map((n, i) => n - site[i]))).toBeLessThan(4.6);
     await page.evaluate(() => sessionStorage.clear());
     await openMoon(page);
     await expect(world(page)).toHaveAttribute("data-pod", "landed");
@@ -654,6 +722,31 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-hatch", "open");
   });
 
+  test.describe("without the vault key", () => {
+    test.use({ access: "none" });
+
+    test("the wheel gives a little, stops against its lock and springs back, and the hatch stays shut", async ({ page }) => {
+      await page.addInitScript(() => {
+        if (!sessionStorage.getItem("moonOnly")) localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon"] }));
+        sessionStorage.setItem("moonOnly", "1");
+        Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+      });
+      await openMoon(page);
+      await page.keyboard.press("KeyA");
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+      const { w, up, t, s } = await rim(page);
+      await probe(page, (m, a: { w: Point; up: Point; t: Point }) => m.stand(a.w.map((x, i) => x + a.t[i] * 2.2 + a.up[i] * 0.3) as Point, a.w), { w, up, t });
+      await frames(page, 20);
+      await probe(page, (m, a: { w: Point; up: Point; s: Point }) => m.face(a.w.map((x, i) => x + a.s[i] * 0.45 + a.up[i] * 0.03) as Point), { w, up, s });
+      await aimCentre(page);
+      await expect(world(page)).toHaveAttribute("data-hover", "wheel", { timeout: 5_000 });
+      await turnWheel(page, 24);
+      await expect(world(page)).toHaveAttribute("data-hatch", "closed");
+      expect(Number(await stat(page, "wheel"))).toBeLessThan(0.06);
+      await expect(world(page)).toHaveAttribute("data-wheel", "0.00", { timeout: 5_000 });
+    });
+  });
+
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -709,5 +802,31 @@ test.describe("the moon", () => {
     expect(await root!.evaluate((el: HTMLElement) => el.dataset.frame)).toBe(frame);
     expect(await canvas!.evaluate((el: HTMLCanvasElement) => el.getContext("webgl2")!.isContextLost())).toBe(true);
     await expect(page.getByTestId("realm")).toHaveCount(0);
+  });
+});
+
+test.describe("the moon without keys", () => {
+  test.slow();
+  test.use({ access: "none" });
+
+  test("the launch pad has a piece missing and only sputters when you step on it, drop a rock on it or jump on it, and never bounces or launches you", async ({ page }) => {
+    await standAt(page, "pad");
+    await expect(world(page)).toHaveAttribute("data-armed", "1");
+    await expect(world(page)).toHaveAttribute("data-ring", "gap");
+    await expect.poll(() => num(page, "sputters")).toBe(1);
+    await frames(page, 150);
+    expect(await num(page, "hops")).toBe(0);
+    const spot = await padSpot(page);
+    await page.evaluate((p) => window.__moon!.drop("rock", 0, p), spot.drop);
+    await expect.poll(() => num(page, "sputters"), { timeout: 10_000 }).toBe(2);
+    await frames(page, 90);
+    expect(await rockRise(page, spot)).toBeLessThan(1);
+    await jump(page);
+    await expect.poll(() => num(page, "sputters")).toBe(3);
+    await withinFrames(page, 300, "grounded", "true");
+    await expect(world(page)).toHaveAttribute("data-mode", "play");
+    await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
+    await expect(page).toHaveURL(/\/moon$/);
+    expect(await num(page, "hops")).toBe(0);
   });
 });

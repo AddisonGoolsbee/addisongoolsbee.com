@@ -182,7 +182,7 @@ function painted(pieces: [THREE.BufferGeometry, THREE.Color, THREE.Matrix4][]) {
   );
 }
 
-export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
+export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled: boolean, strip: boolean) {
   const p = kit.parts;
   const group = new THREE.Group();
   const accent = new THREE.Color(meta.accent);
@@ -230,7 +230,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
     return panel;
   });
 
-  const attract = createAttract(meta);
+  const attract = createAttract(meta, strip);
   const screen = new THREE.Mesh(p.screen, new THREE.MeshBasicMaterial({ map: attract.texture, toneMapped: false }));
   screen.position.copy(SCREEN_CENTER).addScaledVector(SCREEN_NORMAL, 0.004);
   screen.rotation.x = -SCREEN.tilt;
@@ -296,6 +296,20 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
   let lift = -1;
   let calm = false;
   let party = -Infinity;
+  let rattled = -Infinity;
+  const rattle = (time: number) => {
+    const t = time - rattled;
+    const k = Math.max(0, 1 - t / 0.5);
+    const shake = Math.sin(t * 60) * 0.04 * k;
+    sheet.position.set(0, 0.05 * Math.sin(Math.min(1, t / 0.5) * Math.PI), 0);
+    sheet.rotation.set(0, 0, shake);
+    lock.rotation.z = shake * 4;
+    each("sheet", (o) => {
+      o.position.copy(sheet.position);
+      o.rotation.copy(sheet.rotation);
+    });
+    each("lock", (o) => (o.rotation.z = lock.rotation.z));
+  };
   const ceremony = (time: number) => {
     const t = time - lift;
     const span = calm ? 0.6 : 1.6;
@@ -348,6 +362,9 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
     mirror(root: THREE.Object3D) {
       twins.push(root);
     },
+    rattle(time: number) {
+      if (covered && lift < 0) rattled = time;
+    },
     unveil(time: number, reduced: boolean) {
       if (!covered || lift >= 0) return;
       lift = time;
@@ -364,6 +381,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
     },
     animate(time: number, focus: number, near: number) {
       if (lift >= 0) ceremony(time);
+      else if (covered && time - rattled < 0.6) rattle(time);
       const flicker = 0.9 + 0.1 * Math.sin(time * 13 + phase);
       halo.material.opacity = (0.3 + focus * 0.35) * flicker * (1 - near);
       spill.material.opacity = (0.14 + focus * 0.16) * flicker * (1 - near);

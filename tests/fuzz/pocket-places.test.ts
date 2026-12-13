@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pocket } from "../../src/pocket";
 import { STORE_KEY } from "../../src/pocket/store";
-import { forgetEverything } from "../../src/secrets/forget";
+import { wipeEverything } from "../../src/secrets/forget";
 import { forgetKeys } from "../../src/secrets/keys";
 import { buildGalaxy } from "../../src/worlds/galaxy/game";
 import { buildMoon } from "../../src/worlds/moon/engine";
@@ -40,23 +40,26 @@ describe("pocket across places", () => {
     for (const id of FINDS) pocket.give(id);
     grantAll();
     watchStorage(true);
+    let had = new Set(FINDS);
+    const lost = () => [...had].filter((x) => !pocket.found(x));
     for (const [i, id] of (["moon", "vault", "moon", "galaxy", "station"] as const).entries()) {
       visit(id, 700 + i);
       pocket.reload(localStorage.getItem(STORE_KEY));
       window.dispatchEvent(new StorageEvent("storage", { key: STORE_KEY }));
-      expect(pocket.discovered().sort(), id).toEqual([...FINDS].sort());
+      expect(lost(), id).toEqual([]);
+      had = new Set(pocket.discovered());
     }
     forgetKeys();
     sessionStorage.clear();
     window.dispatchEvent(new StorageEvent("storage", { key: null }));
-    expect(pocket.discovered().sort()).toEqual([...FINDS].sort());
+    expect(lost()).toEqual([]);
     expect(storageLog).toEqual([]);
     watchStorage(false);
   });
 
   it("empties only through the full wipe", () => {
     for (const id of FINDS) pocket.give(id);
-    forgetEverything();
+    wipeEverything();
     expect(pocket.count()).toBe(0);
     expect(localStorage.getItem(STORE_KEY)).toBe(null);
   });

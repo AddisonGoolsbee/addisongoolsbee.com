@@ -1,4 +1,4 @@
-import { test, expect, readProbe } from "../support/fixtures";
+import { test, expect } from "../support/fixtures";
 import { blurb, changelog, nameEl, navButton, openHome, portraits, waitForEntrance } from "../support/site";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -29,6 +29,33 @@ test("puts the name on its own line below 'My name is'", async ({ page }) => {
   expect(name.y).toBeGreaterThan(intro.y + 5);
 });
 
+for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [414, 896]]) {
+  test(`at ${width}x${height} the blurb's more chevron sits on bare paper, never over a word`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openHome(page);
+    await waitForEntrance(page);
+    const more = page.getByTestId("blurb-more");
+    await expect(more).toBeVisible();
+    const box = (await more.boundingBox())!;
+    await more.evaluate((el) => (el.style.visibility = "hidden"));
+    const png = await page.screenshot({ clip: { x: box.x - 2, y: box.y - 3, width: box.width + 4, height: box.height + 6 } });
+    const off = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const g = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d")!;
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, img.width, img.height).data;
+      const paper = getComputedStyle(document.documentElement).getPropertyValue("--c-moonlit").trim();
+      const [r, gr, b] = [1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16));
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) + Math.abs(d[i + 1] - gr) + Math.abs(d[i + 2] - b) > 12) n++;
+      return n;
+    }, `data:image/png;base64,${png.toString("base64")}`);
+    expect(off, "pixels under the chevron that are not bare paper").toBe(0);
+  });
+}
+
 test("the changelog fits on a phone", async ({ page }) => {
   await openHome(page);
   await navButton(page, "changelog").tap();
@@ -50,7 +77,7 @@ test("triple tapping the portrait opens a secret field that unlocks secrets", as
   await field.fill("Bicycle Man");
   await expect(page.getByTestId("secret-typing-text")).toHaveText("Bicycle Man");
   await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
-  await expect.poll(async () => (await readProbe(page)).canvasText).toHaveLength(1);
+  await expect(page.locator("[data-testid=starfield] .star[data-sprite]").first()).not.toBeEmpty();
   await field.press("Enter");
   await expect(field).toHaveValue("");
   await page.getByTestId("blurb").tap();

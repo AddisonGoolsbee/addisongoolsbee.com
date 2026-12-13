@@ -8,9 +8,10 @@ import { counterDevServer } from "./counter/dev.js";
 
 const arcadeGames = fileURLToPath(new URL("./public/arcade-games/", import.meta.url));
 const arcadeBuilds = readdirSync(arcadeGames).filter((id) => existsSync(`${arcadeGames}${id}/index.html`));
+const arcadeAttract = readdirSync(fileURLToPath(new URL("./public/arcade-attract/", import.meta.url))).map((f) => f.replace(/\.webp$/, ""));
 
 export default defineConfig({
-  define: { __ARCADE_BUILDS__: JSON.stringify(arcadeBuilds) },
+  define: { __ARCADE_BUILDS__: JSON.stringify(arcadeBuilds), __ARCADE_ATTRACT__: JSON.stringify(arcadeAttract) },
   plugins: [
     /* 
     Uncomment the following line to enable solid-devtools.

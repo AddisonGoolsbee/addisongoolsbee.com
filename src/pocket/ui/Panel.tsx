@@ -1,4 +1,5 @@
 import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
+import { POCKET_NAME, pocketName } from "../name";
 import { pocket } from "..";
 import { anchor, bubble, closeFree, pouchEl, say, setOpened, setUniverse, snapshot } from "../live";
 import { isMuted, setMuted, sounds } from "./sound";
@@ -21,6 +22,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export default function Panel(props: { payoff: string }) {
   const [drag, setDrag] = createSignal<Drag | null>(null);
   const [over, setOver] = createSignal<string | null>(null);
+  const [wiping, setWiping] = createSignal(false);
   const [wobble, setWobble] = createSignal<{ ids: string[]; n: number }>({ ids: [], n: 0 });
   const muted = isMuted;
   const cells = new Map<string, HTMLElement>();
@@ -193,11 +195,11 @@ export default function Panel(props: { payoff: string }) {
       data-testid="pocket-panel"
       style={{ "--pk-cols": cols(), "--pk-w": `${Math.max(300, cols() * 110 + (cols() - 1) * 8 + 24)}px` }}
       role="dialog"
-      aria-label="Your pocket"
+      aria-label={`Your ${pocketName}`}
       tabindex="-1"
     >
       <header class="pk-head">
-        <h2>Pocket</h2>
+        <h2>{POCKET_NAME}</h2>
         <div class="pk-tally" data-testid="pocket-tally" aria-label={`${snapshot().count} found so far`}>
           <b>{pad(snapshot().count)}</b>
           <span>found</span>
@@ -238,6 +240,28 @@ export default function Panel(props: { payoff: string }) {
       <Show when={snapshot().found.includes("jukebox")}>
         <Jukebox />
       </Show>
+      <div class="pk-wipe" data-testid="pocket-wipe">
+        <Show
+          when={wiping()}
+          fallback={
+            <button type="button" class="pk-wipe-ask" onClick={() => setWiping(true)}>
+              Reset entire website
+            </button>
+          }
+        >
+          <div class="pk-wipe-card" role="alertdialog" aria-label="Reset entire website">
+            <p>Are you sure? This will lose all your progress.</p>
+            <div class="pk-wipe-row">
+              <button type="button" class="pk-wipe-no" onClick={() => setWiping(false)}>
+                No
+              </button>
+              <button type="button" class="pk-wipe-yes" onClick={() => void import("../../secrets/forget").then((m) => (m.wipeEverything(), location.reload()))}>
+                Yes, reset
+              </button>
+            </div>
+          </div>
+        </Show>
+      </div>
       <footer class="pk-foot" classList={{ "pk-foot-idle": !bubble() }} aria-live="polite">
         <p class="pk-tip" data-testid="pocket-tip">
           {bubble()?.text ?? ""}

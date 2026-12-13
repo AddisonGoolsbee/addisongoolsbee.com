@@ -20,7 +20,9 @@ const turnByMouse = (direction: 1 | -1, seconds: number, stroke: "circle" | "dra
   const wheel = p.targets!().find((t) => t.id === "wheel")!;
   nearMoon(p)(w.point(wheel));
   w.walkTo(w.point(wheel), 1.6, 20);
-  const hovered = w.hover(wheel);
+  w.hover(wheel);
+  w.wait(0.5);
+  const hovered = p.hovered!()?.id === "wheel";
   p.mouse!("down");
   w.tick(true);
   const centre = new Vector3(...hook().wheel());
@@ -78,7 +80,7 @@ describe("moon hatch wheel by mouse", () => {
     });
 
   // F2 (bugs-fuzz.md, Addison's M6): grabbed near its hub, the same drag turns the wheel one way, then not at all, then the other way.
-  it.fails("repeated rightward drags across the wheel all turn it the same way", () => {
+  it("repeated rightward drags across the wheel all turn it the same way", () => {
     const r = turnByMouse(1, 20, "drag");
     console.log("wheel drags", JSON.stringify(r));
     expect(r.hovered).toBe(true);

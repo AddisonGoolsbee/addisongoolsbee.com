@@ -315,3 +315,46 @@ test("hidden places in the party report to whoever listens", async ({ page }) =>
   await expect.poll(heard).toContain("encore");
   expect((await party(page, (p) => p.fired())).map((e) => e.id)).toEqual(expect.arrayContaining(["odd-ball", "juggle", "combo", "catch", "eye", "encore", "mirror"]));
 });
+
+for (const [width, height] of [[1280, 800], [1440, 900]]) {
+  test(`at ${width}x${height} every control shown in party mode takes a real click, and the card's links do again once it is over`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startParty(page);
+    await expect(blurb(page)).toBeHidden();
+    await page.waitForTimeout(800);
+    const covered = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("a[href], button")]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).pointerEvents !== "none";
+        })
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        })
+        .map((el) => el.getAttribute("aria-label") || el.textContent?.trim()),
+    );
+    expect(covered, "controls on screen in party mode with something else on top").toEqual([]);
+    const changelogButton = (await navButton(page, "changelog").boundingBox())!;
+    await page.mouse.move(changelogButton.x + changelogButton.width / 2, changelogButton.y + changelogButton.height / 2, { steps: 6 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId("changelog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("changelog")).toHaveCount(0);
+
+    await navButton(page, "party").click();
+    await expect(blurb(page)).toBeVisible();
+    const link = page.getByRole("button", { name: "past versions of the site", exact: true });
+    const onTop = () => link.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    await expect.poll(onTop, { message: "past versions of the site is the top thing under the pointer", timeout: 10_000 }).toBe(true);
+    const past = (await link.boundingBox())!;
+    await page.mouse.move(past.x + past.width / 2, past.y + past.height / 2, { steps: 6 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId("changelog")).toBeVisible();
+  });
+}

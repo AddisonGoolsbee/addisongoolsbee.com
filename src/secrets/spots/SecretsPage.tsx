@@ -2,8 +2,9 @@ import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid
 import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
 import { unseal } from "../places";
+import { wordUnlock } from "../words";
 
-export const HINTS = 10;
+export const HINTS = 11;
 export const LINGER_MS = 60_000;
 
 export default function SecretsPage(props: { title?: HTMLElement }) {
@@ -13,9 +14,8 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
   const [named, setNamed] = createSignal(false);
   const hint = (n: number) => hints()[n - 1] ?? "";
 
-  onMount(async () => {
-    setHints(await Promise.all(Array.from({ length: HINTS }, (_, i) => unseal(`hint-${i + 1}`))));
-    console.info(hint(6));
+  onMount(() => {
+    void Promise.all(Array.from({ length: HINTS }, (_, i) => unseal(`hint-${i + 1}`))).then(setHints);
     const linger = setTimeout(() => setLingered(true), LINGER_MS);
     const copy = (e: ClipboardEvent) => {
       const picked = getSelection()?.toString();
@@ -78,6 +78,11 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
       <Show when={named()}>
         <p data-hint="10" class="mt-1 text-turquoise">
           {hint(10)}
+        </p>
+      </Show>
+      <Show when={snapshot().found.includes(wordUnlock("flyer"))}>
+        <p data-hint="11" class="mt-1 text-ink/50 italic">
+          {hint(11)}
         </p>
       </Show>
       <Show when={found().length}>

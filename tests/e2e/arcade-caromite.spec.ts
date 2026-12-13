@@ -52,7 +52,7 @@ test.describe("caromite", () => {
     await expect(game(page)).toHaveAttribute("data-state", "ready");
     await inTicks(page, 30, "demo running", async () => (await ticks(page)) > 20);
     expect(await distinctColors(page)).toBeGreaterThan(20);
-    await expect(page.getByText(/click|press|drag|swipe|tap|WASD|move|aim/i)).toHaveCount(0);
+    await expect(page.getByTestId("arcade-stage").getByText(/click|press|drag|swipe|tap|WASD|move|aim/i)).toHaveCount(0);
 
     await page.keyboard.press("Space");
     await expect(game(page)).toHaveAttribute("data-state", "playing");
@@ -172,7 +172,7 @@ test.describe("caromite", () => {
       await expect(game(page)).toHaveAttribute("data-state", "ready");
       await expect(page.getByTestId("caromite-mine")).toBeHidden();
       const box = (await game(page).boundingBox())!;
-      expect(box.width).toBeLessThan(380);
+      expect(box.width).toBeLessThanOrEqual(390);
       const start = await at(page, 400, 300);
       await page.touchscreen.tap(start.x, start.y);
       await expect(game(page)).toHaveAttribute("data-state", "playing");

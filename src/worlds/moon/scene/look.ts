@@ -18,6 +18,7 @@ const VERT = `
 varying vec3 vNormal;
 varying vec3 vColor;
 varying vec2 vUv;
+varying vec3 vRadial;
 void main() {
   mat4 m = modelMatrix;
   #ifdef USE_INSTANCING
@@ -32,7 +33,9 @@ void main() {
   vColor *= instanceColor;
   #endif
   vUv = uv;
-  gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.0);
+  vec4 world = m * vec4(position, 1.0);
+  vRadial = world.xyz;
+  gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
 const FRAG = `
@@ -48,6 +51,7 @@ uniform sampler2D map;
 varying vec3 vNormal;
 varying vec3 vColor;
 varying vec2 vUv;
+varying vec3 vRadial;
 void main() {
   vec3 base = uColor * vColor;
   #ifdef USE_MAP
@@ -56,8 +60,16 @@ void main() {
   base *= texel.rgb;
   #endif
   vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  float u = dot(n, uSun) * 0.5 + 0.5;
-  float tone = u < 0.5 ? 0.12 : u < 0.625 ? 0.5 : u < 0.75 ? 0.78 : 1.0;
+  float facet = dot(n, uSun);
+  #ifdef USE_RADIAL
+  float sky = dot(normalize(vRadial), uSun);
+  float relief = clamp(1.0 + 0.8 * (facet - sky), 0.82, 1.12);
+  #else
+  float sky = facet;
+  float relief = 1.0;
+  #endif
+  float u = sky * 0.5 + 0.5;
+  float tone = (u < 0.5 ? 0.12 : u < 0.625 ? 0.5 : u < 0.75 ? 0.78 : 1.0) * relief;
   float c = dot(n, uCard);
   float card = c > 0.6 ? 0.12 : c > 0.25 ? 0.06 : 0.0;
   vec3 light = vec3(1.0, 0.953, 0.863) * tone * 0.7 + vec3(0.55, 0.62, 1.0) * 0.5 + vec3(0.75, 0.95, 1.0) * card;
@@ -74,6 +86,7 @@ export interface ToonOptions {
   map?: THREE.Texture;
   lit?: boolean;
   depthWrite?: boolean;
+  radial?: boolean;
 }
 
 export type ToonMaterial = THREE.ShaderMaterial & {
@@ -99,7 +112,7 @@ export function toon(o: ToonOptions = {}): ToonMaterial {
     depthWrite: o.depthWrite ?? opacity >= 1,
     side: o.side ?? THREE.FrontSide,
   });
-  if (o.map) mat.defines = { USE_MAP: "" };
+  mat.defines = { ...(o.map ? { USE_MAP: "" } : {}), ...(o.radial ? { USE_RADIAL: "" } : {}) };
   return mat as ToonMaterial;
 }
 

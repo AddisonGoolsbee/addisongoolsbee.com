@@ -53,6 +53,7 @@ export interface Place {
   prerender?(): void;
   after?(): void;
   intercept?(source: Source): boolean;
+  quietCapture?: boolean;
   attach?(hud: unknown): void;
   pause?(hidden: boolean): void;
   neighbour?(place: PlaceId, ready: boolean): void;
@@ -75,6 +76,7 @@ export interface PlaceContext {
   own(dispose: () => void): void;
   current(): boolean;
   ready(place: PlaceId): boolean;
+  windowed(): boolean;
   cross(edge: EdgeId, pose: Pose, phase?: Handoff["phase"]): boolean;
   listen<K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void): void;
   suspend(on: boolean): void;
@@ -230,6 +232,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     camera: eye as PerspectiveCamera,
     look,
     intercept: (source: Source) => !!slots.get(current)?.place?.intercept?.(source),
+    quietCapture: () => !!slots.get(current)?.place?.quietCapture,
   };
   const interact = createInteract(io);
 
@@ -249,6 +252,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   const work: number[] = [];
   let crossingWork = 0;
   let firstRender = true;
+  let windowed = false;
   let alive = true;
 
   const portalScene = new Scene();
@@ -334,6 +338,7 @@ function boot(config: RealmConfig, first: PlaceId) {
       own: (dispose) => void slot.offs.push(dispose),
       current: mine,
       ready: (id) => !!slots.get(id)?.ready,
+      windowed: () => current !== def.id && windowed,
       cross: (edge, pose, phase) => cross(def.id, edge, pose, phase),
       listen: (type, fn) => {
         const gated = (e: Event) => mine() && (fn as (e: Event) => void)(e);
@@ -482,7 +487,13 @@ function boot(config: RealmConfig, first: PlaceId) {
     activate(old, false);
     current = to;
     activate(slot, true);
-    io.camera = slot.place.aim ?? slot.ctx.camera;
+    const cam = slot.ctx.camera;
+    cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = true;
+    cam.scale.set(1, 1, 1);
+    cam.near = REALM.near;
+    cam.far = REALM.far;
+    cam.updateProjectionMatrix();
+    io.camera = slot.place.aim ?? cam;
     canvas.dataset.testid = `${to}-canvas`;
     slot.place.enter({ kind: "cross", h });
     crossed = true;
@@ -672,6 +683,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     renderer.clear();
     const order = behind.reverse().sort((a, b) => Number(b.clear) - Number(a.clear));
     const panes = order.length ? here.place!.windows?.() : null;
+    windowed = !!panes;
     const r = panes ? seen(here.ctx.camera, panes) : null;
     order.forEach((sky, i) => {
       sky.there.calls = 0;

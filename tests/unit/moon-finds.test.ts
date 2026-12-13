@@ -9,7 +9,7 @@ import { LOFT } from "../../src/worlds/moon/scene/loft";
 import { MOONLET, MOONLET_SIDE, orbitCenter } from "../../src/worlds/moon/moonlet";
 import { DIP, GRAVITY, RADIUS, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { length, surfacePoint } from "../../src/worlds/moon/vec";
-import { CHARACTER } from "../../src/engine/physics3d";
+import { GAIT } from "../../src/worlds/moon/gait";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -68,14 +68,14 @@ describe("moon finds", () => {
   });
 
   it("keeps the crate steps, the room roof and the little moon within a jump", () => {
-    const apex = CHARACTER.jump ** 2 / (2 * GRAVITY);
+    const apex = GAIT.jump ** 2 / (2 * GRAVITY);
     expect(LOFT.wall - 3 * ROOM.crate).toBeLessThan(apex * 0.8);
     expect(LOFT.deck + ROOM.height + ROOM.wall - 0.03 - 3 * ROOM.crate).toBeLessThan(apex * 0.8);
     expect(MOONLET.low + MOONLET.radius * Math.SQRT1_2).toBeLessThan(apex * 0.9);
   });
 
   it("puts a boulder beside the bottom of the swoop that clears the moonlet and is an easy hop onto it", () => {
-    const apex = CHARACTER.jump ** 2 / (2 * GRAVITY);
+    const apex = GAIT.jump ** 2 / (2 * GRAVITY);
     const boulder = 1.3;
     const top = surfaceRadius(surfacePoint(DIP, MOONLET_SIDE, MOONLET.step / RADIUS)) + boulder * 1.3;
     expect(MOONLET.step).toBeGreaterThan(MOONLET.radius + boulder * 1.25);

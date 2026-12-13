@@ -23,7 +23,7 @@ const Navbar: Component<Props> = (props) => {
         <button
           class="navbarButton"
           onClick={() => setBlurbType(blurbType() === "secrets" ? "default" : "secrets")}
-          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" && !keys().has("tab") }}
+          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" }}
         >
           secrets
         </button>

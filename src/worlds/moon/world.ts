@@ -144,7 +144,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   heights.forEach((count, i) => {
     const a = (i / heights.length) * Math.PI * 2;
     const dir = surfacePoint(HENGE, rotateAround(hengeFwd, hengeUp, a), 4.4 / RADIUS);
-    const glow = toon({ vertexColors: true, glow: 0.25, opacity: 0.82 }) as Tower["glow"];
+    const glow = toon({ vertexColors: true, glow: 0.25 }) as Tower["glow"];
     const slab = new THREE.Mesh(slabGeometry, glow);
     plant(slab, dir, headingTowards(dir, HENGE), SLAB.lift - SLAB.height / 2);
     scene.add(slab);
@@ -171,7 +171,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const beacon = buildBeam(70, "#7fe6dc");
   beacon.scale.set(0.8, 1, 0.8);
   const beaconGroup = new THREE.Group();
-  plant(beaconGroup, HENGE);
+  plant(beaconGroup, HENGE, undefined, 1.45);
   beaconGroup.add(beacon);
   scene.add(beaconGroup);
 

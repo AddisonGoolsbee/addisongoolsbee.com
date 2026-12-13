@@ -23,6 +23,8 @@ export const HATCH_SPEC = {
   settle: 0.35,
   closeKick: -2.2,
   passable: 0.6,
+  play: 0.3,
+  spring: 6,
 };
 
 export const createHatch = (phase: "closed" | "open"): Hatch => ({
@@ -33,8 +35,14 @@ export const createHatch = (phase: "closed" | "open"): Hatch => ({
   unlocked: false,
 });
 
-export function turnWheel(h: Hatch, angle: number) {
+export function turnWheel(h: Hatch, angle: number, locked = false) {
   if (h.phase !== "closed") return 0;
+  if (locked) {
+    const next = Math.max(-HATCH_SPEC.play, Math.min(HATCH_SPEC.play, h.wheel + angle));
+    const applied = next - h.wheel;
+    h.wheel = next;
+    return applied;
+  }
   const limit = HATCH_SPEC.spinTurns * Math.PI * 2;
   const next = Math.max(-limit, Math.min(limit, h.wheel + angle));
   const applied = next - h.wheel;
@@ -45,6 +53,10 @@ export function turnWheel(h: Hatch, angle: number) {
     h.unlocked = true;
   }
   return applied;
+}
+
+export function springBack(h: Hatch, dt: number) {
+  if (h.phase === "closed") h.wheel *= Math.exp(-HATCH_SPEC.spring * dt);
 }
 
 export function closeHatch(h: Hatch) {

@@ -124,6 +124,30 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
+  it("explodes out from the centre of the portrait in every direction, stays out a beat, then reassembles", () => {
+    const sim = setup();
+    sim.assemble(grid(10), { launch: true, instant: true });
+    const [cx, cy] = [300, 400];
+    const dist = (i: number) => Math.hypot(sim.x[i] - cx, sim.y[i] - cy);
+    const before = Array.from({ length: 100 }, (_, i) => dist(i));
+    sim.explode();
+    expect(homeCount(sim)).toBe(0);
+    expect(before.filter((d, i) => dist(i) > d).length).toBeGreaterThan(95);
+    const vx = Array.from(sim.vx.subarray(0, 100));
+    const vy = Array.from(sim.vy.subarray(0, 100));
+    expect(vx.filter((v) => v < -300).length).toBeGreaterThan(25);
+    expect(vx.filter((v) => v > 300).length).toBeGreaterThan(25);
+    expect(vy.filter((v) => v < -300).length).toBeGreaterThan(25);
+    expect(vy.filter((v) => v > 300).length).toBeGreaterThan(15);
+    run(sim, 0.25);
+    const spread = Array.from({ length: 100 }, (_, i) => dist(i)).reduce((a, d) => a + d, 0) / 100;
+    expect(spread).toBeGreaterThan(2 * (before.reduce((a, d) => a + d, 0) / 100));
+    run(sim, 1.1);
+    expect(homeCount(sim)).toBe(0);
+    expect(run(sim, 8)).toBe(0);
+    expect(homeCount(sim)).toBe(100);
+  });
+
   it("only disturbs pieces near a pointer gust", () => {
     const sim = setup();
     sim.assemble(grid(10), { launch: true, instant: true });

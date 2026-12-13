@@ -27,7 +27,7 @@ const MOVE: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 const REACHED = "arcade:caromite:reached";
-const MINE_KEYS = new Set(["KeyE", "KeyQ", "ShiftLeft", "ShiftRight"]);
+const MINE_KEYS = new Set(["KeyX", "KeyE", "KeyQ", "ShiftLeft", "ShiftRight"]);
 const CARD =
   "paper absolute left-1/2 top-1/2 w-[min(88%,25rem)] rounded-3xl px-6 py-5 text-center text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring";
 const BUTTON = "press rounded-full px-5 py-1.5 font-bold hover:scale-105 active:scale-95";
@@ -62,6 +62,7 @@ const mount: ArcadeMount = (root, host) => {
        <button data-testid="caromite-restart" class="${BUTTON} bg-ink/10 text-ink">Restart</button>
      </div>`,
   );
+  paused.style.top = "85%";
   const mineButton = document.createElement("button");
   mineButton.dataset.testid = "caromite-mine";
   mineButton.setAttribute("aria-label", "Mine");
@@ -171,6 +172,7 @@ const mount: ArcadeMount = (root, host) => {
     stateT = 0;
     show(over, false);
     show(paused, false);
+    host.legend(false);
     enter(level);
     paintStarts();
   };
@@ -199,6 +201,7 @@ const mount: ArcadeMount = (root, host) => {
     keys.clear();
     mouse.down = false;
     show(paused, true);
+    host.legend(true);
     sound.pause();
     sync();
   };
@@ -207,6 +210,7 @@ const mount: ArcadeMount = (root, host) => {
     if (state !== "paused") return;
     state = "playing";
     show(paused, false);
+    host.legend(false);
     sound.resume();
     sync();
   };

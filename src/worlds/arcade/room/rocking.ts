@@ -284,6 +284,7 @@ export function createRocking(o: { physics: World; interact: Interact; scene: TH
     },
     probe: () => ({
       tilts: Object.fromEntries(rockers.map((r) => [r.id, r.tilt])),
+      spins: Object.fromEntries(rockers.map((r) => [r.id, r.spin])),
       loose: loose.map((l) => ({ item: l.item, y: l.body.position.y })),
     }),
     dispose() {

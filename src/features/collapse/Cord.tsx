@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { RESET_EVENT } from "../../secrets/resetEvent";
 import { STAGE } from "../../engine/physics2d/layers";
 import { joinStage, onTick } from "../../engine/physics2d/loop";
 import type { Stage } from "../../engine/physics2d/stage";
@@ -111,6 +112,8 @@ const Cord: Component = () => {
     setGravity("down");
     setPhase("idle");
   };
+
+  const onReset = () => loose() && void rebuild();
 
   const tugMain = () => {
     if (phase() === "idle" && available()) void begin();
@@ -299,6 +302,7 @@ const Cord: Component = () => {
     }
     addEventListener("pointermove", onBrush, { passive: true });
     addEventListener("beforeprint", onPrint);
+    addEventListener(RESET_EVENT, onReset);
     const offTick = onTick(tick);
     const leaveStage = joinStage(swing);
     onCleanup(() => {
@@ -311,6 +315,7 @@ const Cord: Component = () => {
     disposed = true;
     removeEventListener("pointermove", onBrush);
     removeEventListener("beforeprint", onPrint);
+    removeEventListener(RESET_EVENT, onReset);
     collapse?.destroy();
     collapse = null;
   });
