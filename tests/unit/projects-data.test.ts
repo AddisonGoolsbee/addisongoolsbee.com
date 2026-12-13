@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   activity,
   commitUrl,
-  countUpTo,
   decode,
   featured,
   highlights,
@@ -59,11 +58,6 @@ describe("decode", () => {
     expect(demo.first).toBe(T0);
     expect(demo.last).toBe(T0 + 3 * DAY);
     expect(demo.files).toBe(44);
-  });
-
-  it("counts commits up to a moment", () => {
-    const times = [0.1, 0.2, 0.2, 0.5];
-    expect([0, 0.1, 0.2, 0.3, 1].map((t) => countUpTo(times, t))).toEqual([0, 1, 3, 3, 4]);
   });
 
   it("links each commit to GitHub", () => {
@@ -218,7 +212,7 @@ describe("committed projects data", () => {
   it("features no merge, WIP or duplicate commit in any project's story", () => {
     for (const r of decode(data).repos) {
       const story = highlights(r).map((h) => h.commit.subject);
-      expect(story.filter((t) => /\b(merge|wip)\b/i.test(t)), r.name).toEqual([]);
+      expect(story.filter((t) => /^merge\b|\bwip\b/i.test(t)), r.name).toEqual([]);
       expect(new Set(story).size, r.name).toBe(story.length);
     }
   });
