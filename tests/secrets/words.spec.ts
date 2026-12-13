@@ -417,7 +417,7 @@ test.describe("from Addison's notes", () => {
     await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
   });
 
-  for (const [id, prop] of [["glad", "sparkles"], ["grad", "cap"], ["sad", "cloud"]] as const)
+  for (const [id, prop] of [["glad", "sparkles"], ["rad", "shades"], ["grad", "cap"], ["sad", "cloud"]] as const)
     test(`the ${id} cast member takes the stage with a prop`, async ({ page }) => {
       await openHome(page);
       await say(page, word(`cast-${id}`));

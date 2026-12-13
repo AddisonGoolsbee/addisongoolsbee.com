@@ -1,5 +1,5 @@
 import { test, expect } from "../support/fixtures";
-import { DEFAULT_NAME, changelog, expectPortrait, SANDWICH_PORTRAIT, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
+import { DEFAULT_NAME, changelog, expectPortrait, SANDWICH_PORTRAIT, nameEl, navButton, openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
 
 const emojiDrawn = (page: import("@playwright/test").Page) =>
   page.evaluate(() => [...new Set([...document.querySelectorAll("[data-testid=starfield] .star[data-sprite]")].map((e) => e.textContent ?? ""))]);
@@ -52,13 +52,43 @@ for (const word of ["normalize", "reset"]) {
   });
 }
 
-test("ten High fives turn the face to pieces, and typing 'normalize' puts it back", async ({ page }) => {
+const faceShot = async (page: import("@playwright/test").Page) => {
+  const box = (await portraits(page).first().boundingBox())!;
+  const clip = { x: box.x + box.width * 0.25, y: box.y + box.height * 0.15, width: box.width * 0.5, height: box.height * 0.5 };
+  return (await page.screenshot({ clip, animations: "disabled" })).toString("base64");
+};
+const faceDiff = (page: import("@playwright/test").Page, a: string, b: string) =>
+  page.evaluate(async ([a, b]) => {
+    const read = async (src: string) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${src}`;
+      await img.decode();
+      const c = new OffscreenCanvas(img.width, img.height);
+      const g = c.getContext("2d")!;
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 0, img.width, img.height).data;
+    };
+    const [x, y] = await Promise.all([read(a), read(b)]);
+    let sum = 0;
+    for (let i = 0; i < x.length; i += 4) sum += Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]);
+    return sum / (x.length / 4) / 3;
+  }, [a, b] as const);
+
+test("twelve High fives leave the face in pieces, and typing 'normalize' brings the photo back", async ({ page }) => {
   await openHome(page);
+  await waitForEntrance(page);
+  const photo = await faceShot(page);
   const five = page.getByRole("button", { name: "High five" });
-  for (let i = 0; i < 10; i++) await five.click();
-  await expect(page.getByTestId("particle-portrait")).toHaveAttribute("data-portrait", "particles", { timeout: 10_000 });
+  for (let i = 0; i < 12; i++) await five.click();
+  const canvas = page.getByTestId("particle-portrait");
+  await expect(canvas).toHaveAttribute("data-portrait", "particles", { timeout: 10_000 });
+  await expect(canvas).toHaveAttribute("data-motion", "still", { timeout: 20_000 });
+  const pieces = await faceDiff(page, photo, await faceShot(page));
+  await page.mouse.click(10, 790);
   await typeSecret(page, "normalize");
-  await expect(page.getByTestId("particle-portrait")).toHaveAttribute("data-portrait", "plain");
+  await expect(canvas).toHaveAttribute("data-portrait", "plain");
+  await expect.poll(async () => faceDiff(page, photo, await faceShot(page)), { message: "the face still looks like pieces" }).toBeLessThan(pieces / 4);
+  await expect(page.getByTestId("pocket")).toHaveCount(1);
 });
 
 test("typing 'normalize' turns a turned page back to the front", async ({ page }) => {
