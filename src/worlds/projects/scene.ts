@@ -11,7 +11,6 @@ export const NEST = 10;
 const PORT_RIM = 0.045;
 
 const BAND = 0.2;
-const RELEASE_MS = 1200;
 const SEAT = 1 - 1 / NEST;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -390,7 +389,7 @@ export function createScene(canvas: HTMLCanvasElement, layout: Layout, home: num
         if (m.material && !Array.isArray(m.material) && m.material !== bandMat && m.material !== hollow && !tiles.some((t) => t.frameMat === m.material || t.pictureMat === m.material)) m.material.dispose();
       });
       renderer.dispose();
-      setTimeout(() => renderer.forceContextLoss(), RELEASE_MS);
+      renderer.forceContextLoss();
     },
   };
 }

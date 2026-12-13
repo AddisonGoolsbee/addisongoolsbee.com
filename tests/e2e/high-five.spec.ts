@@ -1,4 +1,4 @@
-import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE, readProbe } from "../support/fixtures";
+import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
 import type { Route } from "@playwright/test";
 import { openHome, waitForEntrance } from "../support/site";
 
@@ -20,7 +20,7 @@ test("shows the global count and increments it with confetti and a clap", async 
   await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
   expect(calls).toEqual(["GET /get/highfive", "POST /hit/highfive"]);
   await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
-  expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
 });
 
 const failedReads: { name: string; respond: (route: Route) => Promise<void>; browserError?: RegExp }[] = [
@@ -60,7 +60,7 @@ test("still celebrates without a count when the counter cannot be reached", asyn
   await page.getByRole("button", { name: "High five" }).click();
   await refused;
   await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
-  expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
   await expect(page.getByText(/high fives/)).toHaveCount(0);
 });
 
@@ -74,7 +74,7 @@ test("keeps the count and still celebrates when a high five is refused", async (
   const refused = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to increment count"));
   await page.getByRole("button", { name: "High five" }).click();
   await refused;
-  expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
   await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
 });
 
@@ -124,7 +124,7 @@ test.describe("with reduced motion", () => {
     await openHome(page);
     await page.getByRole("button", { name: "High five" }).click();
     await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
-    expect((await readProbe(page)).played).toContain("/sounds/clap.mp3");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
     await page.waitForTimeout(500);
     await expect(page.getByTestId("high-five-confetti")).toHaveCount(0);
   });

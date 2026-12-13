@@ -7,6 +7,7 @@ import { showSecretMessage } from "../utils/handlers";
 
 const NEAR_WAIT = 800;
 import { setMidWord } from "../secrets/typing";
+import { sfx } from "../engine/sound";
 
 export type TypingMode = "free" | "pouch" | "off";
 
@@ -35,6 +36,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
   };
 
   const fadeOut = () => {
+    if (!pulsing() && typed().trim()) sfx("type.wrong");
     setFading(true);
     fadeTimeout = setTimeout(resetTyping, 300);
   };
@@ -55,6 +57,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
   const isEditableEl = (el: Element | null) => !!el && !!el.closest?.('input, textarea, [contenteditable="true"]');
 
   const heardIt = (heard: Heard) => {
+    sfx("type.right");
     setPulsing(true);
     clearTimeout(pulseTimeout);
     pulseTimeout = setTimeout(() => setPulsing(false), 600);
@@ -94,10 +97,12 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
     if (printable) {
       const next = typed() + key.toLowerCase();
+      sfx("type.key");
       show(next);
       listen(next);
     } else if (key === "Backspace") {
       const next = typed().slice(0, -1);
+      sfx("type.erase");
       setTyped(next);
       setFading(false);
       resetTimeout();

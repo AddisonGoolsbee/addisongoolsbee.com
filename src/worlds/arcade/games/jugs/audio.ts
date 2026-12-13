@@ -1,3 +1,4 @@
+import { followMute } from "../../../../engine/audio/context";
 const LEVEL = 0.2;
 
 export class Sound {
@@ -17,7 +18,7 @@ export class Sound {
     this.ctx = ctx;
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : LEVEL;
-    this.master.connect(ctx.destination);
+    this.master.connect(followMute(ctx));
     const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;

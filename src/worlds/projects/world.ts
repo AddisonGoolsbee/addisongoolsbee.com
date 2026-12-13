@@ -8,6 +8,7 @@ import { createScene, NEST, type Box, type Nest } from "./scene";
 import { direction, layout as makeLayout, R, separation, shortestAngle, START, wrap } from "./sphere";
 import { Controls, LOOK, Look, MOVE_KEYS, bindLook } from "../../engine/look";
 import { pocket } from "../../pocket";
+import { sfx, zoomCue } from "../../engine/sound";
 
 const DEG = Math.PI / 180;
 const MAX_PITCH = 1.52;
@@ -450,6 +451,7 @@ export function createWorld(opts: WorldOptions): World {
       return;
     }
     zoomGoal.value = Math.max(ZOOM.min, Math.min(ZOOM.max, zoomGoal.value * Math.exp(delta)));
+    zoomCue(zoomGoal.value, delta);
     if (selected < 0) {
       fovScale.goal = zoomGoal.value;
       if (calm) fovScale.x = fovScale.goal;
@@ -578,6 +580,7 @@ export function createWorld(opts: WorldOptions): World {
     },
     zoomBy,
     resetView() {
+      sfx("view.reset");
       if (out) {
         zoomBy(-1);
         return;
