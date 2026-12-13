@@ -16,6 +16,7 @@ interface MoonProbe {
   loft(): { arrive: Point; grip: Point; foot: Point; end: Point; up: Point };
   shaft(h: object): void;
   pod(h: object): void;
+  drop(kind: "rock" | "jug", i: number, p: Point): void;
 }
 
 declare global {
@@ -389,8 +390,9 @@ test.describe("the moon", () => {
     await frames(page, 30);
     await expect(page).toHaveURL(/\/moon$/);
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
-    await jump(page);
+    await page.keyboard.down("Space");
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
+    await page.keyboard.up("Space");
     await expect(world(page)).toHaveAttribute("data-mode", "launch");
     await expect(page).toHaveURL(/\/galaxy$/, { timeout: 30_000 });
     const galaxy = page.getByTestId("galaxy-world");
@@ -409,6 +411,32 @@ test.describe("the moon", () => {
     await expect(page.getByRole("heading", { name: "the shoal" })).toBeVisible();
     await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
+  });
+
+  test("the open pad flings a rock dropped on it, winds up and bounces you while you stand, and a jump in the bounce launches you", async ({ page }) => {
+    await standAt(page, "pad");
+    await expect(world(page)).toHaveAttribute("data-armed", "1");
+    const spot = await page.evaluate(async (paths) => {
+      const [t, v] = await Promise.all(paths.map((path) => import(path)));
+      const up = v.normalize(t.PAD);
+      const side = v.normalize(v.tangent([0, 0, 1], up));
+      const at = v.normalize(v.addScaled(up, side, 0.8 / t.RADIUS));
+      return { drop: v.scale(at, t.surfaceRadius(at) + 0.3), up, base: t.surfaceRadius(up) };
+    }, ["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"]);
+    await page.evaluate((p) => window.__moon!.drop("rock", 0, p), spot.drop);
+    await expect.poll(async () => {
+      const r = await page.evaluate(() => window.__moon!.loose("rock", 0));
+      return r.reduce((sum, c, i) => sum + c * spot.up[i], 0) - spot.base;
+    }, { timeout: 10_000 }).toBeGreaterThan(3);
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
+    await expect.poll(() => num(page, "hops"), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/moon$/);
+    await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
+    await expect(world(page)).toHaveAttribute("data-grounded", "false", { timeout: 20_000 });
+    await page.keyboard.down("Space");
+    await expect(world(page)).toHaveAttribute("data-mode", "launch");
+    await page.keyboard.up("Space");
+    expect(await num(page, "hops")).toBeGreaterThan(0);
   });
 
   test("the escape pod from the station drops onto the pod site, opens, and stays there on the next visit", async ({ page }) => {
