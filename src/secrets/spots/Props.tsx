@@ -107,8 +107,8 @@ const ART: Record<PropId, { view: [number, number]; draw: () => JSX.Element }> =
 };
 
 const PLACE: Record<PropId, { left: number; top: number; width: number }> = {
-  hat: { left: 0.2, top: -0.05, width: 0.58 },
-  cap: { left: 0.19, top: -0.11, width: 0.6 },
+  hat: { left: 0.235, top: -0.03, width: 0.52 },
+  cap: { left: 0.265, top: -0.06, width: 0.46 },
   cloud: { left: 0.28, top: -0.28, width: 0.44 },
   brows: { left: 0.355, top: 0.275, width: 0.26 },
   shades: { left: 0.336, top: 0.314, width: 0.29 },
