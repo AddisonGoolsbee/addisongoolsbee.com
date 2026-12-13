@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { box, convex, sphere, type World } from "../../../engine/physics3d";
 import { palette } from "../../../palette";
-import { PLAZA, SITES, TRAIL, onPlanet, planetFrame } from "./layout";
+import { LONE, PLAZA, SITES, TRAIL, onPlanet, planetFrame } from "./layout";
 import { lowPoly } from "./props";
 import { signTexture } from "./textures";
 
@@ -112,7 +112,7 @@ export function buildFarSide(physics: World, glow: THREE.Texture) {
   string.setAttribute("position", new THREE.Float32BufferAttribute(bulbs, 3));
   plaza.add(new THREE.Points(string, new THREE.PointsMaterial({ map: glow, color: palette.gold, size: 0.35, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
 
-  for (const [theta, phi] of [[62, 250], [94, 318], [122, 22], [152, 222], [84, 196], [38, 292]]) {
+  for (const [theta, phi] of LONE) {
     const g = site(theta, phi);
     lamp(g, [1.3, 0, 0.9], 1.8);
     boulder(g, 0.5, [-1.2, 0.1, -0.4], theta + phi);

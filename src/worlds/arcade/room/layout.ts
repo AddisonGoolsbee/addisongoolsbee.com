@@ -76,6 +76,16 @@ const plaza = (k: number): Slot => {
   return planetSlot(theta, a / DEG, 0, 0.15, onPlanet(PLAZA.theta, 0, 0.15).at);
 };
 
+export const LONE = [
+  [62, 250, 1.1],
+  [94, 318, -0.4],
+  [122, 22, 2.2],
+  [152, 222, 0.7],
+  [84, 196, -1.4],
+  [38, 292, 2.8],
+  [64, 40, -2.1],
+  [112, 270, 0.9],
+];
 export const TRAIL = { phi: 127, from: 22, to: 172 };
 export const SITES = {
   crater: { theta: 46, phi: 150 },
@@ -101,12 +111,7 @@ export const SPOTS: Record<string, Slot> = {
   burrow: planetSlot(SITES.burrow.theta, SITES.burrow.phi, 0.2),
   pillar: planetSlot(SITES.pillar.theta, SITES.pillar.phi, -0.6, SITES.pillar.height),
   ...Object.fromEntries(Array.from({ length: PLAZA.count }, (_, k) => [`plaza-${k + 1}`, plaza(k)])),
-  "lone-1": planetSlot(62, 250, 1.1),
-  "lone-2": planetSlot(94, 318, -0.4),
-  "lone-3": planetSlot(122, 22, 2.2),
-  "lone-4": planetSlot(152, 222, 0.7),
-  "lone-5": planetSlot(84, 196, -1.4),
-  "lone-6": planetSlot(38, 292, 2.8),
+  ...Object.fromEntries(LONE.map(([theta, phi, yaw], k) => [`lone-${k + 1}`, planetSlot(theta, phi, yaw)])),
 };
 
 export const PLACE: Record<string, string> = {
@@ -136,7 +141,7 @@ export const PLACE: Record<string, string> = {
   "orange-addison": "lone-4",
 };
 
-export const SPARE = ["plaza-7", "plaza-8", "lone-5", "lone-6", "loft-2"];
+export const SPARE = ["plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
 
 export const ROTUNDA_SLOTS = 3;
 
