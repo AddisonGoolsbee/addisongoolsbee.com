@@ -1,4 +1,5 @@
 import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
+import { POCKET_NAME, pocketName } from "../name";
 import { pocket } from "..";
 import { anchor, bubble, closeFree, pouchEl, say, setOpened, setUniverse, snapshot } from "../live";
 import { isMuted, setMuted, sounds } from "./sound";
@@ -193,11 +194,11 @@ export default function Panel(props: { payoff: string }) {
       data-testid="pocket-panel"
       style={{ "--pk-cols": cols(), "--pk-w": `${Math.max(300, cols() * 110 + (cols() - 1) * 8 + 24)}px` }}
       role="dialog"
-      aria-label="Your pocket"
+      aria-label={`Your ${pocketName}`}
       tabindex="-1"
     >
       <header class="pk-head">
-        <h2>Pocket</h2>
+        <h2>{POCKET_NAME}</h2>
         <div class="pk-tally" data-testid="pocket-tally" aria-label={`${snapshot().count} found so far`}>
           <b>{pad(snapshot().count)}</b>
           <span>found</span>
