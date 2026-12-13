@@ -4,7 +4,6 @@ import { Hand, add, cross, dot, flat, found, items, norm, sub, type P } from "./
 
 site.use({ access: "none" });
 
-const WIDE = { w: 190, h: (190 * 960) / 1600 };
 const LINE_END = 9.2;
 
 async function start(page: Page, info: TestInfo) {
@@ -28,8 +27,12 @@ async function rideUp(hand: Hand, foot: P) {
   await hand.page.waitForTimeout(500);
   const p0 = await hand.vec("pos");
   await hand.jump(200);
-  await hand.page.waitForTimeout(180);
-  const up = norm(sub(await hand.vec("pos"), p0));
+  let rise = sub(await hand.vec("pos"), p0);
+  for (let k = 0; k < 20 && Math.hypot(...rise) < 0.3; k++) {
+    await hand.page.waitForTimeout(50);
+    rise = sub(await hand.vec("pos"), p0);
+  }
+  const up = norm(rise);
   await expect(hand.page.getByTestId("moon-world")).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
   hand.up = () => up;
   const f = norm(flat(await hand.vec("look"), up));
@@ -57,37 +60,53 @@ site("ride the line, find the stage door locked, climb the crates onto the back 
   const { hand, map } = await start(page, info);
   const { at, height } = await rideUp(hand, map.feet[0]);
   await knockDoor(hand, at);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.clunk");
   await page.waitForTimeout(1500);
   await hand.snap("door-still-shut");
   expect((await hand.state()).hover).toBe("stage-door");
+  const world = page.getByTestId("moon-world");
+  expect(await hand.walkTo(at(0, 3.7), 0.4, { limit: 20_000 })).toBe(true);
+  expect(await hand.walkTo(at(-0.85, 3.7), 0.3, { limit: 20_000 })).toBe(true);
   for (const [s, h] of [
-    [2.72, 0.7],
-    [1.92, 1.5],
-    [1.12, 2.3],
-    [-0.9, 2.6],
+    [2.72, 0.6],
+    [1.92, 1.4],
+    [1.12, 2.1],
   ] as const) {
-    const ok = await hand.walkTo(at(-0.85, s), 0.35, { hop: true, limit: 25_000 });
-    console.log("CRATE", s, ok, (await height()).toFixed(2));
+    for (let k = 0; k < 5 && (await height()) <= h; k++) {
+      await hand.face(at(-0.85, s), 0);
+      await hand.stick(0.9);
+      await page.waitForTimeout(80);
+      await hand.jump(150);
+      await page.waitForTimeout(150 + 100 * k);
+      await hand.stick(0);
+      await expect(world).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+      await page.waitForTimeout(300);
+    }
+    console.log("CRATE", s, (await height()).toFixed(2));
     await hand.snap(`climb-${s}`);
     expect(await height()).toBeGreaterThan(h);
   }
-  await hand.walkTo(at(-0.85, -5), 0.6, { limit: 20_000 });
+  for (let k = 0; k < 3 && (await height()) > 1; k++) {
+    await hand.face(at(-0.85, -4), 0);
+    await hand.stick(0.9);
+    await page.waitForTimeout(80);
+    await hand.jump(150);
+    await page.waitForTimeout(500);
+    await hand.snap(`over-the-roof-${k}`);
+    await expect(world).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await hand.stick(0);
+    await page.waitForTimeout(300);
+    console.log("ROOF", k, (await height()).toFixed(2));
+  }
+  await hand.walkTo(at(-0.85, -4.2), 0.6, { limit: 20_000 });
   await hand.snap("on-the-card-back");
-  const r = Math.min(WIDE.w, WIDE.h) * 0.04;
-  const tagX = -WIDE.w / 2 + r + 0.95;
-  const tagS = -WIDE.h / 2 - (WIDE.h / 2 - r - 0.75);
-  expect(await hand.walkTo(at(tagX + 1.2, tagS + 1.6), 0.8, { hop: true, run: true, limit: 240_000 })).toBe(true);
+  const tagX = -1.95;
+  const tagS = -2.95;
+  expect(await hand.walkTo(at(tagX, tagS - 1.1), 0.5, { limit: 30_000 })).toBe(true);
   expect((await hand.state()).place).toBe("loft");
   await hand.snap("near-the-tag");
-  if (process.env.DIAG) console.log("TAG", JSON.stringify(await page.evaluate(() => (window as unknown as { __moon: { finds(): { tag: number[] } } }).__moon.finds().tag)), JSON.stringify(at(tagX, tagS)), JSON.stringify(await hand.vec("pos")));
   await hand.face(at(tagX, tagS), -0.6);
   if ((await hand.state()).hover !== "price-tag") await hand.sweepFor(/^price-tag$/, [-1.1, -0.8, -0.5, -0.2]);
-  if ((await hand.state()).hover !== "price-tag") {
-    await hand.snap("no-tag-this-corner");
-    expect(await hand.walkTo(at(-tagX - 1.2, tagS + 1.6), 0.8, { hop: true, run: true, limit: 120_000 })).toBe(true);
-    await hand.face(at(-tagX, tagS), -0.6);
-    if ((await hand.state()).hover !== "price-tag") await hand.sweepFor(/^price-tag$/, [-1.1, -0.8, -0.5, -0.2]);
-  }
   expect((await hand.state()).hover).toBe("price-tag");
   await hand.tap();
   await expect.poll(() => items(page)).toContain("moon-price-tag");

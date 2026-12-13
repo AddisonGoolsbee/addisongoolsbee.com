@@ -86,6 +86,16 @@ export class Hand {
     await this.page.screenshot({ path: `${this.dir}/${String(++this.shot).padStart(3, "0")}-${name}.png` });
   }
 
+  async steer(yaw: number) {
+    const dx = -yaw / MOUSE;
+    const steps = Math.max(1, Math.ceil(Math.abs(dx) / 150));
+    if (!this.mouse.x) this.mouse = { x: this.width / 2, y: this.height / 2 };
+    for (let i = 0; i < steps; i++) {
+      this.mouse = { x: this.mouse.x + dx / steps, y: this.mouse.y };
+      await this.page.mouse.move(this.mouse.x, this.mouse.y);
+    }
+  }
+
   async turn(yaw: number, pitch = 0) {
     if (this.desk) {
       const dx = -yaw / MOUSE;
@@ -295,13 +305,14 @@ export class Hand {
         dip: at(t.DIP),
         step: at(v.surfacePoint(t.DIP, m.MOONLET_SIDE, m.MOONLET.step / R)),
         hatch: at(t.HATCH),
+        dust: at(t.DUST),
         henge: at(t.HENGE),
         towers,
         feet: t.ROPE_FEET.map(at),
         rock: at(v.surfacePoint(t.SPAWN, v.rotateAround(t.SPAWN_HEADING, t.SPAWN, -0.35), 4 / R)),
         rock2: at(v.surfacePoint(t.SPAWN, v.rotateAround(t.SPAWN_HEADING, t.SPAWN, 1.6), 3.5 / R)),
       };
-    }) as Promise<{ spawn: P; dip: P; step: P; hatch: P; henge: P; towers: P[]; feet: P[]; rock: P; rock2: P }>;
+    }) as Promise<{ spawn: P; dip: P; step: P; hatch: P; dust: P; henge: P; towers: P[]; feet: P[]; rock: P; rock2: P }>;
   }
 }
 
