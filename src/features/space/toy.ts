@@ -262,6 +262,13 @@ export function animateToy(opts: {
     });
     const offHit = stage.onCollide(owner, (c) => {
       if (c.speed > 150) toy.bump(c.speed);
+      if (c.other.owner !== "logo" || !toy.pinned || c.speed < 200) return;
+      const dx = body.position.x - c.other.body.position.x;
+      const dy = body.position.y - c.other.body.position.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const kick = Math.min(c.speed * 0.6, 1400);
+      toy.release((dx / d) * kick, (dy / d) * kick);
+      wakeStage();
     });
     return () => {
       attached = false;
