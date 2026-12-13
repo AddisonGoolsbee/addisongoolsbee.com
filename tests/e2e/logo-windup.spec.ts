@@ -29,6 +29,20 @@ test("holding the cursor on the logo winds it up until the star spins loose and 
       }),
   );
   expect(path).toBeGreaterThan(100);
+  const overCard = () =>
+    page.locator("[data-loose]").evaluate((el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      const card = document.querySelector(".blurb-container")!;
+      const c = card.getBoundingClientRect();
+      const x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (x < c.left + 8 || x > c.right - 8 || y < c.top + 8 || y > c.bottom - 8) return "away";
+      el.style.pointerEvents = "auto";
+      const stack = document.elementsFromPoint(x, y);
+      el.style.pointerEvents = "none";
+      return stack.findIndex((e) => card.contains(e)) < stack.findIndex((e) => el.contains(e)) ? "under" : "over";
+    });
+  await expect.poll(overCard, { timeout: 6_000, intervals: [30] }).not.toBe("away");
+  expect(await overCard()).toBe("under");
 });
 
 test.describe("on a touch phone", () => {

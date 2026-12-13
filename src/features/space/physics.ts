@@ -232,6 +232,13 @@ export class Toy {
     this.vWobX += f.pokeSpin * 0.08;
   }
 
+  shake(level: number) {
+    const f = this.feel;
+    this.vJelly -= f.pokeJelly * 0.3 * level;
+    this.vWobX += f.pokeSpin * 0.05 * level * (level % 2 ? 1 : -1);
+    this.vWobY += f.pokeSpin * 0.04 * level;
+  }
+
   private move(dt: number) {
     const f = this.feel;
     if (this.mode === "held") {

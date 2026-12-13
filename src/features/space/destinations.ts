@@ -10,10 +10,11 @@ export interface Destination {
   glow: string;
   core: string;
   lock?: boolean;
+  knocks?: number;
 }
 
 export const DESTINATIONS: Destination[] = [
-  { id: "moon", href: "/moon", title: "Moon", glow: "#fff1c9", core: "#c9bb94", lock: true },
+  { id: "moon", href: "/moon", title: "Moon", glow: "#fff1c9", core: "#c9bb94", lock: true, knocks: 4 },
   { id: "ring", href: "/projects", title: "Projects", glow: "#a8f0dd", core: "#1d9a8f" },
   { id: "berry", href: "/arcade", title: "Arcade", glow: "#c4a3ff", core: "#5e33a8", lock: true },
 ];
@@ -26,9 +27,10 @@ export interface Body {
 }
 
 const [bodies, setBodies] = createSignal<Partial<Record<DestinationId, Body>>>({});
-export const [hovered, setHovered] = createSignal<DestinationId | null>(null);
 export const [tapped, setTapped] = createSignal<DestinationId | null>(null);
 export const [departure, setDeparture] = createSignal<DestinationId | null>(null);
+export const [knocked, setKnocked] = createSignal<DestinationId | null>(null);
+export const [knocks, setKnocks] = createSignal<Partial<Record<DestinationId, number>>>({});
 
 export { bodies };
 
@@ -56,6 +58,7 @@ export function tap(id: DestinationId, at: number) {
   streak = at - lastTap < TAP_WINDOW ? streak + 1 : 1;
   lastTap = at;
   setTapped(id);
+  if (DESTINATIONS.find((d) => d.id === id)!.knocks) return void setKnocked(id);
   if (streak > 1) return;
   waiting = window.setTimeout(() => {
     waiting = 0;
@@ -69,4 +72,6 @@ export function forgetTaps() {
   streak = 0;
   setTapped(null);
   setDeparture(null);
+  setKnocked(null);
+  setKnocks({});
 }
