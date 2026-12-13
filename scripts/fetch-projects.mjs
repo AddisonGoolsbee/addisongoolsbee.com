@@ -1298,7 +1298,6 @@ async function main() {
   };
 
   const out = [];
-  const histories = new Map();
   const byName = new Map(repos.map((r) => [r.name, r]));
   const mineOf = (repo) => history(clone(repo)).filter(isMine).sort((a, b) => a.time - b.time);
   for (const repo of repos) {
@@ -1308,7 +1307,6 @@ async function main() {
     const counted = parts.map((r) => ({ repo: r, mine: mineOf(r) })).filter((p) => p.mine.length >= (p.repo.fork ? FORK_MIN : 1));
     if (!counted.length || counted[0].repo !== repo) continue;
     const mine = counted.flatMap((p, part) => p.mine.map((c) => ({ ...c, part }))).sort((a, b) => a.time - b.time);
-    histories.set(repo.name, counted[0].mine);
     const base = mine[0].time;
     let prev = base;
     const description = (group?.description ?? repo.description ?? "").trim();
@@ -1339,7 +1337,7 @@ async function main() {
     if (!out.at(-1).also.length) delete out.at(-1).also;
   }
   out.sort((a, b) => a.base - b.base);
-  await collectMedia(new Map(repos.map((r) => [r.name, r])), out, refresh, histories);
+  await collectMedia(new Map(repos.map((r) => [r.name, r])), out, refresh);
 
   const json = JSON.stringify({ login: LOGIN, generated: new Date().toISOString().slice(0, 10), languages, repos: out });
   mkdirSync(resolve(OUT, ".."), { recursive: true });
