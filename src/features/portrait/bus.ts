@@ -39,7 +39,7 @@ export const nudgePortrait = () => handle?.nudge();
 
 export function resetPortrait() {
   presses = 0;
-  setBurst(null);
+  setBurst(false);
   setPrepared(false);
 }
 
