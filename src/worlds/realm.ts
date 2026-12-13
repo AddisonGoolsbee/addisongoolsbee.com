@@ -9,7 +9,11 @@ export const REALM_CONFIG: RealmConfig = {
   places: [
     { id: "moon", load: () => Promise.all([import("./moon/engine"), import("./moon")]).then(([m]) => ({ build: m.buildMoon })) },
     { id: "vault", load: () => Promise.all([import("./vault/engine"), import("./vault")]).then(([m]) => ({ build: m.buildVault })) },
+    { id: "galaxy", load: () => Promise.all([import("./galaxy/game"), import("./galaxy")]).then(([m]) => ({ build: m.buildGalaxy })) },
   ],
-  links: [{ edge: "shaft", load: 30, unload: 36, openings: { moon: { offset: -NECK, radius: OPENING }, vault: { offset: 0, radius: OPENING } } }],
+  links: [
+    { edge: "shaft", load: 30, unload: 36, openings: { moon: { offset: -NECK, radius: OPENING }, vault: { offset: 0, radius: OPENING } } },
+    { edge: "moon-pad", load: 340, unload: 360, sky: true },
+  ],
   carry: carryPocket,
 };

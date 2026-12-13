@@ -28,6 +28,7 @@ export const SPAWN: V3 = [0, 1, 0];
 export const SPAWN_HEADING: V3 = forward;
 export const CARD_DIR = normalize([0, 0.55, -1]);
 export const CARD_DISTANCE = 320;
+export const PAD_EXIT = 60;
 export const HATCH = surfacePoint(SPAWN, heading(36), 1.12);
 export const PAD = surfacePoint(SPAWN, heading(-66), 8 / RADIUS);
 export const HENGE: V3 = normalize([0.18, -0.55, 1]);

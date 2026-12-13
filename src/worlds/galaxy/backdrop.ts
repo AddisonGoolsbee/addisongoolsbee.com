@@ -55,7 +55,8 @@ export function createBackdrop(kit: Kit) {
   (near.material as { size: number }).size = 2.2;
   group.add(far, near);
 
-  group.add(...moonOf(kit));
+  const moon = moonOf(kit);
+  group.add(...moon);
 
   const n = 90;
   const pos = new Float32Array(n * 3);
@@ -79,5 +80,5 @@ export function createBackdrop(kit: Kit) {
   dust.frustumCulled = false;
   group.add(dust);
   far.frustumCulled = near.frustumCulled = false;
-  return { group };
+  return { group, moon };
 }

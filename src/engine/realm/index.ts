@@ -54,6 +54,8 @@ export interface Place {
   intercept?(source: Source): boolean;
   attach?(hud: unknown): void;
   pause?(hidden: boolean): void;
+  neighbour?(place: PlaceId, ready: boolean): void;
+  aim?: PerspectiveCamera;
   dispose(): void;
 }
 
@@ -96,7 +98,8 @@ export interface Link {
   edge: EdgeId;
   load: number;
   unload: number;
-  openings: Partial<Record<PlaceId, Opening>>;
+  openings?: Partial<Record<PlaceId, Opening>>;
+  sky?: true;
 }
 
 export interface RealmConfig {
@@ -246,7 +249,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   const portals: Portal[] = config.links.flatMap((link) => {
     const [a, b] = linkSides(link.edge);
     return ([a, b] as const).flatMap((from) => {
-      const o = link.openings[from];
+      const o = link.openings?.[from];
       if (!o) return [];
       const f = frameOf(link.edge, from);
       const normal = new Vector3(...f.up).normalize();
@@ -274,6 +277,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   const frustum = new Frustum();
   const projected = new Matrix4();
   const clip = new Plane();
+  const farClip = new Plane();
   const point = new Vector3();
 
   const transforms = new Map<string, Matrix4>();
@@ -282,6 +286,20 @@ function boot(config: RealmConfig, first: PlaceId) {
     let m = transforms.get(key);
     if (!m) transforms.set(key, (m = frameMatrix(edge, place)));
     return m;
+  };
+  const between = (edge: EdgeId, from: PlaceId, to: PlaceId) => {
+    const key = `${edge}:${from}>${to}`;
+    let m = transforms.get(key);
+    if (!m) transforms.set(key, (m = matrix(edge, to).clone().multiply(matrix(edge, from).clone().invert())));
+    return m;
+  };
+  const follow = (cam: PerspectiveCamera, m: Matrix4, camera: PerspectiveCamera) => {
+    cam.matrixAutoUpdate = false;
+    cam.matrixWorldAutoUpdate = false;
+    cam.matrixWorld.multiplyMatrices(m, camera.matrixWorld);
+    cam.matrix.copy(cam.matrixWorld);
+    cam.matrix.decompose(cam.position, cam.quaternion, cam.scale);
+    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
   };
   const make = (def: PlaceDef): Slot => {
     const camera = new PerspectiveCamera(70, 1, REALM.near, REALM.far);
@@ -374,6 +392,13 @@ function boot(config: RealmConfig, first: PlaceId) {
     renderer.setRenderTarget(null);
     for (const o of culled) o.frustumCulled = true;
   }
+  const tell = (slot: Slot, ready: boolean) => {
+    for (const s of slots.values()) {
+      if (s === slot || !s.place) continue;
+      s.place.neighbour?.(slot.def.id, ready);
+      if (ready && s.ready) slot.place!.neighbour?.(s.def.id, true);
+    }
+  };
   const finish = (slot: Slot, place: Place) => {
     slot.place = place;
     slot.builder = null;
@@ -391,6 +416,7 @@ function boot(config: RealmConfig, first: PlaceId) {
         if (r.done) {
           slot.warming = null;
           slot.ready = !slot.gone;
+          if (slot.ready) tell(slot, true);
         } else if (r.value === WAIT) break;
       }
       slices.push(performance.now() - t);
@@ -415,6 +441,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     const slot = slots.get(id)!;
     slot.gone = true;
     slots.delete(id);
+    if (slot.ready) tell(slot, false);
     activate(slot, false);
     slot.offs.splice(0).forEach((off) => off());
     slot.place?.dispose();
@@ -432,7 +459,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     activate(old, false);
     current = to;
     activate(slot, true);
-    io.camera = slot.ctx.camera;
+    io.camera = slot.place.aim ?? slot.ctx.camera;
     canvas.dataset.testid = `${to}-canvas`;
     slot.place.enter({ kind: "cross", h });
     crossed = true;
@@ -442,10 +469,24 @@ function boot(config: RealmConfig, first: PlaceId) {
     return true;
   };
 
+  const behind = (id: PlaceId) => {
+    for (const l of config.links) {
+      if (!l.sky) continue;
+      const [a, b] = linkSides(l.edge);
+      if (a !== id && b !== id) continue;
+      const there = slots.get(a === id ? b : a);
+      if (there?.ready && there.place && (id === current || there.def.id !== current)) return { edge: l.edge, there };
+    }
+    return null;
+  };
+
+  const urgency = new Map<PlaceId, number>();
+  const rank = (s: Slot) => (s.def.id === current ? -1 : (urgency.get(s.def.id) ?? 2));
   const stream = () => {
     const here = slots.get(current)!.place!;
     const feet = here.feet();
     const near = new Set<PlaceId>([current]);
+    urgency.clear();
     for (const l of config.links) {
       const sides = linkSides(l.edge);
       if (!sides.includes(current)) continue;
@@ -454,8 +495,18 @@ function boot(config: RealmConfig, first: PlaceId) {
       const d = Math.hypot(feet.x - o[0], feet.y - o[1], feet.z - o[2]);
       if (d < (slots.has(other) ? l.unload : l.load)) {
         near.add(other);
+        urgency.set(other, Math.min(urgency.get(other) ?? Infinity, d / l.load));
         if (!slots.has(other)) void load(other, null);
       }
+    }
+    for (const id of [...near]) {
+      if (id === current) continue;
+      const sky = behind(id);
+      const place = slots.get(id)?.place;
+      if (!sky || !place) continue;
+      const at = place.feet();
+      const o = frameOf(sky.edge, id).origin;
+      if (Math.hypot(at.x - o[0], at.y - o[1], at.z - o[2]) < config.links.find((l) => l.edge === sky.edge)!.unload) near.add(sky.there.def.id);
     }
     for (const id of [...slots.keys()]) if (!near.has(id)) unload(id);
   };
@@ -508,14 +559,9 @@ function boot(config: RealmConfig, first: PlaceId) {
     frustum.setFromProjectionMatrix(projected);
     if (!frustum.intersectsSphere(portal.bounds)) return;
     const t = performance.now();
-    const m = matrix(portal.link.edge, portal.to).clone().multiply(matrix(portal.link.edge, portal.from).clone().invert());
+    const m = between(portal.link.edge, portal.from, portal.to);
     const cam = there.ctx.camera;
-    cam.matrixAutoUpdate = false;
-    cam.matrixWorldAutoUpdate = false;
-    cam.matrixWorld.multiplyMatrices(m, camera.matrixWorld);
-    cam.matrix.copy(cam.matrixWorld);
-    cam.matrix.decompose(cam.position, cam.quaternion, cam.scale);
-    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    follow(cam, m, camera);
     const side = Math.sign(point.copy(camera.position).sub(portal.center).dot(portal.normal)) || 1;
     clip.setFromNormalAndCoplanarPoint(point.copy(portal.normal).multiplyScalar(-side), portal.center).applyMatrix4(m);
     const rt = view();
@@ -526,8 +572,22 @@ function boot(config: RealmConfig, first: PlaceId) {
     rt.scissor.set(0, 0, r.z, r.w);
     rt.scissorTest = true;
     renderer.setRenderTarget(rt);
-    renderer.setClearColor(there.place.clear, 1);
+    const sky = behind(portal.to);
+    renderer.setClearColor((sky ? sky.there : there).place!.clear, 1);
     renderer.clear();
+    if (sky) {
+      const s = performance.now();
+      const far = sky.there.ctx.camera;
+      const n = between(sky.edge, portal.to, sky.there.def.id);
+      follow(far, n, cam);
+      far.setViewOffset(rt.width, rt.height, r.x, rt.height - r.y - r.w, r.z, r.w);
+      renderer.clippingPlanes = [farClip.copy(clip).applyMatrix4(n)];
+      renderer.render(sky.there.place!.scene, far);
+      far.clearViewOffset();
+      const spent = performance.now() - s;
+      sky.there.idleMs += spent;
+      there.idleMs -= spent;
+    }
     renderer.clippingPlanes = [clip];
     renderer.render(there.place.scene, cam);
     renderer.clippingPlanes = [];
@@ -543,11 +603,20 @@ function boot(config: RealmConfig, first: PlaceId) {
     there.idleMs += performance.now() - t;
   };
 
+
   const draw = () => {
     const here = slots.get(current)!;
     renderer.setRenderTarget(null);
-    renderer.setClearColor(here.place!.clear, 1);
+    const sky = behind(current);
+    renderer.setClearColor((sky ? sky.there : here).place!.clear, 1);
     renderer.clear();
+    if (sky) {
+      const t = performance.now();
+      const cam = sky.there.ctx.camera;
+      follow(cam, between(sky.edge, current, sky.there.def.id), here.ctx.camera);
+      renderer.render(sky.there.place!.scene, cam);
+      sky.there.idleMs += performance.now() - t;
+    }
     renderer.render(here.place!.scene, here.ctx.camera);
     for (const p of portals) if (p.from === current) through(here, p);
     renderer.clearDepth();
@@ -567,7 +636,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     last = now;
     frame++;
     const until = performance.now() + REALM.slice;
-    for (const s of slots.values()) run(s, until);
+    for (const s of [...slots.values()].sort((a, b) => rank(a) - rank(b))) run(s, until);
     const here = slots.get(current);
     if (!here?.place) return;
     const cam = here.ctx.camera;
@@ -638,13 +707,14 @@ function boot(config: RealmConfig, first: PlaceId) {
       if (r.done) finish(slot, r.value);
     }
     slot.ready = true;
+    tell(slot, true);
     if (prev && prev !== slot && prev.place && !prev.gone) {
       prev.place.leave();
       activate(prev, false);
     }
     current = id;
     activate(slot, true);
-    io.camera = slot.ctx.camera;
+    io.camera = slot.place!.aim ?? slot.ctx.camera;
     canvas.dataset.testid = `${id}-canvas`;
     firstRender = true;
     resize();

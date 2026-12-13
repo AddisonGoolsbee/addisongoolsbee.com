@@ -1,12 +1,10 @@
-import type { Navigator } from "@solidjs/router";
-import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
-import { dissolve, leave as handOff, type Handoff } from "../../engine/handoff";
+import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
+import type { Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type Pose, type V3 } from "../../engine/portals";
-import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
-import { createInteract } from "../../engine/interact";
-import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
-import { carryPocket } from "../../pocket/hand";
+import type { Interact } from "../../engine/interact";
+import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
+import { disposeTree, moonlight } from "../../engine/style";
 import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
 import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, type Exit, type Hop } from "./exits";
@@ -14,7 +12,7 @@ import { edgeOpen } from "../../secrets/keys";
 import { createHook } from "./hook";
 import { aim as aimFlight } from "./kit/aim";
 import { createKit } from "./kit/art";
-import { createRuntime } from "./kit/runtime";
+import { buildRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
 import { inGalaxy, outOfGalaxy } from "./sky";
@@ -22,29 +20,26 @@ import { PLANETS } from "./planets";
 import { hiddenPlanets } from "./hidden";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
 import { createRig } from "./rig";
-import { load, loadHere, store, storeHere } from "./save";
+import { load, loadHere, loadMuted, store, storeHere } from "./save";
 import { createSights } from "./sights";
-import type { Sound } from "./sound";
+import { createSound, type Sound } from "./sound";
 
 export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 
 const LAND_TIME = 1.8;
+const BLEND = 1.2;
+const PITCH: [number, number] = [-1.2, 1.0];
+const SPECK = 2;
 
 export interface Hud {
+  root: HTMLElement;
+  connect(sound: Sound): void;
   fade(color: string, opacity: number, ms: number): void;
   started(): void;
+  title(): void;
   lit(n: number, total: number, name: string): void;
   glints(n: number): void;
-}
-
-export interface GalaxyOptions {
-  root: HTMLElement;
-  canvas: HTMLCanvasElement;
-  reducedMotion: boolean;
-  arrival: Handoff | null;
-  sound: Sound;
-  hud: Hud;
-  navigate: Navigator;
+  handoff(route: string, h: Handoff): void;
 }
 
 export type Mode = "arrive" | "play" | "leave";
@@ -53,21 +48,28 @@ const blank = (): MoveInput => ({ x: 0, z: 0, run: false, jump: false, crouch: f
 const v3 = (p: V3) => new Vector3(p[0], p[1], p[2]);
 const arr = (p: Vector3): V3 => [p.x, p.y, p.z];
 const exitOf = new Map(EXITS.map((x) => [`wick-${x.id}`, x]));
+const smooth = (x: number) => {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+};
 
-export function startGalaxy(o: GalaxyOptions) {
-  const { root, canvas, reducedMotion: reduced, sound, hud } = o;
-  const renderer = createRenderer(canvas);
+export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
+  const { camera, look, controls, touch, interact, reduced } = ctx;
+  const sound = createSound();
+  ctx.own(() => sound.dispose());
+  let hud: Hud | null = null;
+  let alive = true;
   const scene = new Scene();
-  const camera = new PerspectiveCamera(62, 1, 0.05, 1400);
   const aim = new PerspectiveCamera(62, 1, 0.05, 50);
-  scene.add(camera);
   const kit = createKit();
   const backdrop = createBackdrop(kit);
   scene.add(backdrop.group);
-  const sights = createSights(kit, root.clientWidth < root.clientHeight ? "tall" : "wide");
+  yield;
+  const sights = createSights(kit, innerWidth < innerHeight ? "tall" : "wide");
   scene.add(sights.group);
   sights.fonts(() => alive);
   moonlight(scene, { sun: 2.1, sky: 1.2 });
+  yield;
 
   const saved = load();
   const lit = new Set(saved.lit);
@@ -79,9 +81,6 @@ export function startGalaxy(o: GalaxyOptions) {
   const character = new CharacterController(world, { position: WICK.center.clone().add(new Vector3(0, WICK.radius, 0)), ...PLAYER });
   const moves = new Moves(character);
   const grabber = new Grabber(world, character.body);
-  const look = new Look({ pitchRange: [-1.2, 1.0], pitch: -0.25 });
-  const controls = new Controls();
-  const touch = createTouchControls(root, controls);
   const crouch = document.createElement("button");
   crouch.type = "button";
   crouch.dataset.testid = "touch-crouch";
@@ -96,9 +95,7 @@ export function startGalaxy(o: GalaxyOptions) {
   crouch.addEventListener("pointerup", crouchOn(false));
   crouch.addEventListener("pointercancel", crouchOn(false));
   crouch.addEventListener("pointerleave", crouchOn(false));
-  touch.actions.prepend(crouch);
-  const binding = bindLook(canvas, look, { controls, claim: touch.claim });
-  const hand = carryPocket(scene, camera);
+  ctx.own(() => crouch.remove());
 
   const aimDir = new Vector3();
   const aimWith = () => aimDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -106,17 +103,7 @@ export function startGalaxy(o: GalaxyOptions) {
     if (grabber.held) return;
     if (grabber.grab(body, body.position.clone(), aim.position)) sound.click();
   };
-  const interact = createInteract({
-    root,
-    surface: canvas,
-    camera: aim,
-    look,
-    intercept: (source) => {
-      if (!grabber.held) return false;
-      if (source !== "key") grabber.throw(aimWith().clone(), character.up);
-      return true;
-    },
-  });
+  const targets = Object.create(interact, { register: { value: ctx.register } }) as Interact;
 
   const planets = new Group();
   scene.add(planets);
@@ -132,16 +119,16 @@ export function startGalaxy(o: GalaxyOptions) {
     events.push(e);
     if (events.length > 60) events.shift();
   };
-  let mode: Mode = "arrive";
+  let mode: Mode = "play";
   let deaths = 0;
-  const runtime = createRuntime({
+  const runtime = yield* buildRuntime({
     world,
     scene: planets,
     kit,
     reduced,
     character,
     moves,
-    interact,
+    interact: targets,
     look,
     planets: [...PLANETS, ...hiddenPlanets(grabber)],
     lit,
@@ -158,13 +145,13 @@ export function startGalaxy(o: GalaxyOptions) {
     onLit: (b: Beacon) => {
       dirty = true;
       sound.lit();
-      hud.lit(lit.size, runtime.beacons.length, b.name);
+      hud?.lit(lit.size, runtime.beacons.length, b.name);
       note(`lit:${b.id}`);
     },
     onGlint: () => {
       dirty = true;
       sound.glint(runtime.t);
-      hud.glints(glints.size);
+      hud?.glints(glints.size);
       note("glint");
     },
     onPetal: (_b, open) => sound.petal(open),
@@ -173,22 +160,21 @@ export function startGalaxy(o: GalaxyOptions) {
       sound.bloom();
       note(`fly:${b.id}`);
       const exit = exitOf.get(b.id);
-      if (exit && edgeOpen(exit.edge, "galaxy")) depart(exit);
+      if (exit && edgeOpen(exit.edge, "galaxy") && (exit.edge !== "moon-pad" || ctx.ready("moon"))) depart(exit);
     },
     onDie: (reason) => {
       deaths++;
       sound.die();
       note(`died:${reason}`);
-      hud.fade("#05070f", 0.85, 160);
-      later(0.34, () => hud.fade("#05070f", 0, 280));
+      hud?.fade("#05070f", 0.85, 160);
+      later(0.34, () => hud?.fade("#05070f", 0, 280));
     },
   });
 
   const avatar = createAvatar(kit, character, moves, reduced);
   scene.add(avatar.root);
   const rig = createRig(camera, character, world, look);
-  hud.lit(lit.size, runtime.beacons.length, "");
-  hud.glints(glints.size);
+  yield;
 
   const offMoves = moves.on((e) => {
     note(e.kind);
@@ -206,9 +192,12 @@ export function startGalaxy(o: GalaxyOptions) {
   const timers: { at: number; run: () => void }[] = [];
   let clock = 0;
   const later = (s: number, run: () => void) => timers.push({ at: clock + s, run });
-  let alive = true;
+  let titled = false;
   let pending: { route: string; handoff: Handoff } | null = null;
+  let hand: (() => Pose) | null = null;
+  let homing: Leg | null = null;
   let ride: { leg: Leg; t: number; finish: () => void } | null = null;
+  let blend = -1;
 
   const persist = () => {
     storeHere(runtime.last);
@@ -243,17 +232,25 @@ export function startGalaxy(o: GalaxyOptions) {
     character.launch(leg.v0, leg.time / 0.85 + 0.5);
   };
 
+  const eyeAt = new Vector3();
+  const lift = new Vector3();
   const pose = (velocity: V3): Pose => {
     const p = look.pitch;
     const view = character.heading(new Vector3()).multiplyScalar(Math.cos(p)).addScaledVector(character.up, Math.sin(p));
     return { position: arr(character.feet), look: arr(view), velocity };
   };
+  const seen = (): Pose => {
+    const feet = camera.position.clone().sub(lift.copy(character.eye(1, eyeAt)).sub(character.feet));
+    return { position: arr(feet), look: arr(camera.getWorldDirection(new Vector3())), velocity: arr(character.body.velocity) };
+  };
 
   const depart = (x: Exit) => {
     mode = "leave";
     const frame = frameOf(x.edge, "galaxy");
+    const moon = x.edge === "moon-pad";
     if (reduced) {
-      pending = { route: x.route, handoff: { edge: x.edge, ...x.end } };
+      if (moon) hand = () => endOf(x);
+      else pending = { route: x.route, handoff: { edge: x.edge, ...x.end } };
       return;
     }
     const end = endOf(x);
@@ -262,9 +259,13 @@ export function startGalaxy(o: GalaxyOptions) {
     const facing = frameQuaternion(up, ahead);
     const fly = (path: Hop[], from: Vector3, v0: Vector3, turn: Quaternion, pitch: number) => {
       const [hop, ...rest] = path;
-      start({ from, v0, to: hop.to, v1: hop.v, time: hop.time, turn: [turn, facing], pitch: [pitch, x.end.pitch] }, () =>
-        rest.length ? fly(rest, hop.to.clone(), hop.v.clone(), facing, x.end.pitch) : (pending = { route: x.route, handoff: { edge: x.edge, ...outOfGalaxy(x.edge, relative(frame, pose(end.velocity))) } }),
-      );
+      const leg: Leg = { from, v0, to: hop.to, v1: hop.v, time: hop.time, turn: [turn, facing], pitch: [pitch, x.end.pitch] };
+      if (moon && !rest.length) homing = leg;
+      start(leg, () => {
+        if (rest.length) fly(rest, hop.to.clone(), hop.v.clone(), facing, x.end.pitch);
+        else if (moon) hand = seen;
+        else pending = { route: x.route, handoff: { edge: x.edge, ...outOfGalaxy(x.edge, relative(frame, pose(end.velocity))) } };
+      });
     };
     fly(hops(x, character.ride), character.body.position.clone(), character.body.velocity.clone(), frameQuaternion(character.up, character.heading()), look.pitch);
   };
@@ -275,20 +276,26 @@ export function startGalaxy(o: GalaxyOptions) {
     const up = v3(frame.up);
     const ahead = v3(absolute(frame, { ...h, pitch: 0 }).look);
     const landing = runtime.spotOf(spot);
+    mode = "arrive";
+    titled = h.edge === "moon-pad";
     character.forward.copy(ahead);
     character.teleport(v3(from.position), up);
+    look.pitchRange = [Math.min(PITCH[0], h.pitch), Math.max(PITCH[1], h.pitch)];
     look.set(0, h.pitch);
     if (reduced) {
+      look.pitchRange = [...PITCH];
       runtime.land(landing);
       mode = "play";
       return;
     }
     const target = landing.at.clone().addScaledVector(landing.up, character.ride - 0.25);
-    const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => aimFlight(world.fields, approach, target, LAND_TIME, world.fixed / world.substeps));
+    const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => aimFlight(world.fields, approach, target, LAND_TIME, world.fixed));
     const fly = (i: number) =>
-      start(legs[i], () =>
-        i + 1 < legs.length ? fly(i + 1) : runtime.fly({ id: `${h.edge}-arrive`, planet: "space", pad: { at: legs[i].to, up: landing.up.clone() }, to: spot, time: LAND_TIME, need: 0, tint: "moon" }, character.body.position.clone()),
-      );
+      start(legs[i], () => {
+        if (i + 1 < legs.length) return fly(i + 1);
+        look.pitchRange = [...PITCH];
+        runtime.fly({ id: `${h.edge}-arrive`, planet: "space", pad: { at: legs[i].to, up: landing.up.clone() }, to: spot, time: LAND_TIME, need: 0, tint: "moon" }, character.body.position.clone());
+      });
     fly(0);
   };
 
@@ -302,19 +309,11 @@ export function startGalaxy(o: GalaxyOptions) {
     if (reduced) {
       runtime.land(to);
       mode = "play";
-      hud.started();
       return;
     }
+    mode = "arrive";
     runtime.fly({ id: "moon-arrive", planet: "space", pad: { at: from, up: new Vector3(0, 1, 0) }, to: "wick", time: 2.8, need: 0, tint: "moon" }, from);
   };
-  const handed = o.arrival && ARRIVALS[o.arrival.edge];
-  const here = o.arrival ? null : loadHere();
-  if (o.arrival && handed) arrive(o.arrival, handed);
-  else if (here && runtime.planets.has(here)) {
-    runtime.last = here;
-    runtime.land(runtime.spotOf(here));
-    mode = "play";
-  } else arriveFromMoon();
 
   const input = blank();
   const simulate = (dt: number, given: MoveInput | null) => {
@@ -343,68 +342,43 @@ export function startGalaxy(o: GalaxyOptions) {
     world.sync();
     if (mode === "arrive" && !runtime.flying && character.grounded) {
       mode = "play";
-      hud.started();
+      hud?.started();
     }
   };
 
+  const eyeView = new Quaternion();
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
     rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying: !!runtime.flying || !!ride || mode === "arrive", sprinting: character.sprinting, reduced, snap });
-    aim.position.copy(camera.position).addScaledVector(aimWith(), Math.max(0, rig.distance - 0.4));
+    character.eye(world.alpha, eyeAt);
+    if (blend >= 0) {
+      blend += dt;
+      camera.position.lerpVectors(eyeAt, camera.position, smooth(blend / BLEND));
+      if (blend >= BLEND) blend = -1;
+    }
+    if (homing && (hand || ride?.leg === homing)) {
+      const left = ride ? homing.time - ride.t : 0;
+      const e = smooth(1 - left / BLEND);
+      camera.position.lerp(eyeAt, e);
+      camera.quaternion.slerp(character.view(look.pitch, eyeView), e);
+    }
+    camera.updateMatrixWorld();
+    aim.position.copy(camera.position).addScaledVector(aimWith(), Math.max(0, camera.position.distanceTo(eyeAt) - 0.4));
     aim.quaternion.copy(camera.quaternion);
     aim.fov = camera.fov;
     aim.aspect = camera.aspect;
     aim.updateProjectionMatrix();
     aim.updateMatrixWorld();
     avatar.update(dt, world.alpha);
-    avatar.root.visible = rig.distance > 1.1;
+    avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing ? 2 : 1.1);
     runtime.frame(dt, camera.position);
     sights.update(runtime.t, reduced);
-    interact.update();
-    hand.update(dt);
   };
-
-  const resize = () => fit(renderer, camera, root, 62);
-  const ro = new ResizeObserver(resize);
-  ro.observe(root);
-  resize();
-  place(0, true);
 
   let paused = false;
-  let shown = false;
-  const render = () => renderer.render(scene, camera);
-  let raf = 0;
-  let last = performance.now();
-  let saveT = 0;
-  const loop = (now: number) => {
-    raf = requestAnimationFrame(loop);
-    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
-    last = now;
-    binding.suspend(mode === "leave");
-    if (!paused) {
-      simulate(dt, null);
-      place(dt);
-    }
-    render();
-    if (!shown) {
-      shown = true;
-      dissolve();
-    }
-    if (pending && alive) {
-      persist();
-      alive = false;
-      handOff(o.navigate, pending.route, pending.handoff, canvas);
-    }
-    hook.write();
-    saveT += dt;
-    if (saveT > 4) {
-      saveT = 0;
-      persist();
-    }
-  };
-
   const hook = createHook({
-    root,
+    root: () => hud?.root ?? null,
+    canvas: ctx.renderer.domElement,
     events,
     world,
     character,
@@ -429,7 +403,6 @@ export function startGalaxy(o: GalaxyOptions) {
       simulate(dt, i);
       place(dt);
     },
-    render,
     start: (planet) => {
       ride = null;
       mode = "play";
@@ -438,7 +411,7 @@ export function startGalaxy(o: GalaxyOptions) {
       runtime.resetPlanet(planet);
       runtime.land(runtime.spotOf(planet));
       place(1 / 60, true);
-      hud.started();
+      hud?.started();
     },
     onPiece: (fn) => {
       pieceListeners.add(fn);
@@ -453,52 +426,155 @@ export function startGalaxy(o: GalaxyOptions) {
     },
   });
 
-  const onKey = (e: KeyboardEvent) => {
+  ctx.listen("keydown", (e) => {
     if (e.code === "KeyQ" && !e.repeat && grabber.held) grabber.release();
-  };
-  window.addEventListener("keydown", onKey);
+  });
+  ctx.listen("pagehide", persist);
 
-  const onVisibility = () => {
-    cancelAnimationFrame(raf);
-    if (document.hidden) {
-      persist();
-      return;
+  const enter = (entry: Entry) => {
+    for (const s of specks) s.o.layers.set(0);
+    scene.matrixWorldAutoUpdate = true;
+    look.pitchRange = [...PITCH];
+    touch.actions.prepend(crouch);
+    sound.setMuted(loadMuted());
+    hook.install();
+    if (entry.kind === "cross") {
+      rig.match(camera.fov);
+      arrive(entry.h, ARRIVALS[entry.h.edge]!);
+      blend = reduced ? -1 : 0;
+    } else {
+      const h = cold?.handoff;
+      const spot = h && ARRIVALS[h.edge];
+      const here = h ? null : loadHere();
+      if (h && spot) arrive(h, spot);
+      else if (here && runtime.planets.has(here)) {
+        runtime.last = here;
+        runtime.land(runtime.spotOf(here));
+        look.set(0, -0.25);
+        mode = "play";
+      } else arriveFromMoon();
     }
-    last = performance.now();
-    raf = requestAnimationFrame(loop);
+    place(0, true);
+    if (hud && titled && mode === "arrive") hud.title();
+    if (hud && mode === "play") hud.started();
   };
-  document.addEventListener("visibilitychange", onVisibility);
-  window.addEventListener("pagehide", persist);
-  onVisibility();
-  if (mode === "play") hud.started();
 
+  const settle = () => {
+    runtime.land(runtime.spotOf("wick"));
+    mode = "play";
+    place(0, true);
+    avatar.root.visible = false;
+  };
+  settle();
+
+  const specks: { o: Object3D; at: Vector3; r: number }[] = [];
+  let sized = false;
+  const ball = new Sphere();
+  const size = () => {
+    sized = true;
+    specks.length = 0;
+    scene.updateMatrixWorld(true);
+    scene.matrixWorldAutoUpdate = false;
+    scene.traverse((o) => {
+      const m = o as InstancedMesh;
+      if (!m.geometry) return;
+      if (m.isInstancedMesh) {
+        if (!m.boundingSphere) m.computeBoundingSphere();
+        ball.copy(m.boundingSphere!);
+      } else {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        ball.copy(m.geometry.boundingSphere!);
+      }
+      ball.applyMatrix4(m.matrixWorld);
+      specks.push({ o, at: ball.center.clone(), r: ball.radius });
+    });
+  };
+  const cull = () => {
+    if (!sized) size();
+    const px = ctx.renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    for (const s of specks) s.o.layers.set((2 * s.r * px) / Math.max(1e-3, camera.position.distanceTo(s.at)) < SPECK ? 1 : 0);
+  };
+
+  let saveT = 0;
   return {
+    scene,
+    clear: "#05070f",
+    aim,
+    feet: () => character.feet,
+    enter,
+    leave() {
+      persist();
+      grabber.release();
+      crouch.remove();
+      hook.dispose();
+      runtime.away();
+      sound.hold("mute", false);
+      avatar.root.visible = false;
+      ride = null;
+      homing = null;
+      hand = null;
+      blend = -1;
+      sized = false;
+    },
+    frame(dt) {
+      if (!paused) {
+        simulate(dt, null);
+        place(dt);
+      }
+      if (hand && alive) {
+        if (ctx.cross("moon-pad", hand(), "ride")) return;
+      }
+      hook.write();
+      saveT += dt;
+      if (saveT > 4) {
+        saveT = 0;
+        persist();
+      }
+    },
+    idle(dt) {
+      clock += dt;
+      sights.update(clock, reduced);
+      sights.group.updateMatrixWorld(true);
+      cull();
+    },
+    neighbour(id, ready) {
+      if (id !== "moon") return;
+      for (const o of backdrop.moon) o.visible = !ready;
+      sights.card.visible = !ready;
+    },
+    attach(h) {
+      hud = h as Hud | null;
+      if (!hud) return;
+      hud.connect(sound);
+      hud.lit(lit.size, runtime.beacons.length, "");
+      hud.glints(glints.size);
+      if (!ctx.current()) return;
+      if (titled && mode === "arrive") hud.title();
+      if (mode === "play") hud.started();
+    },
+    after() {
+      if (!pending || !alive || !hud) return;
+      persist();
+      alive = false;
+      hud.handoff(pending.route, pending.handoff);
+    },
+    pause(hidden) {
+      if (hidden) persist();
+    },
     dispose() {
       if (alive) persist();
       alive = false;
-      cancelAnimationFrame(raf);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", persist);
-      window.removeEventListener("keydown", onKey);
-      ro.disconnect();
       hook.dispose();
       offRide();
       offMoves();
       runtime.dispose();
       avatar.dispose();
-      interact.dispose();
-      hand.dispose();
       grabber.release();
       moves.dispose();
       character.dispose();
-      binding.dispose();
-      touch.dispose();
       world.clear();
       disposeTree(scene);
       kit.dispose();
-      disposeShared();
-      renderer.dispose();
-      renderer.forceContextLoss();
     },
   };
 }

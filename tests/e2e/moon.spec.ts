@@ -44,7 +44,7 @@ async function recordHandoffs(page: Page) {
     w.__pushed = [];
     const push = history.pushState.bind(history);
     history.pushState = (state, ...rest) => {
-      w.__pushed.push(JSON.parse(JSON.stringify(state)));
+      w.__pushed.push(structuredClone(state));
       return push(state, ...rest);
     };
   });
@@ -378,22 +378,35 @@ test.describe("the moon", () => {
     expect(Math.hypot(after[0] - jug[0], after[1] - jug[1], after[2] - jug[2])).toBeGreaterThan(0.3);
   });
 
-  test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up and hands you to the galaxy", async ({ page }) => {
+  test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up into the galaxy without a cut", async ({ page }) => {
     await recordHandoffs(page);
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
-    await page.waitForTimeout(3_500);
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
+    await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
+    await frames(page, 30);
     await expect(page).toHaveURL(/\/moon$/);
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
     await jump(page);
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
     await expect(world(page)).toHaveAttribute("data-mode", "launch");
-    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 20_000 });
-    const sent = await lastHandoff(page);
-    expect(sent?.edge).toBe("moon-pad");
-    expect(sent!.offset[1]).toBeGreaterThan(55);
-    expect(Math.hypot(sent!.offset[0], sent!.offset[2])).toBeLessThan(1.5);
-    expect(sent!.velocity[1]).toBeGreaterThan(20);
+    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 30_000 });
+    const galaxy = page.getByTestId("galaxy-world");
+    await expect(galaxy).toHaveAttribute("data-mode", "arrive");
+    const feet = (await galaxy.getAttribute("data-pos"))!.split(" ").map(Number);
+    const pad = await page.evaluate(async (path) => (await import(path)).frameOf("moon-pad", "galaxy"), "/src/engine/portals.ts");
+    const rel = feet.map((c, i) => c - pad.origin[i]);
+    const up = rel.reduce((sum, c, i) => sum + c * pad.up[i], 0);
+    expect(up).toBeGreaterThan(55);
+    expect(Math.hypot(...rel)).toBeLessThan(80);
+    expect(await sameDocument(page)).toBe(true);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await lastHandoff(page)).toBeNull();
+    expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
+    await expect(page.getByTestId("galaxy-canvas")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "the shoal" })).toBeVisible();
+    await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+    await expect(galaxy).toHaveAttribute("data-planet", "wick");
   });
 
   test("the escape pod from the station drops onto the pod site, opens, and stays there on the next visit", async ({ page }) => {
@@ -492,7 +505,7 @@ test.describe("the moon", () => {
 
   test("looking down on the rungs, W climbs down the one shaft into the vault without a cut", async ({ page }) => {
     await onRungs(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
-    await page.waitForFunction(() => window.__realm!.stats().ready.includes("vault"), null, { timeout: 30_000 });
+    await page.waitForFunction(() => ["vault", "galaxy"].every((id) => window.__realm!.stats().ready.includes(id)), null, { timeout: 60_000 });
     await page.keyboard.down("KeyW");
     await expect(world(page)).toHaveAttribute("data-climb", "rungs");
     await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
@@ -501,6 +514,7 @@ test.describe("the moon", () => {
     await page.keyboard.up("KeyW");
     expect(await sameDocument(page)).toBe(true);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await page.evaluate(() => window.__realm!.stats().loaded)).toContain("galaxy");
     expect(at.y).toBeGreaterThan(27 - 5);
     expect(at.y).toBeLessThan(27 - 2.9);
     expect(at.x).toBeGreaterThan(0.2);
@@ -591,12 +605,20 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-found", /hatch/);
     await page.evaluate(async () => {
       const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+      const phases: string[] = ((window as unknown as { __phases: string[] }).__phases = []);
+      const sample = () => {
+        const p = document.querySelector<HTMLElement>("[data-testid=vault]")?.dataset.phase;
+        if (p && phases.at(-1) !== p) phases.push(p);
+        requestAnimationFrame(sample);
+      };
+      sample();
       const up = v.normalize(t.HATCH);
       window.__moon!.stand(v.scale(up, t.surfaceRadius(up) + 0.6), v.scale(t.SPAWN, t.RADIUS));
     });
     await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
-    await expect(page.getByTestId("vault")).toHaveAttribute("data-phase", "fall");
     await expect(page.getByTestId("vault")).toHaveAttribute("data-phase", "walk", { timeout: 30_000 });
+    const phases = await page.evaluate(() => (window as unknown as { __phases: string[] }).__phases);
+    expect(phases.slice(phases.indexOf("fall"))).toEqual(["fall", "walk"]);
     await page.goBack();
     await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play");
