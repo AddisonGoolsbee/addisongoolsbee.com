@@ -12,6 +12,7 @@ export const FOYER_HOLES = {
   corridor: { wall: "e", at: -2.6, size: [DOOR_W, DOOR_H], trim: "gold" },
   square: { wall: "n", at: -1.5, size: [DOOR_W, DOOR_H], trim: "gold" },
   watched: { wall: "s", at: 2.2, size: [DOOR_W, DOOR_H], trim: "gold" },
+  sideways: { wall: "e", at: 2.6, size: [DOOR_W, DOOR_H], trim: "plum" },
 } satisfies Record<string, Hole>;
 
 export const DIMPLES: [number, number][] = [
@@ -154,3 +155,43 @@ export const TORUS: RoomSpec = {
   ceiling: "ink",
   holes: Object.values(TORUS_HOLES),
 };
+
+export const SIDEWAYS = { center: [0, -20, 0] as [number, number, number], size: [6, 6, 12] as [number, number, number], steps: 8, rise: 0.3, tread: 0.4, reach: 1.5 };
+export const SIDEWAYS_TOP = SIDEWAYS.steps * SIDEWAYS.rise;
+
+const sw = SIDEWAYS.size;
+export const SIDEWAYS_HOLES = {
+  entry: { wall: "n", at: -sw[0] / 2 + DOOR_H / 2, size: [DOOR_H, DOOR_W], sill: (sw[1] - DOOR_W) / 2 },
+  exit: { wall: "s", at: -sw[0] / 2 + SIDEWAYS_TOP + DOOR_H / 2, size: [DOOR_H, DOOR_W], sill: (SIDEWAYS.reach - DOOR_W) / 2 },
+} satisfies Record<string, Hole>;
+
+export const SIDEWAYS_ROOM: RoomSpec = {
+  center: SIDEWAYS.center,
+  size: SIDEWAYS.size,
+  wall: "dusk",
+  floor: ["paper-dim", "plum-deep"],
+  ceiling: "night",
+  holes: Object.values(SIDEWAYS_HOLES),
+  band: { height: 0.9, tint: "plum", rail: "gold" },
+};
+
+export const MIRROR = { size: [2.4, 2.8] as [number, number] };
+
+const mirrorHoles = (exit: boolean): Hole[] => [
+  { wall: "w", at: 0, size: [DOOR_W, DOOR_H], trim: "gold" },
+  { wall: "e", at: 0, size: MIRROR.size, trim: "gold" },
+  ...(exit ? [{ wall: "s", at: -2, size: [DOOR_W, DOOR_H], trim: "gold" } satisfies Hole] : []),
+];
+
+const mirrorRoom = (center: [number, number, number], exit: boolean): RoomSpec => ({
+  center,
+  size: [8, 3.6, 8],
+  wall: "moonlit",
+  floor: ["lagoon-deep", "night"],
+  ceiling: "ink",
+  holes: mirrorHoles(exit),
+  band: { height: 1, tint: "turquoise", rail: "gold" },
+});
+
+export const MIRROR_A = mirrorRoom([38, 0, -32], false);
+export const MIRROR_B = mirrorRoom([-10, 0, -44], true);

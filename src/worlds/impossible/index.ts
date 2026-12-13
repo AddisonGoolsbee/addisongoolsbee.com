@@ -10,10 +10,13 @@ import { hasKey } from "../../secrets/keys";
 import { buildAvatar } from "./avatar";
 import { buildBurrow, buildNiche } from "./burrow";
 import { releaseKit, trim, type Build } from "./kit";
+import { JUG_SCALE } from "../inside/layout";
 import { buildLabDoor } from "./labDoor";
-import { BOOTH_DOOR, DOOR_H, DOOR_W, LAB_DOOR, OVERLOOK_HOLES, PEEP, RING, SHELF, SQUARE_A, SQUARE_A_DOOR, SQUARE_B, SQUARE_B_DOOR } from "./layout";
+import { BOOTH_DOOR, DOOR_H, DOOR_W, LAB_DOOR, MIRROR, MIRROR_A, MIRROR_B, OVERLOOK_HOLES, PEEP, RING, SHELF, SQUARE_A, SQUARE_A_DOOR, SQUARE_B, SQUARE_B_DOOR } from "./layout";
+import { buildMirror, reflection } from "./mirror";
 import { buildOverlook } from "./overlook";
 import { buildPlate } from "./plate";
+import { buildSideways } from "./sideways";
 import { buildCorridor, buildFoyer, buildHall } from "./rooms";
 import { buildSquare } from "./square";
 import { buildStairs } from "./stairs";
@@ -39,13 +42,14 @@ export interface ImpossibleHost {
   depart(route: string, handoff: Handoff): void;
 }
 
-const CELLS = ["foyer", "hall", "corridor", "squareA", "squareB", "stairs", "overlook", "watched", "torus", "burrow"] as const;
+const CELLS = ["foyer", "hall", "corridor", "squareA", "squareB", "stairs", "overlook", "watched", "torus", "burrow", "sideways", "mirrorA", "mirrorB"] as const;
 type Cell = (typeof CELLS)[number];
 
 const DOOR: [number, number] = [DOOR_W, DOOR_H];
 const X = new Vector3(1, 0, 0);
 const Z = new Vector3(0, 0, 1);
 const Y = new Vector3(0, 1, 0);
+const TOUCH = 0.45;
 
 export function mountImpossible(h: ImpossibleHost) {
   const { world, portals, scene } = h;
@@ -76,6 +80,11 @@ export function mountImpossible(h: ImpossibleHost) {
   const watched = buildWatched(build("watched"));
   const torus = buildTorus(build("torus"));
   const burrow = buildBurrow(build("burrow"));
+  const sideways = buildSideways(build("sideways"));
+  world.fields.push(sideways.field);
+  const mirrorA = buildMirror(build("mirrorA"), MIRROR_A, 1);
+  const mirrorB = buildMirror(build("mirrorB"), MIRROR_B, -1);
+  const out = mirrorB.out!;
   const offCells = [...groups].map(([name, g]) => portals.cell(name, [g]));
 
   const door = buildLabDoor(world, h.door);
@@ -88,6 +97,14 @@ export function mountImpossible(h: ImpossibleHost) {
   const avatar = buildAvatar();
   avatar.group.visible = false;
   scene.add(avatar.group);
+  const twins = [
+    { seen: "mirrorB", group: buildAvatar().group, map: reflection(mirrorB.glass, mirrorA.glass), home: "mirrorA", near: mirrorB.glass.clone().invert() },
+    { seen: "mirrorA", group: buildAvatar().group, map: reflection(mirrorA.glass, mirrorB.glass), home: "mirrorB", near: mirrorA.glass.clone().invert() },
+  ] as const;
+  for (const t of twins) {
+    t.group.matrixAutoUpdate = false;
+    groups.get(t.home)!.add(t.group);
+  }
 
   const view = new Vector3();
   const facing = (dir: Vector3) => h.camera.getWorldDirection(view).dot(dir) > 0;
@@ -115,6 +132,10 @@ export function mountImpossible(h: ImpossibleHost) {
   portals.add({ id: "back-out", at: torus.e, to: foyer.square, size: DOOR, from: "torus", into: "foyer", open: () => !facing(X) && !hasKey("lost") });
   portals.pair("burrow", { at: hall.burrow, cell: "hall" }, { at: burrow.start, cell: "burrow" }, DOOR);
   portals.pair("mouse", { at: burrow.end, cell: "burrow" }, { at: hall.mouse, cell: "hall" }, DOOR);
+  portals.pair("sideways", { at: foyer.sideways, cell: "foyer" }, { at: sideways.entry, cell: "sideways" }, DOOR);
+  portals.pair("sideways-out", { at: sideways.exit, cell: "sideways" }, { at: mirrorA.west, cell: "mirrorA" }, DOOR);
+  portals.pair("mirror", { at: mirrorA.glass, cell: "mirrorA" }, { at: mirrorB.glass, cell: "mirrorB" }, MIRROR.size);
+  portals.add({ id: "mirror-back", at: mirrorB.west, to: sideways.exit, size: DOOR, from: "mirrorB", into: "sideways" });
 
   const jugs: { id: string; jug: Jug; untrack: () => void; unregister: () => void }[] = [];
   const placeJug = (id: string, cell: Cell, at: Vector3, scale = 1) => {
@@ -143,6 +164,7 @@ export function mountImpossible(h: ImpossibleHost) {
     door.step(dt);
     plate.step(dt, jugs.filter((j) => j.jug.object.scale.x > 0.9).map((j) => j.jug.body));
     watched.step(dt, [h.character.feet, ...loose().map((b) => b.position)]);
+    out.step(dt, hasKey("inside"));
   });
   let gone = false;
   const offEnd = world.onStepEnd(() => {
@@ -154,6 +176,11 @@ export function mountImpossible(h: ImpossibleHost) {
       jug.body.updateInertia();
     }
     const b = h.character.body;
+    if (gone) return;
+    if (portals.current === "mirrorB" && out.lift > DOOR_H - 0.2 && crossing(out.inverse, DOOR_W, DOOR_H, b.previous.position, b.position) >= 0) {
+      gone = true;
+      h.depart("/inside", { edge: "jug", offset: [0, -0.03 * JUG_SCALE, 0], yaw: 0, pitch: -1.2, velocity: [0, -3, -1.5] });
+    }
     if (gone || portals.current !== "torus" || !lost()) return;
     if (crossing(east.inverse, east.width, east.height, b.previous.position, b.position) < 0) return;
     gone = true;
@@ -178,6 +205,11 @@ export function mountImpossible(h: ImpossibleHost) {
     },
     update() {
       avatar.follow(h.character, world.alpha);
+      avatar.group.updateMatrix();
+      for (const t of twins) {
+        t.group.visible = portals.current === t.seen && view.copy(avatar.group.position).applyMatrix4(t.near).z > TOUCH;
+        if (t.group.visible) t.group.matrix.multiplyMatrices(t.map, avatar.group.matrix);
+      }
       watched.reset();
       d.foldCell = portals.current;
       d.foldDoor = door.open.toFixed(2);
@@ -211,9 +243,9 @@ export function mountImpossible(h: ImpossibleHost) {
       },
       origin: () => h.origin.toArray(),
       feet: () => h.character.feet.clone().sub(h.origin).toArray(),
-      stand: (x: number, y: number, z: number, cell: string) => {
+      stand: (x: number, y: number, z: number, cell: string, up: [number, number, number] = [0, 1, 0]) => {
         h.grabber.release();
-        h.character.teleport(h.origin.clone().add(new Vector3(x, y, z)), new Vector3(0, 1, 0));
+        h.character.teleport(h.origin.clone().add(new Vector3(x, y, z)), new Vector3(...up));
         portals.follow(h.character, h.grabber, h.look, cell);
       },
       face: (x: number, y: number, z: number) => {
@@ -226,6 +258,8 @@ export function mountImpossible(h: ImpossibleHost) {
         h.look.set(Math.atan2(-flat.dot(right), flat.dot(fwd)), Math.atan2(vertical, flat.length()));
       },
       layout: () => watched.layout(),
+      up: () => h.character.up.toArray(),
+      exit: () => out.lift,
     },
     dispose() {
       offStep();
@@ -241,9 +275,12 @@ export function mountImpossible(h: ImpossibleHost) {
       for (const off of offCells) off();
       door.dispose();
       plate.dispose();
+      out.dispose();
       for (const b of bodies.splice(0)) world.remove(b);
-      const i = world.fields.indexOf(field);
-      if (i >= 0) world.fields.splice(i, 1);
+      for (const f of [field, sideways.field]) {
+        const i = world.fields.indexOf(f);
+        if (i >= 0) world.fields.splice(i, 1);
+      }
       for (const g of [...groups.values(), door.group, avatar.group, labBits.group]) {
         g.removeFromParent();
         disposeTree(g);

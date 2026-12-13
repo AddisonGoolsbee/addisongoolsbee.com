@@ -28,7 +28,7 @@ export function buildFoyer(b: Build) {
   ])
     block(b, [0.5, y1, 0.5], [x, y1 / 2, z], "turquoise", { outline: true });
   lamp(b, [1.6, 0.05, 1.6], [0, y1 - 0.03, 0], "paper");
-  return { lab: at(FOYER_HOLES.lab), corridor: at(FOYER_HOLES.corridor), square: at(FOYER_HOLES.square), watched: at(FOYER_HOLES.watched), booth: buildBooth(b) };
+  return { lab: at(FOYER_HOLES.lab), corridor: at(FOYER_HOLES.corridor), square: at(FOYER_HOLES.square), watched: at(FOYER_HOLES.watched), sideways: at(FOYER_HOLES.sideways), booth: buildBooth(b) };
 }
 
 function buildBooth(b: Build) {
