@@ -1,7 +1,7 @@
 import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../engine/physics3d";
-import { absolute, frameOf, relative, type Pose, type V3 } from "../../engine/portals";
+import { absolute, frameOf, relative, type EdgeId, type Pose, type V3 } from "../../engine/portals";
 import type { Interact } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { disposeTree, moonlight } from "../../engine/style";
@@ -193,8 +193,11 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const later = (s: number, run: () => void) => timers.push({ at: clock + s, run });
   let titled = false;
   let pending: { route: string; handoff: Handoff } | null = null;
-  let hand: (() => Pose) | null = null;
-  let homing: Leg | null = null;
+  let hand: { edge: EdgeId; pose: () => Pose } | null = null;
+  let homing: number | null = null;
+  let shrink: number | null = null;
+  let pin: Vector3 | null = null;
+  let tail = 0;
   let ride: { leg: Leg; t: number; finish: () => void } | null = null;
   let blend = -1;
 
@@ -226,7 +229,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     character.body.position.copy(along(leg, s, at));
     character.body.velocity.copy(along(leg, ride.t / leg.time, next)).sub(at).divideScalar(h);
   });
-  const start = (leg: Leg, finish: () => void) => {
+  const start = (leg: Leg, finish: () => void, after = 0) => {
+    tail = after;
     ride = { leg, t: 0, finish };
     character.launch(leg.v0, leg.time / 0.85 + 0.5);
   };
@@ -242,29 +246,50 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     const feet = camera.position.clone().sub(lift.copy(character.eye(1, eyeAt)).sub(character.feet));
     return { position: arr(feet), look: arr(camera.getWorldDirection(new Vector3())), velocity: arr(character.body.velocity) };
   };
+  const small = (s: number, out: Vector3) => {
+    const height = lift.copy(character.eye(1, out)).sub(character.feet).dot(character.up);
+    return out.copy(eyeAt).addScaledVector(character.up, -(1 - s) * height);
+  };
+  const hold = (x: Exit) => {
+    const velocity = endOf(x).velocity;
+    pin = character.body.position.clone();
+    hand = { edge: x.edge, pose: () => ({ position: arr(camera.position), look: arr(camera.getWorldDirection(new Vector3())), velocity }) };
+  };
 
   const depart = (x: Exit) => {
     mode = "leave";
     const frame = frameOf(x.edge, "galaxy");
     const moon = x.edge === "moon-pad";
-    if (reduced) {
-      if (moon) hand = () => endOf(x);
-      else pending = { route: x.route, handoff: { edge: x.edge, ...x.end } };
-      return;
-    }
+    const dock = x.edge === "station-dock";
     const end = endOf(x);
     const up = v3(frame.up);
     const ahead = v3(end.look).projectOnPlane(up).normalize();
+    if (reduced) {
+      if (moon) hand = { edge: x.edge, pose: () => end };
+      else if (dock) {
+        character.forward.copy(ahead);
+        character.teleport(v3(end.position), up);
+        look.set(0, x.end.pitch);
+        homing = frame.scale!;
+        hold(x);
+      } else pending = { route: x.route, handoff: { edge: x.edge, ...x.end } };
+      return;
+    }
     const facing = frameQuaternion(up, ahead);
+    if (moon || dock) homing = frame.scale ?? 1;
     const fly = (path: Hop[], from: Vector3, v0: Vector3, turn: Quaternion, pitch: number) => {
       const [hop, ...rest] = path;
       const leg: Leg = { from, v0, to: hop.to, v1: hop.v, time: hop.time, turn: [turn, facing], pitch: [pitch, x.end.pitch] };
-      if (moon && !rest.length) homing = leg;
-      start(leg, () => {
-        if (rest.length) fly(rest, hop.to.clone(), hop.v.clone(), facing, x.end.pitch);
-        else if (moon) hand = seen;
-        else pending = { route: x.route, handoff: { edge: x.edge, ...relative(frame, pose(end.velocity)) } };
-      });
+      start(
+        leg,
+        () => {
+          if (rest.length) fly(rest, hop.to.clone(), hop.v.clone(), facing, x.end.pitch);
+          else if (moon) hand = { edge: x.edge, pose: seen };
+          else if (dock) hold(x);
+          else pending = { route: x.route, handoff: { edge: x.edge, ...relative(frame, pose(end.velocity)) } };
+        },
+        rest.reduce((t, h) => t + h.time, 0),
+      );
     };
     fly(hops(x, character.ride), character.body.position.clone(), character.body.velocity.clone(), frameQuaternion(character.up, character.heading()), look.pitch);
   };
@@ -289,12 +314,14 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     }
     const target = landing.at.clone().addScaledVector(landing.up, character.ride - 0.25);
     const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => aimFlight(world.fields, approach, target, LAND_TIME, world.fixed));
-    const fly = (i: number) =>
+    const fly = (i: number) => {
+      if (shrink !== null && i === legs.length - 1) blend = 0;
       start(legs[i], () => {
         if (i + 1 < legs.length) return fly(i + 1);
         look.pitchRange = [...PITCH];
         runtime.fly({ id: `${h.edge}-arrive`, planet: "space", pad: { at: legs[i].to, up: landing.up.clone() }, to: spot, time: LAND_TIME, need: 0, tint: "moon" }, character.body.position.clone());
       });
+    };
     fly(0);
   };
 
@@ -338,6 +365,11 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     character.pitch = look.pitch;
     if (grabber.held) grabber.aim(aim.position, aimWith());
     world.step(dt);
+    if (pin) {
+      character.body.position.copy(pin);
+      character.body.previous.position.copy(pin);
+      character.body.velocity.set(0, 0, 0);
+    }
     world.sync();
     if (mode === "arrive" && !runtime.flying && character.grounded) {
       mode = "play";
@@ -346,19 +378,23 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   };
 
   const eyeView = new Quaternion();
+  const from = new Vector3();
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
     rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying: !!runtime.flying || !!ride || mode === "arrive", sprinting: character.sprinting, reduced, snap });
     character.eye(world.alpha, eyeAt);
     if (blend >= 0) {
       blend += dt;
-      camera.position.lerpVectors(eyeAt, camera.position, smooth(blend / BLEND));
-      if (blend >= BLEND) blend = -1;
-    }
-    if (homing && (hand || ride?.leg === homing)) {
-      const left = ride ? homing.time - ride.t : 0;
+      camera.position.lerpVectors(shrink === null ? eyeAt : small(shrink, from), camera.position, smooth(blend / BLEND));
+      if (blend >= BLEND) {
+        blend = -1;
+        shrink = null;
+      }
+    } else if (shrink !== null) camera.position.copy(small(shrink, from));
+    if (homing !== null && (hand || ride)) {
+      const left = ride ? ride.leg.time - ride.t + tail : 0;
       const e = smooth(1 - left / BLEND);
-      camera.position.lerp(eyeAt, e);
+      camera.position.lerp(small(homing, from), e);
       camera.quaternion.slerp(character.view(look.pitch, eyeView), e);
     }
     camera.updateMatrixWorld();
@@ -369,7 +405,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     aim.updateProjectionMatrix();
     aim.updateMatrixWorld();
     avatar.update(dt, world.alpha);
-    avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing ? 2 : 1.1);
+    avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
     runtime.frame(dt, camera.position);
     sights.update(runtime.t, reduced);
   };
@@ -439,8 +475,10 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     hook.install();
     if (entry.kind === "cross") {
       rig.match(camera.fov);
+      const scale = frameOf(entry.h.edge, "galaxy").scale;
+      shrink = scale && !reduced ? scale : null;
       arrive(entry.h, ARRIVALS[entry.h.edge]!);
-      blend = reduced ? -1 : 0;
+      blend = reduced || shrink !== null ? -1 : 0;
     } else {
       const h = cold?.handoff;
       const spot = h && ARRIVALS[h.edge];
@@ -511,6 +549,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       avatar.root.visible = false;
       ride = null;
       homing = null;
+      shrink = null;
+      pin = null;
       hand = null;
       blend = -1;
       sized = false;
@@ -521,7 +561,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
         place(dt);
       }
       if (hand && alive) {
-        if (ctx.cross("moon-pad", hand(), "ride")) return;
+        if (ctx.cross(hand.edge, hand.pose(), "ride")) return;
       }
       hook.write();
       saveT += dt;
@@ -537,6 +577,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       cull();
     },
     neighbour(id, ready) {
+      if (id === "station") sights.perigee.visible = !ready;
       if (id !== "moon") return;
       for (const o of backdrop.moon) o.visible = !ready;
       sights.card.visible = !ready;

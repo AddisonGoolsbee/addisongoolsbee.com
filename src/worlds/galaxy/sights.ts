@@ -125,12 +125,14 @@ function ring(kit: Kit) {
 
 export function createSights(kit: Kit, shape: CardShape) {
   const bio = card(kit, shape);
-  const parts = [perigee(), bio, berry(kit), ring(kit)];
+  const station = perigee();
+  const parts = [station, bio, berry(kit), ring(kit)];
   const group = new Group();
   for (const p of parts) group.add(p.group);
   return {
     group,
     card: bio.group,
+    perigee: station.group,
     fonts: bio.fonts,
     update: (t: number, still: boolean) => parts.forEach((p) => p.update(t, still)),
   };

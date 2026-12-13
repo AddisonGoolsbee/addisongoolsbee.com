@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
-import { createInteract } from "../../engine/interact";
-import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
+import type { Interact } from "../../engine/interact";
+import { setJugMuted } from "../../engine/props/jug";
 import { absolute, frameOf, relative, type Pose } from "../../engine/portals";
+import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
-import { carryPocket } from "../../pocket/hand";
 import { createAirlockView } from "./airlockView";
 import { createCollar, LEAF_SIZE, UNDOCK_AT } from "./collar";
 import { dockPath } from "./dock";
@@ -34,7 +34,7 @@ import { buildRooms } from "./rooms";
 import { mountHidden } from "./hidden";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
-import { StationSound } from "./sound";
+import { loadMuted, StationSound } from "./sound";
 import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
 import { edgeOpen } from "../../secrets/keys";
@@ -64,21 +64,28 @@ export interface HudState {
   crouched: boolean;
   paused: boolean;
   frame: number;
+  ready: boolean;
 }
 
-export interface StationOptions {
-  root: HTMLElement;
-  canvas: HTMLCanvasElement;
-  reducedMotion: boolean;
+export interface StationApi {
   sound: StationSound;
-  hud: {
-    ready(): void;
-    state(patch: Partial<HudState>): void;
-    intro(on: boolean): void;
-  };
-  arrival: Handoff | null;
+  leaveScope(): void;
+  throwHeld(): void;
+  drop(): void;
+}
+
+export interface Hud {
+  root: HTMLElement;
+  connect(api: StationApi): void;
+  state(patch: Partial<HudState>): void;
+  intro(on: boolean): void;
   leave(route: string, handoff: Handoff): void;
-  shown(): void;
+}
+
+declare global {
+  interface Window {
+    __station?: StationTest;
+  }
 }
 
 const VISIBLE: Record<Area, Area[]> = {
@@ -99,16 +106,19 @@ const STATION_POD = frameOf("pod", "station");
 const yawOf = (d: V3) => Math.atan2(-d[0], -d[2]);
 const SOCKET = new THREE.Vector3(0, 0.75, -18.55);
 const LODGER_HOME: V3 = [18, 4, -16];
+const SHIP = new THREE.Box3(new THREE.Vector3(-1.5, -0.1, 8.3), new THREE.Vector3(1.5, 2.6, 11.2));
+const spawnYaw = () => SPAWN.yaw + (innerWidth < innerHeight * 0.8 ? 0.7 : 0.25);
 
-export function createStation(o: StationOptions) {
-  const calm = o.reducedMotion;
-  const sound = o.sound;
-  const renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor("#05070f");
+export type StationTest = { skipIntro(): void } & Record<string, unknown>;
+
+export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
+  const calm = ctx.reduced;
+  const sound = new StationSound(false);
+  ctx.own(() => sound.close());
+  const { camera, look, controls, touch } = ctx;
+  const interact = Object.create(ctx.interact, { register: { value: ctx.register } }) as Interact;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 3000);
-  const hand = carryPocket(scene, camera);
+  let hud: Hud | null = null;
 
   const progress = loadProgress();
   const save = () => storeProgress(progress);
@@ -118,20 +128,25 @@ export function createStation(o: StationOptions) {
 
   const rooms = buildRooms();
   for (const r of rooms.meshes) scene.add(r.mesh);
+  yield;
   const exterior = buildExterior();
   scene.add(exterior);
   const exteriorPod = buildExteriorPod();
   scene.add(exteriorPod);
+  yield;
   const moon = buildMoonBelow(moonMatrix());
   scene.add(moon.group);
+  yield;
   const stars = buildStars();
   scene.add(stars, buildScopeField(SCOPE_EYE, MISSING_STAR));
   moon.group.traverse((m) => m.layers.enable(SCOPE_LAYER));
   stars.layers.enable(SCOPE_LAYER);
   const sight = buildSight(SCOPE_LAYER, SCOPE_EYE);
   scene.add(sight.group);
+  yield;
   const leaning = new Set<string>();
-  const fromLamp = o.arrival?.edge === "headlamp" ? absolute(frameOf("headlamp", "station"), o.arrival) : null;
+  const arrival = cold?.handoff ?? null;
+  const fromLamp = arrival?.edge === "headlamp" ? absolute(frameOf("headlamp", "station"), arrival) : null;
   const beacons = BEACONS.map((b) => {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(b.size, 0), new THREE.MeshBasicMaterial({ color: b.color }));
     m.position.set(...b.pos);
@@ -184,33 +199,24 @@ export function createStation(o: StationOptions) {
 
   const play = sound.play.bind(sound);
   let alive = true;
-  const arrival = o.arrival;
   const docking = arrival?.edge === "station-dock";
   const fromLab = arrival?.edge === "lab" ? absolute(frameOf("lab", "station"), arrival) : null;
-  let mode: Mode = !calm && (docking || (!arrival && !progress.seen)) ? "intro" : "play";
+  let mode: Mode = cold && !calm && (docking || (!arrival && !progress.seen)) ? "intro" : "play";
   let introT = 0;
 
   const PLAY_PITCH: [number, number] = [-1.3, 1.3];
-  const resume = !arrival && progress.airlock ? progress.spot : null;
-  const startYaw = fromLab ? yawOf(fromLab.look) : resume ? resume.yaw : SPAWN.yaw + (o.root.clientWidth < o.root.clientHeight * 0.8 ? 0.7 : 0.25);
-  const look = new Look({ yaw: startYaw, pitchRange: PLAY_PITCH });
-  if (fromLab) look.set(startYaw, Math.asin(fromLab.look[1]));
-  const dock = dockPath(docking ? arrival : null, startYaw);
+  const resume = cold && !arrival && progress.airlock ? progress.spot : null;
+  let startYaw = fromLab ? yawOf(fromLab.look) : resume ? resume.yaw : spawnYaw();
+  let dock = dockPath(docking ? arrival : null, startYaw);
   let playView = { yaw: startYaw, pitch: 0 };
   const eye = new THREE.Vector3();
   const near = new THREE.Vector3();
-  const interact = createInteract({
-    root: o.root,
-    surface: o.canvas,
-    camera,
-    look,
-    intercept: (source) => {
-      if (mode !== "play") return true;
-      if (!player.grabber.held) return false;
-      if (source !== "key") throwHeld();
-      return true;
-    },
-  });
+  const intercept = (source: Parameters<NonNullable<Place["intercept"]>>[0]) => {
+    if (mode !== "play") return true;
+    if (!player.grabber.held) return false;
+    if (source !== "key") throwHeld();
+    return true;
+  };
   const offers: Record<string, string[]> = { "fuse-socket": [ITEM.fuse], vending: [CHAIN.token], "cube-cradle": [ITEM.moon], tinker: [ITEM.glowbulb] };
   const offer = (t: Target, items: string[]) => {
     const item = items.find((i) => pocket.has(i));
@@ -237,6 +243,7 @@ export function createStation(o: StationOptions) {
   airlock.targets.forEach((t) => targets.add(withOffer(t)));
   airlock.colliders.forEach(addStatic);
   const airlockLeaves = [kinematic([0.8, 2.2, 0.14], new THREE.Vector3(-0.4, 1.1, 0)), kinematic([0.8, 2.2, 0.14], new THREE.Vector3(0.4, 1.1, 0))];
+  yield;
 
   const hub = createHubView(scene, grid, pocket.found(UNLOCK.locker), {
     play,
@@ -252,6 +259,7 @@ export function createStation(o: StationOptions) {
   hub.targets.forEach((t) => targets.add(withOffer(t)));
   hub.colliders.forEach(addStatic);
   physics.add({ shape: box(1.1, 2.1, 0.55), kind: "static", position: new THREE.Vector3(4.05, 1.05, -24.05), quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 4) });
+  yield;
 
   let floor: Face | null = grid.on.gravity ? "-y" : null;
   const tour: Tour = { visited: [] };
@@ -270,6 +278,7 @@ export function createStation(o: StationOptions) {
   });
   cube.targets.forEach((t) => targets.add(withOffer(t)));
   const cubeDoor = kinematic([0.12, 2.6, 2.4], cube.door.position);
+  yield;
 
   const nook = createNookView(scene, progress.pried, {
     play,
@@ -304,10 +313,12 @@ export function createStation(o: StationOptions) {
     { center: [-3.35, 0.45, -11.8], half: [0.25, 0.45, 0.6] },
     { center: [-4.9, 0.35, -12.22], half: [0.7, 0.35, 0.23] },
   ].forEach((c) => addStatic({ center: c.center as V3, half: c.half as V3, yaw: 0 }));
+  yield;
 
   const crew = createCrew(scene, { play, has: (id) => pocket.has(id), give: (id) => pocket.give(id) });
   crew.targets.forEach((t) => targets.add(withOffer(t)));
   crew.colliders.forEach(addStatic);
+  yield;
 
   const grow = createGrowView(scene, pocket.has(ITEM.glowbulb) || pocket.found(UNLOCK.tinker), {
     play,
@@ -315,10 +326,12 @@ export function createStation(o: StationOptions) {
   });
   grow.targets.forEach((t) => targets.add(withOffer(t)));
   grow.colliders.forEach(addStatic);
+  yield;
 
   const tinker = createTinker(scene, pocket.found(UNLOCK.tinker), { play });
   tinker.targets.forEach((t) => targets.add(withOffer(t)));
   const tinkerBody = kinematic([0.6, 1.25, 0.45], tinker.position.clone().setY(0.63));
+  yield;
 
   const deck = createDeckView(scene, {
     play,
@@ -332,6 +345,7 @@ export function createStation(o: StationOptions) {
   let boarded = false;
   const launchFrom = new THREE.Vector3();
   const launchQ = new THREE.Quaternion();
+  yield;
 
   const labHatch = createLabHatch(scene, { play, open: !!fromLab });
   labHatch.targets.forEach((t) => targets.add(t));
@@ -340,9 +354,11 @@ export function createStation(o: StationOptions) {
   const labDoor = physics.add({ shape: box(HATCH_W, HATCH_H - 0.04, 0.06), kind: "kinematic", position: hatchPose.position.clone(), quaternion: hatchPose.quaternion.clone() });
   let labArmed = false;
   const collar = createCollar(scene, { play, open: mode === "intro" });
+  yield;
   collar.targets.forEach((t) => targets.add(t));
   const collarLeaves = collar.update(0, true).map((p) => kinematic(LEAF_SIZE, p));
   let departure: { route: string; handoff: Handoff } | null = null;
+  yield;
 
   const bayDoorMesh = bayDoor();
   scene.add(bayDoorMesh);
@@ -367,7 +383,9 @@ export function createStation(o: StationOptions) {
   const crate7 = crates.find((c) => c.crate === CELL_CRATE)!;
   let cellReleased = grid.cell;
   let cell: Prop | null = null;
+  yield;
 
+  yield;
   const lodger = createLodger(LODGER_HOME);
   const lodgerView = createLodgerView();
   scene.add(lodgerView.group, lodgerView.tentacles);
@@ -394,7 +412,6 @@ export function createStation(o: StationOptions) {
 
   const player = new Player(physics, new THREE.Vector3(...(fromLab ? fromLab.position : fromLamp ? fromLamp.position : resume ? resume.pos : SPAWN.pos)));
   if (fromLab) player.controller.body.velocity.set(...fromLab.velocity);
-  if (fromLamp) look.set(Math.atan2(-fromLamp.look[0], -fromLamp.look[2]), 0);
   let area: Area = "airlock";
   let walked = 0;
   const lastFeet = player.feet.clone();
@@ -477,6 +494,7 @@ export function createStation(o: StationOptions) {
     pod.board([deck.pod, deck.hatch, exteriorPod]);
     const keep = new Set<THREE.Object3D>([exterior, pod.rig, moon.group, stars, hemi, lamp, ...beacons.map((b) => b.mesh)]);
     for (const child of scene.children) child.visible = keep.has(child);
+    moon.group.visible = stars.visible = !galaxy;
     look.pitchRange = [-1.45, 1.2];
     look.set(SEAT_YAW, SEAT_PITCH);
   };
@@ -500,10 +518,8 @@ export function createStation(o: StationOptions) {
     departure = { route: "/moon", handoff: { edge: "pod", phase: "ride", t: launchT - RELEASE, offset: down(rel.offset), yaw: rel.yaw, pitch: rel.pitch, velocity: down(rel.velocity) } };
   };
 
-  const controls = new Controls();
-  const touch = createTouchControls(o.root, controls);
-  const binding = bindLook(o.canvas, look, { controls, claim: touch.claim });
   let suspended = false;
+  let touchShown = true;
   const gesture = () => {
     sound.wake();
     if (mode === "intro" && introT > 0.4) endIntro();
@@ -517,11 +533,10 @@ export function createStation(o: StationOptions) {
     gesture();
     if (!e.repeat && key(e.code)) e.preventDefault();
   };
-  const onMenu = (e: Event) => e.preventDefault();
-  window.addEventListener("keydown", onKey);
-  window.addEventListener("keyup", onKey);
-  o.root.addEventListener("pointerdown", gesture);
-  o.root.addEventListener("contextmenu", onMenu);
+  ctx.listen("keydown", onKey);
+  ctx.listen("keyup", onKey);
+  ctx.listen("pointerdown", gesture);
+  ctx.listen("contextmenu", (e) => e.preventDefault());
 
   const throwHeld = () => {
     const b = player.grabber.throw(aimDir.clone(), player.controller.up);
@@ -550,6 +565,7 @@ export function createStation(o: StationOptions) {
     }
   }
   props.list.forEach(addProp);
+  yield;
   const jugs = createJugs(physics, scene);
   const jugBodies = new Set(jugs.map((j) => j.body));
   off.push(mountHidden({ scene, world: physics, character: player.controller, interact, grabber: player.grabber }));
@@ -558,6 +574,7 @@ export function createStation(o: StationOptions) {
     ...jugs.map((j, i): Loose => ({ key: `j${i}`, body: j.body, jug: j, live: () => true })),
   ];
   if (progress.airlock) restoreLoose(loose, progress.loose);
+  yield;
   const garden = mountGarden({
     scene,
     world: physics,
@@ -580,7 +597,8 @@ export function createStation(o: StationOptions) {
       exterior.visible = on || mode === "intro";
     },
   });
-  const mouth = jugMouth({ jugs, world: physics, controller: player.controller, look, camera, arrival: o.arrival, open: () => edgeOpen("jug", "station") });
+  yield;
+  const mouth = jugMouth({ jugs, world: physics, controller: player.controller, look, camera, arrival, open: () => edgeOpen("jug", "station") });
   jugs.forEach((j, i) =>
     targets.add({
       id: `jug-${i}`,
@@ -612,17 +630,6 @@ export function createStation(o: StationOptions) {
     return false;
   };
 
-  const resize = () => {
-    const w = o.root.clientWidth;
-    const h = o.root.clientHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  };
-  resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(o.root);
-
   const setVisible = (a: Area) => {
     if (mode === "launch") return;
     const show = VISIBLE[a];
@@ -636,11 +643,10 @@ export function createStation(o: StationOptions) {
     mode = "play";
     progress.seen = true;
     save();
-    o.hud.intro(false);
+    hud?.intro(false);
     collar.shut();
     setVisible(area);
   };
-  if (mode === "intro") o.hud.intro(true);
   setVisible(area);
 
   physics.onImpact((imp) => {
@@ -673,19 +679,46 @@ export function createStation(o: StationOptions) {
     pocket.unlock(UNLOCK.cell);
   };
 
-  let raf = 0;
-  let last = performance.now();
-
   let spotT = 0;
   let hadLock = false;
   let wasLocked = false;
   let paused = false;
-  const tick = (now: number) => {
-    raf = requestAnimationFrame(tick);
-    if (document.hidden) {
-      last = now;
+  let galaxy = false;
+  let sent = false;
+  let ready = false;
+  const hudState: HudState = { mode, area, hover: "", held: null, airlock: airlock.model.state, pressure: "0.00", floor: "-y", power: "0/3", grounded: false, zeroG: false, walked: 0, crouched: false, paused: false, frame: 0, ready: false };
+  const pushHud = (patch: Partial<HudState>) => {
+    Object.assign(hudState, patch);
+    hud?.state(patch);
+  };
+
+  const beaconMeshes = new Set<THREE.Object3D>(beacons.map((b) => b.mesh));
+  const kept = new Set<THREE.Object3D>([exterior, exteriorPod, moon.group, stars, hemi, lamp, ...beaconMeshes]);
+  let stowed: Map<THREE.Object3D, boolean> | null = null;
+  const stow = (on: boolean) => {
+    if (on === !!stowed) return;
+    if (on) {
+      stowed = new Map();
+      for (const c of scene.children) {
+        if (kept.has(c)) continue;
+        stowed.set(c, c.visible);
+        c.visible = false;
+      }
+      exterior.visible = true;
       return;
     }
+    for (const [c, v] of stowed!) c.visible = v;
+    stowed = null;
+    setVisible(area);
+  };
+  const viewer = new THREE.Vector3();
+  const blink = () => {
+    for (const b of beacons) b.mesh.visible = (mode === "intro" || boarded || !!stowed) && (time * 0.8 + b.phase) % 1 < 0.18;
+  };
+  if (!cold) stow(true);
+
+  const update = (step: number) => {
+    if (sent) return;
     if (look.locked && !wasLocked) (document.activeElement as HTMLElement | null)?.blur();
     wasLocked = look.locked;
     if (look.locked) hadLock = true;
@@ -693,15 +726,10 @@ export function createStation(o: StationOptions) {
     if (pause !== paused) {
       paused = pause;
       sound.pause(pause);
-      o.hud.state({ paused: pause });
+      pushHud({ paused: pause });
     }
-    if (paused) {
-      last = now;
-      renderer.render(scene, camera);
-      return;
-    }
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
+    if (paused) return;
+    const dt = Math.min(0.05, step);
     time += dt;
     frame++;
     impactBudget = Math.max(0, impactBudget - dt * 12);
@@ -714,11 +742,9 @@ export function createStation(o: StationOptions) {
     const zeroG = g < 0.6;
     const playing = mode === "play";
     const free = playing || boarded;
-    if (suspended !== !free) {
-      binding.suspend((suspended = !free));
-      look.enabled = free || mode === "scope";
-      touch.layer.style.visibility = playing ? "" : "hidden";
-    }
+    look.enabled = free || mode === "scope";
+    if (suspended !== (mode === "scope")) ctx.suspend((suspended = mode === "scope"));
+    if (touchShown !== playing) touch.show((touchShown = playing));
     c.yaw = look.yaw;
     c.pitch = look.pitch;
     if ((c.mode === "fly") !== (playing && zeroG)) c.fly(playing && zeroG);
@@ -738,6 +764,7 @@ export function createStation(o: StationOptions) {
     labDoor.drive(hp.position, hp.quaternion, dt);
     garden.update(dt);
     collar.update(dt, calm).forEach((p, i) => place(collarLeaves[i], p, dt));
+    collar.ramp(playing && collar.open && feetNow.z > 5.4 && edgeOpen("station-undock", "station"), dt, calm);
     if (grid.on.bay && bayOpen < 1) bayOpen = Math.min(1, bayOpen + dt / 2.2);
     bayDoorMesh.position.y = (calm ? Math.round(bayOpen) : 1 - (1 - bayOpen) ** 3) * 2.62;
     place(bayDoorBody, tmp.set(9.45, 1.3 + bayDoorMesh.position.y, -20), dt);
@@ -837,7 +864,11 @@ export function createStation(o: StationOptions) {
     if (depth < TUBE - CROSS - 0.2) labArmed = true;
     const posed = (): Pose => ({ position: feet.toArray(), look: camera.getWorldDirection(tmp).toArray(), velocity: c.body.velocity.toArray() });
     if (playing && labArmed && depth >= TUBE - CROSS && labHatch.across(feet) < HATCH_W / 2 && edgeOpen("lab", "station")) departure = { route: "/lab", handoff: { edge: "lab", ...relative(frameOf("lab", "station"), posed()) } };
-    if (playing && collar.open && feet.z > UNDOCK_AT && Math.abs(feet.x) < 0.6 && edgeOpen("station-undock", "station")) departure = { route: "/galaxy", handoff: { edge: "station-undock", ...relative(frameOf("station-undock", "station"), posed()) } };
+    if (playing && collar.open && feet.z > UNDOCK_AT && Math.abs(feet.x) < 0.6 && edgeOpen("station-undock", "station")) {
+      if (ctx.cross("station-undock", posed(), "ride")) return;
+      c.teleport(feet.setZ(UNDOCK_AT));
+      c.body.velocity.set(0, 0, 0);
+    }
     if (c.grounded) walked += Math.min(1, feet.distanceTo(lastFeet));
     lastFeet.copy(feet);
 
@@ -900,7 +931,8 @@ export function createStation(o: StationOptions) {
     shake = mode === "launch" && launchT < RELEASE ? Math.min(0.05, launchT * 0.03) : Math.max(0, shake - dt);
     if (shake > 0 && !calm) camera.position.add(tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake));
     if (mode !== "play") {
-      camera.fov = mode === "scope" ? 14 / (1 + sight.pull * sight.pull * 6) : camera.aspect < 0.8 ? 80 : 70;
+      const fov = camera.aspect < 0.8 ? 80 : 70;
+      camera.fov = mode === "scope" ? 14 / (1 + sight.pull * sight.pull * 6) : mode === "intro" ? camera.fov + (fov - camera.fov) * Math.min(1, dt * 4) : fov;
       camera.updateProjectionMatrix();
     }
     camera.layers.set(mode === "scope" ? SCOPE_LAYER : 0);
@@ -931,22 +963,13 @@ export function createStation(o: StationOptions) {
     moon.update(time);
     uv.update(uvLevel.value, time);
     lodgerView.update(lodger, dt, time, tmp.set(eye.x, eye.y, eye.z), lit.value < 0.5);
-    for (const b of beacons) b.mesh.visible = (mode === "intro" || boarded) && (time * 0.8 + b.phase) % 1 < 0.18;
+    blink();
 
-    hand.update(dt);
-    renderer.render(scene, camera);
-    if (frame === 1) o.shown();
     const into = mouth.after();
     if (into) {
       progress.loose = snapLoose(loose);
       save();
       departure = { route: "/inside", handoff: into };
-    }
-    if (departure && alive) {
-      alive = false;
-      cancelAnimationFrame(raf);
-      o.leave(departure.route, departure.handoff);
-      return;
     }
 
     hudTimer -= dt;
@@ -954,7 +977,7 @@ export function createStation(o: StationOptions) {
       hudTimer = 0.1;
       const held = player.grabber.held;
       const heldName = !held ? null : jugBodies.has(held) ? "Water jug" : (props.of(held)?.label ?? null);
-      o.hud.state({
+      pushHud({
         mode,
         area,
         hover: interact.hovered?.id.split(":")[0] ?? "",
@@ -970,58 +993,137 @@ export function createStation(o: StationOptions) {
         frame,
       });
     }
-    o.root.dataset.frame = String(frame);
+    if (hud) hud.root.dataset.frame = String(frame);
+    if (!ready) {
+      ready = true;
+      pushHud({ ready: true });
+    }
   };
-  raf = requestAnimationFrame(tick);
-  o.hud.ready();
 
-  return {
-    leaveScope,
-    throwHeld,
-    drop: () => player.grabber.release(),
-    test: {
-      place(p: V3, yaw: number, pitch: number) {
-        player.controller.teleport(new THREE.Vector3(...p));
-        look.set(yaw, pitch);
-      },
-      screenOf(id: string) {
-        const t = targets.list.find((x) => x.id === id);
-        if (!t) return null;
-        const p = new THREE.Vector3();
-        new THREE.Box3().setFromObject(t.meshes[0]).getCenter(p);
-        p.project(camera);
-        return { x: (p.x * 0.5 + 0.5) * o.root.clientWidth, y: (-p.y * 0.5 + 0.5) * o.root.clientHeight, behind: p.z > 1 };
-      },
-      face(at: string | V3) {
-        const p = typeof at === "string" ? new THREE.Box3().setFromObject(targets.list.find((x) => x.id === at)!.meshes[0]).getCenter(new THREE.Vector3()) : new THREE.Vector3(...at);
-        const d = p.sub(player.controller.eye(1)).normalize();
-        look.set(Math.atan2(-d.x, -d.z), Math.asin(d.y));
-      },
-      skipIntro: endIntro,
-      view: () => ({ yaw: look.yaw, pitch: look.pitch }),
-      ids: () => targets.list.map((t) => t.id),
-      at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
-      slot: (part: Part) => tinker.slot(part).toArray(),
-      labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
-      garden: garden.test,
-      state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
-      use(id: string) {
-        targets.list.find((x) => x.id === id)?.press?.();
-      },
+  const test = {
+    place(p: V3, yaw: number, pitch: number) {
+      player.controller.teleport(new THREE.Vector3(...p));
+      look.set(yaw, pitch);
     },
-    destroy() {
+    screenOf(id: string) {
+      const t = targets.list.find((x) => x.id === id);
+      if (!t) return null;
+      const p = new THREE.Vector3();
+      new THREE.Box3().setFromObject(t.meshes[0]).getCenter(p);
+      p.project(camera);
+      const el = ctx.renderer.domElement;
+      return { x: (p.x * 0.5 + 0.5) * el.clientWidth, y: (-p.y * 0.5 + 0.5) * el.clientHeight, behind: p.z > 1 };
+    },
+    face(at: string | V3) {
+      const p = typeof at === "string" ? new THREE.Box3().setFromObject(targets.list.find((x) => x.id === at)!.meshes[0]).getCenter(new THREE.Vector3()) : new THREE.Vector3(...at);
+      const d = p.sub(player.controller.eye(1)).normalize();
+      look.set(Math.atan2(-d.x, -d.z), Math.asin(d.y));
+    },
+    skipIntro: endIntro,
+    view: () => ({ yaw: look.yaw, pitch: look.pitch }),
+  feet: () => player.feet.toArray(),
+    ids: () => targets.list.map((t) => t.id),
+    at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
+    slot: (part: Part) => tinker.slot(part).toArray(),
+    labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
+    garden: garden.test,
+    state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
+    use(id: string) {
+      targets.list.find((x) => x.id === id)?.press?.();
+    },
+  };
+
+  const api: StationApi = { sound, leaveScope, throwHeld, drop: () => player.grabber.release() };
+
+  const dockIn = (h: Handoff) => {
+    mode = calm ? "play" : "intro";
+    introT = 0;
+    area = "airlock";
+    startYaw = spawnYaw();
+    dock = dockPath(h, startYaw);
+    player.controller.teleport(new THREE.Vector3(...SPAWN.pos));
+    player.controller.body.velocity.set(0, 0, 0);
+    look.set(startYaw, 0);
+    collar.snap(mode === "intro");
+  };
+
+  const enter = (entry: Entry) => {
+    look.pitchRange = PLAY_PITCH;
+    look.enabled = true;
+    const muted = loadMuted();
+    sound.setMuted(muted);
+    setJugMuted(muted);
+    sound.wake();
+    if (entry.kind === "cross") dockIn(entry.h);
+    else {
+      if (arrival?.edge !== "jug") look.set(startYaw, 0);
+      if (fromLab) look.set(startYaw, Math.asin(fromLab.look[1]));
+      if (fromLamp) look.set(Math.atan2(-fromLamp.look[0], -fromLamp.look[2]), 0);
+    }
+    playView = { yaw: look.yaw, pitch: look.pitch };
+    stow(false);
+    setVisible(area);
+    pushHud({ mode, area });
+    hud?.intro(mode === "intro");
+    if (import.meta.env.DEV) window.__station = test;
+  };
+
+  const persist = () => {
+    progress.loose = snapLoose(loose);
+    save();
+  };
+
+  yield;
+  return {
+    scene,
+    clear: "#05070f",
+    feet: () => player.feet,
+    enter,
+    leave() {
+      persist();
+      player.grabber.release();
+      leaning.clear();
+      sound.release();
+      for (const id of [...Object.values(PLACE), VENDING_PLACE]) pocket.at(id, false);
+      if (suspended) ctx.suspend((suspended = false));
+      if (!touchShown) touch.show((touchShown = true));
+      look.zoom = 1;
+      look.enabled = true;
+      hud?.intro(false);
+      if (import.meta.env.DEV && window.__station === test) delete window.__station;
+    },
+    frame: update,
+    idle(dt) {
+      time += dt;
+      stow(!areaAt(viewer.copy(camera.position).toArray()) && !SHIP.containsPoint(viewer));
+      collar.ramp(collar.open && player.feet.z > 5.4, dt, calm);
+      blink();
+    },
+    intercept,
+    neighbour(id, ready) {
+      if (id !== "galaxy") return;
+      galaxy = ready;
+      moon.group.visible = stars.visible = !ready;
+    },
+    attach(h) {
+      hud = h as Hud | null;
+      if (!hud) return;
+      hud.connect(api);
+      hud.state({ ...hudState });
+      hud.intro(ctx.current() && mode === "intro");
+    },
+    after() {
+      if (!departure || sent || !hud) return;
+      sent = true;
+      persist();
+      hud.leave(departure.route, departure.handoff);
+    },
+    pause(hidden) {
+      if (hidden) persist();
+    },
+    dispose() {
       alive = false;
-      cancelAnimationFrame(raf);
-      observer.disconnect();
-      binding.dispose();
-      touch.dispose();
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-      o.root.removeEventListener("pointerdown", gesture);
-      o.root.removeEventListener("contextmenu", onMenu);
       targets.dispose();
-      interact.dispose();
-      hand.dispose();
       off.forEach((f) => f());
       for (const id of [...Object.values(PLACE), VENDING_PLACE]) pocket.at(id, false);
       jugs.forEach((j) => j.dispose());
@@ -1029,11 +1131,8 @@ export function createStation(o: StationOptions) {
       player.dispose();
       physics.clear();
       disposeTree(scene);
-      renderer.dispose();
-      renderer.forceContextLoss();
       sound.setHiss(0, 0);
+      if (import.meta.env.DEV && window.__station === test) delete window.__station;
     },
   };
 }
-
-export type Station = ReturnType<typeof createStation>;

@@ -75,6 +75,7 @@ export interface PlaceContext {
   ready(place: PlaceId): boolean;
   cross(edge: EdgeId, pose: Pose, phase?: Handoff["phase"]): boolean;
   listen<K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void): void;
+  suspend(on: boolean): void;
 }
 
 export type Build = (ctx: PlaceContext, cold: Cold | null) => Generator<unknown, Place, unknown>;
@@ -100,6 +101,7 @@ export interface Link {
   unload: number;
   openings?: Partial<Record<PlaceId, Opening>>;
   sky?: true;
+  clear?: PlaceId;
 }
 
 export interface RealmConfig {
@@ -334,6 +336,7 @@ function boot(config: RealmConfig, first: PlaceId) {
         window.addEventListener(type, gated);
         slot.offs.push(() => window.removeEventListener(type, gated));
       },
+      suspend: (on) => mine() && binding.suspend(on),
     };
     slots.set(def.id, slot);
     return slot;
@@ -470,9 +473,9 @@ function boot(config: RealmConfig, first: PlaceId) {
   };
 
   const skies = (id: PlaceId) => {
-    const out: { there: Slot; edge: EdgeId; from: PlaceId; m: Matrix4 }[] = [];
+    const out: { there: Slot; edge: EdgeId; from: PlaceId; m: Matrix4; clear: boolean }[] = [];
     const seen = new Set<PlaceId>([id, current]);
-    const walk = (from: PlaceId, m: Matrix4 | null) => {
+    const walk = (from: PlaceId, m: Matrix4 | null, clear: boolean) => {
       for (const l of config.links) {
         if (!l.sky) continue;
         const [a, b] = linkSides(l.edge);
@@ -483,11 +486,12 @@ function boot(config: RealmConfig, first: PlaceId) {
         seen.add(to);
         const step = between(l.edge, from, to);
         const at = m ? step.clone().multiply(m) : step;
-        out.push({ there, edge: l.edge, from, m: at });
-        walk(to, at);
+        const apart = m ? clear : l.clear === from;
+        out.push({ there, edge: l.edge, from, m: at, clear: apart });
+        walk(to, at, apart);
       }
     };
-    walk(id, null);
+    walk(id, null, false);
     return out;
   };
 
@@ -623,13 +627,21 @@ function boot(config: RealmConfig, first: PlaceId) {
     const behind = skies(current);
     renderer.setClearColor((behind[0]?.there ?? here).place!.clear, 1);
     renderer.clear();
-    for (const sky of behind.reverse()) {
+    const order = behind.reverse().sort((a, b) => Number(b.clear) - Number(a.clear));
+    order.forEach((sky, i) => {
       const t = performance.now();
       const cam = sky.there.ctx.camera;
       follow(cam, sky.m, here.ctx.camera);
+      if (sky.clear) {
+        const k = sky.m.getMaxScaleOnAxis();
+        cam.near = REALM.near / k;
+        cam.far = REALM.far / k;
+        cam.updateProjectionMatrix();
+      }
       renderer.render(sky.there.place!.scene, cam);
+      if (sky.clear && !order[i + 1]?.clear) renderer.clearDepth();
       sky.there.idleMs += performance.now() - t;
-    }
+    });
     renderer.render(here.place!.scene, here.ctx.camera);
     for (const p of portals) if (p.from === current) through(here, p);
     renderer.clearDepth();
