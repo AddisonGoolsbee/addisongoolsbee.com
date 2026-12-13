@@ -159,6 +159,20 @@ describe("the back rooms", () => {
     expect(t.eye.z).toBeLessThan(PERCH.z1 - 0.3);
   });
 
+  it("keeps the perch out of the sight lines to the triangle and the bridge a jump up from its edge", () => {
+    const t = tribar();
+    for (const c of [t.near, t.far, t.c1, t.c2]) {
+      const low = c.clone().setY(c.y - t.width(c) / 2);
+      const hit = t.eye.clone().lerp(low, (t.eye.y - PERCH.y) / (t.eye.y - low.y));
+      expect(hit.x > PERCH.x1 || hit.z > PERCH.z1 || hit.z < PERCH.z0).toBe(true);
+    }
+    const across = (p: Vector3) => Math.hypot(p.x - t.eye.x, p.z - t.eye.z);
+    const slope = (t.top.near.y - t.top.far.y) / (across(t.top.far) - across(t.top.near));
+    const step = t.top.near.y + slope * (across(t.top.near) - across(t.edge)) - PERCH.y;
+    expect(step).toBeGreaterThan(0.38);
+    expect(step).toBeLessThan(1.0);
+  });
+
   it("puts the glass case out of reach from the floor and the bridge at a walkable slope", () => {
     const t = tribar();
     expect(t.top.far.y - WING.y).toBeGreaterThan(1.8);

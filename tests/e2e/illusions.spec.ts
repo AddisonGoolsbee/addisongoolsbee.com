@@ -222,6 +222,14 @@ test("the triangle only closes from one spot on the perch, and from there you wa
     p.facePoint(f[0] + 0.926 * 10, f[1] - 3, f[2] - 0.377 * 10);
     p.press("KeyW", true);
   });
+  const eye = await run(page, (_, il) => il.tribarEye());
+  await inFrames(page, 300, "at the perch edge", async () => {
+    const f = await run(page, (p) => p.feet());
+    return Math.hypot(f[0] - eye[0], f[2] - eye[2]) > 1.1;
+  });
+  await run(page, (p) => p.press("Space", true));
+  await frames(page, 3);
+  await run(page, (p) => p.press("Space", false));
   await inFrames(page, 900, "on the landing", async () => {
     const f = await run(page, (p) => p.feet());
     return Math.abs(f[1] - landing[1]) < 0.15 && Math.abs(f[0] - landing[0]) < 1.2;

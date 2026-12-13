@@ -75,8 +75,8 @@ export function buildShop(ctx: Ctx): Room {
   kit.floor(x0, x1, z0, z1, y, 0.2, TONE.wood);
   kit.wallX(z0, x0, x1, y - 0.2, ceiling, 0.25, TONE.inner);
   kit.floor(BALCONY.x0, BALCONY.x1, z0, z1, BALCONY.y, 0.2, TONE.wood);
-  kit.block([0.2, BALCONY.y - y, z1 - z0], [BALCONY.x1 - 0.1, (BALCONY.y + y) / 2, (z0 + z1) / 2], TONE.wall);
-  kit.block([0.12, 0.1, z1 - z0], [BALCONY.x1 - 0.06, BALCONY.y - 0.04, (z0 + z1) / 2], TONE.trim, { solid: false });
+  kit.block([0.2, BALCONY.y - 0.2 - y, z1 - z0], [BALCONY.x1 - 0.1, (BALCONY.y - 0.2 + y) / 2, (z0 + z1) / 2], TONE.wall);
+  kit.block([0.12, 0.1, z1 - z0], [BALCONY.x1 - 0.03, BALCONY.y - 0.04, (z0 + z1) / 2], TONE.trim, { solid: false });
   kit.wallZ(x0, z0, z1, BALCONY.y, ceiling, 0.2, TONE.inner, [
     { a: PEEP.z - WINDOW.w / 2, b: PEEP.z + WINDOW.w / 2, c: PEEP.y - WINDOW.h / 2, d: PEEP.y + WINDOW.h / 2 },
     { a: AMES_DOOR.z0, b: AMES_DOOR.z1, c: BALCONY.y, d: BALCONY.y + AMES_DOOR.h },
