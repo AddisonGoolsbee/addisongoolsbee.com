@@ -19,18 +19,6 @@ const MOVE: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 const OWN = new Set([...Object.keys(MOVE), "Space", "KeyX", "Enter"]);
-const KEYS_HELP: [string, string][] = [
-  ["WASD · arrows", "move"],
-  ["mouse", "aim"],
-  ["click · Space", "hold to fire"],
-  ["X", "bomb"],
-];
-const TOUCH_HELP: [string, string][] = [
-  ["left thumb", "move"],
-  ["right thumb", "aim and fire"],
-  ["Bomb", "clear the screen"],
-];
-
 function label(ctx: Ctx, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "center", weight = 600) {
   ctx.font = `${weight} ${Math.round(size)}px ${FONT}`;
   ctx.textAlign = align;
@@ -62,23 +50,6 @@ function card(ctx: Ctx, cx: number, cy: number, w: number, h: number) {
   ctx.roundRect(cx - w / 2, cy + h / 2 - 54, w, 54, [0, 0, 24, 24]);
   ctx.fillStyle = palette.turquoise;
   ctx.fill();
-}
-
-function helpRows(ctx: Ctx, rows: [string, string][], cx: number, y: number) {
-  rows.forEach(([key, does], i) => {
-    const yy = y + i * 30;
-    ctx.font = `700 15px ${FONT}`;
-    const kw = ctx.measureText(key).width + 18;
-    ctx.beginPath();
-    ctx.roundRect(cx - 8 - kw, yy - 12, kw, 24, 8);
-    ctx.fillStyle = palette["moonlit-lo"];
-    ctx.fill();
-    ctx.strokeStyle = palette.ink;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    label(ctx, key, cx - 8 - kw / 2, yy + 1, 15, palette.ink, "center", 700);
-    label(ctx, does, cx + 8, yy + 1, 16, palette.muted, "left", 600);
-  });
 }
 
 const mount: ArcadeMount = (root, host) => {
@@ -151,6 +122,7 @@ const mount: ArcadeMount = (root, host) => {
     sim = create((Math.random() * 2 ** 31) | 0);
     bestBefore = best;
     state = "playing";
+    host.legend(false);
     keys.clear();
     mouse.down = false;
     bombQueued = false;
@@ -170,11 +142,15 @@ const mount: ArcadeMount = (root, host) => {
     keys.clear();
     mouse.down = false;
     moveStick = aimStick = null;
+    host.legend(true);
   };
 
   const primary = () => {
     if (state === "ready") begin();
-    else if (state === "paused") state = "playing";
+    else if (state === "paused") {
+      state = "playing";
+      host.legend(false);
+    }
     else if (state === "over" && performance.now() - overAt > 900) begin();
   };
 
@@ -284,27 +260,23 @@ const mount: ArcadeMount = (root, host) => {
     ctx.save();
     ctx.translate(ox, oy);
     ctx.scale(k, k);
-    const help = host.touch ? TOUCH_HELP : KEYS_HELP;
     if (state === "ready") {
       ctx.globalAlpha = 0.45;
       ctx.fillStyle = palette.space;
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
-      card(ctx, W / 2, H / 2, 440, 370);
-      label(ctx, "Tidewarden", W / 2, H / 2 - 140, 46, palette.turquoise);
-      label(ctx, "Shoot the tide down. Grab what it drops. Keep your hull.", W / 2, H / 2 - 98, 16, palette.ink, "center", 500);
-      helpRows(ctx, help, W / 2, H / 2 - 52);
-      if (best > 0) label(ctx, `Best ${best.toLocaleString("en-US")}`, W / 2, H / 2 + 76, 16, palette["gold-deep"], "center", 700);
-      pill(ctx, host.touch ? "Tap to start" : "Space or click to start", W / 2, H / 2 + 158, 18, palette.gold, palette.ink);
+      card(ctx, W / 2, H / 2, 400, 220);
+      label(ctx, "Tidewarden", W / 2, H / 2 - 56, 46, palette.turquoise);
+      label(ctx, best > 0 ? `Best ${best.toLocaleString("en-US")}` : "Hold the arena", W / 2, H / 2 - 8, 17, palette["gold-deep"], "center", 700);
+      pill(ctx, host.touch ? "Tap to start" : "Space to start", W / 2, H / 2 + 83, 18, palette.gold, palette.ink);
     } else if (state === "paused") {
       ctx.globalAlpha = 0.55;
       ctx.fillStyle = palette.space;
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
-      card(ctx, W / 2, H / 2, 420, 300);
-      label(ctx, "Paused", W / 2, H / 2 - 108, 34, palette.turquoise);
-      helpRows(ctx, help, W / 2, H / 2 - 60);
-      pill(ctx, host.touch ? "Tap to resume" : "Space to resume · Esc to leave", W / 2, H / 2 + 123, 16, palette.gold, palette.ink);
+      card(ctx, W / 2, H / 2, 360, 180);
+      label(ctx, "Paused", W / 2, H / 2 - 36, 38, palette.turquoise);
+      pill(ctx, host.touch ? "Tap to resume" : "Space to resume", W / 2, H / 2 + 63, 16, palette.gold, palette.ink);
     } else if (state === "over") {
       const t = Math.min(1, (performance.now() - overAt) / 500);
       const pop = host.reducedMotion ? 1 : 0.7 + 0.3 * t + Math.sin(t * Math.PI) * 0.08;

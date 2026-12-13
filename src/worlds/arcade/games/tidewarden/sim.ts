@@ -322,10 +322,10 @@ function fire(s: Sim, ax: number, ay: number) {
   const a = Math.atan2(ay, ax);
   p.facing = a;
   const lv = p.power;
-  const rate = [0, 6.5, 8, 8, 9, 10.5][lv];
+  const rate = [0, 6.5, 9, 9, 9, 10][lv];
   p.cool = 1 / rate;
   const fan = lv >= 5 ? [-0.24, -0.12, 0, 0.12, 0.24] : lv === 4 ? [-0.16, 0, 0.16] : [0];
-  const side = lv >= 3 ? [-6, 6] : [0];
+  const side = lv === 3 ? [-6, 6] : [0];
   const speed = 650;
   for (const da of fan)
     for (const off of side) {
@@ -431,6 +431,12 @@ function move(s: Sim, f: Foe, dt: number) {
   f.y = clamp(f.y + f.vy * dt, f.r, H - f.r);
 }
 
+const CELL = 48;
+const COLS = Math.ceil(W / CELL);
+const ROWS = Math.ceil(H / CELL);
+const GRID: Foe[][] = Array.from({ length: COLS * ROWS }, () => []);
+const cellOf = (x: number, y: number) => Math.floor(clamp(y, 0, H - 1) / CELL) * COLS + Math.floor(clamp(x, 0, W - 1) / CELL);
+
 function segHit(x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, r: number) {
   const dx = x1 - x0;
   const dy = y1 - y0;
@@ -514,6 +520,13 @@ export function step(s: Sim, input: Input, dt = STEP) {
     move(s, f, dt);
   }
 
+  for (const cell of GRID) cell.length = 0;
+  const big: Foe[] = [];
+  for (const f of s.foes) {
+    if (f.wake > 0) continue;
+    if (f.r > CELL / 2) big.push(f);
+    else GRID[cellOf(f.x, f.y)].push(f);
+  }
   for (const b of s.shots) {
     const x0 = b.x;
     const y0 = b.y;
@@ -522,14 +535,21 @@ export function step(s: Sim, input: Input, dt = STEP) {
     b.life -= dt;
     if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
     if (b.life <= 0) continue;
-    for (const f of s.foes) {
-      if (f.hp <= 0 || f.wake > 0) continue;
-      if (Math.abs(f.x - b.x) > f.r + 30 || Math.abs(f.y - b.y) > f.r + 30) continue;
-      if (segHit(x0, y0, b.x, b.y, f.x, f.y, f.r + b.r)) {
-        damage(s, f, 1);
-        b.life = 0;
-        break;
-      }
+    const cx = Math.floor(clamp(b.x, 0, W - 1) / CELL);
+    const cy = Math.floor(clamp(b.y, 0, H - 1) / CELL);
+    let hit: Foe | null = null;
+    for (const f of big) if (f.hp > 0 && segHit(x0, y0, b.x, b.y, f.x, f.y, f.r + b.r)) hit = f;
+    for (let gy = Math.max(0, cy - 1); gy <= Math.min(ROWS - 1, cy + 1) && !hit; gy++)
+      for (let gx = Math.max(0, cx - 1); gx <= Math.min(COLS - 1, cx + 1) && !hit; gx++)
+        for (const f of GRID[gy * COLS + gx]) {
+          if (f.hp > 0 && segHit(x0, y0, b.x, b.y, f.x, f.y, f.r + b.r)) {
+            hit = f;
+            break;
+          }
+        }
+    if (hit) {
+      damage(s, hit, 1);
+      b.life = 0;
     }
   }
   s.shots = s.shots.filter((b) => b.life > 0);

@@ -242,7 +242,7 @@ export function createView(calm: boolean): View {
         }
       }
 
-      for (const f of s.foes) drawFoe(ctx, f, clock);
+      for (const f of s.foes) drawFoe(ctx, f);
 
       for (const b of s.bolts) {
         gem(ctx, b.x, b.y, b.r + 1.5, palette.berry, 6, clock * 6, 1.5);
@@ -350,7 +350,7 @@ export function createView(calm: boolean): View {
   };
 }
 
-function drawFoe(ctx: Ctx, f: Foe, clock: number) {
+function drawFoe(ctx: Ctx, f: Foe) {
   const c = f.flash > 0 ? palette.cream : COLOR[f.kind];
   if (f.wake > 0) {
     const t = 1 - f.wake / TELEGRAPH;
@@ -392,7 +392,6 @@ function drawFoe(ctx: Ctx, f: Foe, clock: number) {
     ctx.fillStyle = palette.berry;
     ctx.fillRect(f.x - 39, f.y - f.r - 15, 78 * (f.hp / f.max), 6);
   }
-  void clock;
 }
 
 function hud(ctx: Ctx, s: Sim, clock: number) {

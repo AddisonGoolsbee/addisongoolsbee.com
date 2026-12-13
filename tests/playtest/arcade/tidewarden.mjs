@@ -58,7 +58,7 @@ async function look(page) {
   });
 }
 
-export async function play(page, { deadline, note, shot, game }) {
+export async function play(page, { deadline, note, game }) {
   const box = await game.locator("canvas").boundingBox();
   const k = Math.min(box.width / W, box.height / H);
   const ox = box.x + (box.width - W * k) / 2;
@@ -79,7 +79,6 @@ export async function play(page, { deadline, note, shot, game }) {
   const runs = [];
   let lastState = "";
   let lastWave = 0;
-  let shots = 0;
   await page.mouse.move(...toScreen(W / 2, H / 2));
   await page.mouse.click(...toScreen(W / 2, H / 2));
   let orbit = 0;
@@ -96,10 +95,6 @@ export async function play(page, { deadline, note, shot, game }) {
         mouseDown = false;
       }
       runs.push({ score: v.score, wave: v.wave, t: v.t });
-      if (shots < 4) {
-        await shot(`over-${runs.length}`);
-        shots++;
-      }
       await page.waitForTimeout(2200);
       await page.keyboard.press("Space");
       lastWave = 0;
@@ -110,11 +105,9 @@ export async function play(page, { deadline, note, shot, game }) {
       await page.keyboard.press("Space");
       continue;
     }
-    if (v.wave !== lastWave && shots < 14) {
+    if (v.wave !== lastWave) {
       lastWave = v.wave;
-      await page.waitForTimeout(400);
-      await shot(`wave-${v.wave}-${runs.length}`);
-      shots++;
+      note(`wave ${v.wave} score ${v.score} hull ${v.hull}`);
     }
     let fx = 0;
     let fy = 0;
