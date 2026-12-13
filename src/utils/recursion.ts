@@ -11,6 +11,6 @@ export function copyOffset(index: number, frame: StackFrame) {
   return { x: d, y: frame.screen - frame.bottom + frame.height - ((d - frame.bottom) % lap) };
 }
 
-export const copyDelay = (index: number, level: number) => index * Math.min(0.1, 1 / Math.max(level, 1));
+export const copyDelay = (index: number, level: number) => index * Math.min(0.05, 0.6 / Math.max(level, 1));
 
 export const [stackFrame, setStackFrame] = createSignal<StackFrame | null>(null);

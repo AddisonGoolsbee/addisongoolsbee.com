@@ -536,6 +536,10 @@ img[data-back]:not([data-turned]):not([data-settled]).animate-slide-up {
   animation: slideUpUnfold 0.45s ease-out forwards;
 }
 
+:not([data-landed]) > div > img[data-back].animate-slide-up {
+  animation-play-state: paused;
+}
+
 @keyframes slideUpUnfold {
   0% {
     transform: translate(calc(-1 * var(--unfold)), var(--unfold));

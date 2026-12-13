@@ -25,6 +25,7 @@ const pageTop = (el: HTMLElement) => {
 const RecursiveImageStack: Component<Props> = (props) => {
   const [showInput, setShowInput] = createSignal(false);
   const [box, setBox] = createSignal<Box | null>(null);
+  const [landed, setLanded] = createSignal(false);
   const ro = new ResizeObserver(([e]) => measure(e.target as HTMLImageElement));
   onCleanup(() => ro.disconnect());
   const measure = (img: HTMLImageElement) => {
@@ -52,7 +53,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
   };
 
   return (
-    <div class="relative w-full h-full select-none flex items-end" onTouchEnd={handleTripleTap}>
+    <div class="relative w-full h-full select-none flex items-end" data-landed={landed() ? "" : undefined} onTouchEnd={handleTripleTap}>
       <Show when={showInput()}>
         <div class="absolute top-80 inset-0 flex items-center justify-center z-30">
           <input
@@ -92,7 +93,12 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 decoding="async"
                 fetchpriority={index() === 0 ? "high" : "low"}
                 draggable="false"
-                onAnimationEnd={(e) => e.animationName.startsWith("slideUp") && (e.currentTarget.dataset.settled = "")}
+                onAnimationStart={(e) => index() === 0 && e.animationName.startsWith("slideUp") && setLanded(false)}
+                onAnimationEnd={(e) => {
+                  if (!e.animationName.startsWith("slideUp")) return;
+                  e.currentTarget.dataset.settled = "";
+                  if (index() === 0) setLanded(true);
+                }}
                 ref={(el) => {
                   if (index() === 0) {
                     props.ref?.(el);
