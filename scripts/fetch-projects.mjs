@@ -11,6 +11,7 @@ const CACHE = join(homedir(), "packages/addisongoolsbee-notes/github-cache");
 const OUT = resolve(import.meta.dirname, "../src/worlds/projects/data/projects.json");
 const LISTING = join(CACHE, "repos.json");
 const SUBJECT_MAX = 72;
+const FORK_MIN = 3;
 const MEDIA = resolve(import.meta.dirname, "../public/project-media");
 const SHOTS = join(CACHE, "shots");
 const REMOTE = join(CACHE, "remote");
@@ -50,23 +51,24 @@ const EXTENSIONS = {
 const git = (dir, args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 });
 
 async function listing() {
-  if (existsSync(LISTING)) return JSON.parse(readFileSync(LISTING, "utf8"));
-  const res = await fetch(`https://api.github.com/users/${LOGIN}/repos?per_page=100&type=owner`, {
-    headers: { "User-Agent": UA, Accept: "application/vnd.github+json" },
-  });
-  if (!res.ok) throw new Error(`GitHub listing failed: ${res.status} ${await res.text()}`);
-  const text = await res.text();
-  writeFileSync(LISTING, text);
-  return JSON.parse(text);
+  const repos = [];
+  for (let page = 1; ; page++) {
+    const res = await fetch(`https://api.github.com/users/${LOGIN}/repos?per_page=100&type=owner&page=${page}`, {
+      headers: { "User-Agent": UA, Accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
+    });
+    if (!res.ok) throw new Error(`GitHub listing failed: ${res.status} ${await res.text()}`);
+    const batch = await res.json();
+    repos.push(...batch);
+    if (batch.length < 100) break;
+  }
+  writeFileSync(LISTING, JSON.stringify(repos));
+  return repos;
 }
 
-function clone(repo, refresh) {
+function clone(repo) {
   const dir = join(CACHE, `${repo.name}.git`);
-  if (!existsSync(dir)) {
-    execFileSync("git", ["clone", "--bare", "--filter=blob:none", "--quiet", repo.clone_url, dir], { stdio: "inherit" });
-  } else if (refresh) {
-    git(dir, ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*"]);
-  }
+  if (!existsSync(dir)) execFileSync("git", ["clone", "--bare", "--filter=blob:none", "--quiet", repo.clone_url, dir], { stdio: "inherit" });
+  else git(dir, ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*"]);
   return dir;
 }
 
@@ -541,12 +543,12 @@ async function main() {
   const refresh = process.argv.includes("--refresh");
   const identities = process.argv.includes("--identities");
   mkdirSync(CACHE, { recursive: true });
-  const repos = (await listing()).filter((r) => !r.fork && !r.private);
+  const repos = (await listing()).filter((r) => !r.private);
 
   if (identities) {
     const seen = new Map();
     for (const repo of repos) {
-      for (const c of history(clone(repo, refresh))) {
+      for (const c of history(clone(repo))) {
         const key = `${c.name} <${c.email}>`;
         const entry = seen.get(key) ?? { n: 0, repos: new Set() };
         entry.n++;
@@ -571,9 +573,9 @@ async function main() {
   const out = [];
   const histories = new Map();
   for (const repo of repos) {
-    const dir = clone(repo, refresh);
+    const dir = clone(repo);
     const mine = history(dir).filter(isMine).sort((a, b) => a.time - b.time);
-    if (!mine.length) continue;
+    if (mine.length < (repo.fork ? FORK_MIN : 1)) continue;
     histories.set(repo.name, mine);
     const base = mine[0].time;
     let prev = base;

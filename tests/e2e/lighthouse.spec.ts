@@ -104,8 +104,7 @@ test("pulling the shutter lever down lights the beam, and the brass ring swings 
   await aimAt(page, lampStand(100, 1.6), ring, "lamp-ring");
   const yaw0 = Number(await root(page).getAttribute("data-lamp-yaw"));
   await drag(page, 360, 0);
-  const yaw1 = Number(await root(page).getAttribute("data-lamp-yaw"));
-  expect(Math.abs(yaw1 - yaw0)).toBeGreaterThan(0.2);
+  await expect.poll(async () => Math.abs(Number(await root(page).getAttribute("data-lamp-yaw")) - yaw0)).toBeGreaterThan(0.2);
 });
 
 test("the stepping stones exist only inside the beam: stand on one, swing the lamp away, and fall", async ({ page }) => {
