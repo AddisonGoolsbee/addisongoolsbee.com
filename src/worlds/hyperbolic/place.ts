@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
+import { Box3, BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import { box, type Body, type CharacterController, type World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
 import type { createInteract } from "../../engine/interact";
@@ -304,6 +304,18 @@ export function mountHyperbolic(host: PlaceHost) {
   const probe = {
     get root() {
       return tiling.root.key;
+    },
+    intrusions() {
+      const mine = new Set<Object3D>([group, frame, skyWindow, mask.mesh, jug.object]);
+      const room = new Box3(new Vector3(ENTRANCE.origin.x - 10, -1, ENTRANCE.origin.z + 0.02), new Vector3(ENTRANCE.origin.x + 10, 6, ENTRANCE.origin.z + 10));
+      const out: string[] = [];
+      host.scene.traverse((o) => {
+        if (!(o instanceof Mesh) || !o.visible) return;
+        for (let a: Object3D | null = o; a; a = a.parent) if (mine.has(a)) return;
+        const b = new Box3().setFromObject(o);
+        if (b.intersectsBox(room)) out.push(`${o.name || o.type} ${b.min.toArray().map((v) => v.toFixed(2))} ${b.max.toArray().map((v) => v.toFixed(2))}`);
+      });
+      return out;
     },
     plan: { pentagon: plan.pentagon, behind: plan.behind, plinth: plan.plinth, gallery: plan.gallery, hall: plan.hall, ring: plan.ring, pickups: plan.pickups.map((p) => p.id) },
     pose() {
