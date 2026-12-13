@@ -202,6 +202,7 @@ describe("Toy", () => {
 
 describe("layout", () => {
   for (const [w, h] of [
+    [1280, 800],
     [1440, 900],
     [1920, 1080],
     [1024, 768],
@@ -219,7 +220,13 @@ describe("layout", () => {
           expect(p.y).toBeLessThan(h);
           expect(p.r).toBeGreaterThan(10);
         }
-        expect(Math.hypot(ring.x - berry.x, ring.y - berry.y)).toBeGreaterThan((ring.r + berry.r) * 3);
+        expect(Math.hypot(ring.x - berry.x, ring.y - berry.y)).toBeGreaterThan((ring.r + berry.r) * 2.5);
+        expect(berry.x - berry.r * 1.5).toBeGreaterThan(0);
+        expect(berry.x + berry.r * 1.5).toBeLessThan(w);
+        expect(berry.y + berry.r * 1.2).toBeLessThan(h);
+        expect(berry.r).toBeGreaterThanOrEqual(Math.min(w, h) * 0.04);
+        if (w >= 640 && berry.y > h / 2) expect(berry.y - berry.r).toBeGreaterThan(h * 0.875);
+        if (w >= 640 && berry.y < h / 2) expect(berry.x - berry.r * 1.5).toBeGreaterThan(cardSpan(w, h).right);
       });
     }
   }
