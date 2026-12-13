@@ -6,10 +6,10 @@ import { CHUTE, END_Z, FLOOR } from "../layout";
 
 export const GLASS: [number, number, number, number][] = [
   [5.2, 6.8, END_Z - 4.8, END_Z + 0.2],
-  [0.4, 6.8, END_Z - 4.8, END_Z - 3.8],
-  [0.4, 2.4, END_Z - 4.8, END_Z - 2.8],
+  [1.4, 6.8, END_Z - 4.8, END_Z - 3.8],
+  [1.4, 3.4, END_Z - 4.8, END_Z - 2.8],
 ];
-export const LEDGE = new Vector3(1.4, 0, END_Z - 3.8);
+export const LEDGE = new Vector3(2.4, 0, END_Z - 3.8);
 
 export const DEN = { x0: 8.2, x1: 11.8, z0: 12, z1: 14.4, wall: 1.2, h: 2.4, door: 13.2 };
 
@@ -17,8 +17,8 @@ function edge(k: Kit) {
   const pane = new MeshStandardMaterial({ color: "#e8edff", transparent: true, opacity: 0.025, roughness: 0.05, depthWrite: false });
   for (const [x0, x1, z0, z1] of GLASS) k.solid([x1 - x0, 0.1, z1 - z0], new Vector3((x0 + x1) / 2, -0.05, (z0 + z1) / 2), "#e8edff", { material: pane, outline: false, friction: 0.9 });
   const [, , , front] = GLASS[2];
-  k.solid([2.4, 2.6, 0.06], new Vector3(1.4, 1.3, front + 0.03), "#e8edff", { visible: false });
-  k.solid([0.06, 2.6, 1], new Vector3(2.4 + 0.03, 1.3, front - 0.5), "#e8edff", { visible: false });
+  k.solid([2.4, 2.6, 0.06], new Vector3(LEDGE.x, 1.3, front + 0.03), "#e8edff", { visible: false });
+  k.solid([0.06, 2.6, 1], new Vector3(GLASS[2][1] + 0.03, 1.3, front - 0.5), "#e8edff", { visible: false });
   const dust = new MeshBasicMaterial({ color: "#8d8a86", transparent: true, opacity: 0.55, depthWrite: false });
   for (let i = 0; i < 26; i++) {
     const [x0, x1, z0, z1] = GLASS[i % GLASS.length];

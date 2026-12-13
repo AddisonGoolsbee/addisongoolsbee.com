@@ -37,7 +37,7 @@ export const SPOTS: Spot[] = [
     world: "lost",
     name: "Standing past the end of the universe",
     seen: "The edge sign at the end of the floor: something glints out in the dark",
-    route: "A floor nobody drew. Clear glass runs off the end to the right of the sign and doglegs back left. Straight out from the sign there is nothing, and an unseen pane stops a running jump at the ledge; throw something out there to see where the glass is",
+    route: "A floor nobody drew. Clear glass runs off the end well to the right of the sign and doglegs back left. Straight out from the sign there is nothing, and an unseen pane stops a running jump at the ledge; throw something out there to see where the glass is",
     find: { name: "Slightly Further", blurb: "A pebble from just past the end. It is exactly as far as you were not supposed to go.", model: { shape: "shard", color: "#e8edff", accent: "#a26bff" } },
   },
   {

@@ -13,7 +13,7 @@ describe("past the end of the universe", () => {
   it("is a walk along glass nobody drew", () => {
     const s = lost(new Vector3(6, 0, END_Z + 3));
     s.run(0.3);
-    const path = [new Vector3(6, 0, END_Z - 4.3), new Vector3(1.4, 0, END_Z - 4.3), LEDGE];
+    const path = [new Vector3(6, 0, END_Z - 4.3), new Vector3(LEDGE.x, 0, END_Z - 4.3), LEDGE];
     for (const p of path) expect(s.walkTo(p, { seconds: 6 })).toBe(true);
     s.run(0.3);
     expect(s.feet().y).toBeGreaterThan(-0.05);
