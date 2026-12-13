@@ -2,18 +2,20 @@ import { Box3, Vector3 } from "three";
 
 export type GravityField =
   | { kind: "uniform"; g: Vector3; region?: Box3; falloff?: number }
-  | { kind: "point"; center: Vector3; strength: number; radius: number; range: number; name?: string }
+  | { kind: "point"; center: Vector3; strength: number; radius: number; range: number; name?: string; shade?: Box3; falloff?: number }
   | { kind: "spin"; origin: Vector3; axis: Vector3; omega: number; region?: Box3; falloff?: number };
 
 export const uniform = (g: Vector3, region?: Box3, falloff = 2): GravityField => ({ kind: "uniform", g, region, falloff });
 
-export const planet = (center: Vector3, radius: number, strength: number, range = radius * 3, name?: string): GravityField => ({
+export const planet = (center: Vector3, radius: number, strength: number, range = radius * 3, name?: string, shade?: Box3, falloff = 2): GravityField => ({
   kind: "point",
   center,
   radius,
   strength,
   range,
   name,
+  shade,
+  falloff,
 });
 
 export const spin = (origin: Vector3, axis: Vector3, omega: number, region?: Box3, falloff = 2): GravityField => ({
@@ -45,7 +47,8 @@ export function fieldAt(field: GravityField, p: Vector3, out: Vector3) {
   tmp.subVectors(field.center, p);
   const d = tmp.length();
   if (d < 1e-6) return out.set(0, 0, 0);
-  const s = field.strength * (field.radius / Math.max(d, field.radius)) ** 2 * (1 - smooth(field.range * 0.7, field.range, d));
+  const shaded = field.shade ? smooth(0, field.falloff ?? 2, field.shade.distanceToPoint(p)) : 1;
+  const s = field.strength * (field.radius / Math.max(d, field.radius)) ** 2 * (1 - smooth(field.range * 0.7, field.range, d)) * shaded;
   return out.copy(tmp).multiplyScalar(s / d);
 }
 

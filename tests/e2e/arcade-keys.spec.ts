@@ -18,7 +18,13 @@ const ROTUNDA = ["forage", "juggle", "jugs"];
 const open = games.filter((g) => OPEN.includes(g.id));
 const hidden = games.filter((g) => g.id in REWARDS || ROTUNDA.includes(g.id));
 
-type Probe = { stand(key: string, distance: number, side?: number): void; veils(): string[] };
+type Probe = {
+  stand(key: string, distance: number, side?: number): void;
+  veils(): string[];
+  standDock(distance: number): void;
+  press(code: string, down: boolean): void;
+  dock(): { ride: string; swing: number; locked: boolean };
+};
 const arcade = (page: Page) => page.getByTestId("arcade");
 const room = (page: Page) => page.getByTestId("arcade-room");
 const veils = (page: Page) => page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.veils());
@@ -89,21 +95,37 @@ test.describe("a visitor with no finds", () => {
     expect((await veils(page)).length).toBe(hidden.length - 1);
   });
 
+  test("the FREIGHT dock wears a padlock, rattles and stays shut until the vault is open", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    const dock = () => page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.dock());
+    expect((await dock()).locked).toBe(true);
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.standDock(3.4));
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(2500);
+    await page.keyboard.up("KeyW");
+    const d = await dock();
+    expect(d.ride).toBe("");
+    expect(Math.abs(d.swing)).toBeLessThan(0.05);
+    await expect(room(page)).not.toHaveAttribute("data-phase", "ride");
+    await expect(page).toHaveURL(/\/arcade$/);
+  });
+
   test("a find made elsewhere is unveiled the next time they walk in", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    expect(await veils(page)).toContain("hew");
+    expect(await veils(page)).toContain("liftoff");
     await page.goto("/");
-    await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["lint"], found: ["lint"], held: null })));
+    await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["feather"], found: ["feather"], held: null })));
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    expect(await veils(page)).toContain("hew");
-    await expect(page.getByRole("rowheader", { name: "Hew", exact: true })).toHaveCount(0);
-    await standAt(page, "hew", 3);
-    await expect.poll(() => veils(page)).not.toContain("hew");
-    await standAt(page, "hew", 1.6);
-    await expect(reachable(page)).toHaveText(["Hew"]);
-    await expect(page.getByRole("rowheader", { name: "Hew", exact: true })).toHaveCount(1);
+    expect(await veils(page)).toContain("liftoff");
+    await expect(page.getByRole("rowheader", { name: "Liftoff", exact: true })).toHaveCount(0);
+    await standAt(page, "liftoff", 3);
+    await expect.poll(() => veils(page)).not.toContain("liftoff");
+    await standAt(page, "liftoff", 1.6);
+    await expect(reachable(page)).toHaveText(["Liftoff"]);
+    await expect(page.getByRole("rowheader", { name: "Liftoff", exact: true })).toHaveCount(1);
   });
 
   test("a first visit with finds already made opens their cabinets without a sheet", async ({ page }) => {

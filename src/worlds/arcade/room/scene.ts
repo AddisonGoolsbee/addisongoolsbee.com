@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CharacterController, Grabber, TriMesh, World, box, planet, sphere, type Body } from "../../../engine/physics3d";
+import { CharacterController, Grabber, TriMesh, World, box, planet, sphere, uniform, type Body } from "../../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
 import { createInteract } from "../../../engine/interact";
 import { holdAudio } from "../../../engine/audio";
@@ -12,6 +12,7 @@ import { BOOT_DELAY, ITEM, PLACE, UNLOCK } from "../pocket";
 import type { ArcadeShowcase } from "../types";
 import { buildCabinet, cabinetParts, CABINET_CENTER, CABINET_SIZE, SCREEN, tickBulbs, type Cabinet } from "./cabinet";
 import { buildWing } from "./wing";
+import { buildFarSide } from "./far";
 import { SPOT_LURES } from "./layout";
 import { edgeOpen } from "../../../secrets/keys";
 import { buildClaw } from "./claw";
@@ -21,7 +22,7 @@ import { createFreight } from "./freight";
 import { approach, fly, type Approach } from "./landing";
 import { buildPlanet } from "./planet";
 import { RAIL_H, RESET_OUT, RESET_TRAVEL, buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
-import { FLOOR_R, LANDING, PLANET, RAIL_SEGMENTS, inGap, planetCenter } from "./site";
+import { FLOOR_R, LANDING, PLANET, RAIL_SEGMENTS, SHELTER, inGap, planetCenter } from "./site";
 import { createRoomSound } from "./sfx";
 import { stepSpring, type Spring } from "./spring";
 import { gameStation, type Station } from "./stations";
@@ -85,7 +86,16 @@ export function createRoom(o: RoomOptions) {
   const sound = createRoomSound();
   moonlight(scene, { sun: 2.1, sky: 1.6 });
 
-  const physics = new World({ gravity: [planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4)] });
+  const shelter = new THREE.Box3(new THREE.Vector3(...SHELTER.min), new THREE.Vector3(...SHELTER.max));
+  const physics = new World({
+    gravity: [
+      uniform(new THREE.Vector3(0, -9.81, 0), shelter, SHELTER.falloff),
+      planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4, "berry", shelter, SHELTER.falloff),
+    ],
+  });
+  const under = new THREE.DirectionalLight("#c4d4ff", 1.5);
+  under.position.set(0.3, -1, 0.2);
+  scene.add(under);
   const floor = new THREE.CircleGeometry(FLOOR_R, 48).rotateX(-Math.PI / 2);
   physics.addMesh(TriMesh.fromGeometry(floor, undefined, { friction: 0.8 }));
   floor.dispose();
@@ -128,7 +138,8 @@ export function createRoom(o: RoomOptions) {
   const nodes = o.stations.map((station, i) => {
     const node = new THREE.Group();
     node.position.set(...station.place.at);
-    node.rotation.y = station.place.yaw;
+    if (station.place.quat) node.quaternion.fromArray(station.place.quat);
+    else node.rotation.y = station.place.yaw;
     node.updateMatrixWorld(true);
     let pool: THREE.Mesh;
     if (station.kind === "game") {
@@ -153,7 +164,7 @@ export function createRoom(o: RoomOptions) {
     }
     const spot = new THREE.Group();
     spot.position.copy(node.position);
-    spot.rotation.copy(node.rotation);
+    spot.quaternion.copy(node.quaternion);
     spot.add(pool);
     pools.add(spot);
     (station.place.zone === "rotunda" ? world : annex).add(node);
@@ -239,7 +250,7 @@ export function createRoom(o: RoomOptions) {
     new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
   );
   coin.visible = false;
-  scene.add(buildPlanet(physics), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
+  scene.add(buildPlanet(physics), buildFarSide(physics, kit.glow), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
 
   const scores = { ...o.scores };
   const dates = { ...o.dates };
@@ -278,13 +289,18 @@ export function createRoom(o: RoomOptions) {
     if (e.code === "KeyE" && !e.repeat) grabber.release();
   };
   window.addEventListener("keydown", onDrop);
-  const face = (i: number) => {
-    const d = nodes[i].localToWorld(tmp.set(0, 1.35, 0)).sub(character.eye(1));
-    look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
+  const lookToward = (target: THREE.Vector3) => {
+    const d = target.clone().sub(character.eye(1));
+    const right = new THREE.Vector3().crossVectors(character.forward, character.up);
+    const f = d.dot(character.forward);
+    const r = d.dot(right);
+    look.set(Math.atan2(-r, f), Math.atan2(d.dot(character.up), Math.hypot(f, r)));
   };
+  const face = (i: number) => lookToward(nodes[i].localToWorld(tmp.set(0, 1.35, 0)));
+  const upOf = (i: number) => new THREE.Vector3(0, 1, 0).applyQuaternion(nodes[i].quaternion);
   const standBefore = (i: number, distance: number, side = 0) => {
     const node = nodes[i];
-    character.teleport(node.localToWorld(new THREE.Vector3(side, 0, distance)), UP);
+    character.teleport(node.localToWorld(new THREE.Vector3(side, 0, distance)), upOf(i));
     face(i);
   };
   face(Math.max(0, o.facing));
@@ -353,10 +369,7 @@ export function createRoom(o: RoomOptions) {
   let resolveEnter: (() => void) | null = null;
   if (o.inside >= 0) standBefore(o.inside, 1.4);
 
-  const toward = (target: THREE.Vector3) => {
-    const d = target.clone().sub(character.eye(1));
-    look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
-  };
+  const toward = lookToward;
   const toFoot = () => {
     const foot = new THREE.Vector3(...LANDING.origin);
     character.teleport(foot, foot.clone().sub(new THREE.Vector3(...planetCenter())).normalize());
@@ -447,7 +460,7 @@ export function createRoom(o: RoomOptions) {
       tmp.set(0, 0, 1).applyQuaternion(node.quaternion);
       goalPos.copy(goalLook).addScaledVector(tmp, 0.6);
     }
-    goalQuat.setFromRotationMatrix(matrix.lookAt(goalPos, goalLook, UP));
+    goalQuat.setFromRotationMatrix(matrix.lookAt(goalPos, goalLook, upOf(i)));
   }
 
   const leave = (route: string, h: Handoff) => {

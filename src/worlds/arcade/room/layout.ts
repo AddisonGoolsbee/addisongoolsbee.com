@@ -1,9 +1,14 @@
-export type Zone = "rotunda" | "gallery" | "loft" | "back" | "roof" | "sign" | "cage";
+import * as THREE from "three";
+import { PLANET, planetCenter } from "./site";
+
+export type Zone = "rotunda" | "gallery" | "loft" | "back" | "roof" | "sign" | "cage" | "planet";
 
 export interface Slot {
   zone: Zone;
   at: [number, number, number];
   yaw: number;
+  up?: [number, number, number];
+  quat?: [number, number, number, number];
 }
 
 export const AXIS = 0.8;
@@ -38,36 +43,99 @@ export const SIGN_TOP = { x0: -1.8, x1: 1.8, z0: -6.95, z1: -4.95, y: 4.45, slab
 export const GIRDER = { from: [HALL.x0 + 0.2, HALL.roof.y + HALL.roof.slab, HALL.z0 + 1.1] as const, to: [SIGN_TOP.x1 - 0.2, SIGN_TOP.y, SIGN_TOP.z0 + 0.5] as const, width: 0.42, thick: 0.12 };
 
 const BACK_OFF = 0.46;
-const PITCH = 1;
 const north = HALL.z0 + HALL.wall + BACK_OFF;
 const south = HALL.z1 - HALL.wall - BACK_OFF;
-const row = (zone: Zone, xs: number[], y: number, z: number, yaw: number): Slot[] => xs.map((x) => ({ zone, at: [x, y, z], yaw }));
-const span = (from: number, count: number) => Array.from({ length: count }, (_, k) => from + k * PITCH);
+const DEG = Math.PI / 180;
 
-const galleryN = row("gallery", span(11, 12), 0, north, 0);
-const galleryS = row("gallery", span(11, 12), 0, south, Math.PI);
-const loftN = row("loft", span(11, 11), HALL.loft.y, north, 0);
-const loftS = row("loft", span(11, 11), HALL.loft.y, south, Math.PI);
-const backN = row("back", span(24.9, 4), 0, north, 0);
-const backS = row("back", span(24.9, 4), 0, south, Math.PI);
-const SPOTS: Slot[] = [
-  { zone: "roof", at: [HALL.x0 + 1.4, HALL.roof.y + HALL.roof.slab, HALL.z0 + 1.15], yaw: -Math.PI / 2 },
-  { zone: "sign", at: [0, SIGN_TOP.y, SIGN_TOP.z0 + BACK_OFF + 0.02], yaw: 0 },
-  { zone: "cage", at: [CAGE.x0 + CAGE.wall + BACK_OFF, CAGE.floor, (CAGE.z0 + CAGE.z1) / 2], yaw: Math.PI / 2 },
-];
-
-function weave(...lists: Slot[][]) {
-  const out: Slot[] = [];
-  const queues = lists.map((l) => [...l]);
-  while (queues.some((q) => q.length)) for (const q of queues) if (q.length) out.push(q.shift()!);
-  return out;
+export function onPlanet(theta: number, phi: number, lift = 0) {
+  const n: [number, number, number] = [Math.sin(theta * DEG) * Math.sin(phi * DEG), Math.cos(theta * DEG), -Math.sin(theta * DEG) * Math.cos(phi * DEG)];
+  const c = planetCenter();
+  const r = PLANET.radius + lift;
+  return { at: [c[0] + n[0] * r, c[1] + n[1] * r, c[2] + n[2] * r] as [number, number, number], up: n };
 }
 
-export const SLOTS: Slot[] = [
-  ...weave(galleryN.slice(0, 2), galleryS.slice(0, 2)),
-  ...SPOTS,
-  ...weave(galleryN.slice(2), galleryS.slice(2), loftN, loftS, backN, backS),
-];
+const Y = new THREE.Vector3(0, 1, 0);
+
+export function planetFrame(up: [number, number, number], yaw: number, face?: [number, number, number], at?: [number, number, number]) {
+  const n = new THREE.Vector3(...up);
+  if (!face || !at) return new THREE.Quaternion().setFromUnitVectors(Y, n).multiply(new THREE.Quaternion().setFromAxisAngle(Y, yaw));
+  const z = new THREE.Vector3(...face).sub(new THREE.Vector3(...at)).projectOnPlane(n).normalize();
+  const x = new THREE.Vector3().crossVectors(n, z);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, z));
+}
+
+const planetSlot = (theta: number, phi: number, yaw: number, lift = 0, face?: [number, number, number]): Slot => {
+  const { at, up } = onPlanet(theta, phi, lift);
+  return { zone: "planet", yaw, at, up, quat: planetFrame(up, yaw, face, at).toArray() as [number, number, number, number] };
+};
+
+export const PLAZA = { theta: 180, radius: 4.2, count: 8 };
+const plaza = (k: number): Slot => {
+  const a = (k / PLAZA.count) * Math.PI * 2;
+  const theta = 180 - (PLAZA.radius / PLANET.radius) / DEG;
+  return planetSlot(theta, a / DEG, 0, 0.15, onPlanet(PLAZA.theta, 0, 0.15).at);
+};
+
+export const TRAIL = { phi: 127, from: 22, to: 172 };
+export const SITES = {
+  crater: { theta: 46, phi: 150 },
+  arch: { theta: 76, phi: 108 },
+  burrow: { theta: 104, phi: 160 },
+  pillar: { theta: 136, phi: 100, height: 3.2 },
+};
+
+export const SPOTS: Record<string, Slot> = {
+  "front-1": { zone: "gallery", at: [11, 0, north], yaw: 0 },
+  "front-2": { zone: "gallery", at: [11, 0, south], yaw: Math.PI },
+  "front-3": { zone: "gallery", at: [12, 0, north], yaw: 0 },
+  "front-4": { zone: "gallery", at: [12, 0, south], yaw: Math.PI },
+  roof: { zone: "roof", at: [HALL.x0 + 1.4, HALL.roof.y + HALL.roof.slab, HALL.z0 + 1.15], yaw: Math.PI / 2 },
+  sign: { zone: "sign", at: [0, SIGN_TOP.y, SIGN_TOP.z0 + BACK_OFF + 0.02], yaw: 0 },
+  cage: { zone: "cage", at: [CAGE.x0 + CAGE.wall + BACK_OFF, CAGE.floor, (CAGE.z0 + CAGE.z1) / 2], yaw: Math.PI / 2 },
+  loft: { zone: "loft", at: [HALL.x0 + 1.4, HALL.loft.y, north], yaw: 0 },
+  "loft-2": { zone: "loft", at: [HALL.x0 + 1.4, HALL.loft.y, south], yaw: Math.PI },
+  back: { zone: "back", at: [HALL.x1 - 2.1, 0, south], yaw: Math.PI },
+  "back-2": { zone: "back", at: [HALL.part + 1.2, 0, south], yaw: Math.PI },
+  crater: planetSlot(SITES.crater.theta, SITES.crater.phi, 0.4),
+  arch: planetSlot(SITES.arch.theta, SITES.arch.phi, Math.PI / 2),
+  burrow: planetSlot(SITES.burrow.theta, SITES.burrow.phi, 0.2),
+  pillar: planetSlot(SITES.pillar.theta, SITES.pillar.phi, -0.6, SITES.pillar.height),
+  ...Object.fromEntries(Array.from({ length: PLAZA.count }, (_, k) => [`plaza-${k + 1}`, plaza(k)])),
+  "lone-1": planetSlot(62, 250, 1.1),
+  "lone-2": planetSlot(94, 318, -0.4),
+  "lone-3": planetSlot(122, 22, 2.2),
+  "lone-4": planetSlot(152, 222, 0.7),
+  "lone-5": planetSlot(84, 196, -1.4),
+  "lone-6": planetSlot(38, 292, 2.8),
+};
+
+export const PLACE: Record<string, string> = {
+  minesweeper: "front-1",
+  snake: "front-2",
+  caromite: "front-3",
+  backbeat: "front-4",
+  flinch: "roof",
+  hew: "sign",
+  echo: "cage",
+  needle: "loft",
+  liftoff: "back",
+  hopspire: "crater",
+  "morse-game": "arch",
+  "pokemon-quiz": "burrow",
+  headstrong: "pillar",
+  "hold-five": "plaza-1",
+  "pair-drift": "plaza-2",
+  "twin-peek": "plaza-3",
+  "reel-snap": "plaza-4",
+  "dome-shuffle": "plaza-5",
+  "lamp-loop": "plaza-6",
+  "bicycle-scramble": "lone-1",
+  "ice-puzzle": "lone-2",
+  "falling-blocks": "lone-3",
+  "orange-addison": "lone-4",
+};
+
+export const SPARE = ["plaza-7", "plaza-8", "lone-5", "lone-6", "loft-2", "back-2"];
 
 export const ROTUNDA_SLOTS = 3;
 
