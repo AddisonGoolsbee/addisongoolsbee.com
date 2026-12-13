@@ -10,4 +10,9 @@ pocket.register({
   ],
 });
 
-export const unlockLogo = (count: number) => pocket.unlock(count === 1 ? LOGO_FINDS.one : LOGO_FINDS.five);
+export const LOOSE_LOGO = "loose-logo";
+
+export function unlockLogo(count: number) {
+  pocket.unlock(count === 1 ? LOGO_FINDS.one : LOGO_FINDS.five);
+  pocket.unlock(LOOSE_LOGO);
+}

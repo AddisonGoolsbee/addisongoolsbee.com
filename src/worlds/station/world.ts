@@ -38,6 +38,9 @@ import { loadMuted, StationSound } from "./sound";
 import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
 import { edgeOpen } from "../../secrets/keys";
+
+const SATELLITE = "satellite";
+const SATELLITE_LAPS = 3;
 import { buildMoonBelow, MOON_SCALE, moonMatrix } from "./moonBelow";
 import { createPodRig, HANDOFF, RELEASE, SEAT_EYE, SEAT_PITCH, SEAT_YAW, SETTLE } from "./podRide";
 import { buildScopeField, buildStars, SCOPE_LAYER } from "./space";
@@ -902,6 +905,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     pocket.at(PLACE.cube, round);
     if (round && !orbited) pocket.use(true);
     orbited = round;
+    if (area === "cube" && orbitWalk > Math.PI * 2 * SATELLITE_LAPS && !pocket.found(SATELLITE)) pocket.unlock(SATELLITE);
     pocket.at(PLACE.robot, tinker.assembled && !tinker.awake && aimed("tinker"));
     pocket.at(VENDING_PLACE, aimed("vending"));
     if (area === "cube" && c.grounded && floor && !moonOn && visit(tour, floor)) {

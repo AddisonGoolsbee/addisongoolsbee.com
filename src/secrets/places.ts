@@ -10,7 +10,8 @@ const FINDS = [
   { id: "easter-egg", name: "Easter Egg", blurb: "It fell out of a sentence. Speckled, warm, and slightly smug.", model: { shape: "orb", color: "#fff1c9", accent: "#ff4d6d" } },
   { id: "place:standalone", name: "Standalone", blurb: "Opened from your home screen, like an app.", model: { shape: "box", color: "#2fc6b3", accent: "#fff5dc" } },
 ] as const;
-pocket.register({ items: [FINDS[0]], unlocks: [FINDS[1]] });
+export const EGG_AND_LINT = "Lint and an egg. Not much of a spread. Throw a proper one: say what you would throw.";
+pocket.register({ items: [FINDS[0]], unlocks: [FINDS[1]], recipes: [{ a: "lint", b: "easter-egg", hint: EGG_AND_LINT }] });
 
 const isIOS = () => /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
