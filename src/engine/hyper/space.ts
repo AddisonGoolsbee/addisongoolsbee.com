@@ -1,8 +1,9 @@
 import { Mesh, MeshBasicMaterial, Quaternion, Vector3, type BoxGeometry, type Object3D } from "three";
 import { box, type Body, type CharacterController, type World } from "../physics3d";
 import type { Look } from "../look";
-import { apply, boost, distance, invert, kleinPoint, logPoint, mul, origin, renormalize, rotation, split, type M3, type P3 } from "./lorentz";
-import { TILE, Tiling, edgeAngle, type Cell } from "./tiling";
+import type { Curve } from "./curve";
+import { apply, mul, origin, rotation, type M3, type P3 } from "./lorentz";
+import { edgeAngle, type Cell, type Tiles } from "./tiling";
 import { gather, type Seen } from "./view";
 import type { HyperUniforms } from "./warp";
 
@@ -17,6 +18,7 @@ export interface Wall {
 export interface Doorway {
   cell: Cell;
   edge: number;
+  frame?: M3;
   width: number;
   height: number;
   origin: Vector3;
@@ -27,8 +29,10 @@ export interface SpaceOptions {
   world: World;
   character: CharacterController;
   look: Look;
-  tiling: Tiling;
+  tiling: Tiles;
   radius: number;
+  entry?: { across: number; depth: number };
+  reach?: number;
   sight: number;
   door: Doorway;
   walls(cell: Cell): Wall[];
@@ -60,7 +64,6 @@ interface Solid {
 const Y = new Vector3(0, 1, 0);
 const PIECE = 1.1;
 const NEAR = 3.2;
-const ENTRY = 2.2;
 const DEEP = 60;
 const PARK = new Vector3(0, -3000, 0);
 const HIDE = new Vector3(0, 600, 3000);
@@ -91,14 +94,20 @@ export class HyperSpace {
   private spare: Solid[] = [];
   private floor: Body;
   private proxyMaterial = new MeshBasicMaterial({ visible: false });
+  private g: Curve;
+  private entry: { across: number; depth: number };
+  private reach: number;
 
   constructor(private o: SpaceOptions) {
     const d = o.door;
+    const g = (this.g = o.tiling.curve);
+    this.entry = o.entry ?? { across: 2.2, depth: 2.2 };
+    this.reach = o.reach ?? 2.2;
     this.cell = d.cell;
     this.gamma = Math.atan2(d.forward.x, d.forward.z);
     this.beta = this.gamma;
     this.axis = rotY(new Vector3(1, 0, 0), this.gamma);
-    this.doorFrame = mul(mul(rotation(edgeAngle(d.edge)), boost(TILE.mid, 0)), rotation(Math.PI / 2));
+    this.doorFrame = d.frame ? new Float64Array(d.frame) : mul(mul(rotation(edgeAngle(d.edge)), g.boost(o.tiling.mid, 0)), rotation(Math.PI / 2));
     this.pose = new Float64Array(this.doorFrame);
     d.cell.pins++;
     this.floor = o.world.add({ shape: box(160, 1, 160), kind: "static", position: PARK.clone(), friction: 0.8, name: "hyper-floor" });
@@ -127,7 +136,7 @@ export class HyperSpace {
 
   private doorOf(seen: Seen | undefined) {
     if (!seen) return null;
-    return mul(invert(mul(seen.m, this.doorFrame)), this.pose);
+    return mul(this.g.invert(mul(seen.m, this.doorFrame)), this.pose);
   }
 
   private outsidePose() {
@@ -137,14 +146,14 @@ export class HyperSpace {
     const a = rel.dot(this.axis) / this.o.radius;
     const b = rel.dot(d.forward) / this.o.radius;
     this.cell = d.cell;
-    this.pose = mul(this.doorFrame, boost(a, b));
+    this.pose = mul(this.doorFrame, this.g.boost(a, b));
     this.anchor.set(p.x, 0, p.z);
     this.beta = this.gamma;
   }
 
   private regather(force = false) {
     const at = origin(this.pose);
-    if (!force && distance(at, this.gatheredAt) < 0.12) return;
+    if (!force && this.g.distance(at, this.gatheredAt) < 0.12) return;
     this.gatheredAt = at;
     this.seen = gather(this.o.tiling, this.cell, at, this.o.sight);
     const keep = new Set<Cell>();
@@ -202,25 +211,25 @@ export class HyperSpace {
     const pose0 = new Float64Array(this.pose);
     const cell0 = this.cell;
     const [a, b] = this.toChart(ch.body.position);
-    mul(this.pose, boost(a, b), this.pose);
-    renormalize(this.pose);
+    mul(this.pose, this.g.boost(a, b), this.pose);
+    this.g.renormalize(this.pose);
     this.cell = this.recell(this.pose, this.cell);
     if (this.cell !== cell0) this.regather(true);
     else this.regather();
 
     const q = this.doorOf(this.seen.get(d.cell.key));
     if (q) {
-      const [ua, ub] = logPoint(origin(q));
+      const [ua, ub] = this.g.logPoint(origin(q));
       const was = this.lastUb;
       this.lastUb = ub;
-      if (ub < 0 && was >= 0 && Math.abs(ua) * this.o.radius < d.width / 2 && ch.feet.y - d.origin.y < d.height) {
+      if (ub < 0 && was >= 0 && was < 0.5 && Math.abs(ua) * this.o.radius < d.width / 2 && ch.feet.y - d.origin.y < d.height) {
         this.placeIdeal(q);
         this.recharge(beta0, anchor0, pose0, cell0);
         this.lastFront = -1;
         this.exit();
         return;
       }
-      if (ub >= 0 && ub < ENTRY && Math.abs(ua) < ENTRY) this.placeIdeal(q);
+      if (ub >= 0 && ub < this.entry.depth && Math.abs(ua) < this.entry.across) this.placeIdeal(q);
       else this.placeDeep();
     } else this.placeDeep();
 
@@ -229,7 +238,7 @@ export class HyperSpace {
   }
 
   private placeIdeal(q: M3) {
-    const s = split(q);
+    const s = this.g.split(q);
     const d = this.o.door;
     this.anchor.copy(d.origin).addScaledVector(this.axis, s.dx * this.o.radius).addScaledVector(d.forward, s.dy * this.o.radius).setY(0);
     this.beta = this.gamma - s.angle;
@@ -279,7 +288,7 @@ export class HyperSpace {
     for (const l of left) this.read(l, this.beta, this.anchor, this.pose, this.cell);
     this.lastUb = NaN;
     change();
-    renormalize(this.pose);
+    this.g.renormalize(this.pose);
     this.cell = this.recell(this.pose, this.cell);
     this.regather(true);
     for (const l of left) {
@@ -294,7 +303,7 @@ export class HyperSpace {
     if (!b.sleeping || b.held) {
       const [cx, cy] = this.toChart(b.position, anchor0, beta0);
       l.cell.pins--;
-      l.h = mul(pose0, boost(cx, cy));
+      l.h = mul(pose0, this.g.boost(cx, cy));
       l.cell = this.recell(l.h, cell0);
       l.cell.pins++;
       l.q.copy(b.quaternion).premultiply(new Quaternion().setFromAxisAngle(Y, -beta0));
@@ -306,8 +315,8 @@ export class HyperSpace {
   private place(l: Loose) {
     const s = this.seen.get(l.cell.key);
     if (!s) return null;
-    const m = mul(mul(invert(this.pose), s.m), l.h);
-    const sp = split(m);
+    const m = mul(mul(this.g.invert(this.pose), s.m), l.h);
+    const sp = this.g.split(m);
     const at = this.toEuclid(sp.dx, sp.dy, l.body.position.y, new Vector3());
     const offset = this.beta - sp.angle;
     const turn = offset - l.offset;
@@ -317,7 +326,7 @@ export class HyperSpace {
 
   adopt(body: Body, objects: Object3D[]) {
     const [cx, cy] = this.toChart(body.position);
-    const h = mul(this.pose, boost(cx, cy));
+    const h = mul(this.pose, this.g.boost(cx, cy));
     const cell = this.recell(h, this.cell);
     const l: Loose = { body, objects, cell, h, q: body.quaternion.clone().premultiply(new Quaternion().setFromAxisAngle(Y, -this.beta)), gravity: body.gravityScale, hidden: false, offset: this.beta, y: body.position.y };
     cell.pins++;
@@ -362,12 +371,12 @@ export class HyperSpace {
 
   private colliders() {
     for (const p of this.pool.values()) p.used = false;
-    const inv = invert(this.pose);
+    const inv = this.g.invert(this.pose);
     const centers: [number, number][] = [[0, 0]];
     for (const l of this.loose) if (!l.hidden && !l.body.sleeping) centers.push(this.toChart(l.body.position));
     const k = new Array<P3>(2);
     for (const s of this.seen.values()) {
-      if (s.d > 2.2) continue;
+      if (s.d > this.reach) continue;
       const m = mul(inv, s.m);
       const walls = this.o.walls(s.cell);
       walls.forEach((w, wi) => {
@@ -379,10 +388,10 @@ export class HyperSpace {
           for (const [j, t] of [t0, t1].entries()) {
             const x = (w.a[0] + (w.b[0] - w.a[0]) * t) / this.o.radius;
             const z = (w.a[1] + (w.b[1] - w.a[1]) * t) / this.o.radius;
-            k[j] = apply(m, kleinPoint(x, z));
+            k[j] = apply(m, this.g.kleinPoint(x, z));
           }
-          const c0 = logPoint(k[0]);
-          const c1 = logPoint(k[1]);
+          const c0 = this.g.logPoint(k[0]);
+          const c1 = this.g.logPoint(k[1]);
           const mx = (c0[0] + c1[0]) / 2;
           const my = (c0[1] + c1[1]) / 2;
           const near = centers.some(([px, py]) => Math.hypot(mx - px, my - py) * this.o.radius < NEAR + (len / pieces) / 2);
@@ -441,7 +450,7 @@ export class HyperSpace {
 
   frame() {
     const u = this.o.uniforms;
-    const inv = invert(this.pose);
+    const inv = this.g.invert(this.pose);
     u.hView.value.set(inv[0], inv[1], inv[2], inv[3], inv[4], inv[5], inv[6], inv[7], inv[8]);
     u.hAnchor.value.copy(this.anchor);
     u.hTurn.value.set(Math.cos(this.beta), Math.sin(this.beta));
@@ -449,7 +458,7 @@ export class HyperSpace {
   }
 
   travel(a: number, b: number) {
-    this.jump(() => mul(this.pose, boost(a, b), this.pose));
+    this.jump(() => mul(this.pose, this.g.boost(a, b), this.pose));
   }
 
   settle(pose: M3) {
@@ -457,7 +466,7 @@ export class HyperSpace {
   }
 
   chart(s: Seen, local: M3, y: number, out: Vector3) {
-    const sp = split(mul(mul(invert(this.pose), s.m), local));
+    const sp = this.g.split(mul(mul(this.g.invert(this.pose), s.m), local));
     return { at: this.toEuclid(sp.dx, sp.dy, y, out), angle: this.beta - sp.angle };
   }
 
