@@ -387,8 +387,8 @@ export class PortraitSim {
       const a = d > 1 ? Math.atan2(dy, dx) + (r() - 0.5) * 0.5 : r() * TAU;
       const sp = (1300 + 1500 * r()) * this.n * (0.45 + 0.75 * Math.min(1, d / reach));
       this.kick(i, Math.cos(a) * sp, Math.sin(a) * sp - 420 * this.n * r());
-      this.x[i] += this.vx[i] * 0.035;
-      this.y[i] += this.vy[i] * 0.035;
+      this.x[i] += this.vx[i] * 0.06;
+      this.y[i] += this.vy[i] * 0.06;
       this.va[i] = (r() - 0.5) * 40;
       this.vf[i] = (r() < 0.5 ? -1 : 1) * (14 + 16 * r());
       this.mode[i] = FLY;
