@@ -63,6 +63,8 @@ export function* buildRuntime(o: RuntimeOptions) {
   const pieces: (Piece & { finished: boolean })[] = [];
   const steps: { planet: string; fn: (f: Frame) => void }[] = [];
   const frames: ((dt: number, t: number) => void)[] = [];
+  const skies: ((on: boolean) => void)[] = [];
+  let skyOn = false;
   const resets = new Map<string, (() => void)[]>();
   const statuses: (() => Record<string, string | number | boolean>)[] = [];
   const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
@@ -212,6 +214,9 @@ export function* buildRuntime(o: RuntimeOptions) {
       },
       frame(fn) {
         frames.push(fn);
+      },
+      sky(fn) {
+        skies.push(fn);
       },
       reset(fn) {
         const list = resets.get(planet.id) ?? [];
@@ -499,6 +504,11 @@ export function* buildRuntime(o: RuntimeOptions) {
     },
     finds,
     jugs,
+    sky(on: boolean) {
+      if (on === skyOn) return;
+      skyOn = on;
+      for (const fn of skies) fn(on);
+    },
     away() {
       for (const id of places) pocket.at(id, false);
     },

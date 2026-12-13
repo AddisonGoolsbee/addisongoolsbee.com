@@ -247,6 +247,18 @@ describe("the moon in the galaxy", () => {
       }
   });
 
+  it("puts the pod's moon side where the galaxy chain puts it, a tenth scale", () => {
+    const r = random(9);
+    for (let i = 0; i < 50; i++) {
+      const p = randomPose(r);
+      const chained = across("moon-pad", "galaxy", across("station-undock", "station", p));
+      const direct = across("pod", "station", p);
+      expect(new THREE.Vector3(...direct.position).distanceTo(new THREE.Vector3(...chained.position))).toBeLessThan(1e-4);
+      close(direct.look, chained.look, 1e-6);
+      close(direct.velocity, chained.velocity, 1e-5);
+    }
+  });
+
   it("puts the bio card at the moon's CARD_DIR and the berry and ring frames on the faces looking at Wick", () => {
     close(vec(CARD.position), vec(fromMoon(scale(CARD_DIR, CARD_DISTANCE))), 1e-6);
     const card = frameOf("card", "galaxy");
