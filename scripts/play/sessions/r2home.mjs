@@ -127,17 +127,31 @@ async function moonCrack(h) {
 async function navOrder(h) {
   await h.goto("/");
   await h.sleep(7000);
-  const nav = await h.page.evaluate(() =>
-    [...document.querySelectorAll("nav a, nav button, header a, header button")]
-      .filter((e) => e.getBoundingClientRect().width > 0)
-      .map((e) => ({ text: e.innerText.trim() || e.getAttribute("aria-label"), x: Math.round(e.getBoundingClientRect().x), op: getComputedStyle(e).opacity })),
-  );
-  h.mark("nav", nav);
+  const top = (await h.census("nav")).filter((i) => i.box[1] < 70 && i.box[3] < 80).sort((a, b) => a.box[0] - b.box[0]);
+  h.mark("nav", top.map((i) => ({ text: i.text, label: i.label, x: i.box[0] })));
   await h.shot("nav");
 }
 
+async function crackPace(h, gap) {
+  await h.goto("/");
+  await h.sleep(7000);
+  await h.page.mouse.click(5, h.H - 10);
+  await h.type("moon", 140);
+  await h.sleep(1500);
+  h.mark("after word", await h.page.evaluate(() => document.querySelector("[data-testid=moon]")?.dataset.crack));
+  for (let i = 1; i <= 6 && !h.page.url().includes("/moon"); i++) {
+    const b = await box(h, "[data-testid=moon]");
+    await h.click(b[0] + b[2] / 2, b[1] + b[3] / 2);
+    h.mark(`click ${i} at ${gap} ms`, await h.page.evaluate(() => ({ crack: document.querySelector("[data-testid=moon]")?.dataset.crack, url: location.pathname })));
+    await h.sleep(gap);
+  }
+  await h.sleep(6000);
+  await h.shot("end");
+  h.mark("url", h.page.url());
+}
+
 async function versions(h) {
-  for (const v of ["/0.1", "/0.2"]) {
+  for (const v of ["/v0_1", "/v0_2"]) {
     await h.goto(v);
     await h.sleep(6000);
     await h.shot("cold" + v.replace("/", "-"));
@@ -183,7 +197,7 @@ async function projectsHome(h) {
   await h.sleep(9000);
   await h.shot("projects");
   const c = await h.census("projects");
-  const home = c.find((i) => /home/i.test(i.text + i.label) && i.box[1] < 120);
+  const home = c.find((i) => /^(← )?home$/i.test(i.text.trim()) || /^home$/i.test(i.label));
   h.mark("home control", home && { text: home.text, label: home.label, box: home.box });
   if (!home) return;
   await h.click(...centre(home));
@@ -206,6 +220,8 @@ export const sessions = [
   { name: "logo-hover", run: logoHover },
   { name: "moon-crack", run: moonCrack },
   { name: "nav-order", run: navOrder },
+  { name: "crack-400", run: (h) => crackPace(h, 400) },
+  { name: "crack-1200", run: (h) => crackPace(h, 1200) },
   { name: "versions", run: versions },
   { name: "projects-home", frameEvery: 250, run: projectsHome },
 ];

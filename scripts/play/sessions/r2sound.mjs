@@ -63,15 +63,16 @@ async function sound(h) {
   const mute2 = await find(h, (i) => i.id === "sound-toggle" || /sound|mute/i.test(i.label), "mute2");
   h.mark("mute after reload", mute2 && { label: mute2.label });
   await pass(h, "muted-after-reload");
+  const mute3 = await find(h, (i) => i.id === "sound-toggle", "mute3");
+  h.mark("toggle after gestures", mute3 && { label: mute3.label });
   await h.sound("press unmute");
-  await h.click(...centre(mute2));
+  await h.click(...centre(mute3));
   await h.sleep(1500);
   await h.sound("unmuted High five");
   const hf = await find(h, (i) => i.text === "High five", "hf3");
   await h.click(...centre(hf));
   await h.sleep(1500);
   await h.sound("end");
-  h.mark("peaks", await h.audioPeaks());
   h.mark("storage", await h.storage());
 }
 

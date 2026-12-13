@@ -284,7 +284,6 @@ export async function session(browser, { name, out, base, device = DESKTOP, fram
         return { label: m.label, t: m.t, peak: +peak.toFixed(4), sound: peak > 0.002 };
       });
       log.soundRows = rows;
-      delete log.audioChunks;
       return rows;
     },
     async fpsNow(ms = 2000) {
@@ -304,6 +303,7 @@ export async function session(browser, { name, out, base, device = DESKTOP, fram
     h.mark("SESSION THREW", failure);
     await h.shot("threw");
   }
+  if (audio) await h.audioPeaks().catch((e) => h.mark("audio peaks failed", String(e).slice(0, 200)));
   log.storage.after = await h.storage();
   log.sessionStorageAfter = await page.evaluate(() => Object.keys(sessionStorage)).catch(() => null);
   running = false;
