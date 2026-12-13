@@ -78,7 +78,7 @@ describe("moon hatch wheel by mouse", () => {
     });
 
   // F2 (bugs-fuzz.md, Addison's M6): grabbed near its hub, the same drag turns the wheel one way, then not at all, then the other way.
-  it.fails("repeated rightward drags across the wheel all turn it the same way", () => {
+  it("repeated rightward drags across the wheel all turn it the same way", () => {
     const r = turnByMouse(1, 20, "drag");
     console.log("wheel drags", JSON.stringify(r));
     expect(r.hovered).toBe(true);

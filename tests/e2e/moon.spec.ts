@@ -260,7 +260,7 @@ test.describe("the moon", () => {
     await withinFrames(page, 300, "grounded", "true");
   });
 
-  test("look turns through the crosshair, and clicking at the sky plants the flag in front of you", async ({ page }) => {
+  test("look turns through the crosshair, and clicking at the sky does nothing", async ({ page }) => {
     await play(page);
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "1");
     await turnView(page, 0, -300);
@@ -274,8 +274,37 @@ test.describe("the moon", () => {
     await page.mouse.up();
     await frames(page, 10);
     expect(await stat(page, "look")).toBe(settled);
-    await expect(world(page)).toHaveAttribute("data-flag", "planted");
+    await expect(world(page)).toHaveAttribute("data-flag", "held");
     await expect(world(page)).toHaveAttribute("data-held", "");
+  });
+
+  test("the click that captures the mouse does nothing else, even on the flag", async ({ page }) => {
+    await play(page);
+    await turnView(page, 0, 360);
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-flag", "planted");
+    await expect(world(page)).toHaveAttribute("data-hover", "flag", { timeout: 5_000 });
+    await freeMouse(page);
+    await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(false);
+    await clickCentre(page);
+    await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    await frames(page, 10);
+    await expect(world(page)).toHaveAttribute("data-flag", "planted");
+  });
+
+  test("looking roughly at a rock in reach picks it up, not the flag", async ({ page }) => {
+    await play(page);
+    const rock = (await probe(page, (m) => m.loose("rock", 0))) as Point;
+    const up = rock.map((x) => x / Math.hypot(...rock));
+    await probe(page, (m, r: Point) => m.stand([r[0] + 2.2, r[1], r[2]], r), rock);
+    await page.waitForTimeout(600);
+    const side = [up[1], -up[0], 0].map((x) => x / Math.hypot(up[0], up[1]));
+    await probe(page, (m, p: Point) => m.face(p), rock.map((x, i) => x + side[i] * 0.6 + up[i] * 0.3) as Point);
+    await aimCentre(page);
+    await expect(world(page)).toHaveAttribute("data-hover", "rock-0");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-held", "rock");
+    await expect(world(page)).toHaveAttribute("data-flag", "held");
   });
 
   test("Esc frees the mouse, the cursor aims again, and moving it no longer turns the view", async ({ page }) => {

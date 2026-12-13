@@ -159,6 +159,8 @@ export function buildHatch() {
   }
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8), toon({ color: "gold-deep" }));
   wheel.add(hub);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.16, 16), new THREE.MeshBasicMaterial({ visible: false }));
+  wheel.add(grip);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 6), toon({ color: "dusk" }));
   stem.position.y = 0.22;
   lid.add(stem);
