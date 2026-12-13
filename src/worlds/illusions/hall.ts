@@ -52,7 +52,7 @@ function doorCanvas(w: number, h: number) {
   return t;
 }
 
-export function buildHall(ctx: Ctx): Room {
+export function* buildHall(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group, space } = ctx;
   const { x0, x1, z0, z1, y, ceiling } = HALL;
   const holeRect = { a: HOLE.x0, b: HOLE.x1, c: z0, d: z1 };
@@ -83,10 +83,12 @@ export function buildHall(ctx: Ctx): Room {
     kit.block([HOLE.x1 - HOLE.x0 + 0.2, HOLE.depth, 0.1], [(HOLE.x0 + HOLE.x1) / 2, (y + low) / 2, z + s * 0.05], TONE.dark);
   }
 
+  yield;
   kit.floor(x0, SHOP.x0, z0, z1, ceiling + 0.2, 0.2, TONE.dark);
   kit.wallX(z0, x0, x1, y, ceiling, 0.2, WALL, [{ a: DOWNSTAIR.x0, b: DOWNSTAIR.x1, c: y, d: ceiling }]);
   kit.wallZ(x0 + 0.05, z0, z1, y, ceiling, 0.1, WALL);
   for (let x = x0 + 2; x < x1 - 1; x += 3.4) kit.block([0.18, ceiling - y, 0.18], [x, (y + ceiling) / 2, z0 + 0.12], TONE.trim, { solid: false });
+  yield;
 
   const ames = amesSpec();
   const top = 6.0;
@@ -108,6 +110,7 @@ export function buildHall(ctx: Ctx): Room {
   kit.wallX(north, x0, ames.corner(1, -1, true).x - 0.1, ceiling + 0.2, 9.6, 0.15, TONE.dark);
   kit.wallZ(DOWNSTAIR.x1 + 0.08, DOWNSTAIR.z, z0, y, top + 2.4, 0.15, TONE.dark);
   kit.floor(x0, -1.5, north, z0, ceiling + 0.4, 0.2, TONE.dark);
+  yield;
 
   const { x0: cx0, x1: cx1, z0: cz0, z1: cz1, y: cy, ceiling: cc } = CELLAR;
   kit.wallZ(cx0, cz0, cz1, cy, cc, 0.2, TONE.inner, [{ a: HUB.cellar.z0, b: HUB.cellar.z1, c: cy, d: cy + WING.door }]);
@@ -121,6 +124,7 @@ export function buildHall(ctx: Ctx): Room {
   kit.block([0.06, 1.0, stairRect.d - stairRect.c], [stairRect.a - 0.03, y + 0.5, (stairRect.c + stairRect.d) / 2], TONE.trim);
   ctx.jug("jug-hall", new Vector3(-8.2, y + 0.01, -5.6), 0.9);
   ctx.jug("jug-cellar", new Vector3(10.6, cy + 0.01, -1.2), 0.4, { capped: true });
+  yield;
 
   const art = new MeshBasicMaterial({ map: doorCanvas(EXIT.w, EXIT.h) });
   const plain = kit.material(WALL);

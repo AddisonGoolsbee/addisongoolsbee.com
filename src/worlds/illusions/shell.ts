@@ -4,7 +4,7 @@ import { DECK, EXIT, GANGWAY, IN, LEVEL, SHELL } from "./layout";
 
 export const TONE = { wall: "#3a3266", trim: "gold", wood: "#a87a4e", plank: "#c79a62", rope: "#e8d4b0", dark: "#1a2138", inner: "#4a3f7d", flat: "#efe0b8" };
 
-export function buildShell(kit: Kit) {
+export function* buildShell(kit: Kit) {
   const { x0, x1, z0, z1, bottom, top, wall } = SHELL;
   const t = wall;
   kit.wallX(z1, x0 - t / 2, x1 + t / 2, bottom, top, t, TONE.wall, [
@@ -12,16 +12,22 @@ export function buildShell(kit: Kit) {
     { a: EXIT.x - EXIT.w / 2, b: EXIT.x + EXIT.w / 2, c: LEVEL.l1, d: LEVEL.l1 + EXIT.h },
     { a: -6.6, b: -3.2, c: 12.9, d: 14.5 },
   ]);
+  yield;
   kit.wallX(z0, x0 - t / 2, x1 + t / 2, bottom, top, t, TONE.wall);
+  yield;
   kit.wallZ(x0, z0, z1, bottom, top, t, TONE.wall);
+  yield;
   kit.wallZ(x1, z0, z1, bottom, top, t, TONE.wall);
+  yield;
   kit.block([x1 - x0 + 0.6, 0.25, z1 - z0 + 0.6], [0, top + 0.1, (z0 + z1) / 2], TONE.dark);
   kit.block([x1 - x0, 0.4, z1 - z0], [0, bottom + 0.2, (z0 + z1) / 2], TONE.dark);
+  yield;
   for (const y of [LEVEL.l1 - 0.1, LEVEL.l3 - 0.1, top - 0.35]) {
     kit.block([x1 - x0 + 0.5, 0.14, 0.1], [0, y, z1 + 0.2], TONE.trim, { solid: false });
     kit.block([x1 - x0 + 0.5, 0.14, 0.1], [0, y, z0 - 0.2], TONE.trim, { solid: false });
     kit.block([0.1, 0.14, z1 - z0 + 0.5], [x0 - 0.2, y, (z0 + z1) / 2], TONE.trim, { solid: false });
     kit.block([0.1, 0.14, z1 - z0 + 0.5], [x1 + 0.2, y, (z0 + z1) / 2], TONE.trim, { solid: false });
+    yield;
   }
   for (const [x, w] of [[GANGWAY.x, 1.1], [EXIT.x, EXIT.w]]) {
     const y = x === EXIT.x ? LEVEL.l1 : LEVEL.l3;
@@ -30,7 +36,9 @@ export function buildShell(kit: Kit) {
     for (const s of [-1, 1]) kit.block([0.14, h, 0.2], [x + s * (w / 2 + 0.07), y + h / 2, z1 + 0.2], TONE.trim, { solid: false });
   }
   walk(kit, GANGWAY.x, GANGWAY.w, GANGWAY.z0, GANGWAY.z1, LEVEL.l3, 0.12, TONE.plank);
+  yield;
   walk(kit, DECK.x, DECK.w, DECK.z0, DECK.z1, LEVEL.l1, 0.2, TONE.wood);
+  yield;
 }
 
 function walk(kit: Kit, x: number, w: number, z0: number, z1: number, y: number, thick: number, tint: string) {

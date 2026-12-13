@@ -17,7 +17,7 @@ export const MIRROR_LAMPS = [
   { at: new Vector3(-1.2, WING.ceiling - 0.6, -9.5), tint: "#a8f0dd", power: 0.4, radius: 4.5 },
 ].flatMap((l) => [l, { ...l, at: new Vector3(l.at.x, l.at.y, reflect(l.at.z)) }]);
 
-function half(kit: Kit, twin: boolean) {
+function* half(kit: Kit, twin: boolean) {
   const z = (v: number) => (twin ? reflect(v) : v);
   const span = (a: number, b: number): [number, number] => (twin ? [reflect(b), reflect(a)] : [a, b]);
   const block = (size: V3, at: V3, tint: string | null, solid = true) => kit.block(size, [at[0], at[1], z(at[2])], tint, { solid });
@@ -32,6 +32,7 @@ function half(kit: Kit, twin: boolean) {
   kit.wallX(z(z1), x0, x1, y, ceiling, 0.2, WALL, [{ a: MIRROR_DOORS.south.x0, b: MIRROR_DOORS.south.x1, c: y, d: y + door }]);
   for (const [px, pz] of [[MIRROR_DOORS.south.x0, z1], [MIRROR_DOORS.south.x1, z1]]) block([0.08, door + 0.08, 0.26], [px, y + door / 2, pz], TONE.trim, false);
   block([MIRROR_DOORS.south.x1 - MIRROR_DOORS.south.x0 + 0.16, 0.08, 0.26], [(MIRROR_DOORS.south.x0 + MIRROR_DOORS.south.x1) / 2, y + door + 0.04, z1], TONE.trim, false);
+  yield;
 
   const strip = MIRROR_DOORS.strip;
   const [s0, s1] = span(z1, strip);
@@ -50,6 +51,7 @@ function half(kit: Kit, twin: boolean) {
   kit.wallZ(HUB.x0, h0, h1, y, ceiling, 0.2, TONE.inner);
   kit.wallX(z(HUB.z0), HUB.x0, HUB.x1, y, ceiling, 0.2, TONE.inner);
   kit.floor(HUB.x0 - 0.1, HUB.x1, h0, h1, ceiling + 0.2, 0.2, TONE.dark);
+  yield;
 
   const g = MIRROR.glass;
   block([g.x1 - g.x0 + 0.3, 0.14, 0.3], [(g.x0 + g.x1) / 2, y + g.y0 - 0.07, PLANE], TONE.trim);
@@ -80,10 +82,10 @@ function figure() {
   return g;
 }
 
-export function buildMirror(ctx: Ctx): Room {
+export function* buildMirror(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group } = ctx;
-  half(kit, false);
-  half(kit, true);
+  yield* half(kit, false);
+  yield* half(kit, true);
   const g = MIRROR.glass;
   const glass = new Mesh(new PlaneGeometry(g.x1 - g.x0, g.y1 - g.y0), new MeshBasicMaterial({ color: "#c8f2ff", transparent: true, opacity: 0.05, depthWrite: false }));
   glass.position.set((g.x0 + g.x1) / 2, WING.y + (g.y0 + g.y1) / 2, PLANE);

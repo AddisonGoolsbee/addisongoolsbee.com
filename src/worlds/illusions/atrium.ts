@@ -48,7 +48,7 @@ function beam(t: Tribar, a: Vector3, b: Vector3, c: Vector3, d: Vector3, grow: [
   return pts;
 }
 
-export function buildAtrium(ctx: Ctx): Room {
+export function* buildAtrium(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group, space, synth } = ctx;
   const { y } = WING;
   const top = ATRIUM.ceiling;
@@ -68,6 +68,7 @@ export function buildAtrium(ctx: Ctx): Room {
   const rise = (PERCH.y - y) / PERCH_STAIR.steps;
   const run = (PERCH_STAIR.z0 - PERCH.z1) / PERCH_STAIR.steps;
   kit.stairs([(PERCH_STAIR.x0 + PERCH_STAIR.x1) / 2, y, PERCH_STAIR.z0], [0, 0, -1], PERCH_STAIR.steps, rise, run, PERCH_STAIR.x1 - PERCH_STAIR.x0, TONE.plank);
+  yield;
 
   const landY = t.top.far.y;
   const hz = [reflect(HUB.z0), reflect(MIRROR_DOORS.west.z1) - 0.1];
@@ -91,6 +92,7 @@ export function buildAtrium(ctx: Ctx): Room {
   glass.rotation.y = Math.PI / 2;
   glass.position.set(LANDING.x0, landY + BOOTH.height / 2, (LANDING.z0 + LANDING.z1) / 2);
   group.add(glass);
+  yield;
   const pane = kit.collider([0.06, BOOTH.height, LANDING.z1 - LANDING.z0], [LANDING.x0, landY + BOOTH.height / 2, (LANDING.z0 + LANDING.z1) / 2]);
 
   const bars = [

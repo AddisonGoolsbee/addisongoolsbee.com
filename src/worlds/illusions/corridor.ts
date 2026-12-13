@@ -53,11 +53,14 @@ function urn(kit: Kit, at: Vector3, s: number, tint: string) {
   kit.shape(g, tint);
 }
 
-export function buildCorridor(ctx: Ctx): Room {
+export function* buildCorridor(ctx: Ctx): Generator<unknown, Room> {
   const { kit } = ctx;
   const { y, ceiling, door } = WING;
   const { x0, x1, z } = CORRIDOR;
-  for (let i = 0; i < PIECES; i++) piece(kit, x1 - ((x1 - x0) * i) / PIECES, x1 - ((x1 - x0) * (i + 1)) / PIECES);
+  for (let i = 0; i < PIECES; i++) {
+    piece(kit, x1 - ((x1 - x0) * i) / PIECES, x1 - ((x1 - x0) * (i + 1)) / PIECES);
+    yield;
+  }
 
   kit.wallZ(HUB.x0, -9.9, HUB.z1, y, ceiling, 0.2, TONE.inner, [{ a: z - CORRIDOR.near.w / 2, b: z + CORRIDOR.near.w / 2, c: y, d: y + CORRIDOR.near.h }]);
   kit.wallZ(HUB.x1, MIRROR_DOORS.west.z1 + 0.1, HUB.z1, y, ceiling, 0.2, TONE.inner, [{ a: HUB.cellar.z0, b: HUB.cellar.z1, c: y, d: y + door }]);
@@ -65,6 +68,7 @@ export function buildCorridor(ctx: Ctx): Room {
   kit.wallX(HUB.cellar.z0 - 0.1, HUB.x1, CELLAR.x0, y, ceiling, 0.2, TONE.inner);
   kit.floor(HUB.x0 - 0.1, CELLAR.x0, -9.9, HUB.z1 + 0.2, ceiling + 0.19, 0.19, TONE.dark);
   kit.floor(HUB.x0, CELLAR.x0, HUB.z0, HUB.z1, y + 0.02, 0.02, "#2b3a5c");
+  yield;
 
   for (let i = 0; i < 6; i++) {
     const x = x1 - 0.6 - i * 1.45;
@@ -78,6 +82,7 @@ export function buildCorridor(ctx: Ctx): Room {
       kit.block([0.36 * s, 0.75 * s, 0.36 * s], [x - 0.3, y + 0.375 * s, z - w + 0.3 * s], TONE.wood, { solid: s > 0.6 });
       urn(kit, new Vector3(x - 0.3, y + 0.75 * s, z - w + 0.3 * s), 1.1 * s, i === 4 ? "#3fb8a8" : "#8f55e8");
     }
+    yield;
   }
 
   const p = PASSAGE;
