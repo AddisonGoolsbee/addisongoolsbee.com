@@ -53,6 +53,7 @@ export interface Place {
   prerender?(): void;
   after?(): void;
   intercept?(source: Source): boolean;
+  quietCapture?: boolean;
   attach?(hud: unknown): void;
   pause?(hidden: boolean): void;
   neighbour?(place: PlaceId, ready: boolean): void;
@@ -231,6 +232,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     camera: eye as PerspectiveCamera,
     look,
     intercept: (source: Source) => !!slots.get(current)?.place?.intercept?.(source),
+    quietCapture: () => !!slots.get(current)?.place?.quietCapture,
   };
   const interact = createInteract(io);
 

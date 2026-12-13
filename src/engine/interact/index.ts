@@ -31,6 +31,7 @@ export interface InteractOptions {
   camera: Camera;
   look: Look;
   intercept?: (source: Source) => boolean;
+  quietCapture?: () => boolean;
 }
 
 export type Source = "click" | "tap" | "key";
@@ -359,7 +360,7 @@ export function createInteract(o: InteractOptions) {
     if (e.pointerId === press.id) {
       press.id = -1;
       const found = pick();
-      if (o.look.paused || (press.free && (captured() || o.look.locking))) return;
+      if (o.look.paused || (press.free && o.quietCapture?.() && (captured() || o.look.locking))) return;
       hovered = press.target;
       if ((found?.target ?? null) === press.target) {
         if (found) point = found.point;

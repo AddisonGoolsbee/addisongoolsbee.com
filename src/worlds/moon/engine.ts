@@ -1174,6 +1174,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       sky();
     },
     intercept,
+    quietCapture: true,
     neighbour(id, ready) {
       if (id !== "galaxy") return;
       stars.far.visible = !ready;
