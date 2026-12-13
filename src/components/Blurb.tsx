@@ -18,6 +18,7 @@ import { look } from "../secrets/look";
 import { nameCss } from "../secrets/render";
 import NameIs from "../secrets/spots/NameIs";
 import SecretsPage from "../secrets/spots/SecretsPage";
+import { cardSpan } from "../features/space/layout";
 
 const isRainbowName = () => look().nameStyles.includes("rainbow");
 const someoneElse = () => look().persona.id !== "default" && !!look().persona.blurb && look().persona.name !== "Addison Goolsbee";
@@ -33,6 +34,7 @@ export const defaultBlurbStart =
 
 const Blurb: Component<Props> = (props) => {
   const [windowWidth, setWindowWidth] = createSignal(window.innerWidth);
+  const [windowHeight, setWindowHeight] = createSignal(window.innerHeight);
   const [partyUnlocked, setPartyUnlocked] = createSignal(false);
   const [rainbowOffset, setRainbowOffset] = createSignal(0);
   const [popped, setPopped] = createSignal(false);
@@ -134,10 +136,19 @@ const Blurb: Component<Props> = (props) => {
   onMount(() => {
     nudgePortrait();
 
-    const handleResize = () => setWindowWidth(window.innerWidth);
+    const handleResize = () => {
+      setWindowWidth(window.innerWidth);
+      setWindowHeight(window.innerHeight);
+    };
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    onCleanup(() => window.removeEventListener("resize", handleResize));
   });
+
+  const span = () => {
+    if (isMobile()) return undefined;
+    const { left, right } = cardSpan(windowWidth(), windowHeight());
+    return { "margin-left": `${left}px`, "margin-right": `${windowWidth() - right}px`, "max-width": `${right - left}px` };
+  };
 
   let first = true;
   createEffect(() => {
@@ -283,8 +294,10 @@ const Blurb: Component<Props> = (props) => {
         Nice job finding this! I've filled my website with a <em>lot</em> of secrets. Can you uncover them all?
       </p>
       <p class="mb-4">
-        Most secrets are unlocked with a password—try typing 'bicycle man'. If you're on a phone, triple tap me to
-        summon the keyboard, but beware, some puzzles can only be solved on a computer.
+        Most secrets are unlocked with a password—try typing 'bicycle man'.
+        <span data-phone-hint class="hidden [@media(hover:none)_and_(pointer:coarse)]:inline">
+          {" "}If you're on a phone, triple tap me to summon the keyboard, but beware, some puzzles can only be solved on a computer.
+        </span>
       </p>
       {/* <p class="mb-4">
         Some secrets require a bit of technical know-how. Hover over a tech-hint
@@ -330,7 +343,8 @@ const Blurb: Component<Props> = (props) => {
     >
       <div
         data-testid="blurb"
-        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl shadow-float animate-pop-in transition-all z-[600] sm:max-h-[75dvh] sm:max-w-[48rem] [@media(min-width:1536px)_and_(min-height:1000px)]:max-w-[54rem] mx-6 sm:mx-0 sm:ml-[min(calc(min(22dvw,36dvh)_+_31dvh),45dvw)] sm:mr-[5dvw]">
+        style={span()}
+        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
         <div
           ref={watchMore}
           data-more={more() && !pinned() ? "1" : undefined}
