@@ -15,7 +15,7 @@ export function joinFurniture(card: HTMLElement, button: HTMLElement) {
   return joinStage((stage) => {
     const bodies = [
       stage.element(card, { owner: "furniture", layer: "button", static: true, chamfer: 24 }),
-      stage.element(button, { owner: "furniture", layer: "button", static: true, chamfer: button.offsetHeight / 2 - 1 }),
+      stage.element(button, { owner: "furniture", layer: "button", static: true, chamfer: 6 }),
     ];
     const measure = () => bodies.forEach((b) => b.measure());
     const events = ["transitionend", "animationend", "scroll"];
