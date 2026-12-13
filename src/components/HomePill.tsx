@@ -3,9 +3,9 @@ import { createSignal, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { DestinationId } from "../features/space/destinations";
 import { arriveFromPoint } from "../features/space/arrive";
+import { palette } from "../palette";
 
 export const ZOOM_OUT_MS = 760;
-const SPACE = "#05070f";
 
 export interface HomePillProps {
   scene: () => HTMLElement;
@@ -56,9 +56,9 @@ export default function HomePill(props: HomePillProps) {
       </a>
       <Show when={leaving()}>
         <Portal mount={document.body}>
-          <div data-testid="home-zoom" class="fixed inset-0" style={{ background: SPACE, "z-index": -1 }} />
+          <div data-testid="home-zoom" class="fixed inset-0" style={{ background: palette.space, "z-index": -1 }} />
           <div class="pointer-events-auto fixed inset-0 z-[9000]">
-            <div ref={dusk} class="absolute inset-0 opacity-0" style={{ background: SPACE }} />
+            <div ref={dusk} class="absolute inset-0 opacity-0" style={{ background: palette.space }} />
           </div>
         </Portal>
       </Show>

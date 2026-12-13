@@ -343,7 +343,7 @@ const Blurb: Component<Props> = (props) => {
       <div
         data-testid="blurb"
         style={span()}
-        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl shadow-float animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
+        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
         <div
           ref={watchMore}
           data-more={more() && !pinned() ? "1" : undefined}
