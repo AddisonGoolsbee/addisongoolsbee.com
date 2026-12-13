@@ -27,8 +27,11 @@ test("a tour of the home page by mouse and keys logs no warning or error", async
 
   await press(page, name);
   await expect(name).toHaveText("Sandwich");
+  const reloaded = page.waitForEvent("load");
   await press(page, page.getByRole("img", { name: "logo" }));
+  await reloaded;
   await expect(name).toHaveText("Addison Goolsbee");
+  await waitForEntrance(page);
 
   await press(page, page.getByRole("button", { name: "changelog", exact: true }));
   await expect(page.getByTestId("changelog")).toBeVisible();
