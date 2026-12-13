@@ -15,20 +15,13 @@ export const css = `
 .pj-pop { animation: pj-pop 0.55s cubic-bezier(.34,1.56,.64,1) both; }
 .pj-in { animation: pj-in 0.6s cubic-bezier(.34,1.56,.64,1) both; }
 .pj-rise { animation: pj-rise 0.7s cubic-bezier(.34,1.56,.64,1) both; }
-.pj-glass {
-  background: linear-gradient(180deg, rgba(18, 24, 56, 0.82), rgba(10, 14, 31, 0.86));
-  box-shadow: 0 0 0 1px rgba(232, 237, 255, 0.09), 0 24px 60px -18px rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
 .pj-tip {
   max-width: min(300px, calc(100vw - 16px));
   padding: 9px 13px 10px;
   border-radius: 16px;
-  background: rgba(12, 16, 38, 0.95);
-  color: #e8edff;
+  background: var(--c-night);
+  color: var(--c-starlight);
   font-size: 13px;
-  box-shadow: 0 0 0 1px rgba(232, 237, 255, 0.12), 0 18px 40px -14px rgba(0, 0, 0, 0.9);
   transform-origin: 50% 100%;
   animation: pj-tip 0.34s cubic-bezier(.34,1.56,.64,1) both;
 }
@@ -39,25 +32,13 @@ export const css = `
   0% { opacity: 0; transform: translateY(var(--pj-dy, 6px)) scale(0.84); }
   100% { opacity: 1; transform: none; }
 }
-.pj-round {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: rgba(232, 237, 255, 0.1);
-  transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), background-color 0.2s;
-}
-.pj-round:hover { background: rgba(232, 237, 255, 0.2); transform: scale(1.08); }
-.pj-round:active { transform: scale(0.9); }
 .pj-fade {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
 }
 [data-testid="project-card"] h2:focus-visible { outline: none; box-shadow: none; }
 [data-testid="project-search"]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-.pj-scroll { scrollbar-width: thin; scrollbar-color: rgba(232, 237, 255, 0.2) transparent; }
+.pj-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-moonlit) 30%, transparent) transparent; }
 .pj-hex { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
 @media (prefers-reduced-motion: reduce) {
   .pj-pop, .pj-in, .pj-rise, .pj-tip { animation-duration: 0.01s; }

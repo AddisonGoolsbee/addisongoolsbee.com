@@ -37,8 +37,7 @@ const leap = (seed: number) => {
 };
 
 describe("moon: nothing floats away", () => {
-  // S1 (bugs-fuzz.md F1): the moon's gravity fades out from 39.2 m (MOON_RANGE 56), and the moonlet's top sits above that.
-  it.fails("jumping off the moonlet anywhere on its orbit lands back on the moon", () => {
+  it("jumping off the moonlet anywhere on its orbit lands back on the moon", () => {
     const runs = (SEEDS ? [11, 12, 13, 14, 15, 16] : [11]).map((seed) => ({ seed, ...leap(seed) }));
     console.log("moonlet leaps", JSON.stringify(runs));
     expect(runs.filter((x) => x.violation)).toEqual([]);

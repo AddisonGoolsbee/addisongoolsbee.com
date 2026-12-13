@@ -49,29 +49,35 @@ export async function burstFor(mode: ParticleMode): Promise<Burst> {
   }
 }
 
-export function startConfetti(mode: () => ParticleMode) {
+export function startConfetti(canvas: HTMLCanvasElement, mode: () => ParticleMode) {
   const mobile = window.innerWidth < 768;
+  const shoot = confetti.create(canvas, { resize: true, disableForReducedMotion: true });
   let alive = true;
   const fire = async () => {
     const b = await burstFor(mode());
     if (!alive) return;
-    void confetti({
+    void shoot({
       particleCount: mobile ? 50 : 100,
       scalar: (b.scalar ?? 1) * (Math.random() * 0.5 + (mobile ? 0.8 : 1.5)),
       spread: Math.random() * (mobile ? 40 : 120) + 30,
       startVelocity: mobile ? 20 : 40,
       angle: Math.random() * 360,
       origin: { x: Math.random(), y: Math.random() },
-      zIndex: 499,
-      disableForReducedMotion: true,
       shapes: b.shapes,
       colors: b.colors,
       flat: b.flat,
     });
   };
   const interval = setInterval(fire, 400);
-  return () => {
+  const stop = () => {
     alive = false;
     clearInterval(interval);
+  };
+  return {
+    stop,
+    dispose() {
+      stop();
+      shoot.reset();
+    },
   };
 }

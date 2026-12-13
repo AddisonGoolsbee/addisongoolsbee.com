@@ -146,6 +146,10 @@ export function createSound() {
     cancel() {
       tone("triangle", 520, 260, 0.12, 0.22);
     },
+    fizzle() {
+      [0, 0.09, 0.22].forEach((d, i) => tone("square", 340 - i * 70, 110, 0.05 / (i + 1), 0.07, d));
+      burst("highpass", 2600, 0.7, 0.06, 0.3, 900);
+    },
     boing() {
       tone("sine", 160, 640, 0.35, 0.5);
       tone("triangle", 320, 1280, 0.12, 0.45, 0.03);

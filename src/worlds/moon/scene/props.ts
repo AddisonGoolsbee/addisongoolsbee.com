@@ -285,7 +285,11 @@ export function buildPad(toward: THREE.Vector3) {
   const base = new THREE.Mesh(lathe([[0, 0.12], [1.25, 0.12], [1.5, 0.02], [1.6, -0.3]], 18, mix("dusk", "starlight", 0.2)), toon({ vertexColors: true }));
   group.add(base);
   const ringMat = toon({ color: "turquoise", glow: 0.5 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 4, 24), ringMat);
+  const gap = Math.PI / 4;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 4, 21, Math.PI * 2 - gap), ringMat);
+  const piece = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 4, 3, gap), ringMat);
+  piece.rotation.z = Math.PI * 2 - gap;
+  ring.add(piece);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.16;
   group.add(ring);
@@ -295,7 +299,7 @@ export function buildPad(toward: THREE.Vector3) {
   beam.scale.set(0.9, 1, 0.9);
   aim.add(beam);
   const point = (worldUp: THREE.Quaternion) => aim.quaternion.copy(worldUp.clone().invert()).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), toward.clone().normalize()));
-  return { group, base, ring: ringMat, point, beam: beam.material as THREE.ShaderMaterial };
+  return { group, base, ring: ringMat, piece, point, beam: beam.material as THREE.ShaderMaterial };
 }
 
 export function plaqueTexture() {

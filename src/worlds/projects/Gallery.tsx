@@ -3,8 +3,17 @@ import { Portal } from "solid-js/web";
 import { pictureUrl, type Picture, type Repo } from "./data";
 
 const SPRING = "cubic-bezier(.34,1.56,.64,1)";
-const KIND = { readme: ", from its README", site: ", a screenshot of the live site", code: ", drawn from its code" } as const;
-const CHIP = { site: "Live site", code: "From the code" } as const;
+const KIND: Record<string, string> = {
+  readme: ", from its README",
+  site: ", a screenshot of the live site",
+  archive: ", an archived copy of the site",
+  video: ", a frame from its video",
+  terminal: ", its real output in a terminal",
+  diagram: ", a diagram of what it does",
+  game: ", drawn from the game's own art",
+  code: ", drawn from its code",
+};
+const CHIP: Record<string, string> = { site: "Live site", archive: "Archived", video: "Video", terminal: "Terminal", diagram: "Diagram", game: "Game art", code: "From the code" };
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const Lightbox: Component<{
@@ -111,7 +120,7 @@ const Lightbox: Component<{
         </div>
         <div class="flex items-center gap-3 max-w-[min(720px,100%)] text-starlight" onClick={(e) => e.stopPropagation()}>
           <Show when={many()}>
-            <button type="button" aria-label="Previous picture" data-tip="Previous picture" class="pj-round" onClick={() => go(-1)}>
+            <button type="button" aria-label="Previous picture" data-tip="Previous picture" class="pill press w-10 h-10 shrink-0 grid place-items-center" onClick={() => go(-1)}>
               <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </button>
           </Show>
@@ -124,7 +133,7 @@ const Lightbox: Component<{
             </span>
           </p>
           <Show when={many()}>
-            <button type="button" aria-label="Next picture" data-tip="Next picture" class="pj-round" onClick={() => go(1)}>
+            <button type="button" aria-label="Next picture" data-tip="Next picture" class="pill press w-10 h-10 shrink-0 grid place-items-center" onClick={() => go(1)}>
               <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </button>
           </Show>
@@ -134,7 +143,7 @@ const Lightbox: Component<{
             data-testid="lightbox-close"
             aria-label="Close pictures"
             data-tip="Back to the card"
-            class="pj-round"
+            class="pill press w-10 h-10 shrink-0 grid place-items-center"
             onClick={close}
           >
             <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>

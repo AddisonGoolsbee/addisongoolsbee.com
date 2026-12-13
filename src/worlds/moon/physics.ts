@@ -10,7 +10,8 @@ import { COLLAR, COLLAR_SEGMENTS } from "./scene/props";
 
 export const PLAYER = { speed: 5, sprint: 1.5 };
 export const LID_HEIGHT = 0.3;
-const MOON_RANGE = 56;
+const MOON_RANGE = 2400;
+export const MOON_HOLD = 120;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -28,8 +29,10 @@ const STACK = 0.537;
 const FILLS = [0.9, 0.55, 0.3];
 const OPEN_TOWER = 5;
 
+export const moonFields = (): GravityField[] => [planet(new THREE.Vector3(), MOON_HOLD, GRAVITY, MOON_RANGE, "moon", MOON_HOLD)];
+
 export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
-  const fields: GravityField[] = [planet(new THREE.Vector3(), RADIUS, GRAVITY, MOON_RANGE, "moon")];
+  const fields = moonFields();
   const world = new World({ gravity: fields });
   const still = { kind: "static" as const, friction: 0.9, restitution: 0.1, grabbable: false };
 
@@ -130,7 +133,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
     for (let k = 0; k < t.count; k++) {
       const quaternion = turn.setFromAxisAngle(t.up, k * 0.7 + i).clone().multiply(t.quaternion);
       const top = k === t.count - 1;
-      const jug = createJug(world, view.scene, { position: t.base.clone().addScaledVector(t.up, k * STACK + 0.002), quaternion, fill: FILLS[k], capped: !(top && i === OPEN_TOWER), name: "jug" });
+      const jug = createJug(world, view.scene, { position: t.base.clone().addScaledVector(t.up, k * STACK + 0.002), quaternion, fill: FILLS[k], capped: !(top && i === OPEN_TOWER), name: "jug", sleeping: true });
       loose.push({ body: jug.body, object: jug.object, kind: "jug", index: k, tower: i, jug });
     }
   });

@@ -601,6 +601,7 @@ const mount: ArcadeMount = (root, host) => {
     cardLeft = hud.cardLeft();
     if (!snapped) Object.assign(camera, cameraTarget());
     snapped = true;
+    wrap.dataset.size = `${w}x${h}`;
     render();
   };
   const observer = new ResizeObserver(resize);

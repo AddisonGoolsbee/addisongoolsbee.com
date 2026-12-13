@@ -24,20 +24,39 @@ test("his bio steps aside while the sandwich talks", async ({ page }) => {
   await expect(blurb(page)).toContainText("When I'm not coding");
 });
 
-test("the sandwich is never blown up past twice its size", async ({ page }) => {
+const drawn = (page: import("@playwright/test").Page) =>
+  portraits(page)
+    .first()
+    .evaluate((img: HTMLImageElement) => {
+      const r = img.getBoundingClientRect();
+      const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+      const w = img.naturalWidth * k;
+      const h = img.naturalHeight * k;
+      const frame = img.parentElement!.parentElement!.getBoundingClientRect();
+      return { area: w * h, gap: frame.bottom - (r.bottom - (r.height - h) / 2), frameH: frame.height };
+    });
+
+test("the sandwich takes up about as much room as the portrait and floats a little off the bottom", async ({ page }) => {
   await openHome(page);
+  await expect(portraits(page).first()).toHaveAttribute("data-settled", "");
+  const face = await drawn(page);
   await nameEl(page).click();
   await expectPortrait(page, SANDWICH_PORTRAIT);
-  expect(await portraits(page).first().evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(440);
+  await expect(portraits(page).first()).toHaveAttribute("style", /width: \d/);
+  await expect(portraits(page).first()).toHaveAttribute("data-settled", "");
+  const lunch = await drawn(page);
+  expect(lunch.area / face.area).toBeGreaterThan(0.7);
+  expect(lunch.area / face.area).toBeLessThan(1.05);
+  expect(lunch.gap).toBeGreaterThan(face.gap + lunch.frameH * 0.025);
 });
 
-test("the name gives nothing away on hover", async ({ page }) => {
+test("the name shows a pointer and nothing else changes on hover", async ({ page }) => {
   await openHome(page);
-  const before = await nameEl(page).evaluate((el) => [getComputedStyle(el).cursor, getComputedStyle(el).transform]);
+  const before = await nameEl(page).evaluate((el) => [getComputedStyle(el).cursor, getComputedStyle(el).transform, getComputedStyle(el).color]);
   await nameEl(page).hover();
   await page.waitForTimeout(400);
-  expect(await nameEl(page).evaluate((el) => [getComputedStyle(el).cursor, getComputedStyle(el).transform])).toEqual(before);
-  expect(before[0]).not.toBe("pointer");
+  expect(await nameEl(page).evaluate((el) => [getComputedStyle(el).cursor, getComputedStyle(el).transform, getComputedStyle(el).color])).toEqual(before);
+  expect(before[0]).toBe("pointer");
 });
 
 test("each sandwich is picked from the deck, never the same one twice running", async ({ page }) => {
