@@ -23,7 +23,7 @@ export default function Panel(props: { payoff: string }) {
   const [drag, setDrag] = createSignal<Drag | null>(null);
   const [over, setOver] = createSignal<string | null>(null);
   const [wobble, setWobble] = createSignal<{ ids: string[]; n: number }>({ ids: [], n: 0 });
-  const [muted, setMute] = createSignal(isMuted());
+  const muted = isMuted;
   const cells = new Map<string, HTMLElement>();
   let panel!: HTMLDivElement;
   let grid!: HTMLDivElement;
@@ -184,10 +184,7 @@ export default function Panel(props: { payoff: string }) {
     return <div class="pk-ghost" ref={slot} data-testid="pocket-ghost" aria-hidden="true" />;
   };
 
-  const toggleMute = () => {
-    setMuted(!muted());
-    setMute(!muted());
-  };
+  const toggleMute = () => setMuted(!muted());
 
   return (
     <div

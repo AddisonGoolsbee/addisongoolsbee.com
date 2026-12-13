@@ -1,3 +1,4 @@
+import { followMute } from "../../../../engine/audio/context";
 const SCALE = [0, 2, 4, 7, 9];
 const VOLUME = 0.16;
 
@@ -27,7 +28,7 @@ export function createSound(muted: boolean) {
       ctx = new AudioContext();
       out = ctx.createGain();
       out.gain.value = muted ? 0 : VOLUME;
-      out.connect(ctx.destination);
+      out.connect(followMute(ctx));
     },
     caught(combo: number, perfect: boolean) {
       const i = (combo - 1) % 15;
@@ -50,7 +51,7 @@ export function createSound(muted: boolean) {
     },
     mute(on: boolean) {
       muted = on;
-      if (out) out.gain.value = on ? 0 : VOLUME;
+      if (out) out.gain.setTargetAtTime(on ? 0 : VOLUME, out.context.currentTime, 0.03);
     },
     pause() {
       void ctx?.suspend();

@@ -1,21 +1,31 @@
+import { siteAudio } from "../../engine/audio/context";
+
 export type Sound = ReturnType<typeof createSound>;
 
 export function createSound() {
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
+  let noiseBuffer: AudioBuffer | null = null;
 
   const audio = () => {
-    if (!ctx) {
-      ctx = new AudioContext();
+    const site = siteAudio();
+    if (!site) return null;
+    if (ctx !== site) {
+      ctx = site;
       out = ctx.createGain();
       out.gain.value = 0.5;
-      out.connect(ctx.destination);
+      out.connect(site.ui);
+      noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
-    return { ctx, out: out! };
+    return { ctx, out: out!, noise: noiseBuffer! };
   };
 
   const tone = (freq: number, end: number, dur: number, gain: number, type: OscillatorType, delay = 0) => {
-    const { ctx, out } = audio();
+    const a = audio();
+    if (!a) return;
+    const { ctx, out } = a;
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
@@ -31,14 +41,13 @@ export function createSound() {
   };
 
   const noise = (dur: number, freq: number, q: number, gain: number, delay = 0, sweepTo = freq) => {
-    const { ctx, out } = audio();
+    const a = audio();
+    if (!a) return;
+    const { ctx, out } = a;
     const t = ctx.currentTime + delay;
-    const length = Math.ceil(ctx.sampleRate * dur);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
     const src = ctx.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = a.noise;
+    src.loop = true;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.Q.value = q;
@@ -49,7 +58,8 @@ export function createSound() {
     env.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.02, dur / 4));
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(filter).connect(env).connect(out);
-    src.start(t);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + dur + 0.02);
   };
 
   return {
@@ -89,7 +99,9 @@ export function createSound() {
       noise(0.12, 300, 1, 0.18);
     },
     close() {
-      void ctx?.close();
+      const o = out;
+      o?.gain.setTargetAtTime(0, o.context.currentTime, 0.05);
+      setTimeout(() => o?.disconnect(), 400);
       ctx = null;
       out = null;
     },

@@ -126,8 +126,13 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
           if (f) node.f.setTargetAtTime(f, now, 0.08);
         },
         stop() {
-          node?.osc.stop();
-          node?.g.disconnect();
+          if (node) {
+            const { osc, g } = node;
+            const now = g.context.currentTime;
+            g.gain.setTargetAtTime(0, now, 0.02);
+            osc.stop(now + 0.12);
+            osc.onended = () => g.disconnect();
+          }
           node = null;
           drones.delete(d);
         },
@@ -141,7 +146,9 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
     },
     dispose() {
       [...drones].forEach((d) => d.stop());
-      out?.disconnect();
+      const o = out;
+      o?.gain.setTargetAtTime(0, o.context.currentTime, 0.02);
+      setTimeout(() => o?.disconnect(), 150);
       out = null;
     },
   };
