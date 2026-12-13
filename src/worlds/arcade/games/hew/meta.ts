@@ -7,7 +7,7 @@ const meta: ArcadeMeta = {
   unit: "chops",
   accent: palette.go,
   legend: {
-    goal: "Chop the trunk from either side. Dodge the branches, beat the clock.",
+    goal: "Chop from either side, dodge the branches, beat the clock. Three hearts.",
     keys: [{ input: ["left-right"], does: "chop left or right" }, { input: ["key:A", "key:D"], does: "chop left or right" }],
     touch: [{ input: ["tap"], does: "tap a side to chop" }],
   },

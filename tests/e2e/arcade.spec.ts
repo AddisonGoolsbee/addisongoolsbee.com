@@ -130,6 +130,16 @@ async function aimAt(page: Page, part: string) {
   return c;
 }
 
+async function dropEveryHeart(page: Page) {
+  for (const left of ["2", "1", "0"]) {
+    await expect(juggle(page)).toHaveAttribute("data-lives", left, { timeout: 15_000 });
+    if (left === "0") break;
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+  }
+}
+
 async function startBot(page: Page) {
   await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>("[data-testid=juggle]")!;
@@ -289,7 +299,7 @@ test.describe("arcade room", () => {
     const legend = page.getByTestId("arcade-legend");
     await expect(legend).toHaveAttribute("data-open", "true");
     await expect(legend).toContainText("Juggle");
-    await expect(legend).toContainText("Keep every ball in the air");
+    await expect(legend).toContainText("Catch each ball in the hand it falls to");
     await expect(legend.getByText("ESC", { exact: true })).toBeVisible();
     await expect(legend.getByText("leave", { exact: true })).toBeVisible();
     const card = (await legend.locator(".paper").boundingBox())!;
@@ -309,6 +319,7 @@ test.describe("arcade room", () => {
     expect(stage.width / stage.height).toBeCloseTo(4 / 3, 1);
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
+    await dropEveryHeart(page);
     await expect(juggle(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
     await expect(page.getByTestId("arcade-solo")).toHaveAttribute("data-best", "0");
   });
@@ -348,6 +359,7 @@ test.describe("arcade room", () => {
     await expect.poll(async () => Number(await juggle(page).getAttribute("data-catches")), { timeout: 20_000 }).toBeGreaterThanOrEqual(5);
     expect(Number(await juggle(page).getAttribute("data-balls"))).toBeGreaterThanOrEqual(2);
     await page.evaluate(() => ((window as unknown as { __bot: boolean }).__bot = false));
+    await dropEveryHeart(page);
     await expect(juggle(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
     const score = await juggle(page).getAttribute("data-score");
     expect(Number(score)).toBeGreaterThan(0);
@@ -368,6 +380,7 @@ test.describe("arcade room", () => {
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
+    await dropEveryHeart(page);
     await expect(juggle(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
     await expect(juggle(page)).toHaveAttribute("data-score", "0");
     await expect(juggle(page)).toHaveAttribute("data-miss", /^Left hand grabbed \d\.\d\d s early$/);

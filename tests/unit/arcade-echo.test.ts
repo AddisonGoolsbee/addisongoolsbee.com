@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Echo, extend, patienceFor, START_LENGTH, stepFor } from "../../src/worlds/arcade/games/echo/rules";
+import { bellsFor, Echo, extend, FOURTH_BELL, LIVES, patienceFor, START_LENGTH, stepFor, THIRD_BELL } from "../../src/worlds/arcade/games/echo/rules";
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -39,23 +39,40 @@ describe("echo", () => {
     expect(e.seq).toHaveLength(START_LENGTH + 1);
   });
 
-  it("a wrong bell or a slow answer ends the run with the last full echo", () => {
-    const wrong = new Echo(seeded(6));
-    wrong.press(0);
-    untilInput(wrong);
-    for (const side of wrong.seq) wrong.press(side);
-    untilInput(wrong);
-    wrong.press(1 - wrong.seq[0]);
-    expect(wrong.phase).toBe("over");
-    expect(wrong.cause).toBe("wrong");
-    expect(wrong.score).toBe(START_LENGTH);
+  it("a wrong bell or a slow answer costs a heart and sings the same phrase again; the third ends it", () => {
+    const e = new Echo(seeded(6));
+    e.press(0);
+    untilInput(e);
+    for (const side of e.seq) e.press(side);
+    untilInput(e);
+    const phrase = [...e.seq];
+    e.press(1 - e.seq[0]);
+    expect(e.phase).toBe("show");
+    expect(e.lives).toBe(LIVES - 1);
+    expect(e.seq).toEqual(phrase);
+    untilInput(e);
+    e.advance(5);
+    expect(e.lives).toBe(LIVES - 2);
+    untilInput(e);
+    e.press(1 - e.seq[0]);
+    expect(e.phase).toBe("over");
+    expect(e.score).toBe(START_LENGTH);
+  });
 
-    const slow = new Echo(seeded(7));
-    slow.press(1);
-    untilInput(slow);
-    slow.advance(5);
-    expect(slow.cause).toBe("late");
-    expect(slow.score).toBe(0);
+  it("adds a third bell and then a fourth as the phrase grows", () => {
+    expect(bellsFor(START_LENGTH)).toBe(2);
+    expect(bellsFor(THIRD_BELL)).toBe(3);
+    expect(bellsFor(FOURTH_BELL)).toBe(4);
+    const e = new Echo(seeded(9));
+    e.press(0);
+    const kinds: string[] = [];
+    while (e.seq.length < FOURTH_BELL + 2) {
+      untilInput(e);
+      for (const side of e.seq) e.press(side);
+      kinds.push(...e.take().map((x) => x.kind));
+    }
+    expect(kinds.filter((k) => k === "bell")).toHaveLength(2);
+    expect(new Set(e.seq).size).toBe(4);
   });
 
   it("ignores presses while it sings", () => {

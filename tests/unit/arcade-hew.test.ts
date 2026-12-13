@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drain, FULL, GAIN, Hew, nextBranch, START, type Side } from "../../src/worlds/arcade/games/hew/rules";
+import { drain, FULL, GAIN, Hew, LIVES, nextBranch, START, STUN, type Side } from "../../src/worlds/arcade/games/hew/rules";
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -46,20 +46,31 @@ describe("hew", () => {
     expect(events.find((e) => e.kind === "level")).toEqual({ kind: "level", level: 1 });
   });
 
-  it("crushes you when the block that falls to your side carries a branch", () => {
+  it("a branch that falls on you costs a heart, knocks it off and stuns you for a moment", () => {
     const h = new Hew(seeded(5));
     h.blocks = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     h.chop(1);
-    expect(h.phase).toBe("over");
-    expect(h.cause).toBe("branch");
+    expect(h.phase).toBe("playing");
+    expect(h.lives).toBe(LIVES - 1);
+    expect(h.blocks[0]).toBe(0);
     expect(h.score).toBe(1);
+    expect(h.take().some((e) => e.kind === "hurt")).toBe(true);
+    h.chop(1);
+    expect(h.score).toBe(1);
+    h.advance(STUN + 0.01);
+    h.chop(1);
+    expect(h.score).toBe(2);
   });
 
-  it("ends the run when you step into a branch before cutting", () => {
+  it("stepping into a branch costs a heart, and the last heart ends the run", () => {
     const h = new Hew(seeded(5));
-    h.blocks = [-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    h.chop(-1);
+    for (let i = 0; i < LIVES; i++) {
+      h.blocks[0] = -1;
+      h.chop(-1);
+      h.advance(STUN + 0.01);
+    }
     expect(h.phase).toBe("over");
+    expect(h.cause).toBe("branch");
     expect(h.score).toBe(0);
     h.chop(1);
     expect(h.score).toBe(0);

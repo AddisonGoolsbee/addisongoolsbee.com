@@ -59,7 +59,8 @@ export type JuggleEvent =
   | { kind: "whiff"; hand: Hand; cost: number }
   | { kind: "fumble"; hand: Hand; ball: Ball; early: number }
   | { kind: "add"; hand: Hand; ball: Ball }
-  | { kind: "drop"; ball: Ball; score: number }
+  | { kind: "drop"; ball: Ball; score: number; lives: number }
+  | { kind: "recover"; lives: number }
   | { kind: "bounce"; ball: Ball; speed: number }
   | { kind: "over"; score: number };
 
@@ -69,11 +70,13 @@ const LATE_READ = 0.8;
 const GUIDE_CATCHES = 2;
 const GUIDE_LEAD = 0.6;
 const TOSS_X = 2.4;
+export const LIVES = 3;
 
 export class Juggle {
   time = 0;
   phase: Phase = "ready";
   score = 0;
+  lives = LIVES;
   catches = 0;
   combo = 0;
   bestCombo = 0;
@@ -151,8 +154,11 @@ export class Juggle {
     }
     if (this.phase === "dropped" || this.phase === "over") this.tumble(dt);
     if (this.phase === "dropped" && this.time - this.droppedAt >= SETTLE) {
-      this.phase = "over";
-      this.events.push({ kind: "over", score: this.score });
+      if (this.lives > 0) this.recover();
+      else {
+        this.phase = "over";
+        this.events.push({ kind: "over", score: this.score });
+      }
     }
   }
 
@@ -265,7 +271,17 @@ export class Juggle {
     miss.late = this.time - this.missedAt;
   }
 
+  private recover() {
+    this.balls = [this.ball(1)];
+    this.beat = beatOf(1);
+    this.fumbled = false;
+    this.lockedUntil = [0, 0];
+    this.phase = "ready";
+    this.events.push({ kind: "recover", lives: this.lives });
+  }
+
   private drop(missed: Ball) {
+    this.lives--;
     this.phase = "dropped";
     this.droppedAt = this.time;
     this.missedAt = missed.arrive;
@@ -281,7 +297,7 @@ export class Juggle {
       Object.assign(b, { mode: "loose", x: p.x, y: p.y, vx: v.x, vy: v.y });
     }
     this.combo = 0;
-    this.events.push({ kind: "drop", ball: missed, score: this.score });
+    this.events.push({ kind: "drop", ball: missed, score: this.score, lives: this.lives });
   }
 
   private tumble(dt: number) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildChart, HARD, JUDGE, judgeFor, NORMAL } from "../../src/vendor/pulsegrid/chart";
 import { renderSong, SONGS } from "../../src/vendor/pulsegrid/songs";
-import { LIFE_MAX, Run } from "../../src/worlds/arcade/games/backbeat/run";
+import { LIFE_MAX, Run, STRAY_LIFE } from "../../src/worlds/arcade/games/backbeat/run";
 import { INTERVAL, Sync, TOTAL, WARMUP } from "../../src/worlds/arcade/games/backbeat/sync";
 
 const chartFor = (i: number, diff = NORMAL) => buildChart(renderSong(SONGS[i]), diff);
@@ -39,7 +39,8 @@ describe("backbeat run", () => {
     const run = new Run(chartFor(0));
     for (const n of [...run.notes]) {
       run.update(n.t);
-      expect(run.press(n.lane, n.t)?.judge).toBe(JUDGE.PERFECT);
+      const hit = run.press(n.lane, n.t);
+      expect(hit !== "stray" && hit?.judge).toBe(JUDGE.PERFECT);
     }
     run.update(run.chart.duration + 2);
     expect(run.state).toBe("finished");
@@ -58,14 +59,29 @@ describe("backbeat run", () => {
     expect(run.score).toBe(0);
   });
 
-  it("a press away from any note is ignored and a late one breaks the combo", () => {
+  it("a press with no note in its lane is a stray that breaks the combo and costs life and points", () => {
     const run = new Run(chartFor(0));
     const [a, b] = run.notes;
-    expect(run.press((a.lane + 1) % 4, a.t)).toBeNull();
+    const empty = [0, 1, 2, 3].find((l) => !run.notes.some((n) => n.lane === l && Math.abs(n.t - a.t) < 0.3))!;
     run.press(a.lane, a.t);
     expect(run.combo).toBe(1);
+    const before = { life: run.life, score: run.score };
+    expect(run.press(empty, a.t)).toBe("stray");
+    expect(run.combo).toBe(0);
+    expect(run.life).toBe(before.life - STRAY_LIFE);
+    expect(run.score).toBeLessThan(before.score);
+    expect(run.strays).toBe(1);
     run.update(b.t + 0.3);
     expect(run.combo).toBe(0);
+  });
+
+  it("mashing every lane at once fails the song", () => {
+    const run = new Run(chartFor(0));
+    for (let t = 0; t < run.chart.duration && run.state === "playing"; t += 0.1) {
+      run.update(t);
+      for (let lane = 0; lane < 4; lane++) run.press(lane, t);
+    }
+    expect(run.state).toBe("failed");
   });
 
   it("reports which lanes are due for a test bot", () => {

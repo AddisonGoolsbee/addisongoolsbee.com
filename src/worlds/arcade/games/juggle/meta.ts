@@ -7,8 +7,8 @@ const meta: ArcadeMeta = {
   unit: "points",
   accent: palette.berry,
   legend: {
-    goal: "Keep every ball in the air. Catch each one in the hand it falls to.",
-    keys: [{ input: ["arrows"], does: "left or right hand" }, { input: ["key:A", "key:D"], does: "left or right hand" }, { input: ["key:P"], does: "pause" }],
+    goal: "Catch each ball in the hand it falls to. A drop costs one of three hearts.",
+    keys: [{ input: ["arrows", "wasd"], does: "left or right hand" }, { input: ["space"], does: "start" }],
     touch: [{ input: ["tap"], does: "tap a side to catch" }],
   },
 };

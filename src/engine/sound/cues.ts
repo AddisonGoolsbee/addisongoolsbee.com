@@ -257,6 +257,48 @@ export const CUES: Record<string, Cue> = {
     rule: { gap: 0.08, max: 4 },
     play: (v, t, o) => v.pluck(t, hz(Math.floor((o.value ?? 0) * 6) % 6), 0.025, 1.4, 0),
   },
+  "arcade.move": {
+    rule: { gap: 0.03, max: 2 },
+    play: (v, t, o, r) => v.tick(t, 1500 + (o.value ?? 0) * 120 + jitter(r, 60), 0.02, 0.01),
+  },
+  "arcade.pickup": {
+    rule: { gap: 0.04, max: 3, priority: 1 },
+    play: (v, t, o, r) => run(v, t, [5 + Math.round(o.value ?? 0), 7 + Math.round(o.value ?? 0)], 0.045, 0.045, r, "pluck", 0.18),
+  },
+  "arcade.hit": {
+    rule: { gap: 0.03, max: 3 },
+    play: (v, t, o, r) => v.pluck(t, note(r, [5 + Math.round(o.value ?? 0)]), 0.04, 0.12, 0.5),
+  },
+  "arcade.hurt": {
+    rule: { gap: 0.15, priority: 2 },
+    play: (v, t, _o, r) => {
+      v.knock(t, hz(-3), 0.09, 0.16);
+      return run(v, t + 0.03, [3, 0], 0.07, 0.05, r, "pluck", 0.2);
+    },
+  },
+  "arcade.wrong": {
+    rule: { gap: 0.06, max: 2 },
+    play: (v, t, _o, r) => v.knock(t, cents(hz(-1), jitter(r, 20)), 0.06, 0.08),
+  },
+  "arcade.level": {
+    rule: { gap: 0.3, priority: 2 },
+    play: (v, t, _o, r) => run(v, t, [5, 7, 10], 0.07, 0.045, r, "bell", 0.6),
+  },
+  "arcade.start": {
+    rule: { gap: 0.3, priority: 1 },
+    play: (v, t, _o, r) => run(v, t, [0, 5], 0.08, 0.04, r, "bell", 0.5),
+  },
+  "arcade.over": {
+    rule: { gap: 0.5, priority: 3 },
+    play: (v, t, _o, r) => {
+      v.glide(t, hz(5), hz(-2), 0.06, 0.5);
+      return run(v, t + 0.1, [4, 2, 0, -3], 0.1, 0.05, r, "pluck", 0.3);
+    },
+  },
+  "arcade.win": {
+    rule: { gap: 0.5, priority: 3 },
+    play: (v, t, _o, r) => run(v, t, [5, 7, 10, 12, 15], 0.07, 0.05, r, "bell", 0.9),
+  },
   recursion: {
     rule: { gap: 0.08 },
     play: (v, t, o, r) => {

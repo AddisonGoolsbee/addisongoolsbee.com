@@ -5,7 +5,7 @@ test.describe.configure({ timeout: 90_000 });
 
 const sides = async (attr: string | null) => (attr ?? "").split(",").map(Number);
 
-test("hew chops one block per press, crushes on a branch and records the chops", async ({ page }) => {
+test("hew chops one block per press, a branch costs a heart, the third ends it and records the chops", async ({ page }) => {
   await page.goto("/arcade?solo=hew");
   const game = page.getByTestId("hew");
   await expect(game).toHaveAttribute("data-state", "ready");
@@ -17,19 +17,27 @@ test("hew chops one block per press, crushes on a branch and records the chops",
     await expect(game).toHaveAttribute("data-score", String(score + 1));
   }
   await expect(game).toHaveAttribute("data-state", "playing");
-  for (let i = 0; i < 40; i++) {
+  let lives = 3;
+  for (let i = 0; i < 80 && lives > 0; i++) {
     const [low, next] = await sides(await game.getAttribute("data-next"));
-    if (next !== 0) {
-      await page.keyboard.press(next === -1 ? "ArrowLeft" : "ArrowRight");
-      break;
+    const branch = low !== 0 ? low : next;
+    if (branch === 0) {
+      await page.keyboard.press("ArrowLeft");
+      await expect(game).toHaveAttribute("data-score", String(++score));
+      continue;
     }
-    await page.keyboard.press(low === -1 ? "ArrowRight" : "ArrowLeft");
-    await expect(game).toHaveAttribute("data-score", String(++score));
+    await page.keyboard.press(branch === -1 ? "ArrowLeft" : "ArrowRight");
+    if (low === 0) score++;
+    await expect(game).toHaveAttribute("data-lives", String(--lives));
+    if (lives > 0) {
+      await expect(game).toHaveAttribute("data-state", "playing");
+      await expect(game).toHaveAttribute("data-stunned", "false");
+    }
   }
   await expect(game).toHaveAttribute("data-state", "over");
   await expect(game).toHaveAttribute("data-cause", "branch");
   const final = await game.getAttribute("data-score");
-  expect(Number(final)).toBeGreaterThanOrEqual(7);
+  expect(Number(final)).toBeGreaterThanOrEqual(6);
   await expect(page.getByTestId("arcade-solo")).toHaveAttribute("data-best", final!);
 });
 

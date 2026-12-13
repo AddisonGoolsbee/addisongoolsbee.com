@@ -1,37 +1,49 @@
+import { sfx } from "../../../../engine/sound";
 import { palette } from "../../../../palette";
 import type { ArcadeMount } from "../../types";
 import { cabinet, type Cabinet, type Press } from "../hew/kit/cabinet";
 import { card, darken, gem, lighten, poly, rounded, Shake, Shards, sky, Spring, text, type Ctx } from "../hew/kit/paint";
-import { Echo, patienceFor } from "./rules";
+import { Echo, LIVES, patienceFor } from "./rules";
 
 const KEYS: Record<string, string> = {
-  ArrowLeft: "left",
-  KeyA: "left",
-  KeyD: "left",
-  KeyF: "left",
-  ArrowRight: "right",
-  KeyJ: "right",
-  KeyK: "right",
-  KeyL: "right",
+  ArrowLeft: "b0",
+  KeyA: "b0",
+  ArrowRight: "b1",
+  KeyD: "b1",
+  ArrowUp: "b2",
+  KeyW: "b2",
+  ArrowDown: "b3",
+  KeyS: "b3",
   Space: "go",
   Enter: "go",
 };
-const PADS = [palette.lagoon, palette.berry];
-const NOTES = [67, 74];
+const PADS = [palette.lagoon, palette.berry, palette.gold, palette.crystal];
+const NOTES = [67, 74, 71, 62];
+const CAPS = ["←", "→", "↑", "↓"];
+const ORDER: Record<number, number[]> = { 2: [0, 1], 3: [0, 2, 1], 4: [0, 3, 2, 1] };
 
-const mount: ArcadeMount = (root, host) =>
-  cabinet(
+const mount: ArcadeMount = (root, host) => {
+  let bells = 2;
+  const tapBell = (f: number) => {
+    const order = ORDER[bells];
+    return order[Math.min(order.length - 1, Math.max(0, Math.floor(f * order.length)))];
+  };
+  return cabinet(
     root,
     host,
-    { id: "echo", label: "A singing crystal between two bells", keys: KEYS, tap: (x, _y, c) => (x < c.w / 2 ? "left" : "right") },
+    { id: "echo", label: "A singing crystal and its bells", keys: KEYS, tap: (x, _y, c) => `b${tapBell(x / c.w)}` },
     (c: Cabinet) => {
       let game = new Echo();
+      let hurt = 0;
+      let banner = 0;
+      const heartPop = new Spring(1, 1, 400, 10);
+      const grow = new Spring(1, 1, 260, 12);
       let best = host.best();
       let bestBefore = best;
       let clock = 0;
       let overFor = 0;
       let look = 0;
-      const lit = [new Spring(0, 0, 300, 18), new Spring(0, 0, 300, 18)];
+      const lit = [0, 1, 2, 3].map(() => new Spring(0, 0, 300, 18));
       const eye = new Spring(0, 0, 160, 14);
       const body = new Spring(1, 1, 420, 12);
       const cardPop = new Spring(0, 0, 260, 15);
@@ -39,11 +51,11 @@ const mount: ArcadeMount = (root, host) =>
       const shards = new Shards(700);
 
       const pads = () => {
-        const r = Math.min(c.h * 0.17, c.w * 0.16);
-        return [
-          { x: c.w * 0.25, y: c.h * 0.66, r },
-          { x: c.w * 0.75, y: c.h * 0.66, r },
-        ];
+        const order = ORDER[game.bells];
+        const r = Math.min(c.h * 0.17, c.w * (order.length > 2 ? 0.105 : 0.16));
+        const out: { x: number; y: number; r: number }[] = [];
+        order.forEach((id, i) => (out[id] = { x: c.w * ((i + 0.5) / order.length), y: c.h * 0.66, r }));
+        return out;
       };
 
       const ring = (side: number, at = 0) => {
@@ -72,6 +84,17 @@ const mount: ArcadeMount = (root, host) =>
           } else if (e.kind === "echo") {
             flashPad(e.side);
             ring(e.side);
+          } else if (e.kind === "bell") {
+            banner = 2;
+            grow.x = 0.6;
+            sfx("arcade.level");
+            ring(e.bells - 1, 0.2);
+          } else if (e.kind === "hurt") {
+            eye.target = 0;
+            hurt = c.calm ? 0 : 1;
+            heartPop.x = 1.7;
+            shake.hit(8 * c.u);
+            sfx("arcade.hurt");
           } else if (e.kind === "good") {
             eye.target = 0;
             body.x = 1.3;
@@ -82,11 +105,7 @@ const mount: ArcadeMount = (root, host) =>
             overFor = 0;
             cardPop.target = 1;
             shake.hit(8 * c.u);
-            const a = c.audio;
-            if (a) {
-              a.missSfx();
-              a.blip(220, 0.5, "sawtooth", 0.09, 60);
-            }
+            sfx("arcade.over");
             host.submit(e.score);
             best = host.best();
           }
@@ -123,6 +142,7 @@ const mount: ArcadeMount = (root, host) =>
 
       const drawPads = (ctx: Ctx) => {
         pads().forEach((p, side) => {
+          if (!p) return;
           const l = Math.max(0, lit[side].x);
           ctx.save();
           ctx.translate(p.x, p.y);
@@ -135,6 +155,10 @@ const mount: ArcadeMount = (root, host) =>
           gem(ctx, 0, 0, p.r, l > 0.05 ? lighten(PADS[side], l * 0.4) : darken(PADS[side], 0.55), 8, Math.PI / 8);
           gem(ctx, 0, -p.r * 0.05, p.r * 0.5, l > 0.05 ? lighten(PADS[side], 0.3 + l * 0.4) : darken(PADS[side], 0.35), 8, Math.PI / 8);
           ctx.restore();
+          const ky = p.y + p.r * 0.95;
+          rounded(ctx, p.x - 18 * c.u, ky - 14 * c.u, 36 * c.u, 28 * c.u, 9 * c.u, palette.ink);
+          rounded(ctx, p.x - 15.5 * c.u, ky - 11.5 * c.u, 31 * c.u, 23 * c.u, 7 * c.u, l > 0.3 ? PADS[side] : palette.moonlit);
+          text(ctx, CAPS[side], p.x, ky, 16 * c.u, palette.ink, "center", 600);
         });
       };
 
@@ -154,6 +178,21 @@ const mount: ArcadeMount = (root, host) =>
         const { w, h, u } = c;
         text(ctx, String(game.score), 24 * u, 38 * u, 40 * u, palette.cream, "left", 700);
         if (best > 0) text(ctx, `Best ${best}`, w - 24 * u, 34 * u, 17 * u, palette.seafoam, "right");
+        for (let i = 0; i < LIVES; i++) {
+          const r = 9 * u * (i === game.lives ? heartPop.x : 1);
+          gem(ctx, w - 30 * u - i * 26 * u, 64 * u, r, i < game.lives ? palette.berry : palette.dusk, 4, Math.PI / 4);
+        }
+        if (banner > 0) {
+          ctx.globalAlpha = Math.min(1, banner * 2);
+          text(ctx, "A new bell", w / 2, h * 0.5, 30 * u * grow.x, palette.gold, "center", 600);
+          ctx.globalAlpha = 1;
+        }
+        if (hurt > 0) {
+          ctx.globalAlpha = hurt * 0.35;
+          ctx.fillStyle = palette.berry;
+          ctx.fillRect(0, 0, w, h);
+          ctx.globalAlpha = 1;
+        }
         if (game.phase === "ready") {
           rounded(ctx, w / 2 - 100 * u, h * 0.52 - 36 * u, 200 * u, 72 * u, 36 * u, "rgba(5,7,15,0.7)");
           text(ctx, "Echo", w / 2, h * 0.52, 56 * u, palette.gold, "center", 700);
@@ -162,6 +201,7 @@ const mount: ArcadeMount = (root, host) =>
           const fresh = game.score > bestBefore && game.score > 0;
           card(ctx, w, h, u, cardPop.x, [
             [game.cause === "late" ? "Too slow" : "Wrong bell", 20, palette.berry],
+            ["phrase length", 14, palette.muted],
             [String(game.score), 60, palette.ink],
             [fresh ? "New best!" : `Best ${best}`, 20, palette.turquoise],
           ]);
@@ -173,11 +213,16 @@ const mount: ArcadeMount = (root, host) =>
           clock += dt;
           game.advance(dt);
           handle();
+          bells = game.bells;
           if (game.phase === "over") overFor += dt;
           for (const l of lit) l.step(dt);
           eye.step(dt);
           body.step(dt);
           cardPop.step(dt);
+          heartPop.step(dt);
+          grow.step(dt);
+          hurt = Math.max(0, hurt - dt * 3);
+          banner = Math.max(0, banner - dt);
           shake.step(dt);
           shards.step(dt);
           const { ctx } = c;
@@ -204,7 +249,8 @@ const mount: ArcadeMount = (root, host) =>
           if (p.action === "go") {
             if (game.phase === "ready") game.press(0);
           } else {
-            const side = p.action === "left" ? 0 : 1;
+            const side = Number(p.action.slice(1));
+            if (side >= game.bells) return;
             if (game.phase !== "input" && game.phase !== "ready") lit[side].x = Math.max(lit[side].x, 0.4);
             game.press(side);
           }
@@ -218,9 +264,12 @@ const mount: ArcadeMount = (root, host) =>
           typed: game.typed,
           seq: game.phase === "input" ? game.seq.join("") : "",
           cause: game.cause ?? "",
+          lives: game.lives,
+          bells: game.bells,
         }),
       };
     },
   );
+};
 
 export default mount;

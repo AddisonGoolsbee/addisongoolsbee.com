@@ -120,6 +120,7 @@ export function cabinet(root: HTMLElement, host: ArcadeHost, opts: Options, crea
   const pause = () => {
     if (c.paused || !game.busy()) return;
     c.paused = true;
+    host.legend(true);
     game.pause?.();
     c.audio?.suspend();
     paint(0, performance.now());
@@ -128,6 +129,7 @@ export function cabinet(root: HTMLElement, host: ArcadeHost, opts: Options, crea
 
   const unpause = () => {
     c.paused = false;
+    host.legend(false);
     last = 0;
     c.audio?.resume();
     game.resume?.();

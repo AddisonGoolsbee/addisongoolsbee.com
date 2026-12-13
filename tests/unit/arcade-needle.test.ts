@@ -17,7 +17,7 @@ function swingTo(n: Needle, target: number) {
 describe("needle", () => {
   it("narrows the gap and speeds up with every level", () => {
     expect(halfFor(10)).toBeLessThan(halfFor(1));
-    expect(halfFor(100)).toBe(0.035);
+    expect(halfFor(100)).toBe(0.055);
     expect(speedFor(10)).toBeGreaterThan(speedFor(1));
     expect(motionFor(1)).toBe("steady");
     expect(motionFor(5)).toBe("swing");

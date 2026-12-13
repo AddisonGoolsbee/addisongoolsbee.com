@@ -5,11 +5,16 @@ const meta: ArcadeMeta = {
   title: "Snake",
   unit: "points",
   accent: "#2fc6b3",
-  frame: "/arcade-games/snake/index.html",
   legend: {
-    goal: "Eat and grow. Do not hit a wall or yourself.",
-    keys: [{ input: ["arrows"], does: "turn" }],
-    touch: [{ input: ["swipe"], does: "turn" }],
+    goal: "Eat the gold gems to grow. Walls, rocks and your tail cost a heart.",
+    keys: [
+      { input: ["arrows", "wasd"], does: "steer" },
+      { input: ["space"], does: "play again" },
+    ],
+    touch: [
+      { input: ["swipe"], does: "steer" },
+      { input: ["tap"], does: "play again" },
+    ],
   },
 };
 

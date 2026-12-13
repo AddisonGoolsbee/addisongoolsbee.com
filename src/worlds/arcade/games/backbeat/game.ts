@@ -1,3 +1,4 @@
+import { sfx } from "../../../../engine/sound";
 import { palette } from "../../../../palette";
 import { buildChart, HARD, NORMAL, type Judge } from "../../../../vendor/pulsegrid/chart";
 import { renderSong, SONGS } from "../../../../vendor/pulsegrid/songs";
@@ -26,6 +27,7 @@ const APPROACH = 1.5;
 const DEPTH = 4.2;
 const JUDGE_COLOR: Record<Judge["id"], string> = { PERFECT: palette.gold, GREAT: palette.lagoon, GOOD: palette.seafoam, MISS: palette.berry };
 const JUDGE_WORD: Record<Judge["id"], string> = { PERFECT: "Perfect", GREAT: "Great", GOOD: "Good", MISS: "Miss" };
+const CAPS = [["D", "←"], ["F", "↓"], ["J", "↑"], ["K", "→"]];
 
 const TRACKS = [
   { song: SONGS[0], diff: NORMAL, level: "Normal" },
@@ -73,7 +75,8 @@ const mount: ArcadeMount = (root, host) =>
       const beatPulse = new Spring(0, 0, 300, 18);
       const shake = new Shake(c.calm);
       const shards = new Shards(700);
-      let judged: Judge | null = null;
+      let judged: [string, string] | null = null;
+      const wrong = [0, 0, 0, 0];
       const rings: { lane: number; age: number; color: string }[] = [];
 
       const songTimeAt = (audioTime: number) => audioTime - audioStart - c.audio!.latency + offset / 1000;
@@ -107,6 +110,7 @@ const mount: ArcadeMount = (root, host) =>
         lastBest = Number(localStorage.getItem(songBest(track.song.id))) || 0;
         phase = "play";
         judged = null;
+        sfx("arcade.start");
         cardPop.target = 0;
         cardPop.x = 0;
       };
@@ -125,8 +129,17 @@ const mount: ArcadeMount = (root, host) =>
         else a.blip(330, 0.6, "sawtooth", 0.1, 82);
       };
 
+      const stray = (lane: number) => {
+        judged = ["Extra press", palette.berry];
+        judgePop.x = 0.5;
+        judgePop.target = 1;
+        wrong[lane] = 1;
+        sfx("arcade.wrong");
+        shake.hit(2 * c.u);
+      };
+
       const hit = (lane: number, j: Judge) => {
-        judged = j;
+        judged = [JUDGE_WORD[j.id], JUDGE_COLOR[j.id]];
         judgePop.x = 0.5;
         judgePop.target = 1;
         if (j.id === "MISS") {
@@ -176,7 +189,8 @@ const mount: ArcadeMount = (root, host) =>
         }
         if (phase === "play" && lane >= 0 && run) {
           const r = run.press(lane, songTimeAt(audioAtEvent(p.time)));
-          if (r) hit(lane, r.judge);
+          if (r === "stray") stray(lane);
+          else if (r) hit(lane, r.judge);
         }
       };
 
@@ -205,6 +219,8 @@ const mount: ArcadeMount = (root, host) =>
           poly(ctx, [[x0f, far.y], [x1f, far.y], [x1n, c.h], [x0n, c.h]], lane % 2 ? "#141b3e" : "#10163a");
           ctx.globalAlpha = flash[lane] * 0.35;
           poly(ctx, [[x0f, far.y], [x1f, far.y], [x1n, c.h], [x0n, c.h]], LANES[lane]);
+          ctx.globalAlpha = wrong[lane] * 0.5;
+          poly(ctx, [[x0f, far.y], [x1f, far.y], [x1n, c.h], [x0n, c.h]], palette.berry);
           ctx.globalAlpha = 1;
         }
         ctx.strokeStyle = "rgba(232,237,255,0.14)";
@@ -245,6 +261,12 @@ const mount: ArcadeMount = (root, host) =>
           ctx.globalAlpha = 1;
           gem(ctx, 0, 0, r * 0.45, darken(LANES[lane], 0.5), 6, Math.PI / 6);
           ctx.restore();
+          const kw = Math.min(r * 1.25, 46 * c.u);
+          const ky = line + (c.h - line) * 0.5;
+          const pressed = flash[lane] > 0.5 ? 2 * c.u : 0;
+          rounded(ctx, x - kw / 2 - 2.5 * c.u, ky - 15 * c.u - 2.5 * c.u + pressed, kw + 5 * c.u, 30 * c.u + 5 * c.u, 10 * c.u, palette.ink);
+          rounded(ctx, x - kw / 2, ky - 15 * c.u + pressed, kw, 30 * c.u, 8 * c.u, wrong[lane] > 0.3 ? palette.berry : flash[lane] > 0.3 ? LANES[lane] : palette.moonlit);
+          text(ctx, `${CAPS[lane][0]} ${CAPS[lane][1]}`, x, ky + pressed, 15 * c.u, palette.ink, "center", 600);
         }
       };
 
@@ -305,7 +327,7 @@ const mount: ArcadeMount = (root, host) =>
           ctx.save();
           ctx.translate(w / 2, h * 0.62);
           ctx.scale(judgePop.x, judgePop.x);
-          text(ctx, JUDGE_WORD[judged.id], 0, 0, 26 * u, JUDGE_COLOR[judged.id], "center", 700);
+          text(ctx, judged[0], 0, 0, 26 * u, judged[1], "center", 700);
           ctx.restore();
         }
         if (t < 0) {
@@ -384,7 +406,10 @@ const mount: ArcadeMount = (root, host) =>
             clockAudio = a.now;
             clockPerf = now;
           }
-          for (let i = 0; i < 4; i++) flash[i] = Math.max(0, flash[i] - dt * 6);
+          for (let i = 0; i < 4; i++) {
+            flash[i] = Math.max(0, flash[i] - dt * 6);
+            wrong[i] = Math.max(0, wrong[i] - dt * 4);
+          }
           for (const r of rings) r.age += dt;
           while (rings.length && rings[0].age > 0.35) rings.shift();
           carousel.target = sel;
@@ -454,6 +479,7 @@ const mount: ArcadeMount = (root, host) =>
           score: run?.score ?? 0,
           combo: run?.combo ?? 0,
           life: Math.round(run?.life ?? LIFE_MAX),
+          strays: run?.strays ?? 0,
           due: phase === "play" && run ? run.due(songT).join(",") : phase === "sync" && sync && synced === null ? tickDue() : "",
           grade: phase === "result" && run ? run.grade : "",
           offset,

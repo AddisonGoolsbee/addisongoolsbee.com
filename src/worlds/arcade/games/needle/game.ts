@@ -4,7 +4,7 @@ import { cabinet, type Cabinet, type Press } from "../hew/kit/cabinet";
 import { card, darken, gem, lighten, poly, rounded, Shake, Shards, sky, Spring, text, type Ctx } from "../hew/kit/paint";
 import { LIVES, Needle } from "./rules";
 
-const KEYS = Object.fromEntries(["Space", "Enter", "KeyF", "KeyJ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].map((k) => [k, "stop"]));
+const KEYS = Object.fromEntries(["Space", "Enter", "KeyZ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].map((k) => [k, "stop"]));
 const SPAN = 1.25;
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
