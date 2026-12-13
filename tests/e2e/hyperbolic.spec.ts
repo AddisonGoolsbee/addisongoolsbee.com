@@ -17,6 +17,7 @@ type Hyper = {
   edges(key: string): string[] | null;
   jug(): { position: [number, number, number]; visible: boolean; fill: number; held: boolean };
   cost(): number;
+  intrusions(): string[];
 };
 
 declare global {
@@ -81,6 +82,7 @@ test("a door standing alone at the edge of the lost and found opens onto curved 
   await waitFrames(page, 6);
   expect(await page.evaluate(() => window.__lost.colors())).toBeGreaterThan(12);
   expect(await page.evaluate(() => window.__hyper.instances)).toBeGreaterThan(100);
+  expect(await page.evaluate(() => window.__hyper.intrusions()), "nothing in the lost and found reaches past the door into the rooms behind it").toEqual([]);
   await walkIn(page);
   expect(await page.evaluate(() => window.__hyper.cell === window.__hyper.root)).toBe(true);
   await expect(page.getByText(/press|click|drag|WASD|hyperbolic/i)).toHaveCount(0);

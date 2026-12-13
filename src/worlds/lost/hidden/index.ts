@@ -54,8 +54,8 @@ function den(k: Kit) {
         const rim = x < x0 || x > x1 || z < z0 || z > z1;
         if (rim) crate([1.15, 1.15, 1.15], new Vector3(x, y, z), seed++);
       }
-  for (let z = S + 0.6; z < 16; z += 1.4)
-    for (let x = W + 0.7; x < E; x += 1.4) if (hash(x, z, 2) > 0.25) crate([1.3, 0.85, 1.3], new Vector3(x, h + 0.45, z), seed++);
+  for (let z = S + 0.65; z < 16; z += 1.3)
+    for (let x = W + 0.7; x < E; x += 1.4) if (hash(x, z, 2) > 0.25) crate([1.3, 0.85, 1.2], new Vector3(x, h + 0.45, z), seed++);
   const glow = new MeshBasicMaterial({ color: "#ffd98a" });
   for (const [x, z] of [
     [x0 + 0.4, z0 + 0.3],
