@@ -41,9 +41,9 @@ export function repl(name) {
         await h.sleep(150);
         continue;
       }
-      const ops = JSON.parse(readFileSync(f, "utf8"));
       const res = { n, ops: [], err: null };
       try {
+        const ops = JSON.parse(readFileSync(f, "utf8"));
         for (const op of ops) {
           const r = await run(h, op);
           res.ops.push({ op: op.op, r });
