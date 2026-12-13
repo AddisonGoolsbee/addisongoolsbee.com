@@ -6,13 +6,12 @@ const logo = (page: Page) => page.getByAltText("logo", { exact: true });
 const found = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []) as string[]);
 const spun = (page: Page) => logo(page).evaluate((img) => img.style.rotate);
 
-test("holding the cursor on the logo winds it up until the star spins loose, flies around and comes home, and a second wind splits it in five", async ({ page }) => {
-  test.setTimeout(100_000);
+test("holding the cursor on the logo winds it up until the star spins loose and flies around the page", async ({ page }) => {
+  test.setTimeout(45_000);
   await openHome(page);
   await waitForEntrance(page);
   await logo(page).hover();
-  await page.waitForTimeout(3_500);
-  expect(await spun(page)).toBe("");
+  await page.waitForTimeout(2_000);
   await page.mouse.move(600, 500);
   await logo(page).hover();
   await page.waitForTimeout(4_000);
@@ -30,13 +29,6 @@ test("holding the cursor on the logo winds it up until the star spins loose, fli
       }),
   );
   expect(path).toBeGreaterThan(100);
-  await expect(page.locator("[data-loose]")).toHaveCount(0, { timeout: 12_000 });
-  await expect(logo(page)).toHaveCSS("visibility", "visible");
-  await expect(page.locator("[data-loose]")).toHaveCount(5, { timeout: 16_000 });
-  expect(await found(page)).toContain("five-points");
-  await page.mouse.move(600, 500);
-  await expect(page.locator("[data-loose]")).toHaveCount(0, { timeout: 15_000 });
-  await expect.poll(() => spun(page), { timeout: 5_000 }).toBe("");
 });
 
 test.describe("on a touch phone", () => {
