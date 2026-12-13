@@ -2,9 +2,9 @@ import { createEffect, onCleanup, onMount, type Component } from "solid-js";
 import { moonMesh, moonletMesh } from "./mesh";
 import { createMoonRenderer, type Body } from "./renderer";
 import { animateToy } from "../space/toy";
+import { PORTRAIT_ASPECT } from "../space/layout";
 
 const CANVAS = 3.4;
-const PORTRAIT_ASPECT = 2233 / 2598;
 const R = 1.6 / CANVAS;
 
 function rotation(yaw: number, pitch: number, roll: number) {
