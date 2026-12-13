@@ -82,7 +82,7 @@ test("a moon that stops behind the card slides out to the card's nearest edge an
   await hand("mouseReleased", drop.x, drop.y);
   await page.mouse.move(5, 5);
   await expect(moon).toHaveAttribute("data-state", "rest", { timeout: 4_000 });
-  expect(Date.now() - released).toBeLessThan(2_500);
+  expect(Date.now() - released).toBeLessThan(3_000);
   const out = await center(moon);
   const outside = out.y < box.y || out.y > box.y + box.height || out.x < box.x || out.x > box.x + box.width;
   expect(outside).toBe(true);

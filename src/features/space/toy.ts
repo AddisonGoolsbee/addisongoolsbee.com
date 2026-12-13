@@ -10,7 +10,7 @@ import { coverRect, emptyMask, nearestSeen, type Mask } from "./uncover";
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
 const LIFTED = "2420";
 const BEHIND = "450";
-const SLOW = 90;
+const SLOW = 200;
 const CELL = 6;
 
 export type Mat = Float32Array;
