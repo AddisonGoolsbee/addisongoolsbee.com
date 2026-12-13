@@ -21,7 +21,7 @@ const ChangelogInk = () => {
   const [ink, setInk] = createSignal("");
   onMount(() => void unseal("changelog-ink").then(setInk));
   return (
-    <p data-testid="changelog-ink" class="text-moonlit select-text text-xs text-center mt-2">
+    <p data-testid="changelog-ink" class="text-abyss select-text text-xs text-center mt-2">
       {ink()}
     </p>
   );
@@ -36,7 +36,7 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
   return (
     <button
       data-testid={isActive ? "changelog-card-active" : "changelog-card"}
-      class={`press px-4 pt-3 pb-3.5 select-none bg-moonlit-hi rounded-2xl mb-6 cursor-pointer block w-full text-left ${
+      class={`press px-4 pt-3 pb-3.5 select-none bg-night border-2 border-dusk/70 rounded-2xl mb-6 cursor-pointer block w-full text-left ${
         isActive ? "press-active" : ""
       }`}
       onClick={() => {
@@ -48,12 +48,12 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
       }}
     >
       <div class="flex justify-between items-center flex-row">
-        <p class="font-display text-xl font-semibold text-ink">Version {props.version}</p>
-        <p class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted">{props.date}</p>
+        <p class="font-display text-xl font-semibold text-starlight">Version {props.version}</p>
+        <p class="text-xs font-extrabold uppercase tracking-[0.08em] text-starlight/55">{props.date}</p>
       </div>
-      <p class="text-sm font-bold text-turquoise">{props.description}</p>
-      <ul class="list-outside list-disc marker:text-gold-deep mt-2 text-sm pl-4 leading-snug">
-        <For each={props.changes}>{(change) => <li class="text-ink mb-1 pl-0.5">{change}</li>}</For>
+      <p class="text-sm font-bold text-lagoon">{props.description}</p>
+      <ul class="list-outside list-disc marker:text-gold mt-2 text-sm pl-4 leading-snug">
+        <For each={props.changes}>{(change) => <li class="text-starlight/85 mb-1 pl-0.5">{change}</li>}</For>
       </ul>
     </button>
   );
@@ -103,7 +103,7 @@ const Changelog: Component<Props> = (props) => {
         {changelogVisible() && (
           <div
             data-testid="changelog"
-            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full paper shadow-[-24px_0_70px_-16px_rgba(0,0,0,.7)] px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom2 max-h-fit z-[3000] text-ink"
+            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full bg-abyss border-l-2 border-dusk/60 shadow-[-24px_0_70px_-16px_rgba(0,0,0,.7)] px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-dark max-h-fit z-[3000] text-starlight"
             ref={hold}
             role="dialog"
             aria-label="Changelog"
@@ -112,16 +112,16 @@ const Changelog: Component<Props> = (props) => {
               data-testid="changelog-close"
               onClick={toggleChangelog}
               aria-label="Close changelog"
-              class="press absolute top-4 left-4 w-9 h-9 rounded-full bg-moonlit-hi text-ink font-display font-medium text-lg leading-none"
+              class="press absolute top-4 left-4 w-9 h-9 rounded-full bg-night border-2 border-dusk/70 text-starlight font-display font-medium text-lg leading-none"
             >
               ✕
             </button>
-            <p class="w-fit mx-auto font-display font-semibold text-3xl text-turquoise mt-1 mb-6 after:block after:h-[3px] after:w-10 after:mx-auto after:mt-1.5 after:rounded-full after:bg-gold">
+            <p class="w-fit mx-auto font-display font-semibold text-3xl text-lagoon mt-1 mb-6 after:block after:h-[3px] after:w-10 after:mx-auto after:mt-1.5 after:rounded-full after:bg-gold">
               Changelog
             </p>
-            <p class="text-sm text-ink mb-7">
+            <p class="text-sm text-starlight/80 mb-7">
               Click the cards to see how the site used to be! The full source code is available on&nbsp;
-              <a class="link" href="https://github.com/addisongoolsbee/addisongoolsbee.com" target="_blank">
+              <a class="link link-dark" href="https://github.com/addisongoolsbee/addisongoolsbee.com" target="_blank">
                 Github
               </a>
               .

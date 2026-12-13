@@ -128,7 +128,7 @@ const Home: Component = () => {
         <div data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
           <div
             class={`absolute w-5/6 h-9/10 -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
-              partyModeActive() ? "sm:left-1/2" : "sm:left-22p"
+              partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"
             }`}
           >
             <Moon image={frontImage()} />

@@ -8,6 +8,7 @@ import { RESET_EVENT } from "../../secrets/resetEvent";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
 const LIFTED = "2420";
+const BEHIND = "450";
 
 export type Mat = Float32Array;
 
@@ -21,6 +22,28 @@ export function mul(...ms: Mat[]): Mat {
     for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) out[j * 3 + i] = a[i] * b[j * 3] + a[3 + i] * b[j * 3 + 1] + a[6 + i] * b[j * 3 + 2];
     return out;
   });
+}
+
+let probe: CanvasRenderingContext2D | null = null;
+
+function behindPortrait(x: number, y: number) {
+  const img = document.querySelector<HTMLImageElement>("img[data-portrait]");
+  if (!img?.naturalWidth) return false;
+  const r = img.getBoundingClientRect();
+  const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const u = (x - r.left - (r.width - img.naturalWidth * k) / 2) / k;
+  const v = (y - r.top - (r.height - img.naturalHeight * k) / 2) / k;
+  if (u < 0 || v < 0 || u >= img.naturalWidth || v >= img.naturalHeight) return false;
+  probe ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+  probe.clearRect(0, 0, 1, 1);
+  probe.drawImage(img, u, v, 1, 1, 0, 0, 1, 1);
+  return probe.getImageData(0, 0, 1, 1).data[3] > 128;
+}
+
+function hidden(x: number, y: number) {
+  const card = document.querySelector('[data-testid="blurb"]')?.getBoundingClientRect();
+  if (card && x > card.left && x < card.right && y > card.top && y < card.bottom) return true;
+  return behindPortrait(x, y);
 }
 
 export interface Pose {
@@ -51,6 +74,7 @@ export function animateToy(opts: {
   reach: number;
   destination: DestinationId;
   layer: "planet" | "moon";
+  behind?: boolean;
   band?: Band;
   pose: (p: Pose) => Body[];
 }) {
@@ -108,7 +132,7 @@ export function animateToy(opts: {
       document.body.append(wrapper);
       moved = true;
     }
-    Object.assign(wrapper.style, { position: "fixed", left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, zIndex: LIFTED });
+    Object.assign(wrapper.style, { position: "fixed", left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, zIndex: opts.behind ? BEHIND : LIFTED });
     disc.style.pointerEvents = "auto";
   };
 
@@ -130,9 +154,25 @@ export function animateToy(opts: {
     }
   };
 
+  const covered = () => {
+    const at = home();
+    return hidden(at.x + toy.x, at.y + toy.y);
+  };
+
+  let resting = false;
+  const settle = (busy: boolean) => {
+    const stopped = toy.mode === "rest" && !resting;
+    resting = toy.mode === "rest";
+    if (!stopped || !opts.behind || !covered()) return busy;
+    toy.mode = "gliding";
+    toy.flight = 0;
+    resting = false;
+    return true;
+  };
+
   const tick = (dt: number) => {
     if (!attached && toy.mode === "flying") toy.limits = limits(home());
-    const busy = attached ? stirring : toy.step(dt);
+    const busy = attached ? stirring : settle(toy.step(dt));
     let moving = false;
     if (!calm) {
       t += dt;
@@ -187,7 +227,7 @@ export function animateToy(opts: {
         toy.vx = v.x;
         toy.vy = v.y;
       }
-      stirring = toy.step(dt);
+      stirring = settle(toy.step(dt));
       if (toy.pinned) return;
       if (toy.mode === "flying") return stage.velocity(body, toy.vx, toy.vy);
       const to = target();

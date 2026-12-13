@@ -37,6 +37,7 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       reach: (R / 2) * 1.1,
       destination: "moon",
       layer: "moon",
+      behind: true,
       pose: ({ t, toy, tilt }): Body[] => {
         const spin = 0.6 + t * 0.07 + toy.angle;
         const orbit = 2.2 + t * 0.35 + toy.angle * 0.4;
@@ -62,8 +63,8 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       const w = h / PORTRAIT_ASPECT;
       const left = (frame.offsetWidth - w) / 2;
       const top = frame.offsetHeight - h;
-      const size = w * 0.092 * CANVAS;
-      toy.place(left + w * 0.77, top + h * 0.12, size, false);
+      const size = w * 0.056 * CANVAS;
+      toy.place(left + w * 0.31, top + h * 0.075, size, false);
     };
 
     const ro = new ResizeObserver(place);
