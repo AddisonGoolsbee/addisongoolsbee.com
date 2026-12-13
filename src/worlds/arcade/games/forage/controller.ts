@@ -81,8 +81,14 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
         popCooldown = 0.4;
       }
     },
-    press: () => sound.squish(),
-    snap: () => sound.pluck(),
+    press() {
+      sound.squish();
+      publish();
+    },
+    snap() {
+      sound.pluck();
+      publish();
+    },
     toss: () => sound.turn(),
     basket(spawn: Spawn) {
       const end = run.pick(spawn);

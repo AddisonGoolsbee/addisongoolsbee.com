@@ -32,6 +32,12 @@ export const beginPortraitSwap = (src: string) => handle?.beginSwap(src) ?? null
 
 export const nudgePortrait = () => handle?.nudge();
 
+export function resetPortrait() {
+  presses = 0;
+  setBurst(null);
+  setPrepared(false);
+}
+
 export function highFivePortrait(x: number, y: number) {
   presses++;
   if (presses === PREPARE_AT) setPrepared(true);

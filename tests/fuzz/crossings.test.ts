@@ -10,9 +10,8 @@ import { forget } from "./kit/capture";
 import { SEEDS, describeFailure, fuzz, seedList, type PlaceSpec } from "./kit/driver";
 import { walker } from "./kit/nav";
 import { headlessRealm, realmProbe } from "./kit/realm";
-import { FLOAT_AWAY, grantAll, insideMoon, moon } from "./places/moon";
+import { grantAll } from "./places/moon";
 import { insideRealm } from "./places/realm-bounds";
-import type { Handoff } from "../../src/engine/handoff";
 
 const up = new Vector3(...HATCH).normalize();
 const hatchBase = up.clone().multiplyScalar(surfaceRadius([up.x, up.y, up.z]));
@@ -62,7 +61,7 @@ describe("crossing: moon hatch to the vault and back", () => {
   });
 
   (SEEDS ? it : it.skip)("holds every invariant under random input at the open hatch", () => {
-    const { failures, tolerated } = fuzz(shaft, seedList(301, SEEDS || 1), FLOAT_AWAY);
+    const { failures, tolerated } = fuzz(shaft, seedList(301, SEEDS || 1));
     console.log("shaft fuzz tolerated", JSON.stringify(tolerated));
     expect(failures.map((f) => describeFailure(shaft, f))).toEqual([]);
   });

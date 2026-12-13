@@ -10,7 +10,7 @@ import { forget } from "./kit/capture";
 import { SEEDS, describeFailure, fuzz, seedList, type PlaceSpec } from "./kit/driver";
 import { walker } from "./kit/nav";
 import { headlessRealm, realmProbe } from "./kit/realm";
-import { FLOAT_AWAY, grantAll, insideMoon, moon } from "./places/moon";
+import { grantAll, insideMoon, moon } from "./places/moon";
 import { insideRealm } from "./places/realm-bounds";
 import type { Handoff } from "../../src/engine/handoff";
 

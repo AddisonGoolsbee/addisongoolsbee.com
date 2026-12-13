@@ -317,7 +317,7 @@ const Blurb: Component<Props> = (props) => {
           <span class="font-bold">Other Websites:</span> It's all here unless a hint says otherwise.
         </li>
       </ul>
-      <p class="mb-4">Reset the state of the site with 'reset'. I recommend having your sound on.</p>
+      <p class="mb-4">Put the site back to normal with 'normalize'. Your finds stay put. I recommend having your sound on.</p>
       <p>
         Maybe there are some secrets hidden in this very window...&nbsp;
         <span class="text-transparent select-text secret-select">garbfpamfrlms</span>

@@ -82,6 +82,8 @@ export function createRig(o: RigOptions) {
 
   const draw = (alpha: number) => {
     for (const p of pieces.values()) {
+      const resting = String(p.body.isSleeping);
+      if (p.el.dataset.resting !== resting) p.el.dataset.resting = resting;
       const { x, y, a } = pose(p, alpha);
       const t = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${a.toFixed(4)}rad) translate(${p.ox.toFixed(2)}px, ${p.oy.toFixed(2)}px)`;
       if (t === p.shown) continue;

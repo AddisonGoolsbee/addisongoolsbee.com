@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Builder, color } from "./geo";
 import { emberTexture, labelPlate, meshOf } from "./parts";
+import { HANDLE_TRAVEL, podHandle, podHatch, podSeat } from "./podRide";
 import { SCOPE_LAYER } from "./space";
 import type { Cue } from "./sound";
 import type { Target } from "./targets";
@@ -12,10 +13,10 @@ export interface DeckHooks {
   play(cue: Cue, strength?: number): void;
   calm: boolean;
   scope(): void;
+  ready(): boolean;
   launch(): void;
 }
 
-const HANDLE_TRAVEL = 0.55;
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
@@ -64,28 +65,22 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
 
   const pod = new THREE.Group();
   group.add(pod);
-  const seatB = new Builder();
-  seatB.box([-8.3, 0, -33.5], [-7.75, 0.5, -32.5], color("#ff4d6d"));
-  seatB.box([-8.55, 0.5, -33.5], [-8.3, 1.5, -32.5], color("#ff4d6d"));
-  pod.add(meshOf(seatB));
-  const handleB = new Builder();
-  handleB.box([-0.04, -0.4, -0.04], [0.04, 0, 0.04], color("#b9bcc6"));
-  handleB.box([-0.06, -0.48, -0.22], [0.06, -0.4, 0.22], color("#ff4d6d"));
-  const handle = meshOf(handleB);
-  handle.position.set(-7.0, 2.35, -33);
+  pod.add(podSeat());
+  const handle = podHandle();
   pod.add(handle);
   const podSign = labelPlate("ESCAPE POD · MOON", 1.3, 0.16, { bg: "#ff4d6d", fg: "#fff5dc", size: 0.62 });
   podSign.position.set(-5.97, 2.4, -33);
   podSign.rotation.y = Math.PI / 2;
   group.add(podSign);
-  const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.2, 1.6), new THREE.MeshLambertMaterial({ color: "#b9bcc6", flatShading: true }));
-  hatch.position.set(-6.05, 1.1 + 2.3, -33);
+  const hatch = podHatch();
+  hatch.position.y += 2.3;
   group.add(hatch);
   const hatchState = { value: 1 };
   let pulled = 0;
   let pulling = false;
   let yank = 0;
   let launching = false;
+  let boarded = false;
   const podGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTexture(), color: "#ff4d6d", transparent: true, depthWrite: false, opacity: 0.5 }));
   podGlow.position.set(-7.0, 1.95, -33);
   podGlow.scale.setScalar(0.9);
@@ -143,10 +138,11 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       open.value += open.vel * dt;
       floorSlats.forEach((s, i) => (s.rotation.x = Math.min(1, Math.max(0, open.value * 1.4 - i * 0.07)) * (Math.PI / 2)));
       windowSlats.forEach((s, i) => (s.rotation.x = Math.min(1, Math.max(0, open.value * 1.4 - i * 0.1)) * (Math.PI / 2)));
+      if (boarded) return;
       if (pulling) pulled += (yank - pulled) * Math.min(1, dt * 14);
       else if (!launching) pulled += (0 - pulled) * Math.min(1, dt * 5);
       handle.position.y = 2.35 - pulled * HANDLE_TRAVEL;
-      if (pulled >= 0.95 && !launching) {
+      if (pulled >= 0.95 && !launching && hooks.ready()) {
         launching = true;
         hooks.play("clunk", 1.3);
         hooks.launch();
@@ -154,6 +150,12 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       hatchState.value += ((launching ? 0 : 1) - hatchState.value) * (1 - Math.exp(-4 * dt));
       hatch.position.y = 1.1 + hatchState.value * 2.3;
       podGlow.material.opacity = launching ? 0.4 + 0.4 * Math.sin(time * 14) : 0.35 + 0.1 * Math.sin(time * 2);
+    },
+    board() {
+      boarded = true;
+      handle.position.y = 2.35 - HANDLE_TRAVEL;
+      hatch.position.y = 1.1;
+      podGlow.visible = false;
     },
     hatch,
     pod,

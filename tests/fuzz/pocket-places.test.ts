@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pocket } from "../../src/pocket";
 import { STORE_KEY } from "../../src/pocket/store";
-import { forgetEverything } from "../../src/secrets/forget";
+import { wipeEverything } from "../../src/secrets/forget";
 import { forgetKeys } from "../../src/secrets/keys";
 import { buildGalaxy } from "../../src/worlds/galaxy/game";
 import { buildMoon } from "../../src/worlds/moon/engine";
@@ -59,7 +59,7 @@ describe("pocket across places", () => {
 
   it("empties only through the full wipe", () => {
     for (const id of FINDS) pocket.give(id);
-    forgetEverything();
+    wipeEverything();
     expect(pocket.count()).toBe(0);
     expect(localStorage.getItem(STORE_KEY)).toBe(null);
   });
