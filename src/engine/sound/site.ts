@@ -8,7 +8,7 @@ import { portraitBurst } from "../../features/portrait/bus";
 import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
 import { bindLayer, sample, sfx } from "./index";
-import { createLayer } from "./layer";
+import { createLayer, decodeEarly } from "./layer";
 
 const INTERACTIVE =
   'button:not([disabled]), a[href], [role="button"], [role="tab"], [role="switch"], [data-sfx], summary, select, label, input[type="checkbox"], input[type="radio"], [data-testid="name"]';
@@ -17,6 +17,7 @@ const PRESS: [string, string][] = [
   ['[data-testid="name"]', "name"],
 ];
 const CLAP = "/sounds/clap.mp3";
+const clap = decodeEarly(CLAP);
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -114,7 +115,7 @@ function watchAttributes() {
 export function start(first: First) {
   const ctx = siteAudio()!;
   const layer = createLayer(ctx, ctx.ui);
-  layer.preload(CLAP);
+  layer.preload(CLAP, clap);
   bindLayer(layer);
   delegate();
   watchSignals();
