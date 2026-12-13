@@ -14,10 +14,21 @@ export const TARGETS = {
 
 export async function pose(h) {
   return h.page.evaluate(() => {
-    const v = JSON.parse(localStorage.getItem("moon:v1") ?? "{}");
-    const p = v.prints?.at(-1);
-    return p ? { pos: p.slice(0, 3), fwd: p.slice(3, 6), n: v.prints.length } : null;
+    const ds = document.querySelector("[data-testid=moon-world]")?.dataset;
+    if (!ds?.pos || !ds.look) return null;
+    return { pos: ds.pos.split(" ").map(Number), fwd: ds.look.split(" ").map(Number), n: Number(ds.frame) };
   });
+}
+
+async function fresh(h) {
+  const a = await pose(h);
+  const t0 = Date.now();
+  while (Date.now() - t0 < 10000) {
+    await h.sleep(100);
+    const b = await pose(h);
+    if (!a || !b || b.n > a.n + 1) return b;
+  }
+  return pose(h);
 }
 
 export async function hot(h) {
@@ -25,11 +36,9 @@ export async function hot(h) {
 }
 
 async function calibrate(h) {
-  await h.hold("KeyW", 1300);
-  const a = await pose(h);
+  const a = await fresh(h);
   await turn(h, 30, 300);
-  await h.hold("KeyW", 1300);
-  const b = await pose(h);
+  const b = await fresh(h);
   await turn(h, -30, 300);
   if (!a || !b) return 1;
   const up = norm(a.pos);
@@ -41,7 +50,7 @@ export async function navTo(h, target, { stop = 1, maxMs = 60000, label = "nav" 
   const sign = await calibrate(h);
   h.mark(label + " turn sign", sign);
   while (Date.now() - t0 < maxMs) {
-    const p = await pose(h);
+    const p = await fresh(h);
     if (!p) {
       await h.hold("KeyW", 900);
       continue;
@@ -56,7 +65,7 @@ export async function navTo(h, target, { stop = 1, maxMs = 60000, label = "nav" 
     h.mark(label, { d: +d.toFixed(2), err: Math.round(err), n: p.n });
     if (d < stop) return { d, p };
     if (Math.abs(err) > 6) await turn(h, sign * err, 350);
-    await h.hold("KeyW", d < 3 ? 450 : Math.min(1500, d * 350));
+    await h.hold("KeyW", d < 3 ? 180 : Math.min(1500, d * 350));
     await h.sleep(150);
   }
   return null;
@@ -82,4 +91,12 @@ export async function sweep(h, { yaw = [-40, 40], pit = [-50, 0], step = 8 } = {
     await h.sleep(120);
   }
   return null;
+}
+
+export async function hud(h) {
+  return h.page.evaluate(() => {
+    const ds = document.querySelector("[data-testid=moon-world]")?.dataset ?? {};
+    const { mode, hatch, wheel, armed, hover, held, climb, riding, place, flag, pos } = ds;
+    return { mode, hatch, wheel, armed, hover, held, climb, riding, place, flag, pos };
+  });
 }
