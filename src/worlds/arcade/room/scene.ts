@@ -635,7 +635,7 @@ export function createRoom(o: RoomOptions) {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    if (last && dolly.mode === "held" && mounted && now - last < 1000 / HELD_FPS) return;
+    if (last && dolly.mode === "held" && mounted && (covered || now - last < 1000 / HELD_FPS)) return;
     const dt = Math.min(0.25, (now - (last || now)) / 1000);
     last = now;
     update(dt);
@@ -668,6 +668,7 @@ export function createRoom(o: RoomOptions) {
   };
 
   const onVisibility = () => run();
+  let covered = false;
   let unhold: (() => void) | null = null;
 
   const ro = new ResizeObserver(resize);
@@ -805,6 +806,9 @@ export function createRoom(o: RoomOptions) {
       el.style.transformOrigin = "0 0";
       sizeScreen();
       trackScreen();
+    },
+    cover(on: boolean) {
+      covered = on;
     },
     playing(on: boolean, hold: boolean) {
       if (on) grabber.release();

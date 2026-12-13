@@ -6,6 +6,20 @@ export interface ArcadeShowcase {
 
 export type ScoreOrder = "high" | "low";
 
+export type ArcadeInput = "arrows" | "wasd" | "space" | "z" | "x" | "enter" | "shift" | "mouse" | "click" | "right-click" | "drag" | "wheel" | `key:${string}`;
+export type ArcadeTouch = "tap" | "hold" | "swipe" | "drag" | "stick" | `button:${string}`;
+
+export interface ArcadeControl<I extends string> {
+  input: I[];
+  does: string;
+}
+
+export interface ArcadeLegend {
+  goal: string;
+  keys: ArcadeControl<ArcadeInput>[];
+  touch: ArcadeControl<ArcadeTouch>[];
+}
+
 export interface ArcadeMeta {
   id: string;
   title: string;
@@ -17,6 +31,7 @@ export interface ArcadeMeta {
   optional?: boolean;
   order?: ScoreOrder;
   key?: string;
+  legend: ArcadeLegend;
 }
 
 export interface ArcadeHost {
@@ -26,6 +41,7 @@ export interface ArcadeHost {
   record?(): number | null;
   submit(score: number): void;
   exit(): void;
+  legend(open: boolean): void;
 }
 
 export type ArcadeMount = (root: HTMLElement, host: ArcadeHost) => () => void;
