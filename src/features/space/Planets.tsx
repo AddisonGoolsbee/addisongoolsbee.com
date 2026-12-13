@@ -43,32 +43,30 @@ const Planets: Component = () => {
           }}
         />
       </Show>
-      <Show when={keys().has("arcade")}>
-        <Planet
-          name="berry"
-          destination="berry"
-          meshes={() => [berryPlanetMesh(), berryMoonletMesh(), berryBeltMesh(), ...Array.from({ length: CHASE }, (_, k) => berryLitMesh(k))]}
-          frame={4.2}
-          reach={1.15}
-          delay={0.5}
-          home={homes().berry}
-          pose={({ t, toy, tilt }, scale) => {
-            const o = 1.2 + t * 0.6 + toy.angle * 0.3;
-            const rot = mul(rotZ(0.2 + toy.wobX), rotX(0.3 + toy.wobY + tilt.y * 0.3), rotY(t * 0.35 + toy.angle + tilt.x * 0.5));
-            const lit = calm ? 0 : Math.floor(t * 6) % CHASE;
-            return [
-              { rot, offset: [0, 0, 0], scale },
-              {
-                rot: mul(rotX(o * 1.7), rotY(o * 2.1)),
-                offset: [Math.cos(o) * 1.6 * scale, Math.sin(o) * 0.45 * scale + tilt.y * -0.03, Math.sin(o) * 1.6 * scale],
-                scale: scale * 0.22,
-              },
-              { rot, offset: [0, 0, 0], scale },
-              ...Array.from({ length: CHASE }, (_, k) => ({ rot, offset: [0, 0, 0] as [number, number, number], scale: k === lit ? scale : 0 })),
-            ];
-          }}
-        />
-      </Show>
+      <Planet
+        name="berry"
+        destination="berry"
+        meshes={() => [berryPlanetMesh(), berryMoonletMesh(), berryBeltMesh(), ...Array.from({ length: CHASE }, (_, k) => berryLitMesh(k))]}
+        frame={4.2}
+        reach={1.15}
+        delay={0.5}
+        home={homes().berry}
+        pose={({ t, toy, tilt }, scale) => {
+          const o = 1.2 + t * 0.6 + toy.angle * 0.3;
+          const rot = mul(rotZ(0.2 + toy.wobX), rotX(0.3 + toy.wobY + tilt.y * 0.3), rotY(t * 0.35 + toy.angle + tilt.x * 0.5));
+          const lit = calm ? 0 : Math.floor(t * 6) % CHASE;
+          return [
+            { rot, offset: [0, 0, 0], scale },
+            {
+              rot: mul(rotX(o * 1.7), rotY(o * 2.1)),
+              offset: [Math.cos(o) * 1.6 * scale, Math.sin(o) * 0.45 * scale + tilt.y * -0.03, Math.sin(o) * 1.6 * scale],
+              scale: scale * 0.22,
+            },
+            { rot, offset: [0, 0, 0], scale },
+            ...Array.from({ length: CHASE }, (_, k) => ({ rot, offset: [0, 0, 0] as [number, number, number], scale: k === lit ? scale : 0 })),
+          ];
+        }}
+      />
     </>
   );
 };
