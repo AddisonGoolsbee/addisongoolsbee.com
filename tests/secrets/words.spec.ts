@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
+import { blurb, nameEl, navButton, openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
 import { sha256 } from "../../src/utils/cryptography";
@@ -506,6 +506,18 @@ test.describe("from Addison's notes", () => {
     await expect(nameEl(page)).toHaveCSS("unicode-bidi", "bidi-override");
     await expect(nameEl(page)).not.toHaveAttribute("data-backwards", "1", { timeout: 4_000 });
     await expect(nameEl(page)).toHaveText("Addison Goolsbee");
+  });
+
+  test("the shrink ray word shrinks the moon you can see, and saying it again puts it back", async ({ page }) => {
+    await openHome(page);
+    await waitForEntrance(page);
+    const moon = page.getByTestId("moon");
+    const width = async () => (await moon.boundingBox())!.width;
+    const full = await width();
+    await say(page, word("steal-moon"));
+    await expect.poll(width).toBeLessThan(full * 0.4);
+    await say(page, word("steal-moon"));
+    await expect.poll(width).toBeGreaterThan(full * 0.95);
   });
 
   test("the spectrogram word brings the blob to the party", async ({ page }) => {

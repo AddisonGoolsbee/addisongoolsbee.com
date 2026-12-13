@@ -381,7 +381,7 @@ html[data-alt] .alt-show {
 }
 
 html[data-moon-stolen="1"] canvas[data-testid="moon"] {
-  transform: scale(0.35);
+  scale: 0.35;
 }
 
 .no-scrollbar {
