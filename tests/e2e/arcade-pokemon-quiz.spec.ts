@@ -1,13 +1,10 @@
 import { expect, test } from "../support/fixtures";
 
-test("name all 809 explains itself, takes typed names in order and ends on three wrong names", async ({ page }) => {
+test("name all 809 explains itself, starts on the first letter, takes typed names in order and ends on three wrong names", async ({ page }) => {
   await page.goto("/arcade?solo=pokemon-quiz");
   const game = page.getByTestId("pokemon-quiz");
   await expect(game).toHaveAttribute("data-state", "intro");
   await expect(game).toContainText("Name every one in order, starting at #1.");
-  await page.keyboard.press("Enter");
-  await expect(game).toHaveAttribute("data-state", "play");
-  await expect(game).toHaveAttribute("data-next", "1");
   await page.keyboard.type("Bulbasaur");
   await page.keyboard.press("Enter");
   await expect(game).toHaveAttribute("data-score", "3");

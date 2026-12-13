@@ -19,17 +19,18 @@ const css = `
 .pq-ask{font-size:3.4em;font-weight:600;line-height:1;color:var(--c-gold)}
 .pq-gen{font-size:.8em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c-seafoam);margin:.25em 0 .45em}
 .pq-in{width:min(16em,80%);font:inherit;font-size:1.4em;font-weight:600;text-align:center;padding:.25em .8em;border-radius:999px;border:3px solid var(--c-ink);background:var(--c-moonlit-hi);color:var(--c-ink);outline:none}
-.pq-in:focus{box-shadow:inset 0 0 0 3px var(--c-gold)}
+.pq .pq-in:focus,.pq .pq-in:focus-visible{outline:none;border-color:var(--c-ink);box-shadow:inset 0 0 0 3px var(--c-gold)}
+.pq-rules{align-self:center;max-width:24em;text-align:center;font-family:Nunito,ui-rounded,sans-serif;font-weight:600;font-size:.95em;line-height:1.4;color:var(--c-moonlit)}
+.pq-rules p{margin:.3em 0}
+.pq-rules .lo{color:var(--c-seafoam)}
 .pq-say{height:1.4em;margin-top:.35em;font-size:.95em;color:var(--c-moonlit)}
 .pq-say.bad{color:var(--c-berry)}
 .pq-say.hint{color:var(--c-gold)}
 .pq-shelf{flex:1;min-height:0;margin:.4em .8em 0;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:.3em;overflow:hidden}
 .pq-chip{background:var(--c-moonlit);color:var(--c-ink);border-radius:999px;padding:.08em .6em;font-size:.82em;font-weight:600;white-space:nowrap}
 .pq-chip b{color:var(--c-muted);font-weight:500;margin-right:.3em}
-.pq-keys{display:flex;justify-content:center;flex-wrap:wrap;gap:.25em 1em;padding:.45em .6em .55em;font-size:.78em;color:var(--c-moonlit)}
-.pq-keys span{white-space:nowrap}
-.pq-cap{display:inline-block;min-width:1.6em;text-align:center;padding:0 .4em;margin-right:.3em;border-radius:.4em;background:var(--c-moonlit);color:var(--c-ink);font-weight:600}
-.pq-hint{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0}
+.pq-foot{display:flex;justify-content:center;padding:.45em .6em .6em}
+.pq-hint{font:inherit;font-size:.85em;font-weight:600;cursor:pointer;border:3px solid var(--c-ink);border-radius:999px;background:var(--c-moonlit);color:var(--c-ink);padding:.1em .9em}
 .pq-flash{position:absolute;inset:0;background:var(--c-gold);opacity:0;pointer-events:none}
 .pq-veil{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,7,15,.5)}
 .pq-veil[hidden]{display:none}
@@ -38,8 +39,6 @@ const css = `
 .pq-card .big{font-size:2.8em;font-weight:600;line-height:1.1;color:var(--c-ink)}
 .pq-card p{margin:.35em 0;font-family:Nunito,ui-rounded,sans-serif;font-weight:600;font-size:.92em;line-height:1.35}
 .pq-card .lo{color:var(--c-muted);font-size:.85em}
-.pq-card .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:.3em .9em;margin:.6em 0;font-size:.85em}
-.pq-card .pq-cap{background:var(--c-moonlit-lo)}
 .pq-go{display:inline-block;margin-top:.4em;padding:.3em 1.1em;border-radius:999px;background:var(--c-gold);border:3px solid var(--c-ink);color:var(--c-ink);font:inherit;font-weight:600;font-size:1em;cursor:pointer}
 `;
 
@@ -51,11 +50,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
   return e;
 };
 
-const cap = (k: string, what: string) => `<span><span class="pq-cap">${k}</span>${what}</span>`;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 const RULES = `<p>Name every one in order, starting at #1.</p><p>Type a name. It counts the moment it is right, and one name counts for its whole family.</p><p class="lo">A wrong name costs a heart. Finish a generation to win one back.</p>`;
-const KEYS_HTML = `<div class="keys">${cap("abc", "type")}${cap("Enter", "check")}${cap("?", "hint, costs ♥")}${cap("Esc", "pause")}</div>`;
 
 const mount: ArcadeMount = (root, host) => {
   const quiz = new Quiz();
@@ -80,10 +77,9 @@ const mount: ArcadeMount = (root, host) => {
   input.maxLength = 24;
   const say = el("div", "pq-say", main);
   const shelf = el("div", "pq-shelf", box);
-  const keys = el("div", "pq-keys", box, `${cap("abc", "type the name")}${cap("Enter", "check")}`);
-  const hintBtn = el("button", "pq-hint", keys, cap("?", "hint, costs ♥"));
+  const foot = el("div", "pq-foot", box);
+  const hintBtn = el("button", "pq-hint", foot, "Hint, costs ♥");
   hintBtn.type = "button";
-  keys.insertAdjacentHTML("beforeend", cap("Esc", "pause"));
   const flash = el("div", "pq-flash", box);
   const veil = el("div", "pq-veil", box);
   const card = el("div", "pq-card", veil);
@@ -149,8 +145,11 @@ const mount: ArcadeMount = (root, host) => {
     animate(card, [{ transform: "scale(0.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 500, SPRING);
   };
 
-  const intro = () =>
-    showCard(`<h2>Name All 809</h2>${RULES}${KEYS_HTML}<button class="pq-go" type="button">Enter to start</button>`);
+  const intro = () => {
+    veil.hidden = true;
+    shelf.replaceChildren();
+    el("div", "pq-rules", shelf, `${RULES}<p class="lo">Type #1 to start.</p>`);
+  };
 
   const over = (won: boolean) => {
     overAt = performance.now();
@@ -159,7 +158,7 @@ const mount: ArcadeMount = (root, host) => {
     best = Math.max(best, quiz.named);
     const miss = quiz.missed !== null ? `<p>#${quiz.missed + 1} was <b>${display(NAMES[quiz.missed].name)}</b></p>` : "";
     showCard(
-      `<h2>${won ? "All 809!" : "Out of hearts"}</h2><div class="big">${quiz.named}</div><p class="lo">named in ${clock(elapsed)} · ${quiz.right} right · ${quiz.wrong} wrong · ${quiz.hintsUsed} hints</p>${miss}<p>${fresh ? "New best!" : `Best ${best}`}</p><button class="pq-go" type="button">Enter to play again</button>`,
+      `<h2>${won ? "All 809!" : "Out of hearts"}</h2><div class="big">${quiz.named}</div><p class="lo">named in ${clock(elapsed)} · ${quiz.right} right · ${quiz.wrong} wrong · ${quiz.hintsUsed} ${quiz.hintsUsed === 1 ? "hint" : "hints"}</p>${miss}<p>${fresh ? "New best!" : `Best ${best}`}</p><button class="pq-go" type="button">Enter to play again</button>`,
     );
     sfx(won ? "arcade.win" : "arcade.over");
   };
@@ -240,6 +239,8 @@ const mount: ArcadeMount = (root, host) => {
 
   const resume = () => {
     paused = false;
+    host.legend(false);
+    tell(quiz.hint ? `Hint: ${display(quiz.hint)}…` : "", "hint");
     since = performance.now();
     veil.hidden = true;
     sync();
@@ -247,6 +248,11 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const onInput = () => {
+    if (quiz.phase !== "play" && performance.now() - overAt > 700 && /[a-z]/i.test(input.value)) {
+      const typed = input.value;
+      start();
+      input.value = typed;
+    }
     if (!running()) {
       input.value = "";
       return;
@@ -288,7 +294,8 @@ const mount: ArcadeMount = (root, host) => {
     e.stopImmediatePropagation();
     tick();
     paused = true;
-    showCard(`<h2>Paused</h2>${RULES}${KEYS_HTML}<button class="pq-go" type="button">Enter to go on</button><p class="lo">Esc again to leave</p>`);
+    tell("Paused. Enter to go on", "hint");
+    host.legend(true);
     sync();
   };
 

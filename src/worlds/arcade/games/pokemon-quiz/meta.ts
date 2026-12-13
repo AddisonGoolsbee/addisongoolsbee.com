@@ -6,9 +6,15 @@ const meta: ArcadeMeta = {
   unit: "named",
   accent: "#8f55e8",
   legend: {
-    goal: "Name all 809 in order from #1. Three misses end the run.",
-    keys: [{ input: ["enter"], does: "type, then enter" }],
-    touch: [{ input: ["tap"], does: "type, then enter" }],
+    goal: "Type all 809 in order from #1. A wrong name costs one of three hearts.",
+    keys: [
+      { input: ["enter"], does: "check a name" },
+      { input: ["click"], does: "hint, costs ♥" },
+    ],
+    touch: [
+      { input: ["tap"], does: "open keyboard" },
+      { input: ["button:Hint"], does: "hint, costs ♥" },
+    ],
   },
 };
 
