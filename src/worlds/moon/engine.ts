@@ -9,7 +9,7 @@ import { createMoonlet } from "./moonlet";
 import { PLAYER, buildMoonPhysics } from "./physics";
 import { SAVED_PRINTS, load, loadHere, loadMuted, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
-import { plant, frame as surfaceFrame } from "./scene/props";
+import { frame as surfaceFrame } from "./scene/props";
 import { createSound, type Sound } from "./sound";
 import { CARD_DIR, HATCH, HENGE, PAD, PAD_EXIT, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
@@ -18,6 +18,7 @@ import { still, type Handoff } from "../../engine/handoff";
 import { absolute, basis, frameOf } from "../../engine/portals";
 import { createBeaconRide } from "../lighthouse/beacon";
 import { edgeOpen } from "../../secrets/keys";
+import { CENTER as POD_CENTER, SEAT_EYE, TILT as POD_TILT } from "../station/podRide";
 import { FIND } from "./finds/defs";
 import { farEnough } from "./finds/door";
 import { createMoonFinds } from "./finds/play";
@@ -35,11 +36,17 @@ export interface Hud {
 }
 
 const PAD_ZONE = 1.3;
+const PAD_WIND = 1.1;
+const PAD_HOP = 0.3;
+const PAD_FLING = 12;
 const SHAFT_HANDOFF = 3.1;
 const LAUNCH = (reduced: boolean) => (reduced ? 40 : 10);
-const POD_TILT = 0.7;
-const POD_SEAT = new THREE.Vector3(0, 1.15, -0.2);
+const POD_SEAT = SEAT_EYE.clone().sub(POD_CENTER);
 const POD_TOUCH = 2;
+const POD_LIFT = 1.48;
+const POD_EXIT = 3.6;
+const POD_GROW = 0.9;
+const POD_CHASE = 1.8;
 const CLIMB_PITCH = Math.PI / 2;
 const CLIMB_SPEED = 0.44;
 const ALOFT = 200;
@@ -54,6 +61,7 @@ type Goal = (typeof GOALS)[number];
 const v = (x: V3) => new THREE.Vector3(x[0], x[1], x[2]);
 const a = (x: THREE.Vector3): V3 => [x.x, x.y, x.z];
 const meters = (n: number) => `${Math.max(1, Math.round(n))} m`;
+const capsule = (open: THREE.Vector3, up: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(open, up, open.clone().cross(up)));
 
 export const arrivalFor = (cold: Cold | null): Arrival => {
   if (!cold) return { kind: "neighbour" };
@@ -89,7 +97,10 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let rideFlag: Mark | null = saved.ride;
   let podMark: Mark | null = saved.pod;
   const showPod = (mark: Mark) => {
-    plant(view.pod.group, mark.pos, mark.fwd);
+    const up = normalize(mark.pos);
+    view.pod.group.position.copy(v(scale(up, surfaceRadius(up) + POD_LIFT)));
+    view.pod.group.quaternion.copy(capsule(v(normalize(tangent(mark.fwd, up))), v(up)));
+    view.pod.group.scale.setScalar(1);
     view.pod.group.visible = true;
     view.pod.flame.visible = false;
     view.pod.hinge.rotation.y = -1.9;
@@ -136,11 +147,36 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const podUp = v(podFrame.up);
   const podFwd = v(podFrame.forward);
   const podRight = v(basis(podFrame).right);
-  const podOut = scale(podFrame.forward, -1);
+  const podSmall = podFrame.scale ?? 1;
   const podSite = ground(podFrame.up);
-  const podUpright = surfaceFrame(podFrame.up, podOut);
+  const podRest = podSite.clone().addScaledVector(podUp, POD_LIFT);
+  const podExit = ground(a(podSite.clone().addScaledVector(podFwd, POD_EXIT)));
+  const podUpright = capsule(podFwd, podUp);
   const podTilted = new THREE.Quaternion().setFromAxisAngle(podRight, -POD_TILT).multiply(podUpright);
-  let podRide: { time: number; t: number; after: number; start: V3; vel: V3; look: THREE.Quaternion; from: { pos: THREE.Vector3; quat: THREE.Quaternion } | null } | null = null;
+  const near = camera.near;
+  let podRide: { time: number; t: number; after: number; start: V3; vel: V3; fov: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion } | null } | null = null;
+  const podIn = (h: Handoff) => {
+    if (reducedMotion) {
+      podMark = { pos: a(podSite), fwd: a(podFwd) };
+      showPod(podMark);
+      stand(podExit, a(podFwd), -0.1);
+      mode = "play";
+      hud?.started();
+      return;
+    }
+    character.teleport(podExit.clone().addScaledVector(podUp, 0.02), podExit.clone().normalize());
+    const pose = absolute(podFrame, h);
+    const rig = v(pose.position).sub(POD_SEAT.clone().multiplyScalar(podSmall).applyQuaternion(podTilted));
+    const local = (x: THREE.Vector3): V3 => [x.dot(podRight), x.dot(podUp), x.dot(podFwd)];
+    const start = local(rig.clone().sub(podRest));
+    const vel = local(v(pose.velocity));
+    const time = Math.min(12, Math.max(3, (1.1 * start[1]) / Math.max(8, -vel[1])));
+    podRide = { time, t: 0, after: 0, start, vel, fov: camera.fov, from: null };
+    view.pod.group.visible = true;
+    view.pod.flame.visible = false;
+    view.pod.hinge.rotation.y = 0;
+    mode = "pod";
+  };
   let introT = 0;
   let introHurry = false;
   const introInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
@@ -170,23 +206,6 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     mode = "play";
   } else if (arrival.kind === "handoff" && arrival.h.edge === "moon-pad") {
     descend(arrival.h);
-  } else if (arrival.kind === "handoff" && arrival.h.edge === "pod") {
-    stand(ground(addScaled(a(podSite), podOut, 1.7)), podOut, -0.1);
-    if (reducedMotion) {
-      podMark = { pos: a(podSite), fwd: podOut };
-      showPod(podMark);
-      mode = "play";
-    } else {
-      const pose = absolute(podFrame, arrival.h);
-      const eye = v(pose.position);
-      const local = (x: THREE.Vector3): V3 => [x.dot(podRight), x.dot(podUp), x.dot(podFwd)];
-      const start = local(eye.clone().sub(POD_SEAT.clone().applyQuaternion(podTilted)).sub(podSite));
-      const vel = local(v(pose.velocity));
-      const facing = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, eye.clone().add(v(pose.look)), new THREE.Vector3(0, 1, 0).applyQuaternion(podTilted)));
-      const time = Math.min(12, Math.max(3, (1.1 * start[1]) / Math.max(8, -vel[1])));
-      podRide = { time, t: 0, after: 0, start, vel, look: podTilted.clone().invert().multiply(facing), from: null };
-      mode = "pod";
-    }
   } else if (arrival.kind === "handoff" && arrival.h.edge === "beacon") {
     mode = "play";
   } else {
@@ -227,6 +246,13 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let launchT = 0;
   let wheelKick = 0;
   let padPress = 0;
+  let padCharge = 0;
+  let padHop = false;
+  let padHops = 0;
+  let pressed = false;
+  let sputter = 0;
+  let sputters = 0;
+  const padRocks = new Set<unknown>();
   let lastPrint: V3 | null = null;
   let onPadBefore = false;
   const padRest = pad.group.position.clone();
@@ -513,17 +539,79 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     store({ prints: prints.ordered().slice(-SAVED_PRINTS), flag: flagMark, ride: rideFlag, pod: podMark, found: [...found], seen: [...seen], best });
   };
 
-  const onPad = () => angleBetween(a(character.feet.normalize()), padUp) * RADIUS < PAD_ZONE && character.feet.length() < surfaceRadius(padUp) + 1.2;
+  const onPadZone = (p: THREE.Vector3, rise: number) => angleBetween(a(p.clone().normalize()), padUp) * RADIUS < PAD_ZONE && p.length() < surfaceRadius(padUp) + rise;
+  const onPad = () => onPadZone(character.feet, 1.2);
 
-  const before = () => {
+  const padAcross = v(normalize(tangent([0, 1, 0], padUp)));
+  const padLive = () => mode === "play" && edgeOpen("moon-pad", "moon") && ctx.ready("galaxy");
+
+  const padSpring = (dt: number) => {
+    const press = character.input.jump && !pressed;
+    pressed = character.input.jump;
+    if (!padLive() || !onPad()) {
+      padCharge = 0;
+      padHop = false;
+      return;
+    }
+    if (padHop && !character.grounded && press) {
+      complete("pad");
+      startLaunch();
+      return;
+    }
+    if (!character.grounded) return;
+    padHop = false;
+    padCharge += dt;
+    if (padCharge < PAD_WIND) return;
+    padCharge = 0;
+    padHop = true;
+    padHops++;
+    const g = -world.gravityAt(character.body.position).dot(character.up);
+    const hop = Math.sqrt(2 * g * PAD_HOP);
+    character.launch(character.body.velocity.clone().addScaledVector(character.up, hop), (2 * hop) / g);
+    sound.tick();
+  };
+
+  const fizzle = () => {
+    if (sputter > 0.3) return;
+    sputter = 1;
+    sputters++;
+    sound.fizzle();
+    dust.emit(padBase, padUp, 6, 0.6, 0.4, [0.03, 0.06]);
+  };
+
+  const padThrow = () => {
+    const open = edgeOpen("moon-pad", "moon");
+    for (const l of physics.loose) {
+      const b = l.body;
+      if (l.kind !== "rock" || b.held || !onPadZone(b.position, 0.6)) {
+        padRocks.delete(b);
+        continue;
+      }
+      if (!open) {
+        if (!padRocks.has(b)) fizzle();
+        padRocks.add(b);
+        continue;
+      }
+      if (b.velocity.dot(v(padUp)) > 1) continue;
+      b.wake();
+      const g = -world.gravityAt(b.position).dot(v(padUp));
+      b.velocity.copy(v(padUp)).multiplyScalar(Math.sqrt(2 * g * PAD_FLING)).addScaledVector(padAcross, 1.2);
+      sound.boing();
+      dust.emit(padBase, padUp, 24, 1.8, 1.2);
+    }
+  };
+
+  const before = (dt: number) => {
     const feet = character.feet;
     const up = a(character.up);
+    padSpring(dt);
+    padThrow();
     if (character.jumps !== jumped) {
       jumped = character.jumps;
       if (mode === "play" && onPad() && edgeOpen("moon-pad", "moon") && ctx.ready("galaxy")) {
         complete("pad");
         startLaunch();
-      }
+      } else if (mode === "play" && onPad() && !edgeOpen("moon-pad", "moon")) fizzle();
       sound.jump();
       if (!aloft()) dust.emit(a(feet), up, 6, 0.8, 0.5);
     }
@@ -623,7 +711,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     }
     world.step(dt);
     world.sync();
-    before();
+    before(dt);
     walk();
 
     riding = character.grounded && character.ground?.body === physics.moonletBody;
@@ -716,28 +804,32 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       const u3 = u2 * u;
       const at = (i: number) => (2 * u3 - 3 * u2 + 1) * ride.start[i] + (u3 - 2 * u2 + u) * T * ride.vel[i] + (u3 - u2) * T * (i === 1 ? -POD_TOUCH : 0);
       const pod = view.pod.group;
-      pod.position.copy(podSite).addScaledVector(podRight, at(0)).addScaledVector(podUp, at(1)).addScaledVector(podFwd, at(2));
+      pod.position.copy(podRest).addScaledVector(podRight, at(0)).addScaledVector(podUp, at(1)).addScaledVector(podFwd, at(2));
       pod.quaternion.slerpQuaternions(podTilted, podUpright, smooth(0.15, 0.6, u));
+      const grown = podSmall + (1 - podSmall) * smooth(0, POD_GROW, ride.t);
+      pod.scale.setScalar(grown);
       view.pod.flame.visible = u > 0.5;
-      view.pod.hinge.rotation.y = 0;
-      const centre = pod.position.clone().addScaledVector(podUp, 0.9);
-      const eye = POD_SEAT.clone().applyQuaternion(pod.quaternion).add(pod.position);
-      const inside = pod.quaternion.clone().multiply(ride.look);
-      const chase = pod.position.clone().addScaledVector(podUp, 2.5 + 1.5 * u).addScaledVector(podRight, 2.2 + 1.5 * u).add(v(scale(podOut, 1.5 + 1.5 * u)));
-      const chaseQ = new THREE.Quaternion().setFromRotationMatrix(lookAt.lookAt(chase, centre, podUp));
+      const eye = POD_SEAT.clone().multiplyScalar(grown).applyQuaternion(pod.quaternion).add(pod.position);
+      const inside = pod.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, "YXZ")));
+      const chase = pod.position.clone().addScaledVector(podUp, (2.5 + 1.5 * u) * POD_CHASE).addScaledVector(podRight, (2.2 + 1.5 * u) * POD_CHASE).addScaledVector(podFwd, -(1.5 + 1.5 * u) * POD_CHASE);
+      const chaseQ = new THREE.Quaternion().setFromRotationMatrix(lookAt.lookAt(chase, pod.position, podUp));
       const b = smooth(1, 2.6, ride.t);
-      camera.position.lerpVectors(eye, chase, b);
+      const out = chase.clone().sub(eye);
+      const rise = new THREE.Vector3(0, 1, 0).applyQuaternion(pod.quaternion);
+      rise.multiplyScalar(out.dot(rise));
+      camera.position.copy(eye).addScaledVector(rise, smooth(1, 1.9, ride.t)).addScaledVector(out.sub(rise), smooth(1.5, 2.6, ride.t));
       camera.quaternion.slerpQuaternions(inside, chaseQ, b);
-      pod.visible = camera.position.distanceTo(centre) > 1.4;
-      camera.fov = fieldOfView();
+      camera.near = near * grown;
+      camera.fov = ride.fov + (fieldOfView() - ride.fov) * b;
       camera.updateProjectionMatrix();
       if (u < 1) return;
-      podMark = { pos: a(podSite), fwd: podOut };
+      podMark = { pos: a(podSite), fwd: a(podFwd) };
       dirty = true;
       showPod(podMark);
       view.pod.hinge.rotation.y = 0;
       dust.emit(podMark.pos, podFrame.up, 90, 4.5, 2.2);
       sound.land(9);
+      stand(podExit, a(podFwd), -0.1);
       ride.from = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
       return;
     }
@@ -857,11 +949,18 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     hatchView.beam.uniforms.uStrength.value = hatch.phase === "closed" ? 1 : 0.45;
     view.beacon.uniforms.uStrength.value = found.has("jugs") ? 0.35 : 0.8;
     const standing = mode === "play" && onPad() && character.grounded;
-    if (standing && !onPadBefore) sound.tick();
+    const live = edgeOpen("moon-pad", "moon");
+    if (standing && !onPadBefore) {
+      if (live) sound.tick();
+      else fizzle();
+    }
     onPadBefore = standing;
+    sputter = Math.max(0, sputter - dt / 0.7);
     padPress += ((standing ? 1 : 0) - padPress) * Math.min(1, dt * 12);
-    pad.group.position.copy(padRest).addScaledVector(v(padUp), -0.07 * padPress);
-    pad.ring.uniforms.uGlow.value = 0.45 + 0.6 * padPress + (reducedMotion ? 0 : 0.25 * Math.sin(time * (standing ? 9 : 3)));
+    const wind = padCharge / PAD_WIND;
+    pad.group.position.copy(padRest).addScaledVector(v(padUp), -0.07 * padPress - 0.08 * wind * wind);
+    pad.ring.uniforms.uGlow.value = live ? 0.45 + 0.6 * padPress + 0.6 * wind + (reducedMotion ? 0 : 0.25 * Math.sin(time * (standing ? 9 : 3))) : 0.12 + sputter * (reducedMotion || Math.sin(time * 53) * Math.sin(time * 29) > 0 ? 1.1 : 0.05);
+    pad.piece.visible = live;
     if (flagMark) {
       const drop = 1 - (1 - flagDrop) ** 2;
       flag.planted.group.position.copy(flagBase(flagMark)).addScaledVector(v(normalize(flagMark.pos)), 1.4 * (1 - drop));
@@ -910,6 +1009,9 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       climb: mantle ? "mantle" : climbing ? "rungs" : "",
       pod: podMark ? "landed" : "",
       armed: mode === "play" && onPad() && character.grounded ? 1 : "",
+      hops: padHops,
+      sputters,
+      ring: pad.piece.visible ? "whole" : "gap",
       place: place(),
       found: [...found].sort().join(" "),
       look: [dir.x, dir.y, dir.z].map((n) => n.toFixed(2)).join(" "),
@@ -997,6 +1099,11 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       stand(feet, a(new THREE.Vector3(toward[0], toward[1], toward[2]).sub(feet)), 0);
     },
     loose: (kind: "rock" | "jug", i: number) => physics.loose.filter((l) => l.kind === kind)[i]?.body.position.toArray(),
+    drop(kind: "rock" | "jug", i: number, p: number[]) {
+      const b = physics.loose.filter((l) => l.kind === kind)[i].body;
+      b.teleport(new THREE.Vector3(p[0], p[1], p[2]), b.quaternion);
+      b.wake();
+    },
     wheel: () => hatchView.wheel.getWorldPosition(new THREE.Vector3()).toArray(),
     turned: () => hatch.wheel,
     depth: () => inTube().depth,
@@ -1005,6 +1112,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
       return [((q.x + 1) / 2) * renderer.domElement.clientWidth, ((1 - q.y) / 2) * renderer.domElement.clientHeight];
     },
+    pod: (h: Handoff) => podIn(h),
     shaft: (h: Handoff) => {
       Object.assign(hatch, createHatch("open"));
       physics.setLid(false);
@@ -1034,6 +1142,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (import.meta.env.DEV) (window as unknown as { __moon: typeof probe }).__moon = probe;
     if (entry.kind === "cold") look.set(0, restPitch);
     else if (entry.h.edge === "moon-pad") descend(entry.h);
+    else if (entry.h.edge === "pod") podIn(entry.h);
     else onRungs(entry.h);
   };
 

@@ -16,6 +16,7 @@ export const REALM_CONFIG: RealmConfig = {
     { edge: "shaft", load: 30, unload: 36, openings: { moon: { offset: -NECK, radius: OPENING }, vault: { offset: 0, radius: OPENING } } },
     { edge: "moon-pad", load: 340, unload: 360, sky: true },
     { edge: "station-undock", load: 75, unload: 90, sky: true, clear: "station" },
+    { edge: "pod", load: 24, unload: 185 },
   ],
   carry: carryPocket,
 };
