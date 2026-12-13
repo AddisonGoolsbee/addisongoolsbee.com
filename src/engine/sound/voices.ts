@@ -44,6 +44,7 @@ export interface Voices {
   glide(t: number, f0: number, f1: number, gain: number, dur: number): number;
   tick(t: number, freq: number, gain: number, dur?: number): number;
   air(t: number, from: number, to: number, gain: number, dur: number, q?: number): number;
+  noise(t: number, type: BiquadFilterType, freq: number, q: number, gain: number, decay: number, to?: number): number;
   buffer(t: number, b: AudioBuffer, gain: number, rate?: number): number;
 }
 
@@ -108,6 +109,20 @@ export function voices(ctx: BaseAudioContext, out: AudioNode): Voices {
       src.start(t, Math.random() * 0.5);
       src.stop(t + dur + 0.02);
       return t + dur;
+    },
+    noise(t, type, freq, q, gain, decay, to) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseOf(ctx);
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.Q.value = q;
+      f.frequency.setValueAtTime(freq, t);
+      if (to) f.frequency.exponentialRampToValueAtTime(to, t + decay);
+      src.connect(f).connect(env(ctx, out, t, gain, 0.002, decay));
+      src.start(t, Math.random() * 0.5);
+      src.stop(t + decay + 0.03);
+      return t + decay + 0.01;
     },
     buffer(t, b, gain, rate = 1) {
       const src = ctx.createBufferSource();

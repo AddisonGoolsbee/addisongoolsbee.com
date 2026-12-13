@@ -93,7 +93,7 @@ function watchSignals() {
     flip(() => blurbType() === "secrets", "secrets.open", "secrets.close");
     flip(partyModeActive, "party.on", "party.off");
     createEffect(on(recursionLevel, (n, prev) => n > (prev ?? 0) && sfx("recursion", { value: n }), { defer: true }));
-    createEffect(on(portraitBurst, (b) => b && !calm() && sfx("face.scatter", { kind: "burst" }), { defer: true }));
+    createEffect(on(portraitBurst, (b) => b && !calm() && sfx("highfive.explode"), { defer: true }));
     createEffect(on(takeover, (now) => now === "travel" && sfx("travel.go", { kind: calm() ? "calm" : "" }), { defer: true }));
   });
 }
