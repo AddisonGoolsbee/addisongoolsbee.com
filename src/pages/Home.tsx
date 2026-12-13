@@ -5,7 +5,7 @@ import Blurb from "../components/Blurb";
 import Changelog from "../components/Changelog";
 import Navbar from "../components/Navbar";
 import { useCanonical } from "../utils/canonical";
-import Party from "../components/Party";
+import Party, { partyShowing } from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
@@ -157,7 +157,7 @@ const Home: Component = () => {
               partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"
             }`}
           >
-            <Show when={!partyModeActive()}>
+            <Show when={!partyModeActive() && !partyShowing()}>
               <Moon image={frontImage()} />
             </Show>
             <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />

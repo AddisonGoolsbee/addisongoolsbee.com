@@ -21,9 +21,14 @@ const Run = (props: { onGone: () => void }) => {
   return <div ref={host} id="party-container" data-testid="party-container" class="absolute inset-0 overflow-hidden pointer-events-none" />;
 };
 
+const [showing, setShowing] = createSignal(false);
+export const partyShowing = showing;
+
 const Party = () => {
   const [run, setRun] = createSignal(partyModeActive() ? 1 : 0);
   createEffect(on(partyModeActive, (active) => active && setRun((n) => n + 1), { defer: true }));
+  createEffect(() => setShowing(run() > 0));
+  onCleanup(() => setShowing(false));
   return (
     <Show when={run()} keyed>
       {(n) => <Run onGone={() => run() === n && setRun(0)} />}
