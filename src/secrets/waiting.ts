@@ -22,7 +22,7 @@ const apple = (n: number) => () => {
   const said = (currentDecoderSecret() ?? "").slice(GLOBAL_SALT.length);
   const last = !APPLE.slice(n + 1).some((_, i) => his(`apple-${n + i + 2}`));
   if (last) pocket.unlock("apple-emote");
-  showMoves([{ channel: "persona", id: "apple", data: { portrait: his(`apple-${n + 1}`)!, blurb: last ? `"${said}"` : `"${said}" You can do more h's.` } }]);
+  showMoves([{ channel: "persona", id: "apple", data: { portrait: his(`apple-${n + 1}`)!, blurb: last ? `Howdy! "${said}"` : `Howdy! "${said}" You can do more h's.` } }]);
 };
 
 export const WAITING: Waiting[] = [

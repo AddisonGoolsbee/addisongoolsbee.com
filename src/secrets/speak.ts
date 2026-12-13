@@ -18,7 +18,7 @@ export async function hear(raw: string): Promise<Heard | null> {
     if (!word) continue;
     const hash = await sha256(word);
     const secret = secrets.find((s) => s.hash === hash);
-    if (secret) return { secret, word };
+    if (secret && (!secret.after || pocket.found(wordUnlock(secret.after)))) return { secret, word };
   }
   return null;
 }
