@@ -137,21 +137,26 @@ export const carbonara = async () => {
   }
 };
 
+const BLUR: Move = { channel: "filter", id: "blur" };
+let blurryFace: Promise<Move[]> | null = null;
+
 export const cremebrulee = async () => {
-  try {
-    const blurb = await decryptWithPassword(
+  const secret = currentDecoderSecret();
+  blurryFace ??= Promise.all([
+    decryptWithPassword(
       "f249ab4ab0b1dc6eaa9932d1ecc9bbd1a2d34638951c7c702aae7bff16e4de7d84e506e6d924358f723bf436aa1900de64767576cfa4b054dfdd53144323d573243a139efc01",
-      currentDecoderSecret()
-    );
-    const name = await decryptWithPassword(
+      secret
+    ),
+    decryptWithPassword(
       "8cfe20a759d28689943f98cea4faa0af43cc9bacadefaed4088b369a7c77261f94c9fc19d9cab8be953efca0997ecf18a4610286ccd64f",
-      currentDecoderSecret()
-    );
-    toggleMoves([
-      { channel: "persona", id: "mask", data: { name, blurb } },
-      { channel: "filter", id: "blur" },
-    ]);
+      secret
+    ),
+  ]).then(([blurb, name]): Move[] => [{ channel: "persona", id: "mask", data: { name, blurb } }, BLUR]);
+  try {
+    const face = await blurryFace;
+    (movesOn([BLUR]) ? hideMoves : showMoves)(face);
   } catch (error) {
+    blurryFace = null;
     console.error("Failed to unlock cremebrulee secret:", error);
   }
 };

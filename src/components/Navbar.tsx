@@ -32,12 +32,12 @@ const Navbar: Component<Props> = (props) => {
             party
           </button>
         </Show>
-        <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
-          changelog
-        </button>
         <A href="/projects" class="navbarButton" activeClass="" inactiveClass="">
           projects
         </A>
+        <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
+          changelog
+        </button>
       </div>
     </div>
   );

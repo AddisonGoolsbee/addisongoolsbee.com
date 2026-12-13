@@ -1,8 +1,10 @@
-import { createEffect, onCleanup, onMount, type Component } from "solid-js";
+import { createEffect, on, onCleanup, onMount, type Component } from "solid-js";
 import { moonMesh, moonletMesh } from "./mesh";
 import { createMoonRenderer, type Body } from "./renderer";
 import { animateToy } from "../space/toy";
 import { PORTRAIT_ASPECT } from "../space/layout";
+import { DESTINATION_KEY, knocks } from "../space/destinations";
+import { keys } from "../../secrets/keys";
 
 const CANVAS = 3.4;
 const R = 1.6 / CANVAS;
@@ -29,6 +31,11 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
     }
     if (!renderer) return;
     let img: HTMLImageElement | undefined;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const awake = () => keys().has(DESTINATION_KEY.moon);
+    const cracked = () => (awake() ? 1 + (knocks().moon ?? 0) : 0);
+    let crack = cracked();
+    let last = 0;
 
     const toy = animateToy({
       wrapper,
@@ -39,13 +46,15 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       layer: "moon",
       behind: true,
       pose: ({ t, toy, tilt }): Body[] => {
+        crack = calm ? cracked() : crack + (cracked() - crack) * (1 - Math.exp(-(t - last) * 9));
+        last = t;
         const spin = 0.6 + t * 0.07 + toy.angle;
         const orbit = 2.2 + t * 0.35 + toy.angle * 0.4;
         const lean = 0.42;
         const ox = Math.cos(orbit) * 1.45 * R;
         const oz = Math.sin(orbit) * 1.45 * R;
         return [
-          { rot: rotation(spin + tilt.x * 0.5, 0.25 + tilt.y * 0.35 + toy.wobY, -0.2 + toy.wobX), offset: [0, 0, 0], scale: R },
+          { rot: rotation(spin + tilt.x * 0.5, 0.25 + tilt.y * 0.35 + toy.wobY, -0.2 + toy.wobX), offset: [0, 0, 0], scale: R, crack },
           {
             rot: rotation(orbit * 2.3, orbit * 1.7, 0.4),
             offset: [ox * Math.cos(lean) + tilt.x * 0.06, ox * Math.sin(lean) - tilt.y * 0.04, oz],
@@ -66,6 +75,10 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       const size = w * 0.056 * CANVAS;
       toy.place(left + w * 0.31, top + h * 0.075, size, false);
     };
+
+    createEffect(() => (canvas.dataset.crack = String(cracked())));
+    createEffect(on(awake, (yes) => yes && toy.shake(1), { defer: true }));
+    createEffect(on(() => knocks().moon ?? 0, (n, was = 0) => n > was && toy.shake(n + 1), { defer: true }));
 
     const ro = new ResizeObserver(place);
     createEffect(() => {
