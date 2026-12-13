@@ -91,7 +91,7 @@ export function createRoom(o: RoomOptions) {
   const physics = new World({
     gravity: [
       uniform(new THREE.Vector3(0, -9.81, 0), shelter, SHELTER.falloff),
-      planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4, "berry", shelter, SHELTER.falloff),
+      planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4, "berry", undefined, shelter, SHELTER.falloff),
     ],
   });
   const under = new THREE.DirectionalLight("#c4d4ff", 1.5);

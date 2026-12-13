@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { screenSize } from "../../src/worlds/arcade/room/screen";
 import { expect, test } from "../support/fixtures";
 
 const jugs = (page: Page) => page.getByTestId("jugs");
@@ -114,7 +115,8 @@ test("the HUD leaves the pocket corner clear and grows with a big screen", async
     { width: 5120, height: 2880 },
   ]) {
     await page.setViewportSize(size);
-    await ready(page);
+    const screen = screenSize(size);
+    await expect(jugs(page)).toHaveAttribute("data-size", `${screen.width}x${screen.height}`);
     const pouch = await page.getByTestId("pocket-pouch").evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
     for (const id of ids) {
       const rect = await page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
