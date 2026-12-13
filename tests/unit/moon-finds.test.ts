@@ -8,7 +8,7 @@ import { ROOM } from "../../src/worlds/moon/finds/stage";
 import { LOFT } from "../../src/worlds/moon/scene/loft";
 import { MOONLET } from "../../src/worlds/moon/moonlet";
 import { GRAVITY } from "../../src/worlds/moon/terrain";
-import { CHARACTER } from "../../src/engine/physics3d";
+import { GAIT } from "../../src/worlds/moon/gait";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -67,7 +67,7 @@ describe("moon finds", () => {
   });
 
   it("keeps the crate steps, the room roof and the little moon within a jump", () => {
-    const apex = CHARACTER.jump ** 2 / (2 * GRAVITY);
+    const apex = GAIT.jump ** 2 / (2 * GRAVITY);
     expect(LOFT.wall - 3 * ROOM.crate).toBeLessThan(apex * 0.8);
     expect(LOFT.deck + ROOM.height + ROOM.wall - 0.03 - 3 * ROOM.crate).toBeLessThan(apex * 0.8);
     expect(MOONLET.low + MOONLET.radius * Math.SQRT1_2).toBeLessThan(apex * 0.9);

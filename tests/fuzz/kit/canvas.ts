@@ -69,6 +69,7 @@ g.ImageData ??= class {
   }
 };
 g.DOMMatrix ??= DOMMatrixStub;
+g.Path2D ??= class {};
 g.AudioContext ??= function () {
   return anything;
 };
