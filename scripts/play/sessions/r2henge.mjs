@@ -22,6 +22,13 @@ const UP = norm([0.18, -0.55, 1]);
 const FWD = norm(cross(Math.abs(UP[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], UP));
 const approach = (i, r) => surfacePoint(UP, rot(FWD, UP, (i / 7) * Math.PI * 2), r / R).map((v) => v * R);
 
+const STARTS = [22, 23, 25, 28, 30, 31, 34];
+const towerOf = (id) => {
+  const n = Number(id.split("-")[1]);
+  let t = 0;
+  STARTS.forEach((v, i) => n >= v && (t = i));
+  return t;
+};
 const pocket = (h) => h.page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}"));
 const hover = (h) => h.page.evaluate(() => document.querySelector("[data-testid=moon-world]")?.dataset.hover ?? "");
 const hasKey = async (h) => JSON.stringify((await pocket(h)).items ?? []).includes("moon-key");
@@ -56,9 +63,11 @@ async function henge(h) {
   }
   await navTo(h, UP.map((v) => v * R), { stop: 2.5, label: "to henge", maxMs: 240000 });
   const thrown = new Set();
-  for (let pass = 0; pass < 2 && !(await hasKey(h)); pass++) {
+  const done = new Set();
+  for (let pass = 0; pass < 3 && !(await hasKey(h)); pass++) {
     for (let i = 0; i < 7 && !(await hasKey(h)); i++) {
-      const r = await navTo(h, approach(i, 2.6), { stop: 0.8, label: `to tower ${i}`, maxMs: 60000 });
+      if (done.has(i)) continue;
+      const r = await navTo(h, approach(i, 4.4), { stop: 1.7, label: `to tower ${i}`, maxMs: 60000 });
       h.mark(`at tower ${i}`, { d: r && r.d, pos: (await hud(h)).pos });
       const jug = await seekJug(h, thrown);
       h.mark(`jug ${i}`, jug);
@@ -70,6 +79,8 @@ async function henge(h) {
         continue;
       }
       thrown.add(jug);
+      done.add(towerOf(jug));
+      h.mark(`lit ${towerOf(jug)}`, [...done]);
       await pitchTo(h, 20);
       await h.sound(`throw ${pass}.${i} ${jug}`);
       await click(h);
