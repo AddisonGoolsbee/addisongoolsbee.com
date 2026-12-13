@@ -15,7 +15,7 @@ const REWARD: Record<(typeof STEPS)[number], () => void> = {
   25: () => showMoves([{ channel: "particles", id: "hands", data: { kind: "emoji", emoji: "✋" } }]),
   100: () => showSecretMessage("There has to be a better way...", 4000),
   400: () => pocket.give("golden-hand"),
-  1600: () => showMoves([{ channel: "persona", id: "champion", data: { name: "High Five Champion" } }]),
+  1600: () => showMoves([{ channel: "persona", id: "champion", data: { name: "High Five Champion", blurb: "Howdy! I'm the High Five Champion. Sixteen hundred high fives, one hand, no breaks. My palm is red and I regret nothing. Nobody is coming for this title, I checked. You can keep going but it won't get weirder than this." } }]),
 };
 
 export function countHighFive() {

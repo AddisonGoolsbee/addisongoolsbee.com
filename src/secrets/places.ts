@@ -67,19 +67,6 @@ async function favicon() {
   });
 }
 
-async function consoleCard() {
-  const word = await unseal("console");
-  const url = await paint(360, 90, (g) => {
-    g.fillStyle = palette.paper;
-    g.fillRect(0, 0, 360, 90);
-    g.fillStyle = palette.ink;
-    g.font = "italic 600 40px Georgia, serif";
-    g.textAlign = "center";
-    g.fillText(word, 180, 60, 340);
-  });
-  console.log("%c ", `font-size:1px;padding:45px 180px;background:url(${url}) no-repeat center/contain`);
-}
-
 const TITLE_IDLE_MS = 60_000;
 const TITLE_STEP_MS = 8_000;
 
@@ -142,7 +129,6 @@ export function hidePlaces(): () => void {
   const idle = window.setTimeout(() => {
     if (isIOS()) void touchIcon();
     void favicon();
-    void consoleCard();
     void Promise.all([unseal("print"), unseal("print-printer")]).then(([plain, printer]) => (printText = { plain, printer }));
   }, 3000);
   return () => {

@@ -167,6 +167,13 @@ export class Toy {
     this.vWobY -= this.vx * f.throwWobble;
   }
 
+  recall() {
+    if (!this.free) return;
+    this.mode = "gliding";
+    this.flight = 0;
+    this.vx = this.vy = 0;
+  }
+
   shift(dx: number, dy: number) {
     if (this.free || (!dx && !dy)) return;
     this.x += dx;

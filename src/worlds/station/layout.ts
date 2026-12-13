@@ -25,6 +25,7 @@ export const CUBE_CENTER: V3 = [(CUBE.min[0] + CUBE.max[0]) / 2, 4, (CUBE.min[2]
 export const BAY = { min: [9.4, -1, -28] as V3, max: [23, 8, -12] as V3 };
 export const HUB_CENTER: V3 = [0, 0, -20];
 export const SPAWN = { pos: [0, 0, 3.6] as V3, yaw: 0 };
+export const GARDEN_DOOR = { origin: [1.3, 0, -2.6] as V3, up: [0, 1, 0] as V3, forward: [1, 0, 0] as V3 };
 
 export const inside = (b: Box, p: V3, pad = 0) =>
   p[0] >= b.min[0] - pad && p[0] <= b.max[0] + pad && p[1] >= b.min[1] - pad && p[1] <= b.max[1] + pad && p[2] >= b.min[2] - pad && p[2] <= b.max[2] + pad;

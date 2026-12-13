@@ -33,15 +33,13 @@ const Navbar: Component<Props> = (props) => {
         />
       </a>
       <div data-nav class="flex flex-row items-center space-x-3 max-[399px]:space-x-1 max-[399px]:text-base max-[359px]:text-sm sm:space-x-7 sm:pr-2">
-        <Show when={keys().has("tab")}>
-          <button
-            class="navbarButton"
-            onClick={() => setBlurbType(blurbType() === "secrets" ? "default" : "secrets")}
-            classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" }}
-          >
-            secrets
-          </button>
-        </Show>
+        <button
+          class="navbarButton"
+          onClick={() => setBlurbType(blurbType() === "secrets" ? "default" : "secrets")}
+          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" && !keys().has("tab") }}
+        >
+          secrets
+        </button>
         <Show when={keys().has("party")}>
           <button class="navbarButton" onClick={togglePartyMode} classList={{ active: partyModeActive() }}>
             party

@@ -4,6 +4,7 @@ import { createMoonRenderer, type Body } from "./renderer";
 import { animateToy } from "../space/toy";
 
 const CANVAS = 3.4;
+const PORTRAIT_ASPECT = 2233 / 2598;
 const R = 1.6 / CANVAS;
 
 function rotation(yaw: number, pitch: number, roll: number) {
@@ -55,12 +56,13 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
     });
 
     const place = () => {
-      if (!img || !img.naturalWidth) return;
-      const aspect = img.naturalHeight / img.naturalWidth;
-      const w = Math.min(img.offsetWidth, img.offsetHeight / aspect);
-      const h = w * aspect;
-      const left = img.offsetLeft + (img.offsetWidth - w) / 2;
-      const top = img.offsetTop + (img.offsetHeight - h) / 2;
+      const frame = img?.parentElement;
+      if (!frame?.offsetWidth) return;
+      const full = frame.offsetWidth * (matchMedia("(min-width: 640px)").matches ? 1 : 5 / 6);
+      const h = Math.min(full * PORTRAIT_ASPECT, frame.offsetHeight);
+      const w = h / PORTRAIT_ASPECT;
+      const left = (frame.offsetWidth - w) / 2;
+      const top = frame.offsetHeight - h;
       const size = w * 0.056 * CANVAS;
       toy.place(left + w * 0.31, top + h * 0.075, size, false);
     };
