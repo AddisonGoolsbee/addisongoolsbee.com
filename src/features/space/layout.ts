@@ -9,12 +9,12 @@ export function layout(w: number, h: number, party: boolean): Record<"ring" | "b
   if (w < 640) {
     return party
       ? { ring: { x: w * 0.72, y: h * 0.2, r: m * 0.075 }, berry: { x: w * 0.22, y: h * 0.33, r: m * 0.05 } }
-      : { ring: { x: w * 0.93, y: h * 0.86, r: m * 0.06 }, berry: { x: w * 0.07, y: h * 0.77, r: m * 0.04 } };
+      : { ring: { x: w * 0.93, y: h * 0.86, r: m * 0.06 }, berry: { x: w * 0.1, y: h * 0.77, r: m * 0.055 } };
   }
-  const cardRight = cardSpan(w, h).right;
+  const card = cardSpan(w, h);
   return {
-    ring: party ? { x: w * 0.13, y: h * 0.3, r: m * 0.048 } : { x: cardRight - w * 0.1, y: h * 0.92, r: m * 0.048 },
-    berry: { x: (cardRight + w) / 2, y: h * 0.15, r: m * 0.03 },
+    ring: party ? { x: w * 0.13, y: h * 0.3, r: m * 0.048 } : { x: card.right - w * 0.1, y: h * 0.92, r: m * 0.048 },
+    berry: w - card.right > m * 0.5 ? { x: (card.right + w) / 2, y: h * 0.22, r: m * 0.048 } : { x: card.left + h * 0.27, y: h * 0.935, r: m * 0.048 },
   };
 }
 
