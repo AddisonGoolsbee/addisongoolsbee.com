@@ -298,7 +298,7 @@ test.describe("arcade room", () => {
     const legend = page.getByTestId("arcade-legend");
     await expect(legend).toHaveAttribute("data-open", "true");
     await expect(legend).toContainText("Juggle");
-    await expect(legend).toContainText("Keep every ball in the air");
+    await expect(legend).toContainText("Catch each ball in the hand it falls to");
     await expect(legend.getByText("ESC", { exact: true })).toBeVisible();
     await expect(legend.getByText("leave", { exact: true })).toBeVisible();
     const card = (await legend.locator(".paper").boundingBox())!;
