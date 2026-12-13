@@ -50,8 +50,8 @@ export function routeProbe(id: string, mount: (o: Record<string, unknown>) => Mo
   const base: Record<string, unknown> = { root, canvas, reduced: false, arrival: null, ...extra };
   const o = new Proxy(base, {
     get: (t, k) => {
-      if (k in t) return t[k];
       if (typeof k !== "string") return undefined;
+      if (k in t) return t[k];
       if (k === "onStatus" || k === "status") return (s: Record<string, unknown>) => void (status = { ...status, ...s });
       if (/^(leave|onHandoff|onTravel|onHome|handoff)$/.test(k)) return (...a: unknown[]) => void left.push([k, ...a]);
       return () => {};
