@@ -42,7 +42,14 @@ async function arriveLoft(page: Page) {
   await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
 }
 
+async function capture(page: Page) {
+  if (await page.evaluate(() => !!document.pointerLockElement)) return;
+  await page.mouse.click(...centre(page));
+  await page.waitForFunction(() => (window as unknown as { __look: { locked: boolean } }).__look.locked);
+}
+
 async function aimAt(page: Page, p: Point, hover: string) {
+  await capture(page);
   await probe(page, (m, q: Point) => m.face(q), p);
   await page.mouse.move(...centre(page));
   await expect(world(page)).toHaveAttribute("data-hover", hover);

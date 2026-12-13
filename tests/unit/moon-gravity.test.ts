@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { CHARACTER, gravityAt } from "../../src/engine/physics3d";
+import { gravityAt } from "../../src/engine/physics3d";
+import { GAIT } from "../../src/worlds/moon/gait";
 import { MOONLET, orbitCenter } from "../../src/worlds/moon/moonlet";
 import { MOON_HOLD, moonFields, PLAYER } from "../../src/worlds/moon/physics";
 import { surfaceRadius } from "../../src/worlds/moon/terrain";
@@ -37,7 +38,7 @@ describe("moon gravity", () => {
     const side = new Vector3(0, 1, 0).cross(top).normalize();
     for (let k = 0; k < 8; k++) {
       const along = side.clone().applyAxisAngle(top, (k / 8) * Math.PI * 2);
-      expect(comesBack(feet, top.clone().multiplyScalar(CHARACTER.jump).addScaledVector(along, run))).toBe(true);
+      expect(comesBack(feet, top.clone().multiplyScalar(GAIT.jump).addScaledVector(along, run))).toBe(true);
     }
   });
 
@@ -49,7 +50,7 @@ describe("moon gravity", () => {
       const orbit = new Vector3(...orbitCenter(phase + 1e-4)).sub(c).multiplyScalar(w / 1e-4);
       const up = c.clone().normalize();
       const feet = c.clone().addScaledVector(up, MOONLET.radius);
-      const velocity = orbit.clone().addScaledVector(up, CHARACTER.jump);
+      const velocity = orbit.clone().addScaledVector(up, GAIT.jump);
       expect(comesBack(feet, velocity)).toBe(true);
     }
   });
