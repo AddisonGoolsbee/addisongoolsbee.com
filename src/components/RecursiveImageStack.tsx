@@ -60,7 +60,12 @@ const RecursiveImageStack: Component<Props> = (props) => {
 
   let input!: HTMLInputElement;
   const taps: number[] = [];
+  const onMoon = (t: Touch) => {
+    const r = document.querySelector('canvas[data-testid="moon"]')?.getBoundingClientRect();
+    return !!r && t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
+  };
   const handleTripleTap = (e: TouchEvent) => {
+    if (onMoon(e.changedTouches[0])) return;
     while (taps.length && e.timeStamp - taps[0] > TRIPLE_TAP_MS) taps.shift();
     taps.push(e.timeStamp);
     if (taps.length < 3) return;
