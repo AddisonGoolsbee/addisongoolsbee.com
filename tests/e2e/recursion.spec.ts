@@ -50,6 +50,7 @@ test("recursion survives a trip to another page and back", async ({ page }) => {
 
 test("a deep stack stays inside the frame", async ({ page }) => {
   await openHome(page, "/?recursion=100", null);
+  await expect(page.locator('img[alt="Addison"][data-settled]')).toHaveCount(101, { timeout: 15_000 });
   const last = await portraits(page).last().boundingBox();
   const first = await portraits(page).first().boundingBox();
   expect(last!.x - first!.x).toBeLessThanOrEqual(410);
