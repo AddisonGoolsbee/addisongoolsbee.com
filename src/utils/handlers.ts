@@ -4,7 +4,6 @@ import {
   currentDecoderSecret,
   setPartyModeActive,
   setChangelogVisible,
-  recursionLevel,
   setRecursionLevel,
   setSecretMessage,
   setSecretMessageVisible,
@@ -14,7 +13,6 @@ import { forgetEverything } from "../secrets/forget";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap } from "../features/portrait/bus";
-import { copyDelay } from "./recursion";
 
 let gnocchiLoopActive = false;
 let gnocchiLoopTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -36,8 +34,8 @@ export const setProfileImage = async (newSrc: string) => {
       img.classList.add("animate-slide-down-out");
     });
 
-    const level = recursionLevel();
-    await new Promise((resolve) => setTimeout(resolve, 800 + copyDelay(level, level) * 1000));
+    const leaving = [...profileImages].flatMap((img) => img.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideDownOut")));
+    await Promise.allSettled(leaving.map((a) => a.finished));
   }
 
   // Set the new src
