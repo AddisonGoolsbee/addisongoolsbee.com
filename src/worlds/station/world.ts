@@ -492,6 +492,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
 
   const board = () => {
     boarded = true;
+    deck.board();
     pod.board([deck.pod, deck.hatch, exteriorPod]);
     const keep = new Set<THREE.Object3D>([exterior, pod.rig, moon.group, stars, hemi, lamp, ...beacons.map((b) => b.mesh)]);
     for (const child of scene.children) child.visible = keep.has(child);

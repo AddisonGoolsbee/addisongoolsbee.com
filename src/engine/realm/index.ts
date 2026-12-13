@@ -482,7 +482,13 @@ function boot(config: RealmConfig, first: PlaceId) {
     activate(old, false);
     current = to;
     activate(slot, true);
-    io.camera = slot.place.aim ?? slot.ctx.camera;
+    const cam = slot.ctx.camera;
+    cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = true;
+    cam.scale.set(1, 1, 1);
+    cam.near = REALM.near;
+    cam.far = REALM.far;
+    cam.updateProjectionMatrix();
+    io.camera = slot.place.aim ?? cam;
     canvas.dataset.testid = `${to}-canvas`;
     slot.place.enter({ kind: "cross", h });
     crossed = true;

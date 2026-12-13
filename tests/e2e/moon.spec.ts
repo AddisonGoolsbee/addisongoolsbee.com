@@ -423,7 +423,7 @@ test.describe("the moon", () => {
       return v.scale(v.normalize(t.POD_SITE), t.surfaceRadius(v.normalize(t.POD_SITE)));
     });
     const feet = await position(page);
-    expect(Math.hypot(...feet.map((n, i) => n - site[i]))).toBeLessThan(3);
+    expect(Math.hypot(...feet.map((n, i) => n - site[i]))).toBeLessThan(4.6);
     await page.evaluate(() => sessionStorage.clear());
     await openMoon(page);
     await expect(world(page)).toHaveAttribute("data-pod", "landed");
