@@ -163,6 +163,13 @@ export function mulberry32(seed: number) {
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
+function keep<T>(xs: T[], alive: (x: T) => boolean) {
+  let n = 0;
+  for (const x of xs) if (alive(x)) xs[n++] = x;
+  if (n !== xs.length) xs.length = n;
+}
 
 export function create(seed: number): Sim {
   return {
@@ -224,7 +231,7 @@ function place(s: Sim, r: number) {
   for (let i = 0; i < 20; i++) {
     const x = r + 10 + s.rnd() * (W - 2 * r - 20);
     const y = r + 10 + s.rnd() * (H - 2 * r - 20);
-    if (Math.hypot(x - p.x, y - p.y) > 230) return [x, y];
+    if (len(x - p.x, y - p.y) > 230) return [x, y];
   }
   return [p.x < W / 2 ? W - r - 20 : r + 20, p.y < H / 2 ? H - r - 20 : r + 20];
 }
@@ -302,10 +309,10 @@ function hurt(s: Sim, fromX: number, fromY: number) {
   s.combo = 0;
   s.mult = 1;
   s.comboT = 0;
-  const d = Math.hypot(p.x - fromX, p.y - fromY) || 1;
+  const d = len(p.x - fromX, p.y - fromY) || 1;
   p.vx = ((p.x - fromX) / d) * 420;
   p.vy = ((p.y - fromY) / d) * 420;
-  s.bolts = s.bolts.filter((b) => Math.hypot(b.x - p.x, b.y - p.y) > 110);
+  s.bolts = s.bolts.filter((b) => len(b.x - p.x, b.y - p.y) > 110);
   s.events.push({ kind: "hit", x: p.x, y: p.y, hull: p.hull });
   if (p.hull <= 0) {
     s.over = true;
@@ -342,7 +349,7 @@ function bombNow(s: Sim) {
   p.bombs--;
   s.bolts = [];
   s.events.push({ kind: "bomb", x: p.x, y: p.y });
-  for (const f of s.foes) if (f.hp > 0 && f.wake <= 0 && Math.hypot(f.x - p.x, f.y - p.y) < 260 + f.r) damage(s, f, f.kind === "warden" ? 12 : 8);
+  for (const f of s.foes) if (f.hp > 0 && f.wake <= 0 && len(f.x - p.x, f.y - p.y) < 260 + f.r) damage(s, f, f.kind === "warden" ? 12 : 8);
   for (const m of s.mines) m.fuse = Math.max(m.fuse, 0.6);
   p.invuln = Math.max(p.invuln, 0.5);
 }
@@ -351,13 +358,13 @@ function move(s: Sim, f: Foe, dt: number) {
   const p = s.player;
   const dx = p.x - f.x;
   const dy = p.y - f.y;
-  const d = Math.hypot(dx, dy) || 1;
+  const d = len(dx, dy) || 1;
   const tf = tide(s.t);
   if (f.kind === "drifter") {
     const top = 92 * tf;
     f.vx += (dx / d) * 170 * dt;
     f.vy += (dy / d) * 170 * dt;
-    const v = Math.hypot(f.vx, f.vy);
+    const v = len(f.vx, f.vy);
     if (v > top) {
       f.vx *= top / v;
       f.vy *= top / v;
@@ -434,7 +441,10 @@ function move(s: Sim, f: Foe, dt: number) {
 const CELL = 48;
 const COLS = Math.ceil(W / CELL);
 const ROWS = Math.ceil(H / CELL);
-const GRID: Foe[][] = Array.from({ length: COLS * ROWS }, () => []);
+const HEAD = new Int32Array(COLS * ROWS).fill(-1);
+const NEXT = new Int32Array(1024);
+const USED = new Int32Array(COLS * ROWS);
+let used = 0;
 const cellOf = (x: number, y: number) => Math.floor(clamp(y, 0, H - 1) / CELL) * COLS + Math.floor(clamp(x, 0, W - 1) / CELL);
 
 function segHit(x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, r: number) {
@@ -463,7 +473,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
     }
   }
 
-  const m = Math.hypot(input.mx, input.my);
+  const m = len(input.mx, input.my);
   const mx = m > 1 ? input.mx / m : input.mx;
   const my = m > 1 ? input.my / m : input.my;
   const speed = 235;
@@ -497,7 +507,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
     }
   }
 
-  if (Math.hypot(p.x - s.anchorX, p.y - s.anchorY) > 70) {
+  if (len(p.x - s.anchorX, p.y - s.anchorY) > 70) {
     s.anchorX = p.x;
     s.anchorY = p.y;
     s.anchorT = 0;
@@ -520,12 +530,20 @@ export function step(s: Sim, input: Input, dt = STEP) {
     move(s, f, dt);
   }
 
-  for (const cell of GRID) cell.length = 0;
+  for (let u = 0; u < used; u++) HEAD[USED[u]] = -1;
+  used = 0;
   const big: Foe[] = [];
-  for (const f of s.foes) {
+  const foes = s.foes;
+  for (let j = 0; j < foes.length; j++) {
+    const f = foes[j];
     if (f.wake > 0) continue;
     if (f.r > CELL / 2) big.push(f);
-    else GRID[cellOf(f.x, f.y)].push(f);
+    else {
+      const i = cellOf(f.x, f.y);
+      if (HEAD[i] < 0) USED[used++] = i;
+      NEXT[j] = HEAD[i];
+      HEAD[i] = j;
+    }
   }
   for (const b of s.shots) {
     const x0 = b.x;
@@ -535,13 +553,15 @@ export function step(s: Sim, input: Input, dt = STEP) {
     b.life -= dt;
     if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
     if (b.life <= 0) continue;
+    if (!used && !big.length) continue;
     const cx = Math.floor(clamp(b.x, 0, W - 1) / CELL);
     const cy = Math.floor(clamp(b.y, 0, H - 1) / CELL);
     let hit: Foe | null = null;
     for (const f of big) if (f.hp > 0 && segHit(x0, y0, b.x, b.y, f.x, f.y, f.r + b.r)) hit = f;
     for (let gy = Math.max(0, cy - 1); gy <= Math.min(ROWS - 1, cy + 1) && !hit; gy++)
       for (let gx = Math.max(0, cx - 1); gx <= Math.min(COLS - 1, cx + 1) && !hit; gx++)
-        for (const f of GRID[gy * COLS + gx]) {
+        for (let j = HEAD[gy * COLS + gx]; j >= 0; j = NEXT[j]) {
+          const f = foes[j];
           if (f.hp > 0 && segHit(x0, y0, b.x, b.y, f.x, f.y, f.r + b.r)) {
             hit = f;
             break;
@@ -552,23 +572,23 @@ export function step(s: Sim, input: Input, dt = STEP) {
       b.life = 0;
     }
   }
-  s.shots = s.shots.filter((b) => b.life > 0);
+  keep(s.shots, (b) => b.life > 0);
 
   for (const b of s.bolts) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
     if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
-    if (b.life > 0 && p.invuln <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.r - 3) {
+    if (b.life > 0 && p.invuln <= 0 && len(b.x - p.x, b.y - p.y) < b.r + p.r - 3) {
       b.life = 0;
       hurt(s, b.x - b.vx * 0.05, b.y - b.vy * 0.05);
     }
   }
-  s.bolts = s.bolts.filter((b) => b.life > 0);
+  keep(s.bolts, (b) => b.life > 0);
 
   for (const f of s.foes) {
     if (f.hp <= 0 || f.wake > 0) continue;
-    if (Math.hypot(f.x - p.x, f.y - p.y) < f.r + p.r - 2) {
+    if (len(f.x - p.x, f.y - p.y) < f.r + p.r - 2) {
       if (p.invuln > 0) continue;
       hurt(s, f.x, f.y);
       if (RAMS.has(f.kind)) kill(s, f, false);
@@ -579,18 +599,18 @@ export function step(s: Sim, input: Input, dt = STEP) {
     mine.fuse -= dt;
     if (mine.fuse <= 0) {
       s.events.push({ kind: "boom", x: mine.x, y: mine.y, r: mine.r });
-      if (Math.hypot(p.x - mine.x, p.y - mine.y) < mine.r + p.r) hurt(s, mine.x, mine.y);
-      for (const f of s.foes) if (f.hp > 0 && f.wake <= 0 && f.kind !== "warden" && Math.hypot(f.x - mine.x, f.y - mine.y) < mine.r) kill(s, f, false);
+      if (len(p.x - mine.x, p.y - mine.y) < mine.r + p.r) hurt(s, mine.x, mine.y);
+      for (const f of s.foes) if (f.hp > 0 && f.wake <= 0 && f.kind !== "warden" && len(f.x - mine.x, f.y - mine.y) < mine.r) kill(s, f, false);
     }
   }
-  s.mines = s.mines.filter((mine) => mine.fuse > 0);
-  s.foes = s.foes.filter((f) => f.hp > 0);
+  keep(s.mines, (mine) => mine.fuse > 0);
+  keep(s.foes, (f) => f.hp > 0);
 
   for (const k of s.pickups) {
     k.life -= dt;
     const dx = p.x - k.x;
     const dy = p.y - k.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = len(dx, dy) || 1;
     if (d < MAGNET) k.pulled = true;
     if (k.pulled) {
       const pull = 260 + (MAGNET - Math.min(d, MAGNET)) * 4;
@@ -609,7 +629,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
       s.events.push({ kind: "pickup", x: k.x, y: k.y, drop: k.kind });
     } else if (k.life <= 0) s.events.push({ kind: "fade", x: k.x, y: k.y });
   }
-  s.pickups = s.pickups.filter((k) => k.life > 0);
+  keep(s.pickups, (k) => k.life > 0);
 }
 
 export function take(s: Sim) {

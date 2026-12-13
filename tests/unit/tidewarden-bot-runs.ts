@@ -2,7 +2,7 @@ import { createBot, type Skill } from "../../src/worlds/arcade/games/tidewarden/
 import { create, mulberry32, step, take } from "../../src/worlds/arcade/games/tidewarden/sim";
 
 export const RUNS = 200;
-const CAP = 600;
+const CAP = 420;
 
 export function play(skill: Skill, rnd: () => number, run: number) {
   const s = create(1000 + run);

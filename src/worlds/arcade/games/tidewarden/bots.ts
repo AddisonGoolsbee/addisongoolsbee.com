@@ -1,4 +1,4 @@
-import { H, IDLE, W, type Input, type Sim } from "./sim";
+import { H, IDLE, len, W, type Input, type Sim } from "./sim";
 
 export type Skill = "random" | "competent" | "perfect";
 
@@ -41,7 +41,7 @@ export function createBot(skill: Skill, rnd: () => number): Bot {
       for (const f of s.foes) {
         const dx = p.x - f.x;
         const dy = p.y - f.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = len(dx, dy) || 1;
         const reach = ((f.kind === "darter" ? 170 : f.kind === "hunter" ? 150 : 120) + f.r) * k.sense;
         if (f.wake <= 0 && d < reach) {
           const w = ((reach - d) / reach) * (f.kind === "warden" ? 2 : 1.4);
@@ -54,11 +54,11 @@ export function createBot(skill: Skill, rnd: () => number): Bot {
       for (const b of s.bolts) {
         const dx = p.x - b.x;
         const dy = p.y - b.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = len(dx, dy) || 1;
         if (d > k.dodge * 1.6) continue;
         const closing = -(dx * b.vx + dy * b.vy) / d;
         if (closing <= 0) continue;
-        const bl = Math.hypot(b.vx, b.vy) || 1;
+        const bl = len(b.vx, b.vy) || 1;
         const side = (dx * b.vy - dy * b.vx) / bl;
         const sx = (-b.vy / bl) * Math.sign(side || 1);
         const sy = (b.vx / bl) * Math.sign(side || 1);
@@ -70,7 +70,7 @@ export function createBot(skill: Skill, rnd: () => number): Bot {
       for (const m of s.mines) {
         const dx = p.x - m.x;
         const dy = p.y - m.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = len(dx, dy) || 1;
         if (d < m.r + 40) {
           fx += (dx / d) * 3;
           fy += (dy / d) * 3;
@@ -86,13 +86,13 @@ export function createBot(skill: Skill, rnd: () => number): Bot {
       for (const pk of s.pickups) {
         const dx = pk.x - p.x;
         const dy = pk.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = len(dx, dy) || 1;
         if (d < 260) {
           fx += (dx / d) * k.greed * 0.8;
           fy += (dy / d) * k.greed * 0.8;
         }
       }
-      const mag = Math.hypot(fx, fy);
+      const mag = len(fx, fy);
       const mx = mag > 0.2 ? fx / mag : Math.cos(s.t * 0.9);
       const my = mag > 0.2 ? fy / mag : Math.sin(s.t * 0.9);
       let ax = held.ax;

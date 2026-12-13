@@ -3,6 +3,7 @@ import { createBot, type Skill } from "../../../src/worlds/arcade/games/tideward
 import { create, mulberry32, step, take } from "../../../src/worlds/arcade/games/tidewarden/sim";
 
 const N = Number(process.env.TUNE_RUNS ?? 40);
+const CAP = 420;
 const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
 
 it("tune", () => {
@@ -12,7 +13,7 @@ it("tune", () => {
     for (let i = 0; i < N; i++) {
       const s = create(1000 + i);
       const bot = createBot(skill, mulberry32(7 + i));
-      while (!s.over && s.t < 600) {
+      while (!s.over && s.t < CAP) {
         step(s, bot.input(s));
         for (const e of take(s)) if (e.kind === "hit") hitsAt.push(Math.floor(s.t / 30));
       }

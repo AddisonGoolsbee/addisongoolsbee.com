@@ -63,6 +63,17 @@ export function gem(ctx: Ctx, x: number, y: number, r: number, color: string, si
   if (line > 0) outline(ctx, pts, line);
 }
 
+function star(ctx: Ctx, x: number, y: number, r: number, color: string, turn: number) {
+  const pts: Pt[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = turn + (i / 10) * Math.PI * 2;
+    const rr = i % 2 ? r * 0.45 : r;
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+  }
+  for (let i = 0; i < 10; i++) facet(ctx, [[x, y], pts[i], pts[(i + 1) % 10]], i % 2 ? dark(color, 0.12) : light(color, 0.3));
+  outline(ctx, pts, 2.2);
+}
+
 function text(ctx: Ctx, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "center", weight = 600) {
   ctx.font = `${weight} ${Math.round(size)}px ${FONT}`;
   ctx.textAlign = align;
@@ -158,7 +169,7 @@ export function createView(calm: boolean): View {
           waves.push({ x: e.x, y: e.y, r: 6, max: 110, life: 0.35, color: palette.berry });
           floats.push({ x: e.x, y: e.y - 26, s: e.hull > 0 ? `hull ${e.hull}` : "breached", life: 1.1, color: palette.berry });
         } else if (e.kind === "pickup") {
-          const c = e.drop === "hull" ? palette.seafoam : e.drop === "power" ? palette.gold : palette.crystal;
+          const c = e.drop === "hull" ? palette.seafoam : e.drop === "power" ? palette.moon : palette.crystal;
           waves.push({ x: e.x, y: e.y, r: 6, max: 46, life: 0.3, color: c });
           floats.push({ x: e.x, y: e.y - 18, s: e.drop === "hull" ? "+hull" : e.drop === "power" ? `power ${s.player.power}` : "+bomb", life: 0.9, color: c });
         } else if (e.kind === "bomb") {
@@ -225,9 +236,9 @@ export function createView(calm: boolean): View {
         const blink = pk.life < 2.5 && !pk.pulled && Math.sin(clock * 18) < 0;
         if (blink) continue;
         const bob = Math.sin(clock * 4 + pk.id) * 2;
-        const c = pk.kind === "hull" ? palette.seafoam : pk.kind === "power" ? palette.gold : palette.crystal;
-        const sides = pk.kind === "hull" ? 4 : pk.kind === "power" ? 5 : 6;
-        gem(ctx, pk.x, pk.y + bob, 10, c, sides, clock * 2 + pk.id, 2);
+        const c = pk.kind === "hull" ? palette.seafoam : pk.kind === "power" ? palette.moon : palette.crystal;
+        if (pk.kind === "power") star(ctx, pk.x, pk.y + bob, 13, c, clock * 2 + pk.id);
+        else gem(ctx, pk.x, pk.y + bob, 10, c, pk.kind === "hull" ? 4 : 6, clock * 2 + pk.id, 2);
         if (pk.kind === "hull") {
           ctx.fillStyle = palette.ink;
           ctx.fillRect(pk.x - 1.5, pk.y + bob - 5, 3, 10);
@@ -429,7 +440,7 @@ function hud(ctx: Ctx, s: Sim, clock: number) {
     gem(ctx, x, 54, 6, i < p.bombs ? palette.crystal : palette.dusk, 4, 0, 1.6);
   }
   for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i < p.power ? palette.gold : palette.dusk;
+    ctx.fillStyle = i < p.power ? palette.moon : palette.dusk;
     ctx.fillRect(W - 30 - i * 10, 70, 7, 7);
   }
   const t = Math.floor(s.t);
