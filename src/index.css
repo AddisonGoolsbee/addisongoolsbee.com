@@ -428,6 +428,7 @@ html[data-alt] .alt-show {
 
 img[data-portrait="particles"] {
   opacity: 0 !important;
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -530,6 +531,7 @@ img[data-turned].animate-slide-down-out {
 
 img[data-echo] {
   opacity: 0 !important;
+  transition: none;
 }
 
 [data-settled].animate-slide-up {
