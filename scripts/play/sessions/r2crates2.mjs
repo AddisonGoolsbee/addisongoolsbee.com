@@ -95,7 +95,8 @@ async function walkAxis(h, k, want, tol, label) {
   return P(h);
 }
 
-async function tag(h) {
+function tagAt(side) {
+  return async (h) => {
   await toDoor(h);
   await h.hold("KeyS", 1200);
   await turn(h, 90, 500);
@@ -103,12 +104,12 @@ async function tag(h) {
   await turn(h, -90, 500);
   for (let i = 0; i < 8; i++) await step(h, "up " + i, ["KeyW", "Space"], 600);
   for (let i = 0; i < 6; i++) await step(h, "over " + i, "KeyW", 1200);
-  await turn(h, 90, 400);
-  for (let i = 0; i < 4; i++) await step(h, "along " + i, "KeyW", 1500);
+  await turn(h, side * 90, 400);
+  for (let i = 0; i < 9; i++) await step(h, "along " + i, "KeyW", 1500);
   const corner = await P(h);
   h.mark("corner", corner);
   await turn(h, 180, 400);
-  await walkAxis(h, 0, corner[0] + 2.3, 0.4, "in");
+  await walkAxis(h, 0, corner[0] + (corner[0] < 0 ? 2.3 : -2.3), 0.4, "in");
   await turn(h, 90, 400);
   for (const down of [2.0, 3.2, 1.0]) {
     const at = await walkAxis(h, 1, corner[1] - down * 0.83, 0.3, "down " + down);
@@ -126,6 +127,7 @@ async function tag(h) {
     await pitchTo(h, 0);
   }
   h.mark("pocket", await pocket(h));
+  };
 }
 
 async function push(h, label, max) {
@@ -177,4 +179,4 @@ async function far(h) {
   h.mark("pocket", await pocket(h));
 }
 
-export const sessions = [{ name: "crates-far", run: far }];
+export const sessions = [{ name: "crates-tag-right", run: tagAt(-1) }];
