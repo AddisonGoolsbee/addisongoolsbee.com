@@ -73,6 +73,7 @@ g.AudioContext ??= function () {
   return anything;
 };
 g.webkitAudioContext ??= g.AudioContext;
+g.fetch = () => new Promise(() => {});
 g.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
