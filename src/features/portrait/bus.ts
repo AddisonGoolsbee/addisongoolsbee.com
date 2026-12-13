@@ -1,3 +1,4 @@
+import { sfx } from "../../engine/sound";
 import { createSignal } from "solid-js";
 
 export interface PortraitSwap {
@@ -12,6 +13,7 @@ export interface PortraitHandle {
 
 const PREPARE_AT = 3;
 const REVEAL_AT = 10;
+const RESTORE_AT = 20;
 
 let handle: PortraitHandle | null = null;
 let presses = 0;
@@ -40,6 +42,10 @@ export function resetPortrait() {
 
 export function highFivePortrait(x: number, y: number) {
   presses++;
+  if (presses === RESTORE_AT) {
+    if (handle) sfx("view.reset");
+    return resetPortrait();
+  }
   if (presses === PREPARE_AT) setPrepared(true);
   if (presses === REVEAL_AT) setBurst({ x, y });
   else handle?.fling(x, y);
