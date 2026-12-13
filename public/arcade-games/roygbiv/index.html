@@ -107,7 +107,7 @@ function musTick(){ if(!AC||!musOn) return; var a=AC.currentTime+0.25;
 function tempo(){ STEP16=60/(BPM*(0.75+lvl*0.05))/4; }
 function startMusic(){ if(musOn||!ensureAudio()) return; musOn=true;
   musGain=AC.createGain(); musGain.gain.value=0; musGain.connect(AC.destination);
-  musGain.gain.linearRampToValueAtTime(0.45,AC.currentTime+2);
+  musGain.gain.linearRampToValueAtTime(0.25,AC.currentTime+2);
   tempo(); musNext=AC.currentTime+0.1; musStep=0; setInterval(musTick,60); }
 
 // ---------- colours shared by all the sprites ----------
@@ -375,7 +375,7 @@ var keys={}, isTouch=false;
 var stick={on:0,ox:0,oy:0,dx:0,dy:0,mag:0}, SMAX=76;
 
 addEventListener('keydown',function(e){ var k=e.key.length===1?e.key.toLowerCase():e.key.toLowerCase(); keys[k]=1;
-  if(k==='m'){ muted=!muted; if(musGain) musGain.gain.value=muted?0:0.45; }
+  if(k==='m'){ muted=!muted; if(musGain) musGain.gain.value=muted?0:0.25; }
   if(mode==='up'&&(k==='1'||k==='2'||k==='3')) pick(+k-1);
   if(mode==='title'||mode==='dead'||mode==='win') start(); });
 addEventListener('keyup',function(e){ keys[e.key.length===1?e.key.toLowerCase():e.key.toLowerCase()]=0; });
