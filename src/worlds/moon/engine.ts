@@ -765,6 +765,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       return;
     }
     character.place(camera, look.pitch, world.alpha, dt, { fov: fieldOfView(), reduced: reducedMotion });
+    if ((mode === "line" && !line?.settle) || (mode === "pod" && !podRide?.from) || mode === "launch" || mode === "descend") character.hideShadow();
     if (mode === "pod" && podRide) {
       ridePod(dt, podRide);
       return;
