@@ -51,7 +51,9 @@ export async function typeSecret(page: Page, text: string) {
   }
 }
 
-export async function expectPortrait(page: Page, path: string) {
+export const SANDWICH_PORTRAIT = /^\/images\/sandwiches\/\d+\.webp$/;
+
+export async function expectPortrait(page: Page, path: string | RegExp) {
   await expect(portraits(page).first()).toHaveAttribute("src", path);
   await expect
     .poll(() => portraits(page).first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))

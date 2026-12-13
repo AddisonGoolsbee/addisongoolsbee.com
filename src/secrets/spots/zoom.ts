@@ -9,11 +9,11 @@ pocket.register({
 });
 
 const BIG: Move[] = [
-  { channel: "persona", id: "big-man", data: { name: "Big Man" } },
+  { channel: "persona", id: "big-man", data: { name: "Big Man", blurb: "Howdy! I'm Big Man. Somebody zoomed way in and now I'm right up against the glass. Everything is huge. My hands are huge. I can't see the bottom of the page and honestly I don't need to. Big Man doesn't scroll." } },
   { channel: "filter", id: "big" },
 ];
 const SMALL: Move[] = [
-  { channel: "persona", id: "small-man", data: { name: "Small Man" } },
+  { channel: "persona", id: "small-man", data: { name: "Small Man", blurb: "Howdy! I'm Small Man. The page shrank and I went with it. It's roomy down here, lots of space for activities. I can see the whole site at once, which is kind of a lot. Please don't sneeze." } },
   { channel: "filter", id: "small" },
 ];
 

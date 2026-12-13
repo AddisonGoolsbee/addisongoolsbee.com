@@ -4,6 +4,7 @@ import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
 import { countHighFive } from "../secrets/spots/highfives";
+import { GEM, OUTLINE } from "./gem";
 
 interface HighFiveButtonProps {
   key: string;
@@ -78,7 +79,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       <button
         ref={buttonRef}
         data-high-five
-        class="press press-gold px-8 pt-2 pb-2.5 text-xl sm:text-2xl rounded-full font-display font-semibold text-ink select-none"
+        class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
         onPointerDown={handleClick}
         onKeyDown={(e) => {
@@ -87,8 +88,14 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           void handleClick();
         }}
       >
-        <span class="alt-hide">High five</span>
-        <span class="alt-show">Low five</span>
+        <svg class="gem-shape" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+          {GEM.map(([points, fill]) => (
+            <polygon points={points} fill={fill} stroke={fill} />
+          ))}
+          <polygon class="gem-edge" points={OUTLINE} />
+        </svg>
+        <span class="relative alt-hide">High five</span>
+        <span class="relative alt-show">Low five</span>
       </button>
       <Switch>
         <Match when={count() === "loading"}>

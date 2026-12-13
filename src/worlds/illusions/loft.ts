@@ -33,12 +33,15 @@ export function placePieces(view: View) {
   });
 }
 
-export function buildLoft(ctx: Ctx): Room {
+export function* buildLoft(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group, host, space, synth } = ctx;
   const h = TRAP / 2;
   kit.floor(LOFT.x0, LOFT.x1, LOFT.z0, LOFT.z1, LOFT.y, 0.25, TONE.wood, [{ a: SPOT.x - h, b: SPOT.x + h, c: SPOT.z - h, d: SPOT.z + h }]);
+  yield;
   kit.wallX(LOFT.z0, LOFT.x0, LOFT.x1, LOFT.y, LOFT.ceiling, 0.25, TONE.inner);
+  yield;
   kit.floor(LOFT.x0, LOFT.x1, LOFT.z0, LOFT.z1, LOFT.ceiling, 0.1, "#3b4677");
+  yield;
   for (let x = LOFT.x0 + 1.5; x < LOFT.x1; x += 2.6) kit.block([0.22, 0.3, LOFT.z1 - LOFT.z0], [x, LOFT.ceiling - 0.25, (LOFT.z0 + LOFT.z1) / 2], TONE.dark, { solid: false });
   for (const l of [new Vector3(6.3, 14.75, -1.4), new Vector3(-8, 15.05, -9)]) {
     kit.block([0.5, 0.25, 0.5], [l.x, l.y + 0.2, l.z], TONE.dark, { solid: false });
@@ -50,6 +53,7 @@ export function buildLoft(ctx: Ctx): Room {
     kit.block([0.04, 0.32, 0.04], [LOFT.x1 - 0.25, LOFT.y + 1.2, z], TONE.trim, { solid: false });
     kit.block([0.34, 0.4, 0.3], [LOFT.x1 - 0.5, LOFT.y + 0.2, z + 0.3 * hash(i, 2, 2)], "#7d6a52");
   }
+  yield;
 
   const view = anamorphView();
   const pieces = placePieces(view);
@@ -69,6 +73,7 @@ export function buildLoft(ctx: Ctx): Room {
     kit.hull([...rim.map((v) => v.clone().add(thick)), ...rim.map((v) => v.clone().sub(thick))]);
     const topmost = p.points.reduce((a, b) => (b.y > a.y ? b : a));
     lines.push(...topmost.toArray(), topmost.x, LOFT.ceiling, topmost.z);
+    yield;
   }
   const lineGeometry = new BufferGeometry();
   lineGeometry.setAttribute("position", new Float32BufferAttribute(lines, 3));

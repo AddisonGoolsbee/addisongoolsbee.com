@@ -45,8 +45,8 @@ export function toon(tint: PaletteName | string | Color = "#ffffff", o: { vertex
     color: tint instanceof Color ? tint : color(tint),
     gradientMap: toonRamp(),
     vertexColors: !!o.vertexColors,
-    emissive: o.emissive ? color(o.emissive) : undefined,
-    transparent: o.transparent,
+    ...(o.emissive && { emissive: color(o.emissive) }),
+    transparent: !!o.transparent,
   });
 }
 

@@ -14,6 +14,7 @@ import { CAP, OMEGA, R_WATER, SPAWN, Z_CAP, angleBetween, inward, phiOf, rOf, ra
 import { capPose, createPhysics, stepBubbles } from "./physics";
 import { bubbleMesh, buildScene, coinModel, dropModel, flake, grain } from "./scene";
 import { createSound } from "./sound";
+import { mountHidden } from "./hidden";
 
 export interface InsideStatus {
   phase: "play" | "leaving";
@@ -146,6 +147,7 @@ export function createInside(o: InsideOptions) {
   };
   const offs: (() => void)[] = [];
   for (const [id, jug] of jugs) offs.push(interact.register({ id, label: "Water jug", object: jug.object, enabled: () => !jug.body.held, act: () => grabAt(jug.body, jug.object) }));
+  offs.push(mountHidden({ scene, world, character, interact, grabber }));
   for (const [id, l] of loose) offs.push(interact.register({ id, label: id === "flake" ? "Seal flake" : "Grain of sand", object: l.object, enabled: () => !l.body.held, act: () => grabAt(l.body, l.object) }));
   offs.push(
     interact.register({

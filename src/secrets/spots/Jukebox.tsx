@@ -78,21 +78,22 @@ export default function Jukebox() {
     done = setTimeout(() => setPlaying(null), t.play(ctx) * 1000 + 100);
   };
   return (
-    <div data-testid="jukebox" class="fixed bottom-3 right-3 z-[650] paper rounded-2xl shadow-float px-3 py-2 text-ink text-sm print:hidden">
-      <p class="font-display font-semibold">Jukebox</p>
-      <For each={TRACKS}>
-        {(t) => (
-          <button data-track={t.id} class="block w-full text-left hover:text-turquoise" onClick={() => play(t)}>
-            {playing() === t.id ? "▶ " : "♪ "}
-            {t.title}
-          </button>
-        )}
-      </For>
+    <section data-testid="jukebox" class="pk-juke">
+      <h3>Jukebox</h3>
+      <div class="pk-tracks">
+        <For each={TRACKS}>
+          {(t) => (
+            <button type="button" data-track={t.id} class="pk-chip pk-track" aria-pressed={playing() === t.id} onClick={() => play(t)}>
+              {playing() === t.id ? "▶" : "♪"} {t.title}
+            </button>
+          )}
+        </For>
+      </div>
       <Show when={playing()}>
-        <span data-testid="jukebox-playing" class="sr-only">
+        <span data-testid="jukebox-playing" hidden>
           {playing()}
         </span>
       </Show>
-    </div>
+    </section>
   );
 }

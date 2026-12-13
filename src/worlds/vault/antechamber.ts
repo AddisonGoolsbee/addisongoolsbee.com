@@ -179,20 +179,6 @@ function drawFeet(g: CanvasRenderingContext2D, x: number, y: number) {
   }
 }
 
-function skyTexture() {
-  return canvasTexture(256, 256, (g) => {
-    g.fillStyle = palette.space;
-    g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 90; i++) {
-      const r = hash(i, 2) * 1.6 + 0.4;
-      g.fillStyle = `rgba(232,237,255,${0.4 + hash(i, 5) * 0.6})`;
-      g.beginPath();
-      g.arc(hash(i) * 256, hash(i, 1) * 256, r, 0, Math.PI * 2);
-      g.fill();
-    }
-  });
-}
-
 export function floorDisc(
   b: Builder,
   radii: number[],
@@ -277,7 +263,9 @@ function buildShaft(): HatchShaft & { rails: THREE.Mesh } {
   return { group, lining: tube.lining, rungs: ladder.rungs, rails, depth: SHAFT.hatch, depths: ladder.depths };
 }
 
-export function buildAntechamber(glowTex: THREE.Texture) {
+const BAKE_SLICE = 2500;
+
+export function* buildAntechamber(glowTex: THREE.Texture) {
   const group = new THREE.Group();
   const b = new Builder();
   const lights: BakeLight[] = [
@@ -297,6 +285,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
     b.quad(at(1.05, a0), at(1.05, a1), at(1.25, a1), at(1.25, a0), i % 6 === 0 ? color(palette.gold) : col, i % 6 === 0 ? 0.3 : 0);
   }
 
+  yield;
   rockLathe(
     b,
     [
@@ -314,6 +303,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
     { cx: 0, cz: 0, seed: 3, bump: 0.07, skip: (a, y) => (Math.abs(a) < 24 && y < 4.7) },
   );
 
+  yield;
   const half = 3.4;
   const segs = 32;
   const cy = DOOR.y;
@@ -358,6 +348,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
       b.box([ax - 0.035, y0, az - 0.035], [ax + 0.035, y1 + 0.01, az + 0.035], dark);
   }
 
+  yield;
   const mural = buildMural();
   const paint = color(palette.moonlit);
   for (let i = 0; i < mural.positions.length; i += 9) {
@@ -379,23 +370,14 @@ export function buildAntechamber(glowTex: THREE.Texture) {
 
   mushroomCaps.forEach((m) => mushroom(b, m));
   lamps.forEach((l, i) => lamp(b, lampWorld[i], l.angle));
+  yield;
 
-  b.bake(lights, anteAmbient);
+  for (let f = 0; f < b.faceCount; f += BAKE_SLICE) {
+    b.bake(lights, anteAmbient, f, f + BAKE_SLICE);
+    yield;
+  }
   const mesh = new THREE.Mesh(b.geometry(), bakedMaterial());
   group.add(mesh);
-
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(SHAFT.r + 0.1, 16), new THREE.MeshBasicMaterial({ map: skyTexture(), fog: false }));
-  sky.rotation.x = Math.PI / 2;
-  sky.position.y = SHAFT.hatch + 0.4;
-  group.add(sky);
-
-  const hatch = new Builder();
-  hatch.box([-SHAFT.r * 0.7, 0, 0], [SHAFT.r * 0.7, 0.08, SHAFT.r * 1.3], color("#8a867f"));
-  hatch.box([-0.1, 0.08, 0.3], [0.1, 0.16, 0.6], color("#c9a24a"));
-  const leaf = new THREE.Mesh(hatch.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
-  leaf.position.set(0, SHAFT.hatch, -SHAFT.r * 0.65);
-  leaf.rotation.x = -1.9;
-  group.add(leaf);
 
   const lampGlow = glowPoints(lampWorld.map((p) => [p[0], p[1] + 0.05, p[2]] as V3), color("#ffbf55"), 1.5, glowTex);
   const capGlow = glowPoints(
@@ -405,6 +387,7 @@ export function buildAntechamber(glowTex: THREE.Texture) {
     glowTex,
   );
   group.add(lampGlow.points, capGlow.points);
+  yield;
   const shaft = buildShaft();
   group.add(shaft.group);
 

@@ -75,6 +75,10 @@ body {
   .link:hover {
     @apply bg-gold text-ink decoration-ink;
   }
+  .link-dark {
+    @apply text-lagoon;
+    text-decoration-color: rgba(47, 198, 179, 0.5);
+  }
 
   .press {
     --shadow: 5, 7, 15;
@@ -117,6 +121,36 @@ body {
   }
   .press-gold:active {
     transform: translateY(1px) scale(0.93);
+  }
+
+  .gem {
+    transition: transform 0.3s theme(transitionTimingFunction.spring);
+  }
+  .gem-shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .gem-shape polygon {
+    stroke-width: 1;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .gem-shape .gem-edge {
+    fill: none;
+    stroke: theme(colors.ink);
+    stroke-width: 3;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .gem:hover {
+      transform: translateY(-3px) scale(1.06) rotate(-2deg);
+    }
+  }
+  .gem:active {
+    transform: translateY(1px) scale(0.93);
+    transition-duration: 0.1s;
   }
 
   .blurbButtons {
@@ -320,27 +354,35 @@ html[data-alt] .alt-show {
 }
 
 .scrollbar-custom,
-.scrollbar-custom2 {
+.scrollbar-dark {
   scrollbar-width: thin;
   scrollbar-color: rgba(26, 33, 56, 0.28) transparent;
 }
 
+.scrollbar-dark {
+  scrollbar-color: rgba(232, 237, 255, 0.22) transparent;
+}
+
 .scrollbar-custom::-webkit-scrollbar,
-.scrollbar-custom2::-webkit-scrollbar {
+.scrollbar-dark::-webkit-scrollbar {
   width: 12px;
 }
 
 .scrollbar-custom::-webkit-scrollbar-track,
-.scrollbar-custom2::-webkit-scrollbar-track {
+.scrollbar-dark::-webkit-scrollbar-track {
   background: transparent;
 }
 
 .scrollbar-custom::-webkit-scrollbar-thumb,
-.scrollbar-custom2::-webkit-scrollbar-thumb {
+.scrollbar-dark::-webkit-scrollbar-thumb {
   background-color: rgba(26, 33, 56, 0.28);
   border: 3px solid transparent;
   background-clip: padding-box;
   border-radius: 999px;
+}
+
+.scrollbar-dark::-webkit-scrollbar-thumb {
+  background-color: rgba(232, 237, 255, 0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -393,6 +435,7 @@ img[data-portrait="particles"] {
     animation: none;
   }
   .press,
+  .gem,
   .blurbButtons,
   .blurbButtonLabel,
   .navbarButton,
@@ -407,8 +450,10 @@ img[data-portrait="particles"] {
   canvas[data-testid="moon"] {
     display: none;
   }
-  img[data-portrait="particles"] {
+  img[data-portrait="particles"],
+  img[data-echo] {
     opacity: 1 !important;
+    transition: none;
   }
   body,
   .sky {
@@ -438,4 +483,56 @@ img[data-portrait="particles"] {
   .bs-own {
     display: none !important;
   }
+}
+
+img[data-turned] {
+  rotate: 180deg;
+}
+
+img[data-turned].animate-slide-up {
+  animation-name: slideUpTurned;
+}
+
+img[data-turned].animate-slide-down-out {
+  animation-name: slideDownOutTurned;
+}
+
+@keyframes slideUpTurned {
+  0% {
+    transform: translateY(-50%);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideDownOutTurned {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-100vh);
+    opacity: 0;
+  }
+}
+
+.star[data-sprite] {
+  border-radius: 0;
+  line-height: 1;
+  text-align: center;
+}
+
+img[data-echo] {
+  opacity: 0 !important;
+}
+
+[data-settled].animate-slide-up {
+  animation: none;
+  opacity: 1;
 }

@@ -7,8 +7,12 @@ const SETTLE = { timeout: 45_000 };
 const corner = (page: Page) => page.getByTestId("backstage-corner");
 const rig = (page: Page) => page.getByTestId("backstage");
 
-const signature = (page: Page) =>
-  page.evaluate(() => {
+const portraitsSettled = (page: Page) =>
+  page.waitForFunction(() => [...document.querySelectorAll("img.animate-slide-up")].every((img) => img.hasAttribute("data-settled") || img.getAnimations().length === 0));
+
+const signature = async (page: Page) => {
+  await portraitsSettled(page);
+  return page.evaluate(() => {
     const swaying: Record<string, string[]> = { path: ["d"], circle: ["cx", "cy", "opacity"], g: ["transform"], button: ["style"] };
     const live = (el: Element) => (el.closest("[data-collapse=cord]") ? swaying[el.tagName.toLowerCase()] ?? [] : []);
     const walk = (el: Element): string => {
@@ -30,6 +34,7 @@ const signature = (page: Page) =>
       bodyChildren: [...document.body.children].filter((el) => !el.classList.contains("bs-own")).length,
     };
   });
+};
 
 const leftovers = (page: Page) =>
   page.evaluate(() => ({

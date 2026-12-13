@@ -1,7 +1,7 @@
 node_modules
-dist
+/dist
 **/.DS_Store
-temp*
+/temp*
 secrets.md
 .secrets
 secret

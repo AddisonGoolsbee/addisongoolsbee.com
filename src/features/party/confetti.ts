@@ -8,6 +8,10 @@ const never = (x: never): never => {
   throw new Error(`unhandled ${JSON.stringify(x)}`);
 };
 
+const SHARDS = ["M0 -9L8 6L-7 4Z", "M-2 -8L9 2L-8 7Z", "M-8 -6L7 -8L6 7L-6 5Z", "M-5 -9L8 -3L4 8L-8 2Z"];
+const SHARD_COLORS = [palette.gold, palette.go, palette.paper, palette.turquoise, palette.berry, palette.crystal, palette.portal];
+let shards: confetti.Shape[] | undefined;
+
 const images = new Map<string, Promise<confetti.Shape>>();
 
 function imageShape(src: string) {
@@ -28,7 +32,8 @@ function imageShape(src: string) {
 export async function burstFor(mode: ParticleMode): Promise<Burst> {
   switch (mode.kind) {
     case "circle":
-      return {};
+      shards ??= SHARDS.map((path) => confetti.shapeFromPath({ path }));
+      return { shapes: shards, colors: SHARD_COLORS };
     case "emoji":
       return { shapes: [confetti.shapeFromText({ text: mode.emoji, scalar: 2 })], scalar: 2, flat: true };
     case "image":

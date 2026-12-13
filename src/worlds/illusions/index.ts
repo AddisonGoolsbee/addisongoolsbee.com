@@ -8,12 +8,15 @@ import { buildAtrium } from "./atrium";
 import { buildCorridor } from "./corridor";
 import { buildHall } from "./hall";
 import { bakedLight, Kit, Space } from "./kit";
-import { ATRIUM, GRAVITY, LAMPS, LEVEL, LOCK, MIRROR, SHELL, WING_LAMPS } from "./layout";
+import { buildDrift } from "./drift";
+import { ATRIUM, DRIFT, GALLERY_LAMPS, GRAVITY, LAMPS, LEVEL, LOCK, MIRROR, SHELL, SILL, UPPER, WHITE, WING_LAMPS } from "./layout";
 import { buildLock } from "./lock";
 import { buildLoft } from "./loft";
 import { buildMirror, MIRROR_LAMPS } from "./mirror";
+import { buildPorthole } from "./porthole";
 import { buildShell, inside } from "./shell";
 import { buildShop } from "./shop";
+import { buildWhite } from "./white";
 
 export type { Host } from "./context";
 
@@ -22,6 +25,7 @@ export interface IllusionsOptions {
   root: HTMLElement;
   frame: Matrix4;
   reduced: boolean;
+  own(fn: () => void): void;
 }
 
 declare global {
@@ -36,6 +40,10 @@ const AREAS: [string, (p: Vector3) => boolean][] = [
   ["ledge", (p) => p.y > 9.6],
   ["ames", (p) => p.x < -1.6 && p.y > 5.5],
   ["balcony", (p) => p.y > LEVEL.balcony - 0.2 && p.x < 2.4],
+  ["sill", (p) => p.y > UPPER.y - 0.2 && p.x < SILL.x1 && p.z < ATRIUM.z1],
+  ["white", (p) => p.y > UPPER.y - 0.2 && p.z < UPPER.z1 + 0.05 && p.x < WHITE.x1 + 0.05],
+  ["porthole", (p) => p.y > UPPER.y - 0.2 && p.z < DRIFT.wall],
+  ["drift", (p) => p.y > UPPER.y - 0.2 && p.z < UPPER.z1 + 0.05],
   ["shop", (p) => p.y > LEVEL.shop - 0.2],
   ["atrium", (p) => p.x < ATRIUM.x1 && p.z < ATRIUM.z1],
   ["hall", (p) => p.y > LEVEL.l1 - 1],
@@ -47,7 +55,7 @@ const AREAS: [string, (p: Vector3) => boolean][] = [
   ["cellar", () => true],
 ];
 
-export function mountIllusions(o: IllusionsOptions) {
+export function* buildIllusions(o: IllusionsOptions) {
   const { host } = o;
   const space = new Space(o.frame);
   const root = new Group();
@@ -64,6 +72,18 @@ export function mountIllusions(o: IllusionsOptions) {
   const shellKit = new Kit(space, host.world);
   const mirrorKit = new Kit(space, host.world, bakedLight(MIRROR_LAMPS));
   const wingKit = new Kit(space, host.world, bakedLight(WING_LAMPS));
+  const galleryKit = new Kit(space, host.world, bakedLight(GALLERY_LAMPS));
+  const kits = [kit, shellKit, mirrorKit, wingKit, galleryKit];
+  let probe: Record<string, (...a: never[]) => unknown> = {};
+  o.own(() => {
+    if (import.meta.env.DEV && window.__illusions === probe) delete window.__illusions;
+    for (const fn of cleanups.splice(0).reverse()) fn();
+    for (const j of jugs) j.dispose();
+    for (const k of kits) k.dispose();
+    synth.dispose();
+    root.removeFromParent();
+    disposeTree(root);
+  });
 
   const box = new Box3();
   for (const x of [SHELL.x0, SHELL.x1]) for (const y of [SHELL.bottom, SHELL.top]) for (const z of [SHELL.z0, SHELL.z1]) box.expandByPoint(space.point(new Vector3(x, y, z)));
@@ -90,11 +110,13 @@ export function mountIllusions(o: IllusionsOptions) {
     },
   };
 
-  buildShell(shellKit);
+  yield* buildShell(shellKit);
   const wing = { ...ctx, kit: wingKit };
-  const rooms: Room[] = [buildLoft(ctx), buildShop(ctx), buildHall(ctx), buildMirror({ ...ctx, kit: mirrorKit }), buildCorridor(wing), buildAtrium(wing), buildLock(wing)];
-  for (const k of [shellKit]) k.build(outer);
-  for (const k of [kit, mirrorKit, wingKit]) k.build(inner);
+  const gallery = { ...ctx, kit: galleryKit };
+  const rooms: Room[] = [];
+  for (const build of [buildLoft(ctx), buildShop(ctx), buildHall(ctx), buildMirror({ ...ctx, kit: mirrorKit }), buildCorridor(wing), buildAtrium(wing), buildLock(wing), buildDrift(gallery), buildPorthole(gallery), buildWhite(gallery)]) rooms.push(yield* build);
+  yield* shellKit.build(outer);
+  for (const k of [kit, mirrorKit, wingKit, galleryKit]) yield* k.build(inner);
   root.updateMatrixWorld(true);
 
   const eye = new Vector3();
@@ -111,7 +133,7 @@ export function mountIllusions(o: IllusionsOptions) {
     for (const j of jugs) j.object.visible = on;
   };
 
-  const probe: Record<string, (...a: never[]) => unknown> = {
+  probe = {
     area: () => area,
     toWorld: (x: number, y: number, z: number) => space.point(new Vector3(x, y, z)).toArray(),
     jug: (name: string) => {
@@ -119,13 +141,26 @@ export function mountIllusions(o: IllusionsOptions) {
       const b = new Box3().setFromObject(j.object);
       return { at: j.body.position.toArray(), min: b.min.toArray(), max: b.max.toArray(), fill: j.fill };
     },
-    putJug: (name: string, x: number, y: number, z: number) => jugs.find((j) => j.body.name === name)!.body.teleport(new Vector3(x, y, z)),
+    putJug: (name: string, x: number, y: number, z: number, tilt = 0) =>
+      jugs.find((j) => j.body.name === name)!.body.teleport(new Vector3(x, y, z), tilt ? space.turn(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), tilt)) : undefined),
+    abandon: (steps: number) => {
+      const world = host.world as unknown as { bodies: unknown[]; fields: unknown[]; stepListeners: Set<unknown>; stepEndListeners: Set<unknown> };
+      const count = () => ({ bodies: world.bodies.length, fields: world.fields.length, steps: world.stepListeners.size + world.stepEndListeners.size, scene: host.scene.children.length });
+      const before = count();
+      const owned: (() => void)[] = [];
+      const build = buildIllusions({ ...o, own: (fn) => owned.push(fn) });
+      for (let i = 0; i < steps; i++) build.next();
+      const during = count();
+      for (const fn of owned.reverse()) fn();
+      return { before, during, after: count() };
+    },
   };
   for (const r of rooms) Object.assign(probe, r.probe);
   if (import.meta.env.DEV) window.__illusions = probe;
 
   return {
     probe,
+    area: () => area,
     frame(dt: number) {
       space.local(host.camera.position, eye);
       space.localDir(host.camera.getWorldDirection(gaze), gaze);
@@ -144,16 +179,15 @@ export function mountIllusions(o: IllusionsOptions) {
       }
     },
     setMuted: (m: boolean) => synth.setMuted(m),
-    dispose() {
-      if (import.meta.env.DEV && window.__illusions === probe) delete window.__illusions;
-      for (const fn of cleanups.splice(0).reverse()) fn();
-      for (const j of jugs) j.dispose();
-      for (const k of [kit, shellKit, mirrorKit, wingKit]) k.dispose();
-      synth.dispose();
-      root.removeFromParent();
-      disposeTree(root);
-    },
   };
+}
+
+export function mountIllusions(o: IllusionsOptions) {
+  const build = buildIllusions(o);
+  for (;;) {
+    const step = build.next();
+    if (step.done) return step.value;
+  }
 }
 
 export type Illusions = ReturnType<typeof mountIllusions>;

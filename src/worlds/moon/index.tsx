@@ -2,9 +2,11 @@ import { useNavigate } from "@solidjs/router";
 import { createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
 import HomePill from "../../components/HomePill";
 import { leave, take } from "../../engine/handoff";
-import { startMoon, type Arrival } from "./engine";
+import { attachPlace, detachPlace, realmCanvas, realmHost, realmOn } from "../../engine/realm";
+import { REALM_CONFIG } from "../realm";
+import type { Hud } from "./engine";
 import { loadHere, loadMuted, storeMuted } from "./save";
-import { createSound } from "./sound";
+import type { Sound } from "./sound";
 
 interface Toast {
   id: number;
@@ -28,25 +30,24 @@ const Moon: Component = () => {
   const navigate = useNavigate();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const handoff = take();
-  const here = handoff ? null : loadHere();
-  const arrival: Arrival = handoff ? { kind: "handoff", h: handoff } : here ? { kind: "resume", here } : { kind: "space" };
+  const walkedIn = realmOn("moon");
+  const resumed = !handoff && !walkedIn && !!loadHere();
   const [toasts, setToasts] = createSignal<Toast[]>([]);
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff ? 0 : 1, ms: 900 });
+  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff || walkedIn ? 0 : 1, ms: 900 });
   const [muted, setMuted] = createSignal(loadMuted());
-  const [title, setTitle] = createSignal(arrival.kind === "space");
+  const [title, setTitle] = createSignal(!handoff && !walkedIn && !resumed);
   let root!: HTMLDivElement;
-  let canvas!: HTMLCanvasElement;
   const timers: number[] = [];
   const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
   let toastId = 0;
-  const sound = createSound(muted());
+  let sound: Sound | null = null;
   const previousTitle = document.title;
 
   const toggleMute = () => {
     const next = !muted();
     setMuted(next);
     storeMuted(next);
-    sound.setMuted(next);
+    sound?.setMuted(next);
   };
 
   const dropToast = (id: number) => {
@@ -56,26 +57,24 @@ const Moon: Component = () => {
 
   onMount(() => {
     document.title = TITLE;
-    const engine = startMoon({
+    const hud: Hud = {
       root,
-      canvas,
-      reducedMotion,
-      arrival,
-      sound,
-      navigate: (path) => navigate(path),
       // Home has no canvas to dissolve a snapshot into, and the beacon leaves through a cyan fade.
-      handoff: (route, h) => (route === "/" || h.edge === "beacon" ? navigate(route, { state: { handoff: h } }) : leave(navigate, route, h, canvas)),
-      hud: {
-        toast(text, key = `t${toastId + 1}`) {
-          const id = ++toastId;
-          setToasts((list) => [...list.filter((t) => t.key !== key).slice(-2), { id, key, text, leaving: false }]);
-          later(() => dropToast(id), 4200);
-        },
-        fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
-        started: () => setTitle(false),
+      handoff: (route, h) => (route === "/" || h.edge === "beacon" ? navigate(route, { state: { handoff: h } }) : leave(navigate, route, h, realmCanvas()!)),
+      toast(text, key = `t${toastId + 1}`) {
+        const id = ++toastId;
+        setToasts((list) => [...list.filter((t) => t.key !== key).slice(-2), { id, key, text, leaving: false }]);
+        later(() => dropToast(id), 4200);
       },
-    });
-    if (!handoff) requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : arrival.kind === "resume" ? 600 : 1100 }));
+      fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
+      started: () => setTitle(false),
+      connect(s) {
+        sound = s;
+        s.setMuted(muted());
+      },
+    };
+    attachPlace(REALM_CONFIG, "moon", navigate, hud, handoff);
+    if (!handoff && !walkedIn) requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : resumed ? 600 : 1100 }));
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (e.code === "KeyM") toggleMute();
@@ -84,8 +83,8 @@ const Moon: Component = () => {
     onCleanup(() => {
       window.removeEventListener("keydown", onKey);
       timers.forEach(clearTimeout);
-      engine.dispose();
-      sound.close();
+      detachPlace("moon");
+      sound = null;
       document.title = previousTitle;
     });
   });
@@ -97,8 +96,7 @@ const Moon: Component = () => {
   const pill = "press pointer-events-auto rounded-full font-semibold shadow-[0_2px_0_rgba(5,7,15,0.35),0_0_0_2px_rgba(5,7,15,0.35)]";
 
   return (
-    <div ref={root} data-testid="moon-world" class="fixed inset-0 overflow-hidden bg-space select-none font-display text-starlight" style={{ "touch-action": "none", "-webkit-user-select": "none" }}>
-      <canvas ref={canvas} data-testid="moon-canvas" class="absolute inset-0 w-full h-full block outline-none" />
+    <div ref={root} data-testid="moon-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>
 
       <div class="absolute inset-x-0 top-[40%] flex flex-col items-center pointer-events-none transition-opacity duration-500" style={{ opacity: title() ? 1 : 0 }}>
         <h1 class="text-6xl sm:text-8xl font-semibold tracking-tight text-moonlit motion-safe:animate-pop-in drop-shadow-[0_6px_30px_rgba(150,170,255,0.45)]">the moon</h1>
@@ -106,7 +104,7 @@ const Moon: Component = () => {
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
-        <HomePill scene={() => root} toward="moon" testid="moon-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base 2xl:px-6 2xl:py-3 2xl:text-xl`}>
+        <HomePill scene={() => realmHost()!} toward="moon" testid="moon-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base 2xl:px-6 2xl:py-3 2xl:text-xl`}>
           ← Home
         </HomePill>
         <button

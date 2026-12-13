@@ -44,6 +44,7 @@ async function open(page: Page) {
   await page.mouse.move(640, 400);
   await page.goto("/lab");
   await expect(lab(page)).toHaveAttribute("data-ready", "1");
+  await expect(lab(page)).toHaveAttribute("data-frame", /^\d+$/);
   await frames(page, 3);
 }
 

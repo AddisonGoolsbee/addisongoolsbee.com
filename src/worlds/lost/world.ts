@@ -27,6 +27,8 @@ import {
 import { createSound } from "./sound";
 import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf, relative, type V3 } from "../../engine/portals";
+import { mountHidden } from "./hidden";
+import { mountHyperbolic } from "../hyperbolic/place";
 
 export interface LostStatus {
   phase: "play" | "leaving";
@@ -151,6 +153,7 @@ export function createLost(o: LostOptions) {
     const hit = ray.intersectObject(object, true)[0];
     grabber.grab(body, hit ? hit.point : body.position.clone(), camera.position);
   };
+  const hyper = mountHyperbolic({ scene, world, character, look, camera, interact, grab: grabAt, held: () => grabber.held, root: o.root });
 
   let tableAngle = 0;
   let tableTarget = 0;
@@ -166,6 +169,7 @@ export function createLost(o: LostOptions) {
   const status: LostStatus = { phase: "play", held: "", table: 0, tilt: 0, open, returned: 0, edge: false };
   const offs: (() => void)[] = [];
   for (const [id, jug] of jugs) offs.push(interact.register({ id, label: "Water jug", object: jug.object, enabled: () => !jug.body.held, act: () => grabAt(jug.body, jug.object) }));
+  offs.push(mountHidden({ scene, world, character, interact, grabber }));
   for (const [id, p] of props) offs.push(interact.register({ id, label: p.label, object: p.object, enabled: () => !p.body.held, act: () => grabAt(p.body, p.object) }));
   offs.push(
     interact.register({
@@ -319,6 +323,7 @@ export function createLost(o: LostOptions) {
     character.pitch = look.pitch;
     grabber.aim(character.eye(1), aimDir(new Vector3()));
     world.step(dt);
+    hyper.step();
     clock += dt;
     pocket.at(PLACES_PLACE.edge, atEdge(character.feet));
     if (growing > 0) {
@@ -366,6 +371,7 @@ export function createLost(o: LostOptions) {
     (built.bulb.material as { color: Color }).color.copy(bulbColor.set(flash > 0 && Math.sin(clock * 14) > -0.3 ? "#ff4d6d" : "#5a2030"));
     if (!o.reduced) star.rotation.y = clock * 0.3;
     hand.update(dt);
+    hyper.frame();
     renderer.render(scene, camera);
     frame++;
     if (frame === 1) o.onRendered();
@@ -502,6 +508,7 @@ export function createLost(o: LostOptions) {
       jugs.clear();
       interact.dispose();
       hand.dispose();
+      hyper.dispose();
       character.dispose();
       world.clear();
       sound.dispose();

@@ -4,7 +4,6 @@
   --gold: #ffcf3f;
   --ink: #1a2138;
   --moonlit: #f3f2ee;
-  --plum: #8f55e8;
   font-family: Nunito, ui-rounded, system-ui, sans-serif;
 }
 @media print {
@@ -54,8 +53,6 @@
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
   outline: none;
-  filter: drop-shadow(0 6px 14px rgba(5, 7, 15, 0.55)) drop-shadow(0 0 10px rgba(143, 85, 232, 0.25));
-  transition: filter 0.3s;
 }
 .pk-pouch:focus-visible {
   box-shadow: 0 0 0 2.5px var(--gold);
@@ -75,9 +72,6 @@
 @media (hover: hover) and (pointer: fine) {
   .pk-pouch:hover .pk-bob {
     transform: translateY(-4px) scale(1.08) rotate(-4deg);
-  }
-  .pk-pouch:hover {
-    filter: drop-shadow(0 10px 18px rgba(5, 7, 15, 0.55)) drop-shadow(0 0 16px rgba(143, 85, 232, 0.5));
   }
 }
 .pk-pouch:active .pk-bob,
@@ -109,11 +103,20 @@
   55% { transform: scale(1.06, 0.95) rotate(-5deg); }
   100% { transform: none; }
 }
+.pk-edge {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
 .pk-cord {
   fill: #ffcf3f;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
 }
 .pk-string {
-  stroke: #e9b521;
+  stroke: var(--ink);
 }
 .pk-star {
   fill: #ffe07a;
@@ -124,7 +127,7 @@
   fill: #ffe9a3;
 }
 .pk-gold {
-  filter: drop-shadow(0 6px 14px rgba(5, 7, 15, 0.55)) drop-shadow(0 0 14px rgba(255, 207, 63, 0.55));
+  filter: drop-shadow(0 0 10px rgba(255, 207, 63, 0.55));
 }
 .pk-stitch {
   stroke: #ffcf3f;

@@ -60,6 +60,11 @@ async function arrive(page: Page, handoff: Handed) {
   await expect(vault(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
 }
 
+async function onRungs(page: Page, h: Handed) {
+  await openVault(page);
+  await hooks(page, (v, x: Parameters<Hooks["shaft"]>[0]) => v.shaft(x), h);
+}
+
 function recordHandoffs(page: Page) {
   return page.addInitScript(() => {
     const w = window as unknown as { __handed: unknown[] };
@@ -311,12 +316,11 @@ test.describe("vault", () => {
   });
 
   test("falling in from the moon hatch keeps the handed heading and speed, and lands at the shaft foot", async ({ page }) => {
-    await arrive(page, { edge: "shaft", offset: [0.2, -3, -0.1], yaw: 0.4, pitch: -0.3, velocity: [0, -6, 0], phase: "fall" });
+    await onRungs(page, { edge: "shaft", offset: [0.2, -3, -0.1], yaw: 0.4, pitch: -0.3, velocity: [0, -6, 0], phase: "fall" });
     await expect(vault(page)).toHaveAttribute("data-phase", "fall");
     const first = await hooks(page, (v) => v.where());
     expect(first.y).toBeGreaterThan(15);
     expect(first.yaw).toBeCloseTo(0.4, 2);
-    expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff)).toBeUndefined();
     await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 20_000 });
     const at = await hooks(page, (v) => v.where());
     expect(Math.hypot(at.x - 0.2, at.z + 0.1)).toBeLessThan(0.5);
@@ -324,7 +328,7 @@ test.describe("vault", () => {
   });
 
   test("climbing down from the moon holds the rungs", async ({ page }) => {
-    await arrive(page, { edge: "shaft", offset: [0.45, -3, 0], yaw: -Math.PI / 2, pitch: 0, velocity: [0, 0, 0], phase: "climb" });
+    await onRungs(page, { edge: "shaft", offset: [0.45, -3, 0], yaw: -Math.PI / 2, pitch: 0, velocity: [0, 0, 0], phase: "climb" });
     await page.waitForTimeout(1200);
     expect((await hooks(page, (v) => v.where())).y).toBeGreaterThan(22);
     await page.keyboard.down("KeyS");
@@ -332,25 +336,27 @@ test.describe("vault", () => {
     await page.keyboard.up("KeyS");
   });
 
-  test("the rungs at the shaft foot climb all the way up and hand off to the moon at the same depth", async ({ page }) => {
-    test.setTimeout(60_000);
+  test("the rungs at the shaft foot climb the one shaft all the way up onto the moon without a cut", async ({ page }) => {
+    test.setTimeout(90_000);
     await recordHandoffs(page);
     await openVault(page);
+    await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await hooks(page, (v) => {
       const s = v.shaftSpot();
       v.teleport(s.x, s.z, s.yaw);
     });
     await page.keyboard.down("ShiftLeft");
     await page.keyboard.down("KeyW");
-    await expect(page).toHaveURL(/\/moon$/, { timeout: 40_000 });
+    await expect(page).toHaveURL(/\/moon$/, { timeout: 60_000 });
     await page.keyboard.up("KeyW");
     await page.keyboard.up("ShiftLeft");
-    const [h] = await handed(page);
-    expect(h.edge).toBe("shaft");
-    expect(h.phase).toBe("climb");
-    expect(h.offset[1]).toBeGreaterThan(-3.3);
-    expect(h.offset[1]).toBeLessThan(-2.5);
-    expect(h.velocity[1]).toBeGreaterThan(0);
+    expect(await handed(page)).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    const moon = page.getByTestId("moon-world");
+    await expect(moon).toHaveAttribute("data-climb", /rungs|mantle/);
+    await expect(moon).toHaveAttribute("data-mode", "play");
+    await expect(page.getByTestId("moon-canvas")).toBeVisible();
   });
 
   test("the broken cabinet seats you in a freight capsule that rides up and hands off to the arcade", async ({ page }) => {

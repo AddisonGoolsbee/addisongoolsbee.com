@@ -68,6 +68,7 @@ export function bakedLight(lamps: Lamp[]): Light {
 }
 
 const SEG = 1.6;
+const CHUNK = 2500;
 const segments = (n: number) => Math.max(1, Math.min(12, Math.ceil(n / SEG)));
 
 export class Kit {
@@ -176,13 +177,21 @@ export class Kit {
     return this.light ? new MeshBasicMaterial({ vertexColors: true }) : toon("#ffffff", { vertexColors: true });
   }
 
-  build(parent: Group) {
+  *build(parent: Group) {
+    const surface = this.surface();
     for (const [outline, list] of this.parts) {
-      const merged = mergeGeometries(list, false);
-      list.forEach((g) => g.dispose());
-      merged.computeVertexNormals();
-      const mesh = new Mesh(merged, this.surface());
-      parent.add(outline ? withOutline(mesh) : mesh);
+      while (list.length) {
+        let count = 0;
+        let n = 0;
+        while (n < list.length && (n === 0 || count + list[n].getAttribute("position").count <= CHUNK)) count += list[n++].getAttribute("position").count;
+        const chunk = list.splice(0, n);
+        const merged = mergeGeometries(chunk, false);
+        chunk.forEach((g) => g.dispose());
+        merged.computeVertexNormals();
+        const mesh = new Mesh(merged, surface);
+        parent.add(outline ? withOutline(mesh) : mesh);
+        yield;
+      }
     }
     this.parts.clear();
   }

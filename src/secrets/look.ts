@@ -28,6 +28,7 @@ export interface PersonaFields {
   title?: string;
   resume?: string;
   sound?: string;
+  turn?: boolean;
 }
 
 export interface Persona {
@@ -38,6 +39,7 @@ export interface Persona {
   title: string;
   resume: string;
   sound: string | null;
+  turn: boolean;
 }
 
 export const DEFAULT_PERSONA: Persona = {
@@ -48,6 +50,7 @@ export const DEFAULT_PERSONA: Persona = {
   title: "Addison Goolsbee",
   resume: "resume.pdf",
   sound: null,
+  turn: false,
 };
 
 export interface Entry<T> {
@@ -108,6 +111,7 @@ export function resolvePersona(stack: Entry<PersonaFields>[]): Persona {
       const v = stack[i].data[field];
       if (v !== undefined) {
         (p as unknown as Record<string, string>)[field] = v;
+        if (field === "portrait") p.turn = !!stack[i].data.turn;
         break;
       }
     }

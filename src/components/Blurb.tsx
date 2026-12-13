@@ -20,6 +20,7 @@ import NameIs from "../secrets/spots/NameIs";
 import SecretsPage from "../secrets/spots/SecretsPage";
 
 const isRainbowName = () => look().nameStyles.includes("rainbow");
+const someoneElse = () => look().persona.id !== "default" && !!look().persona.blurb && look().persona.name !== "Addison Goolsbee";
 
 type Props = {
   imgTop: number;
@@ -156,7 +157,7 @@ const Blurb: Component<Props> = (props) => {
 
   const DefaultBlurb = () => (
     <div>
-      <div class="p-5p">
+      <div class="px-5p pb-5p pt-[3.5%]">
         <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
           My name is
           {isMobile() ? <br /> : <span style={{ display: "inline-block", width: "0.3em" }}></span>}
@@ -165,13 +166,12 @@ const Blurb: Component<Props> = (props) => {
               text={myName()}
               testId="name"
               style={nameCss(look().nameStyles)}
-              additionalClasses="cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105"
               onClick={sandwich}
             />
           ) : (
             <span
               data-testid="name"
-              class={`text-turquoise inline-block font-semibold rounded-lg cursor-pointer transition-transform duration-300 ease-spring hover:-rotate-2 hover:scale-105 ${
+              class={`text-turquoise inline-block font-semibold rounded-lg ${
                 popped() ? "animate-pop-blurb" : ""
               }`}
               style={nameCss(look().nameStyles)}
@@ -193,36 +193,38 @@ const Blurb: Component<Props> = (props) => {
             blurbStart()
           )}
         </p>
-        <p class="mb-4">
-          When I'm not coding, you might find me hiking, juggling, foraging for mushrooms,{" "}
-          <span class="text-xs">or locked away in a dark room playing video games.</span> I've also co-founded a soap
-          company, created a viral{" "}
-          <a
-            href="https://yaledailynews.com/blog/2025/04/13/yales-facemash-students-react-to-site-ranking-yalies-popularity/"
-            class="link"
-            target="_blank"
-          >
-            popularity ranking website
-          </a>
-          , led the{" "}
-          <a href="https://yalecomputersociety.org" class="link" target="_blank">
-            Yale Computer Society
-          </a>
-          , and danced on stage with{" "}
-          <a href="https://campuspress.yale.edu/danceworks/" class="link" target="_blank">
-            Danceworks
-          </a>
-          . Oh, and I <em>love</em>{" "}
-          <span
-            data-testid="easter-eggs"
-            class="cursor-pointer"
-            onClick={() => {
-              showSecretMessage("Have you found the secrets tab?");
-            }}
-          >
-            easter eggs.
-          </span>
-        </p>
+        <Show when={!someoneElse()}>
+          <p class="mb-4">
+            When I'm not coding, you might find me hiking, juggling, foraging for mushrooms,{" "}
+            <span class="text-xs">or locked away in a dark room playing video games.</span> I've also co-founded a soap
+            company, created a viral{" "}
+            <a
+              href="https://yaledailynews.com/blog/2025/04/13/yales-facemash-students-react-to-site-ranking-yalies-popularity/"
+              class="link"
+              target="_blank"
+            >
+              popularity ranking website
+            </a>
+            , led the{" "}
+            <a href="https://yalecomputersociety.org" class="link" target="_blank">
+              Yale Computer Society
+            </a>
+            , and danced on stage with{" "}
+            <a href="https://campuspress.yale.edu/danceworks/" class="link" target="_blank">
+              Danceworks
+            </a>
+            . Oh, and I <em>love</em>{" "}
+            <span
+              data-testid="easter-eggs"
+              class="cursor-pointer"
+              onClick={() => {
+                showSecretMessage("Have you found the secrets tab?");
+              }}
+            >
+              easter eggs.
+            </span>
+          </p>
+        </Show>
         <p class="mb-4">
           Feeling nostalgic? You can interact with{" "}
           <button type="button" onClick={() => setChangelogVisible(!changelogVisible())} class="link">
@@ -327,11 +329,11 @@ const Blurb: Component<Props> = (props) => {
     >
       <div
         data-testid="blurb"
-        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl shadow-float animate-pop-in transition-all z-[600] sm:max-h-[75dvh] sm:max-w-[48rem] mx-6 sm:mx-0 sm:ml-[45dvw] 2xl:ml-[40dvw] sm:mr-[5dvw] 2xl:mr-[12.5dvh]">
+        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl shadow-float animate-pop-in transition-all z-[600] sm:max-h-[75dvh] sm:max-w-[48rem] [@media(min-width:1536px)_and_(min-height:1000px)]:max-w-[54rem] mx-6 sm:mx-0 sm:ml-[min(calc(min(22dvw,36dvh)_+_31dvh),45dvw)] sm:mr-[5dvw]">
         <div
           ref={watchMore}
           data-more={more() && !pinned() ? "1" : undefined}
-          class="paper blurb-scroll text-ink text-sm sm:text-base leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
+          class="paper blurb-scroll text-ink text-sm sm:text-base [@media(min-width:1536px)_and_(min-height:1000px)]:text-lg leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
         >
           <Switch fallback={<DefaultBlurb />}>
             <Match when={blurbType() === "default"}>

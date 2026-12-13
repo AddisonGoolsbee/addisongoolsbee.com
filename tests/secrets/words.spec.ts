@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect } from "../support/fixtures";
+import { test, expect, readProbe } from "../support/fixtures";
 import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
@@ -80,11 +80,11 @@ test("every word in the local file hashes to its entry, and no word fires early 
 test.describe("the raw site", () => {
   test.use({ access: "none" });
 
-  test("shows only projects and the changelog until a word is found, and the ring planet stays grounded", async ({ page }) => {
+  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet and no pouch", async ({ page }) => {
     await openHome(page);
-    await expect(page.locator("button.navbarButton")).toHaveText(["changelog"]);
+    await expect(page.locator("button.navbarButton")).toHaveText(["secrets", "changelog"]);
     await expect(page.locator("a.navbarButton[href='/projects']")).toHaveCount(1);
-    await expect(page.getByTestId("planet-ring")).toHaveCount(1);
+    await expect(page.getByTestId("planet-ring")).toHaveCount(0);
     await expect(page.getByTestId("destination-ring")).toHaveCount(0);
     await expect(page.getByTestId("planet-berry")).toHaveCount(0);
     await expect(page.getByTestId("destination-moon")).toHaveCount(0);
@@ -253,12 +253,31 @@ test.describe("from Addison's notes", () => {
   });
 
   test("at the deepest recursion the name and blurb change and a word waits at the bottom", async ({ page }) => {
-    await page.goto("/?recursion=10");
+    await page.goto("/?recursion=100");
     await expect(nameEl(page)).toHaveText("Addison Goolsbee, all the way down");
     const text = (await page.getByTestId("blurb").textContent()) ?? "";
     expect(text).toContain(normalize(word("gnome")));
     await say(page, word("gnome"));
     await expect(page.getByTestId("gnome")).toBeVisible();
+    await expect.poll(async () => (await readProbe(page)).played, { timeout: 15_000 }).toContain("/sounds/gnocchi.mp3");
+  });
+
+  test("ten kumquats bring the goose in upright", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openHome(page);
+    for (let i = 0; i < 10; i++) await say(page, word("flyer"));
+    await expect(page.locator('img[alt="Addison"][data-turned]')).toHaveCount(1, { timeout: 20_000 });
+    await expect(portraits(page).first()).toHaveCSS("rotate", "180deg");
+  });
+
+  test("emoji stars sit where the stars were, at star size", async ({ page }) => {
+    await openHome(page);
+    const stars = page.locator("[data-testid=starfield] .star");
+    const before = await stars.count();
+    await say(page, "bicycle man");
+    await expect(page.locator("[data-testid=starfield] .star[data-sprite]")).toHaveCount(before);
+    const size = await page.locator("[data-testid=starfield] .star[data-sprite]").evaluateAll((els) => Math.max(...els.map((el) => parseFloat((el as HTMLElement).style.width))));
+    expect(size).toBeLessThanOrEqual(16);
   });
 
   test("the cookie quest runs from the secrets page through five stores, each cookie opening the next", async ({ page }) => {
@@ -330,7 +349,13 @@ test.describe("from Addison's notes", () => {
     const last = (await page.getByTestId("name-is").textContent())!.replace("My name is wait for it ", "");
     await say(page, last);
     await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
-    await expect(page.getByTestId("jukebox")).toBeVisible();
+    await expect(blurb(page)).toContainText("Took you long enough");
+    await expect(blurb(page)).not.toContainText("When I'm not coding");
+    await expect(page.getByTestId("jukebox")).toHaveCount(0);
+    await page.getByTestId("pocket-pouch").click();
+    await expect(page.getByTestId("pocket-panel").getByTestId("jukebox")).toBeVisible();
+    await page.getByTestId("jukebox").locator('[data-track="moon"]').click();
+    await expect(page.getByTestId("jukebox-playing")).toHaveText("moon");
   });
 
   test("high fives count up to rewards, and after a hundred the site says so", async ({ page }) => {

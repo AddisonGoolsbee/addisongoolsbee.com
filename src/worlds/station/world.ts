@@ -31,6 +31,7 @@ import { ITEM, PLACE, UNLOCK } from "./pocket";
 import { capacity, createGrid, drawn, LOADS, type Load } from "./power";
 import { Props, type Prop } from "./props";
 import { buildRooms } from "./rooms";
+import { mountHidden } from "./hidden";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
 import { StationSound } from "./sound";
@@ -551,6 +552,7 @@ export function createStation(o: StationOptions) {
   props.list.forEach(addProp);
   const jugs = createJugs(physics, scene);
   const jugBodies = new Set(jugs.map((j) => j.body));
+  off.push(mountHidden({ scene, world: physics, character: player.controller, interact, grabber: player.grabber }));
   const loose: Loose[] = [
     ...props.list.map((p, i): Loose => ({ key: `p${i}`, body: p.body, live: () => props.of(p.body) === p })),
     ...jugs.map((j, i): Loose => ({ key: `j${i}`, body: j.body, jug: j, live: () => true })),

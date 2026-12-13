@@ -1,26 +1,15 @@
 import { For, Show, createMemo, type Component } from "solid-js";
+import { GEM, OUTLINE } from "../../components/gem";
 import { languageColor } from "./colors";
 import Gallery from "./Gallery";
 import { activity, commitUrl, formatDay, highlights, yearsActive, type Commit, type Repo } from "./data";
 
 const SITE = "addisongoolsbee.com";
 
-const GEM_EDGE = "6,3 50,0 95,2 100,19 96,37 52,40 5,38 0,20";
-const GEM: [string, string][] = [
-  ["6,3 50,0 40,14", "#fffdf6"],
-  ["50,0 95,2 64,13", "#ffe27a"],
-  ["50,0 64,13 40,14", "#ffe27a"],
-  ["6,3 40,14 0,20", "#ffe27a"],
-  ["95,2 100,19 64,13", "#ffcf3f"],
-  ["40,14 64,13 100,19 52,40 0,20", "#ffcf3f"],
-  ["0,20 52,40 5,38", "#f2bd2c"],
-  ["100,19 96,37 52,40", "#e8ab17"],
-];
-
 const Gem = () => (
-  <svg class="pj-gem-shape" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+  <svg class="gem-shape" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
     <For each={GEM}>{([points, fill]) => <polygon points={points} fill={fill} stroke={fill} />}</For>
-    <polygon class="pj-gem-edge" points={GEM_EDGE} />
+    <polygon class="gem-edge" points={OUTLINE} />
   </svg>
 );
 
@@ -198,7 +187,7 @@ const Card: Component<{
                 target="_blank"
                 rel="noopener noreferrer"
                 data-tip={`Open ${homepage()} in a new tab`}
-                class="pj-gem relative font-display font-semibold text-ink px-6 py-2 max-w-full"
+                class="gem inline-block relative font-display font-semibold text-ink px-6 py-2 max-w-full"
               >
                 <Gem />
                 <span class="relative">Visit the site</span>
@@ -209,7 +198,7 @@ const Card: Component<{
               target="_blank"
               rel="noopener noreferrer"
               data-tip="Read the code on GitHub"
-              class={`relative font-display font-semibold px-6 py-2 ${r().homepage ? "pj-plain" : "pj-gem text-ink"}`}
+              class={`relative font-display font-semibold px-6 py-2 ${r().homepage ? "pj-plain" : "gem inline-block text-ink"}`}
             >
               <Show when={!r().homepage}>
                 <Gem />
