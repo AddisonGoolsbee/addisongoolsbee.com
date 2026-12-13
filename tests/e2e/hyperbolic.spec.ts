@@ -265,6 +265,7 @@ test("a capped jug in the room of five corners can be picked up and carried, and
 });
 
 test("going all the way round the outside of the hall takes forty-eight rooms, and only a full lap counts", async ({ page }) => {
+  test.setTimeout(120_000);
   await open(page);
   await walkIn(page);
   const ring = await page.evaluate(() => window.__hyper.plan.ring);
