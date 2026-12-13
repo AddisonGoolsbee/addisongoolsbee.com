@@ -91,7 +91,7 @@ const Lightbox: Component<{
       >
         <div
           ref={frame}
-          class="relative overflow-hidden rounded-[20px] bg-cover bg-center shadow-float touch-pan-y"
+          class="relative overflow-hidden rounded-[20px] bg-cover bg-center border-2 border-dusk touch-pan-y"
           style={{ ...fit(pic()), "background-image": `url(${pictureUrl(pic(), "thumb")})` }}
           onPointerDown={(e) => (swipe = { x: e.clientX, id: e.pointerId })}
           onPointerUp={(e) => {
@@ -168,7 +168,7 @@ const Gallery: Component<{ repo: Repo; phone: boolean }> = (props) => {
         data-testid="project-gallery-lead"
         aria-label={`Open picture: ${pic().alt}`}
         data-tip="Open full size"
-        class="group relative block w-full overflow-hidden rounded-2xl bg-ink/[.08] transition-transform duration-500 ease-spring hover:scale-[1.015] active:scale-[.98]"
+        class="group relative block w-full overflow-hidden rounded-2xl bg-night border-2 border-dusk/70 transition-transform duration-500 ease-spring hover:scale-[1.015] active:scale-[.98]"
         style={{ "aspect-ratio": String(ratio()), "max-height": props.phone ? "22dvh" : "min(260px, 34dvh)" }}
         onClick={() => setOpen(true)}
       >
@@ -183,9 +183,9 @@ const Gallery: Component<{ repo: Repo; phone: boolean }> = (props) => {
           onLoad={() => setLoaded(true)}
         />
         <Show when={pic().kind}>
-          {(kind) => <span class="absolute left-2.5 top-2.5 rounded-full bg-ink/75 text-starlight text-[0.7rem] font-bold uppercase tracking-wider px-2 py-0.5">{CHIP[kind()]}</span>}
+          {(kind) => <span class="absolute left-2.5 top-2.5 rounded-md bg-abyss border-2 border-dusk text-starlight text-[0.7rem] font-bold uppercase tracking-wider px-2 py-0.5">{CHIP[kind()]}</span>}
         </Show>
-        <span class="absolute right-2.5 bottom-2.5 w-8 h-8 rounded-full grid place-items-center bg-ink/70 text-starlight transition-transform duration-300 ease-spring group-hover:scale-110">
+        <span class="absolute right-2.5 bottom-2.5 w-8 h-8 rounded-full grid place-items-center bg-abyss border-2 border-dusk text-starlight transition-transform duration-300 ease-spring group-hover:scale-110">
           <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true">
             <path d="M11.5 3.5h5v5M8.5 16.5h-5v-5M16.5 3.5 11 9M3.5 16.5 9 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
@@ -201,8 +201,8 @@ const Gallery: Component<{ repo: Repo; phone: boolean }> = (props) => {
                 aria-label={`Show picture ${i() + 1}: ${p.alt}`}
                 aria-pressed={lead() === i()}
                 data-tip={p.alt}
-                class={`shrink-0 w-14 h-10 rounded-lg overflow-hidden bg-ink/10 transition-[transform,box-shadow] duration-300 ease-spring hover:scale-110 active:scale-95 ${
-                  lead() === i() ? "shadow-[0_0_0_2.5px_#115e59]" : "opacity-75 hover:opacity-100"
+                class={`shrink-0 w-14 h-10 rounded-lg overflow-hidden bg-night border-2 transition-[transform,border-color] duration-300 ease-spring hover:scale-110 active:scale-95 ${
+                  lead() === i() ? "border-lagoon" : "border-dusk/70 opacity-75 hover:opacity-100"
                 }`}
                 onClick={() => choose(i())}
               >
