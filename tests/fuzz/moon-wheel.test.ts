@@ -20,7 +20,9 @@ const turnByMouse = (direction: 1 | -1, seconds: number, stroke: "circle" | "dra
   const wheel = p.targets!().find((t) => t.id === "wheel")!;
   nearMoon(p)(w.point(wheel));
   w.walkTo(w.point(wheel), 1.6, 20);
-  const hovered = w.hover(wheel);
+  w.hover(wheel);
+  w.wait(0.5);
+  const hovered = p.hovered!()?.id === "wheel";
   p.mouse!("down");
   w.tick(true);
   const centre = new Vector3(...hook().wheel());

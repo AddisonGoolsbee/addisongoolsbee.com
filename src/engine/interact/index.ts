@@ -121,7 +121,7 @@ export function createInteract(o: InteractOptions) {
 
   const sight = new Raycaster();
   const centre = new Vector3();
-  const pickAt = (at: Vector2): { target: Target; point: Vector3 } | null => {
+  const pickAt = (at: Vector2, assist = true): { target: Target; point: Vector3 } | null => {
     ray.setFromCamera(at, o.camera);
     ray.far = REACH;
     const live = [...targets.values()].filter(enabled);
@@ -141,7 +141,7 @@ export function createInteract(o: InteractOptions) {
       }
       if (solid(hit.object) && !carried(hit.object)) break;
     }
-    if (direct?.target.assist) return direct;
+    if (!assist || direct?.target.assist) return direct && { target: direct.target, point: direct.point };
     let best: { target: Target; point: Vector3 } | null = null;
     let score = Infinity;
     for (const t of live) {
@@ -153,6 +153,7 @@ export function createInteract(o: InteractOptions) {
       if (off > 1 || off >= score) continue;
       sight.set(ray.ray.origin, dir.copy(centre).sub(ray.ray.origin).normalize());
       sight.far = ray.ray.origin.distanceTo(centre);
+      sight.camera = o.camera;
       const block = sight.intersectObjects(roots, true).find((h) => seen(h.object) && !inHand(h.object) && !carried(h.object) && (owner(h) === t || solid(h.object)));
       if (block && owner(block) !== t) continue;
       best = { target: t, point: centre.clone() };
@@ -211,18 +212,18 @@ export function createInteract(o: InteractOptions) {
     return t * t * (3 - 2 * t);
   };
 
-  const crank = (at: Vector3, m: Extract<Motion, { kind: "turn" }>, from: Vector2, to: Vector2, radius: number, lever: number) => {
-    plane.setFromNormalAndCoplanarPoint(axis, at);
+  const crank = (m: Extract<Motion, { kind: "turn" }>, from: Vector2, to: Vector2, radius: number, lever: number) => {
+    plane.setFromNormalAndCoplanarPoint(axis, m.center);
     ray.setFromCamera(from, o.camera);
     if (!ray.ray.intersectPlane(plane, start)) return null;
     ray.setFromCamera(to, o.camera);
     if (!ray.ray.intersectPlane(plane, hit)) return null;
-    const push = start.sub(hit).negate().dot(dir.crossVectors(axis, arm).divideScalar(radius)) / Math.max(radius, lever);
-    toward.copy(hit).sub(m.center);
-    toward.addScaledVector(axis, -toward.dot(axis));
-    const offset = Math.atan2(side.crossVectors(arm, toward).dot(axis), arm.dot(toward));
-    const hold = ramp((2 * toward.length()) / lever - 1) * ramp((0.7 - Math.abs(offset)) / 0.4);
-    return push + hold * (offset - push);
+    const push = toward.copy(hit).sub(start).dot(dir.crossVectors(axis, arm).divideScalar(radius)) / Math.max(radius, lever);
+    start.sub(m.center).addScaledVector(axis, -start.dot(axis));
+    toward.copy(hit).sub(m.center).addScaledVector(axis, -toward.dot(axis));
+    const sweep = Math.atan2(side.crossVectors(start, toward).dot(axis), start.dot(toward));
+    const clear = ramp((4 * Math.min(start.length(), toward.length())) / lever - 1);
+    return clear * sweep + (1 - clear) * push;
   };
 
   const rolled = (at: Vector3, from: Vector2, to: Vector2, radius: number) => {
@@ -245,7 +246,7 @@ export function createInteract(o: InteractOptions) {
     const face = t * t * (3 - 2 * t);
     const edge = face < 1 ? rolled(at, from, to, radius) : 0;
     ray.setFromCamera(to, o.camera);
-    const exact = face <= 0 ? 0 : m.arm ? crank(at, m, from, to, radius, m.arm) : around(at, m);
+    const exact = face <= 0 ? 0 : m.arm ? crank(m, from, to, radius, m.arm) : around(at, m);
     return edge === null || exact === null ? null : face * exact + (1 - face) * edge;
   };
 
@@ -278,8 +279,9 @@ export function createInteract(o: InteractOptions) {
 
   const begin = (t: Target, at: Vector3, e: PointerEvent) => {
     const m = t.grip!.motion;
+    const last = project(at, new Vector2());
     if (m.kind === "turn" && m.arm) outward(at, m, m.arm);
-    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last: project(at, new Vector2()) };
+    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last };
     o.look.enabled = false;
     t.grip!.start?.(at.clone());
   };
@@ -303,7 +305,7 @@ export function createInteract(o: InteractOptions) {
   const offTake = takeTouch((x, y) => {
     if (o.look.paused || held) return false;
     toNdc(x, y, finger);
-    return Math.abs(finger.x) <= 1 && Math.abs(finger.y) <= 1 && !!pickAt(finger);
+    return Math.abs(finger.x) <= 1 && Math.abs(finger.y) <= 1 && !!pickAt(finger, false);
   });
   const offJump = onJump(letGo);
 
@@ -329,6 +331,9 @@ export function createInteract(o: InteractOptions) {
       return;
     }
     if (e.button !== 0 || held) return;
+    const found = pick();
+    hovered = found?.target ?? null;
+    point = found?.point ?? null;
     if (!hovered?.grip || !point) return Object.assign(press, { id: e.pointerId, target: hovered, free: !captured() });
     if (!handUse(true) && !o.intercept?.("click")) begin(hovered, point.clone(), e);
   };
@@ -354,7 +359,7 @@ export function createInteract(o: InteractOptions) {
     if (e.pointerId === press.id) {
       press.id = -1;
       const found = pick();
-      if (o.look.paused || (press.free && captured())) return;
+      if (o.look.paused || (press.free && (captured() || o.look.locking))) return;
       hovered = press.target;
       if ((found?.target ?? null) === press.target) {
         if (found) point = found.point;
