@@ -188,6 +188,11 @@ export function createSound() {
     cancel() {
       tone(out(), "triangle", 520, 260, 0.12, 0.22);
     },
+    fizzle() {
+      const o = out();
+      [0, 0.09, 0.22].forEach((d, i) => tone(o, "square", 340 - i * 70, 110, 0.05 / (i + 1), 0.07, d));
+      burst(o, "highpass", 2600, 0.7, 0.06, 0.3, 900);
+    },
     boing(at?: XYZ) {
       const o = out(at);
       tone(o, "sine", 160, 640, 0.35, 0.5);

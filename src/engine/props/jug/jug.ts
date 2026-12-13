@@ -16,6 +16,7 @@ export interface JugOptions {
   tint?: string;
   item?: string;
   name?: string;
+  sleeping?: boolean;
 }
 
 export type JugEvent = "tipped" | "spilled" | "empty";
@@ -114,6 +115,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
     massVolume = volume;
   };
   reshape();
+  if (o.sleeping) body.sleep();
 
   const listeners: Record<JugEvent, Set<() => void>> = { tipped: new Set(), spilled: new Set(), empty: new Set() };
   const emit = (e: JugEvent) => listeners[e].forEach((fn) => fn());

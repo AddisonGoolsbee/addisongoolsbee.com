@@ -42,6 +42,7 @@ async function distinctColors(page: Page, testId: string) {
 type Oddities = {
   claw: { phase: string; credits: number };
   tilts: Record<string, number>;
+  spins: Record<string, number>;
   loose: { item: string; y: number }[];
   jugs: { id: string; spilling: boolean; at: number[] }[];
   glitching: boolean;
@@ -583,16 +584,23 @@ test.describe("arcade oddities", () => {
     const c = await aimAt(page, "jugs:side0");
     await expect(room(page)).toHaveAttribute("data-hover", "jugs:side0");
     await page.mouse.down();
-    let last = 0;
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
+    await page.evaluate(([cx, cy]) => {
+      const arcade = (window as unknown as { __arcade: Probe }).__arcade;
+      const layer = document.querySelector<HTMLElement>("[data-testid=interact]")!;
+      const hand = document.querySelector<HTMLElement>("[data-testid=crosshair]")!;
+      const rock = () => {
+        if (layer.dataset.grip !== "1") return;
+        const [x, y] = hand.style.translate.split(" ").map(parseFloat);
+        const ahead = arcade.oddities().spins.jugs >= 0 ? 70 : -70;
+        window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true, clientX: cx + x, clientY: cy + y + ahead }));
+        requestAnimationFrame(rock);
+      };
+      requestAnimationFrame(rock);
+    }, [c.x, c.y] as const);
     const fallen = async () => (await odd(page)).loose.some((l) => l.item === "arcade-cartridge" && l.y < 1);
-    for (let n = 0; n < 200 && !(await fallen()); n++) {
-      const tilt = (await odd(page)).tilts.jugs;
-      await page.mouse.move(c.x, c.y + (tilt >= last ? 70 : -70), { steps: 2 });
-      await twoFrames(page);
-      last = tilt;
-    }
+    await expect.poll(fallen, { timeout: 60_000 }).toBe(true);
     await page.mouse.up();
-    expect(await fallen()).toBe(true);
   });
 
   test("the jug row waits, a jug lifts and throws, and the rail keeps you on the disc", async ({ page }) => {

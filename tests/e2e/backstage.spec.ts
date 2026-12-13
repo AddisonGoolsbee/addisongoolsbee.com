@@ -183,19 +183,8 @@ const poseOf = (page: Page, id: string) =>
   });
 
 async function settledPose(page: Page, id: string) {
-  let last: Pose | null = null;
-  await expect
-    .poll(
-      async () => {
-        const now = await poseOf(page, id);
-        const still = !!now && !!last && Math.abs(now.x - last.x) < 0.05 && Math.abs(now.y - last.y) < 0.05;
-        last = now;
-        return still;
-      },
-      { intervals: [250], timeout: 15_000 },
-    )
-    .toBe(true);
-  return last!;
+  await expect(page.getByTestId(`prop-${id}`)).toHaveAttribute("data-resting", "true", SETTLE);
+  return (await poseOf(page, id))!;
 }
 
 async function lift(page: Page, id: string, dy: number) {

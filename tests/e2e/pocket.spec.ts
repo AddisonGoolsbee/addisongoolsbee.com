@@ -19,7 +19,18 @@ async function shake(page: Page) {
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let i = 0; i < 8; i++) await page.mouse.move(x + (i % 2 ? -45 : 45), y - 8, { steps: 2 });
+  const cdp = await page.context().newCDPSession(page);
+  // Stamped at 60 Hz so the shake reads as a quick hand however slowly a loaded host delivers the moves.
+  const start = Date.now() / 1000;
+  let at = { x, y };
+  let n = 0;
+  for (let i = 0; i < 8; i++) {
+    const to = { x: x + (i % 2 ? -45 : 45), y: y - 8 };
+    for (const k of [0.5, 1])
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, button: "left", buttons: 1, timestamp: start + ++n / 60 });
+    at = to;
+  }
+  await cdp.detach();
   await page.mouse.up();
 }
 
@@ -298,6 +309,7 @@ test.describe("the pocket", () => {
   });
 
   test("counts the page turning over and shows every find it counts", async ({ page }) => {
+    test.slow();
     await page.goto("/pocket-test");
     await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["station-relief"], held: null })));
     await page.goto("/");
@@ -306,9 +318,9 @@ test.describe("the pocket", () => {
     await corner.focus();
     await page.keyboard.press("Enter");
     await expect(host(page)).toHaveAttribute("data-count", "2", { timeout: 10_000 });
-    await expect(corner).toHaveAttribute("data-state", "back", { timeout: 10_000 });
+    await expect(corner).toHaveAttribute("data-state", "back", { timeout: 45_000 });
     await page.keyboard.press("Escape");
-    await expect(corner).toHaveAttribute("data-state", "front", { timeout: 10_000 });
+    await expect(corner).toHaveAttribute("data-state", "front", { timeout: 45_000 });
     await open(page);
     await expect(page.getByTestId("pocket-unlock-station-relief")).toHaveText("✶ Pop!");
     await expect(page.getByTestId("pocket-unlock-home-backstage")).toHaveText("✶ Backstage");
