@@ -30,7 +30,17 @@ export const setParticleImageSrc = (src: string) => {
   const next = src.trim();
   setParticleMode(next ? { kind: "image", src: next } : { kind: "circle" });
 };
-export const [recursionLevel, setRecursionLevel] = createSignal(0);
+export const MAX_RECURSION = 100;
+const RECURSION_STORE = "recursion";
+const clampLevel = (n: number) => Math.min(Math.max(Math.floor(n) || 0, 0), MAX_RECURSION);
+const [recursionSignal, setRecursionSignal] = createSignal(clampLevel(Number(sessionStorage.getItem(RECURSION_STORE))));
+export const recursionLevel = recursionSignal;
+export const setRecursionLevel = (n: number) => {
+  const level = clampLevel(n);
+  if (level) sessionStorage.setItem(RECURSION_STORE, String(level));
+  else sessionStorage.removeItem(RECURSION_STORE);
+  setRecursionSignal(level);
+};
 export const [blurbType, setBlurbType] = createSignal<"default" | "secrets">("default");
 export const [secretMessage, setSecretMessage] = createSignal<string>("hello");
 export const [secretMessageVisible, setSecretMessageVisible] = createSignal(false);

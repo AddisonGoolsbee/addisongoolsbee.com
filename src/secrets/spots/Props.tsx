@@ -1,5 +1,6 @@
-import { createSignal, For, onCleanup, onMount, type JSX } from "solid-js";
+import { For, type JSX } from "solid-js";
 import { look, type PropId } from "../look";
+import { portraitCss } from "../render";
 
 const ART: Record<PropId, () => JSX.Element> = {
   hat: () => (
@@ -66,36 +67,32 @@ const PLACE: Record<PropId, { left: number; top: number; width: number; height: 
   sparkles: { left: 0.05, top: 0.02, width: 0.9, height: 0.7 },
 };
 
-export default function Props(props: { image?: HTMLImageElement }) {
-  const [box, setBox] = createSignal<DOMRect | null>(null);
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      setBox(look().props.length ? (props.image?.getBoundingClientRect() ?? null) : null);
-      raf = requestAnimationFrame(tick);
-    };
-    tick();
-    onCleanup(() => cancelAnimationFrame(raf));
-  });
-  const flip = () => look().filters.includes("mirror");
+const RIDER_CSS = new Set(["scale", "transform-origin", "filter"]);
+
+export function PortraitProps(props: { box: { left: number; top: number; width: number; height: number }; front: boolean; delay: string }) {
+  const css = () =>
+    Object.entries(portraitCss(look().filters))
+      .filter(([k]) => RIDER_CSS.has(k))
+      .map(([k, v]) => `${k}: ${v};`)
+      .join(" ");
   return (
-    <For each={look().props}>
-      {(id) => (
-        <div
-          data-testid={`prop-${id}`}
-          aria-hidden="true"
-          class="fixed z-[520] pointer-events-none print:hidden"
-          style={(() => {
-            const b = box();
-            const p = PLACE[id];
-            if (!b) return { display: "none" };
-            const left = flip() ? 1 - p.left - p.width : p.left;
-            return { left: `${b.left + left * b.width}px`, top: `${b.top + p.top * b.height}px`, width: `${p.width * b.width}px`, height: `${p.height * b.height}px` };
-          })()}
-        >
-          {ART[id]()}
-        </div>
-      )}
-    </For>
+    <div
+      data-rides=""
+      aria-hidden="true"
+      class="absolute pointer-events-none print:hidden"
+      style={`left: ${props.box.left}px; top: ${props.box.top}px; width: ${props.box.width}px; height: ${props.box.height}px; ${props.delay} ${css()}`}
+    >
+      <For each={look().props}>
+        {(id) => (
+          <div
+            data-testid={props.front ? `prop-${id}` : undefined}
+            class="absolute"
+            style={{ left: `${PLACE[id].left * 100}%`, top: `${PLACE[id].top * 100}%`, width: `${PLACE[id].width * 100}%`, height: `${PLACE[id].height * 100}%` }}
+          >
+            {ART[id]()}
+          </div>
+        )}
+      </For>
+    </div>
   );
 }

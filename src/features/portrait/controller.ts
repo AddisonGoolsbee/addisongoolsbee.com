@@ -23,6 +23,7 @@ export interface PortraitControllerOptions {
   phone: boolean;
   onMode(mode: PortraitMode, pieces: number): void;
   onMotion(moving: boolean): void;
+  onDrawn?(): void;
 }
 
 export interface PortraitController extends PortraitHandle {
@@ -31,6 +32,7 @@ export interface PortraitController extends PortraitHandle {
   reveal(x: number, y: number): Promise<void>;
   sync(src: string): void;
   attachImage(img: HTMLImageElement | undefined): void;
+  redraw(): void;
   destroy(): void;
 }
 
@@ -140,6 +142,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     }
     sim.writeDyn();
     dirty = !renderer.draw(sim.dyn, sim.capacity, sim.looseStart);
+    o.onDrawn?.();
   };
 
   const checkQuality = (now: number) => {
@@ -343,6 +346,9 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     },
     nudge() {
       wake(300);
+    },
+    redraw() {
+      wake(0);
     },
     fling,
     destroy() {

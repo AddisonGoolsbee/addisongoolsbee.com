@@ -14,6 +14,7 @@ import { buildSky, TAIL } from "./sky";
 import { createWays } from "./ways";
 import { mountIllusions } from "../illusions";
 import { DRIVE_IN } from "../illusions/layout";
+import { mountHidden } from "./hidden";
 
 export interface DriveInStatus {
   delay: number;
@@ -197,6 +198,7 @@ export function createDriveIn(o: DriveInOptions) {
     }),
   );
 
+  rig.own(mountHidden({ scene, world, character, interact, grabber }));
   for (let i = 0; i < 90; i++) world.fixedStep();
   for (const l of loose) {
     l.home.copy(l.body.position);

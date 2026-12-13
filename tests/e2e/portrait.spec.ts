@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { test, expect } from "../support/fixtures";
-import { expectPortrait, nameEl, openHome, portraits } from "../support/site";
+import { expectPortrait, SANDWICH_PORTRAIT, nameEl, openHome, portraits } from "../support/site";
 import type { Page } from "@playwright/test";
 
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
@@ -121,7 +121,7 @@ test.describe("particle portrait", () => {
   test("an animated picture at the tenth high five stays plain until the photo comes back", async ({ page }) => {
     await openHome(page);
     await nameEl(page).click();
-    await expectPortrait(page, "/images/sandwich.webp");
+    await expectPortrait(page, SANDWICH_PORTRAIT);
     await highFives(page, 10);
     await page.waitForTimeout(500);
     await expectPlain(page);
@@ -136,7 +136,7 @@ test.describe("particle portrait", () => {
     await openHome(page);
     await unlockParticles(page);
     await nameEl(page).click();
-    await expectPortrait(page, "/images/sandwich.webp");
+    await expectPortrait(page, SANDWICH_PORTRAIT);
     await expectPlain(page);
 
     await nameEl(page).click();
@@ -178,13 +178,14 @@ test.describe("particle portrait", () => {
     }
   });
 
-  test("only the front copy turns into facets in recursion mode", async ({ page }) => {
+  test("every copy turns into facets in recursion mode", async ({ page }) => {
     await openHome(page, "/?recursion=2");
     await expect(portraits(page)).toHaveCount(3);
     await unlockParticles(page);
     for (const img of (await portraits(page).all()).slice(1)) {
-      expect(await img.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+      expect(await img.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
     }
+    await expect(page.getByTestId("particle-echo")).toBeVisible();
   });
 
   test("printing shows the photo instead of the canvas", async ({ page }) => {

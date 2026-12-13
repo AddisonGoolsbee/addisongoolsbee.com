@@ -19,8 +19,8 @@ import { hidePlaces, printBack } from "../secrets/places";
 import { look } from "../secrets/look";
 import { settleCard } from "../features/space/settle";
 
-import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel } from "../utils/state";
-import { printer } from "../utils/handlers";
+import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel, MAX_RECURSION } from "../utils/state";
+import { preloadSandwich, printer } from "../utils/handlers";
 import LookDriver, { applyLookNow } from "../secrets/Driver";
 import LookDefs from "../secrets/LookDefs";
 import KumquatHint from "../components/KumquatHint";
@@ -37,7 +37,6 @@ const Home: Component = () => {
   });
   let imgRef;
 
-  const sandwichURL = "/images/sandwich.webp";
   const printerURL = "/images/printer.png";
 
   const [topPoint, setTopPoint] = createSignal(window.innerHeight);
@@ -45,26 +44,19 @@ const Home: Component = () => {
   const [isProfileLoaded, setIsProfileLoaded] = createSignal(false);
   const [frontImage, setFrontImage] = createSignal<HTMLImageElement>();
 
-  // Read initial recursion level from URL
+  const fromUrl = new URLSearchParams(window.location.search).get("recursion");
+  if (fromUrl !== null) setRecursionLevel(Number(fromUrl));
   createEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const level = parseInt(params.get("recursion") || "0");
-    const isMobile = window.innerWidth < 640;
-    setRecursionLevel(Math.min(level, isMobile ? 10 : 10));
+    const level = recursionLevel();
+    const url = new URL(window.location.href);
+    if (level) url.searchParams.set("recursion", String(level));
+    else url.searchParams.delete("recursion");
+    if (url.href !== window.location.href) history.replaceState(history.state, "", url);
   });
 
   const handleRecursion = () => {
-    const currentLevel = recursionLevel();
-    const newLevel = Math.min(currentLevel + 1, 10);
-    setRecursionLevel(newLevel);
-    const url = new URL(window.location.href);
-    url.searchParams.set("recursion", newLevel.toString());
-    window.location.href = url.toString();
-
-    // Force reload if we're already at max recursion
-    if (currentLevel === 10) {
-      window.location.reload();
-    }
+    if (recursionLevel() >= MAX_RECURSION) return window.location.reload();
+    setRecursionLevel(recursionLevel() + 1);
   };
 
   onMount(() => {
@@ -73,8 +65,7 @@ const Home: Component = () => {
     img.src = profileSrc();
 
     setTimeout(() => {
-      const img = new Image();
-      img.src = sandwichURL;
+      preloadSandwich();
       const printerImg = new Image();
       printerImg.src = printerURL;
     }, 0);

@@ -1,8 +1,11 @@
-import { type Component, createSignal, For, Show } from "solid-js";
+import { type Component, createSignal, For, onCleanup, Show } from "solid-js";
 import { recursionLevel } from "../utils/state";
+import { copyDelay, copyStep } from "../utils/recursion";
+import { PortraitProps } from "../secrets/spots/Props";
 import { look } from "../secrets/look";
 import { portraitCss } from "../secrets/render";
 import { portraitHidesImage } from "../features/portrait/ParticlePortrait";
+import { isSandwich } from "../utils/handlers";
 
 type Props = {
   src: string;
@@ -11,11 +14,14 @@ type Props = {
   firstImageRef?: (el: HTMLImageElement) => void;
 };
 
-const isMobile = window.innerWidth < 640;
-const OFFSET = isMobile ? 20 : 40;
+type Box = { left: number; top: number; width: number; height: number };
 
 const RecursiveImageStack: Component<Props> = (props) => {
   const [showInput, setShowInput] = createSignal(false);
+  const [box, setBox] = createSignal<Box | null>(null);
+  const ro = new ResizeObserver(([e]) => measure(e.target as HTMLImageElement));
+  onCleanup(() => ro.disconnect());
+  const measure = (img: HTMLImageElement) => setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
 
   const handleTripleTap = () => {
     const now = Date.now();
@@ -51,36 +57,46 @@ const RecursiveImageStack: Component<Props> = (props) => {
       </Show>
       <For each={Array(Math.max(recursionLevel(), 0) + 1)}>
         {(_, index) => {
-          const wrapperStyle = `
-          transform: translate(${index() * OFFSET}px, ${-index() * OFFSET}px);
-          z-index: ${-index()};
-        `;
-          const baseImgStyle = `
-  bottom: ${index() * OFFSET}px;          /* vertical offset on the bitmap */
-  animation-delay: ${index() * 0.1}s;
-`;
+          const level = () => recursionLevel();
+          const delay = () => `animation-delay: ${copyDelay(index(), level()).toFixed(3)}s;`;
+          const css = () => Object.entries(portraitCss(look().filters)).map(([k, v]) => `${k}: ${v};`).join(" ");
           return (
             <div
-              style={wrapperStyle}
-              class="absolute will-change-transform w-full h-full overflow-hidden flex items-end justify-center"
+              style={`transform: translate(${index() * copyStep(level())}px, ${-index() * copyStep(level())}px); z-index: ${-index()};`}
+              class="absolute w-full h-full flex items-end justify-center"
             >
               <img
                 src={props.src}
                 alt="Addison"
                 data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
+                data-echo={index() > 0 && portraitHidesImage() ? "" : undefined}
+                data-turned={look().persona.turn && props.src === look().persona.portrait ? "" : undefined}
                 class="w-5/6 sm:w-full h-auto max-h-full object-contain opacity-0 animate-slide-up transition-opacity duration-500"
-                style={`${baseImgStyle} ${Object.entries(portraitCss(look().filters)).map(([k, v]) => `${k}: ${v};`).join(" ")}`}
+                classList={{ "max-w-[440px]": isSandwich(props.src) }}
+                style={`${delay()} ${css()}`}
                 decoding="async"
                 fetchpriority={index() === 0 ? "high" : "low"}
                 draggable="false"
+                onAnimationEnd={(e) => e.animationName.startsWith("slideUp") && (e.currentTarget.dataset.settled = "")}
                 ref={(el) => {
                   if (index() === 0) {
                     props.ref?.(el);
                     props.firstImageRef?.(el);
+                    ro.observe(el);
                   }
                 }}
-                onLoad={index() === 0 ? props.onLoad : undefined}
+                onLoad={
+                  index() === 0
+                    ? (e) => {
+                        measure(e.currentTarget);
+                        props.onLoad();
+                      }
+                    : undefined
+                }
               />
+              <Show when={look().props.length && box()}>
+                {(b) => <PortraitProps box={b()} front={index() === 0} delay={delay()} />}
+              </Show>
             </div>
           );
         }}

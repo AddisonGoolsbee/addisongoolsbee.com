@@ -423,3 +423,26 @@
     animation: none !important;
   }
 }
+
+.pk-juke {
+  padding: 2px 14px 10px;
+}
+.pk-juke h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+.pk-tracks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pk-track {
+  cursor: pointer;
+}
+.pk-track[aria-pressed="true"] {
+  background: rgba(255, 207, 63, 0.3);
+}

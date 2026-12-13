@@ -13,11 +13,12 @@ test("printing turns Addison into a printer with a printer resume", async ({ pag
   expect(pdf.headers()["content-type"]).toContain("pdf");
 });
 
-test("printing from sandwich mode still shows the default blurb", async ({ page }) => {
+test("printing from sandwich mode shows the printer's own blurb, not the sandwich's", async ({ page }) => {
   await openHome(page);
   await nameEl(page).click();
   await expect(nameEl(page)).toHaveText("Sandwich");
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await expect(nameEl(page)).toHaveText("Printer");
-  await expect(blurb(page)).toContainText("Howdy! I'm an Amazon software engineer");
+  await expect(blurb(page)).toContainText("I'm a printer");
+  await expect(blurb(page)).not.toContainText("I'm a sandwich");
 });

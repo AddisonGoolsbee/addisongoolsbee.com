@@ -53,6 +53,9 @@ export const WAIT_MS = 20_000;
 
 let waiting: ReturnType<typeof setTimeout> | undefined;
 
+const NAME_BLURB =
+  "Howdy! Took you long enough. Hidden text, a tab title, a font, a long wait, and now you finally know my real name. Don't spread it around. Same face, same guy, I just like hearing it said right.";
+
 export async function name(step: number) {
   clearTimeout(waiting);
   const next = await link(`name-${step + 1}`);
@@ -71,6 +74,6 @@ export async function name(step: number) {
     setNameStep(null);
     pocket.unlock("my-name-is");
     pocket.unlock("jukebox");
-    showMoves([{ channel: "persona", id: "my-name-is", data: { name: shown } }]);
+    showMoves([{ channel: "persona", id: "my-name-is", data: { name: shown, blurb: NAME_BLURB } }]);
   }
 }

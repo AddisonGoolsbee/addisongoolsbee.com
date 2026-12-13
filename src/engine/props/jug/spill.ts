@@ -21,7 +21,10 @@ export interface Floor {
   point: Vector3;
   normal: Vector3;
   pools: boolean;
+  body: Body | null;
 }
+
+export type Sink = (point: Vector3, volume: number, body: Body | null) => boolean;
 
 interface Drop {
   p: Vector3;
@@ -69,6 +72,7 @@ export class Spill {
   readonly drops: Drop[] = [];
   readonly puddles: Puddle[] = [];
   readonly blobs: FreeBlob[] = [];
+  readonly sinks = new Set<Sink>();
   private mesh: InstancedMesh;
   private off: () => void;
   private clock = 0;
@@ -96,12 +100,17 @@ export class Spill {
   floor(from: Vector3, down: Vector3, ignore: Body | null): Floor | null {
     const hit = this.world.raycast(from, down, 12, (b) => b !== ignore);
     if (!hit) return null;
-    return { point: hit.point, normal: hit.normal.clone(), pools: !hit.body || hit.body.kind === "static" };
+    return { point: hit.point, normal: hit.normal.clone(), pools: !hit.body || hit.body.kind === "static", body: hit.body ?? null };
+  }
+
+  private soaked(at: Vector3, volume: number, body: Body | null) {
+    for (const sink of this.sinks) if (sink(at, volume, body)) return true;
+    return false;
   }
 
   pour(p: Vector3, v: Vector3, volume: number, floor: Floor | null, source: Body | null = null) {
     if (this.drops.length >= SPILL.drops) {
-      if (floor?.pools) this.pool(floor.point, floor.normal, volume, source);
+      if (floor && !this.soaked(floor.point, volume, floor.body) && floor.pools) this.pool(floor.point, floor.normal, volume, source);
       return;
     }
     this.drops.push({ p: p.clone(), v: v.clone(), age: 0, size: 0.018 + this.random() * 0.016, volume, floor, source });
@@ -183,7 +192,7 @@ export class Spill {
       d.p.addScaledVector(d.v, h);
       const f = d.floor;
       const depth = f ? s.subVectors(d.p, f.point).dot(f.normal) : 1;
-      if (f && depth <= 0 && f.pools) this.pool(d.p.addScaledVector(f.normal, -depth), f.normal, d.volume, d.source);
+      if (f && depth <= 0 && !this.soaked(d.p.addScaledVector(f.normal, -depth), d.volume, f.body) && f.pools) this.pool(d.p, f.normal, d.volume, d.source);
       if (depth <= 0 || d.age > SPILL.dropLife) continue;
       this.drops[alive++] = d;
       const fade = Math.min(1, (SPILL.dropLife - d.age) * 3);
@@ -213,8 +222,9 @@ export class Spill {
       const hit = speed > 1e-4 ? this.world.raycast(b.p, dir.copy(b.v).divideScalar(speed), speed * h + radius, (x) => x !== b.ignore) : null;
       if (hit) {
         if (hit.body?.dynamic) hit.body.applyImpulse(s.copy(b.v).multiplyScalar(b.volume * 1000), hit.point);
-        if (!hit.body || hit.body.kind === "static") {
-          this.pool(hit.point, hit.normal, b.volume);
+        const soaked = this.soaked(hit.point, b.volume, hit.body ?? null);
+        if (soaked || !hit.body || hit.body.kind === "static") {
+          if (!soaked) this.pool(hit.point, hit.normal, b.volume);
           this.scene.remove(b.mesh);
           (b.mesh.material as { dispose(): void }).dispose();
           this.blobs.splice(this.blobs.indexOf(b), 1);
@@ -264,6 +274,15 @@ export function acquireSpill(world: World, scene: Object3D) {
   }
   s.users++;
   return s;
+}
+
+export function onSoak(world: World, scene: Object3D, sink: Sink) {
+  const s = acquireSpill(world, scene);
+  s.sinks.add(sink);
+  return () => {
+    s.sinks.delete(sink);
+    releaseSpill(world);
+  };
 }
 
 export function releaseSpill(world: World) {
