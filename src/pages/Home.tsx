@@ -100,7 +100,6 @@ const Home: Component = () => {
     window.addEventListener("beforeprint", handlePrint);
     updateTopPoint();
 
-    fetch("/suspicious.json");
     onCleanup(hidePlaces());
 
     console.log("blurry face");

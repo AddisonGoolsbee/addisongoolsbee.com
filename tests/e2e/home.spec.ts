@@ -62,12 +62,17 @@ test.describe("initial load", () => {
   });
 });
 
-test("requests /suspicious.json and logs a hint on load", async ({ page }) => {
+const HINT_FILE = "/open-me-this-file-is-a-secret-hint.json";
+
+test("the secret hint file is the first thing the page requests, and the console logs a hint", async ({ page }) => {
   const logs: string[] = [];
   page.on("console", (message) => logs.push(message.text()));
-  const suspicious = page.waitForResponse((response) => new URL(response.url()).pathname === "/suspicious.json");
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+  const hint = page.waitForResponse((response) => new URL(response.url()).pathname === HINT_FILE);
   await openHome(page);
-  const response = await suspicious;
+  const response = await hint;
+  expect(requests.filter((path) => path !== "/" && path !== "/@vite/client")[0]).toBe(HINT_FILE);
   expect(response.status()).toBe(200);
   expect(await response.json()).toEqual(expect.objectContaining({ version: expect.any(String) }));
   await expect.poll(() => logs).toContain("blurry face");
