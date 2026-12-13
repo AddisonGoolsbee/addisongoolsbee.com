@@ -1,10 +1,11 @@
-import { test, expect, readProbe } from "../support/fixtures";
+import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, changelog, expectPortrait, SANDWICH_PORTRAIT, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 
-const emojiDrawn = async (page: import("@playwright/test").Page) => (await readProbe(page)).canvasText;
+const emojiDrawn = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => [...new Set([...document.querySelectorAll("[data-testid=starfield] .star[data-sprite]")].map((e) => e.textContent ?? ""))]);
 
 for (const spelling of ["bicycle man", "BICYCLE MAN", "bicycleman"]) {
-  test(`typing '${spelling}' unlocks emoji particles`, async ({ page }) => {
+  test(`typing '${spelling}' turns the stars into emoji`, async ({ page }) => {
     await openHome(page);
     expect(await emojiDrawn(page)).toEqual([]);
     await typeSecret(page, spelling);
