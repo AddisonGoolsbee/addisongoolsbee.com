@@ -36,7 +36,19 @@ for (const width of widths.split(",").map(Number)) {
   await page.goto(base);
   await page.getByAltText("Addison", { exact: true }).first().waitFor();
   await page.waitForTimeout(2500);
-  const press = async (locator) => (phone ? locator.tap() : locator.click());
+  const press = async (locator) => {
+    await locator.waitFor();
+    let box = await locator.boundingBox();
+    for (let still = 0; still < 3; ) {
+      await page.waitForTimeout(60);
+      const next = await locator.boundingBox();
+      still = next && box && Math.abs(next.x - box.x) < 0.5 && Math.abs(next.y - box.y) < 0.5 ? still + 1 : 0;
+      box = next;
+    }
+    const x = box.x + box.width / 2;
+    const y = box.y + Math.min(box.height / 2, 30);
+    return phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  };
   const recurse = async () => {
     await press(page.getByRole("button", { name: "changelog", exact: true }));
     await press(page.locator("[data-testid^=changelog-card]").first());

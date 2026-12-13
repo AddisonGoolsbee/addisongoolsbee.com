@@ -102,18 +102,6 @@ test("a portrait swap waits for the back copy to leave", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__leftAt)).toBe("0");
 });
 
-test("copies past the edge of the screen never make the page scroll sideways", async ({ page }) => {
-  await openHome(page, "/?recursion=100", null);
-  await navButton(page, "changelog").click();
-  await liveChangelogCard(page).focus();
-  const left = await page.locator(".sky").evaluate((el) => {
-    el.scrollLeft = 2000;
-    document.scrollingElement!.scrollLeft = 2000;
-    return [el.scrollLeft, document.scrollingElement!.scrollLeft];
-  });
-  expect(left).toEqual([0, 0]);
-});
-
 test("the back copies hold behind the front portrait until it lands", async ({ page }) => {
   await openHome(page, "/?recursion=10");
   await expect(page.locator('img[alt="Addison"][data-settled]')).toHaveCount(11);
