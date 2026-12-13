@@ -123,7 +123,32 @@ async function mast(h) {
   h.mark("after wheel", await hud(h));
 }
 
+async function mastWithFlag(h) {
+  await toMoon(h);
+  await lock(h);
+  for (let i = 0; i < 3 && (await hud(h)).flag !== "held"; i++) {
+    const f = await seek(h, /flag/, { yaw: [-40, 40], pit: [-60, -10], step: 8 });
+    h.mark("flag seen", f);
+    await click(h);
+    await h.sleep(800);
+  }
+  h.mark("flag", (await hud(h)).flag);
+  await pitchTo(h, 0);
+  await turn(h, 34);
+  const r = await navTo(h, TARGETS.hatch, { stop: 2.2, label: "to hatch" });
+  h.mark("at hatch", r && r.d);
+  const s = await seek(h, /mast/, { yaw: [-150, 150], pit: [-70, 10], step: 8 });
+  h.mark("mast seen", s);
+  await h.sound("tap mast holding flag");
+  await click(h);
+  await h.sleep(2500);
+  await h.sound("after");
+  await h.shot("mast-flag");
+  h.mark("after tap", { hud: await hud(h), toast: await toast(h), found: await found(h) });
+}
+
 export const sessions = [
+  { name: "finds-mast-flag", audio: true, run: mastWithFlag },
   { name: "finds-rocks", run: rocks },
   { name: "finds-mast", audio: true, run: mast },
 ];
