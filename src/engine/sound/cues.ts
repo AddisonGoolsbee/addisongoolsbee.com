@@ -30,7 +30,7 @@ export const CUES: Record<string, Cue> = {
     rule: { gap: 0.04, priority: 1 },
     play: (v, t, _o, r) => run(v, t + 0.02, [pick(r, [7, 8]), 10], 0.05, 0.035, r),
   },
-  "highfive.explode": {
+  "face.explode": {
     rule: { gap: 1, priority: 3 },
     play: (v, t, _o, r) => {
       v.glide(t, 130, 34, 0.36, 0.75);

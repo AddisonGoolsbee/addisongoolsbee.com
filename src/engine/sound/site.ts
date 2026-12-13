@@ -4,7 +4,7 @@ import { siteAudio } from "../audio/context";
 export { unlockAudio } from "../audio/context";
 import { blurbType, changelogVisible, partyModeActive, recursionLevel } from "../../utils/state";
 import { takeover } from "../../utils/takeover";
-import { portraitBurst } from "../../features/portrait/bus";
+import { highFiveExplosion } from "../../features/portrait/bus";
 import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
 import { bindLayer, sample, sfx } from "./index";
@@ -93,7 +93,7 @@ function watchSignals() {
     flip(() => blurbType() === "secrets", "secrets.open", "secrets.close");
     flip(partyModeActive, "party.on", "party.off");
     createEffect(on(recursionLevel, (n, prev) => n > (prev ?? 0) && sfx("recursion", { value: n }), { defer: true }));
-    createEffect(on(portraitBurst, (b) => b && !calm() && sfx("highfive.explode"), { defer: true }));
+    createEffect(on(highFiveExplosion, (b) => b && !calm() && sfx("face.explode"), { defer: true }));
     createEffect(on(takeover, (now) => now === "travel" && sfx("travel.go", { kind: calm() ? "calm" : "" }), { defer: true }));
   });
 }
