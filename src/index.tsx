@@ -7,6 +7,10 @@ import Pocket from "./pocket/Mount";
 import { createSignal, lazy, Match, onMount, Show, Switch, type Component } from "solid-js";
 import { trollKey, trollLabel } from "./secrets/troll/host";
 import type { TypingMode } from "./components/SecretTypingOverlay";
+import { installSound } from "./engine/sound/loader";
+
+installSound();
+const Sound = lazy(() => import("./engine/sound/Route"));
 
 const Typing = () => {
   const location = useLocation();
@@ -38,6 +42,7 @@ const Site = () => (
         {props.children}
         <Pocket />
         <Typing />
+        <Sound />
       </>
     )}
   >

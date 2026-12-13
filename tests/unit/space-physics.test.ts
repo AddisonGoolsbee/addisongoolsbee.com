@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calm, lively, releaseVelocity, springStep, Toy } from "../../src/features/space/physics";
-import { cardSpan, layout, portraitX } from "../../src/features/space/layout";
+import { cardSpan, earX, layout, portraitX } from "../../src/features/space/layout";
 
 function run(toy: Toy, seconds: number, dt = 1 / 60, each?: (toy: Toy) => void) {
   for (let t = 0; t < seconds; t += dt) {
@@ -226,17 +226,30 @@ describe("layout", () => {
 });
 
 describe("card span", () => {
-  it("hugs the portrait on wide screens and keeps the old split on narrow ones", () => {
-    expect(cardSpan(640, 800).left).toBeCloseTo(640 * 0.45);
+  it("centers the card between the right ear and the right edge at every width", () => {
     for (const [w, h] of [
+      [640, 800],
+      [1024, 768],
       [1280, 800],
+      [1440, 900],
+      [1920, 1080],
       [2560, 1080],
       [3440, 1440],
     ]) {
       const { left, right } = cardSpan(w, h);
-      expect(left - portraitX(w, h)).toBeCloseTo(h * 0.31);
-      expect(right).toBeLessThanOrEqual(w * 0.95);
-      expect(right - left).toBeGreaterThan(600);
+      const ear = earX(w, h);
+      expect(ear).toBeGreaterThan(portraitX(w, h));
+      expect(left - ear).toBeCloseTo(w - right);
+      expect(left - ear).toBeGreaterThanOrEqual((w - ear) * 0.09 - 0.01);
+      expect(right - left).toBeLessThanOrEqual(w >= 1536 && h >= 1000 ? 864 : 768);
     }
+  });
+
+  it("keeps the laptop placement", () => {
+    const { left, right } = cardSpan(1280, 800);
+    expect(left).toBeGreaterThan(515);
+    expect(left).toBeLessThan(540);
+    expect(right).toBeGreaterThan(1200);
+    expect(right).toBeLessThan(1220);
   });
 });

@@ -17,7 +17,9 @@ import { take } from "../engine/handoff";
 import { keys } from "../secrets/keys";
 import { hidePlaces, printBack } from "../secrets/places";
 import { look } from "../secrets/look";
+import { sizeOf } from "../secrets/render";
 import { settleCard } from "../features/space/settle";
+import { takePointArrival } from "../features/space/arrive";
 
 import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel, MAX_RECURSION } from "../utils/state";
 import { preloadSandwich, printer } from "../utils/handlers";
@@ -32,9 +34,33 @@ const Home: Component = () => {
   applyLookNow();
   const arrival = take();
   let sky!: HTMLDivElement;
+  let veil: HTMLDivElement | undefined;
+  const point = takePointArrival();
+  const [entering, setEntering] = createSignal(point);
   onMount(() => {
     if (arrival?.edge === "card") void settleCard(sky);
+    if (point) void enter();
   });
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const mounted = () =>
+    new Promise<void>((done) => {
+      const card = () => sky.querySelector("[data-testid=blurb]");
+      if (card()) return done();
+      const watch = new MutationObserver(() => card() && (watch.disconnect(), done()));
+      watch.observe(sky, { childList: true, subtree: true });
+    });
+  const enter = async () => {
+    await mounted();
+    await frame();
+    await frame();
+    const stars = sky.querySelector<HTMLElement>("[data-testid=starfield]")!;
+    const timing = { duration: 650, easing: "cubic-bezier(.3,0,.4,1)", fill: "both" } as const;
+    const fade = stars.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    veil!.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+    await fade.finished;
+    setEntering(false);
+    fade.cancel();
+  };
   let imgRef;
 
   const printerURL = "/images/printer.png";
@@ -109,7 +135,10 @@ const Home: Component = () => {
   };
 
   return (
-    <div ref={sky} class="sky h-[100dvh] overflow-hidden relative">
+    <div ref={sky} data-enter={entering() ? "point" : undefined} class="sky h-[100dvh] overflow-hidden relative">
+      <Show when={entering()}>
+        <div ref={veil} data-enter-veil class="absolute inset-0 bg-space" />
+      </Show>
       <LookDriver />
       <LookDefs />
       <Starfield />
@@ -127,9 +156,10 @@ const Home: Component = () => {
       <Show when={isProfileLoaded()}>
         <div data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
           <div
-            class={`absolute w-5/6 h-9/10 -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
+            class={`absolute -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
               partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"
             }`}
+            style={{ width: `${(500 / 6) * sizeOf(look().filters)}%`, height: `${90 * sizeOf(look().filters)}%` }}
           >
             <Moon image={frontImage()} />
             <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />

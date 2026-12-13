@@ -252,7 +252,6 @@ const Projects: Component = () => {
       <header class="pj-in absolute top-0 inset-x-0 z-20 flex items-start gap-2 sm:gap-3 p-3 sm:p-5 pointer-events-none">
         <HomePill
           scene={() => root}
-          toward="ring"
           testid="projects-home"
           class="press paper pointer-events-auto shrink-0 flex items-center gap-1.5 rounded-full pl-3 pr-4 py-2 font-display font-medium text-ink"
         >

@@ -1,0 +1,268 @@
+import type { CueOptions } from "./index";
+import { cents, hz, jitter, pick, type Rand } from "./scale";
+import type { Rule } from "./scheduler";
+import type { Voices } from "./voices";
+
+export interface Cue {
+  rule?: Rule;
+  play(v: Voices, t: number, o: CueOptions, r: Rand): number;
+}
+
+const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
+const note = (r: Rand, steps: readonly number[]) => cents(hz(pick(r, steps)), jitter(r, 6));
+const run = (v: Voices, t: number, steps: readonly number[], gap: number, gain: number, r: Rand, kind: "bell" | "pluck" = "bell", decay = 0.8) =>
+  Math.max(...steps.map((s, i) => v[kind](t + i * gap + jitter(r, 0.004) + 0.004, cents(hz(s), jitter(r, 5)), gain * (1 - i * 0.08), decay)));
+const impact = (o: CueOptions) => clamp((o.speed ?? 0) / 1800);
+
+export const CUES: Record<string, Cue> = {
+  "ui.hover": {
+    rule: { gap: 0.05, max: 2 },
+    play: (v, t, _o, r) => v.pluck(t, note(r, [10, 11, 12]), 0.022, 0.06, 0),
+  },
+  "ui.press": {
+    rule: { gap: 0.03 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 3200 + jitter(r, 300), 0.03);
+      return v.pluck(t, note(r, [5, 6, 7]), 0.07, 0.12, 0.25);
+    },
+  },
+  highfive: {
+    rule: { gap: 0.04, priority: 1 },
+    play: (v, t, _o, r) => run(v, t + 0.02, [pick(r, [7, 8]), 10], 0.05, 0.035, r),
+  },
+  name: {
+    rule: { gap: 0.06 },
+    play: (v, t, _o, r) => {
+      const f = note(r, [2, 3, 4]);
+      v.glide(t, f, f * 2, 0.07, 0.11);
+      return v.pluck(t + 0.07, f * 3, 0.03, 0.1, 0);
+    },
+  },
+  "panel.open": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.air(t, 500, 2600, 0.035, 0.26);
+      return run(v, t, [3, 5], 0.07, 0.055, r, "pluck", 0.22);
+    },
+  },
+  "panel.close": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.air(t, 2400, 500, 0.03, 0.22);
+      return run(v, t, [5, 3], 0.07, 0.045, r, "pluck", 0.2);
+    },
+  },
+  "secrets.open": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.air(t, 700, 3200, 0.03, 0.3);
+      return run(v, t, [8, 10, 12], 0.06, 0.04, r, "bell", 0.6);
+    },
+  },
+  "secrets.close": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.air(t, 3000, 600, 0.025, 0.24);
+      return run(v, t, [10, 8], 0.06, 0.035, r, "bell", 0.4);
+    },
+  },
+  "pocket.open": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.knock(t, hz(0), 0.06, 0.1);
+      return run(v, t + 0.03, [3, 5], 0.06, 0.045, r, "pluck", 0.18);
+    },
+  },
+  "pocket.close": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      run(v, t, [5, 3], 0.05, 0.035, r, "pluck", 0.14);
+      return v.knock(t + 0.09, hz(-2), 0.05, 0.1);
+    },
+  },
+  "pocket.find": {
+    rule: { gap: 0.3, priority: 2 },
+    play: (v, t, _o, r) => {
+      v.knock(t, hz(-1), 0.05, 0.09);
+      v.tick(t + 0.3, 6000, 0.02, 0.02);
+      return run(v, t + 0.04, [5, 7, 8, 10], 0.075, 0.05, r, "bell", 1);
+    },
+  },
+  "pocket.combine": {
+    rule: { gap: 0.2, priority: 1 },
+    play: (v, t, _o, r) => run(v, t, [3, 8], 0.1, 0.05, r, "bell", 0.6),
+  },
+  "pocket.nope": {
+    rule: { gap: 0.2 },
+    play: (v, t, _o, r) => run(v, t, [2, 0], 0.08, 0.05, r, "pluck", 0.16),
+  },
+  "pocket.pick": {
+    rule: { gap: 0.05 },
+    play: (v, t, _o, r) => v.pluck(t, note(r, [8, 10]), 0.04, 0.1, 0.2),
+  },
+  "pocket.whoosh": {
+    rule: { gap: 0.5 },
+    play: (v, t) => v.air(t, 400, 3000, 0.035, 1.2, 0.9),
+  },
+  "type.key": {
+    rule: { gap: 0.012, max: 4 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 3600 + jitter(r, 700), 0.03, 0.01);
+      return v.pluck(t, note(r, [12, 13, 14, 15]), 0.014, 0.05, 0);
+    },
+  },
+  "type.erase": {
+    rule: { gap: 0.012, max: 4 },
+    play: (v, t, _o, r) => v.tick(t, 1900 + jitter(r, 200), 0.025, 0.012),
+  },
+  "type.right": {
+    rule: { gap: 0.4, priority: 2 },
+    play: (v, t, _o, r) => {
+      v.air(t, 800, 4000, 0.025, 0.4);
+      return run(v, t, [5, 8, 10, 12], 0.055, 0.055, r, "bell", 1.1);
+    },
+  },
+  "type.wrong": {
+    rule: { gap: 0.4 },
+    play: (v, t, _o, r) => run(v, t, [4, 2], 0.1, 0.04, r, "pluck", 0.2),
+  },
+  "toy.grab": {
+    rule: { gap: 0.08 },
+    play: (v, t, o, r) => {
+      const base = hz(o.kind === "moon" ? -2 : 1);
+      v.glide(t, cents(base, jitter(r, 20)), base * 1.5, 0.05, 0.12);
+      return v.knock(t, base, 0.03, 0.08);
+    },
+  },
+  "toy.throw": {
+    rule: { gap: 0.1 },
+    play: (v, t, o) => {
+      const s = impact(o);
+      return v.air(t, 300, 900 + 2400 * s, 0.015 + 0.05 * s, 0.25 + 0.25 * s, 0.8);
+    },
+  },
+  "toy.poke": {
+    rule: { gap: 0.06 },
+    play: (v, t, o, r) => {
+      const f = note(r, o.kind === "moon" ? [0, 1] : [3, 4]);
+      v.glide(t, f, f * 1.33, 0.05, 0.09);
+      return v.pluck(t + 0.05, f * 2, 0.025, 0.12, 0);
+    },
+  },
+  "toy.bump": {
+    rule: { gap: 0.05, max: 3 },
+    play: (v, t, o, r) => {
+      const s = impact(o);
+      const base = o.kind === "moon" ? -5 : -1;
+      const f = cents(hz(base + Math.round(s * 5)), jitter(r, 10));
+      if (o.kind !== "moon") v.bell(t, f * 2, 0.01 + 0.04 * s, 0.25);
+      return v.knock(t, f, 0.02 + 0.13 * s, 0.07 + 0.08 * s);
+    },
+  },
+  "toy.clash": {
+    rule: { gap: 0.07, max: 2 },
+    play: (v, t, o, r) => {
+      const s = impact(o);
+      v.knock(t, cents(hz(-1 + Math.round(s * 3)), jitter(r, 10)), 0.03 + 0.1 * s, 0.1);
+      return run(v, t + 0.005, [pick(r, [8, 9]), 10 + Math.round(s * 2)], 0.012, 0.015 + 0.04 * s, r, "bell", 0.35 + 0.3 * s);
+    },
+  },
+  "face.scatter": {
+    rule: { gap: 0.3, priority: 1 },
+    play: (v, t, o, r) => {
+      const n = o.kind === "burst" ? 12 : 7;
+      v.air(t, 3200, 700, o.kind === "burst" ? 0.045 : 0.025, 0.5);
+      let end = t;
+      for (let i = 0; i < n; i++) end = Math.max(end, v.pluck(t + r() * 0.35, note(r, [10, 11, 12, 13, 14, 15, 16]), 0.012 + r() * 0.012, 0.08, 0));
+      return end;
+    },
+  },
+  "face.fling": {
+    rule: { gap: 0.05 },
+    play: (v, t, _o, r) => {
+      let end = t;
+      for (let i = 0; i < 3; i++) end = Math.max(end, v.pluck(t + r() * 0.12, note(r, [12, 13, 14, 15]), 0.012, 0.07, 0));
+      return end;
+    },
+  },
+  "travel.go": {
+    rule: { gap: 0.5, priority: 2 },
+    play: (v, t, o) => {
+      const dur = o.kind === "calm" ? 0.22 : 0.76;
+      v.air(t, 220, 2200, 0.05, dur, 0.8);
+      return v.glide(t, hz(-5), hz(5), 0.04, dur);
+    },
+  },
+  "travel.back": {
+    rule: { gap: 0.5, priority: 2 },
+    play: (v, t, o) => {
+      const dur = o.kind === "calm" ? 0.22 : 0.76;
+      v.air(t, 2200, 260, 0.045, dur, 0.8);
+      return v.glide(t, hz(5), hz(-5), 0.035, dur);
+    },
+  },
+  route: {
+    rule: { gap: 0.4 },
+    play: (v, t, _o, r) => run(v, t + 0.05, [0, 5], 0.09, 0.035, r, "bell", 0.9),
+  },
+  "tile.hover": {
+    rule: { gap: 0.04, max: 2 },
+    play: (v, t, _o, r) => v.pluck(t, note(r, [12, 13, 14]), 0.018, 0.05, 0),
+  },
+  "tile.open": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.air(t, 600, 2800, 0.03, 0.3);
+      return run(v, t, [5, 8], 0.07, 0.05, r, "bell", 0.6);
+    },
+  },
+  "tile.close": {
+    rule: { gap: 0.15, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.air(t, 2600, 600, 0.025, 0.26);
+      return run(v, t, [8, 5], 0.07, 0.04, r, "pluck", 0.2);
+    },
+  },
+  "zoom.detent": {
+    rule: { gap: 0.025, max: 3 },
+    play: (v, t, o) => v.pluck(t, hz(5 + Math.round(o.value ?? 0)), 0.02, 0.05, 0.4),
+  },
+  "zoom.limit": {
+    rule: { gap: 0.25 },
+    play: (v, t, o) => v.knock(t, hz((o.value ?? 0) > 0 ? 3 : -2), 0.05, 0.09),
+  },
+  "view.reset": {
+    rule: { gap: 0.3, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.air(t, 2400, 400, 0.03, 0.45);
+      return run(v, t, [10, 8, 7, 5], 0.06, 0.035, r, "pluck", 0.18);
+    },
+  },
+  reset: {
+    rule: { gap: 0.5, priority: 2 },
+    play: (v, t, _o, r) => {
+      v.air(t, 3000, 300, 0.035, 0.6);
+      return run(v, t, [12, 10, 8, 7, 5, 3, 0], 0.05, 0.035, r, "pluck", 0.22);
+    },
+  },
+  "party.on": {
+    rule: { gap: 0.3, priority: 1 },
+    play: (v, t, _o, r) => run(v, t, [5, 7, 8, 10, 12], 0.045, 0.04, r, "bell", 0.5),
+  },
+  "party.off": {
+    rule: { gap: 0.3, priority: 1 },
+    play: (v, t, _o, r) => run(v, t, [10, 8, 5], 0.06, 0.035, r, "pluck", 0.2),
+  },
+  choir: {
+    rule: { gap: 0.08, max: 4 },
+    play: (v, t, o) => v.pluck(t, hz(Math.floor((o.value ?? 0) * 6) % 6), 0.025, 1.4, 0),
+  },
+  recursion: {
+    rule: { gap: 0.08 },
+    play: (v, t, o, r) => {
+      const f = hz(10 - (Math.round(o.value ?? 0) % 10));
+      v.glide(t, f * 2, f, 0.04, 0.14);
+      return v.knock(t + 0.1, cents(hz(-3), jitter(r, 15)), 0.04, 0.08);
+    },
+  },
+};

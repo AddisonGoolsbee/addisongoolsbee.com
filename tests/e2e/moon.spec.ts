@@ -313,7 +313,7 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-flag", "planted");
     await expect(world(page)).toHaveAttribute("data-found", /flag/);
     await expect(world(page)).toHaveAttribute("data-hover", "flag", { timeout: 5_000 });
-    await expect(page.getByTestId("interact-label")).toHaveText("Your flag");
+    await expect(page.getByTestId("interact-label")).toHaveCSS("opacity", "0");
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-flag", "held");
   });
@@ -353,7 +353,7 @@ test.describe("the moon", () => {
     });
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "dust");
-    await expect(page.getByTestId("interact-label")).toHaveText("Moon dust");
+    await expect(page.getByTestId("interact-label")).toHaveCSS("opacity", "0");
     await clickCentre(page);
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /moon-dust/);
     await expect(world(page)).not.toHaveAttribute("data-found", /dust/);
@@ -458,7 +458,7 @@ test.describe("the moon", () => {
     expect(now.reduce((sum, n, i) => sum + n * facing[i], 0)).toBeGreaterThan(0.95);
   });
 
-  test("the lamp post by the hatch shows its name in reach and takes your flag on a click", async ({ page }) => {
+  test("the lamp post by the hatch shows no name and takes your flag on a click", async ({ page }) => {
     await play(page);
     const [x, y, z, ax, ay, az] = await probe(page, (m) => m.mast()) as number[];
     const base: Point = [x, y, z];
@@ -469,10 +469,11 @@ test.describe("the moon", () => {
     await probe(page, (m, p: Point) => m.face(p), base.map((c, i) => c + up[i] * 1.1) as Point);
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "mast");
-    await expect(page.getByTestId("interact-label")).toHaveText("Lamp post");
+    await expect(page.getByTestId("interact-label")).toHaveCSS("opacity", "0");
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-flag", "mast");
     await expect(world(page)).toHaveAttribute("data-found", /flag/);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket")!).found)).toContain("moon-full-mast");
   });
 
   test("climbing up the rungs out of the shaft brings you out onto the rim, and the lid closes behind you", async ({ page }) => {
@@ -556,7 +557,7 @@ test.describe("the moon", () => {
     await probe(page, (m, p: Point) => m.face(p), grip);
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "line-top");
-    await expect(page.getByTestId("interact-label")).toHaveText("Fly line");
+    await expect(page.getByTestId("interact-label")).toHaveCSS("opacity", "0");
     await clickCentre(page);
     await rideLine(page);
     await expect(world(page)).toHaveAttribute("data-place", "rope");

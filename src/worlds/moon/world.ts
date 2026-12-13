@@ -7,6 +7,7 @@ import type { CardShape } from "./scene/card";
 import { buildPod, buildPodCrater } from "./scene/pod";
 import { buildShoal } from "./scene/shoal";
 import { buildLoft, buildRope, buildRopeFoot } from "./scene/loft";
+import { buildStage } from "./finds/stage";
 import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
 import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
@@ -67,6 +68,9 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
 
   const loft = buildLoft(shape);
   sky.card.add(loft.group);
+  const stage = buildStage(loft.at, shape);
+  loft.group.add(stage.group);
+  loft.solids.push(...stage.solids);
   const footDir = ropeFoot(shape);
   const foot = buildRopeFoot();
   plant(foot.group, footDir, headingTowards(footDir, SPAWN));
@@ -151,14 +155,14 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const plaque = plaqueTexture();
   const sign = new THREE.Group();
   plant(sign, HENGE, scale(SPAWN_HEADING, -1));
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 6), toon({ color: "dusk" }));
-  post.position.y = 0.45;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.22, 6), toon({ color: "dusk" }));
+  post.position.y = 0.61;
   const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ map: plaque.texture, glow: 0.35 }));
-  board.position.y = 1.05;
-  board.rotation.x = -0.35;
+  board.position.set(0, 1.02, 0.09);
+  board.rotation.x = -0.15;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ color: "dusk" }));
-  back.position.y = 1.05;
-  back.rotation.set(-0.35, Math.PI, 0);
+  back.position.set(0, 1.02, 0.085);
+  back.rotation.set(-0.15, Math.PI, 0);
   sign.add(post, board, back);
   scene.add(sign);
   const signBase = scale(hengeUp, surfaceRadius(hengeUp));
@@ -202,7 +206,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(prints.mesh, trail.mesh);
   layTrail(trail.add);
 
-  return { scene, sky, hatch, pod, podCrater, shoal, loft, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
+  return { scene, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => void) {

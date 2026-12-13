@@ -1,4 +1,4 @@
-import { acquireAudio, sharedAudio } from "../../audio";
+import { acquireAudio, audioHeld, sharedAudio } from "../../audio";
 
 let master: GainNode | null = null;
 let noise: AudioBuffer | null = null;
@@ -37,12 +37,12 @@ export function releaseSound() {
 
 export function setJugMuted(m: boolean) {
   muted = m;
-  if (master) master.gain.value = m ? 0 : LEVEL;
+  if (master) master.gain.setTargetAtTime(m ? 0 : LEVEL, master.context.currentTime, 0.03);
 }
 
 const live = () => {
   const ctx = sharedAudio();
-  if (!ctx || muted || ctx.state !== "running") return null;
+  if (!ctx || muted || audioHeld() || ctx.state !== "running") return null;
   wire(ctx);
   return { ctx, master: master!, noise: noise! };
 };
