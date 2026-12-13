@@ -133,6 +133,7 @@ export function player(page: Page) {
       await p.type("moon");
       await sleep(800);
       for (let i = 0; i < 6 && !page.url().includes("/moon"); i++) {
+        if (!(await page.getByTestId("moon").first().boundingBox())) break;
         await p.clickIn("moon");
         await sleep(900);
       }
