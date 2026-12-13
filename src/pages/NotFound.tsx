@@ -166,7 +166,7 @@ const NotFound: Component = () => {
             </p>
           )}
         </Show>
-        <A href="/" data-testid="not-found-home" class="press press-gold mt-9 rounded-full px-8 pt-2 pb-2.5 font-display text-xl sm:text-2xl font-semibold text-ink">
+        <A href="/" data-testid="not-found-home" class="pill pill-gold press mt-9 px-8 pt-2 pb-2.5 font-display text-xl sm:text-2xl font-semibold text-ink">
           Take me home
         </A>
         <Show when={tries().length}>

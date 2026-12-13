@@ -15,11 +15,6 @@ async function steadyHand(page: Page) {
     cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, timestamp: start + n++ * 0.016 });
 }
 
-const luminance = (rgb: string) => {
-  const [r, g, b] = rgb.match(/\d+/g)!.map(Number);
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-};
-
 test("the card hugs the portrait on a wide monitor", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1080 });
   await openHome(page);
@@ -29,23 +24,28 @@ test("the card hugs the portrait on a wide monitor", async ({ page }) => {
   expect(card.x + card.width).toBeLessThan(2560 * 0.65);
 });
 
-test("High five is a flat faceted polygon with no shadow or gradient", async ({ page }) => {
+test("High five is a calm flat gem: three facets, one outline, no shadow or gradient", async ({ page }) => {
   await openHome(page);
   const button = page.locator("[data-high-five]");
-  await expect(button.locator("svg polygon")).not.toHaveCount(0);
+  await expect(button.locator("svg polygon:not(.gem-edge)")).toHaveCount(3);
+  await expect(button.locator("svg polygon.gem-edge")).toHaveCount(1);
   const style = await button.evaluate((el) => ({ shadow: getComputedStyle(el).boxShadow, image: getComputedStyle(el).backgroundImage }));
   expect(style).toEqual({ shadow: "none", image: "none" });
 });
 
-test("the changelog is a dark panel and its hidden line still matches the panel", async ({ page }) => {
+test("the changelog is the blurb's turquoise and moonlit, flat, and its hidden line matches the panel", async ({ page }) => {
   await openHome(page);
+  const band = await blurb(page).locator(".bg-turquoise").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  const card = await blurb(page).locator(".paper").evaluate((el) => getComputedStyle(el).backgroundColor);
   await navButton(page, "changelog").click();
   const panel = changelog(page);
   await expect(panel).toBeVisible();
-  const bg = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(luminance(bg)).toBeLessThan(0.15);
+  const look = (el: Element) => ({ bg: getComputedStyle(el).backgroundColor, image: getComputedStyle(el).backgroundImage, shadow: getComputedStyle(el).boxShadow });
+  expect(await panel.evaluate(look)).toEqual({ bg: band, image: "none", shadow: "none" });
+  const entry = await panel.getByTestId("changelog-card").first().evaluate(look);
+  expect(entry).toEqual({ bg: card, image: "none", shadow: "none" });
   const ink = await page.getByTestId("changelog-ink").evaluate((el) => getComputedStyle(el).color);
-  expect(ink).toBe(bg);
+  expect(ink).toBe(band);
 });
 
 test("a thrown moon flies behind the card and comes home when it stops under it", async ({ page }) => {
