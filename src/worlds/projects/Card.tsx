@@ -155,13 +155,13 @@ const Card: Component<{
             <p data-testid="project-card-about" class="mt-1.5 text-[0.95rem] leading-relaxed">{r().description}</p>
           </Show>
           <Show when={r().also.length}>
-            <p data-testid="project-card-also" class="mt-1.5 text-sm text-starlight/70">
+            <p data-testid="project-card-also" class="mt-1.5 text-sm text-muted">
               Also{" "}
               <For each={r().also}>
                 {(part, i) => (
                   <>
                     {i() ? ", " : ""}
-                    <a href={part.url} target="_blank" rel="noopener noreferrer" class="font-bold underline decoration-2 underline-offset-2 hover:text-gold">
+                    <a href={part.url} target="_blank" rel="noopener noreferrer" class="link">
                       {part.name}
                     </a>
                     {` (${part.fork ? "a fork, " : ""}${part.commits} commits)`}

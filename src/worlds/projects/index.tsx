@@ -242,7 +242,7 @@ const Projects: Component = () => {
         data-testid="projects-canvas"
         role="img"
         aria-label={`The inside of a sphere covered in pictures of Addison's public GitHub projects, ${totals}, in time order around you with the bigger ones at eye level. Use the project list to explore.`}
-        class="absolute inset-0 w-full h-full touch-none outline-none focus-visible:shadow-[inset_0_0_0_3px_rgba(255,207,63,.55)]"
+        class="absolute inset-0 w-full h-full touch-none outline-none focus-visible:ring-on"
         style={{ cursor: "grab" }}
         tabindex="0"
       />
@@ -260,8 +260,8 @@ const Projects: Component = () => {
           <span class="max-[359px]:sr-only">Home</span>
         </HomePill>
         <div class="min-w-0 pt-0.5">
-          <h1 class="font-display font-semibold text-2xl sm:text-[1.7rem] leading-none text-starlight drop-shadow-[0_2px_10px_rgba(0,0,0,.8)]">Projects</h1>
-          <p data-testid="projects-totals" class="text-xs sm:text-sm font-semibold text-starlight/60 mt-1 truncate drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]">{totals}</p>
+          <h1 class="font-display font-semibold text-2xl sm:text-[1.7rem] leading-none text-starlight">Projects</h1>
+          <p data-testid="projects-totals" class="text-xs sm:text-sm font-semibold text-starlight/60 mt-1 truncate">{totals}</p>
         </div>
         <button
           type="button"
@@ -269,8 +269,8 @@ const Projects: Component = () => {
           aria-expanded={listOpen()}
           aria-label="All projects"
           data-tip={listOpen() ? "Hide the list" : "Search and browse every project"}
-          class={`press pointer-events-auto ml-auto shrink-0 flex items-center gap-1.5 rounded-full px-3 sm:pl-3.5 sm:pr-4 py-2 font-display font-medium ${
-            listOpen() ? "bg-gold text-ink" : "pj-glass text-starlight"
+          class={`pill press pointer-events-auto ml-auto shrink-0 gap-1.5 ${
+            listOpen() ? "pill-gold px-[9px] sm:pl-[11px] sm:pr-[13px] py-[5px]" : "px-3 sm:pl-3.5 sm:pr-4 py-2"
           }`}
           onClick={() => setListOpen(!listOpen())}
         >
