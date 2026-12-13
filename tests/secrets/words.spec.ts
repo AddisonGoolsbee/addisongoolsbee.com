@@ -80,11 +80,11 @@ test("every word in the local file hashes to its entry, and no word fires early 
 test.describe("the raw site", () => {
   test.use({ access: "none" });
 
-  test("shows only projects and the changelog until a word is found, and the ring planet stays grounded", async ({ page }) => {
+  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet and no pouch", async ({ page }) => {
     await openHome(page);
-    await expect(page.locator("button.navbarButton")).toHaveText(["changelog"]);
+    await expect(page.locator("button.navbarButton")).toHaveText(["secrets", "changelog"]);
     await expect(page.locator("a.navbarButton[href='/projects']")).toHaveCount(1);
-    await expect(page.getByTestId("planet-ring")).toHaveCount(1);
+    await expect(page.getByTestId("planet-ring")).toHaveCount(0);
     await expect(page.getByTestId("destination-ring")).toHaveCount(0);
     await expect(page.getByTestId("planet-berry")).toHaveCount(0);
     await expect(page.getByTestId("destination-moon")).toHaveCount(0);
@@ -253,7 +253,7 @@ test.describe("from Addison's notes", () => {
   });
 
   test("at the deepest recursion the name and blurb change and a word waits at the bottom", async ({ page }) => {
-    await page.goto("/?recursion=10");
+    await page.goto("/?recursion=100");
     await expect(nameEl(page)).toHaveText("Addison Goolsbee, all the way down");
     const text = (await page.getByTestId("blurb").textContent()) ?? "";
     expect(text).toContain(normalize(word("gnome")));
@@ -330,7 +330,11 @@ test.describe("from Addison's notes", () => {
     const last = (await page.getByTestId("name-is").textContent())!.replace("My name is wait for it ", "");
     await say(page, last);
     await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
-    await expect(page.getByTestId("jukebox")).toBeVisible();
+    await expect(page.getByTestId("jukebox")).toHaveCount(0);
+    await page.getByTestId("pocket-pouch").click();
+    await expect(page.getByTestId("pocket-panel").getByTestId("jukebox")).toBeVisible();
+    await page.getByTestId("jukebox").locator('[data-track="moon"]').click();
+    await expect(page.getByTestId("jukebox-playing")).toHaveText("moon");
   });
 
   test("high fives count up to rewards, and after a hundred the site says so", async ({ page }) => {

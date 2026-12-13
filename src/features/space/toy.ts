@@ -4,6 +4,7 @@ import type { Body, MoonRenderer } from "../moon/renderer";
 import { grabbable, pointer } from "./interaction";
 import type { DestinationId } from "./destinations";
 import { calm as calmFeel, lively, Toy } from "./physics";
+import { RESET_EVENT } from "../../secrets/resetEvent";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
 const LIFTED = "2420";
@@ -211,8 +212,14 @@ export function animateToy(opts: {
     apply();
   };
 
+  const recall = () => {
+    toy.recall();
+    wakeStage();
+  };
+
   apply();
   addEventListener("resize", onResize);
+  addEventListener(RESET_EVENT, recall);
   const stopLoop = onTick(tick);
   const leaveStage = joinStage(join);
   const stopGrab = grabbable({ el: wrapper, reach: opts.reach, toy, destination: opts.destination });
@@ -233,6 +240,7 @@ export function animateToy(opts: {
     },
     destroy() {
       removeEventListener("resize", onResize);
+      removeEventListener(RESET_EVENT, recall);
       stopLoop();
       leaveStage();
       stopGrab();
