@@ -1,9 +1,11 @@
 import { createSignal, For, onCleanup, onMount, type Component } from "solid-js";
 import { palette } from "../palette";
+import { particleMode } from "../utils/state";
 
 type Star = {
   x: number;
   y: number;
+  size: number;
   box: number;
   background: string;
   opacity: number;
@@ -43,6 +45,7 @@ const stars: Star[] = (() => {
     return {
       x: ((x % 1) + 1) % 1,
       y: ((y % 1) + 1) % 1,
+      size,
       box,
       background: glow
         ? `radial-gradient(circle closest-side, ${color} ${core}%, ${color}33 ${core * 2}%, transparent)`
@@ -59,6 +62,11 @@ const Starfield: Component = () => {
   const onResize = () => setCount(Math.min(MAX_STARS, Math.round(area() / PIXELS_PER_STAR)));
   onMount(() => window.addEventListener("resize", onResize));
   onCleanup(() => window.removeEventListener("resize", onResize));
+  const sprite = () => {
+    const m = particleMode();
+    return m.kind === "emoji" ? { emoji: m.emoji } : m.kind === "image" ? { src: m.src } : null;
+  };
+  const spriteBox = (star: Star) => 6 + star.size * 5;
 
   return (
     <div aria-hidden="true" data-testid="starfield" class="starfield fixed inset-0 pointer-events-none overflow-hidden">
@@ -66,19 +74,27 @@ const Starfield: Component = () => {
         {(star) => (
           <span
             class={star.twinkle ? "star star-twinkle" : "star"}
-            style={{
-              left: `${star.x * 100}%`,
-              top: `${star.y * 100}%`,
-              width: `${star.box}px`,
-              height: `${star.box}px`,
-              margin: `${-star.box / 2}px 0 0 ${-star.box / 2}px`,
-              background: star.background,
-              "--o": star.opacity,
-              opacity: star.opacity,
-              "animation-duration": star.twinkle && `${star.twinkle.duration}s`,
-              "animation-delay": star.twinkle && `${star.twinkle.delay}s`,
-            }}
-          />
+            data-sprite={sprite() ? "" : undefined}
+            style={(() => {
+              const sp = sprite();
+              const box = sp ? spriteBox(star) : star.box;
+              return {
+                left: `${star.x * 100}%`,
+                top: `${star.y * 100}%`,
+                width: `${box}px`,
+                height: `${box}px`,
+                margin: `${-box / 2}px 0 0 ${-box / 2}px`,
+                background: sp ? (sp.src ? `url("${sp.src}") center / contain no-repeat` : "none") : star.background,
+                "font-size": sp?.emoji ? `${box * 0.85}px` : undefined,
+                "--o": star.opacity,
+                opacity: star.opacity,
+                "animation-duration": star.twinkle && `${star.twinkle.duration}s`,
+                "animation-delay": star.twinkle && `${star.twinkle.delay}s`,
+              };
+            })()}
+          >
+            {sprite()?.emoji}
+          </span>
         )}
       </For>
     </div>
