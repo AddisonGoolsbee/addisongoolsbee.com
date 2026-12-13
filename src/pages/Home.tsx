@@ -165,7 +165,7 @@ const Home: Component = () => {
       <Navbar handleRecursion={handleRecursion} />
 
       <Show when={isProfileLoaded()}>
-        <div ref={(el) => follow.observe(el, { attributes: true, attributeFilter: ["style"] })} data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
+        <div ref={(el) => follow.observe(el, { attributes: true, attributeFilter: ["style"] })} data-party-plane class="absolute inset-0 z-[500] overflow-clip pointer-events-none">
           <div class={`${frameClass()} z-[500] pointer-events-auto`} style={frameStyle()}>
             <Show when={!partyModeActive() && !partyShowing()}>
               <Moon image={frontImage()} />
