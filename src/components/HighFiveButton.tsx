@@ -4,7 +4,7 @@ import { highFiveExplosion, highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
 import { countHighFive, myHighFives, readHighFives } from "../secrets/spots/highfives";
-import { GEM, OUTLINE } from "./gem";
+import { GemShape } from "./Gem";
 
 interface HighFiveButtonProps {
   key: string;
@@ -101,12 +101,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           void handleClick();
         }}
       >
-        <svg class="gem-shape" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-          {GEM.map(([points, fill]) => (
-            <polygon points={points} fill={fill} stroke={fill} />
-          ))}
-          <polygon class="gem-edge" points={OUTLINE} />
-        </svg>
+        <GemShape />
         <span class="relative alt-hide">High five</span>
         <span class="relative alt-show">Low five</span>
       </button>

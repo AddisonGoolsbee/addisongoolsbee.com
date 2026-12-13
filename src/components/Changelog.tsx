@@ -21,7 +21,7 @@ const ChangelogInk = () => {
   const [ink, setInk] = createSignal("");
   onMount(() => void unseal("changelog-ink").then(setInk));
   return (
-    <p data-testid="changelog-ink" class="text-abyss select-text text-xs text-center mt-2">
+    <p data-testid="changelog-ink" class="text-turquoise select-text text-xs text-center mt-2">
       {ink()}
     </p>
   );
@@ -36,9 +36,7 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
   return (
     <button
       data-testid={isActive ? "changelog-card-active" : "changelog-card"}
-      class={`press px-4 pt-3 pb-3.5 select-none bg-night border-2 border-dusk/70 rounded-2xl mb-6 cursor-pointer block w-full text-left ${
-        isActive ? "press-active" : ""
-      }`}
+      class={`paper press px-4 pt-3 pb-3.5 select-none rounded-2xl mb-4 cursor-pointer block w-full text-left ${isActive ? "ring-on" : ""}`}
       onClick={() => {
         const targetPath = props.url ? `/${props.url}` : "/";
         const shouldRecurse = props.onRecursionClick && location.pathname === targetPath;
@@ -48,12 +46,12 @@ const ChangelogVersionCard: Component<VersionProps> = (props) => {
       }}
     >
       <div class="flex justify-between items-center flex-row">
-        <p class="font-display text-xl font-semibold text-starlight">Version {props.version}</p>
-        <p class="text-xs font-extrabold uppercase tracking-[0.08em] text-starlight/55">{props.date}</p>
+        <p class="font-display text-xl font-semibold">Version {props.version}</p>
+        <p class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted">{props.date}</p>
       </div>
-      <p class="text-sm font-bold text-lagoon">{props.description}</p>
-      <ul class="list-outside list-disc marker:text-gold mt-2 text-sm pl-4 leading-snug">
-        <For each={props.changes}>{(change) => <li class="text-starlight/85 mb-1 pl-0.5">{change}</li>}</For>
+      <p class="text-sm font-bold text-turquoise">{props.description}</p>
+      <ul class="list-outside list-disc marker:text-gold-deep mt-2 text-sm pl-4 leading-snug">
+        <For each={props.changes}>{(change) => <li class="mb-1 pl-0.5">{change}</li>}</For>
       </ul>
     </button>
   );
@@ -103,7 +101,7 @@ const Changelog: Component<Props> = (props) => {
         {changelogVisible() && (
           <div
             data-testid="changelog"
-            class="fixed top-0 right-0 w-1/3 min-w-[330px] max-w-[100vw] h-full bg-abyss border-l-2 border-dusk/60 shadow-[-24px_0_70px_-16px_rgba(0,0,0,.7)] px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-dark max-h-fit z-[3000] text-starlight"
+            class="sheet fixed top-3 right-3 bottom-3 sm:top-4 sm:right-4 sm:bottom-4 w-[calc(100vw-24px)] sm:w-[400px] xl:w-[440px] 2xl:w-[480px] [@media(min-width:1536px)_and_(min-height:1000px)]:[zoom:1.2] rounded-3xl px-5 sm:px-6 pt-5 pb-3 overflow-y-auto overflow-x-hidden scrollbar-custom z-[3000]"
             ref={hold}
             role="dialog"
             aria-label="Changelog"
@@ -112,16 +110,16 @@ const Changelog: Component<Props> = (props) => {
               data-testid="changelog-close"
               onClick={toggleChangelog}
               aria-label="Close changelog"
-              class="press absolute top-4 left-4 w-9 h-9 rounded-full bg-night border-2 border-dusk/70 text-starlight font-display font-medium text-lg leading-none"
+              class="pill press absolute top-4 left-4 w-9 h-9 text-lg leading-none"
             >
               ✕
             </button>
-            <p class="w-fit mx-auto font-display font-semibold text-3xl text-lagoon mt-1 mb-6 after:block after:h-[3px] after:w-10 after:mx-auto after:mt-1.5 after:rounded-full after:bg-gold">
+            <p class="w-fit mx-auto font-display font-semibold text-3xl text-moonlit mt-1 mb-6 after:block after:h-[3px] after:w-10 after:mx-auto after:mt-1.5 after:rounded-full after:bg-gold">
               Changelog
             </p>
-            <p class="text-sm text-starlight/80 mb-7">
+            <p class="text-sm text-moonlit/85 mb-6">
               Click the cards to see how the site used to be! The full source code is available on&nbsp;
-              <a class="link link-dark" href="https://github.com/addisongoolsbee/addisongoolsbee.com" target="_blank">
+              <a class="link link-sheet" href="https://github.com/addisongoolsbee/addisongoolsbee.com" target="_blank">
                 Github
               </a>
               .
