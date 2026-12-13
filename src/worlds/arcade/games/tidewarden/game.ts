@@ -120,6 +120,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const begin = () => {
     sim = create((Math.random() * 2 ** 31) | 0);
+    view.reset();
     bestBefore = best;
     state = "playing";
     host.legend(false);

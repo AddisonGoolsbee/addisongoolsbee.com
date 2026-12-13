@@ -110,7 +110,7 @@ export interface View {
   events(es: Event[], s: Sim): void;
   frame(ctx: Ctx, cw: number, ch: number, s: Sim, dt: number, demo: boolean): void;
   layout(cw: number, ch: number): { k: number; ox: number; oy: number };
-  shakeNow(): number;
+  reset(): void;
 }
 
 export function createView(calm: boolean): View {
@@ -137,7 +137,11 @@ export function createView(calm: boolean): View {
 
   return {
     layout,
-    shakeNow: () => shake,
+    reset() {
+      sparks.length = waves.length = floats.length = 0;
+      shake = flash = 0;
+      banner.life = 0;
+    },
     events(es, s) {
       for (const e of es) {
         if (e.kind === "kill") {
@@ -250,7 +254,7 @@ export function createView(calm: boolean): View {
       }
       ctx.lineCap = "round";
       for (const b of s.shots) {
-        ctx.strokeStyle = palette["gold-hi"];
+        ctx.strokeStyle = palette.seafoam;
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(b.x, b.y);

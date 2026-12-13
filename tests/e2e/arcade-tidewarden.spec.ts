@@ -28,6 +28,8 @@ test("tidewarden in the room pauses on Escape with the legend up, steps away on 
   const game = page.getByTestId("tidewarden");
   const legend = page.getByTestId("arcade-legend");
   await expect(legend).toHaveAttribute("data-open", "true");
+  await expect(game).toHaveAttribute("data-state", "ready");
+  await frames(game, 2);
   await page.keyboard.press("Space");
   await expect(game).toHaveAttribute("data-state", "playing");
   await expect(legend).toHaveAttribute("data-open", "false");

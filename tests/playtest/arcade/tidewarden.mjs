@@ -58,7 +58,7 @@ async function look(page) {
   });
 }
 
-export async function play(page, { deadline, note, game }) {
+export async function play(page, { deadline, note, shot, game }) {
   const box = await game.locator("canvas").boundingBox();
   const k = Math.min(box.width / W, box.height / H);
   const ox = box.x + (box.width - W * k) / 2;
@@ -95,8 +95,11 @@ export async function play(page, { deadline, note, game }) {
         mouseDown = false;
       }
       runs.push({ score: v.score, wave: v.wave, t: v.t });
-      await page.waitForTimeout(2200);
+      await page.waitForTimeout(1200);
+      if (runs.length <= 2) await shot(`over-${runs.length}`);
+      await page.waitForTimeout(1000);
       await page.keyboard.press("Space");
+      await page.waitForFunction(() => document.querySelector("[data-testid=tidewarden]")?.dataset.state === "playing", null, { timeout: 10_000 });
       lastWave = 0;
       continue;
     }
