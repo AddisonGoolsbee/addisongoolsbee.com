@@ -37,6 +37,33 @@ const PARKED = /domain (is |may be )?for sale|buy this domain|parked (free|domai
 
 const AUTHORS = new Set(["Addison Goolsbee", "AddisonGoolsbee", "Goolsbee Addison"]);
 
+const EXCLUDE = {
+  pixelpit: "never finished (Addison, 2026-12-12)",
+  "second-of-fame": "never finished (Addison, 2026-12-12)",
+  "two-second-fame": "the same unfinished idea as second-of-fame, one commit",
+  blinkfame: "the same unfinished idea as second-of-fame, an Amplify skeleton",
+  "edx-game-development-course": "course exercises, \"X game development\" (Addison, 2026-12-12)",
+  "computer-from-scratch": "a Nand2Tetris course walkthrough, \"computer from scratch\" (Addison, 2026-12-12)",
+  wiry: "entirely unfinished (Addison, 2026-12-12)",
+  "cs487-assignment-1": "a CPSC 487 problem set",
+  "2D-matrix-manipulation": "a CPSC 487 problem set",
+  "quaternions-and-SE3": "a CPSC 487 problem set",
+  "forward-kinematics": "a CPSC 487 problem set, one commit",
+  "creative-embedded-systems": "the CPSC 334 class folder; its real projects have their own repos",
+  "falling-blocks": "a three commit tutorial game",
+  chomp: "two commits, \"None of this works\"",
+  beeps: "two commits of random beeps",
+  stuff: "a folder of doodles, by its own README",
+  "anki-decks": "flash card decks, not a project",
+};
+
+const GROUPS = {
+  "herdr-mods": { also: ["herdr-app"] },
+  rankyale: { also: ["rankyale-backend"] },
+  "yale-butteries-frontend": { name: "yale-butteries", description: "The Yale Butteries app: a React Native frontend with an Express and PostgreSQL backend.", also: ["yale-butteries-backend"] },
+};
+const MEMBERS = new Map(Object.entries(GROUPS).flatMap(([lead, g]) => g.also.map((n) => [n, lead])));
+
 const EXTENSIONS = {
   ts: "TypeScript", tsx: "TypeScript", mts: "TypeScript",
   js: "JavaScript", jsx: "JavaScript", mjs: "JavaScript", cjs: "JavaScript",
@@ -494,7 +521,7 @@ async function collectMedia(listed, out, refresh, histories) {
   const written = new Set();
   try {
     for (const entry of out) {
-      const repo = listed.get(entry.name);
+      const repo = listed.get(entry.repo ?? entry.name);
       const dir = join(CACHE, `${repo.name}.git`);
       const slug = repo.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       const sources = [
@@ -572,23 +599,31 @@ async function main() {
 
   const out = [];
   const histories = new Map();
+  const byName = new Map(repos.map((r) => [r.name, r]));
+  const mineOf = (repo) => history(clone(repo)).filter(isMine).sort((a, b) => a.time - b.time);
   for (const repo of repos) {
-    const dir = clone(repo);
-    const mine = history(dir).filter(isMine).sort((a, b) => a.time - b.time);
-    if (mine.length < (repo.fork ? FORK_MIN : 1)) continue;
-    histories.set(repo.name, mine);
+    if (EXCLUDE[repo.name] || MEMBERS.has(repo.name)) continue;
+    const group = GROUPS[repo.name];
+    const parts = [repo, ...(group?.also ?? []).map((n) => byName.get(n))];
+    const counted = parts.map((r) => ({ repo: r, mine: mineOf(r) })).filter((p) => p.mine.length >= (p.repo.fork ? FORK_MIN : 1));
+    if (!counted.length || counted[0].repo !== repo) continue;
+    const mine = counted.flatMap((p) => p.mine).sort((a, b) => a.time - b.time);
+    histories.set(repo.name, counted[0].mine);
     const base = mine[0].time;
     let prev = base;
-    const description = (repo.description ?? "").trim();
+    const description = (group?.description ?? repo.description ?? "").trim();
     out.push({
-      name: repo.name,
-      description: about(description, readmeSummary(dir)),
+      name: group?.name ?? repo.name,
+      ...(group?.name ? { repo: repo.name } : {}),
+      description: about(description, readmeSummary(join(CACHE, `${repo.name}.git`))),
       language: repo.language ?? "",
       homepage: repo.homepage ?? "",
       url: repo.html_url,
-      stars: repo.stargazers_count,
+      stars: counted.reduce((n, p) => n + p.repo.stargazers_count, 0),
+      fork: repo.fork,
+      also: counted.slice(1).map((p) => ({ name: p.repo.name, url: p.repo.html_url, fork: p.repo.fork, commits: p.mine.length })),
       created: repo.created_at.slice(0, 10),
-      pushed: repo.pushed_at.slice(0, 10),
+      pushed: parts.map((r) => r.pushed_at).sort().pop().slice(0, 10),
       base,
       dt: mine.map((c) => {
         const d = c.time - prev;
@@ -600,6 +635,7 @@ async function main() {
       subjects: mine.map((c) => truncate(c.subject)),
       hashes: mine.map((c) => c.hash.slice(0, 7)),
     });
+    if (!out.at(-1).also.length) delete out.at(-1).also;
   }
   out.sort((a, b) => a.base - b.base);
   await collectMedia(new Map(repos.map((r) => [r.name, r])), out, refresh, histories);
