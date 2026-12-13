@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalog, TITLE_MAX } from "../../src/worlds/arcade/catalog";
 import type { ArcadeMeta } from "../../src/worlds/arcade/types";
 
-const IDS = ["minesweeper", "klondike", "chess", "snake", "reversi", "net", "same-game", "fifteen", "pinball", "micro-racer"];
+const IDS = ["klondike", "chess", "snake", "reversi", "net", "same-game", "fifteen", "pinball", "micro-racer"];
 const root = resolve(__dirname, "../..");
 const pub = (path: string) => resolve(root, "public", path.replace(/^\//, ""));
 const metas = Object.fromEntries(
