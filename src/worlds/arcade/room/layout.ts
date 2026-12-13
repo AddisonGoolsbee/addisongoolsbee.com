@@ -130,18 +130,16 @@ export const PLACE: Record<string, string> = {
   "pokemon-quiz": "burrow",
   headstrong: "plaza-6",
   "hold-five": "plaza-1",
-  "pair-drift": "plaza-2",
   "twin-peek": "plaza-3",
   "reel-snap": "plaza-4",
-  "dome-shuffle": "plaza-5",
-  "lamp-loop": "pillar",
+  "higher-lower": "pillar",
   "bicycle-scramble": "lone-1",
   "ice-puzzle": "lone-2",
   "falling-blocks": "lone-3",
   "orange-addison": "lone-4",
 };
 
-export const SPARE = ["plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
+export const SPARE = ["plaza-2", "plaza-5", "plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
 
 export const ROTUNDA_SLOTS = 3;
 
