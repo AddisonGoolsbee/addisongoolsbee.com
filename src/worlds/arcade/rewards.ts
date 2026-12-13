@@ -1,4 +1,4 @@
-export const OPEN = ["minesweeper", "snake", "caromite", "backbeat", "needle", "hopspire"];
+export const OPEN = ["minesweeper", "snake", "caromite", "backbeat", "needle", "hopspire", "tidewarden", "skyfork"];
 
 export const REWARDS: Record<string, string> = {
   hew: "lint",
@@ -7,7 +7,6 @@ export const REWARDS: Record<string, string> = {
   "reel-snap": "easter-egg",
   "hold-five": "hammer",
   "dome-shuffle": "watch",
-  liftoff: "feather",
   "pair-drift": "galaxy-wick",
   "twin-peek": "word:moon",
   "lamp-loop": "lighthouse-edge",

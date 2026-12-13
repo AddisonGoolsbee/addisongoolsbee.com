@@ -118,24 +118,25 @@ export const PLACE: Record<string, string> = {
   hew: "sign",
   echo: "cage",
   needle: "loft",
-  liftoff: "back",
+  tidewarden: "back",
+  skyfork: "back-2",
   hopspire: "crater",
   "morse-game": "arch",
   "pokemon-quiz": "burrow",
-  headstrong: "pillar",
+  headstrong: "plaza-6",
   "hold-five": "plaza-1",
   "pair-drift": "plaza-2",
   "twin-peek": "plaza-3",
   "reel-snap": "plaza-4",
   "dome-shuffle": "plaza-5",
-  "lamp-loop": "plaza-6",
+  "lamp-loop": "pillar",
   "bicycle-scramble": "lone-1",
   "ice-puzzle": "lone-2",
   "falling-blocks": "lone-3",
   "orange-addison": "lone-4",
 };
 
-export const SPARE = ["plaza-7", "plaza-8", "lone-5", "lone-6", "loft-2", "back-2"];
+export const SPARE = ["plaza-7", "plaza-8", "lone-5", "lone-6", "loft-2"];
 
 export const ROTUNDA_SLOTS = 3;
 

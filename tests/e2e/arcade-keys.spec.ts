@@ -78,7 +78,7 @@ test.describe("a visitor with no finds", () => {
   test("clicking a locked cabinet rattles its sheet and padlock and plays nothing", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    const g = hidden.find((x) => x.id === "liftoff")!;
+    const g = hidden.find((x) => x.id === "echo")!;
     await standAt(page, g.id, 1.6);
     await expect(reachable(page)).toHaveText(["Locked"]);
     await reachable(page).click();
@@ -127,18 +127,18 @@ test.describe("a visitor with no finds", () => {
   test("a find made elsewhere is unveiled the next time they walk in", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    expect(await veils(page)).toContain("liftoff");
+    expect(await veils(page)).toContain("echo");
     await page.goto("/");
-    await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["feather"], found: ["feather"], held: null })));
+    await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["home-backstage"], found: ["home-backstage"], held: null })));
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
-    expect(await veils(page)).toContain("liftoff");
-    await expect(page.getByRole("rowheader", { name: "Liftoff", exact: true })).toHaveCount(0);
-    await standAt(page, "liftoff", 3);
-    await expect.poll(() => veils(page)).not.toContain("liftoff");
-    await standAt(page, "liftoff", 1.6);
-    await expect(reachable(page)).toHaveText(["Liftoff"]);
-    await expect(page.getByRole("rowheader", { name: "Liftoff", exact: true })).toHaveCount(1);
+    expect(await veils(page)).toContain("echo");
+    await expect(page.getByRole("rowheader", { name: "Echo", exact: true })).toHaveCount(0);
+    await standAt(page, "echo", 3);
+    await expect.poll(() => veils(page)).not.toContain("echo");
+    await standAt(page, "echo", 1.6);
+    await expect(reachable(page)).toHaveText(["Echo"]);
+    await expect(page.getByRole("rowheader", { name: "Echo", exact: true })).toHaveCount(1);
   });
 
   test("a first visit with finds already made opens their cabinets without a sheet", async ({ page }) => {
