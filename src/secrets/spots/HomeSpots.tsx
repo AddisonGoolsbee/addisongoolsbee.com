@@ -13,6 +13,9 @@ import { honk } from "../honk";
 import { startTune, stopTune } from "../tune";
 import { twoMoons } from "./twoMoons";
 import { rareReload } from "./reload";
+import { shortcuts } from "./shortcuts";
+import { blurbStart } from "../../utils/state";
+import { GREETING } from "../../components/Blurb";
 import { snapshot } from "../../pocket/live";
 
 const Gnome = lazy(() => import("./Gnome"));
@@ -31,6 +34,7 @@ export default function HomeSpots(props: { image?: HTMLImageElement }) {
   onMount(() => onCleanup(pageZoom()));
   onMount(() => onCleanup(altMode()));
   onMount(() => onCleanup(twoMoons()));
+  onMount(() => onCleanup(shortcuts(() => (blurbStart() ?? "").length - GREETING.length)));
   onMount(() => {
     const press = (e: PointerEvent) => {
       if (look().persona.turn && (e.target as Element | null)?.closest?.("img[data-turned]")) honk();

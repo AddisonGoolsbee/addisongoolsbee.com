@@ -17,6 +17,7 @@ import { nudgePortrait } from "../features/portrait/bus";
 import { look } from "../secrets/look";
 import { nameCss } from "../secrets/render";
 import NameIs from "../secrets/spots/NameIs";
+import { bold, italic, undone } from "../secrets/spots/shortcuts";
 import SecretsPage from "../secrets/spots/SecretsPage";
 import { cardSpan } from "../features/space/layout";
 
@@ -189,14 +190,14 @@ const Blurb: Component<Props> = (props) => {
         </p>
         <NameIs />
         <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
-        <p class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
+        <p data-testid="blurb-start" class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
           {blurbStart().startsWith(GREETING) ? (
             <>
               <span data-greeting>{GREETING}</span>
-              {blurbStart().slice(GREETING.length)}
+              {blurbStart().slice(GREETING.length, Math.max(GREETING.length, blurbStart().length - undone()))}
             </>
           ) : (
-            blurbStart()
+            blurbStart().slice(0, Math.max(0, blurbStart().length - undone()))
           )}
         </p>
         <Show when={!someoneElse()}>
