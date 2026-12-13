@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Juggle, type JuggleEvent } from "../../src/worlds/arcade/games/juggle/engine";
+import { Juggle, LIVES, type JuggleEvent } from "../../src/worlds/arcade/games/juggle/engine";
 import { BALL_R, HAND_Y, handX } from "../../src/worlds/arcade/games/juggle/physics";
 import { ADD_AT, beatOf } from "../../src/worlds/arcade/games/juggle/rhythm";
 
@@ -173,18 +173,24 @@ describe("juggle engine", () => {
     expect(j.guiding()).toBe(false);
   });
 
-  it("ends the run when a ball falls past the hand, then settles every ball on the floor", () => {
+  it("a ball past the hand costs a heart and starts again from one ball; the third ends the run and settles every ball", () => {
     const j = new Juggle(seeded(6));
-    j.press(1);
     const events: JuggleEvent[] = [];
-    for (let t = 0; t < 4; t += DT) {
-      j.advance(DT);
-      events.push(...j.drain());
+    for (let k = 0; k < LIVES; k++) {
+      expect(j.phase).toBe("ready");
+      j.press(1);
+      for (let t = 0; t < 4 && j.phase !== "ready" && j.phase !== "over"; t += DT) {
+        j.advance(DT);
+        events.push(...j.drain());
+      }
+      expect(j.lives).toBe(LIVES - 1 - k);
     }
     const kinds = events.map((e) => e.kind);
-    expect(kinds).toContain("drop");
-    expect(kinds.indexOf("over")).toBeGreaterThan(kinds.indexOf("drop"));
+    expect(kinds.filter((k) => k === "drop")).toHaveLength(LIVES);
+    expect(kinds.filter((k) => k === "recover")).toHaveLength(LIVES - 1);
+    expect(kinds.at(-1)).toBe("over");
     expect(j.phase).toBe("over");
+    run(j, 4);
     for (const b of j.balls) expect(j.position(b).y).toBeCloseTo(BALL_R, 6);
   });
 

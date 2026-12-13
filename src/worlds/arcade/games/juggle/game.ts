@@ -1,7 +1,7 @@
 import type { ArcadeMount } from "../../types";
 import { createSound } from "./audio";
 import { Effects } from "./effects";
-import { Juggle, type JuggleEvent } from "./engine";
+import { Juggle, LIVES, type JuggleEvent } from "./engine";
 import type { Hand } from "./physics";
 import { createView } from "./render";
 import { missText, plural, timingBar } from "./verdict";
@@ -123,9 +123,31 @@ const mount: ArcadeMount = (root, host) => {
       catches: String(game.catches),
       zone: [zone[0] ? "left" : "", zone[1] ? "right" : ""].filter(Boolean).join(" "),
       miss: game.miss ? missText(game.miss) : "",
+      lives: String(game.lives),
     };
     for (const [key, value] of Object.entries(data)) if (el.dataset[key] !== value) el.dataset[key] = value;
     pauseButton.style.visibility = game.phase === "playing" ? "visible" : "hidden";
+  };
+
+  const hearts = document.createElement("div");
+  hearts.className = "flex items-center gap-1 pl-1 text-xl leading-none";
+  hearts.dataset.role = "hearts";
+  tools.append(hearts);
+  const paintHearts = () => {
+    hearts.innerHTML = Array.from({ length: LIVES }, (_, i) => `<span class="${i < game.lives ? "text-berry" : "text-dusk"}">♥</span>`).join("");
+  };
+  paintHearts();
+
+  const verdict = (title: string, final: boolean) => {
+    field("title").textContent = title;
+    const miss = game.miss!;
+    const bar = timingBar(miss);
+    field("why").textContent = missText(miss);
+    Object.assign(field("window").style, { left: `${bar.windowFrom * 100}%`, width: `${(bar.windowTo - bar.windowFrom) * 100}%` });
+    field("press").style.left = `${(bar.press ?? 0) * 100}%`;
+    field("press").style.visibility = bar.press === null ? "hidden" : "visible";
+    for (const name of ["score", "stats", "best"]) field(name).style.display = final ? "" : "none";
+    over.querySelector("button")!.style.display = final ? "" : "none";
   };
 
   const handle = (events: JuggleEvent[]) => {
@@ -135,17 +157,17 @@ const mount: ArcadeMount = (root, host) => {
       else if (e.kind === "whiff" || e.kind === "fumble") sound.whiff();
       else if (e.kind === "add") sound.added();
       else if (e.kind === "bounce") sound.bounce(e.speed);
-      else if (e.kind === "drop") {
+      else if (e.kind === "start") show(over, false);
+      else if (e.kind === "recover") {
+        verdict(`Dropped! ${plural(e.lives, "heart", "hearts")} left`, false);
+        show(over, true);
+      } else if (e.kind === "drop") {
         sound.dropped();
-        host.submit(e.score);
+        paintHearts();
       } else if (e.kind === "over") {
+        host.submit(e.score);
+        verdict("Dropped!", true);
         field("score").textContent = String(e.score);
-        const miss = game.miss!;
-        const bar = timingBar(miss);
-        field("why").textContent = missText(miss);
-        Object.assign(field("window").style, { left: `${bar.windowFrom * 100}%`, width: `${(bar.windowTo - bar.windowFrom) * 100}%` });
-        field("press").style.left = `${(bar.press ?? 0) * 100}%`;
-        field("press").style.visibility = bar.press === null ? "hidden" : "visible";
         const cost = game.strayCost ? `\u00a0−${game.strayCost}` : "";
         const strays = game.strays ? ` · ${plural(game.strays, "stray press", "stray presses")}${cost}` : "";
         field("stats").textContent = `${plural(game.catches, "catch", "catches")} · ${plural(game.count, "ball", "balls")} · ${game.perfects} perfect · best run ${game.bestCombo}${strays}`;
@@ -171,6 +193,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const restart = () => {
     game = new Juggle();
+    paintHearts();
     fx = new Effects(host.reducedMotion);
     bestBefore = host.best();
     isPaused = false;
@@ -185,6 +208,7 @@ const mount: ArcadeMount = (root, host) => {
   const pause = () => {
     if (game.phase !== "playing" || isPaused) return;
     isPaused = true;
+    host.legend(true);
     show(paused, true);
     pauseButton.innerHTML = icon("play");
     pauseButton.setAttribute("aria-label", "Resume");
@@ -194,6 +218,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const resume = () => {
     isPaused = false;
+    host.legend(false);
     show(paused, false);
     pauseButton.innerHTML = icon("pause");
     pauseButton.setAttribute("aria-label", "Pause");
