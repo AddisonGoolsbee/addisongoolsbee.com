@@ -11,12 +11,12 @@ const games = readdirSync(dir("src/worlds/arcade/games"), { withFileTypes: true 
   .map((e) => {
     const meta = readFileSync(dir("src/worlds/arcade/games", e.name, "meta.ts"), "utf8");
     const built = existsSync(dir("public/arcade-games", e.name, "index.html"));
-    return { id: e.name, title: /title: "([^"]+)"/.exec(meta)![1], present: built || !/optional: true/.test(meta) };
+    return { id: e.name, title: /title: "([^"]+)"/.exec(meta)![1], present: built || !/optional: true/.test(meta), keyed: /^\s*key: "/m.test(meta) };
   })
   .filter((g) => g.present);
 const ROTUNDA = ["forage", "juggle", "jugs"];
 const open = games.filter((g) => OPEN.includes(g.id));
-const hidden = games.filter((g) => g.id in REWARDS || ROTUNDA.includes(g.id));
+const hidden = games.filter((g) => g.id in REWARDS || g.keyed || ROTUNDA.includes(g.id));
 
 type Probe = { stand(key: string, distance: number, side?: number): void; veils(): string[] };
 const arcade = (page: Page) => page.getByTestId("arcade");
