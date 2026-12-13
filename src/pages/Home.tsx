@@ -34,7 +34,7 @@ const Home: Component = () => {
   const arrival = take();
   let sky!: HTMLDivElement;
   let veil: HTMLDivElement | undefined;
-  const point = takePointArrival() && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const point = takePointArrival();
   const [entering, setEntering] = createSignal(point);
   onMount(() => {
     if (arrival?.edge === "card") void settleCard(sky);
