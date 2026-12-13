@@ -28,6 +28,14 @@ describe("scheduler", () => {
     expect(s.admit("later", 2, 1)).not.toBeNull();
   });
 
+  it("lets a renewing sound at its cap replace its oldest copy, so a fourth honk still sounds", () => {
+    const s = new Scheduler();
+    const stopped: number[] = [];
+    for (let i = 0; i < 3; i++) expect(s.admit("honk", i * 0.5, 3.5, { max: 3, renew: true }, () => stopped.push(i))).not.toBeNull();
+    expect(s.admit("honk", 1.6, 3.5, { max: 3, renew: true })).not.toBeNull();
+    expect(stopped).toEqual([0]);
+  });
+
   it("frees a slot when a voice ends", () => {
     const s = new Scheduler(1);
     const v = s.admit("a", 0, 1)!;
