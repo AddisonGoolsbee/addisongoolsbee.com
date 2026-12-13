@@ -601,6 +601,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       safe = rimHere();
       const pose = { position: a(character.feet), look: a(camera.getWorldDirection(new THREE.Vector3())), velocity: a(character.body.velocity) };
       if (ctx.cross("shaft", pose, climbing ? "climb" : "fall")) return true;
+      character.teleport(character.feet.addScaledVector(v(hatchUp), tube.depth - SHAFT_HANDOFF));
     }
     if (mode === "play" && !pendingLeave && aloft() && edgeOpen("stage-door", "moon") && loft.door(character.feet.applyMatrix4(loftInverse))) {
       safe = loftHere();
@@ -954,6 +955,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     loose: (kind: "rock" | "jug", i: number) => physics.loose.filter((l) => l.kind === kind)[i]?.body.position.toArray(),
     wheel: () => hatchView.wheel.getWorldPosition(new THREE.Vector3()).toArray(),
     turned: () => hatch.wheel,
+    depth: () => inTube().depth,
     mast: () => [...a(mastBase), ...mastAway],
     screen(p: number[]) {
       const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
