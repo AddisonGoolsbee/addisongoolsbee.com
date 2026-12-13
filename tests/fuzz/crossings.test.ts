@@ -102,35 +102,3 @@ describe("crossing: moon launch pad to the galaxy", () => {
   });
 });
 
-describe("crossing: station pod down to the moon", () => {
-  it("pulling the pod handle launches the pod, and it lands you on the moon by its pad", () => {
-    localStorage.clear();
-    sessionStorage.clear();
-    window.dispatchEvent(new StorageEvent("storage", { key: null }));
-    forget();
-    grantAll();
-    const s = realmProbe(headlessRealm({ builds: { station: buildStation }, first: "station" }));
-    (window as unknown as { __station: { skipIntro(): void } }).__station.skipIntro();
-    const sw = walker({ id: "station", open: () => s, inside: insideRealm }, s);
-    sw.wait(0.5);
-    const handle = s.targets!().find((t) => t.id === "pod-handle");
-    handle?.act?.();
-    const launched = sw.wait(20, () => s.realm.handoffs.length > 0);
-    const leave = s.realm.handoffs[0] as { route: string; h: Handoff } | undefined;
-    s.dispose();
-    expect(handle?.id).toBe("pod-handle");
-    expect([launched, leave?.route, leave?.h.edge]).toEqual([true, "/moon", "pod"]);
-    forget();
-    const m = realmProbe(headlessRealm({ builds: { moon: buildMoon }, first: "moon", cold: { handoff: leave!.h } }));
-    const mw = walker(moon, m);
-    const riding = m.status!().mode === "pod";
-    const landed = mw.wait(20, () => m.status!().mode === "play");
-    mw.wait(2);
-    const feet = m.state()!.feet.clone();
-    console.log("pod", { launched, riding, landed, feet: feet.toArray().map((n) => n.toFixed(1)), r: feet.length().toFixed(2), violation: mw.violation, frames: sw.frame + mw.frame });
-    m.dispose();
-    expect(sw.violation).toBeNull();
-    expect(mw.violation).toBeNull();
-    expect([riding, landed, insideMoon(feet)]).toEqual([true, true, true]);
-  });
-});

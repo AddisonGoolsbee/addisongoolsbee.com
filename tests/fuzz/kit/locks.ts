@@ -45,17 +45,18 @@ const frames = (p: Probe, n: number) => {
   for (let i = 0; i < n; i++) p.tick(DT, false);
 };
 
-export function pressAll(p: Probe, pick: (t: Target) => boolean): Pressed[] {
+export function pressAll(p: Probe, pick: (t: Target) => boolean, o: { force?: boolean; drop?: string; near?: (t: Target) => void } = {}): Pressed[] {
   const out: Pressed[] = [];
   const done = new Set<string>();
   for (;;) {
     const t = p.targets!().find((x) => pick(x) && !done.has(x.id));
     if (!t) return out;
     done.add(t.id);
-    if (t.enabled && !t.enabled()) {
+    if (!o.force && t.enabled && !t.enabled()) {
       out.push({ id: t.id, enabled: false, changes: [] });
       continue;
     }
+    o.near?.(t);
     frames(p, 20);
     const s0 = snapshot(p);
     frames(p, 20);
@@ -72,8 +73,8 @@ export function pressAll(p: Probe, pick: (t: Target) => boolean): Pressed[] {
     }
     frames(p, 30);
     out.push({ id: t.id, enabled: true, changes: changed(s1, snapshot(p)).filter((k) => !noise.has(k)) });
-    p.key("KeyQ", true);
+    p.key(o.drop ?? "KeyQ", true);
     p.tick(DT, false);
-    p.key("KeyQ", false);
+    p.key(o.drop ?? "KeyQ", false);
   }
 }

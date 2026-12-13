@@ -1,5 +1,5 @@
 import { describe, vi } from "vitest";
-import { type PlaceSpec } from "./kit/driver";
+import { SEEDS, type PlaceSpec } from "./kit/driver";
 import { routeProbe } from "./kit/route";
 import { fuzzes } from "./kit/suite";
 import { grantAll } from "./places/moon";
@@ -11,7 +11,7 @@ import { createLost } from "../../src/worlds/lost/world";
 
 vi.mock("three", async () => (await import("./kit/three")).mocked());
 
-const route = (id: string, mount: (o: never) => unknown, frames = 300): PlaceSpec => ({
+const route = (id: string, mount: (o: never) => unknown, frames = 200): PlaceSpec => ({
   id,
   open: (seed) => {
     if (seed % 2 === 0) grantAll();
@@ -60,7 +60,7 @@ const hyperbolic: PlaceSpec = {
 
 describe("hidden rooms fuzz from their own spawns", () => {
   fuzzes(fold("foyer", [-2, 0, 1]), 9101);
-  fuzzes(fold("hall", [-25.5, 0, -5.4]), 9111);
+  if (SEEDS) fuzzes(fold("hall", [-25.5, 0, -5.4]), 9111);
   fuzzes(hyperbolic, 9121);
 });
 

@@ -10,7 +10,7 @@ export interface Reached {
   changed: boolean;
 }
 
-export function tour(spec: PlaceSpec, p: Probe, things: Thing[], only: (id: string) => boolean = () => true, o: { settle?: number; hop?: () => boolean; sprint?: boolean; near?: (at: Vector3) => void } = {}) {
+export function tour(spec: PlaceSpec, p: Probe, things: Thing[], only: (id: string) => boolean = () => true, o: { settle?: number; hop?: () => boolean; sprint?: boolean; near?: (at: Vector3) => void; click?: boolean; drag?: boolean; walk?: number } = {}) {
   const settle = o.settle ?? 14;
   const w = walker(spec, p, { hop: o.hop, sprint: o.sprint });
   w.wait(0.5);
@@ -27,16 +27,23 @@ export function tour(spec: PlaceSpec, p: Probe, things: Thing[], only: (id: stri
     const thing = thingOf(t.id);
     o.near?.(w.point(t));
     thing.start?.(p, w, t.id);
-    const reached = w.walkTo(w.point(t), 1.6, 45);
+    const reached = w.walkTo(w.point(t), 1.6, o.walk ?? 45);
     let used = false;
     if (thing.how === "grip") {
       used = w.hover(t);
       if (used) {
         p.mouse!("down");
-        w.wait(settle, () => thing.done(p, w, t.id), () => ["KeyD"]);
+        let k = 0;
+        const stroke = [[0, 8], [0, -8], [8, 0], [-8, 0]];
+        w.wait(settle, () => thing.done(p, w, t.id), () => {
+          if (!o.drag) return ["KeyD"];
+          const [dx, dy] = stroke[Math.floor(k++ / 40) % 4];
+          p.mouse!("move", dx, dy);
+          return [];
+        });
         p.mouse!("up");
       }
-    } else used = w.use(t);
+    } else used = o.click ? w.click(t) : w.use(t);
     const changed = w.wait(settle, () => thing.done(p, w, t.id));
     results.push({ id: t.id, reached: reached || used, used, changed });
     done.add(t.id);

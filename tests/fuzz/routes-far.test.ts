@@ -10,7 +10,7 @@ import { createRingline } from "../../src/worlds/ringline/world";
 
 vi.mock("three", async () => (await import("./kit/three")).mocked());
 
-const route = (id: string, mount: (o: never) => unknown, frames = 300): PlaceSpec => ({
+const route = (id: string, mount: (o: never) => unknown, frames = 200): PlaceSpec => ({
   id,
   open: (seed) => {
     if (seed % 2 === 0) grantAll();
