@@ -104,6 +104,7 @@ export function createMoonFinds(o: FindsOptions) {
     probe: () => ({
       open: door.open,
       angle: door.angle,
+      shake: door.shake,
       leaf: leafAt.toArray(),
       star: stage.star.getWorldPosition(new THREE.Vector3()).toArray(),
       tag: stage.tag.getWorldPosition(new THREE.Vector3()).toArray(),

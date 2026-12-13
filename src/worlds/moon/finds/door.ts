@@ -27,5 +27,5 @@ export function rattle(d: Door) {
 
 export const passable = (d: Door) => d.open && d.angle > SWING.open * 0.6;
 
-export const FAR_THROW = 30;
+export const FAR_THROW = 28;
 export const farEnough = (metres: number) => metres >= FAR_THROW;
