@@ -605,12 +605,20 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-found", /hatch/);
     await page.evaluate(async () => {
       const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+      const phases: string[] = ((window as unknown as { __phases: string[] }).__phases = []);
+      const sample = () => {
+        const p = document.querySelector<HTMLElement>("[data-testid=vault]")?.dataset.phase;
+        if (p && phases.at(-1) !== p) phases.push(p);
+        requestAnimationFrame(sample);
+      };
+      sample();
       const up = v.normalize(t.HATCH);
       window.__moon!.stand(v.scale(up, t.surfaceRadius(up) + 0.6), v.scale(t.SPAWN, t.RADIUS));
     });
     await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
-    await expect(page.getByTestId("vault")).toHaveAttribute("data-phase", "fall");
     await expect(page.getByTestId("vault")).toHaveAttribute("data-phase", "walk", { timeout: 30_000 });
+    const phases = await page.evaluate(() => (window as unknown as { __phases: string[] }).__phases);
+    expect(phases.slice(phases.indexOf("fall"))).toEqual(["fall", "walk"]);
     await page.goBack();
     await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play");

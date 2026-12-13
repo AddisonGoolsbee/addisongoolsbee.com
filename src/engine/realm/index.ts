@@ -480,10 +480,13 @@ function boot(config: RealmConfig, first: PlaceId) {
     return null;
   };
 
+  const urgency = new Map<PlaceId, number>();
+  const rank = (s: Slot) => (s.def.id === current ? -1 : (urgency.get(s.def.id) ?? 2));
   const stream = () => {
     const here = slots.get(current)!.place!;
     const feet = here.feet();
     const near = new Set<PlaceId>([current]);
+    urgency.clear();
     for (const l of config.links) {
       const sides = linkSides(l.edge);
       if (!sides.includes(current)) continue;
@@ -492,6 +495,7 @@ function boot(config: RealmConfig, first: PlaceId) {
       const d = Math.hypot(feet.x - o[0], feet.y - o[1], feet.z - o[2]);
       if (d < (slots.has(other) ? l.unload : l.load)) {
         near.add(other);
+        urgency.set(other, Math.min(urgency.get(other) ?? Infinity, d / l.load));
         if (!slots.has(other)) void load(other, null);
       }
     }
@@ -632,7 +636,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     last = now;
     frame++;
     const until = performance.now() + REALM.slice;
-    for (const s of slots.values()) run(s, until);
+    for (const s of [...slots.values()].sort((a, b) => rank(a) - rank(b))) run(s, until);
     const here = slots.get(current);
     if (!here?.place) return;
     const cam = here.ctx.camera;

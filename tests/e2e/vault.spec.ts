@@ -316,9 +316,18 @@ test.describe("vault", () => {
   });
 
   test("falling in from the moon hatch keeps the handed heading and speed, and lands at the shaft foot", async ({ page }) => {
-    await onRungs(page, { edge: "shaft", offset: [0.2, -3, -0.1], yaw: 0.4, pitch: -0.3, velocity: [0, -6, 0], phase: "fall" });
-    await expect(vault(page)).toHaveAttribute("data-phase", "fall");
-    const first = await hooks(page, (v) => v.where());
+    await openVault(page);
+    const h: Handed = { edge: "shaft", offset: [0.2, -3, -0.1], yaw: 0.4, pitch: -0.3, velocity: [0, -6, 0], phase: "fall" };
+    const first = await hooks(
+      page,
+      async (v, x: Parameters<Hooks["shaft"]>[0]) => {
+        v.shaft(x);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        return { ...v.where(), phase: document.querySelector<HTMLElement>("[data-testid=vault]")?.dataset.phase };
+      },
+      h,
+    );
+    expect(first.phase).toBe("fall");
     expect(first.y).toBeGreaterThan(15);
     expect(first.yaw).toBeCloseTo(0.4, 2);
     await expect(vault(page)).toHaveAttribute("data-phase", "walk", { timeout: 20_000 });
