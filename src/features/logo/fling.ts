@@ -35,7 +35,7 @@ export async function fling(opts: { socket: HTMLImageElement; count: number; ang
     const el = document.createElement("div");
     el.dataset.loose = "";
     el.setAttribute("aria-hidden", "true");
-    Object.assign(el.style, { position: "fixed", left: "0", top: "0", width: `${size}px`, height: `${size}px`, zIndex: "2100", pointerEvents: "none", willChange: "transform" });
+    Object.assign(el.style, { position: "fixed", left: "0", top: "0", width: `${size}px`, height: `${size}px`, zIndex: "450", pointerEvents: "none", willChange: "transform" });
     const img = opts.socket.cloneNode() as HTMLImageElement;
     img.removeAttribute("alt");
     img.removeAttribute("style");

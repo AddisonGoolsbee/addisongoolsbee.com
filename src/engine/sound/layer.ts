@@ -6,7 +6,15 @@ import { voices, type Voices } from "./voices";
 
 const LEVEL = 0.9;
 
-export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preload(url: string): void } {
+export const decodeEarly = (url: string) =>
+  fetch(url)
+    .then((r) => {
+      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+      return r.arrayBuffer();
+    })
+    .then((a) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(a));
+
+export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preload(url: string, buffer: Promise<AudioBuffer>): void } {
   const bus = ctx.createGain();
   bus.gain.value = LEVEL;
   bus.connect(out);
@@ -33,12 +41,7 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
   const load = (url: string) => {
     let b = buffers.get(url);
     if (!b) {
-      b = fetch(url)
-        .then((r) => {
-          if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-          return r.arrayBuffer();
-        })
-        .then((a) => ctx.decodeAudioData(a));
+      b = decodeEarly(url);
       buffers.set(url, b);
     }
     return b;
@@ -54,14 +57,14 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
       voice(id, { gap: 0.03, max: 2, priority: 1 }, (_v, out, t) => build(ctx, out, t));
     },
     sample(url: string, o: CueOptions) {
-      const asked = ctx.currentTime;
+      const asked = performance.now();
       void load(url).then((b) => {
-        if (ctx.currentTime - asked > 0.25) return;
+        if (performance.now() - asked > 250) return;
         voice(url, { gap: 0.03, max: 3, priority: 1 }, (v, _out, t) => v.buffer(t, b, o.gain ?? 0.5, o.rate ?? 1));
       });
     },
-    preload(url: string) {
-      void load(url);
+    preload(url: string, buffer: Promise<AudioBuffer>) {
+      buffers.set(url, buffer);
     },
   };
 }

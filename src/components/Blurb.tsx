@@ -1,4 +1,4 @@
-import { createSignal, type Component, createEffect, onMount, onCleanup, Show, Switch, Match } from "solid-js";
+import { createSignal, type Component, createEffect, createMemo, onMount, onCleanup, Show, Switch, Match } from "solid-js";
 import { FaBrandsLinkedin, FaBrandsGithub } from "solid-icons/fa";
 import { FiMail, FiFileText } from "solid-icons/fi";
 import BlurbButton from "./BlurbButton";
@@ -115,22 +115,16 @@ const Blurb: Component<Props> = (props) => {
     }
   });
 
+  const rainbowOn = createMemo(isRainbowName);
   createEffect(() => {
-    let animationId: number;
-
-    if (isRainbowName()) {
-      const animate = () => {
-        setRainbowOffset((prev) => (prev + 2) % 360);
-        animationId = requestAnimationFrame(animate);
-      };
-      animationId = requestAnimationFrame(animate);
-    }
-
-    return () => {
-      if (animationId) {
-        cancelAnimationFrame(animationId);
-      }
+    if (!rainbowOn()) return;
+    let id = 0;
+    const animate = () => {
+      setRainbowOffset((prev) => (prev + 2) % 360);
+      id = requestAnimationFrame(animate);
     };
+    id = requestAnimationFrame(animate);
+    onCleanup(() => cancelAnimationFrame(id));
   });
 
   onMount(() => {

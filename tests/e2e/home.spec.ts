@@ -12,6 +12,7 @@ test.describe("initial load", () => {
     await expect(blurb(page)).toContainText(BLURB_OPENING);
     await expect(blurb(page)).toContainText("This website has a few hidden secrets, try clicking my name");
     await expect(page.getByAltText("logo")).toBeVisible();
+    expect((await page.locator("[data-nav] .navbarButton").allTextContents()).slice(-2).map((t) => t.trim())).toEqual(["projects", "changelog"]);
   });
 
   test("links to profiles, email and the resume", async ({ page, request }) => {

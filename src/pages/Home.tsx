@@ -5,7 +5,7 @@ import Blurb from "../components/Blurb";
 import Changelog from "../components/Changelog";
 import Navbar from "../components/Navbar";
 import { useCanonical } from "../utils/canonical";
-import Party from "../components/Party";
+import Party, { partyShowing } from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
@@ -17,6 +17,7 @@ import { take } from "../engine/handoff";
 import { keys } from "../secrets/keys";
 import { hidePlaces, printBack } from "../secrets/places";
 import { look } from "../secrets/look";
+import { sizeOf } from "../secrets/render";
 import { settleCard } from "../features/space/settle";
 import { takePointArrival } from "../features/space/arrive";
 
@@ -143,9 +144,7 @@ const Home: Component = () => {
       <Starfield />
       <KumquatHint />
       <SecretMessage />
-      <Show when={partyModeActive()}>
-        <Party />
-      </Show>
+      <Party />
       <Particles />
       <Planets />
       <Destinations />
@@ -155,11 +154,14 @@ const Home: Component = () => {
       <Show when={isProfileLoaded()}>
         <div data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
           <div
-            class={`absolute w-5/6 h-9/10 -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
+            class={`absolute -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
               partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"
             }`}
+            style={{ width: `${(500 / 6) * sizeOf(look().filters)}%`, height: `${90 * sizeOf(look().filters)}%` }}
           >
-            <Moon image={frontImage()} />
+            <Show when={!partyModeActive() && !partyShowing()}>
+              <Moon image={frontImage()} />
+            </Show>
             <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
           </div>
         </div>
