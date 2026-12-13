@@ -165,13 +165,14 @@ const Blurb: Component<Props> = (props) => {
             <RainbowText
               text={myName()}
               testId="name"
+              additionalClasses="cursor-pointer"
               style={nameCss(look().nameStyles)}
               onClick={sandwich}
             />
           ) : (
             <span
               data-testid="name"
-              class={`text-turquoise inline-block font-semibold rounded-lg ${
+              class={`text-turquoise inline-block font-semibold rounded-lg cursor-pointer ${
                 popped() ? "animate-pop-blurb" : ""
               }`}
               style={nameCss(look().nameStyles)}

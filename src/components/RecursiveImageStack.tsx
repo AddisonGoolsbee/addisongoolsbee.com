@@ -6,6 +6,7 @@ import { look } from "../secrets/look";
 import { portraitCss } from "../secrets/render";
 import { portraitHidesImage } from "../features/portrait/ParticlePortrait";
 import { isSandwich } from "../utils/handlers";
+import { sandwichFit } from "../utils/sandwichFit";
 
 type Props = {
   src: string;
@@ -29,6 +30,15 @@ const RecursiveImageStack: Component<Props> = (props) => {
   const ro = new ResizeObserver(([e]) => measure(e.target as HTMLImageElement));
   onCleanup(() => ro.disconnect());
   const measure = (img: HTMLImageElement) => setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
+  const [frame, setFrame] = createSignal({ w: 0, h: 0 });
+  const [aspect, setAspect] = createSignal(0);
+  const fo = new ResizeObserver(([e]) => setFrame({ w: e.contentRect.width * (innerWidth < 640 ? 5 / 6 : 1), h: e.contentRect.height }));
+  onCleanup(() => fo.disconnect());
+  const sandwichCss = () => {
+    if (!isSandwich(props.src) || !aspect() || !frame().w) return "";
+    const f = sandwichFit(frame().w, frame().h, aspect());
+    return `width: ${f.width.toFixed(1)}px; height: ${f.height.toFixed(1)}px; margin-bottom: ${f.lift.toFixed(1)}px;`;
+  };
 
   const handleTripleTap = () => {
     const now = Date.now();
@@ -45,7 +55,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
   };
 
   return (
-    <div class="relative w-full h-full select-none flex items-end" onTouchEnd={handleTripleTap}>
+    <div ref={(el) => fo.observe(el)} class="relative w-full h-full select-none flex items-end" onTouchEnd={handleTripleTap}>
       <Show when={showInput()}>
         <div class="absolute top-80 inset-0 flex items-center justify-center z-30">
           <input
@@ -78,9 +88,9 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
                 data-echo={index() > 0 && portraitHidesImage() ? "" : undefined}
                 data-turned={isTurned(props.src) ? "" : undefined}
+                data-sandwich={isSandwich(props.src) ? "" : undefined}
                 class="w-5/6 sm:w-full h-auto max-h-full object-contain opacity-0 animate-slide-up transition-opacity duration-500"
-                classList={{ "max-w-[440px]": isSandwich(props.src) }}
-                style={`${delay()} ${css()}`}
+                style={`${delay()} ${css()} ${sandwichCss()}`}
                 decoding="async"
                 fetchpriority={index() === 0 ? "high" : "low"}
                 draggable="false"
@@ -95,6 +105,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 onLoad={
                   index() === 0
                     ? (e) => {
+                        setAspect(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight);
                         measure(e.currentTarget);
                         props.onLoad();
                       }
