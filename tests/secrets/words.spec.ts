@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect } from "../support/fixtures";
+import { test, expect, readProbe } from "../support/fixtures";
 import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
@@ -259,6 +259,25 @@ test.describe("from Addison's notes", () => {
     expect(text).toContain(normalize(word("gnome")));
     await say(page, word("gnome"));
     await expect(page.getByTestId("gnome")).toBeVisible();
+    await expect.poll(async () => (await readProbe(page)).played, { timeout: 15_000 }).toContain("/sounds/gnocchi.mp3");
+  });
+
+  test("ten kumquats bring the goose in upright", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openHome(page);
+    for (let i = 0; i < 10; i++) await say(page, word("flyer"));
+    await expect(page.locator('img[alt="Addison"][data-turned]')).toHaveCount(1, { timeout: 20_000 });
+    await expect(portraits(page).first()).toHaveCSS("rotate", "180deg");
+  });
+
+  test("emoji stars sit where the stars were, at star size", async ({ page }) => {
+    await openHome(page);
+    const stars = page.locator("[data-testid=starfield] .star");
+    const before = await stars.count();
+    await say(page, "bicycle man");
+    await expect(page.locator("[data-testid=starfield] .star[data-sprite]")).toHaveCount(before);
+    const size = await page.locator("[data-testid=starfield] .star[data-sprite]").evaluateAll((els) => Math.max(...els.map((el) => parseFloat((el as HTMLElement).style.width))));
+    expect(size).toBeLessThanOrEqual(16);
   });
 
   test("the cookie quest runs from the secrets page through five stores, each cookie opening the next", async ({ page }) => {
@@ -330,6 +349,8 @@ test.describe("from Addison's notes", () => {
     const last = (await page.getByTestId("name-is").textContent())!.replace("My name is wait for it ", "");
     await say(page, last);
     await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
+    await expect(blurb(page)).toContainText("Took you long enough");
+    await expect(blurb(page)).not.toContainText("When I'm not coding");
     await expect(page.getByTestId("jukebox")).toHaveCount(0);
     await page.getByTestId("pocket-pouch").click();
     await expect(page.getByTestId("pocket-panel").getByTestId("jukebox")).toBeVisible();

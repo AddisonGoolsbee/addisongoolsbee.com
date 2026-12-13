@@ -66,7 +66,7 @@ const Starfield: Component = () => {
     const m = particleMode();
     return m.kind === "emoji" ? { emoji: m.emoji } : m.kind === "image" ? { src: m.src } : null;
   };
-  const spriteBox = (star: Star) => 6 + star.size * 5;
+  const spriteBox = (star: Star) => 5 + star.size * 3;
 
   return (
     <div aria-hidden="true" data-testid="starfield" class="starfield fixed inset-0 pointer-events-none overflow-hidden">
