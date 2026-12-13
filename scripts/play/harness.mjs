@@ -25,6 +25,36 @@ function observer() {
   Object.defineProperty(window, "__ptObserved", { value: () => ({ frames, ...seen, locked: !!document.pointerLockElement }) });
 }
 
+function audioTap() {
+  window.__ptAudio = { chunks: [], rate: 0, contexts: 0 };
+  const Native = window.AudioContext;
+  const connect = AudioNode.prototype.connect;
+  const taps = new WeakMap();
+  AudioNode.prototype.connect = function (dest, ...rest) {
+    const r = connect.call(this, dest, ...rest);
+    if (dest instanceof AudioDestinationNode && !taps.has(this)) {
+      const proc = this.context.createScriptProcessor(4096, 1, 1);
+      proc.onaudioprocess = (e) => {
+        const l = e.inputBuffer.getChannelData(0);
+        let peak = 0;
+        for (let i = 0; i < l.length; i++) peak = Math.max(peak, Math.abs(l[i]));
+        window.__ptAudio.chunks.push([performance.timeOrigin + performance.now() - (l.length / e.inputBuffer.sampleRate) * 1000, peak]);
+      };
+      connect.call(this, proc);
+      connect.call(proc, dest);
+      taps.set(this, proc);
+      window.__ptAudio.rate = this.context.sampleRate;
+    }
+    return r;
+  };
+  window.AudioContext = class extends Native {
+    constructor(o) {
+      super(o);
+      window.__ptAudio.contexts++;
+    }
+  };
+}
+
 const FULL = `${process.env.HOME}/packages/playtest-browsers`;
 
 export async function launch() {
@@ -32,7 +62,7 @@ export async function launch() {
   return chromium.launch({
     executablePath: full ? `${FULL}/chrome-linux64/chrome` : process.env.PLAYWRIGHT_CHROME_PATH,
     env: full ? { ...process.env, LD_PRELOAD: `${FULL}/libstub.so` } : process.env,
-    args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--autoplay-policy=no-user-gesture-required"],
+    args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader", `--autoplay-policy=${process.env.PT_AUTOPLAY === "gesture" ? "user-gesture-required" : "no-user-gesture-required"}`],
   });
 }
 
@@ -46,11 +76,12 @@ export async function warm(browser, base, paths) {
   await ctx.close();
 }
 
-export async function session(browser, { name, out, base, device = DESKTOP, frameEvery = 1000 }, fn) {
+export async function session(browser, { name, out, base, device = DESKTOP, frameEvery = 1000, audio = false }, fn) {
   const dir = join(out, name);
   mkdirSync(join(dir, "frames"), { recursive: true });
   const ctx = await browser.newContext({ ...device, recordVideo: { dir, size: device.viewport } });
   await ctx.addInitScript(observer);
+  if (audio) await ctx.addInitScript(audioTap);
   const page = await ctx.newPage();
   const t0 = Date.now();
   const t = () => +((Date.now() - t0) / 1000).toFixed(1);
@@ -231,6 +262,30 @@ export async function session(browser, { name, out, base, device = DESKTOP, fram
     },
     async observed() {
       return page.evaluate(() => window.__ptObserved?.()).catch(() => null);
+    },
+    async sound(label) {
+      const at = await page.evaluate(() => performance.timeOrigin + performance.now()).catch(() => null);
+      log.sound = log.sound ?? [];
+      log.sound.push({ label, at, t: t() });
+    },
+    async audioFlush() {
+      const a = await page.evaluate(() => window.__ptAudio && { chunks: window.__ptAudio.chunks.splice(0), contexts: window.__ptAudio.contexts }).catch(() => null);
+      if (!a) return;
+      log.audioChunks = (log.audioChunks ?? []).concat(a.chunks);
+      log.audioContexts = (log.audioContexts ?? []).concat(a.contexts);
+    },
+    async audioPeaks() {
+      await h.audioFlush();
+      const chunks = log.audioChunks ?? [];
+      if (!log.sound) return null;
+      const rows = log.sound.map((m, i) => {
+        const end = log.sound[i + 1]?.at ?? Infinity;
+        const peak = chunks.filter(([ts]) => ts >= m.at && ts < end).reduce((p, [, v]) => Math.max(p, v), 0);
+        return { label: m.label, t: m.t, peak: +peak.toFixed(4), sound: peak > 0.002 };
+      });
+      log.soundRows = rows;
+      delete log.audioChunks;
+      return rows;
     },
     async fpsNow(ms = 2000) {
       const a = await h.observed();
