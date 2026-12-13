@@ -128,4 +128,53 @@ async function tag(h) {
   h.mark("pocket", await pocket(h));
 }
 
-export const sessions = [{ name: "crates-tag", run: tag }];
+async function push(h, label, max) {
+  let last = await P(h);
+  let still = 0;
+  for (let i = 0; i < max && still < 3; i++) {
+    await h.hold(["KeyW", "Space"], 700);
+    await h.hold("KeyW", 900);
+    await h.sleep(300);
+    const b = await P(h);
+    const moved = Math.hypot(b[0] - last[0], b[1] - last[1], b[2] - last[2]);
+    still = moved < 0.5 ? still + 1 : 0;
+    h.mark(label + " " + i, { pos: b, moved: +moved.toFixed(2) });
+    last = b;
+  }
+  return last;
+}
+
+async function far(h) {
+  await toDoor(h);
+  await h.hold("KeyS", 1200);
+  await turn(h, 90, 500);
+  for (let i = 0; i < 3; i++) await step(h, "to rail " + i, ["KeyW", "Space"], 500);
+  await turn(h, -90, 500);
+  for (let i = 0; i < 8; i++) await step(h, "up " + i, ["KeyW", "Space"], 600);
+  const top = await push(h, "climb", 40);
+  await h.shot("top");
+  await turn(h, 90, 400);
+  const corner = await push(h, "left", 50);
+  await h.shot("corner");
+  h.mark("corner", { top, corner });
+  for (const [k, back] of [[0, 0], [1, 600]]) {
+    if (back) {
+      await pitchTo(h, 0);
+      await turn(h, 135, 400);
+      await h.hold("KeyW", back);
+      await h.sleep(400);
+    }
+    const t = await seek(h, /tag|price/, { yaw: [-180, 180], pit: [-89, -10], step: 8 });
+    h.mark("tag seek " + k, { t, hud: await hud(h) });
+    if (t) {
+      await h.shot("tag-aimed");
+      await click(h);
+      await h.sleep(2000);
+      await h.shot("tag-tapped");
+      break;
+    }
+  }
+  h.mark("pocket", await pocket(h));
+}
+
+export const sessions = [{ name: "crates-far", run: far }];
