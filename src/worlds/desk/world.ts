@@ -3,7 +3,7 @@ import { CharacterController, Grabber, convexObject, type Body } from "../../eng
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
-import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
+import { createJug, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_ITEM, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
@@ -63,6 +63,8 @@ export function createDesk(o: DeskOptions) {
   const built = buildScene();
   scene.add(built.root);
   const sound = createSound();
+  const earRight = new Vector3();
+  sound.listen(() => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
 
   const character = new CharacterController(world, { position: new Vector3(SPAWN.x, 0, SPAWN.z) });
   const grabber = new Grabber(world, character.body);
@@ -244,7 +246,7 @@ export function createDesk(o: DeskOptions) {
   const offImpact = world.onImpact((imp) => {
     if (jugs.has(names.get(imp.a) ?? "") || jugs.has(names.get(imp.b) ?? "")) return;
     const mass = Math.min(imp.a.dynamic ? imp.a.mass : 80, imp.b.dynamic ? imp.b.mass : 80);
-    sound.impact(imp.speed, mass);
+    sound.impact(imp.speed, mass, imp.point);
   });
 
   const flyAt = new Vector3();
@@ -487,10 +489,6 @@ export function createDesk(o: DeskOptions) {
   return {
     probe,
     drop: () => grabber.release(),
-    setMuted(m: boolean) {
-      sound.setMuted(m);
-      setJugMuted(m);
-    },
     dispose() {
       cancelAnimationFrame(raf);
       raf = 0;

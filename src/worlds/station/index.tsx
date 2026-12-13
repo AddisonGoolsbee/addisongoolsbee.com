@@ -4,11 +4,9 @@ import { createStore } from "solid-js/store";
 import HomePill from "../../components/HomePill";
 import { leave, take } from "../../engine/handoff";
 import { attachPlace, detachPlace, realmCanvas, realmHost, realmOn } from "../../engine/realm";
-import { setJugMuted } from "../../engine/props/jug";
 import { REALM_CONFIG } from "../realm";
 import { HEADLAMP } from "../ringline/routes";
 import { clearProgress } from "./save";
-import { loadMuted, storeMuted } from "./sound";
 import type { HudState, Hud, StationApi } from "./world";
 
 const StationWorld: Component = () => {
@@ -18,7 +16,6 @@ const StationWorld: Component = () => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
   const [intro, setIntro] = createSignal(false);
-  const [muted, setMuted] = createSignal(loadMuted());
   const [fade, setFade] = createSignal(arrival?.edge === "headlamp" ? { color: HEADLAMP.color, opacity: 1, ms: 0 } : { color: "#05070f", opacity: reducedMotion || arrival || walkedIn ? 0 : 1, ms: 0 });
   const [hud, setHud] = createStore<HudState>({
     mode: "intro",
@@ -45,7 +42,6 @@ const StationWorld: Component = () => {
       root,
       connect(a) {
         api = a;
-        a.sound.setMuted(muted());
       },
       state: (patch) => setHud(patch),
       intro: setIntro,
@@ -62,13 +58,6 @@ const StationWorld: Component = () => {
     });
   });
 
-  const toggleMute = () => {
-    const next = !muted();
-    setMuted(next);
-    storeMuted(next);
-    api?.sound.setMuted(next);
-    setJugMuted(next);
-  };
   const stop = (e: Event) => e.stopPropagation();
   const restart = () => {
     clearProgress();
@@ -116,24 +105,13 @@ const StationWorld: Component = () => {
       </Show>
 
       <div class="absolute top-0 inset-x-0 p-4 flex items-start justify-between pointer-events-none" on:pointerdown={stop}>
-        <HomePill scene={() => realmHost()!} toward="moon" testid="station-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold 2xl:px-6 2xl:py-3 2xl:text-xl">
-          ← Home
-        </HomePill>
+        <HomePill scene={() => realmHost()!} toward="moon" testid="station-home" />
         <div class="flex gap-2">
           <Show when={hud.mode === "scope"}>
             <button type="button" data-testid="station-back" onClick={() => api?.leaveScope()} class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
               Step back
             </button>
           </Show>
-          <button
-            type="button"
-            data-testid="station-mute"
-            aria-pressed={muted()}
-            onClick={toggleMute}
-            class="press pointer-events-auto rounded-full bg-night/80 text-starlight px-4 py-2 text-base font-semibold ring-1 ring-starlight/20"
-          >
-            {muted() ? "Sound off" : "Sound on"}
-          </button>
         </div>
       </div>
 

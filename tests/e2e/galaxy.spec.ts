@@ -117,13 +117,12 @@ test.describe("the shoal", () => {
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    test(`draws Wick at ${viewport.width}px with only Home, the tally and sound on screen`, async ({ page }) => {
+    test(`draws Wick at ${viewport.width}px with only Home and the tally on screen`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await play(page);
       await expect(page).toHaveTitle(/shoal/i);
       await expect(page.getByTestId("galaxy-home")).toBeVisible();
       await expect(page.getByTestId("galaxy-tally")).toBeVisible();
-      await expect(page.getByTestId("galaxy-mute")).toBeVisible();
       await expect.poll(() => distinctColors(page), { timeout: 15_000 }).toBeGreaterThan(12);
       await expect(world(page)).toHaveAttribute("data-planet", "wick");
     });

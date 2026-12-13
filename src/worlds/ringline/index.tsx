@@ -1,4 +1,5 @@
-import { A, useNavigate } from "@solidjs/router";
+import HomePill from "../../components/HomePill";
+import { useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
 import { dissolve, take } from "../../engine/handoff";
@@ -10,15 +11,12 @@ declare global {
   }
 }
 
-const MUTE_KEY = "ringline:muted";
-
 const RinglineWorld: Component = () => {
   const navigate = useNavigate();
   const arrival = take();
   const [status, setStatus] = createStore<RinglineStatus>({ tank: 0, throttle: 0, speed: 0, angle: 0, on: 0, cab: 0, tip: 0, dials: "", lid: 0, area: "", turn: 0, leaving: 0, riding: 0, via: "" });
   const [fade, setFade] = createSignal(true);
   const [fadeColor, setFadeColor] = createSignal("#05070f");
-  const [muted, setMuted] = createSignal(localStorage.getItem(MUTE_KEY) === "1");
   let root!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
   let world: Ringline | undefined;
@@ -36,7 +34,6 @@ const RinglineWorld: Component = () => {
       },
       onTravel: (path, h) => navigate(path, h ? { state: { handoff: h } } : undefined),
     });
-    world.setMuted(muted());
     if (import.meta.env.DEV) window.__ringline = world.probe;
     requestAnimationFrame(() => {
       setFade(false);
@@ -50,12 +47,6 @@ const RinglineWorld: Component = () => {
     world = undefined;
   });
 
-  const toggle = () => {
-    const next = !muted();
-    setMuted(next);
-    localStorage.setItem(MUTE_KEY, next ? "1" : "0");
-    world?.setMuted(next);
-  };
   const stop = (e: Event) => e.stopPropagation();
 
   return (
@@ -81,19 +72,7 @@ const RinglineWorld: Component = () => {
     >
       <canvas ref={canvas} data-testid="ringline-canvas" class="absolute inset-0 w-full h-full block outline-none" />
       <div class="absolute top-4 left-4 right-24 flex items-center gap-3 pointer-events-none">
-        <A href="/" data-testid="ringline-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold" on:pointerdown={stop}>
-          ← Home
-        </A>
-        <button
-          type="button"
-          data-testid="ringline-mute"
-          aria-pressed={muted()}
-          class="press pointer-events-auto rounded-full bg-night/80 text-starlight px-4 py-2 text-base font-semibold ring-1 ring-starlight/20"
-          on:pointerdown={stop}
-          onClick={toggle}
-        >
-          {muted() ? "Sound off" : "Sound on"}
-        </button>
+        <HomePill scene={() => root} toward="moon" testid="ringline-home" />
       </div>
       <div class="absolute inset-0 pointer-events-none transition-opacity duration-700 ease-in-out" style={{ opacity: fade() ? 1 : 0, background: fadeColor() }} />
     </div>

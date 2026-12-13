@@ -32,6 +32,7 @@ export class FakeNode {
   ratio = new FakeParam();
   attack = new FakeParam();
   release = new FakeParam();
+  pan = new FakeParam();
   type = "";
   buffer: unknown = null;
   loop = false;
@@ -86,6 +87,9 @@ export class FakeContext {
     return this.node();
   }
   createBiquadFilter() {
+    return this.node();
+  }
+  createStereoPanner() {
     return this.node();
   }
   createDynamicsCompressor() {

@@ -1,7 +1,4 @@
-import { muted, setMuted, sfx } from "../../engine/sound";
-
-export const isMuted = muted;
-export { setMuted };
+import { sfx } from "../../engine/sound";
 
 export const sounds = {
   reveal: () => sfx("pocket.find"),

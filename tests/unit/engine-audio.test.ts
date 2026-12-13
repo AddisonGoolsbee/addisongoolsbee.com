@@ -102,17 +102,18 @@ describe("shared audio", () => {
 
   it("silences the jug prop while a world holds the audio", async () => {
     const a = await fresh();
+    const here = { x: 0, y: 0, z: 0 };
     a.acquireSound();
     a.unlockAudio();
     const ctx = a.sharedAudio() as unknown as FakeContext;
-    a.clunk(5, 0.5);
+    a.clunk(5, 0.5, here);
     const playing = ctx.nodes;
     expect(playing).toBeGreaterThan(0);
     const resume = a.holdAudio();
-    a.clunk(5, 0.5);
+    a.clunk(5, 0.5, here);
     expect(ctx.nodes).toBe(playing);
     resume();
-    a.clunk(5, 0.5);
+    a.clunk(5, 0.5, here);
     expect(ctx.nodes).toBeGreaterThan(playing);
     a.releaseSound();
   });

@@ -23,9 +23,7 @@ export function mountPill(toward: DestinationId) {
           path="*"
           component={() => (
             <div ref={scene} data-testid="pill-scene" style={{ position: "fixed", inset: "0", background: "#2fc6b3", "z-index": "10" }}>
-              <HomePill scene={() => scene} toward={toward} testid="pill" class="absolute left-4 top-4">
-                Home
-              </HomePill>
+              <HomePill scene={() => scene} toward={toward} testid="pill" />
             </div>
           )}
         />

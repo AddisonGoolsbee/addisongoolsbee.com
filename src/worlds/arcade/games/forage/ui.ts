@@ -26,7 +26,6 @@ export interface UiState {
   culprit: string | null;
   best: number;
   newBest: boolean;
-  muted: boolean;
   gain: Gain | null;
   toast: string | null;
   touch: boolean;
@@ -44,7 +43,6 @@ export interface Actions {
   resume(): void;
   again(same: boolean): void;
   exit(): void;
-  toggleMute(): void;
 }
 
 export const createUi = (touch: boolean, reduced: boolean) =>
@@ -64,7 +62,6 @@ export const createUi = (touch: boolean, reduced: boolean) =>
     culprit: null,
     best: 0,
     newBest: false,
-    muted: false,
     gain: null,
     toast: null,
     touch,

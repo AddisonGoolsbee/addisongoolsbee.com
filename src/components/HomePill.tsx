@@ -1,5 +1,5 @@
 import { useNavigate } from "@solidjs/router";
-import { createSignal, Show, type JSX } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { DESTINATIONS, type DestinationId } from "../features/space/destinations";
 
@@ -10,10 +10,10 @@ const SPACE = "#05070f";
 export interface HomePillProps {
   scene: () => HTMLElement;
   toward: DestinationId;
-  class?: string;
   testid?: string;
-  children: JSX.Element;
 }
+
+const LOOK = "pill press px-4 py-2 text-base font-semibold 2xl:px-6 2xl:py-3 2xl:text-xl";
 
 export default function HomePill(props: HomePillProps) {
   const navigate = useNavigate();
@@ -56,9 +56,19 @@ export default function HomePill(props: HomePillProps) {
 
   return (
     <>
-      <a href="/" data-testid={props.testid} data-leaving={String(leaving())} class={props.class} on:pointerdown={(e) => e.stopPropagation()} on:click={onClick}>
-        {props.children}
-      </a>
+      <span aria-hidden="true" class={`${LOOK} invisible shrink-0`}>← Home</span>
+      <Portal mount={document.body}>
+        <a
+          href="/"
+          data-testid={props.testid}
+          data-leaving={String(leaving())}
+          class={`${LOOK} fixed left-3 top-3 sm:left-5 sm:top-5 z-[2400] print:hidden`}
+          on:pointerdown={(e) => e.stopPropagation()}
+          on:click={onClick}
+        >
+          ← Home
+        </a>
+      </Portal>
       <Show when={leaving()}>
         <Portal mount={document.body}>
           <div data-testid="home-zoom" class="fixed inset-0" style={{ background: SPACE, "z-index": -1 }} />

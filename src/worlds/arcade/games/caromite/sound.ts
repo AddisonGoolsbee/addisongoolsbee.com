@@ -4,7 +4,7 @@ import type { Event } from "./world";
 const VOLUME = 0.2;
 const CHIME = [0, 3, 7, 10, 14];
 
-export function createSound(muted: boolean) {
+export function createSound() {
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
   let noise: AudioBuffer | null = null;
@@ -84,7 +84,7 @@ export function createSound(muted: boolean) {
       if (ctx) return;
       ctx = new AudioContext();
       out = ctx.createGain();
-      out.gain.value = muted ? 0 : VOLUME;
+      out.gain.value = VOLUME;
       out.connect(followMute(ctx));
     },
     play(events: Event[]) {
@@ -94,10 +94,6 @@ export function createSound(muted: boolean) {
     start(level: number) {
       const root = 294 * Math.pow(2, (level % 5) / 12);
       [0, 7, 12].forEach((s, i) => tone(root * Math.pow(2, s / 12), i * 0.11, 0.28, "sine", 0.22));
-    },
-    mute(on: boolean) {
-      muted = on;
-      if (out) out.gain.setTargetAtTime(on ? 0 : VOLUME, out.context.currentTime, 0.03);
     },
     pause() {
       void ctx?.suspend();

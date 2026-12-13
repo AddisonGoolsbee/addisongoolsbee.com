@@ -3,7 +3,7 @@ import { CharacterController, Grabber, convexGeometry, type Body } from "../../e
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
-import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
+import { createJug, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_ITEM, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
@@ -80,6 +80,8 @@ export function createInside(o: InsideOptions) {
   const fog = new FogExp2(new Color("#0b5a70"), 0.006);
   scene.fog = fog;
   const sound = createSound();
+  const earRight = new Vector3();
+  sound.listen(() => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
 
   const character = new CharacterController(world, { position: radial(SPAWN.phi, R_WATER, SPAWN.z), up: inward(SPAWN.phi) });
   const baseSpeed = character.o.speed;
@@ -321,7 +323,7 @@ export function createInside(o: InsideOptions) {
     if (names.has(imp.a) && jugs.has(names.get(imp.a)!)) return;
     if (names.has(imp.b) && jugs.has(names.get(imp.b)!)) return;
     const m = Math.min(imp.a.dynamic ? imp.a.mass : 60, imp.b.dynamic ? imp.b.mass : 60);
-    sound.impact(imp.speed, m);
+    sound.impact(imp.speed, m, imp.point);
   });
 
   let slow = 0;
@@ -494,10 +496,6 @@ export function createInside(o: InsideOptions) {
   return {
     probe,
     drop: () => grabber.release(),
-    setMuted(m: boolean) {
-      sound.setMuted(m);
-      setJugMuted(m);
-    },
     dispose() {
       cancelAnimationFrame(raf);
       raf = 0;

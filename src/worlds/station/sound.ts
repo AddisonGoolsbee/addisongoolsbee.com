@@ -1,4 +1,4 @@
-import { createWorldAudio } from "../../engine/audio";
+import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 
 export type Cue =
   | "click"
@@ -23,31 +23,22 @@ export type Cue =
   | "spin"
   | "launch";
 
-const MUTE_KEY = "station:muted";
-export const loadMuted = () => localStorage.getItem(MUTE_KEY) === "1";
-export const storeMuted = (m: boolean) => localStorage.setItem(MUTE_KEY, m ? "1" : "0");
-
 export class StationSound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private noise!: AudioBuffer;
   private hiss: { gain: GainNode; filter: BiquadFilterNode } | null = null;
   private hum: { gain: GainNode; osc: OscillatorNode[] } | null = null;
-  private muted: boolean;
+  private out!: AudioNode;
   private audio = createWorldAudio();
   private sources: AudioScheduledSourceNode[] = [];
-
-  constructor(muted: boolean) {
-    this.muted = muted;
-    this.audio.hold("mute", muted);
-  }
 
   wake() {
     const ctx = this.audio.ctx;
     if (!ctx || this.ctx === ctx) return;
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.3;
+    this.master.gain.value = 0.3;
     this.master.connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
@@ -95,16 +86,13 @@ export class StationSound {
     this.audio.hold("pause", on);
   }
 
-  setMuted(m: boolean) {
-    this.muted = m;
-    this.audio.hold("mute", m);
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.3, this.ctx.currentTime, 0.05);
+  listen(source: () => Ear) {
+    this.audio.listen(source);
   }
 
   release() {
     this.setHiss(0, 0);
     this.setHum(0);
-    this.audio.hold("mute", false);
     this.audio.hold("pause", false);
   }
 
@@ -127,7 +115,7 @@ export class StationSound {
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(peak, at + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
-    g.connect(this.master);
+    g.connect(this.out);
     return g;
   }
 
@@ -157,8 +145,11 @@ export class StationSound {
     o.stop(t + attack + decay + 0.05);
   }
 
-  play(cue: Cue, strength = 1) {
-    if (!this.ctx || this.muted) return;
+  play(cue: Cue, strength = 1, at?: XYZ) {
+    if (!this.ctx) return;
+    const out = this.audio.place(this.master, at);
+    if (!out) return;
+    this.out = out;
     const s = Math.max(0.05, Math.min(1.5, strength));
     switch (cue) {
       case "click":

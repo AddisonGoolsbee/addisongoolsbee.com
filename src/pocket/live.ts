@@ -37,7 +37,6 @@ export const takeFree = () => {
   free = false;
   return f;
 };
-export const [anchor, setAnchor] = createSignal<"bl" | "tr">("bl");
 export const [pouchEl, setPouchEl] = createSignal<HTMLElement>();
 export const [cornerEl, setCornerEl] = createSignal<HTMLElement>();
 export const pouchCorner = () => {

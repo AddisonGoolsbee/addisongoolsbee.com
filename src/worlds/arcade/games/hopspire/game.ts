@@ -11,11 +11,8 @@ import { installProbe } from "./probe";
 
 const RUN = "arcade:hopspire:run";
 const TIME = "arcade:hopspire:time";
-const MUTED = "arcade:hopspire:muted";
 const SUMMIT_VIEW = 300;
 const ICONS = {
-  sound: '<path d="M3.5 8v4h3l4 3.5v-11L6.5 8h-3ZM13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" />',
-  muted: '<path d="M3.5 8v4h3l4 3.5v-11L6.5 8h-3ZM13.5 8l4 4M17.5 8l-4 4" />',
   restart: '<path d="M4 10a6 6 0 1 0 2-4.5M4 3.5V6h2.5" />',
 };
 const TOOL = "press grid h-9 w-9 place-items-center rounded-full bg-white/10 text-starlight hover:bg-white/20 transition-colors";
@@ -54,8 +51,8 @@ const mount: ArcadeMount = (root, host) => {
   const tools = document.createElement("div");
   tools.className = "absolute bottom-[3%] right-[3%] flex gap-2";
   tools.style.transformOrigin = "100% 100%";
-  tools.innerHTML = `<button data-testid="hopspire-restart" aria-label="Start over" class="${TOOL}">${icon("restart")}</button><button data-testid="hopspire-mute" class="${TOOL}"></button>`;
-  const [restartButton, muteButton] = tools.querySelectorAll("button");
+  tools.innerHTML = `<button data-testid="hopspire-restart" aria-label="Start over" class="${TOOL}">${icon("restart")}</button>`;
+  const restartButton = tools.querySelector("button")!;
   const card = document.createElement("div");
   card.className =
     "paper pointer-events-none absolute left-1/2 top-[8%] w-[min(80%,22rem)] -translate-x-1/2 rounded-3xl px-6 py-4 text-center text-ink shadow-float transition-[transform,opacity] duration-700 ease-spring";
@@ -73,10 +70,9 @@ const mount: ArcadeMount = (root, host) => {
   root.append(el);
   const field = (box: HTMLElement, name: string) => box.querySelector<HTMLElement>(`[data-role=${name}]`)!;
 
-  let muted = localStorage.getItem(MUTED) === "1";
   let sound: Sound | null = null;
   const unlock = () => {
-    sound ??= createSound(muted);
+    sound ??= createSound();
     sound.resume();
   };
   const render = createRenderer(canvas, terrain);
@@ -97,12 +93,6 @@ const mount: ArcadeMount = (root, host) => {
   let saveAt = 0;
   let ui = 1;
   let wasHold = false;
-
-  const paintMute = () => {
-    muteButton.innerHTML = icon(muted ? "muted" : "sound");
-    muteButton.setAttribute("aria-label", muted ? "Unmute" : "Mute");
-    muteButton.setAttribute("aria-pressed", String(muted));
-  };
 
   const persist = () => localStorage.setItem(RUN, JSON.stringify(climb.save()));
   const bestTime = () => {
@@ -332,14 +322,6 @@ const mount: ArcadeMount = (root, host) => {
     restartButton.classList.remove("!bg-berry");
     restart();
   };
-  const onMute = (e: Event) => {
-    e.stopPropagation();
-    muted = !muted;
-    localStorage.setItem(MUTED, muted ? "1" : "0");
-    unlock();
-    sound?.mute(muted);
-    paintMute();
-  };
   const stop = (e: Event) => e.stopPropagation();
 
   const onVisibility = () => {
@@ -357,8 +339,7 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   restartButton.addEventListener("click", onRestart);
-  muteButton.addEventListener("click", onMute);
-  for (const b of [restartButton, muteButton]) b.addEventListener("pointerdown", stop);
+  restartButton.addEventListener("pointerdown", stop);
   document.addEventListener("visibilitychange", onVisibility);
 
   const unprobe = import.meta.env.DEV
@@ -382,7 +363,6 @@ const mount: ArcadeMount = (root, host) => {
       })
     : () => undefined;
 
-  paintMute();
   showCard(climb.done);
   resize();
   sync();
@@ -397,8 +377,7 @@ const mount: ArcadeMount = (root, host) => {
     ro.disconnect();
     input.dispose();
     restartButton.removeEventListener("click", onRestart);
-    muteButton.removeEventListener("click", onMute);
-    for (const b of [restartButton, muteButton]) b.removeEventListener("pointerdown", stop);
+    restartButton.removeEventListener("pointerdown", stop);
     document.removeEventListener("visibilitychange", onVisibility);
     sound?.dispose();
     el.remove();

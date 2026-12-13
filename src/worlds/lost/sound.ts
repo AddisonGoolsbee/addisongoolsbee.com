@@ -1,4 +1,4 @@
-import { createWorldAudio } from "../../engine/audio";
+import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 
 export function createSound() {
   const audio = createWorldAudio();
@@ -7,7 +7,6 @@ export function createSound() {
   let noise: AudioBuffer | null = null;
   let rumble: GainNode | null = null;
   let loops: AudioScheduledSourceNode[] = [];
-  let muted = false;
   let last = 0;
 
   const ensure = () => {
@@ -15,7 +14,7 @@ export function createSound() {
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.45;
+    master.gain.value = 0.45;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -44,9 +43,9 @@ export function createSound() {
     loops = [drone, drone2, bed];
   };
 
-  const burst = (freq: number, q: number, gain: number, length: number, type: BiquadFilterType = "bandpass") => {
+  const burst = (freq: number, q: number, gain: number, length: number, type: BiquadFilterType = "bandpass", out?: AudioNode) => {
     ensure();
-    if (!ctx || !master || !noise || muted) return;
+    if (!ctx || !master || !noise) return;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = noise;
@@ -57,14 +56,14 @@ export function createSound() {
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + length);
-    src.connect(f).connect(g).connect(master);
+    src.connect(f).connect(g).connect(out ?? master);
     src.start(now, Math.random());
     src.stop(now + length + 0.05);
   };
 
   const tone = (from: number, to: number, gain: number, length: number, type: OscillatorType = "sine", at = 0) => {
     ensure();
-    if (!ctx || !master || muted) return;
+    if (!ctx || !master) return;
     const now = ctx.currentTime + at;
     const o = ctx.createOscillator();
     o.type = type;
@@ -83,7 +82,7 @@ export function createSound() {
     unlock: ensure,
     ratchet: () => burst(2600, 9, 0.12, 0.03),
     turning(level: number) {
-      if (ctx && rumble) rumble.gain.setTargetAtTime(muted ? 0 : Math.min(0.25, level * 0.6), ctx.currentTime, 0.1);
+      if (ctx && rumble) rumble.gain.setTargetAtTime(Math.min(0.25, level * 0.6), ctx.currentTime, 0.1);
     },
     creak: (pitch: number) => tone(180 + pitch * 60, 140 + pitch * 40, 0.05, 0.25, "sawtooth"),
     balanced: () => {
@@ -107,18 +106,15 @@ export function createSound() {
     grow: () => {
       for (let i = 0; i < 5; i++) tone(220 * (i + 1), 220 * (i + 1) * 1.01, 0.05, 2.4, "sine", i * 0.2);
     },
-    impact: (speed: number, mass: number) => {
+    listen: (source: () => Ear) => audio.listen(source),
+    impact: (speed: number, mass: number, at?: XYZ) => {
       ensure();
-      if (!ctx) return;
+      const out = master && audio.place(master, at);
+      if (!ctx || !out) return;
       const now = ctx.currentTime;
       if (now - last < 0.04) return;
       last = now;
-      burst(Math.max(140, 1600 / Math.sqrt(Math.max(0.05, mass))), 2, Math.min(0.3, (speed / 8) ** 1.4), 0.2);
-    },
-    setMuted(m: boolean) {
-      muted = m;
-      audio.hold("mute", m);
-      if (master) master.gain.setTargetAtTime(m ? 0 : 0.45, master.context.currentTime, 0.03);
+      burst(Math.max(140, 1600 / Math.sqrt(Math.max(0.05, mass))), 2, Math.min(0.3, (speed / 8) ** 1.4), 0.2, "bandpass", out);
     },
     suspend: () => audio.hold("pause", true),
     resume: () => audio.hold("pause", false),

@@ -19,9 +19,9 @@ import { PLANETS } from "./planets";
 import { hiddenPlanets } from "./hidden";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
 import { createRig } from "./rig";
-import { load, loadHere, loadMuted, store, storeHere } from "./save";
+import { load, loadHere, store, storeHere } from "./save";
 import { createSights } from "./sights";
-import { createSound, type Sound } from "./sound";
+import { createSound } from "./sound";
 
 export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 
@@ -32,7 +32,6 @@ const SPECK = 4;
 
 export interface Hud {
   root: HTMLElement;
-  connect(sound: Sound): void;
   fade(color: string, opacity: number, ms: number): void;
   started(): void;
   title(): void;
@@ -471,7 +470,6 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     scene.matrixWorldAutoUpdate = true;
     look.pitchRange = [...PITCH];
     touch.actions.prepend(crouch);
-    sound.setMuted(loadMuted());
     hook.install();
     if (entry.kind === "cross") {
       rig.match(camera.fov);
@@ -585,7 +583,6 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     attach(h) {
       hud = h as Hud | null;
       if (!hud) return;
-      hud.connect(sound);
       hud.lit(lit.size, runtime.beacons.length, "");
       hud.glints(glints.size);
       if (!ctx.current()) return;

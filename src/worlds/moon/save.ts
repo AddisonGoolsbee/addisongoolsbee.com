@@ -1,7 +1,6 @@
 import type { V3 } from "./vec";
 
 const KEY = "moon:v1";
-const MUTE = "moon:muted";
 const HERE = "moon:here";
 export const SAVED_PRINTS = 480;
 
@@ -66,7 +65,5 @@ export function decodeHere(text: string | null): Here | null {
 
 export const load = () => decode(localStorage.getItem(KEY));
 export const store = (s: Saved) => localStorage.setItem(KEY, encode(s));
-export const loadMuted = () => localStorage.getItem(MUTE) === "1";
-export const storeMuted = (m: boolean) => localStorage.setItem(MUTE, m ? "1" : "0");
 export const loadHere = () => decodeHere(sessionStorage.getItem(HERE));
 export const storeHere = (h: Here) => sessionStorage.setItem(HERE, encodeHere(h));

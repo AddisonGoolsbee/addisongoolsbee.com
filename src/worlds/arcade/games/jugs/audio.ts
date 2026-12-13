@@ -2,7 +2,6 @@ import { followMute } from "../../../../engine/audio/context";
 const LEVEL = 0.2;
 
 export class Sound {
-  muted = false;
   private ctx?: AudioContext;
   private master?: GainNode;
   private noise?: AudioBuffer;
@@ -17,7 +16,7 @@ export class Sound {
     const ctx = new AudioContext();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : LEVEL;
+    this.master.gain.value = LEVEL;
     this.master.connect(followMute(ctx));
     const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -25,10 +24,6 @@ export class Sound {
     this.noise = buffer;
   }
 
-  setMuted(muted: boolean) {
-    this.muted = muted;
-    if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : LEVEL, this.ctx.currentTime, 0.05);
-  }
 
   suspend() {
     if (this.ctx?.state === "running") void this.ctx.suspend();

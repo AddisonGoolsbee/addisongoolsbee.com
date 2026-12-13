@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
 import type { Interact } from "../../engine/interact";
-import { setJugMuted } from "../../engine/props/jug";
 import { absolute, frameOf, relative, type Pose } from "../../engine/portals";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
@@ -34,7 +33,7 @@ import { buildRooms } from "./rooms";
 import { mountHidden } from "./hidden";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
-import { loadMuted, StationSound } from "./sound";
+import { StationSound } from "./sound";
 import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
 import { edgeOpen } from "../../secrets/keys";
@@ -114,9 +113,11 @@ export type StationTest = { skipIntro(): void } & Record<string, unknown>;
 
 export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
   const calm = ctx.reduced;
-  const sound = new StationSound(false);
+  const sound = new StationSound();
   ctx.own(() => sound.close());
   const { camera, look, controls, touch } = ctx;
+  const earRight = new THREE.Vector3();
+  sound.listen(() => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
   const interact = Object.create(ctx.interact, { register: { value: ctx.register } }) as Interact;
   const scene = new THREE.Scene();
   let hud: Hud | null = null;
@@ -657,8 +658,8 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     if (imp.speed < 1.1 || impactBudget > 6) return;
     impactBudget++;
     const p = props.of(imp.a) ?? props.of(imp.b);
-    if (p?.kind === "weight" || p?.kind === "crate") play("thud", imp.speed / 5);
-    else if (p) play("clatter", imp.speed / 6);
+    if (p?.kind === "weight" || p?.kind === "crate") play("thud", imp.speed / 5, imp.point);
+    else if (p) play("clatter", imp.speed / 6, imp.point);
   });
 
   const releaseCell = (speed: number) => {
@@ -1051,9 +1052,6 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
   const enter = (entry: Entry) => {
     look.pitchRange = PLAY_PITCH;
     look.enabled = true;
-    const muted = loadMuted();
-    sound.setMuted(muted);
-    setJugMuted(muted);
     sound.wake();
     if (entry.kind === "cross") dockIn(entry.h);
     else {

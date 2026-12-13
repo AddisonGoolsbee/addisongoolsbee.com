@@ -348,7 +348,7 @@ test.describe("arcade room", () => {
     expect(await page.evaluate(() => localStorage.getItem("arcade:juggle:best"))).toBe("0");
   });
 
-  test("pauses with Escape, keeps the run, and toggles mute", async ({ page }) => {
+  test("pauses with Escape and keeps the run", async ({ page }) => {
     await page.goto("/arcade?game=juggle");
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
     await page.keyboard.press("ArrowRight");
@@ -359,8 +359,6 @@ test.describe("arcade room", () => {
     await page.getByTestId("juggle-resume").click();
     await expect(juggle(page)).toHaveAttribute("data-paused", "false");
     await expect(juggle(page)).toHaveAttribute("data-state", "playing");
-    await page.getByTestId("juggle-mute").click();
-    expect(await page.evaluate(() => localStorage.getItem("arcade:juggle:muted"))).toBe("1");
     await page.keyboard.press("Escape");
     await expect(juggle(page)).toHaveAttribute("data-paused", "true");
     await page.keyboard.press("Escape");

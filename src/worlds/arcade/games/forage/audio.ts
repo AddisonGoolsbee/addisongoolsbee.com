@@ -8,7 +8,6 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private release = acquireAudio();
   private nextCall = 2;
-  muted = false;
 
   get started() {
     return this.ctx !== null;
@@ -19,21 +18,17 @@ export class Sound {
     if (!ctx || ctx === this.ctx) return;
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : LEVEL;
+    this.master.gain.value = LEVEL;
     this.master.connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
 
-  setMuted(muted: boolean) {
-    this.muted = muted;
-    if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : LEVEL, this.ctx.currentTime, 0.05);
-  }
 
   private tone(freq: number, dur: number, type: OscillatorType, gain: number, slide = freq, delay = 0) {
     const { ctx, master } = this;
-    if (!ctx || !master || this.muted) return;
+    if (!ctx || !master) return;
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
@@ -50,7 +45,7 @@ export class Sound {
 
   private burst(dur: number, freq: number, q: number, gain: number, type: BiquadFilterType = "bandpass", delay = 0, sweep = freq) {
     const { ctx, master, noise } = this;
-    if (!ctx || !master || !noise || this.muted) return;
+    if (!ctx || !master || !noise) return;
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = noise;

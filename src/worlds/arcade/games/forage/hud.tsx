@@ -16,8 +16,6 @@ const ICONS = {
   basket: "M4 10h16l-1.6 9.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8L4 10Zm3-1 5-6 5 6",
   book: "M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h9M19 7v13",
   home: "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z",
-  sound: "M5 9h3l5-4v14l-5-4H5V9Zm11 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12",
-  mute: "M5 9h3l5-4v14l-5-4H5V9Zm11 1 5 5m0-5-5 5",
   pause: "M9 5v14M15 5v14",
   differs: "M5 9.5h14M5 14.5h14M15 5 9 19",
 };
@@ -111,9 +109,6 @@ function TopBar(props: { ui: UiState; act: Actions }) {
         <button class="fg-tool" data-testid="forage-guide-toggle" onClick={() => props.act.toggleGuide()} aria-label="Field guide">
           <Icon d={ICONS.book} />
           <span class="fg-tool-label">Guide</span>
-        </button>
-        <button class="fg-tool" onClick={() => props.act.toggleMute()} aria-label={props.ui.muted ? "Unmute" : "Mute"}>
-          <Icon d={props.ui.muted ? ICONS.mute : ICONS.sound} />
         </button>
         <button class="fg-tool" data-testid="forage-pause" onClick={() => props.act.pause()} aria-label="Pause">
           <Icon d={ICONS.pause} />

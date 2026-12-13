@@ -9,7 +9,7 @@ import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../.
 import { buildOrbit, fields } from "./orbit";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
-import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
+import { createJug, type Jug } from "../../engine/props/jug";
 import { berryPlanet, crate, feather, flag, juggleBall, moonRock, mushroom, page, ringPlanet, steelBall, vaultDial, type Prop } from "./props";
 import { buildMoonBelow, moonMatrix } from "../station/moonBelow";
 import { DOOR, DROP, PASSAGE, RAMP, buildRoom, rampAt } from "./room";
@@ -109,6 +109,8 @@ export function createLab(o: LabOptions) {
   if (arrived) look.set(Math.atan2(-arrived.look[0], -arrived.look[2]), Math.asin(arrived.look[1]));
   const controls = new Controls();
   const sound = createSound();
+  const earRight = new Vector3();
+  sound.listen(() => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
   const placed = new Map<string, Placed>();
   const status: LabStatus = { held: "", field: "room", grounded: false, launches: 0, throws: 0, door: arrived ? DOOR.open : 0 };
 
@@ -273,7 +275,7 @@ export function createLab(o: LabOptions) {
   const offImpact = world.onImpact((imp) => {
     if (jugBodies.has(imp.a) || jugBodies.has(imp.b)) return;
     const m = Math.min(imp.a.dynamic ? imp.a.mass : 50, imp.b.dynamic ? imp.b.mass : 50);
-    sound.impact(imp.speed, m);
+    sound.impact(imp.speed, m, imp.point);
   });
 
   const touch = createTouchControls(o.root, controls);
@@ -504,10 +506,6 @@ export function createLab(o: LabOptions) {
     probe,
     look,
     drop,
-    setMuted(m: boolean) {
-      sound.setMuted(m);
-      setJugMuted(m);
-    },
     dispose() {
       cancelAnimationFrame(raf);
       raf = 0;

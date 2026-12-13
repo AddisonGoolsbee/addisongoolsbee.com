@@ -4,7 +4,6 @@ import { Portal } from "solid-js/web";
 import { borrowLook, looking, typing } from "../engine/look/bind";
 import { pocket } from ".";
 import {
-  anchor,
   bubble,
   effects,
   hands,
@@ -13,7 +12,6 @@ import {
   reveals,
   say,
   setCornerEl,
-  setAnchor,
   setEffects,
   setOpened,
   setReveals,
@@ -27,18 +25,19 @@ import { keys } from "../secrets/keys";
 import { midWord } from "../secrets/typing";
 import { HOME_FINDS, home } from "./home";
 import Pouch from "./Pouch";
+import Speaker from "../engine/sound/Speaker";
+import { unlocked } from "../engine/audio/context";
 import css from "./pouch.css?inline";
 
 const Layer = lazy(() => import("./ui/Layer"));
 
 pocket.register(home);
 
-const TOP_RIGHT = new Set(["moon", "vault", "arcade", "projects", "lab", "station"]);
-
 export default function Pocket() {
   const location = useLocation();
   const route = () => location.pathname.split("/")[1] || "home";
   const past = () => /^v\d/.test(route());
+  const aside = () => takeover() === "backstage";
   const [awake, setAwake] = createSignal(false);
   const [seen, setSeen] = createSignal(pocket.count());
   let host: HTMLDivElement | undefined;
@@ -46,7 +45,6 @@ export default function Pocket() {
   createEffect(() => {
     const r = route();
     if (r !== "pocket-test") pocket.enter(r);
-    setAnchor(TOP_RIGHT.has(r) ? "tr" : "bl");
     setOpened(false);
   });
 
@@ -66,7 +64,6 @@ export default function Pocket() {
     host.dataset.held = s.held ?? "";
     host.dataset.open = opened() ? "1" : "0";
     host.dataset.world = s.world;
-    host.dataset.anchor = anchor();
     host.dataset.hands = String(hands());
   });
 
@@ -85,9 +82,9 @@ export default function Pocket() {
   });
 
   createEffect(() => {
-    const aside = takeover() === "backstage";
+    const hide = aside();
     if (!host) return;
-    Object.assign(host.style, { visibility: aside ? "hidden" : "", pointerEvents: aside ? "none" : "" });
+    Object.assign(host.style, { visibility: hide ? "hidden" : "", pointerEvents: hide ? "none" : "" });
   });
 
   onMount(() => {
@@ -125,8 +122,25 @@ export default function Pocket() {
     return opened() ? "Close your pocket" : n ? `Your pocket, ${n} found` : "Your pocket";
   };
 
+  const speaker = () => (
+    <Show when={unlocked()}>
+      <Speaker />
+    </Show>
+  );
+
   return (
-    <Show when={!past() && (snapshot().count > 0 || keys().size > 0)}>
+    <Show when={!past()}>
+    <Show
+      when={snapshot().count > 0 || keys().size > 0}
+      fallback={
+        <Portal useShadow ref={(el: HTMLDivElement) => (el.dataset.testid = "sound-corner")}>
+          <style>{css}</style>
+          <div class="pk pk-bl" style={{ visibility: aside() ? "hidden" : undefined }}>
+            <div class="pk-corner">{speaker()}</div>
+          </div>
+        </Portal>
+      }
+    >
       <Portal
         useShadow
         ref={(el: HTMLDivElement) => {
@@ -136,7 +150,7 @@ export default function Pocket() {
         }}
       >
         <style>{css}</style>
-        <div class="pk" classList={{ "pk-tr": anchor() === "tr", "pk-bl": anchor() === "bl" }}>
+        <div class="pk pk-bl">
           <div class="pk-corner" ref={setCornerEl}>
             <Pouch
               golden={pocket.found("pocket-universe") && snapshot().count > 0}
@@ -146,6 +160,7 @@ export default function Pocket() {
               onToggle={() => setOpened(!opened())}
               onShake={shake}
             />
+            {speaker()}
             <Show when={!hands() && snapshot().held}>
               {(id) => (
                 <button
@@ -176,6 +191,7 @@ export default function Pocket() {
           </Show>
         </div>
       </Portal>
+    </Show>
     </Show>
   );
 }

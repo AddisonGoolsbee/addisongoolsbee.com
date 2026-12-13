@@ -1,11 +1,10 @@
-import { acquireAudio, audioHeld, sharedAudio } from "../../audio";
+import { acquireAudio, audioHeld, placeSound, sharedAudio, type XYZ } from "../../audio";
 
 let master: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 let wired: AudioContext | null = null;
 let release: (() => void) | null = null;
 let users = 0;
-let muted = false;
 
 const LEVEL = 0.32;
 
@@ -13,7 +12,7 @@ function wire(ctx: AudioContext) {
   if (wired === ctx) return;
   wired = ctx;
   master = ctx.createGain();
-  master.gain.value = muted ? 0 : LEVEL;
+  master.gain.value = LEVEL;
   master.connect(ctx.destination);
   noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.5), ctx.sampleRate);
   const data = noise.getChannelData(0);
@@ -35,16 +34,12 @@ export function releaseSound() {
   wired = master = noise = null;
 }
 
-export function setJugMuted(m: boolean) {
-  muted = m;
-  if (master) master.gain.setTargetAtTime(m ? 0 : LEVEL, master.context.currentTime, 0.03);
-}
-
-const live = () => {
+const live = (at: XYZ) => {
   const ctx = sharedAudio();
-  if (!ctx || muted || audioHeld() || ctx.state !== "running") return null;
+  if (!ctx || audioHeld() || ctx.state !== "running") return null;
   wire(ctx);
-  return { ctx, master: master!, noise: noise! };
+  const out = placeSound(master!, at);
+  return out && { ctx, master: out, noise: noise! };
 };
 
 function envelope(c: AudioContext, peak: number, attack: number, decay: number) {
@@ -56,8 +51,8 @@ function envelope(c: AudioContext, peak: number, attack: number, decay: number) 
   return g;
 }
 
-export function clunk(speed: number, fill: number) {
-  const a = live();
+export function clunk(speed: number, fill: number, at: XYZ) {
+  const a = live(at);
   if (!a) return;
   const { ctx: c, master: out } = a;
   const now = c.currentTime;
@@ -83,8 +78,8 @@ export function clunk(speed: number, fill: number) {
   tap.start(now, Math.random() * 0.3, 0.08);
 }
 
-export function slosh(strength: number, fill: number) {
-  const a = live();
+export function slosh(strength: number, fill: number, at: XYZ) {
+  const a = live(at);
   if (!a) return;
   const { ctx: c, master: out } = a;
   const now = c.currentTime;
@@ -101,8 +96,8 @@ export function slosh(strength: number, fill: number) {
   src.start(now, Math.random() * 0.05, 0.45);
 }
 
-export function glug(strength: number, fill: number) {
-  const a = live();
+export function glug(strength: number, fill: number, at: XYZ) {
+  const a = live(at);
   if (!a) return;
   const { ctx: c, master: out } = a;
   const now = c.currentTime;

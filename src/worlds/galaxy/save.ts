@@ -1,6 +1,5 @@
 const KEY = "galaxy:v1";
 const HERE = "galaxy:here";
-const MUTE = "galaxy:muted";
 
 export interface Saved {
   lit: string[];
@@ -34,5 +33,3 @@ export const loadHere = () => {
 
 export const storeHere = (planet: string) => sessionStorage.setItem(HERE, JSON.stringify({ planet }));
 
-export const loadMuted = () => localStorage.getItem(MUTE) === "1";
-export const storeMuted = (m: boolean) => localStorage.setItem(MUTE, m ? "1" : "0");

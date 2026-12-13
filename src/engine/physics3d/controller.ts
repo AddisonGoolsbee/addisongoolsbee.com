@@ -311,6 +311,10 @@ export class CharacterController {
     this.body.previous.position.addScaledVector(this.up, shift);
   }
 
+  get strides() {
+    return Math.floor((this.bobPhase * 2 + Math.PI / 2) / (Math.PI * 2));
+  }
+
   get sprinting() {
     return this.grounded && this.input.run && this.body.velocity.clone().projectOnPlane(this.up).length() > this.o.speed * 1.1;
   }
@@ -318,7 +322,7 @@ export class CharacterController {
   place(camera: PerspectiveCamera, pitch: number, alpha: number, dt: number, o: CameraOptions) {
     this.eye(alpha, camera.position);
     const speed = this.body.velocity.clone().projectOnPlane(this.up).length();
-    if (!o.reduced && this.grounded && speed > 0.3) this.bobPhase += dt * speed * 2.4;
+    if (this.grounded && speed > 0.3) this.bobPhase += dt * speed * 2.4;
     else this.bobPhase = 0;
     if (!o.reduced) camera.position.addScaledVector(this.up, Math.sin(this.bobPhase * 2) * CHARACTER.bob * Math.min(1, speed / this.o.speed));
     camera.quaternion.copy(this.view(pitch, this.headView));

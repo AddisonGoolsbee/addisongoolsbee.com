@@ -9,12 +9,9 @@ import { missText, plural, timingBar } from "./verdict";
 const LEFT = new Set(["ArrowLeft", "KeyA", "KeyF", "KeyZ"]);
 const RIGHT = new Set(["ArrowRight", "KeyD", "KeyJ", "KeyM"]);
 const RESTART_DELAY = 1100;
-const MUTED = "arcade:juggle:muted";
 const ICONS = {
   pause: '<path d="M7 5v10M13 5v10" />',
   play: '<path d="M7 4.5v11l9-5.5-9-5.5Z" fill="currentColor" />',
-  sound: '<path d="M3.5 8v4h3l4 3.5v-11L6.5 8h-3ZM13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" />',
-  muted: '<path d="M3.5 8v4h3l4 3.5v-11L6.5 8h-3ZM13.5 8l4 4M17.5 8l-4 4" />',
 };
 const TOOL = "press grid h-9 w-9 place-items-center rounded-full bg-white/10 text-starlight hover:bg-white/20";
 const icon = (name: keyof typeof ICONS) =>
@@ -71,19 +68,13 @@ const mount: ArcadeMount = (root, host) => {
   const tools = document.createElement("div");
   tools.className = "absolute left-3 top-3 flex gap-2";
   tools.style.transformOrigin = "0 0";
-  tools.innerHTML = `<button data-testid="juggle-pause" aria-label="Pause" class="${TOOL}"></button><button data-testid="juggle-mute" class="${TOOL}"></button>`;
-  const [pauseButton, muteButton] = tools.querySelectorAll("button");
+  tools.innerHTML = `<button data-testid="juggle-pause" aria-label="Pause" class="${TOOL}"></button>`;
+  const pauseButton = tools.querySelector("button")!;
   el.append(tools, over, paused);
   root.append(el);
   const field = (name: string) => over.querySelector<HTMLElement>(`[data-role=${name}]`)!;
 
-  let muted = localStorage.getItem(MUTED) === "1";
-  const sound = createSound(muted);
-  const paintMute = () => {
-    muteButton.innerHTML = icon(muted ? "muted" : "sound");
-    muteButton.setAttribute("aria-label", muted ? "Unmute" : "Mute");
-    muteButton.setAttribute("aria-pressed", String(muted));
-  };
+  const sound = createSound();
   const view = createView(canvas, { calm: host.reducedMotion, touch: host.touch });
   let fx = new Effects(host.reducedMotion);
   let game = new Juggle();
@@ -265,19 +256,12 @@ const mount: ArcadeMount = (root, host) => {
     sound.unlock();
     restart();
   };
-  const onToggleMute = () => {
-    muted = !muted;
-    localStorage.setItem(MUTED, muted ? "1" : "0");
-    sound.mute(muted);
-    paintMute();
-  };
   const onTogglePause = () => (isPaused ? resume() : pause());
   const buttons: [HTMLButtonElement, () => void][] = [
     [over.querySelector("button")!, onRestart],
     [paused.querySelector("[data-testid=juggle-resume]")!, resume],
     [paused.querySelector("[data-testid=juggle-restart-run]")!, onRestart],
     [pauseButton, onTogglePause],
-    [muteButton, onToggleMute],
   ];
   const click = new Map(
     buttons.map(([button, run]) => [
@@ -302,7 +286,6 @@ const mount: ArcadeMount = (root, host) => {
   document.addEventListener("visibilitychange", onVisibility);
 
   pauseButton.innerHTML = icon("pause");
-  paintMute();
   show(over, false);
   show(paused, false);
   resize();
