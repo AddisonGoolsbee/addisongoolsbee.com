@@ -17,7 +17,8 @@ import { createDeckView, MISSING_STAR, SCOPE_EYE } from "./deckView";
 import { disposeTree, shared } from "./geo";
 import { DOWN, faceOnPlate, visit, type Face, type Tour } from "./gravity";
 import { createHubView, LOCKER_CODE } from "./hubView";
-import { areaAt, BAY, CUBE, CUBE_CENTER, SPAWN, type Area, type V3 } from "./layout";
+import { areaAt, BAY, CUBE, CUBE_CENTER, GARDEN_DOOR, SPAWN, type Area, type V3 } from "./layout";
+import { browserSeed, gardenRegion, mountGarden } from "../garden/mount";
 import { createLodger, createLodgerView, feed, stepLodger } from "./lodger";
 import { createGrowView } from "./growView";
 import { createJugs } from "./jugs";
@@ -148,12 +149,15 @@ export function createStation(o: StationOptions) {
   const darkLamp = new THREE.Color("#ff4d6d");
   const litLamp = new THREE.Color("#fff4e2");
 
+  const gardenBox = gardenRegion(GARDEN_DOOR);
+  gardenBox.min.x = 6.55;
   const stationFields: GravityField[] = [
     uniform(new THREE.Vector3(0, -G, 0), region([-6.5, -1, -38], [6.5, 5.2, 8.5]), 0.05),
     uniform(new THREE.Vector3(0, -G, 0), region([-8.2, -1, -12.6], [-6.5, 3, -9]), 0.05),
     uniform(new THREE.Vector3(0, -G, 0), region([-9.38, -1, -21.4], [-6.5, 3, -18.6]), 0.05),
     uniform(new THREE.Vector3(0, -G, 0), region([6.5, -1, -21.6], [9.38, 3, -18.4]), 0.05),
     uniform(new THREE.Vector3(0, -G, 0), region([-8.8, -1, -34.2], [-6.5, 3, -31.8]), 0.05),
+    uniform(new THREE.Vector3(0, -G, 0), gardenBox, 0.05),
   ];
   const cubeG = new THREE.Vector3(0, 0, 0);
   const cubeField = uniform(cubeG, region(CUBE.min, CUBE.max), 0.05);
@@ -552,6 +556,28 @@ export function createStation(o: StationOptions) {
     ...jugs.map((j, i): Loose => ({ key: `j${i}`, body: j.body, jug: j, live: () => true })),
   ];
   if (progress.airlock) restoreLoose(loose, progress.loose);
+  const garden = mountGarden({
+    scene,
+    world: physics,
+    frame: GARDEN_DOOR,
+    interact,
+    camera,
+    eye,
+    reduced: calm,
+    store: localStorage,
+    tz: new Date().getTimezoneOffset(),
+    now: Date.now,
+    seed: browserSeed,
+    grab: (b) => {
+      player.grabber.grab(b, b.position.clone(), eye);
+      play("pickup");
+    },
+    held: () => player.grabber.held,
+    drop: () => player.grabber.release(),
+    outside: (on) => {
+      exterior.visible = on || mode === "intro";
+    },
+  });
   const mouth = jugMouth({ jugs, world: physics, controller: player.controller, look, camera, arrival: o.arrival, open: () => edgeOpen("jug", "station") });
   jugs.forEach((j, i) =>
     targets.add({
@@ -708,6 +734,7 @@ export function createStation(o: StationOptions) {
     place(podHatch, tmp.copy(deck.hatch.position), dt);
     const hp = labHatch.pose();
     labDoor.drive(hp.position, hp.quaternion, dt);
+    garden.update(dt);
     collar.update(dt, calm).forEach((p, i) => place(collarLeaves[i], p, dt));
     if (grid.on.bay && bayOpen < 1) bayOpen = Math.min(1, bayOpen + dt / 2.2);
     bayDoorMesh.position.y = (calm ? Math.round(bayOpen) : 1 - (1 - bayOpen) ** 3) * 2.62;
@@ -974,6 +1001,7 @@ export function createStation(o: StationOptions) {
       at: (id: string) => new THREE.Box3().setFromObject(targets.list.find((x) => x.id === id)!.meshes[0]).getCenter(new THREE.Vector3()).toArray(),
       slot: (part: Part) => tinker.slot(part).toArray(),
       labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
+      garden: garden.test,
       state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
       use(id: string) {
         targets.list.find((x) => x.id === id)?.press?.();
@@ -995,6 +1023,7 @@ export function createStation(o: StationOptions) {
       off.forEach((f) => f());
       for (const id of [...Object.values(PLACE), VENDING_PLACE]) pocket.at(id, false);
       jugs.forEach((j) => j.dispose());
+      garden.dispose();
       player.dispose();
       physics.clear();
       disposeTree(scene);

@@ -342,6 +342,9 @@ export function createInteract(o: InteractOptions) {
     get hovered() {
       return hovered;
     },
+    get point() {
+      return point;
+    },
     get gripping() {
       return !!held;
     },
