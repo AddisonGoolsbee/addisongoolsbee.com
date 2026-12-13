@@ -41,6 +41,7 @@ async function distinctColors(page: Page, testId: string) {
 type Oddities = {
   claw: { phase: string; credits: number };
   tilts: Record<string, number>;
+  spins: Record<string, number>;
   loose: { item: string; y: number }[];
   jugs: { id: string; spilling: boolean; at: number[] }[];
   glitching: boolean;
@@ -582,13 +583,17 @@ test.describe("arcade oddities", () => {
     const c = await aimAt(page, "jugs:side0");
     await expect(room(page)).toHaveAttribute("data-hover", "jugs:side0");
     await page.mouse.down();
-    let last = 0;
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-grip", "1");
+    const hand = async () => {
+      const [x, y] = (await page.getByTestId("crosshair").evaluate((el: HTMLElement) => el.style.translate)).split(" ").map(parseFloat);
+      return { x: c.x + x, y: c.y + y };
+    };
     const fallen = async () => (await odd(page)).loose.some((l) => l.item === "arcade-cartridge" && l.y < 1);
     for (let n = 0; n < 200 && !(await fallen()); n++) {
-      const tilt = (await odd(page)).tilts.jugs;
-      await page.mouse.move(c.x, c.y + (tilt >= last ? 70 : -70), { steps: 2 });
-      await twoFrames(page);
-      last = tilt;
+      const spin = (await odd(page)).spins.jugs;
+      const at = await hand();
+      await page.mouse.move(at.x, at.y + (spin >= 0 ? 70 : -70), { steps: 2 });
+      await page.evaluate(() => new Promise(requestAnimationFrame));
     }
     await page.mouse.up();
     expect(await fallen()).toBe(true);
