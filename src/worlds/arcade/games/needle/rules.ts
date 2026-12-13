@@ -5,8 +5,8 @@ export type NeedleEvent = { kind: "hit"; points: number; perfect: boolean; err: 
 export const LIVES = 3;
 export const HOLD = 0.6;
 
-export const speedFor = (level: number) => Math.min(1.9, 0.55 + level * 0.075);
-export const halfFor = (level: number) => Math.max(0.035, 0.2 * Math.pow(0.9, level - 1));
+export const speedFor = (level: number) => Math.min(1.7, 0.55 + level * 0.06);
+export const halfFor = (level: number) => Math.max(0.055, 0.2 * Math.pow(0.93, level - 1));
 export const motionFor = (level: number): Motion => (level >= 9 && level % 2 === 1 ? "stutter" : level >= 5 && level % 3 !== 0 ? "swing" : "steady");
 
 export function pointsFor(err: number, half: number, streak: number) {

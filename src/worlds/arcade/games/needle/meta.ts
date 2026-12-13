@@ -7,8 +7,8 @@ const meta: ArcadeMeta = {
   unit: "points",
   accent: palette.lagoon,
   legend: {
-    goal: "Stop the swinging needle inside the gold gap.",
-    keys: [{ input: ["space", "enter"], does: "stop" }, { input: ["arrows"], does: "stop" }],
+    goal: "Stop the swinging needle inside the gold gap. Three misses and you're out.",
+    keys: [{ input: ["space", "z"], does: "stop the needle" }],
     touch: [{ input: ["tap"], does: "stop" }],
   },
 };
