@@ -8,6 +8,7 @@ import { HATCH_SPEC, closeHatch, createHatch, isPassable, stepHatch, turnWheel }
 import { createMoonlet } from "./moonlet";
 import { PLAYER, buildMoonPhysics } from "./physics";
 import { GAIT, heavyFall } from "./gait";
+import { LINE, linePoint, steer } from "./line";
 import { SAVED_PRINTS, load, loadHere, loadMuted, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
 import { plant, frame as surfaceFrame } from "./scene/props";
@@ -41,8 +42,6 @@ const POD_TOUCH = 2;
 const CLIMB_PITCH = Math.PI / 2;
 const CLIMB_SPEED = 0.44;
 const ALOFT = 200;
-const LINE_TIME = 9;
-const LINE_JOIN = 0.8;
 const STRIDE = 0.85;
 const HELD_FLAG = 0.22;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
@@ -220,7 +219,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let rungAt = 0;
   let closeAfterClimb = false;
   let pendingLeave: { route: string; h: Handoff } | null = null;
-  let line: { down: boolean; t: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion }; settle: { pos: THREE.Vector3; quat: THREE.Quaternion } | null; after: number } | null = null;
+  let line: { down: boolean; t: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion }; view: THREE.Quaternion | null; settle: { pos: THREE.Vector3; quat: THREE.Quaternion } | null; after: number } | null = null;
   let launchT = 0;
   let wheelKick = 0;
   let padPress = 0;
@@ -420,8 +419,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       });
       return;
     }
-    sound.whoosh(LINE_TIME * 0.8);
-    line = { down, t: 0, from: { pos: camera.position.clone(), quat: camera.quaternion.clone() }, settle: null, after: 0 };
+    sound.whoosh(LINE.time * 0.8);
+    line = { down, t: 0, from: { pos: camera.position.clone(), quat: camera.quaternion.clone() }, view: null, settle: null, after: 0 };
   };
   [
     ctx.register({ id: "line-top", label: "Fly line", object: loft.grip, enabled: () => mode === "play" && aloft() && !grabber.held, act: () => ride(true) }),
@@ -723,29 +722,22 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const rideLine = (dt: number, r: NonNullable<typeof line>) => {
     if (!r.settle) {
       r.t += dt;
-      const u = Math.min(1, r.t / LINE_TIME);
-      const e = u * u * u * (u * (u * 6 - 15) + 10);
-      const top = ropeTop();
-      const span = top.distanceTo(footAnchor);
-      const high = 1.4 / span;
-      const low = 1 - 0.4 / span;
-      const w = r.down ? high + (low - high) * e : low + (high - low) * e;
-      const up = loftUp.clone().lerp(footUp, w).normalize();
-      const at = top.clone().lerp(footAnchor, w).addScaledVector(loftSide, 0.35);
+      const { at, up, done } = linePoint({ top: ropeTop(), foot: footAnchor, side: loftSide, topUp: loftUp, footUp }, r.down, r.t);
       const target = r.down ? footAnchor.clone().addScaledVector(v(footFacing), 30) : loftArrive.clone().addScaledVector(loftUp, 1.6);
-      const join = Math.min(1, r.t / LINE_JOIN);
+      const join = Math.min(1, r.t / LINE.join);
       const j = join * join * (3 - 2 * join);
       camera.position.lerpVectors(r.from.pos, at, j);
-      camera.quaternion.slerpQuaternions(r.from.quat, new THREE.Quaternion().setFromRotationMatrix(lookAt.lookAt(at, target, up)), j);
+      r.view = steer(r.view ?? r.from.quat.clone(), target.sub(at).normalize(), up, dt);
+      camera.quaternion.slerpQuaternions(r.from.quat, r.view, j);
       camera.fov = fieldOfView();
       camera.updateProjectionMatrix();
-      if (u < 1) return;
+      if (!done) return;
       r.settle = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
       landLine(r.down);
       return;
     }
     r.after += dt;
-    const k = Math.min(1, r.after / LINE_JOIN);
+    const k = Math.min(1, r.after / LINE.join);
     const e = k * k * (3 - 2 * k);
     camera.position.lerpVectors(r.settle.pos, camera.position.clone(), e);
     camera.quaternion.slerpQuaternions(r.settle.quat, camera.quaternion.clone(), e);
