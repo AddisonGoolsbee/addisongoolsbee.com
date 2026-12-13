@@ -17,6 +17,7 @@ import { buildAntechamber, flicker } from "./antechamber";
 import { createLooseCrates } from "./crates";
 import { buildArchive } from "./archive";
 import { VaultAudio } from "./audio";
+import { sfx } from "../../engine/sound";
 import { createCabinet } from "./cabinet";
 import { buildCapsule, buildFreightTube, FREIGHT, freightRide } from "./freight";
 import { VaultDoor, type DoorEvent } from "./door";
@@ -765,6 +766,9 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
             dropGrip = true;
           }
           return m;
+        },
+        start() {
+          if (!broken && !edgeOpen("freight", "vault")) sfx("locked.clunk");
         },
         end: () => (pushed = 0),
       },
