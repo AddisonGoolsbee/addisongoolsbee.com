@@ -51,12 +51,11 @@ test("leaving eases out from mid breakout and survives fast toggling", async ({ 
   await page.evaluate(() => window.__party!.seekStage("breakout", 0, 7));
   const plane = page.locator("[data-party-plane]");
   await expect.poll(() => plane.evaluate((el) => el.style.transform)).toContain("matrix3d");
-  await navButton(page, "party").click();
-  expect(await page.evaluate(() => window.__party?.leaving() ?? -1)).toBeGreaterThanOrEqual(0);
+  const button = navButton(page, "party");
+  expect(await button.evaluate((el) => (el.click(), window.__party?.leaving() ?? -1))).toBeGreaterThanOrEqual(0);
   await expect(page.getByTestId("party-container")).toHaveCount(0);
   expect(await plane.evaluate((el) => el.style.transform)).toBe("");
 
-  const button = navButton(page, "party");
   for (let i = 0; i < 7; i++) await button.click({ delay: 20 + 40 * (i % 3) });
   await page.waitForFunction(() => !!window.__party);
   await expect(page.getByTestId("party-container")).toHaveCount(1);
