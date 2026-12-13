@@ -370,7 +370,7 @@ test.describe("from Addison's notes", () => {
     await expect(bottomMessage(page)).toHaveText("There has to be a better way...");
   });
 
-  for (const [id, prop] of [["chad", "shades"], ["glad", "sparkles"], ["grad", "cap"], ["dad", "mustache"], ["sad", "cloud"]] as const)
+  for (const [id, prop] of [["glad", "sparkles"], ["grad", "cap"], ["sad", "cloud"]] as const)
     test(`the ${id} cast member takes the stage with a prop`, async ({ page }) => {
       await openHome(page);
       await say(page, word(`cast-${id}`));
@@ -392,7 +392,7 @@ test.describe("from Addison's notes", () => {
   test("meeting the troll leaves his note on the 404 page", async ({ page }) => {
     await openHome(page);
     await say(page, word("cast-troll"));
-    await expect(page.getByTestId("prop-mustache")).toBeVisible();
+    await expect(page.getByTestId("prop-brows")).toBeVisible();
     await page.goto("/not-a-real-page");
     await expect(page.getByTestId("troll-graffiti")).toBeVisible();
   });

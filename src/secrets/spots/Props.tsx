@@ -1,75 +1,125 @@
-import { For, type JSX } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { palette, ramps } from "../../palette";
 import { look, type PropId } from "../look";
 import { portraitCss } from "../render";
 
-const ART: Record<PropId, () => JSX.Element> = {
-  hat: () => (
-    <svg viewBox="0 0 120 60" class="w-full h-full overflow-visible">
-      <path d="M4 44 Q60 64 116 44 Q112 54 60 58 Q8 54 4 44 Z" fill="#6b3f1f" />
-      <path d="M30 46 Q28 14 44 8 Q60 16 76 8 Q92 14 90 46 Q60 52 30 46 Z" fill="#8a5528" />
-      <path d="M31 38 Q60 46 89 38 L89 44 Q60 50 31 44 Z" fill="#3a2414" />
-    </svg>
-  ),
-  shades: () => (
-    <svg viewBox="0 0 100 24" class="w-full h-full">
-      <path d="M2 4 H98 V8 H92 Q90 22 72 22 Q56 22 54 8 H46 Q44 22 28 22 Q10 22 8 8 H2 Z" fill="#111" />
-      <path d="M14 9 L22 9 L16 16 Z M60 9 L68 9 L62 16 Z" fill="#fff" opacity="0.5" />
-    </svg>
-  ),
-  brows: () => (
-    <svg viewBox="0 0 100 20" class="w-full h-full">
-      <path d="M4 4 L40 16 L38 19 L2 8 Z M96 4 L60 16 L62 19 L98 8 Z" fill="#3b2a1d" />
-    </svg>
-  ),
-  cap: () => (
-    <svg viewBox="0 0 120 70" class="w-full h-full overflow-visible">
-      <path d="M60 4 L118 24 L60 44 L2 24 Z" fill="#1b1836" />
-      <path d="M30 34 V52 Q60 66 90 52 V34 L60 44 Z" fill="#26224a" />
-      <path d="M100 30 V56" stroke="#ffcf3f" stroke-width="3" />
-      <circle cx="100" cy="58" r="4" fill="#ffcf3f" />
-    </svg>
-  ),
-  sparkles: () => (
-    <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible">
-      {[
-        [8, 20, 7],
-        [90, 14, 6],
-        [96, 60, 8],
-        [4, 70, 5],
-        [50, 2, 5],
-      ].map(([x, y, r]) => (
-        <path d={`M${x} ${y - r} L${x + r / 3} ${y - r / 3} L${x + r} ${y} L${x + r / 3} ${y + r / 3} L${x} ${y + r} L${x - r / 3} ${y + r / 3} L${x - r} ${y} L${x - r / 3} ${y - r / 3} Z`} fill="#ffcf3f" />
-      ))}
-    </svg>
-  ),
-  mustache: () => (
-    <svg viewBox="0 0 100 30" class="w-full h-full">
-      <path d="M50 8 Q40 0 24 6 Q8 12 2 26 Q16 18 30 20 Q44 22 50 14 Q56 22 70 20 Q84 18 98 26 Q92 12 76 6 Q60 0 50 8 Z" fill="#4a3322" />
-    </svg>
-  ),
-  cloud: () => (
-    <svg viewBox="0 0 120 80" class="w-full h-full overflow-visible">
-      <path d="M24 44 Q8 44 8 32 Q8 20 24 20 Q28 4 48 6 Q62 -4 76 8 Q98 4 102 24 Q116 26 114 38 Q112 46 100 46 Z" fill="#8a93ad" />
-      {[30, 50, 70, 90].map((x, i) => (
-        <path d={`M${x} ${54 + (i % 2) * 6} l-3 10`} stroke="#6fa8ff" stroke-width="3" stroke-linecap="round" />
-      ))}
-    </svg>
-  ),
+type Pt = [number, number];
+const pts = (p: Pt[]) => p.map(([x, y]) => `${x},${y}`).join(" ");
+const facet = (p: Pt[], fill: string) => <polygon points={pts(p)} fill={fill} stroke={fill} stroke-width="0.6" stroke-linejoin="round" />;
+const outline = (p: Pt[]) => (
+  <polygon points={pts(p)} fill="none" stroke={palette.ink} stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+);
+
+const L = ramps.leather;
+const BRIM: Pt[] = [[4, 54], [28, 72], [62, 82], [100, 86], [138, 82], [172, 72], [196, 54], [188, 74], [160, 94], [100, 104], [40, 94], [12, 74]];
+const CROWN: Pt[] = [[56, 90], [58, 48], [66, 28], [84, 18], [100, 26], [116, 18], [134, 28], [142, 48], [144, 90]];
+
+const SKULL: Pt[] = [[40, 46], [160, 46], [158, 84], [100, 96], [42, 84]];
+const BOARD: Pt[] = [[4, 34], [100, 8], [196, 34], [196, 39], [100, 65], [4, 39]];
+const TASSEL: Pt[] = [[164, 86], [176, 86], [181, 112], [159, 112]];
+
+const PIXEL_SHADES = [
+  "11111111111111111111111111111111",
+  "00111111111111111111111111111100",
+  "00112211111111000011221111111100",
+  "00011122111110000001112211111000",
+  "00001111111000000000011111110000",
+];
+
+const ART: Record<PropId, { view: [number, number]; draw: () => JSX.Element }> = {
+  hat: {
+    view: [200, 110],
+    draw: () => (
+      <>
+        {facet([[56, 90], [58, 48], [66, 28], [84, 18], [92, 32], [90, 91]], L[1])}
+        {facet([[90, 91], [92, 32], [84, 18], [100, 26], [116, 18], [108, 32], [110, 91], [100, 92]], L[2])}
+        {facet([[110, 91], [108, 32], [116, 18], [134, 28], [142, 48], [144, 90]], L[3])}
+        {facet([[92, 32], [100, 26], [108, 32], [100, 46]], L[4])}
+        {facet([[57, 72], [143, 72], [144, 86], [100, 90], [56, 86]], L[5])}
+        {outline(CROWN)}
+        {facet([[4, 54], [28, 72], [62, 82], [40, 94], [12, 74]], L[1])}
+        {facet([[62, 82], [100, 86], [138, 82], [160, 94], [100, 104], [40, 94]], L[2])}
+        {facet([[138, 82], [172, 72], [196, 54], [188, 74], [160, 94]], L[3])}
+        {outline(BRIM)}
+      </>
+    ),
+  },
+  cap: {
+    view: [200, 120],
+    draw: () => (
+      <>
+        {facet([[40, 46], [100, 52], [100, 96], [42, 84]], palette.night)}
+        {facet([[100, 52], [160, 46], [158, 84], [100, 96]], palette.abyss)}
+        {outline(SKULL)}
+        {facet(BOARD, palette.abyss)}
+        {facet([[4, 34], [100, 8], [100, 60]], palette.dusk)}
+        {facet([[100, 8], [196, 34], [100, 60]], palette.night)}
+        {outline(BOARD)}
+        {facet([[100, 30], [106, 34], [100, 38], [94, 34]], palette.gold)}
+        <polyline points="100,34 168,41 171,46 171,88" fill="none" stroke={palette["gold-lo"]} stroke-width="2.6" stroke-linejoin="round" />
+        {facet([[164, 86], [171, 86], [170, 112], [159, 112]], palette["gold-hi"])}
+        {facet([[171, 86], [176, 86], [181, 112], [170, 112]], palette["gold-lo"])}
+        {outline(TASSEL)}
+      </>
+    ),
+  },
+  shades: {
+    view: [32, 5],
+    draw: () => (
+      <g shape-rendering="crispEdges">
+        {PIXEL_SHADES.flatMap((row, y) =>
+          [...row].map((c, x) => (c === "0" ? null : <rect x={x} y={y} width="1.02" height="1.02" fill={c === "2" ? palette.starlight : palette.ink} />)),
+        )}
+      </g>
+    ),
+  },
+  brows: {
+    view: [100, 20],
+    draw: () => <path d="M4 4 L40 16 L38 19 L2 8 Z M96 4 L60 16 L62 19 L98 8 Z" fill="#3b2a1d" />,
+  },
+  sparkles: {
+    view: [100, 100],
+    draw: () => (
+      <>
+        {[
+          [8, 20, 7],
+          [90, 14, 6],
+          [96, 60, 8],
+          [4, 70, 5],
+          [50, 2, 5],
+        ].map(([x, y, r]) => (
+          <path d={`M${x} ${y - r} L${x + r / 3} ${y - r / 3} L${x + r} ${y} L${x + r / 3} ${y + r / 3} L${x} ${y + r} L${x - r / 3} ${y + r / 3} L${x - r} ${y} L${x - r / 3} ${y - r / 3} Z`} fill={palette.gold} />
+        ))}
+      </>
+    ),
+  },
+  cloud: {
+    view: [120, 80],
+    draw: () => (
+      <>
+        <path d="M24 44 Q8 44 8 32 Q8 20 24 20 Q28 4 48 6 Q62 -4 76 8 Q98 4 102 24 Q116 26 114 38 Q112 46 100 46 Z" fill="#8a93ad" />
+        {[30, 50, 70, 90].map((x, i) => (
+          <path d={`M${x} ${54 + (i % 2) * 6} l-3 10`} stroke="#6fa8ff" stroke-width="3" stroke-linecap="round" />
+        ))}
+      </>
+    ),
+  },
 };
 
-const PLACE: Record<PropId, { left: number; top: number; width: number; height: number }> = {
-  hat: { left: 0.2, top: -0.13, width: 0.6, height: 0.3 },
-  cap: { left: 0.24, top: -0.1, width: 0.52, height: 0.3 },
-  cloud: { left: 0.26, top: -0.3, width: 0.48, height: 0.32 },
-  brows: { left: 0.37, top: 0.27, width: 0.24, height: 0.05 },
-  shades: { left: 0.35, top: 0.31, width: 0.28, height: 0.07 },
-  mustache: { left: 0.415, top: 0.425, width: 0.15, height: 0.05 },
-  sparkles: { left: 0.05, top: 0.02, width: 0.9, height: 0.7 },
+const PLACE: Record<PropId, { left: number; top: number; width: number }> = {
+  hat: { left: 0.17, top: -0.17, width: 0.66 },
+  cap: { left: 0.16, top: -0.16, width: 0.67 },
+  cloud: { left: 0.26, top: -0.3, width: 0.48 },
+  brows: { left: 0.37, top: 0.27, width: 0.24 },
+  shades: { left: 0.315, top: 0.31, width: 0.32 },
+  sparkles: { left: 0.05, top: 0.02, width: 0.9 },
 };
 
 const RIDER_CSS = new Set(["scale", "transform-origin", "filter"]);
 
-export function PortraitProps(props: { box: { left: number; top: number; width: number; height: number }; front: boolean; delay: string }) {
+type Box = { left: number; top: number; width: number; height: number };
+
+export function PortraitProps(props: { box: Box; front: boolean; delay: string }) {
   const css = () =>
     Object.entries(portraitCss(look().filters))
       .filter(([k]) => RIDER_CSS.has(k))
@@ -84,15 +134,45 @@ export function PortraitProps(props: { box: { left: number; top: number; width: 
     >
       <For each={look().props}>
         {(id) => (
-          <div
+          <svg
             data-testid={props.front ? `prop-${id}` : undefined}
-            class="absolute"
-            style={{ left: `${PLACE[id].left * 100}%`, top: `${PLACE[id].top * 100}%`, width: `${PLACE[id].width * 100}%`, height: `${PLACE[id].height * 100}%` }}
+            viewBox={`0 0 ${ART[id].view[0]} ${ART[id].view[1]}`}
+            class="absolute overflow-visible"
+            style={{ left: `${PLACE[id].left * 100}%`, top: `${PLACE[id].top * 100}%`, width: `${PLACE[id].width * 100}%`, "aspect-ratio": `${ART[id].view[0]} / ${ART[id].view[1]}` }}
           >
-            {ART[id]()}
-          </div>
+            {ART[id].draw()}
+          </svg>
         )}
       </For>
     </div>
+  );
+}
+
+export function FrontProps(props: { image?: HTMLImageElement }) {
+  const [box, setBox] = createSignal<Box | null>(null);
+  createEffect(() => {
+    const img = props.image;
+    if (!img) return;
+    const measure = () => setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
+    const ro = new ResizeObserver(measure);
+    ro.observe(img);
+    img.addEventListener("load", measure);
+    measure();
+    onCleanup(() => {
+      ro.disconnect();
+      img.removeEventListener("load", measure);
+    });
+  });
+  const cells = () => {
+    const b = box();
+    const grid = props.image?.parentElement;
+    if (!b || !grid || !look().filters.includes("quad")) return b ? [b] : [];
+    const [w, h] = [grid.clientWidth / 2, grid.clientHeight / 2];
+    return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => ({ ...b, left: b.left + x * w, top: b.top + y * h }));
+  };
+  return (
+    <Show when={look().props.length}>
+      <For each={cells()}>{(b, i) => <PortraitProps box={b} front={i() === 0} delay="" />}</For>
+    </Show>
   );
 }

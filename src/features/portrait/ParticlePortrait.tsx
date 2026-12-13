@@ -12,16 +12,25 @@ export const portraitHidesImage = () => portraitMode() === "particles";
 
 const ECHO_SCALE = 0.5;
 
-function drawEcho(echo: HTMLCanvasElement, from: HTMLCanvasElement) {
+function drawEcho(echo: HTMLCanvasElement, from: HTMLCanvasElement, face?: HTMLImageElement) {
   const w = Math.round(innerWidth * ECHO_SCALE);
   const h = Math.round(innerHeight * ECHO_SCALE);
   if (echo.width !== w || echo.height !== h) [echo.width, echo.height] = [w, h];
   const g = echo.getContext("2d")!;
   g.clearRect(0, 0, w, h);
+  if (portraitMode() !== "particles" || !from.width) return;
   const level = recursionLevel();
-  if (portraitMode() !== "particles" || !level || !from.width) return;
   const step = copyStep(level) * ECHO_SCALE;
   for (let i = level; i >= 1; i--) g.drawImage(from, i * step, -i * step, w, h);
+  const grid = face?.parentElement;
+  if (!face || !grid || !look().filters.includes("quad")) return;
+  const r = face.getBoundingClientRect();
+  const k = from.width / innerWidth;
+  for (const [cx, cy] of [[1, 0], [0, 1], [1, 1]]) {
+    const dx = (cx * grid.clientWidth) / 2;
+    const dy = (cy * grid.clientHeight) / 2;
+    g.drawImage(from, r.x * k, r.y * k, r.width * k, r.height * k, (r.x + dx) * ECHO_SCALE, (r.y + dy) * ECHO_SCALE, r.width * ECHO_SCALE, r.height * ECHO_SCALE);
+  }
 }
 
 const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
@@ -42,7 +51,7 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
           setPieces(count);
         },
         onMotion: setMoving,
-        onDrawn: () => drawEcho(echo, canvas),
+        onDrawn: () => drawEcho(echo, canvas, props.image),
       }),
     );
     let disconnect: (() => void) | undefined;
@@ -65,11 +74,14 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
     }
     createEffect(on(profileSrc, (src) => controller.sync(src), { defer: true }));
     createEffect(() => controller.attachImage(props.image));
-    createEffect(on([recursionLevel, portraitMode], () => (portraitMode() === "particles" ? controller.redraw() : drawEcho(echo, canvas)), { defer: true }));
+    createEffect(on([recursionLevel, portraitMode], () => (portraitMode() === "particles" ? controller.redraw() : drawEcho(echo, canvas, props.image)), { defer: true }));
     onCleanup(() => {
       disconnect?.();
       controller.destroy();
       setPortraitMode("plain");
+      setPieces(0);
+      setMoving(false);
+      drawEcho(echo, canvas, props.image);
     });
   });
 

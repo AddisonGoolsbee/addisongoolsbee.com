@@ -89,6 +89,7 @@ export function mirrored(filters: readonly FilterId[]) {
       case "prism":
       case "big":
       case "small":
+      case "quad":
         break;
       default:
         never(f);

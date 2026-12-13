@@ -25,6 +25,7 @@ const isTurned = (src: string) => {
 };
 
 const RecursiveImageStack: Component<Props> = (props) => {
+  const quad = () => look().filters.includes("quad");
   const [showInput, setShowInput] = createSignal(false);
   const [box, setBox] = createSignal<Box | null>(null);
   const ro = new ResizeObserver(([e]) => measure(e.target as HTMLImageElement));
@@ -77,43 +78,51 @@ const RecursiveImageStack: Component<Props> = (props) => {
           const level = () => recursionLevel();
           const delay = () => `animation-delay: ${copyDelay(index(), level()).toFixed(3)}s;`;
           const css = () => Object.entries(portraitCss(look().filters)).map(([k, v]) => `${k}: ${v};`).join(" ");
+          const face = (cell: number) => (
+            <img
+              src={props.src}
+              alt="Addison"
+              data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
+              data-echo={index() > 0 && portraitHidesImage() ? "" : undefined}
+              data-twin={cell > 0 ? "" : undefined}
+              data-turned={isTurned(props.src) ? "" : undefined}
+              data-sandwich={isSandwich(props.src) ? "" : undefined}
+              class="w-5/6 sm:w-full h-auto max-h-full min-h-0 object-contain opacity-0 animate-slide-up transition-opacity duration-500"
+              style={`${delay()} ${css()} ${sandwichCss()}`}
+              decoding="async"
+              fetchpriority={index() === 0 && cell === 0 ? "high" : "low"}
+              draggable="false"
+              onAnimationEnd={(e) => e.animationName.startsWith("slideUp") && (e.currentTarget.dataset.settled = "")}
+              ref={(el) => {
+                if (index() === 0 && cell === 0) {
+                  props.ref?.(el);
+                  props.firstImageRef?.(el);
+                  ro.observe(el);
+                }
+              }}
+              onLoad={
+                index() === 0 && cell === 0
+                  ? (e) => {
+                      setAspect(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight);
+                      measure(e.currentTarget);
+                      props.onLoad();
+                    }
+                  : undefined
+              }
+            />
+          );
           return (
             <div
               style={`transform: translate(${index() * copyStep(level())}px, ${-index() * copyStep(level())}px); z-index: ${-index()};`}
               class="absolute w-full h-full flex items-end justify-center"
             >
-              <img
-                src={props.src}
-                alt="Addison"
-                data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
-                data-echo={index() > 0 && portraitHidesImage() ? "" : undefined}
-                data-turned={isTurned(props.src) ? "" : undefined}
-                data-sandwich={isSandwich(props.src) ? "" : undefined}
-                class="w-5/6 sm:w-full h-auto max-h-full object-contain opacity-0 animate-slide-up transition-opacity duration-500"
-                style={`${delay()} ${css()} ${sandwichCss()}`}
-                decoding="async"
-                fetchpriority={index() === 0 ? "high" : "low"}
-                draggable="false"
-                onAnimationEnd={(e) => e.animationName.startsWith("slideUp") && (e.currentTarget.dataset.settled = "")}
-                ref={(el) => {
-                  if (index() === 0) {
-                    props.ref?.(el);
-                    props.firstImageRef?.(el);
-                    ro.observe(el);
-                  }
-                }}
-                onLoad={
-                  index() === 0
-                    ? (e) => {
-                        setAspect(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight);
-                        measure(e.currentTarget);
-                        props.onLoad();
-                      }
-                    : undefined
-                }
-              />
-              <Show when={look().props.length && box()}>
-                {(b) => <PortraitProps box={b()} front={index() === 0} delay={delay()} />}
+              <Show when={quad()} fallback={face(0)}>
+                <div class="grid grid-cols-[repeat(2,minmax(0,1fr))] grid-rows-[repeat(2,minmax(0,1fr))] w-full h-full items-end justify-items-center">
+                  <For each={[0, 1, 2, 3]}>{face}</For>
+                </div>
+              </Show>
+              <Show when={index() > 0 && look().props.length && box()}>
+                {(b) => <PortraitProps box={b()} front={false} delay={delay()} />}
               </Show>
             </div>
           );
