@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { blank, Climb, terrain } from "../../src/worlds/arcade/games/hopspire/climb";
+import { blank, CATCH_TIME, Climb, terrain, type Saved } from "../../src/worlds/arcade/games/hopspire/climb";
 import { aimFromX } from "../../src/worlds/arcade/games/hopspire/input";
-import { BELL, SECTIONS, SHAPES, sectionAt } from "../../src/worlds/arcade/games/hopspire/mountain";
+import { BELL, CAMPS, campAt, campSpot, SECTIONS, SHAPES, sectionAt } from "../../src/worlds/arcade/games/hopspire/mountain";
 import { createRig, DRUM, gripLeft, GRAVITY, HOP, LAUNCH, launchSpeed, REACH, step, STEP, WALL_HOLD, type Input, type Rig, type RigEvent } from "../../src/worlds/arcade/games/hopspire/rig";
 import { area, Terrain, type Shape } from "../../src/worlds/arcade/games/hopspire/terrain";
 
@@ -197,14 +197,61 @@ describe("hopspire terrain and mountain", () => {
   });
 });
 
+const saved = (x: number, y: number, camp: number): Saved => ({ v: 2, camp, x, y, time: 0, peak: y, started: true, done: false, attempts: blank(), falls: blank(), fallen: 0, longest: 0, trail: [], sparks: [] });
+
+describe("hopspire lanterns", () => {
+  it("every lantern stands on rock, in height order, no more than 24 m apart, below the bell", () => {
+    for (let i = 1; i < CAMPS.length; i++) {
+      expect(CAMPS[i].y).toBeGreaterThan(CAMPS[i - 1].y);
+      expect(CAMPS[i].y - CAMPS[i - 1].y).toBeLessThanOrEqual(24);
+      const [x, y] = campSpot(CAMPS[i]);
+      expect(terrain.ground(x, y + 0.5, 1.5)).toBeCloseTo(y, 0);
+      expect(campAt(x, y)).toBe(i);
+    }
+    expect(BELL[1] - CAMPS[CAMPS.length - 1].y).toBeLessThanOrEqual(24);
+  });
+
+  it("a long fall below the last lantern is caught and carried back to it, counted as a fall", () => {
+    const c = new Climb(saved(26.4, 62, 4));
+    const events: string[] = [];
+    let carrying = 0;
+    for (let i = 0; i < 2400 && !events.includes("caught"); i++) {
+      c.tick({ aim: i < 60 ? 1.2 : 0, hold: false });
+      if (c.catching) carrying++;
+      events.push(...c.drain().map((e) => e.kind));
+    }
+    expect(events).toContain("catch");
+    expect(events).toContain("caught");
+    expect(carrying * (1 / 120)).toBeCloseTo(CATCH_TIME, 1);
+    expect(c.falls.reduce((a, b) => a + b, 0)).toBe(1);
+    for (let i = 0; i < 240 && c.rig.mode !== "planted"; i++) c.tick({ aim: 0, hold: true });
+    expect(c.rig.mode).toBe("planted");
+    expect(c.rig.fy).toBeCloseTo(CAMPS[4].y, 1);
+  });
+
+  it("a short drop to a ledge just below the lantern is not caught", () => {
+    const c = new Climb(saved(-25.5, 38, 2));
+    for (let i = 0; i < 600; i++) c.tick({ aim: 0, hold: true });
+    expect(c.rig.fy).toBeCloseTo(34.6, 1);
+    expect(c.drain().some((e) => e.kind === "catch")).toBe(false);
+  });
+
+  it("landing on a lantern's ledge lights it and saves it", () => {
+    const c = new Climb(saved(-18, 18.4, 0));
+    for (let i = 0; i < 240 && c.rig.mode !== "planted"; i++) c.tick({ aim: 0, hold: true });
+    expect(c.camp).toBe(1);
+    expect(c.drain().some((e) => e.kind === "camp")).toBe(true);
+    expect(new Climb(JSON.parse(JSON.stringify(c.save()))).camp).toBe(1);
+  });
+});
+
 describe("hopspire climb", () => {
   it("counts a long drop as a fall in the section it started from", () => {
-    const c = new Climb({ v: 1, x: -18, y: 38, time: 0, peak: 38, started: true, done: false, attempts: blank(), falls: blank(), fallen: 0, longest: 0, trail: [], sparks: [] });
+    const c = new Climb(saved(-18, 38, 0));
     c.rig.x = -19;
     for (let i = 0; i < 2000 && !c.falls.some(Boolean); i++) c.tick({ aim: i < 150 ? -0.9 : 0, hold: false });
     expect(c.falls[sectionAt(38)]).toBe(1);
-    expect(c.fallen).toBeGreaterThan(4);
-    expect(c.drain().some((e) => e.kind === "fall")).toBe(true);
+    expect(c.drain().some((e) => e.kind === "fall" || e.kind === "catch")).toBe(true);
   });
 
   it("starts the clock on the first input and saves a resumable run", () => {

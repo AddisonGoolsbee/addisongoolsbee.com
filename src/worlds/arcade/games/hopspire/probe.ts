@@ -70,7 +70,7 @@ export function installProbe(host: ProbeHost) {
     pause: (on: boolean) => host.pause(on),
     observe: () => describe(host.climb(), []),
     place(x: number, y: number) {
-      host.set(new Climb({ v: 1, x, y, time: 0, peak: y, started: true, done: false, attempts: blank(), falls: blank(), fallen: 0, longest: 0, trail: [], sparks: [] }));
+      host.set(new Climb({ v: 2, camp: 0, x, y, time: 0, peak: y, started: true, done: false, attempts: blank(), falls: blank(), fallen: 0, longest: 0, trail: [], sparks: [] }));
       host.render();
     },
     reset: () => host.reset(),
