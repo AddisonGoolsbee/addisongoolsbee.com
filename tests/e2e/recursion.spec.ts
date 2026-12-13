@@ -106,9 +106,12 @@ test("copies past the edge of the screen never make the page scroll sideways", a
   await openHome(page, "/?recursion=100", null);
   await navButton(page, "changelog").click();
   await liveChangelogCard(page).focus();
-  const sky = await page.locator(".sky").evaluate((el) => ({ scroll: el.scrollWidth, width: el.clientWidth, left: el.scrollLeft }));
-  expect(sky.left).toBe(0);
-  expect(sky.scroll).toBeLessThanOrEqual(sky.width);
+  const left = await page.locator(".sky").evaluate((el) => {
+    el.scrollLeft = 2000;
+    document.scrollingElement!.scrollLeft = 2000;
+    return [el.scrollLeft, document.scrollingElement!.scrollLeft];
+  });
+  expect(left).toEqual([0, 0]);
 });
 
 test("the back copies hold behind the front portrait until it lands", async ({ page }) => {
