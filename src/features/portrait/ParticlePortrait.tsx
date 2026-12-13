@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, untrack, type Component } from "solid-js";
 import { profileSrc, recursionLevel } from "../../utils/state";
-import { copyStep } from "../../utils/recursion";
+import { copyOffset, stackFrame } from "../../utils/recursion";
 import { look } from "../../secrets/look";
 import { portraitCss } from "../../secrets/render";
 import { connectPortrait, portraitBurst, portraitPrepared } from "./bus";
@@ -12,16 +12,33 @@ export const portraitHidesImage = () => portraitMode() === "particles";
 
 const ECHO_SCALE = 0.5;
 
+let face: HTMLImageElement | undefined;
+
+function drawQuad(g: CanvasRenderingContext2D, from: HTMLCanvasElement) {
+  const twins = face?.parentElement?.querySelectorAll<HTMLImageElement>(":scope > img[data-twin]");
+  if (!face || !twins?.length || portraitMode() !== "particles" || !from.width) return;
+  const r = face.getBoundingClientRect();
+  const k = from.width / innerWidth;
+  for (const twin of twins) {
+    const t = twin.getBoundingClientRect();
+    g.drawImage(from, r.x * k, r.y * k, r.width * k, r.height * k, t.x * ECHO_SCALE, t.y * ECHO_SCALE, t.width * ECHO_SCALE, t.height * ECHO_SCALE);
+  }
+}
+
 function drawEcho(echo: HTMLCanvasElement, from: HTMLCanvasElement) {
   const w = Math.round(innerWidth * ECHO_SCALE);
   const h = Math.round(innerHeight * ECHO_SCALE);
   if (echo.width !== w || echo.height !== h) [echo.width, echo.height] = [w, h];
   const g = echo.getContext("2d")!;
   g.clearRect(0, 0, w, h);
+  drawQuad(g, from);
   const level = recursionLevel();
-  if (portraitMode() !== "particles" || !level || !from.width) return;
-  const step = copyStep(level) * ECHO_SCALE;
-  for (let i = level; i >= 1; i--) g.drawImage(from, i * step, -i * step, w, h);
+  const frame = stackFrame();
+  if (portraitMode() !== "particles" || !level || !frame || !from.width) return;
+  for (let i = level; i >= 1; i--) {
+    const at = copyOffset(i, frame);
+    g.drawImage(from, at.x * ECHO_SCALE, at.y * ECHO_SCALE, w, h);
+  }
 }
 
 const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
@@ -29,6 +46,7 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
   let echo!: HTMLCanvasElement;
   const [moving, setMoving] = createSignal(false);
   const [pieces, setPieces] = createSignal(0);
+  createEffect(() => (face = props.image));
 
   createEffect(() => {
     if (!portraitPrepared()) return;
@@ -65,11 +83,14 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
     }
     createEffect(on(profileSrc, (src) => controller.sync(src), { defer: true }));
     createEffect(() => controller.attachImage(props.image));
-    createEffect(on([recursionLevel, portraitMode], () => (portraitMode() === "particles" ? controller.redraw() : drawEcho(echo, canvas)), { defer: true }));
+    createEffect(on([recursionLevel, portraitMode, stackFrame], () => (portraitMode() === "particles" ? controller.redraw() : drawEcho(echo, canvas)), { defer: true }));
     onCleanup(() => {
       disconnect?.();
       controller.destroy();
       setPortraitMode("plain");
+      setPieces(0);
+      setMoving(false);
+      drawEcho(echo, canvas);
     });
   });
 

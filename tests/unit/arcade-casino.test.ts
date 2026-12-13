@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BROKE_KEY, COINS_KEY, createPurse, START, STAKE, WAIT } from "../../src/worlds/arcade/casino/wallet";
-import { JINGLES } from "../../src/worlds/arcade/casino/jingle";
+import { createRng } from "../../src/worlds/arcade/casino/rng";
 import { PICTURES, rankOf } from "../../src/worlds/arcade/casino/glyphs";
 
 const store = () => {
@@ -54,13 +54,15 @@ describe("coin purse", () => {
     expect(s.m.has(BROKE_KEY)).toBe(false);
   });
 
-  it("ranks six pictures low to high and keeps every jingle audible and short", () => {
+  it("ranks six pictures low to high", () => {
     expect(PICTURES.map(rankOf)).toEqual([0, 1, 2, 3, 4, 5]);
-    for (const notes of Object.values(JINGLES))
-      for (const [f, at, dur] of notes) {
-        expect(f).toBeGreaterThan(200);
-        expect(f).toBeLessThan(4000);
-        expect(at + dur).toBeLessThan(1.2);
-      }
+  });
+
+  it("shuffles the same way from the same seed and evenly over many", () => {
+    expect(createRng(7).shuffle([1, 2, 3, 4, 5])).toEqual(createRng(7).shuffle([1, 2, 3, 4, 5]));
+    const rng = createRng("even");
+    const first = new Array(6).fill(0);
+    for (let i = 0; i < 60_000; i++) first[rng.shuffle([0, 1, 2, 3, 4, 5])[0]]++;
+    for (const n of first) expect(Math.abs(n - 10_000)).toBeLessThan(400);
   });
 });

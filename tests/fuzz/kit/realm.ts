@@ -2,7 +2,8 @@ import "./canvas";
 import { Group, PerspectiveCamera, Vector3 } from "three";
 import { createInteract, type Target } from "../../../src/engine/interact";
 import { Controls, Look, createTouchControls } from "../../../src/engine/look";
-import { EDGES, frameOf, relative, type EdgeId, type Place as PlaceId } from "../../../src/engine/portals";
+import { EDGES, ROUTES, frameOf, relative, type EdgeId, type Place as PlaceId } from "../../../src/engine/portals";
+import { pocket } from "../../../src/pocket";
 import { REALM, type Build, type Cold, type Place, type PlaceContext } from "../../../src/engine/realm";
 import type { Handoff } from "../../../src/engine/handoff";
 import { stub } from "./canvas";
@@ -67,6 +68,16 @@ export function headlessRealm(o: RealmOptions) {
   const crossings: Crossing[] = [];
   const io = { root: host, surface, camera: new PerspectiveCamera(70, W / H, REALM.near, REALM.far), look, intercept: (s: "click" | "tap" | "key") => !!slots.get(current)?.place.intercept?.(s) };
   const interact = createInteract(io);
+  const registered = new Map<string, Target>();
+  const register = interact.register;
+  interact.register = (t: Target) => {
+    registered.set(t.id, t);
+    const off = register(t);
+    return () => {
+      if (registered.get(t.id) === t) registered.delete(t.id);
+      off();
+    };
+  };
   const live = new Map<Target, (() => void) | null>();
 
   const activate = (slot: Slot, on: boolean) => {
@@ -90,6 +101,7 @@ export function headlessRealm(o: RealmOptions) {
     old.place.leave();
     activate(old, false);
     current = to;
+    pocket.enter(ROUTES[to].split("/")[1]);
     activate(slot, true);
     io.camera = (slot.place.aim ?? slot.ctx.camera) as PerspectiveCamera;
     slot.place.enter({ kind: "cross", h });
@@ -146,6 +158,7 @@ export function headlessRealm(o: RealmOptions) {
   const order = [o.first, ...(Object.keys(o.builds) as PlaceId[]).filter((p) => p !== o.first)];
   for (const id of order.reverse()) make(id, o.builds[id]!, id === o.first ? (o.cold ?? { handoff: null }) : null);
   const firstSlot = slots.get(o.first)!;
+  pocket.enter(ROUTES[o.first].split("/")[1]);
   activate(firstSlot, true);
   io.camera = (firstSlot.place.aim ?? firstSlot.ctx.camera) as PerspectiveCamera;
   firstSlot.place.enter({ kind: "cold" });
@@ -192,6 +205,7 @@ export function headlessRealm(o: RealmOptions) {
     look,
     controls,
     interact,
+    registered,
     slots,
     crossings,
     handoffs,
@@ -238,7 +252,7 @@ export function realmProbe(r: HeadlessRealm, actions: Record<string, (r: Headles
     done: () => r.handoffs.length > 0,
     aim: (yaw, pitch) => r.look.set(yaw, pitch),
     view: () => ({ yaw: r.look.yaw, pitch: r.look.pitch }),
-    targets: () => r.slot.targets,
+    targets: () => [...r.registered.values()],
     hovered: () => r.interact.hovered,
     status: () => r.status(),
     mouse: (kind, dx = 0, dy = 0) => mouse(r.surface, kind, dx, dy),

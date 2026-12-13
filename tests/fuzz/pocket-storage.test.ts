@@ -59,7 +59,33 @@ function play(seed: number, ops: Op[], tabs = false) {
   return null;
 }
 
+function twoTabs(seed: number, ops: Op[]) {
+  const storage = new Memory();
+  const tabs = [open(storage), open(storage)];
+  const r = rng(seed ^ 0x5eed);
+  const ever = new Set<string>();
+  for (const [i, op] of ops.entries()) {
+    const t = tabs[r() < 0.5 ? 0 : 1];
+    const took = op.kind === "take" && t.take(op.a!);
+    if (op.kind === "give") t.give(op.a!);
+    if (op.kind === "hold") t.hold(op.a!);
+    if (op.kind === "combine") t.combine(op.a!, op.b!);
+    if (op.kind === "event") for (const x of tabs) x.reload(storage.getItem(STORE_KEY));
+    for (const x of tabs) x.discovered().forEach((id) => ever.add(id));
+    const disk = open(storage);
+    const lost = [...ever].filter((id) => !disk.found(id));
+    if (lost.length) return { seed, step: i, op, lost };
+    if (took && disk.has(op.a!)) return { seed, step: i, op, resurrected: op.a };
+  }
+  return null;
+}
+
 describe("pocket storage", () => {
+  it("two tabs that never hear each other keep every find either made, and a take in one is not undone by the other", () => {
+    const bad = seedList(907, SEEDS || 40).map((s) => twoTabs(s, opsFor(s, 200))).filter(Boolean);
+    expect(bad).toEqual([]);
+  });
+
   it("never loses a find across gives, takes, combines, holds, uses, place changes, storage events and reloads", () => {
     const bad = seedList(901, SEEDS || 40).map((s) => play(s, opsFor(s, 200))).filter(Boolean);
     expect(bad).toEqual([]);
@@ -86,7 +112,7 @@ describe("pocket storage", () => {
     expect(open(storage).count()).toBe(0);
   });
 
-  it.fails("F3: a find made in one tab survives a find made in a second tab opened earlier", () => {
+  it("F3: a find made in one tab survives a find made in a second tab opened earlier", () => {
     const storage = new Memory();
     const first = open(storage);
     first.give("moon-dust");

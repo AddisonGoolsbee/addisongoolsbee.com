@@ -1,9 +1,9 @@
 import type { ArcadeMount } from "../../types";
 import { createSound, type Sound } from "./audio";
-import { Climb, score, terrain, type ClimbEvent, type Saved } from "./climb";
+import { CATCH_TIME, Climb, score, terrain, type ClimbEvent, type Saved } from "./climb";
 import { createInput } from "./input";
 import { C, type RGB } from "./look";
-import { SECTIONS, SPARKS } from "./mountain";
+import { CAMPS, SECTIONS, SPARKS } from "./mountain";
 import { createRenderer, VIEW, type Camera, type Particle } from "./render";
 import { charge, footX, footY, gripLeft, STEP } from "./rig";
 import type { Shape } from "./terrain";
@@ -31,7 +31,7 @@ function load(): Saved | null {
   const raw = localStorage.getItem(RUN);
   if (!raw) return null;
   const saved = JSON.parse(raw) as Saved;
-  return saved.v === 1 ? saved : null;
+  return saved.v === 2 ? saved : null;
 }
 
 const mount: ArcadeMount = (root, host) => {
@@ -93,6 +93,8 @@ const mount: ArcadeMount = (root, host) => {
   let saveAt = 0;
   let ui = 1;
   let wasHold = false;
+  let campFlash = 0;
+  let shake = 0;
 
   const persist = () => localStorage.setItem(RUN, JSON.stringify(climb.save()));
   const bestTime = () => {
@@ -162,10 +164,28 @@ const mount: ArcadeMount = (root, host) => {
         sound?.spark();
         burst(climb.rig.x, climb.rig.y, 10, C.gold, 3, 0.07);
       }
-      else if (e.kind === "fall") {
+      else if (e.kind === "camp") {
+        sound?.camp();
+        campFlash = 1;
+        burst(climb.rig.fx, climb.rig.fy + 1.4, 14, C.gold, 3.5, 0.09);
+        field(hud, "drop").textContent = "lantern lit";
+        field(hud, "drop").style.color = "var(--c-gold)";
+        dropShown = 1.6;
+      } else if (e.kind === "catch") {
+        sound?.catch();
+        shake = host.reducedMotion ? 0 : 0.5;
+        burst(climb.rig.x, climb.rig.y, 12, C.seafoam, 3, 0.08);
+        field(hud, "drop").textContent = e.drop >= 1 ? `caught · −${Math.round(e.drop)} m` : "caught";
+        field(hud, "drop").style.color = "";
+        dropShown = 2.2;
+      } else if (e.kind === "caught") {
+        sound?.plant(4, "rock");
+        burst(climb.rig.x, climb.rig.y - 1, 8, C.seafoam, 2, 0.07);
+      } else if (e.kind === "fall") {
         sound?.thud(e.drop);
         if (e.drop >= 8) {
           field(hud, "drop").textContent = `−${Math.round(e.drop)} m`;
+          field(hud, "drop").style.color = "";
           dropShown = 2.2;
         }
       } else if (e.kind === "summit") {
@@ -192,16 +212,20 @@ const mount: ArcadeMount = (root, host) => {
       peak: String(score(climb)),
       section: SECTIONS[climb.section].id,
       falls: String(climb.falls.reduce((a, b) => a + b, 0)),
-      time: climb.time.toFixed(1),
+      time: climb.time.toFixed(2),
       sparks: String(climb.sparks.size),
       aim: r.a.toFixed(2),
+      camp: String(climb.camp),
+      caught: climb.catching ? "1" : "0",
+      paused: String(paused),
     };
     for (const [k, v] of Object.entries(data)) if (el.dataset[k] !== v) el.dataset[k] = v;
     const hText = `${Math.floor(climb.height)} m`;
     const heightEl = field(hud, "height");
     if (heightEl.textContent !== hText) heightEl.textContent = hText;
     const best = Math.max(host.best(), score(climb));
-    const bText = best > 0 ? `best ${best} m` : "";
+    const lit = climb.camp ? `${climb.camp} of ${CAMPS.length - 1} lanterns` : "";
+    const bText = [best > 0 ? `best ${best} m` : "", lit].filter(Boolean).join(" · ");
     const bestEl = field(hud, "best");
     if (bestEl.textContent !== bText) bestEl.textContent = bText;
     const cText = climb.started ? clock(climb.time) : "";
@@ -227,6 +251,9 @@ const mount: ArcadeMount = (root, host) => {
       calm: host.reducedMotion,
       drumPulse,
       sparks: climb.sparks,
+      camp: climb.camp,
+      campFlash,
+      carried: climb.catching ? climb.catching.t / CATCH_TIME : null,
     });
   };
 
@@ -285,12 +312,15 @@ const mount: ArcadeMount = (root, host) => {
       else drumPulse.set(s, next);
     }
     bellRing = Math.max(0, bellRing - dt * 0.25);
+    campFlash = Math.max(0, campFlash - dt * 1.2);
+    shake = Math.max(0, shake - dt * 2);
     dropShown -= dt;
     if (armed && now > armed) {
       armed = 0;
       restartButton.classList.remove("!bg-berry");
     }
     follow(dt);
+    if (shake > 0) cam = { ...cam, x: cam.x + (Math.random() - 0.5) * shake, y: cam.y + (Math.random() - 0.5) * shake };
     draw();
     sync();
     if (now > saveAt) {
@@ -301,6 +331,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const restart = () => {
     host.submit(score(climb));
+    if (paused) setPaused(false);
     climb = new Climb(null);
     particles = [];
     summitAt = 0;
@@ -324,6 +355,26 @@ const mount: ArcadeMount = (root, host) => {
   };
   const stop = (e: Event) => e.stopPropagation();
 
+  const setPaused = (on: boolean) => {
+    paused = on;
+    last = 0;
+    input.release();
+    sound?.charge(null);
+    sound?.fall(0);
+    host.legend(on);
+    sync();
+  };
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.code !== "Escape" || paused || !climb.started || climb.done) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    setPaused(true);
+  };
+  const onResume = (e: Event) => {
+    if (!paused || (e instanceof KeyboardEvent && (e.code === "Escape" || e.metaKey || e.ctrlKey || e.altKey))) return;
+    setPaused(false);
+  };
+
   const onVisibility = () => {
     if (document.hidden) {
       cancelAnimationFrame(raf);
@@ -338,6 +389,9 @@ const mount: ArcadeMount = (root, host) => {
     if (!raf) raf = requestAnimationFrame(frame);
   };
 
+  window.addEventListener("keydown", onEscape, true);
+  window.addEventListener("keydown", onResume);
+  el.addEventListener("pointerdown", onResume);
   restartButton.addEventListener("click", onRestart);
   restartButton.addEventListener("pointerdown", stop);
   document.addEventListener("visibilitychange", onVisibility);
@@ -379,6 +433,9 @@ const mount: ArcadeMount = (root, host) => {
     restartButton.removeEventListener("click", onRestart);
     restartButton.removeEventListener("pointerdown", stop);
     document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("keydown", onEscape, true);
+    window.removeEventListener("keydown", onResume);
+    el.removeEventListener("pointerdown", onResume);
     sound?.dispose();
     el.remove();
   };

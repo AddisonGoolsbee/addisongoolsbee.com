@@ -1,5 +1,5 @@
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { REWARDS } from "../../src/worlds/arcade/rewards";
 
@@ -143,7 +143,9 @@ function seedKeys(keys: string[]) {
   };
 }
 
-export const ARCADE_FINDS = [...new Set(Object.values(REWARDS))];
+const GAMES = resolve(__dirname, "../../src/worlds/arcade/games");
+const META_KEYS = readdirSync(GAMES).flatMap((id) => /^\s*key: "([^"]+)"/m.exec(readFileSync(resolve(GAMES, id, "meta.ts"), "utf8"))?.[1] ?? []);
+export const ARCADE_FINDS = [...new Set([...Object.values(REWARDS), ...META_KEYS])];
 
 function seedFinds(found: string[]) {
   if (!location.pathname.startsWith("/arcade")) return;

@@ -10,6 +10,7 @@ export const ROUTE_BOUNDS: Record<string, (feet: Vector3) => boolean> = {
   lighthouse: box(300, -46, 200, 300),
   ringline: (p) => p.length() < 400,
   "drive-in": box(300, -40, 150, 300),
+  arcade: box(40, -10, 30, 40),
 };
 
 export const insideRoute = (feet: Vector3, place: string) => {

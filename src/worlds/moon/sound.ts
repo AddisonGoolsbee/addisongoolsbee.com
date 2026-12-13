@@ -1,4 +1,5 @@
 import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
+import { sfx } from "../../engine/sound";
 
 export type Sound = ReturnType<typeof createSound>;
 export type Surface = "dust" | "stone" | "metal" | "wood" | "moonlet" | "rung";
@@ -149,6 +150,9 @@ export function createSound() {
     wheel(at?: XYZ) {
       const o = out(at);
       for (let i = 0; i < 6; i++) tone(o, "square", 1300 + i * 90, 900, 0.025, 0.05, i * 0.2);
+    },
+    refuse() {
+      sfx("locked.rattle");
     },
     latch(at?: XYZ) {
       const o = out(at);

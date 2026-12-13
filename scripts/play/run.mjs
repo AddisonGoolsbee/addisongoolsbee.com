@@ -58,7 +58,7 @@ await Promise.all(
     while (queue.length) {
       const s = queue.shift();
       const device = s.device === "phone" ? PHONE : s.device ?? DESKTOP;
-      const log = await session(browser, { name: s.name, out, base, device }, s.run);
+      const log = await session(browser, { name: s.name, out, base, device, audio: !!s.audio, frameEvery: s.frameEvery ?? 1000 }, s.run);
       summary.sessions.push({ name: s.name, seconds: log.seconds, fps: log.fpsSummary, console: log.console.length, errors: log.errors.length, failure: !!log.failure });
     }
   }),

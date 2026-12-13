@@ -1,36 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { createRng } from "../../src/vendor/chipstack/lib/rng";
-import { boardOf, COLUMNS, LADDER, layout, prize } from "../../src/worlds/arcade/games/twin-peek/rules";
+import { createRng } from "../../src/worlds/arcade/casino/rng";
+import { FACES, layout, MISSES, playBoard, prizeFor, returnOf } from "../../src/worlds/arcade/games/twin-peek/rules";
 
 describe("twin peek", () => {
-  it("lays every board out in pairs on a full grid", () => {
-    const rng = createRng(5);
-    for (const { pairs } of LADDER) {
-      const b = layout(rng, pairs);
-      expect(b).toHaveLength(pairs * 2);
-      expect(b.length % COLUMNS[pairs]).toBe(0);
-      const counts = new Map<string, number>();
-      for (const p of b) counts.set(p, (counts.get(p) ?? 0) + 1);
-      for (const n of counts.values()) expect(n % 2).toBe(0);
-    }
+  it("lays out eight different pairs on a four by four board", () => {
+    const b = layout(createRng(5));
+    expect(b).toHaveLength(16);
+    for (const f of FACES) expect(b.filter((x) => x === f)).toHaveLength(2);
   });
 
-  it("shuffles the pairs apart", () => {
-    const rng = createRng(8);
-    const apart = Array.from({ length: 40 }, () => layout(rng, 3)).filter((b) => b[0] !== b[1] || b[2] !== b[3]);
-    expect(apart.length).toBeGreaterThan(30);
+  it("pays more for fewer misses and nothing once the misses run out", () => {
+    expect(prizeFor(0, 2)).toBeGreaterThan(prizeFor(3, 2));
+    expect(prizeFor(3, 2)).toBeGreaterThan(prizeFor(6, 2));
+    expect(prizeFor(MISSES, 2)).toBe(0);
   });
 
-  it("gets harder each board: never fewer cards, fewer misses per pair, a shorter peek", () => {
-    for (let i = 1; i < LADDER.length; i++) {
-      expect(LADDER[i].pairs).toBeGreaterThanOrEqual(LADDER[i - 1].pairs);
-      expect(LADDER[i].misses / LADDER[i].pairs).toBeLessThan(LADDER[i - 1].misses / LADDER[i - 1].pairs);
-      expect(LADDER[i].peek).toBeLessThan(LADDER[i - 1].peek);
-    }
-    expect(boardOf(40)).toBe(LADDER[LADDER.length - 1]);
+  it("ends a board at the miss limit", () => {
+    const rng = createRng(2);
+    for (let i = 0; i < 200; i++) expect(playBoard(rng, { remember: 0 }).misses).toBeLessThanOrEqual(MISSES);
   });
 
-  it("pays more for each board cleared", () => {
-    expect([1, 2, 5].map((b) => prize(b, 3))).toEqual([3, 6, 15]);
+  it("loses to a goldfish, pays a good memory and pays a perfect one well", () => {
+    const r = (remember: number) => returnOf(createRng(`m${remember}`), { remember }, 30_000);
+    const [none, half, good, perfect] = [r(0), r(0.5), r(0.8), r(1)];
+    console.log(`twin-peek return per coin: no memory ${none.toFixed(3)}, half ${half.toFixed(3)}, 80% ${good.toFixed(3)}, perfect ${perfect.toFixed(3)}`);
+    expect(none).toBeLessThan(0.2);
+    expect(half).toBeLessThan(1);
+    expect(perfect).toBeGreaterThan(1.05);
   });
 });

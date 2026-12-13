@@ -54,8 +54,21 @@ function flight() {
     edge.setMatrixAt(i, m.compose(out.clone().multiplyScalar(b.r1 - 0.02).setY(b.top - 0.012), turn, new THREE.Vector3(STAIRS.width, 0.024, 0.04)));
     return { size, at };
   });
+  const side = new THREE.Vector3(1, 0, 0).applyQuaternion(turn).multiplyScalar(STAIRS.width / 2 - 0.08);
+  const bulbs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: palette.gold }), blocks.length * 2);
+  blocks.forEach((b, i) => {
+    const at = out.clone().multiplyScalar(b.r1 - 0.06).setY(b.top + 0.07);
+    bulbs.setMatrixAt(i * 2, m.makeTranslation(at.clone().add(side)));
+    bulbs.setMatrixAt(i * 2 + 1, m.makeTranslation(at.clone().sub(side)));
+  });
+  const foot = blocks[blocks.length - 1];
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6), new THREE.MeshLambertMaterial({ color: "#4a5596", flatShading: true }));
+  const base = out.clone().multiplyScalar(foot.r1 + 0.5).add(side.clone().setLength(STAIRS.width / 2 + 0.4)).setY(foot.bottom + 0.4);
+  post.position.copy(base).setY(base.y + 1.6);
+  const lamp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: palette.gold }));
+  lamp.position.copy(base).setY(base.y + 3.35);
   const group = new THREE.Group();
-  group.add(mesh, edge);
+  group.add(mesh, edge, bulbs, post, lamp);
   return { group, solids, turn };
 }
 

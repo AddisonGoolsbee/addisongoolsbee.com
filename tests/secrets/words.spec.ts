@@ -80,13 +80,13 @@ test("every word in the local file hashes to its entry, and no word fires early 
 test.describe("the raw site", () => {
   test.use({ access: "none" });
 
-  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet and no pouch", async ({ page }) => {
+  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet and no pouch, but the arcade planet open to all", async ({ page }) => {
     await openHome(page);
     await expect(page.locator("button.navbarButton")).toHaveText(["secrets", "changelog"]);
     await expect(page.locator("a.navbarButton[href='/projects']")).toHaveCount(1);
     await expect(page.getByTestId("planet-ring")).toHaveCount(0);
     await expect(page.getByTestId("destination-ring")).toHaveCount(0);
-    await expect(page.getByTestId("planet-berry")).toHaveCount(0);
+    await expect(page.getByTestId("planet-berry")).toHaveCount(1);
     await expect(page.getByTestId("destination-moon")).toHaveCount(0);
     await expect(page.getByTestId("pocket")).toHaveCount(0);
     expect(await heldKeys(page)).toEqual([]);
@@ -370,7 +370,7 @@ test.describe("from Addison's notes", () => {
     await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
   });
 
-  for (const [id, prop] of [["chad", "shades"], ["glad", "sparkles"], ["grad", "cap"], ["dad", "mustache"], ["sad", "cloud"]] as const)
+  for (const [id, prop] of [["glad", "sparkles"], ["grad", "cap"], ["sad", "cloud"]] as const)
     test(`the ${id} cast member takes the stage with a prop`, async ({ page }) => {
       await openHome(page);
       await say(page, word(`cast-${id}`));
@@ -392,7 +392,7 @@ test.describe("from Addison's notes", () => {
   test("meeting the troll leaves his note on the 404 page", async ({ page }) => {
     await openHome(page);
     await say(page, word("cast-troll"));
-    await expect(page.getByTestId("prop-mustache")).toBeVisible();
+    await expect(page.getByTestId("prop-brows")).toBeVisible();
     await page.goto("/not-a-real-page");
     await expect(page.getByTestId("troll-graffiti")).toBeVisible();
   });

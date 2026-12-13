@@ -22,6 +22,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export default function Panel(props: { payoff: string }) {
   const [drag, setDrag] = createSignal<Drag | null>(null);
   const [over, setOver] = createSignal<string | null>(null);
+  const [wiping, setWiping] = createSignal(false);
   const [wobble, setWobble] = createSignal<{ ids: string[]; n: number }>({ ids: [], n: 0 });
   const cells = new Map<string, HTMLElement>();
   let panel!: HTMLDivElement;
@@ -232,6 +233,28 @@ export default function Panel(props: { payoff: string }) {
       <Show when={snapshot().found.includes("jukebox")}>
         <Jukebox />
       </Show>
+      <div class="pk-wipe" data-testid="pocket-wipe">
+        <Show
+          when={wiping()}
+          fallback={
+            <button type="button" class="pk-wipe-ask" onClick={() => setWiping(true)}>
+              Reset entire website
+            </button>
+          }
+        >
+          <div class="pk-wipe-card" role="alertdialog" aria-label="Reset entire website">
+            <p>Are you sure? This will lose all your progress.</p>
+            <div class="pk-wipe-row">
+              <button type="button" class="pk-wipe-no" onClick={() => setWiping(false)}>
+                No
+              </button>
+              <button type="button" class="pk-wipe-yes" onClick={() => void import("../../secrets/forget").then((m) => (m.wipeEverything(), location.reload()))}>
+                Yes, reset
+              </button>
+            </div>
+          </div>
+        </Show>
+      </div>
       <footer class="pk-foot" classList={{ "pk-foot-idle": !bubble() }} aria-live="polite">
         <p class="pk-tip" data-testid="pocket-tip">
           {bubble()?.text ?? ""}

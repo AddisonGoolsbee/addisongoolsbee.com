@@ -1,6 +1,9 @@
+import { createSignal } from "solid-js";
 import type { FilterId, NameStyleId } from "./look";
 
-export const sizeOf = (filters: readonly FilterId[]) => (filters.includes("big") ? 1.35 : filters.includes("small") ? 0.45 : 1);
+export const [pageScale, setPageScale] = createSignal(1);
+
+export const sizeOf = (filters: readonly FilterId[]) => (filters.includes("big") ? 1.35 : pageScale());
 
 export function portraitCss(filters: readonly FilterId[]): Record<string, string> {
   const css: Record<string, string> = {};

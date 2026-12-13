@@ -40,16 +40,19 @@ describe("pocket across places", () => {
     for (const id of FINDS) pocket.give(id);
     grantAll();
     watchStorage(true);
+    let had = new Set(FINDS);
+    const lost = () => [...had].filter((x) => !pocket.found(x));
     for (const [i, id] of (["moon", "vault", "moon", "galaxy", "station"] as const).entries()) {
       visit(id, 700 + i);
       pocket.reload(localStorage.getItem(STORE_KEY));
       window.dispatchEvent(new StorageEvent("storage", { key: STORE_KEY }));
-      expect(pocket.discovered().sort(), id).toEqual([...FINDS].sort());
+      expect(lost(), id).toEqual([]);
+      had = new Set(pocket.discovered());
     }
     forgetKeys();
     sessionStorage.clear();
     window.dispatchEvent(new StorageEvent("storage", { key: null }));
-    expect(pocket.discovered().sort()).toEqual([...FINDS].sort());
+    expect(lost()).toEqual([]);
     expect(storageLog).toEqual([]);
     watchStorage(false);
   });

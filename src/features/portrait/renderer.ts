@@ -147,6 +147,8 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
       gl.deleteBuffer(dynBuf);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
     },
   };
 }

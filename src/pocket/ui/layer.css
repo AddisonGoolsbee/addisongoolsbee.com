@@ -231,6 +231,60 @@
   80% { transform: scale(1.08) rotate(-3deg); }
   90% { transform: scale(0.97) rotate(1deg); }
 }
+.pk-wipe {
+  padding: 0 14px 12px;
+}
+.pk-wipe-ask {
+  border: 0;
+  background: none;
+  padding: 4px 6px;
+  cursor: pointer;
+  color: color-mix(in srgb, var(--c-moonlit) 70%, transparent);
+  font: 800 11px/1 Nunito, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.pk-wipe-ask:hover {
+  color: var(--c-seafoam);
+}
+.pk-wipe-card {
+  background: var(--c-moonlit);
+  color: var(--c-ink);
+  border-radius: 16px;
+  padding: 12px;
+  animation: pk-panel-in 0.5s var(--spring) both;
+}
+.pk-wipe-card p {
+  margin: 0 0 10px;
+  font: 600 14px/1.35 Nunito, sans-serif;
+}
+.pk-wipe-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pk-wipe-no,
+.pk-wipe-yes {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font: 500 14px/1 Fredoka, Nunito, sans-serif;
+  transition: transform 0.3s var(--spring);
+}
+.pk-wipe-no {
+  background: var(--c-turquoise);
+  color: var(--c-moonlit);
+}
+.pk-wipe-yes {
+  background: var(--c-gold);
+  color: var(--c-ink);
+  box-shadow: inset 0 0 0 3px var(--c-ink);
+}
+.pk-wipe-no:active,
+.pk-wipe-yes:active {
+  transform: translateY(1px) scale(0.95);
+}
 .pk-foot {
   display: flex;
   align-items: center;

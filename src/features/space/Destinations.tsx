@@ -6,7 +6,7 @@ import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
 import { keys } from "../../secrets/keys";
-import { bodies, departure, DESTINATION_KEY, DESTINATIONS, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, type Destination, type DestinationId } from "./destinations";
+import { bodies, departure, DESTINATION_KEY, DESTINATIONS, OPEN_TO_ALL, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, type Destination, type DestinationId } from "./destinations";
 
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
 const prefetch = (d: Destination) => void worlds[`../../worlds${d.href}/index.tsx`]();
@@ -24,7 +24,7 @@ const Destinations: Component = () => {
 
   holdTakeover("travel", () => travelling() !== null);
   const open = () => !changelogVisible() && freeFor("travel");
-  const allowed = (id: DestinationId) => keys().has(DESTINATION_KEY[id]);
+  const allowed = (id: DestinationId) => OPEN_TO_ALL.has(id) || keys().has(DESTINATION_KEY[id]);
 
   const place = () => {
     for (const d of DESTINATIONS) {
