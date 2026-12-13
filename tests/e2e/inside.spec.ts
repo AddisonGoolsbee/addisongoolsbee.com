@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
+import { audioReleased, markWorldBus } from "../support/audio";
 
 type Probe = {
   stand(phi: number, z: number, r?: number): void;
@@ -205,13 +206,14 @@ test("leaving the jug stops its frames and frees the GPU and audio", async ({ pa
   await page.mouse.down();
   await page.mouse.up();
   await page.evaluate(() => (window.__insideCanvas = document.querySelector<HTMLCanvasElement>("[data-testid=inside-canvas]")!));
+  await markWorldBus(page, "__audio");
   await page.getByTestId("inside-home").click();
   await expect(page).toHaveURL(/\/$/);
   const frames = await page.evaluate(() => window.__insideFrames);
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => window.__insideFrames)).toBe(frames);
   expect(await page.evaluate(() => window.__audio.length)).toBeGreaterThan(0);
-  await expect.poll(() => page.evaluate(() => window.__audio.every((a) => a.state === "closed"))).toBe(true);
+  await expect.poll(() => audioReleased(page, "__audio")).toBe(true);
   expect(await page.evaluate(() => window.__insideCanvas.getContext("webgl2")!.isContextLost())).toBe(true);
   expect(await page.evaluate(() => "__inside" in window)).toBe(false);
 });

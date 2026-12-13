@@ -3,25 +3,9 @@ import type { Component } from "solid-js";
 import { particleMode } from "../utils/state";
 import { palette } from "../palette";
 import { look } from "../secrets/look";
+import { sfx } from "../engine/sound";
 
 const COMMIT_GREENS = ["#0e4429", "#006d32", "#26a641", "#39d353"];
-const CHOIR = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
-let choir: AudioContext | undefined;
-
-function chime(at: number) {
-  choir ??= new AudioContext();
-  const ctx = choir;
-  if (ctx.state !== "running") return;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.frequency.value = CHOIR[Math.floor(at * CHOIR.length) % CHOIR.length];
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.025, ctx.currentTime + 0.04);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.4);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start();
-  osc.stop(ctx.currentTime + 1.5);
-}
 
 interface Particle {
   x: number;
@@ -216,7 +200,7 @@ const Particles: Component = () => {
           p.currentSize += currentGrowth;
           if (p.currentSize >= p.maxSize) {
             p.increasing = false;
-            if (marks.includes("choir") && Math.random() < 0.04) chime(p.x / canvas.width);
+            if (marks.includes("choir") && Math.random() < 0.04) sfx("choir", { value: p.x / canvas.width });
           }
         } else {
           p.currentSize -= currentGrowth;

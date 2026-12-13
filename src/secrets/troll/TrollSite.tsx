@@ -61,7 +61,7 @@ export default function TrollSite(props: { keyword: string }) {
             <section data-testid="troll-fund" class="mt-10 w-full max-w-md rounded-3xl bg-[#2a1616] p-6 text-center shadow-float">
               <h2 class="text-2xl font-semibold">{c().fundTitle}</h2>
               <p class="mt-3">{c().fund}</p>
-              <button class="press press-gold mt-5 rounded-full px-6 pt-2 pb-2.5 text-ink font-semibold" onClick={() => setDeclined(true)}>
+              <button class="pill pill-gold press mt-5 px-6 pt-2 pb-2.5 text-ink font-semibold" onClick={() => setDeclined(true)}>
                 {c().donate}
               </button>
               <Show when={declined()}>
@@ -72,7 +72,7 @@ export default function TrollSite(props: { keyword: string }) {
             </section>
             <section class="mt-8 w-full max-w-md rounded-3xl bg-[#2a1616] p-6 text-center">
               <h2 class="text-2xl font-semibold">{c().rollTitle}</h2>
-              <button data-testid="troll-roll" class="press press-gold mt-4 rounded-full px-6 pt-2 pb-2.5 text-ink font-semibold" onClick={roll}>
+              <button data-testid="troll-roll" class="pill pill-gold press mt-4 px-6 pt-2 pb-2.5 text-ink font-semibold" onClick={roll}>
                 {c().roll}
               </button>
               <Show when={rolled()}>
