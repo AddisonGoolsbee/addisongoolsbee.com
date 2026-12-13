@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { palette } from "../../../palette";
 import type { ArcadeMeta } from "../types";
 import { createAttract, type ScreenMode } from "./attract";
-import { marqueeTexture } from "./textures";
+import { lockTagTexture, marqueeTexture } from "./textures";
 
 type P = [number, number];
 
@@ -83,6 +84,31 @@ function drape() {
   return g;
 }
 
+function padlock() {
+  const gold = new THREE.MeshBasicMaterial({ color: palette.gold });
+  const ink = new THREE.MeshBasicMaterial({ color: palette.ink });
+  const group = new THREE.Group();
+  group.name = "lock";
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.12, 0.05), gold);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.14, 0.04), ink);
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.014, 6, 14, Math.PI), ink);
+  shackle.position.y = 0.06;
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.016, 10), ink);
+  hole.position.set(0, 0.008, 0.026);
+  const slit = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.03), ink);
+  slit.position.set(0, -0.016, 0.026);
+  const string = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.1, 0.006), ink);
+  string.position.set(0, -0.11, 0.01);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.36), new THREE.MeshBasicMaterial({ map: lockTagTexture(), toneMapped: false }));
+  tag.position.set(0.2, -0.34, 0.02);
+  tag.rotation.z = -0.06;
+  group.add(rim, body, shackle, hole, slit, string, tag);
+  group.position.set(-0.17, 1.72, 0.64);
+  group.rotation.x = -0.12;
+  group.scale.setScalar(1.2);
+  return group;
+}
+
 const LIT = ["screen", "marquee", "bulbs", "halo", "spill"];
 const smooth = (x: number) => {
   const k = Math.min(1, Math.max(0, x));
@@ -132,6 +158,7 @@ export function cabinetParts() {
     proxy: new THREE.MeshBasicMaterial({ visible: false }),
     sheet: drape(),
     sheetMat: new THREE.MeshLambertMaterial({ color: "#8f897e", flatShading: true }),
+    lock: padlock(),
   };
 }
 
@@ -247,6 +274,8 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
   const sheet = new THREE.Mesh(p.sheet, p.sheetMat);
   sheet.name = "sheet";
   sheet.visible = veiled;
+  const lock = p.lock.clone();
+  sheet.add(lock);
   group.add(halo, spill, sheet);
   for (const name of LIT) group.getObjectByName(name)!.visible = !veiled;
 
@@ -282,6 +311,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
     sheet.position.set(0, 1.8 * e, -0.5 * e);
     sheet.rotation.set(-0.75 * e, 0, shake);
     sheet.scale.set(1 + 0.25 * e, 1 - 0.3 * e, 1 + 0.25 * e);
+    lock.scale.setScalar(calm ? 0 : p.lock.scale.x * Math.max(0, 1 - smooth(t / 0.3)) * (1 + 0.3 * Math.sin(Math.min(1, t / 0.3) * Math.PI)));
     (sheet.material as THREE.MeshLambertMaterial).opacity = 1 - smooth((t - span * 0.45) / (span * 0.55));
     if (t >= span) {
       (sheet.material as THREE.Material).dispose();
@@ -290,6 +320,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
       covered = false;
       lift = -1;
     }
+    each("lock", (o) => o.scale.copy(lock.scale));
     each("sheet", (o) => {
       o.position.copy(sheet.position);
       o.rotation.copy(sheet.rotation);

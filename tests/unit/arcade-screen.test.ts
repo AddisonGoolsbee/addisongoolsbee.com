@@ -27,21 +27,17 @@ describe("cabinet screen projection", () => {
     expect(cssMatrix(quadMatrix(400, 300, [[10, 20], [410, 20], [410, 320], [10, 320]]))).toBe("matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,10,20,0,1)");
   });
 
-  it("sizes a 4:3 screen that leaves the room in view on desktop and fills a phone's width or a short screen's height", () => {
-    for (const view of [{ width: 1280, height: 800 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
-      const s = screenSize(view);
-      expect(Math.abs(s.width / s.height - ASPECT)).toBeLessThan(0.01);
-      expect(s.width).toBeLessThan(view.width);
-      expect(s.height).toBeLessThan(view.height);
-    }
-    expect(screenSize({ width: 390, height: 844 }).width).toBeGreaterThan(360);
-    expect(screenSize({ width: 1920, height: 1080 }).height / 1080).toBeLessThan(0.6);
-    expect(screenSize({ width: 844, height: 390 }).height / 390).toBeGreaterThan(0.9);
+  it("sizes the biggest 4:3 screen that fits the view, leaving a column beside it for the header on a wide short view", () => {
+    expect(screenSize({ width: 1280, height: 800 })).toEqual({ width: 1000, height: 750 });
+    expect(screenSize({ width: 1920, height: 1080 })).toEqual({ width: 1440, height: 1080 });
+    expect(screenSize({ width: 2560, height: 1080 })).toEqual({ width: 1440, height: 1080 });
+    expect(screenSize({ width: 390, height: 844 })).toEqual({ width: 390, height: 293 });
+    expect(screenSize({ width: 844, height: 390 })).toEqual({ width: 520, height: 390 });
   });
 });
 
 describe("framed games", () => {
-  const meta = (id: string, extra: Partial<ArcadeMeta> = {}): ArcadeMeta => ({ id, title: id, accent: "#ffffff", ...extra });
+  const meta = (id: string, extra: Partial<ArcadeMeta> = {}): ArcadeMeta => ({ id, title: id, accent: "#ffffff", legend: { goal: "Test.", keys: [{ input: ["space"], does: "go" }], touch: [] }, ...extra });
   const mount: ArcadeMount = () => () => {};
   const load = () => Promise.resolve(mount);
 
@@ -81,5 +77,17 @@ describe("score order", () => {
     expect(recordBest(localStorage, "dash", 9, 3, "low")).toBe(true);
     expect(storedBest(localStorage, "dash")).toBe(9);
     expect(recordBest(localStorage, "dash", Number.NaN, 4, "low")).toBe(false);
+  });
+});
+
+describe("legend keycaps", () => {
+  it("draws arrows and WASD as four caps and names the rest", async () => {
+    const { caps } = await import("../../src/worlds/arcade/Legend");
+    expect(caps("arrows")).toEqual(["←", "↑", "↓", "→"]);
+    expect(caps("wasd")).toEqual(["W", "A", "S", "D"]);
+    expect(caps("x")).toEqual(["X"]);
+    expect(caps("key:d")).toEqual(["D"]);
+    expect(caps("right-click")).toEqual(["Right click"]);
+    expect(caps("button:Mine")).toEqual(["Mine"]);
   });
 });
