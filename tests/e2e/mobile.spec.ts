@@ -1,4 +1,4 @@
-import { test, expect, readProbe } from "../support/fixtures";
+import { test, expect } from "../support/fixtures";
 import { blurb, changelog, nameEl, navButton, openHome, portraits, waitForEntrance } from "../support/site";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -50,7 +50,7 @@ test("triple tapping the portrait opens a secret field that unlocks secrets", as
   await field.fill("Bicycle Man");
   await expect(page.getByTestId("secret-typing-text")).toHaveText("Bicycle Man");
   await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
-  await expect.poll(async () => (await readProbe(page)).canvasText).toHaveLength(1);
+  await expect(page.locator("[data-testid=starfield] .star[data-sprite]").first()).not.toBeEmpty();
   await field.press("Enter");
   await expect(field).toHaveValue("");
   await page.getByTestId("blurb").tap();
