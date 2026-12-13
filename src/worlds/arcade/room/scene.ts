@@ -13,7 +13,7 @@ import type { ArcadeShowcase } from "../types";
 import { buildCabinet, cabinetParts, CABINET_CENTER, CABINET_SIZE, SCREEN, tickBulbs, type Cabinet } from "./cabinet";
 import { buildWing } from "./wing";
 import { SPOT_LURES } from "./layout";
-import { KEYS, edgeOpen, keys, type Key } from "../../../secrets/keys";
+import { edgeOpen } from "../../../secrets/keys";
 import { buildClaw } from "./claw";
 import { placeJugs } from "./jugs";
 import { createRocking } from "./rocking";
@@ -38,8 +38,10 @@ export interface RoomOptions {
   scores: Record<string, number | null>;
   dates: Record<string, string | null>;
   showcases: Record<string, ArcadeShowcase | undefined>;
+  veiled: ReadonlySet<string>;
   arrival: Handoff | null;
   onActivate(i: number): void;
+  onUnveil(id: string): void;
   onReset(): void;
   handoff(route: string, h: Handoff): void;
   rendered(): void;
@@ -54,6 +56,7 @@ const SPAWN = new THREE.Vector3(0, 0, 0.8);
 const SPAWN_NARROW = new THREE.Vector3(0, 0, 2.2);
 const NARROW = 0.8;
 const TOKEN_LIFE = 4;
+const UNVEIL_RANGE = 16;
 const DISC_TOP = new THREE.Vector3(0, 1.2, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const SLUG_CABINET = "juggle";
@@ -63,8 +66,6 @@ const ROW_OFFSET = 0.58;
 const ROW_GAP = 0.29;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const stationKey = (s: Station) => (s.kind === "game" ? s.game.meta.id : s.kind);
-const keyed = (id: string) => (KEYS as readonly string[]).includes(id);
-const unlocked = (id: string) => !keyed(id) || keys().has(id as Key);
 const CORNERS = [
   [-0.5, 0.5],
   [0.5, 0.5],
@@ -129,7 +130,7 @@ export function createRoom(o: RoomOptions) {
     node.updateMatrixWorld(true);
     let pool: THREE.Mesh;
     if (station.kind === "game") {
-      const cab = buildCabinet(station.game.meta, kit);
+      const cab = buildCabinet(station.game.meta, kit, o.veiled.has(station.game.meta.id));
       cab.setShowcase(o.showcases[station.game.meta.id]);
       cabinets.set(i, cab);
       node.add(cab.group);
@@ -173,6 +174,7 @@ export function createRoom(o: RoomOptions) {
   reflection.traverse((obj) => (obj.renderOrder = -1));
   const rotunda = o.stations.flatMap((s, i) => (s.place.zone === "rotunda" ? [i] : []));
   const mirrored = new Map(rotunda.map((i, k) => [i, reflection.children[k]]));
+  for (const [i, mirror] of mirrored) cabinets.get(i)?.mirror(mirror.children[0]);
   const rocking = createRocking({
     physics,
     interact,
@@ -241,8 +243,8 @@ export function createRoom(o: RoomOptions) {
   const dates = { ...o.dates };
   const paintScores = () =>
     board?.setScores(
-      o.stations.flatMap((s) =>
-        s.kind === "game"
+      o.stations.flatMap((s, i) =>
+        s.kind === "game" && !cabinets.get(i)!.veiled
           ? [{ title: s.game.meta.title, accent: s.game.meta.accent, unit: s.game.meta.unit, best: scores[s.game.meta.id], date: dates[s.game.meta.id] }]
           : [],
       ),
@@ -293,7 +295,7 @@ export function createRoom(o: RoomOptions) {
     const node = nodes[i];
     if (station.kind === "game") {
       const front = () => node.worldToLocal(here.copy(character.feet)).z > 0.2;
-      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() && unlocked(station.game.meta.id) }));
+      offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() && !cabinets.get(i)!.veiled }));
     } else if (station.kind === "board") {
       offs.push(
         interact.register({
@@ -598,14 +600,24 @@ export function createRoom(o: RoomOptions) {
   const viewProjection = new THREE.Matrix4();
   const screenAt = new Map([...cabinets].map(([i, cab]) => [i, cab.screen.getWorldPosition(new THREE.Vector3())]));
   const due: number[] = [];
+  const pending = new Set<number>();
   function drawScreens(entering: { station: number; t: number } | null) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const i of pending) {
+      const at = screenAt.get(i)!;
+      if (dolly.mode !== "rest" || at.distanceToSquared(camera.position) > UNVEIL_RANGE ** 2 || !frustum.containsPoint(at)) continue;
+      pending.delete(i);
+      cabinets.get(i)!.unveil(time, o.calm);
+      sound.chime();
+      o.onUnveil((o.stations[i] as Extract<Station, { kind: "game" }>).game.meta.id);
+      paintScores();
+    }
     const rate = o.calm ? ATTRACT.calm : ATTRACT.fps;
     due.length = 0;
     for (const [i, cab] of cabinets) {
       const forced = entering?.station === i;
-      if (mounted?.station === i && !forced) continue;
+      if ((mounted?.station === i && !forced) || cab.dark) continue;
       const at = screenAt.get(i)!;
       if (!forced && (at.distanceToSquared(camera.position) > ATTRACT.range ** 2 || !frustum.containsPoint(at))) continue;
       if (forced || time - cab.drawnAt >= 1 / (i === hovered ? rate : rate / 2)) due.push(i);
@@ -726,6 +738,9 @@ export function createRoom(o: RoomOptions) {
     screen() {
       return mounted && { width: mounted.width, height: mounted.height, transform: mounted.matrix, station: stationKey(o.stations[mounted.station]) };
     },
+    veils() {
+      return [...cabinets].filter(([, c]) => c.veiled).map(([i]) => stationKey(o.stations[i]));
+    },
     oddities() {
       return { claw: claw.probe(), ...rocking.probe(), jugs: jugs.probe(), glitching: [...cabinets.values()].some((c) => c.glitching(time)) };
     },
@@ -804,6 +819,10 @@ export function createRoom(o: RoomOptions) {
         pocket.at(PLACE.cabinet, false);
         pocket.at(PLACE.claw, false);
       }
+    },
+    unveil(id: string) {
+      const i = o.stations.findIndex((s) => s.kind === "game" && s.game.meta.id === id);
+      if (i >= 0 && cabinets.get(i)!.veiled) pending.add(i);
     },
     setShowcase(id: string, showcase: ArcadeShowcase | undefined) {
       for (const [i, cab] of cabinets) {

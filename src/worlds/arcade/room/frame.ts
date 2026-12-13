@@ -10,7 +10,7 @@ export function frameUrl(src: string, o: { reducedMotion: boolean; touch: boolea
   url.searchParams.set("reduced", o.reducedMotion ? "1" : "0");
   url.searchParams.set("touch", o.touch ? "1" : "0");
   if (o.best !== null) url.searchParams.set("best", String(o.best));
-  return url.origin === location.origin ? url.pathname + url.search : url.href;
+  return url.pathname + url.search;
 }
 
 export const frameMount =
@@ -22,10 +22,9 @@ export const frameMount =
     frame.allow = "autoplay; fullscreen; gamepad";
     frame.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#04060d";
     frame.src = frameUrl(src, { reducedMotion: host.reducedMotion, touch: host.touch, best: host.record?.() ?? null });
-    const origin = new URL(src, location.origin).origin;
     const focus = () => frame.contentWindow?.focus();
     const onMessage = (e: MessageEvent) => {
-      if (e.source !== frame.contentWindow || e.origin !== origin || !isMessage(e.data)) return;
+      if (e.source !== frame.contentWindow || e.origin !== location.origin || !isMessage(e.data)) return;
       if (e.data.arcade === "score") host.submit(e.data.score);
       else host.exit();
     };

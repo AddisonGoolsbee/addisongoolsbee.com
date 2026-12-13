@@ -1,0 +1,427 @@
+/* ============================================================
+   soft.css: warm dark game surfaces
+   ------------------------------------------------------------
+   Loaded AFTER shared.css on each game page.  Hub (index.html)
+   does NOT include this file and stays retro-terminal.
+
+   Strategy: override every shared CSS custom property on
+   body[class*="g-"] so that inline <style> blocks in each
+   game HTML auto-inherit warm dark values.  Per-game sections
+   layer colour personality on top.
+   ============================================================ */
+
+/* ── Design tokens ──────────────────────────────────────────── */
+:root {
+  /* Rich region palette (queens, accents) */
+  --q-rose:    #b5706e;
+  --q-peach:   #c49464;
+  --q-gold:    #b3a458;
+  --q-sage:    #6a9e5e;
+  --q-mint:    #5a9e88;
+  --q-sky:     #5c84ab;
+  --q-lilac:   #8a72a8;
+  --q-blush:   #a8687e;
+  --q-clay:    #a88a58;
+
+  /* Semantic game colours */
+  --sun:    #f5b800;
+  --moon:   #8b9cf7;
+  --coral:  #ff6b6b;
+  --teal:   #4dd9ac;
+  --grape:  #a78bfa;
+  --forest: #6dd58c;
+}
+
+/* ── Game-page dark variable overrides ──────────────────────── */
+body[class*="g-"] {
+  --bg:        #1a1715;
+  --bg-2:      #222019;
+  --panel:     #282520;
+  --panel-2:   #1a1715;
+  --fg:        #ede8e1;
+  --muted:     #9a938a;
+  --dim:       #6a6460;
+  --border:    #363028;
+  --border-hi: #4a4438;
+  --accent:    #f5b800;
+  --accent-2:  #4dd9ac;
+  --danger:    #ff6b6b;
+  --warn:      #f5b800;
+
+  --r-sm: 10px;
+  --r-md: 14px;
+
+  /* Paper boards (logic puzzles, card faces): one palette for every page. */
+  --paper:        #ede8e1;
+  --paper-hover:  #f6f1e8;
+  --paper-given:  #d9d2c7;
+  --paper-light:  #fffdf8;
+  --card-face:    #fdfbf7;
+  --ink:          #141210;
+  --ink-soft:     #4a4440;
+  --ink-faint:    #6e6458;
+  --rule:         #b9b1a6;
+  --ink-error:    #b3261e;
+  --select:       #f7dd8a;
+  --select-ring:  #f2b705;
+  --solved:       #cfe6c4;
+  --shade:        #2b2622;
+  --tint-0: #f3ede4;
+  --tint-1: #e3ecd9;
+  --tint-2: #e6e1f0;
+  --tint-3: #f4e0d6;
+  --tint-4: #dcebef;
+  --tint-5: #efe6c8;
+
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* Kill CRT scanlines on game pages */
+body[class*="g-"]::before { display: none !important; }
+
+/* ── Topbar ─────────────────────────────────────────────────── */
+body[class*="g-"] .topbar {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+body[class*="g-"] .topbar h1 {
+  color: var(--fg);
+  font-weight: 700;
+}
+body[class*="g-"] .topbar h1::before { content: none; }
+body[class*="g-"] .topbar .back {
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: background .15s, color .15s;
+}
+body[class*="g-"] .topbar .back:hover {
+  color: var(--fg);
+  background: rgba(255,255,255,0.06);
+}
+
+/* ── Panel card ─────────────────────────────────────────────── */
+body[class*="g-"] .panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 22px 20px 24px;
+  color: var(--fg);
+  box-shadow:
+    0 1px 3px rgba(0,0,0,0.2),
+    0 8px 28px rgba(0,0,0,0.25);
+}
+body[class*="g-"] .panel .row { gap: 10px; }
+body[class*="g-"] .panel .status { color: var(--muted); }
+body[class*="g-"] .panel .status strong,
+body[class*="g-"] .panel .status b { color: var(--fg); }
+body[class*="g-"] .panel .status .ok  { color: var(--forest); }
+body[class*="g-"] .panel .status .hot { color: var(--sun); }
+body[class*="g-"] .panel .status .bad { color: var(--coral); }
+body[class*="g-"] .footer-note { color: var(--muted); }
+
+/* ── Buttons ────────────────────────────────────────────────── */
+body[class*="g-"] .panel button,
+body[class*="g-"] .panel .btn {
+  background: var(--bg-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: background .15s, border-color .15s, color .15s,
+              transform .08s, box-shadow .15s;
+  min-height: 40px;
+}
+body[class*="g-"] .panel button:hover,
+body[class*="g-"] .panel .btn:hover {
+  background: var(--border);
+  border-color: var(--border-hi);
+}
+body[class*="g-"] .panel button:active,
+body[class*="g-"] .panel .btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+body[class*="g-"] .panel button.primary,
+body[class*="g-"] .panel .btn.primary {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+body[class*="g-"] .panel button.primary:hover,
+body[class*="g-"] .panel .btn.primary:hover {
+  background: #fff;
+  border-color: #fff;
+}
+body[class*="g-"] .panel button.ghost,
+body[class*="g-"] .panel .btn.ghost {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--border);
+}
+body[class*="g-"] .panel button.ghost:hover {
+  color: var(--fg);
+  background: rgba(255,255,255,0.05);
+  border-color: var(--border-hi);
+}
+body[class*="g-"] .panel .tool-btn .glyph { color: var(--dim); }
+body[class*="g-"] .panel .tool-btn:hover .glyph { color: var(--fg); }
+
+/* ── Control bar: level chips, mode/size selects, new ────────── */
+body[class*="g-"] .panel .game-controls { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; }
+body[class*="g-"] .panel select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 40px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--border-hi);
+  border-radius: 10px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239a938a' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+body[class*="g-"] .panel select:hover { border-color: var(--muted); }
+body[class*="g-"] .panel select option { background: var(--panel); color: var(--fg); }
+
+/* ── Chips ──────────────────────────────────────────────────── */
+body[class*="g-"] .panel .chip {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--border);
+  border-radius: 10px;
+  transition: background .15s, border-color .15s, color .15s,
+              transform .08s, box-shadow .15s;
+  min-height: 40px;
+}
+body[class*="g-"] .panel .chip:hover {
+  color: var(--fg);
+  border-color: var(--border-hi);
+}
+body[class*="g-"] .panel .chip:active {
+  transform: translateY(1px) scale(0.98);
+}
+body[class*="g-"] .panel .chip[aria-selected="true"],
+body[class*="g-"] .panel .chip.active {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+  box-shadow: 0 2px 8px rgba(237,232,225,0.15);
+}
+
+/* ── Misc widgets ───────────────────────────────────────────── */
+body[class*="g-"] .panel .kbd {
+  background: var(--bg-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+body[class*="g-"] .panel :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Interactive cell press feedback ─────────────────────────── */
+body[class*="g-"] .panel .lo-cell:active,
+body[class*="g-"] .panel .qn-cell:active,
+body[class*="g-"] .panel .tg-cell:active,
+body[class*="g-"] .panel .mem .card:active,
+body[class*="g-"] .panel .cell:active {
+  transform: scale(0.94);
+  transition: transform 0.06s ease-out;
+}
+
+/* ================================================================
+   UNIVERSAL POLISH
+   ================================================================ */
+
+/* ── Win / status banners ───────────────────────────────────── */
+body[class*="g-"] .panel .banner {
+  border: 1px solid var(--border-hi);
+  background: var(--bg-2);
+  color: var(--muted);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+body[class*="g-"] .panel .banner.win {
+  border-color: rgba(109,213,140,0.4);
+  background: rgba(109,213,140,0.08);
+  color: var(--forest);
+  box-shadow: 0 0 12px rgba(109,213,140,0.1);
+}
+body[class*="g-"] .panel .banner.bad,
+body[class*="g-"] .panel .banner.err {
+  border-color: rgba(255,107,107,0.35);
+  background: rgba(255,107,107,0.08);
+  color: var(--coral);
+}
+
+/* ── Board elevation ────────────────────────────────────────── */
+body[class*="g-"] .panel .board,
+body[class*="g-"] .panel .tg-grid,
+body[class*="g-"] .panel .qn-grid,
+body[class*="g-"] .panel .zp-grid,
+body[class*="g-"] .panel .pt-grid,
+body[class*="g-"] .panel .sk-grid,
+body[class*="g-"] .panel .lo-grid,
+body[class*="g-"] .panel .c4-board,
+body[class*="g-"] .panel .mem,
+body[class*="g-"] .panel .board2048,
+body[class*="g-"] .panel .ms {
+  box-shadow:
+    0 2px 10px rgba(0,0,0,0.2),
+    0 1px 3px rgba(0,0,0,0.15);
+}
+
+/* ── Tactile press feedback ─────────────────────────────────── */
+body[class*="g-"] .panel .cell,
+body[class*="g-"] .panel .tg-cell,
+body[class*="g-"] .panel .qn-cell,
+body[class*="g-"] .panel .zp-cell,
+body[class*="g-"] .panel .pt-cell,
+body[class*="g-"] .panel .sk-cell,
+body[class*="g-"] .panel .lo-cell,
+body[class*="g-"] .panel .c4-slot,
+body[class*="g-"] .panel .mem .card,
+body[class*="g-"] .panel .tile,
+body[class*="g-"] .panel .sq,
+body[class*="g-"] .panel .c {
+  transition: background .12s, transform .08s,
+              box-shadow .15s, color .12s,
+              border-color .12s;
+}
+body[class*="g-"] .panel .cell:active:not(:disabled):not([aria-disabled="true"]),
+body[class*="g-"] .panel .tg-cell:active,
+body[class*="g-"] .panel .qn-cell:active,
+body[class*="g-"] .panel .zp-cell:active,
+body[class*="g-"] .panel .pt-cell:active,
+body[class*="g-"] .panel .sk-cell:active,
+body[class*="g-"] .panel .lo-cell:active,
+body[class*="g-"] .panel .c4-slot:active,
+body[class*="g-"] .panel .mem .card:active,
+body[class*="g-"] .panel .c:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[class*="g-"] .panel button,
+  body[class*="g-"] .panel .btn,
+  body[class*="g-"] .panel .chip,
+  body[class*="g-"] .panel .cell,
+  body[class*="g-"] .panel .tg-cell,
+  body[class*="g-"] .panel .qn-cell,
+  body[class*="g-"] .panel .zp-cell,
+  body[class*="g-"] .panel .pt-cell,
+  body[class*="g-"] .panel .sk-cell,
+  body[class*="g-"] .panel .lo-cell,
+  body[class*="g-"] .panel .c4-slot,
+  body[class*="g-"] .panel .mem .card,
+  body[class*="g-"] .panel .tile,
+  body[class*="g-"] .panel .c { transition: none !important; }
+  body[class*="g-"] .panel *:active { transform: none !important; }
+}
+
+/* iOS: prevent double-tap zoom on interactive elements */
+body[class*="g-"] .panel button,
+body[class*="g-"] .panel .chip,
+body[class*="g-"] .panel .cell,
+body[class*="g-"] .panel .tg-cell,
+body[class*="g-"] .panel .qn-cell,
+body[class*="g-"] .panel .zp-cell,
+body[class*="g-"] .panel .pt-cell,
+body[class*="g-"] .panel .sk-cell,
+body[class*="g-"] .panel .lo-cell,
+body[class*="g-"] .panel .c4-slot,
+body[class*="g-"] .panel .mem .card,
+body[class*="g-"] .panel .c {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Boards sized in vw ignore the panel's padding; keep everything inside the panel. */
+body[class*="g-"] .panel > * { max-width: 100%; box-sizing: border-box; }
+
+/* ── Mobile polish ──────────────────────────────────────────── */
+@media (max-width: 560px) {
+  body[class*="g-"] .wrap { padding: 16px 12px 28px; }
+  body[class*="g-"] .topbar { margin-bottom: 14px; padding-bottom: 10px; }
+  body[class*="g-"] .topbar h1 { font-size: 15px; }
+  body[class*="g-"] .panel {
+    padding: 16px 14px 18px;
+    border-radius: 16px;
+  }
+  /* Status lines stack on the left; the man button keeps its place at the top right. */
+  body[class*="g-"] .panel .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: center;
+  }
+  body[class*="g-"] .panel .row > * { grid-column: 1; margin: 0; }
+  body[class*="g-"] .panel .row > .man-trigger { grid-column: 2; grid-row: 1 / span 2; }
+  body[class*="g-"] .panel .toolbar { gap: 8px; flex-wrap: wrap; }
+  body[class*="g-"] .panel .toolbar .tool-btn { flex: 1 1 auto; min-width: 0; }
+  body[class*="g-"] .panel .chips { gap: 6px; }
+  body[class*="g-"] .panel .chip { padding: 8px 12px; }
+}
+
+/* ── Manpage overlay ────────────────────────────────────────── */
+body[class*="g-"] .man-backdrop {
+  background: rgba(0,0,0,0.55);
+}
+body[class*="g-"] .man-window {
+  background: #2a2724;
+  border: 1px solid var(--border-hi);
+  color: var(--fg);
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+}
+body[class*="g-"] .man-window h2,
+body[class*="g-"] .man-window h3 { color: var(--fg); }
+body[class*="g-"] .man-window code,
+body[class*="g-"] .man-window .kbd {
+  background: var(--bg-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+body[class*="g-"] .man-window .muted { color: var(--muted); }
+body[class*="g-"] .man-window .man-close { color: var(--muted); }
+body[class*="g-"] .man-window .man-close:hover {
+  color: var(--fg);
+  background: rgba(255,255,255,0.06);
+}
+
+/* ── Online play panel (net.js) ─────────────────────────────── */
+body[class*="g-"] .net {
+  flex-basis: 100%;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-hi);
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+body[class*="g-"] .net-say { margin: 0; font-size: var(--fs-sm); color: var(--fg); }
+body[class*="g-"] .net-code { display: grid; gap: 6px; }
+body[class*="g-"] .net-label { font-size: var(--fs-xs); color: var(--muted); }
+body[class*="g-"] .net-row { display: flex; gap: 8px; }
+body[class*="g-"] .net-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-hi);
+  border-radius: 4px;
+  background: var(--bg-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+body[class*="g-"] .net-row input[aria-invalid="true"] { border-color: var(--danger); }
+body[class*="g-"] .net > .btn { justify-self: start; }
+
+/* Share button after a solved daily (Gamekit.shareButton) */
+body[class*="g-"] .status .share-btn { min-height: 30px; padding: 2px 10px; margin-left: 4px; vertical-align: middle; font-size: var(--fs-xs); }

@@ -152,3 +152,7 @@ export function mix(a: string, b: string, t: number) {
   const ch = (s: number) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
   return `#${((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1)}`;
 }
+
+export const PICTURES = ["saucer", "comet", "moon", "rocket", "planet", "crystal"] as const satisfies readonly Glyph[];
+export type Picture = (typeof PICTURES)[number];
+export const rankOf = (p: Picture) => PICTURES.indexOf(p);

@@ -58,13 +58,9 @@ describe("framed games", () => {
     expect(() => catalog({ "./games/a/meta.ts": meta("a", { frame: "/arcade-games/a/index.html" }) }, {})).toThrow(/no public\/arcade-games\/a/);
   });
 
-  it("allows an https frame for a game hosted elsewhere", () => {
-    expect(catalog({ "./games/live/meta.ts": meta("live", { frame: "https://example.com/" }) }, {})).toHaveLength(1);
-    expect(() => catalog({ "./games/live/meta.ts": meta("live", { frame: "https://example.com/", optional: true }) }, {})).toThrow(/optional/);
-  });
-
   it("refuses a frame outside its own folder, a frame with a game.ts, odd ids and long titles", () => {
     expect(() => catalog({ "./games/a/meta.ts": meta("a", { frame: "/arcade-games/b/index.html" }) }, {})).toThrow(/must live under/);
+    expect(() => catalog({ "./games/live/meta.ts": meta("live", { frame: "https://example.com/" }) }, {})).toThrow(/must live under/);
     expect(() => catalog({ "./games/a/meta.ts": meta("a", { frame: "/arcade-games/a/index.html" }) }, { "./games/a/game.ts": load }, new Set(["a"]))).toThrow(/both/);
     expect(() => catalog({ "./games/A_b/meta.ts": meta("A_b") }, { "./games/A_b/game.ts": load })).toThrow(/lowercase/);
     expect(catalog({ "./games/a/meta.ts": { ...meta("a"), title: "x".repeat(TITLE_MAX) } }, { "./games/a/game.ts": load })).toHaveLength(1);
@@ -74,7 +70,6 @@ describe("framed games", () => {
   it("passes motion, touch and the record to the frame in its query", () => {
     expect(frameUrl("/arcade-games/a/index.html", { reducedMotion: true, touch: false, best: 12 })).toBe("/arcade-games/a/index.html?reduced=1&touch=0&best=12");
     expect(frameUrl("/arcade-games/a/index.html", { reducedMotion: false, touch: true, best: null })).toBe("/arcade-games/a/index.html?reduced=0&touch=1");
-    expect(frameUrl("https://example.com/play", { reducedMotion: false, touch: false, best: null })).toBe("https://example.com/play?reduced=0&touch=0");
   });
 });
 

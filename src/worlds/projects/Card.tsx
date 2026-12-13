@@ -5,6 +5,43 @@ import { activity, commitUrl, formatDay, highlights, yearsActive, type Commit, t
 
 const SITE = "addisongoolsbee.com";
 
+const GEM_EDGE = "6,3 50,0 95,2 100,19 96,37 52,40 5,38 0,20";
+const GEM: [string, string][] = [
+  ["6,3 50,0 40,14", "#fffdf6"],
+  ["50,0 95,2 64,13", "#ffe27a"],
+  ["50,0 64,13 40,14", "#ffe27a"],
+  ["6,3 40,14 0,20", "#ffe27a"],
+  ["95,2 100,19 64,13", "#ffcf3f"],
+  ["40,14 64,13 100,19 52,40 0,20", "#ffcf3f"],
+  ["0,20 52,40 5,38", "#f2bd2c"],
+  ["100,19 96,37 52,40", "#e8ab17"],
+];
+
+const Gem = () => (
+  <svg class="pj-gem-shape" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+    <For each={GEM}>{([points, fill]) => <polygon points={points} fill={fill} stroke={fill} />}</For>
+    <polygon class="pj-gem-edge" points={GEM_EDGE} />
+  </svg>
+);
+
+const FACETS: [string, string][] = [
+  ["0,0 22,0 9,30", "#18204a"],
+  ["22,0 47,0 30,38", "#1c2656"],
+  ["9,30 22,0 30,38", "#121838"],
+  ["47,0 71,0 58,26", "#18204a"],
+  ["30,38 47,0 58,26", "#222d63"],
+  ["71,0 100,0 86,34", "#1c2656"],
+  ["58,26 71,0 86,34", "#121838"],
+  ["0,0 9,30 0,44", "#121838"],
+  ["86,34 100,0 100,46", "#18204a"],
+];
+
+const Facets = () => (
+  <svg class="absolute inset-x-0 top-0 w-full h-16 pointer-events-none" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true">
+    <For each={FACETS}>{([points, fill]) => <polygon points={points} fill={fill} stroke={fill} stroke-width="0.4" />}</For>
+  </svg>
+);
+
 const Spark: Component<{ repo: Repo }> = (props) => {
   const counts = createMemo(() => activity(props.repo, 48));
   const max = () => Math.max(...counts());
@@ -23,7 +60,7 @@ const Spark: Component<{ repo: Repo }> = (props) => {
               width={Math.max(1, bw * 0.76)}
               height={bh}
               rx={Math.min(2, bw * 0.3)}
-              fill={n ? "#115e59" : "rgba(26,33,56,.16)"}
+              fill={n ? "#2fc6b3" : "rgba(232,237,255,.12)"}
             />
           );
         }}
@@ -36,11 +73,9 @@ const fileCount = (c: Commit) => (c.files ? `, ${c.files} ${c.files === 1 ? "fil
 
 const Card: Component<{
   repo: Repo;
-  star: Commit | null;
   phone: boolean;
   onClose: () => void;
   onStep: (dir: 1 | -1) => void;
-  onStar: (commit: number) => void;
   stepLabel: string;
   ref: (el: HTMLElement) => void;
   frame: (el: HTMLElement) => void;
@@ -74,9 +109,6 @@ const Card: Component<{
       sheet.style.transform = "";
     },
   };
-  const star = () => props.star;
-  const starIndex = () => star()?.index ?? -1;
-  const walk = (dir: 1 | -1) => props.onStar((starIndex() + dir + r().commits.length) % r().commits.length);
 
   return (
     <section
@@ -88,21 +120,22 @@ const Card: Component<{
       data-blocks
       data-repo={r().name}
       aria-labelledby="project-card-title"
-      class={`${shell()} z-30 flex flex-col overflow-hidden shadow-float`}
+      class={`${shell()} z-30 flex flex-col overflow-hidden border-2 border-dusk bg-abyss`}
     >
-      <div class="pj-pop paper text-ink flex flex-col min-h-0 rounded-[inherit]">
+      <div class="pj-pop relative text-starlight flex flex-col min-h-0 rounded-[inherit]">
+        <Facets />
         <div
-          class={`relative flex items-center gap-2 pt-4 pb-2 text-sm font-semibold text-muted touch-none ${props.phone ? "px-4 border-b border-ink/10" : "px-6"}`}
+          class={`relative flex items-center gap-2 pt-4 pb-2 text-sm font-semibold text-starlight/65 touch-none ${props.phone ? "px-4 border-b-2 border-dusk/60" : "px-6"}`}
           onPointerDown={swipe.onPointerDown}
           onPointerMove={swipe.onPointerMove}
           onPointerUp={swipe.onPointerUp}
           onPointerCancel={swipe.onPointerUp}
         >
           <Show when={props.phone}>
-            <span aria-hidden="true" class="absolute left-1/2 top-1.5 -translate-x-1/2 w-10 h-1 rounded-full bg-ink/20" />
+            <span aria-hidden="true" class="absolute left-1/2 top-1.5 -translate-x-1/2 w-10 h-1 rounded-full bg-starlight/30" />
           </Show>
           <span class="flex items-center gap-1.5 min-w-0 truncate">
-            <i class="block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: languageColor(r().language) }} />
+            <i class="pj-hex block w-3 h-3 shrink-0" style={{ background: languageColor(r().language) }} />
             <span class="truncate">{r().language || "Mixed"}</span>
             <span class="opacity-50">/</span>
             <span class="shrink-0">{yearsActive(r())}</span>
@@ -112,7 +145,7 @@ const Card: Component<{
               type="button"
               aria-label="Previous project"
               data-tip={`Previous ${props.stepLabel}`}
-              class={`${button()} rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring active:scale-90`}
+              class={`${button()} rounded-full grid place-items-center text-starlight hover:bg-starlight/10 transition-transform duration-300 ease-spring active:scale-90`}
               onClick={() => props.onStep(-1)}
             >
               <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -121,7 +154,7 @@ const Card: Component<{
               type="button"
               aria-label="Next project"
               data-tip={`Next ${props.stepLabel}`}
-              class={`${button()} rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring active:scale-90`}
+              class={`${button()} rounded-full grid place-items-center text-starlight hover:bg-starlight/10 transition-transform duration-300 ease-spring active:scale-90`}
               onClick={() => props.onStep(1)}
             >
               <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -129,16 +162,17 @@ const Card: Component<{
             <button
               type="button"
               data-testid="project-card-close"
-              aria-label="Close project"
-              data-tip="Close the card"
-              class={`${button()} rounded-full grid place-items-center hover:bg-ink/10 transition-transform duration-300 ease-spring hover:rotate-90 active:scale-90`}
+              aria-label="Back to the sphere"
+              data-tip="Back to the sphere"
+              class={`${props.phone ? "h-10" : "h-8"} ml-1 rounded-full pl-2.5 pr-3.5 flex items-center gap-1 bg-night border-2 border-dusk hover:border-lagoon font-display font-medium text-starlight transition-[transform,border-color] duration-300 ease-spring active:scale-90`}
               onClick={() => props.onClose()}
             >
-              <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+              <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Back
             </button>
           </div>
         </div>
-        <div class={`pj-card-scroll pj-fade overflow-y-auto pt-2 pb-8 min-h-0 ${props.phone ? "px-4" : "px-6"}`}>
+        <div class={`relative pj-card-scroll pj-fade overflow-y-auto pt-2 pb-8 min-h-0 ${props.phone ? "px-4" : "px-6"}`}>
           <Show when={r().images.length}>
             <Gallery repo={r()} phone={props.phone} />
           </Show>
@@ -146,15 +180,15 @@ const Card: Component<{
             id="project-card-title"
             ref={props.ref}
             tabindex="-1"
-            class={`font-display font-semibold text-turquoise leading-tight mt-1 break-words outline-none ${props.phone ? "text-[1.5rem]" : "text-[1.9rem]"}`}
+            class={`font-display font-semibold text-lagoon leading-tight mt-1 break-words outline-none ${props.phone ? "text-[1.5rem]" : "text-[1.9rem]"}`}
           >
             {r().name}
           </h2>
           <Show when={r().name === SITE}>
-            <span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-gold text-ink text-xs font-display font-medium">You are here</span>
+            <span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-gold text-ink text-xs font-display font-medium border-2 border-ink">You are here</span>
           </Show>
           <Show when={r().description}>
-            <p data-testid="project-card-about" class="mt-1.5 text-[0.95rem] leading-relaxed">{r().description}</p>
+            <p data-testid="project-card-about" class="mt-1.5 text-[0.95rem] leading-relaxed text-starlight/85">{r().description}</p>
           </Show>
           <div class="flex flex-wrap gap-2.5 mt-4">
             <Show when={r().homepage}>
@@ -164,9 +198,10 @@ const Card: Component<{
                 target="_blank"
                 rel="noopener noreferrer"
                 data-tip={`Open ${homepage()} in a new tab`}
-                class="press press-gold font-display font-medium text-ink rounded-full px-5 py-2 max-w-full truncate"
+                class="pj-gem relative font-display font-semibold text-ink px-6 py-2 max-w-full"
               >
-                Visit the site
+                <Gem />
+                <span class="relative">Visit the site</span>
               </a>
             </Show>
             <a
@@ -174,84 +209,39 @@ const Card: Component<{
               target="_blank"
               rel="noopener noreferrer"
               data-tip="Read the code on GitHub"
-              class={`press font-display font-medium rounded-full px-5 py-2 ${r().homepage ? "bg-moonlit-hi text-turquoise" : "press-gold text-ink"}`}
+              class={`relative font-display font-semibold px-6 py-2 ${r().homepage ? "pj-plain" : "pj-gem text-ink"}`}
             >
-              View on GitHub
+              <Show when={!r().homepage}>
+                <Gem />
+              </Show>
+              <span class="relative">View on GitHub</span>
             </a>
           </div>
-          <Show
-            when={star()}
-            fallback={
-              <button
-                type="button"
-                data-testid="project-card-walk"
-                data-tip="Step through every commit, newest first"
-                class="mt-3 text-sm font-semibold text-turquoise underline decoration-2 underline-offset-4 hover:text-ink"
-                onClick={() => props.onStar(r().commits.length - 1)}
-              >
-                Walk through all {r().commits.length} {r().commits.length === 1 ? "commit" : "commits"}
-              </button>
-            }
-          >
-            {(c) => (
-              <div data-testid="project-card-star" class="mt-4 rounded-2xl bg-gold/25 pl-3.5 pr-1.5 py-2.5 flex gap-2 items-start">
-                <svg viewBox="0 0 20 20" class="w-5 h-5 shrink-0 mt-0.5 text-gold-deep" aria-hidden="true">
-                  <path d="M10 1.5 12 8l6.5 2-6.5 2-2 6.5L8 12l-6.5-2L8 8z" fill="currentColor" />
-                </svg>
-                <a
-                  href={commitUrl(r(), c())}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-tip="Open this commit on GitHub"
-                  class="group min-w-0 flex-1"
-                >
-                  <span class="block text-[0.7rem] font-bold uppercase tracking-wider text-gold-deep">
-                    Commit {c().index + 1} of {r().commits.length}
-                  </span>
-                  <span class="block font-semibold leading-snug break-words">{c().subject}</span>
-                  <span class="block text-xs text-muted">
-                    {formatDay(c().time)}
-                    {fileCount(c())}, <span class="underline decoration-2 underline-offset-2 group-hover:text-turquoise">view {c().hash}</span>
-                  </span>
-                </a>
-                <Show when={r().commits.length > 1}>
-                  <div class="flex shrink-0">
-                    <button type="button" aria-label="Earlier commit" data-tip="Earlier commit" class="w-8 h-8 rounded-full grid place-items-center hover:bg-ink/10 active:scale-90 transition-transform duration-300 ease-spring" onClick={() => walk(-1)}>
-                      <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                    </button>
-                    <button type="button" aria-label="Later commit" data-tip="Later commit" class="w-8 h-8 rounded-full grid place-items-center hover:bg-ink/10 active:scale-90 transition-transform duration-300 ease-spring" onClick={() => walk(1)}>
-                      <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                    </button>
-                  </div>
-                </Show>
-              </div>
-            )}
-          </Show>
-          <div class="h-[2px] rounded-full bg-ink/10 my-4" />
+          <div class="h-[2px] rounded-full bg-dusk/60 my-4" />
           <dl class={`grid gap-2 text-center ${r().stars ? "grid-cols-3" : "grid-cols-2"}`}>
-            <div class="rounded-2xl bg-ink/[.05] py-2">
-              <dt class="text-[0.7rem] font-bold uppercase tracking-wider text-muted">Commits</dt>
+            <div class="rounded-2xl bg-night border-2 border-dusk/70 py-2">
+              <dt class="text-[0.7rem] font-bold uppercase tracking-wider text-starlight/55">Commits</dt>
               <dd data-testid="project-card-commits" class="font-display text-2xl font-medium">{r().commits.length}</dd>
             </div>
-            <div class="rounded-2xl bg-ink/[.05] py-2">
-              <dt class="text-[0.7rem] font-bold uppercase tracking-wider text-muted">Files changed</dt>
+            <div class="rounded-2xl bg-night border-2 border-dusk/70 py-2">
+              <dt class="text-[0.7rem] font-bold uppercase tracking-wider text-starlight/55">Files changed</dt>
               <dd class="font-display text-2xl font-medium">{r().files.toLocaleString("en-US")}</dd>
             </div>
             <Show when={r().stars}>
-              <div class="rounded-2xl bg-ink/[.05] py-2">
-                <dt class="text-[0.7rem] font-bold uppercase tracking-wider text-muted">GitHub stars</dt>
+              <div class="rounded-2xl bg-night border-2 border-dusk/70 py-2">
+                <dt class="text-[0.7rem] font-bold uppercase tracking-wider text-starlight/55">GitHub stars</dt>
                 <dd class="font-display text-2xl font-medium">{r().stars}</dd>
               </div>
             </Show>
           </dl>
           <div class="mt-4">
             <Spark repo={r()} />
-            <div class="flex justify-between text-xs font-semibold text-muted mt-1.5">
+            <div class="flex justify-between text-xs font-semibold text-starlight/55 mt-1.5">
               <span>
-                First commit <span class="text-ink">{formatDay(r().first)}</span>
+                First commit <span class="text-starlight">{formatDay(r().first)}</span>
               </span>
               <span>
-                Last <span class="text-ink">{formatDay(r().last)}</span>
+                Last <span class="text-starlight">{formatDay(r().last)}</span>
               </span>
             </div>
           </div>
@@ -261,18 +251,18 @@ const Card: Component<{
               <For each={picks()}>
                 {(h) => (
                   <li class="flex gap-3 items-baseline">
-                    <span class="shrink-0 w-14 text-[0.7rem] font-bold uppercase tracking-wider text-muted">{h.label}</span>
+                    <span class="shrink-0 w-14 text-[0.7rem] font-bold uppercase tracking-wider text-starlight/55">{h.label}</span>
                     <span class="min-w-0">
                       <a
                         href={commitUrl(r(), h.commit)}
                         target="_blank"
                         rel="noopener noreferrer"
                         data-tip="Open this commit on GitHub"
-                        class="block font-semibold leading-snug break-words rounded hover:text-turquoise hover:underline decoration-2 underline-offset-2 first-letter:uppercase"
+                        class="block font-semibold leading-snug break-words rounded hover:text-gold hover:underline decoration-2 underline-offset-2 first-letter:uppercase"
                       >
                         {h.commit.subject}
                       </a>
-                      <span class="block text-xs text-muted">
+                      <span class="block text-xs text-starlight/55">
                         {formatDay(h.commit.time)}
                         {fileCount(h.commit)}
                       </span>

@@ -180,7 +180,7 @@ export function stars(count: number, radius: number, seed = 1) {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(color("space"), 1);
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));

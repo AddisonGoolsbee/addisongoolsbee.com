@@ -1,6 +1,7 @@
 import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, TorusGeometry, Vector3, type Material } from "three";
 import { TriMesh, box, type World } from "../../engine/physics3d";
 import { faceted, hash, paint, toon, withOutline } from "../../engine/style";
+import { RAIL_GAP } from "../illusions/layout";
 
 export const LOT = { w: 40, front: -21, back: 15 };
 export const SCREEN = { z: -18, w: 14, h: 7.875, bottom: 3.2, center: new Vector3(0, 3.2 + 7.875 / 2, -18) };
@@ -203,7 +204,7 @@ export function buildScreen(world: World, group: Group, face: Material) {
   group.add(panel);
   part(world, group, [w + 0.6, h + 0.6, 0.3], [0, bottom + h / 2, z], frame);
   part(world, group, [w + 0.6, 0.2, 1.6], [0, CATWALK.y - 0.1, CATWALK.z], back);
-  part(world, group, [w + 0.6, 1.0, 0.08], [0, CATWALK.y + 0.5, CATWALK.z - 0.76], toon("gold"));
+  for (const [a, b] of [[-w / 2 - 0.3, RAIL_GAP.x0], [RAIL_GAP.x1, w / 2 + 0.3]]) part(world, group, [b - a, 1.0, 0.08], [(a + b) / 2, CATWALK.y + 0.5, CATWALK.z - 0.76], toon("gold"));
   for (const s of [-1, 1]) part(world, group, [0.08, 1.0, 1.6], [s * (w / 2 + 0.26), CATWALK.y + 0.5, CATWALK.z], toon("gold"));
   for (const x of [-6, -2, 2, 6]) {
     part(world, group, [0.35, bottom + h, 0.35], [x, (bottom + h) / 2, z - 1.4], back);

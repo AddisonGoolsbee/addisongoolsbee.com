@@ -118,11 +118,6 @@ export function yearsActive(repo: Repo) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function formatMonth(t: number) {
-  const d = new Date(t * 1000);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-}
-
 export function formatDay(t: number) {
   const d = new Date(t * 1000);
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
@@ -187,17 +182,6 @@ export function activity(repo: Repo, bins: number) {
   return counts;
 }
 
-export function countUpTo(sorted: number[], value: number) {
-  let lo = 0;
-  let hi = sorted.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (sorted[mid] <= value) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 export const pictureUrl = (picture: Picture, size: "thumb" | "large") =>
   `/project-media/${picture.file}${size === "thumb" ? "-t" : ""}.webp`;
 
@@ -219,7 +203,9 @@ export function substance(repo: Repo) {
   );
 }
 
-export const shown = (repo: Repo) => repo.images.some((p) => p.kind !== "code");
+export const cover = (repo: Repo) => repo.images.find((p) => p.kind !== "code") ?? null;
+
+export const shown = (repo: Repo) => !!cover(repo);
 
 export function featured(repos: Repo[], count: number, skip: string) {
   return repos

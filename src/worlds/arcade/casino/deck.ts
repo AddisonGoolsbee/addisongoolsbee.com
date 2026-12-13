@@ -1,20 +1,5 @@
 import { palette } from "../../../palette";
-import { drawGlyph, shade, type Glyph } from "./glyphs";
-
-export interface AnyCard {
-  rank: string;
-  suit: string;
-}
-
-const SUIT: Record<string, { glyph: Glyph; color: string }> = {
-  s: { glyph: "planet", color: palette.ink },
-  h: { glyph: "moon", color: palette.berry },
-  d: { glyph: "crystal", color: palette["lagoon-deep"] },
-  c: { glyph: "comet", color: palette["plum-deep"] },
-};
-
-export const rankLabel = (rank: string) => (rank === "T" ? "10" : rank);
-export const suitOf = (card: AnyCard) => SUIT[card.suit.toLowerCase()];
+import { drawGlyph, GLYPH_COLOR, mix, rankOf, type Picture } from "./glyphs";
 
 export const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
 export const springOut = (t: number) => {
@@ -42,7 +27,7 @@ export interface CardLook {
   dim?: boolean;
 }
 
-export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, card: AnyCard | null, look: CardLook = {}) {
+export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, card: Picture | null, look: CardLook = {}) {
   const h = w * 1.4;
   const p = look.flip ?? 1;
   const sx = Math.max(0.02, Math.abs(Math.cos(p * Math.PI)));
@@ -69,46 +54,24 @@ export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, w:
   ctx.restore();
 }
 
-function drawFace(ctx: CanvasRenderingContext2D, w: number, h: number, card: AnyCard) {
-  const s = suitOf(card);
+function drawFace(ctx: CanvasRenderingContext2D, w: number, h: number, card: Picture) {
+  const c = GLYPH_COLOR[card];
   ctx.fillStyle = palette.cream;
   ctx.fill();
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = shade(s.color, 0.86);
-  ctx.beginPath();
-  ctx.moveTo(w / 2, h / 2);
-  ctx.lineTo(w / 2 - w * 0.55, h / 2);
-  ctx.lineTo(w / 2, h / 2 - h * 0.42);
+  ctx.fillStyle = mix(palette.cream, c, 0.3);
+  roundRect(ctx, -w * 0.4, -h * 0.42, w * 0.8, h * 0.68, w * 0.08);
   ctx.fill();
-  ctx.fillStyle = shade(s.color, 0.92);
-  ctx.beginPath();
-  ctx.moveTo(-w / 2, -h / 2);
-  ctx.lineTo(-w / 2 + w * 0.5, -h / 2);
-  ctx.lineTo(-w / 2, -h / 2 + h * 0.36);
-  ctx.fill();
-  ctx.restore();
-  const label = rankLabel(card.rank);
-  ctx.fillStyle = s.color;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = font(w * (label.length > 1 ? 0.26 : 0.3));
-  ctx.fillText(label, -w * 0.3, -h * 0.36);
-  drawGlyph(ctx, s.glyph, -w * 0.3, -h * 0.17, w * 0.09, s.color);
-  if ("JQK".includes(label)) {
-    ctx.fillStyle = shade(palette.gold, 0.2);
-    const r = w * 0.3;
+  drawGlyph(ctx, card, 0, -h * 0.08, w * 0.3);
+  const n = rankOf(card) + 1;
+  ctx.fillStyle = mix(palette.ink, c, 0.25);
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * w * 0.12;
     ctx.beginPath();
-    ctx.moveTo(w * 0.06, h * 0.06 - r);
-    ctx.lineTo(w * 0.06 + r * 0.8, h * 0.06);
-    ctx.lineTo(w * 0.06, h * 0.06 + r);
-    ctx.lineTo(w * 0.06 - r * 0.8, h * 0.06);
+    ctx.moveTo(x, h * 0.335);
+    ctx.lineTo(x + w * 0.045, h * 0.37);
+    ctx.lineTo(x, h * 0.405);
+    ctx.lineTo(x - w * 0.045, h * 0.37);
     ctx.fill();
-    ctx.fillStyle = s.color;
-    ctx.font = font(w * 0.42);
-    ctx.fillText(label, w * 0.06, h * 0.08);
-  } else {
-    drawGlyph(ctx, s.glyph, w * 0.06, h * 0.08, w * (label === "A" ? 0.3 : 0.24), s.color);
   }
 }
 
