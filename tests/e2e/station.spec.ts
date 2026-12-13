@@ -186,28 +186,44 @@ test.describe("station", () => {
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
   });
 
-  test("pulling the pod handle rides the pod off the station and down toward the moon", async ({ page }) => {
+  test("pulling the pod handle rides the pod off the station and down onto the moon without a cut", async ({ page }) => {
     test.slow();
-    await page.addInitScript(() => {
-      const push = history.pushState.bind(history);
-      (window as unknown as { __pushed: unknown[] }).__pushed = [];
-      history.pushState = (state, ...rest) => {
-        (window as unknown as { __pushed: unknown[] }).__pushed.push(state);
-        push(state, ...rest);
-      };
-    });
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    await call(page, "place", [-7.2, 0, -32.2], 0, 0);
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("moon"), null, { timeout: 90_000 });
+    await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await aim(page, [-7.2, 0, -32.2], "pod-handle");
     await drag(page, 0, 600, false);
     await expect(station(page)).toHaveAttribute("data-mode", "launch");
     await page.mouse.up();
     await expect(page).toHaveURL(/\/moon$/, { timeout: 15_000 });
-    const handoff = await page.evaluate(() => ((window as unknown as { __pushed: { handoff?: { edge: string; phase: string; t: number; offset: number[]; velocity: number[] } }[] }).__pushed.find((s) => s?.handoff)?.handoff));
-    expect(handoff?.edge).toBe("pod");
-    expect(handoff?.phase).toBe("ride");
-    expect(handoff!.t).toBeGreaterThan(4);
-    expect(handoff!.offset[1]).toBeLessThan(-30);
-    expect(handoff!.velocity[1]).toBeLessThan(-15);
+    const moon = page.getByTestId("moon-world");
+    await expect(moon).toHaveAttribute("data-mode", "pod");
+    expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
+    await expect(page.getByTestId("moon-canvas")).toBeVisible();
+    await expect(moon).toHaveAttribute("data-pod", "landed", { timeout: 30_000 });
+    await expect(moon).toHaveAttribute("data-mode", "play", { timeout: 10_000 });
+  });
+
+  test("the pod handle holds until the moon is ready", async ({ page }) => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    await page.route(/\/src\/worlds\/moon\/engine\.ts/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    await aim(page, [-7.2, 0, -32.2], "pod-handle");
+    await drag(page, 0, 600, false);
+    await frames(page, 60);
+    await expect(station(page)).toHaveAttribute("data-mode", "play");
+    release();
+    await expect(station(page)).toHaveAttribute("data-mode", "launch", { timeout: 60_000 });
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/moon$/, { timeout: 30_000 });
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
   });
 
   test("a docking arrival glides in through the collar and settles in the airlock", async ({ page }) => {

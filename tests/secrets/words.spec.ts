@@ -405,7 +405,7 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("jukebox-playing")).toHaveText("moon");
   });
 
-  test("high fives count up to rewards, and after a hundred the site says so", async ({ page }) => {
+  test("high fives count up to rewards, and at a hundred the site says where the next one is", async ({ page }) => {
     await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
     await openHome(page);
     const five = page.getByRole("button", { name: "High five" });
@@ -414,7 +414,7 @@ test.describe("from Addison's notes", () => {
     await page.evaluate(() => localStorage.setItem("high-fives", "99"));
     await five.focus();
     await page.keyboard.press("Enter");
-    await expect(bottomMessage(page)).toHaveText("There has to be a better way...");
+    await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
   });
 
   for (const [id, prop] of [["chad", "shades"], ["glad", "sparkles"], ["grad", "cap"], ["dad", "mustache"], ["sad", "cloud"]] as const)

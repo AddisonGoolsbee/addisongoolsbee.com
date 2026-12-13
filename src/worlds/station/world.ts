@@ -38,10 +38,7 @@ import { loadMuted, StationSound } from "./sound";
 import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
 import { edgeOpen } from "../../secrets/keys";
-
-const SATELLITE = "satellite";
-const SATELLITE_LAPS = 3;
-import { buildMoonBelow, MOON_SCALE, moonMatrix } from "./moonBelow";
+import { buildMoonBelow, moonMatrix } from "./moonBelow";
 import { createPodRig, HANDOFF, RELEASE, SEAT_EYE, SEAT_PITCH, SEAT_YAW, SETTLE } from "./podRide";
 import { buildScopeField, buildStars, SCOPE_LAYER } from "./space";
 import { Targets, type Target } from "./targets";
@@ -49,6 +46,9 @@ import { createTinker, partMesh, PARTS, SNAP, type Part } from "./tinker";
 import { createUvView } from "./uvView";
 import { SIGHT } from "../ringline/routes";
 import { buildSight } from "../ringline/sight";
+
+const SATELLITE = "satellite";
+const SATELLITE_LAPS = 3;
 
 export type Mode = "intro" | "play" | "scope" | "launch";
 
@@ -105,7 +105,6 @@ const VISIBLE: Record<Area, Area[]> = {
 const G = 9.8;
 const region = (min: V3, max: V3) => new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
 const SEAT_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(SEAT_PITCH, SEAT_YAW, 0, "YXZ"));
-const STATION_POD = frameOf("pod", "station");
 const yawOf = (d: V3) => Math.atan2(-d[0], -d[2]);
 const SOCKET = new THREE.Vector3(0, 0.75, -18.55);
 const LODGER_HOME: V3 = [18, 4, -16];
@@ -341,6 +340,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     play,
     calm,
     scope: () => enterScope(),
+    ready: () => ctx.ready("moon"),
     launch: () => edgeOpen("pod", "station") && launch(),
   });
   deck.targets.forEach((t) => targets.add(withOffer(t)));
@@ -495,6 +495,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
 
   const board = () => {
     boarded = true;
+    deck.board();
     pod.board([deck.pod, deck.hatch, exteriorPod]);
     const keep = new Set<THREE.Object3D>([exterior, pod.rig, moon.group, stars, hemi, lamp, ...beacons.map((b) => b.mesh)]);
     for (const child of scene.children) child.visible = keep.has(child);
@@ -511,15 +512,12 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       const e = u * u * (3 - 2 * u);
       camera.position.lerpVectors(launchFrom, SEAT_EYE, e);
       camera.quaternion.slerpQuaternions(launchQ, SEAT_Q, e);
-      return;
+      return false;
     }
     if (!boarded) board();
     pod.eye(camera.position);
     camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, "YXZ")).premultiply(pod.rig.quaternion);
-    if (launchT < HANDOFF) return;
-    const rel = relative(STATION_POD, { position: camera.position.toArray(), look: camera.getWorldDirection(tmp).toArray(), velocity: pod.velocity.toArray() });
-    const down = (v: V3): V3 => [v[0] / MOON_SCALE, v[1] / MOON_SCALE, v[2] / MOON_SCALE];
-    departure = { route: "/moon", handoff: { edge: "pod", phase: "ride", t: launchT - RELEASE, offset: down(rel.offset), yaw: rel.yaw, pitch: rel.pitch, velocity: down(rel.velocity) } };
+    return launchT >= HANDOFF && ctx.cross("pod", { position: camera.position.toArray(), look: camera.getWorldDirection(tmp).toArray(), velocity: pod.velocity.toArray() }, "ride");
   };
 
   let suspended = false;
@@ -918,7 +916,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       dock.place(introT, camera);
       if (introT >= dock.end) endIntro();
     } else if (mode === "launch") {
-      ride(dt);
+      if (ride(dt)) return;
     } else if (mode === "scope") {
       camera.position.copy(SCOPE_EYE);
       camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, "YXZ"));

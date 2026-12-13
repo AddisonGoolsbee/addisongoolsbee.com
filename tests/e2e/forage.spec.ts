@@ -45,7 +45,7 @@ const game = (page: Page) => page.getByTestId("forage");
 
 async function open(page: Page, seed = SEED) {
   await page.goto(`/arcade?game=forage&seed=${seed}`);
-  await expect(game(page)).toHaveAttribute("data-phase", "guide");
+  await settle(game(page)).toHaveAttribute("data-phase", "guide");
   await expect(game(page)).toHaveAttribute("data-seed", String(seed));
 }
 
