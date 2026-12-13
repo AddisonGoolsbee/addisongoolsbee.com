@@ -7,9 +7,14 @@ const meta: ArcadeMeta = {
   unit: "coins",
   accent: palette.gold,
   legend: {
-    goal: "Make the best five card hand against the house.",
-    keys: [{ input: ["key:1", "key:2", "key:3", "key:4", "key:5"], does: "hold a card" }, { input: ["space", "enter"], does: "deal or draw" }, { input: ["key:B", "arrows"], does: "raise the bet" }],
-    touch: [{ input: ["tap"], does: "hold a card or a button" }],
+    goal: "Beat the house's five cards. Raise when your hand is strong.",
+    keys: [
+      { input: ["arrows", "wasd"], does: "pick, hold, bet" },
+      { input: ["space", "z"], does: "deal or draw" },
+      { input: ["x"], does: "raise" },
+      { input: ["click"], does: "hold a card" },
+    ],
+    touch: [{ input: ["tap"], does: "hold a card" }, { input: ["button:Raise"], does: "raise" }],
   },
 };
 

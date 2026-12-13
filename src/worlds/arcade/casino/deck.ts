@@ -23,33 +23,38 @@ export const font = (px: number, weight = 600) => `${weight} ${Math.round(px)}px
 export interface CardLook {
   flip?: number;
   lift?: number;
-  glow?: string;
+  ring?: string;
   dim?: boolean;
 }
 
-export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, card: Picture | null, look: CardLook = {}) {
+export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, card: Picture | null, look: CardLook = {}, face?: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
   const h = w * 1.4;
   const p = look.flip ?? 1;
   const sx = Math.max(0.02, Math.abs(Math.cos(p * Math.PI)));
-  const face = card !== null && p >= 0.5;
+  const up = (card !== null || face !== undefined) && p >= 0.5;
   ctx.save();
   ctx.translate(x, y - (look.lift ?? 0));
-  ctx.fillStyle = "rgba(2,3,10,0.45)";
-  roundRect(ctx, -w / 2 * sx + w * 0.04, -h / 2 + w * 0.07, w * sx, h, w * 0.1);
-  ctx.fill();
   ctx.scale(sx, 1);
-  if (look.glow) {
-    ctx.fillStyle = look.glow;
-    roundRect(ctx, -w / 2 - w * 0.06, -h / 2 - w * 0.06, w * 1.12, h + w * 0.12, w * 0.15);
-    ctx.fill();
-  }
+  ctx.fillStyle = palette.ink;
+  roundRect(ctx, -w / 2 - w * 0.035, -h / 2 - w * 0.035, w * 1.07, h + w * 0.07, w * 0.13);
+  ctx.fill();
   roundRect(ctx, -w / 2, -h / 2, w, h, w * 0.1);
-  if (face) drawFace(ctx, w, h, card!);
+  if (up && face) {
+    ctx.fillStyle = palette.cream;
+    ctx.fill();
+    face(ctx, w, h);
+  } else if (up) drawFace(ctx, w, h, card!);
   else drawBack(ctx, w, h);
   if (look.dim) {
-    ctx.fillStyle = "rgba(5,7,15,0.45)";
+    ctx.fillStyle = "rgba(5,7,15,0.5)";
     roundRect(ctx, -w / 2, -h / 2, w, h, w * 0.1);
     ctx.fill();
+  }
+  if (look.ring) {
+    ctx.strokeStyle = look.ring;
+    ctx.lineWidth = w * 0.06;
+    roundRect(ctx, -w / 2 - w * 0.09, -h / 2 - w * 0.09, w * 1.18, h + w * 0.18, w * 0.16);
+    ctx.stroke();
   }
   ctx.restore();
 }
