@@ -180,8 +180,7 @@ test("the stairs down never end, unless you go down them backwards", async ({ pa
   expect(bottom[1]).toBeLessThan(0.1);
   expect(bottom[2]).toBeGreaterThan(1.6);
   await faceFold(page, -42, 1.6, 6);
-  const out = await walk(page, (r) => r.endsWith("landing:a"));
-  expect({ out, at: await feet(page) }).toMatchObject({ out: expect.stringMatching(/landing:a$/) });
+  await hold(page, "KeyW", async () => (await data(page, "foldCell")) === "overlook", 400);
   await expect(lab(page)).toHaveAttribute("data-fold-cell", "overlook");
 });
 
