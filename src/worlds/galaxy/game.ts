@@ -543,7 +543,6 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       crouch.remove();
       hook.dispose();
       runtime.away();
-      sound.hold("mute", false);
       avatar.root.visible = false;
       ride = null;
       homing = null;

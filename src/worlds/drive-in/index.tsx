@@ -1,4 +1,5 @@
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
+import HomePill from "../../components/HomePill";
 import { createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
 import { dissolve, leave, take } from "../../engine/handoff";
@@ -43,8 +44,6 @@ const DriveInWorld: Component = () => {
     world = undefined;
   });
 
-  const stop = (e: Event) => e.stopPropagation();
-
   return (
     <div
       ref={root}
@@ -63,9 +62,7 @@ const DriveInWorld: Component = () => {
     >
       <canvas ref={canvas} data-testid="drive-in-canvas" class="absolute inset-0 w-full h-full block outline-none" />
       <div class="absolute top-4 left-4 right-24 flex items-center gap-3 pointer-events-none">
-        <A href="/" data-testid="drive-in-home" class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold" on:pointerdown={stop}>
-          ← Home
-        </A>
+        <HomePill scene={() => root} toward="moon" testid="drive-in-home" />
       </div>
       <div class="absolute inset-0 pointer-events-none bg-space transition-opacity duration-700 ease-in-out" style={{ opacity: fade() ? 1 : 0 }} />
     </div>
