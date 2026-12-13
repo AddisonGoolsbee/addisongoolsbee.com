@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildHatchShaft } from "../../../engine/props/hatchShaft";
+import { buildHatchShaft, HATCH_SHAFT } from "../../../engine/props/hatchShaft";
 import { palette } from "../../../palette";
 import { HATCH, SPAWN, surfaceRadius } from "../terrain";
 import { anyPerpendicular, cross, headingTowards, mulberry32, normalize, scale, tangent, type V3 } from "../vec";
@@ -107,7 +107,7 @@ export const COLLAR_SEGMENTS = 16;
 export function buildHatch() {
   const group = new THREE.Group();
   const steel = mix("dusk", "ink", 0.15);
-  const collar = new THREE.Mesh(lathe([[0.96, -0.6], ...COLLAR], COLLAR_SEGMENTS, steel), toon({ vertexColors: true, side: THREE.DoubleSide }));
+  const collar = new THREE.Mesh(lathe([[HATCH_SHAFT.radius, HATCH_SHAFT.lip], ...COLLAR], COLLAR_SEGMENTS, steel), toon({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(collar);
   const apron = new THREE.Mesh(lathe([[2.2, -0.4], [0.96, -0.4]], 16, shade("paper-dim", 0.9)), toon({ vertexColors: true, side: THREE.DoubleSide }));
   group.add(apron);
