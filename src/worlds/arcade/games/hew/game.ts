@@ -1,16 +1,15 @@
+import { sfx } from "../../../../engine/sound";
 import { palette } from "../../../../palette";
 import type { ArcadeMount } from "../../types";
 import { cabinet, type Cabinet, type Press } from "./kit/cabinet";
 import { block, card, darken, gem, lighten, mix, poly, rounded, Shake, Shards, sky, Spring, text, type Ctx } from "./kit/paint";
-import { FULL, Hew, type Side } from "./rules";
+import { FULL, Hew, LIVES, type Side } from "./rules";
 
 const KEYS: Record<string, string> = {
   ArrowLeft: "left",
   KeyA: "left",
-  KeyF: "left",
   ArrowRight: "right",
   KeyD: "right",
-  KeyJ: "right",
 };
 const WOOD = ["#9a6a3a", "#b47f45"];
 const SKIES = [
@@ -73,6 +72,8 @@ const mount: ArcadeMount = (root, host) =>
       let clock = 0;
       let swing = 0;
       let flash = 0;
+      let hurt = 0;
+      const heartPop = new Spring(1, 1, 400, 10);
       const fall = new Spring(0, 0, 700, 22);
       const pop = new Spring(1, 1, 520, 14);
       const cardPop = new Spring(0, 0, 260, 15);
@@ -118,10 +119,17 @@ const mount: ArcadeMount = (root, host) =>
               c.audio.snare(t, 0.16, c.audio.sfxBus);
               c.audio.blip(520 + (e.score % 8) * 40, 0.05, "square", 0.05);
             }
+          } else if (e.kind === "hurt") {
+            squash.x = 0.45;
+            hurt = c.calm ? 0 : 1;
+            heartPop.x = 1.7;
+            shake.hit(7 * c.u);
+            chips.burst(cx + e.side * bw * 1.1, ground - bh * 0.8, 10, [palette.lagoon, palette.seafoam, palette.berry], 380 * c.u, 5 * c.u, 180 * c.u);
+            sfx("arcade.hurt");
           } else if (e.kind === "level") {
             flash = c.calm ? 0 : 1;
             skyMix.target = e.level;
-            if (c.audio) [0, 4, 7, 12].forEach((n, i) => c.audio!.pluck(t + i * 0.06, 72 + n, 0.2, 0.18, c.audio!.sfxBus));
+            sfx("arcade.level");
           } else {
             overFor = 0;
             cardPop.target = 1;
@@ -130,10 +138,7 @@ const mount: ArcadeMount = (root, host) =>
               squash.target = 0.3;
               chips.burst(cx + game.side * bw * 1.1, ground - bh * 0.8, 14, [palette.lagoon, palette.seafoam, palette.moon], 420 * c.u, 6 * c.u, 200 * c.u);
             } else tilt.target = 0.5;
-            if (c.audio) {
-              c.audio.blip(300, 0.5, "sawtooth", 0.12, 55);
-              c.audio.kick(t, 0.9, c.audio.sfxBus);
-            }
+            sfx("arcade.over");
             host.submit(e.score);
             best = host.best();
           }
@@ -226,6 +231,10 @@ const mount: ArcadeMount = (root, host) =>
         text(ctx, String(game.score), 0, 0, 54 * u, bestBefore > 0 && game.score > bestBefore ? palette.gold : palette.cream, "left", 700);
         ctx.restore();
         if (best > 0 && game.phase !== "over") text(ctx, `Best ${best}`, 36 * u, 104 * u, 17 * u, palette.seafoam, "left");
+        for (let i = 0; i < LIVES; i++) {
+          const r = 9 * u * (i === game.lives ? heartPop.x : 1);
+          gem(ctx, w - 30 * u - i * 26 * u, 30 * u, r, i < game.lives ? palette.berry : palette.dusk, 4, Math.PI / 4);
+        }
         if (game.phase === "ready") {
           rounded(ctx, w / 2 - 92 * u, c.h * 0.3 - 40 * u, 184 * u, 80 * u, 40 * u, "rgba(5,7,15,0.7)");
           text(ctx, "Hew", w / 2, c.h * 0.3, 64 * u, palette.gold, "center", 700);
@@ -233,6 +242,12 @@ const mount: ArcadeMount = (root, host) =>
         if (flash > 0) {
           ctx.globalAlpha = flash * 0.35;
           ctx.fillStyle = palette.gold;
+          ctx.fillRect(0, 0, c.w, c.h);
+          ctx.globalAlpha = 1;
+        }
+        if (hurt > 0) {
+          ctx.globalAlpha = hurt * 0.4;
+          ctx.fillStyle = palette.berry;
           ctx.fillRect(0, 0, c.w, c.h);
           ctx.globalAlpha = 1;
         }
@@ -260,6 +275,8 @@ const mount: ArcadeMount = (root, host) =>
           if (game.phase === "over") overFor += dt;
           swing = Math.max(0, swing - dt / 0.11);
           flash = Math.max(0, flash - dt * 2.5);
+          hurt = Math.max(0, hurt - dt * 3);
+          heartPop.step(dt);
           lit.left = Math.max(0, lit.left - dt * 5);
           lit.right = Math.max(0, lit.right - dt * 5);
           fall.step(dt);
@@ -320,6 +337,8 @@ const mount: ArcadeMount = (root, host) =>
           next: game.blocks.slice(0, 3).join(","),
           bar: Math.round(game.time),
           cause: game.cause ?? "",
+          lives: game.lives,
+          stunned: String(game.stun > 0),
         }),
       };
     },
