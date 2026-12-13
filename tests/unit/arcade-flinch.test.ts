@@ -23,12 +23,13 @@ function startAt(round: number, seed = 3) {
 }
 
 describe("flinch", () => {
-  it("rivals draw faster every round, down to a floor a fast human still beats", () => {
+  it("rivals draw faster every round; past duel 32 the floor keeps sinking toward the fastest humans", () => {
     const mid = () => 0.5;
-    const times = [1, 2, 5, 10, 20, 40].map((r) => rivalMs(r, mid));
+    const times = [1, 2, 5, 10, 20, 32, 45, 70].map((r) => rivalMs(r, mid));
     for (let i = 1; i < times.length; i++) expect(times[i]).toBeLessThanOrEqual(times[i - 1]);
     expect(times[0]).toBe(640);
-    expect(times.at(-1)).toBe(235);
+    expect(times[5]).toBe(250);
+    expect(times.at(-1)).toBe(185);
   });
 
   it("brings in a new rule at least every 30 seconds of duels", () => {
@@ -124,15 +125,15 @@ describe("flinch", () => {
   it("mashing every key loses fast; a competent player lasts minutes; a near perfect one is still pushed", () => {
     const table = SKILLS.map((skill) => {
       const runs = Array.from({ length: 200 }, (_, i) => runBot(skill, i + 1));
-      return { skill: skill.name, seconds: spread(runs, "seconds"), score: spread(runs, "score"), rounds: spread(runs, "rounds") };
+      return { skill: skill.name, time: spread(runs, "time"), score: spread(runs, "score"), rounds: spread(runs, "rounds") };
     });
     console.log(JSON.stringify(table));
     const [random, competent, perfect] = table;
-    expect(random.seconds.p90).toBeLessThan(25);
-    expect(competent.seconds.median).toBeGreaterThan(75);
-    expect(competent.seconds.median).toBeLessThan(300);
-    expect(perfect.seconds.median).toBeGreaterThan(competent.seconds.median * 2);
-    expect(perfect.seconds.median).toBeLessThan(1200);
+    expect(random.time.p90).toBeLessThan(25);
+    expect(competent.time.median).toBeGreaterThan(90);
+    expect(competent.time.median).toBeLessThan(300);
+    expect(perfect.time.median).toBeGreaterThan(competent.time.median * 2);
+    expect(perfect.time.median).toBeLessThan(1200);
     expect(perfect.score.median).toBeGreaterThan(competent.score.median * 2);
   });
 });

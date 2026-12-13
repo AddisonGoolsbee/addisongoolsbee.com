@@ -1,5 +1,5 @@
 import { expect, test } from "../support/fixtures";
-import { frames, leftCleanly, openInRoom, untilState } from "./arcade-reaction-kit";
+import { openInRoom, untilState } from "./arcade-reaction-kit";
 
 const KEY: Record<string, string> = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp" };
 
@@ -12,7 +12,7 @@ test("flinch: shoot the rival under the gold flare, score, and keep going", asyn
   await untilState(game, "signal", 400);
   await expect(game).toHaveAttribute("data-flare", "gold");
   const side = (await game.getAttribute("data-sides"))!;
-  await frames(game, 8);
+  await page.waitForTimeout(160);
   await page.keyboard.press(KEY[side]);
   await expect(game).toHaveAttribute("data-state", "won");
   expect(Number(await game.getAttribute("data-score"))).toBeGreaterThan(0);
@@ -59,5 +59,10 @@ test("flinch in the room pauses on Escape, steps away on the next and leaves not
   await expect(game).toHaveAttribute("data-paused", "true");
   await page.keyboard.press("Escape");
   await expect(game).toHaveCount(0);
-  await leftCleanly(page);
+  await expect(page.getByTestId("arcade")).toHaveAttribute("data-mode", "room");
+  await page.evaluate(() => ((window as unknown as { __rafFrom: object }).__rafFrom = {}));
+  const room = page.getByTestId("arcade-room");
+  const start = Number(await room.getAttribute("data-frames"));
+  await expect.poll(async () => Number(await room.getAttribute("data-frames"))).toBeGreaterThanOrEqual(start + 20);
+  expect(await page.evaluate(() => (window as unknown as { __rafFrom: object }).__rafFrom)).toEqual({});
 });

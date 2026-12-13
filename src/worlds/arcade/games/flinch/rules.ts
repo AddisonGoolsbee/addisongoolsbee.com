@@ -37,7 +37,8 @@ export const STAGES: readonly Stage[] = [
 
 export const stageOf = (round: number) => STAGES.reduce((s, st) => (round >= st.from ? st : s), STAGES[0]);
 
-export const rivalMs = (round: number, rnd: () => number) => Math.round(Math.max(235, 640 * Math.pow(0.95, round - 1)) + (rnd() - 0.5) * 40);
+export const rivalFloor = (round: number) => Math.max(185, 250 - Math.max(0, round - 32) * 2);
+export const rivalMs = (round: number, rnd: () => number) => Math.round(Math.max(rivalFloor(round), 640 * Math.pow(0.97, round - 1)) + (rnd() - 0.5) * 40);
 
 export interface Duel {
   wait: number;

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // node tests/playtest/arcade/record.mjs <id> <player.mjs> <out dir> [seconds=300] [route=game|solo] [WxH=1280x800]
 // Starts its own dev server with every cabinet open, plays with real keyboard and mouse events through the player, records a webm.
-import { spawn } from "node:child_process";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
@@ -52,8 +53,12 @@ const note = (s) => {
 const shots = [];
 const shot = async (name) => {
   const p = join(out, `${String(shots.length).padStart(2, "0")}-${name}.png`);
-  await page.screenshot({ path: p });
-  shots.push(p);
+  try {
+    await page.screenshot({ path: p, timeout: 15_000 });
+    shots.push(p);
+  } catch (e) {
+    note(`screenshot ${name} skipped: ${e.message.split("\n")[0]}`);
+  }
 };
 let result;
 try {
@@ -67,6 +72,14 @@ await browser.close();
 stop();
 const name = join(out, `${id}-${route}-${width}x${height}.webm`);
 renameSync(await video.path(), name);
+const cache = join(homedir(), ".cache", "ms-playwright");
+const ffmpeg = join(cache, readdirSync(cache).find((d) => d.startsWith("ffmpeg-")), "ffmpeg-linux");
+const played = (Date.now() - started) / 1000;
+mkdirSync(join(out, "frames"), { recursive: true });
+for (let i = 1; i <= 12; i++) {
+  const at = 1.5 + (played * i) / 13;
+  spawnSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-ss", at.toFixed(1), "-i", name, "-frames:v", "1", "-y", join(out, "frames", `${id}-${String(Math.round(at)).padStart(3, "0")}s.png`)], { stdio: "inherit" });
+}
 writeFileSync(join(out, `${id}-${route}-${width}x${height}.json`), JSON.stringify({ id, route, size, seconds: Math.round((Date.now() - started) / 1000), result, errors, log }, null, 2));
 console.log(JSON.stringify({ video: name, result, errors: errors.slice(0, 10) }));
 process.exit(0);

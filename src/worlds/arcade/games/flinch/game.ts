@@ -269,7 +269,7 @@ const mount: ArcadeMount = (root, host) =>
           ctx.fillRect(Math.abs(sx) * w, Math.abs(sy) * h * 0.5, 2 * u, 2 * u);
         }
         ctx.globalAlpha = 1;
-        gem(ctx, w * 0.5, h * 0.16, h * 0.08, palette.moon, 11, 0.2);
+        gem(ctx, w * 0.76, h * 0.2, h * 0.075, palette.moon, 11, 0.2);
         for (const k of crows) crow(ctx, k.x * w, k.y * h, 22 * u, k.flap);
         poly(ctx, [[w * 0.33, p.ground - h * 0.08], [w * 0.41, h * 0.44], [w * 0.59, h * 0.44], [w * 0.67, p.ground - h * 0.08]], ridge() ? palette.dusk : darken(palette.dusk, 0.3), line);
         poly(ctx, [[w * 0.41, h * 0.44], [w * 0.47, h * 0.44], [w * 0.4, p.ground - h * 0.1], [w * 0.36, p.ground - h * 0.1]], lighten(palette.dusk, 0.12));

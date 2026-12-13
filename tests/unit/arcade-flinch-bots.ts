@@ -24,11 +24,11 @@ export interface Skill {
 export const SKILLS: Skill[] = [
   { name: "random", react: 0, spread: 0, extra: 0, fooled: 0, wrong: 0, baited: 0, random: true },
   { name: "competent", react: 285, spread: 45, extra: 95, fooled: 0.05, wrong: 0.025, baited: 0.2 },
-  { name: "near perfect", react: 200, spread: 18, extra: 55, fooled: 0.008, wrong: 0.004, baited: 0.03 },
+  { name: "perfect", react: 200, spread: 18, extra: 55, fooled: 0.008, wrong: 0.004, baited: 0.03 },
 ];
 
 export interface Run {
-  seconds: number;
+  time: number;
   score: number;
   rounds: number;
   wins: number;
@@ -75,7 +75,7 @@ export function runBot(skill: Skill, seed: number): Run {
     }
     if (game.phase === "hit" || game.phase === "won") queue.length = 0;
   }
-  return { seconds: now / 1000, score: game.score, rounds: game.round, wins: game.wins };
+  return { time: now / 1000, score: game.score, rounds: game.round, wins: game.wins };
 }
 
 export function spread(runs: Run[], key: keyof Run) {
