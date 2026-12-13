@@ -247,8 +247,6 @@ const Projects: Component = () => {
         tabindex="0"
       />
 
-      <div aria-hidden="true" class="absolute inset-x-0 top-0 h-28 pointer-events-none bg-gradient-to-b from-space/90 to-transparent" />
-
       <header class="pj-in absolute top-0 inset-x-0 z-20 flex items-start gap-2 sm:gap-3 p-3 sm:p-5 pointer-events-none">
         <HomePill
           scene={() => root}
@@ -259,9 +257,9 @@ const Projects: Component = () => {
           <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <span class="max-[359px]:sr-only">Home</span>
         </HomePill>
-        <div class="min-w-0 pt-0.5">
-          <h1 class="font-display font-semibold text-2xl sm:text-[1.7rem] leading-none text-starlight">Projects</h1>
-          <p data-testid="projects-totals" class="text-xs sm:text-sm font-semibold text-starlight/60 mt-1 truncate">{totals}</p>
+        <div class="sheet min-w-0 rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2">
+          <h1 class="font-display font-semibold text-xl sm:text-2xl leading-none">Projects</h1>
+          <p data-testid="projects-totals" class="text-xs font-semibold text-moonlit/75 mt-1 truncate">{totals}</p>
         </div>
         <button
           type="button"
