@@ -5,7 +5,7 @@ import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, stepHatch, turnWheel } from "./hatch";
-import { createMoonlet } from "./moonlet";
+import { MOONLET, createMoonlet } from "./moonlet";
 import { PLAYER, buildMoonPhysics } from "./physics";
 import { SAVED_PRINTS, load, loadHere, loadMuted, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
@@ -40,6 +40,7 @@ const LAUNCH = (reduced: boolean) => (reduced ? 40 : 10);
 const POD_TILT = 0.7;
 const POD_SEAT = new THREE.Vector3(0, 1.15, -0.2);
 const POD_TOUCH = 2;
+const TOUCH = 0.9;
 const CLIMB_PITCH = Math.PI / 2;
 const CLIMB_SPEED = 0.44;
 const ALOFT = 200;
@@ -630,7 +631,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (riding) {
       complete("ride");
       pocket.unlock(FIND.orbit);
-    }
+    } else if (mode === "play" && character.body.position.distanceTo(physics.moonletBody.position) < MOONLET.radius + TOUCH) pocket.unlock(FIND.orbit);
 
     const tube = inTube();
     if (mode === "play" && !pendingLeave && isPassable(hatch) && edgeOpen("shaft", "moon") && tube.depth > SHAFT_HANDOFF && tube.radial < 1 && character.body.velocity.dot(character.up) < 0) {

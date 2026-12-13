@@ -11,6 +11,7 @@ import { buildStage } from "./finds/stage";
 import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
 import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
+import { MOONLET, MOONLET_SIDE } from "./moonlet";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
 
@@ -117,7 +118,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const boulderSpots: [V3, number][] = [
     [surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, -0.75), 11 / RADIUS), 1.6],
     [surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.9), 13 / RADIUS), 2.1],
-    [surfacePoint(DIP, anyPerpendicular(DIP), 3.2 / RADIUS), 1.3],
+    [surfacePoint(DIP, MOONLET_SIDE, MOONLET.step / RADIUS), 1.3],
   ];
   while (boulderSpots.length < 13) {
     const dir = scatter(random, [random() - 0.5, random() - 0.5, random() - 0.5], 0, 1);
