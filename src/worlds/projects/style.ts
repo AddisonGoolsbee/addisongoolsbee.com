@@ -58,8 +58,20 @@ export const css = `
 [data-testid="project-card"] h2:focus-visible { outline: none; box-shadow: none; }
 [data-testid="project-search"]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .pj-scroll { scrollbar-width: thin; scrollbar-color: rgba(232, 237, 255, 0.2) transparent; }
-.pj-card-scroll { scrollbar-width: thin; scrollbar-color: rgba(26, 33, 56, 0.2) transparent; }
+.pj-card-scroll { scrollbar-width: thin; scrollbar-color: rgba(232, 237, 255, 0.22) transparent; }
+.pj-hex { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.pj-gem, .pj-plain { display: inline-block; transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), border-color 0.2s; }
+.pj-gem:hover, .pj-plain:hover { transform: translateY(-3px) scale(1.06) rotate(-2deg); }
+.pj-gem:active, .pj-plain:active { transform: translateY(1px) scale(0.93); transition-duration: 0.1s; }
+.pj-gem-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pj-gem-shape polygon { stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pj-gem-shape .pj-gem-edge { fill: none; stroke: #1a2138; stroke-width: 3; }
+.pj-plain { border-radius: 9999px; background: #121838; border: 2px solid #303f6f; color: #e8edff; }
+.pj-plain:hover { border-color: #2fc6b3; }
+[data-testid="project-card"] a:focus-visible, [data-testid="project-card"] button:focus-visible { outline: 3px solid #ffcf3f; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .pj-pop, .pj-in, .pj-rise, .pj-tip { animation-duration: 0.01s; }
+  .pj-gem, .pj-plain { transition: none; }
+  .pj-gem:hover, .pj-plain:hover, .pj-gem:active, .pj-plain:active { transform: none; }
 }
 `;

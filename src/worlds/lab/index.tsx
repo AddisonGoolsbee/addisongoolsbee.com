@@ -3,8 +3,9 @@ import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import HomePill from "../../components/HomePill";
 import { dissolve, leave, take } from "../../engine/handoff";
 import { createLab, type Lab as LabScene, type LabStatus } from "./scene";
+import { PLACE } from "../impossible/place";
 
-const PLACES: Record<string, string> = { room: "Physics lab", pebble: "Pebble", kumquat: "Kumquat", space: "Open space" };
+const PLACES: Record<string, string> = { room: "Physics lab", pebble: "Pebble", kumquat: "Kumquat", space: "Open space", fold: PLACE };
 
 const Lab = () => {
   let root!: HTMLDivElement;
