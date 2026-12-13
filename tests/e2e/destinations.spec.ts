@@ -98,14 +98,36 @@ test.describe("desktop", () => {
     await expect(page).toHaveURL("/moon", { timeout: 15_000 });
   });
 
-  test("knocks on the moon wear off after a pause", async ({ page }) => {
+  test("a slow visitor clicking the moon every 4 s still gets there", async ({ page }) => {
+    await page.clock.install();
+    await ready(page);
+    const moon = page.getByTestId("moon");
+    const { x, y } = await center(moon);
+    for (let i = 1; i <= 3; i++) {
+      await page.mouse.click(x, y);
+      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
+      await page.clock.fastForward(4000);
+      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
+    }
+    await page.mouse.click(x, y);
+    await expect(page).toHaveURL("/moon", { timeout: 15_000 });
+  });
+
+  test("left alone 8 s, the crack heals one step at a time", async ({ page }) => {
+    await page.clock.install();
     await ready(page);
     const moon = page.getByTestId("moon");
     const { x, y } = await center(moon);
     await knock(page, x, y, 3);
     await expect(moon).toHaveAttribute("data-crack", "4");
-    await expect(moon).toHaveAttribute("data-crack", "1", { timeout: 4_000 });
+    await page.clock.fastForward(7000);
+    await expect(moon).toHaveAttribute("data-crack", "4");
+    for (const crack of [3, 2, 1]) {
+      await page.clock.fastForward(crack === 3 ? 1100 : 1300);
+      await expect(moon).toHaveAttribute("data-crack", String(crack));
+    }
     await page.mouse.click(x, y);
+    await expect(moon).toHaveAttribute("data-crack", "2");
     await page.waitForTimeout(800);
     await expect(page).toHaveURL("/");
     await expect(veil(page)).toBeHidden();
@@ -287,6 +309,20 @@ test.describe("on a phone", () => {
       await expect(page).toHaveURL("/moon", { timeout: 15_000 });
     });
   }
+
+  test("taps 4 s apart on the moon still fly there", async ({ page }) => {
+    await page.clock.install();
+    await ready(page);
+    const moon = page.getByTestId("moon");
+    const { x, y } = await center(moon);
+    for (let i = 1; i <= 3; i++) {
+      await page.touchscreen.tap(x, y);
+      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
+      await page.clock.fastForward(4000);
+    }
+    await page.touchscreen.tap(x, y);
+    await expect(page).toHaveURL("/moon", { timeout: 15_000 });
+  });
 
   test("a double tap bounces a planet without travelling", async ({ page }) => {
     await ready(page);

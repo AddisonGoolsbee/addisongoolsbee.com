@@ -11,7 +11,8 @@ import { bodies, departure, DESTINATION_KEY, DESTINATIONS, OPEN_TO_ALL, forgetTa
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
 const prefetch = (d: Destination) => void worlds[`../../worlds${d.href}/index.tsx`]();
 
-const KNOCK_WINDOW = 2600;
+export const HEAL_AFTER = 8000;
+export const HEAL_STEP = 1200;
 
 const Destinations: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -61,13 +62,18 @@ const Destinations: Component = () => {
   );
 
   let calmDown = 0;
+  const heal = (id: DestinationId) => {
+    const n = (knocks()[id] ?? 0) - 1;
+    setKnocks(n > 0 ? { [id]: n } : {});
+    if (n > 0) calmDown = window.setTimeout(() => heal(id), HEAL_STEP);
+  };
   const knock = (d: Destination) => {
     if (travelling() || !open() || !allowed(d.id)) return;
     const n = (knocks()[d.id] ?? 0) + 1;
     setKnocks({ [d.id]: n });
     clearTimeout(calmDown);
     if (n >= d.knocks!) return void fly(d);
-    calmDown = window.setTimeout(() => setKnocks({}), KNOCK_WINDOW);
+    calmDown = window.setTimeout(() => heal(d.id), HEAL_AFTER);
   };
   const press = (d: Destination) => (d.knocks ? knock(d) : void fly(d));
 
