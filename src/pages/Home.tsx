@@ -68,10 +68,10 @@ const Home: Component = () => {
     `absolute -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out ${partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"}`;
   const frameStyle = () => ({ width: `${(500 / 6) * sizeOf(look().filters)}%`, height: `${90 * sizeOf(look().filters)}%` });
   const follow = new MutationObserver(([m]) => {
-    const plane = m.target as HTMLElement;
+    const style = (m.target as HTMLElement).getAttribute("style");
     if (!hats) return;
-    hats.style.transform = plane.style.transform;
-    hats.style.transformOrigin = plane.style.transformOrigin;
+    if (style === null) hats.removeAttribute("style");
+    else hats.setAttribute("style", style);
   });
   onCleanup(() => follow.disconnect());
 

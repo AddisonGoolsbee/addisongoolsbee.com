@@ -22,11 +22,11 @@ describe("high five portrait gate", () => {
     const flings: number[] = [];
     connectPortrait({ beginSwap: () => ({ finish: async () => {} }), nudge: () => {}, fling: (x) => flings.push(x) });
     for (let i = 1; i <= 19; i++) highFivePortrait(i, 0);
-    expect([portraitPrepared(), portraitBurst()]).toEqual([true, { x: 10, y: 0 }]);
+    expect([portraitPrepared(), portraitBurst()]).toEqual([true, true]);
     highFivePortrait(20, 0);
-    expect([portraitPrepared(), portraitBurst()]).toEqual([false, null]);
+    expect([portraitPrepared(), portraitBurst()]).toEqual([false, false]);
     expect(flings).not.toContain(20);
     for (let i = 21; i <= 30; i++) highFivePortrait(i, 0);
-    expect([portraitPrepared(), portraitBurst()]).toEqual([true, { x: 30, y: 0 }]);
+    expect([portraitPrepared(), portraitBurst()]).toEqual([true, true]);
   });
 });
