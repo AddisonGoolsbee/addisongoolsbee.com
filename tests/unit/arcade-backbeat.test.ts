@@ -39,7 +39,8 @@ describe("backbeat run", () => {
     const run = new Run(chartFor(0));
     for (const n of [...run.notes]) {
       run.update(n.t);
-      expect(run.press(n.lane, n.t)?.judge).toBe(JUDGE.PERFECT);
+      const hit = run.press(n.lane, n.t);
+      expect(hit !== "stray" && hit?.judge).toBe(JUDGE.PERFECT);
     }
     run.update(run.chart.duration + 2);
     expect(run.state).toBe("finished");
