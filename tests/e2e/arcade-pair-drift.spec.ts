@@ -29,6 +29,7 @@ test.describe(id, () => {
     await expect(g).toHaveAttribute("data-state", /play|settled/);
     await coinsAre(page, id, 19);
     for (let i = 0; i < 20 && (await data(page, id, "state")) === "play"; i++) {
+      await expect(g).toHaveAttribute("data-dealing", "false");
       const grid = (await data(page, id, "grid"))!.split(" ");
       const pair = findPair(grid);
       if (!pair) break;

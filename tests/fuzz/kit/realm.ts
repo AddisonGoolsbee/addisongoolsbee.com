@@ -123,6 +123,7 @@ export function headlessRealm(o: RealmOptions) {
       },
       own: (fn) => void slot.offs.push(fn),
       current: mine,
+      windowed: () => false,
       ready: (p) => slots.has(p),
       cross: (edge, pose, phase) => cross(id, edge, pose, phase),
       listen: (type, fn) => {

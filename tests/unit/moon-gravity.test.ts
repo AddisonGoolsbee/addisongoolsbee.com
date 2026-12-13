@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { CHARACTER, gravityAt } from "../../src/engine/physics3d";
 import { MOONLET, orbitCenter } from "../../src/worlds/moon/moonlet";
-import { moonFields, PLAYER } from "../../src/worlds/moon/physics";
+import { MOON_HOLD, moonFields, PLAYER } from "../../src/worlds/moon/physics";
 import { surfaceRadius } from "../../src/worlds/moon/terrain";
 
 const fields = moonFields();
 
-function comesBack(from: Vector3, velocity: Vector3) {
+function comesBack(from: Vector3, velocity: Vector3, limit = 15) {
   const p = from.clone();
   const v = velocity.clone();
   const g = new Vector3();
   const h = 1 / 120;
   const start = from.length();
-  for (let t = 0; t < 15; t += h) {
+  for (let t = 0; t < limit; t += h) {
     v.addScaledVector(gravityAt(fields, p, g), h);
     p.addScaledVector(v, h);
     if (t > 0.5 && p.length() < start) return true;
@@ -52,5 +52,16 @@ describe("moon gravity", () => {
       const velocity = orbit.clone().addScaledVector(up, CHARACTER.jump);
       expect(comesBack(feet, velocity)).toBe(true);
     }
+  });
+
+  it("pulls back anything that gets past the hold, however fast it left", () => {
+    for (const speed of [20, 40, 80]) {
+      for (const d of [dirs[0], dirs[1333], dirs[2666]]) {
+        const feet = d.clone().multiplyScalar(surfaceRadius([d.x, d.y, d.z]));
+        expect(comesBack(feet, d.clone().multiplyScalar(speed), 300)).toBe(true);
+      }
+    }
+    const out = new Vector3(0, 1, 0).multiplyScalar(MOON_HOLD + 20);
+    expect(gravityAt(fields, out).dot(out.clone().normalize())).toBeLessThan(-0.99 * gravityAt(fields, new Vector3(0, 1, 0).multiplyScalar(30)).length());
   });
 });
