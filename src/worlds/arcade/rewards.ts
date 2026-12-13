@@ -1,11 +1,9 @@
-export const OPEN = ["2048", "pin-climb", "thunder", "radius-raid", "backbeat", "needle", "minesweeper", "swingby", "hopspire"];
+export const OPEN = ["backbeat", "needle", "minesweeper", "hopspire"];
 
 export const REWARDS: Record<string, string> = {
   hew: "lint",
   flinch: "token",
   echo: "home-backstage",
-  "ball-tour": "party:odd-ball",
-  survivor: "moon-dust",
   "reel-snap": "easter-egg",
   "hold-five": "hammer",
   "dome-shuffle": "watch",
@@ -13,20 +11,9 @@ export const REWARDS: Record<string, string> = {
   "pair-drift": "galaxy-wick",
   "twin-peek": "word:moon",
   "lamp-loop": "lighthouse-edge",
-  "hyper-laser": "station-crawlspace",
   snake: "chart-left",
-  fifteen: "home-collapse",
-  "same-game": "party:juggle",
-  reversi: "party:encore",
-  net: "station-locker",
-  klondike: "lost-time",
-  chess: "word:galaxy",
-  "micro-racer": "ringline-ticket",
-  pinball: "desk-mug",
   caromite: "proof",
-  roygbiv: "polished-sky",
   "morse-game": "lighthouse-answer",
-  "the-last-spartan": "champion",
   "pokemon-quiz": "pocket-universe",
   headstrong: "lighthouse-leviathan",
   "bicycle-scramble": "ringline-shortcut",

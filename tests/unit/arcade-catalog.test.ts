@@ -5,11 +5,21 @@ import { gameStation, homeStation, layout, stationAngle, SPACING } from "../../s
 import { stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
 
-const meta = (id: string, title = id): ArcadeMeta => ({ id, title, accent: "#ffffff" });
+const meta = (id: string, title = id): ArcadeMeta => ({ id, title, accent: "#ffffff", legend: { goal: "Test.", keys: [{ input: ["space"], does: "go" }], touch: [] } });
 const mount: ArcadeMount = () => () => {};
 const load = () => Promise.resolve(mount);
 
 describe("arcade catalog", () => {
+  it("refuses a game without a legend, a long goal or too many rows", () => {
+    const one = (m: ArcadeMeta) => () => catalog({ "./games/a/meta.ts": m }, { "./games/a/game.ts": load });
+    const base = meta("a");
+    expect(one(base)).not.toThrow();
+    expect(one({ ...base, legend: undefined as never })).toThrow(/no legend/);
+    expect(one({ ...base, legend: { ...base.legend, goal: "x".repeat(81) } })).toThrow(/goal/);
+    expect(one({ ...base, legend: { ...base.legend, keys: [] } })).toThrow(/rows/);
+    expect(one({ ...base, legend: { ...base.legend, keys: Array(7).fill(base.legend.keys[0]) } })).toThrow(/rows/);
+  });
+
   it("pairs every meta with its game by folder and orders by title", () => {
     const games = catalog(
       { "./games/b/meta.ts": meta("b", "Zebra"), "./games/a/meta.ts": meta("a", "Apple") },
