@@ -1,4 +1,5 @@
-import { boost, identity, invert, minkowski, mul, origin, renormalize, type M3 } from "./lorentz";
+import { HYPERBOLIC, type Curve } from "./curve";
+import { boost, identity, mul, origin, renormalize, type M3 } from "./lorentz";
 import { PHI, z, zcolumn, zkey, zless, zmmul, type ZM } from "./zphi";
 
 export const SIDES = 4;
@@ -40,7 +41,7 @@ export const relative = (edge: number, spin: number) => REL[edge * 4 + spin];
 
 export interface Cell {
   key: string;
-  m: ZM;
+  m?: ZM;
   next: (Cell | undefined)[];
   spin: number[];
   pins: number;
@@ -63,9 +64,46 @@ function canonical(m: ZM) {
   return { m: best, spin };
 }
 
-export class Tiling {
+export interface Tiles {
+  readonly root: Cell;
+  readonly cells: Map<string, Cell>;
+  readonly curve: Curve;
+  readonly mid: number;
+  readonly vertex: number;
+  neighbor(cell: Cell, edge: number): Cell;
+  step(cell: Cell, edge: number): { cell: Cell; rel: M3 };
+  locate(pose: M3, cell: Cell): Cell;
+  prune(keep: Set<Cell>, limit: number): void;
+}
+
+export function locateIn(tiles: Tiles, pose: M3, cell: Cell) {
+  const g = tiles.curve;
+  for (let guard = 0; guard < 64; guard++) {
+    const p = origin(pose);
+    let best = -1;
+    let bestD = g.dot(p, [0, 0, 1]);
+    for (let e = 0; e < 4; e++) {
+      const d = g.dot(p, origin(tiles.step(cell, e).rel));
+      if (d > bestD + 1e-12) {
+        bestD = d;
+        best = e;
+      }
+    }
+    if (best < 0) break;
+    const s = tiles.step(cell, best);
+    mul(g.invert(s.rel), pose, pose);
+    g.renormalize(pose);
+    cell = s.cell;
+  }
+  return cell;
+}
+
+export class Tiling implements Tiles {
   readonly cells = new Map<string, Cell>();
   readonly root: Cell;
+  readonly curve = HYPERBOLIC;
+  readonly mid = TILE.mid;
+  readonly vertex = TILE.vertex;
 
   constructor() {
     this.root = this.intern(canonical(ZONE).m);
@@ -84,7 +122,7 @@ export class Tiling {
   neighbor(cell: Cell, edge: number) {
     const known = cell.next[edge];
     if (known) return known;
-    let m = cell.m;
+    let m = cell.m!;
     for (let i = 0; i < edge; i++) m = zturn(m);
     const c = canonical(zmmul(m, ZHALF));
     const n = this.intern(c.m);
@@ -114,24 +152,7 @@ export class Tiling {
   }
 
   locate(pose: M3, cell: Cell) {
-    for (let guard = 0; guard < 64; guard++) {
-      const p = origin(pose);
-      let best = -1;
-      let bestD = -p[2];
-      for (let e = 0; e < 4; e++) {
-        const d = minkowski(p, origin(this.step(cell, e).rel));
-        if (d > bestD + 1e-12) {
-          bestD = d;
-          best = e;
-        }
-      }
-      if (best < 0) break;
-      const s = this.step(cell, best);
-      mul(invert(s.rel), pose, pose);
-      renormalize(pose);
-      cell = s.cell;
-    }
-    return cell;
+    return locateIn(this, pose, cell);
   }
 
   prune(keep: Set<Cell>, limit: number) {

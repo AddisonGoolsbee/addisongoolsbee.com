@@ -4,7 +4,7 @@ import { color, faceted, paint, toon, withOutline } from "../../engine/style";
 import { DOOR, M, POST, WALL, along } from "./layout";
 import { PLINTH, SPIRE } from "./plan";
 
-const slab = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, segs = 1) => {
+export const slab = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, segs = 1) => {
   const g = new BoxGeometry(x1 - x0, y1 - y0, z1 - z0, 1, 1, segs);
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   const flat = g.toNonIndexed();
@@ -12,7 +12,7 @@ const slab = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: nu
   return flat;
 };
 
-const finish = (parts: BufferGeometry[], tint: string, jitter = 0.05) => {
+export const finish = (parts: BufferGeometry[], tint: string, jitter = 0.05) => {
   const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
   parts.forEach((p) => p.dispose());
   return paint(faceted(g), tint, jitter);
@@ -81,13 +81,13 @@ export function postGeometry(sides = 8) {
   return finish([g, cap], "plum-deep", 0.05);
 }
 
-export function frameModel() {
+export function frameModel(door = DOOR, tint = "lagoon-deep") {
   const group = new Group();
-  const w = DOOR.width / 2;
+  const w = door.width / 2;
   const post = 0.16;
   const depth = 0.34;
-  const parts = [slab(-w - post, -w, -depth / 2, depth / 2, 0, DOOR.height + post), slab(w, w + post, -depth / 2, depth / 2, 0, DOOR.height + post), slab(-w - post, w + post, -depth / 2, depth / 2, DOOR.height, DOOR.height + post)];
-  const g = finish(parts, "lagoon-deep", 0.04);
+  const parts = [slab(-w - post, -w, -depth / 2, depth / 2, 0, door.height + post), slab(w, w + post, -depth / 2, depth / 2, 0, door.height + post), slab(-w - post, w + post, -depth / 2, depth / 2, door.height, door.height + post)];
+  const g = finish(parts, tint, 0.04);
   group.add(withOutline(new Mesh(g, toon("#ffffff", { vertexColors: true }))));
   const sill = finish([slab(-w, w, -depth / 2, depth / 2, -0.02, 0.012)], "gold", 0.02);
   group.add(new Mesh(sill, toon("#ffffff", { vertexColors: true })));

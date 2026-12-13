@@ -4,7 +4,8 @@ import { ink, surface, type HyperUniforms } from "./warp";
 
 interface Part {
   mesh: InstancedMesh;
-  outline: InstancedMesh | null;
+  all: InstancedMesh[];
+  surfaces: InstancedMesh[];
   count: number;
 }
 
@@ -38,26 +39,27 @@ export class Parts {
     this.group.name = "hyper-parts";
   }
 
-  define(name: string, geometry: BufferGeometry, o: { capacity: number; tint?: Color; glow?: number; clear?: number; outline?: boolean }) {
-    const mesh = new InstancedMesh(geometry, surface(this.u, { tint: o.tint, glow: o.glow, clear: o.clear, vertexColors: !!geometry.getAttribute("color") }), o.capacity);
-    mesh.frustumCulled = false;
-    mesh.count = 0;
-    mesh.name = name;
-    mesh.raycast = () => {};
-    mesh.renderOrder = -2000;
-    this.group.add(mesh);
-    let outline: InstancedMesh | null = null;
-    if (o.outline !== false) {
-      hullNormals(geometry);
-      outline = new InstancedMesh(geometry, ink(this.u), o.capacity);
-      outline.instanceMatrix = mesh.instanceMatrix;
-      outline.frustumCulled = false;
-      outline.renderOrder = -2000;
-      outline.count = 0;
-      outline.raycast = () => {};
-      this.group.add(outline);
+  define(name: string, geometry: BufferGeometry, o: { capacity: number; tint?: Color; glow?: number; clear?: number; outline?: boolean; images?: number[]; lift?: { value: number } }) {
+    const images = o.images ?? (this.u.hCurve.value > 0 ? [0, 1] : [0]);
+    if (o.outline !== false) hullNormals(geometry);
+    const all: InstancedMesh[] = [];
+    const surfaces: InstancedMesh[] = [];
+    const add = (mesh: InstancedMesh) => {
+      if (all.length) mesh.instanceMatrix = all[0].instanceMatrix;
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      mesh.raycast = () => {};
+      mesh.renderOrder = -2000;
+      this.group.add(mesh);
+      all.push(mesh);
+      return mesh;
+    };
+    for (const image of images) {
+      surfaces.push(add(new InstancedMesh(geometry, surface(this.u, { tint: o.tint, glow: o.glow, clear: o.clear, vertexColors: !!geometry.getAttribute("color"), image, lift: o.lift }), o.capacity)));
+      if (o.outline !== false) add(new InstancedMesh(geometry, ink(this.u, image, o.lift), o.capacity));
     }
-    this.parts.set(name, { mesh, outline, count: 0 });
+    all[0].name = name;
+    this.parts.set(name, { mesh: all[0], all, surfaces, count: 0 });
   }
 
   begin() {
@@ -74,8 +76,8 @@ export class Parts {
 
   end() {
     for (const p of this.parts.values()) {
-      p.mesh.count = p.count;
-      if (p.outline) p.outline.count = p.count;
+      for (const m of p.all) m.count = p.count;
+      if (p.mesh.instanceColor) for (const m of p.surfaces) m.instanceColor = p.mesh.instanceColor;
       p.mesh.instanceMatrix.needsUpdate = true;
       if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
     }
@@ -92,7 +94,7 @@ export class Parts {
     for (const [name, p] of this.parts) {
       const g = p.mesh.geometry;
       const tris = (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-      per[name] = p.count * tris * (p.outline ? 2 : 1);
+      per[name] = p.count * tris * p.all.length;
     }
     return per;
   }
@@ -100,8 +102,7 @@ export class Parts {
   dispose() {
     for (const p of this.parts.values()) {
       p.mesh.geometry.dispose();
-      (p.mesh.material as { dispose(): void }).dispose();
-      (p.outline?.material as { dispose(): void } | undefined)?.dispose();
+      for (const m of p.all) (m.material as { dispose(): void }).dispose();
       p.mesh.dispose();
     }
     this.parts.clear();

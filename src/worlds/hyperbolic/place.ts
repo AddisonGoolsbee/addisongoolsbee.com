@@ -33,7 +33,9 @@ import {
   wallGeometry,
 } from "./build";
 import { DOOR, ENTRANCE, M, POST, R, SIGHT, WALL, along, edgeKind, hashKey, type EdgeKind } from "./layout";
+import { loop } from "./loop";
 import { makePlan, pair, type Pickup } from "./plan";
+import { mountSphere } from "./sphere/place";
 
 export interface PlaceHost {
   scene: Scene;
@@ -306,7 +308,7 @@ export function mountHyperbolic(host: PlaceHost) {
       return tiling.root.key;
     },
     intrusions() {
-      const mine = new Set<Object3D>([group, frame, skyWindow, mask.mesh, jug.object]);
+      const mine = new Set<Object3D>([group, frame, skyWindow, mask.mesh, jug.object, ...sphere.objects]);
       const room = new Box3(new Vector3(ENTRANCE.origin.x - 10, -1, ENTRANCE.origin.z + 0.02), new Vector3(ENTRANCE.origin.x + 10, 6, ENTRANCE.origin.z + 10));
       const out: string[] = [];
       host.scene.traverse((o) => {
@@ -391,17 +393,22 @@ export function mountHyperbolic(host: PlaceHost) {
 
   if (import.meta.env.DEV) (window as unknown as { __hyper?: typeof probe }).__hyper = probe;
 
+  const sphere = mountSphere(host, [group, frame, skyWindow, mask.mesh, jug.object]);
+
   return {
     space,
     probe,
+    sphere,
     step() {
       const t = performance.now();
       space.update();
       if (space.version !== built) rebuild();
       track();
       cost += performance.now() - t;
+      sphere.step();
     },
     frame() {
+      sphere.frame();
       const t = performance.now();
       space.frame();
       const toDoor = dir.subVectors(ENTRANCE.origin, host.camera.position);
@@ -422,6 +429,7 @@ export function mountHyperbolic(host: PlaceHost) {
       costFrames++;
     },
     dispose() {
+      sphere.dispose();
       if (import.meta.env.DEV) delete (window as unknown as { __hyper?: typeof probe }).__hyper;
       offs.forEach((off) => off());
       jug.dispose();
@@ -437,31 +445,6 @@ export function mountHyperbolic(host: PlaceHost) {
       group.removeFromParent();
       boxGeometry.dispose();
     },
-  };
-}
-
-function loop(order: string[], unlock: string) {
-  let at = -1;
-  let way = 0;
-  let steps = 0;
-  return (key: string) => {
-    const i = order.indexOf(key);
-    if (i < 0) {
-      at = -1;
-      steps = 0;
-      return;
-    }
-    if (at >= 0) {
-      const d = (i - at + order.length) % order.length;
-      const s = d === 1 ? 1 : d === order.length - 1 ? -1 : 0;
-      steps = s !== 0 && (way === 0 || s === way) ? steps + 1 : s === 0 ? 0 : 1;
-      way = s;
-    } else {
-      way = 0;
-      steps = 0;
-    }
-    at = i;
-    if (steps >= order.length) pocket.unlock(unlock);
   };
 }
 
