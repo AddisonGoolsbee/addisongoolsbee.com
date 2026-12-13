@@ -6,9 +6,11 @@ import { seek } from "./r2finds.mjs";
 const hover = (h) => h.page.evaluate(() => document.querySelector("[data-testid=moon-world]")?.dataset.hover ?? "");
 const found = (h) => h.page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}"));
 
-async function toDoor(h) {
-  await toMoon(h);
-  await lock(h);
+export async function toDoor(h, { start = true } = {}) {
+  if (start) {
+    await toMoon(h);
+    await lock(h);
+  }
   const r = await navTo(h, TARGETS.rope, { stop: 1.6, label: "to rope", maxMs: 80000 });
   h.mark("arrived rope", r && r.d);
   await h.hold("KeyS", 250);
