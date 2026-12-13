@@ -5,13 +5,15 @@ type Fold = {
   cell(): string;
   open(angle: number): void;
   origin(): number[];
-  stand(x: number, y: number, z: number, cell: string): void;
+  stand(x: number, y: number, z: number, cell: string, up?: [number, number, number]): void;
   face(x: number, y: number, z: number): void;
   jugCell(id: string): string | null;
   jugSize(id: string): number | null;
   put(id: string, x: number, y: number, z: number, cell: string, push?: [number, number, number]): void;
   feet(): number[];
   layout(): string;
+  up(): number[];
+  exit(): number;
 };
 
 type Probe = {
@@ -64,7 +66,9 @@ async function walk(page: Page, until: (route: string) => boolean, max = 400, ke
   return data(page, "foldRoute");
 }
 
-const stand = (page: Page, x: number, y: number, z: number, cell: string) => page.evaluate(([px, py, pz, c]) => window.__lab.fold.stand(px, py, pz, c), [x, y, z, cell] as const);
+const stand = (page: Page, x: number, y: number, z: number, cell: string, up: [number, number, number] = [0, 1, 0]) =>
+  page.evaluate(([px, py, pz, c, u]) => window.__lab.fold.stand(px, py, pz, c, u), [x, y, z, cell, up] as const);
+const up = (page: Page) => page.evaluate(() => window.__lab.fold.up());
 const feet = (page: Page) => page.evaluate(() => window.__lab.fold.feet());
 const count = (route: string, id: string) => route.split(" ").filter((r) => r === id).length;
 
@@ -272,6 +276,53 @@ test("the round room wraps forwards, and backing out of it lands in lost and fou
   await expect(page.getByTestId("lost")).toBeVisible();
 });
 
+test("the round room keeps well under the pass budget looking along its wraps", async ({ page }) => {
+  await open(page);
+  for (const [x, z, tx, tz] of [
+    [-23.8, 40.3, -19, 40],
+    [-22.3, 42.2, -21.8, 36],
+    [-24.2, 42.4, -19.5, 37.5],
+  ]) {
+    await stand(page, x, 0, z, "torus");
+    await faceFold(page, tx, 1.3, tz);
+    await frames(page, 4);
+    expect(Number(await data(page, "foldPasses"))).toBeLessThan(18);
+  }
+});
+
+test("the plum door turns the room on its side, and its stairs climb the wall to a room that is upright", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stand(page, 3.4, 0, 2.6, "foyer");
+  await faceFold(page, 8, 1.6, 2.6);
+  await walk(page, (r) => r.endsWith("sideways:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "sideways");
+  await expect.poll(async () => (await up(page))[0]).toBeGreaterThan(0.99);
+  await stand(page, -3, -19.25, 1.6, "sideways", [1, 0, 0]);
+  await faceFold(page, -1.4, -19.25, 9);
+  await walk(page, (r) => r.endsWith("sideways-out:a"), 900);
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "mirrorA");
+  await expect.poll(async () => (await up(page))[1]).toBeGreaterThan(0.99);
+});
+
+test("the mirror is a room you walk into, and its reflection has a door that leads into the jug", async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stand(page, 39.5, 0, -31.4, "mirrorA");
+  await faceFold(page, 44, 1.6, -31.4);
+  await walk(page, (r) => r.endsWith("mirror:a"));
+  await expect(lab(page)).toHaveAttribute("data-fold-cell", "mirrorB");
+  await expect.poll(() => page.evaluate(() => window.__lab.fold.exit())).toBeGreaterThan(2.2);
+  await stand(page, -12, 0, -41.6, "mirrorB");
+  await faceFold(page, -12, 1.6, -36);
+  await page.keyboard.down("KeyW");
+  await expect(page).toHaveURL(/\/inside$/, { timeout: 30_000 });
+  await page.keyboard.up("KeyW");
+  await expect(page.getByTestId("inside")).toHaveAttribute("data-ready", "1");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __inside: { feet(): { grounded: boolean } } }).__inside.feet().grounded), { timeout: 20_000 }).toBe(true);
+  await expect(page).toHaveURL(/\/inside$/);
+});
+
 test.describe("with only the lab key", () => {
   test.use({ access: "none" });
 
@@ -283,5 +334,16 @@ test.describe("with only the lab key", () => {
     await walk(page, (r) => r.endsWith("back-out"), 400, "KeyS");
     await expect(lab(page)).toHaveAttribute("data-fold-cell", "foyer");
     await expect(page).toHaveURL(/\/lab$/);
+  });
+
+  test("without the inside key, the door in the reflection stays stuck", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["lab"] })));
+    await open(page);
+    await stand(page, -12, 0, -41.6, "mirrorB");
+    await faceFold(page, -12, 1.6, -36);
+    await hold(page, "KeyW", async () => false, 120);
+    await expect(lab(page)).toHaveAttribute("data-fold-cell", "mirrorB");
+    await expect(page).toHaveURL(/\/lab$/);
+    expect(await page.evaluate(() => window.__lab.fold.exit())).toBeLessThan(0.1);
   });
 });

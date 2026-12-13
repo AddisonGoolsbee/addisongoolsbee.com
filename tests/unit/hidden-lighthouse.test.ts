@@ -113,9 +113,10 @@ describe("the bird shelf on the tower", () => {
     }
   });
 
-  it("will not let you lift the buoy into place", () => {
+  it("will not let you pick the buoy up; it only moves when shoved", () => {
     const s = lighthouse(at(BUOY.a, BUOY.r + 1, 0));
     s.run(0.5);
+    expect([...s.targets.keys()].filter((id) => id.includes("buoy"))).toEqual([]);
     s.grab("lighthouse-buoy");
     s.run(1.5);
     expect(s.body("lighthouse-buoy").position.y).toBeLessThan(BUOY.h / 2 + 0.15);

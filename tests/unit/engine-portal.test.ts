@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3, Vector4 } from "three";
-import { CharacterController, Grabber, World, box, sphere, uniform } from "../../src/engine/physics3d";
+import { CHARACTER, CharacterController, Grabber, World, box, sphere, uniform } from "../../src/engine/physics3d";
 import { clipPlane, createPortals, crossing, frame, link, oblique, scaleShape } from "../../src/engine/portal";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -151,6 +151,8 @@ describe("portal travel", () => {
     steps(world, 60);
     expect(c.eye(1).y / eye0).toBeCloseTo(2, 1);
     expect(c.o.radius).toBeCloseTo(0.6, 6);
+    expect(c.o.standoff).toBeCloseTo(CHARACTER.standoff * 2, 6);
+    expect(c.o.head).toBeCloseTo(CHARACTER.head * 2, 6);
   });
 
   it("ignores a crossing from the back of a one way opening", () => {
