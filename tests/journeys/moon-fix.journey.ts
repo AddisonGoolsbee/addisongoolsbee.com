@@ -42,6 +42,30 @@ async function drag(page: Page, play: Play, px: number) {
   await play.sleep(150);
   return Number(await stat(page, "wheel")) - before;
 }
+async function edges(page: Page, play: Play, id: RegExp, x: number, y: number) {
+  const on = async () => id.test((await stat(page, "hover")) ?? "");
+  const out: number[] = [];
+  for (const sign of [-1, 1]) {
+    let n = 0;
+    while (n < 40 && (await on())) {
+      await play.look(sign * x, sign * y, 80);
+      await play.sleep(60);
+      n += 2;
+    }
+    await play.look((-sign * x * n) / 2, (-sign * y * n) / 2, 200);
+    out.push(n);
+  }
+  return out;
+}
+
+async function gripNearSide(page: Page, play: Play) {
+  const [left, right] = await edges(page, play, /^wheel$/, 2, 0);
+  await play.look((right - left) / 2, 0, 200);
+  const [down, up] = await edges(page, play, /^wheel$/, 0, 2);
+  await play.look(0, -(down - 0.3 * (down + up)), 200);
+  await play.sleep(200);
+}
+
 const press = async (page: Page) => {
   await page.mouse.down();
   await page.waitForTimeout(90);
@@ -106,10 +130,11 @@ test("the hatch wheel without the vault key gives a little, stops and springs ba
   await play.typeMoonAndFly();
   await play.capture();
   await play.look(34, 0);
-  await play.walkTo(MOON.hatch, 1.8, 90_000);
+  await play.walkTo(MOON.hatch, 3.5, 90_000);
+  await approach(play, MOON.hatch as V3, 1.8);
   expect(await sweepFor(page, play, /^wheel$/, [-50, 50], [-70, -10]), "the wheel lights the crosshair").toBe(true);
-  await play.look(0, 8, 300);
-  expect(await stat(page, "hover"), "aiming into the wheel, not its edge").toBe("wheel");
+  await gripNearSide(page, play);
+  expect(await stat(page, "hover"), "aiming at the near side of the wheel").toBe("wheel");
   const seen: number[] = [];
   for (let d = 0; d < 3; d++) {
     await page.mouse.down();
@@ -138,12 +163,19 @@ test("with the vault key, every drag turns the wheel the way the hand moves unti
   await play.typeMoonAndFly();
   await play.capture();
   await play.look(34, 0);
-  await play.walkTo(MOON.hatch, 1.8, 90_000);
+  await play.walkTo(MOON.hatch, 3.5, 90_000);
+  await approach(play, MOON.hatch as V3, 1.8);
   expect(await sweepFor(page, play, /^wheel$/, [-50, 50], [-70, -10]), "the wheel lights the crosshair").toBe(true);
-  await play.look(0, 8, 300);
-  expect(await stat(page, "hover"), "aiming into the wheel, not its edge").toBe("wheel");
+  await gripNearSide(page, play);
+  expect(await stat(page, "hover"), "aiming at the near side of the wheel").toBe("wheel");
   const turns: number[] = [];
-  for (let d = 0; d < 24 && (await stat(page, "hatch")) === "closed"; d++) turns.push(await drag(page, play, 200));
+  for (let d = 0; d < 24 && (await stat(page, "hatch")) === "closed"; d++) {
+    if ((await stat(page, "hover")) !== "wheel") {
+      expect(await sweepFor(page, play, /^wheel$/, [-20, 20], [-20, 20], 4), "the wheel lights the crosshair again").toBe(true);
+      await gripNearSide(page, play);
+    }
+    turns.push(await drag(page, play, 200));
+  }
   console.log("turn per drag", turns.map((t) => t.toFixed(2)).join(" "));
   expect(turns.slice(0, -1).every((t) => t > 0.02) || turns.slice(0, -1).every((t) => t < -0.02), "every drag turns it the same way").toBe(true);
   await expect.poll(() => stat(page, "hatch"), { timeout: 10_000 }).not.toBe("closed");
