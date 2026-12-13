@@ -317,11 +317,6 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["steal-moon"],
   },
   {
-    hash: "5949ed4ed5a9fcb598b7720184d5598d5dcb87c8d0a2cb79a33bb434516e49f1",
-    id: "test-page",
-    onUnlock: WORDS["test-page"],
-  },
-  {
     hash: "53ceb2c078a0d5cad1762206977018477937a5efdedab546ca1cdcf17aef42a1",
     id: "choir",
     onUnlock: WORDS["choir"],

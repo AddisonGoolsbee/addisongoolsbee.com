@@ -18,7 +18,7 @@ test("the secrets page hides how far it scrolls, its bottom holds a word, and th
   await expect(blurb(page).getByText("Nice job finding this!")).toBeVisible();
   const box = page.locator(".blurb-scroll");
   await expect(box).not.toHaveAttribute("data-more");
-  expect(await box.evaluate((el) => el.offsetWidth - el.clientWidth)).toBe(0);
+  expect(await box.evaluate((el) => (el as HTMLElement).offsetWidth - el.clientWidth)).toBe(0);
   const bottom = page.getByTestId("page-bottom");
   await expect(bottom).not.toBeEmpty();
   await expect(bottom).not.toBeInViewport();
@@ -31,7 +31,7 @@ test("the secrets page hides how far it scrolls, its bottom holds a word, and th
   const wide = page.getByTestId("page-wide");
   await expect(wide).not.toBeEmpty();
   expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(1000);
-  await expect(wide).not.toBeInViewport();
+  expect(await inView(wide)).toBe(false);
   for (let i = 0; i < 20 && !(await inView(wide)); i++) await page.mouse.wheel(2500, 0);
   expect(await inView(wide)).toBe(true);
   await typeSecret(page, (await wide.textContent())!);
