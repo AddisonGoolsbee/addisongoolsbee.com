@@ -5,10 +5,12 @@ import { leftCleanly, openInRoom, untilState } from "./arcade-reaction-kit";
 test.describe.configure({ timeout: 90_000 });
 
 async function echo(page: Page, game: Locator) {
-  for (const side of (await game.getAttribute("data-seq"))!) await page.keyboard.press(side === "0" ? "ArrowLeft" : "ArrowRight");
+  for (const side of (await game.getAttribute("data-seq"))!) await page.keyboard.press(BELL_KEYS[Number(side)]);
 }
 
-test("echo sings a sequence, takes it back, grows, and ends on a wrong bell", async ({ page }) => {
+const BELL_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+
+test("echo sings a sequence, takes it back, grows, a wrong bell costs a heart and the third ends it", async ({ page }) => {
   await page.goto("/arcade?solo=echo");
   const game = page.getByTestId("echo");
   await expect(game).toHaveAttribute("data-state", "ready");
@@ -20,8 +22,12 @@ test("echo sings a sequence, takes it back, grows, and ends on a wrong bell", as
   await expect(game).toHaveAttribute("data-score", "3");
   await untilState(game, "input", 120);
   await expect(game).toHaveAttribute("data-length", "4");
-  const first = (await game.getAttribute("data-seq"))![0];
-  await page.keyboard.press(first === "0" ? "ArrowRight" : "ArrowLeft");
+  for (const lives of ["2", "1", "0"]) {
+    const first = (await game.getAttribute("data-seq"))![0];
+    await page.keyboard.press(first === "0" ? "ArrowRight" : "ArrowLeft");
+    await expect(game).toHaveAttribute("data-lives", lives);
+    if (lives !== "0") await untilState(game, "input", 240);
+  }
   await expect(game).toHaveAttribute("data-state", "over");
   await expect(game).toHaveAttribute("data-cause", "wrong");
   await expect(page.getByTestId("arcade-solo")).toHaveAttribute("data-best", "3");
@@ -30,7 +36,7 @@ test("echo sings a sequence, takes it back, grows, and ends on a wrong bell", as
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("echo answers with taps on the two halves", async ({ page }) => {
+  test("echo answers with taps on the bells", async ({ page }) => {
     await page.goto("/arcade?solo=echo");
     const game = page.getByTestId("echo");
     await expect(game).toHaveAttribute("data-state", "ready");
