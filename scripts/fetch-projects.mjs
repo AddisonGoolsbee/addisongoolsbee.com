@@ -607,7 +607,7 @@ async function main() {
     const parts = [repo, ...(group?.also ?? []).map((n) => byName.get(n))];
     const counted = parts.map((r) => ({ repo: r, mine: mineOf(r) })).filter((p) => p.mine.length >= (p.repo.fork ? FORK_MIN : 1));
     if (!counted.length || counted[0].repo !== repo) continue;
-    const mine = counted.flatMap((p) => p.mine).sort((a, b) => a.time - b.time);
+    const mine = counted.flatMap((p, part) => p.mine.map((c) => ({ ...c, part }))).sort((a, b) => a.time - b.time);
     histories.set(repo.name, counted[0].mine);
     const base = mine[0].time;
     let prev = base;
@@ -634,6 +634,7 @@ async function main() {
       lang: mine.map((c) => langIndex(dominantLanguage(c.files))),
       subjects: mine.map((c) => truncate(c.subject)),
       hashes: mine.map((c) => c.hash.slice(0, 7)),
+      ...(counted.length > 1 ? { parts: mine.map((c) => c.part) } : {}),
     });
     if (!out.at(-1).also.length) delete out.at(-1).also;
   }
