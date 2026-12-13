@@ -150,7 +150,7 @@ export function buildLoft(layout: CardLayout) {
     new THREE.PlaneGeometry(1.5, 1.6),
     new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...mix("gold", "night", 0.4), THREE.SRGBColorSpace), transparent: true, opacity: 0.22, depthWrite: false }),
   );
-  spill.position.copy(at(0, 1.5, deck + 0.01));
+  spill.position.copy(at(0, 1.5, deck + 0.04));
   group.add(spill);
   const doorMat = toon({ color: mix("berry", "night", 0.62) });
   block([LOFT.doorHalf + 0.06, LOFT.doorHalf + 0.12], [0.72, 2.12], [deck + 0.02, deck + 2.45], doorMat);
