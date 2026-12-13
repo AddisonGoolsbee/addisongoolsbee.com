@@ -6,6 +6,7 @@ import { pocket } from "../../pocket";
 import { KEYS } from "../../secrets/keys";
 import "./pocket";
 import { catalog, type ArcadeGame } from "./catalog";
+import { Board } from "./Board";
 import { Legend, legendSize } from "./Legend";
 import { createLocks } from "./locks";
 import { withRewards } from "./rewards";
@@ -13,7 +14,7 @@ import type { Room } from "./room/scene";
 import { headerBeside, screenSize } from "./room/screen";
 import { gameStation, homeStation, layout, type Station } from "./room/stations";
 import { clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "./scores";
-import type { ArcadeHost, ArcadeMeta, ArcadeMount } from "./types";
+import type { ArcadeHost, ArcadeLegend, ArcadeMeta, ArcadeMount } from "./types";
 
 function devStubs(): ArcadeGame[] {
   const w = window as unknown as { __arcadeStubs?: number; __arcadeStubFrames?: number };
@@ -62,6 +63,19 @@ const dateOf = (id: string) => {
 };
 
 type Mode = "room" | "entering" | "game";
+
+const CLAW_LEGEND: ArcadeLegend = {
+  goal: "Line the claw up over a prize, drop it, and carry it to the chute.",
+  keys: [
+    { input: ["arrows", "wasd"], does: "move the claw" },
+    { input: ["mouse"], does: "move the claw" },
+    { input: ["space", "click"], does: "drop" },
+  ],
+  touch: [
+    { input: ["drag"], does: "move the claw" },
+    { input: ["tap"], does: "drop" },
+  ],
+};
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const coarse = () => window.matchMedia("(pointer: coarse)").matches;
@@ -161,6 +175,13 @@ const Arcade: Component = () => {
   const readShowcases = () => Object.fromEntries(games.map((g) => [g.meta.id, g.meta.showcase?.(localStorage)]));
   const [showcases, setShowcases] = createSignal(readShowcases());
   const [roomReady, setRoomReady] = createSignal(false);
+  const [clawOn, setClawOn] = createSignal(false);
+  const [boardOpen, setBoardOpen] = createSignal(false);
+  const openBoard = (on: boolean) => {
+    setBoardOpen(on);
+    room?.hold(on);
+  };
+  const [clawLegend, setClawLegend] = createSignal(false);
   let canvas!: HTMLCanvasElement;
   let shell!: HTMLDivElement;
   let room: Room | undefined;
@@ -188,6 +209,7 @@ const Arcade: Component = () => {
         room?.coin();
         pocket.give("token");
       }
+      openBoard(true);
       return;
     }
     if (station.kind !== "game") return;
@@ -228,6 +250,10 @@ const Arcade: Component = () => {
         onActivate: (i) => void activate(i),
         onUnveil: locks.see,
         onReset: reset,
+        onClaw: (on) => {
+          setClawOn(on);
+          setClawLegend(on);
+        },
         handoff: (route, h) => leave(navigate, route, h, canvas),
         rendered: dissolve,
       });
@@ -267,7 +293,19 @@ const Arcade: Component = () => {
     onCleanup(() => (document.title = previous));
   });
 
+  const closeClawLegend = (e: Event) => {
+    if (e instanceof KeyboardEvent && (e.code === "Escape" || MODIFIERS.has(e.key))) return;
+    if (clawLegend()) setClawLegend(false);
+  };
+  window.addEventListener("keydown", closeClawLegend, true);
+  window.addEventListener("pointerdown", closeClawLegend, true);
+  onCleanup(() => {
+    window.removeEventListener("keydown", closeClawLegend, true);
+    window.removeEventListener("pointerdown", closeClawLegend, true);
+  });
+
   const onKey = (e: KeyboardEvent) => {
+    if (boardOpen() && e.code === "Escape") openBoard(false);
     if (current() && e.code === "Escape" && !e.metaKey && !e.ctrlKey && !e.altKey) exit();
   };
   window.addEventListener("keydown", onKey);
@@ -396,7 +434,29 @@ const Arcade: Component = () => {
         class="absolute inset-0 h-full w-full touch-none"
         onPointerDown={() => mode() === "game" && exit()}
       />
-      <Show when={!current()}>
+      <Show when={boardOpen()}>
+        <Board
+          rows={games.filter((g) => !locks.veiled(g.meta)).map((g) => ({ id: g.meta.id, title: g.meta.title, accent: g.meta.accent, unit: g.meta.unit, best: bests()[g.meta.id], date: dateOf(g.meta.id) }))}
+          close={() => openBoard(false)}
+        />
+      </Show>
+      <Show when={clawOn()}>
+        <div data-testid="arcade-claw" class="pointer-events-none absolute inset-0 z-10">
+          <div class="absolute inset-x-0 top-0 p-3 sm:p-5">
+            <button
+              data-testid="arcade-claw-exit"
+              onClick={() => room?.leaveClaw()}
+              class="press pointer-events-auto rounded-full bg-moonlit px-4 py-2 text-base font-bold text-ink hover:scale-105 2xl:px-6 2xl:py-3 2xl:text-xl"
+            >
+              ← Back
+            </button>
+          </div>
+          <div class="absolute inset-x-0 bottom-[6%] mx-auto h-[min(60vh,440px)] w-[min(92vw,560px)]">
+            <Legend title="Claw machine" legend={CLAW_LEGEND} touch={coarse()} open={clawLegend()} size={legendSize(Math.min(window.innerWidth, 560))} />
+          </div>
+        </div>
+      </Show>
+      <Show when={!current() && !clawOn()}>
         <div class="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 transition-opacity duration-300 sm:p-5" classList={{ "opacity-0": mode() === "entering" }}>
           <HomePill
             scene={() => shell}

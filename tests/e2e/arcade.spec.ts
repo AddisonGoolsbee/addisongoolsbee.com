@@ -40,7 +40,7 @@ async function distinctColors(page: Page, testId: string) {
 }
 
 type Oddities = {
-  claw: { phase: string; credits: number };
+  claw: { phase: string; credits: number; won: number; x: number; z: number; prizes: number[][] };
   tilts: Record<string, number>;
   loose: { item: string; y: number }[];
   jugs: { id: string; spilling: boolean; at: number[] }[];
@@ -419,6 +419,18 @@ test.describe("arcade room", () => {
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\btoken\b/);
     expect(await probe(page, () => (window as unknown as { __arcade: Probe }).__arcade.thrown())).toBe(1);
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    const board = page.getByTestId("arcade-board");
+    await expect(board).toBeInViewport({ ratio: 1 });
+    await expect(board.getByRole("listitem").filter({ hasText: "Juggle" })).toContainText("5 points");
+    await expect(board.getByRole("listitem")).toHaveCount(games.length);
+    const sheet = (await board.locator(".sheet").boundingBox())!;
+    const view = page.viewportSize()!;
+    expect(sheet.width * sheet.height).toBeGreaterThan(view.width * view.height * 0.8);
+    await page.keyboard.press("Escape");
+    await expect(board).toHaveCount(0);
+    await pressAt(page, "board");
+    await page.getByTestId("arcade-board-close").click();
+    await expect(board).toHaveCount(0);
   });
 
   test("the board keeps the token to itself until something has been scored", async ({ page }) => {
@@ -595,6 +607,39 @@ test.describe("arcade oddities", () => {
     await expect.poll(async () => (await odd(page)).claw.phase, { timeout: 20_000 }).toBe("ready");
     await expect.poll(() => pocketCall(page, "found", "arcade-credit")).toBe(true);
     expect(await pocketCall(page, "has", "arcade-slug")).toBe(false);
+  });
+
+  test("the claw machine takes a coin, follows the mouse, and a drop over a prize lands it in the chute", async ({ page }) => {
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 2.6));
+    const c = await aimAt(page, "claw");
+    await page.mouse.click(c.x, c.y);
+    await expect(page.getByTestId("arcade-claw")).toBeVisible();
+    await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "true");
+    await expect.poll(async () => (await odd(page)).claw.phase).toBe("ready");
+    await page.waitForTimeout(1000);
+    const prize = (await odd(page)).claw.prizes[0];
+    const [x, y] = await page.evaluate(([px, py, pz]) => (window as unknown as { __arcade: { screenOf(x: number, y: number, z: number): number[] } }).__arcade.screenOf(px, py, pz), prize);
+    await page.mouse.move(x, y, { steps: 8 });
+    await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "true");
+    await page.keyboard.press("ArrowLeft");
+    await page.mouse.move(x + 1, y);
+    await page.mouse.move(x, y);
+    await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "false");
+    let last = "";
+    await expect
+      .poll(async () => {
+        const { x: cx, z: cz } = (await odd(page)).claw;
+        const now = `${cx.toFixed(3)} ${cz.toFixed(3)}`;
+        const still = now === last;
+        last = now;
+        return still;
+      }, { intervals: [400], timeout: 15_000 })
+      .toBe(true);
+    await page.mouse.click(x, y);
+    await expect.poll(async () => (await odd(page)).claw.phase).not.toBe("ready");
+    await expect.poll(async () => (await odd(page)).claw.won, { timeout: 25_000 }).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("arcade-claw")).toHaveCount(0);
   });
 
   test("walking a jug off the stool spills it into the claw machine and shorts it", async ({ page }) => {

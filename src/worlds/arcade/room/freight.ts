@@ -20,7 +20,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 
 type Ride = { kind: "in"; t: number; rise: number; speed: number; seconds: number } | { kind: "out"; t: number; from: THREE.Vector3 } | { kind: "stand"; t: number };
 
-export function createFreight(o: { physics: World; world: THREE.Group; scene: THREE.Scene }) {
+export function createFreight(o: { physics: World; world: THREE.Group; scene: THREE.Scene; lock: THREE.Object3D; open: () => boolean; rattle: () => void }) {
   const frame = frameOf("freight", "arcade");
   const shell = placeOn(new THREE.Group(), frame);
   const live = placeOn(new THREE.Group(), frame);
@@ -58,6 +58,10 @@ export function createFreight(o: { physics: World; world: THREE.Group; scene: TH
   sign.position.set(0, H + 0.3, -D - 0.02);
   sign.rotation.y = Math.PI;
   shell.add(sign);
+  const lock = o.lock;
+  lock.position.set(0.17, 1.45, -D - 0.06);
+  lock.rotation.set(0.12, Math.PI, 0);
+  shell.add(lock);
 
   const seatLocal = new THREE.Vector3(0, 0, -FREIGHT.seat);
   const pod = buildCapsule();
@@ -116,6 +120,8 @@ export function createFreight(o: { physics: World; world: THREE.Group; scene: TH
   const local = new THREE.Vector3();
   let ride: Ride | null = null;
   let armed = true;
+  let jiggle = 0;
+  let wasAt = false;
 
   const podEye = (out: THREE.Vector3) => pod.localToWorld(out.set(0, FREIGHT.eye, 0));
   const seat = () => live.localToWorld(seatLocal.clone());
@@ -144,10 +150,19 @@ export function createFreight(o: { physics: World; world: THREE.Group; scene: TH
       const away = Math.hypot(local.x - seatLocal.x, local.z - seatLocal.z);
       if (away > ARM_AT) armed = true;
       const doorway = Math.abs(local.x) < NEAR.x && local.z > -D - NEAR.out && local.z < -D + NEAR.in;
-      if (!doorway || this.riding) target = 0;
+      const open = o.open() || ride !== null;
+      lock.visible = !open;
+      if (!open && doorway && !wasAt) {
+        jiggle = 0.6;
+        o.rattle();
+      }
+      wasAt = doorway;
+      jiggle = Math.max(0, jiggle - dt);
+      if (!doorway || this.riding || !open) target = 0;
       else if (Math.abs(swing) < 0.2) target = local.z < -D ? LEAF.open : -LEAF.open;
       swing += Math.sign(target - swing) * Math.min(Math.abs(target - swing), LEAF.rate * dt);
-      const boarding = armed && !ride && away < SEAT_ZONE;
+      if (!open) swing = Math.sin(jiggle * 60) * 0.04 * jiggle;
+      const boarding = open && armed && !ride && away < SEAT_ZONE;
       if (!ride) return { boarding, leaving: null };
       ride.t += dt;
       if (ride.kind === "in") {
@@ -180,7 +195,7 @@ export function createFreight(o: { physics: World; world: THREE.Group; scene: TH
       rel.offset[1] = leaving.y;
       return { edge: "freight", ...rel, phase: "ride", t: FREIGHT.cut };
     },
-    probe: () => ({ ride: ride?.kind ?? "", pod: pod.position.y, swing }),
+    probe: () => ({ ride: ride?.kind ?? "", pod: pod.position.y, swing, locked: lock.visible }),
     dispose() {
       offStep();
     },
