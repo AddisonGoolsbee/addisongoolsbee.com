@@ -7,17 +7,10 @@ in vec3 a_color;
 in vec2 a_pos;
 in vec4 a_xf;
 uniform vec2 u_view;
-uniform float u_shadow;
 uniform int u_looseStart;
 out vec4 v_color;
-out vec3 v_bary;
-out float v_rim;
-const vec3 BARY[6] = vec3[6](vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1));
 void main() {
   int k = gl_VertexID == 3 ? 0 : gl_VertexID == 4 ? 2 : gl_VertexID == 5 ? 3 : gl_VertexID;
-  bool quad = a_v23.zw != a_v23.xy;
-  v_bary = BARY[gl_VertexID];
-  if (quad) v_bary += gl_VertexID < 3 ? vec3(0, 9, 0) : vec3(0, 0, 9);
   vec2 p = k == 0 ? a_v01.xy : k == 1 ? a_v01.zw : k == 2 ? a_v23.xy : a_v23.zw;
   float cf = cos(a_xf.y);
   p *= a_xf.w;
@@ -25,23 +18,11 @@ void main() {
   float c = cos(a_xf.x);
   float s = sin(a_xf.x);
   vec2 w = a_pos + vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-  float lift = clamp(a_xf.z, 0.0, 1.0);
-  v_rim = clamp(lift * 1.6, 0.0, 1.0);
-  if (u_shadow > 0.5) {
-    if (lift <= 0.0 || a_xf.w <= 0.0) {
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      v_color = vec4(0.0);
-      return;
-    }
-    w += vec2(1.0, 1.5) + lift * vec2(5.0, 8.0);
-    v_color = vec4(0.102, 0.129, 0.22, 1.0) * (0.5 * lift);
-  } else {
-    float face = abs(cf);
-    float light = cf >= 0.0 ? mix(0.78, 1.0, face) : mix(0.78, 0.6, face);
-    vec3 base = mix(vec3(dot(a_color, vec3(0.299, 0.587, 0.114))), a_color, 1.12);
-    vec3 col = clamp(base, 0.0, 1.0) * light + vec3(0.08) * (1.0 - face) * step(0.0, cf);
-    v_color = vec4(col, 1.0);
-  }
+  float face = abs(cf);
+  float light = cf >= 0.0 ? mix(0.78, 1.0, face) : mix(0.78, 0.6, face);
+  vec3 base = mix(vec3(dot(a_color, vec3(0.299, 0.587, 0.114))), a_color, 1.12);
+  vec3 col = clamp(base, 0.0, 1.0) * light + vec3(0.08) * (1.0 - face) * step(0.0, cf);
+  v_color = vec4(col, 1.0);
   vec2 clip = w / u_view * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, gl_InstanceID >= u_looseStart ? 0.5 : -0.5, 1.0);
 }`;
@@ -49,14 +30,9 @@ void main() {
 const FRAG = `#version 300 es
 precision mediump float;
 in vec4 v_color;
-in vec3 v_bary;
-in float v_rim;
 out vec4 o_color;
 void main() {
-  vec3 d = v_bary / max(fwidth(v_bary), vec3(1e-4));
-  float edge = 1.0 - smoothstep(0.9, 1.9, min(d.x, min(d.y, d.z)));
-  vec3 ink = vec3(0.102, 0.129, 0.22) * v_color.a;
-  o_color = vec4(mix(v_color.rgb, ink, edge * v_rim), v_color.a);
+  o_color = v_color;
 }`;
 
 export interface Renderer {
@@ -92,7 +68,6 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "link");
   const uView = gl.getUniformLocation(prog, "u_view");
-  const uShadow = gl.getUniformLocation(prog, "u_shadow");
   const uLooseStart = gl.getUniformLocation(prog, "u_looseStart");
 
   const vao = gl.createVertexArray();
@@ -158,12 +133,8 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
       gl.uniform2f(uView, viewW, viewH);
       gl.uniform1i(uLooseStart, looseStart);
       gl.bindVertexArray(vao);
-      gl.disable(gl.DEPTH_TEST);
-      gl.uniform1f(uShadow, 1);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
-      gl.uniform1f(uShadow, 0);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
       gl.bindVertexArray(null);
       fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);

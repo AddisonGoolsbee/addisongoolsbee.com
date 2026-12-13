@@ -49,7 +49,7 @@ export const PERCH_STAIR = { x0: -11.85, x1: -10.65, z0: -13.4, steps: 17 };
 export const TRIBAR = { near: new Vector3(-7.5, PERCH.y, -19.96), heading: new Vector3(0.926, 0, -0.377).normalize(), side: 4.2, k: 0.107 };
 export const LANDING = { x0: -2.6, x1: -0.6, z0: -23.0, z1: -20.3 };
 export const LOCK = { x0: 6.6, x1: 11.85, z0: -23.85, z1: -14.8, tile: 0.75 };
-export const MASK = { x0: 6.6, x1: 11.85, z0: -14.6, z1: -6.65, door: { x0: 9.8, x1: 10.8 }, mouth: { y0: -3.5, y1: -1.6, half: 0.5, back: -7.5 }, lock: { x0: 8.6, x1: 9.8 }, rim: -8.15, depth: 1.3, height: 6.4, width: 4.6 };
+export const MASK = { x0: 6.6, x1: 11.85, z0: -14.6, z1: -6.65, door: { x0: 9.8, x1: 10.8 }, mouth: { y0: -3.5, y1: -1.6, half: 0.5, back: -7.5 }, lock: { x0: 8.6, x1: 9.8 }, rim: -8.65, depth: 1.3, height: 6.4, width: 4.6 };
 
 export const LAMPS = [
   { at: new Vector3(6.3, 14.6, -1.4), tint: "#ffd98a", power: 0.75, radius: 10 },

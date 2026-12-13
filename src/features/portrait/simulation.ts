@@ -41,6 +41,9 @@ const backOut = (s: number) => {
   return 1 + (c + 1) * u * u * u + c * u * u;
 };
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
+const CELL = 16;
+const cellKey = (cx: number, cy: number) => (cx + 4096) * 8192 + cy + 4096;
+const cell = (x: number, y: number) => cellKey(Math.floor(x / CELL), Math.floor(y / CELL));
 
 export interface SimOptions {
   portraitCap: number;
@@ -91,6 +94,8 @@ export class PortraitSim {
   private ledges: (Ledge | null)[] = [null, null];
   private piles: Float32Array[] = [new Float32Array(0), new Float32Array(0)];
   private rand: () => number;
+  private cells = new Map<number, number[]>();
+  private cellsFor = "";
   private n = 1;
   private nextLoose = 0;
 
@@ -453,6 +458,87 @@ export class PortraitSim {
     return hit;
   }
 
+  private brush(f: ParticleField) {
+    const r = this.rand;
+    const { x: rx, y: ry, w: rw, h: rh } = this.rect;
+    for (const { body, vx, vy } of f.movers) {
+      const b = body.bounds;
+      if (b.max.x < rx || b.min.x > rx + rw || b.max.y < ry || b.min.y > ry + rh) continue;
+      const push = 60 + 0.35 * Math.hypot(vx, vy);
+      for (let i = 0; i < this.portraitCount; i++) {
+        const m = this.mode[i];
+        if (m !== HOME && m !== RETURN) continue;
+        let x = this.homeX(i);
+        let y = this.homeY(i);
+        if (m === RETURN) {
+          const e = smooth(Math.min(1, (this.t - this.t0[i]) / this.dur[i]));
+          x = this.x[i] + (x - this.x[i]) * e;
+          y = this.y[i] + (y - this.y[i]) * e;
+        }
+        const d = f.contact(x, y, body);
+        if (d < 0) continue;
+        if (m === RETURN) this.freezeReturn(i);
+        this.x[i] = x + f.nx * d;
+        this.y[i] = y + f.ny * d;
+        this.kick(i, vx * 0.9 + f.nx * push, vy * 0.9 + f.ny * push - 60 * this.n);
+        f.free(i);
+        this.mode[i] = FLY;
+        this.callAt[i] = this.t + 0.35 + 0.45 * r();
+        this.dur[i] = 0.5 + 0.3 * r();
+      }
+    }
+  }
+
+  private facetCells() {
+    const key = `${this.portraitCount}:${this.rect.x}:${this.rect.y}:${this.rect.w}`;
+    if (key === this.cellsFor) return this.cells;
+    this.cellsFor = key;
+    this.cells.clear();
+    for (let i = 0; i < this.portraitCount; i++) {
+      const k = cell(this.homeX(i), this.homeY(i));
+      const list = this.cells.get(k);
+      if (list) list.push(i);
+      else this.cells.set(k, [i]);
+    }
+    return this.cells;
+  }
+
+  private sprinkle(f: ParticleField) {
+    const { x: rx, y: ry, w: rw, h: rh } = this.rect;
+    const reach = f.radius + rw / Math.sqrt(this.portraitCount) / 2;
+    let cells: Map<number, number[]> | null = null;
+    for (const p of f.peers()) {
+      for (let j = 0; j < p.capacity; j++) {
+        if (!p.alive[j] || p.asleep[j] || p.ghost[j]) continue;
+        const px = p.x[j];
+        const py = p.y[j];
+        if (px < rx || px > rx + rw || py < ry || py > ry + rh) continue;
+        const vx = p.vx[j];
+        const vy = p.vy[j];
+        const speed = Math.hypot(vx, vy);
+        if (speed < 120) continue;
+        cells ??= this.facetCells();
+        const cx = Math.floor(px / CELL);
+        const cy = Math.floor(py / CELL);
+        for (let ox = -1; ox <= 1; ox++)
+          for (let oy = -1; oy <= 1; oy++)
+            for (const i of cells.get(cellKey(cx + ox, cy + oy)) ?? []) {
+              if (this.mode[i] !== HOME) continue;
+              const hx = this.homeX(i);
+              const hy = this.homeY(i);
+              if (Math.hypot(hx - px, hy - py) > reach) continue;
+              this.x[i] = hx;
+              this.y[i] = hy;
+              this.kick(i, vx * 0.45, vy * 0.45 - 40 * this.n);
+              f.free(i);
+              this.mode[i] = FLY;
+              this.callAt[i] = this.t + 0.3 + 0.35 * this.rand();
+              this.dur[i] = 0.45 + 0.3 * this.rand();
+            }
+      }
+    }
+  }
+
   knockAll(strength: number) {
     const r = this.rand;
     for (let i = this.looseStart; i < this.capacity; i++) {
@@ -596,6 +682,8 @@ export class PortraitSim {
     const gm = Math.hypot(pull.x, pull.y);
     const ux = gm ? pull.x / gm : 0;
     const uy = gm ? pull.y / gm : 0;
+    if (this.portraitCount && f.movers.length) this.brush(f);
+    if (this.portraitCount) this.sprinkle(f);
     let active = 0;
     let portraitActive = 0;
     const end = this.capacity;

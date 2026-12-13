@@ -6,7 +6,7 @@ import { cut } from "../../src/worlds/illusions/kit";
 import { AMES, ATTIC, CELLAR, CORRIDOR, DRIVE_IN, LANDING, LEDGE, MASK, MIRROR, PEEP, PERCH, PERCH_STAIR, SHELL, SPOT, UPSTAIR, WING } from "../../src/worlds/illusions/layout";
 import { tribar } from "../../src/worlds/illusions/atrium";
 import { corridorHeight, corridorWidth } from "../../src/worlds/illusions/corridor";
-import { checker, lightAt, shadowAt } from "../../src/worlds/illusions/lock";
+import { checker, lightAt, maskDepth, maskOpen, shadowAt } from "../../src/worlds/illusions/lock";
 import { reflect } from "../../src/worlds/illusions/mirror";
 import { anamorphView, placePieces } from "../../src/worlds/illusions/loft";
 import { castScale, heldScale, SIZE } from "../../src/worlds/illusions/resize";
@@ -159,6 +159,20 @@ describe("the back rooms", () => {
     expect(t.eye.z).toBeLessThan(PERCH.z1 - 0.3);
   });
 
+  it("keeps the perch out of the sight lines to the triangle and the bridge a jump up from its edge", () => {
+    const t = tribar();
+    for (const c of [t.near, t.far, t.c1, t.c2]) {
+      const low = c.clone().setY(c.y - t.width(c) / 2);
+      const hit = t.eye.clone().lerp(low, (t.eye.y - PERCH.y) / (t.eye.y - low.y));
+      expect(hit.x > PERCH.x1 || hit.z > PERCH.z1 || hit.z < PERCH.z0).toBe(true);
+    }
+    const across = (p: Vector3) => Math.hypot(p.x - t.eye.x, p.z - t.eye.z);
+    const slope = (t.top.near.y - t.top.far.y) / (across(t.top.far) - across(t.top.near));
+    const step = t.top.near.y + slope * (across(t.top.near) - across(t.edge)) - PERCH.y;
+    expect(step).toBeGreaterThan(0.38);
+    expect(step).toBeLessThan(1.0);
+  });
+
   it("puts the glass case out of reach from the floor and the bridge at a walkable slope", () => {
     const t = tribar();
     expect(t.top.far.y - WING.y).toBeGreaterThan(1.8);
@@ -187,5 +201,10 @@ describe("the back rooms", () => {
     expect(MASK.door.x1).toBeLessThan(CELLAR.x1 - 0.3);
     expect(MASK.mouth.y1 - MASK.mouth.y0).toBeGreaterThan(1.8);
     expect(MASK.mouth.y0 - WING.y).toBeLessThan(1.38);
+  });
+
+  it("keeps the room behind the mouth hidden inside the hollow face", () => {
+    for (let x = MASK.door.x0 - 1.4; x <= MASK.door.x1 + 0.3; x += 0.02)
+      for (let y = WING.y; y <= MASK.mouth.y1 + 0.2; y += 0.02) if (!maskOpen(x, y)) expect(MASK.rim + maskDepth(x, y)).toBeLessThan(MASK.mouth.back - 0.1);
   });
 });

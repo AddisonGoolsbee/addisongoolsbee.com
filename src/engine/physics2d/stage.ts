@@ -236,7 +236,7 @@ export function createStage(M: MatterModule) {
       return { x: body.velocity.x * 60, y: body.velocity.y * 60 };
     },
     particles(capacity: number, o: FieldOptions) {
-      const f = new ParticleField(M, capacity, o, () => [...handles.values()], () => ({ x: gx, y: gy }));
+      const f = new ParticleField(M, capacity, o, () => [...handles.values()], () => ({ x: gx, y: gy }), () => [...fields].filter((p) => p !== f));
       fields.add(f);
       return {
         field: f,
@@ -280,6 +280,7 @@ const cellKey = (cx: number, cy: number) => (cx + 4096) * 8192 + cy + 4096;
 const SLEEP_SPEED = 20;
 const SLEEP_PULL = 100;
 const SLEEP_STEPS = 10;
+const MOVER_JUMP = 60;
 
 interface Pose {
   x: number;
@@ -287,6 +288,12 @@ interface Pose {
   a: number;
   min: { x: number; y: number };
   max: { x: number; y: number };
+}
+
+export interface Mover {
+  body: MBody;
+  vx: number;
+  vy: number;
 }
 
 export class ParticleField {
@@ -304,6 +311,9 @@ export class ParticleField {
   readonly mass: number;
   gravityScale: number;
   hits = 0;
+  nx = 0;
+  ny = 0;
+  movers: Mover[] = [];
   private still: Uint8Array;
   private solids = new Map<number, Handle[]>();
   private beds = new Map<number, number[]>();
@@ -312,8 +322,6 @@ export class ParticleField {
   private gx = 0;
   private gy = 0;
   private gm = 0;
-  private nx = 0;
-  private ny = 0;
 
   constructor(
     private M: MatterModule,
@@ -321,6 +329,7 @@ export class ParticleField {
     o: FieldOptions,
     private bodies: () => Handle[],
     private gravity: () => { x: number; y: number },
+    readonly peers: () => ParticleField[] = () => [],
   ) {
     this.x = new Float32Array(capacity);
     this.y = new Float32Array(capacity);
@@ -394,7 +403,7 @@ export class ParticleField {
       this.gy = uy;
       this.gm = gm;
     }
-    this.index();
+    this.index(dt);
     this.cascade();
     const r = this.radius;
     for (let i = 0; i < this.capacity; i++) {
@@ -430,9 +439,10 @@ export class ParticleField {
     else this.beds.set(key, [i]);
   }
 
-  private index() {
+  private index(dt: number) {
     const r = this.radius;
     this.solids.clear();
+    this.movers = [];
     const seen = new Set<number>();
     for (const h of this.bodies()) {
       const b = h.body;
@@ -448,6 +458,8 @@ export class ParticleField {
         }
       const last = this.poses.get(b.id);
       const pose = { x: b.position.x, y: b.position.y, a: b.angle, min: { ...min }, max: { ...max } };
+      const shift = last ? Math.hypot(pose.x - last.x, pose.y - last.y) : 0;
+      if (shift > 0 && shift < MOVER_JUMP) this.movers.push({ body: b, vx: (pose.x - last!.x) / dt, vy: (pose.y - last!.y) / dt });
       if (!b.isStatic && !b.isSleeping) this.rouse(min, max);
       else if (last && (Math.abs(last.x - pose.x) > 0.05 || Math.abs(last.y - pose.y) > 0.05 || Math.abs(last.a - pose.a) > 1e-4)) {
         this.rouse(last.min, last.max);
@@ -548,6 +560,18 @@ export class ParticleField {
       }
     }
     return best;
+  }
+
+  contact(px: number, py: number, root: MBody) {
+    const r = this.radius;
+    const b = root.bounds;
+    if (px < b.min.x - r || px > b.max.x + r || py < b.min.y - r || py > b.max.y + r) return -1;
+    const parts = root.parts.length > 1 ? root.parts.slice(1) : root.parts;
+    for (const part of parts) {
+      const d = this.depth(px, py, part, r);
+      if (d >= 0) return d;
+    }
+    return -1;
   }
 
   private inside(i: number, root: MBody) {

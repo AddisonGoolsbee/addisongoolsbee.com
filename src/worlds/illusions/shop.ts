@@ -69,14 +69,14 @@ function buildFace(kit: Kit, parent: Group, a: Ames, face: Face, holes: Hole[], 
   }
 }
 
-export function buildShop(ctx: Ctx): Room {
+export function* buildShop(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group, host, space, synth } = ctx;
   const { x0, x1, z0, z1, y, ceiling } = SHOP;
   kit.floor(x0, x1, z0, z1, y, 0.2, TONE.wood);
   kit.wallX(z0, x0, x1, y - 0.2, ceiling, 0.25, TONE.inner);
   kit.floor(BALCONY.x0, BALCONY.x1, z0, z1, BALCONY.y, 0.2, TONE.wood);
-  kit.block([0.2, BALCONY.y - y, z1 - z0], [BALCONY.x1 - 0.1, (BALCONY.y + y) / 2, (z0 + z1) / 2], TONE.wall);
-  kit.block([0.12, 0.1, z1 - z0], [BALCONY.x1 - 0.06, BALCONY.y - 0.04, (z0 + z1) / 2], TONE.trim, { solid: false });
+  kit.block([0.2, BALCONY.y - 0.2 - y, z1 - z0], [BALCONY.x1 - 0.1, (BALCONY.y - 0.2 + y) / 2, (z0 + z1) / 2], TONE.wall);
+  kit.block([0.12, 0.1, z1 - z0], [BALCONY.x1 - 0.03, BALCONY.y - 0.04, (z0 + z1) / 2], TONE.trim, { solid: false });
   kit.wallZ(x0, z0, z1, BALCONY.y, ceiling, 0.2, TONE.inner, [
     { a: PEEP.z - WINDOW.w / 2, b: PEEP.z + WINDOW.w / 2, c: PEEP.y - WINDOW.h / 2, d: PEEP.y + WINDOW.h / 2 },
     { a: AMES_DOOR.z0, b: AMES_DOOR.z1, c: BALCONY.y, d: BALCONY.y + AMES_DOOR.h },
@@ -86,6 +86,7 @@ export function buildShop(ctx: Ctx): Room {
   kit.block([1.0, 0.1, 1.0], [x0 + 0.6, BALCONY.y + 2.35, PEEP.z], TONE.dark);
   kit.block([0.06, 0.5, 0.06], [x0 + 0.13, PEEP.y, PEEP.z - 0.21], TONE.trim, { solid: false });
   kit.block([0.06, 0.5, 0.06], [x0 + 0.13, PEEP.y, PEEP.z + 0.21], TONE.trim, { solid: false });
+  yield;
 
   kit.block([1.5, 0.08, 0.75], [BENCH.x, y + 0.85, BENCH.z], TONE.plank);
   for (const [dx, dz] of [[-0.65, -0.3], [0.65, -0.3], [-0.65, 0.3], [0.65, 0.3]]) kit.block([0.08, 0.81, 0.08], [BENCH.x + dx, y + 0.405, BENCH.z + dz], TONE.dark);
@@ -95,16 +96,16 @@ export function buildShop(ctx: Ctx): Room {
   kit.block([LEDGE.x1 - LEDGE.x0, 0.15, LEDGE.z1 - LEDGE.z0], [(LEDGE.x0 + LEDGE.x1) / 2, LEDGE.y - 0.075, (LEDGE.z0 + LEDGE.z1) / 2], TONE.plank);
   kit.block([0.05, 0.05, LEDGE.z1 - LEDGE.z0], [LEDGE.x1 - 0.03, LEDGE.y + 0.5, (LEDGE.z0 + LEDGE.z1) / 2], TONE.trim, { solid: false });
   ctx.jug("jug-ledge", new Vector3(LEDGE.x0 + 0.55, LEDGE.y + 0.01, -1.9), 0.55);
+  yield;
 
   const a = amesSpec();
   const center = a.real(0, (AMES.above - AMES.below) / 2, (AMES.front + AMES.depth) / 2);
   const ames = new Group();
   group.add(ames);
-  buildFace(kit, ames, a, "floor", [], center);
-  buildFace(kit, ames, a, "ceiling", [HATCH], center);
-  buildFace(kit, ames, a, "left", [], center);
-  buildFace(kit, ames, a, "right", [], center);
-  buildFace(kit, ames, a, "back", [BACK_DOOR], center);
+  for (const [face, holes] of [["floor", []], ["ceiling", [HATCH]], ["left", []], ["right", []], ["back", [BACK_DOOR]]] as [Face, Hole[]][]) {
+    buildFace(kit, ames, a, face, holes, center);
+    yield;
+  }
   for (const [w, top] of [[0.45, 6.25], [0.45, 5.9]] as const) {
     const xx = top > 6 ? x0 - 0.33 : x0 - 0.78;
     kit.block([w, top - 5.3, AMES_DOOR.z1 - AMES_DOOR.z0], [xx, (top + 5.3) / 2, (AMES_DOOR.z0 + AMES_DOOR.z1) / 2], TONE.plank);
@@ -129,6 +130,7 @@ export function buildShop(ctx: Ctx): Room {
   kit.block([0.06, shaftHigh - shaftLow, hz1 - hz0], [hx0, (shaftLow + shaftHigh) / 2, (hz0 + hz1) / 2], TONE.dark);
   kit.block([0.06, shaftHigh - shaftLow, hz1 - hz0], [hx1, (shaftLow + shaftHigh) / 2, (hz0 + hz1) / 2], TONE.dark);
   for (let i = 0; i < 4; i++) kit.block([0.12, 1.1, 0.9], [ATTIC.x0 + 1 + i * 0.25, ATTIC.y + 0.55, -9.5 + i * 0.4], i % 2 ? TONE.flat : "#d97a8a", { solid: false });
+  yield;
 
   const front = hatch[0].clone().lerp(hatch[1], 0.5);
   const backEdge = hatch[3].clone().lerp(hatch[2], 0.5);
