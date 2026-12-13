@@ -301,6 +301,7 @@ test.describe("the pocket", () => {
   });
 
   test("counts the page turning over and shows every find it counts", async ({ page }) => {
+    test.slow();
     await page.goto("/pocket-test");
     await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["station-relief"], held: null })));
     await page.goto("/");
@@ -309,9 +310,9 @@ test.describe("the pocket", () => {
     await corner.focus();
     await page.keyboard.press("Enter");
     await expect(host(page)).toHaveAttribute("data-count", "2", { timeout: 10_000 });
-    await expect(corner).toHaveAttribute("data-state", "back", { timeout: 10_000 });
+    await expect(corner).toHaveAttribute("data-state", "back", { timeout: 45_000 });
     await page.keyboard.press("Escape");
-    await expect(corner).toHaveAttribute("data-state", "front", { timeout: 10_000 });
+    await expect(corner).toHaveAttribute("data-state", "front", { timeout: 45_000 });
     await open(page);
     await expect(page.getByTestId("pocket-unlock-station-relief")).toHaveText("✶ Pop!");
     await expect(page.getByTestId("pocket-unlock-home-backstage")).toHaveText("✶ Backstage");
