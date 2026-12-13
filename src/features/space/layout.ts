@@ -4,8 +4,8 @@ export interface Home {
   r: number;
 }
 
-export function layout(w: number, h: number, party: boolean): Record<"ring" | "berry", Home> {
-  const m = Math.min(w, h);
+export function layout(w: number, h: number, party: boolean, size = 1): Record<"ring" | "berry", Home> {
+  const m = Math.min(w, h) * size;
   if (w < 640) {
     return party
       ? { ring: { x: w * 0.72, y: h * 0.2, r: m * 0.075 }, berry: { x: w * 0.22, y: h * 0.33, r: m * 0.05 } }

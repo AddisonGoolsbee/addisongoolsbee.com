@@ -20,9 +20,8 @@ async function clickBall(page: Page, i: number) {
 test("party mode starts a 3D party, hides the blurb and turns off again", async ({ page }) => {
   await openHome(page);
   const container = page.getByTestId("party-container");
-  const confetti = () => page.evaluate(() => [...document.querySelectorAll("canvas")].filter((c) => !c.dataset.testid).length);
-  const before = await confetti();
   await expect(container).toHaveCount(0);
+  await expect(page.getByTestId("moon")).toHaveCount(1);
 
   await navButton(page, "party").click();
   await expect(container).toBeAttached();
@@ -33,7 +32,8 @@ test("party mode starts a 3D party, hides the blurb and turns off again", async 
   await expect.poll(() => party(page, (p) => p.frames())).toBeGreaterThan(frames + 5);
   expect(await party(page, (p) => p.stage())).toBe("globe");
   expect(await party(page, (p) => p.portrait())).toBeGreaterThan(0);
-  await expect.poll(confetti).toBeGreaterThan(before);
+  await expect(page.getByTestId("party-confetti")).toBeAttached();
+  await expect(page.getByTestId("moon")).toHaveCount(0);
   await expect(blurb(page)).toBeHidden();
 
   await navButton(page, "party").click();
@@ -42,6 +42,32 @@ test("party mode starts a 3D party, hides the blurb and turns off again", async 
   await expect(blurb(page)).toBeVisible();
   await expect(blurb(page).getByText(BLURB_OPENING, { exact: false })).toBeVisible();
   expect(await page.evaluate(() => window.__party)).toBeUndefined();
+  await expect(page.getByTestId("party-confetti")).toHaveCount(0);
+  await expect(page.getByTestId("moon")).toHaveCount(1);
+});
+
+test("leaving eases out from mid breakout and survives fast toggling", async ({ page }) => {
+  await startParty(page);
+  await page.evaluate(() => window.__party!.seekStage("breakout", 0, 7));
+  const plane = page.locator("[data-party-plane]");
+  await expect.poll(() => plane.evaluate((el) => el.style.transform)).toContain("matrix3d");
+  const button = navButton(page, "party");
+  const left = await button.evaluate((el) => (el.click(), { leaving: window.__party?.leaving() ?? -1, moon: document.querySelectorAll("[data-testid=moon]").length }));
+  expect(left.leaving).toBeGreaterThanOrEqual(0);
+  expect(left.moon).toBe(0);
+  await expect(page.getByTestId("party-container")).toHaveCount(0);
+  await expect(page.getByTestId("moon")).toHaveCount(1);
+  expect(await plane.evaluate((el) => el.style.transform)).toBe("");
+
+  for (let i = 0; i < 7; i++) await button.click({ delay: 20 + 40 * (i % 3) });
+  await page.waitForFunction(() => !!window.__party);
+  await expect(page.getByTestId("party-container")).toHaveCount(1);
+  await expect(page.getByTestId("party-front")).toHaveCount(1);
+  expect(await party(page, (p) => p.stage())).toBe("globe");
+  for (let i = 0; i < 3; i++) await button.click();
+  await expect(page.getByTestId("party-container")).toHaveCount(0);
+  await expect(page.locator("canvas[data-testid^=party]")).toHaveCount(0);
+  await expect(blurb(page)).toBeVisible();
 });
 
 test("the party escalates through its stages and loops crazier", async ({ page }) => {
@@ -115,10 +141,11 @@ test("the look fills party's slots: light, tempo, floor, banner, guests and extr
   await page.waitForTimeout(1000);
   expect((await party(page, (p) => p.time().t)) - t0).toBeLessThan(0.8);
 
-  await page.evaluate(() => window.__party!.found(["two-moons", "satellite", "loose-logo", "disco-name"]));
+  await page.evaluate(() => window.__party!.found(["two-moons", "satellite", "loose-logo", "disco-name", "easter-egg", "watch"]));
   await page.evaluate(() => window.__party!.seekStage("disco", 0, 2));
   await expect.poll(() => party(page, (p) => p.discos())).toBe(2);
   expect(await party(page, (p) => p.props())).toMatchObject({ satellite: true, logo: true });
+  expect(await party(page, (p) => p.features())).toEqual(expect.arrayContaining(["party:addon:eggs", "party:addon:tick"]));
   await page.mouse.move(400, 300);
   await page.mouse.move(500, 320);
 
@@ -272,7 +299,19 @@ test("hidden places in the party report to whoever listens", async ({ page }) =>
   await page.mouse.click(eye.x, eye.y);
   await expect.poll(heard).toContain("eye");
 
+  await page.evaluate(() => window.__party!.seekStage("disco", 0, 4));
+  await expect.poll(() => party(page, (p) => p.discos())).toBe(1);
+  const ball = await party(page, (p) => p.find({ odd: false, front: false }));
+  for (let k = 0; k < 3 && !(await heard()).includes("mirror"); k++) {
+    const d = (await party(page, (p) => p.disco()))!;
+    const r = await page.evaluate((i) => window.__party!.ball(i)!.r, ball);
+    await page.evaluate(([i, x, y, z]) => window.__party!.hold(i, x, y, z), [ball, d.position[0], d.position[1] - d.r - r - 0.4, d.position[2]]);
+    await clickBall(page, ball);
+    await page.waitForTimeout(400);
+  }
+  await expect.poll(heard).toContain("mirror");
+
   await page.evaluate(() => window.__party!.seekStage("drop", 3, 1));
   await expect.poll(heard).toContain("encore");
-  expect((await party(page, (p) => p.fired())).map((e) => e.id)).toEqual(expect.arrayContaining(["odd-ball", "juggle", "combo", "catch", "eye", "encore"]));
+  expect((await party(page, (p) => p.fired())).map((e) => e.id)).toEqual(expect.arrayContaining(["odd-ball", "juggle", "combo", "catch", "eye", "encore", "mirror"]));
 });

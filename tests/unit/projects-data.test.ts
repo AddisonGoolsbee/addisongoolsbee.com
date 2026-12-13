@@ -5,9 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   activity,
   commitUrl,
+  dateLabel,
   decode,
   featured,
   highlights,
+  importance,
   listOrder,
   matches,
   pictureUrl,
@@ -186,11 +188,39 @@ describe("decode", () => {
     expect(featured(big.repos, 3, "here").map((r) => r.name)).toEqual(["shown", "starter"]);
   });
 
-  it("points pictures at their thumbnail and large files", () => {
+  it("points pictures at their thumbnail, large and sphere tile files", () => {
     const pic = { file: "demo-1", w: 1600, h: 900, alt: "Demo" };
     expect(pictureUrl(pic, "thumb")).toBe("/project-media/demo-1-t.webp");
     expect(pictureUrl(pic, "large")).toBe("/project-media/demo-1.webp");
+    expect(pictureUrl(pic, "tile")).toBe("/project-media/demo-1-tile.webp");
+    expect(pictureUrl(pic, "tile2x")).toBe("/project-media/demo-1-tile2x.webp");
     expect(data.repos[0].images).toEqual([]);
+  });
+
+  it("links a folded project's commits to the repo each one came from", () => {
+    const r = decode({
+      ...raw,
+      repos: [repo({ also: [{ name: "demo-backend", url: "https://github.com/x/demo-backend", fork: false, commits: 1 }], parts: [0, 1, 0] })],
+    }).repos[0];
+    expect(r.commits.map((c) => commitUrl(r, c))).toEqual([
+      "https://github.com/x/demo/commit/aaaaaaa",
+      "https://github.com/x/demo-backend/commit/bbbbbbb",
+      "https://github.com/x/demo/commit/ccccccc",
+    ]);
+  });
+
+  it("weighs a project by commits, active days, stars, a live site and owning it", () => {
+    const one = (over: Partial<RawRepo>) => decode({ ...raw, repos: [repo(over)] }).repos[0];
+    const base = importance(one({}));
+    expect(base).toBeCloseTo(1.2 * Math.log2(4) + 1.2 * Math.log2(4) + 1.5 * Math.log2(3) + 1, 6);
+    expect(importance(one({ homepage: "https://demo.example" })) - base).toBeCloseTo(2, 6);
+    expect(base - importance(one({ fork: true }))).toBeCloseTo(1, 6);
+    expect(importance(one({ dt: [0, 60, 60], stars: 2 }))).toBeLessThan(base);
+  });
+
+  it("dates a one-year project by its month and a longer one by its years", () => {
+    expect(dateLabel(data.repos[0])).toBe("Mar 2021");
+    expect(dateLabel(data.repos[1])).toBe("2021–2022");
   });
 
   it("matches search on name, description and language", () => {
@@ -231,6 +261,26 @@ describe("committed projects data", () => {
       expect(r.dt.slice(1).every((d) => d >= 0)).toBe(true);
       expect(r.lang.every((l) => l >= -1 && l < data.languages.length)).toBe(true);
       expect(r.subjects.every((s) => s.length <= 72)).toBe(true);
+    }
+  });
+
+  it("leaves out the repos Addison asked to drop and folds split repos into one project", () => {
+    const names = data.repos.map((r) => r.name);
+    for (const gone of ["pixelpit", "second-of-fame", "two-second-fame", "edx-game-development-course", "computer-from-scratch", "wiry", "herdr-app", "rankyale-backend"])
+      expect(names, gone).not.toContain(gone);
+    expect(names).toContain("addisongoolsbee");
+    const herdr = data.repos.find((r) => r.name === "herdr-mods")!;
+    expect(herdr.also?.map((p) => p.name)).toEqual(["herdr-app"]);
+    expect(herdr.parts).toHaveLength(herdr.dt.length);
+  });
+
+  it("ships the two sphere tiles for every cover", () => {
+    const media = resolve(__dirname, "../../public");
+    for (const r of data.repos) {
+      const pic = r.images?.[0];
+      if (!pic) continue;
+      expect(existsSync(media + pictureUrl(pic, "tile")), r.name).toBe(true);
+      expect(existsSync(media + pictureUrl(pic, "tile2x")), r.name).toBe(true);
     }
   });
 

@@ -12,6 +12,7 @@ export const STAGE_SECONDS: Record<(typeof STAGES)[number], number> = {
 };
 
 export const REFORM_SECONDS = 4;
+export const LEAVE_SECONDS = 0.8;
 export const CALM_LEVEL_SECONDS = 90;
 
 export const bpm = (level: number) => Math.min(150, 118 + 6 * level);
@@ -68,3 +69,5 @@ export function stageStart(stage: (typeof STAGES)[number], level = 0) {
 }
 
 export const stageIndex = (stage: StageId) => (stage === "calm" ? -1 : STAGES.indexOf(stage));
+
+export const beatPulse = (t: PartyTime) => (t.reduced || stageIndex(t.stage) < 2 ? 0 : Math.exp(-6 * (t.beat % 1)));

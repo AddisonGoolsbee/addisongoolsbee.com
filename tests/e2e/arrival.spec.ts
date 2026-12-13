@@ -59,7 +59,10 @@ test.describe("arriving in a space", () => {
     await waitForEntrance(page);
     await expect(page.getByTestId("moon")).toHaveAttribute("data-state", "home");
     const box = (await page.getByTestId("moon").boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(250);
+    }
     await expect(page).toHaveURL("/moon", { timeout: 15_000 });
     await expect(page.getByTestId("moon-world")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
     await expect.poll(() => lockedTo(page), { timeout: 15_000 }).toBe("moon-canvas");

@@ -1,5 +1,7 @@
 import { createMemo, createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { keys } from "../../secrets/keys";
+import { look } from "../../secrets/look";
+import { sizeOf } from "../../secrets/render";
 import { partyModeActive } from "../../utils/state";
 import { berryBeltMesh, berryLitMesh, berryMoonletMesh, berryPlanetMesh, CHASE, ringBandsMesh, ringPlanetMesh } from "./meshes";
 import { layout } from "./layout";
@@ -9,7 +11,7 @@ import { mul, rotX, rotY, rotZ } from "./toy";
 const Planets: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [size, setSize] = createSignal({ w: window.innerWidth, h: window.innerHeight });
-  const homes = createMemo(() => layout(size().w, size().h, partyModeActive()));
+  const homes = createMemo(() => layout(size().w, size().h, partyModeActive(), sizeOf(look().filters)));
   onMount(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener("resize", onResize);
