@@ -78,4 +78,17 @@ export const WING_LAMPS = [
   { at: new Vector3(9.2, 1.8, -11.6), tint: "#ffd98a", power: 0.6, radius: 9 },
 ];
 
+export const UPPER = { y: LEVEL.shop, ceiling: 7.2, z1: -12.15, door: { x0: 8.3, x1: 9.3, h: 2.2 } };
+export const DRIFT = { x0: 6.6, x1: 11.85, z0: -17.6, z1: UPPER.z1, wall: -17.7, gate: { x0: 8.6, x1: 9.8, h: 2.2 }, disc: { at: new Vector3(11.8, 5.2, -14.9), r: 0.8 }, fovea: (12 * Math.PI) / 180, turns: 1.5, speed: 0.22 };
+export const PORTHOLE = { x0: 6.6, x1: 11.85, z0: -23.85, z1: -17.8, face: 6.6, back: 5.6, y: LEVEL.shop + 0.9, slope: (12 * Math.PI) / 180, door: { z0: -19.2, z1: -18.2, h: 2.2 } };
+export const HOLES = { real: { z: -22.6, d: 0.31, ring: { r: 0.26, at: 0.56, n: 6 } }, decoy: { z: -20.6, d: 0.27, ring: { r: 0.06, at: 0.25, n: 8 } } };
+export const WHITE = { x0: 0.45, x1: 5.6, z0: -23.85, z1: UPPER.z1, door: { z0: -16.65, z1: -15.75, h: 1.9 }, plate: { x: 4.6, z: -22.6, size: 0.9 } };
+export const SILL = { x0: -0.9, x1: 0.2, z0: -17.2, z1: -15.2 };
+
+export const GALLERY_LAMPS = [
+  { at: new Vector3(9.2, 6.8, -14.9), tint: "#fff5dc", power: 0.7, radius: 7 },
+  { at: new Vector3(9.2, 6.8, -20.8), tint: "#ffd98a", power: 0.7, radius: 7 },
+  { at: new Vector3(7.0, 4.6, -21.6), tint: "#a8f0dd", power: 0.4, radius: 4 },
+];
+
 export const DRIVE_IN = new Matrix4().makeTranslation(0, 0, -25);
