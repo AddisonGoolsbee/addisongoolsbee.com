@@ -173,22 +173,32 @@ const Cord: Component = () => {
     return { x: tip.x - Math.sin(tip.angle) * 14, y: tip.y + Math.cos(tip.angle) * 14 };
   };
 
+  const drawn = new WeakMap<Strand, string>();
   const render = (s: Strand, dt: number) => {
     const r = s.rope;
+    if (r.liftTarget > 0 && r.lift > r.liftTarget - 1 && drawn.get(s) === "away") return;
     const d = smooth(r);
-    s.path.setAttribute("d", d);
-    s.twist.setAttribute("d", d);
-    s.hit.setAttribute("d", d);
     const tip = r.tip();
     s.pop = Math.max(0, s.pop - dt * 3.5);
     const tension = Math.min(1, r.tension);
     const scale = 1 + tension * 0.18 + Math.sin(s.pop * Math.PI) * 0.45;
-    s.bead.setAttribute("transform", `translate(${tip.x.toFixed(1)} ${tip.y.toFixed(1)}) rotate(${((tip.angle * 180) / Math.PI).toFixed(1)}) scale(${scale.toFixed(3)})`);
-    s.glow.setAttribute("opacity", (tension * 0.45 + s.pop * 0.5).toFixed(2));
+    const pose = `translate(${tip.x.toFixed(1)} ${tip.y.toFixed(1)}) rotate(${((tip.angle * 180) / Math.PI).toFixed(1)}) scale(${scale.toFixed(3)})`;
+    const glow = (tension * 0.45 + s.pop * 0.5).toFixed(2);
     const b = bead(r);
-    s.button.style.transform = `translate(${b.x - 22}px, ${b.y - 22}px)`;
-    s.cap.setAttribute("cx", r.x[0].toFixed(1));
-    s.cap.setAttribute("cy", r.y[0].toFixed(1));
+    const button = `translate(${(b.x - 22).toFixed(1)}px, ${(b.y - 22).toFixed(1)}px)`;
+    const cx = r.x[0].toFixed(1);
+    const cy = r.y[0].toFixed(1);
+    const key = r.liftTarget > 0 && r.lift > r.liftTarget - 1 ? "away" : `${d}|${pose}|${glow}|${button}|${cx}|${cy}`;
+    if (drawn.get(s) === key) return;
+    drawn.set(s, key);
+    s.path.setAttribute("d", d);
+    s.twist.setAttribute("d", d);
+    s.hit.setAttribute("d", d);
+    s.bead.setAttribute("transform", pose);
+    s.glow.setAttribute("opacity", glow);
+    s.button.style.transform = button;
+    s.cap.setAttribute("cx", cx);
+    s.cap.setAttribute("cy", cy);
   };
 
   let sinceMeasure = Infinity;

@@ -14,6 +14,7 @@ type DevProbe = PartyProbe & {
   demo(id: string, on?: boolean): Promise<void>;
   look(patch: Partial<Look> | null): void;
   found(ids: string[]): void;
+  sprinkles(): number;
 };
 
 declare global {
@@ -73,6 +74,7 @@ export default function mountParty(host: HTMLElement, o: PartyInput): PartyMount
       demo,
       look: (p: Partial<Look> | null) => setPatch(p),
       found: (ids: string[]) => setExtraFound(new Set(ids)),
+      sprinkles: () => confetti.count(),
     });
   });
 

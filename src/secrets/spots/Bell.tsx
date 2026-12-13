@@ -7,6 +7,7 @@ import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
 import { moonFree } from "./moonFree";
 import { play } from "../../engine/sound";
+import { partyModeActive } from "../../utils/state";
 
 export const BELL = "service-bell";
 const OWNER = "card-bell";
@@ -143,7 +144,7 @@ export default function Bell() {
   onMount(() => {
     let raf = 0;
     const watch = () => {
-      measure();
+      if (!partyModeActive()) measure();
       if (!loose() && !taken()) raf = requestAnimationFrame(watch);
     };
     watch();
