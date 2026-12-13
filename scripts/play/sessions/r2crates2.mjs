@@ -1,7 +1,7 @@
 import { turn } from "./common.mjs";
 import { hud, sweepAll } from "./nav.mjs";
 import { click } from "./moon3.mjs";
-import { seek } from "./r2finds.mjs";
+import { seek, pitchTo } from "./r2finds.mjs";
 import { toDoor } from "./r2crates.mjs";
 
 const hover = (h) => h.page.evaluate(() => document.querySelector("[data-testid=moon-world]")?.dataset.hover ?? "");
@@ -51,4 +51,34 @@ async function over(h) {
   h.mark("pocket", await pocket(h));
 }
 
-export const sessions = [{ name: "crates-over", run: over }];
+async function corner(h) {
+  await toDoor(h);
+  await h.hold("KeyS", 1200);
+  await turn(h, 90, 500);
+  for (let i = 0; i < 3; i++) await step(h, "to rail " + i, ["KeyW", "Space"], 500);
+  await turn(h, -90, 500);
+  for (let i = 0; i < 8; i++) await step(h, "up " + i, ["KeyW", "Space"], 600);
+  for (let i = 0; i < 6; i++) await step(h, "over " + i, "KeyW", 1200);
+  await turn(h, 90, 400);
+  for (let i = 0; i < 4; i++) await step(h, "along " + i, "KeyW", 1500);
+  await h.shot("corner");
+  await turn(h, -90, 400);
+  for (let k = 0; k < 4; k++) {
+    const tag = await seek(h, /tag|price/, { yaw: [-180, 180], pit: [-89, -35], step: 12 });
+    h.mark("tag seek " + k, { tag, hud: await hud(h) });
+    if (tag) {
+      await h.shot("tag-aimed");
+      await click(h);
+      await h.sleep(2000);
+      await h.shot("tag-tapped");
+      break;
+    }
+    await pitchTo(h, 0);
+    await step(h, "down " + k, "KeyW", 450);
+  }
+  h.mark("pocket", await pocket(h));
+}
+
+export const sessions = [
+  { name: "crates-corner", run: corner },
+];
