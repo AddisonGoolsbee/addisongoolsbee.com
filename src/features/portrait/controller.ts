@@ -143,7 +143,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     }
     sim.writeDyn();
     dirty = !renderer.draw(sim.dyn, sim.capacity, sim.looseStart);
-    o.onDrawn?.();
+    if (!dirty) o.onDrawn?.();
   };
 
   const checkQuality = (now: number) => {

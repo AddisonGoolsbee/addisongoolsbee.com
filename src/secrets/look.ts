@@ -1,7 +1,7 @@
 import { createSignal, type Accessor } from "solid-js";
 import { partyModeActive, recursionLevel } from "../utils/state";
 
-export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur" | "invert" | "prism" | "big" | "small";
+export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur" | "invert" | "prism" | "big" | "small" | "quad";
 export type NameStyleId = "rainbow" | "echo" | "upside" | "segments";
 export type ParticleMode =
   | { kind: "circle" }
@@ -12,13 +12,14 @@ export type ParticleMode =
   | { kind: "commits" };
 export type BackdropId = "space" | "eclipse" | "daylight" | "planetarium";
 export type MarkId = "lines" | "choir" | "trail" | "gnome";
-export type PropId = "hat" | "shades" | "brows" | "cap" | "sparkles" | "mustache" | "cloud";
+export type PropId = "hat" | "shades" | "brows" | "cap" | "sparkles" | "cloud";
 export type SceneId = "slow" | "gravity" | "app";
 
-export const FILTER_ORDER: readonly FilterId[] = ["mirror", "squircle", "facets", "sketch", "blur", "invert", "prism", "big", "small"];
+export const FILTER_ORDER: readonly FilterId[] = ["mirror", "squircle", "facets", "sketch", "blur", "invert", "prism", "big", "small", "quad"];
 export const NAME_ORDER: readonly NameStyleId[] = ["rainbow", "echo", "upside", "segments"];
 export const MARK_ORDER: readonly MarkId[] = ["lines", "choir", "trail", "gnome"];
-export const PROP_ORDER: readonly PropId[] = ["cloud", "cap", "hat", "brows", "shades", "mustache", "sparkles"];
+export const PROP_ORDER: readonly PropId[] = ["cloud", "cap", "hat", "brows", "shades", "sparkles"];
+export const PROP_SLOT: Record<PropId, "head" | "face" | "aura"> = { hat: "head", cap: "head", cloud: "head", brows: "face", shades: "face", sparkles: "aura" };
 export const SCENE_ORDER: readonly SceneId[] = ["slow", "gravity", "app"];
 
 export interface PersonaFields {
@@ -172,7 +173,8 @@ export function apply(looks: Looks, moves: readonly Move[], on: boolean): Looks 
       const set = setOf(next, m);
       const at = set.indexOf(m.id);
       if (at >= 0) set.splice(at, 1);
-      if (on) set.push(m.id);
+      if (on && m.channel === "props") next.props = next.props.filter((p) => PROP_SLOT[p] !== PROP_SLOT[m.id]);
+      if (on) setOf(next, m).push(m.id);
     }
   }
   return next;

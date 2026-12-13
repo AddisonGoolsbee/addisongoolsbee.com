@@ -34,6 +34,7 @@ export const ramps = {
   teal: ["#a8f0dd", "#86e6d2", "#6fdfc9", "#4fd8c4", "#3fcfbb", "#2fc6b3", "#24a89b", "#1d9a8f", "#167f77", "#115e59"],
   gold: ["#fffdf6", "#ffe07a", "#ffcf3f", "#f2bd2c", "#e8ab17", "#b98a00"],
   moon: ["#fffdf6", "#fff1c9", "#efe0b8"],
+  leather: ["#e0b47c", "#c99358", "#b07a40", "#8f5e2e", "#6e4522", "#4b2d16"],
 } as const;
 
 export const cssVars = Object.fromEntries(Object.entries(palette).map(([name, hex]) => [`--c-${name}`, hex]));

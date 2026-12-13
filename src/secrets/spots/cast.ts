@@ -1,22 +1,26 @@
 import { createEffect, createRoot } from "solid-js";
 import { decryptWithPassword } from "../../utils/cryptography";
 import { currentDecoderSecret } from "../../utils/state";
-import { currentLooks, hideMoves, look, showMoves, toggleMoves, type Move, type PropId } from "../look";
+import { currentLooks, hideMoves, look, showMoves, toggleMoves, type FilterId, type Move, type PropId } from "../look";
 import { SEALED_BY_WORD } from "../sealed";
 
-export const CAST = ["chad", "mad", "glad", "grad", "plad", "dad", "sad", "troll"] as const;
+export const CAST = ["chad", "mad", "glad", "grad", "plad", "dad", "sad", "troll", "rad", "quad"] as const;
 export type CastId = (typeof CAST)[number];
 
 const PROPS: Record<CastId, PropId[]> = {
-  chad: ["shades"],
+  chad: [],
   mad: ["brows"],
   glad: ["sparkles"],
   grad: ["cap"],
   plad: [],
-  dad: ["mustache"],
+  dad: [],
   sad: ["cloud"],
-  troll: ["brows", "mustache"],
+  troll: ["brows"],
+  rad: ["shades"],
+  quad: [],
 };
+
+const FILTERS: Partial<Record<CastId, FilterId[]>> = { quad: ["quad"] };
 
 export const MAD_HAT = "mad-hat";
 export const MET_TROLL = "met-troll";
@@ -27,7 +31,7 @@ export async function persona(id: CastId) {
   const data = JSON.parse(await open(`persona-${id}`)) as { name: string; blurb: string };
   if (id === "mad") sessionStorage.setItem(MAD_HAT, (JSON.parse(await open("persona-mad-hat")) as { blurb: string }).blurb);
   if (id === "troll") localStorage.setItem(MET_TROLL, (JSON.parse(await open("troll-site")) as { graffiti: string }).graffiti);
-  toggleMoves([{ channel: "persona", id, data }, ...PROPS[id].map((p): Move => ({ channel: "props", id: p }))]);
+  toggleMoves([{ channel: "persona", id, data }, ...PROPS[id].map((p): Move => ({ channel: "props", id: p })), ...(FILTERS[id] ?? []).map((f): Move => ({ channel: "filter", id: f }))]);
 }
 
 let watching = false;

@@ -15,10 +15,7 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
   const hint = (n: number) => hints()[n - 1] ?? "";
 
   onMount(() => {
-    void Promise.all(Array.from({ length: HINTS }, (_, i) => unseal(`hint-${i + 1}`))).then((all) => {
-      setHints(all);
-      console.info(hint(6));
-    });
+    void Promise.all(Array.from({ length: HINTS }, (_, i) => unseal(`hint-${i + 1}`))).then(setHints);
     const linger = setTimeout(() => setLingered(true), LINGER_MS);
     const copy = (e: ClipboardEvent) => {
       const picked = getSelection()?.toString();

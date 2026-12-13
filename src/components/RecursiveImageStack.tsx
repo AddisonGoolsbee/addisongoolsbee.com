@@ -31,6 +31,7 @@ const isTurned = (src: string) => {
 };
 
 const RecursiveImageStack: Component<Props> = (props) => {
+  const quad = () => look().filters.includes("quad");
   const [showInput, setShowInput] = createSignal(false);
   const [box, setBox] = createSignal<Box | null>(null);
   const [landed, setLanded] = createSignal(false);
@@ -96,6 +97,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
             <div
               style={`transform: translate(${at().x}px, ${at().y}px); z-index: ${-index()};`}
               class="absolute w-full h-full flex items-end justify-center"
+              data-quad={quad() ? "" : undefined}
             >
               <img
                 src={props.src}
@@ -133,8 +135,24 @@ const RecursiveImageStack: Component<Props> = (props) => {
                     : undefined
                 }
               />
-              <Show when={look().props.length && box()}>
-                {(b) => <PortraitProps box={b()} front={index() === 0} delay={delay()} />}
+              <Show when={quad()}>
+                <For each={[1, 2, 3]}>
+                  {() => (
+                    <img
+                      src={props.src}
+                      alt="Addison"
+                      data-twin=""
+                      data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
+                      class="w-5/6 sm:w-full h-auto max-h-full object-contain opacity-0 animate-slide-up transition-opacity duration-500"
+                      style={`${delay()} ${css()} ${sandwichCss()}`}
+                      decoding="async"
+                      draggable="false"
+                    />
+                  )}
+                </For>
+              </Show>
+              <Show when={index() > 0 && look().props.length && box()}>
+                {(b) => <PortraitProps box={b()} aspect={aspect()} front={false} delay={delay()} />}
               </Show>
             </div>
           );

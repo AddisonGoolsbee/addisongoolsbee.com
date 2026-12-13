@@ -452,6 +452,26 @@ img[data-portrait="particles"] {
   transition: none;
 }
 
+div[data-quad] > img {
+  position: absolute;
+  width: auto;
+  height: auto;
+  max-width: 50%;
+  max-height: 50%;
+}
+div[data-quad] > img:nth-of-type(odd) {
+  right: 50%;
+}
+div[data-quad] > img:nth-of-type(even) {
+  left: 50%;
+}
+div[data-quad] > img:nth-of-type(-n + 2) {
+  bottom: 50%;
+}
+div[data-quad] > img:nth-of-type(n + 3) {
+  top: 50%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .star-twinkle {
     animation: none;
