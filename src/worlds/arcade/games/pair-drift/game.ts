@@ -28,7 +28,8 @@ const mount: ArcadeMount = (root, host) => {
 
   const left = () => grid.length + deck.length;
   const sync = () => {
-    t.set({ state: phase, left: left(), picked, cursor, cleared, grid: grid.map((c) => c.p).join(" ") });
+    const dealing = grid.some((c) => t.now() < c.look.at);
+    t.set({ state: phase, left: left(), picked, cursor, cleared, dealing, grid: grid.map((c) => c.p).join(" ") });
     t.actions(phase === "play" ? [] : [{ id: "deal", label: "Deal", keys: ["Space", "Enter"], run: deal, gold: true, stakes: true }]);
   };
 
@@ -47,7 +48,7 @@ const mount: ArcadeMount = (root, host) => {
     phase = "play";
     t.jingle("deal");
     sync();
-    t.after(COLS * ROWS * 45, () => phase === "play" && !anyPair(grid) && settle());
+    t.after(COLS * ROWS * 45, () => (phase === "play" && !anyPair(grid) ? settle() : sync()));
   };
 
   const settle = () => {
@@ -80,6 +81,7 @@ const mount: ArcadeMount = (root, host) => {
     }
     const next = clear(grid, deck, picked, i);
     for (const c of next.refill) c.look = sprite(now + 120);
+    if (next.refill.length) t.after(120, sync);
     grid = next.grid;
     deck = next.deck;
     picked = -1;
