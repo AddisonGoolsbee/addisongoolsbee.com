@@ -122,8 +122,8 @@ export interface Skill {
 }
 
 export const rivalSkill = (storm: number): Skill => ({
-  speed: Math.min(0.92, 0.72 + 0.04 * (storm - 1)),
-  react: Math.max(0.3, 0.5 - 0.03 * (storm - 1)),
+  speed: Math.min(0.92, 0.72 + 0.05 * (storm - 1)),
+  react: Math.max(0.3, 0.5 - 0.05 * (storm - 1)),
   caution: Math.max(0.55, 0.85 - 0.04 * (storm - 1)),
   dash: Math.min(0.9, 0.15 + 0.1 * (storm - 1)),
   greed: Math.min(1, 0.3 + 0.1 * (storm - 1)),
