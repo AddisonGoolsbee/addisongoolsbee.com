@@ -40,7 +40,7 @@ export function* buildWhite(ctx: Ctx): Generator<unknown, Room> {
   add(new Mesh(sheet(d, h, [{ rect: [cz - leaf.z1, cz - leaf.z0, leaf.y0 - cy, leaf.y1 - cy] }]).rotateY(Math.PI / 2), paper)).position.set(x0 + 0.1005, cy, cz);
   const exit = bore("real");
   const pd = PORTHOLE.door;
-  add(new Mesh(sheet(d, h, [{ rect: [pd.z0 - cz, pd.z1 - cz, -h / 2, y + pd.h - cy] }, { circle: [exit.to.z - cz, exit.to.y - cy, exit.clear] }]).rotateY(-Math.PI / 2), paper)).position.set(PORTHOLE.back - 0.03, cy, cz);
+  add(new Mesh(sheet(d, h, [{ rect: [pd.z0 - cz, pd.z1 - cz, -h / 2, y + pd.h - cy] }, { circle: [exit.to.z - cz, exit.to.y - cy, exit.clear] }]).rotateY(-Math.PI / 2), paper)).position.set(PORTHOLE.back - 0.08, cy, cz);
   add(new Mesh(new PlaneGeometry(w, h), paper)).position.set((x0 + x1) / 2, cy, z0 + 0.03);
   add(new Mesh(new PlaneGeometry(w, h).rotateY(Math.PI), paper)).position.set((x0 + x1) / 2, cy, z1 - 0.03);
   add(new Mesh(new PlaneGeometry(w, d).rotateX(Math.PI / 2), paper)).position.set((x0 + x1) / 2, top - 0.03, cz);
@@ -50,9 +50,9 @@ export function* buildWhite(ctx: Ctx): Generator<unknown, Room> {
 
   const dz = (door.z0 + door.z1) / 2;
   const dy = y + door.h / 2;
-  add(new Mesh(new PlaneGeometry(door.z1 - door.z0, door.h).rotateY(-Math.PI / 2), new MeshBasicMaterial({ color: POSTER }))).position.set(PORTHOLE.back - 0.036, dy, dz);
+  add(new Mesh(new PlaneGeometry(door.z1 - door.z0, door.h).rotateY(-Math.PI / 2), new MeshBasicMaterial({ color: POSTER }))).position.set(PORTHOLE.back - 0.086, dy, dz);
   const ink = new MeshBasicMaterial({ color: "#111111" });
-  add(new Mesh(new CircleGeometry(DOT, 16).rotateY(-Math.PI / 2), ink)).position.set(PORTHOLE.back - 0.04, dy, dz);
+  add(new Mesh(new CircleGeometry(DOT, 16).rotateY(-Math.PI / 2), ink)).position.set(PORTHOLE.back - 0.09, dy, dz);
   add(new Mesh(new CircleGeometry(0.28, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#d6d2c6" }))).position.set((x0 + x1) / 2, y + 0.006, dz);
 
   const hidden = swingDoor(ctx, { id: "white-door", hinge: new Vector3(x0 + 0.05, y, door.z0), size: [door.z1 - door.z0, door.h, 0.1], faces: [paper, paper, paper, paper, paper, paper], limit: -1.6, from: () => true, yaw: -Math.PI / 2 });
