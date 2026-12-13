@@ -1,7 +1,7 @@
 import { DIP, SPAWN, surfaceRadius } from "./terrain";
 import { addScaled, cross, damp, headingTowards, normalize, rotateAround, scale, sub, type V3 } from "./vec";
 
-export const MOONLET = { radius: 1.15, period: 40, linger: 0.6, high: 6.5, low: 1.9, width: 0.42, start: -0.95, stiffness: 7, damping: 1.4 };
+export const MOONLET = { radius: 1.15, period: 40, linger: 0.6, high: 6.5, low: 1.7, width: 0.42, start: -0.95, stiffness: 7, damping: 1.4 };
 
 const along = rotateAround(headingTowards(DIP, SPAWN), DIP, 1.1);
 const axis = normalize(cross(DIP, along));
