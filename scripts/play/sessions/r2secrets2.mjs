@@ -101,7 +101,7 @@ async function twoTabs2(h) {
   await h.sleep(1000);
   const l = await box(h, "a[aria-label=home]");
   await h.move(...mid(l));
-  await h.sleep(10000);
+  await h.sleep(15000);
   await h.move(700, 760);
   await h.sleep(4000);
   h.mark("A after find 2 (logo wind-up)", await pocket(h));
