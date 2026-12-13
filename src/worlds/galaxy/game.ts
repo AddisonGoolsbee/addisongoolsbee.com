@@ -468,6 +468,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   ctx.listen("pagehide", persist);
 
   const enter = (entry: Entry) => {
+    runtime.sky(false);
     for (const s of specks) s.o.layers.set(0);
     scene.matrixWorldAutoUpdate = true;
     look.pitchRange = [...PITCH];
@@ -573,6 +574,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       }
     },
     idle(dt) {
+      runtime.sky(true);
       clock += dt;
       sights.update(clock, reduced);
       sights.group.updateMatrixWorld(true);
