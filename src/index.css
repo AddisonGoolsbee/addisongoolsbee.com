@@ -47,6 +47,19 @@ body {
       theme(colors.space);
   }
 
+  .sky[data-enter="point"] > :not(.starfield):not([data-enter-veil]) {
+    visibility: hidden;
+  }
+
+  .sky[data-enter="point"] > :not(.starfield),
+  .sky[data-enter="point"] > :not(.starfield) * {
+    animation-play-state: paused !important;
+  }
+
+  .sky[data-enter="point"] > .starfield {
+    opacity: 0;
+  }
+
   html[data-look~="filter:prism"] {
     animation: look-prism 4s linear infinite;
   }
