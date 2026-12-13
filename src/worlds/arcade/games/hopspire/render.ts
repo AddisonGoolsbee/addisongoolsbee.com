@@ -1,4 +1,4 @@
-import { BACKDROP, BELL, sectionAt, SECTIONS, SPARKS } from "./mountain";
+import { BACKDROP, BELL, CAMPS, campSpot, sectionAt, SECTIONS, SPARKS } from "./mountain";
 import { gripLeft, LEG, type Rig } from "./rig";
 import type { Point, Shape, Terrain } from "./terrain";
 import { C, css, hash, mix, RIM, ROCK, type RGB } from "./look";
@@ -34,6 +34,9 @@ export interface Frame {
   calm: boolean;
   drumPulse: Map<Shape, number>;
   sparks: Set<number>;
+  camp: number;
+  campFlash: number;
+  carried: number | null;
 }
 
 const bounds = (pts: readonly Point[]) => {
@@ -346,6 +349,67 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     }
   }
 
+  function lanterns(f: Frame) {
+    for (let i = 1; i < CAMPS.length; i++) {
+      const [x, y] = campSpot(CAMPS[i]);
+      const px = Math.min(CAMPS[i].x1 - 0.3, x + 1.1);
+      if (!visible({ x0: px - 1, x1: px + 1, y0: y, y1: y + 2.4 })) continue;
+      const lit = i <= f.camp;
+      const now = i === f.camp ? f.campFlash : 0;
+      ctx.fillStyle = css(C.ink);
+      ctx.fillRect(sx(px) - scale * 0.05, sy(y + 1.9), scale * 0.1, scale * 1.9);
+      ctx.fillRect(sx(px) - scale * 0.05, sy(y + 1.9), scale * 0.45, scale * 0.1);
+      const lx = px + 0.4;
+      const ly = y + 1.45 + (f.calm ? 0 : Math.sin(f.time * 2 + i) * 0.04);
+      const r = scale * (0.22 + now * 0.25);
+      ctx.fillStyle = css(lit ? C.gold : C.dusk);
+      ctx.beginPath();
+      ctx.moveTo(sx(lx), sy(ly) - r * 1.3);
+      ctx.lineTo(sx(lx) + r, sy(ly));
+      ctx.lineTo(sx(lx), sy(ly) + r * 1.3);
+      ctx.lineTo(sx(lx) - r, sy(ly));
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = css(C.ink);
+      ctx.lineWidth = Math.max(1.5, scale * 0.06);
+      ctx.stroke();
+      if (lit) {
+        ctx.fillStyle = css(C.cream);
+        ctx.fillRect(sx(lx) - r * 0.25, sy(ly) - r * 0.5, r * 0.5, r);
+      }
+      if (now > 0) {
+        ctx.strokeStyle = css(C.gold, 1, now);
+        ctx.lineWidth = Math.max(2, scale * 0.08);
+        ctx.beginPath();
+        ctx.arc(sx(lx), sy(ly), scale * (0.6 + (1 - now) * 2.2), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function bubble(r: Rig, f: Frame) {
+    if (f.carried === null) return;
+    const u = f.carried;
+    const wob = f.calm ? 0 : Math.sin(f.time * 9) * 0.05;
+    ctx.strokeStyle = css(C.seafoam, 1, 0.9);
+    ctx.fillStyle = css(C.lagoon, 1, 0.18);
+    ctx.lineWidth = Math.max(2, scale * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(sx(r.x), sy(r.y - 0.3), scale * (1.25 + wob), scale * (1.25 - wob), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = css(C.cream, 1, 0.8);
+    ctx.beginPath();
+    ctx.arc(sx(r.x - 0.5), sy(r.y + 0.3), scale * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    if (u < 0.15 && !f.calm) {
+      ctx.strokeStyle = css(C.gold, 1, 1 - u / 0.15);
+      ctx.beginPath();
+      ctx.arc(sx(r.x), sy(r.y - 0.3), scale * (1.3 + u * 12), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   function rider(r: Rig, f: Frame) {
     const g = gripLeft(r);
     const strain = g === null ? 0 : Math.max(0, 1 - g / 0.5);
@@ -509,9 +573,11 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
       terrainLayer(f);
       bell(f);
       sparks(f);
+      lanterns(f);
       trail(f);
       particles(f);
       rider(f.rig, f);
+      bubble(f.rig, f);
     },
     toScreen(x: number, y: number) {
       return [sx(x) / dpr, sy(y) / dpr];

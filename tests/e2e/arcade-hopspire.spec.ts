@@ -88,6 +88,31 @@ test("the search bot's inputs climb the real game to the bell and record height 
   await expect(page.getByText("Summit")).toBeVisible();
 });
 
+test("Escape mid-climb pauses with the controls legend, any key resumes, Escape again steps away", async ({ page }) => {
+  await page.goto("/arcade?game=hopspire");
+  const arcade = page.getByTestId("arcade");
+  await expect(arcade).toHaveAttribute("data-mode", "game");
+  await expect(game(page)).toHaveAttribute("data-state", "ready");
+  await page.keyboard.down("Space");
+  await expect(game(page)).toHaveAttribute("data-state", "climbing");
+  await page.keyboard.up("Space");
+  await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "false");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-paused", "true");
+  await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "true");
+  await expect(page.getByTestId("arcade-legend")).toContainText("lanterns");
+  const at = await game(page).getAttribute("data-time");
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+  await expect(game(page)).toHaveAttribute("data-time", at!);
+  await page.keyboard.press("ArrowLeft");
+  await expect(game(page)).toHaveAttribute("data-paused", "false");
+  await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "false");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-paused", "true");
+  await page.keyboard.press("Escape");
+  await expect(arcade).toHaveAttribute("data-mode", "room");
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -107,7 +132,7 @@ test.describe("on a phone", () => {
   });
 });
 
-test("in the room it plays on the cabinet, Escape steps away and nothing keeps running", async ({ page }) => {
+test("in the room it plays on the cabinet, Escape pauses then steps away and nothing keeps running", async ({ page }) => {
   await countFrames(page);
   await page.goto("/arcade?game=hopspire");
   const arcade = page.getByTestId("arcade");
@@ -118,6 +143,8 @@ test("in the room it plays on the cabinet, Escape steps away and nothing keeps r
   await expect(game(page)).toHaveAttribute("data-state", "climbing");
   await page.keyboard.up("Space");
   await inFrames(page, 2);
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-paused", "true");
   await page.keyboard.press("Escape");
   await expect(arcade).toHaveAttribute("data-mode", "room");
   await expect(game(page)).toHaveCount(0);

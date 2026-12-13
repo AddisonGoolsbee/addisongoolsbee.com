@@ -1,9 +1,9 @@
 import { REACH } from "./rig";
 
-const HOLD = new Set(["Space", "KeyW", "ArrowUp", "KeyK"]);
+const HOLD = new Set(["Space", "KeyZ", "KeyW", "ArrowUp", "KeyK"]);
 const LEFT = new Set(["KeyA", "ArrowLeft", "KeyJ"]);
 const RIGHT = new Set(["KeyD", "ArrowRight", "KeyL"]);
-const KEY_TURN = 2.4;
+const KEY_TURN = 3.2;
 const MOUSE_SPAN = 0.8;
 const DRAG_SPAN = 0.6;
 
