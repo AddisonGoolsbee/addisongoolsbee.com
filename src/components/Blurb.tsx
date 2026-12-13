@@ -243,7 +243,7 @@ const Blurb: Component<Props> = (props) => {
           ref={pinHighFive}
           class="sticky bottom-3 z-10 flex justify-center mt-6 sm:mt-9"
           classList={{
-            "bg-moonlit shadow-[0_12px_0_theme(colors.moonlit)] before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-moonlit before:pointer-events-none":
+            "bg-moonlit shadow-[0_12px_0_theme(colors.moonlit),0_-24px_0_theme(colors.moonlit)] before:absolute before:inset-x-0 before:bottom-[calc(100%+24px)] before:h-6 before:bg-gradient-to-t before:from-moonlit before:pointer-events-none":
               pinned(),
           }}
         >
