@@ -348,7 +348,8 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     const link = page.getByRole("button", { name: "past versions of the site", exact: true });
     const onTop = () => link.evaluate((el) => {
       const r = el.getBoundingClientRect();
-      return r.width > 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      const settling = el.closest(".blurb-container")!.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+      return !settling && r.width > 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     });
     await expect.poll(onTop, { message: "past versions of the site is the top thing under the pointer", timeout: 10_000 }).toBe(true);
     const past = (await link.boundingBox())!;
