@@ -183,7 +183,7 @@ const poseOf = (page: Page, id: string) =>
   });
 
 async function settledPose(page: Page, id: string) {
-  await expect(page.getByTestId(`prop-${id}`)).toHaveAttribute("data-resting", "true", { timeout: 15_000 });
+  await expect(page.getByTestId(`prop-${id}`)).toHaveAttribute("data-resting", "true", SETTLE);
   return (await poseOf(page, id))!;
 }
 
