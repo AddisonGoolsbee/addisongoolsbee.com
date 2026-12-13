@@ -28,7 +28,7 @@ test("typing 'reset' restores the default state", async ({ page }) => {
   await page.evaluate(() => {
     document.title = "changed";
   });
-  await page.getByText("past versions of the site", { exact: true }).click({ force: true });
+  await navButton(page, "changelog").click();
   await expect(changelog(page)).toBeVisible();
 
   await typeSecret(page, "reset");

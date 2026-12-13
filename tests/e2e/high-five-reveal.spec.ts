@@ -94,3 +94,64 @@ for (const [w, h] of [
     expect(Math.abs(m.band - m.mid)).toBeLessThan(1.5);
   });
 }
+
+for (const [w, h] of [
+  [1280, 800],
+  [390, 844],
+]) {
+  test(`with every hand star swollen to its peak, the nav, High five, name and card link all take a real click at ${w} wide`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
+    await openHome(page);
+    await highFive(page).click();
+    await expect(page.locator("[data-testid=starfield] .star[data-sprite]").first()).toHaveText("✋");
+    const peaked = await page.evaluate(() => {
+      const stars = [...document.querySelectorAll<HTMLElement>("[data-testid=starfield] .star[data-sprite]")];
+      for (const s of stars)
+        for (const a of s.getAnimations()) {
+          a.effect!.updateTiming({ delay: 0 });
+          a.pause();
+          a.currentTime = Number(a.effect!.getTiming().duration) / 2;
+        }
+      return stars.every((s) => Math.abs(parseFloat(getComputedStyle(s).scale) - parseFloat(s.style.getPropertyValue("--peak"))) < 0.01);
+    });
+    expect(peaked).toBe(true);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__hits = [];
+      for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+        window.addEventListener(
+          type,
+          (e) => {
+            if (type === "click") w.__hits.push(e.target);
+            e.stopPropagation();
+            e.preventDefault();
+          },
+          true,
+        );
+    });
+    const targets = [
+      page.getByRole("button", { name: "secrets", exact: true }),
+      page.getByRole("button", { name: "party", exact: true }),
+      page.getByRole("link", { name: "projects", exact: true }),
+      page.getByRole("button", { name: "changelog", exact: true }),
+      highFive(page),
+      page.getByTestId("name"),
+      page.getByText("past versions of the site", { exact: true }),
+    ];
+    for (const target of targets) {
+      await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const b = (await target.boundingBox())!;
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      const hit = await target.evaluate((el, [x, y]) => {
+        const at = document.elementFromPoint(x, y);
+        return el.contains(at) ? "" : `${at?.tagName}.${at?.getAttribute("class")} [${at?.parentElement?.getAttribute("class")}]`;
+      }, [x, y]);
+      expect(hit, `${target} is covered at ${x},${y}`).toBe("");
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.up();
+      expect(await target.evaluate((el) => el.contains((window as any).__hits.pop()))).toBe(true);
+    }
+  });
+}
