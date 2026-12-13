@@ -84,6 +84,7 @@ const mount: ArcadeMount = (root, host) => {
     if (next.refill.length) t.after(120, sync);
     grid = next.grid;
     deck = next.deck;
+    cursor = Math.min(cursor, grid.length - 1);
     picked = -1;
     cleared++;
     t.jingle("match");
