@@ -2,6 +2,8 @@ import { gradeFor, JUDGE, MISS_WINDOW, noteValue, perfectRun, judgeFor, type Cha
 
 export const LIFE_MAX = 100;
 export const FAIL_TAIL = 1.6;
+export const STRAY_LIFE = 5;
+export const STRAY_COST = 150;
 
 export interface PlayNote extends Note {
   state: "idle" | "done";
@@ -17,6 +19,7 @@ export class Run {
   maxCombo = 0;
   life = LIFE_MAX;
   counts = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
+  strays = 0;
   state: "playing" | "finished" | "failed" = "playing";
   private max: number;
 
@@ -32,7 +35,7 @@ export class Run {
   get accuracy() {
     const total = this.notes.length;
     const weighted = this.counts.PERFECT * JUDGE.PERFECT.weight + this.counts.GREAT * JUDGE.GREAT.weight + this.counts.GOOD * JUDGE.GOOD.weight;
-    return total > 0 ? (weighted / total) * 100 : 0;
+    return total > 0 ? (weighted / (total + this.strays)) * 100 : 0;
   }
 
   get grade() {
@@ -48,7 +51,15 @@ export class Run {
     return { note, judge: JUDGE.MISS, error: 0 };
   }
 
-  press(lane: number, at: number): Judged | null {
+  private stray(): "stray" {
+    this.strays++;
+    this.combo = 0;
+    this.raw = Math.max(0, this.raw - STRAY_COST);
+    this.life = Math.max(0, this.life - STRAY_LIFE);
+    return "stray";
+  }
+
+  press(lane: number, at: number): Judged | "stray" | null {
     if (this.state !== "playing") return null;
     let best: PlayNote | null = null;
     let bestErr = Infinity;
@@ -62,7 +73,7 @@ export class Run {
         bestErr = err;
       }
     }
-    if (!best) return null;
+    if (!best) return this.stray();
     const judge = judgeFor(bestErr);
     if (judge === JUDGE.MISS) return this.miss(best);
     this.counts[judge.id]++;
