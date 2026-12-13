@@ -47,7 +47,7 @@ const AREAS: [string, (p: Vector3) => boolean][] = [
   ["cellar", () => true],
 ];
 
-export function mountIllusions(o: IllusionsOptions) {
+export function* buildIllusions(o: IllusionsOptions) {
   const { host } = o;
   const space = new Space(o.frame);
   const root = new Group();
@@ -90,11 +90,12 @@ export function mountIllusions(o: IllusionsOptions) {
     },
   };
 
-  buildShell(shellKit);
+  yield* buildShell(shellKit);
   const wing = { ...ctx, kit: wingKit };
-  const rooms: Room[] = [buildLoft(ctx), buildShop(ctx), buildHall(ctx), buildMirror({ ...ctx, kit: mirrorKit }), buildCorridor(wing), buildAtrium(wing), buildLock(wing)];
-  for (const k of [shellKit]) k.build(outer);
-  for (const k of [kit, mirrorKit, wingKit]) k.build(inner);
+  const rooms: Room[] = [];
+  for (const build of [buildLoft(ctx), buildShop(ctx), buildHall(ctx), buildMirror({ ...ctx, kit: mirrorKit }), buildCorridor(wing), buildAtrium(wing), buildLock(wing)]) rooms.push(yield* build);
+  yield* shellKit.build(outer);
+  for (const k of [kit, mirrorKit, wingKit]) yield* k.build(inner);
   root.updateMatrixWorld(true);
 
   const eye = new Vector3();
@@ -154,6 +155,14 @@ export function mountIllusions(o: IllusionsOptions) {
       disposeTree(root);
     },
   };
+}
+
+export function mountIllusions(o: IllusionsOptions) {
+  const build = buildIllusions(o);
+  for (;;) {
+    const step = build.next();
+    if (step.done) return step.value;
+  }
 }
 
 export type Illusions = ReturnType<typeof mountIllusions>;

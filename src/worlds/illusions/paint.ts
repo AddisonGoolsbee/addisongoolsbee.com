@@ -21,6 +21,7 @@ void main() {
 }`;
 
 const fragment = /* glsl */ `
+uniform mat4 uToLocal;
 uniform vec3 uEye;
 uniform float uFloor;
 uniform float uTile;
@@ -67,7 +68,7 @@ vec3 hole(vec3 p) {
 
 void main() {
   vec3 c;
-  if (uMode == 1) c = hole(vP);
+  if (uMode == 1) c = (uToLocal * vec4(cameraPosition, 1.0)).y < uFloor ? uWall : hole(vP);
   else if (vP.x > uRect.x && vP.x < uRect.z && vP.z > uRect.y && vP.z < uRect.w) c = pit(vP);
   else c = checker(vP.xz);
   gl_FragColor = vec4(c, 1.0);

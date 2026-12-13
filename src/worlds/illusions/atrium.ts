@@ -29,7 +29,8 @@ export function tribar() {
   const c1 = far.clone().addScaledVector(bx, L);
   const c2 = c1.clone().addScaledVector(UP, L);
   const width = (p: Vector3) => k * p.distanceTo(eye);
-  return { eye, u, near, far, c1, c2, bx, bz, width, top: { near: TRIBAR.near.clone(), far: eye.clone().addScaledVector(slope, d0) } };
+  const edge = eye.clone().addScaledVector(h, (PERCH.x1 - eye.x) / h.x).setY(PERCH.y);
+  return { eye, u, near, far, c1, c2, bx, bz, width, edge, top: { near: TRIBAR.near.clone(), far: eye.clone().addScaledVector(slope, d0) } };
 }
 
 export type Tribar = ReturnType<typeof tribar>;
@@ -47,7 +48,7 @@ function beam(t: Tribar, a: Vector3, b: Vector3, c: Vector3, d: Vector3, grow: [
   return pts;
 }
 
-export function buildAtrium(ctx: Ctx): Room {
+export function* buildAtrium(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group, space, synth } = ctx;
   const { y } = WING;
   const top = ATRIUM.ceiling;
@@ -63,16 +64,11 @@ export function buildAtrium(ctx: Ctx): Room {
 
   kit.floor(PERCH.x0, PERCH.x1, PERCH.z0, PERCH.z1, PERCH.y, 0.3, TONE.plank);
   for (const [px, pz] of [[PERCH.x1 - 0.2, PERCH.z1 + 0.2], [PERCH.x1 - 0.2, PERCH.z0 + 0.3], [PERCH.x0 + 2.4, PERCH.z1 + 0.2]]) kit.block([0.3, PERCH.y - y - 0.3, 0.3], [px, (y + PERCH.y - 0.3) / 2, pz], TONE.wood);
-  const h = TRIBAR.heading;
-  const start = t.eye.clone().addScaledVector(h, (PERCH.x1 - t.eye.x) / h.x).setY(PERCH.y);
-  const side = new Vector3(-h.z, 0, h.x).multiplyScalar(BRIDGE.width / 2);
-  const pier = [start, t.top.near].flatMap((p) => [p.clone().add(side), p.clone().sub(side)]).flatMap((p) => [p, p.clone().setY(p.y - 0.3)]);
-  kit.hull(pier);
-  kit.shape(new ConvexGeometry(pier), TONE.plank);
   kit.block([PERCH.x1 - PERCH_STAIR.x1, 0.06, 0.06], [(PERCH.x1 + PERCH_STAIR.x1) / 2, PERCH.y + 1.0, PERCH.z1 + 0.05], TONE.trim);
   const rise = (PERCH.y - y) / PERCH_STAIR.steps;
   const run = (PERCH_STAIR.z0 - PERCH.z1) / PERCH_STAIR.steps;
   kit.stairs([(PERCH_STAIR.x0 + PERCH_STAIR.x1) / 2, y, PERCH_STAIR.z0], [0, 0, -1], PERCH_STAIR.steps, rise, run, PERCH_STAIR.x1 - PERCH_STAIR.x0, TONE.plank);
+  yield;
 
   const landY = t.top.far.y;
   const hz = [reflect(HUB.z0), reflect(MIRROR_DOORS.west.z1) - 0.1];
@@ -96,6 +92,7 @@ export function buildAtrium(ctx: Ctx): Room {
   glass.rotation.y = Math.PI / 2;
   glass.position.set(LANDING.x0, landY + BOOTH.height / 2, (LANDING.z0 + LANDING.z1) / 2);
   group.add(glass);
+  yield;
   const pane = kit.collider([0.06, BOOTH.height, LANDING.z1 - LANDING.z0], [LANDING.x0, landY + BOOTH.height / 2, (LANDING.z0 + LANDING.z1) / 2]);
 
   const bars = [
@@ -110,9 +107,9 @@ export function buildAtrium(ctx: Ctx): Room {
   wireGeometry.setAttribute("position", new Float32BufferAttribute(wires, 3));
   group.add(new LineSegments(wireGeometry, new LineBasicMaterial({ color: "#e8d4b0" })));
 
-  const along = t.top.near.clone().sub(t.top.far);
-  const length = along.length();
-  const zAxis = along.clone().normalize();
+  const zAxis = t.top.near.clone().sub(t.top.far).normalize();
+  const across = (p: Vector3) => Math.hypot(p.x - t.top.far.x, p.z - t.top.far.z);
+  const length = (t.top.near.distanceTo(t.top.far) * across(t.edge)) / across(t.top.near);
   const xAxis = new Vector3().crossVectors(UP, zAxis).normalize();
   const yAxis = new Vector3().crossVectors(zAxis, xAxis);
   if (yAxis.y < 0) {

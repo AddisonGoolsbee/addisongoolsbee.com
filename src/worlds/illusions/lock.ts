@@ -82,9 +82,10 @@ function face(u: number, v: number) {
   return Math.max(0, f) * smooth(1, 0.82, r2);
 }
 
+const LIP = { outer: 1.4, segments: 96, lift: 0.012 };
 const mouth = (u: number, v: number) => ((u / 0.22) ** 4 + ((v + 0.54) / 0.3) ** 4) ** 0.25;
 
-function maskGeometry() {
+function* maskGeometry() {
   const { width: W, height: H, rim, depth } = MASK;
   const cx = (MASK.x0 + MASK.x1) / 2;
   const cy = WING.y + H / 2;
@@ -103,13 +104,14 @@ function maskGeometry() {
     const k = 0.42 + 0.7 * Math.max(0, n.dot(light));
     return base.clone().multiplyScalar(k);
   };
-  for (let i = 0; i < nu; i++)
+  for (let i = 0; i < nu; i++) {
+    if (i % 2 === 0) yield;
     for (let j = 0; j < nv; j++) {
       const u0 = -1 + (2 * i) / nu;
       const u1 = -1 + (2 * (i + 1)) / nu;
       const v0 = -1 + (2 * j) / nv;
       const v1 = -1 + (2 * (j + 1)) / nv;
-      if (mouth((u0 + u1) / 2, (v0 + v1) / 2) < 1) continue;
+      if (Math.min(mouth(u0, v0), mouth(u1, v0), mouth(u0, v1), mouth(u1, v1)) < LIP.outer - 0.2) continue;
       const quad = [[u0, v0], [u1, v0], [u1, v1], [u0, v0], [u1, v1], [u0, v1]];
       for (const [u, v] of quad) {
         pos.push(...point(u, v, 1).toArray());
@@ -117,13 +119,37 @@ function maskGeometry() {
         col.push(c.r, c.g, c.b);
       }
     }
+  }
+  yield;
+  const lip = (r: number, a: number): [number, number] => {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return [0.22 * r * Math.sign(c) * Math.sqrt(Math.abs(c)), 0.3 * r * Math.sign(s) * Math.sqrt(Math.abs(s)) - 0.54];
+  };
+  for (let i = 0; i < LIP.segments; i++) {
+    const a0 = (i / LIP.segments) * Math.PI * 2;
+    const a1 = ((i + 1) / LIP.segments) * Math.PI * 2;
+    const ring = [lip(1, a0), lip(LIP.outer, a0), lip(LIP.outer, a1), lip(1, a0), lip(LIP.outer, a1), lip(1, a1)];
+    for (const [u, v] of ring) {
+      pos.push(...point(u, v, 1).add(new Vector3(0, 0, -LIP.lift)).toArray());
+      const c = shade(u, v).multiplyScalar(0.8);
+      col.push(c.r, c.g, c.b);
+    }
+  }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new Float32BufferAttribute(col, 3));
-  return { geometry: g, depthAt: (x: number, y: number) => depth * face(((x - cx) * 2) / W, ((y - cy) * 2) / H), cx };
+  return { geometry: g, depthAt: maskDepth, cx };
 }
 
-export function buildLock(ctx: Ctx): Room {
+export function maskDepth(x: number, y: number) {
+  const { width: W, height: H, depth } = MASK;
+  return depth * face(((x - (MASK.x0 + MASK.x1) / 2) * 2) / W, ((y - WING.y - H / 2) * 2) / H);
+}
+
+export const maskOpen = (x: number, y: number) => mouth(((x - (MASK.x0 + MASK.x1) / 2) * 2) / MASK.width, ((y - WING.y - MASK.height / 2) * 2) / MASK.height) < 1;
+
+export function* buildLock(ctx: Ctx): Generator<unknown, Room> {
   const { kit, group, host, space, synth } = ctx;
   const { y, door } = WING;
   const { x0, x1, z0, z1 } = LOCK;
@@ -136,6 +162,7 @@ export function buildLock(ctx: Ctx): Room {
   kit.block([0.5, 0.2, 0.5], [SUN.x, SUN.y + 0.2, SUN.z], TONE.dark, { solid: false });
   kit.block([0.32, 0.08, 0.32], [SUN.x, SUN.y + 0.06, SUN.z], "#fff5dc", { solid: false, outline: false });
   kit.block([0.6, 0.6, 0.6], [CARD.at.x, y + 0.3, CARD.at.z], TONE.wood);
+  yield;
 
   const { tiles, plates, same } = checker();
   const half = LOCK.tile / 2;
@@ -159,6 +186,7 @@ export function buildLock(ctx: Ctx): Room {
     for (const [sx, sz, w, d] of [[0, 1, LOCK.tile, 0.03], [0, -1, LOCK.tile, 0.03], [1, 0, 0.03, LOCK.tile], [-1, 0, 0.03, LOCK.tile]]) kit.block([w, 0.035, d], [t.x + sx * (half - 0.015), y + 0.02, t.z + sz * (half - 0.015)], TONE.trim, { solid: false, outline: false });
     return m;
   });
+  yield;
 
   const cardMesh = new Mesh(new BoxGeometry(...CARD.size), new MeshBasicMaterial({ color: same[0].color }));
   host.scene.add(cardMesh);
@@ -185,12 +213,14 @@ export function buildLock(ctx: Ctx): Room {
     host.world.onStep((dt) => slabBody.drive(space.point(slabAt(state.open)), space.q, dt)),
   );
 
-  const { geometry, depthAt, cx } = maskGeometry();
+  yield;
+  const { geometry, depthAt, cx } = yield* maskGeometry();
   group.add(new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })));
   const { width: W, height: H, rim, mouth: mo } = MASK;
   const cells = { u: 9, v: 11 };
   const room = { x0: cx - mo.half - 0.1, x1: MASK.door.x1 + 0.1, z0: mo.back, z1: MASK.z1 + 0.15 };
-  for (let i = 0; i < cells.u; i++)
+  for (let i = 0; i < cells.u; i++) {
+    yield;
     for (let j = 0; j < cells.v; j++) {
       const ax = cx - W / 2 + (W * i) / cells.u;
       const bx = ax + W / cells.u;
@@ -202,6 +232,7 @@ export function buildLock(ctx: Ctx): Room {
       const front = rim + shallow;
       kit.collider([bx - ax, by - ay, MASK.z1 + 0.1 - front], [(ax + bx) / 2, (ay + by) / 2, (front + MASK.z1 + 0.1) / 2]);
     }
+  }
   kit.block([MASK.x1 - MASK.x0, TOP - y - H, MASK.z1 - rim + 0.1], [(MASK.x0 + MASK.x1) / 2, (y + H + TOP) / 2, (rim + MASK.z1 + 0.1) / 2], "#d8c39a");
   for (const side of [-1, 1]) {
     const ex = side < 0 ? MASK.x0 : MASK.x1;
@@ -212,7 +243,7 @@ export function buildLock(ctx: Ctx): Room {
   kit.block([room.x1 - room.x0, mo.y0 - y, room.z1 - room.z0], [(room.x0 + room.x1) / 2, (y + mo.y0) / 2, (room.z0 + room.z1) / 2], TONE.dark);
   kit.block([room.x1 - room.x0 + 0.4, 0.2, MASK.z1 - room.z0 + 0.2], [(room.x0 + room.x1) / 2, mo.y1 + 0.1, (room.z0 + MASK.z1) / 2], TONE.dark);
   kit.wallX(room.z0 - 0.05, cx + mo.half, room.x1 + 0.1, mo.y0, mo.y1, 0.1, TONE.dark);
-  for (const [x, z0] of [[room.x0 - 0.1, rim + 0.5], [room.x1 + 0.1, room.z0]]) kit.wallZ(x, z0, room.z1, mo.y0, mo.y1, 0.2, TONE.dark);
+  for (const [x, z0] of [[room.x0 - 0.1, rim + 0.72], [room.x1 + 0.1, room.z0]]) kit.wallZ(x, z0, room.z1, mo.y0, mo.y1, 0.2, TONE.dark);
   kit.wallZ(MASK.x0, MASK.z0 - 0.1, MASK.z1 + 0.15, y, TOP, 0.2, TONE.inner);
   kit.wallX(MASK.z1 + 0.1, MASK.x0, MASK.x1, WING.ceiling - 0.1, TOP, 0.2, TONE.inner);
 
