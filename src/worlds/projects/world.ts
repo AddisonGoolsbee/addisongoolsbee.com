@@ -100,7 +100,7 @@ export function createWorld(opts: WorldOptions): World {
   const grid = { slots: plan.slots, rows: plan.rows };
   const home = repos.findIndex((r) => r.name === "addisongoolsbee.com");
   const captions = createCaptions(repos);
-  const scene = createScene(canvas, plan, Math.max(0, home), captions);
+  const scene = createScene(canvas, plan, home, captions);
   const slotOf = repos.map((_, i) => i);
   const repoOf = slotOf;
   repos.forEach((r, i) => scene.setFrame(i, languageColor(r.language)));
@@ -488,13 +488,13 @@ export function createWorld(opts: WorldOptions): World {
     if (out && (journey.x !== journey.goal || journey.v)) {
       step(journey, dt, 9, 1);
       changed = true;
-      if (!found && journey.x > -0.02) {
-        found = true;
-        pocket.unlock(LAYER.outside);
-      }
-      if (journey.goal === 1 && journey.x > 0.999) land(true);
-      else if (journey.goal === -1 && journey.x < -0.995) land(false);
     }
+    if (out && !found && journey.x > -0.02) {
+      found = true;
+      pocket.unlock(LAYER.outside);
+    }
+    if (out && journey.goal === 1 && journey.x > 0.999) land(true);
+    else if (out && journey.goal === -1 && journey.x < -0.995) land(false);
     if (changed) look.sensitivity = pixelAngle();
     const focusing = step(focus, dt, 50, 0.9);
     for (const slot of moving) {

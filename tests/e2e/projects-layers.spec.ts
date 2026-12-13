@@ -90,3 +90,12 @@ test("outside the sky is a bigger sky, then a bigger one, until it comes back ro
   expect(Math.abs(((pose[0] - g.lon + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)).toBeLessThan(0.05);
   expect(Math.abs(pose[1] - g.lat)).toBeLessThan(0.05);
 });
+
+test("with reduced motion the way out jumps instead of flying", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  await climb(page);
+  expect(await found(page, "projects-outside")).toBe(true);
+  await outward(page, 1);
+  expect(await found(page, "projects-inside-a-project")).toBe(true);
+});
