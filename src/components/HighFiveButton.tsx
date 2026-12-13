@@ -1,9 +1,9 @@
-import { createEffect, createSignal, Match, onCleanup, onMount, Switch } from "solid-js";
+import { createEffect, createSignal, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
-import { highFivePortrait } from "../features/portrait/bus";
+import { highFiveExplosion, highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
-import { countHighFive } from "../secrets/spots/highfives";
+import { countHighFive, myHighFives, readHighFives } from "../secrets/spots/highfives";
 import { GEM, OUTLINE } from "./gem";
 
 interface HighFiveButtonProps {
@@ -34,7 +34,20 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     onCleanup(m.joinFurniture(card, buttonRef));
   });
 
+  createEffect(
+    on(
+      highFiveExplosion,
+      (at) => {
+        if (!at || !confetti) return;
+        burst ??= confetti.then((m) => m.createBurst());
+        void burst.then((b) => b?.explode(at.x, at.y, at.size));
+      },
+      { defer: true },
+    ),
+  );
+
   onMount(async () => {
+    readHighFives();
     clapSound.load();
     if (!calm) {
       confetti = import("../features/portrait/burst");
@@ -61,11 +74,11 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       // Trigger confetti burst
       if (buttonRef) {
         const rect = buttonRef.getBoundingClientRect();
-        if (confetti) {
+        const revealed = highFivePortrait(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        if (confetti && !revealed) {
           burst ??= confetti.then((m) => m.createBurst());
           void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
         }
-        highFivePortrait(rect.left + rect.width / 2, rect.top + rect.height / 2);
       }
 
       setCount(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
@@ -102,7 +115,15 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
         </Match>
         <Match when={typeof count() === "number"}>
-          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global high fives</p>
+          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">
+            {count().toLocaleString()} global high fives
+            <Show when={myHighFives() > 0}>
+              <span data-testid="my-high-fives" class="text-muted/60">
+                {" \u00b7 "}
+                {myHighFives().toLocaleString()} yours
+              </span>
+            </Show>
+          </p>
         </Match>
       </Switch>
     </div>
