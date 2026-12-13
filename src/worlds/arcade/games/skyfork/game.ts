@@ -27,7 +27,7 @@ const mount: ArcadeMount = (root, host) =>
       id: "skyfork",
       label: "Two runners racing for sparks under a lightning storm",
       keys: KEYS,
-      tap: (x, y, s) => (Math.hypot(x - s.w / 2, y - s.h * 0.92) < s.h * 0.09 ? "dash" : x < s.w / 2 ? "left" : "right"),
+      tap: (x, y, s) => (Math.hypot(x - s.w / 2, y - s.h * 0.9) < Math.max(s.h * 0.09, 40) ? "dash" : x < s.w / 2 ? "left" : "right"),
     },
     (c: Screen) => {
       let game = new Storm(Date.now() % 100000, think);
@@ -130,7 +130,7 @@ const mount: ArcadeMount = (root, host) =>
 
       const figure = (ctx: Ctx, r: Runner, color: string) => {
         const u = c.u;
-        const s = c.h * 0.07;
+        const s = Math.max(c.h * 0.07, 26);
         const x = X(r.x);
         const y = groundY();
         const line = Math.max(2, 2.5 * u);
@@ -212,27 +212,24 @@ const mount: ArcadeMount = (root, host) =>
             ctx.stroke();
           }
           ctx.globalAlpha = 1;
-          if (!striking) {
-            let low = b.tips[0];
-            for (const t of b.tips) {
-              gem(ctx, X(t.x), Y(t.y), 3.5 * u, palette.cream, 4, clock * 9);
-              if (t.y > low.y) low = t;
-            }
-            const frac = low.y / GROUND;
-            if (frac > 0.5) {
-              const px = low.x + (low.vx * (GROUND - low.y)) / Math.max(1, low.vy);
-              ctx.globalAlpha = Math.min(0.8, (frac - 0.5) * 2);
-              ctx.strokeStyle = palette.berry;
-              ctx.lineWidth = 3 * u;
-              ctx.beginPath();
-              ctx.ellipse(X(px), gy + 6 * u, 7 * kx(), 6 * u, 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.globalAlpha = 1;
-            }
-          }
+          if (!striking) for (const t of b.tips) gem(ctx, X(t.x), Y(t.y), 3.5 * u, palette.cream, 4, clock * 9);
         }
         poly(ctx, [[0, gy], [w, gy], [w, h], [0, h]], palette.turquoise, line);
         for (let i = 0; i < 9; i++) poly(ctx, [[(i / 9) * w, gy + 14 * u], [((i + 0.5) / 9) * w, gy + 14 * u], [((i + 0.3) / 9) * w, gy + 22 * u]], palette["turquoise-deep"]);
+        for (const b of game.bolts) {
+          if (b.strike > 0 || !b.tips.length) continue;
+          const low = b.tips.reduce((a, t) => (t.y > a.y ? t : a));
+          const frac = low.y / GROUND;
+          if (frac <= 0.5) continue;
+          const px = low.x + (low.vx * (GROUND - low.y)) / Math.max(1, low.vy);
+          ctx.globalAlpha = Math.min(0.9, (frac - 0.5) * 2.4);
+          ctx.strokeStyle = palette.berry;
+          ctx.lineWidth = 3 * u;
+          ctx.beginPath();
+          ctx.ellipse(X(px), gy + 4 * u, 7 * kx(), 5 * u, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         for (const h of game.hail) {
           const k = Math.max(0, 1 - h.warn / 1.6);
           ctx.globalAlpha = 0.25 + k * 0.5;
@@ -276,13 +273,16 @@ const mount: ArcadeMount = (root, host) =>
         poly(ctx, [[0, 0], [w, 0], [w, cy * 0.45], [0, cy * 0.55]], darken(cloud, 0.25));
         for (const p of pops) {
           ctx.globalAlpha = Math.min(1, p.life * 3);
-          text(ctx, p.text, p.x, p.y - (1 - Math.min(1, p.life)) * 26 * u, p.size * u, p.color, "center", 700);
+          text(ctx, p.text, p.x, p.y - (1 - Math.min(1, p.life)) * 26 * u, p.size * ui(), p.color, "center", 700);
           ctx.globalAlpha = 1;
         }
       };
 
+      const ui = () => Math.max(c.u, 0.8);
+
       const drawHud = (ctx: Ctx) => {
-        const { w, h, u } = c;
+        const { w, h } = c;
+        const u = ui();
         for (let i = 0; i < LIVES; i++) {
           const r = 10 * u * Math.max(0, hearts[i].x);
           if (i < game.lives) gem(ctx, 24 * u + i * 28 * u, 24 * u, r, palette.berry, 4, Math.PI / 4, 2 * u);
@@ -306,8 +306,8 @@ const mount: ArcadeMount = (root, host) =>
         text(ctx, `first to ${game.target}`, w / 2, by + 32 * u, 13 * u, palette.starlight, "center", 500);
         if (c.touch && game.phase === "storm") {
           ctx.globalAlpha = game.me.cool > 0 ? 0.35 : 0.8;
-          gem(ctx, w / 2, h * 0.92, h * 0.07, palette.moonlit, 8, Math.PI / 8, 2.5 * u);
-          text(ctx, "Dash", w / 2, h * 0.92, 16 * u, palette.ink, "center", 600);
+          gem(ctx, w / 2, h * 0.9, Math.max(h * 0.07, 30), palette.moonlit, 8, Math.PI / 8, 2.5 * u);
+          text(ctx, "Dash", w / 2, h * 0.9, 16 * u, palette.ink, "center", 600);
           ctx.globalAlpha = 1;
         }
         if (bannerText && banner.x > 0.02) {
@@ -346,7 +346,8 @@ const mount: ArcadeMount = (root, host) =>
       };
 
       const card = (ctx: Ctx, scale: number, title: string, line: string, foot: string) => {
-        const { w, h, u } = c;
+        const { w, h } = c;
+        const u = ui();
         const pw = Math.min(w * 0.8, 400 * u);
         const ph = 150 * u;
         ctx.save();
@@ -425,7 +426,8 @@ const mount: ArcadeMount = (root, host) =>
           host.legend(false);
         },
         veil() {
-          const { ctx, w, h, u } = c;
+          const { ctx, w, h } = c;
+          const u = ui();
           ctx.globalAlpha = 0.55;
           ctx.fillStyle = palette.space;
           ctx.fillRect(0, 0, w, h);

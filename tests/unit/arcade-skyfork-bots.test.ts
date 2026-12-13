@@ -23,7 +23,7 @@ describe("skyfork bots", () => {
     expect(spread(runs("competent"), "seconds").median).toBeGreaterThan(150);
     expect(spread(runs("perfect"), "storms").median).toBeGreaterThan(spread(runs("competent"), "storms").median);
     expect(spread(runs("perfect"), "stuns").median).toBeGreaterThanOrEqual(5);
-    expect(spread(runs("perfect"), "score").median).toBeGreaterThan(spread(runs("competent"), "score").median * 1.3);
+    expect(spread(runs("perfect"), "score").median).toBeGreaterThan(spread(runs("competent"), "score").median * 1.15);
   });
 
   it("standing still, hugging a wall or spamming dash lose to the rival", () => {

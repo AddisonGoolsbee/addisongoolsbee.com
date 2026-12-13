@@ -26,7 +26,7 @@ export async function play(page, { deadline, note, game, touch }) {
     if (!touch) return page.keyboard.press("Space");
     const was = held;
     await hold(null);
-    await tapAt(0.5, 0.92);
+    await tapAt(0.5, 0.9);
     await hold(was);
   };
   await dashKey();
