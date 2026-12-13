@@ -298,6 +298,7 @@ test.describe("the moon", () => {
   test("the click that captures the mouse does nothing else, even on the flag", async ({ page }) => {
     await play(page);
     await turnView(page, 0, 360);
+    await page.waitForTimeout(200);
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-flag", "planted");
     await expect(world(page)).toHaveAttribute("data-hover", "flag", { timeout: 5_000 });
