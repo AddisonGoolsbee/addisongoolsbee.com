@@ -1,4 +1,4 @@
-import { createSignal, type Component, createEffect, onMount, onCleanup, Show, Switch, Match } from "solid-js";
+import { createSignal, type Component, createEffect, createMemo, onMount, onCleanup, Show, Switch, Match } from "solid-js";
 import { FaBrandsLinkedin, FaBrandsGithub } from "solid-icons/fa";
 import { FiMail, FiFileText } from "solid-icons/fi";
 import BlurbButton from "./BlurbButton";
@@ -115,22 +115,16 @@ const Blurb: Component<Props> = (props) => {
     }
   });
 
+  const rainbowOn = createMemo(isRainbowName);
   createEffect(() => {
-    let animationId: number;
-
-    if (isRainbowName()) {
-      const animate = () => {
-        setRainbowOffset((prev) => (prev + 2) % 360);
-        animationId = requestAnimationFrame(animate);
-      };
-      animationId = requestAnimationFrame(animate);
-    }
-
-    return () => {
-      if (animationId) {
-        cancelAnimationFrame(animationId);
-      }
+    if (!rainbowOn()) return;
+    let id = 0;
+    const animate = () => {
+      setRainbowOffset((prev) => (prev + 2) % 360);
+      id = requestAnimationFrame(animate);
     };
+    id = requestAnimationFrame(animate);
+    onCleanup(() => cancelAnimationFrame(id));
   });
 
   onMount(() => {
@@ -176,13 +170,14 @@ const Blurb: Component<Props> = (props) => {
             <RainbowText
               text={myName()}
               testId="name"
+              additionalClasses="cursor-pointer"
               style={nameCss(look().nameStyles)}
               onClick={sandwich}
             />
           ) : (
             <span
               data-testid="name"
-              class={`text-turquoise inline-block font-semibold rounded-lg ${
+              class={`text-turquoise inline-block font-semibold rounded-lg cursor-pointer ${
                 popped() ? "animate-pop-blurb" : ""
               }`}
               style={nameCss(look().nameStyles)}
@@ -322,7 +317,7 @@ const Blurb: Component<Props> = (props) => {
           <span class="font-bold">Other Websites:</span> It's all here unless a hint says otherwise.
         </li>
       </ul>
-      <p class="mb-4">Reset the state of the site with 'reset'. I recommend having your sound on.</p>
+      <p class="mb-4">Put the site back to normal with 'normalize'. Your finds stay put. I recommend having your sound on.</p>
       <p>
         Maybe there are some secrets hidden in this very window...&nbsp;
         <span class="text-transparent select-text secret-select">garbfpamfrlms</span>

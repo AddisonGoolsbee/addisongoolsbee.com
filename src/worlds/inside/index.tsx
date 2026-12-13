@@ -66,7 +66,7 @@ const InsideWorld = () => {
       />
       <div class="absolute top-4 left-4 right-4 flex items-center gap-3 pointer-events-none">
         <span class="pointer-events-auto" on:pointerdown={stop}>
-          <HomePill scene={() => root} toward="moon" testid="inside-home" class="press inline-block rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
+          <HomePill scene={() => root} testid="inside-home" class="press inline-block rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
             ← Home
           </HomePill>
         </span>

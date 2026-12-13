@@ -23,7 +23,7 @@ const Navbar: Component<Props> = (props) => {
         <button
           class="navbarButton"
           onClick={() => setBlurbType(blurbType() === "secrets" ? "default" : "secrets")}
-          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" && !keys().has("tab") }}
+          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" }}
         >
           secrets
         </button>
@@ -32,12 +32,12 @@ const Navbar: Component<Props> = (props) => {
             party
           </button>
         </Show>
-        <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
-          changelog
-        </button>
         <A href="/projects" class="navbarButton" activeClass="" inactiveClass="">
           projects
         </A>
+        <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
+          changelog
+        </button>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "../support/fixtures";
+import { expect, readProbe, test } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl } from "../support/site";
 import data from "../../src/worlds/projects/data/projects.json";
 
@@ -8,12 +8,17 @@ type Tile = { x: number; y: number; size: number; front: boolean };
 declare global {
   interface Window {
     __draws: Map<HTMLCanvasElement, number>;
-    __projects?: { flyTo(yaw: number, pitch: number): void; tile(repo: number): Tile; draw(): void };
+    __projects?: {
+      flyTo(yaw: number, pitch: number): void;
+      tile(repo: number): Tile;
+      port(): { x: number; y: number; front: boolean };
+      gap(): { lon: number; lat: number };
+      draw(): void;
+    };
+    __pocket: { found(id: string): boolean };
   }
 }
 
-const lastCommit = data.repos.map((r) => r.base + r.dt.reduce((a, b) => a + b, 0));
-const newest = lastCommit.indexOf(Math.max(...lastCommit));
 const indexOf = (name: string) => data.repos.findIndex((r) => r.name === name);
 
 test.beforeEach(async ({ context }) => {
@@ -52,6 +57,13 @@ async function pose(page: Page) {
 
 const tile = (page: Page, repo: number) => page.evaluate((i) => window.__projects!.tile(i), repo);
 
+async function centre(page: Page) {
+  const box = (await canvas(page).boundingBox())!;
+  const all = await page.evaluate((n) => Array.from({ length: n }, (_, i) => window.__projects!.tile(i)), data.repos.length);
+  const d = (t: Tile) => (t.front ? Math.hypot(t.x - box.width / 2, t.y - box.height / 2) : Infinity);
+  return all.reduce((best, t, i) => (d(t) < d(all[best]) ? i : best), 0);
+}
+
 const turned = (from: number, to: number) => ((((to - from + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 
 async function litPixels(page: Page) {
@@ -75,7 +87,7 @@ async function litPixels(page: Page) {
   );
 }
 
-test("opens inside a sphere of project pictures with the newest in front", async ({ page }) => {
+test("opens inside a sphere of project pictures with one at eye level in front", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -84,7 +96,7 @@ test("opens inside a sphere of project pictures with the newest in front", async
   await expect(page.getByTestId("projects-totals")).toContainText(`${data.repos.length} projects`);
   await expect.poll(() => litPixels(page)).toBeGreaterThan(1500);
   await expect.poll(async () => Number(await canvas(page).getAttribute("data-loaded"))).toBeGreaterThan(4);
-  const front = await tile(page, newest);
+  const front = await tile(page, await centre(page));
   const box = (await canvas(page).boundingBox())!;
   expect(front.front).toBe(true);
   expect(Math.abs(front.x - box.width / 2)).toBeLessThan(box.width * 0.08);
@@ -96,6 +108,7 @@ test("opens inside a sphere of project pictures with the newest in front", async
 test("hover names a picture and a click opens its project, Back returns to the sphere", async ({ page }) => {
   await open(page);
   await settle(page);
+  const newest = await centre(page);
   const t = await tile(page, newest);
   await page.mouse.move(t.x, t.y);
   await expect(page.getByTestId("popup-tile")).toContainText(data.repos[newest].name);
@@ -114,6 +127,7 @@ test("hover names a picture and a click opens its project, Back returns to the s
 test("keeps a free cursor, orbits by drag with a little coast, zooms with the wheel and turns with keys", async ({ page }) => {
   await open(page);
   await settle(page);
+  const newest = await centre(page);
   const start = await pose(page);
   for (const [x, y] of [[700, 420], [300, 500], [1200, 450], [720, 6]]) await page.mouse.move(x, y, { steps: 3 });
   expect(turned(start.yaw, (await pose(page)).yaw)).toBeCloseTo(0, 3);
@@ -144,27 +158,53 @@ test("keeps a free cursor, orbits by drag with a little coast, zooms with the wh
 test("picks a project from the searchable list and deep links to it", async ({ page }) => {
   await open(page);
   await page.getByTestId("project-list-toggle").click();
-  await page.getByTestId("project-search").fill("packet");
+  await page.getByTestId("project-search").fill("planet");
   await expect(page.locator("[data-testid^=project-item-]")).toHaveCount(1);
   await page.getByTestId("project-search").press("Enter");
-  await expect(card(page)).toHaveAttribute("data-repo", "wiry");
-  await expect(card(page)).toContainText("Scapy's API on a Rust engine");
+  await expect(card(page)).toHaveAttribute("data-repo", "moonlet");
+  await expect(card(page)).toContainText("Tiny planet shooter");
   await settle(page);
-  const t = await tile(page, indexOf("wiry"));
+  const t = await tile(page, indexOf("moonlet"));
   expect(t.front).toBe(true);
   await page.keyboard.press("Escape");
   await expect(card(page)).toHaveCount(0);
 
-  await open(page, "/projects?project=moonlet");
-  await expect(card(page)).toHaveAttribute("data-repo", "moonlet");
+  await open(page, "/projects?project=herdr-mods");
+  await expect(card(page)).toHaveAttribute("data-repo", "herdr-mods");
+  await expect(page.getByTestId("project-card-also").getByRole("link", { name: "herdr-app" })).toHaveAttribute("href", /\/herdr-app$/);
 });
 
-test("shows every public project including this week's", async ({ page }) => {
+test("gives every panel its title and date, pictures included", async ({ page }) => {
+  await open(page);
+  await settle(page);
+  await expect
+    .poll(async () => {
+      const text = (await readProbe(page)).canvasText;
+      return data.repos.filter((r) => !text.some((t) => t === r.name || (t.endsWith("…") && r.name.startsWith(t.slice(0, -1))))).map((r) => r.name);
+    })
+    .toEqual([]);
+  const text = (await readProbe(page)).canvasText;
+  expect(text).toContain("2023–2026");
+  expect(text.some((t) => /^[A-Z]{3} \d{4}$/.test(t))).toBe(true);
+});
+
+test("shows every public project including this week's, all the way up to both poles", async ({ page }) => {
   await open(page);
   await settle(page);
   const names = data.repos.map((r) => r.name);
   for (const recent of ["moonlet", "mouthpiece", "nod", "keepalive", "mcp-lazy", "herdr-mods"]) expect(names).toContain(recent);
   for (let i = 0; i < data.repos.length; i++) expect((await tile(page, i)).size).toBeGreaterThan(0);
+  for (const pitch of [1.45, -1.45]) {
+    await page.evaluate((p) => window.__projects!.flyTo(Math.PI, p), pitch);
+    await settle(page);
+    expect(await litPixels(page), String(pitch)).toBeGreaterThan(1500);
+    const box = (await canvas(page).boundingBox())!;
+    const all = await page.evaluate((n) => Array.from({ length: n }, (_, i) => window.__projects!.tile(i)), data.repos.length);
+    const near = all.findIndex((t) => t.front && t.x > 0 && t.x < box.width && t.y > 0 && t.y < box.height && Math.hypot(t.x - box.width / 2, t.y - box.height / 2) < box.height * 0.4);
+    expect(near, String(pitch)).toBeGreaterThanOrEqual(0);
+    await page.mouse.move(box.x + all[near].x, box.y + all[near].y);
+    await expect(canvas(page)).toHaveAttribute("data-hovered", data.repos[near].name);
+  }
 });
 
 test("loads only the pictures in view and swaps in a sharper one when a picture opens", async ({ page }) => {
@@ -174,11 +214,11 @@ test("loads only the pictures in view and swaps in a sharper one when a picture 
   await settle(page);
   await expect.poll(() => requested.length).toBeGreaterThan(3);
   expect(requested.length).toBeLessThan(data.repos.length);
-  expect(requested.every((p) => p.endsWith("-t.webp"))).toBe(true);
-  const site = data.repos[indexOf("addisongoolsbee.com")].images!.find((p) => !("kind" in p) || p.kind !== "code")!;
+  expect(requested.every((p) => p.endsWith("-tile.webp"))).toBe(true);
+  const site = data.repos[indexOf("addisongoolsbee.com")].images![0];
   await page.getByTestId("project-list-toggle").click();
   await page.getByTestId("project-item-addisongoolsbee.com").click();
-  await expect.poll(() => requested).toContain(`/project-media/${site.file}.webp`);
+  await expect.poll(() => requested).toContain(`/project-media/${site.file}-tile2x.webp`);
 });
 
 test("works on a phone with taps", async ({ browser }) => {
@@ -188,6 +228,7 @@ test("works on a phone with taps", async ({ browser }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await open(page);
   await settle(page);
+  const newest = await centre(page);
   const t = await tile(page, newest);
   await page.touchscreen.tap(t.x, t.y);
   await expect(card(page)).toHaveAttribute("data-repo", data.repos[newest].name);
@@ -230,7 +271,7 @@ test("respects reduced motion by showing every picture at once", async ({ page }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await settle(page);
-  expect((await tile(page, newest)).size).toBeGreaterThan(20);
+  expect((await tile(page, await centre(page))).size).toBeGreaterThan(20);
 });
 
 test("draws nothing while still or hidden and leaves nothing running after going home", async ({ page }) => {
@@ -279,7 +320,7 @@ test("clicking with Folded Spacetime in hand at the missing star opens the pocke
   await open(page);
   await settle(page);
   await expect(page.getByTestId("pocket-universe")).toHaveCount(0);
-  await page.evaluate(() => window.__projects!.flyTo(0.35, 0.85));
+  await page.evaluate(() => window.__projects!.flyTo(window.__projects!.gap().lon, window.__projects!.gap().lat));
   await settle(page);
   await expect(page.getByTestId("pocket-universe")).toHaveCount(0);
   const box = (await canvas(page).boundingBox())!;
