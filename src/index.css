@@ -26,7 +26,7 @@ body {
 }
 
 ::selection {
-  background: rgba(255, 207, 63, 0.45);
+  background: color-mix(in srgb, var(--c-gold) 45%, transparent);
 }
 
 :focus-visible {
@@ -36,6 +36,16 @@ body {
 
 .paper :focus-visible,
 .paper:focus-visible {
+  outline-color: theme(colors.turquoise);
+}
+
+.sheet :focus-visible,
+.sheet .paper:focus-visible,
+.paper .sheet :focus-visible {
+  outline-color: theme(colors.gold);
+}
+
+.sheet .paper :focus-visible {
   outline-color: theme(colors.turquoise);
 }
 
@@ -78,62 +88,70 @@ body {
   }
 
   .paper {
-    background: linear-gradient(180deg, theme(colors.moonlit-hi), transparent 55%), theme(colors.moonlit);
+    background: theme(colors.moonlit);
+    color: theme(colors.ink);
+  }
+
+  .sheet {
+    background: theme(colors.turquoise);
+    color: theme(colors.moonlit);
+  }
+
+  .well {
+    @apply rounded-2xl bg-moonlit-lo;
+  }
+  .sheet .well {
+    @apply bg-turquoise-deep;
+  }
+  .sheet .paper .well {
+    @apply bg-moonlit-lo;
+  }
+
+  .ring-on {
+    box-shadow: inset 0 0 0 3px theme(colors.gold);
+  }
+
+  .pill {
+    @apply inline-flex items-center justify-center gap-1 rounded-full bg-moonlit font-display font-medium text-ink;
+  }
+  .paper .pill,
+  .sheet .paper .pill {
+    @apply bg-turquoise text-moonlit;
+  }
+  .sheet .pill {
+    @apply bg-moonlit text-ink;
+  }
+  .pill-gold,
+  .paper .pill-gold,
+  .sheet .paper .pill-gold {
+    @apply bg-gold text-ink border-[3px] border-ink font-semibold;
   }
 
   .link {
     @apply cursor-pointer font-bold text-turquoise underline decoration-2 underline-offset-[3px] rounded-[4px] transition-colors duration-150;
-    text-decoration-color: rgba(17, 94, 89, 0.45);
+    text-decoration-color: color-mix(in srgb, theme(colors.turquoise) 45%, transparent);
   }
   .link:hover {
     @apply bg-gold text-ink decoration-ink;
   }
-  .link-dark {
-    @apply text-lagoon;
-    text-decoration-color: rgba(47, 198, 179, 0.5);
+  .link-sheet {
+    @apply text-seafoam;
+    text-decoration-color: color-mix(in srgb, theme(colors.seafoam) 55%, transparent);
   }
 
   .press {
-    --shadow: 5, 7, 15;
-    box-shadow:
-      var(--ring, 0 0 #0000),
-      0 var(--lift, 6px) var(--blur, 16px) -6px rgba(var(--shadow), 0.4),
-      0 1px 3px rgba(var(--shadow), 0.14);
     transition:
       transform 0.3s theme(transitionTimingFunction.spring),
-      box-shadow 0.3s theme(transitionTimingFunction.spring),
       background-color 0.15s;
   }
   @media (hover: hover) and (pointer: fine) {
     .press:hover {
-      --lift: 14px;
-      --blur: 26px;
-      transform: translateY(-3px) scale(1.02);
+      transform: translateY(-3px) scale(1.02) rotate(-1deg);
     }
   }
   .press:active {
-    --lift: 2px;
-    --blur: 6px;
     transform: translateY(1px) scale(0.96);
     transition-duration: 0.1s;
-  }
-  .press-active {
-    --ring: 0 0 0 2.5px theme(colors.gold), 0 0 22px -2px rgba(255, 207, 63, 0.55);
-  }
-
-  .press-gold {
-    --shadow: 150, 100, 0;
-    background: linear-gradient(180deg, #ffe07a, theme(colors.gold) 60%, #f7c22a);
-    --ring: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 0 8px 26px -8px rgba(255, 207, 63, 0.75);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .press-gold:hover {
-      --ring: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 0 14px 34px -8px rgba(255, 207, 63, 0.9);
-      transform: translateY(-4px) scale(1.06) rotate(-1.5deg);
-    }
-  }
-  .press-gold:active {
-    transform: translateY(1px) scale(0.93);
   }
 
   .gem {
@@ -169,7 +187,6 @@ body {
   .blurbButtons {
     @apply relative z-20 text-moonlit text-[2rem] sm:text-4xl;
     transition: transform 0.25s theme(transitionTimingFunction.spring);
-    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.28));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -188,8 +205,6 @@ body {
     @apply absolute -top-11 px-3 pt-[3px] pb-[4px] font-display font-medium text-sm text-ink bg-gold rounded-full opacity-0 z-40 pointer-events-none;
     left: 50%;
     white-space: nowrap;
-    filter: none;
-    box-shadow: 0 6px 14px -4px rgba(5, 7, 15, 0.4);
     transform: translate(-50%, 8px) scale(0.6);
     transition:
       opacity 0.15s,
@@ -228,7 +243,6 @@ body {
   .navbarButton::after {
     content: "";
     @apply absolute left-1 right-1 -bottom-0.5 h-[3px] rounded-full bg-gold;
-    box-shadow: 0 0 10px rgba(255, 207, 63, 0.5);
     transform: scaleX(0);
     transition: transform 0.3s theme(transitionTimingFunction.spring);
   }
@@ -366,36 +380,30 @@ html[data-alt] .alt-show {
   transform: translateX(100%);
 }
 
-.scrollbar-custom,
-.scrollbar-dark {
+.scrollbar-custom {
+  --thumb: color-mix(in srgb, var(--c-ink) 28%, transparent);
   scrollbar-width: thin;
-  scrollbar-color: rgba(26, 33, 56, 0.28) transparent;
+  scrollbar-color: var(--thumb) transparent;
 }
 
-.scrollbar-dark {
-  scrollbar-color: rgba(232, 237, 255, 0.22) transparent;
+.sheet.scrollbar-custom,
+.sheet .scrollbar-custom {
+  --thumb: color-mix(in srgb, var(--c-moonlit) 35%, transparent);
 }
 
-.scrollbar-custom::-webkit-scrollbar,
-.scrollbar-dark::-webkit-scrollbar {
+.scrollbar-custom::-webkit-scrollbar {
   width: 12px;
 }
 
-.scrollbar-custom::-webkit-scrollbar-track,
-.scrollbar-dark::-webkit-scrollbar-track {
+.scrollbar-custom::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.scrollbar-custom::-webkit-scrollbar-thumb,
-.scrollbar-dark::-webkit-scrollbar-thumb {
-  background-color: rgba(26, 33, 56, 0.28);
+.scrollbar-custom::-webkit-scrollbar-thumb {
+  background-color: var(--thumb);
   border: 3px solid transparent;
   background-clip: padding-box;
   border-radius: 999px;
-}
-
-.scrollbar-dark::-webkit-scrollbar-thumb {
-  background-color: rgba(232, 237, 255, 0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -483,9 +491,6 @@ img[data-portrait="particles"] {
   }
   img[alt="logo"] {
     filter: invert(1);
-  }
-  .shadow-float {
-    box-shadow: none;
   }
 }
 
