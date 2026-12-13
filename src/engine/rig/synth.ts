@@ -37,6 +37,7 @@ function noiseOf(ctx: AudioContext) {
 
 export function createSynth(source: { readonly ctx: AudioContext | null }, volume = 0.5) {
   let out: GainNode | null = null;
+  let muted = false;
   const drones = new Set<{ stop(): void }>();
 
   const bus = () => {
@@ -44,7 +45,7 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
     if (!ctx || ctx.state === "closed") return null;
     if (!out || out.context !== ctx) {
       out = ctx.createGain();
-      out.gain.value = volume;
+      out.gain.value = muted ? 0 : volume;
       out.connect(ctx.destination);
     }
     return out;
@@ -144,6 +145,10 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
       };
       drones.add(d);
       return d;
+    },
+    setMuted(m: boolean) {
+      muted = m;
+      if (out) out.gain.setTargetAtTime(m ? 0 : volume, out.context.currentTime, 0.05);
     },
     dispose() {
       [...drones].forEach((d) => d.stop());
