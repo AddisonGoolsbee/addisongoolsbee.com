@@ -7,9 +7,17 @@ const meta: ArcadeMeta = {
   unit: "metres",
   accent: palette.lagoon,
   legend: {
-    goal: "Pogo up the spire. Hold to wind the spring, let go to hop.",
-    keys: [{ input: ["space", "arrows"], does: "hold to wind, release to hop" }, { input: ["key:A", "key:D"], does: "lean" }, { input: ["click"], does: "hold to wind, aim with the mouse" }],
-    touch: [{ input: ["hold"], does: "right half: wind" }, { input: ["drag"], does: "left half: lean" }],
+    goal: "Hold to wind the spring, let go to hop. Ring the bell; lit lanterns catch falls.",
+    keys: [
+      { input: ["space", "z"], does: "hold to wind" },
+      { input: ["arrows", "wasd"], does: "lean, even mid-air" },
+      { input: ["mouse"], does: "aim the stick" },
+      { input: ["click"], does: "hold to wind" },
+    ],
+    touch: [
+      { input: ["hold"], does: "right side winds" },
+      { input: ["drag"], does: "left side leans" },
+    ],
   },
 };
 

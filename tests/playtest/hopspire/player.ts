@@ -10,7 +10,7 @@ const plan: Plan = JSON.parse(readFileSync(process.env.HOPSPIRE_PLAN ?? "tests/p
 const near = (x: number, y: number, l: { x: number; y: number }) => Math.abs(x - l.x) < 0.7 && Math.abs(y - l.y) < 0.35;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
-export async function play(page: Page, { deadline, note, shot, game }: Ctx) {
+export async function play(page: Page, { deadline, note, game }: Ctx) {
   const box = (await game.boundingBox())!;
   const y = box.y + box.height * 0.45;
   const at = (aim: number) => box.x + box.width * (0.1 + 0.8 * ((Math.max(-REACH, Math.min(REACH, aim)) / REACH + 1) / 2));
@@ -23,9 +23,7 @@ export async function play(page: Page, { deadline, note, shot, game }: Ctx) {
   let jumps = 0;
   let reroutes = 0;
   let lastSection = "";
-  let shots = 0;
   let first = true;
-  let pending = "";
   let pos = await read();
   await page.mouse.move(at(0), y);
   await page.mouse.down();
@@ -49,14 +47,12 @@ export async function play(page: Page, { deadline, note, shot, game }: Ctx) {
     pos = await until((s) => s.mode === "planted" || s.state === "summit", 8000);
     if (pos.state === "summit") {
       note(`summit at ${pos.time}s`);
-      await shot("summit");
       break;
     }
-    const plantedAt = Date.now();
+    const plantedAt = pos.time - 0.012;
     if (pos.section !== lastSection) {
       note(`section ${pos.section} height ${pos.h} falls ${pos.falls}`);
       lastSection = pos.section;
-      if (shots++ < 12) pending = pos.section;
     }
     let j: Jump | undefined = queue.shift();
     if (!j && first) {
@@ -92,17 +88,14 @@ export async function play(page: Page, { deadline, note, shot, game }: Ctx) {
       continue;
     }
     await page.mouse.move(at(j.aim), y, { steps: 2 });
-    await wait(plantedAt + j.hold * 1000 - 18 - Date.now());
+    await until((s) => s.time >= plantedAt + j.hold - 0.008 || s.mode !== "planted", 4000);
     await page.mouse.up();
     jumps++;
-    await wait(120);
+    const upAt = (await read()).time;
+    await until((s) => s.time >= upAt + 0.12, 2000);
     await page.mouse.move(at(j.air), y, { steps: 2 });
     await page.mouse.down();
     await until((s) => s.mode === "air", 300);
-    if (pending) {
-      await shot(pending);
-      pending = "";
-    }
   }
   await page.mouse.up();
   const end = await read();

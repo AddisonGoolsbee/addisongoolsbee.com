@@ -29,6 +29,7 @@ export interface Camp {
   x0: number;
   x1: number;
   y: number;
+  at?: number;
 }
 
 export const CAMPS: Camp[] = [
@@ -44,11 +45,11 @@ export const CAMPS: Camp[] = [
   { x0: -23.8, x1: -22.2, y: 141 },
   { x0: -10, x1: 5, y: 150 },
   { x0: 14.8, x1: 17.2, y: 167.1 },
-  { x0: -6, x1: 9.5, y: 177 },
-  { x0: -3.4, x1: 6, y: 187.8 },
+  { x0: -6, x1: 9.5, y: 177, at: 6 },
+  { x0: -3.4, x1: 6, y: 187.8, at: 4.5 },
 ];
 
-export const campSpot = (c: Camp): Point => [Math.max(c.x0 + 0.6, Math.min(c.x1 - 0.6, (c.x0 + c.x1) / 2)), c.y];
+export const campSpot = (c: Camp): Point => [c.at ?? Math.max(c.x0 + 0.6, Math.min(c.x1 - 0.6, (c.x0 + c.x1) / 2)), c.y];
 export const campAt = (x: number, y: number) => CAMPS.findIndex((c) => x > c.x0 - 0.7 && x < c.x1 + 0.7 && y > c.y - 1 && y < c.y + 1.5);
 export const BELL: Point = [0, 202];
 export const BELL_RADIUS = 1.6;
