@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calm, lively, releaseVelocity, springStep, Toy } from "../../src/features/space/physics";
-import { layout } from "../../src/features/space/layout";
+import { cardSpan, layout, portraitX } from "../../src/features/space/layout";
 
 function run(toy: Toy, seconds: number, dt = 1 / 60, each?: (toy: Toy) => void) {
   for (let t = 0; t < seconds; t += dt) {
@@ -205,6 +205,8 @@ describe("layout", () => {
     [1440, 900],
     [1920, 1080],
     [1024, 768],
+    [2560, 1080],
+    [3440, 1440],
     [390, 844],
   ]) {
     for (const party of [false, true]) {
@@ -221,4 +223,20 @@ describe("layout", () => {
       });
     }
   }
+});
+
+describe("card span", () => {
+  it("hugs the portrait on wide screens and keeps the old split on narrow ones", () => {
+    expect(cardSpan(640, 800).left).toBeCloseTo(640 * 0.45);
+    for (const [w, h] of [
+      [1280, 800],
+      [2560, 1080],
+      [3440, 1440],
+    ]) {
+      const { left, right } = cardSpan(w, h);
+      expect(left - portraitX(w, h)).toBeCloseTo(h * 0.31);
+      expect(right).toBeLessThanOrEqual(w * 0.95);
+      expect(right - left).toBeGreaterThan(600);
+    }
+  });
 });
