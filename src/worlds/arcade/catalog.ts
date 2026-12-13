@@ -9,6 +9,8 @@ const folder = (path: string) => path.split("/").at(-2)!;
 
 export const FRAME_ROOT = "/arcade-games/";
 export const TITLE_MAX = 24;
+export const GOAL_MAX = 80;
+export const LEGEND_ROWS = 6;
 
 export function catalog(
   metas: Record<string, ArcadeMeta>,
@@ -24,6 +26,9 @@ export function catalog(
       if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`arcade game id "${id}" must be lowercase letters, digits and dashes`);
       if (meta.title.length > TITLE_MAX) throw new Error(`arcade game ${id} title is over ${TITLE_MAX} characters`);
       if (!/^#[0-9a-f]{6}$/i.test(meta.accent)) throw new Error(`arcade game ${id} accent must be #rrggbb`);
+      if (!meta.legend) throw new Error(`arcade game ${id} has no legend`);
+      if (meta.legend.goal.length > GOAL_MAX) throw new Error(`arcade game ${id} legend goal is over ${GOAL_MAX} characters`);
+      if (meta.legend.keys.length === 0 || meta.legend.keys.length > LEGEND_ROWS || meta.legend.touch.length > LEGEND_ROWS) throw new Error(`arcade game ${id} legend needs 1 to ${LEGEND_ROWS} rows`);
       const load = loaders.get(id);
       if (meta.frame === undefined) {
         if (meta.optional) throw new Error(`arcade game ${id} is optional but has no frame`);

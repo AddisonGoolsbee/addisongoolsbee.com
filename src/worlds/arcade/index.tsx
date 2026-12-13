@@ -6,6 +6,7 @@ import { pocket } from "../../pocket";
 import { KEYS } from "../../secrets/keys";
 import "./pocket";
 import { catalog, type ArcadeGame } from "./catalog";
+import { Legend, legendSize } from "./Legend";
 import { createLocks } from "./locks";
 import { withRewards } from "./rewards";
 import type { Room } from "./room/scene";
@@ -20,13 +21,14 @@ function devStubs(): ArcadeGame[] {
     root.dataset.stub = "running";
     return () => delete root.dataset.stub;
   };
+  const legend = { goal: "A stand-in.", keys: [{ input: ["space" as const], does: "go" }], touch: [] };
   const accent = (i: number) => ["#ff4d6d", "#2dd4bf", "#ffcf3f", "#6fb8ff", "#b98cff", "#7fe283"][i % 6];
   const stubs = Array.from({ length: w.__arcadeStubs ?? 0 }, (_, i) => ({
-    meta: { id: `stub-${i}`, title: `Stub ${String(i).padStart(2, "0")}`, accent: accent(i) },
+    meta: { id: `stub-${i}`, title: `Stub ${String(i).padStart(2, "0")}`, accent: accent(i), legend },
     load: () => Promise.resolve(mount),
   }));
   const frames = Array.from({ length: w.__arcadeStubFrames ?? 0 }, (_, i) => ({
-    meta: { id: `stub-frame-${i}`, title: `Frame ${i}`, accent: accent(i + 3), frame: `/arcade-games/stub-frame-${i}/index.html` },
+    meta: { id: `stub-frame-${i}`, title: `Frame ${i}`, accent: accent(i + 3), legend, frame: `/arcade-games/stub-frame-${i}/index.html` },
     load: () => import("./room/frame").then((m) => m.frameMount(`/arcade-games/stub-frame-${i}/index.html`)),
   }));
   return [...stubs, ...frames];
@@ -64,7 +66,7 @@ type Mode = "room" | "entering" | "game";
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const coarse = () => window.matchMedia("(pointer: coarse)").matches;
 
-function hostFor(meta: ArcadeMeta, exit: () => void, scored: (score: number) => void): ArcadeHost {
+function hostFor(meta: ArcadeMeta, exit: () => void, scored: (score: number) => void, legend: (open: boolean) => void): ArcadeHost {
   return {
     reducedMotion: calm(),
     touch: coarse(),
@@ -74,6 +76,7 @@ function hostFor(meta: ArcadeMeta, exit: () => void, scored: (score: number) => 
       if (recordBest(localStorage, meta.id, score, Date.now(), meta.order)) scored(score);
     },
     exit,
+    legend,
   };
 }
 
@@ -89,20 +92,53 @@ function play(game: ArcadeGame, root: HTMLElement, host: ArcadeHost) {
   };
 }
 
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
+
+const Played: Component<{ game: ArcadeGame; class: string; exit: () => void; scored: (score: number) => void; frame: (el: HTMLDivElement) => void }> = (props) => {
+  const meta = props.game.meta;
+  const touch = coarse();
+  const [open, setOpen] = createSignal(true);
+  const [size, setSize] = createSignal(legendSize(0));
+  let frame!: HTMLDivElement;
+  let stage!: HTMLDivElement;
+  onMount(() => {
+    stage.dataset.title = meta.title;
+    props.frame(frame);
+    const ro = new ResizeObserver(() => setSize(legendSize(frame.clientWidth)));
+    ro.observe(frame);
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== "Escape" && !MODIFIERS.has(e.key)) setOpen(false);
+    };
+    const press = () => setOpen(false);
+    window.addEventListener("keydown", key, true);
+    stage.addEventListener("pointerdown", press, true);
+    const stop = play(props.game, stage, hostFor(meta, props.exit, props.scored, setOpen));
+    onCleanup(() => {
+      stop();
+      ro.disconnect();
+      window.removeEventListener("keydown", key, true);
+      stage.removeEventListener("pointerdown", press, true);
+    });
+  });
+  return (
+    <div ref={frame} class={`overflow-hidden ${props.class}`} style={{ "will-change": "transform" }}>
+      <div ref={stage} data-testid="arcade-stage" class="absolute inset-0 overflow-hidden bg-[#04060d]" />
+      <Legend title={meta.title} legend={meta.legend} touch={touch} open={open()} size={size()} />
+    </div>
+  );
+};
+
 const Solo: Component<{ game: ArcadeGame }> = (props) => {
   const [best, setBest] = createSignal(storedBest(localStorage, props.game.meta.id));
   const [exited, setExited] = createSignal(false);
-  let stage!: HTMLDivElement;
-  onMount(() => {
+  const fit = (el: HTMLDivElement) => {
     const size = screenSize({ width: window.innerWidth, height: window.innerHeight });
-    stage.style.width = `${size.width}px`;
-    stage.style.height = `${size.height}px`;
-    stage.dataset.title = props.game.meta.title;
-    onCleanup(play(props.game, stage, hostFor(props.game.meta, () => setExited(true), setBest)));
-  });
+    el.style.width = `${size.width}px`;
+    el.style.height = `${size.height}px`;
+  };
   return (
     <div data-testid="arcade-solo" data-game={props.game.meta.id} data-best={best() ?? ""} data-exited={exited()} class="sky fixed inset-0 grid place-items-center bg-space">
-      <div ref={stage} data-testid="arcade-stage" class="relative overflow-hidden bg-[#04060d]" />
+      <Played game={props.game} class="relative" exit={() => setExited(true)} scored={setBest} frame={fit} />
     </div>
   );
 };
@@ -293,36 +329,41 @@ const Arcade: Component = () => {
 
   const Screen = (props: { game: ArcadeGame }) => {
     const meta = props.game.meta;
-    let stage!: HTMLDivElement;
     setBest(readBest(localStorage, meta.id));
     const view = () => ({ width: window.innerWidth, height: window.innerHeight });
     const [beside, setBeside] = createSignal(headerBeside(view()));
     const fit = () => setBeside(headerBeside(view()));
     window.addEventListener("resize", fit);
     onCleanup(() => window.removeEventListener("resize", fit));
-    onMount(() => {
-      stage.dataset.title = meta.title;
-      room!.screen(stage, gameStation(stations, meta.id));
+    const scored = (score: number) => {
+      setBest(score);
+      setBests((all) => ({ ...all, [meta.id]: score }));
+      room?.setScore(meta.id, score, dateOf(meta.id));
+      refreshShowcase(meta.id);
+    };
+    const mounted = (frame: HTMLDivElement) => {
+      room!.screen(frame, gameStation(stations, meta.id));
       room!.playing(true, !meta.sharedAudio);
-      const stop = play(
-        props.game,
-        stage,
-        hostFor(meta, exit, (score) => {
-          setBest(score);
-          setBests((all) => ({ ...all, [meta.id]: score }));
-          room?.setScore(meta.id, score, dateOf(meta.id));
-          refreshShowcase(meta.id);
-        }),
-      );
-      onCleanup(() => {
-        stop();
-        room?.screen(null);
-        room?.playing(false, false);
-      });
+    };
+    createEffect(() => {
+      const on = mode() === "game";
+      const t = setTimeout(() => room?.cover(on), on ? 320 : 0);
+      onCleanup(() => clearTimeout(t));
+    });
+    onCleanup(() => {
+      room?.cover(false);
+      room?.screen(null);
+      room?.playing(false, false);
     });
     return (
       <>
-        <div ref={stage} data-testid="arcade-stage" class="absolute left-0 top-0 z-10 overflow-hidden bg-[#04060d]" style={{ "will-change": "transform" }} />
+        <div
+          data-testid="arcade-backdrop"
+          onPointerDown={exit}
+          class="absolute inset-0 z-[5] bg-[#04060d] transition-opacity duration-300"
+          classList={{ "opacity-0 pointer-events-none": mode() !== "game" }}
+        />
+        <Played game={props.game} class="absolute left-0 top-0 z-10" exit={exit} scored={scored} frame={mounted} />
         <div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex gap-2 p-3 sm:p-5" classList={{ "flex-col items-start": beside(), "items-center": !beside() }}>
           <button
             data-testid="arcade-exit"
