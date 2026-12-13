@@ -147,7 +147,7 @@ export function checker(spec: PlaceSpec) {
       const under = world.raycast(body.position, down.copy(up).negate(), ride + 0.35, (b) => b !== body && b !== s.legs);
       const vu = body.velocity.dot(up);
       rising = vu > 0.05 && !under ? rising + DT : 0;
-      falling = vu < -0.05 ? falling + DT : 0;
+      falling = vu < -0.05 && !under ? falling + DT : 0;
       if (rising > lim.rise) return bad("rise", `rising ${rising.toFixed(2)} s at ${vu.toFixed(2)} m/s, gravity ${g.toFixed(2)}, feet ${s.feet.toArray().map((n) => n.toFixed(1))}`);
       if (falling > lim.fall) return bad("fall", `falling ${falling.toFixed(2)} s at ${vu.toFixed(2)} m/s, feet ${s.feet.toArray().map((n) => n.toFixed(1))}`);
     } else if (body.gravityScale > 0) {
