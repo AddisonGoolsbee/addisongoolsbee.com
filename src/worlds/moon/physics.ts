@@ -11,6 +11,7 @@ import { COLLAR, COLLAR_SEGMENTS } from "./scene/props";
 export const PLAYER = { speed: 5, sprint: 1.5 };
 export const LID_HEIGHT = 0.3;
 const MOON_RANGE = 2400;
+export const MOON_HOLD = 120;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -28,7 +29,7 @@ const STACK = 0.537;
 const FILLS = [0.9, 0.55, 0.3];
 const OPEN_TOWER = 5;
 
-export const moonFields = (): GravityField[] => [planet(new THREE.Vector3(), RADIUS, GRAVITY, MOON_RANGE, "moon")];
+export const moonFields = (): GravityField[] => [planet(new THREE.Vector3(), MOON_HOLD, GRAVITY, MOON_RANGE, "moon", MOON_HOLD)];
 
 export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   const fields = moonFields();
