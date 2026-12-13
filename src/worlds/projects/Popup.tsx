@@ -1,5 +1,5 @@
 import { Show, createEffect, createMemo, type Component, type JSX } from "solid-js";
-import type { Box } from "./world";
+import type { Box } from "./scene";
 
 export interface Tip {
   key: string;

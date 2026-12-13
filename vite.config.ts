@@ -1,10 +1,16 @@
+import { existsSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import solidPlugin from "vite-plugin-solid";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { counterDevServer } from "./counter/dev.js";
 // import devtools from 'solid-devtools/vite';
 
+const arcadeGames = fileURLToPath(new URL("./public/arcade-games/", import.meta.url));
+const arcadeBuilds = readdirSync(arcadeGames).filter((id) => existsSync(`${arcadeGames}${id}/index.html`));
+
 export default defineConfig({
+  define: { __ARCADE_BUILDS__: JSON.stringify(arcadeBuilds) },
   plugins: [
     /* 
     Uncomment the following line to enable solid-devtools.

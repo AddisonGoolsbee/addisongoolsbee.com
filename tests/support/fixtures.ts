@@ -1,6 +1,7 @@
 import { test as base, expect, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { REWARDS } from "../../src/worlds/arcade/rewards";
 
 export const HIGH_FIVES_BEFORE = 1234;
 export const HIGH_FIVES_AFTER = 1235;
@@ -129,6 +130,22 @@ function seedKeys(keys: string[]) {
   };
 }
 
+export const ARCADE_FINDS = [...new Set(Object.values(REWARDS))];
+
+function seedFinds(found: string[]) {
+  if (!location.pathname.startsWith("/arcade")) return;
+  const seed = () => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found, held: null }));
+  if (localStorage.getItem("pocket") === null && !sessionStorage.getItem("__findsSeeded")) {
+    seed();
+    sessionStorage.setItem("__findsSeeded", "1");
+  }
+  const clear = Storage.prototype.clear;
+  Storage.prototype.clear = function () {
+    clear.call(this);
+    if (this === localStorage) seed();
+  };
+}
+
 export async function readProbe(page: Page): Promise<SiteProbe> {
   return page.evaluate(() => ({
     played: [...window.__probe.played],
@@ -158,6 +175,7 @@ export const test = base.extend<Options & Fixtures>({
 
       await context.addInitScript(installProbe);
       if (access === "all") await context.addInitScript(seedKeys, ALL_KEYS);
+      if (access === "all") await context.addInitScript(seedFinds, ARCADE_FINDS);
       if (testInfo.project.name === "e2e") await context.addInitScript(installLite);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());

@@ -4,6 +4,8 @@ export interface ArcadeShowcase {
   image?: string;
 }
 
+export type ScoreOrder = "high" | "low";
+
 export interface ArcadeMeta {
   id: string;
   title: string;
@@ -11,12 +13,17 @@ export interface ArcadeMeta {
   accent: string;
   sharedAudio?: boolean;
   showcase?: (storage: Storage) => ArcadeShowcase | undefined;
+  frame?: string;
+  optional?: boolean;
+  order?: ScoreOrder;
+  key?: string;
 }
 
 export interface ArcadeHost {
   readonly reducedMotion: boolean;
   readonly touch: boolean;
   best(): number;
+  record?(): number | null;
   submit(score: number): void;
   exit(): void;
 }

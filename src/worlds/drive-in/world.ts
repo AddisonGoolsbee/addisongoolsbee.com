@@ -12,6 +12,8 @@ import { createFilm } from "./film";
 import { BOOTH, buildBooth, buildCars, buildGate, buildLot, buildNucleus, buildScreen, buildSnackBar, buildVent, CATWALK, GATE, SCREEN, SPAWN, VENT_A, VENT_B } from "./lot";
 import { buildSky, TAIL } from "./sky";
 import { createWays } from "./ways";
+import { mountIllusions } from "../illusions";
+import { DRIVE_IN } from "../illusions/layout";
 
 export interface DriveInStatus {
   delay: number;
@@ -106,6 +108,9 @@ export function createDriveIn(o: DriveInOptions) {
 
   const film = createFilm(renderer, scene, loose.map((l) => ({ object: l.object, position: l.body.position, quaternion: l.body.quaternion })));
   buildScreen(world, lot, film.face);
+  const backlot = mountIllusions({ host: rig, root: o.root, frame: DRIVE_IN, reduced: o.reduced });
+  rig.own(backlot.dispose);
+  rig.use({ frame: (dt) => backlot.frame(dt) });
 
   const reel = new Group();
   const disc = withOutline(new Mesh(faceted(new CylinderGeometry(0.22, 0.22, 0.06, 14)), toon("#b9c0cf")));
@@ -401,6 +406,7 @@ export function createDriveIn(o: DriveInOptions) {
     probe,
     setMuted(m: boolean) {
       synth.setMuted(m);
+      backlot.setMuted(m);
       setJugMuted(m);
     },
     dispose() {
