@@ -67,6 +67,16 @@ export function headlessRealm(o: RealmOptions) {
   const crossings: Crossing[] = [];
   const io = { root: host, surface, camera: new PerspectiveCamera(70, W / H, REALM.near, REALM.far), look, intercept: (s: "click" | "tap" | "key") => !!slots.get(current)?.place.intercept?.(s) };
   const interact = createInteract(io);
+  const registered = new Map<string, Target>();
+  const register = interact.register;
+  interact.register = (t: Target) => {
+    registered.set(t.id, t);
+    const off = register(t);
+    return () => {
+      if (registered.get(t.id) === t) registered.delete(t.id);
+      off();
+    };
+  };
   const live = new Map<Target, (() => void) | null>();
 
   const activate = (slot: Slot, on: boolean) => {
@@ -191,6 +201,7 @@ export function headlessRealm(o: RealmOptions) {
     look,
     controls,
     interact,
+    registered,
     slots,
     crossings,
     handoffs,
@@ -237,7 +248,7 @@ export function realmProbe(r: HeadlessRealm, actions: Record<string, (r: Headles
     done: () => r.handoffs.length > 0,
     aim: (yaw, pitch) => r.look.set(yaw, pitch),
     view: () => ({ yaw: r.look.yaw, pitch: r.look.pitch }),
-    targets: () => r.slot.targets,
+    targets: () => [...r.registered.values()],
     hovered: () => r.interact.hovered,
     status: () => r.status(),
     mouse: (kind, dx = 0, dy = 0) => mouse(r.surface, kind, dx, dy),

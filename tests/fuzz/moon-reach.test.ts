@@ -34,3 +34,12 @@ describe("moon reach", () => {
     expect(r.results.map((x) => x.id).sort()).toEqual(["dust", "flag", "mast", "wheel"]);
   });
 });
+
+describe("moon reach, fly line", () => {
+  it("the fly line foot carries you up to the loft and the top carries you back down", () => {
+    const r = run((id) => (deep ? LINE.test(id) : id === "line-foot"));
+    expect(r.violation).toBeNull();
+    expect(failed(r.results)).toEqual([]);
+    expect(r.results.map((x) => x.id)).toEqual(deep ? ["line-foot", "line-top"] : ["line-foot"]);
+  });
+});
