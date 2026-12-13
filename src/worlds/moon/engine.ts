@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CharacterController, Grabber, type Body } from "../../engine/physics3d";
+import { CharacterController, Grabber, type Body, type HoldPose } from "../../engine/physics3d";
 import type { Source } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
@@ -324,14 +324,14 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     return plantFlag();
   };
 
-  const grab = (body: Body, point: THREE.Vector3) => {
+  const grab = (body: Body, point: THREE.Vector3, pose?: HoldPose) => {
     if (grabber.held) return;
     character.eye(world.alpha, eye);
-    if (grabber.grab(body, point, eye)) sound.kick(1);
+    if (grabber.grab(body, point, eye, pose)) sound.kick(1);
   };
 
   physics.loose.forEach((l, i) =>
-    ctx.register({ id: `${l.kind}-${i}`, label: l.kind === "jug" ? "Water jug" : "Rock", object: l.object, enabled: () => !l.body.held && !grabber.held, act: () => grab(l.body, l.body.position.clone()) }),
+    ctx.register({ id: `${l.kind}-${i}`, label: l.kind === "jug" ? "Water jug" : "Rock", object: l.object, enabled: () => !l.body.held && !grabber.held, act: () => grab(l.body, l.body.position.clone(), l.kind === "jug" ? { upright: true, centre: true } : undefined) }),
   );
   [
     ctx.register({
