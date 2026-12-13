@@ -129,7 +129,7 @@ export function player(page: Page) {
       await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
     },
     async typeMoonAndFly() {
-      await expect(page.getByRole("heading", { name: /My name is/ })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("blurb")).toBeVisible({ timeout: 30_000 });
       await sleep(1000);
       await p.click(6, 790);
       await p.type("moon");
