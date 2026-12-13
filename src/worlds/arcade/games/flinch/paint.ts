@@ -73,13 +73,6 @@ export function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r:
   }
 }
 
-export function keycap(ctx: Ctx, label: string, x: number, y: number, u: number, lit = false) {
-  const w = Math.max(30, 14 + label.length * 11) * u;
-  rounded(ctx, x - w / 2, y - 15 * u, w, 30 * u, 8 * u, lit ? palette.gold : palette.moonlit, 2.5 * u);
-  text(ctx, label, x, y + 1 * u, 16 * u, palette.ink, "center", 600);
-  return w;
-}
-
 export class Spring {
   v = 0;
   constructor(

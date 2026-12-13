@@ -171,6 +171,7 @@ const mount: ArcadeMount = (root, host) => {
     stateT = 0;
     show(over, false);
     show(paused, false);
+    host.legend(false);
     enter(level);
     paintStarts();
   };
@@ -199,6 +200,7 @@ const mount: ArcadeMount = (root, host) => {
     keys.clear();
     mouse.down = false;
     show(paused, true);
+    host.legend(true);
     sound.pause();
     sync();
   };
@@ -207,6 +209,7 @@ const mount: ArcadeMount = (root, host) => {
     if (state !== "paused") return;
     state = "playing";
     show(paused, false);
+    host.legend(false);
     sound.resume();
     sync();
   };

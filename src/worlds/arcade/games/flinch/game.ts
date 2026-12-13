@@ -1,7 +1,7 @@
 import { palette } from "../../../../palette";
 import type { ArcadeMount } from "../../types";
 import { screen, type Press, type Screen } from "./frame";
-import { darken, gem, keycap, lighten, poly, ring, rounded, Shake, Shards, Spring, text, type Ctx } from "./paint";
+import { darken, gem, lighten, poly, ring, rounded, Shake, Shards, Spring, text, type Ctx } from "./paint";
 import { Flinch, LIVES, MAX_LIVES, STAGES, STUN, type FlinchEvent, type Side } from "./rules";
 import { sounds } from "./sound";
 
@@ -317,26 +317,10 @@ const mount: ArcadeMount = (root, host) =>
         }
       };
 
-      const legend = (ctx: Ctx, y: number) => {
-        const { w, u } = c;
-        const gap = 120 * u;
-        const keys: [string, string, string][] = [
-          ["←", "A", "left"],
-          ["↑", "W", "ridge"],
-          ["→", "D", "right"],
-        ];
-        keys.forEach(([k, alt, label], i) => {
-          const x = w / 2 + (i - 1) * gap;
-          keycap(ctx, k, x - 18 * u, y, u);
-          keycap(ctx, alt, x + 18 * u, y, u);
-          text(ctx, label, x, y + 28 * u, 15 * u, palette.ink, "center", 500);
-        });
-      };
-
       const panel = (ctx: Ctx, title: string, foot: string) => {
         const { w, h, u } = c;
         const pw = Math.min(w * 0.9, 470 * u);
-        const ph = 250 * u;
+        const ph = 190 * u;
         const x = w / 2 - pw / 2;
         const y = h * 0.5 - ph / 2;
         rounded(ctx, x, y, pw, ph, 24 * u, palette.moonlit);
@@ -346,7 +330,6 @@ const mount: ArcadeMount = (root, host) =>
         text(ctx, title, w / 2, y + 36 * u, 38 * u, palette.turquoise, "center", 600);
         text(ctx, "Shoot the one under the gold flare.", w / 2, y + 74 * u, 16 * u, palette.ink, "center", 500);
         text(ctx, "Draw early or at the wrong one and you're hit.", w / 2, y + 96 * u, 16 * u, palette.ink, "center", 500);
-        legend(ctx, y + 140 * u);
         text(ctx, foot, w / 2, y + ph - 26 * u, 17 * u, palette.moonlit, "center", 600);
       };
 
@@ -443,9 +426,11 @@ const mount: ArcadeMount = (root, host) =>
         },
         pause() {
           pausedAt = performance.now();
+          host.legend(true);
         },
         resume() {
           game.shift(performance.now() - pausedAt);
+          host.legend(false);
         },
         veil() {
           const { ctx, w, h } = c;
@@ -453,7 +438,7 @@ const mount: ArcadeMount = (root, host) =>
           ctx.fillStyle = palette.space;
           ctx.fillRect(0, 0, w, h);
           ctx.globalAlpha = 1;
-          panel(ctx, "Paused", c.touch ? "Tap to carry on" : "Any key to carry on · Esc to leave");
+          panel(ctx, "Paused", c.touch ? "Tap to carry on" : "Any key to carry on");
         },
         busy: () => game.phase !== "ready" && !game.over,
         data: () => ({
