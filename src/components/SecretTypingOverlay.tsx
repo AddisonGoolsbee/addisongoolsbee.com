@@ -180,7 +180,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
             data-testid="secret-typing-text"
             animate={{ opacity: fading() ? 0 : 1 }}
             transition={{ duration: 0.3 }}
-            class="paper shadow-float text-ink text-5xl sm:text-7xl font-display font-medium whitespace-pre-wrap break-all max-w-[90vw] text-center px-8 pt-3 pb-5 rounded-3xl relative z-10"
+            class="paper text-ink text-5xl sm:text-7xl font-display font-medium whitespace-pre-wrap break-all max-w-[90vw] text-center px-8 pt-3 pb-5 rounded-3xl relative z-10"
           >
             {typed()}
           </Motion.div>
