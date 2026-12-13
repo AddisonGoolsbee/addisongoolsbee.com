@@ -14,7 +14,7 @@ async function pitchNow(h) {
 }
 
 let pitchSign = 1;
-async function pitchTo(h, deg) {
+export async function pitchTo(h, deg) {
   for (let i = 0; i < 4; i++) {
     const now = await pitchNow(h);
     if (Math.abs(now - deg) < 2) return now;
@@ -26,7 +26,7 @@ async function pitchTo(h, deg) {
   return pitchNow(h);
 }
 
-async function seek(h, re, { yaw = [-60, 60], pit = [-70, -10], step = 6 } = {}) {
+export async function seek(h, re, { yaw = [-60, 60], pit = [-70, -10], step = 6 } = {}) {
   await pitchTo(h, pit[0]);
   await turn(h, yaw[0], 250);
   let y = yaw[0];
