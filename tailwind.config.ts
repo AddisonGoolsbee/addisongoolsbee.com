@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
-import { palette } from "./src/palette";
+import plugin from "tailwindcss/plugin";
+import { cssVars, palette } from "./src/palette";
 
 const spring = "cubic-bezier(.34,1.56,.64,1)";
 
@@ -16,9 +17,6 @@ const config: Config = {
       fontFamily: {
         sans: ["Nunito", "ui-rounded", "system-ui", "sans-serif"],
         display: ["Fredoka", "Nunito", "ui-rounded", "system-ui", "sans-serif"],
-      },
-      boxShadow: {
-        float: "0 30px 70px -18px rgba(0,0,0,.85), 0 12px 24px -12px rgba(0,0,0,.5), 0 0 80px -8px rgba(150,170,255,.14)",
       },
       transitionTimingFunction: { spring },
       spacing: {
@@ -74,7 +72,7 @@ const config: Config = {
           "100%": { translate: "0 100vh", opacity: "0" },
         },
         popBlurb: {
-          "0%": { backgroundColor: "rgba(255, 207, 63, 0.55)" },
+          "0%": { backgroundColor: `${palette.gold}8c` },
           "100%": { backgroundColor: "transparent" },
         }
       },
@@ -93,7 +91,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("@tailwindcss/forms")],
+  plugins: [require("@tailwindcss/forms"), plugin(({ addBase }) => addBase({ ":root": { ...cssVars, "--spring": spring } }))],
 };
 
 export default config;
