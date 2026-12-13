@@ -489,39 +489,6 @@ img[data-turned] {
   rotate: 180deg;
 }
 
-img[data-turned].animate-slide-up {
-  animation-name: slideUpTurned;
-}
-
-img[data-turned].animate-slide-down-out {
-  animation-name: slideDownOutTurned;
-}
-
-@keyframes slideUpTurned {
-  0% {
-    transform: translateY(-50%);
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideDownOutTurned {
-  0% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-100vh);
-    opacity: 0;
-  }
-}
-
 .star[data-sprite] {
   border-radius: 0;
   line-height: 1;
@@ -536,3 +503,4 @@ img[data-echo] {
   animation: none;
   opacity: 1;
 }
+

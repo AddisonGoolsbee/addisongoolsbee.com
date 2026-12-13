@@ -243,11 +243,6 @@ export const kumquat = async () => {
     );
     showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc, turn: true } }]);
     void import("../secrets/honk").then((m) => m.honk());
-    kumquatSound.currentTime = 0;
-    kumquatSound.volume = 0.7;
-    kumquatSound.playbackRate = 0.2;
-
-    kumquatSound.play().catch((err) => console.error("Failed to play sound:", err));
   } else {
     kumquatSound.currentTime = 0;
     kumquatSound.volume = 0.5;

@@ -16,6 +16,13 @@ type Props = {
 
 type Box = { left: number; top: number; width: number; height: number };
 
+const turnedPortraits = new Set<string>();
+const isTurned = (src: string) => {
+  const p = look().persona;
+  if (p.turn) turnedPortraits.add(p.portrait);
+  return turnedPortraits.has(src);
+};
+
 const RecursiveImageStack: Component<Props> = (props) => {
   const [showInput, setShowInput] = createSignal(false);
   const [box, setBox] = createSignal<Box | null>(null);
@@ -70,7 +77,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 alt="Addison"
                 data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
                 data-echo={index() > 0 && portraitHidesImage() ? "" : undefined}
-                data-turned={look().persona.turn && props.src === look().persona.portrait ? "" : undefined}
+                data-turned={isTurned(props.src) ? "" : undefined}
                 class="w-5/6 sm:w-full h-auto max-h-full object-contain opacity-0 animate-slide-up transition-opacity duration-500"
                 classList={{ "max-w-[440px]": isSandwich(props.src) }}
                 style={`${delay()} ${css()}`}

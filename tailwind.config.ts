@@ -41,9 +41,9 @@ const config: Config = {
       },
       keyframes: {
         slideUp: {
-          "0%": { transform: "translateY(50%)", opacity: "0" },
+          "0%": { translate: "0 50%", opacity: "0" },
           "50%": { opacity: "1" },
-          "100%": { transform: "translateY(0)", opacity: "1" },
+          "100%": { translate: "0 0", opacity: "1" },
         },
         slideDown: {
           "0%": { transform: "translateY(-100%)", opacity: "0" },
@@ -70,8 +70,8 @@ const config: Config = {
           "100%": { transform: "translateX(0)" },
         },
         slideDownOut: {
-          "0%": { transform: "translateY(0)", opacity: "1" },
-          "100%": { transform: "translateY(100vh)", opacity: "0" },
+          "0%": { translate: "0 0", opacity: "1" },
+          "100%": { translate: "0 100vh", opacity: "0" },
         },
         popBlurb: {
           "0%": { backgroundColor: "rgba(255, 207, 63, 0.55)" },
