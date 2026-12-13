@@ -7,8 +7,10 @@ export interface Thing {
   id: string | RegExp;
   how: "use" | "grip" | "walk";
   changes: string;
-  done(p: Probe, w: Walker): boolean;
+  done(p: Probe, w: Walker, id: string): boolean;
+  start?(p: Probe, w: Walker, id: string): void;
   then?(p: Probe, w: Walker): void;
+  gated?: string;
   after?: string;
 }
 

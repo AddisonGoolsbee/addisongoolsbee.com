@@ -1,4 +1,5 @@
 import { pocket } from "../../../src/pocket";
+import { FIND } from "../../../src/worlds/moon/finds/defs";
 import type { Thing } from "./things";
 
 const drop = (p: Parameters<NonNullable<Thing["then"]>>[0], w: Parameters<NonNullable<Thing["then"]>>[1]) => {
@@ -16,5 +17,8 @@ export const MOON_THINGS: Thing[] = [
   { id: /^jug-\d+$/, how: "use", changes: "the jug is in your hands", done: (p) => p.status!().held === "jug", then: drop },
   { id: "wheel", how: "grip", changes: "the hatch unlocks and swings open", done: (p) => p.status!().hatch !== "closed" },
   { id: "line-foot", how: "use", changes: "the fly line carries you up to the loft", done: (p) => p.status!().place === "loft" && p.status!().mode === "play" },
+  { id: "stage-door", how: "use", after: "line-foot", changes: "with the Brass Key the door unlocks and swings open, without it the leaf rattles", done: () => pocket.found(FIND.door) },
+  { id: "top-billing", how: "use", after: "stage-door", changes: "the pocket gains the Top Billing star", done: () => pocket.has(FIND.star) },
+  { id: "price-tag", how: "use", after: "line-foot", changes: "the pocket gains the price tag", done: () => pocket.has(FIND.tag) },
   { id: "line-top", how: "use", after: "line-foot", changes: "the fly line carries you back down to the rope foot", done: (p) => p.status!().place === "rope" && p.status!().mode === "play" },
 ];

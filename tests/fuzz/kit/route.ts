@@ -71,8 +71,10 @@ export function routeProbe(id: string, mount: (o: Record<string, unknown>) => Mo
     for (const fn of run) fn(now);
   };
   const targets = () => [] as Target[];
-  const probe: Probe & { status(): Record<string, string>; left: unknown[] } = {
+  const probe: Probe & { status(): Record<string, string>; left: unknown[]; place: Mounted; root: HTMLElement } = {
     left,
+    place,
+    root,
     tick: (dt) => tick(dt),
     key: (code, down) => window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code, key: code.replace(/^Key/, "").toLowerCase() })),
     look: (dx, dy) => hook()?.move(dx, dy),

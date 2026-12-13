@@ -70,10 +70,26 @@ g.ImageData ??= class {
   }
 };
 g.DOMMatrix ??= DOMMatrixStub;
+export const heard = { starts: 0 };
+const audioSink: ProxyHandler<object> = {
+  get(_target, key) {
+    if (key === Symbol.toPrimitive) return () => 0;
+    if (key === "then") return undefined;
+    if (key === "start") return () => void heard.starts++;
+    return audio;
+  },
+  set: () => true,
+  apply: () => audio,
+};
+const audio: unknown = new Proxy(function () {}, audioSink);
 g.AudioContext ??= function () {
-  return anything;
+  return audio;
 };
 g.webkitAudioContext ??= g.AudioContext;
+HTMLMediaElement.prototype.play = function () {
+  heard.starts++;
+  return Promise.resolve();
+};
 window.matchMedia ??= ((q: string) => ({ matches: false, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as never;
 g.fetch = () => new Promise(() => {});
 g.ResizeObserver ??= class {

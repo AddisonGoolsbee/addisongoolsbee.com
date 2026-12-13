@@ -24,13 +24,23 @@ const run = (only: (id: string) => boolean) => {
 };
 
 const LINE = /^line-/;
+const FINDS = /^(stage-door|top-billing|price-tag)$/;
 
 describe("moon reach", () => {
   it("the mound, the lamp post, the flag and the hatch wheel are reachable and do what they say", () => {
-    const r = run((id) => !/^(rock|jug)-/.test(id) && !LINE.test(id));
+    const r = run((id) => !/^(rock|jug)-/.test(id) && !LINE.test(id) && !FINDS.test(id));
     expect(r.undeclared).toEqual([]);
     expect(r.violation).toBeNull();
     expect(failed(r.results)).toEqual([]);
     expect(r.results.map((x) => x.id).sort()).toEqual(["dust", "flag", "mast", "wheel"]);
+  });
+});
+
+describe("moon reach, fly line", () => {
+  it("the fly line foot carries you up to the loft and the top carries you back down", () => {
+    const r = run((id) => (deep ? LINE.test(id) : id === "line-foot"));
+    expect(r.violation).toBeNull();
+    expect(failed(r.results)).toEqual([]);
+    expect(r.results.map((x) => x.id)).toEqual(deep ? ["line-foot", "line-top"] : ["line-foot"]);
   });
 });

@@ -11,8 +11,11 @@ export interface PocketStorage {
   setItem(key: string, value: string): void;
 }
 
+const copy = (s: Saved): Saved => ({ ...s, items: [...s.items], found: [...s.found] });
+
 export function createPocket(storage: PocketStorage) {
   let state: Saved = parse(storage.getItem(STORE_KEY));
+  let base: Saved = copy(state);
   const items = new Map<string, ItemDef>();
   const unlocks = new Map<string, ItemDef>();
   const places = new Map<string, PlaceDef>();
@@ -35,10 +38,28 @@ export function createPocket(storage: PocketStorage) {
     return () => void set!.delete(fn as Listener<never>);
   }
 
-  function commit() {
-    storage.setItem(STORE_KEY, serialize(state));
+  function merged(): Saved {
+    const stored = parse(storage.getItem(STORE_KEY));
+    const added = state.items.filter((id) => !base.items.includes(id));
+    const removed = base.items.filter((id) => !state.items.includes(id));
+    const items = [...new Set([...stored.items.filter((id) => !removed.includes(id)), ...added])];
+    const held = state.held !== base.held ? state.held : stored.held;
+    return {
+      v: 1,
+      items,
+      found: [...new Set([...stored.found, ...state.found, ...items])],
+      held: held && items.includes(held) ? held : null,
+    };
+  }
+
+  function write(next: Saved) {
+    state = next;
+    base = copy(next);
+    storage.setItem(STORE_KEY, serialize(next));
     emit("change");
   }
+
+  const commit = () => write(merged());
 
   function discover(id: string, kind: "item" | "unlock") {
     if (state.found.includes(id)) return false;
@@ -176,15 +197,15 @@ export function createPocket(storage: PocketStorage) {
 
   function reload(raw: string | null) {
     state = parse(raw);
+    base = copy(state);
     emit("change");
   }
 
   function reset() {
     if (pending) clearTimeout(pending);
     pending = undefined;
-    state = empty();
     here.clear();
-    commit();
+    write(empty());
   }
 
   return {
