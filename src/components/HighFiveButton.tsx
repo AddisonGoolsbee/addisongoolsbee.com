@@ -4,7 +4,7 @@ import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
 import { countHighFive } from "../secrets/spots/highfives";
-import { GEM, OUTLINE } from "./gem";
+import { GemShape } from "./Gem";
 
 interface HighFiveButtonProps {
   key: string;
@@ -20,7 +20,6 @@ async function readCount(res: Response): Promise<number> {
 export default function HighFiveButton(props: HighFiveButtonProps) {
   const [count, setCount] = createSignal<number | "loading" | "failed">("loading");
   let buttonRef: HTMLButtonElement | undefined;
-  const clapSound = new Audio("/sounds/clap.mp3");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
   let burst: Promise<Burst | null> | undefined;
@@ -35,7 +34,6 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   });
 
   onMount(async () => {
-    clapSound.load();
     if (!calm) {
       confetti = import("../features/portrait/burst");
       void confetti.then(setKit);
@@ -51,13 +49,6 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   const handleClick = async () => {
     countHighFive();
     try {
-      // Play sound
-      clapSound.currentTime = 0;
-      clapSound.volume = 0.15;
-      clapSound
-        .play()
-        .catch((err) => console.error("Failed to play sound:", err));
-
       // Trigger confetti burst
       if (buttonRef) {
         const rect = buttonRef.getBoundingClientRect();
@@ -88,12 +79,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           void handleClick();
         }}
       >
-        <svg class="gem-shape" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-          {GEM.map(([points, fill]) => (
-            <polygon points={points} fill={fill} stroke={fill} />
-          ))}
-          <polygon class="gem-edge" points={OUTLINE} />
-        </svg>
+        <GemShape />
         <span class="relative alt-hide">High five</span>
         <span class="relative alt-show">Low five</span>
       </button>

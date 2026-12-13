@@ -7,6 +7,7 @@ import { showSecretMessage } from "../utils/handlers";
 
 const NEAR_WAIT = 800;
 import { setMidWord } from "../secrets/typing";
+import { sfx } from "../engine/sound";
 
 export type TypingMode = "free" | "pouch" | "off";
 
@@ -35,6 +36,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
   };
 
   const fadeOut = () => {
+    if (!pulsing() && typed().trim()) sfx("type.wrong");
     setFading(true);
     fadeTimeout = setTimeout(resetTyping, 300);
   };
@@ -55,6 +57,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
   const isEditableEl = (el: Element | null) => !!el && !!el.closest?.('input, textarea, [contenteditable="true"]');
 
   const heardIt = (heard: Heard) => {
+    sfx("type.right");
     setPulsing(true);
     clearTimeout(pulseTimeout);
     pulseTimeout = setTimeout(() => setPulsing(false), 600);
@@ -94,10 +97,12 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
     if (printable) {
       const next = typed() + key.toLowerCase();
+      sfx("type.key");
       show(next);
       listen(next);
     } else if (key === "Backspace") {
       const next = typed().slice(0, -1);
+      sfx("type.erase");
       setTyped(next);
       setFading(false);
       resetTimeout();
@@ -180,7 +185,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
             data-testid="secret-typing-text"
             animate={{ opacity: fading() ? 0 : 1 }}
             transition={{ duration: 0.3 }}
-            class="paper shadow-float text-ink text-5xl sm:text-7xl font-display font-medium whitespace-pre-wrap break-all max-w-[90vw] text-center px-8 pt-3 pb-5 rounded-3xl relative z-10"
+            class="paper text-ink text-5xl sm:text-7xl font-display font-medium whitespace-pre-wrap break-all max-w-[90vw] text-center px-8 pt-3 pb-5 rounded-3xl relative z-10"
           >
             {typed()}
           </Motion.div>

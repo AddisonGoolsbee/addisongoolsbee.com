@@ -69,7 +69,7 @@ export const SPOTS: Spot[] = [
     world: "desk",
     name: "In the birdcage on top of the lamp",
     seen: "Anywhere on the desk: a little gold cage on top of the lamp shade, high over the sticky notes",
-    route: "Tightrope. The lamp's power cord runs taut from the front of the desk up to the cage door; walk up the cord itself. No jump from the desk reaches the shade, even with the gravity slider all the way down, and the cage roof is too steep to come in from above",
+    route: "Tightrope. The lamp's power cord runs taut from the front of the desk up to the cage door, its upper two thirds inside a gold wire sleeve; walk up the cord itself and on up inside the sleeve. No jump from the desk reaches the shade, even with the gravity slider all the way down, and the cage roof is too steep to come in from above",
     find: { name: "Warm Bulb Thread", blurb: "A thread of filament that came loose. It is still a little warm, and it hums in the key of lamp.", model: { shape: "ring", color: "#fff5dc", accent: "#ffcf3f" } },
   },
   {

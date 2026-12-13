@@ -1,3 +1,5 @@
+import { sfx } from "../../engine/sound";
+
 export interface SpringFeel {
   omega: number;
   zeta: number;
@@ -46,6 +48,7 @@ export interface Feel {
   fling: number;
   drag: number;
   pull: SpringFeel;
+  nudge: SpringFeel;
   ramp: number;
   follow: SpringFeel;
   grow: SpringFeel;
@@ -65,6 +68,7 @@ export const lively: Feel = {
   fling: 1,
   drag: 1.4,
   pull: { omega: TAU * 0.95, zeta: 0.3 },
+  nudge: { omega: 15, zeta: 1 },
   ramp: 0.32,
   follow: { omega: 38, zeta: 0.55 },
   grow: { omega: TAU * 2.4, zeta: 0.35 },
@@ -82,6 +86,7 @@ export const calm: Feel = {
   fling: 0,
   drag: 12,
   pull: { omega: 16, zeta: 1 },
+  nudge: { omega: 30, zeta: 1 },
   ramp: 0,
   follow: { omega: 60, zeta: 1 },
   grow: { omega: 24, zeta: 1 },
@@ -95,7 +100,7 @@ export const calm: Feel = {
   throwWobble: 0,
 };
 
-export type Mode = "home" | "gliding" | "held" | "flying" | "rest";
+export type Mode = "home" | "gliding" | "held" | "flying" | "nudging" | "rest";
 
 export interface Limits {
   minX: number;
@@ -129,6 +134,7 @@ export class Toy {
   hover = false;
   flight = 0;
   limits: Limits | null = null;
+  voice = "";
 
   constructor(public feel: Feel) {}
 
@@ -146,6 +152,7 @@ export class Toy {
   }
 
   grab() {
+    sfx("toy.grab", { kind: this.voice });
     this.mode = "held";
     this.tx = this.x;
     this.ty = this.y;
@@ -162,9 +169,22 @@ export class Toy {
     this.flight = 0;
     this.vx = vx * f.fling;
     this.vy = vy * f.fling;
+    sfx("toy.throw", { kind: this.voice, speed: Math.hypot(this.vx, this.vy) });
     this.spin += this.vx * f.throwSpin;
     this.vWobX += this.vy * f.throwWobble;
     this.vWobY -= this.vx * f.throwWobble;
+  }
+
+  nudge(x: number, y: number) {
+    this.mode = "nudging";
+    this.tx = x;
+    this.ty = y;
+  }
+
+  restsAt() {
+    if (this.mode !== "flying") return { x: this.x, y: this.y };
+    const k = this.feel.drag > 0 ? 1 / this.feel.drag : 0;
+    return { x: this.x + this.vx * k, y: this.y + this.vy * k };
   }
 
   recall() {
@@ -204,6 +224,7 @@ export class Toy {
   }
 
   poke(side: number) {
+    sfx("toy.poke", { kind: this.voice });
     const f = this.feel;
     if (Math.abs(this.jelly) < 0.05) this.axis = Math.PI / 2;
     this.vJelly -= f.pokeJelly;
@@ -223,9 +244,22 @@ export class Toy {
       const k = Math.exp(-f.drag * dt);
       this.vx *= k;
       this.vy *= k;
-      if (this.contain()) this.bump(Math.hypot(this.vx, this.vy) / BOUNCE);
+      if (this.contain()) {
+        const speed = Math.hypot(this.vx, this.vy) / BOUNCE;
+        this.bump(speed);
+        if (speed > 80) sfx("toy.bump", { kind: this.voice, speed });
+      }
       if (this.flight > 0.1 && Math.hypot(this.vx, this.vy) < REST_SPEED) {
         this.mode = "rest";
+        this.vx = this.vy = 0;
+      }
+    } else if (this.mode === "nudging") {
+      [this.x, this.vx] = springStep(this.x, this.vx, this.tx, f.nudge, dt);
+      [this.y, this.vy] = springStep(this.y, this.vy, this.ty, f.nudge, dt);
+      if (Math.hypot(this.x - this.tx, this.y - this.ty) < 0.5 && Math.hypot(this.vx, this.vy) < 8) {
+        this.mode = "rest";
+        this.x = this.tx;
+        this.y = this.ty;
         this.vx = this.vy = 0;
       }
     } else if (this.mode === "gliding") {
