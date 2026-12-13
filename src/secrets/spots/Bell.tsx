@@ -13,6 +13,7 @@ const OWNER = "card-bell";
 export const LOOSE_AFTER = 3;
 const HIT = 90;
 const LOW = 0.06;
+const LOOSE_MASK = LAYERS.wall | LAYERS.planet | LAYERS.piece;
 
 pocket.register({
   items: [{ id: BELL, name: "Service Bell", blurb: "It was hiding behind the card the whole time. Ring for the moon.", model: { shape: "orb", color: "#ffcf3f", accent: "#fff5dc" } }],
@@ -61,7 +62,10 @@ export default function Bell() {
     const c = card();
     if (!c || loose()) return;
     const r = c.getBoundingClientRect();
-    if (r.width && r.height) setSpot(bellSpot(r));
+    if (!r.width || !r.height) return;
+    const next = bellSpot(r);
+    const was = spot();
+    if (!was || was.x !== next.x || was.y !== next.y || was.size !== next.size) setSpot(next);
   };
 
   const taken = () => snapshot().found.includes(BELL);
@@ -74,6 +78,7 @@ export default function Bell() {
       pose = { x: s.x, y: s.y, a: 0 };
       return;
     }
+    body.body.collisionFilter.mask = LOOSE_MASK | (moonFree() ? LAYERS.moon : 0);
     pose = { x: body.body.position.x, y: body.body.position.y - s.size * LOW, a: body.body.angle };
     el.style.transform = `translate3d(${(pose.x - s.x).toFixed(2)}px, ${(pose.y - s.y).toFixed(2)}px, 0) rotate(${pose.a.toFixed(3)}rad)`;
   };
@@ -84,7 +89,7 @@ export default function Bell() {
     Body.setStatic(body.body, false);
     stage.matter.Sleeping.set(body.body, false);
     body.gravityScale = 1;
-    body.body.collisionFilter.mask = LAYERS.moon | LAYERS.wall | LAYERS.planet | LAYERS.piece;
+    body.body.collisionFilter.mask = LOOSE_MASK | LAYERS.moon;
     Body.setVelocity(body.body, { x: (Math.random() - 0.5) * 3, y: 1 });
     Body.setAngularVelocity(body.body, (Math.random() - 0.5) * 0.2);
   };
@@ -110,7 +115,6 @@ export default function Bell() {
       if (body && !loose() && spot()) Body.setPosition(body.body, { x: spot()!.x, y: spot()!.y + spot()!.size * LOW });
     });
     const offFrame = stage.onFrame(() => {
-      measure();
       place();
       return !!body && loose() && !body.body.isSleeping;
     });
@@ -137,18 +141,15 @@ export default function Bell() {
   };
 
   onMount(() => {
-    measure();
-    const c = card();
-    const ro = new ResizeObserver(measure);
-    if (c) ro.observe(c);
-    const events = ["transitionend", "animationend"];
-    addEventListener("resize", measure);
-    for (const e of events) document.addEventListener(e, measure, true);
+    let raf = 0;
+    const watch = () => {
+      measure();
+      if (!loose() && !taken()) raf = requestAnimationFrame(watch);
+    };
+    watch();
     const leave = joinStage(join);
     onCleanup(() => {
-      ro.disconnect();
-      removeEventListener("resize", measure);
-      for (const e of events) document.removeEventListener(e, measure, true);
+      cancelAnimationFrame(raf);
       leave();
       if (held) releaseStage(OWNER);
     });
