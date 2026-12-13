@@ -62,6 +62,7 @@ const mount: ArcadeMount = (root, host) => {
        <button data-testid="caromite-restart" class="${BUTTON} bg-ink/10 text-ink">Restart</button>
      </div>`,
   );
+  paused.style.top = "85%";
   const mineButton = document.createElement("button");
   mineButton.dataset.testid = "caromite-mine";
   mineButton.setAttribute("aria-label", "Mine");
