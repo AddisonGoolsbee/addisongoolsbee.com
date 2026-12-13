@@ -1,0 +1,148 @@
+import { test, expect } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import { changelog, nameEl, navButton, openHome, waitForEntrance } from "../support/site";
+
+declare global {
+  interface Window {
+    __sfx: { fired: string[]; state: () => AudioContextState | null };
+    __contexts: number;
+  }
+}
+
+const fired = (page: Page) => page.evaluate(() => [...window.__sfx.fired]);
+const clear = (page: Page) => page.evaluate(() => void (window.__sfx.fired.length = 0));
+const expectFired = (page: Page, id: string) => expect.poll(() => fired(page)).toContain(id);
+
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    window.__contexts = 0;
+    const Native = window.AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(o?: AudioContextOptions) {
+        super(o);
+        window.__contexts++;
+      }
+    };
+  });
+});
+
+test("nothing makes a sound or opens audio before the first gesture", async ({ page }) => {
+  await openHome(page);
+  for (const name of ["changelog", "projects"]) {
+    const box = (await page.getByText(name, { exact: true }).first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  }
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__contexts)).toBe(0);
+  expect(await page.evaluate(() => window.__sfx.state())).toBeNull();
+  expect(await fired(page)).toEqual([]);
+});
+
+test("the first press opens one context and every nav button sounds on hover and press", async ({ page }) => {
+  await openHome(page);
+  await navButton(page, "changelog").click();
+  await expectFired(page, "ui.press");
+  await expectFired(page, "panel.open");
+  expect(await page.evaluate(() => window.__sfx.state())).toBe("running");
+  await expect(changelog(page)).toBeVisible();
+  await page.mouse.click(10, 500);
+  await expect(changelog(page)).toBeHidden();
+  await clear(page);
+  await navButton(page, "secrets").hover();
+  await expectFired(page, "ui.hover");
+  await navButton(page, "secrets").click();
+  await expectFired(page, "secrets.open");
+  await navButton(page, "secrets").click();
+  await expectFired(page, "secrets.close");
+  expect(await page.evaluate(() => window.__contexts)).toBe(1);
+});
+
+test("the High five claps through the shared layer and the name boops", async ({ page }) => {
+  await openHome(page);
+  await page.getByRole("button", { name: "High five" }).click();
+  await expectFired(page, "highfive");
+  await expectFired(page, "/sounds/clap.mp3");
+  await nameEl(page).click();
+  await expectFired(page, "name");
+});
+
+test("typing a secret ticks per key and a wrong word sighs", async ({ page }) => {
+  await openHome(page);
+  await page.mouse.click(10, 500);
+  await clear(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.type("qqzx", { delay: 80 });
+  await expect.poll(async () => (await fired(page)).filter((id) => id === "type.key").length).toBeGreaterThanOrEqual(2);
+  await page.keyboard.press("Backspace");
+  await expectFired(page, "type.erase");
+  await expectFired(page, "type.wrong");
+  expect(await fired(page)).not.toContain("type.right");
+});
+
+test("one mute silences everything and survives a reload", async ({ page }) => {
+  await openHome(page);
+  await page.mouse.click(10, 500);
+  const toggle = page.getByTestId("sound-toggle");
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await clear(page);
+  await navButton(page, "changelog").click();
+  await expect(changelog(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await fired(page)).toEqual([]);
+  await page.reload();
+  await openHome(page, "/", null);
+  await page.mouse.click(10, 500);
+  await expect(page.getByTestId("sound-toggle")).toHaveAttribute("aria-pressed", "true");
+  await navButton(page, "changelog").click();
+  await page.waitForTimeout(300);
+  expect(await fired(page)).toEqual([]);
+  await page.mouse.click(10, 500);
+  await expect(changelog(page)).toBeHidden();
+  await page.getByTestId("sound-toggle").click();
+  await expectFired(page, "ui.press");
+});
+
+test("grabbing and throwing the moon sounds, and it knocks when it lands", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  const moon = page.getByTestId("moon");
+  await expect(moon).toHaveAttribute("data-state", "home");
+  const box = (await moon.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  const cdp = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000;
+  let n = 0;
+  const hand = (type: "mousePressed" | "mouseMoved" | "mouseReleased", px: number, py: number) =>
+    cdp.send("Input.dispatchMouseEvent", { type, x: px, y: py, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, timestamp: start + n++ * 0.016 });
+  await hand("mousePressed", x, y);
+  for (let i = 1; i <= 10; i++) await hand("mouseMoved", x + i * 15, y - i * 2);
+  await expect(moon).toHaveAttribute("data-state", "held");
+  await expectFired(page, "toy.grab");
+  for (let i = 1; i <= 3; i++) await hand("mouseMoved", x + 150 + i * 40, y - 20 - i * 5);
+  await hand("mouseReleased", x + 300, y - 40);
+  await expectFired(page, "toy.throw");
+  await expect.poll(() => fired(page), { timeout: 10_000 }).toContain("toy.bump");
+});
+
+test("travelling to the projects sphere swooshes, lands with a chime, and its tiles answer", async ({ page }) => {
+  await openHome(page);
+  await page.mouse.click(10, 500);
+  await page.getByRole("link", { name: "projects", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects/);
+  await expectFired(page, "route");
+  await expect(page.getByTestId("projects")).toHaveAttribute("data-ready", "true");
+  await clear(page);
+  const canvas = page.getByTestId("projects-canvas");
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120);
+  await expectFired(page, "zoom.detent");
+  await page.keyboard.press("r");
+  await expectFired(page, "view.reset");
+});

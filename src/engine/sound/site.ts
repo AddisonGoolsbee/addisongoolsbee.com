@@ -19,8 +19,16 @@ const CLAP = "/sounds/clap.mp3";
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function pathTarget(e: Event) {
-  const first = e.composedPath()[0];
+export interface First {
+  type: string;
+  target: EventTarget | undefined;
+  mouse: boolean;
+  button: number;
+}
+
+const pathTarget = (e: Event) => targetOf(e.composedPath()[0]);
+
+function targetOf(first: EventTarget | undefined) {
   if (!(first instanceof Element)) return null;
   if (first.getRootNode() !== document) return null;
   const el = first.closest(INTERACTIVE);
@@ -102,7 +110,7 @@ function watchAttributes() {
   }).observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["data-hovered", "data-selected", "data-leaving"] });
 }
 
-export function start(first: Event) {
+export function start(first: First) {
   const ctx = siteAudio()!;
   const layer = createLayer(ctx, ctx.ui);
   layer.preload(CLAP);
@@ -111,5 +119,6 @@ export function start(first: Event) {
   watchSignals();
   watchAttributes();
   window.addEventListener(RESET_EVENT, () => sfx("reset"));
-  if (first.type === "pointerdown") onPress(first);
+  const el = first.type === "pointerdown" && !(first.mouse && first.button !== 0) ? targetOf(first.target) : null;
+  if (el) press(el);
 }
