@@ -1,40 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { linePay, LINES, score, STRIPS, WEIGHTS, window3 } from "../../src/worlds/arcade/games/reel-snap/rules";
+import { createRng } from "../../src/worlds/arcade/casino/rng";
+import { PICTURES } from "../../src/worlds/arcade/casino/glyphs";
+import { PAY, payFor, returnOf, segmentAt, SIZE, speedFor, STRIP } from "../../src/worlds/arcade/games/reel-snap/rules";
 
 describe("reel snap", () => {
-  it("builds three fixed strips from the picture weights", () => {
-    const total = Object.values(WEIGHTS).reduce((a, b) => a + b, 0);
-    for (const s of STRIPS) expect(s).toHaveLength(total);
-    expect(STRIPS[0].filter((p) => p === "crystal")).toHaveLength(1);
+  it("covers the whole lap with picture bands, rarer pictures narrower and richer", () => {
+    expect(STRIP[0].from).toBe(0);
+    expect(STRIP[STRIP.length - 1].to).toBeCloseTo(1);
+    for (let i = 1; i < STRIP.length; i++) expect(STRIP[i].from).toBeCloseTo(STRIP[i - 1].to);
+    expect(segmentAt(1.0001).p).toBe(STRIP[0].p);
+    for (const p of PICTURES) for (const q of PICTURES) if (SIZE[p] < SIZE[q]) expect(PAY[p]).toBeGreaterThanOrEqual(PAY[q]);
   });
 
-  it("pays three of a kind by picture and a pair on the first two reels", () => {
-    expect(linePay(["crystal", "crystal", "crystal"])).toBe(300);
-    expect(linePay(["saucer", "saucer", "saucer"])).toBe(8);
-    expect(linePay(["moon", "moon", "comet"])).toBe(1);
-    expect(linePay(["moon", "comet", "comet"])).toBe(0);
+  it("pays only three of a kind", () => {
+    expect(payFor(["moon", "moon", "moon"])).toBe(PAY.moon);
+    expect(payFor(["moon", "moon", "comet"])).toBe(0);
   });
 
-  it("only scores the lines the bet lit", () => {
-    const stops = [0, 0, 0];
-    const view = window3(stops);
-    const all = score(stops, 5).wins.map((w) => w.line);
-    expect(score(stops, 1).wins.every((w) => w.line === 0)).toBe(true);
-    for (const line of all) expect(line).toBeLessThan(5);
-    expect(view).toHaveLength(3);
-    expect(LINES).toHaveLength(5);
+  it("spins faster after each win, up to a cap", () => {
+    expect(speedFor(1)).toBeGreaterThan(speedFor(0));
+    expect(speedFor(50)).toBe(speedFor(20));
   });
 
-  it("returns a little under the stake when you stop the reels blind", () => {
-    let back = 0;
-    let n = 0;
-    const len = STRIPS[0].length;
-    for (let a = 0; a < len; a++) for (let b = 0; b < len; b++) for (let c = 0; c < len; c++) {
-      back += score([a, b, c], 5).gross;
-      n += 5;
-    }
-    const rtp = back / n;
-    expect(rtp).toBeGreaterThan(0.8);
-    expect(rtp).toBeLessThan(1);
+  it("random stops lose fast, a steady hand wins, and the best target depends on how steady", () => {
+    const random = returnOf(createRng("r"), null, 0, 40_000);
+    const best = (sigma: number) => Math.max(...PICTURES.map((p) => returnOf(createRng(`${p}${sigma}`), p, sigma, 20_000)));
+    const [sharp, good, fair, shaky] = [best(25), best(40), best(60), best(80)];
+    console.log(`reel-snap return per coin: random ${random.toFixed(3)}, timing σ80ms ${shaky.toFixed(3)}, σ60ms ${fair.toFixed(3)}, σ40ms ${good.toFixed(3)}, σ25ms ${sharp.toFixed(3)}`);
+    expect(random).toBeLessThan(0.4);
+    expect(shaky).toBeLessThan(1);
+    expect(sharp).toBeGreaterThan(1);
   });
 });

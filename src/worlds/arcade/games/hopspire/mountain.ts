@@ -24,6 +24,33 @@ export const sectionAt = (y: number) => {
 };
 
 export const START: Point = [-18, 0];
+
+export interface Camp {
+  x0: number;
+  x1: number;
+  y: number;
+  at?: number;
+}
+
+export const CAMPS: Camp[] = [
+  { x0: -48, x1: 48, y: 0 },
+  { x0: -21.5, x1: -14, y: 18.4 },
+  { x0: -21, x1: -14, y: 38 },
+  { x0: 1.5, x1: 2.5, y: 50.6 },
+  { x0: 14, x1: 27, y: 62 },
+  { x0: 30, x1: 33, y: 72.6 },
+  { x0: 10, x1: 25.5, y: 86 },
+  { x0: -12, x1: 12.5, y: 105 },
+  { x0: -16, x1: -7, y: 123.2 },
+  { x0: -23.8, x1: -22.2, y: 141 },
+  { x0: -10, x1: 5, y: 150 },
+  { x0: 14.8, x1: 17.2, y: 167.1 },
+  { x0: -6, x1: 9.5, y: 177, at: 6 },
+  { x0: -3.4, x1: 6, y: 187.8, at: 4.5 },
+];
+
+export const campSpot = (c: Camp): Point => [c.at ?? Math.max(c.x0 + 0.6, Math.min(c.x1 - 0.6, (c.x0 + c.x1) / 2)), c.y];
+export const campAt = (x: number, y: number) => CAMPS.findIndex((c) => x > c.x0 - 0.7 && x < c.x1 + 0.7 && y > c.y - 1 && y < c.y + 1.5);
 export const BELL: Point = [0, 202];
 export const BELL_RADIUS = 1.6;
 
@@ -88,7 +115,7 @@ const knee = [
     [-37.5, 5.4],
     [-38.5, 0],
   ]),
-  R(-48, 8.4, -40.5, 9.2),
+  R(-48, 7, -40.5, 9.2),
 ];
 
 const shelves = [
@@ -140,7 +167,7 @@ const brow = [
   R(30, 71.8, 33, 72.6),
   R(25.5, 75.2, 28.5, 76),
   R(31, 79.2, 34, 80),
-  R(28, 82.8, 30.5, 83.6),
+  R(27, 82.8, 30.5, 83.6),
   P([
     [-12, 65.5],
     [11, 65.5],

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CharacterController, Grabber, TriMesh, World, box, planet, sphere, type Body } from "../../../engine/physics3d";
+import { CharacterController, Grabber, TriMesh, World, box, planet, sphere, uniform, type Body } from "../../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
 import { createInteract } from "../../../engine/interact";
 import { holdAudio } from "../../../engine/audio";
@@ -12,6 +12,7 @@ import { BOOT_DELAY, ITEM, PLACE, UNLOCK } from "../pocket";
 import type { ArcadeShowcase } from "../types";
 import { buildCabinet, cabinetParts, CABINET_CENTER, CABINET_SIZE, SCREEN, tickBulbs, type Cabinet } from "./cabinet";
 import { buildWing } from "./wing";
+import { buildFarSide } from "./far";
 import { SPOT_LURES } from "./layout";
 import { edgeOpen } from "../../../secrets/keys";
 import { buildClaw } from "./claw";
@@ -21,7 +22,7 @@ import { createFreight } from "./freight";
 import { approach, fly, type Approach } from "./landing";
 import { buildPlanet } from "./planet";
 import { RAIL_H, RESET_OUT, RESET_TRAVEL, buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
-import { FLOOR_R, LANDING, PLANET, RAIL_SEGMENTS, inGap, planetCenter } from "./site";
+import { FLOOR_R, LANDING, PLANET, RAIL_SEGMENTS, SHELTER, inGap, planetCenter } from "./site";
 import { createRoomSound } from "./sfx";
 import { stepSpring, type Spring } from "./spring";
 import { gameStation, type Station } from "./stations";
@@ -39,10 +40,12 @@ export interface RoomOptions {
   dates: Record<string, string | null>;
   showcases: Record<string, ArcadeShowcase | undefined>;
   veiled: ReadonlySet<string>;
+  attract: ReadonlySet<string>;
   arrival: Handoff | null;
   onActivate(i: number): void;
   onUnveil(id: string): void;
   onReset(): void;
+  onClaw(on: boolean): void;
   handoff(route: string, h: Handoff): void;
   rendered(): void;
 }
@@ -84,7 +87,16 @@ export function createRoom(o: RoomOptions) {
   const sound = createRoomSound();
   moonlight(scene, { sun: 2.1, sky: 1.6 });
 
-  const physics = new World({ gravity: [planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4)] });
+  const shelter = new THREE.Box3(new THREE.Vector3(...SHELTER.min), new THREE.Vector3(...SHELTER.max));
+  const physics = new World({
+    gravity: [
+      uniform(new THREE.Vector3(0, -9.81, 0), shelter, SHELTER.falloff),
+      planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4, "berry", undefined, shelter, SHELTER.falloff),
+    ],
+  });
+  const under = new THREE.DirectionalLight("#c4d4ff", 1.5);
+  under.position.set(0.3, -1, 0.2);
+  scene.add(under);
   const floor = new THREE.CircleGeometry(FLOOR_R, 48).rotateX(-Math.PI / 2);
   physics.addMesh(TriMesh.fromGeometry(floor, undefined, { friction: 0.8 }));
   floor.dispose();
@@ -104,7 +116,8 @@ export function createRoom(o: RoomOptions) {
   type Dolly = { mode: "rest" } | { mode: "in" | "out"; station: number; t: number } | { mode: "held"; station: number };
   let dolly: Dolly = o.inside >= 0 ? { mode: "held", station: o.inside } : { mode: "rest" };
   let busy = false;
-  const walking = () => dolly.mode === "rest" && !busy;
+  let clawing: { t: number; dir: 1 | -1 } | null = null;
+  const walking = () => dolly.mode === "rest" && !busy && !clawing;
   const aimRay = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const aimDir = () => {
@@ -126,11 +139,12 @@ export function createRoom(o: RoomOptions) {
   const nodes = o.stations.map((station, i) => {
     const node = new THREE.Group();
     node.position.set(...station.place.at);
-    node.rotation.y = station.place.yaw;
+    if (station.place.quat) node.quaternion.fromArray(station.place.quat);
+    else node.rotation.y = station.place.yaw;
     node.updateMatrixWorld(true);
     let pool: THREE.Mesh;
     if (station.kind === "game") {
-      const cab = buildCabinet(station.game.meta, kit, o.veiled.has(station.game.meta.id));
+      const cab = buildCabinet(station.game.meta, kit, o.veiled.has(station.game.meta.id), o.attract.has(station.game.meta.id));
       cab.setShowcase(o.showcases[station.game.meta.id]);
       cabinets.set(i, cab);
       node.add(cab.group);
@@ -151,7 +165,7 @@ export function createRoom(o: RoomOptions) {
     }
     const spot = new THREE.Group();
     spot.position.copy(node.position);
-    spot.rotation.copy(node.rotation);
+    spot.quaternion.copy(node.quaternion);
     spot.add(pool);
     pools.add(spot);
     (station.place.zone === "rotunda" ? world : annex).add(node);
@@ -165,8 +179,8 @@ export function createRoom(o: RoomOptions) {
   sign.sign.position.set(0, 3.95, -6.2);
   world.add(sign.sign);
 
-  const claw = buildClaw({ physics, interact, world, scene, kit, sound, walking });
-  const freight = createFreight({ physics, world, scene });
+  const claw = buildClaw({ physics, interact, world, scene, kit, sound, walking, enter: () => enterClaw() });
+  const freight = createFreight({ physics, world, scene, lock: kit.parts.lock.clone(), open: () => edgeOpen("freight", "arcade"), rattle: () => sound.buzz() });
   world.updateMatrixWorld(true);
 
   const reflection = world.clone();
@@ -237,7 +251,7 @@ export function createRoom(o: RoomOptions) {
     new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
   );
   coin.visible = false;
-  scene.add(buildPlanet(physics), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
+  scene.add(buildPlanet(physics), buildFarSide(physics, kit.glow), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
 
   const scores = { ...o.scores };
   const dates = { ...o.dates };
@@ -276,13 +290,18 @@ export function createRoom(o: RoomOptions) {
     if (e.code === "KeyE" && !e.repeat) grabber.release();
   };
   window.addEventListener("keydown", onDrop);
-  const face = (i: number) => {
-    const d = nodes[i].localToWorld(tmp.set(0, 1.35, 0)).sub(character.eye(1));
-    look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
+  const lookToward = (target: THREE.Vector3) => {
+    const d = target.clone().sub(character.eye(1));
+    const right = new THREE.Vector3().crossVectors(character.forward, character.up);
+    const f = d.dot(character.forward);
+    const r = d.dot(right);
+    look.set(Math.atan2(-r, f), Math.atan2(d.dot(character.up), Math.hypot(f, r)));
   };
+  const face = (i: number) => lookToward(nodes[i].localToWorld(tmp.set(0, 1.35, 0)));
+  const upOf = (i: number) => new THREE.Vector3(0, 1, 0).applyQuaternion(nodes[i].quaternion);
   const standBefore = (i: number, distance: number, side = 0) => {
     const node = nodes[i];
-    character.teleport(node.localToWorld(new THREE.Vector3(side, 0, distance)), UP);
+    character.teleport(node.localToWorld(new THREE.Vector3(side, 0, distance)), upOf(i));
     face(i);
   };
   face(Math.max(0, o.facing));
@@ -296,6 +315,18 @@ export function createRoom(o: RoomOptions) {
     if (station.kind === "game") {
       const front = () => node.worldToLocal(here.copy(character.feet)).z > 0.2;
       offs.push(interact.register({ id: station.game.meta.id, object: cabinets.get(i)!.group, label: station.game.meta.title, act: () => o.onActivate(i), enabled: () => walking() && front() && !cabinets.get(i)!.veiled }));
+      offs.push(
+        interact.register({
+          id: `locked:${i}`,
+          object: cabinets.get(i)!.group,
+          label: "Locked",
+          act: () => {
+            cabinets.get(i)!.rattle(time);
+            sound.buzz();
+          },
+          enabled: () => walking() && front() && cabinets.get(i)!.veiled,
+        }),
+      );
     } else if (station.kind === "board") {
       offs.push(
         interact.register({
@@ -351,10 +382,7 @@ export function createRoom(o: RoomOptions) {
   let resolveEnter: (() => void) | null = null;
   if (o.inside >= 0) standBefore(o.inside, 1.4);
 
-  const toward = (target: THREE.Vector3) => {
-    const d = target.clone().sub(character.eye(1));
-    look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
-  };
+  const toward = lookToward;
   const toFoot = () => {
     const foot = new THREE.Vector3(...LANDING.origin);
     character.teleport(foot, foot.clone().sub(new THREE.Vector3(...planetCenter())).normalize());
@@ -445,7 +473,7 @@ export function createRoom(o: RoomOptions) {
       tmp.set(0, 0, 1).applyQuaternion(node.quaternion);
       goalPos.copy(goalLook).addScaledVector(tmp, 0.6);
     }
-    goalQuat.setFromRotationMatrix(matrix.lookAt(goalPos, goalLook, UP));
+    goalQuat.setFromRotationMatrix(matrix.lookAt(goalPos, goalLook, upOf(i)));
   }
 
   const leave = (route: string, h: Handoff) => {
@@ -454,7 +482,7 @@ export function createRoom(o: RoomOptions) {
   };
 
   function walk(dt: number) {
-    busy = !!landing || riding || !!outgoing;
+    busy = !!landing || riding || !!outgoing || paused;
     if (busy) character.input = { x: 0, z: 0, run: false, jump: false };
     else controls.read(character.input);
     character.yaw = look.yaw;
@@ -463,7 +491,7 @@ export function createRoom(o: RoomOptions) {
     physics.step(dt);
     const feet = character.feet;
     const dock = freight.update(dt, feet);
-    if (dock.boarding && !busy && edgeOpen("freight", "arcade")) {
+    if (dock.boarding && !busy) {
       grabber.release();
       freight.board(camera.position);
       character.teleport(freight.seat(), UP);
@@ -499,7 +527,23 @@ export function createRoom(o: RoomOptions) {
 
   function update(dt: number) {
     time += dt;
-    if (dolly.mode === "rest") {
+    if (clawing) {
+      character.input = { x: 0, z: 0, run: false, jump: false };
+      physics.step(dt);
+      physics.sync();
+      clawing.t = Math.min(1, clawing.t + dt / (clawing.dir > 0 ? ENTER_SECONDS * 0.7 : LEAVE_SECONDS));
+      claw.view(goalPos, goalLook);
+      goalQuat.setFromRotationMatrix(matrix.lookAt(goalPos, goalLook, UP));
+      const k = easeInOut(clawing.dir > 0 ? clawing.t : 1 - clawing.t);
+      camera.position.lerpVectors(restPos, goalPos, k);
+      camera.quaternion.slerpQuaternions(restQuat, goalQuat, k);
+      if (clawing.dir > 0 && claw.capsuleOut) leaveClaw();
+      if (clawing.dir < 0 && clawing.t >= 1) {
+        clawing = null;
+        binding.suspend(false);
+        touch.show(true);
+      }
+    } else if (dolly.mode === "rest") {
       walk(dt);
       physics.sync();
       character.place(camera, look.pitch, physics.alpha, dt, { fov: FOV, reduced: o.calm });
@@ -555,7 +599,7 @@ export function createRoom(o: RoomOptions) {
     jugs.update(dt);
     if (hit !== hovered) {
       if (hit >= 0 && !o.calm) bounce[hit].v += 1.6;
-      if (hit >= 0) sound.tick();
+      if (hit >= 0 && o.stations[hit].kind !== "board") sound.tick();
       hovered = hit;
     }
     o.canvas.dataset.hover = id;
@@ -635,7 +679,7 @@ export function createRoom(o: RoomOptions) {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    if (last && dolly.mode === "held" && mounted && now - last < 1000 / HELD_FPS) return;
+    if (last && dolly.mode === "held" && mounted && (covered || now - last < 1000 / HELD_FPS)) return;
     const dt = Math.min(0.25, (now - (last || now)) / 1000);
     last = now;
     update(dt);
@@ -667,7 +711,91 @@ export function createRoom(o: RoomOptions) {
     trackScreen();
   };
 
+  const restPos = new THREE.Vector3();
+  const restQuat = new THREE.Quaternion();
+  const held = new Set<string>();
+  const STEER: Record<string, [number, number]> = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+  const steerNow = () => {
+    let x = 0;
+    let z = 0;
+    for (const code of held) {
+      x += STEER[code][0];
+      z += STEER[code][1];
+    }
+    claw.steer(Math.sign(x), Math.sign(z));
+  };
+  function enterClaw() {
+    if (clawing || dolly.mode !== "rest") return;
+    grabber.release();
+    binding.suspend(true);
+    controls.clear();
+    touch.show(false);
+    restPos.copy(camera.position);
+    restQuat.copy(camera.quaternion);
+    enteredAt = performance.now();
+    clawing = { t: o.calm ? 1 : 0, dir: 1 };
+    hand.suspend(true);
+    sound.whoosh(true);
+    o.onClaw(true);
+  }
+  function leaveClaw() {
+    if (!clawing || clawing.dir < 0) return;
+    held.clear();
+    steerNow();
+    claw.aimAt(null);
+    clawing = { t: o.calm ? 1 : 0, dir: -1 };
+    hand.suspend(false);
+    sound.whoosh(false);
+    o.onClaw(false);
+  }
+  const playfield = new THREE.Plane();
+  const pointerAt = new THREE.Vector3();
+  let downAt: { x: number; y: number } | null = null;
+  let enteredAt = 0;
+  const aimFrom = (e: PointerEvent) => {
+    const rect = o.canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    aimRay.setFromCamera(ndc, camera);
+    playfield.set(UP, -claw.floor());
+    return aimRay.ray.intersectPlane(playfield, pointerAt);
+  };
+  const onClawKey = (e: KeyboardEvent) => {
+    if (!clawing || clawing.dir < 0 || e.metaKey || e.ctrlKey || e.altKey) return;
+    const down = e.type === "keydown";
+    if (e.code === "Escape" && down) leaveClaw();
+    else if (e.code in STEER) {
+      if (down) held.add(e.code);
+      else held.delete(e.code);
+      steerNow();
+    } else if (down && !e.repeat && (e.code === "Space" || e.code === "Enter" || e.code === "KeyZ")) claw.drop();
+    else return;
+    e.preventDefault();
+  };
+  const onClawMove = (e: PointerEvent) => {
+    if (!clawing || clawing.dir < 0 || held.size) return;
+    if (e.pointerType !== "mouse" && !downAt) return;
+    claw.aimAt(aimFrom(e));
+  };
+  const onClawDown = (e: PointerEvent) => {
+    if (!clawing || clawing.dir < 0 || performance.now() - enteredAt < 250) return;
+    downAt = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== "mouse") claw.aimAt(aimFrom(e));
+  };
+  const onClawUp = (e: PointerEvent) => {
+    if (!clawing || clawing.dir < 0 || !downAt) return;
+    const tap = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 12;
+    downAt = null;
+    if (tap) claw.drop();
+  };
+  window.addEventListener("keydown", onClawKey);
+  window.addEventListener("keyup", onClawKey);
+  o.canvas.addEventListener("pointermove", onClawMove);
+  o.canvas.addEventListener("pointerdown", onClawDown);
+  o.canvas.addEventListener("pointerup", onClawUp);
+
   const onVisibility = () => run();
+  let covered = false;
+  let paused = false;
   let unhold: (() => void) | null = null;
 
   const ro = new ResizeObserver(resize);
@@ -732,8 +860,22 @@ export function createRoom(o: RoomOptions) {
       }
       return { ms: total / count, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, screens: (screenDraws - before) / count, cabinets: cabinets.size };
     },
+    screenOf(x: number, y: number, z: number) {
+      const v = new THREE.Vector3(x, y, z).project(camera);
+      const rect = o.canvas.getBoundingClientRect();
+      return [rect.left + ((v.x + 1) / 2) * rect.width, rect.top + ((1 - v.y) / 2) * rect.height];
+    },
     places() {
       return o.stations.map((s) => ({ key: stationKey(s), zone: s.place.zone, at: s.place.at }));
+    },
+    bearing(x: number, y: number, z: number) {
+      const d = new THREE.Vector3(x, y, z).sub(character.eye(1));
+      const right = new THREE.Vector3().crossVectors(character.forward, character.up);
+      const f = d.dot(character.forward);
+      const r = d.dot(right);
+      const g = new THREE.Vector3(x, y, z).sub(character.feet);
+      const reach = Math.hypot(g.dot(character.forward), g.dot(right));
+      return { yaw: Math.atan2(-r, f), pitch: Math.atan2(d.dot(character.up), Math.hypot(f, r)), look: [look.yaw, look.pitch], distance: d.length(), reach, feet: character.feet.toArray(), up: character.up.toArray() };
     },
     screen() {
       return mounted && { width: mounted.width, height: mounted.height, transform: mounted.matrix, station: stationKey(o.stations[mounted.station]) };
@@ -768,6 +910,10 @@ export function createRoom(o: RoomOptions) {
       binding.suspend(true);
       standBefore(i, 1.4);
       dolly = { mode: "held", station: i };
+    },
+    leaveClaw,
+    get clawing() {
+      return !!clawing;
     },
     leave() {
       resolveEnter = null;
@@ -805,6 +951,15 @@ export function createRoom(o: RoomOptions) {
       el.style.transformOrigin = "0 0";
       sizeScreen();
       trackScreen();
+    },
+    hold(on: boolean) {
+      paused = on;
+      binding.suspend(on);
+      controls.clear();
+      touch.show(!on);
+    },
+    cover(on: boolean) {
+      covered = on;
     },
     playing(on: boolean, hold: boolean) {
       if (on) grabber.release();
@@ -850,6 +1005,11 @@ export function createRoom(o: RoomOptions) {
       claw.dispose();
       freight.dispose();
       window.removeEventListener("keydown", onDrop);
+      window.removeEventListener("keydown", onClawKey);
+      window.removeEventListener("keyup", onClawKey);
+      o.canvas.removeEventListener("pointermove", onClawMove);
+      o.canvas.removeEventListener("pointerdown", onClawDown);
+      o.canvas.removeEventListener("pointerup", onClawUp);
       interact.dispose();
       hand.dispose();
       binding.dispose();

@@ -23,6 +23,8 @@ const LEVER_SPEED = 0.22;
 const NEAR = 1.4;
 const ACCENT = "#ff6fae";
 const STOOL = 0.6;
+const CATCH = 0.07;
+const SLIP = 0.05;
 
 type Phase = "idle" | "ready" | "down" | "close" | "lift" | "carry" | "open";
 
@@ -33,7 +35,7 @@ interface Prize {
   tray: number;
 }
 
-export function buildClaw(o: { physics: World; interact: Interact; world: THREE.Group; scene: THREE.Scene; kit: Kit; sound: Sound; walking: () => boolean }) {
+export function buildClaw(o: { physics: World; interact: Interact; world: THREE.Group; scene: THREE.Scene; kit: Kit; sound: Sound; walking: () => boolean; enter: () => void }) {
   const shell = new THREE.Group();
   shell.position.set(0, 0, 3.7);
   shell.rotation.y = Math.PI;
@@ -195,6 +197,10 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   let leverAt = 0;
   let whirred = -1;
   let time = 0;
+  let won = 0;
+  let wonAt = -9;
+  const steer = { x: 0, z: 0 };
+  let aim: { x: number; z: number } | null = null;
 
   const local = new THREE.Vector3();
   const target = new THREE.Vector3();
@@ -209,6 +215,15 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   };
 
   const step = (h: number) => {
+    if (phase === "ready" && (steer.x || steer.z || aim)) {
+      const dx = aim ? THREE.MathUtils.clamp((aim.x - claw.x) / 0.04, -1, 1) : steer.x;
+      const dz = aim ? THREE.MathUtils.clamp((aim.z - claw.z) / 0.04, -1, 1) : steer.z;
+      const nx = THREE.MathUtils.clamp(claw.x + dx * LEVER_SPEED * h, -RANGE, RANGE);
+      const nz = THREE.MathUtils.clamp(claw.z + dz * LEVER_SPEED * h, -RANGE, RANGE);
+      if (Math.abs(nx - claw.x) + Math.abs(nz - claw.z) > 1e-5) hum();
+      claw.x = nx;
+      claw.z = nz;
+    }
     if (phase === "ready" && leverAt !== 0) {
       const next = THREE.MathUtils.clamp(claw.z + (leverAt / LEVER_TRAVEL) * LEVER_SPEED * h, -RANGE, RANGE);
       if (next !== claw.z) hum();
@@ -233,7 +248,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
         for (const p of prizes) {
           const at = toLocal(p.body.position);
           const d = flat(at);
-          if (d < 0.05 && Math.abs(at.y - (claw.y - PRONG + 0.02)) < 0.08 && (!best || d < best.d)) best = { prize: p, d };
+          if (d < CATCH && Math.abs(at.y - (claw.y - PRONG + 0.02)) < 0.09 && (!best || d < best.d)) best = { prize: p, d };
         }
         if (best) {
           const at = toLocal(best.prize.body.position);
@@ -246,7 +261,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     } else if (phase === "lift") {
       claw.y = Math.min(REST, claw.y + 0.35 * h);
       if (claw.y >= REST) {
-        if (caught && caught.grip > 0.03) release();
+        if (caught && caught.grip > SLIP) release();
         phase = "carry";
         o.sound.whirr(1.2);
       }
@@ -259,7 +274,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
         claw.x += (dx / d) * move;
         claw.z += (dz / d) * move;
       }
-      if (caught && caught.grip > 0.018 && d < 0.2) release();
+      if (caught && caught.grip > SLIP * 0.7 && d < 0.2) release();
       if (d < 1e-3) {
         phase = "open";
         claw.t = 0;
@@ -280,6 +295,11 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     for (const p of prizes) {
       const at = toLocal(p.body.position);
       const inTray = at.y < 0.55 && at.x > CHUTE.edge && at.z > CHUTE.edge;
+      if (inTray && p.tray === 0) {
+        won++;
+        wonAt = time;
+        o.sound.chime();
+      }
       p.tray = inTray ? p.tray + h : 0;
       if (!p.capsule && p.tray > 1.5) {
         const [x, z] = spots[(prizes.indexOf(p) * 5 + Math.floor(time)) % spots.length];
@@ -303,18 +323,29 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     ticked = 0;
     o.sound.clack();
   };
-  const knock = () => {
-    if (!o.walking()) return;
-    o.sound.thunk();
-    for (const p of prizes) {
-      p.body.wake();
-      p.body.velocity.set((Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.4);
-    }
+  const coin = () => {
+    credits++;
+    if (phase === "idle") phase = "ready";
+    o.sound.clink();
   };
-  const refuse = () => {
+  const stepUp = () => {
     if (!o.walking()) return;
-    refused = time;
-    o.sound.buzz();
+    if (phase === "idle") coin();
+    o.enter();
+  };
+  const drop = () => {
+    if (phase === "idle") coin();
+    if (phase !== "ready") {
+      refused = time;
+      return false;
+    }
+    pressed = time;
+    credits--;
+    aim = null;
+    phase = "down";
+    claw.open = 0.5;
+    o.sound.whirr(1.4);
+    return true;
   };
   const hum = () => {
     if (time - whirred < 0.14) return;
@@ -322,8 +353,8 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     o.sound.whirr(0.14);
   };
   const offs = [
-    o.interact.register({ id: "claw", object: shell, label: "Claw machine", enabled: o.walking, act: knock }),
-    o.interact.register({ id: "claw:slot", object: plate, label: "Coin slot", enabled: o.walking, act: refuse }),
+    o.interact.register({ id: "claw", object: shell, label: "Claw machine", enabled: o.walking, act: stepUp }),
+    o.interact.register({ id: "claw:slot", object: plate, label: "Coin slot", enabled: o.walking, act: stepUp }),
     o.interact.register({
       id: "claw:dial",
       object: dial,
@@ -368,16 +399,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       label: "Red button",
       enabled: o.walking,
       act: () => {
-        if (!o.walking()) return;
-        pressed = time;
-        if (phase !== "ready") {
-          o.sound.buzz();
-          return;
-        }
-        credits--;
-        phase = "down";
-        claw.open = 0.5;
-        o.sound.whirr(1.4);
+        if (o.walking()) drop();
       },
     }),
   ];
@@ -425,6 +447,34 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       if (phase === "idle") phase = "ready";
       o.sound.buzz();
     },
+    view(pos: THREE.Vector3, look: THREE.Vector3) {
+      shell.localToWorld(pos.set(0, 1.95, 0.95));
+      shell.localToWorld(look.set(0, FLOOR + 0.1, -0.02));
+    },
+    steer(x: number, z: number) {
+      steer.x = x;
+      steer.z = z;
+      if (x || z) aim = null;
+    },
+    aimAt(world: THREE.Vector3 | null) {
+      if (!world) {
+        aim = null;
+        return;
+      }
+      const at = toLocal(world);
+      aim = { x: THREE.MathUtils.clamp(at.x, -RANGE, RANGE), z: THREE.MathUtils.clamp(at.z, -RANGE, RANGE) };
+    },
+    floor: () => shell.localToWorld(new THREE.Vector3(0, FLOOR + R, 0)).y,
+    drop,
+    get busy() {
+      return phase !== "idle" && phase !== "ready";
+    },
+    get capsuleOut() {
+      return prizes.some((p) => p.capsule && p.tray > 0.8);
+    },
+    get winning() {
+      return time - wonAt < 1.2;
+    },
     near: (feet: THREE.Vector3) => o.walking() && Math.hypot(feet.x - front.x, feet.z - front.z) < NEAR,
     update() {
       offerCapsule();
@@ -443,7 +493,18 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     },
     part: (id: string): THREE.Object3D | undefined =>
       ({ claw: shell, "claw:dial": dial, "claw:knob": knob, "claw:lever": lever, "claw:button": button, "claw:slot": plate, "claw:capsule": prizes.find((p) => p.capsule)?.mesh })[id],
-    probe: () => ({ phase, credits, x: claw.x, z: claw.z, y: claw.y, caught: !!caught, capsule: prizes.some((p) => p.capsule), tray: prizes.some((p) => p.capsule && p.tray > 0.4) }),
+    probe: () => ({
+      phase,
+      credits,
+      won,
+      x: claw.x,
+      z: claw.z,
+      y: claw.y,
+      caught: !!caught,
+      capsule: prizes.some((p) => p.capsule),
+      tray: prizes.some((p) => p.capsule && p.tray > 0.4),
+      prizes: prizes.map((p) => p.body.position.toArray()),
+    }),
     dispose() {
       offStep();
       offUse();
