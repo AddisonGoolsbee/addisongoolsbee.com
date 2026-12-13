@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { blurb, changelog, navButton, openHome, waitForEntrance } from "../support/site";
+import { changelog, navButton, openHome, waitForEntrance } from "../support/site";
 
 const bodies = [
   { id: "moon", toy: "moon", path: "/moon", title: "Moon" },
@@ -10,7 +10,6 @@ const bodies = [
 
 const label = (page: Page, id: string) => page.getByTestId(`destination-${id}`);
 const veil = (page: Page) => page.getByTestId("destination-veil");
-const shownLabels = (page: Page) => page.locator("[data-testid^=destination-][data-shown=true]");
 
 async function center(locator: Locator) {
   const box = (await locator.boundingBox())!;
@@ -23,40 +22,28 @@ async function ready(page: Page) {
   for (const { toy } of bodies) await expect(page.getByTestId(toy)).toHaveAttribute("data-state", "home");
 }
 
-async function watchLabels(page: Page) {
-  await page.addInitScript(() => {
-    const log = ((window as unknown as { __labels: { seen: string[] } }).__labels = { seen: [] });
-    new MutationObserver(() => {
-      const shown = [...document.querySelectorAll("[data-testid^=destination-][data-shown=true]")].map((el) => el.getAttribute("data-testid")!);
-      for (const id of shown) if (!log.seen.includes(id)) log.seen.push(id);
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-shown"] });
-  });
-  return () => page.evaluate(() => (window as unknown as { __labels: { seen: string[] } }).__labels);
+async function crackLight(page: Page) {
+  const box = (await page.getByTestId("moon").boundingBox())!;
+  const png = await page.screenshot({ clip: { x: box.x - box.width * 0.2, y: box.y - box.height * 0.2, width: box.width * 1.4, height: box.height * 1.4 } });
+  return page.evaluate(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const g = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i] - d[i + 2] > 70) n++;
+    return n;
+  }, `data:image/png;base64,${png.toString("base64")}`);
 }
 
-async function quiet(page: Page) {
-  await ready(page);
-  await expect(shownLabels(page)).toHaveCount(0);
+async function knock(page: Page, x: number, y: number, times: number) {
+  for (let i = 0; i < times; i++) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(250);
+  }
 }
-
-async function hoverChip(page: Page, id: string, toy: string) {
-  const { x, y } = await center(page.getByTestId(toy));
-  await page.mouse.move(x, y);
-  await expect(label(page, id)).toHaveAttribute("data-shown", "true");
-  await page.waitForTimeout(500);
-  return chipRect(page, id);
-}
-
-const chipRect = (page: Page, id: string) =>
-  label(page, id)
-    .locator("> span")
-    .evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left, y: r.top, w: r.width, h: r.height };
-    });
-
-const apart = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; width: number; height: number }) =>
-  a.x + a.w <= b.x || b.x + b.width <= a.x || a.y + a.h <= b.y || b.y + b.height <= a.y;
 
 test.describe("desktop", () => {
   for (const { id, toy, path } of bodies) {
@@ -72,7 +59,7 @@ test.describe("desktop", () => {
       });
       await ready(page);
       const { x, y } = await center(page.getByTestId(toy));
-      await page.mouse.click(x, y);
+      await knock(page, x, y, id === "moon" ? 4 : 1);
       await expect(veil(page)).toBeVisible();
       await expect(page).toHaveURL(path, { timeout: 15_000 });
       const pushed = await page.evaluate(() => (window as unknown as { __pushed: { handoff?: unknown }[] }).__pushed.map((s) => s?.handoff));
@@ -80,34 +67,58 @@ test.describe("desktop", () => {
     });
   }
 
-  test("a label shows only its body's name, only on hover, and clear of the nav", async ({ page }) => {
-    const labels = await watchLabels(page);
+  test("hovering a body shows no label", async ({ page }) => {
     await ready(page);
-    await page.waitForTimeout(3_000);
-    expect((await labels()).seen).toEqual([]);
-    const controls = [page.getByAltText("logo"), navButton(page, "party"), navButton(page, "changelog"), page.getByRole("link", { name: "projects", exact: true })];
-    for (const { id, toy, title } of bodies) {
-      const chip = await hoverChip(page, id, toy);
-      await expect(label(page, id)).toHaveText(title);
-      expect(chip.x).toBeGreaterThanOrEqual(0);
-      expect(chip.x + chip.w).toBeLessThanOrEqual(page.viewportSize()!.width);
-      for (const c of controls) expect(apart(chip, (await c.boundingBox())!)).toBe(true);
-      await page.mouse.move(5, 5);
-      await expect(shownLabels(page)).toHaveCount(0);
+    for (const { toy, title } of bodies) {
+      const { x, y } = await center(page.getByTestId(toy));
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("grab");
+      expect(await page.getByTestId("destinations").innerText()).not.toContain(title);
     }
   });
 
-  test("hovering a body pops its label, and a drag throws it without travelling", async ({ page }) => {
-    await quiet(page);
+  test("the moon takes four knocks to fly into, each one shaking it harder and cracking it wider", async ({ page }) => {
+    await ready(page);
+    const moon = page.getByTestId("moon");
+    const { x, y } = await center(moon);
+    await expect(moon).toHaveAttribute("data-crack", "1");
+    const light = await crackLight(page);
+    for (let i = 1; i <= 3; i++) {
+      await page.mouse.click(x, y);
+      await expect(moon).toHaveAttribute("data-state", "bouncing");
+      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
+      await page.waitForTimeout(300);
+    }
+    expect(await crackLight(page)).toBeGreaterThan(light * 1.5);
+    await expect(page).toHaveURL("/");
+    await expect(veil(page)).toBeHidden();
+    await page.mouse.click(x, y);
+    await expect(veil(page)).toBeVisible();
+    await expect(page).toHaveURL("/moon", { timeout: 15_000 });
+  });
+
+  test("knocks on the moon wear off after a pause", async ({ page }) => {
+    await ready(page);
+    const moon = page.getByTestId("moon");
+    const { x, y } = await center(moon);
+    await knock(page, x, y, 3);
+    await expect(moon).toHaveAttribute("data-crack", "4");
+    await expect(moon).toHaveAttribute("data-crack", "1", { timeout: 4_000 });
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(800);
+    await expect(page).toHaveURL("/");
+    await expect(veil(page)).toBeHidden();
+  });
+
+  test("a drag throws a body without travelling", async ({ page }) => {
+    await ready(page);
     const toy = page.getByTestId("planet-ring");
     const home = await center(toy);
     await page.mouse.move(home.x, home.y);
-    await expect(label(page, "ring")).toHaveAttribute("data-shown", "true");
-    await expect(label(page, "ring")).toHaveText("Projects");
     await page.mouse.down();
     for (let i = 1; i <= 10; i++) await page.mouse.move(home.x - i * 15, home.y - i * 8);
     await expect(toy).toHaveAttribute("data-state", "held");
-    await expect(label(page, "ring")).toHaveAttribute("data-shown", "false");
     await page.mouse.up();
     await page.mouse.move(5, 5);
     await expect(toy).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
@@ -128,13 +139,12 @@ test.describe("desktop", () => {
     await expect(veil(page)).toBeHidden();
   });
 
-  test("each body takes keyboard focus with a visible ring and its label, and Enter flies there", async ({ page }) => {
-    await quiet(page);
+  test("each body takes keyboard focus with a visible ring, and Enter flies there", async ({ page }) => {
+    await ready(page);
     for (const { id } of bodies) {
       await expect(label(page, id)).toHaveAttribute("tabindex", "0");
       await page.keyboard.press("Shift");
       await label(page, id).focus();
-      await expect(label(page, id)).toHaveAttribute("data-shown", "true");
       expect(await label(page, id).evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).boxShadow !== "none")).toBe(true);
     }
     await label(page, "berry").focus();
@@ -157,8 +167,8 @@ test.describe("desktop", () => {
     expect(await page.evaluate(() => document.body.innerText.toLowerCase().includes("vault"))).toBe(false);
   });
 
-  test("the changelog hides the labels and takes the bodies out of the tab order", async ({ page }) => {
-    await quiet(page);
+  test("the changelog takes the bodies out of the tab order", async ({ page }) => {
+    await ready(page);
     await navButton(page, "changelog").click();
     for (const { id } of bodies) await expect(label(page, id)).toHaveAttribute("tabindex", "-1");
     await changelog(page).getByTestId("changelog-close").click();
@@ -168,25 +178,11 @@ test.describe("desktop", () => {
   test("no world, three.js or physics loads until a body is chosen", async ({ page }) => {
     const heavy: string[] = [];
     page.on("request", (r) => /three|matter|worlds\//.test(r.url()) && heavy.push(r.url()));
-    await quiet(page);
+    await ready(page);
     const { x, y } = await center(page.getByTestId("moon"));
     await page.mouse.move(x, y);
-    await expect(label(page, "moon")).toHaveAttribute("data-shown", "true");
+    await page.waitForTimeout(500);
     expect(heavy).toEqual([]);
-  });
-
-  test("the labels stay clear of the card's buttons at 1024x768", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await ready(page);
-    const controls = [navButton(page, "party"), navButton(page, "changelog"), page.getByRole("link", { name: "projects", exact: true })];
-    controls.push(...(await blurb(page).locator("a[href], button").all()));
-    for (const { id, toy } of bodies) {
-      const chip = await hoverChip(page, id, toy);
-      for (const c of controls) {
-        const box = await c.boundingBox();
-        if (box) expect(apart(chip, box)).toBe(true);
-      }
-    }
   });
 });
 
@@ -215,6 +211,31 @@ test("arriving from the galaxy through the card settles the page from a zoom", a
   await expect(page.getByTestId("blurb")).toBeVisible();
 });
 
+test.describe("before the moon is known", () => {
+  test.use({ access: "none" });
+
+  test("clicks do nothing to the moon, and it cracks with a shake the moment its key arrives", async ({ page, context }) => {
+    await openHome(page);
+    await waitForEntrance(page);
+    const moon = page.getByTestId("moon");
+    await expect(moon).toHaveAttribute("data-state", "home");
+    const { x, y } = await center(moon);
+    await knock(page, x, y, 4);
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL("/");
+    await expect(moon).toHaveAttribute("data-state", "home", { timeout: 5_000 });
+    await expect(moon).toHaveAttribute("data-crack", "0");
+    const dark = await crackLight(page);
+    const other = await context.newPage();
+    await other.goto("/pocket-test");
+    await other.evaluate(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon"] })));
+    await expect(moon).toHaveAttribute("data-state", "bouncing");
+    await expect(moon).toHaveAttribute("data-crack", "1");
+    await page.waitForTimeout(600);
+    expect(await crackLight(page)).toBeGreaterThan(dark + 30);
+  });
+});
+
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
@@ -240,18 +261,10 @@ test.describe("with reduced motion", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("no label shows by itself", async ({ page }) => {
-    const labels = await watchLabels(page);
-    await ready(page);
-    await page.waitForTimeout(4_000);
-    expect((await labels()).seen).toEqual([]);
-  });
-
-  test("a tap shows the label and flies into the world", async ({ page }) => {
+  test("a tap flies into the world", async ({ page }) => {
     await ready(page);
     const { x, y } = await center(page.getByTestId("planet-berry"));
     await page.touchscreen.tap(x, y);
-    await expect(label(page, "berry")).toHaveAttribute("data-shown", "true");
     await expect(page).toHaveURL("/arcade", { timeout: 15_000 });
   });
 

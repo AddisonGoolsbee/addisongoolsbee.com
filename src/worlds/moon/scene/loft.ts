@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { CARD_HEIGHT, CARD_WIDTH, LOFT_REACH, type CardLayout } from "../terrain";
 import { faceted, jitter, mix, radialTexture, shade, toon, type Tint } from "./look";
 
-const LOFT = { deck: 0.6, half: 1.3, length: 10, door: 0.85, doorHalf: 0.7, cage: 6, pulley: 3.4 };
+export const LOFT = { deck: 0.6, half: 1.3, length: 10, doorHalf: 0.7, wall: 3.3, cage: 6, pulley: 3.4, room: 2.35, through: 1.3 };
 
-const STEEL = mix("dusk", "muted", 0.4);
-const WOOD: Tint = [0.55, 0.4, 0.27];
+export const STEEL = mix("dusk", "muted", 0.4);
+export const WOOD: Tint = [0.55, 0.4, 0.27];
 const HEMP: Tint = [0.85, 0.74, 0.52];
 
 export interface Solid {
@@ -13,7 +13,7 @@ export interface Solid {
   size: THREE.Vector3;
 }
 
-function brickTexture() {
+export function brickTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 82;
@@ -35,7 +35,7 @@ function brickTexture() {
   return tex;
 }
 
-function brickBox(x: number, y: number, z: number) {
+export function brickBox(x: number, y: number, z: number) {
   const g = new THREE.BoxGeometry(x, y, z);
   const uv = g.getAttribute("uv");
   const spans = [
@@ -77,12 +77,21 @@ export function buildCardBack(layout: CardLayout) {
   back.position.z = -0.03;
   group.add(back);
   const batten = toon({ color: WOOD });
-  const t = 1.2;
-  const add = (x: number, y: number, sx: number, sy: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.5), batten);
-    m.position.set(x, y, -0.75);
+  for (const b of battens(layout)) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(b.size.x, b.size.y, b.size.z), batten);
+    m.position.copy(b.center);
     group.add(m);
-  };
+  }
+  return group;
+}
+
+export function battens(layout: CardLayout): Solid[] {
+  const w = CARD_WIDTH[layout];
+  const h = CARD_HEIGHT[layout];
+  const r = Math.min(w, h) * 0.04;
+  const t = 1.2;
+  const out: Solid[] = [];
+  const add = (x: number, y: number, sx: number, sy: number) => out.push({ center: new THREE.Vector3(x, y, -0.75), size: new THREE.Vector3(sx, sy, 0.5) });
   add(0, h / 2 - r, w - 2 * r, t);
   add(0, -h / 2 + r, w - 2 * r, t);
   add(-w / 2 + r, 0, t, h - 2 * r);
@@ -90,7 +99,7 @@ export function buildCardBack(layout: CardLayout) {
   const toggles = Math.round(h / 40);
   for (let i = 1; i < toggles; i++) add(0, -h / 2 + (h * i) / toggles, w - 2 * r, t * 0.8);
   add(0, 0, t * 0.8, h - 2 * r);
-  return group;
+  return out;
 }
 
 export function buildLoft(layout: CardLayout) {
@@ -129,32 +138,9 @@ export function buildLoft(layout: CardLayout) {
 
   const bricks = brickTexture();
   const brick = (x: [number, number], s: [number, number], a: [number, number]) => block(x, s, a, toon({ color: [1, 1, 1], map: bricks }), true, brickBox(x[1] - x[0], s[1] - s[0], a[1] - a[0]));
-  brick([-1.6, -LOFT.doorHalf - 0.05], [0.2, 0.7], [deck, deck + 3.3]);
-  brick([LOFT.doorHalf + 0.05, 1.6], [0.2, 0.7], [deck, deck + 3.3]);
-  brick([-LOFT.doorHalf - 0.05, LOFT.doorHalf + 0.05], [0.2, 0.7], [deck + 2.5, deck + 3.3]);
-  block([-1.6, 1.6], [-0.1, 0.3], [deck, deck + cage], null);
-  const beyond = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.5, 2.5),
-    new THREE.MeshBasicMaterial({
-      map: radialTexture([
-        [0, "rgba(255,214,150,1)"],
-        [0.55, "rgba(170,96,52,1)"],
-        [1, "rgba(52,28,20,1)"],
-      ]),
-    }),
-  );
-  beyond.position.copy(at(0, 0.32, deck + 1.25));
-  beyond.rotation.x = Math.PI / 2;
-  group.add(beyond);
-  const spill = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.5, 1.6),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...mix("gold", "night", 0.4), THREE.SRGBColorSpace), transparent: true, opacity: 0.22, depthWrite: false }),
-  );
-  spill.position.copy(at(0, 1.5, deck + 0.01));
-  group.add(spill);
-  const doorMat = toon({ color: mix("berry", "night", 0.62) });
-  block([LOFT.doorHalf + 0.06, LOFT.doorHalf + 0.12], [0.72, 2.12], [deck + 0.02, deck + 2.45], doorMat);
-  block([LOFT.doorHalf + 0.02, LOFT.doorHalf + 0.06], [1.1, 1.9], [deck + 1.0, deck + 1.08], rail, false);
+  brick([-1.6, -LOFT.doorHalf - 0.05], [0.2, 0.7], [deck, deck + LOFT.wall]);
+  brick([LOFT.doorHalf + 0.05, 1.6], [0.2, 0.7], [deck, deck + LOFT.wall]);
+  brick([-LOFT.doorHalf - 0.05, LOFT.doorHalf + 0.05], [0.2, 0.7], [deck + 2.5, deck + LOFT.wall]);
   const lamp = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: radialTexture([
@@ -206,8 +192,10 @@ export function buildLoft(layout: CardLayout) {
     end: at(0, length - 0.8, deck),
     out: new THREE.Vector3(0, -1, 0),
     up: new THREE.Vector3(0, 0, -1),
-    region: [at(-1.8, -0.3, deck - 1), at(1.8, length + 0.5, deck + cage)],
-    door: (local: THREE.Vector3) => edge - local.y < LOFT.door && Math.abs(local.x) < LOFT.doorHalf && -local.z > deck - 0.3 && -local.z < deck + 2.5,
+    region: [at(-CARD_WIDTH[layout] / 2, -CARD_HEIGHT[layout], deck - 1), at(CARD_WIDTH[layout] / 2, length + 0.5, deck + cage)],
+    door: (local: THREE.Vector3) => local.y - edge > LOFT.through && Math.abs(local.x) < 1 && -local.z > deck - 0.3 && -local.z < deck + 2.5,
+    at,
+    edge,
   };
 }
 

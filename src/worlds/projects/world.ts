@@ -1,18 +1,28 @@
+import * as THREE from "three";
+import { createCaptions } from "./captions";
 import { languageColor } from "./colors";
-import { type Repo } from "./data";
+import { importance, type Repo } from "./data";
+import { arrivalFind, childSeat, LAYER, LOOP, nextDepth, parentSeat } from "./layers";
 import { createPictures } from "./pictures";
-import { createScene, GAP, type Box } from "./scene";
-import { grid as makeGrid, separation, shortestAngle, START, wrap } from "./sphere";
+import { createScene, NEST, type Box, type Nest } from "./scene";
+import { direction, layout as makeLayout, R, separation, shortestAngle, START, wrap } from "./sphere";
 import { Controls, LOOK, Look, MOVE_KEYS, bindLook } from "../../engine/look";
 import { pocket } from "../../pocket";
 import { sfx, zoomCue } from "../../engine/sound";
 
 const DEG = Math.PI / 180;
-const MAX_PITCH = 1.1;
+const MAX_PITCH = 1.52;
 const KEY_TURN = 1.2;
 const ZOOM = { min: 0.42, max: 1.3 };
 const KEEP = 120;
 const LARGE_AT = 560;
+const Y_OUT = R * 2.3;
+const Y_END = R * (NEST - 1);
+const ORBIT_MAX = 1.1;
+const smooth = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
 const across = (degrees: number, aspect: number) => (2 * Math.atan(Math.tan((degrees * DEG) / 2) / aspect)) / DEG;
 
 export interface HoverInfo {
@@ -44,6 +54,8 @@ export interface World {
   test: {
     flyTo(yaw: number, pitch: number): void;
     tile(repo: number): { x: number; y: number; size: number; front: boolean };
+    port(): { x: number; y: number; front: boolean };
+    gap(): { lon: number; lat: number };
     draw(): void;
   };
 }
@@ -85,16 +97,16 @@ const spring = (x: number, goal = x, delay = 0): Spring => ({ x, v: 0, goal, del
 
 export function createWorld(opts: WorldOptions): World {
   const { canvas, repos, calm, events } = opts;
-  const order = repos.map((r) => r.index).sort((a, b) => repos[b].last - repos[a].last);
-  const grid = makeGrid(repos.length);
-  const scene = createScene(canvas, grid);
-  const slotOf = new Array<number>(repos.length);
-  const repoOf = new Array<number>(grid.slots.length);
-  order.forEach((repo, slot) => {
-    slotOf[repo] = slot;
-    repoOf[slot] = repo;
-    scene.setFrame(slot, languageColor(repos[repo].language));
-  });
+  const plan = makeLayout(repos.map((r) => ({ weight: importance(r), time: r.first })));
+  const grid = { slots: plan.slots, rows: plan.rows };
+  const home = repos.findIndex((r) => r.name === "addisongoolsbee.com");
+  const captions = createCaptions(repos);
+  const scene = createScene(canvas, plan, home, captions);
+  const slotOf = repos.map((_, i) => i);
+  const repoOf = slotOf;
+  repos.forEach((r, i) => scene.setFrame(i, languageColor(r.language)));
+  const GAP = direction(plan.gap.lon, plan.gap.lat).map((x) => x * R);
+  const rowOf = (slot: number) => plan.rows[plan.slots[slot].row];
 
   const entering = !!opts.entry && !calm;
   const startYaw = opts.entry ? wrap(START.yaw - opts.entry.yaw) : START.yaw;
@@ -134,24 +146,108 @@ export function createWorld(opts: WorldOptions): World {
   const gapView = { x: 0, y: 0, front: false };
   const probe = { x: 0, y: 0, size: 0, front: false };
 
-  const pictures = createPictures(repos, (repo, resident) => {
-    scene.setPicture(slotOf[repo], resident?.texture ?? null, resident?.aspect ?? 1);
-    dirty = true;
+  const pictures = createPictures(repos, {
+    show(repo, texture) {
+      scene.setPicture(slotOf[repo], texture);
+      dirty = true;
+    },
+    upload: (texture) => scene.upload(texture),
   });
+  void captions.ready.then(() => (dirty = true));
+
+  let depth = 0;
+  let looped = false;
+  let out = false;
+  let found = false;
+  const journey = spring(-1);
+  const orbit = { yaw: 0, pitch: 0 };
+  const qStart = new THREE.Quaternion();
+  const qUp = new THREE.Quaternion();
+  const qDown = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)));
+  const qOrbit = new THREE.Quaternion();
+  const qId = new THREE.Quaternion();
+  const euler = new THREE.Euler(0, 0, 0, "YXZ");
+  const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 70, offsetX: 0, offsetY: 0 };
+  const nest = (): Nest => {
+    const child = childSeat(depth, looped);
+    const below = depth > 0 ? depth - 1 : LOOP - 1;
+    return { parent: parentSeat(depth), child, grandchild: child ? childSeat(below, looped) : null };
+  };
 
   const baseFov = () => Math.min(95, Math.max(50, across(100, width / height)));
   const fov = () => baseFov() * fovScale.x;
   const pixelAngle = () => (fov() * DEG) / height;
 
-  const view = () => ({ yaw: yaw.x, pitch: pitch.x, fov: fov(), offsetX: offset.x, offsetY: offsetY.x });
+  const view = () => ({ yaw: yaw.x, pitch: pitch.x, fov: fov() });
+
+  const inside = (q: THREE.Quaternion, y: number, p: number) => q.setFromEuler(euler.set(p, -y, 0, "YXZ"));
+
+  const place = () => {
+    pose.fov = fov();
+    pose.offsetX = offset.x;
+    pose.offsetY = offsetY.x;
+    if (!out) {
+      pose.position.set(0, 0, 0);
+      inside(pose.quaternion, yaw.x, pitch.x);
+      return;
+    }
+    const u = journey.x;
+    const y = u < 0 ? Y_OUT * smooth(u + 1) : Y_OUT + (Y_END - Y_OUT) * smooth(u);
+    if (u < -0.5) pose.quaternion.slerpQuaternions(qStart, qUp, smooth((u + 1) / 0.5));
+    else if (u < 0) pose.quaternion.slerpQuaternions(qUp, qDown, smooth((u + 0.5) / 0.5));
+    else pose.quaternion.copy(qDown);
+    qOrbit.setFromEuler(euler.set(orbit.pitch, orbit.yaw, 0, "YXZ"));
+    qOrbit.slerp(qId, u < 0 ? 1 - smooth(u + 1) : smooth(u));
+    pose.position.set(0, y, 0).applyQuaternion(qOrbit);
+    pose.quaternion.premultiply(qOrbit);
+  };
+
+  const climb = () => {
+    out = true;
+    found = false;
+    if (selected >= 0) events.select(null);
+    setHovered(-1);
+    sendHover();
+    inside(qStart, yaw.x, pitch.x);
+    inside(qUp, yaw.x, Math.PI / 2);
+    orbit.yaw = orbit.pitch = 0;
+    journey.x = -1;
+    journey.v = 0;
+    journey.goal = 0;
+    if (calm) journey.x = 0;
+    canvas.dataset.out = "true";
+    canvas.dataset.still = "false";
+    dirty = true;
+  };
+
+  const land = (up: boolean) => {
+    out = false;
+    canvas.dataset.out = "false";
+    if (up) {
+      const seat = scene.seat(parentSeat(depth));
+      depth = nextDepth(depth);
+      if (depth === 0) looped = true;
+      yaw.x = yaw.goal = wrap(seat.lon);
+      pitch.x = pitch.goal = seat.lat;
+      const find = arrivalFind(depth);
+      if (find) pocket.unlock(find);
+    } else {
+      pitch.x = pitch.goal = MAX_PITCH;
+    }
+    yaw.v = pitch.v = 0;
+    flying = false;
+    canvas.dataset.depth = String(depth);
+    dirty = true;
+  };
 
   const tileFov = () => {
     const availW = Math.max(160, width - panel.w);
     const availH = Math.max(160, height - panel.h);
     const aspect = width / height;
-    const hNeeded = (grid.w / 0.66) * (width / availW);
+    const row = rowOf(Math.max(0, selected));
+    const hNeeded = (row.w / 0.66) * (width / availW);
     const fromWidth = (2 * Math.atan(Math.tan(hNeeded / 2) / aspect)) / DEG;
-    const fromHeight = ((grid.h / 0.5) * (height / availH)) / DEG;
+    const fromHeight = ((row.h / 0.5) * (height / availH)) / DEG;
     return Math.max(fromWidth, fromHeight, 14) / baseFov();
   };
 
@@ -170,6 +266,7 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const setSelected = (repo: number | null) => {
+    if (out && repo !== null) land(false);
     const prev = selected;
     selected = repo === null ? -1 : slotOf[repo];
     focus.goal = selected >= 0 ? 1 : 0;
@@ -183,7 +280,7 @@ export function createWorld(opts: WorldOptions): World {
       const s = grid.slots[selected];
       hoverLift[selected].goal = 1.4;
       moving.add(selected);
-      pictures.want(repoOf[selected], "large");
+      pictures.want(repoOf[selected], "tile2x");
       flyTo(s.lon, s.lat, tileFov());
     } else if (prev >= 0) {
       fovScale.goal = zoomGoal.value;
@@ -216,6 +313,11 @@ export function createWorld(opts: WorldOptions): World {
     const kYaw = held.x * KEY_TURN * dt * fovScale.x;
     const kPitch = held.z * KEY_TURN * 0.7 * dt * fovScale.x;
     if (!dYaw && !dPitch && !kYaw && !kPitch) return false;
+    if (out) {
+      orbit.yaw = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orbit.yaw - (dYaw + kYaw) * 1.6));
+      orbit.pitch = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orbit.pitch - (dPitch + kPitch) * 1.6));
+      return true;
+    }
     stopFlying();
     yaw.x = wrap(yaw.x + dYaw + kYaw);
     pitch.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.x + dPitch + kPitch));
@@ -248,7 +350,7 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const updateHover = () => {
-    const pickable = pointer && !flying && !look.dragging && !look.coasting && pointers.size === 0;
+    const pickable = pointer && !out && !flying && !look.dragging && !look.coasting && pointers.size === 0;
     setHovered(pickable ? scene.pick(pointer!.x, pointer!.y) : -1);
     if (look.dragging) canvas.style.cursor = "grabbing";
     sendHover();
@@ -257,15 +359,15 @@ export function createWorld(opts: WorldOptions): World {
   const loadVisible = () => {
     const v = view();
     const halfDiag = (Math.hypot(1, width / height) * v.fov * DEG) / 2;
-    for (let slot = 0; slot < grid.slots.length; slot++) {
-      const s = grid.slots[slot];
-      if (separation(s.lon, s.lat, v.yaw, v.pitch) > halfDiag + grid.w) continue;
+    for (let slot = 0; slot < plan.slots.length; slot++) {
+      const s = plan.slots[slot];
+      if (!out && separation(s.lon, s.lat, v.yaw, v.pitch) > halfDiag + rowOf(slot).w) continue;
       scene.onScreen(slot, probe);
-      const big = probe.size * Math.min(2, window.devicePixelRatio || 1) > LARGE_AT;
-      pictures.want(repoOf[slot], big || slot === selected ? "large" : "thumb");
+      const big = !out && probe.size * Math.min(2, window.devicePixelRatio || 1) > LARGE_AT;
+      pictures.want(repoOf[slot], big || slot === selected ? "tile2x" : "tile");
     }
     pictures.trim(KEEP, (repo) => {
-      const s = grid.slots[slotOf[repo]];
+      const s = plan.slots[slotOf[repo]];
       return separation(s.lon, s.lat, v.yaw, v.pitch);
     });
   };
@@ -306,9 +408,12 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const choose = (x: number, y: number) => {
+    if (out) return;
     const slot = scene.pick(x, y);
-    if (pocket.use(slot >= 0)) return;
+    const port = slot < 0 && scene.pickPort(x, y);
+    if (pocket.use(slot >= 0 || port)) return;
     if (slot >= 0) events.select(repoOf[slot]);
+    else if (port) climb();
   };
 
   const onPointerUp = (e: PointerEvent) => {
@@ -338,6 +443,13 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   function zoomBy(delta: number) {
+    if (out) {
+      if (journey.goal < 0 && delta > 0) return;
+      journey.goal = delta < 0 && journey.goal <= 0 ? -1 : Math.min(1, Math.max(0, journey.goal + delta * 0.75));
+      if (calm) journey.x = journey.goal;
+      dirty = true;
+      return;
+    }
     zoomGoal.value = Math.max(ZOOM.min, Math.min(ZOOM.max, zoomGoal.value * Math.exp(delta)));
     zoomCue(zoomGoal.value, delta);
     if (selected < 0) {
@@ -375,6 +487,16 @@ export function createWorld(opts: WorldOptions): World {
       step(offsetY, dt, 60, 0.85);
       changed = true;
     }
+    if (out && (journey.x !== journey.goal || journey.v)) {
+      step(journey, dt, 9, 1);
+      changed = true;
+    }
+    if (out && !found && journey.x > -0.02) {
+      found = true;
+      pocket.unlock(LAYER.outside);
+    }
+    if (out && journey.goal === 1 && journey.x > 0.999) land(true);
+    else if (out && journey.goal === -1 && journey.x < -0.995) land(false);
     if (changed) look.sensitivity = pixelAngle();
     const focusing = step(focus, dt, 50, 0.9);
     for (const slot of moving) {
@@ -392,14 +514,16 @@ export function createWorld(opts: WorldOptions): World {
     }
     const rendering = changed || dirty;
     if (rendering) {
-      scene.render(view());
+      place();
+      scene.render(pose, nest());
       updateHover();
       scene.project(GAP, gapView);
-      const facing = gapView.front && Math.hypot(gapView.x / width - 0.5, gapView.y / height - 0.5) < 0.12;
+      const facing = !out && depth === 0 && gapView.front && Math.hypot(gapView.x / width - 0.5, gapView.y / height - 0.5) < 0.12;
       pocket.at("projects:missing-star", facing);
       dirty = false;
       canvas.dataset.pose = `${yaw.x.toFixed(2)} ${pitch.x.toFixed(2)} ${fov().toFixed(1)}`;
     }
+    if (pictures.pump()) dirty = true;
     const still = String(!rendering && !pictures.busy && !look.dragging && !look.coasting);
     if (still !== canvas.dataset.still) canvas.dataset.still = still;
     const loaded = String(pictures.resident.size);
@@ -437,6 +561,8 @@ export function createWorld(opts: WorldOptions): World {
   document.addEventListener("visibilitychange", start);
   resize();
   if (calm) grid.slots.forEach((_, slot) => scene.style(slot, { scale: 1, lift: 0, glow: 0, dim: 0 }));
+  canvas.dataset.depth = "0";
+  canvas.dataset.out = "false";
   start();
 
   return {
@@ -455,6 +581,10 @@ export function createWorld(opts: WorldOptions): World {
     zoomBy,
     resetView() {
       sfx("view.reset");
+      if (out) {
+        zoomBy(-1);
+        return;
+      }
       zoomGoal.value = 1;
       flyTo(START.yaw, START.pitch, selected >= 0 ? tileFov() : 1);
     },
@@ -467,8 +597,14 @@ export function createWorld(opts: WorldOptions): World {
         scene.onScreen(slotOf[repo], probe);
         return { ...probe };
       },
+      port() {
+        scene.project([0, R, 0], gapView);
+        return { ...gapView };
+      },
+      gap: () => ({ lon: plan.gap.lon, lat: plan.gap.lat }),
       draw() {
-        scene.render(view());
+        place();
+        scene.render(pose, nest());
       },
     },
     dispose() {

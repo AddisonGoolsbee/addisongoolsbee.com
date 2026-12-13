@@ -4,13 +4,13 @@ import type { Page } from "@playwright/test";
 
 const signatures: Record<string, { opener: string; check: (page: Page) => Promise<void> }> = {
   "0.1": {
-    opener: "changelog",
+    opener: "back",
     check: async (page) => {
       await expect(page.getByAltText("Initial Website")).toBeVisible();
     },
   },
   "0.2": {
-    opener: "changelog",
+    opener: "back",
     check: async (page) => {
       await expect(page.getByText(/Hey there, how's it going\? I'm currently in the process of migrating/)).toBeVisible();
       await expect(page.getByText(/reach me at addisongoolsbee@gmail\.com/)).toBeVisible();
@@ -61,7 +61,19 @@ for (const { version, route } of pastVersions) {
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://addisongoolsbee.com${route}`);
     });
 
-    test("opens the shared changelog with itself marked and returns to /", async ({ page }) => {
+    if (signatures[version].opener === "back")
+      test("has a back arrow from the start and no changelog button", async ({ page }) => {
+        await page.goto(route);
+        const back = page.getByRole("link", { name: "Back to the site" });
+        await expect(back).toBeVisible({ timeout: 1_500 });
+        expect(await back.boundingBox()).toMatchObject({ x: 16, y: 16 });
+        await page.waitForTimeout(2_500);
+        await expect(page.getByRole("button", { name: "changelog" })).toHaveCount(0);
+        await back.click();
+        await expect(page).toHaveURL("/");
+        await expect(page.getByTestId("name")).toHaveText("Addison Goolsbee");
+      });
+    else test("opens the shared changelog with itself marked and returns to /", async ({ page }) => {
       await page.goto(route);
       await signatures[version].check(page);
       await page.getByRole("button", { name: signatures[version].opener, exact: true }).click();

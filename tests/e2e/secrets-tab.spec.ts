@@ -18,22 +18,26 @@ test("the hidden secrets tab swaps the blurb for the secrets guide and back", as
   await expect(blurb(page)).not.toContainText("Nice job finding this!");
 });
 
-test.describe("with no words found", () => {
-  test.use({ access: "none" });
-
-  test("the secrets tab is there but its label is invisible until it is open", async ({ page }) => {
-    await openHome(page);
-    const tab = navButton(page, "secrets");
-    const inkHidden = () =>
-      tab.evaluate((el) => {
-        const style = getComputedStyle(el);
-        return style.opacity === "0" || style.visibility === "hidden" || /rgba\(.*,\s*0\)$/.test(style.color);
-      });
-    expect(await inkHidden()).toBe(true);
-    await tab.click();
-    await expect.poll(inkHidden).toBe(false);
+const inkHidden = (page: import("@playwright/test").Page) => () =>
+  navButton(page, "secrets").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return style.opacity === "0" || style.visibility === "hidden" || /rgba\(.*,\s*0\)$/.test(style.color);
   });
-});
+
+for (const access of ["none", "all"] as const) {
+  test.describe(`with ${access} of the words found`, () => {
+    test.use({ access });
+
+    test("the secrets tab is there but its label is invisible until it is open", async ({ page }) => {
+      await openHome(page);
+      expect(await inkHidden(page)()).toBe(true);
+      await navButton(page, "secrets").click();
+      await expect.poll(inkHidden(page)).toBe(false);
+      await navButton(page, "secrets").click();
+      await expect.poll(inkHidden(page)).toBe(true);
+    });
+  });
+}
 
 test("changing the name leaves the secrets tab", async ({ page }) => {
   await openHome(page);

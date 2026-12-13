@@ -446,6 +446,11 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["spectrogram"],
   },
   {
+    hash: "a00d2d8f9d9cd1488ed6c29219a4ea8982abc034172a85a1d8a0884cf80b9d75",
+    id: "skein",
+    onUnlock: WORDS["skein"],
+  },
+  {
     hash: "f64a6c0b04dc6a4db7bc4288b8f99047475f08feac2eb59107e2454e526abb2d",
     id: "super",
     gate: () => everythingElse(),

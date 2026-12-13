@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, readProbe } from "../support/fixtures";
+import { test, expect } from "../support/fixtures";
 import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
@@ -259,7 +259,7 @@ test.describe("from Addison's notes", () => {
     expect(text).toContain(normalize(word("gnome")));
     await say(page, word("gnome"));
     await expect(page.getByTestId("gnome")).toBeVisible();
-    await expect.poll(async () => (await readProbe(page)).played, { timeout: 15_000 }).toContain("/sounds/gnocchi.mp3");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired), { timeout: 15_000 }).toContain("gnome.tune");
   });
 
   test("ten kumquats bring the goose in upright", async ({ page }) => {
