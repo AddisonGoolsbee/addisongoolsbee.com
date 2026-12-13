@@ -36,7 +36,6 @@ export interface Scene {
 }
 
 const BORDER = 0.07;
-const RELEASE_MS = 1200;
 const SPACE = new THREE.Color("#05070f");
 
 function patch(w: number, h: number, radius: number) {
@@ -243,7 +242,7 @@ export function createScene(canvas: HTMLCanvasElement, grid: Grid): Scene {
         if (m.material && !Array.isArray(m.material) && !tiles.some((t) => t.frameMat === m.material || t.pictureMat === m.material)) m.material.dispose();
       });
       renderer.dispose();
-      setTimeout(() => renderer.forceContextLoss(), RELEASE_MS);
+      renderer.forceContextLoss();
     },
   };
 }

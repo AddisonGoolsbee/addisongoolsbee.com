@@ -144,7 +144,7 @@ const StationWorld: Component = () => {
               <button type="button" class="press pointer-events-auto rounded-full bg-night/80 text-starlight px-4 py-3 font-semibold ring-1 ring-starlight/30" on:pointerdown={() => api?.drop()}>
                 Drop
               </button>
-              <button type="button" data-testid="station-throw" class="press pointer-events-auto rounded-full press-gold text-ink px-5 py-3 font-semibold" on:pointerdown={() => api?.throwHeld()}>
+              <button type="button" data-testid="station-throw" class="press pointer-events-auto rounded-full pill-gold px-5 py-3 font-semibold" on:pointerdown={() => api?.throwHeld()}>
                 Throw
               </button>
             </div>

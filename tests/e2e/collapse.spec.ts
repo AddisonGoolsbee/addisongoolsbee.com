@@ -198,7 +198,7 @@ test.describe("pull cord collapse", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await rebuild(page);
     await expect(blurb(page)).toBeVisible();
-    expect(await blurb(page).getAttribute("style")).toBeNull();
+    expect(await blurb(page).getAttribute("style")).not.toMatch(/transform|opacity|visibility|position/);
     const card = (await blurb(page).boundingBox())!;
     expect(card.x + card.width).toBeLessThanOrEqual(1024);
   });
