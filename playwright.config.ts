@@ -70,5 +70,19 @@ export default defineConfig({
       testDir: "tests/secrets",
       use: desktop,
     },
+    {
+      name: "journeys",
+      testDir: "tests/journeys",
+      testMatch: "*.journey.ts",
+      timeout: 60_000,
+      use: {
+        viewport: { width: 1280, height: 800 },
+        launchOptions: {
+          executablePath: process.env.JOURNEY_CHROME,
+          env: { ...process.env, LD_PRELOAD: process.env.JOURNEY_PRELOAD ?? "" },
+          args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+        },
+      },
+    },
   ],
 });
