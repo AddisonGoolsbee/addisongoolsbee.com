@@ -18,6 +18,7 @@ const WORDS: Record<string, string> = {
 
 export function caps(input: ArcadeInput | ArcadeTouch): string[] {
   if (input === "arrows") return ["←", "↑", "↓", "→"];
+  if (input === "left-right") return ["←", "→"];
   if (input === "wasd") return ["W", "A", "S", "D"];
   if (input === "z" || input === "x") return [input.toUpperCase()];
   if (input.startsWith("key:")) return [input.slice(4).toUpperCase()];
