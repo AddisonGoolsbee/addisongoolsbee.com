@@ -22,6 +22,8 @@ export interface ControllerOptions {
   air?: number;
   turn?: number;
   crouch?: number;
+  standoff?: number;
+  head?: number;
   shadow?: Object3D;
 }
 
@@ -152,6 +154,8 @@ export class CharacterController {
       air: o.air ?? CHARACTER.air,
       turn: o.turn ?? CHARACTER.turn,
       crouch: o.crouch ?? CHARACTER.crouch,
+      standoff: o.standoff ?? CHARACTER.standoff,
+      head: o.head ?? CHARACTER.head,
     };
     const length = this.o.height - this.o.step;
     this.ride = this.o.step + length / 2;
@@ -319,9 +323,9 @@ export class CharacterController {
     if (!o.reduced) camera.position.addScaledVector(this.up, Math.sin(this.bobPhase * 2) * CHARACTER.bob * Math.min(1, speed / this.o.speed));
     camera.quaternion.copy(this.view(pitch, this.headView));
     const ahead = tmp.copy(NEG_Z).applyQuaternion(camera.quaternion);
-    const back = this.world.clearance(camera.position, CHARACTER.standoff, (b) => this.mine(b), tmp2).sub(camera.position).dot(ahead);
+    const back = this.world.clearance(camera.position, this.o.standoff, (b) => this.mine(b), tmp2).sub(camera.position).dot(ahead);
     if (back < 0) camera.position.addScaledVector(ahead, back);
-    this.world.clearance(camera.position, CHARACTER.head, (b) => this.mine(b), camera.position);
+    this.world.clearance(camera.position, this.o.head, (b) => this.mine(b), camera.position);
     this.cast(alpha);
     const fov = ((o.fov === undefined ? viewFov(camera.aspect) : widenFov(o.fov, camera.aspect)) + (!o.reduced && this.sprinting ? CHARACTER.fov : 0)) / (o.zoom ?? 1);
     if (Math.abs(camera.fov - fov) > 0.05) {

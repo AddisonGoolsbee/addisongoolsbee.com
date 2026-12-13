@@ -165,39 +165,37 @@ export function holeFrame(b: Build, spec: RoomSpec, hole: Hole, out = new Matrix
   return frame(world(b, at), new Vector3(...n), Y, 1, out);
 }
 
-export function stub(b: Build, at: Matrix4, size: [number, number], threshold?: string) {
-  const [w, h] = size;
-  const into = new Vector3().setFromMatrixColumn(at, 2).negate().normalize();
-  const right = new Vector3().setFromMatrixColumn(at, 0).normalize();
-  const o = new Vector3().setFromMatrixPosition(at);
-  const along = Math.abs(into.x) > 0.5;
-  const sx = (a: number, c: number): [number, number] => (along ? [a, c] : [c, a]);
-  const local = (v: Vector3): V3 => [v.x - b.origin.x, v.y - b.origin.y, v.z - b.origin.z];
-  const span = STUB + WALL / 2;
-  const centre = o.clone().addScaledVector(into, (STUB - WALL / 2) / 2);
-  const flat = (len: number, across: number, y: number): V3 => {
-    const [a, c] = sx(len, across);
-    return [a, y, c];
-  };
-  collider(b, flat(span, w + 0.4, 0.4), local(centre.clone().setY(o.y - 0.2)));
-  for (const side of [-1, 1]) collider(b, flat(span, 0.2, h), local(centre.clone().addScaledVector(right, side * (w / 2 + 0.1)).setY(o.y + h / 2)));
-  collider(b, flat(span, w + 0.4, 0.2), local(centre.clone().setY(o.y + h + 0.1)));
-  if (threshold) block(b, flat(WALL / 2, w, 0.02), local(o.clone().addScaledVector(into, -WALL / 4).setY(o.y + 0.005)), threshold, { solid: false });
+function framed(b: Build, at: Matrix4, size: V3, p: V3, o: { tint?: string; solid?: boolean; outline?: boolean }) {
+  const turn = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(at));
+  const centre = new Vector3(...p).applyMatrix4(at);
+  if (o.solid) {
+    const body = b.world.add({ shape: box(...size), kind: "static", position: centre, quaternion: turn, friction: 0.8, restitution: 0.1 });
+    b.bodies.push(body);
+  }
+  if (!o.tint) return;
+  const mesh = new Mesh(paint(faceted(new BoxGeometry(...size)), o.tint, 0.035), painted());
+  mesh.position.copy(centre);
+  mesh.quaternion.copy(turn);
+  if (o.outline) withOutline(mesh);
+  b.group.add(mesh);
 }
 
-export function trim(b: Build, at: Matrix4, size: [number, number], tint: string, depth = WALL + 0.06) {
+export function stub(b: Build, at: Matrix4, size: [number, number], threshold?: string) {
   const [w, h] = size;
-  const right = new Vector3().setFromMatrixColumn(at, 0).normalize();
-  const o = new Vector3().setFromMatrixPosition(at);
-  const along = Math.abs(right.x) < 0.5;
-  const local = (v: Vector3): V3 => [v.x - b.origin.x, v.y - b.origin.y, v.z - b.origin.z];
+  const span = STUB + WALL / 2;
+  const z = (WALL / 2 - STUB) / 2;
+  framed(b, at, [w + 0.4, 0.4, span], [0, -0.2, z], { solid: true });
+  for (const side of [-1, 1]) framed(b, at, [0.2, h, span], [side * (w / 2 + 0.1), h / 2, z], { solid: true });
+  framed(b, at, [w + 0.4, 0.2, span], [0, h + 0.1, z], { solid: true });
+  if (threshold) framed(b, at, [w, 0.02, WALL / 2], [0, 0.005, WALL / 4], { tint: threshold });
+}
+
+export function trim(b: Build, at: Matrix4, size: [number, number], tint: string, depth = WALL + 0.06, sill = false) {
+  const [w, h] = size;
   const t = 0.09;
-  for (const side of [-1, 1]) {
-    const p = o.clone().addScaledVector(right, side * (w / 2 + t / 2)).setY(o.y + h / 2);
-    block(b, along ? [depth, h + t, t] : [t, h + t, depth], local(p), tint, { solid: false, outline: true });
-  }
-  const top = o.clone().setY(o.y + h + t / 2);
-  block(b, along ? [depth, t, w + 2 * t] : [w + 2 * t, t, depth], local(top), tint, { solid: false, outline: true });
+  for (const side of [-1, 1]) framed(b, at, [t, h + t, depth], [side * (w / 2 + t / 2), h / 2, 0], { tint, outline: true });
+  framed(b, at, [w + 2 * t, t, depth], [0, h + t / 2, 0], { tint, outline: true });
+  if (sill) framed(b, at, [w + 2 * t, t, depth], [0, -t / 2, 0], { tint, outline: true });
 }
 
 export function room(b: Build, spec: RoomSpec): Shell {

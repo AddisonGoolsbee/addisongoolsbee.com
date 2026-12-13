@@ -94,6 +94,8 @@ export function resizeCharacter(c: CharacterController, k: number) {
   o.step *= k;
   o.eye *= k;
   o.crouch *= k;
+  o.standoff *= k;
+  o.head *= k;
   o.speed *= k;
   o.jump *= Math.sqrt(k);
   const length = c.height - o.step;

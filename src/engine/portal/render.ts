@@ -12,6 +12,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  Plane,
   Scene,
   ShaderMaterial,
   Vector3,
@@ -107,6 +108,7 @@ export interface Pass {
 }
 
 const eye = new Vector3();
+const centre = new Vector3();
 const at = new Vector3();
 const plane = new Vector4();
 const view = new Matrix4();
@@ -122,6 +124,8 @@ export class PortalRenderer {
   private cams: PerspectiveCamera[] = [];
   private lead = new PerspectiveCamera();
   private frustum = new Frustum();
+  private corners = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  private edges = [new Plane(), new Plane(), new Plane(), new Plane()];
   private mark = stencil(new MeshBasicMaterial({ colorWrite: false, depthWrite: false }), IncrementStencilOp, 0xff);
   private restore = stencil(new MeshBasicMaterial({ colorWrite: false, depthFunc: AlwaysDepth }), DecrementStencilOp, 0xff);
   private flat = stencil(new MeshBasicMaterial({ toneMapped: false }), KeepStencilOp, 0);
@@ -162,14 +166,29 @@ export class PortalRenderer {
     return l.z < PORTAL_VIEW.nearZone && Math.abs(l.x) < p.width / 2 + pad && l.y > -pad && l.y < p.height + pad;
   }
 
-  visible(cam: Camera, cell: string) {
+  private aperture(through: Portal, eye: Vector3) {
+    if (local(through.toInverse, eye, at).z > -PORTAL_VIEW.nearZone) return false;
+    const w = through.width / 2;
+    const h = through.height;
+    for (const [i, [x, y]] of ([[-w, 0], [w, 0], [w, h], [-w, h]] as const).entries()) this.corners[i].set(x, y, 0).applyMatrix4(through.to);
+    centre.set(0, h / 2, 0).applyMatrix4(through.to);
+    for (let i = 0; i < 4; i++) {
+      const edge = this.edges[i].setFromCoplanarPoints(eye, this.corners[i], this.corners[(i + 1) % 4]);
+      if (edge.distanceToPoint(centre) < 0) edge.negate();
+    }
+    return true;
+  }
+
+  visible(cam: Camera, cell: string, through: Portal | null = null) {
     this.frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     eye.setFromMatrixPosition(cam.matrixWorld);
+    const narrow = through !== null && this.aperture(through, eye);
     const out: [Portal, number][] = [];
     for (const p of this.portals) {
       if (p.from !== cell || !p.shown || !p.open()) continue;
       if (local(p.inverse, eye, at).z <= 0) continue;
       if (!this.frustum.intersectsSphere(p.sphere)) continue;
+      if (narrow && this.edges.some((e) => e.distanceToPoint(p.sphere.center) < -p.sphere.radius)) continue;
       out.push([p, p.sphere.distanceToPoint(eye)]);
     }
     return out.sort((a, b) => a[1] - b[1]).map((e) => e[0]);
@@ -227,7 +246,7 @@ export class PortalRenderer {
       this.draw(p, cam, this.mark, level);
       this.draw(p, cam, this.far, level + 1);
       const v = this.virtual(level + 1, cam, p);
-      this.level(v, p.into, level + 1, this.visible(v, p.into));
+      this.level(v, p.into, level + 1, this.visible(v, p.into, p));
       this.draw(p, cam, this.restore, level + 1);
     }
   }
