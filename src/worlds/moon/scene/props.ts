@@ -216,6 +216,23 @@ export function buildHatch() {
   return { group, collar, shaft, pivot, wheel, mast, post, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
 }
 
+export const LOGO = [
+  "M1.62,21.53L7.89,5.75c0.02-0.05,0.09-0.05,0.11,0l8.01,20.36c0.02,0.05-0.04,0.1-0.09,0.07L3.34,17.72c-0.05-0.03-0.03-0.11,0.03-0.11l26.58-0.03c0.06,0,0.08,0.07,0.03,0.11l-12.63,8.49c-0.05,0.03-0.11-0.02-0.09-0.07l8.05-20.46c0.01-0.02,0.03-0.04,0.05-0.04h5.01",
+  "M15.92,26.18c0,0,0.76,0.45,1.44,0",
+];
+
+export function drawLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) {
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 32, size / 32);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const d of LOGO) ctx.stroke(new Path2D(d));
+  ctx.restore();
+}
+
 function clothTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 384;
@@ -223,22 +240,7 @@ function clothTexture() {
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = palette.turquoise;
   ctx.fillRect(0, 0, 384, 256);
-  ctx.fillStyle = palette.moonlit;
-  ctx.beginPath();
-  ctx.arc(150, 128, 70, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = palette.turquoise;
-  ctx.beginPath();
-  ctx.arc(182, 108, 64, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = palette.gold;
-  ctx.beginPath();
-  ctx.arc(262, 78, 22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.font = "600 64px Fredoka";
-  ctx.fillStyle = palette.moonlit;
-  ctx.textAlign = "center";
-  ctx.fillText("AG", 285, 205);
+  drawLogo(ctx, 192, 124, 220, palette.moonlit);
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.NoColorSpace;
   return { texture: t, redraw: () => (t.needsUpdate = true), canvas };
@@ -308,12 +310,10 @@ export function plaqueTexture() {
     ctx.strokeRect(12, 12, 488, 232);
     ctx.fillStyle = palette.ink;
     ctx.textAlign = "center";
-    ctx.font = "italic 600 46px Nunito";
-    ctx.fillText("Untitled (Jugs)", 256, 82);
-    ctx.font = "500 36px Nunito";
-    ctx.fillText("Addison Goolsbee", 256, 138);
-    ctx.font = "500 36px Nunito";
-    ctx.fillText("water jugs, far side", 256, 198);
+    ctx.font = "600 104px Fredoka";
+    ctx.fillText("Jugs", 256, 132);
+    ctx.font = "italic 500 46px Nunito";
+    ctx.fillText("Addison Goolsbee", 256, 200);
   };
   draw();
   const t = new THREE.CanvasTexture(canvas);

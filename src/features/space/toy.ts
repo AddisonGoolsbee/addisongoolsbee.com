@@ -304,6 +304,11 @@ export function animateToy(opts: {
   const stopGrab = grabbable({ el: wrapper, reach: opts.reach, toy, destination: opts.destination });
   return {
     draw,
+    shake(level: number) {
+      toy.shake(level);
+      draw();
+      wakeStage();
+    },
     place(x: number, y: number, size: number, glide: boolean) {
       if (lifted) {
         const at = home();
