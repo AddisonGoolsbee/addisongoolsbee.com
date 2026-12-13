@@ -1,5 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, untrack, type Component } from "solid-js";
-import { profileSrc } from "../../utils/state";
+import { profileSrc, recursionLevel } from "../../utils/state";
+import { copyStep } from "../../utils/recursion";
 import { look } from "../../secrets/look";
 import { portraitCss } from "../../secrets/render";
 import { connectPortrait, portraitBurst, portraitPrepared } from "./bus";
@@ -9,8 +10,23 @@ const [portraitMode, setPortraitMode] = createSignal<PortraitMode>("plain");
 
 export const portraitHidesImage = () => portraitMode() === "particles";
 
+const ECHO_SCALE = 0.5;
+
+function drawEcho(echo: HTMLCanvasElement, from: HTMLCanvasElement) {
+  const w = Math.round(innerWidth * ECHO_SCALE);
+  const h = Math.round(innerHeight * ECHO_SCALE);
+  if (echo.width !== w || echo.height !== h) [echo.width, echo.height] = [w, h];
+  const g = echo.getContext("2d")!;
+  g.clearRect(0, 0, w, h);
+  const level = recursionLevel();
+  if (portraitMode() !== "particles" || !level || !from.width) return;
+  const step = copyStep(level) * ECHO_SCALE;
+  for (let i = level; i >= 1; i--) g.drawImage(from, i * step, -i * step, w, h);
+}
+
 const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
   let canvas!: HTMLCanvasElement;
+  let echo!: HTMLCanvasElement;
   const [moving, setMoving] = createSignal(false);
   const [pieces, setPieces] = createSignal(0);
 
@@ -26,6 +42,7 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
           setPieces(count);
         },
         onMotion: setMoving,
+        onDrawn: () => drawEcho(echo, canvas),
       }),
     );
     let disconnect: (() => void) | undefined;
@@ -48,6 +65,7 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
     }
     createEffect(on(profileSrc, (src) => controller.sync(src), { defer: true }));
     createEffect(() => controller.attachImage(props.image));
+    createEffect(on([recursionLevel, portraitMode], () => (portraitMode() === "particles" ? controller.redraw() : drawEcho(echo, canvas)), { defer: true }));
     onCleanup(() => {
       disconnect?.();
       controller.destroy();
@@ -56,16 +74,25 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
   });
 
   return (
-    <canvas
-      ref={canvas}
-      data-testid="particle-portrait"
-      data-portrait={portraitMode()}
-      data-motion={moving() ? "moving" : "still"}
-      data-pieces={pieces()}
-      aria-hidden="true"
-      class="fixed inset-0 w-full h-full pointer-events-none z-[550]"
-      style={portraitCss(look().filters)}
-    />
+    <>
+      <canvas
+        ref={echo}
+        data-testid="particle-echo"
+        aria-hidden="true"
+        class="fixed inset-0 w-full h-full pointer-events-none z-[549] print:hidden"
+        style={portraitCss(look().filters)}
+      />
+      <canvas
+        ref={canvas}
+        data-testid="particle-portrait"
+        data-portrait={portraitMode()}
+        data-motion={moving() ? "moving" : "still"}
+        data-pieces={pieces()}
+        aria-hidden="true"
+        class="fixed inset-0 w-full h-full pointer-events-none z-[550]"
+        style={portraitCss(look().filters)}
+      />
+    </>
   );
 };
 

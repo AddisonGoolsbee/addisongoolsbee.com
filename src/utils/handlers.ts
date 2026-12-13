@@ -4,16 +4,18 @@ import {
   currentDecoderSecret,
   setPartyModeActive,
   setChangelogVisible,
+  recursionLevel,
   setRecursionLevel,
   setSecretMessage,
   setSecretMessageVisible,
 } from "./state";
-import { clearLooks, currentLooks, hideMoves, isClean, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
+import { hideMoves, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
 import { forgetEverything } from "../secrets/forget";
+import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap } from "../features/portrait/bus";
+import { copyDelay } from "./recursion";
 
-const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 let gnocchiLoopActive = false;
 let gnocchiLoopTimeout: ReturnType<typeof setTimeout> | null = null;
 let gnocchiFirstPlayTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -24,16 +26,18 @@ export const setProfileImage = async (newSrc: string) => {
   }
 
   const portraitSwap = beginPortraitSwap(newSrc);
-  const profileImages = document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]');
+  const profileImages = document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]');
 
   // Animate current images sliding down/out
   if (profileImages.length > 0) {
     profileImages.forEach((img) => {
+      delete img.dataset.settled;
       img.classList.remove("animate-slide-up");
       img.classList.add("animate-slide-down-out");
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    const level = recursionLevel();
+    await new Promise((resolve) => setTimeout(resolve, 800 + copyDelay(level, level) * 1000));
   }
 
   // Set the new src
@@ -57,8 +61,7 @@ export const setProfileImage = async (newSrc: string) => {
 
   await portraitSwap?.finish();
 
-  // Now trigger slide-up animation
-  newProfileImages.forEach((img) => {
+  document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]').forEach((img) => {
     img.classList.remove("animate-slide-down-out");
     img.classList.add("animate-slide-up");
   });
@@ -84,31 +87,42 @@ export function giveHint(encryptedHint: string) {
 }
 
 export const reset = () => {
-  const wipe = isClean(currentLooks()) && Date.now() - lastReset < WIPE_WINDOW;
-  lastReset = Date.now();
-  clearLooks();
+  forgetEverything();
   setPartyModeActive(false);
   setChangelogVisible(false);
   setRecursionLevel(0);
-  if (window && window.location && window.history) {
-    const url = window.location.origin + window.location.pathname + window.location.search;
-    window.history.replaceState({}, document.title, url);
-  }
+  const url = new URL(window.location.href);
+  url.hash = "";
+  url.searchParams.delete("recursion");
+  window.history.replaceState({}, document.title, url);
   stopTune();
   if (typeof document !== "undefined") {
     document.title = "Addison Goolsbee";
   }
-  if (wipe) forgetEverything();
+  window.dispatchEvent(new Event(RESET_EVENT));
 };
 
-export const WIPE_WINDOW = 5000;
-let lastReset = -Infinity;
+export const SANDWICHES = 50;
+export const sandwichSrc = (n: number) => `/images/sandwiches/${n}.webp`;
+export const isSandwich = (src: string) => src.startsWith("/images/sandwiches/");
+const pickSandwich = (not = -1) => {
+  const n = Math.floor(Math.random() * (SANDWICHES - 1));
+  return not >= 0 && n >= not ? n + 1 : n;
+};
+let nextSandwich = Math.floor(Math.random() * SANDWICHES);
+export const preloadSandwich = () => void (new Image().src = sandwichSrc(nextSandwich));
 
-export const SANDWICH = (): Move[] => [
-  { channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: isSafari ? "/images/sandwich.gif" : "/images/sandwich.webp" } },
-];
+export const SANDWICH = (): Move[] => {
+  const n = nextSandwich;
+  nextSandwich = pickSandwich(n);
+  return [{ channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: sandwichSrc(n), blurb: SANDWICH_BLURB } }];
+};
 
-export const PRINTER: Move[] = [{ channel: "persona", id: "printer", data: { name: "Printer", portrait: "/images/printer.png", resume: "printer.pdf" } }];
+const SANDWICH_BLURB = "Howdy! I'm a sandwich. A good one, too. Fresh bread, everything stacked right, nothing falling out the back. I don't code, I don't hike, I don't juggle. I just spin here and wait for someone to eat me.";
+
+const PRINTER_BLURB = "Howdy! I'm a printer. You tried to print the page so now you get me instead. I do paper. I jam a little, mostly when you're in a hurry. Low on cyan, always. My resume is a PDF of a printer, which is weird for both of us.";
+
+export const PRINTER: Move[] = [{ channel: "persona", id: "printer", data: { name: "Printer", portrait: "/images/printer.png", resume: "printer.pdf", blurb: PRINTER_BLURB } }];
 
 export const sandwich = () => toggleMoves(SANDWICH());
 
@@ -188,7 +202,9 @@ export const kumquat = async () => {
   img.style.top = `${Math.random() * (window.innerHeight + 100) - 50}px`;
   const scale = 1 + Math.random() * 0.5;
   const rotation = Math.random() * 360;
-  img.style.transform = `translate(-50%, -50%) scale(${scale}) rotate(${rotation}deg)`;
+  const pose = `translate(-50%, -50%) scale(${scale}) rotate(${rotation}deg)`;
+  img.style.transform = pose;
+  img.style.willChange = "transform";
   img.style.width = "500px";
   img.style.height = "500px";
   img.style.objectFit = "contain";
@@ -197,8 +213,8 @@ export const kumquat = async () => {
 
   // Movement logic (+90deg offset)
   const angleRad = ((rotation + 90) * Math.PI) / 180;
-  let x = parseFloat(img.style.left);
-  let y = parseFloat(img.style.top);
+  let x = 0;
+  let y = 0;
   let velocity = 0; // initial velocity
   const acceleration = 0.02; // px/frame^2
   const duration = 10000; // ms
@@ -213,27 +229,22 @@ export const kumquat = async () => {
     velocity += acceleration * (elapsed / duration);
     x += Math.cos(angleRad) * velocity;
     y += Math.sin(angleRad) * velocity;
-    img.style.left = `${x}px`;
-    img.style.top = `${y}px`;
+    img.style.transform = `translate(${x}px, ${y}px) ${pose}`;
     requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
 
   kumquatTriggers++;
   if (kumquatTriggers % 10 === 0) {
-    const newBlurb = await decryptWithPassword(
-      "6a70a356222bbf6b3c322591a8b0c21c9552814771a75594f35792f15b415a0eea6765e4f4516160762f3eeafca83742278cadbbd40f",
-      currentDecoderSecret()
+    const [newBlurb, newName, newProfileSrc] = await Promise.all(
+      [
+        "6a70a356222bbf6b3c322591a8b0c21c9552814771a75594f35792f15b415a0eea6765e4f4516160762f3eeafca83742278cadbbd40f",
+        "740f64c46cb6640b48f5351cbb55eebe98e948d6ac5e56a9ae563fa17f818f2fc11b8125c62d1152865f6e4fb5a92c5cd0ebf5",
+        "7862662757bf235b0a81c6048b35444957c8fc23acc9252bf3bff8643c7677cdd438a6a9c81775ba5c342de5d2aefed2f4479327b787db2a4be61a2ed7d8fb9ca458bae52141f8c411d0f7c5ceb9230edfeb8acd4f",
+      ].map((blob) => decryptWithPassword(blob, currentDecoderSecret())),
     );
-    const newName = await decryptWithPassword(
-      "740f64c46cb6640b48f5351cbb55eebe98e948d6ac5e56a9ae563fa17f818f2fc11b8125c62d1152865f6e4fb5a92c5cd0ebf5",
-      currentDecoderSecret()
-    );
-    const newProfileSrc = await decryptWithPassword(
-      "7862662757bf235b0a81c6048b35444957c8fc23acc9252bf3bff8643c7677cdd438a6a9c81775ba5c342de5d2aefed2f4479327b787db2a4be61a2ed7d8fb9ca458bae52141f8c411d0f7c5ceb9230edfeb8acd4f",
-      currentDecoderSecret()
-    );
-    showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc } }]);
+    showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc, turn: true } }]);
+    void import("../secrets/honk").then((m) => m.honk());
     kumquatSound.currentTime = 0;
     kumquatSound.volume = 0.7;
     kumquatSound.playbackRate = 0.2;

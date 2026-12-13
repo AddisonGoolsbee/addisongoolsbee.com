@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test, expect, readProbe } from "../support/fixtures";
-import { expectPortrait, nameEl, openHome, typeSecret } from "../support/site";
+import { expectPortrait, SANDWICH_PORTRAIT, nameEl, openHome, typeSecret } from "../support/site";
 import { secretHashes } from "../support/secretHashes";
 import { sha256 } from "../../src/utils/cryptography";
 import type { Page } from "@playwright/test";
@@ -59,7 +59,7 @@ for (const hash of secretHashes) {
     await openHome(page);
     await nameEl(page).click();
     await expect(nameEl(page)).toHaveText("Sandwich");
-    await expectPortrait(page, "/images/sandwich.webp");
+    await expectPortrait(page, SANDWICH_PORTRAIT);
     await expectSettled(page);
     const before = await observableState(page);
 

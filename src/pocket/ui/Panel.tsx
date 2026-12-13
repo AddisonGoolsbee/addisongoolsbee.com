@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
 import { pocket } from "..";
 import { anchor, bubble, closeFree, pouchEl, say, setOpened, setUniverse, snapshot } from "../live";
 import { isMuted, setMuted, sounds } from "./sound";
@@ -13,6 +13,8 @@ interface Drag {
   live: boolean;
   pointer: number;
 }
+
+const Jukebox = lazy(() => import("../../secrets/spots/Jukebox"));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -235,6 +237,9 @@ export default function Panel(props: { payoff: string }) {
             )}
           </For>
         </div>
+      </Show>
+      <Show when={snapshot().found.includes("jukebox")}>
+        <Jukebox />
       </Show>
       <footer class="pk-foot" classList={{ "pk-foot-idle": !bubble() }} aria-live="polite">
         <p class="pk-tip" data-testid="pocket-tip">

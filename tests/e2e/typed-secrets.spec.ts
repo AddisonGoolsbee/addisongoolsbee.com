@@ -1,5 +1,5 @@
 import { test, expect, readProbe } from "../support/fixtures";
-import { DEFAULT_NAME, changelog, expectPortrait, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
+import { DEFAULT_NAME, changelog, expectPortrait, SANDWICH_PORTRAIT, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
 
 const emojiDrawn = async (page: import("@playwright/test").Page) => (await readProbe(page)).canvasText;
 
@@ -21,7 +21,7 @@ test("typing 'reset' restores the default state", async ({ page }) => {
   await expect.poll(() => emojiDrawn(page)).toHaveLength(1);
   await nameEl(page).click();
   await expect(nameEl(page)).toHaveText("Sandwich");
-  await expectPortrait(page, "/images/sandwich.webp");
+  await expectPortrait(page, SANDWICH_PORTRAIT);
   await navButton(page, "party").click();
   await expect(page.getByTestId("party-container")).toBeAttached();
   await page.evaluate(() => {
@@ -39,6 +39,34 @@ test("typing 'reset' restores the default state", async ({ page }) => {
   await expect(page).toHaveTitle(DEFAULT_NAME);
   expect(new URL(page.url()).hash).toBe("");
 
+  await expect(page.getByTestId("planet-ring")).toHaveCount(0);
+  await expect(page.getByTestId("pocket")).toHaveCount(0);
+  expect(await page.evaluate(() => [localStorage.getItem("keys"), localStorage.getItem("pocket") ?? "", sessionStorage.length])).toEqual([null, expect.not.stringContaining("word:"), 0]);
+
   const drawsBefore = await page.evaluate(() => window.__probe.arcs);
   await expect.poll(() => page.evaluate(() => window.__probe.arcs)).toBeGreaterThan(drawsBefore + 50);
+});
+
+test("reset sends a thrown moon home", async ({ page }) => {
+  await openHome(page);
+  const moon = page.getByTestId("moon");
+  const center = async () => {
+    const b = (await moon.boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const settled = async () => {
+    const a = await center();
+    await page.waitForTimeout(400);
+    return JSON.stringify(a) === JSON.stringify(await center());
+  };
+  await expect.poll(settled).toBe(true);
+  const home = await center();
+  await page.mouse.move(home.x, home.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(home.x - i * 40, home.y + i * 10);
+  await page.mouse.up();
+  await expect.poll(async () => Math.hypot((await center()).x - home.x, (await center()).y - home.y)).toBeGreaterThan(100);
+  await typeSecret(page, "reset");
+  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+  await expect.poll(async () => Math.hypot((await center()).x - home.x, (await center()).y - home.y), { timeout: 15_000 }).toBeLessThan(3);
 });
