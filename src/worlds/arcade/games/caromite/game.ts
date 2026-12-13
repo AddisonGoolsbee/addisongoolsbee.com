@@ -27,7 +27,7 @@ const MOVE: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 const REACHED = "arcade:caromite:reached";
-const MINE_KEYS = new Set(["KeyE", "KeyQ", "ShiftLeft", "ShiftRight"]);
+const MINE_KEYS = new Set(["KeyX", "KeyE", "KeyQ", "ShiftLeft", "ShiftRight"]);
 const CARD =
   "paper absolute left-1/2 top-1/2 w-[min(88%,25rem)] rounded-3xl px-6 py-5 text-center text-ink shadow-float transition-[transform,opacity] duration-500 ease-spring";
 const BUTTON = "press rounded-full px-5 py-1.5 font-bold hover:scale-105 active:scale-95";
