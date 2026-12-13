@@ -1,7 +1,7 @@
 import { sfx } from "../../../../engine/sound";
 import { palette, ramps } from "../../../../palette";
 import type { ArcadeMount } from "../../types";
-import { BLOWN, FLAG, Field, HIDDEN, LIVES, OPEN, SIZES, type FieldEvent, type SizeId } from "./rules";
+import { BLOWN, FLAG, Field, LIVES, OPEN, PENALTY, SIZES, type FieldEvent, type SizeId } from "./rules";
 
 type Mode = "menu" | "play" | "over" | "won";
 type Ctx = CanvasRenderingContext2D;
@@ -234,11 +234,13 @@ const mount: ArcadeMount = (root, host) => {
     if (mode !== "play" || !field.inProgress || paused) return;
     paused = true;
     since = 0;
+    host.legend(true);
     sfx("arcade.move");
   };
   const resume = () => {
     paused = false;
     last = 0;
+    host.legend(false);
   };
 
   const restartReady = () => since > 0.4;
@@ -543,17 +545,9 @@ const mount: ArcadeMount = (root, host) => {
     }
   };
 
-  const controls = (y: number, color: string, size = 13) => {
-    const lines = touch
-      ? ["Tap a square to open it · tap a number to clear around it", "Hold a square, or switch on the flag button, to flag"]
-      : ["Click open · Right click flag · Click a number to clear around it", "Arrows or WASD move · Space or Z open · X flag · Esc pause"];
-    lines.forEach((l, k) => text(l, w / 2, y + k * (size + 7) * u, size * u, color, "center", 500));
-  };
-
   const drawMenu = () => {
     text("Minesweeper", w / 2, h * 0.12, 40 * u, palette.moonlit, "center", 600);
-    text("Clear every safe square. Numbers count the mines next door.", w / 2, h * 0.12 + 36 * u, 15 * u, palette.starlight, "center", 500);
-    text(`Three hearts a board. A mine costs one and ${10} seconds.`, w / 2, h * 0.12 + 58 * u, 13 * u, palette.seafoam, "center", 500);
+    text(`Three hearts a board. A mine costs one and ${PENALTY} seconds.`, w / 2, h * 0.12 + 40 * u, 15 * u, palette.seafoam, "center", 500);
     for (const c of cards()) {
       const on = c.i === sel;
       const lift = on && !calm ? -3 * u : 0;
@@ -566,7 +560,6 @@ const mount: ArcadeMount = (root, host) => {
       text(b ? `Best ${b} s` : "No best yet", c.x + c.w / 2, c.y + lift + 80 * u, 14 * u, b ? palette.turquoise : palette.muted, "center", 700);
     }
     text(touch ? "Tap a board to start" : "← → pick a board · Space or click to start", w / 2, h * 0.4 + 128 * u, 14 * u, palette.gold, "center", 600);
-    controls(h * 0.86, palette.starlight);
   };
 
   const drawCard = () => {
@@ -612,9 +605,7 @@ const mount: ArcadeMount = (root, host) => {
   const drawPause = () => {
     ctx.fillStyle = "rgba(5,7,15,0.72)";
     ctx.fillRect(0, 0, w, h);
-    text("Paused", w / 2, h * 0.36, 40 * u, palette.moonlit, "center", 600);
-    controls(h * 0.52, palette.starlight, 14);
-    text(touch ? "Tap to carry on" : "Any key or click to carry on · Esc again to leave", w / 2, h * 0.7, 14 * u, palette.gold, "center", 600);
+    text("Paused", w / 2, h * 0.2, 40 * u, palette.moonlit, "center", 600);
   };
 
   const drawBits = (dt: number) => {
