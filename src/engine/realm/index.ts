@@ -335,6 +335,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   const unclipped: Plane[] = [];
   const clipped = [new Plane()];
   const blank = new Scene();
+  const speck = new WebGLRenderTarget(1, 1);
   const WAIT = Symbol();
   function* warm(slot: Slot): Generator<unknown, void, unknown> {
     const { scene } = slot.place!;
@@ -361,6 +362,17 @@ function boot(config: RealmConfig, first: PlaceId) {
       } else yield WAIT;
       waiting = waiting.filter((p) => !warmed.has(p) && renderer.info.programs!.includes(p));
     }
+    const culled: Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.frustumCulled) culled.push(o);
+      o.frustumCulled = false;
+    });
+    renderer.setRenderTarget(speck);
+    renderer.clippingPlanes = clipped;
+    renderer.render(scene, slot.ctx.camera);
+    renderer.clippingPlanes = unclipped;
+    renderer.setRenderTarget(null);
+    for (const o of culled) o.frustumCulled = true;
   }
   const finish = (slot: Slot, place: Place) => {
     slot.place = place;
@@ -684,6 +696,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     interact.dispose();
     carry.dispose();
     target?.dispose();
+    speck.dispose();
     for (const p of portals) {
       p.mesh.geometry.dispose();
       p.mesh.material.dispose();

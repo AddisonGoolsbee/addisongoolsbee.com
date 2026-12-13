@@ -7,8 +7,8 @@ const NECK = 6;
 
 export const REALM_CONFIG: RealmConfig = {
   places: [
-    { id: "moon", load: () => import("./moon/engine").then((m) => ({ build: m.buildMoon })) },
-    { id: "vault", load: () => import("./vault/engine").then((m) => ({ build: m.buildVault })) },
+    { id: "moon", load: () => Promise.all([import("./moon/engine"), import("./moon")]).then(([m]) => ({ build: m.buildMoon })) },
+    { id: "vault", load: () => Promise.all([import("./vault/engine"), import("./vault")]).then(([m]) => ({ build: m.buildVault })) },
   ],
   links: [{ edge: "shaft", load: 30, unload: 36, openings: { moon: { offset: -NECK, radius: OPENING }, vault: { offset: 0, radius: OPENING } } }],
   carry: carryPocket,
