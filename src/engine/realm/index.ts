@@ -498,8 +498,9 @@ function boot(config: RealmConfig, first: PlaceId) {
     for (const id of [...near]) {
       if (id === current) continue;
       const sky = behind(id);
-      if (!sky) continue;
-      const at = slots.get(id)!.place!.feet();
+      const place = slots.get(id)?.place;
+      if (!sky || !place) continue;
+      const at = place.feet();
       const o = frameOf(sky.edge, id).origin;
       if (Math.hypot(at.x - o[0], at.y - o[1], at.z - o[2]) < config.links.find((l) => l.edge === sky.edge)!.unload) near.add(sky.there.def.id);
     }
