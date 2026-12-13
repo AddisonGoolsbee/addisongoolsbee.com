@@ -158,7 +158,7 @@ export function createView(calm: boolean): View {
           waves.push({ x: e.x, y: e.y, r: 6, max: 110, life: 0.35, color: palette.berry });
           floats.push({ x: e.x, y: e.y - 26, s: e.hull > 0 ? `hull ${e.hull}` : "breached", life: 1.1, color: palette.berry });
         } else if (e.kind === "pickup") {
-          const c = e.drop === "hull" ? palette.go : e.drop === "power" ? palette.gold : palette.crystal;
+          const c = e.drop === "hull" ? palette.seafoam : e.drop === "power" ? palette.gold : palette.crystal;
           waves.push({ x: e.x, y: e.y, r: 6, max: 46, life: 0.3, color: c });
           floats.push({ x: e.x, y: e.y - 18, s: e.drop === "hull" ? "+hull" : e.drop === "power" ? `power ${s.player.power}` : "+bomb", life: 0.9, color: c });
         } else if (e.kind === "bomb") {
@@ -225,7 +225,7 @@ export function createView(calm: boolean): View {
         const blink = pk.life < 2.5 && !pk.pulled && Math.sin(clock * 18) < 0;
         if (blink) continue;
         const bob = Math.sin(clock * 4 + pk.id) * 2;
-        const c = pk.kind === "hull" ? palette.go : pk.kind === "power" ? palette.gold : palette.crystal;
+        const c = pk.kind === "hull" ? palette.seafoam : pk.kind === "power" ? palette.gold : palette.crystal;
         const sides = pk.kind === "hull" ? 4 : pk.kind === "power" ? 5 : 6;
         gem(ctx, pk.x, pk.y + bob, 10, c, sides, clock * 2 + pk.id, 2);
         if (pk.kind === "hull") {
