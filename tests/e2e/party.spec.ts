@@ -35,6 +35,7 @@ test("party mode starts a 3D party, hides the blurb and turns off again", async 
   await expect(page.getByTestId("party-confetti")).toBeAttached();
   await expect(page.getByTestId("moon")).toHaveCount(0);
   await expect(blurb(page)).toBeHidden();
+  await expect(page.getByTestId("card-bell")).toBeHidden();
 
   await navButton(page, "party").click();
   await expect(container).toHaveCount(0);
@@ -44,6 +45,7 @@ test("party mode starts a 3D party, hides the blurb and turns off again", async 
   expect(await page.evaluate(() => window.__party)).toBeUndefined();
   await expect(page.getByTestId("party-confetti")).toHaveCount(0);
   await expect(page.getByTestId("moon")).toHaveCount(1);
+  await expect(page.getByTestId("card-bell")).toBeVisible();
 });
 
 test("leaving eases out from mid breakout and survives fast toggling", async ({ page }) => {

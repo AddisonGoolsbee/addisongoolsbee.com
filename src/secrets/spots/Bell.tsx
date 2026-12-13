@@ -178,7 +178,7 @@ export default function Bell() {
           aria-label={loose() ? "A bell" : undefined}
           onClick={collect}
           class="fixed z-[590]"
-          classList={{ "pointer-events-none": !loose(), "cursor-pointer": loose() }}
+          classList={{ "pointer-events-none": !loose(), "cursor-pointer": loose(), invisible: !loose() && partyModeActive() }}
           style={{ left: `${s().x - s().size / 2}px`, top: `${s().y - s().size / 2}px`, width: `${s().size}px`, height: `${s().size}px` }}
         >
           <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible" classList={{ "animate-bell": ding() > 0 }} style={{ "animation-name": ding() % 2 ? "bellA" : "bellB" }}>
