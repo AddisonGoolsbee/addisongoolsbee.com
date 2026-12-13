@@ -115,21 +115,6 @@ export function buildHatch() {
   const shaft = buildHatchShaft(15.8);
   shaft.group.rotation.y = Math.PI;
   group.add(shaft.group);
-  const deep = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: radialTexture([
-        [0, "rgba(255,220,140,0.9)"],
-        [1, "rgba(255,207,63,0)"],
-      ]),
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.5,
-    }),
-  );
-  deep.scale.setScalar(1.6);
-  deep.position.y = -shaft.depth + 1.2;
-  group.add(deep);
 
   const pivot = new THREE.Group();
   pivot.position.set(0.98, 0.3, 0);

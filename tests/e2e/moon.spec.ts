@@ -13,6 +13,7 @@ interface MoonProbe {
   mast(): number[];
   screen(p: Point): [number, number];
   loft(): { arrive: Point; grip: Point; foot: Point; end: Point; up: Point };
+  shaft(h: object): void;
 }
 
 declare global {
@@ -62,6 +63,16 @@ async function arriveBy(page: Page, handoff: object) {
   await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await page.waitForFunction(() => !!window.__moon);
 }
+
+async function onRungs(page: Page, h: object) {
+  await openMoon(page);
+  await page.evaluate((x) => {
+    (window as unknown as { __sameDocument: boolean }).__sameDocument = true;
+    window.__moon!.shaft(x);
+  }, h);
+}
+
+const sameDocument = (page: Page) => page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
 
 async function frames(page: Page, n: number) {
   const start = await num(page, "frame");
@@ -450,12 +461,10 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-found", /flag/);
   });
 
-  test("climbing up the rungs from the vault brings you out onto the rim, and the lid closes behind you", async ({ page }) => {
-    await arriveBy(page, RUNGS_UP);
+  test("climbing up the rungs out of the shaft brings you out onto the rim, and the lid closes behind you", async ({ page }) => {
+    await onRungs(page, RUNGS_UP);
     await expect(world(page)).toHaveAttribute("data-mode", "play");
     await expect(world(page)).toHaveAttribute("data-hatch", "open");
-    expect(await page.evaluate(() => history.state?.handoff ?? null)).toBeNull();
-    await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 5_000 });
     await page.keyboard.down("KeyW");
     await expect(world(page)).toHaveAttribute("data-climb", "rungs");
     await withinFrames(page, 200, "climb", "mantle");
@@ -481,19 +490,22 @@ test.describe("the moon", () => {
     await withinFrames(page, 120, "hatch", "closed");
   });
 
-  test("looking down on the rungs, W climbs down and hands the climb to the vault", async ({ page }) => {
-    await recordHandoffs(page);
-    await arriveBy(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
+  test("looking down on the rungs, W climbs down the one shaft into the vault without a cut", async ({ page }) => {
+    await onRungs(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("vault"), null, { timeout: 30_000 });
     await page.keyboard.down("KeyW");
     await expect(world(page)).toHaveAttribute("data-climb", "rungs");
-    await expect(page).toHaveURL(/\/vault$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
+    const at = await page.evaluate(() => window.__vault!.where());
+    await expect.poll(() => page.evaluate(() => window.__vault!.where().y), { timeout: 20_000 }).toBeLessThan(at.y - 0.5);
     await page.keyboard.up("KeyW");
-    const sent = await lastHandoff(page);
-    expect(sent?.edge).toBe("shaft");
-    expect(sent?.phase).toBe("climb");
-    expect(sent!.offset[1]).toBeLessThan(-3);
-    expect(sent!.offset[0]).toBeGreaterThan(0.2);
-    expect(sent!.velocity[1]).toBeLessThan(0);
+    expect(await sameDocument(page)).toBe(true);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(at.y).toBeGreaterThan(27 - 5);
+    expect(at.y).toBeLessThan(27 - 2.9);
+    expect(at.x).toBeGreaterThan(0.2);
+    expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
+    await expect(page.getByTestId("vault-canvas")).toBeVisible();
   });
 
   test("the stage door opens onto the catwalk behind the card facing out, and walking back through it returns to the page", async ({ page }) => {
@@ -582,8 +594,9 @@ test.describe("the moon", () => {
       const up = v.normalize(t.HATCH);
       window.__moon!.stand(v.scale(up, t.surfaceRadius(up) + 0.6), v.scale(t.SPAWN, t.RADIUS));
     });
-    await expect(page).toHaveURL(/\/vault$/, { timeout: 20_000 });
-    await expect(page.getByTestId("vault")).toBeVisible();
+    await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
+    await expect(page.getByTestId("vault")).toHaveAttribute("data-phase", "fall");
+    await expect(page.getByTestId("vault")).toHaveAttribute("data-phase", "walk", { timeout: 30_000 });
     await page.goBack();
     await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play");
@@ -635,6 +648,7 @@ test.describe("the moon", () => {
   test("Home returns to the site and leaves nothing running", async ({ page }) => {
     await play(page);
     const root = await world(page).elementHandle();
+    const canvas = await page.getByTestId("moon-canvas").elementHandle();
     await freeMouse(page);
     await page.getByTestId("moon-home").click();
     await expect(page).toHaveURL(/\/$/);
@@ -643,6 +657,7 @@ test.describe("the moon", () => {
     const frame = await root!.evaluate((el: HTMLElement) => el.dataset.frame);
     await page.waitForTimeout(600);
     expect(await root!.evaluate((el: HTMLElement) => el.dataset.frame)).toBe(frame);
-    expect(await root!.evaluate((el: HTMLElement) => el.querySelector("canvas")!.getContext("webgl2")!.isContextLost())).toBe(true);
+    expect(await canvas!.evaluate((el: HTMLCanvasElement) => el.getContext("webgl2")!.isContextLost())).toBe(true);
+    await expect(page.getByTestId("realm")).toHaveCount(0);
   });
 });

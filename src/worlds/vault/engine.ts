@@ -1,15 +1,16 @@
 import * as THREE from "three";
-import { createInteract, type Grip, type Target } from "../../engine/interact";
-import { bindLook, Controls, createTouchControls, Look } from "../../engine/look";
+import type { Grip, Source, Target } from "../../engine/interact";
+import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
+import { LOOK } from "../../engine/look";
+import { widenFov } from "../../engine/view";
 import { box, CharacterController, convex, convexObject, Grabber, uniform, World, type Body, type Centered } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf, placeOn, relative } from "../../engine/portals";
 import { addHatchShaftColliders } from "../../engine/props/hatchShaft";
 import { createJug } from "../../engine/props/jug";
-import { createRenderer, disposeShared, disposeTree, fit } from "../../engine/style";
+import { disposeTree } from "../../engine/style";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
-import { carryPocket } from "../../pocket/hand";
 import type { Use } from "../../pocket/types";
 import { TUBE_PLACE } from "../../pocket/vaultArchive";
 import { buildAntechamber, flicker } from "./antechamber";
@@ -45,6 +46,7 @@ import { capsule, createTube } from "./tube";
 import { createVersionDoor, OPENING } from "./versionDoors";
 import { archiveVersions } from "./versions";
 import { edgeOpen } from "../../secrets/keys";
+import { counterUrl } from "../../utils/counter";
 
 export type Phase = "fall" | "walk" | "ride" | "leaving";
 
@@ -66,38 +68,89 @@ export interface HudState {
   ready: boolean;
 }
 
-export interface VaultOptions {
-  root: HTMLElement;
-  canvas: HTMLCanvasElement;
-  solved: boolean;
-  spawn: Spot | null;
-  arrival: Handoff | null;
-  reducedMotion: boolean;
-  highfives: Promise<number>;
-  highFive(): Promise<number>;
+export interface Shell {
   hud(state: Partial<HudState>): void;
-  leave(route: string, spot: Spot | null): void;
-  handoff(route: string, h: Handoff, spot: Spot): void;
-  rendered(): void;
+  leave(route: string): void;
+  handoff(route: string, h: Handoff): void;
 }
 
+declare global {
+  interface Window {
+    __vault?: VaultTest;
+  }
+}
+
+async function counted(res: Response) {
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const { value } = await res.json();
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Bad count ${JSON.stringify(value)}`);
+  return value as number;
+}
+
+const readHighFives = async () => counted(await fetch(`${counterUrl}/get/highfive`));
+const giveHighFive = async () => counted(await fetch(`${counterUrl}/hit/highfive`, { method: "POST" }));
+
+const savedSpot = (): Spot | null => {
+  const s = (history.state as { vaultSpot?: Spot } | null)?.vaultSpot;
+  return s && [s.x, s.z, s.yaw].every(Number.isFinite) ? s : null;
+};
+
+const saveSpot = (spot: Spot | null) => {
+  if (location.pathname !== "/vault" || !spot) return;
+  history.replaceState({ ...(history.state as object | null), vaultSpot: spot }, "");
+};
+
 type V3 = [number, number, number];
+
+const SHAFT_CROSS = 2.9;
+
+export interface VaultTest {
+  teleport(x: number, z: number, yaw: number, pitch?: number): void;
+  facePoint(x: number, y: number, z: number): void;
+  point(id: string): V3;
+  doorSpot(route: string): Spot;
+  shaftSpot(): Spot;
+  where(): { x: number; y: number; z: number; yaw: number };
+  putCapsule(): void;
+  shaft(h: Handoff): void;
+  grip(id: string, amount: number): number | void;
+  state(): {
+    door: number;
+    free: boolean;
+    versions: number[];
+    cabinet: number;
+    tube: boolean;
+    switches: { v: number; on: boolean }[];
+    lantern: boolean;
+    dark: boolean;
+    hammer: boolean;
+    answer: string;
+    stone: boolean;
+    capsule: string;
+    held: string;
+    jugs: { id: string; x: number; z: number; fill: number; tipped: boolean }[];
+    crates: { id: string; x: number; y: number; z: number }[];
+  };
+}
 
 const Y = new THREE.Vector3(0, 1, 0);
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
-export function createVault(opts: VaultOptions) {
-  const calm = opts.reducedMotion;
-  const renderer = createRenderer(opts.canvas);
+export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
+  const { reduced: calm, camera, look, controls, interact } = ctx;
+  const handoffIn = cold?.handoff ?? null;
+  if (handoffIn?.edge === "freight") sessionStorage.setItem("vault:solved", "1");
+  let shell: Shell | null = null;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(palette.space, 9, 34);
-  const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
-  const pocketHand = carryPocket(scene, camera);
 
   const glowTex = glowTexture();
   const audio = new VaultAudio();
-  const ante = buildAntechamber(glowTex);
+  ctx.own(() => audio.destroy());
+  const ante = yield* buildAntechamber(glowTex);
+  yield;
   const archive = buildArchive(glowTex);
+  yield;
   scene.add(ante.group, archive.group);
   scene.add(new THREE.HemisphereLight("#3a4670", "#1c1812", 1.1));
   const doorLight = new THREE.PointLight("#ffd08a", 14, 16, 1.4);
@@ -112,7 +165,8 @@ export function createVault(opts: VaultOptions) {
   for (const z of [-SHAFT.rail, SHAFT.rail])
     world.add({ shape: box(0.06, ANTE.ceiling, 0.06), kind: "static", position: new THREE.Vector3(SHAFT.rungX, ANTE.ceiling / 2, z), grabbable: false, name: "rail" });
 
-  let lock: Lock = opts.solved ? openLock(combination) : lockedAt(0);
+  yield;
+  let lock: Lock = sessionStorage.getItem("vault:solved") === "1" ? openLock(combination) : lockedAt(0);
   const drag = new DialDrag();
   let rawDial = 0;
   let answer: "" | "wrong" | "right" = lock.open ? "right" : "";
@@ -124,19 +178,25 @@ export function createVault(opts: VaultOptions) {
   if (lock.open) door.setOpen();
   door.showTumblers(lock.entered, lock.value);
 
-  const versionDoors = archiveVersions.map((v, i) => {
+  const versionDoors: { door: ReturnType<typeof createVersionDoor>; angle: number; spot: ReturnType<typeof aroundArchive> }[] = [];
+  for (const [i, v] of archiveVersions.entries()) {
     const d = createVersionDoor(v, (s, k) => audio.play(s, k), glowTex);
     const spot = aroundArchive(VERSION_ANGLES[i], ARCHIVE.r);
     d.group.position.set(spot.x, 0, spot.z);
     d.group.rotation.y = spot.facing;
     d.group.updateMatrixWorld(true);
     scene.add(d.group);
-    return { door: d, angle: VERSION_ANGLES[i], spot };
-  });
+    versionDoors.push({ door: d, angle: VERSION_ANGLES[i], spot });
+    yield;
+  }
   const finds = buildFinds();
+  yield;
   const tube = createTube((s, k) => audio.play(s, k));
+  yield;
   const board = createSwitchboard((s, k) => audio.play(s, k), glowTex);
+  yield;
   const cabinet = createCabinet((s) => audio.play(s));
+  yield;
   const stone = createStone();
   scene.add(stone.group);
   const cab = aroundArchive(ARCADE_ANGLE, ARCHIVE.r);
@@ -153,6 +213,7 @@ export function createVault(opts: VaultOptions) {
   scene.add(finds.group, tube.group, board.group, cabinet.group, freight);
   scene.updateMatrixWorld(true);
   const seat = freight.localToWorld(new THREE.Vector3(0, 0, -FREIGHT.seat));
+  yield;
 
   const followers: { body: Body; object: THREE.Object3D; center: THREE.Vector3; gone?: () => boolean }[] = [];
   const follow = (object: THREE.Object3D, { shape, center }: Centered, gone?: () => boolean) => {
@@ -241,12 +302,11 @@ export function createVault(opts: VaultOptions) {
     vibrate(20);
     if (fiving) return;
     fiving = true;
-    opts
-      .highFive()
+    giveHighFive()
       .then(
         (n) => {
           count = n;
-          odometer?.roll(n);
+          odometer.roll(n);
           pushHud({ highfives: String(n) });
         },
         () => pushHud({ highfives: "failed" }),
@@ -341,10 +401,12 @@ export function createVault(opts: VaultOptions) {
   let ride: { t: number; up: boolean; from: number; v: number; end: number; eye: THREE.Vector3; rushing: boolean } | null = null;
   let alighting = false;
   let outgoing: { route: string; h: Handoff; spot: Spot } | null = null;
+  let sent = false;
   let time = 0;
   let count: number | null = null;
   let counted = false;
-  let odometer: ReturnType<typeof archive.placeOdometer> | null = null;
+  let odometer = archive.placeOdometer(6);
+  archive.showOdometer(false);
   let noticeT = 0;
   let dropGrip = false;
   let wheelTurn = 0;
@@ -375,7 +437,7 @@ export function createVault(opts: VaultOptions) {
         any = true;
       }
     }
-    if (any) opts.hud(changed);
+    if (any) shell?.hud(changed);
   };
   const setPhase = (p: Phase) => {
     phase = p;
@@ -495,8 +557,6 @@ export function createVault(opts: VaultOptions) {
     });
   };
 
-  const look = new Look({ yaw: 0, pitch: 0 });
-  const controls = new Controls();
   const aimRay = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const aimDir = () => {
@@ -508,9 +568,7 @@ export function createVault(opts: VaultOptions) {
     grabber.throw(aimDir(), character.up);
     return true;
   };
-  const interact = createInteract({ root: opts.root, surface: opts.canvas, camera, look, intercept: (source) => (source === "key" ? !!grabber.held : throwHeld()) });
-  const touch = createTouchControls(opts.root, controls);
-  const binding = bindLook(opts.canvas, look, { controls, claim: touch.claim });
+  const intercept = (source: Source) => (source === "key" ? !!grabber.held : throwHeld());
 
   const center = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
   const dialCenter = center(door.dial);
@@ -712,7 +770,8 @@ export function createVault(opts: VaultOptions) {
       },
     },
   ];
-  const offTargets = targets.map((t) => interact.register(t));
+  targets.forEach((t) => ctx.register(t));
+  yield;
 
   let rewind = false;
   const nearDoor = (v: (typeof versionDoors)[number]) => {
@@ -732,18 +791,12 @@ export function createVault(opts: VaultOptions) {
   const toLocal = (o: { x: number; z: number; facing: number }) => new THREE.Vector3(feet.x - o.x, 0, feet.z - o.z).applyAxisAngle(Y, -o.facing);
 
   const FOOT: Spot = { x: 0, z: 0.2, yaw: 0 };
-  const arrival = opts.arrival?.edge === "shaft" || opts.arrival?.edge === "freight" ? opts.arrival : null;
-  const pose = arrival && absolute(arrival.edge === "shaft" ? shaftFrame : freightFrame, arrival);
-  const riding = arrival?.edge === "freight" && arrival.phase === "ride";
-  const start = riding ? { x: seat.x, z: seat.z } : pose ? { x: pose.position[0], z: pose.position[2] } : (opts.spawn ?? FOOT);
+  const arrival = handoffIn?.edge === "freight" ? handoffIn : null;
+  const pose = arrival && absolute(freightFrame, arrival);
+  const riding = arrival?.phase === "ride";
+  const start = riding ? { x: seat.x, z: seat.z } : pose ? { x: pose.position[0], z: pose.position[2] } : ((cold && savedSpot()) ?? FOOT);
   const character = new CharacterController(world, { position: new THREE.Vector3(start.x, pose && !riding ? pose.position[1] : 0, start.z), eye: EYE, speed: 3.2, sprint: 1.6 });
-  if (pose) look.set(Math.atan2(-pose.look[0], -pose.look[2]), Math.asin(Math.max(-1, Math.min(1, pose.look[1]))));
-  else look.set((start as Spot).yaw, 0);
-  if (arrival?.edge === "shaft") {
-    character.body.velocity.set(...pose!.velocity);
-    if (arrival.phase === "climb") character.fly(true);
-    else phase = "fall";
-  }
+  const rest = pose ? { yaw: Math.atan2(-pose.look[0], -pose.look[2]), pitch: Math.asin(Math.max(-1, Math.min(1, pose.look[1]))) } : { yaw: (start as Spot).yaw, pitch: 0 };
   if (riding) {
     const drop = Math.max(0, arrival!.offset[1]);
     const end = drop > 0 ? Math.min(1.2, (2 * drop) / Math.abs(arrival!.velocity[1])) : 0;
@@ -752,7 +805,6 @@ export function createVault(opts: VaultOptions) {
     phase = "ride";
   }
   hud.phase = phase;
-  opts.hud({ ...hud });
   if (lock.open && sessionStorage.getItem("vault:board") === "1") board.restore(pocket.has("lamplight"));
   if (lock.open && sessionStorage.getItem("vault:stone") === "1") {
     stone.shatter();
@@ -762,8 +814,8 @@ export function createVault(opts: VaultOptions) {
   const grabber = new Grabber(world, character.body);
   const jugs = JUGS.map((spot) => ({ spot, jug: createJug(world, scene, { position: new THREE.Vector3(...spot.at), quaternion: new THREE.Quaternion().setFromAxisAngle(Y, hash(spot.at[0], spot.at[2]) * 6.28), fill: spot.fill, capped: spot.capped, name: spot.id }) }));
   const crates = createLooseCrates(world, scene);
-  const offCrates = crates.map(({ id, mesh, body }) =>
-    interact.register({
+  crates.forEach(({ id, mesh, body }) =>
+    ctx.register({
       id,
       label: "Crate",
       object: mesh,
@@ -774,8 +826,8 @@ export function createVault(opts: VaultOptions) {
       },
     }),
   );
-  const offJugs = jugs.map(({ spot, jug }) =>
-    interact.register({
+  jugs.forEach(({ spot, jug }) =>
+    ctx.register({
       id: spot.id,
       label: "Water jug",
       object: jug.object,
@@ -789,15 +841,20 @@ export function createVault(opts: VaultOptions) {
   const onDrop = (e: KeyboardEvent) => {
     if (e.code === "KeyE" && !e.repeat) grabber.release();
   };
-  window.addEventListener("keydown", onDrop);
+  ctx.listen("keydown", onDrop);
 
-  opts.highfives.then(
+  const highfives = readHighFives();
+  highfives.then(
     (n) => {
       count = n;
-      odometer = archive.placeOdometer(n);
+      if (String(n).length > odometer.slots) odometer = archive.placeOdometer(String(n).length);
+      archive.showOdometer(true);
       pushHud({ highfives: String(n) });
     },
-    () => pushHud({ highfives: "failed" }),
+    (err) => {
+      console.error("Failed to fetch high fives:", err);
+      pushHud({ highfives: "failed" });
+    },
   );
 
   const areaAt = (z: number): HudState["area"] => (z < ARCHIVE.z + ARCHIVE.r ? "archive" : z < FACE_Z ? "tunnel" : "antechamber");
@@ -808,7 +865,7 @@ export function createVault(opts: VaultOptions) {
     outgoing = { route, h, spot };
     setPhase("leaving");
   };
-  const shaftWalk = () => {
+  const shaftWalk = (): boolean => {
     heading.set(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
     const at = Math.hypot(feet.x, feet.z) < SHAFT.r && feet.x > 0.1 && Math.abs(feet.z) < SHAFT.rail && heading.x > 0.55;
     const c = character;
@@ -816,14 +873,18 @@ export function createVault(opts: VaultOptions) {
     if (climbing !== (c.mode === "fly")) c.fly(climbing);
     if (!climbing) {
       climbed = 0;
-      return;
+      return false;
     }
-    c.pitch = 1.35;
+    c.pitch = look.pitch < -0.35 ? -1.35 : 1.35;
     if (Math.abs(feet.y - climbed) > 0.42) {
       climbed = feet.y;
       audio.play("rung", 0.9 + hash(Math.round(feet.y * 3)) * 0.15);
     }
-    if (feet.y > SHAFT.hatch - 3 && edgeOpen("shaft", "vault")) leaveBy("/moon", { edge: "shaft", ...relative(shaftFrame, footPose()), phase: "climb" }, FOOT);
+    if (feet.y > SHAFT.hatch - SHAFT_CROSS && c.body.velocity.y > 0 && edgeOpen("shaft", "vault")) {
+      if (ctx.cross("shaft", footPose(), "climb")) return true;
+      c.body.velocity.y = Math.min(0, c.body.velocity.y);
+    }
+    return false;
   };
   const podEye = (out: THREE.Vector3) => pod.localToWorld(out.set(0, FREIGHT.eye, 0));
   const boardPod = () => {
@@ -896,10 +957,9 @@ export function createVault(opts: VaultOptions) {
     pocket.at("vault:version-door", atDoor && !rewind);
   };
 
-  let baseFov = 72;
   const lamplight = new THREE.PointLight("#ffd98a", 0, 7, 1.6);
   scene.add(lamplight);
-  const update = (dt: number) => {
+  const update = (dt: number): boolean => {
     time += dt;
     if (dropGrip) {
       dropGrip = false;
@@ -920,7 +980,7 @@ export function createVault(opts: VaultOptions) {
     if (interact.gripping && (interact.hovered?.id === "dial" || interact.hovered?.id === "wheel")) Object.assign(c.input, { x: 0, z: 0, jump: false });
     feet.copy(c.feet);
     findThings();
-    shaftWalk();
+    if (shaftWalk()) return true;
     grabber.aim(c.eye(1), aimDir());
     world.step(dt);
     world.sync();
@@ -977,11 +1037,11 @@ export function createVault(opts: VaultOptions) {
       if (blackout < 0) audio.play("lamp", 0.6);
     }
     shade();
-    if (odometer && !counted && archiveLevel > 0.4) {
+    if (count !== null && !counted && archiveLevel > 0.4) {
       counted = true;
-      odometer.roll(count!);
+      odometer.roll(count);
     }
-    odometer?.update(dt, () => audio.play("odometer"));
+    odometer.update(dt, () => audio.play("odometer"));
 
     flicker(ante.lampGlow, time);
     flicker(ante.capGlow, time * 0.4);
@@ -995,7 +1055,7 @@ export function createVault(opts: VaultOptions) {
 
     updateRide(dt);
 
-    c.place(camera, look.pitch, world.alpha, dt, { fov: baseFov, reduced: calm });
+    c.place(camera, look.pitch, world.alpha, dt, { fov: widenFov(72, camera.aspect), reduced: calm });
     if (ride) {
       const target = podEye(new THREE.Vector3());
       camera.position.copy(ride.up && ride.t < FREIGHT.board ? ride.eye.lerp(target, smooth(ride.t / FREIGHT.board)) : target);
@@ -1006,7 +1066,8 @@ export function createVault(opts: VaultOptions) {
       if (leaving.t > 0.75) {
         const { route, spot } = leaving;
         leaving.t = -Infinity;
-        opts.leave(route, spot);
+        saveSpot(spot);
+        shell?.leave(route);
       }
     }
     shake *= Math.exp(-dt * 7);
@@ -1019,49 +1080,23 @@ export function createVault(opts: VaultOptions) {
       if (noticeT <= 0) pushHud({ notice: null });
     }
     pushHud({ area: areaAt(feet.z) });
+    return false;
   };
-
-  const resize = () => {
-    fit(renderer, camera, opts.root, 72);
-    baseFov = camera.fov;
-  };
-  const ro = new ResizeObserver(resize);
-  ro.observe(opts.root);
-  resize();
 
   const wake = () => audio.wake();
-  opts.root.addEventListener("pointerdown", wake);
-  window.addEventListener("keydown", wake);
+  ctx.listen("pointerdown", wake);
+  ctx.listen("keydown", wake);
 
-  let raf = 0;
-  let sent = false;
-  let last = performance.now();
-  const frame = (now: number) => {
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    update(dt);
-    pocketHand.update(dt);
-    renderer.render(scene, camera);
-    if (!hud.ready) {
-      pushHud({ ready: true });
-      opts.rendered();
-    }
-    if (outgoing && !sent) {
-      sent = true;
-      opts.handoff(outgoing.route, outgoing.h, outgoing.spot);
+  let keep = 0;
+  const frame = (dt: number) => {
+    if (update(Math.min(0.05, dt))) return;
+    if (!hud.ready) pushHud({ ready: true });
+    keep += dt;
+    if (keep > 1) {
+      keep = 0;
+      saveSpot(spot());
     }
   };
-  const onVisibility = () => {
-    cancelAnimationFrame(raf);
-    audio.pause(document.hidden);
-    if (!document.hidden) {
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    }
-  };
-  document.addEventListener("visibilitychange", onVisibility);
-  onVisibility();
 
   const points: Record<string, () => THREE.Vector3> = {
     dial: () => door.dial.localToWorld(new THREE.Vector3(0, 0.28, 0.13)),
@@ -1089,7 +1124,7 @@ export function createVault(opts: VaultOptions) {
     return o.localToWorld(new THREE.Vector3(0, 0.45, 0));
   }
 
-  const test = {
+  const test: VaultTest = {
     teleport(x: number, z: number, yaw: number, pitch = 0) {
       character.teleport(new THREE.Vector3(x, 0, z));
       character.body.velocity.set(0, 0, 0);
@@ -1115,6 +1150,7 @@ export function createVault(opts: VaultOptions) {
     where() {
       return { x: feet.x, y: feet.y, z: feet.z, yaw: look.yaw };
     },
+    shaft: (h) => onRungs(h),
     putCapsule() {
       capsuleBody?.teleport(tube.mouth());
     },
@@ -1146,42 +1182,80 @@ export function createVault(opts: VaultOptions) {
     },
   };
 
+  const spot = (): Spot | null => {
+    if (leaving) return leaving.spot;
+    if (outgoing) return outgoing.spot;
+    if (phase === "fall" || phase === "ride" || character.mode === "fly") return null;
+    return { x: feet.x, z: feet.z, yaw: look.yaw };
+  };
+
+  function onRungs(h: Handoff) {
+    const p = absolute(shaftFrame, h);
+    character.teleport(new THREE.Vector3(...p.position));
+    character.body.velocity.set(...p.velocity);
+    look.set(Math.atan2(-p.look[0], -p.look[2]), Math.asin(Math.max(-1, Math.min(1, p.look[1]))));
+    climbed = p.position[1];
+    if (h.phase === "climb") {
+      character.fly(true);
+      setPhase("walk");
+    } else {
+      character.fly(false);
+      setPhase("fall");
+    }
+  }
+
+  const enter = (entry: Entry) => {
+    look.pitchRange = [-LOOK.pitch, LOOK.pitch];
+    audio.pause(false);
+    if (import.meta.env.DEV) window.__vault = test;
+    if (entry.kind === "cold") {
+      look.set(rest.yaw, rest.pitch);
+      return;
+    }
+    onRungs(entry.h);
+  };
+
+  yield;
   return {
-    spot(): Spot | null {
-      if (leaving) return leaving.spot;
-      if (outgoing) return outgoing.spot;
-      if (phase === "fall" || phase === "ride" || character.mode === "fly") return null;
-      return { x: feet.x, z: feet.z, yaw: look.yaw };
+    scene,
+    clear: palette.space,
+    feet: () => character.feet,
+    enter,
+    leave() {
+      saveSpot(FOOT);
+      grabber.release();
+      pocket.at("vault:version-door", false);
+      audio.pause(true);
+      if (import.meta.env.DEV && window.__vault === test) delete window.__vault;
     },
-    test,
-    destroy() {
-      cancelAnimationFrame(raf);
+    frame,
+    idle(dt) {
+      time += dt;
+      flicker(ante.lampGlow, time);
+      flicker(ante.capGlow, time * 0.4);
+    },
+    intercept,
+    attach(s) {
+      shell = s as Shell | null;
+      shell?.hud({ ...hud });
+    },
+    after() {
+      if (!outgoing || sent || !shell) return;
+      sent = true;
+      saveSpot(outgoing.spot);
+      shell.handoff(outgoing.route, outgoing.h);
+    },
+    pause: (hidden) => audio.pause(hidden),
+    dispose() {
       pocket.at("vault:version-door", false);
       offWatch();
-      offTargets.forEach((off) => off());
-      document.removeEventListener("visibilitychange", onVisibility);
-      opts.root.removeEventListener("pointerdown", wake);
-      window.removeEventListener("keydown", wake);
-      window.removeEventListener("keydown", onDrop);
-      ro.disconnect();
-      binding.dispose();
-      touch.dispose();
-      offJugs.forEach((off) => off());
-      offCrates.forEach((off) => off());
       grabber.release();
       jugs.forEach(({ jug }) => jug.dispose());
-      interact.dispose();
-      pocketHand.dispose();
       character.dispose();
       world.clear();
-      audio.destroy();
       disposeTree(scene);
-      disposeShared();
       glowTex.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
+      if (import.meta.env.DEV && window.__vault === test) delete window.__vault;
     },
   };
 }
-
-export type Vault = ReturnType<typeof createVault>;
