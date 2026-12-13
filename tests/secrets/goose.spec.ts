@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, readProbe } from "../support/fixtures";
+import { test, expect } from "../support/fixtures";
 import { navButton, openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
 import { secretsSourcePath } from "../support/secretHashes";
 
@@ -15,7 +15,7 @@ const say = async (page: Page, w: string) => {
   await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
 };
 
-const honks = async (page: Page) => (await readProbe(page)).played.filter((p) => p === "/sounds/kumquat.mp3").length;
+const honks = (page: Page) => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired.filter((id) => id === "/sounds/kumquat.mp3").length);
 
 async function meetTheGoose(page: Page, record = false) {
   await openHome(page);

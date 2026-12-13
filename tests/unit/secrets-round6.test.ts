@@ -38,33 +38,29 @@ describe("sandwich size", () => {
   });
 });
 
+const sound = vi.hoisted(() => ({ sample: vi.fn(), play: vi.fn() }));
+vi.mock("../../src/engine/sound", () => sound);
+const site = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("../../src/engine/audio/context", () => ({ siteAudio: () => site.ctx }));
+
 describe("the goose", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    sound.sample.mockClear();
   });
 
-  it("honks with one slowed sound played at its own pitch, not a time stretched one", async () => {
-    const made: Record<string, unknown>[] = [];
-    vi.stubGlobal(
-      "Audio",
-      class {
-        src: string;
-        played = 0;
-        constructor(s: string) {
-          this.src = s;
-          made.push(this as never);
-        }
-        play() {
-          this.played++;
-          return Promise.resolve();
-        }
-      },
-    );
+  it("honks through the site sound layer, slowed to a fifth without a pitch lock", async () => {
     const { honk, HONK } = await import("../../src/secrets/honk");
     honk();
     honk();
-    expect(made).toHaveLength(1);
-    expect(made[0]).toMatchObject({ src: HONK, preservesPitch: false, playbackRate: 0.2, played: 2 });
+    expect(sound.sample).toHaveBeenCalledTimes(2);
+    expect(sound.sample).toHaveBeenLastCalledWith(HONK, expect.objectContaining({ rate: 0.2 }));
+  });
+
+  it("leaves no sound of his own outside the site layer", () => {
+    for (const f of ["secrets/honk.ts", "secrets/spots/skein.ts", "secrets/spots/Gnome.tsx", "secrets/spots/Bell.tsx", "secrets/tune.ts", "utils/handlers.ts"]) {
+      expect(src(f), f).not.toMatch(/new Audio\b|new AudioContext|preservesPitch/);
+    }
   });
 
   it("is turned by a property that composes with the slide, so no keyframes change name mid swap", () => {
@@ -76,14 +72,9 @@ describe("the goose", () => {
     expect(keyframes).toContain("translate");
   });
 
-  it("is clicked into the same honk, not a separate synth", () => {
-    expect(src("secrets/honk.ts")).not.toMatch(/Oscillator|AudioContext/);
-    expect(src("utils/handlers.ts")).not.toMatch(/playbackRate = 0\.2/);
-  });
 });
 
 describe("the skein", async () => {
-  vi.stubGlobal("Audio", class {});
   const { flockSize, slot } = await import("../../src/secrets/spots/skein");
 
   it("doubles every flight and stops at sixty five", () => {
@@ -116,6 +107,40 @@ describe("the bell behind the card", async () => {
       expect(s.y - s.size / 2).toBeGreaterThan(card.top);
       expect(s.y + s.size / 2).toBeLessThan(card.top + card.height);
     }
+  });
+});
+
+describe("the gnome's tune", () => {
+  it("loops while a gnome is out and stops the moment the last one leaves", async () => {
+    vi.useFakeTimers();
+    const stopped: number[] = [];
+    let made = 0;
+    const node = () => ({ gain: { value: 0 }, connect: () => undefined });
+    const ctx = {
+      decodeAudioData: async () => ({ duration: 1.2 }),
+      createGain: node,
+      createBufferSource: () => {
+        const id = made++;
+        return { ...node(), buffer: null, onended: null, start: () => undefined, stop: () => stopped.push(id) };
+      },
+    };
+    site.ctx = ctx;
+    vi.stubGlobal("fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+    sound.play.mockImplementation((_id: string, build: (c: unknown, out: unknown, t: number) => number) => build(ctx, node(), 0));
+    const { startTune, stopTune } = await import("../../src/secrets/tune");
+    startTune("gnome");
+    startTune("persona");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sound.play).toHaveBeenCalledTimes(1);
+    stopTune("persona");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sound.play).toHaveBeenCalledTimes(2);
+    expect(stopped).toEqual([]);
+    stopTune("gnome");
+    expect(stopped).toEqual([0, 1]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sound.play).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });
 

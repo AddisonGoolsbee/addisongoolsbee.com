@@ -6,6 +6,7 @@ import { palette } from "../../palette";
 import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
 import { moonFree } from "./moonFree";
+import { play } from "../../engine/sound";
 
 export const BELL = "service-bell";
 const OWNER = "card-bell";
@@ -24,28 +25,26 @@ export function bellSpot(card: { left: number; top: number; width: number; heigh
   return { x, y, size };
 }
 
-let ctx: AudioContext | undefined;
 export const BELL_PARTIALS = [1, 2.76, 5.4, 8.93];
 
-function ring(strength: number) {
-  ctx ??= new AudioContext();
-  if (ctx.state === "suspended") void ctx.resume();
-  const t = ctx.currentTime + 0.01;
-  const out = ctx.createGain();
-  out.gain.value = 0.18 * Math.min(1, 0.35 + strength);
-  out.connect(ctx.destination);
-  BELL_PARTIALS.forEach((k, i) => {
-    const osc = ctx!.createOscillator();
-    const env = ctx!.createGain();
-    osc.frequency.value = 1240 * k;
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.exponentialRampToValueAtTime(1 / (i + 1), t + 0.004);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + 1.6 / (i + 1));
-    osc.connect(env).connect(out);
-    osc.start(t);
-    osc.stop(t + 1.7);
+const ring = (strength: number) =>
+  play("card.bell", (ctx, dest, t) => {
+    const out = ctx.createGain();
+    out.gain.value = 0.18 * Math.min(1, 0.35 + strength);
+    out.connect(dest);
+    BELL_PARTIALS.forEach((k, i) => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.frequency.value = 1240 * k;
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.exponentialRampToValueAtTime(1 / (i + 1), t + 0.004);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.6 / (i + 1));
+      osc.connect(env).connect(out);
+      osc.start(t);
+      osc.stop(t + 1.7);
+    });
+    return t + 1.7;
   });
-}
 
 export default function Bell() {
   let el!: HTMLDivElement;

@@ -3,6 +3,7 @@ import type { Handle, Stage } from "../../engine/physics2d/stage";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
 import { HONK } from "../honk";
+import { sample } from "../../engine/sound";
 import { LAYERS } from "../../engine/physics2d/layers";
 import { moonFree } from "./moonFree";
 
@@ -42,15 +43,7 @@ interface Feather {
 }
 
 let flights = 0;
-const voices = Array.from({ length: 3 }, () => Object.assign(new Audio(HONK), { preservesPitch: false, volume: 0.35 }));
-let voice = 0;
-
-function call(rate: number) {
-  const a = voices[voice++ % voices.length];
-  a.playbackRate = rate;
-  a.currentTime = 0;
-  a.play().catch((err) => console.error("Failed to play sound:", err));
-}
+const call = (rate: number) => sample(HONK, { rate, gain: 0.35 });
 
 type P = [number, number][];
 const BODY: P = [[-0.5, 0], [-0.3, -0.12], [0.15, -0.14], [0.36, -0.06], [0.38, 0.04], [0.1, 0.14], [-0.35, 0.1]];
