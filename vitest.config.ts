@@ -4,7 +4,8 @@ import solidPlugin from "vite-plugin-solid";
 export default defineConfig({
   plugins: [solidPlugin()],
   test: {
-    include: ["tests/unit/**/*.test.{ts,tsx}"],
+    include: ["tests/unit/**/*.test.{ts,tsx}", "tests/arcade-bots/**/*.test.ts"],
     environment: "jsdom",
+    environmentMatchGlobs: [["tests/arcade-bots/**", "node"]],
   },
 });
