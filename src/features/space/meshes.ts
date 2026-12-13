@@ -201,3 +201,35 @@ export const berryPlanetMesh = () =>
 
 export const berryMoonletMesh = () =>
   buildRock({ detail: 0, bumps: 0.3, craters: [], base: rgb("crystal"), floor: rgb("crystal") });
+
+export const BULBS = 12;
+export const CHASE = 3;
+
+function bulbs(pick: (i: number) => boolean, radius: number, size: number, color: PaletteName) {
+  const soup = new Soup();
+  for (let i = 0; i < BULBS; i++) {
+    if (!pick(i)) continue;
+    const a = (i / BULBS) * Math.PI * 2;
+    const c: V = [Math.cos(a) * radius, 0, Math.sin(a) * radius];
+    const axes: V[] = [
+      [size, 0, 0],
+      [0, size, 0],
+      [0, 0, size],
+    ];
+    for (const sx of [1, -1])
+      for (const sy of [1, -1])
+        for (const sz of [1, -1]) {
+          const p = [mul(axes[0], sx), mul(axes[1], sy), mul(axes[2], sz)].map((d) => add(c, d)) as [V, V, V];
+          soup.tri(p[0], p[1], p[2], [sx, sy, sz], shade(rgb(color), sy > 0 ? 1 : 0.8));
+        }
+  }
+  return soup.mesh();
+}
+
+export const berryBeltMesh = () =>
+  merge(
+    ringMesh({ segments: BULBS * 2, thickness: 0.12, bands: [[0.98, "ink", 1], [1.2, "ink", 1]] }),
+    bulbs(() => true, 1.24, 0.1, "dusk"),
+  );
+
+export const berryLitMesh = (phase: number) => bulbs((i) => i % CHASE === phase, 1.25, 0.15, "cream");

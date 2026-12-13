@@ -217,7 +217,7 @@ test.describe("arcade room", () => {
     await expect.poll(shared).toEqual(["running open"]);
   });
 
-  test("the game plays on the cabinet's own screen with the room around it", async ({ page }) => {
+  test("the game fills the view on a dark backdrop with no cabinet around it", async ({ page }) => {
     await page.goto("/arcade?game=juggle");
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
     const screen = await page.evaluate(() => (window as unknown as { __arcade: { screen(): { width: number; height: number; transform: string } } }).__arcade.screen());
@@ -225,8 +225,10 @@ test.describe("arcade room", () => {
     expect(screen.transform).toMatch(/^matrix3d\(/);
     const stage = (await page.getByTestId("arcade-stage").boundingBox())!;
     const view = page.viewportSize()!;
-    expect(stage.height).toBeLessThan(view.height * 0.7);
+    expect(stage.height).toBeGreaterThan(view.height * 0.9);
     expect(Math.abs(stage.x + stage.width / 2 - view.width / 2)).toBeLessThan(4);
+    await expect(page.getByTestId("arcade-backdrop")).toHaveCSS("opacity", "1");
+    await expect(page.getByTestId("arcade-backdrop")).toBeInViewport({ ratio: 1 });
     const pills = [page.getByTestId("arcade-exit"), page.getByTestId("arcade-best").locator("..")];
     for (const [width, height] of [[844, 390], [700, 500], [900, 300], [390, 844], [1440, 900]]) {
       await page.setViewportSize({ width, height });
@@ -237,7 +239,7 @@ test.describe("arcade room", () => {
             const b = (await p.boundingBox())!;
             return b.x + b.width <= s.x || b.x >= s.x + s.width || b.y + b.height <= s.y || b.y >= s.y + s.height;
           }));
-          return clear.every(Boolean) && s.y >= 0 && s.y + s.height <= height && (height >= 600 || s.height > height * 0.6);
+          return clear.every(Boolean) && s.y >= 0 && s.y + s.height <= height && (s.height > height * 0.95 || s.width > width * 0.95 || s.width >= width - 280);
         }, { message: `${width}x${height}` })
         .toBe(true);
     }
@@ -256,6 +258,7 @@ test.describe("arcade room", () => {
           document.body.dataset.reduced = q.get("reduced");
           addEventListener("keydown", (e) => {
             if (e.key === "s") parent.postMessage({ arcade: "score", score: 42 }, location.origin);
+            if (e.key === "l") parent.postMessage({ arcade: "legend", open: true }, location.origin);
             if (e.key === "Escape") parent.postMessage({ arcade: "exit" }, location.origin);
           });
         </script></body>`,
@@ -264,13 +267,37 @@ test.describe("arcade room", () => {
     await page.goto("/arcade?game=stub-frame-0");
     const frame = page.frameLocator("[data-testid=arcade-frame]");
     await expect(frame.locator("body")).toHaveAttribute("data-reduced", /[01]/);
+    const legend = page.getByTestId("arcade-legend");
+    await expect(legend).toHaveAttribute("data-open", "true");
     await page.getByTestId("arcade-frame").click();
+    await expect(legend).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("l");
+    await expect(legend).toHaveAttribute("data-open", "true");
     await page.keyboard.press("s");
+    await expect(legend).toHaveAttribute("data-open", "false");
     await expect(page.getByTestId("arcade-best")).toHaveText("42");
     expect(await page.evaluate(() => localStorage.getItem("arcade:stub-frame-0:best"))).toBe("42");
     await page.keyboard.press("Escape");
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
     await expect(page.getByTestId("arcade-frame")).toHaveCount(0);
+  });
+
+  test("a game opens with its goal and keys on the shared legend, and the first key closes it", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    const legend = page.getByTestId("arcade-legend");
+    await expect(legend).toHaveAttribute("data-open", "true");
+    await expect(legend).toContainText("Juggle");
+    await expect(legend).toContainText("Keep every ball in the air");
+    await expect(legend.getByText("ESC", { exact: true })).toBeVisible();
+    await expect(legend.getByText("leave", { exact: true })).toBeVisible();
+    const card = (await legend.locator(".paper").boundingBox())!;
+    const stage = (await page.getByTestId("arcade-stage").boundingBox())!;
+    expect(card.x).toBeGreaterThanOrEqual(stage.x);
+    expect(card.x + card.width).toBeLessThanOrEqual(stage.x + stage.width);
+    await page.keyboard.press("ArrowLeft");
+    await expect(legend).toHaveAttribute("data-open", "false");
+    await expect(legend).toHaveCSS("opacity", "0");
   });
 
   test("a DEV solo route runs one game alone at its cabinet size", async ({ page }) => {

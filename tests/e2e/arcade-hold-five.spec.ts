@@ -7,7 +7,7 @@ test.describe(id, () => {
   test("antes a coin, raises once, holds, redraws and keeps the coin count as the best", async ({ page }) => {
     await solo(page, id);
     await painted(page, id);
-    await expect(page.getByText(/click|press|drag|swipe|tap to|WASD/i)).toHaveCount(0);
+    await expect(page.getByTestId("arcade-stage").getByText(/click|press|drag|swipe|tap to|WASD/i)).toHaveCount(0);
     const g = game(page, id);
     await page.keyboard.press("Space");
     await expect(g).toHaveAttribute("data-state", "hold");
