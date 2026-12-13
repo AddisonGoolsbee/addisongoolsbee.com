@@ -63,6 +63,7 @@ export const WORDS: Record<string, () => void> = {
   "upside-swap": flip({ channel: "name", id: "upside" }),
   invert: flip({ channel: "filter", id: "invert" }),
   gnome: flip({ channel: "marks", id: "gnome" }),
+  skein: () => void import("./spots/skein").then((m) => m.migrate()),
   spectrogram: () => {
     pocket.unlock("party-blob");
     setPartyModeActive(true);
@@ -150,6 +151,7 @@ const NAMES: Record<string, string> = {
   "cast-troll": "The Better Goolsbee",
   belly: "Blackmail",
   spectrogram: "Seen, Not Heard",
+  skein: "Migration",
   super: "The Last One",
   "cookie-1": "First Cookie",
   "cookie-2": "Second Cookie",
