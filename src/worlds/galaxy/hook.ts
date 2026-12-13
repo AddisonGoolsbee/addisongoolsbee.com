@@ -4,7 +4,8 @@ import type { Look } from "../../engine/look";
 import type { Runtime } from "./kit/runtime";
 
 export interface HookOptions {
-  root: HTMLElement;
+  root(): HTMLElement | null;
+  canvas: HTMLCanvasElement;
   events: string[];
   world: World;
   character: CharacterController;
@@ -19,7 +20,6 @@ export interface HookOptions {
   glints: Set<string>;
   pause(on: boolean): void;
   simulate(dt: number, input: MoveInput): void;
-  render(): void;
   start(planet: string): void;
   clear(): void;
   onPiece(fn: (id: string) => void): () => void;
@@ -157,7 +157,6 @@ export function createHook(o: HookOptions) {
       for (let i = 0; i < n; i++) o.simulate(1 / 60, input);
     }
     o.simulate(1 / 60, inputOf([]));
-    o.render();
     return observe(goal);
   };
 
@@ -189,14 +188,16 @@ export function createHook(o: HookOptions) {
     },
     screen(p: number[]) {
       const q = new Vector3(p[0], p[1], p[2]).project(o.camera);
-      return [((q.x + 1) / 2) * o.root.clientWidth, ((1 - q.y) / 2) * o.root.clientHeight];
+      return [((q.x + 1) / 2) * o.canvas.clientWidth, ((1 - q.y) / 2) * o.canvas.clientHeight];
     },
   };
-  if (import.meta.env.DEV) (window as unknown as { __galaxy: typeof api }).__galaxy = api;
+  const slot = window as unknown as { __galaxy?: typeof api };
 
   const write = () => {
     frames++;
-    const ds = o.root.dataset;
+    const root = o.root();
+    if (!root) return;
+    const ds = root.dataset;
     const s: Record<string, string | number | boolean> = {
       ready: 1,
       frame: frames,
@@ -225,8 +226,11 @@ export function createHook(o: HookOptions) {
 
   return {
     write,
+    install() {
+      if (import.meta.env.DEV) slot.__galaxy = api;
+    },
     dispose() {
-      if (import.meta.env.DEV) delete (window as unknown as { __galaxy?: unknown }).__galaxy;
+      if (import.meta.env.DEV && slot.__galaxy === api) delete slot.__galaxy;
     },
   };
 }

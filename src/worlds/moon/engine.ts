@@ -11,11 +11,11 @@ import { SAVED_PRINTS, load, loadHere, loadMuted, store, storeHere, type Here, t
 import { cardFonts } from "./scene/card";
 import { plant, frame as surfaceFrame } from "./scene/props";
 import { createSound, type Sound } from "./sound";
-import { CARD_DIR, HATCH, HENGE, PAD, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
+import { CARD_DIR, HATCH, HENGE, PAD, PAD_EXIT, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
 import { buildWorld, disposeScene } from "./world";
 import { still, type Handoff } from "../../engine/handoff";
-import { absolute, basis, frameOf, relative } from "../../engine/portals";
+import { absolute, basis, frameOf } from "../../engine/portals";
 import { createBeaconRide } from "../lighthouse/beacon";
 import { edgeOpen } from "../../secrets/keys";
 
@@ -33,7 +33,7 @@ export interface Hud {
 
 const PAD_ZONE = 1.3;
 const SHAFT_HANDOFF = 3.1;
-const PAD_EXIT = 60;
+const LAUNCH = (reduced: boolean) => (reduced ? 40 : 10);
 const POD_TILT = 0.7;
 const POD_SEAT = new THREE.Vector3(0, 1.15, -0.2);
 const POD_TOUCH = 2;
@@ -60,7 +60,7 @@ export const arrivalFor = (cold: Cold | null): Arrival => {
 
 export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
   const { reduced: reducedMotion, camera, renderer, look, controls, touch, interact } = ctx;
-  const sound = createSound(loadMuted());
+  const sound = createSound();
   ctx.own(() => sound.close());
   let hud: Hud | null = null;
   const view = yield* buildWorld(reducedMotion, innerWidth < innerHeight ? "tall" : "wide");
@@ -118,6 +118,15 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
 
   let mode: Mode = "intro";
   let descent: { alt: number; side: V3; time: number; t: number } | null = null;
+  function descend(h: Handoff) {
+    const pose = absolute(frameOf("moon-pad", "moon"), h);
+    stand(v(padBase), pose.look, Math.asin(Math.max(-1, Math.min(1, dot(pose.look, padUp)))));
+    const rel = sub(pose.position, a(character.feet));
+    const alt = Math.max(0.5, dot(rel, padUp));
+    const speed = Math.max(1, -dot(pose.velocity, padUp));
+    descent = { alt, side: tangent(rel, padUp), time: reducedMotion ? 0.4 : Math.min(6, Math.max(1.2, (2 * alt) / speed)), t: 0 };
+    mode = "descend";
+  }
   const podFrame = frameOf("pod", "moon");
   const podUp = v(podFrame.up);
   const podFwd = v(podFrame.forward);
@@ -155,13 +164,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     standInLoft(loftArrive, loftOut, -0.3);
     mode = "play";
   } else if (arrival.kind === "handoff" && arrival.h.edge === "moon-pad") {
-    const pose = absolute(frameOf("moon-pad", "moon"), arrival.h);
-    const rel = sub(pose.position, padBase);
-    const alt = Math.max(0.5, dot(rel, padUp));
-    stand(v(padBase), pose.look, Math.asin(Math.max(-1, Math.min(1, dot(pose.look, padUp)))));
-    const speed = Math.max(1, -dot(pose.velocity, padUp));
-    descent = { alt, side: tangent(rel, padUp), time: reducedMotion ? 0.4 : Math.min(6, Math.max(1.2, (2 * alt) / speed)), t: 0 };
-    mode = "descend";
+    descend(arrival.h);
   } else if (arrival.kind === "handoff" && arrival.h.edge === "pod") {
     stand(ground(addScaled(a(podSite), podOut, 1.7)), podOut, -0.1);
     if (reducedMotion) {
@@ -484,7 +487,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     const up = a(character.up);
     if (character.jumps !== jumped) {
       jumped = character.jumps;
-      if (mode === "play" && onPad() && edgeOpen("moon-pad", "moon")) {
+      if (mode === "play" && onPad() && edgeOpen("moon-pad", "moon") && ctx.ready("galaxy")) {
         complete("pad");
         startLaunch();
       }
@@ -776,19 +779,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       return;
     }
     const up = v(padUp);
-    if (mode === "launch") {
-      const accel = reducedMotion ? 40 : 10;
-      const alt = 0.5 * accel * launchT * launchT;
-      camera.position.addScaledVector(up, alt);
-      if (alt >= PAD_EXIT && !pendingLeave)
-        pendingLeave = {
-          route: "/galaxy",
-          h: {
-            edge: "moon-pad",
-            ...relative(frameOf("moon-pad", "moon"), { position: a(character.feet.addScaledVector(up, alt)), look: a(camera.getWorldDirection(new THREE.Vector3())), velocity: a(up.clone().multiplyScalar(accel * launchT)) }),
-          },
-        };
-    }
+    if (mode === "launch") camera.position.addScaledVector(up, 0.5 * LAUNCH(reducedMotion) * launchT * launchT);
     if (mode === "descend" && descent) {
       descent.t += dt;
       const k = (1 - Math.min(1, descent.t / descent.time)) ** 2;
@@ -927,6 +918,11 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       introHurry ||= introInput.x !== 0 || introInput.z !== 0 || introInput.jump;
     }
     placeCamera(dt, introHurry);
+    if (mode === "launch" && 0.5 * LAUNCH(reducedMotion) * launchT * launchT >= PAD_EXIT) {
+      const lift = character.eye(1, eye).sub(character.feet);
+      const pose = { position: a(camera.position.clone().sub(lift)), look: a(camera.getWorldDirection(new THREE.Vector3())), velocity: a(v(padUp).multiplyScalar(LAUNCH(reducedMotion) * launchT)) };
+      if (ctx.cross("moon-pad", pose, "ride")) return;
+    }
     beacon.frame();
     placeProps(dt);
     sky();
@@ -985,8 +981,10 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   };
   const enter = (entry: Entry) => {
     look.pitchRange = [-1.5, 1.5];
+    sound.setMuted(loadMuted());
     if (import.meta.env.DEV) (window as unknown as { __moon: typeof probe }).__moon = probe;
     if (entry.kind === "cold") look.set(0, restPitch);
+    else if (entry.h.edge === "moon-pad") descend(entry.h);
     else onRungs(entry.h);
   };
 
@@ -998,6 +996,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     enter,
     leave() {
       persist();
+      sound.hold("mute", false);
       grabber.release();
       character.hideShadow();
       touchShown = true;
@@ -1011,6 +1010,11 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       sky();
     },
     intercept,
+    neighbour(id, ready) {
+      if (id !== "galaxy") return;
+      stars.far.visible = !ready;
+      view.shoal.group.visible = !ready;
+    },
     attach(h) {
       hud = h as Hud | null;
       hud?.connect(sound);

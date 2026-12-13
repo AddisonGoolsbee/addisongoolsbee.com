@@ -1,10 +1,12 @@
 import { A, useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
-import { take } from "../../engine/handoff";
-import { startGalaxy } from "./game";
+import { leave, take } from "../../engine/handoff";
+import { attachPlace, detachPlace, realmCanvas, realmOn } from "../../engine/realm";
+import { REALM_CONFIG } from "../realm";
+import type { Hud } from "./game";
 import { TITLE } from "./layout";
 import { loadMuted, storeMuted } from "./save";
-import { createSound } from "./sound";
+import type { Sound } from "./sound";
 
 const PAGE = "The shoal | Addison Goolsbee";
 
@@ -33,17 +35,17 @@ const Glint = () => (
 const Galaxy: Component = () => {
   const navigate = useNavigate();
   const handoff = take();
+  const walkedIn = realmOn("galaxy");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff ? 0 : 1, ms: 900 });
+  const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff || walkedIn ? 0 : 1, ms: 900 });
   const [muted, setMuted] = createSignal(loadMuted());
-  const [title, setTitle] = createSignal(handoff?.edge === "moon-pad");
+  const [title, setTitle] = createSignal(false);
   const [lit, setLit] = createSignal(0);
   const [glints, setGlints] = createSignal(0);
   const [pop, setPop] = createSignal(0);
   const [named, setNamed] = createSignal("");
   let root!: HTMLDivElement;
-  let canvas!: HTMLCanvasElement;
-  const sound = createSound(muted());
+  let sound: Sound | null = null;
   const previous = document.title;
   const timers: number[] = [];
 
@@ -51,33 +53,33 @@ const Galaxy: Component = () => {
     const next = !muted();
     setMuted(next);
     storeMuted(next);
-    sound.setMuted(next);
+    sound?.setMuted(next);
   };
 
   onMount(() => {
     document.title = PAGE;
-    const game = startGalaxy({
+    const hud: Hud = {
       root,
-      canvas,
-      reducedMotion,
-      arrival: handoff,
-      sound,
-      navigate,
-      hud: {
-        fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
-        started: () => timers.push(window.setTimeout(() => setTitle(false), 1400)),
-        lit: (n, _total, name) => {
-          if (n > lit() && name) {
-            setPop((p) => p + 1);
-            setNamed(name);
-            timers.push(window.setTimeout(() => setNamed(""), 2600));
-          }
-          setLit(n);
-        },
-        glints: setGlints,
+      connect(s) {
+        sound = s;
+        s.setMuted(muted());
       },
-    });
-    requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : 900 }));
+      handoff: (route, h) => leave(navigate, route, h, realmCanvas()!),
+      fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
+      title: () => setTitle(true),
+      started: () => timers.push(window.setTimeout(() => setTitle(false), 1400)),
+      lit: (n, _total, name) => {
+        if (n > lit() && name) {
+          setPop((p) => p + 1);
+          setNamed(name);
+          timers.push(window.setTimeout(() => setNamed(""), 2600));
+        }
+        setLit(n);
+      },
+      glints: setGlints,
+    };
+    attachPlace(REALM_CONFIG, "galaxy", navigate, hud, handoff);
+    if (!walkedIn) requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : 900 }));
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (e.code === "KeyM") toggleMute();
@@ -86,8 +88,8 @@ const Galaxy: Component = () => {
     onCleanup(() => {
       window.removeEventListener("keydown", onKey);
       timers.forEach(clearTimeout);
-      game.dispose();
-      sound.dispose();
+      detachPlace("galaxy");
+      sound = null;
       document.title = previous;
     });
   });
@@ -99,8 +101,7 @@ const Galaxy: Component = () => {
   const pill = "press pointer-events-auto rounded-full font-semibold shadow-[0_2px_0_rgba(5,7,15,0.35),0_0_0_2px_rgba(5,7,15,0.35)]";
 
   return (
-    <div ref={root} data-testid="galaxy-world" class="fixed inset-0 overflow-hidden bg-space select-none font-display text-starlight" style={{ "touch-action": "none", "-webkit-user-select": "none" }}>
-      <canvas ref={canvas} data-testid="galaxy-canvas" class="absolute inset-0 w-full h-full block outline-none" />
+    <div ref={root} data-testid="galaxy-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>
 
       <div class="absolute inset-x-0 top-[34%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: title() ? 1 : 0 }}>
         <h1 class="text-6xl sm:text-8xl font-semibold tracking-tight text-moonlit motion-safe:animate-pop-in drop-shadow-[0_6px_30px_rgba(255,207,63,0.35)]">{TITLE}</h1>

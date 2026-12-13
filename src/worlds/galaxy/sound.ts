@@ -3,14 +3,12 @@ import { setJugMuted } from "../../engine/props/jug";
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
-export function createSound(muted: boolean) {
+export function createSound() {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
-  let isMuted = muted;
-  setJugMuted(muted);
+  let isMuted = false;
   const audio = createWorldAudio();
-  audio.hold("mute", muted);
 
   const ensure = () => {
     const shared = audio.ctx;

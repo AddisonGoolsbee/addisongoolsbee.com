@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from "three";
 import { frameQuaternion } from "../../engine/physics3d";
 import { ROUTES, absolute, frameOf, relative, type EdgeId, type Relative, type V3 } from "../../engine/portals";
 import { facing, mix, on, toward } from "./kit/place";
+import { PAD_EXIT } from "../moon/terrain";
 import { BERRY, MOON, RING, WICK } from "./layout";
 import { CARD, PERIGEE, fromStation, inGalaxy } from "./sky";
 import type { Spot } from "./kit/types";
@@ -52,7 +53,7 @@ const exits: Omit<Exit, "time">[] = [
     route: ROUTES.moon,
     dir: mix([toward(WICK.center, MOON.center), 1.4], [Y, 1]),
     tint: "moon",
-    end: { offset: [0, 9, 0], yaw: 0, pitch: -0.6, velocity: [0, -2.5, 0] },
+    end: { offset: [0, PAD_EXIT, 0], yaw: 0, pitch: -0.9, velocity: [0, -24, 0] },
     via: [],
   },
   {

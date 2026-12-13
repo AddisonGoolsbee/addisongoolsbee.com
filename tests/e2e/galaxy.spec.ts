@@ -192,19 +192,23 @@ test.describe("the shoal", () => {
     await expect(page.getByTestId("galaxy-named")).toBeVisible();
   });
 
-  test("the moon bloom flies you to the moon and hands off just over the launch pad, which the moon lands you on", async ({ page }) => {
+  test("the moon bloom flies you down to the moon and over the launch pad, which the moon lands you on, without a cut", async ({ page }) => {
     const pushed = await recordPushes(page);
     await play(page);
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("moon"), null, { timeout: 60_000 });
+    await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await leaveBy(page, "wick-moon");
     await expect(world(page)).toHaveAttribute("data-mode", "leave");
-    await expect(page).toHaveURL(/\/moon$/, { timeout: 20_000 });
-    const [h] = await pushed();
-    expect(h.edge).toBe("moon-pad");
-    [0, 9, 0].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 0));
-    expect(h.velocity[1]).toBeLessThan(0);
-    expect(h.velocity[1]).toBeGreaterThan(-6);
-    await expect(page.getByTestId("moon-world")).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
-    await expect(page.getByTestId("moon-world")).toHaveAttribute("data-place", "pad");
+    await expect(page).toHaveURL(/\/moon$/, { timeout: 30_000 });
+    const moon = page.getByTestId("moon-world");
+    await expect(moon).toHaveAttribute("data-mode", "descend");
+    expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await pushed()).toEqual([]);
+    expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
+    await expect(page.getByTestId("moon-canvas")).toBeVisible();
+    await expect(moon).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+    await expect(moon).toHaveAttribute("data-place", "pad");
   });
 
   test("the card bloom flies you into the bio card and hands off to the home page", async ({ page }) => {
@@ -290,6 +294,7 @@ test.describe("the shoal", () => {
   test("Home returns to the site and leaves nothing running", async ({ page }) => {
     await play(page);
     const root = await world(page).elementHandle();
+    const canvas = await page.getByTestId("galaxy-canvas").elementHandle();
     await page.evaluate(() => document.exitPointerLock());
     await page.getByTestId("galaxy-home").click();
     await expect(page).toHaveURL(/\/$/);
@@ -298,6 +303,7 @@ test.describe("the shoal", () => {
     const frame = await root!.evaluate((el: HTMLElement) => el.dataset.frame);
     await page.waitForTimeout(600);
     expect(await root!.evaluate((el: HTMLElement) => el.dataset.frame)).toBe(frame);
-    expect(await root!.evaluate((el: HTMLElement) => el.querySelector("canvas")!.getContext("webgl2")!.isContextLost())).toBe(true);
+    expect(await canvas!.evaluate((el: HTMLCanvasElement) => el.getContext("webgl2")!.isContextLost())).toBe(true);
+    await expect(page.getByTestId("realm")).toHaveCount(0);
   });
 });

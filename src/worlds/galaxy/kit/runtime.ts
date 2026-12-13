@@ -41,9 +41,17 @@ export interface RuntimeOptions {
 
 export type Runtime = ReturnType<typeof createRuntime>;
 
+export function createRuntime(o: RuntimeOptions) {
+  const build = buildRuntime(o);
+  for (;;) {
+    const r = build.next();
+    if (r.done) return r.value;
+  }
+}
+
 const flightTime = (a: Vector3, b: Vector3) => Math.min(3.4, Math.max(1.6, a.distanceTo(b) / 12));
 
-export function createRuntime(o: RuntimeOptions) {
+export function* buildRuntime(o: RuntimeOptions) {
   const { world, character, moves, kit } = o;
   const owner: string[] = [];
   const spots = new Map<string, Spot & { planet: string }>();
@@ -228,6 +236,7 @@ export function createRuntime(o: RuntimeOptions) {
       },
     };
     planet.build(b);
+    yield;
   }
 
   const take = (item: string) => {
@@ -490,6 +499,9 @@ export function createRuntime(o: RuntimeOptions) {
     },
     finds,
     jugs,
+    away() {
+      for (const id of places) pocket.at(id, false);
+    },
     dispose() {
       offMoves();
       offs.forEach((off) => off());

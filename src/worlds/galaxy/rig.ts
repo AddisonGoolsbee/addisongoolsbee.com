@@ -46,6 +46,9 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
   return {
     update,
     pivot,
+    match(value: number) {
+      fov = value;
+    },
     get distance() {
       return distance;
     },

@@ -130,6 +130,7 @@ export function createSights(kit: Kit, shape: CardShape) {
   for (const p of parts) group.add(p.group);
   return {
     group,
+    card: bio.group,
     fonts: bio.fonts,
     update: (t: number, still: boolean) => parts.forEach((p) => p.update(t, still)),
   };
