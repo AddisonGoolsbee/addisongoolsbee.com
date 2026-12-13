@@ -1,5 +1,5 @@
 import { acquireStage, onTick, releaseStage, wakeStage } from "../../engine/physics2d/loop";
-import type { PortraitHandle, PortraitSwap } from "./bus";
+import { explodePortrait, type PortraitHandle, type PortraitSwap } from "./bus";
 import { loadFacets } from "./load";
 import { createRenderer, type Renderer } from "./renderer";
 import type { FacetSet } from "./sampler";
@@ -30,7 +30,7 @@ export interface PortraitControllerOptions {
 export interface PortraitController extends PortraitHandle {
   start(src: string): void;
   prepare(src: string): void;
-  reveal(x: number, y: number): Promise<void>;
+  reveal(): Promise<void>;
   sync(src: string): void;
   attachImage(img: HTMLImageElement | undefined): void;
   redraw(): void;
@@ -312,7 +312,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       void beginSwap(src).finish();
     },
     prepare,
-    async reveal(x, y) {
+    async reveal() {
       if (live || !pending) return;
       live = true;
       expected = pending.src;
@@ -326,10 +326,13 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       measure();
       sim.assemble(f, { launch: false, instant: true });
       if (!calm) qualityStart = performance.now();
+      if (!calm) sim.explode();
+      draw();
       setMode("particles");
       launchLoose();
+      markMoving();
       wake(0);
-      fling(x, y);
+      if (!calm) explodePortrait(sim.rect.x + sim.rect.w / 2, sim.rect.y + sim.rect.h / 2, Math.max(sim.rect.w, sim.rect.h));
     },
     sync(src) {
       if (!live) prepare(src);

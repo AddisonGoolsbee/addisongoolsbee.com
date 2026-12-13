@@ -449,6 +449,7 @@ html[data-alt] .alt-show {
 
 img[data-portrait="particles"] {
   opacity: 0 !important;
+  transition: none;
 }
 
 div[data-quad] > img {
@@ -531,10 +532,30 @@ img[data-turned] {
   border-radius: 0;
   line-height: 1;
   text-align: center;
+  animation-name: star-swell;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes star-swell {
+  0%,
+  100% {
+    scale: 0.35;
+  }
+  50% {
+    scale: var(--peak);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star[data-sprite] {
+    animation: none;
+  }
 }
 
 img[data-echo] {
   opacity: 0 !important;
+  transition: none;
 }
 
 [data-settled].animate-slide-up {

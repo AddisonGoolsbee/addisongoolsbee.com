@@ -18,10 +18,13 @@ const RESTORE_AT = 20;
 let handle: PortraitHandle | null = null;
 let presses = 0;
 const [prepared, setPrepared] = createSignal(false);
-const [burst, setBurst] = createSignal<{ x: number; y: number } | null>(null);
+const [burst, setBurst] = createSignal(false);
+const [explosion, setExplosion] = createSignal<{ x: number; y: number; size: number } | null>(null);
 
 export const portraitPrepared = prepared;
 export const portraitBurst = burst;
+export const highFiveExplosion = explosion;
+export const explodePortrait = (x: number, y: number, size: number) => setExplosion({ x, y, size });
 
 export function connectPortrait(h: PortraitHandle) {
   handle = h;
@@ -47,6 +50,10 @@ export function highFivePortrait(x: number, y: number) {
     return resetPortrait();
   }
   if (presses === PREPARE_AT) setPrepared(true);
-  if (presses === REVEAL_AT) setBurst({ x, y });
-  else handle?.fling(x, y);
+  if (presses !== REVEAL_AT) {
+    handle?.fling(x, y);
+    return false;
+  }
+  setBurst(true);
+  return true;
 }

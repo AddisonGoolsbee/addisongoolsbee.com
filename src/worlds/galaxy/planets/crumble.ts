@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Mesh, OctahedronGeometry, Quaternion, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { convex, planet, sphere, type Body } from "../../../engine/physics3d";
 import { faceted, paint, rock, withOutline } from "../../../engine/style";
 import { halo, orient } from "../kit/art";
@@ -80,6 +81,14 @@ export const crumble: Planet = {
       b.world.bind(body, mesh);
       b.add(mesh);
       return { dir, points, r0: hull.center.length(), body, mesh, state: "set" as TileState, t: 0, r: hull.center.length(), v: 0, fixed };
+    });
+    const shell = withOutline(new Mesh(mergeGeometries(tiles.map((t) => t.mesh.geometry.clone().translate(C.x + t.dir.x * t.r0, C.y + t.dir.y * t.r0, C.z + t.dir.z * t.r0))), b.kit.lit));
+    shell.visible = false;
+    b.add(shell);
+    b.sky((on) => {
+      const whole = on && tiles.every((t) => t.state === "set");
+      shell.visible = whole;
+      for (const t of tiles) t.mesh.visible = !whole;
     });
 
     b.arrival(b.spot("tick", on(C, R, ARRIVE)));

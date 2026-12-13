@@ -29,6 +29,7 @@ const LAND_TIME = 1.8;
 const BLEND = 1.2;
 const PITCH: [number, number] = [-1.2, 1.0];
 const SPECK = 4;
+const SPECK_WINDOWED = 8;
 
 export interface Hud {
   root: HTMLElement;
@@ -467,6 +468,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   ctx.listen("pagehide", persist);
 
   const enter = (entry: Entry) => {
+    runtime.sky(false);
     for (const s of specks) s.o.layers.set(0);
     scene.matrixWorldAutoUpdate = true;
     look.pitchRange = [...PITCH];
@@ -529,7 +531,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const cull = () => {
     if (!sized) size();
     const px = ctx.renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    for (const s of specks) s.o.layers.set((2 * s.r * px) / Math.max(1e-3, camera.position.distanceTo(s.at)) < SPECK ? 1 : 0);
+    const speck = ctx.windowed() ? SPECK_WINDOWED : SPECK;
+    for (const s of specks) s.o.layers.set((2 * s.r * px) / Math.max(1e-3, camera.position.distanceTo(s.at)) < speck ? 1 : 0);
   };
 
   let saveT = 0;
@@ -571,6 +574,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       }
     },
     idle(dt) {
+      runtime.sky(true);
       clock += dt;
       sights.update(clock, reduced);
       sights.group.updateMatrixWorld(true);
