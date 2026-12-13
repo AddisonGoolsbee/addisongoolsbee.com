@@ -6,7 +6,7 @@ const settledCanvases = '[data-testid="particle-portrait"], [data-testid="moon"]
 
 for (const [device, options] of Object.entries(viewports)) {
   test.describe(device, () => {
-    test.use({ ...options, reducedMotion: "reduce" });
+    test.use({ ...options, reducedMotion: "reduce", access: "none" });
 
     test(`home on ${device}`, async ({ page }) => {
       await freezeTime(page);

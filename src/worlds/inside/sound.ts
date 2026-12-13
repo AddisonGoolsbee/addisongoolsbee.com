@@ -119,15 +119,19 @@ export function createSound() {
     setMuted(m: boolean) {
       muted = m;
       audio.hold("mute", m);
-      if (master) master.gain.value = m ? 0 : 0.45;
+      if (master) master.gain.setTargetAtTime(m ? 0 : 0.45, master.context.currentTime, 0.03);
     },
     suspend: () => audio.hold("pause", true),
     resume: () => audio.hold("pause", false),
     dispose() {
-      for (const l of loops) l.stop();
+      const [m, ls, mf] = [master, loops, muffle];
+      m?.gain.setTargetAtTime(0, m.context.currentTime, 0.02);
+      setTimeout(() => {
+        for (const l of ls) l.stop();
+        m?.disconnect();
+        mf?.disconnect();
+      }, 150);
       loops = [];
-      master?.disconnect();
-      muffle?.disconnect();
       audio.dispose();
       ctx = master = muffle = null;
     },

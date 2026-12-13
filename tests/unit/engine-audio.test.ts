@@ -1,132 +1,119 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { acquireAudio, createWorldAudio, holdAudio, sharedAudio } from "../../src/engine/audio";
-import { acquireSound, clunk, releaseSound } from "../../src/engine/props/jug/sound";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeContext, FakeNode, hidden, installFakeAudio } from "../support/fakeAudio";
 
-class FakeContext {
-  static made: FakeContext[] = [];
-  state: AudioContextState = "running";
-  sampleRate = 8000;
-  currentTime = 0;
-  destination = {};
-  nodes = 0;
-  constructor() {
-    FakeContext.made.push(this);
-  }
-  suspend() {
-    this.state = "suspended";
-    return Promise.resolve();
-  }
-  resume() {
-    this.state = "running";
-    return Promise.resolve();
-  }
-  close() {
-    this.state = "closed";
-    return Promise.resolve();
-  }
-  private node() {
-    this.nodes++;
-    const param = { value: 0, setValueAtTime: () => param, exponentialRampToValueAtTime: () => param };
-    const n = { gain: param, frequency: param, Q: param, type: "", buffer: null, connect: (x: unknown) => x, start: () => undefined, stop: () => undefined };
-    return n;
-  }
-  createGain() {
-    return this.node();
-  }
-  createOscillator() {
-    return this.node();
-  }
-  createBufferSource() {
-    return this.node();
-  }
-  createBiquadFilter() {
-    return this.node();
-  }
-  createBuffer(_: number, length: number) {
-    return { getChannelData: () => new Float32Array(length) };
-  }
-}
-
-const hidden = (h: boolean) => {
-  Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
-  document.dispatchEvent(new Event("visibilitychange"));
+const fresh = async () => {
+  vi.resetModules();
+  const audio = await import("../../src/engine/audio");
+  const context = await import("../../src/engine/audio/context");
+  const jug = await import("../../src/engine/props/jug/sound");
+  return { ...audio, ...context, ...jug };
 };
-const gesture = () => window.dispatchEvent(new Event("pointerdown"));
 
 beforeEach(() => {
-  FakeContext.made = [];
-  (globalThis as unknown as { AudioContext: unknown }).AudioContext = FakeContext;
+  installFakeAudio();
+  localStorage.clear();
   hidden(false);
 });
 afterEach(() => hidden(false));
 
 describe("shared audio", () => {
-  it("opens one context on the first gesture for every world, suspends while any world holds it or the tab is hidden, and closes with the last user", () => {
-    const a = acquireAudio();
-    const b = acquireAudio();
-    expect(sharedAudio()).toBeNull();
-    gesture();
-    gesture();
+  it("opens one context on the first unlock for the whole site and keeps it when worlds leave", async () => {
+    const a = await fresh();
+    const moon = a.acquireAudio();
+    expect(a.sharedAudio()).toBeNull();
+    a.unlockAudio();
+    a.unlockAudio();
     expect(FakeContext.made).toHaveLength(1);
-    const ctx = sharedAudio()!;
+    const ctx = a.sharedAudio()!;
+    expect(ctx.destination).toBe(ctx.world);
+    expect((ctx.world as unknown as FakeNode).outputs).toContain(ctx.master);
+    expect((ctx.ui as unknown as FakeNode).outputs).toContain(ctx.master);
+    moon();
+    moon();
     expect(ctx.state).toBe("running");
-    const one = holdAudio();
-    const two = holdAudio();
-    expect(ctx.state).toBe("suspended");
+    expect(a.sharedAudio()).toBe(ctx);
+  });
+
+  it("ducks only the world bus while held, so site sounds keep playing", async () => {
+    const a = await fresh();
+    a.unlockAudio();
+    const ctx = a.sharedAudio()!;
+    const world = ctx.world as unknown as FakeNode;
+    const lab = a.createWorldAudio();
+    lab.hold("mute", true);
+    lab.hold("pause", true);
+    expect(a.audioHeld()).toBe(true);
+    expect(world.gain.target).toBe(0);
+    expect(ctx.state).toBe("running");
+    lab.hold("mute", false);
+    expect(world.gain.target).toBe(0);
+    lab.hold("pause", false);
+    expect(world.gain.target).toBe(1);
+    const one = a.holdAudio();
     one();
     one();
-    expect(ctx.state).toBe("suspended");
-    two();
-    expect(ctx.state).toBe("running");
+    expect(a.audioHeld()).toBe(false);
+    lab.dispose();
+  });
+
+  it("gives worlds a fresh bus once the last one leaves, cutting anything they left playing", async () => {
+    const a = await fresh();
+    a.unlockAudio();
+    const ctx = a.sharedAudio()!;
+    const release = a.acquireAudio();
+    const old = ctx.destination;
+    release();
+    expect(ctx.destination).not.toBe(old);
+    expect((old as unknown as FakeNode).gain.target).toBe(0);
+  });
+
+  it("fades out and suspends while the tab is hidden", async () => {
+    vi.useFakeTimers();
+    const a = await fresh();
+    a.unlockAudio();
+    const ctx = a.sharedAudio()!;
     hidden(true);
+    expect((ctx.master as unknown as FakeNode).gain.target).toBe(0);
+    vi.advanceTimersByTime(200);
     expect(ctx.state).toBe("suspended");
     hidden(false);
     expect(ctx.state).toBe("running");
-    a();
-    a();
-    expect(ctx.state).toBe("running");
-    b();
-    expect(ctx.state).toBe("closed");
-    expect(sharedAudio()).toBeNull();
+    expect((ctx.master as unknown as FakeNode).gain.target).toBe(1);
+    vi.useRealTimers();
   });
 
-  it("gives each world named holds that stack, and leaving drops them all", () => {
-    const moon = createWorldAudio();
-    const lab = createWorldAudio();
-    gesture();
-    const ctx = moon.ctx!;
-    expect(lab.ctx).toBe(ctx);
-    moon.hold("mute", true);
-    moon.hold("pause", true);
-    moon.hold("pause", true);
-    moon.hold("mute", false);
-    expect(ctx.state).toBe("suspended");
-    moon.hold("pause", false);
-    expect(ctx.state).toBe("running");
-    moon.hold("pause", true);
-    lab.hold("mute", true);
-    moon.dispose();
-    expect(ctx.state).toBe("suspended");
-    lab.hold("mute", false);
-    expect(ctx.state).toBe("running");
-    lab.dispose();
-    expect(ctx.state).toBe("closed");
+  it("has one persisted mute that silences the master and every game that follows it", async () => {
+    const a = await fresh();
+    a.unlockAudio();
+    const ctx = a.sharedAudio()!;
+    const own = new FakeContext() as unknown as AudioContext;
+    const follow = a.followMute(own) as unknown as FakeNode;
+    a.setMuted(true);
+    expect(localStorage.getItem(a.MUTE_KEY)).toBe("1");
+    expect((ctx.master as unknown as FakeNode).gain.target).toBe(0);
+    expect(follow.gain.target).toBe(0);
+    const b = await fresh();
+    expect(b.muted()).toBe(true);
+    b.unlockAudio();
+    expect((b.sharedAudio()!.master as unknown as FakeNode).gain.value).toBe(0);
+    b.setMuted(false);
+    expect(localStorage.getItem(b.MUTE_KEY)).toBe("0");
   });
 
-  it("silences the jug prop while a world holds the audio", () => {
-    acquireSound();
-    gesture();
-    const ctx = sharedAudio() as unknown as FakeContext;
-    clunk(5, 0.5);
+  it("silences the jug prop while a world holds the audio", async () => {
+    const a = await fresh();
+    a.acquireSound();
+    a.unlockAudio();
+    const ctx = a.sharedAudio() as unknown as FakeContext;
+    a.clunk(5, 0.5);
     const playing = ctx.nodes;
     expect(playing).toBeGreaterThan(0);
-    const resume = holdAudio();
-    clunk(5, 0.5);
+    const resume = a.holdAudio();
+    a.clunk(5, 0.5);
     expect(ctx.nodes).toBe(playing);
     resume();
-    clunk(5, 0.5);
+    a.clunk(5, 0.5);
     expect(ctx.nodes).toBeGreaterThan(playing);
-    releaseSound();
-    expect(ctx.state).toBe("closed");
+    a.releaseSound();
   });
 });

@@ -18,10 +18,18 @@ export function layout(w: number, h: number, party: boolean): Record<"ring" | "b
   };
 }
 
+export const PORTRAIT_ASPECT = 2233 / 2598;
+const EAR = 0.2;
+const FILL = 0.82;
+
 export const portraitX = (w: number, h: number) => Math.min(w * 0.22, h * 0.36);
 
+export const earX = (w: number, h: number) => portraitX(w, h) + EAR * Math.min((w * 5) / 6, (h * 0.9) / PORTRAIT_ASPECT);
+
 export function cardSpan(w: number, h: number) {
-  const left = Math.min(portraitX(w, h) + h * 0.31, w * 0.45);
-  const max = w >= 1536 && h >= 1000 ? 864 : 768;
-  return { left, right: Math.min(left + max, w * 0.95) };
+  const ear = earX(w, h);
+  const gap = w - ear;
+  const width = Math.min(w >= 1536 && h >= 1000 ? 864 : 768, gap * FILL);
+  const left = ear + (gap - width) / 2;
+  return { left, right: left + width };
 }

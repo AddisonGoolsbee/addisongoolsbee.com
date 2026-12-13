@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
 import { nameEl } from "../support/site";
+import { audioReleased, markWorldBus } from "../support/audio";
 
 type Hooks = NonNullable<Window["__vault"]>;
 
@@ -510,6 +511,7 @@ test.describe("vault", () => {
     await openVault(page);
     await landed(page);
     await page.keyboard.press("KeyW");
+    await markWorldBus(page, "__vaultAudio");
     await page.getByTestId("vault-home").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(nameEl(page)).toBeVisible();
@@ -523,7 +525,7 @@ test.describe("vault", () => {
     expect(left.gl.length).toBeGreaterThan(0);
     expect(left.gl.every(Boolean)).toBe(true);
     expect(left.audio.length).toBeGreaterThan(0);
-    expect(left.audio.every((s) => s === "closed")).toBe(true);
+    await expect.poll(() => audioReleased(page, "__vaultAudio")).toBe(true);
   });
 });
 

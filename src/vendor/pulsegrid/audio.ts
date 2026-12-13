@@ -1,3 +1,4 @@
+import { followMute } from "../../engine/audio/context";
 export function mtof(m: number) {
   return 440 * Math.pow(2, (m - 69) / 12);
 }
@@ -44,7 +45,7 @@ export class AudioEngine {
     this.ctx = new AudioContext({ latencyHint: "interactive" });
     this.master = this.ctx.createGain();
     this.master.gain.value = MASTER;
-    this.master.connect(this.ctx.destination);
+    this.master.connect(followMute(this.ctx));
     const limiter = this.ctx.createDynamicsCompressor();
     limiter.threshold.value = -8;
     limiter.knee.value = 6;

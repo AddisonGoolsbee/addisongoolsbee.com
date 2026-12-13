@@ -1,5 +1,6 @@
 /* Single Web Audio manager. All SFX are synthesized — no asset files.
    Volume is driven by the settings store via setVolume/setMuted. */
+import { followMute } from '../../../engine/audio/context'
 
 export type Sfx =
   | 'move' | 'rotate' | 'lock' | 'harddrop' | 'softdrop'
@@ -22,7 +23,7 @@ export class AudioManager {
     const ctx = new Ctx()
     const master = ctx.createGain()
     master.gain.value = this.muted ? 0 : this.volume
-    master.connect(ctx.destination)
+    master.connect(followMute(ctx))
     this.ctx = ctx
     this.master = master
     // 1s of white noise reused for percussive sounds
@@ -63,7 +64,7 @@ export class AudioManager {
   }
   setMuted(m: boolean) {
     this.muted = m
-    if (this.master) this.master.gain.value = m ? 0 : this.volume
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.master.context.currentTime, 0.03)
   }
 
   private tone(freq: number, dur: number, opts: {
