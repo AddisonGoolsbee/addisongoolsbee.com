@@ -7,6 +7,7 @@ import { pocket } from "../../pocket";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, stepHatch, turnWheel } from "./hatch";
 import { createMoonlet } from "./moonlet";
 import { PLAYER, buildMoonPhysics } from "./physics";
+import { GAIT, heavyFall } from "./gait";
 import { SAVED_PRINTS, load, loadHere, loadMuted, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
 import { plant, frame as surfaceFrame } from "./scene/props";
@@ -104,7 +105,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const ground = (dir: V3) => v(scale(normalize(dir), surfaceRadius(normalize(dir))));
   const rimSpot = (arc: number) => surfacePoint(hatchUp, rimOut, arc / RADIUS);
 
-  const character = new CharacterController(world, { position: ground(SPAWN), up: v(SPAWN), forward: v(startHeading), shadow: scene, ...PLAYER });
+  const character = new CharacterController(world, { position: ground(SPAWN), up: v(SPAWN), forward: v(startHeading), shadow: scene, ...PLAYER, jump: GAIT.jump });
+  ctx.own(heavyFall(world, character));
   const grabber = new Grabber(world, character.body);
 
   let restPitch = 0;
