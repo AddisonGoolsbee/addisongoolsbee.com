@@ -8,7 +8,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROME_PATH, args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
 const errors = [];
 for (const shot of shots) {
-  const [route, size, place = "", steps = ""] = shot.split("|");
+  const [route, size, place = "", steps = "", wait = ""] = shot.split("|");
   const [width, height] = size.split("x").map(Number);
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width < 600, isMobile: width < 600 });
   page.on("pageerror", (e) => errors.push(e.message));
@@ -25,6 +25,10 @@ for (const shot of shots) {
     },
     [place, steps],
   );
+  if (wait) {
+    await page.evaluate(() => window.__hopspire.pause(false));
+    await page.waitForTimeout(Number(wait));
+  }
   const name = `${route}-${width}-${(place || "start").replace(/,/g, "_")}${steps ? "-act" : ""}.png`;
   const path = join(out, name);
   await page.screenshot({ path });
