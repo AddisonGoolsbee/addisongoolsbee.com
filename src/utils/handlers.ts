@@ -8,7 +8,7 @@ import {
   setSecretMessage,
   setSecretMessageVisible,
 } from "./state";
-import { showMoves, toggleMoves, type Move } from "../secrets/look";
+import { hideMoves, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
 import { forgetEverything } from "../secrets/forget";
 import { HONK, honk } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
