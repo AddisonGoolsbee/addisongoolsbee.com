@@ -91,7 +91,7 @@ const mount: ArcadeMount = (root, host) => {
   let sayTimer = 0;
   let lastLen = 0;
   let best = host.best();
-  let overAt = 0;
+  let overAt = -Infinity;
   let spill = false;
   let lastKey = 0;
 
