@@ -81,7 +81,7 @@ export function drawCard(canvas: HTMLCanvasElement, shape: CardShape) {
   ctx.restore();
 }
 
-export const cardFonts = () => Promise.all([document.fonts.load("600 104px Fredoka"), document.fonts.load("500 50px Nunito")]);
+export const cardFonts = () => Promise.all([document.fonts.load("600 104px Fredoka"), document.fonts.load("500 50px Nunito"), document.fonts.load("italic 500 46px Nunito")]);
 
 export function cardTexture(shape: CardShape) {
   const canvas = document.createElement("canvas");
