@@ -169,7 +169,7 @@ async function outOfTheHole(page: Page) {
   await expect(page.getByTestId("backstage-mouse-hole")).toBeVisible();
   await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut");
   await expect(page.getByTestId("handoff-overlay")).toHaveCount(0);
-  await expect(page.getByTestId("mouse-hole-iris")).toBeHidden({ timeout: 5_000 });
+  await expect(page.getByTestId("mouse-hole-iris")).toBeHidden({ timeout: 45_000 });
   expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
 }
 

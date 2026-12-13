@@ -372,6 +372,37 @@ export class PortraitSim {
     }
   }
 
+  explode() {
+    const r = this.rand;
+    const cx = this.rect.x + this.rect.w / 2;
+    const cy = this.rect.y + this.rect.h / 2;
+    const reach = Math.hypot(this.rect.w, this.rect.h) / 2 || 1;
+    for (let i = 0; i < this.portraitCount; i++) {
+      const m = this.mode[i];
+      if (m !== HOME && m !== RETURN && m !== FLY) continue;
+      if (m === RETURN) this.freezeReturn(i);
+      const dx = this.x[i] - cx;
+      const dy = this.y[i] - cy;
+      const d = Math.hypot(dx, dy);
+      const a = d > 1 ? Math.atan2(dy, dx) + (r() - 0.5) * 0.5 : r() * TAU;
+      const sp = (1300 + 1500 * r()) * this.n * (0.45 + 0.75 * Math.min(1, d / reach));
+      this.kick(i, Math.cos(a) * sp, Math.sin(a) * sp - 420 * this.n * r());
+      this.x[i] += this.vx[i] * 0.06;
+      this.y[i] += this.vy[i] * 0.06;
+      this.va[i] = (r() - 0.5) * 40;
+      this.vf[i] = (r() < 0.5 ? -1 : 1) * (14 + 16 * r());
+      this.mode[i] = FLY;
+      this.callAt[i] = this.t + 1.6 + 1.1 * this.order[i] + r() * r() * 0.6;
+      this.dur[i] = 0.8 + 0.4 * r();
+    }
+    for (let i = this.looseStart; i < this.capacity; i++) {
+      if (this.mode[i] !== REST && this.mode[i] !== FALL) continue;
+      const dx = this.x[i] - cx;
+      const d = Math.abs(dx) || 1;
+      this.knock(i, (dx / d) * (300 + 500 * r()), -(500 + 700 * r()) * this.n);
+    }
+  }
+
   gust(px: number, py: number, mvx: number, mvy: number) {
     const speed = Math.hypot(mvx, mvy);
     if (speed < 30) return 0;
@@ -569,14 +600,14 @@ export class PortraitSim {
     }
   }
 
-  burst(x: number, y: number, count: number, spread: number) {
+  burst(x: number, y: number, count: number, spread: number, speed = 1) {
     const r = this.rand;
     for (let k = 0; k < count; k++) {
       const i = this.looseStart + (this.nextLoose++ % this.looseCount);
       this.unpile(i);
       this.cut(i);
       const a = -Math.PI / 2 + (r() - 0.5) * spread;
-      const sp = (420 + 420 * r()) * Math.sqrt(this.n);
+      const sp = (420 + 420 * r()) * Math.sqrt(this.n) * speed;
       this.x[i] = x;
       this.y[i] = y;
       this.kick(i, Math.cos(a) * sp, Math.sin(a) * sp);
