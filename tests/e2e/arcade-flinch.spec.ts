@@ -24,6 +24,7 @@ test("flinch: shoot the rival under the gold flare, score, and keep going", asyn
 test("flinch: a false start costs one life and a stun, not the run", async ({ page }) => {
   await page.goto("/arcade?solo=flinch");
   const game = page.getByTestId("flinch");
+  await expect(game).toHaveAttribute("data-state", "ready");
   await page.keyboard.press("Space");
   await expect(game).toHaveAttribute("data-state", "standoff");
   await page.keyboard.press("ArrowLeft");

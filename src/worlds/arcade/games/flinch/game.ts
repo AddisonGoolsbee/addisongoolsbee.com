@@ -357,7 +357,7 @@ const mount: ArcadeMount = (root, host) =>
         if (game.streak > 0) text(ctx, `×${Number(game.mult.toFixed(2))}`, w - 22 * u, 50 * u, 15 * u, palette.seafoam, "right", 600);
         if (banner.x > 0.02) {
           const bw = Math.min(w * 0.86, 420 * u);
-          const y = h * 0.62 + (1 - banner.x) * 40 * u;
+          const y = h * 0.27 + (1 - banner.x) * 40 * u;
           ctx.globalAlpha = Math.min(1, banner.x);
           rounded(ctx, w / 2 - bw / 2, y, bw, 64 * u, 20 * u, palette.moonlit, 3 * u);
           text(ctx, `New: ${stageShown.name}`, w / 2, y + 22 * u, 20 * u, palette.turquoise, "center", 600);
