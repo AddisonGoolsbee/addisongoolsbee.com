@@ -57,6 +57,38 @@ function bulbMaterial(dot: THREE.Texture) {
   return { material, rate };
 }
 
+function drape() {
+  const [w, h] = CABINET_SIZE;
+  const back = -0.49;
+  const front = (u: number) => (u > 0.45 ? 0.33 + (0.6 - 0.33) * ((1 - u) / 0.55) : 0.6);
+  const g = new THREE.BoxGeometry(w + 0.1, h + 0.05, 1, 8, 14, 8).translate(0, (h + 0.05) / 2, 0.5);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const u = v.y / (h + 0.05);
+    const flare = 1 + 0.08 * (1 - u) ** 3;
+    v.z = back + v.z * (front(u) - back);
+    const mid = (front(u) + back) / 2;
+    const angle = Math.atan2(v.z - mid, v.x);
+    const fold = 0.04 * Math.sin(angle * 9 + u * 3) * (1.15 - u) ** 2;
+    const r = Math.hypot(v.x, v.z - mid) || 1;
+    v.x = v.x * flare + (v.x / r) * fold;
+    v.z = mid + (v.z - mid) * flare + ((v.z - mid) / r) * fold;
+    if (u > 0.99) v.y -= 0.05 * (v.x / (w / 2)) ** 2;
+    if (u < 0.01) v.y += 0.03 * (1 + Math.sin(angle * 5));
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+const LIT = ["screen", "marquee", "bulbs", "halo", "spill"];
+const smooth = (x: number) => {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+};
+
 export function cabinetParts() {
   const plain = (geo: THREE.BufferGeometry) => {
     const flat = geo.index ? geo.toNonIndexed() : geo;
@@ -98,6 +130,8 @@ export function cabinetParts() {
     lidMat: new THREE.MeshLambertMaterial({ color: "#3a4160", flatShading: true }),
     glintMat: new THREE.MeshBasicMaterial({ color: "#d8dde8" }),
     proxy: new THREE.MeshBasicMaterial({ visible: false }),
+    sheet: drape(),
+    sheetMat: new THREE.MeshLambertMaterial({ color: "#8f897e", flatShading: true }),
   };
 }
 
@@ -121,7 +155,7 @@ function painted(pieces: [THREE.BufferGeometry, THREE.Color, THREE.Matrix4][]) {
   );
 }
 
-export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
+export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
   const p = kit.parts;
   const group = new THREE.Group();
   const accent = new THREE.Color(meta.accent);
@@ -173,7 +207,9 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   const screen = new THREE.Mesh(p.screen, new THREE.MeshBasicMaterial({ map: attract.texture, toneMapped: false }));
   screen.position.copy(SCREEN_CENTER).addScaledVector(SCREEN_NORMAL, 0.004);
   screen.rotation.x = -SCREEN.tilt;
-  const marquee = new THREE.Mesh(p.marquee, new THREE.MeshBasicMaterial({ map: marqueeTexture(meta.title, meta.accent), toneMapped: false }));
+  screen.name = "screen";
+  const marquee = new THREE.Mesh(p.marquee, new THREE.MeshBasicMaterial({ map: veiled ? null : marqueeTexture(meta.title, meta.accent), toneMapped: false }));
+  marquee.name = "marquee";
   marquee.position.set(0, 2.01, 0.236);
   marquee.rotation.x = 0.066;
   group.add(screen, marquee);
@@ -185,7 +221,9 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   for (let i = 0; i < bulbColors.length; i += 3) accent.toArray(bulbColors, i);
   bulbGeo.setAttribute("color", new THREE.BufferAttribute(bulbColors, 3));
   const bulb = bulbMaterial(kit.dot);
-  group.add(new THREE.Points(bulbGeo, bulb.material));
+  const bulbs = new THREE.Points(bulbGeo, bulb.material);
+  bulbs.name = "bulbs";
+  group.add(bulbs);
 
   const glint = new THREE.Mesh(p.glint, p.glintMat);
   glint.position.set(0.018, RETURN.y - 0.036, 0.3238);
@@ -204,7 +242,13 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   const spill = new THREE.Sprite(glow(0.25));
   spill.position.copy(SCREEN_CENTER).addScaledVector(SCREEN_NORMAL, 0.1);
   spill.scale.set(1.3, 1.1, 1);
-  group.add(halo, spill);
+  halo.name = "halo";
+  spill.name = "spill";
+  const sheet = new THREE.Mesh(p.sheet, p.sheetMat);
+  sheet.name = "sheet";
+  sheet.visible = veiled;
+  group.add(halo, spill, sheet);
+  for (const name of LIT) group.getObjectByName(name)!.visible = !veiled;
 
   const pool = new THREE.Mesh(
     p.pool,
@@ -214,6 +258,46 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
   pool.position.set(0, 0.012, 0.75);
 
   const phase = meta.id.length;
+  const twins: THREE.Object3D[] = [];
+  const each = (name: string, fn: (o: THREE.Object3D) => void) => {
+    for (const root of [group, ...twins]) fn(root.getObjectByName(name)!);
+  };
+  let dark = veiled;
+  let covered = veiled;
+  let lift = -1;
+  let calm = false;
+  let party = -Infinity;
+  const ceremony = (time: number) => {
+    const t = time - lift;
+    const span = calm ? 0.6 : 1.6;
+    if (dark && t >= (calm ? 0 : 0.45)) {
+      dark = false;
+      marquee.material.map = marqueeTexture(meta.title, meta.accent);
+      marquee.material.needsUpdate = true;
+      for (const name of LIT) each(name, (o) => (o.visible = true));
+      attract.glitch(time + 1.1);
+    }
+    const e = calm ? 0 : smooth((t - 0.25) / 1.05);
+    const shake = calm || t > 0.35 ? 0 : Math.sin(t * 70) * 0.025;
+    sheet.position.set(0, 1.8 * e, -0.5 * e);
+    sheet.rotation.set(-0.75 * e, 0, shake);
+    sheet.scale.set(1 + 0.25 * e, 1 - 0.3 * e, 1 + 0.25 * e);
+    (sheet.material as THREE.MeshLambertMaterial).opacity = 1 - smooth((t - span * 0.45) / (span * 0.55));
+    if (t >= span) {
+      (sheet.material as THREE.Material).dispose();
+      sheet.material = p.sheetMat;
+      sheet.visible = false;
+      covered = false;
+      lift = -1;
+    }
+    each("sheet", (o) => {
+      o.position.copy(sheet.position);
+      o.rotation.copy(sheet.rotation);
+      o.scale.copy(sheet.scale);
+      o.visible = sheet.visible;
+      (o as THREE.Mesh).material = sheet.material;
+    });
+  };
   return {
     group,
     pool,
@@ -224,6 +308,22 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
     flap,
     glint,
     drawnAt: -Infinity,
+    get veiled() {
+      return covered;
+    },
+    get dark() {
+      return dark;
+    },
+    mirror(root: THREE.Object3D) {
+      twins.push(root);
+    },
+    unveil(time: number, reduced: boolean) {
+      if (!covered || lift >= 0) return;
+      lift = time;
+      calm = reduced;
+      party = time + 3;
+      sheet.material = new THREE.MeshLambertMaterial({ color: p.sheetMat.color, flatShading: true, transparent: true });
+    },
     setShowcase: attract.setShowcase,
     glitch: attract.glitch,
     glitching: attract.glitching,
@@ -232,11 +332,12 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit) {
       this.drawnAt = time;
     },
     animate(time: number, focus: number, near: number) {
+      if (lift >= 0) ceremony(time);
       const flicker = 0.9 + 0.1 * Math.sin(time * 13 + phase);
       halo.material.opacity = (0.3 + focus * 0.35) * flicker * (1 - near);
       spill.material.opacity = (0.14 + focus * 0.16) * flicker * (1 - near);
-      (pool.material as THREE.MeshBasicMaterial).opacity = (0.28 + focus * 0.32) * flicker;
-      bulb.rate.value = focus > 0.5 ? 10 : 5;
+      (pool.material as THREE.MeshBasicMaterial).opacity = dark ? 0 : (0.28 + focus * 0.32) * flicker;
+      bulb.rate.value = time < party ? 18 : focus > 0.5 ? 10 : 5;
     },
   };
 }

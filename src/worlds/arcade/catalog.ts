@@ -31,11 +31,7 @@ export function catalog(
         return [{ meta, load }];
       }
       if (load) throw new Error(`arcade game ${id} has both a frame and a game.ts`);
-      if (meta.frame.startsWith("https://")) {
-        if (meta.optional) throw new Error(`arcade game ${id} is optional but its frame is not a local build`);
-        return [{ meta, load: framed(meta.frame) }];
-      }
-      if (!meta.frame.startsWith(`${FRAME_ROOT}${id}/`)) throw new Error(`arcade game ${id} frame must live under ${FRAME_ROOT}${id}/ or be an https URL`);
+      if (!meta.frame.startsWith(`${FRAME_ROOT}${id}/`)) throw new Error(`arcade game ${id} frame must live under ${FRAME_ROOT}${id}/`);
       if (!builds.has(id)) {
         if (meta.optional) return [];
         throw new Error(`arcade game ${id} has no public${FRAME_ROOT}${id}/index.html`);

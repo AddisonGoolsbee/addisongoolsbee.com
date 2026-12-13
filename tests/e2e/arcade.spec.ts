@@ -93,6 +93,8 @@ async function standAt(page: Page, key: string, distance: number, side = 0) {
   await page.evaluate(([k, d, s]) => (window as unknown as { __arcade: Probe }).__arcade.stand(k as string, d as number, s as number), [key, distance, side] as const);
 }
 
+const twoFrames = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
 async function center(page: Page) {
   const box = (await room(page).boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -585,6 +587,7 @@ test.describe("arcade oddities", () => {
     for (let n = 0; n < 200 && !(await fallen()); n++) {
       const tilt = (await odd(page)).tilts.jugs;
       await page.mouse.move(c.x, c.y + (tilt >= last ? 70 : -70), { steps: 2 });
+      await twoFrames(page);
       last = tilt;
     }
     await page.mouse.up();
@@ -638,6 +641,7 @@ test.describe("arcade on a phone", () => {
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await expect(page.getByTestId("touch-jump")).toBeVisible();
     await standAt(page, "juggle", 1.6);
+    await twoFrames(page);
     const box = (await room(page).boundingBox())!;
     await page.touchscreen.tap(box.x + box.width * 0.55, box.y + box.height * 0.5);
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
