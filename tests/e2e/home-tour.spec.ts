@@ -1,5 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import type { Locator, Page } from "@playwright/test";
+import { openHome, waitForEntrance } from "../support/site";
 
 test.use({ access: "none" });
 
@@ -20,9 +21,9 @@ test("a tour of the home page by mouse and keys logs no warning or error", async
   });
   page.on("pageerror", (e) => said.push(`pageerror: ${e.message}`));
 
-  await page.goto("/");
+  await openHome(page);
+  await waitForEntrance(page);
   const name = page.getByTestId("name");
-  await expect(page.getByTestId("blurb")).toBeVisible();
 
   await press(page, name);
   await expect(name).toHaveText("Sandwich");
@@ -46,6 +47,7 @@ test("a tour of the home page by mouse and keys logs no warning or error", async
   await press(page, page.getByTestId("projects-home"));
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("blurb")).toBeVisible();
+  await waitForEntrance(page);
 
   await press(page, page.getByTestId("name"));
   await expect(page.getByTestId("name")).toHaveText("Sandwich");
