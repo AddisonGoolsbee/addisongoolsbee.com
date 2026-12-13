@@ -2,7 +2,7 @@ import { test, expect, ALL_KEYS } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 
 type Point = [number, number, number];
-type Finds = { open: boolean; angle: number; shake: number; leaf: Point; star: Point; tag: Point };
+type Finds = { open: boolean; angle: number; rattles: number; leaf: Point; star: Point; tag: Point };
 interface Probe {
   face(p: Point): void;
   stand(p: Point, toward: Point): void;
@@ -71,7 +71,7 @@ test.describe("moon finds", () => {
     expect(f.open).toBe(false);
     await aimAt(page, f.leaf, "stage-door");
     await page.mouse.click(...centre(page));
-    await expect.poll(async () => ((await probe(page, (m) => m.finds())) as Finds).shake, { timeout: 1_000, intervals: [30] }).toBeGreaterThan(0);
+    await expect.poll(async () => ((await probe(page, (m) => m.finds())) as Finds).rattles, { timeout: 2_000 }).toBe(1);
     await page.waitForTimeout(1200);
     expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
     await page.evaluate(() => (window as unknown as { __pocket: { give(id: string): void } }).__pocket.give("moon-key"));

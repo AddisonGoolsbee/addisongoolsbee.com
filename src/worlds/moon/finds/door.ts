@@ -1,13 +1,14 @@
-export const SWING = { open: Math.PI / 2, stiffness: 30, damping: 5.5, shakeDecay: 6 };
+export const SWING = { open: Math.PI / 2, stiffness: 30, damping: 5.5, shakeDecay: 3 };
 
 export interface Door {
   open: boolean;
   angle: number;
   speed: number;
   shake: number;
+  rattles: number;
 }
 
-export const createDoor = (open: boolean): Door => ({ open, angle: open ? SWING.open : 0, speed: 0, shake: 0 });
+export const createDoor = (open: boolean): Door => ({ open, angle: open ? SWING.open : 0, speed: 0, shake: 0, rattles: 0 });
 
 export function stepDoor(d: Door, dt: number) {
   const target = d.open ? SWING.open : 0;
@@ -22,7 +23,9 @@ export function stepDoor(d: Door, dt: number) {
 }
 
 export function rattle(d: Door) {
-  if (!d.open) d.shake = 1;
+  if (d.open) return;
+  d.shake = 1;
+  d.rattles++;
 }
 
 export const passable = (d: Door) => d.open && d.angle > SWING.open * 0.6;
