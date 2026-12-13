@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 
-export const LINE = { time: 9, join: 0.8, side: 0.35 };
+export const LINE = { time: 9, join: 0.8, side: 0.12, hang: 0.8 };
 
 export interface LineEnds {
   top: Vector3;
@@ -17,10 +17,13 @@ export function linePoint(ends: LineEnds, down: boolean, t: number) {
   const high = 1.4 / span;
   const low = 1 - 0.4 / span;
   const w = down ? high + (low - high) * e : low + (high - low) * e;
+  const along = ends.foot.clone().sub(ends.top).normalize();
+  const below = new Vector3().crossVectors(ends.side, along).normalize();
+  if (below.dot(ends.topUp.clone().add(ends.footUp)) > 0) below.negate();
   return {
     done: u >= 1,
     up: ends.topUp.clone().lerp(ends.footUp, w).normalize(),
-    at: ends.top.clone().lerp(ends.foot, w).addScaledVector(ends.side, LINE.side),
+    at: ends.top.clone().lerp(ends.foot, w).addScaledVector(ends.side, LINE.side).addScaledVector(below, LINE.hang),
   };
 }
 
