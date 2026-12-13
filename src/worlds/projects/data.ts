@@ -14,6 +14,16 @@ export interface RawRepo {
   subjects: string[];
   hashes: string[];
   images?: Picture[];
+  fork?: boolean;
+  also?: Part[];
+  parts?: number[];
+}
+
+export interface Part {
+  name: string;
+  url: string;
+  fork: boolean;
+  commits: number;
 }
 
 export interface Picture {
@@ -21,7 +31,7 @@ export interface Picture {
   w: number;
   h: number;
   alt: string;
-  kind?: "site" | "code";
+  kind?: string;
 }
 
 export interface RawData {
@@ -39,6 +49,7 @@ export interface Commit {
   language: string;
   subject: string;
   hash: string;
+  part: number;
 }
 
 export interface Repo {
@@ -54,6 +65,8 @@ export interface Repo {
   last: number;
   files: number;
   images: Picture[];
+  fork: boolean;
+  also: Part[];
 }
 
 export interface Projects {
@@ -82,6 +95,7 @@ export function decode(raw: RawData): Projects {
         language: languageOf(raw, r, i),
         subject: r.subjects[i],
         hash: r.hashes[i],
+        part: r.parts?.[i] ?? 0,
       };
     });
     const counts = new Map<string, number>();
@@ -100,6 +114,8 @@ export function decode(raw: RawData): Projects {
       last: commits[commits.length - 1].time,
       files: commits.reduce((n, c) => n + c.files, 0),
       images: r.images ?? [],
+      fork: !!r.fork,
+      also: r.also ?? [],
     };
   });
   const commits = repos.flatMap((r) => r.commits).sort((a, b) => a.time - b.time);
@@ -110,6 +126,20 @@ const yearOf = (t: number) => new Date(t * 1000).getUTCFullYear();
 
 const years = (repo: Repo) => [...new Set(repo.commits.map((c) => String(yearOf(c.time))))];
 
+export function activeDays(repo: Repo) {
+  return new Set(repo.commits.map((c) => Math.floor(c.time / DAY))).size;
+}
+
+export function importance(repo: Repo) {
+  return (
+    1.2 * Math.log2(1 + repo.commits.length) +
+    1.2 * Math.log2(1 + activeDays(repo)) +
+    1.5 * Math.log2(1 + repo.stars) +
+    (repo.homepage ? 2 : 0) +
+    (repo.fork ? 0 : 1)
+  );
+}
+
 export function yearsActive(repo: Repo) {
   const a = yearOf(repo.first);
   const b = yearOf(repo.last);
@@ -117,6 +147,11 @@ export function yearsActive(repo: Repo) {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function dateLabel(repo: Repo) {
+  const a = new Date(repo.first * 1000);
+  return yearOf(repo.first) === yearOf(repo.last) ? `${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()}` : yearsActive(repo);
+}
 
 export function formatDay(t: number) {
   const d = new Date(t * 1000);
@@ -182,10 +217,11 @@ export function activity(repo: Repo, bins: number) {
   return counts;
 }
 
-export const pictureUrl = (picture: Picture, size: "thumb" | "large") =>
-  `/project-media/${picture.file}${size === "thumb" ? "-t" : ""}.webp`;
+const SUFFIX = { thumb: "-t", large: "", tile: "-tile", tile2x: "-tile2x" } as const;
 
-export const commitUrl = (repo: Repo, commit: Commit) => `${repo.url}/commit/${commit.hash}`;
+export const pictureUrl = (picture: Picture, size: keyof typeof SUFFIX) => `/project-media/${picture.file}${SUFFIX[size]}.webp`;
+
+export const commitUrl = (repo: Repo, commit: Commit) => `${commit.part ? repo.also[commit.part - 1].url : repo.url}/commit/${commit.hash}`;
 
 export function matches(repo: Repo, query: string) {
   const q = query.trim().toLowerCase();
@@ -203,9 +239,9 @@ export function substance(repo: Repo) {
   );
 }
 
-export const cover = (repo: Repo) => repo.images.find((p) => p.kind !== "code") ?? null;
+export const cover = (repo: Repo) => repo.images[0] ?? null;
 
-export const shown = (repo: Repo) => !!cover(repo);
+export const shown = (repo: Repo) => !!cover(repo) && cover(repo)!.kind !== "code";
 
 export function featured(repos: Repo[], count: number, skip: string) {
   return repos

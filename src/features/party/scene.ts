@@ -31,6 +31,7 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   TetrahedronGeometry,
+  TorusGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -42,9 +43,9 @@ import { createWorldAudio } from "../../engine/audio";
 import { createSynth } from "../../engine/rig/synth";
 import { palette, type PaletteName } from "../../palette";
 import { band, beatAt, playNote } from "./band";
-import { fireHideout, matchCombos, type ClickedBall, type HideoutEvent, type HideoutId } from "./hideouts";
+import { createRally, fireHideout, matchCombos, type ClickedBall, type HideoutEvent, type HideoutId } from "./hideouts";
 import { SHAPES, compose, onPartyFeatures, partyFeatures, pickShape, type BallView, type Composed, type PartyFeature, type PartyTime, type ShapeKind } from "./slots";
-import { bpm, stageIndex, stageStart, timeAt } from "./timeline";
+import { LEAVE_SECONDS, beatPulse, bpm, stageIndex, stageStart, timeAt } from "./timeline";
 import { twistsFor } from "./twists";
 import type { LookParams } from "./fromLook";
 import { createBanner, createFlakes, createGuests, createLogo, createSatellite, type PropContext } from "./props";
@@ -75,6 +76,8 @@ interface Ball {
   spin: Vector3;
   flash: number;
   juggle: number;
+  kicked: number;
+  rally: ReturnType<typeof createRally>;
 }
 
 const OUTLINE_VERT = `
@@ -134,6 +137,17 @@ const GEOMETRY: Record<ShapeKind, () => BufferGeometry> = {
   cube: () => faceted(new BoxGeometry(1.3, 1.3, 1.3)),
   geode: () => rock(1, 7, 1, 0.3, 0.9),
   star,
+  egg: () => {
+    const g = new IcosahedronGeometry(0.92, 1);
+    const p = g.getAttribute("position");
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      const k = 1 - 0.18 * y;
+      p.setXYZ(i, p.getX(i) * k, y * 1.22, p.getZ(i) * k);
+    }
+    return faceted(g);
+  },
+  token: () => faceted(new TorusGeometry(0.66, 0.34, 4, 9).rotateX(Math.PI / 2)),
 };
 
 const hash = (n: number) => (((Math.sin(n * 127.1 + 311.7) * 43758.5453) % 1) + 1) % 1;
@@ -277,6 +291,8 @@ export function startParty(o: PartyOptions) {
   let time: PartyTime = timeAt(0, reduced);
   let planeMatrix = "";
   let planeEl: HTMLElement | null = null;
+  let leftAt = -1;
+  const out = () => (leftAt < 0 ? 0 : Math.min(1, (performance.now() - leftAt) / (LEAVE_SECONDS * 1000)));
 
   const propCtx: PropContext = {
     scene,
@@ -286,7 +302,7 @@ export function startParty(o: PartyOptions) {
     ink: inkMaterial,
     dims: () => ({ halfW, halfH: HALF_H, front, back: BACK }),
     time: () => time,
-    pulse: () => (reduced ? 0 : Math.exp(-6 * (time.beat % 1))),
+    pulse: () => beatPulse(time),
     tint: (i) => tints.get(composed.material.tints[i % composed.material.tints.length])!,
   };
   const banner = createBanner(propCtx);
@@ -381,7 +397,7 @@ export function startParty(o: PartyOptions) {
     });
     const spin = new Vector3(hash(index) - 0.5, 1, hash(index + 9) - 0.5).normalize().multiplyScalar((odd ? -1 : 1) * (2 + 2 * hash(index + 4)));
     body.angular.copy(spin);
-    const ball: Ball = { body, index, shape, tint, odd, r, home: new Vector3(), spin, flash: 0, juggle: 0 };
+    const ball: Ball = { body, index, shape, tint, odd, r, home: new Vector3(), spin, flash: 0, juggle: 0, kicked: -Infinity, rally: createRally() };
     balls.push(ball);
     byBody.set(body, ball);
     return ball;
@@ -588,7 +604,7 @@ export function startParty(o: PartyOptions) {
     for (const d of discos) {
       if (!d.body) continue;
       const p = d.body.position;
-      const y = HALF_H - d.r - (mobile ? 0.6 : 0.45);
+      const y = leftAt >= 0 ? HALF_H + d.r + 2 : HALF_H - d.r - (mobile ? 0.6 : 0.45);
       const x = discoX(d) + Math.sin(t.t * 0.5 + d.side) * 0.6;
       const target = new Vector3(x, p.y + (y - p.y) * Math.min(1, h * 1.5), -1.5);
       const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), t.t * 0.9 * -d.side);
@@ -596,6 +612,7 @@ export function startParty(o: PartyOptions) {
     }
     flakes.step(h);
     satellite.step(h);
+    if (leftAt >= 0) return;
     if (shell) {
       const w = reduced ? 0.25 : (Math.PI * 2) / 5;
       const R = shellRadius() * (reduced ? 0.75 : 1);
@@ -604,7 +621,6 @@ export function startParty(o: PartyOptions) {
       const ease = Math.min(1 / h, 2 + 40 * smooth((clock - shellAt) / 1.6));
       for (const b of balls) {
         const target = b.home.clone().multiplyScalar(R).applyQuaternion(rot).applyQuaternion(tilt);
-        if (!reduced && time.stage !== "nova") target.multiplyScalar(1 + 0.06 * Math.exp(-6 * (t.beat % 1)));
         b.body.velocity.subVectors(target, b.body.position).multiplyScalar(ease);
         b.body.angular.copy(b.spin);
       }
@@ -666,6 +682,13 @@ export function startParty(o: PartyOptions) {
   });
 
   world.onImpact((e) => {
+    const hit = byBody.get(e.a) ?? byBody.get(e.b);
+    if (hit) {
+      const other = hit.body === e.a ? e.b : e.a;
+      if (discos.some((d) => d.body === other) && clock - hit.kicked < 2) event("mirror");
+      const strip = portrait.indexOf(other);
+      if ((strip >= 0 || other.kind === "static") && hit.rally.touch(strip >= 0 && strip < 2)) event("header", undefined, true);
+    }
     const now = clock;
     if (now - lastImpact < 0.07 || e.speed < 2.5) return;
     lastImpact = now;
@@ -676,6 +699,7 @@ export function startParty(o: PartyOptions) {
   });
 
   const beatOn = (stepIndex: number) => {
+    if (leftAt >= 0) return;
     const ahead = ((stepIndex / 4 - time.beat) * 60) / bpm(time.level);
     const t = timeAt(time.t + ahead, reduced);
     const beat = beatAt(stepIndex, t);
@@ -697,6 +721,7 @@ export function startParty(o: PartyOptions) {
   };
 
   const reconcile = () => {
+    if (leftAt >= 0) return;
     const idx = stageIndex(time.stage);
     if (time.level !== level) {
       level = time.level;
@@ -766,17 +791,19 @@ export function startParty(o: PartyOptions) {
     }
     if (!reduced && t.stage === "vortex") roll = 0.12 * Math.sin(Math.PI * t.progress);
     const c = composed.camera(t);
-    const dist = DIST * (1 + dolly);
-    const pos = new Vector3(0, 0, dist).applyAxisAngle(new Vector3(1, 0, 0), -pitch).applyAxisAngle(new Vector3(0, 1, 0), yaw);
-    pos.add(new Vector3(...c.offset));
-    if (shake > 0.01) {
-      pos.x += (hash(frames) - 0.5) * 0.25 * shake;
-      pos.y += (hash(frames + 1) - 0.5) * 0.25 * shake;
+    const k = 1 - smooth(out());
+    const offset = new Vector3(...c.offset).multiplyScalar(k);
+    const dist = DIST * (1 + dolly * k);
+    const pos = new Vector3(0, 0, dist).applyAxisAngle(new Vector3(1, 0, 0), -pitch * k).applyAxisAngle(new Vector3(0, 1, 0), yaw * k);
+    pos.add(offset);
+    if (shake * k > 0.01) {
+      pos.x += (hash(frames) - 0.5) * 0.25 * shake * k;
+      pos.y += (hash(frames + 1) - 0.5) * 0.25 * shake * k;
     }
     camera.position.copy(pos);
-    camera.up.set(0, 1, 0).applyAxisAngle(new Vector3(0, 0, 1), roll + c.roll);
-    camera.lookAt(c.offset[0] * 0.5, c.offset[1] * 0.5, 0);
-    camera.fov = FOV / c.zoom;
+    camera.up.set(0, 1, 0).applyAxisAngle(new Vector3(0, 0, 1), (roll + c.roll) * k);
+    camera.lookAt(offset.x * 0.5, offset.y * 0.5, 0);
+    camera.fov = FOV / (1 + (c.zoom - 1) * k);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -784,7 +811,8 @@ export function startParty(o: PartyOptions) {
 
   const updatePlane = () => {
     const atRest = camera.position.distanceTo(rest) < 1e-4 && Math.abs(camera.fov - FOV) < 1e-4 && camera.up.distanceTo(new Vector3(0, 1, 0)) < 1e-6;
-    const dance = !reduced && !shell;
+    const sway = 1 - smooth(out());
+    const dance = !reduced && !shell && sway > 0;
     const el = o.plane();
     if (planeEl && planeEl !== el) clearPlane();
     if (!el) return;
@@ -806,9 +834,9 @@ export function startParty(o: PartyOptions) {
       const b = time.beat;
       const cx = portraitRect ? portraitRect.left + portraitRect.width / 2 : W / 2;
       const cy = portraitRect ? portraitRect.bottom : H;
-      const hop = Math.abs(Math.sin(b * Math.PI)) * H * 0.008;
+      const hop = Math.abs(Math.sin(b * Math.PI)) * H * 0.008 * sway;
       C.multiply(new Matrix4().makeTranslation(cx, cy - hop, 0))
-        .multiply(new Matrix4().makeRotationZ(Math.sin(b * (Math.PI / 2)) * 0.03))
+        .multiply(new Matrix4().makeRotationZ(Math.sin(b * (Math.PI / 2)) * 0.03 * sway))
         .multiply(new Matrix4().makeTranslation(-cx, -cy, 0));
     }
     const e = C.elements;
@@ -832,10 +860,10 @@ export function startParty(o: PartyOptions) {
   const scl = new Vector3();
   const col = new Color();
 
-  const draw = () => {
+  const draw = (dt: number) => {
     const t = time;
     const idx = stageIndex(t.stage);
-    const pulse = reduced ? 0 : Math.exp(-6 * (t.beat % 1));
+    const pulse = beatPulse(t);
     for (const g of groups.values()) g.mesh.count = g.ink.count = 0;
     const dancing = !reduced && idx >= 2;
     for (const b of balls) {
@@ -846,7 +874,7 @@ export function startParty(o: PartyOptions) {
       m4.compose(pos, quat, scl);
       g.mesh.setMatrixAt(i, m4);
       if (!composed.material.wire) g.ink.setMatrixAt(g.ink.count++, m4);
-      const bright = 1 + composed.material.glow * 0.8 + b.flash * 1.1 + (dancing ? 0.3 * pulse * (b.index % 3 === Math.floor(t.beat) % 3 ? 1 : 0.2) : 0) + composed.light.pulse * 0.4 * pulse;
+      const bright = 1 + composed.material.glow * 0.8 + b.flash * 1.1 + 0.3 * pulse * (b.index % 3 === Math.floor(t.beat) % 3 ? 1 : 0.2) + composed.light.pulse * 0.4 * pulse;
       col.copy(tints.get(b.tint)!).multiplyScalar(bright);
       g.mesh.setColorAt(i, col);
       b.flash *= 0.9;
@@ -888,11 +916,11 @@ export function startParty(o: PartyOptions) {
     room.visible = (room.material as LineBasicMaterial).opacity > 0.01;
     const strobe = flash;
     const lv = composed.light.level;
-    hemi.intensity = ((reduced ? 1.5 : 1.3) + 0.5 * pulse * (dancing ? 1 : 0.3)) * lv + 3 * strobe;
+    hemi.intensity = ((reduced ? 1.5 : 1.3) + 0.5 * pulse) * lv + 3 * strobe;
     sun.intensity = 1.6 * lv + strobe;
     hemi.color.copy(skyColor);
-    flash *= 0.82;
-    shake *= 0.9;
+    flash *= 0.82 ** (dt * 60);
+    shake *= 0.9 ** (dt * 60);
     spots.forEach((l, i) => {
       const a = t.t * (reduced ? 0.1 : 0.6) + (i * Math.PI * 2) / 3;
       l.position.set(Math.cos(a) * halfW * 0.7, Math.sin(a * 1.3) * HALF_H * 0.6, 3);
@@ -915,6 +943,7 @@ export function startParty(o: PartyOptions) {
   const interactive = "a,button,input,textarea,select,label,[role=button],[contenteditable=true]";
   let swallow = false;
   const onPointer = (e: PointerEvent) => {
+    if (leftAt >= 0) return;
     const target = e.target as Element | null;
     if (target?.closest?.(interactive)) return;
     ndc.set((e.clientX / W) * 2 - 1, -(e.clientY / H) * 2 + 1);
@@ -969,6 +998,8 @@ export function startParty(o: PartyOptions) {
       body.angular.add(new Vector3(hash(frames) - 0.5, 1, hash(frames + 2) - 0.5).multiplyScalar(6));
     }
     ball.flash = 1;
+    ball.kicked = clock;
+    if (!shell) ball.rally.kick();
     synth.tone(660 + 220 * (ball.index % 5), { dur: 0.12, type: "sine", gain: 0.08 });
     if (ball.odd) event("odd-ball");
     if (!shell && juggled === ball) ball.juggle++;
@@ -1012,10 +1043,11 @@ export function startParty(o: PartyOptions) {
     const ahead = Math.floor((time.beat + (0.1 * tempo * bpm(time.level)) / 60) * 4);
     for (let k = lastStep + 1; k <= ahead; k++) beatOn(k);
     lastStep = Math.max(lastStep, ahead);
-    world.step(dt * timeScale * tempo);
+    world.step(dt * (leftAt >= 0 ? 1 : timeScale * tempo));
     cameraFor(time);
     updatePlane();
-    draw();
+    if (leftAt >= 0) for (const c of [o.back, o.front]) c.style.opacity = String(1 - smooth((out() - 0.3) / 0.7));
+    draw(dt);
     frames++;
     raf = requestAnimationFrame(loop);
   };
@@ -1048,6 +1080,23 @@ export function startParty(o: PartyOptions) {
     time = timeAt(clock, reduced);
     lastStep = Math.floor(time.beat * 4);
     reconcile();
+  };
+
+  const leave = () => {
+    if (leftAt >= 0) return;
+    leftAt = performance.now();
+    synth.setMuted(true);
+    timeScale = 1;
+    gravity.g.set(0, -G * 2.2, 0);
+    shell = false;
+    for (const b of balls) {
+      const body = b.body;
+      body.mask = 0;
+      body.gravityScale = 1;
+      body.linearDamping = 0.05;
+      body.velocity.set((hash(b.index + 1) - 0.5) * 3, 2 + 4 * hash(b.index + 6), (hash(b.index + 2) - 0.5) * 2);
+      body.wake();
+    }
   };
 
   const probe = {
@@ -1092,12 +1141,15 @@ export function startParty(o: PartyOptions) {
     params: () => params,
     tempo: () => tempo,
     discos: () => discos.filter((d) => d.body).length,
+    disco: () => discos[0].body && { position: discos[0].body.position.toArray(), r: discos[0].r },
     props: () => ({ banner: params?.banner.text ?? "", flakes: flakes.bodies.length, satellite: !!satellite.body, logo: !!logo.body }),
+    leaving: () => out(),
   };
 
   return {
     probe,
     setLook,
+    leave,
     dispose() {
       cancelAnimationFrame(raf);
       raf = 0;

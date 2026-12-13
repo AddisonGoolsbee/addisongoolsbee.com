@@ -54,6 +54,7 @@ class OffscreenCanvasStub {
 }
 const g = globalThis as Record<string, unknown>;
 g.OffscreenCanvas ??= OffscreenCanvasStub;
+g.Path2D ??= class {};
 g.ImageData ??= class {
   data: Uint8ClampedArray;
   constructor(

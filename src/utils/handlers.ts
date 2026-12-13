@@ -10,13 +10,13 @@ import {
 } from "./state";
 import { hideMoves, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
 import { forgetEverything } from "../secrets/forget";
+import { HONK, honk } from "../secrets/honk";
+import { TUNE } from "../secrets/tune";
+import { sample } from "../engine/sound";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap } from "../features/portrait/bus";
 
-let gnocchiLoopActive = false;
-let gnocchiLoopTimeout: ReturnType<typeof setTimeout> | null = null;
-let gnocchiFirstPlayTimeout: ReturnType<typeof setTimeout> | null = null;
 
 export const setProfileImage = async (newSrc: string) => {
   if (newSrc === profileSrc()) {
@@ -93,7 +93,6 @@ export const reset = () => {
   url.hash = "";
   url.searchParams.delete("recursion");
   window.history.replaceState({}, document.title, url);
-  stopTune();
   if (typeof document !== "undefined") {
     document.title = "Addison Goolsbee";
   }
@@ -189,8 +188,6 @@ export const waffle = async () => {
 };
 
 let kumquatTriggers = 0;
-const kumquatSound = new Audio("/sounds/kumquat.mp3");
-kumquatSound.load();
 
 export const kumquat = async () => {
   const image = await decryptWithPassword(
@@ -247,41 +244,11 @@ export const kumquat = async () => {
       ].map((blob) => decryptWithPassword(blob, currentDecoderSecret())),
     );
     showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc, turn: true } }]);
-    void import("../secrets/honk").then((m) => m.honk());
-    kumquatSound.currentTime = 0;
-    kumquatSound.volume = 0.7;
-    kumquatSound.playbackRate = 0.2;
-
-    kumquatSound.play().catch((err) => console.error("Failed to play sound:", err));
+    honk();
   } else {
-    kumquatSound.currentTime = 0;
-    kumquatSound.volume = 0.5;
-    kumquatSound.playbackRate = 1;
-    kumquatSound.play().catch((err) => console.error("Failed to play sound:", err));
+    sample(HONK, { gain: 0.5 });
   }
 };
-
-const gnocchiSound = new Audio("/sounds/gnocchi.mp3");
-gnocchiSound.load();
-const TUNE = "/sounds/gnocchi.mp3";
-
-export function stopTune() {
-  gnocchiLoopActive = false;
-  if (gnocchiLoopTimeout) {
-    clearTimeout(gnocchiLoopTimeout);
-    gnocchiLoopTimeout = null;
-  }
-  if (gnocchiFirstPlayTimeout) {
-    clearTimeout(gnocchiFirstPlayTimeout);
-    gnocchiFirstPlayTimeout = null;
-  }
-  try {
-    gnocchiSound.pause();
-    gnocchiSound.currentTime = 0;
-  } catch {
-    // ignore
-  }
-}
 
 export const gnocchi = async () => {
   try {
@@ -290,40 +257,11 @@ export const gnocchi = async () => {
       currentDecoderSecret()
     );
     const moves: Move[] = [{ channel: "persona", id: "tune", data: { portrait: newProfileSrc, sound: TUNE } }];
-    if (movesOn(moves)) {
-      hideMoves(moves);
-      stopTune();
-      return;
-    }
-    showMoves(moves);
-    gnocchiSound.currentTime = 0;
-    gnocchiSound.volume = 0.7;
-    if (!gnocchiLoopActive) {
-      gnocchiLoopActive = true;
-      gnocchiFirstPlayTimeout = setTimeout(() => {
-        gnocchiSound.play().catch((err) => console.error("Failed to play sound:", err));
-      }, 1000);
-      scheduleGnocchiLoop();
-    } else {
-      gnocchiSound.play().catch((err) => console.error("Failed to play sound:", err));
-    }
+    toggleMoves(moves);
   } catch (error) {
     console.error("Failed to unlock gnocchi secret:", error);
   }
 };
-
-function scheduleGnocchiLoop() {
-  const delay = Math.random() * (10_000 - 5_000) + 5_000;
-  gnocchiLoopTimeout = setTimeout(async () => {
-    try {
-      gnocchiSound.currentTime = 0;
-      await gnocchiSound.play();
-    } catch (e) {
-      console.error("Gnocchi play failed:", e);
-    }
-    if (gnocchiLoopActive) scheduleGnocchiLoop();
-  }, delay);
-}
 
 export const cheesecake0 = async () => {
   const name = await decryptWithPassword(
