@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, untrack, type Component } from "solid-js";
 import { profileSrc, recursionLevel } from "../../utils/state";
-import { copyStep } from "../../utils/recursion";
+import { copyOffset, stackFrame } from "../../utils/recursion";
 import { look } from "../../secrets/look";
 import { portraitCss } from "../../secrets/render";
 import { connectPortrait, portraitBurst, portraitPrepared } from "./bus";
@@ -19,9 +19,12 @@ function drawEcho(echo: HTMLCanvasElement, from: HTMLCanvasElement) {
   const g = echo.getContext("2d")!;
   g.clearRect(0, 0, w, h);
   const level = recursionLevel();
-  if (portraitMode() !== "particles" || !level || !from.width) return;
-  const step = copyStep(level) * ECHO_SCALE;
-  for (let i = level; i >= 1; i--) g.drawImage(from, i * step, -i * step, w, h);
+  const frame = stackFrame();
+  if (portraitMode() !== "particles" || !level || !frame || !from.width) return;
+  for (let i = level; i >= 1; i--) {
+    const at = copyOffset(i, frame);
+    g.drawImage(from, at.x * ECHO_SCALE, at.y * ECHO_SCALE, w, h);
+  }
 }
 
 const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
@@ -65,7 +68,7 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
     }
     createEffect(on(profileSrc, (src) => controller.sync(src), { defer: true }));
     createEffect(() => controller.attachImage(props.image));
-    createEffect(on([recursionLevel, portraitMode], () => (portraitMode() === "particles" ? controller.redraw() : drawEcho(echo, canvas)), { defer: true }));
+    createEffect(on([recursionLevel, portraitMode, stackFrame], () => (portraitMode() === "particles" ? controller.redraw() : drawEcho(echo, canvas)), { defer: true }));
     onCleanup(() => {
       disconnect?.();
       controller.destroy();

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { changelog, liveChangelogCard, navButton, openHome, portraits } from "../support/site";
 
@@ -48,14 +49,42 @@ test("recursion survives a trip to another page and back", async ({ page }) => {
   await expect(page).toHaveURL("/?recursion=3");
 });
 
-test("a deep stack stays inside the frame", async ({ page }) => {
-  await openHome(page, "/?recursion=100", null);
-  await expect(page.locator('img[alt="Addison"][data-settled]')).toHaveCount(101, { timeout: 15_000 });
-  const last = await portraits(page).last().boundingBox();
-  const first = await portraits(page).first().boundingBox();
-  expect(last!.x - first!.x).toBeLessThanOrEqual(410);
-  expect(first!.y - last!.y).toBeLessThanOrEqual(410);
-});
+async function settledStack(page: Page, path: string) {
+  await openHome(page, path, null);
+  await page.evaluate(() => document.querySelectorAll('img[alt="Addison"]').forEach((img) => img.getAnimations().forEach((a) => a.finish())));
+  return page.evaluate(() => ({
+    screen: innerHeight,
+    copies: [...document.querySelectorAll('img[alt="Addison"]')].map((img) => {
+      const r = img.getBoundingClientRect();
+      return { x: r.x, top: r.top, bottom: r.bottom };
+    }),
+  }));
+}
+
+for (const [name, viewport, step] of [
+  ["laptop", { width: 1280, height: 800 }, 40],
+  ["phone", { width: 390, height: 844 }, 20],
+] as const) {
+  test.describe(`a deep stack on a ${name}`, () => {
+    test.use({ viewport });
+
+    test("climbs a full step per copy to the top of the screen, then starts again from the bottom with the top of the portrait", async ({ page }) => {
+      const { screen, copies } = await settledStack(page, "/?recursion=60");
+      expect(copies).toHaveLength(61);
+      const wraps: number[] = [];
+      for (let i = 1; i < copies.length; i++) {
+        expect(copies[i].x - copies[i - 1].x).toBeCloseTo(step, 0);
+        if (copies[i].top > copies[i - 1].top) wraps.push(i);
+        else expect(copies[i - 1].bottom - copies[i].bottom).toBeCloseTo(step, 0);
+      }
+      expect(wraps.length).toBeGreaterThan(0);
+      for (const i of wraps) {
+        expect(copies[i - 1].bottom).toBeLessThanOrEqual(step + 1);
+        expect(screen - copies[i].top + copies[i - 1].bottom).toBeCloseTo(step, 0);
+      }
+    });
+  });
+}
 
 test("a deep stack settles once every copy has slid in", async ({ page }) => {
   await openHome(page, "/?recursion=100", null);

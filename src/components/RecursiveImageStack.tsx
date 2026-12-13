@@ -1,6 +1,6 @@
 import { type Component, createSignal, For, onCleanup, Show } from "solid-js";
 import { recursionLevel } from "../utils/state";
-import { copyDelay, copyStep } from "../utils/recursion";
+import { copyDelay, copyOffset, copyStep, setStackFrame, stackFrame } from "../utils/recursion";
 import { PortraitProps } from "../secrets/spots/Props";
 import { look } from "../secrets/look";
 import { portraitCss } from "../secrets/render";
@@ -16,12 +16,26 @@ type Props = {
 
 type Box = { left: number; top: number; width: number; height: number };
 
+const pageTop = (el: HTMLElement) => {
+  let top = 0;
+  for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) top += at.offsetTop;
+  return top;
+};
+
 const RecursiveImageStack: Component<Props> = (props) => {
   const [showInput, setShowInput] = createSignal(false);
   const [box, setBox] = createSignal<Box | null>(null);
   const ro = new ResizeObserver(([e]) => measure(e.target as HTMLImageElement));
   onCleanup(() => ro.disconnect());
-  const measure = (img: HTMLImageElement) => setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
+  const measure = (img: HTMLImageElement) => {
+    setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
+    setStackFrame({
+      step: copyStep(innerWidth),
+      bottom: pageTop(img) + img.offsetHeight,
+      height: img.offsetHeight,
+      screen: innerHeight,
+    });
+  };
 
   const handleTripleTap = () => {
     const now = Date.now();
@@ -55,14 +69,14 @@ const RecursiveImageStack: Component<Props> = (props) => {
           />
         </div>
       </Show>
-      <For each={Array(Math.max(recursionLevel(), 0) + 1)}>
+      <For each={Array(stackFrame() ? Math.max(recursionLevel(), 0) + 1 : 1)}>
         {(_, index) => {
-          const level = () => recursionLevel();
-          const delay = () => `animation-delay: ${copyDelay(index(), level()).toFixed(3)}s;`;
+          const delay = () => `animation-delay: ${copyDelay(index(), recursionLevel()).toFixed(3)}s;`;
+          const at = () => (index() ? copyOffset(index(), stackFrame()!) : { x: 0, y: 0 });
           const css = () => Object.entries(portraitCss(look().filters)).map(([k, v]) => `${k}: ${v};`).join(" ");
           return (
             <div
-              style={`transform: translate(${index() * copyStep(level())}px, ${-index() * copyStep(level())}px); z-index: ${-index()};`}
+              style={`transform: translate(${at().x}px, ${at().y}px); z-index: ${-index()};`}
               class="absolute w-full h-full flex items-end justify-center"
             >
               <img
@@ -70,10 +84,11 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 alt="Addison"
                 data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
                 data-echo={index() > 0 && portraitHidesImage() ? "" : undefined}
+                data-back={index() > 0 ? "" : undefined}
                 data-turned={look().persona.turn && props.src === look().persona.portrait ? "" : undefined}
                 class="w-5/6 sm:w-full h-auto max-h-full object-contain opacity-0 animate-slide-up transition-opacity duration-500"
                 classList={{ "max-w-[440px]": isSandwich(props.src) }}
-                style={`${delay()} ${css()}`}
+                style={`${delay()} ${index() ? `--unfold: ${stackFrame()!.step}px;` : ""} ${css()}`}
                 decoding="async"
                 fetchpriority={index() === 0 ? "high" : "low"}
                 draggable="false"

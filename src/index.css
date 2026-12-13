@@ -532,6 +532,29 @@ img[data-echo] {
   opacity: 0 !important;
 }
 
+img[data-back]:not([data-turned]):not([data-settled]).animate-slide-up {
+  animation: slideUpUnfold 0.45s ease-out forwards;
+}
+
+@keyframes slideUpUnfold {
+  0% {
+    transform: translate(calc(-1 * var(--unfold)), var(--unfold));
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+img.animate-slide-down-out,
+[data-rides].animate-slide-down-out {
+  animation-delay: 0s !important;
+}
+
 [data-settled].animate-slide-up {
   animation: none;
   opacity: 1;
