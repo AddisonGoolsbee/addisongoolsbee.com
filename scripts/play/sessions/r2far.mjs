@@ -69,7 +69,28 @@ async function henge(h) {
   h.mark("found", { found: await found(h), items: await items(h) });
 }
 
+async function dust2(h) {
+  await toMoon(h);
+  await lock(h);
+  await plantFlag(h);
+  const r = await navTo(h, DUST, { stop: 0.9, label: "to dust", maxMs: 240000 });
+  h.mark("at dust", { d: r && r.d, hud: await hud(h) });
+  await h.hold("KeyS", 500);
+  await h.shot("at-dust");
+  const s = await seek(h, /dust|mound/, { yaw: [-180, 180], pit: [-80, -10], step: 8 });
+  h.mark("dust seek", s);
+  await h.shot("dust-aimed");
+  if (s) {
+    await h.sound("tap mound");
+    await click(h);
+    await h.sleep(2000);
+    await h.shot("dust-tapped");
+  }
+  h.mark("found", { found: await found(h), items: await items(h) });
+}
+
 export const sessions = [
+  { name: "far-dust2", audio: true, run: dust2 },
   { name: "far-dust", audio: true, run: dust },
   { name: "far-henge", audio: true, run: henge },
 ];
