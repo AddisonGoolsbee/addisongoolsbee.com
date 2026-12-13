@@ -1,3 +1,4 @@
+import { followMute } from "../../../../engine/audio/context";
 import type { Material } from "./terrain";
 
 const VOLUME = 0.2;
@@ -6,7 +7,7 @@ export function createSound(muted: boolean) {
   const ctx = new AudioContext();
   const out = ctx.createGain();
   out.gain.value = muted ? 0 : VOLUME;
-  out.connect(ctx.destination);
+  out.connect(followMute(ctx));
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -120,7 +121,7 @@ export function createSound(muted: boolean) {
       for (const [i, f] of [1318.5, 1760, 2349.3].entries()) tone(f, i * 0.07, 0.5, "sine", 0.16, f);
     },
     mute(on: boolean) {
-      out.gain.value = on ? 0 : VOLUME;
+      out.gain.setTargetAtTime(on ? 0 : VOLUME, ctx.currentTime, 0.03);
     },
     suspend() {
       void ctx.suspend();
