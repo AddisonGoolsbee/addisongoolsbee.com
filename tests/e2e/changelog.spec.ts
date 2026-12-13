@@ -75,7 +75,13 @@ for (const [index, { version, route }] of pastCardsNewestFirst.entries()) {
     await expect(changelog(page)).toHaveCount(0);
     await expect(nameEl(page)).toHaveCount(0);
 
-    await page.getByRole("button", { name: /^(changelog|version \d+\.\d+)$/ }).click();
+    if (version.startsWith("0.")) {
+      await page.getByRole("link", { name: "Back to the site" }).click();
+      await expect(page).toHaveURL("/");
+      await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+      return;
+    }
+    await page.getByRole("button", { name: /^version \d+\.\d+$/ }).click();
     await expect(activeChangelogCard(page)).toHaveCount(1);
     await expect(activeChangelogCard(page)).toContainText(versionLabel(version));
 

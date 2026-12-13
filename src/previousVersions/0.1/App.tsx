@@ -1,4 +1,4 @@
-import { FakeChangelog } from "./FakeChangelog";
+import BackArrow from "../BackArrow";
 import { useCanonical } from "../../utils/canonical";
 
 const App = () => {
@@ -6,7 +6,7 @@ const App = () => {
 
   return (
     <>
-      <FakeChangelog />
+      <BackArrow />
       <div class="w-screen h-screen overflow-hidden bg-[#1F2125]">
         <img
           src="/images/initialWebsite.png"

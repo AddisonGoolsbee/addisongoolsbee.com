@@ -6,90 +6,37 @@ import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
 import { keys } from "../../secrets/keys";
-import { bodies, departure, DESTINATION_KEY, DESTINATIONS, forgetTaps, hovered, setDeparture, setTapped, tapped, type Destination, type DestinationId } from "./destinations";
+import { bodies, departure, DESTINATION_KEY, DESTINATIONS, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, type Destination, type DestinationId } from "./destinations";
 
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
 const prefetch = (d: Destination) => void worlds[`../../worlds${d.href}/index.tsx`]();
 
-const EDGE = 8;
-const GAP = 12;
-const CONTROLS = ".navbarButton, img[alt=logo]";
-const CARD = "[data-testid=blurb]";
-
-type Side = "above" | "below" | "left" | "right";
-const SIDES: Side[] = ["above", "below", "left", "right"];
-type Rect = { x: number; y: number; w: number; h: number };
-type Obstacle = Rect & { weight: number };
-type Spot = { anchor: HTMLAnchorElement; chip: HTMLSpanElement; tail: HTMLSpanElement; side?: Side };
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-
-function chipAt(side: Side, cx: number, cy: number, r: number, w: number, h: number): Rect {
-  const x = side === "left" ? cx - r - GAP - w : side === "right" ? cx + r + GAP : clamp(cx - w / 2, EDGE, window.innerWidth - EDGE - w);
-  const y = side === "above" ? cy - r - GAP - h : side === "below" ? cy + r + GAP : clamp(cy - h / 2, EDGE, window.innerHeight - EDGE - h);
-  return { x, y, w, h };
-}
-
-const overlap = (a: Rect, b: Rect) =>
-  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-
-const rects = (selector: string, weight: number): Obstacle[] =>
-  Array.from(document.querySelectorAll(selector), (el) => {
-    const b = el.getBoundingClientRect();
-    return { x: b.left, y: b.top, w: b.width, h: b.height, weight };
-  });
-
-function cost(chip: Rect, blocked: Obstacle[]) {
-  const inside = overlap(chip, { x: EDGE, y: EDGE, w: window.innerWidth - 2 * EDGE, h: window.innerHeight - 2 * EDGE });
-  return (chip.w * chip.h - inside) * 8 + blocked.reduce((sum, b) => sum + overlap(chip, b) * b.weight, 0);
-}
+const KNOCK_WINDOW = 2600;
 
 const Destinations: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const navigate = useNavigate();
   const [focused, setFocused] = createSignal<DestinationId | null>(null);
   const [travelling, setTravelling] = createSignal<DestinationId | null>(null);
-  const spots: Partial<Record<DestinationId, Spot>> = {};
+  const anchors: Partial<Record<DestinationId, HTMLAnchorElement>> = {};
   let veil!: HTMLDivElement;
   let dusk!: HTMLDivElement;
 
   holdTakeover("travel", () => travelling() !== null);
   const open = () => !changelogVisible() && freeFor("travel");
   const allowed = (id: DestinationId) => keys().has(DESTINATION_KEY[id]);
-  const shown = (id: DestinationId) =>
-    travelling() === id || (open() && (hovered() === id || focused() === id || tapped() === id));
-  const anyShown = () => DESTINATIONS.some((d) => shown(d.id));
 
   const place = () => {
-    const discs = DESTINATIONS.flatMap((d) => {
+    for (const d of DESTINATIONS) {
       const body = bodies()[d.id];
-      const spot = spots[d.id];
-      if (!body || !spot) return [];
+      const anchor = anchors[d.id];
+      if (!body || !anchor) continue;
       const box = body.el.getBoundingClientRect();
       const r = Math.max(18, body.el.offsetWidth * body.reach);
-      return [{ d, spot, r, cx: box.left + box.width / 2, cy: box.top + box.height / 2 }];
-    });
-    const blocked = [...rects(CONTROLS, 6), ...rects(CARD, 1)];
-    for (const { d, spot, r, cx, cy } of discs) {
-      Object.assign(spot.anchor.style, { left: `${cx - r}px`, top: `${cy - r}px`, width: `${2 * r}px`, height: `${2 * r}px` });
-      const w = spot.chip.offsetWidth;
-      const h = spot.chip.offsetHeight;
-      const at = (side: Side) => chipAt(side, cx, cy, r, w, h);
-      const others = [...blocked, ...discs.filter((o) => o.d !== d).map((o) => ({ x: o.cx - o.r, y: o.cy - o.r, w: 2 * o.r, h: 2 * o.r, weight: 3 }))];
-      if (!spot.side || !shown(d.id)) spot.side = SIDES.reduce((best, side) => (cost(at(side), others) < cost(at(best), others) ? side : best));
-      const chip = at(spot.side);
-      if (shown(d.id)) blocked.push({ ...chip, weight: 3 });
-      const vertical = spot.side === "above" || spot.side === "below";
-      const tx = vertical ? clamp(cx - chip.x, 16, w - 16) : spot.side === "left" ? w : 0;
-      const ty = vertical ? (spot.side === "above" ? h : 0) : clamp(cy - chip.y, 14, h - 14);
-      Object.assign(spot.chip.style, { left: `${chip.x - (cx - r)}px`, top: `${chip.y - (cy - r)}px`, transformOrigin: `${tx}px ${ty}px` });
-      Object.assign(spot.tail.style, { left: `${tx - 6}px`, top: `${ty - 6}px` });
+      const cx = box.left + box.width / 2;
+      const cy = box.top + box.height / 2;
+      Object.assign(anchor.style, { left: `${cx - r}px`, top: `${cy - r}px`, width: `${2 * r}px`, height: `${2 * r}px` });
     }
-  };
-
-  const replace = () => {
-    for (const spot of Object.values(spots)) spot.side = undefined;
-    place();
   };
 
   let raf = 0;
@@ -97,16 +44,12 @@ const Destinations: Component = () => {
     place();
     raf = requestAnimationFrame(loop);
   };
-  createEffect(() => {
+  const follow = () => {
     cancelAnimationFrame(raf);
     raf = 0;
-    if (anyShown() && !document.hidden) loop();
-  });
-  const onVisibility = () => {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    if (anyShown() && !document.hidden) loop();
+    if (focused() && !document.hidden) loop();
   };
+  createEffect(on(focused, follow));
 
   createEffect(
     on(tapped, (id) => {
@@ -117,13 +60,23 @@ const Destinations: Component = () => {
     }),
   );
 
+  let calmDown = 0;
+  const knock = (d: Destination) => {
+    if (travelling() || !open() || !allowed(d.id)) return;
+    const n = (knocks()[d.id] ?? 0) + 1;
+    setKnocks({ [d.id]: n });
+    clearTimeout(calmDown);
+    if (n >= d.knocks!) return void fly(d);
+    calmDown = window.setTimeout(() => setKnocks({}), KNOCK_WINDOW);
+  };
+  const press = (d: Destination) => (d.knocks ? knock(d) : void fly(d));
+
   const fly = async (d: Destination) => {
     const body = bodies()[d.id];
     if (!body || travelling() || !open() || !allowed(d.id)) return;
     prefetch(d);
     if (d.lock) carryLock(d.href);
     setTravelling(d.id);
-    place();
     const box = body.el.getBoundingClientRect();
     const cx = box.left + box.width / 2;
     const cy = box.top + box.height / 2;
@@ -158,6 +111,14 @@ const Destinations: Component = () => {
   };
 
   createEffect(
+    on(knocked, (id) => {
+      if (!id) return;
+      setKnocked(null);
+      knock(DESTINATIONS.find((d) => d.id === id)!);
+    }),
+  );
+
+  createEffect(
     on(departure, (id) => {
       if (!id) return;
       setDeparture(null);
@@ -166,12 +127,11 @@ const Destinations: Component = () => {
   );
 
   onMount(() => {
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("resize", replace);
+    document.addEventListener("visibilitychange", follow);
     onCleanup(() => {
       cancelAnimationFrame(raf);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("resize", replace);
+      clearTimeout(calmDown);
+      document.removeEventListener("visibilitychange", follow);
       forgetTaps();
     });
   });
@@ -183,10 +143,10 @@ const Destinations: Component = () => {
           {(d) => (
             <Show when={bodies()[d.id] && allowed(d.id)}>
               <a
-                ref={(anchor) => (spots[d.id] = { ...(spots[d.id] as Spot), anchor })}
+                ref={(anchor) => (anchors[d.id] = anchor)}
                 href={d.href}
                 data-testid={`destination-${d.id}`}
-                data-shown={String(shown(d.id))}
+                aria-label={d.title}
                 tabIndex={open() ? 0 : -1}
                 aria-hidden={!open()}
                 class="absolute left-0 top-0 rounded-full outline-none transition-shadow duration-200 focus-visible:shadow-[0_0_0_3px_#05070f,0_0_0_6px_#ffcf3f,0_0_28px_6px_rgba(255,207,63,0.45)]"
@@ -199,34 +159,13 @@ const Destinations: Component = () => {
                 onKeyDown={(e) => {
                   if (e.key !== "Enter") return;
                   e.preventDefault();
-                  void fly(d);
+                  press(d);
                 }}
                 onClick={(e) => {
                   e.preventDefault();
-                  void fly(d);
+                  press(d);
                 }}
-              >
-                <span
-                  ref={(chip) => (spots[d.id] = { ...(spots[d.id] as Spot), chip })}
-                  class="absolute block w-max max-w-[15rem] rounded-2xl bg-moonlit px-3.5 pt-1.5 pb-2 text-left shadow-float"
-                  classList={{
-                    "transition-[transform,opacity] duration-[450ms] ease-spring": !calm,
-                    "transition-opacity duration-200": calm,
-                    "opacity-100 scale-100": shown(d.id),
-                    "opacity-0 scale-75": !shown(d.id) && !calm,
-                    "opacity-0": !shown(d.id) && calm,
-                  }}
-                >
-                  <span
-                    ref={(tail) => (spots[d.id] = { ...(spots[d.id] as Spot), tail })}
-                    class="absolute h-3 w-3 rotate-45 rounded-[3px] bg-moonlit"
-                  />
-                  <span class="relative flex items-center gap-1.5 font-display text-[15px] font-semibold leading-tight text-ink">
-                    <span class="h-2 w-2 shrink-0 rounded-full" style={{ background: d.core, "box-shadow": `0 0 8px ${d.glow}` }} />
-                    {d.title}
-                  </span>
-                </span>
-              </a>
+              />
             </Show>
           )}
         </For>
