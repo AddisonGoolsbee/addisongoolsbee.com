@@ -218,14 +218,13 @@ const Logo: Component = () => {
       onPointerUp={onUp}
       onPointerCancel={onUp}
       onContextMenu={(e) => holding && e.preventDefault()}
-      style={{ "-webkit-touch-callout": "none", "touch-action": "none" }}
-      class="relative h-[60%] w-10 sm:w-12 shrink-0 z-[2000] transition-transform duration-300 ease-spring hover:-rotate-6 hover:scale-110 motion-reduce:transition-none"
+      class="[-webkit-touch-callout:none] touch-none relative h-[60%] w-10 sm:w-12 shrink-0 z-[2000] transition-transform duration-300 ease-spring hover:-rotate-6 hover:scale-110 motion-reduce:transition-none"
     >
       <img
         ref={img}
         src="/images/whiteLogo.svg"
         alt="logo"
-        class="h-full w-full object-cover select-none drop-shadow-[0_2px_8px_rgba(0,0,0,.45)]"
+        class="h-full w-full object-cover select-none"
         draggable="false"
       />
     </a>
