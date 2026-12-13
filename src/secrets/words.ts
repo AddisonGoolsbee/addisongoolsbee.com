@@ -94,6 +94,7 @@ const NAMES: Record<string, string> = {
   flyer: "Flyer",
   hint: "A Hint",
   reset: "Clean Slate",
+  normalize: "Back to Normal",
   tune: "A Tune",
   persona0: "Alias One",
   persona1: "Alias Two",
