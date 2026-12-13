@@ -28,6 +28,27 @@ async function state(h) {
   });
 }
 
+const hoverNow = (h) => h.page.evaluate(() => document.querySelector("[data-testid=arcade-room]")?.dataset.hover ?? "");
+
+async function seek(h, re, span, step, pitches) {
+  for (const p of pitches) {
+    if (p) await pitch(h, p, 200);
+    await turn(h, -span, 300);
+    let y = -span;
+    for (; y <= span; y += step) {
+      await h.sleep(120);
+      const hv = await hoverNow(h);
+      if (re.test(hv)) {
+        return { yaw: y, pitch: p, hover: hv };
+      }
+      await turn(h, step, 90);
+    }
+    await turn(h, -y, 300);
+    if (p) await pitch(h, -p, 200);
+  }
+  return null;
+}
+
 export function repl(name) {
   return async (h) => {
     const dir = `${ROOT}/${name}`;
@@ -105,6 +126,19 @@ async function run(h, op) {
       return h.mark(op.label, op.extra ?? null);
     case "fps":
       return h.fpsNow(op.ms ?? 2000);
+    case "seek":
+      return seek(h, new RegExp(op.re), op.span ?? 180, op.step ?? 8, op.pitches ?? [0]);
+    case "approach": {
+      const re = new RegExp(op.re);
+      for (let i = 0; i < (op.n ?? 20); i++) {
+        if (re.test(await hoverNow(h))) return { i, hover: await hoverNow(h) };
+        const f = await seek(h, re, op.span ?? 24, 6, op.pitches ?? [0, -8]);
+        if (f) return { i, ...f };
+        await h.hold("KeyW", op.ms ?? 300);
+        await h.sleep(150);
+      }
+      return null;
+    }
     case "bot":
       return BOTS[op.game](h, op.secs ?? 125);
     case "end":
