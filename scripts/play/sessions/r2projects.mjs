@@ -106,3 +106,41 @@ async function projects(h) {
 }
 
 export const sessions = [{ name: "projects-blind", run: projects }];
+
+async function deeper(h) {
+  await h.goto("/");
+  await h.sleep(6000);
+  await h.click(...centre((await h.census("home")).find((i) => i.text === "projects")));
+  await h.page.waitForFunction(() => document.querySelector("[data-testid=projects]")?.getAttribute("data-ready") === "true", null, { timeout: 60000 }).catch(() => {});
+  await h.sleep(3000);
+  await h.shot("cold");
+  for (let i = 0; i < 6; i++) {
+    await step(h, `out-${i}`, () => h.wheel(240, 25, 100));
+    await h.census(`out-${i}`);
+    h.mark(`text ${i}`, (await h.text()).slice(0, 400));
+    await step(h, `out-${i}-click`, () => h.click(640, 420));
+    await step(h, `out-${i}-esc`, () => h.page.keyboard.press("Escape"));
+    await step(h, `out-${i}-spin`, () => drag(h, 500, 200, 2, 300));
+  }
+  for (let i = 0; i < 4; i++) {
+    await step(h, `in-${i}`, () => h.wheel(-240, 25, 100));
+    await step(h, `in-${i}-click`, () => h.click(640, 420));
+    await step(h, `in-${i}-esc`, () => h.page.keyboard.press("Escape"));
+  }
+  const all = await h.census("all-projects");
+  const list = all.find((i) => /all projects/i.test(i.text));
+  if (list) {
+    await step(h, "all-projects", () => h.click(...centre(list)));
+    h.mark("list text", (await h.text()).slice(0, 2500));
+    const inputs = (await h.census("list")).filter((i) => i.tag === "input");
+    if (inputs[0]) {
+      await h.click(...centre(inputs[0]));
+      await h.type("beeps", 140);
+      await step(h, "list-search-beeps", () => h.sleep(800));
+      h.mark("beeps result", (await h.text()).slice(0, 1500));
+    }
+  }
+  h.mark("storage", await h.storage());
+}
+
+sessions.push({ name: "projects-deeper", run: deeper });
