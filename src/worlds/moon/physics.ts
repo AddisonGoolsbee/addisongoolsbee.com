@@ -130,7 +130,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
     for (let k = 0; k < t.count; k++) {
       const quaternion = turn.setFromAxisAngle(t.up, k * 0.7 + i).clone().multiply(t.quaternion);
       const top = k === t.count - 1;
-      const jug = createJug(world, view.scene, { position: t.base.clone().addScaledVector(t.up, k * STACK + 0.002), quaternion, fill: FILLS[k], capped: !(top && i === OPEN_TOWER), name: "jug" });
+      const jug = createJug(world, view.scene, { position: t.base.clone().addScaledVector(t.up, k * STACK + 0.002), quaternion, fill: FILLS[k], capped: !(top && i === OPEN_TOWER), name: "jug", sleeping: true });
       loose.push({ body: jug.body, object: jug.object, kind: "jug", index: k, tower: i, jug });
     }
   });
