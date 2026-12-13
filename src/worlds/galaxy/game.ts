@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
+import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type Pose, type V3 } from "../../engine/portals";
@@ -29,6 +29,7 @@ export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 const LAND_TIME = 1.8;
 const BLEND = 1.2;
 const PITCH: [number, number] = [-1.2, 1.0];
+const SPECK = 2;
 
 export interface Hud {
   root: HTMLElement;
@@ -288,7 +289,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       return;
     }
     const target = landing.at.clone().addScaledVector(landing.up, character.ride - 0.25);
-    const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => aimFlight(world.fields, approach, target, LAND_TIME, world.fixed / world.substeps));
+    const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => aimFlight(world.fields, approach, target, LAND_TIME, world.fixed));
     const fly = (i: number) =>
       start(legs[i], () => {
         if (i + 1 < legs.length) return fly(i + 1);
@@ -431,6 +432,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   ctx.listen("pagehide", persist);
 
   const enter = (entry: Entry) => {
+    for (const s of specks) s.o.layers.set(0);
+    scene.matrixWorldAutoUpdate = true;
     look.pitchRange = [...PITCH];
     touch.actions.prepend(crouch);
     sound.setMuted(loadMuted());
@@ -464,6 +467,34 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   };
   settle();
 
+  const specks: { o: Object3D; at: Vector3; r: number }[] = [];
+  let sized = false;
+  const ball = new Sphere();
+  const size = () => {
+    sized = true;
+    specks.length = 0;
+    scene.updateMatrixWorld(true);
+    scene.matrixWorldAutoUpdate = false;
+    scene.traverse((o) => {
+      const m = o as InstancedMesh;
+      if (!m.geometry) return;
+      if (m.isInstancedMesh) {
+        if (!m.boundingSphere) m.computeBoundingSphere();
+        ball.copy(m.boundingSphere!);
+      } else {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        ball.copy(m.geometry.boundingSphere!);
+      }
+      ball.applyMatrix4(m.matrixWorld);
+      specks.push({ o, at: ball.center.clone(), r: ball.radius });
+    });
+  };
+  const cull = () => {
+    if (!sized) size();
+    const px = ctx.renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    for (const s of specks) s.o.layers.set((2 * s.r * px) / Math.max(1e-3, camera.position.distanceTo(s.at)) < SPECK ? 1 : 0);
+  };
+
   let saveT = 0;
   return {
     scene,
@@ -483,6 +514,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       homing = null;
       hand = null;
       blend = -1;
+      sized = false;
     },
     frame(dt) {
       if (!paused) {
@@ -502,6 +534,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     idle(dt) {
       clock += dt;
       sights.update(clock, reduced);
+      sights.group.updateMatrixWorld(true);
+      cull();
     },
     neighbour(id, ready) {
       if (id !== "moon") return;

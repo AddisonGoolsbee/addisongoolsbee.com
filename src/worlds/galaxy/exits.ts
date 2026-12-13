@@ -53,7 +53,7 @@ const exits: Omit<Exit, "time">[] = [
     route: ROUTES.moon,
     dir: mix([toward(WICK.center, MOON.center), 1.4], [Y, 1]),
     tint: "moon",
-    end: { offset: [0, PAD_EXIT, 0], yaw: 0, pitch: -0.9, velocity: [0, -24, 0] },
+    end: { offset: [0, PAD_EXIT, 0], yaw: 0, pitch: -1.25, velocity: [0, -24, 0] },
     via: [],
   },
   {

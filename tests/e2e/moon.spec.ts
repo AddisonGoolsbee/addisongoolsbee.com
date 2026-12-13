@@ -394,7 +394,7 @@ test.describe("the moon", () => {
     const galaxy = page.getByTestId("galaxy-world");
     await expect(galaxy).toHaveAttribute("data-mode", "arrive");
     const feet = (await galaxy.getAttribute("data-pos"))!.split(" ").map(Number);
-    const pad = await page.evaluate(async () => (await import("/src/engine/portals.ts")).frameOf("moon-pad", "galaxy"));
+    const pad = await page.evaluate(async (path) => (await import(path)).frameOf("moon-pad", "galaxy"), "/src/engine/portals.ts");
     const rel = feet.map((c, i) => c - pad.origin[i]);
     const up = rel.reduce((sum, c, i) => sum + c * pad.up[i], 0);
     expect(up).toBeGreaterThan(55);
@@ -505,7 +505,7 @@ test.describe("the moon", () => {
 
   test("looking down on the rungs, W climbs down the one shaft into the vault without a cut", async ({ page }) => {
     await onRungs(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
-    await page.waitForFunction(() => window.__realm!.stats().ready.includes("vault"), null, { timeout: 30_000 });
+    await page.waitForFunction(() => ["vault", "galaxy"].every((id) => window.__realm!.stats().ready.includes(id)), null, { timeout: 60_000 });
     await page.keyboard.down("KeyW");
     await expect(world(page)).toHaveAttribute("data-climb", "rungs");
     await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
@@ -514,6 +514,7 @@ test.describe("the moon", () => {
     await page.keyboard.up("KeyW");
     expect(await sameDocument(page)).toBe(true);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await page.evaluate(() => window.__realm!.stats().loaded)).toContain("galaxy");
     expect(at.y).toBeGreaterThan(27 - 5);
     expect(at.y).toBeLessThan(27 - 2.9);
     expect(at.x).toBeGreaterThan(0.2);

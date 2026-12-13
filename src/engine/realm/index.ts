@@ -277,6 +277,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   const frustum = new Frustum();
   const projected = new Matrix4();
   const clip = new Plane();
+  const farClip = new Plane();
   const point = new Vector3();
 
   const transforms = new Map<string, Matrix4>();
@@ -468,6 +469,17 @@ function boot(config: RealmConfig, first: PlaceId) {
     return true;
   };
 
+  const behind = (id: PlaceId) => {
+    for (const l of config.links) {
+      if (!l.sky) continue;
+      const [a, b] = linkSides(l.edge);
+      if (a !== id && b !== id) continue;
+      const there = slots.get(a === id ? b : a);
+      if (there?.ready && there.place && (id === current || there.def.id !== current)) return { edge: l.edge, there };
+    }
+    return null;
+  };
+
   const stream = () => {
     const here = slots.get(current)!.place!;
     const feet = here.feet();
@@ -482,6 +494,14 @@ function boot(config: RealmConfig, first: PlaceId) {
         near.add(other);
         if (!slots.has(other)) void load(other, null);
       }
+    }
+    for (const id of [...near]) {
+      if (id === current) continue;
+      const sky = behind(id);
+      if (!sky) continue;
+      const at = slots.get(id)!.place!.feet();
+      const o = frameOf(sky.edge, id).origin;
+      if (Math.hypot(at.x - o[0], at.y - o[1], at.z - o[2]) < config.links.find((l) => l.edge === sky.edge)!.unload) near.add(sky.there.def.id);
     }
     for (const id of [...slots.keys()]) if (!near.has(id)) unload(id);
   };
@@ -547,8 +567,18 @@ function boot(config: RealmConfig, first: PlaceId) {
     rt.scissor.set(0, 0, r.z, r.w);
     rt.scissorTest = true;
     renderer.setRenderTarget(rt);
-    renderer.setClearColor(there.place.clear, 1);
+    const sky = behind(portal.to);
+    renderer.setClearColor((sky ? sky.there : there).place!.clear, 1);
     renderer.clear();
+    if (sky) {
+      const far = sky.there.ctx.camera;
+      const n = between(sky.edge, portal.to, sky.there.def.id);
+      follow(far, n, cam);
+      far.setViewOffset(rt.width, rt.height, r.x, rt.height - r.y - r.w, r.z, r.w);
+      renderer.clippingPlanes = [farClip.copy(clip).applyMatrix4(n)];
+      renderer.render(sky.there.place!.scene, far);
+      far.clearViewOffset();
+    }
     renderer.clippingPlanes = [clip];
     renderer.render(there.place.scene, cam);
     renderer.clippingPlanes = [];
@@ -564,21 +594,11 @@ function boot(config: RealmConfig, first: PlaceId) {
     there.idleMs += performance.now() - t;
   };
 
-  const behind = () => {
-    for (const l of config.links) {
-      if (!l.sky) continue;
-      const [a, b] = linkSides(l.edge);
-      if (a !== current && b !== current) continue;
-      const there = slots.get(a === current ? b : a);
-      if (there?.ready && there.place) return { edge: l.edge, there };
-    }
-    return null;
-  };
 
   const draw = () => {
     const here = slots.get(current)!;
     renderer.setRenderTarget(null);
-    const sky = behind();
+    const sky = behind(current);
     renderer.setClearColor((sky ? sky.there : here).place!.clear, 1);
     renderer.clear();
     if (sky) {
