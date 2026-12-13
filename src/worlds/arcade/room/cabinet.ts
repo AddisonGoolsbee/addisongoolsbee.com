@@ -182,7 +182,7 @@ function painted(pieces: [THREE.BufferGeometry, THREE.Color, THREE.Matrix4][]) {
   );
 }
 
-export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
+export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled: boolean, strip: boolean) {
   const p = kit.parts;
   const group = new THREE.Group();
   const accent = new THREE.Color(meta.accent);
@@ -230,7 +230,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled = false) {
     return panel;
   });
 
-  const attract = createAttract(meta);
+  const attract = createAttract(meta, strip);
   const screen = new THREE.Mesh(p.screen, new THREE.MeshBasicMaterial({ map: attract.texture, toneMapped: false }));
   screen.position.copy(SCREEN_CENTER).addScaledVector(SCREEN_NORMAL, 0.004);
   screen.rotation.x = -SCREEN.tilt;

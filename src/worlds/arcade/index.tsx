@@ -36,6 +36,7 @@ function devStubs(): ArcadeGame[] {
 }
 
 declare const __ARCADE_BUILDS__: string[];
+declare const __ARCADE_ATTRACT__: string[];
 
 const games = [
   ...withRewards(
@@ -246,6 +247,7 @@ const Arcade: Component = () => {
         dates: Object.fromEntries(games.map((g) => [g.meta.id, dateOf(g.meta.id)])),
         showcases: showcases(),
         veiled: new Set(games.filter((g) => untrack(() => locks.veiled(g.meta))).map((g) => g.meta.id)),
+        attract: new Set(__ARCADE_ATTRACT__),
         arrival: game ? null : arrival,
         onActivate: (i) => void activate(i),
         onUnveil: locks.see,

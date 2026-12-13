@@ -4,6 +4,7 @@ import { bestKey, clearBests, formatDate, formatRecord, readBest, recordBest, st
 import { gameStation, homeStation, layout, spotsFor, stationAngle, SPACING } from "../../src/worlds/arcade/room/stations";
 import { PLACE, SPARE, SPOTS } from "../../src/worlds/arcade/room/layout";
 import { Quaternion, Vector3 } from "three";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
 
@@ -40,6 +41,13 @@ describe("arcade catalog", () => {
       );
       expect(games).toHaveLength(n);
     }
+  });
+
+  it("has a captured attract strip for every game folder, so each cabinet screen shows its own game", () => {
+    const meta = (id: string) => `src/worlds/arcade/games/${id}/meta.ts`;
+    const inRoom = (id: string) => existsSync(meta(id)) && (!/optional: true/.test(readFileSync(meta(id), "utf8")) || existsSync(`public/arcade-games/${id}/index.html`));
+    const ids = readdirSync("src/worlds/arcade/games").filter(inRoom);
+    expect(ids.filter((id) => !existsSync(`public/arcade-attract/${id}.webp`))).toEqual([]);
   });
 
   it("refuses a meta whose id does not match its folder", () => {

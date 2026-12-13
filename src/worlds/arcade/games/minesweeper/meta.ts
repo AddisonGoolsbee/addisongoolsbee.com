@@ -7,7 +7,6 @@ const meta: ArcadeMeta = {
   order: "low",
   accent: "#ff4d6d",
   frame: "/arcade-games/minesweeper/index.html",
-  showcase: () => ({ title: "Minesweeper by Tejas Wavde", caption: "" }),
   legend: {
     goal: "Open every safe square. Numbers count the mines next door.",
     keys: [{ input: ["click"], does: "open" }, { input: ["right-click"], does: "flag" }],

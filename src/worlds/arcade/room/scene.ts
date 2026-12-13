@@ -40,6 +40,7 @@ export interface RoomOptions {
   dates: Record<string, string | null>;
   showcases: Record<string, ArcadeShowcase | undefined>;
   veiled: ReadonlySet<string>;
+  attract: ReadonlySet<string>;
   arrival: Handoff | null;
   onActivate(i: number): void;
   onUnveil(id: string): void;
@@ -143,7 +144,7 @@ export function createRoom(o: RoomOptions) {
     node.updateMatrixWorld(true);
     let pool: THREE.Mesh;
     if (station.kind === "game") {
-      const cab = buildCabinet(station.game.meta, kit, o.veiled.has(station.game.meta.id));
+      const cab = buildCabinet(station.game.meta, kit, o.veiled.has(station.game.meta.id), o.attract.has(station.game.meta.id));
       cab.setShowcase(o.showcases[station.game.meta.id]);
       cabinets.set(i, cab);
       node.add(cab.group);

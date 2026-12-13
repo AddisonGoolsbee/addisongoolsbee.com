@@ -23,7 +23,7 @@ describe("copied frame games", () => {
     for (const { meta } of games) {
       expect(meta.frame).toBe(`/arcade-games/${meta.id}/index.html`);
       expect(meta.title.length).toBeLessThanOrEqual(TITLE_MAX);
-      expect(meta.showcase!(localStorage)!.title).toMatch(new RegExp(`^${meta.title} by Tejas Wavde$`));
+      expect(meta.showcase, `${meta.id} puts no author name on screen`).toBeUndefined();
     }
   });
 
