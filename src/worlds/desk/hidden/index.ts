@@ -12,6 +12,9 @@ export const DRAWER = { x0: -11, x1: -1, back: 12, front: DESK.d / 2 + 2.5, floo
 function monitor(k: Kit) {
   k.solid([NOTE.w, 0.08, NOTE.d], new Vector3(NOTE.x, NOTE.y, NOTE.z), "#ffe066", { outline: true });
   k.solid([2.6, 0.06, 1.2], new Vector3(NOTE.x + 4.5, NOTE.y - 5, NOTE.z + 0.3), "#ff9ad0", { collide: false });
+  const pole = new Vector3(MONITOR.x + 15.2, MONITOR_TOP + 1.6, MONITOR.z);
+  k.solid([0.08, 3.2, 0.08], pole, "#e8edff", { collide: false, outline: false });
+  k.solid([1.6, 1, 0.04], pole.clone().add(new Vector3(0.8, 1.05, 0)), "#ff4d6d", { collide: false });
   k.spot(
     "desk-monitor",
     { center: new Vector3(MONITOR.x, MONITOR_TOP + 0.6, MONITOR.z), size: new Vector3(MONITOR.w, 1.4, MONITOR.thick) },
@@ -77,7 +80,7 @@ function cord(k: Kit) {
   k.solid([0, 0, 0], mid.clone().addScaledVector(n, -CORD.w / 2), "#26262e", { q, geometry: tube, collide: false });
   const mouth = CORD.sleeve / Math.sin(CORD.slope);
   const span = length - mouth;
-  const wire = new MeshStandardMaterial({ color: "#ffcf3f", transparent: true, opacity: 0.14, roughness: 0.4, depthWrite: false });
+  const wire = new MeshStandardMaterial({ color: "#ffcf3f", transparent: true, opacity: 0.2, roughness: 0.4, depthWrite: false });
   const panel = (s: [number, number], w: [number, number]) => {
     const points = s.flatMap((ss) => w.flatMap((ww) => [mouth, length + ss * Math.tan(CORD.slope)].map((t) => CORD_FOOT.clone().addScaledVector(dir, t).addScaledVector(n, ss).addScaledVector(wide, ww))));
     const { shape, center } = convex(points);
@@ -86,7 +89,7 @@ function cord(k: Kit) {
   const lid = CORD.high - CORD.thick;
   for (const side of [-1, 1]) panel([-CORD.thick, lid], [side * CORD.half, side * (CORD.half + 0.06)]);
   panel([lid - 0.03, lid + 0.03], [-CORD.half - 0.06, CORD.half + 0.06]);
-  for (let d = 0; d <= span; d += 1.2) {
+  for (let d = 0; d <= span; d += 1.8) {
     const c = CORD_FOOT.clone().addScaledVector(dir, mouth + d);
     for (const side of [-1, 1]) k.solid([0.06, CORD.high, 0.06], c.clone().addScaledVector(n, CORD.high / 2 - CORD.thick).addScaledVector(wide, side * (CORD.half + 0.03)), "#ffcf3f", { q, collide: false, outline: false });
     k.solid([0.06, 0.06, CORD.half * 2 + 0.12], c.clone().addScaledVector(n, CORD.high - CORD.thick), "#ffcf3f", { q, collide: false, outline: false });
