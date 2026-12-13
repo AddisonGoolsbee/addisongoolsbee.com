@@ -166,7 +166,7 @@ test("the painted pit holds you up, the floor past it is a hole into the cellar,
   }, (il) => il.exitHandle(), "painted-door");
   await page.mouse.down();
   await expect(hover(page)).toHaveAttribute("data-grip", "1");
-  for (let i = 1; i <= 20; i++) await page.mouse.move(640 + i * 14, 400);
+  for (let i = 1; i <= 7; i++) await page.mouse.move(640 + i * 40, 400);
   await page.mouse.up();
   await expect(root(page)).toHaveAttribute("data-il-door", "1");
 });
@@ -263,13 +263,13 @@ test("the hollow face's mouth is a way out that only opens from inside", async (
     return [h[0] - 0.3, -3.98, h[2] + 1.3] as V;
   }, (il) => il.maskHandle(), "mask-door");
   await page.mouse.down();
-  for (let i = 1; i <= 20; i++) await page.mouse.move(640 + i * 14, 400);
+  for (let i = 1; i <= 7; i++) await page.mouse.move(640 + i * 40, 400);
   await page.mouse.up();
   expect(await attr(page, "il-mask")).toBe("0");
   await aimAt(page, (il) => il.maskRoom(), (il) => il.maskHandle(), "mask-door");
   await page.mouse.down();
   await expect(hover(page)).toHaveAttribute("data-grip", "1");
-  for (let i = 1; i <= 20; i++) await page.mouse.move(640 + i * 14, 400);
+  for (let i = 1; i <= 7; i++) await page.mouse.move(640 + i * 40, 400);
   await page.mouse.up();
   await expect(root(page)).toHaveAttribute("data-il-mask", "1");
 });
