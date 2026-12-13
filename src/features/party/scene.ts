@@ -832,7 +832,7 @@ export function startParty(o: PartyOptions) {
   const scl = new Vector3();
   const col = new Color();
 
-  const draw = () => {
+  const draw = (dt: number) => {
     const t = time;
     const idx = stageIndex(t.stage);
     const pulse = reduced ? 0 : Math.exp(-6 * (t.beat % 1));
@@ -891,8 +891,8 @@ export function startParty(o: PartyOptions) {
     hemi.intensity = ((reduced ? 1.5 : 1.3) + 0.5 * pulse * (dancing ? 1 : 0.3)) * lv + 3 * strobe;
     sun.intensity = 1.6 * lv + strobe;
     hemi.color.copy(skyColor);
-    flash *= 0.82;
-    shake *= 0.9;
+    flash *= 0.82 ** (dt * 60);
+    shake *= 0.9 ** (dt * 60);
     spots.forEach((l, i) => {
       const a = t.t * (reduced ? 0.1 : 0.6) + (i * Math.PI * 2) / 3;
       l.position.set(Math.cos(a) * halfW * 0.7, Math.sin(a * 1.3) * HALF_H * 0.6, 3);
@@ -1015,7 +1015,7 @@ export function startParty(o: PartyOptions) {
     world.step(dt * timeScale * tempo);
     cameraFor(time);
     updatePlane();
-    draw();
+    draw(dt);
     frames++;
     raf = requestAnimationFrame(loop);
   };
