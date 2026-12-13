@@ -8,7 +8,7 @@ import {
   setSecretMessage,
   setSecretMessageVisible,
 } from "./state";
-import { clearLooks, hideMoves, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
+import { clearLooks, currentLooks, hideMoves, movesOn, setLooks, showMoves, toggleMoves, type Move } from "../secrets/look";
 import { HONK, honk } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
 import { sample } from "../engine/sound";
@@ -161,7 +161,13 @@ export const cremebrulee = async () => {
   }
 };
 
-export const eggshell = () => toggleMoves([{ channel: "name", id: "rainbow" }]);
+const RAINBOW: Move = { channel: "name", id: "rainbow" };
+
+export const eggshell = () => {
+  if (!currentLooks().persona.length) return toggleMoves([RAINBOW]);
+  setLooks({ ...currentLooks(), persona: [] });
+  showMoves([RAINBOW]);
+};
 
 export const pancake = async () => {
   try {
