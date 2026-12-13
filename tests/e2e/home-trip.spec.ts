@@ -27,6 +27,7 @@ test("going home from projects shrinks to a black point, then the stars come in,
   await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
   await expect(page.locator(".sky[data-enter]")).toHaveCount(0, { timeout: 5_000 });
   await expect(blurb(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __trip: string[] }).__trip.at(-1))).toBe("home card:visible");
   const trip = await page.evaluate(() => (window as unknown as { __trip: string[] }).__trip);
   expect(trip).not.toContain("colored");
   expect(trip[0]).toBe("projects");
