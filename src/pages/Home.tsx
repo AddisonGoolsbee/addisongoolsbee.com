@@ -134,7 +134,7 @@ const Home: Component = () => {
   };
 
   return (
-    <div ref={sky} data-enter={entering() ? "point" : undefined} class="sky h-[100dvh] overflow-hidden relative">
+    <div ref={sky} data-enter={entering() ? "point" : undefined} class="sky h-[100dvh] overflow-clip relative">
       <Show when={entering()}>
         <div ref={veil} data-enter-veil class="absolute inset-0 bg-space" />
       </Show>
