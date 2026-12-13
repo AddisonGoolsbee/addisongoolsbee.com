@@ -329,7 +329,7 @@ const Blurb: Component<Props> = (props) => {
 
   return (
     <div
-      class={`absolute top-[75px] sm:top-0 flex flex-row justify-end sm:bottom-0 sm:h-full sm:items-center`}
+      class={`absolute top-[75px] sm:top-0 flex flex-row items-start justify-end sm:bottom-0 sm:h-full sm:items-center`}
       style={{
         transition: "bottom 1s ease-out",
         bottom: `${props.imgTop + 10}px`,
@@ -338,7 +338,7 @@ const Blurb: Component<Props> = (props) => {
       <div
         data-testid="blurb"
         style={span()}
-        class="blurb-container w-full flex flex-col overflow-hidden rounded-3xl animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
+        class="blurb-container w-full max-h-full flex flex-col overflow-hidden rounded-3xl animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
         <div
           ref={watchMore}
           data-more={more() && !pinned() ? "1" : undefined}
