@@ -451,12 +451,24 @@ img[data-portrait="particles"] {
   opacity: 0 !important;
 }
 
-div[data-quad] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  justify-items: center;
+div[data-quad] > img {
+  position: absolute;
+  width: auto;
+  height: auto;
+  max-width: 50%;
+  max-height: 50%;
+}
+div[data-quad] > img:nth-of-type(odd) {
+  right: 50%;
+}
+div[data-quad] > img:nth-of-type(even) {
+  left: 50%;
+}
+div[data-quad] > img:nth-of-type(-n + 2) {
+  bottom: 50%;
+}
+div[data-quad] > img:nth-of-type(n + 3) {
+  top: 50%;
 }
 
 @media (prefers-reduced-motion: reduce) {

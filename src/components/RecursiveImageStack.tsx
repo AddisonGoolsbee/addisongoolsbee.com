@@ -131,7 +131,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 </For>
               </Show>
               <Show when={index() > 0 && look().props.length && box()}>
-                {(b) => <PortraitProps box={b()} front={false} delay={delay()} />}
+                {(b) => <PortraitProps box={b()} aspect={aspect()} front={false} delay={delay()} />}
               </Show>
             </div>
           );

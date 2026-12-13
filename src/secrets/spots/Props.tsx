@@ -11,8 +11,8 @@ const outline = (p: Pt[]) => (
 );
 
 const L = ramps.leather;
-const BRIM: Pt[] = [[4, 54], [28, 72], [62, 82], [100, 86], [138, 82], [172, 72], [196, 54], [188, 74], [160, 94], [100, 104], [40, 94], [12, 74]];
-const CROWN: Pt[] = [[56, 90], [58, 48], [66, 28], [84, 18], [100, 26], [116, 18], [134, 28], [142, 48], [144, 90]];
+const BRIM: Pt[] = [[2, 44], [22, 62], [56, 72], [100, 76], [144, 72], [178, 62], [198, 44], [192, 56], [168, 76], [132, 86], [100, 89], [68, 86], [32, 76], [8, 56]];
+const CROWN: Pt[] = [[36, 74], [42, 40], [54, 16], [76, 8], [100, 16], [124, 8], [146, 16], [158, 40], [164, 74]];
 
 const SKULL: Pt[] = [[40, 46], [160, 46], [158, 84], [100, 96], [42, 84]];
 const BOARD: Pt[] = [[4, 34], [100, 8], [196, 34], [196, 39], [100, 65], [4, 39]];
@@ -28,18 +28,18 @@ const PIXEL_SHADES = [
 
 const ART: Record<PropId, { view: [number, number]; draw: () => JSX.Element }> = {
   hat: {
-    view: [200, 110],
+    view: [200, 100],
     draw: () => (
       <>
-        {facet([[56, 90], [58, 48], [66, 28], [84, 18], [92, 32], [90, 91]], L[1])}
-        {facet([[90, 91], [92, 32], [84, 18], [100, 26], [116, 18], [108, 32], [110, 91], [100, 92]], L[2])}
-        {facet([[110, 91], [108, 32], [116, 18], [134, 28], [142, 48], [144, 90]], L[3])}
-        {facet([[92, 32], [100, 26], [108, 32], [100, 46]], L[4])}
-        {facet([[57, 72], [143, 72], [144, 86], [100, 90], [56, 86]], L[5])}
+        {facet([[36, 74], [42, 40], [54, 16], [76, 8], [84, 30], [80, 77]], L[1])}
+        {facet([[80, 77], [84, 30], [76, 8], [100, 16], [124, 8], [116, 30], [120, 77], [100, 78]], L[2])}
+        {facet([[120, 77], [116, 30], [124, 8], [146, 16], [158, 40], [164, 74]], L[3])}
+        {facet([[92, 13], [100, 16], [108, 13], [100, 34]], L[4])}
+        {facet([[37, 62], [163, 62], [164, 74], [100, 78], [36, 74]], L[5])}
         {outline(CROWN)}
-        {facet([[4, 54], [28, 72], [62, 82], [40, 94], [12, 74]], L[1])}
-        {facet([[62, 82], [100, 86], [138, 82], [160, 94], [100, 104], [40, 94]], L[2])}
-        {facet([[138, 82], [172, 72], [196, 54], [188, 74], [160, 94]], L[3])}
+        {facet([[2, 44], [22, 62], [56, 72], [68, 86], [32, 76], [8, 56]], L[1])}
+        {facet([[56, 72], [100, 76], [144, 72], [132, 86], [100, 89], [68, 86]], L[2])}
+        {facet([[144, 72], [178, 62], [198, 44], [192, 56], [168, 76], [132, 86]], L[3])}
         {outline(BRIM)}
       </>
     ),
@@ -107,11 +107,11 @@ const ART: Record<PropId, { view: [number, number]; draw: () => JSX.Element }> =
 };
 
 const PLACE: Record<PropId, { left: number; top: number; width: number }> = {
-  hat: { left: 0.17, top: -0.17, width: 0.66 },
-  cap: { left: 0.16, top: -0.16, width: 0.67 },
-  cloud: { left: 0.26, top: -0.3, width: 0.48 },
-  brows: { left: 0.37, top: 0.27, width: 0.24 },
-  shades: { left: 0.315, top: 0.31, width: 0.32 },
+  hat: { left: 0.2, top: -0.05, width: 0.58 },
+  cap: { left: 0.19, top: -0.11, width: 0.6 },
+  cloud: { left: 0.28, top: -0.28, width: 0.44 },
+  brows: { left: 0.355, top: 0.275, width: 0.26 },
+  shades: { left: 0.336, top: 0.314, width: 0.29 },
   sparkles: { left: 0.05, top: 0.02, width: 0.9 },
 };
 
@@ -119,7 +119,15 @@ const RIDER_CSS = new Set(["scale", "transform-origin", "filter"]);
 
 type Box = { left: number; top: number; width: number; height: number };
 
-export function PortraitProps(props: { box: Box; front: boolean; delay: string }) {
+const inside = (b: Box, aspect: number) => {
+  if (!aspect) return { left: 0, top: 0, width: b.width, height: b.height };
+  const width = Math.min(b.width, b.height * aspect);
+  const height = width / aspect;
+  return { left: (b.width - width) / 2, top: (b.height - height) / 2, width, height };
+};
+
+export function PortraitProps(props: { box: Box; aspect: number; front: boolean; delay: string }) {
+  const face = () => inside(props.box, props.aspect);
   const css = () =>
     Object.entries(portraitCss(look().filters))
       .filter(([k]) => RIDER_CSS.has(k))
@@ -132,28 +140,34 @@ export function PortraitProps(props: { box: Box; front: boolean; delay: string }
       class="absolute pointer-events-none print:hidden"
       style={`left: ${props.box.left}px; top: ${props.box.top}px; width: ${props.box.width}px; height: ${props.box.height}px; ${props.delay} ${css()}`}
     >
-      <For each={look().props}>
-        {(id) => (
-          <svg
-            data-testid={props.front ? `prop-${id}` : undefined}
-            viewBox={`0 0 ${ART[id].view[0]} ${ART[id].view[1]}`}
-            class="absolute overflow-visible"
-            style={{ left: `${PLACE[id].left * 100}%`, top: `${PLACE[id].top * 100}%`, width: `${PLACE[id].width * 100}%`, "aspect-ratio": `${ART[id].view[0]} / ${ART[id].view[1]}` }}
-          >
-            {ART[id].draw()}
-          </svg>
-        )}
-      </For>
+      <div class="absolute" style={{ left: `${face().left}px`, top: `${face().top}px`, width: `${face().width}px`, height: `${face().height}px` }}>
+        <For each={look().props}>
+          {(id) => (
+            <svg
+              data-testid={props.front ? `prop-${id}` : undefined}
+              viewBox={`0 0 ${ART[id].view[0]} ${ART[id].view[1]}`}
+              class="absolute overflow-visible"
+              style={{ left: `${PLACE[id].left * 100}%`, top: `${PLACE[id].top * 100}%`, width: `${PLACE[id].width * 100}%`, "aspect-ratio": `${ART[id].view[0]} / ${ART[id].view[1]}` }}
+            >
+              {ART[id].draw()}
+            </svg>
+          )}
+        </For>
+      </div>
     </div>
   );
 }
 
 export function FrontProps(props: { image?: HTMLImageElement }) {
   const [box, setBox] = createSignal<Box | null>(null);
+  const [aspect, setAspect] = createSignal(0);
   createEffect(() => {
     const img = props.image;
     if (!img) return;
-    const measure = () => setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
+    const measure = () => {
+      setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
+      setAspect(img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0);
+    };
     const ro = new ResizeObserver(measure);
     ro.observe(img);
     img.addEventListener("load", measure);
@@ -163,16 +177,22 @@ export function FrontProps(props: { image?: HTMLImageElement }) {
       img.removeEventListener("load", measure);
     });
   });
+  const [twins, setTwins] = createSignal<Box[]>([]);
+  createEffect(() => {
+    box();
+    if (!look().filters.includes("quad")) return setTwins([]);
+    const frame = requestAnimationFrame(() =>
+      setTwins([...(props.image?.parentElement?.querySelectorAll<HTMLImageElement>(":scope > img[data-twin]") ?? [])].map((t) => ({ left: t.offsetLeft, top: t.offsetTop, width: t.offsetWidth, height: t.offsetHeight }))),
+    );
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
   const cells = () => {
     const b = box();
-    const grid = props.image?.parentElement;
-    if (!b || !grid || !look().filters.includes("quad")) return b ? [b] : [];
-    const [w, h] = [grid.clientWidth / 2, grid.clientHeight / 2];
-    return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => ({ ...b, left: b.left + x * w, top: b.top + y * h }));
+    return b ? [b, ...twins()] : [];
   };
   return (
     <Show when={look().props.length}>
-      <For each={cells()}>{(b, i) => <PortraitProps box={b} front={i() === 0} delay="" />}</For>
+      <For each={cells()}>{(b, i) => <PortraitProps box={b} aspect={aspect()} front={i() === 0} delay="" />}</For>
     </Show>
   );
 }

@@ -15,14 +15,13 @@ const ECHO_SCALE = 0.5;
 let face: HTMLImageElement | undefined;
 
 function drawQuad(g: CanvasRenderingContext2D, from: HTMLCanvasElement) {
-  const grid = face?.parentElement;
-  if (!face || !grid || portraitMode() !== "particles" || !from.width || !look().filters.includes("quad")) return;
+  const twins = face?.parentElement?.querySelectorAll<HTMLImageElement>(":scope > img[data-twin]");
+  if (!face || !twins?.length || portraitMode() !== "particles" || !from.width) return;
   const r = face.getBoundingClientRect();
   const k = from.width / innerWidth;
-  for (const [cx, cy] of [[1, 0], [0, 1], [1, 1]]) {
-    const x = r.x + (cx * grid.clientWidth) / 2;
-    const y = r.y + (cy * grid.clientHeight) / 2;
-    g.drawImage(from, r.x * k, r.y * k, r.width * k, r.height * k, x * ECHO_SCALE, y * ECHO_SCALE, r.width * ECHO_SCALE, r.height * ECHO_SCALE);
+  for (const twin of twins) {
+    const t = twin.getBoundingClientRect();
+    g.drawImage(from, r.x * k, r.y * k, r.width * k, r.height * k, t.x * ECHO_SCALE, t.y * ECHO_SCALE, t.width * ECHO_SCALE, t.height * ECHO_SCALE);
   }
 }
 
