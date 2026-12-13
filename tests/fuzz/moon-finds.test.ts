@@ -49,18 +49,34 @@ const stageFrame = (s: ReturnType<typeof fresh>) => {
 };
 
 describe("moon moonlet and henge", () => {
-  it("standing in the dip and jumping onto the moonlet tags it, rides it, and a click plants the flag on it", () => {
+  it("standing in the dip and jumping as the moonlet comes over tags it, rides it, and a click plants the flag on it", () => {
     const s = fresh("none");
     const dip = v(DIP).normalize().multiplyScalar(surfaceRadius(DIP));
     const there = s.w.walkTo(dip, 0.6, 20);
+    const gap = () => {
+      const f = s.p.state()!.feet;
+      const up = f.clone().normalize();
+      const m = (window as unknown as { __moon: { moonlet(): number[] } }).__moon.moonlet();
+      const d = new Vector3(m[0], m[1], m[2]).sub(f);
+      d.addScaledVector(up, -d.dot(up));
+      const vel = new Vector3(m[3], m[4], m[5]);
+      vel.addScaledVector(up, -vel.dot(up));
+      return { d: d.length(), closing: -d.dot(vel) / Math.max(d.length(), 1e-6) };
+    };
     let rode = false;
-    for (let k = 0; k < (SEEDS ? 90 : 30) && !rode; k++) {
+    const jumps: string[] = [];
+    for (let k = 0; k < (SEEDS ? 6 : 2) && !rode; k++) {
+      const coming = s.w.wait(45, () => {
+        const g = gap();
+        return s.p.status!().grounded === "true" && g.closing > 0.3 && g.d / g.closing < 1.0;
+      });
+      jumps.push(`${coming} ${gap().d.toFixed(1)}`);
       s.p.key("Space", true);
       s.w.tick();
       s.w.tick();
       s.p.key("Space", false);
-      rode = s.w.wait(1.5, () => s.p.status!().riding === "true");
-      if (!rode && s.p.status!().grounded === "true" && s.w.flat(dip) > 1.5) s.w.walkTo(dip, 0.6, 5);
+      rode = s.w.wait(2.5, () => s.p.status!().riding === "true");
+      if (!rode && s.p.status!().grounded === "true") s.w.walkTo(dip, 0.6, 10);
     }
     const tagged = pocket.found(FIND.orbit);
     let tries = 0;
@@ -76,7 +92,7 @@ describe("moon moonlet and henge", () => {
       }
       return false;
     });
-    console.log("moonlet", { there, rode, tagged, planted, tries, hovers: [...hovers], flag: s.p.status!().flag, grounded: s.p.status!().grounded, found: pocket.discovered().filter((x) => x.startsWith("moon-")), violation: s.w.violation, frames: s.w.frame });
+    console.log("moonlet", { there, jumps, rode, tagged, planted, tries, hovers: [...hovers], flag: s.p.status!().flag, grounded: s.p.status!().grounded, found: pocket.discovered().filter((x) => x.startsWith("moon-")), violation: s.w.violation, frames: s.w.frame });
     s.p.dispose();
     expect(s.w.violation).toBeNull();
     expect([there, rode, tagged, planted, pocket.found(FIND.claim)]).toEqual([true, true, true, true, true]);

@@ -2,7 +2,8 @@ import "./canvas";
 import { Group, PerspectiveCamera, Vector3 } from "three";
 import { createInteract, type Target } from "../../../src/engine/interact";
 import { Controls, Look, createTouchControls } from "../../../src/engine/look";
-import { EDGES, frameOf, relative, type EdgeId, type Place as PlaceId } from "../../../src/engine/portals";
+import { EDGES, ROUTES, frameOf, relative, type EdgeId, type Place as PlaceId } from "../../../src/engine/portals";
+import { pocket } from "../../../src/pocket";
 import { REALM, type Build, type Cold, type Place, type PlaceContext } from "../../../src/engine/realm";
 import type { Handoff } from "../../../src/engine/handoff";
 import { stub } from "./canvas";
@@ -100,6 +101,7 @@ export function headlessRealm(o: RealmOptions) {
     old.place.leave();
     activate(old, false);
     current = to;
+    pocket.enter(ROUTES[to].split("/")[1]);
     activate(slot, true);
     io.camera = (slot.place.aim ?? slot.ctx.camera) as PerspectiveCamera;
     slot.place.enter({ kind: "cross", h });
@@ -156,6 +158,7 @@ export function headlessRealm(o: RealmOptions) {
   const order = [o.first, ...(Object.keys(o.builds) as PlaceId[]).filter((p) => p !== o.first)];
   for (const id of order.reverse()) make(id, o.builds[id]!, id === o.first ? (o.cold ?? { handoff: null }) : null);
   const firstSlot = slots.get(o.first)!;
+  pocket.enter(ROUTES[o.first].split("/")[1]);
   activate(firstSlot, true);
   io.camera = (firstSlot.place.aim ?? firstSlot.ctx.camera) as PerspectiveCamera;
   firstSlot.place.enter({ kind: "cold" });
