@@ -197,3 +197,40 @@ async function search(h) {
 }
 
 sessions.push({ name: "projects-search", run: search });
+
+async function polar(h) {
+  await h.goto("/");
+  await h.sleep(6000);
+  await h.click(...centre((await h.census("home")).find((i) => i.text === "projects")));
+  await h.page.waitForFunction(() => document.querySelector("[data-testid=projects]")?.getAttribute("data-ready") === "true", null, { timeout: 60000 }).catch(() => {});
+  await h.sleep(3000);
+  for (const [label, dy] of [["north", 500], ["south", -500]]) {
+    for (let i = 0; i < 10; i++) {
+      const s = await state(h);
+      const p = Number((s.pose ?? "0 0").split(" ")[1]);
+      if (Math.abs(p) > 1.2) break;
+      await drag(h, 0, dy, 1);
+    }
+    await step(h, `${label}-near-pole`, () => h.sleep(300));
+    let hit = null;
+    for (const [x, y] of [[640, 200], [640, 600], [400, 400], [880, 400], [500, 250], [780, 550], [640, 300], [640, 500]]) {
+      await h.move(x, y);
+      await h.sleep(500);
+      const s = await state(h);
+      if (s.hovered) {
+        hit = { x, y, tile: s.hovered };
+        break;
+      }
+    }
+    h.mark(`${label} tile`, hit);
+    if (hit) {
+      await step(h, `${label}-open`, () => h.click(hit.x, hit.y));
+      await h.sleep(1500);
+      await h.shot(`${label}-panel`);
+      h.mark(`${label} panel text`, (await h.text()).slice(0, 500));
+      await step(h, `${label}-close`, () => h.page.keyboard.press("Escape"));
+    }
+  }
+}
+
+sessions.push({ name: "projects-polar", run: polar });
