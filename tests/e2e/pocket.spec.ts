@@ -19,7 +19,18 @@ async function shake(page: Page) {
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let i = 0; i < 8; i++) await page.mouse.move(x + (i % 2 ? -45 : 45), y - 8, { steps: 2 });
+  const cdp = await page.context().newCDPSession(page);
+  // Stamped at 60 Hz so the shake reads as a quick hand however slowly a loaded host delivers the moves.
+  const start = Date.now() / 1000;
+  let at = { x, y };
+  let n = 0;
+  for (let i = 0; i < 8; i++) {
+    const to = { x: x + (i % 2 ? -45 : 45), y: y - 8 };
+    for (const k of [0.5, 1])
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, button: "left", buttons: 1, timestamp: start + ++n / 60 });
+    at = to;
+  }
+  await cdp.detach();
   await page.mouse.up();
 }
 
