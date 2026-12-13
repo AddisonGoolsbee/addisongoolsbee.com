@@ -172,3 +172,28 @@ async function chain(h) {
 }
 
 sessions.push({ name: "projects-chain", run: chain });
+
+async function search(h) {
+  await h.goto("/");
+  await h.sleep(6000);
+  await h.click(...centre((await h.census("home")).find((i) => i.text === "projects")));
+  await h.page.waitForFunction(() => document.querySelector("[data-testid=projects]")?.getAttribute("data-ready") === "true", null, { timeout: 60000 }).catch(() => {});
+  await h.sleep(3000);
+  const all = (await h.census("top")).find((i) => /^all projects$/i.test(i.text));
+  h.mark("all projects button", all && all.box);
+  await step(h, "list", () => h.click(...centre(all)));
+  const c = await h.census("list");
+  const input = c.find((i) => i.tag === "input");
+  h.mark("input", input && { label: input.label, box: input.box });
+  h.mark("list text", (await h.text()).slice(0, 600));
+  if (!input) return;
+  for (const q of ["beeps", "matrix", "ice", "website"]) {
+    await h.click(...centre(input));
+    await h.page.keyboard.press("Control+A");
+    await h.type(q, 120);
+    await step(h, "search-" + q, () => h.sleep(600));
+    h.mark("results " + q, (await h.text()).slice(0, 500));
+  }
+}
+
+sessions.push({ name: "projects-search", run: search });
