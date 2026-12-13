@@ -1,7 +1,7 @@
 import { releaseVelocity, type Sample, type Toy } from "./physics";
 import { acquireStage, releaseStage, wakeStage as wake } from "../../engine/physics2d/loop";
 import { freeFor, takeover } from "../../utils/takeover";
-import { addBody, holdTap, setHovered, tap, type DestinationId } from "./destinations";
+import { addBody, holdTap, tap, type DestinationId } from "./destinations";
 
 export interface Grabbable {
   el: HTMLElement;
@@ -56,7 +56,6 @@ function setHover(item: Grabbable | null) {
   if (item === hovered) return;
   if (hovered) hovered.toy.hover = false;
   hovered = item;
-  setHovered(item?.destination ?? null);
   if (item) item.toy.hover = true;
   setCursor(item ? "grab" : "");
   wake();
@@ -91,7 +90,6 @@ function onMove(e: PointerEvent) {
   const { toy } = press.item;
   if (!press.dragging && Math.hypot(e.clientX - press.sx, e.clientY - press.sy) > DRAG_SLOP) {
     press.dragging = true;
-    setHovered(null);
     toy.grab();
     if (!staged) {
       staged = true;

@@ -1,7 +1,7 @@
 import type { PaletteName } from "../../palette";
 import type { ShapeKind, StageId } from "./slots";
 
-export const HIDEOUTS = ["odd-ball", "juggle", "combo", "eye", "catch", "encore"] as const;
+export const HIDEOUTS = ["odd-ball", "juggle", "combo", "eye", "catch", "encore", "mirror", "header"] as const;
 export type HideoutId = (typeof HIDEOUTS)[number];
 
 export interface HideoutEvent {
@@ -54,6 +54,28 @@ export function addCombo(combo: Combo) {
 
 const matches = (m: BallMatch, b: ClickedBall) =>
   (m.shape === undefined || m.shape === b.shape) && (m.tint === undefined || m.tint === b.tint) && (m.odd === undefined || m.odd === b.odd);
+
+export function createRally(need = 3) {
+  let heads = 0;
+  let live = false;
+  return {
+    kick() {
+      live = true;
+    },
+    touch(head: boolean) {
+      if (!live) return false;
+      if (!head) {
+        live = false;
+        heads = 0;
+        return false;
+      }
+      if (++heads < need) return false;
+      live = false;
+      heads = 0;
+      return true;
+    },
+  };
+}
 
 export function matchCombos(history: readonly ClickedBall[]): string[] {
   const hit: string[] = [];
