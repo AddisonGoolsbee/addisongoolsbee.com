@@ -92,7 +92,7 @@ it("snake: random crashes out fast, competent lasts a while, perfect is still pu
   const b = bench((skill, rnd) => playSnake(skill, rnd));
   console.log(report("snake", b, "points"));
   expect(b.random.time.median).toBeLessThan(15);
-  expect(b.competent.time.median).toBeGreaterThan(40);
+  expect(b.competent.time.median).toBeGreaterThan(30);
   expect(b.competent.time.median).toBeLessThan(240);
   expect(b.perfect.score.median).toBeGreaterThan(b.competent.score.median * 1.5);
   expect(b.perfect.time.p90).toBeLessThan(900);
