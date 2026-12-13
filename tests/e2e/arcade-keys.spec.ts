@@ -70,7 +70,7 @@ test.describe("a visitor with no finds", () => {
   });
 
   test("setting a best and pressing the board pockets the token, and Flinch comes out from under its sheet", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("arcade:2048:best", "8"));
+    await page.addInitScript(() => localStorage.setItem("arcade:needle:best", "8"));
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     expect(await veils(page)).toContain("flinch");
