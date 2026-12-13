@@ -81,7 +81,8 @@ const RecursiveImageStack: Component<Props> = (props) => {
           return (
             <div
               style={`transform: translate(${index() * copyStep(level())}px, ${-index() * copyStep(level())}px); z-index: ${-index()};`}
-              class={`absolute w-full h-full ${quad() ? "grid grid-cols-[repeat(2,minmax(0,1fr))] grid-rows-[repeat(2,minmax(0,1fr))] items-end justify-items-center" : "flex items-end justify-center"}`}
+              class="absolute w-full h-full flex items-end justify-center"
+              data-quad={quad() ? "" : undefined}
             >
               <img
                 src={props.src}
