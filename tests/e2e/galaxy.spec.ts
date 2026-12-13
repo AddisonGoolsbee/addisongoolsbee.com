@@ -224,15 +224,50 @@ test.describe("the shoal", () => {
     await expect(world(page)).toHaveCount(0);
   });
 
-  test("the Perigee bloom flies you up to the station and hands off outside its airlock", async ({ page }) => {
+  test("the Perigee bloom flies you up to the station, which streams in on the way, and docks you in its airlock without a cut", async ({ page }) => {
     const pushed = await recordPushes(page);
     await play(page);
+    expect(await page.evaluate(() => window.__realm!.stats().loaded)).not.toContain("station");
+    await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await leaveBy(page, "wick-perigee");
-    await expect(page).toHaveURL(/\/station$/, { timeout: 20_000 });
-    const [h] = await pushed();
-    expect(h.edge).toBe("station-dock");
-    [0, 1.62, 6].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 1));
-    [0, 0, -2.5].forEach((x, i) => expect(h.velocity[i]).toBeCloseTo(x, 0));
+    await expect.poll(() => page.evaluate(() => window.__realm!.stats().loaded.includes("station")), { timeout: 10_000 }).toBe(true);
+    await expect(page).toHaveURL(/\/station$/, { timeout: 60_000 });
+    const station = page.getByTestId("station");
+    await expect(station).toHaveAttribute("data-mode", "intro");
+    expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await pushed()).toEqual([]);
+    expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
+    await expect(page.getByTestId("station-canvas")).toBeVisible();
+    await expect(station).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+    await expect(station).toHaveAttribute("data-area", "airlock");
+  });
+
+  test("the Perigee ride holds you at the airlock gate until the station is ready", async ({ page }) => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    await page.route(/\/src\/worlds\/station\/world\.ts/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await play(page);
+    await leaveBy(page, "wick-perigee");
+    await expect
+      .poll(
+        async () => {
+          const at = await stat(page, "pos");
+          await page.waitForTimeout(800);
+          return at === (await stat(page, "pos"));
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true);
+    expect(page.url()).toMatch(/\/galaxy$/);
+    await expect(world(page)).toHaveAttribute("data-mode", "leave");
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(0);
+    release();
+    await expect(page).toHaveURL(/\/station$/, { timeout: 60_000 });
+    await expect(page.getByTestId("station")).toHaveAttribute("data-mode", "intro");
   });
 
   test("with reduced motion the ring bloom hands off into the ring planet at once", async ({ page }) => {

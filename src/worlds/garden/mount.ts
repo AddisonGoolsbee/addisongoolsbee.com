@@ -207,10 +207,10 @@ export function mountGarden(h: GardenHost) {
   room.add(lamp);
   const sun = new THREE.DirectionalLight("#fff1d6", 0);
   const sunTarget = new THREE.Object3D();
-  room.add(sun, sunTarget);
+  root.add(sun, sunTarget);
   sun.target = sunTarget;
   const glowLight = new THREE.PointLight("#ffd9a0", 0, 16, 1.2);
-  room.add(glowLight);
+  root.add(glowLight);
   const night = new THREE.Color("#3a4a8a");
   const dayC = new THREE.Color("#fff1d6");
 
@@ -513,17 +513,27 @@ export function mountGarden(h: GardenHost) {
 
   const hourNow = () => localHour(now(), h.tz);
 
+  const viewer = V();
+  const seen = (at: THREE.Vector3) => {
+    const p = toLocal(at, viewer);
+    const near = Math.abs(p.x) < ROOM.x1 + 6 && p.z < ROOM.z1 + 6 && p.z > ROOM.z0 - 6;
+    if (near === shown) return;
+    shown = near;
+    room.visible = near;
+    if (near) return;
+    // Dimmed, not hidden: a change in light count recompiles every lit program in the station.
+    sun.intensity = 0;
+    glowLight.intensity = 0;
+  };
+
   return {
     root,
+    seen,
     update(dt: number) {
       time += dt;
       toLocal(h.eye, eyeLocal);
       present = inside();
-      const near = Math.abs(eyeLocal.x) < ROOM.x1 + 6 && eyeLocal.z < ROOM.z1 + 6 && eyeLocal.z > ROOM.z0 - 6;
-      if (near !== shown) {
-        shown = near;
-        room.visible = near;
-      }
+      seen(h.eye);
       const roof = onRoof();
       if (roof && !wasRoof) pocket.unlock(UNLOCK.roof);
       if (onNest()) pocket.unlock(UNLOCK.nest);

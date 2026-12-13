@@ -31,12 +31,12 @@ export interface Hop {
 export const VIA_SPEED = 6;
 
 const Y = new Vector3(0, 1, 0);
-const GATE: V3 = [0, 1.62, 11];
+const GATE: V3 = [0, 0, 11];
 const GATE_VELOCITY: V3 = [0, 0, -2.5];
 const AROUND: V3[] = [
   [-90, -10, -20],
-  [0, 1.62, 90],
-  [0, 1.62, 50],
+  [0, 0, 90],
+  [0, 0, 50],
 ];
 const OUT: V3[] = [
   [0, 0, 14],

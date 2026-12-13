@@ -101,6 +101,13 @@ export class StationSound {
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.3, this.ctx.currentTime, 0.05);
   }
 
+  release() {
+    this.setHiss(0, 0);
+    this.setHum(0);
+    this.audio.hold("mute", false);
+    this.audio.hold("pause", false);
+  }
+
   setHiss(level: number, pitch = 1) {
     if (!this.ctx || !this.hiss) return;
     const t = this.ctx.currentTime;

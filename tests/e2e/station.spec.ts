@@ -137,7 +137,38 @@ test.describe("station", () => {
     await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 5_000 });
   });
 
-  test("opens the outer door onto the docked ship and undocks for the galaxy", async ({ page }) => {
+  test("opens the outer door onto the docked ship and undocks into the galaxy without a cut", async ({ page }) => {
+    test.slow();
+    await open(page, { progress: { seen: true } });
+    await aim(page, [0, 0, 3.6], "outer-door");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(true);
+    await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
+    await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
+    await call(page, "place", [0, 0, 6.2], Math.PI, 0);
+    await page.keyboard.down("KeyW");
+    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 10_000 });
+    await page.keyboard.up("KeyW");
+    const galaxy = page.getByTestId("galaxy-world");
+    await expect(galaxy).toHaveAttribute("data-mode", "arrive");
+    expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
+    await expect(page.getByTestId("galaxy-canvas")).toBeVisible();
+    await expect(galaxy).toHaveAttribute("data-flying", "station-undock-arrive", { timeout: 30_000 });
+    await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+    await expect(galaxy).toHaveAttribute("data-planet", "wick");
+    await expect.poll(() => page.evaluate(() => window.__realm!.stats().loaded.includes("station")), { timeout: 10_000 }).toBe(false);
+  });
+
+  test("the collar holds you at the undock line until the galaxy is ready", async ({ page }) => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    await page.route(/\/src\/worlds\/galaxy\/game\.ts/, async (route) => {
+      await gate;
+      await route.continue();
+    });
     await open(page, { progress: { seen: true } });
     await aim(page, [0, 0, 3.6], "outer-door");
     await page.mouse.down();
@@ -145,8 +176,14 @@ test.describe("station", () => {
     await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(true);
     await call(page, "place", [0, 0, 6.2], Math.PI, 0);
     await page.keyboard.down("KeyW");
-    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 10_000 });
+    await frames(page, 60);
+    expect((await call<number[]>(page, "feet"))[2]).toBeCloseTo(7.6, 0);
+    expect(page.url()).toMatch(/\/station$/);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(0);
+    release();
+    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 60_000 });
     await page.keyboard.up("KeyW");
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
   });
 
   test("pulling the pod handle rides the pod off the station and down toward the moon", async ({ page }) => {
