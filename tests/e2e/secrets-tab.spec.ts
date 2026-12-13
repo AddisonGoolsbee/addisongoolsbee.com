@@ -18,17 +18,21 @@ test("the hidden secrets tab swaps the blurb for the secrets guide and back", as
   await expect(blurb(page)).not.toContainText("Nice job finding this!");
 });
 
-test("the secrets tab label is invisible until it is open", async ({ page }) => {
-  await openHome(page);
-  const tab = navButton(page, "secrets");
-  const inkHidden = () =>
-    tab.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return style.opacity === "0" || style.visibility === "hidden" || /rgba\(.*,\s*0\)$/.test(style.color);
-    });
-  expect(await inkHidden()).toBe(true);
-  await tab.click();
-  await expect.poll(inkHidden).toBe(false);
+test.describe("with no words found", () => {
+  test.use({ access: "none" });
+
+  test("the secrets tab is there but its label is invisible until it is open", async ({ page }) => {
+    await openHome(page);
+    const tab = navButton(page, "secrets");
+    const inkHidden = () =>
+      tab.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.opacity === "0" || style.visibility === "hidden" || /rgba\(.*,\s*0\)$/.test(style.color);
+      });
+    expect(await inkHidden()).toBe(true);
+    await tab.click();
+    await expect.poll(inkHidden).toBe(false);
+  });
 });
 
 test("changing the name leaves the secrets tab", async ({ page }) => {

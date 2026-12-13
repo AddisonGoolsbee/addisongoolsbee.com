@@ -49,40 +49,45 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
   const found = () => snapshot().found.map((id) => pocket.item(id)?.name ?? id);
 
   return (
-    <div data-testid="secrets-extras" class="mt-6">
-      <p data-hint="1" class="text-transparent select-text text-xs">
-        {hint(1)}
+    <div data-testid="secrets-extras" class="text-xs leading-snug">
+      <p class="mt-1">
+        <span data-hint="1" class="text-transparent select-text">
+          {hint(1)}
+        </span>{" "}
+        <span data-hint="5" role="img" aria-label={hint(5)} class="inline-block w-1 h-1 rounded-full bg-ink/10" />
       </p>
       <p data-hint="2" class="hidden print:block">
         {hint(2)}
       </p>
+      <p data-hint="4" class="hidden max-[359px]:block">
+        {hint(4)}
+      </p>
+      <p data-hint="8" class="light-only mt-1 text-ink/50 italic">
+        {hint(8)}
+      </p>
       <Show when={lingered()}>
-        <p data-hint="3" class="text-xs text-ink/50 animate-pop-in">
+        <p data-hint="3" class="mt-1 text-ink/50 italic animate-pop-in">
           {hint(3)}
         </p>
       </Show>
-      <p data-hint="4" class="hidden max-[359px]:block text-xs">
-        {hint(4)}
-      </p>
-      <span data-hint="5" role="img" aria-label={hint(5)} class="inline-block w-1 h-1 rounded-full bg-ink/10" />
-      <p data-hint="8" class="light-only text-xs">
-        {hint(8)}
-      </p>
       <Show when={alt()}>
-        <p data-hint="9" class="text-xs text-turquoise">
+        <p data-hint="9" class="mt-1 text-turquoise">
           {hint(9)}
         </p>
       </Show>
       <Show when={named()}>
-        <p data-hint="10" class="text-xs text-turquoise">
+        <p data-hint="10" class="mt-1 text-turquoise">
           {hint(10)}
         </p>
       </Show>
-      <div class="h-[2px] rounded-full bg-ink/10 w-full mt-4 mb-3"></div>
-      <p class="font-semibold">Found so far: {found().length}</p>
-      <ol data-testid="secrets-found" class="list-decimal ml-6 mt-2 space-y-1 text-sm">
-        <For each={found()}>{(name) => <li>{name}</li>}</For>
-      </ol>
+      <Show when={found().length}>
+        <p class="mt-5 mb-2 text-sm font-semibold">Found so far</p>
+        <ol data-testid="secrets-found" class="flex flex-wrap gap-1.5">
+          <For each={found()}>
+            {(name) => <li class="rounded-full bg-turquoise/10 text-turquoise font-semibold px-2.5 py-0.5">{name}</li>}
+          </For>
+        </ol>
+      </Show>
       <Show when={all() && last()}>
         <p data-testid="secrets-last" class="mt-3 font-display text-lg text-turquoise">
           One more: {last()}
