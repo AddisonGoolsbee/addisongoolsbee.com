@@ -12,6 +12,7 @@ export interface DeckHooks {
   play(cue: Cue, strength?: number): void;
   calm: boolean;
   scope(): void;
+  ready(): boolean;
   launch(): void;
 }
 
@@ -146,7 +147,7 @@ export function createDeckView(scene: THREE.Scene, hooks: DeckHooks) {
       if (pulling) pulled += (yank - pulled) * Math.min(1, dt * 14);
       else if (!launching) pulled += (0 - pulled) * Math.min(1, dt * 5);
       handle.position.y = 2.35 - pulled * HANDLE_TRAVEL;
-      if (pulled >= 0.95 && !launching) {
+      if (pulled >= 0.95 && !launching && hooks.ready()) {
         launching = true;
         hooks.play("clunk", 1.3);
         hooks.launch();

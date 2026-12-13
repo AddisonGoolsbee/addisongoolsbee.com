@@ -136,6 +136,24 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const podUpright = surfaceFrame(podFrame.up, podOut);
   const podTilted = new THREE.Quaternion().setFromAxisAngle(podRight, -POD_TILT).multiply(podUpright);
   let podRide: { time: number; t: number; after: number; start: V3; vel: V3; look: THREE.Quaternion; from: { pos: THREE.Vector3; quat: THREE.Quaternion } | null } | null = null;
+  const podIn = (h: Handoff) => {
+    stand(ground(addScaled(a(podSite), podOut, 1.7)), podOut, -0.1);
+    if (reducedMotion) {
+      podMark = { pos: a(podSite), fwd: podOut };
+      showPod(podMark);
+      mode = "play";
+      return;
+    }
+    const pose = absolute(podFrame, h);
+    const eye = v(pose.position);
+    const local = (x: THREE.Vector3): V3 => [x.dot(podRight), x.dot(podUp), x.dot(podFwd)];
+    const start = local(eye.clone().sub(POD_SEAT.clone().applyQuaternion(podTilted)).sub(podSite));
+    const vel = local(v(pose.velocity));
+    const facing = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, eye.clone().add(v(pose.look)), new THREE.Vector3(0, 1, 0).applyQuaternion(podTilted)));
+    const time = Math.min(12, Math.max(3, (1.1 * start[1]) / Math.max(8, -vel[1])));
+    podRide = { time, t: 0, after: 0, start, vel, look: podTilted.clone().invert().multiply(facing), from: null };
+    mode = "pod";
+  };
   let introT = 0;
   let introHurry = false;
   const introInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
@@ -165,23 +183,6 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     mode = "play";
   } else if (arrival.kind === "handoff" && arrival.h.edge === "moon-pad") {
     descend(arrival.h);
-  } else if (arrival.kind === "handoff" && arrival.h.edge === "pod") {
-    stand(ground(addScaled(a(podSite), podOut, 1.7)), podOut, -0.1);
-    if (reducedMotion) {
-      podMark = { pos: a(podSite), fwd: podOut };
-      showPod(podMark);
-      mode = "play";
-    } else {
-      const pose = absolute(podFrame, arrival.h);
-      const eye = v(pose.position);
-      const local = (x: THREE.Vector3): V3 => [x.dot(podRight), x.dot(podUp), x.dot(podFwd)];
-      const start = local(eye.clone().sub(POD_SEAT.clone().applyQuaternion(podTilted)).sub(podSite));
-      const vel = local(v(pose.velocity));
-      const facing = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, eye.clone().add(v(pose.look)), new THREE.Vector3(0, 1, 0).applyQuaternion(podTilted)));
-      const time = Math.min(12, Math.max(3, (1.1 * start[1]) / Math.max(8, -vel[1])));
-      podRide = { time, t: 0, after: 0, start, vel, look: podTilted.clone().invert().multiply(facing), from: null };
-      mode = "pod";
-    }
   } else if (arrival.kind === "handoff" && arrival.h.edge === "beacon") {
     mode = "play";
   } else {
@@ -961,6 +962,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
       return [((q.x + 1) / 2) * renderer.domElement.clientWidth, ((1 - q.y) / 2) * renderer.domElement.clientHeight];
     },
+    pod: (h: Handoff) => podIn(h),
     shaft: (h: Handoff) => {
       Object.assign(hatch, createHatch("open"));
       physics.setLid(false);
@@ -987,6 +989,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (import.meta.env.DEV) (window as unknown as { __moon: typeof probe }).__moon = probe;
     if (entry.kind === "cold") look.set(0, restPitch);
     else if (entry.h.edge === "moon-pad") descend(entry.h);
+    else if (entry.h.edge === "pod") podIn(entry.h);
     else onRungs(entry.h);
   };
 

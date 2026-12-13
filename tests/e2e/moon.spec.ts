@@ -15,6 +15,7 @@ interface MoonProbe {
   screen(p: Point): [number, number];
   loft(): { arrive: Point; grip: Point; foot: Point; end: Point; up: Point };
   shaft(h: object): void;
+  pod(h: object): void;
 }
 
 declare global {
@@ -411,7 +412,8 @@ test.describe("the moon", () => {
   });
 
   test("the escape pod from the station drops onto the pod site, opens, and stays there on the next visit", async ({ page }) => {
-    await arriveBy(page, { edge: "pod", phase: "ride", t: 4.2, offset: [0, -36.9, 3.17], yaw: 0.2, pitch: -0.3, velocity: [0, -17.64, 0.67] });
+    await openMoon(page);
+    await page.evaluate(() => window.__moon!.pod({ edge: "pod", phase: "ride", offset: [0, -369.2, 31.7], yaw: 0.2, pitch: -0.3, velocity: [0, -176.4, 6.7] }));
     await expect(world(page)).toHaveAttribute("data-mode", "pod");
     await expect(world(page)).toHaveAttribute("data-pod", "landed", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 10_000 });
