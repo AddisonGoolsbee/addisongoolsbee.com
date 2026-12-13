@@ -1,10 +1,23 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { encryptWithPassword } from "../tests/support/encrypt.ts";
+import { decryptWithPassword, encryptWithPassword } from "../tests/support/encrypt.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const payloads = JSON.parse(readFileSync(resolve(root, ".secrets/payloads.json"), "utf8"));
 const words = JSON.parse(readFileSync(resolve(root, "tests/passwords.local.json"), "utf8"));
+
+const out = resolve(root, "src/secrets/sealed.ts");
+const before = readFileSync(out, "utf8");
+const section = (name) => Object.fromEntries([...(before.split(`export const ${name}`)[1]?.split("};")[0] ?? "").matchAll(/"([^"]+)":\s*"([0-9a-f]+)"/g)].map((m) => [m[1], m[2]]));
+const old = { SEALED: section("SEALED:"), SEALED_BY_WORD: section("SEALED_BY_WORD:") };
+let kept = 0;
+const seal = async (plain, password, prev) => {
+  if (prev && (await decryptWithPassword(prev, password)) === plain) {
+    kept++;
+    return prev;
+  }
+  return encryptWithPassword(plain, password);
+};
 
 const norm = (w) => w?.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const sealed = {};
@@ -17,8 +30,8 @@ for (const [place, p] of Object.entries(payloads)) {
   if (p.after) {
     const key = norm(words[p.after]);
     if (!key) throw new Error(`no word to seal ${place} under`);
-    byWord[place] = await encryptWithPassword(plain, `addisongoolsbee-${key}`);
-  } else sealed[place] = await encryptWithPassword(plain, `addisongoolsbee-place:${place}`);
+    byWord[place] = await seal(plain, `addisongoolsbee-${key}`, old.SEALED_BY_WORD[place]);
+  } else sealed[place] = await seal(plain, `addisongoolsbee-place:${place}`, old.SEALED[place]);
 }
 
 const body = (o) =>
@@ -26,7 +39,7 @@ const body = (o) =>
     .map(([k, v]) => `  ${JSON.stringify(k)}:\n    "${v}",`)
     .join("\n");
 writeFileSync(
-  resolve(root, "src/secrets/sealed.ts"),
+  out,
   `export const SEALED: Record<string, string> = {\n${body(sealed)}\n};\n\nexport const SEALED_BY_WORD: Record<string, string> = {\n${body(byWord)}\n};\n`,
 );
-console.log(`sealed ${Object.keys(sealed).length} places and ${Object.keys(byWord).length} links`);
+console.log(`sealed ${Object.keys(sealed).length} places and ${Object.keys(byWord).length} links, ${kept} unchanged`);

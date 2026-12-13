@@ -1,6 +1,6 @@
 import { createEffect, on, onCleanup } from "solid-js";
 import { defaultBlurbStart } from "../components/Blurb";
-import { setProfileImage, stopTune } from "../utils/handlers";
+import { setProfileImage } from "../utils/handlers";
 import { setBlurbStart, setMyName, setParticleMode, setProfileSrc } from "../utils/state";
 import { pocket } from "../pocket";
 import "./extras";
@@ -37,7 +37,6 @@ export default function LookDriver() {
   createEffect(on(() => look().persona.name, (name) => setMyName(name), { defer: true }));
   createEffect(on(() => look().persona.blurb, (blurb) => setBlurbStart(blurb ?? defaultBlurbStart), { defer: true }));
   createEffect(on(() => look().persona.title, (title) => (document.title = title), { defer: true }));
-  createEffect(on(() => look().persona.sound, (sound) => sound || stopTune(), { defer: true }));
   createEffect(() => setParticleMode(look().particles));
   createEffect(() => ["rainbow", "upside", "echo"].every((s) => look().nameStyles.includes(s as never)) && pocket.unlock("disco-name"));
   createEffect(() => {

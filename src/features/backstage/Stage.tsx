@@ -1,4 +1,5 @@
 import { createSignal, onCleanup, onMount, type Component } from "solid-js";
+import { RESET_EVENT } from "../../secrets/resetEvent";
 import { Portal } from "solid-js/web";
 import { useNavigate } from "@solidjs/router";
 import { still } from "../../engine/handoff";
@@ -139,6 +140,8 @@ const Stage: Component<Props> = (props) => {
     });
   };
 
+  const onReset = () => facesBack(turn.target) && toggle();
+
   const toggle = () => {
     report("turning");
     const target = facesBack(turn.target) ? turn.target - Math.PI : turn.target + Math.PI;
@@ -269,6 +272,7 @@ const Stage: Component<Props> = (props) => {
     document.addEventListener("visibilitychange", onVisibility);
     observer.observe(sky, { childList: true });
     sky.addEventListener("transitionend", onSettled);
+    addEventListener(RESET_EVENT, onReset);
 
     const start = props.start;
     if (start.kind === "arrive") {
@@ -286,6 +290,7 @@ const Stage: Component<Props> = (props) => {
     cancelAnimationFrame(resizeFrame);
     observer.disconnect();
     sky.removeEventListener("transitionend", onSettled);
+    removeEventListener(RESET_EVENT, onReset);
     window.removeEventListener("pointerdown", onPointerDown);
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", onPointerUp);

@@ -1,24 +1,10 @@
 import { onCleanup, onMount } from "solid-js";
-
-const SOUND = "/sounds/gnocchi.mp3";
+import { startTune, stopTune } from "../tune";
 
 export default function Gnome() {
-  let timer: ReturnType<typeof setTimeout> | undefined;
   onMount(() => {
-    const sound = new Audio(SOUND);
-    sound.volume = 0.7;
-    const next = (ms: number) => {
-      timer = setTimeout(() => {
-        sound.currentTime = 0;
-        void sound.play().catch(() => {});
-        next(5000 + Math.random() * 5000);
-      }, ms);
-    };
-    next(1000);
-    onCleanup(() => {
-      clearTimeout(timer);
-      sound.pause();
-    });
+    startTune("gnome");
+    onCleanup(() => stopTune("gnome"));
   });
   return (
     <svg data-testid="gnome" viewBox="0 0 60 90" aria-hidden="true" class="fixed bottom-0 left-[6vw] z-[650] w-16 sm:w-20 animate-gnome pointer-events-none print:hidden">
