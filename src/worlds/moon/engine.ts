@@ -375,6 +375,14 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (interact.hovered) return false;
     return plantFlag();
   };
+  const plantKey = (e: KeyboardEvent) => {
+    if ((e.code !== "KeyE" && e.code !== "Enter") || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !ctx.current() || !look.locked) return;
+    if (grabber.held || interact.hovered || interact.gripping) return;
+    if (e.target instanceof Element && e.target.closest("input, textarea, select, button, [contenteditable], [role=dialog]")) return;
+    if (plantFlag()) e.preventDefault();
+  };
+  window.addEventListener("keydown", plantKey);
+  ctx.own(() => window.removeEventListener("keydown", plantKey));
 
   const grab = (body: Body, point: THREE.Vector3, pose?: HoldPose) => {
     if (grabber.held) return;
@@ -401,6 +409,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     ctx.register({
       id: "dust",
       object: view.mound,
+      assist: 0.8,
       enabled: () => !grabber.held,
       act: () => {
         sound.plant();

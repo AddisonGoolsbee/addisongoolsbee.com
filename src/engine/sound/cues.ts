@@ -66,6 +66,35 @@ export const CUES: Record<string, Cue> = {
       return run(v, t, [10, 8], 0.06, 0.035, r, "bell", 0.4);
     },
   },
+  "locked.rattle": {
+    rule: { gap: 0.25, priority: 1 },
+    play: (v, t, _o, r) => {
+      let end = t;
+      for (let i = 0; i < 4; i++) {
+        const at = t + i * (0.045 + r() * 0.015);
+        v.tick(at, 2200 + r() * 900, 0.05 * (1 - i * 0.15), 0.02);
+        end = Math.max(end, v.knock(at, cents(hz(-3), jitter(r, 25)), 0.06 * (1 - i * 0.15), 0.05));
+      }
+      return end;
+    },
+  },
+  "locked.clunk": {
+    rule: { gap: 0.25, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.noise(t, "lowpass", 600, 0.8, 0.08, 0.12);
+      v.knock(t, cents(hz(-9), jitter(r, 15)), 0.13, 0.18);
+      return v.knock(t + 0.11, cents(hz(-10), jitter(r, 15)), 0.07, 0.14);
+    },
+  },
+  "locked.sputter": {
+    rule: { gap: 0.4, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.glide(t, hz(0), hz(-7), 0.06, 0.32);
+      let end = t + 0.32;
+      for (let i = 0; i < 5; i++) end = Math.max(end, v.noise(t + i * (0.06 + r() * 0.03), "bandpass", 700 - i * 90, 2, 0.06 * (1 - i * 0.16), 0.04));
+      return end;
+    },
+  },
   "pocket.open": {
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {

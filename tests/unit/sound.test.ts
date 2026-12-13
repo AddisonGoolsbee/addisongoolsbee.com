@@ -57,7 +57,7 @@ describe("cues", () => {
         const fn = target[key as keyof typeof target];
         if (typeof fn !== "function") return fn;
         return (...args: number[]) => {
-          const gain = key === "air" ? args[3] : key === "glide" ? args[3] : key === "buffer" ? args[2] : args[2];
+          const gain = key === "air" || key === "glide" ? args[3] : key === "noise" ? args[4] : args[2];
           peaks.push(gain);
           return (fn as (...a: number[]) => number).apply(target, args);
         };

@@ -30,7 +30,7 @@ const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`
 const num = async (page: Page, key: string) => Number(await stat(page, key));
 const position = async (page: Page) => (await stat(page, "pos"))!.split(" ").map(Number);
 
-type Spot = "pad" | "dust" | "landing";
+type Spot = "pad" | "dust" | "dust-far" | "landing";
 
 async function openMoon(page: Page, path = "/moon") {
   await page.goto(path);
@@ -136,6 +136,9 @@ async function standAt(page: Page, spot: Spot) {
     } else if (spot === "dust") {
       const dust = v.normalize(t.DUST);
       face(v.surfacePoint(dust, v.headingTowards(dust, t.SPAWN), 1.5 / R), dust, -0.9);
+    } else if (spot === "dust-far") {
+      const dust = v.normalize(t.DUST);
+      face(v.surfacePoint(dust, v.headingTowards(dust, t.SPAWN), 2.1 / R), dust, -0.6);
     } else face(t.SPAWN, v.surfacePoint(t.SPAWN, t.SPAWN_HEADING, 0.1), 0);
   }, spot);
   await openMoon(page);
@@ -350,18 +353,28 @@ test.describe("the moon", () => {
     await expect(mute).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("clicking the ground in reach plants the flag there, E does nothing, and clicking the flag pulls it up", async ({ page }) => {
+  test("clicking the ground in reach plants the flag there, and clicking the flag pulls it up", async ({ page }) => {
     await play(page);
     await turnView(page, 0, 360);
-    await page.keyboard.press("KeyE");
-    await page.waitForTimeout(200);
-    await expect(world(page)).toHaveAttribute("data-flag", "held");
+    await frames(page, 3);
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-flag", "planted");
     await expect(world(page)).toHaveAttribute("data-found", /flag/);
     await expect(world(page)).toHaveAttribute("data-hover", "flag", { timeout: 5_000 });
     await expect(page.getByTestId("interact-label")).toHaveCSS("opacity", "0");
     await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-flag", "held");
+  });
+
+  test("E with nothing under the crosshair plants the flag on the ground in reach, and E on the flag pulls it up", async ({ page }) => {
+    await play(page);
+    await turnView(page, 0, 360);
+    await frames(page, 3);
+    await page.keyboard.press("KeyE");
+    await expect(world(page)).toHaveAttribute("data-flag", "planted");
+    await expect(world(page)).toHaveAttribute("data-found", /flag/);
+    await expect(world(page)).toHaveAttribute("data-hover", "flag", { timeout: 5_000 });
+    await page.keyboard.press("KeyE");
     await expect(world(page)).toHaveAttribute("data-flag", "held");
   });
 
@@ -404,6 +417,19 @@ test.describe("the moon", () => {
     await clickCentre(page);
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /moon-dust/);
     await expect(world(page)).not.toHaveAttribute("data-found", /dust/);
+  });
+
+  test("from two metres off, a look that passes beside the dust mound picks it out", async ({ page }) => {
+    await standAt(page, "dust-far");
+    await page.evaluate(async () => {
+      const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+      const dust = v.normalize(t.DUST);
+      const side = v.normalize(v.cross(dust, v.headingTowards(dust, t.SPAWN)));
+      const off = v.normalize(v.addScaled(dust, side, 0.3 / t.RADIUS));
+      window.__moon!.face(v.scale(off, t.surfaceRadius(off) + 0.04));
+    });
+    await aimCentre(page);
+    await expect(world(page)).toHaveAttribute("data-hover", "dust");
   });
 
   test("running into a stack of jugs knocks it over and lights it", async ({ page }) => {

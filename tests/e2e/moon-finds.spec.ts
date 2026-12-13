@@ -79,6 +79,7 @@ test.describe("moon finds", () => {
     await aimAt(page, f.leaf, "stage-door");
     await page.mouse.click(...centre(page));
     await expect.poll(async () => ((await probe(page, (m) => m.finds())) as Finds).rattles, { timeout: 2_000 }).toBe(1);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.clunk");
     await page.waitForTimeout(1200);
     expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
     await page.evaluate(() => (window as unknown as { __pocket: { give(id: string): void } }).__pocket.give("moon-key"));
@@ -102,7 +103,7 @@ test.describe("moon finds", () => {
     const { tag } = (await probe(page, (m) => m.finds())) as Finds;
     const { arrive, end, up } = (await probe(page, (m) => m.loft())) as { arrive: Point; end: Point; up: Point };
     const along = unit(end.map((c, i) => c - arrive[i]));
-    await probe(page, (m, a: { p: Point; t: Point }) => m.stand(a.p, a.t), { p: add(add(tag, along, 1.3), up, 0.1), t: tag });
+    await probe(page, (m, a: { p: Point; t: Point }) => m.stand(a.p, a.t), { p: add(add(tag, along, -1.3), up, 0.1), t: tag });
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
     await page.waitForTimeout(400);
     await expect(world(page)).toHaveAttribute("data-place", "loft");
