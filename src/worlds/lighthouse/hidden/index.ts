@@ -55,7 +55,7 @@ function shelf(k: Kit) {
   const band = new Mesh(faceted(new CylinderGeometry(radius + 0.02, radius + 0.02, 0.22, 8)), toon("paper"));
   buoy.add(band);
   const home = at(BUOY.a, BUOY.r, h / 2 + 0.01);
-  const body = k.loose(hull.shape, buoy, home, { mass, label: "Buoy", name: "lighthouse-buoy", friction: 0.3 });
+  const body = k.loose(hull.shape, buoy, home, { mass, label: "Buoy", name: "lighthouse-buoy", friction: 0.3, grab: false });
   k.step(() => {
     if (body.position.y < -20) body.teleport(home);
   });

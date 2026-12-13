@@ -3,7 +3,7 @@ import { Vector3 } from "three";
 import { createPhysics, setGravity } from "../../src/worlds/desk/physics";
 import { DESK, LAMP, MONITOR, MOUSE, MUG, PAD, SPAWN } from "../../src/worlds/desk/layout";
 import { CORD_FOOT, CORD_TOP, DRAWER, MONITOR_TOP, NOTE, SHADE, mountHidden } from "../../src/worlds/desk/hidden";
-import { sim } from "./hidden-harness";
+import { sim, type Sim } from "./hidden-harness";
 
 const desk = (feet: Vector3, g = 9.8) => {
   const p = createPhysics();
@@ -114,6 +114,27 @@ describe("on top of the lamp shade", () => {
       s.hop(cap, { seconds: 16, run: true });
       s.run(1);
       expect([from.toArray(), g, s.reached("desk-cord")]).toEqual([from.toArray(), g, false]);
+    }
+  });
+
+  it("cannot be reached at the lowest gravity by dropping or jumping onto the cord by the door", () => {
+    const top = SHADE.y + SHADE.thick / 2;
+    const door = (dz: number) => new Vector3(SHADE.x, top, SHADE.z + SHADE.r + dz);
+    const tries: [Vector3, (s: Sim) => void][] = [];
+    for (const dz of [0.25, 0.55, 0.85, 1.15])
+      for (const dx of [0, 0.6]) tries.push([new Vector3(SHADE.x + dx, top + 6, SHADE.z + SHADE.r + dz), (s) => s.run(8)]);
+    for (const from of [new Vector3(LAMP.x, 16, LAMP.z), new Vector3(MONITOR.x + MONITOR.w / 2 - 0.5, MONITOR_TOP, MONITOR.z)])
+      for (const dz of [0.5, 2])
+        for (const delay of [0, 3]) tries.push([from, (s) => s.hop(door(dz), { seconds: 25, run: true, delay })]);
+    for (const [from, go] of tries) {
+      localStorage.clear();
+      const s = desk(from.clone(), 1);
+      s.run(0.5);
+      go(s);
+      s.walkTo(door(0.3), { seconds: 4 });
+      s.walkTo(cap, { seconds: 4 });
+      s.run(0.5);
+      expect([from.toArray(), s.reached("desk-cord")]).toEqual([from.toArray(), false]);
     }
   });
 });

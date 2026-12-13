@@ -1,9 +1,5 @@
 :host {
   all: initial;
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --gold: #ffcf3f;
-  --ink: #1a2138;
-  --moonlit: #f3f2ee;
   font-family: Nunito, ui-rounded, system-ui, sans-serif;
 }
 @media print {
@@ -55,7 +51,7 @@
   outline: none;
 }
 .pk-pouch:focus-visible {
-  box-shadow: 0 0 0 2.5px var(--gold);
+  box-shadow: 0 0 0 2.5px var(--c-gold);
 }
 .pk-pouch.pk-drag {
   cursor: grabbing;
@@ -105,32 +101,29 @@
 }
 .pk-edge {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--c-ink);
   stroke-width: 2.6;
   stroke-linejoin: round;
 }
 .pk-cord {
-  fill: #ffcf3f;
-  stroke: var(--ink);
+  fill: var(--c-gold);
+  stroke: var(--c-ink);
   stroke-width: 1.2;
   stroke-linejoin: round;
 }
 .pk-string {
-  stroke: var(--ink);
+  stroke: var(--c-ink);
 }
 .pk-star {
-  fill: #ffe07a;
+  fill: var(--c-gold-hi);
   opacity: 0.85;
 }
 .pk-gold .pk-cord,
 .pk-gold .pk-star {
-  fill: #ffe9a3;
-}
-.pk-gold {
-  filter: drop-shadow(0 0 10px rgba(255, 207, 63, 0.55));
+  fill: var(--c-gold-hi);
 }
 .pk-stitch {
-  stroke: #ffcf3f;
+  stroke: var(--c-gold);
   stroke-width: 1.2;
   stroke-dasharray: 2.2 2;
 }
@@ -148,8 +141,8 @@
   height: 7px;
   margin-left: -3.5px;
   border-radius: 50%;
-  background: #fff3c4;
-  box-shadow: 0 0 8px 3px rgba(255, 207, 63, 0.8);
+  background: var(--c-gold);
+  box-shadow: 0 0 0 2px var(--c-ink);
 }
 @keyframes pk-spin {
   to { transform: rotate(360deg); }
@@ -161,8 +154,8 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 2.5px #05070f, 0 0 10px rgba(255, 207, 63, 0.9);
+  background: var(--c-gold);
+  box-shadow: 0 0 0 2.5px var(--c-space);
   animation: pk-pop 0.6s var(--spring) both;
 }
 @keyframes pk-pop {
@@ -175,8 +168,8 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), rgba(48, 63, 111, 0.55) 70%);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 207, 63, 0.7), 0 0 18px rgba(255, 207, 63, 0.35);
+  background: var(--c-turquoise);
+  box-shadow: inset 0 0 0 3px var(--c-gold);
   cursor: pointer;
   animation: pk-pop 0.55s var(--spring) both;
   -webkit-tap-highlight-color: transparent;
@@ -198,7 +191,7 @@
   height: 14px;
   margin: 17px;
   border-radius: 50%;
-  background: var(--gold);
+  background: var(--c-gold);
 }
 @keyframes pk-float {
   50% { transform: translateY(-5px) rotate(4deg); }
@@ -210,10 +203,9 @@
   max-width: min(260px, calc(100vw - 100px));
   padding: 9px 14px;
   border-radius: 16px;
-  background: var(--moonlit);
-  color: var(--ink);
+  background: var(--c-moonlit);
+  color: var(--c-ink);
   font: 600 14px/1.3 Nunito, ui-rounded, system-ui, sans-serif;
-  box-shadow: 0 10px 30px -10px rgba(5, 7, 15, 0.7);
   pointer-events: none;
   animation: pk-bubble 0.5s var(--spring) both;
 }

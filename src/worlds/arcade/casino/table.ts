@@ -254,7 +254,7 @@ export function createTable(root: HTMLElement, host: ArcadeHost, o: TableOptions
           buttons.set(a.id, b);
         }
         b.textContent = a.label;
-        b.className = `${BTN} ${a.gold ? "press-gold text-ink" : "bg-white/15 text-starlight"}`;
+        b.className = `${BTN} ${a.gold ? "pill-gold" : "bg-white/15 text-starlight"}`;
         b.disabled = !!a.off || (!!a.stakes && broke);
         return b;
       });

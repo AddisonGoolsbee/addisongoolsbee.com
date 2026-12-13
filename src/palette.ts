@@ -8,6 +8,8 @@ export const palette = {
   "paper-dim": "#efe0b8",
   cream: "#fffdf6",
   gold: "#ffcf3f",
+  "gold-hi": "#ffe07a",
+  "gold-lo": "#f2bd2c",
   "gold-deep": "#b98a00",
   go: "#7fe283",
   berry: "#ff4d6d",
@@ -15,16 +17,26 @@ export const palette = {
   portal: "#a26bff",
   moon: "#fff1c9",
   turquoise: "#115e59",
+  "turquoise-deep": "#0b4743",
   space: "#05070f",
   starlight: "#e8edff",
   moonlit: "#f3f2ee",
   "moonlit-hi": "#fbfbf9",
+  "moonlit-lo": "#e6e5df",
   lagoon: "#2fc6b3",
   "lagoon-deep": "#1d9a8f",
   seafoam: "#a8f0dd",
   plum: "#8f55e8",
   "plum-deep": "#5e33a8",
 } as const;
+
+export const ramps = {
+  teal: ["#a8f0dd", "#86e6d2", "#6fdfc9", "#4fd8c4", "#3fcfbb", "#2fc6b3", "#24a89b", "#1d9a8f", "#167f77", "#115e59"],
+  gold: ["#fffdf6", "#ffe07a", "#ffcf3f", "#f2bd2c", "#e8ab17", "#b98a00"],
+  moon: ["#fffdf6", "#fff1c9", "#efe0b8"],
+} as const;
+
+export const cssVars = Object.fromEntries(Object.entries(palette).map(([name, hex]) => [`--c-${name}`, hex]));
 
 export type PaletteName = keyof typeof palette;
 
