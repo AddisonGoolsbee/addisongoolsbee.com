@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HATCH_SPEC, closeHatch, createHatch, turnWheel, isPassable, stepHatch, type Hatch, type HatchEvent } from "../../src/worlds/moon/hatch";
+import { HATCH_SPEC, closeHatch, createHatch, turnWheel, isPassable, springBack, stepHatch, type Hatch, type HatchEvent } from "../../src/worlds/moon/hatch";
 
 const dt = 1 / 60;
 
@@ -82,5 +82,34 @@ describe("hatch", () => {
     turnWheel(h, -100);
     runUntil(h, (x) => x.phase === "open");
     expect(h.phase).toBe("open");
+  });
+});
+
+describe("the hatch wheel without the key", () => {
+  it("gives a little and stops hard, never lifting the lid or wrapping round, and springs back when let go", () => {
+    const h = createHatch("closed");
+    const seen: number[] = [];
+    for (let i = 0; i < 200; i++) {
+      turnWheel(h, 0.25, true);
+      seen.push(h.wheel);
+    }
+    expect(Math.max(...seen)).toBeCloseTo(HATCH_SPEC.play, 6);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThanOrEqual(seen[i - 1]);
+    expect(h.phase).toBe("closed");
+    expect(stepHatch(h, dt)).toEqual([]);
+    for (let i = 0; i < 60; i++) springBack(h, dt);
+    expect(Math.abs(h.wheel)).toBeLessThan(0.01);
+  });
+
+  it("with the key, turning one way only ever moves the wheel on until the hatch unlocks", () => {
+    const h = createHatch("closed");
+    let last = 0;
+    let steps = 0;
+    while (h.phase === "closed" && steps++ < 1000) {
+      turnWheel(h, 0.2);
+      expect(h.wheel).toBeGreaterThan(last);
+      last = h.wheel;
+    }
+    expect(h.phase).toBe("swinging");
   });
 });

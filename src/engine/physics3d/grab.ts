@@ -61,8 +61,14 @@ function readingPose(body: Body, eye: Vector3, out: Quaternion) {
   return true;
 }
 
+export interface HoldPose {
+  upright?: boolean;
+  centre?: boolean;
+}
+
 export class Grabber {
   held: Body | null = null;
+  private pose: HoldPose = {};
   distance = GRAB.hold;
   private spring: Spring | null = null;
   private damping = 0;
@@ -91,7 +97,7 @@ export class Grabber {
     return !!this.placing;
   }
 
-  grab(body: Body, at: Vector3, eye: Vector3) {
+  grab(body: Body, at: Vector3, eye: Vector3, pose: HoldPose = {}) {
     if (!body.dynamic || !body.grabbable) return false;
     if (eye.distanceTo(body.position) - body.radius > REACH) return false;
     this.release();
@@ -106,12 +112,14 @@ export class Grabber {
     };
     this.world.springs.add(this.spring);
     this.held = body;
+    this.pose = pose;
     this.eye.copy(eye);
     this.dir.subVectors(at, eye).normalize();
     this.face();
     this.reading = readingPose(body, eye, this.relative);
     this.distance = this.reading ? GRAB.read : GRAB.hold + body.radius;
     if (!this.reading) this.relative.copy(frame).invert().multiply(body.quaternion);
+    if (!this.reading && pose.upright) this.relative.set(0, this.relative.y, 0, this.relative.w).normalize();
     this.damping = body.angularDamping;
     body.angularDamping = GRAB.heldDamping;
     body.held = true;
@@ -139,7 +147,7 @@ export class Grabber {
     lift.crossVectors(right, this.dir);
     s.target.copy(eye).addScaledVector(this.dir, this.distance);
     if (this.reading) s.target.addScaledVector(lift, -GRAB.readDrop);
-    else s.target.addScaledVector(right, HAND.side * this.distance).addScaledVector(lift, -HAND.drop * this.distance);
+    else s.target.addScaledVector(right, this.pose.centre ? 0 : HAND.side * this.distance).addScaledVector(lift, -HAND.drop * this.distance);
   }
 
   place() {

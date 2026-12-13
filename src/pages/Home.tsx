@@ -21,13 +21,14 @@ import { sizeOf } from "../secrets/render";
 import { settleCard } from "../features/space/settle";
 import { takePointArrival } from "../features/space/arrive";
 
-import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel, MAX_RECURSION } from "../utils/state";
+import { profileSrc, partyModeActive, setProfileSrc, setRecursionLevel, recursionLevel, MAX_RECURSION } from "../utils/state";
 import { preloadSandwich, printer } from "../utils/handlers";
 import LookDriver, { applyLookNow } from "../secrets/Driver";
 import LookDefs from "../secrets/LookDefs";
 import KumquatHint from "../components/KumquatHint";
 import SecretMessage from "../components/SecretMessage";
 import HomeSpots from "../secrets/spots/HomeSpots";
+import { FrontProps } from "../secrets/spots/Props";
 
 const Home: Component = () => {
   useCanonical();
@@ -62,6 +63,17 @@ const Home: Component = () => {
     fade.cancel();
   };
   let imgRef;
+  let hats: HTMLDivElement | undefined;
+  const frameClass = () =>
+    `absolute -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out ${partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"}`;
+  const frameStyle = () => ({ width: `${(500 / 6) * sizeOf(look().filters)}%`, height: `${90 * sizeOf(look().filters)}%` });
+  const follow = new MutationObserver(([m]) => {
+    const style = (m.target as HTMLElement).getAttribute("style");
+    if (!hats) return;
+    if (style === null) hats.removeAttribute("style");
+    else hats.setAttribute("style", style);
+  });
+  onCleanup(() => follow.disconnect());
 
   const printerURL = "/images/printer.png";
 
@@ -114,6 +126,7 @@ const Home: Component = () => {
   const handlePrint = () => {
     const t = printBack();
     if (t) setBack(look().persona.id === "printer" ? [t.plain, t.printer] : [t.plain]);
+    setProfileSrc(printerURL);
     printer();
   };
 
@@ -151,13 +164,8 @@ const Home: Component = () => {
       <Navbar handleRecursion={handleRecursion} />
 
       <Show when={isProfileLoaded()}>
-        <div data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
-          <div
-            class={`absolute -bottom-1 flex items-end left-1/2 transform -translate-x-1/2 transition-all duration-1000 ease-in-out z-[500] pointer-events-auto ${
-              partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"
-            }`}
-            style={{ width: `${(500 / 6) * sizeOf(look().filters)}%`, height: `${90 * sizeOf(look().filters)}%` }}
-          >
+        <div ref={(el) => follow.observe(el, { attributes: true, attributeFilter: ["style"] })} data-party-plane class="absolute inset-0 z-[500] pointer-events-none">
+          <div class={`${frameClass()} z-[500] pointer-events-auto`} style={frameStyle()}>
             <Show when={!partyModeActive() && !partyShowing()}>
               <Moon image={frontImage()} />
             </Show>
@@ -166,6 +174,15 @@ const Home: Component = () => {
         </div>
       </Show>
       <ParticlePortrait image={frontImage()} />
+      <Show when={isProfileLoaded()}>
+        <div ref={hats} data-hat-plane class="absolute inset-0 z-[551] pointer-events-none">
+          <div class={frameClass()} style={frameStyle()}>
+            <div class="relative w-full h-full">
+              <FrontProps image={frontImage()} />
+            </div>
+          </div>
+        </div>
+      </Show>
       <HomeSpots image={frontImage()} />
       <Show when={imageLoaded()}>
         <Blurb imgTop={topPoint()} />

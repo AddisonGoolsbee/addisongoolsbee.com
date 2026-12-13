@@ -20,6 +20,7 @@ export const DESTINATIONS: Destination[] = [
 ];
 
 export const DESTINATION_KEY: Record<DestinationId, Key> = { moon: "moon", ring: "projects", berry: "arcade" };
+export const OPEN_TO_ALL = new Set<DestinationId>(["berry"]);
 
 export interface Body {
   el: HTMLElement;

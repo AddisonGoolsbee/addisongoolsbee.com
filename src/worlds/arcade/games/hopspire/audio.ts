@@ -117,6 +117,15 @@ export function createSound(muted: boolean) {
         ])
           tone(root * ratio, at, len, "sine", gain * 0.5, root * ratio * 0.998);
     },
+    camp() {
+      for (const [i, f] of [587.3, 880, 1174.7].entries()) tone(f, i * 0.09, 0.7, "triangle", 0.18, f);
+      tone(2349.3, 0.27, 0.9, "sine", 0.08, 2349.3);
+    },
+    catch() {
+      hiss(900, 0.5, 0.25, 0.6);
+      tone(330, 0, 0.6, "sine", 0.22, 660);
+      tone(495, 0.08, 0.6, "sine", 0.12, 990);
+    },
     spark() {
       for (const [i, f] of [1318.5, 1760, 2349.3].entries()) tone(f, i * 0.07, 0.5, "sine", 0.16, f);
     },

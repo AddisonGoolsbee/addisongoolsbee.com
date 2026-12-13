@@ -1,15 +1,28 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { catalog } from "../../src/worlds/arcade/catalog";
 import { bestKey, clearBests, formatDate, formatRecord, readBest, recordBest, storedBest, storedBestDate } from "../../src/worlds/arcade/scores";
-import { gameStation, homeStation, layout, stationAngle, SPACING } from "../../src/worlds/arcade/room/stations";
+import { gameStation, homeStation, layout, spotsFor, stationAngle, SPACING } from "../../src/worlds/arcade/room/stations";
+import { PLACE, SPARE, SPOTS } from "../../src/worlds/arcade/room/layout";
+import { Quaternion, Vector3 } from "three";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { stepSpring } from "../../src/worlds/arcade/room/spring";
 import type { ArcadeMeta, ArcadeMount } from "../../src/worlds/arcade/types";
 
-const meta = (id: string, title = id): ArcadeMeta => ({ id, title, accent: "#ffffff" });
+const meta = (id: string, title = id): ArcadeMeta => ({ id, title, accent: "#ffffff", legend: { goal: "Test.", keys: [{ input: ["space"], does: "go" }], touch: [] } });
 const mount: ArcadeMount = () => () => {};
 const load = () => Promise.resolve(mount);
 
 describe("arcade catalog", () => {
+  it("refuses a game without a legend, a long goal or too many rows", () => {
+    const one = (m: ArcadeMeta) => () => catalog({ "./games/a/meta.ts": m }, { "./games/a/game.ts": load });
+    const base = meta("a");
+    expect(one(base)).not.toThrow();
+    expect(one({ ...base, legend: undefined as never })).toThrow(/no legend/);
+    expect(one({ ...base, legend: { ...base.legend, goal: "x".repeat(81) } })).toThrow(/goal/);
+    expect(one({ ...base, legend: { ...base.legend, keys: [] } })).toThrow(/rows/);
+    expect(one({ ...base, legend: { ...base.legend, keys: Array(7).fill(base.legend.keys[0]) } })).toThrow(/rows/);
+  });
+
   it("pairs every meta with its game by folder and orders by title", () => {
     const games = catalog(
       { "./games/b/meta.ts": meta("b", "Zebra"), "./games/a/meta.ts": meta("a", "Apple") },
@@ -28,6 +41,13 @@ describe("arcade catalog", () => {
       );
       expect(games).toHaveLength(n);
     }
+  });
+
+  it("has a captured attract strip for every game folder, so each cabinet screen shows its own game", () => {
+    const meta = (id: string) => `src/worlds/arcade/games/${id}/meta.ts`;
+    const inRoom = (id: string) => existsSync(meta(id)) && (!/optional: true/.test(readFileSync(meta(id), "utf8")) || existsSync(`public/arcade-games/${id}/index.html`));
+    const ids = readdirSync("src/worlds/arcade/games").filter(inRoom);
+    expect(ids.filter((id) => !existsSync(`public/arcade-attract/${id}.webp`))).toEqual([]);
   });
 
   it("refuses a meta whose id does not match its folder", () => {
@@ -113,32 +133,39 @@ describe("room stations", () => {
   });
 
   it("keeps the arc fixed however many games there are, so the door never moves", () => {
-    for (const n of [0, 3, 20, 48]) {
+    for (const n of [0, 3, 6, 9]) {
       const s = layout(many(n));
       expect(s[0].place.at).toEqual(stations[0].place.at);
       expect(s.find((x) => x.kind === "board")!.place.at).toEqual(stations[4].place.at);
     }
   });
 
-  it("gives the rotunda to the resident games and every other game its own slot off the rotunda", () => {
-    const all = many(48);
-    const s = layout(all, (id) => ["g40", "g41", "g42"].includes(id));
-    const front = s.filter((x) => x.kind === "game" && x.place.zone === "rotunda").map((x) => (x.kind === "game" ? x.game.meta.id : ""));
-    expect(front).toEqual(["g40", "g41", "g42"]);
-    const spots = s.map((x) => x.place.at.join(","));
+  it("puts each known game in its own named spot, front row first, most of the rest hidden off the gallery", () => {
+    const residents = ["forage", "juggle", "jugs"];
+    const ids = [...residents, ...Object.keys(PLACE)];
+    const s = layout(catalog(Object.fromEntries(ids.map((id) => [`./games/${id}/meta.ts`, meta(id)])), Object.fromEntries(ids.map((id) => [`./games/${id}/game.ts`, load]))), (id) => residents.includes(id));
+    const where = Object.fromEntries(s.flatMap((x) => (x.kind === "game" ? [[x.game.meta.id, x.place]] : [])));
+    for (const id of ["minesweeper", "snake", "caromite", "backbeat"]) expect(where[id].zone, id).toBe("gallery");
+    expect(Object.values(where).filter((p) => p.zone === "gallery")).toHaveLength(4);
+    expect(Object.values(where).filter((p) => p.zone === "planet").length).toBeGreaterThan(Object.values(where).length / 3);
+    expect(where.echo.zone).toBe("cage");
+    const spots = s.map((x) => x.place.at.map((v) => v.toFixed(2)).join(","));
     expect(new Set(spots).size).toBe(spots.length);
-    expect(s.filter((x) => x.kind === "game")).toHaveLength(48);
-    const zones = new Set(s.map((x) => x.place.zone));
-    for (const z of ["gallery", "loft", "back", "roof", "sign", "cage"]) expect(zones.has(z as never)).toBe(true);
+    for (const spot of [...Object.values(PLACE), ...SPARE]) expect(SPOTS[spot], spot).toBeDefined();
+    for (const spot of SPARE) expect(Object.values(PLACE)).not.toContain(spot);
   });
 
-  it("fills the three hard to reach spots once there are seven games off the rotunda", () => {
-    const zones = layout(many(10)).map((x) => x.place.zone);
-    expect(zones.filter((z) => z === "roof" || z === "sign" || z === "cage")).toHaveLength(3);
+  it("gives a game it has never heard of the next spare spot, and refuses once they run out", () => {
+    expect(spotsFor(["new-one", "new-two"])).toEqual([SPOTS[SPARE[0]], SPOTS[SPARE[1]]]);
+    expect(spotsFor(["snake", "new-one"])[1]).toBe(SPOTS[SPARE[0]]);
+    expect(() => spotsFor(SPARE.map((_, k) => `n${k}`).concat("one-too-many"))).toThrow(/no cabinet slots left/);
   });
 
-  it("refuses more games than there are slots", () => {
-    expect(() => layout(many(200))).toThrow(/cabinet slots/);
+  it("stands every planet cabinet upright on the surface", () => {
+    for (const slot of Object.values(SPOTS).filter((x) => x.zone === "planet")) {
+      const up = new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...slot.quat!));
+      expect(up.distanceTo(new Vector3(...slot.up!))).toBeLessThan(1e-6);
+    }
   });
 
   it("centres the arc of stations on the view", () => {

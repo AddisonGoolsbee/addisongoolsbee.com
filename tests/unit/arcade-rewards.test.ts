@@ -17,11 +17,11 @@ const sources = (dir: string): string[] =>
   });
 
 describe("arcade rewards", () => {
-  it("opens about eight cabinets and gives every other game its own find", () => {
+  it("opens a small front row and gives every other game its own find", () => {
     const rotunda = games.filter((id) => keys.includes(id));
     expect(rotunda.sort()).toEqual(["forage", "juggle", "jugs"]);
-    expect(OPEN).toHaveLength(9);
-    expect(OPEN).toContain("2048");
+    expect(OPEN.length).toBeLessThanOrEqual(8);
+    expect(OPEN).toContain("minesweeper");
     for (const id of games) {
       const own = /\bkey: "/.test(readFileSync(join(root, "src/worlds/arcade/games", id, "meta.ts"), "utf8"));
       const homes = [OPEN.includes(id), id in REWARDS, own, rotunda.includes(id)].filter(Boolean);

@@ -103,5 +103,5 @@ export function* growGround() {
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
-  return new THREE.Mesh(geometry, toon({ vertexColors: true }));
+  return new THREE.Mesh(geometry, toon({ vertexColors: true, radial: true }));
 }

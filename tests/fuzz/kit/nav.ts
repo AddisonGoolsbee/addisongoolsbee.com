@@ -118,12 +118,22 @@ export function walker(spec: PlaceSpec, p: Probe, o: { hop?: () => boolean; spri
     return true;
   };
 
+  const click = (t: Target) => {
+    if (!hover(t)) return false;
+    p.mouse!("down");
+    tick(true);
+    p.mouse!("up");
+    tick(true);
+    return true;
+  };
+
   return {
     face,
     walkTo,
     wait,
     hover,
     use,
+    click,
     point,
     keys,
     tick,

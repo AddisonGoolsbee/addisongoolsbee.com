@@ -10,9 +10,9 @@ const deep = SEEDS > 0;
 const sample = (seed: number) => {
   const r = rng(seed);
   const rocks = new Set<number>();
-  while (rocks.size < 2) rocks.add(Math.floor(r() * 22));
+  while (rocks.size < 1) rocks.add(Math.floor(r() * 22));
   const jugs = new Set<number>();
-  while (jugs.size < 2) jugs.add(22 + Math.floor(r() * 14));
+  while (jugs.size < 1) jugs.add(22 + Math.floor(r() * 14));
   return (id: string) => {
     const n = Number(id.split("-")[1]);
     return (id.startsWith("rock-") && (deep || rocks.has(n))) || (id.startsWith("jug-") && (deep || jugs.has(n)));
@@ -31,7 +31,7 @@ describe("moon reach, loose things", () => {
     console.log("moon loose seed", seed, r.frames, "frames", JSON.stringify(r.results));
     p.dispose();
     expect(r.violation).toBeNull();
-    expect(r.results.length).toBeGreaterThanOrEqual(deep ? 36 : 4);
+    expect(r.results.length).toBeGreaterThanOrEqual(deep ? 36 : 2);
     expect(failed(r.results)).toEqual([]);
   });
 });

@@ -469,6 +469,26 @@ img[data-portrait="particles"] {
   transition: none;
 }
 
+div[data-quad] > img {
+  position: absolute;
+  width: auto;
+  height: auto;
+  max-width: 50%;
+  max-height: 50%;
+}
+div[data-quad] > img:nth-of-type(odd) {
+  right: 50%;
+}
+div[data-quad] > img:nth-of-type(even) {
+  left: 50%;
+}
+div[data-quad] > img:nth-of-type(-n + 2) {
+  bottom: 50%;
+}
+div[data-quad] > img:nth-of-type(n + 3) {
+  top: 50%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .star-twinkle {
     animation: none;
@@ -553,6 +573,33 @@ img[data-turned] {
 img[data-echo] {
   opacity: 0 !important;
   transition: none;
+}
+
+img[data-back]:not([data-turned]):not([data-settled]).animate-slide-up {
+  animation: slideUpUnfold 0.45s ease-out forwards;
+}
+
+:not([data-landed]) > div > img[data-back].animate-slide-up {
+  animation-play-state: paused !important;
+}
+
+@keyframes slideUpUnfold {
+  0% {
+    transform: translate(calc(-1 * var(--unfold)), var(--unfold));
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+img.animate-slide-down-out,
+[data-rides].animate-slide-down-out {
+  animation-delay: 0s !important;
 }
 
 [data-settled].animate-slide-up {

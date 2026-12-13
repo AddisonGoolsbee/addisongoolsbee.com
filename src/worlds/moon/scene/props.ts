@@ -72,19 +72,22 @@ uniform float uTime;
 uniform float uPulse;
 uniform vec3 uColor;
 uniform float uStrength;
+uniform float uBase;
 varying float vH;
 varying float vDepth;
 void main() {
-  float fade = pow(1.0 - vH, 1.6) * clamp((vDepth - 3.0) / 14.0, 0.0, 1.0);
+  float fade = pow(1.0 - vH, 1.6) * clamp((vDepth - 3.0) / 14.0, 0.0, 1.0) * smoothstep(0.0, uBase, vH);
   float ripple = 0.75 + 0.25 * sin(vH * 60.0 - uTime * 3.0) * uPulse;
   gl_FragColor = vec4(uColor, fade * ripple * 0.5 * uStrength);
 }`;
+
+const BEAM_BASE = 1.5;
 
 export function buildBeam(height: number, color = "#ffe39a") {
   const material = new THREE.ShaderMaterial({
     vertexShader: BEAM_VERT,
     fragmentShader: BEAM_FRAG,
-    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uColor: { value: new THREE.Color(color) } },
+    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uBase: { value: Math.min(1, BEAM_BASE / height) }, uColor: { value: new THREE.Color(color) } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -156,6 +159,8 @@ export function buildHatch() {
   }
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8), toon({ color: "gold-deep" }));
   wheel.add(hub);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.16, 16), new THREE.MeshBasicMaterial({ visible: false }));
+  wheel.add(grip);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 6), toon({ color: "dusk" }));
   stem.position.y = 0.22;
   lid.add(stem);

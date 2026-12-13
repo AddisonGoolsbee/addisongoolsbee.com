@@ -18,7 +18,7 @@ mkdir -p "$local"
 cd "$HOME/packages/addisongoolsbee-wt/playtest"
 set +e
 PLAYWRIGHT_PORT=4780 ~/packages/addisongoolsbee-notes/tools/remote-run "$host" --fetch "/tmp/playtest/$stamp" "$local" -- \
-  env PLAYWRIGHT_PORT=4780 node scripts/play/run.mjs "--out=/tmp/playtest/$stamp" "$@" 2>&1 | grep -v $'\e\]0;' | tee "$local/run.out"
+  env PLAYWRIGHT_PORT=4780 PT_AUTOPLAY=${PT_AUTOPLAY:-} node scripts/play/run.mjs "--out=/tmp/playtest/$stamp" "$@" 2>&1 | grep -v $'\e\]0;' | tee "$local/run.out"
 rc=${PIPESTATUS[0]}
 ssh "$host.aka.corp.amazon.com" "rm -rf /tmp/playtest/$stamp" >/dev/null 2>&1
 echo "rc $rc -> $local"

@@ -8,7 +8,7 @@ import { normalize, scale } from "./vec";
 import { SLAB, type MoonView } from "./world";
 import { COLLAR, COLLAR_SEGMENTS } from "./scene/props";
 
-export const PLAYER = { speed: 5, sprint: 1.5 };
+export const PLAYER = { speed: 5, sprint: 1.5, plant: true };
 export const LID_HEIGHT = 0.3;
 const MOON_RANGE = 2400;
 export const MOON_HOLD = 120;
