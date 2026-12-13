@@ -125,7 +125,7 @@ test("finds survive a walk from home to the moon and back", async ({ page }) => 
   await expect(page.getByTestId("moon-world")).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   expect(await storedFinds(page)).toEqual(expect.arrayContaining(finds));
   await expect(page.getByTestId("moon-world")).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
-  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.exitPointerLock());
   await page.getByTestId("moon-home").click();
   await expect(page).toHaveURL(/\/$/);
   await expect(nameEl(page)).toHaveText("Addison Goolsbee");
