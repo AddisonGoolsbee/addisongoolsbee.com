@@ -53,21 +53,13 @@ export async function throughRoom(page: Page, id: string, play: () => Promise<vo
 
 export async function watchLoops(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { __rafFrom: Record<string, number>; __audio: AudioContext[] };
+    const w = window as unknown as { __rafFrom: Record<string, number> };
     w.__rafFrom = {};
-    w.__audio = [];
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => {
-      const from = new Error().stack?.match(/\/src\/(worlds\/arcade\/(games|casino)|vendor)\/[^\s:?)]+/)?.[0];
+      const from = new Error().stack?.match(/\/src\/worlds\/arcade\/(games|casino)\/[^\s:?)]+/)?.[0];
       if (from) w.__rafFrom[from] = (w.__rafFrom[from] ?? 0) + 1;
       return raf(cb);
-    };
-    const Base = window.AudioContext;
-    window.AudioContext = class extends Base {
-      constructor(options?: AudioContextOptions) {
-        super(options);
-        if (/\/src\/vendor\/chipstack\//.test(new Error().stack ?? "")) w.__audio.push(this);
-      }
     };
   });
 }
@@ -75,15 +67,10 @@ export async function watchLoops(page: Page) {
 export async function loopsStopped(page: Page) {
   await page.evaluate(() => ((window as unknown as { __rafFrom: object }).__rafFrom = {}));
   const room = page.getByTestId("arcade-room");
-  const frames = Number(await room.getAttribute("data-frames"));
-  await expect.poll(async () => Number(await room.getAttribute("data-frames"))).toBeGreaterThan(frames + 8);
-  const after = await page.evaluate(() => {
-    const w = window as unknown as { __rafFrom: object; __audio: AudioContext[] };
-    return { frames: w.__rafFrom, audio: w.__audio.map((a) => a.state) };
-  });
-  expect(after.frames).toEqual({});
-  expect(after.audio.length).toBeGreaterThan(0);
-  expect(after.audio.every((s) => s === "closed")).toBe(true);
+  const before = Number(await room.getAttribute("data-frames"));
+  await expect.poll(async () => Number(await room.getAttribute("data-frames"))).toBeGreaterThan(before + 8);
+  const frames = await page.evaluate(() => (window as unknown as { __rafFrom: object }).__rafFrom);
+  expect(frames).toEqual({});
 }
 
 export async function tapAt(page: Page, id: string, fx: number, fy: number) {

@@ -7,8 +7,12 @@ const meta: ArcadeMeta = {
   unit: "coins",
   accent: palette.crystal,
   legend: {
-    goal: "Find every matching pair before you run out of misses.",
-    keys: [{ input: ["click"], does: "turn a card" }, { input: ["space", "enter"], does: "start" }],
+    goal: "Remember the board, then find every pair. Fewer misses pay more.",
+    keys: [
+      { input: ["arrows", "wasd"], does: "move or bet" },
+      { input: ["space", "z"], does: "deal or turn" },
+      { input: ["click"], does: "turn a card" },
+    ],
     touch: [{ input: ["tap"], does: "turn a card" }],
   },
 };

@@ -1,24 +1,78 @@
-import type { Rng } from "../../../../vendor/chipstack/lib/rng";
-import { PICTURES, type Picture } from "../../casino/glyphs";
+import type { Rng } from "../../casino/rng";
+import type { Glyph } from "../../casino/glyphs";
 
-export const LADDER: readonly { pairs: number; misses: number; peek: number }[] = [
-  { pairs: 3, misses: 3, peek: 1600 },
-  { pairs: 4, misses: 3, peek: 1500 },
-  { pairs: 6, misses: 4, peek: 1400 },
-  { pairs: 8, misses: 4, peek: 1300 },
-  { pairs: 9, misses: 3, peek: 1100 },
-  { pairs: 9, misses: 2, peek: 900 },
-  { pairs: 9, misses: 1, peek: 800 },
-  { pairs: 9, misses: 0, peek: 700 },
+export const COLS = 4;
+export const PAIRS = 8;
+export const PEEK_MS = 1300;
+export const PEEK_CARDS = 3;
+export const MISSES = 4;
+export const PRIZES: readonly (readonly [most: number, pays: number])[] = [
+  [1, 5],
+  [2, 3],
+  [3, 1],
 ];
+export const FACES: readonly Glyph[] = ["saucer", "comet", "moon", "rocket", "planet", "crystal", "portal", "satellite"];
 
-export const boardOf = (n: number) => LADDER[Math.min(n, LADDER.length) - 1];
+export const prizeFor = (misses: number, stake: number) => stake * (PRIZES.find(([most]) => misses <= most)?.[1] ?? 0);
 
-export const COLUMNS: Record<number, number> = { 3: 3, 4: 4, 6: 4, 8: 4, 9: 6 };
-
-export function layout(rng: Rng, pairs: number): Picture[] {
-  const kinds = rng.shuffle([...PICTURES]);
-  return rng.shuffle(Array.from({ length: pairs }, (_, i) => kinds[i % kinds.length]).flatMap((p) => [p, p]));
+export function layout(rng: Rng): Glyph[] {
+  return rng.shuffle(FACES.flatMap((p) => [p, p]));
 }
 
-export const prize = (board: number, bet: number) => bet * board;
+export interface Memory {
+  remember: number;
+  peek?: number;
+}
+
+export function playBoard(rng: Rng, mem: Memory, board = layout(rng)) {
+  const known = new Map<number, Glyph>();
+  const done = new Set<number>();
+  let misses = 0;
+  for (const i of rng.shuffle(board.map((_, k) => k)).slice(0, mem.peek ?? PEEK_CARDS)) known.set(i, board[i]);
+  const see = (i: number) => {
+    if (rng.next() < mem.remember) known.set(i, board[i]);
+  };
+  const unknown = () => board.map((_, i) => i).filter((i) => !done.has(i) && !known.has(i));
+  const pairKnown = () => {
+    const seen = new Map<Glyph, number>();
+    for (const [i, p] of known) {
+      if (done.has(i)) continue;
+      if (seen.has(p)) return [seen.get(p)!, i] as const;
+      seen.set(p, i);
+    }
+    return null;
+  };
+  while (done.size < board.length && misses < MISSES) {
+    let a: number;
+    let b: number;
+    const pair = pairKnown();
+    if (pair) [a, b] = pair;
+    else {
+      const u = unknown();
+      a = u.length ? u[Math.floor(rng.next() * u.length)] : [...known.keys()].find((i) => !done.has(i))!;
+      const match = [...known].find(([i, p]) => i !== a && p === board[a] && !done.has(i));
+      if (match) b = match[0];
+      else {
+        const rest = unknown().filter((i) => i !== a);
+        const pool = rest.length ? rest : board.map((_, i) => i).filter((i) => i !== a && !done.has(i));
+        b = pool[Math.floor(rng.next() * pool.length)];
+      }
+    }
+    see(a);
+    see(b);
+    if (board[a] === board[b]) {
+      done.add(a);
+      done.add(b);
+    } else misses++;
+  }
+  return { cleared: done.size === board.length, misses };
+}
+
+export function returnOf(rng: Rng, mem: Memory, boards: number) {
+  let back = 0;
+  for (let i = 0; i < boards; i++) {
+    const r = playBoard(rng, mem);
+    back += r.cleared ? prizeFor(r.misses, 1) : 0;
+  }
+  return back / boards;
+}

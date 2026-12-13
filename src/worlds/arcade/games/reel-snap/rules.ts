@@ -1,32 +1,58 @@
-import { createRng } from "../../../../vendor/chipstack/lib/rng";
-import { PICTURES, type Picture } from "../../casino/glyphs";
+import type { Rng } from "../../casino/rng";
+import type { Picture } from "../../casino/glyphs";
 
-export const WEIGHTS: Record<Picture, number> = { saucer: 6, comet: 5, moon: 4, rocket: 3, planet: 2, crystal: 1 };
-export const TRIPLE: Record<Picture, number> = { saucer: 8, comet: 12, moon: 20, rocket: 40, planet: 100, crystal: 300 };
-export const PAIR = 1;
-export const LINES: readonly (readonly [number, number, number])[] = [
-  [1, 1, 1],
-  [0, 0, 0],
-  [2, 2, 2],
-  [0, 1, 2],
-  [2, 1, 0],
-];
+export const PAY: Record<Picture, number> = { saucer: 1, comet: 2, moon: 3, rocket: 5, planet: 10, crystal: 25 };
+export const SIZE: Record<Picture, number> = { saucer: 14, comet: 11, moon: 9, rocket: 7, planet: 5, crystal: 3 };
+const ORDER: Picture[] = ["saucer", "rocket", "comet", "moon", "saucer", "crystal", "comet", "planet", "saucer", "moon", "comet", "rocket"];
 
-export const STRIPS: readonly Picture[][] = [0, 1, 2].map((r) => createRng(`reel-snap:${r}`).shuffle(PICTURES.flatMap((p) => Array<Picture>(WEIGHTS[p]).fill(p))));
-
-export const at = (strip: readonly Picture[], i: number) => strip[((i % strip.length) + strip.length) % strip.length];
-
-export const window3 = (stops: readonly number[]) => stops.map((s, r) => [at(STRIPS[r], s - 1), at(STRIPS[r], s), at(STRIPS[r], s + 1)]);
-
-export function linePay(cells: readonly Picture[]) {
-  if (cells[0] === cells[1] && cells[1] === cells[2]) return TRIPLE[cells[0]];
-  return cells[0] === cells[1] ? PAIR : 0;
+export interface Segment {
+  p: Picture;
+  from: number;
+  to: number;
 }
 
-export function score(stops: readonly number[], lines: number) {
-  const view = window3(stops);
-  const wins = LINES.slice(0, lines)
-    .map((rows, line) => ({ line, rows, pay: linePay(rows.map((row, reel) => view[reel][row])) }))
-    .filter((w) => w.pay > 0);
-  return { wins, gross: wins.reduce((s, w) => s + w.pay, 0) };
+const total = ORDER.reduce((s, p) => s + SIZE[p], 0);
+export const STRIP: readonly Segment[] = ORDER.reduce<Segment[]>((list, p) => {
+  const from = list.length ? list[list.length - 1].to : 0;
+  return [...list, { p, from, to: from + SIZE[p] / total }];
+}, []);
+
+export const OFFSETS = [0, 0.37, 0.71];
+export const LAPS_PER_SECOND = 0.9;
+export const SPEED_STEP = 1.1;
+export const SPEED_CAP = 1.6;
+export const speedFor = (streak: number) => LAPS_PER_SECOND * Math.min(SPEED_CAP, SPEED_STEP ** streak);
+
+export const wrap = (x: number) => ((x % 1) + 1) % 1;
+export const segmentAt = (pos: number) => STRIP.find((s) => wrap(pos) >= s.from && wrap(pos) < s.to) ?? STRIP[STRIP.length - 1];
+
+export const payFor = (stops: readonly Picture[]) => (stops.length === 3 && stops[0] === stops[1] && stops[1] === stops[2] ? PAY[stops[0]] : 0);
+
+const centreOf = (p: Picture) => STRIP.filter((s) => s.p === p).map((s) => (s.from + s.to) / 2);
+
+const gauss = (rng: Rng) => Math.sqrt(-2 * Math.log(1 - rng.next())) * Math.cos(2 * Math.PI * rng.next());
+
+export function aimedStop(rng: Rng, target: Picture, sigmaMs: number, speed: number) {
+  const centres = centreOf(target);
+  const c = centres[Math.floor(rng.next() * centres.length)];
+  return segmentAt(c + (gauss(rng) * sigmaMs * speed) / 1000).p;
+}
+
+export function spinOnce(rng: Rng, first: Picture | null, sigmaMs: number, speed: number) {
+  if (first === null) return payFor([0, 1, 2].map(() => segmentAt(rng.next()).p));
+  const a = aimedStop(rng, first, sigmaMs, speed);
+  const b = aimedStop(rng, a, sigmaMs, speed);
+  if (b !== a) return 0;
+  return payFor([a, b, aimedStop(rng, a, sigmaMs, speed)]);
+}
+
+export function returnOf(rng: Rng, target: Picture | null, sigmaMs: number, spins: number, ramp = true) {
+  let back = 0;
+  let streak = 0;
+  for (let i = 0; i < spins; i++) {
+    const g = spinOnce(rng, target, sigmaMs, speedFor(ramp ? streak : 0));
+    back += g;
+    streak = g > 0 ? streak + 1 : 0;
+  }
+  return back / spins;
 }

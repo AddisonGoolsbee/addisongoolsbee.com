@@ -7,8 +7,12 @@ const meta: ArcadeMeta = {
   unit: "coins",
   accent: palette.portal,
   legend: {
-    goal: "Stop the reels one by one to line up pictures.",
-    keys: [{ input: ["space", "enter"], does: "spin, then stop each reel" }],
+    goal: "Stop each reel on the gold line. Line up three of a picture.",
+    keys: [
+      { input: ["space", "z"], does: "spin, then stop" },
+      { input: ["arrows", "wasd"], does: "change the bet" },
+      { input: ["click"], does: "stop a reel" },
+    ],
     touch: [{ input: ["tap"], does: "spin or stop" }],
   },
 };
