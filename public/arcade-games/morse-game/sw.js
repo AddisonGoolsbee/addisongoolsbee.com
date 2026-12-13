@@ -1,1 +1,0 @@
-../pokemon-quiz/sw.js
