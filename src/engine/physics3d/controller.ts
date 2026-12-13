@@ -481,10 +481,10 @@ export class CharacterController {
       const x = this.ground.distance - this.ride;
       const vrel = tmp.subVectors(v, groundVel).dot(this.up);
       const w = CHARACTER.stiffness;
-      const accel = Math.max(-80, Math.min(80, -w * w * x - 2 * CHARACTER.damping * w * vrel)) - g.dot(this.up);
-      v.addScaledVector(this.up, accel * h);
+      const spring = Math.max(-80, Math.min(80, -w * w * x - 2 * CHARACTER.damping * w * vrel));
+      v.addScaledVector(this.up, spring * h);
       const other = this.ground.body;
-      if (other?.dynamic) other.applyImpulse(tmp.copy(this.up).multiplyScalar(-accel * h * this.o.mass * 0.5), this.ground.point);
+      if (other?.dynamic) other.applyImpulse(tmp.copy(this.up).multiplyScalar(-(spring - g.dot(this.up)) * h * this.o.mass * 0.5), this.ground.point);
     }
     const wish = new Vector3();
     if (this.flying <= 0) {
@@ -511,7 +511,7 @@ export class CharacterController {
         if (wish.lengthSq() > 1e-9) wish.setLength(speed);
       }
       const current = tmp.subVectors(v, groundVel);
-      if (!this.ground) current.addScaledVector(this.up, -current.dot(this.up));
+      if (!this.ground || !pushing) current.addScaledVector(this.up, -current.dot(this.up));
       else current.projectOnPlane(this.ground.normal);
       const delta = wish.sub(current);
       if (!this.ground) delta.projectOnPlane(this.up);
@@ -521,6 +521,7 @@ export class CharacterController {
       if (delta.length() > limit) delta.setLength(limit);
       v.add(delta);
     }
+    if (this.ground) v.addScaledVector(g, -h * b.gravityScale);
     if (this.buffer > 0 && this.coyote > 0) {
       const along = tmp.subVectors(v, groundVel).dot(this.up);
       v.addScaledVector(this.up, this.o.jump - along);
