@@ -34,7 +34,8 @@ test("nothing makes a sound or opens audio before the first gesture", async ({ p
   }
   await page.mouse.move(640, 400);
   await page.mouse.wheel(0, 200);
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => window.__sfx);
+  await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.__contexts)).toBe(0);
   expect(await page.evaluate(() => window.__sfx.state())).toBeNull();
   expect(await fired(page)).toEqual([]);

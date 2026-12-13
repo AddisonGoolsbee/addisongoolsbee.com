@@ -1,5 +1,7 @@
 import { createEffect, createRoot, on } from "solid-js";
 import { siteAudio } from "../audio/context";
+
+export { unlockAudio } from "../audio/context";
 import { blurbType, changelogVisible, partyModeActive, recursionLevel } from "../../utils/state";
 import { takeover } from "../../utils/takeover";
 import { portraitBurst } from "../../features/portrait/bus";
