@@ -167,7 +167,8 @@ export class Hud {
     const corner = pouchCorner();
     if (!corner) return 0;
     const box = this.el.getBoundingClientRect();
-    return corner.left < box.right && corner.bottom > box.top && corner.top < box.bottom ? box.right - corner.left + POUCH_GAP : 0;
+    const bar = this.top.getBoundingClientRect();
+    return corner.left < box.right && corner.bottom > bar.top && corner.top < bar.bottom ? box.right - corner.left + POUCH_GAP : 0;
   }
 
   private measure() {

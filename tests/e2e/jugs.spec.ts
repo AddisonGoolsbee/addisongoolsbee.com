@@ -122,7 +122,7 @@ test("the HUD leaves the pocket corner clear and grows with a big screen", async
     }
     heights.push((await page.getByTestId("jugs-exhibit").boundingBox())!.height);
   }
-  expect(heights[4]).toBeGreaterThan(heights[2] * 1.5);
+  await expect.poll(async () => (await page.getByTestId("jugs-exhibit").boundingBox())!.height).toBeGreaterThan(heights[2] * 1.5);
 });
 
 test("arrow keys aim the jug", async ({ page }) => {
@@ -259,6 +259,9 @@ test.describe("on a phone", () => {
     const box = (await canvas(page).boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.5);
     await expect(jugs(page)).toHaveAttribute("data-placed", "1");
+    const speaker = await page.getByTestId("sound-toggle").evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+    for (const id of ["jugs-restart", "jugs-rotate", "jugs-exhibit"])
+      expect(overlaps(await page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect), speaker), id).toBe(false);
     await page.setViewportSize({ width: 844, height: 390 });
     await ready(page);
     await expect(rotate).toBeInViewport();
