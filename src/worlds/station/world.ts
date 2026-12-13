@@ -694,7 +694,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
   };
 
   const beaconMeshes = new Set<THREE.Object3D>(beacons.map((b) => b.mesh));
-  const kept = new Set<THREE.Object3D>([exterior, exteriorPod, moon.group, stars, hemi, lamp, ...beaconMeshes]);
+  const kept = new Set<THREE.Object3D>([exterior, exteriorPod, garden.root, moon.group, stars, hemi, lamp, ...beaconMeshes]);
   let stowed: Map<THREE.Object3D, boolean> | null = null;
   const stow = (on: boolean) => {
     if (on === !!stowed) return;
@@ -1097,6 +1097,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     idle(dt) {
       time += dt;
       stow(!areaAt(viewer.copy(camera.position).toArray()) && !SHIP.containsPoint(viewer));
+      garden.seen(viewer);
       collar.ramp(collar.open && player.feet.z > 5.4, dt, calm);
       blink();
     },
