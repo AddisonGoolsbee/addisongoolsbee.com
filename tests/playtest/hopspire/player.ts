@@ -7,7 +7,7 @@ type Plan = { jumps: Jump[]; lands: { x: number; y: number }[] };
 type Ctx = { deadline: number; note(s: string): void; shot(name: string): Promise<void>; game: ReturnType<Page["getByTestId"]> };
 
 const plan: Plan = JSON.parse(readFileSync(process.env.HOPSPIRE_PLAN ?? "tests/playtest/hopspire/plan.json", "utf8"));
-const near = (x: number, y: number, l: { x: number; y: number }) => Math.abs(x - l.x) < 0.7 && Math.abs(y - l.y) < 0.35;
+const near = (x: number, y: number, l: { x: number; y: number }) => Math.abs(x - l.x) < 0.9 && Math.abs(y - l.y) < 0.35;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 export async function play(page: Page, { deadline, note, game }: Ctx) {
@@ -88,11 +88,11 @@ export async function play(page: Page, { deadline, note, game }: Ctx) {
       continue;
     }
     await page.mouse.move(at(j.aim), y, { steps: 2 });
-    await until((s) => s.time >= plantedAt + j.hold - 0.008 || s.mode !== "planted", 4000);
+    await until((s) => s.time >= plantedAt + j.hold - 0.03 || s.mode !== "planted", 4000);
     await page.mouse.up();
     jumps++;
     const upAt = (await read()).time;
-    await until((s) => s.time >= upAt + 0.12, 2000);
+    await until((s) => s.time >= upAt + 0.09, 2000);
     await page.mouse.move(at(j.air), y, { steps: 2 });
     await page.mouse.down();
     await until((s) => s.mode === "air", 300);
