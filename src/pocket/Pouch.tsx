@@ -4,21 +4,22 @@ import { pulse, reducedMotion, setPouchEl } from "./live";
 import { looking } from "../engine/look/bind";
 
 const FACETS: [string, string][] = [
-  ["23,20 32,21 33,37", "#a77af0"],
-  ["32,21 41,20 33,37", "#8f55e8"],
-  ["23,20 33,37 10,37", "#9563ec"],
-  ["41,20 54,37 33,37", "#6c3fc0"],
-  ["10,37 33,37 16,51", "#7a48d4"],
-  ["33,37 32,57 16,51", "#5e33a8"],
-  ["33,37 54,37 48,51", "#5e33a8"],
-  ["33,37 48,51 32,57", "#47257f"],
-  ["19,11 26,14 23,20", "#c3a3f7"],
-  ["26,14 32,9 32,18", "#b892f5"],
-  ["32,9 38,14 32,18", "#9a6aee"],
-  ["38,14 45,11 41,20", "#7d4bd8"],
-  ["26,14 32,18 23,20", "#a77af0"],
-  ["38,14 41,20 32,18", "#8f55e8"],
+  ["23,20 32,21 33,37", "#4fd8c4"],
+  ["32,21 41,20 33,37", "#2fc6b3"],
+  ["23,20 33,37 10,37", "#3fcfbb"],
+  ["41,20 54,37 33,37", "#1d9a8f"],
+  ["10,37 33,37 16,51", "#24a89b"],
+  ["33,37 32,57 16,51", "#167f77"],
+  ["33,37 54,37 48,51", "#167f77"],
+  ["33,37 48,51 32,57", "#115e59"],
+  ["19,11 26,14 23,20", "#a8f0dd"],
+  ["26,14 32,9 32,18", "#86e6d2"],
+  ["32,9 38,14 32,18", "#4fd8c4"],
+  ["38,14 45,11 41,20", "#2fc6b3"],
+  ["26,14 32,18 23,20", "#6fdfc9"],
+  ["38,14 41,20 32,18", "#3fcfbb"],
 ];
+const OUTLINE = "19,11 26,14 32,9 38,14 45,11 41,20 54,37 48,51 32,57 16,51 10,37 23,20";
 
 export interface PouchProps {
   golden: boolean;
@@ -156,10 +157,10 @@ export default function Pouch(props: PouchProps) {
       <span class="pk-bob">
         <span class="pk-wobble" data-jiggle={jiggle() + pulse() ? (jiggle() + pulse()) % 2 : undefined}>
           <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
-            <ellipse cx="32" cy="58" rx="17" ry="3.2" fill="rgba(0,0,0,.35)" />
             {FACETS.map(([points, fill]) => (
               <polygon points={points} fill={fill} stroke={fill} stroke-width="0.6" stroke-linejoin="round" />
             ))}
+            <polygon class="pk-edge" points={OUTLINE} />
             <polygon class="pk-cord" points="22,18.5 32,20 42,18.5 42,22.5 32,24 22,22.5" />
             <polyline class="pk-string" points="40,22 45,29 47,34" fill="none" stroke-width="1.4" stroke-linecap="round" />
             <polygon class="pk-cord" points="47,32 49.4,35 47,38 44.6,35" />
