@@ -4,6 +4,7 @@ import { loadFacets } from "./load";
 import { createRenderer, type Renderer } from "./renderer";
 import type { FacetSet } from "./sampler";
 import { PortraitSim, type Ledge } from "./simulation";
+import { sfx } from "../../engine/sound";
 
 function seeded(seed: number) {
   let state = seed | 0;
@@ -222,6 +223,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     if (calm || mode !== "particles") return;
     measure();
     sim.fling(x, y);
+    sfx("face.fling");
     markMoving();
     wake(0);
   };
@@ -233,6 +235,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     if (had && !calm) {
       measure();
       sim.scatter(sim.rect.x + sim.rect.w / 2, sim.rect.y + sim.rect.h / 2);
+      sfx("face.scatter");
       markMoving();
       wake(0);
     }

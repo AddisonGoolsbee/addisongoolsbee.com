@@ -1,11 +1,11 @@
 import { useNavigate } from "@solidjs/router";
 import { createSignal, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
-import { DESTINATIONS, type DestinationId } from "../features/space/destinations";
+import type { DestinationId } from "../features/space/destinations";
+import { arriveFromPoint } from "../features/space/arrive";
+import { palette } from "../palette";
 
 export const ZOOM_OUT_MS = 760;
-const SHRINK = 1 / 2.8;
-const SPACE = "#05070f";
 
 export interface HomePillProps {
   scene: () => HTMLElement;
@@ -18,31 +18,25 @@ export interface HomePillProps {
 export default function HomePill(props: HomePillProps) {
   const navigate = useNavigate();
   const [leaving, setLeaving] = createSignal(false);
-  let disc!: HTMLDivElement;
   let dusk!: HTMLDivElement;
 
   const zoomOut = async () => {
-    const d = DESTINATIONS.find((x) => x.id === props.toward)!;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const r = Math.min(w, h) * 0.09;
-    const far = Math.hypot(w, h) / 2 + 40;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       await dusk.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out", fill: "forwards" }).finished;
       return;
     }
     const scene = props.scene();
-    disc.style.background = `radial-gradient(circle at 50% 50%, ${d.glow} 0, ${d.core} ${r}px, transparent ${r + 1}px)`;
+    const far = Math.hypot(window.innerWidth, window.innerHeight) / 2 + 40;
     scene.style.transformOrigin = "50% 50%";
-    scene.animate(
+    await scene.animate(
       [
         { transform: "scale(1)", clipPath: `circle(${far}px at 50% 50%)` },
         { transform: "scale(1.04)", clipPath: `circle(${far}px at 50% 50%)`, offset: 0.2 },
-        { transform: `scale(${SHRINK})`, clipPath: `circle(${r / SHRINK}px at 50% 50%)` },
+        { transform: "scale(0.02)", clipPath: "circle(0px at 50% 50%)" },
       ],
-      { duration: ZOOM_OUT_MS, easing: "cubic-bezier(.3,.75,.45,1)", fill: "forwards" },
-    );
-    await disc.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: ZOOM_OUT_MS, easing: "ease-in", fill: "forwards" }).finished;
+      { duration: ZOOM_OUT_MS, easing: "cubic-bezier(.55,0,.75,.4)", fill: "forwards" },
+    ).finished;
+    arriveFromPoint();
   };
 
   const onClick = async (e: MouseEvent) => {
@@ -50,6 +44,7 @@ export default function HomePill(props: HomePillProps) {
     e.preventDefault();
     if (leaving()) return;
     setLeaving(true);
+    void import("../pages/Home");
     await zoomOut();
     navigate("/");
   };
@@ -61,10 +56,9 @@ export default function HomePill(props: HomePillProps) {
       </a>
       <Show when={leaving()}>
         <Portal mount={document.body}>
-          <div data-testid="home-zoom" class="fixed inset-0" style={{ background: SPACE, "z-index": -1 }} />
+          <div data-testid="home-zoom" class="fixed inset-0" style={{ background: palette.space, "z-index": -1 }} />
           <div class="pointer-events-auto fixed inset-0 z-[9000]">
-            <div ref={disc} class="absolute inset-0 opacity-0" />
-            <div ref={dusk} class="absolute inset-0 opacity-0" style={{ background: SPACE }} />
+            <div ref={dusk} class="absolute inset-0 opacity-0" style={{ background: palette.space }} />
           </div>
         </Portal>
       </Show>

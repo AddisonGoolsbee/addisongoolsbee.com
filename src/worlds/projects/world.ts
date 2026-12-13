@@ -5,6 +5,7 @@ import { createScene, GAP, type Box } from "./scene";
 import { grid as makeGrid, separation, shortestAngle, START, wrap } from "./sphere";
 import { Controls, LOOK, Look, MOVE_KEYS, bindLook } from "../../engine/look";
 import { pocket } from "../../pocket";
+import { sfx, zoomCue } from "../../engine/sound";
 
 const DEG = Math.PI / 180;
 const MAX_PITCH = 1.1;
@@ -338,6 +339,7 @@ export function createWorld(opts: WorldOptions): World {
 
   function zoomBy(delta: number) {
     zoomGoal.value = Math.max(ZOOM.min, Math.min(ZOOM.max, zoomGoal.value * Math.exp(delta)));
+    zoomCue(zoomGoal.value, delta);
     if (selected < 0) {
       fovScale.goal = zoomGoal.value;
       if (calm) fovScale.x = fovScale.goal;
@@ -452,6 +454,7 @@ export function createWorld(opts: WorldOptions): World {
     },
     zoomBy,
     resetView() {
+      sfx("view.reset");
       zoomGoal.value = 1;
       flyTo(START.yaw, START.pitch, selected >= 0 ? tileFov() : 1);
     },
