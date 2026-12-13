@@ -504,3 +504,22 @@ img[data-echo] {
   opacity: 1;
 }
 
+.animate-bell {
+  animation-duration: 0.7s;
+  animation-timing-function: ease-out;
+  transform-origin: 50% 84%;
+}
+
+@keyframes bellA {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: -14deg; }
+  45% { rotate: 10deg; }
+  70% { rotate: -5deg; }
+}
+
+@keyframes bellB {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: -14deg; }
+  45% { rotate: 10deg; }
+  70% { rotate: -5deg; }
+}

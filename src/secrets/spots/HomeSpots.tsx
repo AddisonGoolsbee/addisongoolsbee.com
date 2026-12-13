@@ -8,13 +8,13 @@ import { pageZoom } from "./zoom";
 import { altMode } from "./alt";
 import QrPeek from "./QrPeek";
 import Soup from "./Soup";
+import Bell from "./Bell";
 import { rareReload } from "./reload";
 import { snapshot } from "../../pocket/live";
 
 const Gnome = lazy(() => import("./Gnome"));
 const Blob = lazy(() => import("./Blob"));
 const Trail = lazy(() => import("./Trail"));
-
 
 const deep = async (): Promise<Move[]> => {
   const { name, blurb } = JSON.parse(await unseal("deep")) as { name: string; blurb: string };
@@ -45,6 +45,7 @@ export default function HomeSpots(props: { image?: HTMLImageElement }) {
     <>
       <QrPeek image={props.image} />
       <Soup image={props.image} />
+      <Bell />
       <Show when={partyModeActive() && snapshot().found.includes("party-blob")}>
         <Blob />
       </Show>
