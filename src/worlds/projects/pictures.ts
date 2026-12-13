@@ -1,17 +1,15 @@
 import * as THREE from "three";
+import { palette } from "../../palette";
 import { languageColor } from "./colors";
-import { cover, pictureUrl, yearsActive, type Repo } from "./data";
+import { cover, pictureUrl, type Repo } from "./data";
 
-export type Size = "thumb" | "large";
-
-export interface Resident {
-  texture: THREE.Texture;
-  aspect: number;
-  size: Size | "card";
-}
+export type Size = "tile" | "tile2x";
 
 const CARD_W = 512;
 const CARD_H = 320;
+const BAND = 0.2;
+const LOADS = 4;
+const LARGE_KEEP = 8;
 
 function wrapLines(g: CanvasRenderingContext2D, text: string, width: number, max: number) {
   const lines: string[] = [];
@@ -45,90 +43,98 @@ export function drawCard(repo: Repo) {
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const g = canvas.getContext("2d")!;
-  const tint = languageColor(repo.language);
   const rand = seeded(repo.name);
-  g.fillStyle = "#121838";
+  g.fillStyle = palette.moonlit;
   g.fillRect(0, 0, CARD_W, CARD_H);
-  const shades = ["#18204a", "#1c2656", "#222d63", "#121838"];
-  const cols = 6;
-  const rows = 4;
-  const pts: [number, number][][] = [];
-  for (let r = 0; r <= rows; r++) {
-    pts.push([]);
-    for (let c = 0; c <= cols; c++) {
-      const edge = r === 0 || r === rows || c === 0 || c === cols;
-      pts[r].push([(c / cols) * CARD_W + (edge ? 0 : (rand() - 0.5) * 50), (r / rows) * CARD_H + (edge ? 0 : (rand() - 0.5) * 40)]);
-    }
-  }
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
-      const [a, b, d, e] = [pts[r][c], pts[r][c + 1], pts[r + 1][c], pts[r + 1][c + 1]];
-      for (const tri of [
-        [a, b, e],
-        [a, e, d],
-      ]) {
-        g.fillStyle = shades[Math.floor(rand() * shades.length)];
-        g.beginPath();
-        g.moveTo(...tri[0]);
-        g.lineTo(...tri[1]);
-        g.lineTo(...tri[2]);
-        g.closePath();
-        g.fill();
-      }
-    }
-  g.fillStyle = tint;
-  g.beginPath();
-  const cx = CARD_W - 70;
+  const cx = 70;
   const cy = 70;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + rand();
-    const rr = 34 + rand() * 12;
-    g[i ? "lineTo" : "moveTo"](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-  }
+  const pts = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2 + rand() * 0.5;
+    const r = 34 + rand() * 10;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] as const;
+  });
+  const tint = new THREE.Color(languageColor(repo.language));
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    const shade = tint.clone().multiplyScalar(0.72 + 0.28 * ((Math.sin((i / 6) * Math.PI * 2 + 2.4) + 1) / 2));
+    g.fillStyle = `#${shade.getHexString()}`;
+    g.strokeStyle = g.fillStyle;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(...p);
+    g.lineTo(...q);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  });
+  g.beginPath();
+  pts.forEach((p, i) => g[i ? "lineTo" : "moveTo"](...p));
   g.closePath();
-  g.fill();
-  g.lineWidth = 6;
-  g.strokeStyle = "#05070f";
+  g.lineWidth = 5;
+  g.lineJoin = "round";
+  g.strokeStyle = palette.ink;
   g.stroke();
-  g.fillStyle = "#e8edff";
-  g.font = "600 52px Fredoka, Nunito, sans-serif";
-  const title = wrapLines(g, repo.name, CARD_W - 150, 2);
-  title.forEach((t, i) => g.fillText(t, 36, 92 + i * 54));
-  const top = 92 + title.length * 54;
-  g.font = "600 21px Nunito, sans-serif";
-  g.fillStyle = "rgba(232,237,255,.72)";
-  wrapLines(g, repo.description || `${repo.commits.length} ${repo.commits.length === 1 ? "commit" : "commits"}`, CARD_W - 72, 3).forEach((t, i) => g.fillText(t, 36, top + 6 + i * 28));
-  g.font = "700 19px Nunito, sans-serif";
-  g.fillStyle = tint;
-  g.fillText([repo.language, yearsActive(repo)].filter(Boolean).join("  ·  "), 36, CARD_H - 30);
+  g.fillStyle = palette.muted;
+  g.font = "800 18px Nunito, sans-serif";
+  g.fillText((repo.language || "Code").toUpperCase(), 128, 78);
+  g.fillStyle = palette.ink;
+  g.font = "600 25px Nunito, sans-serif";
+  const room = CARD_H * (1 - BAND) - 140;
+  wrapLines(g, repo.description || `${repo.commits.length} ${repo.commits.length === 1 ? "commit" : "commits"}`, CARD_W - 64, Math.max(1, Math.floor(room / 31))).forEach((t, i) => g.fillText(t, 32, 152 + i * 31));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
 }
 
-export function createPictures(repos: Repo[], onReady: (index: number, resident: Resident | null) => void) {
-  const loader = new THREE.TextureLoader();
+const drop = (texture: THREE.Texture) => {
+  texture.dispose();
+  if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap) texture.image.close();
+};
+
+interface Resident {
+  tile: THREE.Texture;
+  large: THREE.Texture | null;
+}
+
+export function createPictures(
+  repos: Repo[],
+  hooks: { show(index: number, texture: THREE.Texture | null): void; upload(texture: THREE.Texture): void },
+) {
+  const loader = new THREE.ImageBitmapLoader();
+  loader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" });
   const resident = new Map<number, Resident>();
   const loading = new Set<string>();
+  const ready: { index: number; size: Size | "card"; texture: THREE.Texture }[] = [];
+  const cards: number[] = [];
   let fontsReady = false;
   let alive = true;
-  void Promise.all(["600 52px Fredoka", "600 21px Nunito", "700 19px Nunito"].map((f) => document.fonts.load(f))).then(() => {
-    fontsReady = true;
-  });
+  void Promise.all(["600 25px Nunito", "800 18px Nunito"].map((f) => document.fonts.load(f))).then(() => (fontsReady = true));
+
+  const shown = (r: Resident) => r.large ?? r.tile;
 
   const free = (index: number) => {
     const r = resident.get(index);
     if (!r) return;
-    r.texture.dispose();
+    drop(r.tile);
+    if (r.large) drop(r.large);
     resident.delete(index);
-    onReady(index, null);
+    hooks.show(index, null);
+  };
+
+  const bitmapTexture = (bitmap: ImageBitmap) => {
+    const texture = new THREE.Texture(bitmap);
+    texture.flipY = false;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
   };
 
   return {
     resident,
     get busy() {
-      return loading.size;
+      return loading.size + ready.length + cards.length;
     },
     want(index: number, size: Size) {
       if (!alive) return;
@@ -136,45 +142,73 @@ export function createPictures(repos: Repo[], onReady: (index: number, resident:
       const pic = cover(repo);
       const have = resident.get(index);
       if (!pic) {
-        if (have || !fontsReady) return;
-        const r: Resident = { texture: drawCard(repo), aspect: CARD_W / CARD_H, size: "card" };
-        resident.set(index, r);
-        onReady(index, r);
+        if (!have && !cards.includes(index)) cards.push(index);
         return;
       }
-      if (have && (have.size === size || have.size === "large")) return;
-      const key = `${index}:${size}`;
-      if (loading.has(key) || loading.size >= 4) return;
+      if (have && (size === "tile" || have.large)) return;
+      const need: Size = have ? "tile2x" : "tile";
+      const key = `${index}:${need}`;
+      if (loading.has(key) || ready.some((r) => r.index === index && r.size === need) || loading.size >= LOADS) return;
       loading.add(key);
       loader.load(
-        pictureUrl(pic, size),
-        (texture) => {
+        pictureUrl(pic, need),
+        (bitmap) => {
           loading.delete(key);
           if (!alive) {
-            texture.dispose();
+            bitmap.close();
             return;
           }
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.anisotropy = 4;
-          resident.get(index)?.texture.dispose();
-          const r: Resident = { texture, aspect: pic.w / pic.h, size };
-          resident.set(index, r);
-          onReady(index, r);
+          ready.push({ index, size: need, texture: bitmapTexture(bitmap) });
         },
         undefined,
         () => loading.delete(key),
       );
     },
+    pump() {
+      const next = ready.shift();
+      if (next) {
+        hooks.upload(next.texture);
+        const r = resident.get(next.index);
+        if (next.size === "tile2x" && r) {
+          if (r.large) drop(r.large);
+          r.large = next.texture;
+        } else {
+          if (r) drop(r.tile);
+          if (r?.large) drop(r.large);
+          resident.set(next.index, { tile: next.texture, large: null });
+        }
+        hooks.show(next.index, shown(resident.get(next.index)!));
+        return true;
+      }
+      if (fontsReady && cards.length) {
+        const index = cards.shift()!;
+        if (resident.has(index)) return false;
+        const texture = drawCard(repos[index]);
+        hooks.upload(texture);
+        resident.set(index, { tile: texture, large: null });
+        hooks.show(index, texture);
+        return true;
+      }
+      return false;
+    },
     trim(keep: number, distance: (index: number) => number) {
-      if (resident.size <= keep) return;
-      [...resident.keys()]
-        .sort((a, b) => distance(b) - distance(a))
-        .slice(0, resident.size - keep)
-        .forEach(free);
+      const far = [...resident.keys()].sort((a, b) => distance(b) - distance(a));
+      far.slice(0, Math.max(0, resident.size - keep)).forEach(free);
+      const large = far.filter((i) => resident.get(i)?.large);
+      for (const i of large.slice(0, Math.max(0, large.length - LARGE_KEEP))) {
+        const r = resident.get(i)!;
+        drop(r.large!);
+        r.large = null;
+        hooks.show(i, r.tile);
+      }
     },
     dispose() {
       alive = false;
-      for (const r of resident.values()) r.texture.dispose();
+      for (const r of resident.values()) {
+        drop(r.tile);
+        if (r.large) drop(r.large);
+      }
+      for (const r of ready) drop(r.texture);
       resident.clear();
     },
   };
