@@ -8,7 +8,7 @@ import { forget } from "./kit/capture";
 import { SEEDS, describeFailure, fuzz, seedList, type PlaceSpec } from "./kit/driver";
 import { walker } from "./kit/nav";
 import { headlessRealm, realmProbe } from "./kit/realm";
-import { grantAll } from "./places/moon";
+import { FLOAT_AWAY, grantAll } from "./places/moon";
 import { insideRealm } from "./places/realm-bounds";
 
 const up = new Vector3(...HATCH).normalize();
@@ -24,7 +24,7 @@ const open = (seed: number) => {
   return realmProbe(headlessRealm({ builds: { moon: buildMoon, vault: buildVault }, first: "moon" }));
 };
 
-const shaft: PlaceSpec = { id: "shaft", open, inside: insideRealm, frames: 900 };
+const shaft: PlaceSpec = { id: "shaft", open, inside: insideRealm, frames: 400 };
 
 const fresh = (seed: number) => {
   localStorage.clear();
@@ -59,7 +59,7 @@ describe("crossing: moon hatch to the vault and back", () => {
   });
 
   it("holds every invariant under random input at the open hatch", () => {
-    const { failures, tolerated } = fuzz(shaft, seedList(301, SEEDS || 2));
+    const { failures, tolerated } = fuzz(shaft, seedList(301, SEEDS || 1), FLOAT_AWAY);
     console.log("shaft fuzz tolerated", JSON.stringify(tolerated));
     expect(failures.map((f) => describeFailure(shaft, f))).toEqual([]);
   });

@@ -1,7 +1,7 @@
 import "./canvas";
 import { Group, PerspectiveCamera, Vector3 } from "three";
 import { createInteract, type Target } from "../../../src/engine/interact";
-import { Controls, Look } from "../../../src/engine/look";
+import { Controls, Look, createTouchControls } from "../../../src/engine/look";
 import { EDGES, frameOf, relative, type EdgeId, type Place as PlaceId } from "../../../src/engine/portals";
 import { REALM, type Build, type Cold, type Place, type PlaceContext } from "../../../src/engine/realm";
 import type { Handoff } from "../../../src/engine/handoff";
@@ -56,8 +56,8 @@ export function headlessRealm(o: RealmOptions) {
   const look = new Look();
   look.locked = true;
   const controls = new Controls();
-  const touch = { show() {}, claim: () => false, dispose() {} } as unknown as PlaceContext["touch"];
   const host = document.createElement("div");
+  const touch = createTouchControls(host, controls);
   const surface = document.createElement("div");
   surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: W, height: H, right: W, bottom: H, x: 0, y: 0, toJSON() {} }) as DOMRect;
   host.append(surface);
@@ -149,11 +149,15 @@ export function headlessRealm(o: RealmOptions) {
   io.camera = (firstSlot.place.aim ?? firstSlot.ctx.camera) as PerspectiveCamera;
   firstSlot.place.enter({ kind: "cold" });
   const huds = new Map<PlaceId, HTMLElement>();
+  const pushed = new Map<PlaceId, Record<string, unknown>>();
   const handoffs: { route: string; h: unknown }[] = [];
   for (const s of slots.values()) {
     const root = document.createElement("div");
     huds.set(s.id, root);
-    const hud = new Proxy({ root, handoff: (route: string, h: unknown) => handoffs.push({ route, h }) } as Record<string, unknown>, {
+    const state: Record<string, unknown> = {};
+    pushed.set(s.id, state);
+    const merge = (patch: Record<string, unknown>) => void Object.assign(state, patch);
+    const hud = new Proxy({ root, handoff: (route: string, h: unknown) => handoffs.push({ route, h }), leave: (route: string, h: unknown) => handoffs.push({ route, h }), hud: merge, state: merge } as Record<string, unknown>, {
       get: (t, k) => (k in t ? t[k] : () => {}),
     });
     s.place.attach?.(hud);
@@ -175,6 +179,7 @@ export function headlessRealm(o: RealmOptions) {
 
   const dispose = () => {
     interact.dispose();
+    touch.dispose();
     for (const s of slots.values()) {
       s.place.dispose();
       for (const off of s.offs) off();
@@ -189,7 +194,7 @@ export function headlessRealm(o: RealmOptions) {
     slots,
     crossings,
     handoffs,
-    status: (id: PlaceId = current) => huds.get(id)!.dataset,
+    status: (id: PlaceId = current) => ({ ...huds.get(id)!.dataset, ...pushed.get(id) }) as Record<string, string>,
     tick,
     dispose,
     get current() {

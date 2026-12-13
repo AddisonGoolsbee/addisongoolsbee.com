@@ -73,6 +73,7 @@ g.AudioContext ??= function () {
   return anything;
 };
 g.webkitAudioContext ??= g.AudioContext;
+window.matchMedia ??= ((q: string) => ({ matches: false, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as never;
 g.fetch = () => new Promise(() => {});
 g.ResizeObserver ??= class {
   observe() {}

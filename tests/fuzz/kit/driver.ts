@@ -1,11 +1,13 @@
 import { Vector3 } from "three";
 import type { Body, World } from "../../../src/engine/physics3d";
 import { REACH } from "../../../src/engine/reach";
-import { forget } from "./capture";
+import { forget, storageLog, watchStorage } from "./capture";
+import { pocket } from "../../../src/pocket";
 import type { Target } from "../../../src/engine/interact";
 
 export const DT = 1 / 60;
 export const SEEDS = Number(process.env.FUZZ_SEEDS ?? 0);
+export const FRAMES = Number(process.env.FUZZ_FRAMES ?? 0);
 
 export function rng(seed: number) {
   let a = seed >>> 0;
@@ -48,7 +50,7 @@ export interface Probe {
   view?(): { yaw: number; pitch: number };
   targets?(): Target[];
   hovered?(): Target | null;
-  status?(): DOMStringMap;
+  status?(): Record<string, string>;
   mouse?(kind: "down" | "up" | "move", dx?: number, dy?: number): void;
   dispose(): void;
 }
@@ -87,8 +89,8 @@ export function program(seed: number, frames: number, actions: string[] = []): S
     const seg: Seg = {
       n,
       keys,
-      dx: turn ? (r() - 0.5) * 60 : 0,
-      dy: turn ? (r() - 0.5) * 30 : 0,
+      dx: turn ? (r() - 0.5) * 1200 : 0,
+      dy: turn ? (r() - 0.5) * 500 : 0,
       jump: r() < 0.25 ? "tap" : r() < 0.15 ? "hold" : "",
       use: r() < 0.12,
       act: actions.length && r() < 0.1 ? actions[Math.floor(r() * actions.length)] : "",
@@ -110,6 +112,7 @@ const finite = (v: Vector3) => Number.isFinite(v.x) && Number.isFinite(v.y) && N
 
 export function checker(spec: PlaceSpec) {
   const lim = { ...LIMITS, ...spec.limits };
+  let finds = -1;
   let rising = 0;
   let falling = 0;
   let stuck = 0;
@@ -120,6 +123,10 @@ export function checker(spec: PlaceSpec) {
   return (s: Snapshot | null, frame: number): Violation | null => {
     if (!s) return null;
     const bad = (invariant: string, detail: string): Violation => ({ invariant, frame, place: s.place, detail });
+    const count = pocket.count();
+    if (count < finds) return bad("pocket", `pocket went from ${finds} finds to ${count}`);
+    finds = count;
+    if (storageLog.length) return bad("pocket", storageLog.join("; "));
     if (s.place !== place) {
       place = s.place;
       rising = falling = stuck = 0;
@@ -172,6 +179,7 @@ export function play(spec: PlaceSpec, seed: number, segs: Seg[]): Run {
   window.dispatchEvent(new StorageEvent("storage", { key: null }));
   forget();
   const probe = spec.open(seed);
+  watchStorage(true);
   const check = checker(spec);
   let frame = 0;
   let held = new Set<string>();
@@ -199,6 +207,7 @@ export function play(spec: PlaceSpec, seed: number, segs: Seg[]): Run {
     return { violation: null, frames: frame };
   } finally {
     probe.dispose();
+    watchStorage(false);
     Math.random = random;
   }
 }
@@ -260,7 +269,7 @@ export function fuzz(spec: PlaceSpec, seeds: number[], known: Known[] = []) {
   const failures: Failure[] = [];
   const tolerated: { id: string; seed: number; violation: Violation }[] = [];
   for (const seed of seeds) {
-    const segs = program(seed, spec.frames ?? 1200, spec.actions);
+    const segs = program(seed, FRAMES || (spec.frames ?? 1200), spec.actions);
     const r = play(spec, seed, segs);
     if (!r.violation) continue;
     const k = known.find((x) => x.invariant === r.violation!.invariant && (!x.place || x.place === r.violation!.place));
@@ -269,7 +278,9 @@ export function fuzz(spec: PlaceSpec, seeds: number[], known: Known[] = []) {
       continue;
     }
     const shortest = shrink(spec, seed, segs, r.violation);
-    failures.push({ seed, violation: r.violation, shortest, frames: shortest.reduce((n, s) => n + s.n, 0) });
+    const f = { seed, violation: r.violation, shortest, frames: shortest.reduce((n, s) => n + s.n, 0) };
+    failures.push(f);
+    console.log("FUZZ FAILURE", describeFailure(spec, f));
   }
   return { failures, tolerated };
 }

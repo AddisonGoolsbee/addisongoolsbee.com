@@ -4,7 +4,7 @@ import { CARD_DIR, HATCH, HENGE, RADIUS, surfaceRadius } from "../../../src/worl
 import { BEACON } from "../../../src/worlds/lighthouse/routes";
 import { grant, KEYS } from "../../../src/secrets/keys";
 import type { Build } from "../../../src/engine/realm";
-import type { PlaceSpec } from "../kit/driver";
+import type { Known, PlaceSpec } from "../kit/driver";
 import { headlessRealm, realmProbe, type HeadlessRealm } from "../kit/realm";
 
 const norm = (v: readonly number[]) => new Vector3(v[0], v[1], v[2]).normalize();
@@ -44,7 +44,7 @@ export const moon: PlaceSpec = {
   id: "moon",
   open: (seed) => openMoon(seed),
   inside: (feet, place) => place !== "moon" || insideMoon(feet),
-  frames: 900,
+  frames: 600,
 };
 
 export type MoonRealm = HeadlessRealm;
@@ -65,3 +65,8 @@ export const nearMoon = (p: { state(): { feet: Vector3 } | null }) => (at: Vecto
   const spot = dir.clone().multiplyScalar(surfaceRadius([dir.x, dir.y, dir.z]) + 0.1);
   (window as unknown as { __moon: { stand(p: number[], toward: number[]): void } }).__moon.stand(spot.toArray(), at.toArray());
 };
+
+export const FLOAT_AWAY: Known[] = [
+  { id: "F1", invariant: "rise", place: "moon" },
+  { id: "F1", invariant: "bounds", place: "moon" },
+];

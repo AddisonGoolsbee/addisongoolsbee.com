@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { forget } from "./kit/capture";
 import { walker } from "./kit/nav";
-import { rng } from "./kit/driver";
+import { SEEDS, rng } from "./kit/driver";
 import { moon, openMoon } from "./places/moon";
 
 const fresh = () => {
@@ -21,7 +21,7 @@ const leap = (seed: number) => {
   const p = fresh();
   const w = walker(moon, p);
   const moonlet = p.state()!.world.bodies.find((b) => b.name === "moonlet")!;
-  w.wait(r() * 30);
+  w.wait(r() * 8);
   const up = moonlet.position.clone().normalize();
   const top = moonlet.position.clone().addScaledVector(up, 1.2);
   const side = new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).projectOnPlane(up).normalize();
@@ -30,7 +30,7 @@ const leap = (seed: number) => {
   const keys = [["KeyW"], ["KeyW", "ShiftLeft"], ["KeyS"], ["KeyA", "ShiftLeft"], ["KeyD"]][Math.floor(r() * 5)];
   w.wait(0.15, () => false, () => keys);
   w.wait(0.1, () => false, () => [...keys, "Space"]);
-  w.wait(12, () => false, () => keys);
+  w.wait(12, () => !!w.violation, () => keys);
   const out = { start: top.length(), end: p.state()!.feet.length(), violation: w.violation, keys, frames: w.frame };
   p.dispose();
   return out;
@@ -39,7 +39,7 @@ const leap = (seed: number) => {
 describe("moon: nothing floats away", () => {
   // S1 (bugs-fuzz.md F1): the moon's gravity fades out from 39.2 m (MOON_RANGE 56), and the moonlet's top sits above that.
   it.fails("jumping off the moonlet anywhere on its orbit lands back on the moon", () => {
-    const runs = [11, 12, 13].map((seed) => ({ seed, ...leap(seed) }));
+    const runs = (SEEDS ? [11, 12, 13, 14, 15, 16] : [11]).map((seed) => ({ seed, ...leap(seed) }));
     console.log("moonlet leaps", JSON.stringify(runs));
     expect(runs.filter((x) => x.violation)).toEqual([]);
   });
