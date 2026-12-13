@@ -81,13 +81,13 @@ export function createKit(host: Host) {
     return { mesh: m, body };
   };
 
-  const loose = (shape: Shape, object: Object3D, at: Vector3, o: { mass: number; label: string; name: string; q?: Quaternion; friction?: number }) => {
+  const loose = (shape: Shape, object: Object3D, at: Vector3, o: { mass: number; label: string; name: string; q?: Quaternion; friction?: number; grab?: boolean }) => {
     group.add(object);
     const body = world.add({ shape, position: at, quaternion: o.q, mass: o.mass, friction: o.friction ?? 0.7, name: o.name });
     bodies.push(body);
     world.bind(body, object);
     object.position.copy(at);
-    grabbable(body, object, o.label, o.name);
+    if (o.grab ?? true) grabbable(body, object, o.label, o.name);
     return body;
   };
 
