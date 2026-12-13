@@ -22,7 +22,7 @@ export function bellSpot(card: { left: number; top: number; width: number; heigh
   const size = Math.min(96, Math.max(44, Math.min(card.width, card.height) * 0.2));
   const x = Math.min(card.left + card.width * 0.72, card.left + card.width - size * 1.2);
   const y = Math.min(Math.max(card.top + card.height * 0.5, card.top + size * 1.2), card.top + card.height - size * 1.2);
-  return { x, y, size };
+  return { x: Math.round(x), y: Math.round(y), size: Math.round(size) };
 }
 
 export const BELL_PARTIALS = [1, 2.76, 5.4, 8.93];
@@ -72,7 +72,9 @@ export default function Bell() {
     if (!loose()) {
       body.body.collisionFilter.mask = moonFree() ? LAYERS.moon : 0;
       pose = { x: s.x, y: s.y, a: 0 };
-    } else pose = { x: body.body.position.x, y: body.body.position.y - s.size * LOW, a: body.body.angle };
+      return;
+    }
+    pose = { x: body.body.position.x, y: body.body.position.y - s.size * LOW, a: body.body.angle };
     el.style.transform = `translate3d(${(pose.x - s.x).toFixed(2)}px, ${(pose.y - s.y).toFixed(2)}px, 0) rotate(${pose.a.toFixed(3)}rad)`;
   };
 
