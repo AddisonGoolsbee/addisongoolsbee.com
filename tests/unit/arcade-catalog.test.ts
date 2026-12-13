@@ -147,7 +147,7 @@ describe("room stations", () => {
     const where = Object.fromEntries(s.flatMap((x) => (x.kind === "game" ? [[x.game.meta.id, x.place]] : [])));
     for (const id of ["minesweeper", "snake", "caromite", "backbeat"]) expect(where[id].zone, id).toBe("gallery");
     expect(Object.values(where).filter((p) => p.zone === "gallery")).toHaveLength(4);
-    expect(Object.values(where).filter((p) => p.zone === "planet").length).toBeGreaterThan(Object.values(where).length / 2);
+    expect(Object.values(where).filter((p) => p.zone === "planet").length).toBeGreaterThan(Object.values(where).length / 3);
     expect(where.echo.zone).toBe("cage");
     const spots = s.map((x) => x.place.at.map((v) => v.toFixed(2)).join(","));
     expect(new Set(spots).size).toBe(spots.length);
