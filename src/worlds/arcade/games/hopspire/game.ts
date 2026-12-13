@@ -34,7 +34,7 @@ function load(): Saved | null {
   const raw = localStorage.getItem(RUN);
   if (!raw) return null;
   const saved = JSON.parse(raw) as Saved;
-  return saved.v === 1 ? saved : null;
+  return saved.v === 2 ? saved : null;
 }
 
 const mount: ArcadeMount = (root, host) => {
