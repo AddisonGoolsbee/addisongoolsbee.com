@@ -1,5 +1,5 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from "three";
-import type { EdgeId, Frame, Relative } from "../../engine/portals";
+import type { Frame } from "../../engine/portals";
 import { CARD_DIR, CARD_DISTANCE, PAD, SPAWN, surfaceRadius } from "../moon/terrain";
 import { MOON_SCALE, moonMatrix } from "../station/moonBelow";
 import { headingTowards, normalize, scale, tangent, type V3 } from "../moon/vec";
@@ -31,10 +31,6 @@ export const PERIGEE = { position: perigeeAt, quaternion: perigeeTurn, scale: 1 
 export const fromStation = (p: V3) => v(p).applyMatrix4(fromStationMatrix);
 const turnStation = (d: V3) => v(d).applyQuaternion(PERIGEE.quaternion);
 
-const edgeScale = (edge: EdgeId) => (edge === "station-dock" || edge === "station-undock" ? PERIGEE.scale : 1);
-const rescale = <T extends Relative>(r: T, k: number): T => ({ ...r, offset: scale(r.offset, k), velocity: scale(r.velocity, k) });
-export const inGalaxy = <T extends Relative>(edge: EdgeId, r: T): T => rescale(r, edgeScale(edge));
-export const outOfGalaxy = <T extends Relative>(edge: EdgeId, r: T): T => rescale(r, 1 / edgeScale(edge));
 
 const cardPose = new Object3D();
 cardPose.position.set(...scale(CARD_DIR, CARD_DISTANCE));
@@ -57,8 +53,8 @@ const frame = (origin: Vector3, up: Vector3, forward: Vector3): Frame => ({ orig
 
 export const GALAXY_FRAMES = {
   "moon-pad": frame(fromMoon(padBase), turnMoon(normalize(PAD)), turnMoon(padForward)),
-  "station-dock": frame(fromStation([0, 0, 5]), turnStation([0, 1, 0]), turnStation([0, 0, -1])),
-  "station-undock": frame(fromStation([0, 0, 5]), turnStation([0, 1, 0]), turnStation([0, 0, 1])),
+  "station-dock": { ...frame(fromStation([0, 0, 5]), turnStation([0, 1, 0]), turnStation([0, 0, -1])), scale: PERIGEE.scale },
+  "station-undock": { ...frame(fromStation([0, 0, 5]), turnStation([0, 1, 0]), turnStation([0, 0, 1])), scale: PERIGEE.scale },
   "berry-land": surface(BERRY),
   "berry-launch": surface(BERRY),
   ring: surface(RING),

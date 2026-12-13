@@ -6,6 +6,7 @@ export interface Frame {
   origin: V3;
   up: V3;
   forward: V3;
+  scale?: number;
 }
 
 export interface Pending {
@@ -146,6 +147,7 @@ const edges = {
         origin: [-109.773609836, -77.18228704, 0.546096163],
         up: [-0.579932638, 0.409020043, -0.70454293],
         forward: [0.602053974, 0.797797263, -0.032412046],
+        scale: 0.1,
       },
       station: { origin: [0, 0, 5], up: Y, forward: [0, 0, -1] },
     },
@@ -160,6 +162,7 @@ const edges = {
         origin: [-109.773609836, -77.18228704, 0.546096163],
         up: [-0.579932638, 0.409020043, -0.70454293],
         forward: [-0.602053974, -0.797797263, 0.032412046],
+        scale: 0.1,
       },
     },
   },
@@ -332,6 +335,8 @@ export function basis(frame: Frame) {
   return { right: cross(forward, up), up, forward };
 }
 
+const sized = (v: V3, k: number): V3 => [v[0] * k, v[1] * k, v[2] * k];
+
 const local = (frame: Frame, v: V3): V3 => {
   const { right, up, forward } = basis(frame);
   return [dot(v, right), dot(v, up), -dot(v, forward)];
@@ -351,20 +356,21 @@ export function relative(frame: Frame, pose: Pose): Relative {
   const d: V3 = [pose.position[0] - frame.origin[0], pose.position[1] - frame.origin[1], pose.position[2] - frame.origin[2]];
   const look = unit(pose.look);
   return {
-    offset: local(frame, d),
+    offset: sized(local(frame, d), 1 / (frame.scale ?? 1)),
     yaw: headingAngle(frame.up, frame.forward, look),
     pitch: Math.asin(Math.max(-1, Math.min(1, dot(look, unit(frame.up))))),
-    velocity: local(frame, pose.velocity),
+    velocity: sized(local(frame, pose.velocity), 1 / (frame.scale ?? 1)),
   };
 }
 
 export function absolute(frame: Frame, rel: Relative): Pose {
-  const p = world(frame, rel.offset);
+  const k = frame.scale ?? 1;
+  const p = world(frame, sized(rel.offset, k));
   const c = Math.cos(rel.pitch);
   return {
     position: [frame.origin[0] + p[0], frame.origin[1] + p[1], frame.origin[2] + p[2]],
     look: world(frame, [-c * Math.sin(rel.yaw), Math.sin(rel.pitch), -c * Math.cos(rel.yaw)]),
-    velocity: world(frame, rel.velocity),
+    velocity: world(frame, sized(rel.velocity, k)),
   };
 }
 
@@ -379,5 +385,6 @@ export function placeOn(object: Object3D, frame: Frame) {
   const m = new Matrix4().makeBasis(new Vector3(...right), new Vector3(...up), new Vector3(-forward[0], -forward[1], -forward[2]));
   object.position.set(...frame.origin);
   object.quaternion.copy(new Quaternion().setFromRotationMatrix(m));
+  object.scale.setScalar(frame.scale ?? 1);
   return object;
 }

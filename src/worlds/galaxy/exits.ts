@@ -4,7 +4,7 @@ import { ROUTES, absolute, frameOf, relative, type EdgeId, type Relative, type V
 import { facing, mix, on, toward } from "./kit/place";
 import { PAD_EXIT } from "../moon/terrain";
 import { BERRY, MOON, RING, WICK } from "./layout";
-import { CARD, PERIGEE, fromStation, inGalaxy } from "./sky";
+import { CARD, PERIGEE, fromStation } from "./sky";
 import type { Spot } from "./kit/types";
 import type { Leg } from "./ride";
 
@@ -94,7 +94,7 @@ const exits: Omit<Exit, "time">[] = [
   },
 ];
 
-export const endOf = (x: Pick<Exit, "edge" | "end">) => absolute(frameOf(x.edge, "galaxy"), inGalaxy(x.edge, x.end));
+export const endOf = (x: Pick<Exit, "edge" | "end">) => absolute(frameOf(x.edge, "galaxy"), x.end);
 
 export const EXITS: Exit[] = exits.map((x) => {
   const from = on(WICK.center, WICK.radius, x.dir).at;
