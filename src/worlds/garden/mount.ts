@@ -489,11 +489,10 @@ export function mountGarden(h: GardenHost) {
     }
   };
 
-  let soilPoint: THREE.Vector3 | null = null;
-  const plantSeed = () => {
+  const plantSeed = (at: THREE.Vector3) => {
     const g = state.pouch;
-    if (!g || !soilPoint) return;
-    const { x, z } = toLocal(soilPoint);
+    if (!g) return;
+    const { x, z } = toLocal(at);
     const top = soilTop(x, z);
     if (top === null) return;
     state.pouch = null;
@@ -503,7 +502,12 @@ export function mountGarden(h: GardenHost) {
     spawnLoose(l, false);
     synth.tone(420, { dur: 0.1, gain: 0.04, to: 300 });
   };
-  offs.push(pocket.onUse(ITEM.seed, () => window.setTimeout(plantSeed, 0)));
+  offs.push(
+    pocket.onUse(ITEM.seed, () => {
+      const at = h.interact.hovered?.id === "garden-soil" ? h.interact.point?.clone() : null;
+      if (at) window.setTimeout(() => plantSeed(at), 0);
+    }),
+  );
   const soilTarget = h.interact.register({ id: "garden-soil", object: soilMesh });
   offs.push(soilTarget);
 
@@ -563,9 +567,7 @@ export function mountGarden(h: GardenHost) {
         saveT = 0;
         saveAll();
       }
-      const onSoil = h.interact.hovered?.id === "garden-soil" && !!h.interact.point;
-      if (onSoil) soilPoint = (soilPoint ?? V()).copy(h.interact.point!);
-      pocket.at(PLACE.soil, onSoil);
+      pocket.at(PLACE.soil, h.interact.hovered?.id === "garden-soil");
 
       if (!shown) return;
       const hour = hourNow();
