@@ -91,11 +91,24 @@ function installProbe() {
 function installLite() {
   if (location.protocol === "about:") return;
   Object.defineProperty(window, "devicePixelRatio", { get: () => 0.5, configurable: true });
+  const frame = window.requestAnimationFrame.bind(window);
   let queue = new Map<number, FrameRequestCallback>();
   let next = 1;
   let timer = 0;
+  let presented = true;
+  let waiting = false;
+  const tick = () => {
+    if (presented) flush();
+    else waiting = true;
+  };
   const flush = () => {
     timer = 0;
+    waiting = false;
+    presented = false;
+    frame(() => {
+      presented = true;
+      if (waiting) window.setTimeout(flush);
+    });
     const due = queue;
     queue = new Map();
     const now = performance.now();
@@ -104,7 +117,7 @@ function installLite() {
   window.requestAnimationFrame = (callback) => {
     const id = next++;
     queue.set(id, callback);
-    if (!timer) timer = window.setTimeout(flush, 50);
+    if (!timer) timer = window.setTimeout(tick, 50);
     return id;
   };
   window.cancelAnimationFrame = (id) => void queue.delete(id);
