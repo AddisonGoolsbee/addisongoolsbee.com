@@ -136,6 +136,47 @@ describe("PortraitSim", () => {
     expect(run(sim, 4)).toBe(0);
   });
 
+  it("lets a thrown body plough through the face and leaves the rest whole", () => {
+    const sim = setup();
+    sim.assemble(grid(10), { launch: true, instant: true });
+    const stage = stages.get(sim)!.stage;
+    const ball = Matter.Bodies.circle(40, 220, 24, { frictionAir: 0 });
+    stage.add(ball, { owner: "toy", layer: "moon", gravityScale: 0 });
+    stage.velocity(ball, 1800, 0);
+    for (let t = 0; t < 0.3; t += 1 / 60) step(sim);
+    const row = Array.from(sim.mode.subarray(0, 10));
+    expect(row.filter((m) => m !== HOME).length).toBeGreaterThan(6);
+    expect(Array.from(sim.mode.subarray(60, 100)).every((m) => m === HOME)).toBe(true);
+    stage.remove(stage.owned("toy")[0]);
+    expect(run(sim, 6)).toBe(0);
+    expect(homeCount(sim)).toBe(100);
+  });
+
+  it("lets confetti from another field knock a few pieces loose", () => {
+    const sim = setup();
+    sim.assemble(grid(10), { launch: true, instant: true });
+    const stage = stages.get(sim)!.stage;
+    const { field: confetti } = stage.particles(4, { radius: 4 });
+    confetti.spawn(0, 300, 190, 0, 900);
+    for (let t = 0; t < 0.2; t += 1 / 60) step(sim);
+    const loose = 100 - homeCount(sim);
+    expect(loose).toBeGreaterThan(0);
+    expect(loose).toBeLessThan(25);
+    expect(run(sim, 6)).toBe(0);
+  });
+
+  it("leaves the face alone when a resting body sits on it or jumps across it", () => {
+    const sim = setup();
+    sim.assemble(grid(10), { launch: true, instant: true });
+    const stage = stages.get(sim)!.stage;
+    const ball = Matter.Bodies.circle(300, 400, 30, { isStatic: true });
+    stage.add(ball, { owner: "toy", layer: "moon" });
+    run(sim, 0.2);
+    Matter.Body.setPosition(ball, { x: 200, y: 300 });
+    run(sim, 0.2);
+    expect(homeCount(sim)).toBe(100);
+  });
+
   it("morphs into a new image, fading out surplus pieces", () => {
     const sim = setup();
     sim.assemble(grid(10), { launch: true, instant: true });
