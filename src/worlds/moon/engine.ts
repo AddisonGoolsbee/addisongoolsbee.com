@@ -307,7 +307,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (locked && Math.abs(angle - applied) > 1e-4 && jamCool <= 0) {
       jamCool = 0.35;
       wheelKick = 1;
-      sound.clang(0.3);
+      sound.refuse();
     }
     return applied;
   };

@@ -162,12 +162,12 @@ const rim = (page: Page) =>
     return { w, up, t, s };
   }) as Promise<{ w: Point; up: Point; t: Point; s: Point }>;
 
-async function turnWheel(page: Page) {
+async function turnWheel(page: Page, moves = 160) {
   const r = await rim(page);
   let [x, y] = centre(page);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let k = 0; k < 160 && (await stat(page, "hatch")) === "closed"; k++) {
+  for (let k = 0; k < moves && (await stat(page, "hatch")) === "closed"; k++) {
     const [dx, dy] = (await probe(
       page,
       (m, a: { w: Point; up: Point; t: Point; s: Point }) => {
@@ -651,6 +651,31 @@ test.describe("the moon", () => {
     await expect(world(page)).toHaveAttribute("data-mode", "play");
     await expect(world(page)).toHaveAttribute("data-place", "hatch");
     await expect(world(page)).toHaveAttribute("data-hatch", "open");
+  });
+
+  test.describe("without the vault key", () => {
+    test.use({ access: "none" });
+
+    test("the wheel gives a little, stops against its lock and springs back, and the hatch stays shut", async ({ page }) => {
+      await page.addInitScript(() => {
+        if (!sessionStorage.getItem("moonOnly")) localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon"] }));
+        sessionStorage.setItem("moonOnly", "1");
+        Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+      });
+      await openMoon(page);
+      await page.keyboard.press("KeyA");
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+      const { w, up, t, s } = await rim(page);
+      await probe(page, (m, a: { w: Point; up: Point; t: Point }) => m.stand(a.w.map((x, i) => x + a.t[i] * 2.2 + a.up[i] * 0.3) as Point, a.w), { w, up, t });
+      await frames(page, 20);
+      await probe(page, (m, a: { w: Point; up: Point; s: Point }) => m.face(a.w.map((x, i) => x + a.s[i] * 0.45 + a.up[i] * 0.03) as Point), { w, up, s });
+      await aimCentre(page);
+      await expect(world(page)).toHaveAttribute("data-hover", "wheel", { timeout: 5_000 });
+      await turnWheel(page, 24);
+      await expect(world(page)).toHaveAttribute("data-hatch", "closed");
+      expect(Number(await stat(page, "wheel"))).toBeLessThan(0.06);
+      await expect(world(page)).toHaveAttribute("data-wheel", "0.00", { timeout: 5_000 });
+    });
   });
 
   test.describe("on a phone", () => {
