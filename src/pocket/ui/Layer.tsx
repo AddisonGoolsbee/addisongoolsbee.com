@@ -1,10 +1,10 @@
-import { createEffect, createResource, lazy, onCleanup, Show } from "solid-js";
+import { createEffect, createResource, lazy, Show } from "solid-js";
 import { pocket } from "..";
 import { loadChain, opened, reveals, say, setPulse, setReveals, setUniverse, snapshot, universe } from "../live";
 import Effects from "./Effects";
 import css from "./layer.css?inline";
 import Panel from "./Panel";
-import { closeAudio, sounds } from "./sound";
+import { sounds } from "./sound";
 import { setStageHost, thumb } from "./stage";
 
 const Universe = lazy(() => import("../universe/Universe"));
@@ -30,7 +30,6 @@ export default function Layer() {
     say(names.join(", "), 2200);
   });
 
-  onCleanup(closeAudio);
 
   return (
     <div class="pk-layer" ref={setStageHost}>

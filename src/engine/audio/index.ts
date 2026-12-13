@@ -1,49 +1,23 @@
-const GESTURES = ["pointerdown", "keydown", "touchend"] as const;
+import { audioHeld, followMute, freshWorld, holdWorld, muted, setMuted, siteAudio, unlockAudio, type SiteAudio } from "./context";
 
-let ctx: AudioContext | null = null;
+export { audioHeld, followMute, muted, setMuted, type SiteAudio };
+
 let users = 0;
-const holds = new Set<symbol>();
-
-function sync() {
-  if (!ctx) return;
-  if (document.hidden || holds.size) void ctx.suspend();
-  else void ctx.resume();
-}
-
-function unlock() {
-  ctx ??= new AudioContext();
-  sync();
-}
 
 export function acquireAudio(o: { activation?: boolean } = {}) {
-  if (users++ === 0) {
-    for (const g of GESTURES) window.addEventListener(g, unlock, { capture: true, passive: true });
-    document.addEventListener("visibilitychange", sync);
-  }
-  if (o.activation && navigator.userActivation?.isActive) unlock();
+  users++;
+  if (o.activation && navigator.userActivation?.isActive) unlockAudio();
   let done = false;
   return () => {
     if (done) return;
     done = true;
-    if (--users > 0) return;
-    for (const g of GESTURES) window.removeEventListener(g, unlock, { capture: true });
-    document.removeEventListener("visibilitychange", sync);
-    void ctx?.close();
-    ctx = null;
+    if (--users === 0) freshWorld();
   };
 }
 
-export const sharedAudio = () => ctx;
+export const sharedAudio = (): SiteAudio | null => siteAudio();
 
-export function holdAudio() {
-  const key = Symbol();
-  holds.add(key);
-  sync();
-  return () => {
-    if (!holds.delete(key)) return;
-    sync();
-  };
-}
+export const holdAudio = holdWorld;
 
 export function createWorldAudio(o: { activation?: boolean } = {}) {
   const release = acquireAudio(o);

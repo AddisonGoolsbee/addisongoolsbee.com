@@ -4,9 +4,25 @@ import { Router, useLocation } from "@solidjs/router";
 
 import App, { WORLD_PATHS } from "./App";
 import Pocket from "./pocket/Mount";
-import { createSignal, lazy, Match, onMount, Show, Switch, type Component } from "solid-js";
+import { createEffect, createSignal, lazy, Match, on, onMount, Show, Switch, type Component } from "solid-js";
 import { trollKey, trollLabel } from "./secrets/troll/host";
 import type { TypingMode } from "./components/SecretTypingOverlay";
+import { installSound } from "./engine/sound/loader";
+import { unlocked } from "./engine/audio/context";
+import { sfx } from "./engine/sound";
+
+installSound();
+const SoundToggle = lazy(() => import("./engine/sound/Toggle"));
+
+const Sound = () => {
+  const location = useLocation();
+  createEffect(on(() => location.pathname, () => sfx("route"), { defer: true }));
+  return (
+    <Show when={unlocked() && location.pathname === "/"}>
+      <SoundToggle />
+    </Show>
+  );
+};
 
 const Typing = () => {
   const location = useLocation();
@@ -38,6 +54,7 @@ const Site = () => (
         {props.children}
         <Pocket />
         <Typing />
+        <Sound />
       </>
     )}
   >
