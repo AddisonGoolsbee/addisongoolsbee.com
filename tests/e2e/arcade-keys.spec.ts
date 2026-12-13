@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, readProbe, test } from "../support/fixtures";
 import { OPEN, REWARDS } from "../../src/worlds/arcade/rewards";
+import { LOCK_LINES } from "../../src/worlds/arcade/room/textures";
 
 const dir = (...p: string[]) => resolve(__dirname, "../..", ...p);
 const games = readdirSync(dir("src/worlds/arcade/games"), { withFileTypes: true })
@@ -56,6 +57,7 @@ test.describe("a visitor with no finds", () => {
       return [document.body.innerText, document.body.textContent ?? "", document.title, ...attrs].join("\n");
     });
     const drawn = (await readProbe(page)).canvasText.join("\n");
+    for (const line of LOCK_LINES) expect(drawn, "the lock tag on every sheet").toContain(line);
     for (const g of hidden) {
       const word = new RegExp(`\\b${g.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
       expect(word.test(dom), `${g.title} in the DOM`).toBe(false);
