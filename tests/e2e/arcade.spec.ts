@@ -423,9 +423,8 @@ test.describe("arcade room", () => {
     await expect(board).toBeInViewport({ ratio: 1 });
     await expect(board.getByRole("listitem").filter({ hasText: "Juggle" })).toContainText("5 points");
     await expect(board.getByRole("listitem")).toHaveCount(games.length);
-    const sheet = (await board.locator(".sheet").boundingBox())!;
     const view = page.viewportSize()!;
-    expect(sheet.width * sheet.height).toBeGreaterThan(view.width * view.height * 0.8);
+    await expect.poll(async () => { const b = (await board.locator(".sheet").boundingBox())!; return b.width * b.height; }).toBeGreaterThan(view.width * view.height * 0.8);
     await page.keyboard.press("Escape");
     await expect(board).toHaveCount(0);
     await pressAt(page, "board");

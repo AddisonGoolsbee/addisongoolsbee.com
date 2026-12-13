@@ -81,7 +81,7 @@ test.describe("a visitor with no finds", () => {
     const g = hidden.find((x) => x.id === "echo")!;
     await standAt(page, g.id, 1.6);
     await expect(reachable(page)).toHaveText(["Locked"]);
-    await reachable(page).click();
+    await reachable(page).press("Enter");
     await page.waitForTimeout(400);
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
     await expect(arcade(page)).toHaveAttribute("data-game", "");
@@ -98,6 +98,8 @@ test.describe("a visitor with no finds", () => {
     const box = (await room(page).boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\btoken\b/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("arcade-board")).toHaveCount(0);
     await standAt(page, "flinch", 3);
     await expect.poll(() => veils(page)).not.toContain("flinch");
     await standAt(page, "flinch", 1.6);
