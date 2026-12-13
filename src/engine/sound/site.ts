@@ -5,7 +5,6 @@ export { unlockAudio } from "../audio/context";
 import { blurbType, changelogVisible, partyModeActive, recursionLevel } from "../../utils/state";
 import { takeover } from "../../utils/takeover";
 import { portraitBurst } from "../../features/portrait/bus";
-import { opened as pocketOpened } from "../../pocket/live";
 import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
 import { bindLayer, sample, sfx } from "./index";
@@ -92,7 +91,6 @@ function watchSignals() {
     flip(changelogVisible, "panel.open", "panel.close");
     flip(() => blurbType() === "secrets", "secrets.open", "secrets.close");
     flip(partyModeActive, "party.on", "party.off");
-    createEffect(on(pocketOpened, (v) => !v && sfx("pocket.close"), { defer: true }));
     createEffect(on(recursionLevel, (n, prev) => n > (prev ?? 0) && sfx("recursion", { value: n }), { defer: true }));
     createEffect(on(portraitBurst, (b) => b && !calm() && sfx("face.scatter", { kind: "burst" }), { defer: true }));
     createEffect(on(takeover, (now) => now === "travel" && sfx("travel.go", { kind: calm() ? "calm" : "" }), { defer: true }));
@@ -108,8 +106,9 @@ function watchAttributes() {
       if (r.attributeName === "data-hovered" && now) sfx("tile.hover");
       else if (r.attributeName === "data-selected" && el.dataset.testid === "projects") sfx(now ? (r.oldValue ? "tile.hover" : "tile.open") : "tile.close");
       else if (r.attributeName === "data-leaving" && now === "true") sfx("travel.back", { kind: calm() ? "calm" : "" });
+      else if (r.attributeName === "data-open" && el.dataset.testid === "pocket" && r.oldValue === "1") sfx("pocket.close");
     }
-  }).observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["data-hovered", "data-selected", "data-leaving"] });
+  }).observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["data-hovered", "data-selected", "data-leaving", "data-open"] });
 }
 
 export function start(first: First) {

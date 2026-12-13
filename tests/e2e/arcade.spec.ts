@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl } from "../support/site";
+import { audioReleased, markWorldBus } from "../support/audio";
 
 const games = readdirSync(resolve(__dirname, "../../src/worlds/arcade/games"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -203,16 +204,17 @@ test.describe("arcade room", () => {
         }
       };
     });
-    const shared = () => page.evaluate(() => (window as unknown as { __shared: AudioContext[] }).__shared.map((a) => a.state));
+    const shared = () =>
+      page.evaluate(() => (window as unknown as { __shared: (AudioContext & { world: GainNode })[] }).__shared.map((a) => `${a.state} ${a.world.gain.value < 0.05 ? "held" : a.world.gain.value > 0.95 ? "open" : "fading"}`));
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
     await standAt(page, "juggle", 1.6);
     await pressAt(page, "juggle");
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
-    await expect.poll(shared).toEqual(["suspended"]);
+    await expect.poll(shared).toEqual(["running held"]);
     await page.keyboard.press("Escape");
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
-    await expect.poll(shared).toEqual(["running"]);
+    await expect.poll(shared).toEqual(["running open"]);
   });
 
   test("the game plays on the cabinet's own screen with the room around it", async ({ page }) => {
@@ -431,6 +433,7 @@ test.describe("arcade room", () => {
     await page.evaluate(() => {
       (window as unknown as { __room: HTMLCanvasElement }).__room = document.querySelector("[data-testid=arcade-room]")!;
     });
+    await markWorldBus(page, "__audio");
     await page.getByTestId("arcade-home").click();
     await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
     await expect(arcade(page)).toHaveCount(0);
@@ -447,7 +450,7 @@ test.describe("arcade room", () => {
     });
     expect(after.frames).toEqual({});
     expect(after.audio.length).toBeGreaterThan(0);
-    expect(after.audio.every((state) => state === "closed")).toBe(true);
+    await expect.poll(() => audioReleased(page, "__audio")).toBe(true);
     expect(after.connected).toBe(false);
     expect(after.lost).toBe(true);
   });
