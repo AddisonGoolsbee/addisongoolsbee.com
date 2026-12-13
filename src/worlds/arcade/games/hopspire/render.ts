@@ -135,7 +135,7 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     const py = h * 0.26;
     const pr = Math.min(w, h) * 0.11;
     const ring = (back: boolean) => {
-      ctx.strokeStyle = css(mix(C.lagoon, C.night, 0.45), 0.55);
+      ctx.strokeStyle = css(mix(C.lagoon, C.night, 0.6), 0.4);
       ctx.lineWidth = pr * 0.09;
       ctx.beginPath();
       ctx.ellipse(px, py, pr * 1.7, pr * 0.38, -0.32, back ? Math.PI : 0, back ? Math.PI * 2 : Math.PI);
@@ -153,7 +153,7 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
     };
     const facet = (pts: Point[], a: number, k: number) => {
       const lit = Math.max(0, Math.cos(a + 2.4)) * k;
-      ctx.fillStyle = css(mix(mix(C.night, C["plum-deep"], 0.7), C.portal, 0.06 + 0.34 * lit), 0.9);
+      ctx.fillStyle = css(mix(mix(mix(C.night, C["plum-deep"], 0.7), C.portal, 0.04 + 0.3 * lit), C.night, 0.4));
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
@@ -185,22 +185,37 @@ export function createRenderer(canvas: HTMLCanvasElement, terrain: Terrain) {
   }
 
   function terrainLayer(f: Frame) {
+    const far = cam.width > 40;
     if (visible(backdrop, 2)) {
       ctx.save();
       ctx.beginPath();
       path(BACKDROP);
-      ctx.clip();
-      lattice(0.34, 0.12, (y) => mix(rockAt(y), C.night, 0.45));
+      if (far) {
+        ctx.fillStyle = css(mix(rockAt(100), C.night, 0.45), 0.34);
+        ctx.fill();
+      } else {
+        ctx.clip();
+        lattice(0.34, 0.12, (y) => mix(rockAt(y), C.night, 0.45));
+      }
       ctx.restore();
     }
     const shown = rock.filter((r) => visible(r.b));
     if (shown.length) {
-      ctx.save();
-      ctx.beginPath();
-      for (const r of shown) path(r.s.points);
-      ctx.clip();
-      lattice(1, 0.22, rockAt);
-      ctx.restore();
+      if (far)
+        for (const r of shown) {
+          ctx.fillStyle = css(rockAt((r.b.y0 + r.b.y1) / 2));
+          ctx.beginPath();
+          path(r.s.points);
+          ctx.fill();
+        }
+      else {
+        ctx.save();
+        ctx.beginPath();
+        for (const r of shown) path(r.s.points);
+        ctx.clip();
+        lattice(1, 0.22, rockAt);
+        ctx.restore();
+      }
       ctx.lineWidth = Math.max(1.5, scale * 0.09);
       ctx.lineCap = "round";
       for (const r of shown) {
