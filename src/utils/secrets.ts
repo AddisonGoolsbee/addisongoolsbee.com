@@ -97,6 +97,11 @@ export const secrets: Secret[] = [
     onUnlock: () => reset(),
   },
   {
+    hash: "184890a453fc2d4ff58693aaa5242284b4b42c45c8bc9d0b6f1e60ec928b9ad2",
+    id: "normalize",
+    onUnlock: () => reset(),
+  },
+  {
     hash: "d417d021f3f3bbb5a0d86ec88187316ae9d9e7a5a8902c26fad644d806f34908",
     id: "tune",
     onUnlock: () => gnocchi(),
@@ -444,6 +449,11 @@ export const secrets: Secret[] = [
     hash: "dad9aed373df2fa2e79e35e923824ee2d0f576757a2d397ed3a4a2a3a59b3439",
     id: "spectrogram",
     onUnlock: WORDS["spectrogram"],
+  },
+  {
+    hash: "a00d2d8f9d9cd1488ed6c29219a4ea8982abc034172a85a1d8a0884cf80b9d75",
+    id: "skein",
+    onUnlock: WORDS["skein"],
   },
   {
     hash: "f64a6c0b04dc6a4db7bc4288b8f99047475f08feac2eb59107e2454e526abb2d",

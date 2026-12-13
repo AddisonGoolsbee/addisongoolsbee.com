@@ -76,7 +76,7 @@ const Galaxy: Component = () => {
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
-        <HomePill scene={() => realmHost()!} toward="moon" testid="galaxy-home" />
+        <HomePill scene={() => realmHost()!} testid="galaxy-home" />
         <div class="flex items-center gap-2 mr-16 sm:mr-20">
           <div data-testid="galaxy-tally" class="rounded-full bg-night/80 ring-1 ring-starlight/25 px-3 py-1.5 flex items-center gap-3 text-sm font-semibold" aria-label={`${lit()} lamps lit, ${glints()} glints`}>
             <span class="flex items-center gap-1">

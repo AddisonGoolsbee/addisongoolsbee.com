@@ -357,7 +357,7 @@ const Arcade: Component = () => {
       />
       <Show when={!current()}>
         <div class="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 transition-opacity duration-300 sm:p-5" classList={{ "opacity-0": mode() === "entering" }}>
-          <HomePill scene={() => shell} toward="berry" testid="arcade-home" />
+          <HomePill scene={() => shell} testid="arcade-home" />
         </div>
         <Scores />
       </Show>

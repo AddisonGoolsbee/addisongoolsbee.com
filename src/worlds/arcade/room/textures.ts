@@ -186,3 +186,34 @@ export function paintBoard(c: CanvasRenderingContext2D, scores: Score[]) {
     c.fillRect(36, y + step * 0.42, W - 72, 2);
   });
 }
+
+export const LOCK_LINES = ["LOCKED", "find a secret to open it"] as const;
+
+export const lockTagTexture = () =>
+  canvasTexture(384, 224, (c) => {
+    c.fillStyle = palette.moonlit;
+    c.beginPath();
+    c.moveTo(48, 8);
+    c.lineTo(376, 8);
+    c.lineTo(376, 216);
+    c.lineTo(48, 216);
+    c.lineTo(8, 112);
+    c.closePath();
+    c.fill();
+    c.lineWidth = 8;
+    c.strokeStyle = palette.ink;
+    c.lineJoin = "round";
+    c.stroke();
+    c.fillStyle = palette.ink;
+    c.beginPath();
+    c.arc(52, 112, 13, 0, Math.PI * 2);
+    c.fill();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = palette.ink;
+    fit(c, LOCK_LINES[0], 700, 78, 270);
+    c.fillText(LOCK_LINES[0], 214, 84);
+    c.fillStyle = palette.muted;
+    fit(c, LOCK_LINES[1], 600, 34, 290);
+    c.fillText(LOCK_LINES[1], 214, 162);
+  });

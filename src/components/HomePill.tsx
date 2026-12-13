@@ -1,7 +1,6 @@
 import { useNavigate } from "@solidjs/router";
 import { createSignal, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import type { DestinationId } from "../features/space/destinations";
 import { arriveFromPoint } from "../features/space/arrive";
 import { palette } from "../palette";
 
@@ -9,7 +8,6 @@ export const ZOOM_OUT_MS = 760;
 
 export interface HomePillProps {
   scene: () => HTMLElement;
-  toward: DestinationId;
   testid?: string;
 }
 

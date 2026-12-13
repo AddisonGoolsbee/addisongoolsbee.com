@@ -2,7 +2,7 @@ import type { PaletteName } from "../../palette";
 
 export type Vec3 = readonly [number, number, number];
 
-export const SHAPES = ["icosahedron", "octahedron", "dodecahedron", "tetrahedron", "cube", "geode", "star"] as const;
+export const SHAPES = ["icosahedron", "octahedron", "dodecahedron", "tetrahedron", "cube", "geode", "star", "egg", "token"] as const;
 export type ShapeKind = (typeof SHAPES)[number];
 
 export const STAGES = ["globe", "drop", "disco", "flip", "swarm", "breakout", "vortex", "nova"] as const;

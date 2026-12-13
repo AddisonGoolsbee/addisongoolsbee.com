@@ -65,7 +65,7 @@ const InsideWorld = () => {
       />
       <div class="absolute top-4 left-4 right-4 flex items-center gap-3 pointer-events-none">
         <span class="pointer-events-auto" on:pointerdown={stop}>
-          <HomePill scene={() => root} toward="moon" testid="inside-home" />
+          <HomePill scene={() => root} testid="inside-home" />
         </span>
       </div>
       <Show when={touch() && status().held}>

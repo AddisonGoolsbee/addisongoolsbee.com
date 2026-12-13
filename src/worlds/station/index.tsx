@@ -105,7 +105,7 @@ const StationWorld: Component = () => {
       </Show>
 
       <div class="absolute top-0 inset-x-0 p-4 flex items-start justify-between pointer-events-none" on:pointerdown={stop}>
-        <HomePill scene={() => realmHost()!} toward="moon" testid="station-home" />
+        <HomePill scene={() => realmHost()!} testid="station-home" />
         <div class="flex gap-2">
           <Show when={hud.mode === "scope"}>
             <button type="button" data-testid="station-back" onClick={() => api?.leaveScope()} class="press pointer-events-auto rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">

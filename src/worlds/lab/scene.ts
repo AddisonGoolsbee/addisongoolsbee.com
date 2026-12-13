@@ -1,4 +1,5 @@
 import { Group, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
+import { pocketName } from "../../pocket/name";
 import { CharacterController, Grabber, World, box, dominantField, solveLaunch, type Body } from "../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import type { Handoff } from "../../engine/handoff";
@@ -196,7 +197,7 @@ export function createLab(o: LabOptions) {
         names.delete(p.body);
         return;
       }
-      o.onToast("Your pocket already has one.");
+      o.onToast(`Your ${pocketName} already has one.`);
     }
     const hit = ray.intersectObject(p.prop.object, true)[0];
     grabber.grab(p.body, hit ? hit.point : p.body.position.clone(), camera.position);

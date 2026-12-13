@@ -70,7 +70,7 @@ const LighthouseWorld: Component = () => {
     >
       <canvas ref={canvas} data-testid="lighthouse-canvas" class="absolute inset-0 w-full h-full block outline-none" />
       <div class="absolute top-4 left-4 right-24 flex items-center gap-3 pointer-events-none">
-        <HomePill scene={() => root} toward="moon" testid="lighthouse-home" />
+        <HomePill scene={() => root} testid="lighthouse-home" />
       </div>
       <div class="absolute inset-0 pointer-events-none transition-opacity duration-700 ease-in-out" style={{ opacity: fade() ? 1 : 0, background: fadeColor() }} />
     </div>

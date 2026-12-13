@@ -52,7 +52,7 @@ const VaultWorld: Component = () => {
         style={{ "background-color": hud.fade ?? "#05070f", opacity: hud.fade ? 1 : arrived() ? 0 : 1 }}
       />
 
-      <HomePill scene={() => realmHost()!} toward="moon" testid="vault-home" />
+      <HomePill scene={() => realmHost()!} testid="vault-home" />
 
       <Show when={hud.notice}>
         <p

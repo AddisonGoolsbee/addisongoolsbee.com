@@ -60,7 +60,6 @@ const Moon: Component = () => {
   });
 
   const stop = (e: Event) => e.stopPropagation();
-  const pill = "press pointer-events-auto rounded-full font-semibold shadow-[0_2px_0_rgba(5,7,15,0.35),0_0_0_2px_rgba(5,7,15,0.35)]";
 
   return (
     <div ref={root} data-testid="moon-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>
@@ -71,7 +70,7 @@ const Moon: Component = () => {
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
-        <HomePill scene={() => realmHost()!} toward="moon" testid="moon-home" />
+        <HomePill scene={() => realmHost()!} testid="moon-home" />
       </div>
 
       <div class="absolute top-32 sm:top-24 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-4" aria-live="polite">

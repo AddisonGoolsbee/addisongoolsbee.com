@@ -15,7 +15,7 @@ export const snapshot = () => {
 
 let chain: Promise<typeof import("./chain")> | undefined;
 export const loadChain = () =>
-  (chain ??= Promise.all([import("./chain"), import("./sky"), import("./galaxy"), import("../worlds/station/pocket"), import("../worlds/arcade/pocket"), import("../worlds/garden/pocket"), import("./places"), import("./hyperbolic")]).then(([m, s, g, , , , places, hyper]) => {
+  (chain ??= Promise.all([import("./chain"), import("./sky"), import("./galaxy"), import("../worlds/station/pocket"), import("../worlds/moon/finds/defs"), import("../worlds/arcade/pocket"), import("../worlds/garden/pocket"), import("./places"), import("./hyperbolic")]).then(([m, s, g, , , , , places, hyper]) => {
     pocket.register(m.chain);
     s.registerSky(pocket);
     g.registerGalaxy(pocket);

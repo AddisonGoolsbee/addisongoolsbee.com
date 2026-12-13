@@ -1,7 +1,7 @@
 import { pocket } from "../pocket";
 import type { ItemDef } from "../pocket/types";
 import { showMoves, toggleMoves, type Move, type ParticleMode } from "./look";
-import { setPartyModeActive } from "../utils/state";
+import { setBlurbType, setPartyModeActive } from "../utils/state";
 
 const UNSTYLED_MS = 6000;
 
@@ -39,7 +39,7 @@ export const WORDS: Record<string, () => void> = {
   juggle: none,
   jugs: none,
   forage: none,
-  tab: none,
+  tab: () => setBlurbType("secrets"),
   mirror: flip({ channel: "filter", id: "mirror" }),
   facets: flip({ channel: "filter", id: "facets" }),
   upside: flip({ channel: "name", id: "upside" }),
@@ -63,6 +63,7 @@ export const WORDS: Record<string, () => void> = {
   "upside-swap": flip({ channel: "name", id: "upside" }),
   invert: flip({ channel: "filter", id: "invert" }),
   gnome: flip({ channel: "marks", id: "gnome" }),
+  skein: () => void import("./spots/skein").then((m) => m.migrate()),
   spectrogram: () => {
     pocket.unlock("party-blob");
     setPartyModeActive(true);
@@ -93,6 +94,7 @@ const NAMES: Record<string, string> = {
   flyer: "Flyer",
   hint: "A Hint",
   reset: "Clean Slate",
+  normalize: "Back to Normal",
   tune: "A Tune",
   persona0: "Alias One",
   persona1: "Alias Two",
@@ -150,6 +152,7 @@ const NAMES: Record<string, string> = {
   "cast-troll": "The Better Goolsbee",
   belly: "Blackmail",
   spectrogram: "Seen, Not Heard",
+  skein: "Migration",
   super: "The Last One",
   "cookie-1": "First Cookie",
   "cookie-2": "Second Cookie",
