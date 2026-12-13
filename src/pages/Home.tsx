@@ -115,9 +115,7 @@ const Home: Component = () => {
       <Starfield />
       <KumquatHint />
       <SecretMessage />
-      <Show when={partyModeActive()}>
-        <Party />
-      </Show>
+      <Party />
       <Particles />
       <Planets />
       <Destinations />
@@ -131,7 +129,9 @@ const Home: Component = () => {
               partyModeActive() ? "sm:left-1/2" : "sm:left-[min(22%,36dvh)]"
             }`}
           >
-            <Moon image={frontImage()} />
+            <Show when={!partyModeActive()}>
+              <Moon image={frontImage()} />
+            </Show>
             <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
           </div>
         </div>

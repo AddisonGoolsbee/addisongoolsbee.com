@@ -1,3 +1,4 @@
+import "../features/party/news";
 import { useLocation } from "@solidjs/router";
 import { createEffect, createSignal, lazy, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";

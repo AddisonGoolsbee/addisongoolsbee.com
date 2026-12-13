@@ -396,7 +396,7 @@ html[data-alt] .alt-show {
 }
 
 .grow-animation {
-  animation: grow 0.9s theme(transitionTimingFunction.spring) forwards;
+  animation: grow 0.9s theme(transitionTimingFunction.spring) 0.4s both;
 }
 
 @keyframes shrink {
