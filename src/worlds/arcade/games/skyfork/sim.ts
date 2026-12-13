@@ -15,7 +15,7 @@ export const STORM_CAP = 55;
 export const SWELL_AT = 15;
 export const POUR_AT = 30;
 export const LIVES = 3;
-export const RESULT = 2.6;
+export const RESULT = 2.2;
 
 export type Who = "me" | "rival";
 export type Input = { dir: -1 | 0 | 1; dash: boolean };
@@ -93,7 +93,7 @@ export const FEATURES: Feature[] = [
 ];
 
 export const featureOf = (storm: number) => FEATURES.reduce((f, x) => (storm >= x.storm ? x : f), FEATURES[0]);
-export const targetOf = (storm: number) => Math.min(32, 20 + 2 * (storm - 1));
+export const targetOf = (storm: number) => (storm === 1 ? 8 : Math.min(32, 20 + 2 * (storm - 2)));
 
 export type Event =
   | { kind: "storm"; storm: number; fresh: boolean }
@@ -122,8 +122,8 @@ export interface Skill {
 }
 
 export const rivalSkill = (storm: number): Skill => ({
-  speed: storm >= 10 ? 1.05 : Math.min(1, 0.7 + 0.05 * (storm - 1)),
-  react: Math.max(0.09, 0.5 - 0.055 * (storm - 1)),
+  speed: Math.min(0.92, 0.72 + 0.04 * (storm - 1)),
+  react: Math.max(0.3, 0.5 - 0.03 * (storm - 1)),
   caution: Math.max(0.55, 0.85 - 0.04 * (storm - 1)),
   dash: Math.min(0.9, 0.15 + 0.1 * (storm - 1)),
   greed: Math.min(1, 0.3 + 0.1 * (storm - 1)),
@@ -177,6 +177,7 @@ export class Storm {
   constructor(
     seed = 1,
     private brain: (s: Storm, who: Who, skill: Skill, r: () => number) => Input = () => ({ dir: 0, dash: false }),
+    private rivalOf: (storm: number) => Skill = rivalSkill,
   ) {
     this.rnd = rng(seed);
     this.brainRnd = rng(seed * 31 + 7);
@@ -215,7 +216,7 @@ export class Storm {
     }
     this.me.x = 35;
     this.rival.x = 65;
-    this.nextBolt = 1.2;
+    this.nextBolt = 0.8;
     this.nextGust = 5 + this.rnd() * 4;
     this.nextBall = 6 + this.rnd() * 4;
     this.nextHail = 8 + this.rnd() * 4;
@@ -456,7 +457,7 @@ export class Storm {
       this.poured = true;
       this.events.push({ kind: "pour" });
     }
-    const skill = rivalSkill(this.storm);
+    const skill = this.rivalOf(this.storm);
     this.brainAt -= dt;
     if (this.brainAt <= 0) {
       this.rivalInput = this.brain(this, "rival", skill, this.brainRnd);

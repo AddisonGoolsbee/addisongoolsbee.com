@@ -17,13 +17,15 @@ describe("skyfork bots", () => {
     const row = (name: string) => ({ seconds: spread(runs(name), "seconds"), storms: spread(runs(name), "storms"), score: spread(runs(name), "score"), stuns: spread(runs(name), "stuns") });
     for (const name of ["random", "competent", "perfect"]) console.log(name, JSON.stringify(row(name)));
     for (const name of ["competent", "perfect"]) console.log(name, "storms", JSON.stringify(spread(runs(name), "storms")), "stuns", JSON.stringify(spread(runs(name), "stuns")), "storm length s", Math.round(runs(name).reduce((a, r) => a + r.seconds / r.played, 0) / 200));
-    expect(spread(runs("random"), "seconds").p90).toBeLessThan(150);
+    expect(spread(runs("random"), "seconds").median).toBeLessThan(45);
+    expect(spread(runs("random"), "seconds").p90).toBeLessThan(80);
     expect(spread(runs("competent"), "storms").median).toBeGreaterThanOrEqual(3);
-    expect(spread(runs("competent"), "storms").median).toBeLessThanOrEqual(8);
-    expect(spread(runs("competent"), "seconds").median).toBeGreaterThan(150);
-    expect(spread(runs("perfect"), "storms").median).toBeGreaterThan(spread(runs("competent"), "storms").median);
+    expect(spread(runs("competent"), "storms").median).toBeLessThanOrEqual(10);
+    expect(spread(runs("competent"), "seconds").median).toBeGreaterThan(120);
+    expect(spread(runs("perfect"), "storms").median).toBeGreaterThanOrEqual(spread(runs("competent"), "storms").median * 1.5);
+    expect(spread(runs("perfect"), "seconds").median).toBeGreaterThan(spread(runs("competent"), "seconds").median * 1.4);
     expect(spread(runs("perfect"), "stuns").median).toBeGreaterThanOrEqual(5);
-    expect(spread(runs("perfect"), "score").median).toBeGreaterThan(spread(runs("competent"), "score").median * 1.15);
+    expect(spread(runs("perfect"), "score").median).toBeGreaterThan(spread(runs("competent"), "score").median * 1.5);
   });
 
   it("standing still, hugging a wall or spamming dash lose to the rival", () => {

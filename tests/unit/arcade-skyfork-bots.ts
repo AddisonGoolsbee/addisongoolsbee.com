@@ -1,21 +1,25 @@
 import { think } from "../../src/worlds/arcade/games/skyfork/brain";
-import { rng, Storm, type Input, type Skill } from "../../src/worlds/arcade/games/skyfork/sim";
+import { rivalSkill, rng, Storm, type Input, type Skill } from "../../src/worlds/arcade/games/skyfork/sim";
 
 export const DT = 1 / 30;
 
 export type Policy = (s: Storm, r: () => number, t: number) => Input;
 
+let last: Input = { dir: 0, dash: false };
 const brainy =
-  (k: Skill): Policy =>
-  (s, r) =>
-    think(s, "me", k, r);
+  (k: Skill, slip = 0): Policy =>
+  (s, r) => {
+    if (r() < slip) return last;
+    last = think(s, "me", k, r);
+    return last;
+  };
 
 export const POLICIES: Record<string, { react: number; policy: Policy }> = {
   random: {
     react: 0.4,
     policy: (_s, r) => ({ dir: ([-1, 0, 1] as const)[Math.floor(r() * 3)], dash: r() < 0.2 }),
   },
-  competent: { react: 0.26, policy: brainy({ speed: 1, react: 0.28, caution: 0.72, dash: 0.45, greed: 0.6 }) },
+  competent: { react: 0.26, policy: brainy({ speed: 1, react: 0.28, caution: 0.72, dash: 0.45, greed: 0.6 }, 0.15) },
   perfect: { react: 0.1, policy: brainy({ speed: 1, react: 0.1, caution: 0.6, dash: 0.85, greed: 1 }) },
   idle: { react: 1, policy: () => ({ dir: 0, dash: false }) },
   "wall hugger": { react: 1, policy: () => ({ dir: -1, dash: false }) },
@@ -31,9 +35,9 @@ export interface Run {
   played: number;
 }
 
-export function runBot(name: string, seed: number, capStorms = 14): Run {
+export function runBot(name: string, seed: number, capStorms = 25, rivalOf: (storm: number) => Skill = rivalSkill): Run {
   const { react, policy } = POLICIES[name];
-  const s = new Storm(seed, think);
+  const s = new Storm(seed, think, rivalOf);
   const r = rng(seed * 977 + 3);
   s.begin();
   let input: Input = { dir: 0, dash: false };
