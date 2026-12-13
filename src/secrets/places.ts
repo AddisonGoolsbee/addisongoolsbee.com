@@ -16,7 +16,7 @@ const isIOS = () => /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.pla
 
 async function paint(w: number, h: number, draw: (g: OffscreenCanvasRenderingContext2D) => void) {
   const c = new OffscreenCanvas(w, h);
-  draw(c.getContext("2d")!);
+  draw(c.getContext("2d", { willReadFrequently: true })!);
   const blob = await c.convertToBlob({ type: "image/png" });
   return new Promise<string>((done) => {
     const r = new FileReader();

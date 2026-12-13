@@ -1,8 +1,14 @@
+import { siteAudio } from "../../engine/audio/context";
+
+const SILENT = { clack() {}, ping() {}, thud(_: number) {}, tick() {}, crack() {}, whoosh() {}, close() {} };
+
 export function createSound() {
-  const ctx = new AudioContext();
+  const site = siteAudio();
+  if (!site) return SILENT;
+  const ctx = site;
   const master = ctx.createGain();
   master.gain.value = 0.14;
-  master.connect(ctx.destination);
+  master.connect(site.ui);
   const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.6), ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -73,7 +79,8 @@ export function createSound() {
       hiss(260, 1.2, 0.35, 0.7, 1900);
     },
     close() {
-      void ctx.close();
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+      setTimeout(() => master.disconnect(), 1500);
     },
   };
 }
