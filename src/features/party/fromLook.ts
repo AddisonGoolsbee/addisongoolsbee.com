@@ -1,4 +1,5 @@
 import { PARTY_EXTRAS, type BackdropId, type FilterId, type Look, type MarkId, type NameStyleId, type ParticleMode, type PartyExtra } from "../../secrets/look";
+import { addonsFor } from "./addons";
 import { pentatonic } from "./band";
 import type { PartyFeature } from "./slots";
 
@@ -106,6 +107,7 @@ export function readLook(look: Look, found: ReadonlySet<string>): { features: Pa
   for (const m of look.marks) features.push(markFeature(m));
   if (look.scene.gravity) features.push({ id: "look:gravity", order: 50, physics: { gravity: 2.6, bounce: 0.2 } });
   if (look.nameStyles.includes("upside")) features.push({ id: "look:upside", order: 50, camera: { roll: (t) => 0.6 * Math.sin(t.t * 0.5) } });
+  features.push(...addonsFor(found));
   return {
     features,
     params: {

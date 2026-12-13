@@ -21,6 +21,8 @@ const HIDEOUT_NAMES: Record<HideoutId, [string, string]> = {
   eye: ["Eye of the Storm", "You clicked the calm middle of the vortex."],
   catch: ["Caught One", "It broke out toward you and you hit it back."],
   encore: ["Encore", "The party went round three times and you stayed."],
+  mirror: ["Mirror Ball", "You knocked one into the disco ball and it rang."],
+  header: ["Header", "Three off his head and none on the floor."],
 };
 
 export const hideoutUnlock = (id: HideoutId) => `party:${id}`;

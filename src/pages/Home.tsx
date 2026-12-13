@@ -5,7 +5,7 @@ import Blurb from "../components/Blurb";
 import Changelog from "../components/Changelog";
 import Navbar from "../components/Navbar";
 import { useCanonical } from "../utils/canonical";
-import Party from "../components/Party";
+import Party, { partyShowing } from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
 import Moon from "../features/moon/Moon";
@@ -144,9 +144,7 @@ const Home: Component = () => {
       <Starfield />
       <KumquatHint />
       <SecretMessage />
-      <Show when={partyModeActive()}>
-        <Party />
-      </Show>
+      <Party />
       <Particles />
       <Planets />
       <Destinations />
@@ -161,7 +159,9 @@ const Home: Component = () => {
             }`}
             style={{ width: `${(500 / 6) * sizeOf(look().filters)}%`, height: `${90 * sizeOf(look().filters)}%` }}
           >
-            <Moon image={frontImage()} />
+            <Show when={!partyModeActive() && !partyShowing()}>
+              <Moon image={frontImage()} />
+            </Show>
             <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
           </div>
         </div>
