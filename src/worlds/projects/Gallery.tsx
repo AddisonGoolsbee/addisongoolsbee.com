@@ -3,8 +3,17 @@ import { Portal } from "solid-js/web";
 import { pictureUrl, type Picture, type Repo } from "./data";
 
 const SPRING = "cubic-bezier(.34,1.56,.64,1)";
-const KIND = { readme: ", from its README", site: ", a screenshot of the live site", code: ", drawn from its code" } as const;
-const CHIP = { site: "Live site", code: "From the code" } as const;
+const KIND: Record<string, string> = {
+  readme: ", from its README",
+  site: ", a screenshot of the live site",
+  archive: ", an archived copy of the site",
+  video: ", a frame from its video",
+  terminal: ", its real output in a terminal",
+  diagram: ", a diagram of what it does",
+  game: ", drawn from the game's own art",
+  code: ", drawn from its code",
+};
+const CHIP: Record<string, string> = { site: "Live site", archive: "Archived", video: "Video", terminal: "Terminal", diagram: "Diagram", game: "Game art", code: "From the code" };
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const Lightbox: Component<{

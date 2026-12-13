@@ -179,6 +179,22 @@ const Card: Component<{
           <Show when={r().description}>
             <p data-testid="project-card-about" class="mt-1.5 text-[0.95rem] leading-relaxed text-starlight/85">{r().description}</p>
           </Show>
+          <Show when={r().also.length}>
+            <p data-testid="project-card-also" class="mt-1.5 text-sm text-starlight/70">
+              Also{" "}
+              <For each={r().also}>
+                {(part, i) => (
+                  <>
+                    {i() ? ", " : ""}
+                    <a href={part.url} target="_blank" rel="noopener noreferrer" class="font-bold underline decoration-2 underline-offset-2 hover:text-gold">
+                      {part.name}
+                    </a>
+                    {` (${part.fork ? "a fork, " : ""}${part.commits} commits)`}
+                  </>
+                )}
+              </For>
+            </p>
+          </Show>
           <div class="flex flex-wrap gap-2.5 mt-4">
             <Show when={r().homepage}>
               <a

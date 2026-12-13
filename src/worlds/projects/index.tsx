@@ -241,7 +241,7 @@ const Projects: Component = () => {
         ref={canvas}
         data-testid="projects-canvas"
         role="img"
-        aria-label={`The inside of a sphere covered in pictures of Addison's public GitHub projects, ${totals}, newest first. Use the project list to explore.`}
+        aria-label={`The inside of a sphere covered in pictures of Addison's public GitHub projects, ${totals}, in time order around you with the bigger ones at eye level. Use the project list to explore.`}
         class="absolute inset-0 w-full h-full touch-none outline-none focus-visible:shadow-[inset_0_0_0_3px_rgba(255,207,63,.55)]"
         style={{ cursor: "grab" }}
         tabindex="0"
