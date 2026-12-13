@@ -110,7 +110,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 decoding="async"
                 fetchpriority={index() === 0 ? "high" : "low"}
                 draggable="false"
-                onAnimationStart={() => index() === 0 && setLanded(false)}
+                onAnimationStart={(e) => index() === 0 && e.animationName.startsWith("slide") && setLanded(false)}
                 onAnimationEnd={(e) => {
                   if (!e.animationName.startsWith("slideUp")) return;
                   e.currentTarget.dataset.settled = "";
