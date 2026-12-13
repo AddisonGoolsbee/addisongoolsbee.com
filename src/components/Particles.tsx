@@ -31,8 +31,6 @@ interface Particle {
   increasing: boolean;
   speedX: number;
   speedY: number;
-  emoji?: string;
-  isImage?: boolean;
   tint?: string;
 }
 
@@ -45,12 +43,6 @@ const Particles: Component = () => {
   const ALPHA = 0.5;
   const LINK = 110;
 
-  const EMOJI_SIZE = 50;
-  const EMOJI_GROWTH = 0.1;
-
-  const IMAGE_SIZE = 48;
-  const IMAGE_GROWTH = 0.12;
-
   const [canvasSize, setCanvasSize] = createSignal({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -60,9 +52,6 @@ const Particles: Component = () => {
   let canvasRef: HTMLCanvasElement | undefined;
   const particles: Particle[] = [];
   let animationFrameId: number;
-
-  const [spriteImage, setSpriteImage] = createSignal<HTMLImageElement | null>(null);
-  const [spriteReady, setSpriteReady] = createSignal(false);
 
   const handleResize = () => {
     setCanvasSize({ width: window.innerWidth, height: window.innerHeight });
@@ -91,29 +80,20 @@ const Particles: Component = () => {
     canvas.height = height;
 
     const createParticle = () => {
-      currentAmount++;
       const mode = particleMode();
-      const isEmojiMode = mode.kind === "emoji";
-      const isImageMode = mode.kind === "image";
-      const particleSize = isEmojiMode ? EMOJI_SIZE : isImageMode ? IMAGE_SIZE : mode.kind === "moons" ? SIZE * 4 : mode.kind === "commits" ? SIZE * 2.5 : SIZE;
+      if (mode.kind === "emoji" || mode.kind === "image") return;
+      currentAmount++;
+      const particleSize = mode.kind === "moons" ? SIZE * 4 : mode.kind === "commits" ? SIZE * 2.5 : SIZE;
 
       const particle: Particle = {
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        maxSize: Math.random() * particleSize + (isEmojiMode ? 20 : 1),
+        maxSize: Math.random() * particleSize + 1,
         currentSize: 0,
         increasing: true,
         speedX: Math.random() * SPEED - SPEED / 2,
         speedY: Math.random() * SPEED - SPEED / 2,
       };
-
-      if (isEmojiMode) {
-        particle.emoji = mode.emoji;
-      }
-
-      if (isImageMode) {
-        particle.isImage = true;
-      }
 
       if (mode.kind === "commits") particle.tint = COMMIT_GREENS[Math.floor(Math.random() * COMMIT_GREENS.length)];
 
@@ -123,11 +103,9 @@ const Particles: Component = () => {
     const animateParticles = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const mode = particleMode();
-      const isEmojiMode = mode.kind === "emoji";
-      const isImageMode = mode.kind === "image";
       const { scene, marks } = look();
       const pace = scene.slow ? 0.25 : 1;
-      const currentGrowth = (isEmojiMode ? EMOJI_GROWTH : isImageMode ? IMAGE_GROWTH : GROWTH) * pace;
+      const currentGrowth = GROWTH * pace;
 
       if (marks.includes("lines")) {
         ctx.strokeStyle = COLOR;
@@ -145,36 +123,10 @@ const Particles: Component = () => {
         ctx.globalAlpha = 1;
       }
 
-      const img = spriteImage();
-      const canDrawImage = isImageMode && spriteReady() && img;
-
       for (let i = 0; i < particles.length; i++) {
         let p = particles[i];
 
-        if (p.emoji) {
-          // Render emoji
-          ctx.font = `${p.currentSize}px Arial`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-
-          // Set opacity based on size for fade effect
-          const opacity = p.currentSize / p.maxSize;
-          ctx.globalAlpha = opacity;
-
-          // Draw the emoji
-          ctx.fillText(p.emoji, p.x, p.y);
-
-          // Reset global alpha
-          ctx.globalAlpha = 1;
-        } else if (p.isImage && canDrawImage) {
-          const opacity = p.currentSize / p.maxSize;
-          ctx.globalAlpha = opacity;
-
-          const size = Math.max(1, p.currentSize);
-          ctx.drawImage(img, p.x - size / 2, p.y - size / 2, size, size);
-
-          ctx.globalAlpha = 1;
-        } else if (mode.kind === "moons") {
+        if (mode.kind === "moons") {
           const r = Math.max(0.5, p.currentSize);
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, -Math.PI / 2, Math.PI / 2);
@@ -220,8 +172,7 @@ const Particles: Component = () => {
           }
         } else {
           p.currentSize -= currentGrowth;
-          const minSize = p.emoji || p.isImage ? 2 : 0.2;
-          if (p.currentSize <= minSize || p.y > canvas.height + p.maxSize) {
+          if (p.currentSize <= 0.2 || p.y > canvas.height + p.maxSize) {
             particles.splice(i, 1);
             i--;
             currentAmount--;
@@ -252,32 +203,9 @@ const Particles: Component = () => {
   });
 
   createEffect(() => {
-    // Clear existing particles and (if needed) preload the sprite when mode changes.
-    const mode = particleMode();
+    particleMode();
     particles.length = 0;
     currentAmount = 0;
-
-    if (mode.kind !== "image") {
-      setSpriteReady(false);
-      setSpriteImage(null);
-      return;
-    }
-
-    const src = mode.src;
-    setSpriteReady(false);
-    setSpriteImage(null);
-
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => {
-      setSpriteImage(img);
-      setSpriteReady(true);
-    };
-    img.onerror = () => {
-      setSpriteReady(false);
-      setSpriteImage(null);
-    };
-    img.src = src;
   });
 
   createEffect(() => {

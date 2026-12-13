@@ -527,6 +527,25 @@ img[data-turned].animate-slide-down-out {
   border-radius: 0;
   line-height: 1;
   text-align: center;
+  animation-name: star-swell;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes star-swell {
+  0%,
+  100% {
+    scale: 0.35;
+  }
+  50% {
+    scale: var(--peak);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star[data-sprite] {
+    animation: none;
+  }
 }
 
 img[data-echo] {
