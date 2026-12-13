@@ -144,3 +144,31 @@ async function deeper(h) {
 }
 
 sessions.push({ name: "projects-deeper", run: deeper });
+
+async function chain(h) {
+  await h.goto("/");
+  await h.sleep(6000);
+  await h.click(...centre((await h.census("home")).find((i) => i.text === "projects")));
+  await h.page.waitForFunction(() => document.querySelector("[data-testid=projects]")?.getAttribute("data-ready") === "true", null, { timeout: 60000 }).catch(() => {});
+  await h.sleep(3000);
+  const found = () => h.page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []);
+  for (let round = 1; round <= 5; round++) {
+    for (let i = 0; i < 8; i++) {
+      const s = await state(h);
+      const pitch = Number((s.pose ?? "0 0").split(" ")[1]);
+      if (pitch > 1.45) break;
+      await drag(h, 0, 500, 1);
+    }
+    await step(h, `r${round}-up`, () => h.sleep(500));
+    await step(h, `r${round}-window`, () => h.click(640, 400));
+    await h.sleep(4000);
+    await step(h, `r${round}-outside`, () => h.sleep(500));
+    h.mark(`r${round} after window`, { found: await found(), ...(await state(h)) });
+    await step(h, `r${round}-zoom-out`, () => h.wheel(240, 14, 150));
+    await h.sleep(5000);
+    await step(h, `r${round}-landed`, () => h.sleep(500));
+    h.mark(`r${round} landed`, { found: await found(), ...(await state(h)) });
+  }
+}
+
+sessions.push({ name: "projects-chain", run: chain });
