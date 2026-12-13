@@ -101,3 +101,17 @@ test("a portrait swap waits for the back copy to leave", async ({ page }) => {
   await page.getByTestId("name").click();
   await expect.poll(() => page.evaluate(() => (window as any).__leftAt)).toBe("0");
 });
+
+test("the back copies hold behind the front portrait until it lands", async ({ page }) => {
+  await openHome(page, "/?recursion=10");
+  await expect(page.locator('img[alt="Addison"][data-settled]')).toHaveCount(11);
+  await page.getByTestId("name").click();
+  const held = await page.waitForFunction(() => {
+    const [front, back] = [...document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]')];
+    const rising = front.getAnimations().find((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideUp"));
+    const waiting = back.getAnimations().find((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideUp"));
+    return rising?.playState === "running" && waiting ? waiting.playState : null;
+  });
+  expect(await held.jsonValue()).toBe("paused");
+  await expect(page.locator('img[alt="Addison"][data-settled]')).toHaveCount(11);
+});

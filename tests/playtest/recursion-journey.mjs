@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+import { mkdirSync, renameSync } from "node:fs";
+import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { chromium } from "@playwright/test";
+
+const [out, port = "4732", widths = "1280,390", past = "2"] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const base = `http://127.0.0.1:${port}`;
+const server = spawn("vite", ["--config", "vite.test.config.ts", "--host", "127.0.0.1", "--port", port, "--strictPort"], { stdio: ["ignore", "ignore", "inherit"] });
+console.log("server pid", server.pid);
+for (let i = 0; ; i++) {
+  try {
+    if ((await fetch(base)).ok) break;
+  } catch {}
+  if (i > 240) throw new Error("server never came up");
+  await new Promise((r) => setTimeout(r, 250));
+}
+
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROME_PATH, args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
+const level = (page) => page.evaluate(() => Number(new URL(location.href).searchParams.get("recursion") ?? 0));
+
+for (const width of widths.split(",").map(Number)) {
+  const phone = width < 640;
+  const viewport = phone ? { width, height: 844 } : { width, height: 800 };
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, recordVideo: { dir: out, size: viewport } });
+  await ctx.addInitScript(() => {
+    const hide = document.createElement("style");
+    hide.textContent = '[data-testid="blurb"] p { filter: blur(7px); }';
+    addEventListener("DOMContentLoaded", () => document.head.append(hide));
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("pageerror", e.message));
+  const t0 = Date.now();
+  const log = (msg) => console.log(`${width} ${((Date.now() - t0) / 1000).toFixed(1)}s ${msg}`);
+  await page.goto(base);
+  await page.getByAltText("Addison", { exact: true }).first().waitFor();
+  await page.waitForTimeout(2500);
+  const press = async (locator) => (phone ? locator.tap() : locator.click());
+  const recurse = async () => {
+    await press(page.getByRole("button", { name: "changelog", exact: true }));
+    await press(page.locator("[data-testid^=changelog-card]").first());
+  };
+  while ((await level(page)) < 100) {
+    await recurse();
+    const n = await level(page);
+    if (n % 10 === 0 || n > 95) log(`level ${n}`);
+    await page.waitForTimeout(n % 10 === 0 || n > 95 ? 1500 : 150);
+  }
+  for (let k = 0; k < Number(past); k++) {
+    log("past 100, reloads");
+    await Promise.all([page.waitForEvent("load"), recurse()]);
+    await page.waitForTimeout(5000);
+  }
+  log("name swap at 100");
+  await press(page.getByTestId("name"));
+  await page.waitForTimeout(4000);
+  await press(page.getByTestId("name"));
+  await page.waitForTimeout(8000);
+  const video = await page.video().path();
+  await ctx.close();
+  const named = join(out, `journey-${width}.webm`);
+  renameSync(video, named);
+  log(named);
+}
+await browser.close();
+console.log("stopping server", server.pid);
+server.kill("SIGTERM");

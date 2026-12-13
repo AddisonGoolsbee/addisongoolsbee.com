@@ -542,7 +542,7 @@ img[data-back]:not([data-turned]):not([data-settled]).animate-slide-up {
 }
 
 :not([data-landed]) > div > img[data-back].animate-slide-up {
-  animation-play-state: paused;
+  animation-play-state: paused !important;
 }
 
 @keyframes slideUpUnfold {
