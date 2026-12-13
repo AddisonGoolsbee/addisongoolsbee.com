@@ -12,7 +12,7 @@ const port = Number(process.env.RECORD_PORT ?? 4822);
 const [width, height] = size.split("x").map(Number);
 mkdirSync(out, { recursive: true });
 
-const server = spawn("vite", ["--host", "127.0.0.1", "--port", String(port), "--strictPort"], { env: { ...process.env, VITE_ARCADE_OPEN: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+const server = spawn("vite", ["--config", "vite.test.config.ts", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { env: { ...process.env, VITE_ARCADE_OPEN: "1" }, stdio: ["ignore", "pipe", "pipe"] });
 console.log(`server pid ${server.pid}`);
 const stop = () => {
   if (server.exitCode === null) process.kill(server.pid, "SIGTERM");
