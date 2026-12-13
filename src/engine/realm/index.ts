@@ -571,6 +571,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     renderer.setClearColor((sky ? sky.there : there).place!.clear, 1);
     renderer.clear();
     if (sky) {
+      const s = performance.now();
       const far = sky.there.ctx.camera;
       const n = between(sky.edge, portal.to, sky.there.def.id);
       follow(far, n, cam);
@@ -578,6 +579,9 @@ function boot(config: RealmConfig, first: PlaceId) {
       renderer.clippingPlanes = [farClip.copy(clip).applyMatrix4(n)];
       renderer.render(sky.there.place!.scene, far);
       far.clearViewOffset();
+      const spent = performance.now() - s;
+      sky.there.idleMs += spent;
+      there.idleMs -= spent;
     }
     renderer.clippingPlanes = [clip];
     renderer.render(there.place.scene, cam);
