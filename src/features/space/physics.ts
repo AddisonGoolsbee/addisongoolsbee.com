@@ -46,6 +46,7 @@ export interface Feel {
   fling: number;
   drag: number;
   pull: SpringFeel;
+  nudge: SpringFeel;
   ramp: number;
   follow: SpringFeel;
   grow: SpringFeel;
@@ -65,6 +66,7 @@ export const lively: Feel = {
   fling: 1,
   drag: 1.4,
   pull: { omega: TAU * 0.95, zeta: 0.3 },
+  nudge: { omega: 15, zeta: 1 },
   ramp: 0.32,
   follow: { omega: 38, zeta: 0.55 },
   grow: { omega: TAU * 2.4, zeta: 0.35 },
@@ -82,6 +84,7 @@ export const calm: Feel = {
   fling: 0,
   drag: 12,
   pull: { omega: 16, zeta: 1 },
+  nudge: { omega: 30, zeta: 1 },
   ramp: 0,
   follow: { omega: 60, zeta: 1 },
   grow: { omega: 24, zeta: 1 },
@@ -95,7 +98,7 @@ export const calm: Feel = {
   throwWobble: 0,
 };
 
-export type Mode = "home" | "gliding" | "held" | "flying" | "rest";
+export type Mode = "home" | "gliding" | "held" | "flying" | "nudging" | "rest";
 
 export interface Limits {
   minX: number;
@@ -167,6 +170,18 @@ export class Toy {
     this.vWobY -= this.vx * f.throwWobble;
   }
 
+  nudge(x: number, y: number) {
+    this.mode = "nudging";
+    this.tx = x;
+    this.ty = y;
+  }
+
+  restsAt() {
+    if (this.mode !== "flying") return { x: this.x, y: this.y };
+    const k = this.feel.drag > 0 ? 1 / this.feel.drag : 0;
+    return { x: this.x + this.vx * k, y: this.y + this.vy * k };
+  }
+
   recall() {
     if (!this.free) return;
     this.mode = "gliding";
@@ -226,6 +241,15 @@ export class Toy {
       if (this.contain()) this.bump(Math.hypot(this.vx, this.vy) / BOUNCE);
       if (this.flight > 0.1 && Math.hypot(this.vx, this.vy) < REST_SPEED) {
         this.mode = "rest";
+        this.vx = this.vy = 0;
+      }
+    } else if (this.mode === "nudging") {
+      [this.x, this.vx] = springStep(this.x, this.vx, this.tx, f.nudge, dt);
+      [this.y, this.vy] = springStep(this.y, this.vy, this.ty, f.nudge, dt);
+      if (Math.hypot(this.x - this.tx, this.y - this.ty) < 0.5 && Math.hypot(this.vx, this.vy) < 8) {
+        this.mode = "rest";
+        this.x = this.tx;
+        this.y = this.ty;
         this.vx = this.vy = 0;
       }
     } else if (this.mode === "gliding") {

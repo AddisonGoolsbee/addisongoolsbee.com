@@ -5,10 +5,13 @@ import { grabbable, pointer } from "./interaction";
 import type { DestinationId } from "./destinations";
 import { calm as calmFeel, lively, Toy } from "./physics";
 import { RESET_EVENT } from "../../secrets/resetEvent";
+import { coverRect, emptyMask, nearestSeen, type Mask } from "./uncover";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
 const LIFTED = "2420";
 const BEHIND = "450";
+const SLOW = 90;
+const CELL = 6;
 
 export type Mat = Float32Array;
 
@@ -38,6 +41,23 @@ function behindPortrait(x: number, y: number) {
   probe.clearRect(0, 0, 1, 1);
   probe.drawImage(img, u, v, 1, 1, 0, 0, 1, 1);
   return probe.getImageData(0, 0, 1, 1).data[3] > 128;
+}
+
+function coverMask(): Mask {
+  const mask = emptyMask(innerWidth, innerHeight, CELL);
+  const card = document.querySelector('[data-testid="blurb"]')?.getBoundingClientRect();
+  if (card) coverRect(mask, card);
+  const img = document.querySelector<HTMLImageElement>("img[data-portrait]");
+  if (!img?.naturalWidth) return mask;
+  const r = img.getBoundingClientRect();
+  const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const w = img.naturalWidth * k;
+  const h = img.naturalHeight * k;
+  const g = Object.assign(document.createElement("canvas"), { width: mask.cols, height: mask.rows }).getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img, (r.left + (r.width - w) / 2) / CELL, (r.top + (r.height - h) / 2) / CELL, w / CELL, h / CELL);
+  const alpha = g.getImageData(0, 0, mask.cols, mask.rows).data;
+  for (let i = 0; i < mask.covered.length; i++) if (alpha[i * 4 + 3] > 128) mask.covered[i] = 1;
+  return mask;
 }
 
 function hidden(x: number, y: number) {
@@ -154,18 +174,25 @@ export function animateToy(opts: {
     }
   };
 
-  const covered = () => {
-    const at = home();
-    return hidden(at.x + toy.x, at.y + toy.y);
-  };
-
   let resting = false;
   const settle = (busy: boolean) => {
     const stopped = toy.mode === "rest" && !resting;
     resting = toy.mode === "rest";
-    if (!stopped || !opts.behind || !covered()) return busy;
-    toy.mode = "gliding";
-    toy.flight = 0;
+    const slow = toy.mode === "flying" && toy.flight > 0.05 && Math.hypot(toy.vx, toy.vy) < SLOW;
+    if (!opts.behind || !(stopped || slow)) return busy;
+    const at = home();
+    const end = toy.restsAt();
+    if (!hidden(at.x + end.x, at.y + end.y)) return busy;
+    const l = limits(at);
+    const spot = nearestSeen(coverMask(), at.x + end.x, at.y + end.y, wrapper.offsetWidth * opts.reach, {
+      minX: at.x + l.minX,
+      maxX: at.x + l.maxX,
+      minY: at.y + l.minY,
+      maxY: at.y + l.maxY,
+    });
+    if (spot && Math.hypot(spot.x - at.x - end.x, spot.y - at.y - end.y) < 1) return busy;
+    if (spot) toy.nudge(spot.x - at.x, spot.y - at.y);
+    else toy.recall();
     resting = false;
     return true;
   };
