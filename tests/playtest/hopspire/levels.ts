@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Climb } from "../../../src/worlds/arcade/games/hopspire/climb";
-import { SECTIONS, sectionAt } from "../../../src/worlds/arcade/games/hopspire/mountain";
-import { createRig, REACH, STEP } from "../../../src/worlds/arcade/games/hopspire/rig";
+import { SECTIONS, sectionAt, START } from "../../../src/worlds/arcade/games/hopspire/mountain";
+import { REACH, STEP } from "../../../src/worlds/arcade/games/hopspire/rig";
 import { seeded } from "./noisy";
-import type { Jump } from "./search";
+import { jump as simulate, start, type Jump } from "./search";
+import type { Rig } from "../../../src/worlds/arcade/games/hopspire/rig";
 
 export type Plan = { jumps: Jump[]; lands: { x: number; y: number }[] };
 export const plan: Plan = JSON.parse(readFileSync(resolve(__dirname, "plan.json"), "utf8"));
@@ -21,6 +22,8 @@ export const LEVELS: Level[] = [
   { name: "near perfect", aim: (1 * Math.PI) / 180, hold: 0.012 },
 ];
 
+export const tries = new Map<number, [number, number]>();
+
 export interface Result {
   peak: number;
   summit: number | null;
@@ -32,7 +35,7 @@ export interface Result {
 const gauss = (rand: () => number) => Math.sqrt(-2 * Math.log(Math.max(1e-9, rand()))) * Math.cos(2 * Math.PI * rand());
 const near = (x: number, y: number, l: { x: number; y: number }) => Math.abs(x - l.x) < 0.6 && Math.abs(y - l.y) < 0.3;
 
-function perform(c: Climb, j: Jump, cap: number) {
+function perform(c: Climb, j: Jump, cap: number, onCatch: () => void = () => {}) {
   const bounced = c.rig.mode === "air";
   while (c.rig.mode === "planted" && c.time < cap) c.tick({ aim: j.aim, hold: c.rig.hold + STEP < j.hold });
   let air = 0;
@@ -41,65 +44,71 @@ function perform(c: Climb, j: Jump, cap: number) {
     c.tick({ aim: late ? j.air : j.aim, hold: late });
     air++;
     const events = c.drain();
+    if (events.some((e) => e.kind === "catch")) onCatch();
     if (c.catching) continue;
-    if (events.some((e) => e.kind === "caught")) continue;
+    if (events.some((e) => e.kind === "caught")) return;
     if (c.rig.mode === "planted") return;
     if (air > 2 && events.some((e) => e.kind === "hop" && e.mat === "drum")) return;
     if (air * STEP > 6) return;
   }
 }
 
-export function climb(level: Level, seed: number, cap = 480): Result {
-  const rand = seeded(seed);
+export type Skill = "random" | "competent" | "perfect";
+const BY_SKILL: Record<Skill, Level> = { random: LEVELS[0], competent: LEVELS[1], perfect: LEVELS[2] };
+
+export const play = (skill: Skill, rnd: () => number, run: number) => {
+  void run;
+  const r = climb(BY_SKILL[skill], rnd);
+  return { time: r.summit ?? r.time, score: r.peak, summit: r.summit, falls: r.falls };
+};
+
+const states: Rig[] = (() => {
+  const out: Rig[] = [];
+  let r = start();
+  out.push({ ...r });
+  for (const j of plan.jumps) {
+    r = simulate(r, j).rig;
+    out.push({ ...r });
+  }
+  return out;
+})();
+
+export function climb(level: Level, rand: () => number, cap = 300): Result {
   const c = new Climb();
   let k = 0;
   const seen = new Set<number>();
   while (c.time < cap && !c.done) {
-    let j: Jump;
-    if (level.name === "random") j = { aim: (rand() * 2 - 1) * REACH, hold: rand() * 0.8, air: (rand() * 2 - 1) * REACH };
-    else {
-      const p = plan.jumps[Math.min(k, plan.jumps.length - 1)];
-      j = { aim: p.aim + gauss(rand) * level.aim, hold: Math.max(0.01, p.hold + gauss(rand) * level.hold), air: p.air + gauss(rand) * level.aim };
+    if (level.name === "random") {
+      perform(c, { aim: (rand() * 2 - 1) * REACH, hold: rand() * 0.8, air: (rand() * 2 - 1) * REACH }, cap);
+      seen.add(c.section);
+      continue;
     }
-    perform(c, j, cap);
+    const p = plan.jumps[k];
+    const j = { aim: p.aim + gauss(rand) * level.aim, hold: Math.max(0.01, p.hold + gauss(rand) * level.hold), air: p.air + gauss(rand) * level.aim };
+    let caught = false;
+    c.rig = { ...states[k] };
+    c.lastFoot = c.apex = states[k].fy;
+    perform(c, j, cap, () => (caught = true));
     seen.add(c.section);
-    if (level.name === "random" || c.done) continue;
-    const x = c.rig.fx;
-    const y = c.rig.fy;
-    if (k < plan.lands.length && near(x, y, plan.lands[k])) {
+    if (c.done) break;
+    const t = tries.get(k) ?? [0, 0];
+    t[0]++;
+    tries.set(k, t);
+    if (!caught && near(c.rig.fx, c.rig.fy, plan.lands[k])) {
       k++;
       continue;
     }
-    let m = -1;
-    for (let i = plan.lands.length - 1; i >= 0; i--)
-      if (near(x, y, plan.lands[i])) {
-        m = i;
-        break;
-      }
-    k = m >= 0 ? m + 1 : rejoin(c, rand, k);
+    t[1]++;
+    const y = caught ? c.rig.fy - 0.6 : c.rig.fy;
+    let back = 0;
+    for (let i = 0; i <= k; i++) if (footholds[i] && (i === 0 ? START[1] : plan.lands[i - 1].y) <= y + 0.3) back = i;
+    if (!caught) c.time += 1.5 + (c.rig.fy < plan.lands[k].y - 4 ? 2 : 0) + rand();
+    k = back;
   }
   return { peak: Math.floor(c.peak), summit: c.done ? c.time : null, time: c.time, falls: c.falls.reduce((a, b) => a + b, 0), sections: seen.size };
 }
 
-function rejoin(c: Climb, rand: () => number, k: number) {
-  if (c.rig.mode === "air") return k;
-  const x = c.rig.fx;
-  const y = c.rig.fy;
-  let best = -1;
-  for (let i = 0; i < plan.lands.length; i++) {
-    const l = plan.lands[i];
-    if (l.y > y + 0.3) continue;
-    if (best < 0 || l.y > plan.lands[best].y + 0.01 || (Math.abs(l.y - plan.lands[best].y) < 0.01 && Math.abs(l.x - x) < Math.abs(plan.lands[best].x - x))) best = i;
-  }
-  const l = plan.lands[best];
-  const cost = 1.5 + Math.abs(l.x - x) * 0.25 + (y - l.y) * 0.4 + rand();
-  c.time += cost;
-  c.rig = createRig(l.x, l.y + 0.02);
-  c.lastFoot = l.y;
-  for (let i = 0; i < 240 && c.rig.mode !== "planted"; i++) c.tick({ aim: 0, hold: true });
-  c.drain();
-  return best + 1;
-}
+const footholds = states.map((r) => r.mode === "planted" && r.ny > 0.7);
 
 export const pct = (xs: number[], p: number) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -107,7 +116,8 @@ export const pct = (xs: number[], p: number) => {
 };
 
 export function table(level: Level, runs: number, cap?: number) {
-  const out = Array.from({ length: runs }, (_, i) => climb(level, 1000 + i, cap));
+  tries.clear();
+  const out = Array.from({ length: runs }, (_, i) => climb(level, seeded(1000 + i), cap));
   const peaks = out.map((r) => r.peak);
   const summits = out.filter((r) => r.summit !== null).map((r) => r.summit!);
   return {
@@ -119,6 +129,7 @@ export function table(level: Level, runs: number, cap?: number) {
     falls: pct(out.map((r) => r.falls), 0.5),
     sections: SECTIONS.length,
     reached: pct(out.map((r) => sectionAt(r.peak)), 0.5),
+    worst: [...tries].filter(([, [n]]) => n >= 5).sort((a, b) => b[1][1] / b[1][0] - a[1][1] / a[1][0]).slice(0, 8).map(([i, [n, m]]) => `#${i}@${plan.lands[i - 1]?.x.toFixed(1) ?? "start"},${plan.lands[i - 1]?.y.toFixed(1) ?? 0}:${Math.round((m / n) * 100)}%/${n}`),
     out,
   };
 }

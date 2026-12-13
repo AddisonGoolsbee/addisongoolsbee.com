@@ -132,7 +132,7 @@ test.describe("on a phone", () => {
   });
 });
 
-test("in the room it plays on the cabinet, Escape steps away and nothing keeps running", async ({ page }) => {
+test("in the room it plays on the cabinet, Escape pauses then steps away and nothing keeps running", async ({ page }) => {
   await countFrames(page);
   await page.goto("/arcade?game=hopspire");
   const arcade = page.getByTestId("arcade");
@@ -143,6 +143,8 @@ test("in the room it plays on the cabinet, Escape steps away and nothing keeps r
   await expect(game(page)).toHaveAttribute("data-state", "climbing");
   await page.keyboard.up("Space");
   await inFrames(page, 2);
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-paused", "true");
   await page.keyboard.press("Escape");
   await expect(arcade).toHaveAttribute("data-mode", "room");
   await expect(game(page)).toHaveCount(0);
