@@ -15,7 +15,6 @@ import { createKit } from "./kit/art";
 import { buildRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
-import { inGalaxy, outOfGalaxy } from "./sky";
 import { PLANETS } from "./planets";
 import { hiddenPlanets } from "./hidden";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
@@ -264,7 +263,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       start(leg, () => {
         if (rest.length) fly(rest, hop.to.clone(), hop.v.clone(), facing, x.end.pitch);
         else if (moon) hand = seen;
-        else pending = { route: x.route, handoff: { edge: x.edge, ...outOfGalaxy(x.edge, relative(frame, pose(end.velocity))) } };
+        else pending = { route: x.route, handoff: { edge: x.edge, ...relative(frame, pose(end.velocity)) } };
       });
     };
     fly(hops(x, character.ride), character.body.position.clone(), character.body.velocity.clone(), frameQuaternion(character.up, character.heading()), look.pitch);
@@ -272,7 +271,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
 
   const arrive = (h: Handoff, spot: string) => {
     const frame = frameOf(h.edge, "galaxy");
-    const from = absolute(frame, inGalaxy(h.edge, h));
+    const from = absolute(frame, h);
     const up = v3(frame.up);
     const ahead = v3(absolute(frame, { ...h, pitch: 0 }).look);
     const landing = runtime.spotOf(spot);

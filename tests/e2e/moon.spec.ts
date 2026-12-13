@@ -10,6 +10,7 @@ interface MoonProbe {
   loose(kind: "rock" | "jug", i: number): Point;
   wheel(): Point;
   turned(): number;
+  depth(): number;
   mast(): number[];
   screen(p: Point): [number, number];
   loft(): { arrive: Point; grip: Point; foot: Point; end: Point; up: Point };
@@ -581,6 +582,32 @@ test.describe("the moon", () => {
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-place", "rope", { timeout: 3_000 });
     await expect(world(page)).toHaveAttribute("data-mode", "play");
+  });
+
+  test("the shaft holds you at the lip until the vault is ready, then crosses at its designed depth", async ({ page }) => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    await page.route(/\/src\/worlds\/vault\/engine\.ts/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await openMoon(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { __vaultTop?: number };
+      const sample = () => {
+        if (w.__vaultTop === undefined && window.__vault) w.__vaultTop = window.__vault.where().y;
+        requestAnimationFrame(sample);
+      };
+      sample();
+      window.__moon!.shaft({ edge: "shaft", phase: "fall", offset: [0.2, -1, -0.1], yaw: 0.4, pitch: -0.3, velocity: [0, -6, 0] });
+    });
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => window.__moon!.depth())).toBeCloseTo(3.1, 0);
+    expect(page.url()).toMatch(/\/moon$/);
+    expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(0);
+    release();
+    await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __vaultTop?: number }).__vaultTop)).toBeGreaterThan(23);
   });
 
   test("turning the wheel by hand opens the hatch, falling in hands the fall to the vault, and Back returns to the open hatch", async ({ page }) => {

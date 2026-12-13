@@ -7,7 +7,7 @@ import { ARCADE_ANGLE, ARCHIVE, CABINET, SHAFT, aroundArchive } from "../../src/
 import { ROOMS, SPAWN as STATION_SPAWN } from "../../src/worlds/station/layout";
 import { ROOM } from "../../src/worlds/lab/room";
 import { BERRY, MOON, RING, WICK } from "../../src/worlds/galaxy/layout";
-import { CARD, GALAXY_FRAMES, PERIGEE, fromMoon, fromStation, inGalaxy, outOfGalaxy, turnMoon } from "../../src/worlds/galaxy/sky";
+import { CARD, GALAXY_FRAMES, PERIGEE, fromMoon, fromStation, turnMoon } from "../../src/worlds/galaxy/sky";
 import { MOON_SCALE, POD_ALT, POD_DIR, POD_MOON_FRAME } from "../../src/worlds/station/moonBelow";
 import { buildExterior } from "../../src/worlds/station/exterior";
 import { EXITS, arrivalLegs, hops } from "../../src/worlds/galaxy/exits";
@@ -192,6 +192,7 @@ describe("frames match the world code", () => {
       close(g.origin, f.origin, 1e-6);
       close(g.up, f.up, 1e-6);
       close(g.forward, f.forward, 1e-6);
+      expect(g.scale ?? 1).toBeCloseTo((f as { scale?: number }).scale ?? 1, 9);
     }
   });
 });
@@ -239,9 +240,10 @@ describe("the moon in the galaxy", () => {
       for (let i = 0; i < 20; i++) {
         const rel = relative(frameOf(edge, "station"), randomPose(r));
         const station = absolute(frameOf(edge, "station"), rel);
-        const galaxy = absolute(frameOf(edge, "galaxy"), inGalaxy(edge, rel));
+        const galaxy = absolute(frameOf(edge, "galaxy"), rel);
         expect(new THREE.Vector3(...galaxy.position).distanceTo(fromStation(station.position))).toBeLessThan(1e-5);
-        close(outOfGalaxy(edge, inGalaxy(edge, rel)).offset, rel.offset, 1e-9);
+        close(relative(frameOf(edge, "galaxy"), galaxy).offset, rel.offset, 1e-9);
+        close(galaxy.velocity, fromStation(station.velocity).sub(fromStation([0, 0, 0])).toArray() as V3, 1e-6);
       }
   });
 
@@ -348,9 +350,9 @@ describe("the flights between Wick and Perigee's airlock", () => {
   it("flies the undock route out through the collar, over the hull and round to face Wick", () => {
     const frame = frameOf("station-undock", "galaxy");
     const h = { edge: "station-undock" as const, ...relative(frameOf("station-undock", "station"), { position: [0, 0, UNDOCK_AT], look: [0, 0, 1], velocity: [0, 0, 4] }) };
-    const start = absolute(frame, inGalaxy(h.edge, h));
+    const start = absolute(frame, h);
     const body = new THREE.Vector3(...start.position).addScaledVector(up, ride);
-    const looking = frameQuaternion(up, new THREE.Vector3(...absolute(frame, { ...inGalaxy(h.edge, h), pitch: 0 }).look));
+    const looking = frameQuaternion(up, new THREE.Vector3(...absolute(frame, { ...h, pitch: 0 }).look));
     const landing = beside(WICK.center, WICK.radius, perigee.dir, 1.9);
     const legs = arrivalLegs(h.edge, ride, body, new THREE.Vector3(...start.velocity), looking, 0, landing, (approach) => landing.at.clone().sub(approach).divideScalar(1.8));
     expect(legs.length).toBe(6);
