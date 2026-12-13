@@ -20,7 +20,7 @@ describe("arcade rewards", () => {
   it("opens about eight cabinets and gives every other game its own find", () => {
     const rotunda = games.filter((id) => keys.includes(id));
     expect(rotunda.sort()).toEqual(["forage", "juggle", "jugs"]);
-    expect(OPEN).toHaveLength(8);
+    expect(OPEN).toHaveLength(9);
     expect(OPEN).toContain("2048");
     for (const id of games) {
       const own = /\bkey: "/.test(readFileSync(join(root, "src/worlds/arcade/games", id, "meta.ts"), "utf8"));
