@@ -2,7 +2,7 @@ import { BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, LineBa
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { faceted, toon, withOutline } from "../../engine/style";
 import type { Ctx, Room, Sense } from "./context";
-import { ATRIUM, EYE, HUB, LANDING, MIRROR_DOORS, PASSAGE, PERCH, PERCH_STAIR, TRIBAR, WING } from "./layout";
+import { ATRIUM, EYE, HUB, LANDING, MIRROR_DOORS, PASSAGE, PERCH, PERCH_STAIR, SILL, TRIBAR, UPPER, WHITE, WING } from "./layout";
 import { reflect } from "./mirror";
 import { TONE } from "./shell";
 
@@ -57,7 +57,16 @@ export function* buildAtrium(ctx: Ctx): Generator<unknown, Room> {
   kit.wallX(ATRIUM.z1 - 0.05, ATRIUM.x0, ATRIUM.x1, y, top, 0.2, TONE.inner, [
     { a: PASSAGE.x0, b: PASSAGE.x1, c: y, d: y + WING.door + 0.3 },
   ]);
-  kit.wallZ(ATRIUM.x1 + 0.1, ATRIUM.z0, ATRIUM.z1, y, top, 0.2, TONE.inner, [{ a: reflect(MIRROR_DOORS.west.z1) - 0.2, b: reflect(MIRROR_DOORS.west.z0) + 0.2, c: y, d: WING.ceiling + 0.2 }]);
+  kit.wallZ(ATRIUM.x1 + 0.1, ATRIUM.z0, ATRIUM.z1, y, top, 0.2, TONE.inner, [
+    { a: reflect(MIRROR_DOORS.west.z1) - 0.2, b: reflect(MIRROR_DOORS.west.z0) + 0.2, c: y, d: WING.ceiling + 0.2 },
+    { a: WHITE.door.z0, b: WHITE.door.z1, c: UPPER.y, d: UPPER.y + WHITE.door.h },
+  ]);
+  kit.floor(SILL.x0, SILL.x1, SILL.z0, SILL.z1, UPPER.y, 0.2, TONE.plank);
+  kit.block([0.08, 0.55, SILL.z1 - SILL.z0], [SILL.x0 + 0.04, UPPER.y + 0.275, (SILL.z0 + SILL.z1) / 2], TONE.wood);
+  for (const z of [SILL.z0 + 0.15, SILL.z1 - 0.15]) kit.block([SILL.x1 - SILL.x0, 0.12, 0.12], [(SILL.x0 + SILL.x1) / 2, UPPER.y - 0.32, z], TONE.wood, { solid: false });
+  const wd = WHITE.door;
+  for (const z of [wd.z0 - 0.06, wd.z1 + 0.06]) kit.block([0.08, wd.h + 0.12, 0.12], [ATRIUM.x1 - 0.04, UPPER.y + (wd.h + 0.12) / 2, z], TONE.trim, { solid: false });
+  kit.block([0.08, 0.12, wd.z1 - wd.z0 + 0.24], [ATRIUM.x1 - 0.04, UPPER.y + wd.h + 0.06, (wd.z0 + wd.z1) / 2], TONE.trim, { solid: false });
   kit.floor(ATRIUM.x0, ATRIUM.x1 + 0.2, ATRIUM.z0, ATRIUM.z1, top + 0.2, 0.2, TONE.dark);
   kit.floor(ATRIUM.x0, ATRIUM.x1, ATRIUM.z0, ATRIUM.z1, y + 0.02, 0.02, "#30395e");
   for (let i = 0; i < 4; i++) kit.block([3.2 - i * 0.7, 0.03, 3.2 - i * 0.7], [-5.6, y + 0.04 + i * 0.005, -17.4], i % 2 ? "#3fb8a8" : "#c2445e", { solid: false, outline: false });

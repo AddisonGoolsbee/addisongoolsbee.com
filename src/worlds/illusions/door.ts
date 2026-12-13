@@ -4,17 +4,19 @@ import type { Ctx } from "./context";
 
 const Y = new Vector3(0, 1, 0);
 
-export function swingDoor(ctx: Ctx, o: { id: string; hinge: Vector3; size: [number, number, number]; faces: Material[]; limit: number; from: (eye: Vector3) => boolean }) {
+export function swingDoor(ctx: Ctx, o: { id: string; hinge: Vector3; size: [number, number, number]; faces: Material[]; limit: number; from: (eye: Vector3) => boolean; yaw?: number }) {
   const { host, space, synth } = ctx;
+  const yaw = o.yaw ?? 0;
   const pivot = new Group();
   pivot.position.copy(o.hinge);
+  pivot.rotation.y = yaw;
   ctx.group.add(pivot);
   const [w, h] = o.size;
   const leafSize: [number, number, number] = [w - 0.02, h - 0.02, o.size[2]];
   const leaf = new Mesh(new BoxGeometry(...leafSize), o.faces);
   leaf.position.set(w / 2, h / 2, 0);
   pivot.add(leaf);
-  const body = host.world.add({ shape: box(...leafSize), kind: "kinematic", position: space.point(o.hinge.clone().add(leaf.position)), friction: 0.5 });
+  const body = host.world.add({ shape: box(...leafSize), kind: "kinematic", position: space.point(leaf.position.clone().applyAxisAngle(Y, yaw).add(o.hinge)), quaternion: space.turn(new Quaternion().setFromAxisAngle(Y, yaw)), friction: 0.5 });
   host.world.keepAwake(body);
   const state = { angle: 0, opened: false, eye: new Vector3() };
   const q = new Quaternion();
@@ -23,7 +25,7 @@ export function swingDoor(ctx: Ctx, o: { id: string; hinge: Vector3; size: [numb
   ctx.own(
     () => host.world.remove(body),
     host.world.onStep((dt) => {
-      q.setFromAxisAngle(Y, state.angle);
+      q.setFromAxisAngle(Y, yaw + state.angle);
       body.drive(space.point(leaf.position.clone().applyQuaternion(q).add(o.hinge)), space.turn(q), dt);
     }),
     host.interact.register({
@@ -49,10 +51,10 @@ export function swingDoor(ctx: Ctx, o: { id: string; hinge: Vector3; size: [numb
   return {
     state,
     leaf,
-    handle: () => space.point(o.hinge.clone().add(new Vector3(w - 0.2, Math.min(1.05, h / 2), Math.sign(o.limit) * 0.07))).toArray(),
+    handle: () => space.point(new Vector3(w - 0.2, Math.min(1.05, h / 2), Math.sign(o.limit) * 0.07).applyAxisAngle(Y, yaw).add(o.hinge)).toArray(),
     frame(eye: Vector3) {
       state.eye.copy(eye);
-      pivot.rotation.y = state.angle;
+      pivot.rotation.y = yaw + state.angle;
     },
   };
 }

@@ -109,8 +109,7 @@ export function createDriveIn(o: DriveInOptions) {
 
   const film = createFilm(renderer, scene, loose.map((l) => ({ object: l.object, position: l.body.position, quaternion: l.body.quaternion })));
   buildScreen(world, lot, film.face);
-  const backlot = mountIllusions({ host: rig, root: o.root, frame: DRIVE_IN, reduced: o.reduced });
-  rig.own(backlot.dispose);
+  const backlot = mountIllusions({ host: rig, root: o.root, frame: DRIVE_IN, reduced: o.reduced, own: rig.own });
   rig.use({ frame: (dt) => backlot.frame(dt) });
 
   const reel = new Group();
@@ -270,6 +269,7 @@ export function createDriveIn(o: DriveInOptions) {
   const area = () => {
     if (feet.y > CATWALK.y - 0.6 && Math.abs(feet.z - CATWALK.z) < 1.2) return "catwalk";
     if (Math.abs(feet.x - BOOTH.x) < BOOTH.w / 2 && Math.abs(feet.z - BOOTH.z) < BOOTH.d / 2) return "booth";
+    if (backlot.area()) return "backlot";
     if (feet.y < -1) return feet.y < -12 ? "space" : "rock";
     if (feet.z > GATE.z) return "exit";
     return "lot";

@@ -12,6 +12,10 @@ import { anamorphView, placePieces } from "../../src/worlds/illusions/loft";
 import { castScale, heldScale, SIZE } from "../../src/worlds/illusions/resize";
 import { amesSpec, realAt } from "../../src/worlds/illusions/shop";
 import { nucleusGeometry } from "../../src/worlds/drive-in/lot";
+import { HULL_PROFILE } from "../../src/engine/props/jug/model";
+import { bore, surround } from "../../src/worlds/illusions/porthole";
+import { snakeRings } from "../../src/worlds/illusions/drift";
+import { HOLES, PORTHOLE, UPPER, WHITE } from "../../src/worlds/illusions/layout";
 
 describe("anamorphic jug", () => {
   it("splits the jug outline into pieces that add back up to it", () => {
@@ -206,5 +210,34 @@ describe("the back rooms", () => {
   it("keeps the room behind the mouth hidden inside the hollow face", () => {
     for (let x = MASK.door.x0 - 1.4; x <= MASK.door.x1 + 0.3; x += 0.02)
       for (let y = WING.y; y <= MASK.mouth.y1 + 0.2; y += 0.02) if (!maskOpen(x, y)) expect(MASK.rim + maskDepth(x, y)).toBeLessThan(MASK.mouth.back - 0.1);
+  });
+});
+
+describe("upper gallery", () => {
+  const jug = Math.max(...HULL_PROFILE.map(([r]) => r));
+
+  it("lets a jug through the hole that looks smaller and not the one that looks bigger", () => {
+    expect(bore("real").clear).toBeGreaterThan(jug + 0.01);
+    expect(bore("decoy").clear).toBeLessThan(jug);
+    expect(Math.min(...surround("real").map((d) => d.r))).toBeGreaterThan(bore("real").clear);
+    expect(Math.max(...surround("decoy").map((d) => d.r))).toBeLessThan(bore("decoy").clear);
+    expect(HOLES.real.d / HOLES.decoy.d).toBeLessThan(1.2);
+  });
+
+  it("runs the real bore downhill out over the plate in the white room", () => {
+    const { from, to } = bore("real");
+    expect(to.y).toBeLessThan(from.y);
+    expect(to.x).toBeCloseTo(PORTHOLE.back, 6);
+    expect(to.y - UPPER.y).toBeGreaterThan(0.3);
+    expect(Math.abs(to.z - WHITE.plate.z)).toBeLessThan(WHITE.plate.size / 2);
+  });
+
+  it("paints rings that drift in turn one way and the other", () => {
+    const rings = snakeRings();
+    expect(rings.length).toBeGreaterThan(4);
+    for (let i = 1; i < rings.length; i++) {
+      expect(rings[i].r).toBeGreaterThan(rings[i - 1].r);
+      expect(rings[i].turn).toBe(-rings[i - 1].turn);
+    }
   });
 });
