@@ -8,14 +8,13 @@ import {
   setSecretMessage,
   setSecretMessageVisible,
 } from "./state";
-import { hideMoves, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
-import { forgetEverything } from "../secrets/forget";
+import { clearLooks, hideMoves, movesOn, showMoves, toggleMoves, type Move } from "../secrets/look";
 import { HONK, honk } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
 import { sample } from "../engine/sound";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
-import { beginPortraitSwap } from "../features/portrait/bus";
+import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
 
 
 export const setProfileImage = async (newSrc: string) => {
@@ -85,7 +84,8 @@ export function giveHint(encryptedHint: string) {
 }
 
 export const reset = () => {
-  forgetEverything();
+  clearLooks();
+  resetPortrait();
   setPartyModeActive(false);
   setChangelogVisible(false);
   setRecursionLevel(0);

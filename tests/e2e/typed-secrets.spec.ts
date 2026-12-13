@@ -16,36 +16,59 @@ for (const spelling of ["bicycle man", "BICYCLE MAN", "bicycleman"]) {
   });
 }
 
-test("typing 'reset' restores the default state", async ({ page }) => {
-  await openHome(page, "/?recursion=2#somewhere");
-  await typeSecret(page, "bicycle man");
-  await expect.poll(() => emojiDrawn(page)).toHaveLength(1);
-  await nameEl(page).click();
-  await expect(nameEl(page)).toHaveText("Sandwich");
-  await expectPortrait(page, SANDWICH_PORTRAIT);
-  await navButton(page, "party").click();
-  await expect(page.getByTestId("party-container")).toBeAttached();
-  await page.evaluate(() => {
-    document.title = "changed";
+for (const word of ["normalize", "reset"]) {
+  test(`typing '${word}' puts the page back to normal and keeps every find`, async ({ page }) => {
+    await openHome(page, "/?recursion=2#somewhere");
+    await typeSecret(page, "bicycle man");
+    await expect.poll(() => emojiDrawn(page)).toHaveLength(1);
+    await nameEl(page).click();
+    await expect(nameEl(page)).toHaveText("Sandwich");
+    await expectPortrait(page, SANDWICH_PORTRAIT);
+    await navButton(page, "party").click();
+    await expect(page.getByTestId("party-container")).toBeAttached();
+    await page.evaluate(() => {
+      document.title = "changed";
+    });
+    await navButton(page, "changelog").click();
+    await expect(changelog(page)).toBeVisible();
+    const kept = await page.evaluate(() => [localStorage.getItem("keys"), localStorage.getItem("pocket")]);
+
+    await typeSecret(page, word);
+    await expect(page.getByTestId("party-container")).toHaveCount(0);
+    await expect(changelog(page)).toHaveCount(0);
+    await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+    await expectPortrait(page, "/images/profile.webp");
+    await expect(portraits(page)).toHaveCount(1);
+    await expect(page).toHaveTitle(DEFAULT_NAME);
+    expect(new URL(page.url()).hash).toBe("");
+
+    await expect(page.getByTestId("pocket")).toHaveCount(1);
+    const now = await page.evaluate(() => [localStorage.getItem("keys"), JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []]);
+    expect(now[0]).toBe(kept[0]);
+    expect(now[1]).toEqual(expect.arrayContaining([...(JSON.parse(kept[1] ?? "{}").found ?? []), `word:${word}`]));
+
+    const drawsBefore = await page.evaluate(() => window.__probe.arcs);
+    await expect.poll(() => page.evaluate(() => window.__probe.arcs)).toBeGreaterThan(drawsBefore + 50);
   });
-  await navButton(page, "changelog").click();
-  await expect(changelog(page)).toBeVisible();
+}
 
-  await typeSecret(page, "reset");
-  await expect(page.getByTestId("party-container")).toHaveCount(0);
-  await expect(changelog(page)).toHaveCount(0);
-  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
-  await expectPortrait(page, "/images/profile.webp");
-  await expect(portraits(page)).toHaveCount(1);
-  await expect(page).toHaveTitle(DEFAULT_NAME);
-  expect(new URL(page.url()).hash).toBe("");
+test("ten High fives turn the face to pieces, and typing 'normalize' puts it back", async ({ page }) => {
+  await openHome(page);
+  const five = page.getByRole("button", { name: "High five" });
+  for (let i = 0; i < 10; i++) await five.click();
+  await expect(page.getByTestId("particle-portrait")).toHaveAttribute("data-portrait", "particles", { timeout: 10_000 });
+  await typeSecret(page, "normalize");
+  await expect(page.getByTestId("particle-portrait")).toHaveAttribute("data-portrait", "plain");
+});
 
-  await expect(page.getByTestId("planet-ring")).toHaveCount(0);
-  await expect(page.getByTestId("pocket")).toHaveCount(0);
-  expect(await page.evaluate(() => [localStorage.getItem("keys"), localStorage.getItem("pocket") ?? "", sessionStorage.length])).toEqual([null, expect.not.stringContaining("word:"), 0]);
-
-  const drawsBefore = await page.evaluate(() => window.__probe.arcs);
-  await expect.poll(() => page.evaluate(() => window.__probe.arcs)).toBeGreaterThan(drawsBefore + 50);
+test("typing 'normalize' turns a turned page back to the front", async ({ page }) => {
+  await openHome(page);
+  const corner = page.getByTestId("backstage-corner");
+  await corner.focus();
+  await page.keyboard.press("Enter");
+  await expect(corner).toHaveAttribute("data-state", "back", { timeout: 10_000 });
+  await typeSecret(page, "normalize");
+  await expect(corner).toHaveAttribute("data-state", "front", { timeout: 10_000 });
 });
 
 test("reset sends a thrown moon home", async ({ page }) => {

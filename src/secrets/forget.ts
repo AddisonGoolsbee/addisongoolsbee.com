@@ -1,17 +1,18 @@
 import { pocket } from "../pocket";
+import { reset } from "../utils/handlers";
 import { forgetKeys } from "./keys";
-import { clearLooks, forgetGuests } from "./look";
+import { forgetGuests } from "./look";
 
 const KEEP = /:muted$/;
 
-export function forgetEverything() {
+export function wipeEverything() {
   forgetKeys();
   forgetGuests();
-  clearLooks();
   pocket.reset();
   for (const k of Object.keys(localStorage)) if (!KEEP.test(k)) localStorage.removeItem(k);
   sessionStorage.clear();
   document.cookie = "cookie=; path=/; max-age=0";
   indexedDB.deleteDatabase("cookie jar");
   void caches?.delete("cookie jar");
+  reset();
 }
