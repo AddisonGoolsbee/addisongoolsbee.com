@@ -142,7 +142,7 @@ describe("room stations", () => {
 
   it("puts each known game in its own named spot, front row first, most of the rest hidden off the gallery", () => {
     const residents = ["forage", "jugs"];
-    const ids = [...residents, ...Object.keys(PLACE)];
+    const ids = [...residents, "backbeat", ...Object.keys(PLACE)];
     const s = layout(catalog(Object.fromEntries(ids.map((id) => [`./games/${id}/meta.ts`, meta(id)])), Object.fromEntries(ids.map((id) => [`./games/${id}/game.ts`, load]))), (id) => residents.includes(id));
     const where = Object.fromEntries(s.flatMap((x) => (x.kind === "game" ? [[x.game.meta.id, x.place]] : [])));
     for (const id of [...residents, "backbeat"]) expect(where[id].zone, id).toBe("rotunda");
