@@ -184,6 +184,23 @@ describe("Divot's gated cup", () => {
     return s.runtime.status().divotCups;
   };
 
+  it("lets you walk through the ball without moving it", () => {
+    const s = setup(["divot"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    s.tick({}, 60);
+    const at = ball.position.clone();
+    const up = at.clone().sub(DIVOT.center).normalize();
+    const line = cupSpot(0).at.sub(at).projectOnPlane(up).normalize();
+    s.runtime.last = "divot";
+    s.runtime.land(on(DIVOT.center, DIVOT.radius, rotateDir(up, up.clone().cross(line), -1.5 / DIVOT.radius)));
+    s.tick({}, 20);
+    const c = s.character;
+    c.yaw = Math.atan2(c.forward.clone().cross(line).dot(c.up), c.forward.dot(line));
+    s.tick({ z: 1 }, 90);
+    expect(c.feet.clone().sub(at).projectOnPlane(up).dot(line)).toBeGreaterThan(0.5);
+    expect(ball.position.distanceTo(at)).toBeLessThan(0.02);
+  });
+
   it("takes a spin putt from 2 to 4 m struck as the gate drops", () => {
     for (const m of [2, 3, 4]) expect(putt(m)).toBe("010");
   });
