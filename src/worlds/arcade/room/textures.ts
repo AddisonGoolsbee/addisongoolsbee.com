@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { palette } from "../../../palette";
-import { formatRecord } from "../scores";
+import { FONT, neon } from "./paint";
 
-export const FONT = "Fredoka, Nunito, ui-rounded, sans-serif";
+export { BOARD_SIZE, FONT, paintBoard, type Score } from "./paint";
+
 
 export function canvasTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas");
@@ -34,18 +35,6 @@ export const dotTexture = () =>
     c.fillRect(0, 0, 32, 32);
   });
 
-function neon(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, blur: number, core = "rgba(255,255,255,0.85)") {
-  c.shadowColor = color;
-  for (const b of [blur * 2, blur]) {
-    c.shadowBlur = b;
-    c.fillStyle = color;
-    c.fillText(text, x, y);
-  }
-  c.shadowBlur = blur * 0.3;
-  c.fillStyle = core;
-  c.fillText(text, x, y);
-  c.shadowBlur = 0;
-}
 
 function fit(c: CanvasRenderingContext2D, text: string, weight: number, size: number, width: number) {
   c.font = `${weight} ${size}px ${FONT}`;
@@ -132,60 +121,6 @@ export const floorTexture = () =>
     c.textBaseline = "middle";
     c.fillText("AG", 512, 514);
   });
-
-export interface Score {
-  title: string;
-  accent: string;
-  unit: string | undefined;
-  best: number | null;
-  date: string | null;
-}
-
-export function paintBoard(c: CanvasRenderingContext2D, scores: Score[]) {
-  const { width: W, height: H } = c.canvas;
-  c.fillStyle = "#070a18";
-  c.fillRect(0, 0, W, H);
-  c.strokeStyle = "rgba(255,207,63,0.6)";
-  c.lineWidth = 4;
-  c.strokeRect(10, 10, W - 20, H - 20);
-  c.textBaseline = "middle";
-  c.textAlign = "center";
-  c.font = `700 46px ${FONT}`;
-  neon(c, "HIGH SCORES", W / 2, 58, palette.gold, 10);
-  const rows = Math.max(scores.length, 1);
-  const top = 112;
-  const step = Math.min(56, (H - top - 30) / rows);
-  if (!scores.length) {
-    c.font = `600 26px ${FONT}`;
-    c.fillStyle = palette.starlight;
-    c.fillText("no cabinets yet", W / 2, top + 30);
-  }
-  scores.forEach((s, i) => {
-    const y = top + step * (i + 0.5);
-    const size = Math.min(32, step * 0.6);
-    c.font = `700 ${size}px ${FONT}`;
-    c.textAlign = "left";
-    c.fillStyle = s.accent;
-    c.fillText(s.title.toUpperCase(), 36, y);
-    c.textAlign = "right";
-    if (s.best === null) {
-      c.font = `600 ${size * 0.72}px ${FONT}`;
-      c.fillStyle = "rgba(232,237,255,0.4)";
-      c.fillText("NOT PLAYED", W - 36, y);
-    } else {
-      c.fillStyle = palette.starlight;
-      c.fillText(formatRecord(s.best, s.unit), W - 36, y);
-      if (s.date) {
-        c.font = `600 ${size * 0.5}px ${FONT}`;
-        c.textAlign = "center";
-        c.fillStyle = "rgba(232,237,255,0.45)";
-        c.fillText(s.date, W * 0.46, y);
-      }
-    }
-    c.fillStyle = "rgba(232,237,255,0.08)";
-    c.fillRect(36, y + step * 0.42, W - 72, 2);
-  });
-}
 
 export const LOCK_LINES = ["LOCKED", "find a secret to open it"] as const;
 

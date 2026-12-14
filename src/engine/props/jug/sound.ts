@@ -6,7 +6,7 @@ let wired: AudioContext | null = null;
 let release: (() => void) | null = null;
 let users = 0;
 
-const LEVEL = 0.32;
+const LEVEL = 0.99;
 
 function wire(ctx: AudioContext) {
   if (wired === ctx) return;
@@ -91,7 +91,7 @@ export function slosh(strength: number, fill: number, at: XYZ) {
   low.frequency.setValueAtTime(380, now);
   low.frequency.exponentialRampToValueAtTime(900 + 500 * (1 - fill), now + 0.12);
   low.frequency.exponentialRampToValueAtTime(320, now + 0.38);
-  const g = envelope(c, Math.min(0.16, strength * 0.16), 0.06, 0.34);
+  const g = envelope(c, Math.min(0.84, strength * 0.84), 0.06, 0.34);
   src.connect(low).connect(g).connect(out);
   src.start(now, Math.random() * 0.05, 0.45);
 }
@@ -106,7 +106,7 @@ export function glug(strength: number, fill: number, at: XYZ) {
   const f = 150 + 170 * (1 - fill) + Math.random() * 30;
   osc.frequency.setValueAtTime(f, now);
   osc.frequency.exponentialRampToValueAtTime(f * 2.1, now + 0.07);
-  const g = envelope(c, Math.min(0.14, 0.05 + strength * 0.09), 0.008, 0.08);
+  const g = envelope(c, Math.min(0.45, 0.16 + strength * 0.29), 0.008, 0.08);
   osc.connect(g).connect(out);
   osc.start(now);
   osc.stop(now + 0.12);

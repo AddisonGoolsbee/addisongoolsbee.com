@@ -1,4 +1,8 @@
 const A = "a".charCodeAt(0);
+
+export const toHex = (s: string) => [...new TextEncoder().encode(s)].map((b) => b.toString(16).padStart(2, "0")).join(" ");
+export const rot13 = (s: string) => s.replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 84) % 26) + 97));
+export const toBinary = (s: string) => [...new TextEncoder().encode(s)].map((b) => b.toString(2).padStart(8, "0")).join(" ");
 const letters = (s: string, f: (n: number, i: number) => number) => {
   let i = 0;
   return s.toLowerCase().replace(/[a-z]/g, (c) => String.fromCharCode(A + f(c.charCodeAt(0) - A, i++)));
@@ -22,21 +26,4 @@ export const baconian = (s: string) =>
     .toLowerCase()
     .split(/\s+/)
     .map((w) => [...w.replace(/[^a-z]/g, "")].map((c) => [...(c.charCodeAt(0) - A).toString(2).padStart(5, "0")].map((b) => BACON[+b]).join("")).join(" "))
-    .join(" / ");
-
-export const railFence = (s: string, rails: number) => {
-  const rows: string[] = Array(rails).fill("");
-  const cycle = 2 * rails - 2;
-  [...s].forEach((c, i) => (rows[Math.min(i % cycle, cycle - (i % cycle))] += c));
-  return rows.join("");
-};
-
-const SQUARE = "abcdefghiklmnopqrstuvwxyz";
-const HAN = ["一", "二", "三", "四", "五"];
-export const polybius = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/j/g, "i")
-    .split(/\s+/)
-    .map((w) => [...w.replace(/[^a-z]/g, "")].map((c) => SQUARE.indexOf(c)).map((n) => HAN[Math.floor(n / 5)] + HAN[n % 5]).join(" "))
     .join(" / ");

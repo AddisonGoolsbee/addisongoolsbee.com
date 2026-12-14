@@ -1,50 +1,73 @@
 import { test, expect } from "../support/fixtures";
-import { openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
+import { expectPortrait, nameEl, openHome, portraits, SANDWICH_PORTRAIT, typeSecret, waitForEntrance } from "../support/site";
 import type { Page } from "@playwright/test";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
-const found = (page: Page, id: string) => page.evaluate((id) => (window as any).__pocket.found(id) as boolean, id);
 
-test("the tenth high five makes the portrait vanish at once and blows it apart from its centre", async ({ page }) => {
+const canvas = (page: Page) => page.getByTestId("particle-portrait");
+
+async function shade(page: Page, x: number, y: number) {
+  const png = await page.screenshot({ clip: { x: x - 30, y: y - 30, width: 60, height: 60 } });
+  return page.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const g = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    const lum: number[] = [];
+    for (let i = 0; i < d.length; i += 4) lum.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+    return lum.sort((a, b) => a - b)[lum.length >> 1];
+  }, png.toString("base64"));
+}
+
+async function face(page: Page) {
+  const b = (await portraits(page).first().boundingBox())!;
+  return { centre: [b.x + b.width / 2, b.y + b.height / 2] as const, b };
+}
+
+async function confettiPortrait(page: Page) {
   await openHome(page);
+  await waitForEntrance(page);
   for (let i = 0; i < 9; i++) await highFive(page).click();
+  await expect(canvas(page)).toHaveAttribute("data-portrait", "plain");
   await page.evaluate(() => {
     const w = window as any;
-    new MutationObserver((records) => {
-      for (const r of records)
-        for (const n of r.addedNodes)
-          if (n instanceof HTMLElement && n.dataset.testid === "high-five-flash") {
-            const img = document.querySelector<HTMLImageElement>('img[data-portrait="particles"]')!;
-            const f = n.getBoundingClientRect();
-            const p = img.getBoundingClientRect();
-            w.__blast = { flash: [f.left + f.width / 2, f.top + f.height / 2], portrait: [p.left + p.width / 2, p.top + p.height / 2], opacity: getComputedStyle(img).opacity };
-          }
-    }).observe(document.body, { childList: true });
+    w.__added = [];
+    new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => n instanceof HTMLElement && w.__added.push(n.dataset.testid ?? n.tagName)))).observe(document.body, { childList: true });
   });
   await highFive(page).click();
-  const blast = await page.waitForFunction(() => (window as any).__blast).then((h) => h.jsonValue());
-  expect(blast.opacity).toBe("0");
-  expect(Math.abs(blast.flash[0] - blast.portrait[0])).toBeLessThan(40);
-  expect(Math.abs(blast.flash[1] - blast.portrait[1])).toBeLessThan(80);
-  expect(Number(await page.getByTestId("high-five-confetti").getAttribute("data-pieces"))).toBeGreaterThanOrEqual(200);
-  await expect(page.getByTestId("particle-portrait")).toHaveAttribute("data-motion", "moving");
+  await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
+}
+
+test("the tenth high five just turns the portrait to confetti, with no explosion", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  const { centre } = await face(page);
+  const photo = await shade(page, ...centre);
+  await confettiPortrait(page);
+  await expect(canvas(page)).toHaveAttribute("data-motion", "still");
+  expect(await page.evaluate(() => (window as any).__added)).not.toContain("high-five-flash");
+  expect(Math.abs((await shade(page, ...centre)) - photo)).toBeLessThan(photo * 0.35);
 });
 
-test("your own lifetime high fives sit quietly beside the global count", async ({ page }) => {
-  await openHome(page);
-  await expect(page.getByTestId("my-high-fives")).toHaveCount(0);
+test("each later high five blows the face out from its centre, and nothing heals, not even a change of face", async ({ page }) => {
+  await confettiPortrait(page);
+  await expect(canvas(page)).toHaveAttribute("data-motion", "still");
+  const { centre, b } = await face(page);
+  const top = [centre[0], b.y + b.height * 0.12] as const;
+  const whole = await shade(page, ...centre);
+  await page.mouse.move(5, 5);
   await highFive(page).click();
-  await highFive(page).click();
-  await expect(page.getByTestId("my-high-fives")).toHaveText("· 2 yours");
-});
-
-test("a silly edit to the stored count is a find of its own", async ({ page }) => {
-  await openHome(page);
-  expect(await found(page, "high-five-cooked")).toBe(false);
-  await page.evaluate(() => localStorage.setItem("high-fives", "179000"));
-  await highFive(page).click();
-  await expect.poll(() => found(page, "high-five-cooked")).toBe(true);
-  await expect(page.getByTestId("my-high-fives")).toHaveText("· 179,001 yours");
+  await expect.poll(() => shade(page, ...centre), { timeout: 4000 }).toBeLessThan(whole * 0.6);
+  expect(await shade(page, ...top)).toBeGreaterThan(40);
+  await page.waitForTimeout(3000);
+  expect(await shade(page, ...centre)).toBeLessThan(whole * 0.6);
+  await nameEl(page).click();
+  await expectPortrait(page, SANDWICH_PORTRAIT);
+  await nameEl(page).click();
+  await expectPortrait(page, "/images/profile.webp");
+  await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
+  await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 20_000 });
+  expect(await shade(page, ...centre)).toBeLessThan(whole * 0.6);
 });
 
 test("hand stars are the static stars swelling and shrinking, with no second moving layer", async ({ page }) => {

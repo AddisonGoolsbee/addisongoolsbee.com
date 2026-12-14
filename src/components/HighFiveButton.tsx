@@ -1,9 +1,10 @@
-import { createEffect, createSignal, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createEffect, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
-import { highFiveExplosion, highFivePortrait } from "../features/portrait/bus";
+import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
-import { countHighFive, myHighFives, readHighFives } from "../secrets/spots/highfives";
+import { countHighFive, GOLDEN_HAND, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
+import { snapshot } from "../pocket/live";
 import { GemShape } from "./Gem";
 
 interface HighFiveButtonProps {
@@ -24,6 +25,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
   let burst: Promise<Burst | null> | undefined;
   const [kit, setKit] = createSignal<typeof import("../features/portrait/burst")>();
+  const golden = () => snapshot().held === GOLDEN_HAND;
   onCleanup(() => void burst?.then((b) => b?.destroy()));
 
   createEffect(() => {
@@ -32,18 +34,6 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     if (!m || !buttonRef || !card || takeover() !== null) return;
     onCleanup(m.joinFurniture(card, buttonRef));
   });
-
-  createEffect(
-    on(
-      highFiveExplosion,
-      (at) => {
-        if (!at || !confetti) return;
-        burst ??= confetti.then((m) => m.createBurst());
-        void burst.then((b) => b?.explode(at.x, at.y, at.size));
-      },
-      { defer: true },
-    ),
-  );
 
   onMount(async () => {
     readHighFives();
@@ -60,18 +50,19 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   });
 
   const handleClick = async () => {
-    countHighFive();
+    const counted = countHighFive();
     try {
       // Trigger confetti burst
       if (buttonRef) {
         const rect = buttonRef.getBoundingClientRect();
-        const revealed = highFivePortrait(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        const revealed = highFivePortrait();
         if (confetti && !revealed) {
           burst ??= confetti.then((m) => m.createBurst());
           void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
         }
       }
 
+      if (counted === null) return;
       setCount(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
     } catch (err) {
       console.error("Failed to increment count:", err);
@@ -89,6 +80,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         onKeyDown={(e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
+          if (e.repeat) return;
           void handleClick();
         }}
       >
@@ -104,9 +96,14 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">
             {count().toLocaleString()} global high fives
             <Show when={myHighFives() > 0}>
-              <span data-testid="my-high-fives" class="text-muted/60">
-                {" \u00b7 "}
+              <span class="text-muted/60">{" \u00b7 "}</span>
+              <span data-testid="my-high-fives" class="inline-block text-muted/60">
                 {myHighFives().toLocaleString()} yours
+                <Show when={golden()}>
+                  <span class="text-gold-deep"> ×2</span>
+                </Show>
+                {" \u00b7 next at "}
+                {nextStep(myHighFives()).toLocaleString()}
               </span>
             </Show>
           </p>

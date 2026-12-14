@@ -20,7 +20,7 @@ const note = (line) => {
   console.log(line);
   log.push(line);
 };
-const LAYERS = ["projects-outside", "projects-inside-a-project", "projects-keeps-going", "projects-strange-loop"];
+const LAYERS = ["projects-outside", "projects-strange-loop", "projects-inside-a-project", "projects-keeps-going"];
 
 async function run(width, height, phone) {
   const dir = join(out, String(width));
@@ -40,7 +40,7 @@ async function run(width, height, phone) {
     const path = join(dir, `${String(++n).padStart(2, "0")}-${name}.png`);
     await page.screenshot({ path });
     const [yaw, pitch] = await pose();
-    note(`${width} ${path} yaw ${yaw.toFixed(2)} pitch ${pitch.toFixed(2)} depth ${await attr("data-depth")} out ${await attr("data-out")} finds [${(await finds()).join(", ")}]`);
+    note(`${width} ${path} yaw ${yaw.toFixed(2)} pitch ${pitch.toFixed(2)} loops ${await attr("data-loops")} out ${await attr("data-out")} finds [${(await finds()).join(", ")}]`);
   };
   const centre = { x: width / 2, y: height / 2 };
   const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) });
@@ -173,7 +173,7 @@ async function run(width, height, phone) {
   }
 
   if (want("chain")) {
-    for (let leg = 1; leg <= 4; leg++) {
+    for (let leg = 1; leg <= 2; leg++) {
       await lookTo(1.52);
       await shot(`leg-${leg}-the-window-overhead`);
       await tap(centre);

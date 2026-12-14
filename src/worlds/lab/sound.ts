@@ -12,7 +12,7 @@ export function createSound() {
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = 1.43;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -38,7 +38,7 @@ export function createSound() {
       band.frequency.value = Math.max(180, 1600 / Math.sqrt(Math.max(0.1, mass)));
       band.Q.value = 2.5;
       const gain = ctx.createGain();
-      gain.gain.value = Math.min(0.35, (speed / 12) ** 1.4);
+      gain.gain.value = Math.min(0.58, 1.64 * (speed / 12) ** 1.4);
       src.connect(band).connect(gain).connect(out);
       src.start(now);
     },

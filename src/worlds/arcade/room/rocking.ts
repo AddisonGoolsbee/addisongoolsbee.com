@@ -242,10 +242,6 @@ export function createRocking(o: { physics: World; interact: Interact; scene: TH
   const slugInside = (r: Rocker) => r.slug && !pocket.has(ITEM.slug) && !lying(ITEM.slug);
 
   return {
-    short(id: string) {
-      const r = rockers.find((x) => x.id === id)!;
-      if (slugInside(r)) dropSlug(r);
-    },
     update(dt: number) {
       loose.forEach(offer);
       for (const r of rockers) {

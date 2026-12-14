@@ -4,7 +4,7 @@ export const FLOOR_R = 6.4;
 export const RAIL_SEGMENTS = 48;
 
 export const PLANET = { radius: 50, ground: 6 };
-export const SHELTER = { min: [-8, -5, -8.5] as V3, max: [31.5, 9, 8.5] as V3, falloff: 3 };
+export const SHELTER = { min: [-8, -5, -8.5] as V3, max: [31.5, 9, 8.5] as V3, falloff: 7 };
 export const SPIRE = { base: 3.4, sink: 0.6 };
 
 export const GAP = { angle: (17 * Math.PI * 2) / RAIL_SEGMENTS, width: (2 * Math.PI * 2) / RAIL_SEGMENTS };

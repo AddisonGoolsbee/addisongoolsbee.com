@@ -174,7 +174,7 @@ const mount: ArcadeMount = (root, host) =>
           if (lane === 0) sel = (sel + TRACKS.length) % (TRACKS.length + 1);
           else if (lane === 3) sel = (sel + 1) % (TRACKS.length + 1);
           else return sel === TRACKS.length ? startSync() : start(sel);
-          c.audio?.pluck(c.audio.now + 0.001, 67 + (sel % 5) * 2, 0.15, 0.14, c.audio.sfxBus);
+          c.audio?.pluck(c.audio.now + 0.001, 67 + (sel % 5) * 2, 0.15, 0.094, c.audio.sfxBus);
           return;
         }
         if (phase === "result") {

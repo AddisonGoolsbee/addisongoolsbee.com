@@ -48,6 +48,7 @@ const Card: Component<{
   const r = () => props.repo;
   const picks = createMemo(() => highlights(r()));
   const homepage = () => r().homepage.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const store = () => /^https:\/\/chromewebstore\.google\.com\//.test(r().homepage);
   const shell = () =>
     props.phone
       ? "fixed inset-x-2 bottom-2 max-h-[min(62dvh,560px)] rounded-[1.75rem]"
@@ -181,7 +182,7 @@ const Card: Component<{
                 class="gem inline-block relative font-display font-semibold text-ink px-6 py-2 max-w-full"
               >
                 <GemShape />
-                <span class="relative">Visit the site</span>
+                <span class="relative">{store() ? "Get the extension" : "Visit the site"}</span>
               </a>
             </Show>
             <a
