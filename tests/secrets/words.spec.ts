@@ -183,17 +183,17 @@ test.describe("looks", () => {
   });
 });
 
-test("in a world, words are heard only with the pocket open", async ({ page }) => {
+test("in a world, words are not heard even with the pocket open", async ({ page }) => {
   await page.goto("/moon");
   await expect(page.getByTestId("pocket-pouch")).toBeVisible();
   await page.waitForTimeout(3_000);
-  await page.keyboard.type("xyz");
-  await expect(page.getByTestId("secret-typing-text")).toHaveCount(0);
   await page.getByTestId("pocket-pouch").click();
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
   await page.keyboard.type(word("mirror"));
-  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
-  await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("secret-typing-text")).toHaveCount(0);
+  await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("looks") ?? "")).not.toContain("mirror");
 });
 
 test.describe("from Addison's notes", () => {

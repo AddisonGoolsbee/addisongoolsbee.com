@@ -2,7 +2,7 @@
 import { Dynamic, render } from "solid-js/web";
 import { Router, useLocation } from "@solidjs/router";
 
-import App, { WORLD_PATHS } from "./App";
+import App from "./App";
 import Pocket from "./pocket/Mount";
 import { createSignal, lazy, Match, onMount, Show, Switch, type Component } from "solid-js";
 import { trollKey, trollLabel } from "./secrets/troll/host";
@@ -14,10 +14,7 @@ const Sound = lazy(() => import("./engine/sound/Route"));
 
 const Typing = () => {
   const location = useLocation();
-  const mode = (): TypingMode => {
-    const seg = location.pathname.split("/")[1] ?? "";
-    return /^v\d/.test(seg) ? "off" : WORLD_PATHS.has(seg) ? "pouch" : "free";
-  };
+  const mode = (): TypingMode => (location.pathname === "/" ? "free" : "off");
   const [overlay, setOverlay] = createSignal<Component<{ mode: () => TypingMode }>>();
   onMount(() => void import("./components/SecretTypingOverlay").then((m) => setOverlay(() => m.default)));
   return <Show when={overlay()}>{(c) => <Dynamic component={c()} mode={mode} />}</Show>;

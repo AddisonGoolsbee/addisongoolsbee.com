@@ -64,3 +64,27 @@ test("a non-secret word does not unlock anything", async ({ page }) => {
   await expect(typed(page)).toHaveText("definitelynotasecret");
   await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
 });
+
+test("a key typed while the text fades starts a fresh word", async ({ page }) => {
+  await openHome(page);
+  await typeSecret(page, "qq");
+  await expect(typed(page)).toHaveAttribute("data-fading", "1", { timeout: 3_000 });
+  await page.keyboard.type("x");
+  await expect(typed(page)).toHaveText("x");
+});
+
+test("after a word is heard, the next key shows only what comes after it", async ({ page }) => {
+  await openHome(page);
+  await typeSecret(page, "moon");
+  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+  await page.keyboard.type("zq");
+  await expect(typed(page)).toHaveText("zq");
+});
+
+test("off the home page typing shows nothing", async ({ page }) => {
+  await page.goto("/projects");
+  await page.waitForTimeout(1_500);
+  await page.keyboard.type("abc");
+  await page.waitForTimeout(300);
+  await expect(typed(page)).toHaveCount(0);
+});
