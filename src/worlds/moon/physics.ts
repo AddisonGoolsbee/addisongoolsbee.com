@@ -12,6 +12,7 @@ export const PLAYER = { speed: 5, sprint: 1.5, plant: true };
 export const LID_HEIGHT = 0.3;
 const MOON_RANGE = 2400;
 export const MOON_HOLD = 120;
+export const LONGEST_FRAME = 0.25;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);

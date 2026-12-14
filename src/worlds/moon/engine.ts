@@ -6,7 +6,7 @@ import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
 import { MOONLET, createMoonlet } from "./moonlet";
-import { PLAYER, buildMoonPhysics } from "./physics";
+import { LONGEST_FRAME, PLAYER, buildMoonPhysics } from "./physics";
 import { GAIT, heavyFall } from "./gait";
 import { LINE, linePoint, steer } from "./line";
 import { SAVED_PRINTS, load, loadHere, store, storeHere, type Here, type Mark } from "./save";
@@ -55,6 +55,8 @@ const ALOFT = 200;
 const STRIDE = 0.85;
 const HELD_FLAG = 0.22;
 const RIDE_FLAG = 0.95;
+const REFUSAL = 0.75;
+const SLICE = 1 / 30;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
 type Goal = (typeof GOALS)[number];
 
@@ -297,11 +299,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const mastAway = a(mastBase.clone().sub(v(hatchBase)).projectOnPlane(mastUp).normalize());
   const mastFlag = a(mastBase.clone().addScaledVector(v(cross(a(mastUp), mastAway)), 0.12));
   const onMast = () => !!flagMark && distance(flagMark.pos, mastFlag) < 0.3;
-  const flagBase = (m: Mark) => {
-    if (distance(m.pos, mastFlag) < 0.3) return v(m.pos);
-    const up = normalize(m.pos);
-    return v(scale(up, surfaceRadius(up)));
-  };
+  const flagBase = (m: Mark) => v(m.pos);
 
   const restoreFlag = () => {
     flag.planted.group.visible = !!flagMark || !!rideFlag;
@@ -312,11 +310,54 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   };
   restoreFlag();
 
+  let plants = 0;
+  let refusals = 0;
+  let refusedOn = "";
+  let refusal: { at: THREE.Vector3; up: THREE.Vector3; fwd: V3; t: number; kind: "bounce" | "fall" } | null = null;
+  const solid = (b: Body) => !b.dynamic;
+  const what = (hit: { body: Body | null; mesh: unknown } | null) => (!hit ? "nothing" : hit.body ? (hit.body.name ?? "static") : hit.mesh === physics.ground ? "ground" : "mesh");
+  const refuse = (kind: "bounce" | "fall", at: THREE.Vector3, up: THREE.Vector3, on: string) => {
+    refusal = { at: at.clone(), up: up.clone(), fwd: a(character.heading()), t: 0, kind };
+    refusals++;
+    refusedOn = on;
+    if (kind === "bounce") {
+      sound.bounce(at);
+      dust.emit(a(at), a(up), 6, 1.2, 0.8, [0.03, 0.05]);
+    } else sound.whoosh(0.4);
+    return true;
+  };
+  const nudgeRocks = (at: THREE.Vector3) => {
+    for (const l of physics.loose) {
+      const b = l.body;
+      if (b.held || b.position.distanceTo(at) > 0.6) continue;
+      const out = b.position.clone().sub(at).projectOnPlane(at.clone().normalize());
+      if (out.lengthSq() < 1e-6) out.copy(character.heading());
+      b.wake();
+      b.velocity.addScaledVector(out.normalize(), 1.6).addScaledVector(at.clone().normalize(), 1.2);
+    }
+  };
+  const plantSpot = () => {
+    const up = character.up.clone();
+    const fwd = character.heading();
+    const feet = character.feet;
+    if (character.grounded && character.ground?.body === physics.moonletBody) return { from: feet.clone().addScaledVector(fwd, 0.3).addScaledVector(up, 1), up, reach: 2, near: 0.3 };
+    const aimed = world.raycast(camera.position, aim(), REACH, solid);
+    const across = aimed ? aimed.point.clone().sub(feet).projectOnPlane(up).length() : 1;
+    const near = Math.min(1.6, Math.max(0.6, across));
+    return { from: feet.clone().addScaledVector(fwd, near).addScaledVector(up, 1), up, reach: character.grounded ? 3.5 : 40, near };
+  };
   const plantFlag = () => {
-    if (flagMark || rideFlag || mode !== "play" || !character.grounded) return false;
-    if (character.ground?.body === physics.moonletBody) {
-      const centre = physics.moonletBody.position;
-      const out = character.feet.addScaledVector(character.heading(), 0.5).sub(centre).normalize();
+    if (flagMark || rideFlag || refusal || mode !== "play") return false;
+    const { from, up, reach, near } = plantSpot();
+    const chest = character.feet.addScaledVector(up, 1);
+    const across = from.clone().sub(chest);
+    const block = world.raycast(chest, across.clone().normalize(), across.length(), (b) => solid(b) && b !== physics.moonletBody);
+    if (block && block.mesh !== physics.ground) return refuse("bounce", block.point, up, what(block));
+    const hit = block ?? world.raycast(from, up.clone().negate(), reach, solid);
+    if (!hit) return refuse("fall", from.clone().addScaledVector(up, -1), up, "nothing");
+    plants++;
+    if (hit.body === physics.moonletBody) {
+      const out = hit.point.clone().sub(physics.moonletBody.position).normalize();
       rideFlag = { pos: a(out), fwd: a(character.heading()) };
       flagDrop = 0;
       restoreFlag();
@@ -326,19 +367,13 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       pocket.unlock(FIND.claim);
       return true;
     }
-    if (character.ground?.mesh !== physics.ground) return false;
-    const hit = world.raycast(camera.position, aim(), REACH, () => false);
-    const aimed = hit && hit.mesh === physics.ground && hit.normal.dot(hit.point.clone().normalize()) > 0.8 && hit.point.distanceTo(character.feet) > 0.9;
-    if (!aimed) return false;
-    const point = hit.point;
-    const up = point.clone().normalize();
-    const at = a(point);
-    if (distance(at, hatchBase) < 2.6 || angleBetween(normalize(at), padUp) * RADIUS < 2.2 || distance(at, view.moundBase) < 1.5) return false;
-    const away = normalize(tangent(a(point.clone().sub(character.feet)), a(up)));
-    flagMark = { pos: scale(a(up), surfaceRadius(a(up))), fwd: rotateAround(away, a(up), 0.5) };
+    if (hit.mesh !== physics.ground) return refuse("bounce", hit.point, up, what(hit));
+    const ground = hit.point.clone().normalize();
+    flagMark = { pos: a(hit.point), fwd: rotateAround(a(character.heading()), a(ground), 0.5 + near * 0.1) };
     flagDrop = 0;
     restoreFlag();
-    dust.emit(flagMark.pos, a(up), 22, 1.4, 1.1);
+    nudgeRocks(hit.point);
+    dust.emit(flagMark.pos, a(ground), 22, 1.4, 1.1);
     sound.plant();
     dirty = true;
     complete("flag");
@@ -998,7 +1033,23 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       flag.planted.group.position.copy(view.moonlet.position).addScaledVector(out, RIDE_FLAG + 1.4 * (1 - drop));
       flag.planted.group.quaternion.copy(surfaceFrame(rideFlag.pos, rideFlag.fwd));
     }
-    flag.held.group.visible = !flagMark && !rideFlag && mode === "play" && !grabber.held && !pocket.held();
+    if (refusal) {
+      refusal.t += dt;
+      const r = refusal;
+      const g = flag.planted.group;
+      g.visible = true;
+      const u = Math.min(1, r.t / REFUSAL);
+      const drop = Math.min(1, r.t / 0.12);
+      const lift = r.kind === "bounce" ? 0.9 * (1 - drop * drop) + (u > 0.17 ? 0.6 * Math.sin(Math.PI * Math.min(1, (u - 0.17) / 0.6)) : 0) : -4.5 * r.t * r.t;
+      const right = v(cross(r.fwd, a(r.up)));
+      g.position.copy(r.at).addScaledVector(r.up, lift + 0.25);
+      g.quaternion.copy(surfaceFrame(a(r.up), r.fwd)).premultiply(new THREE.Quaternion().setFromAxisAngle(right, (r.kind === "bounce" ? -1.4 : -2.5) * Math.max(0, u - 0.15)));
+      if (u >= 1) {
+        refusal = null;
+        restoreFlag();
+      }
+    }
+    flag.held.group.visible = !flagMark && !rideFlag && !refusal && mode === "play" && !grabber.held && !pocket.held();
     const halfW = 0.85 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
     const small = camera.aspect < 1 ? 0.8 : 1;
     flag.held.group.scale.setScalar(HELD_FLAG * small);
@@ -1029,7 +1080,10 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       walked: Math.floor(walked),
       hatch: hatch.phase,
       wheel: (Math.abs(hatch.wheel) / (Math.PI * 2)).toFixed(2),
-      flag: onMast() ? "mast" : flagMark ? "planted" : rideFlag ? "moonlet" : "held",
+      flag: onMast() ? "mast" : flagMark ? "planted" : rideFlag ? "moonlet" : refusal ? refusal.kind : "held",
+      plants,
+      refusals,
+      refused: refusedOn,
       prints: prints.mesh.count,
       kicks,
       riding,
@@ -1066,6 +1120,14 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
 
   let touchShown = true;
   const frame = (dt: number) => {
+    let left = dt;
+    do {
+      const h = Math.min(left, SLICE);
+      left -= h;
+      if (slice(h)) return;
+    } while (left > 1e-6);
+  };
+  const slice = (dt: number): boolean => {
     time += dt;
     frameCount++;
     for (let i = later.length - 1; i >= 0; i--) {
@@ -1077,7 +1139,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       touchShown = mode === "play";
       touch.show(touchShown);
     }
-    if (simulate(dt)) return;
+    if (simulate(dt)) return true;
 
     if (mode === "play") {
       const at = place();
@@ -1094,7 +1156,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (mode === "launch" && 0.5 * LAUNCH(reducedMotion) * launchT * launchT >= PAD_EXIT) {
       const lift = character.eye(1, eye).sub(character.feet);
       const pose = { position: a(camera.position.clone().sub(lift)), look: a(camera.getWorldDirection(new THREE.Vector3())), velocity: a(v(padUp).multiplyScalar(LAUNCH(reducedMotion) * launchT)) };
-      if (ctx.cross("moon-pad", pose, "ride")) return;
+      if (ctx.cross("moon-pad", pose, "ride")) return true;
     }
     beacon.frame();
     finds.frame(dt);
@@ -1106,6 +1168,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       saveTimer = 0;
       persist();
     }
+    return false;
   };
   const sky = () => {
     stars.update(time, camera, renderer.getPixelRatio(), Math.min(1, Math.max(0, (260 - camera.position.length()) / 120)));
@@ -1149,6 +1212,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     finds: () => finds.probe(),
     moonlet: () => [...physics.moonletBody.position.toArray(), ...physics.moonletBody.velocity.toArray()],
     signBase: () => [...view.signBase],
+    card: (p: number[]) => card.localToWorld(new THREE.Vector3(p[0], p[1], p[2])).toArray(),
+    cardSize: () => [stars.cardSize.width, stars.cardSize.height],
     loft: () => ({ arrive: loftArrive.toArray(), grip: loft.grip.getWorldPosition(new THREE.Vector3()).toArray(), foot: view.foot.grip.getWorldPosition(new THREE.Vector3()).toArray(), end: loftEnd.toArray(), up: loftUp.toArray() }),
   };
   const onRungs = (h: Handoff) => {
@@ -1189,6 +1254,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if (import.meta.env.DEV && (window as unknown as { __moon?: unknown }).__moon === probe) delete (window as unknown as { __moon?: unknown }).__moon;
     },
     frame,
+    longestFrame: LONGEST_FRAME,
     idle(dt) {
       time += dt;
       view.shoal.update(time, reducedMotion);

@@ -147,6 +147,12 @@ export function createSound() {
       burst(o, "lowpass", 900, 0.8, 0.2, 0.3);
       tone(o, "sine", 660, 880, 0.08, 0.25, 0.12);
     },
+    bounce(at?: XYZ) {
+      const o = out(at);
+      tone(o, "triangle", 1250, 1180, 0.16, 0.18);
+      tone(o, "sine", 2480, 2400, 0.06, 0.12, 0.01);
+      tone(o, "triangle", 900, 860, 0.08, 0.12, 0.16);
+    },
     wheel(at?: XYZ) {
       const o = out(at);
       for (let i = 0; i < 6; i++) tone(o, "square", 1300 + i * 90, 900, 0.025, 0.05, i * 0.2);
