@@ -19,7 +19,7 @@ const FAR = new Box3(new Vector3(MOON.center.x + 0.3, C.y - WIDE, C.z - WIDE), n
 export const LANE = perpendicular(MOON_DIR);
 export const THORNS = { polar: 0.95, slots: 16, size: 0.9, reach: 0.95 };
 const LIFT = new Vector3(0, 1, 0);
-export const SKERRY = { at: new Vector3(SHORE, C.y + 9.5, C.z), half: 3, thick: 0.6, gap: 4, reach: 2.8 };
+export const SKERRY = { at: new Vector3(SHORE, C.y + 11, C.z), half: 3, thick: 0.6, gap: 7, reach: 2.8 };
 export const skerryPull = (k: number, out = new Vector3()) => out.copy(LIFT).multiplyScalar((1 - 2 * k) * G);
 export const SKERRY_SPOTS = {
   floor: { at: SKERRY.at.clone().addScaledVector(LIFT, -SKERRY.gap / 2), up: LIFT.clone() },

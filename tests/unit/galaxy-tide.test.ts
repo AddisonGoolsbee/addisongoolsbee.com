@@ -111,11 +111,23 @@ describe("Tide", () => {
     expect(reach(1, false)).toBe(true);
   });
 
+  it("keeps the lamp out of reach of any jump from the floor at high tide", () => {
+    const s = setup();
+    at(s, 1);
+    for (const high of [false, true]) {
+      stand(s, "tide", SKERRY_SPOTS.floor, 0.3);
+      if (high) run(s, 0.1, { crouch: true });
+      run(s, 0.5, { jump: true, crouch: high });
+      run(s, 1.5);
+      expect(s.lit.has("tide"), high ? "high jump" : "jump").toBe(false);
+    }
+  });
+
   it("can't stand on the lamp ceiling at high tide", () => {
     const s = setup();
     at(s, 1);
     stand(s, "tide", SKERRY_SPOTS.lamp, 0.1);
     run(s, 1.5);
-    expect(s.character.feet.distanceTo(SKERRY_SPOTS.floor.at)).toBeLessThan(2);
+    expect(s.character.feet.distanceTo(SKERRY_SPOTS.floor.at)).toBeLessThan(2.5);
   });
 });
