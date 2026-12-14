@@ -436,6 +436,14 @@ describe("hoop", () => {
     run(s, 4);
     expect(s.runtime.dying).toBe(false);
     expect(onRing(s)).toBe(true);
+    start(s, "hoop", s.runtime.spotOf("hoop"));
+    for (let i = 0; i < 240 && (i < 10 || s.character.grounded); i++) {
+      face(s, shroom.position);
+      tick(s, { ...idle, z: 1, run: true });
+    }
+    run(s, 4);
+    expect(s.runtime.dying, "running onto the mushroom still lands you on the ring").toBe(false);
+    expect(onRing(s)).toBe(true);
     start(s, "hoop", ringAt(-0.4, MID));
     expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, 1, 0), HOOP.radius), seconds: 6 })).toBe(true);
     expect(s.runtime.dying).toBe(false);

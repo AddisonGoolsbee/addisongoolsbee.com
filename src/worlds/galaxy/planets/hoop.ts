@@ -13,7 +13,7 @@ import { bore } from "./bore";
 export const RING = { inside: 7.5, outside: 12, rail: 0.7, thick: 0.5, range: 4 };
 export const ARCS = { intro: [-0.75, 0.9], beat: [0.9, 2.6], far: [2.6, 3.5] } as const;
 export const BEAT = { period: 2.6, on: 0.56, warn: 0.5, tile: 2.2, swing: 1.1 };
-export const BOUNCE = { at: 0.45, lat: 0.42, speed: 14 };
+export const BOUNCE = { at: 0.45, lat: 0.28, speed: 16 };
 const T = RING.thick / 2;
 const MID = (RING.inside + RING.outside) / 2;
 const TOP = HOOP.center.y + T;
@@ -212,7 +212,15 @@ export const hoop: Planet = {
     shroom.group.quaternion.setFromUnitVectors(Y, pad.up);
     b.add(shroom.group);
     const cap = b.still(box(1.3, 0.3, 1.3), pad.at.clone().addScaledVector(pad.up, 0.2), new Quaternion().setFromUnitVectors(Y, pad.up), { name: "hoop-shroom" });
-    b.bouncy(cap, BOUNCE.speed);
+    const toss = pad.up.clone().multiplyScalar(BOUNCE.speed);
+    const capTop = pad.at.clone().addScaledVector(pad.up, 0.35);
+    let rest = 0;
+    b.step(({ h }) => {
+      rest = Math.max(0, rest - h);
+      if (rest || b.character.feet.distanceTo(capTop) > 0.75) return;
+      rest = 0.5;
+      b.moves.boost(toss, 0.2);
+    });
 
     const seat = cannonSpot();
     bore(b, seat, mix([toward(seat.at, YONDER.center), 1], [seat.up, 0.6]));
