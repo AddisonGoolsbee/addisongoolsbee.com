@@ -1,7 +1,6 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
 import { palette, ramps } from "../../palette";
 import { CHEER_BEAT_MS, cheerBeat } from "./cheer";
-import { crowdCheering } from "./speedClap";
 
 const SHIRTS: [string, string, string][] = [
   [ramps.teal[1], ramps.teal[3], ramps.teal[5]],
@@ -92,7 +91,7 @@ const Figure = (props: { fan: Fan }) => (
   </svg>
 );
 
-export default function Audience() {
+export default function Audience(props: { cheering: () => boolean }) {
   const [width, setWidth] = createSignal(window.innerWidth);
   const fans = createMemo(() => crowd(width()));
   onMount(() => {
@@ -102,7 +101,7 @@ export default function Audience() {
   });
 
   createEffect(() => {
-    if (!crowdCheering()) return;
+    if (!props.cheering()) return;
     cheerBeat();
     const id = setInterval(() => !document.hidden && cheerBeat(), CHEER_BEAT_MS);
     onCleanup(() => clearInterval(id));
@@ -111,7 +110,7 @@ export default function Audience() {
   return (
     <div
       data-testid="audience"
-      data-cheering={crowdCheering() ? "" : undefined}
+      data-cheering={props.cheering() ? "" : undefined}
       aria-hidden="true"
       class="fixed inset-x-0 bottom-0 z-[590] pointer-events-none flex items-end justify-center overflow-x-clip"
     >

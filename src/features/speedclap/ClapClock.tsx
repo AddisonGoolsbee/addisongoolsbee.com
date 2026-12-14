@@ -27,7 +27,7 @@ export default function ClapClock() {
         {` · to beat ${RECORD}`}
       </p>
       <Portal>
-        <Audience />
+        <Audience cheering={crowdCheering} />
       </Portal>
     </>
   );
