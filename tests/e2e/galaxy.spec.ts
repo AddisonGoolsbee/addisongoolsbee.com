@@ -1,5 +1,5 @@
 import { test, expect } from "../support/fixtures";
-import { DEFAULT_NAME, nameEl } from "../support/site";
+import { DEFAULT_NAME, nameEl, secretMessage } from "../support/site";
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
@@ -188,7 +188,8 @@ test.describe("the shoal", () => {
     await expect(world(page)).toHaveAttribute("data-lit", "0");
     await page.evaluate(() => window.__galaxy!.act([{ keys: ["Space"], ms: 300 }, { keys: ["KeyC"], ms: 700 }, { ms: 400 }, { keys: ["KeyW"], ms: 500 }, { ms: 300 }]));
     await expect(world(page)).toHaveAttribute("data-lit", "1", { timeout: 5_000 });
-    await expect(page.getByTestId("galaxy-named")).toBeVisible();
+    await expect(secretMessage(page)).not.toHaveText("");
+    await expect(secretMessage(page)).toHaveCSS("opacity", "1");
   });
 
   test("the moon bloom flies you down to the moon and over the launch pad, which the moon lands you on, without a cut", async ({ page }) => {

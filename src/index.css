@@ -97,6 +97,28 @@ body {
     color: theme(colors.moonlit);
   }
 
+  .message-dock {
+    @apply fixed inset-x-0 z-[9000] flex justify-center pointer-events-none;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  html[data-touch-hud] .message-dock {
+    bottom: var(--touch-floor);
+  }
+  .message {
+    @apply bg-black/50 backdrop-blur text-white font-display font-semibold text-2xl sm:text-4xl leading-[1.1] tracking-wide text-center rounded-lg whitespace-pre-wrap;
+    max-width: 83.333vw;
+    overflow-wrap: anywhere;
+    padding: calc(1rem - 0.11em) 1rem calc(1rem + 0.11em);
+  }
+  @screen lg {
+    .message-dock {
+      bottom: max(20px, env(safe-area-inset-bottom));
+    }
+    .message {
+      max-width: min(83.333vw, calc(100vw - 480px));
+    }
+  }
+
   .well {
     @apply rounded-2xl bg-moonlit-lo;
   }
@@ -271,26 +293,42 @@ body {
 }
 
 .navbarButton[data-arrived] {
+  z-index: 2001;
   animation:
-    partyTabIn 0.9s var(--spring) backwards,
-    partyTabGold 2.2s ease-out backwards;
+    partyTabIn 1.6s linear backwards,
+    partyTabGold 2.6s linear backwards;
 }
 
 .navbarButton[data-arrived]::after {
-  animation: partyTabLine 2.2s var(--spring) backwards;
+  animation: partyTabLine 2.6s var(--spring) backwards;
 }
 
 @keyframes partyTabIn {
   0% {
-    transform: translateY(-140%) scale(0.3) rotate(-16deg);
+    transform: translateY(-260%) scale(0.2) rotate(-40deg);
     opacity: 0;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
   }
-  45% {
-    transform: translateY(8%) scale(1.25, 0.8) rotate(5deg);
+  16% {
+    transform: translateY(70%) scale(3.1, 2) rotate(10deg);
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
   }
-  70% {
-    transform: translateY(-4%) scale(0.92, 1.1) rotate(-3deg);
+  30% {
+    transform: translateY(40%) scale(2.2, 3) rotate(-9deg);
+  }
+  44% {
+    transform: translateY(60%) scale(2.8, 2.3) rotate(7deg);
+  }
+  58% {
+    transform: translateY(30%) scale(2.3, 2.6) rotate(-5deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1.4);
+  }
+  80% {
+    transform: translateY(-8%) scale(0.86, 1.16) rotate(3deg);
+  }
+  90% {
+    transform: translateY(3%) scale(1.08, 0.94) rotate(-1deg);
   }
   100% {
     transform: none;
@@ -299,17 +337,34 @@ body {
 
 @keyframes partyTabGold {
   0%,
-  55% {
+  10% {
+    color: theme(colors.berry);
+  }
+  20% {
+    color: theme(colors.gold);
+  }
+  30% {
+    color: theme(colors.crystal);
+  }
+  40% {
+    color: theme(colors.portal);
+  }
+  50% {
+    color: theme(colors.go);
+  }
+  60%,
+  75% {
     color: theme(colors.gold);
   }
 }
 
 @keyframes partyTabLine {
-  0% {
+  0%,
+  12% {
     transform: scaleX(0);
   }
-  25%,
-  60% {
+  30%,
+  75% {
     transform: scaleX(1);
   }
   100% {
@@ -606,32 +661,6 @@ img[data-turned] {
   animation-name: star-swell;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
-}
-
-.hand-constellation {
-  position: absolute;
-  top: 8px;
-  left: 64px;
-  height: 62px;
-  overflow: visible;
-}
-
-@media (min-width: 640px) {
-  .hand-constellation {
-    top: 1.6vh;
-    left: 50%;
-    height: clamp(76px, 10.5vh, 190px);
-    translate: -50% 0;
-  }
-}
-
-.shooting-star {
-  position: absolute;
-  height: 2px;
-  border-radius: 1px;
-  background: theme(colors.starlight);
-  transform-origin: left center;
-  opacity: 0;
 }
 
 @keyframes star-swell {

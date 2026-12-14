@@ -42,8 +42,6 @@ export const setRecursionLevel = (n: number) => {
   setRecursionSignal(level);
 };
 export const [blurbType, setBlurbType] = createSignal<"default" | "secrets">("default");
-export const [secretMessage, setSecretMessage] = createSignal<string>("hello");
-export const [secretMessageVisible, setSecretMessageVisible] = createSignal(false);
 
 export const setBlurbStart = (next: string) => {
   if (next === blurbStart()) return;

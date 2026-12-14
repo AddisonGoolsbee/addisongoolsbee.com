@@ -75,6 +75,7 @@ export function forgetKeys() {
 export const EDGE_ENDS: Record<EdgeId, { from: Place; to: Place }> = {
   "home-moon": { from: "home", to: "moon" },
   "home-ring": { from: "home", to: "projects" },
+  "home-hall": { from: "home", to: "trophies" },
   "home-berry": { from: "home", to: "arcade" },
   "stage-door": { from: "backstage", to: "moon" },
   shaft: { from: "moon", to: "vault" },
@@ -95,6 +96,9 @@ export const EDGE_ENDS: Record<EdgeId, { from: Place; to: Place }> = {
   headlamp: { from: "station", to: "ringline" },
   "last-stop": { from: "ringline", to: "lighthouse" },
   comet: { from: "lighthouse", to: "drive-in" },
+  hall: { from: "galaxy", to: "trophies" },
+  "hall-door": { from: "trophies", to: "galaxy" },
+  "hall-well": { from: "trophies", to: "projects" },
 };
 
 const PLACE_KEY: Partial<Record<Place, Key>> = {

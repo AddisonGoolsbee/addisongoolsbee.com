@@ -185,6 +185,7 @@ test.describe("looks", () => {
 });
 
 test("in a world, words are not heard even with the pocket open", async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem("pocket") ?? localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["lint"], found: ["lint"], held: null })));
   await page.goto("/moon");
   await expect(page.getByTestId("pocket-pouch")).toBeVisible();
   await page.waitForTimeout(3_000);
@@ -409,11 +410,11 @@ test.describe("from Addison's notes", () => {
     await expect(nameEl(page)).toHaveText(last.replace(/\b\w/g, (c) => c.toUpperCase()));
     await expect(blurb(page)).toContainText("Took you long enough");
     await expect(blurb(page)).not.toContainText("When I'm not coding");
-    await expect(page.getByTestId("jukebox")).toHaveCount(0);
+    const tunes = () => page.evaluate(() => (window as unknown as { __jukebox: { songs(): string[] } }).__jukebox.songs());
+    await expect.poll(tunes).toEqual(expect.arrayContaining(["moon-tune", "look-closer"]));
     await page.getByTestId("pocket-pouch").click();
-    await expect(page.getByTestId("pocket-panel").getByTestId("jukebox")).toBeVisible();
-    await page.getByTestId("jukebox").locator('[data-track="moon"]').click();
-    await expect(page.getByTestId("jukebox-playing")).toHaveText("moon");
+    await expect(page.getByTestId("pocket-panel")).toBeVisible();
+    await expect(page.getByTestId("pocket-panel").locator("[data-song], [data-track]")).toHaveCount(0);
   });
 
   test("high fives count up to rewards, and at a hundred the site says where the next one is", async ({ page }) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { FLOWER_AT, heightAt, KINDS, leaf, leafAt, leafY, leavesAt, maturity, PLANT_AT, stemAt } from "../../src/features/plant/model";
-import { SECTION, sectionTris, tipStart, tipTris } from "../../src/features/plant/mesh";
+import { FLOWER_AT, heightAt, KINDS, leaf, leafAt, leafY, leavesAt, maturity, PLANT_AT, SPECIALS, stemAt } from "../../src/features/plant/model";
+import { eventTris, potMesh, SECTION, sectionTris, tipStart, tipTris } from "../../src/features/plant/mesh";
+import { center, pick, toScreen } from "../../src/features/plant/pick";
 
 describe("clappy plant growth", () => {
   it("is a fixed height per count: a sprout at 25, a laptop screen at ten thousand, twenty at ten million", () => {
@@ -78,7 +79,7 @@ describe("clappy plant growth", () => {
     expect(bloom.p.every(Number.isFinite)).toBe(true);
   });
 
-  it("starts at the rock and drifts in from the corner", () => {
+  it("starts in the pot and drifts in from the corner", () => {
     expect(stemAt(0).map((v) => Math.abs(v) < 1e-9)).toEqual([true, true, true]);
     expect(stemAt(18_000)[0]).toBeLessThan(-30);
     expect(Math.abs(stemAt(18_000)[2])).toBeLessThan(60);
@@ -101,5 +102,57 @@ describe("clappy plant growth", () => {
     }
     const again = sectionTris(3, cut, n, h);
     expect(again.p).toEqual(sections[3].p);
+  });
+
+  it("sits in a small pot that stays the same size", () => {
+    const pot = potMesh();
+    expect(pot.count).toBeGreaterThan(0);
+    expect(pot.positions.every(Number.isFinite)).toBe(true);
+  });
+
+  it("hides a few special leaves, about one in twenty five, the same ones every time", () => {
+    const all = Array.from({ length: leavesAt(10_000_000) }, (_, i) => leaf(i + 1));
+    const special = all.filter((l) => l.special);
+    expect(special.length / all.length).toBeGreaterThan(1 / 30);
+    expect(special.length / all.length).toBeLessThan(1 / 20);
+    expect(SPECIALS.every((s) => special.some((l) => l.special === s))).toBe(true);
+    expect(leafAt(special[0].k)).toBeLessThan(2_000);
+    expect(special.map((l) => l.k)).toEqual(all.filter((l) => leaf(l.k).special).map((l) => l.k));
+  });
+
+  it("knows where every leaf is so a tap finds the leaf under it, and nothing where the plant is empty", () => {
+    const n = 10_000;
+    const h = heightAt(n);
+    const tip = tipTris(tipStart(h), leavesAt(n), h, new Map());
+    const view = { x: 1000, y: 800, tilt: 0.22 };
+    const leaves = tip.hits.filter((x) => x.part === "leaf");
+    expect(leaves.length).toBeGreaterThan(10);
+    for (const l of leaves.slice(0, 8)) {
+      const [x, y] = toScreen(view, l.pts[2]);
+      const found = pick(tip.hits, view, x, y);
+      expect(found?.part).toBe("leaf");
+    }
+    const [sx, sy] = toScreen(view, stemAt(h - 40));
+    expect(pick(tip.hits, view, sx, sy)?.part).toMatch(/stem|leaf/);
+    expect(pick(tip.hits, view, view.x - 600, view.y - 300)).toBeNull();
+    expect(pick(tip.hits, view, view.x, view.y - h - 200)).toBeNull();
+    expect(center(view, leaves[0])[1]).toBeLessThan(view.y);
+  });
+
+  it("takes a leaf out of its section while it moves on its own and puts it back after", () => {
+    const n = 100_000;
+    const h = heightAt(n);
+    const cut = tipStart(h);
+    const k = 13;
+    const j = Math.floor(leafY(k) / SECTION);
+    const whole = sectionTris(j, cut, leavesAt(n), h);
+    const without = sectionTris(j, cut, leavesAt(n), h, new Set([k]));
+    const alone = eventTris(k, h, { grow: 1, open: 1, swing: 0.3 });
+    expect(without.hits.some((x) => x.k === k)).toBe(false);
+    expect(whole.hits.some((x) => x.k === k)).toBe(true);
+    expect(alone.hits.some((x) => x.k === k && x.part === "leaf")).toBe(true);
+    const dry = eventTris(k, h, { grow: 1, open: 1, dew: 0 });
+    const wet = eventTris(k, h, { grow: 1, open: 1 });
+    expect(wet.count).toBeGreaterThan(dry.count);
   });
 });

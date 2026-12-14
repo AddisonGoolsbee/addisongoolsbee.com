@@ -6,9 +6,8 @@ import {
   setPartyModeActive,
   setChangelogVisible,
   setRecursionLevel,
-  setSecretMessage,
-  setSecretMessageVisible,
 } from "./state";
+import { showSecretMessage } from "./message";
 import { clearLooks, currentLooks, hideMoves, movesOn, setLooks, showMoves, toggleMoves, type Move } from "../secrets/look";
 import { honk, quack } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
@@ -88,18 +87,7 @@ export const setProfileImage = async (newSrc: string) => {
   arrive();
 };
 
-let secretTimer: number | undefined;
-
-export function showSecretMessage(text: string, duration = 3000, fadeMs = 300) {
-  setSecretMessage(text);
-  setSecretMessageVisible(true);
-
-  if (secretTimer) clearTimeout(secretTimer);
-  secretTimer = window.setTimeout(() => {
-    setSecretMessageVisible(false);
-    window.setTimeout(() => setSecretMessage(""), fadeMs);
-  }, duration);
-}
+export { showSecretMessage };
 
 export function giveHint(encryptedHint: string) {
   decryptWithPassword(encryptedHint, currentDecoderSecret()).then((hint) => {

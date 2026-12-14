@@ -40,6 +40,7 @@ import {
 import { Body, World, box, sphere, uniform, type GravityField } from "../../engine/physics3d";
 import { faceted, paint, rock, toon } from "../../engine/style";
 import { createWorldAudio } from "../../engine/audio";
+import { heard } from "../jukebox/songs";
 import { createSynth } from "../../engine/rig/synth";
 import { palette, type PaletteName } from "../../palette";
 import { band, beatAt, ding, knock, playNote, VOLUME } from "./band";
@@ -704,7 +705,10 @@ export function startParty(o: PartyOptions) {
     const t = timeAt(time.t + ahead, reduced);
     const beat = beatAt(stepIndex, t);
     const ctx = audio.ctx;
-    if (ctx && ctx.state === "running") for (const layer of composed.layers) for (const n of layer.play(beat) ?? []) playNote(synth, n, layer.gain, ahead / tempo, tempo);
+    if (ctx && ctx.state === "running") {
+      heard("party");
+      for (const layer of composed.layers) for (const n of layer.play(beat) ?? []) playNote(synth, n, layer.gain, ahead / tempo, tempo);
+    }
     if (beat.step % 4 || reduced) return;
     const idx = stageIndex(t.stage);
     if (idx >= 2 && t.stage !== "flip" && t.stage !== "vortex" && t.stage !== "nova" && !shell) {

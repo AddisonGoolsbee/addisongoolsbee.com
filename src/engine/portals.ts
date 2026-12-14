@@ -36,6 +36,7 @@ export const ROUTES = {
   lighthouse: "/lighthouse",
   ringline: "/ringline",
   "drive-in": "/drive-in",
+  trophies: "/trophies",
 } as const;
 
 export type Place = keyof typeof ROUTES;
@@ -66,6 +67,15 @@ const edges = {
     frames: {
       home: { unframed: "2D page: the ring planet in features/space" },
       projects: { unframed: "scripted: the projects arrival as today" },
+    },
+  },
+  "home-hall": {
+    from: "home",
+    to: "trophies",
+    both: false,
+    frames: {
+      home: { unframed: "2D page: the ring planet in features/space, once a trophy is won" },
+      trophies: { unframed: "scripted: the trophy room spawn" },
     },
   },
   "home-berry": {
@@ -208,6 +218,41 @@ const edges = {
         up: [-0.694861582, -0.185296422, 0.694861582],
         forward: [-0.131024356, 0.982682673, 0.131024356],
       },
+      projects: { origin: [56.32538993475021, 0, -82.62838766851462], up: Y, forward: [-0.5632538993475021, 0, 0.8262838766851462] },
+    },
+  },
+  hall: {
+    from: "galaxy",
+    to: "trophies",
+    both: false,
+    frames: {
+      galaxy: {
+        origin: [138.882214689, 37.03525725, -138.882214689],
+        up: [-0.694861582, -0.185296422, 0.694861582],
+        forward: [-0.131024356, 0.982682673, 0.131024356],
+      },
+      trophies: { origin: [0, 7.2, 0], up: Y, forward: [0, 0, -1] },
+    },
+  },
+  "hall-door": {
+    from: "trophies",
+    to: "galaxy",
+    both: false,
+    frames: {
+      trophies: { origin: [0, 0, 8.4], up: Y, forward: [0, 0, 1] },
+      galaxy: {
+        origin: [138.882214689, 37.03525725, -138.882214689],
+        up: [-0.694861582, -0.185296422, 0.694861582],
+        forward: [-0.131024356, 0.982682673, 0.131024356],
+      },
+    },
+  },
+  "hall-well": {
+    from: "trophies",
+    to: "projects",
+    both: false,
+    frames: {
+      trophies: { origin: [0, -1.6, -3.6], up: Y, forward: [0, 0, -1] },
       projects: { origin: [56.32538993475021, 0, -82.62838766851462], up: Y, forward: [-0.5632538993475021, 0, 0.8262838766851462] },
     },
   },

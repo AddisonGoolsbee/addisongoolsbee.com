@@ -1,8 +1,7 @@
 import { createEffect, createSignal, lazy, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
 import type { SkinBurst } from "../features/clapskins/burst";
-import { clapEffect, clapSound, skinsUnlocked, type EffectId } from "../features/clapskins/choice";
-import { playClap } from "../features/clapskins/sound";
+import { clapEffect, skinsUnlocked, type EffectId } from "../features/clapskins/choice";
 import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
@@ -10,9 +9,10 @@ import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep
 import { autoClapping, hasAutoClapper, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
 import { createTally } from "./highFiveTally";
 import { GemShape } from "./Gem";
+import ClapClock from "../features/speedclap/ClapClock";
+import { speedClapperUnlocked } from "../features/speedclap/source";
 
 const ClapSkins = lazy(() => import("../features/clapskins/ClapSkins"));
-const AUTO_GAIN = 0.55;
 
 interface HighFiveButtonProps {
   key: string;
@@ -61,16 +61,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     throwAt(clapEffect(), rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
 
-  createEffect(
-    on(
-      autoClapPress,
-      () => {
-        playClap(clapSound(), AUTO_GAIN);
-        fire();
-      },
-      { defer: true },
-    ),
-  );
+  createEffect(on(autoClapPress, fire, { defer: true }));
 
   onMount(async () => {
     readHighFives();
@@ -142,6 +133,9 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           </Show>
         </Match>
       </Switch>
+      <Show when={speedClapperUnlocked()}>
+        <ClapClock />
+      </Show>
       <Show when={hasAutoClapper()}>
         <div class="flex gap-2 mt-2">
           <button type="button" role="switch" aria-checked={autoClapping()} data-testid="auto-clapper" class={switchClass(autoClapping())} onClick={() => setAutoClapping(!autoClapping())}>

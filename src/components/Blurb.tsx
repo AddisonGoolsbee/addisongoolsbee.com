@@ -20,6 +20,8 @@ import NameIs from "../secrets/spots/NameIs";
 import { bold, italic, undone } from "../secrets/spots/shortcuts";
 import SecretsPage from "../secrets/spots/SecretsPage";
 import { cardSpan } from "../features/space/layout";
+import SpeedClapPanel from "../features/speedclap/SpeedClapPanel";
+import { SPEED_CLAPPER } from "../features/speedclap/constants";
 
 const isRainbowName = () => look().nameStyles.includes("rainbow");
 const someoneElse = () => look().persona.id !== "default" && !!look().persona.blurb && look().persona.name !== "Addison Goolsbee";
@@ -200,6 +202,9 @@ const Blurb: Component<Props> = (props) => {
             blurbStart().slice(0, Math.max(0, blurbStart().length - undone()))
           )}
         </p>
+        <Show when={look().persona.id === SPEED_CLAPPER}>
+          <SpeedClapPanel />
+        </Show>
         <Show when={!someoneElse()}>
           <p class="mb-4">
             When I'm not coding, you might find me hiking, juggling, foraging for mushrooms,{" "}
