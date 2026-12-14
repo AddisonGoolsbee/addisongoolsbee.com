@@ -54,8 +54,8 @@ function letters(root: HTMLElement, word: string) {
   };
 }
 
-export const HINTS = 25;
-export const WAYS_IN: [number, string?][] = [[13], [14], [15], [16], [17], [18, "moon"], [19, "moon"], [20, "galaxy"], [21, "station"], [22, "station"], [23, "station"], [24, "lighthouse"], [25, "backstage"]];
+export const HINTS = 26;
+export const WAYS_IN: [number, string?][] = [[13], [14], [15], [16], [17], [18, "moon"], [19, "moon"], [20, "galaxy"], [21, "station"], [22, "station"], [23, "station"], [24, "lighthouse"], [25, "backstage"], [26]];
 export const LINGER_MS = 60_000;
 
 export default function SecretsPage(props: { title?: HTMLElement }) {
