@@ -27,13 +27,14 @@ test("at sixteen hundred the card belongs to the Speed Clapper", async ({ page }
   await expect(page.getByText("When I'm not coding")).toHaveCount(0);
   await expect(portraits(page).first()).toHaveAttribute("src", SPEED_CLAP_GIF);
   await expect(portraits(page).first()).toHaveAttribute("data-portrait", "plain");
-  await expect(clock(page)).toHaveText(/0\.0 claps\/s · best 0\.0 · to beat 19\.5/);
+  await expect(clock(page)).toHaveText(/^0\.0 claps\/s · best 0\.0$/);
+  await expect(page.getByTestId("speed-clap").locator("strong")).toHaveText("19.5 a second");
 });
 
 test("the clap clock counts your presses and keeps your best", async ({ page }) => {
   await clapper(page);
   await openHome(page, "/", "Speed Clapper");
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     await highFive(page).click();
     await page.waitForTimeout(90);
   }
