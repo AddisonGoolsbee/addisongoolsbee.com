@@ -40,6 +40,19 @@ function spire() {
   return { group, hull: convex([...ring(top - 0.1, -LIP), ...ring(SPIRE.base - 0.1, -LIP - height)]) };
 }
 
+export function beacon(color: string, height = 16) {
+  const g = new THREE.Group();
+  const column = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.28, height, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+  );
+  column.position.y = height / 2;
+  const light = new THREE.PointLight(color, 6, 7, 1.2);
+  light.position.y = -0.6;
+  g.add(column, light);
+  return g;
+}
+
 function flight() {
   const { blocks } = stairs();
   const out = new THREE.Vector3(...around(GAP.angle, 1));
@@ -67,8 +80,10 @@ function flight() {
   post.position.copy(base).setY(base.y + 1.6);
   const lamp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: palette.gold }));
   lamp.position.copy(base).setY(base.y + 3.35);
+  const mark = beacon(palette.gold);
+  mark.position.copy(base).setY(base.y + 3.35);
   const group = new THREE.Group();
-  group.add(mesh, edge, bulbs, post, lamp);
+  group.add(mesh, edge, bulbs, post, lamp, mark);
   return { group, solids, turn };
 }
 

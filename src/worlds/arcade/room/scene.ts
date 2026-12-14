@@ -21,7 +21,7 @@ import { placeJugs } from "./jugs";
 import { createRocking } from "./rocking";
 import { createFreight } from "./freight";
 import { approach, fly, type Approach } from "./landing";
-import { buildPlanet } from "./planet";
+import { beacon, buildPlanet } from "./planet";
 import { RAIL_H, RESET_OUT, RESET_TRAVEL, buildBoard, buildDoor, buildDust, buildIsland, buildSign, buildSky } from "./props";
 import { FLOOR_R, LANDING, PLANET, RAIL_SEGMENTS, SHELTER, inGap, planetCenter } from "./site";
 import { createRoomSound } from "./sfx";
@@ -154,6 +154,11 @@ export function createRoom(o: RoomOptions) {
       node.add(cab.group);
       pool = cab.pool;
       if (station.place.zone !== "rotunda") solid(node, CABINET_SIZE, CABINET_CENTER);
+      if (station.place.zone === "planet" && !o.veiled.has(station.game.meta.id)) {
+        const mark = beacon(station.game.meta.accent);
+        mark.position.set(0, 2.6, 0.9);
+        node.add(mark);
+      }
     } else if (station.kind === "door") {
       door = buildDoor(kit);
       node.add(door.group);
@@ -888,7 +893,8 @@ export function createRoom(o: RoomOptions) {
       const r = d.dot(right);
       const g = new THREE.Vector3(x, y, z).sub(character.feet);
       const reach = Math.hypot(g.dot(character.forward), g.dot(right));
-      return { yaw: Math.atan2(-r, f), pitch: Math.atan2(d.dot(character.up), Math.hypot(f, r)), look: [look.yaw, look.pitch], distance: d.length(), reach, feet: character.feet.toArray(), up: character.up.toArray() };
+      const roll = Math.asin(THREE.MathUtils.clamp(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).dot(character.up), -1, 1));
+      return { yaw: Math.atan2(-r, f), pitch: Math.atan2(d.dot(character.up), Math.hypot(f, r)), look: [look.yaw, look.pitch], distance: d.length(), reach, feet: character.feet.toArray(), up: character.up.toArray(), roll };
     },
     screen() {
       return mounted && { width: mounted.width, height: mounted.height, transform: mounted.matrix, station: stationKey(o.stations[mounted.station]) };
