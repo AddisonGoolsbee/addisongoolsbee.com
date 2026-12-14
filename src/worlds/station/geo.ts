@@ -45,6 +45,26 @@ export class Builder {
     this.pairs.push(false);
   }
 
+  add(g: THREE.BufferGeometry, glow = 0) {
+    const p = g.getAttribute("position");
+    const c = g.getAttribute("color");
+    const at = (i: number): V3 => [p.getX(i), p.getY(i), p.getZ(i)];
+    const plane = (i: number) => {
+      const n = new THREE.Vector3(...at(i + 1)).sub(new THREE.Vector3(...at(i))).cross(new THREE.Vector3(...at(i + 2)).sub(new THREE.Vector3(...at(i)))).normalize();
+      return [n.x, n.y, n.z, n.dot(new THREE.Vector3(...at(i)))];
+    };
+    let last: number[] | null = null;
+    for (let i = 0; i < p.count; i += 3) {
+      this.tri(at(i), at(i + 1), at(i + 2), new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)), glow);
+      const here = plane(i);
+      const prev = last;
+      if (prev && here.every((v, k) => Math.abs(v - prev[k]) < 1e-4)) {
+        this.pairs[this.pairs.length - 1] = true;
+        last = null;
+      } else last = here;
+    }
+  }
+
   quad(a: V3, b: V3, c: V3, d: V3, col: THREE.Color, glow = 0) {
     this.tri(a, b, c, col, glow);
     this.tri(a, c, d, col, glow);

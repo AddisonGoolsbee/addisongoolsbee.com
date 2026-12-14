@@ -83,7 +83,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
     }
   };
   yield;
-  const podHull = convexGeometry(view.pod.shell.geometry, 32);
+  const podHull = convexGeometry(view.pod.hull, 32);
   let podBody: Body | null = null;
   const placePod = (pod: THREE.Object3D) => {
     if (podBody) world.remove(podBody);
