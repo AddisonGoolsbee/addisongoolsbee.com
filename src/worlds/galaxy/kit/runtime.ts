@@ -81,6 +81,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   let last = o.planets[0].id;
   let checkpoint: Record<string, string> = {};
   let lostT = 0;
+  let parked = false;
   let flight: (Bloom & { left: number; steer: number }) | null = null;
   let dying = -1;
   let deathReason = "";
@@ -267,7 +268,7 @@ export function* buildRuntime(o: RuntimeOptions) {
     return s;
   };
 
-  const openBloom = (b: Bloom) => o.lit.size >= b.need;
+  const openBloom = (b: Bloom) => o.lit.size >= b.need && !b.shut?.();
 
   const land = (spot: Spot) => {
     character.teleport(spot.at.clone().addScaledVector(spot.up, 0.05), spot.up);
@@ -360,7 +361,7 @@ export function* buildRuntime(o: RuntimeOptions) {
       if (dying > 0.32) respawn();
       return;
     }
-    lostT = !flight && !character.launched && current === "space" ? lostT + h : 0;
+    lostT = !flight && !character.launched && !parked && current === "space" ? lostT + h : 0;
     if (lostT > LOST || p.length() > FAR) die("space");
     const feet = character.feet;
     for (const hz of hazards) {
@@ -515,6 +516,9 @@ export function* buildRuntime(o: RuntimeOptions) {
       if (on === skyOn) return;
       skyOn = on;
       for (const fn of skies) fn(on);
+    },
+    park(on: boolean) {
+      parked = on;
     },
     away() {
       for (const id of places) pocket.at(id, false);

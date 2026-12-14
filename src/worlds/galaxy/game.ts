@@ -9,7 +9,6 @@ import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
 import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, routed, type Exit, type Hop } from "./exits";
 import { awardTrophy } from "../../trophies";
-import { edgeOpen } from "../../secrets/keys";
 import { createHook } from "./hook";
 import { createKit } from "./kit/art";
 import { buildRuntime } from "./kit/runtime";
@@ -162,7 +161,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       note(`fly:${b.id}`);
       const found = exitOf.get(b.id);
       const exit = found && routed(found);
-      if (exit && edgeOpen(exit.edge, "galaxy") && (exit.edge !== "moon-pad" || ctx.ready("moon"))) depart(exit);
+      if (exit && (exit.edge !== "moon-pad" || ctx.ready("moon"))) depart(exit);
     },
     onDie: (reason) => {
       deaths++;
@@ -256,6 +255,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const hold = (x: Exit) => {
     const velocity = endOf(x).velocity;
     pin = character.body.position.clone();
+    runtime.park(true);
     hand = { edge: x.edge, pose: () => ({ position: arr(camera.position), look: arr(camera.getWorldDirection(new Vector3())), velocity }) };
   };
 
@@ -554,6 +554,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       homing = null;
       shrink = null;
       pin = null;
+      runtime.park(false);
       hand = null;
       blend = -1;
       sized = false;

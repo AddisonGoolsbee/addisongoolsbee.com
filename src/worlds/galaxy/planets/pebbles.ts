@@ -63,7 +63,8 @@ export const pebbles: Planet = {
     const thorny = 2;
     const tc = centers[thorny];
     const fromPrev = toward(tc, centers[1]);
-    for (const d of [fromPrev, mix([up, 1], [fromPrev, 0.35]), mix([up, -1], [fromPrev, 0.35])]) {
+    const safe = toward(tc, centers[3]).cross(up).normalize();
+    for (const d of [fromPrev, mix([up, 0.55], [fromPrev, 0.35], [safe, -1]), mix([up, -1], [fromPrev, 0.35])]) {
       const s = on(tc, RADII[thorny], d);
       const m = thistle(b.kit, 0.85);
       orient(m, s);
@@ -71,7 +72,6 @@ export const pebbles: Planet = {
       const at = s.at.clone();
       b.hazard({ kind: "thistle", at, radius: 0.95, hit: (feet) => feet.distanceTo(at) < 0.75 });
     }
-    const safe = toward(tc, centers[3]).cross(up).normalize();
     b.glint(on(tc, RADII[thorny], safe));
     const toDivot = facing(tc, DIVOT.center, 0.6);
     b.bloom({ id: "pebbles-divot", pad: on(tc, RADII[thorny], toDivot), to: "divot:pebbles", tint: "go" });

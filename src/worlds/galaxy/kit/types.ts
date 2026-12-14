@@ -22,6 +22,7 @@ export interface Bloom {
   tint: string;
   leave?: string;
   hidden?: () => boolean;
+  shut?: () => boolean;
 }
 
 export interface Beacon {
