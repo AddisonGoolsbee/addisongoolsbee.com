@@ -33,11 +33,7 @@ export default function Panel(props: { payoff: string }) {
       if (path[0] instanceof Element && path[0].closest("a[href], button")) closeFree();
       else setOpened(false);
     };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpened(false);
-    };
     window.addEventListener("pointerdown", outside, true);
-    panel.addEventListener("keydown", esc);
     onCleanup(() => window.removeEventListener("pointerdown", outside, true));
     requestAnimationFrame(() => panel.focus({ preventScroll: true }));
   });

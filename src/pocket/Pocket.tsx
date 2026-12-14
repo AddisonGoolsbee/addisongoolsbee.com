@@ -92,7 +92,14 @@ export default function Pocket() {
   createEffect(() => {
     if (!opened()) return;
     const giveBack = borrowLook();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpened(false);
+    };
+    window.addEventListener("keydown", esc, true);
     onCleanup(() => {
+      window.removeEventListener("keydown", esc, true);
       giveBack(!takeFree());
       if (looking() && document.activeElement === host) host.blur();
     });
