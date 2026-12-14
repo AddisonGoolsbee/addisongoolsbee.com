@@ -7,7 +7,7 @@ import { unseal } from "../places";
 import { SEALED_BY_WORD } from "../sealed";
 import { setNameStep } from "./nameStep";
 import { wordUnlock } from "../words";
-import { AFFINE, affine, aristocrat, baconian, rot13, toBinary, toHex, vigenere } from "./ciphers";
+import { AFFINE, affine, aristocrat, ARISTOCRAT, baconian, rot13, toBinary, toHex, vigenere, VIGENERE } from "./ciphers";
 
 const link = (id: string) => decryptWithPassword(SEALED_BY_WORD[id], currentDecoderSecret()!);
 
@@ -52,8 +52,11 @@ export async function cookie(step: number) {
   if (step === 4) await (await caches.open("cookie jar")).put("/cookie", new Response(toBinary(next)));
   if (step === 5) localStorage.setItem("cookie", baconian(next));
   if (step === 6) idb({ ...AFFINE, cookie: affine(next) });
-  if (step === 7) await (await caches.open("cookie jar")).put("/cookie", new Response(vigenere(next, ate), { headers: { key: "the cookie you just ate" } }));
-  if (step === 8) sessionStorage.setItem("cookie", aristocrat(quote(next)));
+  if (step === 7) await (await caches.open("cookie jar")).put("/cookie", new Response(`${VIGENERE}\n${vigenere(next, ate)}`));
+  if (step === 8) {
+    sessionStorage.setItem("cookie", aristocrat(quote(next)));
+    sessionStorage.setItem("cookie hint", ARISTOCRAT);
+  }
   showSecretMessage(step >= FIRST_AGAIN ? STORED_AGAIN : STORED, 4000);
 }
 
