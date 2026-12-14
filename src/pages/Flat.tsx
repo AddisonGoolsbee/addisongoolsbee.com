@@ -22,8 +22,8 @@ export default function Flat() {
   const root = () => page.querySelector<HTMLElement>(":scope > .sky");
 
   const done = () => {
-    setLeaving(false);
     setSphere(null);
+    setLeaving(false);
     if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
     focus = null;
   };

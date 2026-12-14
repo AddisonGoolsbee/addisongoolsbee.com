@@ -20,6 +20,9 @@ async function backHome(page: Page) {
   await expect(sphere(page)).toHaveCount(0, { timeout: 15_000 });
   await expect(flat(page)).toHaveCSS("visibility", "visible");
   expect(await flat(page).evaluate((el) => el.getAttribute("style") ?? "")).not.toMatch(/transform|position/);
+  await page.waitForTimeout(600);
+  await expect(flat(page)).toHaveCSS("visibility", "visible");
+  await expect(flat(page)).toHaveCSS("opacity", "1");
 }
 
 async function zoomOut(page: Page) {

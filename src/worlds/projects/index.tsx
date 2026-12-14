@@ -127,7 +127,6 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       await page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards" }).finished;
       if (stage.leaving()) return;
       hide(page, true);
-      page.getAnimations().forEach((a) => a.cancel());
       outsiders.hide();
       return;
     }
@@ -232,6 +231,7 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
     if (linked) show(linked.index);
     document.title = TITLE;
     onCleanup(() => {
+      page.getAnimations().forEach((a) => a.cancel());
       pin(page, false);
       hide(page, false);
       document.title = title;
