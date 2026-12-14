@@ -630,7 +630,7 @@ test.describe("the moon", () => {
 
   test("looking down on the rungs, W climbs down the one shaft into the vault without a cut", async ({ page }) => {
     await onRungs(page, { ...RUNGS_UP, offset: [0.3, -1.2, 0], pitch: -0.9, velocity: [0, 0, 0] });
-    await page.waitForFunction(() => ["vault", "galaxy"].every((id) => window.__realm!.stats().ready.includes(id)), null, { timeout: 60_000 });
+    await page.waitForFunction(() => (["vault", "galaxy"] as const).every((id) => window.__realm!.stats().ready.includes(id)), null, { timeout: 60_000 });
     await page.keyboard.down("KeyW");
     await expect(world(page)).toHaveAttribute("data-climb", "rungs");
     await expect(page).toHaveURL(/\/vault$/, { timeout: 30_000 });
