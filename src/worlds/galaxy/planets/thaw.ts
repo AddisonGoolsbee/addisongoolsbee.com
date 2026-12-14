@@ -16,7 +16,7 @@ export const NORTH = AWAY.clone().cross(MINOR).normalize();
 const SOUTH_EAST = MINOR.clone();
 
 export const SPIRE = { height: 10.5, width: 1.4, top: 3, steps: 7, rise: 1.3, out: 2.4, step: 1.6, turn: Math.PI / 3 };
-export const CHUTE = { from: Math.PI / 2 + 0.14, to: Math.PI + 0.37, lip: 4.8, kick: 0.5, width: 2.4, thick: 0.3, segments: 10, gaps: [3, 6], top: 10.5, drag: 0.03, need: 6.5, fling: 7, lift: 3 };
+export const CHUTE = { from: Math.PI / 2 + 0.14, to: Math.PI + 0.37, lip: 4.8, kick: 0.5, width: 2.4, thick: 0.3, segments: 10, gaps: [3, 6], step: 1.4, top: 10.5, drag: 0.03, need: 5, fling: 7, lift: 3 };
 export const SPIKES = { inner: 0.65, outer: 1.12, height: 3.1 };
 export const SHRINE = { tilt: 0.2, pillar: 1 };
 
@@ -82,7 +82,7 @@ export function chuteParts() {
     if (CHUTE.gaps.includes(i)) continue;
     const t0 = CHUTE.from + ((CHUTE.to - CHUTE.from) * i) / n;
     const t1 = CHUTE.from + ((CHUTE.to - CHUTE.from) * (i + 1)) / n;
-    const a = chutePoint(t0);
+    const a = chutePoint(t0).addScaledVector(chuteDir(t0), CHUTE.gaps.includes(i - 1) ? CHUTE.step : 0);
     const b = chutePoint(t1);
     const forward = b.clone().sub(a).normalize();
     const radial = a.clone().add(b).normalize();
@@ -240,7 +240,7 @@ export const thaw: Planet = {
         const v = b.character.body.velocity;
         coreBody.pointVelocity(b.character.body.position, base);
         const fast = v.clone().sub(base).projectOnPlane(up).length() >= CHUTE.need;
-        if (fast && above > -0.6 && above < 2 && Math.abs(feet.dot(MINOR)) < CHUTE.width / 2 + 0.6) {
+        if (fast && above > -0.6 && above < 4.5 && Math.abs(feet.dot(MINOR)) < CHUTE.width / 2 + 0.6) {
           v.copy(base).addScaledVector(chuteDir(CHUTE.to + Math.PI / 2).projectOnPlane(up).normalize(), CHUTE.fling).addScaledVector(up, CHUTE.lift);
           b.note("thaw:fling");
         }
