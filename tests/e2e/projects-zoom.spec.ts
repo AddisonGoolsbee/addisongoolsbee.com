@@ -109,3 +109,38 @@ test("reduced motion crossfades instead of zooming", async ({ page }) => {
   await page.getByTestId("projects-home").click();
   await backHome(page);
 });
+
+test("the Clappy Plant rides the page into its tile, and climbs and rings again after zooming back in", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", "10000");
+    localStorage.setItem("high-fives-seal", (10001 * 7919).toString(36));
+  });
+  await openHome(page);
+  const plant = page.getByTestId("plant");
+  await expect(plant).toHaveAttribute("data-height", "900");
+  const pot = () => page.waitForFunction(() => (window as any).__plant?.point("pot")).then((h) => h.jsonValue() as Promise<[number, number]>);
+  const [px, py] = await pot();
+  const live = await plant.evaluate((c: HTMLCanvasElement, [x, y]) => {
+    const r = c.getBoundingClientRect();
+    const g = document.createElement("canvas").getContext("2d")!;
+    g.drawImage(c, ((x - r.left) * c.width) / r.width, ((y - r.top) * c.height) / r.height, 1, 1, 0, 0, 1, 1);
+    return Array.from(g.getImageData(0, 0, 1, 1).data);
+  }, [px, py]);
+  expect(live[3]).toBe(255);
+  await zoomOut(page);
+  await expect(plant).toHaveCSS("visibility", "hidden");
+  const tile = await page.evaluate(([x, y]) => (window as any).__projects.shotPixel(x, y) as number[], [px, py]);
+  expect(Math.max(...[0, 1, 2].map((i) => Math.abs(tile[i] - live[i])))).toBeLessThan(40);
+  await clickTile(page);
+  await backHome(page);
+  await expect(plant).toHaveCSS("visibility", "visible");
+  expect(await plant.evaluate((c) => c.parentElement!.style.transform)).toBe("");
+  const [qx, qy] = await pot();
+  await page.mouse.click(qx, qy);
+  await expect.poll(() => page.evaluate(() => (window as any).__sfx.fired as string[])).toContain("plant.pot");
+  await page.mouse.move(1400, 450);
+  await page.mouse.wheel(0, -300);
+  await expect(plant).toHaveAttribute("data-climb", "300");
+  await expect(page.locator(".sky").first()).toHaveCSS("top", "300px");
+});
