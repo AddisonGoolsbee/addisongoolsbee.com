@@ -212,7 +212,7 @@ const labEntries: Entry[] = [labOf("impact", "impact", (s) => s.impact(8, 1)), l
 
 const galaxyOf = group("galaxy", galaxy, (s) => s.dispose());
 const galaxyEntries: Entry[] = [
-  galaxyOf("jump", "impact", (s) => s.jump()),
+  galaxyOf("jump", "typing", (s) => s.jump()),
   galaxyOf("long", "impact", (s) => s.long()),
   galaxyOf("high", "impact", (s) => s.high()),
   galaxyOf("spin", "typing", (s) => s.spin()),
