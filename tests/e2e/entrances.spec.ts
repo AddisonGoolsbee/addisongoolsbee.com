@@ -22,7 +22,7 @@ const record = (page: Page) =>
       const plant = document.querySelector<HTMLElement>("[data-testid=plant]");
       const top = (sel: string) => root?.querySelector(sel)?.getBoundingClientRect().top;
       if (plant || root) out.push({ plant: plant ? [Number(plant.dataset.height), plant.dataset.entering ?? ""] : undefined, pouch: top(".pk-pouch"), juke: top(".jb-button") });
-      if (out.length < 600) requestAnimationFrame(tick);
+      if (performance.now() < 30_000) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
@@ -51,6 +51,7 @@ test("the pouch and jukebox slide up from the bottom like the nav slides down", 
   const pouch = page.getByTestId("pocket-pouch");
   await expect(pouch).toBeVisible();
   await expect(page.getByTestId("jukebox")).toBeVisible();
+  await expect(page.locator(".animate-navBar")).toBeVisible();
   const timing = await page.evaluate(() => {
     const root = document.querySelector("[data-testid=pocket]")!.shadowRoot!;
     const of = (el: Element) => {
@@ -94,8 +95,7 @@ test("reduced motion skips every entrance", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("pocket-pouch")).toBeVisible();
   await expect(page.getByTestId("plant")).toHaveAttribute("data-height", "900");
-  const seen = await samples(page);
-  expect(seen.find((s) => s.plant)!.plant).toEqual([900, "0"]);
+  await expect.poll(async () => (await samples(page)).find((s) => s.plant)?.plant).toEqual([900, "0"]);
   const anim = await page.evaluate(() => document.querySelector("[data-testid=pocket]")!.shadowRoot!.getAnimations().filter((a) => (a as CSSAnimation).animationName === "pk-rise").length);
   expect(anim).toBe(0);
 });
