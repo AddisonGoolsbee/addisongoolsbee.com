@@ -33,6 +33,7 @@ afterAll(() => void vi.useRealTimers());
 const { pocket } = await import("../../src/pocket");
 const hf = await import("../../src/secrets/spots/highfives");
 const up = await import("../../src/secrets/spots/upgrades");
+const { message } = await import("../../src/utils/message");
 const { countHighFive, GAP_MS, HIGH_FIVES_STORE, LADDER, myHighFives, nextStep, readHighFives, stepId } = hf;
 
 const press = () => {
@@ -74,7 +75,8 @@ describe("high five ladder", () => {
       pressTo(r.count - 1, r.count);
       expect(pocket.found(r.id), String(r.count)).toBe(true);
       const next = LADDER[i + 1]?.count;
-      expect(said.at(-1)).toBe(r.message ?? (next ? `Next thing at ${next.toLocaleString()}.` : undefined));
+      if (r.count === 102_400) expect(message()).toBe("Something came in the mail.");
+      else expect(said.at(-1)).toBe(r.message ?? (next ? `Next thing at ${next.toLocaleString()}.` : undefined));
     }
     expect(LADDER[0].message).toBe("You got the Clappy Plant");
     said.length = 0;

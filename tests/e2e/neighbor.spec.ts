@@ -1,5 +1,5 @@
 import { test, expect } from "../support/fixtures";
-import { openHome } from "../support/site";
+import { openHome, secretMessage } from "../support/site";
 import type { Page } from "@playwright/test";
 
 type Point = [number, number, number];
@@ -62,12 +62,37 @@ test("a hundred and two thousand four hundred high fives mail a noise complaint"
   await page.getByRole("button", { name: "High five" }).click();
   const letter = page.getByTestId("neighbor-letter");
   await expect(letter).toHaveAttribute("data-letter", "complaint");
+  await expect(secretMessage(page)).toHaveText("Something came in the mail.");
   await expect(letter).toHaveAttribute("data-phase", "open", { timeout: 6_000 });
   await expect(letter).toContainText("I'M PISSED.");
+  await expect(secretMessage(page)).toHaveCSS("opacity", "0");
   await shot(page, "letter-complaint");
   await page.getByTestId("neighbor-letter-close").click();
   await expect(letter).toHaveCount(0, { timeout: 3_000 });
   expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-noise-complaint"))).toBe(true);
+});
+
+test("a visitor already past both rungs gets the complaint on the next press and the cease and desist on the one after", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", "500000");
+    localStorage.setItem("high-fives-seal", ((500000 + 1) * 7919).toString(36));
+  });
+  await openHome(page);
+  const letter = page.getByTestId("neighbor-letter");
+  const press = page.getByRole("button", { name: "High five" });
+  await press.click();
+  await expect(letter).toHaveAttribute("data-letter", "complaint");
+  await expect(letter).toHaveAttribute("data-phase", "open", { timeout: 6_000 });
+  await page.getByTestId("neighbor-letter-close").click();
+  await expect(letter).toHaveCount(0, { timeout: 3_000 });
+  expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-cease-and-desist"))).toBe(false);
+  await press.click();
+  await expect(letter).toHaveAttribute("data-letter", "cease");
+  await expect(secretMessage(page)).toHaveText("Something came in the mail. It looks official.");
+  await expect(letter).toHaveAttribute("data-phase", "open", { timeout: 6_000 });
+  await expect(secretMessage(page)).toHaveCSS("opacity", "0");
+  await shot(page, "letter-cease");
 });
 
 test("the neighbor talks through the door, opens it for the cease and desist, and you walk in", async ({ page }) => {
