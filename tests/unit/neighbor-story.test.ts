@@ -108,8 +108,12 @@ describe("neighbor moves out", () => {
     expect(nextMail(RUNGS.postcard - 1, has)).toBeNull();
     expect(nextMail(RUNGS.postcard, has)).toBe("postcard");
     found.add(POSTCARD);
-    expect(nextMail(10_000_000, has)).toBeNull();
+    expect(nextMail(RUNGS.invite - 1, has)).toBeNull();
+    expect(nextMail(RUNGS.invite, has)).toBe("invite");
+    found.add(LETTERS.invite);
+    expect(nextMail(1e12, has)).toBeNull();
     expect(RUNGS.postcard).toBe(1_638_400);
+    expect(RUNGS.invite).toBe(6_553_600);
   });
 
   it("the postcard moves him out: door open, no more talk through it", () => {
