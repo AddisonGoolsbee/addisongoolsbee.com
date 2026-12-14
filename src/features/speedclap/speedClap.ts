@@ -1,9 +1,9 @@
 import { createEffect, createRoot, createSignal, on } from "solid-js";
-import { readHighFives } from "../../secrets/spots/highfives";
 import { currentLooks, hideMoves, showMoves, type Move } from "../../secrets/look";
 import { meter, type Change } from "./rate";
-import { onClap, speedClapperUnlocked } from "./source";
+import { beatTheRecord, onClap, speedClapperUnlocked } from "./source";
 import { SPEED_CLAP_GIF, SPEED_CLAPPER, SPEED_CLAPPER_BLURB } from "./constants";
+import { BEAT_THE_RECORD } from "../../trophies/gates";
 
 const BEST_STORE = "clap-best";
 
@@ -13,15 +13,9 @@ const m = meter(Number(localStorage.getItem(BEST_STORE)) || 0);
 const [live, setLive] = createSignal(0);
 const [best, setBest] = createSignal(m.best);
 const [cheering, setCheering] = createSignal(false);
-export const clapsPerSecond = live;
+export const shownClapRate = live;
 export const bestClapsPerSecond = best;
 export const crowdCheering = cheering;
-
-const beaten = new Set<() => void>();
-export function onBeatTheRecord(fn: () => void) {
-  beaten.add(fn);
-  return () => void beaten.delete(fn);
-}
 
 let frame = 0;
 function settle(change: Change) {
@@ -31,7 +25,7 @@ function settle(change: Change) {
   }
   if (change === "start") {
     setCheering(true);
-    for (const fn of beaten) fn();
+    beatTheRecord();
   } else if (change === "stop") setCheering(false);
 }
 
@@ -47,7 +41,6 @@ export function clap(at: number) {
   frame ||= requestAnimationFrame(step);
 }
 
-readHighFives();
 createRoot(() =>
   createEffect(
     on(speedClapperUnlocked, (unlocked, was) => {
@@ -67,6 +60,6 @@ if (import.meta.env.DEV) {
       if (rate > 0) faking = window.setInterval(() => clap(performance.now()), 1000 / rate);
     },
   };
-  onBeatTheRecord(() => hook.records++);
+  window.addEventListener(BEAT_THE_RECORD, () => hook.records++);
   (window as unknown as { __speedClap: typeof hook }).__speedClap = hook;
 }

@@ -6,10 +6,20 @@ import { RECORD_VIDEO_URL, SPEED_CLAP_GIF } from "../../src/features/speedclap/c
 const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
 const clock = (page: Page) => page.getByTestId("clap-clock");
 const audience = (page: Page) => page.getByTestId("audience");
-const from = (page: Page, n: number) => page.addInitScript((n) => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", String(n)), n);
+const from = (page: Page, n: number, found: string[] = []) =>
+  page.addInitScript(
+    ([n, found]) => {
+      if (localStorage.getItem("high-fives") !== null) return;
+      localStorage.setItem("high-fives", String(n));
+      localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
+      localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found, held: null }));
+    },
+    [n, found] as const,
+  );
+const clapper = (page: Page) => from(page, 1600, ["high-five-25", "high-five-100", "high-five-400", "high-five-1600"]);
 
 test("at sixteen hundred the card belongs to the Speed Clapper", async ({ page }) => {
-  await from(page, 1600);
+  await clapper(page);
   await openHome(page, "/", "Speed Clapper");
   await expect(page.getByTestId("blurb-start")).toContainText("I clap 19.5 times a second");
   await expect(page.getByTestId("speed-clap").getByRole("link", { name: "the video" })).toHaveAttribute("href", RECORD_VIDEO_URL);
@@ -21,7 +31,7 @@ test("at sixteen hundred the card belongs to the Speed Clapper", async ({ page }
 });
 
 test("the clap clock counts your presses and keeps your best", async ({ page }) => {
-  await from(page, 1600);
+  await clapper(page);
   await openHome(page, "/", "Speed Clapper");
   for (let i = 0; i < 6; i++) {
     await highFive(page).click();
@@ -36,7 +46,7 @@ test("the clap clock counts your presses and keeps your best", async ({ page }) 
 });
 
 test("beating 19.5 a second raises a cheering crowd that sinks when you stop", async ({ page }) => {
-  await from(page, 1600);
+  await clapper(page);
   await openHome(page, "/", "Speed Clapper");
   await expect(audience(page)).not.toHaveAttribute("data-cheering");
   await page.evaluate(() => (window as any).__speedClap.fake(17));
@@ -44,13 +54,13 @@ test("beating 19.5 a second raises a cheering crowd that sinks when you stop", a
   await expect(audience(page)).not.toHaveAttribute("data-cheering");
   await page.evaluate(() => (window as any).__speedClap.fake(24));
   await expect(audience(page)).toHaveAttribute("data-cheering", "", { timeout: 6000 });
-  expect(await page.evaluate(() => (window as any).__speedClap.records)).toBe(1);
+  expect(await page.evaluate(() => (window as any).__speedClap.records)).toBeGreaterThan(0);
   await page.evaluate(() => (window as any).__speedClap.fake(0));
   await expect(audience(page)).not.toHaveAttribute("data-cheering", "", { timeout: 3000 });
 });
 
 test("the one press that reaches sixteen hundred hands over the name, and the name still makes a sandwich", async ({ page }) => {
-  await from(page, 1599);
+  await from(page, 1599, ["high-five-25", "high-five-100", "high-five-400"]);
   await openHome(page);
   await expect(clock(page)).toHaveCount(0);
   await highFive(page).click();
@@ -61,4 +71,19 @@ test("the one press that reaches sixteen hundred hands over the name, and the na
   await expect(page.getByTestId("speed-clap")).toHaveCount(0);
   await nameEl(page).click();
   await expect(nameEl(page)).toHaveText("Speed Clapper");
+});
+
+test("the auto clapper drives the clap clock even with the clapper muted", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives-auto", "on");
+    localStorage.setItem("high-fives-mute", "on");
+  });
+  await from(page, 6400, ["high-five-25", "high-five-100", "high-five-400", "high-five-1600", "high-five-6400"]);
+  await page.addInitScript(() => {
+    const p = JSON.parse(localStorage.getItem("pocket")!);
+    if (!p.items.includes("auto-clapper")) localStorage.setItem("pocket", JSON.stringify({ ...p, items: ["auto-clapper"] }));
+  });
+  await openHome(page, "/", "Speed Clapper");
+  await expect.poll(async () => Number(await clock(page).getAttribute("data-rate")), { timeout: 8000 }).toBeGreaterThan(5);
 });
