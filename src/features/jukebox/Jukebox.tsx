@@ -120,9 +120,16 @@ export function JukeboxPanel() {
       const path = e.composedPath();
       if (!path.includes(panel) && !path.some((el) => el instanceof HTMLElement && el.dataset.testid === "jukebox")) setJukeboxOpen(false);
     };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setJukeboxOpen(false);
+    };
     window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("keydown", esc, true);
     onCleanup(() => {
       window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("keydown", esc, true);
       seenSongs();
       sfx("panel.close");
     });
@@ -137,9 +144,6 @@ export function JukeboxPanel() {
       role="dialog"
       aria-label="Jukebox"
       tabindex="-1"
-      on:keydown={(e) => {
-        if (e.key === "Escape") setJukeboxOpen(false);
-      }}
     >
       <header class="jb-head">
         <h2>Jukebox</h2>
