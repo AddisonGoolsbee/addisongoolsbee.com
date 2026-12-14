@@ -96,6 +96,7 @@ export interface World {
     gap(): { lon: number; lat: number };
     ball(): { x: number; y: number; r: number; front: boolean };
     home(): { quad: number[]; front: boolean; trip: Trip | null; shot: boolean; lon: number; lat: number };
+    shotPixel(x: number, y: number): number[] | null;
     draw(): void;
   };
 }
@@ -243,6 +244,12 @@ export function createWorld(opts: WorldOptions): World {
   let alive = true;
   const quad = new Array<number>(8).fill(0);
   let quadFront = false;
+
+  const shotArea = (cw: number, ch: number): [number, number, number, number] => {
+    const f = fit();
+    const row = rowOf(home);
+    return [(0.5 - f.ex / row.w) * cw, (0.5 - (f.cy + f.ey) / row.h) * ch, (2 * f.ex * cw) / row.w, (2 * f.ey * ch) / row.h];
+  };
 
   const homeQuad = () => {
     const f = fit();
@@ -770,7 +777,6 @@ export function createWorld(opts: WorldOptions): World {
       shooting++;
       canvas.dataset.still = "false";
       try {
-        const f = fit();
         const row = rowOf(home);
         const cw = Math.round(SHOT_W * Math.min(1.5, Math.max(1, window.devicePixelRatio || 1)));
         const ch = Math.round((cw * row.h) / row.w);
@@ -780,9 +786,7 @@ export function createWorld(opts: WorldOptions): World {
         const g = c.getContext("2d")!;
         g.fillStyle = palette.night;
         g.fillRect(0, 0, cw, ch);
-        const x0 = (0.5 - f.ex / row.w) * cw;
-        const y0 = (0.5 - (f.cy + f.ey) / row.h) * ch;
-        await draw(g, x0, y0, (2 * f.ex * cw) / row.w, (2 * f.ey * ch) / row.h);
+        await draw(g, ...shotArea(cw, ch));
         if (!alive) return;
         const texture = new THREE.CanvasTexture(c);
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -827,6 +831,12 @@ export function createWorld(opts: WorldOptions): World {
       },
       home() {
         return { ...homeQuad(), trip: trip?.to ?? null, shot: !!shot, lon: homeAt.lon, lat: homeAt.lat };
+      },
+      shotPixel(px, py) {
+        const c = shot?.image as HTMLCanvasElement | undefined;
+        if (!c) return null;
+        const [x, y, w, h] = shotArea(c.width, c.height);
+        return Array.from(c.getContext("2d")!.getImageData(Math.floor(x + (px * w) / window.innerWidth), Math.floor(y + (py * h) / window.innerHeight), 1, 1).data);
       },
       draw() {
         place();

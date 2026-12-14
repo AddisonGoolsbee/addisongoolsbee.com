@@ -1,3 +1,5 @@
+import { followers, spot } from "./zoom";
+
 const XHTML = "http://www.w3.org/1999/xhtml";
 const META = new Set(["offset", "easing", "composite", "computedOffset"]);
 
@@ -86,6 +88,7 @@ export interface Capture {
   width: number;
   height: number;
   canvases: Map<HTMLCanvasElement, string>;
+  over: { image: HTMLCanvasElement; x: number; y: number; w: number; h: number }[];
 }
 
 // Call inside requestAnimationFrame, after the page's own loops have drawn: a WebGL canvas without preserveDrawingBuffer reads back blank later.
@@ -103,7 +106,17 @@ export function grab(root: HTMLElement, scale: number): Capture {
     g.drawImage(c, 0, 0, w, h);
     canvases.set(c, scratch.toDataURL("image/png"));
   }
-  return { width: innerWidth, height: innerHeight, canvases };
+  const over: Capture["over"] = [];
+  for (const c of followers().flatMap((el) => Array.from(el.querySelectorAll("canvas")))) {
+    if (!c.offsetWidth || !c.offsetHeight || !c.width || !c.height) continue;
+    const image = document.createElement("canvas");
+    image.width = Math.round(c.offsetWidth * scale);
+    image.height = Math.round(c.offsetHeight * scale);
+    image.getContext("2d")!.drawImage(c, 0, 0, image.width, image.height);
+    const [x, y] = spot(c);
+    over.push({ image, x, y, w: c.offsetWidth, h: c.offsetHeight });
+  }
+  return { width: innerWidth, height: innerHeight, canvases, over };
 }
 
 function copy(src: Element, dst: Element, freeze: Map<Element, Set<string>>, images: Promise<unknown>[], shot: Capture) {
@@ -173,4 +186,7 @@ export async function render(root: HTMLElement, shot: Capture, into: CanvasRende
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
   into.drawImage(img, x, y, w, h);
+  const sx = w / shot.width;
+  const sy = h / shot.height;
+  for (const o of shot.over) into.drawImage(o.image, x + o.x * sx, y + o.y * sy, o.w * sx, o.h * sy);
 }

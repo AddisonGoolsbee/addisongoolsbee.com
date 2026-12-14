@@ -30,7 +30,7 @@ export function hide(el: HTMLElement, hidden: boolean) {
 }
 
 const OUTSIDE =
-  "body > :not(#root):not(script):not(style):not([data-testid=pocket]):not([data-testid=sound-corner]):not([data-testid=handoff-overlay]):not([data-flat-keep]):not(:has([data-testid=projects-home])):not(:has([data-testid=lightbox]))";
+  "body > :not(#root):not(script):not(style):not([data-testid=pocket]):not([data-testid=sound-corner]):not([data-testid=handoff-overlay]):not([data-flat-keep]):not(:has([data-flat-follow])):not(:has([data-testid=projects-home])):not(:has([data-testid=lightbox]))";
 
 export function outside() {
   const style = document.createElement("style");
@@ -40,6 +40,50 @@ export function outside() {
     fade: () => (style.textContent = `${OUTSIDE} { opacity: 0 !important; transition: opacity 150ms linear !important; pointer-events: none !important; }`),
     hide: () => (style.textContent = `${OUTSIDE} { visibility: hidden !important; }`),
     remove: () => style.remove(),
+  };
+}
+
+export const followers = () => Array.from(document.querySelectorAll<HTMLElement>("body > :not(#root) [data-flat-follow]"));
+
+export function spot(el: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  for (let e: Element | null = el; e instanceof HTMLElement; e = e.offsetParent) {
+    x += e.offsetLeft;
+    y += e.offsetTop;
+  }
+  return [x, y];
+}
+
+export function follow(page: HTMLElement) {
+  const style = document.createElement("style");
+  style.dataset.snapshotSkip = "";
+  style.textContent = "[data-flat-follow][data-flat-hidden] { visibility: hidden !important; }";
+  document.head.append(style);
+  const sync = () => {
+    const t = page.style.transform;
+    const on = !!t && t !== "none";
+    for (const el of followers()) {
+      const [x, y] = spot(el);
+      el.style.transform = on ? t : "";
+      el.style.transformOrigin = on ? `${-x}px ${-y}px` : "";
+      el.style.opacity = page.style.opacity;
+      el.toggleAttribute("data-flat-hidden", page.style.visibility === "hidden");
+      el.inert = page.inert;
+    }
+  };
+  const watch = new MutationObserver(sync);
+  watch.observe(page, { attributes: true, attributeFilter: ["style", "inert"] });
+  watch.observe(document.body, { childList: true });
+  sync();
+  return () => {
+    watch.disconnect();
+    style.remove();
+    for (const el of followers()) {
+      for (const p of ["transform", "transform-origin", "opacity"]) el.style.removeProperty(p);
+      el.removeAttribute("data-flat-hidden");
+      el.inert = false;
+    }
   };
 }
 
