@@ -1,17 +1,17 @@
-import { BoxGeometry, CatmullRomCurve3, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
-import { TriMesh, box, capsule, zone } from "../../../engine/physics3d";
+import { Box3, BoxGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
+import { TriMesh, box, capsule, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, paint, toon, withOutline } from "../../../engine/style";
 import { Y, shaded } from "../kit/art";
-import { G, lift, toward } from "../kit/place";
-import type { Planet, Spot } from "../kit/types";
-import { EWER, LOCKET, TIDE } from "../layout";
+import { G, lift } from "../kit/place";
+import type { Builder, Planet, Spot } from "../kit/types";
+import { EWER, TIDE } from "../layout";
 
 const C = EWER.center;
 const DEG = Math.PI / 180;
-const TO_LOCKET = toward(C, LOCKET.center);
-const TO_TIDE = toward(C, TIDE.center);
+const TO_TIDE = TIDE.center.clone().sub(C).normalize();
+const S = 1.5;
 
-export const AXIS = TO_LOCKET.clone().add(TO_TIDE).normalize();
+export const AXIS = new Vector3(-1, 0, 0);
 const SIDE = TO_TIDE.clone().addScaledVector(AXIS, -TO_TIDE.dot(AXIS)).normalize();
 const ACROSS = AXIS.clone().cross(SIDE).normalize();
 
@@ -22,7 +22,7 @@ export const around = (polar: number, az: number) =>
     .addScaledVector(ACROSS, Math.sin(polar * DEG) * Math.sin(az * DEG))
     .normalize();
 
-export const PROFILE: [number, number][] = [
+const RAW: [number, number][] = [
   [0, -5.45],
   [1.5, -5.3],
   [2.7, -4.85],
@@ -43,6 +43,8 @@ export const PROFILE: [number, number][] = [
   [0, 6.0],
 ];
 
+export const PROFILE = RAW.map(([x, y]): [number, number] => [x * S, y * S]);
+
 export const reach = (d: Vector3) => {
   const ry = d.dot(AXIS);
   const rx = Math.sqrt(Math.max(0, 1 - ry * ry));
@@ -62,7 +64,7 @@ export const reach = (d: Vector3) => {
 
 export const ground = (d: Vector3): Spot => ({ at: C.clone().addScaledVector(d, reach(d)), up: d.clone() });
 
-export const SLOSH = { level: 4.7, rise: 0.15, tilt: 0.9, period: 10, calm: 16, sunk: 0.15 };
+export const SLOSH = { level: 4.7 * S, rise: 0.15 * S, tilt: 0.9 * S, period: 10, calm: 16, sunk: 0.15 };
 
 export function sloshAt(t: number, reduced: boolean, center = new Vector3()) {
   const phi = (2 * Math.PI * t) / (reduced ? SLOSH.calm : SLOSH.period);
@@ -70,19 +72,19 @@ export function sloshAt(t: number, reduced: boolean, center = new Vector3()) {
   return { center, radius: SLOSH.level + SLOSH.rise * Math.sin(2 * phi + 0.6), phi };
 }
 
-export const LAMP = around(80, 110);
-
-export const SPOUT = { az: 75, polar: 32, length: 3, width: 1.4, thick: 0.35, top: 6.3, pad: 39.5 };
+export const SPOUT = { az: 75, polar: 32, length: 3 * S, width: 1.4 * S, thick: 0.35 * S, top: 6.3 * S, pad: 39.5 };
 const HANDLE_AZ = 255;
-const HANDLE: [number, number][] = [
-  [2.9, 5.0],
-  [4.1, 4.75],
-  [5.1, 4.0],
-  [5.6, 2.9],
-  [5.6, 1.7],
-  [4.95, 0.5],
-];
-const GRIP = 0.6;
+const HANDLE = (
+  [
+    [2.9, 5.0],
+    [4.1, 4.75],
+    [5.1, 4.0],
+    [5.6, 2.9],
+    [5.6, 1.7],
+    [4.95, 0.5],
+  ] as [number, number][]
+).map(([rho, y]): [number, number] => [rho * S, y * S]);
+const GRIP = 0.6 * S;
 
 const handlePoint = ([rho, y]: [number, number]) => C.clone().addScaledVector(AXIS, y).addScaledVector(around(90, HANDLE_AZ), rho);
 
@@ -93,6 +95,70 @@ export const handleTop = (i: number): Spot => {
 };
 
 const basis = (up: Vector3, along: Vector3) => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(along).normalize(), up, along));
+
+const X = new Vector3(1, 0, 0);
+export const DRUM = { inner: 5.5, outer: 6.5, back: 0.8, length: 9, ring: 1.5, deck: 0.3, staves: 16, omega: 0.4, calm: 0.28, spin: 2.19, box: 4.8, axle: 0.45, axleReach: 1.4, rails: 3, railHigh: 0.6 };
+const D = C.clone().addScaledVector(AXIS, -reach(AXIS.clone().negate()) - 0.03);
+const TOTAL = DRUM.back + DRUM.length;
+const FLOOR = DRUM.inner - DRUM.deck;
+const STAVE_END = DRUM.back + DRUM.length - DRUM.ring;
+const AXLE_END = TOTAL - DRUM.ring - 0.6;
+const radial = (angle: number) => new Vector3(0, Math.cos(angle), Math.sin(angle));
+export const drumPoint = (x: number, angle: number, r: number) => D.clone().addScaledVector(X, x).addScaledVector(radial(angle), r);
+export const floorSpot = (x: number, angle: number, h = 0): Spot => ({ at: drumPoint(x, angle, FLOOR - h), up: radial(angle).negate() });
+export const DRUM_SPOTS = {
+  axis: D.clone(),
+  mouth: floorSpot(TOTAL - DRUM.ring / 2, Math.PI),
+  out: floorSpot(TOTAL - DRUM.ring / 2, Math.PI * 0.5),
+  checkpoint: floorSpot(TOTAL - DRUM.ring / 2, Math.PI * 1.5),
+  rim: { at: drumPoint(TOTAL - 1.2, 0, DRUM.outer), up: radial(0) } as Spot,
+  lip: { at: drumPoint(TOTAL, Math.PI * 1.5, (FLOOR + DRUM.outer) / 2), up: X.clone() } as Spot,
+  lamp: { at: D.clone().addScaledVector(X, AXLE_END + DRUM.axle), up: X.clone() } as Spot,
+  rails: Array.from({ length: DRUM.rails }, (_, i) => Math.PI * 1.25 + (i * Math.PI * 2) / DRUM.rails),
+};
+export const turnAt = (t: number, reduced: boolean) => t * (reduced ? DRUM.calm : DRUM.omega);
+export const railHit = (p: Vector3) => {
+  const d = p.clone().sub(D);
+  if (d.x < DRUM.back || d.x > STAVE_END) return false;
+  const r = Math.hypot(d.y, d.z);
+  if (r > FLOOR + 0.15 || r < FLOOR - DRUM.railHigh - 0.2) return false;
+  const a = Math.atan2(d.z, d.y);
+  return DRUM_SPOTS.rails.some((rail) => Math.abs(Math.atan2(Math.sin(a - rail), Math.cos(a - rail))) * r < 0.45);
+};
+
+export function drumGeometry() {
+  const pts = [
+    [0, 0],
+    [DRUM.outer, 0],
+    [DRUM.outer, TOTAL],
+    [FLOOR, TOTAL],
+    [FLOOR, STAVE_END],
+    [DRUM.inner, STAVE_END],
+    [DRUM.inner, DRUM.back],
+    [0, DRUM.back],
+  ].map(([r, y]) => new Vector2(r, y));
+  return new LatheGeometry(pts, 20);
+}
+const drumMatrix = () => new Matrix4().compose(D, new Quaternion().setFromUnitVectors(Y, X), new Vector3(1, 1, 1));
+
+function rail(b: Builder, angle: number) {
+  const g = new Group();
+  const length = STAVE_END - DRUM.back;
+  const bar = shaded(b.kit, new BoxGeometry(0.3, 0.2, length), "berry", 0.06);
+  bar.position.set(0, 0.1, 0);
+  g.add(bar);
+  const spike = paint(faceted(new ConeGeometry(0.11, DRUM.railHigh, 4).translate(0, DRUM.railHigh / 2, 0)), "berry", 0.12);
+  for (let z = -length / 2 + 0.2; z < length / 2; z += 0.34) {
+    const m = new Mesh(spike, b.kit.lit);
+    m.position.set(Math.sin(z * 7) * 0.08, 0.1, z);
+    m.rotation.set(Math.sin(z * 3.1) * 0.25, z, Math.cos(z * 2.3) * 0.25);
+    g.add(m);
+  }
+  const up = radial(angle).negate();
+  g.position.copy(drumPoint(DRUM.back + length / 2, angle, FLOOR));
+  g.quaternion.copy(basis(up, X));
+  return g;
+}
 
 export const ewer: Planet = {
   id: "ewer",
@@ -108,12 +174,13 @@ export const ewer: Planet = {
     const jug = withOutline(
       new Mesh(
         paint(faceted(lathe()), "moon", 0.06, (p) => {
-          const rho = Math.hypot(p.x, p.z);
-          if (p.y > 5.8 && rho < 1.5) return color("ink");
-          if (p.y > 5.2) return color("gold");
-          if (p.y > 2.3 && p.y < 2.9) return color("gold-deep");
-          if (p.y < -4.5) return color("dusk");
-          if (Math.abs(p.y) < 1.6 && Math.sin(Math.atan2(p.z, p.x) * 7 + p.y * 2.2) > 0.82) return color("lagoon-deep");
+          const rho = Math.hypot(p.x, p.z) / S;
+          const y = p.y / S;
+          if (y > 5.8 && rho < 1.5) return color("ink");
+          if (y > 5.2) return color("gold");
+          if (y > 2.3 && y < 2.9) return color("gold-deep");
+          if (y < -4.5) return color("dusk");
+          if (Math.abs(y) < 1.6 && Math.sin(Math.atan2(p.z, p.x) * 7 + y * 2.2) > 0.82) return color("lagoon-deep");
           return null;
         }),
         b.kit.lit,
@@ -121,6 +188,54 @@ export const ewer: Planet = {
     );
     jug.applyMatrix4(matrix);
     b.add(jug);
+
+    b.zone(zone.cylinder(D.clone(), D.clone().addScaledVector(X, TOTAL), DRUM.outer, { g: G, round: 1, range: 5, name: "ewer-drum" }));
+    b.zone(zone.spin(D.clone(), X, DRUM.spin, new Box3(new Vector3(D.x + DRUM.back, D.y - DRUM.box, D.z - DRUM.box), new Vector3(D.x + TOTAL, D.y + DRUM.box, D.z + DRUM.box)), { priority: 2, name: "ewer-spin" }));
+    b.zone(zone.cylinder(D.clone().addScaledVector(X, DRUM.back), D.clone().addScaledVector(X, AXLE_END), DRUM.axle, { g: G, round: DRUM.axle, range: DRUM.axleReach, priority: 3, name: "ewer-axle" }));
+    b.mesh(TriMesh.fromGeometry(drumGeometry(), drumMatrix(), { cell: 1.5, friction: 0.9, restitution: 0.05 }));
+    const shell = withOutline(new Mesh(paint(faceted(drumGeometry()), "moon", 0.06, (p) => (Math.hypot(p.x, p.z) < DRUM.inner + 0.05 ? (p.y > STAVE_END - 0.05 ? color("gold-deep") : color("dusk")) : p.y > TOTAL - 0.6 || p.y < 0.6 ? color("gold") : Math.sin(Math.atan2(p.z, p.x) * 10) > 0.7 ? color("lagoon-deep") : null)), b.kit.lit));
+    shell.applyMatrix4(drumMatrix());
+    b.add(shell);
+    const axleLength = AXLE_END - DRUM.back;
+    const axleAt = D.clone().addScaledVector(X, DRUM.back + axleLength / 2);
+    const axleTurn = new Quaternion().setFromUnitVectors(Y, X);
+    b.still(capsule(DRUM.axle, axleLength + DRUM.axle * 2), axleAt, axleTurn, { name: "ewer-axle" });
+    const axle = shaded(b.kit, new CylinderGeometry(DRUM.axle, DRUM.axle, axleLength, 8), "gold", 0.05);
+    axle.position.copy(axleAt);
+    axle.quaternion.copy(axleTurn);
+    const knob = shaded(b.kit, new IcosahedronGeometry(DRUM.axle, 1), "gold", 0.05);
+    knob.position.copy(D).addScaledVector(X, AXLE_END);
+    b.add(axle, knob);
+
+    const staveWidth = 2 * (DRUM.inner - DRUM.deck / 2) * Math.tan(Math.PI / DRUM.staves) + 0.04;
+    const staveLength = STAVE_END - DRUM.back;
+    const staveGeo = paint(faceted(new BoxGeometry(staveWidth, DRUM.deck, staveLength, 1, 1, 3)), "moon", 0.06, (p) => (p.y > 0 && Math.abs(p.x) > staveWidth / 2 - 0.2 ? color("dusk") : null));
+    const stavePose = (k: number, turn: number, at = new Vector3(), q = new Quaternion()) => {
+      const a = turn + (k * Math.PI * 2) / DRUM.staves;
+      at.copy(drumPoint(DRUM.back + staveLength / 2, a, DRUM.inner - DRUM.deck / 2));
+      q.copy(basis(radial(a).negate(), X));
+      return { at, q };
+    };
+    const staves: Body[] = Array.from({ length: DRUM.staves }, (_, k) => {
+      const pose = stavePose(k, 0);
+      const body = b.body({ shape: box(staveWidth, DRUM.deck, staveLength), kind: "kinematic", position: pose.at.clone(), quaternion: pose.q.clone(), friction: 0.95, restitution: 0.02, grabbable: false, name: "ewer-stave" });
+      const m = withOutline(new Mesh(staveGeo, b.kit.lit));
+      b.add(m);
+      b.world.bind(body, m);
+      return body;
+    });
+    for (const a of DRUM_SPOTS.rails) b.add(rail(b, a));
+    b.hazard({ kind: "thistle", at: D.clone().addScaledVector(X, DRUM.back + staveLength / 2), radius: DRUM.inner, hit: railHit });
+    let turn = 0;
+    const sat = new Vector3();
+    const sq = new Quaternion();
+    b.step(({ h, t }) => {
+      turn = turnAt(t, b.reduced);
+      staves.forEach((body, k) => {
+        const pose = stavePose(k, turn, sat, sq);
+        body.drive(pose.at, pose.q, h);
+      });
+    });
 
     const points = HANDLE.map(handlePoint);
     b.add(shaded(b.kit, new TubeGeometry(new CatmullRomCurve3(points), 14, GRIP, 6, false), "moon", 0.06));
@@ -163,16 +278,21 @@ export const ewer: Planet = {
     b.bloom({ id: "ewer-on", pad: { at: padAt, up: padUp }, to: "tide:ewer", tint: "plum" });
     b.spot("tide", ground(around(12, 60)));
 
-    const lamp = ground(LAMP);
-    b.beacon("ewer", "Ewer", lamp, { locked: () => under(lamp.at) });
-    b.glint(ground(AXIS.clone().negate()));
+    b.beacon("ewer", "Ewer", DRUM_SPOTS.lamp);
+    b.glint(DRUM_SPOTS.rim);
     b.glint(handleTop(4));
-    b.checkpoint(ground(around(160, HANDLE_AZ)));
+    b.checkpoint(ground(around(22, 250)));
     b.glint(handleTop(2));
     b.glint(ground(around(95, SPOUT.az)));
     b.glint(ground(around(118, 165)));
     b.glint(ground(around(72, 345)));
     b.glint(lift(ground(AXIS), 1.8));
+    b.glint({ at: drumPoint(DRUM.back + 2.4, Math.PI, 2.6), up: radial(Math.PI).negate() });
+    b.glint(floorSpot(DRUM.back + 3.5, 0, 0));
+    b.glint({ at: drumPoint(DRUM.back + 2.2, Math.PI * 0.75, DRUM.axle), up: radial(Math.PI * 0.75) });
+    b.checkpoint(DRUM_SPOTS.checkpoint);
+    b.spot("lip", DRUM_SPOTS.lip);
+    b.bloom({ id: "ewer-out", pad: DRUM_SPOTS.out, to: "ewer:lip", tint: "crystal" });
 
     const floaters = [ground(around(82, 130)), ground(around(104, 20))].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
     const g = new Vector3();
@@ -209,6 +329,6 @@ export const ewer: Planet = {
         m.scale.setScalar(1 - 0.5 * s);
       });
     });
-    b.status(() => ({ ewerSea: Number(wr.toFixed(2)) }));
+    b.status(() => ({ ewerSea: Number(wr.toFixed(2)), ewerTurn: Number(turn.toFixed(2)) }));
   },
 };

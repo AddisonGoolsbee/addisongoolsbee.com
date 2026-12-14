@@ -21,7 +21,7 @@ export const TICK = { center: vec(-6, 24, -88), radius: 7.5 };
 
 export const LOCKET = { center: vec(-8, -34, -10), radius: 8 };
 export const LOCKET_HOLE = vec(0, 1, 0);
-export const EWER = { center: vec(20, -52, 10), radius: 5 };
+export const EWER = { center: vec(20, -52, 10), radius: 7.5 };
 export const TIDE = { center: vec(-30, -60, 22), radius: 4 };
 export const HUSH = { center: vec(0, -84, -14), radius: 7 };
 

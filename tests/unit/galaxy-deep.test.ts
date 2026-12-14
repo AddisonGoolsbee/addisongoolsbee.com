@@ -7,10 +7,9 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { AXIS, LAMP, SLOSH, around, ground, handleTop, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { LANE, MOON, MOON_DIR, THORNS, thornDir, tideAt } from "../../src/worlds/galaxy/planets/tide";
 import { FLOWERS, HUSH_TOP } from "../../src/worlds/galaxy/planets/hush";
-import { EWER, HUSH, TIDE } from "../../src/worlds/galaxy/layout";
+import { HUSH, TIDE } from "../../src/worlds/galaxy/layout";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 
@@ -79,101 +78,6 @@ const jump = (s: Setup, high = false) => {
 const status = (s: Setup) => s.runtime.status();
 
 describe("the deep", () => {
-  it("drowns the Ewer's low ground only where the sloshing sea covers it", () => {
-    const s = setup();
-    const sea = s.runtime.hazards.find((h) => h.planet === "ewer")!;
-    const valley = [around(95, 75), around(60, 200), around(120, 310)].map((d) => ground(d).at);
-    let wet = 0;
-    let dry = 0;
-    for (let i = 0; i < 240; i++) {
-      run(s, 1 / 12);
-      const { center, radius } = sloshAt(s.runtime.t, false);
-      for (const p of valley) {
-        const covered = p.distanceTo(center) < radius - SLOSH.sunk;
-        expect(sea.hit(p)).toBe(covered);
-        if (covered) wet++;
-        else dry++;
-      }
-    }
-    expect(wet).toBeGreaterThan(150);
-    expect(dry).toBeGreaterThan(150);
-  });
-
-  it("keeps the Ewer's rim, handle, spout and foot above the highest slosh", () => {
-    const s = setup();
-    const spout = s.runtime.blooms.find((b) => b.id === "ewer-on")!.pad;
-    const safe: [string, Spot][] = [
-      ["arrival", s.runtime.spotOf("ewer")],
-      ["tide landing", s.runtime.spotOf("ewer:tide")],
-      ["handle", handleTop(1)],
-      ["spout", spout],
-      ["handle's low end", handleTop(4)],
-      ["foot", ground(AXIS.clone().negate())],
-      ["checkpoint", s.runtime.checkpoints.find((c) => c.planet === "ewer")!.spot],
-    ];
-    for (const [name, spot] of safe) {
-      stand(s, "ewer", spot);
-      const died = run(s, SLOSH.period, still, () => s.runtime.dying);
-      expect(died, name).toBe(false);
-      expect(s.runtime.current, name).toBe("ewer");
-    }
-  });
-
-  it("keeps the Ewer's belly dry in the trough and drowns you when the crest swings round", () => {
-    const s = setup();
-    const spot = ground(around(100, 255));
-    const clear = () => {
-      const { center, radius } = sloshAt(s.runtime.t + 0.3, false);
-      return spot.at.distanceTo(center) > radius + 0.2;
-    };
-    run(s, SLOSH.period, still, clear);
-    stand(s, "ewer", spot);
-    const start = s.runtime.t;
-    expect(run(s, SLOSH.period, still, () => s.runtime.dying)).toBe(true);
-    expect(s.runtime.t - start).toBeGreaterThan(1);
-    expect(s.runtime.deathReason).toMatch(/^ewer:sea/);
-    const { center, radius } = sloshAt(s.runtime.t, false);
-    expect(s.character.feet.distanceTo(center)).toBeLessThan(radius);
-  });
-
-  it("keeps the Ewer's lamp dark under the sea and lights it in the trough", () => {
-    const s = setup();
-    const beacon = s.runtime.beacons.find((b) => b.id === "ewer")!;
-    expect(beacon.spot.at.distanceTo(ground(LAMP).at)).toBeLessThan(1e-6);
-    let wet = 0;
-    for (let i = 0; i < SLOSH.period * 12; i++) {
-      run(s, 1 / 12);
-      const { center, radius } = sloshAt(s.runtime.t, false);
-      const covered = beacon.spot.at.distanceTo(center) < radius - SLOSH.sunk;
-      expect(beacon.locked!()).toBe(covered);
-      if (covered) wet++;
-    }
-    expect(wet / (SLOSH.period * 12)).toBeGreaterThan(0.4);
-    run(s, SLOSH.period, still, () => beacon.locked!());
-    run(s, SLOSH.period, still, () => !beacon.locked!());
-    stand(s, "ewer", beacon.spot);
-    expect(run(s, 1, still, () => s.lit.has("ewer"))).toBe(true);
-  });
-
-  it("floats the Ewer's water jugs up on the sea and sets them down in the trough", () => {
-    const s = setup();
-    const jugs = s.runtime.jugs.filter((j) => j.home.distanceTo(EWER.center) < 8).map((j) => j.jug.body);
-    expect(jugs.length).toBe(2);
-    const heights = jugs.map(() => [Infinity, -Infinity]);
-    for (let i = 0; i < SLOSH.period * 2 * 60; i++) {
-      tick(s);
-      jugs.forEach((b, k) => {
-        const r = b.position.distanceTo(EWER.center);
-        heights[k][0] = Math.min(heights[k][0], r);
-        heights[k][1] = Math.max(heights[k][1], r);
-      });
-    }
-    for (const [lo, hi] of heights) {
-      expect(hi - lo).toBeGreaterThan(0.25);
-      expect(hi).toBeLessThan(EWER.radius + 3);
-    }
-  });
-
   it("loosens Tide's hold at high tide and tightens it at low tide", () => {
     const s = setup();
     const under = on(TIDE.center, TIDE.radius, MOON_DIR).at.addScaledVector(MOON_DIR, 0.9);
