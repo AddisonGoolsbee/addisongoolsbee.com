@@ -11,7 +11,7 @@ import { DIVOT, PEBBLES, WICK } from "../layout";
 const C = DIVOT.center;
 const R = DIVOT.radius;
 export const TEE = facing(C, WICK.center, 0.2);
-export const HOME = facing(C, WICK.center, -0.6);
+export const HOME = dir(-0.735, -0.276, 0.619);
 const EAST = perpendicular(TEE);
 const heading = (a: number) => rotateDir(EAST, TEE, a);
 const along = (from: Vector3, a: number, metres: number) => rotateDir(from, heading(a), metres / R);

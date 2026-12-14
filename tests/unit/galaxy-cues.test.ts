@@ -7,12 +7,12 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { GLOWER, createGlower, glowerMesh } from "../../src/worlds/galaxy/kit/e-glower";
 import { LID } from "../../src/worlds/galaxy/kit/cues-lid";
-import { lift, on, perpendicular, rotateDir } from "../../src/worlds/galaxy/kit/place";
+import { beside, lift, on, perpendicular, rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
-import { BALL, CUE, DISC, DISC_MID, GATE, HIT, HOME, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
+import { BALL, CUE, CUPS, DISC, DISC_MID, GATE, HIT, HOME, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
 import { OFF_BLOOM, ON_BLOOM } from "../../src/worlds/galaxy/kit/runtime";
 import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
@@ -449,6 +449,23 @@ describe("Divot's driven ball", () => {
 });
 
 describe("Divot's ball by the home bloom", () => {
+  it("keeps the home bloom and the Wick arrival clear of the tee, the cups and where you stand to putt them", () => {
+    const C = DIVOT.center;
+    const R = DIVOT.radius;
+    const ground = (d: Vector3) => on(C, R, d).at;
+    const line = (to: Vector3) => {
+      const axis = TEE.clone().cross(to).normalize();
+      const out: Vector3[] = [];
+      for (let m = -2.5; m <= TEE.angleTo(to) * R; m += 0.25) out.push(ground(TEE.clone().applyAxisAngle(axis, m / R)));
+      return out;
+    };
+    const putting = [ground(TEE), ...CUPS.map(ground), ...line(CUPS[0]), ...line(CUPS[1])];
+    const near = (p: Vector3) => Math.min(...putting.map((q) => q.distanceTo(p)));
+    expect(near(ground(HOME))).toBeGreaterThan(3.5);
+    expect(near(beside(C, R, HOME, 1.6).at)).toBeGreaterThan(3.5);
+    expect(ground(HOME).distanceTo(ground(DISC.up))).toBeGreaterThan(DISC.half + 3);
+  });
+
   const pad = on(DIVOT.center, DIVOT.radius, HOME);
   const rest = (metres: number, bearing: number, speed = 0) => {
     const s = setup(["divot"]);
