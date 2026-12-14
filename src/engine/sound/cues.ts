@@ -113,6 +113,35 @@ export const CUES: Record<string, Cue> = {
       return end;
     },
   },
+  "machine.flip": {
+    rule: { gap: 0.08 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 4200 + jitter(r, 300), 0.06, 0.015);
+      return v.knock(t + 0.004, cents(hz(4), jitter(r, 15)), 0.09, 0.06);
+    },
+  },
+  "machine.lid": {
+    rule: { gap: 0.2 },
+    play: (v, t, _o, r) => {
+      v.air(t, 600, 1800, 0.03, 0.18);
+      return v.knock(t, cents(hz(-2), jitter(r, 20)), 0.06, 0.09);
+    },
+  },
+  "machine.off": {
+    rule: { gap: 0.08, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 3400 + jitter(r, 300), 0.07, 0.015);
+      v.glide(t, hz(-5), hz(-3), 0.03, 0.12);
+      return v.knock(t + 0.004, cents(hz(2), jitter(r, 15)), 0.1, 0.07);
+    },
+  },
+  "machine.shut": {
+    rule: { gap: 0.2 },
+    play: (v, t, _o, r) => {
+      v.noise(t, "lowpass", 500, 0.8, 0.06, 0.08);
+      return v.knock(t, cents(hz(-7), jitter(r, 15)), 0.11, 0.14);
+    },
+  },
   "pocket.open": {
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {

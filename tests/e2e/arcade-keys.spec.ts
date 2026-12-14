@@ -97,6 +97,8 @@ test.describe("a visitor with no finds", () => {
     await expect(room(page)).toHaveAttribute("data-hover", "board");
     const box = (await room(page).boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\btoken\b/);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("arcade-board")).toHaveCount(0);
@@ -108,6 +110,18 @@ test.describe("a visitor with no finds", () => {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arcade:unveiled")!))).toContain("flinch");
     expect(await veils(page)).toContain("hew");
     expect((await veils(page)).length).toBe(hidden.length - 1);
+  });
+
+  test("the LAUNCH door goes dark without the galaxy, and pressing it clunks and stays put", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await standAt(page, "door", 1.6);
+    await expect(reachable(page)).toHaveText(["Launch"]);
+    await reachable(page).press("Enter");
+    await reachable(page).press("Enter");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.clunk");
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/\/arcade$/);
   });
 
   test("the FREIGHT dock wears a padlock, rattles and stays shut until the vault is open", async ({ page }) => {

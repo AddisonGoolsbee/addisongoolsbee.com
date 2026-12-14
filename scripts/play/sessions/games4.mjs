@@ -27,85 +27,6 @@ function keys(h) {
   };
 }
 
-async function skyfork(h) {
-  const read = await open(h, "skyfork");
-  const k = keys(h);
-  const t0 = Date.now();
-  let shot = 0;
-  const log = [];
-  let last = "";
-  while (Date.now() - t0 < SECS * 1000) {
-    const d = await read();
-    const line = `${d.state} storm ${d.storm} me ${d.sparks} rival ${d.rival} lives ${d.lives} score ${d.score}`;
-    if (d.state !== last) {
-      h.mark(line);
-      log.push([h.t(), line]);
-      last = d.state;
-    }
-    if ((Date.now() - t0) / 1000 > shot * 20) await h.shot(`sky-${String(shot++ * 20).padStart(3, "0")}s`);
-    if (d.state === "ready" || d.state === "over") {
-      await k.set([]);
-      await h.sleep(1500);
-      await h.press("Space");
-      continue;
-    }
-    if (d.state !== "storm" || d.stunned === "1") {
-      await k.set([]);
-      await h.sleep(200);
-      continue;
-    }
-    const x = Number(d.x);
-    const spans = [];
-    for (const [px, pct] of pairs(d.bolts)) if (pct > 40) spans.push([px - 10, px + 10]);
-    for (const [hx] of pairs(d.hail)) spans.push([hx - 5, hx + 5]);
-    const bad = (v) => spans.some(([a, b]) => v > a && v < b);
-    let dash = false;
-    let jump = false;
-    let goal = null;
-    let goalH = 0;
-    for (const [bx, dir, warn] of pairs(d.balls)) {
-      if (warn) continue;
-      const toward = dir * (x - bx);
-      if (toward > 0 && Math.abs(x - bx) < 8) {
-        if (Math.random() < 0.6) jump = true;
-        else if (d.cool === "0") dash = true;
-        goal = x;
-      }
-    }
-    if (goal === null) {
-      const items = [...pairs(d.rods).map(([v]) => [v, 3, 0]), ...pairs(d.lanterns).map(([v, hh]) => [v, 3, hh]), ...pairs(d.loot).map(([v, hh]) => [v, hh > 3 ? 1.6 : 1, hh ?? 0])];
-      let best = 0;
-      for (const [v, w, hh] of items) {
-        if (bad(v) || v < 1 || v > 99) continue;
-        const score = w / (Math.abs(v - x) + 4);
-        if (score > best) {
-          best = score;
-          goal = v;
-          goalH = hh;
-        }
-      }
-    }
-    if (bad(x)) {
-      for (let s = 1; s < 100; s++) {
-        if (x + s < 98 && !bad(x + s)) { goal = x + s + 2; break; }
-        if (x - s > 2 && !bad(x - s)) { goal = x - s - 2; break; }
-      }
-      goalH = 0;
-    }
-    if (goal === null) goal = 50;
-    if (Math.abs(goal - x) < 5 && goalH > 17 && goalH < 32 && d.z === "0") jump = true;
-    const want = Math.abs(goal - x) < 1.5 ? [] : goal > x ? ["ArrowRight"] : ["ArrowLeft"];
-    if (!bad(x) && want.length && bad(x + (want[0] === "ArrowRight" ? 4 : -4))) want.length = 0;
-    await k.set(want);
-    if (jump) await h.press("Space", 1, 0);
-    if (dash || (Math.abs(goal - x) > 18 && d.cool === "0" && Math.random() < 0.3)) await h.press("KeyX", 1, 0);
-    await h.sleep(rnd(170, 260));
-  }
-  await k.set([]);
-  await h.shot("sky-end");
-  h.mark("log", log);
-}
-
 async function tidewarden(h) {
   const read = await open(h, "tidewarden");
   const k = keys(h);
@@ -208,8 +129,6 @@ const sizes = (id) =>
   }));
 
 export const sessions = [
-  { name: "skyfork", run: skyfork },
   { name: "tidewarden", run: tidewarden },
-  ...sizes("skyfork"),
   ...sizes("tidewarden"),
 ];

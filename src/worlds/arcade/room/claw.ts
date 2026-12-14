@@ -20,11 +20,13 @@ const PRONG = 0.1;
 const DIAL_STEP = 0.06;
 const LEVER_TRAVEL = 0.05;
 const LEVER_SPEED = 0.22;
+const AIM_SPEED = 0.42;
+const TRIES = 3;
 const NEAR = 1.4;
 const ACCENT = "#ff6fae";
 const STOOL = 0.6;
-const CATCH = 0.07;
-const SLIP = 0.05;
+const CATCH = 0.065;
+const SLIP = 0.045;
 
 type Phase = "idle" | "ready" | "down" | "close" | "lift" | "carry" | "open";
 
@@ -51,12 +53,14 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   const feltMat = lambert("#3b1d5a");
   const trimMat = new THREE.MeshBasicMaterial({ color: ACCENT });
   const solid = (size: V3, at: V3, mat: THREE.Material | null) => {
+    let mesh: THREE.Mesh | null = null;
     if (mat) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
       mesh.position.set(...at);
       shell.add(mesh);
     }
     o.physics.add({ shape: box(...size), kind: "static", position: shell.localToWorld(new THREE.Vector3(...at)), quaternion: shell.quaternion.clone(), friction: 0.7 });
+    return mesh;
   };
   solid([0.84, FLOOR, 0.6], [0, FLOOR / 2, -0.12], bodyMat);
   solid([0.6, FLOOR, 0.24], [-0.12, FLOOR / 2, 0.3], bodyMat);
@@ -72,7 +76,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   solid([0.02, glassH, 0.86], [0.43, FLOOR + glassH / 2, 0], null);
   solid([0.86, glassH, 0.02], [0, FLOOR + glassH / 2, -0.43], null);
   solid([0.86, glassH, 0.02], [0, FLOOR + glassH / 2, 0.43], null);
-  solid([0.9, 0.24, 0.9], [0, TOP + 0.12, 0], lambert(ACCENT, "#5a1238"));
+  const roof = solid([0.9, 0.24, 0.9], [0, TOP + 0.12, 0], lambert(ACCENT, "#5a1238"))!;
   solid([0.24, STOOL, 0.24], [-0.8, STOOL / 2, 0], lambert("#1e2650"));
 
   const felt = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), feltMat);
@@ -123,7 +127,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
 
   const steel = lambert("#c3c9d8");
   const rail = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.02, 0.03), steel);
-  const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), steel);
+  const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.05), steel);
   const cable = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1, 0.004), lambert("#1a1a22"));
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.04, 8), steel);
   const prongs = [0, 1, 2].map((k) => {
@@ -140,7 +144,10 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     hub.add(pivot);
     return arm;
   });
-  live.add(rail, carriage, cable, hub);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), new THREE.MeshBasicMaterial({ color: "#05020a", transparent: true, opacity: 0.55, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.003, 1, 0.003), new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.6, depthWrite: false }));
+  live.add(rail, carriage, cable, hub, shadow, beam);
 
   const panelMat = lambert("#140a22");
   const dial = new THREE.Group();
@@ -214,16 +221,20 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     caught = null;
   };
 
+  const move = (dt: number) => {
+    if (viewing && phase === "idle" && (steer.x || steer.z || aim)) coin();
+    if (phase !== "ready" || !(steer.x || steer.z || aim)) return;
+    const dx = aim ? THREE.MathUtils.clamp((aim.x - claw.x) / 0.04, -1, 1) : steer.x;
+    const dz = aim ? THREE.MathUtils.clamp((aim.z - claw.z) / 0.04, -1, 1) : steer.z;
+    const n = Math.hypot(dx, dz) > 1 ? Math.hypot(dx, dz) : 1;
+    const nx = THREE.MathUtils.clamp(claw.x + (dx / n) * AIM_SPEED * dt, -RANGE, RANGE);
+    const nz = THREE.MathUtils.clamp(claw.z + (dz / n) * AIM_SPEED * dt, -RANGE, RANGE);
+    if (Math.abs(nx - claw.x) + Math.abs(nz - claw.z) > 1e-5) hum();
+    claw.x = nx;
+    claw.z = nz;
+  };
+
   const step = (h: number) => {
-    if (phase === "ready" && (steer.x || steer.z || aim)) {
-      const dx = aim ? THREE.MathUtils.clamp((aim.x - claw.x) / 0.04, -1, 1) : steer.x;
-      const dz = aim ? THREE.MathUtils.clamp((aim.z - claw.z) / 0.04, -1, 1) : steer.z;
-      const nx = THREE.MathUtils.clamp(claw.x + dx * LEVER_SPEED * h, -RANGE, RANGE);
-      const nz = THREE.MathUtils.clamp(claw.z + dz * LEVER_SPEED * h, -RANGE, RANGE);
-      if (Math.abs(nx - claw.x) + Math.abs(nz - claw.z) > 1e-5) hum();
-      claw.x = nx;
-      claw.z = nz;
-    }
     if (phase === "ready" && leverAt !== 0) {
       const next = THREE.MathUtils.clamp(claw.z + (leverAt / LEVER_TRAVEL) * LEVER_SPEED * h, -RANGE, RANGE);
       if (next !== claw.z) hum();
@@ -274,7 +285,6 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
         claw.x += (dx / d) * move;
         claw.z += (dz / d) * move;
       }
-      if (caught && caught.grip > SLIP * 0.7 && d < 0.2) release();
       if (d < 1e-3) {
         phase = "open";
         claw.t = 0;
@@ -323,8 +333,9 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     ticked = 0;
     o.sound.clack();
   };
+  let viewing = false;
   const coin = () => {
-    credits++;
+    credits += TRIES;
     if (phase === "idle") phase = "ready";
     o.sound.clink();
   };
@@ -431,7 +442,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   const offTake = pocket.on("take", ({ id }) => {
     if (id !== ITEM.slug || !paying) return;
     paying = false;
-    credits++;
+    credits += TRIES;
     if (phase === "idle") phase = "ready";
     o.sound.clink();
   });
@@ -442,14 +453,18 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   return {
     stool: shell.localToWorld(new THREE.Vector3(-0.8, STOOL, 0)),
     center: shell.position.clone(),
-    short() {
-      credits++;
-      if (phase === "idle") phase = "ready";
-      o.sound.buzz();
-    },
     view(pos: THREE.Vector3, look: THREE.Vector3) {
-      shell.localToWorld(pos.set(0, 1.95, 0.95));
-      shell.localToWorld(look.set(0, FLOOR + 0.1, -0.02));
+      shell.localToWorld(pos.set(0, 3.3, 0.3));
+      shell.localToWorld(look.set(0, FLOOR, -0.02));
+    },
+    viewing(on: boolean) {
+      viewing = on;
+      roof.visible = !on;
+      halo.visible = !on;
+      rail.visible = !on;
+    },
+    get tries() {
+      return credits;
     },
     steer(x: number, z: number) {
       steer.x = x;
@@ -476,7 +491,8 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       return time - wonAt < 1.2;
     },
     near: (feet: THREE.Vector3) => o.walking() && Math.hypot(feet.x - front.x, feet.z - front.z) < NEAR,
-    update() {
+    update(dt: number) {
+      move(dt);
       offerCapsule();
       rail.position.set(0, TOP - 0.03, claw.z);
       carriage.position.set(claw.x, TOP - 0.06, claw.z);
@@ -485,6 +501,16 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
       cable.scale.y = Math.max(0.001, length);
       cable.position.set(claw.x, claw.y + length / 2 + 0.02, claw.z);
       for (const arm of prongs) arm.rotation.z = claw.open;
+      let ground = FLOOR + 0.003;
+      for (const p of prizes) {
+        const at = toLocal(p.body.position);
+        if (flat(at) < R && at.y < claw.y - PRONG) ground = Math.max(ground, at.y + Math.sqrt(R * R - flat(at) ** 2) + 0.002);
+      }
+      shadow.position.set(claw.x, ground, claw.z);
+      const gap = claw.y - PRONG - ground;
+      beam.visible = phase === "ready" && gap > 0.01;
+      beam.scale.y = Math.max(0.001, gap);
+      beam.position.set(claw.x, ground + gap / 2, claw.z);
       dial.rotation.y = dialAngle;
       lever.position.set(0.24, 0.926, 0.5 + leverAt);
       slotMat.color.set(time - refused < 0.5 && Math.sin((time - refused) * 40) > 0 ? palette.berry : phase === "idle" ? "#3a2010" : palette.gold);

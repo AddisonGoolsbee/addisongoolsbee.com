@@ -46,11 +46,13 @@ export const [secretMessage, setSecretMessage] = createSignal<string>("hello");
 export const [secretMessageVisible, setSecretMessageVisible] = createSignal(false);
 
 export const setBlurbStart = (next: string) => {
+  if (next === blurbStart()) return;
   setBlurbType("default");
   _setBlurbStart(next);
 };
 
 export const setMyName = (next: string) => {
+  if (next === myName()) return;
   setBlurbType("default");
   _setMyName(next);
 };
