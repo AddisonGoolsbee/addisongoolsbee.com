@@ -113,7 +113,9 @@ test("every auto clap plays the clap, unless the clapper or the site is muted", 
   await page.getByTestId("clapper-mute").click();
   await quiet();
   await page.getByTestId("clapper-mute").click();
-  await page.getByRole("button", { name: "Turn sound off" }).click();
+  await page.getByTestId("jukebox").click();
+  await page.getByTestId("jukebox-mute").click();
+  await expect(page.getByTestId("jukebox-mute")).toHaveAttribute("aria-pressed", "true");
   await quiet();
 });
 

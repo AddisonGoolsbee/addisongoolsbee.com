@@ -91,7 +91,7 @@ describe("high five ladder", () => {
     off();
     expect(myHighFives()).toBe(1000);
     expect(order).toEqual([stepId(25), stepId(100), stepId(400)]);
-    expect(said).toEqual(["There must be a better way...", "Next thing at 1,600."]);
+    expect(said).toEqual(["There must be a better way...", "Party mode unlocked"]);
     said.length = 0;
     pressTo(5_500, 6_500);
     expect(pocket.found(stepId(1600))).toBe(true);

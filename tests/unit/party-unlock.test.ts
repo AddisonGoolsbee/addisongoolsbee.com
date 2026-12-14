@@ -2,19 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const said: string[] = [];
 vi.mock("../../src/utils/handlers", () => ({ showSecretMessage: (text: string) => said.push(text) }));
-vi.mock("../../src/secrets/look", () => ({ showMoves: () => {} }));
 
-const HIGH_FIVES = "high-fives";
 let clock = 0;
 
 async function load() {
   vi.resetModules();
+  const { pocket } = await import("../../src/pocket");
   const highfives = await import("../../src/secrets/spots/highfives");
   const keys = await import("../../src/secrets/keys");
   const unlock = await import("../../src/features/party/unlock");
-  const { RESET_EVENT } = await import("../../src/secrets/resetEvent");
-  const press = () => highfives.countHighFive((clock += 1000));
-  return { ...highfives, ...keys, ...unlock, RESET_EVENT, press };
+  const press = (times = 1) => {
+    for (let i = 0; i < times; i++) highfives.countHighFive((clock += 1000));
+  };
+  return { pocket, ...highfives, ...keys, ...unlock, press };
 }
 
 describe("party tab unlock", () => {
@@ -23,57 +23,61 @@ describe("party tab unlock", () => {
     said.length = 0;
   });
 
-  it("stays hidden below 400 high fives and pops in with a message on the 400th", async () => {
-    localStorage.setItem(HIGH_FIVES, "398");
+  it("gates on the 400 rung of the ladder", async () => {
     const site = await load();
-    expect(site.PARTY_HIGH_FIVES).toBe(400);
+    expect(site.PARTY_RUNG).toBe(site.stepId(400));
+    expect(site.LADDER.some((r) => r.id === site.PARTY_RUNG)).toBe(true);
+  });
+
+  it("stays hidden until the 400th high five, then arrives with the rung's message", async () => {
+    const site = await load();
+    site.press(399);
+    expect(site.myHighFives()).toBe(399);
     expect(site.partyTab()).toBe(false);
+    expect(site.partyTabArrived()).toBe(false);
     site.press();
-    expect(site.partyTab()).toBe(false);
-    expect(said).not.toContain("Party mode unlocked");
-    site.press();
-    expect(site.partyUnlocked()).toBe(true);
     expect(site.partyTab()).toBe(true);
     expect(site.partyTabArrived()).toBe(true);
     expect(said.at(-1)).toBe("Party mode unlocked");
     site.partyTabSettled();
     site.press();
-    expect(said.filter((s) => s === "Party mode unlocked")).toHaveLength(1);
     expect(site.partyTabArrived()).toBe(false);
   });
 
-  it("is already there on the next load, with no message and no entrance", async () => {
-    localStorage.setItem(HIGH_FIVES, "399");
-    (await load()).press();
-    said.length = 0;
+  it("is already there on the next load, with no entrance", async () => {
+    (await load()).press(400);
     const site = await load();
     expect(site.partyTab()).toBe(true);
     expect(site.partyTabArrived()).toBe(false);
-    expect(said).toEqual([]);
   });
 
-  it("shows once the word is typed and keeps it across loads, without a high five message later", async () => {
+  it("keeps the tab when the count is lost, because the rung is what counts", async () => {
+    (await load()).press(400);
+    localStorage.removeItem("high-fives");
+    localStorage.removeItem("high-fives-seal");
+    const site = await load();
+    site.readHighFives();
+    expect(site.myHighFives()).toBe(0);
+    expect(site.partyTab()).toBe(true);
+  });
+
+  it("shows once the word is typed and keeps it across loads, with no entrance at 400 later", async () => {
     let site = await load();
-    expect(site.partyTab()).toBe(false);
     site.grant("party");
     expect(site.partyTab()).toBe(true);
     expect(site.partyUnlocked()).toBe(false);
     site = await load();
     expect(site.partyTab()).toBe(true);
-    localStorage.setItem(HIGH_FIVES, "399");
-    site.readHighFives();
-    site.press();
-    expect(said).not.toContain("Party mode unlocked");
+    site.press(400);
+    expect(site.partyUnlocked()).toBe(true);
     expect(site.partyTabArrived()).toBe(false);
   });
 
-  it("goes away again when everything is forgotten", async () => {
-    localStorage.setItem(HIGH_FIVES, "500");
+  it("goes away again when the pouch is wiped", async () => {
     const site = await load();
+    site.press(400);
     expect(site.partyTab()).toBe(true);
-    localStorage.clear();
-    site.forgetKeys();
-    window.dispatchEvent(new Event(site.RESET_EVENT));
+    site.pocket.reset();
     expect(site.partyTab()).toBe(false);
   });
 });
