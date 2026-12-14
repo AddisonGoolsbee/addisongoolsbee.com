@@ -1,9 +1,10 @@
-import { Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TorusGeometry, Vector3 } from "three";
 import { sphere, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, rock } from "../../../engine/style";
 import { orient } from "../kit/art";
+import { poleFrame } from "../kit/c-frame";
 import { G, beside, facing, lift, mix, on } from "../kit/place";
-import type { Planet, Spot } from "../kit/types";
+import type { Planet } from "../kit/types";
 import { CRUMBLE, LODESTONE, TICK, WICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
 import { stud } from "./lodestone-magnet";
@@ -16,31 +17,28 @@ const Y = new Vector3(0, 1, 0);
 const homeDir = facing(c, LODESTONE.center, 0.4);
 const wickDir = facing(c, WICK.center, 0.4);
 const axis = mix([homeDir, -1], [wickDir, -1], [Y, 0.9]);
-const ex = homeDir.clone().projectOnPlane(axis).normalize();
-const ey = axis.clone().cross(ex).normalize();
+const F = poleFrame(c, r, axis, homeDir);
+const base = framed({ at: c.clone().addScaledVector(axis, r), up: axis }, F.ex);
+const local = (x: number, y: number, z: number): Frame3 => ({ at: offset(base, x, y, z), up: axis.clone(), q: base.q.clone() });
+const ring = (angle: number, radius: number, y: number) => local(radius * Math.sin(angle), y, radius * Math.cos(angle));
+const ground = (polar: number, az: number) => framed(F.spot(polar, az), F.ey);
 
-const at = (x: number, y: number, h: number): Spot => {
-  const R = r + h;
-  const d = axis.clone().addScaledVector(ex, x / R).addScaledVector(ey, y / R).normalize();
-  return { at: c.clone().addScaledVector(d, R), up: d };
-};
-const square = (x: number, y: number, h: number) => framed(at(x, y, h), ey);
-
-const floor = square(0.7, -0.6, 9.2);
+export const CLOCK = { half: 1.2, height: 13, round: 0.5, reach: 1.6, gallery: 6, galleryHalf: 1.5 };
+const galleryZ = -(CLOCK.half + CLOCK.galleryHalf);
 
 export const TOWER = {
   axis,
-  window: { stairs: 7, bridge: 3, practice: 1.5 },
-  button: at(0.8, 2.4, 0),
-  stairs: [square(-0.6, 2.9, 1.5), square(-2.3, 2.2, 2.9), square(-3.0, 0.4, 4.3)],
-  ledge: square(-2.4, -1.9, 5.6),
-  cup: square(1.6, -2.4, 2.4),
-  bridge: [square(-1.6, -4.2, 5.6), square(0.7, -3.6, 5.8)],
-  floor,
-  crown: { at: offset(floor, 2.15, 4.8, 0), up: floor.up.clone(), q: floor.q.clone() } as Frame3,
-  pad: square(3.4, -1.0, 0),
-  step: square(3.6, 2.0, 1.9),
-  tiny: [at(4.3, 0.7, 0), at(2.7, -3.8, 0), at(0.1, -1.7, 0)],
+  frame: F,
+  window: { stairs: 9, practice: 1.5, wall: 5 },
+  button: ground(0.45, -2.62),
+  stairs: [ring(-0.2, 3.4, 0.7), ring(-0.95, 3.4, 2.1), ring(-1.7, 3.4, 3.5), ring(-2.45, 3.4, 4.8)],
+  gallery: local(0, CLOCK.gallery, galleryZ),
+  wallPlate: local(0, CLOCK.gallery + 0.07, galleryZ - 0.9),
+  top: local(0, CLOCK.height, 0),
+  side: { at: offset(base, CLOCK.half, 9, 0), up: new Vector3(1, 0, 0).applyQuaternion(base.q) },
+  pad: ground(1.15, 0.55),
+  step: framed(F.spot(0.9, 0.72, 1.25), F.ey),
+  tiny: [F.spot(1.0, 2.6), F.spot(1.25, -1.0), F.spot(0.8, -2.3)],
 };
 
 export const tick: Planet = {
@@ -53,13 +51,13 @@ export const tick: Planet = {
   build(b) {
     b.zone(zone.sphere(c, r, { g: G, range: 24, name: "tick" }));
     b.still(sphere(r), c);
-    const dark = darkness(b, c, r + 18);
-    const g = rock(r, 14.4, 2, 0.04, 1);
-    paint(g, "night", 0.12, (p) => (Math.sin(p.x * 2.3 + p.z) * Math.cos(p.y * 1.9 - p.z * 0.6) > 0.7 ? color("lagoon-deep") : null));
-    const ground = new Mesh(g, dark.lamp("#ffffff", { vertexColors: true, rim: 0.55 }));
-    ground.position.copy(c);
-    b.add(ground);
-    b.target({ id: "tick-ground", object: ground });
+    const dark = darkness(b, c, r + 20);
+    const g = rock(r, 14.4, 2, 0.03, 1);
+    paint(g, "night", 0.12, (p) => (Math.sin(p.x * 1.5 + p.z) * Math.cos(p.y * 1.3 - p.z * 0.4) > 0.7 ? color("lagoon-deep") : null));
+    const groundMesh = new Mesh(g, dark.lamp("#ffffff", { vertexColors: true, rim: 0.55 }));
+    groundMesh.position.copy(c);
+    b.add(groundMesh);
+    b.target({ id: "tick-ground", object: groundMesh });
 
     b.bloom({ id: "tick-home", pad: on(c, r, homeDir), to: "lodestone:tick", tint: "crystal" });
     b.arrival(b.spot("lodestone", beside(c, r, homeDir, 1.9)));
@@ -68,15 +66,16 @@ export const tick: Planet = {
 
     const shard = new OctahedronGeometry(0.2, 0).scale(0.6, 1.8, 0.6);
     const shardMat = dark.lamp("crystal", { glow: 0.05 });
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 26; i++) {
       const u = hash(i, 7.1, 2) * 2 - 1;
       const a = hash(3, i, 5) * Math.PI * 2;
       const s = Math.sqrt(1 - u * u);
       const d = new Vector3(Math.cos(a) * s, u, Math.sin(a) * s);
-      if (d.dot(homeDir) > 0.8 || d.dot(wickDir) > 0.8 || d.dot(axis) > 0.25) continue;
+      if (d.dot(homeDir) > 0.9 || d.dot(wickDir) > 0.9 || d.dot(axis) > 0.5) continue;
       const m = new Mesh(shard, shardMat);
       orient(m, on(c, r, d), -0.05, i);
       m.rotation.z += 0.25 * Math.sin(i * 1.3);
+      m.scale.setScalar(1 + hash(i, 2, 2));
       b.add(m);
     }
 
@@ -87,9 +86,9 @@ export const tick: Planet = {
       const spot = TOWER.tiny[i];
       const view = new Group();
       view.add(new Mesh(tinyGeo, dark.lamp(tint, { glow: 0.3, rim: 0.4 })));
-      const ring = new Mesh(ringGeo, new MeshBasicMaterial({ color: color(tint) }));
-      ring.rotation.set(Math.PI / 2 + 0.4, 0.3 * i, 0);
-      view.add(ring);
+      const halo = new Mesh(ringGeo, new MeshBasicMaterial({ color: color(tint) }));
+      halo.rotation.set(Math.PI / 2 + 0.4, 0.3 * i, 0);
+      view.add(halo);
       const home = spot.at.clone().addScaledVector(spot.up, 0.32);
       view.position.copy(home);
       b.add(view);
@@ -111,49 +110,77 @@ export const tick: Planet = {
     practiceGate.platform(TOWER.step, [1.5, 0.4, 1.5], "tick-step");
     b.glint(lift(TOWER.step, 2.6));
 
-    const pillarTop = TOWER.cup;
-    slab(b, dark, pillarTop, [1.0, 2.5, 1.0], "dusk", "tick-pillar");
-    const cup = plate(b, dark, pillarTop, 0.6, 0.3, "gold");
-    const bridge = gate(b, dark, {
-      window: TOWER.window.bridge,
-      tint: "gold",
-      pips: 6,
-      rings: [{ at: pillarTop.at, up: pillarTop.up, radius: 1.0 }, ...TOWER.bridge.map((f) => ({ at: f.at, up: f.up, radius: 0.55 }))],
-      held: () => cup.pressed(bodies, b.character.feet),
-    });
-    TOWER.bridge.forEach((f, i) => bridge.platform(f, [1.6, 0.4, 1.6], `tick-bridge-${i}`));
-
     const button = stud(b, dark, TOWER.button, "crystal");
     const stairs = gate(b, dark, {
       window: TOWER.window.stairs,
       tint: "crystal",
-      pips: 7,
+      pips: 8,
       rings: [{ at: TOWER.button.at, up: TOWER.button.up, radius: 0.8 }, ...TOWER.stairs.map((f) => ({ at: f.at, up: f.up, radius: 0.5 }))],
     });
-    TOWER.stairs.forEach((f, i) => stairs.platform(f, [1.5, 0.4, 1.5], `tick-stair-${i}`));
+    TOWER.stairs.forEach((f, i) => stairs.platform(f, [1.6, 0.4, 1.6], `tick-stair-${i}`));
     b.pound((p) => {
       if (p.distanceTo(button.top) > 1) return;
       button.press();
       stairs.trigger();
     });
 
-    slab(b, dark, TOWER.ledge, [2.6, 0.5, 2.6], "lagoon-deep", "tick-ledge");
-    b.glint(lift({ at: offset(TOWER.ledge, -0.8, 0, 0.8), up: TOWER.ledge.up }, 0));
+    const sink = 1.5;
+    slab(b, dark, TOWER.top, [CLOCK.half * 2, CLOCK.height + sink, CLOCK.half * 2], "dusk", "tick-tower");
+    slab(b, dark, TOWER.gallery, [CLOCK.galleryHalf * 2, 0.5, CLOCK.galleryHalf * 2], "lagoon-deep", "tick-gallery");
+    const wall = b.zone(
+      zone.box(offset(base, 0, (CLOCK.height - sink) / 2, 0), new Vector3(CLOCK.half, (CLOCK.height + sink) / 2, CLOCK.half), {
+        g: G,
+        range: CLOCK.reach,
+        round: CLOCK.round,
+        quaternion: base.q.clone(),
+        priority: 1,
+        name: "tick-wall",
+        on: false,
+      }),
+    );
+    const weigh = plate(b, dark, TOWER.wallPlate, 0.6, 0.18, "gold");
+    const wallGate = gate(b, dark, {
+      window: TOWER.window.wall,
+      tint: "gold",
+      pips: 10,
+      rings: [{ at: TOWER.wallPlate.at, up: TOWER.wallPlate.up, radius: 1.05 }, { at: TOWER.top.at, up: TOWER.top.up, radius: 1.0 }],
+      held: () => weigh.pressed(bodies, b.character.feet),
+    });
+    b.step(() => {
+      wall.on = wallGate.open;
+    });
 
-    slab(b, dark, floor, [3.0, 0.5, 2.4], "lagoon-deep", "tick-floor");
-    for (const x of [-1.2, 1.2]) slab(b, dark, { at: offset(floor, x, 4.4, 0), up: floor.up, q: floor.q }, [0.5, 4.4, 2.4], "dusk", "tick-wall");
-    slab(b, dark, TOWER.crown, [2.4, 0.4, 2.4], "lagoon-deep", "tick-crown");
-    b.glint({ at: offset(floor, 0, 2.5, 0), up: floor.up.clone() });
-    b.glint(on(c, r, mix([axis, -1], [ey, 1.2])));
-    b.beacon("tick", "Tick", { at: TOWER.crown.at.clone(), up: TOWER.crown.up.clone() }, { mastery: true });
+    const face = new Group();
+    orient(face, { at: offset(base, 0, 9.4, -CLOCK.half - 0.02), up: F.ex.clone() });
+    const markGeo = new BoxGeometry(0.1, 0.04, 0.26);
+    const markMat = new MeshBasicMaterial({ color: color("gold") });
+    for (let i = 0; i < 12; i++) {
+      const m = new Mesh(markGeo, markMat);
+      const a = (i / 12) * Math.PI * 2;
+      m.position.set(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9);
+      m.rotation.y = a;
+      face.add(m);
+    }
+    const handMat = new MeshBasicMaterial({ color: color("cream") });
+    const hands = [new Mesh(new BoxGeometry(0.08, 0.05, 0.75).translate(0, 0.02, 0.37), handMat), new Mesh(new BoxGeometry(0.12, 0.05, 0.5).translate(0, 0.03, 0.25), handMat)];
+    face.add(...hands);
+    b.add(face);
 
-    const crownLight = TOWER.crown.at.clone().addScaledVector(TOWER.crown.up, 1.6);
-    b.frame(() => {
+    b.glint(lift({ at: offset(TOWER.gallery, 0, 0, 0.9), up: TOWER.gallery.up }, 0));
+    b.glint(TOWER.side);
+    b.glint(on(c, r, mix([axis, -1], [F.ey, 1.2])));
+    b.beacon("tick", "Tick", { at: TOWER.top.at.clone(), up: TOWER.top.up.clone() }, { mastery: true });
+
+    const crownLight = TOWER.top.at.clone().addScaledVector(TOWER.top.up, 1.6);
+    const galleryLight = TOWER.gallery.at.clone().addScaledVector(TOWER.gallery.up, 1.4);
+    b.frame((_dt, t) => {
+      hands[0].rotation.y = b.reduced ? 0 : -t * 0.6;
+      hands[1].rotation.y = b.reduced ? 2 : -t * 0.05;
       dark.lights[0].copy(crownLight);
-      const held = cup.pressed(bodies, b.character.feet);
-      cup.glow(held);
+      const held = weigh.pressed(bodies, b.character.feet);
+      weigh.glow(held);
       practice.glow(practice.pressed(bodies, b.character.feet));
-      if (held) dark.lights[1].copy(pillarTop.at).addScaledVector(pillarTop.up, 0.8);
+      if (wallGate.open) dark.lights[1].copy(galleryLight);
       else dark.lights[1].set(0, 0, 0);
       if (stairs.open) dark.lights[2].copy(button.top).addScaledVector(TOWER.button.up, 1.2);
       else dark.lights[2].set(0, 0, 0);
@@ -178,9 +205,9 @@ export const tick: Planet = {
         t.lost = 0;
       }
       stairs.close();
-      bridge.close();
       practiceGate.close();
+      wallGate.close();
     });
-    b.status(() => ({ tickStairs: stairs.open, tickBridge: bridge.open, tickStep: practiceGate.open }));
+    b.status(() => ({ tickStairs: stairs.open, tickStep: practiceGate.open, tickWall: wallGate.open }));
   },
 };

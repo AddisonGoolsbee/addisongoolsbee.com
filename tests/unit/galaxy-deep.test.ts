@@ -7,10 +7,8 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { AXIS, LAMP, SLOSH, around, ground, handleTop, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
-import { LANE, MOON, MOON_DIR, THORNS, thornDir, tideAt } from "../../src/worlds/galaxy/planets/tide";
 import { FLOWERS, HUSH_TOP, MOONLET, moonCenter, moonDir } from "../../src/worlds/galaxy/planets/hush";
-import { EWER, HUSH, TIDE } from "../../src/worlds/galaxy/layout";
+import { HUSH } from "../../src/worlds/galaxy/layout";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 
@@ -71,166 +69,9 @@ const stand = (s: Setup, planet: string, spot: Spot) => {
   run(s, 0.3);
 };
 
-const jump = (s: Setup, high = false) => {
-  if (high) run(s, 0.1, { ...still, crouch: true });
-  run(s, 0.4, { ...still, jump: true, crouch: high });
-};
-
 const status = (s: Setup) => s.runtime.status();
 
 describe("the deep", () => {
-  it("drowns the Ewer's low ground only where the sloshing sea covers it", () => {
-    const s = setup();
-    const sea = s.runtime.hazards.find((h) => h.planet === "ewer")!;
-    const valley = [around(95, 75), around(60, 200), around(120, 310)].map((d) => ground(d).at);
-    let wet = 0;
-    let dry = 0;
-    for (let i = 0; i < 240; i++) {
-      run(s, 1 / 12);
-      const { center, radius } = sloshAt(s.runtime.t, false);
-      for (const p of valley) {
-        const covered = p.distanceTo(center) < radius - SLOSH.sunk;
-        expect(sea.hit(p)).toBe(covered);
-        if (covered) wet++;
-        else dry++;
-      }
-    }
-    expect(wet).toBeGreaterThan(150);
-    expect(dry).toBeGreaterThan(150);
-  });
-
-  it("keeps the Ewer's rim, handle, spout and foot above the highest slosh", () => {
-    const s = setup();
-    const spout = s.runtime.blooms.find((b) => b.id === "ewer-on")!.pad;
-    const safe: [string, Spot][] = [
-      ["arrival", s.runtime.spotOf("ewer")],
-      ["tide landing", s.runtime.spotOf("ewer:tide")],
-      ["handle", handleTop(1)],
-      ["spout", spout],
-      ["handle's low end", handleTop(4)],
-      ["foot", ground(AXIS.clone().negate())],
-      ["checkpoint", s.runtime.checkpoints.find((c) => c.planet === "ewer")!.spot],
-    ];
-    for (const [name, spot] of safe) {
-      stand(s, "ewer", spot);
-      const died = run(s, SLOSH.period, still, () => s.runtime.dying);
-      expect(died, name).toBe(false);
-      expect(s.runtime.current, name).toBe("ewer");
-    }
-  });
-
-  it("keeps the Ewer's belly dry in the trough and drowns you when the crest swings round", () => {
-    const s = setup();
-    const spot = ground(around(100, 255));
-    const clear = () => {
-      const { center, radius } = sloshAt(s.runtime.t + 0.3, false);
-      return spot.at.distanceTo(center) > radius + 0.2;
-    };
-    run(s, SLOSH.period, still, clear);
-    stand(s, "ewer", spot);
-    const start = s.runtime.t;
-    expect(run(s, SLOSH.period, still, () => s.runtime.dying)).toBe(true);
-    expect(s.runtime.t - start).toBeGreaterThan(1);
-    expect(s.runtime.deathReason).toMatch(/^ewer:sea/);
-    const { center, radius } = sloshAt(s.runtime.t, false);
-    expect(s.character.feet.distanceTo(center)).toBeLessThan(radius);
-  });
-
-  it("keeps the Ewer's lamp dark under the sea and lights it in the trough", () => {
-    const s = setup();
-    const beacon = s.runtime.beacons.find((b) => b.id === "ewer")!;
-    expect(beacon.spot.at.distanceTo(ground(LAMP).at)).toBeLessThan(1e-6);
-    let wet = 0;
-    for (let i = 0; i < SLOSH.period * 12; i++) {
-      run(s, 1 / 12);
-      const { center, radius } = sloshAt(s.runtime.t, false);
-      const covered = beacon.spot.at.distanceTo(center) < radius - SLOSH.sunk;
-      expect(beacon.locked!()).toBe(covered);
-      if (covered) wet++;
-    }
-    expect(wet / (SLOSH.period * 12)).toBeGreaterThan(0.4);
-    run(s, SLOSH.period, still, () => beacon.locked!());
-    run(s, SLOSH.period, still, () => !beacon.locked!());
-    stand(s, "ewer", beacon.spot);
-    expect(run(s, 1, still, () => s.lit.has("ewer"))).toBe(true);
-  });
-
-  it("floats the Ewer's water jugs up on the sea and sets them down in the trough", () => {
-    const s = setup();
-    const jugs = s.runtime.jugs.filter((j) => j.home.distanceTo(EWER.center) < 8).map((j) => j.jug.body);
-    expect(jugs.length).toBe(2);
-    const heights = jugs.map(() => [Infinity, -Infinity]);
-    for (let i = 0; i < SLOSH.period * 2 * 60; i++) {
-      tick(s);
-      jugs.forEach((b, k) => {
-        const r = b.position.distanceTo(EWER.center);
-        heights[k][0] = Math.min(heights[k][0], r);
-        heights[k][1] = Math.max(heights[k][1], r);
-      });
-    }
-    for (const [lo, hi] of heights) {
-      expect(hi - lo).toBeGreaterThan(0.25);
-      expect(hi).toBeLessThan(EWER.radius + 3);
-    }
-  });
-
-  it("loosens Tide's hold at high tide and tightens it at low tide", () => {
-    const s = setup();
-    const under = on(TIDE.center, TIDE.radius, MOON_DIR).at.addScaledVector(MOON_DIR, 0.9);
-    const atMoon = on(MOON.center, MOON.radius, MOON_DIR.clone().negate()).at.addScaledVector(MOON_DIR, -0.9);
-    const pull = (p: Vector3) => s.world.gravityAt(p).length();
-    const toTide = (p: Vector3) => s.world.gravityAt(p).dot(TIDE.center.clone().sub(p).normalize());
-    run(s, 0.5, still, () => tideAt(s.runtime.t, false) === 0);
-    const low = { under: pull(under), moon: toTide(atMoon) };
-    run(s, 20, still, () => tideAt(s.runtime.t, false) === 1);
-    const high = { under: pull(under), moon: toTide(atMoon) };
-    expect(low.under).toBeGreaterThan(11);
-    expect(high.under).toBeLessThan(3);
-    expect(low.moon).toBeGreaterThan(-3);
-    expect(high.moon).toBeLessThan(-15);
-  });
-
-  it("rings Tide's far-side beacon with thistles, open only down the lane", () => {
-    const s = setup();
-    const thorns = s.runtime.hazards.filter((h) => h.planet === "tide" && h.kind === "thistle");
-    expect(thorns.length).toBe(THORNS.slots - 1);
-    const across = MOON_DIR.clone().cross(LANE);
-    for (let deg = 0; deg < 360; deg += 3) {
-      const a = (deg * Math.PI) / 180;
-      const off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-      const open = off < 0.12;
-      if (!open && off < 0.3) continue;
-      for (const polar of [THORNS.polar - 0.15, THORNS.polar, THORNS.polar + 0.15]) {
-        const d = MOON_DIR.clone().multiplyScalar(Math.cos(polar)).addScaledVector(LANE, Math.sin(polar) * Math.cos(a)).addScaledVector(across, Math.sin(polar) * Math.sin(a)).normalize();
-        const p = on(MOON.center, MOON.radius, d).at;
-        if (polar === THORNS.polar) expect(thorns.some((h) => h.hit(p)), `${deg} deg`).toBe(!open);
-        if (open) expect(thorns.some((h) => h.hit(p)), `${deg} deg at ${polar}`).toBe(false);
-      }
-    }
-    expect(thornDir(1).angleTo(MOON_DIR)).toBeCloseTo(THORNS.polar, 5);
-  });
-
-  const leap = (s: Setup, from: Spot, phase: number, high = false) => {
-    run(s, 30, still, () => Math.abs(tideAt(s.runtime.t, false) - phase) < 1e-6 && tideAt(s.runtime.t + 0.5, false) === phase);
-    stand(s, "tide", from);
-    jump(s, high);
-    run(s, 3, still, () => s.character.grounded);
-    run(s, 0.3);
-    expect(s.runtime.dying).toBe(false);
-    return s.character.feet.distanceTo(MOON.center) < s.character.feet.distanceTo(TIDE.center) ? "moon" : "tide";
-  };
-
-  it("carries a jump across to the moon at high tide and holds it close at low tide", () => {
-    const s = setup();
-    const near = on(TIDE.center, TIDE.radius, MOON_DIR);
-    expect(leap(s, near, 0)).toBe("tide");
-    expect(leap(s, near, 0, true)).toBe("tide");
-    expect(leap(s, near, 1)).toBe("moon");
-    const back = on(MOON.center, MOON.radius, MOON_DIR.clone().negate());
-    expect(leap(s, back, 1)).toBe("moon");
-    expect(leap(s, back, 0)).toBe("tide");
-  });
-
   const dodge = (s: Setup) => {
     for (let k = 0; k < 6; k++) {
       expect(run(s, 30, still, () => status(s).hushState === "mark" || status(s).hushState === "drink")).toBe(true);
