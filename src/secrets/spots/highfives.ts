@@ -25,9 +25,11 @@ export interface Rung {
 const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
 const counting = (count: number) => rung(count, `${count.toLocaleString("en-US")} High Fives`, `${count.toLocaleString("en-US")} high fives and counting.`);
 
+export const JUKEBOX_AT = 100;
+
 export const LADDER: readonly Rung[] = [
   rung(25, "Clappy Plant", "Twenty five high fives grew a plant.", { message: "You got the Clappy Plant" }),
-  rung(100, "Jukebox", "A hundred high fives bought the music."),
+  rung(JUKEBOX_AT, "Jukebox", "A hundred high fives bought the music.", { message: "You got the Jukebox" }),
   rung(400, "Party mode unlocked", "Four hundred high fives got you into the party.", { message: "Party mode unlocked" }),
   rung(1600, "Speed Clapper", "Sixteen hundred high fives."),
   rung(6400, "6,400 High Fives", "Sixty four hundred high fives, and a hand to help.", {
@@ -56,6 +58,8 @@ if ([...saved.found, ...saved.items].some((id) => LEGACY.has(id))) {
   pocket.reload(raw);
 }
 
+export const jukeboxUnlocked = () => pocket.found(stepId(JUKEBOX_AT));
+
 export const nextStep = (n: number) => LADDER.find((r) => r.count > n)?.count ?? null;
 
 const seal = (n: number) => ((n + 1) * 7919).toString(36);
@@ -75,9 +79,6 @@ export const highFivePress = press;
 export const autoClapPress = autoPress;
 export const clapsPerSecond = rate;
 export const autoClapperRunning = autoRunning;
-
-export const JUKEBOX_AT = 100;
-export const jukeboxUnlocked = () => pocket.found(stepId(JUKEBOX_AT)) || myHighFives() >= JUKEBOX_AT;
 
 export function readHighFives() {
   const raw = localStorage.getItem(HIGH_FIVES_STORE);

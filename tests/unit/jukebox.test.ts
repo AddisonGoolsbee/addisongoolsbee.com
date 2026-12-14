@@ -10,7 +10,7 @@ installFakeAudio();
 const { pocket } = await import("../../src/pocket");
 const { setMuted } = await import("../../src/engine/audio/context");
 const jukebox = await import("../../src/features/jukebox/songs");
-const { HIGH_FIVES_STORE, jukeboxUnlocked, readHighFives, stepId } = await import("../../src/secrets/spots/highfives");
+const { HIGH_FIVES_STORE, JUKEBOX_AT, countHighFive, jukeboxUnlocked, readHighFives, stepId } = await import("../../src/secrets/spots/highfives");
 const tracks = await import("../../src/features/jukebox/tracks");
 const { SONGS: PULSEGRID } = await import("../../src/vendor/pulsegrid/songs");
 const { playNotes } = await import("../../src/features/jukebox/notes");
@@ -78,15 +78,13 @@ describe("jukebox songs", () => {
     for (const id of [...called, ...PULSEGRID.map((s) => s.id)]) expect(() => jukebox.song(id)).not.toThrow();
   });
 
-  it("opens at a hundred high fives, from the count or the find", () => {
-    expect(jukeboxUnlocked()).toBe(false);
-    localStorage.setItem(HIGH_FIVES_STORE, "100");
-    readHighFives();
-    expect(jukeboxUnlocked()).toBe(true);
-    localStorage.clear();
+  it("opens on the ladder's hundred rung", () => {
+    localStorage.setItem(HIGH_FIVES_STORE, "99");
+    localStorage.setItem("high-fives-seal", (100 * 7919).toString(36));
     readHighFives();
     expect(jukeboxUnlocked()).toBe(false);
-    pocket.unlock(stepId(100));
+    countHighFive(1e6);
+    expect(pocket.found(stepId(JUKEBOX_AT))).toBe(true);
     expect(jukeboxUnlocked()).toBe(true);
   });
 });

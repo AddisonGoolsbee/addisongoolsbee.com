@@ -31,8 +31,12 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
-test("the speaker gives way to a jukebox at a hundred high fives", async ({ page }) => {
-  await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "99"));
+test("the speaker gives way to a jukebox on the hundred rung", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", "99");
+    localStorage.setItem("high-fives-seal", (100 * 7919).toString(36));
+  });
   await seed(page, ["high-five-25"]);
   await openHome(page);
   await page.mouse.click(10, 500);
@@ -103,7 +107,7 @@ test.describe("with the jukebox", () => {
     expect(await page.evaluate(() => window.__osc)).toBe(stopped);
   });
 
-  test("the one mute lives inside it and survives a reload", async ({ page }) => {
+  test("the one mute lives inside it and the choice survives a reload and a trip to the moon", async ({ page }) => {
     await openHome(page);
     await page.mouse.click(10, 500);
     await expect(page.getByTestId("sound-toggle")).toHaveCount(0);
@@ -123,10 +127,17 @@ test.describe("with the jukebox", () => {
     await page.reload();
     await openHome(page, "/", null);
     await jukebox(page).click();
-    await expect(page.getByTestId("jukebox-mute")).toHaveAttribute("aria-pressed", "true");
-    await page.getByTestId("jukebox-mute").click();
-    await expect(page.getByTestId("jukebox-mute")).toHaveAttribute("aria-pressed", "false");
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("sound:muted"))).toBe("0");
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/moon");
+    await jukebox(page).click();
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    await mute.click();
+    await expect(mute).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/");
+    await openHome(page, "/", null);
+    await jukebox(page).click();
+    await expect(mute).toHaveAttribute("aria-pressed", "false");
+    await expect(mute).toHaveText("Sound on");
   });
 
   test("sits in the same corner on the moon and opens there too", async ({ page }) => {
