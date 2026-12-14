@@ -42,7 +42,7 @@ import { faceted, paint, rock, toon } from "../../engine/style";
 import { createWorldAudio } from "../../engine/audio";
 import { createSynth } from "../../engine/rig/synth";
 import { palette, type PaletteName } from "../../palette";
-import { band, beatAt, playNote } from "./band";
+import { band, beatAt, ding, knock, playNote, VOLUME } from "./band";
 import { createRally, fireHideout, matchCombos, type ClickedBall, type HideoutEvent, type HideoutId } from "./hideouts";
 import { SHAPES, compose, onPartyFeatures, partyFeatures, pickShape, type BallView, type Composed, type PartyFeature, type PartyTime, type ShapeKind } from "./slots";
 import { LEAVE_SECONDS, beatPulse, bpm, stageIndex, stageStart, timeAt } from "./timeline";
@@ -173,7 +173,7 @@ export function startParty(o: PartyOptions) {
   world.fields = [gravity];
 
   const audio = createWorldAudio({ activation: true });
-  const synth = createSynth(audio, 0.32);
+  const synth = createSynth(audio, VOLUME);
 
   let W = 1;
   let H = 1;
@@ -695,7 +695,7 @@ export function startParty(o: PartyOptions) {
     const b = byBody.get(e.a) ?? byBody.get(e.b);
     if (!b) return;
     b.flash = Math.min(1, b.flash + e.speed / 10);
-    synth.tone(320 / Math.max(0.2, b.r) + 40 * hash(b.index), { dur: 0.09, type: "triangle", gain: Math.min(0.07, e.speed / 160) });
+    knock(synth, 320 / Math.max(0.2, b.r) + 40 * hash(b.index), e.speed);
   });
 
   const beatOn = (stepIndex: number) => {
@@ -1006,7 +1006,7 @@ export function startParty(o: PartyOptions) {
     ball.flash = 1;
     ball.kicked = clock;
     if (!shell) ball.rally.kick();
-    synth.tone(660 + 220 * (ball.index % 5), { dur: 0.12, type: "sine", gain: 0.08 });
+    ding(synth, ball.index);
     if (ball.odd) event("odd-ball");
     if (!shell && juggled === ball) ball.juggle++;
     else if (!shell) {
