@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { CARD_HEIGHT, CARD_WIDTH, type CardLayout } from "../terrain";
 import { LOFT, STEEL, WOOD, battens, brickBox, brickTexture, type Solid } from "../scene/loft";
-import { faceted, jitter, mix, shade, toon } from "../scene/look";
+import { mix, shade, toon } from "../scene/look";
+import { assemble, box, chamferBox, part, placed } from "../../../engine/style/shapes";
 
 export const ROOM = { half: 1.2, wall: 0.15, height: 2.6, crate: 0.8, fence: 0.1 };
 export const LEAF = { hinge: LOFT.doorHalf + 0.02, width: LOFT.doorHalf * 2 + 0.04, height: 2.43, thick: 0.06, face: 0.73, open: Math.PI / 2 };
@@ -87,14 +88,12 @@ export function buildStage(at: At, layout: CardLayout) {
   spill.position.copy(at(0, 1.5, deck + 0.01));
   group.add(spill);
 
-  const crate = faceted(new THREE.BoxGeometry(ROOM.crate - 0.02, ROOM.crate - 0.02, ROOM.crate - 0.02).toNonIndexed(), (_c, f) => shade(WOOD, 1.25 * jitter(f * 1.3 + 2)));
-  const crateMat = toon({ vertexColors: true });
+  const crate = crateGeometry(ROOM.crate - 0.02);
+  const crates: THREE.BufferGeometry[] = [];
   const stack = (x: [number, number], s: [number, number], floor: number, count: number) => {
     for (let k = 0; k < count; k++) {
-      const m = new THREE.Mesh(crate, crateMat);
-      m.position.copy(at((x[0] + x[1]) / 2, (s[0] + s[1]) / 2, floor + ROOM.crate * (k + 0.5)));
-      m.rotation.z = (k - 1) * 0.06;
-      group.add(m);
+      const c = at((x[0] + x[1]) / 2, (s[0] + s[1]) / 2, floor + ROOM.crate * (k + 0.5));
+      crates.push(placed(crate, c, [-Math.PI / 2, (k - 1) * 0.06, 0]));
     }
     block(x, s, [floor, floor + ROOM.crate * count], null);
   };
@@ -105,6 +104,8 @@ export function buildStage(at: At, layout: CardLayout) {
   stack([-ROOM.half, -ROOM.half + c], [back - c, back], panel, 3);
   stack([-ROOM.half + c, -ROOM.half + 2 * c], [back - c, back], panel, 2);
   stack([-ROOM.half + 2 * c, -ROOM.half + 3 * c], [back - c, back], panel, 1);
+  group.add(new THREE.Mesh(assemble(crates), toon({ vertexColors: true })));
+  crate.dispose();
 
   solids.push({ center: new THREE.Vector3(0, 0, 0.07), size: new THREE.Vector3(w, h, 0.2) });
   solids.push(...battens(layout));
@@ -133,6 +134,32 @@ export function buildStage(at: At, layout: CardLayout) {
   group.add(tag);
 
   return { group, solids, pivot, leaf, leafSolid, bulbs, star, spill, tag, mirror };
+}
+
+export function crateGeometry(size: number) {
+  const h = size / 2;
+  const t = 0.08;
+  const o = h - t / 2;
+  const board = shade(WOOD, 1.3);
+  const slat = shade(WOOD, 1.05);
+  const parts: THREE.BufferGeometry[] = [];
+  let seed = 0;
+  const frame = (g: THREE.BufferGeometry, at: [number, number, number]) => parts.push(part(g, board, { at, seed: seed++, jitter: 0.07 }));
+  for (const x of [-o, o]) for (const z of [-o, o]) frame(chamferBox(t, size, t, 0.014), [x, 0, z]);
+  for (const y of [-o, o]) {
+    for (const z of [-o, o]) frame(box(size - 2 * t, t, t), [0, y, z]);
+    for (const x of [-o, o]) frame(box(t, t, size - 2 * t), [x, y, 0]);
+  }
+  const inner = size - 2 * t;
+  const w = (inner - 0.02) / 3;
+  const face = h - 0.03;
+  for (let i = 0; i < 3; i++) {
+    const u = -inner / 2 + w / 2 + i * (w + 0.01);
+    for (const z of [-face, face]) parts.push(part(box(w, inner, 0.02), slat, { at: [u, 0, z], seed: seed++, jitter: 0.08 }));
+    for (const x of [-face, face]) parts.push(part(box(0.02, inner, w), slat, { at: [x, 0, u], seed: seed++, jitter: 0.08 }));
+  }
+  parts.push(part(box(inner, 0.02, inner), slat, { at: [0, face, 0], seed: seed++, jitter: 0.08 }));
+  return assemble(parts);
 }
 
 function starGeometry(radius: number) {
