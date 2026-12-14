@@ -49,6 +49,7 @@ export function sound(out: AudioNode, n: Note, at: number) {
   const ctx = out.context;
   const g = ctx.createGain();
   const attack = n.attack ?? (n.type === "noise" ? 0.008 : 0.005);
+  g.gain.value = 0;
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(n.gain, at + attack);
   if (n.release) g.gain.setValueAtTime(n.gain, at + Math.max(attack, n.dur - n.release));

@@ -52,6 +52,7 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
   };
 
   const envelope = (g: GainNode, peak: number, start: number, attack: number, dur: number) => {
+    g.gain.value = 0;
     g.gain.setValueAtTime(0.0001, start);
     g.gain.exponentialRampToValueAtTime(peak, start + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
