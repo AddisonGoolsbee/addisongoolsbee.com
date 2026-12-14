@@ -162,11 +162,12 @@ async function deskBed(page: Page) {
 }
 
 type Hit = [number, string][];
+const pounds = (n: number, cue: string) => [...Array(n).keys()].map((i) => i * 0.7).flatMap((t): Hit => [[t, "jump"], [t + 0.2, "pound"], [t + 0.45, "slam"], [t + 0.45, cue]]);
 const BURSTS: Record<string, Hit> = {
-  "squall bonks": [0, 0.7, 1.4, 2.1].flatMap((t): Hit => [[t, "pound"], [t + 0.25, "slam"], [t + 0.25, "squall:bonk"]]),
-  "squall hits": [0, 0.7, 1.4].flatMap((t): Hit => [[t, "pound"], [t + 0.25, "slam"], [t + 0.25, "squall:hit"]]),
-  "divot drives": [0, 0.7, 1.4, 2.1].flatMap((t): Hit => [[t, "pound"], [t + 0.25, "slam"], [t + 0.25, "divot:hit:drive"]]),
-  "divot putts": [0, 0.45, 0.9, 1.35, 1.8].flatMap((t): Hit => [[t, "spin"], [t, "divot:hit:putt"]]),
+  "squall bonks": pounds(4, "squall:bonk"),
+  "squall hits": pounds(3, "squall:hit"),
+  "divot drives": pounds(4, "divot:hit:drive"),
+  "divot putts": [0, 0.7, 1.4, 2.1, 2.8].flatMap((t): Hit => [[t, "jump"], [t + 0.25, "spin"], [t + 0.25, "divot:hit:putt"]]),
 };
 
 async function galaxyBurst(page: Page, name: string, hits: Hit) {
@@ -214,7 +215,7 @@ test.describe("loudness through the page's own output", () => {
     for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
   });
 
-  test("galaxy strikes repeated as fast as the moves allow, with the pound or spin they ride on, sit at the impact level against the High five", async ({ page }) => {
+  test("galaxy strikes repeated as fast as the moves allow, with the jump and the pound or spin they ride on, sit at the impact level against the High five", async ({ page }) => {
     test.setTimeout(120_000);
     const five = await highFive(page);
     const off: Record<string, number> = {};
