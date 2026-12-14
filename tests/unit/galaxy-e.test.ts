@@ -10,9 +10,9 @@ import type { Planet, Spot } from "../../src/worlds/galaxy/kit/types";
 import { crumble, FLOOR, HOME, MID, SEED, tileFaces, tileKind } from "../../src/worlds/galaxy/planets/crumble";
 import { GATES, PIP, ROOF, STATION, carPose, ledgeSpot, pipCenter, railDir, spoke } from "../../src/worlds/galaxy/planets/spoke";
 import { CAUSEWAY, MOATS, PLANKS, dial, inMoat, plankMid, polarDir, solidAt, sunDir } from "../../src/worlds/galaxy/planets/dial";
-import { BOLT, CLOUDS, EYE, STORM, boltState, islandPose, squall } from "../../src/worlds/galaxy/planets/squall";
+import { ARENA, BOLT, CLOUDS, EYE, STORM, boltState, islandPose, squall } from "../../src/worlds/galaxy/planets/squall";
 import { AWAY, CHUTE, NORTH, SPIKES, SPIRE, THAW, TOP, chuteDir, chuteHeight, cometAt, homeOpen, thaw } from "../../src/worlds/galaxy/planets/thaw";
-import { CRUMBLE, SPOKE, DIAL } from "../../src/worlds/galaxy/layout";
+import { CRUMBLE, SPOKE, DIAL, SQUALL } from "../../src/worlds/galaxy/layout";
 import { on, rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { wick } from "../../src/worlds/galaxy/planets/wick";
 
@@ -265,8 +265,7 @@ describe("Squall", () => {
 
   it("takes three pounds on the back of the beast to win the seed", () => {
     const s = setup([squall]);
-    const arena = s.runtime.checkpoints.find((c) => c.planet === "squall")!;
-    stand(s, arena.spot);
+    stand(s, on(EYE, STORM.eye, ARENA.check));
     expect(s.runtime.status().squallGlower).not.toBe("gone");
     const beast = s.world.bodies.find((b) => b.name === "squall-glower")!;
     for (let hit = 0; hit < 3; hit++) {
@@ -281,6 +280,18 @@ describe("Squall", () => {
     }
     run(s, 3);
     expect(s.runtime.status().squallGlower).toBe("gone");
+  });
+
+  it("brings you back to the eye once you have reached it", () => {
+    const s = setup([squall]);
+    expect(s.runtime.spotOf("squall").at.distanceTo(EYE)).toBeGreaterThan(10);
+    stand(s, on(EYE, STORM.eye, ARENA.check));
+    run(s, 0.3);
+    const down = SQUALL.center.clone().sub(EYE).normalize().negate();
+    s.runtime.land({ at: SQUALL.center.clone().addScaledVector(down, SQUALL.radius + 0.05), up: down });
+    run(s, 4);
+    expect(s.deaths.length).toBe(1);
+    expect(s.character.feet.distanceTo(EYE)).toBeLessThan(STORM.eye + 0.5);
   });
 });
 
