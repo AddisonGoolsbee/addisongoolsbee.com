@@ -18,7 +18,6 @@ const RUNGS: Record<JuggleRung, { name: string; blurb: string; message: string; 
     name: "Juggling Song",
     blurb: "Twenty five juggles wrote a song.",
     message: "You got a juggling song",
-    // TODO(jukebox merge): register juggleSong from ./song in the jukebox SONGS and call addSong(juggleSong.id) here.
     give: () => {},
   },
   100: {

@@ -1,14 +1,5 @@
-export const JUGGLE_SONG = "juggle-jig";
-
-export interface Note {
-  t: number;
-  freq: number;
-  dur: number;
-  gain: number;
-  type: OscillatorType | "noise";
-  to?: number;
-  attack?: number;
-}
+import { VOLUME } from "../party/band";
+import { noteTrack, type Note } from "../jukebox/notes";
 
 const BPM = 132;
 const EIGHTH = 60 / BPM / 2;
@@ -28,23 +19,24 @@ const ARCS = [
   [2, 1, 0, -1, -1, -1],
 ];
 const ROOTS = [0, 3, 4, 2, 3, 1, 4, 0];
+const PASSES = 3;
 
 export function juggleSongNotes(): Note[] {
   const notes: Note[] = [];
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < PASSES; pass++) {
     for (let bar = 0; bar < ARCS.length; bar++) {
       const at = (pass * ARCS.length + bar) * BAR;
       ARCS[bar].forEach((d, i) => {
         if (d < 0) return;
-        notes.push({ t: at + i * EIGHTH, freq: tone(d, 1), dur: EIGHTH * (i === 2 ? 1.6 : 0.9), gain: 0.07, type: pass ? "square" : "triangle", attack: 0.01 });
+        notes.push({ t: at + i * EIGHTH, freq: tone(d, 1), dur: EIGHTH * (i === 2 ? 1.6 : 0.9), gain: 0.07, type: pass % 2 ? "square" : "triangle", attack: 0.01 });
       });
       for (const beat of [0, 3]) notes.push({ t: at + beat * EIGHTH, freq: tone(ROOTS[bar], -1), dur: EIGHTH * 2.4, gain: 0.14, type: "triangle" });
       for (const beat of [2, 5]) notes.push({ t: at + beat * EIGHTH, freq: 2400, dur: 0.05, gain: 0.05, type: "noise" });
       if (pass) notes.push({ t: at, freq: tone(ROOTS[bar] + 2, 0), dur: BAR, gain: 0.04, type: "sine", attack: 0.2 });
     }
   }
-  notes.push({ t: 2 * ARCS.length * BAR, freq: tone(0, 1), dur: 1.6, gain: 0.08, type: "sine" });
-  return notes;
+  notes.push({ t: PASSES * ARCS.length * BAR, freq: tone(0, 1), dur: 1.6, gain: 0.08, type: "sine" });
+  return notes.map((n) => ({ ...n, gain: n.gain * VOLUME }));
 }
 
-export const juggleSong = { id: JUGGLE_SONG, title: "Juggle Jig", notes: juggleSongNotes };
+export const juggleJig = noteTrack(juggleSongNotes);
