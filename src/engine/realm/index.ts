@@ -422,7 +422,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     const lamplit = new Scene();
     lamplit.traverseVisible = (fn) => lamps.forEach(fn);
     const programs = renderer.info.programs!;
-    const mine = new Set<object>();
+    const mine = new Set<(typeof programs)[number]>();
     for (const through of [false, true]) {
       let i = 0;
       while (i < list.length) {
