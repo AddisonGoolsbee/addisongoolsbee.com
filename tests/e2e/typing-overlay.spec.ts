@@ -68,7 +68,7 @@ test("a non-secret word does not unlock anything", async ({ page }) => {
 test("a key typed while the text fades starts a fresh word", async ({ page }) => {
   await openHome(page);
   await typeSecret(page, "qq");
-  await expect(typed(page)).toHaveAttribute("data-fading", "1", { timeout: 3_000 });
+  await page.locator('[data-testid=secret-typing-text][data-fading="1"]').waitFor({ timeout: 3_000 });
   await page.keyboard.type("x");
   await expect(typed(page)).toHaveText("x");
 });
