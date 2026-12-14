@@ -35,7 +35,7 @@ function bar(m: number, t: number, gain: number, pan: number, ring = 1): Cue {
       const oscs: OscillatorNode[] = [];
       for (const [ratio, amp, tau] of modes) {
         const o = ctx.createOscillator();
-        o.frequency.setValueAtTime(f * ratio, at);
+        o.frequency.value = f * ratio;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, at);
         g.gain.linearRampToValueAtTime(amp, at + 0.0015);
