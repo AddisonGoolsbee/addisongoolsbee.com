@@ -194,8 +194,12 @@ export function createSound() {
     },
     fizzle() {
       const o = out();
-      [0, 0.09, 0.22].forEach((d, i) => tone(o, "square", 340 - i * 70, 110, 0.05 / (i + 1), 0.07, d));
-      burst(o, "highpass", 2600, 0.7, 0.06, 0.3, 900);
+      for (const d of [0, 0.17]) {
+        tone(o, "square", 104, 98, 0.44, 0.12, d);
+        tone(o, "square", 147, 139, 0.29, 0.12, d);
+      }
+      tone(o, "sawtooth", 180, 40, 0.37, 0.55, 0.36);
+      for (let i = 0; i < 4; i++) burst(o, "bandpass", rand(1800, 3200), 4, 0.37, 0.015, undefined, 0.38 + i * rand(0.05, 0.09));
     },
     boing(at?: XYZ) {
       const o = out(at);
