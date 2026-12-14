@@ -84,12 +84,12 @@ export async function startJuggle(given: StartOptions = {}) {
     fetched = true;
     void shared.load();
   }
-  const { startRun } = await import("./runtime");
+  const [{ startRun }, { SKINS }] = await Promise.all([import("./runtime"), import("./skins")]);
   if (!mode()) return null;
   current = startRun({
     seed: o.seed ?? Math.floor(Math.random() * 2 ** 31),
     manual: o.manual ?? false,
-    skin: () => (skinsOpen() ? skin() : "planets"),
+    skin: () => (skinsOpen() && SKINS.some((s) => s.id === skin()) ? skin() : "planets"),
     onJuggle: countJuggle,
     onPhase: setPhase,
     onEnd: () => {

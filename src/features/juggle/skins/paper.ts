@@ -204,14 +204,14 @@ function build(i: number, round: number) {
   return fit(b.geometry(), 0.97, true);
 }
 
-const origami: Skin = {
-  id: "origami",
-  name: "Origami",
+const paperSkin: Skin = {
+  id: "paper",
+  name: "Paper",
   ball: (index, seed) => {
     const i = index % FOLDS.length;
     const round = Math.floor(index / FOLDS.length) % 3;
-    return ballOf(seed + index * 7, cached(`origami-${i}-${round}`, () => build(i, round)));
+    return ballOf(seed + index * 7, cached(`paper-${i}-${round}`, () => build(i, round)));
   },
 };
 
-export default origami;
+export default paperSkin;

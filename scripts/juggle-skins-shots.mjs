@@ -11,7 +11,7 @@ const browser = await chromium.launch({
 const shots = [
   ["preview-desktop", "", { width: 1440, height: 900 }],
   ["preview-phone", "", { width: 390, height: 844 }],
-  ...["balls", "dice", "origami", "saucers", "donuts", "home-planets", "juggle-planets"].flatMap((id) => [
+  ...["balls", "dice", "paper", "saucers", "donuts", "home-planets", "juggle-planets"].flatMap((id) => [
     [`${id}-a`, `&only=${id}&r=80`, { width: 1440, height: 420 }],
     [`${id}-b`, `&only=${id}&r=80`, { width: 1440, height: 420 }, 4.1],
   ]),

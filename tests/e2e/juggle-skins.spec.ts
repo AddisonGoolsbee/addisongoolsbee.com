@@ -12,7 +12,7 @@ for (const [name, viewport] of [
     await page.goto("/juggle-skins?t=1.3");
     const preview = page.getByTestId("skin-preview");
     await expect(preview).toHaveAttribute("data-ready", "true");
-    for (const id of ["balls", "dice", "origami", "saucers", "donuts", "home-planets", "juggle-planets"]) {
+    for (const id of ["balls", "dice", "paper", "saucers", "donuts", "home-planets", "juggle-planets"]) {
       await expect(preview.locator(`[data-row="${id}"]`)).toHaveCount(1);
       await expect(preview.locator(`img[data-thumb="${id}"]`)).toHaveAttribute("src", /^data:image\/png;base64,/);
     }
