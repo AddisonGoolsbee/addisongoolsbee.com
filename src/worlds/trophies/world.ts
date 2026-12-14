@@ -1,7 +1,7 @@
 import { DirectionalLight, Vector3 } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { poseOf, putAt } from "../../engine/lightRide";
-import { box, uniform } from "../../engine/physics3d";
+import { box, zone } from "../../engine/physics3d";
 import { absolute, relative, type EdgeId } from "../../engine/portals";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
@@ -37,7 +37,7 @@ export function createTrophyRoom(o: RoomOptions) {
   const rig = createRig({
     root: o.root,
     canvas: o.canvas,
-    gravity: [uniform(new Vector3(0, -9.8, 0))],
+    gravity: [zone.plane(new Vector3(0, -9.8, 0))],
     feet: spawn.feet,
     yaw: spawn.yaw,
     pitch: spawn.pitch,

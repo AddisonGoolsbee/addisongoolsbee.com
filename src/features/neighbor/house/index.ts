@@ -3,7 +3,7 @@ import { createEffect, createRoot, on } from "solid-js";
 import { createWorldAudio } from "../../../engine/audio";
 import type { Source } from "../../../engine/interact";
 import { absolute, frameOf, type Pose } from "../../../engine/portals";
-import { CharacterController, Grabber, World, sphere, uniform, type Body } from "../../../engine/physics3d";
+import { CharacterController, Grabber, World, sphere, zone, type Body } from "../../../engine/physics3d";
 import { createJug, onSoak } from "../../../engine/props/jug";
 import type { Cold, Entry, Place, PlaceContext } from "../../../engine/realm";
 import { disposeTree, hash, rock, toon, withOutline } from "../../../engine/style";
@@ -52,7 +52,7 @@ declare global {
 export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<unknown, Place> {
   const { camera, look, controls, reduced } = ctx;
   const scene = new Scene();
-  const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+  const world = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
   const calm = createCalm();
   const audio = createWorldAudio();
   ctx.own(() => audio.dispose());
