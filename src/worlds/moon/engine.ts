@@ -803,7 +803,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if (ctx.cross("shaft", pose, climbing ? "climb" : "fall")) return true;
       character.teleport(character.feet.addScaledVector(v(hatchUp), tube.depth - SHAFT_HANDOFF));
     }
-    if (mode === "play" && !pendingLeave && aloft() && edgeOpen("stage-door", "moon") && loft.door(character.feet.applyMatrix4(loftInverse))) {
+    if (mode === "play" && !pendingLeave && aloft() && lockOpen("moon-loft") && loft.door(character.feet.applyMatrix4(loftInverse))) {
       safe = loftHere();
       pendingLeave = { route: "/", h: still("stage-door") };
     }

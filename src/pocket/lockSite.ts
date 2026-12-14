@@ -43,6 +43,8 @@ export function createLockSite(o: LockSiteOptions): LockSite {
   o.parent.add(padlock.group);
   if (lockOpen(o.id)) padlock.setOpen();
   const id = `lock:${o.id}`;
+  const where = () => padlock.hit.getWorldPosition(new Vector3()).toArray();
+  if (import.meta.env.DEV) ((window as unknown as { __lockAt: Record<string, () => number[]> }).__lockAt ??= {})[o.id] = where;
   const socket = new Vector3();
   let opened = -1;
   let nudged = false;
@@ -100,6 +102,8 @@ export function createLockSite(o: LockSiteOptions): LockSite {
     },
     dispose() {
       off();
+      const at = (window as unknown as { __lockAt?: Record<string, () => number[]> }).__lockAt;
+      if (at?.[o.id] === where) delete at[o.id];
       padlock.dispose();
     },
   };
