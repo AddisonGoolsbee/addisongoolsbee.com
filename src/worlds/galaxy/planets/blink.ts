@@ -7,7 +7,7 @@ import type { Planet } from "../kit/types";
 import { SPRIG } from "../layout";
 
 export const BLINK = { radius: 1.2, range: 1.6, orbit: SPRIG.radius + 6.6, watch: 30, speed: 0.12, unseen: 0.25, hop: Math.PI / 2, settle: 0.6 };
-export const TELL = { margin: 0.16, shake: 0.09, trail: 9, fade: 2.2 };
+export const TELL = { margin: 0.16, shake: 0.09, trail: 11, fade: 2.6 };
 const NORMAL = dir(0.9, 0.25, 0.35);
 const TAU = Math.PI * 2;
 const U = perpendicular(NORMAL);
@@ -52,7 +52,7 @@ export const blink: Planet = {
     place();
     const wisp = new MeshBasicMaterial({ color: color("cream"), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
     const ghost = new Mesh(mesh.geometry, wisp);
-    const motes = Array.from({ length: TELL.trail }, () => new Mesh(new OctahedronGeometry(0.16, 0), wisp));
+    const motes = Array.from({ length: TELL.trail }, () => new Mesh(new OctahedronGeometry(0.24, 0), wisp));
     for (const m of [ghost, ...motes]) {
       m.visible = false;
       b.add(m);
@@ -88,10 +88,10 @@ export const blink: Planet = {
       }
       trail.t += dt;
       const left = Math.max(0, 1 - trail.t / TELL.fade);
-      wisp.opacity = 0.7 * left * left;
+      wisp.opacity = 0.9 * left;
       ghost.visible = left > 0;
       ghost.position.copy(trail.at);
-      ghost.scale.setScalar(0.5 + 0.5 * left);
+      ghost.scale.setScalar(0.6 + 0.4 * left);
       motes.forEach((m, i) => {
         const s = (i + 1) / (TELL.trail + 1);
         m.visible = left > 0 && (b.reduced || trail.t > s * 0.35);
@@ -125,6 +125,6 @@ export const blink: Planet = {
       }
       place();
     });
-    b.status(() => ({ blinkHops: hops, blinkPhase: Number(phase.toFixed(2)) }));
+    b.status(() => ({ blinkHops: hops, blinkPhase: Number(phase.toFixed(2)), blinkEdge: Number(edge.toFixed(2)), blinkTrail: `${trail.from.toFixed(2)} ${trail.arc.toFixed(2)} ${Math.max(0, 1 - trail.t / TELL.fade).toFixed(2)}` }));
   },
 };
