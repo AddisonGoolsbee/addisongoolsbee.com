@@ -3,11 +3,13 @@ import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
 import { unseal } from "../places";
 import { wordUnlock } from "../words";
-import { clues, morse, numbers, shifted, spread } from "./pageChain";
+import { clues, morse, numbers, shifted, spread, tape } from "./pageChain";
 import { wholePage } from "../wholePage";
 import Machine from "./Machine";
 
-const BLINK_MS = 240;
+const BLINK_MS = 450;
+const LETTER_MS = 700;
+const LETTER_REST = 5;
 
 function letters(root: HTMLElement, word: string) {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -15,7 +17,7 @@ function letters(root: HTMLElement, word: string) {
   while (walk.nextNode()) {
     const n = walk.currentNode as Text;
     const el = n.parentElement;
-    if (el && el.checkVisibility() && !el.closest(".text-transparent, [data-testid^=page-]")) nodes.push(n);
+    if (el && el.checkVisibility() && !el.closest(".text-transparent, [data-testid^=page-], [data-hint], [data-testid=secrets-found], .font-semibold")) nodes.push(n);
   }
   const text = nodes.map((n) => n.data).join("");
   const ranges = spread(text, word).map((at) => {
@@ -26,8 +28,30 @@ function letters(root: HTMLElement, word: string) {
     r.setEnd(nodes[i], at + 1);
     return r;
   });
-  CSS.highlights.set("page-letters", new Highlight(...ranges));
-  return () => CSS.highlights.delete("page-letters");
+  const lit = new Highlight();
+  const now = new Highlight();
+  CSS.highlights.set("page-letters", lit);
+  CSS.highlights.set("page-letter-now", now);
+  let n = 0;
+  const tick = () => {
+    if (n === ranges.length + LETTER_REST) {
+      lit.clear();
+      n = 0;
+    }
+    now.clear();
+    if (n < ranges.length) {
+      lit.add(ranges[n]);
+      now.add(ranges[n]);
+    }
+    n++;
+  };
+  tick();
+  const timer = setInterval(tick, LETTER_MS);
+  return () => {
+    clearInterval(timer);
+    CSS.highlights.delete("page-letters");
+    CSS.highlights.delete("page-letter-now");
+  };
 }
 
 export const HINTS = 25;
@@ -77,12 +101,17 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
     if (word && root) onCleanup(letters(root, word));
   });
   const [lit, setLit] = createSignal(false);
+  const [dots, setDots] = createSignal("");
   createEffect(() => {
     const word = open(4) && clues()[5];
     if (!word) return;
     const beats = morse(word);
     let i = 0;
-    const timer = setInterval(() => setLit(beats[i++ % beats.length]), BLINK_MS);
+    const timer = setInterval(() => {
+      const at = i++ % beats.length;
+      setLit(beats[at]);
+      setDots(tape(beats, at));
+    }, BLINK_MS);
     onCleanup(() => clearInterval(timer));
   });
 
@@ -151,7 +180,10 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
         </p>
       </Show>
       <Show when={open(4) && clues()[5]}>
-        <div data-testid="page-blink" data-lit={lit() ? "1" : undefined} class="mt-4 h-[3px] w-10 rounded-full bg-turquoise" style={{ opacity: lit() ? 1 : 0.08 }} />
+        <div data-testid="page-blink" data-lit={lit() ? "1" : undefined} class="mt-4 h-4 w-20 rounded-full bg-turquoise" style={{ opacity: lit() ? 1 : 0.08 }} />
+        <p data-testid="page-dots" class="mt-1 min-h-[1.5em] font-mono text-base text-ink/70 whitespace-pre">
+          {dots()}
+        </p>
       </Show>
       <Show when={open(5) && clues()[6]}>
         <p data-testid="page-count" class="mt-3 font-mono text-ink/60">
