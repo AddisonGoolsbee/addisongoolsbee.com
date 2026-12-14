@@ -34,8 +34,12 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [
     await page.setViewportSize({ width, height });
     await openHome(page);
     await waitForEntrance(page);
+    await page.locator(".blurb-scroll").evaluate((box) => {
+      const b = box.querySelector("[data-high-five]")!.getBoundingClientRect();
+      box.scrollTop += b.bottom - box.getBoundingClientRect().bottom + 40;
+    });
     const more = page.getByTestId("blurb-more");
-    await expect(more).toBeVisible();
+    await expect(more).toBeInViewport();
     const box = (await more.boundingBox())!;
     await more.evaluate((el) => (el.style.visibility = "hidden"));
     const png = await page.screenshot({ clip: { x: box.x - 2, y: box.y - 3, width: box.width + 4, height: box.height + 6 } });

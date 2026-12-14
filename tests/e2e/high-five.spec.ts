@@ -195,7 +195,8 @@ for (const [width, height] of [
       await waitForEntrance(page);
       const button = page.getByRole("button", { name: "Clap", exact: true });
       const count = page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`);
-      await expect(count).toBeVisible();
+      await count.scrollIntoViewIfNeeded();
+      await expect(count).toBeInViewport();
       const uncovered = (el: Element) => {
         const r = el.getBoundingClientRect();
         const [cx, cy, inset] = [r.left + r.width / 2, r.top + r.height / 2, Math.min(r.height / 2, 3)];
@@ -211,5 +212,41 @@ for (const [width, height] of [
       await (width < 640 ? button.tap() : button.click());
       await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
     });
+  });
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 800],
+  [390, 844],
+]) {
+  test(`at ${width}x${height} with the clap clock the Clap button scrolls with the card and the more arrow sits centred above it`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => {
+      if (localStorage.getItem("high-fives") !== null) return;
+      localStorage.setItem("high-fives", "1600");
+      localStorage.setItem("high-fives-seal", ((1600 + 1) * 7919).toString(36));
+      localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["high-five-25", "high-five-100", "high-five-400", "high-five-1600"], held: null }));
+    });
+    await openHome(page, "/", "Speed Clapper");
+    await waitForEntrance(page);
+    await expect(page.getByTestId("clap-clock")).toBeVisible();
+    const button = page.getByRole("button", { name: "Clap", exact: true });
+    const arrow = page.getByTestId("blurb-more");
+    const box = page.locator(".blurb-scroll");
+    await box.evaluate((box) => {
+      const b = box.querySelector("[data-high-five]")!.getBoundingClientRect();
+      box.scrollTop += b.bottom - box.getBoundingClientRect().bottom + 40;
+    });
+    await expect(arrow).toBeInViewport();
+    const centre = async (el: typeof box) => ((b) => b.x + b.width / 2)((await el.boundingBox())!);
+    const middle = width < 640 ? width / 2 : await centre(box);
+    expect(Math.abs((await centre(button)) - middle)).toBeLessThanOrEqual(2);
+    expect(Math.abs((await centre(arrow)) - middle)).toBeLessThanOrEqual(2);
+    const top = (await button.boundingBox())!.y;
+    await box.evaluate((el) => el.scrollBy(0, 60));
+    await expect.poll(async () => Math.round(top - (await button.boundingBox())!.y)).toBe(60);
+    await box.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(arrow).toHaveCount(0);
   });
 }
