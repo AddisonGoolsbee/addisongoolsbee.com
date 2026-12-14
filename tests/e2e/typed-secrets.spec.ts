@@ -16,7 +16,7 @@ for (const spelling of ["bicycle man", "BICYCLE MAN", "bicycleman"]) {
   });
 }
 
-for (const word of ["tidy"]) {
+for (const [word, id] of [["tidy", "normalize"]]) {
   test(`typing '${word}' puts the page back to normal and keeps every find`, async ({ page }) => {
     await openHome(page, "/?recursion=2#somewhere");
     await typeSecret(page, "bicycle man");
@@ -45,7 +45,7 @@ for (const word of ["tidy"]) {
     await expect(page.getByTestId("pocket")).toHaveCount(1);
     const now = await page.evaluate(() => [localStorage.getItem("keys"), JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []]);
     expect(now[0]).toBe(kept[0]);
-    expect(now[1]).toEqual(expect.arrayContaining([...(JSON.parse(kept[1] ?? "{}").found ?? []), `word:${word}`]));
+    expect(now[1]).toEqual(expect.arrayContaining([...(JSON.parse(kept[1] ?? "{}").found ?? []), `word:${id}`]));
 
     const drawsBefore = await page.evaluate(() => window.__probe.arcs);
     await expect.poll(() => page.evaluate(() => window.__probe.arcs)).toBeGreaterThan(drawsBefore + 50);
