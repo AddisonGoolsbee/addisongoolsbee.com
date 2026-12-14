@@ -88,6 +88,7 @@ export interface World {
   pin(on: boolean): void;
   homeQuad(): { quad: number[]; front: boolean };
   shoot(draw: (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => Promise<void>): Promise<void>;
+  pictured(): Promise<void>;
   dispose(): void;
   test: {
     flyTo(yaw: number, pitch: number): void;
@@ -97,6 +98,7 @@ export interface World {
     ball(): { x: number; y: number; r: number; front: boolean };
     home(): { quad: number[]; front: boolean; trip: Trip | null; shot: boolean; lon: number; lat: number };
     shotPixel(x: number, y: number): number[] | null;
+    unpictured(): number;
     draw(): void;
   };
 }
@@ -185,6 +187,7 @@ export function createWorld(opts: WorldOptions): World {
   let readySent = false;
   let sentHover = "";
   let loadClock = 0;
+  let streaming = false;
   const gapView = { x: 0, y: 0, front: false };
   const ballView = { x: 0, y: 0, r: 0, front: false };
   const probe = { x: 0, y: 0, size: 0, front: false };
@@ -482,12 +485,21 @@ export function createWorld(opts: WorldOptions): World {
     sendHover();
   };
 
-  const loadVisible = () => {
-    const v = trip?.to === "sphere" ? { ...pagePose(), fov: baseFov() } : view();
+  const aim = () => (trip?.to === "sphere" ? { ...pagePose(), fov: baseFov() } : view());
+  const inView = (v: Pose) => {
     const halfDiag = (Math.hypot(1, width / height) * v.fov * DEG) / 2;
-    for (let slot = 0; slot < plan.slots.length; slot++) {
-      const s = plan.slots[slot];
-      if ((slot === home && slot !== selected) || (!out && separation(s.lon, s.lat, v.yaw, v.pitch) > halfDiag + rowOf(slot).w)) continue;
+    return plan.slots.flatMap((s, slot) => ((slot === home && slot !== selected) || (!out && separation(s.lon, s.lat, v.yaw, v.pitch) > halfDiag + rowOf(slot).w) ? [] : [slot]));
+  };
+  const waiting: (() => void)[] = [];
+  const settle = () => {
+    if (!waiting.length || !inView(aim()).every((slot) => pictures.settled(repoOf[slot]))) return;
+    pictures.hurry(false);
+    waiting.splice(0).forEach((done) => done());
+  };
+
+  const loadVisible = () => {
+    const v = aim();
+    for (const slot of inView(v)) {
       scene.onScreen(slot, probe);
       const big = !out && probe.size * Math.min(2, window.devicePixelRatio || 1) > LARGE_AT;
       pictures.want(repoOf[slot], big || slot === selected ? "tile2x" : "tile");
@@ -666,7 +678,7 @@ export function createWorld(opts: WorldOptions): World {
     }
     if (moving.size) changed = true;
     loadClock -= dt;
-    if (changed || loadClock <= 0) {
+    if (changed || loadClock <= 0 || streaming) {
       loadVisible();
       loadClock = 0.25;
     }
@@ -686,7 +698,9 @@ export function createWorld(opts: WorldOptions): World {
       dirty = false;
       canvas.dataset.pose = `${yaw.x.toFixed(2)} ${pitch.x.toFixed(2)} ${fov().toFixed(1)}`;
     }
-    if (pictures.pump()) dirty = true;
+    streaming = pictures.pump();
+    if (streaming) dirty = true;
+    settle();
     const still = String(!rendering && !pictures.busy && !look.dragging && !look.coasting && !trip && !shooting);
     if (still !== canvas.dataset.still) canvas.dataset.still = still;
     const loaded = String(pictures.resident.size);
@@ -750,6 +764,12 @@ export function createWorld(opts: WorldOptions): World {
       dirty = true;
     },
     zoomBy,
+    pictured: () =>
+      new Promise<void>((done) => {
+        waiting.push(done);
+        pictures.hurry(true);
+        dirty = true;
+      }),
     travel(to, ms) {
       trip?.done(false);
       if (out || diving) {
@@ -832,6 +852,7 @@ export function createWorld(opts: WorldOptions): World {
       home() {
         return { ...homeQuad(), trip: trip?.to ?? null, shot: !!shot, lon: homeAt.lon, lat: homeAt.lat };
       },
+      unpictured: () => inView(aim()).filter((slot) => !pictures.settled(repoOf[slot])).length,
       shotPixel(px, py) {
         const c = shot?.image as HTMLCanvasElement | undefined;
         if (!c) return null;
