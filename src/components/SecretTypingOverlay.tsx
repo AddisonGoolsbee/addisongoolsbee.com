@@ -9,13 +9,11 @@ const NEAR_WAIT = 800;
 import { setMidWord } from "../secrets/typing";
 import { sfx } from "../engine/sound";
 
-export type TypingMode = "free" | "pouch" | "off";
-
-const pouchOpen = () => (document.querySelector("[data-testid=pocket]") as HTMLElement | null)?.dataset.open === "1";
+export type TypingMode = "free" | "off";
 
 const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
   const mode = () => props.mode?.() ?? "free";
-  const listening = () => mode() === "free" || (mode() === "pouch" && pouchOpen());
+  const listening = () => mode() === "free";
 
   const [typed, setTypedSignal] = createSignal("");
   const setTyped = (next: string | ((prev: string) => string)) => setMidWord(setTypedSignal(next) !== "");
@@ -28,6 +26,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
   let pulseTimeout: ReturnType<typeof setTimeout> | undefined;
 
   const resetTyping = () => {
+    firedAt = null;
     ear.reset();
     setTyped("");
     setVisible(false);
@@ -56,7 +55,10 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
   const isEditableEl = (el: Element | null) => !!el && !!el.closest?.('input, textarea, [contenteditable="true"]');
 
-  const heardIt = (heard: Heard) => {
+  let firedAt: number | null = null;
+
+  const heardIt = (heard: Heard, at: number) => {
+    firedAt = at;
     sfx("type.right");
     setPulsing(true);
     clearTimeout(pulseTimeout);
@@ -87,20 +89,20 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
     const key = e.key;
     const printable = [...key].length === 1 && /^[\p{L}\p{M}\p{N}\s\p{P}\p{S}]$/u.test(key);
-    if (mode() === "pouch") {
-      if (key === "Escape") return resetTyping();
-      if (printable && !(typed() === "" && key.toLowerCase() === "i")) e.stopImmediatePropagation();
-      else if (key !== "Backspace" && key !== "Enter") return;
-    }
+    if (!printable && key !== "Backspace" && key !== "Escape" && key !== "Enter") return;
 
     e.preventDefault();
 
     if (printable) {
-      const next = typed() + key.toLowerCase();
+      const kept = fading() || !visible() ? "" : firedAt === null ? typed() : typed().slice(firedAt);
+      if (kept !== typed()) ear.reset();
+      firedAt = null;
+      const next = kept + key.toLowerCase();
       sfx("type.key");
       show(next);
       listen(next);
     } else if (key === "Backspace") {
+      firedAt = null;
       const next = typed().slice(0, -1);
       sfx("type.erase");
       setTyped(next);
@@ -125,7 +127,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     if (!normalize(text)) return;
     e.preventDefault();
     show(text.trim().toLowerCase());
-    void hear(text).then((heard) => heard && heardIt(heard));
+    void hear(text).then((heard) => heard && heardIt(heard, typed().length));
   };
 
   const fragment = async () => {

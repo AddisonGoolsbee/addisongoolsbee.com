@@ -3,7 +3,8 @@ import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
 import { unseal } from "../places";
 import { wordUnlock } from "../words";
-import { clues, morse, spread } from "./pageChain";
+import { clues, morse, numbers, shifted, spread } from "./pageChain";
+import { wholePage } from "../wholePage";
 import Machine from "./Machine";
 
 const BLINK_MS = 240;
@@ -29,7 +30,7 @@ function letters(root: HTMLElement, word: string) {
   return () => CSS.highlights.delete("page-letters");
 }
 
-export const HINTS = 11;
+export const HINTS = 12;
 export const LINGER_MS = 60_000;
 
 export default function SecretsPage(props: { title?: HTMLElement }) {
@@ -92,6 +93,11 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
 
   return (
     <div data-testid="secrets-extras" class="text-xs leading-snug">
+      <Show when={wholePage()}>
+        <p data-testid="page-done" class="mt-1 font-display text-base text-gold">
+          You read the whole page. ★
+        </p>
+      </Show>
       <p class="mt-1">
         <span data-hint="1" class="text-transparent select-text">
           {hint(1)}
@@ -106,6 +112,9 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
       </p>
       <p data-hint="8" class="light-only mt-1 text-ink/50 italic">
         {hint(8)}
+      </p>
+      <p data-hint="12" class="mt-1 text-ink/50 italic">
+        {hint(12)}
       </p>
       <Show when={lingered()}>
         <p data-hint="3" class="mt-1 text-ink/50 italic animate-pop-in">
@@ -143,6 +152,16 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
       <Show when={open(4) && clues()[5]}>
         <div data-testid="page-blink" data-lit={lit() ? "1" : undefined} class="mt-4 h-[3px] w-10 rounded-full bg-turquoise" style={{ opacity: lit() ? 1 : 0.08 }} />
       </Show>
+      <Show when={open(5) && clues()[6]}>
+        <p data-testid="page-count" class="mt-3 font-mono text-ink/60">
+          a = 1, b = 2 … <span class="whitespace-pre">{numbers(clues()[6])}</span>
+        </p>
+      </Show>
+      <Show when={open(6) && clues()[7]}>
+        <p data-testid="page-shift" class="mt-2 font-mono text-ink/60">
+          Every letter here went one too far: {shifted(clues()[7])}
+        </p>
+      </Show>
       <div data-testid="page-deep" class="h-[260vh] flex flex-col justify-center">
         <Show when={open(2) && clues()[3]}>
           <Machine />
@@ -152,7 +171,7 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
         {bottom()}
       </p>
       <Show when={open(1) && clues()[2]}>
-        <p data-testid="page-wide" class="w-[900%] mt-2 text-right italic text-ink/40">
+        <p data-testid="page-wide" class="mt-2 italic text-ink/40" classList={{ "w-[900%] text-right": !open(2) }}>
           {clues()[2]}
         </p>
       </Show>

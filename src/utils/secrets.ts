@@ -87,11 +87,6 @@ export const secrets: Secret[] = [
       ),
   },
   {
-    hash: "a00649668afccad4ce6cb6a8249a4ade8898e98395648b79e0f53c12945b72bc",
-    id: "reset",
-    onUnlock: () => reset(),
-  },
-  {
     hash: "184890a453fc2d4ff58693aaa5242284b4b42c45c8bc9d0b6f1e60ec928b9ad2",
     id: "normalize",
     onUnlock: () => reset(),
@@ -366,34 +361,52 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["cookie-1"],
   },
   {
-    hash: "74416eba7b6a399d4e5c4f5423cd6b17fa904b589ae6fd942994cc0ca38cf360",
+    hash: "5eafb040c873eef5f8e9e4a5d45578c809b9a834c8a9c1bc32c30bb0cd467e5c",
     id: "cookie-2",
     after: "cookie-1",
     onUnlock: WORDS["cookie-2"],
   },
   {
-    hash: "8cc4a8c9cacdde5e7f6b5275ea9c453dba38395f1875105e0f84a2fae8bdf460",
+    hash: "3783f1f5bdf0a0155dc7d4044a1937565e754c601e46fc578652cfaac5f49cc5",
     id: "cookie-3",
     after: "cookie-2",
     onUnlock: WORDS["cookie-3"],
   },
   {
-    hash: "49dc8a5d0f87dcbd975def6c249a938e84c6d0cf0a6840a9aecd0938b632d24f",
+    hash: "3d65900a2ef4d249dd3c499dc69ab0508e06f827d88e3988184f7e2d4f43a100",
     id: "cookie-4",
     after: "cookie-3",
     onUnlock: WORDS["cookie-4"],
   },
   {
-    hash: "fd99e7ddea92a93c3165b8c7514ed63a9ae42d821d2aa5f23f9492c9c68c565b",
+    hash: "f96f76b8e86f461ae1d9079a38928236707a98d04488b37204a6ba81b5601f71",
     id: "cookie-5",
     after: "cookie-4",
     onUnlock: WORDS["cookie-5"],
   },
   {
-    hash: "8c30e57026e40674cbe557e37a451c628c6520c9ce3a98858b9d27aaa0e74b7c",
+    hash: "28399c103671945f1e76fd766c877a1568e07a28fb9ba9aa5e1df8b359844422",
     id: "cookie-6",
     after: "cookie-5",
     onUnlock: WORDS["cookie-6"],
+  },
+  {
+    hash: "49dc8a5d0f87dcbd975def6c249a938e84c6d0cf0a6840a9aecd0938b632d24f",
+    id: "cookie-7",
+    after: "cookie-6",
+    onUnlock: WORDS["cookie-7"],
+  },
+  {
+    hash: "fd99e7ddea92a93c3165b8c7514ed63a9ae42d821d2aa5f23f9492c9c68c565b",
+    id: "cookie-8",
+    after: "cookie-7",
+    onUnlock: WORDS["cookie-8"],
+  },
+  {
+    hash: "8cc4a8c9cacdde5e7f6b5275ea9c453dba38395f1875105e0f84a2fae8bdf460",
+    id: "cookie-9",
+    after: "cookie-8",
+    onUnlock: WORDS["cookie-9"],
   },
   {
     hash: "e2d757133e416d5f7e5006be73c50dfef4392b924ba00bd204b6d1f90acf46ec",
@@ -407,7 +420,7 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["page-2"],
   },
   {
-    hash: "b6083f62de31d711ced83fe4dd148dd995f627b2dfeed1645365851e79dbb57f",
+    hash: "03eb79a5dd66fc115eee319db98795fd1e8cb083e772ff8cab4fece2c112d5c4",
     id: "page-3",
     after: "page-2",
     onUnlock: WORDS["page-3"],
@@ -423,6 +436,18 @@ export const secrets: Secret[] = [
     id: "page-5",
     after: "page-4",
     onUnlock: WORDS["page-5"],
+  },
+  {
+    hash: "fbc22b6a31ea321fa299de0519c41867507faaa9ccb9f334df82e2b548e155c8",
+    id: "page-6",
+    after: "page-5",
+    onUnlock: WORDS["page-6"],
+  },
+  {
+    hash: "11914e6bfd1a32d34b89a2949a029799fc482b85d8c24075ccbb70bc652f9359",
+    id: "page-7",
+    after: "page-6",
+    onUnlock: WORDS["page-7"],
   },
   {
     hash: "106f818f1476960111af4f798aab6bb0671c42a643a32c0efdb7aec6efa4bf56",
