@@ -2,13 +2,14 @@ import * as THREE from "three";
 import { box, convex, sphere, type World } from "../../../engine/physics3d";
 import { hash, paint } from "../../../engine/style";
 import { berryPlanet, palette } from "../../../palette";
-import { lathe, part, rgb } from "../../../engine/style/shapes";
+import { assemble, beam, lathe, part, rgb, strut } from "../../../engine/style/shapes";
 import { lowPoly } from "./props";
 import { FLOOR_R, GAP, PLANET, SPIRE, STAIRS, around, planetCenter, stairs } from "./site";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const LIP = 0.16;
 const SPIRE_SIDES = 16;
+const RAIL = { h: 0.95, w: 0.07, every: 4 };
 
 function surface() {
   const n = 64;
@@ -88,9 +89,25 @@ function flight() {
   lamp.position.copy(base).setY(base.y + 3.35);
   const mark = beacon(palette.gold);
   mark.position.copy(base).setY(base.y + 3.35);
+  const across = new THREE.Vector3(1, 0, 0).applyQuaternion(turn).multiplyScalar(STAIRS.width / 2 + RAIL.w / 2);
+  const mid = (b: (typeof blocks)[number]) => out.clone().multiplyScalar((b.r0 + b.r1) / 2);
+  const rails: THREE.BufferGeometry[] = [];
+  const fence: { size: THREE.Vector3; at: THREE.Vector3 }[] = [];
+  for (const sign of [1, -1]) {
+    const off = across.clone().multiplyScalar(sign);
+    const hand = (b: (typeof blocks)[number]) => mid(b).add(off).setY(b.top + RAIL.h);
+    const from = hand(blocks[0]);
+    const to = hand(foot);
+    rails.push(part(beam(from, to, RAIL.w, RAIL.w), rgb("#141a3d")), part(beam(from.clone().setY(from.y + 0.04), to.clone().setY(to.y + 0.04), RAIL.w * 0.7, 0.02), rgb("gold")));
+    blocks.forEach((b, i) => {
+      if (i % RAIL.every === 0 || i === blocks.length - 1) rails.push(part(strut(mid(b).add(off).setY(b.top), hand(b), RAIL.w / 2), rgb("#141a3d")));
+      fence.push({ size: new THREE.Vector3(RAIL.w, RAIL.h, b.r1 - b.r0), at: mid(b).add(off).setY(b.top + RAIL.h / 2) });
+    });
+  }
+  const railing = new THREE.Mesh(assemble(rails), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const group = new THREE.Group();
-  group.add(mesh, edge, bulbs, post, lamp, mark);
-  return { group, solids, turn };
+  group.add(mesh, edge, bulbs, post, lamp, mark, railing);
+  return { group, solids: [...solids, ...fence], turn };
 }
 
 const STONES = [

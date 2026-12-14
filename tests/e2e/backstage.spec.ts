@@ -96,6 +96,25 @@ test("the lifted corner turns the page around to a lit stage set and back", asyn
   await expect(corner(page)).toBeFocused();
 });
 
+test("the corner is big enough to spot and lifts with a glint when it appears", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.addEventListener("DOMContentLoaded", () => {
+      const seen = new Set<string>();
+      (window as unknown as { __curl: Set<string> }).__curl = seen;
+      const tick = () => {
+        const curl = document.querySelector<HTMLElement>('[data-testid="backstage-corner"] > span');
+        if (curl && curl.getAnimations().length) seen.add("lift");
+        if (document.querySelector('[data-testid="backstage-glint"]')?.getAnimations().length) seen.add("glint");
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  });
+  await openHome(page);
+  await expect.poll(() => page.evaluate(() => [...(window as unknown as { __curl: Set<string> }).__curl].sort()), { timeout: 8_000 }).toEqual(["glint", "lift"]);
+  await expect.poll(async () => (await corner(page).locator("> span").boundingBox())!.width).toBeGreaterThanOrEqual(28);
+});
+
 test("the page under the sky is structurally identical after a turn and everything still works", async ({ page }) => {
   const calls: string[] = [];
   page.on("request", (request) => {

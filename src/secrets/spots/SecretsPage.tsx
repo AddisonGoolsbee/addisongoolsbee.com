@@ -5,6 +5,7 @@ import { unseal } from "../places";
 import { wordUnlock } from "../words";
 import { clues, morse, numbers, shifted, spread, tape } from "./pageChain";
 import { wholePage } from "../wholePage";
+import { showSecretMessage } from "../../utils/message";
 import Machine from "./Machine";
 
 const BLINK_MS = 450;
@@ -54,8 +55,13 @@ function letters(root: HTMLElement, word: string) {
   };
 }
 
-export const HINTS = 26;
-export const WAYS_IN: [number, string?][] = [[13], [14], [15], [16], [17], [18, "moon"], [19, "moon"], [20, "galaxy"], [21, "station"], [22, "station"], [23, "station"], [24, "lighthouse"], [25, "backstage"], [26]];
+export const HINTS = 27;
+export const WAYS_IN: [number, string?][] = [[13], [14], [15], [16], [17], [18, "moon"], [19, "moon"], [20, "galaxy"], [21, "station"], [22, "station"], [23, "station"], [24, "lighthouse"], [25, "backstage"], [26], [27]];
+
+const RINGS = new Set(WAYS_IN.flatMap(([, after]) => (after ? [wordUnlock(after)] : [])));
+pocket.on("discover", ({ id }) => {
+  if (RINGS.has(id)) setTimeout(() => showSecretMessage("A new way in is on the secrets page.", 4000), 3500);
+});
 export const LINGER_MS = 60_000;
 
 export default function SecretsPage(props: { title?: HTMLElement }) {
@@ -134,7 +140,7 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
       <p data-hint="4" class="hidden max-[359px]:block">
         {hint(4)}
       </p>
-      <p data-hint="8" class="light-only mt-1 text-ink/50 italic">
+      <p data-hint="8" class="mt-1 text-ink/50 italic">
         {hint(8)}
       </p>
       <p data-hint="12" class="mt-1 text-ink/50 italic">

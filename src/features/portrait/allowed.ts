@@ -1,4 +1,5 @@
 import { partyShowing } from "../../components/Party";
+import { flatAway } from "../../pages/flat";
 import { currentLooks } from "../../secrets/look";
 import { changelogVisible, HOME_PORTRAIT, partyModeActive, profileSrc, recursionLevel } from "../../utils/state";
 import { takeover } from "../../utils/takeover";
@@ -16,4 +17,5 @@ export const portraitParticlesAllowed = () =>
     changelog: changelogVisible(),
     swapping: portraitSwapping(),
     looks: currentLooks(),
+    away: flatAway(),
   });
