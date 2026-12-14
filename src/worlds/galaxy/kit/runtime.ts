@@ -82,7 +82,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   let checkpoint: Record<string, string> = {};
   let lostT = 0;
   let parked = false;
-  let riding = false;
+  let riding: (() => void) | null = null;
   let flight: (Bloom & { left: number; steer: number }) | null = null;
   let dying = -1;
   let deathReason = "";
@@ -304,6 +304,9 @@ export function* buildRuntime(o: RuntimeOptions) {
 
   const die = (reason: string) => {
     if (dying >= 0) return;
+    const cut = riding;
+    riding = null;
+    cut?.();
     dying = 0;
     deathReason = reason;
     o.onDie(reason);
@@ -521,8 +524,8 @@ export function* buildRuntime(o: RuntimeOptions) {
     park(on: boolean) {
       parked = on;
     },
-    ride(on: boolean) {
-      riding = on;
+    ride(cut: (() => void) | null) {
+      riding = cut;
     },
     away() {
       for (const id of places) pocket.at(id, false);

@@ -46,6 +46,7 @@ function setup() {
       leg = { from: character.body.position.clone(), v0: character.body.velocity.clone(), to: hop.to, v1: hop.v, time: hop.time, turn: [q, q], pitch: [0, 0] };
       legT = 0;
       character.launch(leg.v0, leg.time / 0.85 + 0.5);
+      runtime.ride(() => (leg = null));
     },
     onPetal: () => undefined,
     onNote: () => undefined,
@@ -60,6 +61,7 @@ function setup() {
     if (!leg) return;
     if (legT >= leg.time) {
       leg = null;
+      runtime.ride(null);
       return;
     }
     const s = legT / leg.time;
@@ -160,11 +162,22 @@ describe("bloom rides and hazards", () => {
     const s = setup();
     s.runTo(1);
     pinIn(s);
-    s.runtime.ride(true);
+    s.runtime.ride(() => undefined);
     for (let i = 0; i < 60; i++) s.tick();
     expect(s.deaths).toEqual([]);
-    s.runtime.ride(false);
+    s.runtime.ride(null);
     for (let i = 0; i < 30 && !s.deaths.length; i++) s.tick();
     expect(s.deaths.length).toBe(1);
+  });
+
+  it("a death during a ride ends the ride, so the respawn stays put instead of drifting off to a second death", () => {
+    const s = moonRideThroughIcicles();
+    for (let i = 0; i < 30; i++) s.tick();
+    s.runtime.die("test");
+    expect(s.riding()).toBe(false);
+    for (let i = 0; i < 5 * 60; i++) s.tick();
+    expect(s.deaths.map((d) => d.reason)).toEqual(["test"]);
+    expect(s.runtime.current).toBe("wick");
+    expect(s.character.grounded).toBe(true);
   });
 });

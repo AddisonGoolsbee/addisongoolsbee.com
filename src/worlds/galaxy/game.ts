@@ -219,7 +219,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     if (ride.t >= leg.time) {
       const finish = ride.finish;
       ride = null;
-      runtime.ride(false);
+      runtime.ride(null);
       finish();
       return;
     }
@@ -232,10 +232,22 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     character.body.position.copy(along(leg, s, at));
     character.body.velocity.copy(along(leg, ride.t / leg.time, next)).sub(at).divideScalar(h);
   });
+  const cut = () => {
+    ride = null;
+    tail = 0;
+    homing = null;
+    shrink = null;
+    blend = -1;
+    hand = null;
+    pin = null;
+    runtime.park(false);
+    look.pitchRange = [...PITCH];
+    mode = "play";
+  };
   const start = (leg: Leg, finish: () => void, after = 0) => {
     tail = after;
     ride = { leg, t: 0, finish };
-    runtime.ride(true);
+    runtime.ride(cut);
     character.launch(leg.v0, leg.time / 0.85 + 0.5);
   };
 
@@ -445,7 +457,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     },
     start: (planet) => {
       ride = null;
-      runtime.ride(false);
+      runtime.ride(null);
       mode = "play";
       runtime.last = planet;
       runtime.clearCheckpoints();
@@ -554,7 +566,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       runtime.away();
       avatar.root.visible = false;
       ride = null;
-      runtime.ride(false);
+      runtime.ride(null);
       homing = null;
       shrink = null;
       pin = null;
