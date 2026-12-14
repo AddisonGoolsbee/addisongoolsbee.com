@@ -1,12 +1,13 @@
 import { AdditiveBlending, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector2, Vector3 } from "three";
-import { TriMesh, capsule } from "../../../engine/physics3d";
+import { TriMesh, capsule, convex, zone, type Body } from "../../../engine/physics3d";
 import { pocket } from "../../../pocket";
 import { GALAXY_PLACES, registerGalaxy } from "../../../pocket/galaxy";
 import { color, rock, toon } from "../../../engine/style";
 import { frameOf } from "../../../engine/portals";
 import { ARRIVALS, EXITS, endOf } from "../exits";
 import { orient, shaded } from "../kit/art";
-import { beside, dir, facing, frame, globe, mix, on, toward } from "../kit/place";
+import { BORE, Round, boreFrame, boreGeometry, boreView, holedBall, lidView, mouthDepth, postView } from "../kit/a-wick";
+import { G, RANGE, beside, dir, facing, frame, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { CRUMBLE, CUBE, DIAL, DIVOT, GATES, GUST, HUSH, SPOKE, SQUALL, YONDER, INKWELL, LOCKET, LULL, MOON, SPRIG, TICK, WICK } from "../layout";
 
@@ -14,8 +15,14 @@ const Y = new Vector3(0, 1, 0);
 export const WINDOWS = 20;
 const GALLERY = 2.7;
 const ROOF = 6.6;
+export const ROUND = { posts: 6, burn: 8.5, reach: 1.3 };
+export const BORE_AXIS = dir(0.963, -0.159, 0.216);
+const ROUND_NORMAL = dir(0.256, 0.783, -0.566);
+const ROUND_SIDE = ROUND_NORMAL.clone().cross(BORE_AXIS).normalize();
+export const roundDir = (angle: number) => BORE_AXIS.clone().multiplyScalar(Math.cos(angle)).addScaledVector(ROUND_SIDE, Math.sin(angle)).normalize();
+export const postAngle = (i: number) => (i + 0.5) * ((Math.PI * 2) / ROUND.posts);
 
-const gallery = () => new CylinderGeometry(1.95, 1.95, 0.16, 10, 1);
+const gallery = () => new CylinderGeometry(2.25, 2.25, 0.16, 10, 1);
 const roof = () => new CylinderGeometry(1.32, 1.32, 0.18, 10, 1);
 
 function lantern() {
@@ -43,7 +50,10 @@ export const wick: Planet = {
     const c = WICK.center;
     const r = WICK.radius;
     registerGalaxy(pocket);
-    const ground = globe(b, { center: c, radius: r, tint: "lagoon", floor: "seafoam", seed: 1.3 }).mesh;
+    b.zone(zone.sphere(c, r, { g: G, range: RANGE, name: "wick" }));
+    b.mesh(TriMesh.fromGeometry(boreGeometry(r), boreFrame(c, BORE_AXIS), { cell: 1.5, friction: 0.9, restitution: 0.05 }));
+    const ground = holedBall(b.kit, c, r, BORE_AXIS, "lagoon", "seafoam", 1.3);
+    b.add(ground, boreView(b.kit, c, r, BORE_AXIS));
     b.place(GALAXY_PLACES.wick);
     b.target({ id: "wick-ground", object: ground });
     const top = on(c, r, Y);
@@ -83,9 +93,10 @@ export const wick: Planet = {
     b.bloom({ id: "wick-lull", pad: { at: top.at.clone().addScaledVector(Y, ROOF + 0.1), up: Y.clone() }, to: "lull:wick", tint: "plum" });
     b.spot("lull", on(c, r, facing(c, LULL.center, 0.2)));
 
+    const offPath = (d: Vector3) => Math.abs(d.dot(ROUND_NORMAL)) * r > 1.4 && Math.abs(d.dot(BORE_AXIS)) < 0.85;
     for (let i = 0; i < 7; i++) {
       const d = mix([dir(Math.sin(i * 2.3), Math.cos(i * 1.7) * 0.6, Math.cos(i * 2.3)), 1]);
-      if (d.dot(Y) > 0.8) continue;
+      if (d.dot(Y) > 0.8 || !offPath(d)) continue;
       const m = shaded(b.kit, rock(0.3 + (i % 3) * 0.15, i + 0.5, 0, 0.3, 0.7), i % 2 ? "muted" : "dusk", 0.08);
       orient(m, on(c, r, d), 0.05, i);
       b.add(m);
@@ -112,6 +123,82 @@ export const wick: Planet = {
 
     b.jug(on(c, r, mix([toMoon, -0.4], [Y, 1], [dir(1, 0, 0), 0.45])), 0.8, true);
     b.jug(on(c, r, mix([toMoon, -1], [Y, 1], [dir(1, 0, 0), 0.05])), 0.35, false);
+
+    b.glint({ at: top.at.clone().addScaledVector(Y, GALLERY + 0.08).add(new Vector3(0, 0, 1.55)), up: Y.clone() });
+
+    const round = new Round(ROUND.posts, ROUND.burn);
+    const posts = Array.from({ length: ROUND.posts }, (_, i) => {
+      const spot = on(c, r, roundDir(postAngle(i)));
+      const view = postView(b.kit);
+      orient(view.group, spot, -0.04, i);
+      b.add(view.group);
+      return { spot, view, tip: spot.at.clone().addScaledVector(spot.up, 0.7) };
+    });
+    const depth = mouthDepth(r);
+    const lids = [1, -1].map((s) => {
+      const up = BORE_AXIS.clone().multiplyScalar(s);
+      const rim: Vector3[] = [];
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        for (const y of [-0.28, 0]) rim.push(new Vector3(Math.cos(a) * (BORE.tube + 0.05), y, Math.sin(a) * (BORE.tube + 0.05)));
+      }
+      const hull = convex(rim);
+      const spot = { at: c.clone().addScaledVector(up, depth + 0.02), up };
+      const q = frame(up);
+      const view = lidView(b.kit);
+      orient(view, spot);
+      b.add(view);
+      const body: Body | null = b.still(hull.shape, spot.at.clone().add(hull.center.clone().applyQuaternion(q)), q);
+      return { spot, view, body, fly: -1 };
+    });
+    b.glint({ at: c.clone(), up: BORE_AXIS.clone() });
+    const open = () => {
+      for (const lid of lids) {
+        if (!lid.body) continue;
+        b.world.remove(lid.body);
+        lid.body = null;
+        lid.fly = 0;
+      }
+      b.note("wick:open");
+    };
+    const kick = Math.sqrt(2 * G * (r + BORE.pop));
+    let kicked = -1;
+    b.step(({ t }) => {
+      const body = b.character.body;
+      if (!lids[0].body && t - kicked > 0.4 && body.position.distanceTo(c) < 0.9) {
+        kicked = t;
+        const way = body.velocity.dot(BORE_AXIS) < 0 ? -1 : 1;
+        b.moves.boost(BORE_AXIS.clone().multiplyScalar(way * kick), 0.15);
+        b.note("wick:core");
+      }
+      if (round.done) return;
+      const touch = b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4);
+      posts.forEach((p, i) => {
+        if (touch.distanceTo(p.tip) < ROUND.reach && round.touch(i, t)) open();
+      });
+    });
+    b.reset(() => {
+      if (!round.done) round.reset();
+    });
+    let now = 0;
+    b.frame((dt, t) => {
+      now = t;
+      posts.forEach((p, i) => {
+        const k = round.left(i, t);
+        p.view.flame.scale.setScalar(0.3 + 0.7 * k);
+        (p.view.flame.material as MeshBasicMaterial).color.set(color(round.done ? "gold" : k > 0.35 ? "cream" : k > 0 ? "berry" : "muted"));
+        if (k > 0 && !b.reduced) p.view.flame.rotation.y += dt * 4;
+      });
+      for (const lid of lids) {
+        if (lid.fly < 0) continue;
+        lid.fly += dt;
+        const k = Math.min(1, lid.fly / 1.1);
+        orient(lid.view, { at: lid.spot.at.clone().addScaledVector(lid.spot.up, k * 6 - k * k * 2.5), up: lid.spot.up }, 0, b.reduced ? 0 : k * 5);
+        lid.view.scale.setScalar(Math.max(0.01, 1 - k));
+        if (k >= 1) lid.view.visible = false;
+      }
+    });
+    b.status(() => ({ wickRound: round.done ? "done" : round.lit.filter((_, i) => round.burning(i, now)).length, wickBore: lids[0].body ? "shut" : "open" }));
 
     b.frame((dt, t) => {
       const gold = pocket.found("galaxy-gold");
