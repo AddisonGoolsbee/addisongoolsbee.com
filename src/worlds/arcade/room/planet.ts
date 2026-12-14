@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { box, convex, sphere, type World } from "../../../engine/physics3d";
-import { paint } from "../../../engine/style";
+import { hash, paint } from "../../../engine/style";
 import { palette } from "../../../palette";
 import { lowPoly } from "./props";
 import { FLOOR_R, GAP, PLANET, SPIRE, STAIRS, around, planetCenter, stairs } from "./site";
@@ -17,7 +17,12 @@ function surface() {
   });
   const geo = new THREE.LatheGeometry(profile, 72).toNonIndexed();
   geo.computeVertexNormals();
-  paint(geo, new THREE.Color(palette.berry).multiplyScalar(0.42), 0.14);
+  const tones = (["plum-deep", "plum", "portal"] as const).map((n) => new THREE.Color(palette[n]));
+  paint(geo, tones[1], 0.08, (c) => {
+    const d = c.clone().normalize();
+    const k = hash(d.x * 5, d.y * 5, d.z * 5);
+    return tones[k < 0.2 ? 0 : k < 0.75 ? 1 : 2];
+  });
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   mesh.position.set(...planetCenter());
   return mesh;
@@ -101,13 +106,24 @@ const STONES = [
 
 function stones() {
   const group = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(palette.berry).multiplyScalar(0.62), flatShading: true });
-  const solids = STONES.filter(([a]) => Math.abs(Math.atan2(Math.sin(a - GAP.angle), Math.cos(a - GAP.angle))) > 0.5).map(([a, r, size], i) => {
-    const mesh = new THREE.Mesh(lowPoly(new THREE.IcosahedronGeometry(size, 0), size * 0.3, 21 + i), mat);
+  const mat = new THREE.MeshLambertMaterial({ color: palette["plum-deep"], flatShading: true });
+  const shard = new THREE.MeshLambertMaterial({ color: palette.berry, flatShading: true });
+  const solids = STONES.filter(([a]) => Math.abs(Math.atan2(Math.sin(a - GAP.angle), Math.cos(a - GAP.angle))) > 0.5).flatMap(([a, r, size], i) => {
     const ground = new THREE.Vector3(...around(a, r)).sub(new THREE.Vector3(...planetCenter())).setLength(PLANET.radius).add(new THREE.Vector3(...planetCenter()));
+    const out = ground.clone().sub(new THREE.Vector3(...planetCenter())).normalize();
+    if (i % 2) {
+      const tall = size * 2.6;
+      const mesh = new THREE.Mesh(lowPoly(new THREE.CylinderGeometry(0, size * 0.5, tall, 5), size * 0.08, 41 + i), shard);
+      mesh.quaternion.setFromUnitVectors(UP, out).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0.4).normalize(), 0.35));
+      mesh.position.copy(ground).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion), tall * 0.4);
+      group.add(mesh);
+      const along = new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion);
+      return [0.05, 0.35, 0.62].map((t, k) => ({ at: ground.clone().addScaledVector(along, tall * t), r: size * (0.5 - k * 0.14) }));
+    }
+    const mesh = new THREE.Mesh(lowPoly(new THREE.IcosahedronGeometry(size, 0), size * 0.3, 21 + i), mat);
     mesh.position.copy(ground).addScaledVector(UP, size * 0.35);
     group.add(mesh);
-    return { at: mesh.position.clone(), r: size * 0.8 };
+    return [{ at: mesh.position.clone(), r: size * 0.8 }];
   });
   return { group, solids };
 }
