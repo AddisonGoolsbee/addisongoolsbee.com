@@ -249,7 +249,7 @@ describe("the thorny pebble", () => {
 
   it("keeps every glint and the Divot arrival spot 1.5 m from the thistles", () => {
     const thorns = s.runtime.hazards.filter((h) => h.at.distanceTo(cs[2]) < RADII[2] + 0.5);
-    expect(thorns).toHaveLength(3);
+    expect(thorns).toHaveLength(2);
     const keep = [...s.runtime.glints.filter((g) => g.id.startsWith("pebbles:")).map((g) => g.spot.at), s.runtime.spotOf("pebbles:divot").at];
     for (const at of keep) for (const h of thorns) expect(h.at.distanceTo(at)).toBeGreaterThan(1.5);
   });

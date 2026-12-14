@@ -13,7 +13,6 @@ const RANGES = [3.6, 3.6, 6, 3.6, 3.6];
 const THORNS: [number, number, number][] = [
   [0.2, 0.1, -0.95],
   [-0.45, -0.35, -0.82],
-  [-0.85, 0.5, 0],
 ];
 export const LOG = { radius: 0.75, range: 2.6, thorns: [-0.55, 0, 0.55] };
 const TINTS: [string, string][] = [
