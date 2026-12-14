@@ -88,14 +88,8 @@ describe("clap rate", () => {
     expect(m.best).toBeCloseTo(13, 0);
   });
 
-  it("the auto clapper at ten plus ten of tapping beats it after three seconds and stops soon after you do", () => {
-    const { changes } = run(
-      [
-        { from: 0, to: 8000, every: 1000 / 10 },
-        { from: 3, to: 8000, every: 1000 / 10 },
-      ],
-      10_000,
-    );
+  it("twenty a second beats it after three seconds and stops soon after you do", () => {
+    const { changes } = run([{ from: 0, to: 8000, every: 1000 / 20 }], 10_000);
     expect(changes.map((c) => c.change)).toEqual(["start", "stop"]);
     expect(changes[0].at).toBeGreaterThan(HOLD_MS - 200);
     expect(changes[0].at).toBeLessThan(HOLD_MS + 200);

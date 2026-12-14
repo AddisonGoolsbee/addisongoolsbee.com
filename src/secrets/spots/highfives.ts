@@ -78,11 +78,13 @@ const [press, setPress] = createSignal(0);
 const [autoPress, setAutoPress] = createSignal(0);
 const [rate, setRate] = createSignal(0);
 const [autoRunning, setAutoRunning] = createSignal(false);
+const [handPress, setHandPress] = createSignal(0, { equals: false });
 export const myHighFives = mine;
 export const highFivePress = press;
 export const autoClapPress = autoPress;
 export const clapsPerSecond = rate;
 export const autoClapperRunning = autoRunning;
+export const handClapAt = handPress;
 
 export function readHighFives() {
   const raw = localStorage.getItem(HIGH_FIVES_STORE);
@@ -142,6 +144,7 @@ export function countHighFive(now = performance.now(), source: "hand" | "auto" =
   store(n);
   stamps.push(now);
   settle(now);
+  if (source === "hand") setHandPress(now);
   if (!hushed()) {
     setPress((p) => p + 1);
     if (source === "auto") setAutoPress((p) => p + 1);
