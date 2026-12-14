@@ -112,6 +112,18 @@ test.describe("a visitor with no finds", () => {
     expect((await veils(page)).length).toBe(hidden.length - 1);
   });
 
+  test("the LAUNCH door goes dark without the galaxy, and pressing it clunks and stays put", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await standAt(page, "door", 1.6);
+    await expect(reachable(page)).toHaveText(["Launch"]);
+    await reachable(page).press("Enter");
+    await reachable(page).press("Enter");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.clunk");
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/\/arcade$/);
+  });
+
   test("the FREIGHT dock wears a padlock, rattles and stays shut until the vault is open", async ({ page }) => {
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");

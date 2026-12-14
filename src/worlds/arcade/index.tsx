@@ -147,7 +147,7 @@ const Solo: Component<{ game: ArcadeGame }> = (props) => {
   const [best, setBest] = createSignal(storedBest(localStorage, props.game.meta.id));
   const [exited, setExited] = createSignal(false);
   const fit = (el: HTMLDivElement) => {
-    const size = screenSize({ width: window.innerWidth, height: window.innerHeight });
+    const size = screenSize({ width: window.innerWidth, height: window.innerHeight }, props.game.meta.fill);
     el.style.width = `${size.width}px`;
     el.style.height = `${size.height}px`;
   };
@@ -375,8 +375,8 @@ const Arcade: Component = () => {
     const meta = props.game.meta;
     setBest(storedBest(localStorage, meta.id));
     const view = () => ({ width: window.innerWidth, height: window.innerHeight });
-    const [beside, setBeside] = createSignal(headerBeside(view()));
-    const fit = () => setBeside(headerBeside(view()));
+    const [beside, setBeside] = createSignal(headerBeside(view(), meta.fill));
+    const fit = () => setBeside(headerBeside(view(), meta.fill));
     window.addEventListener("resize", fit);
     onCleanup(() => window.removeEventListener("resize", fit));
     const scored = (score: number) => {
@@ -386,7 +386,7 @@ const Arcade: Component = () => {
       refreshShowcase(meta.id);
     };
     const mounted = (frame: HTMLDivElement) => {
-      room!.screen(frame, gameStation(stations, meta.id));
+      room!.screen(frame, gameStation(stations, meta.id), meta.fill);
       room!.playing(true, !meta.sharedAudio);
     };
     createEffect(() => {

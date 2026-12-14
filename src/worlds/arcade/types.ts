@@ -31,6 +31,7 @@ export interface ArcadeMeta {
   optional?: boolean;
   order?: ScoreOrder;
   key?: string;
+  fill?: boolean;
   legend: ArcadeLegend;
 }
 

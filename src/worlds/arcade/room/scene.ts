@@ -358,7 +358,7 @@ export function createRoom(o: RoomOptions) {
         }),
       );
     } else {
-      offs.push(interact.register({ id: "door", object: door!.group, label: "Launch", enabled: walking }));
+      offs.push(interact.register({ id: "door", object: door!.group, label: "Launch", enabled: walking, act: () => (edgeOpen("berry-launch", "arcade") ? launch() : refuseDoor()) }));
     }
   });
 
@@ -399,6 +399,15 @@ export function createRoom(o: RoomOptions) {
   const coinFrom = new THREE.Vector3();
   const coinTo = new THREE.Vector3();
   const doorIndex = o.stations.findIndex((s) => s.kind === "door");
+  const launch = () => {
+    if (outgoing) return;
+    const pose = { position: character.feet.toArray() as V3, look: camera.getWorldDirection(here).toArray() as V3, velocity: character.body.velocity.toArray() as V3 };
+    leave("/galaxy", { edge: "berry-launch", ...relative(frameOf("berry-launch", "arcade"), pose) });
+  };
+  const refuseDoor = () => {
+    door?.refuse(time);
+    sfx("locked.clunk");
+  };
   let doorSide = 1;
   let token: { body: Body; mesh: THREE.Mesh; age: number } | null = null;
   let thrown = 0;
@@ -408,12 +417,12 @@ export function createRoom(o: RoomOptions) {
   });
 
   const viewSize = () => ({ width: Math.max(1, o.canvas.clientWidth), height: Math.max(1, o.canvas.clientHeight) });
-  let mounted: { el: HTMLElement; station: number; width: number; height: number; matrix: string } | null = null;
+  let mounted: { el: HTMLElement; station: number; fill: boolean; width: number; height: number; matrix: string } | null = null;
   const corner = new THREE.Vector3();
   const quad: [number, number][] = CORNERS.map(() => [0, 0]);
   const sizeScreen = () => {
     if (!mounted) return;
-    const size = screenSize(viewSize());
+    const size = screenSize(viewSize(), mounted.fill);
     if (size.width === mounted.width && size.height === mounted.height) return;
     mounted.width = size.width;
     mounted.height = size.height;
@@ -433,11 +442,11 @@ export function createRoom(o: RoomOptions) {
       quad[k][0] = ((corner.x + 1) / 2) * view.width;
       quad[k][1] = ((1 - corner.y) / 2) * view.height;
     });
-    const matrix = front ? cssMatrix(quadMatrix(mounted.width, mounted.height, quad as unknown as Quad)) : "";
+    const matrix = mounted.fill && covered ? "none" : front ? cssMatrix(quadMatrix(mounted.width, mounted.height, quad as unknown as Quad)) : "";
     if (matrix === mounted.matrix) return;
     mounted.matrix = matrix;
-    mounted.el.style.visibility = front ? "visible" : "hidden";
-    if (front) mounted.el.style.transform = matrix;
+    mounted.el.style.visibility = front || matrix === "none" ? "visible" : "hidden";
+    if (matrix) mounted.el.style.transform = matrix;
   };
 
   function screenPose(i: number) {
@@ -491,9 +500,9 @@ export function createRoom(o: RoomOptions) {
     if (doorIndex >= 0) {
       const local = nodes[doorIndex].worldToLocal(tmp.copy(feet));
       const side = local.z > 0 ? 1 : -1;
-      if (side < 0 && doorSide > 0 && Math.abs(local.x) < 0.5 && Math.abs(local.z) < 0.6 && !outgoing && edgeOpen("berry-launch", "arcade")) {
-        const pose = { position: feet.toArray() as V3, look: camera.getWorldDirection(here).toArray() as V3, velocity: character.body.velocity.toArray() as V3 };
-        leave("/galaxy", { edge: "berry-launch", ...relative(frameOf("berry-launch", "arcade"), pose) });
+      if (side < 0 && doorSide > 0 && Math.abs(local.x) < 0.5 && Math.abs(local.z) < 0.6 && !outgoing) {
+        if (edgeOpen("berry-launch", "arcade")) launch();
+        else refuseDoor();
       }
       doorSide = side;
     }
@@ -620,7 +629,7 @@ export function createRoom(o: RoomOptions) {
       bootAt = -1;
       sound.buzz();
     }
-    door?.update(time, o.calm ? 2 : 20);
+    door?.update(time, o.calm ? 2 : 20, edgeOpen("berry-launch", "arcade"));
     sky.update(time);
     sign.material.opacity = o.calm ? 1 : time < 1.7 ? (time < 0.5 ? 0 : Math.sin(time * 47) > 0.2 ? 1 : 0.15) : 0.92 + 0.08 * Math.sin(time * 9);
   }
@@ -941,8 +950,8 @@ export function createRoom(o: RoomOptions) {
       token = { body, mesh, age: 0 };
       thrown++;
     },
-    screen(el: HTMLElement | null, station = -1) {
-      mounted = el && station >= 0 ? { el, station, width: 0, height: 0, matrix: "-" } : null;
+    screen(el: HTMLElement | null, station = -1, fill = false) {
+      mounted = el && station >= 0 ? { el, station, fill, width: 0, height: 0, matrix: "-" } : null;
       if (!mounted) return;
       el.style.transformOrigin = "0 0";
       sizeScreen();
@@ -956,6 +965,7 @@ export function createRoom(o: RoomOptions) {
     },
     cover(on: boolean) {
       covered = on;
+      trackScreen();
     },
     playing(on: boolean, hold: boolean) {
       if (on) grabber.release();

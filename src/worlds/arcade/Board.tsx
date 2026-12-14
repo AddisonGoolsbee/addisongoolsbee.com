@@ -1,4 +1,5 @@
-import { For, Show, type Component } from "solid-js";
+import { createEffect, For, onCleanup, onMount, Show, type Component } from "solid-js";
+import { BOARD_SIZE, paintBoard } from "./room/paint";
 import { formatRecord } from "./scores";
 
 export interface BoardRow {
@@ -10,33 +11,54 @@ export interface BoardRow {
   date: string | null;
 }
 
-export const Board: Component<{ rows: BoardRow[]; close: () => void }> = (props) => (
-  <div data-testid="arcade-board" class="absolute inset-0 z-30 bg-space/50" onPointerDown={(e) => e.target === e.currentTarget && props.close()}>
-    <div class="sheet absolute inset-3 flex flex-col rounded-3xl p-5 animate-pop-in sm:inset-6 sm:p-6">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="font-display text-3xl font-semibold text-moonlit">High scores</h2>
-        <button data-testid="arcade-board-close" type="button" aria-label="Close" onClick={props.close} class="pill press grid h-9 w-9 place-items-center text-lg font-bold">
+const FRAME = 0.06;
+
+export const Board: Component<{ rows: BoardRow[]; close: () => void }> = (props) => {
+  let canvas!: HTMLCanvasElement;
+  let panel!: HTMLDivElement;
+  const paint = () => {
+    const [w, h] = BOARD_SIZE;
+    const fit = Math.min((window.innerWidth * 0.94) / w, (window.innerHeight * 0.9) / h) / (1 + FRAME * 2);
+    const k = fit * window.devicePixelRatio;
+    canvas.width = Math.round(w * k);
+    canvas.height = Math.round(h * k);
+    canvas.style.width = `${w * fit}px`;
+    canvas.style.height = `${h * fit}px`;
+    panel.style.padding = `${w * fit * FRAME}px`;
+    paintBoard(canvas.getContext("2d")!, props.rows.map((r) => ({ ...r, unit: r.unit })), k);
+  };
+  onMount(() => {
+    void document.fonts.ready.then(paint);
+    window.addEventListener("resize", paint);
+    onCleanup(() => window.removeEventListener("resize", paint));
+  });
+  createEffect(paint);
+  return (
+    <div data-testid="arcade-board" class="absolute inset-0 z-30 grid place-items-center bg-[#04060d]/80" onPointerDown={(e) => e.target === e.currentTarget && props.close()}>
+      <div ref={panel} data-testid="arcade-board-panel" class="relative rounded-md bg-[#1e2650] animate-pop-in">
+        <canvas ref={canvas} data-testid="arcade-board-face" aria-hidden="true" class="block" />
+        <button
+          data-testid="arcade-board-close"
+          type="button"
+          aria-label="Close"
+          onClick={props.close}
+          class="pill press absolute -right-3 -top-3 grid h-9 w-9 place-items-center text-lg font-bold"
+        >
           ×
         </button>
       </div>
-      <ol class="mt-6 grid flex-1 auto-rows-min gap-3 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
+      <ol class="sr-only">
         <For each={props.rows}>
           {(row) => (
-            <li class="paper flex items-center gap-3 rounded-2xl px-4 py-3">
-              <span class="h-4 w-4 shrink-0 rounded-full border-2 border-ink" style={{ background: row.accent }} />
-              <span class="min-w-0 flex-1 truncate font-display text-xl font-semibold">{row.title}</span>
-              <Show when={row.best !== null} fallback={<span class="text-sm text-muted">Not played</span>}>
-                <span class="text-right">
-                  <span data-testid="arcade-board-best" class="block font-display text-xl font-semibold text-turquoise">
-                    {formatRecord(row.best!, row.unit)}
-                  </span>
-                  <span class="block text-xs font-extrabold uppercase tracking-[0.08em] text-muted">{row.date ?? ""}</span>
-                </span>
+            <li>
+              {row.title}{" "}
+              <Show when={row.best !== null} fallback="Not played">
+                <span data-testid="arcade-board-best">{formatRecord(row.best!, row.unit)}</span> {row.date ?? ""}
               </Show>
             </li>
           )}
         </For>
       </ol>
     </div>
-  </div>
-);
+  );
+};

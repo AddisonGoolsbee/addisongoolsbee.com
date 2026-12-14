@@ -32,6 +32,7 @@ describe("cabinet screen projection", () => {
     expect(screenSize({ width: 1920, height: 1080 })).toEqual({ width: 1440, height: 1080 });
     expect(screenSize({ width: 2560, height: 1080 })).toEqual({ width: 1440, height: 1080 });
     expect(screenSize({ width: 390, height: 844 })).toEqual({ width: 390, height: 293 });
+    for (const view of [{ width: 1280, height: 800 }, { width: 2560, height: 1080 }, { width: 390, height: 844 }]) expect(screenSize(view, true)).toEqual(view);
     expect(screenSize({ width: 844, height: 390 })).toEqual({ width: 520, height: 390 });
   });
 });

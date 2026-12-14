@@ -471,7 +471,8 @@ test.describe("arcade room", () => {
     await expect(board.getByRole("listitem").filter({ hasText: "Juggle" })).toContainText("5 points");
     await expect(board.getByRole("listitem")).toHaveCount(games.length);
     const view = page.viewportSize()!;
-    await expect.poll(async () => { const b = (await board.locator(".sheet").boundingBox())!; return b.width * b.height; }).toBeGreaterThan(view.width * view.height * 0.8);
+    await expect.poll(async () => { const b = (await page.getByTestId("arcade-board-panel").boundingBox())!; return Math.max(b.width / view.width, b.height / view.height); }).toBeGreaterThan(0.85);
+    expect(await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("[data-testid=arcade-board-face]")!; const d = c.getContext("2d")!.getImageData(0, Math.round(c.height * 0.15), c.width, 1).data; let top = 0; for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i] + d[i + 1]); return top; })).toBeGreaterThan(300);
     await page.keyboard.press("Escape");
     await expect(board).toHaveCount(0);
     await pressAt(page, "board");
@@ -792,6 +793,20 @@ test.describe("arcade on a phone", () => {
       .poll(() => page.getByTestId("arcade-stage").locator("canvas").evaluate((c: HTMLCanvasElement) => c.width > c.height))
       .toBe(true);
     expect(await distinctColors(page, "arcade-stage")).toBeGreaterThan(20);
+  });
+
+  test("a game that lays out to any size fills the whole view, phone and ultrawide alike", async ({ page }) => {
+    for (const [width, height] of [[390, 844], [2560, 1080], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/arcade?game=tidewarden");
+      await expect(arcade(page)).toHaveAttribute("data-mode", "game");
+      await expect
+        .poll(async () => {
+          const b = (await page.getByTestId("arcade-stage").boundingBox())!;
+          return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
+        }, { timeout: 10_000 })
+        .toEqual([0, 0, width, height]);
+    }
   });
 
   test("a game never played shows no best until there is one", async ({ page }) => {
