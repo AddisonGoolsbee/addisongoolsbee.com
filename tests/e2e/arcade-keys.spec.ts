@@ -97,6 +97,8 @@ test.describe("a visitor with no finds", () => {
     await expect(room(page)).toHaveAttribute("data-hover", "board");
     const box = (await room(page).boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /\btoken\b/);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("arcade-board")).toHaveCount(0);

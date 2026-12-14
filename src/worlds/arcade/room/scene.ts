@@ -47,6 +47,7 @@ export interface RoomOptions {
   onUnveil(id: string): void;
   onReset(): void;
   onClaw(on: boolean): void;
+  onTries(n: number): void;
   handoff(route: string, h: Handoff): void;
   rendered(): void;
 }
@@ -56,6 +57,7 @@ export type Room = ReturnType<typeof createRoom>;
 const FOV = 70;
 const ENTER_SECONDS = 1.15;
 const LEAVE_SECONDS = 0.6;
+const CLAW_FOV = 30;
 const SPAWN = new THREE.Vector3(0, 0, 0.8);
 const SPAWN_NARROW = new THREE.Vector3(0, 0, 2.2);
 const NARROW = 0.8;
@@ -118,6 +120,7 @@ export function createRoom(o: RoomOptions) {
   let dolly: Dolly = o.inside >= 0 ? { mode: "held", station: o.inside } : { mode: "rest" };
   let busy = false;
   let clawing: { t: number; dir: 1 | -1 } | null = null;
+  let tries = 0;
   const walking = () => dolly.mode === "rest" && !busy && !clawing;
   const aimRay = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -125,7 +128,7 @@ export function createRoom(o: RoomOptions) {
     aimRay.setFromCamera(look.centered ? ndc.set(0, 0) : ndc.set(look.aim.x, look.aim.y), camera);
     return aimRay.ray.direction.clone();
   };
-  const interact = createInteract({ root: o.root, surface: o.canvas, camera, look, intercept: () => throwHeld() });
+  const interact = createInteract({ root: o.root, surface: o.canvas, camera, look, intercept: () => throwHeld(), quietCapture: () => true });
 
   const world = new THREE.Group();
   const pools = new THREE.Group();
@@ -538,6 +541,8 @@ export function createRoom(o: RoomOptions) {
       const k = easeInOut(clawing.dir > 0 ? clawing.t : 1 - clawing.t);
       camera.position.lerpVectors(restPos, goalPos, k);
       camera.quaternion.slerpQuaternions(restQuat, goalQuat, k);
+      camera.fov = THREE.MathUtils.lerp(FOV, CLAW_FOV, k);
+      camera.updateProjectionMatrix();
       if (clawing.dir > 0 && claw.capsuleOut) leaveClaw();
       if (clawing.dir < 0 && clawing.t >= 1) {
         clawing = null;
@@ -595,7 +600,8 @@ export function createRoom(o: RoomOptions) {
     pocket.at(PLACE.cabinet, hit >= 0 && o.stations[hit].kind === "game");
     pocket.at(PLACE.claw, claw.near(character.feet) && id.startsWith("claw"));
     rocking.update(dt);
-    claw.update();
+    claw.update(dt);
+    if (claw.tries !== tries) o.onTries((tries = claw.tries));
     board?.group.scale.setScalar(1 + 0.03 * Math.max(0, 1 - (time - tapped) / 0.3));
     jugs.update(dt);
     if (hit !== hovered) {
@@ -735,6 +741,7 @@ export function createRoom(o: RoomOptions) {
     restQuat.copy(camera.quaternion);
     enteredAt = performance.now();
     clawing = { t: o.calm ? 1 : 0, dir: 1 };
+    claw.viewing(true);
     hand.suspend(true);
     sound.whoosh(true);
     o.onClaw(true);
@@ -745,6 +752,7 @@ export function createRoom(o: RoomOptions) {
     steerNow();
     claw.aimAt(null);
     clawing = { t: o.calm ? 1 : 0, dir: -1 };
+    claw.viewing(false);
     hand.suspend(false);
     sound.whoosh(false);
     o.onClaw(false);
@@ -833,6 +841,10 @@ export function createRoom(o: RoomOptions) {
     thrown() {
       return thrown;
     },
+    partAt(part: string) {
+      const o = claw.part(part) ?? rocking.part(part) ?? jugs.part(part);
+      return o ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).toArray() : null;
+    },
     aim(part: string) {
       const at = new THREE.Box3().setFromObject((claw.part(part) ?? rocking.part(part) ?? jugs.part(part))!).getCenter(new THREE.Vector3());
       const d = at.sub(camera.position);
@@ -884,6 +896,7 @@ export function createRoom(o: RoomOptions) {
     veils() {
       return [...cabinets].filter(([, c]) => c.veiled).map(([i]) => stationKey(o.stations[i]));
     },
+    lookState: () => ({ mode: look.mode, locked: look.locked, locking: look.locking, paused: look.paused, dolly: dolly.mode, held: paused, covered }),
     oddities() {
       return { claw: claw.probe(), ...rocking.probe(), jugs: jugs.probe(), glitching: [...cabinets.values()].some((c) => c.glitching(time)) };
     },

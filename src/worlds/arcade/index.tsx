@@ -66,7 +66,7 @@ const dateOf = (id: string) => {
 type Mode = "room" | "entering" | "game";
 
 const CLAW_LEGEND: ArcadeLegend = {
-  goal: "Line the claw up over a prize, drop it, and carry it to the chute.",
+  goal: "Put the claw's shadow on a prize and drop. Three tries a coin.",
   keys: [
     { input: ["arrows", "wasd"], does: "move the claw" },
     { input: ["mouse"], does: "move the claw" },
@@ -177,6 +177,7 @@ const Arcade: Component = () => {
   const [showcases, setShowcases] = createSignal(readShowcases());
   const [roomReady, setRoomReady] = createSignal(false);
   const [clawOn, setClawOn] = createSignal(false);
+  const [tries, setTries] = createSignal(0);
   const [boardOpen, setBoardOpen] = createSignal(false);
   const openBoard = (on: boolean) => {
     setBoardOpen(on);
@@ -256,6 +257,7 @@ const Arcade: Component = () => {
           setClawOn(on);
           setClawLegend(on);
         },
+        onTries: setTries,
         handoff: (route, h) => leave(navigate, route, h, canvas),
         rendered: dissolve,
       });
@@ -444,7 +446,7 @@ const Arcade: Component = () => {
       </Show>
       <Show when={clawOn()}>
         <div data-testid="arcade-claw" class="pointer-events-none absolute inset-0 z-10">
-          <div class="absolute inset-x-0 top-0 p-3 sm:p-5">
+          <div class="absolute inset-x-0 top-0 flex items-center gap-3 p-3 sm:p-5">
             <button
               data-testid="arcade-claw-exit"
               onClick={() => room?.leaveClaw()}
@@ -452,6 +454,9 @@ const Arcade: Component = () => {
             >
               ← Back
             </button>
+            <span data-testid="arcade-claw-tries" data-tries={tries()} class="rounded-full bg-moonlit px-4 py-2 text-base font-bold text-ink 2xl:px-6 2xl:py-3 2xl:text-xl">
+              {tries() === 1 ? "1 try left" : `${tries()} tries left`}
+            </span>
           </div>
           <div class="absolute inset-x-0 bottom-[6%] mx-auto h-[min(60vh,440px)] w-[min(92vw,560px)]">
             <Legend title="Claw machine" legend={CLAW_LEGEND} touch={coarse()} open={clawLegend()} size={legendSize(Math.min(window.innerWidth, 560))} />

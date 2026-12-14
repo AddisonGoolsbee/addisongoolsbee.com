@@ -102,17 +102,31 @@ async function center(page: Page) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+const locked = (page: Page) => page.evaluate(() => !!document.pointerLockElement);
+
+async function capture(page: Page) {
+  if (await locked(page)) return;
+  const c = await center(page);
+  await page.mouse.click(c.x, c.y);
+  await expect.poll(() => locked(page)).toBe(true);
+}
+
+async function clickRoom(page: Page, c: { x: number; y: number }) {
+  await capture(page);
+  await page.mouse.click(c.x, c.y);
+}
+
 async function clickAhead(page: Page) {
   const c = await center(page);
   await page.mouse.move(c.x, c.y);
-  await page.mouse.click(c.x, c.y);
+  await clickRoom(page, c);
 }
 
 async function pressAt(page: Page, key: string) {
   const c = await center(page);
   await page.mouse.move(c.x, c.y);
   await expect(room(page)).toHaveAttribute("data-hover", key);
-  await page.mouse.click(c.x, c.y);
+  await clickRoom(page, c);
 }
 
 const odd = (page: Page) => page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.oddities());
@@ -191,7 +205,7 @@ test.describe("arcade room", () => {
     await page.mouse.move(c.x, c.y);
     await expect(room(page)).toHaveAttribute("data-hover", "juggle");
     await expect(page.getByTestId("interact-label")).toHaveText("Juggle");
-    await page.mouse.click(c.x, c.y);
+    await clickRoom(page, c);
     await expect(arcade(page)).toHaveAttribute("data-game", "juggle");
     await expect(page).toHaveURL(/\?game=juggle$/);
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
@@ -201,6 +215,26 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
     await expect(page).toHaveURL(/\/arcade$/);
     await expect(page).toHaveTitle("Arcade · Addison Goolsbee");
+  });
+
+  test("after Esc out of a game, the click that takes the mouse back only takes the mouse", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await standAt(page, "juggle", 1.6);
+    const c = await center(page);
+    await page.mouse.move(c.x, c.y);
+    await expect(room(page)).toHaveAttribute("data-hover", "juggle");
+    await clickRoom(page, c);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "game");
+    await page.keyboard.press("Escape");
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await expect.poll(() => locked(page)).toBe(false);
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(() => locked(page)).toBe(true);
+    await page.waitForTimeout(400);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await page.mouse.click(c.x, c.y);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "game");
   });
 
   test("a game with its own sound holds the room's shared audio until you come back", async ({ page }) => {
@@ -646,11 +680,27 @@ test.describe("arcade oddities", () => {
         return still;
       }, { intervals: [400], timeout: 15_000 })
       .toBe(true);
+    await expect(page.getByTestId("arcade-claw-tries")).toHaveAttribute("data-tries", "3");
     await page.mouse.click(x, y);
+    await expect(page.getByTestId("arcade-claw-tries")).toHaveAttribute("data-tries", "2");
     await expect.poll(async () => (await odd(page)).claw.phase).not.toBe("ready");
     await expect.poll(async () => (await odd(page)).claw.won, { timeout: 25_000 }).toBeGreaterThan(0);
+    await expect.poll(async () => (await odd(page)).claw.phase, { timeout: 15_000 }).toBe("ready");
+    await expect(page.getByTestId("arcade-claw")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("arcade-claw")).toHaveCount(0);
+  });
+
+  test("held arrow keys sweep the claw across the case in about a second and a half", async ({ page }) => {
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 2.6));
+    const c = await aimAt(page, "claw");
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(async () => (await odd(page)).claw.phase).toBe("ready");
+    const start = (await odd(page)).claw.x;
+    await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(1500);
+    await page.keyboard.up("ArrowLeft");
+    expect(Math.abs((await odd(page)).claw.x - start)).toBeGreaterThan(0.5);
   });
 
   test("walking a jug off the stool spills it into the claw machine and shorts it", async ({ page }) => {
