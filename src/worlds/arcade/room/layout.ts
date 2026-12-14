@@ -104,7 +104,7 @@ export const SPOTS: Record<string, Slot> = {
   cage: { zone: "cage", at: [CAGE.x0 + CAGE.wall + BACK_OFF, CAGE.floor, (CAGE.z0 + CAGE.z1) / 2], yaw: Math.PI / 2 },
   loft: { zone: "loft", at: [HALL.x0 + 1.4, HALL.loft.y, north], yaw: 0 },
   "loft-2": { zone: "loft", at: [HALL.x0 + 1.4, HALL.loft.y, south], yaw: Math.PI },
-  back: { zone: "back", at: [HALL.x1 - 2.1, 0, south], yaw: Math.PI },
+  back: { zone: "back", at: [HALL.part + 2.7, 0, south], yaw: Math.PI },
   "back-2": { zone: "back", at: [HALL.part + 1.2, 0, south], yaw: Math.PI },
   crater: planetSlot(SITES.crater.theta, SITES.crater.phi, 0.4),
   arch: planetSlot(SITES.arch.theta, SITES.arch.phi, Math.PI / 2),
@@ -124,7 +124,6 @@ export const PLACE: Record<string, string> = {
   echo: "cage",
   needle: "loft",
   tidewarden: "back",
-  skyfork: "back-2",
   hopspire: "crater",
   "morse-game": "arch",
   "pokemon-quiz": "burrow",
@@ -139,7 +138,7 @@ export const PLACE: Record<string, string> = {
   "orange-addison": "lone-4",
 };
 
-export const SPARE = ["plaza-2", "plaza-5", "plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
+export const SPARE = ["back-2", "plaza-2", "plaza-5", "plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
 
 export const ROTUNDA_SLOTS = 3;
 

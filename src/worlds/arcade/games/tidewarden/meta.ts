@@ -6,6 +6,7 @@ const meta: ArcadeMeta = {
   title: "Tidewarden",
   unit: "points",
   accent: palette.crystal,
+  fill: true,
   legend: {
     goal: "Stand in beacons to light them. Shards raise your multiplier. Keep your hull.",
     keys: [

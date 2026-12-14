@@ -169,7 +169,7 @@ async function judge(page: Page, tap: boolean) {
 test("a scripted piece survives judging, sets the best score and hangs on the wall", async ({ page }) => {
   test.setTimeout(90_000);
   await open(page);
-  await expect(page.getByTestId("arcade-best")).toHaveText("0");
+  await expect(page.getByTestId("arcade-best")).toBeHidden();
   await expect(page.getByTestId("jugs-artwork")).toBeHidden();
   const score = await judge(page, false);
   expect(score).toBeGreaterThan(0);
