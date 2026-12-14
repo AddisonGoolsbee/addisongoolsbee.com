@@ -4,7 +4,7 @@ import type { Burst } from "../portrait/burst";
 
 const BEAMS = ["berry", "gold", "crystal", "portal", "go", "lagoon"] as const;
 const FLASHES = ["berry", "gold", "crystal"] as const;
-const SHOTS = [0, 140, 300, 520];
+const SHOTS = [0, 140, 300, 520, 800, 1100];
 const SWEEP_MS = 1600;
 const CONFETTI_MS = 4200;
 
@@ -25,7 +25,7 @@ export function celebrate(tab: HTMLElement) {
   const flash = document.createElement("div");
   Object.assign(flash.style, { position: "absolute", inset: "0", opacity: "0" });
   root.append(flash);
-  flash.animate(
+  const glow = flash.animate(
     FLASHES.flatMap((c, i) => [
       { offset: i / 3, backgroundColor: palette[c], opacity: 0.3 },
       { offset: i / 3 + 0.16, backgroundColor: palette[c], opacity: 0 },
@@ -33,7 +33,7 @@ export function celebrate(tab: HTMLElement) {
     { duration: 1000, easing: "ease-out", fill: "forwards" },
   );
 
-  BEAMS.forEach((c, i) => {
+  const sweeps = BEAMS.map((c, i) => {
     const beam = document.createElement("div");
     const width = reach * 0.24;
     Object.assign(beam.style, {
@@ -51,11 +51,11 @@ export function celebrate(tab: HTMLElement) {
     root.append(beam);
     const from = 70 + i * 22;
     const swing = i % 2 ? -70 : 70;
-    beam.animate(
+    return beam.animate(
       [
         { transform: `rotate(${from}deg) scaleX(0.1)`, opacity: 0 },
-        { transform: `rotate(${from + swing * 0.3}deg) scaleX(1)`, opacity: 0.42, offset: 0.2 },
-        { transform: `rotate(${from + swing * 0.8}deg) scaleX(1)`, opacity: 0.3, offset: 0.7 },
+        { transform: `rotate(${from + swing * 0.3}deg) scaleX(1)`, opacity: 0.55, offset: 0.2 },
+        { transform: `rotate(${from + swing * 0.8}deg) scaleX(1)`, opacity: 0.4, offset: 0.7 },
         { transform: `rotate(${from + swing}deg) scaleX(1)`, opacity: 0 },
       ],
       { duration: SWEEP_MS, delay: i * 50, easing: "cubic-bezier(.3,.1,.3,1)", fill: "both" },
@@ -67,7 +67,7 @@ export function celebrate(tab: HTMLElement) {
   const timers: number[] = [];
   let burst: Promise<Burst | null> | null = import("../portrait/burst").then((m) => m.createBurst());
   for (const at of SHOTS) timers.push(window.setTimeout(() => void burst?.then((b) => b?.fire(x, y)), at));
-  timers.push(window.setTimeout(() => root.remove(), SWEEP_MS + BEAMS.length * 50));
+  void Promise.all([glow, ...sweeps].map((a) => a.finished)).then(() => root.remove());
   const stop = () => {
     timers.forEach(clearTimeout);
     root.remove();

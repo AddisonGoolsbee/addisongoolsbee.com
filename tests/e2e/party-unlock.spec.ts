@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { navButton, openHome, secretMessage } from "../support/site";
+import { navButton, openHome } from "../support/site";
 
 test.use({ access: "none" });
 
 const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
 const tabs = (page: Page) => page.locator("button.navbarButton");
+const bottomMessage = (page: Page) => page.locator('div[role="status"]');
 const fired = (page: Page) => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired);
 const from = (page: Page, n: number) =>
   page.addInitScript((n) => {
@@ -23,7 +24,7 @@ test("the party tab waits for the 400th high five, then arrives with a horn and 
   const party = navButton(page, "party");
   await expect(party).toBeVisible();
   await expect(party).toHaveAttribute("data-arrived", "");
-  await expect(secretMessage(page).filter({ hasText: "Party" })).toHaveText("Party mode unlocked");
+  await expect(bottomMessage(page)).toHaveText("Party mode unlocked");
   await expect(page.getByTestId("party-arrival")).toBeAttached();
   await expect.poll(() => fired(page)).toContain("party.horn");
   await expect(tabs(page)).toHaveText(["secrets", "party", "changelog"]);

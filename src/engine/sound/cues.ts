@@ -363,7 +363,7 @@ export const CUES: Record<string, Cue> = {
     play: (v, t, _o, r) => run(v, t, [5, 7, 8, 10, 12], 0.045, 0.04, r, "bell", 0.5),
   },
   "party.horn": {
-    level: 10,
+    level: 7.5,
     rule: { gap: 1, priority: 2 },
     play: (v, t, _o, r) => {
       const toot = (at: number, f0: number, f1: number, dur: number, gain: number) => {
