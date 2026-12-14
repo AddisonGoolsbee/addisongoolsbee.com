@@ -10,7 +10,7 @@ import { carryPocket } from "../../pocket/hand";
 import { edgeOpen } from "../../secrets/keys";
 import { TROPHIES, trophies } from "../../trophies";
 import { buildHall } from "./build";
-import { DOOR, DOOR_FRAME, DROP_FRAME, PEDESTAL, ROOM, SPAWN, WELL, WELL_FRAME, pedestalSpots } from "./layout";
+import { DOOR, DOOR_FRAME, DROP_FRAME, PEDESTAL, ROOM, WELL, WELL_FRAME, pedestalSpots, spawnFor } from "./layout";
 import { dress, placePedestal, type Pedestal } from "./pedestal";
 
 export interface RoomStatus {
@@ -33,13 +33,14 @@ export interface RoomOptions {
 const Y = new Vector3(0, 1, 0);
 
 export function createTrophyRoom(o: RoomOptions) {
+  const spawn = spawnFor(o.root.clientWidth / o.root.clientHeight);
   const rig = createRig({
     root: o.root,
     canvas: o.canvas,
     gravity: [uniform(new Vector3(0, -9.8, 0))],
-    feet: SPAWN.feet,
-    yaw: SPAWN.yaw,
-    pitch: SPAWN.pitch,
+    feet: spawn.feet,
+    yaw: spawn.yaw,
+    pitch: spawn.pitch,
     far: 2400,
     reduced: o.reduced,
     carry: carryPocket,
@@ -108,8 +109,8 @@ export function createTrophyRoom(o: RoomOptions) {
       }
     } else if (h?.edge === "hall-door") putAt(character, look, absolute(DOOR_FRAME, h), Y);
     else {
-      character.teleport(SPAWN.feet, Y);
-      look.set(SPAWN.yaw, SPAWN.pitch);
+      character.teleport(spawn.feet, Y);
+      look.set(spawn.yaw, spawn.pitch);
     }
   };
   arrive(o.arrival);
@@ -128,7 +129,7 @@ export function createTrophyRoom(o: RoomOptions) {
       if (feet.z > DOOR_FRAME.origin[2] && doorOpen) leave("hall-door", "/galaxy", DOOR_FRAME);
       if (feet.y < WELL_FRAME.origin[1] && wellOpen) leave("hall-well", "/projects", WELL_FRAME);
       if (feet.y < -12) {
-        character.teleport(SPAWN.feet, Y);
+        character.teleport(spawn.feet, Y);
         character.body.velocity.set(0, 0, 0);
       }
       const area = feet.y < -0.2 ? "well" : Math.hypot(feet.x, feet.z) > ROOM.radius ? "porch" : "room";

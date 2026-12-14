@@ -1,5 +1,8 @@
 import * as THREE from "three";
+import { frameOf, placeOn } from "../../../engine/portals";
+import { trophyCount } from "../../../trophies";
 import * as GALAXY from "../../galaxy/layout";
+import { HALL_SCALE, hallGeometry } from "../../trophies/exterior";
 import { MOON_TURN, PERIGEE, toMoon } from "../../galaxy/sky";
 import { BEACONS, buildExterior } from "../../station/exterior";
 import { faceted, jitter, shade, toon, type Tint } from "./look";
@@ -51,6 +54,18 @@ export function buildShoal() {
   bands.position.copy(toMoon(GALAXY.RING.center));
   bands.quaternion.copy(UNTURN).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 - 0.5, 0, 0.5)));
   group.add(bands);
+  const gold = new THREE.Mesh(new THREE.RingGeometry(GALAXY.RING.radius * 1.66, GALAXY.RING.radius * 1.72, 40, 1), toon({ color: "gold", side: THREE.DoubleSide }));
+  Object.assign(gold.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  gold.position.copy(bands.position);
+  gold.quaternion.copy(bands.quaternion);
+  group.add(gold);
+  const hall = placeOn(new THREE.Group(), frameOf("hall", "galaxy"));
+  hall.position.copy(toMoon(hall.position));
+  hall.quaternion.premultiply(UNTURN);
+  const dome = new THREE.Mesh(hallGeometry(), toon({ vertexColors: true, side: THREE.DoubleSide }));
+  dome.scale.setScalar(HALL_SCALE);
+  hall.add(dome);
+  group.add(hall);
 
   const perigee = new THREE.Group();
   perigee.position.copy(toMoon(PERIGEE.position));
@@ -70,6 +85,7 @@ export function buildShoal() {
     group,
     perigee,
     update(time: number, still: boolean) {
+      hall.visible = gold.visible = trophyCount() > 0;
       for (const { m, b } of lights) m.scale.setScalar(b.size * 2.5 * (still ? 1 : 0.4 + 1.2 * Math.max(0, Math.sin(time * 2.2 - b.phase * Math.PI * 2)) ** 8));
     },
   };

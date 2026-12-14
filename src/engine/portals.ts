@@ -69,6 +69,15 @@ const edges = {
       projects: { unframed: "scripted: the projects arrival as today" },
     },
   },
+  "home-hall": {
+    from: "home",
+    to: "trophies",
+    both: false,
+    frames: {
+      home: { unframed: "2D page: the ring planet in features/space, once a trophy is won" },
+      trophies: { unframed: "scripted: the trophy room spawn" },
+    },
+  },
   "home-berry": {
     from: "home",
     to: "arcade",

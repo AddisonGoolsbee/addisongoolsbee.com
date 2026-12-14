@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
+import { openHome, waitForEntrance } from "../support/site";
 
 type Hook = { award(id: string): boolean; won(): string[]; reset(): void };
 type Room = { colors(): number; stand(x: number, y: number, z: number): void; facePoint(x: number, y: number, z: number): void; pedestal(id: string): number[] };
@@ -82,6 +83,20 @@ test.describe("trophies", () => {
     await page.keyboard.up("Space");
     await expect(room(page)).toHaveAttribute("data-arrived", "hall");
     await expect(room(page)).toHaveAttribute("data-shown", "every-beacon", { timeout: 20_000 });
+  });
+
+  test("once there is a trophy the home ring planet leads to the trophy room", async ({ page }) => {
+    await fresh(page);
+    await page.evaluate(() => localStorage.setItem("trophies", JSON.stringify({ v: 1, won: [{ id: "every-beacon", at: 1 }] })));
+    await openHome(page);
+    await waitForEntrance(page);
+    await expect(page.getByTestId("destination-ring")).toHaveAttribute("aria-label", "Trophy room");
+    await expect(page.getByTestId("destination-ring")).toHaveAttribute("href", "/trophies");
+    await page.getByTestId("destination-ring").focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/trophies$/, { timeout: 15_000 });
+    await expect(room(page)).toHaveAttribute("data-arrived", "home-hall");
+    await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   });
 
   test("the well in the floor drops into the projects sphere", async ({ page }) => {

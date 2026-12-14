@@ -17,7 +17,7 @@ const TrophyHall: Component = () => {
   const navigate = useNavigate();
   const arrival = take();
   const [status, setStatus] = createStore<RoomStatus>({ earned: "", shown: "", well: "shut", door: "shut", area: "room" });
-  const [fade, setFade] = createSignal(!arrival);
+  const [fade, setFade] = createSignal(!arrival || arrival.edge === "home-hall");
   let root!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
   let room: TrophyRoom | undefined;
