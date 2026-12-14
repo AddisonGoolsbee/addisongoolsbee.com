@@ -117,8 +117,11 @@ function strike(m: Metal, f: number, t: number, gain: number, damp = Infinity): 
         for (const shift of [0, m.beat * Math.sqrt(p.ratio)]) {
           const o = ctx.createOscillator();
           const hz = f * p.ratio + shift;
-          o.frequency.setValueAtTime(hz * (1 + m.dip), at);
-          if (m.dip) o.frequency.exponentialRampToValueAtTime(hz, at + 0.35);
+          o.frequency.value = hz * (1 + m.dip);
+          if (m.dip) {
+            o.frequency.setValueAtTime(hz * (1 + m.dip), at);
+            o.frequency.exponentialRampToValueAtTime(hz, at + 0.35);
+          }
           o.connect(g);
           o.start(at);
           o.stop(end);
