@@ -1,3 +1,7 @@
+html[data-juggling] {
+  touch-action: none;
+}
+
 html[data-juggling] .alt-hide {
   display: none;
 }

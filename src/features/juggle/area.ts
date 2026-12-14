@@ -25,10 +25,15 @@ export function readCard(): Card | null {
   return { left: r.left, top: r.top, bottom: r.bottom, radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) };
 }
 
+export const MIN_ROOM = 160;
+
 export function readArea(): Area | null {
   const card = readCard();
-  if (!card || card.left <= 0) return null;
-  return { w: card.left, h: window.innerHeight, wall: wallOf(card) };
+  if (!card) return null;
+  const h = window.innerHeight;
+  if (card.left >= MIN_ROOM) return { w: card.left, h, wall: wallOf(card) };
+  const w = window.innerWidth;
+  return { w, h, wall: () => w };
 }
 
-export const ballRadius = (area: Area) => Math.round(Math.max(20, Math.min(46, area.h * 0.05, area.w * 0.09)));
+export const ballRadius = (area: Area, finger: boolean) => Math.round(Math.max(finger ? 26 : 20, Math.min(46, area.h * 0.05, area.w * 0.09)));
