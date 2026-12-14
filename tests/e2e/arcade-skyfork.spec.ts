@@ -1,6 +1,6 @@
 import { expect, test } from "../support/fixtures";
 
-test("skyfork starts on Space, runs on the arrows and pauses on Escape", async ({ page }) => {
+test("skyfork starts on Space, runs on the arrows, jumps on Space, dashes on X and pauses on Escape", async ({ page }) => {
   await page.goto("/arcade?solo=skyfork");
   const game = page.getByTestId("skyfork");
   await expect(game).toHaveAttribute("data-state", "ready");
@@ -12,6 +12,8 @@ test("skyfork starts on Space, runs on the arrows and pauses on Escape", async (
   await expect.poll(async () => Number(await game.getAttribute("data-x"))).toBeGreaterThan(x + 10);
   await page.keyboard.up("ArrowRight");
   await page.keyboard.press("Space");
+  await expect.poll(async () => Number(await game.getAttribute("data-z"))).toBeGreaterThan(3);
+  await page.keyboard.press("KeyX");
   await expect(game).toHaveAttribute("data-cool", "1");
   await page.keyboard.press("Escape");
   await expect(game).toHaveAttribute("data-paused", "true");

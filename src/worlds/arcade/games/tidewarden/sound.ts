@@ -101,6 +101,29 @@ export function voice(e: Event) {
       });
     case "combo":
       return play("tidewarden.combo", (c, o, t) => tone(c, o, t, NOTE(12 + e.mult), NOTE(19 + e.mult), 0.035, 0.15, "triangle"));
+    case "shard":
+      return play("tidewarden.shard", (c, o, t) => tone(c, o, t, NOTE(19 + Math.min(10, e.mult)), NOTE(24 + Math.min(10, e.mult)), 0.025, 0.06, "sine"));
+    case "beacon":
+      return play("tidewarden.beacon", (c, o, t) => {
+        tone(c, o, t, NOTE(7), NOTE(7), 0.035, 0.25, "sine");
+        return tone(c, o, t + 0.18, NOTE(14), NOTE(14), 0.03, 0.35, "sine");
+      });
+    case "lit":
+      return play("tidewarden.lit", (c, o, t) => {
+        hiss(c, o, t, 0.08, 0.6, 400, 4000);
+        let end = t;
+        [0, 7, 12, 16, 19].forEach((n, i) => (end = tone(c, o, t + i * 0.06, NOTE(n), NOTE(n), 0.05, 0.4, "triangle")));
+        return end;
+      });
+    case "dim":
+      return play("tidewarden.dim", (c, o, t) => tone(c, o, t, NOTE(7), NOTE(-5), 0.035, 0.5, "triangle"));
+    case "formation":
+      return play("tidewarden.formation", (c, o, t) => {
+        tone(c, o, t, 110, 110, 0.06, 0.25, "sawtooth");
+        return tone(c, o, t + 0.28, 98, 98, 0.06, 0.35, "sawtooth");
+      });
+    case "chip":
+      return play("tidewarden.chip", (c, o, t) => hiss(c, o, t, 0.02, 0.05, 3000, 1500));
     case "over":
       return play("tidewarden.over", (c, o, t) => {
         let end = t;

@@ -7,7 +7,7 @@ const meta: ArcadeMeta = {
   unit: "points",
   accent: palette.crystal,
   legend: {
-    goal: "Shoot the tide down, grab what it drops, keep your hull.",
+    goal: "Stand in beacons to light them. Shards raise your multiplier. Keep your hull.",
     keys: [
       { input: ["wasd", "arrows"], does: "move" },
       { input: ["mouse"], does: "aim" },
