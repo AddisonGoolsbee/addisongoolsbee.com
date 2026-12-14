@@ -126,12 +126,13 @@ async function run(width, height, phone) {
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 80, maxWidth: vw, everyNthFrame: 1 });
     await page.waitForTimeout(150);
     await page.evaluate(() => {
-      const trace = { poses: [], long: [], t0: performance.now(), shot: null, fade: null };
+      const trace = { poses: [], long: [], t0: performance.now(), shot: null, fade: null, pictured: null };
       window.__trace = trace;
       const at = () => Math.round(performance.now() - trace.t0);
       const watch = () => {
         const flat = document.querySelector("[data-flat-page]");
         if (trace.shot === null && document.querySelector("[data-testid=projects-canvas]")?.getAttribute("data-shot") === "true") trace.shot = at();
+        if (trace.pictured === null && window.__projects?.unpictured() === 0) trace.pictured = at();
         if (trace.fade === null && flat && Number(getComputedStyle(flat).opacity) < 1) trace.fade = [at(), window.__projects?.unpictured() ?? null];
         if (window.__trace === trace) requestAnimationFrame(watch);
       };
@@ -163,7 +164,7 @@ async function run(width, height, phone) {
     const s = await stats(picked.map((p) => p.data));
     const blanks = s.filter((x) => x.spread < 4).length;
     const jumps = s.map((x, i) => ({ i, at: picked[i].at, ...x })).filter((x) => x.diff > 25);
-    note(`${tag} ${name}: snapshot done ${trace.shot ?? "-"} ms, crossfade starts ${trace.fade ? `${trace.fade[0]} ms with ${trace.fade[1]} tiles in view unpictured` : "-"}, ${frames.length} screencast frames, ${picked.length} at 50 ms, sphere drew ${times.length} frames over ${span} ms = ${fps.toFixed(1)} fps (worst gap ${worst} ms), long tasks ${trace.long.map(([t, d]) => `${t}+${d}`).join(" ") || "none"}, blank frames ${blanks}, frames changing over 25/255 mean: ${jumps.map((j) => `${j.at}ms ${j.diff}`).join(", ") || "none"}`);
+    note(`${tag} ${name}: snapshot done ${trace.shot ?? "-"} ms, pictures in view ready ${trace.pictured ?? "-"} ms, crossfade starts ${trace.fade ? `${trace.fade[0]} ms with ${trace.fade[1]} tiles in view unpictured` : "-"}, ${frames.length} screencast frames, ${picked.length} at 50 ms, sphere drew ${times.length} frames over ${span} ms = ${fps.toFixed(1)} fps (worst gap ${worst} ms), long tasks ${trace.long.map(([t, d]) => `${t}+${d}`).join(" ") || "none"}, blank frames ${blanks}, frames changing over 25/255 mean: ${jumps.map((j) => `${j.at}ms ${j.diff}`).join(", ") || "none"}`);
     writeFileSync(join(sub, "stats.json"), JSON.stringify(s.map((x, i) => ({ at: picked[i].at, ...x })), null, 1));
     writeFileSync(join(sub, "trace.json"), JSON.stringify(trace, null, 1));
   }
@@ -183,7 +184,7 @@ async function run(width, height, phone) {
     await page.getByTestId("blurb").waitFor();
     await page.waitForTimeout(1500);
     for (const pass of ["first", "again"]) {
-      await record(`reduced-out-${pass}`, () => press(link), 3000);
+      await record(`reduced-out-${pass}`, () => press(link), 5000);
       await shotReady();
       note(`${tag} reduced out ${pass}: url ${url()}`);
       await record(`reduced-in-${pass}`, () => press(page.getByTestId("projects-home")), 1500);
