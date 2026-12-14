@@ -60,7 +60,7 @@ export const lowOrbitNotes = (): Note[] => {
     ],
     time,
     wobble(9, 0.42),
-    0.84,
+    0.93,
   );
 };
 export const lowOrbit = noteTrack(lowOrbitNotes);
@@ -140,7 +140,7 @@ export const cometHopNotes = (): Note[] => {
     ],
     time,
     wobble(6, 0.5),
-    0.68,
+    0.78,
   );
 };
 export const cometHop = noteTrack(cometHopNotes);

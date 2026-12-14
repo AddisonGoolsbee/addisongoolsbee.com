@@ -14,6 +14,13 @@ import { ring } from "../../../src/secrets/spots/Bell";
 import { playNotes, type Note } from "../../../src/features/jukebox/notes";
 import { cometHopNotes, lowOrbitNotes } from "../../../src/features/jukebox/starters";
 import { nightShiftNotes, playSpectrum, ROWS } from "../../../src/features/jukebox/tracks";
+import { playCues, type Cue as SongCue } from "../../../src/features/jukebox/cues";
+import { fiveMoonsCues } from "../../../src/features/jukebox/originals/five-moons";
+import { outOfPhaseCues } from "../../../src/features/jukebox/originals/out-of-phase";
+import { saucerLoungeCues } from "../../../src/features/jukebox/originals/saucer-lounge";
+import { softLandingCues } from "../../../src/features/jukebox/originals/soft-landing";
+import { tinParadeCues } from "../../../src/features/jukebox/originals/tin-parade";
+import { twoSatellitesCues } from "../../../src/features/jukebox/originals/two-satellites";
 import { plantTrack } from "../../../src/features/plant/song";
 import { createSound as desk } from "../../../src/worlds/desk/sound";
 import { createSound as galaxy } from "../../../src/worlds/galaxy/sound";
@@ -373,17 +380,36 @@ const partyEntries: Entry[] = [
 
 const site = (id: string, category: Category, play: (ctx: AudioContext) => void, seconds?: number): Entry => ({ id, category, seconds, fire: () => void play(sharedAudio()!) });
 const slice = (notes: Note[], from: number, seconds: number) => notes.filter((n) => n.t >= from && n.t < from + seconds).map((n) => ({ ...n, t: n.t - from }));
+const own = (play: (out: AudioNode) => { stop: () => void }) => () => {
+  const ctx = sharedAudio()!;
+  const out = ctx.createGain();
+  out.connect(ctx.ui);
+  const playing = play(out);
+  return () => {
+    playing.stop();
+    out.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+    setTimeout(() => out.disconnect(), 300);
+  };
+};
 const song = (id: string, notes: () => Note[], from: number): Entry => ({
   id,
   category: "music",
   seconds: 8,
-  fire: () => playNotes(sharedAudio()!.ui, slice(notes(), from, 8)).stop,
+  fire: own((out) => playNotes(out, slice(notes(), from, 8))),
+});
+const cueSong = (id: string, cues: () => SongCue[], from: number): Entry => ({
+  id,
+  category: "music",
+  seconds: 8,
+  fire: own((out) => playCues(out, cues().filter((c) => c.t >= from && c.t < from + 8).map((c) => ({ ...c, t: c.t - from })))),
 });
 const softly = (): Note[] => pieceNotes(undefined, false).map((n) => ({ ...n, gain: n.gain * SOFT }));
 const jukebox: Entry[] = [
   song("jukebox quiet piece for claps", pieceNotes, 16),
   { ...song("quiet piece, softly on a visit", softly, 16), category: "ambience" },
-  song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20)];
+  song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20),
+  cueSong("jukebox five moons", fiveMoonsCues, 40), cueSong("jukebox saucer lounge", saucerLoungeCues, 34), cueSong("jukebox out of phase", outOfPhaseCues, 22),
+  cueSong("jukebox soft landing", softLandingCues, 22), cueSong("jukebox two satellites", twoSatellitesCues, 34), cueSong("jukebox tin parade", tinParadeCues, 46)];
 
 const spots: Entry[] = [
   { id: "card.bell", category: "feedback", fire: () => void ring(0.5) },

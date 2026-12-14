@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.27;
+const LEVEL = 0.303;
 const PULSE = 0.115;
 const PATTERN = [76, 83, 78, 87, 80, 82, 71, 85];
 const ACCENT = [1, 0.72, 0.78, 0.95, 0.7, 0.78, 0.92, 0.72];
