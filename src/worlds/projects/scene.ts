@@ -28,6 +28,7 @@ export interface Nest {
   parent: Seat | null;
   child: Seat | null;
   grandchild: Seat | null;
+  reveal: number;
 }
 
 export interface TileLook {
@@ -46,6 +47,8 @@ export interface Scene {
   box(index: number): Box | null;
   onScreen(index: number, out: { x: number; y: number; size: number; front: boolean }): void;
   project(point: number[], out: { x: number; y: number; front: boolean }): void;
+  ball(which: Seat | null, out: { x: number; y: number; r: number; front: boolean }): void;
+  shine(lon: number | null): void;
   style(index: number, look: TileLook): void;
   setPicture(index: number, texture: THREE.Texture | null): void;
   upload(texture: THREE.Texture): void;
@@ -189,7 +192,10 @@ export function createScene(canvas: HTMLCanvasElement, layout: Layout, home: num
     group.updateMatrixWorld(true);
     scene.add(group);
     const inverse = group.quaternion.clone().invert();
-    return { group, frameMat, pictureMat, picture, band, inverse, row, base: new THREE.Color(palette.dusk), texture: null as THREE.Texture | null, light: 1 };
+    const at = new THREE.Vector3(...direction(slot.lon, slot.lat));
+    const from = (lon: number, lat: number) => at.angleTo(new THREE.Vector3(...direction(lon, lat))) / Math.PI;
+    const far = { home: from(layout.slots[home].lon, layout.slots[home].lat), gap: from(layout.gap.lon, layout.gap.lat) };
+    return { group, frameMat, pictureMat, picture, band, inverse, row, far, lon: slot.lon, shown: true, glow: 0, sheen: 0, base: new THREE.Color(palette.dusk), texture: null as THREE.Texture | null, light: 1 };
   });
 
   const seats = {} as Record<Seat, { dir: THREE.Vector3; turn: THREE.Quaternion; lon: number; lat: number }>;
@@ -206,7 +212,12 @@ export function createScene(canvas: HTMLCanvasElement, layout: Layout, home: num
   const ray = new THREE.Vector3();
   const v = new THREE.Vector3();
   const gold = new THREE.Color(palette.gold);
+  const cream = new THREE.Color(palette.cream);
   const white = new THREE.Color(1, 1, 1);
+  const paint = (t: (typeof tiles)[number]) => {
+    t.frameMat.color.copy(t.base).lerp(gold, t.glow).lerp(cream, t.sheen * 0.85).multiplyScalar(t.light);
+    t.pictureMat.color.copy(t.texture ? white : blank).multiplyScalar(t.light * (1 + 0.35 * t.sheen));
+  };
   let width = 1;
   let height = 1;
   let last: Pose | null = null;
@@ -247,13 +258,22 @@ export function createScene(canvas: HTMLCanvasElement, layout: Layout, home: num
     tiles[home].picture.material = seat === "home" ? hollow : tiles[home].pictureMat;
   };
 
-  const draw = (pose: Pose, pos: THREE.Vector3, quat: THREE.Quaternion, holds: Seat | null) => {
+  const draw = (pose: Pose, pos: THREE.Vector3, quat: THREE.Quaternion, holds: Seat | null, veil: { seat: Seat; reveal: number } | null = null) => {
     place(pose, pos, quat);
     const inside = pos.length() < R * 0.995;
     for (const o of inner) o.visible = inside;
     holding(holds);
+    if (veil) {
+      backdrop.visible &&= veil.reveal > 0.45;
+      port.visible = hatch.visible = veil.reveal > 0.9;
+      for (const t of tiles) t.group.visible = t.shown && t.far[veil.seat] < veil.reveal * 1.1 - 0.04;
+    }
     renderer.render(scene, camera);
     renderer.clearDepth();
+    if (veil) {
+      port.visible = hatch.visible = true;
+      for (const t of tiles) t.group.visible = t.shown;
+    }
   };
 
   const halfView = (pose: Pose) => ((Math.hypot(1, width / height) * pose.fov * Math.PI) / 180) / 2;
@@ -270,7 +290,7 @@ export function createScene(canvas: HTMLCanvasElement, layout: Layout, home: num
         const s = seats[nest.parent];
         passPos.copy(pose.position).divideScalar(NEST).applyQuaternion(s.turn).addScaledVector(s.dir, R * SEAT);
         passQuat.copy(s.turn).multiply(pose.quaternion);
-        draw(pose, passPos, passQuat, nest.parent);
+        draw(pose, passPos, passQuat, nest.parent, { seat: nest.parent, reveal: nest.reveal });
       }
       draw(pose, pose.position, pose.quaternion, nest.child);
       if (nest.child) {
@@ -349,28 +369,42 @@ export function createScene(canvas: HTMLCanvasElement, layout: Layout, home: num
     project(point, out) {
       toScreen(point[0], point[1], point[2], out);
     },
+    ball(which, out) {
+      const c = which ? v.copy(seats[which].dir).multiplyScalar(R * SEAT) : v.set(0, 0, 0);
+      const radius = which ? R / NEST : R;
+      const dist = c.distanceTo(camera.position);
+      toScreen(c.x, c.y, c.z, out);
+      out.r = dist > radius ? (Math.tan(Math.asin(radius / dist)) / Math.tan((camera.fov * Math.PI) / 360)) * (height / 2) : 0;
+    },
     style(index, look) {
       const t = tiles[index];
       t.group.scale.set(look.scale, look.scale, 1 - look.lift * 0.04);
-      const light = 1 - 0.68 * look.dim;
-      t.frameMat.color.copy(t.base).lerp(gold, look.glow).multiplyScalar(light);
-      t.pictureMat.color.copy(t.texture ? white : blank).multiplyScalar(light);
-      t.light = light;
-      t.group.visible = look.scale > 0.002;
+      t.light = 1 - 0.68 * look.dim;
+      t.glow = look.glow;
+      paint(t);
+      t.shown = look.scale > 0.002;
+      t.group.visible = t.shown;
     },
     setPicture(index, texture) {
       const t = tiles[index];
       t.pictureMat.map = texture;
-      t.pictureMat.color.copy(texture ? white : blank).multiplyScalar(t.light);
-      t.pictureMat.needsUpdate = true;
       t.texture = texture;
+      paint(t);
+      t.pictureMat.needsUpdate = true;
     },
     upload(texture) {
       renderer.initTexture(texture);
     },
     setFrame(index, color) {
       tiles[index].base.set(color);
-      tiles[index].frameMat.color.set(color);
+      paint(tiles[index]);
+    },
+    shine(lon) {
+      for (const t of tiles) {
+        const d = lon === null ? Infinity : Math.abs(Math.atan2(Math.sin(t.lon - lon), Math.cos(t.lon - lon)));
+        t.sheen = Math.max(0, 1 - d / 0.3);
+        paint(t);
+      }
     },
     seat: (which) => seats[which],
     dispose() {
