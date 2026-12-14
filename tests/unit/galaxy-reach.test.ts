@@ -146,6 +146,19 @@ describe("the reach", () => {
     expect(drop(true)).toBeLessThan(-0.5);
   });
 
+  it("holds you on the windy bridge, then drops the tiles past it", () => {
+    const s = setup();
+    start(s, "gust", COURSE.start);
+    expect(wait(s, () => breath(s.runtime.t, false) > 0.99)).toBe(true);
+    for (const t of COURSE.bridge) expect(go(s, { to: t.at })).toBe(true);
+    run(s, 3);
+    expect(s.character.grounded).toBe(true);
+    expect(s.runtime.dying).toBe(false);
+    expect(go(s, { to: COURSE.tiles[0].at, jump: 0.12 })).toBe(true);
+    run(s, 1.5);
+    expect(s.runtime.dying || !s.character.grounded).toBe(true);
+  });
+
   it("lifts you over the vent to the ledge only during a breath", () => {
     const jumpFrom = (gust: boolean, high: boolean, reduced = false) => {
       const s = setup(reduced);
@@ -192,6 +205,8 @@ describe("the reach", () => {
       const p = s.runtime.t % BREATH.period;
       return p > 0.05 && p < 0.1;
     };
+    expect(wait(s, calmStart)).toBe(true);
+    COURSE.bridge.forEach((t, i) => expect(go(s, { to: t.at }), `bridge ${i}`).toBe(true));
     expect(wait(s, calmStart)).toBe(true);
     COURSE.tiles.forEach((t, i) => expect(go(s, { to: t.at, jump: 0.12 }), `tile ${i}`).toBe(true));
     expect(go(s, { to: COURSE.rest.at, jump: 0.12 })).toBe(true);

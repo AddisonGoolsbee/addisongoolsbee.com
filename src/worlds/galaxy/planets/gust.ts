@@ -25,7 +25,8 @@ const L = VANE.low;
 const H = VANE.high;
 export const COURSE = {
   start: deck(L, -13, 0),
-  tiles: [-9.2, -6.2, -3.2, -0.2, 2.8].map((z) => deck(L, z, 0)),
+  bridge: [-10.6, -6.6].map((z) => deck(L, z, 0)),
+  tiles: [-3.6, -0.6, 2.4].map((z) => deck(L, z, 0)),
   rest: deck(L, 6.6, 0),
   vent: deck(L, 7.4, 0),
   ledge: deck(-13, 10.6, 6),
@@ -61,6 +62,7 @@ export const gust: Planet = {
     const east = new Vector3(1, 0, 0);
     const perch = (s: Spot, w: number, d: number) => kit.solid(s, east, w, d, { ...DECK, h: 0.6 });
     perch(COURSE.start, 3, 3);
+    perch(deck(L, -8.6, 0), 2, 5);
     perch(COURSE.rest, 3, 3);
     perch(COURSE.ledge, 7, 3);
     perch(COURSE.landing, 3.4, 3.4);
@@ -107,7 +109,8 @@ export const gust: Planet = {
     b.beacon("gust", "Gust", deck(H - 0.8, -6.6, 8), { mastery: true });
     b.bloom({ id: "gust-down", pad: deck(H + 0.8, -7.8, 8), to: "gust:top", tint: "moonlit" });
 
-    b.glint(deck(L, -4.7, 1.7));
+    b.glint(deck(L - 0.6, -8.6, 0.9));
+    b.glint(deck(L, -2.1, 1.7));
     b.glint(deck(L, 7.9, 7.4));
     b.glint(deck(H, 1.6, 6));
     b.glint(deck(H, -4.1, 8.6));
