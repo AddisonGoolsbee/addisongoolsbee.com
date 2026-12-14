@@ -70,10 +70,12 @@ const moonOf = group(
 );
 const SURFACES: Surface[] = ["dust", "stone", "metal", "wood", "moonlet", "rung"];
 const moonEntries: Entry[] = [
-  ...SURFACES.map((f) => moonOf(`step.${f}`, "impact", (s) => s.step(f, 1, 1))),
+  ...SURFACES.map((f) => moonOf(`step.${f}`, "typing", (s) => s.step(f, 1, 1))),
   moonOf("jump", "impact", (s) => s.jump()),
   moonOf("land after a jump", "impact", (s) => s.land(GAIT.jump * Math.sqrt(GAIT.fall))),
+  moonOf("land from any height", "impact", (s) => s.land(40)),
   moonOf("kick", "impact", (s) => s.kick(4)),
+  moonOf("kick, hard", "impact", (s) => s.kick(10)),
   moonOf("knock", "feedback", (s) => s.knock()),
   moonOf("plant", "event", (s) => s.plant()),
   moonOf("wheel", "feedback", (s) => s.wheel()),
