@@ -129,6 +129,21 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
+  it("a face resting on the floor line still sends every piece home together after the delay, none snapping back on landing", () => {
+    const sim = setup();
+    sim.setRect({ x: 300, y: 400, w: 400, h: 400 });
+    sim.assemble(grid(10));
+    sim.explode();
+    let early = 0;
+    for (let t = 0; t < 1.4; t += 1 / 60) {
+      step(sim);
+      early = Math.max(early, Array.from(sim.mode.subarray(0, 100)).filter((m) => m !== FLY).length);
+    }
+    expect(early).toBe(0);
+    expect(run(sim, 3.5)).toBe(0);
+    expect(homeCount(sim)).toBe(100);
+  });
+
   it("does not explode in calm mode", () => {
     const sim = setup();
     sim.calm = true;
