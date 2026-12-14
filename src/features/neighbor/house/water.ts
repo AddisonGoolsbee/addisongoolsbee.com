@@ -116,9 +116,10 @@ function flowerGeometry() {
 export interface Pond {
   group: Group;
   frame(now: number, lamp: Vector3): void;
+  landing: Vector3;
 }
 
-export function createPond(calm: Calm, o: { onDrip(at: Vector3): void; reduced: boolean }): Pond {
+export function createPond(calm: Calm, o: { onDrip(at: Vector3): void; reduced: boolean; still?: boolean }): Pond {
   const group = new Group();
   const uniforms = {
     uR: { value: Array.from({ length: CALM.slots }, () => new Vector4(0, 0, -100, 0)) },
@@ -174,6 +175,7 @@ export function createPond(calm: Calm, o: { onDrip(at: Vector3): void; reduced: 
   const fallTime = Math.sqrt((2 * (lipY - POND.water)) / 9.8);
 
   const tick = (now: number) => {
+    if (o.still) return;
     if (now >= nextDrip && dropT < 0) {
       dropT = now;
       nextDrip = now + 5.5 + hash(now, 1, 2) * 2.5;
@@ -193,6 +195,7 @@ export function createPond(calm: Calm, o: { onDrip(at: Vector3): void; reduced: 
 
   return {
     group,
+    landing,
     frame(now, lamp) {
       tick(now);
       uniforms.uTime.value = now;
