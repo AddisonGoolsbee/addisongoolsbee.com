@@ -11,6 +11,7 @@ import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Piece, P
 export const LOST = 1.4;
 export const FAR = 420;
 export const ON_BLOOM = 0.95;
+export const OFF_BLOOM = ON_BLOOM + 0.3;
 const SETTLE = 2.5;
 const TOUCH = 1.05;
 
@@ -419,7 +420,7 @@ export function* buildRuntime(o: RuntimeOptions) {
       const open = openBloom(b);
       const hidden = b.hidden?.() ?? false;
       b.view.group.visible = !hidden;
-      const under = current === b.planet && feet.distanceTo(b.pad.at) < ON_BLOOM && character.grounded;
+      const under = current === b.planet && feet.distanceTo(b.pad.at) < (b.under ? OFF_BLOOM : ON_BLOOM) && character.grounded;
       if (under && !b.under) {
         b.press = 1;
         o.onPetal(b, open);
