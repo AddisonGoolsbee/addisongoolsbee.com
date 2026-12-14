@@ -135,6 +135,8 @@ export const divot: Planet = {
     const ball: Body = b.body({ shape: sphere(BALL.radius), mass: BALL.mass, position: teeSpot().at, friction: 0.5, restitution: 0.3, angularDamping: 0.3, grabbable: false, name: "divot-ball" });
     b.world.bind(ball, mesh);
     for (const part of [b.character.body, b.character.legs]) b.world.ignorePair(ball, part);
+    b.character.setIgnored(ball, true);
+    b.dispose(() => b.character.setIgnored(ball, false));
     const onDisc = () => sunk.slice(0, CUPS.length).every(Boolean);
     let lost = 0;
     let sinking = -1;
