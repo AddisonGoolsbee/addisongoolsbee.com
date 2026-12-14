@@ -159,6 +159,30 @@ test("a high five bursts the portrait's low-poly confetti from the button and le
   await expect(confetti).toHaveAttribute("data-pieces", "0");
 });
 
+test("a held pocket item does not get in the way of a high five or its Alt click", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["token"], found: ["token"], held: null })));
+  await openHome(page);
+  await waitForEntrance(page);
+  const pocket = page.getByTestId("pocket");
+  await page.getByTestId("pocket-pouch").click();
+  await page.getByTestId("pocket-item-token").click();
+  await expect(pocket).toHaveAttribute("data-held", "token");
+  await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+
+  const button = page.locator("[data-high-five]");
+  await button.click();
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect(page.getByTestId("my-high-fives")).toContainText("1 yours");
+
+  await page.keyboard.down("Alt");
+  await button.click({ modifiers: ["Alt"] });
+  await page.keyboard.up("Alt");
+  await expect(page.locator("html")).toHaveAttribute("data-juggling", "");
+  expect(await page.evaluate(() => (window as unknown as { __pocket: { found(id: string): boolean } }).__pocket.found("alt:juggle"))).toBe(true);
+  await expect(pocket).toHaveAttribute("data-held", "token");
+});
+
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
