@@ -41,7 +41,6 @@ const LAYER: [string, Category, object?][] = [
   ["toy.clash", "impact", { speed: 1200 }],
   ["face.scatter", "impact"],
   ["face.fling", "impact", { speed: 1200 }],
-  ["face.explode", "event"],
   ["travel.go", "event"],
   ["travel.back", "event"],
   ["party.on", "event"],
