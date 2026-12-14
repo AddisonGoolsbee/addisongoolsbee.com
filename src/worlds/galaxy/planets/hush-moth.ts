@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { perpendicular } from "../kit/place";
 
-export type MothState = "rise" | "circle" | "travel" | "mark" | "swoop" | "drink" | "leave" | "gone";
+export type MothState = "rise" | "circle" | "travel" | "mark" | "swoop" | "seek" | "drink" | "leave" | "gone";
 
 export const MOTH = {
   high: 6,
@@ -23,6 +23,9 @@ export const MOTH = {
   span: 1.2,
   hits: 3,
   calm: 0.65,
+  passes: [1, 2, 1],
+  seek: 2.4,
+  sip: 9,
 };
 
 export interface MothOptions {
@@ -32,6 +35,7 @@ export interface MothOptions {
   home: Vector3;
   reduced: boolean;
   gone: boolean;
+  moon: { dir: Vector3; alt: number };
 }
 
 const turn = (d: Vector3, axis: Vector3, angle: number, out: Vector3) => out.copy(d).applyAxisAngle(axis, angle);
@@ -63,7 +67,10 @@ export function createMoth(o: MothOptions) {
     mark: MOTH.mark / slow,
     swoop: MOTH.swoop / slow,
     drink: MOTH.drink / slow,
+    sip: MOTH.sip / slow,
+    seek: MOTH.seek / slow,
   };
+  const MOON = o.flowers.length;
   const position = new Vector3();
   const heading = new Vector3();
   const right = new Vector3();
@@ -73,8 +80,8 @@ export function createMoth(o: MothOptions) {
   const axis = new Vector3();
   const prev = new Vector3();
   const moved = new Vector3();
-  const light = o.flowers.map(() => 1);
-  const bases = o.flowers.map((f) => o.center.clone().addScaledVector(f, o.radius));
+  const light = [...o.flowers.map(() => 1), 1];
+  const bases = [...o.flowers, o.moon.dir].map((f, i) => o.center.clone().addScaledVector(f, o.radius + (i === MOON ? o.moon.alt : 0)));
   let state: MothState = "gone";
   let timer = 0;
   let leg = 1;
@@ -83,6 +90,9 @@ export function createMoth(o: MothOptions) {
   let flower = -1;
   let progress = 0;
   let seen = 0;
+  let left = MOTH.passes[0];
+  let lifted = MOTH.perch;
+  let start = MOTH.high;
 
   const place = () => {
     prev.copy(position);
@@ -98,6 +108,9 @@ export function createMoth(o: MothOptions) {
     state = s;
     timer = 0;
     progress = 0;
+    lifted = alt;
+    start = alt;
+    if (s === "seek") from.copy(dir);
     if (s !== "circle") return;
     axis.copy(dir).cross(heading);
     if (axis.lengthSq() < 1e-6) axis.copy(perpendicular(dir));
@@ -106,7 +119,7 @@ export function createMoth(o: MothOptions) {
 
   const plan = (player: Vector3) => {
     const p = player.clone().sub(o.center).normalize();
-    flower = flower < 0 ? o.flowers.reduce((best, f, i) => (f.angleTo(p) < o.flowers[best].angleTo(p) ? i : best), 0) : (flower + 1) % o.flowers.length;
+    flower = flower < 0 || flower === MOON ? o.flowers.reduce((best, f, i) => (f.angleTo(p) < o.flowers[best].angleTo(p) ? i : best), 0) : (flower + 1) % o.flowers.length;
     const f = o.flowers[flower];
     const gap = p.angleTo(f);
     axis.copy(gap > 0.15 && gap < MOTH.arc ? p : dir).cross(f);
@@ -120,8 +133,11 @@ export function createMoth(o: MothOptions) {
 
   const pathDir = (u: number, out = new Vector3()) => turn(o.flowers[flower], axis, -MOTH.arc * (1 - u), out);
 
+  const moonBase = () => bases[MOON].copy(o.center).addScaledVector(o.moon.dir, o.radius + o.moon.alt);
+
   const step = (h: number, player: Vector3, present: boolean) => {
     timer += h;
+    moonBase();
     seen = present ? seen + h : 0;
     light.forEach((l, i) => {
       if (state === "drink" && i === flower) return;
@@ -129,7 +145,7 @@ export function createMoth(o: MothOptions) {
     });
     if (state === "gone") return;
     if (state === "rise") {
-      alt = MOTH.perch + (MOTH.high - MOTH.perch) * ease(timer / time.rise);
+      alt = lifted + (MOTH.high - lifted) * ease(timer / time.rise);
       if (timer >= time.rise) enter("circle");
     } else if (state === "circle") {
       turn(dir, axis, (h * MOTH.speed * slow * 0.6) / (o.radius + MOTH.high), dir);
@@ -147,15 +163,31 @@ export function createMoth(o: MothOptions) {
       progress = Math.min(1, timer / time.swoop);
       pathDir(progress, dir);
       alt = progress < 0.25 ? MOTH.dive + (MOTH.low - MOTH.dive) * ease(progress / 0.25) : progress < 0.85 ? MOTH.low : MOTH.low + (MOTH.perch - MOTH.low) * ease((progress - 0.85) / 0.15);
-      if (timer >= time.swoop) enter("drink");
+      if (timer >= time.swoop) {
+        left--;
+        if (left > 0) enter("rise");
+        else if (hits >= MOTH.hits - 1) {
+          flower = MOON;
+          enter("seek");
+        } else enter("drink");
+      }
+    } else if (state === "seek") {
+      const k = ease(timer / time.seek);
+      slerpDir(from, o.moon.dir, k, dir);
+      alt = start + (o.moon.alt + MOTH.perch - start) * k;
+      if (timer >= time.seek) enter("drink");
     } else if (state === "drink") {
-      dir.copy(o.flowers[flower]);
-      alt = MOTH.perch;
-      light[flower] = Math.max(0, light[flower] - h / time.drink);
+      const moon = flower === MOON;
+      dir.copy(moon ? o.moon.dir : o.flowers[flower]);
+      alt = MOTH.perch + (moon ? o.moon.alt : 0);
+      light[flower] = Math.max(0, light[flower] - h / (moon ? time.sip : time.drink));
       progress = 1 - light[flower];
-      if (light[flower] <= 0) enter("rise");
+      if (light[flower] <= 0) {
+        left = MOTH.passes[hits];
+        enter("rise");
+      }
     } else if (state === "leave") {
-      alt = MOTH.perch + 45 * ease(timer / MOTH.leave);
+      alt = lifted + 45 * ease(timer / MOTH.leave);
       if (timer >= MOTH.leave) enter("gone");
     }
     place();
@@ -165,6 +197,7 @@ export function createMoth(o: MothOptions) {
     if (state !== "drink" || point.distanceTo(bases[flower]) > MOTH.reach) return false;
     hits++;
     light[flower] = 1;
+    left = MOTH.passes[Math.min(hits, MOTH.hits - 1)];
     enter(hits >= MOTH.hits ? "leave" : "rise");
     return true;
   };
@@ -185,6 +218,7 @@ export function createMoth(o: MothOptions) {
     flower = -1;
     dir.copy(o.home).normalize();
     alt = MOTH.high;
+    left = MOTH.passes[hits];
     light.fill(1);
     enter("circle");
     timer = -1.5;
@@ -212,6 +246,12 @@ export function createMoth(o: MothOptions) {
     },
     get flower() {
       return flower;
+    },
+    get onMoon() {
+      return flower === MOON && (state === "drink" || state === "seek");
+    },
+    get left() {
+      return left;
     },
     get progress() {
       return progress;
