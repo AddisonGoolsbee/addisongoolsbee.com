@@ -6,7 +6,7 @@ export const HONK_STRETCH = 10;
 
 export const honk = (gain = 0.37) => sample(HONK, { rate: HONK_RATE, stretch: HONK_STRETCH, gain });
 
-export const lead = () => honk(0.23);
+export const skeinHonk = () => honk(0.23);
 
 export const quack = () => sample(HONK, { gain: 0.36 });
 

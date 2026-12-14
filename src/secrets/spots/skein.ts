@@ -2,7 +2,7 @@ import { acquireStage, releaseStage, wakeStage } from "../../engine/physics2d/lo
 import type { Handle, Stage } from "../../engine/physics2d/stage";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
-import { call, lead } from "../honk";
+import { call, skeinHonk } from "../honk";
 import { LAYERS } from "../../engine/physics2d/layers";
 import { moonFree } from "./moonFree";
 
@@ -128,7 +128,7 @@ export async function migrate() {
   const byBody = new Map(geese.map((q) => [q.h.body.id, q]));
   const feathers: Feather[] = [];
   let struck = 0;
-  lead();
+  skeinHonk();
 
   const offHit = stage.onCollide(owner, (c) => {
     const q = byBody.get(c.self.body.id);

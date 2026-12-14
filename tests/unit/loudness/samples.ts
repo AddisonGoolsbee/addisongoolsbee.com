@@ -1,5 +1,5 @@
 import { sample, sfx } from "../../../src/engine/sound";
-import { call, honk, lead, quack } from "../../../src/secrets/honk";
+import { call, honk, quack, skeinHonk } from "../../../src/secrets/honk";
 import { startTune, stopTune } from "../../../src/secrets/tune";
 import type { Entry } from "./kit";
 
@@ -14,7 +14,7 @@ export const samples: Entry[] = [
   },
   { id: "honk", category: "event", seconds: 5, fire: () => honk() },
   { id: "kumquat quack", category: "feedback", fire: quack },
-  { id: "skein lead honk", category: "impact", seconds: 5, fire: lead },
+  { id: "skein lead honk", category: "impact", seconds: 5, fire: skeinHonk },
   { id: "skein call", category: "impact", fire: () => call(1.1) },
   {
     id: "gnome.tune",
