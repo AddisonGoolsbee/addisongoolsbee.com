@@ -61,6 +61,8 @@ const RIDE_FLAG = 0.95;
 const REFUSAL = 0.75;
 const SLICE = 1 / 30;
 const MOONLET_SIGHT = 90;
+const CHIME_RANGE = 30;
+const CLAMBER = { reach: 0.7, below: 0.5, pull: 6, speed: 6, hold: 0.8, rest: 1.2 };
 const HOME_RISE = 1.3;
 const GLINT_RANGE = 26;
 const GLINT_EVERY = 2.6;
@@ -278,6 +280,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let mastRing = 0;
   let closeTimer = -1;
   let riding = false;
+  let caughtAt = -Infinity;
+  let nearAt = -Infinity;
   let alive = true;
   let saveTimer = 0;
   let landed = character.landed;
@@ -813,6 +817,21 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     dust.emit(at, up, 2, 0.4, 0.3, [0.04, 0.07]);
   };
 
+  const clamber = () => {
+    if (mode !== "play" || climbing) return;
+    const center = physics.moonletBody.position;
+    const up = character.up;
+    const feet = character.feet;
+    const off = feet.clone().sub(center);
+    if (off.length() - MOONLET.radius > CLAMBER.reach || off.dot(up) < -CLAMBER.below) return;
+    if (time - nearAt > CLAMBER.rest) caughtAt = time;
+    nearAt = time;
+    if (time - caughtAt > CLAMBER.hold || character.input.jump) return;
+    const to = center.clone().addScaledVector(up, MOONLET.radius + 0.05).sub(feet).multiplyScalar(CLAMBER.pull);
+    if (to.length() > CLAMBER.speed) to.setLength(CLAMBER.speed);
+    character.body.velocity.copy(physics.moonletBody.velocity).add(to);
+  };
+
   const inTube = () => {
     const rel = a(character.feet.sub(v(hatchBase)));
     return { depth: -dot(rel, hatchUp), radial: Math.hypot(...tangent(rel, hatchUp)) };
@@ -902,6 +921,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     before(dt);
     walk();
 
+    clamber();
     riding = character.grounded && character.ground?.body === physics.moonletBody;
     if (riding) {
       complete("ride");

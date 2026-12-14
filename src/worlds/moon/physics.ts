@@ -113,7 +113,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   });
   world.onImpact((imp) => {
     const other = imp.a === moonletBody ? imp.b : imp.b === moonletBody ? imp.a : null;
-    if (!other?.dynamic) return;
+    if (!other?.dynamic || other.mass > 30) return;
     const push = other.velocity.clone().multiplyScalar(Math.min(1, other.mass / 60) * 0.4);
     knockMoonlet(moonlet, [push.x, push.y, push.z]);
   });
