@@ -1,9 +1,9 @@
 import { acquireStage, onTick, releaseStage, wakeStage } from "../../engine/physics2d/loop";
-import { keepWreck, portraitBurst, takeWreck, type PortraitHandle, type PortraitSwap } from "./bus";
+import type { PortraitHandle, PortraitSwap } from "./bus";
 import { loadFacets } from "./load";
 import { createRenderer, type Renderer } from "./renderer";
 import type { FacetSet } from "./sampler";
-import { PortraitSim, type Ledge, type Wreck } from "./simulation";
+import { PortraitSim, type Ledge } from "./simulation";
 import { sfx } from "../../engine/sound";
 
 function seeded(seed: number) {
@@ -16,7 +16,15 @@ function seeded(seed: number) {
   };
 }
 
+const PULSE_STEP = 0.1;
+
 export type PortraitMode = "particles" | "plain";
+
+declare global {
+  interface Window {
+    __portrait?: { count(): number; spread(): number; modes(): number[] };
+  }
+}
 
 export interface PortraitControllerOptions {
   canvas: HTMLCanvasElement;
@@ -75,7 +83,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   let windowStart = 0;
   let windowFrames = 0;
   let imgWaiters: (() => void)[] = [];
-  let scar: Wreck | null = null;
 
   const setMode = (m: PortraitMode) => {
     if (mode === m && m !== "particles") return;
@@ -230,6 +237,14 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     wake(0);
   };
 
+  const pulse = () => {
+    if (calm || mode !== "particles") return;
+    measure();
+    sim.pulse(PULSE_STEP);
+    markMoving();
+    wake(0);
+  };
+
   const beginSwap = (src: string): PortraitSwap => {
     expected = src;
     const my = ++token;
@@ -252,10 +267,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
           if (my !== token) return;
           measure();
           sim.assemble(f, { launch: !had, instant: calm });
-          if (!had && scar) {
-            sim.rewreck({ ...scar, gone: scar.gone.map((g) => (g ? 2 : 0)) });
-            scar = null;
-          }
           if (!calm && !qualityStart) qualityStart = performance.now();
           markMoving();
           setMode("particles");
@@ -263,10 +274,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
           wake(0);
           return;
         }
-        if (had || sim.portraitCount > 0) {
-          if (had) scar = sim.wreck();
-          sim.release(calm);
-        }
+        if (had || sim.portraitCount > 0) sim.release(calm);
         setMode("plain");
         wake(0);
       },
@@ -277,7 +285,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     live = true;
     expected = src;
     const my = token;
-    scar = takeWreck() ?? scar;
     const [f] = await Promise.all([prep, staged()]);
     if (my !== token || !f || !renderer || renderer.lost) return;
     facets = f;
@@ -285,8 +292,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     if (my !== token) return;
     measure();
     sim.assemble(f, { launch: false, instant: true });
-    if (scar) sim.rewreck(scar);
-    scar = null;
     if (!calm) qualityStart = performance.now();
     draw();
     setMode("particles");
@@ -334,6 +339,20 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
   }
   measure();
+  const probe = {
+    count: () => sim.portraitCount,
+    spread: () => {
+      let sum = 0;
+      for (let i = 0; i < sim.portraitCount; i++) sum += Math.hypot(sim.x[i] - sim.homeX(i), sim.y[i] - sim.homeY(i));
+      return sim.portraitCount ? sum / sim.portraitCount / (sim.rect.w || 1) : 0;
+    },
+    modes: () => {
+      const m: number[] = Array(9).fill(0);
+      for (let i = 0; i < sim.portraitCount; i++) m[sim.mode[i]]++;
+      return m;
+    },
+  };
+  if (import.meta.env.DEV) window.__portrait = probe;
 
   return {
     beginSwap,
@@ -370,9 +389,8 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       wake(0);
     },
     explode,
+    pulse,
     destroy() {
-      const w = mode === "particles" ? sim.wreck() : scar;
-      if (portraitBurst() && w) keepWreck(w);
       token++;
       gone = true;
       offTick();
@@ -387,6 +405,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       renderer?.destroy();
+      if (import.meta.env.DEV && window.__portrait === probe) delete window.__portrait;
     },
   };
 }
