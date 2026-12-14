@@ -1,0 +1,6 @@
+{
+ "lost": [
+  { "name": "counter", "path": "2.8", "inplace": true, "camAt": [-0.5, 1.7, 10.2] },
+  { "name": "bell", "path": "2.8.1" }
+ ]
+}
