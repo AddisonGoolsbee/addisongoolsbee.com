@@ -184,6 +184,23 @@ describe("Divot's gated cup", () => {
     return s.runtime.status().divotCups;
   };
 
+  it("ticks each lamp as the gate rises and clicks once as it drops, only while you're on Divot", () => {
+    const s = setup(["divot", "wick"]);
+    s.runtime.last = "wick";
+    s.runtime.land(on(WICK.center, WICK.radius, TEE));
+    s.tick({}, Math.round(60 * GATE.period * 2));
+    expect(s.notes.filter(([, e]) => e === "divot:gate" || e === "divot:lamp").length).toBe(0);
+    s.runtime.last = "divot";
+    s.runtime.land(on(DIVOT.center, DIVOT.radius, TEE));
+    s.tick({}, Math.round(60 * GATE.period * 3));
+    const drops = s.heard("divot:gate");
+    expect(drops.length).toBeGreaterThanOrEqual(2);
+    drops.slice(1).forEach((t, i) => expect(t - drops[i]).toBeCloseTo(GATE.period, 1));
+    const before = s.heard("divot:lamp").filter((t) => t < drops[1] && t > drops[1] - GATE.period);
+    expect(before.length).toBeGreaterThanOrEqual(5);
+    before.forEach((t) => expect((t % GATE.period) / GATE.period).toBeGreaterThan(GATE.open));
+  });
+
   it("lets you walk through the ball without moving it", () => {
     const s = setup(["divot"]);
     const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;

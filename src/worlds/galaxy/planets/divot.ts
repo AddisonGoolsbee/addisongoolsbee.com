@@ -35,6 +35,10 @@ export const gateShut = (t: number) => {
   const p = (t % GATE.period) / GATE.period;
   return p > GATE.open ? 1 : 0;
 };
+const lampsLit = (t: number, n: number) => {
+  const p = (t % GATE.period) / GATE.period;
+  return p < GATE.open ? Math.ceil(n * (1 - p / GATE.open)) : Math.floor((n * (p - GATE.open)) / (1 - GATE.open));
+};
 const gateLift = (t: number) => {
   const p = (t % GATE.period) / GATE.period;
   const k = p < GATE.open ? 0 : p < GATE.open + 0.08 ? (p - GATE.open) / 0.08 : p > 0.92 ? (1 - p) / 0.08 : 1;
@@ -100,6 +104,8 @@ export const divot: Planet = {
     let hopT = -1;
     let hopFrom = 0;
     let struckT = -1;
+    let wasShut = 0;
+    let wasLit = 0;
 
     const cup1 = cupSpot(1);
     const mouth = toward(cup1.at, on(C, R, TEE).at).projectOnPlane(cup1.up).normalize();
@@ -194,6 +200,14 @@ export const divot: Planet = {
     b.step(({ h, t }) => {
       now = t;
       gate.drive(gateAt(t, gatePos), gateQ, h);
+      const shut = gateShut(t);
+      const lit = lampsLit(t, lamps.length);
+      if (!sunk[1] && b.character.feet.distanceTo(C) < R + 6) {
+        if (wasShut && !shut) b.note("divot:gate");
+        else if (shut && lit > wasLit) b.note("divot:lamp");
+      }
+      wasShut = shut;
+      wasLit = lit;
       if (!piece.finished && sunk.every(Boolean)) {
         sunk.fill(false);
         flags.forEach((f) => (f.cloth.material = b.kit.glow("berry")));
@@ -251,8 +265,7 @@ export const divot: Planet = {
           streakMat.opacity = 0.7 * (1 - k);
         } else struckT = -1;
       }
-      const p = (now % GATE.period) / GATE.period;
-      const lit = p < GATE.open ? Math.ceil(lamps.length * (1 - p / GATE.open)) : Math.floor((lamps.length * (p - GATE.open)) / (1 - GATE.open));
+      const lit = lampsLit(now, lamps.length);
       lamps.forEach((l, k) => (l.visible = !sunk[1] && k < lit));
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
