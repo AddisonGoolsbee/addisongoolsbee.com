@@ -8,7 +8,7 @@ export const samples: Entry[] = [
     id: "highfive (clap)",
     category: "feedback",
     fire: () => {
-      sample("/sounds/clap.mp3", { gain: 0.16, rate: 1 });
+      sample("/sounds/clap.mp3", { gain: 0.2, rate: 1 });
     },
   },
   { id: "honk", category: "event", seconds: 5, fire: () => honk() },
