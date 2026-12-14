@@ -18,7 +18,7 @@ export const BALL = { radius: 0.22, mass: 0.16 };
 export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
-export const GATE = { period: 3.2, open: 0.45, radius: 0.95, wall: 0.5, width: 1.1 };
+export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
 const DISC_SIDE = rotateDir(perpendicular(DISC.up), DISC.up, DISC.mark);
@@ -134,6 +134,7 @@ export const divot: Planet = {
     b.add(mesh);
     const ball: Body = b.body({ shape: sphere(BALL.radius), mass: BALL.mass, position: teeSpot().at, friction: 0.5, restitution: 0.3, angularDamping: 0.3, grabbable: false, name: "divot-ball" });
     b.world.bind(ball, mesh);
+    for (const part of [b.character.body, b.character.legs]) b.world.ignorePair(ball, part);
     const onDisc = () => sunk.slice(0, CUPS.length).every(Boolean);
     let lost = 0;
     let sinking = -1;
