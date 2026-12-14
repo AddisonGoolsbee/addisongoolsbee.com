@@ -58,7 +58,7 @@ test("a tour of the home page by mouse and keys logs no warning or error", async
   await press(page, page.getByTestId("name"));
   await expect(page.getByTestId("name")).not.toHaveText("Sandwich");
 
-  for (let i = 0; i < 3; i++) await press(page, page.getByRole("button", { name: "High five", exact: true }));
+  for (let i = 0; i < 3; i++) await press(page, page.getByRole("button", { name: "Clap", exact: true }));
   await page.waitForTimeout(800);
 
   expect(said, "console warnings and errors during the tour").toEqual([]);

@@ -100,7 +100,7 @@ describe("PortraitSim", () => {
 
   const grounded = (sim: PortraitSim) => Array.from(sim.mode.subarray(0, sim.portraitCount)).some((m) => m === FALL || m === REST || m === IDLE);
 
-  it("the explosion throws every piece out from the face's centre and they spring straight home without landing", () => {
+  it("the explosion throws every piece out from the face's centre, gravity pulls them down and they fly home without landing", () => {
     const sim = setup();
     sim.assemble(grid(10));
     const [cx, cy] = [300, 400];
@@ -114,8 +114,13 @@ describe("PortraitSim", () => {
     run(sim, 0.4);
     expect(homeCount(sim)).toBe(0);
     expect(spread(sim)).toBeGreaterThan(100);
+    const rising = Array.from({ length: 100 }, (_, i) => i).filter((i) => sim.mode[i] === FLY && sim.vy[i] < -200);
+    const vy0 = rising.map((i) => sim.vy[i]);
+    run(sim, 0.6);
+    expect(rising.length).toBeGreaterThan(10);
+    expect(rising.filter((i, k) => sim.vy[i] - vy0[k] > 0.6 * 0.6 * sim.gravity).length).toBeGreaterThan(rising.length * 0.9);
     let landed = false;
-    for (let t = 0; t < 4; t += 1 / 60) {
+    for (let t = 0; t < 3.4; t += 1 / 60) {
       step(sim);
       landed ||= grounded(sim);
     }
@@ -135,12 +140,12 @@ describe("PortraitSim", () => {
   it("a pointer gust knocks only the pieces it touches loose, and they fly back home", () => {
     const sim = setup();
     sim.assemble(grid(10));
-    const hit = sim.gust(120, 220, 800, 0);
+    const hit = sim.gust(120, 220, 800, 0, 1 / 60);
     expect(hit).toBeGreaterThan(0);
     expect(hit).toBeLessThan(30);
     expect(sim.mode[0]).toBe(FLY);
     expect(sim.mode[99]).toBe(HOME);
-    expect(sim.gust(120, 220, 10, 0)).toBe(0);
+    expect(sim.gust(120, 220, 10, 0, 1 / 60)).toBe(0);
     let landed = false;
     for (let t = 0; t < 4; t += 1 / 60) {
       step(sim);
@@ -151,12 +156,26 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
+  it("a slow cursor knocks only a cursor tip of pieces and a fast swipe only a strip along its path", () => {
+    const sim = new PortraitSim({ portraitCap: 3600, looseCount: 0, random: seeded() });
+    staged(sim);
+    sim.setRect({ x: 100, y: 200, w: 300, h: 300 });
+    sim.assemble(grid(60));
+    const slow = sim.gust(250, 350, 150, 0, 1 / 60);
+    expect(slow).toBeGreaterThan(0);
+    expect(slow).toBeLessThan(8);
+    const fast = sim.gust(250, 420, 3000, 0, 1 / 60);
+    expect(fast).toBeLessThan(200);
+    const ys = Array.from({ length: 3600 }, (_, i) => i).filter((i) => sim.mode[i] === FLY && sim.homeY(i) > 380).map((i) => sim.homeY(i));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(50);
+  });
+
   it("a gust through the exploding face shoves those pieces and they still spring home", () => {
     const sim = setup();
     sim.assemble(grid(10));
     sim.explode();
     run(sim, 0.3);
-    expect(sim.gust(sim.x[0], sim.y[0], 1500, 0)).toBeGreaterThan(0);
+    expect(sim.gust(sim.x[0], sim.y[0], 1500, 0, 1 / 60)).toBeGreaterThan(0);
     expect(run(sim, 4)).toBe(0);
     expect(homeCount(sim)).toBe(100);
   });

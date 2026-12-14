@@ -10,7 +10,9 @@ import { compose, type StageId } from "../../../src/features/party/slots";
 import { bpm } from "../../../src/features/party/timeline";
 import { ring } from "../../../src/secrets/spots/Bell";
 import { playNotes, type Note } from "../../../src/features/jukebox/notes";
-import { cometHopNotes, lowOrbitNotes, nightShiftNotes, playSpectrum, ROWS } from "../../../src/features/jukebox/tracks";
+import { cometHopNotes, lowOrbitNotes } from "../../../src/features/jukebox/starters";
+import { nightShiftNotes, playSpectrum, ROWS } from "../../../src/features/jukebox/tracks";
+import { plantTrack } from "../../../src/features/plant/song";
 import { createSound as desk } from "../../../src/worlds/desk/sound";
 import { createSound as galaxy } from "../../../src/worlds/galaxy/sound";
 import { createSound as inside } from "../../../src/worlds/inside/sound";
@@ -349,6 +351,7 @@ const jukebox: Entry[] = [song("jukebox low orbit", lowOrbitNotes, 21), song("ju
 
 const spots: Entry[] = [
   { id: "card.bell", category: "feedback", fire: () => void ring(0.5) },
+  site("jukebox the plant", "music", () => void plantTrack(sharedAudio()!.ui), 4),
   site("jukebox spectrum", "music", (ctx) => playSpectrum(ctx.destination, Array.from({ length: 30 }, (_, c) => Array.from({ length: ROWS }, (_, r) => (r + c) % 3 === 0))), 3),
 ];
 

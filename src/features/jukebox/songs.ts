@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { muted } from "../../engine/audio/context";
 import { pocket } from "../../pocket";
 import type { Track } from "./notes";
+import { recording, RECORDINGS } from "./recordings";
 
 export interface Song {
   id: string;
@@ -12,11 +13,19 @@ export interface Song {
 }
 
 const tracks = () => import("./tracks");
+const starters = () => import("./starters");
 
 export const SONGS: readonly Song[] = [
-  { id: "low-orbit", title: "Low Orbit", start: true, load: () => tracks().then((m) => m.lowOrbit) },
-  { id: "comet-hop", title: "Comet Hop", start: true, load: () => tracks().then((m) => m.cometHop) },
+  { id: "low-orbit", title: "Low Orbit", start: true, load: () => starters().then((m) => m.lowOrbit) },
+  { id: "comet-hop", title: "Comet Hop", start: true, load: () => starters().then((m) => m.cometHop) },
   { id: "night-shift", title: "Night Shift", start: true, load: () => tracks().then((m) => m.nightShift) },
+  { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
+  { id: "saucer-lounge", title: "Saucer Lounge", start: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
+  { id: "out-of-phase", title: "Out of Phase", start: true, load: () => import("./originals/out-of-phase").then((m) => m.outOfPhase) },
+  { id: "soft-landing", title: "Soft Landing", start: true, load: () => import("./originals/soft-landing").then((m) => m.softLanding) },
+  { id: "two-satellites", title: "Two Satellites", start: true, load: () => import("./originals/two-satellites").then((m) => m.twoSatellites) },
+  { id: "tin-parade", title: "Tin Parade", start: true, load: () => import("./originals/tin-parade").then((m) => m.tinParade) },
+  ...RECORDINGS.map((r): Song => ({ id: r.id, title: r.title, start: true, load: async () => recording(r) })),
   { id: "gnome", title: "Gnome Tune", load: () => import("../../secrets/tune").then((m) => m.gnomeTrack) },
   { id: "party", title: "Party Mode", load: () => tracks().then((m) => m.party) },
   { id: "moon-tune", title: "Moon Tune", find: "jukebox", load: () => tracks().then((m) => m.moonTune) },
@@ -28,6 +37,7 @@ export const SONGS: readonly Song[] = [
   { id: "neon-drive", title: "Neon Drive", load: () => tracks().then((m) => m.backbeat("neon-drive")) },
   { id: "midnight-protocol", title: "Midnight Protocol", load: () => tracks().then((m) => m.backbeat("midnight-protocol")) },
   { id: "juggle-jig", title: "Juggle Jig", find: "juggle-25", load: () => import("../juggle/song").then((m) => m.juggleJig) },
+  { id: "the-plant", title: "The Plant", load: () => import("../plant/song").then((m) => m.plantTrack) },
 ];
 
 export const JUKEBOX_STORE = "jukebox";
