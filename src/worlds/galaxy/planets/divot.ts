@@ -115,8 +115,8 @@ export const divot: Planet = {
       const m = shaded(b.kit, new BoxGeometry(0.78, GATE.wall, 0.16), k % 2 ? "paper-dim" : "cream", 0.06);
       m.position.copy(at);
       m.quaternion.copy(q);
-      const lamp = new Mesh(new BoxGeometry(0.66, 0.05, 0.18), b.kit.glow("gold"));
-      lamp.position.copy(at).addScaledVector(cup1.up, GATE.wall / 2 + 0.025);
+      const lamp = new Mesh(new BoxGeometry(0.8, 0.16, 0.2), b.kit.glow("gold"));
+      lamp.position.copy(at).addScaledVector(cup1.up, GATE.wall / 2 - 0.07);
       lamp.quaternion.copy(q);
       lamps.push(lamp);
       b.add(m, lamp);
