@@ -838,7 +838,7 @@ test.describe("the moon", () => {
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
       expect(await page.evaluate(() => !!document.pointerLockElement)).toBe(false);
       const cdp = await page.context().newCDPSession(page);
-      const finger = (type: string, x: number, y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 3, x, y }] });
+      const finger = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 3, x, y }] });
       await finger("touchStart", 80, 700);
       for (let y = 690; y >= 620; y -= 10) await finger("touchMove", 80, y);
       await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(1);
