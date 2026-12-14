@@ -53,12 +53,6 @@ async function take(page: Page, id: string) {
   await expect(host(page)).toHaveAttribute("data-held", id);
 }
 
-async function combine(page: Page, a: string, b: string) {
-  await open(page);
-  await take(page, a);
-  await page.getByTestId(`pocket-item-${b}`).click();
-}
-
 async function hold(page: Page, id: string) {
   await open(page);
   await take(page, id);
@@ -111,26 +105,26 @@ test.describe("the pocket", () => {
     await expect(host(page)).toHaveAttribute("data-items", "lint");
   });
 
-  test("tapping takes an item in hand, a bad pair only swaps the hand, and dragging one onto another combines them", async ({ page }) => {
+  test("tapping an item holds it and closes the pocket, tapping it again puts it away, and dragging one onto another does nothing", async ({ page }) => {
     await fresh(page, "/pocket-test");
     for (const id of ["feather", "hammer", "token"]) {
       await page.getByTestId(`pt-find-${id}`).click();
       await found(page, id);
     }
     await open(page);
-    await combine(page, "token", "hammer");
+    await page.getByTestId("pocket-item-hammer").click();
     await expect(host(page)).toHaveAttribute("data-held", "hammer");
-    await expect(page.getByTestId("pocket-tip")).toHaveText("");
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+    await open(page);
     await page.getByTestId("pocket-item-hammer").click();
     await expect(host(page)).toHaveAttribute("data-held", "");
     const a = (await page.getByTestId("pocket-item-feather").boundingBox())!;
-    const b = (await page.getByTestId("pocket-item-hammer").boundingBox())!;
+    const b = (await page.getByTestId("pocket-item-token").boundingBox())!;
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
     await page.mouse.up();
-    await found(page, "drop-kit");
-    await expect(host(page)).toHaveAttribute("data-items", "token drop-kit");
+    await expect(host(page)).toHaveAttribute("data-items", "feather hammer token");
   });
 
   test("the whole chain runs end to end into the pocket universe and back", async ({ page }) => {
@@ -151,14 +145,19 @@ test.describe("the pocket", () => {
     await use(page);
     await found(page, "ice");
 
-    await combine(page, "lint", "ice");
-    await expect(page.getByTestId("pocket-tip")).toHaveText("Wrong dust. This dust came out of a pocket.");
-    await combine(page, "moon-dust", "ice");
-    await found(page, "comet");
-    await combine(page, "feather", "hammer");
-    await found(page, "drop-kit");
-    await combine(page, "chart-left", "chart-right");
+    await hold(page, "chart-left");
+    await use(page);
     await found(page, "chart");
+
+    await hold(page, "ice");
+    await page.getByTestId("pt-world-moon").click();
+    await use(page);
+    await found(page, "comet");
+
+    await hold(page, "feather");
+    await page.getByTestId("pt-world-lab").click();
+    await use(page);
+    await found(page, "drop-kit");
 
     await hold(page, "drop-kit");
     await page.getByTestId("pt-world-moon").click();
@@ -176,18 +175,24 @@ test.describe("the pocket", () => {
     await use(page);
     await found(page, "running-watch");
 
-    await combine(page, "comet-tail", "proof");
+    await hold(page, "comet-tail");
+    await page.getByTestId("pt-world-projects").click();
+    await use(page);
     await found(page, "bent-light");
-    await combine(page, "bent-light", "running-watch");
+    await hold(page, "running-watch");
+    await page.getByTestId("pt-world-vault").click();
+    await page.getByTestId("pt-place-vault-version-door").click();
+    await use(page);
     await found(page, "spacetime");
 
     await page.keyboard.press("Escape");
     await page.getByTestId("pt-find-feather").click();
     await expect(page.getByTestId("pocket-bubble")).toHaveText("Lab Feather, again.");
-    await combine(page, "lint", "feather");
+    await hold(page, "feather");
+    await page.getByTestId("pt-world-projects").click();
+    await use(page);
     await found(page, "duster");
     await hold(page, "duster");
-    await page.getByTestId("pt-world-projects").click();
     await use(page);
     await found(page, "polished-sky");
 
@@ -277,9 +282,8 @@ test.describe("the pocket", () => {
     expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
     await page.getByTestId("pocket-item-token").click();
     await expect(host(page)).toHaveAttribute("data-held", "token");
-    await page.keyboard.press("i");
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
-    await expect(page.getByTestId("pocket-held")).toHaveCount(0);
+    await expect(page.getByTestId("pocket-held")).toBeVisible();
     expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "")).not.toBe("pocket");
     await page.evaluate(() => {
       const w = window as unknown as { __walks: number };
@@ -308,7 +312,7 @@ test.describe("the pocket", () => {
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
   });
 
-  test("counts the page turning over and shows every find it counts", async ({ page }) => {
+  test("counts the page turning over and keeps found secrets out of the pocket", async ({ page }) => {
     test.slow();
     await page.goto("/pocket-test");
     await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["station-relief"], held: null })));
@@ -322,8 +326,9 @@ test.describe("the pocket", () => {
     await page.keyboard.press("Escape");
     await expect(corner).toHaveAttribute("data-state", "front", { timeout: 45_000 });
     await open(page);
-    await expect(page.getByTestId("pocket-unlock-station-relief")).toHaveText("✶ Pop!");
-    await expect(page.getByTestId("pocket-unlock-home-backstage")).toHaveText("✶ Backstage");
+    await expect(page.getByTestId("pocket-tally")).toContainText("02");
+    await expect(page.getByTestId("pocket-unlock-station-relief")).toHaveCount(0);
+    await expect(page.getByTestId("pocket-unlock-home-backstage")).toHaveCount(0);
     await expect(page.getByTestId("pocket-ghost")).toBeVisible();
   });
 

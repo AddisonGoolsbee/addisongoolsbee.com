@@ -1,4 +1,5 @@
 import { pocket } from ".";
+import { pair } from "./rules";
 import type { Defs } from "./types";
 
 export const FAR = {
@@ -46,15 +47,8 @@ export const farPlaces: Defs = {
     { id: FAR_PLACE.lamp, world: "lighthouse" },
     { id: FAR_PLACE.cab, world: "ringline" },
   ],
-  recipes: [
-    { a: FAR.edge, b: FAR.ticket, makes: FAR.edgeTicket },
-    { a: FAR.edge, b: "chart", hint: "It fits the chart's torn edge exactly. The chart never finished, it just ran out." },
-    { a: FAR.edge, b: "moon-dust", hint: "The dust slides off the black side and keeps going." },
-    { a: FAR.reel, b: "running-watch", hint: "Rewinding it by hand would take forever. Somewhere there is a crank for that." },
-    { a: FAR.reel, b: "lamplight", hint: "Film wants a lamp. A much bigger one." },
-    { a: FAR.ticket, b: "token", hint: "The token punches a neat hole. Still one trip around." },
-  ],
   uses: [
+    ...pair(FAR.ticket, FAR.edge, { place: FAR_PLACE.cab, makes: FAR.edgeTicket, delay: FAR_DELAY.lastStop }),
     { item: "lamplight", place: FAR_PLACE.lamp, unlock: FAR.gold, keep: true, delay: FAR_DELAY.gold },
     { item: FAR.reel, place: FAR_PLACE.lamp, unlock: FAR.cinema, keep: true, delay: FAR_DELAY.cinema },
     { item: "running-watch", place: FAR_PLACE.cab, unlock: FAR.backwards, keep: true, delay: FAR_DELAY.reverse },

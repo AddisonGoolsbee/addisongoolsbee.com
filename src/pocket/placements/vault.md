@@ -29,7 +29,7 @@ import { pocket } from "../../pocket";
     },
   }
   ```
-- **Each frame:** set `hammerMesh.visible = !pocket.has("hammer")`. The hammer is used up when combined, and it reappears so it can be found again.
+- **Each frame:** set `hammerMesh.visible = !pocket.has("hammer")`. The hammer is used up when it ties onto the feather, and it reappears so it can be found again.
 
 ## 2. Star Chart, Left Half (required)
 

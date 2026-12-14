@@ -1,3 +1,4 @@
+import { pair } from "./rules";
 import type { Defs } from "./types";
 
 export const GALAXY_PLACES = { wick: "galaxy:wick" } as const;
@@ -10,8 +11,10 @@ export const galaxy: Defs = {
   ],
   unlocks: [{ id: "galaxy-gold", name: "A Gold Lighthouse", blurb: "Wick's lamp burns gold now.", model: { shape: "orb", color: "#ffcf3f", accent: "#fffdf6" } }],
   places: [{ id: GALAXY_PLACES.wick, world: "galaxy" }],
-  recipes: [{ a: "galaxy-wick", b: "sky-grit", makes: "galaxy-sparkler" }],
-  uses: [{ item: "galaxy-sparkler", place: GALAXY_PLACES.wick, unlock: "galaxy-gold" }],
+  uses: [
+    ...pair("galaxy-wick", "sky-grit", { world: "galaxy", makes: "galaxy-sparkler" }),
+    { item: "galaxy-sparkler", place: GALAXY_PLACES.wick, unlock: "galaxy-gold" },
+  ],
 };
 
 let registered = false;

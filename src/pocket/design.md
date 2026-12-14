@@ -2,7 +2,7 @@
 
 Spoilers. This is the whole chain.
 
-The pocket is a small low-poly pouch in the corner of every live page (bottom left on `/`, top right in the worlds, hidden on the frozen past versions). Tap it (or press I in a 3D world) to open a springy inventory of rotating 3D items. Opening it frees the mouse from the world; closing it gives the world back exactly what it had, relocking if the mouse was locked. Tapping an item puts it in your hand, tapping it again puts it back, and tapping another while one is in hand tries the two together (if nothing comes of it, the new one is in your hand instead). Dragging one item onto another combines them too, and dragging one out of the panel takes it in hand and closes the pouch. In a 3D world the item in hand is drawn at arm's length in the lower right of the view; elsewhere it floats next to the pouch. Clicking (or tapping) the right thing in the world while holding the right item uses it. Finds never stop play: the found thing rises into your hand for a moment, a short sound plays, and its plain name shows briefly next to the pouch, without taking the mouse or the focus.
+The pocket is a small low-poly pouch in the corner of every live page (bottom left on `/`, top right in the worlds, hidden on the frozen past versions). Tap it (or press I in a 3D world) to open a springy inventory of rotating 3D items. Opening it frees the mouse from the world; closing it gives the world back exactly what it had, relocking if the mouse was locked. Tapping an item puts it in your hand and closes the pouch, tapping it again puts it back, and Q or the held chip next to the pouch puts it away anywhere. In a 3D world the item in hand is drawn at arm's length in the lower right of the view; elsewhere it floats next to the pouch. Clicking (or tapping) the right thing in the world while holding the right item uses it. Finds never stop play: the found thing rises into your hand for a moment, a short sound plays, and its plain name shows briefly next to the pouch, without taking the mouse or the focus.
 
 The story, never told outright: the pouch is bigger on the inside. Someone left a gap in the sky where a star should be. If you fold up enough space, light and time, you can unfold them in that gap and find out what the pocket was all along.
 
@@ -48,31 +48,20 @@ Unlocks (secrets that are not items):
 
 That is 18 items and 5 unlocks: 23 discoveries. The pocket counts them as "07 found", and the total is never shown.
 
-## Recipes
+## Paired uses
 
-Combining consumes both inputs.
+Nothing combines inside the pocket. Two things that belong together are used together out in a world: hold one, carry the other, and click (or press E) in the place below. Either one can be the one in hand. Both are spent.
 
-| A | B | Result |
-|---|---|---|
-| `moon-dust` | `ice` | `comet` |
-| `feather` | `hammer` | `drop-kit` |
-| `chart-left` | `chart-right` | `chart` |
-| `comet-tail` | `proof` | `bent-light` |
-| `bent-light` | `running-watch` | `spacetime` |
-| `lint` | `feather` | `duster` |
+| Hold or carry | And | Where | Result |
+|---|---|---|---|
+| `ice` | `moon-dust` | `/moon` | `comet` |
+| `feather` | `hammer` | `/lab` | `drop-kit` |
+| `chart-left` | `chart-right` | `/station` | `chart` |
+| `comet-tail` | `proof` | `/projects` | `bent-light` |
+| `bent-light` | `running-watch` | `/vault`, a version door | `spacetime` |
+| `lint` | `feather` | `/projects` | `duster` |
 
-Hint recipes keep both inputs and say one line:
-
-| A | B | Says |
-|---|---|---|
-| `lint` | `ice` | Wrong dust. This dust came out of a pocket. |
-| `lint` | `moon-dust` | Two kinds of dust. Neither is impressed. |
-| `lint` | `token` | The lint fits through the hole. Nothing happens. Satisfying, though. |
-| `hammer` | `watch` | It is already broken, in a more interesting way. |
-| `hammer` | `ice` | Smaller ice. Not the point. |
-| `spacetime` | `chart` | It needs room to unfold. Out there, not in here. |
-
-Any other pair just wobbles.
+Holding one half where it belongs without the other gives that place's own hint if it has one (ice on the moon sublimates, the feather on the moon has nothing to race).
 
 ## Uses (held items)
 
@@ -125,12 +114,12 @@ In order, a player who finds everything walks it like this:
 5. In the lab, catch the Lab Feather.
 6. On the station, take the Stopped Watch and the right half of the star chart.
 7. Hold the token and click the station vending machine: it only takes coins with holes, and it is out of everything but ice.
-8. Combine Moon Dust and Ice: a comet is a dirty snowball. Lint and Ice only gets "wrong dust", which is the nudge.
-9. Combine Feather and Hammer, then let go of them anywhere on the moon (click with them in hand). With no air they fall together, and you get Proof of Gravity. Doing it in the lab only proves that air cheats.
+8. Hold the Ice on the moon with the Moon Dust in your pocket and click: a comet is a dirty snowball.
+9. In the lab, hold the Feather with the Hammer in your pocket (or the other way round) and click: they tie together for a fair race. Let go of them anywhere on the moon (click with them in hand). With no air they fall together, and you get Proof of Gravity. Doing it in the lab only proves that air cheats.
 10. Let the Pocket Comet go in the projects sky ("it wants a big dark sky"). It streaks through the commits and leaves a Comet Tail.
 11. Use the Stopped Watch at a version door in the vault: those doors lead back in time, and the watch starts again, backwards.
-12. Combine Comet Tail and Proof of Gravity: gravity bends light. Combine Bent Light and the Backwards Watch: space, light and time fold into Folded Spacetime.
-13. Combine both chart halves. The whole chart shows one spot circled twice, with nothing in it.
+12. In the projects sky, use the Comet Tail with Proof of Gravity carried: gravity bends light. At a vault version door, use Bent Light with the Backwards Watch carried: space, light and time fold into Folded Spacetime.
+13. On the station, where the right half is, use one chart half with the other carried. The whole chart shows one spot circled twice, with nothing in it.
 14. Go back to the projects sky with the chart in your pocket, find the gap the chart shows, and click with Folded Spacetime in hand while you look at it.
 15. Payoff: the gap flashes, the page falls into the pouch, and you are inside A Pocket Universe. A new star ignites and every item you found orbits it as a little planet. You can spin the view, grab a planet and throw it (it springs back into orbit), and click one to read its name. The pouch is in orbit too; click it and you fall in again, into a smaller universe with a new star colour ("Pockets All the Way Down"), as many levels as you like. Afterwards the pouch on every page is stitched in gold with a tiny star orbiting it, and the pocket has a button to go back inside.
 
@@ -152,7 +141,7 @@ const hand = carryPocket(scene, camera); // from "../../pocket/hand": held item 
 const off = pocket.onUse("token", (ctx) => playCoinAnimation(ctx.rule.delay));
 const off2 = pocket.on("discover", ({ id }) => {});
 pocket.emit("station:power", { on: true });
-pocket.register({ items, places, recipes, uses });
+pocket.register({ items, places, uses });
 ```
 
 - The pocket sets the current world from the route (`/moon` is world `moon`), and clears every place when the route changes. A registered place only counts in its own world. Calling `pocket.at` every frame is fine; it only acts on changes.

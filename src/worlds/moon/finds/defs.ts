@@ -14,11 +14,9 @@ export const FIND = {
   claim: "moon-claimed",
 } as const;
 
-export const DOOR_PLACE = "moon:stage-door";
-
 export const MOON_DEFS: Defs = {
   items: [
-    { id: FIND.key, name: "Brass Key", blurb: "Small, warm, and much too nice for a jug.", model: { shape: "shard", color: palette.gold, accent: palette["gold-deep"] } },
+    { id: FIND.key, name: "Brass Key", blurb: "Small, warm, and much too nice for a jug.", model: "key-diamond" },
     { id: FIND.star, name: "Top Billing", blurb: "A gold star off a dressing room mirror, 320 metres up. Somebody expected you.", model: { shape: "gem", color: palette.gold, accent: palette.cream } },
     { id: FIND.tag, name: "Price Tag", blurb: "Stapled to the back of the sign. Marked down twice.", model: { shape: "disc", color: palette.moonlit, accent: palette.berry } },
   ],
@@ -29,8 +27,6 @@ export const MOON_DEFS: Defs = {
     { id: FIND.claim, name: "Claimed", blurb: "Your flag, on a moon that goes round a moon.", model: { shape: "disc", color: palette.gold, accent: palette.turquoise } },
     { id: FIND.mast, name: "Full Mast", blurb: "Your flag, up where the lamp can see everything.", model: { shape: "ring", color: palette.turquoise, accent: palette.moonlit } },
   ],
-  places: [{ id: DOOR_PLACE, world: WORLD }],
-  uses: [{ item: FIND.key, world: WORLD, place: DOOR_PLACE, unlock: FIND.door, delay: 900 }],
 };
 
 pocket.register(MOON_DEFS);
