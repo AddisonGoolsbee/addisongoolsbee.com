@@ -124,7 +124,6 @@ export const PLACE: Record<string, string> = {
   echo: "cage",
   needle: "loft",
   tidewarden: "back",
-  skyfork: "back-2",
   hopspire: "crater",
   "morse-game": "arch",
   "pokemon-quiz": "burrow",
@@ -139,7 +138,7 @@ export const PLACE: Record<string, string> = {
   "orange-addison": "lone-4",
 };
 
-export const SPARE = ["plaza-2", "plaza-5", "plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
+export const SPARE = ["back-2", "plaza-2", "plaza-5", "plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
 
 export const ROTUNDA_SLOTS = 3;
 
