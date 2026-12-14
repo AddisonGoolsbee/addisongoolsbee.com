@@ -4,6 +4,7 @@ import { sharedAudio } from "../../../engine/audio";
 import { pocket } from "../../../pocket";
 import { countHighFive } from "../../../secrets/spots/highfives";
 import { playNotes, type Playing } from "../../jukebox/notes";
+import type { Line } from "../dialogue";
 import type { Act, FarHouse } from "../far/stage";
 import { LETTERS } from "../ids";
 import { deliver } from "../index";
@@ -70,6 +71,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   let finaleAt = -1;
   let afterTalks = 0;
   let agains = 0;
+  let greets = 0;
   let loop: { out: GainNode; playing: Playing; timer: number } | null = null;
   const feet = new Vector3();
   const nail = wallAhead(stage).position;
@@ -248,14 +250,15 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     later(9800, toAfter);
   };
 
-  const greet = () => {
-    if (mittensOn()) {
-      phase = "mittens";
-      house.say(MITTENS_ON);
-      return;
-    }
+  const greet = (lines: Line[]) => {
     phase = "greet";
-    house.say(GREET, begin);
+    const mine = ++greets;
+    house.say(lines, () => mine === greets && phase === "greet" && begin());
+  };
+  const arrive = () => {
+    if (!mittensOn()) return greet(GREET);
+    phase = "mittens";
+    house.say(MITTENS_ON);
   };
 
   const clap = (stamp: number) => {
@@ -368,11 +371,12 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     frame(dt) {
       if (phase === "wait") {
         feet.copy(house.player.feet);
-        if (Math.hypot(feet.x - stage.position.x, feet.z - stage.position.z) < stage.radius * 0.6 && feet.y > 0.08) greet();
+        if (Math.hypot(feet.x - stage.position.x, feet.z - stage.position.z) < stage.radius * 0.6 && feet.y > 0.08) arrive();
       }
-      if (phase === "mittens" && !mittensOn() && !house.talking()) {
-        phase = "greet";
-        house.say([...MITTENS_OFF, ...GREET], begin);
+      if (phase === "mittens" && !mittensOn() && !house.talking()) greet([...MITTENS_OFF, ...GREET]);
+      if (phase === "greet" && !house.talking()) {
+        greets++;
+        phase = "wait";
       }
       if (phase === "after" && !loop) softStart();
       step(dt);
@@ -399,9 +403,10 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
       if (import.meta.env.DEV && window.__concert === probe) delete window.__concert;
     },
     talk() {
-      if (phase === "wait") greet();
-      else if (phase === "mittens" && !house.talking()) house.say(MITTENS_ON);
-      else if (phase === "after" && !house.talking()) house.say(AFTER[afterTalks++ % AFTER.length]);
+      if (house.talking()) return false;
+      if (phase === "wait") arrive();
+      else if (phase === "mittens") house.say(MITTENS_ON);
+      else if (phase === "after") house.say(AFTER[afterTalks++ % AFTER.length]);
       return true;
     },
     intercept() {
