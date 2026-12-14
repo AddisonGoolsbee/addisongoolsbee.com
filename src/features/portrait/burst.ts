@@ -1,58 +1,14 @@
 import { acquireStage, joinStage, releaseStage, wakeStage } from "../../engine/physics2d/loop";
 import { createRenderer } from "./renderer";
 import { PortraitSim } from "./simulation";
-import { palette } from "../../palette";
 
 const PIECES = 40;
-const BLAST = 200;
 const POOL = PIECES * 8;
 const OWNER = "confetti";
 
 export interface Burst {
   fire(x: number, y: number): void;
-  explode(x: number, y: number, size: number): void;
   destroy(): void;
-}
-
-function flash(x: number, y: number, size: number) {
-  const el = document.createElement("div");
-  el.dataset.testid = "high-five-flash";
-  el.setAttribute("aria-hidden", "true");
-  Object.assign(el.style, {
-    position: "fixed",
-    left: `${x - size / 2}px`,
-    top: `${y - size / 2}px`,
-    width: `${size}px`,
-    height: `${size}px`,
-    borderRadius: "50%",
-    background: palette.cream,
-    boxShadow: `0 0 0 ${size * 0.06}px ${palette.gold}`,
-    pointerEvents: "none",
-    zIndex: "548",
-  });
-  document.body.append(el);
-  el.animate(
-    [
-      { transform: "scale(0.15)", opacity: 1 },
-      { transform: "scale(1)", opacity: 0.9, offset: 0.25 },
-      { transform: "scale(1.7)", opacity: 0 },
-    ],
-    { duration: 420, easing: "cubic-bezier(.2,.8,.3,1)" },
-  ).onfinish = () => el.remove();
-}
-
-function jolt(card: Element | null) {
-  card?.animate(
-    [
-      { translate: "0 0" },
-      { translate: "18px -10px" },
-      { translate: "-12px 6px" },
-      { translate: "7px -3px" },
-      { translate: "-3px 1px" },
-      { translate: "0 0" },
-    ],
-    { duration: 480, easing: "ease-out" },
-  );
 }
 
 export function joinFurniture(card: HTMLElement, button: HTMLElement) {
@@ -126,14 +82,6 @@ export async function createBurst(): Promise<Burst | null> {
       if (renderer.lost) return;
       sim.burst(x, y, PIECES, ((60 + Math.random() * 60) * Math.PI) / 180);
       count(Math.min(POOL, live + PIECES));
-      wakeStage();
-    },
-    explode(x, y, size) {
-      if (renderer.lost) return;
-      flash(x, y, size);
-      jolt(document.querySelector('[data-testid="blurb"]'));
-      sim.burst(x, y, BLAST, Math.PI * 2, 2.4);
-      count(Math.min(POOL, live + BLAST));
       wakeStage();
     },
     destroy() {
