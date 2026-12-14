@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { basis, frameOf, type Frame, type V3 } from "../../engine/portals";
-import { buildGround } from "../moon/scene/ground";
+import { growGround } from "../moon/scene/ground";
 import { HATCH, PAD, SPAWN, surfaceRadius } from "../moon/terrain";
 import { cross, dot, normalize, surfacePoint, tangent } from "../moon/vec";
 import { SUN_DIR } from "./space";
@@ -51,9 +51,15 @@ function marker(dir: V3, size: number, hex: string) {
 }
 
 export function buildMoonBelow(matrix: THREE.Matrix4) {
-  const ground = buildGround();
+  const build = growMoonBelow(matrix);
+  for (let r = build.next(); ; r = build.next()) if (r.done) return r.value;
+}
+
+export function* growMoonBelow(matrix: THREE.Matrix4) {
+  const ground = yield* growGround();
   const g = ground.geometry;
   (ground.material as THREE.Material).dispose();
+  yield;
   const sun = new THREE.Vector3(...SUN_DIR).applyMatrix4(new THREE.Matrix4().extractRotation(matrix).transpose()).normalize();
   const normal = g.getAttribute("normal");
   const col = g.getAttribute("color");

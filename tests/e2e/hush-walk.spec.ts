@@ -1,5 +1,6 @@
 import { expect, test } from "../support/fixtures";
 import type { CDPSession, Page } from "@playwright/test";
+import type { ConcertState } from "../../src/features/neighbor/concert/act";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -154,6 +155,24 @@ async function moonWalk(page: Page, thumbs: Thumbs, target: V, within: number, d
 }
 
 const yaw = (page: Page) => page.evaluate(() => window.__look!.yaw);
+const concert = (page: Page): Promise<ConcertState> => page.evaluate(() => window.__concert!.state());
+
+async function tapAlong(page: Page, last: number, at: { x: number; y: number }) {
+  let taps = 0;
+  for (let guard = 0; guard < 400; guard++) {
+    const [s, now] = await page.evaluate(() => [window.__concert!.state(), performance.now()] as const);
+    if (s.phase !== "play" || s.section > last) break;
+    if (s.next === null || s.next - now > 400) {
+      await page.waitForTimeout(s.next === null ? 50 : Math.min(300, s.next - now - 350));
+      continue;
+    }
+    await page.waitForTimeout(Math.max(0, s.next - now - 20));
+    await page.touchscreen.tap(at.x, at.y);
+    taps++;
+    await page.waitForTimeout(120);
+  }
+  return taps;
+}
 
 async function flatWalk(page: Page, thumbs: Thumbs, feet: () => Promise<V>, path: Flat[], within: number, done: () => Promise<boolean>, limit: number) {
   const start = Date.now();
@@ -280,4 +299,26 @@ test("on a phone, holding the postcard, you walk from where the moon puts you to
   await mark(page, `on the stage (${await root.getAttribute("data-concert")})`);
   expect(clock.worst, "no pause over 5 s once the moon started").toBeLessThan(5_000);
   expect(await page.evaluate(() => [window.visualViewport!.scale, scrollX, scrollY])).toEqual([1, 0, 0]);
+
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.__far!.skip());
+        return (await concert(page)).phase;
+      },
+      { timeout: 20_000, intervals: [300] },
+    )
+    .toBe("play");
+  const clap = page.getByTestId("concert-clap");
+  await expect(clap, "walked in, the concert still has its Clap button").toBeInViewport();
+  const box = (await clap.boundingBox())!;
+  const taps = await tapAlong(page, 1, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  expect(taps).toBeGreaterThan(5);
+  await expect.poll(async () => (await concert(page)).section, { timeout: 15_000 }).toBe(2);
+  const played = await concert(page);
+  expect(played.take, "the first section lands without his waiting lines").toBe(0);
+  expect(played.total).toBeGreaterThanOrEqual(4);
+  await expect(clap).toBeInViewport();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/walked-in-concert.png` });
+  await mark(page, "first section clapped by tapping");
 });

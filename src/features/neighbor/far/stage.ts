@@ -46,6 +46,7 @@ export interface FarHouse {
 
 export interface Act {
   enter?(): void;
+  attach?(): void;
   frame?(dt: number): void;
   idle?(dt: number): void;
   leave?(): void;

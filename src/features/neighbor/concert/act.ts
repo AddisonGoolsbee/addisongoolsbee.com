@@ -385,24 +385,35 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     },
   };
 
+  let inside = false;
+  let hudRoot: HTMLElement | null = null;
+  const mount = () => {
+    const root = inside ? house.hud() : null;
+    if (root === hudRoot) return;
+    hud?.dispose();
+    hudRoot = root;
+    hud = root ? mountHud(root, { playing, cheering, clap }) : null;
+  };
+
   const stop = () => {
     window.removeEventListener("pointerdown", onPointer, true);
     window.removeEventListener("keydown", onKey, true);
-    hud?.dispose();
-    hud = null;
+    inside = false;
+    mount();
     softStop();
   };
 
   yield;
   return {
     enter() {
-      const root = house.hud();
-      if (root) hud = mountHud(root, { playing, cheering, clap });
+      inside = true;
+      mount();
       window.addEventListener("pointerdown", onPointer, true);
       window.addEventListener("keydown", onKey, true);
       if (phase === "after") softStart();
       if (import.meta.env.DEV) window.__concert = probe;
     },
+    attach: mount,
     frame(dt) {
       if (phase === "wait") {
         feet.copy(house.player.feet);

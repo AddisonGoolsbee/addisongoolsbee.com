@@ -19,7 +19,7 @@ const songs: [string, () => Promise<() => Cue[]>][] = [
   ["tin-parade", async () => (await import("../../src/features/jukebox/originals/tin-parade")).tinParadeCues],
 ];
 
-const SONG = -36;
+const SONG = -35;
 
 describe.each(songs)("%s", (id, load) => {
   let cues: Cue[];
