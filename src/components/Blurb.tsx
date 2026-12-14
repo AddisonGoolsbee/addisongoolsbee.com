@@ -319,7 +319,6 @@ const Blurb: Component<Props> = (props) => {
         </li>
       </ul>
       <p class="mb-4">Type the name of the thing above my head, then give it a few clicks.</p>
-      <p class="mb-4">Things in your pocket like company. Put two together and see what they say.</p>
       <p class="mb-4">Put the site back to normal with 'normalize'. Your finds stay put. I recommend having your sound on.</p>
       <p>
         Maybe there are some secrets hidden in this very window...&nbsp;

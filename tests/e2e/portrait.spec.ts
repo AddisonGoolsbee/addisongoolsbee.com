@@ -58,7 +58,7 @@ test.describe("particle portrait", () => {
     expect(await portraitContexts(page)).toBe(0);
   });
 
-  test("nine high fives keep the photo plain, and the tenth bursts it into facets", async ({ page }) => {
+  test("nine high fives keep the photo plain, and the tenth turns it into facets in place", async ({ page }) => {
     await countPortraitContexts(page);
     await openHome(page);
     await highFives(page, 9);
@@ -68,7 +68,6 @@ test.describe("particle portrait", () => {
 
     await highFive(page).click();
     await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
-    await expect(canvas(page)).toHaveAttribute("data-motion", "moving");
     await expect(portraits(page).first()).toHaveAttribute("data-portrait", "particles");
     await expectAssembled(page);
     expect(Number(await canvas(page).getAttribute("data-pieces"))).toBeGreaterThan(1000);
@@ -94,7 +93,7 @@ test.describe("particle portrait", () => {
     await expect(canvas(page)).toHaveAttribute("data-pieces", "0");
   });
 
-  test("a high five flings the portrait apart and it reassembles", async ({ page }) => {
+  test("a high five after the tenth breaks pieces off and they settle", async ({ page }) => {
     await openHome(page);
     await unlockParticles(page);
     await highFive(page).click();

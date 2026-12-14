@@ -16,7 +16,7 @@ const portrait = (id: string, file: string) => () => toggleMoves([{ channel: "pe
 
 export const APPLE = ["b0b9c5ded1293b32d4a5abaf65e842825339c2364bec2bb826b8a78caf6c5416", "06a1ebaa1f593cc7e074695797fa44eca45eed2de90b617b9b2630c4ebfcf3b4", "2fdf31b3028fa65214f776c59305c3226ea8ca3a3e33c2cd858dd6f97ac6c6f2", "e64188e4f771fff312384c63be59295bd3bc7abc58c5c6dfcafc006bd6a442d6"];
 
-pocket.register({ unlocks: [{ id: "apple-emote", name: "Aughhh", blurb: "Every h you could fit.", model: { shape: "orb", color: "#ff4d6d", accent: "#fff1c9" } }] });
+pocket.register({ unlocks: [{ id: "apple-emote", name: "Every H", blurb: "Every h you could fit.", model: { shape: "orb", color: "#ff4d6d", accent: "#fff1c9" } }] });
 
 const apple = (n: number) => () => {
   const said = (currentDecoderSecret() ?? "").slice(GLOBAL_SALT.length);

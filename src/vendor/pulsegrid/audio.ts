@@ -25,7 +25,8 @@ export interface TimelineEvent {
 
 const SCHED_INTERVAL_MS = 25;
 const SCHED_LOOKAHEAD_S = 0.12;
-const MASTER = 0.25;
+const MASTER = 1;
+const MUSIC = 0.105;
 
 type Envelope = { peak?: number; a?: number; d?: number; s?: number; r?: number; dur?: number };
 
@@ -55,7 +56,7 @@ export class AudioEngine {
     limiter.connect(this.master);
     this.musicBus = this.ctx.createGain();
     this.sfxBus = this.ctx.createGain();
-    this.musicBus.gain.value = 0.7;
+    this.musicBus.gain.value = MUSIC;
     this.sfxBus.gain.value = 0.6;
     this.musicBus.connect(limiter);
     this.sfxBus.connect(limiter);
@@ -303,13 +304,13 @@ export class AudioEngine {
     bp.frequency.value = 2600 + quality * 900;
     bp.Q.value = 1.6;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.5, t);
+    g.gain.setValueAtTime(1.15, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
     src.connect(bp).connect(g).connect(this.sfxBus);
     src.stop(t + 0.06);
     const o = this.osc("sine", 900 + quality * 340, t);
     const og = this.ctx.createGain();
-    og.gain.setValueAtTime(0.22, t);
+    og.gain.setValueAtTime(0.5, t);
     og.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
     o.connect(og).connect(this.sfxBus);
     o.stop(t + 0.06);
@@ -320,7 +321,7 @@ export class AudioEngine {
     const o = this.osc("sine", 150, t);
     o.frequency.exponentialRampToValueAtTime(70, t + 0.12);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.3, t);
+    g.gain.setValueAtTime(0.47, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
     o.connect(g).connect(this.sfxBus);
     o.stop(t + 0.16);
@@ -329,7 +330,7 @@ export class AudioEngine {
   tick(time: number, accent = false) {
     const o = this.osc("square", accent ? 1400 : 950, time);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(accent ? 0.3 : 0.2, time);
+    g.gain.setValueAtTime(accent ? 0.23 : 0.16, time);
     g.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
     o.connect(g).connect(this.sfxBus);
     o.stop(time + 0.08);
@@ -355,7 +356,7 @@ export class AudioEngine {
     this.index = 0;
     while (this.index < events.length && events[this.index].t < from) this.index++;
     this.musicBus.gain.cancelScheduledValues(this.now);
-    this.musicBus.gain.setTargetAtTime(0.7, this.now, 0.01);
+    this.musicBus.gain.setTargetAtTime(MUSIC, this.now, 0.01);
     this.timer = setInterval(() => this.pump(), SCHED_INTERVAL_MS);
     this.pump();
   }

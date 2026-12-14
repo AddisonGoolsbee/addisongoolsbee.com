@@ -4,6 +4,7 @@ import type { Rule } from "./scheduler";
 import type { Voices } from "./voices";
 
 export interface Cue {
+  level?: number;
   rule?: Rule;
   play(v: Voices, t: number, o: CueOptions, r: Rand): number;
 }
@@ -16,10 +17,12 @@ const impact = (o: CueOptions) => clamp((o.speed ?? 0) / 1800);
 
 export const CUES: Record<string, Cue> = {
   "ui.hover": {
+    level: 14,
     rule: { gap: 0.05, max: 2 },
     play: (v, t, _o, r) => v.pluck(t, note(r, [10, 11, 12]), 0.022, 0.06, 0),
   },
   "ui.press": {
+    level: 3,
     rule: { gap: 0.03 },
     play: (v, t, _o, r) => {
       v.tick(t, 3200 + jitter(r, 300), 0.03);
@@ -31,6 +34,7 @@ export const CUES: Record<string, Cue> = {
     play: (v, t, _o, r) => run(v, t + 0.02, [pick(r, [7, 8]), 10], 0.05, 0.035, r),
   },
   "face.explode": {
+    level: -3,
     rule: { gap: 1, priority: 3 },
     play: (v, t, _o, r) => {
       v.glide(t, 130, 34, 0.36, 0.75);
@@ -49,6 +53,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   name: {
+    level: 10,
     rule: { gap: 0.06 },
     play: (v, t, _o, r) => {
       const f = note(r, [2, 3, 4]);
@@ -57,6 +62,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "panel.open": {
+    level: 8,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 500, 2600, 0.035, 0.26);
@@ -64,6 +70,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "panel.close": {
+    level: 10,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 2400, 500, 0.03, 0.22);
@@ -71,6 +78,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "secrets.open": {
+    level: 4,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 700, 3200, 0.03, 0.3);
@@ -78,6 +86,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "secrets.close": {
+    level: 8.5,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 3000, 600, 0.025, 0.24);
@@ -85,6 +94,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "locked.rattle": {
+    level: 12,
     rule: { gap: 0.25, priority: 1 },
     play: (v, t, _o, r) => {
       let end = t;
@@ -97,6 +107,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "locked.clunk": {
+    level: 5.5,
     rule: { gap: 0.25, priority: 1 },
     play: (v, t, _o, r) => {
       v.noise(t, "lowpass", 600, 0.8, 0.08, 0.12);
@@ -105,6 +116,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "locked.open": {
+    level: 7.8,
     rule: { gap: 0.3, priority: 2 },
     play: (v, t, _o, r) => {
       v.tick(t, 2600 + jitter(r, 200), 0.04, 0.02);
@@ -114,6 +126,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "locked.sputter": {
+    level: 9,
     rule: { gap: 0.4, priority: 1 },
     play: (v, t, _o, r) => {
       v.glide(t, hz(0), hz(-7), 0.06, 0.32);
@@ -122,7 +135,37 @@ export const CUES: Record<string, Cue> = {
       return end;
     },
   },
+  "machine.flip": {
+    rule: { gap: 0.08 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 4200 + jitter(r, 300), 0.06, 0.015);
+      return v.knock(t + 0.004, cents(hz(4), jitter(r, 15)), 0.09, 0.06);
+    },
+  },
+  "machine.lid": {
+    rule: { gap: 0.2 },
+    play: (v, t, _o, r) => {
+      v.air(t, 600, 1800, 0.03, 0.18);
+      return v.knock(t, cents(hz(-2), jitter(r, 20)), 0.06, 0.09);
+    },
+  },
+  "machine.off": {
+    rule: { gap: 0.08, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 3400 + jitter(r, 300), 0.07, 0.015);
+      v.glide(t, hz(-5), hz(-3), 0.03, 0.12);
+      return v.knock(t + 0.004, cents(hz(2), jitter(r, 15)), 0.1, 0.07);
+    },
+  },
+  "machine.shut": {
+    rule: { gap: 0.2 },
+    play: (v, t, _o, r) => {
+      v.noise(t, "lowpass", 500, 0.8, 0.06, 0.08);
+      return v.knock(t, cents(hz(-7), jitter(r, 15)), 0.11, 0.14);
+    },
+  },
   "pocket.open": {
+    level: 9,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       v.knock(t, hz(0), 0.06, 0.1);
@@ -130,6 +173,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "pocket.close": {
+    level: 11,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       run(v, t, [5, 3], 0.05, 0.035, r, "pluck", 0.14);
@@ -145,14 +189,17 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "pocket.pick": {
+    level: 16.5,
     rule: { gap: 0.05 },
     play: (v, t, _o, r) => v.pluck(t, note(r, [8, 10]), 0.04, 0.1, 0.2),
   },
   "pocket.whoosh": {
+    level: 14.5,
     rule: { gap: 0.5 },
     play: (v, t) => v.air(t, 400, 3000, 0.035, 1.2, 0.9),
   },
   "type.key": {
+    level: 23.5,
     rule: { gap: 0.012, max: 4 },
     play: (v, t, _o, r) => {
       v.tick(t, 3600 + jitter(r, 700), 0.03, 0.01);
@@ -160,10 +207,15 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "type.erase": {
+    level: 25,
     rule: { gap: 0.012, max: 4 },
-    play: (v, t, _o, r) => v.tick(t, 1900 + jitter(r, 200), 0.025, 0.012),
+    play: (v, t, _o, r) => {
+      v.tick(t, 1900 + jitter(r, 200), 0.03, 0.012);
+      return v.pluck(t, note(r, [6, 7, 8]), 0.014, 0.05, 0);
+    },
   },
   "type.right": {
+    level: -1.5,
     rule: { gap: 0.4, priority: 2 },
     play: (v, t, _o, r) => {
       v.air(t, 800, 4000, 0.025, 0.4);
@@ -171,10 +223,12 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "type.wrong": {
+    level: 11,
     rule: { gap: 0.4 },
     play: (v, t, _o, r) => run(v, t, [4, 2], 0.1, 0.04, r, "pluck", 0.2),
   },
   "toy.grab": {
+    level: 12,
     rule: { gap: 0.08 },
     play: (v, t, o, r) => {
       const base = hz(o.kind === "moon" ? -2 : 1);
@@ -183,6 +237,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "toy.throw": {
+    level: 16.5,
     rule: { gap: 0.1 },
     play: (v, t, o) => {
       const s = impact(o);
@@ -190,6 +245,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "toy.poke": {
+    level: 13,
     rule: { gap: 0.06 },
     play: (v, t, o, r) => {
       const f = note(r, o.kind === "moon" ? [0, 1] : [3, 4]);
@@ -198,6 +254,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "toy.bump": {
+    level: 9,
     rule: { gap: 0.05, max: 3 },
     play: (v, t, o, r) => {
       const s = impact(o);
@@ -208,6 +265,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "toy.clash": {
+    level: 6.5,
     rule: { gap: 0.07, max: 2 },
     play: (v, t, o, r) => {
       const s = impact(o);
@@ -216,6 +274,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "face.scatter": {
+    level: 13.5,
     rule: { gap: 0.3, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 3200, 700, 0.025, 0.5);
@@ -225,6 +284,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "face.fling": {
+    level: 22.5,
     rule: { gap: 0.05 },
     play: (v, t, _o, r) => {
       let end = t;
@@ -233,6 +293,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "travel.go": {
+    level: 14.5,
     rule: { gap: 0.5, priority: 2 },
     play: (v, t, o) => {
       const dur = o.kind === "calm" ? 0.22 : 0.76;
@@ -241,6 +302,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "travel.back": {
+    level: 14.5,
     rule: { gap: 0.5, priority: 2 },
     play: (v, t, o) => {
       const dur = o.kind === "calm" ? 0.22 : 0.76;
@@ -249,14 +311,17 @@ export const CUES: Record<string, Cue> = {
     },
   },
   route: {
+    level: 6,
     rule: { gap: 0.4 },
     play: (v, t, _o, r) => run(v, t + 0.05, [0, 5], 0.09, 0.035, r, "bell", 0.9),
   },
   "tile.hover": {
+    level: 15.5,
     rule: { gap: 0.04, max: 2 },
     play: (v, t, _o, r) => v.pluck(t, note(r, [12, 13, 14]), 0.018, 0.05, 0),
   },
   "tile.open": {
+    level: 4.5,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 600, 2800, 0.03, 0.3);
@@ -264,6 +329,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "tile.close": {
+    level: 10.5,
     rule: { gap: 0.15, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 2600, 600, 0.025, 0.26);
@@ -271,14 +337,17 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "zoom.detent": {
+    level: 16.5,
     rule: { gap: 0.025, max: 3 },
     play: (v, t, o) => v.pluck(t, hz(5 + Math.round(o.value ?? 0)), 0.02, 0.05, 0.4),
   },
   "zoom.limit": {
+    level: 7.5,
     rule: { gap: 0.25 },
     play: (v, t, o) => v.knock(t, hz((o.value ?? 0) > 0 ? 3 : -2), 0.05, 0.09),
   },
   "view.reset": {
+    level: 9.5,
     rule: { gap: 0.3, priority: 1 },
     play: (v, t, _o, r) => {
       v.air(t, 2400, 400, 0.03, 0.45);
@@ -286,6 +355,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   reset: {
+    level: 13,
     rule: { gap: 0.5, priority: 2 },
     play: (v, t, _o, r) => {
       v.air(t, 3000, 300, 0.035, 0.6);
@@ -293,30 +363,40 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "party.on": {
+    level: 10,
     rule: { gap: 0.3, priority: 1 },
     play: (v, t, _o, r) => run(v, t, [5, 7, 8, 10, 12], 0.045, 0.04, r, "bell", 0.5),
   },
   "party.off": {
+    level: 16.5,
     rule: { gap: 0.3, priority: 1 },
     play: (v, t, _o, r) => run(v, t, [10, 8, 5], 0.06, 0.035, r, "pluck", 0.2),
   },
   choir: {
+    level: 10,
     rule: { gap: 0.08, max: 4 },
     play: (v, t, o) => v.pluck(t, hz(Math.floor((o.value ?? 0) * 6) % 6), 0.025, 1.4, 0),
   },
   "arcade.move": {
+    level: 16.5,
     rule: { gap: 0.03, max: 2 },
-    play: (v, t, o, r) => v.tick(t, 1500 + (o.value ?? 0) * 120 + jitter(r, 60), 0.02, 0.01),
+    play: (v, t, o, r) => {
+      v.tick(t, 1500 + (o.value ?? 0) * 120 + jitter(r, 60), 0.02, 0.01);
+      return v.pluck(t, hz(10 + Math.round(o.value ?? 0)), 0.02, 0.04, 0);
+    },
   },
   "arcade.pickup": {
+    level: 10.5,
     rule: { gap: 0.04, max: 3, priority: 1 },
     play: (v, t, o, r) => run(v, t, [5 + Math.round(o.value ?? 0), 7 + Math.round(o.value ?? 0)], 0.045, 0.045, r, "pluck", 0.18),
   },
   "arcade.hit": {
+    level: 15.5,
     rule: { gap: 0.03, max: 3 },
     play: (v, t, o, r) => v.pluck(t, note(r, [5 + Math.round(o.value ?? 0)]), 0.04, 0.12, 0.5),
   },
   "arcade.hurt": {
+    level: 6,
     rule: { gap: 0.15, priority: 2 },
     play: (v, t, _o, r) => {
       v.knock(t, hz(-3), 0.09, 0.16);
@@ -324,18 +404,22 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "arcade.wrong": {
+    level: 14.5,
     rule: { gap: 0.06, max: 2 },
     play: (v, t, _o, r) => v.knock(t, cents(hz(-1), jitter(r, 20)), 0.06, 0.08),
   },
   "arcade.level": {
+    level: 10,
     rule: { gap: 0.3, priority: 2 },
     play: (v, t, _o, r) => run(v, t, [5, 7, 10], 0.07, 0.045, r, "bell", 0.6),
   },
   "arcade.start": {
+    level: 13.5,
     rule: { gap: 0.3, priority: 1 },
     play: (v, t, _o, r) => run(v, t, [0, 5], 0.08, 0.04, r, "bell", 0.5),
   },
   "arcade.over": {
+    level: 10,
     rule: { gap: 0.5, priority: 3 },
     play: (v, t, _o, r) => {
       v.glide(t, hz(5), hz(-2), 0.06, 0.5);
@@ -343,10 +427,12 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "arcade.win": {
+    level: 5.5,
     rule: { gap: 0.5, priority: 3 },
     play: (v, t, _o, r) => run(v, t, [5, 7, 10, 12, 15], 0.07, 0.05, r, "bell", 0.9),
   },
   recursion: {
+    level: 17.5,
     rule: { gap: 0.08 },
     play: (v, t, o, r) => {
       const f = hz(10 - (Math.round(o.value ?? 0) % 10));

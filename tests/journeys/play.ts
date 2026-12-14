@@ -117,7 +117,7 @@ export function player(page: Page) {
         await page.mouse.down();
         await sleep(40);
         await page.mouse.up();
-        await sleep(110);
+        await sleep(230);
       }
     },
     async goHomeByPill() {

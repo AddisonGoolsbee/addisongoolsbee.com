@@ -17,6 +17,7 @@ const MEDIA = resolve(import.meta.dirname, "../public/project-media");
 const SHOTS = join(CACHE, "shots");
 const REMOTE = join(CACHE, "remote");
 const UA = "site-projects-fetch";
+const BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const SHOT_VERSION = 3;
 const FONTS = resolve(import.meta.dirname, "../public/fonts");
 const THUMB = 480;
@@ -52,7 +53,7 @@ const EXCLUDE = {
 };
 
 const GROUPS = {
-  "herdr-mods": { also: ["herdr-app"] },
+  "herdr-mods": { also: ["herdr-app", "herdr-core"] },
   rankyale: { also: ["rankyale-backend"] },
   "yale-butteries-frontend": { name: "yale-butteries", description: "The Yale Butteries app: a React Native frontend with an Express and PostgreSQL backend.", also: ["yale-butteries-backend"] },
 };
@@ -201,10 +202,17 @@ function sourceOf(dir, ref) {
   return blob(dir, path);
 }
 
+const SITES = {
+  thebutton: "https://theglobalcounter.com/",
+  "dump-truck-news": "https://www.dumptrucknews.com/",
+  moonlet: "https://moonlet.spotflop.dev/",
+};
+
 const sitesOf = (repo) => [
   ...new Set([
     ...(/^https?:\/\//.test(repo.homepage ?? "") ? [repo.homepage] : []),
     ...(repo.has_pages ? [`https://${LOGIN.toLowerCase()}.github.io/${repo.name}/`] : []),
+    ...(SITES[repo.name] ? [SITES[repo.name]] : []),
   ]),
 ];
 
@@ -215,21 +223,21 @@ async function land(page, url) {
   if (PARKED.test(text) || PARKED.test(new URL(page.url()).host)) throw new Error(`parked at ${page.url()}`);
 }
 
-async function homepageOf(browser, repo) {
-  const page = await browser.newPage();
-  try {
-    for (const url of sitesOf(repo)) {
-      try {
-        await land(page, url);
-        return page.url();
-      } catch (e) {
-        console.log(`  ${repo.name}: ${url} is not live: ${e.message.split("\n")[0]}`);
-      }
+function homepageOf(repo) {
+  for (const url of sitesOf(repo)) {
+    let got;
+    try {
+      got = execFileSync("curl", ["-sSL", "--max-time", "30", "-A", BROWSER_UA, "-w", "\n%{http_code} %{url_effective}", url], { encoding: "utf8", maxBuffer: 1 << 26 });
+    } catch (e) {
+      console.log(`  ${repo.name}: ${url} is not live: ${e.stderr?.trim() || e.message}`);
+      continue;
     }
-    return "";
-  } finally {
-    await page.close();
+    const [status, landed] = got.slice(got.lastIndexOf("\n") + 1).split(" ");
+    const text = got.slice(0, got.lastIndexOf("\n"));
+    if (status.startsWith("2") && !PARKED.test(text) && !PARKED.test(new URL(landed).host)) return landed;
+    console.log(`  ${repo.name}: ${url} is not live: ${status.startsWith("2") ? "parked" : `HTTP ${status}`}`);
   }
+  return "";
 }
 
 const NPM = join(CACHE, "tools/npm-10.9.2/package/bin/npm-cli.js");
@@ -310,12 +318,18 @@ const SETUPS = {
   },
 };
 
+const FULL_CHROME = join(homedir(), "packages/playtest-browsers");
+let fullChrome = null;
+const full = () =>
+  (fullChrome ??= chromium.launch({ executablePath: join(FULL_CHROME, "chrome-linux64/chrome"), env: { ...process.env, LD_PRELOAD: join(FULL_CHROME, "libstub.so") }, args: ["--no-sandbox", "--disable-blink-features=AutomationControlled"] }));
+
 async function shoot(browser, spec, refresh) {
-  const file = join(SHOTS, `${createHash("sha1").update(JSON.stringify([SHOT_VERSION, spec])).digest("hex").slice(0, 20)}.png`);
+  const key = (o) => join(SHOTS, `${createHash("sha1").update(JSON.stringify([SHOT_VERSION, o])).digest("hex").slice(0, 20)}.png`);
+  const file = key({ ...spec, kind: undefined });
   if (!refresh && existsSync(file)) return readFileSync(file);
   const dist = spec.build && built(spec.build.repo, spec.build.at);
   const server = dist && (await serve(dist, PORT + 1));
-  const page = await browser.newPage({ viewport: spec.viewport ?? { width: 1280, height: 800 } });
+  const page = await (spec.full ? await full() : browser).newPage({ viewport: spec.viewport ?? { width: 1280, height: 800 }, ...(spec.full ? { userAgent: BROWSER_UA } : {}) });
   try {
     if (spec.setup) await SETUPS[spec.setup](page, "before");
     await land(page, spec.local ? `http://localhost:${PORT}${spec.local}` : dist ? `http://localhost:${PORT + 1}/` : spec.url);
@@ -1094,8 +1108,8 @@ h1{font:600 46px Fredoka;margin-bottom:40px}
 }
 
 const site = (url, alt, o = {}) => ({ type: "shot", kind: "site", url, alt, ...o });
-const archive = (stamp, url, alt, o = {}) => ({ type: "shot", kind: "archive", url: `https://web.archive.org/web/${stamp}if_/${url}`, alt, ...o });
-const old = (repo, at, alt, o = {}) => ({ type: "shot", kind: "archive", build: { repo, at }, alt, ...o });
+const archive = (stamp, url, alt, o = {}) => ({ type: "shot", kind: "earlier", url: `https://web.archive.org/web/${stamp}if_/${url}`, alt, ...o });
+const old = (repo, at, alt, o = {}) => ({ type: "shot", kind: "earlier", build: { repo, at }, alt, ...o });
 const asset = (path, alt, o = {}) => ({ type: "blob", path, alt, ...o });
 const readme = (o = {}) => ({ type: "readme", ...o });
 const video = (id, still, alt) => ({ type: "video", kind: "video", id, still, alt });
@@ -1107,8 +1121,8 @@ const unity = (scene, alt, o = {}) => ({ type: "render", kind: "game", alt, html
 const EMOJI_CSS = "@import url('https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=block');";
 const typed = (keys) => [{ until: () => document.querySelector("#term")?.dataset.state === "running", wait: 2_500 }, ...keys.map((k) => (k.startsWith("\\") ? { press: k.slice(1), wait: 900 } : { type: k, wait: 400 }))];
 
-const MORSE = Object.fromEntries([...readFileSync(join(PUBLIC, "arcade-games/morse-game/morseGame.py"), "utf8").matchAll(/"([.-]+)": "([A-Z])"/g)].map((m) => [m[1], m[2]]));
-const POKEMON_SETS = JSON.parse(readFileSync(join(PUBLIC, "arcade-games/pokemon-quiz/pokemon.json"), "utf8")).slice(1, 29).filter((p) => p.set).map((p) => p.name.slice(0, 5));
+const MORSE = Object.fromEntries(".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --..".split(" ").map((code, i) => [code, String.fromCharCode(65 + i)]));
+const POKEMON_SETS = ["bulba", "charm", "squir", "cater", "weedl", "pidge", "ratta", "spear", "ekans", "pikac", "sands"];
 const lastLine = (screen) => screen.trim().split("\n").at(-1).trim();
 
 const PICTURES = {
@@ -1117,17 +1131,17 @@ const PICTURES = {
   Headstrong: { why: "no WebGL build; the hub and The Climb drawn from the scene files", focus: [0.6, 0.45], from: [unity("Assets/Scenes/Hub.unity", "The Headstrong hub with its level doors, drawn from the game's scene file"), unity("Assets/Scenes/The Climb.unity", "The whole of The Climb, a Headstrong level", { fit: true })] },
   "bicycle-scramble": { why: "no WebGL build; the arena drawn from the scene file", focus: [0.5, 0.5], from: [unity("Assets/Scenes/Main.unity", "The Bicycle Scramble arena with the cyclist, drawn from the game's scene file")] },
   "morse-game": { why: "the real Python quiz running in the site's arcade terminal, answered right, then stopped for its score", focus: [0.3, 0.25, 1.6], from: [arcade("morse-game", "The Morse quiz in a terminal after six right answers, showing its accuracy and average speed", [...typed(["char", "\\Enter"]), ...Array.from({ length: 6 }, () => ({ reply: (screen) => MORSE[lastLine(screen)].toLowerCase(), wait: 900 })), { press: "Control+c", wait: 1_500 }])] },
-  "yale-butteries": { why: "no live app or screenshots anywhere; the logo art the app ships", focus: [0.5, 0.5], from: [asset("assets/images/TheMorsel.png", "The Morsel logo, one of the buttery logos in the app's assets")] },
+  "yale-butteries": { why: "no live app or screenshots anywhere, and its logo art is food doodles, not the app; a plain tile", from: [] },
   "knock-lock": { why: "no photos of the lock; the secret knock and the LED ring, drawn from the sketch's own constants", focus: [0.5, 0.5], from: [drawn("diagram", "The secret knock, Shave and a hair cut, two bits, as the gaps the Arduino sketch stores, beside its 12 LED ring lit green for open", knockHtml)] },
   "lindagoolsbee.com": { why: "the 2024 campaign page; the live site is the after-the-election one", focus: [0.5, 0.42], from: [archive("20240904212216", "http://lindagoolsbee.com/", "The campaign home page, Elect Linda Goolsbee for State Representative, September 2024")] },
   "led-ringlight": { why: "no photos; each attempt's LEDs drawn in the colours its sketch sets", focus: [0.5, 0.5], from: [drawn("diagram", "The five ring light sketches drawn as rings of LEDs in the colours each one sets, the last with 255 white LEDs", ringlightHtml)] },
   "papyrus-viewer": { why: "live site", focus: [0.45, 0.6], from: [site("https://addisongoolsbee.github.io/papyrus-viewer/", "Papyrus fragments laid out in the viewer")] },
-  dotfiles: { why: "a shell with the .zshrc loaded says more than its text", focus: [0.5, 0.5], from: [drawn("terminal", "A zsh session in the dotfiles repo counting its 97 aliases, running poop and the glo git log alias", dotfilesHtml)] },
-  "gnome-torture": { why: "it is a one line terminal prank; the LaunchAgent it leaves behind", focus: [0.5, 0.5], from: [drawn("terminal", "The one line install on a friend's Mac, then launchctl showing the gnome LaunchAgent that plays the sound every 77 seconds", gnomeHtml)] },
+  dotfiles: { why: "a shell with the .zshrc loaded says more than its text", focus: [0.5, 0.5], from: [drawn("diagram", "A zsh session in the dotfiles repo counting its 97 aliases, running poop and the glo git log alias", dotfilesHtml)] },
+  "gnome-torture": { why: "it is a one line terminal prank; the LaunchAgent it leaves behind", focus: [0.5, 0.5], from: [drawn("diagram", "The one line install on a friend's Mac, then launchctl showing the gnome LaunchAgent that plays the sound every 77 seconds", gnomeHtml)] },
   website: { why: "live site", focus: [0.4, 0.55], from: [site("https://yalecomputersociety.org/", "The Yale Computer Society home page, We are y/cs")] },
   "yale-shuttle-generative-art": { why: "the README's demo video, at the frame where the shuttle circles are up", focus: [0.5, 0.45], from: [video("d2sUghRlTS0", "maxres3", "Shuttle arrival circles pulsing on the installation's screen")] },
-  "addisongoolsbee.com": { why: "the live home page, then the first version", focus: [0.3, 0.4], from: [site("https://addisongoolsbee.com/", "The addisongoolsbee.com home page"), asset("public/images/initialWebsite.png", "The first version of the site", { kind: "archive" })] },
-  YaleClubs: { why: "a club's page has the photo banner; the events page and the browse list follow", focus: [0.5, 0.45], from: [site("https://yaleclubs.io/", "A club's page on YaleClubs, Pitches and Tones with its photo banner", { wait: 6_000, steps: [{ click: "text=Pitches and Tones", wait: 4_000 }], clip: { x: 40, y: 0, width: 1200, height: 520 } }), site("https://yaleclubs.io/Events", "The YaleClubs events page with a featured campus event", { wait: 7_000 }), site("https://yaleclubs.io/", "Browsing every club on YaleClubs", { wait: 6_000 })] },
+  "addisongoolsbee.com": { why: "the live home page, then the first version", focus: [0.3, 0.4], from: [site("https://addisongoolsbee.com/", "The addisongoolsbee.com home page"), asset("public/images/initialWebsite.png", "The first version of the site", { kind: "earlier" })] },
+  YaleClubs: { why: "a plain tile until the photo of Addison and Michael Chu comes; in the card, a club's page has the photo banner; the events page and the browse list follow", cover: false, focus: [0.5, 0.45], from: [site("https://yaleclubs.io/", "A club's page on YaleClubs, Pitches and Tones with its photo banner", { wait: 6_000, steps: [{ click: "text=Pitches and Tones", wait: 4_000 }], clip: { x: 40, y: 0, width: 1200, height: 520 } }), site("https://yaleclubs.io/Events", "The YaleClubs events page with a featured campus event", { wait: 7_000 }), site("https://yaleclubs.io/", "Browsing every club on YaleClubs", { wait: 6_000 })] },
   "pokemon-quiz": { why: "the real Python quiz running in the site's arcade terminal, naming every Pokemon in order", focus: [0, 0, 1.25], from: [arcade("pokemon-quiz", "The Pokemon quiz in a terminal, the first 28 named in order", typed(["\\Enter", "\\Enter", ...POKEMON_SETS]))] },
   "wattage-warlords": { why: "no photo of the box survives; the hand drawn circuit is the best record", focus: [0.5, 0.5], from: [asset("IMG_0264.jpg", "The first hand drawn sketch of the Wattage Warlords circuit", { kind: "diagram", at: "2fffc08" }), asset("materials/circuit_diagram.jpg", "The final circuit diagram, drawn to match the inside of the box", { kind: "diagram" })] },
   "blindfold-art": { why: "the README's play video shows the game itself", focus: [0.5, 0.45], from: [video("FT7aO8jUFfY", "maxres3", "Gamma Gary painting by pressing the box to his nose"), readme({ pick: [3, 2], alts: { 3: "A fairy painted blindfolded, in progress, one partner calling out directions" } }), video("JQTGooub0d4", "maxres3", "A full game in progress")] },
@@ -1139,13 +1153,13 @@ const PICTURES = {
   interactive: { why: "the class's projects, not its index page", focus: [0.5, 0.45], from: [site("https://addisongoolsbee.github.io/interactive/quimbus/", "Quimbus Quiz, a goose that helps you decide"), site("https://addisongoolsbee.github.io/interactive/exercises/website-as-food/index.html", "Website as Food: resize the page until the burger is eaten"), site("https://addisongoolsbee.github.io/interactive/exercises/ambience/index.html", "The Ambience exercise"), site("https://addisongoolsbee.github.io/interactive/exercises/arrangement/index.html", "Image Arrangements")] },
   wefable: { why: "a HackMIT app that needed Convex and OpenAI keys, never kept online; its generation pipeline from the code", focus: [0.5, 0.5], from: [drawn("diagram", "WeFable's pipeline: two characters, GPT-4o writing a chapter in three parts, DALL·E 3 drawing each part, Convex storing the chapter", fableHtml)] },
   reoxidizer: { why: "the thesis poster, then the system diagram", focus: [0.5, 0.3], from: [pdf("documents/poster.pdf", 1, "The Reoxidizer thesis poster", { kind: "diagram" }), asset("documents/systemDiagram.png", "The Reoxidizer system diagram", { kind: "diagram" })] },
-  rankyale: { why: "the live site only shows its final results; the April 2025 build in use, with placeholder names", focus: [0.5, 0.55], from: [old("rankyale", "HEAD", "RankYale's head to head vote in sandwich mode, from the April 2025 build with placeholder names", { setup: "rankyale", steps: [{ click: "text=Sandwich", wait: 3_000 }] }), old("rankyale", "HEAD", "RankYale's head to head vote, from the April 2025 build with placeholder names", { setup: "rankyale" })] },
-  "speed-poser": { why: "needs a webcam; the built app with a blank camera, showing the start pose to copy", focus: [0.5, 0.45], from: [old("speed-poser", "HEAD", "Speed Poser's start screen with the Superstar pose to copy drawn over the camera", { setup: "camera", wait: 25_000 })] },
+  rankyale: { why: "the live site only shows its final results; the April 2025 build in use, with placeholder names, then its sandwich mode", focus: [0.5, 0.55], from: [old("rankyale", "HEAD", "RankYale's head to head vote, from the April 2025 build with placeholder names", { setup: "rankyale" }), old("rankyale", "HEAD", "RankYale's head to head vote in sandwich mode, from the April 2025 build with placeholder names", { setup: "rankyale", steps: [{ click: "text=Sandwich", wait: 3_000 }] })] },
+  "speed-poser": { why: "needs a webcam; the built app with a blank camera, showing the start pose to copy", focus: [0.5, 0.45], from: [old("speed-poser", "HEAD", "Speed Poser's start screen with the Superstar pose to copy drawn over the camera", { kind: "app", setup: "camera", wait: 25_000 })] },
   "sandwich-mode": { why: "the README's own captures, without its icon", focus: [0.5, 0.5], from: [readme({ pick: [1, 2, 3, 4] })] },
-  "gh-auto-mirror": { why: "a shell tool; its output when it made the dump-truck-news mirror", focus: [0.5, 0.5], from: [drawn("terminal", "gh-mirror-create mirroring emoji-news into dump-truck-news, with the script's INFO and SUCCESS lines", mirrorHtml)] },
+  "gh-auto-mirror": { why: "a shell tool; its output when it made the dump-truck-news mirror", focus: [0.5, 0.5], from: [drawn("diagram", "gh-mirror-create mirroring emoji-news into dump-truck-news, with the script's INFO and SUCCESS lines", mirrorHtml)] },
   alpharabbit: { why: "live site", focus: [0.5, 0.3], from: [site("https://addisongoolsbee.github.io/alpharabbit/", "AlphaRabbit's table of recent 13F filings", { wait: 9_000 })] },
   "dump-truck-news": { why: "live site, with an emoji font so the emojipasta shows", focus: [0.5, 0.35], from: [site("https://www.dumptrucknews.com/", "The Dump Truck News front page", { wait: 8_000, css: `${EMOJI_CSS} body, body * { font-family: Georgia, "Times New Roman", serif, "Noto Color Emoji" }`, steps: [{ click: "text=TECHNOLOGY", wait: 4_000 }, { eval: () => document.fonts.ready }] })] },
-  thebutton: { why: "the live site sits behind a bot check", focus: [0.5, 0.4], from: [archive("20261201025833", "https://theglobalcounter.com/", "The Global Counter at 244,360,063 presses, December 2026", { wait: 8_000 })] },
+  thebutton: { why: "live site; it turns headless browsers away, so full Chrome", focus: [0.5, 0.4], from: [site("https://theglobalcounter.com/", "The Global Counter, live, with its button", { full: true, wait: 9_000 })] },
   "herdr-mods": { why: "Herdr is Ogulcan Celik's app; this draws what Addison's flat layout and glow-pane headers look like", focus: [0.45, 0.4], from: [drawn("diagram", "A drawing of Addison's Herdr setup: the narrow spaces rail, tabs, and glow-pane headers with pane numbers, Claude colour badges, a Needs you flag and an idle timer", herdrHtml)] },
   "mcp-lazy": { why: "a stdio wrapper; what it answers and what it saves", focus: [0.5, 0.45], from: [drawn("diagram", "mcp-lazy between Claude Code and an MCP server, answering the handshake from its cache, and 25 idle sessions at 1.9 GB without it against 25 to 75 MB with it", lazyHtml)] },
   nod: { why: "a camera tool; the two gestures its config binds", focus: [0.5, 0.45], from: [drawn("diagram", "Two faces pursing their lips to each side, scroll down and scroll up, with the thresholds from nod's config", nodHtml)] },
@@ -1232,11 +1246,12 @@ async function collectMedia(listed, out, refresh) {
         if (src.type === "render") return render({ html: src.html(ctx), viewport: src.viewport, until: src.until });
         throw new Error(`unknown picture source ${src.type}`);
       };
-      entry.homepage = await homepageOf(browser, repo);
+      entry.homepage = homepageOf(repo);
+      if (plan.cover === false) entry.plain = true;
       entry.images = [];
       for (const src of plan.from.flatMap((s) => expand(s, ctx))) {
         const cover = !entry.images.length;
-        const share = src.share ?? (src.kind === "site" || src.kind === "archive" ? SITE_SHARE : 0.96);
+        const share = src.share ?? (src.kind === "site" || src.kind === "earlier" || src.kind === "app" ? SITE_SHARE : 0.96);
         const { thumb, large, tiles } = await (async () => encode(await load(src), { maxShare: share, frame: src.frame ?? 0.4, focus: cover ? plan.focus ?? [0.5, 0.5] : null }))().catch((e) => {
           throw new Error(`${entry.name}, ${src.alt ?? src.type}: ${e.message}`);
         });
@@ -1259,6 +1274,7 @@ async function collectMedia(listed, out, refresh) {
     }
   } finally {
     await browser.close();
+    if (fullChrome) await (await fullChrome).close();
     server.close();
   }
   for (const f of readdirSync(MEDIA)) if (!written.has(f)) unlinkSync(join(MEDIA, f));

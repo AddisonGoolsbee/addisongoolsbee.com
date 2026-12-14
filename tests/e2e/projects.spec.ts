@@ -13,6 +13,7 @@ declare global {
       tile(repo: number): Tile;
       port(): { x: number; y: number; front: boolean };
       gap(): { lon: number; lat: number };
+      ball(): { x: number; y: number; r: number; front: boolean };
       draw(): void;
     };
     __pocket: { found(id: string): boolean };

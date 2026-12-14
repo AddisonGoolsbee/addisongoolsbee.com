@@ -6,14 +6,15 @@ const SPRING = "cubic-bezier(.34,1.56,.64,1)";
 const KIND: Record<string, string> = {
   readme: ", from its README",
   site: ", a screenshot of the live site",
-  archive: ", an archived copy of the site",
+  earlier: ", an earlier version of the site",
+  app: ", the app running from its own code",
   video: ", a frame from its video",
   terminal: ", its real output in a terminal",
   diagram: ", a diagram of what it does",
   game: ", drawn from the game's own art",
   code: ", drawn from its code",
 };
-const CHIP: Record<string, string> = { site: "Live site", archive: "Archived", video: "Video", terminal: "Terminal", diagram: "Diagram", game: "Game art", code: "From the code" };
+const CHIP: Record<string, string> = { site: "Live site", earlier: "Earlier version", app: "Running app", video: "Video", terminal: "Terminal", diagram: "Diagram", game: "Game art", code: "From the code" };
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const Lightbox: Component<{

@@ -1,6 +1,6 @@
 import { For, Show, createMemo, type Component } from "solid-js";
 import { languageColor } from "./colors";
-import { listOrder, pictureUrl, yearsActive, type Repo } from "./data";
+import { cover, listOrder, pictureUrl, yearsActive, type Repo } from "./data";
 
 const ProjectList: Component<{
   repos: Repo[];
@@ -52,7 +52,7 @@ const ProjectList: Component<{
           )}
         </span>
         <span class={`shrink-0 ${about ? "w-16 h-11" : "w-12 h-8"}`}>
-          <Show when={repo.images[0]}>
+          <Show when={cover(repo)}>
             {(pic) => (
               <img
                 src={pictureUrl(pic(), "thumb")}

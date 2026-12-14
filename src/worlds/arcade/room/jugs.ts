@@ -4,15 +4,6 @@ import type { Interact } from "../../../engine/interact";
 import { createJug, type Jug } from "../../../engine/props/jug";
 import type { Lure } from "./layout";
 
-const SHORT_REACH = 1;
-const SHORT_COOLDOWN = 6;
-
-export interface Appliance {
-  id: string;
-  at: THREE.Vector3;
-  short(): void;
-}
-
 interface Spot {
   id: string;
   at: THREE.Vector3;
@@ -35,7 +26,6 @@ export function placeJugs(o: {
   row: THREE.Vector3[];
   stool: THREE.Vector3;
   lures: Lure[];
-  appliances: Appliance[];
 }) {
   const spots: Spot[] = [
     ...o.row.map((at, k) => ({ id: `jug-row-${k}`, at, fill: [1, 0.8, 0.5][k], capped: k !== 1 })),
@@ -47,24 +37,7 @@ export function placeJugs(o: {
     const off = o.interact.register({ id: spot.id, object: jug.object, label: "Water jug", enabled: () => o.walking() && !jug.body.held, act: () => o.grab(jug.body, jug.object) });
     return { spot, jug, off };
   });
-  const shorted = new Map<string, number>();
-  let time = 0;
-
   return {
-    update(dt: number) {
-      time += dt;
-      for (const p of placed) {
-        if (!p.jug.spilling) continue;
-        const at = p.jug.body.position;
-        for (const a of o.appliances) {
-          if (Math.hypot(at.x - a.at.x, at.z - a.at.z) > SHORT_REACH || at.y > a.at.y + 1.5) continue;
-          const last = shorted.get(a.id);
-          if (last !== undefined && time - last < SHORT_COOLDOWN) continue;
-          shorted.set(a.id, time);
-          a.short();
-        }
-      }
-    },
     part: (id: string) => placed.find((p) => p.spot.id === id)?.jug.object,
     probe: () => placed.map((p) => ({ id: p.spot.id, fill: p.jug.fill, tipped: p.jug.tipped, spilling: p.jug.spilling, at: p.jug.body.position.toArray() })),
     dispose() {

@@ -9,9 +9,8 @@ import {
   setSecretMessageVisible,
 } from "./state";
 import { clearLooks, currentLooks, hideMoves, movesOn, setLooks, showMoves, toggleMoves, type Move } from "../secrets/look";
-import { HONK, honk } from "../secrets/honk";
+import { honk, quack } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
-import { sample } from "../engine/sound";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
@@ -240,9 +239,11 @@ export const kumquat = async () => {
     showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc, turn: true } }]);
     honk();
   } else {
-    sample(HONK, { gain: 0.5 });
+    quack();
   }
 };
+
+const GNOME_BLURB = "Howdy! My name is Suspicious Gnome. I was here the whole time. You just never looked down.";
 
 export const gnocchi = async () => {
   try {
@@ -250,7 +251,7 @@ export const gnocchi = async () => {
       "d812810726df0a7aaa9477aaa71132e40aa2c691fed5952fb139f85e7182edef644f5f6fafe5881ef3439df43adfaf68a819e18f272da6980cdeca72ac71b8ec1c24e8dfe615d2203e18aceb80a616064d2fe0b103d3317b88bfe495bfac32388c6ba87922e7f23252691d",
       currentDecoderSecret()
     );
-    const moves: Move[] = [{ channel: "persona", id: "tune", data: { portrait: newProfileSrc, sound: TUNE } }];
+    const moves: Move[] = [{ channel: "persona", id: "tune", data: { name: "Suspicious Gnome", blurb: GNOME_BLURB, portrait: newProfileSrc, sound: TUNE } }];
     toggleMoves(moves);
   } catch (error) {
     console.error("Failed to unlock gnocchi secret:", error);

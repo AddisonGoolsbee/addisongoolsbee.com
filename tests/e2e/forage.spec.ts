@@ -169,7 +169,7 @@ test("pushing a mushroom over shows its underside, a click bruises it, and pushi
 test("safe mushrooms go in the basket, a tossed one stays out, and heading home raises the best", async ({ page }) => {
   await freeMouse(page);
   await open(page);
-  await expect(page.getByTestId("arcade-best")).toHaveText("0");
+  await expect(page.getByTestId("arcade-best")).toBeHidden();
   await begin(page);
   await pick(page, safe[0]);
   await basket(page);

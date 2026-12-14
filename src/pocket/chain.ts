@@ -23,7 +23,7 @@ const items: ItemDef[] = [
 ];
 
 const unlocks: ItemDef[] = [
-  { id: "polished-sky", name: "Polished Sky", blurb: "Every commit is a little shinier now. Nobody will notice.", model: "polished-sky" },
+  { id: "polished-sky", name: "Polished Sky", blurb: "Every picture in the projects sky catches the light now. Wait for it.", model: "polished-sky" },
   { id: "pocket-universe", name: "A Pocket Universe", blurb: "It was bigger on the inside the whole time.", model: "pocket-universe" },
   { id: "all-the-way-down", name: "Pockets All the Way Down", blurb: "The universe in the pocket has a pocket in it.", model: "all-the-way-down" },
 ];

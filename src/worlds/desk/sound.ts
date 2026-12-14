@@ -15,7 +15,7 @@ export function createSound() {
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = 0.45;
+    master.gain.value = 1.44;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -23,7 +23,7 @@ export function createSound() {
     const hum = ctx.createOscillator();
     hum.frequency.value = 60;
     const humGain = ctx.createGain();
-    humGain.gain.value = 0.025;
+    humGain.gain.value = 0.0085;
     hum.connect(humGain).connect(master);
     const wing = ctx.createOscillator();
     wing.type = "sawtooth";
@@ -84,21 +84,21 @@ export function createSound() {
   return {
     unlock: ensure,
     key: (col: number, row: number) => {
-      burst(900 + col * 60 - row * 80, 4, 0.12, 0.07);
-      tone(160 + col * 8, 90, 0.05, 0.12, "triangle");
+      burst(900 + col * 60 - row * 80, 4, 0.36, 0.07);
+      tone(160 + col * 8, 90, 0.15, 0.12, "triangle");
     },
     button: (down: boolean) => {
-      burst(down ? 1400 : 2200, 3, 0.3, 0.06);
-      tone(down ? 120 : 180, 60, 0.12, 0.1, "square");
+      burst(down ? 1400 : 2200, 3, 0.36, 0.06);
+      tone(down ? 120 : 180, 60, 0.143, 0.1, "square");
     },
-    lamp: () => burst(3000, 2, 0.2, 0.05),
-    notch: () => burst(4000, 8, 0.05, 0.03),
-    take: () => tone(700, 1400, 0.1, 0.25, "triangle"),
+    lamp: () => burst(3000, 2, 0.77, 0.05),
+    notch: () => burst(4000, 8, 0.75, 0.03),
+    take: () => tone(700, 1400, 0.143, 0.25, "triangle"),
     tick: (t: number) => {
       ensure();
       if (!ctx || t - tickAt < 1) return;
       tickAt = t;
-      burst(600, 10, 0.05, 0.05);
+      burst(600, 10, 3, 0.05);
     },
     listen: (source: () => Ear) => audio.listen(source),
     impact: (speed: number, mass: number, at?: XYZ) => {
@@ -108,10 +108,10 @@ export function createSound() {
       const now = ctx.currentTime;
       if (now - last < 0.04) return;
       last = now;
-      burst(Math.max(120, 1300 / Math.sqrt(Math.max(0.1, mass))), 2, Math.min(0.3, (speed / 12) ** 1.4), 0.22, "bandpass", out);
+      burst(Math.max(120, 1300 / Math.sqrt(Math.max(0.1, mass))), 2, Math.min(0.84, 2.8 * (speed / 12) ** 1.4), 0.22, "bandpass", out);
     },
     buzz(level: number) {
-      if (ctx && buzz) buzz.gain.setTargetAtTime(level * 0.06, ctx.currentTime, 0.08);
+      if (ctx && buzz) buzz.gain.setTargetAtTime(level * 0.019, ctx.currentTime, 0.08);
     },
     suspend: () => audio.hold("pause", true),
     resume: () => audio.hold("pause", false),
