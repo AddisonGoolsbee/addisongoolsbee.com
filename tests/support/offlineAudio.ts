@@ -337,6 +337,12 @@ class Panner extends Node {
     super(c);
     this.pan = new Param(0, c);
   }
+  protected process() {
+    const m = this.mix();
+    // Chrome splits a mono input across both channels at equal power, so per channel it carries half the power of an unpanned source.
+    for (let i = 0; i < BLOCK; i++) m[i] *= Math.SQRT1_2;
+    return m;
+  }
 }
 
 class Compressor extends Node {

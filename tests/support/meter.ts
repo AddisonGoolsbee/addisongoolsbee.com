@@ -35,32 +35,43 @@ export interface Level {
   seconds: number;
 }
 
-export function level(x: Float32Array, fs = RATE): Level {
-  const k = kWeight(x, fs);
+export function level(input: Float32Array | Float32Array[], fs = RATE): Level {
+  const chans = Array.isArray(input) ? input : [input];
+  const n = Math.min(...chans.map((c) => c.length));
+  const ks = chans.map((c) => kWeight(c, fs));
   const win = Math.round(0.4 * fs);
   const hop = Math.round(0.01 * fs);
-  const sq = new Float64Array(k.length + 1);
-  for (let i = 0; i < k.length; i++) sq[i + 1] = sq[i] + k[i] * k[i];
+  const sq = new Float64Array(n + 1);
+  const raw = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    let e = 0;
+    let r = 0;
+    for (let c = 0; c < chans.length; c++) {
+      e += ks[c][i] * ks[c][i];
+      r += chans[c][i] * chans[c][i];
+    }
+    sq[i + 1] = sq[i] + e / chans.length;
+    raw[i + 1] = raw[i] + r / chans.length;
+  }
   let best = 0;
   const inside: number[] = [];
-  for (let s = -win + hop; s < k.length; s += hop) {
-    const e = sq[Math.min(k.length, s + win)] - sq[Math.max(0, s)];
+  for (let s = -win + hop; s < n; s += hop) {
+    const e = sq[Math.min(n, s + win)] - sq[Math.max(0, s)];
     best = Math.max(best, e / win);
-    if (s >= 0 && s + win <= k.length) inside.push(e / win);
+    if (s >= 0 && s + win <= n) inside.push(e / win);
   }
   const middle = inside.sort((a, b) => a - b)[inside.length >> 1] ?? 0;
   let peak = 0;
   let last = 0;
-  for (let i = 0; i < x.length; i++) {
-    const a = Math.abs(x[i]);
-    if (a > peak) peak = a;
-    if (a > 1e-4) last = i;
-  }
+  for (const x of chans)
+    for (let i = 0; i < n; i++) {
+      const a = Math.abs(x[i]);
+      if (a > peak) peak = a;
+      if (a > 1e-4 && i > last) last = i;
+    }
   const short = Math.round(0.05 * fs);
-  const raw = new Float64Array(x.length + 1);
-  for (let i = 0; i < x.length; i++) raw[i + 1] = raw[i] + x[i] * x[i];
   let loudest = 0;
-  for (let s = 0; s + short <= x.length; s += Math.round(0.005 * fs)) loudest = Math.max(loudest, (raw[s + short] - raw[s]) / short);
+  for (let s = 0; s + short <= n; s += Math.round(0.005 * fs)) loudest = Math.max(loudest, (raw[s + short] - raw[s]) / short);
   const db = (e: number, offset = 0) => (e > 0 ? offset + 10 * Math.log10(e) : -Infinity);
   return { lufs: db(best, -0.691), steady: db(middle, -0.691), rms50: db(loudest), peak: peak > 0 ? 20 * Math.log10(peak) : -Infinity, seconds: last / fs };
 }
