@@ -13,7 +13,7 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
 import { BALL, CUE, DISC, DISC_MID, GATE, HIT, HOME, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
-import { ON_BLOOM } from "../../src/worlds/galaxy/kit/runtime";
+import { OFF_BLOOM, ON_BLOOM } from "../../src/worlds/galaxy/kit/runtime";
 import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
 function setup(ids: string[]) {
@@ -21,8 +21,10 @@ function setup(ids: string[]) {
   const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
   const moves = new Moves(character);
   const notes: [number, string][] = [];
+  const petals: string[] = [];
+  const flights: string[] = [];
   const glints = new Set<string>();
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => ids.includes(p.id)), lit: new Set(), glints, pieces: new Set(), grab: () => undefined, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: (e) => notes.push([runtime.t, e]), sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => ids.includes(p.id)), lit: new Set(), glints, pieces: new Set(), grab: () => undefined, onLit: () => undefined, onGlint: () => undefined, onFly: (b) => flights.push(b.id), onPetal: (b) => petals.push(b.id), onNote: (e) => notes.push([runtime.t, e]), sees: () => true, onPiece: () => undefined, onDie: () => undefined });
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const tick = (i: Partial<MoveInput> = {}, n = 1) => {
     for (let k = 0; k < n; k++) {
@@ -32,7 +34,7 @@ function setup(ids: string[]) {
     }
   };
   const heard = (e: string) => notes.filter(([, n]) => n === e).map(([t]) => t);
-  return { world, runtime, character, moves, tick, notes, heard, glints };
+  return { world, runtime, character, moves, tick, notes, heard, glints, petals, flights };
 }
 
 describe("Wick's loose lid", () => {
@@ -487,6 +489,46 @@ describe("Divot's ball by the home bloom", () => {
       const r = rest(2, a, 1.6);
       expect(r.off).toBeGreaterThan(ON_BLOOM);
       expect(r.still).toBeLessThan(0.05);
+    }
+  });
+});
+
+describe("a bloom's chime", () => {
+  const pad = on(DIVOT.center, DIVOT.radius, HOME);
+  const at = (metres: number) => on(DIVOT.center, DIVOT.radius, rotateDir(pad.up, perpendicular(pad.up), metres / DIVOT.radius));
+  const stand = (s: ReturnType<typeof setup>, metres: number) => {
+    s.runtime.land(at(metres));
+    for (let k = 0; k < 20; k++) {
+      s.tick();
+      s.runtime.frame(1 / 60, new Vector3());
+    }
+  };
+
+  it("chimes once on stepping onto the pad and not again while you shuffle about its edge", () => {
+    const s = setup(["divot", "wick"]);
+    s.runtime.last = "divot";
+    stand(s, 2);
+    expect(s.petals).toEqual([]);
+    stand(s, ON_BLOOM - 0.15);
+    expect(s.petals).toEqual(["divot-home"]);
+    for (const m of [ON_BLOOM + 0.1, ON_BLOOM - 0.1, OFF_BLOOM - 0.05, ON_BLOOM - 0.2]) stand(s, m);
+    expect(s.petals).toEqual(["divot-home"]);
+    stand(s, OFF_BLOOM + 0.2);
+    stand(s, ON_BLOOM - 0.15);
+    expect(s.petals).toEqual(["divot-home", "divot-home"]);
+  });
+
+  it("still launches only from inside the launch radius", () => {
+    for (const [m, flies] of [
+      [ON_BLOOM - 0.2, true],
+      [ON_BLOOM + 0.15, false],
+    ] as const) {
+      const s = setup(["divot", "wick"]);
+      s.runtime.last = "divot";
+      stand(s, ON_BLOOM - 0.2);
+      stand(s, m);
+      s.tick({ jump: true }, 6);
+      expect(s.flights.length > 0, `${m} m`).toBe(flies);
     }
   });
 });
