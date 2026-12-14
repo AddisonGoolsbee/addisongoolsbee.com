@@ -114,9 +114,9 @@ export const SANDWICH = (): Move[] => {
   return [{ channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: sandwichSrc(n), blurb: SANDWICH_BLURB } }];
 };
 
-const SANDWICH_BLURB = "Howdy! I'm a sandwich. A good one, too. Fresh bread, everything stacked right, nothing falling out the back. I don't code, I don't hike, I don't juggle. I just spin here and wait for someone to eat me.";
+const SANDWICH_BLURB = "I'm a sandwich. A good one, too. Fresh bread, everything stacked right, nothing falling out the back. I don't code, I don't hike, I don't juggle. I just spin here and wait for someone to eat me.";
 
-const PRINTER_BLURB = "Howdy! I'm a printer. You tried to print the page so now you get me instead. I do paper. I jam a little, mostly when you're in a hurry. Low on cyan, always. If you can find my résumé, I printed a PDF with a secret in it. It's the name across the top.";
+const PRINTER_BLURB = "I'm a printer. You tried to print the page so now you get me instead. I do paper. I jam a little, mostly when you're in a hurry. Low on cyan, always. If you can find my résumé, I printed a PDF with a secret in it. It's the name across the top.";
 
 export const PRINTER: Move[] = [{ channel: "persona", id: "printer", data: { name: "Printer", portrait: "/images/printer.png", resume: "printer.pdf", blurb: PRINTER_BLURB } }];
 
@@ -131,7 +131,7 @@ export const cremebrulee = async () => {
   const secret = currentDecoderSecret();
   blurryFace ??= Promise.all([
     decryptWithPassword(
-      "8f814fcefdf8e5561c6b46e1c07ada41a8dfe85b31d0286579c2aa4f3e33477bc86627b1fc7542ed3e172f1fe64385f6ea6958afe55cbe0414bea5f4ee936e1dadaae0cdad3051950cbbf247ea76d72e0683629b9148e144d3d26a4e65",
+      "3cd715d04641b531566ef22a3ba795c976e679fef3d1495ee80e1572caa6816ccae8a5747b88890202b654da33763f0b23a15480f10cd35d25d03d0df3a4d90ea2e3844c6258f5f329e83b5f903bd22f011ef085e396",
       secret
     ),
     decryptWithPassword(
@@ -231,7 +231,7 @@ export const kumquat = async () => {
   if (kumquatTriggers % 10 === 0) {
     const [newBlurb, newName, newProfileSrc] = await Promise.all(
       [
-        "1d402a60f4f6976faaf2fe973c27b37deb46fe585198908635c998dd6c1bedd4a396e4b3c97c9f5a7e24dcf986ab2ae4f42f4a43e3cba585edd07a41a6",
+        "6609d70d18cb22790bd40668cb1898f3d29e10f0384b8c0c6213520469ad10998517993ddf7942534212a0dd32b9b7e29faa9a8fbf36",
         "740f64c46cb6640b48f5351cbb55eebe98e948d6ac5e56a9ae563fa17f818f2fc11b8125c62d1152865f6e4fb5a92c5cd0ebf5",
         "7862662757bf235b0a81c6048b35444957c8fc23acc9252bf3bff8643c7677cdd438a6a9c81775ba5c342de5d2aefed2f4479327b787db2a4be61a2ed7d8fb9ca458bae52141f8c411d0f7c5ceb9230edfeb8acd4f",
       ].map((blob) => decryptWithPassword(blob, currentDecoderSecret())),
@@ -243,7 +243,7 @@ export const kumquat = async () => {
   }
 };
 
-const GNOME_BLURB = "Howdy! My name is Suspicious Gnome. I was here the whole time. You just never looked down.";
+const GNOME_BLURB = "My name is Suspicious Gnome. I was here the whole time. You just never looked down.";
 
 export const gnocchi = async () => {
   try {
@@ -264,7 +264,7 @@ export const cheesecake0 = async () => {
     currentDecoderSecret()
   );
   const blurb = await decryptWithPassword(
-    "80438396d5f34f791bc389d80991e1111d17ab5d0b3c2690ec11e69bde6684be4cfc2ed2d09daff12c8f984b0fc2be2c53f2f6e44be5c1bf6da4a3664f1eedf40caf57ac6ce3ef313f6ea19d7a5c6edf2433c8c99a4886916e8104e58677344d357c1bf653ec3c683822ada95d3af3435ef3ddec845caa87d4d6481be81cb41181142613e3eeaa9528181b071745d07056886cc24d93358f7518fa164d37f1703d0b51796be9b878accf1bdde1126d5632aadadc3cc2163f",
+    "649847ef74adee680d050be9740d38bc29ed8bf99e65fba4c4b10f8a278702efc9ea9e1adcc3afee10a74d5eed4bc147e4119ccffe1da7c4519b53a0910083fae50c3c02ededebae7c09f20bdde5b02dccfa24156c06891eb9c8032f188467005dfd6eb9346a829a4308d22ce58008b48a2a93749d19b79b961428cf4b8e816de653c6622f53a10ed1826c6965f1b8f4a67afb16cdd42a1f110b7bebc7d19ce8ca22535ed339f67fd2f2e047178d186b04",
     currentDecoderSecret()
   );
   const image = await decryptWithPassword(
@@ -280,7 +280,7 @@ export const cheesecake1 = async () => {
     currentDecoderSecret()
   );
   const blurb = await decryptWithPassword(
-    "1eb5af8f710e57d56daf93edc7aecbe9f747c5886eb1fd1f18236c38b2392511f15063c6d615dd299f10fdbc4a319b84f7b2a80e142250fbd9252f5113e8a6e80a2967ae2706a6d08400a5b9abd9e56b9b02",
+    "d3084991528ffecda9d996bfc6e85c369f759f2cc297dba63f83e401aea3f697c5683d141fefab65a800ae6e291b98765af62f02f25fc28a6f731bc2368407d7ae736ca7d7977d9b7810d4",
     currentDecoderSecret()
   );
   const image = await decryptWithPassword(
@@ -296,7 +296,7 @@ export const cheesecake2 = async () => {
     currentDecoderSecret()
   );
   const blurb = await decryptWithPassword(
-    "0880daca177685854145cdb37c4a1179459002f999a3b2e60350b0bc984c0b815d178ee196e9443bb58c1ca1f2c3a7c2ff6868040eb3f513a9c700db7a6a24b3c7339aabaccd57de3aab1bda3d9f",
+    "6a6131a235eb5ead4ac9083a1c5501c5d42c643aa32ac3e54b89454ce0241f75eb681451086f6f4569b66eb86fed3be8d3034dc1b15715ab831aec91e01a30609cb1eedb3227b0",
     currentDecoderSecret()
   );
   const image = await decryptWithPassword(
@@ -312,7 +312,7 @@ export const cheesecake3 = async () => {
     currentDecoderSecret()
   );
   const blurb = await decryptWithPassword(
-    "d05093d8ca96fefe53d4c207a4914736a888852caeab857c3e574ff2713028a76c73453d1ccdb65e1b4eb6420e6f073b2fb0f7fff16cfb388d5030bf46a71a599b0c1c77ddcf0d0db6e253fca7c94ad9d889d698e9ca5b32798f8322288fab7227f0a12622369e737f1a96723a47b509d7ad5dfffe2ba5a33f5cb3632ad2693416",
+    "f89ce2bbc1fb9fe8b0cf1c38846f609ba50ffe9b5b6a1d2129fb5024748121a2d4565fde3dae14246ed22742d5433031907adce10c0aaf37d49d21d2860e59ca7fd5e0d8e07dec6fa44f9731e08e3d8771c8d8681442528358a37e015aa5bcd2941d7f1bcf0d0401cb94b0e04b17c1cc84cc32387b59bbae7ba6",
     currentDecoderSecret()
   );
   const image = await decryptWithPassword(

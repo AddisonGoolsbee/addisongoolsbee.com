@@ -62,7 +62,7 @@ export const WAIT_MS = 20_000;
 let waiting: ReturnType<typeof setTimeout> | undefined;
 
 const NAME_BLURB =
-  "Howdy! Took you long enough. Hidden text, a tab title, a font, a long wait, and now you finally know my real name. Don't spread it around. Same face, same guy, I just like hearing it said right.";
+  "Took you long enough. Hidden text, a tab title, a font, a long wait, and now you finally know my real name. Don't spread it around. Same face, same guy, I just like hearing it said right.";
 
 export async function name(step: number) {
   clearTimeout(waiting);

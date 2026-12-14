@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test, expect, readProbe } from "../support/fixtures";
-import { expectPortrait, SANDWICH_PORTRAIT, nameEl, openHome, typeSecret } from "../support/site";
+import { BLURB_OPENING, expectPortrait, SANDWICH_PORTRAIT, nameEl, openHome, typeSecret } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { sha256 } from "../../src/utils/cryptography";
 import type { Page } from "@playwright/test";
@@ -77,6 +77,9 @@ for (const hash of secretHashes) {
     await expect.poll(() => observableState(page), { message: "nothing observable changed", timeout: 15_000 }).not.toBe(settled);
     await page.waitForTimeout(300);
     const start = page.getByTestId("blurb-start");
-    if (await start.count()) expect((await start.textContent())!.startsWith("Howdy!"), "the blurb does not start with Howdy!").toBe(true);
+    if (await start.count()) {
+      const text = (await start.textContent())!;
+      if (text.startsWith("Howdy")) expect(text.startsWith(BLURB_OPENING), "only the home blurb opens with the greeting").toBe(true);
+    }
   });
 }
