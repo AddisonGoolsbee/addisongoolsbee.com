@@ -529,6 +529,16 @@ test.describe("from Addison's notes", () => {
     for (let n = 13; n <= 27; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
   });
 
+  test("the planets in the air hint spells out the start of its word, with no Alt in it", async ({ page }) => {
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect(page.locator('[data-hint="26"]')).toHaveText(/[a-z]_{3}/i);
+    const text = (await page.locator('[data-hint="26"]').textContent())!;
+    expect(text).not.toMatch(/\balt\b/i);
+    const stem = text.match(/([a-z]+)_{3}/i)![1].toLowerCase();
+    expect(normalize(word("juggle")).startsWith(stem)).toBe(true);
+  });
+
   test("the alias chain ends on a find, and its last answer means nothing before the last alias", async ({ page }) => {
     await openHome(page);
     await listening(page);
