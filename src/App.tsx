@@ -44,7 +44,12 @@ const worlds = Object.entries(worldModules).map(([path, load]) => {
 });
 
 
-const devRoutes = import.meta.env.DEV ? [{ path: "pocket-test", component: lazy(() => import("./pocket/test/PocketTest")) }] : [];
+const devRoutes = import.meta.env.DEV
+  ? [
+      { path: "pocket-test", component: lazy(() => import("./pocket/test/PocketTest")) },
+      { path: "juggle-skins", component: lazy(() => import("./features/juggle/preview/SkinPreview")) },
+    ]
+  : [];
 
 const Live = () => (
   <>

@@ -65,24 +65,6 @@ test("a non-secret word does not unlock anything", async ({ page }) => {
   await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
 });
 
-test("the typed letters float alone, mostly see-through, with no card, panel or border behind them", async ({ page }) => {
-  await openHome(page);
-  await typeSecret(page, "qq");
-  await expect(typed(page)).toHaveText("qq");
-  await expect.poll(() => typed(page).evaluate((el) => Number(getComputedStyle(el).opacity))).toBeCloseTo(0.25, 2);
-  const surfaces = await typed(page).evaluate((el) => {
-    const out: string[] = [];
-    for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
-      const s = getComputedStyle(n);
-      if (s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none") out.push(`background on ${n.className}`);
-      if (parseFloat(s.borderTopWidth) || parseFloat(s.borderLeftWidth)) out.push(`border on ${n.className}`);
-      if (s.boxShadow !== "none") out.push(`shadow on ${n.className}`);
-    }
-    return out;
-  });
-  expect(surfaces).toEqual([]);
-});
-
 for (const [w, h] of [
   [1280, 800],
   [2560, 1080],

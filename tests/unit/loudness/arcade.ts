@@ -4,7 +4,7 @@ import { sounds as flinch } from "../../../src/worlds/arcade/games/flinch/sound"
 import { voice as tidewarden } from "../../../src/worlds/arcade/games/tidewarden/sound";
 import { Sound as ForageSound } from "../../../src/worlds/arcade/games/forage/audio";
 import { createSound as hopspireSound } from "../../../src/worlds/arcade/games/hopspire/audio";
-import { createSound as juggleSound } from "../../../src/worlds/arcade/games/juggle/audio";
+import { createSound as juggleSound } from "../../../src/features/juggle/audio";
 import { Sound as JugsSound } from "../../../src/worlds/arcade/games/jugs/audio";
 import { AudioEngine } from "../../../src/vendor/pulsegrid/audio";
 import { renderSong, SONGS } from "../../../src/vendor/pulsegrid/songs";

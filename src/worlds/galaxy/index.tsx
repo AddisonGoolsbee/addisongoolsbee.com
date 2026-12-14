@@ -6,6 +6,7 @@ import { attachPlace, detachPlace, realmCanvas, realmHost, realmOn } from "../..
 import { REALM_CONFIG } from "../realm";
 import type { Hud } from "./game";
 import { TITLE } from "./layout";
+import { showSecretMessage } from "../../utils/message";
 
 const PAGE = "The shoal | Addison Goolsbee";
 
@@ -32,7 +33,6 @@ const Galaxy: Component = () => {
   const [lit, setLit] = createSignal(0);
   const [glints, setGlints] = createSignal(0);
   const [pop, setPop] = createSignal(0);
-  const [named, setNamed] = createSignal("");
   let root!: HTMLDivElement;
   const previous = document.title;
   const timers: number[] = [];
@@ -48,8 +48,7 @@ const Galaxy: Component = () => {
       lit: (n, _total, name) => {
         if (n > lit() && name) {
           setPop((p) => p + 1);
-          setNamed(name);
-          timers.push(window.setTimeout(() => setNamed(""), 2600));
+          showSecretMessage(name, 2600);
         }
         setLit(n);
       },
@@ -91,12 +90,6 @@ const Galaxy: Component = () => {
             </span>
           </div>
         </div>
-      </div>
-
-      <div class="absolute inset-x-0 top-[22%] flex justify-center pointer-events-none">
-        <Show when={named()} keyed>
-          {(n) => <div data-testid="galaxy-named" class="rounded-2xl bg-moonlit text-ink px-4 py-1.5 text-base font-semibold shadow-float motion-safe:animate-pop-in">{n}</div>}
-        </Show>
       </div>
 
       <div class="absolute inset-0 pointer-events-none" style={{ background: fade().color, opacity: fade().opacity, transition: `opacity ${fade().ms}ms ease-in` }} />

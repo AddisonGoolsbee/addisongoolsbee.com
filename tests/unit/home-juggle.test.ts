@@ -1,0 +1,160 @@
+import { describe, expect, test } from "vitest";
+import { wallOf } from "../../src/features/juggle/area";
+import { addAt, APEX, GRAVITY, Juggle, rng, type Area } from "../../src/features/juggle/engine";
+
+const area = (w = 600, h = 900): Area => ({ w, h, wall: () => w });
+const fresh = (seed = 7, x = 300) => new Juggle(area(), 40, seed, x);
+const kinds = (g: Juggle) => g.drain().map((e) => e.kind);
+
+function fallTo(g: Juggle, y: number) {
+  const b = g.balls[0];
+  while (b.y < y || b.vy < 0) g.advance(1 / 60);
+  return b;
+}
+
+describe("juggle engine", () => {
+  test("the first ball drops in from above the screen where it was asked to", () => {
+    const g = fresh();
+    expect(g.balls).toHaveLength(1);
+    expect(g.balls[0].x).toBe(300);
+    expect(g.balls[0].y).toBeLessThan(0);
+    expect(kinds(g)).toEqual(["add"]);
+  });
+
+  test("a click on a falling ball sends it back up to the same apex and counts one juggle", () => {
+    const g = fresh();
+    g.drain();
+    const b = fallTo(g, 700);
+    expect(g.hit(b.x, b.y)).toBe(b);
+    expect(g.juggles).toBe(1);
+    expect(kinds(g)).toEqual(["juggle"]);
+    let top = Infinity;
+    while (b.vy < 0) {
+      g.advance(1 / 120);
+      top = Math.min(top, b.y);
+    }
+    expect(top).toBeGreaterThan(APEX * 900 - 12);
+    expect(top).toBeLessThan(APEX * 900 + 12);
+  });
+
+  test("a click that misses every ball does nothing", () => {
+    const g = fresh();
+    const b = fallTo(g, 600);
+    expect(g.hit(b.x + b.r * 2, b.y)).toBeNull();
+    expect(g.juggles).toBe(0);
+  });
+
+  test("a rising ball can't be juggled again until it nears its apex, but the click is still taken", () => {
+    const g = fresh();
+    const b = fallTo(g, 700);
+    g.hit(b.x, b.y);
+    g.drain();
+    g.advance(0.05);
+    expect(g.hit(b.x, b.y)).toBe(b);
+    expect(g.juggles).toBe(1);
+    expect(kinds(g)).toEqual(["early"]);
+  });
+
+  test("hitting a ball off centre pushes it the other way", () => {
+    const g = fresh();
+    const b = fallTo(g, 700);
+    g.hit(b.x - b.r * 0.8, b.y);
+    expect(b.vx).toBeGreaterThan(0);
+  });
+
+  test("balls bounce off the left edge and off the card's edge", () => {
+    const g = new Juggle({ w: 300, h: 900, wall: () => 300 }, 40, 1, 60);
+    const b = g.balls[0];
+    b.vx = -500;
+    g.advance(0.2);
+    expect(b.x).toBeGreaterThanOrEqual(b.r);
+    expect(b.vx).toBeGreaterThan(0);
+    b.vx = 900;
+    g.advance(0.4);
+    expect(b.x + b.r).toBeLessThanOrEqual(300 + 1e-6);
+  });
+
+  test("more balls arrive on a widening schedule with no cap", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map(addAt)).toEqual([3, 8, 15, 26, 40, 60, 84, 112]);
+    const gaps = Array.from({ length: 30 }, (_, i) => addAt(i + 2) - addAt(i + 1));
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeGreaterThan(gaps[i - 1]);
+  });
+
+  test("the juggle that reaches the threshold adds a ball from the top", () => {
+    const g = fresh();
+    g.drain();
+    for (let i = 0; i < 3; i++) {
+      const b = fallTo(g, 700);
+      g.hit(b.x, b.y);
+    }
+    expect(g.balls).toHaveLength(2);
+    expect(g.balls[1].y).toBeLessThan(0);
+    expect(kinds(g)).toEqual(["juggle", "juggle", "juggle", "add"]);
+  });
+
+  test("dropping one ball makes every other one loose, unclickable and falling, then the run ends", () => {
+    const g = fresh();
+    for (let i = 0; i < 3; i++) {
+      const b = fallTo(g, 700);
+      g.hit(b.x, b.y);
+    }
+    const [first, second] = g.balls;
+    g.drain();
+    while (!first.gone && !second.gone) g.advance(1 / 60);
+    expect(g.phase).toBe("falling");
+    const other = first.gone ? second : first;
+    expect(other.loose).toBe(true);
+    expect(other.vy).toBeGreaterThanOrEqual(0);
+    expect(g.hit(other.x, other.y)).toBeNull();
+    while (g.phase !== "done") g.advance(1 / 60);
+    expect(g.balls.every((b) => b.gone)).toBe(true);
+    expect(kinds(g)).toContain("done");
+  });
+
+  test("the same seed and the same inputs replay the same run", () => {
+    const play = () => {
+      const g = fresh(99);
+      const out: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const b = g.balls.filter((x) => !x.gone).sort((a, c) => c.y - a.y)[0];
+        while (b.vy < 0 || b.y < 650) g.advance(1 / 50);
+        g.hit(b.x + 5, b.y);
+        out.push(Math.round(b.vx * 1000), g.balls.length);
+      }
+      return out;
+    };
+    expect(play()).toEqual(play());
+  });
+
+  test("gravity scales with the screen height so a run feels the same on any screen", () => {
+    const small = new Juggle(area(400, 500), 30, 3, 200);
+    const big = new Juggle(area(800, 1000), 30, 3, 200);
+    expect(big.g / small.g).toBe(2);
+    expect(small.g).toBe(GRAVITY * 500);
+  });
+
+  test("rng is deterministic and in [0, 1)", () => {
+    const a = rng(5);
+    const b = rng(5);
+    for (let i = 0; i < 100; i++) {
+      const v = a();
+      expect(v).toBe(b());
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+});
+
+describe("juggle area", () => {
+  test("the right wall follows the card's rounded left edge", () => {
+    const wall = wallOf({ left: 500, top: 100, bottom: 800, radius: 24 });
+    expect(wall(400)).toBe(500);
+    expect(wall(50)).toBe(500);
+    expect(wall(900)).toBe(500);
+    expect(wall(100)).toBeCloseTo(524);
+    expect(wall(800)).toBeCloseTo(524);
+    expect(wall(112)).toBeGreaterThan(500);
+    expect(wall(112)).toBeLessThan(524);
+    expect(wall(124)).toBe(500);
+  });
+});

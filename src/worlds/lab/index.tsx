@@ -15,8 +15,6 @@ const Lab = () => {
   const arrival = take();
   const [status, setStatus] = createSignal<LabStatus>({ held: "", field: "room", grounded: false, launches: 0, throws: 0, door: 0 });
   const [touch, setTouch] = createSignal(false);
-  const [toast, setToast] = createSignal("");
-  let toastTimer = 0;
 
   onMount(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32,18 +30,12 @@ const Lab = () => {
       arrival,
       leave: (route, handoff) => leave(navigate, route, handoff, canvas),
       shown: dissolve,
-      onToast: (text) => {
-        setToast(text);
-        clearTimeout(toastTimer);
-        toastTimer = window.setTimeout(() => setToast(""), 2600);
-      },
     });
     root.dataset.ready = "1";
     if (import.meta.env.DEV) (window as unknown as { __lab: LabScene["probe"] }).__lab = lab.probe;
   });
 
   onCleanup(() => {
-    clearTimeout(toastTimer);
     lab?.dispose();
     lab = null;
     if (import.meta.env.DEV) delete (window as unknown as { __lab?: unknown }).__lab;
@@ -76,14 +68,6 @@ const Lab = () => {
           {PLACES[status().field]}
         </div>
       </div>
-
-      <Show when={toast()}>
-        <div class="absolute top-20 inset-x-0 flex justify-center pointer-events-none px-4">
-          <p data-testid="lab-toast" role="status" class="rounded-full bg-moonlit text-ink font-display px-4 py-1.5 text-sm sm:text-base shadow-float motion-safe:animate-pop-in">
-            {toast()}
-          </p>
-        </div>
-      </Show>
 
       <Show when={touch() && status().held}>
         <button

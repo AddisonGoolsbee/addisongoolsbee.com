@@ -5,6 +5,7 @@ import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
 import { moonlight } from "../../engine/style";
 import { pocket } from "../../pocket";
+import { showSecretMessage } from "../../utils/message";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
 import { MOONLET, createMoonlet, knockMoonlet } from "./moonlet";
 import { LONGEST_FRAME, PLAYER, buildMoonPhysics } from "./physics";
@@ -27,13 +28,13 @@ import { CENTER as POD_CENTER, SEAT_EYE, TILT as POD_TILT } from "../station/pod
 import { FIND } from "./finds/defs";
 import { farEnough } from "./finds/door";
 import { createMoonFinds } from "./finds/play";
+import { buildNeighbor } from "./neighbor";
 
 export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line" | "home";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff } | { kind: "neighbour" };
 
 export interface Hud {
   root: HTMLElement;
-  toast(text: string, key?: string): void;
   fade(color: string, opacity: number, ms: number): void;
   started(): void;
   handoff(route: string, h: Handoff): void;
@@ -627,6 +628,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     feet: () => character.feet,
     marquee: (on) => stars.marquee(on),
   });
+  const neighbor = yield* buildNeighbor({ ctx, scene, world, character, sound, hud: () => hud?.root ?? null, playing: () => mode === "play", busy: () => !!grabber.held, stand });
 
   const lightTower = (index: number, strength: number) => {
     const t = towers[index];
@@ -939,7 +941,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
           const record = went > best + 0.5 && best > 0;
           best = Math.max(best, went);
           dirty = true;
-          hud?.toast(record ? `That one went ${meters(went)}. A new best.` : `That one went ${meters(went)}.`, "kick");
+          showSecretMessage(record ? `That one went ${meters(went)}. A new best.` : `That one went ${meters(went)}.`, 4200);
         }
       }
     }
@@ -1332,6 +1334,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     }
     beacon.frame();
     finds.frame(dt);
+    if (neighbor.frame(dt)) return true;
     hatchLock.frame(dt);
     padLock.frame(dt);
     placeProps(dt);
@@ -1385,6 +1388,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       onRungs(h);
     },
     finds: () => finds.probe(),
+    neighbor: () => neighbor.probe(),
     moonlet: () => [...physics.moonletBody.position.toArray(), ...physics.moonletBody.velocity.toArray()],
     signBase: () => [...view.signBase],
     card: (p: number[]) => card.localToWorld(new THREE.Vector3(p[0], p[1], p[2])).toArray(),
@@ -1413,7 +1417,10 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (entry.kind === "cold") look.set(0, restPitch);
     else if (entry.h.edge === "moon-pad") descend(entry.h);
     else if (entry.h.edge === "pod") podIn(entry.h);
-    else onRungs(entry.h);
+    else if (entry.h.edge === "neighbor-door") {
+      neighbor.arrive(entry.h);
+      mode = "play";
+    } else onRungs(entry.h);
   };
 
   yield;
@@ -1425,6 +1432,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     leave() {
       persist();
       finds.leave();
+      neighbor.leave();
       grabber.release();
       character.hideShadow();
       touchShown = true;
@@ -1467,6 +1475,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       alive = false;
       offImpact();
       finds.dispose();
+      neighbor.dispose();
       hatchLock.dispose();
       padLock.dispose();
       beacon.dispose();

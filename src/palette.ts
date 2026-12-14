@@ -37,6 +37,8 @@ export const ramps = {
   gold: ["#fffdf6", "#ffe07a", "#ffcf3f", "#f2bd2c", "#e8ab17", "#b98a00"],
   moon: ["#fffdf6", "#fff1c9", "#efe0b8"],
   leather: ["#e0b47c", "#c99358", "#b07a40", "#8f5e2e", "#6e4522", "#4b2d16"],
+  leaf: ["#c7e87f", "#a6d96a", "#86c95a", "#69b54b", "#52a043", "#3f8a3b", "#2f7333", "#245b2b"],
+  clay: ["#e8a27a", "#d9875c", "#c46f45", "#a85a37", "#86452b", "#5a2f1e"],
 } as const;
 
 export const berryPlanet = {
