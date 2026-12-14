@@ -146,6 +146,28 @@ export const shade = (t: Tint, k: number): [number, number, number] => {
   return [v.x * k, v.y * k, v.z * k];
 };
 
+export function sparkTexture(size = 128) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const c = size / 2;
+  for (const [sx, sy, a] of [[1, 0.06, 1], [0.06, 1, 1], [0.32, 0.32, 0.9]] as const) {
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.scale(sx, sy);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, c);
+    g.addColorStop(0, `rgba(255,255,255,${a})`);
+    g.addColorStop(0.25, `rgba(255,240,200,${a * 0.6})`);
+    g.addColorStop(1, "rgba(255,240,200,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(-c, -c, size, size);
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function radialTexture(stops: [number, string][], size = 128) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;

@@ -53,4 +53,20 @@ describe("leaving and the little moon", () => {
     expect([tagged, found, clean]).toEqual([true, true, true]);
     expect(far).toBeGreaterThan(8);
   });
+
+  it("a rock in view glints within a few seconds of landing", () => {
+    const s = fresh("none");
+    const probe = (window as unknown as { __moon: { glint(): { on: number | null; shown: number } } }).__moon;
+    let peak = 0;
+    let rock: number | null = null;
+    s.w.wait(4, () => {
+      const g = probe.glint();
+      if (g.shown > peak) [peak, rock] = [g.shown, g.on];
+      return false;
+    });
+    console.log("GLINT", { peak, rock });
+    s.p.dispose();
+    expect(rock).not.toBeNull();
+    expect(peak).toBeGreaterThan(0.8);
+  });
 });

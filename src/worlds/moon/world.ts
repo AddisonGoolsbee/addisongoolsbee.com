@@ -11,7 +11,7 @@ import { buildLoft, buildRope, buildRopeFoot } from "./scene/loft";
 import { buildStage } from "./finds/stage";
 import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
-import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
+import { faceted, jitter, mix, shade, sparkTexture, toon } from "./scene/look";
 import { MOONLET, MOONLET_SIDE } from "./moonlet";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
@@ -203,9 +203,8 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(moundGroup);
   const moundBase = scale(moundUp, surfaceRadius(moundUp));
 
-
-  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture([[0, "rgba(255,255,255,1)"], [0.2, "rgba(255,244,214,0.7)"], [1, "rgba(255,244,214,0)"]]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-  glint.scale.setScalar(0.5);
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), color: "#ffb21f", transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
+  glint.renderOrder = 5;
   scene.add(glint);
 
   const homeRing = toon({ color: "starlight", glow: 0.3 }) as Tower["glow"];

@@ -59,7 +59,7 @@ const REFUSAL = 0.75;
 const SLICE = 1 / 30;
 const MOONLET_SIGHT = 90;
 const HOME_RISE = 1.3;
-const GLINTS = 5;
+const GLINT_RANGE = 26;
 const GLINT_EVERY = 2.6;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
 type Goal = (typeof GOALS)[number];
@@ -413,6 +413,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let flare = 0;
   let chimeIn = 0;
   const touched = new Set<Body>();
+  let glintBeat = -1;
+  let glintOn: Body | null = null;
   let tags = 0;
   const moonletAimed = () => {
     if (riding) return false;
@@ -1071,14 +1073,30 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       chimeIn = 1.4;
       sound.chime(physics.moonletBody.position, 1 - near / 30);
     }
-    const shine = physics.loose.filter((l) => l.kind === "rock" && l.index < GLINTS && !touched.has(l.body));
-    const g = shine.length ? shine[Math.floor(time / GLINT_EVERY) % shine.length] : null;
+    const beat = Math.floor(time / GLINT_EVERY);
+    if (beat !== glintBeat) {
+      glintBeat = beat;
+      const look = camera.getWorldDirection(new THREE.Vector3());
+      const seen = physics.loose.filter((l) => {
+        if (l.kind !== "rock" || touched.has(l.body)) return false;
+        const to = l.body.position.clone().sub(camera.position);
+        const d = to.length();
+        if (d > GLINT_RANGE || to.dot(look) < d * 0.7) return false;
+        const block = world.raycast(camera.position, to.divideScalar(d), d, (b) => solid(b) && b !== l.body);
+        return !block || block.distance > d - 0.4;
+      });
+      glintOn = seen.length ? seen[beat % seen.length].body : null;
+    }
     const phase = (time % GLINT_EVERY) / GLINT_EVERY;
-    view.glint.visible = !!g && !reducedMotion;
-    if (g) {
-      view.glint.position.copy(g.body.position).addScaledVector(g.body.position.clone().normalize(), 0.25);
-      view.glint.material.opacity = Math.max(0, Math.sin(Math.min(1, phase * 4) * Math.PI));
-      view.glint.material.rotation = phase * 3;
+    const shine = Math.max(0, Math.sin(Math.min(1, phase * 3) * Math.PI));
+    view.glint.visible = !!glintOn && !reducedMotion;
+    for (const l of physics.loose) if (l.kind === "rock") ((l.object as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uGlow.value = l.body === glintOn && !reducedMotion ? 0.7 * shine : 0;
+    if (glintOn) {
+      const d = glintOn.position.distanceTo(camera.position);
+      view.glint.position.copy(glintOn.position).addScaledVector(glintOn.position.clone().normalize(), 0.25);
+      view.glint.scale.setScalar(0.9 + d * 0.08);
+      view.glint.material.opacity = shine;
+      view.glint.material.rotation = phase * 2;
     }
     flare = Math.max(0, flare - dt / 1.2);
     (view.moonlet.material as THREE.ShaderMaterial).uniforms.uGlow.value = 0.12 + 1.3 * flare;
@@ -1316,6 +1334,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     cardSize: () => [stars.cardSize.width, stars.cardSize.height],
     prints: () => [prints.mesh, view.trail.mesh],
     surface: () => view.surface,
+    glint: () => ({ on: glintOn ? physics.loose.find((l) => l.body === glintOn)?.index ?? -1 : null, shown: view.glint.visible ? view.glint.material.opacity : 0 }),
     loft: () => ({ arrive: loftArrive.toArray(), grip: loft.grip.getWorldPosition(new THREE.Vector3()).toArray(), foot: view.foot.grip.getWorldPosition(new THREE.Vector3()).toArray(), end: loftEnd.toArray(), up: loftUp.toArray() }),
   };
   const onRungs = (h: Handoff) => {
