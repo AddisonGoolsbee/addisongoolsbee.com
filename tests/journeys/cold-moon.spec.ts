@@ -223,6 +223,12 @@ test("cold play on the moon with real input", async ({ page }, info: TestInfo) =
   });
 
   await step("10-locked-pad-jump", async () => {
+    if (page.url().endsWith("/moon")) {
+      const home = page.getByText("← Home", { exact: true }).last();
+      if (PHONE) await home.tap();
+      else await home.click();
+      await expect(page).not.toHaveURL(/\/moon$/, { timeout: 20_000 });
+    }
     await toMoon(page);
     hand = await Hand.on(page, info);
     expect(await hand.walkTo(PAD, 0.7, { run: true, limit: 120_000 })).toBe(true);
