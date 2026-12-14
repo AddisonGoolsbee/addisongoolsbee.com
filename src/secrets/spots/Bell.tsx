@@ -29,10 +29,10 @@ export function bellSpot(card: { left: number; top: number; width: number; heigh
 
 export const BELL_PARTIALS = [1, 2.76, 5.4, 8.93];
 
-const ring = (strength: number) =>
+export const ring = (strength: number) =>
   play("card.bell", (ctx, dest, t) => {
     const out = ctx.createGain();
-    out.gain.value = 0.18 * Math.min(1, 0.35 + strength);
+    out.gain.value = 0.08 * Math.min(1, 0.35 + strength);
     out.connect(dest);
     BELL_PARTIALS.forEach((k, i) => {
       const osc = ctx.createOscillator();

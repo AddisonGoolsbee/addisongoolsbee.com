@@ -1,6 +1,6 @@
 import type { CueOptions } from "../../../src/engine/sound";
 
-export type Category = "tick" | "typing" | "feedback" | "impact" | "event" | "music";
+export type Category = "tick" | "typing" | "feedback" | "impact" | "event" | "music" | "ambience";
 
 export interface Entry {
   id: string;

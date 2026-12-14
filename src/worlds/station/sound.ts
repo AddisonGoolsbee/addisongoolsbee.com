@@ -23,6 +23,30 @@ export type Cue =
   | "spin"
   | "launch";
 
+const TRIM: Record<Cue, number> = {
+  click: 14.5,
+  stop: 11.8,
+  clunk: 3.9,
+  bolt: 4.4,
+  deny: 13.6,
+  relief: 8,
+  equal: 5.4,
+  rumble: 18.1,
+  breaker: 5.9,
+  trip: 5.2,
+  dead: 38.2,
+  pry: 20.2,
+  clatter: 15.2,
+  pickup: 16.9,
+  whoosh: 19.7,
+  thud: 8.7,
+  chirp: 18.2,
+  purr: 12.9,
+  beep: 15.2,
+  spin: 10.8,
+  launch: 7.3,
+};
+
 export class StationSound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -99,14 +123,14 @@ export class StationSound {
   setHiss(level: number, pitch = 1) {
     if (!this.ctx || !this.hiss) return;
     const t = this.ctx.currentTime;
-    this.hiss.gain.gain.setTargetAtTime(Math.min(0.5, level * 0.5), t, 0.08);
+    this.hiss.gain.gain.setTargetAtTime(Math.min(0.076, level * 0.076), t, 0.08);
     this.hiss.filter.frequency.setTargetAtTime(1800 + 2600 * pitch, t, 0.1);
   }
 
   setHum(level: number) {
     if (!this.ctx || !this.hum) return;
     const t = this.ctx.currentTime;
-    this.hum.gain.gain.setTargetAtTime(level * 0.16, t, 0.4);
+    this.hum.gain.gain.setTargetAtTime(level * 0.12, t, 0.4);
     this.hum.osc[0].frequency.setTargetAtTime(50 + level * 8, t, 0.6);
   }
 
@@ -147,9 +171,12 @@ export class StationSound {
 
   play(cue: Cue, strength = 1, at?: XYZ) {
     if (!this.ctx) return;
-    const out = this.audio.place(this.master, at);
-    if (!out) return;
-    this.out = out;
+    const placed = this.audio.place(this.master, at);
+    if (!placed) return;
+    const trim = this.ctx.createGain();
+    trim.gain.value = 10 ** (TRIM[cue] / 20);
+    trim.connect(placed);
+    this.out = trim;
     const s = Math.max(0.05, Math.min(1.5, strength));
     switch (cue) {
       case "click":

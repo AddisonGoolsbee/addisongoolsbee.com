@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { capture, level, offlineSite, type Level } from "../support/loudness";
 import type { Category, Entry } from "./loudness/kit";
 
-const TARGET: Record<Category, number> = { tick: -40, typing: -34, feedback: -32, impact: -30, event: -26, music: -32 };
+const TARGET: Record<Category, number> = { tick: -40, typing: -34, feedback: -32, impact: -30, event: -26, music: -32, ambience: -42 };
 const TOLERANCE = 3;
 
 let all: Entry[] = [];
