@@ -1,8 +1,10 @@
 import * as THREE from "three";
-import { palette } from "../../../palette";
+import { berryPlanet, palette, rgb as paletteRgb } from "../../../palette";
 import type { Kit } from "./cabinet";
 import { FLOOR_R, GAPS, inGap } from "./site";
 import { BOARD_SIZE, canvasTexture, floorTexture, paintBoard, signTexture, type Score } from "./textures";
+
+const RING = paletteRgb(berryPlanet.lit).map((v) => Math.round(v * 255)).join(",");
 
 export const RAIL_H = 0.8;
 export const RAIL_POSTS = 36;
@@ -238,10 +240,10 @@ export function buildDoor(kit: Kit) {
       if (t - last < 1 / fps) return;
       last = t;
       const g = pc.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, "#05070f");
-      g.addColorStop(0.5, "#2a1240");
-      g.addColorStop(0.82, "#7a1f45");
-      g.addColorStop(1, palette.berry);
+      g.addColorStop(0, palette.space);
+      g.addColorStop(0.5, palette[berryPlanet.deep]);
+      g.addColorStop(0.82, palette[berryPlanet.base]);
+      g.addColorStop(1, palette[berryPlanet.light]);
       pc.fillStyle = g;
       pc.fillRect(0, 0, 128, 256);
       for (const [x, y, s] of SKY_STARS) {
@@ -250,7 +252,7 @@ export function buildDoor(kit: Kit) {
       }
       for (let i = 0; i < 4; i++) {
         const u = (i / 4 + t * 0.1) % 1;
-        pc.strokeStyle = `rgba(255,140,170,${0.4 * (1 - u)})`;
+        pc.strokeStyle = `rgba(${RING},${0.4 * (1 - u)})`;
         pc.lineWidth = 2;
         pc.beginPath();
         pc.ellipse(64, 256 - u * 150, 60 * (1 - u * 0.6), 8, 0, 0, Math.PI * 2);

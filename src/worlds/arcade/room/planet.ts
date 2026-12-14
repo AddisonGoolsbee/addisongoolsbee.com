@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { box, convex, sphere, type World } from "../../../engine/physics3d";
 import { hash, paint } from "../../../engine/style";
-import { palette } from "../../../palette";
+import { berryPlanet, palette } from "../../../palette";
+import { lathe, part, rgb } from "../../../engine/style/shapes";
 import { lowPoly } from "./props";
 import { FLOOR_R, GAP, PLANET, SPIRE, STAIRS, around, planetCenter, stairs } from "./site";
 
@@ -17,7 +18,7 @@ function surface() {
   });
   const geo = new THREE.LatheGeometry(profile, 72).toNonIndexed();
   geo.computeVertexNormals();
-  const tones = (["plum-deep", "plum", "portal"] as const).map((n) => new THREE.Color(palette[n]));
+  const tones = [berryPlanet.deep, berryPlanet.base, berryPlanet.light].map((n) => new THREE.Color(palette[n]));
   paint(geo, tones[1], 0.08, (c) => {
     const d = c.clone().normalize();
     const k = hash(d.x * 5, d.y * 5, d.z * 5);
@@ -106,8 +107,8 @@ const STONES = [
 
 function stones() {
   const group = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: palette["plum-deep"], flatShading: true });
-  const shard = new THREE.MeshLambertMaterial({ color: palette.berry, flatShading: true });
+  const mat = new THREE.MeshLambertMaterial({ color: palette[berryPlanet.deep], flatShading: true });
+  const shard = new THREE.MeshLambertMaterial({ color: palette[berryPlanet.shard], flatShading: true });
   const solids = STONES.filter(([a]) => Math.abs(Math.atan2(Math.sin(a - GAP.angle), Math.cos(a - GAP.angle))) > 0.5).flatMap(([a, r, size], i) => {
     const ground = new THREE.Vector3(...around(a, r)).sub(new THREE.Vector3(...planetCenter())).setLength(PLANET.radius).add(new THREE.Vector3(...planetCenter()));
     const out = ground.clone().sub(new THREE.Vector3(...planetCenter())).normalize();
@@ -128,15 +129,77 @@ function stones() {
   return { group, solids };
 }
 
+const BELT = { half: 5 * (Math.PI / 180), lift: 0.08, lamps: 24, chase: 3, rate: 6 };
+const LAMP_R = 1.4;
+
+function belt() {
+  const R = PLANET.radius + BELT.lift;
+  const steps = 4;
+  const profile = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+    const t = Math.PI / 2 + BELT.half - (2 * BELT.half * i) / steps;
+    return [R * Math.sin(t), R * Math.cos(t)];
+  });
+  const band = new THREE.Mesh(part(lathe(profile, 72), rgb(berryPlanet.belt), { jitter: 0.05, seed: 9 }), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  band.position.set(...planetCenter());
+  const dome = lathe([[0, 0], [LAMP_R, 0], [LAMP_R, 0.02], [LAMP_R * 0.7, 0.04], [0, 0.05]], 10);
+  const lamps = new THREE.InstancedMesh(dome, new THREE.MeshBasicMaterial(), BELT.lamps);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const one = new THREE.Vector3(1, 1, 1);
+  for (let i = 0; i < BELT.lamps; i++) {
+    const a = (i / BELT.lamps) * Math.PI * 2;
+    const n = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    lamps.setMatrixAt(i, m.compose(n.clone().multiplyScalar(R), q.setFromUnitVectors(UP, n), one));
+  }
+  lamps.position.set(...planetCenter());
+  const lit = new THREE.Color(palette[berryPlanet.lit]);
+  const dark = new THREE.Color(palette[berryPlanet.bulb]);
+  let phase = -1;
+  const light = (k: number) => {
+    if (k === phase) return;
+    phase = k;
+    for (let i = 0; i < BELT.lamps; i++) lamps.setColorAt(i, i % BELT.chase === k ? lit : dark);
+    lamps.instanceColor!.needsUpdate = true;
+  };
+  light(0);
+  const group = new THREE.Group();
+  group.add(band, lamps);
+  return { group, update: (t: number, calm: boolean) => light(calm ? 0 : Math.floor(t * BELT.rate) % BELT.chase) };
+}
+
+const MOONLET = { r: PLANET.radius * 0.22, orbit: PLANET.radius * 1.6, rise: PLANET.radius * 0.45, speed: 0.05 };
+
+function moonlet() {
+  const mesh = new THREE.Mesh(lowPoly(new THREE.IcosahedronGeometry(MOONLET.r, 0), MOONLET.r * 0.3, 31), new THREE.MeshLambertMaterial({ color: palette[berryPlanet.moonlet], flatShading: true }));
+  const c = new THREE.Vector3(...planetCenter());
+  return {
+    mesh,
+    update(t: number) {
+      const o = 1.2 + t * MOONLET.speed;
+      mesh.position.set(c.x + Math.cos(o) * MOONLET.orbit, c.y + Math.sin(o) * MOONLET.rise, c.z + Math.sin(o) * MOONLET.orbit);
+      mesh.rotation.set(o * 1.7, o * 2.1, 0);
+    },
+  };
+}
+
 export function buildPlanet(physics: World) {
   const group = new THREE.Group();
   const s = spire();
   const f = flight();
   const r = stones();
-  group.add(surface(), s.group, f.group, r.group);
+  const b = belt();
+  const moon = moonlet();
+  moon.update(0);
+  group.add(surface(), s.group, f.group, r.group, b.group, moon.mesh);
   physics.add({ shape: sphere(PLANET.radius), kind: "static", position: new THREE.Vector3(...planetCenter()), friction: 0.9 });
   physics.add({ shape: s.hull.shape, kind: "static", position: s.hull.center, friction: 0.7 });
   for (const b of f.solids) physics.add({ shape: box(b.size.x, b.size.y, b.size.z), kind: "static", position: b.at, quaternion: f.turn, friction: 0.8 });
   for (const b of r.solids) physics.add({ shape: sphere(b.r), kind: "static", position: b.at, friction: 0.8 });
-  return group;
+  return {
+    group,
+    update(t: number, calm: boolean) {
+      b.update(t, calm);
+      if (!calm) moon.update(t);
+    },
+  };
 }
