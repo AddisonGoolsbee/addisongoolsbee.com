@@ -90,7 +90,6 @@ const NAMES: Record<string, string> = {
   sandwich: "Lunch Break",
   past: "The Past",
   party: "Party Mode",
-  link: "A Link",
   mask: "Blurry",
   rainbow: "Rainbow Name",
   emoji: "Emoji Sky",
