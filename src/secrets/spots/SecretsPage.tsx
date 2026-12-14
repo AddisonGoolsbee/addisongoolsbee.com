@@ -5,7 +5,7 @@ import { unseal } from "../places";
 import { wordUnlock } from "../words";
 import { clues, morse, numbers, shifted, spread, tape } from "./pageChain";
 import { wholePage } from "../wholePage";
-import { showSecretMessage } from "../../utils/message";
+import { messagesHeld, messageVisible, showSecretMessage } from "../../utils/message";
 import Machine from "./Machine";
 
 const BLINK_MS = 450;
@@ -58,10 +58,26 @@ function letters(root: HTMLElement, word: string) {
 export const HINTS = 27;
 export const WAYS_IN: [number, string?][] = [[13], [14], [15], [16], [17], [18, "moon"], [19, "moon"], [20, "galaxy"], [21, "station"], [22, "station"], [23, "station"], [24, "lighthouse"], [25, "backstage"], [26], [27]];
 
+export const WAYS_IN_NOTE = "A new way in is on the secrets page.";
+const NOTE_STORE = "ways-in-note";
 const RINGS = new Set(WAYS_IN.flatMap(([, after]) => (after ? [wordUnlock(after)] : [])));
+let noteTimer: number | undefined;
+function tellWaysIn() {
+  if (!localStorage.getItem(NOTE_STORE)) return;
+  if (location.pathname !== "/" || document.hidden || messageVisible() || messagesHeld()) return void (noteTimer = window.setTimeout(tellWaysIn, 700));
+  localStorage.removeItem(NOTE_STORE);
+  showSecretMessage(WAYS_IN_NOTE, 5000);
+}
+const noteSoon = () => {
+  clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(tellWaysIn, 3500);
+};
 pocket.on("discover", ({ id }) => {
-  if (RINGS.has(id)) setTimeout(() => showSecretMessage("A new way in is on the secrets page.", 4000), 3500);
+  if (!RINGS.has(id)) return;
+  localStorage.setItem(NOTE_STORE, "1");
+  noteSoon();
 });
+if (localStorage.getItem(NOTE_STORE)) noteSoon();
 export const LINGER_MS = 60_000;
 
 export default function SecretsPage(props: { title?: HTMLElement }) {

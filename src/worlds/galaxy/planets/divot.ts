@@ -168,7 +168,7 @@ export const divot: Planet = {
     const strike = (speed: number, aim: Vector3) => {
       b.world.gravityAt(ball.position, up).negate().normalize();
       dirn.copy(aim).projectOnPlane(up);
-      if (dirn.lengthSq() < 1e-6) dirn.copy(b.character.heading(new Vector3())).projectOnPlane(up);
+      if (dirn.length() < BALL.radius) dirn.copy(b.character.heading(new Vector3())).projectOnPlane(up);
       dirn.normalize();
       ball.wake();
       ball.velocity.copy(dirn).multiplyScalar(speed).addScaledVector(up, HIT.lift);

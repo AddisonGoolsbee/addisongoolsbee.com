@@ -216,12 +216,12 @@ const labEntries: Entry[] = [labOf("impact", "impact", (s) => s.impact(8, 1)), l
 
 const galaxyOf = group("galaxy", galaxy, (s) => s.dispose());
 const galaxyEntries: Entry[] = [
-  galaxyOf("jump", "impact", (s) => s.jump()),
+  galaxyOf("jump", "typing", (s) => s.jump()),
   galaxyOf("long", "impact", (s) => s.long()),
   galaxyOf("high", "impact", (s) => s.high()),
-  galaxyOf("spin", "impact", (s) => s.spin()),
-  galaxyOf("pound", "impact", (s) => s.pound()),
-  galaxyOf("slam", "impact", (s) => s.slam(1)),
+  galaxyOf("spin", "typing", (s) => s.spin()),
+  galaxyOf("pound", "typing", (s) => s.pound()),
+  galaxyOf("slam", "typing", (s) => s.slam(1)),
   galaxyOf("kick", "impact", (s) => s.kick()),
   galaxyOf("hard land", "impact", (s) => s.land(10)),
   galaxyOf("bounce", "impact", (s) => s.bounce()),
@@ -232,6 +232,19 @@ const galaxyEntries: Entry[] = [
   galaxyOf("crumble", "impact", (s) => s.crumble()),
   galaxyOf("click", "tick", (s) => s.click()),
   galaxyOf("petal", "feedback", (s) => s.petal(true)),
+  ...([
+    ["divot:cup:0", "feedback"],
+    ["divot:cup:1", "feedback"],
+    ["divot:cup:2", "feedback"],
+    ["wick:rattle", "tick"],
+    ["wick:pop", "impact"],
+    ["squall:hit", "impact"],
+    ["squall:bonk", "feedback"],
+    ["orrery:tick", "tick"],
+    ["orrery:chime", "feedback"],
+    ["divot:hit:putt", "feedback"],
+    ["divot:hit:drive", "feedback"],
+  ] as [string, Category][]).map(([e, c]) => galaxyOf(e, c, (s) => s.cue(e))),
 ];
 
 const vaultOf = group(

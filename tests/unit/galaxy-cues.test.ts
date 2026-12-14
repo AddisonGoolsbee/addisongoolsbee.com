@@ -7,12 +7,12 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { GLOWER, createGlower, glowerMesh } from "../../src/worlds/galaxy/kit/e-glower";
 import { LID } from "../../src/worlds/galaxy/kit/cues-lid";
-import { lift, on, rotateDir } from "../../src/worlds/galaxy/kit/place";
+import { lift, on, perpendicular, rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
-import { BALL, GATE, HIT, TEE, cupSpot } from "../../src/worlds/galaxy/planets/divot";
+import { BALL, DISC, GATE, HIT, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
 function setup(ids: string[]) {
@@ -31,7 +31,7 @@ function setup(ids: string[]) {
     }
   };
   const heard = (e: string) => notes.filter(([, n]) => n === e).map(([t]) => t);
-  return { world, runtime, character, tick, notes, heard, glints };
+  return { world, runtime, character, moves, tick, notes, heard, glints };
 }
 
 describe("Wick's loose lid", () => {
@@ -234,5 +234,101 @@ describe("Divot's gated cup", () => {
 
   it("takes a spin putt from 2 to 4 m struck as the gate drops", () => {
     for (const m of [2, 3, 4]) expect(putt(m)).toBe("010");
+  });
+});
+
+describe("Divot's ground pound", () => {
+  type Ground = "globe" | "disc";
+  type How = "stand" | "run";
+  const pound = (ground: Ground, metres: number, bearing: number, how: How = "stand") => {
+    const s = setup(["divot"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    if (ground === "disc") ball.teleport(discTee().at, ball.quaternion);
+    s.tick({}, 60);
+    const at = ball.position.clone();
+    const up = ground === "disc" ? DISC.up.clone() : at.clone().sub(DIVOT.center).normalize();
+    const way = rotateDir(perpendicular(up), up, bearing);
+    const back = how === "stand" ? metres : 2.6;
+    const spot =
+      ground === "disc"
+        ? { at: at.clone().addScaledVector(up, -BALL.radius).addScaledVector(way, back), up }
+        : on(DIVOT.center, DIVOT.radius, rotateDir(up, up.clone().cross(way), back / DIVOT.radius));
+    s.runtime.last = "divot";
+    s.runtime.land(spot);
+    s.tick({}, 20);
+    const c = s.character;
+    const face = () => {
+      const line = ball.position.clone().sub(c.feet).projectOnPlane(c.up).normalize();
+      c.yaw = Math.atan2(c.forward.clone().cross(line).dot(c.up), c.forward.dot(line));
+    };
+    face();
+    const z = how === "run" ? 1 : 0;
+    if (how === "run")
+      for (let k = 0; k < 240 && c.feet.clone().sub(ball.position).projectOnPlane(c.up).length() > metres; k++) {
+        face();
+        s.tick({ z: 1 });
+      }
+    const slam: { feet?: Vector3; ball?: Vector3; v?: Vector3 } = {};
+    s.moves.on((e) => {
+      if (e.kind === "slam") {
+        slam.feet = e.point.clone();
+        slam.ball = ball.position.clone();
+        slam.v = ball.velocity.clone();
+      }
+    });
+    s.tick({ z, jump: true }, 6);
+    s.tick({ z }, 8);
+    s.tick({ z, crouch: true }, 4);
+    for (let k = 0; k < 90 && !slam.feet; k++) s.tick();
+    s.tick({}, 30);
+    const from = slam.feet ?? c.feet;
+    const ballAt = slam.ball ?? ball.position.clone();
+    const go = (slam.v ?? new Vector3()).clone().projectOnPlane(up).normalize();
+    return {
+      drive: s.heard("divot:hit:drive").length,
+      gap: from.clone().sub(ballAt).projectOnPlane(up).length(),
+      moved: ball.position.distanceTo(at),
+      ahead: go.dot(c.heading(new Vector3()).projectOnPlane(up).normalize()),
+      away: go.dot(ballAt.clone().sub(from).projectOnPlane(up).normalize()),
+    };
+  };
+
+  const bearings = [0, 1, 2, 3, 4, 5].map((a) => (a * Math.PI) / 3);
+
+  for (const ground of ["globe", "disc"] as Ground[])
+    it(`drives the ball away from you along the ground from a pound landed anywhere within reach on the ${ground}`, () => {
+      let n = 0;
+      for (const how of ["stand", "run"] as How[])
+        for (const m of [0.2, 0.5, 0.8, 1.1, 1.4])
+          for (const a of bearings) {
+            const r = pound(ground, m, a, how);
+            if (r.gap > HIT.reach) continue;
+            n++;
+            expect(r.drive, `${how} ${m} m at ${a.toFixed(1)} landed ${r.gap.toFixed(2)} m off`).toBe(1);
+            expect(r.gap < BALL.radius ? r.ahead : r.away).toBeGreaterThan(0.9);
+          }
+      expect(n).toBeGreaterThan(50);
+    });
+
+  it("leaves the ball alone from a pound clearly out of reach", () => {
+    let n = 0;
+    for (const ground of ["globe", "disc"] as Ground[])
+      for (const a of bearings) {
+        const r = pound(ground, 2.2, a);
+        if (r.gap < HIT.reach + 0.5) continue;
+        n++;
+        expect(r.drive).toBe(0);
+        expect(r.moved).toBeLessThan(0.02);
+      }
+    expect(n).toBeGreaterThan(8);
+  });
+
+  it("drives the ball the way you face from a pound landed on top of it", () => {
+    for (const ground of ["globe", "disc"] as Ground[])
+      for (const a of bearings) {
+        const r = pound(ground, 0, a);
+        expect(r.drive).toBe(1);
+        expect(r.ahead).toBeGreaterThan(0.95);
+      }
   });
 });
