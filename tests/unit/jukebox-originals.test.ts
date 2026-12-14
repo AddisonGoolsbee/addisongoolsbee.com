@@ -6,13 +6,7 @@ let ui: AudioNode;
 let playCues: typeof import("../../src/features/jukebox/cues").playCues;
 
 beforeAll(async () => {
-  const ctx = await offlineSite();
-  ui = ctx.ui;
-  ctx.createStereoPanner = function (this: BaseAudioContext) {
-    const g = this.createGain();
-    g.gain.value = Math.SQRT1_2;
-    return Object.assign(g, { pan: this.createGain().gain }) as unknown as StereoPannerNode;
-  };
+  ui = (await offlineSite()).ui;
   playCues = (await import("../../src/features/jukebox/cues")).playCues;
 });
 
@@ -25,7 +19,7 @@ const songs: [string, () => Promise<() => Cue[]>][] = [
   ["tin-parade", async () => (await import("../../src/features/jukebox/originals/tin-parade")).tinParadeCues],
 ];
 
-const SONG = -37;
+const SONG = -36;
 
 describe.each(songs)("%s", (id, load) => {
   let cues: Cue[];

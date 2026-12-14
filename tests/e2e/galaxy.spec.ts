@@ -1,5 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl, secretMessage } from "../support/site";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, until } from "../support/realm";
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
@@ -63,10 +64,6 @@ async function handIn(page: Page, handoff: Handed) {
 
 const fromWick = async (page: Page) => Math.hypot(...(await stat(page, "pos"))!.split(" ").map(Number));
 
-const LONG = 600_000;
-const STREAM_FRAMES = 3_000;
-const RIDE_FRAMES = 900;
-
 const gameTime = (page: Page) => page.evaluate(() => window.__galaxy!.observe().t);
 
 async function waitGame(page: Page, seconds: number) {
@@ -79,34 +76,6 @@ async function leaveBy(page: Page, bloom: string) {
   await waitGame(page, 0.4);
   await expect(world(page)).toHaveAttribute("data-grounded", "true");
   await jump(page);
-}
-
-interface Realm {
-  frame: number;
-  loaded: string[];
-  ready: string[];
-  current: string;
-  deaths: number;
-}
-
-const realm = (page: Page) =>
-  page.evaluate((): Realm => {
-    const s = window.__realm!.stats();
-    const deaths = Number(document.querySelector("[data-testid=galaxy-world]")?.getAttribute("data-deaths") ?? 0);
-    return { frame: s.frame, loaded: s.loaded, ready: s.ready, current: s.current, deaths };
-  });
-
-async function until(page: Page, what: string, done: (s: Realm) => boolean, frames: number) {
-  let s = await realm(page);
-  const first = s.frame;
-  let deaths = s.deaths;
-  while (!done(s)) {
-    expect(s.frame - first, `${what} within ${frames} frames`).toBeLessThan(frames);
-    await page.waitForTimeout(250);
-    s = await realm(page);
-    deaths = Math.max(deaths, s.deaths);
-  }
-  return { ...s, deaths };
 }
 
 async function crossTo(page: Page, place: string) {
