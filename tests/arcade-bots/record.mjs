@@ -15,7 +15,10 @@ const vite = spawn("vite", ["--host", "127.0.0.1", "--port", String(port), "--st
 console.log("vite pid", vite.pid);
 await new Promise((ok) => vite.stdout.on("data", (d) => String(d).includes("Local") && ok()));
 const base = `http://127.0.0.1:${port}`;
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROME_PATH, args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
+const full = process.env.JOURNEY_CHROME;
+const browser = full
+  ? await chromium.launch({ executablePath: full, env: { ...process.env, LD_PRELOAD: process.env.JOURNEY_PRELOAD }, args: ["--no-sandbox"] })
+  : await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROME_PATH, args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
 
 const fps = (page) =>
   page.evaluate(
