@@ -106,6 +106,7 @@ export const divot: Planet = {
     const wallQ = (a: number) => frame(cup1.up, 0).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a));
     const localMouth = mouth.clone().applyQuaternion(frame(cup1.up).invert());
     const mouthA = Math.atan2(localMouth.x, localMouth.z);
+    const lamps: Mesh[] = [];
     for (let k = 0; k < 7; k++) {
       const a = mouthA + Math.PI / 4 + 0.08 + ((Math.PI * 1.5 - 0.16) * (k + 0.5)) / 7;
       const q = wallQ(a);
@@ -114,11 +115,16 @@ export const divot: Planet = {
       const m = shaded(b.kit, new BoxGeometry(0.78, GATE.wall, 0.16), k % 2 ? "paper-dim" : "cream", 0.06);
       m.position.copy(at);
       m.quaternion.copy(q);
-      b.add(m);
+      const lamp = new Mesh(new BoxGeometry(0.66, 0.05, 0.18), b.kit.glow("gold"));
+      lamp.position.copy(at).addScaledVector(cup1.up, GATE.wall / 2 + 0.025);
+      lamp.quaternion.copy(q);
+      lamps.push(lamp);
+      b.add(m, lamp);
     }
     const gateQ = wallQ(mouthA);
-    const gateDown = cup1.at.clone().addScaledVector(mouth, GATE.radius).addScaledVector(cup1.up, -GATE.wall / 2 - 0.02);
-    const gateAt = (t: number, out: Vector3) => out.copy(gateDown).addScaledVector(cup1.up, gateLift(t) * GATE.wall);
+    const sag = R - Math.sqrt(R * R - (GATE.radius + 0.08) ** 2);
+    const gateDown = cup1.at.clone().addScaledVector(mouth, GATE.radius).addScaledVector(cup1.up, -GATE.wall / 2 - sag - 0.02);
+    const gateAt = (t: number, out: Vector3) => out.copy(gateDown).addScaledVector(cup1.up, gateLift(t) * (GATE.wall + sag));
     const gate = b.body({ shape: box(GATE.width, GATE.wall, 0.16), kind: "kinematic", position: gateAt(0, new Vector3()), quaternion: gateQ, friction: 0.6, restitution: 0.3, grabbable: false, name: "divot-gate" });
     const gateMesh = shaded(b.kit, new BoxGeometry(GATE.width, GATE.wall, 0.16), "berry", 0.06);
     b.add(gateMesh);
@@ -242,6 +248,9 @@ export const divot: Planet = {
           streakMat.opacity = 0.7 * (1 - k);
         } else struckT = -1;
       }
+      const p = (now % GATE.period) / GATE.period;
+      const lit = p < GATE.open ? Math.ceil(lamps.length * (1 - p / GATE.open)) : Math.floor((lamps.length * (p - GATE.open)) / (1 - GATE.open));
+      lamps.forEach((l, k) => (l.visible = !sunk[1] && k < lit));
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);
