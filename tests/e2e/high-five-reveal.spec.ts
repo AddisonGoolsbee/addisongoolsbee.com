@@ -33,7 +33,7 @@ async function confettiPortrait(page: Page) {
   await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
 }
 
-test("the tenth high five blows the face out from its centre, it reforms as confetti for good, and later presses blow it apart and reform it again", async ({ page }) => {
+test("the tenth high five blows the face out from its centre, it reforms as confetti for good, and later presses leave it whole", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
   const { centre } = await face(page);

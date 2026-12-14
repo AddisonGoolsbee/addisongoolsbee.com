@@ -13,60 +13,39 @@ import { honk, quack } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
-import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
-import { portraitHidesImage, portraitMoving } from "../features/portrait/ParticlePortrait";
-
+import { resetPortrait, setPortraitSwapping } from "../features/portrait/bus";
 
 const portraitLayers = () => document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]');
-const arrive = () =>
-  portraitLayers().forEach((el) => {
-    el.classList.remove("animate-slide-down-out");
-    el.classList.add("animate-slide-up");
-  });
-
-const formed = () =>
-  new Promise<void>((resolve) => {
-    const check = () => (portraitHidesImage() && portraitMoving() ? requestAnimationFrame(check) : resolve());
-    check();
-  });
-
-const hideRider = (el: HTMLElement) => {
-  delete el.dataset.settled;
-  el.classList.add("opacity-0");
-};
+const playing = (els: Iterable<HTMLElement>, name: string) =>
+  Promise.allSettled([...els].flatMap((el) => el.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith(name)).map((a) => a.finished)));
 
 let swapping = 0;
+let heading: string | null = null;
 
 export const showPortraitNow = (src: string) => {
-  const my = ++swapping;
-  const portraitSwap = beginPortraitSwap(src);
+  ++swapping;
+  heading = null;
+  setPortraitSwapping(false);
   setProfileSrc(src);
   portraitLayers().forEach((el) => {
     el.classList.remove("animate-slide-down-out", "animate-slide-up");
-    if (portraitSwap && el.hasAttribute("data-rides")) return hideRider(el);
     el.classList.add("animate-slide-up");
     el.dataset.settled = "";
   });
-  void portraitSwap
-    ?.finish()
-    .then(formed)
-    .then(() => my === swapping && arrive());
 };
 
 export const setProfileImage = async (newSrc: string) => {
-  if (newSrc === profileSrc()) return;
+  if (newSrc === (heading ?? profileSrc())) return;
+  heading = newSrc;
   const my = ++swapping;
-  const faceted = portraitHidesImage();
-  const portraitSwap = beginPortraitSwap(newSrc);
+  setPortraitSwapping(true);
   const leaving = portraitLayers();
   leaving.forEach((el) => {
     el.classList.remove("animate-slide-up");
-    if (faceted && el.hasAttribute("data-rides")) return hideRider(el);
     delete el.dataset.settled;
     el.classList.add("animate-slide-down-out");
   });
-  const out = [...leaving].flatMap((el) => el.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideDownOut")));
-  await Promise.allSettled(out.map((a) => a.finished));
+  await playing(leaving, "slideDownOut");
   if (my !== swapping) return;
 
   setProfileSrc(newSrc);
@@ -81,10 +60,15 @@ export const setProfileImage = async (newSrc: string) => {
     ),
   );
   if (my !== swapping) return;
-  await portraitSwap?.finish();
-  await formed();
+  const arriving = portraitLayers();
+  arriving.forEach((el) => {
+    el.classList.remove("animate-slide-down-out");
+    el.classList.add("animate-slide-up");
+  });
+  await playing(arriving, "slideUp");
   if (my !== swapping) return;
-  arrive();
+  heading = null;
+  setPortraitSwapping(false);
 };
 
 export { showSecretMessage };

@@ -75,44 +75,16 @@ function plough(sim: PortraitSim) {
 }
 
 describe("PortraitSim", () => {
-  it("launches every piece from below the viewport and brings it home", () => {
-    const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: false });
-    expect(homeCount(sim)).toBe(0);
-    run(sim, 1);
-    expect(Math.min(...Array.from(sim.y.subarray(0, 100)))).toBeLessThan(800);
-    expect(run(sim, 8)).toBe(0);
-    expect(homeCount(sim)).toBe(100);
-    for (let i = 0; i < 100; i++) {
-      expect(sim.x[i]).toBeCloseTo(sim.homeX(i));
-      expect(sim.y[i]).toBeCloseTo(sim.homeY(i));
-    }
-  });
-
-  it("lands the top rows before the bottom rows", () => {
-    const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: false });
-    const landed = new Float64Array(100).fill(Infinity);
-    for (let t = 0; t < 9; t += 1 / 60) {
-      step(sim);
-      for (let i = 0; i < 100; i++) if (landed[i] === Infinity && sim.mode[i] === HOME) landed[i] = t;
-    }
-    const mean = (rows: number[]) => rows.reduce((a, i) => a + landed[i], 0) / rows.length;
-    const top = Array.from({ length: 10 }, (_, i) => i);
-    const bottom = top.map((i) => 90 + i);
-    expect(mean(top)).toBeLessThan(mean(bottom));
-  });
-
   it("places everything instantly for reduced motion", () => {
     const sim = setup();
-    sim.assemble(grid(8), { launch: true, instant: true });
+    sim.assemble(grid(8));
     expect(homeCount(sim)).toBe(64);
     expect(step(sim)).toBe(0);
   });
 
   it("follows the image when the layout moves", () => {
     const sim = setup();
-    sim.assemble(grid(4), { launch: true, instant: true });
+    sim.assemble(grid(4));
     sim.setRect({ x: 300, y: 100, w: 200, h: 200 });
     expect(sim.x[0]).toBeCloseTo(300 + 0.125 * 200);
     expect(sim.y[0]).toBeCloseTo(100 + 0.125 * 200);
@@ -130,7 +102,7 @@ describe("PortraitSim", () => {
 
   it("the explosion throws every piece out from the face's centre and they spring straight home without landing", () => {
     const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
+    sim.assemble(grid(10));
     const [cx, cy] = [300, 400];
     const dist = (i: number) => Math.hypot(sim.homeX(i) - cx, sim.homeY(i) - cy);
     sim.explode();
@@ -152,90 +124,17 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
-  it("each high five scatters the face about a tenth of the way, building to a full explosion over ten quick presses", () => {
-    const once = setup();
-    once.assemble(grid(10), { launch: true, instant: true });
-    once.pulse(0.1);
-    let one = 0;
-    for (let t = 0; t < 0.5; t += 1 / 60) {
-      step(once);
-      one = Math.max(one, spread(once));
-    }
-    const full = setup();
-    full.assemble(grid(10), { launch: true, instant: true });
-    full.explode();
-    let all = 0;
-    for (let t = 0; t < 0.6; t += 1 / 60) {
-      step(full);
-      all = Math.max(all, spread(full));
-    }
-    const built = setup();
-    built.assemble(grid(10), { launch: true, instant: true });
-    const levels: number[] = [];
-    for (let k = 0; k < 10; k++) {
-      built.pulse(0.1);
-      run(built, 0.1);
-      levels.push(spread(built));
-    }
-    run(built, 0.1);
-    expect(one).toBeGreaterThan(all * 0.05);
-    expect(one).toBeLessThan(all * 0.25);
-    for (let k = 1; k < 10; k++) expect(levels[k]).toBeGreaterThan(levels[k - 1]);
-    expect(levels[4]).toBeLessThan(all * 0.7);
-    expect(spread(built)).toBeGreaterThan(all * 0.75);
-  });
-
-  it("mashing High five keeps every piece in the air and the face reforms whole the moment the presses stop", () => {
-    const sim = setup({ loose: 20 });
-    sim.assemble(grid(10), { launch: true, instant: true });
-    sim.explode();
-    let landed = false;
-    for (let k = 0; k < 60; k++) {
-      sim.pulse(0.1);
-      for (let t = 0; t < 0.1; t += 1 / 60) {
-        step(sim);
-        landed ||= grounded(sim);
-      }
-    }
-    expect(landed).toBe(false);
-    const peak = spread(sim);
-    expect(peak).toBeGreaterThan(80);
-    run(sim, 0.6);
-    expect(spread(sim)).toBeLessThan(peak * 0.4);
-    let settled = 0;
-    for (let t = 0; t < 2.5 && homeCount(sim) < 100; t += 1 / 60) {
-      step(sim);
-      settled = t;
-    }
-    expect(homeCount(sim)).toBe(100);
-    expect(settled).toBeLessThan(2);
-  });
-
-  it("presses keep pulling pieces home through a face swap", () => {
-    const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
-    sim.scatter(300, 400);
-    sim.assemble(grid(10), { launch: false, instant: false });
-    for (let k = 0; k < 10; k++) {
-      sim.pulse(0.1);
-      run(sim, 0.1);
-    }
-    expect(run(sim, 8)).toBe(0);
-    expect(homeCount(sim)).toBe(100);
-  });
-
-  it("does nothing on a press in calm mode", () => {
+  it("does not explode in calm mode", () => {
     const sim = setup();
     sim.calm = true;
-    sim.assemble(grid(10), { launch: false, instant: true });
-    sim.pulse(0.1);
+    sim.assemble(grid(10));
     sim.explode();
     expect(homeCount(sim)).toBe(100);
   });
 
   it("a pointer gust knocks only the pieces it touches loose, and they fly back home", () => {
     const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
+    sim.assemble(grid(10));
     const hit = sim.gust(120, 220, 800, 0);
     expect(hit).toBeGreaterThan(0);
     expect(hit).toBeLessThan(30);
@@ -252,11 +151,11 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
-  it("a gust through the exploded face shoves those pieces and they still spring home", () => {
+  it("a gust through the exploding face shoves those pieces and they still spring home", () => {
     const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
-    sim.pulse(0.3);
-    run(sim, 0.1);
+    sim.assemble(grid(10));
+    sim.explode();
+    run(sim, 0.3);
     expect(sim.gust(sim.x[0], sim.y[0], 1500, 0)).toBeGreaterThan(0);
     expect(run(sim, 4)).toBe(0);
     expect(homeCount(sim)).toBe(100);
@@ -264,7 +163,7 @@ describe("PortraitSim", () => {
 
   it("lets a thrown body plough through the face, and the pieces it knocks loose fly back", () => {
     const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
+    sim.assemble(grid(10));
     plough(sim);
     const row = Array.from(sim.mode.subarray(0, 10));
     expect(row.filter((m) => m !== HOME).length).toBeGreaterThan(6);
@@ -275,7 +174,7 @@ describe("PortraitSim", () => {
 
   it("confetti from another field flies through without breaking the face", () => {
     const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
+    sim.assemble(grid(10));
     const stage = stages.get(sim)!.stage;
     const { field: confetti } = stage.particles(4, { radius: 4 });
     confetti.spawn(0, 300, 190, 0, 900);
@@ -285,7 +184,7 @@ describe("PortraitSim", () => {
 
   it("leaves the face alone when a resting body sits on it or jumps across it", () => {
     const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
+    sim.assemble(grid(10));
     const stage = stages.get(sim)!.stage;
     const ball = Matter.Bodies.circle(300, 400, 30, { isStatic: true });
     stage.add(ball, { owner: "toy", layer: "moon" });
@@ -297,7 +196,7 @@ describe("PortraitSim", () => {
 
   it("leaves the face whole when layout slides a fixed body like the card across it", () => {
     const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
+    sim.assemble(grid(10));
     const stage = stages.get(sim)!.stage;
     const card = Matter.Bodies.rectangle(80, 400, 200, 300, { isStatic: true });
     stage.add(card, { owner: "furniture", layer: "button" });
@@ -308,48 +207,13 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
-  it("comes back whole through a change of face after a plough", () => {
-    const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
-    plough(sim);
-    sim.scatter(300, 400);
-    sim.assemble(grid(10), { launch: false, instant: false });
-    expect(run(sim, 8)).toBe(0);
-    expect(homeCount(sim)).toBe(100);
-    sim.assemble(grid(12), { launch: false, instant: false });
-    expect(run(sim, 8)).toBe(0);
-    expect(homeCount(sim)).toBe(144);
-  });
-
-  it("morphs into a new image, fading out surplus pieces", () => {
-    const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
-    sim.scatter(300, 400);
-    run(sim, 0.5);
-    sim.assemble(grid(6), { launch: false, instant: false });
-    expect(sim.portraitCount).toBe(36);
-    expect(run(sim, 8)).toBe(0);
-    expect(homeCount(sim)).toBe(36);
-    sim.writeDyn();
-    for (let i = 36; i < 100; i++) expect(sim.dyn[i * DYN_STRIDE + 5]).toBe(0);
-  });
-
-  it("grows into a bigger image from the existing cloud", () => {
-    const sim = setup();
-    sim.assemble(grid(4), { launch: true, instant: true });
-    sim.scatter(300, 400);
-    sim.assemble(grid(10), { launch: false, instant: false });
-    expect(run(sim, 8)).toBe(0);
-    expect(homeCount(sim)).toBe(100);
-  });
-
   it("piles loose pieces on the card and the floor and drops them when the card goes", () => {
     const sim = setup({ loose: 200 });
     const stage = stages.get(sim)!.stage;
     const card = stage.add(Matter.Bodies.rectangle(750, 400, 400, 200, { isStatic: true }), { owner: "furniture", layer: "button" });
     sim.setLedge({ y: 300, x0: 550, x1: 950 });
-    sim.assemble(grid(4), { launch: true, instant: true });
-    sim.launchLoose(grid(4), false);
+    sim.assemble(grid(4));
+    sim.launchLoose();
     run(sim, 10);
     const loose = Array.from({ length: 200 }, (_, k) => sim.looseStart + k);
     expect(loose.every((i) => sim.mode[i] === REST)).toBe(true);
@@ -375,8 +239,8 @@ describe("PortraitSim", () => {
     const sim = setup({ loose: 100 });
     sim.calm = true;
     sim.setLedge({ y: 300, x0: 500, x1: 900 });
-    sim.assemble(grid(4), { launch: true, instant: true });
-    sim.launchLoose(grid(4), true);
+    sim.assemble(grid(4));
+    sim.launchLoose();
     const onLedge = Array.from({ length: 100 }, (_, k) => sim.looseStart + k).filter((i) => sim.ledgeOf[i] === 1);
     expect(onLedge.length).toBeGreaterThan(0);
     const y = sim.y[onLedge[0]];
@@ -389,8 +253,8 @@ describe("PortraitSim", () => {
     const sim = setup({ loose: 100 });
     sim.calm = true;
     sim.setLedge({ y: 300, x0: 500, x1: 900 });
-    sim.assemble(grid(4), { launch: true, instant: true });
-    sim.launchLoose(grid(4), true);
+    sim.assemble(grid(4));
+    sim.launchLoose();
     const onLedge = Array.from({ length: 100 }, (_, k) => sim.looseStart + k).filter((i) => sim.ledgeOf[i] === 1);
     expect(onLedge.length).toBeGreaterThan(0);
     sim.setLedge(null);
@@ -399,16 +263,6 @@ describe("PortraitSim", () => {
       expect(sim.ledgeOf[i]).toBe(0);
       expect(sim.y[i]).toBeGreaterThan(800 - 40);
     }
-  });
-
-  it("release fades the portrait away", () => {
-    const sim = setup();
-    sim.assemble(grid(6), { launch: true, instant: true });
-    sim.release(false);
-    expect(sim.portraitCount).toBe(0);
-    expect(run(sim, 4)).toBe(0);
-    sim.writeDyn();
-    for (let i = 0; i < 36; i++) expect(sim.dyn[i * DYN_STRIDE + 5]).toBe(0);
   });
 
   it("a fleeting burst flies up from its origin, flutters down and fades without piling", () => {
