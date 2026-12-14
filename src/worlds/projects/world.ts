@@ -493,6 +493,7 @@ export function createWorld(opts: WorldOptions): World {
   const waiting: (() => void)[] = [];
   const settle = () => {
     if (!waiting.length || !inView(aim()).every((slot) => pictures.settled(repoOf[slot]))) return;
+    pictures.hurry(false);
     waiting.splice(0).forEach((done) => done());
   };
 
@@ -766,6 +767,7 @@ export function createWorld(opts: WorldOptions): World {
     pictured: () =>
       new Promise<void>((done) => {
         waiting.push(done);
+        pictures.hurry(true);
         dirty = true;
       }),
     travel(to, ms) {
