@@ -1,7 +1,7 @@
 import { Box3, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector3 } from "three";
-import { zone } from "../../../engine/physics3d";
+import { aimPlane, box, frameQuaternion, zone } from "../../../engine/physics3d";
 import { color, rock } from "../../../engine/style";
-import { halo, orient, shaded, thistle } from "../kit/art";
+import { halo, orient, shaded, slab, thistle } from "../kit/art";
 import { G, beside, facing, globe, mix, on, perpendicular, rotateDir } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { EWER, HUSH, TIDE } from "../layout";
@@ -9,14 +9,24 @@ import { EWER, HUSH, TIDE } from "../layout";
 const C = TIDE.center;
 const R = TIDE.radius;
 export const MOON_DIR = new Vector3(-1, 0, 0);
-const SPAN = 15;
-export const MOON = { center: C.clone().addScaledVector(MOON_DIR, SPAN), radius: 3 };
+const SPAN = 19.5;
+export const MOON = { center: C.clone().addScaledVector(MOON_DIR, SPAN), radius: 4.5 };
 export const TIDE_PULL = { tide: [20, 2], moon: [2.5, 17], period: 14, calm: 20 };
 const SHORE = C.x - R - (SPAN - R - MOON.radius) / 2;
-const NEAR = new Box3(new Vector3(SHORE, C.y - 7, C.z - 7), new Vector3(C.x - 0.3, C.y + 7, C.z + 7));
-const FAR = new Box3(new Vector3(MOON.center.x + 0.3, C.y - 7, C.z - 7), new Vector3(SHORE, C.y + 7, C.z + 7));
+const WIDE = 12;
+const NEAR = new Box3(new Vector3(SHORE, C.y - WIDE, C.z - WIDE), new Vector3(C.x - 0.3, C.y + WIDE, C.z + WIDE));
+const FAR = new Box3(new Vector3(MOON.center.x + 0.3, C.y - WIDE, C.z - WIDE), new Vector3(SHORE, C.y + WIDE, C.z + WIDE));
 export const LANE = perpendicular(MOON_DIR);
-export const THORNS = { polar: 0.95, slots: 12, size: 0.8, reach: 0.85 };
+export const THORNS = { polar: 0.95, slots: 16, size: 0.9, reach: 0.95 };
+const LIFT = new Vector3(0, 1, 0);
+export const SKERRY = { at: new Vector3(SHORE, C.y + 9.5, C.z), half: 3, thick: 0.6, gap: 4, reach: 2.8 };
+export const skerryPull = (k: number, out = new Vector3()) => out.copy(LIFT).multiplyScalar((1 - 2 * k) * G);
+export const SKERRY_SPOTS = {
+  floor: { at: SKERRY.at.clone().addScaledVector(LIFT, -SKERRY.gap / 2), up: LIFT.clone() },
+  lamp: { at: SKERRY.at.clone().addScaledVector(LIFT, SKERRY.gap / 2), up: LIFT.clone().negate() },
+};
+const HIGH_DIR = rotateDir(MOON_DIR, LANE, -0.75);
+export const HIGH_GLINT = { at: C.clone().addScaledVector(HIGH_DIR, R + 5.5), up: HIGH_DIR.clone(), from: on(C, R, HIGH_DIR) };
 export const thornDir = (slot: number) => {
   const a = (slot / THORNS.slots) * Math.PI * 2;
   const across = MOON_DIR.clone().cross(LANE);
@@ -59,7 +69,20 @@ export const tide: Planet = {
     b.spot("hush", beside(C, R, onDir, 1.8));
 
     const side = LANE;
-    b.beacon("tide", "Tide", on(m, mr, MOON_DIR));
+    const half = SKERRY.gap / 2;
+    const skerryZone = b.zone(
+      zone.plane(skerryPull(0), new Box3(SKERRY.at.clone().add(new Vector3(-SKERRY.reach, -half - 0.05, -SKERRY.reach)), SKERRY.at.clone().add(new Vector3(SKERRY.reach, half + 0.05, SKERRY.reach))), { priority: 2, name: "tide-skerry" }),
+    );
+    for (const sign of [-1, 1]) {
+      const at = SKERRY.at.clone().addScaledVector(LIFT, sign * (half + SKERRY.thick / 2));
+      const q = frameQuaternion(LIFT.clone().multiplyScalar(-sign), MOON_DIR);
+      b.still(box(SKERRY.half * 2, SKERRY.thick, SKERRY.half * 2), at, q, { name: "tide-skerry" });
+      const m = slab(b.kit, SKERRY.half * 2, SKERRY.thick, SKERRY.half * 2, "plum", "crystal");
+      m.position.copy(at);
+      m.quaternion.copy(q);
+      b.add(m);
+    }
+    b.beacon("tide", "Tide", SKERRY_SPOTS.lamp);
     for (let i = 1; i < THORNS.slots; i++) {
       const s = on(m, mr, thornDir(i));
       const patch = thistle(b.kit, THORNS.size);
@@ -71,6 +94,8 @@ export const tide: Planet = {
     b.glint(on(C, R, rotateDir(MOON_DIR, side, 0.45)));
     b.glint(on(m, mr, side));
     b.glint(on(m, mr, mix([side, -1], [MOON_DIR, -0.5])));
+    b.glint(on(m, mr, MOON_DIR));
+    b.glint({ at: HIGH_GLINT.at, up: HIGH_GLINT.up });
 
     const pebble = rock(0.22, 2.2, 0, 0.3, 0.7);
     const stones = Array.from({ length: 9 }, (_, i) => {
@@ -97,10 +122,12 @@ export const tide: Planet = {
     });
 
     let k = 0;
+    const pull = new Vector3();
     b.step(({ t }) => {
       k = tideAt(t, b.reduced);
       tideSea.g = TIDE_PULL.tide[0] + (TIDE_PULL.tide[1] - TIDE_PULL.tide[0]) * k;
       moonSea.g = TIDE_PULL.moon[0] + (TIDE_PULL.moon[1] - TIDE_PULL.moon[0]) * k;
+      aimPlane(skerryZone, skerryPull(k, pull));
     });
     const flow = new Vector3();
     b.frame((dt, t) => {
