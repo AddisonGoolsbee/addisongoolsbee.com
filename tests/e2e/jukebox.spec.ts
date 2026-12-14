@@ -7,6 +7,7 @@ declare global {
     __sfx: { fired: string[]; state: () => AudioContextState | null };
     __osc: number;
     __jukebox: { songs(): string[]; fresh(): string[] };
+    __outs: { since: () => number; level: () => number }[];
   }
 }
 
@@ -168,6 +169,46 @@ test.describe("with the jukebox", () => {
     await expect(song).toHaveAttribute("aria-pressed", "false");
     await expect.poll(() => page.evaluate(media)).toEqual([{ t: 0, paused: true, src: null, empty: true }]);
     await expect.poll(level).toBe(0);
+  });
+
+  test("switching songs mid note silences the old song within 300 ms while the new one sounds", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__outs = [];
+      const make = AudioContext.prototype.createGain;
+      AudioContext.prototype.createGain = function () {
+        const out = make.call(this);
+        if (new Error().stack?.split("\n")[2]?.includes("/jukebox/player.ts")) {
+          const tap = this.createAnalyser();
+          out.connect(tap);
+          const buf = new Float32Array(tap.fftSize);
+          const at = this.currentTime;
+          window.__outs.push({ since: () => (this.getOutputTimestamp().contextTime! - at) * 1000, level: () => (tap.getFloatTimeDomainData(buf), Math.max(...buf.map(Math.abs))) });
+        }
+        return out;
+      };
+    });
+    await openHome(page);
+    await jukebox(page).click();
+    const level = (i: number) => page.evaluate((i) => window.__outs[i].level(), i);
+    await panel(page).locator('[data-song="saucer-lounge"]').click();
+    await expect.poll(() => level(0)).toBeGreaterThan(0.01);
+    await panel(page).locator('[data-song="five-moons"]').click();
+    const quietAfter = await page.evaluate(
+      () =>
+        new Promise<number | null>((done) => {
+          const [old, next] = window.__outs;
+          const check = () => {
+            if (old.level() < 1e-3) done(next.since());
+            else if (next.since() > 300) done(null);
+            else setTimeout(check, 5);
+          };
+          check();
+        }),
+    );
+    expect(quietAfter).not.toBeNull();
+    await expect.poll(() => level(1)).toBeGreaterThan(0.01);
+    expect(await level(0)).toBeLessThan(1e-3);
+    expect(await page.evaluate(() => window.__outs.length)).toBe(2);
   });
 
   test("the one mute lives inside it and the choice survives a reload and a trip to the moon", async ({ page }) => {

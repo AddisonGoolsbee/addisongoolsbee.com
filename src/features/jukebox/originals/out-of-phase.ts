@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.27;
+const LEVEL = 0.303;
 const PULSE = 0.115;
 const PATTERN = [76, 83, 78, 87, 80, 82, 71, 85];
 const ACCENT = [1, 0.72, 0.78, 0.95, 0.7, 0.78, 0.92, 0.72];
@@ -35,7 +35,7 @@ function bar(m: number, t: number, gain: number, pan: number, ring = 1): Cue {
       const oscs: OscillatorNode[] = [];
       for (const [ratio, amp, tau] of modes) {
         const o = ctx.createOscillator();
-        o.frequency.setValueAtTime(f * ratio, at);
+        o.frequency.value = f * ratio;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, at);
         g.gain.linearRampToValueAtTime(amp, at + 0.0015);

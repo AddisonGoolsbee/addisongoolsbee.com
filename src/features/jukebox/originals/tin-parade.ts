@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.457;
+const LEVEL = 0.525;
 const BPM = 116;
 const SIXTEENTH = 60 / BPM / 4;
 const BAR = SIXTEENTH * 8;
@@ -67,6 +67,7 @@ function brass(out: AudioNode, at: number, f: number, dur: number, gain: number,
     const o = ctx.createOscillator();
     o.type = "sawtooth";
     o.frequency.value = f;
+    o.detune.value = cents - 45;
     o.detune.setValueAtTime(cents - 45, at);
     o.detune.linearRampToValueAtTime(cents, at + 0.045);
     const g = ctx.createGain();
@@ -98,6 +99,7 @@ function tuba(out: AudioNode, at: number, f: number, dur: number, gain: number) 
     const o = ctx.createOscillator();
     o.type = type;
     o.frequency.value = f;
+    o.detune.value = -35;
     o.detune.setValueAtTime(-35, at);
     o.detune.linearRampToValueAtTime(0, at + 0.04);
     const g = ctx.createGain();
@@ -172,6 +174,7 @@ function snare(out: AudioNode, at: number, gain: number) {
   src.connect(wires).connect(wireGain).connect(env);
   const head = ctx.createOscillator();
   head.type = "triangle";
+  head.frequency.value = 210;
   head.frequency.setValueAtTime(210, at);
   head.frequency.exponentialRampToValueAtTime(168, at + 0.03);
   const headGain = ctx.createGain();
@@ -190,6 +193,7 @@ function bassDrum(out: AudioNode, at: number, gain: number) {
   env.gain.setTargetAtTime(0, at + 0.005, 0.17);
   env.connect(out);
   const drum = ctx.createOscillator();
+  drum.frequency.value = 64;
   drum.frequency.setValueAtTime(64, at);
   drum.frequency.exponentialRampToValueAtTime(52, at + 0.25);
   const overtone = ctx.createOscillator();

@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.405;
+const LEVEL = 0.481;
 const BARS = 17;
 const FERMATA = 6;
 
@@ -91,7 +91,7 @@ function theremin(notes: { t: number; f: number; len: number }[], gain: number, 
       const overGain = ctx.createGain();
       overGain.gain.setValueAtTime(0.07, at);
       const lfo = ctx.createOscillator();
-      lfo.frequency.setValueAtTime(5.4, at);
+      lfo.frequency.value = 5.4;
       const vib = ctx.createGain();
       const vib2 = ctx.createGain();
       vib.gain.setValueAtTime(0, at);
@@ -104,8 +104,8 @@ function theremin(notes: { t: number; f: number; len: number }[], gain: number, 
       notes.forEach((n, i) => {
         const s = at + n.t - t0;
         if (i === 0) {
-          tone.frequency.setValueAtTime(n.f, at);
-          over.frequency.setValueAtTime(n.f * 2, at);
+          tone.frequency.value = n.f;
+          over.frequency.value = n.f * 2;
         } else {
           const leap = Math.abs(Math.log2(n.f / notes[i - 1].f)) * 12;
           const glide = Math.min(0.3, 0.1 + leap * 0.025);
@@ -148,7 +148,7 @@ function organ(notes: number[], t: number, len: number, gain: number, fade: numb
       const trem = ctx.createGain();
       trem.gain.setValueAtTime(0.78, at);
       const lfo = ctx.createOscillator();
-      lfo.frequency.setValueAtTime(3.3, at);
+      lfo.frequency.value = 3.3;
       const depth = ctx.createGain();
       depth.gain.setValueAtTime(0.22, at);
       lfo.connect(depth).connect(trem.gain);
@@ -162,8 +162,8 @@ function organ(notes: number[], t: number, len: number, gain: number, fade: numb
       for (const m of notes)
         for (const [ratio, amp] of [[1, 1], [2, 0.42], [3, 0.18]]) {
           const o = ctx.createOscillator();
-          o.frequency.setValueAtTime(hz(m) * ratio, at);
-          o.detune.setValueAtTime((m % 3) - 1, at);
+          o.frequency.value = hz(m) * ratio;
+          o.detune.value = (m % 3) - 1;
           const g = ctx.createGain();
           g.gain.setValueAtTime(amp / notes.length, at);
           o.connect(g).connect(tone);
@@ -200,6 +200,7 @@ function bass(m: number, t: number, len: number, gain: number): Cue {
       string.type = "sawtooth";
       const body = ctx.createOscillator();
       for (const o of [string, body]) {
+        o.frequency.value = f * 1.012;
         o.frequency.setValueAtTime(f * 1.012, at);
         o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
       }

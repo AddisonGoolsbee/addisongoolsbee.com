@@ -51,7 +51,7 @@ export const nightShiftNotes = () => {
     ({ bar: b, step }) => within(b, [4, 12]) && step % 4 === 2 && [{ freq: 9000, dur: 0.03, gain: 0.08, type: "noise" }],
     ({ bar: b, step }) => within(b, [6, 12]) && step % 2 === 1 && [{ freq: semitone(chord(b)[((step - 1) / 2) % 3], 2), dur: 0.25, gain: 0.025, type: "sine" }],
     ({ bar: b, step }) => b === 12 && step === 0 && [{ freq: pentatonic(1, 1), dur: 3.2, gain: 0.09, type: "sine" }],
-  ], 0.72);
+  ], 0.88);
 };
 export const nightShift = noteTrack(nightShiftNotes);
 

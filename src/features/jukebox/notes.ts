@@ -1,3 +1,5 @@
+import { quantumStart } from "../../engine/audio/oscillator";
+
 export interface Note {
   t: number;
   freq: number;
@@ -36,11 +38,11 @@ function modulate(o: OscillatorNode, at: number, dur: number, rate: number, dept
   const ctx = o.context;
   const m = ctx.createOscillator();
   const d = ctx.createGain();
-  m.frequency.setValueAtTime(rate, at);
-  d.gain.setValueAtTime(depth, at);
+  m.frequency.value = rate;
+  d.gain.value = depth;
   if (tau) d.gain.setTargetAtTime(0, at, tau);
   m.connect(d).connect(o.frequency);
-  m.start(at);
+  m.start(quantumStart(ctx, at));
   m.stop(at + dur + 0.05);
   m.onended = () => d.disconnect();
 }
@@ -69,14 +71,17 @@ export function sound(out: AudioNode, n: Note, at: number) {
   } else {
     const o = ctx.createOscillator();
     o.type = n.type;
-    o.frequency.setValueAtTime(n.freq, at);
-    if (n.to) o.frequency.exponentialRampToValueAtTime(n.to, at + n.dur);
+    o.frequency.value = n.freq;
+    if (n.to) {
+      o.frequency.setValueAtTime(n.freq, at);
+      o.frequency.exponentialRampToValueAtTime(n.to, at + n.dur);
+    }
     if (n.vibrato) modulate(o, at, n.dur, n.vibrato[0], n.freq * (2 ** (n.vibrato[1] / 1200) - 1));
     if (n.fm) modulate(o, at, n.dur, n.freq * n.fm[0], n.freq * n.fm[1], n.fm[2]);
     o.connect(g);
     src = o;
   }
-  src.start(at);
+  src.start(n.type === "noise" ? at : quantumStart(ctx, at));
   src.stop(at + n.dur + 0.05);
   src.onended = () => g.disconnect();
 }
