@@ -169,6 +169,11 @@ export const CUES: Record<string, Cue> = {
       return run(v, t + 0.04, [5, 7, 8, 10], 0.075, 0.05, r, "bell", 1);
     },
   },
+  "jukebox.add": {
+    level: -1,
+    rule: { gap: 0.3, priority: 2 },
+    play: (v, t, _o, r) => run(v, t, [12, 16], 0.12, 0.05, r, "bell", 1.2),
+  },
   "pocket.pick": {
     level: 16.5,
     rule: { gap: 0.05 },
