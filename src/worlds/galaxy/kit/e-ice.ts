@@ -3,6 +3,30 @@ import type { Body, CharacterController } from "../../../engine/physics3d";
 
 export const ICE = { grip: 3.4, drag: 0.22, top: 15, carry: 6.2, land: 0.45 };
 
+export function createCarry(character: CharacterController) {
+  const down = new Vector3();
+  let on = false;
+  return {
+    start() {
+      on = true;
+    },
+    stop() {
+      on = false;
+    },
+    get on() {
+      return on;
+    },
+    step() {
+      if (!on) return;
+      const c = character;
+      const v = c.body.velocity;
+      const near = v.dot(c.up) < 0 && !!c.world.raycast(c.body.position, down.copy(c.up).negate(), c.ride + ICE.land, (x) => x !== c.body && x !== c.legs);
+      if (near || c.grounded) on = false;
+      else c.launch(v, 3 / 60);
+    },
+  };
+}
+
 export function createIce(character: CharacterController, ice: Set<Body>, o: { top?: number; drag?: number } = {}) {
   const top = o.top ?? ICE.top;
   const drag = o.drag ?? ICE.drag;
@@ -14,9 +38,8 @@ export function createIce(character: CharacterController, ice: Set<Body>, o: { t
   const right = new Vector3();
   const wish = new Vector3();
   let on = false;
-  let carry = false;
+  const carry = createCarry(character);
   let jumps = character.jumps;
-  const down = new Vector3();
 
   const step = (h: number) => {
     const c = character;
@@ -29,16 +52,12 @@ export function createIce(character: CharacterController, ice: Set<Body>, o: { t
         const rise = v.clone().sub(base).dot(c.up);
         v.copy(base).add(slide).addScaledVector(c.up, rise);
       }
-      if (on && !c.grounded) carry = slide.length() > ICE.carry;
+      if (on && !c.grounded && slide.length() > ICE.carry) carry.start();
       on = false;
-      if (carry) {
-        const near = v.dot(c.up) < 0 && !!c.world.raycast(c.body.position, down.copy(c.up).negate(), c.ride + ICE.land, (x) => x !== c.body && x !== c.legs);
-        if (near || c.grounded) carry = false;
-        else c.launch(v, 3 / 60);
-      }
+      carry.step();
       return;
     }
-    carry = false;
+    carry.stop();
     normal.copy(c.ground!.normal);
     body.pointVelocity(c.body.position, base);
     if (!on) slide.copy(v).sub(base).projectOnPlane(normal);
@@ -64,7 +83,7 @@ export function createIce(character: CharacterController, ice: Set<Body>, o: { t
     },
     reset() {
       on = false;
-      carry = false;
+      carry.stop();
       slide.set(0, 0, 0);
     },
   };
