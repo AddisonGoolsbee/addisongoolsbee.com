@@ -228,6 +228,7 @@ export const kumquat = async () => {
   img.src = image;
   img.style.position = "fixed";
   img.style.pointerEvents = "none";
+  img.style.zIndex = "560";
   img.style.left = `${Math.random() * (window.innerWidth + 100) - 50}px`;
   img.style.top = `${Math.random() * (window.innerHeight + 100) - 50}px`;
   const scale = 1 + Math.random() * 0.5;
