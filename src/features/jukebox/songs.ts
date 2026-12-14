@@ -12,10 +12,11 @@ export interface Song {
 }
 
 const tracks = () => import("./tracks");
+const starters = () => import("./starters");
 
 export const SONGS: readonly Song[] = [
-  { id: "low-orbit", title: "Low Orbit", start: true, load: () => tracks().then((m) => m.lowOrbit) },
-  { id: "comet-hop", title: "Comet Hop", start: true, load: () => tracks().then((m) => m.cometHop) },
+  { id: "low-orbit", title: "Low Orbit", start: true, load: () => starters().then((m) => m.lowOrbit) },
+  { id: "comet-hop", title: "Comet Hop", start: true, load: () => starters().then((m) => m.cometHop) },
   { id: "night-shift", title: "Night Shift", start: true, load: () => tracks().then((m) => m.nightShift) },
   { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
   { id: "saucer-lounge", title: "Saucer Lounge", start: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
