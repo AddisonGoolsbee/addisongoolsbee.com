@@ -26,7 +26,7 @@ export function createSound() {
     gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
   };
 
-  const tone = (type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0) => {
+  const tone = (type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.006) => {
     ensure();
     if (!ctx || !master) return;
     const t = ctx.currentTime + delay;
@@ -35,10 +35,10 @@ export function createSound() {
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(to, t + decay);
     const g = ctx.createGain();
-    envelope(g, t, peak, 0.006, decay);
+    envelope(g, t, peak, attack, decay);
     o.connect(g).connect(master);
     o.start(t);
-    o.stop(t + decay + 0.05);
+    o.stop(t + attack + decay + 0.05);
   };
 
   const hiss = (freq: number, to: number, peak: number, decay: number, q = 1) => {
@@ -77,10 +77,10 @@ export function createSound() {
   let glintAt = 0;
 
   return {
-    jump: () => tone("triangle", 330, 620, 0.34, 0.14),
-    long: () => (tone("triangle", 280, 520, 0.276, 0.22), hiss(900, 2400, 0.11, 0.3)),
-    high: () => tone("triangle", 300, 900, 0.24, 0.3),
-    spin: () => hiss(1200, 3200, 0.695, 0.28, 3),
+    jump: () => tone("triangle", 330, 620, 0.255, 0.14, 0, 0.028),
+    long: () => (tone("triangle", 280, 520, 0.207, 0.22, 0, 0.028), hiss(900, 2400, 0.082, 0.3)),
+    high: () => tone("triangle", 300, 900, 0.179, 0.3, 0, 0.028),
+    spin: () => hiss(1200, 3200, 0.62, 0.28, 3),
     pound: () => tone("sine", 700, 260, 0.118, 0.18),
     slam: (k: number) => (tone("sine", 140, 50, 0.105 * k, 0.28), hiss(400, 120, 0.061 * k, 0.25)),
     kick: () => (tone("square", 420, 640, 0.2, 0.1), hiss(600, 1600, 0.15, 0.12)),
