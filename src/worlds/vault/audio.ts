@@ -24,11 +24,11 @@ export type Sound =
   | "whoosh";
 
 const TRIM: Record<Sound, number> = {
-  tick: 3.4,
+  tick: 7.3,
   rattle: 2,
   thud: 0.5,
   thump: 2.5,
-  odometer: 6,
+  odometer: 26.5,
   set: 10.7,
   ratchet: 22.2,
   bolt: 3.8,
@@ -105,7 +105,7 @@ export class VaultAudio {
     const ctx = this.ctx!;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.gain.linearRampToValueAtTime(0.028, ctx.currentTime + 3);
+    gain.gain.linearRampToValueAtTime(0.044, ctx.currentTime + 3);
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = 220;

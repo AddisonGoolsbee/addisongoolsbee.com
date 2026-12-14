@@ -13,6 +13,7 @@ import { createSound as galaxy } from "../../../src/worlds/galaxy/sound";
 import { createSound as inside } from "../../../src/worlds/inside/sound";
 import { createSound as lab } from "../../../src/worlds/lab/sound";
 import { createSound as lost } from "../../../src/worlds/lost/sound";
+import { GAIT } from "../../../src/worlds/moon/gait";
 import { createSound as moon, type Surface } from "../../../src/worlds/moon/sound";
 import { StationSound, type Cue } from "../../../src/worlds/station/sound";
 import { VaultAudio, type Sound as VaultSound } from "../../../src/worlds/vault/audio";
@@ -25,18 +26,17 @@ const seeded = (id: string) => {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 };
 
-const steady = (e: Entry): Entry => ({
-  ...e,
-  fire: () => {
-    const random = Math.random;
-    Math.random = seeded(e.id);
-    const stop = e.fire();
-    return () => {
-      if (typeof stop === "function") stop();
-      Math.random = random;
-    };
-  },
-});
+const seed = (id: string, fire: Entry["fire"]) => () => {
+  const random = Math.random;
+  Math.random = seeded(id);
+  const stop = fire();
+  return () => {
+    if (typeof stop === "function") stop();
+    Math.random = random;
+  };
+};
+
+const steady = (e: Entry): Entry => ({ ...e, fire: seed(e.id, e.fire), alone: e.alone && seed(e.id, e.alone) });
 
 const group =
   <S>(name: string, make: () => S, close: (s: S) => void) =>
@@ -49,6 +49,13 @@ const group =
       run(s);
       return () => close(s);
     },
+    alone:
+      category === "ambience"
+        ? undefined
+        : () => {
+            const s = make();
+            return () => close(s);
+          },
   });
 
 const moonOf = group(
@@ -64,7 +71,7 @@ const SURFACES: Surface[] = ["dust", "stone", "metal", "wood", "moonlet", "rung"
 const moonEntries: Entry[] = [
   ...SURFACES.map((f) => moonOf(`step.${f}`, "impact", (s) => s.step(f, 1, 1))),
   moonOf("jump", "impact", (s) => s.jump()),
-  moonOf("land", "impact", (s) => s.land(5)),
+  moonOf("land after a jump", "impact", (s) => s.land(GAIT.jump * Math.sqrt(GAIT.fall))),
   moonOf("kick", "impact", (s) => s.kick(4)),
   moonOf("knock", "feedback", (s) => s.knock()),
   moonOf("plant", "event", (s) => s.plant()),
@@ -207,7 +214,7 @@ const galaxyEntries: Entry[] = [
   galaxyOf("pound", "impact", (s) => s.pound()),
   galaxyOf("slam", "impact", (s) => s.slam(1)),
   galaxyOf("kick", "impact", (s) => s.kick()),
-  galaxyOf("land", "impact", (s) => s.land(5)),
+  galaxyOf("hard land", "impact", (s) => s.land(10)),
   galaxyOf("bounce", "impact", (s) => s.bounce()),
   galaxyOf("bloom", "feedback", (s) => s.bloom()),
   galaxyOf("lit", "event", (s) => s.lit()),

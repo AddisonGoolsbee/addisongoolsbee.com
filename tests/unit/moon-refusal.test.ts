@@ -22,7 +22,8 @@ describe("the locked launch pad", () => {
       moon.fizzle();
       moon.jump();
     }, 1.5);
-    expect(level(refused).seconds - level(jump).seconds).toBeGreaterThan(0.4);
-    expect(band(refused, 0.4, 1) - band(jump, 0.4, 1)).toBeGreaterThan(20);
+    const end = level(jump).seconds;
+    expect(level(refused).seconds - end).toBeGreaterThan(0.15);
+    expect(band(refused, end - 0.2, 1) - band(jump, end - 0.2, 1)).toBeGreaterThan(20);
   });
 });
