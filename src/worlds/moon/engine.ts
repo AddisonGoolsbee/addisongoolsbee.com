@@ -1084,7 +1084,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       plants,
       refusals,
       refused: refusedOn,
-      prints: prints.mesh.count,
+      prints: prints.count,
       kicks,
       riding,
       climb: mantle ? "mantle" : climbing ? "rungs" : "",
@@ -1214,6 +1214,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     signBase: () => [...view.signBase],
     card: (p: number[]) => card.localToWorld(new THREE.Vector3(p[0], p[1], p[2])).toArray(),
     cardSize: () => [stars.cardSize.width, stars.cardSize.height],
+    prints: () => [prints.mesh, view.trail.mesh],
+    surface: () => view.surface,
     loft: () => ({ arrive: loftArrive.toArray(), grip: loft.grip.getWorldPosition(new THREE.Vector3()).toArray(), foot: view.foot.grip.getWorldPosition(new THREE.Vector3()).toArray(), end: loftEnd.toArray(), up: loftUp.toArray() }),
   };
   const onRungs = (h: Handoff) => {

@@ -37,7 +37,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   const world = new World({ gravity: fields });
   const still = { kind: "static" as const, friction: 0.9, restitution: 0.1, grabbable: false };
 
-  const ground = TriMesh.fromGeometry(view.ground.geometry, undefined, { cell: 2.5, friction: 0.9, restitution: 0.15 });
+  const ground = view.surface;
   world.addMesh(ground);
   yield;
   view.scene.updateMatrixWorld(true);

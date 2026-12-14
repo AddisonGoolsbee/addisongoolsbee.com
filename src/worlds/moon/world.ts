@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TriMesh } from "../../engine/physics3d";
 import { CARD_DIR, CARD_DISTANCE, DUST, FAR_SEAM, HATCH, HENGE, PAD, POD_SITE, RADIUS, ROPE_FEET, SPAWN, SPAWN_HEADING, DIP, ropeFoot, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { growGround } from "./scene/ground";
@@ -50,6 +51,8 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
 
   const ground = yield* growGround();
   scene.add(ground);
+  yield;
+  const surface = TriMesh.fromGeometry(ground.geometry, undefined, { cell: 2.5, friction: 0.9, restitution: 0.15 });
   yield;
   const sky = buildSky(reducedMotion, shape);
   scene.add(sky.far, sky.card);
@@ -202,15 +205,16 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
 
   const dust = createDust(reducedMotion ? 160 : 420);
   scene.add(dust.points);
-  const prints = createPrints(700, 0.8);
-  const trail = createPrints(90, 0.86);
+  const tones = ground.geometry.getAttribute("color") as THREE.BufferAttribute;
+  const prints = createPrints(700, 1, surface, tones);
+  const trail = createPrints(90, 0.7, surface, tones);
   scene.add(prints.mesh, trail.mesh);
   layTrail(trail.add);
 
-  return { scene, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
+  return { scene, surface, trail, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
-function layTrail(add: (pos: V3, fwd: V3) => void) {
+function layTrail(add: (pos: V3, fwd: V3) => boolean) {
   const start = surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.3), 3 / RADIUS);
   const end = surfacePoint(HATCH, headingTowards(HATCH, SPAWN), 2.4 / RADIUS);
   const total = angleBetween(start, end) * RADIUS;
