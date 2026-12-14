@@ -15,7 +15,7 @@ export interface StoneOptions {
   reach: number;
   tint: string;
   seed: number;
-  light: number;
+  light: number | null;
   filings?: Spot;
 }
 
@@ -78,7 +78,7 @@ export function stone(b: Builder, dark: Dark, o: StoneOptions, wake: { wake(): v
     b.add(bed);
   }
 
-  const light = dark.lights[o.light];
+  const light = o.light === null ? null : dark.lights[o.light];
   const lightAt = o.center.clone().addScaledVector(o.up, -(o.radius + 0.7));
   let k = 0;
   let spin = 0;
@@ -104,8 +104,8 @@ export function stone(b: Builder, dark: Dark, o: StoneOptions, wake: { wake(): v
     shellMat.opacity = 0.22 * k * flicker;
     if (!b.reduced) spin += dt * 0.6 * k;
     shell.rotation.y = spin;
-    if (k > 0.05) light.copy(lightAt);
-    else light.set(0, 0, 0);
+    if (light && k > 0.05) light.copy(lightAt);
+    else light?.set(0, 0, 0);
     if (sticks.length) for (const st of sticks) st.rotation.x = 1.45 - 1.7 * k;
   });
   return s;
