@@ -97,6 +97,28 @@ body {
     color: theme(colors.moonlit);
   }
 
+  .message-dock {
+    @apply fixed inset-x-0 z-[9000] flex justify-center pointer-events-none;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  html[data-touch-hud] .message-dock {
+    bottom: var(--touch-floor);
+  }
+  .message {
+    @apply bg-black/50 backdrop-blur text-white font-display font-semibold text-2xl sm:text-4xl leading-[1.1] tracking-wide text-center rounded-lg whitespace-pre-wrap;
+    max-width: 83.333vw;
+    overflow-wrap: anywhere;
+    padding: calc(1rem - 0.11em) 1rem calc(1rem + 0.11em);
+  }
+  @screen lg {
+    .message-dock {
+      bottom: max(20px, env(safe-area-inset-bottom));
+    }
+    .message {
+      max-width: min(83.333vw, calc(100vw - 480px));
+    }
+  }
+
   .well {
     @apply rounded-2xl bg-moonlit-lo;
   }

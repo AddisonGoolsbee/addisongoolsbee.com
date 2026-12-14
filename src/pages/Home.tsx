@@ -26,7 +26,6 @@ import { preloadSandwich, printer, showPortraitNow } from "../utils/handlers";
 import LookDriver, { applyLookNow } from "../secrets/Driver";
 import LookDefs from "../secrets/LookDefs";
 import KumquatHint from "../components/KumquatHint";
-import SecretMessage from "../components/SecretMessage";
 import HomeSpots from "../secrets/spots/HomeSpots";
 import { FrontProps } from "../secrets/spots/Props";
 
@@ -155,7 +154,6 @@ const Home: Component = () => {
       <LookDefs />
       <Starfield />
       <KumquatHint />
-      <SecretMessage />
       <Party />
       <Particles />
       <Planets />

@@ -4,6 +4,7 @@ import { Router, useLocation } from "@solidjs/router";
 
 import App from "./App";
 import Pocket from "./pocket/Mount";
+import Message from "./components/Message";
 import { createSignal, lazy, Match, onMount, Show, Switch, type Component } from "solid-js";
 import { trollKey, trollLabel } from "./secrets/troll/host";
 import type { TypingMode } from "./components/SecretTypingOverlay";
@@ -18,6 +19,15 @@ const Typing = () => {
   const [overlay, setOverlay] = createSignal<Component<{ mode: () => TypingMode }>>();
   onMount(() => void import("./components/SecretTypingOverlay").then((m) => setOverlay(() => m.default)));
   return <Show when={overlay()}>{(c) => <Dynamic component={c()} mode={mode} />}</Show>;
+};
+
+const Messages = () => {
+  const location = useLocation();
+  return (
+    <Show when={!/^\/v\d/.test(location.pathname)}>
+      <Message />
+    </Show>
+  );
 };
 
 const root = document.getElementById("root");
@@ -38,6 +48,7 @@ const Site = () => (
       <>
         {props.children}
         <Pocket />
+        <Messages />
         <Typing />
         <Sound />
       </>
