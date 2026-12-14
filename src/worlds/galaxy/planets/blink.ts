@@ -1,12 +1,12 @@
 import { Mesh, Quaternion, Vector3 } from "three";
 import { hash } from "../../../engine/style";
-import { planet, sphere, type GravityField } from "../../../engine/physics3d";
+import { sphere, zone } from "../../../engine/physics3d";
 import { ball } from "../kit/art";
-import { dir, on, perpendicular } from "../kit/place";
+import { G, dir, on, perpendicular } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { SPRIG } from "../layout";
 
-export const BLINK = { radius: 1.2, orbit: 11, watch: 30, speed: 0.12, unseen: 0.25, hop: Math.PI / 2, settle: 0.6, pull: 16 };
+export const BLINK = { radius: 1.2, range: 1.6, orbit: 11, watch: 30, speed: 0.12, unseen: 0.25, hop: Math.PI / 2, settle: 0.6 };
 const NORMAL = dir(0.9, 0.25, 0.35);
 const U = perpendicular(NORMAL);
 const V = NORMAL.clone().cross(U).normalize();
@@ -31,7 +31,7 @@ export const blink: Planet = {
     const mesh: Mesh = ball(b.kit, new Vector3(), BLINK.radius, "paper", "moon", 51.5, 1);
     b.add(mesh);
     b.world.bind(body, mesh);
-    const field = b.field(planet(center.clone(), BLINK.radius + 1, BLINK.pull, BLINK.radius + 3, "blink")) as Extract<GravityField, { kind: "point" }>;
+    const field = b.zone(zone.sphere(center.clone(), BLINK.radius, { g: G, range: BLINK.range, name: "blink" }));
     const up = new Vector3(0, 1, 0);
     const arrival = on(center, BLINK.radius, up.clone());
     b.arrival(arrival);

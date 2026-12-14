@@ -8,7 +8,7 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { BORE } from "../../src/worlds/galaxy/planets/bore";
-import { BLINK } from "../../src/worlds/galaxy/planets/blink";
+import { BLINK, blinkAt } from "../../src/worlds/galaxy/planets/blink";
 import { CUPS, cupSpot, BALL } from "../../src/worlds/galaxy/planets/divot";
 import { CURTAIN, MOATS, POLE, inMoat, polarDir } from "../../src/worlds/galaxy/planets/dial";
 import { cannonSpot } from "../../src/worlds/galaxy/planets/hoop";
@@ -119,7 +119,7 @@ describe("the open pieces", () => {
       for (let p = 0; p < 18; p++) {
         const side = new Vector3(Math.cos((a / 72) * Math.PI * 2), 0, Math.sin((a / 72) * Math.PI * 2)).projectOnPlane(seat.up).normalize();
         const v = side.multiplyScalar(Math.cos((p / 18) * (Math.PI / 2))).addScaledVector(seat.up, Math.sin((p / 18) * (Math.PI / 2))).normalize().multiplyScalar(BORE.speed);
-        for (let t = 0.2; t < BORE.flight; t += 0.1) best = Math.min(best, flight(s.world.fields, from, v, t, h).distanceTo(YONDER.center) - YONDER.radius);
+        for (let t = 0.2; t < BORE.flight; t += 0.1) best = Math.min(best, flight(s.world.zones, from, v, t, h).distanceTo(YONDER.center) - YONDER.radius);
       }
     expect(best).toBeLessThan(0.8);
   });
@@ -165,9 +165,10 @@ describe("the open pieces", () => {
     const watched = setup();
     run(watched, 1);
     expect(watched.runtime.status().blinkHops).toBe(0);
-    const bottom = BLINK.orbit - BLINK.radius - SPRIG.radius;
-    expect(bottom).toBeGreaterThan(PLAYER.jump ** 2 / 26 + 1);
-    expect(peak("sprig")).toBeGreaterThan(bottom + 1);
+    const up = blinkAt(0).sub(SPRIG.center).normalize();
+    const holder = (feet: number) => watched.world.zoneAt(SPRIG.center.clone().addScaledVector(up, SPRIG.radius + feet + watched.character.ride))?.name;
+    expect(holder(PLAYER.jump ** 2 / 26)).toBe("sprig");
+    expect(holder(peak("sprig") - 1)).toBe("blink");
     const away = setup(() => false);
     away.runtime.land(away.runtime.spotOf("sprig"));
     run(away, BLINK.unseen + 0.3);

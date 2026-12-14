@@ -1,9 +1,9 @@
 import { Vector3 } from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
-import { box, convex, frameQuaternion, planet, type Body, type Grabber } from "../../../engine/physics3d";
+import { box, convex, frameQuaternion, zone, type Body, type Grabber } from "../../../engine/physics3d";
 import { faceted, toon } from "../../../engine/style";
 import { mountSpots, type Kit } from "../../../hidden/kit";
-import { frame, on, perpendicular } from "../kit/place";
+import { G, frame, on, perpendicular } from "../kit/place";
 import type { Builder, Planet } from "../kit/types";
 import { DIAL, SPOKE } from "../layout";
 import { RAIL } from "../planets/spoke";
@@ -11,7 +11,7 @@ import { polarDir } from "../planets/dial";
 
 export const CHIMNEY = { up: RAIL.normal.clone().negate(), gap: 1.6, wall: 1.4, height: 7.5, length: 3, sink: 0.6 };
 export const LID = { up: polarDir(2.2, 90), inner: 2, wall: 0.4, height: 1.8, shut: 2, clear: 3.2 };
-export const SLAB = { up: polarDir(2.2, 270), half: 1.85, edge: 0.45, under: 2.8, pull: 45, reach: 5.5 };
+export const SLAB = { up: polarDir(2.2, 270), half: 1.85, edge: 0.45, under: 2.8, range: 3.6, reach: 5.5 };
 
 const basis = (up: Vector3, side: Vector3) => frameQuaternion(up, up.clone().cross(side).normalize());
 
@@ -92,7 +92,7 @@ function lid(k: Kit, b: Builder) {
 }
 
 function slab(k: Kit, b: Builder) {
-  const { up, half, edge, under, pull, reach } = SLAB;
+  const { up, half, edge, under, range, reach } = SLAB;
   const c = DIAL.center;
   const r = DIAL.radius;
   const q = frame(up);
@@ -106,7 +106,7 @@ function slab(k: Kit, b: Builder) {
       rim.push(new Vector3(Math.cos(a) * w, Math.sin(t) * edge, Math.sin(a) * w));
     }
   const plate = k.solid([0, 0, 0], mid, "gold-deep", { q, shape: convex(rim).shape, geometry: faceted(new ConvexGeometry(rim)) });
-  const field = b.field(planet(mid, half + 1.3, 0, half + 3.2, b.planet.id));
+  const field = b.zone(zone.cylinder(mid.clone().addScaledVector(up, -edge), mid.clone().addScaledVector(up, edge), half, { g: G, range, round: edge, priority: 1, on: false, name: b.planet.id }));
   const ch = k.character;
   let held = false;
   let elsewhere = 0;
@@ -115,7 +115,7 @@ function slab(k: Kit, b: Builder) {
     elsewhere = ground && ground !== plate.body ? elsewhere + h : 0;
     if (ground === plate.body) held = true;
     else if (elsewhere > 0.25 || ch.feet.distanceTo(mid) > reach) held = false;
-    if (field.kind === "point") field.strength = held ? pull : 0;
+    field.on = held;
   });
   b.reset(() => (held = false));
   b.arrival(b.spot("hidden", on(c, r, polarDir(2.05, 255))));

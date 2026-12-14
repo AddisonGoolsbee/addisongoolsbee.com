@@ -98,7 +98,7 @@ describe("the shoal", () => {
       const v = s.character.body.velocity.clone();
       const time = s.runtime.flying?.time ?? 0;
       const h = s.world.fixed / s.world.substeps;
-      const late = flight(s.world.fields, from, v, time, h).sub(flight(s.world.fields, from, v, time - 0.15, h)).normalize();
+      const late = flight(s.world.zones, from, v, time, h).sub(flight(s.world.zones, from, v, time - 0.15, h)).normalize();
       if (v.clone().normalize().dot(b.pad.up) < 0.3) misses.push(`${b.id}: leaves below the horizon`);
       if (-late.dot(to.up) < 0.25) misses.push(`${b.id}: skims in sideways`);
       run(s, time + 1);

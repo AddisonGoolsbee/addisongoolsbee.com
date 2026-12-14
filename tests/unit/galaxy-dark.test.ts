@@ -163,7 +163,7 @@ describe("the dark region", () => {
     const cup = TOWER.cup;
     const hand = offset(cup, 2.6, -1.0, 0.4);
     const target = cup.at.clone().addScaledVector(cup.up, 0.32);
-    const v = solveLaunch(s.world.fields, hand, target, 1.1);
+    const v = solveLaunch(s.world.zones, hand, target, 1.1);
     expect(v.length()).toBeLessThan((GRAB.throwSpeed * GRAB.arm) / (GRAB.arm + tiny.mass));
     tiny.teleport(hand);
     tiny.velocity.copy(v);
@@ -269,7 +269,7 @@ describe("the dark region", () => {
       const v = s.character.body.velocity.clone();
       const time = s.runtime.flying?.time ?? 0;
       const h = s.world.fixed / s.world.substeps;
-      const late = flight(s.world.fields, from, v, time, h).sub(flight(s.world.fields, from, v, time - 0.15, h)).normalize();
+      const late = flight(s.world.zones, from, v, time, h).sub(flight(s.world.zones, from, v, time - 0.15, h)).normalize();
       if (v.clone().normalize().dot(b.pad.up) < 0.3) misses.push(`${id}: leaves below the horizon`);
       if (-late.dot(to.up) < 0.25) misses.push(`${id}: skims in sideways`);
       run(s, time + 1);

@@ -1,10 +1,10 @@
 import { Box3, LatheGeometry, Matrix4, Mesh, OctahedronGeometry, Group, Vector2, Vector3 } from "three";
-import { TriMesh, uniform } from "../../../engine/physics3d";
+import { TriMesh, zone } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, withOutline } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
 import { shaded, type Kit } from "../kit/art";
-import { PULL, beside, facing, globe, mix, on, toward } from "../kit/place";
+import { G, beside, facing, globe, mix, on, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { CUBE, DIAL, HOOP, RUSK, YONDER } from "../layout";
 import { bore } from "./bore";
@@ -66,8 +66,8 @@ export const hoop: Planet = {
   size: RING.outside,
   build(b) {
     registerSky(pocket);
-    globe(b, { center: HOOP.center, radius: HOOP.radius, tint: "berry", floor: "plum", seed: 5.5, hold: 2.5, range: 4.5 });
-    for (const region of ringBoxes()) b.field(uniform(new Vector3(0, -PULL, 0), region, 0.6));
+    globe(b, { center: HOOP.center, radius: HOOP.radius, tint: "berry", floor: "plum", seed: 5.5, range: 4.5 });
+    for (const region of ringBoxes()) b.zone(zone.plane(new Vector3(0, -G, 0), region.expandByScalar(0.3), { priority: 1, name: "hoop-ring" }));
     const matrix = new Matrix4().makeTranslation(HOOP.center.x, HOOP.center.y, HOOP.center.z);
     b.mesh(TriMesh.fromGeometry(ringGeometry(), matrix, { cell: 1.5, friction: 0.9, restitution: 0.05 }));
     const ring = withOutline(

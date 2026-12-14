@@ -50,7 +50,7 @@ export const dial: Planet = {
   center: C,
   size: R,
   build(b) {
-    globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 81.9, hold: 10, range: 16 });
+    globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 81.9, range: 16 });
     const arrive = POLE.clone().negate();
     b.arrival(b.spot("hoop", beside(C, R, arrive, 1.4)));
     b.bloom({ id: "dial-home", pad: on(C, R, rotateDir(arrive, SUN.axis, 0.32)), to: "wick:dial", tint: "seafoam" });

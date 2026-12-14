@@ -1,20 +1,20 @@
 import { Box3, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector3 } from "three";
-import { uniform, type GravityField } from "../../../engine/physics3d";
+import { zone } from "../../../engine/physics3d";
 import { color, rock } from "../../../engine/style";
 import { halo, orient, shaded, thistle } from "../kit/art";
-import { beside, facing, globe, mix, on, perpendicular, rotateDir } from "../kit/place";
+import { G, beside, facing, globe, mix, on, perpendicular, rotateDir } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { EWER, HUSH, TIDE } from "../layout";
-
-type Flat = Extract<GravityField, { kind: "uniform" }>;
 
 const C = TIDE.center;
 const R = TIDE.radius;
 export const MOON_DIR = new Vector3(-1, 0, 0);
 const SPAN = 15;
 export const MOON = { center: C.clone().addScaledVector(MOON_DIR, SPAN), radius: 3 };
-export const TIDE_PULL = { flood: 8.6, ebb: 8.9, period: 14, calm: 20 };
-const SEA = new Box3(new Vector3(MOON.center.x + 0.3, C.y - 7, C.z - 7), new Vector3(C.x - 0.3, C.y + 7, C.z + 7));
+export const TIDE_PULL = { tide: [20, 2], moon: [2.5, 17], period: 14, calm: 20 };
+const SHORE = C.x - R - (SPAN - R - MOON.radius) / 2;
+const NEAR = new Box3(new Vector3(SHORE, C.y - 7, C.z - 7), new Vector3(C.x - 0.3, C.y + 7, C.z + 7));
+const FAR = new Box3(new Vector3(MOON.center.x + 0.3, C.y - 7, C.z - 7), new Vector3(SHORE, C.y + 7, C.z + 7));
 export const LANE = perpendicular(MOON_DIR);
 export const THORNS = { polar: 0.95, slots: 12, size: 0.8, reach: 0.85 };
 export const thornDir = (slot: number) => {
@@ -26,7 +26,6 @@ export const thornDir = (slot: number) => {
     .addScaledVector(across, Math.sin(THORNS.polar) * Math.sin(a))
     .normalize();
 };
-const LEAN = MOON_DIR.clone().add(new Vector3(0, 0.1, 0.1)).normalize();
 
 const smooth = (a: number, z: number, x: number) => {
   const k = Math.min(1, Math.max(0, (x - a) / (z - a)));
@@ -49,7 +48,8 @@ export const tide: Planet = {
     const m = MOON.center;
     const mr = MOON.radius;
     globe(b, { center: m, radius: mr, tint: "moon", floor: "paper-dim", seed: 4.4, detail: 1 });
-    const pull = b.field(uniform(LEAN.clone().multiplyScalar(-TIDE_PULL.ebb), SEA, 1.5)) as Flat;
+    const tideSea = b.zone(zone.sphere(C, R, { g: G, range: 10, priority: 1, region: NEAR, name: "tide-sea" }));
+    const moonSea = b.zone(zone.sphere(m, mr, { g: G, range: 10, priority: 1, region: FAR, name: "tide-moon-sea" }));
 
     const homeDir = facing(C, EWER.center, 0.4);
     b.bloom({ id: "tide-home", pad: on(C, R, homeDir), to: "ewer:tide", tint: "lagoon" });
@@ -99,7 +99,8 @@ export const tide: Planet = {
     let k = 0;
     b.step(({ t }) => {
       k = tideAt(t, b.reduced);
-      pull.g.copy(LEAN).multiplyScalar(TIDE_PULL.flood * k - TIDE_PULL.ebb * (1 - k));
+      tideSea.g = TIDE_PULL.tide[0] + (TIDE_PULL.tide[1] - TIDE_PULL.tide[0]) * k;
+      moonSea.g = TIDE_PULL.moon[0] + (TIDE_PULL.moon[1] - TIDE_PULL.moon[0]) * k;
     });
     const flow = new Vector3();
     b.frame((dt, t) => {
