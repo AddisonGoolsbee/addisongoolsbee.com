@@ -462,6 +462,7 @@ export class PortraitSim {
   private brush(f: ParticleField) {
     const { x: rx, y: ry, w: rw, h: rh } = this.rect;
     for (const { body, vx, vy } of f.movers) {
+      if (body.isStatic) continue;
       const b = body.bounds;
       if (b.max.x < rx || b.min.x > rx + rw || b.max.y < ry || b.min.y > ry + rh) continue;
       const push = 60 + 0.35 * Math.hypot(vx, vy);

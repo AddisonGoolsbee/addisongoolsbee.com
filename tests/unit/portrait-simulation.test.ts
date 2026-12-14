@@ -187,6 +187,19 @@ describe("PortraitSim", () => {
     expect(homeCount(sim)).toBe(100);
   });
 
+  it("leaves the face whole when layout slides a fixed body like the card across it", () => {
+    const sim = setup();
+    sim.assemble(grid(10), { launch: true, instant: true });
+    const stage = stages.get(sim)!.stage;
+    const card = Matter.Bodies.rectangle(80, 400, 200, 300, { isStatic: true });
+    stage.add(card, { owner: "furniture", layer: "button" });
+    for (let k = 0; k < 60; k++) {
+      Matter.Body.setPosition(card, { x: 80 + 6 * k, y: 400 });
+      step(sim);
+    }
+    expect(homeCount(sim)).toBe(100);
+  });
+
   it("keeps its holes and its debris through a change of face", () => {
     const sim = setup();
     sim.assemble(grid(10), { launch: true, instant: true });
