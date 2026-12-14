@@ -31,8 +31,8 @@ export function createHud(root: HTMLElement, on: { pick(i: number): void; start(
   wrap.dataset.testid = "tiltglobe-hud";
   const bar = el("div", "absolute inset-x-0 top-0 grid grid-cols-3 items-start gap-[0.6em] p-[0.8em] portrait:pt-[64px]");
   const mid = el("span", "flex flex-col items-center gap-[0.3em]");
-  const timer = el("span", "font-display text-[1.9em] font-semibold leading-none text-starlight tabular-nums");
-  const name = el("span", "whitespace-nowrap font-display text-[0.95em] font-semibold text-starlight/80");
+  const timer = el("span", "font-display text-[1.9em] font-semibold leading-none text-starlight tabular-nums [text-shadow:0_0.08em_0.3em_#05070f,0_0_0.12em_#05070f]");
+  const name = el("span", "whitespace-nowrap font-display text-[0.95em] font-semibold text-starlight/90 [text-shadow:0_0_0.25em_#05070f,0_0_0.1em_#05070f]");
   mid.append(timer, name);
   const right = el("span", "flex flex-col items-end gap-[0.35em]");
   const gate = el("span", "pill rounded-full px-[0.9em] py-[0.25em] font-display font-semibold tabular-nums");
