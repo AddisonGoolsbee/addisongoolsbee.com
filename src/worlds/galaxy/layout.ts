@@ -12,7 +12,7 @@ export const ORRERY = { center: vec(86, 30, -20) };
 
 export const CUBE = { center: vec(-32, 9, -3), half: 5 };
 export const HOOP = { center: vec(-58, 16, 12), radius: 3 };
-export const RUSK = { center: vec(-84, 22, 0), radius: 4.5 };
+export const RUSK = { center: vec(-84, 22, 0), radius: 6.5 };
 export const GUST = { center: vec(-104, 34, 18), radius: 5 };
 
 export const INKWELL = { center: vec(6, 9, -38), radius: 4.5 };
