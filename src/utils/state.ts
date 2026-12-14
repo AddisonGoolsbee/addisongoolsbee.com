@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 
-export const [profileSrc, setProfileSrc] = createSignal("/images/profile.webp");
+export const HOME_PORTRAIT = "/images/profile.webp";
+export const [profileSrc, setProfileSrc] = createSignal(HOME_PORTRAIT);
 export const [myName, _setMyName] = createSignal("Addison Goolsbee");
 export const [blurbStart, _setBlurbStart] = createSignal<string>(null);
 export const [changelogVisible, setChangelogVisible] = createSignal(false);

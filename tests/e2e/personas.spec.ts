@@ -1,10 +1,9 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { nameEl, openHome, portraits, waitForEntrance } from "../support/site";
+import { nameEl, openHome, waitForEntrance } from "../support/site";
 
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
 const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
-const frontOpacity = (page: Page) => portraits(page).first().evaluate((img) => getComputedStyle(img).opacity);
 const pocketHost = (page: Page) => page.getByTestId("pocket");
 
 const wear = (page: Page, props: string[]) =>
@@ -22,6 +21,26 @@ const seedPocket = (page: Page, items: string[], found: string[]) =>
 
 const storedFinds = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []) as string[]);
 
+const setProps = (page: Page, props: string[]) =>
+  page.evaluate(`import("/src/secrets/look.ts").then((m) => m.setLooks({ ...m.currentLooks(), props: ${JSON.stringify(props)} }))`);
+
+const diff = (page: Page, a: Buffer, b: Buffer) =>
+  page.evaluate(
+    async ([a, b]) => {
+      const read = async (b64: string) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const g = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+        g.drawImage(img, 0, 0);
+        return g.getImageData(0, 0, img.width, img.height).data;
+      };
+      const [x, y] = await Promise.all([read(a), read(b)]);
+      let sum = 0;
+      for (let i = 0; i < x.length; i += 4) sum += Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]);
+      return sum / (x.length / 4) / 3;
+    },
+    [a.toString("base64"), b.toString("base64")] as const,
+  );
+
 async function highFives(page: Page, n: number) {
   for (let i = 0; i < n; i++) await highFive(page).click();
 }
@@ -29,26 +48,33 @@ async function highFives(page: Page, n: number) {
 test.describe("the ten high five face", () => {
   test.slow();
 
-  test("the hat rides above the facets, and ten more high fives keep them", async ({ page }) => {
+  test("the hat turns into facets with the face, flies with it, and comes off and back on without breaking the face", async ({ page }) => {
     await wear(page, ["hat"]);
     await openHome(page);
+    await waitForEntrance(page);
     await expect(page.getByTestId("prop-hat")).toBeVisible();
+    const box = (await page.getByTestId("prop-hat").boundingBox())!;
+    const clip = { x: box.x + box.width * 0.25, y: box.y + box.height * 0.1, width: box.width * 0.5, height: box.height * 0.6 };
+    const plain = await page.screenshot({ clip });
     await highFives(page, 10);
     await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
-    await expect.poll(() => frontOpacity(page)).toBe("0");
-    const layers = await page.evaluate(() => {
-      const hat = document.querySelector("[data-testid=prop-hat]")!.closest<HTMLElement>("[data-hat-plane]")!;
-      const face = document.querySelector<HTMLElement>("[data-testid=particle-portrait]")!;
-      return { hat: Number(getComputedStyle(hat).zIndex), face: Number(getComputedStyle(face).zIndex), nested: !!hat.closest("[data-party-plane]") };
-    });
-    expect(layers.nested).toBe(false);
-    expect(layers.hat).toBeGreaterThan(layers.face);
-    await expect(page.getByTestId("prop-hat")).toBeVisible();
+    await expect(page.getByTestId("prop-hat")).toHaveCount(0);
+    await expect(canvas(page)).toHaveAttribute("data-motion", "moving");
+    await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 20_000 });
+    const dressed = await page.evaluate(() => window.__portrait!.count());
+    const faceted = await page.screenshot({ clip });
 
-    await highFives(page, 10);
-    await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
-    expect(await frontOpacity(page)).toBe("0");
-    await expect(page.getByTestId("prop-hat")).toBeVisible();
+    await setProps(page, []);
+    await expect.poll(() => page.evaluate(() => window.__portrait!.count())).toBeLessThan(dressed);
+    await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 20_000 });
+    const bare = await page.screenshot({ clip });
+    expect(await diff(page, plain, faceted)).toBeLessThan((await diff(page, plain, bare)) * 0.6);
+
+    await setProps(page, ["hat"]);
+    await expect.poll(() => page.evaluate(() => window.__portrait!.count())).toBe(dressed);
+    await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 20_000 });
+    expect((await page.evaluate(() => window.__portrait!.modes()))[1]).toBe(dressed);
+    await expect(page.getByTestId("prop-hat")).toHaveCount(0);
   });
 });
 
