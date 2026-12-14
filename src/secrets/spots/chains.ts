@@ -7,18 +7,18 @@ import { unseal } from "../places";
 import { SEALED_BY_WORD } from "../sealed";
 import { setNameStep } from "./nameStep";
 import { wordUnlock } from "../words";
-import { AFFINE, affine, aristocrat, baconian, polybius, railFence, vigenere } from "./ciphers";
+import { AFFINE, affine, aristocrat, baconian, vigenere } from "./ciphers";
 
 const link = (id: string) => decryptWithPassword(SEALED_BY_WORD[id], currentDecoderSecret()!);
 
 pocket.register({
-  items: [{ id: "cookie-jar", name: "Cookie Jar", blurb: "Eight cookies, seven hiding places, eaten in order.", model: "cookie-jar" }],
+  items: [{ id: "cookie-jar", name: "Cookie Jar", blurb: "Six cookies, five hiding places, eaten in order.", model: "cookie-jar" }],
   unlocks: [{ id: "my-name-is", name: "My Name Is", blurb: "Who? Took a while to say.", model: { shape: "gem", color: "#ffcf3f", accent: "#1b1836" } }],
 });
 
 const STORED = "Another cookie has been stored. Not in the same place.";
 const STORED_AGAIN = "Another cookie has been stored. Somewhere you've looked before.";
-const LAST = 8;
+const LAST = 6;
 const quote = (word: string) => `Psst. The next cookie is ${word}. Eat it slowly and tell nobody where you found it.`;
 
 function idb(value: object) {
@@ -49,10 +49,8 @@ export async function cookie(step: number) {
   if (step === 2) sessionStorage.setItem("cookie", aristocrat(quote(next)));
   if (step === 3) idb({ ...AFFINE, cookie: affine(next) });
   if (step === 4) await (await caches.open("cookie jar")).put("/cookie", new Response(vigenere(next, ate), { headers: { key: "the cookie you just ate" } }));
-  if (step === 5) window.name = baconian(next);
-  if (step === 6) history.replaceState({ ...history.state, cookie: railFence(next, 3), rails: 3 }, "");
-  if (step === 7) localStorage.setItem("cookie", polybius(next));
-  showSecretMessage(step === 7 ? STORED_AGAIN : STORED, 4000);
+  if (step === 5) localStorage.setItem("cookie", baconian(next));
+  showSecretMessage(step === 5 ? STORED_AGAIN : STORED, 4000);
 }
 
 export const WAIT_MS = 20_000;
