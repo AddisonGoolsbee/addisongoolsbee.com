@@ -66,8 +66,8 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   return sh;
 }
 
-export function createMoonRenderer(canvas: HTMLCanvasElement, meshes: Mesh[]): MoonRenderer | null {
-  const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true, alpha: true, depth: true });
+export function createMoonRenderer(canvas: HTMLCanvasElement, meshes: Mesh[], readable = false): MoonRenderer | null {
+  const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true, alpha: true, depth: true, preserveDrawingBuffer: readable });
   if (!gl) return null;
   const prog = gl.createProgram()!;
   gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
