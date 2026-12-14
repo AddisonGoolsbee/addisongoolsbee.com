@@ -583,6 +583,10 @@ img[data-portrait="particles"] {
   transition: none;
 }
 
+[data-flat-away] img[data-portrait] {
+  transition: none;
+}
+
 div[data-quad] > img {
   position: absolute;
   width: auto;

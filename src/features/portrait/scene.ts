@@ -13,6 +13,7 @@ export interface PortraitScene {
   changelog: boolean;
   swapping: boolean;
   looks: Looks;
+  away: boolean;
 }
 
 export const sceneAllowsParticles = (s: PortraitScene) =>
@@ -23,4 +24,5 @@ export const sceneAllowsParticles = (s: PortraitScene) =>
   s.recursion === 0 &&
   !s.changelog &&
   !s.swapping &&
+  !s.away &&
   Object.entries(s.looks).every(([k, v]) => QUIET_LOOKS.has(k) || (Array.isArray(v) && v.length === 0));
