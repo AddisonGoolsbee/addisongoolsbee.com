@@ -82,13 +82,14 @@ test("every word in the local file hashes to its entry, and no word fires early 
 test.describe("the raw site", () => {
   test.use({ access: "none" });
 
-  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet and no pouch, but the arcade planet open to all", async ({ page }) => {
+  test("shows only projects, the changelog and the hidden secrets tab until a word is found, with no ring planet, no arcade planet and no pouch", async ({ page }) => {
     await openHome(page);
     await expect(page.locator("button.navbarButton")).toHaveText(["secrets", "changelog"]);
     await expect(page.locator("a.navbarButton[href='/projects']")).toHaveCount(1);
     await expect(page.getByTestId("planet-ring")).toHaveCount(0);
     await expect(page.getByTestId("destination-ring")).toHaveCount(0);
-    await expect(page.getByTestId("planet-berry")).toHaveCount(1);
+    await expect(page.getByTestId("planet-berry")).toHaveCount(0);
+    await expect(page.getByTestId("destination-berry")).toHaveCount(0);
     await expect(page.getByTestId("destination-moon")).toHaveCount(0);
     await expect(page.getByTestId("pocket")).toHaveCount(0);
     expect(await heldKeys(page)).toEqual([]);

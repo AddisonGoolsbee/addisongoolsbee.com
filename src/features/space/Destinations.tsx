@@ -5,8 +5,8 @@ import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type Com
 import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
-import { keys } from "../../secrets/keys";
-import { bodies, departure, DESTINATION_KEY, DESTINATIONS, OPEN_TO_ALL, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, type Destination, type DestinationId } from "./destinations";
+import { sfx } from "../../engine/sound";
+import { bodies, departure, DESTINATIONS, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, unlocked, type Destination, type DestinationId } from "./destinations";
 
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
 const prefetch = (d: Destination) => void worlds[`../../worlds${d.href}/index.tsx`]();
@@ -25,7 +25,6 @@ const Destinations: Component = () => {
 
   holdTakeover("travel", () => travelling() !== null);
   const open = () => !changelogVisible() && freeFor("travel");
-  const allowed = (id: DestinationId) => OPEN_TO_ALL.has(id) || keys().has(DESTINATION_KEY[id]);
 
   const place = () => {
     for (const d of DESTINATIONS) {
@@ -68,18 +67,19 @@ const Destinations: Component = () => {
     if (n > 0) calmDown = window.setTimeout(() => heal(id), HEAL_STEP);
   };
   const knock = (d: Destination) => {
-    if (travelling() || !open() || !allowed(d.id)) return;
+    if (travelling() || !open() || !unlocked(d.id)) return;
     const n = (knocks()[d.id] ?? 0) + 1;
     setKnocks({ [d.id]: n });
     clearTimeout(calmDown);
     if (n >= d.knocks!) return void fly(d);
+    sfx("moon.near", { value: n });
     calmDown = window.setTimeout(() => heal(d.id), HEAL_AFTER);
   };
   const press = (d: Destination) => (d.knocks ? knock(d) : void fly(d));
 
   const fly = async (d: Destination) => {
     const body = bodies()[d.id];
-    if (!body || travelling() || !open() || !allowed(d.id)) return;
+    if (!body || travelling() || !open() || !unlocked(d.id)) return;
     prefetch(d);
     if (d.lock) carryLock(d.href);
     setTravelling(d.id);
@@ -147,7 +147,7 @@ const Destinations: Component = () => {
       <div data-testid="destinations" class="pointer-events-none fixed inset-0 z-[2700] print:hidden">
         <For each={DESTINATIONS}>
           {(d) => (
-            <Show when={bodies()[d.id] && allowed(d.id)}>
+            <Show when={bodies()[d.id] && unlocked(d.id)}>
               <a
                 ref={(anchor) => (anchors[d.id] = anchor)}
                 href={d.href}

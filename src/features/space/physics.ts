@@ -132,6 +132,7 @@ export class Toy {
   vWobY = 0;
   mode: Mode = "home";
   hover = false;
+  swell = 0;
   flight = 0;
   limits: Limits | null = null;
   voice = "";
@@ -292,7 +293,7 @@ export class Toy {
       this.axis = Math.atan2(this.vy, this.vx);
     }
     [this.jelly, this.vJelly] = springStep(this.jelly, this.vJelly, stretch, f.jelly, dt);
-    const grown = this.mode === "held" ? 1.12 : this.hover ? 1.08 : 1;
+    const grown = (this.mode === "held" ? 1.12 : this.hover ? 1.08 : 1) * (1 + this.swell);
     [this.scale, this.vScale] = springStep(this.scale, this.vScale, grown, f.grow, dt);
     [this.wobX, this.vWobX] = springStep(this.wobX, this.vWobX, 0, f.wobble, dt);
     [this.wobY, this.vWobY] = springStep(this.wobY, this.vWobY, 0, f.wobble, dt);

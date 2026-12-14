@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
-import type { Key } from "../../secrets/keys";
+import { keys, type Key } from "../../secrets/keys";
+import { ARCADE_OPEN } from "../../utils/arcadeOpen";
 
 export type DestinationId = "moon" | "ring" | "berry";
 
@@ -20,7 +21,7 @@ export const DESTINATIONS: Destination[] = [
 ];
 
 export const DESTINATION_KEY: Record<DestinationId, Key> = { moon: "moon", ring: "projects", berry: "arcade" };
-export const OPEN_TO_ALL = new Set<DestinationId>(["berry"]);
+export const unlocked = (id: DestinationId) => keys().has(DESTINATION_KEY[id]) || (id === "berry" && ARCADE_OPEN);
 
 export interface Body {
   el: HTMLElement;
