@@ -58,7 +58,8 @@ describe("jukebox songs", () => {
     expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: [...first, "gnome"], fresh: [] }))).toEqual({ songs: [...first, "gnome"], fresh: [] });
     expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: ["gnome"], fresh: ["gnome"] }))).toEqual({ songs: [...first, "gnome"], fresh: ["gnome"] });
     expect(jukebox.parseJukebox(null, true)).toEqual({ songs: first, fresh: [] });
-    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: ["tape"], fresh: [] }), true)).toEqual({ songs: [...STARTERS, "tape"], fresh: [] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: ["tape"], fresh: [] }), true)).toEqual({ songs: ["tape", ...STARTERS], fresh: [] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: [...first, "gnome"], fresh: [] }))).toEqual({ songs: [...first, "gnome"], fresh: [] });
     expect(jukebox.parseJukebox(null)).toEqual({ songs: STARTERS, fresh: [] });
   });
 
@@ -89,7 +90,7 @@ describe("jukebox songs", () => {
 
   it("shrugs off a broken or foreign store and keeps the starters", () => {
     expect(jukebox.parseJukebox("{oops")).toEqual({ songs: STARTERS, fresh: [] });
-    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: ["tape", "nope", 4], fresh: ["tape", "henge"] }))).toEqual({ songs: [...STARTERS, "tape"], fresh: ["tape"] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: ["tape", "nope", 4], fresh: ["tape", "henge"] }))).toEqual({ songs: ["tape", ...STARTERS], fresh: ["tape"] });
     expect(jukebox.parseJukebox(JSON.stringify({ v: 3, songs: ["tape"], fresh: [] }))).toEqual({ songs: STARTERS, fresh: [] });
   });
 

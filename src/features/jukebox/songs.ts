@@ -67,7 +67,7 @@ export function parseJukebox(raw: string | null, returning = false): Saved {
     const data = JSON.parse(raw) as { v?: unknown; songs?: unknown; fresh?: unknown };
     if ((data?.v !== 1 && data?.v !== 2) || !Array.isArray(data.songs) || !Array.isArray(data.fresh)) return empty;
     const known = (list: unknown[]) => [...new Set(list.filter((id): id is string => typeof id === "string" && byId.has(id)))];
-    const songs = known([...(data.v === 1 ? FIRST_STARTERS : STARTERS), ...data.songs]);
+    const songs = known(data.v === 1 ? [...FIRST_STARTERS, ...data.songs] : [...data.songs, ...STARTERS]);
     return { songs, fresh: known(data.fresh).filter((id) => songs.includes(id)) };
   } catch {
     return empty;

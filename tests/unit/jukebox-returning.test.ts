@@ -47,3 +47,24 @@ it("reads the same rung the jukebox opens on", async () => {
   const { JUKEBOX_AT, stepId } = await import("../../src/secrets/spots/highfives");
   expect(stepId(JUKEBOX_AT)).toBe("high-five-100");
 });
+
+it("adds and keeps Quiet Piece and The Plant earned after an old saved jukebox moves over", async () => {
+  localStorage.clear();
+  hadJukebox();
+  localStorage.setItem("jukebox", JSON.stringify({ v: 1, songs: ["low-orbit", "comet-hop", "gnome"], fresh: [] }));
+  const before = await load();
+  const had = before.songs().map((s) => s.id);
+  expect(had).toHaveLength(FIRST + 1);
+  expect(had).not.toContain("quiet-piece");
+  expect(had).not.toContain("the-plant");
+  const { pocket } = await import("../../src/pocket");
+  pocket.give("neighbor-thank-you-note");
+  expect(before.heard("the-plant")).toBe(true);
+  const after = before.songs().map((s) => s.id);
+  expect(after).toEqual([...had, "quiet-piece", "the-plant"]);
+  expect(before.fresh()).toEqual(["quiet-piece", "the-plant"]);
+  expect(saved()).toMatchObject({ v: 2, songs: after });
+  const reloaded = await load();
+  expect(reloaded.songs().map((s) => s.id)).toEqual(after);
+  expect(reloaded.fresh()).toEqual(["quiet-piece", "the-plant"]);
+});
