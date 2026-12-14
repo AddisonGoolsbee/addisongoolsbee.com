@@ -32,6 +32,7 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
   layer.style.display = window.matchMedia("(pointer: coarse)").matches ? "" : "none";
   layer.style.transition = `opacity ${STICK.fade}ms ease-out`;
   const base = document.createElement("div");
+  base.dataset.testid = "touch-stick";
   base.className = "absolute rounded-full bg-night/40 ring-2 ring-starlight/25";
   const knob = document.createElement("div");
   knob.className = "absolute left-1/4 top-1/4 w-1/2 h-1/2 rounded-full bg-moonlit/90 shadow-float";
@@ -72,10 +73,16 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
     knob.style.transform = "";
   };
   rest();
+  const onHome = (e: PointerEvent) => {
+    const r = base.getBoundingClientRect();
+    return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width;
+  };
   const claim = (e: PointerEvent) =>
     shown &&
     !paused &&
-    e.pointerType === "touch" && e.clientX - root.getBoundingClientRect().left < root.clientWidth / 2 && ![...takers].some((wants) => wants(e.clientX, e.clientY));
+    e.pointerType === "touch" &&
+    e.clientX - root.getBoundingClientRect().left < root.clientWidth / 2 &&
+    (onHome(e) || ![...takers].some((wants) => wants(e.clientX, e.clientY)));
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return;
     layer.style.display = "";
