@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.65;
+const LEVEL = 0.405;
 const BARS = 17;
 const FERMATA = 6;
 

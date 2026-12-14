@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 1.3;
+const LEVEL = 1.675;
 const BPM = 70;
 const KEY = 15;
 const SIXTEENTH = 60 / BPM / 4;

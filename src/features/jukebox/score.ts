@@ -61,14 +61,14 @@ export interface Part {
   gain: number;
 }
 
-export function perform(parts: readonly Part[], time: (beat: number) => number, wow: (t: number) => number): Note[] {
+export function perform(parts: readonly Part[], time: (beat: number) => number, wow: (t: number) => number, level: number): Note[] {
   const notes: Note[] = [];
   for (const { hits, voice, gain } of parts)
     for (const h of hits) {
       const t = time(h.beat);
       const bend = 2 ** (wow(t) / 1200);
       for (const n of voice(hz(h.pitch), time(h.beat + h.len) - t))
-        notes.push({ ...n, t: t + n.t, gain: n.gain * gain, freq: n.freq * bend, to: n.to && n.to * bend });
+        notes.push({ ...n, t: t + n.t, gain: n.gain * gain * level, freq: n.freq * bend, to: n.to && n.to * bend });
     }
   return notes.sort((a, b) => a.t - b.t);
 }
