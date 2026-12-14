@@ -350,7 +350,7 @@ export const cheesecake2 = async () => {
     "8eda3b574a0b37ce9af641d428cd63605a1c53c57721103adad6018ab1aa520214d4316d96c61a6a09344392864ae4d741e3e91f624c4e7c7625872df721e5ccce137c8f3f68a8583220fd84531d4070d29aea63be47739abd0c8b2434eeaa7ed76cb6c72e2397f2ffc86d",
     currentDecoderSecret()
   );
-  toggleMoves([{ channel: "persona", id: "persona2", data: { name, blurb, portrait: image, title: "Slungus Slim" } }]);
+  toggleMoves([{ channel: "persona", id: "persona2", data: { name, blurb, portrait: image, title: "Slim Pickings" } }]);
 };
 
 export const cheesecake3 = async () => {
