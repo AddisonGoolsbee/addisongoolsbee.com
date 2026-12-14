@@ -4,11 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 type P = number[];
 type Where = { distance: number; ahead: number; right: number; above: number };
 
-declare global {
-  interface Window {
-    __galaxy?: { where(p: P): Where; start(planet: string): unknown; observe(): Record<string, unknown> };
-  }
-}
+type Hooked = { __galaxy: { where(p: P): Where; start(planet: string): unknown; observe(): Record<string, unknown>; beacon(id: string): P } };
 
 const OUT = process.env.PLAY_OUT ?? "/tmp/galaxy-c-play";
 
@@ -34,21 +30,21 @@ class Pilot {
     });
     await page.goto("/galaxy");
     await expect(page.getByTestId("galaxy-world")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
-    await page.waitForFunction(() => !!window.__galaxy);
+    await page.waitForFunction(() => !!(window as unknown as Hooked).__galaxy);
     await expect(page.getByTestId("galaxy-world")).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
     await page.mouse.move(this.mx, this.my);
     await this.tap("KeyS", 60);
     await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 10_000 });
   }
   async start(planet: string) {
-    await this.page.evaluate((p) => window.__galaxy!.start(p), planet);
+    await this.page.evaluate((p) => (window as unknown as Hooked).__galaxy.start(p), planet);
     await this.wait(800);
   }
   data() {
     return this.page.getByTestId("galaxy-world").evaluate((el) => ({ ...(el as HTMLElement).dataset }) as Record<string, string>);
   }
   where(p: P) {
-    return this.page.evaluate((q) => window.__galaxy!.where(q), p);
+    return this.page.evaluate((q) => (window as unknown as Hooked).__galaxy.where(q), p);
   }
   wait(ms: number) {
     return this.page.waitForTimeout(ms);
@@ -262,7 +258,7 @@ test("Lodestone by hand", async ({ page }) => {
   await p.still();
   await p.grounded();
   await p.report("jumped for anvil");
-  const lamp = await page.evaluate(() => (window.__galaxy as unknown as { beacon(id: string): P }).beacon("lodestone"));
+  const lamp = await page.evaluate(() => (window as unknown as Hooked).__galaxy.beacon("lodestone"));
   await p.goTo(lamp, 0.6, 8000);
   await p.wait(500);
   const d = await p.report("end");
@@ -298,7 +294,7 @@ test("Tick by hand", async ({ page }) => {
   await p.goTo(T.plate, 0.4, 4000);
   await p.report("on wall plate");
   await p.goTo(T.top, 0.8, 12_000, true);
-  const crown = await page.evaluate(() => (window.__galaxy as unknown as { beacon(id: string): P }).beacon("tick"));
+  const crown = await page.evaluate(() => (window as unknown as Hooked).__galaxy.beacon("tick"));
   await p.goTo(crown, 0.4, 4000);
   await p.wait(500);
   const d = await p.report("end");
