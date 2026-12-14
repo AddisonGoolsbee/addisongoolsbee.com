@@ -26,6 +26,7 @@ const locks = {
 Object.defineProperty(navigator, "locks", { value: locks, configurable: true });
 let visibility: DocumentVisibilityState = "visible";
 Object.defineProperty(document, "visibilityState", { get: () => visibility, configurable: true });
+window.matchMedia = ((q: string) => ({ matches: false, media: q })) as unknown as typeof window.matchMedia;
 
 vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"] });
 afterAll(() => void vi.useRealTimers());
