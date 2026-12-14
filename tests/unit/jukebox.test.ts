@@ -74,7 +74,7 @@ describe("jukebox songs", () => {
     const called = files("src")
       .filter((f) => /\.tsx?$/.test(f) && !f.includes("previousVersions"))
       .flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\bheard\("([^"]+)"\)/g)].map((m) => m[1]));
-    expect(new Set(called)).toEqual(new Set(["gnome", "party", "henge", "tape"]));
+    expect(new Set(called)).toEqual(new Set(["gnome", "party", "henge", "tape", "the-plant"]));
     for (const id of [...called, ...PULSEGRID.map((s) => s.id)]) expect(() => jukebox.song(id)).not.toThrow();
   });
 
