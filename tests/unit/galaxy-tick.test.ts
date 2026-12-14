@@ -64,6 +64,19 @@ describe("Tick", () => {
     expect(height(s)).toBeGreaterThan(CLOCK.height - 0.3);
   });
 
+  it("holds the wall as floor for as long as a tiny planet sits on the gallery plate", () => {
+    const s = setup();
+    const tiny = s.world.bodies.filter((b) => b.name === "tiny-planet")[0];
+    tiny.teleport(TOWER.wallPlate.at.clone().addScaledVector(TOWER.wallPlate.up, 0.4));
+    run(s, 1);
+    expect(flag(s, "tickWall")).toBe(true);
+    run(s, TOWER.window.wall * 3);
+    expect(flag(s, "tickWall")).toBe(true);
+    tiny.teleport(on(TICK.center, TICK.radius, TOWER.axis.clone().negate()).at.clone().addScaledVector(TOWER.axis, -0.4));
+    run(s, TOWER.window.wall + 0.5);
+    expect(flag(s, "tickWall")).toBe(false);
+  });
+
   it("drops you to the ground if the wall goes dark under you", () => {
     const s = setup();
     stand(s, "tick", TOWER.wallPlate);

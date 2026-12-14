@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Vector3 } from "three";
+import { flight } from "../../src/engine/physics3d";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import { BEAT, CALL, LODE, RUNG, rungLit } from "../../src/worlds/galaxy/planets/lodestone";
 import { LODESTONE } from "../../src/worlds/galaxy/layout";
@@ -102,5 +103,33 @@ describe("Lodestone", () => {
     stand(s, "lodestone", LODE.stud);
     leap(s, LODE.anvil.center, { high: true, seconds: 3 });
     expect(near(s, LODE.anvil.center, LODE.anvil.radius)).toBe(false);
+  });
+
+  it("flies the dark route's blooms to where they say", () => {
+    const misses: string[] = [];
+    for (const id of ["inkwell-on", "lodestone-home", "lodestone-on", "tick-home", "tick-wick"]) {
+      const s = setup();
+      const b = s.runtime.blooms.find((x) => x.id === id);
+      if (!b) {
+        misses.push(`${id}: missing`);
+        continue;
+      }
+      s.runtime.last = b.planet;
+      s.runtime.land(b.pad);
+      run(s, 0.4);
+      const from = s.character.body.position.clone();
+      s.runtime.fly(b, from);
+      const to = s.runtime.spotOf(b.to);
+      const v = s.character.body.velocity.clone();
+      const time = s.runtime.flying?.time ?? 0;
+      const h = s.world.fixed / s.world.substeps;
+      const late = flight(s.world.zones, from, v, time, h).sub(flight(s.world.zones, from, v, time - 0.15, h)).normalize();
+      if (v.clone().normalize().dot(b.pad.up) < 0.3) misses.push(`${id}: leaves below the horizon`);
+      if (-late.dot(to.up) < 0.25) misses.push(`${id}: skims in sideways`);
+      run(s, time + 1);
+      const off = s.character.feet.distanceTo(to.at);
+      if (s.runtime.current !== to.planet || !s.character.grounded || off > 1.5) misses.push(`${id}: ${s.runtime.current} ${s.character.grounded} ${off.toFixed(1)}`);
+    }
+    expect(misses).toEqual([]);
   });
 });
