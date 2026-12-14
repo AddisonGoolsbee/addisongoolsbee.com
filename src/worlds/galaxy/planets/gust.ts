@@ -90,7 +90,7 @@ export const gust: Planet = {
     });
 
     const home = facing(g, RUSK.center, 0.4);
-    b.bloom({ id: "gust-home", pad: on(g, r, home), to: "rusk:gust", tint: "gold", time: 4.4 });
+    b.bloom({ id: "gust-home", pad: on(g, r, home), to: "rusk:gust", tint: "gold", time: 5.2 });
     b.arrival(b.spot("rusk", beside(g, r, home, -1.9)));
     const out = facing(g, WICK.center, 0.4);
     b.bloom({ id: "gust-wick", pad: on(g, r, out), to: "wick:gust", tint: "seafoam" });
