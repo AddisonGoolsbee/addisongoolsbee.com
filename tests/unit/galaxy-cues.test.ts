@@ -288,6 +288,7 @@ describe("Divot's ground pound", () => {
       drive: s.heard("divot:hit:drive").length,
       gap: from.clone().sub(ballAt).projectOnPlane(up).length(),
       moved: ball.position.distanceTo(at),
+      ahead: go.dot(c.heading(new Vector3()).projectOnPlane(up).normalize()),
       away: go.dot(ballAt.clone().sub(from).projectOnPlane(up).normalize()),
     };
   };
@@ -304,7 +305,7 @@ describe("Divot's ground pound", () => {
             if (r.gap > HIT.reach) continue;
             n++;
             expect(r.drive, `${how} ${m} m at ${a.toFixed(1)} landed ${r.gap.toFixed(2)} m off`).toBe(1);
-            if (r.gap >= BALL.radius) expect(r.away).toBeGreaterThan(0.9);
+            expect(r.gap < BALL.radius ? r.ahead : r.away).toBeGreaterThan(0.9);
           }
       expect(n).toBeGreaterThan(50);
     });
@@ -320,5 +321,14 @@ describe("Divot's ground pound", () => {
         expect(r.moved).toBeLessThan(0.02);
       }
     expect(n).toBeGreaterThan(8);
+  });
+
+  it("drives the ball the way you face from a pound landed on top of it", () => {
+    for (const ground of ["globe", "disc"] as Ground[])
+      for (const a of bearings) {
+        const r = pound(ground, 0, a);
+        expect(r.drive).toBe(1);
+        expect(r.ahead).toBeGreaterThan(0.95);
+      }
   });
 });
