@@ -35,6 +35,7 @@ test("party mode starts a 3D party, hides the blurb and turns off again", async 
   await expect(page.getByTestId("party-confetti")).toBeAttached();
   await expect(page.getByTestId("moon")).toHaveCount(0);
   await expect(blurb(page)).toBeHidden();
+  await expect(page.getByTestId("card-bell")).toBeHidden();
 
   await navButton(page, "party").click();
   await expect(container).toHaveCount(0);
@@ -44,6 +45,7 @@ test("party mode starts a 3D party, hides the blurb and turns off again", async 
   expect(await page.evaluate(() => window.__party)).toBeUndefined();
   await expect(page.getByTestId("party-confetti")).toHaveCount(0);
   await expect(page.getByTestId("moon")).toHaveCount(1);
+  await expect(page.getByTestId("card-bell")).toBeVisible();
 });
 
 test("leaving eases out from mid breakout and survives fast toggling", async ({ page }) => {
@@ -348,7 +350,8 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     const link = page.getByRole("button", { name: "past versions of the site", exact: true });
     const onTop = () => link.evaluate((el) => {
       const r = el.getBoundingClientRect();
-      return r.width > 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      const settling = el.closest(".blurb-container")!.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+      return !settling && r.width > 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     });
     await expect.poll(onTop, { message: "past versions of the site is the top thing under the pointer", timeout: 10_000 }).toBe(true);
     const past = (await link.boundingBox())!;
@@ -358,3 +361,44 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     await expect(page.getByTestId("changelog")).toBeVisible();
   });
 }
+
+test.describe("frame budget", () => {
+test.use({ lite: false });
+test("each party frame stays cheap: one style pass, no layout, a few DOM writes, and confetti that does not pile up when frames are slow", async ({ page }) => {
+  await startParty(page);
+  await page.waitForTimeout(1000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const counts = async () => {
+    const m = Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((x) => [x.name, x.value]));
+    return { style: m.RecalcStyleCount, layout: m.LayoutCount, frames: await party(page, (p) => p.frames()) };
+  };
+  for (const [stage, at] of [["disco", 0.5], ["breakout", 0.4]] as const) {
+    await page.evaluate(([s, p]) => window.__party!.seekStage(s, 0, p), [stage, at] as const);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      const w = window as unknown as { __writes: number; __writeWatch: MutationObserver };
+      w.__writes = 0;
+      w.__writeWatch = new MutationObserver((l) => (w.__writes += l.length));
+      w.__writeWatch.observe(document.body, { attributes: true, childList: true, subtree: true, characterData: true });
+    });
+    const a = await counts();
+    await page.waitForTimeout(1200);
+    const b = await counts();
+    const writes = await page.evaluate(() => {
+      const w = window as unknown as { __writes: number; __writeWatch: MutationObserver };
+      w.__writeWatch.disconnect();
+      return w.__writes;
+    });
+    const n = b.frames - a.frames;
+    expect(n, stage).toBeGreaterThan(5);
+    expect((b.style - a.style) / n, `${stage}: style recalcs per frame`).toBeLessThanOrEqual(1.5);
+    expect((b.layout - a.layout) / n, `${stage}: layouts per frame`).toBeLessThanOrEqual(0.5);
+    expect(writes / n, `${stage}: DOM writes per frame`).toBeLessThanOrEqual(6.5);
+  }
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.waitForTimeout(2000);
+  expect(await party(page, (p) => p.sprinkles()), "confetti pieces in the air with slow frames").toBeLessThanOrEqual(900);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+});
+});

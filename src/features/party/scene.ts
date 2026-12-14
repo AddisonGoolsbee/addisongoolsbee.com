@@ -864,26 +864,28 @@ export function startParty(o: PartyOptions) {
     const t = time;
     const idx = stageIndex(t.stage);
     const pulse = beatPulse(t);
-    for (const g of groups.values()) g.mesh.count = g.ink.count = 0;
     const dancing = !reduced && idx >= 2;
-    for (const b of balls) {
-      b.body.interpolate(world.alpha, pos, quat);
-      const g = groups.get(b.shape)!;
-      const i = g.mesh.count++;
-      scl.setScalar(b.r * 1.05);
-      m4.compose(pos, quat, scl);
-      g.mesh.setMatrixAt(i, m4);
-      if (!composed.material.wire) g.ink.setMatrixAt(g.ink.count++, m4);
-      const bright = 1 + composed.material.glow * 0.8 + b.flash * 1.1 + 0.3 * pulse * (b.index % 3 === Math.floor(t.beat) % 3 ? 1 : 0.2) + composed.light.pulse * 0.4 * pulse;
-      col.copy(tints.get(b.tint)!).multiplyScalar(bright);
-      g.mesh.setColorAt(i, col);
-      b.flash *= 0.9;
-    }
-    for (const g of groups.values()) {
-      g.mesh.instanceMatrix.needsUpdate = true;
-      if (g.mesh.instanceColor) g.mesh.instanceColor.needsUpdate = true;
-      g.ink.instanceMatrix.needsUpdate = true;
-    }
+    const fill = (side: number) => {
+      for (const g of groups.values()) g.mesh.count = g.ink.count = 0;
+      for (const b of balls) {
+        b.body.interpolate(world.alpha, pos, quat);
+        if (side * pos.z + b.r * 1.3 <= 0) continue;
+        const g = groups.get(b.shape)!;
+        const i = g.mesh.count++;
+        scl.setScalar(b.r * 1.05);
+        m4.compose(pos, quat, scl);
+        g.mesh.setMatrixAt(i, m4);
+        if (!composed.material.wire) g.ink.setMatrixAt(g.ink.count++, m4);
+        const bright = 1 + composed.material.glow * 0.8 + b.flash * 1.1 + 0.3 * pulse * (b.index % 3 === Math.floor(t.beat) % 3 ? 1 : 0.2) + composed.light.pulse * 0.4 * pulse;
+        col.copy(tints.get(b.tint)!).multiplyScalar(bright);
+        g.mesh.setColorAt(i, col);
+      }
+      for (const g of groups.values()) {
+        g.mesh.instanceMatrix.needsUpdate = true;
+        if (g.mesh.instanceColor) g.mesh.instanceColor.needsUpdate = true;
+        g.ink.instanceMatrix.needsUpdate = true;
+      }
+    };
     const floor = dancing ? smooth((idx === 2 ? t.progress : 1) * 4) : 0;
     (tiles.material as MeshBasicMaterial).opacity = 0.5 * floor;
     tiles.visible = floor > 0.01;
@@ -935,7 +937,11 @@ export function startParty(o: PartyOptions) {
       l.position.set(Math.cos(a) * halfW * 0.6, Math.sin(a) * HALF_H * 0.5, 2);
       l.intensity = 12 * (0.5 + 0.5 * pulse);
     });
-    for (const r of renderers) r.render(scene, camera);
+    renderers.forEach((r, i) => {
+      fill(i === 0 ? -1 : 1);
+      r.render(scene, camera);
+    });
+    for (const b of balls) b.flash *= 0.9;
   };
 
   const raycaster = new Raycaster();

@@ -174,24 +174,25 @@ export async function readProbe(page: Page): Promise<SiteProbe> {
 }
 
 export type Access = "all" | "none";
-type Options = { allowExternalRequests: boolean; access: Access };
+type Options = { allowExternalRequests: boolean; access: Access; lite: boolean };
 type Fixtures = { expectedErrors: RegExp[]; siteGuard: void };
 
 export const test = base.extend<Options & Fixtures>({
   allowExternalRequests: [false, { option: true }],
   access: ["all", { option: true }],
+  lite: [true, { option: true }],
   expectedErrors: async ({}, use) => {
     await use([]);
   },
   siteGuard: [
-    async ({ context, baseURL, allowExternalRequests, expectedErrors, access }, use, testInfo) => {
+    async ({ context, baseURL, allowExternalRequests, expectedErrors, access, lite }, use, testInfo) => {
       const problems: string[] = [];
       const origin = new URL(baseURL!).origin;
 
       await context.addInitScript(installProbe);
       if (access === "all") await context.addInitScript(seedKeys, ALL_KEYS);
       if (access === "all") await context.addInitScript(seedFinds, ARCADE_FINDS);
-      if (testInfo.project.name === "e2e") await context.addInitScript(installLite);
+      if (lite && testInfo.project.name === "e2e") await context.addInitScript(installLite);
       await context.route("**/*", (route: Route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin && url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) {

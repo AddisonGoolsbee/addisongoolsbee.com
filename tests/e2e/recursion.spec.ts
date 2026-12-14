@@ -17,6 +17,20 @@ for (const [query, copies] of [
   });
 }
 
+test("at a hundred levels the back copies never let the page pan sideways", async ({ page }) => {
+  await openHome(page, "/?recursion=100", null);
+  await expect(portraits(page)).toHaveCount(101);
+  const panned = await page.evaluate(() => {
+    const sky = document.querySelector<HTMLElement>(".sky")!;
+    sky.scrollLeft = 5000;
+    sky.scrollTo({ left: 5000, behavior: "instant" });
+    window.scrollTo({ left: 5000, behavior: "instant" });
+    document.querySelectorAll<HTMLImageElement>("img[data-back]")[99].scrollIntoView({ inline: "center", behavior: "instant" });
+    return { sky: sky.scrollLeft, page: document.scrollingElement!.scrollLeft, wide: sky.scrollWidth - sky.clientWidth };
+  });
+  expect(panned).toEqual({ sky: 0, page: 0, wide: 0 });
+});
+
 test("clicking the current version's card recurses one level deeper", async ({ page }) => {
   await openHome(page);
   for (const level of [1, 2]) {
