@@ -7,12 +7,13 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { GLOWER, createGlower, glowerMesh } from "../../src/worlds/galaxy/kit/e-glower";
 import { LID } from "../../src/worlds/galaxy/kit/cues-lid";
-import { lift, on } from "../../src/worlds/galaxy/kit/place";
+import { lift, on, rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
-import { WICK } from "../../src/worlds/galaxy/layout";
+import { BALL, GATE, HIT, TEE, cupSpot } from "../../src/worlds/galaxy/planets/divot";
+import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
 function setup(ids: string[]) {
   const world = new World({ gravity: [] });
@@ -164,5 +165,74 @@ describe("the Orrery satellite's pass", () => {
     s.runtime.land({ at: orbitAt(3, s.runtime.t).addScaledVector(off, ORBITS[3].size), up: off });
     s.tick({}, 60 * 3);
     expect(s.notes.filter(([, e]) => e.startsWith("orrery:")).length).toBe(0);
+  });
+});
+
+describe("Divot's gated cup", () => {
+  const putt = (metres: number) => {
+    const s = setup(["divot"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    const cup = cupSpot(1);
+    const mouth = on(DIVOT.center, DIVOT.radius, TEE).at.sub(cup.at).projectOnPlane(cup.up).normalize();
+    const back = rotateDir(cup.at.clone().sub(DIVOT.center), cup.up.clone().cross(mouth), metres / DIVOT.radius);
+    const at = DIVOT.center.clone().addScaledVector(back, DIVOT.radius + BALL.radius + 0.02);
+    s.tick({}, 60);
+    for (let k = 0; k < 60 * GATE.period && s.runtime.t % GATE.period > 0.05; k++) s.tick();
+    ball.teleport(at, ball.quaternion);
+    ball.velocity.copy(cup.at.clone().sub(at).projectOnPlane(back).normalize()).multiplyScalar(HIT.spin).addScaledVector(back, HIT.lift);
+    s.tick({}, 60 * 3);
+    return s.runtime.status().divotCups;
+  };
+
+  it("ticks each lamp as the gate rises and clicks once as it drops, only while you're on Divot", () => {
+    const s = setup(["divot", "wick"]);
+    s.runtime.last = "wick";
+    s.runtime.land(on(WICK.center, WICK.radius, TEE));
+    s.tick({}, Math.round(60 * GATE.period * 2));
+    expect(s.notes.filter(([, e]) => e === "divot:gate" || e === "divot:lamp").length).toBe(0);
+    s.runtime.last = "divot";
+    s.runtime.land(on(DIVOT.center, DIVOT.radius, TEE));
+    s.tick({}, Math.round(60 * GATE.period * 3));
+    const drops = s.heard("divot:gate");
+    expect(drops.length).toBeGreaterThanOrEqual(2);
+    drops.slice(1).forEach((t, i) => expect(t - drops[i]).toBeCloseTo(GATE.period, 1));
+    const before = s.heard("divot:lamp").filter((t) => t < drops[1] && t > drops[1] - GATE.period);
+    expect(before.length).toBeGreaterThanOrEqual(5);
+    before.forEach((t) => expect((t % GATE.period) / GATE.period).toBeGreaterThan(GATE.open));
+  });
+
+  it("lets you walk through the ball without moving it", () => {
+    const s = setup(["divot"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    s.tick({}, 60);
+    const at = ball.position.clone();
+    const up = at.clone().sub(DIVOT.center).normalize();
+    const line = cupSpot(0).at.sub(at).projectOnPlane(up).normalize();
+    s.runtime.last = "divot";
+    s.runtime.land(on(DIVOT.center, DIVOT.radius, rotateDir(up, up.clone().cross(line), -1.5 / DIVOT.radius)));
+    s.tick({}, 20);
+    const c = s.character;
+    c.yaw = Math.atan2(c.forward.clone().cross(line).dot(c.up), c.forward.dot(line));
+    s.tick({ z: 1 }, 90);
+    expect(c.feet.clone().sub(at).projectOnPlane(up).dot(line)).toBeGreaterThan(0.5);
+    expect(ball.position.distanceTo(at)).toBeLessThan(0.02);
+  });
+
+  it("takes a straight spin putt from the tee struck at any point of half the gate's cycle", () => {
+    for (const at of [0.35, 0.55, 0.75]) {
+      const s = setup(["divot"]);
+      const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+      s.tick({}, 240);
+      while (Math.abs((s.runtime.t % GATE.period) / GATE.period - at) > 0.01) s.tick();
+      const up = ball.position.clone().sub(DIVOT.center).normalize();
+      ball.wake();
+      ball.velocity.copy(cupSpot(1).at.sub(ball.position).projectOnPlane(up).normalize()).multiplyScalar(HIT.spin).addScaledVector(up, HIT.lift);
+      s.tick({}, 60 * 4);
+      expect(s.runtime.status().divotCups).toBe("010");
+    }
+  });
+
+  it("takes a spin putt from 2 to 4 m struck as the gate drops", () => {
+    for (const m of [2, 3, 4]) expect(putt(m)).toBe("010");
   });
 });

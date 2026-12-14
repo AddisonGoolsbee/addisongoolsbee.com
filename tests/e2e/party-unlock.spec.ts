@@ -4,7 +4,7 @@ import { navButton, openHome } from "../support/site";
 
 test.use({ access: "none" });
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const tabs = (page: Page) => page.locator("button.navbarButton");
 const bottomMessage = (page: Page) => page.locator('div[role="status"]');
 const fired = (page: Page) => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired);

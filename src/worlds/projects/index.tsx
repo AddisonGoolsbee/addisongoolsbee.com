@@ -128,7 +128,7 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       hide(page, false);
       w.pin(false);
       void w.travel("sphere", 0);
-      await snap(stage.root()!);
+      await Promise.all([snap(stage.root()!), w.pictured()]);
       await frame();
       if (stage.leaving()) return;
       showChrome(FADE_MS, 0);
@@ -248,8 +248,9 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       hide(page, false);
       document.title = title;
     });
-    if (stage.intro === "zoom") {
-      if (!calm) chrome().forEach((el) => (el.style.opacity = "0"));
+    if (stage.leaving()) void toPage();
+    else if (stage.intro === "zoom") {
+      chrome().forEach((el) => (el.style.opacity = "0"));
       void toSphere().then(() => chrome().forEach((el) => (el.style.opacity = "")));
     } else
       void (async () => {

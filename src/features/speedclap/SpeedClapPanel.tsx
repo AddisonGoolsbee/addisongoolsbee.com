@@ -6,7 +6,7 @@ export default function SpeedClapPanel() {
   return (
     <div data-testid="speed-clap" class="mb-4">
       <p class="mb-3">
-        The trick is the quad clap. One swing, four claps: my fingers land on my palm one after another, like a drumroll. Here's{" "}
+        The trick is the quad clap. Palm to palm, fingers to palm, then the hands swap and do it again from the other side: four claps every swing. Here's{" "}
         <a href={RECORD_VIDEO_URL} class="link" target="_blank">
           the video
         </a>
@@ -14,10 +14,10 @@ export default function SpeedClapPanel() {
       </p>
       <figure class="bg-moonlit-lo rounded-2xl px-4 pt-3 pb-2 mb-3">
         <QuadClap class="block w-full max-w-[300px] mx-auto" />
-        <figcaption class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted text-center mt-1">One swing, four claps · 1/10 speed</figcaption>
+        <figcaption class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted text-center mt-1">Four claps a swing · 1/10 speed</figcaption>
       </figure>
       <p>
-        You can't quad clap a button, but two fingers beat one. Can you match my real-life clapping speed? {RECORD} a second, three seconds straight.
+        You can't quad clap a button, but two fingers beat one. Can you match my real-life clapping speed? <strong class="font-bold">{RECORD} a second</strong>, three seconds straight.
       </p>
     </div>
   );

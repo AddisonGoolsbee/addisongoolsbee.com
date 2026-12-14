@@ -1,12 +1,11 @@
 import { Portal } from "solid-js/web";
 import Audience from "./Audience";
-import { RECORD } from "./rate";
 import { bestClapsPerSecond, shownClapRate, crowdCheering } from "./speedClap";
 
 const Stopwatch = () => (
-  <svg viewBox="0 0 16 16" class="inline-block w-3.5 h-3.5 -mt-0.5 mr-1 align-middle" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-    <polygon points="8,3.5 11.5,5 13,8.5 11.5,12 8,13.5 4.5,12 3,8.5 4.5,5" />
-    <path d="M6.5 1.5h3M8 3.5V1.5M8 8.5l1.8-2" />
+  <svg viewBox="0 0 16 16" class="inline-block w-3.5 h-3.5 -mt-0.5 mr-1 align-middle" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    <polygon points="8,4.5 11.5,6 13,9.5 11.5,13 8,14.5 4.5,13 3,9.5 4.5,6" />
+    <path d="M6.5 1.5h3M8 1.5v3M11.9 5.6l1.4-1.4M8 9.5l1.8-1.8" />
   </svg>
 );
 
@@ -24,10 +23,9 @@ export default function ClapClock() {
         <span class="inline-block min-w-[2.2em] text-right">{shownClapRate().toFixed(1)}</span>
         {" claps/s · best "}
         {bestClapsPerSecond().toFixed(1)}
-        {` · to beat ${RECORD}`}
       </p>
       <Portal>
-        <Audience />
+        <Audience cheering={crowdCheering} />
       </Portal>
     </>
   );

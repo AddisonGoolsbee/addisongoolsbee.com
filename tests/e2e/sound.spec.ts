@@ -62,7 +62,7 @@ test("the first press opens one context and every nav button sounds on hover and
 
 test("the High five claps through the shared layer and the name boops", async ({ page }) => {
   await openHome(page);
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   await expectFired(page, "/sounds/clap.mp3");
   await nameEl(page).click();
   await expectFired(page, "name");
@@ -155,6 +155,8 @@ test.describe("a fresh visitor", () => {
     const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
     await openHome(page);
     await page.mouse.click(10, 500);
+    const settled = (id: string) => page.getByTestId(id).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await settled("sound-toggle");
     const alone = await box("sound-toggle");
     expect(alone.x).toBeLessThan(30);
     expect(alone.y + alone.height).toBeGreaterThan(page.viewportSize()!.height - 40);
@@ -173,7 +175,8 @@ test.describe("a fresh visitor", () => {
       await page.goto(path);
       await page.keyboard.press("Shift");
       await expect(speaker).toBeVisible();
-      await page.waitForTimeout(700);
+      await settled("sound-toggle");
+      await settled("pocket-pouch");
       const s = await box("sound-toggle");
       const p = await box("pocket-pouch");
       expect(s.x).toBeGreaterThan(p.x + p.width - 2);
@@ -214,7 +217,7 @@ const autoplayRule = () => {
   };
 };
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 
 for (const [device, use] of [
   ["a desktop", {}],

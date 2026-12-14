@@ -18,7 +18,7 @@ export const BALL = { radius: 0.22, mass: 0.16 };
 export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
-export const GATE = { period: 3.2, open: 0.45, radius: 0.95, wall: 0.5, width: 1.1 };
+export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
 const DISC_SIDE = rotateDir(perpendicular(DISC.up), DISC.up, DISC.mark);
@@ -34,6 +34,10 @@ export const cupSpot = (i: number): Spot => (i < CUPS.length ? on(C, R, CUPS[i])
 export const gateShut = (t: number) => {
   const p = (t % GATE.period) / GATE.period;
   return p > GATE.open ? 1 : 0;
+};
+const lampsLit = (t: number, n: number) => {
+  const p = (t % GATE.period) / GATE.period;
+  return p < GATE.open ? Math.ceil(n * (1 - p / GATE.open)) : Math.floor((n * (p - GATE.open)) / (1 - GATE.open));
 };
 const gateLift = (t: number) => {
   const p = (t % GATE.period) / GATE.period;
@@ -100,12 +104,15 @@ export const divot: Planet = {
     let hopT = -1;
     let hopFrom = 0;
     let struckT = -1;
+    let wasShut = 0;
+    let wasLit = 0;
 
     const cup1 = cupSpot(1);
     const mouth = toward(cup1.at, on(C, R, TEE).at).projectOnPlane(cup1.up).normalize();
     const wallQ = (a: number) => frame(cup1.up, 0).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a));
     const localMouth = mouth.clone().applyQuaternion(frame(cup1.up).invert());
     const mouthA = Math.atan2(localMouth.x, localMouth.z);
+    const lamps: Mesh[] = [];
     for (let k = 0; k < 7; k++) {
       const a = mouthA + Math.PI / 4 + 0.08 + ((Math.PI * 1.5 - 0.16) * (k + 0.5)) / 7;
       const q = wallQ(a);
@@ -114,11 +121,16 @@ export const divot: Planet = {
       const m = shaded(b.kit, new BoxGeometry(0.78, GATE.wall, 0.16), k % 2 ? "paper-dim" : "cream", 0.06);
       m.position.copy(at);
       m.quaternion.copy(q);
-      b.add(m);
+      const lamp = new Mesh(new BoxGeometry(0.8, 0.16, 0.2), b.kit.glow("gold"));
+      lamp.position.copy(at).addScaledVector(cup1.up, GATE.wall / 2 - 0.07);
+      lamp.quaternion.copy(q);
+      lamps.push(lamp);
+      b.add(m, lamp);
     }
     const gateQ = wallQ(mouthA);
-    const gateDown = cup1.at.clone().addScaledVector(mouth, GATE.radius).addScaledVector(cup1.up, -GATE.wall / 2 - 0.02);
-    const gateAt = (t: number, out: Vector3) => out.copy(gateDown).addScaledVector(cup1.up, gateLift(t) * GATE.wall);
+    const sag = R - Math.sqrt(R * R - (GATE.radius + 0.08) ** 2);
+    const gateDown = cup1.at.clone().addScaledVector(mouth, GATE.radius).addScaledVector(cup1.up, -GATE.wall / 2 - sag - 0.02);
+    const gateAt = (t: number, out: Vector3) => out.copy(gateDown).addScaledVector(cup1.up, gateLift(t) * (GATE.wall + sag));
     const gate = b.body({ shape: box(GATE.width, GATE.wall, 0.16), kind: "kinematic", position: gateAt(0, new Vector3()), quaternion: gateQ, friction: 0.6, restitution: 0.3, grabbable: false, name: "divot-gate" });
     const gateMesh = shaded(b.kit, new BoxGeometry(GATE.width, GATE.wall, 0.16), "berry", 0.06);
     b.add(gateMesh);
@@ -128,6 +140,9 @@ export const divot: Planet = {
     b.add(mesh);
     const ball: Body = b.body({ shape: sphere(BALL.radius), mass: BALL.mass, position: teeSpot().at, friction: 0.5, restitution: 0.3, angularDamping: 0.3, grabbable: false, name: "divot-ball" });
     b.world.bind(ball, mesh);
+    for (const part of [b.character.body, b.character.legs]) b.world.ignorePair(ball, part);
+    b.character.setIgnored(ball, true);
+    b.dispose(() => b.character.setIgnored(ball, false));
     const onDisc = () => sunk.slice(0, CUPS.length).every(Boolean);
     let lost = 0;
     let sinking = -1;
@@ -185,6 +200,14 @@ export const divot: Planet = {
     b.step(({ h, t }) => {
       now = t;
       gate.drive(gateAt(t, gatePos), gateQ, h);
+      const shut = gateShut(t);
+      const lit = lampsLit(t, lamps.length);
+      if (!sunk[1] && b.character.feet.distanceTo(C) < R + 6) {
+        if (wasShut && !shut) b.note("divot:gate");
+        else if (shut && lit > wasLit) b.note("divot:lamp");
+      }
+      wasShut = shut;
+      wasLit = lit;
       if (!piece.finished && sunk.every(Boolean)) {
         sunk.fill(false);
         flags.forEach((f) => (f.cloth.material = b.kit.glow("berry")));
@@ -242,6 +265,8 @@ export const divot: Planet = {
           streakMat.opacity = 0.7 * (1 - k);
         } else struckT = -1;
       }
+      const lit = lampsLit(now, lamps.length);
+      lamps.forEach((l, k) => (l.visible = !sunk[1] && k < lit));
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);

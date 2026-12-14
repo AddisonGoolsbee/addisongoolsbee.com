@@ -59,7 +59,7 @@ test("a hundred and two thousand four hundred high fives mail a noise complaint"
     localStorage.setItem("high-fives-seal", ((102399 + 1) * 7919).toString(36));
   });
   await openHome(page);
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   const letter = page.getByTestId("neighbor-letter");
   await expect(letter).toHaveAttribute("data-letter", "complaint");
   await expect(secretMessage(page)).toHaveText("Something came in the mail.");
@@ -80,7 +80,7 @@ test("a visitor already past both rungs gets the complaint on the next press and
   });
   await openHome(page);
   const letter = page.getByTestId("neighbor-letter");
-  const press = page.getByRole("button", { name: "High five" });
+  const press = page.getByRole("button", { name: "Clap", exact: true });
   await press.click();
   await expect(letter).toHaveAttribute("data-letter", "complaint");
   await expect(letter).toHaveAttribute("data-phase", "open", { timeout: 6_000 });
@@ -138,4 +138,70 @@ test("the neighbor talks through the door, opens it for the cease and desist, an
   await page.keyboard.down("KeyW");
   await expect(page).toHaveURL(/\/neighbor$/, { timeout: 15_000 });
   await page.keyboard.up("KeyW");
+});
+
+test("one million six hundred thirty eight thousand four hundred claps mail a postcard after the cease and desist", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", "1638399");
+    localStorage.setItem("high-fives-seal", ((1638399 + 1) * 7919).toString(36));
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["neighbor-noise-complaint", "neighbor-cease-and-desist"], found: ["neighbor-noise-complaint", "neighbor-cease-and-desist"], held: null }));
+  });
+  await openHome(page);
+  await page.getByRole("button", { name: /^(High five|Clap)$/ }).click();
+  const card = page.getByTestId("neighbor-postcard");
+  await expect(card).toHaveAttribute("data-opening", "arrive");
+  await expect(secretMessage(page)).toHaveText("Something came in the mail. A postcard.");
+  await expect(card).toHaveAttribute("data-phase", "front", { timeout: 3_000 });
+  await expect(page.getByTestId("neighbor-postcard-front").locator("path").first()).toBeVisible();
+  await shot(page, "postcard-front");
+  await expect(card).toHaveAttribute("data-side", "back", { timeout: 6_000 });
+  await expect(page.getByTestId("neighbor-postcard-back")).toContainText("I MOVED. DON'T.");
+  await page.getByTestId("neighbor-postcard-close").click();
+  await expect(card).toHaveCount(0, { timeout: 3_000 });
+  expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-postcard"))).toBe(true);
+});
+
+test("after the postcard the moon house is empty and its back door opens onto his new planet", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.evaluate(() => {
+    const ids = ["neighbor-noise-complaint", "neighbor-cease-and-desist", "quiet-power-mittens", "neighbor-postcard"];
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ids, found: ids, held: null }));
+  });
+  await page.goto("/neighbor");
+  const root = page.getByTestId("neighbor-house");
+  await page.waitForFunction(() => !!(window as any).__house, null, { timeout: 30_000 });
+  await expect(root).toHaveAttribute("data-house", "empty");
+  await expect(root).toHaveAttribute("data-photos", "0");
+  await page.evaluate(() => ((window as any).__sameDocument = true));
+  await page.waitForFunction(() => (window as any).__realm.stats().ready.includes("hush"), null, { timeout: 40_000 });
+  await page.mouse.click(...centre(page));
+  await page.evaluate(() => {
+    (window as any).__house.stand(0, 0, -5.6);
+    (window as any).__house.face(0, 1.5, -12);
+  });
+  await shot(page, "empty-house");
+  await page.keyboard.down("KeyW");
+  await expect(page).toHaveURL(/\/hush$/, { timeout: 15_000 });
+  await page.keyboard.up("KeyW");
+  expect(await page.evaluate(() => (window as any).__sameDocument)).toBe(true);
+  const far = page.getByTestId("hush");
+  await page.waitForFunction(() => !!(window as any).__far, null, { timeout: 10_000 });
+  await expect(far).toHaveAttribute("data-far", "1");
+  expect((await page.evaluate(() => (window as any).__far.feet()))[2]).toBeLessThan(14);
+  await page.evaluate(() => {
+    (window as any).__far.stand(0.5, 0, 2.2);
+    const [x, y, z] = (window as any).__far.neighbor();
+    (window as any).__far.face(x, y, z);
+  });
+  await expect(far).toHaveAttribute("data-greeted", "1", { timeout: 5_000 });
+  let heard = "";
+  for (let i = 0; i < 40 && !heard.includes("LIGHT YEARS"); i++) {
+    await page.evaluate(() => (window as any).__far.skip());
+    heard = (await page.evaluate(() => (window as any).__far.state())).text;
+  }
+  expect(heard).toBe("Light years. LIGHT YEARS.");
+  await expect(page.getByTestId("far-talk")).toHaveCSS("opacity", "1");
+  await shot(page, "hush");
 });

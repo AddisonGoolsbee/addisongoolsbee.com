@@ -265,9 +265,35 @@ test.describe("the shoal", () => {
     expect(page.url()).toMatch(/\/galaxy$/);
     await expect(world(page)).toHaveAttribute("data-mode", "leave");
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(0);
+    await page.waitForTimeout(2_500);
+    expect(await num(page, "deaths")).toBe(0);
     release();
     await expect(page).toHaveURL(/\/station$/, { timeout: 60_000 });
     await expect(page.getByTestId("station")).toHaveAttribute("data-mode", "intro");
+  });
+
+  test.describe("before the station word", () => {
+    test.use({ access: "none" });
+
+    test("the Perigee bloom stays shut and keeps you on Wick, then opens and docks you once the station key is held", async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon", "galaxy"] })));
+      await play(page);
+      const bloomOpen = () => page.evaluate(() => (window.__galaxy as unknown as { observe(): { blooms: { id: string; open: boolean }[] } }).observe().blooms.find((b) => b.id === "wick-perigee")?.open);
+      await leaveBy(page, "wick-perigee");
+      expect(await bloomOpen()).toBe(false);
+      await page.waitForTimeout(3_000);
+      await expect(world(page)).toHaveAttribute("data-planet", "wick");
+      await expect(world(page)).toHaveAttribute("data-mode", "play");
+      expect(await num(page, "deaths")).toBe(0);
+      await page.evaluate(() => {
+        localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon", "galaxy", "station"] }));
+        dispatchEvent(new StorageEvent("storage", { key: "keys" }));
+      });
+      await expect.poll(bloomOpen).toBe(true);
+      await expect(world(page)).toHaveAttribute("data-grounded", "true");
+      await jump(page);
+      await expect(page).toHaveURL(/\/station$/, { timeout: 60_000 });
+    });
   });
 
   test("with reduced motion the ring bloom hands off into the ring planet at once", async ({ page }) => {

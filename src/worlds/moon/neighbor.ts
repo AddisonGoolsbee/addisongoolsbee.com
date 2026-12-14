@@ -4,10 +4,9 @@ import { handOffer } from "../../engine/hand";
 import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf } from "../../engine/portals";
 import type { PlaceContext } from "../../engine/realm";
-import { pocket } from "../../pocket";
 import { createChat, type Chat } from "../../features/neighbor/chat";
 import { conversation, type Line } from "../../features/neighbor/dialogue";
-import { finish, story } from "../../features/neighbor/live";
+import { doorOpen, finish, moved, story } from "../../features/neighbor/live";
 import type { Talk } from "../../features/neighbor/story";
 import { blip } from "../../features/neighbor/voice";
 import type { Sound } from "./sound";
@@ -50,7 +49,7 @@ function bubble() {
 
 export function* buildNeighbor(o: NeighborOptions) {
   const { ctx, world, character, sound } = o;
-  const view = buildBase();
+  const view = buildBase(moved());
   o.scene.add(view.group);
   yield;
 
@@ -73,7 +72,7 @@ export function* buildNeighbor(o: NeighborOptions) {
   const intercomAt = view.box.getWorldPosition(new THREE.Vector3());
   const say = bubble();
 
-  let slide = pocket.found("quiet-power-mittens") && ctx.ready("neighbor") ? BASE.leaf.slide : 0;
+  let slide = doorOpen() && ctx.ready("neighbor") ? BASE.leaf.slide : 0;
   let slideV = 0;
   let opening = false;
   let shake = 0;
@@ -83,7 +82,7 @@ export function* buildNeighbor(o: NeighborOptions) {
   let talks = 0;
   let knocks = 0;
 
-  const open = () => (opening || story.stage() === "open") && ctx.ready("neighbor");
+  const open = () => (opening || story.facts().open) && ctx.ready("neighbor");
   const passable = () => slide > BASE.leaf.slide * 0.85;
 
   const end = () => {

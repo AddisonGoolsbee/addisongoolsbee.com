@@ -6,6 +6,9 @@ export interface Note {
   type: OscillatorType | "noise";
   to?: number;
   attack?: number;
+  release?: number;
+  vibrato?: readonly [rate: number, cents: number];
+  fm?: readonly [ratio: number, index: number, tau: number];
 }
 
 export interface Playing {
@@ -29,12 +32,27 @@ function noiseOf(ctx: BaseAudioContext) {
   return noise;
 }
 
+function modulate(o: OscillatorNode, at: number, dur: number, rate: number, depth: number, tau?: number) {
+  const ctx = o.context;
+  const m = ctx.createOscillator();
+  const d = ctx.createGain();
+  m.frequency.setValueAtTime(rate, at);
+  d.gain.setValueAtTime(depth, at);
+  if (tau) d.gain.setTargetAtTime(0, at, tau);
+  m.connect(d).connect(o.frequency);
+  m.start(at);
+  m.stop(at + dur + 0.05);
+  m.onended = () => d.disconnect();
+}
+
 export function sound(out: AudioNode, n: Note, at: number) {
   const ctx = out.context;
   const g = ctx.createGain();
   const attack = n.attack ?? (n.type === "noise" ? 0.008 : 0.005);
+  g.gain.value = 0;
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(n.gain, at + attack);
+  if (n.release) g.gain.setValueAtTime(n.gain, at + Math.max(attack, n.dur - n.release));
   g.gain.exponentialRampToValueAtTime(0.0001, at + Math.max(n.dur, attack + 0.01));
   g.connect(out);
   let src: AudioScheduledSourceNode;
@@ -53,6 +71,8 @@ export function sound(out: AudioNode, n: Note, at: number) {
     o.type = n.type;
     o.frequency.setValueAtTime(n.freq, at);
     if (n.to) o.frequency.exponentialRampToValueAtTime(n.to, at + n.dur);
+    if (n.vibrato) modulate(o, at, n.dur, n.vibrato[0], n.freq * (2 ** (n.vibrato[1] / 1200) - 1));
+    if (n.fm) modulate(o, at, n.dur, n.freq * n.fm[0], n.freq * n.fm[1], n.fm[2]);
     o.connect(g);
     src = o;
   }

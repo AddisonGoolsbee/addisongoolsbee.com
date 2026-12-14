@@ -21,7 +21,7 @@ const LEAF_HULL = 0.8;
 const BACK = 0.6;
 const RING = 14;
 const SIDES = 6;
-const SEED_Y = 30;
+export const SEED_Y = 30;
 
 export type Part = "leaf" | "branch" | "bird" | "stem" | "flower";
 
@@ -417,11 +417,11 @@ function addLeaf(t: Tris, k: number, h: number, o: Open) {
   if (spec.branch) branch(t, spec, at, d, r, size, o);
 }
 
-function seedLeaves(t: Tris, h: number) {
+function seedLeaves(t: Tris, h: number, o: Open) {
   const at = stemAt(SEED_Y);
   for (const side of [0, Math.PI]) {
     const fr = frame(at, UP, side + 0.6, 0.25);
-    blade(t, { ...fr, origin: add(at, mul(fr.f, radius(SEED_Y, h) * 0.6)) }, { length: 15, width: 0.85, outline: OUTLINES.drop, fold: 0.3, bend: -0.6, tone: GREEN[1], vein: GREEN[0], variegated: false }, 7 + side);
+    blade(t, { ...fr, origin: add(at, mul(fr.f, radius(SEED_Y, h) * 0.6)) }, { length: 15 * o.grow, width: 0.85, outline: OUTLINES.drop, fold: 0.3, bend: -0.6, tone: GREEN[1], vein: GREEN[0], variegated: false }, 7 + side);
   }
 }
 
@@ -434,19 +434,19 @@ const firstLeaf = (y: number) => {
 
 function leaves(t: Tris, y0: number, y1: number, count: number, h: number, open: ReadonlyMap<number, Open>, skip: ReadonlySet<number>) {
   for (let k = firstLeaf(y0); k <= count && leafY(k) < y1; k++) if (!skip.has(k)) addLeaf(t, k, h, open.get(k) ?? OPEN);
-  if (SEED_Y >= y0 && SEED_Y < y1) seedLeaves(t, h);
+  if (SEED_Y >= y0 && SEED_Y < y1 && SEED_Y <= h) seedLeaves(t, h, open.get(0) ?? OPEN);
 }
 
 export const SECTION = 480;
 
 const NONE: ReadonlySet<number> = new Set();
 
-export function sectionTris(j: number, cut: number, count: number, h: number, skip = NONE) {
+export function sectionTris(j: number, cut: number, count: number, h: number, skip = NONE, open: ReadonlyMap<number, Open> = new Map()) {
   const t = new Tris();
   const y0 = j * SECTION;
   const y1 = Math.min(cut, y0 + SECTION);
   stem(t, j === 0 ? -12 : y0, y1, h, false);
-  leaves(t, y0, y1, count, h, new Map(), skip);
+  leaves(t, y0, y1, count, h, open, skip);
   return t;
 }
 

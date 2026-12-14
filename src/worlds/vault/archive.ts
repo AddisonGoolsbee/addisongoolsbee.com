@@ -142,7 +142,7 @@ function plateTexture() {
     g.font = "800 40px Nunito, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("GLOBAL HIGH FIVES", 256, 50);
+    g.fillText("GLOBAL CLAPS", 256, 50);
   });
 }
 

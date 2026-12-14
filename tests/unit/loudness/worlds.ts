@@ -6,11 +6,15 @@ import { createSound as backstage } from "../../../src/features/backstage/sound"
 import { createSound as collapse } from "../../../src/features/collapse/sound";
 import { band, beatAt, ding, knock, playNote, VOLUME } from "../../../src/features/party/band";
 import { createHouseSound } from "../../../src/features/neighbor/house/sound";
+import { NOTES } from "../../../src/features/neighbor/house/chimes";
+import { pieceNotes, SECTIONS, SOFT } from "../../../src/features/neighbor/concert/score";
 import { compose, type StageId } from "../../../src/features/party/slots";
 import { bpm } from "../../../src/features/party/timeline";
 import { ring } from "../../../src/secrets/spots/Bell";
 import { playNotes, type Note } from "../../../src/features/jukebox/notes";
-import { cometHopNotes, lowOrbitNotes, nightShiftNotes, playSpectrum, ROWS } from "../../../src/features/jukebox/tracks";
+import { cometHopNotes, lowOrbitNotes } from "../../../src/features/jukebox/starters";
+import { nightShiftNotes, playSpectrum, ROWS } from "../../../src/features/jukebox/tracks";
+import { plantTrack } from "../../../src/features/plant/song";
 import { createSound as desk } from "../../../src/worlds/desk/sound";
 import { createSound as galaxy } from "../../../src/worlds/galaxy/sound";
 import { createSound as inside } from "../../../src/worlds/inside/sound";
@@ -212,12 +216,12 @@ const labEntries: Entry[] = [labOf("impact", "impact", (s) => s.impact(8, 1)), l
 
 const galaxyOf = group("galaxy", galaxy, (s) => s.dispose());
 const galaxyEntries: Entry[] = [
-  galaxyOf("jump", "impact", (s) => s.jump()),
+  galaxyOf("jump", "typing", (s) => s.jump()),
   galaxyOf("long", "impact", (s) => s.long()),
   galaxyOf("high", "impact", (s) => s.high()),
-  galaxyOf("spin", "impact", (s) => s.spin()),
-  galaxyOf("pound", "impact", (s) => s.pound()),
-  galaxyOf("slam", "impact", (s) => s.slam(1)),
+  galaxyOf("spin", "typing", (s) => s.spin()),
+  galaxyOf("pound", "typing", (s) => s.pound()),
+  galaxyOf("slam", "typing", (s) => s.slam(1)),
   galaxyOf("kick", "impact", (s) => s.kick()),
   galaxyOf("hard land", "impact", (s) => s.land(10)),
   galaxyOf("bounce", "impact", (s) => s.bounce()),
@@ -228,6 +232,19 @@ const galaxyEntries: Entry[] = [
   galaxyOf("crumble", "impact", (s) => s.crumble()),
   galaxyOf("click", "tick", (s) => s.click()),
   galaxyOf("petal", "feedback", (s) => s.petal(true)),
+  ...([
+    ["divot:cup:0", "feedback"],
+    ["divot:cup:1", "feedback"],
+    ["divot:cup:2", "feedback"],
+    ["wick:rattle", "tick"],
+    ["wick:pop", "impact"],
+    ["squall:hit", "impact"],
+    ["squall:bonk", "feedback"],
+    ["orrery:tick", "tick"],
+    ["orrery:chime", "feedback"],
+    ["divot:hit:putt", "feedback"],
+    ["divot:hit:drive", "feedback"],
+  ] as [string, Category][]).map(([e, c]) => galaxyOf(e, c, (s) => s.cue(e))),
 ];
 
 const vaultOf = group(
@@ -319,6 +336,21 @@ const houseEntries: Entry[] = [
   houseOf("tsk", "tick", (s) => s.tsk(10, AT)),
   houseOf("rattle", "tick", (s) => s.rattle(AT)),
   houseOf("shh", "feedback", (s) => s.shh(AT)),
+  houseOf(
+    "concert band",
+    "music",
+    (s) => {
+      SECTIONS[3].band.filter((h) => h.t < 7.5).forEach((h) =>
+        setTimeout(() => {
+          if (h.voice === "chime") s.chime(NOTES[h.note], h.gain, AT);
+          else if (h.voice === "drip") s.drip(AT);
+          else if (h.voice === "rattle") s.rattle(AT);
+          else if (h.voice === "shh") s.shh(AT);
+        }, h.t * 1000),
+      );
+    },
+    8,
+  ),
 ];
 
 const partyOf = group("party", () => createSynth({ get ctx() { return sharedAudio(); } }, VOLUME), (s) => s.dispose());
@@ -345,10 +377,15 @@ const song = (id: string, notes: () => Note[], from: number): Entry => ({
   seconds: 8,
   fire: () => playNotes(sharedAudio()!.ui, slice(notes(), from, 8)).stop,
 });
-const jukebox: Entry[] = [song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20)];
+const softly = (): Note[] => pieceNotes(undefined, false).map((n) => ({ ...n, gain: n.gain * SOFT }));
+const jukebox: Entry[] = [
+  song("jukebox quiet piece for claps", pieceNotes, 16),
+  { ...song("quiet piece, softly on a visit", softly, 16), category: "ambience" },
+  song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20)];
 
 const spots: Entry[] = [
   { id: "card.bell", category: "feedback", fire: () => void ring(0.5) },
+  site("jukebox the plant", "music", () => void plantTrack(sharedAudio()!.ui), 4),
   site("jukebox spectrum", "music", (ctx) => playSpectrum(ctx.destination, Array.from({ length: 30 }, (_, c) => Array.from({ length: ROWS }, (_, r) => (r + c) % 3 === 0))), 3),
 ];
 

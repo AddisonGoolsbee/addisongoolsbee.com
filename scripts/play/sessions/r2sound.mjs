@@ -3,7 +3,7 @@ import { centre } from "./common.mjs";
 const find = async (h, pred, label) => (await h.census(label)).find(pred);
 
 async function pass(h, tag) {
-  const hf = await find(h, (i) => i.text === "High five", "hf");
+  const hf = await find(h, (i) => i.text === "Clap", "hf");
   const ch = await find(h, (i) => i.text === "changelog", "ch");
   const name = await find(h, (i) => i.id === "name", "nm");
   await h.sound(`${tag} quiet before anything`);
@@ -69,7 +69,7 @@ async function sound(h) {
   await h.click(...centre(mute3));
   await h.sleep(1500);
   await h.sound("unmuted High five");
-  const hf = await find(h, (i) => i.text === "High five", "hf3");
+  const hf = await find(h, (i) => i.text === "Clap", "hf3");
   await h.click(...centre(hf));
   await h.sleep(1500);
   await h.sound("end");

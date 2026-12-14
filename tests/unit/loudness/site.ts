@@ -1,5 +1,6 @@
 import { sfx } from "../../../src/engine/sound";
 import type { Mood } from "../../../src/features/neighbor/dialogue";
+import { clapHit, clapMiss, hisClap } from "../../../src/features/neighbor/concert/sound";
 import { speak } from "../../../src/features/neighbor/voice";
 import { cue, type Category, type Entry } from "./kit";
 
@@ -74,5 +75,10 @@ export const site: Entry[] = [
   ...LAYER.map(([id, c, o]) => cue(sfx, id, c, o)),
   { ...cue(sfx, "plant.bloop", "feedback", { value: 3 }), id: "plant.bloop bloom" },
   { ...cue(sfx, "plant.yawn", "feedback", { kind: "wake" }), id: "plant.yawn wake" },
+  { ...cue(sfx, "plant.leaf", "feedback", { value: 0 }), id: "plant.leaf lowest note" },
+  { ...cue(sfx, "plant.leaf", "feedback", { value: 9 }), id: "plant.leaf highest note" },
+  { id: "concert clap, on the beat", category: "feedback", fire: clapHit },
+  { id: "concert clap, off the beat", category: "tick", fire: clapMiss },
+  { id: "neighbor's first clap", category: "feedback", fire: hisClap },
   ...MOODS.map((mood): Entry => ({ id: `neighbor voice, ${mood}`, category: "typing", seconds: 3, fire: () => speak("Keep it DOWN over there, some of us sleep", mood) })),
 ];

@@ -26,7 +26,7 @@ export function createSound() {
     gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
   };
 
-  const tone = (type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0) => {
+  const tone = (type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.006) => {
     ensure();
     if (!ctx || !master) return;
     const t = ctx.currentTime + delay;
@@ -35,10 +35,10 @@ export function createSound() {
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(to, t + decay);
     const g = ctx.createGain();
-    envelope(g, t, peak, 0.006, decay);
+    envelope(g, t, peak, attack, decay);
     o.connect(g).connect(master);
     o.start(t);
-    o.stop(t + decay + 0.05);
+    o.stop(t + attack + decay + 0.05);
   };
 
   const hiss = (freq: number, to: number, peak: number, decay: number, q = 1) => {
@@ -59,33 +59,33 @@ export function createSound() {
   };
 
   const note = (i: number, base = 523.25) => base * 2 ** (PENTA[i % PENTA.length] / 12);
-  const plunk = () => (tone("sine", 520, 260, 0.14, 0.18), tone("sine", 780, 780, 0.06, 0.4, 0.12));
+  const plunk = () => (tone("sine", 520, 260, 0.157, 0.18), tone("sine", 780, 780, 0.067, 0.4, 0.12));
   const cues: Record<string, () => void> = {
     "divot:cup:0": plunk,
     "divot:cup:1": plunk,
     "divot:cup:2": plunk,
-    "wick:rattle": () => (tone("square", 320, 210, 0.05, 0.05), tone("square", 300, 190, 0.04, 0.05, 0.07), hiss(1400, 700, 0.08, 0.06, 4)),
-    "wick:pop": () => (tone("sine", 150, 55, 0.26, 0.3), tone("triangle", 420, 1260, 0.11, 0.22, 0.06)),
-    "squall:hit": () => (hiss(3200, 500, 0.6, 0.2, 2), tone("sawtooth", 200, 60, 0.12, 0.32)),
-    "squall:bonk": () => (tone("square", 1240, 1210, 0.05, 0.55), tone("triangle", 1865, 1840, 0.07, 0.7), tone("sine", 620, 610, 0.09, 0.5)),
-    "orrery:tick": () => tone("sine", 1320, 1320, 0.05, 0.07),
-    "orrery:chime": () => (tone("triangle", 988, 988, 0.11, 0.6), tone("sine", 1480, 1480, 0.06, 0.7, 0.03)),
-    "divot:hit:putt": () => (tone("triangle", 1500, 650, 0.12, 0.06), hiss(2600, 1200, 0.12, 0.05, 3)),
-    "divot:hit:drive": () => (tone("triangle", 1100, 420, 0.15, 0.08), hiss(2000, 800, 0.16, 0.07, 3)),
+    "wick:rattle": () => (tone("square", 320, 210, 0.067, 0.05), tone("square", 300, 190, 0.053, 0.05, 0.07), hiss(1400, 700, 0.107, 0.06, 4)),
+    "wick:pop": () => (tone("sine", 150, 55, 0.12, 0.3, 0.05), tone("triangle", 420, 1260, 0.13, 0.22, 0.11)),
+    "squall:hit": () => (hiss(3200, 500, 0.46, 0.2, 2), tone("sawtooth", 200, 60, 0.082, 0.32, 0.05)),
+    "squall:bonk": () => (tone("square", 1240, 1210, 0.0255, 0.55, 0.05), tone("triangle", 1865, 1840, 0.0357, 0.7, 0.05), tone("sine", 620, 610, 0.0463, 0.5, 0.05)),
+    "orrery:tick": () => tone("sine", 1320, 1320, 0.093, 0.07),
+    "orrery:chime": () => (tone("triangle", 988, 988, 0.088, 0.6), tone("sine", 1480, 1480, 0.048, 0.7, 0.03)),
+    "divot:hit:putt": () => (tone("triangle", 1500, 650, 0.238, 0.09), hiss(2600, 1200, 0.238, 0.075, 3)),
+    "divot:hit:drive": () => (tone("triangle", 1100, 420, 0.238, 0.12), hiss(2000, 800, 0.259, 0.1, 3)),
   };
   let glints = 0;
   let glintAt = 0;
 
   return {
-    jump: () => tone("triangle", 330, 620, 0.34, 0.14),
-    long: () => (tone("triangle", 280, 520, 0.276, 0.22), hiss(900, 2400, 0.11, 0.3)),
-    high: () => tone("triangle", 300, 900, 0.24, 0.3),
-    spin: () => hiss(1200, 3200, 1.31, 0.28, 3),
-    pound: () => tone("sine", 700, 260, 0.235, 0.18),
-    slam: (k: number) => (tone("sine", 140, 50, 0.223 * k, 0.28), hiss(400, 120, 0.128 * k, 0.25)),
+    jump: () => tone("triangle", 330, 620, 0.215, 0.14, 0, 0.028),
+    long: () => (tone("triangle", 280, 520, 0.207, 0.22, 0, 0.028), hiss(900, 2400, 0.082, 0.3)),
+    high: () => tone("triangle", 300, 900, 0.179, 0.3, 0, 0.028),
+    spin: () => hiss(1200, 3200, 0.62, 0.28, 3),
+    pound: () => tone("sine", 700, 260, 0.118, 0.18),
+    slam: (k: number) => (tone("sine", 140, 50, 0.105 * k, 0.28), hiss(400, 120, 0.061 * k, 0.25)),
     kick: () => (tone("square", 420, 640, 0.2, 0.1), hiss(600, 1600, 0.15, 0.12)),
-    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(2.5, 0.5 * speed), 0.12),
-    bounce: () => tone("sine", 220, 880, 0.184, 0.35),
+    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(1.9, 0.375 * speed), 0.12),
+    bounce: () => tone("sine", 220, 880, 0.13, 0.35, 0.05),
     bloom: () => (tone("sine", 260, 1040, 0.114, 0.55), hiss(500, 3000, 0.031, 0.6)),
     lit: () => [0, 2, 4, 7].forEach((k, i) => tone("triangle", note(k, 392), note(k, 392), 0.106, 0.9, i * 0.09)),
     glint: (now: number) => {

@@ -65,6 +65,12 @@ export function createChimes(o: { onRing(note: number, gain: number): void }) {
     get swing() {
       return Math.max(...tubes.map((t) => Math.hypot(t.ax, t.az)));
     },
+    strike(now: number, i: number, gain: number) {
+      tubes[i].vx += 0.5 + gain * 4;
+      clap.vx += 0.2;
+      lastRing = -1;
+      ring(now, i, gain);
+    },
     kick(now: number, strength: number) {
       tubes.forEach((t, i) => {
         t.vx += (hash(now, i, 1) - 0.5) * 3.2 * strength;

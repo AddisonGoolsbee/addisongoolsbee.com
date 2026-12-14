@@ -9,8 +9,9 @@ import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from 
 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
-export const GAP_MS = 50;
-const AUTO_MS = 1000 / 7;
+export const MOST_PER_SECOND = 20;
+export const BURST = 3;
+const AUTO_MS = 1000 / 10;
 export const RATE_MS = 1000;
 const HINT_AT = 456;
 const AUTO_LOCK = "high-fives-auto-clapper";
@@ -26,28 +27,27 @@ export interface Rung {
 }
 
 const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
-const counting = (count: number) => rung(count, `${count.toLocaleString("en-US")} High Fives`, `${count.toLocaleString("en-US")} high fives and counting.`);
 
 export const JUKEBOX_AT = 100;
 
 export const LADDER: readonly Rung[] = [
-  rung(25, "Clappy Plant", "Twenty five high fives grew a plant.", { message: "You got the Clappy Plant" }),
-  rung(JUKEBOX_AT, "Jukebox", "A hundred high fives bought the music.", { message: "You got the Jukebox" }),
-  rung(400, "Party mode unlocked", "Four hundred high fives got you into the party.", { message: "Party mode unlocked" }),
-  rung(1600, "Speed Clapper", "Sixteen hundred high fives."),
-  rung(6400, "6,400 High Fives", "Sixty four hundred high fives, and a hand to help.", {
+  rung(25, "Clappy Plant", "Twenty five claps grew a plant.", { message: "You got the Clappy Plant" }),
+  rung(JUKEBOX_AT, "Jukebox", "A hundred claps bought the music.", { message: "You got the Jukebox" }),
+  rung(400, "Party mode unlocked", "Four hundred claps got you into the party.", { message: "Party mode unlocked" }),
+  rung(1600, "Speed Clapper", "Sixteen hundred claps."),
+  rung(6400, "6,400 Claps", "Sixty four hundred claps, and a hand to help.", {
     message: "You got the Auto Clapper",
     reward: () => {
       if (pocket.give(AUTO_CLAPPER)) setAutoClapping(true);
     },
   }),
-  rung(25_600, "Clap Skins", "Twenty five thousand six hundred high fives, your way.", { message: "You got Clap Skins", reward: () => revealSkins() }),
-  rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred high fives, and somebody heard."),
-  rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred high fives, and now it's legal."),
+  rung(25_600, "Clap Skins", "Twenty five thousand six hundred claps, your way.", { message: "You got Clap Skins", reward: () => revealSkins() }),
+  rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred claps, and somebody heard."),
+  rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred claps, and now it's legal."),
   // TODO: prizes for the rungs from here up
-  counting(1_638_400),
-  counting(6_553_600),
-  rung(10_000_000, "Ten Million High Fives", "The top of the ladder."),
+  rung(RUNGS.postcard, "Moved Out", "A million six hundred thirty eight thousand four hundred claps, and he moved."),
+  rung(RUNGS.invite, "The Invitation", "Six million five hundred fifty three thousand six hundred claps, and he asked you over."),
+  rung(10_000_000, "Ten Million Claps", "The top of the ladder."),
 ];
 
 pocket.register({ unlocks: LADDER.map(({ id, name, blurb }) => ({ id, name, blurb, model: { shape: "orb", color: "#ffcf3f", accent: "#fff5dc" } })) });
@@ -77,11 +77,13 @@ const [press, setPress] = createSignal(0);
 const [autoPress, setAutoPress] = createSignal(0);
 const [rate, setRate] = createSignal(0);
 const [autoRunning, setAutoRunning] = createSignal(false);
+const [handPress, setHandPress] = createSignal(0, { equals: false });
 export const myHighFives = mine;
 export const highFivePress = press;
 export const autoClapPress = autoPress;
 export const clapsPerSecond = rate;
 export const autoClapperRunning = autoRunning;
+export const handClapAt = handPress;
 
 export function readHighFives() {
   const raw = localStorage.getItem(HIGH_FIVES_STORE);
@@ -124,12 +126,15 @@ function climb(n: number) {
   if (line) showSecretMessage(line, 4000);
 }
 
-let last = -Infinity;
+let tokens = BURST;
+let filled = -Infinity;
 
 export function countHighFive(now = performance.now(), source: "hand" | "auto" = "hand") {
   if (source === "hand") {
-    if (now - last < GAP_MS) return null;
-    last = now;
+    tokens = Math.min(BURST, tokens + ((now - filled) * MOST_PER_SECOND) / 1000);
+    filled = now;
+    if (tokens < 1) return null;
+    tokens -= 1;
   }
   const was = readHighFives();
   const next = nextStep(was);
@@ -138,6 +143,7 @@ export function countHighFive(now = performance.now(), source: "hand" | "auto" =
   store(n);
   stamps.push(now);
   settle(now);
+  if (source === "hand") setHandPress(now);
   if (!hushed()) {
     setPress((p) => p + 1);
     if (source === "auto") setAutoPress((p) => p + 1);

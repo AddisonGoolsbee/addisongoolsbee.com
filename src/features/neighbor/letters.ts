@@ -64,6 +64,26 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
       { kind: "ps", text: "Notarized, also by Me. I'm a notary now. I've had a lot of time." },
     ],
   },
+  invite: {
+    name: "Invitation",
+    blurb: "Short, for him. He used the good paper.",
+    mail: "Something came in the mail. It's on nice paper.",
+    stamp: "FAR POST",
+    blocks: [
+      { kind: "p", text: "Fine. Come over. Bring your hands. Not the mittens." },
+      { kind: "sign", lines: ["Your neighbor,", "very far away"] },
+    ],
+  },
+  thanks: {
+    name: "Thank You Note",
+    blurb: "Folded twice. Signed.",
+    mail: "He hands you a note.",
+    stamp: "BY HAND",
+    blocks: [
+      { kind: "p", text: "It was missing a clap. It was missing yours. Thank you." },
+      { kind: "sign", lines: ["Your neighbor,", "next door, more or less"] },
+    ],
+  },
 };
 
 export const plainText = (l: LetterText) =>

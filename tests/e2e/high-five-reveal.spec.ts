@@ -2,7 +2,7 @@ import { test, expect } from "../support/fixtures";
 import { openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
 import type { Page } from "@playwright/test";
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
 

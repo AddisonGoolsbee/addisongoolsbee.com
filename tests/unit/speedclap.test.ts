@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLD_MS, KEEP, meter, pulse, RECORD, stretch } from "../../src/features/speedclap/rate";
+import { HOLD_MS, KEEP, meter, recent, RECORD, stretch } from "../../src/features/speedclap/rate";
 
 const FRAME = 1000 / 60;
 
@@ -22,12 +22,42 @@ function run(rates: { from: number; to: number; every: number }[], until: number
 }
 
 describe("clap rate", () => {
-  it("the live pulse settles on the clapping rate and drains when you stop", () => {
-    const p = pulse();
-    for (let t = 0; t < 6000; t += 100) p.hit(t);
-    expect(p.read(5950)).toBeGreaterThan(9.5);
-    expect(p.read(5950)).toBeLessThan(10.5);
-    expect(p.read(9000)).toBeLessThan(0.5);
+  it("the live window reads the clapping rate and drains within a second of stopping", () => {
+    const w = recent();
+    for (let t = 0; t < 6000; t += 100) w.hit(t);
+    expect(w.rate(5950)).toBeCloseTo(10, 5);
+    expect(w.rate(6500)).toBeLessThan(10);
+    expect(w.rate(7000)).toBe(0);
+  });
+
+  it("the clock reads a scripted thirteen and nineteen and a half a second true, within a second", () => {
+    for (const rate of [13, 19.5]) {
+      const m = meter();
+      for (let t = 0, next = 0; t <= 4000; t += FRAME) {
+        while (next <= t) m.hit(next), (next += 1000 / rate);
+        m.tick(t);
+        if (t >= 1000) expect(m.shown.toFixed(1)).toBe(rate.toFixed(1));
+      }
+      expect(m.best.toFixed(1)).toBe(rate.toFixed(1));
+    }
+  });
+
+  it("an uneven two finger drum reads its true average", () => {
+    const m = meter();
+    let t = 0;
+    for (let k = 0; k < 40; k++) m.hit((t += k % 2 ? 60 : 94));
+    m.tick(t);
+    expect(Math.abs(m.shown - 1000 / 77)).toBeLessThan(0.3);
+    expect(Math.abs(m.best - 1000 / 77)).toBeLessThan(0.3);
+  });
+
+  it("a quick double tap is not a best", () => {
+    const m = meter();
+    m.hit(0);
+    m.hit(40);
+    m.hit(80);
+    m.tick(80);
+    expect(m.best).toBe(0);
   });
 
   it("the three second stretch is the plain average over its window", () => {
@@ -58,14 +88,8 @@ describe("clap rate", () => {
     expect(m.best).toBeCloseTo(13, 0);
   });
 
-  it("the auto clapper at seven plus thirteen of tapping beats it after three seconds and stops soon after you do", () => {
-    const { changes } = run(
-      [
-        { from: 0, to: 8000, every: 1000 / 7 },
-        { from: 3, to: 8000, every: 1000 / 13 },
-      ],
-      10_000,
-    );
+  it("twenty a second beats it after three seconds and stops soon after you do", () => {
+    const { changes } = run([{ from: 0, to: 8000, every: 1000 / 20 }], 10_000);
     expect(changes.map((c) => c.change)).toEqual(["start", "stop"]);
     expect(changes[0].at).toBeGreaterThan(HOLD_MS - 200);
     expect(changes[0].at).toBeLessThan(HOLD_MS + 200);
@@ -103,9 +127,9 @@ describe("clap rate", () => {
 
   it("goes idle once the number has drained", () => {
     const m = meter();
-    m.hit(0);
-    m.tick(0);
-    expect(m.idle(0)).toBe(false);
+    for (let t = 0; t <= 500; t += 100) m.hit(t);
+    m.tick(500);
+    expect(m.idle(500)).toBe(false);
     for (let t = 0; t < 8000; t += FRAME) m.tick(t);
     expect(m.idle(8000)).toBe(true);
   });

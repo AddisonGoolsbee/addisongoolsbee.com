@@ -24,6 +24,7 @@ import { buildCapsule, buildFreightTube, FREIGHT, freightRide } from "./freight"
 import { VaultDoor, type DoorEvent } from "./door";
 import { addRooms, wrapDeg } from "./colliders";
 import { buildFinds } from "./finds";
+import { buildClapRings } from "./clapRings";
 import { color, glowTexture, hash } from "./geo";
 import {
   ARCADE_ANGLE,
@@ -196,6 +197,8 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     yield;
   }
   const finds = buildFinds();
+  const clapRings = buildClapRings(world);
+  scene.add(clapRings.group);
   yield;
   const tube = createTube((s, k) => audio.play(s, k));
   yield;
@@ -264,6 +267,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
   hammerGroup.visible = false;
   let hammer: Body | null = null;
   const findThings = () => {
+    clapRings.update();
     finds.chart.visible = !pocket.has("chart-left") && !pocket.has("chart");
     if (hammer && pocket.has("hammer")) {
       world.unbind(hammerGroup);
@@ -638,6 +642,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
       grip: turn(new THREE.Vector3(0, -1, 0), hinge, (a) => door.swing(a)),
     },
     { id: "plaque", label: "Plaque", object: ante.plaque },
+    ...clapRings.targets,
     {
       id: "hammer",
       label: "Rock hammer",
@@ -1119,6 +1124,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     lever: () => tube.lever.localToWorld(new THREE.Vector3(0.03, 0.22, 0)),
     hammer: () => center(hammerGroup),
     chart: () => center(finds.chart),
+    ...clapRings.points,
     lantern: () => center(board.lantern.pick),
     hand: () => center(hand),
     stone: () => center(stone.pick).add(new THREE.Vector3(0, 0.92, 0)),

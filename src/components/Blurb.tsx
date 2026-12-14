@@ -47,7 +47,6 @@ const Blurb: Component<Props> = (props) => {
 
   const isMobile = () => windowWidth() < 640;
   let scrollableContainerRef: HTMLDivElement;
-  const [pinned, setPinned] = createSignal(false);
   const [more, setMore] = createSignal(false);
 
   const watchMore = (box: HTMLDivElement) => {
@@ -69,20 +68,6 @@ const Blurb: Component<Props> = (props) => {
     blurbType();
     scrollableContainerRef?.scrollTo({ top: 0 });
   });
-
-  const pinHighFive = (el: HTMLDivElement) => {
-    const box = scrollableContainerRef;
-    const check = () => setPinned(el.isConnected && el.getBoundingClientRect().bottom >= box.getBoundingClientRect().bottom - 12.5);
-    const ro = new ResizeObserver(check);
-    ro.observe(box);
-    ro.observe(el.parentElement!);
-    box.addEventListener("scroll", check, { passive: true });
-    onCleanup(() => {
-      ro.disconnect();
-      box.removeEventListener("scroll", check);
-      setPinned(false);
-    });
-  };
 
   const RainbowText = (props: { text: string; additionalClasses?: string; onClick?: () => void; testId?: string; style?: Record<string, string> }) => (
     <span
@@ -245,19 +230,12 @@ const Blurb: Component<Props> = (props) => {
           in the changelog menu.
         </p>
 
-        <div
-          ref={pinHighFive}
-          class="sticky bottom-3 z-10 flex justify-center mt-6 sm:mt-9"
-          classList={{
-            "bg-moonlit shadow-[0_12px_0_theme(colors.moonlit),0_-24px_0_theme(colors.moonlit)] before:absolute before:inset-x-0 before:bottom-[calc(100%+24px)] before:h-6 before:bg-gradient-to-t before:from-moonlit before:pointer-events-none":
-              pinned(),
-          }}
-        >
-          <Show when={pinned() && more()}>
+        <div class="relative flex justify-center mt-6 sm:mt-9">
+          <Show when={more()}>
             <svg
               data-testid="blurb-more"
               viewBox="0 0 24 12"
-              class="absolute -top-4 left-1/2 -translate-x-1/2 w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
+              class="absolute -top-4 inset-x-0 mx-auto w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
               fill="none"
               stroke="currentColor"
               stroke-width="2.4"
@@ -348,7 +326,7 @@ const Blurb: Component<Props> = (props) => {
         class="blurb-container w-full max-h-full flex flex-col overflow-hidden rounded-3xl animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
         <div
           ref={watchMore}
-          data-more={more() && !pinned() && blurbType() !== "secrets" ? "1" : undefined}
+          data-more={more() && blurbType() !== "secrets" ? "1" : undefined}
           class={`paper blurb-scroll text-ink text-sm sm:text-base [@media(min-width:1536px)_and_(min-height:1000px)]:text-lg leading-relaxed z-10 flex-grow overflow-y-auto ${blurbType() === "secrets" ? "overflow-x-auto no-scrollbar" : "overflow-x-hidden scrollbar-custom"} ${bold() ? "font-bold" : ""} ${italic() ? "italic" : ""} max-h-fit flex flex-col justify-between`}
         >
           <Switch fallback={<DefaultBlurb />}>

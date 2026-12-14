@@ -64,7 +64,7 @@ async function phoneHome(h) {
   }
   await h.shot("swiped-up");
   await h.census("swiped");
-  const hf = (await h.census("hf")).find((i) => i.text === "High five");
+  const hf = (await h.census("hf")).find((i) => i.text === "Clap");
   if (hf) for (let i = 0; i < 12; i++) await h.tap(...centre(hf));
   await h.sleep(3000);
   await h.shot("tapped-hf");

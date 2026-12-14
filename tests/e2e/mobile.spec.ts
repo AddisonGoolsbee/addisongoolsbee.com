@@ -34,8 +34,12 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [
     await page.setViewportSize({ width, height });
     await openHome(page);
     await waitForEntrance(page);
+    await page.locator(".blurb-scroll").evaluate((box) => {
+      const b = box.querySelector("[data-high-five]")!.getBoundingClientRect();
+      box.scrollTop += b.bottom - box.getBoundingClientRect().bottom + 40;
+    });
     const more = page.getByTestId("blurb-more");
-    await expect(more).toBeVisible();
+    await expect(more).toBeInViewport();
     const box = (await more.boundingBox())!;
     await more.evaluate((el) => (el.style.visibility = "hidden"));
     const png = await page.screenshot({ clip: { x: box.x - 2, y: box.y - 3, width: box.width + 4, height: box.height + 6 } });
@@ -82,6 +86,45 @@ test("triple tapping the portrait opens a secret field that unlocks secrets", as
   await expect(field).toHaveValue("");
   await page.getByTestId("blurb").tap();
   await expect(field).toBeHidden();
+});
+
+test("the secret field opens clear of the moon and the planets, and the moon still takes taps", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  const box = (await portraits(page).first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, page.viewportSize()!.height)) / 2;
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
+  const field = page.getByPlaceholder("Type secret here...");
+  await expect(field).toBeVisible();
+  const moon = page.getByTestId("moon").first();
+  await expect(moon).toBeVisible();
+  const layout = await page.evaluate(() => {
+    const field = document.querySelector("#secret-input")!.getBoundingClientRect();
+    const others = [
+      document.querySelector('canvas[data-testid="moon"]'),
+      document.querySelector('a[aria-label="home"]'),
+      document.querySelector('[data-testid="name"]'),
+      ...document.querySelectorAll('[data-testid^="planet-"]'),
+    ].filter((el): el is Element => !!el);
+    const hits = others.filter((el) => {
+      const o = el.getBoundingClientRect();
+      return o.left < field.right && field.left < o.right && o.top < field.bottom && field.top < o.bottom;
+    });
+    return { checked: others.length, hits: hits.map((el) => el.getAttribute("data-testid") ?? el.tagName), inView: field.top >= 0 && field.bottom <= innerHeight };
+  });
+  expect(layout.checked).toBeGreaterThanOrEqual(5);
+  expect(layout.hits).toEqual([]);
+  expect(layout.inView).toBe(true);
+  const m = (await moon.boundingBox())!;
+  await page.touchscreen.tap(m.x + m.width / 2, m.y + m.height / 2);
+  for (let i = 0; i < 9 && !page.url().endsWith("/moon"); i++) {
+    await page.waitForTimeout(500);
+    const b = await moon.boundingBox({ timeout: 1000 }).catch(() => null);
+    if (!b) break;
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  }
+  await expect(page).toHaveURL(/\/moon$/, { timeout: 10_000 });
 });
 
 test("the secret field starts fresh after each word, so the next word counts", async ({ page }) => {
