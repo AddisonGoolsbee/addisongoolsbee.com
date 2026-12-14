@@ -13,6 +13,7 @@ beforeAll(async () => {
 const songs: [string, () => Promise<() => Cue[]>, number][] = [
   ["five-moons", async () => (await import("../../src/features/jukebox/originals/five-moons")).fiveMoonsCues, 40],
   ["saucer-lounge", async () => (await import("../../src/features/jukebox/originals/saucer-lounge")).saucerLoungeCues, 36],
+  ["out-of-phase", async () => (await import("../../src/features/jukebox/originals/out-of-phase")).outOfPhaseCues, 22],
 ];
 
 const MUSIC = -32;
