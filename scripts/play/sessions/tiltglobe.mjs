@@ -1,7 +1,7 @@
 import { decodePng } from "./aim.mjs";
 
 const RUNS = Number(process.env.TG_RUNS ?? 10);
-const CAP = { 1: 180, 2: 240 };
+const CAP = { 1: 180, 2: 240, 3: 420 };
 
 const ball = (r, g, b) => r > 140 && r > g * 2 && r > b * 1.4;
 const gold = (r, g, b) => r > 200 && g > 150 && b < 110 && r > b * 2;
@@ -138,7 +138,7 @@ async function play(h, track, runs) {
         end = d;
         break;
       }
-      if (Number(d.time) > shown * 15) {
+      if (Number(d.time) > shown * 10) {
         shown++;
         await h.shot(`t${track}-r${run}-${String(Math.round(Number(d.time))).padStart(3, "0")}`);
       }
@@ -212,6 +212,14 @@ export const sessions = [
     async run(h) {
       await h.goto("/arcade?game=tiltglobe");
       await play(h, 2, RUNS);
+    },
+  },
+  {
+    name: "tiltglobe-clumsy-3",
+    frameEvery: 4000,
+    async run(h) {
+      await h.goto("/arcade?game=tiltglobe");
+      await play(h, 3, RUNS);
     },
   },
 ];
