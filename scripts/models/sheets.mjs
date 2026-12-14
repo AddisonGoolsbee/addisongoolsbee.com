@@ -70,6 +70,11 @@ try {
     const { ctx, page, place } = opened;
     try {
       const stats = await page.evaluate(() => window.__sheets.stats());
+      const near = flag("near", "");
+      if (near) {
+        console.log(await page.evaluate(([v]) => window.__sheets.near(...v), [near.split(",").map(Number)]));
+        continue;
+      }
       const dump = flag("dump", "");
       if (dump) {
         for (const d of dump.split(",")) console.log(await page.evaluate(([p]) => window.__sheets.tree(p, 2), [d]));
@@ -107,7 +112,7 @@ try {
         const { ctx, page, place } = await open(name, w, h);
         try {
           for (const it of want) {
-            const url = await page.evaluate(([p, o]) => window.__sheets.inplace(p, o), [it.path, { up: it.up ?? place.up, az: it.inAz ?? it.az, dist: it.dist, frame: it.frame }]);
+            const url = await page.evaluate(([p, o]) => window.__sheets.inplace(p, o), [it.path, { up: it.up ?? place.up, az: it.inAz ?? it.az, dist: it.dist, frame: it.frame, camAt: it.camAt, moveTo: it.moveTo, lift: it.lift }]);
             save(`${dir}/inplace-${it.name}-${w}x${h}.png`, url);
           }
         } catch (e) {

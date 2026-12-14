@@ -102,6 +102,19 @@
     return o;
   };
 
+  S.near = (x, y, z, r) => {
+    const at = new T.Vector3(x, y, z);
+    const out = [];
+    main().scene.traverse((m) => {
+      if (!m.isMesh || !m.geometry) return;
+      const pts = points(m);
+      if (!pts.length) return;
+      const c = new T.Box3().setFromPoints(pts).getCenter(new T.Vector3());
+      if (c.distanceTo(at) < r) out.push(`${pathOf(m, main().scene)} tris=${tris(m)} vis=${m.visible} c=${c.toArray().map((v) => v.toFixed(2))}`);
+    });
+    return out.join("\n");
+  };
+
   S.list = (o = {}) => {
     const { scene } = main();
     const max = o.max ?? 25;
@@ -364,11 +377,23 @@
   S.inplace = (path, o = {}) => {
     const obj = S.byPath(path);
     const shown = obj.visible;
+    const was = [obj.position.clone(), obj.quaternion.clone()];
     obj.visible = true;
+    if (o.moveTo) {
+      const target = S.byPath(o.moveTo);
+      target.updateWorldMatrix(true, false);
+      const q = target.getWorldQuaternion(new T.Quaternion());
+      obj.position.copy(target.getWorldPosition(new T.Vector3())).addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(q), o.lift ?? 0);
+      obj.quaternion.copy(q);
+      obj.updateMatrixWorld(true);
+    }
     try {
       return inplaceOf(obj, o);
     } finally {
       obj.visible = shown;
+      obj.position.copy(was[0]);
+      obj.quaternion.copy(was[1]);
+      obj.updateMatrixWorld(true);
     }
   };
 
@@ -381,6 +406,11 @@
         const el = renderer.domElement;
         const big = Math.max(frame.rad * 2, frame.height);
         const c = cam(world, frame, o.az ?? 0.6, o.dist ?? Math.min(20, Math.max(2.5, big * 1.2)), o.eye ?? 1.62, el.width / el.height, world.fov ?? 60);
+        if (o.camAt) {
+          c.position.set(...o.camAt);
+          c.lookAt(frame.mid);
+          c.updateMatrixWorld();
+        }
         renderer.setViewport(0, 0, el.width / renderer.getPixelRatio(), el.height / renderer.getPixelRatio());
         renderer.render(scene, c);
         return el.toDataURL("image/png");
