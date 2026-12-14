@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
+import { mittensOn } from "../../features/neighbor/live";
 
 // TODO: hide the clap rings in the world, see ~/packages/addisongoolsbee-notes/clap-upgrades-todo.md
 export const CLAP_RINGS = ["clap-ring-brass", "clap-ring-silver", "clap-ring-gold"] as const;
@@ -18,7 +19,7 @@ pocket.register({
   ],
 });
 
-export const multiplier = () => 10 ** CLAP_RINGS.filter((id) => snapshot().items.includes(id)).length;
+export const multiplier = () => 10 ** (CLAP_RINGS.filter((id) => snapshot().items.includes(id)).length + (mittensOn() ? 1 : 0));
 export const hasAutoClapper = () => snapshot().items.includes(AUTO_CLAPPER);
 
 const [autoSwitch, setAutoSwitchSignal] = createSignal(localStorage.getItem(AUTO_STORE) === "on");
@@ -43,3 +44,4 @@ window.addEventListener("storage", (e) => {
 
 export const autoClapping = () => hasAutoClapper() && autoSwitch();
 export const muted = () => hasAutoClapper() && muteSwitch();
+export const hushed = () => muted() || mittensOn();

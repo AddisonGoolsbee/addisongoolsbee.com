@@ -31,6 +31,7 @@ import {
 } from "three";
 import type { ModelSpec } from "../types";
 import { LOCK_SHAPES, outline, type LockShape } from "../../engine/props/lockShapes";
+import { NEIGHBOR_MODELS } from "../../features/neighbor/models";
 
 export interface Model {
   root: Group;
@@ -553,6 +554,7 @@ const BUILDERS: Record<string, () => Model> = {
   "cookie-jar": () => plain(cookieJar()),
   "test-page": () => plain(testPage(), true),
   ...Object.fromEntries(LOCK_SHAPES.map((k) => [`key-${k}`, () => plain(key(k))])),
+  ...NEIGHBOR_MODELS,
 };
 
 export function buildModel(model: string | ModelSpec): Model {

@@ -4,7 +4,7 @@ import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
 import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
-import { autoClapping, hasAutoClapper, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
+import { autoClapping, hasAutoClapper, hushed, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
 import { createTally } from "./highFiveTally";
 import { GemShape } from "./Gem";
 
@@ -80,7 +80,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       <button
         ref={buttonRef}
         data-high-five
-        data-sfx={muted() ? "off" : undefined}
+        data-sfx={hushed() ? "off" : undefined}
         data-auto-clapping={autoClapperRunning() ? "" : undefined}
         class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}

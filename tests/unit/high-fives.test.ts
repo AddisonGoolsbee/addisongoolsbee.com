@@ -156,6 +156,22 @@ describe("high five ladder", () => {
     expect(step()).toBe(1000);
   });
 
+  it("counts ten times and stays silent while the quiet power mittens are held", () => {
+    sealed(30_000);
+    const before = hf.highFivePress();
+    pocket.give("quiet-power-mittens");
+    expect(up.multiplier()).toBe(1);
+    pocket.hold("quiet-power-mittens");
+    expect(up.multiplier()).toBe(10);
+    expect(up.hushed()).toBe(true);
+    const was = myHighFives();
+    press();
+    expect(myHighFives() - was).toBe(10);
+    expect(hf.highFivePress()).toBe(before);
+    pocket.give(up.CLAP_RINGS[0]);
+    expect(up.multiplier()).toBe(100);
+  });
+
   it("keeps the last sealed count when the stored one is edited, and starts at zero without a seal", () => {
     sealed(30);
     localStorage.setItem(HIGH_FIVES_STORE, "179000");

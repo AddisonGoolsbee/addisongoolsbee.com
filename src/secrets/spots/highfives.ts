@@ -2,7 +2,9 @@ import { createEffect, createRoot, createSignal, onCleanup } from "solid-js";
 import { pocket } from "../../pocket";
 import { parse, serialize, STORE_KEY } from "../../pocket/store";
 import { showSecretMessage } from "../../utils/handlers";
-import { AUTO_CLAPPER, autoClapping, multiplier, muted, setAutoClapping } from "./upgrades";
+import { deliver } from "../../features/neighbor";
+import { RUNGS } from "../../features/neighbor/ids";
+import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from "./upgrades";
 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
@@ -37,9 +39,9 @@ export const LADDER: readonly Rung[] = [
     },
   }),
   rung(25_600, "Clap Skins", "Twenty five thousand six hundred high fives, your way."),
+  rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred high fives, and somebody heard.", { message: "Something came in the mail.", reward: () => deliver("complaint") }),
+  rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred high fives, and now it's legal.", { message: "Something came in the mail. It looks official.", reward: () => deliver("cease") }),
   // TODO: prizes for the rungs from here up
-  counting(102_400),
-  counting(409_600),
   counting(1_638_400),
   counting(6_553_600),
   rung(10_000_000, "Ten Million High Fives", "The top of the ladder."),
@@ -129,7 +131,7 @@ export function countHighFive(now = performance.now(), source: "hand" | "auto" =
   store(n);
   stamps.push(now);
   settle(now);
-  if (!muted()) {
+  if (!hushed()) {
     setPress((p) => p + 1);
     if (source === "auto") setAutoPress((p) => p + 1);
   }
