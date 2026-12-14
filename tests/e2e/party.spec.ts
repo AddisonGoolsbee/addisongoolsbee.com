@@ -257,6 +257,10 @@ test("hidden places in the party report to whoever listens", async ({ page }) =>
     h.addCombo({ id: "warm", steps: [{ tint: "berry" }, { tint: "gold" }] });
   });
   const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  const settle = async () => {
+    const f = await party(page, (p) => p.frames());
+    await expect.poll(() => party(page, (p) => p.frames())).toBeGreaterThanOrEqual(f + 2);
+  };
   await page.evaluate(() => window.__party!.seekStage("drop", 0, 9));
 
   let spots = 0;
@@ -287,13 +291,14 @@ test("hidden places in the party report to whoever listens", async ({ page }) =>
   await expect.poll(heard).toContain("combo:warm");
 
   await page.evaluate(() => window.__party!.seekStage("breakout", 0, 0.6));
+  await settle();
   const near = await party(page, (p) => p.find({ odd: false, tint: "go" }));
   await spot(near, 4.5);
   await clickBall(page, near);
   await expect.poll(heard).toContain("catch");
 
   await page.evaluate(() => window.__party!.seekStage("vortex", 0, 3));
-  await page.waitForTimeout(100);
+  await settle();
   const eye = await page.evaluate(() => {
     const [w, h] = [window.innerWidth, window.innerHeight];
     return { x: w / 2, y: h / 2 };
@@ -383,7 +388,7 @@ test("each party frame stays cheap: one style pass, no layout, a few DOM writes,
       w.__writeWatch.observe(document.body, { attributes: true, childList: true, subtree: true, characterData: true });
     });
     const a = await counts();
-    await page.waitForTimeout(1200);
+    await expect.poll(() => party(page, (p) => p.frames()), { timeout: 15_000 }).toBeGreaterThanOrEqual(a.frames + 12);
     const b = await counts();
     const writes = await page.evaluate(() => {
       const w = window as unknown as { __writes: number; __writeWatch: MutationObserver };
@@ -391,7 +396,6 @@ test("each party frame stays cheap: one style pass, no layout, a few DOM writes,
       return w.__writes;
     });
     const n = b.frames - a.frames;
-    expect(n, stage).toBeGreaterThan(5);
     expect((b.style - a.style) / n, `${stage}: style recalcs per frame`).toBeLessThanOrEqual(1.5);
     expect((b.layout - a.layout) / n, `${stage}: layouts per frame`).toBeLessThanOrEqual(0.5);
     expect(writes / n, `${stage}: DOM writes per frame`).toBeLessThanOrEqual(6.5);

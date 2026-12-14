@@ -58,7 +58,8 @@ test.describe("on a phone", () => {
     await expect(game).toHaveAttribute("data-state", "menu");
     const box = (await game.boundingBox())!;
     const u = Math.min(box.width / 600, box.height / 450);
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.4 + 52 * u);
+    const cw = Math.min(150 * u, (box.width - 68 * u) / 4);
+    await page.touchscreen.tap(box.x + box.width / 2 - (cw + 12 * u) / 2, box.y + box.height * 0.34 + 70 * u);
     await expect(game).toHaveAttribute("data-state", "play");
     await expect(game).toHaveAttribute("data-size", "medium");
     const mid = await cellPoint(page, game, 8, 6);

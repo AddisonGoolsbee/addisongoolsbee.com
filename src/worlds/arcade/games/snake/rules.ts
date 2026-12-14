@@ -2,7 +2,7 @@ export type Dir = 0 | 1 | 2 | 3;
 export type Cell = readonly [number, number];
 export type Phase = "ready" | "play" | "stun" | "wait" | "over";
 export type SnakeEvent =
-  | { kind: "eat"; gold: boolean; points: number; at: Cell }
+  | { kind: "eat"; gold: boolean; points: number; at: Cell; streak: number }
   | { kind: "level"; level: number }
   | { kind: "crash"; lives: number; at: Cell }
   | { kind: "over"; score: number }
@@ -19,9 +19,11 @@ export const PER_LEVEL = 5;
 export const STAGE = 30;
 export const GOLD_LIFE = 6;
 export const GOLD_GROW = 3;
+export const FRESH = 4;
 
 export const stepFor = (level: number) => Math.max(0.07, 0.16 - level * 0.007);
 export const fruitValue = (level: number, age: number) => 10 + level * 5 + Math.max(0, Math.round(10 * (1 - age / 4)));
+export const streakBonus = (streak: number) => Math.min(4, Math.max(0, streak - 1)) * 5;
 export const goldValue = (level: number) => 50 + level * 15;
 export const rocksFor = (level: number) => (level < 1 ? 0 : level < 3 ? level : 2 + (level - 2) * 2);
 export const opposite = (d: Dir) => ((d + 2) % 4) as Dir;
@@ -46,6 +48,8 @@ export class Snake {
   stun = 0;
   age = 0;
   steps = 0;
+  streak = 0;
+  pending: Dir | null = null;
   private grow = 0;
   private nextGold: number;
   private events: SnakeEvent[] = [];
@@ -115,7 +119,11 @@ export class Snake {
   }
 
   turn(d: Dir) {
-    if (this.phase === "over" || this.phase === "stun") return;
+    if (this.phase === "over") return;
+    if (this.phase === "stun") {
+      this.pending = d;
+      return;
+    }
     const neck = this.body[1];
     const back = (DX[d] === neck[0] - this.head[0] && DY[d] === neck[1] - this.head[1]);
     if (this.phase === "ready" || this.phase === "wait") {
@@ -136,7 +144,11 @@ export class Snake {
     this.time += dt;
     if (this.phase === "stun") {
       this.stun -= dt;
-      if (this.stun <= 0) this.phase = "wait";
+      if (this.stun > 0) return;
+      this.phase = "wait";
+      const d = this.pending;
+      this.pending = null;
+      if (d !== null) this.turn(d);
       return;
     }
     this.age += dt;
@@ -167,11 +179,12 @@ export class Snake {
     this.body.unshift([nx, ny]);
     this.steps++;
     if (nx === this.fruit[0] && ny === this.fruit[1]) {
-      const points = fruitValue(this.level, this.age);
+      this.streak = this.age < FRESH ? this.streak + 1 : 1;
+      const points = fruitValue(this.level, this.age) + streakBonus(this.streak);
       this.score += points;
       this.eaten++;
       this.grow += 1;
-      this.events.push({ kind: "eat", gold: false, points, at: [nx, ny] });
+      this.events.push({ kind: "eat", gold: false, points, at: [nx, ny], streak: this.streak });
       this.fruit = this.free(2) ?? this.fruit;
       this.age = 0;
       this.setLevel();
@@ -179,7 +192,7 @@ export class Snake {
       const points = goldValue(this.level);
       this.score += points;
       this.grow += GOLD_GROW;
-      this.events.push({ kind: "eat", gold: true, points, at: [nx, ny] });
+      this.events.push({ kind: "eat", gold: true, points, at: [nx, ny], streak: this.streak });
       this.gold = null;
     }
     if (this.grow > 0) this.grow--;
@@ -188,6 +201,8 @@ export class Snake {
 
   private crash() {
     this.lives--;
+    this.streak = 0;
+    this.pending = null;
     this.queue = [];
     this.acc = 0;
     this.prev = this.body.slice();

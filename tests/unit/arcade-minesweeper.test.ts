@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOWN, FLAG, Field, HIDDEN, LIVES, OPEN, PENALTY, SIZES, sizeOf } from "../../src/worlds/arcade/games/minesweeper/rules";
+import { BLOWN, dayOf, FLAG, Field, HIDDEN, LIVES, OPEN, PENALTY, SIZES, sizeOf } from "../../src/worlds/arcade/games/minesweeper/rules";
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -111,5 +111,24 @@ describe("minesweeper rules", () => {
     f.reveal(0);
     f.advance(1.5);
     expect(f.time).toBe(1.5);
+  });
+
+  it("today's board is the same all day, differs tomorrow, and its gold start square opens the biggest clearing", () => {
+    const a = Field.daily("2026-12-13");
+    const b = Field.daily("2026-12-13");
+    const c = Field.daily("2026-12-14");
+    expect([...a.mine]).toEqual([...b.mine]);
+    expect([...a.mine]).not.toEqual([...c.mine]);
+    expect(a.mine.reduce((n, m) => n + m, 0)).toBe(a.mines);
+    const start = a.start!;
+    expect(a.mine[start]).toBe(0);
+    expect(a.count[start]).toBe(0);
+    const before = [...a.mine];
+    a.reveal(start);
+    expect([...a.mine]).toEqual(before);
+    expect(a.phase).toBe("play");
+    const opened = a.state.filter((s) => s === OPEN).length;
+    expect(opened).toBeGreaterThan(8);
+    expect(dayOf(new Date(2026, 0, 5))).toBe("2026-01-05");
   });
 });

@@ -1,9 +1,9 @@
 import { sfx } from "../../../../engine/sound";
-import { palette } from "../../../../palette";
+import { palette, ramps } from "../../../../palette";
 import type { ArcadeMount } from "../../types";
 import { FONT } from "../hew/kit/cabinet";
-import { darken, gem, lighten, poly, rounded, Shake, Shards, Spring, text, type Ctx } from "../hew/kit/paint";
-import { H, Snake, W, type Cell, type Dir } from "./rules";
+import { darken, lighten, mix, poly, rounded, Shake, Shards, Spring, text, type Pt } from "../hew/kit/paint";
+import { FRESH, H, PER_LEVEL, rocksFor, Snake, W, type Cell, type Dir } from "./rules";
 
 const KEYS: Record<string, Dir> = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
 const HUD = 34;
@@ -35,13 +35,16 @@ const mount: ArcadeMount = (root, host) => {
   let since = 0;
   let flash = 0;
   let banner = "";
+  let sub = "";
   let bannerT = 0;
   const shake = new Shake(calm);
   const shards = new Shards(0);
   const headPop = new Spring(1, 1, 520, 14);
   const heartPop = new Spring(1, 1, 400, 10);
   const overPop = new Spring(0, 0, 260, 15);
-  const pops: { at: Cell; text: string; age: number; color: string }[] = [];
+  const pops: { at: Cell; text: string; age: number; color: string; size: number }[] = [];
+  const gulps: { d: number; gold: boolean }[] = [];
+  const pipPop = new Spring(1, 1, 500, 12);
 
   const board = () => {
     const top = HUD * u;
@@ -63,19 +66,25 @@ const mount: ArcadeMount = (root, host) => {
     overPop.x = 0;
     shards.list = [];
     pops.length = 0;
+    gulps.length = 0;
   };
 
   const handle = () => {
     for (const e of s.take()) {
       if (e.kind === "eat") {
         const [x, y] = centre(e.at);
-        headPop.x = 1.45;
-        shards.burst(x, y, e.gold ? 16 : 8, e.gold ? [palette.cream, palette.gold, palette.berry] : [palette.gold, palette.cream], 160 * u, 4 * u);
-        pops.push({ at: e.at, text: `+${e.points}`, age: 0, color: e.gold ? palette.cream : palette.gold });
-        sfx("arcade.pickup", { value: e.gold ? 5 : Math.min(5, s.level) });
+        headPop.x = e.gold ? 1.6 : 1.4;
+        pipPop.x = 1.5;
+        gulps.push({ d: 0, gold: e.gold });
+        shake.hit((e.gold ? 5 : 2) * u);
+        shards.burst(x, y, e.gold ? 18 : 10, e.gold ? [palette.cream, palette.gold, palette.seafoam] : [palette.gold, palette.cream, palette.seafoam], 180 * u, 4 * u);
+        pops.push({ at: e.at, text: `+${e.points}`, age: 0, color: e.gold ? palette.cream : palette.gold, size: 16 });
+        if (!e.gold && e.streak > 1) pops.push({ at: [e.at[0], e.at[1] - 0.8], text: `streak ×${e.streak}`, age: -0.08, color: palette.seafoam, size: 13 + Math.min(4, e.streak) });
+        sfx("arcade.pickup", { value: e.gold ? 5 : Math.min(5, e.streak - 1) });
       } else if (e.kind === "level") {
         banner = `Level ${e.level + 1}`;
-        bannerT = 1.6;
+        sub = rocksFor(e.level) > rocksFor(e.level - 1) ? "faster, more rocks" : "faster";
+        bannerT = 1.8;
         sfx("arcade.level");
       } else if (e.kind === "crash") {
         const [x, y] = centre(e.at);
@@ -134,111 +143,175 @@ const mount: ArcadeMount = (root, host) => {
 
   const drawBoard = () => {
     const b = board();
-    rounded(ctx, b.x - 4 * u, b.y - 4 * u, b.bw + 8 * u, b.bh + 8 * u, 14 * u, palette.ink);
-    rounded(ctx, b.x, b.y, b.bw, b.bh, 10 * u, palette.night);
-    ctx.fillStyle = darken(palette.dusk, 0.45);
-    for (let y = 0; y < H; y++) for (let x = (y % 2); x < W; x += 2) ctx.fillRect(b.x + x * b.cell, b.y + y * b.cell, b.cell, b.cell);
+    const pad = 6 * u;
+    rounded(ctx, b.x - pad, b.y - pad, b.bw + pad * 2, b.bh + pad * 2, 24 * u, palette.turquoise);
+    ctx.fillStyle = mix(palette.turquoise, palette["turquoise-deep"], 0.45);
+    const inset = Math.max(1, b.cell * 0.08);
+    for (let y = 0; y < H; y++)
+      for (let x = (y % 2); x < W; x += 2) {
+        ctx.beginPath();
+        ctx.roundRect(b.x + x * b.cell + inset, b.y + y * b.cell + inset, b.cell - inset * 2, b.cell - inset * 2, b.cell * 0.24);
+        ctx.fill();
+      }
     for (const r of s.rocks) {
       const [cx, cy] = centre(r);
       const k = b.cell * 0.46;
-      const pts: [number, number][] = [
-        [cx - k, cy + k * 0.6],
-        [cx - k * 0.7, cy - k * 0.5],
-        [cx - k * 0.1, cy - k],
-        [cx + k * 0.8, cy - k * 0.6],
-        [cx + k, cy + k * 0.5],
-        [cx + k * 0.2, cy + k],
-      ];
+      const top: Pt = [cx - k * 0.1, cy - k];
+      const pts: Pt[] = [[cx - k, cy + k * 0.6], [cx - k * 0.7, cy - k * 0.5], top, [cx + k * 0.8, cy - k * 0.6], [cx + k, cy + k * 0.5], [cx + k * 0.2, cy + k]];
       poly(ctx, pts, palette.dusk);
-      outline(2 * u);
-      poly(ctx, [[cx - k * 0.7, cy - k * 0.5], [cx - k * 0.1, cy - k], [cx + k * 0.2, cy - k * 0.1]], lighten(palette.dusk, 0.2));
+      poly(ctx, [[cx - k * 0.7, cy - k * 0.5], top, [cx + k * 0.15, cy - k * 0.05]], lighten(palette.dusk, 0.22));
+      poly(ctx, [[cx + k * 0.15, cy - k * 0.05], [cx + k, cy + k * 0.5], [cx + k * 0.2, cy + k]], darken(palette.dusk, 0.25));
+      poly(ctx, pts, "transparent");
+      outline(2.5 * u);
     }
-    const bob = calm ? 0 : Math.sin(clock * 5) * 0.08;
     const [fx, fy] = centre(s.fruit);
-    gem(ctx, fx, fy, b.cell * (0.42 + bob), palette.gold, 6, Math.PI / 6);
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI / 6 + (i / 6) * Math.PI * 2;
-      ctx.lineTo(fx + Math.cos(a) * b.cell * (0.42 + bob), fy + Math.sin(a) * b.cell * (0.42 + bob));
+    const bob = calm ? 0 : Math.sin(clock * 5) * 0.06;
+    const fresh = s.phase === "play" ? Math.max(0, 1 - s.age / FRESH) : 1;
+    if (fresh > 0) {
+      ctx.beginPath();
+      ctx.arc(fx, fy, b.cell * 0.66, -Math.PI / 2, -Math.PI / 2 + fresh * Math.PI * 2);
+      ctx.lineWidth = 3 * u;
+      ctx.strokeStyle = palette.seafoam;
+      ctx.lineCap = "round";
+      ctx.stroke();
     }
-    ctx.closePath();
-    outline(2 * u);
+    facetGem(fx, fy, b.cell * (0.46 + bob), ramps.gold[1], ramps.gold[2], ramps.gold[4]);
     if (s.gold) {
       const [gx, gy] = centre(s.gold);
       const blink = s.goldLeft < 1.6 && !calm && Math.floor(clock * 8) % 2 === 0;
       if (!blink) {
-        gem(ctx, gx, gy, b.cell * 0.55, palette.cream, 8, clock);
+        facetGem(gx, gy, b.cell * 0.56, palette.cream, palette.moon, ramps.moon[2], clock * 0.8);
         ctx.beginPath();
-        ctx.arc(gx, gy, b.cell * 0.72, -Math.PI / 2, -Math.PI / 2 + (s.goldLeft / 6) * Math.PI * 2);
-        ctx.lineWidth = 2.5 * u;
+        ctx.arc(gx, gy, b.cell * 0.78, -Math.PI / 2, -Math.PI / 2 + (s.goldLeft / 6) * Math.PI * 2);
+        ctx.lineWidth = 3 * u;
         ctx.strokeStyle = palette.gold;
+        ctx.lineCap = "round";
         ctx.stroke();
       }
     }
   };
 
+  const facetGem = (x: number, y: number, r: number, light: string, mid: string, dark: string, turn = 0) => {
+    const pts: Pt[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = turn - Math.PI / 2 + (i / 6) * Math.PI * 2;
+      pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+    }
+    const c: Pt = [x - r * 0.12, y - r * 0.12];
+    poly(ctx, pts, mid);
+    poly(ctx, [pts[4], pts[5], pts[0], c], light);
+    poly(ctx, [pts[1], pts[2], pts[3], c], dark);
+    poly(ctx, pts, "transparent");
+    outline(2.5 * u);
+  };
+
+  const trail = (): Pt[] => {
+    const f = s.phase === "play" ? Math.min(1, s.acc / s.step) : 1;
+    const n = s.body.length;
+    const lerp = (a: Cell, c: Cell): Pt => [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f];
+    const pts: Pt[] = [s.phase === "play" && n > 1 ? lerp(s.body[1], s.body[0]) : [s.body[0][0], s.body[0][1]]];
+    for (let i = 1; i < n; i++) pts.push([s.body[i][0], s.body[i][1]]);
+    if (s.phase === "play" && s.prev.length === n) pts.push(lerp(s.prev[n - 1], s.body[n - 1]));
+    return pts;
+  };
+
+  const along = (pts: Pt[], d: number): Pt => {
+    for (let i = 1; i < pts.length; i++) {
+      const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (d <= len || i === pts.length - 1) {
+        const t = len ? Math.min(1, d / len) : 0;
+        return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+      }
+      d -= len;
+    }
+    return pts[0];
+  };
+
   const drawSnake = () => {
     const b = board();
-    const f = s.phase === "play" ? Math.min(1, s.acc / s.step) : 1;
-    const hidden = (s.phase === "stun" || s.phase === "wait") && !calm && Math.floor(clock * 10) % 2 === 0;
+    const hidden = s.phase === "stun" && !calm && Math.floor(clock * 10) % 2 === 0;
     if (hidden) return;
-    const pos = s.body.map((c, i) => {
-      const from = s.prev[i] ?? c;
-      return [from[0] + (c[0] - from[0]) * f, from[1] + (c[1] - from[1]) * f] as const;
-    });
-    const px = (c: readonly [number, number]) => [b.x + (c[0] + 0.5) * b.cell, b.y + (c[1] + 0.5) * b.cell] as const;
+    const cells = trail();
+    const px = (c: Pt): Pt => [b.x + (c[0] + 0.5) * b.cell, b.y + (c[1] + 0.5) * b.cell];
+    const pts = cells.map(px);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    const path = () => {
+    const path = (dx = 0, dy = 0) => {
       ctx.beginPath();
-      pos.forEach((c, i) => {
-        const [x, y] = px(c);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy)));
     };
+    const fat = b.cell * 0.78;
     path();
     ctx.strokeStyle = palette.ink;
-    ctx.lineWidth = b.cell * 0.82 + 5 * u;
+    ctx.lineWidth = fat + 5 * u;
     ctx.stroke();
+    for (const g of gulps) {
+      const [x, y] = px(along(cells, g.d));
+      ctx.beginPath();
+      ctx.arc(x, y, fat * 0.62 + 2.5 * u, 0, Math.PI * 2);
+      ctx.fillStyle = palette.ink;
+      ctx.fill();
+    }
     path();
-    ctx.strokeStyle = palette["lagoon-deep"];
-    ctx.lineWidth = b.cell * 0.82;
+    ctx.strokeStyle = ramps.moon[2];
+    ctx.lineWidth = fat;
     ctx.stroke();
-    path();
-    ctx.strokeStyle = palette.lagoon;
-    ctx.lineWidth = b.cell * 0.42;
+    for (const g of gulps) {
+      const [x, y] = px(along(cells, g.d));
+      ctx.beginPath();
+      ctx.arc(x, y, fat * 0.62, 0, Math.PI * 2);
+      ctx.fillStyle = g.gold ? palette.gold : ramps.moon[2];
+      ctx.fill();
+    }
+    path(-fat * 0.12, -fat * 0.12);
+    ctx.strokeStyle = palette.moon;
+    ctx.lineWidth = fat * 0.42;
     ctx.stroke();
-    const [hx, hy] = px(pos[0]);
-    const r = b.cell * 0.52 * headPop.x;
-    ctx.beginPath();
-    ctx.arc(hx, hy, r, 0, Math.PI * 2);
-    ctx.fillStyle = palette.seafoam;
-    ctx.fill();
-    outline(2.5 * u);
+    const [hx, hy] = pts[0];
+    const r = b.cell * 0.56 * headPop.x;
     const dx = [0, 1, 0, -1][s.dir];
     const dy = [-1, 0, 1, 0][s.dir];
+    const head: Pt[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = Math.atan2(dy, dx) + (i / 6) * Math.PI * 2;
+      const k = i === 0 ? 1.12 : i === 3 ? 0.9 : 1;
+      head.push([hx + Math.cos(a) * r * k, hy + Math.sin(a) * r * k]);
+    }
+    poly(ctx, head, palette.moon);
+    poly(ctx, [head[3], head[4], head[5], [hx, hy]], palette.cream);
+    poly(ctx, [head[0], head[1], head[2], [hx, hy]], ramps.moon[2]);
+    poly(ctx, head, "transparent");
+    outline(2.5 * u);
     for (const side of [-1, 1]) {
-      const ex = hx + dx * r * 0.3 - dy * side * r * 0.42;
-      const ey = hy + dy * r * 0.3 + dx * side * r * 0.42;
+      const ex = hx + dx * r * 0.28 - dy * side * r * 0.42;
+      const ey = hy + dy * r * 0.28 + dx * side * r * 0.42;
       ctx.beginPath();
-      ctx.arc(ex, ey, r * 0.24, 0, Math.PI * 2);
-      ctx.fillStyle = palette.cream;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ex + dx * r * 0.08, ey + dy * r * 0.08, r * 0.12, 0, Math.PI * 2);
+      ctx.arc(ex, ey, r * 0.16, 0, Math.PI * 2);
       ctx.fillStyle = palette.ink;
       ctx.fill();
     }
   };
 
   const drawHud = () => {
-    text(ctx, s.score.toLocaleString("en-US"), 14 * u, HUD * u * 0.5, 22 * u, palette.cream, "left", 700);
+    const y = HUD * u * 0.5;
+    text(ctx, s.score.toLocaleString("en-US"), 14 * u, y, 22 * u, palette.starlight, "left", 700);
     for (let i = 0; i < 3; i++) {
       const pop = i === s.lives ? heartPop.x : 1;
-      drawHeart(w / 2 + (i - 1) * 24 * u, HUD * u * 0.5, 8.5 * u * pop, i < s.lives);
+      drawHeart(w / 2 + (i - 1) * 24 * u, y, 8.5 * u * pop, i < s.lives);
     }
-    text(ctx, `Level ${s.level + 1}`, w - 14 * u, HUD * u * 0.5, 16 * u, palette.seafoam, "right", 600);
+    const got = s.eaten % PER_LEVEL;
+    for (let i = 0; i < PER_LEVEL; i++) {
+      const x = w - 14 * u - (PER_LEVEL - 1 - i) * 13 * u - 4 * u;
+      const r = 4.5 * u * (i === got - 1 ? pipPop.x : 1);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = i < got ? palette.gold : palette["turquoise-deep"];
+      ctx.fill();
+      ctx.lineWidth = 2 * u;
+      ctx.strokeStyle = palette.ink;
+      ctx.stroke();
+    }
+    text(ctx, `Level ${s.level + 1}`, w - 14 * u - PER_LEVEL * 13 * u - 4 * u, y, 16 * u, palette.seafoam, "right", 600);
   };
 
   const panel = (lines: [string, number, string][], pop = 1) => {
@@ -270,6 +343,9 @@ const mount: ArcadeMount = (root, host) => {
       shake.step(dt);
       shards.step(dt);
       headPop.step(dt);
+      pipPop.step(dt);
+      for (const g of gulps) g.d += dt * 16;
+      while (gulps.length && gulps[0].d > s.body.length) gulps.shift();
       heartPop.step(dt);
       overPop.step(dt);
       flash = Math.max(0, flash - dt * 3);
@@ -293,7 +369,9 @@ const mount: ArcadeMount = (root, host) => {
     for (const p of pops) {
       const [x, y] = centre(p.at);
       ctx.globalAlpha = Math.max(0, 1 - p.age / 0.9);
-      text(ctx, p.text, x, y - p.age * 40 * u - 10 * u, 15 * u, p.color, "center", 700);
+      if (p.age < 0) continue;
+      const rise = 1 - (1 - Math.min(1, p.age / 0.5)) ** 3;
+      text(ctx, p.text, x, y - rise * 30 * u - 10 * u, p.size * u * (1 + 0.3 * Math.max(0, 1 - p.age / 0.15)), p.color, "center", 700);
     }
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -307,13 +385,14 @@ const mount: ArcadeMount = (root, host) => {
     if (bannerT > 0 && s.phase !== "over") {
       ctx.globalAlpha = Math.min(1, bannerT * 2);
       text(ctx, banner, w / 2, h * 0.3, 34 * u, palette.gold, "center", 600);
-      text(ctx, "faster", w / 2, h * 0.3 + 26 * u, 15 * u, palette.cream, "center", 500);
+      text(ctx, sub, w / 2, h * 0.3 + 26 * u, 15 * u, palette.cream, "center", 500);
       ctx.globalAlpha = 1;
     }
     if (s.phase === "ready")
       panel([
         ["Snake", 34, palette.turquoise],
-        [best > 0 ? `Best ${best.toLocaleString("en-US")}` : "Three hearts", 16, palette["gold-deep"]],
+        ["Eat fast to build a streak", 15, palette.muted],
+        ...(best > 0 ? [[`Best ${best.toLocaleString("en-US")}`, 16, palette["gold-deep"]] as [string, number, string]] : []),
       ]);
     else if (s.phase === "wait") text(ctx, "Pick a direction", w / 2, h * 0.88, 18 * u, palette.cream, "center", 600);
     if (paused) panel([["Paused", 30, palette.turquoise]]);

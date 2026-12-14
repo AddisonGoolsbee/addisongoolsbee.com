@@ -188,14 +188,18 @@ test.describe("phone", () => {
     expect(at.y).toBeGreaterThan(0);
   });
 
-  test("triple tapping the moon bounces it and still opens the secret field", async ({ page }) => {
+  test("triple tapping the moon bounces it and leaves the secret field shut; triple tapping the portrait opens it", async ({ page }) => {
     await ready(page);
     const moon = page.getByTestId("moon");
     const { x, y } = await center(moon);
     for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
     await expect(moon).toHaveAttribute("data-state", "bouncing");
     const field = page.getByPlaceholder("Type secret here...");
+    await expect(field).toBeHidden();
+    const face = (await page.getByAltText("Addison", { exact: true }).first().boundingBox())!;
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(face.x + face.width / 2, face.y + face.height * 0.75);
     await expect(field).toBeVisible();
     await expect(field).toBeFocused();
   });
+
 });

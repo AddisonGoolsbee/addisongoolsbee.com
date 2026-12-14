@@ -53,6 +53,7 @@ export default async function play(page, { until, log }) {
       await wait(1500);
       await page.keyboard.press("Space");
       lives = 3;
+      await wait(300);
       continue;
     }
     if (Number(d.lives) < lives) {
