@@ -453,11 +453,6 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   return {
     stool: shell.localToWorld(new THREE.Vector3(-0.8, STOOL, 0)),
     center: shell.position.clone(),
-    short() {
-      credits += TRIES;
-      if (phase === "idle") phase = "ready";
-      o.sound.buzz();
-    },
     view(pos: THREE.Vector3, look: THREE.Vector3) {
       shell.localToWorld(pos.set(0, 3.3, 0.3));
       shell.localToWorld(look.set(0, FLOOR, -0.02));

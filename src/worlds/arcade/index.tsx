@@ -169,7 +169,7 @@ const Arcade: Component = () => {
   if (opening) locks.see(opening.meta.id);
   const arrival = take();
   const [mode, setMode] = createSignal<Mode>(opening ? "game" : "room");
-  const [best, setBest] = createSignal(0);
+  const [best, setBest] = createSignal<number | null>(null);
   const [bests, setBests] = createSignal<Record<string, number | null>>(
     Object.fromEntries(games.map((g) => [g.meta.id, storedBest(localStorage, g.meta.id)])),
   );
@@ -184,6 +184,7 @@ const Arcade: Component = () => {
     room?.hold(on);
   };
   const [clawLegend, setClawLegend] = createSignal(false);
+  let clawTaught = false;
   let canvas!: HTMLCanvasElement;
   let shell!: HTMLDivElement;
   let room: Room | undefined;
@@ -255,7 +256,8 @@ const Arcade: Component = () => {
         onReset: reset,
         onClaw: (on) => {
           setClawOn(on);
-          setClawLegend(on);
+          setClawLegend(on && !clawTaught);
+          clawTaught ||= on;
         },
         onTries: setTries,
         handoff: (route, h) => leave(navigate, route, h, canvas),
@@ -371,7 +373,7 @@ const Arcade: Component = () => {
 
   const Screen = (props: { game: ArcadeGame }) => {
     const meta = props.game.meta;
-    setBest(readBest(localStorage, meta.id));
+    setBest(storedBest(localStorage, meta.id));
     const view = () => ({ width: window.innerWidth, height: window.innerHeight });
     const [beside, setBeside] = createSignal(headerBeside(view()));
     const fit = () => setBeside(headerBeside(view()));
@@ -414,9 +416,11 @@ const Arcade: Component = () => {
           >
             ← Arcade
           </button>
-          <span class="rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl" style={{ color: meta.accent }}>
-            Best <span data-testid="arcade-best">{best()}</span>
-          </span>
+          <Show when={best() !== null}>
+            <span class="rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl" style={{ color: meta.accent }}>
+              Best <span data-testid="arcade-best">{best()}</span>
+            </span>
+          </Show>
         </div>
       </>
     );

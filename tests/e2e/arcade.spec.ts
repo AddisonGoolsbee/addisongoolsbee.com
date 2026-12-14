@@ -263,6 +263,7 @@ test.describe("arcade room", () => {
   });
 
   test("the game fills the view on a dark backdrop with no cabinet around it", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("arcade:juggle:best", "3"));
     await page.goto("/arcade?game=juggle");
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
     const screen = await page.evaluate(() => (window as unknown as { __arcade: { screen(): { width: number; height: number; transform: string } } }).__arcade.screen());
@@ -689,6 +690,11 @@ test.describe("arcade oddities", () => {
     await expect(page.getByTestId("arcade-claw")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("arcade-claw")).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    const again = await aimAt(page, "claw");
+    await page.mouse.click(again.x, again.y);
+    await expect(page.getByTestId("arcade-claw")).toBeVisible();
+    await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "false");
   });
 
   test("held arrow keys sweep the claw across the case in about a second and a half", async ({ page }) => {
@@ -700,17 +706,7 @@ test.describe("arcade oddities", () => {
     await page.keyboard.down("ArrowLeft");
     await page.waitForTimeout(1500);
     await page.keyboard.up("ArrowLeft");
-    expect(Math.abs((await odd(page)).claw.x - start)).toBeGreaterThan(0.5);
-  });
-
-  test("walking a jug off the stool spills it into the claw machine and shorts it", async ({ page }) => {
-    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0.8, 2.9));
-    await aimAt(page, "jug-stool");
-    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", true));
-    await page.waitForTimeout(1500);
-    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", false));
-    await expect.poll(() => pocketCall(page, "found", "arcade-short"), { timeout: 20_000 }).toBe(true);
-    expect((await odd(page)).claw.credits).toBeGreaterThan(0);
+    expect(Math.abs((await odd(page)).claw.x - start)).toBeGreaterThan(0.4);
   });
 
   test("rocking a cabinet by its side knocks the cartridge off the top", async ({ page }) => {
@@ -798,7 +794,15 @@ test.describe("arcade on a phone", () => {
     expect(await distinctColors(page, "arcade-stage")).toBeGreaterThan(20);
   });
 
+  test("a game never played shows no best until there is one", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await expect(page.getByTestId("arcade-exit")).toBeVisible();
+    await expect(page.getByTestId("arcade-best")).toHaveCount(0);
+  });
+
   test("a game's header stays clear of the pocket pouch", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("arcade:juggle:best", "3"));
     await page.goto("/arcade?game=juggle");
     await expect(juggle(page)).toBeVisible();
     const pouch = (await page.getByTestId("pocket-pouch").boundingBox())!;

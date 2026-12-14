@@ -86,6 +86,7 @@ describe("legend keycaps", () => {
     expect(caps("arrows")).toEqual(["←", "↑", "↓", "→"]);
     expect(caps("wasd")).toEqual(["W", "A", "S", "D"]);
     expect(caps("left-right")).toEqual(["←", "→"]);
+    expect(caps("ad")).toEqual(["A", "D"]);
     expect(caps("x")).toEqual(["X"]);
     expect(caps("key:d")).toEqual(["D"]);
     expect(caps("right-click")).toEqual(["Right click"]);

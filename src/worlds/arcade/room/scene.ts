@@ -9,7 +9,7 @@ import type { Handoff } from "../../../engine/handoff";
 import { absolute, frameOf, relative, type V3 } from "../../../engine/portals";
 import { pocket } from "../../../pocket";
 import { carryPocket } from "../../../pocket/hand";
-import { BOOT_DELAY, ITEM, PLACE, UNLOCK } from "../pocket";
+import { BOOT_DELAY, ITEM, PLACE } from "../pocket";
 import type { ArcadeShowcase } from "../types";
 import { buildCabinet, cabinetParts, CABINET_CENTER, CABINET_SIZE, SCREEN, tickBulbs, type Cabinet } from "./cabinet";
 import { buildWing } from "./wing";
@@ -212,10 +212,6 @@ export function createRoom(o: RoomOptions) {
     }),
   });
   const onNode = (i: number, x: number, z: number) => new THREE.Vector3(x, 0, z).applyQuaternion(nodes[i].quaternion).add(nodes[i].position);
-  const shortOut = () => {
-    pocket.unlock(UNLOCK.short);
-    sound.buzz();
-  };
   const jugs = placeJugs({
     physics,
     scene,
@@ -229,28 +225,6 @@ export function createRoom(o: RoomOptions) {
     row: [-1, 0, 1].map((k) => onNode(gameStation(o.stations, CARTRIDGE_CABINET), ROW_OFFSET, 0.045 + k * ROW_GAP)),
     stool: claw.stool,
     lures: SPOT_LURES,
-    appliances: [
-      ...[...cabinets].map(([i, cab]) => {
-        const id = (o.stations[i] as Extract<Station, { kind: "game" }>).game.meta.id;
-        return {
-          id,
-          at: onNode(i, 0, 0.045),
-          short: () => {
-            shortOut();
-            cab.glitch(time + 3);
-            rocking.short(id);
-          },
-        };
-      }),
-      {
-        id: "claw",
-        at: claw.center,
-        short: () => {
-          shortOut();
-          claw.short();
-        },
-      },
-    ],
   });
   for (let i = 0; i < 60; i++) physics.fixedStep();
   const sky = buildSky(kit);
@@ -608,7 +582,6 @@ export function createRoom(o: RoomOptions) {
     claw.update(dt);
     if (claw.tries !== tries) o.onTries((tries = claw.tries));
     board?.group.scale.setScalar(1 + 0.03 * Math.max(0, 1 - (time - tapped) / 0.3));
-    jugs.update(dt);
     if (hit !== hovered) {
       if (hit >= 0 && !o.calm) bounce[hit].v += 1.6;
       if (hit >= 0 && o.stations[hit].kind !== "board") sound.tick();
@@ -747,6 +720,8 @@ export function createRoom(o: RoomOptions) {
     enteredAt = performance.now();
     clawing = { t: o.calm ? 1 : 0, dir: 1 };
     claw.viewing(true);
+    const jug = jugs.part("jug-stool")!;
+    jug.visible = jug.getWorldPosition(tmp).distanceTo(claw.center) > 1.6;
     hand.suspend(true);
     sound.whoosh(true);
     o.onClaw(true);
@@ -758,6 +733,7 @@ export function createRoom(o: RoomOptions) {
     claw.aimAt(null);
     clawing = { t: o.calm ? 1 : 0, dir: -1 };
     claw.viewing(false);
+    jugs.part("jug-stool")!.visible = true;
     hand.suspend(false);
     sound.whoosh(false);
     o.onClaw(false);
