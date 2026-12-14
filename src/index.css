@@ -270,6 +270,60 @@ body {
   }
 }
 
+.navbarButton[data-arrived] {
+  animation:
+    partyTabIn 0.9s var(--spring) backwards,
+    partyTabGold 2.2s ease-out backwards;
+}
+
+.navbarButton[data-arrived]::after {
+  animation: partyTabLine 2.2s var(--spring) backwards;
+}
+
+@keyframes partyTabIn {
+  0% {
+    transform: translateY(-140%) scale(0.3) rotate(-16deg);
+    opacity: 0;
+  }
+  45% {
+    transform: translateY(8%) scale(1.25, 0.8) rotate(5deg);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(-4%) scale(0.92, 1.1) rotate(-3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes partyTabGold {
+  0%,
+  55% {
+    color: theme(colors.gold);
+  }
+}
+
+@keyframes partyTabLine {
+  0% {
+    transform: scaleX(0);
+  }
+  25%,
+  60% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbarButton[data-arrived],
+  .navbarButton[data-arrived]::after {
+    animation: none;
+  }
+}
+
 .hyphen-list li::before {
   content: "-";
   padding-right: 1px;

@@ -63,7 +63,6 @@ test("the first press opens one context and every nav button sounds on hover and
 test("the High five claps through the shared layer and the name boops", async ({ page }) => {
   await openHome(page);
   await page.getByRole("button", { name: "High five" }).click();
-  await expectFired(page, "highfive");
   await expectFired(page, "/sounds/clap.mp3");
   await nameEl(page).click();
   await expectFired(page, "name");

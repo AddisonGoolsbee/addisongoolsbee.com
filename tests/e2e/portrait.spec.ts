@@ -93,11 +93,17 @@ test.describe("particle portrait", () => {
     await expect(canvas(page)).toHaveAttribute("data-pieces", "0");
   });
 
-  test("a high five after the tenth breaks pieces off and they settle", async ({ page }) => {
+  test("high fives after the tenth leave the reformed facets still", async ({ page }) => {
     await openHome(page);
     await unlockParticles(page);
-    await highFive(page).click();
-    await expect(canvas(page)).toHaveAttribute("data-motion", "moving");
+    await canvas(page).evaluate((c) => {
+      new MutationObserver(() => {
+        if (c.dataset.motion === "moving") (window as any).__moved = true;
+      }).observe(c, { attributes: true, attributeFilter: ["data-motion"] });
+    });
+    await highFives(page, 15);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).__moved ?? false)).toBe(false);
     await expectAssembled(page);
   });
 

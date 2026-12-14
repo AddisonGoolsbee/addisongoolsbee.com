@@ -1,15 +1,14 @@
-import { sample, sfx } from "../../../src/engine/sound";
+import { sample } from "../../../src/engine/sound";
 import { call, honk, quack, skeinHonk } from "../../../src/secrets/honk";
 import { startTune, stopTune } from "../../../src/secrets/tune";
 import type { Entry } from "./kit";
 
 export const samples: Entry[] = [
   {
-    id: "highfive (clap + chime)",
+    id: "highfive (clap)",
     category: "feedback",
     fire: () => {
       sample("/sounds/clap.mp3", { gain: 0.16, rate: 1 });
-      sfx("highfive");
     },
   },
   { id: "honk", category: "event", seconds: 5, fire: () => honk() },

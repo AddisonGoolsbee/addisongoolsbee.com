@@ -76,7 +76,7 @@ const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
           (at) => {
             if (!at || disconnect) return;
             disconnect = connectPortrait(controller);
-            void controller.reveal();
+            void controller.reveal().then(controller.explode);
           },
           { defer: true },
         ),

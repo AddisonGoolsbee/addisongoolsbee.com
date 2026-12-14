@@ -1,10 +1,11 @@
-import { createEffect, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createEffect, createSignal, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
 import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
-import { countHighFive, GOLDEN_HAND, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
-import { snapshot } from "../pocket/live";
+import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
+import { autoClapping, hasAutoClapper, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
+import { createTally } from "./highFiveTally";
 import { GemShape } from "./Gem";
 
 interface HighFiveButtonProps {
@@ -19,13 +20,13 @@ async function readCount(res: Response): Promise<number> {
 }
 
 export default function HighFiveButton(props: HighFiveButtonProps) {
-  const [count, setCount] = createSignal<number | "loading" | "failed">("loading");
+  const tally = createTally();
+  const count = tally.shown;
   let buttonRef: HTMLButtonElement | undefined;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
   let burst: Promise<Burst | null> | undefined;
   const [kit, setKit] = createSignal<typeof import("../features/portrait/burst")>();
-  const golden = () => snapshot().held === GOLDEN_HAND;
   onCleanup(() => void burst?.then((b) => b?.destroy()));
 
   createEffect(() => {
@@ -35,6 +36,15 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     onCleanup(m.joinFurniture(card, buttonRef));
   });
 
+  const fire = () => {
+    if (!confetti || !buttonRef) return;
+    const rect = buttonRef.getBoundingClientRect();
+    burst ??= confetti.then((m) => m.createBurst());
+    void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  };
+
+  createEffect(on(autoClapPress, fire, { defer: true }));
+
   onMount(async () => {
     readHighFives();
     if (!calm) {
@@ -42,38 +52,36 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       void confetti.then(setKit);
     }
     try {
-      setCount(await readCount(await fetch(`${counterUrl}/get/${props.key}`)));
+      tally.read(await readCount(await fetch(`${counterUrl}/get/${props.key}`)));
     } catch (err) {
-      setCount("failed");
+      tally.readFailed();
       console.error("Failed to fetch initial count:", err);
     }
   });
 
   const handleClick = async () => {
+    const quiet = muted();
     const counted = countHighFive();
+    if (!quiet && !highFivePortrait()) fire();
+    if (counted === null) return;
+    const hit = tally.press();
     try {
-      // Trigger confetti burst
-      if (buttonRef) {
-        const rect = buttonRef.getBoundingClientRect();
-        const revealed = highFivePortrait();
-        if (confetti && !revealed) {
-          burst ??= confetti.then((m) => m.createBurst());
-          void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
-        }
-      }
-
-      if (counted === null) return;
-      setCount(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
+      hit.answer(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
     } catch (err) {
+      hit.refused();
       console.error("Failed to increment count:", err);
     }
   };
+
+  const switchClass = (on: boolean) => `pill press px-3 py-1 text-xs font-semibold ${on ? "pill-gold" : ""}`;
 
   return (
     <div class="flex flex-col items-center">
       <button
         ref={buttonRef}
         data-high-five
+        data-sfx={muted() ? "off" : undefined}
+        data-auto-clapping={autoClapperRunning() ? "" : undefined}
         class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
         onPointerDown={handleClick}
@@ -93,22 +101,30 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
         </Match>
         <Match when={typeof count() === "number"}>
-          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">
-            {count().toLocaleString()} global high fives
-            <Show when={myHighFives() > 0}>
-              <span class="text-muted/60">{" \u00b7 "}</span>
-              <span data-testid="my-high-fives" class="inline-block text-muted/60">
-                {myHighFives().toLocaleString()} yours
-                <Show when={golden()}>
-                  <span class="text-gold-deep"> ×2</span>
-                </Show>
-                {" \u00b7 next at "}
-                {nextStep(myHighFives()).toLocaleString()}
-              </span>
-            </Show>
-          </p>
+          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global high fives</p>
+          <Show when={myHighFives() > 0}>
+            <p data-testid="my-high-fives" class="text-xs sm:text-sm text-muted/60 font-semibold tabular-nums mt-0.5">
+              {myHighFives().toLocaleString()} yours
+              <Show when={multiplier() > 1}>
+                <span class="text-gold-deep"> ×{multiplier().toLocaleString()}</span>
+              </Show>
+              <Show when={nextStep(myHighFives())}>
+                {(next) => <>{` \u00b7 next at ${next().toLocaleString()}`}</>}
+              </Show>
+            </p>
+          </Show>
         </Match>
       </Switch>
+      <Show when={hasAutoClapper()}>
+        <div class="flex gap-2 mt-2">
+          <button type="button" role="switch" aria-checked={autoClapping()} data-testid="auto-clapper" class={switchClass(autoClapping())} onClick={() => setAutoClapping(!autoClapping())}>
+            Auto clapper
+          </button>
+          <button type="button" role="switch" aria-checked={muted()} data-testid="clapper-mute" class={switchClass(muted())} onClick={() => setMuted(!muted())}>
+            Mute
+          </button>
+        </div>
+      </Show>
     </div>
   );
 }

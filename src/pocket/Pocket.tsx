@@ -1,4 +1,5 @@
 import "../features/party/news";
+import "../secrets/spots/highfives";
 import { useLocation } from "@solidjs/router";
 import { pocketName } from "./name";
 import { createEffect, createSignal, lazy, onCleanup, onMount, Show } from "solid-js";

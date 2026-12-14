@@ -65,6 +65,15 @@ function run(sim: PortraitSim, seconds: number) {
 
 const homeCount = (sim: PortraitSim) => Array.from(sim.mode.subarray(0, sim.portraitCount)).filter((m) => m === HOME).length;
 
+function plough(sim: PortraitSim) {
+  const stage = stages.get(sim)!.stage;
+  const ball = Matter.Bodies.circle(40, 220, 24, { frictionAir: 0 });
+  stage.add(ball, { owner: "toy", layer: "moon", gravityScale: 0 });
+  stage.velocity(ball, 1800, 0);
+  for (let t = 0; t < 0.3; t += 1 / 60) step(sim);
+  stage.remove(stage.owned("toy")[0]);
+}
+
 describe("PortraitSim", () => {
   it("launches every piece from below the viewport and brings it home", () => {
     const sim = setup();
@@ -111,40 +120,21 @@ describe("PortraitSim", () => {
     expect(sim.dyn[5]).toBeCloseTo(200);
   });
 
-  it("each blast breaks a wider ring out from the centre and nothing ever goes back", () => {
+  it("the explosion throws every piece out from the face's centre and they all fly home", () => {
     const sim = setup();
     sim.assemble(grid(10), { launch: true, instant: true });
     const [cx, cy] = [300, 400];
     const dist = (i: number) => Math.hypot(sim.homeX(i) - cx, sim.homeY(i) - cy);
-    const broken = () => Array.from({ length: 100 }, (_, i) => i).filter((i) => sim.mode[i] !== HOME);
-    const reach = Math.hypot(400, 400) / 2;
-    sim.blast();
-    const first = broken();
-    expect(first.length).toBeGreaterThan(3);
-    expect(first.length).toBeLessThan(30);
-    expect(Math.max(...first.map(dist))).toBeLessThan(0.3 * reach * 1.16);
-    for (const i of first) {
+    sim.explode();
+    expect(homeCount(sim)).toBe(0);
+    for (let i = 0; i < 100; i++) {
       const out = (sim.vx[i] * (sim.homeX(i) - cx) + sim.vy[i] * (sim.homeY(i) - cy)) / (dist(i) || 1);
       if (dist(i) > 20) expect(out).toBeGreaterThan(0);
     }
-    run(sim, 2.5);
-    expect(first.filter((i) => sim.mode[i] === FALL || sim.mode[i] === REST).length).toBeGreaterThan(first.length / 2);
-    run(sim, 7.5);
-    expect(broken()).toEqual(first);
-    for (const i of first) expect(sim.mode[i]).toBe(IDLE);
-    for (let k = 0; k < 4; k++) sim.blast();
-    expect(broken()).toHaveLength(100);
-    expect(run(sim, 12)).toBe(0);
+    run(sim, 0.5);
     expect(homeCount(sim)).toBe(0);
-  });
-
-  it("blasts from the centre wherever the press was", () => {
-    const sim = setup();
-    sim.assemble(grid(10), { launch: true, instant: true });
-    sim.blast();
-    const xs = Array.from({ length: 100 }, (_, i) => i).filter((i) => sim.mode[i] !== HOME).map((i) => sim.homeX(i));
-    const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
-    expect(Math.abs(mean - 300)).toBeLessThan(25);
+    expect(run(sim, 10)).toBe(0);
+    expect(homeCount(sim)).toBe(100);
   });
 
   it("a pointer gust only stirs pieces already broken off", () => {
@@ -153,7 +143,7 @@ describe("PortraitSim", () => {
     expect(sim.gust(300, 400, 2000, 0)).toBe(0);
     expect(sim.puff(300, 400)).toBe(0);
     expect(homeCount(sim)).toBe(100);
-    sim.blast();
+    plough(sim);
     run(sim, 2);
     const lying = Array.from({ length: 100 }, (_, i) => i).filter((i) => sim.mode[i] === REST || sim.mode[i] === FALL);
     const [x, y] = [sim.x[lying[0]], sim.y[lying[0]]];
@@ -166,15 +156,10 @@ describe("PortraitSim", () => {
   it("lets a thrown body plough through the face for good and leaves the rest whole", () => {
     const sim = setup();
     sim.assemble(grid(10), { launch: true, instant: true });
-    const stage = stages.get(sim)!.stage;
-    const ball = Matter.Bodies.circle(40, 220, 24, { frictionAir: 0 });
-    stage.add(ball, { owner: "toy", layer: "moon", gravityScale: 0 });
-    stage.velocity(ball, 1800, 0);
-    for (let t = 0; t < 0.3; t += 1 / 60) step(sim);
+    plough(sim);
     const row = Array.from(sim.mode.subarray(0, 10));
     expect(row.filter((m) => m !== HOME).length).toBeGreaterThan(6);
     expect(Array.from(sim.mode.subarray(60, 100)).every((m) => m === HOME)).toBe(true);
-    stage.remove(stage.owned("toy")[0]);
     const out = 100 - homeCount(sim);
     expect(run(sim, 8)).toBe(0);
     expect(100 - homeCount(sim)).toBe(out);
@@ -205,7 +190,7 @@ describe("PortraitSim", () => {
   it("keeps its holes and its debris through a change of face", () => {
     const sim = setup();
     sim.assemble(grid(10), { launch: true, instant: true });
-    sim.blast();
+    plough(sim);
     run(sim, 6);
     const gone = Array.from({ length: 100 }, (_, i) => i).filter((i) => sim.mode[i] !== HOME);
     sim.scatter(300, 400);
@@ -221,8 +206,7 @@ describe("PortraitSim", () => {
   it("carries its wreck into a fresh simulation", () => {
     const sim = setup();
     sim.assemble(grid(10), { launch: true, instant: true });
-    sim.blast();
-    sim.blast();
+    plough(sim);
     run(sim, 6);
     const wreck = sim.wreck();
     const out = 100 - homeCount(sim);
@@ -231,9 +215,6 @@ describe("PortraitSim", () => {
     next.rewreck(wreck);
     expect(run(next, 10)).toBe(0);
     expect(100 - homeCount(next)).toBe(out);
-    const before = homeCount(next);
-    next.blast();
-    expect(homeCount(next)).toBeLessThan(before);
   });
 
   it("morphs into a new image, fading out surplus pieces", () => {

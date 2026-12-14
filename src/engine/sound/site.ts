@@ -47,7 +47,7 @@ function pressCue(el: Element) {
 function press(el: Element) {
   const id = pressCue(el);
   if (id === "highfive") sample(CLAP, { gain: 0.16, rate: 0.95 + Math.random() * 0.1 });
-  sfx(id);
+  else sfx(id);
 }
 
 function delegate() {
