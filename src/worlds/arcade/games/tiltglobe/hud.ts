@@ -1,5 +1,7 @@
+export const tenthsOf = (t: number) => Math.floor(Math.round(t * 1000) / 100);
+
 export const clock = (t: number) => {
-  const tenths = Math.floor(t * 10);
+  const tenths = tenthsOf(t);
   const m = Math.floor(tenths / 600);
   const s = Math.floor((tenths % 600) / 10);
   return `${m}:${String(s).padStart(2, "0")}.${tenths % 10}`;
