@@ -1,5 +1,5 @@
 import { Box3, BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, Quaternion, Vector3 } from "three";
-import { uniform } from "../../../engine/physics3d";
+import { aimPlane, zone, type PlaneZone } from "../../../engine/physics3d";
 import { faceted, paint } from "../../../engine/style";
 import { Y } from "../kit/art";
 import type { Builder } from "../kit/types";
@@ -30,17 +30,18 @@ export function inhale(t: number, reduced: boolean) {
 export interface Wind {
   dir: Vector3;
   peak: number;
-  g: Vector3;
+  still: Vector3;
+  zone: PlaneZone;
 }
 
-export function wind(b: Builder, region: Box3, dir: Vector3, peak: number): Wind {
-  const g = new Vector3();
-  b.field(uniform(g, region, 0.4));
-  return { dir: dir.clone().normalize(), peak, g };
+export function wind(b: Builder, region: Box3, still: Vector3, dir: Vector3, peak: number): Wind {
+  return { dir: dir.clone().normalize(), peak, still, zone: b.zone(zone.plane(still, region.clone().expandByScalar(0.2), { priority: 2, name: "gust-wind" })) };
 }
 
-export function blow(zones: Wind[], k: number) {
-  for (const z of zones) z.g.copy(z.dir).multiplyScalar(z.peak * k);
+const blown = new Vector3();
+
+export function blow(winds: Wind[], k: number) {
+  for (const w of winds) aimPlane(w.zone, blown.copy(w.still).addScaledVector(w.dir, w.peak * k));
 }
 
 function ribbon(b: Builder, tint: string) {

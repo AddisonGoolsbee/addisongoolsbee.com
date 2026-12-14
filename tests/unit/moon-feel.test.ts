@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { CharacterController, TriMesh, World, planet } from "../../src/engine/physics3d";
+import { CharacterController, TriMesh, World, zone } from "../../src/engine/physics3d";
 import { buildGround } from "../../src/worlds/moon/scene/ground";
 import { GAIT, heavyFall } from "../../src/worlds/moon/gait";
 import { PLAYER } from "../../src/worlds/moon/physics";
@@ -9,7 +9,7 @@ import { GRAVITY, RADIUS, SPAWN, surfaceRadius } from "../../src/worlds/moon/ter
 const ground = buildGround();
 
 function moon() {
-  const world = new World({ gravity: [planet(new Vector3(), RADIUS, GRAVITY, 56, "moon")] });
+  const world = new World({ gravity: [zone.sphere(new Vector3(), RADIUS, { g: GRAVITY, range: 20, name: "moon" })] });
   world.addMesh(TriMesh.fromGeometry(ground.geometry, undefined, { cell: 2.5 }));
   const up = new Vector3(...SPAWN);
   const character = new CharacterController(world, { position: up.clone().multiplyScalar(surfaceRadius(SPAWN)), up, forward: new Vector3(0, 0, -1), ...PLAYER, jump: GAIT.jump });

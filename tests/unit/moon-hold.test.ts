@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Quaternion, Scene, Vector3 } from "three";
 import { createJug } from "../../src/engine/props/jug";
-import { CharacterController, Grabber, World, box, uniform } from "../../src/engine/physics3d";
+import { CharacterController, Grabber, World, box, zone } from "../../src/engine/physics3d";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 function held(pose?: { upright: boolean; centre: boolean }) {
-  const world = new World({ gravity: [uniform(v(0, -9, 0))] });
+  const world = new World({ gravity: [zone.plane(v(0, -9, 0))] });
   world.add({ shape: box(60, 1, 60), kind: "static", position: v(0, -0.5, 0) });
   const character = new CharacterController(world, { position: v(0, 0, 0) });
   const grabber = new Grabber(world, character.body);

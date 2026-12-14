@@ -15,7 +15,7 @@ export const yonder: Planet = {
   center: C,
   size: R,
   build(b) {
-    globe(b, { center: C, radius: R, tint: "crystal", floor: "lagoon", seed: 31.7, hold: 2, range: 5, detail: 1 });
+    globe(b, { center: C, radius: R, tint: "crystal", floor: "lagoon", seed: 31.7, range: 5, detail: 1 });
     const homeDir = facing(C, WICK.center, -0.4);
     b.bloom({ id: "yonder-home", pad: on(C, R, homeDir), to: "wick:yonder", tint: "crystal" });
     b.arrival(b.spot("hoop", beside(C, R, LANDING, 0.4)));

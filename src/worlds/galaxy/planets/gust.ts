@@ -1,8 +1,8 @@
 import { Box3, IcosahedronGeometry, Mesh, OctahedronGeometry, Vector3 } from "three";
-import { box, uniform } from "../../../engine/physics3d";
+import { box, zone } from "../../../engine/physics3d";
 import { faceted, paint, withOutline } from "../../../engine/style";
 import { Y, halo, orient } from "../kit/art";
-import { PULL, beside, facing, globe, lift, mix, on, toward } from "../kit/place";
+import { G, beside, facing, globe, lift, mix, on, toward } from "../kit/place";
 import { WARPS, warp } from "./warp";
 import type { Planet, Spot } from "../kit/types";
 import { GUST, RUSK, WICK } from "../layout";
@@ -51,10 +51,11 @@ export const gust: Planet = {
   build(b) {
     const g = GUST.center;
     const r = GUST.radius;
-    const ball = globe(b, { center: g, radius: r, tint: "seafoam", floor: "moonlit", seed: 12.2, hold: 1.5, range: 4 }).mesh;
-    b.field(uniform(new Vector3(0, -PULL, 0), area(-18.5, -6.5, -16.5, 14.5, -3, 13), 0.3));
+    const ball = globe(b, { center: g, radius: r, tint: "seafoam", floor: "moonlit", seed: 12.2, range: 4 }).mesh;
+    const still = new Vector3(0, -G, 0);
+    b.zone(zone.plane(still, area(-18.5, -6.5, -16.5, 14.5, -3, 13).expandByScalar(0.15), { priority: 1, name: "gust-course" }));
     const calm = b.reduced ? WIND.calm : 1;
-    const zones = [wind(b, ZONES.a, OUT, WIND.a * calm), wind(b, ZONES.lift, Y, WIND.lift), wind(b, ZONES.c, OUT, WIND.c * calm), wind(b, ZONES.d, OUT, WIND.d * calm)];
+    const zones = [wind(b, ZONES.a, still, OUT, WIND.a * calm), wind(b, ZONES.lift, still, Y, WIND.lift), wind(b, ZONES.c, still, OUT, WIND.c * calm), wind(b, ZONES.d, still, OUT, WIND.d * calm)];
 
     const kit = crumbs(b, "gust-crumb", 28);
     const east = new Vector3(1, 0, 0);

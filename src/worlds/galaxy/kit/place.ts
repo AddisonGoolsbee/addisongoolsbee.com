@@ -1,10 +1,9 @@
 import { Quaternion, Vector3 } from "three";
-import { planet, sphere } from "../../../engine/physics3d";
+import { sphere, zone } from "../../../engine/physics3d";
 import { ball } from "./art";
 import type { Builder, Spot } from "./types";
 
-export const PULL = 13;
-export const HOLD = 3;
+export const G = 13;
 export const RANGE = 10;
 
 export const vec = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -36,14 +35,12 @@ export interface Globe {
   tint: string;
   floor: string;
   seed: number;
-  pull?: number;
-  hold?: number;
   range?: number;
   detail?: number;
 }
 
 export function globe(b: Builder, g: Globe) {
-  b.field(planet(g.center, g.radius + (g.hold ?? HOLD), g.pull ?? PULL, g.radius + (g.range ?? RANGE), b.planet.id));
+  b.zone(zone.sphere(g.center, g.radius, { g: G, range: g.range ?? RANGE, name: b.planet.id }));
   const body = b.still(sphere(g.radius), g.center);
   const mesh = ball(b.kit, g.center, g.radius, g.tint, g.floor, g.seed, g.detail ?? 2);
   b.add(mesh);

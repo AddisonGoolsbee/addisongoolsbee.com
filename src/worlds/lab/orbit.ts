@@ -1,5 +1,5 @@
 import { AdditiveBlending, Box3, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, Vector3 } from "three";
-import { TriMesh, planet, uniform, type GravityField, type World } from "../../engine/physics3d";
+import { TriMesh, zone, type World, type Zone } from "../../engine/physics3d";
 import { color, faceted, paint, rock, stars, toon, withOutline } from "../../engine/style";
 import { PASSAGE, ROOM } from "./room";
 
@@ -27,14 +27,14 @@ export const ORBIT = {
   kumquat: { center: new Vector3(10, 6.5, -31), radius: 2.5, strength: 8, range: 7.5 },
 };
 
-export function fields(): GravityField[] {
-  const room = new Box3(new Vector3(-ROOM.halfX, -1, -ROOM.halfZ), new Vector3(ROOM.halfX, ROOM.height, PASSAGE.end));
+export function zones(): Zone[] {
+  const room = new Box3(new Vector3(-ROOM.halfX, -1, -ROOM.halfZ), new Vector3(ROOM.halfX, ROOM.height, PASSAGE.end)).expandByScalar(2.2);
   const p = ORBIT.pebble;
   const k = ORBIT.kumquat;
   return [
-    uniform(new Vector3(0, -9.81, 0), room, 2.2),
-    planet(p.center, p.radius, p.strength, p.range, "pebble"),
-    planet(k.center, k.radius, k.strength, k.range, "kumquat"),
+    zone.plane(new Vector3(0, -9.81, 0), room, { priority: 1, name: "room" }),
+    zone.sphere(p.center, p.radius, { g: p.strength, range: p.range - p.radius, name: "pebble" }),
+    zone.sphere(k.center, k.radius, { g: k.strength, range: k.range - k.radius, name: "kumquat" }),
   ];
 }
 

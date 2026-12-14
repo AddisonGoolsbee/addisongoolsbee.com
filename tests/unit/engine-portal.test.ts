@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3, Vector4 } from "three";
-import { CHARACTER, CharacterController, Grabber, World, box, sphere, uniform } from "../../src/engine/physics3d";
+import { CHARACTER, CharacterController, Grabber, World, box, sphere, zone } from "../../src/engine/physics3d";
 import { clipPlane, createPortals, crossing, frame, link, oblique, scaleShape } from "../../src/engine/portal";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -14,7 +14,7 @@ const steps = (w: World, n: number, each?: () => void) => {
 };
 
 function doorway(scale = 1, gravity = true) {
-  const world = new World({ gravity: gravity ? [uniform(v(0, -9.81, 0))] : [] });
+  const world = new World({ gravity: gravity ? [zone.plane(v(0, -9.81, 0))] : [] });
   world.add({ shape: box(6, 1, 12), kind: "static", position: v(0, -0.5, 4) });
   world.add({ shape: box(12 * scale, scale, 6 * scale), kind: "static", position: v(50 - 5 * scale, -0.5 * scale, 0) });
   const portals = createPortals({ scene: new Scene(), world, cell: "a" });

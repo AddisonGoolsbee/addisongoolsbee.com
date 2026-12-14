@@ -1,7 +1,7 @@
 import { AdditiveBlending, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
-import { planet, sphere, type GravityField } from "../../../engine/physics3d";
+import { sphere, zone } from "../../../engine/physics3d";
 import { ball, Y } from "../kit/art";
-import { beside, facing, globe, lift, on } from "../kit/place";
+import { G, beside, facing, globe, lift, on } from "../kit/place";
 import { color } from "../../../engine/style";
 import type { Planet, Spot } from "../kit/types";
 import { ORRERY, PUFFBALL, WICK } from "../layout";
@@ -27,7 +27,7 @@ export const orrery: Planet = {
   size: 20,
   build(b) {
     const c = ORRERY.center;
-    globe(b, { center: c, radius: 2, tint: "berry", floor: "gold", seed: 8.1, hold: 1.2, range: 7 });
+    globe(b, { center: c, radius: 2, tint: "berry", floor: "gold", seed: 8.1, range: 7 });
     const back = facing(c, PUFFBALL.center, 0.6);
     b.bloom({ id: "orrery-home", pad: on(c, 2, back), to: "puffball:orrery", tint: "plum" });
     b.arrival(b.spot("puffball", beside(c, 2, back, 1.3)));
@@ -45,7 +45,7 @@ export const orrery: Planet = {
       const mesh = ball(b.kit, new Vector3(), o.size, o.tint, o.floor, 20 + i, 1);
       b.add(mesh);
       b.world.bind(body, mesh);
-      const field = b.field(planet(center.clone(), o.size + 0.8, 14, o.size + 3.6, "orrery")) as Extract<GravityField, { kind: "point" }>;
+      const field = b.zone(zone.sphere(center.clone(), o.size, { g: G, range: 3.6, name: "orrery" }));
       const spots: { spot: Spot; d: Vector3; aim?: Vector3 }[] = [];
       const pin = (d: Vector3, h = 0, aim?: Vector3) => {
         const up = d.clone().normalize();

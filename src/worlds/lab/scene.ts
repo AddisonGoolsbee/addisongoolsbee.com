@@ -1,13 +1,13 @@
 import { Group, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
 import { pocketName } from "../../pocket/name";
-import { CharacterController, Grabber, World, box, dominantField, solveLaunch, type Body } from "../../engine/physics3d";
+import { CharacterController, Grabber, World, box, solveLaunch, type Body } from "../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import type { Handoff } from "../../engine/handoff";
 import { createInteract } from "../../engine/interact";
 import { absolute, frameOf, relative } from "../../engine/portals";
 import { edgeOpen } from "../../secrets/keys";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
-import { buildOrbit, fields } from "./orbit";
+import { buildOrbit, zones } from "./orbit";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { createJug, type Jug } from "../../engine/props/jug";
@@ -97,7 +97,7 @@ export function createLab(o: LabOptions) {
   const camera = new PerspectiveCamera(70, 1, 0.05, 3000);
   const hand = carryPocket(scene, camera);
   moonlight(scene, { sun: 1.4, sky: 1.25 });
-  const world = new World({ gravity: fields() });
+  const world = new World({ gravity: zones() });
   const room = buildRoom(world);
   const orbit = buildOrbit(world, room.pad, room.ring);
   const moon = buildMoonBelow(moonMatrix({ station: frameOf("lab", "station"), here: LAB_FRAME }));
@@ -325,7 +325,7 @@ export function createLab(o: LabOptions) {
       pad = pad?.id === on.id ? { id: on.id, charge: pad.charge + dt } : { id: on.id, charge: 0 };
       if (pad.charge > 0.35) {
         const target = on.to.clone().addScaledVector(on.toUp, character.ride);
-        character.launch(solveLaunch(world.fields, character.body.position, target, on.time, world.fixed / world.substeps), on.time);
+        character.launch(solveLaunch(world.zones, character.body.position, target, on.time, world.fixed / world.substeps), on.time);
         status.launches++;
         sound.whoosh();
         pad = null;
@@ -342,10 +342,10 @@ export function createLab(o: LabOptions) {
       const pose = { position: at.toArray(), look: camera.getWorldDirection(new Vector3()).toArray(), velocity: character.body.velocity.toArray() };
       departure = { edge: "lab", ...relative(LAB_FRAME, pose) };
     }
-    const dominant = dominantField(world.fields, character.body.position);
-    status.field = dominant < 0 ? "space" : dominant === 0 ? "room" : (world.fields[dominant] as { name: string }).name;
+    const dominant = world.zoneAt(character.body.position);
+    status.field = dominant ? dominant.name : "space";
     status.grounded = character.grounded;
-    lostSelf = dominant < 0 && !character.launched ? lostSelf + dt : 0;
+    lostSelf = !dominant && !character.launched ? lostSelf + dt : 0;
     if (lostSelf > 2.5 || feet.length() > 70) {
       grabber.release();
       character.teleport(SPAWN, new Vector3(0, 1, 0));
@@ -353,7 +353,7 @@ export function createLab(o: LabOptions) {
       lostSelf = 0;
     }
     for (const p of placed.values()) {
-      const far = p.body.position.length() > 80 || (dominantField(world.fields, p.body.position) < 0 && !p.body.held);
+      const far = p.body.position.length() > 80 || (!world.zoneAt(p.body.position) && !p.body.held);
       p.lost = far ? p.lost + dt : 0;
       if (p.lost > 5) {
         p.body.teleport(p.spawn.position, p.spawn.quaternion);
@@ -365,7 +365,7 @@ export function createLab(o: LabOptions) {
     }
     for (const j of jugs.values()) {
       const b = j.jug.body;
-      const far = b.position.length() > 80 || (dominantField(world.fields, b.position) < 0 && !b.held);
+      const far = b.position.length() > 80 || (!world.zoneAt(b.position) && !b.held);
       j.lost = far ? j.lost + dt : 0;
       if (j.lost > 5) {
         b.teleport(j.spawn.position, j.spawn.quaternion);

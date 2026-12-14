@@ -3,7 +3,7 @@ import type { Grip, Source, Target } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { LOOK } from "../../engine/look";
 import { widenFov } from "../../engine/view";
-import { box, CharacterController, convex, convexObject, Grabber, uniform, World, type Body, type Centered } from "../../engine/physics3d";
+import { box, CharacterController, convex, convexObject, Grabber, zone, World, type Body, type Centered } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
 import { absolute, frameOf, placeOn, relative } from "../../engine/portals";
 import { addHatchShaftColliders } from "../../engine/props/hatchShaft";
@@ -165,7 +165,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
   archiveLight.position.set(ARCHIVE.x, 4.6, ARCHIVE.z + 2);
   scene.add(doorLight, archiveLight);
 
-  const world = new World({ gravity: [uniform(new THREE.Vector3(0, -9.8, 0))] });
+  const world = new World({ gravity: [zone.plane(new THREE.Vector3(0, -9.8, 0))] });
   addRooms(world);
   addHatchShaftColliders(world, ante.shaft);
   for (const z of [-SHAFT.rail, SHAFT.rail])

@@ -1,9 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Mesh, OctahedronGeometry, Quaternion, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { convex, planet, sphere, type Body } from "../../../engine/physics3d";
+import { convex, sphere, zone, type Body } from "../../../engine/physics3d";
 import { faceted, paint, rock, withOutline } from "../../../engine/style";
 import { halo, orient } from "../kit/art";
-import { PULL, beside, facing, lift, on, toward } from "../kit/place";
+import { G, beside, facing, lift, on, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { CRUMBLE, TICK, WICK } from "../layout";
 
@@ -60,7 +60,7 @@ export const crumble: Planet = {
   center: C,
   size: R,
   build(b) {
-    b.field(planet(C, R + 2, PULL, R + 9, "crumble"));
+    b.zone(zone.sphere(C, R, { g: G, range: 9, name: "crumble" }));
     b.still(sphere(CORE), C);
     const core = new Mesh(faceted(rock(CORE, 41.2, 1, 0.1, 1)), b.kit.glow("berry"));
     core.position.copy(C);

@@ -1,11 +1,11 @@
 import { Group, Vector3 } from "three";
-import { CharacterController, Grabber, World, type ControllerOptions, type GravityField } from "../../src/engine/physics3d";
+import { CharacterController, Grabber, World, type ControllerOptions, type Zone } from "../../src/engine/physics3d";
 import type { Interact, Target } from "../../src/engine/interact";
 import type { Host } from "../../src/hidden/kit";
 import { isReached } from "../../src/hidden/reached";
 
 export interface SimOptions {
-  gravity: GravityField[];
+  gravity: Zone[];
   feet: Vector3;
   up?: Vector3;
   character?: Partial<Omit<ControllerOptions, "position">>;

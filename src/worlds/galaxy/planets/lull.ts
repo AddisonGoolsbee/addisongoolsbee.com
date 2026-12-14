@@ -23,7 +23,7 @@ export const lull: Planet = {
     registerGalaxy(pocket);
     const c = LULL.center;
     const r = LULL.radius;
-    globe(b, { center: c, radius: r, tint: "plum", floor: "dusk", seed: 22.7, hold: 2, range: 7, detail: 1 });
+    globe(b, { center: c, radius: r, tint: "plum", floor: "dusk", seed: 22.7, range: 8 });
     const homeDir = facing(c, WICK.center, 0.3);
     b.bloom({ id: "lull-home", pad: on(c, r, homeDir), to: "wick:lull", tint: "lagoon" });
     b.arrival(b.spot("wick", beside(c, r, homeDir, 1.8)));

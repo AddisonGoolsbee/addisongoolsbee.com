@@ -37,7 +37,7 @@ import {
   WebGLRenderer,
   type Material,
 } from "three";
-import { Body, World, box, sphere, uniform, type GravityField } from "../../engine/physics3d";
+import { Body, World, aimPlane, box, sphere, zone } from "../../engine/physics3d";
 import { faceted, paint, rock, toon } from "../../engine/style";
 import { createWorldAudio } from "../../engine/audio";
 import { createSynth } from "../../engine/rig/synth";
@@ -169,8 +169,10 @@ export function startParty(o: PartyOptions) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
   const world = new World({ substeps: 1, iterations: 6 });
-  const gravity = uniform(new Vector3(0, -G, 0)) as Extract<GravityField, { kind: "uniform" }>;
-  world.fields = [gravity];
+  const pull = new Vector3(0, -G, 0);
+  const gravity = zone.plane(pull);
+  world.zones = [gravity];
+  const setPull = (v: Vector3) => aimPlane(gravity, pull.copy(v));
 
   const audio = createWorldAudio({ activation: true });
   const synth = createSynth(audio, VOLUME);
@@ -359,7 +361,7 @@ export function startParty(o: PartyOptions) {
       b.body.linearDamping = (reduced ? 0.6 : 0.05) + composed.drag;
       if (!composed.material.tints.includes(b.tint) && !b.odd) b.tint = composed.material.tints[b.index % composed.material.tints.length];
     }
-    gravity.g.copy(gravityFor(time));
+    setPull(gravityFor(time));
     const washes = composed.light.washes;
     skyColor.set(0.75, 0.8, 1);
     if (washes.length) {
@@ -627,8 +629,8 @@ export function startParty(o: PartyOptions) {
       return;
     }
     const g = gravityFor(t);
-    if (!g.equals(gravity.g)) {
-      gravity.g.copy(g);
+    if (!g.equals(pull)) {
+      setPull(g);
       for (const b of balls) b.body.wake();
       if (!reduced) shake = 1;
     }
@@ -710,7 +712,7 @@ export function startParty(o: PartyOptions) {
     if (idx >= 2 && t.stage !== "flip" && t.stage !== "vortex" && t.stage !== "nova" && !shell) {
       for (const b of balls) {
         const p = b.body.position;
-        if (p.y < -HALF_H + b.r * 2.4 && gravity.g.y < 0) {
+        if (p.y < -HALF_H + b.r * 2.4 && pull.y < 0) {
           b.body.wake();
           b.body.velocity.y += 2.5 + 3 * hash(b.index + stepIndex);
           b.flash = 1;
@@ -1093,7 +1095,7 @@ export function startParty(o: PartyOptions) {
     leftAt = performance.now();
     synth.setMuted(true);
     timeScale = 1;
-    gravity.g.set(0, -G * 2.2, 0);
+    setPull(new Vector3(0, -G * 2.2, 0));
     shell = false;
     for (const b of balls) {
       const body = b.body;
@@ -1113,7 +1115,7 @@ export function startParty(o: PartyOptions) {
     frames: () => frames,
     balls: () => balls.length,
     shell: () => shell,
-    gravity: () => gravity.g.toArray(),
+    gravity: () => pull.toArray(),
     features: () => composed.ids,
     composed: () => ({ shapes: composed.shapes, material: composed.material, gravity: composed.gravity, light: composed.light, layers: composed.layers.map((l) => l.id), spawn: composed.spawn }),
     plane: () => planeMatrix,

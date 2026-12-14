@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Box3, Quaternion, Vector3 } from "three";
-import { box, sphere, uniform, World, type Body } from "../../src/engine/physics3d";
+import { aimPlane, box, sphere, zone, World, type Body } from "../../src/engine/physics3d";
 import { buildRooms } from "../../src/worlds/station/rooms";
 import { CUBE, CUBE_CENTER, type V3 } from "../../src/worlds/station/layout";
 import { DOWN, faceOnPlate, type Face } from "../../src/worlds/station/gravity";
@@ -12,7 +12,8 @@ const region = (min: V3, max: V3) => new Box3(new Vector3(...min), new Vector3(.
 
 function station(feet: Vector3) {
   const cubeG = new Vector3(0, -G, 0);
-  const world = new World({ gravity: [uniform(new Vector3(0, -G, 0), region([-6.5, -1, -38], [6.5, 5.2, 8.5]), 0.05), uniform(cubeG, region(CUBE.min, CUBE.max), 0.05)] });
+  const cube = zone.plane(cubeG, region(CUBE.min, CUBE.max));
+  const world = new World({ gravity: [zone.plane(new Vector3(0, -G, 0), region([-6.5, -1, -38], [6.5, 5.2, 8.5]), { priority: 2 }), cube] });
   for (const c of buildRooms().colliders)
     world.add({ shape: box(c.half[0] * 2, c.half[1] * 2, c.half[2] * 2), kind: "static", position: new Vector3(...c.center), quaternion: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), c.yaw), friction: 0.7, restitution: 0.15 });
   const weights: Body[] = [];
@@ -37,7 +38,7 @@ function station(feet: Vector3) {
         if (face && face !== state.floor) {
           state.floor = face;
           state.cooldown = 1;
-          cubeG.set(...DOWN[face]).multiplyScalar(G);
+          aimPlane(cube, cubeG.set(...DOWN[face]).multiplyScalar(G));
           for (const x of w.bodies) x.wake();
         }
       }

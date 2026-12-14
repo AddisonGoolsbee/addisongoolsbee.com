@@ -37,7 +37,7 @@ export const spoke: Planet = {
   center: C,
   size: R,
   build(b) {
-    globe(b, { center: C, radius: R, tint: "moon", floor: "paper-dim", seed: 71.1, hold: 10, range: 16 });
+    globe(b, { center: C, radius: R, tint: "moon", floor: "paper-dim", seed: 71.1, range: 16 });
     const rail = new Mesh(new TorusGeometry(R + 0.1, 0.09, 3, 64), b.kit.glow("gold-deep"));
     rail.position.copy(C);
     rail.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), RAIL.normal);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Group, Vector3 } from "three";
-import { World, planet } from "../../src/engine/physics3d";
+import { World, zone } from "../../src/engine/physics3d";
 import { DECK, FLOOR, buildAsteroid, buildStations, buildTrack, dirAt } from "../../src/worlds/ringline/rock";
 import { buildTrain } from "../../src/worlds/ringline/train";
 import { DRUM, STAGE, drumFrame, mountHidden, stageSegments, trackFrame } from "../../src/worlds/ringline/hidden";
@@ -10,7 +10,7 @@ const START = 2.65 / FLOOR;
 const LAT = (10 * Math.PI) / 180;
 
 const ring = (feet: Vector3, up: Vector3, speed: { v: number } = { v: 0 }) => {
-  const world = new World({ gravity: [planet(new Vector3(), 11, 8, 70)] });
+  const world = new World({ gravity: [zone.sphere(new Vector3(), FLOOR, { g: 8, range: 59 })] });
   buildAsteroid(world);
   const track = buildTrack(world);
   buildStations(world, track);
