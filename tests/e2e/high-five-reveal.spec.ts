@@ -1,5 +1,5 @@
 import { test, expect } from "../support/fixtures";
-import { expectPortrait, nameEl, openHome, portraits, SANDWICH_PORTRAIT, typeSecret, waitForEntrance } from "../support/site";
+import { openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
 import type { Page } from "@playwright/test";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
@@ -29,45 +29,23 @@ async function confettiPortrait(page: Page) {
   await waitForEntrance(page);
   for (let i = 0; i < 9; i++) await highFive(page).click();
   await expect(canvas(page)).toHaveAttribute("data-portrait", "plain");
-  await page.evaluate(() => {
-    const w = window as any;
-    w.__added = [];
-    new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => n instanceof HTMLElement && w.__added.push(n.dataset.testid ?? n.tagName)))).observe(document.body, { childList: true });
-  });
   await highFive(page).click();
   await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
 }
 
-test("the tenth high five just turns the portrait to confetti, with no explosion", async ({ page }) => {
+test("the tenth high five blows the face out from its centre and it reforms as confetti for good", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
   const { centre } = await face(page);
   const photo = await shade(page, ...centre);
   await confettiPortrait(page);
-  await expect(canvas(page)).toHaveAttribute("data-motion", "still");
-  expect(await page.evaluate(() => (window as any).__added)).not.toContain("high-five-flash");
+  await expect(canvas(page)).toHaveAttribute("data-motion", "moving");
+  await expect.poll(() => shade(page, ...centre), { timeout: 4000 }).toBeLessThan(photo * 0.6);
+  await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 15_000 });
   expect(Math.abs((await shade(page, ...centre)) - photo)).toBeLessThan(photo * 0.35);
-});
-
-test("each later high five blows the face out from its centre, and nothing heals, not even a change of face", async ({ page }) => {
-  await confettiPortrait(page);
-  await expect(canvas(page)).toHaveAttribute("data-motion", "still");
-  const { centre, b } = await face(page);
-  const top = [centre[0], b.y + b.height * 0.12] as const;
-  const whole = await shade(page, ...centre);
-  await page.mouse.move(5, 5);
-  await highFive(page).click();
-  await expect.poll(() => shade(page, ...centre), { timeout: 4000 }).toBeLessThan(whole * 0.6);
-  expect(await shade(page, ...top)).toBeGreaterThan(40);
-  await page.waitForTimeout(3000);
-  expect(await shade(page, ...centre)).toBeLessThan(whole * 0.6);
-  await nameEl(page).click();
-  await expectPortrait(page, SANDWICH_PORTRAIT);
-  await nameEl(page).click();
-  await expectPortrait(page, "/images/profile.webp");
+  for (let i = 0; i < 15; i++) await highFive(page).click();
   await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
-  await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 20_000 });
-  expect(await shade(page, ...centre)).toBeLessThan(whole * 0.6);
+  await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 15_000 });
 });
 
 test("hand stars are the static stars swelling and shrinking, with no second moving layer", async ({ page }) => {

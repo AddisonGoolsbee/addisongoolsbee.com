@@ -43,7 +43,6 @@ const backOut = (s: number) => {
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 
 export interface Wreck {
-  blasts: number;
   gone: Uint8Array;
   x: Float32Array;
   y: Float32Array;
@@ -98,7 +97,6 @@ export class PortraitSim {
   private ledges: (Ledge | null)[] = [null, null];
   private piles: Float32Array[] = [new Float32Array(0), new Float32Array(0)];
   private rand: () => number;
-  private blasts = 0;
   private n = 1;
   private nextLoose = 0;
 
@@ -363,43 +361,33 @@ export class PortraitSim {
     this.portraitCount = 0;
   }
 
-  blast() {
+  explode() {
     const r = this.rand;
     const cx = this.rect.x + this.rect.w / 2;
     const cy = this.rect.y + this.rect.h / 2;
     const reach = Math.hypot(this.rect.w, this.rect.h) / 2 || 1;
-    const ring = reach * Math.min(1.1, 0.3 + 0.2 * this.blasts++);
     for (let i = 0; i < this.portraitCount; i++) {
       const m = this.mode[i];
+      if (m !== HOME && m !== RETURN && m !== FLY) continue;
+      if (m === RETURN) this.freezeReturn(i);
       const dx = this.x[i] - cx;
       const dy = this.y[i] - cy;
       const d = Math.hypot(dx, dy);
-      if (m === FALL || m === REST) {
-        const f = Math.max(0.2, 1 - d / (3 * reach));
-        this.knock(i, (dx / (d || 1)) * (250 + 350 * r()) * f, ((dy / (d || 1)) * 200 - (250 + 300 * r())) * this.n * f);
-        continue;
-      }
-      if (m !== HOME && m !== RETURN && m !== FLY) continue;
-      if (d > ring * (0.85 + 0.3 * r())) continue;
       const a = d > 1 ? Math.atan2(dy, dx) + (r() - 0.5) * 0.4 : r() * TAU;
       const sp = (2.2 + 3 * r()) * reach * (0.5 + 0.6 * Math.min(1, d / reach));
-      this.breakOff(i, Math.cos(a) * sp, Math.sin(a) * sp - 320 * this.n * r());
-      this.x[i] += this.vx[i] * 0.03;
-      this.y[i] += this.vy[i] * 0.03;
+      this.kick(i, Math.cos(a) * sp, Math.sin(a) * sp - 320 * this.n * r());
       this.va[i] = (r() - 0.5) * 30;
       this.vf[i] = (r() < 0.5 ? -1 : 1) * (10 + 14 * r());
+      this.mode[i] = FLY;
+      this.callAt[i] = this.t + 1.1 + 0.85 * this.order[i] + r() * r() * 0.4;
+      this.dur[i] = 0.7 + 0.35 * r();
     }
-    for (let i = this.looseStart; i < this.capacity; i++) {
-      if (this.mode[i] !== REST && this.mode[i] !== FALL) continue;
-      const dx = this.x[i] - cx;
-      const d = Math.abs(dx) || 1;
-      this.knock(i, (dx / d) * (200 + 300 * r()), -(250 + 400 * r()) * this.n);
-    }
+    this.knockAll(0.5);
   }
 
   wreck(): Wreck {
     const n = this.portraitCount;
-    const w: Wreck = { blasts: this.blasts, gone: new Uint8Array(n), x: new Float32Array(n), y: new Float32Array(n) };
+    const w: Wreck = { gone: new Uint8Array(n), x: new Float32Array(n), y: new Float32Array(n) };
     for (let i = 0; i < n; i++) {
       const m = this.mode[i];
       if (m === IDLE) w.gone[i] = 2;
@@ -413,7 +401,6 @@ export class PortraitSim {
   }
 
   rewreck(w: Wreck) {
-    this.blasts = w.blasts;
     const n = Math.min(this.portraitCount, w.gone.length);
     for (let i = 0; i < n; i++) {
       if (w.gone[i] === 2) this.mode[i] = IDLE;

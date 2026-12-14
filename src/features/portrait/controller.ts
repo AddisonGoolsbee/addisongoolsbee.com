@@ -31,6 +31,7 @@ export interface PortraitController extends PortraitHandle {
   start(src: string): void;
   prepare(src: string): void;
   reveal(): Promise<void>;
+  explode(): void;
   sync(src: string): void;
   attachImage(img: HTMLImageElement | undefined): void;
   redraw(): void;
@@ -220,10 +221,10 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     if (pending?.src !== src) pending = { src, facets: load(src) };
   };
 
-  const blast = () => {
+  const explode = () => {
     if (calm || mode !== "particles") return;
     measure();
-    sim.blast();
+    sim.explode();
     sfx("face.fling");
     markMoving();
     wake(0);
@@ -368,7 +369,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     redraw() {
       wake(0);
     },
-    blast,
+    explode,
     destroy() {
       const w = mode === "particles" ? sim.wreck() : scar;
       if (portraitBurst() && w) keepWreck(w);
