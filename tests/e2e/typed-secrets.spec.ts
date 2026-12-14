@@ -16,7 +16,7 @@ for (const spelling of ["bicycle man", "BICYCLE MAN", "bicycleman"]) {
   });
 }
 
-for (const word of ["normalize", "reset"]) {
+for (const word of ["normalize"]) {
   test(`typing '${word}' puts the page back to normal and keeps every find`, async ({ page }) => {
     await openHome(page, "/?recursion=2#somewhere");
     await typeSecret(page, "bicycle man");
@@ -120,7 +120,7 @@ test("reset sends a thrown moon home", async ({ page }) => {
   for (let i = 1; i <= 10; i++) await page.mouse.move(home.x - i * 40, home.y + i * 10);
   await page.mouse.up();
   await expect.poll(async () => Math.hypot((await center()).x - home.x, (await center()).y - home.y)).toBeGreaterThan(100);
-  await typeSecret(page, "reset");
+  await typeSecret(page, "normalize");
   await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
   await expect.poll(async () => Math.hypot((await center()).x - home.x, (await center()).y - home.y), { timeout: 15_000 }).toBeLessThan(3);
 });

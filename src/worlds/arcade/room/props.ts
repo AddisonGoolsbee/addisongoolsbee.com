@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { palette } from "../../../palette";
 import type { Kit } from "./cabinet";
 import { FLOOR_R, GAPS, inGap } from "./site";
-import { canvasTexture, floorTexture, paintBoard, signTexture, type Score } from "./textures";
+import { BOARD_SIZE, canvasTexture, floorTexture, paintBoard, signTexture, type Score } from "./textures";
 
 export const RAIL_H = 0.8;
 export const RAIL_POSTS = 36;
@@ -209,10 +209,32 @@ export function buildDoor(kit: Kit) {
   pool.position.set(0, 0.012, 0.7);
 
   let last = -1;
+  let refused = -Infinity;
+  let shut: boolean | null = null;
   return {
     group,
     pool,
-    update(t: number, fps: number) {
+    refuse(t: number) {
+      refused = t;
+    },
+    update(t: number, fps: number, open: boolean) {
+      const r = t - refused;
+      portal.position.x = r < 0.4 ? Math.sin(r * 60) * 0.025 * (1 - r / 0.4) : 0;
+      if (!open) {
+        if (shut) return;
+        shut = true;
+        pc.fillStyle = "#070a18";
+        pc.fillRect(0, 0, 128, 256);
+        for (const [x, y, size] of SKY_STARS) {
+          pc.fillStyle = "rgba(232,237,255,0.18)";
+          pc.fillRect(x, y, size, size);
+        }
+        (pool.material as THREE.MeshBasicMaterial).opacity = 0.08;
+        portalTex.needsUpdate = true;
+        return;
+      }
+      if (shut) (pool.material as THREE.MeshBasicMaterial).opacity = 0.35;
+      shut = false;
       if (t - last < 1 / fps) return;
       last = t;
       const g = pc.createLinearGradient(0, 0, 0, 256);
@@ -253,7 +275,7 @@ export function buildBoard(kit: Kit) {
     post.position.set(x, 0.5, 0);
     group.add(post);
   }
-  const texture = canvasTexture(512, 384, () => undefined);
+  const texture = canvasTexture(BOARD_SIZE[0] * 2, BOARD_SIZE[1] * 2, () => undefined);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.275), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
   face.position.set(0, 1.62, 0.052);
   group.add(face);
@@ -283,7 +305,7 @@ export function buildBoard(kit: Kit) {
     pool,
     reset,
     setScores(scores: Score[]) {
-      paintBoard(texture.image.getContext("2d"), scores);
+      paintBoard(texture.image.getContext("2d"), scores, 2);
       texture.needsUpdate = true;
     },
   };

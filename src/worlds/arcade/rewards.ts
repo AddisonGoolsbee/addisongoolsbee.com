@@ -1,4 +1,4 @@
-export const OPEN = ["minesweeper", "snake", "caromite", "backbeat", "needle", "hopspire", "tidewarden", "skyfork"];
+export const OPEN = ["minesweeper", "snake", "caromite", "backbeat", "needle", "hopspire", "tidewarden"];
 
 export const REWARDS: Record<string, string> = {
   hew: "lint",

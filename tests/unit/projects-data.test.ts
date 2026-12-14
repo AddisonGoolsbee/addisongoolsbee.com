@@ -270,7 +270,7 @@ describe("committed projects data", () => {
       expect(names, gone).not.toContain(gone);
     expect(names).toContain("addisongoolsbee");
     const herdr = data.repos.find((r) => r.name === "herdr-mods")!;
-    expect(herdr.also?.map((p) => p.name)).toEqual(["herdr-app"]);
+    expect(herdr.also?.map((p) => p.name)).toEqual(["herdr-app", "herdr-core"]);
     expect(herdr.parts).toHaveLength(herdr.dt.length);
   });
 

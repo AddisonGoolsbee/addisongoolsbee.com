@@ -66,7 +66,7 @@ const dateOf = (id: string) => {
 type Mode = "room" | "entering" | "game";
 
 const CLAW_LEGEND: ArcadeLegend = {
-  goal: "Line the claw up over a prize, drop it, and carry it to the chute.",
+  goal: "Put the claw's shadow on a prize and drop. Three tries a coin.",
   keys: [
     { input: ["arrows", "wasd"], does: "move the claw" },
     { input: ["mouse"], does: "move the claw" },
@@ -147,7 +147,7 @@ const Solo: Component<{ game: ArcadeGame }> = (props) => {
   const [best, setBest] = createSignal(storedBest(localStorage, props.game.meta.id));
   const [exited, setExited] = createSignal(false);
   const fit = (el: HTMLDivElement) => {
-    const size = screenSize({ width: window.innerWidth, height: window.innerHeight });
+    const size = screenSize({ width: window.innerWidth, height: window.innerHeight }, props.game.meta.fill);
     el.style.width = `${size.width}px`;
     el.style.height = `${size.height}px`;
   };
@@ -169,7 +169,7 @@ const Arcade: Component = () => {
   if (opening) locks.see(opening.meta.id);
   const arrival = take();
   const [mode, setMode] = createSignal<Mode>(opening ? "game" : "room");
-  const [best, setBest] = createSignal(0);
+  const [best, setBest] = createSignal<number | null>(null);
   const [bests, setBests] = createSignal<Record<string, number | null>>(
     Object.fromEntries(games.map((g) => [g.meta.id, storedBest(localStorage, g.meta.id)])),
   );
@@ -177,12 +177,14 @@ const Arcade: Component = () => {
   const [showcases, setShowcases] = createSignal(readShowcases());
   const [roomReady, setRoomReady] = createSignal(false);
   const [clawOn, setClawOn] = createSignal(false);
+  const [tries, setTries] = createSignal(0);
   const [boardOpen, setBoardOpen] = createSignal(false);
   const openBoard = (on: boolean) => {
     setBoardOpen(on);
     room?.hold(on);
   };
   const [clawLegend, setClawLegend] = createSignal(false);
+  let clawTaught = false;
   let canvas!: HTMLCanvasElement;
   let shell!: HTMLDivElement;
   let room: Room | undefined;
@@ -254,8 +256,10 @@ const Arcade: Component = () => {
         onReset: reset,
         onClaw: (on) => {
           setClawOn(on);
-          setClawLegend(on);
+          setClawLegend(on && !clawTaught);
+          clawTaught ||= on;
         },
+        onTries: setTries,
         handoff: (route, h) => leave(navigate, route, h, canvas),
         rendered: dissolve,
       });
@@ -369,10 +373,10 @@ const Arcade: Component = () => {
 
   const Screen = (props: { game: ArcadeGame }) => {
     const meta = props.game.meta;
-    setBest(readBest(localStorage, meta.id));
+    setBest(storedBest(localStorage, meta.id));
     const view = () => ({ width: window.innerWidth, height: window.innerHeight });
-    const [beside, setBeside] = createSignal(headerBeside(view()));
-    const fit = () => setBeside(headerBeside(view()));
+    const [beside, setBeside] = createSignal(headerBeside(view(), meta.fill));
+    const fit = () => setBeside(headerBeside(view(), meta.fill));
     window.addEventListener("resize", fit);
     onCleanup(() => window.removeEventListener("resize", fit));
     const scored = (score: number) => {
@@ -382,7 +386,7 @@ const Arcade: Component = () => {
       refreshShowcase(meta.id);
     };
     const mounted = (frame: HTMLDivElement) => {
-      room!.screen(frame, gameStation(stations, meta.id));
+      room!.screen(frame, gameStation(stations, meta.id), meta.fill);
       room!.playing(true, !meta.sharedAudio);
     };
     createEffect(() => {
@@ -412,9 +416,11 @@ const Arcade: Component = () => {
           >
             ← Arcade
           </button>
-          <span class="rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl" style={{ color: meta.accent }}>
-            Best <span data-testid="arcade-best">{best()}</span>
-          </span>
+          <Show when={best() !== null}>
+            <span class="rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold sm:text-base 2xl:px-6 2xl:py-2.5 2xl:text-xl" style={{ color: meta.accent }}>
+              Best <span data-testid="arcade-best">{best()}</span>
+            </span>
+          </Show>
         </div>
       </>
     );
@@ -444,7 +450,7 @@ const Arcade: Component = () => {
       </Show>
       <Show when={clawOn()}>
         <div data-testid="arcade-claw" class="pointer-events-none absolute inset-0 z-10">
-          <div class="absolute inset-x-0 top-0 p-3 sm:p-5">
+          <div class="absolute inset-x-0 top-0 flex items-center gap-3 p-3 sm:p-5">
             <button
               data-testid="arcade-claw-exit"
               onClick={() => room?.leaveClaw()}
@@ -452,6 +458,9 @@ const Arcade: Component = () => {
             >
               ← Back
             </button>
+            <span data-testid="arcade-claw-tries" data-tries={tries()} class="rounded-full bg-moonlit px-4 py-2 text-base font-bold text-ink 2xl:px-6 2xl:py-3 2xl:text-xl">
+              {tries() === 1 ? "1 try left" : `${tries()} tries left`}
+            </span>
           </div>
           <div class="absolute inset-x-0 bottom-[6%] mx-auto h-[min(60vh,440px)] w-[min(92vw,560px)]">
             <Legend title="Claw machine" legend={CLAW_LEGEND} touch={coarse()} open={clawLegend()} size={legendSize(Math.min(window.innerWidth, 560))} />

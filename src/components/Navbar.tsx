@@ -1,5 +1,6 @@
 import { Component, Show } from "solid-js";
 import { keys } from "../secrets/keys";
+import { wholePage } from "../secrets/wholePage";
 import Logo from "../features/logo/Logo";
 import { A } from "@solidjs/router";
 import {
@@ -23,9 +24,14 @@ const Navbar: Component<Props> = (props) => {
         <button
           class="navbarButton"
           onClick={() => setBlurbType(blurbType() === "secrets" ? "default" : "secrets")}
-          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" }}
+          classList={{ active: blurbType() === "secrets", "text-transparent": blurbType() !== "secrets" && !wholePage(), "text-gold": wholePage() }}
         >
           secrets
+          <Show when={wholePage()}>
+            <span aria-hidden="true" class="ml-0.5 align-super text-[0.6em]">
+              ★
+            </span>
+          </Show>
         </button>
         <Show when={keys().has("party")}>
           <button class="navbarButton" onClick={togglePartyMode} classList={{ active: partyModeActive() }}>

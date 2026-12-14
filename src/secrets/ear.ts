@@ -2,7 +2,7 @@ import type { Heard } from "./speak";
 
 export const CHAIN_WAIT = 700;
 
-export function createEar(o: { hear: (raw: string) => Promise<Heard | null>; fire: (h: Heard) => void; wait?: number }) {
+export function createEar(o: { hear: (raw: string) => Promise<Heard | null>; fire: (h: Heard, at: number) => void; wait?: number }) {
   let buffer = "";
   let mark = 0;
   let pending: { heard: Heard; at: number } | null = null;
@@ -11,7 +11,7 @@ export function createEar(o: { hear: (raw: string) => Promise<Heard | null>; fir
 
   const fire = (heard: Heard, at: number) => {
     mark = at;
-    o.fire(heard);
+    o.fire(heard, at);
   };
 
   const flush = () => {

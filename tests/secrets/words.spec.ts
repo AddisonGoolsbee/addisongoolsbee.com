@@ -183,17 +183,17 @@ test.describe("looks", () => {
   });
 });
 
-test("in a world, words are heard only with the pocket open", async ({ page }) => {
+test("in a world, words are not heard even with the pocket open", async ({ page }) => {
   await page.goto("/moon");
   await expect(page.getByTestId("pocket-pouch")).toBeVisible();
   await page.waitForTimeout(3_000);
-  await page.keyboard.type("xyz");
-  await expect(page.getByTestId("secret-typing-text")).toHaveCount(0);
   await page.getByTestId("pocket-pouch").click();
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
   await page.keyboard.type(word("mirror"));
-  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
-  await expect(page.getByTestId("pocket")).toHaveAttribute("data-open", "1");
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("secret-typing-text")).toHaveCount(0);
+  await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("looks") ?? "")).not.toContain("mirror");
 });
 
 test.describe("from Addison's notes", () => {
@@ -282,7 +282,7 @@ test.describe("from Addison's notes", () => {
     expect(size).toBeLessThanOrEqual(16);
   });
 
-  test("the cookie quest runs from the secrets page through seven stores and seven ciphers, each cookie opening the next", async ({ page }) => {
+  test("the cookie quest runs from the secrets page through the easy cookies first, then back through every store with harder ciphers, each cookie opening the next", async ({ page }) => {
     test.setTimeout(90_000);
     await openHome(page);
     await navButton(page, "secrets").click();
@@ -296,15 +296,17 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("secret-unlock-pulse"), "a later cookie opened before the first").toHaveCount(0);
     await page.keyboard.press("Escape");
     await say(page, first);
-    const second = await page.evaluate(() => atob(localStorage.getItem("cookie")!));
-    await say(page, second);
-    const quote = decode.aristocrat((await page.evaluate(() => sessionStorage.getItem("cookie")))!);
-    const third = quote.match(/next cookie is (.+?)\. eat/)![1];
-    await say(page, third);
+    const stored = () => page.evaluate(() => localStorage.getItem("cookie"));
+    const session = () => page.evaluate(() => sessionStorage.getItem("cookie"));
+    const cached = () =>
+      page.evaluate(async () => {
+        const r = await (await caches.open("cookie jar")).match("/cookie");
+        return r ? { body: await r.text(), key: r.headers.get("key") } : null;
+      });
     const jar = () =>
       page.evaluate(
         () =>
-          new Promise<{ a: number; b: number; cookie: string } | null>((done) => {
+          new Promise<unknown>((done) => {
             const open = indexedDB.open("cookie jar");
             open.onsuccess = () => {
               if (!open.result.objectStoreNames.contains("jar")) return done(null);
@@ -313,21 +315,29 @@ test.describe("from Addison's notes", () => {
             };
           }),
       );
+    const second = atob((await stored())!);
+    await say(page, second);
+    const third = decode.hex((await session())!);
+    await say(page, third);
     await expect.poll(jar).not.toBeNull();
-    const affine = (await jar())!;
-    const fourth = decode.affine(affine.cookie, affine.a, affine.b);
+    const fourth = decode.rot13((await jar()) as string);
     await say(page, fourth);
-    await expect.poll(() => page.evaluate(async () => !!(await (await caches.open("cookie jar")).match("/cookie")))).toBe(true);
-    const cached = await page.evaluate(async () => {
-      const r = (await (await caches.open("cookie jar")).match("/cookie"))!;
-      return { body: await r.text(), key: r.headers.get("key") };
-    });
-    expect(cached.key).toBe("the cookie you just ate");
-    const fifth = decode.vigenere(cached.body, fourth);
+    await expect.poll(cached).not.toBeNull();
+    const fifth = decode.binary((await cached())!.body);
     await say(page, fifth);
     await expect(bottomMessage(page)).toHaveText("Another cookie has been stored. Somewhere you've looked before.");
-    const last = decode.baconian((await page.evaluate(() => localStorage.getItem("cookie")))!);
-    await say(page, last);
+    const sixth = decode.baconian((await stored())!);
+    await say(page, sixth);
+    await expect.poll(async () => typeof (await jar())).toBe("object");
+    const affine = (await jar()) as { a: number; b: number; cookie: string };
+    const seventh = decode.affine(affine.cookie, affine.a, affine.b);
+    await say(page, seventh);
+    await expect.poll(async () => (await cached())?.key).toBe("the cookie you just ate");
+    const eighth = decode.vigenere((await cached())!.body, seventh);
+    await say(page, eighth);
+    await expect.poll(async () => /^[A-Z]/.test((await session()) ?? "")).toBe(true);
+    const ninth = decode.aristocrat((await session())!).match(/next cookie is (.+?)\. eat/)![1];
+    await say(page, ninth);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").items ?? [])).toContain("cookie-jar");
     await page.evaluate(() => (document.cookie = "cookie=; path=/; max-age=0"));
     await openHome(page);
@@ -337,7 +347,7 @@ test.describe("from Addison's notes", () => {
     await expect(bottomMessage(page)).not.toHaveText("A cookie has been stored in the page.");
   });
 
-  test("the secrets page chain runs down, across, out to a useless machine, between the lines and into a blink", async ({ page }) => {
+  test("the secrets page chain runs down, across, a useless machine, between the lines, a blink, numbers and a shift, and lights the tab", async ({ page }) => {
     test.setTimeout(60_000);
     await openHome(page);
     await navButton(page, "secrets").click();
@@ -345,26 +355,33 @@ test.describe("from Addison's notes", () => {
     await say(page, word("page-1"));
     await shows(page.getByTestId("page-wide"), word("page-2"));
     await say(page, word("page-2"));
-    await page.getByTestId("page-machine").getByRole("link").click();
-    await expect(page).toHaveURL(/\/the-machine$/);
     const flip = page.getByTestId("machine-switch");
-    for (let i = 0; i < 7; i++) {
+    await flip.scrollIntoViewIfNeeded();
+    for (let i = 0; i < 3; i++) {
       await expect(flip).toHaveAttribute("aria-checked", "false");
       await flip.click();
     }
-    const note = page.getByTestId("machine-note");
-    await shows(note, word("page-3"));
-    const said = (await note.textContent())!;
-    await page.getByRole("link", { name: "Back" }).click();
-    await navButton(page, "secrets").click();
-    await say(page, said);
+    await shows(page.getByTestId("machine-word"), word("page-3"));
+    await say(page, word("page-3"));
     const lit = () => page.evaluate(() => [...(CSS.highlights.get("page-letters") ?? [])].map((r) => r.toString()).join(""));
     await expect.poll(async () => (await lit()).toLowerCase() === normalize(word("page-4")), { message: "the lit letters do not spell the next word" }).toBe(true);
     await say(page, await lit());
     await expect(page.getByTestId("page-blink")).toHaveAttribute("data-lit", "1");
     await expect(page.getByTestId("page-blink")).not.toHaveAttribute("data-lit", "1");
     await say(page, word("page-5"));
+    const count = (await page.getByTestId("page-count").textContent())!.split("…")[1];
+    const counted = count.trim().split(/\s{3}/).map((w) => w.split(" ").map((n) => String.fromCharCode(96 + Number(n))).join("")).join(" ");
+    expect(normalize(counted)).toBe(normalize(word("page-6")));
+    await say(page, counted);
+    const far = (await page.getByTestId("page-shift").textContent())!.split(":")[1].trim();
+    const back = far.replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 25) % 26) + 97));
+    expect(normalize(back)).toBe(normalize(word("page-7")));
+    await say(page, back);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? [])).toContain("the-whole-page");
+    await navButton(page, "secrets").click();
+    await expect(navButton(page, "secrets")).not.toHaveClass(/text-transparent/);
+    await page.reload();
+    await expect(navButton(page, "secrets")).toHaveClass(/text-gold/);
   });
 
   test("my name is: hidden, in the tab, in the font, then after a wait", async ({ page }) => {
@@ -464,8 +481,8 @@ test.describe("from Addison's notes", () => {
     await say(page, word("mirror"));
     await navButton(page, "secrets").click();
     await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
-    await expect(page.locator("[data-hint]")).toHaveCount(5);
-    for (const n of [1, 2, 4, 8]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator("[data-hint]")).toHaveCount(6);
+    for (const n of [1, 2, 4, 8, 12]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
     await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
     await page.waitForTimeout(500);
     expect(logs).toEqual([]);

@@ -6,7 +6,7 @@ import { secretHashes } from "../support/secretHashes";
 
 const ROOT = resolve(__dirname, "../..");
 const SKIP = new Set(["node_modules", ".git", "dist", "test-results", "playwright-report", "baselines"]);
-const KNOWN = new Set(["defd36", "d201cb", "678d17", "037525", "08d256", "171613", "223ef7", "32d1ab", "a00649", "d417d0", "8705a4", "6b41a4", "d40728", "7efc06", "106f81", "184890"]);
+const KNOWN = new Set(["defd36", "d201cb", "678d17", "037525", "08d256", "171613", "223ef7", "32d1ab", "a00649", "d417d0", "8705a4", "6b41a4", "d40728", "7efc06", "106f81", "184890", "e63cf3"]);
 
 const hash = (s: string) => createHash("sha256").update("addisongoolsbee-" + s.normalize("NFKC").toLowerCase().replace(/\s+/g, "")).digest("hex");
 
@@ -28,8 +28,21 @@ function files() {
   return out;
 }
 
+function everyHash() {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(ts|tsx)$/.test(name)) out.push(...[...readFileSync(path, "utf8").matchAll(/"([0-9a-f]{64})"/g)].map((m) => m[1]));
+    }
+  };
+  walk(join(ROOT, "src"));
+  return out;
+}
+
 it("no word sits in plain text anywhere in the repo, apart from the ones that always did", () => {
-  const wanted = new Set(secretHashes);
+  const wanted = new Set([...secretHashes, ...everyHash()]);
   const hits: string[] = [];
   for (const file of files()) {
     readFileSync(file, "utf8")
