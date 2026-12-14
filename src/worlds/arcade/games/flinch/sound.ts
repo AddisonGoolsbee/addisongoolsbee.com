@@ -52,7 +52,7 @@ export const sounds = {
     play("flinch.beat", (ctx, out, t) => {
       tone(ctx, out, t, "sine", 90 + urgency * 30, 45, 0.16, 0.12);
       return tone(ctx, out, t + 0.15, "sine", 80 + urgency * 30, 42, 0.1, 0.1);
-    }),
+    }, 5),
   flare: (red: boolean) =>
     play("flinch.flare", (ctx, out, t) => {
       if (red) {
@@ -62,7 +62,7 @@ export const sounds = {
       tone(ctx, out, t, "sine", 1568, 1568, 0.12, 0.45);
       tone(ctx, out, t, "triangle", 2349, 2349, 0.05, 0.3);
       return hiss(ctx, out, t, 6000, 0.8, 0.05, 0.2);
-    }),
+    }, red ? 7 : -1),
   decoy: (kind: string) =>
     play("flinch.decoy", (ctx, out, t) => {
       if (kind === "crow") {
@@ -71,25 +71,25 @@ export const sounds = {
       }
       if (kind === "twitch") return hiss(ctx, out, t, 1800, 2, 0.06, 0.06);
       return tone(ctx, out, t, "sine", 1046.5, 1000, 0.05, 0.25);
-    }),
+    }, kind === "crow" ? 17 : kind === "twitch" ? 25 : 10),
   bang: (pitch: number) =>
     play("flinch.bang", (ctx, out, t) => {
       hiss(ctx, out, t, 1400 + pitch * 300, 0.7, 0.12, 0.16);
       return tone(ctx, out, t, "sine", 160, 50, 0.12, 0.18);
-    }),
+    }, 7),
   win: (streak: number) =>
     play("flinch.win", (ctx, out, t) => {
       const base = Math.min(streak, 4);
       let end = t;
       [0, 2, 4].forEach((n, i) => (end = tone(ctx, out, t + 0.1 + i * 0.07, "triangle", NOTES[base + n] ?? NOTES[7], NOTES[base + n] ?? NOTES[7], 0.07, 0.22)));
       return end;
-    }),
+    }, 6),
   hit: () =>
     play("flinch.hit", (ctx, out, t) => {
       hiss(ctx, out, t, 700, 0.6, 0.11, 0.25);
       tone(ctx, out, t, "sawtooth", 220, 70, 0.08, 0.5);
       return tone(ctx, out, t + 0.05, "sine", 110, 40, 0.1, 0.4);
-    }),
+    }, 4),
   life: () =>
     play("flinch.life", (ctx, out, t) => {
       let end = t;
@@ -101,11 +101,11 @@ export const sounds = {
       let end = t;
       [0, 4, 7].forEach((n, i) => (end = tone(ctx, out, t + i * 0.11, "triangle", NOTES[n % 8] / 2, NOTES[n % 8] / 2, 0.08, 0.3)));
       return end;
-    }),
+    }, 10),
   over: () =>
     play("flinch.over", (ctx, out, t) => {
       let end = t;
       [4, 2, 0].forEach((n, i) => (end = tone(ctx, out, t + i * 0.16, "triangle", NOTES[n] / 2, NOTES[n] / 2.1, 0.08, 0.4)));
       return end;
-    }),
+    }, 9),
 };

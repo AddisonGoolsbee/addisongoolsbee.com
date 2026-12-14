@@ -5,6 +5,9 @@ import { createEffect, createSignal, lazy, onCleanup, onMount, Show } from "soli
 import { Portal } from "solid-js/web";
 import { borrowLook, looking, typing } from "../engine/look/bind";
 import { pocket } from ".";
+import { carriesKey, locksVersion } from "./locks";
+import { handBusy } from "../engine/hand/props";
+import { sfx } from "../engine/sound";
 import {
   bubble,
   effects,
@@ -13,6 +16,8 @@ import {
   opened,
   reveals,
   say,
+  cursor,
+  setCursor,
   setCornerEl,
   setEffects,
   setOpened,
@@ -39,7 +44,7 @@ export default function Pocket() {
   const location = useLocation();
   const route = () => location.pathname.split("/")[1] || "home";
   const past = () => /^v\d/.test(route());
-  const aside = () => takeover() === "backstage";
+  const aside = () => takeover() === "backstage" && (snapshot(), locksVersion(), !carriesKey("stage-door"));
   const [awake, setAwake] = createSignal(false);
   const [seen, setSeen] = createSignal(pocket.count());
   let host: HTMLDivElement | undefined;
@@ -103,17 +108,35 @@ export default function Pocket() {
     ];
     const wake = pocket.items().length ? window.setTimeout(() => void loadChain(), 1200) : 0;
     const key = (e: KeyboardEvent) => {
-      if (e.code !== "KeyI" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || midWord() || !looking()) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || midWord()) return;
+      if (e.code === "KeyQ" && pocket.held() && !handBusy()) {
+        e.preventDefault();
+        putAway();
+        return;
+      }
+      if (e.code !== "KeyI" || !looking()) return;
       e.preventDefault();
       setOpened(!opened());
     };
+    const point = (e: PointerEvent) => {
+      if (pocket.held()) setCursor({ x: e.clientX, y: e.clientY });
+    };
     window.addEventListener("keydown", key, true);
+    window.addEventListener("pointermove", point, { passive: true });
+    window.addEventListener("pointerdown", point, { passive: true, capture: true });
     onCleanup(() => {
       offs.forEach((off) => off());
       clearTimeout(wake);
       window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointermove", point);
+      window.removeEventListener("pointerdown", point, true);
     });
   });
+
+  const putAway = () => {
+    pocket.hold(null);
+    sfx("pocket.close");
+  };
 
   const shake = () => {
     if (!pocket.give("lint")) say(pocket.has("lint") ? "Just more lint." : "Nothing falls out.", 2200);
@@ -163,14 +186,14 @@ export default function Pocket() {
               onShake={shake}
             />
             {speaker()}
-            <Show when={!hands() && snapshot().held}>
+            <Show when={snapshot().held}>
               {(id) => (
                 <button
                   type="button"
                   class="pk-held"
                   data-testid="pocket-held"
                   aria-label={`Put it back in your ${pocketName}`}
-                  onClick={() => pocket.hold(null)}
+                  onClick={putAway}
                 >
                   <span class="pk-held-in">
                     <Show when={thumbs()[id()]} fallback={<span class="pk-held-dot" />}>
@@ -188,6 +211,15 @@ export default function Pocket() {
               )}
             </Show>
           </div>
+          <Show when={!hands() && snapshot().held && cursor()}>
+            {(at) => (
+              <div class="pk-follow" data-testid="pocket-follow" aria-hidden="true" style={{ transform: `translate(${at().x + 12}px, ${at().y + 8}px)` }}>
+                <Show when={thumbs()[snapshot().held!]} fallback={<span class="pk-held-dot" />}>
+                  {(src) => <img src={src()} alt="" width="56" height="56" />}
+                </Show>
+              </div>
+            )}
+          </Show>
           <Show when={awake()}>
             <Layer />
           </Show>

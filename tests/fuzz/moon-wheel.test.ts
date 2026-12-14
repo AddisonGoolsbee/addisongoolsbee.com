@@ -5,6 +5,7 @@ import { walker } from "./kit/nav";
 import { H, W } from "./kit/realm";
 import { moon, nearMoon, openMoon } from "./places/moon";
 import { SEEDS } from "./kit/driver";
+import { unlockByHand } from "./kit/keys";
 
 type MoonHook = { turned(): number; wheel(): number[]; screen(p: number[]): number[] };
 const hook = () => (window as unknown as { __moon: MoonHook }).__moon;
@@ -20,6 +21,7 @@ const turnByMouse = (direction: 1 | -1, seconds: number, stroke: "circle" | "dra
   const wheel = p.targets!().find((t) => t.id === "wheel")!;
   nearMoon(p)(w.point(wheel));
   w.walkTo(w.point(wheel), 1.6, 20);
+  const unlocked = unlockByHand(p, w, "moon-hatch");
   w.hover(wheel);
   w.wait(0.5);
   const hovered = p.hovered!()?.id === "wheel";
@@ -61,7 +63,7 @@ const turnByMouse = (direction: 1 | -1, seconds: number, stroke: "circle" | "dra
   p.mouse!("up");
   w.wait(2);
   const back = turned.reduce((worst, t, i) => (i ? Math.max(worst, Math.abs(turned[i - 1]) - Math.abs(t)) : 0), 0);
-  const out = { hovered, hatch: p.status!().hatch, final: turned.at(-1) ?? 0, back, steps: turned.length, violation: w.violation, grabs: grabs.join(" "), drags: drags.map((d, i) => (i ? d - drags[i - 1] : d).toFixed(2)).join(" ") };
+  const out = { unlocked, hovered, hatch: p.status!().hatch, final: turned.at(-1) ?? 0, back, steps: turned.length, violation: w.violation, grabs: grabs.join(" "), drags: drags.map((d, i) => (i ? d - drags[i - 1] : d).toFixed(2)).join(" ") };
   p.dispose();
   return out;
 };
@@ -73,6 +75,7 @@ describe("moon hatch wheel by mouse", () => {
     (direction > 0 || SEEDS ? it : it.skip)(`turning the wheel in steady ${direction > 0 ? "clockwise" : "anticlockwise"} circles opens the hatch without slipping back`, () => {
       const r = turnByMouse(direction, 14);
       console.log("wheel", direction, JSON.stringify(r));
+      expect(r.unlocked).toBe(true);
       expect(r.hovered).toBe(true);
       expect(r.violation).toBeNull();
       expect(r.back).toBeLessThan(0.1);
@@ -83,6 +86,7 @@ describe("moon hatch wheel by mouse", () => {
   it("repeated rightward drags across the wheel all turn it the same way", () => {
     const r = turnByMouse(1, 20, "drag");
     console.log("wheel drags", JSON.stringify(r));
+    expect(r.unlocked).toBe(true);
     expect(r.hovered).toBe(true);
     expect(r.violation).toBeNull();
     const d = signs(r.drags).slice(0, -1);

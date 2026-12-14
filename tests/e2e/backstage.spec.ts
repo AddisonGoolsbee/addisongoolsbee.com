@@ -313,12 +313,27 @@ async function recordPushes(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __pushed: { handoff?: unknown }[] }).__pushed.map((s) => s?.handoff ?? null));
 }
 
-test("the stage door opens onto space and hands off to the moon, and leaving cleans up everything", async ({ page }) => {
+test("the stage door's padlock rattles empty handed, opens for the Moon Key taken from the pocket, and the door hands off to the moon, and leaving cleans up everything", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("__locksShut")) return;
+    sessionStorage.setItem("__locksShut", "1");
+    localStorage.setItem("locks", JSON.stringify({ v: 1, open: [] }));
+  });
   const pushed = await recordPushes(page);
   await openHome(page);
   await turnAround(page);
+  const lock = page.getByTestId("lock-stage-door");
+  await expect(lock).toHaveAttribute("data-lock", "shut");
+  await page.getByTestId("backstage-stage-door").click();
+  await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut");
+  await expect(page.getByTestId("pocket")).toHaveCSS("visibility", "visible");
+  await page.getByTestId("pocket-pouch").click();
+  await page.getByTestId("pocket-item-key:moon").click();
+  await page.getByTestId("backstage-stage-door").hover();
+  await expect(lock).toHaveAttribute("data-lock", "awake");
   await page.getByTestId("backstage-stage-door").click();
   await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "open");
+  await expect(page.getByTestId("pocket")).toHaveCSS("visibility", "hidden");
   await page.waitForURL("**/moon", SETTLE);
   expect(await pushed()).toContainEqual({ edge: "stage-door", ...STILL });
   expect(await page.evaluate(() => document.querySelectorAll(".bs-own, .bs-rig, .bs-hall").length)).toBe(0);
@@ -391,6 +406,7 @@ test("the stage door round trip: through to the moon's catwalk and back through 
   const pushed = await recordPushes(page);
   await openHome(page);
   await turnAround(page);
+  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("key:moon"));
   await page.getByTestId("backstage-stage-door").click();
   await page.waitForURL("**/moon", SETTLE);
   const moon = page.getByTestId("moon-world");

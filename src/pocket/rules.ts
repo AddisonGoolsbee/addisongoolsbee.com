@@ -1,13 +1,4 @@
-import type { Outcome, Recipe, Use } from "./types";
-
-export const findRecipe = (recipes: readonly Recipe[], a: string, b: string) =>
-  recipes.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
-
-export const recipeOutcome = (recipe: Recipe | undefined): Outcome => {
-  if (!recipe) return { kind: "none" };
-  if (recipe.hint !== undefined && !recipe.makes && !recipe.unlock) return { kind: "hint", text: recipe.hint };
-  return { kind: "made", made: [recipe.makes, recipe.unlock].filter((x): x is string => !!x) };
-};
+import type { Use } from "./types";
 
 export interface Situation {
   held: string | null;
@@ -32,3 +23,11 @@ export function matchUse(uses: readonly Use[], s: Situation): Use | undefined {
 }
 
 export const consumes = (u: Use) => !u.keep && !!(u.makes || u.unlock);
+
+type Pair = Omit<Use, "item" | "with" | "keep" | "keepWith">;
+
+export const pair = (a: string, b: string, rule: Pair, keep: string[] = []): Use[] =>
+  [
+    [a, b],
+    [b, a],
+  ].map(([item, other]) => ({ ...rule, item, with: other, keep: keep.includes(item) || undefined, keepWith: keep.includes(other) || undefined }));

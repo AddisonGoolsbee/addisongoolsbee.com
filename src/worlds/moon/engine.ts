@@ -3,6 +3,7 @@ import { CharacterController, Grabber, type Body, type HoldPose } from "../../en
 import type { Source } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
+import { moonlight } from "../../engine/style";
 import { pocket } from "../../pocket";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
 import { MOONLET, createMoonlet, knockMoonlet } from "./moonlet";
@@ -20,6 +21,8 @@ import { still, type Handoff } from "../../engine/handoff";
 import { absolute, basis, frameOf } from "../../engine/portals";
 import { createBeaconRide } from "../lighthouse/beacon";
 import { edgeOpen } from "../../secrets/keys";
+import { lockOpen, release } from "../../pocket/locks";
+import { createLockSite } from "../../pocket/lockSite";
 import { CENTER as POD_CENTER, SEAT_EYE, TILT as POD_TILT } from "../station/podRide";
 import { FIND } from "./finds/defs";
 import { farEnough } from "./finds/door";
@@ -86,6 +89,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const view = yield* buildWorld(reducedMotion, innerWidth < innerHeight ? "tall" : "wide");
   const { scene, sky: stars, hatch: hatchView, pad, flag, towers, dust, prints, loft } = view;
   ctx.overlay.add(flag.held.group);
+  moonlight(scene, { sun: 2.2, sky: 1.4 });
 
   const hatchUp = normalize(HATCH);
   const hatchBase = scale(hatchUp, surfaceRadius(hatchUp));
@@ -390,7 +394,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
 
   let jamCool = 0;
   const spinWheel = (angle: number) => {
-    const locked = !edgeOpen("shaft", "moon");
+    const locked = !lockOpen("moon-hatch");
     const before = Math.floor(Math.abs(hatch.wheel) / (Math.PI / 2));
     const applied = turnWheel(hatch, angle, locked);
     if (Math.floor(Math.abs(hatch.wheel) / (Math.PI / 2)) !== before) sound.wheel(hatchAt);
@@ -398,6 +402,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       jamCool = 0.35;
       wheelKick = 1;
       sound.refuse();
+      hatchLock.padlock.rattle();
     }
     return applied;
   };
@@ -535,6 +540,40 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     }),
   ];
 
+  const lockEye = new THREE.Vector3();
+  const sight = () => camera.getWorldPosition(lockEye);
+  const hatchLid = hatchView.wheel.parent!;
+  hatchLid.updateWorldMatrix(true, false);
+  const toSpawn = hatchLid.worldToLocal(ground(SPAWN));
+  const lockAngle = Math.atan2(toSpawn.z, toSpawn.x);
+  const hatchLock = createLockSite({
+    id: "moon-hatch",
+    parent: hatchLid,
+    at: [Math.cos(lockAngle) * 0.5, 0.26, Math.sin(lockAngle) * 0.5],
+    turn: [0, Math.atan2(Math.cos(lockAngle), Math.sin(lockAngle)), 0],
+    size: 0.3,
+    register: ctx.register,
+    eye: sight,
+    hovered: () => interact.hovered?.id,
+    live: () => mode === "play" && hatch.phase === "closed",
+    onRattle: () => (wheelKick = 1),
+    calm: reducedMotion,
+  });
+  const gapAt = -Math.PI / 8;
+  const padLock = createLockSite({
+    id: "moon-pad",
+    parent: pad.group,
+    at: [Math.cos(gapAt) * 1.0, 0.3, -Math.sin(gapAt) * 1.0],
+    turn: [0, Math.atan2(Math.cos(gapAt), -Math.sin(gapAt)), 0],
+    size: 0.34,
+    register: ctx.register,
+    eye: sight,
+    hovered: () => interact.hovered?.id,
+    live: () => mode === "play",
+    onRattle: () => fizzle(),
+    calm: reducedMotion,
+  });
+
   const landLine = (down: boolean) => {
     if (down) {
       stand(footSpot, footFacing, 0);
@@ -574,7 +613,9 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     stage: view.stage,
     sound,
     register: ctx.register,
-    backstage: () => edgeOpen("stage-door", "moon"),
+    eye: () => camera.getWorldPosition(new THREE.Vector3()),
+    hovered: () => interact.hovered?.id,
+    calm: reducedMotion,
     playing: () => mode === "play",
     aloft,
     busy: () => !!grabber.held,
@@ -646,7 +687,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const onPad = () => onPadZone(character.feet, 1.2);
 
   const padAcross = v(normalize(tangent([0, 1, 0], padUp)));
-  const padLive = () => mode === "play" && edgeOpen("moon-pad", "moon") && ctx.ready("galaxy");
+  const padLive = () => mode === "play" && lockOpen("moon-pad") && ctx.ready("galaxy");
 
   const padSpring = (dt: number) => {
     const press = character.input.jump && !pressed;
@@ -683,7 +724,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   };
 
   const padThrow = () => {
-    const open = edgeOpen("moon-pad", "moon");
+    const open = lockOpen("moon-pad");
     for (const l of physics.loose) {
       const b = l.body;
       if (l.kind !== "rock" || b.held || !onPadZone(b.position, 0.6)) {
@@ -711,10 +752,13 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     padThrow();
     if (character.jumps !== jumped) {
       jumped = character.jumps;
-      if (mode === "play" && onPad() && edgeOpen("moon-pad", "moon") && ctx.ready("galaxy")) {
+      if (mode === "play" && onPad() && lockOpen("moon-pad") && ctx.ready("galaxy")) {
         complete("pad");
         startLaunch();
-      } else if (mode === "play" && onPad() && !edgeOpen("moon-pad", "moon")) fizzle();
+      } else if (mode === "play" && onPad() && !lockOpen("moon-pad")) {
+        fizzle();
+        padLock.padlock.rattle();
+      }
       sound.jump();
       if (!aloft()) dust.emit(a(feet), up, 6, 0.8, 0.5);
     }
@@ -846,7 +890,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       spinWheel(character.input.x * dt * 2.4);
       wheelKick = Math.max(wheelKick, 0.3);
       Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
-    } else if (!interact.gripping && !edgeOpen("shaft", "moon")) springBack(hatch, dt);
+    } else if (!interact.gripping && !lockOpen("moon-hatch")) springBack(hatch, dt);
     physics.keep(dt);
     if (grabber.held) {
       character.eye(world.alpha, eye);
@@ -870,7 +914,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if (ctx.cross("shaft", pose, climbing ? "climb" : "fall")) return true;
       character.teleport(character.feet.addScaledVector(v(hatchUp), tube.depth - SHAFT_HANDOFF));
     }
-    if (mode === "play" && !pendingLeave && aloft() && edgeOpen("stage-door", "moon") && loft.door(character.feet.applyMatrix4(loftInverse))) {
+    if (mode === "play" && !pendingLeave && aloft() && lockOpen("moon-loft") && loft.door(character.feet.applyMatrix4(loftInverse))) {
       safe = loftHere();
       pendingLeave = { route: "/", h: still("stage-door") };
     }
@@ -1104,7 +1148,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     view.moonlet.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(v(normalize(moonlet.spin)), Math.hypot(...moonlet.spin) * dt));
     view.mound.scale.y = Math.max(0.8, 1 + moundSquash);
     view.sparkles.forEach((s, i) => s.scale.setScalar(reducedMotion ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * 0.8 + i * 2.1)) ** 3));
-    const loose = hatch.phase === "closed" && edgeOpen("shaft", "moon") ? Math.abs(hatch.wheel) / (HATCH_SPEC.spinTurns * Math.PI * 2) : 0;
+    const loose = hatch.phase === "closed" && lockOpen("moon-hatch") ? Math.abs(hatch.wheel) / (HATCH_SPEC.spinTurns * Math.PI * 2) : 0;
     wheelKick = Math.max(0, wheelKick - dt * 2.5);
     mastRing = Math.max(0, mastRing - dt * 1.2);
     const rattle = reducedMotion ? 0 : wheelKick * Math.sin(time * 38);
@@ -1127,10 +1171,13 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     hatchView.beam.uniforms.uStrength.value = hatch.phase === "closed" ? 1 : 0.45;
     view.beacon.uniforms.uStrength.value = found.has("jugs") ? 0.35 : 0.8;
     const standing = mode === "play" && onPad() && character.grounded;
-    const live = edgeOpen("moon-pad", "moon");
+    const live = lockOpen("moon-pad");
     if (standing && !onPadBefore) {
       if (live) sound.tick();
-      else fizzle();
+      else {
+        fizzle();
+        padLock.padlock.rattle();
+      }
     }
     onPadBefore = standing;
     sputter = Math.max(0, sputter - dt / 0.7);
@@ -1278,6 +1325,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     }
     beacon.frame();
     finds.frame(dt);
+    hatchLock.frame(dt);
+    padLock.frame(dt);
     placeProps(dt);
     sky();
     writeStatus();
@@ -1323,6 +1372,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     },
     pod: (h: Handoff) => podIn(h),
     shaft: (h: Handoff) => {
+      release("moon-hatch");
       Object.assign(hatch, createHatch("open"));
       physics.setLid(false);
       onRungs(h);
@@ -1410,6 +1460,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       alive = false;
       offImpact();
       finds.dispose();
+      hatchLock.dispose();
+      padLock.dispose();
       beacon.dispose();
       grabber.release();
       character.dispose();

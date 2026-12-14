@@ -1,9 +1,9 @@
 import { acquireStage, onTick, releaseStage, wakeStage } from "../../engine/physics2d/loop";
-import { explodePortrait, type PortraitHandle, type PortraitSwap } from "./bus";
+import { keepWreck, portraitBurst, takeWreck, type PortraitHandle, type PortraitSwap } from "./bus";
 import { loadFacets } from "./load";
 import { createRenderer, type Renderer } from "./renderer";
 import type { FacetSet } from "./sampler";
-import { PortraitSim, type Ledge } from "./simulation";
+import { PortraitSim, type Ledge, type Wreck } from "./simulation";
 import { sfx } from "../../engine/sound";
 
 function seeded(seed: number) {
@@ -74,6 +74,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   let windowStart = 0;
   let windowFrames = 0;
   let imgWaiters: (() => void)[] = [];
+  let scar: Wreck | null = null;
 
   const setMode = (m: PortraitMode) => {
     if (mode === m && m !== "particles") return;
@@ -128,7 +129,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   const launchLoose = () => {
     if (looseLaunched || !facets || mode !== "particles" || !hasLedge) return;
     looseLaunched = true;
-    sim.launchLoose(facets, calm);
+    sim.launchLoose(facets, true);
     dirty = true;
   };
 
@@ -219,10 +220,10 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     if (pending?.src !== src) pending = { src, facets: load(src) };
   };
 
-  const fling = (x: number, y: number) => {
+  const blast = () => {
     if (calm || mode !== "particles") return;
     measure();
-    sim.fling(x, y);
+    sim.blast();
     sfx("face.fling");
     markMoving();
     wake(0);
@@ -250,6 +251,10 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
           if (my !== token) return;
           measure();
           sim.assemble(f, { launch: !had, instant: calm });
+          if (!had && scar) {
+            sim.rewreck({ ...scar, gone: scar.gone.map((g) => (g ? 2 : 0)) });
+            scar = null;
+          }
           if (!calm && !qualityStart) qualityStart = performance.now();
           markMoving();
           setMode("particles");
@@ -257,11 +262,35 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
           wake(0);
           return;
         }
-        if (had || sim.portraitCount > 0) sim.release(calm);
+        if (had || sim.portraitCount > 0) {
+          if (had) scar = sim.wreck();
+          sim.release(calm);
+        }
         setMode("plain");
         wake(0);
       },
     };
+  };
+
+  const enter = async (src: string, prep: Promise<FacetSet | null>) => {
+    live = true;
+    expected = src;
+    const my = token;
+    scar = takeWreck() ?? scar;
+    const [f] = await Promise.all([prep, staged()]);
+    if (my !== token || !f || !renderer || renderer.lost) return;
+    facets = f;
+    await whenImageReady();
+    if (my !== token) return;
+    measure();
+    sim.assemble(f, { launch: false, instant: true });
+    if (scar) sim.rewreck(scar);
+    scar = null;
+    if (!calm) qualityStart = performance.now();
+    draw();
+    setMode("particles");
+    launchLoose();
+    wake(0);
   };
 
   const onPointerMove = (() => {
@@ -308,31 +337,14 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   return {
     beginSwap,
     start(src) {
-      live = true;
-      void beginSwap(src).finish();
+      if (!live) void enter(src, load(src));
     },
     prepare,
     async reveal() {
       if (live || !pending) return;
-      live = true;
-      expected = pending.src;
-      const my = token;
-      const [f] = await Promise.all([pending.facets, staged()]);
+      const { src, facets: prep } = pending;
       pending = null;
-      if (my !== token || !f || !renderer || renderer.lost) return;
-      facets = f;
-      await whenImageReady();
-      if (my !== token) return;
-      measure();
-      sim.assemble(f, { launch: false, instant: true });
-      if (!calm) qualityStart = performance.now();
-      if (!calm) sim.explode();
-      draw();
-      setMode("particles");
-      launchLoose();
-      markMoving();
-      wake(0);
-      if (!calm) explodePortrait(sim.rect.x + sim.rect.w / 2, sim.rect.y + sim.rect.h / 2, Math.max(sim.rect.w, sim.rect.h));
+      await enter(src, prep);
     },
     sync(src) {
       if (!live) prepare(src);
@@ -356,8 +368,10 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     redraw() {
       wake(0);
     },
-    fling,
+    blast,
     destroy() {
+      const w = mode === "particles" ? sim.wreck() : scar;
+      if (portraitBurst() && w) keepWreck(w);
       token++;
       gone = true;
       offTick();

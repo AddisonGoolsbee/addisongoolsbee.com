@@ -61,3 +61,8 @@ export function say(text: string, ms = 4200) {
 
 export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const [hands, setHands] = createSignal(0);
+
+export const [nudged, setNudged] = createSignal<{ id: string; n: number } | null>(null);
+export const nudge = (id: string) => setNudged((p) => ({ id, n: (p?.n ?? 0) + 1 }));
+
+export const [cursor, setCursor] = createSignal<{ x: number; y: number } | null>(null);

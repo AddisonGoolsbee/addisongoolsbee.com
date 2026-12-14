@@ -62,10 +62,6 @@ export const BOTS = {
     await h.page.mouse.up();
     if (i % 15 === 0) await h.press("KeyX");
   }),
-  skyfork: loop(async (h, s, i) => {
-    await h.hold([pick(["ArrowLeft", "ArrowRight"])], rnd(300, 1100));
-    if (i % 3 === 0) await h.press("Space");
-  }),
   reel: loop(async (h) => {
     await h.press("Space");
     await h.sleep(rnd(400, 1100));

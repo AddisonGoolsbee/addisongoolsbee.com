@@ -5,12 +5,22 @@ import { showSecretMessage } from "../../utils/handlers";
 import { pocket } from "../../pocket";
 import { SEALED_BY_WORD } from "../sealed";
 
-export const PAGE_STEPS = 5;
-export const PAGE_STORE = "secrets-page";
-export const OPENED = "Something else opened on the secrets page.";
-export const WHOLE_PAGE = "the-whole-page";
+import { setWholePage, WHOLE_PAGE } from "../wholePage";
 
-pocket.register({ unlocks: [{ id: WHOLE_PAGE, name: "The Whole Page", blurb: "Down, across, out, between, and blinking.", model: { shape: "disc", color: "#2fc6b3", accent: "#fff1c9" } }] });
+export const PAGE_STEPS = 7;
+export const PAGE_STORE = "secrets-page";
+export const NEXT = [
+  "",
+  "The page just got wider. Scroll it sideways.",
+  "The page shrank back. Something useless turned up halfway back up.",
+  "Some letters on this page just lit up. Read them in order.",
+  "Something small under the text started blinking. Dots and dashes.",
+  "A row of numbers turned up under the blinking bar.",
+  "One more line turned up under the numbers.",
+];
+export const DONE = "You read the whole page. The secrets tab is yours now: look up.";
+
+pocket.register({ unlocks: [{ id: WHOLE_PAGE, name: "The Whole Page", blurb: "Down, across, flipped, between, blinking, counted and shifted. The tab up top stays lit for you.", model: { shape: "disc", color: "#2fc6b3", accent: "#fff1c9" } }] });
 
 const read = (): Record<string, string> => {
   try {
@@ -26,13 +36,14 @@ export { clues };
 export async function page(step: number) {
   if (step === PAGE_STEPS) {
     pocket.unlock(WHOLE_PAGE);
-    return showSecretMessage("That's the whole page. For now.", 4000);
+    setWholePage(true);
+    return showSecretMessage(DONE, 6000);
   }
   const next = await decryptWithPassword(SEALED_BY_WORD[`page-${step + 1}`], currentDecoderSecret()!);
   const all = { ...read(), [step + 1]: next };
   localStorage.setItem(PAGE_STORE, JSON.stringify(all));
   setClues(all);
-  showSecretMessage(OPENED, 4000);
+  showSecretMessage(NEXT[step], 5000);
 }
 
 const MORSE: Record<string, string> = {
@@ -59,6 +70,15 @@ export function morse(text: string): boolean[] {
   gap(14);
   return out;
 }
+
+export const numbers = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => [...w].map((c) => c.charCodeAt(0) - 96).join(" "))
+    .join("   ");
+
+export const shifted = (text: string) => text.toLowerCase().replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 1) % 26) + 97));
 
 export function spread(text: string, word: string): number[] {
   const want = word.toLowerCase().replace(/[^a-z]/g, "");

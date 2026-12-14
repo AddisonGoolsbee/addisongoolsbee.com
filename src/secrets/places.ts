@@ -11,7 +11,7 @@ const FINDS = [
   { id: "place:standalone", name: "Standalone", blurb: "Opened from your home screen, like an app.", model: { shape: "box", color: "#2fc6b3", accent: "#fff5dc" } },
 ] as const;
 export const EGG_AND_LINT = "Lint and an egg. Not much of a spread. Throw a proper one: say what you would throw.";
-pocket.register({ items: [FINDS[0]], unlocks: [FINDS[1]], recipes: [{ a: "lint", b: "easter-egg", hint: EGG_AND_LINT }] });
+pocket.register({ items: [FINDS[0]], unlocks: [FINDS[1]], uses: [{ item: "easter-egg", with: "lint", hint: EGG_AND_LINT }] });
 
 const isIOS = () => /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 

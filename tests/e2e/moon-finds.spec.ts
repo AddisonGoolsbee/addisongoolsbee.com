@@ -71,7 +71,7 @@ const seed = (page: Page, pocket: string[], moon?: object) =>
 test.describe("moon finds", () => {
   test.use({ access: "none" });
 
-  test("the stage door stays shut without a key, the brass key opens it, and the star inside goes in the pocket", async ({ page }) => {
+  test("the stage door stays shut without a key and with the brass key only carried, the brass key in hand opens it, and the star inside goes in the pocket", async ({ page }) => {
     await seed(page, []);
     await arriveLoft(page);
     const f = (await probe(page, (m) => m.finds())) as Finds;
@@ -79,10 +79,14 @@ test.describe("moon finds", () => {
     await aimAt(page, f.leaf, "stage-door");
     await page.mouse.click(...centre(page));
     await expect.poll(async () => ((await probe(page, (m) => m.finds())) as Finds).rattles, { timeout: 2_000 }).toBe(1);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.clunk");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("locked.rattle");
     await page.waitForTimeout(1200);
     expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
     await page.evaluate(() => (window as unknown as { __pocket: { give(id: string): void } }).__pocket.give("moon-key"));
+    await page.mouse.click(...centre(page));
+    await page.waitForTimeout(1200);
+    expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
+    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("moon-key"));
     await page.mouse.click(...centre(page));
     await expect.poll(async () => ((await probe(page, (m) => m.finds())) as Finds).open, { timeout: 4_000 }).toBe(true);
     expect(await items(page)).not.toContain("moon-key");

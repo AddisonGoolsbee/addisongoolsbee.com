@@ -9,9 +9,9 @@ import { buildPod, buildPodCrater } from "./scene/pod";
 import { buildShoal } from "./scene/shoal";
 import { buildLoft, buildRope, buildRopeFoot } from "./scene/loft";
 import { buildStage } from "./finds/stage";
-import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, plant, plaqueTexture, rockGeometry, withHull } from "./scene/props";
+import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, buildPlaque, plant, plaqueTexture, plinth, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
-import { faceted, jitter, mix, shade, sparkTexture, toon } from "./scene/look";
+import { mix, shade, sparkTexture, toon } from "./scene/look";
 import { MOONLET, MOONLET_SIDE } from "./moonlet";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
@@ -91,7 +91,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const flag = buildFlag();
   scene.add(flag.planted.group);
 
-  const moonlet = buildMoonlet();
+  const moonlet = buildMoonlet(MOONLET.radius);
   scene.add(moonlet);
   yield;
 
@@ -140,7 +140,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   });
   yield;
 
-  const slabGeometry = faceted(new THREE.BoxGeometry(SLAB.width, SLAB.height, SLAB.width).toNonIndexed(), (c, f) => shade(mix("crystal", "starlight", 0.55), jitter(f)));
+  const slabGeometry = plinth(SLAB.width, SLAB.height);
   const towers: Tower[] = [];
   const heights = [1, 2, 3, 2, 1, 3, 2];
   const hengeUp = normalize(HENGE);
@@ -158,17 +158,8 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   });
 
   const plaque = plaqueTexture();
-  const sign = new THREE.Group();
+  const sign = buildPlaque(plaque.texture).group;
   plant(sign, HENGE, scale(SPAWN_HEADING, -1));
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.22, 6), toon({ color: "dusk" }));
-  post.position.y = 0.61;
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ map: plaque.texture, glow: 0.35 }));
-  board.position.set(0, 1.02, 0.09);
-  board.rotation.x = -0.15;
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), toon({ color: "dusk" }));
-  back.position.set(0, 1.02, 0.085);
-  back.rotation.set(-0.15, Math.PI, 0);
-  sign.add(post, board, back);
   scene.add(sign);
   const signBase = scale(hengeUp, surfaceRadius(hengeUp));
 

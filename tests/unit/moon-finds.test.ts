@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { chain } from "../../src/pocket/chain";
-import { createPocket } from "../../src/pocket/core";
 import { STATION_DEFS } from "../../src/worlds/station/pocket";
-import { DOOR_PLACE, FIND, MOON_DEFS, WORLD } from "../../src/worlds/moon/finds/defs";
+import { FIND, MOON_DEFS } from "../../src/worlds/moon/finds/defs";
 import { FAR_THROW, SWING, createDoor, farEnough, passable, rattle, stepDoor } from "../../src/worlds/moon/finds/door";
 import { ROOM } from "../../src/worlds/moon/finds/stage";
 import { LOFT } from "../../src/worlds/moon/scene/loft";
@@ -10,11 +9,6 @@ import { MOONLET, MOONLET_SIDE, orbitCenter } from "../../src/worlds/moon/moonle
 import { DIP, GRAVITY, RADIUS, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { length, surfacePoint } from "../../src/worlds/moon/vec";
 import { GAIT } from "../../src/worlds/moon/gait";
-
-const memory = () => {
-  const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-};
 
 const run = (d: ReturnType<typeof createDoor>, seconds: number) => {
   let angle = 0;
@@ -32,22 +26,6 @@ describe("moon finds", () => {
       expect(d.model, d.id).toBeTruthy();
     }
     expect(mine.map((d) => d.id).sort()).toEqual(Object.values(FIND).sort());
-  });
-
-  it("opens the stage door only with the key held at the door, and spends the key", () => {
-    vi.useFakeTimers();
-    const p = createPocket(memory());
-    p.register(MOON_DEFS);
-    p.enter(WORLD);
-    p.give(FIND.key);
-    p.hold(FIND.key);
-    expect(p.use(true)).toBe(false);
-    p.at(DOOR_PLACE, true);
-    expect(p.use(true)).toBe(true);
-    vi.advanceTimersByTime(1500);
-    expect(p.found(FIND.door)).toBe(true);
-    expect(p.has(FIND.key)).toBe(false);
-    vi.useRealTimers();
   });
 
   it("swings the door open and settles it, and a locked door rattles back to shut", () => {

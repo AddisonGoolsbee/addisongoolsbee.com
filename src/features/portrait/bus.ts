@@ -1,5 +1,6 @@
 import { sfx } from "../../engine/sound";
 import { createSignal } from "solid-js";
+import type { Wreck } from "./simulation";
 
 export interface PortraitSwap {
   finish(): Promise<void>;
@@ -7,7 +8,7 @@ export interface PortraitSwap {
 
 export interface PortraitHandle {
   beginSwap(src: string): PortraitSwap;
-  fling(x: number, y: number): void;
+  blast(): void;
   nudge(): void;
 }
 
@@ -19,12 +20,16 @@ let handle: PortraitHandle | null = null;
 let presses = 0;
 const [prepared, setPrepared] = createSignal(false);
 const [burst, setBurst] = createSignal(false);
-const [explosion, setExplosion] = createSignal<{ x: number; y: number; size: number } | null>(null);
+let wreck: Wreck | null = null;
 
 export const portraitPrepared = prepared;
 export const portraitBurst = burst;
-export const highFiveExplosion = explosion;
-export const explodePortrait = (x: number, y: number, size: number) => setExplosion({ x, y, size });
+export const keepWreck = (w: Wreck) => (wreck = w);
+export const takeWreck = () => {
+  const w = wreck;
+  wreck = null;
+  return w;
+};
 
 export function connectPortrait(h: PortraitHandle) {
   handle = h;
@@ -39,19 +44,21 @@ export const nudgePortrait = () => handle?.nudge();
 
 export function resetPortrait() {
   presses = 0;
+  wreck = null;
   setBurst(false);
   setPrepared(false);
 }
 
-export function highFivePortrait(x: number, y: number) {
+export function highFivePortrait() {
   presses++;
   if (presses === RESTORE_AT) {
     if (handle) sfx("view.reset");
-    return resetPortrait();
+    resetPortrait();
+    return false;
   }
   if (presses === PREPARE_AT) setPrepared(true);
   if (presses !== REVEAL_AT) {
-    handle?.fling(x, y);
+    handle?.blast();
     return false;
   }
   setBurst(true);

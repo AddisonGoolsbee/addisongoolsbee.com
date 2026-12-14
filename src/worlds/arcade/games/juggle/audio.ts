@@ -1,6 +1,6 @@
 import { followMute } from "../../../../engine/audio/context";
 const SCALE = [0, 2, 4, 7, 9];
-const VOLUME = 0.16;
+const VOLUME = 0.5;
 
 export function createSound() {
   let ctx: AudioContext | null = null;
@@ -37,14 +37,14 @@ export function createSound() {
       if (perfect) tone(freq * 2, 0.02, 0.12, "sine", 0.18);
     },
     whiff() {
-      tone(150, 0, 0.12, "square", 0.08, 110);
+      tone(150, 0, 0.12, "square", 0.13, 110);
     },
     added() {
       tone(660, 0, 0.12, "sine", 0.3);
       tone(990, 0.09, 0.18, "sine", 0.3);
     },
     dropped() {
-      tone(220, 0, 0.5, "triangle", 0.5, 70);
+      tone(220, 0, 0.5, "triangle", 0.35, 70);
     },
     bounce(speed: number) {
       tone(90 + speed * 10, 0, 0.08, "sine", Math.min(0.4, speed * 0.08));

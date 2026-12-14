@@ -9,6 +9,7 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
+  Euler,
   Group,
   IcosahedronGeometry,
   Mesh,
@@ -19,8 +20,10 @@ import {
   SRGBColorSpace,
   SphereGeometry,
   TorusGeometry,
+  Vector3,
 } from "three";
 import { color, faceted, hash, paint, rock, stars, toon, withOutline } from "../../engine/style";
+import { assemble, box as slab, chamferBox, lathe, part, rgb, rod } from "../../engine/style/shapes";
 import { BOOTH, CASE, CHUTE, COUNTER, CRANK, END_Z, FLOOR, HOUR, SCALE, SHELVES, SIGN, TABLE, VOID } from "./layout";
 import { SHELF_SPANS } from "./physics";
 
@@ -288,28 +291,53 @@ function chute() {
 
 function counter() {
   const group = new Group();
-  const desk = flat(new BoxGeometry(COUNTER.w, COUNTER.h, COUNTER.d), "#7a5a2e");
-  desk.position.set(COUNTER.x, COUNTER.h / 2, COUNTER.z);
-  const top = flat(new BoxGeometry(COUNTER.w + 0.2, 0.06, COUNTER.d + 0.2), "#b07a45");
-  top.position.set(COUNTER.x, COUNTER.h + 0.03, COUNTER.z);
-  const ledger = flat(new BoxGeometry(0.5, 0.06, 0.36), "#115e59");
-  ledger.position.set(COUNTER.x - 1.4, COUNTER.h + 0.09, COUNTER.z);
-  ledger.rotation.y = 0.3;
-  const bell = new Group();
-  const dome = flat(new SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#d9a35b");
-  const base = flat(new CylinderGeometry(0.13, 0.14, 0.03, 10), "#2a2f42");
-  const plunger = flat(new CylinderGeometry(0.015, 0.015, 0.06, 6), "#d9a35b");
-  plunger.position.y = 0.13;
-  bell.add(dome, base, plunger);
-  bell.position.set(COUNTER.x + 1.5, COUNTER.h + 0.06, COUNTER.z);
-  const sign = new Mesh(new PlaneGeometry(4.4, 0.9), card(["LOST & FOUND"], { w: 1024, h: 210, bg: "#115e59", fg: "#fff5dc", size: 140 }));
-  sign.position.set(COUNTER.x, 3.2, COUNTER.z - 0.1);
+  const { x, z, w, d, h } = COUNTER;
+  const WOOD = rgb("#7a5a2e");
+  const PANEL = rgb("#8d6a38");
+  const TOP = rgb("#b07a45");
+  const DARK = rgb("#3a2a18");
+  const POLE = rgb("#3a4058");
+  const BRASS = rgb("#d9a35b");
+  const ledger = new Euler(0, 0.3, 0);
+  const at = (dx: number, y: number, dz: number) => new Vector3(dx, y, dz).applyEuler(ledger).add(new Vector3(x - 1.4, h + 0.06, z));
+  const parts = [
+    part(chamferBox(w, h - 0.1, d, 0.04), WOOD, { at: [x, 0.1 + (h - 0.1) / 2, z] }),
+    part(slab(w - 0.1, 0.1, d - 0.1), DARK, { at: [x, 0.05, z] }),
+    part(slab(w + 0.06, 0.04, d + 0.06), DARK, { at: [x, h - 0.02, z] }),
+    part(chamferBox(w + 0.2, 0.06, d + 0.2, 0.02), TOP, { at: [x, h + 0.03, z] }),
+    part(chamferBox(0.52, 0.025, 0.38, 0.008), rgb("#115e59"), { at: at(0, 0.0125, 0), rot: ledger }),
+    part(chamferBox(4.56, 1.04, 0.05, 0.02), rgb("#2a2f42"), { at: [x, 3.2, z - 0.13] }),
+  ];
+  for (const s of [-1, 1]) parts.push(part(slab(0.24, 0.02, 0.34), rgb("paper"), { at: at(s * 0.125, 0.035, 0), rot: new Euler(0, 0.3, -s * 0.07, "YXZ") }));
+  const panel = (w - 0.5) / 3;
+  for (let i = -1; i <= 1; i++) parts.push(part(chamferBox(panel - 0.12, h - 0.42, 0.04, 0.012), PANEL, { at: [x + i * (panel + 0.04), 0.58, z + d / 2 + 0.02] }));
   for (const s of [-1, 1]) {
-    const pole = flat(new BoxGeometry(0.1, 3.6, 0.1), "#3a4058");
-    pole.position.set(COUNTER.x + s * 2.3, 1.8, COUNTER.z - 0.15);
-    group.add(pole);
+    const px = x + s * 2.3;
+    parts.push(
+      part(rod(0.05, 3.6, 8, 0.015), POLE, { at: [px, 1.8, z - 0.15] }),
+      part(lathe([[0, 0], [0.12, 0], [0.12, 0.05], [0.07, 0.1], [0, 0.1]], 8, Math.PI / 8), POLE, { at: [px, 0, z - 0.15] }),
+      part(lathe([[0, 0], [0.06, 0.02], [0.08, 0.07], [0.05, 0.12], [0, 0.14]], 8), BRASS, { at: [px, 3.6, z - 0.15] }),
+    );
   }
-  group.add(desk, top, ledger, bell, sign);
+  group.add(withOutline(new Mesh(assemble(parts), toon("#ffffff", { vertexColors: true }))));
+  const bell = new Group();
+  bell.add(
+    withOutline(
+      new Mesh(
+        assemble([
+          part(lathe([[0, 0], [0.14, 0], [0.135, 0.025], [0, 0.03]], 10), rgb("#2a2f42")),
+          part(lathe([[0, 0.03], [0.115, 0.03], [0.11, 0.07], [0.085, 0.115], [0.045, 0.135], [0, 0.14]], 10), BRASS),
+          part(rod(0.012, 0.05, 6, 0), BRASS, { at: [0, 0.16, 0] }),
+          part(lathe([[0, 0], [0.03, 0], [0.03, 0.015], [0, 0.02]], 8), BRASS, { at: [0, 0.185, 0] }),
+        ]),
+        toon("#ffffff", { vertexColors: true }),
+      ),
+    ),
+  );
+  bell.position.set(x + 1.5, h + 0.06, z);
+  const sign = new Mesh(new PlaneGeometry(4.4, 0.9), card(["LOST & FOUND"], { w: 1024, h: 210, bg: "#115e59", fg: "#fff5dc", size: 140 }));
+  sign.position.set(x, 3.2, z - 0.1);
+  group.add(bell, sign);
   return { group, bell };
 }
 

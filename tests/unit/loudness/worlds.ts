@@ -1,0 +1,328 @@
+import { sharedAudio } from "../../../src/engine/audio";
+import { acquireSound, clunk, glug, releaseSound, slosh } from "../../../src/engine/props/jug/sound";
+import { createSynth } from "../../../src/engine/rig/synth";
+import { createSound as backstage } from "../../../src/features/backstage/sound";
+import { createSound as collapse } from "../../../src/features/collapse/sound";
+import { band, beatAt, ding, knock, playNote, VOLUME } from "../../../src/features/party/band";
+import { compose, type StageId } from "../../../src/features/party/slots";
+import { bpm } from "../../../src/features/party/timeline";
+import { ring } from "../../../src/secrets/spots/Bell";
+import { playMoon, playSpectrum, ROWS } from "../../../src/secrets/spots/Jukebox";
+import { createSound as desk } from "../../../src/worlds/desk/sound";
+import { createSound as galaxy } from "../../../src/worlds/galaxy/sound";
+import { createSound as inside } from "../../../src/worlds/inside/sound";
+import { createSound as lab } from "../../../src/worlds/lab/sound";
+import { createSound as lost } from "../../../src/worlds/lost/sound";
+import { createSound as moon, type Surface } from "../../../src/worlds/moon/sound";
+import { StationSound, type Cue } from "../../../src/worlds/station/sound";
+import { VaultAudio, type Sound as VaultSound } from "../../../src/worlds/vault/audio";
+import type { Category, Entry } from "./kit";
+
+const HERE = { x: 0, y: 0, z: 0 };
+
+const seeded = (id: string) => {
+  let s = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483646, 7) + 1;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+};
+
+const steady = (e: Entry): Entry => ({
+  ...e,
+  fire: () => {
+    const random = Math.random;
+    Math.random = seeded(e.id);
+    const stop = e.fire();
+    return () => {
+      if (typeof stop === "function") stop();
+      Math.random = random;
+    };
+  },
+});
+
+const group =
+  <S>(name: string, make: () => S, close: (s: S) => void) =>
+  (id: string, category: Category, run: (s: S) => void, seconds?: number): Entry => ({
+    id: `${name}.${id}`,
+    category,
+    seconds,
+    fire: () => {
+      const s = make();
+      run(s);
+      return () => close(s);
+    },
+  });
+
+const moonOf = group(
+  "moon",
+  () => {
+    const s = moon();
+    s.unlock();
+    return s;
+  },
+  (s) => s.close(),
+);
+const SURFACES: Surface[] = ["dust", "stone", "metal", "wood", "moonlet", "rung"];
+const moonEntries: Entry[] = [
+  ...SURFACES.map((f) => moonOf(`step.${f}`, "impact", (s) => s.step(f, 1, 1))),
+  moonOf("jump", "impact", (s) => s.jump()),
+  moonOf("land", "impact", (s) => s.land(5)),
+  moonOf("kick", "impact", (s) => s.kick(4)),
+  moonOf("knock", "feedback", (s) => s.knock()),
+  moonOf("plant", "event", (s) => s.plant()),
+  moonOf("wheel", "feedback", (s) => s.wheel()),
+  moonOf("latch", "feedback", (s) => s.latch()),
+  moonOf("creak", "impact", (s) => s.creak()),
+  moonOf("clang", "impact", (s) => s.clang(3)),
+  moonOf("jug", "feedback", (s) => s.jug(2)),
+  moonOf("tune", "event", (s) => s.tune()),
+  moonOf("found", "feedback", (s) => s.found()),
+  moonOf("tick", "tick", (s) => s.tick()),
+  moonOf("cancel", "feedback", (s) => s.cancel()),
+  moonOf("fizzle", "feedback", (s) => s.fizzle()),
+  moonOf("boing", "impact", (s) => s.boing()),
+  moonOf("whoosh", "event", (s) => s.whoosh(1.2)),
+];
+
+const stationOf = group(
+  "station",
+  () => {
+    const s = new StationSound();
+    s.wake();
+    return s;
+  },
+  (s) => s.close(),
+);
+const STATION: [Cue, Category][] = [
+  ["click", "tick"],
+  ["stop", "feedback"],
+  ["clunk", "impact"],
+  ["bolt", "feedback"],
+  ["deny", "feedback"],
+  ["relief", "event"],
+  ["equal", "feedback"],
+  ["rumble", "event"],
+  ["breaker", "feedback"],
+  ["trip", "event"],
+  ["dead", "feedback"],
+  ["pry", "feedback"],
+  ["clatter", "impact"],
+  ["pickup", "feedback"],
+  ["whoosh", "event"],
+  ["thud", "impact"],
+  ["chirp", "feedback"],
+  ["purr", "feedback"],
+  ["beep", "tick"],
+  ["spin", "feedback"],
+  ["launch", "event"],
+];
+const stationEntries: Entry[] = [
+  ...STATION.map(([c, k]) => stationOf(c, k, (s) => s.play(c, 1))),
+  stationOf("hiss", "ambience", (s) => s.setHiss(1), 4),
+  stationOf("hum", "ambience", (s) => s.setHum(1), 4),
+];
+
+const deskOf = group(
+  "desk",
+  () => {
+    const s = desk();
+    s.unlock();
+    return s;
+  },
+  (s) => s.dispose(),
+);
+const deskEntries: Entry[] = [
+  deskOf("bed", "ambience", () => {}, 4),
+  deskOf("key", "typing", (s) => s.key(3, 2)),
+  deskOf("button", "feedback", (s) => s.button(true)),
+  deskOf("lamp", "feedback", (s) => s.lamp()),
+  deskOf("notch", "tick", (s) => s.notch()),
+  deskOf("take", "feedback", (s) => s.take()),
+  deskOf("tick", "tick", (s) => s.tick(2)),
+  deskOf("impact", "impact", (s) => s.impact(8, 1)),
+  deskOf("buzz", "ambience", (s) => s.buzz(1), 4),
+];
+
+const insideOf = group(
+  "inside",
+  () => {
+    const s = inside();
+    s.unlock();
+    return s;
+  },
+  (s) => s.dispose(),
+);
+const insideEntries: Entry[] = [
+  insideOf("bed", "ambience", () => {}, 4),
+  insideOf("pop", "feedback", (s) => s.pop()),
+  insideOf("creak", "impact", (s) => s.creak()),
+  insideOf("crack", "event", (s) => s.crack()),
+  insideOf("click", "tick", (s) => s.click()),
+  insideOf("gush", "event", (s) => s.gush()),
+  insideOf("plunge", "impact", (s) => s.plunge()),
+  insideOf("surface", "impact", (s) => s.surface()),
+  insideOf("take", "feedback", (s) => s.take()),
+  insideOf("impact", "impact", (s) => s.impact(8, 1)),
+];
+
+const lostOf = group(
+  "lost",
+  () => {
+    const s = lost();
+    s.unlock();
+    return s;
+  },
+  (s) => s.dispose(),
+);
+const lostEntries: Entry[] = [
+  lostOf("bed", "ambience", () => {}, 4),
+  lostOf("turning", "ambience", (s) => s.turning(0.4), 4),
+  lostOf("ratchet", "tick", (s) => s.ratchet()),
+  lostOf("creak", "impact", (s) => s.creak(0.5)),
+  lostOf("balanced", "event", (s) => s.balanced()),
+  lostOf("lid", "impact", (s) => s.lid()),
+  lostOf("bell", "event", (s) => s.bell()),
+  lostOf("gone", "event", (s) => s.gone()),
+  lostOf("clatter", "impact", (s) => s.clatter()),
+  lostOf("take", "feedback", (s) => s.take()),
+  lostOf("grow", "event", (s) => s.grow(), 4),
+  lostOf("impact", "impact", (s) => s.impact(6, 1)),
+];
+
+const labOf = group(
+  "lab",
+  () => {
+    const s = lab();
+    s.unlock();
+    return s;
+  },
+  (s) => s.dispose(),
+);
+const labEntries: Entry[] = [labOf("impact", "impact", (s) => s.impact(8, 1)), labOf("whoosh", "impact", (s) => s.whoosh())];
+
+const galaxyOf = group("galaxy", galaxy, (s) => s.dispose());
+const galaxyEntries: Entry[] = [
+  galaxyOf("jump", "impact", (s) => s.jump()),
+  galaxyOf("long", "impact", (s) => s.long()),
+  galaxyOf("high", "impact", (s) => s.high()),
+  galaxyOf("spin", "impact", (s) => s.spin()),
+  galaxyOf("pound", "impact", (s) => s.pound()),
+  galaxyOf("slam", "impact", (s) => s.slam(1)),
+  galaxyOf("kick", "impact", (s) => s.kick()),
+  galaxyOf("land", "impact", (s) => s.land(5)),
+  galaxyOf("bounce", "impact", (s) => s.bounce()),
+  galaxyOf("bloom", "feedback", (s) => s.bloom()),
+  galaxyOf("lit", "event", (s) => s.lit()),
+  galaxyOf("glint", "feedback", (s) => s.glint(1)),
+  galaxyOf("die", "event", (s) => s.die()),
+  galaxyOf("crumble", "impact", (s) => s.crumble()),
+  galaxyOf("click", "tick", (s) => s.click()),
+  galaxyOf("petal", "feedback", (s) => s.petal(true)),
+];
+
+const vaultOf = group(
+  "vault",
+  () => {
+    const s = new VaultAudio();
+    s.wake();
+    return s;
+  },
+  (s) => s.destroy(),
+);
+const VAULT: [VaultSound, Category][] = [
+  ["tick", "tick"],
+  ["set", "feedback"],
+  ["rattle", "feedback"],
+  ["bolt", "impact"],
+  ["hiss", "event"],
+  ["ratchet", "feedback"],
+  ["swing", "event"],
+  ["thud", "impact"],
+  ["step", "impact"],
+  ["creak", "impact"],
+  ["bang", "impact"],
+  ["slide", "impact"],
+  ["thump", "impact"],
+  ["clap", "feedback"],
+  ["iris", "event"],
+  ["odometer", "tick"],
+  ["lamp", "feedback"],
+  ["chirp", "feedback"],
+  ["rung", "feedback"],
+  ["hatch", "event"],
+  ["whoosh", "event"],
+];
+const vaultEntries: Entry[] = [vaultOf("bed", "ambience", () => {}, 6), ...VAULT.map(([v, k]) => vaultOf(v, k, (s) => s.play(v, 1), v === "swing" ? 5 : undefined))];
+
+const jugOf = group(
+  "jug",
+  () => {
+    acquireSound();
+    return null;
+  },
+  () => releaseSound(),
+);
+const jugEntries: Entry[] = [
+  jugOf("clunk", "impact", () => clunk(5, 0.5, HERE)),
+  jugOf("slosh", "impact", () => slosh(0.8, 0.5, HERE)),
+  jugOf("glug", "impact", () => glug(0.8, 0.5, HERE)),
+];
+
+const backstageOf = group("backstage", backstage, (s) => s.close());
+const backstageEntries: Entry[] = [
+  backstageOf("breaker", "feedback", (s) => s.breaker(true)),
+  backstageOf("tally", "feedback", (s) => s.tally()),
+  backstageOf("bump", "impact", (s) => s.bump(0.6, false)),
+  backstageOf("bump heavy", "impact", (s) => s.bump(0.6, true)),
+  backstageOf("knock", "impact", (s) => s.knock()),
+  backstageOf("latch", "feedback", (s) => s.latch()),
+  backstageOf("creak", "impact", (s) => s.creak()),
+  backstageOf("thud", "impact", (s) => s.thud()),
+];
+
+const collapseOf = group("collapse", collapse, (s) => s.close());
+const collapseEntries: Entry[] = [
+  collapseOf("clack", "feedback", (s) => s.clack()),
+  collapseOf("ping", "feedback", (s) => s.ping()),
+  collapseOf("thud", "impact", (s) => s.thud(0.8)),
+  collapseOf("tick", "tick", (s) => s.tick()),
+  collapseOf("crack", "event", (s) => s.crack()),
+  collapseOf("whoosh", "event", (s) => s.whoosh()),
+];
+
+const partyOf = group("party", () => createSynth({ get ctx() { return sharedAudio(); } }, VOLUME), (s) => s.dispose());
+const music = (stage: StageId) => (s: ReturnType<typeof createSynth>) => {
+  const layers = compose([band]).layers;
+  const step = 60 / bpm(0) / 4;
+  for (let i = 0; i < 64; i++) {
+    const beat = beatAt(i, { t: 0, beat: i / 4, bar: Math.floor(i / 16), stage, progress: 0.5, level: 0, reduced: false });
+    for (const l of layers) for (const n of l.play(beat) ?? []) playNote(s, n, l.gain, i * step);
+  }
+};
+const partyEntries: Entry[] = [
+  partyOf("music globe", "music", music("globe"), 6),
+  partyOf("music swarm", "music", music("swarm"), 6),
+  partyOf("ball knock", "impact", (s) => knock(s, 400, 8)),
+  partyOf("ball kick", "feedback", (s) => ding(s, 2)),
+];
+
+const site = (id: string, category: Category, play: (ctx: AudioContext) => void, seconds?: number): Entry => ({ id, category, seconds, fire: () => void play(sharedAudio()!) });
+const spots: Entry[] = [
+  { id: "card.bell", category: "feedback", fire: () => void ring(0.5) },
+  site("jukebox moon tune", "music", (ctx) => playMoon(ctx), 4),
+  site("jukebox spectrum", "music", (ctx) => playSpectrum(ctx, Array.from({ length: 30 }, (_, c) => Array.from({ length: ROWS }, (_, r) => (r + c) % 3 === 0))), 3),
+];
+
+export const worlds: Entry[] = [
+  ...moonEntries,
+  ...stationEntries,
+  ...deskEntries,
+  ...insideEntries,
+  ...lostEntries,
+  ...labEntries,
+  ...galaxyEntries,
+  ...vaultEntries,
+  ...jugEntries,
+  ...backstageEntries,
+  ...collapseEntries,
+  ...partyEntries,
+  ...spots,
+].map(steady);

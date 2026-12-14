@@ -29,11 +29,11 @@ const hash = (n: number) => (((Math.sin(n * 91.7) * 47453.13) % 1) + 1) % 1;
 const layers: MusicSlot[] = [
   {
     id: "pad",
-    play: (b) => (b.step === 0 ? b.chord.map((s) => ({ freq: semitone(s, -1), at: 0, dur: 1.9, gain: 0.05, type: "triangle", attack: 0.4 })) : null),
+    play: (b) => (b.step === 0 ? b.chord.map((s) => ({ freq: semitone(s, -1), at: 0, dur: 1.9, gain: 0.17, type: "triangle", attack: 0.4 })) : null),
   },
   {
     id: "hat",
-    play: (b) => (!b.time.reduced && b.step % 4 === 2 ? [{ freq: 8000, at: 0, dur: 0.04, gain: 0.05, type: "noise" }] : null),
+    play: (b) => (!b.time.reduced && b.step % 4 === 2 ? [{ freq: 8000, at: 0, dur: 0.04, gain: 0.17, type: "noise" }] : null),
   },
   {
     id: "kick",
@@ -82,6 +82,12 @@ export interface Voice {
   tone(freq: number, o: { dur: number; type: OscillatorType; gain: number; to?: number; attack?: number; at: number }): void;
   noise(o: { dur: number; gain: number; freq: number; to?: number; at: number }): void;
 }
+
+export const VOLUME = 0.272;
+
+export const knock = (voice: Voice, freq: number, speed: number) => voice.tone(freq, { dur: 0.09, type: "triangle", gain: Math.min(2.7, speed / 4.1), at: 0 });
+
+export const ding = (voice: Voice, index: number) => voice.tone(660 + 220 * (index % 5), { dur: 0.12, type: "sine", gain: 0.95, at: 0 });
 
 export function playNote(voice: Voice, n: Note, gain: number, offset: number, rate = 1) {
   const g = n.gain * gain;

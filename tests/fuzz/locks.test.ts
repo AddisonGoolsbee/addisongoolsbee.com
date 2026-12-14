@@ -11,6 +11,9 @@ import { pressAll, type Pressed } from "./kit/locks";
 import { headlessRealm, realmProbe } from "./kit/realm";
 import { grantAll, openMoon } from "./places/moon";
 import { nearVault } from "./places/vault-things";
+import { pocket } from "../../src/pocket";
+import { lockOpen, syncKeys } from "../../src/pocket/locks";
+import { holdKey } from "./kit/keys";
 
 const kind = (id: string) => id.replace(/[-:]\d+$/, "").replace(/^prop-.*/, "prop");
 
@@ -36,9 +39,8 @@ function pass(place: keyof typeof OPEN, keys: boolean, only?: string[]) {
   return out;
 }
 
-const LOCKED: Record<string, string[]> = { moon: ["wheel", "stage-door"], vault: ["/arcade"], galaxy: [], station: ["pod-handle"] };
-// L1 (bugs-fuzz.md): pushing the vault's arcade cabinet screen without the freight key does nothing at all.
-const SILENT_LOCKS: Record<string, string[]> = { moon: [], vault: ["/arcade"], galaxy: [], station: [] };
+const LOCKED: Record<string, string[]> = { moon: ["wheel", "stage-door", "lock:moon-hatch", "lock:moon-pad"], vault: ["/arcade", "lock:vault-freight"], galaxy: [], station: ["pod-handle"] };
+const SILENT_LOCKS: Record<string, string[]> = { moon: [], vault: [], galaxy: [], station: [] };
 
 describe("locked things answer when you have no key", () => {
   for (const place of ["moon", "vault", "station"] as const)
@@ -87,4 +89,38 @@ describe("the vault freight lift without its key", () => {
     p.dispose();
     expect(left).toEqual([]);
   });
+});
+
+const SITES = { moon: ["moon-hatch", "moon-pad"], vault: ["vault-freight"] } as const;
+const HANDS = { empty: "with the key only in the pocket", wrong: "with the wrong thing in hand", right: "with the right key in hand" } as const;
+
+describe("a lock opens only for the key in your hand", () => {
+  for (const place of Object.keys(SITES) as (keyof typeof SITES)[])
+    for (const hand of Object.keys(HANDS) as (keyof typeof HANDS)[])
+      it(`${place}: every padlock, used ${HANDS[hand]}, ${hand === "right" ? "opens" : "stays shut and shows it"}`, () => {
+        localStorage.clear();
+        sessionStorage.clear();
+        window.dispatchEvent(new StorageEvent("storage", { key: null }));
+        forget();
+        grantAll();
+        syncKeys();
+        pocket.give("lint");
+        const p = OPEN[place](true);
+        const ids: string[] = SITES[place].map((id) => `lock:${id}`);
+        const rows = pressAll(p, (t) => ids.includes(t.id), {
+          drop: place === "vault" ? "KeyE" : "KeyQ",
+          near: (t) => {
+            if (place === "vault") nearVault(p)(t);
+            const lock = t.id.slice(5);
+            if (hand === "right") holdKey(lock);
+            else pocket.hold(hand === "wrong" ? "lint" : null);
+          },
+        });
+        const open = SITES[place].map((id) => lockOpen(id));
+        console.log(place, hand, JSON.stringify(rows.map((r) => ({ id: r.id, what: r.changes.slice(0, 3).join(" ") }))), open);
+        p.dispose();
+        expect(rows.map((r) => r.id).sort()).toEqual([...ids].sort());
+        expect(open).toEqual(SITES[place].map(() => hand === "right"));
+        if (hand !== "right") expect(rows.filter((r) => !r.enabled || !r.changes.length).map((r) => r.id)).toEqual([]);
+      });
 });

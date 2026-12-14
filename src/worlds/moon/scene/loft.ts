@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CARD_HEIGHT, CARD_WIDTH, LOFT_REACH, type CardLayout } from "../terrain";
-import { faceted, jitter, mix, radialTexture, shade, toon, type Tint } from "./look";
+import { col, faceted, jitter, mix, radialTexture, shade, toon, type Tint } from "./look";
+import { assemble, chamferBox, lathe as spun, part, ring, rod, tube } from "../../../engine/style/shapes";
 
 export const BATTEN = 0.3;
 export const RAIL = 0.2;
@@ -191,9 +192,15 @@ export function buildLoft(layout: CardLayout) {
   arm.scale.z = armFrom.distanceTo(armTo) + 0.1;
   arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), armTo.clone().sub(armFrom).normalize());
   group.add(arm);
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 5, 12), steel);
+  const wheel = new THREE.Mesh(
+    assemble([
+      part(spun([[0, -0.07], [0.27, -0.07], [0.28, -0.05], [0.2, -0.015], [0.2, 0.015], [0.28, 0.05], [0.27, 0.07], [0, 0.07]], 16, Math.PI / 16), STEEL, { jitter: 0.05 }),
+      part(rod(0.05, 0.2, 8), mix("dusk", "ink", 0.3)),
+    ]),
+    toon({ vertexColors: true }),
+  );
   wheel.position.copy(at(0, LOFT_REACH, deck + pulley - 0.22));
-  wheel.rotation.y = Math.PI / 2;
+  wheel.rotation.set(0, 0, Math.PI / 2);
   group.add(wheel);
   const bag = new THREE.Mesh(lumpy(0.32, WOOD, 3), toon({ vertexColors: true }));
   bag.scale.set(1, 0.8, 1.25);
@@ -227,21 +234,30 @@ export function buildLoft(layout: CardLayout) {
 
 export function buildRopeFoot() {
   const group = new THREE.Group();
-  const wood = toon({ color: WOOD });
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.3, 6), wood);
-  post.position.y = 0.6;
-  group.add(post);
-  const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.08), toon({ color: STEEL }));
-  cleat.position.set(0, 0.95, 0.1);
-  group.add(cleat);
-  const bag = new THREE.Mesh(lumpy(0.3, WOOD, 7), toon({ vertexColors: true }));
-  bag.scale.set(1, 0.75, 1.2);
-  bag.position.set(0.42, 0.2, 0.15);
-  group.add(bag);
-  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 4, 12), toon({ color: HEMP }));
-  coil.rotation.x = Math.PI / 2;
-  coil.position.set(-0.38, 0.05, 0.2);
-  group.add(coil);
+  const steel = STEEL;
+  const coil: THREE.Vector3[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * Math.PI * 2 * 2.6;
+    const r = 0.2 + 0.025 * Math.sin(i * 1.3);
+    coil.push(new THREE.Vector3(-0.42 + Math.cos(a) * r, 0.035 + (i / 40) * 0.07, 0.22 + Math.sin(a) * r));
+  }
+  coil.push(new THREE.Vector3(-0.2, 0.12, 0.15), new THREE.Vector3(-0.08, 0.5, 0.1), new THREE.Vector3(0, 0.95, 0.13));
+  const geometry = assemble([
+    part(spun([[0, -0.08], [0.1, -0.08], [0.1, 1.2], [0.085, 1.26], [0.05, 1.29], [0, 1.29]], 8, Math.PI / 8), col(WOOD), { jitter: 0.06 }),
+    part(rod(0.108, 0.06, 8), steel, { at: [0, 0.22, 0] }),
+    part(rod(0.108, 0.06, 8), steel, { at: [0, 1.08, 0] }),
+    part(ring(0.05, 0.014, 4, 12), steel, { at: [0, 1.33, 0], rot: [0, Math.PI / 2, 0] }),
+    part(rod(0.02, 0.06, 6), steel, { at: [0, 1.285, 0] }),
+    part(chamferBox(0.34, 0.065, 0.07, 0.018), steel, { at: [0, 0.95, 0.16] }),
+    part(rod(0.018, 0.06, 6), steel, { at: [-0.08, 0.95, 0.11], rot: [Math.PI / 2, 0, 0] }),
+    part(rod(0.018, 0.06, 6), steel, { at: [0.08, 0.95, 0.11], rot: [Math.PI / 2, 0, 0] }),
+    part(tube(coil, 0.035, 90, 5), col(HEMP), { jitter: 0.05 }),
+    part(chamferBox(0.5, 0.17, 0.3, 0.07), col(HEMP), { at: [0.4, 0.085, 0.12], rot: [0, 0.35, 0], jitter: 0.08 }),
+    part(chamferBox(0.48, 0.16, 0.29, 0.07), shade(HEMP, 0.88), { at: [0.38, 0.24, 0.1], rot: [0, -0.2, 0.04], jitter: 0.08 }),
+    part(rod(0.03, 0.08, 6), shade(HEMP, 0.7), { at: [0.6, 0.24, 0.145], rot: [0, -0.2, Math.PI / 2] }),
+    part(rod(0.03, 0.08, 6), shade(HEMP, 0.7), { at: [0.62, 0.085, 0.04], rot: [0, 0.35, Math.PI / 2] }),
+  ]);
+  group.add(new THREE.Mesh(geometry, toon({ vertexColors: true })));
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 2.6, 6), new THREE.MeshBasicMaterial({ visible: false }));
   grip.position.y = 1.4;
   group.add(grip);

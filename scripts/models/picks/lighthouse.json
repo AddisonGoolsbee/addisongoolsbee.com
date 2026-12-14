@@ -1,0 +1,8 @@
+{
+ "lighthouse": [
+  { "name": "tower-shell", "path": "3.9" },
+  { "name": "lantern-frame", "path": "3.10" },
+  { "name": "tower", "path": "3.11", "inplace": true, "frame": "3.11", "camAt": [3.5, 1.7, 14.2] },
+  { "name": "tower-far", "path": "3.11", "inplace": true, "frame": "3.11", "camAt": [-7, 3.5, 11] }
+ ]
+}

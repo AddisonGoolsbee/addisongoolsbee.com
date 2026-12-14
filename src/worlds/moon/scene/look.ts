@@ -7,6 +7,7 @@ export const SUN = new THREE.Vector3(...normalize([-0.75, 0.5, 0.45]));
 const CARD = new THREE.Vector3(...CARD_DIR);
 
 export type Tint = PaletteName | [number, number, number];
+export const col = (t: Tint): [number, number, number] => (typeof t === "string" ? rgb(t) : t);
 export const tint = (t: Tint) => new THREE.Vector3(...(typeof t === "string" ? rgb(t) : t));
 export const mix = (a: Tint, b: Tint, k: number): [number, number, number] => {
   const x = tint(a);

@@ -6,6 +6,7 @@ export type Surface = "dust" | "stone" | "metal" | "wood" | "moonlet" | "rung";
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
 const LEVEL = 0.22;
+const STEP: Record<Surface, number> = { dust: 26.3, stone: 27.7, metal: 26, wood: 26.3, moonlet: 26.7, rung: 30.4 };
 
 export function createSound() {
   let ctx: AudioContext | null = null;
@@ -26,9 +27,14 @@ export function createSound() {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   };
 
-  const out = (at?: XYZ) => {
+  const out = (at?: XYZ, db = 0) => {
     ensure();
-    return master && audio.place(master, at);
+    const placed = master && audio.place(master, at);
+    if (!ctx || !placed || !db) return placed;
+    const g = ctx.createGain();
+    g.gain.value = 10 ** (db / 20);
+    g.connect(placed);
+    return g;
   };
 
   const envelope = (gain: GainNode, at: number, peak: number, attack: number, decay: number) => {
@@ -76,7 +82,7 @@ export function createSound() {
   };
 
   const step = (surface: Surface, side: number, pace: number) => {
-    const o = out();
+    const o = out(undefined, STEP[surface]);
     const k = 0.75 + 0.25 * Math.min(1, pace);
     const v = k * rand(0.8, 1.1);
     const pan = side * 0.12;
@@ -122,27 +128,27 @@ export function createSound() {
     hold: (reason: string, on: boolean) => audio.hold(reason, on),
     step,
     jump() {
-      burst(out(), "lowpass", 500, 0.8, 0.07, 0.3, 1800);
+      burst(out(undefined, 37), "lowpass", 500, 0.8, 0.07, 0.3, 1800);
     },
     land(speed: number) {
       const k = Math.min(1, speed / 7);
-      const o = out();
+      const o = out(undefined, 10.4);
       burst(o, "lowpass", 700, 0.7, 0.06 + 0.22 * k, 0.22 + 0.2 * k);
       tone(o, "sine", 110, 45, 0.12 + 0.3 * k, 0.28);
     },
     kick(speed: number, at?: XYZ) {
       const k = Math.min(1, speed / 6);
-      const o = out(at);
+      const o = out(at, 10.8);
       tone(o, "triangle", rand(190, 230), 70, 0.25 + 0.3 * k, 0.18);
       burst(o, "bandpass", rand(1200, 1600), 2, 0.12 * k, 0.12);
     },
     knock(at?: XYZ) {
-      const o = out(at);
+      const o = out(at, 4.4);
       tone(o, "sine", 520, 380, 0.3, 0.6);
       tone(o, "sine", 780, 600, 0.15, 0.5, 0.02);
     },
     plant(at?: XYZ) {
-      const o = out(at);
+      const o = out(at, 14.2);
       tone(o, "triangle", 160, 60, 0.4, 0.25);
       burst(o, "lowpass", 900, 0.8, 0.2, 0.3);
       tone(o, "sine", 660, 880, 0.08, 0.25, 0.12);
@@ -160,62 +166,66 @@ export function createSound() {
       tone(o, "triangle", 900, 860, 0.08, 0.12, 0.16);
     },
     wheel(at?: XYZ) {
-      const o = out(at);
+      const o = out(at, 26.2);
       for (let i = 0; i < 6; i++) tone(o, "square", 1300 + i * 90, 900, 0.025, 0.05, i * 0.2);
     },
     refuse() {
       sfx("locked.rattle");
     },
     latch(at?: XYZ) {
-      const o = out(at);
+      const o = out(at, 14.1);
       tone(o, "square", 240, 120, 0.12, 0.12);
       tone(o, "triangle", 1800, 1500, 0.08, 0.25, 0.03);
     },
     creak(at?: XYZ) {
-      tone(out(at), "sawtooth", 90, 140, 0.05, 1.1);
+      tone(out(at, 21.7), "sawtooth", 90, 140, 0.05, 1.1);
     },
     clang(strength: number, at?: XYZ) {
       const k = Math.min(1, strength / 4);
-      const o = out(at);
+      const o = out(at, 7.3);
       [1, 2.76, 5.4].forEach((m, i) => tone(o, "triangle", 180 * m, 175 * m, (0.3 * k) / (i + 1), 0.7 - i * 0.15));
       tone(o, "sine", 70, 40, 0.4 * k, 0.5);
     },
     jug(index: number, at?: XYZ) {
       const f = 196 * Math.pow(2, SCALE[index % SCALE.length] / 12);
-      const o = out(at);
+      const o = out(at, 4.7);
       tone(o, "sine", f * 1.25, f, 0.35, 0.5);
       tone(o, "sine", f * 2.01, f * 2, 0.08, 0.35);
       burst(o, "bandpass", f * 3, 6, 0.05, 0.15);
     },
     tune() {
-      const o = out();
+      const o = out(undefined, 6.7);
       [0, 2, 4, 5, 6, 7].forEach((n, i) => {
         const f = 196 * Math.pow(2, SCALE[n] / 12);
         tone(o, "sine", f * 1.25, f, 0.3, 0.6, i * 0.16);
       });
     },
     found() {
-      const o = out();
+      const o = out(undefined, 9.5);
       [660, 880, 1320].forEach((f, i) => tone(o, "sine", f, f * 0.99, 0.12, 0.35, i * 0.09));
     },
     tick() {
-      tone(out(), "square", 1250, 1150, 0.04, 0.06);
+      tone(out(undefined, 17.4), "square", 1250, 1150, 0.04, 0.06);
     },
     cancel() {
-      tone(out(), "triangle", 520, 260, 0.12, 0.22);
+      tone(out(undefined, 18.5), "triangle", 520, 260, 0.12, 0.22);
     },
     fizzle() {
       const o = out();
-      [0, 0.09, 0.22].forEach((d, i) => tone(o, "square", 340 - i * 70, 110, 0.05 / (i + 1), 0.07, d));
-      burst(o, "highpass", 2600, 0.7, 0.06, 0.3, 900);
+      for (const d of [0, 0.17]) {
+        tone(o, "square", 104, 98, 0.44, 0.12, d);
+        tone(o, "square", 147, 139, 0.29, 0.12, d);
+      }
+      tone(o, "sawtooth", 180, 40, 0.37, 0.55, 0.36);
+      for (let i = 0; i < 4; i++) burst(o, "bandpass", rand(1800, 3200), 4, 0.37, 0.015, undefined, 0.38 + i * rand(0.05, 0.09));
     },
     boing(at?: XYZ) {
-      const o = out(at);
+      const o = out(at, 6.9);
       tone(o, "sine", 160, 640, 0.35, 0.5);
       tone(o, "triangle", 320, 1280, 0.12, 0.45, 0.03);
     },
     whoosh(duration: number) {
-      burst(out(), "bandpass", 300, 1.5, 0.25, duration, 90);
+      burst(out(undefined, 29.6), "bandpass", 300, 1.5, 0.25, duration, 90);
     },
     close() {
       master?.disconnect();

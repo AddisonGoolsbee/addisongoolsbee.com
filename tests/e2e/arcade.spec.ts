@@ -57,7 +57,7 @@ type Probe = {
   thrown(): number;
   aim(part: string): void;
   oddities(): Oddities;
-  dock(): { ride: string; pod: number; swing: number; seat: number[] };
+  dock(): { ride: string; pod: number; swing: number; locked: boolean; seat: number[] };
   standDock(distance: number): void;
   standFoot(): void;
 };
@@ -102,17 +102,31 @@ async function center(page: Page) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+const locked = (page: Page) => page.evaluate(() => !!document.pointerLockElement);
+
+async function capture(page: Page) {
+  if (await locked(page)) return;
+  const c = await center(page);
+  await page.mouse.click(c.x, c.y);
+  await expect.poll(() => locked(page)).toBe(true);
+}
+
+async function clickRoom(page: Page, c: { x: number; y: number }) {
+  await capture(page);
+  await page.mouse.click(c.x, c.y);
+}
+
 async function clickAhead(page: Page) {
   const c = await center(page);
   await page.mouse.move(c.x, c.y);
-  await page.mouse.click(c.x, c.y);
+  await clickRoom(page, c);
 }
 
 async function pressAt(page: Page, key: string) {
   const c = await center(page);
   await page.mouse.move(c.x, c.y);
   await expect(room(page)).toHaveAttribute("data-hover", key);
-  await page.mouse.click(c.x, c.y);
+  await clickRoom(page, c);
 }
 
 const odd = (page: Page) => page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.oddities());
@@ -191,7 +205,7 @@ test.describe("arcade room", () => {
     await page.mouse.move(c.x, c.y);
     await expect(room(page)).toHaveAttribute("data-hover", "juggle");
     await expect(page.getByTestId("interact-label")).toHaveText("Juggle");
-    await page.mouse.click(c.x, c.y);
+    await clickRoom(page, c);
     await expect(arcade(page)).toHaveAttribute("data-game", "juggle");
     await expect(page).toHaveURL(/\?game=juggle$/);
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
@@ -201,6 +215,26 @@ test.describe("arcade room", () => {
     await expect(arcade(page)).toHaveAttribute("data-mode", "room");
     await expect(page).toHaveURL(/\/arcade$/);
     await expect(page).toHaveTitle("Arcade · Addison Goolsbee");
+  });
+
+  test("after Esc out of a game, the click that takes the mouse back only takes the mouse", async ({ page }) => {
+    await page.goto("/arcade");
+    await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await standAt(page, "juggle", 1.6);
+    const c = await center(page);
+    await page.mouse.move(c.x, c.y);
+    await expect(room(page)).toHaveAttribute("data-hover", "juggle");
+    await clickRoom(page, c);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "game");
+    await page.keyboard.press("Escape");
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await expect.poll(() => locked(page)).toBe(false);
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(() => locked(page)).toBe(true);
+    await page.waitForTimeout(400);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "room");
+    await page.mouse.click(c.x, c.y);
+    await expect(arcade(page)).toHaveAttribute("data-mode", "game");
   });
 
   test("a game with its own sound holds the room's shared audio until you come back", async ({ page }) => {
@@ -229,6 +263,7 @@ test.describe("arcade room", () => {
   });
 
   test("the game fills the view on a dark backdrop with no cabinet around it", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("arcade:juggle:best", "3"));
     await page.goto("/arcade?game=juggle");
     await expect(juggle(page)).toHaveAttribute("data-state", "ready");
     const screen = await page.evaluate(() => (window as unknown as { __arcade: { screen(): { width: number; height: number; transform: string } } }).__arcade.screen());
@@ -436,7 +471,8 @@ test.describe("arcade room", () => {
     await expect(board.getByRole("listitem").filter({ hasText: "Juggle" })).toContainText("5 points");
     await expect(board.getByRole("listitem")).toHaveCount(games.length);
     const view = page.viewportSize()!;
-    await expect.poll(async () => { const b = (await board.locator(".sheet").boundingBox())!; return b.width * b.height; }).toBeGreaterThan(view.width * view.height * 0.8);
+    await expect.poll(async () => { const b = (await page.getByTestId("arcade-board-panel").boundingBox())!; return Math.max(b.width / view.width, b.height / view.height); }).toBeGreaterThan(0.85);
+    expect(await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("[data-testid=arcade-board-face]")!; const d = c.getContext("2d")!.getImageData(0, Math.round(c.height * 0.15), c.width, 1).data; let top = 0; for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i] + d[i + 1]); return top; })).toBeGreaterThan(300);
     await page.keyboard.press("Escape");
     await expect(board).toHaveCount(0);
     await pressAt(page, "board");
@@ -546,10 +582,24 @@ test.describe("arcade room", () => {
     expect(Math.hypot(feet[0], feet[2])).toBeGreaterThan(13);
   });
 
-  test("the FREIGHT cabinet opens, seats you in the capsule and rides down to the vault", async ({ page }) => {
+  test("the FREIGHT padlock opens for the Hatch Key in hand, then the cabinet seats you in the capsule and rides down to the vault", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("__locksShut")) return;
+      sessionStorage.setItem("__locksShut", "1");
+      localStorage.setItem("locks", JSON.stringify({ v: 1, open: [] }));
+    });
     await recordHandoffs(page);
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await call(page, (p) => p.standDock(3.4));
+    const c = await aimAt(page, "lock:arcade-freight");
+    await expect(room(page)).toHaveAttribute("data-hover", "lock:arcade-freight");
+    await page.mouse.click(c.x, c.y);
+    await page.waitForTimeout(400);
+    expect((await call(page, (p) => p.dock())).locked).toBe(true);
+    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("key:vault"));
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(async () => (await call(page, (p) => p.dock())).locked, { timeout: 5_000 }).toBe(false);
     await call(page, (p) => p.standDock(3.4));
     await call(page, (p) => p.press("KeyW", true));
     await expect(room(page)).toHaveAttribute("data-phase", "ride", { timeout: 10_000 });
@@ -646,21 +696,32 @@ test.describe("arcade oddities", () => {
         return still;
       }, { intervals: [400], timeout: 15_000 })
       .toBe(true);
+    await expect(page.getByTestId("arcade-claw-tries")).toHaveAttribute("data-tries", "3");
     await page.mouse.click(x, y);
+    await expect(page.getByTestId("arcade-claw-tries")).toHaveAttribute("data-tries", "2");
     await expect.poll(async () => (await odd(page)).claw.phase).not.toBe("ready");
     await expect.poll(async () => (await odd(page)).claw.won, { timeout: 25_000 }).toBeGreaterThan(0);
+    await expect.poll(async () => (await odd(page)).claw.phase, { timeout: 15_000 }).toBe("ready");
+    await expect(page.getByTestId("arcade-claw")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("arcade-claw")).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    const again = await aimAt(page, "claw");
+    await page.mouse.click(again.x, again.y);
+    await expect(page.getByTestId("arcade-claw")).toBeVisible();
+    await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "false");
   });
 
-  test("walking a jug off the stool spills it into the claw machine and shorts it", async ({ page }) => {
-    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0.8, 2.9));
-    await aimAt(page, "jug-stool");
-    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", true));
+  test("held arrow keys sweep the claw across the case in about a second and a half", async ({ page }) => {
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 2.6));
+    const c = await aimAt(page, "claw");
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(async () => (await odd(page)).claw.phase).toBe("ready");
+    const start = (await odd(page)).claw.x;
+    await page.keyboard.down("ArrowLeft");
     await page.waitForTimeout(1500);
-    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.press("KeyW", false));
-    await expect.poll(() => pocketCall(page, "found", "arcade-short"), { timeout: 20_000 }).toBe(true);
-    expect((await odd(page)).claw.credits).toBeGreaterThan(0);
+    await page.keyboard.up("ArrowLeft");
+    expect(Math.abs((await odd(page)).claw.x - start)).toBeGreaterThan(0.4);
   });
 
   test("rocking a cabinet by its side knocks the cartridge off the top", async ({ page }) => {
@@ -748,7 +809,29 @@ test.describe("arcade on a phone", () => {
     expect(await distinctColors(page, "arcade-stage")).toBeGreaterThan(20);
   });
 
+  test("a game that lays out to any size fills the whole view, phone and ultrawide alike", async ({ page }) => {
+    for (const [width, height] of [[390, 844], [2560, 1080], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/arcade?game=tidewarden");
+      await expect(arcade(page)).toHaveAttribute("data-mode", "game");
+      await expect
+        .poll(async () => {
+          const b = (await page.getByTestId("arcade-stage").boundingBox())!;
+          return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
+        }, { timeout: 10_000 })
+        .toEqual([0, 0, width, height]);
+    }
+  });
+
+  test("a game never played shows no best until there is one", async ({ page }) => {
+    await page.goto("/arcade?game=juggle");
+    await expect(juggle(page)).toHaveAttribute("data-state", "ready");
+    await expect(page.getByTestId("arcade-exit")).toBeVisible();
+    await expect(page.getByTestId("arcade-best")).toHaveCount(0);
+  });
+
   test("a game's header stays clear of the pocket pouch", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("arcade:juggle:best", "3"));
     await page.goto("/arcade?game=juggle");
     await expect(juggle(page)).toBeVisible();
     const pouch = (await page.getByTestId("pocket-pouch").boundingBox())!;

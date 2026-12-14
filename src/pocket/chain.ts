@@ -1,4 +1,5 @@
-import type { Defs, ItemDef, PlaceDef, Recipe, Use } from "./types";
+import { pair } from "./rules";
+import type { Defs, ItemDef, PlaceDef, Use } from "./types";
 
 const items: ItemDef[] = [
   { id: "lint", name: "Pocket Lint", blurb: "Every pocket has some. This one is faintly warm.", model: "lint" },
@@ -22,7 +23,7 @@ const items: ItemDef[] = [
 ];
 
 const unlocks: ItemDef[] = [
-  { id: "polished-sky", name: "Polished Sky", blurb: "Every commit is a little shinier now. Nobody will notice.", model: "polished-sky" },
+  { id: "polished-sky", name: "Polished Sky", blurb: "Every picture in the projects sky catches the light now. Wait for it.", model: "polished-sky" },
   { id: "pocket-universe", name: "A Pocket Universe", blurb: "It was bigger on the inside the whole time.", model: "pocket-universe" },
   { id: "all-the-way-down", name: "Pockets All the Way Down", blurb: "The universe in the pocket has a pocket in it.", model: "all-the-way-down" },
 ];
@@ -39,24 +40,15 @@ const places: PlaceDef[] = [
   { id: PLACES.missingStar, world: "projects" },
 ];
 
-const recipes: Recipe[] = [
-  { a: "moon-dust", b: "ice", makes: "comet" },
-  { a: "feather", b: "hammer", makes: "drop-kit" },
-  { a: "chart-left", b: "chart-right", makes: "chart" },
-  { a: "comet-tail", b: "proof", makes: "bent-light" },
-  { a: "bent-light", b: "running-watch", makes: "spacetime" },
-  { a: "lint", b: "feather", makes: "duster" },
-  { a: "lint", b: "ice", hint: "Wrong dust. This dust came out of a pocket." },
-  { a: "lint", b: "moon-dust", hint: "Two kinds of dust. Neither is impressed." },
-  { a: "lint", b: "token", hint: "The lint fits through the hole. Nothing happens. Satisfying, though." },
-  { a: "hammer", b: "watch", hint: "It is already broken, in a more interesting way." },
-  { a: "hammer", b: "ice", hint: "Smaller ice. Not the point." },
-  { a: "spacetime", b: "chart", hint: "It needs room to unfold. Out there, not in here." },
-];
-
-export const DELAYS = { vend: 900, drop: 2200, streak: 2600, wind: 1200, polish: 2000, unfold: 1500 } as const;
+export const DELAYS = { vend: 900, drop: 2200, streak: 2600, wind: 1200, polish: 2000, unfold: 1500, mix: 1200 } as const;
 
 const uses: Use[] = [
+  ...pair("ice", "moon-dust", { world: "moon", makes: "comet", delay: DELAYS.mix }),
+  ...pair("feather", "hammer", { world: "lab", makes: "drop-kit", delay: DELAYS.mix }),
+  ...pair("chart-left", "chart-right", { world: "station", makes: "chart", delay: DELAYS.mix }),
+  ...pair("comet-tail", "proof", { world: "projects", makes: "bent-light", delay: DELAYS.mix }),
+  ...pair("bent-light", "running-watch", { place: PLACES.versionDoor, makes: "spacetime", delay: DELAYS.wind }),
+  ...pair("lint", "feather", { world: "projects", makes: "duster", delay: DELAYS.mix }),
   { item: "token", place: PLACES.vending, makes: "ice", delay: DELAYS.vend },
   { item: "drop-kit", world: "moon", makes: "proof", delay: DELAYS.drop },
   { item: "drop-kit", world: "lab", hint: "The hammer wins. Air again." },
@@ -67,7 +59,7 @@ const uses: Use[] = [
   { item: "watch", place: PLACES.versionDoor, makes: "running-watch", delay: DELAYS.wind },
   { item: "duster", world: "projects", unlock: "polished-sky", delay: DELAYS.polish },
   { item: "spacetime", world: "projects", hint: "It shivers. Whatever is missing is up here somewhere." },
-  { item: "spacetime", place: PLACES.missingStar, with: "chart", unlock: "pocket-universe", delay: DELAYS.unfold },
+  { item: "spacetime", place: PLACES.missingStar, with: "chart", keepWith: true, unlock: "pocket-universe", delay: DELAYS.unfold },
 ];
 
 export interface Find {
@@ -89,6 +81,6 @@ export const FINDS: Find[] = [
 export const PAYOFF = "pocket-universe";
 export const DEEPER = "all-the-way-down";
 
-export const chain: Defs = { items, unlocks, places, recipes, uses };
+export const chain: Defs = { items, unlocks, places, uses };
 
 export const TOTAL = items.length + unlocks.length;

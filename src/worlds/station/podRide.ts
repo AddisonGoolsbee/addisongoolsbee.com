@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { GRAVITY } from "../moon/terrain";
+import { assemble, chamferBox, part, ring, rod, type RGB } from "../../engine/style/shapes";
 import { Builder, color, type Bake } from "./geo";
-import { buildExteriorPod } from "./exterior";
+import { buildExteriorPod, podHull } from "./exterior";
 import { MOON_SCALE } from "./moonBelow";
 
 export const SEAT_EYE = new THREE.Vector3(-8.05, 1.2, -33);
@@ -23,6 +24,8 @@ const SHELL_DIM = color("#b23a55");
 const RIM = color("#363d52");
 const SEAT = color("#ff4d6d");
 const STEEL = color("#b9bcc6");
+const SEAT_DIM = color("#b23a55");
+const GLASS = color("#0e1838");
 const HANDLE_AT = new THREE.Vector3(-7.0, 2.35, -33);
 const HATCH_AT = new THREE.Vector3(-6.05, 1.1, -33);
 const INSIDE: Bake = { lamps: [{ pos: [SEAT_EYE.x, SEAT_EYE.y + 0.9, SEAT_EYE.z], color: color("#fff4e2"), power: 1.1, range: 9 }], sky: color("#a3a7ba"), ground: color("#3a3e50") };
@@ -39,10 +42,26 @@ function baked(b: Builder, at?: THREE.Vector3) {
   return mesh;
 }
 
+const tone = (c: THREE.Color, k = 1): RGB => [c.r * k, c.g * k, c.b * k];
+
 export function podSeat() {
   const b = new Builder();
-  b.box([-8.3, 0, -33.5], [-7.75, 0.5, -32.5], SEAT);
-  b.box([-8.55, 0.5, -33.5], [-8.3, 1.5, -32.5], SEAT);
+  const parts = [
+    part(chamferBox(0.5, 0.28, 0.08, 0.02), tone(RIM), { at: [-8.05, 0.14, -33.38] }),
+    part(chamferBox(0.5, 0.28, 0.08, 0.02), tone(RIM), { at: [-8.05, 0.14, -32.62] }),
+    part(chamferBox(0.55, 0.2, 0.96, 0.06), tone(SEAT), { at: [-8.025, 0.38, -33] }),
+    part(chamferBox(0.22, 1.0, 0.96, 0.06), tone(SEAT, 0.92), { at: [-8.43, 0.99, -33], rot: [0, 0, -0.06] }),
+    part(chamferBox(0.18, 0.3, 0.56, 0.05), tone(SEAT, 0.85), { at: [-8.47, 1.62, -33], rot: [0, 0, -0.06] }),
+    part(chamferBox(0.08, 0.26, 0.3, 0.02), tone(RIM), { at: [-8.47, 1.42, -33] }),
+  ];
+  for (const z of [-1, 1]) {
+    parts.push(part(chamferBox(0.5, 0.12, 0.1, 0.035), tone(SEAT_DIM), { at: [-8.02, 0.52, -33 + z * 0.46] }));
+    parts.push(part(chamferBox(0.16, 0.86, 0.1, 0.035), tone(SEAT_DIM), { at: [-8.36, 1.02, -33 + z * 0.46], rot: [0, 0, -0.06] }));
+    parts.push(part(chamferBox(0.02, 0.8, 0.07, 0.006), tone(RIM), { at: [-8.315, 1.0, -33 + z * 0.2], rot: [0, 0, -0.06] }));
+  }
+  const g = assemble(parts);
+  b.add(g);
+  g.dispose();
   return baked(b);
 }
 
@@ -56,23 +75,51 @@ export function podHandle() {
 
 export function podHatch() {
   const b = new Builder();
-  b.box([HATCH_AT.x - 0.05, 0, HATCH_AT.z - 0.8], [HATCH_AT.x + 0.05, 2.2, HATCH_AT.z + 0.8], STEEL, 0, 0);
+  const { x, z } = HATCH_AT;
+  const parts = [
+    part(chamferBox(0.1, 2.2, 1.6, 0.02), tone(STEEL), { at: [x, 1.1, z], jitter: 0.03 }),
+    part(chamferBox(0.11, 1.7, 1.12, 0.01), tone(STEEL, 0.86), { at: [x, 1.1, z], jitter: 0.03 }),
+  ];
+  for (const side of [-1, 1]) {
+    parts.push(part(ring(0.2, 0.022, 6, 16), tone(RIM), { at: [x + side * 0.05, 1.5, z], rot: [0, Math.PI / 2, 0] }));
+    parts.push(part(chamferBox(0.03, 0.34, 0.06, 0.01), tone(RIM), { at: [x + side * 0.06, 0.95, z - 0.5] }));
+  }
+  parts.push(part(rod(0.035, 0.36, 8), tone(RIM), { at: [x, 0.5, z + 0.78] }));
+  parts.push(part(rod(0.035, 0.36, 8), tone(RIM), { at: [x, 1.7, z + 0.78] }));
+  const g = assemble(parts);
+  b.add(g);
+  b.disc([x - 0.06, 1.5, z], [-1, 0, 0], 0.18, 12, GLASS);
+  b.disc([x + 0.06, 1.5, z], [1, 0, 0], 0.18, 12, GLASS);
+  g.dispose();
   return baked(b, HATCH_AT);
 }
 
 function cage() {
   const b = new Builder();
   const [x0, x1, y1, z0, z1] = [-8.6, -6.0, 2.4, -34, -32];
-  b.box([x0, -0.06, z0], [x1, 0, -33.6], SHELL_DIM, 0, 0);
-  b.box([x0, -0.06, -32.4], [x1, 0, z1], SHELL_DIM, 0, 0);
+  const [lo, hi, n0, n1] = [0.23, 2.17, -33.77, -32.23];
+  b.box([x0, -0.06, n0], [x1, 0, -33.6], SHELL_DIM, 0, 0);
+  b.box([x0, -0.06, -32.4], [x1, 0, n1], SHELL_DIM, 0, 0);
   b.box([x0, -0.06, -33.6], [-7.4, 0, -32.4], SHELL_DIM, 0, 0);
   b.box([-6.4, -0.06, -33.6], [x1, 0, -32.4], SHELL_DIM, 0, 0);
-  b.box([x0, y1, z0], [x1, y1 + 0.06, -33.5], SHELL_DIM, 0, 0);
-  b.box([x0, y1, -32.5], [x1, y1 + 0.06, z1], SHELL_DIM, 0, 0);
-  b.box([x0 - 0.06, 0, z0], [x0, y1, z1], SHELL, 0, 0);
+  b.box([x0, y1, n0], [x1, y1 + 0.06, -33.5], SHELL_DIM, 0, 0);
+  b.box([x0, y1, -32.5], [x1, y1 + 0.06, n1], SHELL_DIM, 0, 0);
+  b.box([x0 - 0.06, 0, n0], [x0, y1, n1], SHELL, 0, 0);
+  b.box([x0 - 0.06, lo, z0], [x0, hi, n0], SHELL, 0, 0);
+  b.box([x0 - 0.06, lo, n1], [x0, hi, z1], SHELL, 0, 0);
+  for (const [y, w] of [[0, lo], [y1, hi]] as [number, number][]) {
+    b.tri([x0, y, n0], [x0, w, z0], [x0, w, n0], SHELL);
+    b.tri([x0, y, n1], [x0, w, n1], [x0, w, z1], SHELL);
+  }
+  for (const [y, w] of [[0, lo], [y1, hi]] as [number, number][]) {
+    for (const [n, z] of [[n0, z0], [n1, z1]] as [number, number][]) {
+      b.quad([x0, y, n], [x1, y, n], [x1, w, z], [x0, w, z], SHELL_DIM);
+      b.quad([x0, y, n], [x0, w, z], [x1, w, z], [x1, y, n], SHELL_DIM);
+    }
+  }
   for (const z of [z0 - 0.06, z1]) {
-    b.box([x0, 0, z], [x1, 0.75, z + 0.06], SHELL, 0, 0);
-    b.box([x0, 1.95, z], [x1, y1, z + 0.06], SHELL, 0, 0);
+    b.box([x0, lo, z], [x1, 0.75, z + 0.06], SHELL, 0, 0);
+    b.box([x0, 1.95, z], [x1, hi, z + 0.06], SHELL, 0, 0);
     for (const x of [x0, -7.3, x1 - 0.12]) b.box([x, 0.75, z], [x + 0.12, 1.95, z + 0.06], RIM, 0, 0);
   }
   for (const x of [-7.4, -6.4]) b.box([x - 0.04, -0.06, -33.6], [x + 0.04, 0.01, -32.4], RIM, 0, 0);
@@ -94,7 +141,8 @@ export function buildPodModel() {
   hatch.position.set(-0.05, 0, -0.8);
   hinge.add(hatch);
   group.add(handle, hinge);
-  return { group, shell, hinge };
+  const hull = podHull().translate(-CENTER.x, -CENTER.y, -CENTER.z);
+  return { group, shell, hinge, hull };
 }
 
 export function createPodRig(scene: THREE.Scene) {

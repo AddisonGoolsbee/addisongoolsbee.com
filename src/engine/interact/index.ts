@@ -379,9 +379,8 @@ export function createInteract(o: InteractOptions) {
   const onKey = (e: KeyboardEvent) => {
     if (!o.look.locked || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || (e.target instanceof Element && e.target.closest("[role=dialog]"))) return;
     if ((e.code === "KeyE" || e.code === "Enter") && document.activeElement !== key) {
-      if (e.repeat || held || !hovered?.act) return;
-      e.preventDefault();
-      act("key");
+      if (e.repeat || held) return;
+      if (hovered?.act ? act("key") : handUse(false)) e.preventDefault();
       return;
     }
     if (e.key !== "Tab" || !key.isConnected || document.activeElement === key) return;

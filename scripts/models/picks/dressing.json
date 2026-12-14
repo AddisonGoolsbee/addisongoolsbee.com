@@ -1,0 +1,23 @@
+{
+ "moon": [
+  {
+   "name": "vanity",
+   "path": "2.7.39.9",
+   "up": "local-z"
+  },
+  {
+   "name": "door",
+   "path": "2.7.39.23",
+   "up": "local-z"
+  },
+  {
+   "name": "dressing-room",
+   "path": "2.7.39",
+   "up": "local-z",
+   "inplace": true,
+   "frame": "2.7.39.9",
+   "dist": 0.9,
+   "inAz": 3.1416
+  }
+ ]
+}

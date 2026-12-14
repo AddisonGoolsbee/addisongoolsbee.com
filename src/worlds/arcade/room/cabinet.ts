@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lathe } from "../../../engine/style/shapes";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { palette } from "../../../palette";
 import type { ArcadeMeta } from "../types";
@@ -136,10 +137,11 @@ export function cabinetParts() {
     screen: new THREE.PlaneGeometry(SCREEN.width, SCREEN.height),
     bezel: plain(new THREE.PlaneGeometry(SCREEN.width + 0.06, SCREEN.height + 0.06)),
     strip: plain(new THREE.BoxGeometry(BODY_W, 0.025, 0.02)),
-    stickBase: plain(new THREE.CylinderGeometry(0.035, 0.04, 0.012, 8)),
+    stickBase: plain(lathe([[0, -0.006], [0.04, -0.006], [0.042, 0], [0.036, 0.006], [0.012, 0.008], [0, 0.008]], 8)),
     shaft: plain(new THREE.CylinderGeometry(0.009, 0.009, 0.08, 6)),
-    knob: plain(new THREE.IcosahedronGeometry(0.03, 0)),
-    button: plain(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 10)),
+    knob: plain(new THREE.IcosahedronGeometry(0.03, 1)),
+    button: plain(lathe([[0, -0.01], [0.024, -0.01], [0.024, 0.006], [0.019, 0.01], [0, 0.011]], 8)),
+    buttonRing: plain(lathe([[0.023, -0.004], [0.034, -0.004], [0.034, 0], [0.029, 0.004], [0.023, 0.004]], 8)),
     door: plain(new THREE.PlaneGeometry(0.22, 0.3)),
     slot: plain(new THREE.PlaneGeometry(0.1, 0.02)),
     recess: plain(new THREE.PlaneGeometry(0.08, 0.05)),
@@ -199,6 +201,7 @@ export function buildCabinet(meta: ArcadeMeta, kit: Kit, veiled: boolean, strip:
       [p.stickBase, panelColor, stick(0, 0)],
       [p.shaft, panelColor, stick(0, 0.04)],
       [p.knob, accent, stick(0, 0.09)],
+      ...[0, 1, 2].map((i): [THREE.BufferGeometry, THREE.Color, THREE.Matrix4] => [p.buttonRing, panelColor, at(i * 0.09, 1.058 - i * 0.004, 0.36 - i * 0.012, 0.26)]),
       [p.door, panelColor, at(0, 0.5, 0.322)],
     ]),
     p.lambert,

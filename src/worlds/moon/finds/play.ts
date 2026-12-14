@@ -2,13 +2,13 @@ import * as THREE from "three";
 import { box, type Body, type World } from "../../../engine/physics3d";
 import type { Target } from "../../../engine/interact";
 import { pocket } from "../../../pocket";
-import { sfx } from "../../../engine/sound";
+import { lockOpen } from "../../../pocket/locks";
+import { createLockSite } from "../../../pocket/lockSite";
 import type { Sound } from "../sound";
-import { DOOR_PLACE, FIND } from "./defs";
+import { FIND } from "./defs";
 import { createDoor, passable, rattle, stepDoor } from "./door";
 import { CORNER, LEAF, type Stage } from "./stage";
 
-const NEAR_DOOR = 2.6;
 const BULB_GAP = 0.09;
 
 export interface FindsOptions {
@@ -17,7 +17,9 @@ export interface FindsOptions {
   stage: Stage;
   sound: Sound;
   register(t: Target): () => void;
-  backstage(): boolean;
+  eye(): THREE.Vector3;
+  hovered(): string | undefined;
+  calm: boolean;
   playing(): boolean;
   aloft(): boolean;
   busy(): boolean;
@@ -27,7 +29,7 @@ export interface FindsOptions {
 
 export function createMoonFinds(o: FindsOptions) {
   const { stage, world, sound } = o;
-  const unlocked = () => o.backstage() || pocket.found(FIND.door);
+  const unlocked = () => lockOpen("moon-loft");
   const door = createDoor(unlocked());
   const turn = o.card.getWorldQuaternion(new THREE.Quaternion());
   const leafAt = stage.leafSolid.center.clone().applyMatrix4(o.card.matrixWorld);
@@ -43,22 +45,25 @@ export function createMoonFinds(o: FindsOptions) {
   block(!passable(door));
   let glow = door.open ? 1 : 0;
   let wasOpen = door.open;
-  let near = false;
 
+  const lock = createLockSite({
+    id: "moon-loft",
+    parent: stage.pivot,
+    at: [-LEAF.width + 0.16, -0.1, 0.42],
+    turn: [Math.PI / 2, 0, 0],
+    size: 0.26,
+    register: o.register,
+    eye: o.eye,
+    hovered: o.hovered,
+    live: () => o.playing() && o.aloft(),
+    onRattle: () => rattle(door),
+    onOpen: () => sound.latch(),
+    calm: o.calm,
+  });
   const knock = () => {
     if (door.open || o.busy()) return;
-    if (pocket.has(FIND.key)) {
-      pocket.hold(FIND.key);
-      pocket.at(DOOR_PLACE, true);
-      if (pocket.use(true)) return;
-    }
-    rattle(door);
-    sfx("locked.clunk");
+    lock.use();
   };
-  const offUse = pocket.onUse(FIND.key, () => {
-    rattle(door);
-    sound.latch();
-  });
 
   const take = (id: string, mesh: THREE.Object3D) => {
     if (!pocket.give(id)) return;
@@ -88,7 +93,6 @@ export function createMoonFinds(o: FindsOptions) {
   offs.push(...stage.corners.map((c, i) => o.register({ id: `corner-${i}`, object: c.bulb, assist: 0.6, enabled: () => o.playing() && !lit[i] && !o.busy(), act: () => light(i) })));
   let time = 0;
 
-  const toDoor = new THREE.Vector3();
   return {
     door,
     lit,
@@ -111,18 +115,12 @@ export function createMoonFinds(o: FindsOptions) {
       glow = Math.min(1, Math.max(0, glow + (door.open ? dt : -dt) / (BULB_GAP * stage.bulbs.length)));
       stage.bulbs.forEach((b, i) => (b.uniforms.uGlow.value = glow * stage.bulbs.length >= i + 1 ? 1.6 : 0.1));
       (stage.spill.material as THREE.MeshBasicMaterial).opacity = 0.22 * glow;
-      const close = o.playing() && o.aloft() && !door.open && toDoor.copy(o.feet()).distanceTo(leafAt) < NEAR_DOOR;
-      if (close !== near) pocket.at(DOOR_PLACE, close);
-      near = close;
+      lock.frame(dt);
     },
-    leave() {
-      pocket.at(DOOR_PLACE, false);
-      near = false;
-    },
+    leave() {},
     dispose() {
-      offUse();
+      lock.dispose();
       offs.forEach((off) => off());
-      pocket.at(DOOR_PLACE, false);
       if (collider) world.remove(collider);
       collider = null;
     },

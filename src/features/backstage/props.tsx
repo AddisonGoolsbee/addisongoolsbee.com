@@ -1,5 +1,7 @@
 import { createEffect, createSignal, For, Index, on, onCleanup, onMount, type Component, type JSX } from "solid-js";
 import { edgeOpen } from "../../secrets/keys";
+import { release } from "../../pocket/locks";
+import FlatLock, { type FlatLockApi } from "../../pocket/ui/FlatLock";
 import type { Rect } from "./layers";
 import { at } from "./room";
 import { RUNGS, rungSpan, type FloorCable, type FloorMark } from "./set";
@@ -137,6 +139,7 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
     ),
   );
   onMount(() => {
+    if (props.shut) release("stage-door");
     if (!closing()) return;
     later(() => props.sound.thud(), 900);
     void swing(
@@ -149,14 +152,17 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
       { duration: 1100 },
     ).then(() => setClosing(false));
   });
+  let lock: FlatLockApi | undefined;
   const enter = async () => {
     if (open()) return;
-    if (!edgeOpen("stage-door", "backstage")) {
+    const was = !lock || lock.open();
+    if (!(was || lock!.use() === "open") || !edgeOpen("stage-door", "backstage")) {
       props.sound.latch();
       if (!props.reduced) door.animate([{ translate: "0 0" }, { translate: "2px 0" }, { translate: "-2px 0" }, { translate: "0 0" }], { duration: 220 });
       return;
     }
     setOpen(true);
+    if (!was && !props.reduced) await new Promise((done) => later(() => done(null), 750));
     props.sound.latch();
     if (props.reduced) {
       later(props.onThrough, 250);
@@ -203,6 +209,9 @@ export const StageDoor: Component<{ rect: Rect; z: number; u: number; narrow: bo
           <span class="bs-door-kick" />
           <span class="bs-hinge" style={{ top: "12%" }} />
           <span class="bs-hinge" style={{ top: "80%" }} />
+          <span style={{ position: "absolute", left: "58%", top: "40%", width: "26%", "aspect-ratio": "60 / 72" }}>
+            <FlatLock id="stage-door" ref={(api) => (lock = api)} />
+          </span>
         </button>
         <div class="bs-spill" />
       </div>

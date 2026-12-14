@@ -1,4 +1,5 @@
 import { pocket } from ".";
+import { pair } from "./rules";
 import type { Defs } from "./types";
 
 export const PLACES_ITEM = {
@@ -46,15 +47,9 @@ export const places: Defs = {
     { id: U.arc, name: "Over the Edge", blurb: "A rainbow now stands where the universe stops. Nobody asked it to.", model: { shape: "ring", color: "#ff4d6d", accent: "#7fe283" } },
   ],
   places: [{ id: PLACES_PLACE.edge, world: "lost" }],
-  recipes: [
-    { a: I.drop, b: "lamplight", makes: I.rainbow, keep: ["lamplight"] },
-    { a: I.firefly, b: "sky-night", makes: I.star },
-    { a: I.firefly, b: "express-capsule", hint: "It glows in there and taps on the lid until you let it out." },
-    { a: I.drop, b: "ice", hint: "The drop refuses. It has never been anything but water and it is not starting now." },
-    { a: I.time, b: I.coin, hint: "Time is money, apparently. Neither one agrees on the rate." },
-    { a: I.time, b: "watch", hint: "The watch borrows a second, ticks once to be polite, and stops again." },
-  ],
   uses: [
+    ...pair(I.drop, "lamplight", { world: "inside", makes: I.rainbow, delay: PLACES_DELAY.arc }, ["lamplight"]),
+    ...pair(I.firefly, "sky-night", { world: "desk", makes: I.star, delay: PLACES_DELAY.star }),
     { item: I.star, place: PLACES_PLACE.edge, unlock: U.bigger, delay: PLACES_DELAY.star },
     { item: I.rainbow, place: PLACES_PLACE.edge, unlock: U.arc, delay: PLACES_DELAY.arc },
     { item: I.time, world: "inside", hint: "The jug spins a little slower for a moment, then remembers itself." },

@@ -1,0 +1,7 @@
+{
+ "station": [
+  { "name": "crate", "path": "61", "inplace": true, "dist": 3 },
+  { "name": "crate-7", "path": "67" },
+  { "name": "box-48", "path": "48" }
+ ]
+}

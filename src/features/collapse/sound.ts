@@ -7,7 +7,7 @@ export function createSound() {
   if (!site) return SILENT;
   const ctx = site;
   const master = ctx.createGain();
-  master.gain.value = 0.14;
+  master.gain.value = 0.47;
   master.connect(site.ui);
   const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.6), ctx.sampleRate);
   const data = noise.getChannelData(0);
@@ -54,29 +54,29 @@ export function createSound() {
       tone("sine", 170, 70, 0.6, 0.12);
     },
     ping() {
-      tone("sine", 1480, 1400, 0.18, 0.4);
-      hiss(4000, 3, 0.2, 0.05);
+      tone("sine", 1480, 1400, 0.25, 0.4);
+      hiss(4000, 3, 0.28, 0.05);
     },
     thud(strength: number) {
       const now = ctx.currentTime;
       if (now - lastThud < 0.045) return;
       lastThud = now;
       const s = Math.min(1, strength);
-      tone("sine", 110 + Math.random() * 50, 48, 0.5 * s, 0.16);
-      hiss(700 + Math.random() * 500, 1.4, 0.45 * s, 0.06);
+      tone("sine", 110 + Math.random() * 50, 48, 0.89 * s, 0.16);
+      hiss(700 + Math.random() * 500, 1.4, 0.8 * s, 0.06);
     },
     tick() {
       const now = ctx.currentTime;
       if (now - lastTick < 0.028) return;
       lastTick = now;
-      hiss(2600 + Math.random() * 1600, 5, 0.22, 0.03);
+      hiss(2600 + Math.random() * 1600, 5, 1.47, 0.03);
     },
     crack() {
-      hiss(2400, 0.7, 0.7, 0.22, 700);
-      tone("triangle", 320, 60, 0.5, 0.3);
+      hiss(2400, 0.7, 1.07, 0.22, 700);
+      tone("triangle", 320, 60, 0.77, 0.3);
     },
     whoosh() {
-      hiss(260, 1.2, 0.35, 0.7, 1900);
+      hiss(260, 1.2, 5.3, 0.7, 1900);
     },
     close() {
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
