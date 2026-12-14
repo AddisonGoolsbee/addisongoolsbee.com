@@ -215,9 +215,9 @@ const galaxyEntries: Entry[] = [
   galaxyOf("jump", "impact", (s) => s.jump()),
   galaxyOf("long", "impact", (s) => s.long()),
   galaxyOf("high", "impact", (s) => s.high()),
-  galaxyOf("spin", "impact", (s) => s.spin()),
-  galaxyOf("pound", "impact", (s) => s.pound()),
-  galaxyOf("slam", "impact", (s) => s.slam(1)),
+  galaxyOf("spin", "typing", (s) => s.spin()),
+  galaxyOf("pound", "typing", (s) => s.pound()),
+  galaxyOf("slam", "typing", (s) => s.slam(1)),
   galaxyOf("kick", "impact", (s) => s.kick()),
   galaxyOf("hard land", "impact", (s) => s.land(10)),
   galaxyOf("bounce", "impact", (s) => s.bounce()),
@@ -238,8 +238,8 @@ const galaxyEntries: Entry[] = [
     ["squall:bonk", "feedback"],
     ["orrery:tick", "tick"],
     ["orrery:chime", "feedback"],
-    ["divot:hit:putt", "impact"],
-    ["divot:hit:drive", "impact"],
+    ["divot:hit:putt", "feedback"],
+    ["divot:hit:drive", "feedback"],
   ] as [string, Category][]).map(([e, c]) => galaxyOf(e, c, (s) => s.cue(e))),
 ];
 
