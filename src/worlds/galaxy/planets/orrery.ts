@@ -1,4 +1,4 @@
-import { AdditiveBlending, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
+import { AdditiveBlending, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { color } from "../../../engine/style";
 import { Y } from "../kit/art";
 import { moonlet } from "../kit/a-moons";
@@ -32,6 +32,15 @@ export const satelliteAt = (t: number, out = new Vector3()) => {
   const a = satelliteAngle(t);
   return orbitAt(3, t, out).addScaledVector(Y, Math.cos(a) * SATELLITE.orbit).addScaledVector(ahead(t), Math.sin(a) * SATELLITE.orbit);
 };
+export const TELL = { lead: 0.3, beat: 0.4, ticks: 3, plane: 0.2 };
+const TAU = Math.PI * 2;
+const side = new Vector3();
+export const passIn = (up: Vector3, t: number) => {
+  ahead(t, side);
+  const rem = (((Math.atan2(up.dot(side), up.dot(Y)) - satelliteAngle(t)) % TAU) + TAU) % TAU;
+  return { time: (rem / TAU) * SATELLITE.period, off: Math.abs(up.dot(side.cross(Y))) };
+};
+
 const basis = new Matrix4();
 export function satelliteTurn(t: number, out = new Quaternion()) {
   const a = satelliteAngle(t);
@@ -75,6 +84,46 @@ export const orrery: Planet = {
     b.beacon("orrery", "The Orrery", satellite.pin(Y), { mastery: true });
     const pad = { at: new Vector3(), up: new Vector3() };
     b.bloom({ id: "orrery-wick", pad, to: "wick:sprig", tint: "gold" });
+
+    const outer = movers[3];
+    const shadowMat = new MeshBasicMaterial({ color: color("abyss"), transparent: true, opacity: 0.4, depthWrite: false });
+    const shadow = new Mesh(new SphereGeometry(outer.radius + 0.04, 14, 3, 0, Math.PI * 2, 0, 0.5), shadowMat);
+    const glowMat = new MeshBasicMaterial({ color: color("muted") });
+    const glow = new Mesh(new TorusGeometry(SATELLITE.radius + 0.4, 0.05, 3, 24), glowMat);
+    const mark = new Mesh(new TorusGeometry(0.5, 0.05, 3, 20), b.kit.glow("gold"));
+    const dim = color("muted").clone();
+    const bright = color("gold").clone();
+    const FACE = new Vector3(0, 0, 1);
+    mark.rotation.x = Math.PI / 2;
+    b.add(shadow, glow, mark);
+    const me = new Vector3();
+    const over = new Vector3();
+    let wait = Infinity;
+    let near = 0;
+    b.step(({ t }) => {
+      const ch = b.character;
+      const standing = ch.grounded && ch.ground?.body === outer.body;
+      me.copy(ch.feet).sub(outer.center).normalize();
+      const due = passIn(me, t).time - TELL.lead;
+      const left = standing && passIn(me, t + Math.max(0, due)).off < TELL.plane ? due : Infinity;
+      for (let k = TELL.ticks; k >= 0; k--) {
+        const at = k * TELL.beat;
+        if (wait > at && left <= at && left > at - 0.25) b.note(k ? "orrery:tick" : "orrery:chime");
+      }
+      wait = left;
+      near = Number.isFinite(left) ? Math.max(0, Math.min(1, 1 - left / (TELL.beat * (TELL.ticks + 1)))) : 0;
+    });
+    b.frame(() => {
+      const d = over.copy(satellite.center).sub(outer.center).normalize();
+      shadow.position.copy(outer.center);
+      shadow.quaternion.setFromUnitVectors(Y, d);
+      shadowMat.opacity = 0.35 + 0.3 * near;
+      glow.position.copy(satellite.center);
+      mark.position.copy(outer.center).addScaledVector(Y, outer.radius + 0.03);
+      glow.quaternion.setFromUnitVectors(FACE, d);
+      glow.scale.setScalar(1 + 0.35 * near);
+      glowMat.color.copy(dim).lerp(bright, near);
+    });
 
     const turn = new Quaternion();
     const next = new Vector3();

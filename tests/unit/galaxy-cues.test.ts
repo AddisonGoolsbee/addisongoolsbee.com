@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import { Group, Mesh, Vector3 } from "three";
+import { CharacterController, Moves, World, frameQuaternion, type MoveInput } from "../../src/engine/physics3d";
+import { Look } from "../../src/engine/look";
+import type { Interact } from "../../src/engine/interact";
+import { createKit } from "../../src/worlds/galaxy/kit/art";
+import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
+import { GLOWER, createGlower, glowerMesh } from "../../src/worlds/galaxy/kit/e-glower";
+import { LID } from "../../src/worlds/galaxy/kit/cues-lid";
+import { lift, on } from "../../src/worlds/galaxy/kit/place";
+import { PLAYER } from "../../src/worlds/galaxy/game";
+import { PLANETS } from "../../src/worlds/galaxy/planets";
+import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
+import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
+import { WICK } from "../../src/worlds/galaxy/layout";
+
+function setup(ids: string[]) {
+  const world = new World({ gravity: [] });
+  const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
+  const moves = new Moves(character);
+  const notes: [number, string][] = [];
+  const glints = new Set<string>();
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => ids.includes(p.id)), lit: new Set(), glints, pieces: new Set(), grab: () => undefined, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: (e) => notes.push([runtime.t, e]), sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+  const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
+  const tick = (i: Partial<MoveInput> = {}, n = 1) => {
+    for (let k = 0; k < n; k++) {
+      character.input = { ...idle, ...i };
+      moves.input(character.input);
+      world.fixedStep();
+    }
+  };
+  const heard = (e: string) => notes.filter(([, n]) => n === e).map(([t]) => t);
+  return { world, runtime, character, tick, notes, heard, glints };
+}
+
+describe("Wick's loose lid", () => {
+  const top = () => lift(on(WICK.center, WICK.radius, LID_DIR), LID.high);
+
+  it("rattles under a hop and stays shut, keeping its glint buried", () => {
+    const s = setup(["wick"]);
+    s.runtime.land(top());
+    s.tick({}, 30);
+    s.tick({ jump: true }, 6);
+    s.tick({}, 70);
+    expect(s.heard("wick:rattle").length).toBeGreaterThanOrEqual(1);
+    expect(s.runtime.status().wickLid).toBe("shut");
+    expect(s.glints.has("wick:g2")).toBe(false);
+  });
+
+  it("flips off under a ground pound and gives up its glint", () => {
+    const s = setup(["wick"]);
+    s.runtime.land(top());
+    s.tick({}, 30);
+    s.tick({ jump: true }, 6);
+    s.tick({}, 14);
+    s.tick({ crouch: true }, 4);
+    s.tick({}, 50);
+    expect(s.heard("wick:pop").length).toBe(1);
+    expect(s.runtime.status().wickLid).toBe("open");
+    s.tick({}, 60);
+    expect(s.glints.has("wick:g2")).toBe(true);
+  });
+});
+
+describe("the Glower's weak back", () => {
+  it("faces its eye where it lunges and marks the weak half with the seam and cracks", () => {
+    const mesh = glowerMesh(createKit());
+    const up = new Vector3(0, 1, 0);
+    const heading = new Vector3(0.6, 0, -0.8);
+    mesh.group.quaternion.copy(frameQuaternion(up, heading));
+    mesh.group.updateMatrixWorld(true);
+    const along = (o: { getWorldPosition(v: Vector3): Vector3 }) => o.getWorldPosition(new Vector3()).dot(heading);
+    expect(along(mesh.iris)).toBeGreaterThan(1);
+    const span = (m: Mesh) => {
+      const pos = m.geometry.getAttribute("position");
+      const v = new Vector3();
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        const d = v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).dot(heading);
+        lo = Math.min(lo, d);
+        hi = Math.max(hi, d);
+      }
+      return [lo, hi];
+    };
+    const seamMesh = mesh.turn.children.find((c) => (c as Mesh).material === mesh.seam) as Mesh;
+    const [lo, hi] = span(seamMesh);
+    expect(Math.abs((lo + hi) / 2 - GLOWER.back)).toBeLessThan(0.02);
+    for (const c of mesh.cracks) expect(span(c)[1]).toBeLessThan(GLOWER.back + 0.06);
+  });
+
+  it("counts a pound behind the seam and bonks one in front of it", () => {
+    const center = new Vector3();
+    const g = createGlower({ center, radius: 3.2, home: new Vector3(0, 1, 0), hits: 0 });
+    const at = g.pose(new Vector3());
+    expect(g.pound(at.clone().addScaledVector(g.heading, GLOWER.back + 0.1))).toBe("bonk");
+    expect(g.pound(at.clone().addScaledVector(g.heading, GLOWER.back - 0.1))).toBe("hit");
+  });
+
+  it("reels without turning after a pound on its front, long enough to hop onto its back", () => {
+    const center = new Vector3();
+    const g = createGlower({ center, radius: 3.2, home: new Vector3(0, 1, 0), hits: 1 });
+    expect(g.pound(g.pose(new Vector3()).addScaledVector(g.heading, 0.6))).toBe("bonk");
+    expect(g.mode).toBe("daze");
+    const before = g.heading.clone();
+    const feet = center.clone().addScaledVector(g.heading.clone().negate().add(new Vector3(0, 1, 0)).normalize(), 3.2);
+    for (let i = 0; i < 60; i++) g.step(1 / 60, feet, true);
+    expect(g.heading.angleTo(before)).toBeLessThan(1e-6);
+    expect(g.mode).toBe("daze");
+    for (let i = 0; i < 30; i++) g.step(1 / 60, feet, true);
+    expect(g.mode).not.toBe("daze");
+  });
+});
+
+describe("the Orrery satellite's pass", () => {
+  const stand = (tilt: number, early: number) => {
+    const s = setup(["orrery", "wick", "sprig"]);
+    const a = (((tilt % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI);
+    const pass = SATELLITE.period * (2 + a);
+    while (s.runtime.t < pass - early) s.tick();
+    const d = new Vector3(0, 1, 0).multiplyScalar(Math.cos(tilt)).addScaledVector(ahead(s.runtime.t), Math.sin(tilt));
+    s.runtime.land({ at: orbitAt(3, s.runtime.t).addScaledVector(d, ORBITS[3].size), up: d });
+    return { s, pass };
+  };
+
+  const catches = (s: ReturnType<typeof setup>) => {
+    s.tick({ jump: true }, 18);
+    for (let i = 0; i < 150; i++) {
+      s.tick();
+      if (s.character.grounded && s.character.ground?.body?.name === "orrery-satellite") return true;
+    }
+    return false;
+  };
+
+  for (const tilt of [0, Math.PI, 0.5, -0.5, 2.7])
+    it(`counts down to the pass and a held jump on the chime lands on it (${tilt.toFixed(1)} rad from the top)`, () => {
+      const { s, pass } = stand(tilt, 2.6);
+      while (!s.heard("orrery:chime").length && s.runtime.t < pass) s.tick();
+      const ticks = s.heard("orrery:tick");
+      const chime = s.heard("orrery:chime");
+      expect(chime.length).toBe(1);
+      expect(Math.abs(chime[0] - (pass - TELL.lead))).toBeLessThan(0.15);
+      expect(ticks.length).toBe(TELL.ticks);
+      ticks.forEach((t, i) => expect(chime[0] - t).toBeCloseTo((TELL.ticks - i) * TELL.beat, 1));
+      expect(catches(s)).toBe(true);
+    });
+
+  it("only counts down when the chime's jump will land, even as the path drifts", () => {
+    for (const tilt of [-1.6, -1.2, -0.8, -0.6, 0.6, 0.8, 1.2, 1.6, 2.4]) {
+      const { s, pass } = stand(tilt, 2.6);
+      while (!s.heard("orrery:chime").length && s.runtime.t < pass) s.tick();
+      if (!s.heard("orrery:chime").length) {
+        expect(s.heard("orrery:tick").length).toBe(0);
+        continue;
+      }
+      expect(catches(s)).toBe(true);
+    }
+  });
+
+  it("stays quiet when you stand off the satellite's path", () => {
+    const s = setup(["orrery", "wick", "sprig"]);
+    while (s.runtime.t < SATELLITE.period * 2 - 2.6) s.tick();
+    const off = ahead(s.runtime.t).cross(new Vector3(0, 1, 0)).normalize();
+    s.runtime.land({ at: orbitAt(3, s.runtime.t).addScaledVector(off, ORBITS[3].size), up: off });
+    s.tick({}, 60 * 3);
+    expect(s.notes.filter(([, e]) => e.startsWith("orrery:")).length).toBe(0);
+  });
+});
