@@ -1,8 +1,9 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 1.3;
-const BPM = 80;
+const LEVEL = 1.675;
+const BPM = 70;
+const KEY = 15;
 const SIXTEENTH = 60 / BPM / 4;
 const BAR = SIXTEENTH * 16;
 
@@ -36,6 +37,7 @@ function harpsichord(out: AudioNode, at: number, f: number, dur: number, gain: n
   const ctx = out.context;
   const decay = Math.min(1.3, Math.max(0.3, 0.9 * Math.sqrt(220 / f)));
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.002);
   env.gain.setTargetAtTime(gain * 0.4, at + 0.002, 0.05);
@@ -72,6 +74,7 @@ function harpsichord(out: AudioNode, at: number, f: number, dur: number, gain: n
   band.frequency.value = 3800;
   band.Q.value = 1.5;
   const snap = ctx.createGain();
+  snap.gain.value = 0;
   snap.gain.setValueAtTime(gain * 0.9, at);
   snap.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
   pluck.connect(band).connect(snap).connect(p);
@@ -136,7 +139,7 @@ export function twoSatellitesCues(): Cue[] {
         const t = bar * BAR + Number(pos) * SIXTEENTH;
         const last = bar === bars.length - 1;
         const dur = last ? 3.2 : Number(len) * SIXTEENTH * 0.94;
-        cues.push({ t, dur: dur + RING, fire: (out, at) => harpsichord(out, at, hz(pitch(name)), dur, 0.16 * scale, pan) });
+        cues.push({ t, dur: dur + RING, fire: (out, at) => harpsichord(out, at, hz(pitch(name) + KEY), dur, 0.16 * scale, pan) });
       }
     });
   voice(RIGHT.map((line, bar) => (bar === TRILL_BAR ? `${line}, ${trill()}` : line)), 0.3);

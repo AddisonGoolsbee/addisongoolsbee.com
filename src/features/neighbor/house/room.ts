@@ -18,6 +18,7 @@ import {
 import { box, type World } from "../../../engine/physics3d";
 import { color, faceted, hash, rock, stars, toon, withOutline } from "../../../engine/style";
 import { assemble, chamferBox, lathe, part, ring, rod, rgb, tube, type RGB } from "../../../engine/style/shapes";
+import { ramps } from "../../../palette";
 import { at, BED, DEG, DOOR, READING, ROOM, SAMPLER, SHELF, facing } from "./layout";
 import { canvasTexture, hand, ink } from "./text";
 import { mix } from "./tint";
@@ -40,39 +41,100 @@ const DOOR_FLAT = Math.sqrt(ROOM.radius ** 2 - 6.85 ** 2);
 const DOOR_FLAT_OUT = Math.sqrt((ROOM.radius + 0.3) ** 2 - 7.15 ** 2);
 const HALF = DOOR.width / 2;
 
+export type RoomMode = "home" | "empty" | "half";
+
 interface Seg {
   a: [number, number];
   b: [number, number];
   c: [number, number];
   d: [number, number];
   y0: number;
+  y1: number;
+  capA?: boolean;
+  capB?: boolean;
 }
 
-function wallSegments(): Seg[] {
-  const start = Math.asin(DOOR_FLAT / ROOM.radius);
-  const startOut = Math.asin(DOOR_FLAT_OUT / (ROOM.radius + 0.3));
-  const n = 26;
+interface Cut {
+  angle: number;
+  door: boolean;
+  inner: number;
+  outer: number;
+}
+
+const turn = ([x, z]: [number, number], a: number): [number, number] => [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)];
+const doorCut = (angle: number): Cut => ({ angle, door: true, inner: Math.asin(DOOR_FLAT / ROOM.radius), outer: Math.asin(DOOR_FLAT_OUT / (ROOM.radius + 0.3)) });
+export const GAP = { angle: 0, half: 0.62 };
+
+function cutsFor(mode: RoomMode): Cut[] {
+  if (mode === "home") return [doorCut(0)];
+  if (mode === "empty") return [doorCut(0), doorCut(Math.PI)];
+  return [{ angle: GAP.angle, door: false, inner: GAP.half, outer: GAP.half }];
+}
+
+function wallSegments(mode: RoomMode): Seg[] {
+  const cuts = cutsFor(mode);
   const segs: Seg[] = [];
   const pt = (a: number, r: number): [number, number] => [Math.sin(a) * r, Math.cos(a) * r];
-  for (let i = 0; i < n; i++) {
-    const a0 = start + ((2 * Math.PI - 2 * start) * i) / n;
-    const a1 = start + ((2 * Math.PI - 2 * start) * (i + 1)) / n;
-    const o0 = startOut + ((2 * Math.PI - 2 * startOut) * i) / n;
-    const o1 = startOut + ((2 * Math.PI - 2 * startOut) * (i + 1)) / n;
-    segs.push({ a: pt(a0, ROOM.radius), b: pt(a1, ROOM.radius), c: pt(o0, ROOM.radius + 0.3), d: pt(o1, ROOM.radius + 0.3), y0: 0 });
+  const height = (a: number) => {
+    if (mode !== "half") return ROOM.wall;
+    const off = Math.abs(Math.atan2(Math.sin(a - GAP.angle), Math.cos(a - GAP.angle))) - GAP.half;
+    const k = Math.min(1, off / 1.1);
+    return k >= 1 ? ROOM.wall : Math.round((ROOM.wall * (0.42 + 0.58 * k)) / 0.2) * 0.2;
+  };
+  cuts.forEach((cut, i) => {
+    const next = cuts[(i + 1) % cuts.length];
+    let end = next.angle;
+    while (end <= cut.angle) end += Math.PI * 2;
+    const ai = cut.angle + cut.inner;
+    const bi = end - next.inner;
+    const ao = cut.angle + cut.outer;
+    const bo = end - next.outer;
+    const n = Math.max(2, Math.round((26 * (bi - ai)) / (2 * Math.PI - 2 * cut.inner)));
+    for (let k = 0; k < n; k++) {
+      const a0 = ai + ((bi - ai) * k) / n;
+      const a1 = ai + ((bi - ai) * (k + 1)) / n;
+      const o0 = ao + ((bo - ao) * k) / n;
+      const o1 = ao + ((bo - ao) * (k + 1)) / n;
+      segs.push({ a: pt(a0, ROOM.radius), b: pt(a1, ROOM.radius), c: pt(o0, ROOM.radius + 0.3), d: pt(o1, ROOM.radius + 0.3), y0: 0, y1: height((a0 + a1) / 2), capA: k === 0 && !cut.door, capB: k === n - 1 && !next.door });
+    }
+  });
+  for (const cut of cuts) {
+    if (!cut.door) continue;
+    const zi = 6.85;
+    const zo = 7.15;
+    const flat = (a: [number, number], b: [number, number], c: [number, number], d: [number, number], y0: number) => segs.push({ a: turn(a, cut.angle), b: turn(b, cut.angle), c: turn(c, cut.angle), d: turn(d, cut.angle), y0, y1: ROOM.wall });
+    flat([-DOOR_FLAT, zi], [-HALF, zi], [-DOOR_FLAT_OUT, zo], [-HALF, zo], 0);
+    flat([-HALF, zi], [HALF, zi], [-HALF, zo], [HALF, zo], DOOR.height);
+    flat([HALF, zi], [DOOR_FLAT, zi], [HALF, zo], [DOOR_FLAT_OUT, zo], 0);
   }
-  const zi = 6.85;
-  const zo = 7.15;
-  segs.push({ a: [-DOOR_FLAT, zi], b: [-HALF, zi], c: [-DOOR_FLAT_OUT, zo], d: [-HALF, zo], y0: 0 });
-  segs.push({ a: [-HALF, zi], b: [HALF, zi], c: [-HALF, zo], d: [HALF, zo], y0: DOOR.height });
-  segs.push({ a: [HALF, zi], b: [DOOR_FLAT, zi], c: [HALF, zo], d: [DOOR_FLAT_OUT, zo], y0: 0 });
   return segs;
 }
 
-function wallGeometry(segs: Seg[]) {
+export function onInnerWall(mode: RoomMode, angle: number, off = 0.006) {
+  const dx = Math.sin(angle);
+  const dz = Math.cos(angle);
+  for (const s of wallSegments(mode)) {
+    if (s.y0 > 0) continue;
+    const [ax, az] = s.a;
+    const ex = s.b[0] - ax;
+    const ez = s.b[1] - az;
+    const den = dx * ez - dz * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = (ax * ez - az * ex) / den;
+    const u = (ax * dz - az * dx) / den;
+    if (t <= 0 || u < 0 || u > 1) continue;
+    const yaw = Math.atan2(-ez, ex);
+    const nx = Math.sin(yaw + Math.PI);
+    const nz = Math.cos(yaw + Math.PI);
+    return { x: dx * t + nx * off, z: dz * t + nz * off, yaw: yaw + Math.PI };
+  }
+  throw new Error(`no wall at ${angle}`);
+}
+
+function wallGeometry(segs: Seg[], mode: RoomMode) {
   const t: number[] = [];
-  const h = ROOM.wall;
   for (const s of segs) {
+    const h = s.y1;
     const [ax, az] = s.a;
     const [bx, bz] = s.b;
     const [cx, cz] = s.c;
@@ -81,8 +143,19 @@ function wallGeometry(segs: Seg[]) {
     quad(t, [dx, s.y0, dz], [cx, s.y0, cz], [cx, h, cz], [dx, h, dz]);
     quad(t, [ax, h, az], [bx, h, bz], [dx, h, dz], [cx, h, cz]);
     if (s.y0 > 0) quad(t, [ax, s.y0, az], [cx, s.y0, cz], [dx, s.y0, dz], [bx, s.y0, bz]);
+    if (s.capA) quad(t, [cx, 0, cz], [ax, 0, az], [ax, h, az], [cx, h, cz]);
+    if (s.capB) quad(t, [bx, 0, bz], [dx, 0, dz], [dx, h, dz], [bx, h, bz]);
   }
-  for (const x of [-HALF, HALF]) quad(t, [x, 0, 6.85], [x, 0, 7.15], [x, DOOR.height, 7.15], [x, DOOR.height, 6.85]);
+  for (const cut of cutsFor(mode)) {
+    if (!cut.door) continue;
+    for (const x of [-HALF, HALF]) {
+      const p = (z: number, y: number) => {
+        const [rx, rz] = turn([x, z], cut.angle);
+        return [rx, y, rz];
+      };
+      quad(t, p(6.85, 0), p(7.15, 0), p(7.15, DOOR.height), p(6.85, DOOR.height));
+    }
+  }
   return quads(t);
 }
 
@@ -125,12 +198,13 @@ function domeGlass() {
   return lathe(profile, 24);
 }
 
-function domeRibs() {
+function domeRibs(partial: boolean) {
   const parts: BufferGeometry[] = [];
   const steel = mix("dusk", "ink", 0.3);
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2 + Math.PI / 12;
     const pts: Vector3[] = [];
+    if (partial && (k === 0 || k === 11 || k === 3 || k === 9)) continue;
     for (let i = 0; i <= 8; i++) {
       const [r, y] = domeProfile(i / 8);
       const rr = r - 0.03;
@@ -138,7 +212,7 @@ function domeRibs() {
     }
     parts.push(part(tube(pts, 0.05, 14, 5), steel, { jitter: 0.05, seed: k }));
   }
-  for (const k of [0.36, 0.7]) {
+  for (const k of partial ? [0.7] : [0.36, 0.7]) {
     const [r, y] = domeProfile(k);
     parts.push(part(ring(r - 0.03, 0.045, 5, 48), steel, { at: [0, y, 0], rot: [Math.PI / 2, 0, 0], jitter: 0.04 }));
   }
@@ -295,11 +369,11 @@ function bed() {
   return assemble(p);
 }
 
-function slippers() {
+function slippers(count = 2) {
   const felt = mix("lagoon-deep", "seafoam", 0.35);
   const sole = mix("moonlit-lo", "muted", 0.3);
   const p: BufferGeometry[] = [];
-  for (const x of [-0.08, 0.08]) {
+  for (const x of count === 2 ? [-0.08, 0.08] : [0]) {
     p.push(part(chamferBox(0.1, 0.025, 0.26, 0.01), sole, { at: [x, 0.0125, 0] }));
     p.push(part(lathe([[0, 0], [0.05, 0], [0.05, 0.03], [0.04, 0.055], [0, 0.06]], 8), felt, { at: [x, 0.02, 0.06], scale: [1, 1, 1.3], jitter: 0.05 }));
   }
@@ -393,6 +467,95 @@ function onWall(o: { position: Vector3; rotation: { y: number } }, angle: number
   o.rotation.y = facing(angle);
 }
 
+function eggCrate(s: Seg, y0: number, y1: number, inset: number) {
+  const t: number[] = [];
+  const [ax, az] = s.a;
+  const [bx, bz] = s.b;
+  const len = Math.hypot(bx - ax, bz - az);
+  const nx = -(ax + bx) / 2;
+  const nz = -(az + bz) / 2;
+  const nl = Math.hypot(nx, nz);
+  const ux = nx / nl;
+  const uz = nz / nl;
+  const cols = Math.max(2, Math.round(len / 0.13));
+  const rows = Math.max(2, Math.round((y1 - y0) / 0.13));
+  const p = (i: number, j: number) => {
+    const u = i / cols;
+    const bump = 0.045 * (i % 2 === 0 && j % 2 === 0 ? 1 : i % 2 === 1 && j % 2 === 1 ? 0 : 0.5);
+    const d = inset + bump;
+    return [ax + (bx - ax) * u + ux * d, y0 + ((y1 - y0) * j) / rows, az + (bz - az) * u + uz * d];
+  };
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) quad(t, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1));
+  return quads(t);
+}
+
+const FOAM: RGB[] = [mix("plum-deep", "dusk", 0.5), mix("dusk", "ink", 0.2), mix("plum-deep", "ink", 0.35)];
+
+function foam(segs: Seg[]) {
+  const parts: BufferGeometry[] = [];
+  segs.forEach((s, i) => {
+    if (s.y0 > 0 || hash(i, 3, 11) < 0.18) return;
+    const top = s.y1 < ROOM.wall ? s.y1 - 0.1 : 0.2 + (ROOM.wall - 0.35) * (hash(i, 4, 11) > 0.3 ? 1 : 0.55);
+    parts.push(part(eggCrate(s, 0.18, top, 0.03), FOAM[i % FOAM.length], { jitter: 0.05, seed: i }));
+  });
+  return assemble(parts);
+}
+
+function crate(w: number, h: number, d: number, seed: number) {
+  const card = rgb(ramps.leather[0]);
+  const tape = mix("paper-dim", "gold-lo", 0.4);
+  return assemble([part(chamferBox(w, h, d, 0.015), card, { at: [0, h / 2, 0], jitter: 0.06, seed }), part(chamferBox(w + 0.01, 0.012, 0.09, 0.003), tape, { at: [0, h + 0.002, 0] }), part(chamferBox(0.09, h * 0.4, 0.012, 0.003), tape, { at: [0, h * 0.8, d / 2 + 0.003] })]);
+}
+
+export const BOXES: { x: number; z: number; w: number; h: number; d: number; turn: number }[] = [
+  { x: 4.6, z: -2.2, w: 0.7, h: 0.5, d: 0.55, turn: 0.3 },
+  { x: 4.7, z: -2.25, w: 0.55, h: 0.42, d: 0.45, turn: 0.1 },
+  { x: 5.3, z: -1.2, w: 0.6, h: 0.6, d: 0.6, turn: -0.4 },
+  { x: -1.6, z: -5.9, w: 0.8, h: 0.55, d: 0.5, turn: 0.15 },
+  { x: -0.7, z: -6.1, w: 0.5, h: 0.4, d: 0.45, turn: -0.3 },
+];
+
+function brought(group: Group, world: World, vertex: MeshToonMaterial, segs: Seg[], wallMat: MeshToonMaterial) {
+  const foamMesh = new Mesh(foam(segs), wallMat);
+  foamMesh.name = "foam";
+  group.add(foamMesh);
+
+  const chairAt = at(READING.angle, 5.55);
+  const chairMesh = withOutline(new Mesh(chair(), vertex));
+  chairMesh.position.copy(chairAt);
+  chairMesh.rotation.y = facing(READING.angle) + 0.35;
+  const tableAt = at(READING.angle + 9 * DEG, 5.2);
+  const tableMesh = withOutline(new Mesh(sideTable(), vertex));
+  tableMesh.position.copy(tableAt);
+  group.add(chairMesh, tableMesh);
+  world.add({ shape: box(0.8, 1.0, 0.75), kind: "static", position: chairAt.clone().setY(0.5), quaternion: yawQ(chairMesh.rotation.y) });
+  world.add({ shape: box(0.6, 0.6, 0.6), kind: "static", position: tableAt.clone().setY(0.3) });
+
+  const mattress = withOutline(new Mesh(assemble([part(chamferBox(1.92, 0.18, 0.88, 0.06), rgb("moonlit"), { at: [0, 0.09, 0], jitter: 0.04 }), part(chamferBox(0.42, 0.12, 0.66, 0.05), rgb("moonlit-hi"), { at: [-0.7, 0.23, 0], jitter: 0.04 }), part(chamferBox(0.9, 0.05, 0.86, 0.02), mix("turquoise", "lagoon-deep", 0.25), { at: [0.45, 0.2, 0], rot: [0, 0.08, 0], jitter: 0.05 })]), vertex));
+  onWall(mattress, BED.angle, 6.15, 0);
+  mattress.rotation.y += Math.PI / 2;
+  group.add(mattress);
+  world.add({ shape: box(1.92, 0.26, 0.88), kind: "static", position: at(BED.angle, 6.15, 0.13), quaternion: yawQ(facing(BED.angle) + Math.PI / 2) });
+
+  BOXES.forEach((b, i) => {
+    const stacked = i === 1;
+    const m = withOutline(new Mesh(crate(b.w, b.h, b.d, i), vertex));
+    m.position.set(b.x, stacked ? BOXES[0].h : 0, b.z);
+    m.rotation.y = b.turn;
+    group.add(m);
+    world.add({ shape: box(b.w, b.h, b.d), kind: "static", position: new Vector3(b.x, (stacked ? BOXES[0].h : 0) + b.h / 2, b.z), quaternion: yawQ(b.turn) });
+  });
+
+  const sampFrame = withOutline(new Mesh(assemble(frameAround(0.8, 0.6, 0.04, mix("gold-deep", "ink", 0.3))), vertex));
+  const samp = wallPlane(sampler(), 0.8, 0.6);
+  const sampGroup = new Group();
+  sampGroup.add(sampFrame, samp);
+  samp.position.z = 0.005;
+  onWall(sampGroup, SAMPLER.angle, 6.82, SAMPLER.height);
+  sampGroup.rotation.z = 0.06;
+  group.add(sampGroup);
+}
+
 export interface Room {
   group: Group;
   lantern: Group;
@@ -400,68 +563,7 @@ export interface Room {
   lights: PointLight[];
 }
 
-export function buildRoom(world: World): Room {
-  const group = new Group();
-  const vertex = toon("#ffffff", { vertexColors: true });
-  const wallMat = toon("#ffffff", { vertexColors: true });
-  wallMat.side = DoubleSide;
-
-  const segs = wallSegments();
-  const wall = new Mesh(assemble([part(wallGeometry(segs), mix("paper-dim", "moonlit", 0.35), { jitter: 0.03 }), part(skirting(segs, 0, 0.14, 0.025), mix("gold-deep", "ink", 0.35), { jitter: 0.04 }), part(skirting(segs, 0.96, 1.0, 0.02), mix("gold-deep", "ink", 0.3), { jitter: 0.03 })]), wallMat);
-  wall.name = "walls";
-  const floor = new Mesh(floorGeometry(), vertex);
-  floor.name = "floor";
-  group.add(wall, floor);
-
-  for (const s of segs) {
-    const [ax, az] = s.a;
-    const [bx, bz] = s.b;
-    const mx = (ax + bx) / 2;
-    const mz = (az + bz) / 2;
-    const len = Math.hypot(bx - ax, bz - az);
-    const r = Math.hypot(mx, mz);
-    const h = ROOM.wall - s.y0;
-    world.add({ shape: box(len + 0.06, h, 0.3), kind: "static", position: new Vector3(mx + (mx / r) * 0.15, s.y0 + h / 2, mz + (mz / r) * 0.15), quaternion: yawQ(Math.atan2(bx - ax, bz - az) - Math.PI / 2) });
-  }
-  world.add({ shape: box(18, 0.6, 18), kind: "static", position: new Vector3(0, -0.3, 0) });
-  const trim = mix("gold-deep", "ink", 0.35);
-  const doorTrim = new Mesh(
-    assemble([
-      part(chamferBox(0.09, DOOR.height + 0.09, 0.05, 0.015), trim, { at: [-HALF - 0.045, (DOOR.height + 0.09) / 2, 6.83] }),
-      part(chamferBox(0.09, DOOR.height + 0.09, 0.05, 0.015), trim, { at: [HALF + 0.045, (DOOR.height + 0.09) / 2, 6.83] }),
-      part(chamferBox(DOOR.width + 0.18, 0.09, 0.05, 0.015), trim, { at: [0, DOOR.height + 0.045, 6.83] }),
-      part(chamferBox(0.9, 0.012, 0.55, 0.004), mix("plum", "dusk", 0.35), { at: [0, 0.006, 6.42], jitter: 0.05 }),
-    ]),
-    vertex,
-  );
-  group.add(withOutline(doorTrim));
-
-  const glass = new Mesh(domeGlass(), new MeshBasicMaterial({ color: color("seafoam"), transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }));
-  glass.name = "dome-glass";
-  glass.renderOrder = 2;
-  const ribs = new Mesh(domeRibs(), vertex);
-  ribs.name = "dome-ribs";
-  group.add(ribs, glass);
-
-  const ground = new Mesh(outside(), toon("#ffffff", { vertexColors: true }));
-  ground.name = "moon-outside";
-  group.add(ground, stars(700, 900, 4), earth());
-
-  const lanternGroup = new Group();
-  lanternGroup.position.set(0, ROOM.apex - 0.15, 0);
-  const lanternDrop = 2.05;
-  const cord = new Mesh(part(rod(0.012, lanternDrop, 4), mix("dusk", "ink", 0.3)), vertex);
-  cord.position.y = -lanternDrop / 2;
-  const l = lantern();
-  const paper = new Mesh(l.paper, new MeshBasicMaterial({ vertexColors: true }));
-  const ribsL = new Mesh(l.frame, vertex);
-  paper.position.y = ribsL.position.y = -lanternDrop - 0.25;
-  lanternGroup.add(cord, paper, ribsL);
-  group.add(lanternGroup);
-  const lanternLight = new PointLight(color("gold-hi").lerp(color("cream"), 0.5), 14, 20, 1.25);
-  lanternLight.position.set(0, ROOM.apex - 0.15 - lanternDrop - 0.25, 0);
-  group.add(lanternLight);
-
+function furnish(group: Group, world: World, vertex: MeshToonMaterial) {
   const chairAt = at(READING.angle, 5.55);
   const chairMesh = withOutline(new Mesh(chair(), vertex));
   chairMesh.position.copy(chairAt);
@@ -515,11 +617,90 @@ export function buildRoom(world: World): Room {
   calGroup.add(calBack, cal);
   onWall(calGroup, 26 * DEG, 6.88, 1.5);
   group.add(sampGroup, calGroup);
+  return floorLight;
 
-  group.add(new HemisphereLight(new Color(0.62, 0.66, 0.95), color("paper-dim").multiplyScalar(0.55), 1.15));
-  const moonLight = new DirectionalLight(new Color(0.8, 0.85, 1), 0.9);
+}
+
+export function buildRoom(world: World, mode: RoomMode = "home"): Room {
+  const group = new Group();
+  const vertex = toon("#ffffff", { vertexColors: true });
+  const wallMat = toon("#ffffff", { vertexColors: true });
+  wallMat.side = DoubleSide;
+
+  const segs = wallSegments(mode);
+  const wall = new Mesh(assemble([part(wallGeometry(segs, mode), mix("paper-dim", "moonlit", 0.35), { jitter: 0.03 }), part(skirting(segs, 0, 0.14, 0.025), mix("gold-deep", "ink", 0.35), { jitter: 0.04 }), part(skirting(segs, 0.96, 1.0, 0.02), mix("gold-deep", "ink", 0.3), { jitter: 0.03 })]), wallMat);
+  wall.name = "walls";
+  const floor = new Mesh(floorGeometry(), vertex);
+  floor.name = "floor";
+  group.add(wall, floor);
+
+  for (const s of segs) {
+    const [ax, az] = s.a;
+    const [bx, bz] = s.b;
+    const mx = (ax + bx) / 2;
+    const mz = (az + bz) / 2;
+    const len = Math.hypot(bx - ax, bz - az);
+    const r = Math.hypot(mx, mz);
+    const h = s.y1 - s.y0;
+    world.add({ shape: box(len + 0.06, h, 0.3), kind: "static", position: new Vector3(mx + (mx / r) * 0.15, s.y0 + h / 2, mz + (mz / r) * 0.15), quaternion: yawQ(Math.atan2(bx - ax, bz - az) - Math.PI / 2) });
+  }
+  world.add({ shape: box(18, 0.6, 18), kind: "static", position: new Vector3(0, -0.3, 0) });
+  const trim = mix("gold-deep", "ink", 0.35);
+  const trims: BufferGeometry[] = [];
+  for (const cut of cutsFor(mode)) {
+    if (!cut.door) continue;
+    const pieces = [
+      part(chamferBox(0.09, DOOR.height + 0.09, 0.05, 0.015), trim, { at: [-HALF - 0.045, (DOOR.height + 0.09) / 2, 6.83] }),
+      part(chamferBox(0.09, DOOR.height + 0.09, 0.05, 0.015), trim, { at: [HALF + 0.045, (DOOR.height + 0.09) / 2, 6.83] }),
+      part(chamferBox(DOOR.width + 0.18, 0.09, 0.05, 0.015), trim, { at: [0, DOOR.height + 0.045, 6.83] }),
+    ];
+    if (cut.angle === 0) pieces.push(part(chamferBox(0.9, 0.012, 0.55, 0.004), mix("plum", "dusk", 0.35), { at: [0, 0.006, 6.42], jitter: 0.05 }));
+    for (const g of pieces) trims.push(g.rotateY(cut.angle));
+  }
+  if (trims.length) group.add(withOutline(new Mesh(assemble(trims), vertex)));
+
+  const ribs = new Mesh(domeRibs(mode === "half"), vertex);
+  ribs.name = "dome-ribs";
+  group.add(ribs);
+  if (mode !== "half") {
+    const glass = new Mesh(domeGlass(), new MeshBasicMaterial({ color: color("seafoam"), transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }));
+    glass.name = "dome-glass";
+    glass.renderOrder = 2;
+    const ground = new Mesh(outside(), toon("#ffffff", { vertexColors: true }));
+    ground.name = "moon-outside";
+    group.add(glass, ground, stars(700, 900, 4), earth());
+  }
+
+  const lanternGroup = new Group();
+  lanternGroup.position.set(0, ROOM.apex - 0.15, 0);
+  const lanternDrop = 2.05;
+  const cord = new Mesh(part(rod(0.012, lanternDrop, 4), mix("dusk", "ink", 0.3)), vertex);
+  cord.position.y = -lanternDrop / 2;
+  const l = lantern();
+  const paper = new Mesh(l.paper, new MeshBasicMaterial({ vertexColors: true }));
+  const ribsL = new Mesh(l.frame, vertex);
+  paper.position.y = ribsL.position.y = -lanternDrop - 0.25;
+  lanternGroup.add(cord, paper, ribsL);
+  group.add(lanternGroup);
+  const lanternLight = new PointLight(color("gold-hi").lerp(color("cream"), 0.5), 14, 20, 1.25);
+  lanternLight.position.set(0, ROOM.apex - 0.15 - lanternDrop - 0.25, 0);
+  group.add(lanternLight);
+
+  const lights = [lanternLight];
+  if (mode === "home") lights.push(furnish(group, world, vertex));
+  if (mode === "empty") {
+    const slip = withOutline(new Mesh(slippers(1), vertex));
+    slip.position.copy(at(-11 * DEG, 6.35));
+    slip.rotation.y = facing(-11 * DEG) + 0.5;
+    group.add(slip);
+  }
+  if (mode === "half") brought(group, world, vertex, segs, wallMat);
+
+  const far = mode === "half";
+  group.add(new HemisphereLight(far ? new Color(0.95, 0.72, 0.62) : new Color(0.62, 0.66, 0.95), color("paper-dim").multiplyScalar(0.55), far ? 1.25 : 1.15));
+  const moonLight = new DirectionalLight(far ? new Color(1, 0.86, 0.72) : new Color(0.8, 0.85, 1), far ? 1.3 : 0.9);
   moonLight.position.set(-20, 30, 12);
   group.add(moonLight);
 
-  return { group, lantern: lanternGroup, lamp: lanternLight.position.clone(), lights: [lanternLight, floorLight] };
+  return { group, lantern: lanternGroup, lamp: lanternLight.position.clone(), lights };
 }

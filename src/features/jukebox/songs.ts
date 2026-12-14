@@ -38,6 +38,7 @@ export const SONGS: readonly Song[] = [
   { id: "midnight-protocol", title: "Midnight Protocol", load: () => tracks().then((m) => m.backbeat("midnight-protocol")) },
   { id: "juggle-jig", title: "Juggle Jig", find: "juggle-25", load: () => import("../juggle/song").then((m) => m.juggleJig) },
   { id: "the-plant", title: "The Plant", load: () => import("../plant/song").then((m) => m.plantTrack) },
+  { id: "quiet-piece", title: "Quiet Piece for Claps", find: "neighbor-thank-you-note", load: () => import("../neighbor/concert/score").then((m) => m.quietPiece) },
 ];
 
 export const JUKEBOX_STORE = "jukebox";

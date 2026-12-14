@@ -12,6 +12,7 @@ async function fresh(page: Page, path: string) {
   await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["station-relief"], held: null })));
   await page.goto(path);
   await expect(pouch(page)).toBeVisible();
+  await pouch(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 }
 
 async function shake(page: Page) {

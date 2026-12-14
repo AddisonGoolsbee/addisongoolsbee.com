@@ -64,3 +64,20 @@ export function level(x: Float32Array, fs = RATE): Level {
   const db = (e: number, offset = 0) => (e > 0 ? offset + 10 * Math.log10(e) : -Infinity);
   return { lufs: db(best, -0.691), steady: db(middle, -0.691), rms50: db(loudest), peak: peak > 0 ? 20 * Math.log10(peak) : -Infinity, seconds: last / fs };
 }
+
+export function integrated(x: Float32Array, fs = RATE) {
+  const k = kWeight(x, fs);
+  const win = Math.round(0.4 * fs);
+  const hop = Math.round(0.1 * fs);
+  const blocks: number[] = [];
+  for (let s = 0; s + win <= k.length; s += hop) {
+    let e = 0;
+    for (let i = s; i < s + win; i++) e += k[i] * k[i];
+    blocks.push(e / win);
+  }
+  const lufs = (e: number) => -0.691 + 10 * Math.log10(e);
+  const mean = (a: number[]) => a.reduce((s, e) => s + e, 0) / a.length;
+  const loud = blocks.filter((e) => e > 0 && lufs(e) > -70);
+  const gate = lufs(mean(loud)) - 10;
+  return lufs(mean(loud.filter((e) => lufs(e) > gate)));
+}

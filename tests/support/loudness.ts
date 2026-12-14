@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { vi } from "vitest";
 import { addDecoded, BLOCK_SECONDS, installOfflineAudio, renderAll } from "./offlineAudio";
-import { kWeight, level, type Level } from "./meter";
+import { integrated, kWeight, level, type Level } from "./meter";
 
-export { kWeight, level, type Level };
+export { integrated, kWeight, level, type Level };
 
 const RATE = 44100;
 

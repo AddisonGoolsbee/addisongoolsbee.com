@@ -6,6 +6,8 @@ import { createSound as backstage } from "../../../src/features/backstage/sound"
 import { createSound as collapse } from "../../../src/features/collapse/sound";
 import { band, beatAt, ding, knock, playNote, VOLUME } from "../../../src/features/party/band";
 import { createHouseSound } from "../../../src/features/neighbor/house/sound";
+import { NOTES } from "../../../src/features/neighbor/house/chimes";
+import { pieceNotes, SECTIONS, SOFT } from "../../../src/features/neighbor/concert/score";
 import { compose, type StageId } from "../../../src/features/party/slots";
 import { bpm } from "../../../src/features/party/timeline";
 import { ring } from "../../../src/secrets/spots/Bell";
@@ -321,6 +323,21 @@ const houseEntries: Entry[] = [
   houseOf("tsk", "tick", (s) => s.tsk(10, AT)),
   houseOf("rattle", "tick", (s) => s.rattle(AT)),
   houseOf("shh", "feedback", (s) => s.shh(AT)),
+  houseOf(
+    "concert band",
+    "music",
+    (s) => {
+      SECTIONS[3].band.filter((h) => h.t < 7.5).forEach((h) =>
+        setTimeout(() => {
+          if (h.voice === "chime") s.chime(NOTES[h.note], h.gain, AT);
+          else if (h.voice === "drip") s.drip(AT);
+          else if (h.voice === "rattle") s.rattle(AT);
+          else if (h.voice === "shh") s.shh(AT);
+        }, h.t * 1000),
+      );
+    },
+    8,
+  ),
 ];
 
 const partyOf = group("party", () => createSynth({ get ctx() { return sharedAudio(); } }, VOLUME), (s) => s.dispose());
@@ -347,7 +364,11 @@ const song = (id: string, notes: () => Note[], from: number): Entry => ({
   seconds: 8,
   fire: () => playNotes(sharedAudio()!.ui, slice(notes(), from, 8)).stop,
 });
-const jukebox: Entry[] = [song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20)];
+const softly = (): Note[] => pieceNotes(undefined, false).map((n) => ({ ...n, gain: n.gain * SOFT }));
+const jukebox: Entry[] = [
+  song("jukebox quiet piece for claps", pieceNotes, 16),
+  { ...song("quiet piece, softly on a visit", softly, 16), category: "ambience" },
+  song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20)];
 
 const spots: Entry[] = [
   { id: "card.bell", category: "feedback", fire: () => void ring(0.5) },

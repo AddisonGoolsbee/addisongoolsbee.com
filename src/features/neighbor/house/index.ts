@@ -2,16 +2,18 @@ import { Mesh, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
 import { createEffect, createRoot, on } from "solid-js";
 import { createWorldAudio } from "../../../engine/audio";
 import type { Source } from "../../../engine/interact";
-import { absolute, frameOf, type Pose } from "../../../engine/portals";
+import { absolute, frameOf, type EdgeId, type Pose } from "../../../engine/portals";
 import { CharacterController, Grabber, World, sphere, zone, type Body } from "../../../engine/physics3d";
 import { createJug, onSoak } from "../../../engine/props/jug";
 import type { Cold, Entry, Place, PlaceContext } from "../../../engine/realm";
 import { disposeTree, hash, rock, toon, withOutline } from "../../../engine/style";
 import { part } from "../../../engine/style/shapes";
 import { countHighFive, highFivePress } from "../../../secrets/spots/highfives";
-import { CROSS_PAST, HOUSE_DOOR, outOfHouse } from "../door";
+import { CROSS_PAST, HOUSE_DOOR, outBack, outOfHouse } from "../door";
+import { moved } from "../live";
 import { createCalm, surface } from "./calm";
 import { chimeAt, createChimes } from "./chimes";
+import { createEmpty } from "./empty";
 import { createEvidence } from "./evidence";
 import { createGarden } from "./garden";
 import { CAIRN, JUG_AT, POND, SPAWN } from "./layout";
@@ -51,6 +53,7 @@ declare global {
 
 export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<unknown, Place> {
   const { camera, look, controls, reduced } = ctx;
+  const empty = moved();
   const scene = new Scene();
   const world = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
   const calm = createCalm();
@@ -61,23 +64,22 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   let time = 0;
   let hud: Hud | null = null;
 
-  const room = buildRoom(world);
+  const room = buildRoom(world, empty ? "empty" : "home");
   scene.add(room.group);
   yield;
-  const pond = createPond(calm, { onDrip: (p) => sound.drip(p), reduced });
+  const pond = createPond(calm, { onDrip: (p) => sound.drip(p), reduced, still: empty });
   scene.add(pond.group);
   yield;
-  const garden = createGarden(world, calm, { onLeafLand: (p, water) => water && calm.ripple(p.x, p.z, time, 0.006) });
+  const garden = createGarden(world, calm, { onLeafLand: (p, water) => water && calm.ripple(p.x, p.z, time, 0.006), bare: empty });
   scene.add(garden.group);
   yield;
   const chimePos = chimeAt();
-  const chimes = createChimes({ onRing: (f, g) => sound.chime(f, g, chimePos) });
-  scene.add(chimes.group);
-  const neighbor = createNeighbor(world);
-  scene.add(neighbor.group);
+  const chimes = empty ? null : createChimes({ onRing: (f, g) => sound.chime(f, g, chimePos) });
+  const neighbor = empty ? null : createNeighbor(world);
+  if (chimes && neighbor) scene.add(chimes.group, neighbor.group);
   yield;
-  const evidence = createEvidence();
-  scene.add(evidence.group);
+  const evidence = empty ? null : createEvidence();
+  scene.add(evidence ? evidence.group : createEmpty());
   yield;
 
   const character = new CharacterController(world, { position: SPAWN.clone(), forward: new Vector3(0, 0, -1), speed: 2.8, shadow: scene });
@@ -116,11 +118,12 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   };
 
   const headAt = new Vector3();
-  const head = () => neighbor.head.getWorldPosition(headAt);
+  const head = () => neighbor!.head.getWorldPosition(headAt);
   let swing = 0;
   let swingVel = 0;
 
   const disturb = () => {
+    if (!chimes || !neighbor) return;
     const now = time;
     const a = hash(now, 1, 5) * Math.PI * 2;
     const r = Math.sqrt(hash(now, 2, 5)) * POND.radius * 0.6;
@@ -138,15 +141,17 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   });
   ctx.own(offClaps);
 
-  ctx.register({ id: "house-chimes", object: chimes.pick, label: "Wind chimes", act: () => chimes.kick(time, 0.5) });
-  ctx.register({
-    id: "house-neighbor",
-    object: neighbor.group,
-    act: () => {
-      neighbor.shush(time);
-      sound.shh(head());
-    },
-  });
+  if (chimes && neighbor) {
+    ctx.register({ id: "house-chimes", object: chimes.pick, label: "Wind chimes", act: () => chimes.kick(time, 0.5) });
+    ctx.register({
+      id: "house-neighbor",
+      object: neighbor.group,
+      act: () => {
+        neighbor.shush(time);
+        sound.shh(head());
+      },
+    });
+  }
   ctx.register({ id: "house-jug", label: "Water jug", object: jug.object, enabled: () => !jug.body.held, act: () => grab(jug.body, jug.object) });
   for (const p of pebbles) ctx.register({ id: p.body.name ?? "pebble", label: "Pebble", object: p.mesh, enabled: () => !p.body.held, act: () => grab(p.body, p.mesh) });
 
@@ -162,21 +167,21 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     room.lantern.rotation.set(swing * 0.5, 0, swing);
     pond.frame(time, room.lamp);
     garden.frame(time, dt);
-    chimes.frame(time, dt, calm.level);
-    neighbor.frame(time, dt, viewer, calm.level);
-    evidence.frame(time, dt, calm.level, calm.claps);
-    sound.frame(time, calm.level);
+    chimes?.frame(time, dt, calm.level);
+    neighbor?.frame(time, dt, viewer, calm.level);
+    evidence?.frame(time, dt, calm.level, calm.claps);
+    if (!empty) sound.frame(time, calm.level);
   };
 
   const status = () => {
     const d = hud?.root.dataset;
     if (!d) return;
-    d.house = "1";
+    d.house = empty ? "empty" : "1";
     d.agitation = calm.level.toFixed(2);
     d.claps = String(calm.claps);
     d.ripples = String(calm.ripples.length);
     d.fallen = String(garden.fallen);
-    d.photos = String(evidence.photos);
+    d.photos = String(evidence?.photos ?? 0);
     d.calm = calm.calm ? "1" : "0";
   };
 
@@ -193,7 +198,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
     }
     const f = character.feet;
     const inPond = Math.hypot(f.x - POND.x, f.z - POND.z) < POND.radius - 0.1 && f.y < POND.rim;
-    if (inPond && !wading) {
+    if (inPond && !wading && neighbor) {
       neighbor.shush(time);
       sound.shh(head());
     }
@@ -224,8 +229,8 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
       claps: calm.claps,
       ripples: calm.ripples.length,
       fallen: garden.fallen,
-      photos: evidence.photos,
-      swing: chimes.swing,
+      photos: evidence?.photos ?? 0,
+      swing: chimes?.swing ?? 0,
       water: Math.abs(surface(calm.ripples, POND.x, POND.z, time, calm.level)),
     }),
     screen: (x, y, z) => {
@@ -236,8 +241,8 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
 
   const enter = (entry: Entry) => {
     look.pitchRange = [-1.45, 1.45];
-    if (entry.kind === "cross" && entry.h.edge === "neighbor-door") {
-      const p = absolute(frameOf("neighbor-door", ctx.id), entry.h);
+    if (entry.kind === "cross") {
+      const p = absolute(frameOf(entry.h.edge as EdgeId, ctx.id), entry.h);
       character.teleport(new Vector3(...p.position));
       character.body.velocity.set(...p.velocity);
       look.set(Math.atan2(-p.look[0], -p.look[2]), Math.asin(Math.max(-1, Math.min(1, p.look[1]))));
@@ -275,6 +280,11 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
       if (outOfHouse(feet, c.body.velocity)) {
         if (ctx.cross("neighbor-door", pose())) return;
         c.teleport(feet.setZ(HOUSE_DOOR.plane + CROSS_PAST));
+        c.body.velocity.set(0, 0, 0);
+      }
+      if (empty && outBack(feet, c.body.velocity)) {
+        if (ctx.cross("neighbor-move", pose())) return;
+        c.teleport(feet.setZ(-HOUSE_DOOR.plane - CROSS_PAST));
         c.body.velocity.set(0, 0, 0);
       }
       c.place(camera, look.pitch, world.alpha, dt, { reduced });
