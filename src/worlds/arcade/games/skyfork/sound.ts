@@ -64,10 +64,25 @@ export const sounds = {
       for (let i = 0; i < 4; i++) end = tone(ctx, out, t + 0.45 + i * 0.22, "sine", 1568, 1480, 0.025, 0.12);
       return end;
     }),
-  spark: (mine: boolean, n: number) =>
+  spark: (mine: boolean, n: number, air: boolean) =>
     play("skyfork.spark", (ctx, out, t) => {
       const f = NOTES[n % NOTES.length] * (mine ? 2 : 1);
-      return tone(ctx, out, t, mine ? "triangle" : "sine", f, f, mine ? 0.05 : 0.018, 0.12);
+      const end = tone(ctx, out, t, mine ? "triangle" : "sine", f, f, mine ? 0.05 : 0.022, 0.12);
+      return air ? tone(ctx, out, t + 0.06, "triangle", f * 1.5, f * 1.5, mine ? 0.04 : 0.015, 0.14) : end;
+    }),
+  charge: () => play("skyfork.charge", (ctx, out, t) => tone(ctx, out, t, "sawtooth", 70, 140, 0.018, 0.5)),
+  jump: () => play("skyfork.jump", (ctx, out, t) => tone(ctx, out, t, "triangle", 300, 620, 0.035, 0.12)),
+  hop: () =>
+    play("skyfork.hop", (ctx, out, t) => {
+      tone(ctx, out, t, "triangle", NOTES[4], NOTES[4], 0.04, 0.1);
+      return tone(ctx, out, t + 0.07, "triangle", NOTES[6], NOTES[6], 0.04, 0.16);
+    }),
+  lantern: () => play("skyfork.lantern", (ctx, out, t) => tone(ctx, out, t, "sine", NOTES[3], NOTES[3] * 1.01, 0.025, 0.5)),
+  lanternPick: (mine: boolean) =>
+    play("skyfork.lanternPick", (ctx, out, t) => {
+      let end = t;
+      (mine ? [2, 4, 5, 7] : [4, 2, 1]).forEach((n, i) => (end = tone(ctx, out, t + i * 0.07, mine ? "triangle" : "sine", NOTES[n] * (mine ? 1 : 0.5), NOTES[n] * (mine ? 1 : 0.5), mine ? 0.05 : 0.03, 0.2)));
+      return end;
     }),
   dash: () => play("skyfork.dash", (ctx, out, t) => hiss(ctx, out, t, 1800, 1.2, 0.04, 0.14)),
   gust: () => play("skyfork.gust", (ctx, out, t) => hiss(ctx, out, t, 500, 0.6, 0.05, 1.4)),
