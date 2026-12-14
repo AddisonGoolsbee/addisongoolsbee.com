@@ -17,7 +17,7 @@ export const nameEl = (page: Page) => page.getByTestId("name");
 export const blurb = (page: Page) => page.getByTestId("blurb");
 export const changelog = (page: Page) => page.getByTestId("changelog");
 export const navButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-export const secretMessage = (page: Page) => page.getByRole("status");
+export const secretMessage = (page: Page) => page.getByTestId("message");
 
 export async function waitForImages(page: Page) {
   await page.waitForFunction(() =>

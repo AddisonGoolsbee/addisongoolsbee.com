@@ -7,6 +7,8 @@ import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep
 import { autoClapping, hasAutoClapper, hushed, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
 import { createTally } from "./highFiveTally";
 import { GemShape } from "./Gem";
+import ClapClock from "../features/speedclap/ClapClock";
+import { speedClapperUnlocked } from "../features/speedclap/source";
 
 interface HighFiveButtonProps {
   key: string;
@@ -115,6 +117,9 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           </Show>
         </Match>
       </Switch>
+      <Show when={speedClapperUnlocked()}>
+        <ClapClock />
+      </Show>
       <Show when={hasAutoClapper()}>
         <div class="flex gap-2 mt-2">
           <button type="button" role="switch" aria-checked={autoClapping()} data-testid="auto-clapper" class={switchClass(autoClapping())} onClick={() => setAutoClapping(!autoClapping())}>

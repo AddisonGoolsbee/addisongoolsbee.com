@@ -23,7 +23,10 @@ export type Cue =
   | "spin"
   | "launch";
 
-const TRIM: Record<Cue, number> = {
+export const TAPE = { steps: [0, 4, 7, 9, 7, 4, 2, 4, 0], gap: 0.26, lean: 0.003 };
+export const LEVEL = 0.3;
+
+export const TRIM: Record<Cue, number> = {
   click: 14.5,
   stop: 11.8,
   clunk: 3.9,
@@ -57,12 +60,16 @@ export class StationSound {
   private audio = createWorldAudio();
   private sources: AudioScheduledSourceNode[] = [];
 
+  get awake() {
+    return this.ctx !== null;
+  }
+
   wake() {
     const ctx = this.audio.ctx;
     if (!ctx || this.ctx === ctx) return;
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.3;
+    this.master.gain.value = LEVEL;
     this.master.connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = this.noise.getChannelData(0);

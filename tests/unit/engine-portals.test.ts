@@ -97,7 +97,7 @@ describe("frame conversion", () => {
 
 describe("edge table", () => {
   it("names every edge in the target map with a slot on both sides", () => {
-    const ids: EdgeId[] = ["stage-door", "pod", "moon-pad", "station-dock", "station-undock", "lab", "freight", "berry-launch", "berry-land", "ring", "card", "home-moon", "home-ring", "home-berry", "shaft", "jug", "mouse-hole", "claim-tag", "beacon", "headlamp", "last-stop", "comet", "neighbor-door"];
+    const ids: EdgeId[] = ["stage-door", "pod", "moon-pad", "station-dock", "station-undock", "lab", "freight", "berry-launch", "berry-land", "ring", "card", "home-moon", "home-ring", "home-hall", "home-berry", "shaft", "jug", "mouse-hole", "claim-tag", "beacon", "headlamp", "last-stop", "comet", "hall", "hall-door", "hall-well", "neighbor-door"];
     expect(Object.keys(EDGES).sort()).toEqual([...ids].sort());
     for (const id of ids) {
       const e = EDGES[id];

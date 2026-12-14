@@ -11,6 +11,7 @@ import { createJug } from "../../engine/props/jug";
 import { disposeTree } from "../../engine/style";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
+import { showSecretMessage } from "../../utils/message";
 import type { Use } from "../../pocket/types";
 import { TUBE_PLACE } from "../../pocket/vaultArchive";
 import { buildAntechamber, flicker } from "./antechamber";
@@ -61,7 +62,6 @@ export interface Spot {
 
 export interface HudState {
   phase: Phase;
-  notice: string | null;
   lock: "locked" | "open";
   entered: string;
   dial: number;
@@ -413,7 +413,6 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
   let counted = false;
   let odometer = archive.placeOdometer(6);
   archive.showOdometer(false);
-  let noticeT = 0;
   let dropGrip = false;
   let wheelTurn = 0;
   let pushed = 0;
@@ -424,7 +423,6 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
   let jumps = 0;
   const hud: HudState = {
     phase,
-    notice: null,
     lock: lock.open ? "open" : "locked",
     entered: lock.entered.join(","),
     dial: lock.value,
@@ -449,10 +447,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     phase = p;
     pushHud({ phase: p });
   };
-  const notify = (text: string) => {
-    noticeT = Math.max(2.4, text.length * 0.07);
-    pushHud({ notice: text });
-  };
+  const notify = (text: string) => showSecretMessage(text, Math.max(2400, text.length * 70));
 
   const lampCount = archive.sconceFull.length / 3;
   const lightLamp = (i: number) => archive.sconceGlow.base.set(archive.sconceFull.subarray(i * 3, i * 3 + 3), i * 3);
@@ -1097,10 +1092,6 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     camera.updateMatrixWorld();
     interact.update();
 
-    if (noticeT > 0) {
-      noticeT -= dt;
-      if (noticeT <= 0) pushHud({ notice: null });
-    }
     pushHud({ area: areaAt(feet.z) });
     return false;
   };

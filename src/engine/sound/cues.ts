@@ -39,6 +39,76 @@ export const CUES: Record<string, Cue> = {
       return v.pluck(t + 0.13, f * 3, 0.035, 0.3, 0.15);
     },
   },
+  "plant.leaf": {
+    level: 6,
+    rule: { gap: 0.03, max: 4, priority: 1 },
+    play: (v, t, o, r) => {
+      const f = cents(hz(o.value ?? 5), jitter(r, 4));
+      v.knock(t, f * 4, 0.012, 0.03);
+      v.bell(t, f * 2, 0.012, 0.5);
+      return v.pluck(t, f, 0.07, 0.55, 0.35);
+    },
+  },
+  "plant.pot": {
+    level: 5,
+    rule: { gap: 0.12, max: 2, priority: 1 },
+    play: (v, t, _o, r) => {
+      const f = cents(hz(-3), jitter(r, 6));
+      v.knock(t, f * 1.5, 0.08, 0.06);
+      v.bell(t, f * 2.76, 0.025, 0.9);
+      v.bell(t + 0.004, f * 5.4, 0.012, 0.6);
+      return v.bell(t, f, 0.07, 1.4);
+    },
+  },
+  "plant.rustle": {
+    level: 3,
+    rule: { gap: 0.2, max: 1, priority: 1 },
+    play: (v, t, _o, r) => {
+      let end = t;
+      for (let i = 0; i < 6; i++) end = Math.max(end, v.air(t + i * (0.05 + r() * 0.04), 1800 + r() * 2000, 3000 + r() * 2500, 0.035 * (1 - i * 0.12), 0.12, 2.4));
+      return end;
+    },
+  },
+  "plant.chirp": {
+    level: 4,
+    rule: { gap: 0.06, max: 3, priority: 1 },
+    play: (v, t, _o, r) => {
+      const f = cents(hz(13), jitter(r, 40));
+      v.glide(t, f, f * 1.4, 0.04, 0.06);
+      return v.glide(t + 0.09, f * 1.1, f * 1.6, 0.035, 0.07);
+    },
+  },
+  "plant.plip": {
+    level: 6,
+    rule: { gap: 0.08, max: 2, priority: 1 },
+    play: (v, t, _o, r) => {
+      const f = cents(hz(10), jitter(r, 30));
+      v.glide(t, f * 0.7, f * 1.8, 0.06, 0.07);
+      return v.noise(t + 0.02, "highpass", 3500, 1, 0.025, 0.08);
+    },
+  },
+  "plant.fold": {
+    level: 4,
+    rule: { gap: 0.2, max: 1, priority: 1 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 2600 + jitter(r, 200), 0.05, 0.02);
+      v.tick(t + 0.08, 3100 + jitter(r, 200), 0.05, 0.02);
+      return v.air(t + 0.12, 600, 2400, 0.04, 0.5);
+    },
+  },
+  "plant.yawn": {
+    level: 5,
+    rule: { gap: 0.3, max: 1, priority: 1 },
+    play: (v, t, o) => {
+      const [a, b] = o.kind === "wake" ? [hz(2), hz(5)] : [hz(4), hz(0)];
+      return v.glide(t, a, b, 0.06, 0.45);
+    },
+  },
+  "plant.chime": {
+    level: 6,
+    rule: { gap: 0.3, max: 1, priority: 1 },
+    play: (v, t, _o, r) => run(v, t, [5, 7, 9, 10, 12], 0.07, 0.04, r, "bell", 0.9),
+  },
   name: {
     level: 10,
     rule: { gap: 0.06 },
@@ -174,6 +244,11 @@ export const CUES: Record<string, Cue> = {
       v.tick(t + 0.3, 6000, 0.02, 0.02);
       return run(v, t + 0.04, [5, 7, 8, 10], 0.075, 0.05, r, "bell", 1);
     },
+  },
+  "jukebox.add": {
+    level: -1,
+    rule: { gap: 0.3, priority: 2 },
+    play: (v, t, _o, r) => run(v, t, [12, 16], 0.12, 0.05, r, "bell", 1.2),
   },
   "pocket.pick": {
     level: 16.5,

@@ -22,6 +22,7 @@ const LAYER: [string, Category, object?][] = [
   ["pocket.open", "feedback"],
   ["pocket.close", "feedback"],
   ["pocket.find", "feedback"],
+  ["jukebox.add", "feedback"],
   ["pocket.pick", "feedback"],
   ["pocket.whoosh", "feedback"],
   ["type.right", "feedback"],

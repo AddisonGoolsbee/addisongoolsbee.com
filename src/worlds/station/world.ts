@@ -33,7 +33,8 @@ import { buildRooms } from "./rooms";
 import { mountHidden } from "./hidden";
 import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
-import { StationSound } from "./sound";
+import { StationSound, TAPE } from "./sound";
+import { heard } from "../../features/jukebox/songs";
 import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
 import { edgeOpen } from "../../secrets/keys";
@@ -459,8 +460,8 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
   };
 
   const playSong = () => {
-    const notes = [0, 4, 7, 9, 7, 4, 2, 4, 0];
-    notes.forEach((n, i) => window.setTimeout(() => alive && play(i % 3 === 2 ? "chirp" : "beep", 1), i * 260 + n * 3));
+    TAPE.steps.forEach((n, i) => window.setTimeout(() => alive && play(i % 3 === 2 ? "chirp" : "beep", 1), (i * TAPE.gap + n * TAPE.lean) * 1000));
+    if (sound.awake) heard("tape");
     if (area === "bay" || dist(lodger.pos) < 12) lodger.vel[1] += 0.5;
   };
 
