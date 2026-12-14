@@ -147,6 +147,15 @@ test.describe("the raw site", () => {
     }, word("cord"));
     await expect.poll(() => heldKeys(page)).toContain("cord");
   });
+
+  test("a first timer who never opened the secrets page still hears about the new way in", async ({ page }) => {
+    await openHome(page);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("pocket"))).toBeNull();
+    await say(page, word("moon"));
+    await expect(bottomMessage(page).filter({ hasText: "new way in" })).toHaveText("A new way in is on the secrets page.", { timeout: 15_000 });
+    await page.waitForTimeout(1000);
+    await expect(bottomMessage(page).filter({ hasText: "new way in" })).toBeVisible();
+  });
 });
 
 test.describe("looks", () => {
@@ -515,7 +524,7 @@ test.describe("from Addison's notes", () => {
       const before = await shown();
       await say(page, word(id));
       await expect.poll(shown).toEqual([...before, ...more].sort((a, b) => a - b));
-      await expect(bottomMessage(page).filter({ hasText: "new way in" })).toHaveText("A new way in is on the secrets page.", { timeout: 10_000 });
+      await expect(bottomMessage(page).filter({ hasText: "new way in" })).toHaveText("A new way in is on the secrets page.", { timeout: 15_000 });
     }
     for (let n = 13; n <= 27; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
   });

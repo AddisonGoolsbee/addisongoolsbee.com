@@ -11,6 +11,8 @@ export function holdMessages(on: boolean) {
   held = on;
 }
 
+export const messagesHeld = () => held;
+
 export function pinMessage(text: string, duration = 3000) {
   held = false;
   showSecretMessage(text, duration);
