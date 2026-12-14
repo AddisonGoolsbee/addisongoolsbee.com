@@ -101,9 +101,19 @@ test("a cold /projects shows a fresh picture of home on its tile and the tile zo
 test("reduced motion crossfades instead of zooming", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openHome(page);
+  await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>("[data-flat-page]")!;
+    const watch = () => {
+      const hooks = window as unknown as { __projects?: { unpictured(): number }; __unpictured?: number };
+      if (hooks.__projects && Number(getComputedStyle(el).opacity) < 1) hooks.__unpictured = hooks.__projects.unpictured();
+      else requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
   await link(page).click();
   await expect(page).toHaveURL(/\/projects$/);
   await landed(page);
+  expect(await page.evaluate(() => (window as unknown as { __unpictured?: number }).__unpictured)).toBe(0);
   const transforms = await flat(page).evaluate((el) => el.style.transform);
   expect(transforms).toBe("");
   await page.getByTestId("projects-home").click();

@@ -112,6 +112,7 @@ export function createPictures(
   loader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" });
   const resident = new Map<number, Resident>();
   const loading = new Set<string>();
+  const failed = new Set<number>();
   const ready: { index: number; size: Size | "card"; texture: THREE.Texture }[] = [];
   const cards: number[] = [];
   let fontsReady = false;
@@ -140,6 +141,7 @@ export function createPictures(
 
   return {
     resident,
+    settled: (index: number) => resident.has(index) || failed.has(index),
     get busy() {
       return loading.size + ready.length + cards.length;
     },
@@ -168,7 +170,10 @@ export function createPictures(
           ready.push({ index, size: need, texture: bitmapTexture(bitmap) });
         },
         undefined,
-        () => loading.delete(key),
+        () => {
+          loading.delete(key);
+          failed.add(index);
+        },
       );
     },
     pump() {

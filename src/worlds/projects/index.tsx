@@ -128,7 +128,7 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       hide(page, false);
       w.pin(false);
       void w.travel("sphere", 0);
-      await snap(stage.root()!);
+      await Promise.all([snap(stage.root()!), w.pictured()]);
       await frame();
       if (stage.leaving()) return;
       showChrome(FADE_MS, 0);
