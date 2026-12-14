@@ -3,7 +3,7 @@ import { box, convexGeometry, zone, type Zone } from "../../../engine/physics3d"
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
 import { Y, orient, shaded, type Kit } from "../kit/art";
-import { axesOf, plate, slabMesh, thorns, type Switch } from "../kit/b-parts";
+import { THORN, axesOf, plate, slabMesh, thorns, type Switch } from "../kit/b-parts";
 import { G, frame, lift, toward } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
 import { CUBE, HOOP, WICK } from "../layout";
@@ -12,7 +12,7 @@ const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 export const CUBE_ZONE = { range: 6.5, round: 1.2, column: 13 };
 export const PILLAR = { side: 1.6, high: 1.8 };
 export const TOWER = { side: 2.2, high: 3.4 };
-export const SWEEP = { hub: 0.8, high: 1, reach: 4.7, beam: 0.36, lift: 0.3, period: 4.2 };
+export const SWEEP = { hub: 1.1, high: 1, reach: 4.7, beam: 0.36, lift: 0.3, period: 4.2 };
 export const DIE = { half: 1.3, round: 0.5, range: 1.6, gap: 5.8, orbit: 2, period: 8 };
 export const CAGE = { half: 1.3, high: 2.6 };
 export const LANE = { step: 1 };
@@ -137,7 +137,8 @@ function sweeper(b: Builder) {
     radius: SWEEP.reach,
     hit: (feet) => {
       d.subVectors(feet, base.at);
-      if (d.dot(n) > SWEEP.lift + 0.35) return false;
+      const h = d.dot(n);
+      if (h < -0.2 || h > SWEEP.lift + 0.35) return false;
       d.projectOnPlane(n);
       const along = Math.abs(d.dot(arm));
       if (along < SWEEP.hub || along > SWEEP.reach + 0.3) return false;
@@ -240,11 +241,17 @@ export const cube: Planet = {
     add(sweeper(b));
     b.glint(onCube(SWEEPER, 3, -3));
 
-    const lane = new Set(LANE_CELLS.map(([i, j]) => `${i},${j}`));
+    const path = new Set(LANE_CELLS.map(([i, j]) => `${i},${j}`));
     const beds: Spot[] = [];
-    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (!lane.has(`${i},${j}`)) beds.push(laneSpot(i, j));
-    thorns(b, beds, LANE.step / 2);
-    add(laneSpot(0, 0));
+    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (!path.has(`${i},${j}`)) beds.push(laneSpot(i, j));
+    const bed = thorns(b, beds, LANE.step / 2, b.kit.lit, () => lane.pressed);
+    const lane = plate(b, laneSpot(0, 0), press);
+    switches.push(lane);
+    let sunk = 0;
+    b.frame((dt) => {
+      sunk += ((lane.pressed ? 1 : 0) - sunk) * Math.min(1, dt * 3);
+      bed.position.copy(THORNY).multiplyScalar(-THORN.high * sunk);
+    });
     b.glint(laneSpot(2, -1));
 
     add(block(b, BOTTOM, 0, 0, TOWER.side, TOWER.high, "plum"));

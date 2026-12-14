@@ -85,7 +85,7 @@ function spikes(half: number, seed: number) {
 
 export const THORN = { high: 0.9 };
 
-export function thorns(b: Builder, beds: Spot[], half: number, material: Material = b.kit.lit) {
+export function thorns(b: Builder, beds: Spot[], half: number, material: Material = b.kit.lit, down: () => boolean = () => false) {
   const parts = beds.map((s, i) => {
     const m = orient(new Group(), s);
     m.updateMatrix();
@@ -99,7 +99,7 @@ export function thorns(b: Builder, beds: Spot[], half: number, material: Materia
   for (const s of beds) {
     const at = s.at.clone();
     const { u, v } = axesOf(s.up);
-    b.hazard({ kind: "thistle", at, radius: half * 1.42, hit: (feet) => (d.subVectors(feet, at), Math.abs(d.dot(u)) < half && Math.abs(d.dot(v)) < half && Math.abs(d.dot(s.up)) < THORN.high) });
+    b.hazard({ kind: "thistle", at, radius: half * 1.42, active: () => !down(), hit: (feet) => !down() && (d.subVectors(feet, at), Math.abs(d.dot(u)) < half && Math.abs(d.dot(v)) < half && Math.abs(d.dot(s.up)) < THORN.high) });
   }
   return mesh;
 }

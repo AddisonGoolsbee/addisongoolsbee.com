@@ -389,7 +389,7 @@ describe("the cube", () => {
     expect(s.character.up.dot(TOP)).toBeGreaterThan(0.9);
   });
 
-  it("threads the thorn lane to its switch, and pricks you if you cut across", () => {
+  it("threads the thorn lane to its switch, which sinks the thorns, and pricks you if you cut across", () => {
     const cut = setup();
     stand(cut, laneSpot(LANE_CELLS[0][0], LANE_CELLS[0][1]));
     expect(go(cut, { to: laneSpot(0, 0).at, seconds: 3 })).toBe(false);
@@ -398,6 +398,8 @@ describe("the cube", () => {
     stand(s, laneSpot(LANE_CELLS[0][0], LANE_CELLS[0][1]));
     for (const [i, j] of LANE_CELLS.slice(1)) expect(go(s, { to: laneSpot(i, j).at, near: 0.25 }), `${i},${j}`).toBe(true);
     expect(count(s)).toBe(1);
+    expect(go(s, { to: laneSpot(4, 4).at, seconds: 3 }), "the pressed switch sinks the thorns").toBe(true);
+    expect(s.runtime.dying).toBe(false);
   });
 
   it("keeps the cage lamp locked until every switch is down", () => {
