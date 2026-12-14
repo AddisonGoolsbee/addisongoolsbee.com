@@ -1,9 +1,27 @@
+import { bassCue, type Patch } from "../bass";
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.404;
+const LEVEL = 0.381;
 const ROOT = 287;
 const CENTS = [0, 145, 310, 680, 815];
+
+const DRONE: Patch = {
+  layers: [
+    { type: "sine", ratio: 1, level: 0.7 },
+    { type: "sine", ratio: 1, level: 0.7, hz: 0.9 },
+    { type: "sine", ratio: 2, level: 0.45 },
+    { type: "sine", ratio: 4, level: 0.5 },
+    { type: "sine", ratio: 8, level: 0.16 },
+  ],
+  cutoff: 2000,
+  open: 0,
+  q: 0.5,
+  close: 0.1,
+  attack: 0.9,
+  release: 0.5,
+  sustain: [0.35, 4],
+};
 
 const pitch = (d: number, octave = 0) => ROOT * 2 ** ((CENTS[((d % 5) + 5) % 5] + 1200 * (Math.floor(d / 5) + octave)) / 1200);
 
@@ -172,6 +190,7 @@ export function fiveMoonsCues(): Cue[] {
   const at = [0];
   for (let i = 0; i < steps; i++) at.push(at[i] + 60 / bpm(i / 4) / 4);
   const cues: Cue[] = [];
+  const gongs: number[] = [];
   CORE.forEach((d, k) => {
     const t = at[k * 4];
     const beat = at[k * 4 + 4] - t;
@@ -180,7 +199,10 @@ export function fiveMoonsCues(): Cue[] {
     const cycle = k - BUKA.length;
     cues.push(strike(SLENTHEM, pitch(d, -1), t, k < BUKA.length ? 0.5 : 0.42, beat * 1.15));
     if (cycle < 0) return;
-    if (cycle % 20 === 0) cues.push(strike(GONG, pitch(0, -2), t, 0.62));
+    if (cycle % 20 === 0) {
+      cues.push(strike(GONG, pitch(0, -2), t, 0.62));
+      gongs.push(t);
+    }
     else if (inBar === 0) cues.push(strike(KEMPUL, pitch(d, -2), t, 0.42));
     if (inBar === 3) cues.push(strike(KETUK, pitch(1, 0), t, 0.3, 0.12));
     const last = cycle >= 70;
@@ -200,6 +222,9 @@ export function fiveMoonsCues(): Cue[] {
     }
   });
   const t = at[CORE.length * 4];
+  gongs.push(t);
+  const drone = 0.3 * VOLUME * LEVEL;
+  gongs.forEach((g, i) => cues.push(bassCue(DRONE, [{ t: g, freq: pitch(0, -3), dur: (gongs[i + 1] ?? g + 7) - g - (i < gongs.length - 1 ? 0.6 : 0) }], drone)));
   cues.push(strike(GONG, pitch(0, -2), t, 0.7));
   cues.push(strike(SLENTHEM, pitch(0, -1), t, 0.45));
   cues.push(strike(POLOS, pitch(0, 1), t, 0.24));
