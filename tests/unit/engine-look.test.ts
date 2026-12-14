@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Controls, LOOK, Look, bindLook, borrowLook, carrier, carryLock, createTouchControls, looking } from "../../src/engine/look";
+import { Controls, LOOK, Look, bindLook, borrowLook, carrier, carryLock, createTouchControls, looking, takeTouch } from "../../src/engine/look";
 
 const pointer = (el: EventTarget, type: string, init: Record<string, unknown>) =>
   el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: "mouse", pointerId: 1, button: 0, movementX: 0, movementY: 0, clientX: 0, clientY: 0, ...init }));
@@ -375,6 +375,35 @@ describe("binding", () => {
     expect(root.querySelector("[data-testid=touch-controls]")).toBeNull();
   });
 
+  it("walks with a thumb put down on the stick even over something the finger could pick up, and lets a touch elsewhere pick it", () => {
+    window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
+    const root = document.createElement("div");
+    Object.defineProperty(root, "clientWidth", { value: 400 });
+    const el = document.createElement("canvas");
+    Object.defineProperty(el, "clientWidth", { value: 400 });
+    root.append(el);
+    document.body.append(root);
+    const look = new Look();
+    const controls = new Controls();
+    const touch = createTouchControls(root, controls);
+    const b = bindLook(el, look, { controls, claim: touch.claim });
+    const off = takeTouch(() => true);
+    const stick = root.querySelector<HTMLElement>("[data-testid=touch-stick]")!;
+    stick.getBoundingClientRect = () => ({ left: 40, top: 260, width: 80, height: 80, right: 120, bottom: 340, x: 40, y: 260 }) as DOMRect;
+    const t = (type: string, id: number, x: number, y: number, target: EventTarget = el) => pointer(target, type, { pointerType: "touch", pointerId: id, clientX: x, clientY: y });
+    t("pointerdown", 8, 85, 305);
+    t("pointermove", 8, 85, 249, window);
+    expect(controls.read().z).toBeCloseTo(1, 6);
+    t("pointerup", 8, 85, 249, window);
+    t("pointerdown", 9, 150, 100);
+    t("pointermove", 9, 150, 44, window);
+    expect(controls.read().z).toBe(0);
+    t("pointerup", 9, 150, 44, window);
+    off();
+    b.dispose();
+    touch.dispose();
+  });
+
   it("ignores a pinch and all look while paused, fades the touch controls while paused or hidden, and draws jump as an icon", () => {
     window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
     const root = document.createElement("div");
@@ -521,6 +550,17 @@ describe("arrival capture", () => {
     carryLock("/");
     carryLock("/moon");
     expect(c.locked()).toBe(null);
+  });
+
+  it("never takes the lock for a tap on a home entrance, so touches in the space keep their place", () => {
+    const c = chrome();
+    pointer(document.body, "pointerdown", { pointerType: "touch", pointerId: 4, clientX: 120, clientY: 300 });
+    c.gesture(() => carryLock("/moon"));
+    expect(c.locked()).toBe(null);
+    pointer(document.body, "pointerdown", { pointerType: "mouse", pointerId: 1, clientX: 120, clientY: 300 });
+    c.gesture(() => carryLock("/moon"));
+    expect(c.locked()).toBe(carrier());
+    document.exitPointerLock();
   });
 
   it("keeps a carried lock parked through an intro that suspends the look, then takes it when the look resumes", () => {

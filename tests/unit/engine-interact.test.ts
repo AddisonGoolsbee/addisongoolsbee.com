@@ -351,6 +351,48 @@ describe("interact", () => {
     }
   });
 
+  it.each(["locked", "free"])("turns a hub wheel a full turn for each circle of the hand wherever it was grabbed and whatever size the circle, mouse %s", (mode) => {
+    const center = new Vector3(0, -1.2, -2);
+    const axis = new Vector3(0, 1, 0);
+    const circles = (grab: Vector3, size: number, around: "self" | "hub", rounds = 2) => {
+      const { interact, crate, camera, look, surface } = scene({}, grab);
+      crate.scale.setScalar(0.01);
+      crate.updateMatrixWorld();
+      camera.lookAt(grab);
+      camera.updateMatrixWorld();
+      let turned = 0;
+      interact.register({ id: "wheel", object: crate, grip: { motion: { kind: "turn", axis, center, arm: 0.15 }, move: (a) => void (turned += a) } });
+      interact.update();
+      const px = (p: Vector3) => {
+        const q = p.clone().project(camera);
+        return { x: ((q.x + 1) / 2) * SIZE, y: ((1 - q.y) / 2) * SIZE };
+      };
+      const start = px(grab);
+      const hub = px(center);
+      const mid = around === "hub" ? hub : { x: start.x + size, y: start.y };
+      const r = Math.hypot(start.x - mid.x, start.y - mid.y);
+      const a0 = Math.atan2(start.y - mid.y, start.x - mid.x);
+      mouse(surface, "pointerdown", { clientX: start.x, clientY: start.y });
+      look.locked = mode === "locked";
+      let last = start;
+      const steps = 48 * rounds;
+      for (let i = 1; i <= steps; i++) {
+        const a = a0 - (i / 48) * Math.PI * 2;
+        const next = { x: mid.x + r * Math.cos(a), y: mid.y + r * Math.sin(a) };
+        mouse(surface, "pointermove", { movementX: next.x - last.x, movementY: next.y - last.y, clientX: next.x, clientY: next.y });
+        last = next;
+      }
+      mouse(window, "pointerup");
+      interact.dispose();
+      return turned / rounds;
+    };
+    const rim = center.clone().add(new Vector3(0.45, 0, 0));
+    const ways = [circles(rim, 0, "hub"), circles(center, 30, "self"), circles(center, 80, "self"), circles(center.clone().add(new Vector3(0.05, 0, 0.05)), 15, "self"), circles(rim, 40, "self")];
+    for (const w of ways) expect(Math.abs(w) / (Math.PI * 2)).toBeGreaterThan(0.95);
+    for (const w of ways) expect(Math.abs(w) / (Math.PI * 2)).toBeLessThan(1.05);
+    expect(new Set(ways.map(Math.sign)).size).toBe(1);
+  });
+
   it("stops a locked drag at the wheel's stop and turns back on the first move back, with nothing to unwind", () => {
     const { interact, crate, camera, surface } = scene({}, new Vector3(0, 0.4, -2));
     crate.scale.setScalar(0.01);

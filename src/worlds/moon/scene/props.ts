@@ -221,6 +221,9 @@ function lampPost() {
   return assemble(parts);
 }
 
+export const WHEEL_GLOW = 0.08;
+const SHAFT_CLEAR = HATCH_SHAFT.radius + 0.08;
+
 export function buildHatch() {
   const group = new THREE.Group();
   const steel = mix("dusk", "ink", 0.15);
@@ -244,7 +247,8 @@ export function buildHatch() {
   const wheel = new THREE.Group();
   wheel.position.y = 0.32;
   lid.add(wheel);
-  wheel.add(new THREE.Mesh(handwheel(), toon({ vertexColors: true, glow: 0.08 })));
+  const wheelMat = toon({ vertexColors: true, glow: WHEEL_GLOW });
+  wheel.add(new THREE.Mesh(handwheel(), wheelMat));
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.16, 16), new THREE.MeshBasicMaterial({ visible: false }));
   wheel.add(grip);
   group.add(new THREE.Mesh(hatchHinges(), toon({ vertexColors: true })));
@@ -288,13 +292,21 @@ export function buildHatch() {
   for (const [angle, size] of mounds) {
     const mound = new THREE.Mesh(rockGeometry(Math.floor(random() * 1e6), size, 1, shade(mix("moon", "moonlit", 0.1), 0.97), 0.2), toon({ vertexColors: true }));
     mound.scale.y = 0.32;
-    mound.position.set(Math.cos(angle) * 1.65, -0.08, Math.sin(angle) * 1.65);
+    const pos = mound.geometry.getAttribute("position");
+    const near = (r: number) => {
+      let d = Infinity;
+      for (let i = 0; i < pos.count; i++) d = Math.min(d, Math.hypot(pos.getX(i) + Math.cos(angle) * r, pos.getZ(i) + Math.sin(angle) * r));
+      return d;
+    };
+    let r = 1.65;
+    for (let k = 0; k < 3 && near(r) < SHAFT_CLEAR; k++) r += SHAFT_CLEAR - near(r);
+    mound.position.set(Math.cos(angle) * r, -0.08, Math.sin(angle) * r);
     group.add(mound);
   }
 
   const away = scale(headingTowards(HATCH, SPAWN), -1);
   plant(group, HATCH, cross(normalize(HATCH), away));
-  return { group, collar, shaft, pivot, wheel, mast, post, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
+  return { group, collar, shaft, pivot, wheel, wheelMat, mast, post, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
 }
 
 export const LOGO = [

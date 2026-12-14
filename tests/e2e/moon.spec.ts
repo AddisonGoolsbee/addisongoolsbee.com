@@ -185,19 +185,20 @@ const rim = (page: Page) =>
 async function turnWheel(page: Page, moves = 160) {
   const r = await rim(page);
   let [x, y] = centre(page);
+  const from = (await probe(page, (m) => m.turned())) as number;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let k = 0; k < moves && (await stat(page, "hatch")) === "closed"; k++) {
     const [dx, dy] = (await probe(
       page,
-      (m, a: { w: Point; up: Point; t: Point; s: Point }) => {
+      (m, a: { w: Point; up: Point; t: Point; s: Point; from: number }) => {
         const at = (angle: number) =>
           m.screen(a.w.map((x, i) => x + (a.s[i] * Math.cos(angle) + a.t[i] * Math.sin(angle)) * 0.45 + a.up[i] * 0.03) as Point);
-        const here = -m.turned();
+        const here = a.from - m.turned();
         const [p, q] = [at(here), at(here + 0.25)];
         return [q[0] - p[0], q[1] - p[1]];
       },
-      r,
+      { ...r, from },
     )) as [number, number];
     x += dx;
     y += dy;
@@ -459,6 +460,16 @@ test.describe("the moon", () => {
     await frames(page, 30);
     await expect(page).toHaveURL(/\/moon$/);
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
+    await page.evaluate(() => {
+      const w = window as unknown as { __arrived?: string };
+      const seen = new MutationObserver(() => {
+        const g = document.querySelector<HTMLElement>("[data-testid=galaxy-world]");
+        if (g?.dataset.mode !== "arrive" || !g.dataset.pos) return;
+        w.__arrived = g.dataset.pos;
+        seen.disconnect();
+      });
+      seen.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-mode", "data-pos"] });
+    });
     await page.keyboard.down("Space");
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
     await page.keyboard.up("Space");
@@ -466,7 +477,7 @@ test.describe("the moon", () => {
     await expect(page).toHaveURL(/\/galaxy$/, { timeout: 30_000 });
     const galaxy = page.getByTestId("galaxy-world");
     await expect(galaxy).toHaveAttribute("data-mode", "arrive");
-    const feet = (await galaxy.getAttribute("data-pos"))!.split(" ").map(Number);
+    const feet = (await page.evaluate(() => (window as unknown as { __arrived: string }).__arrived)).split(" ").map(Number);
     const pad = await page.evaluate(async (path) => (await import(path)).frameOf("moon-pad", "galaxy"), "/src/engine/portals.ts");
     const rel = feet.map((c, i) => c - pad.origin[i]);
     const up = rel.reduce((sum, c, i) => sum + c * pad.up[i], 0);
@@ -718,8 +729,8 @@ test.describe("the moon", () => {
     await probe(page, (m, a: { w: Point; up: Point; s: Point }) => m.face(a.w.map((x, i) => x + a.s[i] * 0.45 + a.up[i] * 0.03) as Point), { w, up, s });
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "wheel", { timeout: 5_000 });
-    await page.keyboard.press("KeyE");
-    await expect(world(page)).toHaveAttribute("data-wheel", "0.00");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-wheel", "0.25", { timeout: 5_000 });
     await turnWheel(page);
     await expect(world(page)).toHaveAttribute("data-hatch", "open", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-found", /hatch/);
@@ -768,6 +779,11 @@ test.describe("the moon", () => {
       await expect(world(page)).toHaveAttribute("data-hatch", "closed");
       expect(Number(await stat(page, "wheel"))).toBeLessThan(0.06);
       await expect(world(page)).toHaveAttribute("data-wheel", "0.00", { timeout: 5_000 });
+      await clickCentre(page);
+      await frames(page, 10);
+      expect(Number(await stat(page, "wheel"))).toBeLessThan(0.06);
+      await expect(world(page)).toHaveAttribute("data-wheel", "0.00", { timeout: 5_000 });
+      await expect(world(page)).toHaveAttribute("data-hatch", "closed");
     });
   });
 
@@ -786,6 +802,27 @@ test.describe("the moon", () => {
       await touch(page, "pointermove", 80, 620);
       await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(1);
       await touch(page, "pointerup", 80, 620, "body");
+    });
+
+    test("arriving by tapping the moon on home, the left thumb still walks", async ({ page }) => {
+      await page.goto("/");
+      const moon = page.getByTestId("moon").first();
+      await expect(moon).toBeVisible({ timeout: 20_000 });
+      for (let i = 0; i < 10 && !page.url().endsWith("/moon"); i++) {
+        const b = (await moon.boundingBox())!;
+        await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+        await page.waitForTimeout(500);
+      }
+      await expect(page).toHaveURL(/\/moon$/, { timeout: 10_000 });
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
+      expect(await page.evaluate(() => !!document.pointerLockElement)).toBe(false);
+      const cdp = await page.context().newCDPSession(page);
+      const finger = (type: string, x: number, y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 3, x, y }] });
+      await finger("touchStart", 80, 700);
+      for (let y = 690; y >= 620; y -= 10) await finger("touchMove", 80, y);
+      await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(1);
+      await finger("touchEnd", 80, 620);
     });
   });
 

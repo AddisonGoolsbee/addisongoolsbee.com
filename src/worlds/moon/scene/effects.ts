@@ -234,3 +234,102 @@ export function createPrints(max: number, depth: number, ground: Ground, tones: 
     },
   };
 }
+
+export function createShade(ground: Ground, spokes = 16) {
+  const rings = [0, 0.55, 1];
+  const count = 1 + (rings.length - 1) * spokes;
+  const position = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const color = new THREE.BufferAttribute(new Float32Array(count * 4), 4);
+  const ink = new THREE.Color().setRGB(0.02, 0.027, 0.06);
+  const fade = [1, 0.75, 0];
+  for (let i = 0; i < count; i++) {
+    const k = i === 0 ? 0 : 1 + Math.floor((i - 1) / spokes);
+    color.setXYZW(i, ink.r, ink.g, ink.b, fade[k]);
+  }
+  const index: number[] = [];
+  const at = (k: number, i: number) => 1 + (k - 1) * spokes + (i % spokes);
+  for (let i = 0; i < spokes; i++) index.push(0, at(1, i), at(1, i + 1));
+  for (let k = 1; k < rings.length - 1; k++) for (let i = 0; i < spokes; i++) index.push(at(k, i), at(k + 1, i), at(k + 1, i + 1), at(k, i), at(k + 1, i + 1), at(k, i + 1));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", position);
+  geometry.setAttribute("color", color);
+  geometry.setIndex(index);
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  const up = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const from = new THREE.Vector3();
+  const down = new THREE.Vector3();
+  return {
+    mesh,
+    place(center: THREE.Vector3, radius: number, strength: number) {
+      mesh.visible = strength > 0.01;
+      if (!mesh.visible) return;
+      up.copy(center).normalize();
+      e1.set(...anyPerpendicular([up.x, up.y, up.z]));
+      e2.crossVectors(up, e1);
+      for (let i = 0; i < count; i++) {
+        const k = i === 0 ? 0 : 1 + Math.floor((i - 1) / spokes);
+        const a = ((i - 1) / spokes) * Math.PI * 2;
+        from.copy(up).multiplyScalar(surfaceRadius([up.x, up.y, up.z]) + 2.5);
+        if (k) from.addScaledVector(e1, Math.cos(a) * radius * rings[k]).addScaledVector(e2, Math.sin(a) * radius * rings[k]);
+        const hit = ground.raycast(from, down.copy(from).normalize().negate(), 6);
+        if (!hit) {
+          mesh.visible = false;
+          return;
+        }
+        position.setXYZ(i, hit.point.x + hit.normal.x * 0.02, hit.point.y + hit.normal.y * 0.02, hit.point.z + hit.normal.z * 0.02);
+      }
+      position.needsUpdate = true;
+      material.opacity = strength;
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
+export function createFurrow(ground: Ground, track: V3[], width: number, tone: [number, number, number]) {
+  const across = [-1, -0.45, 0.45, 1];
+  const depth = [0, 1, 1, 0];
+  const position: number[] = [];
+  const color: number[] = [];
+  const index: number[] = [];
+  const from = new THREE.Vector3();
+  const down = new THREE.Vector3();
+  let rows = 0;
+  for (let i = 0; i < track.length; i++) {
+    const up = normalize(track[i]);
+    const ahead = normalize(track[Math.min(track.length - 1, i + 1)].map((c, k) => c - track[Math.max(0, i - 1)][k]) as V3);
+    const side = normalize([up[1] * ahead[2] - up[2] * ahead[1], up[2] * ahead[0] - up[0] * ahead[2], up[0] * ahead[1] - up[1] * ahead[0]]);
+    const end = Math.min(1, Math.min(i, track.length - 1 - i) / (track.length * 0.3));
+    const row: number[] = [];
+    for (let k = 0; k < across.length; k++) {
+      from.set(...scale(up, surfaceRadius(up) + 2)).addScaledVector(new THREE.Vector3(...side), (across[k] * width) / 2);
+      const hit = ground.raycast(from, down.copy(from).normalize().negate(), 5);
+      if (!hit) break;
+      row.push(hit.point.x + hit.normal.x * 0.012, hit.point.y + hit.normal.y * 0.012, hit.point.z + hit.normal.z * 0.012);
+    }
+    if (row.length < across.length * 3) continue;
+    position.push(...row);
+    for (let k = 0; k < across.length; k++) color.push(...tone, depth[k] * end * end * (3 - 2 * end));
+    if (rows) for (let k = 0; k < across.length - 1; k++) {
+      const a = (rows - 1) * across.length + k;
+      const b = rows * across.length + k;
+      index.push(a, b, b + 1, a, b + 1, a + 1);
+    }
+    rows++;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 4));
+  geometry.setIndex(index);
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.renderOrder = 1;
+  return mesh;
+}
