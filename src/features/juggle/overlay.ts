@@ -1,10 +1,14 @@
-import { OrthographicCamera, Scene, WebGLRenderer } from "three";
+import { Euler, OrthographicCamera, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
 import type { Ball } from "./engine";
 import { dress, type Look } from "./look";
 import type { Skin } from "./skins/types";
 
 const LAYER = 2147483000;
 const DEPTH = 400;
+const axis = new Vector3();
+const turn = new Quaternion();
+const tilt = new Quaternion();
+const lean = new Euler();
 
 export function createOverlay(seed: number) {
   const canvas = document.createElement("canvas");
@@ -43,7 +47,7 @@ export function createOverlay(seed: number) {
       skin = next;
       for (const id of [...looks.keys()]) drop(id);
     },
-    draw(balls: readonly Ball[]) {
+    draw(balls: readonly Ball[], t: number) {
       for (const b of balls) {
         if (b.gone) {
           if (looks.has(b.id)) drop(b.id);
@@ -57,7 +61,11 @@ export function createOverlay(seed: number) {
         }
         look.setScale(b.r);
         look.root.position.set(b.x, -b.y, -b.id * DEPTH);
-        look.root.rotation.set(b.angle[0], b.angle[1], b.angle[2]);
+        if (look.spin) {
+          turn.setFromAxisAngle(axis.fromArray(look.spin.axis).normalize(), t * look.spin.speed);
+          tilt.setFromEuler(lean.set(0.35 + 0.25 * Math.sin(b.angle[0]), 0, 0.25 * Math.sin(b.angle[2])));
+          look.root.quaternion.multiplyQuaternions(tilt, turn);
+        } else look.root.rotation.set(b.angle[0], b.angle[1], b.angle[2]);
       }
       renderer.render(scene, camera);
     },

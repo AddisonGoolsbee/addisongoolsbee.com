@@ -5,11 +5,7 @@ import { part, type Place } from "../../../../engine/style/shapes";
 import { rgb, type PaletteName } from "../../../../palette";
 import type { Mesh as HomeMesh } from "../../../moon/mesh";
 
-export interface Skin {
-  id: string;
-  name: string;
-  ball(index: number, seed: number): Object3D;
-}
+export type { Skin } from "../types";
 
 export type RGB = [number, number, number];
 export type Tint = PaletteName | RGB;

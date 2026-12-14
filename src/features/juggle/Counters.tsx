@@ -3,7 +3,7 @@ import "./juggle.css";
 import { bestRun, globalJuggles, juggleSkin, juggling, myJuggles, nextJuggleStep, setJuggleSkin, skinsOpen, stopJuggle } from "./state";
 
 const Picker: Component = () => {
-  const [skins] = createResource(() => import("./skins").then((m) => m.SKINS));
+  const [skins] = createResource(() => Promise.all([import("./skins"), import("./skins/kit/render")]).then(([m, r]) => m.SKINS.map((s) => ({ ...s, thumb: r.thumbnail(s) }))));
   return (
     <div data-testid="juggle-skins" role="radiogroup" aria-label="Juggle skin" class="flex flex-wrap justify-center gap-2 mt-2">
       <For each={skins()}>
@@ -13,9 +13,10 @@ const Picker: Component = () => {
             role="radio"
             aria-checked={juggleSkin() === s.id}
             data-skin={s.id}
-            class={`pill press px-3 py-1 text-xs font-semibold ${juggleSkin() === s.id ? "pill-gold" : ""}`}
+            class={`pill press flex items-center gap-1 pl-1 pr-3 py-0.5 text-xs font-semibold ${juggleSkin() === s.id ? "pill-gold" : ""}`}
             onClick={() => setJuggleSkin(s.id)}
           >
+            <img src={s.thumb} alt="" class="h-8 w-8" />
             {s.name}
           </button>
         )}

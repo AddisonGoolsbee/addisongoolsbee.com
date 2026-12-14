@@ -1,6 +1,5 @@
 import { BackSide, BufferAttribute, BufferGeometry, Color, FrontSide, Group, Matrix3, Matrix4, Mesh, ShaderMaterial, SRGBColorSpace, Vector3, type Material, type Object3D } from "three";
 import { rgb } from "../../palette";
-import type { Mesh as RockMesh } from "../moon/mesh";
 
 const VERT = `
 attribute vec3 hull;
@@ -35,17 +34,7 @@ void main() { gl_FragColor = vec4(u_ink, 1.0); }`;
 
 export const OUTLINE_PX = 3;
 
-export function rockGeometry(mesh: RockMesh) {
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(mesh.positions, 3));
-  g.setAttribute("normal", new BufferAttribute(mesh.normals, 3));
-  g.setAttribute("color", new BufferAttribute(mesh.colors, 3));
-  g.setAttribute("hull", new BufferAttribute(mesh.hull, 3));
-  return g;
-}
-
-export function mitredHull(g: BufferGeometry) {
-  const geo = g.index ? g.toNonIndexed() : g;
+export function mitredHull(geo: BufferGeometry) {
   if (!geo.getAttribute("normal")) geo.computeVertexNormals();
   const pos = geo.getAttribute("position");
   const nor = geo.getAttribute("normal");
@@ -93,8 +82,14 @@ const tintOf = (m: Material | Material[]) => {
   return [out.r, out.g, out.b] as const;
 };
 
+export interface Spin {
+  axis: [number, number, number];
+  speed: number;
+}
+
 export interface Look {
   root: Group;
+  spin: Spin | null;
   setScale(px: number): void;
   dispose(): void;
 }
@@ -110,8 +105,8 @@ export function dress(object: Object3D): Look {
   const owned: { dispose(): void }[] = [];
   const ink = rgb("ink");
   for (const m of meshes) {
-    const copy = m.geometry.clone();
-    const geo = copy.getAttribute("hull") && !copy.index ? copy : mitredHull(copy);
+    const flat = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const geo = flat.getAttribute("hull") ? flat : mitredHull(flat);
     place(geo, m.matrixWorld);
     const colored = !!geo.getAttribute("color");
     const tint = colored ? [1, 1, 1] : tintOf(m.material);
@@ -132,12 +127,9 @@ export function dress(object: Object3D): Look {
     root.add(new Mesh(geo, line), new Mesh(geo, fill));
     owned.push(geo, fill, line);
   }
-  for (const m of meshes) {
-    m.geometry.dispose();
-    for (const mat of [m.material].flat()) mat.dispose();
-  }
   return {
     root,
+    spin: (object.userData.spin as Spin | undefined) ?? null,
     setScale(px) {
       root.scale.setScalar(px);
       for (const l of inks) l.uniforms.u_hull.value = OUTLINE_PX / px;
