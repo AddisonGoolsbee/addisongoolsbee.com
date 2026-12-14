@@ -1,13 +1,21 @@
-import { test, expect } from "../support/fixtures";
+import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
 import { openHome, secretMessage } from "../support/site";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
 const found = (page: Page, id: string) => page.evaluate((id) => (window as any).__pocket.found(id) as boolean, id);
 const mine = (page: Page) => page.getByTestId("my-high-fives");
-const from = (page: Page, n: number) => page.addInitScript((n) => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", String(n)), n);
+const global = (page: Page, n: number) => page.getByText(`${n.toLocaleString("en-US")} global high fives`);
+const stored = (page: Page) => page.evaluate(() => Number(localStorage.getItem("high-fives")));
+const from = (page: Page, n: number) =>
+  page.addInitScript((n) => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", String(n));
+    localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
+  }, n);
+const clapsHeard = (page: Page) => page.evaluate(() => (window as any).__sfx.fired.filter((s: string) => s === "/sounds/clap.mp3").length as number);
 
-test("your own count sits under the global one and always names the next milestone", async ({ page }) => {
+test("your own count sits under the global one and always names the next rung", async ({ page }) => {
   await openHome(page);
   await expect(mine(page)).toHaveCount(0);
   await highFive(page).click();
@@ -16,13 +24,13 @@ test("your own count sits under the global one and always names the next milesto
   await expect(mine(page)).toHaveText("2 yours · next at 25");
 });
 
-test("a milestone says where the next one is", async ({ page }) => {
-  await from(page, 99);
+test("twenty five gives the Clappy Plant and names a hundred next", async ({ page }) => {
+  await from(page, 24);
   await openHome(page);
   await highFive(page).click();
-  await expect(secretMessage(page).filter({ hasText: "Next thing" })).toHaveText("Next thing at 250.");
-  await expect(mine(page)).toHaveText("100 yours · next at 250");
-  expect(await found(page, "high-five-100")).toBe(true);
+  await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveText("You got the Clappy Plant");
+  await expect(mine(page)).toHaveText("25 yours · next at 100");
+  expect(await found(page, "high-five-25")).toBe(true);
 });
 
 test("holding Enter on the button counts one high five", async ({ page }) => {
@@ -34,60 +42,67 @@ test("holding Enter on the button counts one high five", async ({ page }) => {
   await expect(mine(page)).toHaveText("1 yours · next at 25");
 });
 
-test("the golden hand from two fifty counts every high five twice while you hold it", async ({ page }) => {
-  await from(page, 249);
+test("the global count goes up the moment you press, before the counter answers", async ({ page }) => {
+  let answer!: () => Promise<void>;
+  await page.route(`**${DEV_COUNTER_PATH}/hit/**`, (route: Route) => {
+    answer = () => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: HIGH_FIVES_AFTER }) });
+  });
   await openHome(page);
+  await expect(global(page, HIGH_FIVES_BEFORE)).toBeVisible();
   await highFive(page).click();
-  await expect.poll(() => page.evaluate(() => (window as any).__pocket.has("golden-hand"))).toBe(true);
-  await page.evaluate(() => (window as any).__pocket.hold("golden-hand"));
-  await expect(mine(page)).toHaveText("250 yours ×2 · next at 500");
-  await page.waitForTimeout(300);
-  await highFive(page).click();
-  await expect(mine(page)).toHaveText("252 yours ×2 · next at 500");
+  await expect(global(page, HIGH_FIVES_AFTER)).toBeVisible();
+  await expect.poll(() => typeof answer).toBe("function");
+  await answer();
+  await page.waitForTimeout(200);
+  await expect(global(page, HIGH_FIVES_AFTER)).toBeVisible();
 });
 
-test("five hundred draws a hand in the stars, two thousand throws a star with every high five", async ({ page }) => {
-  await from(page, 499);
+test("three clap rings count every press a thousand times, and one press grants every rung it crosses", async ({ page }) => {
+  await from(page, 1590);
   await openHome(page);
-  await expect(page.getByTestId("hand-constellation")).toHaveCount(0);
+  await page.evaluate(() => ["clap-ring-brass", "clap-ring-silver", "clap-ring-gold"].forEach((id) => (window as any).__pocket.give(id)));
   await highFive(page).click();
-  await expect(page.getByTestId("hand-constellation")).toBeVisible();
-  await page.evaluate(() => {
-    localStorage.setItem("high-fives", "1999");
-    localStorage.removeItem("high-fives-seal");
-  });
-  await page.waitForTimeout(300);
-  await highFive(page).click();
-  await page.waitForTimeout(300);
-  await highFive(page).click();
-  await expect(page.getByTestId("shooting-star").first()).toBeAttached();
+  await expect(mine(page)).toHaveText("2,590 yours ×1,000 · next at 6,400");
+  await expect(secretMessage(page).filter({ hasText: "Next thing" })).toHaveText("Next thing at 6,400.");
+  expect(await found(page, "high-five-1600")).toBe(true);
+  await expect(global(page, HIGH_FIVES_AFTER)).toBeVisible();
 });
 
-test("ten thousand turns the hand gold, and every ten thousand after adds a gold star", async ({ page }) => {
-  await from(page, 9999);
-  await page.addInitScript(() => {
-    const p = JSON.parse(localStorage.getItem("pocket") ?? '{"v":1,"items":[],"found":[],"held":null}');
-    if (!p.found.includes("high-five-500")) p.found.push("high-five-500");
-    localStorage.setItem("pocket", JSON.stringify(p));
-  });
-  await openHome(page, "/", "Speed Clapper");
+test("sixty four hundred switches on an auto clapper that keeps clapping on other pages, and its mute silences presses", async ({ page }) => {
+  const hits: string[] = [];
+  page.on("request", (r) => r.url().includes(`${DEV_COUNTER_PATH}/hit/`) && hits.push(r.url()));
+  await from(page, 6399);
+  await openHome(page);
   await highFive(page).click();
-  await expect(page.getByTestId("hand-constellation")).toHaveAttribute("data-gold", "");
-  await expect(mine(page)).toHaveText("10,000 yours · next at 20,000");
-  await page.evaluate(() => {
-    localStorage.setItem("high-fives", "29999");
-    localStorage.removeItem("high-fives-seal");
-  });
+  await expect(secretMessage(page).filter({ hasText: "Auto Clapper" })).toHaveText("You got the Auto Clapper");
+  const auto = page.getByTestId("auto-clapper");
+  await expect(auto).toHaveAttribute("aria-checked", "true");
+  await expect(highFive(page)).toHaveAttribute("data-auto-clapping", "");
+  await expect.poll(() => stored(page)).toBeGreaterThan(6405);
+  expect(hits).toHaveLength(1);
+
+  await page.getByTestId("clapper-mute").click();
+  await expect(highFive(page)).toHaveAttribute("data-sfx", "off");
+  const heard = await clapsHeard(page);
+  await highFive(page).click();
   await page.waitForTimeout(300);
-  await highFive(page).click();
-  await expect(page.locator("[data-gold-star]")).toHaveCount(2);
+  expect(await clapsHeard(page)).toBe(heard);
+
+  await auto.click();
+  await expect(highFive(page)).not.toHaveAttribute("data-auto-clapping", "");
+  await auto.click();
+  await page.goto("/no-such-page");
+  const there = await stored(page);
+  await expect.poll(() => stored(page)).toBeGreaterThan(there + 3);
 });
 
-test("a silly edit to the stored count is a find of its own", async ({ page }) => {
+test("an edited count goes back to the last sealed one and is not a find", async ({ page }) => {
   await openHome(page);
-  expect(await found(page, "high-five-cooked")).toBe(false);
+  await highFive(page).click();
+  await expect(mine(page)).toHaveText("1 yours · next at 25");
   await page.evaluate(() => localStorage.setItem("high-fives", "179000"));
+  await page.waitForTimeout(300);
   await highFive(page).click();
-  await expect.poll(() => found(page, "high-five-cooked")).toBe(true);
-  await expect(mine(page)).toHaveText("179,001 yours · next at 180,000");
+  await expect(mine(page)).toHaveText("2 yours · next at 25");
+  expect(await found(page, "high-five-cooked")).toBe(false);
 });

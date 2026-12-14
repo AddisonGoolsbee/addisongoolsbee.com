@@ -1,7 +1,9 @@
 import { createEffect, For, on, Show, type Component } from "solid-js";
 import { palette } from "../palette";
 import { snapshot } from "../pocket/live";
-import { EVERY, highFivePress, myHighFives, stepId } from "../secrets/spots/highfives";
+import { highFivePress, myHighFives, stepId } from "../secrets/spots/highfives";
+
+const EVERY = 10_000;
 
 const STARS: [number, number][] = [
   [42, 118],

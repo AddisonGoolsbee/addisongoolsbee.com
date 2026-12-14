@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { test, expect } from "../support/fixtures";
-import { expectPortrait, SANDWICH_PORTRAIT, nameEl, openHome, portraits } from "../support/site";
+import { expectPortrait, SANDWICH_PORTRAIT, nameEl, navButton, openHome, portraits } from "../support/site";
 import type { Page } from "@playwright/test";
 
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
@@ -93,18 +93,57 @@ test.describe("particle portrait", () => {
     await expect(canvas(page)).toHaveAttribute("data-pieces", "0");
   });
 
-  test("high fives after the tenth leave the reformed facets still", async ({ page }) => {
+  test("mashing High five after the tenth builds the face into a full explosion, and it reforms whole when the presses stop", async ({ page }) => {
     await openHome(page);
     await unlockParticles(page);
-    await canvas(page).evaluate((c) => {
-      new MutationObserver(() => {
-        if (c.dataset.motion === "moving") (window as any).__moved = true;
-      }).observe(c, { attributes: true, attributeFilter: ["data-motion"] });
+    const pieces = await page.evaluate(() => window.__portrait!.count());
+    const spread = () => page.evaluate(() => window.__portrait!.spread());
+    const levels = await page.evaluate(async () => {
+      const button = document.querySelector("[data-high-five]")!;
+      const seen: number[] = [];
+      for (let k = 0; k < 12; k++) {
+        button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
+        await new Promise((r) => setTimeout(r, 100));
+        seen.push(window.__portrait!.spread());
+      }
+      return seen;
     });
-    await highFives(page, 15);
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => (window as any).__moved ?? false)).toBe(false);
+    expect(levels[0]).toBeGreaterThan(0);
+    expect(levels[0]).toBeLessThan(levels[11] * 0.5);
+    expect(levels[11]).toBeGreaterThan(0.2);
+    expect(Number(await page.getByTestId("high-five-confetti").getAttribute("data-pieces"))).toBeGreaterThan(0);
+    await expect(canvas(page)).toHaveAttribute("data-motion", "moving");
+    await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 15_000 });
+    expect(await spread()).toBeLessThan(1e-4);
+    expect((await page.evaluate(() => window.__portrait!.modes()))[1]).toBe(pieces);
+  });
+
+  test("swinging the cursor through the face knocks pieces loose and they fly back into place", async ({ page }) => {
+    await openHome(page);
+    await unlockParticles(page);
+    const pieces = await page.evaluate(() => window.__portrait!.count());
+    const b = (await portraits(page).first().boundingBox())!;
+    const y = b.y + b.height * 0.4;
+    await page.mouse.move(b.x + b.width * 0.1, y);
+    await page.mouse.move(b.x + b.width * 0.9, y, { steps: 8 });
+    await expect.poll(() => page.evaluate(() => window.__portrait!.modes()[1])).toBeLessThan(pieces);
+    await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 15_000 });
+    expect((await page.evaluate(() => window.__portrait!.modes()))[1]).toBe(pieces);
+  });
+
+  test("the face comes back whole after a trip into party mode and out", async ({ page }) => {
+    await openHome(page);
+    await unlockParticles(page);
+    const pieces = await page.evaluate(() => window.__portrait!.count());
+    await navButton(page, "party").click();
+    await expect(page.getByTestId("party-container")).toBeAttached();
+    await page.waitForTimeout(1500);
+    await navButton(page, "party").click();
+    await expect(page.getByTestId("party-container")).toHaveCount(0, { timeout: 10_000 });
+    await page.waitForTimeout(6000);
     await expectAssembled(page);
+    expect(await page.evaluate(() => window.__portrait!.count())).toBe(pieces);
+    expect((await page.evaluate(() => window.__portrait!.modes()))[1]).toBe(pieces);
   });
 
   test("a picture swap before the tenth high five stays a plain swap", async ({ page }) => {
