@@ -111,10 +111,6 @@ Line numbers are from v1.3 at 77ebe7e. The home page rows below are done: collap
 
 Canvas 2D with its own matter-js world inside the arcade, not on the home page. Leave `physics.ts` as is: physics2d is the home page stage, and moving the game into it would make arcade bodies collide with page pieces. Any 3D jug is `createJug` from `props/jug`.
 
-### Juggle (`src/worlds/arcade/games/juggle`)
-
-Analytic arcs and a 2D rhythm loop. Keep. Nothing to port.
-
 ### Forage (`src/worlds/arcade/games/forage`)
 
 | Replace | With |
