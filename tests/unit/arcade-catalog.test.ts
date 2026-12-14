@@ -63,26 +63,26 @@ describe("best scores", () => {
   beforeEach(() => localStorage.clear());
 
   it("reads zero before any score", () => {
-    expect(readBest(localStorage, "juggle")).toBe(0);
+    expect(readBest(localStorage, "snake")).toBe(0);
   });
 
   it("stores only improvements under arcade:<id>:best", () => {
-    expect(bestKey("juggle")).toBe("arcade:juggle:best");
-    expect(recordBest(localStorage, "juggle", 40)).toBe(true);
-    expect(recordBest(localStorage, "juggle", 12)).toBe(false);
-    expect(recordBest(localStorage, "juggle", 40)).toBe(false);
-    expect(localStorage.getItem("arcade:juggle:best")).toBe("40");
-    expect(recordBest(localStorage, "juggle", 41)).toBe(true);
-    expect(readBest(localStorage, "juggle")).toBe(41);
+    expect(bestKey("snake")).toBe("arcade:snake:best");
+    expect(recordBest(localStorage, "snake", 40)).toBe(true);
+    expect(recordBest(localStorage, "snake", 12)).toBe(false);
+    expect(recordBest(localStorage, "snake", 40)).toBe(false);
+    expect(localStorage.getItem("arcade:snake:best")).toBe("40");
+    expect(recordBest(localStorage, "snake", 41)).toBe(true);
+    expect(readBest(localStorage, "snake")).toBe(41);
     expect(readBest(localStorage, "jugs")).toBe(0);
   });
 
   it("keeps a played zero apart from a cabinet never played", () => {
-    expect(storedBest(localStorage, "juggle")).toBeNull();
-    expect(recordBest(localStorage, "juggle", 0)).toBe(true);
-    expect(storedBest(localStorage, "juggle")).toBe(0);
-    expect(recordBest(localStorage, "juggle", 0)).toBe(false);
-    expect(readBest(localStorage, "juggle")).toBe(0);
+    expect(storedBest(localStorage, "snake")).toBeNull();
+    expect(recordBest(localStorage, "snake", 0)).toBe(true);
+    expect(storedBest(localStorage, "snake")).toBe(0);
+    expect(recordBest(localStorage, "snake", 0)).toBe(false);
+    expect(readBest(localStorage, "snake")).toBe(0);
   });
 
   it("formats a record with its unit", () => {
@@ -94,18 +94,18 @@ describe("best scores", () => {
 
   it("stamps the date of a new best and formats it", () => {
     const when = Date.parse("2026-03-04T12:00:00Z");
-    expect(recordBest(localStorage, "juggle", 40, when)).toBe(true);
-    expect(storedBestDate(localStorage, "juggle")!.getTime()).toBe(when);
-    expect(recordBest(localStorage, "juggle", 20, when + 1000)).toBe(false);
-    expect(storedBestDate(localStorage, "juggle")!.getTime()).toBe(when);
+    expect(recordBest(localStorage, "snake", 40, when)).toBe(true);
+    expect(storedBestDate(localStorage, "snake")!.getTime()).toBe(when);
+    expect(recordBest(localStorage, "snake", 20, when + 1000)).toBe(false);
+    expect(storedBestDate(localStorage, "snake")!.getTime()).toBe(when);
     expect(formatDate(new Date(when))).toMatch(/2026/);
   });
 
   it("clears every best and its date", () => {
-    recordBest(localStorage, "juggle", 40);
+    recordBest(localStorage, "snake", 40);
     recordBest(localStorage, "jugs", 10);
-    clearBests(localStorage, ["juggle", "jugs"]);
-    expect(storedBest(localStorage, "juggle")).toBeNull();
+    clearBests(localStorage, ["snake", "jugs"]);
+    expect(storedBest(localStorage, "snake")).toBeNull();
     expect(storedBestDate(localStorage, "jugs")).toBeNull();
   });
 });
@@ -141,11 +141,12 @@ describe("room stations", () => {
   });
 
   it("puts each known game in its own named spot, front row first, most of the rest hidden off the gallery", () => {
-    const residents = ["forage", "juggle", "jugs"];
-    const ids = [...residents, ...Object.keys(PLACE)];
+    const residents = ["forage", "jugs"];
+    const ids = [...residents, "backbeat", ...Object.keys(PLACE)];
     const s = layout(catalog(Object.fromEntries(ids.map((id) => [`./games/${id}/meta.ts`, meta(id)])), Object.fromEntries(ids.map((id) => [`./games/${id}/game.ts`, load]))), (id) => residents.includes(id));
     const where = Object.fromEntries(s.flatMap((x) => (x.kind === "game" ? [[x.game.meta.id, x.place]] : [])));
-    for (const id of ["minesweeper", "snake", "caromite", "backbeat"]) expect(where[id].zone, id).toBe("gallery");
+    for (const id of [...residents, "backbeat"]) expect(where[id].zone, id).toBe("rotunda");
+    for (const id of ["minesweeper", "snake", "caromite", "tiltglobe"]) expect(where[id].zone, id).toBe("gallery");
     expect(Object.values(where).filter((p) => p.zone === "gallery")).toHaveLength(4);
     expect(Object.values(where).filter((p) => p.zone === "planet").length).toBeGreaterThan(Object.values(where).length / 3);
     expect(where.echo.zone).toBe("cage");

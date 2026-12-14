@@ -153,3 +153,11 @@ pocket.register({ items, places, uses });
 - Keep the pouch's square clear: 64 px at top right, 80 px from the top (68 px on phones), 14 px from the right edge.
 - `pouchCorner()` from `src/pocket/live.ts` returns the screen rectangle the pouch corner takes up right now (pouch plus the held item chip, after any zoom), or nothing while the pocket is not on the page. Read it instead of copying the pocket's spacing.
 - Tests can read the pocket's state from the `pocket` test id (shadow root host): `data-items`, `data-held`, `data-count`, `data-world`, `data-open` and `data-hands` (how many worlds draw a hand right now).
+
+## The jukebox
+
+At a hundred high fives (`jukeboxUnlocked()` in `src/secrets/spots/highfives.ts`) the white speaker beside the pouch turns into a small gramophone. Tapping it opens a panel with the one mute and every song found so far. It starts with three original songs. Every other song on the site joins it the first time it is heard with the sound on: the gnome's tune, party mode, the henge chime on the moon, the station's tape deck and the four Backbeat songs. The old Jukebox secret at the end of the name chain now adds its two songs here instead of playing them in the pocket. A new song shines on the gramophone with a soft ding and stays marked new until the panel is next closed.
+
+A new song is one line in `SONGS` (`src/features/jukebox/songs.ts`): an id, a title and a lazy `load` that returns a `Track` (`(out) => Promise<{ left(), stop() }>`, `noteTrack(notes)` for a note list). Call `heard(id)` where the place plays it. A song that comes with a find instead takes `find: "<pocket id>"`.
+
+The pouch itself stays out of sight until the first find or unlock lands, then pops in.

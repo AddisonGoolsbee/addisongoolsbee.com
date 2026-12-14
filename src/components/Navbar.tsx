@@ -1,7 +1,8 @@
-import { Component, Show } from "solid-js";
-import { keys } from "../secrets/keys";
+import { Component, createEffect, on, onCleanup, Show } from "solid-js";
 import { wholePage } from "../secrets/wholePage";
 import Logo from "../features/logo/Logo";
+import { partyTab, partyTabArrived, partyTabSettled } from "../features/party/unlock";
+import { celebrate } from "../features/party/arrival";
 import { A } from "@solidjs/router";
 import {
   togglePartyMode,
@@ -17,6 +18,16 @@ type Props = {
 };
 
 const Navbar: Component<Props> = (props) => {
+  let stop: (() => void) | undefined;
+  onCleanup(() => stop?.());
+  const arrive = (tab: HTMLButtonElement) =>
+    createEffect(
+      on(partyTabArrived, (now) => {
+        if (!now) return;
+        stop?.();
+        stop = celebrate(tab);
+      }),
+    );
   return (
     <div class="relative flex flex-row items-center z-[2000] justify-between animate-navBar m-[0.95rem] sm:mx-6 sm:text-xl text-lg">
       <Logo />
@@ -33,8 +44,15 @@ const Navbar: Component<Props> = (props) => {
             </span>
           </Show>
         </button>
-        <Show when={keys().has("party")}>
-          <button class="navbarButton" onClick={togglePartyMode} classList={{ active: partyModeActive() }}>
+        <Show when={partyTab()}>
+          <button
+            ref={arrive}
+            class="navbarButton"
+            onClick={togglePartyMode}
+            classList={{ active: partyModeActive() }}
+            data-arrived={partyTabArrived() ? "" : undefined}
+            onAnimationEnd={(e) => e.animationName === "partyTabGold" && partyTabSettled()}
+          >
             party
           </button>
         </Show>

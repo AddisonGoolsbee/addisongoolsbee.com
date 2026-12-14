@@ -54,3 +54,10 @@ test("the dev middleware refuses hits from other origins", async () => {
   }
   expect(await (await fetch(`${base}${DEV_PATH}/get/highfive`)).json()).toEqual({ value: DEV_SEED + 1 });
 });
+
+test("the dev middleware keeps juggles on their own counter", async () => {
+  expect(await (await fetch(`${base}${DEV_PATH}/get/juggle`)).json()).toEqual({ value: DEV_SEED });
+  const hit = await fetch(`${base}${DEV_PATH}/hit/juggle`, { method: "POST", headers: { origin: base } });
+  expect(await hit.json()).toEqual({ value: DEV_SEED + 1 });
+  expect(await (await fetch(`${base}${DEV_PATH}/get/highfive`)).json()).toEqual({ value: DEV_SEED + 1 });
+});

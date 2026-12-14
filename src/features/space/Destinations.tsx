@@ -6,10 +6,10 @@ import { Portal } from "solid-js/web";
 import { changelogVisible } from "../../utils/state";
 import { freeFor, holdTakeover } from "../../utils/takeover";
 import { sfx } from "../../engine/sound";
-import { bodies, departure, DESTINATIONS, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, unlocked, type Destination, type DestinationId } from "./destinations";
+import { bodies, departure, DESTINATIONS, forgetTaps, knocked, knocks, setDeparture, setKnocked, setKnocks, setTapped, tapped, targetOf, unlocked, type Destination, type DestinationId } from "./destinations";
 
 const worlds = import.meta.glob("../../worlds/*/index.tsx");
-const prefetch = (d: Destination) => void worlds[`../../worlds${d.href}/index.tsx`]();
+const prefetch = (d: Destination) => void worlds[`../../worlds${targetOf(d).href}/index.tsx`]();
 
 export const HEAL_AFTER = 8000;
 export const HEAL_STEP = 1200;
@@ -80,6 +80,7 @@ const Destinations: Component = () => {
   const fly = async (d: Destination) => {
     const body = bodies()[d.id];
     if (!body || travelling() || !open() || !unlocked(d.id)) return;
+    const target = targetOf(d);
     prefetch(d);
     if (d.lock) carryLock(d.href);
     setTravelling(d.id);
@@ -113,7 +114,7 @@ const Destinations: Component = () => {
         { duration: 760, easing: "cubic-bezier(.6,0,.35,1)", fill: "forwards" },
       ).finished;
     }
-    navigate(d.href, { state: { handoff: still(`home-${d.id}`) } });
+    navigate(target.href, { state: { handoff: still(target.edge) } });
   };
 
   createEffect(
@@ -150,9 +151,9 @@ const Destinations: Component = () => {
             <Show when={bodies()[d.id] && unlocked(d.id)}>
               <a
                 ref={(anchor) => (anchors[d.id] = anchor)}
-                href={d.href}
+                href={targetOf(d).href}
                 data-testid={`destination-${d.id}`}
-                aria-label={d.title}
+                aria-label={targetOf(d).title}
                 tabIndex={open() ? 0 : -1}
                 aria-hidden={!open()}
                 class="absolute left-0 top-0 rounded-full outline-none transition-shadow duration-200 focus-visible:shadow-[0_0_0_3px_#05070f,0_0_0_6px_#ffcf3f,0_0_28px_6px_rgba(255,207,63,0.45)]"
