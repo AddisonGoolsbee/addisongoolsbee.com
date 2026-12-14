@@ -1,9 +1,9 @@
-import { CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Shape, ShapeGeometry, Vector3, type Material } from "three";
-import { sphere } from "../../../engine/physics3d";
+import { CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, Shape, ShapeGeometry, Vector3, type Material } from "three";
+import { sphere, zone } from "../../../engine/physics3d";
 import { color, faceted, paint, toon } from "../../../engine/style";
-import { Y, halo, orient, shaded, type Kit } from "../kit/art";
-import { beside, facing, globe, lift, on, toward } from "../kit/place";
-import type { Planet } from "../kit/types";
+import { Y, ball, halo, orient, shaded, type Kit } from "../kit/art";
+import { G, beside, facing, globe, lift, on, toward } from "../kit/place";
+import type { Planet, Spot } from "../kit/types";
 import { HUSH, TIDE, WICK } from "../layout";
 import { MOTH, createMoth, type MothState } from "./hush-moth";
 
@@ -28,6 +28,7 @@ const LOOKS: Record<MothState, string> = {
   travel: "flying high toward a flower",
   mark: "hovering, shedding a line of dust on the ground",
   swoop: "swooping low along the dust line",
+  seek: "flying up to the little moon",
   drink: "perched on a lamp flower, drinking its glow",
   leave: "flying off into space",
   gone: "gone",
@@ -35,6 +36,9 @@ const LOOKS: Record<MothState, string> = {
 
 export const FLOWERS = [crown(82, 45), crown(118, 135), crown(82, 225), crown(118, 315)];
 const HOME = crown(125, 180);
+export const MOONLET = { radius: 1.4, alt: 7.4, range: 3.6, period: 22, polar: 100 };
+export const moonDir = (t: number) => crown(MOONLET.polar, (t / MOONLET.period) * 360);
+export const moonCenter = (t: number) => C.clone().addScaledVector(moonDir(t), R + MOONLET.alt);
 
 function wing(material: Material, fore: boolean) {
   const s = new Shape();
@@ -135,7 +139,27 @@ export const hush: Planet = {
     b.arrival(b.spot("tide", beside(C, R, homeDir, 1.9)));
 
     const beaten = b.lit("hush");
-    const moth = createMoth({ center: C, radius: R, flowers: FLOWERS, home: HOME, reduced: b.reduced, gone: beaten });
+    const moonUp = moonDir(0);
+    const moonAt = moonCenter(0);
+    const moonQ = new Quaternion().setFromUnitVectors(Y, moonUp);
+    const moon = b.body({ shape: sphere(MOONLET.radius), kind: "kinematic", position: moonAt.clone(), quaternion: moonQ.clone(), friction: 0.9, restitution: 0.05, grabbable: false, name: "hush-moon" });
+    const moonField = b.zone(zone.sphere(moonAt.clone(), MOONLET.radius, { g: G, range: MOONLET.range, priority: 1, name: "hush" }));
+    const moonGlint: Spot = { at: new Vector3(), up: new Vector3() };
+    const glintSide = new Vector3(1, 0, 0);
+    const placeMoon = (t: number) => {
+      moonUp.copy(moonDir(t));
+      moonAt.copy(C).addScaledVector(moonUp, R + MOONLET.alt);
+      moonQ.setFromUnitVectors(Y, moonUp);
+      moonField.center.copy(moonAt);
+      moonGlint.up.copy(glintSide).applyQuaternion(moonQ);
+      moonGlint.at.copy(moonAt).addScaledVector(moonGlint.up, MOONLET.radius);
+    };
+    placeMoon(0);
+    b.step(({ h, t }) => {
+      placeMoon(t);
+      moon.drive(moonAt, moonQ, h);
+    });
+    const moth = createMoth({ center: C, radius: R, flowers: FLOWERS, home: HOME, reduced: b.reduced, gone: beaten, moon: { dir: moonUp, alt: MOONLET.alt + MOONLET.radius } });
     const free = () => moth.state === "leave" || moth.state === "gone";
     b.bloom({ id: "hush-wick", pad: on(C, R, HUSH_TOP), to: "wick:hush", tint: "gold", hidden: () => !free() });
     const nest = on(C, R, crown(20, 180));
@@ -145,6 +169,15 @@ export const hush: Planet = {
     b.glint(on(C, R, crown(95, 180)));
     b.glint(on(C, R, crown(150, 90)));
     b.glint(lift(on(C, R, crown(118, 270)), 2.2));
+    b.glint(moonGlint);
+
+    const moonView = new Group();
+    moonView.add(ball(b.kit, new Vector3(), MOONLET.radius, "dusk", "plum", 18.3, 1));
+    const moonFlower = lampFlower(b.kit);
+    moonFlower.group.position.y = MOONLET.radius - 0.05;
+    moonView.add(moonFlower.group);
+    b.add(moonView);
+    b.world.bind(moon, moonView);
 
     const cocoon = shaded(b.kit, new IcosahedronGeometry(1.05, 0).scale(0.8, 1.3, 0.8), "plum-deep", 0.12);
     orient(cocoon, lift(nest, 1.1));
@@ -175,7 +208,7 @@ export const hush: Planet = {
 
     b.step(({ h }) => {
       const feet = b.character.feet;
-      moth.step(h, feet, feet.distanceTo(C) < R + 4);
+      moth.step(h, feet, feet.distanceTo(C) < R + 8);
       if (free() && shell) {
         b.world.remove(shell);
         shell = null;
@@ -189,7 +222,7 @@ export const hush: Planet = {
     });
     b.reset(() => moth.reset());
     b.hazard({ id: "hush:moth", kind: "moth", at: moth.position, radius: 2.5, hit: (feet) => moth.touches(feet, b.character.up), active: () => moth.state === "swoop", looks: () => LOOKS[moth.state] });
-    b.status(() => ({ hushState: moth.state, hushHits: moth.hits, hushFlower: moth.flower }));
+    b.status(() => ({ hushState: moth.state, hushHits: moth.hits, hushFlower: moth.flower, hushMoon: moth.onMoon }));
 
     const basis = new Matrix4();
     const fwd = new Vector3();
@@ -203,8 +236,8 @@ export const hush: Planet = {
     let jolt = 0;
     b.frame((dt, t) => {
       const calm = b.reduced ? 0.4 : 1;
-      flowers.forEach((f, i) => {
-        const l = moth.light[i];
+      [...flowers, moonFlower].forEach((f, i) => {
+        const l = i < flowers.length ? moth.light[i] : moth.hits >= MOTH.hits - 1 && !free() ? moth.light[i] : 0;
         f.glow.color.copy(dim).lerp(bright, l);
         f.bulb.scale.setScalar(0.55 + 0.45 * l);
         (f.pool.material as { opacity: number }).opacity = 0.5 * l;

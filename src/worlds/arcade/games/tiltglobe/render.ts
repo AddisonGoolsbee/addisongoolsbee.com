@@ -555,7 +555,7 @@ export function createView(canvas: HTMLCanvasElement, reducedMotion: boolean): V
       near.value = camera.position.distanceTo(world) * 0.55;
       const buf = renderer.getDrawingBufferSize(tmpV2);
       const ndc = world.clone().project(camera);
-      hole.value.set((ndc.x * 0.5 + 0.5) * buf.x, (ndc.y * 0.5 + 0.5) * buf.y, (1.1 * buf.y) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(world)));
+      hole.value.set((ndc.x * 0.5 + 0.5) * buf.x, (ndc.y * 0.5 + 0.5) * buf.y, (1.6 * buf.y) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(world)));
 
       globe.updateMatrixWorld(true);
       const toBall = world.clone().sub(camera.position);

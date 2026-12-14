@@ -3,11 +3,11 @@ import { vec } from "./kit/place";
 
 export const MOON = { center: vec(0, -150, 130), radius: 36 };
 
-export const WICK = { center: vec(0, 0, 0), radius: 6 };
+export const WICK = { center: vec(0, 0, 0), radius: 6.6 };
 
-export const SPRIG = { center: vec(29, 7, -5), radius: 4.4 };
+export const SPRIG = { center: vec(29, 7, -5), radius: 6 };
 export const PEBBLES = { center: vec(44, 9, -2) };
-export const PUFFBALL = { center: vec(74, 16, 10), radius: 5 };
+export const PUFFBALL = { center: vec(74, 16, 10), radius: 7 };
 export const ORRERY = { center: vec(86, 30, -20) };
 
 export const CUBE = { center: vec(-32, 9, -3), half: 3.2 };
@@ -23,13 +23,13 @@ export const LOCKET = { center: vec(-8, -34, -10), radius: 5 };
 export const LOCKET_HOLE = WICK.center.clone().sub(LOCKET.center).normalize();
 export const EWER = { center: vec(20, -52, 10), radius: 5 };
 export const TIDE = { center: vec(-30, -60, 22), radius: 4 };
-export const HUSH = { center: vec(0, -84, -14), radius: 7 };
+export const HUSH = { center: vec(0, -84, -14), radius: 8.5 };
 
-export const MOTE = { center: vec(22, 26, -16), radius: 2.8 };
-export const LULL = { center: vec(-14, 30, 22), radius: 3.6 };
+export const MOTE = { center: vec(22, 26, -16), radius: 4.6 };
+export const LULL = { center: vec(-14, 30, 22), radius: 5.4 };
 
-export const DIVOT = { center: vec(46, 36, 20), radius: 3 };
-export const YONDER = { center: vec(-60, 50, 36), radius: 2.2 };
+export const DIVOT = { center: vec(46, 36, 20), radius: 5 };
+export const YONDER = { center: vec(-60, 50, 36), radius: 4 };
 export const CRUMBLE = { center: vec(-40, 30, -60), radius: 5, core: 1.8 };
 export const SPOKE = { center: vec(60, -30, -40), radius: 7 };
 export const DIAL = { center: vec(-70, -10, 40), radius: 6 };
@@ -53,9 +53,9 @@ export interface Backdrop {
 export const SHOAL: Backdrop[] = [
   { id: "wick", ...WICK, tint: "lagoon", shape: "ball" },
   { id: "sprig", ...SPRIG, tint: "seafoam", shape: "ball" },
-  { id: "pebbles", center: PEBBLES.center, radius: 1.7, tint: "paper-dim", shape: "ball" },
+  { id: "pebbles", center: PEBBLES.center, radius: 2.4, tint: "paper-dim", shape: "ball" },
   { id: "puffball", ...PUFFBALL, tint: "plum", shape: "ball" },
-  { id: "orrery", center: ORRERY.center, radius: 2, tint: "berry", shape: "ball" },
+  { id: "orrery", center: ORRERY.center, radius: 3, tint: "berry", shape: "ball" },
   { id: "cube", center: CUBE.center, radius: CUBE.half, tint: "paper", shape: "cube" },
   { id: "hoop", center: HOOP.center, radius: 9, tint: "paper-dim", shape: "ring" },
   { id: "rusk", ...RUSK, tint: "#f6a91c", shape: "ball" },

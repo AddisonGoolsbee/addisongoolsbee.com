@@ -12,7 +12,7 @@ import HomePill from "../../components/HomePill";
 import { dissolve, take } from "../../engine/handoff";
 import type { FlatStage } from "../../pages/flat";
 import { grab, render } from "./snapshot";
-import { frame, hide, matrix, outside, pin, rooted, settled } from "./zoom";
+import { follow, followers, frame, hide, matrix, outside, pin, rooted, settled } from "./zoom";
 
 const projects = decode(raw as RawData);
 const picks = featured(projects.repos, 8, "addisongoolsbee.com");
@@ -94,6 +94,14 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
   const page = stage.page();
   const outsiders = outside();
   onCleanup(outsiders.remove);
+  const unfollow = follow(page);
+  onCleanup(unfollow);
+  let fades: Animation[] = [];
+  const fade = (from: number, to: number, fill: FillMode) => {
+    fades = [page, ...followers()].map((el) => el.animate([{ opacity: from }, { opacity: to }], { duration: FADE_MS, fill }));
+    return Promise.all(fades.map((a) => a.finished));
+  };
+  const unfade = () => fades.splice(0).forEach((a) => a.cancel());
   let title = document.title;
   let pinned = stage.intro === "zoom" && !calm;
 
@@ -124,7 +132,7 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       await frame();
       if (stage.leaving()) return;
       showChrome(FADE_MS, 0);
-      await page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards" }).finished;
+      await fade(1, 0, "forwards");
       if (stage.leaving()) return;
       hide(page, true);
       outsiders.hide();
@@ -158,9 +166,9 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       w.pin(false);
       pin(page, true);
       page.style.removeProperty("transform");
-      page.getAnimations().forEach((a) => a.cancel());
+      unfade();
       hide(page, false);
-      await page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, fill: "backwards" }).finished;
+      await fade(0, 1, "backwards");
       pin(page, false);
     } else {
       pin(page, true);
@@ -187,6 +195,7 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
     if (!stage.leaving() || !home.isConnected) return;
     hide(page, false);
     outsiders.remove();
+    unfollow();
     stage.done();
   };
 
@@ -234,7 +243,7 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
     if (linked) show(linked.index);
     document.title = TITLE;
     onCleanup(() => {
-      page.getAnimations().forEach((a) => a.cancel());
+      unfade();
       pin(page, false);
       hide(page, false);
       document.title = title;
