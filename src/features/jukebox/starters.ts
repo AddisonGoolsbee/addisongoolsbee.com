@@ -140,7 +140,7 @@ export const cometHopNotes = (): Note[] => {
     ],
     time,
     wobble(6, 0.5),
-    0.78,
+    0.84,
   );
 };
 export const cometHop = noteTrack(cometHopNotes);
