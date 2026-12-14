@@ -84,6 +84,24 @@ test("triple tapping the portrait opens a secret field that unlocks secrets", as
   await expect(field).toBeHidden();
 });
 
+test("the secret field starts fresh after each word, so the next word counts", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  const box = (await portraits(page).first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, page.viewportSize()!.height)) / 2;
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
+  const field = page.getByPlaceholder("Type secret here...");
+  await expect(field).toBeFocused();
+  await field.pressSequentially("bicycle man", { delay: 40 });
+  await expect(field).toHaveValue("");
+  await expect(page.locator("[data-testid=starfield] .star[data-sprite]").first()).toBeAttached();
+  await page.waitForTimeout(2000);
+  await field.pressSequentially("normalize", { delay: 40 });
+  await expect(field).toHaveValue("");
+  await expect(page.locator("[data-testid=starfield] .star[data-sprite]")).toHaveCount(0);
+});
+
 test("three slow taps still open the field", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
