@@ -7,15 +7,15 @@ const highFive = (page: Page) => page.getByRole("button", { name: "High five" })
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
 
 async function shade(page: Page, x: number, y: number) {
-  const png = await page.screenshot({ clip: { x: x - 3, y: y - 3, width: 6, height: 6 } });
+  const png = await page.screenshot({ clip: { x: x - 30, y: y - 30, width: 60, height: 60 } });
   return page.evaluate(async (b64) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const g = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    let sum = 0;
-    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-    return sum / (d.length / 4);
+    const lum: number[] = [];
+    for (let i = 0; i < d.length; i += 4) lum.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+    return lum.sort((a, b) => a - b)[lum.length >> 1];
   }, png.toString("base64"));
 }
 
@@ -26,6 +26,7 @@ async function face(page: Page) {
 
 async function confettiPortrait(page: Page) {
   await openHome(page);
+  await waitForEntrance(page);
   for (let i = 0; i < 9; i++) await highFive(page).click();
   await expect(canvas(page)).toHaveAttribute("data-portrait", "plain");
   await page.evaluate(() => {
@@ -39,6 +40,7 @@ async function confettiPortrait(page: Page) {
 
 test("the tenth high five just turns the portrait to confetti, with no explosion", async ({ page }) => {
   await openHome(page);
+  await waitForEntrance(page);
   const { centre } = await face(page);
   const photo = await shade(page, ...centre);
   await confettiPortrait(page);
