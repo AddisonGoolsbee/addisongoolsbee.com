@@ -9,7 +9,7 @@ type V3 = [number, number, number];
 
 export function buildFarSide(physics: World, glow: THREE.Texture) {
   const group = new THREE.Group();
-  const rock = new THREE.MeshLambertMaterial({ color: new THREE.Color(palette.berry).multiplyScalar(0.55), flatShading: true });
+  const rock = new THREE.MeshLambertMaterial({ color: palette["plum-deep"], flatShading: true });
   const stone = new THREE.MeshLambertMaterial({ color: "#4a5596", flatShading: true });
   const dark = new THREE.MeshLambertMaterial({ color: "#232a5c", flatShading: true });
   const gold = new THREE.MeshBasicMaterial({ color: palette.gold });
