@@ -1248,8 +1248,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     const halfW = 0.85 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
     const small = camera.aspect < 1 ? 0.8 : 1;
     flag.held.group.scale.setScalar(HELD_FLAG * small);
-    flag.held.group.position.set(Math.min(0.36, halfW - 0.3 * small), character.grounded ? -0.5 : -0.53, -0.85);
-    flag.held.group.rotation.set(0.1, 0.35, -0.32);
+    flag.held.group.position.set(halfW - 0.25 * small, character.grounded ? -0.6 : -0.63, -0.85);
+    flag.held.group.rotation.set(0.1, 0.35, -0.42);
     dust.update(dt);
   };
 
