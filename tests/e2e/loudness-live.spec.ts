@@ -174,10 +174,10 @@ const BURSTS: Record<string, Hit> = {
 
 async function galaxyBurst(page: Page, name: string, hits: Hit) {
   const at = await now(page);
-  await page.evaluate(async (hits) => {
-    const s = (await import("/src/worlds/galaxy/sound.ts")).createSound() as unknown as Record<string, (a?: unknown) => void>;
+  await page.evaluate(async ([hits, module]) => {
+    const s = (await import(/* @vite-ignore */ module)).createSound() as Record<string, (a?: unknown) => void>;
     for (const [t, what, arg] of hits) setTimeout(() => (what.includes(":") ? s.cue(what) : s[what](arg ?? 1)), t * 1000);
-  }, hits);
+  }, [hits, "/src/worlds/galaxy/sound.ts"] as const);
   return heard(page, name, at, Math.max(...hits.map((h) => h[0])) + 1);
 }
 
