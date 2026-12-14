@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { PerspectiveCamera, Scene, Vector3 } from "three";
-import { CharacterController, World, box, uniform } from "../../src/engine/physics3d";
+import { CharacterController, World, box, zone } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import { JUG, createJug } from "../../src/engine/props/jug";
 import { absolute, frameOf, relative, type V3 } from "../../src/engine/portals";
@@ -14,7 +14,7 @@ import { CHUTE, COUNTER } from "../../src/worlds/lost/layout";
 const close = (a: V3, b: V3, digits = 5) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], digits));
 
 function station() {
-  const w = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+  const w = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
   w.add({ shape: box(60, 1, 60), kind: "static", position: new Vector3(0, -0.5, -20) });
   const spot = JUG_SPOTS[MOUTH_JUG];
   const jug = createJug(w, new Scene(), { position: new Vector3(...spot.at), fill: spot.fill, capped: spot.capped });

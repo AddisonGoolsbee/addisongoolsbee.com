@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { World, uniform } from "../../src/engine/physics3d";
+import { World, zone } from "../../src/engine/physics3d";
 import { DEG, TOWER, at, buildIsland } from "../../src/worlds/lighthouse/build";
 import { BRACKET, BRACKETS, BUOY, CONE, SHELF, mountHidden } from "../../src/worlds/lighthouse/hidden";
 import { sim } from "./hidden-harness";
 
 const lighthouse = (feet: Vector3) => {
-  const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+  const world = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
   buildIsland(world);
   return sim({ world, gravity: [], feet, mount: mountHidden });
 };

@@ -11,7 +11,7 @@ import {
   Vector3,
   type Object3D,
 } from "three";
-import { box, convex, uniform, type Body } from "../../engine/physics3d";
+import { box, convex, zone, type Body } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
@@ -68,7 +68,7 @@ export function createLighthouse(o: LighthouseOptions) {
   const rig = createRig({
     root: o.root,
     canvas: o.canvas,
-    gravity: [uniform(new Vector3(0, -9.8, 0))],
+    gravity: [zone.plane(new Vector3(0, -9.8, 0))],
     feet: SPAWN,
     yaw: 0,
     pitch: 0.12,

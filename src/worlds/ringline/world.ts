@@ -3,7 +3,7 @@ import type { Handoff } from "../../engine/handoff";
 import { createLightRide, poseOf, putAt, type Shaft } from "../../engine/lightRide";
 import { absolute, frameOf, relative, type Frame } from "../../engine/portals";
 import { edgeOpen } from "../../secrets/keys";
-import { box, planet, type Body } from "../../engine/physics3d";
+import { box, zone, type Body } from "../../engine/physics3d";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
 import { faceted, moonlight, toon, withOutline } from "../../engine/style";
@@ -59,7 +59,7 @@ export function createRingline(o: RinglineOptions) {
   const rig = createRig({
     root: o.root,
     canvas: o.canvas,
-    gravity: [planet(new Vector3(), 11, 8, 70, "ringline")],
+    gravity: [zone.sphere(new Vector3(), FLOOR, { g: 8, range: 59, name: "ringline" })],
     feet: SPAWN,
     up: SPAWN_UP,
     forward: new Vector3(0, -0.6, -1).normalize(),

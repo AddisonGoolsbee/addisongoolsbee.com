@@ -1,9 +1,8 @@
 import { Box3, Quaternion, Vector3 } from "three";
-import { uniform } from "../../../engine/physics3d";
+import { zone } from "../../../engine/physics3d";
 import { mountSpots, type Host, type Kit } from "../../../hidden/kit";
 import { CUBE } from "../layout";
 
-const G = 9.8;
 const Y = new Vector3(0, 1, 0);
 const HUB = new Vector3(0, 0, -20);
 const SIDE = (225 * Math.PI) / 180;
@@ -18,10 +17,10 @@ export const LEDGE = { x0: CUBE.min[0], x1: CUBE.min[0] + 1.5, z0: -21, z1: -19,
 
 function dead(k: Kit) {
   const { at, half, top } = DEAD;
-  const field = uniform(new Vector3(0, G, 0), new Box3(new Vector3(at.x - half, -1, at.z - half), new Vector3(at.x + half, top, at.z + half)), 0.05);
-  k.world.fields = [...k.world.fields, field];
+  const still = zone.plane(new Vector3(), new Box3(new Vector3(at.x - half, -1, at.z - half), new Vector3(at.x + half, top, at.z + half)), { priority: 3 });
+  k.world.zones = [...k.world.zones, still];
   k.step(() => {
-    if (!k.world.fields.includes(field)) k.world.fields = [...k.world.fields, field];
+    if (!k.world.zones.includes(still)) k.world.zones = [...k.world.zones, still];
   });
   k.solid([half * 2, 0.02, half * 2], at.clone().setY(0.011), "#262b3f", { collide: false, outline: false });
   for (const dx of [-0.36, 0, 0.36]) k.solid([0.06, 0.03, half * 1.7], at.clone().add(new Vector3(dx, 0.02, 0)), "#4b5270", { collide: false, outline: false });

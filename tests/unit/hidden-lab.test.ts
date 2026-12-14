@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Mesh, Vector3 } from "three";
 import { World, box, sphere } from "../../src/engine/physics3d";
-import { buildOrbit, fields } from "../../src/worlds/lab/orbit";
+import { buildOrbit, zones } from "../../src/worlds/lab/orbit";
 import { HATCH, SEESAW, SHELF, launchEnd, loadEnd, mountHidden } from "../../src/worlds/lab/hidden";
 import { sim } from "./hidden-harness";
 
 const lab = (feet: Vector3, up?: Vector3) => {
-  const world = new World({ gravity: fields() });
+  const world = new World({ gravity: zones() });
   for (const [x0, x1, z0, z1] of [[-6.5, -0.8, -8.5, 8.5], [0.8, 6.5, -8.5, 8.5], [-0.8, 0.8, -8.5, -3.4], [-0.8, 0.8, -1, 8.5]]) {
     world.add({ shape: box(x1 - x0, 1, z1 - z0), kind: "static", position: new Vector3((x0 + x1) / 2, -0.5, (z0 + z1) / 2), friction: 0.8 });
   }

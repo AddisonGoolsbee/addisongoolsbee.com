@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CharacterController, Grabber, TriMesh, World, box, planet, sphere, uniform, type Body } from "../../../engine/physics3d";
+import { CharacterController, Grabber, TriMesh, World, box, sphere, zone, type Body } from "../../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
 import { createInteract } from "../../../engine/interact";
 import { holdAudio } from "../../../engine/audio";
@@ -92,12 +92,9 @@ export function createRoom(o: RoomOptions) {
   const sound = createRoomSound();
   moonlight(scene, { sun: 2.1, sky: 1.6 });
 
-  const shelter = new THREE.Box3(new THREE.Vector3(...SHELTER.min), new THREE.Vector3(...SHELTER.max));
+  const shelter = new THREE.Box3(new THREE.Vector3(...SHELTER.min), new THREE.Vector3(...SHELTER.max)).expandByScalar(SHELTER.reach);
   const physics = new World({
-    gravity: [
-      uniform(new THREE.Vector3(0, -9.81, 0), shelter, SHELTER.falloff),
-      planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4, "berry", undefined, shelter, SHELTER.falloff),
-    ],
+    gravity: [zone.plane(new THREE.Vector3(0, -9.81, 0), shelter, { priority: 1 }), zone.sphere(new THREE.Vector3(...planetCenter()), PLANET.radius, { g: 9.81, range: PLANET.radius * 3, name: "berry" })],
   });
   const under = new THREE.DirectionalLight("#c4d4ff", 1.5);
   under.position.set(0.3, -1, 0.2);

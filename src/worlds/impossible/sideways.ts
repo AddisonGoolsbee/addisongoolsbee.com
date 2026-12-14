@@ -1,5 +1,5 @@
 import { Box3, Vector3 } from "three";
-import { uniform } from "../../engine/physics3d";
+import { zone } from "../../engine/physics3d";
 import { frame } from "../../engine/portal";
 import { WALL, block, glow, lamp, room, stub, trim, world, type Build } from "./kit";
 import { DOOR_H, DOOR_W, SIDEWAYS, SIDEWAYS_ROOM, SIDEWAYS_TOP } from "./layout";
@@ -50,5 +50,5 @@ export function buildSideways(b: Build) {
   block(b, [1.36, 0.86, 0.06], [cx + 0.6, y0 + 2.2, z0 + 0.04], "lagoon", { solid: false }).material = glow("lagoon");
   const margin = new Vector3(1.5, 1.5, 1.5);
   const region = new Box3(world(b, [x0, y0, z0]).sub(margin), world(b, [x1, y1, z1]).add(margin));
-  return { entry, exit, field: Object.assign(uniform(new Vector3(-9.81, 0, 0), region, 0.5), { name: "fold" }) };
+  return { entry, exit, field: zone.plane(new Vector3(-9.81, 0, 0), region.expandByScalar(0.25), { priority: 3, name: "fold" }) };
 }

@@ -1,5 +1,5 @@
 import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3, type Object3D } from "three";
-import { box, solveLaunch, uniform, type Body } from "../../engine/physics3d";
+import { box, solveLaunch, zone, type Body } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
@@ -51,7 +51,7 @@ const CATWALK_LANDING = new Vector3(VENT_B.x, CATWALK.y + 0.05, CATWALK.z + 0.25
 const Y = new Vector3(0, 1, 0);
 
 export function createDriveIn(o: DriveInOptions) {
-  const gravity = [uniform(new Vector3(0, -G, 0))];
+  const gravity = [zone.plane(new Vector3(0, -G, 0))];
   const rig = createRig({
     root: o.root,
     canvas: o.canvas,
