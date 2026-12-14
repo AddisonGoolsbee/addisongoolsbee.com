@@ -27,5 +27,6 @@ test("playing the plant's song on its leaves finds Green Thumb and two new songs
   expect(await page.evaluate(() => (window as any).__sfx.fired)).toContain("plant.leaf");
   expect((await jukebox()).fresh).toEqual(["the-plant", "sprout", "hothouse"]);
   await expect(page.getByTestId("jukebox")).toHaveAttribute("data-fresh", "3");
-  await expect(page.getByTestId("message")).toHaveText("2 new songs on the jukebox", { timeout: 8000 });
+  await expect(page.getByTestId("message")).toHaveText("2 new songs on the jukebox");
+  await expect(page.getByTestId("message")).toHaveText("Green Thumb", { timeout: 8000 });
 });

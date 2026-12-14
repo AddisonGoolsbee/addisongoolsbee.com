@@ -1,7 +1,7 @@
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
 import { jukeboxUnlocked } from "../../secrets/spots/highfives";
-import { queueSecretMessage } from "../../utils/message";
+import { showSecretMessage } from "../../utils/message";
 
 export const GREEN_THUMB = "green-thumb";
 
@@ -12,5 +12,5 @@ pocket.register({
 export function onPlantSongPlayed() {
   if (pocket.found(GREEN_THUMB)) return;
   pocket.unlock(GREEN_THUMB);
-  queueSecretMessage(jukeboxUnlocked() ? "2 new songs on the jukebox" : "2 songs waiting for a jukebox", 3200);
+  showSecretMessage(jukeboxUnlocked() ? "2 new songs on the jukebox" : "2 songs waiting for a jukebox", 4000);
 }
