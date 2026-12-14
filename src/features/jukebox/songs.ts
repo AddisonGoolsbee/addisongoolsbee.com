@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { muted } from "../../engine/audio/context";
 import { pocket } from "../../pocket";
+import { jukeboxUnlocked } from "../../secrets/spots/highfives";
 import type { Track } from "./notes";
 import { recording, RECORDINGS } from "./recordings";
 
@@ -16,16 +17,18 @@ const tracks = () => import("./tracks");
 const starters = () => import("./starters");
 
 export const SONGS: readonly Song[] = [
-  { id: "low-orbit", title: "Low Orbit", start: true, load: () => starters().then((m) => m.lowOrbit) },
   { id: "comet-hop", title: "Comet Hop", start: true, load: () => starters().then((m) => m.cometHop) },
-  { id: "night-shift", title: "Night Shift", start: true, load: () => tracks().then((m) => m.nightShift) },
   { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
   { id: "saucer-lounge", title: "Saucer Lounge", start: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
-  { id: "out-of-phase", title: "Out of Phase", start: true, load: () => import("./originals/out-of-phase").then((m) => m.outOfPhase) },
   { id: "soft-landing", title: "Soft Landing", start: true, load: () => import("./originals/soft-landing").then((m) => m.softLanding) },
-  { id: "two-satellites", title: "Two Satellites", start: true, load: () => import("./originals/two-satellites").then((m) => m.twoSatellites) },
-  { id: "tin-parade", title: "Tin Parade", start: true, load: () => import("./originals/tin-parade").then((m) => m.tinParade) },
-  ...RECORDINGS.map((r): Song => ({ id: r.id, title: r.title, start: true, load: async () => recording(r) })),
+  ...RECORDINGS.map((r): Song => ({ id: r.id, title: r.title, start: r.start, find: r.find, load: async () => recording(r) })),
+  { id: "low-orbit", title: "Low Orbit", find: "moon-orbit-tag", load: () => starters().then((m) => m.lowOrbit) },
+  { id: "night-shift", title: "Night Shift", find: "home-backstage", load: () => tracks().then((m) => m.nightShift) },
+  { id: "out-of-phase", title: "Out of Phase", find: "projects-outside", load: () => import("./originals/out-of-phase").then((m) => m.outOfPhase) },
+  { id: "two-satellites", title: "Two Satellites", find: "satellite", load: () => import("./originals/two-satellites").then((m) => m.twoSatellites) },
+  { id: "tin-parade", title: "Tin Parade", find: "party:encore", load: () => import("./originals/tin-parade").then((m) => m.tinParade) },
+  { id: "sprout", title: "Sprout", find: "green-thumb", load: () => import("./originals/sprout").then((m) => m.sprout) },
+  { id: "hothouse", title: "Hothouse", find: "green-thumb", load: () => import("./originals/hothouse").then((m) => m.hothouse) },
   { id: "gnome", title: "Gnome Tune", load: () => import("../../secrets/tune").then((m) => m.gnomeTrack) },
   { id: "party", title: "Party Mode", load: () => tracks().then((m) => m.party) },
   { id: "moon-tune", title: "Moon Tune", find: "jukebox", load: () => tracks().then((m) => m.moonTune) },
@@ -44,6 +47,7 @@ export const SONGS: readonly Song[] = [
 export const JUKEBOX_STORE = "jukebox";
 const byId = new Map(SONGS.map((s) => [s.id, s]));
 const STARTERS = SONGS.filter((s) => s.start).map((s) => s.id);
+const FIRST_STARTERS = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade", ...RECORDINGS.map((r) => r.id)];
 
 export function song(id: string) {
   const s = byId.get(id);
@@ -56,21 +60,21 @@ interface Saved {
   fresh: string[];
 }
 
-export function parseJukebox(raw: string | null): Saved {
-  const empty = { songs: [...STARTERS], fresh: [] };
+export function parseJukebox(raw: string | null, returning = false): Saved {
+  const empty = { songs: [...(returning ? FIRST_STARTERS : STARTERS)], fresh: [] };
   if (!raw) return empty;
   try {
     const data = JSON.parse(raw) as { v?: unknown; songs?: unknown; fresh?: unknown };
-    if (data?.v !== 1 || !Array.isArray(data.songs) || !Array.isArray(data.fresh)) return empty;
+    if ((data?.v !== 1 && data?.v !== 2) || !Array.isArray(data.songs) || !Array.isArray(data.fresh)) return empty;
     const known = (list: unknown[]) => [...new Set(list.filter((id): id is string => typeof id === "string" && byId.has(id)))];
-    const songs = known([...STARTERS, ...data.songs]);
+    const songs = known([...(data.v === 1 ? FIRST_STARTERS : STARTERS), ...data.songs]);
     return { songs, fresh: known(data.fresh).filter((id) => songs.includes(id)) };
   } catch {
     return empty;
   }
 }
 
-const [state, setState] = createSignal(parseJukebox(localStorage.getItem(JUKEBOX_STORE)));
+const [state, setState] = createSignal<Saved>({ songs: [], fresh: [] });
 const [added, setAdded] = createSignal<{ id: string; n: number } | null>(null);
 
 export const songs = () => state().songs.map(song);
@@ -78,9 +82,12 @@ export const fresh = () => state().fresh;
 export const lastAdded = added;
 
 function save(next: Saved) {
-  localStorage.setItem(JUKEBOX_STORE, JSON.stringify({ v: 1, ...next }));
+  const raw = JSON.stringify({ v: 2, ...next });
+  if (localStorage.getItem(JUKEBOX_STORE) !== raw) localStorage.setItem(JUKEBOX_STORE, raw);
   setState(next);
 }
+
+save(parseJukebox(localStorage.getItem(JUKEBOX_STORE), jukeboxUnlocked()));
 
 export function addSong(id: string) {
   song(id);

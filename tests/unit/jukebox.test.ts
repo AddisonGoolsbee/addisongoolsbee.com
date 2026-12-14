@@ -31,11 +31,35 @@ describe("jukebox songs", () => {
     setMuted(false);
   });
 
-  it("starts with the original songs and the piano recordings, and nothing new", () => {
+  it("starts a new visitor on five songs, one of them a recording and one upbeat, and nothing new", () => {
     expect(ids()).toEqual(STARTERS);
-    expect(STARTERS.slice(0, 3)).toEqual(["low-orbit", "comet-hop", "night-shift"]);
-    for (const id of RECORDINGS.map((r) => r.id)) expect(STARTERS).toContain(id);
+    expect(STARTERS).toEqual(["comet-hop", "five-moons", "saucer-lounge", "soft-landing", "moonlight-sonata"]);
     expect(jukebox.fresh()).toEqual([]);
+  });
+
+  it("hides every other first-day song behind its own find", () => {
+    const hidden = ["moonlight-sonata", "nocturne-op9-2", "gymnopedie-1", "prelude-in-c", "raindrop-prelude", "low-orbit", "night-shift", "out-of-phase", "two-satellites", "tin-parade"].filter((id) => !STARTERS.includes(id));
+    const finds = hidden.map((id) => jukebox.song(id).find);
+    expect(finds).toEqual(["home-collapse", "moon-over-the-horizon", "token", "garden-roof", "moon-orbit-tag", "home-backstage", "projects-outside", "satellite", "party:encore"]);
+    expect(new Set(finds).size).toBe(finds.length);
+    pocket.unlock("satellite");
+    expect(ids()).toEqual([...STARTERS, "two-satellites"]);
+    expect(jukebox.fresh()).toEqual(["two-satellites"]);
+  });
+
+  it("gives Sprout and Hothouse together for Green Thumb", () => {
+    pocket.unlock("green-thumb");
+    expect(ids()).toEqual([...STARTERS, "sprout", "hothouse"]);
+    expect(jukebox.fresh()).toEqual(["sprout", "hothouse"]);
+  });
+
+  it("keeps every song a returning visitor already had", () => {
+    const first = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade", ...RECORDINGS.map((r) => r.id)];
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: [...first, "gnome"], fresh: [] }))).toEqual({ songs: [...first, "gnome"], fresh: [] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: ["gnome"], fresh: ["gnome"] }))).toEqual({ songs: [...first, "gnome"], fresh: ["gnome"] });
+    expect(jukebox.parseJukebox(null, true)).toEqual({ songs: first, fresh: [] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: ["tape"], fresh: [] }), true)).toEqual({ songs: [...STARTERS, "tape"], fresh: [] });
+    expect(jukebox.parseJukebox(null)).toEqual({ songs: STARTERS, fresh: [] });
   });
 
   it("adds a song the first time it is heard, once, marks it new and remembers it", () => {
@@ -65,7 +89,8 @@ describe("jukebox songs", () => {
 
   it("shrugs off a broken or foreign store and keeps the starters", () => {
     expect(jukebox.parseJukebox("{oops")).toEqual({ songs: STARTERS, fresh: [] });
-    expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: ["tape", "nope", 4], fresh: ["tape", "henge"] }))).toEqual({ songs: [...STARTERS, "tape"], fresh: ["tape"] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: ["tape", "nope", 4], fresh: ["tape", "henge"] }))).toEqual({ songs: [...STARTERS, "tape"], fresh: ["tape"] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 3, songs: ["tape"], fresh: [] }))).toEqual({ songs: STARTERS, fresh: [] });
   });
 
   it("gets both songs from the old jukebox secret when it is found, even with the sound off", () => {
