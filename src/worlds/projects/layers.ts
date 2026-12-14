@@ -9,23 +9,19 @@ export const LAYER = {
   loop: "projects-strange-loop",
 } as const;
 
-export const LOOP = 4;
-
 export const LAYER_DEFS: Defs = {
   unlocks: [
-    { id: LAYER.outside, name: "Outside", blurb: "Climbed out of the top of the world. It was hanging on a wall.", model: { shape: "orb", color: palette.dusk, accent: palette.gold } },
-    { id: LAYER.inside, name: "A Project Inside a Project", blurb: "The whole sky of projects was one picture in a bigger sky of the same projects.", model: { shape: "box", color: palette.turquoise, accent: palette.starlight } },
-    { id: LAYER.going, name: "It Keeps Going", blurb: "And that sky was one picture in a bigger one again.", model: { shape: "gem", color: palette.lagoon, accent: palette.seafoam } },
+    { id: LAYER.outside, name: "Outside", blurb: "Climbed out of the top of the world. Outside, it is a small ball of projects in the dark.", model: { shape: "orb", color: palette.dusk, accent: palette.gold } },
     { id: LAYER.loop, name: "Strange Loop", blurb: "Far enough out, it was sitting in the gap where a star should be, back in the first sky.", model: { shape: "ring", color: palette.gold, accent: palette.starlight } },
+    { id: LAYER.inside, name: "A Project Inside a Project", blurb: "Fell into the little ball in the gap and came out in the same sky. The whole sky of projects sits inside itself.", model: { shape: "box", color: palette.turquoise, accent: palette.starlight } },
+    { id: LAYER.going, name: "It Keeps Going", blurb: "Out and away again, and back through the same gap. It never stops.", model: { shape: "gem", color: palette.lagoon, accent: palette.seafoam } },
   ],
 };
 
 pocket.register(LAYER_DEFS);
 
-export const parentSeat = (depth: number): Seat => (depth === LOOP - 1 ? "gap" : "home");
+export const PARENT: Seat = "gap";
 
-export const childSeat = (depth: number, looped: boolean): Seat | null => (depth > 0 ? "home" : looped ? "gap" : null);
+export const childSeat = (looped: boolean): Seat | null => (looped ? "gap" : null);
 
-export const nextDepth = (depth: number) => (depth + 1) % LOOP;
-
-export const arrivalFind = (depth: number) => (depth === 1 ? LAYER.inside : depth === 2 ? LAYER.going : depth === 0 ? LAYER.loop : null);
+export const arrivalFind = (loops: number) => (loops === 1 ? LAYER.loop : loops === 2 ? LAYER.going : null);

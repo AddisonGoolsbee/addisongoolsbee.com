@@ -14,6 +14,7 @@ export interface RawRepo {
   subjects: string[];
   hashes: string[];
   images?: Picture[];
+  plain?: boolean;
   fork?: boolean;
   also?: Part[];
   parts?: number[];
@@ -65,6 +66,7 @@ export interface Repo {
   last: number;
   files: number;
   images: Picture[];
+  plain: boolean;
   fork: boolean;
   also: Part[];
 }
@@ -114,6 +116,7 @@ export function decode(raw: RawData): Projects {
       last: commits[commits.length - 1].time,
       files: commits.reduce((n, c) => n + c.files, 0),
       images: r.images ?? [],
+      plain: !!r.plain,
       fork: !!r.fork,
       also: r.also ?? [],
     };
@@ -239,7 +242,7 @@ export function substance(repo: Repo) {
   );
 }
 
-export const cover = (repo: Repo) => repo.images[0] ?? null;
+export const cover = (repo: Repo) => (repo.plain ? null : repo.images[0] ?? null);
 
 export const shown = (repo: Repo) => !!cover(repo) && cover(repo)!.kind !== "code";
 
