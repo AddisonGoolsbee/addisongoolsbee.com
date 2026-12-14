@@ -60,6 +60,75 @@ export function brickBox(x: number, y: number, z: number) {
 const lumpy = (radius: number, color: Tint, seed: number) =>
   faceted(new THREE.IcosahedronGeometry(radius, 1), (_c, f) => shade(color, jitter(f + seed) * 0.95));
 
+const BACK_VERT = `
+varying vec2 vUv;
+varying vec3 vNormal;
+varying vec3 vCard;
+uniform mat4 uToCard;
+void main() {
+  vUv = uv;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vCard = (uToCard * world).xyz;
+  vNormal = normalize(mat3(uToCard) * mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const BACK_FRAG = `
+#define LAMPS 5
+#define LINES 12
+uniform vec3 uTint;
+uniform vec3 uLamps[LAMPS];
+uniform vec4 uLines[LINES];
+uniform int uLineCount;
+uniform float uMarquee;
+uniform float uGlow;
+#ifdef USE_MAP
+uniform sampler2D map;
+#endif
+varying vec2 vUv;
+varying vec3 vNormal;
+varying vec3 vCard;
+void main() {
+  vec3 base = uTint;
+  #ifdef USE_MAP
+  base *= texture2D(map, vUv).rgb;
+  #endif
+  vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+  float pools = 0.0;
+  for (int i = 0; i < LAMPS; i++) {
+    vec3 d = uLamps[i] - vCard;
+    float r2 = dot(d, d);
+    pools += (0.45 + 0.55 * max(dot(n, normalize(d)), 0.0)) * 1.6 / (1.0 + r2 / 140.0);
+  }
+  float strings = 0.0;
+  for (int i = 0; i < LINES; i++) {
+    if (i >= uLineCount) break;
+    vec2 q = abs(vCard.xy - uLines[i].xy) - uLines[i].zw;
+    float d = length(max(q, 0.0));
+    strings += exp(-d / 3.5);
+  }
+  float facing = 0.5 + 0.5 * max(dot(n, vec3(0.0, 0.35, -0.94)), 0.0);
+  float warm = (0.34 + 0.38 * min(strings, 1.2) * (0.7 + 0.5 * uMarquee) + pools) * facing;
+  vec3 light = vec3(0.2, 0.23, 0.36) + vec3(1.0, 0.74, 0.48) * warm;
+  gl_FragColor = vec4(min(base * light + base * uGlow, vec3(1.0)), 1.0);
+}`;
+
+export type BackLight = { toCard: THREE.Matrix4; marquee: { value: number } };
+
+function backMaterial(uniforms: Record<string, THREE.IUniform>, tint: Tint, map?: THREE.Texture, glow = 0) {
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: BACK_VERT,
+    fragmentShader: BACK_FRAG,
+    uniforms: { ...uniforms, uTint: { value: tint_(tint) }, uGlow: { value: glow }, map: { value: map ?? null } },
+  });
+  if (map) mat.defines = { USE_MAP: "" };
+  return mat;
+}
+
+const tint_ = (t: Tint) => new THREE.Vector3(...col(t));
+
+export const BULB_GAP = 3;
+
 export function buildCardBack(layout: CardLayout) {
   const w = CARD_WIDTH[layout];
   const h = CARD_HEIGHT[layout];
@@ -75,17 +144,52 @@ export function buildCardBack(layout: CardLayout) {
   outline.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
   outline.lineTo(-w / 2, -h / 2 + r);
   outline.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-  const back = new THREE.Mesh(new THREE.ShapeGeometry(outline, 4), toon({ color: [1, 1, 1], map: boardTexture() }));
+  const toCard = new THREE.Matrix4();
+  const marquee = { value: 0 };
+  const inset = 3.2;
+  const lamps = [
+    [-1, 1],
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+  ].map(([sx, sy]) => new THREE.Vector3(sx * (w / 2 - inset), sy * (h / 2 - inset), -1.2));
+  lamps.push(new THREE.Vector3(0, -h / 2 - 1.2, -3.4));
+  const lines = battens(layout).map((b) => new THREE.Vector4(b.center.x, b.center.y, b.size.x / 2, b.size.y / 2));
+  while (lines.length < 12) lines.push(new THREE.Vector4(1e4, 1e4, 0, 0));
+  const uniforms = { uToCard: { value: toCard }, uLamps: { value: lamps }, uLines: { value: lines.slice(0, 12) }, uLineCount: { value: Math.min(12, battens(layout).length) }, uMarquee: marquee };
+  const back = new THREE.Mesh(new THREE.ShapeGeometry(outline, 4), backMaterial(uniforms, [1, 1, 1], boardTexture()));
   back.rotation.y = Math.PI;
   back.position.z = -0.03;
   group.add(back);
-  const batten = toon({ color: WOOD });
-  for (const b of battens(layout)) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(b.size.x, b.size.y, b.size.z), batten);
-    m.position.copy(b.center);
-    group.add(m);
-  }
-  return group;
+  const parts: THREE.BufferGeometry[] = [];
+  const bulbAt: THREE.Vector3[] = [];
+  battens(layout).forEach((b, i) => {
+    parts.push(part(chamferBox(b.size.x, b.size.y, b.size.z, 0.06), col(WOOD), { at: b.center.toArray() as [number, number, number], jitter: 0.06, seed: i }));
+    const long = b.size.x > b.size.y;
+    const span = long ? b.size.x : b.size.y;
+    const count = Math.floor(span / BULB_GAP);
+    for (let k = 0; k <= count; k++) {
+      const u = -span / 2 + (span - count * BULB_GAP) / 2 + k * BULB_GAP;
+      const edge = (long ? b.size.y : b.size.x) / 2 - 0.12;
+      bulbAt.push(new THREE.Vector3(b.center.x + (long ? u : edge), b.center.y + (long ? edge : u), -BATTEN - 0.05));
+    }
+  });
+  group.add(new THREE.Mesh(assemble(parts), backVertex(uniforms)));
+  const bulbs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 0), toon({ color: "gold", glow: 0.9, lit: false }), bulbAt.length);
+  const m = new THREE.Matrix4();
+  bulbAt.forEach((p, i) => bulbs.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
+  bulbs.instanceMatrix.needsUpdate = true;
+  group.add(bulbs);
+  const light: BackLight = { toCard, marquee };
+  return { group, light, bulbs };
+}
+
+function backVertex(uniforms: Record<string, THREE.IUniform>) {
+  const mat = backMaterial(uniforms, [1, 1, 1]);
+  mat.vertexColors = true;
+  mat.vertexShader = BACK_VERT.replace("void main() {", "varying vec3 vColor;\nvoid main() {\n  vColor = color;");
+  mat.fragmentShader = BACK_FRAG.replace("varying vec2 vUv;", "varying vec2 vUv;\nvarying vec3 vColor;").replace("vec3 base = uTint;", "vec3 base = uTint * vColor;");
+  return mat;
 }
 
 const BOARD = 24;

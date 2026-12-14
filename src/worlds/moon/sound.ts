@@ -161,7 +161,7 @@ export function createSound() {
     },
     chime(at: XYZ, k: number) {
       const o = out(at);
-      const f = 196 * Math.pow(2, SCALE[4 + Math.floor(Math.random() * 4)] / 12) * 2;
+      const f = 196 * Math.pow(2, SCALE[Math.min(SCALE.length - 1, 2 + Math.floor(k * 6))] / 12) * 2;
       tone(o, "sine", f, f, 0.05 * k, 0.9);
       tone(o, "sine", f * 1.5, f * 1.5, 0.015 * k, 0.6, 0.05);
     },

@@ -41,6 +41,7 @@ const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night/70 t
 const KEY = `${NAME} opacity-0 focus-visible:opacity-100 outline-none ring-gold focus-visible:ring-2`;
 const STEEP = 0.35;
 const EDGE_ON = { from: 0.02, to: 0.15 };
+const CIRCLE = { stride: 0.05, still: 0.004, reverse: 1.2, blend: 0.6 };
 const THIN_PICK = 0.05;
 
 const isThin = (object: Object3D) => {
@@ -170,6 +171,10 @@ export function createInteract(o: InteractOptions) {
     pointer: number;
     touch: boolean;
     last: Vector2;
+    path: Vector3;
+    swept: number;
+    bent: number;
+    given: number;
   }
   let held: Held | null = null;
   const plane = new Plane();
@@ -183,6 +188,7 @@ export function createInteract(o: InteractOptions) {
   const start = new Vector3();
   const eye = new Vector3();
   const facing = new Vector3();
+  const was = new Vector3();
   const screen = new Vector3();
 
   const project = (p: Vector3, out: Vector2) => {
@@ -213,18 +219,30 @@ export function createInteract(o: InteractOptions) {
     return t * t * (3 - 2 * t);
   };
 
-  const crank = (m: Extract<Motion, { kind: "turn" }>, from: Vector2, to: Vector2, radius: number, lever: number) => {
+  const hand = (h: Held) => h.swept + ramp(0.5 + (Math.abs(h.bent) - Math.abs(h.swept)) / CIRCLE.blend) * (h.bent - h.swept);
+
+  const crank = (h: Held, m: Extract<Motion, { kind: "turn" }>, from: Vector2, to: Vector2, radius: number, lever: number) => {
     plane.setFromNormalAndCoplanarPoint(axis, m.center);
     ray.setFromCamera(from, o.camera);
     if (!ray.ray.intersectPlane(plane, start)) return null;
     ray.setFromCamera(to, o.camera);
     if (!ray.ray.intersectPlane(plane, hit)) return null;
-    const push = toward.copy(hit).sub(start).dot(dir.crossVectors(axis, arm).divideScalar(radius)) / Math.max(radius, lever);
+    toward.copy(hit).sub(start);
+    const push = toward.dot(dir.crossVectors(axis, arm).divideScalar(radius)) / Math.max(radius, lever);
+    was.copy(h.path);
+    h.path.multiplyScalar(Math.exp(-toward.length() / CIRCLE.stride)).add(toward);
+    const swung = was.length() > CIRCLE.still && h.path.length() > CIRCLE.still ? Math.atan2(dir.crossVectors(was, h.path).dot(axis), was.dot(h.path)) : 0;
+    const bend = Math.abs(swung) < CIRCLE.reverse ? swung : 0;
     start.sub(m.center).addScaledVector(axis, -start.dot(axis));
     toward.copy(hit).sub(m.center).addScaledVector(axis, -toward.dot(axis));
     const sweep = Math.atan2(side.crossVectors(start, toward).dot(axis), start.dot(toward));
     const clear = ramp((4 * Math.min(start.length(), toward.length())) / lever - 1);
-    return clear * sweep + (1 - clear) * push;
+    h.swept += clear * sweep + (1 - clear) * push;
+    h.bent += bend;
+    const total = hand(h);
+    const step = total - h.given;
+    h.given = total;
+    return step;
   };
 
   const rolled = (at: Vector3, from: Vector2, to: Vector2, radius: number) => {
@@ -236,7 +254,8 @@ export function createInteract(o: InteractOptions) {
     return -hit.sub(start).dot(dir.crossVectors(axis, facing).normalize()) / radius;
   };
 
-  const turn = (at: Vector3, m: Extract<Motion, { kind: "turn" }>, from: Vector2, to: Vector2) => {
+  const turn = (h: Held, m: Extract<Motion, { kind: "turn" }>, from: Vector2, to: Vector2) => {
+    const at = h.at;
     axis.copy(m.axis).normalize();
     arm.copy(at).sub(m.center);
     arm.addScaledVector(axis, -arm.dot(axis));
@@ -247,7 +266,7 @@ export function createInteract(o: InteractOptions) {
     const face = t * t * (3 - 2 * t);
     const edge = face < 1 ? rolled(at, from, to, radius) : 0;
     ray.setFromCamera(to, o.camera);
-    const exact = face <= 0 ? 0 : m.arm ? crank(m, from, to, radius, m.arm) : around(at, m);
+    const exact = face <= 0 ? 0 : m.arm ? crank(h, m, from, to, radius, m.arm) : around(at, m);
     return edge === null || exact === null ? null : face * exact + (1 - face) * edge;
   };
 
@@ -256,14 +275,20 @@ export function createInteract(o: InteractOptions) {
     if (!h) return false;
     const m = h.grip.motion;
     ray.setFromCamera(to, o.camera);
-    const amount = m.kind === "turn" ? turn(h.at, m, from, to) : tangent(h.at, dir.copy(m.axis).normalize());
+    const amount = m.kind === "turn" ? turn(h, m, from, to) : tangent(h.at, dir.copy(m.axis).normalize());
     if (amount === null) return false;
     const moved = h.grip.move(amount);
     if (held !== h) return false;
     const applied = typeof moved === "number" ? moved : amount;
     if (m.kind === "turn") h.at.sub(m.center).applyAxisAngle(axis, applied).add(m.center);
     else h.at.addScaledVector(dir, applied);
-    return Math.abs(applied - amount) > 1e-9;
+    const slip = applied - amount;
+    if (m.kind === "turn" && m.arm && slip) {
+      h.swept += slip;
+      h.bent += slip;
+      h.given = hand(h);
+    }
+    return Math.abs(slip) > 1e-9;
   };
 
   const outward = (at: Vector3, m: Extract<Motion, { kind: "turn" }>, lever: number) => {
@@ -282,7 +307,7 @@ export function createInteract(o: InteractOptions) {
     const m = t.grip!.motion;
     const last = project(at, new Vector2());
     if (m.kind === "turn" && m.arm) outward(at, m, m.arm);
-    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last };
+    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last, path: new Vector3(), swept: 0, bent: 0, given: 0 };
     o.look.enabled = false;
     t.grip!.start?.(at.clone());
   };

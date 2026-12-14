@@ -84,10 +84,16 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
     knob.style.transform = "";
   };
   rest();
+  const onHome = (e: PointerEvent) => {
+    const r = base.getBoundingClientRect();
+    return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width;
+  };
   const claim = (e: PointerEvent) =>
     shown &&
     !paused &&
-    e.pointerType === "touch" && e.clientX - root.getBoundingClientRect().left < root.clientWidth / 2 && ![...takers].some((wants) => wants(e.clientX, e.clientY));
+    e.pointerType === "touch" &&
+    e.clientX - root.getBoundingClientRect().left < root.clientWidth / 2 &&
+    (onHome(e) || ![...takers].some((wants) => wants(e.clientX, e.clientY)));
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return;
     layer.style.display = "";

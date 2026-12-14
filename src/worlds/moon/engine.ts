@@ -13,7 +13,7 @@ import { GAIT, heavyFall } from "./gait";
 import { LINE, linePoint, steer } from "./line";
 import { SAVED_PRINTS, load, loadHere, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
-import { frame as surfaceFrame } from "./scene/props";
+import { WHEEL_GLOW, frame as surfaceFrame } from "./scene/props";
 import { createSound, type Surface } from "./sound";
 import { CARD_DIR, HATCH, HENGE, PAD, PAD_EXIT, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
@@ -62,6 +62,8 @@ const RIDE_FLAG = 0.95;
 const REFUSAL = 0.75;
 const SLICE = 1 / 30;
 const MOONLET_SIGHT = 90;
+const CHIME_RANGE = 30;
+const CLAMBER = { reach: 0.7, below: 0.5, pull: 6, speed: 6, hold: 0.8, rest: 1.2 };
 const HOME_RISE = 1.3;
 const GLINT_RANGE = 26;
 const GLINT_EVERY = 2.6;
@@ -279,6 +281,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let mastRing = 0;
   let closeTimer = -1;
   let riding = false;
+  let caughtAt = -Infinity;
+  let nearAt = -Infinity;
   let alive = true;
   let saveTimer = 0;
   let landed = character.landed;
@@ -408,6 +412,25 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     }
     return applied;
   };
+  const NUDGE = { turn: Math.PI / 2, speed: 5, tap: 0.45 };
+  const BECKON = { every: 2.8, swing: 0.9, turn: 0.4, glow: 0.5 };
+  let drive = 0;
+  let gripFrom = 0;
+  let gripAt = -Infinity;
+  let learned = false;
+  let beckonT = 0;
+  const swingAt = (t: number) => Math.max(0, (t % BECKON.every) - (BECKON.every - BECKON.swing)) / BECKON.swing;
+  const nudge = () => {
+    learned = true;
+    drive = NUDGE.turn;
+  };
+  const driveWheel = (dt: number) => {
+    if (drive <= 0) return;
+    if (hatch.phase !== "closed" || interact.gripping) return void (drive = 0);
+    const step = Math.min(drive, dt * NUDGE.speed);
+    drive -= step;
+    if (Math.abs(spinWheel(step)) < step * 0.5) drive = 0;
+  };
 
   const throwHeld = () => {
     const b = grabber.throw(aim().clone(), character.up);
@@ -419,6 +442,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
 
   let flare = 0;
   let chimeIn = 0;
+  let skimDust = 0;
   const touched = new Set<Body>();
   let glintBeat = -1;
   let glintOn: Body | null = null;
@@ -530,14 +554,23 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       id: "wheel",
       object: hatchView.wheel,
       enabled: () => hatch.phase === "closed",
+      act: nudge,
       grip: {
         motion: { kind: "turn", axis: v(hatchUp), center: hatchView.wheel.getWorldPosition(new THREE.Vector3()), arm: 0.15 },
         start: () => {
           wheelKick = 1;
           sound.creak(hatchAt);
           dust.emit(addScaled(hatchBase, hatchUp, 0.5), hatchUp, 5, 0.4, 0.3);
+          gripFrom = hatch.wheel;
+          gripAt = time;
         },
-        move: (angle) => -spinWheel(-angle),
+        move: (angle) => {
+          learned = true;
+          return -spinWheel(-angle);
+        },
+        end: () => {
+          if (Math.abs(hatch.wheel - gripFrom) < 0.05 && time - gripAt < NUDGE.tap) nudge();
+        },
       },
     }),
   ];
@@ -819,6 +852,21 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     dust.emit(at, up, 2, 0.4, 0.3, [0.04, 0.07]);
   };
 
+  const clamber = () => {
+    if (mode !== "play" || climbing) return;
+    const center = physics.moonletBody.position;
+    const up = character.up;
+    const feet = character.feet;
+    const off = feet.clone().sub(center);
+    if (off.length() - MOONLET.radius > CLAMBER.reach || off.dot(up) < -CLAMBER.below) return;
+    if (time - nearAt > CLAMBER.rest) caughtAt = time;
+    nearAt = time;
+    if (time - caughtAt > CLAMBER.hold || character.input.jump) return;
+    const to = center.clone().addScaledVector(up, MOONLET.radius + 0.05).sub(feet).multiplyScalar(CLAMBER.pull);
+    if (to.length() > CLAMBER.speed) to.setLength(CLAMBER.speed);
+    character.body.velocity.copy(physics.moonletBody.velocity).add(to);
+  };
+
   const inTube = () => {
     const rel = a(character.feet.sub(v(hatchBase)));
     return { depth: -dot(rel, hatchUp), radial: Math.hypot(...tangent(rel, hatchUp)) };
@@ -897,7 +945,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       spinWheel(character.input.x * dt * 2.4);
       wheelKick = Math.max(wheelKick, 0.3);
       Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
-    } else if (!interact.gripping && !lockOpen("moon-hatch")) springBack(hatch, dt);
+    } else if (!interact.gripping && drive <= 0 && !lockOpen("moon-hatch")) springBack(hatch, dt);
+    driveWheel(dt);
     physics.keep(dt);
     if (grabber.held) {
       character.eye(world.alpha, eye);
@@ -908,6 +957,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     before(dt);
     walk();
 
+    clamber();
     riding = character.grounded && character.ground?.body === physics.moonletBody;
     if (riding) {
       complete("ride");
@@ -1121,9 +1171,18 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     view.moonlet.position.lerpVectors(physics.moonletBody.previous.position, physics.moonletBody.position, world.alpha);
     chimeIn -= dt;
     const near = physics.moonletBody.position.distanceTo(camera.position);
-    if (chimeIn <= 0 && near < 30) {
-      chimeIn = 1.4;
-      sound.chime(physics.moonletBody.position, 1 - near / 30);
+    if (chimeIn <= 0 && near < CHIME_RANGE) {
+      const k = 1 - near / CHIME_RANGE;
+      chimeIn = 1.4 - 1.1 * k;
+      sound.chime(physics.moonletBody.position, k);
+    }
+    const skim = view.moonlet.position.length() - surfaceRadius(normalize(a(view.moonlet.position)));
+    view.moonletShade.place(view.moonlet.position, MOONLET.radius * (0.9 + 0.08 * skim), 0.5 * (1 - smooth(2.2, 7, skim)));
+    skimDust -= dt;
+    if (skim < 2.4 && skimDust <= 0 && !reducedMotion) {
+      skimDust = 0.12;
+      const up = normalize(a(view.moonlet.position));
+      dust.emit(scale(up, surfaceRadius(up)), up, 3, 0.7, 0.45, [0.03, 0.06]);
     }
     const beat = Math.floor(time / GLINT_EVERY);
     if (beat !== glintBeat) {
@@ -1160,7 +1219,14 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     wheelKick = Math.max(0, wheelKick - dt * 2.5);
     mastRing = Math.max(0, mastRing - dt * 1.2);
     const rattle = reducedMotion ? 0 : wheelKick * Math.sin(time * 38);
-    hatchView.wheel.rotation.y = -hatch.wheel + rattle * 0.12;
+    const showTurn = mode === "play" && hatch.phase === "closed" && lockOpen("moon-hatch") && !learned && !interact.gripping && distance(a(character.feet), hatchBase) < 7;
+    const was = swingAt(beckonT);
+    beckonT = showTurn ? beckonT + dt : 0;
+    const swing = swingAt(beckonT);
+    if (showTurn && was < 0.5 && swing >= 0.5) sound.wheel(hatchAt);
+    const beckon = Math.sin(swing * Math.PI) ** 2;
+    hatchView.wheel.rotation.y = -hatch.wheel + rattle * 0.12 - (reducedMotion ? 0 : beckon * BECKON.turn);
+    hatchView.wheelMat.uniforms.uGlow.value = WHEEL_GLOW + beckon * BECKON.glow;
     hatchView.pivot.rotation.z = -hatch.lid - (loose * 0.05 + Math.abs(rattle) * 0.02);
     hatchView.mast.rotation.x = reducedMotion ? 0 : mastRing * 0.08 * Math.sin(time * 14);
     const blink = reducedMotion || onMast() ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * (3.2 + loose * 10))) ** 6;
@@ -1224,8 +1290,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     const halfW = 0.85 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
     const small = camera.aspect < 1 ? 0.8 : 1;
     flag.held.group.scale.setScalar(HELD_FLAG * small);
-    flag.held.group.position.set(Math.min(0.36, halfW - 0.3 * small), character.grounded ? -0.5 : -0.53, -0.85);
-    flag.held.group.rotation.set(0.1, 0.35, -0.32);
+    flag.held.group.position.set(halfW - (camera.aspect < 1 ? 0.42 : 0.25) * small, character.grounded ? -0.6 : -0.63, -0.85);
+    flag.held.group.rotation.set(0.1, 0.35, -0.42);
     dust.update(dt);
   };
 
@@ -1486,6 +1552,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if (import.meta.env.DEV && (window as unknown as { __moon?: unknown }).__moon === probe) delete (window as unknown as { __moon?: unknown }).__moon;
       dust.dispose();
       prints.dispose();
+      view.moonletShade.dispose();
       disposeScene(scene);
     },
   };
