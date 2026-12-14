@@ -15,8 +15,9 @@ const tracks = await import("../../src/features/jukebox/tracks");
 const { SONGS: PULSEGRID } = await import("../../src/vendor/pulsegrid/songs");
 const { playNotes } = await import("../../src/features/jukebox/notes");
 const { nowPlaying, playSong, stopSong } = await import("../../src/features/jukebox/player");
+const { RECORDINGS } = await import("../../src/features/jukebox/recordings");
 
-const STARTERS = ["low-orbit", "comet-hop", "night-shift"];
+const STARTERS = jukebox.SONGS.filter((s) => s.start).map((s) => s.id);
 const ids = () => jukebox.songs().map((s) => s.id);
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
@@ -29,8 +30,10 @@ describe("jukebox songs", () => {
     setMuted(false);
   });
 
-  it("starts with three original songs and nothing new", () => {
+  it("starts with the original songs and the piano recordings, and nothing new", () => {
     expect(ids()).toEqual(STARTERS);
+    expect(STARTERS.slice(0, 3)).toEqual(["low-orbit", "comet-hop", "night-shift"]);
+    for (const id of RECORDINGS.map((r) => r.id)) expect(STARTERS).toContain(id);
     expect(jukebox.fresh()).toEqual([]);
   });
 
