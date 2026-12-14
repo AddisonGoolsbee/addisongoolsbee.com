@@ -76,7 +76,7 @@ test.describe("desktop", () => {
     });
   }
 
-  test("a held planet stays in front of the card and owns the pointer, even after it lands there", async ({ page }) => {
+  test("a planet let go behind the card comes out beside it, owns the pointer there, and still flies into its world", async ({ page }) => {
     await ready(page);
     const toy = page.getByTestId("planet-ring");
     const home = await center(toy);
@@ -87,7 +87,7 @@ test.describe("desktop", () => {
     for (let i = 1; i <= 12; i++) await page.mouse.move(home.x + ((to.x - home.x) * i) / 12, home.y + ((to.y - home.y) * i) / 12);
     await expect.poll(async () => Math.hypot((await center(toy)).x - to.x, (await center(toy)).y - to.y)).toBeLessThan(20);
     const over = () => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid="blurb"]'), to);
-    expect(await over()).toBe(false);
+    expect(await over()).toBe(true);
     await page.waitForTimeout(300);
     await page.mouse.up();
     await expect(toy).toHaveAttribute("data-state", "rest", { timeout: 15_000 });

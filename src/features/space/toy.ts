@@ -9,7 +9,6 @@ import { sfx } from "../../engine/sound";
 import { coverRect, emptyMask, nearestSeen, type Mask } from "./uncover";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
-const LIFTED = "2420";
 const BEHIND = "450";
 const SLOW = 200;
 const CELL = 6;
@@ -95,7 +94,6 @@ export function animateToy(opts: {
   reach: number;
   destination: DestinationId;
   layer: "planet" | "moon";
-  behind?: boolean;
   band?: Band;
   pose: (p: Pose) => Body[];
 }) {
@@ -154,7 +152,7 @@ export function animateToy(opts: {
       document.body.append(wrapper);
       moved = true;
     }
-    Object.assign(wrapper.style, { position: "fixed", left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, zIndex: opts.behind ? BEHIND : LIFTED });
+    Object.assign(wrapper.style, { position: "fixed", left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, zIndex: BEHIND });
     disc.style.pointerEvents = "auto";
   };
 
@@ -181,7 +179,7 @@ export function animateToy(opts: {
     const stopped = toy.mode === "rest" && !resting;
     resting = toy.mode === "rest";
     const slow = toy.mode === "flying" && toy.flight > 0.05 && Math.hypot(toy.vx, toy.vy) < SLOW;
-    if (!opts.behind || !(stopped || slow)) return busy;
+    if (!(stopped || slow)) return busy;
     const at = home();
     const end = toy.restsAt();
     if (!hidden(at.x + end.x, at.y + end.y)) return busy;
@@ -307,6 +305,10 @@ export function animateToy(opts: {
     shake(level: number) {
       toy.shake(level);
       draw();
+      wakeStage();
+    },
+    swell(amount: number) {
+      toy.swell = amount;
       wakeStage();
     },
     place(x: number, y: number, size: number, glide: boolean) {

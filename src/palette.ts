@@ -30,6 +30,8 @@ export const palette = {
   "plum-deep": "#5e33a8",
 } as const;
 
+export type PaletteName = keyof typeof palette;
+
 export const ramps = {
   teal: ["#a8f0dd", "#86e6d2", "#6fdfc9", "#4fd8c4", "#3fcfbb", "#2fc6b3", "#24a89b", "#1d9a8f", "#167f77", "#115e59"],
   gold: ["#fffdf6", "#ffe07a", "#ffcf3f", "#f2bd2c", "#e8ab17", "#b98a00"],
@@ -37,9 +39,18 @@ export const ramps = {
   leather: ["#e0b47c", "#c99358", "#b07a40", "#8f5e2e", "#6e4522", "#4b2d16"],
 } as const;
 
-export const cssVars = Object.fromEntries(Object.entries(palette).map(([name, hex]) => [`--c-${name}`, hex]));
+export const berryPlanet = {
+  deep: "plum-deep",
+  base: "plum",
+  light: "portal",
+  shard: "berry",
+  moonlet: "crystal",
+  belt: "ink",
+  bulb: "dusk",
+  lit: "cream",
+} as const satisfies Record<string, PaletteName>;
 
-export type PaletteName = keyof typeof palette;
+export const cssVars = Object.fromEntries(Object.entries(palette).map(([name, hex]) => [`--c-${name}`, hex]));
 
 export const rgb = (name: PaletteName): [number, number, number] => {
   const hex = palette[name];

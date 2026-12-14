@@ -59,38 +59,40 @@ test("the changelog is the blurb's turquoise and moonlit, flat, and its hidden l
   expect(ink).toBe(band);
 });
 
-test("a moon that stops behind the card slides out to the card's nearest edge and stays there", async ({ page }) => {
-  await openHome(page);
-  await waitForEntrance(page);
-  const moon = page.getByTestId("moon");
-  await expect(moon).toHaveAttribute("data-state", "home");
-  const home = await center(moon);
-  const box = (await blurb(page).boundingBox())!;
-  const drop = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.3 };
-  const hand = await steadyHand(page);
-  await hand("mousePressed", home.x, home.y);
-  for (let i = 1; i <= 30; i++) await hand("mouseMoved", home.x + ((drop.x - home.x) * i) / 30, home.y + ((drop.y - home.y) * i) / 30);
-  await expect(moon).toHaveAttribute("data-state", "held");
-  const z = await page.evaluate(() => {
-    const wrap = document.querySelector('[data-testid="moon"]')!.parentElement!;
-    const card = document.querySelector('[data-testid="blurb"]')!;
-    return { moon: Number(getComputedStyle(wrap).zIndex), card: Number(getComputedStyle(card).zIndex) };
+for (const id of ["moon", "planet-ring", "planet-berry"]) {
+  test(`${id} goes behind the card when held over it, slides out to the card's nearest edge and stays there`, async ({ page }) => {
+    await openHome(page);
+    await waitForEntrance(page);
+    const moon = page.getByTestId(id);
+    await expect(moon).toHaveAttribute("data-state", "home");
+    const home = await center(moon);
+    const box = (await blurb(page).boundingBox())!;
+    const drop = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.3 };
+    const hand = await steadyHand(page);
+    await hand("mousePressed", home.x, home.y);
+    for (let i = 1; i <= 30; i++) await hand("mouseMoved", home.x + ((drop.x - home.x) * i) / 30, home.y + ((drop.y - home.y) * i) / 30);
+    await expect(moon).toHaveAttribute("data-state", "held");
+    const z = await page.evaluate((id) => {
+      const wrap = document.querySelector(`[data-testid="${id}"]`)!.parentElement!;
+      const card = document.querySelector('[data-testid="blurb"]')!;
+      return { moon: Number(getComputedStyle(wrap).zIndex), card: Number(getComputedStyle(card).zIndex) };
+    }, id);
+    expect(z.moon).toBeLessThan(z.card);
+    for (let i = 0; i < 12; i++) await hand("mouseMoved", drop.x, drop.y);
+    const released = Date.now();
+    await hand("mouseReleased", drop.x, drop.y);
+    await page.mouse.move(5, 5);
+    await expect(moon).toHaveAttribute("data-state", "rest", { timeout: 4_000 });
+    expect(Date.now() - released).toBeLessThan(3_000);
+    const out = await center(moon);
+    const outside = out.y < box.y || out.y > box.y + box.height || out.x < box.x || out.x > box.x + box.width;
+    expect(outside).toBe(true);
+    const edge = Math.min(Math.abs(out.y - box.y), Math.abs(out.y - box.y - box.height), Math.abs(out.x - box.x), Math.abs(out.x - box.x - box.width));
+    const r = (await moon.boundingBox())!.width * 0.26;
+    expect(edge).toBeLessThan(r);
+    expect(Math.hypot(out.x - home.x, out.y - home.y)).toBeGreaterThan(50);
+    await page.waitForTimeout(600);
+    const later = await center(moon);
+    expect(Math.hypot(later.x - out.x, later.y - out.y)).toBeLessThan(0.5);
   });
-  expect(z.moon).toBeLessThan(z.card);
-  for (let i = 0; i < 12; i++) await hand("mouseMoved", drop.x, drop.y);
-  const released = Date.now();
-  await hand("mouseReleased", drop.x, drop.y);
-  await page.mouse.move(5, 5);
-  await expect(moon).toHaveAttribute("data-state", "rest", { timeout: 4_000 });
-  expect(Date.now() - released).toBeLessThan(3_000);
-  const out = await center(moon);
-  const outside = out.y < box.y || out.y > box.y + box.height || out.x < box.x || out.x > box.x + box.width;
-  expect(outside).toBe(true);
-  const edge = Math.min(Math.abs(out.y - box.y), Math.abs(out.y - box.y - box.height), Math.abs(out.x - box.x), Math.abs(out.x - box.x - box.width));
-  const r = (await moon.boundingBox())!.width * 0.26;
-  expect(edge).toBeLessThan(r);
-  expect(Math.hypot(out.x - home.x, out.y - home.y)).toBeGreaterThan(50);
-  await page.waitForTimeout(600);
-  const later = await center(moon);
-  expect(Math.hypot(later.x - out.x, later.y - out.y)).toBeLessThan(0.5);
-});
+}
