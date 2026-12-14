@@ -7,7 +7,7 @@ import { openHome } from "../support/site";
 
 declare global {
   interface Window {
-    __tap: { rate: number; now: () => number; chunks: { t: number; d: number[] }[] };
+    __tap: { rate: number; now: () => number; chunks: { t: number; d: number[][] }[] };
   }
 }
 
@@ -30,10 +30,12 @@ function tap() {
     const r = connect.call(this, dest, ...rest);
     if (dest instanceof AudioDestinationNode && this.context === site && !tapped.has(this)) {
       tapped.add(this);
-      const proc = this.context.createScriptProcessor(2048, 1, 1);
+      const proc = this.context.createScriptProcessor(2048, 2, 2);
+      proc.channelCount = 2;
+      proc.channelCountMode = "explicit";
       proc.onaudioprocess = (e) => {
-        const d = e.inputBuffer.getChannelData(0);
-        window.__tap.chunks.push({ t: e.playbackTime - d.length / e.inputBuffer.sampleRate, d: Array.from(d) });
+        const b = e.inputBuffer;
+        window.__tap.chunks.push({ t: e.playbackTime - b.length / b.sampleRate, d: [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))] });
       };
       connect.call(this, proc);
       connect.call(proc, dest);
@@ -43,24 +45,25 @@ function tap() {
   } as typeof AudioNode.prototype.connect;
 }
 
-function wav(name: string, x: Float32Array, rate: number) {
+function wav(name: string, x: Float32Array[], rate: number) {
   const dir = process.env.LOUDNESS_LIVE_OUT;
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
-  const b = Buffer.alloc(44 + x.length * 2);
+  const n = x[0].length;
+  const b = Buffer.alloc(44 + n * 4);
   b.write("RIFF", 0);
-  b.writeUInt32LE(36 + x.length * 2, 4);
+  b.writeUInt32LE(36 + n * 4, 4);
   b.write("WAVEfmt ", 8);
   b.writeUInt32LE(16, 16);
   b.writeUInt16LE(1, 20);
-  b.writeUInt16LE(1, 22);
+  b.writeUInt16LE(2, 22);
   b.writeUInt32LE(rate, 24);
-  b.writeUInt32LE(rate * 2, 28);
-  b.writeUInt16LE(2, 32);
+  b.writeUInt32LE(rate * 4, 28);
+  b.writeUInt16LE(4, 32);
   b.writeUInt16LE(16, 34);
   b.write("data", 36);
-  b.writeUInt32LE(x.length * 2, 40);
-  x.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
+  b.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x[c][i])) * 32767), 44 + i * 4 + c * 2);
   writeFileSync(join(dir, `${name}.wav`), b);
 }
 
@@ -70,14 +73,14 @@ async function heard(page: Page, name: string, from: number, seconds: number) {
   await expect.poll(() => page.evaluate((end) => window.__tap.chunks.some((c) => c.t > end), from + seconds), { timeout: 20_000 }).toBe(true);
   const { rate, d } = await page.evaluate(
     ([a, b]) => {
-      const d: number[] = [];
-      for (const c of window.__tap.chunks) if (c.t >= a && c.t < b) d.push(...c.d);
+      const d: number[][] = [[], []];
+      for (const c of window.__tap.chunks) if (c.t >= a && c.t < b) c.d.forEach((ch, k) => d[k].push(...ch));
       return { rate: window.__tap.rate, d };
     },
     [from, from + seconds],
   );
-  expect(d.length, "page audio was recorded").toBeGreaterThan(rate * seconds * 0.8);
-  const x = Float32Array.from(d);
+  expect(d[0].length, "page audio was recorded").toBeGreaterThan(rate * seconds * 0.8);
+  const x = d.map((ch) => Float32Array.from(ch));
   wav(name, x, rate);
   return level(x, rate);
 }
