@@ -36,6 +36,7 @@ export const ROUTES = {
   lighthouse: "/lighthouse",
   ringline: "/ringline",
   "drive-in": "/drive-in",
+  neighbor: "/neighbor",
 } as const;
 
 export type Place = keyof typeof ROUTES;
@@ -293,6 +294,19 @@ const edges = {
     frames: {
       lighthouse: { origin: [-28.129327050136162, 0.7538614692938608, -28.129327050136173], up: Y, forward: [-0.7071067811865475, 0, -0.7071067811865477] },
       "drive-in": { origin: [53.176514923962856, 4.181138530706139, 16.40787659122249], up: Y, forward: [-0.9848077530122079, 0, -0.1736481776669304] },
+    },
+  },
+  "neighbor-door": {
+    from: "moon",
+    to: "neighbor",
+    both: true,
+    frames: {
+      moon: {
+        origin: [-30.282422959, 13.028446575, 17.483565047],
+        up: [0.231660781, 0.963558185, -0.133749414],
+        forward: [-0.834465867, 0.267498829, 0.481779093],
+      },
+      neighbor: { origin: [0, 1.025, 7], up: [0, 0, 1], forward: Y },
     },
   },
 } satisfies Record<string, Edge>;
