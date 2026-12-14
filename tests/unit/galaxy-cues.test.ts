@@ -201,6 +201,20 @@ describe("Divot's gated cup", () => {
     expect(ball.position.distanceTo(at)).toBeLessThan(0.02);
   });
 
+  it("takes a straight spin putt from the tee struck at any point of half the gate's cycle", () => {
+    for (const at of [0.35, 0.55, 0.75]) {
+      const s = setup(["divot"]);
+      const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+      s.tick({}, 240);
+      while (Math.abs((s.runtime.t % GATE.period) / GATE.period - at) > 0.01) s.tick();
+      const up = ball.position.clone().sub(DIVOT.center).normalize();
+      ball.wake();
+      ball.velocity.copy(cupSpot(1).at.sub(ball.position).projectOnPlane(up).normalize()).multiplyScalar(HIT.spin).addScaledVector(up, HIT.lift);
+      s.tick({}, 60 * 4);
+      expect(s.runtime.status().divotCups).toBe("010");
+    }
+  });
+
   it("takes a spin putt from 2 to 4 m struck as the gate drops", () => {
     for (const m of [2, 3, 4]) expect(putt(m)).toBe("010");
   });
