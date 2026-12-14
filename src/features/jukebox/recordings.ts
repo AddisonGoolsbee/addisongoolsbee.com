@@ -28,7 +28,10 @@ export const recording =
     src.connect(gain).connect(out);
     let ended = false;
     el.addEventListener("ended", () => (ended = true));
-    const hide = () => (document.hidden ? el.pause() : void el.play());
+    const hide = () => {
+      if (document.hidden) el.pause();
+      else if (!ended) void el.play();
+    };
     document.addEventListener("visibilitychange", hide);
     const stop = () => {
       document.removeEventListener("visibilitychange", hide);
