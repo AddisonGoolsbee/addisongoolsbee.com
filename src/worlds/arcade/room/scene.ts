@@ -404,7 +404,10 @@ export function createRoom(o: RoomOptions) {
     const pose = { position: character.feet.toArray() as V3, look: camera.getWorldDirection(here).toArray() as V3, velocity: character.body.velocity.toArray() as V3 };
     leave("/galaxy", { edge: "berry-launch", ...relative(frameOf("berry-launch", "arcade"), pose) });
   };
+  let refusedAt = -Infinity;
   const refuseDoor = () => {
+    if (time - refusedAt < 0.8) return;
+    refusedAt = time;
     door?.refuse(time);
     sfx("locked.clunk");
   };

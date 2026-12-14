@@ -11,7 +11,7 @@ export interface BoardRow {
   date: string | null;
 }
 
-const FRAME = 0.06;
+const FRAME = 0.03;
 
 export const Board: Component<{ rows: BoardRow[]; close: () => void }> = (props) => {
   let canvas!: HTMLCanvasElement;
