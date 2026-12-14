@@ -10,12 +10,12 @@ export const PEBBLES = { center: vec(44, 9, -2) };
 export const PUFFBALL = { center: vec(74, 16, 10), radius: 7 };
 export const ORRERY = { center: vec(86, 30, -20) };
 
-export const CUBE = { center: vec(-32, 9, -3), half: 3.2 };
-export const HOOP = { center: vec(-58, 16, 12), radius: 2 };
-export const RUSK = { center: vec(-84, 22, 0), radius: 4.5 };
+export const CUBE = { center: vec(-32, 9, -3), half: 5 };
+export const HOOP = { center: vec(-58, 16, 12), radius: 3 };
+export const RUSK = { center: vec(-84, 22, 0), radius: 6.5 };
 export const GUST = { center: vec(-104, 34, 18), radius: 5 };
 
-export const INKWELL = { center: vec(6, 9, -38), radius: 4.5 };
+export const INKWELL = { center: vec(6, 9, -38), radius: 6.5 };
 export const LODESTONE = { center: vec(24, 16, -64), radius: 7 };
 export const TICK = { center: vec(-6, 24, -88), radius: 7.5 };
 
@@ -57,7 +57,7 @@ export const SHOAL: Backdrop[] = [
   { id: "puffball", ...PUFFBALL, tint: "plum", shape: "ball" },
   { id: "orrery", center: ORRERY.center, radius: 3, tint: "berry", shape: "ball" },
   { id: "cube", center: CUBE.center, radius: CUBE.half, tint: "paper", shape: "cube" },
-  { id: "hoop", center: HOOP.center, radius: 9, tint: "paper-dim", shape: "ring" },
+  { id: "hoop", center: HOOP.center, radius: 12, tint: "paper-dim", shape: "ring" },
   { id: "rusk", ...RUSK, tint: "#f6a91c", shape: "ball" },
   { id: "gust", ...GUST, tint: "seafoam", shape: "ball" },
   { id: "inkwell", ...INKWELL, tint: "dusk", shape: "ball" },
