@@ -17,6 +17,7 @@ export const SONGS: readonly Song[] = [
   { id: "low-orbit", title: "Low Orbit", start: true, load: () => tracks().then((m) => m.lowOrbit) },
   { id: "comet-hop", title: "Comet Hop", start: true, load: () => tracks().then((m) => m.cometHop) },
   { id: "night-shift", title: "Night Shift", start: true, load: () => tracks().then((m) => m.nightShift) },
+  { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
   { id: "gnome", title: "Gnome Tune", load: () => import("../../secrets/tune").then((m) => m.gnomeTrack) },
   { id: "party", title: "Party Mode", load: () => tracks().then((m) => m.party) },
   { id: "moon-tune", title: "Moon Tune", find: "jukebox", load: () => tracks().then((m) => m.moonTune) },
