@@ -104,7 +104,7 @@ export const SPOTS: Record<string, Slot> = {
   cage: { zone: "cage", at: [CAGE.x0 + CAGE.wall + BACK_OFF, CAGE.floor, (CAGE.z0 + CAGE.z1) / 2], yaw: Math.PI / 2 },
   loft: { zone: "loft", at: [HALL.x0 + 1.4, HALL.loft.y, north], yaw: 0 },
   "loft-2": { zone: "loft", at: [HALL.x0 + 1.4, HALL.loft.y, south], yaw: Math.PI },
-  back: { zone: "back", at: [HALL.x1 - 2.1, 0, south], yaw: Math.PI },
+  back: { zone: "back", at: [HALL.part + 2.7, 0, south], yaw: Math.PI },
   "back-2": { zone: "back", at: [HALL.part + 1.2, 0, south], yaw: Math.PI },
   crater: planetSlot(SITES.crater.theta, SITES.crater.phi, 0.4),
   arch: planetSlot(SITES.arch.theta, SITES.arch.phi, Math.PI / 2),

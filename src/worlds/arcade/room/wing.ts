@@ -36,6 +36,12 @@ function gridTexture() {
 
 type Range = readonly [number, number];
 
+const STAIR_FOOT = 0.7;
+const ANNEX_LIGHTS: [number, number, number][] = [
+  [29.1, 2.5, 2.6],
+  [26.2, 2.5, AXIS],
+];
+
 export function buildWing(physics: World) {
   const parts = new Map<Paint, THREE.BufferGeometry[]>();
   const add = (paint: Paint, geo: THREE.BufferGeometry) => {
@@ -145,6 +151,9 @@ export function buildWing(physics: World) {
   const landingEnd = z1 - w - stair.steps * stair.tread;
   block("slab", [stair.x0, stair.x1], [loftBottom, loftTop], [walk.z0, landingEnd]);
   block("dark", [walk.x0, stair.x0], [loftTop, railTop], [walk.z1 - rw, walk.z1 + rw]);
+  block("stair", [stair.x0 - STAIR_FOOT, stair.x0], [0, stair.rise], [z1 - w - 2 * stair.tread, z1 - w]);
+  block("gold", [stair.x0 - STAIR_FOOT, stair.x0], [stair.rise, stair.rise + 0.01], [z1 - w - 2 * stair.tread, z1 - w - 2 * stair.tread + 0.03], false);
+  block("gold", [stair.x0 - STAIR_FOOT, stair.x0 - STAIR_FOOT + 0.03], [stair.rise, stair.rise + 0.01], [z1 - w - 2 * stair.tread, z1 - w], false);
   for (let k = 0; k < stair.steps; k++) {
     const far = z1 - w - k * stair.tread;
     block("stair", [stair.x0, stair.x1], [0, (k + 1) * stair.rise], [far - stair.tread, far]);
@@ -185,6 +194,11 @@ export function buildWing(physics: World) {
     if (paint === "glass") mesh.renderOrder = 2;
     group.add(mesh);
     geos.forEach((g) => g.dispose());
+  }
+  for (const at of ANNEX_LIGHTS) {
+    const light = new THREE.PointLight("#ffe2b8", 5, 9, 1.2);
+    light.position.set(...at);
+    group.add(light);
   }
   group.updateMatrixWorld(true);
   return { group, axis: AXIS };
