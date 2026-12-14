@@ -6,6 +6,7 @@ import { blurbType, changelogVisible, partyModeActive, recursionLevel } from "..
 import { takeover } from "../../utils/takeover";
 import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
+import { autoClapPress } from "../../secrets/spots/highfives";
 import { bindLayer, sample, sfx } from "./index";
 import { createLayer, decodeEarly } from "./layer";
 
@@ -17,6 +18,8 @@ const PRESS: [string, string][] = [
 ];
 const CLAP = "/sounds/clap.mp3";
 const clap = decodeEarly(CLAP);
+
+const playClap = () => sample(CLAP, { gain: 0.16, rate: 0.95 + Math.random() * 0.1 });
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -46,7 +49,7 @@ function pressCue(el: Element) {
 
 function press(el: Element) {
   const id = pressCue(el);
-  if (id === "highfive") sample(CLAP, { gain: 0.16, rate: 0.95 + Math.random() * 0.1 });
+  if (id === "highfive") playClap();
   else sfx(id);
 }
 
@@ -88,6 +91,7 @@ function watchSignals() {
   createRoot(() => {
     const flip = (sig: () => unknown, onId: string, offId: string) =>
       createEffect(on(sig, (v) => sfx(v ? onId : offId), { defer: true }));
+    createEffect(on(autoClapPress, playClap, { defer: true }));
     flip(changelogVisible, "panel.open", "panel.close");
     flip(() => blurbType() === "secrets", "secrets.open", "secrets.close");
     flip(partyModeActive, "party.on", "party.off");

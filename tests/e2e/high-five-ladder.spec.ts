@@ -96,6 +96,27 @@ test("sixty four hundred switches on an auto clapper that keeps clapping on othe
   await expect.poll(() => stored(page)).toBeGreaterThan(there + 3);
 });
 
+test("every auto clap plays the clap, unless the clapper or the site is muted", async ({ page }) => {
+  await from(page, 6399);
+  await openHome(page);
+  await highFive(page).click();
+  await expect(page.getByTestId("auto-clapper")).toHaveAttribute("aria-checked", "true");
+  const pressed = await clapsHeard(page);
+  await expect.poll(() => clapsHeard(page)).toBeGreaterThan(pressed + 3);
+
+  const quiet = async () => {
+    const heard = await clapsHeard(page);
+    const at = await stored(page);
+    await expect.poll(() => stored(page)).toBeGreaterThan(at + 3);
+    expect(await clapsHeard(page)).toBe(heard);
+  };
+  await page.getByTestId("clapper-mute").click();
+  await quiet();
+  await page.getByTestId("clapper-mute").click();
+  await page.getByRole("button", { name: "Turn sound off" }).click();
+  await quiet();
+});
+
 test("an edited count goes back to the last sealed one and is not a find", async ({ page }) => {
   await openHome(page);
   await highFive(page).click();
