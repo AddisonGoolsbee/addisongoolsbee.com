@@ -161,12 +161,14 @@ async function deskBed(page: Page) {
   return heard(page, "desk bed", await now(page), 4);
 }
 
-type Hit = [number, string][];
-const pounds = (n: number, cue: string) => [...Array(n).keys()].map((i) => i * 0.7).flatMap((t): Hit => [[t, "jump"], [t + 0.2, "pound"], [t + 0.45, "slam"], [t + 0.45, cue]]);
+type Hit = [number, string, number?][];
+const pounds = (n: number, every: number, ...cues: string[]) => [...Array(n).keys()].map((i) => i * every).flatMap((t): Hit => [[t, "jump"], [t + 0.2, "pound"], [t + 0.45, "slam"], ...cues.map((c): Hit[number] => [t + 0.45, c])]);
+const boosted = (n: number, every: number, cue: string, up: number, land: number) => pounds(n, every, cue, "bounce").concat([...Array(n).keys()].map((i): Hit[number] => [i * every + 0.45 + up, "land", land]));
 const BURSTS: Record<string, Hit> = {
-  "squall bonks": pounds(4, "squall:bonk"),
-  "squall hits": pounds(3, "squall:hit"),
-  "divot drives": pounds(4, "divot:hit:drive"),
+  "squall bonks": boosted(4, 1.1, "squall:bonk", 0.65, 4),
+  "squall hits": boosted(3, 1.5, "squall:hit", 1, 6),
+  "wick lid pop": [...pounds(1, 0, "wick:pop"), [0.7, "glint"]],
+  "divot drives": pounds(4, 0.7, "divot:hit:drive"),
   "divot putts": [0, 0.7, 1.4, 2.1, 2.8].flatMap((t): Hit => [[t, "jump"], [t + 0.25, "spin"], [t + 0.25, "divot:hit:putt"]]),
 };
 
@@ -174,9 +176,9 @@ async function galaxyBurst(page: Page, name: string, hits: Hit) {
   const at = await now(page);
   await page.evaluate(async (hits) => {
     const s = (await import("/src/worlds/galaxy/sound.ts")).createSound() as unknown as Record<string, (a?: unknown) => void>;
-    for (const [t, what] of hits) setTimeout(() => (what.includes(":") ? s.cue(what) : s[what](1)), t * 1000);
+    for (const [t, what, arg] of hits) setTimeout(() => (what.includes(":") ? s.cue(what) : s[what](arg ?? 1)), t * 1000);
   }, hits);
-  return heard(page, name, at, hits[hits.length - 1][0] + 1);
+  return heard(page, name, at, Math.max(...hits.map((h) => h[0])) + 1);
 }
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -215,7 +217,7 @@ test.describe("loudness through the page's own output", () => {
     for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
   });
 
-  test("galaxy strikes repeated as fast as the moves allow, with the jump and the pound or spin they ride on, sit at the impact level against the High five", async ({ page }) => {
+  test("galaxy strikes repeated as fast as the moves allow, with the jump, the pound or spin they ride on and the bounce, landing or glint they set off, sit at the impact level against the High five", async ({ page }) => {
     test.setTimeout(120_000);
     const five = await highFive(page);
     const off: Record<string, number> = {};
