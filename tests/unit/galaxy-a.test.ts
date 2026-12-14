@@ -23,7 +23,11 @@ function setup() {
   const glints = new Set<string>();
   const lit = new Set<string>();
   let deaths = 0;
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit, glints, grab: () => undefined, onLit: (b) => lit.add(b.id), onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, pieces: new Set(), sees: () => true, onPiece: () => undefined, onDie: () => deaths++ });
+  const died: string[] = [];
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit, glints, grab: () => undefined, onLit: (b) => lit.add(b.id), onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, pieces: new Set(), sees: () => true, onPiece: () => undefined, onDie: (r) => {
+    deaths++;
+    died.push(r);
+  } });
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const tick = (i: Partial<MoveInput> = {}, n = 1) => {
     for (let k = 0; k < n; k++) {
@@ -39,10 +43,8 @@ function setup() {
     character.yaw = Math.atan2(character.forward.clone().cross(d).dot(character.up), character.forward.dot(d));
   };
   const on = () => (character.grounded ? (character.ground?.body?.name ?? "static") : "air");
-  return { runtime, character, tick, face, on, glints, lit, deaths: () => deaths };
+  return { runtime, character, tick, face, on, glints, lit, died, deaths: () => deaths };
 }
-
-const toward = (from: Vector3, to: Vector3) => to.clone().sub(from).normalize();
 
 describe("Wick's round", () => {
   it("lights only while every post still burns, and stays lit once done", () => {
@@ -191,33 +193,65 @@ describe("the Pebbles' log", () => {
 
 describe("the thorny pebble", () => {
   const cs = pebbleCenters();
-  const hop = (fromTop: number, lead: number) => {
-    const s = setup();
-    const ahead = toward(cs[1], cs[2]);
-    const d = new Vector3(0, 1, 0).applyAxisAngle(new Vector3(0, 1, 0).cross(ahead).normalize(), fromTop).normalize();
-    s.runtime.land({ at: cs[1].clone().addScaledVector(d, RADII[1]), up: d });
+  const s = setup();
+  const pad = s.runtime.blooms.find((b) => b.id === "pebbles-divot")!.pad.at;
+  const up = new Vector3(0, 1, 0);
+  const ahead = cs[2].clone().sub(cs[1]).projectOnPlane(up).normalize();
+  const side = ahead.clone().cross(up);
+  const stance = (fwd: number, lat: number) => {
+    const d = up.clone().applyAxisAngle(side, -fwd).applyAxisAngle(ahead, lat);
+    return { at: cs[1].clone().addScaledVector(d, RADII[1]), up: d };
+  };
+  type Hop = "hop" | "lead" | "run" | "long";
+  const hop = (from: { at: Vector3; up: Vector3 }, to: Vector3, kind: Hop, turn = 0) => {
+    s.died.length = 0;
+    s.runtime.land(from);
     s.tick({}, 20);
-    s.face(cs[2]);
-    s.tick({ z: 1 }, lead);
-    s.tick({ z: 1, jump: true }, 20);
-    for (let i = 0; i < 240 && !(s.character.grounded && i > 8) && !s.deaths(); i++) {
-      s.face(cs[2]);
-      s.tick({ z: 1 });
-    }
-    return s;
+    s.face(to);
+    s.character.yaw += turn;
+    if (kind === "lead") s.tick({ z: 1 }, 8);
+    if (kind === "run") s.tick({ z: 1, run: true }, 10);
+    if (kind === "long") s.tick({ z: 1, run: true }, 14);
+    if (kind === "long") s.tick({ z: 1, run: true, crouch: true }, 2);
+    s.tick({ z: 1, run: kind === "run" || kind === "long", crouch: kind === "long", jump: true }, kind === "long" ? 12 : 20);
+    for (let i = 0; i < 300 && !(s.character.grounded && i > 6) && !s.died.length; i++) s.tick({ z: 1, run: kind === "run" || kind === "long" });
+    return s.died[0];
   };
 
-  it("a straight hop from the top of the second pebble lands clear of the thistles, by the Divot bloom", () => {
-    for (const [fromTop, lead] of [[0, 0], [0.26, 10], [0.52, 0], [0.52, 10]]) {
-      const s = hop(fromTop, lead);
-      expect(s.deaths(), `hop from ${fromTop} rad after ${lead} steps`).toBe(0);
-      expect(Math.abs(s.character.feet.distanceTo(cs[2]) - RADII[2])).toBeLessThan(0.4);
-      expect(s.character.feet.distanceTo(s.runtime.blooms.find((b) => b.id === "pebbles-divot")!.pad.at)).toBeLessThan(1.2);
-    }
+  it("every hop, walk-up and run from the crown or near edge of the second pebble lands on the thorny pebble, from where you land on it none sails off the pebbles, and no long jump hits a thistle", () => {
+    const miss: string[] = [];
+    const onPebble = (i: number) => s.character.grounded && Math.abs(s.character.feet.distanceTo(cs[i]) - RADII[i]) < 0.4;
+    for (const fwd of [-0.4, 0, 0.45, 0.8])
+      for (const lat of [-0.35, 0, 0.35])
+        for (const to of [cs[2], pad])
+          for (const kind of ["hop", "lead", "run", "long"] as Hop[]) {
+            const r = hop(stance(fwd, lat), to, kind);
+            const name = `${kind} from ${fwd},${lat} toward ${to === pad ? "pad" : "centre"}`;
+            if (r?.startsWith("pebbles:thistle")) miss.push(`${name}: ${r}`);
+            else if (kind === "long") continue;
+            else if (r) miss.push(`${name}: ${r}`);
+            else if (fwd < 0 ? !cs.some((_, i) => onPebble(i)) : !onPebble(2)) miss.push(`${name}: missed`);
+          }
+    expect(miss).toEqual([]);
   });
 
-  it("a flat hop from low on the second pebble's side still lands in the near thistle", () => {
-    expect(hop(1.05, 0).deaths()).toBe(1);
+  it("a hop well off the line can still kill you", () => {
+    const hit: string[] = [];
+    for (const fwd of [0.45, 0.8])
+      for (const turn of [0.7, 1])
+        for (const kind of ["hop", "lead", "run", "long"] as Hop[]) {
+          const r = hop(stance(fwd, 0), cs[2], kind, turn);
+          if (r) hit.push(r);
+        }
+    expect(hit.some((r) => r.startsWith("pebbles:thistle"))).toBe(true);
+    expect(hit.length).toBeGreaterThan(1);
+  });
+
+  it("keeps every glint and the Divot arrival spot 1.5 m from the thistles", () => {
+    const thorns = s.runtime.hazards.filter((h) => h.at.distanceTo(cs[2]) < RADII[2] + 0.5);
+    expect(thorns).toHaveLength(2);
+    const keep = [...s.runtime.glints.filter((g) => g.id.startsWith("pebbles:")).map((g) => g.spot.at), s.runtime.spotOf("pebbles:divot").at];
+    for (const at of keep) for (const h of thorns) expect(h.at.distanceTo(at)).toBeGreaterThan(1.5);
   });
 });
 
