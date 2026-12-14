@@ -21,8 +21,8 @@ import { sizeOf } from "../secrets/render";
 import { settleCard } from "../features/space/settle";
 import { takePointArrival } from "../features/space/arrive";
 
-import { profileSrc, partyModeActive, setProfileSrc, setRecursionLevel, recursionLevel, MAX_RECURSION } from "../utils/state";
-import { preloadSandwich, printer } from "../utils/handlers";
+import { profileSrc, partyModeActive, setRecursionLevel, recursionLevel, MAX_RECURSION } from "../utils/state";
+import { preloadSandwich, printer, showPortraitNow } from "../utils/handlers";
 import LookDriver, { applyLookNow } from "../secrets/Driver";
 import LookDefs from "../secrets/LookDefs";
 import KumquatHint from "../components/KumquatHint";
@@ -126,7 +126,7 @@ const Home: Component = () => {
   const handlePrint = () => {
     const t = printBack();
     if (t) setBack(look().persona.id === "printer" ? [t.plain, t.printer] : [t.plain]);
-    setProfileSrc(printerURL);
+    showPortraitNow(printerURL);
     printer();
   };
 

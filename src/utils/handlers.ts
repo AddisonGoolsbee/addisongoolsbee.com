@@ -17,51 +17,54 @@ import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
 
 
-export const setProfileImage = async (newSrc: string) => {
-  if (newSrc === profileSrc()) {
-    return;
-  }
-
-  const portraitSwap = beginPortraitSwap(newSrc);
-  const profileImages = document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]');
-
-  // Animate current images sliding down/out
-  if (profileImages.length > 0) {
-    profileImages.forEach((img) => {
-      delete img.dataset.settled;
-      img.classList.remove("animate-slide-up");
-      img.classList.add("animate-slide-down-out");
-    });
-
-    const leaving = [...profileImages].flatMap((img) => img.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideDownOut")));
-    await Promise.allSettled(leaving.map((a) => a.finished));
-  }
-
-  // Set the new src
-  setProfileSrc(newSrc);
-
-  // Wait until ALL new images are loaded
-  const newProfileImages = document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]');
-
-  await Promise.all(
-    Array.from(newProfileImages).map((img) => {
-      return new Promise<void>((resolve) => {
-        if (img.complete && img.naturalWidth !== 0) {
-          resolve(); // already loaded
-        } else {
-          img.addEventListener("load", () => resolve(), { once: true });
-          img.addEventListener("error", () => resolve(), { once: true }); // fail gracefully
-        }
-      });
-    })
-  );
-
-  await portraitSwap?.finish();
-
-  document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]').forEach((img) => {
-    img.classList.remove("animate-slide-down-out");
-    img.classList.add("animate-slide-up");
+const portraitLayers = () => document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]');
+const arrive = () =>
+  portraitLayers().forEach((el) => {
+    el.classList.remove("animate-slide-down-out");
+    el.classList.add("animate-slide-up");
   });
+
+let swapping = 0;
+
+export const showPortraitNow = (src: string) => {
+  swapping++;
+  setProfileSrc(src);
+  portraitLayers().forEach((el) => {
+    el.classList.remove("animate-slide-down-out");
+    el.classList.add("animate-slide-up");
+    el.dataset.settled = "";
+  });
+};
+
+export const setProfileImage = async (newSrc: string) => {
+  if (newSrc === profileSrc()) return;
+  const my = ++swapping;
+  const portraitSwap = beginPortraitSwap(newSrc);
+  const leaving = portraitLayers();
+  leaving.forEach((el) => {
+    delete el.dataset.settled;
+    el.classList.remove("animate-slide-up");
+    el.classList.add("animate-slide-down-out");
+  });
+  const out = [...leaving].flatMap((el) => el.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideDownOut")));
+  await Promise.allSettled(out.map((a) => a.finished));
+  if (my !== swapping) return;
+
+  setProfileSrc(newSrc);
+  await Promise.all(
+    [...document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]')].map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalWidth !== 0) return resolve();
+          img.addEventListener("load", () => resolve(), { once: true });
+          img.addEventListener("error", () => resolve(), { once: true });
+        }),
+    ),
+  );
+  if (my !== swapping) return;
+  await portraitSwap?.finish();
+  if (my !== swapping) return;
+  arrive();
 };
 
 let secretTimer: number | undefined;

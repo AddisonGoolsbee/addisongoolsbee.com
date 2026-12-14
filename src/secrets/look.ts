@@ -1,4 +1,4 @@
-import { createSignal, type Accessor } from "solid-js";
+import { batch, createSignal, type Accessor } from "solid-js";
 import { partyModeActive, recursionLevel } from "../utils/state";
 
 export type FilterId = "mirror" | "squircle" | "facets" | "sketch" | "blur" | "invert" | "prism" | "big" | "small" | "quad";
@@ -228,12 +228,14 @@ const [guests, setGuests] = createSignal<string[]>(readGuests());
 export function setLooks(next: Looks) {
   sessionStorage.setItem(LOOKS_STORE, JSON.stringify(next));
   const met = [...new Set(next.persona.map((e) => e.data.portrait).filter((src): src is string => !!src && !guests().includes(src)))];
-  if (met.length) {
-    const all = [...guests(), ...met];
-    localStorage.setItem(GUESTS_STORE, JSON.stringify(all));
-    setGuests(all);
-  }
-  setLooksSignal(next);
+  batch(() => {
+    if (met.length) {
+      const all = [...guests(), ...met];
+      localStorage.setItem(GUESTS_STORE, JSON.stringify(all));
+      setGuests(all);
+    }
+    setLooksSignal(next);
+  });
 }
 
 export function forgetGuests() {
