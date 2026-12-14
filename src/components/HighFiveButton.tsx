@@ -1,5 +1,8 @@
-import { createEffect, createSignal, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createEffect, createSignal, lazy, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
+import type { SkinBurst } from "../features/clapskins/burst";
+import { clapEffect, clapSound, skinsUnlocked, type EffectId } from "../features/clapskins/choice";
+import { playClap } from "../features/clapskins/sound";
 import { highFivePortrait } from "../features/portrait/bus";
 import { counterUrl } from "../utils/counter";
 import { takeover } from "../utils/takeover";
@@ -7,6 +10,9 @@ import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep
 import { autoClapping, hasAutoClapper, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
 import { createTally } from "./highFiveTally";
 import { GemShape } from "./Gem";
+
+const ClapSkins = lazy(() => import("../features/clapskins/ClapSkins"));
+const AUTO_GAIN = 0.55;
 
 interface HighFiveButtonProps {
   key: string;
@@ -26,8 +32,10 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
   let burst: Promise<Burst | null> | undefined;
+  let skins: Promise<SkinBurst | null> | undefined;
   const [kit, setKit] = createSignal<typeof import("../features/portrait/burst")>();
   onCleanup(() => void burst?.then((b) => b?.destroy()));
+  onCleanup(() => void skins?.then((b) => b?.destroy()));
 
   createEffect(() => {
     const m = kit();
@@ -36,14 +44,33 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     onCleanup(m.joinFurniture(card, buttonRef));
   });
 
-  const fire = () => {
-    if (!confetti || !buttonRef) return;
-    const rect = buttonRef.getBoundingClientRect();
-    burst ??= confetti.then((m) => m.createBurst());
-    void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  const throwAt = (effect: EffectId, x: number, y: number, amount = 1) => {
+    if (!confetti) return;
+    if (effect === "confetti") {
+      burst ??= confetti.then((m) => m.createBurst());
+      void burst.then((b) => b?.fire(x, y, amount));
+    } else {
+      skins ??= import("../features/clapskins/burst").then((m) => m.createSkinBurst());
+      void skins.then((b) => b?.fire(effect, x, y, amount));
+    }
   };
 
-  createEffect(on(autoClapPress, fire, { defer: true }));
+  const fire = () => {
+    if (!buttonRef) return;
+    const rect = buttonRef.getBoundingClientRect();
+    throwAt(clapEffect(), rect.left + rect.width / 2, rect.top + rect.height / 2);
+  };
+
+  createEffect(
+    on(
+      autoClapPress,
+      () => {
+        playClap(clapSound(), AUTO_GAIN);
+        fire();
+      },
+      { defer: true },
+    ),
+  );
 
   onMount(async () => {
     readHighFives();
@@ -124,6 +151,9 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
             Mute
           </button>
         </div>
+      </Show>
+      <Show when={skinsUnlocked()}>
+        <ClapSkins throwAt={throwAt} />
       </Show>
     </div>
   );

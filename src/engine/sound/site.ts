@@ -6,7 +6,9 @@ import { blurbType, changelogVisible, partyModeActive, recursionLevel } from "..
 import { takeover } from "../../utils/takeover";
 import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
-import { bindLayer, sample, sfx } from "./index";
+import { clapSound } from "../../features/clapskins/choice";
+import { CLAP_URL, playClap } from "../../features/clapskins/sound";
+import { bindLayer, sfx } from "./index";
 import { createLayer, decodeEarly } from "./layer";
 
 const INTERACTIVE =
@@ -15,8 +17,7 @@ const PRESS: [string, string][] = [
   ["[data-high-five]", "highfive"],
   ['[data-testid="name"]', "name"],
 ];
-const CLAP = "/sounds/clap.mp3";
-const clap = decodeEarly(CLAP);
+const clap = decodeEarly(CLAP_URL);
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -46,7 +47,7 @@ function pressCue(el: Element) {
 
 function press(el: Element) {
   const id = pressCue(el);
-  if (id === "highfive") sample(CLAP, { gain: 0.16, rate: 0.95 + Math.random() * 0.1 });
+  if (id === "highfive") playClap(clapSound());
   else sfx(id);
 }
 
@@ -113,7 +114,7 @@ function watchAttributes() {
 export function start(first: First) {
   const ctx = siteAudio()!;
   const layer = createLayer(ctx, ctx.ui);
-  layer.preload(CLAP, clap);
+  layer.preload(CLAP_URL, clap);
   bindLayer(layer);
   delegate();
   watchSignals();
