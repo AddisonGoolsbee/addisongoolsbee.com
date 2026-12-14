@@ -17,6 +17,7 @@ export const RECORDINGS: readonly Recording[] = [
 ];
 
 export const recordingUrl = (id: string) => `/sounds/jukebox/${id}.mp3`;
+export const CREDITS_URL = "/sounds/jukebox/credits.txt";
 
 export const recording =
   ({ id, seconds, db }: Recording): Track =>
