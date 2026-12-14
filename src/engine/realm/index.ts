@@ -30,6 +30,9 @@ import { createRenderer, disposeShared, moonlight } from "../style";
 
 export type { PlaceId };
 
+const STATS = import.meta.env.DEV;
+const STREAMS_KEPT = 20;
+
 export const REALM = {
   slice: 4,
   near: 0.05,
@@ -116,8 +119,31 @@ export interface RealmConfig {
   carry(scene: Scene, camera: PerspectiveCamera): Carry;
 }
 
+type Phase = "build" | "compile" | "link" | "upload";
+
+export interface StreamStat {
+  id: PlaceId;
+  frame: number;
+  at: number;
+  built: number;
+  ready: number;
+  readyAt: number;
+  frames: number;
+  steps: Record<Phase, number>;
+  ms: Record<Phase, number>;
+  worst: Record<Phase, number>;
+  phaseFrames: Record<Phase, number>;
+  buildSteps: number[];
+  waits: number;
+  worstStep: number;
+  worstFrame: number;
+  worstWork: number;
+}
+
 interface Slot {
   def: PlaceDef;
+  phase: Phase;
+  stream: StreamStat | null;
   ctx: PlaceContext;
   loading: Promise<Slot> | null;
   builder: Generator<unknown, Place, unknown> | null;
@@ -145,6 +171,8 @@ export interface RealmStats {
   work: number[];
   crossingWorst: number;
   crossingWork: number;
+  streams: StreamStat[];
+  overrun: number;
   gpu: { geometries: number; textures: number; programs: number; target: number };
 }
 
@@ -253,6 +281,11 @@ function boot(config: RealmConfig, first: PlaceId) {
   const frames: number[] = [];
   const work: number[] = [];
   let crossingWork = 0;
+  const streams: StreamStat[] = [];
+  let busy: StreamStat[] = [];
+  let stepped = 0;
+  let longest = 0;
+  let overrun = 0;
   let firstRender = true;
   let windowed = false;
   let alive = true;
@@ -318,7 +351,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     camera.matrixAutoUpdate = true;
     const group = new Group();
     eye.add(group);
-    const slot: Slot = { def, ctx: null!, loading: null, builder: null, warming: null, place: null, ready: false, gone: false, hud: null, offs: [], targets: new Map(), idleMs: 0, calls: 0 };
+    const slot: Slot = { def, phase: "build", stream: null, ctx: null!, loading: null, builder: null, warming: null, place: null, ready: false, gone: false, hud: null, offs: [], targets: new Map(), idleMs: 0, calls: 0 };
     const mine = () => current === def.id && slot.ready;
     slot.ctx = {
       id: def.id,
@@ -368,22 +401,50 @@ function boot(config: RealmConfig, first: PlaceId) {
   const clipped = [new Plane()];
   const blank = new Scene();
   const WAIT = Symbol();
+  let deadline = 0;
+  let primed = "";
+  const prime = (through: boolean, camera: PerspectiveCamera) => {
+    const key = `${frame}:${through}`;
+    if (primed === key) return;
+    renderer.clippingPlanes = through ? clipped : unclipped;
+    renderer.render(blank, camera);
+    renderer.clippingPlanes = unclipped;
+    primed = key;
+  };
   function* warm(slot: Slot): Generator<unknown, void, unknown> {
     const { scene } = slot.place!;
+    const cam = slot.ctx.camera;
+    slot.phase = "compile";
     const units: Object3D[] = [];
     const whole = gather(scene, units);
+    const list = whole ? [...units, scene] : units;
+    const lamps: Object3D[] = [];
+    scene.traverseVisible((o) => void ("isLight" in o && lamps.push(o)));
+    // three's compile() walks the whole target scene for lights on every call; the lights are fixed after the build, so hand it them once.
+    const lamplit = new Scene();
+    lamplit.traverseVisible = (fn) => lamps.forEach(fn);
+    const programs = renderer.info.programs!;
+    const mine = new Set<(typeof programs)[number]>();
     for (const through of [false, true]) {
-      for (const unit of [...units, ...(whole ? [scene] : [])]) {
-        renderer.clippingPlanes = through ? clipped : unclipped;
-        renderer.render(blank, slot.ctx.camera);
+      let i = 0;
+      while (i < list.length) {
+        prime(through, cam);
         renderer.setRenderTarget(through ? view() : null);
-        renderer.compile(unit, slot.ctx.camera, scene);
-        renderer.clippingPlanes = unclipped;
+        lamplit.fog = scene.fog;
+        lamplit.environment = scene.environment;
+        lamplit.environmentRotation.copy(scene.environmentRotation);
+        const known = programs.length;
+        do {
+          const unit = list[i++];
+          renderer.compile(unit, cam, unit === scene ? scene : lamplit);
+        } while (i < list.length && performance.now() < deadline);
+        for (const p of programs.slice(known)) mine.add(p);
         renderer.setRenderTarget(null);
         yield;
       }
     }
-    let waiting = renderer.info.programs!.filter((p) => !warmed.has(p));
+    slot.phase = "link";
+    let waiting = [...mine].filter((p) => !warmed.has(p));
     while (waiting.length) {
       const next = waiting.find(linked);
       if (next) {
@@ -391,8 +452,9 @@ function boot(config: RealmConfig, first: PlaceId) {
         next.getUniforms();
         yield;
       } else yield WAIT;
-      waiting = waiting.filter((p) => !warmed.has(p) && renderer.info.programs!.includes(p));
+      waiting = waiting.filter((p) => !warmed.has(p) && programs.includes(p));
     }
+    slot.phase = "upload";
     const culled: Object3D[] = [];
     const lights = new Set<Object3D>();
     scene.traverseVisible((o) => "isLight" in o && lights.add(o));
@@ -409,7 +471,6 @@ function boot(config: RealmConfig, first: PlaceId) {
       if ("isLight" in o && o.visible && !lights.has(o)) dark.push(o);
     });
     for (const o of dark) o.visible = false;
-    const cam = slot.ctx.camera;
     const mask = cam.layers.mask;
     cam.layers.enableAll();
     renderer.setRenderTarget(null);
@@ -417,6 +478,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     renderer.setScissorTest(true);
     renderer.render(scene, cam);
     renderer.setScissorTest(false);
+    primed = "";
     cam.layers.mask = mask;
     for (const o of culled) o.frustumCulled = true;
     for (const o of shown) o.visible = false;
@@ -436,10 +498,13 @@ function boot(config: RealmConfig, first: PlaceId) {
     if (slot.hud) place.attach?.(slot.hud);
   };
   const run = (slot: Slot, until: number) => {
+    deadline = until;
     while ((slot.builder || slot.warming) && performance.now() < until) {
       const t = performance.now();
+      let waited = false;
       if (slot.builder) {
         const r = slot.builder.next();
+        primed = "";
         if (r.done) finish(slot, r.value);
       } else {
         const r = slot.warming!.next();
@@ -447,9 +512,29 @@ function boot(config: RealmConfig, first: PlaceId) {
           slot.warming = null;
           slot.ready = !slot.gone;
           if (slot.ready) tell(slot, true);
-        } else if (r.value === WAIT) break;
+          if (STATS && slot.ready && slot.stream) {
+            slot.stream.ready = frame;
+            slot.stream.readyAt = performance.now();
+          }
+        } else if (r.value === WAIT) waited = true;
       }
-      slices.push(performance.now() - t);
+      const spent = performance.now() - t;
+      if (STATS) {
+        slices.push(spent);
+        stepped += spent;
+        longest = Math.max(longest, spent);
+      }
+      const st = slot.stream;
+      if (STATS && st) {
+        const phase = slot.phase;
+        st.steps[phase]++;
+        if (phase === "build" && st.buildSteps.length < 200) st.buildSteps.push(spent);
+        st.ms[phase] += spent;
+        st.worst[phase] = Math.max(st.worst[phase], spent);
+        st.worstStep = Math.max(st.worstStep, spent);
+        if (waited) st.waits++;
+      }
+      if (waited) break;
     }
   };
 
@@ -460,7 +545,14 @@ function boot(config: RealmConfig, first: PlaceId) {
   };
   const load = (id: PlaceId, cold: Cold | null) => {
     const slot = slots.get(id) ?? make(defOf(id));
+    if (STATS && !slot.loading && !cold) {
+      const zero = () => ({ build: 0, compile: 0, link: 0, upload: 0 });
+      slot.stream = { id, frame, at: performance.now(), built: 0, ready: 0, readyAt: 0, frames: 0, steps: zero(), ms: zero(), worst: zero(), phaseFrames: zero(), buildSteps: [], waits: 0, worstStep: 0, worstFrame: 0, worstWork: 0 };
+      streams.push(slot.stream);
+      if (streams.length > STREAMS_KEPT) streams.shift();
+    }
     slot.loading ??= slot.def.load().then(({ build }) => {
+      if (STATS && slot.stream) slot.stream.built = performance.now();
       if (!slot.gone) slot.builder = build(slot.ctx, cold);
       return slot;
     });
@@ -529,7 +621,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   };
 
   const urgency = new Map<PlaceId, number>();
-  const rank = (s: Slot) => (s.def.id === current ? -1 : (urgency.get(s.def.id) ?? 2));
+  const rank = (s: Slot) => (s.def.id === current ? 3 : (urgency.get(s.def.id) ?? 2));
   const stream = () => {
     const here = slots.get(current)!.place!;
     const feet = here.feet();
@@ -732,11 +824,18 @@ function boot(config: RealmConfig, first: PlaceId) {
       frames.push(ms);
       if (frames.length > 600) frames.shift();
       if (performance.now() < crossingUntil) crossingWorst = Math.max(crossingWorst, ms);
+      if (STATS) for (const st of busy) st.worstFrame = Math.max(st.worstFrame, ms);
     }
     last = now;
     frame++;
     const until = performance.now() + REALM.slice;
+    if (STATS) {
+      busy = [...slots.values()].flatMap((s) => (s.stream && (s.builder || s.warming) ? [s.stream] : []));
+      for (const s of slots.values()) if (s.stream && (s.builder || s.warming)) s.stream.phaseFrames[s.phase]++;
+      stepped = longest = 0;
+    }
     for (const s of [...slots.values()].sort((a, b) => rank(a) - rank(b))) run(s, until);
+    if (STATS) overrun = Math.max(overrun, stepped - longest);
     const here = slots.get(current);
     if (!here?.place) return;
     const cam = here.ctx.camera;
@@ -763,6 +862,11 @@ function boot(config: RealmConfig, first: PlaceId) {
     }
     stream();
     const spent = performance.now() - begun;
+    if (STATS)
+      for (const st of busy) {
+        st.frames++;
+        st.worstWork = Math.max(st.worstWork, spent);
+      }
     work.push(spent);
     if (work.length > 600) work.shift();
     if (performance.now() < crossingUntil) crossingWork = Math.max(crossingWork, spent);
@@ -835,6 +939,8 @@ function boot(config: RealmConfig, first: PlaceId) {
     work: [...work],
     crossingWorst,
     crossingWork,
+    streams: STATS ? streams.map((st) => structuredClone(st)) : [],
+    overrun,
     gpu: {
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
@@ -851,6 +957,8 @@ function boot(config: RealmConfig, first: PlaceId) {
         work.length = 0;
         crossingWorst = 0;
         crossingWork = 0;
+        streams.length = 0;
+        overrun = 0;
         for (const s of slots.values()) s.idleMs = 0;
       },
     };
