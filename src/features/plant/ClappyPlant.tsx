@@ -5,12 +5,15 @@ import { sfx } from "../../engine/sound";
 import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
+import { heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { clearFx, dewdrop, paperPlane } from "./fx";
 import { eventTris, POT, potMesh, SECTION, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
+import { onPlantSongPlayed } from "./greenThumb";
+import { leafStep, PLANT_TUNE, SCALE, SONG_GAP, songEar } from "./song";
 
 const TILT = 0.22;
 const UNFURL = 0.75;
@@ -373,6 +376,13 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const hop = (k: number, delay = 0) => act(k, (a) => (a.hop = calm ? 0.0001 : -delay));
     const birdsInView = () => [...new Set(hits().filter((h) => h.part === "bird").map((h) => h.k))];
     const leafHits = () => hits().filter((h) => h.part === "leaf");
+    const ear = songEar(PLANT_TUNE, SONG_GAP);
+    const note = (k: number) => {
+      const step = leafStep(k);
+      sfx("plant.leaf", { value: step });
+      heard("the-plant");
+      if (ear(step % SCALE, performance.now() / 1000)) onPlantSongPlayed();
+    };
     const press = (hit: Target, x: number, y: number) => {
       side = -side;
       if (hit === "pot") {
@@ -401,8 +411,9 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       } else if (hit.part === "branch") {
         sway1(hit.k, 0.3 * side);
         if (leaf(hit.k).bird) hop(hit.k, 0.08);
-        sfx("plant.leaf", { value: hit.k % 10 });
+        note(hit.k);
       } else {
+        note(hit.k);
         const spec = leaf(hit.k);
         const a = acts.get(hit.k);
         const [mx, my] = center(view, hit);
@@ -419,10 +430,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
             sfx("plant.yawn");
             act(hit.k, (x) => (x.roll = 0));
           } else if (a.roll > 0.5 && a.roll < 4.5) act(hit.k, (x) => (x.roll = 4.5 - 1e-6));
-        } else {
-          sfx("plant.leaf", { value: hit.k % 10 });
-          sway1(hit.k, 0.35 * side);
-        }
+        } else sway1(hit.k, 0.35 * side);
       }
     };
 

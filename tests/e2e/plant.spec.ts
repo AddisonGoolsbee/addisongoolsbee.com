@@ -2,7 +2,7 @@ import { test, expect } from "../support/fixtures";
 import { openHome, secretMessage } from "../support/site";
 import type { Page } from "@playwright/test";
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const plant = (page: Page) => page.getByTestId("plant");
 const from = (page: Page, n: number) =>
   page.addInitScript((n) => {

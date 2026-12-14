@@ -42,7 +42,7 @@ test("the speaker gives way to a jukebox on the hundred rung", async ({ page }) 
   await page.mouse.click(10, 500);
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
   await expect(jukebox(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   await expect(jukebox(page)).toBeVisible();
   await expect(page.getByTestId("sound-toggle")).toHaveCount(0);
   const j = (await jukebox(page).boundingBox())!;
@@ -58,7 +58,8 @@ test.describe("with the jukebox", () => {
 
   test("a song heard somewhere else lands in it once, with a shine and a soft ding", async ({ page }) => {
     await openHome(page);
-    expect(await songs(page)).toEqual(["low-orbit", "comet-hop", "night-shift"]);
+    expect(await songs(page)).toEqual(expect.arrayContaining(["low-orbit", "comet-hop", "night-shift", "moonlight-sonata"]));
+    expect(await songs(page)).not.toContain("party");
     await expect(jukebox(page)).toHaveAttribute("data-shines", "0");
     await expect(jukebox(page).locator(".jb-glint")).toHaveCount(0);
     await navButton(page, "party").click();
@@ -86,7 +87,7 @@ test.describe("with the jukebox", () => {
     await openHome(page);
     await jukebox(page).click();
     await expect(panel(page)).toBeVisible();
-    await expect(panel(page).getByTestId("jukebox-songs").locator("[data-song]")).toHaveText(["Low Orbit", "Comet Hop", "Night Shift"]);
+    await expect(panel(page).getByTestId("jukebox-songs").locator("[data-song]")).toContainText(["Low Orbit", "Comet Hop", "Night Shift", "Moonlight Sonata"]);
     const before = await page.evaluate(() => window.__osc);
     const song = panel(page).locator('[data-song="comet-hop"]');
     await song.click();
@@ -105,6 +106,67 @@ test.describe("with the jukebox", () => {
     const stopped = await page.evaluate(() => window.__osc);
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => window.__osc)).toBe(stopped);
+  });
+
+  test("a piano recording streams through the jukebox only once it is played, and stops", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => r.url().includes("/sounds/jukebox/") && asked.push(new URL(r.url()).pathname));
+    await page.addInitScript(() => {
+      if (location.protocol === "about:") return;
+      const w = window as unknown as { __media: { el: HTMLMediaElement; node: AudioNode }[] };
+      w.__media = [];
+      // The fixtures stub play() everywhere but about: frames, so borrow the real one from a blank frame.
+      let real: typeof HTMLMediaElement.prototype.play | undefined;
+      HTMLMediaElement.prototype.play = function () {
+        if (!real) {
+          const frame = document.createElement("iframe");
+          frame.hidden = true;
+          document.documentElement.append(frame);
+          real = (frame.contentWindow as typeof window).HTMLMediaElement.prototype.play;
+        }
+        return real.call(this);
+      };
+      const make = AudioContext.prototype.createMediaElementSource;
+      AudioContext.prototype.createMediaElementSource = function (el) {
+        const node = make.call(this, el);
+        w.__media.push({ el, node });
+        return node;
+      };
+      const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+      AudioNode.prototype.connect = function (this: AudioNode & { __to?: AudioNode[] }, to: AudioNode) {
+        (this.__to ??= []).push(to);
+        return connect.call(this, to);
+      } as typeof AudioNode.prototype.connect;
+    });
+    await openHome(page);
+    await jukebox(page).click();
+    const song = panel(page).locator('[data-song="moonlight-sonata"]');
+    await expect(song).toHaveText("Moonlight Sonata");
+    expect(asked).toEqual([]);
+    await song.click();
+    await expect(song).toHaveAttribute("aria-pressed", "true");
+    const media = () => (window as unknown as { __media: { el: HTMLMediaElement }[] }).__media.map((m) => ({ t: m.el.currentTime, paused: m.el.paused, src: m.el.getAttribute("src"), empty: m.el.networkState === m.el.NETWORK_EMPTY }));
+    await expect.poll(() => page.evaluate(media)).toEqual([expect.objectContaining({ paused: false, src: "/sounds/jukebox/moonlight-sonata.mp3" })]);
+    const t0 = (await page.evaluate(media))[0].t;
+    await expect.poll(async () => (await page.evaluate(media))[0].t).toBeGreaterThan(t0 + 0.5);
+    await page.evaluate(() => {
+      const w = window as unknown as { __media: { node: AudioNode & { __to: (AudioNode & { __to: AudioNode[] })[] } }[]; __level: () => number };
+      const out = w.__media[0].node.__to[0].__to[0];
+      const tap = out.context.createAnalyser();
+      out.connect(tap);
+      const buf = new Float32Array(tap.fftSize);
+      w.__level = () => {
+        tap.getFloatTimeDomainData(buf);
+        return Math.max(...buf.map(Math.abs));
+      };
+    });
+    const level = () => page.evaluate(() => (window as unknown as { __level: () => number }).__level());
+    await expect.poll(level).toBeGreaterThan(1e-4);
+    expect([...new Set(asked)]).toEqual(["/sounds/jukebox/moonlight-sonata.mp3"]);
+    await song.click();
+    await expect(song).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => page.evaluate(media)).toEqual([{ t: 0, paused: true, src: null, empty: true }]);
+    await expect.poll(level).toBe(0);
   });
 
   test("the one mute lives inside it and the choice survives a reload and a trip to the moon", async ({ page }) => {

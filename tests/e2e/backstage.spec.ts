@@ -122,7 +122,7 @@ test("the page under the sky is structurally identical after a turn and everythi
     if (url.pathname.startsWith(`${DEV_COUNTER_PATH}/`)) calls.push(`${request.method()} ${url.pathname.slice(DEV_COUNTER_PATH.length)}`);
   });
   await openHome(page);
-  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
   const before = await signature(page);
 
   await turnAround(page);
@@ -130,8 +130,8 @@ test("the page under the sky is structurally identical after a turn and everythi
   await expectUntouched(page, before);
   expect(calls.filter((c) => c.startsWith("POST"))).toEqual([]);
 
-  await page.getByRole("button", { name: "High five" }).click();
-  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
   expect(calls.filter((c) => c.startsWith("POST"))).toEqual(["POST /hit/highfive"]);
 
   await nameEl(page).click();
@@ -595,7 +595,7 @@ test.describe("on a phone", () => {
     await page.getByTestId("backstage-back-corner").tap();
     await expect(corner(page)).toHaveAttribute("data-state", "front", SETTLE);
     await expectUntouched(page, before);
-    await page.getByRole("button", { name: "High five" }).tap();
-    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+    await page.getByRole("button", { name: "Clap", exact: true }).tap();
+    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
   });
 });

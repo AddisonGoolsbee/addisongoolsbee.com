@@ -253,7 +253,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       py = e.clientY;
       pt = e.timeStamp;
       if (dt <= 0 || dt > 120) return;
-      if (sim.gust(px, py, (dx / dt) * 1000, (dy / dt) * 1000) > 0) wake(0);
+      if (sim.gust(px, py, (dx / dt) * 1000, (dy / dt) * 1000, dt / 1000) > 0) wake(0);
     };
   })();
 

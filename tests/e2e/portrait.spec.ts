@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
 const frontOpacity = (page: Page) => portraits(page).first().evaluate((img) => getComputedStyle(img).opacity);
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const swapPortrait = (page: Page, src: string) =>
   page.evaluate(`import("/src/utils/handlers.ts").then((m) => { m.setProfileImage(${JSON.stringify(src)}); })`);
 

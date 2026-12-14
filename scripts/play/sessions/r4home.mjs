@@ -25,7 +25,7 @@ const typeHere = async (h, word) => {
   await h.type(word, 140);
 };
 const hfButton = async (h) => {
-  const b = await h.page.getByRole("button", { name: /high five/i }).first().boundingBox().catch(() => null);
+  const b = await h.page.getByRole("button", { name: "Clap", exact: true }).first().boundingBox().catch(() => null);
   return b && [b.x + b.width / 2, b.y + b.height / 2];
 };
 

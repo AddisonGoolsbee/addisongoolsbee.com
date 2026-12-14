@@ -123,8 +123,8 @@ test.describe("pull cord collapse", () => {
     await expect(blurb(page)).toBeVisible();
     await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
 
-    await page.getByRole("button", { name: "High five" }).click();
-    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+    await page.getByRole("button", { name: "Clap", exact: true }).click();
+    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
     await nameEl(page).click();
     await expect(nameEl(page)).toHaveText("Sandwich");
     await navButton(page, "changelog").click();
@@ -243,9 +243,9 @@ test.describe("pull cord collapse", () => {
       const b = (await tile(name).boundingBox())!;
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     };
-    const five = await at("High five");
+    const five = await at("Clap");
     await page.mouse.click(five.x, five.y);
-    await expect(blurb(page)).toContainText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`);
+    await expect(blurb(page)).toContainText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`);
     await expect(cord(page)).toHaveAttribute("data-state", "down");
 
     const log = await at("changelog");

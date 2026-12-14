@@ -4,8 +4,10 @@ import { meter, type Change } from "./rate";
 import { beatTheRecord, onClap, speedClapperUnlocked } from "./source";
 import { SPEED_CLAP_GIF, SPEED_CLAPPER, SPEED_CLAPPER_BLURB } from "./constants";
 import { BEAT_THE_RECORD } from "../../trophies/gates";
+import { RESET_EVENT } from "../../secrets/resetEvent";
 
 const BEST_STORE = "clap-best";
+export const OFF_STORE = "speed-clapper-off";
 
 const PERSONA: Move[] = [{ channel: "persona", id: SPEED_CLAPPER, data: { name: "Speed Clapper", blurb: SPEED_CLAPPER_BLURB, portrait: SPEED_CLAP_GIF } }];
 
@@ -41,14 +43,20 @@ export function clap(at: number) {
   frame ||= requestAnimationFrame(step);
 }
 
+export function wearSpeedClapper() {
+  localStorage.removeItem(OFF_STORE);
+  showMoves(PERSONA);
+}
+
 createRoot(() =>
   createEffect(
     on(speedClapperUnlocked, (unlocked, was) => {
-      if (unlocked && !currentLooks().persona.some((e) => e.id === SPEED_CLAPPER)) showMoves(PERSONA);
+      if (unlocked && localStorage.getItem(OFF_STORE) === null && !currentLooks().persona.some((e) => e.id === SPEED_CLAPPER)) showMoves(PERSONA);
       if (!unlocked && was) hideMoves(PERSONA);
     }),
   ),
 );
+window.addEventListener(RESET_EVENT, () => speedClapperUnlocked() && localStorage.setItem(OFF_STORE, "on"));
 onClap(clap);
 
 if (import.meta.env.DEV) {

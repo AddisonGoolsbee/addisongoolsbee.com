@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
-import { nameEl, secretMessage } from "../support/site";
+import { nameEl, openHome, secretMessage } from "../support/site";
 import { audioReleased, markWorldBus } from "../support/audio";
 
 type Hooks = NonNullable<Window["__vault"]>;
@@ -226,6 +226,18 @@ test.describe("vault", () => {
     await page.mouse.up();
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /hammer/);
     await expect.poll(async () => (await state(page)).hammer).toBe(false);
+  });
+
+  test("a clap ring sits on the TODO sign in the archive, and picking it counts every press ten times", async ({ page }) => {
+    await openSolved(page);
+    await standAndFace(page, around(27, 6.0), "clap-ring-brass");
+    await expect(page.getByTestId("interact-label")).toHaveText("Brass Clap Ring");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /clap-ring-brass/);
+    await openHome(page);
+    await page.getByRole("button", { name: "Clap", exact: true }).click();
+    await expect(page.getByTestId("my-high-fives")).toHaveText("10 yours ×10 · next at 25");
   });
 
   test("a jug is carried by hand and thrown, and an open one spills when knocked off the crates", async ({ page }) => {
