@@ -8,10 +8,11 @@ import type { Line } from "../dialogue";
 import type { Act, FarHouse } from "../far/stage";
 import { LETTERS } from "../ids";
 import { deliver } from "../index";
+import { POND } from "../house/layout";
 import { mittensOn } from "../live";
 import { mountHud, type ConcertHud } from "./Hud";
-import { AFTER, AGAIN, FIRST_CLAP, GREET, HUNG, MITTENS_OFF, MITTENS_ON } from "./lines";
-import { buildProps, wallAhead, type Show } from "./props";
+import { AFTER, AGAIN, ARRIVE, FIRST_CLAP, GREET, HUNG, MITTENS_OFF, MITTENS_ON } from "./lines";
+import { buildProps, type Show } from "./props";
 import { createRhythm } from "./rhythm";
 import { BAR, BEAT, pieceNotes, SECTIONS, SOFT, type Hit } from "./score";
 import { clapHit, clapMiss, hisClap } from "./sound";
@@ -33,6 +34,8 @@ export interface ConcertState {
   his: number;
   cheering: boolean;
   stage: [number, number, number];
+  photoAt: [number, number, number];
+  neighborAt: [number, number, number];
 }
 
 declare global {
@@ -44,7 +47,7 @@ declare global {
 const LOOK = 0.12;
 const HIS_CLAPS = [1.2, 1.75, 2.25, 2.7, 3.1, 3.45];
 
-const wall = () => performance.now() / 1000;
+const clock = () => performance.now() / 1000;
 const latency = () => {
   const c = sharedAudio();
   return c ? c.baseLatency + (c.outputLatency || 0) : 0;
@@ -53,7 +56,8 @@ const latency = () => {
 export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   if (!pocket.found(LETTERS.invite)) return null;
   const { cues, neighbor, stage, ctx } = house;
-  const props = buildProps(stage, wallAhead(stage), house.world);
+  const { wall } = house;
+  const props = buildProps(stage, wall, neighbor.group.position, house.world);
   house.scene.add(props.group);
   yield;
 
@@ -64,7 +68,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   let hud: ConcertHud | null = null;
   const timers = new Set<number>();
   const sent = new Map<number, Set<number>>();
-  let lastWall = 0;
+  let lastClock = 0;
   let flash = 0;
   let his = 0;
   let hisAt = -10;
@@ -74,7 +78,6 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   let greets = 0;
   let loop: { out: GainNode; playing: Playing; timer: number } | null = null;
   const feet = new Vector3();
-  const nail = wallAhead(stage).position;
 
   const later = (ms: number, fn: () => void) => {
     const id = window.setTimeout(() => {
@@ -167,7 +170,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   const applaud = (now: number, dt: number) => {
     const t = now - finaleAt;
     if (t > 4.6 && t < 6.4) {
-      face(nail, dt);
+      face(wall.position, dt);
       const up = Math.sin(Math.min(1, (t - 4.6) / 1.2) * Math.PI);
       for (const arm of neighbor.arms) arm.rotation.set(-0.6 - 1.6 * up, 0, 0);
       return;
@@ -211,8 +214,8 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     for (const c of neighbor.cup) c.visible = false;
     neighbor.earmuffs.visible = false;
     house.listen(false);
-    rhythm.start(wall() + 0.6);
-    lastWall = wall();
+    rhythm.start(clock() + 0.6);
+    lastClock = clock();
     agains = 0;
     setPlaying(true);
   };
@@ -270,6 +273,8 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
       clapHit();
       flash = 1;
       props.pop();
+      const a = rhythm.total * 2.4;
+      house.ripple(POND.x + Math.cos(a) * POND.radius * 0.5, POND.z + Math.sin(a) * POND.radius * 0.5, j.perfect ? 0.03 : 0.018);
     } else clapMiss();
   };
 
@@ -297,13 +302,13 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   };
 
   const step = (dt: number) => {
-    const now = wall();
+    const now = clock();
     if (phase === "play") {
-      if (now - lastWall > 0.4) {
+      if (now - lastClock > 0.4) {
         quiet();
         rhythm.restart(now + BEAT);
       }
-      lastWall = now;
+      lastClock = now;
       for (const e of rhythm.step(now)) {
         if (e.kind === "end") {
           finale();
@@ -323,7 +328,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   };
 
   const state = (): ConcertState => {
-    const c = phase === "play" ? nextClap(wall() - latency()) : null;
+    const c = phase === "play" ? nextClap(clock() - latency()) : null;
     return {
       phase,
       section: rhythm.section,
@@ -339,6 +344,8 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
       his,
       cheering: cheering(),
       stage: stage.position.toArray() as [number, number, number],
+      photoAt: wall.position.toArray() as [number, number, number],
+      neighborAt: neighbor.head.getWorldPosition(new Vector3()).toArray() as [number, number, number],
     };
   };
   const probe: NonNullable<Window["__concert"]> = {
@@ -346,7 +353,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     begin,
     skip(section) {
       quiet();
-      rhythm.skipTo(section, wall() + 0.3);
+      rhythm.skipTo(section, clock() + 0.3);
     },
   };
 
@@ -383,7 +390,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
       status();
     },
     idle(dt) {
-      props.frame(house.time(), dt, show(wall()), ctx.reduced);
+      props.frame(house.time(), dt, show(clock()), ctx.reduced);
     },
     leave() {
       if (phase === "play" || phase === "greet" || phase === "mittens") {
@@ -401,6 +408,11 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
       }
       stop();
       if (import.meta.env.DEV && window.__concert === probe) delete window.__concert;
+    },
+    greet() {
+      if (phase === "wait") house.say(ARRIVE);
+      else if (phase === "after") house.say(AFTER[afterTalks++ % AFTER.length]);
+      return true;
     },
     talk() {
       if (house.talking()) return false;

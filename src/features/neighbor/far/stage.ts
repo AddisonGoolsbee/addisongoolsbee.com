@@ -33,6 +33,8 @@ export interface FarHouse {
   world: World;
   player: CharacterController;
   stage: Spot;
+  wall: { position: Vector3; normal: Vector3 };
+  ripple(x: number, z: number, amp: number): void;
   cues: Cues;
   neighbor: Figure;
   time(): number;
@@ -48,6 +50,7 @@ export interface Act {
   idle?(dt: number): void;
   leave?(): void;
   talk?(): boolean;
+  greet?(): boolean;
   intercept?(source: Source): boolean;
   dispose(): void;
 }

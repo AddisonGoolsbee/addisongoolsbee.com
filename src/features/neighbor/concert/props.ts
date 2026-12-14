@@ -4,7 +4,6 @@ import { color, toon, withOutline } from "../../../engine/style";
 import { assemble, chamferBox, lathe, part, rgb, rod } from "../../../engine/style/shapes";
 import { palette, ramps } from "../../../palette";
 import type { Spot } from "../far/stage";
-import { ROOM } from "../house/layout";
 import { canvasTexture } from "../house/text";
 import { mix } from "../house/tint";
 
@@ -24,17 +23,7 @@ const UP = new Vector3(0, 1, 0);
 const BUDS = 10;
 const STAGE_H = 0.16;
 const LIGHTS = 3;
-
-export function wallAhead(spot: Spot): Wall {
-  const p = spot.position;
-  const f = spot.front;
-  const r = ROOM.radius - 0.36;
-  const b = p.x * f.x + p.z * f.z;
-  const c = p.x * p.x + p.z * p.z - r * r;
-  const t = -b + Math.sqrt(b * b - c);
-  const position = new Vector3(p.x + f.x * t, 1.55, p.z + f.z * t);
-  return { position, normal: new Vector3(-position.x, 0, -position.z).normalize() };
-}
+const POST = 1.05;
 
 function flower(): BufferGeometry {
   const parts: BufferGeometry[] = [];
@@ -120,13 +109,11 @@ function portrait() {
   );
 }
 
-export function buildProps(spot: Spot, wall: Wall, world: World) {
+export function buildProps(spot: Spot, wall: Wall, toward: Vector3, world: World) {
   const group = new Group();
   group.name = "concert";
-  const side = new Vector3().crossVectors(UP, spot.front).normalize();
   const radius = Math.max(0.8, Math.min(1.4, spot.radius - 0.45));
   const mat = toon("#ffffff", { vertexColors: true });
-  const at = (forward: number, across: number, y = 0) => spot.position.clone().addScaledVector(spot.front, forward).addScaledVector(side, across).setY(y);
 
   const wood = mix("gold-deep", "paper-dim", 0.45);
   const rim = mix("gold-deep", "ink", 0.3);
@@ -149,15 +136,23 @@ export function buildProps(spot: Spot, wall: Wall, world: World) {
 
   const glow = toon("#ffffff", { vertexColors: true, emissive: "gold-hi" });
   glow.emissiveIntensity = 0;
-  const footParts: BufferGeometry[] = [];
+  const ahead = new Vector3(toward.x - spot.position.x, 0, toward.z - spot.position.z).normalize();
+  const beside = new Vector3().crossVectors(UP, ahead);
+  const base = spot.position.clone().addScaledVector(ahead, radius - 0.2).addScaledVector(beside, 0.6).setY(STAGE_H);
+  const top = base.clone().setY(STAGE_H + POST);
+  const iron = mix("ink", "dusk", 0.35);
+  const post: BufferGeometry[] = [
+    part(lathe([[0, 0], [0.11, 0], [0.12, 0.025], [0.07, 0.05], [0.03, 0.07], [0, 0.07]], 8), iron, { at: base }),
+    part(rod(0.022, POST, 6), iron, { at: base.clone().setY(STAGE_H + POST / 2) }),
+    part(chamferBox(0.56, 0.035, 0.05, 0.01), iron, { at: top, rot: [0, Math.atan2(-beside.z, beside.x), 0] }),
+  ];
   const globes: BufferGeometry[] = [];
   for (let i = 0; i < LIGHTS; i++) {
-    const across = (i - (LIGHTS - 1) / 2) * radius * 0.55;
-    const p = at(radius - 0.14, across, STAGE_H);
-    footParts.push(part(lathe([[0, 0], [0.07, 0], [0.075, 0.02], [0.05, 0.035], [0, 0.035]], 8), rgb("ink"), { at: p }));
-    globes.push(part(lathe([[0, 0], [0.05, 0.01], [0.06, 0.05], [0.045, 0.09], [0, 0.1]], 8), rgb("cream"), { at: p.clone().setY(STAGE_H + 0.03) }));
+    const p = top.clone().addScaledVector(beside, (i - (LIGHTS - 1) / 2) * 0.22).setY(top.y + 0.015);
+    post.push(part(lathe([[0, 0], [0.035, 0], [0.04, 0.02], [0, 0.03]], 8), iron, { at: p }));
+    globes.push(part(lathe([[0, 0], [0.05, 0.01], [0.065, 0.06], [0.05, 0.11], [0, 0.125]], 8), rgb("cream"), { at: p.clone().setY(p.y + 0.025) }));
   }
-  group.add(withOutline(new Mesh(assemble(footParts), mat)));
+  group.add(withOutline(new Mesh(assemble(post), mat)));
   const lamps = withOutline(new Mesh(assemble(globes), glow));
   group.add(lamps);
 
@@ -186,17 +181,17 @@ export function buildProps(spot: Spot, wall: Wall, world: World) {
   const paper = portrait();
   const photo = new Group();
   const frameGeo = assemble([
-    part(chamferBox(0.66, 0.52, 0.04, 0.012), mix("gold-deep", "ink", 0.35), { jitter: 0.04 }),
-    part(chamferBox(0.58, 0.44, 0.006, 0.002), rgb("moonlit-hi"), { at: [0, 0, 0.021] }),
+    part(chamferBox(0.92, 0.72, 0.045, 0.014), mix("gold-deep", "ink", 0.35), { jitter: 0.04 }),
+    part(chamferBox(0.82, 0.62, 0.006, 0.002), rgb("moonlit-hi"), { at: [0, 0, 0.024] }),
   ]);
   photo.add(withOutline(new Mesh(frameGeo, mat)));
-  const picture = new Mesh(new PlaneGeometry(0.52, 0.39), new MeshBasicMaterial({ map: paper.texture }));
-  picture.position.z = 0.026;
+  const picture = new Mesh(new PlaneGeometry(0.74, 0.555), new MeshBasicMaterial({ map: paper.texture }));
+  picture.position.z = 0.029;
   photo.add(picture);
   const nail = new Group();
-  nail.position.copy(wall.position).addScaledVector(wall.normal, 0.03).setY(wall.position.y + 0.26);
+  nail.position.copy(wall.position).addScaledVector(wall.normal, 0.03).setY(wall.position.y + 0.36);
   nail.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), wall.normal);
-  photo.position.set(0, -0.26, 0);
+  photo.position.set(0, -0.36, 0);
   const pivot = new Group();
   pivot.add(photo);
   nail.add(pivot);
@@ -256,7 +251,7 @@ export function buildProps(spot: Spot, wall: Wall, world: World) {
         swingV += (-swing * 40 - swingV * 3.2) * Math.min(dt, 1 / 30);
         swing += swingV * Math.min(dt, 1 / 30);
         pivot.rotation.z = swing;
-        photo.position.y = -0.26 + Math.max(0, 0.12 * (1 - (now - hang) / 0.25));
+        photo.position.y = -0.36 + Math.max(0, 0.12 * (1 - (now - hang) / 0.25));
       }
     },
     dispose() {

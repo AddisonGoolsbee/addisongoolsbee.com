@@ -1,7 +1,9 @@
 import type { Line } from "../dialogue";
 
+export const ARRIVE: Line[] = [{ text: "Oh. You actually came.", mood: "soft" }];
+
 export const GREET: Line[] = [
-  { text: "You came. Hands and everything.", mood: "soft" },
+  { text: "Hands and everything. Good.", mood: "soft" },
   { text: "I wrote something. Out here it's finally quiet enough to hear it." },
   { text: "It's nearly done. It's missing one thing." },
   { text: "A clap. On the beat. Only on the beat.", mood: "flat" },

@@ -68,6 +68,9 @@ test("the invitation turns into a concert, and the concert ends in claps", async
   const after = await state(page);
   expect(after.take).toBe(0);
   expect(after.bloom).toBeGreaterThan(0.1);
+  await page.evaluate((p) => window.__far!.face(p[0], p[1] - 0.9, p[2]), after.neighborAt);
+  await page.waitForTimeout(600);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/playing.png` });
 
   await page.evaluate(() => window.__concert!.skip(6));
   expect(await play(page, 7, "key")).toBeGreaterThan(5);
@@ -75,6 +78,9 @@ test("the invitation turns into a concert, and the concert ends in claps", async
   await expect(page.getByTestId("audience")).toHaveAttribute("data-cheering", "");
   await expect.poll(async () => (await state(page)).his, { timeout: 6_000 }).toBeGreaterThan(2);
   await expect.poll(async () => (await state(page)).photo, { timeout: 6_000 }).toBe(true);
+  const { photoAt } = await state(page);
+  await page.evaluate((p) => window.__far!.face(p[0], p[1] - 0.3, p[2]), photoAt);
+  await page.waitForTimeout(600);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/finale.png` });
 
   await expect(page.getByTestId("neighbor-letter")).toHaveAttribute("data-letter", "thanks", { timeout: 8_000 });
@@ -85,5 +91,4 @@ test("the invitation turns into a concert, and the concert ends in claps", async
   expect(pocket).toBe(true);
   const songs = await page.evaluate(() => (window as unknown as { __jukebox: { songs(): string[] } }).__jukebox.songs());
   expect(songs).toContain("quiet-piece");
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/after.png` });
 });
