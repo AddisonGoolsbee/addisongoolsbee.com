@@ -36,6 +36,14 @@ export class Builder {
     this.tri(a, c, d, col, glow);
   }
 
+  add(g: THREE.BufferGeometry, glow = 0) {
+    const p = g.getAttribute("position");
+    const c = g.getAttribute("color");
+    const at = (i: number): V3 => [p.getX(i), p.getY(i), p.getZ(i)];
+    for (let i = 0; i < p.count; i += 3) this.tri(at(i), at(i + 1), at(i + 2), new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)), glow);
+    g.dispose();
+  }
+
   box(min: V3, max: V3, col: THREE.Color, opts: { jitter?: number; skipBottom?: boolean; glow?: number } = {}) {
     const [x0, y0, z0] = min;
     const [x1, y1, z1] = max;

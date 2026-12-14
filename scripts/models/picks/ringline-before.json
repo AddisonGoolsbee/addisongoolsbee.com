@@ -1,0 +1,8 @@
+{
+ "ringline": [
+  { "name": "deck", "path": "7.132", "up": "radial" },
+  { "name": "canopy", "path": "7.137", "up": "radial" },
+  { "name": "sign", "path": "7.138", "up": "radial" },
+  { "name": "station", "path": "7.132", "up": "radial", "inplace": true, "frame": "7.132", "dist": 6, "inAz": 2.2 }
+ ]
+}

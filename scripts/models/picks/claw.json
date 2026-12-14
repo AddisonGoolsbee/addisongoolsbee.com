@@ -1,0 +1,7 @@
+{
+ "arcade": [
+  { "name": "claw-machine", "path": "29.6", "inplace": true, "dist": 1.6 },
+  { "name": "claw-head", "path": "3.3" },
+  { "name": "claw-controls", "path": "3" }
+ ]
+}

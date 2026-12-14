@@ -21,12 +21,12 @@ const glowSprite = (color: string, size: number) => {
 };
 
 export function buildPod() {
-  const { group, shell, hinge } = buildPodModel();
+  const { group, shell, hinge, hull } = buildPodModel();
   const flame = glowSprite("rgba(255,170,90,0.8)", 3.2);
   flame.position.y = -1.7;
   group.add(flame);
   group.visible = false;
-  return { group, shell, hinge, flame };
+  return { group, shell, hinge, hull, flame };
 }
 
 export function buildPodCrater() {

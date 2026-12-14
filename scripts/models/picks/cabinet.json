@@ -1,0 +1,5 @@
+{
+ "arcade": [
+  { "name": "cabinet", "path": "31.0", "inplace": true, "dist": 1.2 }
+ ]
+}

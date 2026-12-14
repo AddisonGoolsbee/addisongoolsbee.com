@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { assemble, chamferBox, part, type RGB } from "../../engine/style/shapes";
 import { Builder, canvasTexture, color } from "./geo";
 import { glowMaterial, labelPlate, meshOf } from "./parts";
 import type { Collider } from "./shell";
@@ -123,12 +124,30 @@ function buildConsole(group: THREE.Group, colliders: Collider[]) {
   desk.position.set(-3.1, 0, -35.9);
   group.add(desk);
   const b = new Builder();
-  b.box([-0.85, 0, -0.3], [0.85, 0.85, 0.3], color("#4b5270"));
+  const rgb = (hex: string, k = 1): RGB => {
+    const c = color(hex);
+    return [c.r * k, c.g * k, c.b * k];
+  };
+  const slope = Math.atan2(0.2, 0.6);
+  const onSlope = (x: number, z: number, lift: number): [number, number, number] => [x, 0.85 + ((0.3 - z) / 0.6) * 0.2 + lift * Math.cos(slope), z + lift * Math.sin(slope)];
+  const parts = [
+    part(chamferBox(1.62, 0.08, 0.5, 0.01), rgb("#262b48"), { at: [0, 0.04, -0.03] }),
+    part(chamferBox(1.7, 0.77, 0.6, 0.02), rgb("#4b5270"), { at: [0, 0.465, 0], jitter: 0.03 }),
+    part(chamferBox(1.74, 0.04, 0.05, 0.012), rgb("#363d52"), { at: [0, 0.86, 0.31] }),
+    part(chamferBox(1.74, 0.05, 0.04, 0.012), rgb("#363d52"), { at: [0, 1.065, -0.31] }),
+  ];
+  for (const x of [-0.6, 0.6]) parts.push(part(chamferBox(0.015, 0.62, 0.012, 0.004), rgb("#363d52"), { at: [x, 0.45, 0.302] }));
+  for (const y of [0.2, 0.25, 0.3]) parts.push(part(chamferBox(0.5, 0.018, 0.012, 0.004), rgb("#1a2138"), { at: [0, y, 0.302] }));
+  for (let i = 0; i < 6; i++) {
+    const x = -0.65 + i * 0.18;
+    parts.push(part(chamferBox(0.13, 0.02, 0.11, 0.006), rgb("#1a2138"), { at: onSlope(x, 0.2, 0.004), rot: [slope, 0, 0] }));
+    parts.push(part(chamferBox(0.1, 0.03, 0.08, 0.008), rgb(i % 2 ? "#ffcf3f" : "#2fc6b3"), { at: onSlope(x, 0.2, 0.02), rot: [slope, 0, 0] }));
+  }
+  b.add(assemble(parts));
   b.quad([-0.85, 0.85, 0.3], [0.85, 0.85, 0.3], [0.85, 1.05, -0.3], [-0.85, 1.05, -0.3], color("#363d52"));
   b.tri([-0.85, 0.85, 0.3], [-0.85, 1.05, -0.3], [-0.85, 0.85, -0.3], color("#363d52"));
   b.tri([0.85, 0.85, 0.3], [0.85, 0.85, -0.3], [0.85, 1.05, -0.3], color("#363d52"));
   b.box([-0.85, 0.85, -0.32], [0.85, 1.05, -0.3], color("#363d52"));
-  for (let i = 0; i < 6; i++) b.box([-0.7 + i * 0.18, 0.88, 0.16], [-0.6 + i * 0.18, 0.91, 0.24], color(i % 2 ? "#ffcf3f" : "#2fc6b3"));
   b.box([0.2, 0.96, -0.17], [0.62, 0.99, -0.13], color("#0a0e1f"));
   desk.add(meshOf(b));
   const screen = labelPlate("NAV · NO FIX", 0.7, 0.22, { bg: "#0a0e1f", fg: "#2fc6b3", size: 0.5 });
