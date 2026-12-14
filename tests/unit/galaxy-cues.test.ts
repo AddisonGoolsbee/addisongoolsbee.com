@@ -7,12 +7,13 @@ import { createKit } from "../../src/worlds/galaxy/kit/art";
 import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { GLOWER, createGlower, glowerMesh } from "../../src/worlds/galaxy/kit/e-glower";
 import { LID } from "../../src/worlds/galaxy/kit/cues-lid";
-import { lift, on } from "../../src/worlds/galaxy/kit/place";
+import { lift, on, rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
-import { WICK } from "../../src/worlds/galaxy/layout";
+import { BALL, GATE, HIT, TEE, cupSpot } from "../../src/worlds/galaxy/planets/divot";
+import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
 function setup(ids: string[]) {
   const world = new World({ gravity: [] });
@@ -164,5 +165,26 @@ describe("the Orrery satellite's pass", () => {
     s.runtime.land({ at: orbitAt(3, s.runtime.t).addScaledVector(off, ORBITS[3].size), up: off });
     s.tick({}, 60 * 3);
     expect(s.notes.filter(([, e]) => e.startsWith("orrery:")).length).toBe(0);
+  });
+});
+
+describe("Divot's gated cup", () => {
+  const putt = (metres: number) => {
+    const s = setup(["divot"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    const cup = cupSpot(1);
+    const mouth = on(DIVOT.center, DIVOT.radius, TEE).at.sub(cup.at).projectOnPlane(cup.up).normalize();
+    const back = rotateDir(cup.at.clone().sub(DIVOT.center), cup.up.clone().cross(mouth), metres / DIVOT.radius);
+    const at = DIVOT.center.clone().addScaledVector(back, DIVOT.radius + BALL.radius + 0.02);
+    s.tick({}, 60);
+    for (let k = 0; k < 60 * GATE.period && s.runtime.t % GATE.period > 0.05; k++) s.tick();
+    ball.teleport(at, ball.quaternion);
+    ball.velocity.copy(cup.at.clone().sub(at).projectOnPlane(back).normalize()).multiplyScalar(HIT.spin).addScaledVector(back, HIT.lift);
+    s.tick({}, 60 * 3);
+    return s.runtime.status().divotCups;
+  };
+
+  it("takes a spin putt from 2 to 4 m struck as the gate drops", () => {
+    for (const m of [2, 3, 4]) expect(putt(m)).toBe("010");
   });
 });
