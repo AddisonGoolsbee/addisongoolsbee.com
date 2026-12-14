@@ -9,6 +9,7 @@ const CARD_W = 512;
 const CARD_H = 320;
 const BAND = 0.2;
 const LOADS = 4;
+const HURRIED_LOADS = 16;
 const LARGE_KEEP = 8;
 
 function wrapLines(g: CanvasRenderingContext2D, text: string, width: number, max: number) {
@@ -112,10 +113,12 @@ export function createPictures(
   loader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" });
   const resident = new Map<number, Resident>();
   const loading = new Set<string>();
+  const failed = new Set<number>();
   const ready: { index: number; size: Size | "card"; texture: THREE.Texture }[] = [];
   const cards: number[] = [];
   let fontsReady = false;
   let alive = true;
+  let hurry = false;
   void Promise.all(["600 50px Fredoka", "600 21px Nunito", "800 17px Nunito"].map((f) => document.fonts.load(f))).then(() => (fontsReady = true));
 
   const shown = (r: Resident) => r.large ?? r.tile;
@@ -138,8 +141,37 @@ export function createPictures(
     return texture;
   };
 
+  const pumpOne = () => {
+    const next = ready.shift();
+    if (next) {
+      hooks.upload(next.texture);
+      const r = resident.get(next.index);
+      if (next.size === "tile2x" && r) {
+        if (r.large) drop(r.large);
+        r.large = next.texture;
+      } else {
+        if (r) drop(r.tile);
+        if (r?.large) drop(r.large);
+        resident.set(next.index, { tile: next.texture, large: null });
+      }
+      hooks.show(next.index, shown(resident.get(next.index)!));
+      return true;
+    }
+    if (fontsReady && cards.length) {
+      const index = cards.shift()!;
+      if (resident.has(index)) return false;
+      const texture = drawCard(repos[index]);
+      hooks.upload(texture);
+      resident.set(index, { tile: texture, large: null });
+      hooks.show(index, texture);
+      return true;
+    }
+    return false;
+  };
+
   return {
     resident,
+    settled: (index: number) => resident.has(index) || failed.has(index),
     get busy() {
       return loading.size + ready.length + cards.length;
     },
@@ -155,7 +187,7 @@ export function createPictures(
       if (have && (size === "tile" || have.large)) return;
       const need: Size = have ? "tile2x" : "tile";
       const key = `${index}:${need}`;
-      if (loading.has(key) || ready.some((r) => r.index === index && r.size === need) || loading.size >= LOADS) return;
+      if (loading.has(key) || ready.some((r) => r.index === index && r.size === need) || loading.size >= (hurry ? HURRIED_LOADS : LOADS)) return;
       loading.add(key);
       loader.load(
         pictureUrl(pic, need),
@@ -168,35 +200,20 @@ export function createPictures(
           ready.push({ index, size: need, texture: bitmapTexture(bitmap) });
         },
         undefined,
-        () => loading.delete(key),
+        () => {
+          loading.delete(key);
+          failed.add(index);
+        },
       );
     },
+    hurry(on: boolean) {
+      hurry = on;
+    },
     pump() {
-      const next = ready.shift();
-      if (next) {
-        hooks.upload(next.texture);
-        const r = resident.get(next.index);
-        if (next.size === "tile2x" && r) {
-          if (r.large) drop(r.large);
-          r.large = next.texture;
-        } else {
-          if (r) drop(r.tile);
-          if (r?.large) drop(r.large);
-          resident.set(next.index, { tile: next.texture, large: null });
-        }
-        hooks.show(next.index, shown(resident.get(next.index)!));
-        return true;
-      }
-      if (fontsReady && cards.length) {
-        const index = cards.shift()!;
-        if (resident.has(index)) return false;
-        const texture = drawCard(repos[index]);
-        hooks.upload(texture);
-        resident.set(index, { tile: texture, large: null });
-        hooks.show(index, texture);
-        return true;
-      }
-      return false;
+      if (!hurry) return pumpOne();
+      let any = false;
+      while (pumpOne()) any = true;
+      return any;
     },
     trim(keep: number, distance: (index: number) => number) {
       const far = [...resident.keys()].sort((a, b) => distance(b) - distance(a));

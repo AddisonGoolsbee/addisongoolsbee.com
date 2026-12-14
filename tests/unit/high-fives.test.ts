@@ -35,7 +35,7 @@ const { pocket } = await import("../../src/pocket");
 const hf = await import("../../src/secrets/spots/highfives");
 const up = await import("../../src/secrets/spots/upgrades");
 const { message } = await import("../../src/utils/message");
-const { countHighFive, GAP_MS, HIGH_FIVES_STORE, LADDER, myHighFives, nextStep, readHighFives, stepId } = hf;
+const { BURST, countHighFive, HIGH_FIVES_STORE, LADDER, myHighFives, nextStep, readHighFives, stepId } = hf;
 
 const press = () => {
   vi.advanceTimersByTime(1000);
@@ -128,19 +128,26 @@ describe("high five ladder", () => {
     expect(localStorage.getItem(HIGH_FIVES_STORE)).toBe("2");
   });
 
-  it("counts a two finger drum at thirteen a second but not a mash past twenty", () => {
-    const drum = (gap: number, times: number) => {
+  it("counts every press of an even or uneven drum up to twenty a second, but not a mash past twenty", () => {
+    const drum = (gaps: number[], times: number) => {
       for (let k = 0; k < times; k++) {
-        vi.advanceTimersByTime(gap);
+        vi.advanceTimersByTime(gaps[k % gaps.length]);
         countHighFive();
       }
     };
-    drum(77, 13);
+    drum([77], 13);
     expect(myHighFives()).toBe(13);
     vi.advanceTimersByTime(2000);
-    drum(10, 100);
-    expect(GAP_MS).toBe(50);
-    expect(myHighFives()).toBe(33);
+    drum([30, 124], 26);
+    expect(myHighFives()).toBe(39);
+    vi.advanceTimersByTime(2000);
+    drum([35, 50, 55, 65], 60);
+    expect(myHighFives()).toBe(99);
+    vi.advanceTimersByTime(2000);
+    drum([10], 300);
+    expect(hf.MOST_PER_SECOND).toBe(20);
+    expect(myHighFives() - 99).toBeGreaterThanOrEqual(60);
+    expect(myHighFives() - 99).toBeLessThanOrEqual(60 + BURST);
   });
 
   it("multiplies your count by ten for each clap ring in the pocket and again for the held quiet mittens, up to a thousand", () => {
@@ -242,18 +249,18 @@ describe("the auto clapper", () => {
     await vi.advanceTimersByTimeAsync(ms);
   };
 
-  it("comes switched on at sixty four hundred and claps seven a second into your count only", async () => {
+  it("comes switched on at sixty four hundred and claps ten a second into your count only", async () => {
     pressTo(6399, 6400);
     expect(up.autoClapping()).toBe(true);
     await run(0);
     expect(hf.autoClapperRunning()).toBe(true);
     const autos = hf.autoClapPress();
     await run(1010);
-    expect(myHighFives()).toBe(6407);
-    expect(hf.autoClapPress()).toBe(autos + 7);
+    expect(myHighFives()).toBe(6410);
+    expect(hf.autoClapPress()).toBe(autos + 10);
     up.setAutoClapping(false);
     await run(1010);
-    expect(myHighFives()).toBe(6407);
+    expect(myHighFives()).toBe(6410);
     expect(hf.autoClapperRunning()).toBe(false);
   });
 
@@ -281,7 +288,7 @@ describe("the auto clapper", () => {
     expect(hf.autoClapperRunning()).toBe(false);
     letGo();
     await run(1010);
-    expect(myHighFives()).toBe(7007);
+    expect(myHighFives()).toBe(7010);
   });
 
   it("rests while the tab is hidden", async () => {
@@ -292,11 +299,11 @@ describe("the auto clapper", () => {
     visibility = "hidden";
     document.dispatchEvent(new Event("visibilitychange"));
     await run(3000);
-    expect(myHighFives()).toBe(7007);
+    expect(myHighFives()).toBe(7010);
     visibility = "visible";
     document.dispatchEvent(new Event("visibilitychange"));
     await run(1010);
-    expect(myHighFives()).toBe(7014);
+    expect(myHighFives()).toBe(7020);
   });
 
   it("counts auto claps and real presses together in claps per second", async () => {
@@ -311,7 +318,7 @@ describe("the auto clapper", () => {
       await run(1000 / 13);
       countHighFive();
     }
-    expect(myHighFives() - before).toBeGreaterThanOrEqual(19);
+    expect(myHighFives() - before).toBeGreaterThanOrEqual(22);
     expect(hf.clapsPerSecond()).toBe(myHighFives() - before);
     up.setAutoClapping(false);
     await run(1001);

@@ -126,8 +126,17 @@ async function run(width, height, phone) {
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 80, maxWidth: vw, everyNthFrame: 1 });
     await page.waitForTimeout(150);
     await page.evaluate(() => {
-      const trace = { poses: [], long: [], t0: performance.now() };
+      const trace = { poses: [], long: [], t0: performance.now(), shot: null, fade: null, pictured: null };
       window.__trace = trace;
+      const at = () => Math.round(performance.now() - trace.t0);
+      const watch = () => {
+        const flat = document.querySelector("[data-flat-page]");
+        if (trace.shot === null && document.querySelector("[data-testid=projects-canvas]")?.getAttribute("data-shot") === "true") trace.shot = at();
+        if (trace.pictured === null && window.__projects?.unpictured() === 0) trace.pictured = at();
+        if (trace.fade === null && flat && Number(getComputedStyle(flat).opacity) < 1) trace.fade = [at(), window.__projects?.unpictured() ?? null];
+        if (window.__trace === trace) requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
       new PerformanceObserver((l) => l.getEntries().forEach((e) => trace.long.push([Math.round(e.startTime - trace.t0), Math.round(e.duration)]))).observe({ type: "longtask" });
       new MutationObserver((ms) => ms.forEach((m) => m.attributeName === "data-pose" && trace.poses.push([Math.round(performance.now() - trace.t0), m.target.getAttribute("data-pose")]))).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-pose"] });
     });
@@ -155,7 +164,7 @@ async function run(width, height, phone) {
     const s = await stats(picked.map((p) => p.data));
     const blanks = s.filter((x) => x.spread < 4).length;
     const jumps = s.map((x, i) => ({ i, at: picked[i].at, ...x })).filter((x) => x.diff > 25);
-    note(`${tag} ${name}: ${frames.length} screencast frames, ${picked.length} at 50 ms, sphere drew ${times.length} frames over ${span} ms = ${fps.toFixed(1)} fps (worst gap ${worst} ms), long tasks ${trace.long.map(([t, d]) => `${t}+${d}`).join(" ") || "none"}, blank frames ${blanks}, frames changing over 25/255 mean: ${jumps.map((j) => `${j.at}ms ${j.diff}`).join(", ") || "none"}`);
+    note(`${tag} ${name}: snapshot done ${trace.shot ?? "-"} ms, pictures in view ready ${trace.pictured ?? "-"} ms, crossfade starts ${trace.fade ? `${trace.fade[0]} ms with ${trace.fade[1]} tiles in view unpictured` : "-"}, ${frames.length} screencast frames, ${picked.length} at 50 ms, sphere drew ${times.length} frames over ${span} ms = ${fps.toFixed(1)} fps (worst gap ${worst} ms), long tasks ${trace.long.map(([t, d]) => `${t}+${d}`).join(" ") || "none"}, blank frames ${blanks}, frames changing over 25/255 mean: ${jumps.map((j) => `${j.at}ms ${j.diff}`).join(", ") || "none"}`);
     writeFileSync(join(sub, "stats.json"), JSON.stringify(s.map((x, i) => ({ at: picked[i].at, ...x })), null, 1));
     writeFileSync(join(sub, "trace.json"), JSON.stringify(trace, null, 1));
   }
@@ -167,6 +176,26 @@ async function run(width, height, phone) {
     const q = (await page.evaluate(() => window.__projects.home())).quad;
     return { x: (q[0] + q[2] + q[4] + q[6]) / 4, y: (q[1] + q[3] + q[5] + q[7]) / 4 };
   };
+
+  if (process.env.PLAYTEST_REDUCED) {
+    const link = page.getByRole("link", { name: "projects", exact: true });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${base}/`);
+    await page.getByTestId("blurb").waitFor();
+    await page.waitForTimeout(1500);
+    for (const pass of ["first", "again"]) {
+      await record(`reduced-out-${pass}`, () => press(link), 5000);
+      await shotReady();
+      note(`${tag} reduced out ${pass}: url ${url()}`);
+      await record(`reduced-in-${pass}`, () => press(page.getByTestId("projects-home")), 1500);
+      await homeBack();
+      note(`${tag} reduced in ${pass}: url ${url()}`);
+      await page.waitForTimeout(1000);
+    }
+    note(`${tag} console errors: ${errors.length ? errors.join(" | ") : "none"}`);
+    await context.close();
+    return;
+  }
 
   await page.goto(`${base}/projects`);
   await page.getByTestId("projects").waitFor();
@@ -269,11 +298,13 @@ async function run(width, height, phone) {
 }
 
 try {
-  const sizes = [
-    [1280, 800, false],
-    [2560, 1080, false],
-    [390, 844, true],
-  ].filter(([w, h]) => !only || only.split(",").includes(`${w}x${h}`));
+  const sizes = only
+    ? only.split(",").map((s) => s.split("x").map(Number)).map(([w, h]) => [w, h, w < 600])
+    : [
+        [1280, 800, false],
+        [2560, 1080, false],
+        [390, 844, true],
+      ];
   for (const [w, h, phone] of sizes) await run(w, h, phone);
 } finally {
   writeFileSync(join(out, "report.txt"), report.join("\n") + "\n");
