@@ -24,7 +24,7 @@ const run = (only: (id: string) => boolean) => {
 };
 
 const LINE = /^line-/;
-const FINDS = /^(stage-door|top-billing|price-tag)$/;
+const FINDS = /^(stage-door|top-billing|price-tag|corner-\d)$/;
 
 describe("moon reach", () => {
   it("the mound, the lamp post, the flag and the hatch wheel are reachable and do what they say", () => {

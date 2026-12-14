@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { CARD_HEIGHT, CARD_WIDTH, LOFT_REACH, type CardLayout } from "../terrain";
 import { faceted, jitter, mix, radialTexture, shade, toon, type Tint } from "./look";
 
+export const BATTEN = 0.3;
+export const RAIL = 0.2;
 export const LOFT = { deck: 0.6, half: 1.3, length: 10, doorHalf: 0.7, wall: 3.3, cage: 6, pulley: 3.4, room: 2.35, through: 1.3 };
 
 export const STEEL = mix("dusk", "muted", 0.4);
@@ -72,7 +74,7 @@ export function buildCardBack(layout: CardLayout) {
   outline.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
   outline.lineTo(-w / 2, -h / 2 + r);
   outline.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-  const back = new THREE.Mesh(new THREE.ShapeGeometry(outline, 4), toon({ color: mix("paper-dim", "muted", 0.35) }));
+  const back = new THREE.Mesh(new THREE.ShapeGeometry(outline, 4), toon({ color: [1, 1, 1], map: boardTexture() }));
   back.rotation.y = Math.PI;
   back.position.z = -0.03;
   group.add(back);
@@ -85,13 +87,37 @@ export function buildCardBack(layout: CardLayout) {
   return group;
 }
 
+const BOARD = 24;
+
+function boardTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#8a7560";
+  ctx.fillRect(0, 0, 256, 256);
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 140; i++) {
+    const y = rand() * 256;
+    ctx.fillStyle = rand() < 0.5 ? "rgba(60,40,25,0.10)" : "rgba(255,235,205,0.07)";
+    ctx.fillRect(0, y, 256, 1 + rand() * 3);
+  }
+  ctx.fillStyle = "#5a4636";
+  for (const x of [0, 128]) ctx.fillRect(x, 0, 3, 256);
+  for (const y of [0, 64, 128, 192]) ctx.fillRect(0, y, 256, 2);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1 / BOARD, 1 / BOARD);
+  return tex;
+}
+
 export function battens(layout: CardLayout): Solid[] {
   const w = CARD_WIDTH[layout];
   const h = CARD_HEIGHT[layout];
   const r = Math.min(w, h) * 0.04;
   const t = 1.2;
   const out: Solid[] = [];
-  const add = (x: number, y: number, sx: number, sy: number) => out.push({ center: new THREE.Vector3(x, y, -0.75), size: new THREE.Vector3(sx, sy, 0.5) });
+  const add = (x: number, y: number, sx: number, sy: number) => out.push({ center: new THREE.Vector3(x, y, -BATTEN / 2), size: new THREE.Vector3(sx, sy, BATTEN) });
   add(0, h / 2 - r, w - 2 * r, t);
   add(0, -h / 2 + r, w - 2 * r, t);
   add(-w / 2 + r, 0, t, h - 2 * r);
@@ -128,13 +154,13 @@ export function buildLoft(layout: CardLayout) {
   const rail = toon({ color: mix("gold", "dusk", 0.35) });
   for (const x of [-half, half]) {
     for (let s = 1.3; s <= length + 0.01; s += 1.45) block([x - 0.04, x + 0.04], [s - 0.04, s + 0.04], [deck, deck + 1.1], rail, false);
-    block([x - 0.04, x + 0.04], [0.7, length], [deck + 1.05, deck + 1.13], rail, false);
+    block([x - RAIL / 2, x + RAIL / 2], [0.7, length], [deck + 1.05, deck + 1.13], rail, false);
     block([x - 0.03, x + 0.03], [0.7, length], [deck + 0.55, deck + 0.6], rail, false);
-    block([x - 0.05, x + 0.05], [0.2, length + 0.1], [deck, deck + cage], null);
+    block([x - RAIL / 2, x + RAIL / 2], [0.7, length + 0.1], [deck, deck + 1.13], null);
   }
   block([-half, half], [length - 0.04, length + 0.04], [deck + 1.05, deck + 1.13], rail, false);
   block([-half, half], [length - 0.03, length + 0.03], [deck + 0.55, deck + 0.6], rail, false);
-  block([-half, half], [length, length + 0.1], [deck, deck + cage], null);
+  block([-half, half], [length, length + 0.1], [deck, deck + 1.13], null);
 
   const bricks = brickTexture();
   const brick = (x: [number, number], s: [number, number], a: [number, number]) => block(x, s, a, toon({ color: [1, 1, 1], map: bricks }), true, brickBox(x[1] - x[0], s[1] - s[0], a[1] - a[0]));

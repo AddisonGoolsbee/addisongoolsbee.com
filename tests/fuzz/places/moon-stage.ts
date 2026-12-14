@@ -57,3 +57,29 @@ export const inRoom = (s: Stage) => {
   const [x, along, a] = cardLocal(s, s.p.state()!.feet).split(" ").map(Number);
   return Math.abs(x) < ROOM.half && along < 0.2 && along > -LOFT.room && a < LOFT.deck + ROOM.height;
 };
+
+export const roofRoute = (s: Stage): [string, Vector3][] => {
+  const at = stageFrame(s);
+  const roof = LOFT.deck + ROOM.height + ROOM.wall;
+  return [
+    ["railing", at(-LOFT.half, 1.25, LOFT.deck + 1.25)],
+    ["facade top", at(-1.15, 0.45, LOFT.deck + LOFT.wall + 0.1)],
+    ["room roof", at(-0.5, -1, roof + 0.1)],
+    ["roof back edge", at(-0.5, -LOFT.room - ROOM.wall + 0.2, roof + 0.1)],
+  ];
+};
+
+export const climbToRoof = (s: Stage) => {
+  const route: Record<string, [boolean, number]> = {};
+  for (const [name, point] of roofRoute(s)) {
+    if (name === "facade top") {
+      s.w.face(point, false);
+      s.w.wait(0.12, () => false, () => ["Space"]);
+      s.w.wait(0.5, () => false, () => ["KeyW"]);
+    }
+    const ok = s.w.walkTo(point, name === "railing" ? 0.12 : 0.5, 20);
+    route[name] = [ok, s.w.frame];
+    if (!ok) return { ok: false, route };
+  }
+  return { ok: true, route };
+};

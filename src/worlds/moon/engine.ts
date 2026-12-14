@@ -5,7 +5,7 @@ import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
-import { MOONLET, createMoonlet } from "./moonlet";
+import { MOONLET, createMoonlet, knockMoonlet } from "./moonlet";
 import { LONGEST_FRAME, PLAYER, buildMoonPhysics } from "./physics";
 import { GAIT, heavyFall } from "./gait";
 import { LINE, linePoint, steer } from "./line";
@@ -15,7 +15,7 @@ import { frame as surfaceFrame } from "./scene/props";
 import { createSound, type Surface } from "./sound";
 import { CARD_DIR, HATCH, HENGE, PAD, PAD_EXIT, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
-import { buildWorld, disposeScene } from "./world";
+import { HOME, buildWorld, disposeScene } from "./world";
 import { still, type Handoff } from "../../engine/handoff";
 import { absolute, basis, frameOf } from "../../engine/portals";
 import { createBeaconRide } from "../lighthouse/beacon";
@@ -25,7 +25,7 @@ import { FIND } from "./finds/defs";
 import { farEnough } from "./finds/door";
 import { createMoonFinds } from "./finds/play";
 
-export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line";
+export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line" | "home";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff } | { kind: "neighbour" };
 
 export interface Hud {
@@ -57,6 +57,10 @@ const HELD_FLAG = 0.22;
 const RIDE_FLAG = 0.95;
 const REFUSAL = 0.75;
 const SLICE = 1 / 30;
+const MOONLET_SIGHT = 90;
+const HOME_RISE = 1.3;
+const GLINTS = 5;
+const GLINT_EVERY = 2.6;
 const GOALS = ["flag", "kick", "ride", "pad", "jugs", "hatch"] as const;
 type Goal = (typeof GOALS)[number];
 
@@ -250,6 +254,10 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   let pendingLeave: { route: string; h: Handoff } | null = null;
   let line: { down: boolean; t: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion }; view: THREE.Quaternion | null; settle: { pos: THREE.Vector3; quat: THREE.Quaternion } | null; after: number } | null = null;
   let launchT = 0;
+  let homeArmed = false;
+  let homeCharge = 0;
+  let homeT = 0;
+  let homeMote = 0;
   let wheelKick = 0;
   let padPress = 0;
   let padCharge = 0;
@@ -402,6 +410,30 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (l?.kind === "rock") kicked = { body: b, from: a(b.position.clone().normalize()), t: 0 };
   };
 
+  let flare = 0;
+  let chimeIn = 0;
+  const touched = new Set<Body>();
+  let tags = 0;
+  const moonletAimed = () => {
+    if (riding) return false;
+    const dir = aim();
+    const to = physics.moonletBody.position.clone().sub(camera.position);
+    const along = to.dot(dir);
+    if (along <= 0 || along > MOONLET_SIGHT) return false;
+    if (to.clone().addScaledVector(dir, -along).length() > MOONLET.radius * 1.6) return false;
+    const block = world.raycast(camera.position, dir, along, (b) => solid(b) && b !== physics.moonletBody);
+    return !block || block.distance > along - MOONLET.radius * 1.6;
+  };
+  const tagMoonlet = () => {
+    tags++;
+    flare = 1;
+    const at = physics.moonletBody.position;
+    sound.knock(at);
+    sound.jug(4 + (tags % 3), at);
+    dust.emit(a(at), a(at.clone().normalize()), 10, 1.5, 0.5, [0.04, 0.08]);
+    knockMoonlet(moonlet, a(at.clone().sub(camera.position).normalize().multiplyScalar(0.8)));
+    pocket.unlock(FIND.orbit);
+  };
   const intercept = (source: Source) => {
     sound.unlock();
     if (mode !== "play") return true;
@@ -410,12 +442,21 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       return true;
     }
     if (interact.hovered) return false;
+    if (moonletAimed()) {
+      tagMoonlet();
+      return true;
+    }
     return plantFlag();
   };
   const plantKey = (e: KeyboardEvent) => {
     if ((e.code !== "KeyE" && e.code !== "Enter") || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !ctx.current() || !look.locked) return;
     if (grabber.held || interact.hovered || interact.gripping) return;
     if (e.target instanceof Element && e.target.closest("input, textarea, select, button, [contenteditable], [role=dialog]")) return;
+    if (moonletAimed()) {
+      tagMoonlet();
+      e.preventDefault();
+      return;
+    }
     if (plantFlag()) e.preventDefault();
   };
   window.addEventListener("keydown", plantKey);
@@ -424,7 +465,10 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const grab = (body: Body, point: THREE.Vector3, pose?: HoldPose) => {
     if (grabber.held) return;
     character.eye(world.alpha, eye);
-    if (grabber.grab(body, point, eye, pose)) sound.kick(1);
+    if (grabber.grab(body, point, eye, pose)) {
+      sound.kick(1);
+      touched.add(body);
+    }
   };
 
   physics.loose.forEach((l, i) =>
@@ -533,6 +577,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     aloft,
     busy: () => !!grabber.held,
     feet: () => character.feet,
+    marquee: (on) => stars.marquee(on),
   });
 
   const lightTower = (index: number, strength: number) => {
@@ -759,6 +804,34 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (tube.depth < 0.6 && input.z * (down ? -1 : 1) > 0) mantle = 1;
   };
 
+  const homeAt = v(scale(SPAWN, surfaceRadius(SPAWN)));
+  const homeStep = (dt: number) => {
+    const off = angleBetween(normalize(a(character.feet)), SPAWN) * RADIUS;
+    if (off > HOME.radius + 1.5) homeArmed = true;
+    const inside = mode === "play" && homeArmed && character.grounded && off < HOME.radius && !aloft();
+    if (mode === "home") {
+      homeT += dt;
+      if (homeT > HOME_RISE && !pendingLeave) {
+        persist();
+        pendingLeave = { route: "/", h: still("card") };
+      }
+      return;
+    }
+    homeCharge = inside ? homeCharge + dt : Math.max(0, homeCharge - dt * 2);
+    if (inside && (homeMote -= dt) <= 0) {
+      homeMote = 0.12;
+      dust.emit(a(character.feet), a(character.up), 3, 0.4, 2.2, [0.03, 0.06]);
+    }
+    if (inside && homeCharge > 0 && homeCharge - dt <= 0) sound.creak(homeAt);
+    if (homeCharge < HOME.wait) return;
+    mode = "home";
+    homeT = 0;
+    homeCharge = HOME.wait;
+    sound.boing(homeAt);
+    sound.whoosh(HOME_RISE);
+    hud?.fade("#05070f", 1, HOME_RISE * 1000);
+  };
+
   const simulate = (dt: number): boolean => {
     const playing = mode === "play";
     character.yaw = look.yaw;
@@ -800,6 +873,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       pendingLeave = { route: "/", h: still("stage-door") };
     }
     if (mode === "launch") launchT += dt;
+    homeStep(dt);
 
     if (kicked) {
       kicked.t += dt;
@@ -961,7 +1035,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       return;
     }
     character.place(camera, look.pitch, world.alpha, dt, { fov: fieldOfView(), reduced: reducedMotion });
-    if ((mode === "line" && !line?.settle) || (mode === "pod" && !podRide?.from) || mode === "launch" || mode === "descend") character.hideShadow();
+    if ((mode === "line" && !line?.settle) || (mode === "pod" && !podRide?.from) || mode === "launch" || mode === "descend" || mode === "home") character.hideShadow();
     if (mode === "pod" && podRide) {
       ridePod(dt, podRide);
       return;
@@ -970,6 +1044,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       rideLine(dt, line);
       return;
     }
+    if (mode === "home") camera.position.addScaledVector(character.up, (reducedMotion ? 0 : 3) * homeT * homeT);
     const up = v(padUp);
     if (mode === "launch") camera.position.addScaledVector(up, 0.5 * LAUNCH(reducedMotion) * launchT * launchT);
     if (mode === "descend" && descent) {
@@ -990,6 +1065,24 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     view.rope.span(ropeTop(), footAnchor);
     view.shoal.update(time, reducedMotion);
     view.moonlet.position.lerpVectors(physics.moonletBody.previous.position, physics.moonletBody.position, world.alpha);
+    chimeIn -= dt;
+    const near = physics.moonletBody.position.distanceTo(camera.position);
+    if (chimeIn <= 0 && near < 30) {
+      chimeIn = 1.4;
+      sound.chime(physics.moonletBody.position, 1 - near / 30);
+    }
+    const shine = physics.loose.filter((l) => l.kind === "rock" && l.index < GLINTS && !touched.has(l.body));
+    const g = shine.length ? shine[Math.floor(time / GLINT_EVERY) % shine.length] : null;
+    const phase = (time % GLINT_EVERY) / GLINT_EVERY;
+    view.glint.visible = !!g && !reducedMotion;
+    if (g) {
+      view.glint.position.copy(g.body.position).addScaledVector(g.body.position.clone().normalize(), 0.25);
+      view.glint.material.opacity = Math.max(0, Math.sin(Math.min(1, phase * 4) * Math.PI));
+      view.glint.material.rotation = phase * 3;
+    }
+    flare = Math.max(0, flare - dt / 1.2);
+    (view.moonlet.material as THREE.ShaderMaterial).uniforms.uGlow.value = 0.12 + 1.3 * flare;
+    view.moonlet.scale.setScalar(1 + (reducedMotion ? 0 : 0.18 * Math.sin(Math.min(1, (1 - flare) * 1.6) * Math.PI) * flare));
     view.moonlet.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(v(normalize(moonlet.spin)), Math.hypot(...moonlet.spin) * dt));
     view.mound.scale.y = Math.max(0.8, 1 + moundSquash);
     view.sparkles.forEach((s, i) => s.scale.setScalar(reducedMotion ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * 0.8 + i * 2.1)) ** 3));
@@ -1008,6 +1101,11 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       beam.uniforms.uTime.value = time;
       beam.uniforms.uPulse.value = reducedMotion ? 0 : 1;
     }
+    const glowHome = Math.min(1, homeCharge / HOME.wait);
+    view.home.ring.uniforms.uGlow.value = 0.3 + 1.6 * glowHome + (reducedMotion ? 0 : 0.15 * Math.sin(time * 2));
+    view.home.beam.uniforms.uStrength.value = 0.35 + 1.6 * glowHome;
+    view.home.beam.uniforms.uTime.value = time;
+    view.home.beam.uniforms.uPulse.value = reducedMotion ? 0 : 1;
     hatchView.beam.uniforms.uStrength.value = hatch.phase === "closed" ? 1 : 0.45;
     view.beacon.uniforms.uStrength.value = found.has("jugs") ? 0.35 : 0.8;
     const standing = mode === "play" && onPad() && character.grounded;
@@ -1084,6 +1182,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       plants,
       refusals,
       refused: refusedOn,
+      tags,
+      home: mode === "home" ? "rising" : homeCharge > 0 ? homeCharge.toFixed(1) : homeArmed ? "armed" : "",
       prints: prints.count,
       kicks,
       riding,

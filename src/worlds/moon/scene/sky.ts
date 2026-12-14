@@ -125,12 +125,16 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
   const sway = new THREE.Quaternion();
   const euler = new THREE.Euler();
   const eye = new THREE.Vector3();
+  let marquee = false;
 
   return {
     far,
     card,
     cardSize: { width, height },
     redraw,
+    marquee(on: boolean) {
+      marquee = on;
+    },
     update(time: number, camera: THREE.PerspectiveCamera, pixelScale: number, swing = 1) {
       far.position.copy(camera.position);
       back.visible = card.worldToLocal(eye.copy(camera.position)).z < 0;
@@ -141,8 +145,9 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
         card.quaternion.copy(rest).multiply(sway.setFromEuler(euler));
       }
       lights.forEach((l, i) => {
-        const on = reducedMotion ? 1 : Math.max(0, Math.sin(time * 2.2 - i * 0.9)) ** 8;
+        const on = reducedMotion || marquee ? 1 : Math.max(0, Math.sin(time * 2.2 - i * 0.9)) ** 8;
         (l.material as THREE.SpriteMaterial).opacity = 0.15 + 0.85 * on;
+        l.scale.setScalar(marquee ? 13 : 9);
       });
     },
   };

@@ -23,7 +23,7 @@ describe("planting the moon flag", () => {
     const s = () => p.status!();
     const flagTarget = () => p.targets!().find((t) => t.id === "flag") as Target;
     tick(20);
-    const tally = { planted: 0, moonlet: 0, bounce: 0, fall: 0, hovered: 0, unstandable: 0, silent: 0, byKey: 0, byClick: 0 };
+    const tally = { moonlight: 0, planted: 0, moonlet: 0, bounce: 0, fall: 0, hovered: 0, unstandable: 0, silent: 0, byKey: 0, byClick: 0 };
     const refusedOn: Record<string, number> = {};
     const silent: string[] = [];
     let attempts = 0;
@@ -67,7 +67,7 @@ describe("planting the moon flag", () => {
         continue;
       }
       attempts++;
-      const before = { plants: Number(s().plants), refusals: Number(s().refusals) };
+      const before = { plants: Number(s().plants), refusals: Number(s().refusals), tags: Number(s().tags) };
       const byKey = attempts % 2 === 0;
       if (byKey) {
         p.key("KeyE", true);
@@ -90,6 +90,8 @@ describe("planting the moon flag", () => {
         tally[flag]++;
         refusedOn[s().refused] = (refusedOn[s().refused] ?? 0) + 1;
         tick(Math.ceil(0.8 / DT));
+      } else if (Number(s().tags) > before.tags) {
+        tally.moonlight++;
       } else {
         tally.silent++;
         if (silent.length < 10) silent.push(`${kind} ${byKey ? "E" : "click"} at ${s().pos} flag ${flag} grounded ${s().grounded} hover ${s().hover}`);

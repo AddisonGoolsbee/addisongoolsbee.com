@@ -93,6 +93,8 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   const card = view.sky.card;
   const cardTurn = card.getWorldQuaternion(new THREE.Quaternion());
   for (const solid of view.loft.solids) world.add({ ...still, shape: box(solid.size.x, solid.size.y, solid.size.z), position: solid.center.clone().applyMatrix4(card.matrixWorld), quaternion: cardTurn });
+  const slab = convex(view.stage.slab);
+  world.add({ ...still, shape: slab.shape, position: slab.center.applyMatrix4(card.matrixWorld), quaternion: cardTurn, name: "sign" });
   const [lo, hi] = view.loft.region;
   const region = new THREE.Box3();
   for (const x of [lo.x, hi.x]) for (const y of [lo.y, hi.y]) for (const z of [lo.z, hi.z]) region.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(card.matrixWorld));

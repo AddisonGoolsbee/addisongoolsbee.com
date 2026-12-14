@@ -147,6 +147,12 @@ export function createSound() {
       burst(o, "lowpass", 900, 0.8, 0.2, 0.3);
       tone(o, "sine", 660, 880, 0.08, 0.25, 0.12);
     },
+    chime(at: XYZ, k: number) {
+      const o = out(at);
+      const f = 196 * Math.pow(2, SCALE[4 + Math.floor(Math.random() * 4)] / 12) * 2;
+      tone(o, "sine", f, f, 0.05 * k, 0.9);
+      tone(o, "sine", f * 1.5, f * 1.5, 0.015 * k, 0.6, 0.05);
+    },
     bounce(at?: XYZ) {
       const o = out(at);
       tone(o, "triangle", 1250, 1180, 0.16, 0.18);

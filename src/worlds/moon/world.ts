@@ -15,6 +15,7 @@ import { faceted, jitter, mix, radialTexture, shade, toon } from "./scene/look";
 import { MOONLET, MOONLET_SIDE } from "./moonlet";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
+export const HOME = { radius: 1.1, wait: 1.4 };
 
 export interface Boulder {
   mesh: THREE.Mesh;
@@ -203,6 +204,20 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const moundBase = scale(moundUp, surfaceRadius(moundUp));
 
 
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture([[0, "rgba(255,255,255,1)"], [0.2, "rgba(255,244,214,0.7)"], [1, "rgba(255,244,214,0)"]]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  glint.scale.setScalar(0.5);
+  scene.add(glint);
+
+  const homeRing = toon({ color: "starlight", glow: 0.3 }) as Tower["glow"];
+  const home = new THREE.Group();
+  plant(home, SPAWN, SPAWN_HEADING, 0.04);
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(HOME.radius, 0.06, 4, 28), homeRing);
+  hoop.rotation.x = Math.PI / 2;
+  const homeBeam = buildBeam(18, "#fff0d4");
+  homeBeam.scale.set(HOME.radius * 0.85, 1, HOME.radius * 0.85);
+  home.add(hoop, homeBeam);
+  scene.add(home);
+
   const dust = createDust(reducedMotion ? 160 : 420);
   scene.add(dust.points);
   const tones = ground.geometry.getAttribute("color") as THREE.BufferAttribute;
@@ -211,7 +226,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(prints.mesh, trail.mesh);
   layTrail(trail.add);
 
-  return { scene, surface, trail, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
+  return { scene, surface, trail, glint, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => boolean) {

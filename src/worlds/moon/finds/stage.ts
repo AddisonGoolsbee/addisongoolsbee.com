@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { CARD_HEIGHT, CARD_WIDTH, type CardLayout } from "../terrain";
 import { LOFT, STEEL, WOOD, battens, brickBox, brickTexture, type Solid } from "../scene/loft";
-import { faceted, jitter, mix, shade, toon } from "../scene/look";
+import { faceted, jitter, mix, radialTexture, shade, toon } from "../scene/look";
 
 export const ROOM = { half: 1.2, wall: 0.15, height: 2.6, crate: 0.8, fence: 0.1 };
 export const LEAF = { hinge: LOFT.doorHalf + 0.02, width: LOFT.doorHalf * 2 + 0.04, height: 2.43, thick: 0.06, face: 0.73, open: Math.PI / 2 };
@@ -9,7 +9,7 @@ export const LEAF = { hinge: LOFT.doorHalf + 0.02, width: LOFT.doorHalf * 2 + 0.
 type At = (x: number, s: number, a: number) => THREE.Vector3;
 
 export function buildStage(at: At, layout: CardLayout) {
-  const { deck, cage, wall, room } = LOFT;
+  const { deck, room } = LOFT;
   const w = CARD_WIDTH[layout];
   const h = CARD_HEIGHT[layout];
   const group = new THREE.Group();
@@ -99,26 +99,35 @@ export function buildStage(at: At, layout: CardLayout) {
     block(x, s, [floor, floor + ROOM.crate * count], null);
   };
   const c = ROOM.crate;
-  stack([-LOFT.half + 0.05, -LOFT.half + 0.05 + c], [0.72, 0.72 + c], deck, 3);
-  stack([-LOFT.half + 0.05, -LOFT.half + 0.05 + c], [0.72 + c, 0.72 + 2 * c], deck, 2);
-  stack([-LOFT.half + 0.05, -LOFT.half + 0.05 + c], [0.72 + 2 * c, 0.72 + 3 * c], deck, 1);
   stack([-ROOM.half, -ROOM.half + c], [back - c, back], panel, 3);
   stack([-ROOM.half + c, -ROOM.half + 2 * c], [back - c, back], panel, 2);
   stack([-ROOM.half + 2 * c, -ROOM.half + 3 * c], [back - c, back], panel, 1);
 
-  solids.push({ center: new THREE.Vector3(0, 0, 0.07), size: new THREE.Vector3(w, h, 0.2) });
   solids.push(...battens(layout));
-  const f = ROOM.fence;
-  const edge = (x: [number, number], s: [number, number], a: [number, number]) => block(x, s, a, null);
-  for (const sign of [-1, 1]) {
-    const span = (a: number, b: number): [number, number] => (sign > 0 ? [a, b] : [-b, -a]);
-    edge(span(outer, 1.7), [-0.05, 0.2], [-0.5, deck + wall]);
-    edge(span(1.7, w / 2), [-0.05, 0.2], [-0.5, deck + cage]);
-    edge(span(1.6, 1.7), [0.2, 0.75], [deck + wall, deck + cage]);
-    edge(span(LOFT.half + 0.05, 1.7), [0.7, 0.8], [deck + wall, deck + cage]);
-    edge(span(w / 2, w / 2 + f), [-h, 0.2], [-0.5, deck + cage]);
-  }
-  edge([-w / 2, w / 2], [-h - f, -h], [-0.5, deck + cage]);
+  const slab = cardOutline(layout).flatMap(([x, y]) => [new THREE.Vector3(x, y, -0.03), new THREE.Vector3(x, y, 0.17)]);
+
+  const corners = [
+    [-1, 1],
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+  ].map(([sx, sy], i) => {
+    const socket = new THREE.Group();
+    socket.position.set(sx * (w / 2 - CORNER.inset), sy * (h / 2 - CORNER.inset), -0.03);
+    socket.rotation.x = -Math.PI / 2;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.22, 8), toon({ color: STEEL }));
+    base.position.y = 0.11;
+    const glow = toon({ color: "gold", glow: 0.1 }) as (typeof bulbs)[number];
+    const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(CORNER.bulb, 1), glow);
+    bulb.position.y = 0.22 + CORNER.bulb * 0.9;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3 }));
+    halo.scale.setScalar(3.2);
+    halo.position.y = bulb.position.y;
+    socket.add(base, bulb, halo);
+    group.add(socket);
+    solids.push({ center: socket.position.clone().setZ(-0.03 - CORNER.post / 2), size: new THREE.Vector3(0.7, 0.7, CORNER.post) });
+    return { socket, bulb, glow, halo: halo.material as THREE.SpriteMaterial, index: i };
+  });
 
   const tag = new THREE.Group();
   const card = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.012), toon({ color: "moonlit", glow: 0.25 }));
@@ -132,8 +141,36 @@ export function buildStage(at: At, layout: CardLayout) {
   tag.rotation.set(0.35, 0, 0.4);
   group.add(tag);
 
-  return { group, solids, pivot, leaf, leafSolid, bulbs, star, spill, tag, mirror };
+  return { group, solids, slab, corners, pivot, leaf, leafSolid, bulbs, star, spill, tag, mirror };
 }
+
+export const CORNER = { inset: 3.2, bulb: 0.36, post: 0.95, reach: 1.5 };
+
+export function cardOutline(layout: CardLayout, segments = 6): [number, number][] {
+  const w = CARD_WIDTH[layout];
+  const h = CARD_HEIGHT[layout];
+  const r = Math.min(w, h) * 0.04;
+  const out: [number, number][] = [];
+  for (const [cx, cy, a0] of [
+    [w / 2 - r, h / 2 - r, 0],
+    [-w / 2 + r, h / 2 - r, Math.PI / 2],
+    [-w / 2 + r, -h / 2 + r, Math.PI],
+    [w / 2 - r, -h / 2 + r, (3 * Math.PI) / 2],
+  ])
+    for (let i = 0; i <= segments; i++) {
+      const a = a0 + (i / segments) * (Math.PI / 2);
+      out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  return out;
+}
+
+let halo: THREE.Texture | null = null;
+const haloTexture = () =>
+  (halo ??= radialTexture([
+    [0, "rgba(255,240,190,1)"],
+    [0.25, "rgba(255,207,63,0.55)"],
+    [1, "rgba(255,207,63,0)"],
+  ]));
 
 function starGeometry(radius: number) {
   const shape = new THREE.Shape();
