@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { HATCH_SHAFT } from "../../src/engine/props/hatchShaft";
 import { HATCH_SPEC, closeHatch, createHatch, turnWheel, isPassable, springBack, stepHatch, type Hatch, type HatchEvent } from "../../src/worlds/moon/hatch";
 
 const dt = 1 / 60;
@@ -111,5 +113,26 @@ describe("the hatch wheel without the key", () => {
       last = h.wheel;
     }
     expect(h.phase).toBe("swinging");
+  });
+});
+
+describe("the open hatch shaft", () => {
+  it("has nothing built around the mouth reaching in through its wall", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) as unknown as RenderingContext);
+    const { buildHatch } = await import("../../src/worlds/moon/scene/props");
+    const { group } = buildHatch();
+    vi.restoreAllMocks();
+    const p = new THREE.Vector3();
+    let inside = 0;
+    for (const child of group.children) {
+      if (!(child instanceof THREE.Mesh)) continue;
+      child.updateMatrix();
+      const pos = child.geometry.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(child.matrix);
+        if (p.y < HATCH_SHAFT.lip && Math.hypot(p.x, p.z) < HATCH_SHAFT.radius - 1e-4) inside++;
+      }
+    }
+    expect(inside).toBe(0);
   });
 });
