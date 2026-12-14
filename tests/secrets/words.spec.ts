@@ -426,17 +426,21 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("pocket-panel").locator("[data-song], [data-track]")).toHaveCount(0);
   });
 
-  test("high fives count up to rewards, and at a hundred the site says where the next one is", async ({ page }) => {
-    await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
+  test("high fives count up to rewards, and a rung with no prize message says where the next one is", async ({ page }) => {
+    const seed = (n: number) =>
+      page.evaluate((n) => {
+        localStorage.setItem("high-fives", String(n));
+        localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
+      }, n);
     await openHome(page);
+    await seed(24);
     const five = page.getByRole("button", { name: "High five" });
     await five.click();
-    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("looks") ?? "")).toContain("✋");
-    await page.evaluate(() => localStorage.setItem("high-fives", "99"));
-    await five.focus();
+    await expect(bottomMessage(page)).toHaveText("You got the Clappy Plant");
+    await seed(1599);
     await page.waitForTimeout(300);
-    await page.keyboard.press("Enter");
-    await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
+    await five.click();
+    await expect(bottomMessage(page)).toHaveText("Next thing at 6,400.");
   });
 
   for (const [id, prop] of [["glad", "sparkles"], ["rad", "shades"], ["grad", "cap"], ["sad", "cloud"]] as const)
