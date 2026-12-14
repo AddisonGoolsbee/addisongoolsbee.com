@@ -28,7 +28,6 @@ import {
   universe,
 } from "./live";
 import { takeover } from "../utils/takeover";
-import { keys } from "../secrets/keys";
 import { midWord } from "../secrets/typing";
 import { HOME_FINDS, home } from "./home";
 import Pouch from "./Pouch";
@@ -192,7 +191,7 @@ export default function Pocket() {
   return (
     <Show when={!past()}>
     <Show
-      when={snapshot().count > 0 || keys().size > 0}
+      when={snapshot().count > 0}
       fallback={
         <Portal
           useShadow
