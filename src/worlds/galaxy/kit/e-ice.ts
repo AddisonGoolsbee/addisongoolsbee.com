@@ -37,6 +37,9 @@ export function createIce(character: CharacterController, ice: Set<Body>, o: { t
   const fwd = new Vector3();
   const right = new Vector3();
   const wish = new Vector3();
+  const fall = new Vector3();
+  let air = false;
+  let kept = 0;
   let on = false;
   const carry = createCarry(character);
   let jumps = character.jumps;
@@ -53,15 +56,24 @@ export function createIce(character: CharacterController, ice: Set<Body>, o: { t
         v.copy(base).add(slide).addScaledVector(c.up, rise);
       }
       if (on && !c.grounded && slide.length() > ICE.carry) carry.start();
+      if (on) kept = slide.length();
       on = false;
       carry.step();
+      air = !c.grounded;
+      if (air) fall.copy(v);
+      else kept = 0;
       return;
     }
     carry.stop();
     normal.copy(c.ground!.normal);
     body.pointVelocity(c.body.position, base);
-    if (!on) slide.copy(v).sub(base).projectOnPlane(normal);
+    if (!on) {
+      slide.copy(air ? fall : v).sub(base).projectOnPlane(normal);
+      if (air && slide.length() < kept) slide.setLength(kept);
+    }
     on = true;
+    air = false;
+    kept = 0;
     c.world.gravityAt(c.body.position, g).projectOnPlane(normal);
     c.heading(fwd);
     right.crossVectors(fwd, c.up);
