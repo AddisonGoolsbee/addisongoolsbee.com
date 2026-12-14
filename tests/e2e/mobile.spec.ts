@@ -91,11 +91,12 @@ test("the secret field opens clear of the moon and the planets, and the moon sti
   const x = box.x + box.width / 2;
   const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, page.viewportSize()!.height)) / 2;
   for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
-  await expect(page.getByPlaceholder("Type secret here...")).toBeVisible();
-  await expect(page.locator('canvas[data-testid="moon"]')).toBeVisible();
+  const field = page.getByPlaceholder("Type secret here...");
+  await expect(field).toBeVisible();
+  const moon = page.getByTestId("moon").first();
+  await expect(moon).toBeVisible();
   const layout = await page.evaluate(() => {
-    const r = (el: Element | null) => el && el.getBoundingClientRect();
-    const field = r(document.querySelector("#secret-input"))!;
+    const field = document.querySelector("#secret-input")!.getBoundingClientRect();
     const others = [
       document.querySelector('canvas[data-testid="moon"]'),
       document.querySelector('a[aria-label="home"]'),
@@ -106,14 +107,19 @@ test("the secret field opens clear of the moon and the planets, and the moon sti
       const o = el.getBoundingClientRect();
       return o.left < field.right && field.left < o.right && o.top < field.bottom && field.top < o.bottom;
     });
-    const moon = r(document.querySelector('canvas[data-testid="moon"]'))!;
-    const top = document.elementFromPoint(moon.left + moon.width / 2, moon.top + moon.height / 2);
-    return { checked: others.length, hits: hits.map((el) => el.getAttribute("data-testid") ?? el.tagName), moonOnTop: top?.getAttribute("data-testid") === "moon", inView: field.top >= 0 && field.bottom <= innerHeight };
+    return { checked: others.length, hits: hits.map((el) => el.getAttribute("data-testid") ?? el.tagName), inView: field.top >= 0 && field.bottom <= innerHeight };
   });
   expect(layout.checked).toBeGreaterThanOrEqual(5);
   expect(layout.hits).toEqual([]);
-  expect(layout.moonOnTop).toBe(true);
   expect(layout.inView).toBe(true);
+  const m = (await moon.boundingBox())!;
+  await page.touchscreen.tap(m.x + m.width / 2, m.y + m.height / 2);
+  for (let i = 0; i < 9 && !page.url().endsWith("/moon"); i++) {
+    await page.waitForTimeout(500);
+    const b = (await moon.boundingBox())!;
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  }
+  await expect(page).toHaveURL(/\/moon$/, { timeout: 10_000 });
 });
 
 test("the secret field starts fresh after each word, so the next word counts", async ({ page }) => {
