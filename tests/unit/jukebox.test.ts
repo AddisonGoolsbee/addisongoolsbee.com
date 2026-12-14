@@ -17,7 +17,7 @@ const { SONGS: PULSEGRID } = await import("../../src/vendor/pulsegrid/songs");
 const { playNotes } = await import("../../src/features/jukebox/notes");
 const { nowPlaying, playSong, stopSong } = await import("../../src/features/jukebox/player");
 
-const STARTERS = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase"];
+const STARTERS = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade"];
 const ids = () => jukebox.songs().map((s) => s.id);
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
