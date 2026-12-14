@@ -10,6 +10,15 @@ export function pauseTouch(el: Element, on: boolean) {
 
 const takers = new Set<(x: number, y: number) => boolean>();
 
+const raised = new Map<object, number>();
+const raise = (owner: object, floor: number | null) => {
+  if (floor === null) raised.delete(owner);
+  else raised.set(owner, floor);
+  const html = document.documentElement;
+  html.toggleAttribute("data-touch-hud", raised.size > 0);
+  html.style.setProperty("--touch-floor", `${Math.max(0, ...raised.values())}px`);
+};
+
 export const onStick = (pointerId: number) => sticks.has(pointerId);
 
 export function takeTouch(wants: (x: number, y: number) => boolean) {
@@ -58,7 +67,9 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
     const on = shown && !paused;
     layer.style.opacity = on ? "1" : "0";
     jump.style.pointerEvents = on ? "" : "none";
+    raise(layer, on && layer.style.display !== "none" ? floor() : null);
   };
+  const floor = () => Math.ceil(layer.getBoundingClientRect().bottom - Math.min(base.getBoundingClientRect().top, actions.getBoundingClientRect().top)) + 12;
   const size = () => {
     const d = Math.min(STICK.max, Math.max(STICK.min, STICK.share * root.clientWidth));
     reach = d / 2;
@@ -86,6 +97,7 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return;
     layer.style.display = "";
+    fade();
     if (id >= 0 || !claim(e)) return;
     id = e.pointerId;
     size();
@@ -154,6 +166,7 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
     },
     dispose() {
       pads.delete(pad);
+      raise(layer, null);
       root.removeEventListener("pointerdown", onDown, true);
       sticks.delete(id);
       window.removeEventListener("pointermove", onMove);

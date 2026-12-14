@@ -1,0 +1,24 @@
+import QuadClap from "./QuadClap";
+import { RECORD } from "./rate";
+import { RECORD_VIDEO_URL } from "./constants";
+
+export default function SpeedClapPanel() {
+  return (
+    <div data-testid="speed-clap" class="mb-4">
+      <p class="mb-3">
+        The trick is the quad clap. One swing, four claps: my fingers land on my palm one after another, like a drumroll. Here's{" "}
+        <a href={RECORD_VIDEO_URL} class="link" target="_blank">
+          the video
+        </a>
+        .
+      </p>
+      <figure class="bg-moonlit-lo rounded-2xl px-4 pt-3 pb-2 mb-3">
+        <QuadClap class="block w-full max-w-[300px] mx-auto" />
+        <figcaption class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted text-center mt-1">One swing, four claps · 1/10 speed</figcaption>
+      </figure>
+      <p>
+        You can't quad clap a button, but two fingers beat one. Can you match my real-life clapping speed? {RECORD} a second, three seconds straight.
+      </p>
+    </div>
+  );
+}

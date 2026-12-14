@@ -41,7 +41,7 @@ describe("sandwich size", () => {
 const sound = vi.hoisted(() => ({ sample: vi.fn(), play: vi.fn() }));
 vi.mock("../../src/engine/sound", () => sound);
 const site = vi.hoisted(() => ({ ctx: null as unknown }));
-vi.mock("../../src/engine/audio/context", () => ({ siteAudio: () => site.ctx }));
+vi.mock("../../src/engine/audio/context", () => ({ siteAudio: () => site.ctx, muted: () => false }));
 
 describe("the goose", () => {
   afterEach(() => {

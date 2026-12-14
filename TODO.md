@@ -8,6 +8,7 @@ crontab -e -> \* \* \* \* \* osascript -e "set Volume 10" && say "a bomb has bee
 - Projects page
 - ~~Definitive color palette~~ (`src/palette.ts`)
 - ~~Custom font~~ (Fredoka and Nunito)
+- Speed Clapper: record video link (`RECORD_VIDEO_URL`) and a speed clapping GIF (`public/images/speed-clapper.gif`)
 
 ## Version 1.4
 

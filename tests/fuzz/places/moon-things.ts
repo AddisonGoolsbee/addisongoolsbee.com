@@ -28,5 +28,7 @@ export const MOON_THINGS: Thing[] = [
   { id: "top-billing", how: "use", after: "stage-door", changes: "the pocket gains the Top Billing star", done: () => pocket.has(FIND.star) },
   { id: "price-tag", how: "use", after: "line-foot", changes: "the pocket gains the price tag", done: () => pocket.has(FIND.tag) },
   { id: /^corner-\d$/, how: "use", after: "price-tag", changes: "the corner bulb on the back of the sign lights and stays lit", done: (_p, _w, id) => (window as unknown as { __moon: { finds(): { each: boolean[] } } }).__moon.finds().each[Number(id.slice(-1))] },
+  { id: "neighbor-door", how: "use", gated: "the neighbor's story decides whether a knock opens a talk, walked through in the neighbor e2e", changes: "you knock, and a talk bubble opens when the story has a line ready", done: () => false },
+  { id: "neighbor-intercom", how: "use", gated: "the neighbor's story decides whether a buzz opens a talk, walked through in the neighbor e2e", changes: "the intercom buzzes and glows, and a talk bubble opens when the story has a line ready", done: () => false },
   { id: "line-top", how: "use", after: "line-foot", changes: "the fly line carries you back down to the rope foot", done: (p) => p.status!().place === "rope" && p.status!().mode === "play" },
 ];
