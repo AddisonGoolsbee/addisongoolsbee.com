@@ -8,7 +8,7 @@ const tid = async (h, id) => {
 };
 const fives = (h) => h.page.evaluate(() => localStorage.getItem("high-fives"));
 const crack = (h) => h.page.evaluate(() => ({ crack: document.querySelector("[data-testid=moon]")?.dataset.crack, url: location.pathname }));
-const hfButton = async (h) => centre((await h.census()).find((i) => i.text === "High five"));
+const hfButton = async (h) => centre((await h.census()).find((i) => i.text === "Clap"));
 
 async function press(h, n, style, gap = 260) {
   const [x, y] = await hfButton(h);
@@ -47,7 +47,7 @@ async function highfive(h) {
       await h.sleep(900);
       await h.shot("hf" + n);
       const t = await h.text();
-      h.mark("hf " + n, { fives: await fives(h), text: t.slice(t.indexOf("High five") - 120, t.indexOf("High five") + 260) });
+      h.mark("hf " + n, { fives: await fives(h), text: t.slice(t.indexOf("Clap") - 120, t.indexOf("Clap") + 260) });
     }
   }
   await h.sleep(3000);

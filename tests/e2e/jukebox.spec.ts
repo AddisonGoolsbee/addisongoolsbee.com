@@ -42,7 +42,7 @@ test("the speaker gives way to a jukebox on the hundred rung", async ({ page }) 
   await page.mouse.click(10, 500);
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
   await expect(jukebox(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   await expect(jukebox(page)).toBeVisible();
   await expect(page.getByTestId("sound-toggle")).toHaveCount(0);
   const j = (await jukebox(page).boundingBox())!;

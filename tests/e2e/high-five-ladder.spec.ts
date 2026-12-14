@@ -2,10 +2,10 @@ import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } f
 import { openHome, secretMessage } from "../support/site";
 import type { Page, Route } from "@playwright/test";
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const found = (page: Page, id: string) => page.evaluate((id) => (window as any).__pocket.found(id) as boolean, id);
 const mine = (page: Page) => page.getByTestId("my-high-fives");
-const global = (page: Page, n: number) => page.getByText(`${n.toLocaleString("en-US")} global high fives`);
+const global = (page: Page, n: number) => page.getByText(`${n.toLocaleString("en-US")} global claps`);
 const stored = (page: Page) => page.evaluate(() => Number(localStorage.getItem("high-fives")));
 const from = (page: Page, n: number) =>
   page.addInitScript((n) => {

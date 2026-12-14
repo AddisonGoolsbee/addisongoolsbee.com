@@ -110,8 +110,8 @@ export function player(page: Page) {
       return n;
     },
     async highFives(n: number) {
-      const box = await page.getByRole("button", { name: "High five", exact: true }).boundingBox();
-      if (!box) throw new Error("no High five button");
+      const box = await page.getByRole("button", { name: "Clap", exact: true }).boundingBox();
+      if (!box) throw new Error("no Clap button");
       await p.move(box.x + box.width / 2, box.y + box.height / 2);
       for (let i = 0; i < n; i++) {
         await page.mouse.down();

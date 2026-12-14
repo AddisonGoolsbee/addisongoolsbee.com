@@ -3,7 +3,7 @@ import { test, expect } from "../support/fixtures";
 import { nameEl, openHome, portraits } from "../support/site";
 import { RECORD_VIDEO_URL, SPEED_CLAP_GIF } from "../../src/features/speedclap/constants";
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const clock = (page: Page) => page.getByTestId("clap-clock");
 const audience = (page: Page) => page.getByTestId("audience");
 const from = (page: Page, n: number, found: string[] = []) =>

@@ -62,7 +62,7 @@ test("the first press opens one context and every nav button sounds on hover and
 
 test("the High five claps through the shared layer and the name boops", async ({ page }) => {
   await openHome(page);
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   await expectFired(page, "/sounds/clap.mp3");
   await nameEl(page).click();
   await expectFired(page, "name");
@@ -214,7 +214,7 @@ const autoplayRule = () => {
   };
 };
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 
 for (const [device, use] of [
   ["a desktop", {}],

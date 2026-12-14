@@ -69,7 +69,7 @@ for (const [label, size] of [
     await page.getByTestId("easter-eggs").click();
     await landed(page, "Have you found the secrets tab?");
 
-    await page.getByRole("button", { name: "High five" }).click();
+    await page.getByRole("button", { name: "Clap", exact: true }).click();
     await landed(page, "You got the Clappy Plant");
     await landed(page, "Clappy Plant");
 

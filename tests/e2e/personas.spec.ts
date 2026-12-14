@@ -3,7 +3,7 @@ import { test, expect } from "../support/fixtures";
 import { nameEl, openHome, waitForEntrance } from "../support/site";
 
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const pocketHost = (page: Page) => page.getByTestId("pocket");
 
 const wear = (page: Page, props: string[]) =>

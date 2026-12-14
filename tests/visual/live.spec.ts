@@ -15,7 +15,7 @@ for (const [device, options] of Object.entries(viewports)) {
         page,
         async () => {
           await expect(page.getByTestId("name")).toBeVisible();
-          await expect(page.getByText("1,234 global high fives")).toBeVisible();
+          await expect(page.getByText("1,234 global claps")).toBeVisible();
           await expect(page.getByTestId("particle-portrait")).toHaveAttribute("data-portrait", "plain");
         },
         settledCanvases,

@@ -59,7 +59,7 @@ test("a hundred and two thousand four hundred high fives mail a noise complaint"
     localStorage.setItem("high-fives-seal", ((102399 + 1) * 7919).toString(36));
   });
   await openHome(page);
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   const letter = page.getByTestId("neighbor-letter");
   await expect(letter).toHaveAttribute("data-letter", "complaint");
   await expect(secretMessage(page)).toHaveText("Something came in the mail.");
@@ -80,7 +80,7 @@ test("a visitor already past both rungs gets the complaint on the next press and
   });
   await openHome(page);
   const letter = page.getByTestId("neighbor-letter");
-  const press = page.getByRole("button", { name: "High five" });
+  const press = page.getByRole("button", { name: "Clap", exact: true });
   await press.click();
   await expect(letter).toHaveAttribute("data-letter", "complaint");
   await expect(letter).toHaveAttribute("data-phase", "open", { timeout: 6_000 });

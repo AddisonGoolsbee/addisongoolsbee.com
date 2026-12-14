@@ -78,7 +78,7 @@ test("twelve High fives leave the face in pieces, and typing 'normalize' brings 
   await openHome(page);
   await waitForEntrance(page);
   const photo = await faceShot(page);
-  const five = page.getByRole("button", { name: "High five" });
+  const five = page.getByRole("button", { name: "Clap", exact: true });
   for (let i = 0; i < 12; i++) await five.click();
   const canvas = page.getByTestId("particle-portrait");
   await expect(canvas).toHaveAttribute("data-portrait", "particles", { timeout: 10_000 });
