@@ -67,7 +67,7 @@ export const gust: Planet = {
     perch(COURSE.ledge, 7, 3);
     perch(COURSE.landing, 3.4, 3.4);
     perch(COURSE.summit, 3, 3);
-    for (const s of COURSE.tiles) kit.crumb(s, east, 1.4, 1.4, { tint: "paper-dim", delay: VANE.delay });
+    COURSE.tiles.forEach((s, i) => (i === 1 ? perch(s, 1.6, 1.6) : kit.crumb(s, east, 1.4, 1.4, { tint: "paper-dim", delay: VANE.delay })));
     for (const s of COURSE.runway) kit.crumb(s, east, 1.4, 1.4, { tint: "paper-dim", delay: VANE.delay });
 
     const bellowsAt = COURSE.bellows;
