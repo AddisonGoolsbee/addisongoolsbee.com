@@ -46,6 +46,23 @@ describe("the offline loudness engine", () => {
     for (const [type, f, lufs] of chrome) expect(level(await tone(null, type, f)).lufs).toBeCloseTo(lufs, 1);
   });
 
+  it("starts a triangle in sine phase, so a sine and a triangle at one pitch add up as they do in Chrome", async () => {
+    const pair = (types: OscillatorType[]) =>
+      capture(() => {
+        for (const type of types) {
+          const o = ctx.createOscillator();
+          o.type = type;
+          o.frequency.value = 220;
+          const g = ctx.createGain();
+          g.gain.value = 0.1;
+          o.connect(g).connect(ctx.ui);
+          o.start();
+          o.stop(ctx.currentTime + 1);
+        }
+      }, 1.2);
+    expect(level(await pair(["sine", "triangle"])).lufs - level(await pair(["sine"])).lufs).toBeCloseTo(5.17, 1);
+  });
+
   it("meters stereo as the mean of the channel powers", () => {
     const x = Float32Array.from({ length: 44100 }, (_, i) => 0.1 * Math.sin((2 * Math.PI * 1000 * i) / 44100));
     const silent = new Float32Array(x.length);

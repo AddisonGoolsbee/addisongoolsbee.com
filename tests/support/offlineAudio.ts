@@ -236,7 +236,7 @@ class Oscillator extends Source {
         const x = p * TABLE;
         const k = Math.floor(x);
         out[i] = table[k] + (table[k + 1] - table[k]) * (x - k);
-      } else out[i] = this.type === "triangle" ? 1 - 4 * Math.abs(p - 0.5) : Math.sin(2 * Math.PI * p);
+      } else out[i] = this.type === "triangle" ? 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5) : Math.sin(2 * Math.PI * p);
       this.phase = (p + (this.f[i] * 2 ** (this.d[i] / 1200)) / sr) % 1;
       if (this.phase < 0) this.phase += 1;
     }
