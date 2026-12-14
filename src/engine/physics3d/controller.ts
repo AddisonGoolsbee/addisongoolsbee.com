@@ -358,7 +358,9 @@ export class CharacterController {
 
   teleport(feet: Vector3, up?: Vector3) {
     if (up) {
-      this.up.copy(up).normalize();
+      aim.copy(up).normalize();
+      if (this.forward.clone().projectOnPlane(aim).lengthSq() < 1e-6) this.forward.applyQuaternion(turnQ.setFromUnitVectors(this.up, aim));
+      this.up.copy(aim);
       this.forward.projectOnPlane(this.up).normalize();
     }
     this.body.teleport(feet.clone().addScaledVector(this.up, this.ride), frameQuaternion(this.up, this.forward));
