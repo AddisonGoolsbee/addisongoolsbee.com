@@ -2,7 +2,7 @@ import { AdditiveBlending, BoxGeometry, ConeGeometry, Group, IcosahedronGeometry
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, frameQuaternion, sphere, zone, type Body, type Shape } from "../../../engine/physics3d";
 import { color, faceted, paint, rock, toon, withOutline } from "../../../engine/style";
-import { createIce } from "../kit/e-ice";
+import { createCarry, createIce } from "../kit/e-ice";
 import { G, dir, perpendicular, rotateDir } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { WICK } from "../layout";
@@ -16,7 +16,7 @@ export const NORTH = AWAY.clone().cross(MINOR).normalize();
 const SOUTH_EAST = MINOR.clone();
 
 export const SPIRE = { height: 10.5, width: 1.4, top: 3, steps: 7, rise: 1.3, out: 2.4, step: 1.6, turn: Math.PI / 3 };
-export const CHUTE = { from: Math.PI / 2 + 0.14, to: Math.PI + 0.37, lip: 4.8, kick: 0.5, width: 2.4, thick: 0.3, segments: 10, gaps: [3, 6], step: 1.4, top: 10.5, drag: 0.03, need: 5, fling: 7, lift: 3 };
+export const CHUTE = { from: Math.PI / 2 + 0.14, to: Math.PI + 0.37, lip: 4.8, kick: 0.5, width: 2.4, thick: 0.3, segments: 20, gaps: [4, 16], gap: 2, step: [1.4, 1.6], top: 10.5, drag: 0.03, need: 5, fling: 7, lift: 3 };
 export const SPIKES = { inner: 0.65, outer: 1.12, height: 3.1 };
 export const SHRINE = { tilt: 0.2, pillar: 1 };
 
@@ -37,13 +37,17 @@ export const homeOpen = (t: number) => {
 };
 
 export const chuteDir = (theta: number, out = new Vector3()) => out.copy(NORTH).multiplyScalar(Math.cos(theta)).addScaledVector(AWAY, Math.sin(theta)).normalize();
-const LAST = CHUTE.from + ((CHUTE.to - CHUTE.from) * (CHUTE.segments - 1)) / CHUTE.segments;
-export const chuteHeight = (theta: number) => SPIRE.height + ((CHUTE.lip - SPIRE.height) * (Math.min(theta, LAST) - CHUTE.from)) / (LAST - CHUTE.from) + (theta > LAST ? (CHUTE.kick * (theta - LAST)) / (CHUTE.to - LAST) : 0);
+const LAST = CHUTE.from + (CHUTE.to - CHUTE.from) * 0.9;
+const RISE = CHUTE.step.reduce((a, b) => a + b, 0);
+const segmentOf = (theta: number) => Math.floor(((theta - CHUTE.from) * CHUTE.segments) / (CHUTE.to - CHUTE.from));
+const inGap = (i: number) => CHUTE.gaps.some((g) => i >= g && i < g + CHUTE.gap);
+const terrace = (theta: number, i: number) => CHUTE.gaps.reduce((r, g, k) => (g + CHUTE.gap <= i ? r + CHUTE.step[k] : r), 0) - (RISE * (theta - CHUTE.from)) / (CHUTE.to - CHUTE.from);
+export const chuteHeight = (theta: number, i = segmentOf(theta)) => SPIRE.height + ((CHUTE.lip - SPIRE.height) * (Math.min(theta, LAST) - CHUTE.from)) / (LAST - CHUTE.from) + (theta > LAST ? (CHUTE.kick * (theta - LAST)) / (CHUTE.to - LAST) : 0) + terrace(theta, i);
 const chuteTheta = (p: Vector3) => {
   const th = Math.atan2(p.dot(AWAY), p.dot(NORTH));
   return th < -1 ? th + 2 * Math.PI : th;
 };
-export const chutePoint = (theta: number) => chuteDir(theta).multiplyScalar(THAW.shell + chuteHeight(theta));
+export const chutePoint = (theta: number, i = segmentOf(theta)) => chuteDir(theta).multiplyScalar(THAW.shell + chuteHeight(theta, i));
 
 const FROM_WICK_SIDE = AWAY.clone().negate();
 export const spiked = (d: Vector3) => {
@@ -79,11 +83,11 @@ export function chuteParts() {
   const parts: { offset: Vector3; q: Quaternion; length: number }[] = [];
   const n = CHUTE.segments;
   for (let i = 0; i < n; i++) {
-    if (CHUTE.gaps.includes(i)) continue;
+    if (inGap(i)) continue;
     const t0 = CHUTE.from + ((CHUTE.to - CHUTE.from) * i) / n;
     const t1 = CHUTE.from + ((CHUTE.to - CHUTE.from) * (i + 1)) / n;
-    const a = chutePoint(t0).addScaledVector(chuteDir(t0), CHUTE.gaps.includes(i - 1) ? CHUTE.step : 0);
-    const b = chutePoint(t1);
+    const a = chutePoint(t0, i);
+    const b = chutePoint(t1, i);
     const forward = b.clone().sub(a).normalize();
     const radial = a.clone().add(b).normalize();
     const up = radial.clone().addScaledVector(forward, -radial.dot(forward)).normalize();
@@ -123,6 +127,7 @@ export const thaw: Planet = {
 
     const ice = new Set<Body>();
     const glide = createIce(b.character, ice, { top: CHUTE.top, drag: CHUTE.drag });
+    const flung = createCarry(b.character);
     let frozen = false;
     const freeze = () => {
       if (frozen) return;
@@ -140,6 +145,7 @@ export const thaw: Planet = {
       for (const p of parts) p.body = null;
       ice.clear();
       glide.reset();
+      flung.stop();
     };
     freeze();
 
@@ -231,6 +237,7 @@ export const thaw: Planet = {
       if (!hot && melt < 0.5) freeze();
       place();
       glide.step(h);
+      flung.step();
       const feet = b.character.feet.sub(center);
       const th = chuteTheta(feet);
       const near = frozen && th >= CHUTE.to - 0.05 && th < CHUTE.to + 0.3;
@@ -242,6 +249,7 @@ export const thaw: Planet = {
         const fast = v.clone().sub(base).projectOnPlane(up).length() >= CHUTE.need;
         if (fast && above > -0.6 && above < 4.5 && Math.abs(feet.dot(MINOR)) < CHUTE.width / 2 + 0.6) {
           v.copy(base).addScaledVector(chuteDir(CHUTE.to + Math.PI / 2).projectOnPlane(up).normalize(), CHUTE.fling).addScaledVector(up, CHUTE.lift);
+          flung.start();
           b.note("thaw:fling");
         }
       }
