@@ -362,6 +362,7 @@ export function* buildAntechamber(glowTex: THREE.Texture) {
     if (facing >= 0) b.tri(a, c, d, paint, 0.55);
     else b.tri(a, d, c, paint, 0.55);
   }
+  yield;
 
   const yaw = Math.atan2(muralAim[2] - muralEye[2], muralAim[0] - muralEye[0]);
   const side: [number, number] = [-Math.sin(yaw) * 0.14, Math.cos(yaw) * 0.14];
@@ -369,6 +370,7 @@ export function* buildAntechamber(glowTex: THREE.Texture) {
   footprint(b, footprints.x + side[0], footprints.z + side[1], yaw, paint);
 
   mushroomCaps.forEach((m) => mushroom(b, m));
+  yield;
   lamps.forEach((l, i) => lamp(b, lampWorld[i], l.angle));
   yield;
 

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
 import { nameEl, openHome, secretMessage } from "../support/site";
 import { audioReleased, markWorldBus } from "../support/audio";
+import { realm } from "../support/realm";
 
 type Hooks = NonNullable<Window["__vault"]>;
 
@@ -430,11 +431,17 @@ test.describe("vault", () => {
     await expect(vault(page)).toHaveAttribute("data-area", "archive");
     await expect(vault(page)).toHaveAttribute("data-lock", "open");
     await expect.poll(async () => (await state(page)).cabinet).toBeGreaterThan(0.6);
+    const first = (await realm(page)).frame;
+    const inside = async () => {
+      const at = await hooks(page, (v) => v.where());
+      return Math.hypot(at.x, at.z + 16.6) < 6.5;
+    };
     await page.keyboard.down("KeyW");
-    await page.waitForTimeout(1500);
+    while (!(await inside())) {
+      expect((await realm(page)).frame - first, "walks into the archive within 240 frames").toBeLessThan(240);
+      await page.waitForTimeout(100);
+    }
     await page.keyboard.up("KeyW");
-    const at = await hooks(page, (v) => v.where());
-    expect(Math.hypot(at.x, at.z + 16.6)).toBeLessThan(6.5);
   });
 
   for (const route of ["/v0_1"]) {

@@ -25,7 +25,7 @@ void main() {
   gl_FragColor = vec4(vColor * a * 0.16, 1.0);
 }`;
 
-function moonOf(kit: Kit) {
+function* moonOf(kit: Kit) {
   const g = new IcosahedronGeometry(1, 14);
   const pos = g.getAttribute("position");
   const d = new Vector3();
@@ -34,8 +34,11 @@ function moonOf(kit: Kit) {
     d.multiplyScalar(surfaceRadius([d.x, d.y, d.z]));
     pos.setXYZ(i, d.x, d.y, d.z);
   }
+  yield;
+  const flat = faceted(g);
+  yield;
   const crater = color("paper-dim").multiplyScalar(0.9);
-  const moon = withOutline(new Mesh(paint(faceted(g), "moon", 0.05, (c) => (isCraterFloor(c.clone().normalize().toArray()) ? crater : null)), kit.lit));
+  const moon = withOutline(new Mesh(paint(flat, "moon", 0.05, (c) => (isCraterFloor(c.clone().normalize().toArray()) ? crater : null)), kit.lit));
   moon.position.copy(MOON.center);
   moon.quaternion.copy(MOON_TURN);
 
@@ -48,15 +51,17 @@ function moonOf(kit: Kit) {
   return [moon, ring, beam];
 }
 
-export function createBackdrop(kit: Kit) {
+export function* growBackdrop(kit: Kit) {
   const group = new Group();
   const far = stars(1600, 700, 7);
   const near = stars(500, 380, 3);
   (near.material as { size: number }).size = 2.2;
   group.add(far, near);
+  yield;
 
-  const moon = moonOf(kit);
+  const moon = yield* moonOf(kit);
   group.add(...moon);
+  yield;
 
   const n = 90;
   const pos = new Float32Array(n * 3);
