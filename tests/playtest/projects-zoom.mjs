@@ -259,7 +259,7 @@ async function run(width, height, phone) {
   await page.goto(`${base}/`);
   await page.getByTestId("blurb").waitFor();
   await page.waitForTimeout(1500);
-  await record("10-reduced-out", () => press(projectsLink), 1500);
+  await record("10-reduced-out", () => press(projectsLink), 3000);
   await shotReady();
   await record("11-reduced-in", () => press(page.getByTestId("projects-home")), 1000);
   await homeBack();
