@@ -69,7 +69,7 @@ export const sounds = {
         tone(ctx, out, t, "sawtooth", 900, 600, 0.03, 0.09);
         return tone(ctx, out, t + 0.12, "sawtooth", 850, 560, 0.025, 0.08);
       }
-      if (kind === "twitch") return hiss(ctx, out, t, 1800, 2, 0.06, 0.06);
+      if (kind === "twitch") return hiss(ctx, out, t, 1800, 2, 0.065, 0.06);
       return tone(ctx, out, t, "sine", 1046.5, 1000, 0.05, 0.25);
     }, kind === "crow" ? 17 : kind === "twitch" ? 25 : 10),
   bang: (pitch: number) =>

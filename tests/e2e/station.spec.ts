@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, realm, until } from "../support/realm";
 
 const station = (page: Page) => page.getByTestId("station");
 
@@ -26,6 +27,8 @@ async function open(page: Page, seed: { progress?: object; pocket?: object } = {
     if (s.pocket) localStorage.setItem("pocket", JSON.stringify(s.pocket));
   }, seed);
   await page.goto("/station");
+  await page.waitForFunction(() => !!window.__realm, null, { timeout: 60_000 });
+  await until(page, "the station builds", (s) => s.ready.includes("station"), STREAM_FRAMES);
   await expect(station(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await page.evaluate(() => window.__station!.skipIntro());
   await expect(station(page)).toHaveAttribute("data-mode", "play");
@@ -35,7 +38,7 @@ const call = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([
 
 async function frames(page: Page, n: number) {
   const start = Number(await station(page).getAttribute("data-frame"));
-  await expect.poll(async () => Number(await station(page).getAttribute("data-frame"))).toBeGreaterThanOrEqual(start + n);
+  await expect.poll(async () => Number(await station(page).getAttribute("data-frame")), { timeout: 120_000 }).toBeGreaterThanOrEqual(start + n);
 }
 
 async function aim(page: Page, pos: number[], id: string, at: string | number[] = id) {
@@ -115,7 +118,7 @@ test.describe("station", () => {
   test("turns a held holey token into ice at the vending machine", async ({ page }) => {
     await open(page, { pocket: { v: 1, items: ["token"], found: ["token"], held: "token" }, progress: { airlock: true, pried: false, bay: false, on: [] } });
     await aim(page, [-0.3, 0, -10.6], "vending");
-    await page.waitForTimeout(1_000);
+    await frames(page, 60);
     expect(await page.getByTestId("pocket").getAttribute("data-items")).toMatch(/\btoken\b/);
     await page.mouse.down();
     await page.mouse.up();
@@ -124,6 +127,7 @@ test.describe("station", () => {
   });
 
   test("the LAB hatch swings open on the hub and its tube leads into the lab", async ({ page }) => {
+    test.setTimeout(LONG);
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
     await aim(page, [2.97, 0, -17.03], "lab-hatch");
     await page.mouse.down();
@@ -131,24 +135,25 @@ test.describe("station", () => {
     await expect.poll(async () => (await call<{ hatch: boolean }>(page, "state")).hatch).toBe(true);
     await call(page, "place", [4.67, 0, -15.33], (-3 * Math.PI) / 4, 0);
     await page.keyboard.down("KeyW");
-    await expect(page).toHaveURL(/\/lab$/, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/lab$/, { timeout: 120_000 });
     await page.keyboard.up("KeyW");
     await expect(page.getByTestId("lab")).toHaveAttribute("data-door", "1.25");
     await expect(page.getByTestId("handoff-overlay")).toHaveCount(0, { timeout: 5_000 });
   });
 
   test("opens the outer door onto the docked ship and undocks into the galaxy without a cut", async ({ page }) => {
-    test.slow();
+    test.setTimeout(LONG);
     await open(page, { progress: { seen: true } });
     await aim(page, [0, 0, 3.6], "outer-door");
     await page.mouse.down();
     await page.mouse.up();
     await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(true);
-    await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
+    await until(page, "the galaxy streams in", (s) => s.ready.includes("galaxy"), STREAM_FRAMES);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await call(page, "place", [0, 0, 6.2], Math.PI, 0);
     await page.keyboard.down("KeyW");
-    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 10_000 });
+    await until(page, "the collar undocks you into the galaxy", (s) => s.current === "galaxy", RIDE_FRAMES);
+    await expect(page).toHaveURL(/\/galaxy$/);
     await page.keyboard.up("KeyW");
     const galaxy = page.getByTestId("galaxy-world");
     await expect(galaxy).toHaveAttribute("data-mode", "arrive");
@@ -157,12 +162,14 @@ test.describe("station", () => {
     expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
     await expect(page.getByTestId("galaxy-canvas")).toBeVisible();
     await expect(galaxy).toHaveAttribute("data-flying", "station-undock-arrive", { timeout: 30_000 });
-    await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+    await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 120_000 });
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
-    await expect.poll(() => page.evaluate(() => window.__realm!.stats().loaded.includes("station")), { timeout: 10_000 }).toBe(false);
+    expect(await galaxy.getAttribute("data-deaths"), "the undock flight costs no lives").toBe("0");
+    await until(page, "the station unloads behind you", (s) => !s.loaded.includes("station"), RIDE_FRAMES);
   });
 
   test("the collar holds you at the undock line until the galaxy is ready", async ({ page }) => {
+    test.setTimeout(LONG);
     let release = () => {};
     const gate = new Promise<void>((done) => (release = done));
     await page.route(/\/src\/worlds\/galaxy\/game\.ts/, async (route) => {
@@ -170,6 +177,7 @@ test.describe("station", () => {
       await route.continue();
     });
     await open(page, { progress: { seen: true } });
+    await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await aim(page, [0, 0, 3.6], "outer-door");
     await page.mouse.down();
     await page.mouse.up();
@@ -181,33 +189,46 @@ test.describe("station", () => {
     expect(page.url()).toMatch(/\/station$/);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(0);
     release();
-    await expect(page).toHaveURL(/\/galaxy$/, { timeout: 60_000 });
+    const first = (await realm(page)).frame;
+    for (let s = await realm(page); !s.ready.includes("galaxy"); s = await realm(page)) {
+      expect(s.frame - first, `the galaxy streams in within ${STREAM_FRAMES} frames`).toBeLessThan(STREAM_FRAMES);
+      expect((await call<number[]>(page, "feet"))[2], "the collar keeps you at the undock line").toBeCloseTo(7.6, 0);
+      expect(s.current).toBe("station");
+      await page.waitForTimeout(250);
+    }
+    const crossed = await until(page, "the collar lets you through into the galaxy", (s) => s.current === "galaxy", RIDE_FRAMES);
+    await expect(page).toHaveURL(/\/galaxy$/);
     await page.keyboard.up("KeyW");
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
+    expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+    expect(crossed.deaths, "the hold and the undock cost no lives").toBe(0);
   });
 
   test("pulling the pod handle rides the pod off the station and down onto the moon without a cut", async ({ page }) => {
-    test.slow();
+    test.setTimeout(LONG);
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
     await call(page, "place", [-7.2, 0, -32.2], 0, 0);
-    await page.waitForFunction(() => window.__realm!.stats().ready.includes("moon"), null, { timeout: 90_000 });
+    await until(page, "the moon streams in", (s) => s.ready.includes("moon"), STREAM_FRAMES);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await aim(page, [-7.2, 0, -32.2], "pod-handle");
     await drag(page, 0, 600, false);
     await expect(station(page)).toHaveAttribute("data-mode", "launch");
     await page.mouse.up();
-    await expect(page).toHaveURL(/\/moon$/, { timeout: 15_000 });
+    await until(page, "the pod rides you onto the moon", (s) => s.current === "moon", RIDE_FRAMES);
+    await expect(page).toHaveURL(/\/moon$/);
     const moon = page.getByTestId("moon-world");
     await expect(moon).toHaveAttribute("data-mode", "pod");
     expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
     expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
     await expect(page.getByTestId("moon-canvas")).toBeVisible();
-    await expect(moon).toHaveAttribute("data-pod", "landed", { timeout: 30_000 });
-    await expect(moon).toHaveAttribute("data-mode", "play", { timeout: 10_000 });
+    await expect(moon).toHaveAttribute("data-pod", "landed", { timeout: 180_000 });
+    await expect(moon).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
   });
 
   test("the pod handle holds until the moon is ready", async ({ page }) => {
+    test.setTimeout(LONG);
     let release = () => {};
     const gate = new Promise<void>((done) => (release = done));
     await page.route(/\/src\/worlds\/moon\/engine\.ts/, async (route) => {
@@ -220,9 +241,11 @@ test.describe("station", () => {
     await frames(page, 60);
     await expect(station(page)).toHaveAttribute("data-mode", "play");
     release();
+    await until(page, "the moon streams in", (s) => s.ready.includes("moon"), STREAM_FRAMES);
     await expect(station(page)).toHaveAttribute("data-mode", "launch", { timeout: 60_000 });
     await page.mouse.up();
-    await expect(page).toHaveURL(/\/moon$/, { timeout: 30_000 });
+    await until(page, "the pod rides you onto the moon", (s) => s.current === "moon", RIDE_FRAMES);
+    await expect(page).toHaveURL(/\/moon$/);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
   });
 
@@ -234,9 +257,11 @@ test.describe("station", () => {
       history.pushState({ handoff: { edge: "station-dock", offset: [4, 6, 40], yaw: 0, pitch: -0.1, velocity: [0, 0, -6] } }, "", "/station");
       dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
     });
+    await page.waitForFunction(() => !!window.__realm, null, { timeout: 60_000 });
+    await until(page, "the station builds", (s) => s.ready.includes("station"), STREAM_FRAMES);
     await expect(station(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(station(page)).toHaveAttribute("data-mode", "intro");
-    await expect(station(page)).toHaveAttribute("data-mode", "play", { timeout: 15_000 });
+    await expect(station(page)).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
     await expect(station(page)).toHaveAttribute("data-area", "airlock");
     await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(false);
   });

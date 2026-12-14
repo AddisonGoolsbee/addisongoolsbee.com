@@ -265,12 +265,21 @@
   padding: 22px;
   color: var(--c-ink);
 }
-.nb-pc-message {
+.nb-pc-words {
   align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transform: rotate(-4deg);
+}
+.nb-pc-message {
   font-size: clamp(1.4rem, 5vw, 2.1rem);
   font-weight: 600;
   line-height: 1.15;
-  transform: rotate(-4deg);
+}
+.nb-pc-door {
+  font: 600 clamp(0.9rem, 3.2vw, 1.1rem) / 1.25 Fredoka, sans-serif;
+  color: color-mix(in srgb, var(--c-ink) 72%, transparent);
 }
 .nb-pc-rule {
   background: color-mix(in srgb, var(--c-ink) 12%, transparent);

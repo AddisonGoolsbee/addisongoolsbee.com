@@ -7,11 +7,11 @@ import { openHome } from "../support/site";
 
 declare global {
   interface Window {
-    __tap: { rate: number; now: () => number; chunks: { t: number; d: number[] }[] };
+    __tap: { rate: number; now: () => number; chunks: { t: number; d: number[][] }[] };
   }
 }
 
-const TARGET = { feedback: -32, impact: -30, ambience: -36 };
+const TARGET = { tick: -40, feedback: -32, impact: -30, ambience: -36 };
 const TOLERANCE = 3;
 
 function tap() {
@@ -30,10 +30,12 @@ function tap() {
     const r = connect.call(this, dest, ...rest);
     if (dest instanceof AudioDestinationNode && this.context === site && !tapped.has(this)) {
       tapped.add(this);
-      const proc = this.context.createScriptProcessor(2048, 1, 1);
+      const proc = this.context.createScriptProcessor(2048, 2, 2);
+      proc.channelCount = 2;
+      proc.channelCountMode = "explicit";
       proc.onaudioprocess = (e) => {
-        const d = e.inputBuffer.getChannelData(0);
-        window.__tap.chunks.push({ t: e.playbackTime - d.length / e.inputBuffer.sampleRate, d: Array.from(d) });
+        const b = e.inputBuffer;
+        window.__tap.chunks.push({ t: e.playbackTime - b.length / b.sampleRate, d: [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))] });
       };
       connect.call(this, proc);
       connect.call(proc, dest);
@@ -43,24 +45,25 @@ function tap() {
   } as typeof AudioNode.prototype.connect;
 }
 
-function wav(name: string, x: Float32Array, rate: number) {
+function wav(name: string, x: Float32Array[], rate: number) {
   const dir = process.env.LOUDNESS_LIVE_OUT;
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
-  const b = Buffer.alloc(44 + x.length * 2);
+  const n = x[0].length;
+  const b = Buffer.alloc(44 + n * 4);
   b.write("RIFF", 0);
-  b.writeUInt32LE(36 + x.length * 2, 4);
+  b.writeUInt32LE(36 + n * 4, 4);
   b.write("WAVEfmt ", 8);
   b.writeUInt32LE(16, 16);
   b.writeUInt16LE(1, 20);
-  b.writeUInt16LE(1, 22);
+  b.writeUInt16LE(2, 22);
   b.writeUInt32LE(rate, 24);
-  b.writeUInt32LE(rate * 2, 28);
-  b.writeUInt16LE(2, 32);
+  b.writeUInt32LE(rate * 4, 28);
+  b.writeUInt16LE(4, 32);
   b.writeUInt16LE(16, 34);
   b.write("data", 36);
-  b.writeUInt32LE(x.length * 2, 40);
-  x.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
+  b.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x[c][i])) * 32767), 44 + i * 4 + c * 2);
   writeFileSync(join(dir, `${name}.wav`), b);
 }
 
@@ -70,14 +73,14 @@ async function heard(page: Page, name: string, from: number, seconds: number) {
   await expect.poll(() => page.evaluate((end) => window.__tap.chunks.some((c) => c.t > end), from + seconds), { timeout: 20_000 }).toBe(true);
   const { rate, d } = await page.evaluate(
     ([a, b]) => {
-      const d: number[] = [];
-      for (const c of window.__tap.chunks) if (c.t >= a && c.t < b) d.push(...c.d);
+      const d: number[][] = [[], []];
+      for (const c of window.__tap.chunks) if (c.t >= a && c.t < b) c.d.forEach((ch, k) => d[k].push(...ch));
       return { rate: window.__tap.rate, d };
     },
     [from, from + seconds],
   );
-  expect(d.length, "page audio was recorded").toBeGreaterThan(rate * seconds * 0.8);
-  const x = Float32Array.from(d);
+  expect(d[0].length, "page audio was recorded").toBeGreaterThan(rate * seconds * 0.8);
+  const x = d.map((ch) => Float32Array.from(ch));
   wav(name, x, rate);
   return level(x, rate);
 }
@@ -172,6 +175,12 @@ const BURSTS: Record<string, Hit> = {
   "divot putts": [0, 0.7, 1.4, 2.1, 2.8].flatMap((t): Hit => [[t, "jump"], [t + 0.25, "spin"], [t + 0.25, "divot:hit:putt"]]),
 };
 
+const gateCycle = (at: number): Hit => [...[1, 2, 3, 4, 5, 6].map((k): Hit[number] => [at + (1.6 * k) / 7, "divot:lamp"]), [at + 1.6, "divot:gate"]];
+const GATE_BURSTS: Record<string, [Hit, keyof typeof TARGET]> = {
+  "divot gate countdown, two cycles": [[...gateCycle(0), ...gateCycle(3.2)], "tick"],
+  "divot gate countdown with a putt sinking as the gate drops": [[...gateCycle(0), [1.05, "jump"], [1.3, "spin"], [1.3, "divot:hit:putt"], [1.9, "divot:cup:1"]], "impact"],
+};
+
 async function galaxyBurst(page: Page, name: string, hits: Hit) {
   const at = await now(page);
   await page.evaluate(async ([hits, module]) => {
@@ -225,6 +234,19 @@ test.describe("loudness through the page's own output", () => {
       const l = await galaxyBurst(page, name, hits);
       off[name] = round(l.lufs - five.lufs - (TARGET.impact - TARGET.feedback));
       off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - (TARGET.impact - TARGET.feedback));
+    }
+    console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));
+    for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
+  });
+
+  test("the Divot gate countdown sits at the tick level, and a putt sinking on top of it at the impact level, against the High five", async ({ page }) => {
+    test.setTimeout(120_000);
+    const five = await highFive(page);
+    const off: Record<string, number> = {};
+    for (const [name, [hits, grade]] of Object.entries(GATE_BURSTS)) {
+      const l = await galaxyBurst(page, name, hits);
+      off[name] = round(l.lufs - five.lufs - (TARGET[grade] - TARGET.feedback));
+      off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - (TARGET[grade] - TARGET.feedback));
     }
     console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));
     for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);

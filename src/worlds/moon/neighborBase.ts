@@ -21,6 +21,7 @@ export const BASE = {
   disc: 3.2,
   leaf: { z: 3.27, thick: 0.06, slide: 0.98 },
   stoop: { width: 1.7, depth: 0.62 },
+  step: { depth: 0.42, top: -0.3, height: 0.6 },
   intercom: [0.86, 1.36] as [number, number],
 };
 export const DOOR_CENTRE = new THREE.Vector3(0, BASE.door.height / 2, BASE.disc);
@@ -88,6 +89,7 @@ function vestibule() {
     part(chamferBox(width * 2 + pier * 2 + 0.12, 0.16, depth + 0.18, 0.05), trim, { at: [0, lintel + 0.06, mid + 0.02] }),
     part(chamferBox(width + 0.02, 0.42, depth, 0.03), shade("paper-dim", 0.82), { at: [0, -0.21, mid] }),
     part(chamferBox(BASE.stoop.width, 0.24, BASE.stoop.depth, 0.04), shade("paper-dim", 0.9), { at: [0, -0.12, front + BASE.stoop.depth / 2 - 0.02], seed: 24 }),
+    part(chamferBox(BASE.stoop.width, BASE.step.height, BASE.step.depth, 0.04), shade("paper-dim", 0.84), { at: [0, BASE.step.top - BASE.step.height / 2, front + BASE.stoop.depth - 0.04 + BASE.step.depth / 2], seed: 25 }),
     part(chamferBox(0.06, height + 0.06, 0.06, 0.015), col("lagoon-deep"), { at: [-half - 0.03, height / 2, front + 0.01] }),
     part(chamferBox(0.06, height + 0.06, 0.06, 0.015), col("lagoon-deep"), { at: [half + 0.03, height / 2, front + 0.01] }),
     part(chamferBox(width + 0.12, 0.06, 0.06, 0.015), col("lagoon-deep"), { at: [0, height + 0.03, front + 0.01] }),
@@ -152,6 +154,39 @@ function planter() {
   return assemble(parts);
 }
 
+const warm = mix("gold-hi", "cream", 0.5);
+
+function spill() {
+  const { width, height, front } = BASE.door;
+  const half = width / 2;
+  const z0 = front + 0.012;
+  const z1 = front + 1.6;
+  const wide = 0.95;
+  const stoop = front + BASE.stoop.depth - 0.04;
+  const edge = half + ((wide - half) * (stoop - z0)) / (z1 - z0);
+  const tris = (pts: number[][]) => {
+    const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  const shaft = tris([
+    [-half, height, z0], [wide, 0.03, z1], [half, height, z0],
+    [-half, height, z0], [-wide, 0.03, z1], [wide, 0.03, z1],
+    [-half, height, z0], [-half, 0.03, z0], [-wide, 0.03, z1],
+    [half, height, z0], [wide, 0.03, z1], [half, 0.03, z0],
+  ]);
+  const pool = tris([
+    [-half, 0.035, z0], [half, 0.035, z0], [edge, 0.035, stoop],
+    [-half, 0.035, z0], [edge, 0.035, stoop], [-edge, 0.035, stoop],
+  ]);
+  const group = new THREE.Group();
+  group.add(
+    new THREE.Mesh(shaft, toon({ color: warm, lit: false, opacity: 0.13, side: THREE.DoubleSide })),
+    new THREE.Mesh(pool, toon({ color: warm, lit: false, opacity: 0.3, side: THREE.DoubleSide })),
+  );
+  return group;
+}
+
 export function matTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -182,7 +217,7 @@ export function buildBase(moved = false) {
   const lit = toon({ vertexColors: true });
   group.add(new THREE.Mesh(shell(), lit), new THREE.Mesh(vestibule(), lit));
 
-  const dark = new THREE.Mesh(chamferBox(BASE.door.width + 0.1, BASE.door.height + 0.1, 0.05, 0.01), toon({ color: "ink", lit: false }));
+  const dark = new THREE.Mesh(chamferBox(BASE.door.width + 0.1, BASE.door.height + 0.1, 0.05, 0.01), toon({ color: moved ? warm : "ink", lit: false }));
   dark.position.set(0, BASE.door.height / 2, BASE.door.back + 0.4);
   group.add(dark);
 
@@ -230,6 +265,8 @@ export function buildBase(moved = false) {
   doormat.position.set(0, 0.015, BASE.door.front + 0.32);
   group.add(doormat);
 
+  if (moved) group.add(spill());
+
   const pot = new THREE.Mesh(moved ? part(chamferBox(0.62, 0.012, 0.42, 0.01), shade("paper-dim", 0.7), { at: [0, 0.006, 0] }) : planter(), lit);
   pot.position.set(-1.25, 0, BASE.door.front + 0.36);
   pot.rotation.y = 0.12;
@@ -252,6 +289,7 @@ export function buildBase(moved = false) {
   add([0, (lintel + height) / 2, mid], [width, lintel - height, depth]);
   add([0, -0.21, mid], [width, 0.42, depth]);
   add([0, -0.12, front + BASE.stoop.depth / 2 - 0.02], [BASE.stoop.width, 0.24, BASE.stoop.depth]);
+  add([0, BASE.step.top - BASE.step.height / 2, front + BASE.stoop.depth - 0.04 + BASE.step.depth / 2], [BASE.stoop.width, BASE.step.height, BASE.step.depth]);
   add([0, height / 2, back + 0.25], [width, height, 0.5]);
   if (!moved) add([-1.25, 0.2, front + 0.36], [0.62, 0.4, 0.42]);
 

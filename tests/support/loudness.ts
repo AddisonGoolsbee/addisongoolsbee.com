@@ -29,7 +29,7 @@ export async function capture(fire: () => void, seconds: number, stop?: () => vo
   const block = BLOCK_SECONDS(RATE) * 1000;
   const tick = () => vi.advanceTimersByTime(block);
   const real = Math.random;
-  let s = 7;
+  let s = 7 + Number(process.env.LOUDNESS_SEED ?? 0);
   Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
   try {
     fire();
@@ -45,6 +45,7 @@ export async function capture(fire: () => void, seconds: number, stop?: () => vo
 
 export async function offlineSite() {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
+  vi.setSystemTime(Number(process.env.LOUDNESS_SEED ?? 0));
   installOfflineAudio();
   localStorage.clear();
   for (const name of ["clap", "kumquat", "gnocchi"]) {

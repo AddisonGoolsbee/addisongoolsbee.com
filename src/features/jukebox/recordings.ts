@@ -8,11 +8,11 @@ export interface Recording {
 }
 
 export const RECORDINGS: readonly Recording[] = [
-  { id: "moonlight-sonata", title: "Moonlight Sonata", seconds: 331.55, db: -1.1 },
-  { id: "nocturne-op9-2", title: "Nocturne Op. 9 No. 2", seconds: 269.35, db: -13.4 },
-  { id: "gymnopedie-1", title: "Gymnopédie No. 1", seconds: 181.44, db: -7.6 },
-  { id: "prelude-in-c", title: "Prelude in C", seconds: 145.14, db: -0.6 },
-  { id: "raindrop-prelude", title: "Raindrop Prelude", seconds: 292.79, db: -15.4 },
+  { id: "moonlight-sonata", title: "Moonlight Sonata", seconds: 331.55, db: 0 },
+  { id: "nocturne-op9-2", title: "Nocturne Op. 9 No. 2", seconds: 269.35, db: -12.3 },
+  { id: "gymnopedie-1", title: "Gymnopédie No. 1", seconds: 181.44, db: -6.5 },
+  { id: "prelude-in-c", title: "Prelude in C", seconds: 145.14, db: 0.5 },
+  { id: "raindrop-prelude", title: "Raindrop Prelude", seconds: 292.79, db: -14.3 },
 ];
 
 export const recordingUrl = (id: string) => `/sounds/jukebox/${id}.mp3`;

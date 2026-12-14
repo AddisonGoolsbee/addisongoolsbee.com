@@ -118,6 +118,31 @@ test.describe("the pocket", () => {
     await expect(host(page)).toHaveAttribute("data-items", "lint");
   });
 
+  test("Escape closes it in the same tick it opens, before and after the panel has loaded, and after focus leaves it", async ({ page }) => {
+    await fresh(page, "/pocket-test");
+    const sameTick = () =>
+      pouch(page).evaluate((button: HTMLElement) => {
+        const root = button.getRootNode() as ShadowRoot;
+        const shown = () => !!root.querySelector("[data-testid=pocket-panel]");
+        button.focus();
+        button.click();
+        const opened = { open: (root.host as HTMLElement).dataset.open, shown: shown() };
+        button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+        return { opened, closed: { open: (root.host as HTMLElement).dataset.open, shown: shown() } };
+      });
+    expect(await sameTick()).toMatchObject({ opened: { open: "1" }, closed: { open: "0", shown: false } });
+    await open(page);
+    await page.getByTestId("pocket-close").click();
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+    expect(await sameTick()).toEqual({ opened: { open: "1", shown: true }, closed: { open: "0", shown: false } });
+    await open(page);
+    await expect(page.getByTestId("pocket-panel")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByTestId("pocket-panel")).not.toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+  });
+
   test("tapping an item holds it and closes the pocket, tapping it again puts it away, and dragging one onto another does nothing", async ({ page }) => {
     await fresh(page, "/pocket-test");
     for (const id of ["feather", "hammer", "token"]) {

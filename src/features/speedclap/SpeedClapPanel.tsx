@@ -12,13 +12,13 @@ export default function SpeedClapPanel() {
         </a>
         .
       </p>
-      <figure class="bg-moonlit-lo rounded-2xl px-4 pt-3 pb-2 mb-3">
+      <p class="mb-3">
+        You can't quad clap a button, but two fingers beat one. Can you match my real-life clapping speed? <strong class="font-bold">{RECORD} a second</strong>, three seconds straight.
+      </p>
+      <figure class="bg-moonlit-lo rounded-2xl px-4 pt-3 pb-2">
         <QuadClap class="block w-full max-w-[300px] mx-auto" />
         <figcaption class="text-xs font-extrabold uppercase tracking-[0.08em] text-muted text-center mt-1">Four claps a swing · 1/10 speed</figcaption>
       </figure>
-      <p>
-        You can't quad clap a button, but two fingers beat one. Can you match my real-life clapping speed? <strong class="font-bold">{RECORD} a second</strong>, three seconds straight.
-      </p>
     </div>
   );
 }

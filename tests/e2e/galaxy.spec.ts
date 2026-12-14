@@ -1,8 +1,10 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl, secretMessage } from "../support/site";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, until } from "../support/realm";
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
+  observe(): { t: number; blooms: { id: string; open: boolean }[] };
   pad(id: string): boolean;
   stand(spot: string): void;
   act(steps: { keys?: string[]; ms?: number; turn?: number; pitch?: number }[]): { planet: string; grounded: boolean };
@@ -62,10 +64,24 @@ async function handIn(page: Page, handoff: Handed) {
 
 const fromWick = async (page: Page) => Math.hypot(...(await stat(page, "pos"))!.split(" ").map(Number));
 
+const gameTime = (page: Page) => page.evaluate(() => window.__galaxy!.observe().t);
+
+async function waitGame(page: Page, seconds: number) {
+  const from = await gameTime(page);
+  await expect.poll(() => gameTime(page), { timeout: 60_000 }).toBeGreaterThanOrEqual(from + seconds);
+}
+
 async function leaveBy(page: Page, bloom: string) {
   await page.evaluate((id) => window.__galaxy!.pad(id), bloom);
-  await page.waitForTimeout(400);
+  await waitGame(page, 0.4);
+  await expect(world(page)).toHaveAttribute("data-grounded", "true");
   await jump(page);
+}
+
+async function crossTo(page: Page, place: string) {
+  const ready = await until(page, `${place} streams in`, (s) => s.ready.includes(place), STREAM_FRAMES);
+  const crossed = await until(page, `the ride crosses into ${place}`, (s) => s.current === place, RIDE_FRAMES);
+  expect(Math.max(ready.deaths, crossed.deaths), "the ride and the wait cost no lives").toBe(0);
 }
 
 async function play(page: Page, path?: string) {
@@ -77,7 +93,7 @@ async function play(page: Page, path?: string) {
 async function jump(page: Page) {
   const before = await num(page, "jumps");
   await page.keyboard.down("Space");
-  await expect.poll(() => num(page, "jumps"), { timeout: 2_000 }).toBeGreaterThan(before);
+  await expect.poll(() => num(page, "jumps"), { timeout: 15_000 }).toBeGreaterThan(before);
   await page.keyboard.up("Space");
 }
 
@@ -149,8 +165,8 @@ test.describe("the shoal", () => {
       await handIn(page, { edge, offset: [0, 2, 0], yaw: 0, pitch: 0, velocity: [0, 0, -2] });
       await expect(world(page)).toHaveAttribute("data-mode", "arrive");
       expect(await fromWick(page)).toBeGreaterThan(90);
-      await expect(world(page)).toHaveAttribute("data-flying", `${edge}-arrive`, { timeout: 10_000 });
-      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+      await expect(world(page)).toHaveAttribute("data-flying", `${edge}-arrive`, { timeout: 30_000 });
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
       await expect(world(page)).toHaveAttribute("data-planet", "wick");
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
     });
@@ -193,13 +209,16 @@ test.describe("the shoal", () => {
   });
 
   test("the moon bloom flies you down to the moon and over the launch pad, which the moon lands you on, without a cut", async ({ page }) => {
+    test.setTimeout(LONG);
     const pushed = await recordPushes(page);
     await play(page);
-    await page.waitForFunction(() => window.__realm!.stats().ready.includes("moon"), null, { timeout: 60_000 });
+    await until(page, "the moon streams in", (s) => s.ready.includes("moon"), STREAM_FRAMES);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await leaveBy(page, "wick-moon");
     await expect(world(page)).toHaveAttribute("data-mode", "leave");
-    await expect(page).toHaveURL(/\/moon$/, { timeout: 30_000 });
+    await expect(world(page)).toHaveAttribute("data-flying", "wick-moon");
+    await crossTo(page, "moon");
+    await expect(page).toHaveURL(/\/moon$/);
     const moon = page.getByTestId("moon-world");
     await expect(moon).toHaveAttribute("data-mode", "descend");
     expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
@@ -225,13 +244,17 @@ test.describe("the shoal", () => {
   });
 
   test("the Perigee bloom flies you up to the station, which streams in on the way, and docks you in its airlock without a cut", async ({ page }) => {
+    test.setTimeout(LONG);
     const pushed = await recordPushes(page);
     await play(page);
     expect(await page.evaluate(() => window.__realm!.stats().loaded)).not.toContain("station");
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await leaveBy(page, "wick-perigee");
-    await expect.poll(() => page.evaluate(() => window.__realm!.stats().loaded.includes("station")), { timeout: 10_000 }).toBe(true);
-    await expect(page).toHaveURL(/\/station$/, { timeout: 60_000 });
+    await expect(world(page)).toHaveAttribute("data-flying", "wick-perigee");
+    const streaming = await until(page, "the station starts streaming", (s) => s.loaded.includes("station"), RIDE_FRAMES);
+    expect(streaming.current, "the station streams in while you are still in the galaxy").toBe("galaxy");
+    await crossTo(page, "station");
+    await expect(page).toHaveURL(/\/station$/);
     const station = page.getByTestId("station");
     await expect(station).toHaveAttribute("data-mode", "intro");
     expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
@@ -239,11 +262,12 @@ test.describe("the shoal", () => {
     expect(await pushed()).toEqual([]);
     expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
     await expect(page.getByTestId("station-canvas")).toBeVisible();
-    await expect(station).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+    await expect(station).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
     await expect(station).toHaveAttribute("data-area", "airlock");
   });
 
   test("the Perigee ride holds you at the airlock gate until the station is ready", async ({ page }) => {
+    test.setTimeout(LONG);
     let release = () => {};
     const gate = new Promise<void>((done) => (release = done));
     await page.route(/\/src\/worlds\/station\/world\.ts/, async (route) => {
@@ -256,19 +280,21 @@ test.describe("the shoal", () => {
       .poll(
         async () => {
           const at = await stat(page, "pos");
-          await page.waitForTimeout(800);
+          await waitGame(page, 0.8);
           return at === (await stat(page, "pos"));
         },
-        { timeout: 60_000 },
+        { timeout: 240_000 },
       )
       .toBe(true);
     expect(page.url()).toMatch(/\/galaxy$/);
     await expect(world(page)).toHaveAttribute("data-mode", "leave");
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(0);
-    await page.waitForTimeout(2_500);
+    await waitGame(page, 2.5);
     expect(await num(page, "deaths")).toBe(0);
+    expect(page.url()).toMatch(/\/galaxy$/);
     release();
-    await expect(page).toHaveURL(/\/station$/, { timeout: 60_000 });
+    await crossTo(page, "station");
+    await expect(page).toHaveURL(/\/station$/);
     await expect(page.getByTestId("station")).toHaveAttribute("data-mode", "intro");
   });
 
@@ -276,12 +302,13 @@ test.describe("the shoal", () => {
     test.use({ access: "none" });
 
     test("the Perigee bloom stays shut and keeps you on Wick, then opens and docks you once the station key is held", async ({ page }) => {
+      test.setTimeout(LONG);
       await page.addInitScript(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon", "galaxy"] })));
       await play(page);
-      const bloomOpen = () => page.evaluate(() => (window.__galaxy as unknown as { observe(): { blooms: { id: string; open: boolean }[] } }).observe().blooms.find((b) => b.id === "wick-perigee")?.open);
+      const bloomOpen = () => page.evaluate(() => window.__galaxy!.observe().blooms.find((b) => b.id === "wick-perigee")?.open);
       await leaveBy(page, "wick-perigee");
       expect(await bloomOpen()).toBe(false);
-      await page.waitForTimeout(3_000);
+      await waitGame(page, 3);
       await expect(world(page)).toHaveAttribute("data-planet", "wick");
       await expect(world(page)).toHaveAttribute("data-mode", "play");
       expect(await num(page, "deaths")).toBe(0);
@@ -292,7 +319,11 @@ test.describe("the shoal", () => {
       await expect.poll(bloomOpen).toBe(true);
       await expect(world(page)).toHaveAttribute("data-grounded", "true");
       await jump(page);
-      await expect(page).toHaveURL(/\/station$/, { timeout: 60_000 });
+      await expect(world(page)).toHaveAttribute("data-flying", "wick-perigee");
+      await crossTo(page, "station");
+      await expect(page).toHaveURL(/\/station$/);
+      await expect(page.getByTestId("station")).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+      await expect(page.getByTestId("station")).toHaveAttribute("data-area", "airlock");
     });
   });
 

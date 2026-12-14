@@ -72,7 +72,8 @@ export function* buildNeighbor(o: NeighborOptions) {
   const intercomAt = view.box.getWorldPosition(new THREE.Vector3());
   const say = bubble();
 
-  let slide = doorOpen() && ctx.ready("neighbor") ? BASE.leaf.slide : 0;
+  const left = moved();
+  let slide = left || (doorOpen() && ctx.ready("neighbor")) ? BASE.leaf.slide : 0;
   let slideV = 0;
   let opening = false;
   let shake = 0;
@@ -82,7 +83,7 @@ export function* buildNeighbor(o: NeighborOptions) {
   let talks = 0;
   let knocks = 0;
 
-  const open = () => (opening || story.facts().open) && ctx.ready("neighbor");
+  const open = () => left || ((opening || story.facts().open) && ctx.ready("neighbor"));
   const passable = () => slide > BASE.leaf.slide * 0.85;
 
   const end = () => {
@@ -200,6 +201,7 @@ export function* buildNeighbor(o: NeighborOptions) {
       inverse.copy(view.group.matrixWorld).invert();
       local.copy(character.feet).applyMatrix4(inverse);
       if (Math.abs(local.x) > BASE.door.width / 2 || local.z > CROSS_AT || local.z < BASE.door.back) return false;
+      if (local.y > BASE.door.height / 2) return false;
       lv.copy(character.body.velocity).applyQuaternion(turn.clone().invert());
       if (lv.z > 0) return false;
       const look = ctx.camera.getWorldDirection(new THREE.Vector3());

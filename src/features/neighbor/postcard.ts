@@ -5,6 +5,7 @@ export const POSTCARD_TEXT = {
   blurb: "From very far away. The picture is nice. The message is not.",
   mail: "Something came in the mail. A postcard.",
   message: "I MOVED. DON'T.",
+  door: "Left the door open. Still don't.",
   stamp: "FAR POST",
 };
 

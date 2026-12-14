@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.315;
+const LEVEL = 0.362;
 const BPM = 136;
 const EIGHTH = 60 / BPM / 2;
 const BAR = EIGHTH * 8;
@@ -87,6 +87,7 @@ function flute(out: AudioNode, at: number, f: number, dur: number, gain: number)
   for (const [k, level] of [[1, 1], [2, 0.16], [3, 0.05]]) {
     const o = ctx.createOscillator();
     o.frequency.value = f * k;
+    o.detune.value = -30;
     o.detune.setValueAtTime(-30, at);
     o.detune.linearRampToValueAtTime(0, at + 0.06);
     depth.connect(o.detune);
@@ -132,6 +133,7 @@ function bass(out: AudioNode, at: number, f: number, dur: number, gain: number) 
   for (const [type, k, level] of [["sine", 1, 1], ["triangle", 1, 0.45], ["sine", 2, 0.22]] as [OscillatorType, number, number][]) {
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = f * k * 1.02;
     o.frequency.setValueAtTime(f * k * 1.02, at);
     o.frequency.exponentialRampToValueAtTime(f * k, at + 0.035);
     const g = ctx.createGain();
@@ -177,6 +179,7 @@ function rim(out: AudioNode, at: number, gain: number) {
   for (const [f, level, type] of [[1720, 0.5, "sine"], [830, 0.6, "triangle"]] as [number, number, OscillatorType][]) {
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = f * 1.06;
     o.frequency.setValueAtTime(f * 1.06, at);
     o.frequency.exponentialRampToValueAtTime(f, at + 0.01);
     const g = ctx.createGain();
