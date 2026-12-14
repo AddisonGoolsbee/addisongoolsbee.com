@@ -102,7 +102,7 @@ export const thaw: Planet = {
       const lateral = SPIRE_SIDE.clone().applyAxisAngle(TOP, az).multiplyScalar(SPIRE.out);
       const at = TOP.clone().multiplyScalar(THAW.shell + SPIRE.rise * k - 0.2).add(lateral);
       steps.push(at);
-      part(box(SPIRE.step, 0.4, SPIRE.step), at, nq, true, `thaw-step-${k}`);
+      part(box(SPIRE.step, 0.4, SPIRE.step), at, frameQuaternion(at.clone().normalize(), SPIRE_SIDE), false, `thaw-step-${k}`);
     }
     const chute = chuteParts();
     chute.forEach((c, i) => part(box(CHUTE.width, CHUTE.thick, c.length), c.offset, c.q, true, `thaw-chute-${i}`));
@@ -140,7 +140,7 @@ export const thaw: Planet = {
     const add = (g: BufferGeometry, offset: Vector3, pq: Quaternion) => pieces.push(placed(g, offset, pq));
     add(new BoxGeometry(SPIRE.width, SPIRE.height + 0.6, SPIRE.width), TOP.clone().multiplyScalar(THAW.shell + SPIRE.height / 2 - 0.3), nq);
     add(new BoxGeometry(SPIRE.top, 0.4, SPIRE.top), TOP.clone().multiplyScalar(THAW.shell + SPIRE.height - 0.2), nq);
-    for (const s of steps) add(new BoxGeometry(SPIRE.step, 0.4, SPIRE.step), s, nq);
+    for (const s of steps) add(new BoxGeometry(SPIRE.step, 0.4, SPIRE.step), s, frameQuaternion(s.clone().normalize(), SPIRE_SIDE));
     for (const c of chute) add(new BoxGeometry(CHUTE.width, CHUTE.thick, c.length), c.offset, c.q);
     const iceMesh = new Mesh(faceted(mergeGeometries(pieces.map((g) => g.toNonIndexed()))), glass);
     pieces.forEach((g) => g.dispose());
