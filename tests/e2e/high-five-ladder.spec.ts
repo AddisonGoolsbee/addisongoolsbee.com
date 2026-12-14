@@ -2,10 +2,10 @@ import { test, expect, DEV_COUNTER_PATH, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } f
 import { openHome, secretMessage } from "../support/site";
 import type { Page, Route } from "@playwright/test";
 
-const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const found = (page: Page, id: string) => page.evaluate((id) => (window as any).__pocket.found(id) as boolean, id);
 const mine = (page: Page) => page.getByTestId("my-high-fives");
-const global = (page: Page, n: number) => page.getByText(`${n.toLocaleString("en-US")} global high fives`);
+const global = (page: Page, n: number) => page.getByText(`${n.toLocaleString("en-US")} global claps`);
 const stored = (page: Page) => page.evaluate(() => Number(localStorage.getItem("high-fives")));
 const from = (page: Page, n: number) =>
   page.addInitScript((n) => {
@@ -57,10 +57,14 @@ test("the global count goes up the moment you press, before the counter answers"
   await expect(global(page, HIGH_FIVES_AFTER)).toBeVisible();
 });
 
-test("three clap rings count every press a thousand times, and one press grants every rung it crosses", async ({ page }) => {
+test("two clap rings and the held quiet mittens count every press a thousand times, and one press grants every rung it crosses", async ({ page }) => {
   await from(page, 1590);
   await openHome(page);
-  await page.evaluate(() => ["clap-ring-brass", "clap-ring-silver", "clap-ring-gold"].forEach((id) => (window as any).__pocket.give(id)));
+  await page.evaluate(() => {
+    const pocket = (window as any).__pocket;
+    ["clap-ring-brass", "clap-ring-silver", "quiet-power-mittens"].forEach((id) => pocket.give(id));
+    pocket.hold("quiet-power-mittens");
+  });
   await highFive(page).click();
   await expect(mine(page)).toHaveText("2,590 yours ×1,000 · next at 6,400");
   await expect(secretMessage(page).filter({ hasText: "Next thing" })).toHaveText("Next thing at 6,400.");

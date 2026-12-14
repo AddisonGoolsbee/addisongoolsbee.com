@@ -12,11 +12,12 @@ const { setMuted } = await import("../../src/engine/audio/context");
 const jukebox = await import("../../src/features/jukebox/songs");
 const { HIGH_FIVES_STORE, JUKEBOX_AT, countHighFive, jukeboxUnlocked, readHighFives, stepId } = await import("../../src/secrets/spots/highfives");
 const tracks = await import("../../src/features/jukebox/tracks");
+const starters = await import("../../src/features/jukebox/starters");
 const { SONGS: PULSEGRID } = await import("../../src/vendor/pulsegrid/songs");
 const { playNotes } = await import("../../src/features/jukebox/notes");
 const { nowPlaying, playSong, stopSong } = await import("../../src/features/jukebox/player");
 
-const STARTERS = ["low-orbit", "comet-hop", "night-shift"];
+const STARTERS = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade"];
 const ids = () => jukebox.songs().map((s) => s.id);
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
@@ -29,7 +30,7 @@ describe("jukebox songs", () => {
     setMuted(false);
   });
 
-  it("starts with three original songs and nothing new", () => {
+  it("starts with the original songs and nothing new", () => {
     expect(ids()).toEqual(STARTERS);
     expect(jukebox.fresh()).toEqual([]);
   });
@@ -90,7 +91,7 @@ describe("jukebox songs", () => {
 });
 
 describe("jukebox tracks", () => {
-  const originals = { lowOrbit: tracks.lowOrbitNotes, cometHop: tracks.cometHopNotes, nightShift: tracks.nightShiftNotes };
+  const originals = { lowOrbit: starters.lowOrbitNotes, cometHop: starters.cometHopNotes, nightShift: tracks.nightShiftNotes };
 
   it.each(Object.entries(originals))("%s is a real song of 30 to 70 seconds with sane notes", (_, notes) => {
     const all = notes();
@@ -117,7 +118,7 @@ describe("jukebox tracks", () => {
     vi.useFakeTimers();
     const ctx = new FakeContext();
     const out = ctx.createGain();
-    const p = playNotes(out as unknown as AudioNode, tracks.lowOrbitNotes());
+    const p = playNotes(out as unknown as AudioNode, starters.lowOrbitNotes());
     const early = ctx.nodes;
     expect(early).toBeGreaterThan(0);
     expect(early).toBeLessThan(40);

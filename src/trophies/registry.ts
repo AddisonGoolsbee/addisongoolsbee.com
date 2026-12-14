@@ -24,7 +24,7 @@ export const TROPHIES = [
   {
     id: "ten-million",
     name: "Ten Million Claps",
-    blurb: "Ten million high fives, one hand.",
+    blurb: "Ten million claps, one hand.",
     model: () => models().then((m) => m.odometer()),
   },
   {

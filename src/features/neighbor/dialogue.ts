@@ -38,7 +38,7 @@ const CONVERSATIONS: Record<Exclude<Talk, "knock">, Line[]> = {
     { text: "Let's stop the clapping.", mood: "flat" },
     { text: "I'm going to open the door. Don't clap. Don't even think in the shape of a clap." },
     { text: "Hi.", mood: "soft", act: "open" },
-    { text: "These are for you. Quiet Power Mittens. I knitted them out of moon lint and spite.", act: "give" },
+    { text: "These are for you. Quiet Mittens. I knitted them out of moon lint and spite.", act: "give" },
     { text: "Put them on and every clap comes out as nothing. Like clapping a cloud." },
     { text: "Honestly, you'll probably give up clapping altogether. Nobody claps in mittens.", mood: "soft" },
     { text: "Come in, if you want. Shoes off. Hands where I can see them." },

@@ -65,7 +65,7 @@ describe("high five ladder", () => {
     expect(LADDER.map((r) => r.count)).toEqual(COUNTS);
     expect(LADDER.map((r) => r.id)).toEqual(COUNTS.map(stepId));
     expect([stepId(25), stepId(100), stepId(400), stepId(1600), stepId(6400)]).toEqual(["high-five-25", "high-five-100", "high-five-400", "high-five-1600", "high-five-6400"]);
-    expect(LADDER.slice(0, 6).map((r) => r.name)).toEqual(["Clappy Plant", "Jukebox", "Party mode unlocked", "Speed Clapper", "6,400 High Fives", "Clap Skins"]);
+    expect(LADDER.slice(0, 6).map((r) => r.name)).toEqual(["Clappy Plant", "Jukebox", "Party mode unlocked", "Speed Clapper", "6,400 Claps", "Clap Skins"]);
     expect([0, 24, 25, 399, 400, 6_553_600, 9_999_999].map(nextStep)).toEqual([25, 25, 100, 400, 1600, 10_000_000, 10_000_000]);
     expect(nextStep(10_000_000)).toBeNull();
   });
@@ -89,6 +89,8 @@ describe("high five ladder", () => {
     const order: string[] = [];
     const off = pocket.on("discover", ({ id }) => order.push(id));
     for (const ring of up.CLAP_RINGS) pocket.give(ring);
+    pocket.give("quiet-power-mittens");
+    pocket.hold("quiet-power-mittens");
     order.length = 0;
     press();
     off();
@@ -141,7 +143,7 @@ describe("high five ladder", () => {
     expect(myHighFives()).toBe(33);
   });
 
-  it("multiplies your count by ten for each clap ring in the pocket, up to a thousand", () => {
+  it("multiplies your count by ten for each clap ring in the pocket and again for the held quiet mittens, up to a thousand", () => {
     const step = () => {
       const was = myHighFives();
       press();
@@ -154,12 +156,14 @@ describe("high five ladder", () => {
     expect(step()).toBe(10);
     pocket.give(up.CLAP_RINGS[0]);
     expect(step()).toBe(100);
-    pocket.give(up.CLAP_RINGS[2]);
+    expect(up.CLAP_RINGS).toHaveLength(2);
+    pocket.give("quiet-power-mittens");
+    pocket.hold("quiet-power-mittens");
     expect(up.multiplier()).toBe(1000);
     expect(step()).toBe(1000);
   });
 
-  it("counts ten times and stays silent while the quiet power mittens are held", () => {
+  it("counts ten times and stays silent while the quiet mittens are held", () => {
     sealed(30_000);
     const before = hf.highFivePress();
     pocket.give("quiet-power-mittens");

@@ -84,7 +84,7 @@ function layout(): [Prop, [number, number, number], number?][] {
   out.push([mushroom(0), [-1.5, 0.95, 1.3]], [mushroom(1), [-1.25, 0.95, 1.05]], [mushroom(2), [-1.0, 0.95, 1.35]]);
   for (let i = 0; i < 5; i++) out.push([moonRock(i), [3.4 + (i % 3) * 0.6, 0.35, -2.2 - Math.floor(i / 3) * 0.8 + (i % 2) * 0.3]]);
   out.push([ringPlanet(), [-5.5, 2.65, -2.2]], [berryPlanet(), [-5.5, 2.6, -3.4]]);
-  ["Addison", "High five", "Projects", "Hello!"].forEach((w, i) => out.push([page(i, w), [5.5, 1.2, 2.6 + i * 0.5], i]));
+  ["Addison", "Clap", "Projects", "Hello!"].forEach((w, i) => out.push([page(i, w), [5.5, 1.2, 2.6 + i * 0.5], i]));
   out.push([vaultDial(), [-1.2, 0.95, 1.6]]);
   out.push([flag(), [2.3, 0.06, 3.4]]);
   out.push([steelBall(), [DROP.x + DROP.gap / 2, 0.09, DROP.z]], [feather(), [DROP.x - DROP.gap / 2, 0.01, DROP.z]]);

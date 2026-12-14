@@ -89,7 +89,7 @@ test.describe("with nothing found", () => {
     await ready(page);
     await page.mouse.move(300, 300);
     await page.mouse.wheel(0, 400);
-    await page.getByRole("button", { name: /high five/i }).first().click();
+    await page.getByRole("button", { name: "Clap", exact: true }).first().click();
     await page.waitForTimeout(1500);
     await expect(page.getByTestId("pocket")).toHaveCount(0);
     await page.getByTestId("easter-eggs").click({ clickCount: 3 });

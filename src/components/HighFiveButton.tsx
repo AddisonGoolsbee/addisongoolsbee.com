@@ -92,7 +92,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         }}
       >
         <GemShape />
-        <span class="relative alt-hide">High five</span>
+        <span class="relative alt-hide">Clap</span>
         <span class="relative alt-show">Juggle</span>
       </button>
       <JuggleCounters />
@@ -101,7 +101,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
         </Match>
         <Match when={typeof count() === "number"}>
-          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global high fives</p>
+          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global claps</p>
           <Show when={myHighFives() > 0}>
             <p data-testid="my-high-fives" class="text-xs sm:text-sm text-muted/60 font-semibold tabular-nums mt-0.5">
               {myHighFives().toLocaleString()} yours

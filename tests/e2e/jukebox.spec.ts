@@ -42,7 +42,7 @@ test("the speaker gives way to a jukebox on the hundred rung", async ({ page }) 
   await page.mouse.click(10, 500);
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
   await expect(jukebox(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   await expect(jukebox(page)).toBeVisible();
   await expect(page.getByTestId("sound-toggle")).toHaveCount(0);
   const j = (await jukebox(page).boundingBox())!;
@@ -58,7 +58,7 @@ test.describe("with the jukebox", () => {
 
   test("a song heard somewhere else lands in it once, with a shine and a soft ding", async ({ page }) => {
     await openHome(page);
-    expect(await songs(page)).toEqual(["low-orbit", "comet-hop", "night-shift"]);
+    expect(await songs(page)).toEqual(["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade"]);
     await expect(jukebox(page)).toHaveAttribute("data-shines", "0");
     await expect(jukebox(page).locator(".jb-glint")).toHaveCount(0);
     await navButton(page, "party").click();
@@ -86,7 +86,7 @@ test.describe("with the jukebox", () => {
     await openHome(page);
     await jukebox(page).click();
     await expect(panel(page)).toBeVisible();
-    await expect(panel(page).getByTestId("jukebox-songs").locator("[data-song]")).toHaveText(["Low Orbit", "Comet Hop", "Night Shift"]);
+    await expect(panel(page).getByTestId("jukebox-songs").locator("[data-song]")).toHaveText(["Low Orbit", "Comet Hop", "Night Shift", "Five Moons", "Saucer Lounge", "Out of Phase", "Soft Landing", "Two Satellites", "Tin Parade"]);
     const before = await page.evaluate(() => window.__osc);
     const song = panel(page).locator('[data-song="comet-hop"]');
     await song.click();

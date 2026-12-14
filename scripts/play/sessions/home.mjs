@@ -90,7 +90,7 @@ async function clicks(h) {
 async function highfive(h) {
   await h.goto("/");
   await h.sleep(6000);
-  const btn = (await h.census()).find((i) => i.text === "High five");
+  const btn = (await h.census()).find((i) => i.text === "Clap");
   const [x, y] = centre(btn);
   await h.move(x, y);
   for (let n = 1; n <= 300; n++) {
@@ -102,7 +102,7 @@ async function highfive(h) {
       await h.sleep(600);
       await h.shot("hf" + n);
       h.mark("hf " + n, { text: (await h.text()).slice(0, 400) });
-      const now = (await h.census("hf" + n)).find((i) => i.text === "High five");
+      const now = (await h.census("hf" + n)).find((i) => i.text === "Clap");
       if (!now) h.mark("High five button gone at " + n);
       else if (Math.abs(centre(now)[0] - x) > 3 || Math.abs(centre(now)[1] - y) > 3) h.mark("button moved", now.box);
     }

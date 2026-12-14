@@ -40,7 +40,7 @@ async function reset(h) {
   });
   await h.goto("/");
   await h.sleep(6000);
-  const btn = (await h.census()).find((i) => i.text === "High five");
+  const btn = (await h.census()).find((i) => i.text === "Clap");
   for (let n = 0; n < 26; n++) {
     await h.click(...centre(btn), { steps: 2 });
     await h.sleep(140);

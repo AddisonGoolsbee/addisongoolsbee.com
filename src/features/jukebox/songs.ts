@@ -12,11 +12,18 @@ export interface Song {
 }
 
 const tracks = () => import("./tracks");
+const starters = () => import("./starters");
 
 export const SONGS: readonly Song[] = [
-  { id: "low-orbit", title: "Low Orbit", start: true, load: () => tracks().then((m) => m.lowOrbit) },
-  { id: "comet-hop", title: "Comet Hop", start: true, load: () => tracks().then((m) => m.cometHop) },
+  { id: "low-orbit", title: "Low Orbit", start: true, load: () => starters().then((m) => m.lowOrbit) },
+  { id: "comet-hop", title: "Comet Hop", start: true, load: () => starters().then((m) => m.cometHop) },
   { id: "night-shift", title: "Night Shift", start: true, load: () => tracks().then((m) => m.nightShift) },
+  { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
+  { id: "saucer-lounge", title: "Saucer Lounge", start: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
+  { id: "out-of-phase", title: "Out of Phase", start: true, load: () => import("./originals/out-of-phase").then((m) => m.outOfPhase) },
+  { id: "soft-landing", title: "Soft Landing", start: true, load: () => import("./originals/soft-landing").then((m) => m.softLanding) },
+  { id: "two-satellites", title: "Two Satellites", start: true, load: () => import("./originals/two-satellites").then((m) => m.twoSatellites) },
+  { id: "tin-parade", title: "Tin Parade", start: true, load: () => import("./originals/tin-parade").then((m) => m.tinParade) },
   { id: "gnome", title: "Gnome Tune", load: () => import("../../secrets/tune").then((m) => m.gnomeTrack) },
   { id: "party", title: "Party Mode", load: () => tracks().then((m) => m.party) },
   { id: "moon-tune", title: "Moon Tune", find: "jukebox", load: () => tracks().then((m) => m.moonTune) },

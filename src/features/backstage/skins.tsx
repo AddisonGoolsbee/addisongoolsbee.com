@@ -138,7 +138,7 @@ export const CanvasFlat: Component<{ layer: Layer; m: Metrics; u: number; slot: 
               />
             </svg>
             <Stencil class="bs-hole-label" style={{ left: `${h().x}px`, top: `${h().y + props.u * 2.4}px`, "font-size": `${Math.max(9, props.u * 1.2)}px` }}>
-              HIGH FIVE WIRE
+              CLAP WIRE
             </Stencil>
           </>
         )}
