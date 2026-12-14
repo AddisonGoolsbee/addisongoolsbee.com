@@ -459,6 +459,16 @@ test.describe("the moon", () => {
     await frames(page, 30);
     await expect(page).toHaveURL(/\/moon$/);
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
+    await page.evaluate(() => {
+      const w = window as unknown as { __arrived?: string };
+      const seen = new MutationObserver(() => {
+        const g = document.querySelector<HTMLElement>("[data-testid=galaxy-world]");
+        if (g?.dataset.mode !== "arrive" || !g.dataset.pos) return;
+        w.__arrived = g.dataset.pos;
+        seen.disconnect();
+      });
+      seen.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-mode", "data-pos"] });
+    });
     await page.keyboard.down("Space");
     await expect(world(page)).toHaveAttribute("data-found", /pad/);
     await page.keyboard.up("Space");
@@ -466,7 +476,7 @@ test.describe("the moon", () => {
     await expect(page).toHaveURL(/\/galaxy$/, { timeout: 30_000 });
     const galaxy = page.getByTestId("galaxy-world");
     await expect(galaxy).toHaveAttribute("data-mode", "arrive");
-    const feet = (await galaxy.getAttribute("data-pos"))!.split(" ").map(Number);
+    const feet = (await page.evaluate(() => (window as unknown as { __arrived: string }).__arrived)).split(" ").map(Number);
     const pad = await page.evaluate(async (path) => (await import(path)).frameOf("moon-pad", "galaxy"), "/src/engine/portals.ts");
     const rel = feet.map((c, i) => c - pad.origin[i]);
     const up = rel.reduce((sum, c, i) => sum + c * pad.up[i], 0);
