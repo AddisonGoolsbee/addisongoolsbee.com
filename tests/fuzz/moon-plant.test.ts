@@ -60,7 +60,7 @@ describe("planting the moon flag", () => {
         tally.unstandable++;
         continue;
       }
-      p.aim!(p.view!().yaw, -1.3 + r() * 1.8);
+      p.aim!(p.view!().yaw, -1.45 + r() * 2.9);
       tick();
       if (p.hovered!()) {
         tally.hovered++;

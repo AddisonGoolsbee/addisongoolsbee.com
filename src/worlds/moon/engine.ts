@@ -124,6 +124,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const found = new Set<string>(saved.found.filter((f) => (GOALS as readonly string[]).includes(f)));
   const seen = new Set<string>(saved.seen);
   let best = saved.best;
+  let thrown = 0;
   const lit = towers.map(() => found.has("jugs"));
   let flagDrop = 1;
   let dirty = false;
@@ -927,6 +928,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if ((b.sleeping && kicked.t > 0.3) || kicked.t > 8) {
         const went = angleBetween(kicked.from, a(b.position.clone().normalize())) * RADIUS;
         kicked = null;
+        thrown = went;
         if (farEnough(went)) pocket.unlock(FIND.throw);
         if (went >= 1.5) {
           complete("kick");
@@ -1250,6 +1252,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       tags,
       home: mode === "home" ? "rising" : homeCharge > 0 ? homeCharge.toFixed(1) : homeArmed ? "armed" : "",
       prints: prints.count,
+      thrown: thrown.toFixed(1),
       kicks,
       riding,
       climb: mantle ? "mantle" : climbing ? "rungs" : "",
