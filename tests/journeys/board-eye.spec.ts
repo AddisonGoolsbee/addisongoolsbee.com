@@ -7,6 +7,7 @@ import { Hand } from "./drive";
 const HFOV = 1.68;
 const JUMP = Number(process.env.JUMP ?? 0.42);
 const TRIES = Number(process.env.TRIES ?? 10);
+const THROTTLE = Number(process.env.THROTTLE ?? 1);
 // from the landing: turn, walk onto the furrow 2 m before its low point, face up the path
 const PLAN = { turn: 0.639, walk: 3156, face: 0.959 };
 
@@ -123,6 +124,7 @@ test("board the moonlet by eye, screenshots only", async ({ context }, info) => 
     await page.waitForTimeout(1500);
     const hand = await Hand.on(page, info);
     const cdp = await context.newCDPSession(page);
+    if (THROTTLE > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
     const snap = (name: string) => page.screenshot({ path: info.outputPath(`try-${k}-${name}.png`) });
     await hand.turn(PLAN.turn, 0);
     await hand.stick(0.9);
@@ -131,6 +133,12 @@ test("board the moonlet by eye, screenshots only", async ({ context }, info) => 
     await page.waitForTimeout(500);
     await hand.turn(PLAN.face, 0);
     await snap("waiting");
+    const fps = await page.evaluate(() => new Promise<number>((done) => {
+      let n = 0;
+      const t0 = performance.now();
+      const tick = () => (performance.now() - t0 < 1000 ? (n++, requestAnimationFrame(tick)) : done(n));
+      requestAnimationFrame(tick);
+    }));
     if (k % 2 === 1) await page.waitForTimeout(24_000);
     const t0 = Date.now();
     const widths: number[] = [];
@@ -161,7 +169,7 @@ test("board the moonlet by eye, screenshots only", async ({ context }, info) => 
       claimed = (await hand.state()).flag === "moonlet";
     }
     await snap(rode ? "riding" : "missed");
-    const row = { try: k, jumpedAt: +(jumped / 1000).toFixed(1), jumpWidth: +e.width.toFixed(2), rode, claimed, eyeMs: e.ms };
+    const row = { try: k, throttle: THROTTLE, fps, jumpedAt: +(jumped / 1000).toFixed(1), jumpWidth: +e.width.toFixed(2), rode, claimed, eyeMs: e.ms };
     console.log("BOARD", JSON.stringify(row));
     rows.push(row);
     await cdp.detach();
