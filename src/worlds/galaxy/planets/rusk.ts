@@ -109,7 +109,7 @@ export const rusk: Planet = {
     for (let i = 3; i <= 5; i++) for (let j = -1; j <= 1; j++) plate(cell(i, j), i * ground);
     for (const i of [7, 9, 11]) crumb(cell(i), i * ground, RUSK_DELAY.path);
     for (let i = 12; i <= 13; i++) for (let j = -1; j <= 1; j++) plate(cell(i, j), i * ground);
-    for (const s of stairs) crumb(route.point(s.phi, s.h), s.phi, RUSK_DELAY.path);
+    for (const s of stairs) crumb(route.point(s.phi, s.h), s.phi, RUSK_DELAY.teach);
     for (let i = -1; i <= 0; i++) for (let j = -1; j <= 1; j++) plate(ledge(i, j), top);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) plate(summit(i, j), end);
 
