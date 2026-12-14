@@ -2,7 +2,8 @@ import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
 const LEVEL = 1.3;
-const BPM = 80;
+const BPM = 70;
+const KEY = 15;
 const SIXTEENTH = 60 / BPM / 4;
 const BAR = SIXTEENTH * 16;
 
@@ -138,7 +139,7 @@ export function twoSatellitesCues(): Cue[] {
         const t = bar * BAR + Number(pos) * SIXTEENTH;
         const last = bar === bars.length - 1;
         const dur = last ? 3.2 : Number(len) * SIXTEENTH * 0.94;
-        cues.push({ t, dur: dur + RING, fire: (out, at) => harpsichord(out, at, hz(pitch(name)), dur, 0.16 * scale, pan) });
+        cues.push({ t, dur: dur + RING, fire: (out, at) => harpsichord(out, at, hz(pitch(name) + KEY), dur, 0.16 * scale, pan) });
       }
     });
   voice(RIGHT.map((line, bar) => (bar === TRILL_BAR ? `${line}, ${trill()}` : line)), 0.3);
