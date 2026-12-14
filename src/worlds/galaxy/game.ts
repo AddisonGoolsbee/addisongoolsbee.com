@@ -7,7 +7,8 @@ import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { disposeTree, moonlight } from "../../engine/style";
 import { createAvatar } from "./avatar";
 import { createBackdrop } from "./backdrop";
-import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, type Exit, type Hop } from "./exits";
+import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, routed, type Exit, type Hop } from "./exits";
+import { awardTrophy } from "../../trophies";
 import { edgeOpen } from "../../secrets/keys";
 import { createHook } from "./hook";
 import { createKit } from "./kit/art";
@@ -145,6 +146,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       sound.lit();
       hud?.lit(lit.size, runtime.beacons.length, b.name);
       note(`lit:${b.id}`);
+      if (lit.size >= runtime.beacons.length) awardTrophy("every-beacon");
     },
     onGlint: () => {
       dirty = true;
@@ -157,7 +159,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     onFly: (b) => {
       sound.bloom();
       note(`fly:${b.id}`);
-      const exit = exitOf.get(b.id);
+      const found = exitOf.get(b.id);
+      const exit = found && routed(found);
       if (exit && edgeOpen(exit.edge, "galaxy") && (exit.edge !== "moon-pad" || ctx.ready("moon"))) depart(exit);
     },
     onDie: (reason) => {

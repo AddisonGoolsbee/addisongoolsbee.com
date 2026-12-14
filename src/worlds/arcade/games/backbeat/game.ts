@@ -1,4 +1,5 @@
 import { sfx } from "../../../../engine/sound";
+import { heard } from "../../../../features/jukebox/songs";
 import { palette } from "../../../../palette";
 import { buildChart, HARD, NORMAL, type Judge } from "../../../../vendor/pulsegrid/chart";
 import { renderSong, SONGS } from "../../../../vendor/pulsegrid/songs";
@@ -107,6 +108,7 @@ const mount: ArcadeMount = (root, host) =>
         const a = c.audio!;
         audioStart = a.now + Math.max(APPROACH + 0.9, 2.4);
         a.playTimeline(track.rendered.events, audioStart, 0);
+        heard(track.song.id);
         lastBest = Number(localStorage.getItem(songBest(track.song.id))) || 0;
         phase = "play";
         judged = null;

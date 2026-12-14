@@ -17,11 +17,12 @@ test("a find made in each of two tabs survives in both, even when one tab missed
     addEventListener("storage", (e) => (window as unknown as { __deaf?: boolean }).__deaf && e.stopImmediatePropagation(), true);
   });
   await other.goto("/");
-  await expect(pocket(page)).toBeVisible();
-  await expect(pocket(other)).toBeVisible();
+  await expect(pocket(page)).toHaveCount(0);
+  await expect(pocket(other)).toHaveCount(0);
 
   await other.evaluate(() => ((window as unknown as { __deaf: boolean }).__deaf = true));
   expect(await give(page, "moon-dust")).toBe(true);
+  await expect(pocket(page)).toBeVisible();
   await expect.poll(() => saved(other)).toContain("moon-dust");
   expect(await give(other, "feather")).toBe(true);
   await other.evaluate(() => ((window as unknown as { __deaf: boolean }).__deaf = false));

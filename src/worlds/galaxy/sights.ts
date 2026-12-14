@@ -1,5 +1,7 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3 } from "three";
-import { frameOf } from "../../engine/portals";
+import { frameOf, placeOn } from "../../engine/portals";
+import { trophyCount } from "../../trophies";
+import { buildHallExterior } from "../trophies/exterior";
 import { color, faceted, hash, paint, rock, toon, withOutline } from "../../engine/style";
 import { cardAspect, cardFonts, cardTexture, type CardShape } from "../moon/scene/card";
 import { BEACONS, buildExterior } from "../station/exterior";
@@ -108,17 +110,26 @@ function ring(kit: Kit) {
     [1.76, 2.02, "seafoam"],
   ];
   const rings = new Group();
-  for (const [a, b, tint] of bands) {
+  const tints = bands.map(([a, b, tint]) => {
     const m = toon(tint);
     m.side = DoubleSide;
     rings.add(new Mesh(faceted(new RingGeometry(a * r, b * r, 30, 1)), m));
-  }
+    return m;
+  });
   const face = new Vector3(...frameOf("ring", "galaxy").up);
   orient(rings, { at: new Vector3(), up: face.clone().applyAxisAngle(new Vector3(0, 0, 1), 0.5) }).rotateX(Math.PI / 2);
   group.add(rings);
+  const hall = placeOn(new Group(), frameOf("hall", "galaxy"));
+  hall.position.sub(RING.center);
+  hall.add(buildHallExterior());
+  group.add(hall);
   group.position.copy(RING.center);
+  const gold = color("gold");
+  const lagoon = color("lagoon");
   const update = (t: number, still: boolean) => {
-    body.rotation.y = still ? 0 : t * 0.04;
+    hall.visible = trophyCount() > 0;
+    tints[1].color.copy(hall.visible ? gold : lagoon);
+    body.rotation.y = still || hall.visible ? 0 : t * 0.04;
   };
   return { group, update };
 }

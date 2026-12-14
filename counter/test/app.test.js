@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createApp } from "../app.js";
+import { COUNTERS, createApp } from "../app.js";
 import { clientKey, createLimiter, DEFAULT_LIMITS } from "../limiter.js";
 import { openStore } from "../store.js";
 
@@ -85,12 +85,12 @@ describe("counter", () => {
     assert.equal((await raw(base, "/get/highfive")).json.value, before + 100);
   });
 
-  test("a hit can carry a batch of up to thirty high fives, and nothing else", async () => {
+  test("a hit can carry a batch of up to fifty high fives, and nothing else", async () => {
     const before = (await raw(base, "/get/highfive")).json.value;
     const res = await raw(base, "/hit/highfive?n=12", { method: "POST", headers: { origin: SITE } });
     assert.equal(res.status, 200);
     assert.equal(res.json.value, before + 12);
-    for (const n of ["0", "31", "1.5", "-2", "", "lots", "1e1"]) {
+    for (const n of ["0", "51", "1.5", "-2", "", "lots", "1e1"]) {
       assert.equal((await raw(base, `/hit/highfive?n=${n}`, { method: "POST", headers: { origin: SITE } })).status, 400, n);
     }
     assert.equal((await raw(base, "/get/highfive")).json.value, before + 12);
@@ -156,69 +156,99 @@ describe("counter", () => {
   });
 });
 
+describe("juggle counter", () => {
+  let base;
+  before(async () => {
+    const store = openStore(tempFile());
+    store.seed("highfive", 49233, { resetHits: true });
+    store.seed("juggle", 0, { resetHits: true });
+    base = await start({ store, counters: COUNTERS, limits: { ...roomy, burst: { capacity: 3, perSecond: 1e-9 } } });
+  });
+
+  test("the server serves highfive and juggle by default", () => {
+    assert.deepEqual(COUNTERS, ["highfive", "juggle"]);
+  });
+
+  test("juggles count on their own counter", async () => {
+    assert.deepEqual((await raw(base, "/get/juggle")).json, { value: 0 });
+    const res = await raw(base, "/hit/juggle", { method: "POST", headers: { origin: SITE } });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.json, { value: 1 });
+    assert.deepEqual((await raw(base, "/get/highfive")).json, { value: 49233 });
+  });
+
+  test("one client's high fives and juggles share a rate limit", async () => {
+    assert.equal((await hit(base)).status, 200);
+    assert.equal((await raw(base, "/hit/juggle", { method: "POST", headers: { origin: SITE } })).status, 200);
+    const refused = await raw(base, "/hit/juggle", { method: "POST", headers: { origin: SITE } });
+    assert.equal(refused.status, 429);
+    assert.deepEqual(refused.json, { error: "Too many high fives", value: 2 });
+  });
+});
+
 describe("rate limits", () => {
-  test("a masher gets a burst, then about ten a second", async () => {
+  test("a masher gets a burst, then about twenty a second", async () => {
     let t = 0;
     const store = openStore(tempFile());
     store.seed("highfive", 0, { resetHits: true });
     const base = await start({ store, now: () => t });
     const results = [];
-    for (let i = 0; i < 25; i++) results.push((await hit(base)).status);
-    assert.equal(results.filter((s) => s === 200).length, 20);
+    for (let i = 0; i < 65; i++) results.push((await hit(base)).status);
+    assert.equal(results.filter((s) => s === 200).length, 60);
     const limited = await hit(base);
     assert.equal(limited.status, 429);
-    assert.equal(limited.json.value, 20);
+    assert.equal(limited.json.value, 60);
     assert.ok(Number(limited.headers["retry-after"]) >= 1);
     t += 1000;
     let more = 0;
-    for (let i = 0; i < 15; i++) if ((await hit(base)).status === 200) more++;
-    assert.equal(more, 10);
+    for (let i = 0; i < 25; i++) if ((await hit(base)).status === 200) more++;
+    assert.equal(more, 20);
   });
 
-  test("a hand pressing four a second to ten thousand, sent every two seconds, is never refused", async () => {
+  test("a hand pressing twenty a second for twenty minutes, sent in batches of forty every two seconds, is never refused", async () => {
     let t = 0;
     const store = openStore(tempFile());
     store.seed("highfive", 0, { resetHits: true });
     const base = await start({ store, now: () => t });
     const refused = [];
-    for (let pressed = 0; pressed < 10_000; pressed += 8) {
+    for (let pressed = 0; pressed < 24_000; pressed += 40) {
       t += 2000;
-      const res = await raw(base, "/hit/highfive?n=8", { method: "POST", headers: { origin: SITE } });
+      const res = await raw(base, "/hit/highfive?n=40", { method: "POST", headers: { origin: SITE } });
       if (res.status !== 200) refused.push(pressed);
     }
     assert.deepEqual(refused, []);
-    assert.equal(store.get("highfive"), 10_000);
+    assert.equal(store.get("highfive"), 24_000);
   });
 
-  test("one client gets 600 high fives up front, then four a second", () => {
+  test("one client gets 20,000 up front and 20,000 an hour", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
     for (let s = 0; s < 3600; s++, t += 1000) {
-      for (let i = 0; i < 10; i++) if (limiter.take("1.2.3.4").ok) counted++;
+      for (let i = 0; i < 25; i++) if (limiter.take("1.2.3.4").ok) counted++;
     }
-    assert.ok(counted <= 600 + 4 * 3600 + 1, `counted ${counted}`);
-    assert.ok(counted >= 14_900, `counted ${counted}`);
+    assert.ok(counted <= 20_000 + 20_000 + 1, `counted ${counted}`);
+    assert.ok(counted >= 39_000, `counted ${counted}`);
   });
 
   test("a batch costs its size, so big batches run out as fast as single presses", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
-    for (let s = 0; s < 600; s++, t += 1000) if (limiter.take("1.2.3.4", 30).ok) counted += 30;
-    assert.ok(counted <= 600 + 4 * 600 + 30, `counted ${counted}`);
-    assert.ok(counted >= 2_900, `counted ${counted}`);
+    for (let s = 0; s < 3600; s++, t += 1000) if (limiter.take("1.2.3.4", 50).ok) counted += 50;
+    assert.ok(counted <= 20_000 + 20_000 + 50, `counted ${counted}`);
+    assert.ok(counted >= 39_900, `counted ${counted}`);
   });
 
-  test("all clients together are capped at 20,000 high fives an hour", () => {
+  test("all clients together are capped at 100,000 an hour", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
     for (let s = 0; s < 3600; s++, t += 1000) {
-      for (let i = 0; i < 20; i++) if (limiter.take(`10.0.${s % 250}.${i}`, 5).ok) counted += 5;
+      for (let i = 0; i < 40; i++) if (limiter.take(`10.0.${s % 250}.${i}`, 5).ok) counted += 5;
     }
-    assert.ok(counted <= 40_005, `counted ${counted}`);
-    assert.ok(counted >= 39_500, `counted ${counted}`);
+    assert.ok(counted <= 200_005, `counted ${counted}`);
+    assert.ok(counted >= 199_000, `counted ${counted}`);
   });
 
   test("the client table stays bounded", () => {
@@ -232,7 +262,7 @@ describe("rate limits", () => {
     store.seed("highfive", 0, { resetHits: true });
     const base = await start({ store, clientIpHeader: "x-real-ip", now: () => 0 });
     assert.equal((await hit(base)).status, 400);
-    for (let i = 0; i < 20; i++) assert.equal((await hit(base, { "x-real-ip": "203.0.113.5" })).status, 200);
+    for (let i = 0; i < 60; i++) assert.equal((await hit(base, { "x-real-ip": "203.0.113.5" })).status, 200);
     assert.equal((await hit(base, { "x-real-ip": "203.0.113.5" })).status, 429);
     assert.equal((await hit(base, { "x-real-ip": "203.0.113.6" })).status, 200);
     assert.equal((await hit(base, { "x-real-ip": "2001:db8:1:2::1" })).status, 200);
@@ -243,7 +273,7 @@ describe("rate limits", () => {
     const store = openStore(tempFile());
     store.seed("highfive", 0, { resetHits: true });
     const base = await start({ store, clientIpHeader: "x-forwarded-for", now: () => 0 });
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 60; i++) {
       const spoofed = `10.9.${i}.1, 198.51.100.${i}, 203.0.113.5`;
       assert.equal((await hit(base, { "x-forwarded-for": spoofed })).status, 200);
     }
@@ -284,11 +314,16 @@ describe("server and seed scripts", () => {
     const env = { ...process.env, DATA_FILE: file, PORT: "0" };
     const unseeded = spawnSync(process.execPath, ["server.js"], { cwd: root, env, encoding: "utf8" });
     assert.equal(unseeded.status, 1);
-    assert.match(unseeded.stderr, /Not seeded: highfive/);
+    assert.match(unseeded.stderr, /Not seeded: highfive, juggle/);
 
     const seeded = spawnSync(process.execPath, ["seed.js", "highfive", "49233", "--reset-hits"], { cwd: root, env, encoding: "utf8" });
     assert.equal(seeded.status, 0, seeded.stderr);
     assert.match(seeded.stdout, /seed 49233 \+ hits 0 = 49233/);
+    const half = spawnSync(process.execPath, ["server.js"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(half.status, 1);
+    assert.match(half.stderr, /Not seeded: juggle\./);
+    const juggles = spawnSync(process.execPath, ["seed.js", "juggle", "0", "--reset-hits"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(juggles.status, 0, juggles.stderr);
 
     const server = spawn(process.execPath, ["server.js"], { cwd: root, env });
     const ready = await new Promise((resolve, reject) => {

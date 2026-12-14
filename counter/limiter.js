@@ -1,9 +1,9 @@
 import { isIPv4, isIPv6 } from "node:net";
 
 export const DEFAULT_LIMITS = {
-  burst: { capacity: 20, perSecond: 10 },
-  sustained: { capacity: 600, perSecond: 4 },
-  global: { capacity: 20_000, perSecond: 20_000 / 3600 },
+  burst: { capacity: 60, perSecond: 20 },
+  sustained: { capacity: 20_000, perSecond: 20_000 / 3600 },
+  global: { capacity: 100_000, perSecond: 100_000 / 3600 },
   maxClients: 50_000,
 };
 

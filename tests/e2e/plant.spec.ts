@@ -1,0 +1,98 @@
+import { test, expect } from "../support/fixtures";
+import { openHome, secretMessage } from "../support/site";
+import type { Page } from "@playwright/test";
+
+const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+const plant = (page: Page) => page.getByTestId("plant");
+const from = (page: Page, n: number) =>
+  page.addInitScript((n) => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", String(n));
+    localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
+  }, n);
+const point = (page: Page, part: string, k?: number) =>
+  page.waitForFunction(([part, k]) => (window as any).__plant?.point(part, k ?? undefined), [part, k ?? null] as const).then((h) => h.jsonValue() as Promise<[number, number]>);
+const fired = (page: Page) => page.evaluate(() => (window as any).__sfx.fired as string[]);
+const claps = (page: Page) => page.evaluate(() => localStorage.getItem("high-fives"));
+
+test("the Clappy Plant shows up at 25 high fives", async ({ page }) => {
+  await from(page, 24);
+  await openHome(page);
+  await expect(plant(page)).toHaveCount(0);
+  await highFive(page).click();
+  await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveText("You got the Clappy Plant");
+  await expect(plant(page)).toHaveAttribute("data-leaves", "0");
+  await expect(plant(page)).toHaveAttribute("data-height", "67");
+});
+
+test("a leaf unfurls at its count and is still there after a reload", async ({ page }) => {
+  await from(page, 48);
+  await openHome(page);
+  await expect(plant(page)).toHaveAttribute("data-leaves", "1");
+  await highFive(page).click();
+  await expect(plant(page)).toHaveAttribute("data-leaves", "2");
+  await expect(plant(page)).toHaveAttribute("data-unfurling", "0");
+  expect(await page.evaluate(() => (window as any).__sfx.fired)).toContain("plant.bloop");
+  await page.reload();
+  await expect(plant(page)).toHaveAttribute("data-leaves", "2");
+  await expect(plant(page)).toHaveAttribute("data-unfurling", "0");
+  await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveCount(0);
+});
+
+test("scrolling up climbs a plant taller than the screen and scrolling down comes back", async ({ page }) => {
+  await from(page, 100_000);
+  await openHome(page);
+  await expect(plant(page)).toHaveAttribute("data-height", "2445");
+  await page.mouse.move(1400, 450);
+  await page.mouse.wheel(0, -800);
+  await expect(plant(page)).toHaveAttribute("data-climb", "800");
+  await expect(page.locator(".sky")).toHaveCSS("top", "800px");
+  await page.mouse.wheel(0, -100_000);
+  await expect.poll(async () => Number(await plant(page).getAttribute("data-climb"))).toBeGreaterThan(1500);
+  await page.mouse.wheel(0, 100_000);
+  await expect(plant(page)).toHaveAttribute("data-climb", "0");
+  await expect(page.locator(".sky")).toHaveCSS("top", "0px");
+});
+
+test("tapping a leaf plays a note, tapping the pot rings it, and neither counts as a high five", async ({ page }) => {
+  await from(page, 10_000);
+  await openHome(page);
+  await expect(plant(page)).toHaveAttribute("data-height", "900");
+  const [lx, ly] = await point(page, "leaf", 1);
+  await page.mouse.click(lx, ly);
+  await expect.poll(() => fired(page)).toContain("plant.leaf");
+  await expect(plant(page)).not.toHaveAttribute("data-acting", "0");
+  const [px, py] = await point(page, "pot");
+  await page.mouse.click(px, py);
+  await expect.poll(() => fired(page)).toContain("plant.pot");
+  const [sx, sy] = await point(page, "stem");
+  await page.mouse.click(sx, sy);
+  await expect.poll(() => fired(page)).toContain("plant.rustle");
+  expect(await claps(page)).toBe("10000");
+  await expect(plant(page)).toHaveAttribute("data-acting", "0", { timeout: 8000 });
+});
+
+test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", async ({ page }) => {
+  await from(page, 10_000);
+  await openHome(page);
+  await page.getByTestId("blurb").evaluate((el) => (el.style.visibility = "hidden"));
+  const [dx, dy] = await point(page, "leaf", 13);
+  await page.mouse.click(dx, dy);
+  await expect(page.getByTestId("plant-drop")).toHaveCount(1);
+  await expect.poll(() => fired(page)).toContain("plant.plip");
+  const [fx, fy] = await point(page, "leaf", 38);
+  await page.mouse.click(fx, fy);
+  await expect(page.getByTestId("paper-plane")).toHaveCount(1);
+  await expect.poll(() => fired(page)).toContain("plant.fold");
+  expect(await claps(page)).toBe("10000");
+});
+
+test("the plant never takes a click meant for the card in front of it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await from(page, 100_000);
+  await openHome(page);
+  await expect(plant(page)).toHaveAttribute("data-height", "2445");
+  await highFive(page).click();
+  await expect.poll(() => claps(page)).toBe("100001");
+  expect(await fired(page)).not.toContain("plant.leaf");
+});

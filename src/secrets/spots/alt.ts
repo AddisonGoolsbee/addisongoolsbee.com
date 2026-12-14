@@ -1,7 +1,8 @@
 import { pocket } from "../../pocket";
+import { juggling, startJuggle } from "../../features/juggle/state";
 
 const ALT = [
-  { id: "low-five", name: "Low Five", blurb: "Too slow.", match: "[data-high-five]" },
+  { id: "juggle", name: "Juggle", blurb: "The high five had another trick.", match: "[data-high-five]" },
   { id: "backwards", name: "Seman Sdrawkcab", blurb: "The name, the other way round.", match: '[data-testid="name"]' },
   { id: "spin", name: "Spin Cycle", blurb: "Alt clicked the portrait. It spun.", match: 'img[data-portrait]' },
   { id: "logo-spin", name: "Logo Roll", blurb: "The logo stayed home and did a barrel roll.", match: 'a[aria-label="home"]' },
@@ -12,7 +13,7 @@ pocket.register({ unlocks: ALT.map(({ id, name, blurb }) => ({ id: `alt:${id}`, 
 const spin = (el: HTMLElement) => el.animate([{ rotate: "0deg" }, { rotate: "360deg" }], { duration: 800, easing: "ease-in-out" });
 
 const ACTIONS: Record<(typeof ALT)[number]["id"], (el: HTMLElement) => void> = {
-  "low-five": (el) => el.animate([{ translate: "0 0" }, { translate: "0 18px" }, { translate: "0 0" }], { duration: 350, easing: "ease-out" }),
+  juggle: () => void startJuggle(),
   backwards: (el) => {
     el.dataset.backwards = "1";
     setTimeout(() => delete el.dataset.backwards, 2000);
@@ -28,7 +29,7 @@ export function altMode() {
     else delete root.dataset.alt;
   };
   const press = (e: PointerEvent | MouseEvent) => {
-    if (!e.altKey) return;
+    if (!e.altKey || juggling()) return;
     for (const a of ALT) {
       const el = (e.target as Element | null)?.closest<HTMLElement>(a.match);
       if (!el) continue;
@@ -41,11 +42,23 @@ export function altMode() {
       return;
     }
   };
+  const enter = (e: KeyboardEvent) => {
+    if (!e.altKey || (e.key !== "Enter" && e.key !== " ")) return;
+    const el = (e.target as Element | null)?.closest?.<HTMLElement>(ALT[0].match);
+    if (!el) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    ACTIONS.juggle(el);
+    pocket.unlock("alt:juggle");
+  };
+  window.addEventListener("keydown", enter, true);
   window.addEventListener("keydown", keys);
   window.addEventListener("keyup", keys);
   window.addEventListener("pointerdown", press, true);
   window.addEventListener("click", press, true);
   return () => {
+    window.removeEventListener("keydown", enter, true);
     window.removeEventListener("keydown", keys);
     window.removeEventListener("keyup", keys);
     window.removeEventListener("pointerdown", press, true);

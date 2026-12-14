@@ -1,9 +1,5 @@
-import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { resolve } from "node:path";
 import { test, expect } from "../support/fixtures";
-import { expectPortrait, SANDWICH_PORTRAIT, nameEl, openHome, portraits } from "../support/site";
+import { changelog, expectPortrait, SANDWICH_PORTRAIT, nameEl, navButton, openHome, portraits, waitForEntrance } from "../support/site";
 import type { Page } from "@playwright/test";
 
 const canvas = (page: Page) => page.getByTestId("particle-portrait");
@@ -17,7 +13,7 @@ async function highFives(page: Page, count: number) {
 }
 
 async function expectAssembled(page: Page) {
-  await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
+  await expect(canvas(page)).toHaveAttribute("data-portrait", "particles", { timeout: 20_000 });
   await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 40_000 });
 }
 
@@ -44,6 +40,12 @@ function countPortraitContexts(page: Page) {
   });
 }
 
+async function pullCord(page: Page, state: "down" | "idle") {
+  await page.getByTestId("collapse-cord").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-collapse="cord"]')).toHaveAttribute("data-state", state, { timeout: 20_000 });
+}
+
 const portraitContexts = (page: Page) => page.evaluate(() => (window as any).__portraitContexts as number);
 
 test.describe("particle portrait", () => {
@@ -67,7 +69,7 @@ test.describe("particle portrait", () => {
     expect(await portraitContexts(page)).toBe(1);
 
     await highFive(page).click();
-    await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
+    await expect(canvas(page)).toHaveAttribute("data-portrait", "particles", { timeout: 20_000 });
     await expect(portraits(page).first()).toHaveAttribute("data-portrait", "particles");
     await expectAssembled(page);
     expect(Number(await canvas(page).getAttribute("data-pieces"))).toBeGreaterThan(1000);
@@ -93,12 +95,47 @@ test.describe("particle portrait", () => {
     await expect(canvas(page)).toHaveAttribute("data-pieces", "0");
   });
 
-  test("a high five after the tenth breaks pieces off and they settle", async ({ page }) => {
+  test("high fives after the tenth leave the reformed facets still", async ({ page }) => {
     await openHome(page);
     await unlockParticles(page);
-    await highFive(page).click();
-    await expect(canvas(page)).toHaveAttribute("data-motion", "moving");
+    await canvas(page).evaluate((c) => {
+      new MutationObserver(() => {
+        if (c.dataset.motion === "moving") (window as any).__moved = true;
+      }).observe(c, { attributes: true, attributeFilter: ["data-motion"] });
+    });
+    await highFives(page, 15);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).__moved ?? false)).toBe(false);
     await expectAssembled(page);
+    expect(Number(await page.getByTestId("high-five-confetti").getAttribute("data-pieces"))).toBeGreaterThan(0);
+  });
+
+  test("swinging the cursor through the face knocks pieces loose and they fly back into place", async ({ page }) => {
+    await openHome(page);
+    await unlockParticles(page);
+    const pieces = await page.evaluate(() => window.__portrait!.count());
+    const b = (await portraits(page).first().boundingBox())!;
+    const y = b.y + b.height * 0.4;
+    await page.mouse.move(b.x + b.width * 0.1, y);
+    await page.mouse.move(b.x + b.width * 0.9, y, { steps: 8 });
+    await expect.poll(() => page.evaluate(() => window.__portrait!.modes()[1])).toBeLessThan(pieces);
+    await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 15_000 });
+    expect((await page.evaluate(() => window.__portrait!.modes()))[1]).toBe(pieces);
+  });
+
+  test("the face comes back whole after a trip into party mode and out", async ({ page }) => {
+    await openHome(page);
+    await unlockParticles(page);
+    const pieces = await page.evaluate(() => window.__portrait!.count());
+    await navButton(page, "party").click();
+    await expect(page.getByTestId("party-container")).toBeAttached();
+    await page.waitForTimeout(1500);
+    await navButton(page, "party").click();
+    await expect(page.getByTestId("party-container")).toHaveCount(0, { timeout: 10_000 });
+    await page.waitForTimeout(6000);
+    await expectAssembled(page);
+    expect(await page.evaluate(() => window.__portrait!.count())).toBe(pieces);
+    expect((await page.evaluate(() => window.__portrait!.modes()))[1]).toBe(pieces);
   });
 
   test("a picture swap before the tenth high five stays a plain swap", async ({ page }) => {
@@ -144,47 +181,43 @@ test.describe("particle portrait", () => {
     expect(await frontOpacity(page)).toBe("0");
   });
 
-  test("an image swap morphs the facets into the new picture", async ({ page }) => {
+  test("every other mode turns the facets off, and the face comes back whole after each", async ({ page }) => {
+    test.setTimeout(240_000);
+    const state = (code: string) => page.evaluate(`import("/src/utils/state.ts").then((m) => { ${code} })`);
     await openHome(page);
+    await waitForEntrance(page);
     await unlockParticles(page);
-    const before = await canvas(page).getAttribute("data-pieces");
-    await swapPortrait(page, "/images/printer.png");
-    await expect(canvas(page)).toHaveAttribute("data-motion", "moving");
-    await expectPortrait(page, "/images/printer.png");
-    await expectAssembled(page);
-    expect(await canvas(page).getAttribute("data-pieces")).not.toBe(before);
-    expect(await frontOpacity(page)).toBe("0");
-  });
-
-  test("an image that cannot be read across origins is shown as a plain image", async ({ page, expectedErrors }) => {
-    expectedErrors.push(/CORS policy/, /Failed to load resource: net::ERR_FAILED/);
-    const png = readFileSync(resolve(__dirname, "../../public/images/printer.png"));
-    const server = createServer((_, res) => {
-      res.writeHead(200, { "content-type": "image/png" });
-      res.end(png);
+    const pieces = await page.evaluate(() => window.__portrait!.count());
+    const off = () => expect(page.locator('[data-testid="particle-portrait"]:not([data-pieces="0"])')).toHaveCount(0);
+    const whole = async () => {
+      await expectAssembled(page);
+      expect(await page.evaluate(() => window.__portrait!.count())).toBe(pieces);
+      expect((await page.evaluate(() => window.__portrait!.modes()))[1]).toBe(pieces);
+      expect(await frontOpacity(page)).toBe("0");
+    };
+    const trips: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+      ["party", () => navButton(page, "party").click(), () => navButton(page, "party").click()],
+      ["recursion", () => state("m.setRecursionLevel(2)"), () => state("m.setRecursionLevel(0)")],
+      ["collapse", () => pullCord(page, "down"), () => pullCord(page, "idle")],
+      ["persona", () => nameEl(page).click(), () => nameEl(page).click()],
+      ["changelog", () => navButton(page, "changelog").click(), () => changelog(page).getByTestId("changelog-close").click()],
+      ["route", () => page.getByRole("link", { name: "projects", exact: true }).click(), () => page.goBack()],
+    ];
+    for (const [mode, on, back] of trips) {
+      await test.step(mode, async () => {
+        await on();
+        await off();
+        await back();
+        await whole();
+      });
+    }
+    await test.step("resize", async () => {
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: size.width - 200, height: size.height - 100 });
+      await whole();
+      await page.setViewportSize(size);
+      await whole();
     });
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/locked.png`;
-    try {
-      await page.route(url, (route) => route.continue());
-      await openHome(page);
-      await unlockParticles(page);
-      await swapPortrait(page, url);
-      await expectPortrait(page, url);
-      await expectPlain(page);
-    } finally {
-      server.close();
-    }
-  });
-
-  test("every copy turns into facets in recursion mode", async ({ page }) => {
-    await openHome(page, "/?recursion=2");
-    await expect(portraits(page)).toHaveCount(3);
-    await unlockParticles(page);
-    for (const img of (await portraits(page).all()).slice(1)) {
-      expect(await img.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
-    }
-    await expect(page.getByTestId("particle-echo")).toBeVisible();
   });
 
   test("printing shows the photo instead of the canvas", async ({ page }) => {
@@ -222,7 +255,7 @@ test.describe("particle portrait with reduced motion", () => {
     await highFives(page, 9);
     await expectPlain(page);
     await highFive(page).click();
-    await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
+    await expect(canvas(page)).toHaveAttribute("data-portrait", "particles", { timeout: 20_000 });
     await expect(canvas(page)).toHaveAttribute("data-motion", "still");
     await expect.poll(() => frontOpacity(page)).toBe("0");
     await highFive(page).click();

@@ -4,7 +4,7 @@ import { copyDelay, copyOffset, copyStep, setStackFrame, stackFrame } from "../u
 import { PortraitProps } from "../secrets/spots/Props";
 import { look } from "../secrets/look";
 import { portraitCss } from "../secrets/render";
-import { portraitHidesImage } from "../features/portrait/ParticlePortrait";
+import { portraitHidesImage } from "../features/portrait/bus";
 import { isSandwich, shownSrc } from "../utils/handlers";
 import { sandwichFit } from "../utils/sandwichFit";
 

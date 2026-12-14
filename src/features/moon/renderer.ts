@@ -10,13 +10,14 @@ uniform mat3 u_rot;
 uniform vec3 u_offset;
 uniform float u_scale;
 uniform float u_hull;
+uniform float u_aspect;
 out vec3 v_normal;
 out vec3 v_color;
 void main() {
   vec3 p = u_rot * (a_pos + a_hull * u_hull) * u_scale + u_offset;
   v_normal = u_rot * a_normal;
   v_color = a_color;
-  gl_Position = vec4(p.xy, -p.z * 0.25, 1.0);
+  gl_Position = vec4(p.x * u_aspect, p.y, -p.z * 0.25, 1.0);
 }`;
 
 const FRAG = `#version 300 es
@@ -47,11 +48,13 @@ export interface Body {
   offset: [number, number, number];
   scale: number;
   glow?: number;
+  mesh?: number;
 }
 
 export interface MoonRenderer {
-  resize(cssSize: number, dpr: number): void;
+  resize(cssSize: number, dpr: number, cssHeight?: number): void;
   draw(bodies: Body[]): void;
+  set(index: number, mesh: Mesh): void;
   destroy(): void;
 }
 
@@ -77,39 +80,40 @@ export function createMoonRenderer(canvas: HTMLCanvasElement, meshes: Mesh[]): M
   const uScale = u("u_scale");
   const uHull = u("u_hull");
   const uGlow = u("u_glow");
+  const uAspect = u("u_aspect");
   gl.useProgram(prog);
   gl.uniform3fv(u("u_ink"), rgb("ink"));
   gl.uniform3fv(u("u_light"), rgb("cream"));
+  gl.uniform1f(uAspect, 1);
 
-  const buffers: WebGLBuffer[] = [];
-  const vaos = meshes.map((mesh) => {
-    const vao = gl.createVertexArray()!;
-    gl.bindVertexArray(vao);
-    for (const [name, data] of [
-      ["a_pos", mesh.positions],
-      ["a_normal", mesh.normals],
-      ["a_color", mesh.colors],
-      ["a_hull", mesh.hull],
-    ] as const) {
-      const buf = gl.createBuffer()!;
-      buffers.push(buf);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const ATTRS = ["a_pos", "a_normal", "a_color", "a_hull"] as const;
+  const slots: { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number }[] = [];
+  const upload = (index: number, mesh: Mesh) => {
+    const slot = (slots[index] ??= { vao: gl.createVertexArray()!, buffers: ATTRS.map(() => gl.createBuffer()!), count: 0 });
+    gl.bindVertexArray(slot.vao);
+    [mesh.positions, mesh.normals, mesh.colors, mesh.hull].forEach((data, i) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, slot.buffers[i]);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      const loc = gl.getAttribLocation(prog, name);
+      const loc = gl.getAttribLocation(prog, ATTRS[i]);
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
-    }
+    });
     gl.bindVertexArray(null);
-    return { vao, count: mesh.count };
-  });
+    slot.count = mesh.count;
+  };
+  meshes.forEach((mesh, i) => upload(i, mesh));
 
   let px = 1;
 
   return {
-    resize(cssSize, dpr) {
-      const size = Math.max(1, Math.round(cssSize * dpr));
-      if (canvas.width !== size) canvas.width = canvas.height = size;
-      px = 2 / cssSize;
+    resize(cssSize, dpr, cssHeight = cssSize) {
+      const width = Math.max(1, Math.round(cssSize * dpr));
+      const height = Math.max(1, Math.round(cssHeight * dpr));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      px = 2 / cssHeight;
+      gl.useProgram(prog);
+      gl.uniform1f(uAspect, cssHeight / cssSize);
     },
     draw(bodies) {
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -119,7 +123,7 @@ export function createMoonRenderer(canvas: HTMLCanvasElement, meshes: Mesh[]): M
       gl.enable(gl.CULL_FACE);
       gl.useProgram(prog);
       bodies.forEach((body, i) => {
-        const { vao, count } = vaos[i];
+        const { vao, count } = slots[body.mesh ?? i];
         gl.bindVertexArray(vao);
         gl.uniformMatrix3fv(uRot, false, body.rot);
         gl.uniform3fv(uOffset, body.offset);
@@ -134,9 +138,12 @@ export function createMoonRenderer(canvas: HTMLCanvasElement, meshes: Mesh[]): M
       });
       gl.bindVertexArray(null);
     },
+    set: upload,
     destroy() {
-      buffers.forEach((b) => gl.deleteBuffer(b));
-      vaos.forEach(({ vao }) => gl.deleteVertexArray(vao));
+      for (const { vao, buffers } of slots) {
+        buffers.forEach((b) => gl.deleteBuffer(b));
+        gl.deleteVertexArray(vao);
+      }
       gl.deleteProgram(prog);
     },
   };
