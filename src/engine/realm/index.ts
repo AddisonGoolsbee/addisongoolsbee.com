@@ -128,6 +128,7 @@ export interface StreamStat {
   frames: number;
   steps: Record<Phase, number>;
   ms: Record<Phase, number>;
+  worst: Record<Phase, number>;
   phaseFrames: Record<Phase, number>;
   trace: number[][];
   buildSteps: number[];
@@ -169,6 +170,7 @@ export interface RealmStats {
   crossingWorst: number;
   crossingWork: number;
   streams: StreamStat[];
+  overrun: number;
   gpu: { geometries: number; textures: number; programs: number; target: number };
 }
 
@@ -279,6 +281,9 @@ function boot(config: RealmConfig, first: PlaceId) {
   let crossingWork = 0;
   const streams: StreamStat[] = [];
   let busy: StreamStat[] = [];
+  let stepped = 0;
+  let longest = 0;
+  let overrun = 0;
   let firstRender = true;
   let windowed = false;
   let alive = true;
@@ -515,6 +520,8 @@ function boot(config: RealmConfig, first: PlaceId) {
       }
       const spent = performance.now() - t;
       slices.push(spent);
+      stepped += spent;
+      longest = Math.max(longest, spent);
       const st = slot.stream;
       const phase = slot.phase;
       if (st) {
@@ -523,6 +530,7 @@ function boot(config: RealmConfig, first: PlaceId) {
         entry[2] += spent;
         if (phase === "build" && st.buildSteps.length < 200) st.buildSteps.push(spent);
         st.ms[phase] += spent;
+        st.worst[phase] = Math.max(st.worst[phase], spent);
         st.worstStep = Math.max(st.worstStep, spent);
         if (waited) st.waits++;
       }
@@ -539,7 +547,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     const slot = slots.get(id) ?? make(defOf(id));
     if (!slot.loading && !cold) {
       const zero = () => ({ build: 0, compile: 0, link: 0, upload: 0 });
-      slot.stream = { id, frame, at: performance.now(), built: 0, ready: 0, readyAt: 0, frames: 0, steps: zero(), ms: zero(), phaseFrames: zero(), trace: [], buildSteps: [], waits: 0, worstStep: 0, worstFrame: 0, worstWork: 0 };
+      slot.stream = { id, frame, at: performance.now(), built: 0, ready: 0, readyAt: 0, frames: 0, steps: zero(), ms: zero(), worst: zero(), phaseFrames: zero(), trace: [], buildSteps: [], waits: 0, worstStep: 0, worstFrame: 0, worstWork: 0 };
       streams.push(slot.stream);
     }
     slot.loading ??= slot.def.load().then(({ build }) => {
@@ -822,7 +830,9 @@ function boot(config: RealmConfig, first: PlaceId) {
     const until = performance.now() + REALM.slice;
     busy = [...slots.values()].flatMap((s) => (s.stream && (s.builder || s.warming) ? [s.stream] : []));
     for (const s of slots.values()) if (s.stream && (s.builder || s.warming)) s.stream.phaseFrames[s.phase]++;
+    stepped = longest = 0;
     for (const s of [...slots.values()].sort((a, b) => rank(a) - rank(b))) run(s, until);
+    overrun = Math.max(overrun, stepped - longest);
     const here = slots.get(current);
     if (!here?.place) return;
     const cam = here.ctx.camera;
@@ -926,6 +936,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     crossingWorst,
     crossingWork,
     streams: streams.map((st) => structuredClone(st)),
+    overrun,
     gpu: {
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
@@ -943,6 +954,7 @@ function boot(config: RealmConfig, first: PlaceId) {
         crossingWorst = 0;
         crossingWork = 0;
         streams.length = 0;
+        overrun = 0;
         for (const s of slots.values()) s.idleMs = 0;
       },
     };
