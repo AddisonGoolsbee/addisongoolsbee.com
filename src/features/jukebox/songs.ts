@@ -1,7 +1,6 @@
 import { createSignal } from "solid-js";
 import { muted } from "../../engine/audio/context";
 import { pocket } from "../../pocket";
-import { jukeboxUnlocked } from "../../secrets/spots/highfives";
 import type { Track } from "./notes";
 import { recording, RECORDINGS } from "./recordings";
 
@@ -45,6 +44,7 @@ export const SONGS: readonly Song[] = [
 ];
 
 export const JUKEBOX_STORE = "jukebox";
+const JUKEBOX_RUNG = "high-five-100";
 const byId = new Map(SONGS.map((s) => [s.id, s]));
 const STARTERS = SONGS.filter((s) => s.start).map((s) => s.id);
 const FIRST_STARTERS = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade", ...RECORDINGS.map((r) => r.id)];
@@ -87,7 +87,7 @@ function save(next: Saved) {
   setState(next);
 }
 
-save(parseJukebox(localStorage.getItem(JUKEBOX_STORE), jukeboxUnlocked()));
+save(parseJukebox(localStorage.getItem(JUKEBOX_STORE), pocket.found(JUKEBOX_RUNG)));
 
 export function addSong(id: string) {
   song(id);

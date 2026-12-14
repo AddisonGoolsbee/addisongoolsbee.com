@@ -42,3 +42,8 @@ describe("jukebox on first load", () => {
     expect(saved().v).toBe(2);
   });
 });
+
+it("reads the same rung the jukebox opens on", async () => {
+  const { JUKEBOX_AT, stepId } = await import("../../src/secrets/spots/highfives");
+  expect(stepId(JUKEBOX_AT)).toBe("high-five-100");
+});
