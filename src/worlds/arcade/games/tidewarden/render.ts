@@ -1,5 +1,5 @@
 import { palette, ramps } from "../../../../palette";
-import { H, HULL_MAX, BOMBS_MAX, PICKUP_LIFE, TELEGRAPH, W, type Event, type Foe, type Kind, type Sim } from "./sim";
+import { BEACON_BLAST, BEACON_R, H, HULL_MAX, BOMBS_MAX, PICKUP_LIFE, SHARD_LIFE, SHARDS_PER_MULT, TELEGRAPH, W, type Event, type Foe, type Kind, type Rock, type Sim } from "./sim";
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -15,6 +15,8 @@ const COLOR: Record<Kind, string> = {
   warden: palette["plum-deep"],
 };
 const SIDES: Record<Kind, number> = { drifter: 6, darter: 3, orbiter: 5, hunter: 4, splitter: 8, warden: 10 };
+const LOOK = 1.25;
+const TIDES: [number, number, number][] = [[140, 120, 22], [660, 470, 18], [420, 300, 14]];
 
 function mix(a: string, b: string, t: number) {
   const pa = parseInt(a.slice(1), 16);
@@ -130,7 +132,8 @@ export function createView(calm: boolean): View {
   const floats: Float[] = [];
   let shake = 0;
   let flash = 0;
-  let banner = { title: "", n: 0, life: 0 };
+  let flashColor: string = palette.berry;
+  let banner = { title: "", n: 0, life: 0, top: "" };
   let clock = 0;
 
   const burst = (x: number, y: number, n: number, color: string, speed: number) => {
@@ -165,11 +168,13 @@ export function createView(calm: boolean): View {
         else if (e.kind === "hit") {
           shake = Math.max(shake, 12);
           flash = 1;
+          flashColor = palette.berry;
           burst(e.x, e.y, 22, palette.cream, 300);
           waves.push({ x: e.x, y: e.y, r: 6, max: 110, life: 0.35, color: palette.berry });
           floats.push({ x: e.x, y: e.y - 26, s: e.hull > 0 ? `hull ${e.hull}` : "breached", life: 1.1, color: palette.berry });
         } else if (e.kind === "pickup") {
           const c = e.drop === "hull" ? palette.seafoam : e.drop === "power" ? palette.moon : palette.crystal;
+          if (e.drop === "shard") continue;
           waves.push({ x: e.x, y: e.y, r: 6, max: 46, life: 0.3, color: c });
           floats.push({ x: e.x, y: e.y - 18, s: e.drop === "hull" ? "+hull" : e.drop === "power" ? `power ${s.player.power}` : "+bomb", life: 0.9, color: c });
         } else if (e.kind === "bomb") {
@@ -179,7 +184,24 @@ export function createView(calm: boolean): View {
           shake = Math.max(shake, 7);
           waves.push({ x: e.x, y: e.y, r: 8, max: e.r, life: 0.3, color: palette.berry });
           burst(e.x, e.y, 18, palette.berry, 260);
-        } else if (e.kind === "phase" && e.phase > 0) banner = { title: e.title, n: e.phase + 1, life: 2.6 };
+        } else if (e.kind === "phase" && e.phase > 0) banner = { title: e.title, n: e.phase + 1, life: 2.6, top: `Wave ${e.phase + 1}` };
+        else if (e.kind === "formation") banner = { title: e.title, n: 0, life: 2.2, top: "Incoming" };
+        else if (e.kind === "shard") {
+          burst(e.x, e.y, 3, palette.gold, 90);
+          floats.push({ x: e.x, y: e.y - 12, s: `+${10 * e.mult}`, life: 0.5, color: palette["gold-hi"] });
+        } else if (e.kind === "beacon") waves.push({ x: e.x, y: e.y, r: BEACON_R * 2, max: BEACON_R, life: 0.5, color: palette.seafoam });
+        else if (e.kind === "lit") {
+          shake = Math.max(shake, 9);
+          flash = Math.max(flash, 0.4);
+          flashColor = palette.seafoam;
+          waves.push({ x: e.x, y: e.y, r: 10, max: BEACON_BLAST, life: 0.5, color: palette.seafoam });
+          waves.push({ x: e.x, y: e.y, r: 4, max: BEACON_BLAST * 0.6, life: 0.4, color: palette.gold });
+          burst(e.x, e.y, 30, palette.seafoam, 320);
+          floats.push({ x: e.x, y: e.y - 30, s: `Beacon lit  +${e.points}`, life: 1.4, color: palette.seafoam });
+        } else if (e.kind === "dim") {
+          burst(e.x, e.y, 10, palette.dusk, 120);
+          floats.push({ x: e.x, y: e.y - 20, s: "beacon lost", life: 1, color: palette.dusk });
+        } else if (e.kind === "chip") burst(e.x, e.y, 3, palette.moon, 90);
         else if (e.kind === "combo") floats.push({ x: s.player.x, y: s.player.y - 34, s: `×${e.mult}`, life: 0.9, color: palette.gold });
         else if (e.kind === "fade") burst(e.x, e.y, 4, palette.dusk, 60);
       }
@@ -205,7 +227,15 @@ export function createView(calm: boolean): View {
       ctx.fillStyle = palette.night;
       ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = palette.dusk;
-      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 2;
+      for (const [sx, sy, sp] of TIDES) {
+        for (let i = 0; i < 4; i++) {
+          const r = ((clock * sp + i * 90) % 360) + 10;
+          ctx.globalAlpha = 0.5 * (1 - r / 370);
+          ring(ctx, sx, sy, r, palette.dusk, 2.5);
+        }
+      }
+      ctx.globalAlpha = 0.25;
       ctx.lineWidth = 1.5;
       for (let x = 50; x < W; x += 50) {
         ctx.beginPath();
@@ -221,6 +251,34 @@ export function createView(calm: boolean): View {
       }
       ctx.globalAlpha = 1;
 
+      for (const r of s.rocks) drawRock(ctx, r);
+
+      if (s.beacon) {
+        const b = s.beacon;
+        const pulse = calm ? 0 : Math.sin(clock * 5) * 3;
+        ctx.globalAlpha = 0.16 + 0.3 * b.charge;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, BEACON_R, 0, Math.PI * 2);
+        ctx.fillStyle = palette.lagoon;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        const blink = b.life < 3 && Math.sin(clock * 16) < 0;
+        ring(ctx, b.x, b.y, BEACON_R + pulse, blink ? palette.dusk : palette.seafoam, 3);
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, BEACON_R + 8, -Math.PI / 2, -Math.PI / 2 + b.charge * Math.PI * 2);
+        ctx.strokeStyle = palette.gold;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        gem(ctx, b.x, b.y, 16 + 6 * b.charge, b.charge > 0 ? palette.seafoam : palette.lagoon, 6, clock * (1 + 4 * b.charge), 2.5);
+        gem(ctx, b.x, b.y, 6, palette.cream, 4, -clock * 3, 0);
+        const left = Math.max(0, b.life);
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, BEACON_R - 6, -Math.PI / 2, -Math.PI / 2 + (left / 14) * Math.PI * 2);
+        ctx.strokeStyle = palette["turquoise-deep"];
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
       for (const m of s.mines) {
         const t = 1 - m.fuse / 1.15;
         ctx.globalAlpha = 0.18 + 0.3 * t;
@@ -233,6 +291,12 @@ export function createView(calm: boolean): View {
       }
 
       for (const pk of s.pickups) {
+        if (pk.kind === "shard") {
+          if (pk.life < 1 && Math.sin(clock * 24) < 0) continue;
+          const g = 0.7 + 0.3 * Math.min(1, pk.life / SHARD_LIFE);
+          gem(ctx, pk.x, pk.y, 7 * g, palette.gold, 4, clock * 4 + pk.id, 1.8);
+          continue;
+        }
         const blink = pk.life < 2.5 && !pk.pulled && Math.sin(clock * 18) < 0;
         if (blink) continue;
         const bob = Math.sin(clock * 4 + pk.id) * 2;
@@ -278,6 +342,7 @@ export function createView(calm: boolean): View {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.facing);
+        ctx.scale(LOOK, LOOK);
         const nose: Pt = [16, 0];
         const lw: Pt = [-11, -12];
         const rw: Pt = [-11, 12];
@@ -289,7 +354,7 @@ export function createView(calm: boolean): View {
         ctx.restore();
         if (p.invuln > 0) {
           ctx.globalAlpha = 0.5;
-          ring(ctx, p.x, p.y, 22, palette.seafoam, 2);
+          ring(ctx, p.x, p.y, 26, palette.seafoam, 2);
           ctx.globalAlpha = 1;
         }
       }
@@ -331,7 +396,7 @@ export function createView(calm: boolean): View {
 
       if (flash > 0) {
         ctx.globalAlpha = flash * 0.3;
-        ctx.fillStyle = palette.berry;
+        ctx.fillStyle = flashColor;
         ctx.fillRect(0, 0, W, H);
         ctx.globalAlpha = 1;
         flash = Math.max(0, flash - dt * 4);
@@ -355,7 +420,7 @@ export function createView(calm: boolean): View {
         ctx.roundRect(-190, -40, 380, 80, 24);
         ctx.fillStyle = palette.turquoise;
         ctx.fill();
-        text(ctx, `Wave ${banner.n}`, 0, -14, 16, palette.seafoam, "center", 700);
+        text(ctx, banner.top, 0, -14, 16, palette.seafoam, "center", 700);
         text(ctx, banner.title, 0, 12, 28, palette.moonlit);
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -365,7 +430,24 @@ export function createView(calm: boolean): View {
   };
 }
 
-function drawFoe(ctx: Ctx, f: Foe) {
+function drawRock(ctx: Ctx, r: Rock) {
+  const n = 9;
+  const pts: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r.x;
+    const k = 0.86 + 0.14 * Math.abs(Math.sin(i * 2.7 + r.y));
+    pts.push([r.x + Math.cos(a) * r.r * k, r.y + Math.sin(a) * r.r * k]);
+  }
+  for (let i = 0; i < n; i++) {
+    const mid = r.x + ((i + 0.5) / n) * Math.PI * 2;
+    const shade = Math.cos(mid + Math.PI * 0.75);
+    facet(ctx, [[r.x - r.r * 0.15, r.y - r.r * 0.15], pts[i], pts[(i + 1) % n]], shade > 0.3 ? palette.dusk : shade > -0.3 ? dark(palette.dusk, 0.25) : dark(palette.dusk, 0.5));
+  }
+  outline(ctx, pts, 3);
+}
+
+function drawFoe(ctx: Ctx, f0: Foe) {
+  const f = { ...f0, r: f0.r * LOOK };
   const c = f.flash > 0 ? palette.cream : COLOR[f.kind];
   if (f.wake > 0) {
     const t = 1 - f.wake / TELEGRAPH;
@@ -427,7 +509,16 @@ function hud(ctx: Ctx, s: Sim, clock: number) {
     ctx.fillStyle = palette.ink;
     ctx.fillRect(56, 56, 64, 8);
     ctx.fillStyle = palette.gold;
-    ctx.fillRect(57, 57, 62 * Math.max(0, s.comboT / 2), 6);
+    ctx.fillRect(57, 57, 62 * Math.max(0, s.comboT / 2.6), 6);
+  }
+  const into = s.combo % SHARDS_PER_MULT;
+  for (let i = 0; i < SHARDS_PER_MULT; i++) gem(ctx, 26 + i * 15, 86, 5, i < into ? palette.gold : palette.dusk, 4, 0, 1.4);
+  if (s.lit) {
+    ctx.font = `700 16px ${FONT}`;
+    ctx.textAlign = "left";
+    ctx.lineWidth = 4;
+    ctx.strokeText(`${s.lit} lit`, 18, 112);
+    text(ctx, `${s.lit} lit`, 18, 112, 16, palette.seafoam, "left", 700);
   }
   for (let i = 0; i < HULL_MAX; i++) {
     const x = W - 24 - i * 26;

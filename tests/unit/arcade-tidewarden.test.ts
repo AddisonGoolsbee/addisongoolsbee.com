@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import meta from "../../src/worlds/arcade/games/tidewarden/meta";
-import { COMBO_TIME, create, HULL_START, IDLE, INVULN, MAGNET, PHASE, PICKUP_LIFE, phaseTitle, redShare, redSpeed, spawn, step, take, type Sim } from "../../src/worlds/arcade/games/tidewarden/sim";
+import { BEACON_FILL, BEACON_LIFE, COMBO_TIME, create, HULL_START, IDLE, INVULN, MAGNET, PHASE, PICKUP_LIFE, phaseTitle, redShare, redSpeed, spawn, step, take, type Sim } from "../../src/worlds/arcade/games/tidewarden/sim";
 
 const quiet = (seed = 3) => {
   const s = create(seed);
@@ -95,17 +95,65 @@ describe("tidewarden rules", () => {
     expect(s.player.hull).toBe(HULL_START - 1);
   });
 
-  it("grows a combo multiplier on quick kills and lets it lapse", () => {
+  it("kills drop shards that only come to you up close, and shards, not kills, grow the multiplier", () => {
     const s = quiet();
+    s.rocks = [];
     s.player.facing = 0;
     for (let i = 0; i < 12; i++) {
-      const f = spawn(s, "drifter", [s.player.x + 60, s.player.y], 0);
+      const f = spawn(s, "drifter", [s.player.x + 90, s.player.y], 0);
       f.hp = 0.5;
       run(s, 0.2, { ...IDLE, fire: true, ax: 1, ay: 0 });
     }
+    expect(s.mult).toBe(1);
+    expect(s.pickups.filter((k) => k.kind === "shard").length).toBeGreaterThan(5);
+    run(s, 0.6, { ...IDLE, mx: 1 });
     expect(s.mult).toBeGreaterThan(1);
     run(s, COMBO_TIME + 0.2);
     expect(s.mult).toBe(1);
+    expect(s.pickups.filter((k) => k.kind === "shard")).toHaveLength(0);
+  });
+
+  it("standing in a beacon lights it: points, a gift, and a blast that clears the foes around it", () => {
+    const s = quiet();
+    s.rocks = [];
+    s.t = 10;
+    s.beacon = { x: s.player.x, y: s.player.y, charge: 0, life: BEACON_LIFE };
+    const es = run(s, BEACON_FILL - 0.3);
+    expect(es.some((e) => e.kind === "lit")).toBe(false);
+    spawn(s, "orbiter", [s.player.x - 100, s.player.y], 0);
+    const more = run(s, 0.5);
+    expect(more.some((e) => e.kind === "lit")).toBe(true);
+    expect(s.lit).toBe(1);
+    expect(s.foes.filter((f) => f.kind === "orbiter")).toHaveLength(0);
+    expect(more.some((e) => e.kind === "drop" && e.drop !== "shard")).toBe(true);
+  });
+
+  it("rocks block shots both ways and nothing ends up inside one", () => {
+    const s = quiet();
+    s.rocks = [{ x: s.player.x + 100, y: s.player.y, r: 30 }];
+    const f = spawn(s, "splitter", [s.player.x + 200, s.player.y], 0);
+    run(s, 0.6, { ...IDLE, fire: true, ax: 1, ay: 0 });
+    expect(f.hp).toBe(f.max);
+    s.bolts.push({ x: s.player.x + 160, y: s.player.y, vx: -200, vy: 0, life: 5, r: 5 });
+    const hull = s.player.hull;
+    run(s, 0.6);
+    expect(s.player.hull).toBe(hull);
+    run(s, 1.5, { ...IDLE, mx: 1 });
+    for (const o of [s.player, ...s.foes]) expect(Math.hypot(o.x - s.rocks[0].x, o.y - s.rocks[0].y)).toBeGreaterThanOrEqual(s.rocks[0].r + o.r - 0.01);
+  });
+
+  it("sends a formation within the first 20 seconds and another every half minute or so", () => {
+    const s = quiet(8);
+    const forms: number[] = [];
+    for (let i = 0; i < 80 * 60; i++) {
+      s.player.hull = 5;
+      s.player.invuln = 1;
+      step(s, IDLE);
+      for (const e of take(s)) if (e.kind === "formation") forms.push(s.t);
+    }
+    expect(forms[0]).toBeLessThan(20);
+    for (let i = 1; i < forms.length; i++) expect(forms[i] - forms[i - 1]).toBeLessThanOrEqual(30);
+    expect(forms.length).toBeGreaterThanOrEqual(3);
   });
 
   it("a bomb wipes enemy fire", () => {
