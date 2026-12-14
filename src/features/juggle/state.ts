@@ -100,6 +100,7 @@ export function countJuggle() {
 }
 
 let current: Run | null = null;
+let defaults: StartOptions = {};
 let fetched = false;
 
 export interface StartOptions {
@@ -107,7 +108,8 @@ export interface StartOptions {
   manual?: boolean;
 }
 
-export async function startJuggle(o: StartOptions = {}) {
+export async function startJuggle(given: StartOptions = {}) {
+  const o = { ...defaults, ...given };
   if (mode() || !readArea()) return null;
   setMode(true);
   setRun(0);
@@ -145,7 +147,9 @@ export const currentRun = () => current;
 
 if (import.meta.env.DEV)
   (window as unknown as { __juggle: object }).__juggle = {
+    configure: (o: StartOptions) => (defaults = o),
     start: (o?: StartOptions) => startJuggle(o).then((r) => !!r),
+    put: (id: number, x: number, y: number) => current?.put(id, x, y),
     step: (ms: number) => current?.step(ms),
     state: () => (current ? current.state() : null),
     mode: () => mode(),

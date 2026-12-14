@@ -89,7 +89,7 @@ export function startRun(opts: RunOptions) {
     }
     overlay.canvas.dataset.balls = String(game.balls.filter((b) => !b.gone).length);
     overlay.canvas.dataset.juggles = String(game.juggles);
-    overlay.draw(phase === "cutscene" ? [] : game.balls);
+    overlay.draw(phase === "cutscene" ? [] : game.balls, t);
   };
 
   const frame = (now: number) => {
@@ -188,6 +188,10 @@ export function startRun(opts: RunOptions) {
         planets: bodies.map((b) => b.id),
         balls: game.balls.map((b) => ({ id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, loose: b.loose, gone: b.gone, hits: b.hits, wall: game.area.wall(b.y) })),
       };
+    },
+    put(id: number, x: number, y: number) {
+      Object.assign(game.balls[id], { x, y, vx: 0, vy: 0 });
+      advance(0);
     },
     stop: () => finish(),
   };
