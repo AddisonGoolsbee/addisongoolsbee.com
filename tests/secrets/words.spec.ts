@@ -505,6 +505,17 @@ test.describe("from Addison's notes", () => {
     for (let n = 13; n <= 25; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
   });
 
+  test("the alias chain ends on a find, and its last answer means nothing before the last alias", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    await typeSecret(page, word("persona4"));
+    await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    for (const id of ["persona0", "persona1", "persona2", "persona3", "persona4"]) await say(page, word(id));
+    await navButton(page, "secrets").click();
+    await expect(page.getByTestId("secrets-found")).toContainText("End of the Chain");
+  });
+
   test("the last word only answers once everything else is found", async ({ page }) => {
     const ids = entries.map((e) => e.id);
     await openHome(page);

@@ -321,3 +321,19 @@ export const cheesecake3 = async () => {
   );
   toggleMoves([{ channel: "persona", id: "persona3", data: { name, blurb, portrait: image } }]);
 };
+
+export const cheesecake4 = async () => {
+  const name = await decryptWithPassword(
+    "d9557fda13c0066e712ff8b72c1275570cda7e22a452920c62eabb8df28908e9eb4644c303c69b0598adff246fbceeb5aecb653ad8618566",
+    currentDecoderSecret()
+  );
+  const blurb = await decryptWithPassword(
+    "ffe69a986b168bab77355ef621b88564a1d12444fca6aa80a9b7be87a9f89a683a1772105c950c5f8b93d73a417541937dab9ee3eac137479fe4a1b84000c06998bd5e4047b55e6de4e6c5b6c34ab0fe8aec3023970e5cfbd8b018f02762d012db18c8fc1eff1ba648bc8169959ad65ddc2bfa1303907aa3338bd9798ee75cccb4ab89492e89a678cfae8640d080b034515b08b5e998a393fdab8a",
+    currentDecoderSecret()
+  );
+  const image = await decryptWithPassword(
+    "c6d1f1a037c348c38cc12cf51549fe1fa04a1dfcc18f2eaf0c2db3e722f2a451647170c294fc34318f04f67a88ac22742ba80181f94d669d1247d78855cbd259a631e7817cc0c32597e2465c67108c2972658aa9e7db957b9898460088a23ec6f497d364a69b5cd2dafe2c",
+    currentDecoderSecret()
+  );
+  toggleMoves([{ channel: "persona", id: "persona4", data: { name, blurb, portrait: image } }]);
+};

@@ -103,6 +103,7 @@ const NAMES: Record<string, string> = {
   persona1: "Alias Two",
   persona2: "Alias Three",
   persona3: "Alias Four",
+  persona4: "End of the Chain",
   moon: "The Moon",
   vault: "Down the Hatch",
   arcade: "Insert Coin",
