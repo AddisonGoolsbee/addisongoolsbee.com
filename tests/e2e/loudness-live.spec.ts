@@ -161,6 +161,23 @@ async function deskBed(page: Page) {
   return heard(page, "desk bed", await now(page), 4);
 }
 
+type Hit = [number, string][];
+const BURSTS: Record<string, Hit> = {
+  "squall bonks": [0, 0.7, 1.4, 2.1].flatMap((t): Hit => [[t, "pound"], [t + 0.25, "slam"], [t + 0.25, "squall:bonk"]]),
+  "squall hits": [0, 0.7, 1.4].flatMap((t): Hit => [[t, "pound"], [t + 0.25, "slam"], [t + 0.25, "squall:hit"]]),
+  "divot drives": [0, 0.7, 1.4, 2.1].flatMap((t): Hit => [[t, "pound"], [t + 0.25, "slam"], [t + 0.25, "divot:hit:drive"]]),
+  "divot putts": [0, 0.45, 0.9, 1.35, 1.8].flatMap((t): Hit => [[t, "spin"], [t, "divot:hit:putt"]]),
+};
+
+async function galaxyBurst(page: Page, name: string, hits: Hit) {
+  const at = await now(page);
+  await page.evaluate(async (hits) => {
+    const s = (await import("/src/worlds/galaxy/sound.ts")).createSound() as unknown as Record<string, (a?: unknown) => void>;
+    for (const [t, what] of hits) setTimeout(() => (what.includes(":") ? s.cue(what) : s[what](1)), t * 1000);
+  }, hits);
+  return heard(page, name, at, hits[hits.length - 1][0] + 1);
+}
+
 const round = (n: number) => Math.round(n * 10) / 10;
 
 test.describe("loudness through the page's own output", () => {
@@ -194,6 +211,19 @@ test.describe("loudness through the page's own output", () => {
     off["desk bed"] = round(bed.steady - five.lufs - (TARGET.ambience - TARGET.feedback));
     console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));
     expect(five.lufs, "the High five plays").toBeGreaterThan(-45);
+    for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
+  });
+
+  test("galaxy strikes repeated as fast as the moves allow, with the pound or spin they ride on, sit at the impact level against the High five", async ({ page }) => {
+    test.setTimeout(120_000);
+    const five = await highFive(page);
+    const off: Record<string, number> = {};
+    for (const [name, hits] of Object.entries(BURSTS)) {
+      const l = await galaxyBurst(page, name, hits);
+      off[name] = round(l.lufs - five.lufs - (TARGET.impact - TARGET.feedback));
+      off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - (TARGET.impact - TARGET.feedback));
+    }
+    console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));
     for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
   });
 });
