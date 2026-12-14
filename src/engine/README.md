@@ -80,7 +80,7 @@ One `AudioContext` for the whole site (`audio/context`), opened on the first poi
 
 ## sound
 
-`engine/sound` is the site's sound effects. `sfx(id, { speed, value, kind })` plays a named cue from `cues.ts`; `play(id, (ctx, out, at) => endTime)` plays a custom synth graph built into `out`; `sample(url, { gain, rate })` plays a decoded file (rate changes pitch with it, no time stretching). All three do nothing before the first gesture or while muted, and go through one scheduler (`scheduler.ts`): at most 10 voices, a minimum gap and a per cue cap (a sample at its cap of 3 replaces its oldest copy, so every press answers), and a higher `priority` cue steals the oldest quieter voice. Every cue is built from seven synthesized voices (`voices.ts`: pluck, bell, knock, glide, tick, air, noise) tuned to C major pentatonic (`scale.ts`), with a little pitch and timing jitter. The entry only has `loader.ts`, which listens for the first gesture; `site.ts` loads at idle and on that gesture wires the delegated listeners (hover and press on buttons and links, `data-sfx="<cue>"` to pick a cue, `data-sfx="off"` to opt out), the signal watchers (changelog, secrets, party, pocket, travel, recursion), the projects attributes and the reset event. `Speaker.tsx` is the one sound control on the site: the pocket draws it beside the pouch, bottom left on every live page, or alone in the pouch's spot before the first find; no place draws its own. `face.fling` is each High five burst of the confetti portrait, played by the portrait controller. Locked things refuse with the `locked` family: `locked.rattle` (a handle or wheel that will not turn), `locked.clunk` (a door or lid that will not give), `locked.sputter` (a machine that will not start); call them with `sfx(id)`. The moon hatch wheel rattles, the arcade freight lock rattles, a locked arcade cabinet sputters and the vault cabinet screen clunks without its key. In DEV, `window.__sfx.fired` lists every cue that played.
+`engine/sound` is the site's sound effects. `sfx(id, { speed, value, kind })` plays a named cue from `cues.ts`; `play(id, (ctx, out, at) => endTime)` plays a custom synth graph built into `out`; `sample(url, { gain, rate })` plays a decoded file (rate changes pitch with it, no time stretching). All three do nothing before the first gesture or while muted, and go through one scheduler (`scheduler.ts`): at most 10 voices, a minimum gap and a per cue cap (a sample at its cap of 3 replaces its oldest copy, so every press answers), and a higher `priority` cue steals the oldest quieter voice. Every cue is built from seven synthesized voices (`voices.ts`: pluck, bell, knock, glide, tick, air, noise) tuned to C major pentatonic (`scale.ts`), with a little pitch and timing jitter. The entry only has `loader.ts`, which listens for the first gesture; `site.ts` loads at idle and on that gesture wires the delegated listeners (hover and press on buttons and links, `data-sfx="<cue>"` to pick a cue, `data-sfx="off"` to opt out), the signal watchers (changelog, secrets, party, pocket, travel, recursion), the projects attributes and the reset event. `Speaker.tsx` is the one sound control on the site: the pocket draws it beside the pouch, bottom left on every live page, or alone in the pouch's spot before the first find; no place draws its own. `face.fling` is the confetti portrait exploding on the tenth High five, played by the portrait controller. Locked things refuse with the `locked` family: `locked.rattle` (a handle or wheel that will not turn), `locked.clunk` (a door or lid that will not give), `locked.sputter` (a machine that will not start); call them with `sfx(id)`. The moon hatch wheel rattles, the arcade freight lock rattles, a locked arcade cabinet sputters and the vault cabinet screen clunks without its key. In DEV, `window.__sfx.fired` lists every cue that played.
 
 ## props/jug
 
@@ -125,10 +125,6 @@ Line numbers are from v1.3 at 77ebe7e. The home page rows below are done: collap
 ### Jugs (`src/worlds/arcade/games/jugs`)
 
 Canvas 2D with its own matter-js world inside the arcade, not on the home page. Leave `physics.ts` as is: physics2d is the home page stage, and moving the game into it would make arcade bodies collide with page pieces. Any 3D jug is `createJug` from `props/jug`.
-
-### Juggle (`src/worlds/arcade/games/juggle`)
-
-Analytic arcs and a 2D rhythm loop. Keep. Nothing to port.
 
 ### Forage (`src/worlds/arcade/games/forage`)
 
@@ -186,4 +182,4 @@ Only the movement, camera and render plumbing is in scope; leave every lock and 
 
 ### Home: High five button and card
 
-The button has no physics; `blast` goes through the portrait bus, so it ports with the portrait. Give the button a static `stage.element` on the `button` layer so pieces land on it. The card is the collapse card above.
+The button has no physics; its presses go through the portrait bus (`highFivePortrait`), so it ports with the portrait. Give the button a static `stage.element` on the `button` layer so pieces land on it. The card is the collapse card above.

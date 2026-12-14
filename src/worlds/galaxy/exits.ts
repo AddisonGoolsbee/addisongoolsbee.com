@@ -7,6 +7,7 @@ import { BERRY, MOON, RING, WICK } from "./layout";
 import { CARD, PERIGEE, fromStation } from "./sky";
 import type { Spot } from "./kit/types";
 import type { Leg } from "./ride";
+import { trophyCount } from "../../trophies";
 
 export const RIDE_SPEED = 36;
 export const APPROACH = 14;
@@ -102,6 +103,8 @@ export const EXITS: Exit[] = exits.map((x) => {
   return { ...x, time: Math.min(6, Math.max(3, from.distanceTo(to) / RIDE_SPEED)) };
 });
 
+export const routed = (x: Exit): Exit => (x.id === "ring" && trophyCount() > 0 ? { ...x, edge: "hall", route: ROUTES.trophies } : x);
+
 export function hops(x: Exit, ride: number): Hop[] {
   const end = endOf(x);
   const up = new Vector3(...frameOf(x.edge, "galaxy").up);
@@ -144,4 +147,5 @@ export const ARRIVALS: Partial<Record<EdgeId, string>> = {
   "moon-pad": "wick",
   "station-undock": "wick:perigee",
   "berry-launch": "wick:berry",
+  "hall-door": "wick:ring",
 };

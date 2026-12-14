@@ -1,7 +1,6 @@
 import { createSignal, For, onCleanup, onMount, type Component } from "solid-js";
 import { palette } from "../palette";
 import { particleMode } from "../utils/state";
-import HandSky from "./HandSky";
 
 type Star = {
   x: number;
@@ -102,7 +101,6 @@ const Starfield: Component = () => {
           </span>
         )}
       </For>
-      <HandSky />
     </div>
   );
 };

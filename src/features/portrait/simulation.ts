@@ -21,12 +21,18 @@ export const DYN_STRIDE = 6;
 
 export const IDLE = 0;
 export const HOME = 1;
-export const WAIT = 2;
 export const FLY = 3;
 export const RETURN = 4;
 export const FADE = 5;
 export const REST = 6;
 export const FALL = 7;
+export const BURST = 8;
+
+const BURST_HOLD = 0.95;
+const BURST_FADE = 2.4;
+const BURST_JOLT = 2.8;
+const LINGER = 1.75;
+const EASE_HOME = 1.3;
 
 const PALETTE = (["gold", "go", "paper", "turquoise", "berry", "crystal", "portal"] as const).map(rgb);
 
@@ -42,13 +48,6 @@ const backOut = (s: number) => {
 };
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 
-export interface Wreck {
-  blasts: number;
-  gone: Uint8Array;
-  x: Float32Array;
-  y: Float32Array;
-}
-
 export interface SimOptions {
   portraitCap: number;
   looseCount: number;
@@ -63,7 +62,6 @@ export class PortraitSim {
   readonly dyn: Float32Array;
   staticDirty = true;
   portraitCount = 0;
-  portraitSpan = 0;
   portraitActive = 0;
   hideOddLoose = false;
   calm = false;
@@ -86,7 +84,6 @@ export class PortraitSim {
   readonly scale: Float32Array;
   readonly hu: Float32Array;
   readonly hv: Float32Array;
-  readonly order: Float32Array;
   readonly callAt: Float64Array;
   readonly t0: Float64Array;
   readonly dur: Float32Array;
@@ -95,10 +92,15 @@ export class PortraitSim {
   readonly size: Float32Array;
   readonly ledgeOf: Int8Array;
   readonly binOf: Int16Array;
+  readonly ox: Float32Array;
+  readonly oy: Float32Array;
+  readonly oa: Float32Array;
+  readonly of: Float32Array;
+  private heat = 0;
+  private holdUntil = 0;
   private ledges: (Ledge | null)[] = [null, null];
   private piles: Float32Array[] = [new Float32Array(0), new Float32Array(0)];
   private rand: () => number;
-  private blasts = 0;
   private n = 1;
   private nextLoose = 0;
 
@@ -123,7 +125,6 @@ export class PortraitSim {
     this.scale = new Float32Array(c);
     this.hu = new Float32Array(c);
     this.hv = new Float32Array(c);
-    this.order = new Float32Array(c);
     this.callAt = new Float64Array(c);
     this.t0 = new Float64Array(c);
     this.dur = new Float32Array(c);
@@ -132,6 +133,10 @@ export class PortraitSim {
     this.size = new Float32Array(c);
     this.ledgeOf = new Int8Array(c).fill(-1);
     this.binOf = new Int16Array(c);
+    this.ox = new Float32Array(c);
+    this.oy = new Float32Array(c);
+    this.oa = new Float32Array(c);
+    this.of = new Float32Array(c);
     for (let i = 0; i < c; i++) {
       this.seed[i] = this.rand() * TAU;
       this.air[i] = 0.75 + 0.5 * this.rand();
@@ -234,195 +239,64 @@ export class PortraitSim {
     this.staticDirty = true;
   }
 
-  private launch(i: number, tx: number, ty: number, delay: number) {
-    const r = this.rand;
-    const rect = this.rect;
-    const left = tx < rect.x + rect.w / 2 ? r() < 0.72 : r() >= 0.72;
-    const lx = left ? rect.x - 30 : rect.x + rect.w + 30;
-    const ly = this.viewH + 40;
-    const g = this.gravity;
-    const apex = ty - (60 + 220 * r()) * this.n;
-    const vy = -Math.sqrt(2 * g * Math.max(40, ly - apex));
-    const T = -vy / g;
-    this.x[i] = lx;
-    this.y[i] = ly;
-    this.vx[i] = (tx + (r() - 0.5) * 120 - lx) / T;
-    this.vy[i] = vy;
-    this.ang[i] = r() * TAU;
-    this.va[i] = (r() - 0.5) * 10;
-    this.flip[i] = r() * TAU;
-    this.vf[i] = (r() < 0.5 ? -1 : 1) * (6 + 8 * r());
-    this.lift[i] = 1;
-    this.t0[i] = this.t + delay + (left ? 0 : 0.14) + r() * r() * 0.42;
-    return T;
-  }
-
-  assemble(f: FacetSet, opts: { launch: boolean; instant: boolean }) {
-    const r = this.rand;
-    const prev = this.portraitSpan;
+  assemble(f: FacetSet) {
     const N = Math.min(f.count, this.portraitCap);
-    const was = this.portraitCount;
-    const gone = (j: number) => !opts.instant && !opts.launch && j < was && this.broken(j);
-    const holed = was > 0 && Array.from({ length: was }, (_, j) => gone(j)).some(Boolean);
-    const existing: number[] = [];
-    for (let i = 0; i < prev; i++) {
-      const m = this.mode[i];
-      if (m === FLY || m === FADE || m === RETURN || m === HOME) existing.push(i);
-    }
     for (let i = 0; i < N; i++) {
-      if (gone(i)) continue;
-      if (holed && i >= was && gone(i % was)) {
-        this.mode[i] = IDLE;
-        continue;
-      }
       this.writeStatic(i, f.shape, i * 8, f.color[i * 3], f.color[i * 3 + 1], f.color[i * 3 + 2]);
       this.hu[i] = f.home[i * 2];
       this.hv[i] = f.home[i * 2 + 1];
-      this.order[i] = f.order[i];
       this.scale[i] = 1;
-      if (opts.instant) {
-        this.mode[i] = HOME;
-        this.x[i] = this.homeX(i);
-        this.y[i] = this.homeY(i);
-        continue;
-      }
-      const m = i < prev ? this.mode[i] : IDLE;
-      if (!opts.launch && (m === FLY || m === FADE || m === RETURN || m === HOME)) {
-        if (m === RETURN) this.freezeReturn(i);
-        if (m === HOME || m === RETURN) this.kick(i, (r() - 0.5) * 300, -(200 + 300 * r()) * this.n);
-        this.mode[i] = FLY;
-      } else if (!opts.launch && existing.length > 0) {
-        const j = existing[Math.floor(r() * existing.length)];
-        this.x[i] = this.x[j] + (r() - 0.5) * 30;
-        this.y[i] = this.y[j] + (r() - 0.5) * 30;
-        this.kick(i, (r() - 0.5) * 400, -(150 + 300 * r()) * this.n);
-        this.mode[i] = FLY;
-      } else {
-        const T = this.launch(i, this.homeX(i), this.homeY(i), 0);
-        this.mode[i] = WAIT;
-        this.callAt[i] = this.t0[i] + T * 0.8 + 0.1 + 0.9 * this.order[i] + r() * r() * 0.4;
-        this.dur[i] = 0.7 + 0.35 * r();
-        continue;
-      }
-      this.callAt[i] = this.t + 0.12 + 0.85 * this.order[i] + r() * r() * 0.35;
-      this.dur[i] = 0.6 + 0.35 * r();
-    }
-    for (let i = N; i < prev; i++) {
-      if (opts.instant || this.mode[i] === IDLE || this.mode[i] === WAIT) {
-        this.mode[i] = IDLE;
-        continue;
-      }
-      if (this.mode[i] === RETURN) this.freezeReturn(i);
-      if (this.mode[i] === HOME || this.mode[i] === RETURN) this.kick(i, (r() - 0.5) * 300, -(200 + 300 * r()) * this.n);
-      this.mode[i] = FADE;
-      this.t0[i] = this.t + 0.2 * r();
+      this.mode[i] = HOME;
+      this.x[i] = this.homeX(i);
+      this.y[i] = this.homeY(i);
     }
     this.portraitCount = N;
-    this.portraitSpan = Math.max(N, prev);
   }
 
-  scatter(cx: number, cy: number) {
+  explode() {
+    if (this.calm || !this.portraitCount) return;
     const r = this.rand;
-    for (let i = 0; i < this.portraitSpan; i++) {
+    const n = this.portraitCount;
+    let cx = 0;
+    let cy = 0;
+    for (let i = 0; i < n; i++) {
+      cx += this.homeX(i);
+      cy += this.homeY(i);
+    }
+    cx /= n;
+    cy /= n;
+    let spread = 0;
+    for (let i = 0; i < n; i++) spread += Math.hypot(this.homeX(i) - cx, this.homeY(i) - cy);
+    const reach = (spread / n) * 1.2 || 1;
+    const w = this.rect.w || 1;
+    this.heat = 1;
+    this.holdUntil = this.t + BURST_HOLD;
+    for (let i = 0; i < n; i++) {
       const m = this.mode[i];
-      if (m !== HOME && m !== RETURN && m !== FLY) continue;
+      if (m !== HOME && m !== RETURN && m !== BURST && m !== FLY) continue;
       if (m === RETURN) this.freezeReturn(i);
-      const dx = this.x[i] - cx;
-      const dy = this.y[i] - cy;
-      const d = Math.hypot(dx, dy) || 1;
-      const sp = (380 + 650 * r()) * this.n;
-      this.kick(i, (dx / d) * sp, (dy / d) * sp - (250 + 250 * r()) * this.n);
-      this.mode[i] = FLY;
-      this.callAt[i] = Infinity;
+      if (m === HOME || m === RETURN) {
+        this.vx[i] = 0;
+        this.vy[i] = 0;
+        this.va[i] = 0;
+        this.vf[i] = 0;
+      }
+      this.ang[i] = wrap(this.ang[i]);
+      this.flip[i] = wrap(this.flip[i]);
+      const dx = this.homeX(i) - cx;
+      const dy = this.homeY(i) - cy;
+      const a = Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) + (r() - 0.5) * 0.5 : r() * TAU;
+      const d = (0.4 + 0.75 * r()) * reach;
+      this.ox[i] = (Math.cos(a) * d) / w;
+      this.oy[i] = (Math.sin(a) * d - 0.25 * reach * r()) / w;
+      this.oa[i] = (r() - 0.5) * 4;
+      this.of[i] = (r() < 0.5 ? -1 : 1) * (0.3 + 0.6 * r());
+      this.field?.kill(i);
+      this.mode[i] = BURST;
+      this.vx[i] += this.ox[i] * BURST_JOLT * w;
+      this.vy[i] += this.oy[i] * BURST_JOLT * w;
     }
     this.knockAll(0.5);
-  }
-
-  private broken(i: number) {
-    const m = this.mode[i];
-    return m === FALL || m === REST || m === IDLE;
-  }
-
-  release(instant: boolean) {
-    const r = this.rand;
-    for (let i = 0; i < this.portraitSpan; i++) {
-      const m = this.mode[i];
-      if (instant) {
-        this.mode[i] = IDLE;
-        continue;
-      }
-      if (m === IDLE || m === WAIT) {
-        this.mode[i] = IDLE;
-        continue;
-      }
-      if (m === RETURN) this.freezeReturn(i);
-      if (m === HOME || m === RETURN) this.kick(i, (r() - 0.5) * 300, -(150 + 250 * r()) * this.n);
-      this.mode[i] = FADE;
-      this.t0[i] = this.t + 0.3 * r();
-    }
-    this.portraitCount = 0;
-  }
-
-  blast() {
-    const r = this.rand;
-    const cx = this.rect.x + this.rect.w / 2;
-    const cy = this.rect.y + this.rect.h / 2;
-    const reach = Math.hypot(this.rect.w, this.rect.h) / 2 || 1;
-    const ring = reach * Math.min(1.1, 0.3 + 0.2 * this.blasts++);
-    for (let i = 0; i < this.portraitCount; i++) {
-      const m = this.mode[i];
-      const dx = this.x[i] - cx;
-      const dy = this.y[i] - cy;
-      const d = Math.hypot(dx, dy);
-      if (m === FALL || m === REST) {
-        const f = Math.max(0.2, 1 - d / (3 * reach));
-        this.knock(i, (dx / (d || 1)) * (250 + 350 * r()) * f, ((dy / (d || 1)) * 200 - (250 + 300 * r())) * this.n * f);
-        continue;
-      }
-      if (m !== HOME && m !== RETURN && m !== FLY) continue;
-      if (d > ring * (0.85 + 0.3 * r())) continue;
-      const a = d > 1 ? Math.atan2(dy, dx) + (r() - 0.5) * 0.4 : r() * TAU;
-      const sp = (2.2 + 3 * r()) * reach * (0.5 + 0.6 * Math.min(1, d / reach));
-      this.breakOff(i, Math.cos(a) * sp, Math.sin(a) * sp - 320 * this.n * r());
-      this.x[i] += this.vx[i] * 0.03;
-      this.y[i] += this.vy[i] * 0.03;
-      this.va[i] = (r() - 0.5) * 30;
-      this.vf[i] = (r() < 0.5 ? -1 : 1) * (10 + 14 * r());
-    }
-    for (let i = this.looseStart; i < this.capacity; i++) {
-      if (this.mode[i] !== REST && this.mode[i] !== FALL) continue;
-      const dx = this.x[i] - cx;
-      const d = Math.abs(dx) || 1;
-      this.knock(i, (dx / d) * (200 + 300 * r()), -(250 + 400 * r()) * this.n);
-    }
-  }
-
-  wreck(): Wreck {
-    const n = this.portraitCount;
-    const w: Wreck = { blasts: this.blasts, gone: new Uint8Array(n), x: new Float32Array(n), y: new Float32Array(n) };
-    for (let i = 0; i < n; i++) {
-      const m = this.mode[i];
-      if (m === IDLE) w.gone[i] = 2;
-      else if (m === FALL || m === REST) {
-        w.gone[i] = 1;
-        w.x[i] = this.x[i];
-        w.y[i] = this.y[i];
-      }
-    }
-    return w;
-  }
-
-  rewreck(w: Wreck) {
-    this.blasts = w.blasts;
-    const n = Math.min(this.portraitCount, w.gone.length);
-    for (let i = 0; i < n; i++) {
-      if (w.gone[i] === 2) this.mode[i] = IDLE;
-      if (w.gone[i] !== 1) continue;
-      this.x[i] = w.x[i];
-      this.y[i] = w.y[i];
-      this.breakOff(i, 0, 0);
-      this.lift[i] = 0.4;
-    }
   }
 
   gust(px: number, py: number, mvx: number, mvy: number) {
@@ -430,21 +304,48 @@ export class PortraitSim {
     if (speed < 30) return 0;
     const R = Math.min(150, 48 + 0.05 * speed);
     const R2 = R * R;
+    const r = this.rand;
     const ux = mvx / speed;
     const uy = mvy / speed;
     const push = Math.min(speed, 2500);
     let hit = 0;
     for (let i = 0; i < this.capacity; i++) {
-      if (!this.debris(i)) continue;
-      const dx = this.x[i] - px;
-      const dy = this.y[i] - py;
+      const m = this.mode[i];
+      if (m === IDLE || m === FADE) continue;
+      const loose = i >= this.looseStart;
+      if (!loose && i >= this.portraitCount) continue;
+      let x = this.x[i];
+      let y = this.y[i];
+      if (m === RETURN) {
+        const e = smooth(Math.min(1, (this.t - this.t0[i]) / this.dur[i]));
+        x += (this.homeX(i) - x) * e;
+        y += (this.homeY(i) - y) * e;
+      }
+      const dx = x - px;
+      const dy = y - py;
       const d2 = dx * dx + dy * dy;
       if (d2 > R2) continue;
       const d = Math.sqrt(d2) || 1;
       let f = 1 - d / R;
       f *= f;
+      const ivx = ((dx / d) * 0.25 + ux * 0.45) * push * f;
+      const ivy = ((dy / d) * 0.25 + uy * 0.45) * push * f - (90 + 0.15 * push) * this.n * f;
       hit++;
-      this.knock(i, ((dx / d) * 0.25 + ux * 0.45) * push * f, ((dy / d) * 0.25 + uy * 0.45) * push * f - (90 + 0.15 * push) * this.n * f);
+      if (loose) {
+        this.knock(i, ivx, ivy);
+        continue;
+      }
+      if (m === FLY || m === BURST) {
+        this.vx[i] += ivx;
+        this.vy[i] += ivy;
+        if (m === BURST) continue;
+      } else {
+        if (m === RETURN) this.freezeReturn(i);
+        this.kick(i, ivx, ivy);
+      }
+      this.mode[i] = FLY;
+      this.callAt[i] = Math.max(this.callAt[i], this.t + (0.18 + 0.35 * r()) * LINGER);
+      this.dur[i] = (0.45 + 0.3 * r()) * EASE_HOME;
     }
     return hit;
   }
@@ -454,27 +355,39 @@ export class PortraitSim {
     let hit = 0;
     const r = this.rand;
     for (let i = 0; i < this.capacity; i++) {
-      if (!this.debris(i)) continue;
+      const m = this.mode[i];
+      if (m !== HOME && m !== REST && m !== FLY && m !== FALL && m !== BURST) continue;
+      const loose = i >= this.looseStart;
+      if (!loose && i >= this.portraitCount) continue;
       const dx = this.x[i] - px;
       const dy = this.y[i] - py;
       const d = Math.hypot(dx, dy);
       if (d > R) continue;
       const f = 1 - d / R;
+      const ivx = (dx / (d || 1)) * 220 * f;
+      const ivy = -(260 + 200 * r()) * this.n * f;
       hit++;
-      this.knock(i, (dx / (d || 1)) * 220 * f, -(260 + 200 * r()) * this.n * f);
+      if (loose) {
+        this.knock(i, ivx, ivy);
+        continue;
+      }
+      if (m === FLY || m === BURST) {
+        this.vx[i] += ivx;
+        this.vy[i] += ivy;
+      } else {
+        this.kick(i, ivx, ivy);
+        this.mode[i] = FLY;
+        this.callAt[i] = this.t + (0.25 + 0.3 * r()) * LINGER;
+        this.dur[i] = (0.5 + 0.3 * r()) * EASE_HOME;
+      }
     }
     return hit;
-  }
-
-  private debris(i: number) {
-    const m = this.mode[i];
-    if (m !== FALL && m !== REST) return false;
-    return i >= this.looseStart || i < this.portraitCount;
   }
 
   private brush(f: ParticleField) {
     const { x: rx, y: ry, w: rw, h: rh } = this.rect;
     for (const { body, vx, vy } of f.movers) {
+      if (body.isStatic) continue;
       const b = body.bounds;
       if (b.max.x < rx || b.min.x > rx + rw || b.max.y < ry || b.min.y > ry + rh) continue;
       const push = 60 + 0.35 * Math.hypot(vx, vy);
@@ -490,10 +403,14 @@ export class PortraitSim {
         }
         const d = f.contact(x, y, body);
         if (d < 0) continue;
-        this.breakOff(i, vx * 0.9 + f.nx * push, vy * 0.9 + f.ny * push - 60 * this.n);
+        if (m === RETURN) this.freezeReturn(i);
         this.x[i] = x + f.nx * d;
         this.y[i] = y + f.ny * d;
+        this.kick(i, vx * 0.9 + f.nx * push, vy * 0.9 + f.ny * push - 60 * this.n);
         f.free(i);
+        this.mode[i] = FLY;
+        this.callAt[i] = this.t + (0.35 + 0.45 * this.rand()) * LINGER;
+        this.dur[i] = (0.5 + 0.3 * this.rand()) * EASE_HOME;
       }
     }
   }
@@ -506,7 +423,7 @@ export class PortraitSim {
     }
   }
 
-  launchLoose(f: FacetSet, instant: boolean) {
+  launchLoose() {
     const r = this.rand;
     const blurb = this.ledges[1];
     for (let k = 0; k < this.looseCount; k++) {
@@ -514,17 +431,10 @@ export class PortraitSim {
       this.cut(i);
       const onBlurb = r() < 0.35 && blurb !== null;
       const tx = onBlurb ? blurb.x0 + r() * (blurb.x1 - blurb.x0) : r() * this.viewW;
-      if (instant) {
-        this.x[i] = tx;
-        this.ang[i] = r() * TAU;
-        this.flip[i] = 0;
-        this.settle(i, onBlurb ? 1 : 0);
-        continue;
-      }
-      const ty = onBlurb ? blurb.y - (100 + 160 * r()) * this.n : this.viewH * (0.15 + 0.45 * r());
-      this.launch(i, tx, ty, 0.25 + 0.6 * r());
-      this.mode[i] = WAIT;
-      this.callAt[i] = Infinity;
+      this.x[i] = tx;
+      this.ang[i] = r() * TAU;
+      this.flip[i] = 0;
+      this.settle(i, onBlurb ? 1 : 0);
     }
   }
 
@@ -590,14 +500,6 @@ export class PortraitSim {
     this.vf[i] = (r() < 0.5 ? -1 : 1) * (6 + 8 * r());
   }
 
-  private breakOff(i: number, vx: number, vy: number) {
-    if (this.mode[i] === RETURN) this.freezeReturn(i);
-    this.kick(i, vx, vy);
-    this.mode[i] = FALL;
-    this.callAt[i] = Infinity;
-    this.t0[i] = this.t + 3 + 2 * this.rand();
-  }
-
   private knock(i: number, vx: number, vy: number) {
     if (this.mode[i] === REST) this.unpile(i);
     this.field?.wake(i);
@@ -650,11 +552,15 @@ export class PortraitSim {
     const ux = gm ? pull.x / gm : 0;
     const uy = gm ? pull.y / gm : 0;
     if (this.portraitCount && f.movers.length) this.brush(f);
+    if (this.heat > 0 && t >= this.holdUntil) {
+      this.heat *= Math.exp(-BURST_FADE * dt);
+      if (this.heat < 0.004) this.heat = 0;
+    }
     let active = 0;
     let portraitActive = 0;
     const end = this.capacity;
     for (let i = 0; i < end; i++) {
-      if (i >= this.portraitSpan && i < this.looseStart) {
+      if (i >= this.portraitCount && i < this.looseStart) {
         i = this.looseStart - 1;
         continue;
       }
@@ -663,9 +569,12 @@ export class PortraitSim {
         if (f.alive[i]) f.kill(i);
         continue;
       }
-      if ((m === FALL || m === REST) && i < this.looseStart && t >= this.t0[i]) {
-        m = this.mode[i] = FADE;
-        this.t0[i] = t;
+      if (m === BURST) {
+        if (f.alive[i]) f.kill(i);
+        this.spring(i, dt);
+        active++;
+        portraitActive++;
+        continue;
       }
       if (m === REST) {
         if (f.asleep[i]) continue;
@@ -674,14 +583,6 @@ export class PortraitSim {
       }
       active++;
       if (i < this.looseStart) portraitActive++;
-      if (m === WAIT) {
-        if (t < this.t0[i]) {
-          if (f.alive[i]) f.kill(i);
-          continue;
-        }
-        m = this.mode[i] = i >= this.looseStart ? FALL : FLY;
-        f.free(i, true);
-      }
       if (!f.alive[i]) f.free(i, true);
       if (m === FLY && t >= this.callAt[i]) {
         m = this.mode[i] = RETURN;
@@ -730,18 +631,36 @@ export class PortraitSim {
           this.t0[i] = t;
         }
       } else if (m === FALL && f.asleep[i]) this.rest(i);
-      else if (m === FALL && (this.x[i] < -60 || this.x[i] > this.viewW + 60 || this.y[i] > this.viewH + 120)) {
-        this.mode[i] = IDLE;
-        f.kill(i);
-      }
-    }
-    if (this.portraitSpan > this.portraitCount) {
-      let s = this.portraitSpan;
-      while (s > this.portraitCount && this.mode[s - 1] === IDLE) s--;
-      this.portraitSpan = s;
     }
     this.portraitActive = portraitActive;
     return active;
+  }
+
+  private spring(i: number, dt: number) {
+    const h = this.heat;
+    const w = this.rect.w;
+    const om = (9 + 5 * this.air[i]) / EASE_HOME;
+    const k = om * om * dt;
+    const c = Math.exp(-2 * 0.55 * om * dt);
+    const hx = this.homeX(i);
+    const hy = this.homeY(i);
+    this.vx[i] = (this.vx[i] + (hx + h * this.ox[i] * w - this.x[i]) * k) * c;
+    this.vy[i] = (this.vy[i] + (hy + h * this.oy[i] * w - this.y[i]) * k) * c;
+    this.va[i] = (this.va[i] + (h * h * this.oa[i] - this.ang[i]) * k) * c;
+    this.vf[i] = (this.vf[i] + (h * h * this.of[i] - this.flip[i]) * k) * c;
+    this.x[i] += this.vx[i] * dt;
+    this.y[i] += this.vy[i] * dt;
+    this.ang[i] += this.va[i] * dt;
+    this.flip[i] += this.vf[i] * dt;
+    const off = Math.hypot(this.x[i] - hx, this.y[i] - hy);
+    this.lift[i] = Math.min(1, off / 24);
+    if (h > 0 || off > 0.75 || Math.hypot(this.vx[i], this.vy[i]) > 20 || Math.abs(this.ang[i]) > 0.02 || Math.abs(this.flip[i]) > 0.02) return;
+    this.mode[i] = HOME;
+    this.x[i] = hx;
+    this.y[i] = hy;
+    this.ang[i] = 0;
+    this.flip[i] = 0;
+    this.lift[i] = 0;
   }
 
   writeDyn() {
@@ -752,7 +671,7 @@ export class PortraitSim {
       const o = i * DYN_STRIDE;
       const m = this.mode[i];
       const loose = i >= this.looseStart;
-      if (m === IDLE || m === WAIT || (!loose && i >= this.portraitSpan) || (loose && this.hideOddLoose && i & 1)) {
+      if (m === IDLE || (!loose && i >= this.portraitCount) || (loose && this.hideOddLoose && i & 1)) {
         d[o + 5] = 0;
         continue;
       }

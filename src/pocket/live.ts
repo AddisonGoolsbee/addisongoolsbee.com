@@ -48,16 +48,6 @@ export const [reveals, setReveals] = createSignal<string[]>([]);
 export const [effects, setEffects] = createSignal<UseContext[]>([]);
 export const [thumbs, setThumbs] = createSignal<Record<string, string>>({});
 export const [universe, setUniverse] = createSignal(false);
-export const [bubble, setBubble] = createSignal<{ id: number; text: string } | null>(null);
-
-let bubbleId = 0;
-let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
-export function say(text: string, ms = 4200) {
-  clearTimeout(bubbleTimer);
-  const id = ++bubbleId;
-  setBubble({ id, text });
-  bubbleTimer = setTimeout(() => setBubble((b) => (b?.id === id ? null : b)), ms);
-}
 
 export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const [hands, setHands] = createSignal(0);

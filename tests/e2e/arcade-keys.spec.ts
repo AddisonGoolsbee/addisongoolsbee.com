@@ -14,7 +14,7 @@ const games = readdirSync(dir("src/worlds/arcade/games"), { withFileTypes: true 
     return { id: e.name, title: /title: "([^"]+)"/.exec(meta)![1], present: built || !/optional: true/.test(meta), keyed: /^\s*key: "/m.test(meta) };
   })
   .filter((g) => g.present);
-const ROTUNDA = ["forage", "juggle", "jugs"];
+const ROTUNDA = ["forage", "jugs"];
 const open = games.filter((g) => OPEN.includes(g.id));
 const hidden = games.filter((g) => g.id in REWARDS || g.keyed || ROTUNDA.includes(g.id));
 

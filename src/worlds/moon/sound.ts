@@ -1,11 +1,13 @@
 import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 import { sfx } from "../../engine/sound";
+import { heard } from "../../features/jukebox/songs";
 
 export type Sound = ReturnType<typeof createSound>;
 export type Surface = "dust" | "stone" | "metal" | "wood" | "moonlet" | "rung";
 
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
-const LEVEL = 0.22;
+export const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
+export const LEVEL = 0.22;
+export const TUNE = { steps: [0, 2, 4, 5, 6, 7], gap: 0.16, root: 196, db: 6.7 };
 const STEP: Record<Surface, number> = { dust: 26.3, stone: 27.7, metal: 26, wood: 26.3, moonlet: 26.7, rung: 30.4 };
 
 export function createSound() {
@@ -194,11 +196,12 @@ export function createSound() {
       burst(o, "bandpass", f * 3, 6, 0.05, 0.15);
     },
     tune() {
-      const o = out(undefined, 6.7);
-      [0, 2, 4, 5, 6, 7].forEach((n, i) => {
-        const f = 196 * Math.pow(2, SCALE[n] / 12);
-        tone(o, "sine", f * 1.25, f, 0.3, 0.6, i * 0.16);
+      const o = out(undefined, TUNE.db);
+      TUNE.steps.forEach((n, i) => {
+        const f = TUNE.root * Math.pow(2, SCALE[n] / 12);
+        tone(o, "sine", f * 1.25, f, 0.3, 0.6, i * TUNE.gap);
       });
+      if (o) heard("henge");
     },
     found() {
       const o = out(undefined, 9.5);

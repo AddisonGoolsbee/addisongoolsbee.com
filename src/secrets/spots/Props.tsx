@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, Index, onCleanup, Show, type JSX } fro
 import { palette, ramps } from "../../palette";
 import { currentLooks, look, type PropId } from "../look";
 import { portraitCss } from "../render";
+import { portraitHidesImage } from "../../features/portrait/bus";
 
 type Pt = [number, number];
 const pts = (p: Pt[]) => p.map(([x, y]) => `${x},${y}`).join(" ");
@@ -113,6 +114,7 @@ const HATS: Record<HatId, { left: number; right: number; top: number; brim: numb
   cap: { left: 28, right: 172, top: 22, brim: 90 },
 };
 const isHat = (id: PropId): id is HatId => id in HATS;
+export const wornHat = (): HatId | null => look().props.find(isHat) ?? null;
 
 const HEADS: Record<string, Head> = {
   "/images/profile.webp": { cx: 0.49, top: 0.0, brim: 0.235, width: 0.44 },
@@ -147,6 +149,29 @@ const hatBox = (id: HatId, head: Head, face: Box) => {
   const height = (width * vh) / vw;
   return { left: head.cx * face.width - ((art.left + art.right) / 2 / vw) * width, top: head.brim * face.height - (art.brim / vh) * height, width };
 };
+
+export async function hatLayer(id: HatId, src: string, width: number, height: number) {
+  const head = headOf(src);
+  if (!head) return null;
+  const [vw, vh] = ART[id].view;
+  const b = hatBox(id, head, { left: 0, top: 0, width, height });
+  const w = Math.ceil(b.width);
+  const h = Math.ceil((b.width * vh) / vw);
+  const svg = (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${vw} ${vh}`} width={w} height={h}>
+      {ART[id].draw()}
+    </svg>
+  ) as SVGSVGElement;
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, w, h);
+  return { pixels: ctx.getImageData(0, 0, w, h), left: b.left, top: b.top };
+}
 
 const PLACE: Record<Exclude<PropId, HatId>, { left: number; top: number; width: number }> = {
   cloud: { left: 0.28, top: -0.28, width: 0.44 },
@@ -191,7 +216,7 @@ export function PortraitProps(props: { box: Box; aspect: number; src: string; fr
       style={`left: ${props.box.left}px; top: ${props.box.top}px; width: ${props.box.width}px; height: ${props.box.height}px; ${props.delay} ${css()}`}
     >
       <div class="absolute" style={{ left: `${face().left}px`, top: `${face().top}px`, width: `${face().width}px`, height: `${face().height}px` }}>
-        <For each={look().props}>
+        <For each={look().props.filter((id) => !(isHat(id) && portraitHidesImage()))}>
           {(id) => (
             <svg
               data-testid={props.front ? `prop-${id}` : undefined}

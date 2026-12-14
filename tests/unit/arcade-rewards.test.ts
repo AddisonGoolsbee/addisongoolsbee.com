@@ -19,7 +19,7 @@ const sources = (dir: string): string[] =>
 describe("arcade rewards", () => {
   it("opens a small front row and gives every other game its own find", () => {
     const rotunda = games.filter((id) => keys.includes(id));
-    expect(rotunda.sort()).toEqual(["forage", "juggle", "jugs"]);
+    expect(rotunda.sort()).toEqual(["forage", "jugs"]);
     expect(OPEN.length).toBeLessThanOrEqual(8);
     expect(OPEN).toContain("minesweeper");
     for (const id of games) {
