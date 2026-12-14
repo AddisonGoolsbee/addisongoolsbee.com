@@ -143,6 +143,22 @@ function seedKeys(keys: string[]) {
   };
 }
 
+export const ALL_LOCKS = [...readFileSync(resolve(__dirname, "../../src/pocket/locks.ts"), "utf8").matchAll(/\{ id: "([^"]+)", world: "/g)].map((m) => m[1]);
+
+function seedLocks(open: string[]) {
+  if (location.protocol === "about:") return;
+  const seed = () => localStorage.setItem("locks", JSON.stringify({ v: 1, open }));
+  if (localStorage.getItem("locks") === null && !sessionStorage.getItem("__locksSeeded")) {
+    seed();
+    sessionStorage.setItem("__locksSeeded", "1");
+  }
+  const clear = Storage.prototype.clear;
+  Storage.prototype.clear = function () {
+    clear.call(this);
+    if (this === localStorage) seed();
+  };
+}
+
 const GAMES = resolve(__dirname, "../../src/worlds/arcade/games");
 const META_KEYS = readdirSync(GAMES).flatMap((id) => /^\s*key: "([^"]+)"/m.exec(readFileSync(resolve(GAMES, id, "meta.ts"), "utf8"))?.[1] ?? []);
 export const ARCADE_FINDS = [...new Set([...Object.values(REWARDS), ...META_KEYS])];
@@ -191,6 +207,7 @@ export const test = base.extend<Options & Fixtures>({
 
       await context.addInitScript(installProbe);
       if (access === "all") await context.addInitScript(seedKeys, ALL_KEYS);
+      if (access === "all") await context.addInitScript(seedLocks, ALL_LOCKS);
       if (access === "all") await context.addInitScript(seedFinds, ARCADE_FINDS);
       if (lite && testInfo.project.name === "e2e") await context.addInitScript(installLite);
       await context.route("**/*", (route: Route) => {

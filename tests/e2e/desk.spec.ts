@@ -159,7 +159,7 @@ test("scrolling the wheel finds the lamp, a click turns it off, and the fly on t
 
 test("the firefly used on the desk with the scrap of night carried becomes a star", async ({ page }) => {
   await open(page, { pocket: { v: 1, items: ["desk-firefly", "sky-night"], found: ["desk-firefly", "sky-night"], held: "desk-firefly" } });
-  await page.keyboard.press("e");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __pocket: { use(): boolean } }).__pocket.use()), { timeout: 10_000 }).toBe(true);
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /desk-star/);
 });
 

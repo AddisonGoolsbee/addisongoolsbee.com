@@ -11,12 +11,13 @@ export interface LockDef {
   key?: Key;
   item?: string;
   record?: string;
+  passKey?: Key;
 }
 
 export const LOCKS: readonly LockDef[] = [
   { id: "moon-hatch", world: "moon", key: "vault", shape: "circle" },
   { id: "moon-pad", world: "moon", key: "galaxy", shape: "star" },
-  { id: "moon-loft", world: "moon", item: "moon-key", shape: "diamond", record: "moon-stage-door" },
+  { id: "moon-loft", world: "moon", item: "moon-key", shape: "diamond", record: "moon-stage-door", passKey: "backstage" },
   { id: "vault-freight", world: "vault", key: "arcade", shape: "triangle" },
   { id: "arcade-freight", world: "arcade", key: "vault", shape: "circle" },
   { id: "arcade-launch", world: "arcade", key: "galaxy", shape: "star" },
@@ -68,6 +69,7 @@ export const locksVersion = version;
 export function lockOpen(id: string) {
   const d = BY_ID.get(id);
   if (!d) return false;
+  if (d.passKey && hasKey(d.passKey)) return true;
   return d.record ? pocket.found(d.record) : read().has(id);
 }
 

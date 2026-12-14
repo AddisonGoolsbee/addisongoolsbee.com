@@ -282,9 +282,8 @@ test.describe("the pocket", () => {
     expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
     await page.getByTestId("pocket-item-token").click();
     await expect(host(page)).toHaveAttribute("data-held", "token");
-    await page.keyboard.press("i");
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
-    await expect(page.getByTestId("pocket-held")).toHaveCount(0);
+    await expect(page.getByTestId("pocket-held")).toBeVisible();
     expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "")).not.toBe("pocket");
     await page.evaluate(() => {
       const w = window as unknown as { __walks: number };

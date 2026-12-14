@@ -370,6 +370,11 @@ test.describe("vault", () => {
   });
 
   test("the FREIGHT padlock opens for the Freight Key in hand, then the broken cabinet seats you in a freight capsule that rides up and hands off to the arcade", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("__locksShut")) return;
+      sessionStorage.setItem("__locksShut", "1");
+      localStorage.setItem("locks", JSON.stringify({ v: 1, open: [] }));
+    });
     test.setTimeout(60_000);
     await recordHandoffs(page);
     await openSolved(page);
@@ -388,7 +393,7 @@ test.describe("vault", () => {
     await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "lock:vault-freight");
     await page.mouse.click(vp.width / 2, vp.height / 2);
     await page.waitForTimeout(400);
-    expect(await page.evaluate(() => localStorage.getItem("locks"))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem("locks") ?? "")).not.toContain("vault-freight");
     await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("key:arcade"));
     await page.mouse.click(vp.width / 2, vp.height / 2);
     await expect.poll(() => page.evaluate(() => localStorage.getItem("locks") ?? ""), { timeout: 5_000 }).toContain("vault-freight");

@@ -314,6 +314,11 @@ async function recordPushes(page: Page) {
 }
 
 test("the stage door's padlock rattles empty handed, opens for the Moon Key taken from the pocket, and the door hands off to the moon, and leaving cleans up everything", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("__locksShut")) return;
+    sessionStorage.setItem("__locksShut", "1");
+    localStorage.setItem("locks", JSON.stringify({ v: 1, open: [] }));
+  });
   const pushed = await recordPushes(page);
   await openHome(page);
   await turnAround(page);
@@ -476,8 +481,7 @@ test("party mode turns around with the party still going", async ({ page }) => {
   await expect(page.getByTestId("party-container")).toHaveCount(0);
 });
 
-test("the cord, the planets and the pocket stand aside while the page is turned around and nothing there needs a key", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("locks", JSON.stringify({ v: 1, open: ["stage-door"] })));
+test("the cord and the planets stand aside while the page is turned around", async ({ page }) => {
   const cord = page.locator('[data-collapse="cord"]');
   await openHome(page);
   await expect(cord).toHaveAttribute("data-available", "true");

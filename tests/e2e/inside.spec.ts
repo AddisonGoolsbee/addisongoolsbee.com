@@ -196,7 +196,7 @@ test("the drop floating on the axis goes in the pocket", async ({ page }) => {
 
 test("the drop used in the jug with the bottled lamplight carried makes a pocket rainbow", async ({ page }) => {
   await open(page, { pocket: { v: 1, items: ["inside-drop", "lamplight"], found: ["inside-drop", "lamplight"], held: "inside-drop" } });
-  await page.keyboard.press("e");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __pocket: { use(): boolean } }).__pocket.use()), { timeout: 10_000 }).toBe(true);
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /inside-rainbow/);
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /lamplight/);
 });

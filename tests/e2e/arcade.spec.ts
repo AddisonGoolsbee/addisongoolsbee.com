@@ -547,6 +547,11 @@ test.describe("arcade room", () => {
   });
 
   test("the FREIGHT padlock opens for the Hatch Key in hand, then the cabinet seats you in the capsule and rides down to the vault", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("__locksShut")) return;
+      sessionStorage.setItem("__locksShut", "1");
+      localStorage.setItem("locks", JSON.stringify({ v: 1, open: [] }));
+    });
     await recordHandoffs(page);
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
