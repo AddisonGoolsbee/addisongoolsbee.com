@@ -337,8 +337,9 @@ export function createWorld(opts: WorldOptions): World {
     if (calm && look.coasting) look.set(look.yaw, look.pitch);
     look.update(dt);
     const scale = look.input === "touch" ? (pixelAngle() * width) / LOOK.touchSpan : 1;
-    const dYaw = (look.yaw - seen.yaw) * scale;
-    const dPitch = -(look.pitch - seen.pitch) * scale;
+    const pinching = pointers.size > 1;
+    const dYaw = pinching ? 0 : (look.yaw - seen.yaw) * scale;
+    const dPitch = pinching ? 0 : -(look.pitch - seen.pitch) * scale;
     seen = { yaw: look.yaw, pitch: look.pitch };
     keys.read(held);
     const kYaw = held.x * KEY_TURN * dt * fovScale.x;
