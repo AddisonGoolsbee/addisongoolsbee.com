@@ -167,6 +167,7 @@ export const squall: Planet = {
     orient(gem, goal, 0.6);
     b.add(gem);
     let spent = glower.mode === "gone";
+    let solid = !spent;
     b.pound((point, ground) => {
       if (ground !== beastBody) return;
       const r = glower.pound(point);
@@ -199,12 +200,15 @@ export const squall: Planet = {
         arrival.up.copy(eyeSpot.up);
       }
       glower.step(h, ch.feet, here);
+      if (solid && (glower.mode === "leave" || glower.mode === "gone")) {
+        solid = false;
+        b.world.remove(beastBody);
+      }
       if (glower.mode === "gone" && !spent) {
         spent = true;
-        b.world.remove(beastBody);
         b.note("squall:gone");
       }
-      if (!spent) beastBody.drive(glower.pose(glowerAt), frameQuaternion(glower.dir, glower.heading, glowerQ), h);
+      if (solid) beastBody.drive(glower.pose(glowerAt), frameQuaternion(glower.dir, glower.heading, glowerQ), h);
       const touch = ch.body.position.clone().addScaledVector(ch.up, -ch.ride * 0.4);
       if (spent && !piece.finished && touch.distanceTo(lift(goal, 0.6).at) < 1.1) piece.done();
     });
