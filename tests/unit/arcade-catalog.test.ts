@@ -146,8 +146,8 @@ describe("room stations", () => {
     const s = layout(catalog(Object.fromEntries(ids.map((id) => [`./games/${id}/meta.ts`, meta(id)])), Object.fromEntries(ids.map((id) => [`./games/${id}/game.ts`, load]))), (id) => residents.includes(id));
     const where = Object.fromEntries(s.flatMap((x) => (x.kind === "game" ? [[x.game.meta.id, x.place]] : [])));
     for (const id of [...residents, "backbeat"]) expect(where[id].zone, id).toBe("rotunda");
-    for (const id of ["minesweeper", "snake", "caromite"]) expect(where[id].zone, id).toBe("gallery");
-    expect(Object.values(where).filter((p) => p.zone === "gallery")).toHaveLength(3);
+    for (const id of ["minesweeper", "snake", "caromite", "tiltglobe"]) expect(where[id].zone, id).toBe("gallery");
+    expect(Object.values(where).filter((p) => p.zone === "gallery")).toHaveLength(4);
     expect(Object.values(where).filter((p) => p.zone === "planet").length).toBeGreaterThan(Object.values(where).length / 3);
     expect(where.echo.zone).toBe("cage");
     const spots = s.map((x) => x.place.at.map((v) => v.toFixed(2)).join(","));
