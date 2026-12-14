@@ -82,6 +82,8 @@ describe("Ewer", () => {
     const inside = () => s.character.grounded && onFloor(s.character.feet) && s.world.zoneAt(s.character.body.position)?.name === "ewer-spin";
     for (let i = 0; i < 60 * 8 && !inside(); i++) tick(s, wish(s, ring));
     expect(inside()).toBe(true);
+    run(s, 1);
+    expect(s.lit.has("ewer")).toBe(false);
     expect(s.runtime.dying).toBe(false);
   });
 

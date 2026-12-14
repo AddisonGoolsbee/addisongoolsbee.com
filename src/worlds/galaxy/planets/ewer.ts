@@ -102,7 +102,7 @@ const D = C.clone().addScaledVector(AXIS, -reach(AXIS.clone().negate()) - 0.03);
 const TOTAL = DRUM.back + DRUM.length;
 const FLOOR = DRUM.inner - DRUM.deck;
 const STAVE_END = DRUM.back + DRUM.length - DRUM.ring;
-const AXLE_END = TOTAL - DRUM.ring - 0.6;
+const AXLE_END = DRUM.back + 5.2;
 const radial = (angle: number) => new Vector3(0, Math.cos(angle), Math.sin(angle));
 export const drumPoint = (x: number, angle: number, r: number) => D.clone().addScaledVector(X, x).addScaledVector(radial(angle), r);
 export const floorSpot = (x: number, angle: number, h = 0): Spot => ({ at: drumPoint(x, angle, FLOOR - h), up: radial(angle).negate() });
