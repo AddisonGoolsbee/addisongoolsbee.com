@@ -12,7 +12,7 @@ export const PAGE_STORE = "secrets-page";
 export const NEXT = [
   "",
   "The page just got wider. Scroll it sideways.",
-  "Something useless turned up halfway back up the page.",
+  "The page shrank back. Something useless turned up halfway back up.",
   "Some letters on this page just lit up. Read them in order.",
   "Something small under the text started blinking. Dots and dashes.",
   "A row of numbers turned up under the blinking bar.",

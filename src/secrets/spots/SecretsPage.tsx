@@ -173,7 +173,7 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
         {bottom()}
       </p>
       <Show when={open(1) && clues()[2]}>
-        <p data-testid="page-wide" class="w-[900%] mt-2 text-right italic text-ink/40">
+        <p data-testid="page-wide" class="mt-2 italic text-ink/40" classList={{ "w-[900%] text-right": !open(2) }}>
           {clues()[2]}
         </p>
       </Show>
