@@ -112,7 +112,7 @@ export const secrets: Secret[] = [
     onUnlock: () => cheesecake2(),
   },
   {
-    hash: "8705a499ddf1933db73ff571f09876748e36bc96e1f1128a46b1220f1fa37003",
+    hash: "d5c716208f14e5de54130ac710ae53e01909cb7f5d0f8154eb7700da7bc84cd3",
     id: "persona3",
     onUnlock: () => cheesecake3(),
   },
