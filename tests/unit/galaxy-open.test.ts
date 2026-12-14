@@ -84,12 +84,13 @@ describe("the open pieces", () => {
     expect(s.runtime.pieces.map((p) => p.id).sort()).toEqual(["blink", "crumble", "dial", "divot", "spoke", "squall", "thaw", "warp", "warp-deep", "yonder"]);
   });
 
-  it("sinks a slow ball in each cup and finishes Divot after the third", () => {
+  it("sinks a slow ball in both planet cups, then the cup under the disc, and finishes Divot", () => {
     const s = setup();
     const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
-    CUPS.forEach((cup, i) => {
+    [...CUPS, null].forEach((_, i) => {
       expect(done(s, "divot")).toBe(false);
-      ball.teleport(cupSpot(i).at.addScaledVector(cup, BALL.radius + 0.05), ball.quaternion);
+      const cup = cupSpot(i);
+      ball.teleport(cup.at.addScaledVector(cup.up, BALL.radius + 0.05), ball.quaternion);
       ball.velocity.set(0, 0, 0);
       run(s, 0.8);
       expect(s.runtime.status().divotSunk).toBe(i + 1);

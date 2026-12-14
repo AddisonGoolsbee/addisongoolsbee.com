@@ -10,12 +10,19 @@ import { css } from "./style";
 import { createWorld, type HoverInfo, type World } from "./world";
 import HomePill from "../../components/HomePill";
 import { dissolve, take } from "../../engine/handoff";
+import type { FlatStage } from "../../pages/flat";
+import { grab, render } from "./snapshot";
+import { follow, followers, frame, hide, matrix, outside, pin, rooted, settled } from "./zoom";
 
 const projects = decode(raw as RawData);
 const picks = featured(projects.repos, 8, "addisongoolsbee.com");
 const CARD_W = 400;
+const TRIP_MS = 1000;
+const FADE_MS = 250;
+const TITLE = "Projects | Addison Goolsbee";
 
-const Projects: Component = () => {
+const Projects: Component<{ stage: FlatStage }> = (props) => {
+  const stage = props.stage;
   const handoff = take();
   const entry = handoff?.edge === "ring" || handoff?.edge === "hall-well" ? handoff : null;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -31,6 +38,7 @@ const Projects: Component = () => {
 
   let canvas!: HTMLCanvasElement;
   let root!: HTMLDivElement;
+  let header!: HTMLElement;
   let cardHeading: HTMLElement | undefined;
   let search: HTMLInputElement | undefined;
   let cardEl: HTMLElement | undefined;
@@ -83,12 +91,144 @@ const Projects: Component = () => {
     pick(order[(i + dir + order.length) % order.length], true);
   };
 
+  const page = stage.page();
+  const outsiders = outside();
+  onCleanup(outsiders.remove);
+  const unfollow = follow(page);
+  onCleanup(unfollow);
+  let fades: Animation[] = [];
+  const fade = (from: number, to: number, fill: FillMode) => {
+    fades = [page, ...followers()].map((el) => el.animate([{ opacity: from }, { opacity: to }], { duration: FADE_MS, fill }));
+    return Promise.all(fades.map((a) => a.finished));
+  };
+  const unfade = () => fades.splice(0).forEach((a) => a.cancel());
+  let title = document.title;
+  let pinned = stage.intro === "zoom" && !calm;
+
+  const place = (quad: number[], front: boolean) => {
+    if (!pinned) return;
+    page.style.transform = matrix(quad, window.innerWidth, window.innerHeight);
+    hide(page, !front);
+    page.toggleAttribute("inert", true);
+  };
+
+  const chrome = () => [header, document.querySelector<HTMLElement>("[data-testid=projects-home]")].filter((el): el is HTMLElement => !!el);
+  const showChrome = (ms: number, delay: number) => chrome().forEach((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, delay, fill: "both" }));
+  const hideChrome = (ms: number) => chrome().forEach((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: "forwards" }));
+
+  const snap = (home: HTMLElement) =>
+    world!.shoot(async (g, x, y, w, h) => {
+      const shot = await new Promise<ReturnType<typeof grab>>((done) => requestAnimationFrame(() => done(grab(home, Math.min(1, w / window.innerWidth)))));
+      await render(home, shot, g, x, y, w, h);
+    });
+
+  const toSphere = async () => {
+    const w = world!;
+    if (calm) {
+      hide(page, false);
+      w.pin(false);
+      void w.travel("sphere", 0);
+      await snap(stage.root()!);
+      await frame();
+      if (stage.leaving()) return;
+      showChrome(FADE_MS, 0);
+      await fade(1, 0, "forwards");
+      if (stage.leaving()) return;
+      hide(page, true);
+      outsiders.hide();
+      return;
+    }
+    pinned = true;
+    w.pin(true);
+    showChrome(TRIP_MS * 0.35, TRIP_MS * 0.65);
+    if (!(await w.travel("sphere", TRIP_MS))) return;
+    await snap(stage.root()!);
+    await frame();
+    if (stage.leaving()) return;
+    pinned = false;
+    w.pin(false);
+    hide(page, true);
+    outsiders.hide();
+  };
+
+  const toPage = async () => {
+    const w = world!;
+    document.title = title;
+    setListOpen(false);
+    setControl(null);
+    if (selected() >= 0) show(null);
+    hideChrome(150);
+    stage.mountHome();
+    const home = await rooted(stage.root);
+    if (!stage.leaving()) return;
+    if (calm) {
+      pinned = false;
+      w.pin(false);
+      pin(page, true);
+      page.style.removeProperty("transform");
+      unfade();
+      hide(page, false);
+      await fade(0, 1, "backwards");
+      pin(page, false);
+    } else {
+      pin(page, true);
+      const q = w.homeQuad();
+      pinned = true;
+      page.style.opacity = "0";
+      page.style.willChange = "transform, opacity";
+      place(q.quad, q.front);
+      w.pin(true);
+      const decoded = Promise.all(Array.from(home.querySelectorAll("img"), (img) => img.decode().catch(() => undefined)));
+      for (let i = 0; i < 3; i++) await frame();
+      await decoded;
+      page.style.opacity = "";
+      if (!stage.leaving()) return;
+      if (!(await w.travel("page", TRIP_MS))) return;
+      pinned = false;
+      w.pin(false);
+      page.style.transform = "none";
+      await frame();
+      await frame();
+      if (!stage.leaving()) return;
+      pin(page, false);
+    }
+    if (!stage.leaving() || !home.isConnected) return;
+    hide(page, false);
+    outsiders.remove();
+    unfollow();
+    stage.done();
+  };
+
+  createEffect(
+    on(
+      stage.leaving,
+      (out, before) => {
+        if (!world) return;
+        if (out) void toPage();
+        else if (before) {
+          document.title = TITLE;
+          void toSphere();
+        }
+      },
+      { defer: true },
+    ),
+  );
+
   onMount(() => {
+    if (stage.intro === "zoom") {
+      pin(page, true);
+      outsiders.fade();
+    } else {
+      pin(page, true);
+      hide(page, true);
+      outsiders.hide();
+    }
     world = createWorld({
       canvas,
       repos: projects.repos,
       calm,
       entry,
+      fromPage: stage.intro === "zoom",
       events: {
         select: (index) => pick(index, false),
         hover: setHover,
@@ -96,12 +236,35 @@ const Projects: Component = () => {
           setReady(true);
           dissolve();
         },
+        home: () => stage.home(),
+        pinned: place,
       },
     });
     if (linked) show(linked.index);
-    const title = document.title;
-    document.title = "Projects | Addison Goolsbee";
-    onCleanup(() => (document.title = title));
+    document.title = TITLE;
+    onCleanup(() => {
+      unfade();
+      pin(page, false);
+      hide(page, false);
+      document.title = title;
+    });
+    if (stage.intro === "zoom") {
+      if (!calm) chrome().forEach((el) => (el.style.opacity = "0"));
+      void toSphere().then(() => chrome().forEach((el) => (el.style.opacity = "")));
+    } else
+      void (async () => {
+        await frame();
+        await frame();
+        stage.mountHome();
+        const home = await rooted(stage.root);
+        if (!stage.leaving() && document.title !== TITLE) {
+          title = document.title;
+          document.title = TITLE;
+        }
+        await settled(home);
+        await frame();
+        if (world && home.isConnected) await snap(home);
+      })();
     const onResize = () => {
       setPhone(window.innerWidth < 640);
       world?.resize();
@@ -110,6 +273,7 @@ const Projects: Component = () => {
     ro.observe(canvas);
     window.addEventListener("orientationchange", onResize);
     const onKey = (e: KeyboardEvent) => {
+      if (stage.leaving()) return;
       const target = e.target as HTMLElement;
       const field = target.tagName === "INPUT" || target.tagName === "TEXTAREA";
       if (e.key === "Escape") {
@@ -230,7 +394,7 @@ const Projects: Component = () => {
       data-arrived={entry?.edge ?? ""}
       data-selected={repo()?.name ?? ""}
       ref={root}
-      class="sky fixed inset-0 overflow-hidden text-starlight select-none"
+      class="sky fixed inset-0 z-0 overflow-hidden text-starlight select-none"
       onPointerOver={(e) => e.pointerType === "mouse" && setControl(tipFor(e.target as Element))}
       onPointerDown={() => setControl(null)}
       onFocusIn={(e) => setControl((e.target as Element).matches(":focus-visible") ? tipFor(e.target as Element) : null)}
@@ -247,8 +411,8 @@ const Projects: Component = () => {
         tabindex="0"
       />
 
-      <header class="pj-in absolute top-0 inset-x-0 z-20 flex items-start gap-2 sm:gap-3 p-3 sm:p-5 pointer-events-none">
-        <HomePill scene={() => root} testid="projects-home" />
+      <header ref={header} class="pj-in absolute top-0 inset-x-0 z-20 flex items-start gap-2 sm:gap-3 p-3 sm:p-5 pointer-events-none">
+        <HomePill scene={() => root} testid="projects-home" leave={stage.home} />
         <div class="sheet min-w-0 rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2">
           <h1 class="font-display font-semibold text-xl sm:text-2xl leading-none">Projects</h1>
           <p data-testid="projects-totals" class="text-xs font-semibold text-moonlit/75 mt-1 truncate">{totals}</p>

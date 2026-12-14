@@ -3,7 +3,7 @@ import { type Component, lazy } from "solid-js";
 import Stylesheet from "./components/Stylesheet";
 import liveCss from "./index.css?inline";
 
-const Home = lazy(() => import("./pages/Home"));
+const Flat = lazy(() => import("./pages/Flat"));
 const VersionZero = lazy(() => import("./pages/VersionZero"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -30,7 +30,7 @@ const pastVersions = Object.entries(versionApps).map(([appPath, loadApp]) => {
 
 const worldModules = import.meta.glob<{ default: Component }>("./worlds/*/index.tsx");
 
-const worlds = Object.entries(worldModules).map(([path, load]) => {
+const worlds = Object.entries(worldModules).filter(([path]) => path.split("/")[2] !== "projects").map(([path, load]) => {
   const World = lazy(load);
   return {
     path: path.split("/")[2],
@@ -51,13 +51,6 @@ const devRoutes = import.meta.env.DEV
     ]
   : [];
 
-const Live = () => (
-  <>
-    <Stylesheet css={liveCss} />
-    <Home />
-  </>
-);
-
 const Lost = () => (
   <>
     <Stylesheet css={liveCss} />
@@ -68,7 +61,7 @@ const Lost = () => (
 export default function App() {
   return (
     <>
-      <Route path="/" component={Live} />
+      <Route path={["/", "/projects"]} component={Flat} />
       {pastVersions.map(({ path, component }) => (
         <Route path={path} component={component} />
       ))}
