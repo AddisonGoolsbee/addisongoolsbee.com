@@ -234,7 +234,10 @@ export const squall: Planet = {
       if (glower.mode === "leave") beast.group.position.copy(glower.pose(glowerAt));
       beast.group.visible = glower.mode !== "gone";
       const flare = glower.mode === "wind" ? 1 : glower.mode === "hurt" ? 0.6 : 0;
-      beast.iris.material.color.set(color(flare > 0.8 ? "cream" : glower.mode === "hurt" ? "berry" : "gold"));
+      beast.iris.material.color.set(color(flare > 0.8 ? "cream" : glower.mode === "hurt" ? "berry" : glower.mode === "daze" ? "paper-dim" : "gold"));
+      const reel = glower.mode === "daze" && !b.reduced ? t * 9 : 0;
+      beast.pupil.position.x = 0.09 * Math.sin(reel);
+      beast.pupil.position.y = 0.05 + (reel ? 0.09 * Math.cos(reel) : 0);
       beast.iris.scale.setScalar(1 + flare * 0.35);
       beast.gill.visible = glower.mode !== "hurt" || Math.sin(t * 30) > 0;
       beast.group.scale.set(1, glower.mode === "wind" ? 0.85 : glower.mode === "hurt" ? 0.8 + 0.1 * Math.sin(t * 25) : 1, 1);

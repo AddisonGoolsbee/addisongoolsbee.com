@@ -96,6 +96,20 @@ describe("the Glower's weak back", () => {
     expect(g.pound(at.clone().addScaledVector(g.heading, GLOWER.back + 0.1))).toBe("bonk");
     expect(g.pound(at.clone().addScaledVector(g.heading, GLOWER.back - 0.1))).toBe("hit");
   });
+
+  it("reels without turning after a pound on its front, long enough to hop onto its back", () => {
+    const center = new Vector3();
+    const g = createGlower({ center, radius: 3.2, home: new Vector3(0, 1, 0), hits: 1 });
+    expect(g.pound(g.pose(new Vector3()).addScaledVector(g.heading, 0.6))).toBe("bonk");
+    expect(g.mode).toBe("daze");
+    const before = g.heading.clone();
+    const feet = center.clone().addScaledVector(g.heading.clone().negate().add(new Vector3(0, 1, 0)).normalize(), 3.2);
+    for (let i = 0; i < 60; i++) g.step(1 / 60, feet, true);
+    expect(g.heading.angleTo(before)).toBeLessThan(1e-6);
+    expect(g.mode).toBe("daze");
+    for (let i = 0; i < 30; i++) g.step(1 / 60, feet, true);
+    expect(g.mode).not.toBe("daze");
+  });
 });
 
 describe("the Orrery satellite's pass", () => {

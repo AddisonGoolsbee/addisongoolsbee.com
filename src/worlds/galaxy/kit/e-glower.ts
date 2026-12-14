@@ -3,11 +3,11 @@ import { color, faceted, paint, withOutline } from "../../../engine/style";
 import { perpendicular } from "./place";
 import type { Kit } from "./art";
 
-export type GlowerMode = "track" | "wind" | "lunge" | "recover" | "hop" | "hurt" | "leave" | "gone";
+export type GlowerMode = "track" | "wind" | "lunge" | "recover" | "hop" | "hurt" | "daze" | "leave" | "gone";
 
 export const GLOWER = {
   size: [2, 1.3, 2.2] as const,
-  turn: [1.3, 1.75, 2.2],
+  turn: [1.3, 1.6, 1.9],
   walk: 1.5,
   near: 2.2,
   reach: 3.1,
@@ -22,6 +22,7 @@ export const GLOWER = {
   wave: 5.2,
   band: 0.42,
   hurt: 1.2,
+  daze: 1.3,
   leave: 2.4,
   hits: 3,
   bite: 1.3,
@@ -120,6 +121,8 @@ export function createGlower(o: GlowerOptions) {
         hopIn = GLOWER.every[phase()];
         enter("track");
       }
+    } else if (mode === "daze") {
+      if (timer >= GLOWER.daze) enter("track");
     } else if (mode === "hurt") {
       if (timer >= GLOWER.hurt) {
         hopIn = Math.min(hopIn, 1.5);
@@ -163,7 +166,11 @@ export function createGlower(o: GlowerOptions) {
     pound(point: Vector3) {
       if (mode === "hurt" || mode === "leave" || mode === "gone") return "none" as const;
       const v = point.clone().sub(pose(new Vector3()));
-      if (v.dot(heading) > GLOWER.back) return "bonk" as const;
+      if (v.dot(heading) > GLOWER.back) {
+        lift = 0;
+        enter("daze");
+        return "bonk" as const;
+      }
       hits++;
       wave = -1;
       lift = 0;
