@@ -185,19 +185,20 @@ const rim = (page: Page) =>
 async function turnWheel(page: Page, moves = 160) {
   const r = await rim(page);
   let [x, y] = centre(page);
+  const from = (await probe(page, (m) => m.turned())) as number;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let k = 0; k < moves && (await stat(page, "hatch")) === "closed"; k++) {
     const [dx, dy] = (await probe(
       page,
-      (m, a: { w: Point; up: Point; t: Point; s: Point }) => {
+      (m, a: { w: Point; up: Point; t: Point; s: Point; from: number }) => {
         const at = (angle: number) =>
           m.screen(a.w.map((x, i) => x + (a.s[i] * Math.cos(angle) + a.t[i] * Math.sin(angle)) * 0.45 + a.up[i] * 0.03) as Point);
-        const here = -m.turned();
+        const here = a.from - m.turned();
         const [p, q] = [at(here), at(here + 0.25)];
         return [q[0] - p[0], q[1] - p[1]];
       },
-      r,
+      { ...r, from },
     )) as [number, number];
     x += dx;
     y += dy;
@@ -728,8 +729,8 @@ test.describe("the moon", () => {
     await probe(page, (m, a: { w: Point; up: Point; s: Point }) => m.face(a.w.map((x, i) => x + a.s[i] * 0.45 + a.up[i] * 0.03) as Point), { w, up, s });
     await aimCentre(page);
     await expect(world(page)).toHaveAttribute("data-hover", "wheel", { timeout: 5_000 });
-    await page.keyboard.press("KeyE");
-    await expect(world(page)).toHaveAttribute("data-wheel", "0.00");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-wheel", "0.25", { timeout: 5_000 });
     await turnWheel(page);
     await expect(world(page)).toHaveAttribute("data-hatch", "open", { timeout: 20_000 });
     await expect(world(page)).toHaveAttribute("data-found", /hatch/);
@@ -778,6 +779,11 @@ test.describe("the moon", () => {
       await expect(world(page)).toHaveAttribute("data-hatch", "closed");
       expect(Number(await stat(page, "wheel"))).toBeLessThan(0.06);
       await expect(world(page)).toHaveAttribute("data-wheel", "0.00", { timeout: 5_000 });
+      await clickCentre(page);
+      await frames(page, 10);
+      expect(Number(await stat(page, "wheel"))).toBeLessThan(0.06);
+      await expect(world(page)).toHaveAttribute("data-wheel", "0.00", { timeout: 5_000 });
+      await expect(world(page)).toHaveAttribute("data-hatch", "closed");
     });
   });
 

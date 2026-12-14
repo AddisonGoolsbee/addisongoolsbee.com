@@ -221,6 +221,8 @@ function lampPost() {
   return assemble(parts);
 }
 
+export const WHEEL_GLOW = 0.08;
+
 export function buildHatch() {
   const group = new THREE.Group();
   const steel = mix("dusk", "ink", 0.15);
@@ -244,7 +246,8 @@ export function buildHatch() {
   const wheel = new THREE.Group();
   wheel.position.y = 0.32;
   lid.add(wheel);
-  wheel.add(new THREE.Mesh(handwheel(), toon({ vertexColors: true, glow: 0.08 })));
+  const wheelMat = toon({ vertexColors: true, glow: WHEEL_GLOW });
+  wheel.add(new THREE.Mesh(handwheel(), wheelMat));
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.16, 16), new THREE.MeshBasicMaterial({ visible: false }));
   wheel.add(grip);
   group.add(new THREE.Mesh(hatchHinges(), toon({ vertexColors: true })));
@@ -294,7 +297,7 @@ export function buildHatch() {
 
   const away = scale(headingTowards(HATCH, SPAWN), -1);
   plant(group, HATCH, cross(normalize(HATCH), away));
-  return { group, collar, shaft, pivot, wheel, mast, post, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
+  return { group, collar, shaft, pivot, wheel, wheelMat, mast, post, bulb: bulbMat, halo, beam: beam.material as THREE.ShaderMaterial, hingeDir: away };
 }
 
 export const LOGO = [

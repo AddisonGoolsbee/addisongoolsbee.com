@@ -13,7 +13,7 @@ import { GAIT, heavyFall } from "./gait";
 import { LINE, linePoint, steer } from "./line";
 import { SAVED_PRINTS, load, loadHere, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
-import { frame as surfaceFrame } from "./scene/props";
+import { WHEEL_GLOW, frame as surfaceFrame } from "./scene/props";
 import { createSound, type Surface } from "./sound";
 import { CARD_DIR, HATCH, HENGE, PAD, PAD_EXIT, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
@@ -412,6 +412,24 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     }
     return applied;
   };
+  const NUDGE = { turn: Math.PI / 2, speed: 5, tap: 0.45 };
+  const BECKON = { every: 2.8, swing: 0.9, turn: 0.3, glow: 0.5 };
+  let drive = 0;
+  let gripFrom = 0;
+  let gripAt = -Infinity;
+  let learned = false;
+  let beckonT = 0;
+  const nudge = () => {
+    learned = true;
+    drive = NUDGE.turn;
+  };
+  const driveWheel = (dt: number) => {
+    if (drive <= 0) return;
+    if (hatch.phase !== "closed" || interact.gripping) return void (drive = 0);
+    const step = Math.min(drive, dt * NUDGE.speed);
+    drive -= step;
+    if (Math.abs(spinWheel(step)) < step * 0.5) drive = 0;
+  };
 
   const throwHeld = () => {
     const b = grabber.throw(aim().clone(), character.up);
@@ -535,14 +553,23 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       id: "wheel",
       object: hatchView.wheel,
       enabled: () => hatch.phase === "closed",
+      act: nudge,
       grip: {
         motion: { kind: "turn", axis: v(hatchUp), center: hatchView.wheel.getWorldPosition(new THREE.Vector3()), arm: 0.15 },
         start: () => {
           wheelKick = 1;
           sound.creak(hatchAt);
           dust.emit(addScaled(hatchBase, hatchUp, 0.5), hatchUp, 5, 0.4, 0.3);
+          gripFrom = hatch.wheel;
+          gripAt = time;
         },
-        move: (angle) => -spinWheel(-angle),
+        move: (angle) => {
+          learned = true;
+          return -spinWheel(-angle);
+        },
+        end: () => {
+          if (Math.abs(hatch.wheel - gripFrom) < 0.05 && time - gripAt < NUDGE.tap) nudge();
+        },
       },
     }),
   ];
@@ -917,7 +944,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       spinWheel(character.input.x * dt * 2.4);
       wheelKick = Math.max(wheelKick, 0.3);
       Object.assign(character.input, { x: 0, z: 0, run: false, jump: false });
-    } else if (!interact.gripping && !lockOpen("moon-hatch")) springBack(hatch, dt);
+    } else if (!interact.gripping && drive <= 0 && !lockOpen("moon-hatch")) springBack(hatch, dt);
+    driveWheel(dt);
     physics.keep(dt);
     if (grabber.held) {
       character.eye(world.alpha, eye);
@@ -1190,7 +1218,12 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     wheelKick = Math.max(0, wheelKick - dt * 2.5);
     mastRing = Math.max(0, mastRing - dt * 1.2);
     const rattle = reducedMotion ? 0 : wheelKick * Math.sin(time * 38);
-    hatchView.wheel.rotation.y = -hatch.wheel + rattle * 0.12;
+    const showTurn = mode === "play" && hatch.phase === "closed" && lockOpen("moon-hatch") && !learned && !interact.gripping && distance(a(character.feet), hatchBase) < 7;
+    beckonT = showTurn ? beckonT + dt : 0;
+    const swing = Math.max(0, (beckonT % BECKON.every) - (BECKON.every - BECKON.swing)) / BECKON.swing;
+    const beckon = Math.sin(swing * Math.PI) ** 2;
+    hatchView.wheel.rotation.y = -hatch.wheel + rattle * 0.12 - (reducedMotion ? 0 : beckon * BECKON.turn);
+    hatchView.wheelMat.uniforms.uGlow.value = WHEEL_GLOW + beckon * BECKON.glow;
     hatchView.pivot.rotation.z = -hatch.lid - (loose * 0.05 + Math.abs(rattle) * 0.02);
     hatchView.mast.rotation.x = reducedMotion ? 0 : mastRing * 0.08 * Math.sin(time * 14);
     const blink = reducedMotion || onMast() ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(time * (3.2 + loose * 10))) ** 6;
