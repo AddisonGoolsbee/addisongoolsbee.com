@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
+import { Grabber, type Body } from "../../src/engine/physics3d";
+import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import { CLOCK, TOWER } from "../../src/worlds/galaxy/planets/tick";
 import { TICK } from "../../src/worlds/galaxy/layout";
-import { flag, leap, pound, run, setup, stand, until, walk, type S } from "./galaxy-c-kit";
+import { face, flag, leap, pound, run, setup, stand, until, walk, type S } from "./galaxy-c-kit";
 
 const height = (s: S) => s.character.feet.clone().sub(TOWER.top.at).dot(TOWER.axis) + CLOCK.height;
 
@@ -87,8 +89,109 @@ describe("Tick", () => {
     expect(s.character.feet.distanceTo(TICK.center)).toBeLessThan(TICK.radius + 0.5);
     expect(s.runtime.dying).toBe(false);
   });
+
+  it("lands a deliberately aimed throw from the ground on the gallery plate, which then holds the wall for the climb", () => {
+    const s = setup();
+    const hand = holder(s);
+    const tiny = throwFrom(s, hand, TOWER.frame.spot(0.9, 0), 47);
+    run(s, 3);
+    expect(onPlate(tiny.position)).toBe(true);
+    expect(flag(s, "tickWall")).toBe(true);
+    run(s, TOWER.window.wall * 2);
+    expect(flag(s, "tickWall")).toBe(true);
+    const foot = on(TICK.center, TICK.radius, TOWER.axis.clone().multiplyScalar(Math.cos(0.45)).addScaledVector(TOWER.side.up, Math.sin(0.45)));
+    expect(walk(s, foot.at, 0.6, 8)).toBe(true);
+    face(s, TOWER.side.at);
+    expect(walk(s, TOWER.side.at, 0.6, 8)).toBe(true);
+    expect(walk(s, TOWER.top.at, 0.8, 6)).toBe(true);
+    expect(s.lit.has("tick")).toBe(true);
+  });
+
+  it("misses the gallery plate with an easy flat throw or a lob from the tower's foot", () => {
+    const s = setup();
+    const hand = holder(s);
+    for (const [polar, pitch] of [
+      [0.9, 0],
+      [0.9, 20],
+      [0.8, 10],
+      [0.45, 57],
+    ]) {
+      const tiny = throwFrom(s, hand, TOWER.frame.spot(polar, 0), pitch);
+      run(s, 3);
+      expect(onPlate(tiny.position), `polar ${polar} pitch ${pitch}`).toBe(false);
+    }
+  });
+
+  it("carries a tiny planet up the stairs and sets it on the gallery plate", () => {
+    const s = setup();
+    const hand = holder(s);
+    const tiny = s.world.bodies.filter((b) => b.name === "tiny-planet")[2];
+    stand(s, "tick", TOWER.button);
+    hand.take(tiny);
+    pound(s);
+    const opened = s.runtime.t;
+    expect(flag(s, "tickStairs")).toBe(true);
+    for (const f of [...TOWER.stairs, TOWER.gallery]) {
+      expect(leap(s, f.at, { seconds: 2 }), `stair at ${height(s).toFixed(1)}`).toBe(true);
+      walk(s, f.at, 0.4, 1);
+    }
+    expect(s.runtime.t - opened).toBeLessThan(TOWER.window.stairs);
+    expect(hand.grabber.held).toBe(tiny);
+    face(s, TOWER.wallPlate.at);
+    hand.pitch = 0;
+    run(s, 0.5);
+    hand.grabber.release();
+    run(s, TOWER.window.wall + 1);
+    expect(onPlate(tiny.position)).toBe(true);
+    expect(flag(s, "tickWall")).toBe(true);
+  });
 });
 
 function offset0(p: Vector3, out: number) {
   return p.clone().addScaledVector(TOWER.axis, -CLOCK.gallery).addScaledVector(TOWER.frame.ex, out).sub(TICK.center).setLength(TICK.radius).add(TICK.center);
+}
+
+const inv = TOWER.wallPlate.q.clone().invert();
+function onPlate(p: Vector3) {
+  const l = p.clone().sub(TOWER.wallPlate.at).applyQuaternion(inv);
+  return Math.abs(l.x) < 0.6 && Math.abs(l.z) < 0.6 && l.y > -0.05 && l.y < 0.9;
+}
+
+function holder(s: S) {
+  const grabber = new Grabber(s.world, s.character.body);
+  const view = new Quaternion();
+  const hand = { grabber, pitch: -0.5, at: new Vector3(), dir: new Vector3() };
+  const sight = () => {
+    const c = s.character;
+    c.view(hand.pitch, view);
+    hand.dir.set(0, 0, -1).applyQuaternion(view);
+    const eye = c.eye(1);
+    const cam = eye.clone().addScaledVector(c.up, -0.25).addScaledVector(new Vector3(0, 0, 1).applyQuaternion(view), 5.4 * (1 - 0.4 * Math.max(0, hand.pitch)));
+    hand.at.copy(cam).addScaledVector(hand.dir, Math.max(0, cam.distanceTo(eye) - 0.4));
+  };
+  s.world.onStep(() => {
+    if (!grabber.held) return;
+    sight();
+    grabber.aim(hand.at, hand.dir);
+  });
+  const take = (b: Body) => {
+    sight();
+    b.teleport(hand.at.clone().addScaledVector(hand.dir, 0.9));
+    expect(grabber.grab(b, b.position.clone(), hand.at)).toBe(true);
+    run(s, 40 / 60);
+  };
+  return Object.assign(hand, { sight, take });
+}
+
+type Hand = ReturnType<typeof holder>;
+
+function throwFrom(s: S, hand: Hand, spot: Spot, degrees: number) {
+  const tiny = s.world.bodies.filter((b) => b.name === "tiny-planet")[0];
+  stand(s, "tick", spot, 0.4);
+  face(s, TOWER.wallPlate.at);
+  hand.pitch = (degrees * Math.PI) / 180;
+  hand.take(tiny);
+  hand.sight();
+  hand.grabber.throw(hand.dir, s.character.up);
+  return tiny;
 }
