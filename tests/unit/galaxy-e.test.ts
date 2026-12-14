@@ -8,7 +8,7 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import type { Planet, Spot } from "../../src/worlds/galaxy/kit/types";
 import { crumble, FLOOR, HOME, MID, SEED, tileFaces, tileKind } from "../../src/worlds/galaxy/planets/crumble";
-import { GATES, PIP, ROOF, STATION, carPose, ledgeSpot, pipCenter, spoke } from "../../src/worlds/galaxy/planets/spoke";
+import { GATES, PIP, ROOF, STATION, carPose, ledgeSpot, pipCenter, railDir, spoke } from "../../src/worlds/galaxy/planets/spoke";
 import { CAUSEWAY, MOATS, PLANKS, dial, inMoat, plankMid, polarDir, solidAt, sunDir } from "../../src/worlds/galaxy/planets/dial";
 import { BOLT, CLOUDS, EYE, STORM, boltState, islandPose, squall } from "../../src/worlds/galaxy/planets/squall";
 import { AWAY, CHUTE, NORTH, SPIKES, SPIRE, THAW, TOP, chuteDir, chuteHeight, cometAt, homeOpen, thaw } from "../../src/worlds/galaxy/planets/thaw";
@@ -164,6 +164,29 @@ describe("Spoke", () => {
     onRoof(ducked, 0, ducked.runtime.t);
     run(ducked, 3, () => ({ crouch: true }));
     expect(ducked.character.ground?.body?.name).toBe("spoke-car-0");
+  });
+
+  it("keeps a rider who hops a bar riding the same car", () => {
+    const hurdle = GATES[0];
+    const s = setup([spoke]);
+    s.runtime.land(s.runtime.spotOf("spoke"));
+    const t0 = (hurdle.at - 0.5 + 0.6) * ((R + ROOF / 2 + 0.25) / 4);
+    for (let n = 0; n < Math.round(t0 * 60); n++) tick(s);
+    onRoof(s, 0, s.runtime.t);
+    run(s, 0.3);
+    const bar = railDir(STATION.angle + hurdle.at);
+    let hopped = false;
+    run(s, 3, () => {
+      const at = s.character.feet.sub(C).normalize();
+      const ahead = at.angleTo(bar) * (R + ROOF);
+      const jump = !hopped && ahead < 0.95;
+      if (jump) hopped = true;
+      return { jump };
+    });
+    expect(hopped).toBe(true);
+    expect(s.deaths).toEqual([]);
+    expect(s.character.ground?.body?.name).toBe("spoke-car-0");
+    expect(s.character.feet.sub(C).normalize().angleTo(railDir(STATION.angle))).toBeGreaterThan(hurdle.at + 0.3);
   });
 
   it("keeps the ledge out of reach from a roof but in reach from the top of Pip", () => {
