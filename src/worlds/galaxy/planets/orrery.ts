@@ -1,17 +1,20 @@
-import { AdditiveBlending, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
-import { sphere, zone } from "../../../engine/physics3d";
-import { ball, Y } from "../kit/art";
-import { G, beside, facing, globe, lift, on } from "../kit/place";
+import { AdditiveBlending, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
 import { color } from "../../../engine/style";
-import type { Planet, Spot } from "../kit/types";
+import { Y } from "../kit/art";
+import { moonlet } from "../kit/a-moons";
+import { beside, facing, globe, on } from "../kit/place";
+import type { Planet } from "../kit/types";
 import { ORRERY, PUFFBALL, WICK } from "../layout";
 
+export const CORE = { radius: 3, range: 7 };
 export const ORBITS = [
-  { radius: 6, y: 0, speed: 0.35, phase: 0, size: 1.6, tint: "seafoam", floor: "go" },
-  { radius: 10, y: 2.5, speed: -0.24, phase: 2.2, size: 1.6, tint: "moon", floor: "paper-dim" },
-  { radius: 14, y: 5, speed: 0.17, phase: 4.1, size: 1.55, tint: "crystal", floor: "lagoon" },
-  { radius: 18, y: 8, speed: -0.21, phase: 1.3, size: 1.7, tint: "gold", floor: "gold-deep" },
+  { radius: 7, y: 0, speed: 0.3, phase: 0, size: 2, tint: "seafoam", floor: "go" },
+  { radius: 11.5, y: 2.5, speed: -0.2, phase: 2.2, size: 2, tint: "moon", floor: "paper-dim" },
+  { radius: 16, y: 5, speed: 0.15, phase: 4.1, size: 2, tint: "crystal", floor: "lagoon" },
+  { radius: 20.5, y: 8, speed: -0.16, phase: 1.3, size: 2.1, tint: "gold", floor: "gold-deep" },
 ];
+export const MOON_RANGE = 3.6;
+export const SATELLITE = { radius: 0.9, range: 1.4, orbit: 6.4, period: 12 };
 
 export const orbitAt = (i: number, t: number, out = new Vector3()) => {
   const o = ORBITS[i];
@@ -19,18 +22,37 @@ export const orbitAt = (i: number, t: number, out = new Vector3()) => {
   return out.set(Math.cos(a) * o.radius, o.y, Math.sin(a) * o.radius).add(ORRERY.center);
 };
 
+export const satelliteAngle = (t: number) => (t / SATELLITE.period) * Math.PI * 2;
+export const ahead = (t: number, out = new Vector3()) => {
+  const o = ORBITS[3];
+  const a = o.phase + o.speed * t;
+  return out.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(Math.sign(o.speed));
+};
+export const satelliteAt = (t: number, out = new Vector3()) => {
+  const a = satelliteAngle(t);
+  return orbitAt(3, t, out).addScaledVector(Y, Math.cos(a) * SATELLITE.orbit).addScaledVector(ahead(t), Math.sin(a) * SATELLITE.orbit);
+};
+const basis = new Matrix4();
+export function satelliteTurn(t: number, out = new Quaternion()) {
+  const a = satelliteAngle(t);
+  const side = ahead(t);
+  const up = Y.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a));
+  const k = Y.clone().cross(side);
+  return out.setFromRotationMatrix(basis.makeBasis(k, up, k.clone().cross(up)));
+}
+
 export const orrery: Planet = {
   id: "orrery",
   name: "The Orrery",
   region: "sprig",
   center: ORRERY.center,
-  size: 20,
+  size: 23,
   build(b) {
     const c = ORRERY.center;
-    globe(b, { center: c, radius: 2, tint: "berry", floor: "gold", seed: 8.1, range: 7 });
+    globe(b, { center: c, radius: CORE.radius, tint: "berry", floor: "gold", seed: 8.1, range: CORE.range });
     const back = facing(c, PUFFBALL.center, 0.6);
-    b.bloom({ id: "orrery-home", pad: on(c, 2, back), to: "puffball:orrery", tint: "plum" });
-    b.arrival(b.spot("puffball", beside(c, 2, back, 1.3)));
+    b.bloom({ id: "orrery-home", pad: on(c, CORE.radius, back), to: "puffball:orrery", tint: "plum" });
+    b.arrival(b.spot("puffball", beside(c, CORE.radius, back, 1.6)));
     for (const o of ORBITS) {
       const ring = new Mesh(new TorusGeometry(o.radius, 0.03, 3, 64), new MeshBasicMaterial({ color: color("starlight"), transparent: true, opacity: 0.18, blending: AdditiveBlending, depthWrite: false }));
       ring.rotation.x = Math.PI / 2;
@@ -38,56 +60,36 @@ export const orrery: Planet = {
       b.add(ring);
     }
 
-    const q = new Quaternion();
-    const movers = ORBITS.map((o, i) => {
-      const center = orbitAt(i, 0);
-      const body = b.body({ shape: sphere(o.size), kind: "kinematic", position: center, friction: 0.9, restitution: 0.05, grabbable: false, name: `orbiter-${i}` });
-      const mesh = ball(b.kit, new Vector3(), o.size, o.tint, o.floor, 20 + i, 1);
-      b.add(mesh);
-      b.world.bind(body, mesh);
-      const field = b.zone(zone.sphere(center.clone(), o.size, { g: G, range: 3.6, name: "orrery" }));
-      const spots: { spot: Spot; d: Vector3; aim?: Vector3 }[] = [];
-      const pin = (d: Vector3, h = 0, aim?: Vector3) => {
-        const up = d.clone().normalize();
-        const spot = lift(on(center, o.size, up), h);
-        spots.push({ spot, d: up.multiplyScalar(o.size + h), aim });
-        return spot;
-      };
-      return { body, field, center, pin, spots };
-    });
+    const movers = ORBITS.map((o, i) => moonlet(b, { name: `orbiter-${i}`, radius: o.size, range: MOON_RANGE, tint: o.tint, floor: o.floor, seed: 20 + i, at: orbitAt(i, 0) }));
+    const satellite = moonlet(b, { name: "orrery-satellite", radius: SATELLITE.radius, range: SATELLITE.range, tint: "cream", floor: "gold", seed: 31, at: satelliteAt(0) });
+    const path = new Mesh(new TorusGeometry(SATELLITE.orbit, 0.025, 3, 48), new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false }));
+    b.add(path);
+    const start = satelliteTurn(0).invert();
 
     b.glint(movers[0].pin(Y));
     b.glint(movers[1].pin(new Vector3(0, -1, 0)));
     b.glint(movers[2].pin(Y));
     b.checkpoint(movers[1].pin(Y));
     b.checkpoint(movers[2].pin(new Vector3(1, 0.4, 0)));
-    b.beacon("orrery", "The Orrery", movers[3].pin(Y), { mastery: true });
-    b.glint(movers[3].pin(new Vector3(0, -1, 0), 0));
-    b.bloom({ id: "orrery-wick", pad: movers[3].pin(new Vector3(1, -0.2, 0.4), 0, WICK.center), to: "wick:sprig", tint: "gold" });
+    b.glint(movers[3].pin(new Vector3(0, -1, 0)));
+    b.beacon("orrery", "The Orrery", satellite.pin(Y), { mastery: true });
+    const pad = { at: new Vector3(), up: new Vector3() };
+    b.bloom({ id: "orrery-wick", pad, to: "wick:sprig", tint: "gold" });
 
+    const turn = new Quaternion();
     const next = new Vector3();
-    const place = (t: number, i: number) => {
-      const m = movers[i];
-      orbitAt(i, t, m.center);
-      m.field.center.copy(m.center);
-      for (const s of m.spots) {
-        if (s.aim) {
-          s.spot.up.copy(facing(m.center, s.aim, 0.35));
-          s.d.copy(s.spot.up).multiplyScalar(ORBITS[i].size);
-        }
-        s.spot.at.copy(m.center).add(s.d);
-      }
+    const Z = new Vector3(0, 0, 1);
+    const place = (t: number, h: number) => {
+      movers.forEach((m, i) => m.move(orbitAt(i, t, next), h));
+      satellite.move(satelliteAt(t, next), h, satelliteTurn(t, turn).multiply(start));
+      path.position.copy(movers[3].center);
+      path.quaternion.setFromUnitVectors(Z, Y.clone().cross(ahead(t, next)));
+      const m = movers[3];
+      pad.up.copy(facing(m.center, WICK.center, 0.35));
+      pad.at.copy(m.center).addScaledVector(pad.up, m.radius);
     };
-    b.step(({ h, t }) => {
-      movers.forEach((m, i) => {
-        orbitAt(i, t, next);
-        m.body.drive(next, q, h);
-        place(t, i);
-      });
-    });
-    movers.forEach((m, i) => {
-      place(0, i);
-      m.body.teleport(m.center, q);
-    });
+    b.step(({ h, t }) => place(t, h));
+    place(0, 1 / 60);
+    for (const m of [...movers, satellite]) m.body.teleport(m.center, m.turn);
   },
 };
