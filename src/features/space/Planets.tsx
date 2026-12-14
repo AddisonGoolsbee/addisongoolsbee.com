@@ -2,6 +2,8 @@ import { createMemo, createSignal, onCleanup, onMount, Show, type Component } fr
 import { look } from "../../secrets/look";
 import { sizeOf } from "../../secrets/render";
 import { partyModeActive } from "../../utils/state";
+import { partyShowing } from "../../components/Party";
+import { moonMesh, moonletMesh } from "../moon/mesh";
 import { berryBeltMesh, berryLitMesh, berryMoonletMesh, berryPlanetMesh, CHASE, ringBandsMesh, ringPlanetMesh } from "./meshes";
 import { knocks, unlocked } from "./destinations";
 import { layout } from "./layout";
@@ -9,6 +11,16 @@ import Planet from "./Planet";
 import { mul, rotX, rotY, rotZ } from "./toy";
 
 const DIM = 0.2;
+const MOON_FRAME = 3.4;
+
+function rotation(yaw: number, pitch: number, roll: number) {
+  const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
+  return new Float32Array([
+    cr * cy + sr * sp * sy, sr * cp, -cr * sy + sr * sp * cy,
+    -sr * cy + cr * sp * sy, cr * cp, sr * sy + cr * sp * cy,
+    cp * sy, -sp, cp * cy,
+  ]);
+}
 
 const Planets: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -28,17 +40,46 @@ const Planets: Component = () => {
         class="fixed inset-0 z-0 bg-space pointer-events-none transition-opacity duration-700 ease-out motion-reduce:transition-none print:hidden"
         style={{ opacity: (knocks().moon ?? 0) * DIM }}
       />
+      <Show when={!partyModeActive() && !partyShowing()}>
+        <Planet
+          testid="moon"
+          destination="moon"
+          layer="moon"
+          meshes={() => [moonMesh(), moonletMesh()]}
+          frame={MOON_FRAME}
+          reach={0.88}
+          delay={0}
+          home={homes().moon}
+          pose={({ t, toy, tilt, scale, glow }) => {
+            const r = scale * 0.8;
+            const spin = 0.6 + t * 0.07 + toy.angle;
+            const orbit = 2.2 + t * 0.35 + toy.angle * 0.4;
+            const lean = 0.42;
+            const ox = Math.cos(orbit) * 1.45 * r;
+            const oz = Math.sin(orbit) * 1.45 * r;
+            return [
+              { rot: rotation(spin + tilt.x * 0.5, 0.25 + tilt.y * 0.35 + toy.wobY, -0.2 + toy.wobX), offset: [0, 0, 0], scale: r, glow },
+              {
+                rot: rotation(orbit * 2.3, orbit * 1.7, 0.4),
+                offset: [ox * Math.cos(lean) + tilt.x * 0.06, ox * Math.sin(lean) - tilt.y * 0.04, oz],
+                scale: r * 0.17,
+              },
+            ];
+          }}
+        />
+      </Show>
       <Show when={unlocked("ring")}>
         <Planet
-          name="ring"
+          testid="planet-ring"
           destination="ring"
+          layer="planet"
           meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
           frame={4.6}
           reach={1.3}
           delay={0.35}
           home={homes().ring}
           band={{ length: 3.6, thickness: 0.32, angle: 0.39 }}
-          pose={({ t, toy, tilt }, scale) => {
+          pose={({ t, toy, tilt, scale }) => {
             const rot = mul(
               rotZ(-0.38 + toy.wobX + tilt.x * 0.04),
               rotX(0.42 + toy.wobY + tilt.y * 0.25),
@@ -53,14 +94,15 @@ const Planets: Component = () => {
       </Show>
       <Show when={unlocked("berry")}>
         <Planet
-          name="berry"
+          testid="planet-berry"
           destination="berry"
+          layer="planet"
           meshes={() => [berryPlanetMesh(), berryMoonletMesh(), berryBeltMesh(), ...Array.from({ length: CHASE }, (_, k) => berryLitMesh(k))]}
           frame={4.2}
           reach={1.15}
           delay={0.5}
           home={homes().berry}
-          pose={({ t, toy, tilt }, scale) => {
+          pose={({ t, toy, tilt, scale }) => {
             const o = 1.2 + t * 0.6 + toy.angle * 0.3;
             const rot = mul(rotZ(0.2 + toy.wobX), rotX(0.3 + toy.wobY + tilt.y * 0.3), rotY(t * 0.35 + toy.angle + tilt.x * 0.5));
             const lit = calm ? 0 : Math.floor(t * 6) % CHASE;

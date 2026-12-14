@@ -33,6 +33,37 @@ async function steadyHand(page: Page) {
     cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, timestamp: start + n++ * 0.016 });
 }
 
+for (const [name, viewport] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`every home planet draws above the portrait and below the card, and the moon starts at the portrait's top left on ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await ready(page);
+    const layers = await page.evaluate((ids) => {
+      const z = (el: Element | null) => Number(getComputedStyle(el!).zIndex);
+      return {
+        planets: ids.map((id) => z(document.querySelector(`[data-testid="${id}"]`)!.parentElement)),
+        portrait: Math.max(z(document.querySelector("[data-party-plane]")), z(document.querySelector("[data-hat-plane]"))),
+        card: z(document.querySelector("[data-testid=blurb]")),
+      };
+    }, toys);
+    expect(new Set(layers.planets).size).toBe(1);
+    expect(layers.planets[0]).toBeGreaterThan(layers.portrait);
+    expect(layers.planets[0]).toBeLessThan(layers.card);
+    const moon = await center(page.getByTestId("moon"));
+    const face = await page.locator("img[data-portrait]").evaluate((img: HTMLImageElement) => {
+      const r = img.getBoundingClientRect();
+      const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+      const w = img.naturalWidth * k;
+      const h = img.naturalHeight * k;
+      return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, w, h };
+    });
+    expect(moon.x).toBeLessThan(face.left + face.w / 2);
+    expect(moon.y).toBeLessThan(face.top + face.h / 4);
+  });
+}
+
 test.describe("desktop", () => {
   for (const id of toys) {
     test(`${id} draws something`, async ({ page }) => {

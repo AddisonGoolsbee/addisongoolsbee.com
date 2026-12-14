@@ -9,7 +9,6 @@ import { sfx } from "../../engine/sound";
 import { coverRect, emptyMask, nearestSeen, type Mask } from "./uncover";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
-const BEHIND = "450";
 const SLOW = 200;
 const CELL = 6;
 
@@ -109,7 +108,6 @@ export function animateToy(opts: {
   let attached = false;
   let stirring = false;
   let lifted = false;
-  let moved = false;
   let placed: { x: number; y: number } | null = null;
 
   const disc = document.createElement("div");
@@ -145,14 +143,6 @@ export function animateToy(opts: {
 
   const lift = () => {
     lifted = true;
-    const at = home();
-    const size = wrapper.offsetWidth;
-    if (getComputedStyle(wrapper).position !== "fixed") {
-      canvas.classList.remove("animate-pop-in");
-      document.body.append(wrapper);
-      moved = true;
-    }
-    Object.assign(wrapper.style, { position: "fixed", left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, zIndex: BEHIND });
     disc.style.pointerEvents = "auto";
   };
 
@@ -330,7 +320,6 @@ export function animateToy(opts: {
       stopLoop();
       leaveStage();
       stopGrab();
-      if (moved) wrapper.remove();
     },
   };
 }
