@@ -390,22 +390,10 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["cookie-5"],
   },
   {
-    hash: "28399c103671945f1e76fd766c877a1568e07a28fb9ba9aa5e1df8b359844422",
+    hash: "8c30e57026e40674cbe557e37a451c628c6520c9ce3a98858b9d27aaa0e74b7c",
     id: "cookie-6",
     after: "cookie-5",
     onUnlock: WORDS["cookie-6"],
-  },
-  {
-    hash: "081e74c0117bd637fb67e7eeb11ac3db78c01fce282b243a49055177bdaed3ed",
-    id: "cookie-7",
-    after: "cookie-6",
-    onUnlock: WORDS["cookie-7"],
-  },
-  {
-    hash: "8c30e57026e40674cbe557e37a451c628c6520c9ce3a98858b9d27aaa0e74b7c",
-    id: "cookie-8",
-    after: "cookie-7",
-    onUnlock: WORDS["cookie-8"],
   },
   {
     hash: "e2d757133e416d5f7e5006be73c50dfef4392b924ba00bd204b6d1f90acf46ec",
