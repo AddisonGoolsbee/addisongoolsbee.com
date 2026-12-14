@@ -1,26 +1,25 @@
-import { beam, Builder, build, cage, flat, gutter, rods, type Prof, type Track } from "./track";
+import { Builder, build, cage, flat, gutter, rods, type Prof, type Track } from "./track";
 
 const D = Math.PI / 180;
 const CORNER = -90 * D;
 
 function pebble(): Track {
   const b = new Builder([-2.6, 3.4, 2.6], [0, 0, -1]);
-  b.use(gutter(1.4)).cup(2.4, 0.2);
-  b.line(2.0, 0.25).arc(CORNER, 1.8, 0.25);
-  b.cup();
-  b.use(flat(1.3)).line(1.0, 0.15).arc(CORNER, 1.6, 0.3).line(1.0, 0.2);
-  b.saw(3.0, 1.2);
-  b.use(gutter(1.4)).arc(CORNER, 1.4, 0.25);
-  b.cup();
-  b.line(0.8, 0.1).drop(1.3, 0.6);
-  b.use(gutter(1.6)).cup(2.6, 0.25);
-  b.use(flat(1.3)).arc(CORNER, 1.5, 0.3).use(gutter(1.4)).line(1.2, 0.2);
+  const g = gutter(1.8, true);
+  b.use(g).cup(2.4, 0.08);
+  b.line(2.0, 0.25).arc(CORNER, 1.8, 0.25).gate();
+  b.line(1.0, 0.15).arc(CORNER, 1.6, 0.3).line(1.0, 0.2);
+  b.line(3.0, 0.1).gate();
+  b.arc(CORNER, 1.4, 0.25).line(0.8, 0.1);
+  b.drop(1.3, 0.6);
+  b.use(gutter(2.0, true)).line(2.6, 0.25).gate();
+  b.use(g).arc(CORNER, 1.5, 0.3).line(1.2, 0.2);
   b.arc(-270 * D, 1.6, 1.1).gate();
-  b.use(flat(1.3)).arc(-270 * D, 1.6, 1.1);
-  b.use(gutter(1.4)).cup(2.2, 0.22);
-  b.use(beam(1.0)).arc(90 * D, 1.4, 0.2);
+  b.arc(-270 * D, 1.6, 1.1);
+  b.line(2.2, 0.22).gate();
+  b.arc(90 * D, 1.4, 0.2);
   b.finish();
-  return build(b, "pebble", "Pebble Run", 7);
+  return build(b, "pebble", "Pebble Run", 7, 2.4);
 }
 
 type Side = (b: Builder) => void;
@@ -38,7 +37,7 @@ function lap(b: Builder, sides: Side[], rc: number, corners: number[], profs: (P
 
 function lantern(): Track {
   const b = new Builder([-2.2, 3.6, -3.4], [1, 0, 0]);
-  const g = gutter(1.4);
+  const g = gutter(1.4, true);
   lap(
     b,
     [
@@ -56,7 +55,7 @@ function lantern(): Track {
     [
       (b) => b.use(g).cup().use(flat(1.2)).line(2.0, 0.2),
       (b) => b.use(flat(1.2)).line(1.6, 0.1).drop(0.9, 0.5).use(gutter(1.6)).cup().use(g).line(0.9, 0.1),
-      (b) => b.use(beam(1.0)).line(4.4, 0.2),
+      (b) => b.use(gutter(1.3)).line(4.4, 0.2),
       (b) => b.use(g).cup(2.2).line(0.3),
     ],
     1.2,
@@ -73,7 +72,7 @@ function lantern(): Track {
   });
   b.use(rods(true)).line(0.4);
   b.finish();
-  return build(b, "lantern", "Lantern Loop", 7.5);
+  return build(b, "lantern", "Lantern Loop", 7.5, 2.8);
 }
 
 function longway(): Track {
@@ -84,7 +83,7 @@ function longway(): Track {
     b,
     [
       (b) => b.use(g).cup(2.4, 0.2).line(3.0, 0.3),
-      (b) => b.use(g).cup().use(beam(0.8)).line(3.0, 0.2),
+      (b) => b.use(g).cup().use(flat(1.1)).line(3.0, 0.2),
       (b) => b.use(g).line(0.6).saw(3.0, 1.2).line(1.7, 0.2),
       (b) => b.use(g).cup().use(rods(true)).line(3.0, 0.3),
     ],
@@ -96,7 +95,7 @@ function longway(): Track {
     b,
     [
       (b) => b.use(g).cup().use(flat(1.0)).line(1.6, 0.1).drop(0.8, 0.4).use(gutter(1.6)).line(1.8),
-      (b) => b.use(g).cup().use(beam(0.7)).line(3.0, 0.2),
+      (b) => b.use(g).cup().use(flat(1.0)).line(3.0, 0.2),
       (b) => b.use(g).line(0.2).saw(2.5, 1.1).saw(2.5, 1.1),
       (b) => b.use(g).cup().use(rods(false)).line(3.0, 0.2),
     ],
@@ -109,7 +108,7 @@ function longway(): Track {
     [
       (b) => b.use(g).cup().use(flat(0.9)).line(3.0, 0.2),
       (b) => b.use(g).cup().use(gutter(1.1)).line(1.0).drop(1.0, 0.4).use(g).line(2.4),
-      (b) => b.use(g).cup().use(beam(0.7)).line(3.0, 0.2),
+      (b) => b.use(g).cup().use(flat(1.0)).line(3.0, 0.2),
       (b) => b.use(g).cup().line(0.4),
     ],
     rc,
@@ -126,7 +125,7 @@ function longway(): Track {
   });
   b.use(rods(true)).line(0.4);
   b.finish();
-  return build(b, "longway", "Long Way Down", 8.5);
+  return build(b, "longway", "Long Way Down", 8.5, 3.2);
 }
 
 let built: Track[] | null = null;

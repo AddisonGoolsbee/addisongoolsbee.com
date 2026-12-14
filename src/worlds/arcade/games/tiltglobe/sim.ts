@@ -1,11 +1,11 @@
 import { BALL, cellAt, type Track } from "./track";
-import { cross, dist, dot, len, madd, norm, qaxis, qconj, qmul, qrot, qrows, qslerp, rot, sub, type Q, type V } from "./vec";
+import { cross, dist, dot, len, madd, norm, qaxis, qconj, qmul, qrot, qrows, qslerp, rot, scale, sub, type Q, type V } from "./vec";
 
 export const STEP = 1 / 120;
 export const G = 9.8;
 export const TILT = 0.42;
 export const ROLLING = 5 / 7;
-const TILT_TAU = 0.09;
+const TILT_TAU = 0.2;
 const ALIGN_TAU = 0.42;
 const VMAX = 7;
 const ROLL = 0.2;
@@ -14,7 +14,9 @@ const MOVE = 0.2 * BALL;
 const AIR_FALL = 0.5;
 const AIR_DROP = 1.1;
 const X: V = [1, 0, 0];
+const Y: V = [0, 1, 0];
 const Z: V = [0, 0, 1];
+const SAVE_EVERY = 10;
 
 export interface Input {
   x: number;
@@ -44,6 +46,7 @@ export interface Sim {
   q: Q;
   tilt: [number, number];
   node: number;
+  save: number;
   cp: number;
   t: number;
   air: number;
@@ -70,6 +73,15 @@ export function frameAt(track: Track, node: number): Q {
   return qrows(r, u, [-h[0], -h[1], -h[2]]);
 }
 
+export function upright(align: Q, u: V): Q {
+  const a = qrot(align, u);
+  const c = cross(a, Y);
+  const sn = len(c);
+  const cs = dot(a, Y);
+  if (sn < 1e-6) return cs > 0 ? align : qmul(qaxis(X, Math.PI), align);
+  return qmul(qaxis(scale(c, 1 / sn), Math.atan2(sn, cs)), align);
+}
+
 export function create(track: Track): Sim {
   const g0 = track.gates[0];
   const align = frameAt(track, g0.node);
@@ -81,6 +93,7 @@ export function create(track: Track): Sim {
     q: align,
     tilt: [0, 0],
     node: g0.node,
+    save: g0.node,
     cp: 0,
     t: 0,
     air: 0,
@@ -104,9 +117,13 @@ export const tiltQuat = (tx: number, ty: number) => qmul(qaxis(X, -ty * TILT), q
 
 function respawn(sim: Sim, kind: "fall" | "back") {
   const gate = sim.track.gates[sim.cp];
-  sim.p = [...gate.p];
+  const node = kind === "fall" ? Math.max(sim.save, gate.node) : gate.node;
+  const nd = sim.track.nodes[node];
+  sim.p = node === gate.node ? [...gate.p] : madd(nd.p, nd.n, BALL);
   sim.v = [0, 0, 0];
-  sim.node = gate.node;
+  sim.node = node;
+  sim.save = node;
+  sim.align = upright(sim.align, nd.u);
   sim.tilt = [0, 0];
   sim.touch = null;
   sim.touchAge = 0;
@@ -336,7 +353,7 @@ export function step(sim: Sim, input: Input) {
   const k = 1 - Math.exp(-STEP / TILT_TAU);
   sim.tilt[0] += (ix - sim.tilt[0]) * k;
   sim.tilt[1] += (iy - sim.tilt[1]) * k;
-  sim.align = qslerp(sim.align, frameAt(track, sim.node), 1 - Math.exp(-STEP / ALIGN_TAU));
+  sim.align = qslerp(sim.align, upright(sim.align, track.nodes[sim.node].u), 1 - Math.exp(-STEP / ALIGN_TAU));
   sim.q = qmul(tiltQuat(sim.tilt[0], sim.tilt[1]), sim.align);
   if (input.back && !sim.done) {
     respawn(sim, "back");
@@ -373,7 +390,14 @@ export function step(sim: Sim, input: Input) {
     v[0] *= damp;
     v[1] *= damp;
     v[2] *= damp;
-    const sp = Math.hypot(v[0], v[1], v[2]);
+    let sp = Math.hypot(v[0], v[1], v[2]);
+    if (sp > track.vcap && sim.touchAge < 0.03) {
+      const f = 1 / (1 + 10 * h * (sp - track.vcap));
+      v[0] *= f;
+      v[1] *= f;
+      v[2] *= f;
+      sp *= f;
+    }
     if (sp > VMAX) {
       v[0] *= VMAX / sp;
       v[1] *= VMAX / sp;
@@ -402,7 +426,11 @@ export function step(sim: Sim, input: Input) {
       sim.events.push({ kind: "finish", time: sim.t });
     }
   }
-  const dropping = track.nodes[sim.node].prof.kind === "air";
+  const here = track.nodes[sim.node];
+  const next = track.gates[sim.cp + 1];
+  if (!sim.done && sim.touchAge < 0.03 && sim.node >= sim.save + SAVE_EVERY && (!next || sim.node < next.node) && safeSpot(track, sim.node)) sim.save = sim.node;
+  let dropping = false;
+  for (let j = Math.max(0, sim.node - 16); j <= sim.node && !dropping; j++) dropping = track.nodes[j].prof.kind === "air";
   if (len(sim.p) > track.radius - BALL - 0.01 || sim.touchAge > (dropping ? AIR_DROP : AIR_FALL) || (off > 1.3 && sim.touchAge > 0.25)) {
     if (sim.done) {
       const f = track.finish;
@@ -411,6 +439,15 @@ export function step(sim: Sim, input: Input) {
     } else respawn(sim, "fall");
   }
   sim.air = sim.touchAge;
+}
+
+function safeSpot(track: Track, i: number) {
+  for (let j = Math.max(0, i - 8); j <= Math.min(track.nodes.length - 1, i + 8); j++) {
+    const nd = track.nodes[j];
+    const k = nd.prof.kind;
+    if (nd.saw !== undefined || k === "air" || k === "saw" || k === "bowl" || k === "beam" || (k === "rods" && !nd.prof.guard)) return false;
+  }
+  return true;
 }
 
 export function take(sim: Sim) {

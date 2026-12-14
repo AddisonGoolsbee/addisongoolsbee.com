@@ -538,10 +538,10 @@ export function createView(canvas: HTMLCanvasElement, reducedMotion: boolean): V
       const world = new Vector3(...sim.p).applyQuaternion(globe.quaternion);
       const aim = world.clone().multiplyScalar(0.7);
       const portrait = width / height < 0.8;
-      const dir = new Vector3(0, 0.62, 1).normalize();
+      const dir = new Vector3(0, 0.85, 1).normalize();
       const along = aim.dot(dir);
       const outside = -along + Math.sqrt(Math.max(0, along * along - aim.lengthSq() + (R + 1.2) ** 2));
-      const want = aim.clone().addScaledVector(dir, Math.max(8.5 + (portrait ? 3 : 0), outside));
+      const want = aim.clone().addScaledVector(dir, Math.max(11 + (portrait ? 3 : 0), outside));
       const k = camReady ? 1 - Math.exp(-dt / (reducedMotion ? 0.35 : 0.22)) : 1;
       camTarget.lerp(aim, k);
       camPos.lerp(want, k);

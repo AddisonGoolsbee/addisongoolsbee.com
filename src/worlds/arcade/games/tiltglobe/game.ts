@@ -168,7 +168,10 @@ const mount: ArcadeMount = (root, host) => {
       if (e.kind === "gate") {
         view.burst(ballWorld(sim), "gate");
         hud.toast(e.k === n ? `Gate ${e.k} of ${n}. Now the cup!` : `Gate ${e.k} of ${n}`);
-      } else if (e.kind === "fall" || e.kind === "back") {
+      } else if (e.kind === "fall") {
+        view.burst(ballWorld(sim), "fall");
+        hud.toast("Back on the track", 900);
+      } else if (e.kind === "back") {
         view.burst(ballWorld(sim), "fall");
         hud.toast(e.k === 0 ? "Back to the start" : `Back to gate ${e.k}`, 1000);
       } else if (e.kind === "finish") {
@@ -293,6 +296,13 @@ const mount: ArcadeMount = (root, host) => {
     if (e.metaKey || e.ctrlKey || e.altKey || !OWN.has(e.code)) return;
     e.preventDefault();
     if (e.repeat) return;
+    if ((state === "playing" || state === "paused") && e.code.startsWith("Digit")) {
+      pick = Number(e.code.slice(5)) - 1;
+      localStorage.setItem(PICK, String(pick));
+      pickSound();
+      begin();
+      return;
+    }
     if (state === "playing") {
       if (e.code === "KeyX") backQueued = true;
       else keys.add(e.code);
