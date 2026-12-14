@@ -82,7 +82,7 @@ export const WORDS: Record<string, () => void> = {
   },
   ...Object.fromEntries(["chad", "mad", "glad", "grad", "plad", "dad", "sad", "troll", "rad", "quad"].map((id) => [`cast-${id}`, () => void import("./spots/cast").then((m) => m.persona(id as never))])),
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`cookie-${n}`, () => void import("./spots/chains").then((m) => m.cookie(n))])),
-  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`page-${n}`, () => void import("./spots/pageChain").then((m) => m.page(n))])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`page-${n}`, () => void import("./spots/pageChain").then((m) => m.page(n))])),
   ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [n ? `name-${n}` : "my-name-is", () => void import("./spots/chains").then((m) => m.name(n))])),
 };
 
@@ -174,6 +174,8 @@ const NAMES: Record<string, string> = {
   "page-3": "Useless Machine",
   "page-4": "Between the Lines",
   "page-5": "Blinking",
+  "page-6": "By the Numbers",
+  "page-7": "Shifted",
   "my-name-is": "Hi, My Name Is",
   "name-1": "Who?",
   "name-2": "What?",

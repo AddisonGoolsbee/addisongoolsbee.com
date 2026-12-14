@@ -344,7 +344,7 @@ test.describe("from Addison's notes", () => {
     await expect(bottomMessage(page)).not.toHaveText("A cookie has been stored in the page.");
   });
 
-  test("the secrets page chain runs down, across, out to a useless machine, between the lines and into a blink", async ({ page }) => {
+  test("the secrets page chain runs down, across, a useless machine, between the lines, a blink, numbers and a shift, and lights the tab", async ({ page }) => {
     test.setTimeout(60_000);
     await openHome(page);
     await navButton(page, "secrets").click();
@@ -352,26 +352,33 @@ test.describe("from Addison's notes", () => {
     await say(page, word("page-1"));
     await shows(page.getByTestId("page-wide"), word("page-2"));
     await say(page, word("page-2"));
-    await page.getByTestId("page-machine").getByRole("link").click();
-    await expect(page).toHaveURL(/\/the-machine$/);
     const flip = page.getByTestId("machine-switch");
-    for (let i = 0; i < 7; i++) {
+    await flip.scrollIntoViewIfNeeded();
+    for (let i = 0; i < 3; i++) {
       await expect(flip).toHaveAttribute("aria-checked", "false");
       await flip.click();
     }
-    const note = page.getByTestId("machine-note");
-    await shows(note, word("page-3"));
-    const said = (await note.textContent())!;
-    await page.getByRole("link", { name: "Back" }).click();
-    await navButton(page, "secrets").click();
-    await say(page, said);
+    await shows(page.getByTestId("machine-word"), word("page-3"));
+    await say(page, word("page-3"));
     const lit = () => page.evaluate(() => [...(CSS.highlights.get("page-letters") ?? [])].map((r) => r.toString()).join(""));
     await expect.poll(async () => (await lit()).toLowerCase() === normalize(word("page-4")), { message: "the lit letters do not spell the next word" }).toBe(true);
     await say(page, await lit());
     await expect(page.getByTestId("page-blink")).toHaveAttribute("data-lit", "1");
     await expect(page.getByTestId("page-blink")).not.toHaveAttribute("data-lit", "1");
     await say(page, word("page-5"));
+    const count = (await page.getByTestId("page-count").textContent())!.split("…")[1];
+    const counted = count.trim().split(/\s{3}/).map((w) => w.split(" ").map((n) => String.fromCharCode(96 + Number(n))).join("")).join(" ");
+    expect(normalize(counted)).toBe(normalize(word("page-6")));
+    await say(page, counted);
+    const far = (await page.getByTestId("page-shift").textContent())!.split(":")[1].trim();
+    const back = far.replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 25) % 26) + 97));
+    expect(normalize(back)).toBe(normalize(word("page-7")));
+    await say(page, back);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? [])).toContain("the-whole-page");
+    await navButton(page, "secrets").click();
+    await expect(navButton(page, "secrets")).not.toHaveClass(/text-transparent/);
+    await page.reload();
+    await expect(navButton(page, "secrets")).toHaveClass(/text-gold/);
   });
 
   test("my name is: hidden, in the tab, in the font, then after a wait", async ({ page }) => {

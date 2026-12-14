@@ -414,7 +414,7 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["page-2"],
   },
   {
-    hash: "b6083f62de31d711ced83fe4dd148dd995f627b2dfeed1645365851e79dbb57f",
+    hash: "03eb79a5dd66fc115eee319db98795fd1e8cb083e772ff8cab4fece2c112d5c4",
     id: "page-3",
     after: "page-2",
     onUnlock: WORDS["page-3"],
@@ -430,6 +430,18 @@ export const secrets: Secret[] = [
     id: "page-5",
     after: "page-4",
     onUnlock: WORDS["page-5"],
+  },
+  {
+    hash: "fbc22b6a31ea321fa299de0519c41867507faaa9ccb9f334df82e2b548e155c8",
+    id: "page-6",
+    after: "page-5",
+    onUnlock: WORDS["page-6"],
+  },
+  {
+    hash: "11914e6bfd1a32d34b89a2949a029799fc482b85d8c24075ccbb70bc652f9359",
+    id: "page-7",
+    after: "page-6",
+    onUnlock: WORDS["page-7"],
   },
   {
     hash: "106f818f1476960111af4f798aab6bb0671c42a643a32c0efdb7aec6efa4bf56",

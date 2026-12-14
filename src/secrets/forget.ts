@@ -2,12 +2,14 @@ import { pocket } from "../pocket";
 import { reset } from "../utils/handlers";
 import { forgetKeys } from "./keys";
 import { forgetGuests } from "./look";
+import { setWholePage } from "./wholePage";
 
 const KEEP = /:muted$/;
 
 export function wipeEverything() {
   forgetKeys();
   forgetGuests();
+  setWholePage(false);
   pocket.reset();
   for (const k of Object.keys(localStorage)) if (!KEEP.test(k)) localStorage.removeItem(k);
   sessionStorage.clear();
