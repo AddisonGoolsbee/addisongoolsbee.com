@@ -103,7 +103,7 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
   );
   glow.position.z = -2;
   const back = buildCardBack(shape);
-  card.add(glow, face, back);
+  card.add(glow, face, back.group);
   const blink = radialTexture([
     [0, "rgba(255,255,255,1)"],
     [0.2, "rgba(255,240,190,0.8)"],
@@ -137,13 +137,18 @@ export function buildSky(reducedMotion: boolean, shape: CardShape) {
     },
     update(time: number, camera: THREE.PerspectiveCamera, pixelScale: number, swing = 1) {
       far.position.copy(camera.position);
-      back.visible = card.worldToLocal(eye.copy(camera.position)).z < 0;
+      const behind = card.worldToLocal(eye.copy(camera.position)).z < 0;
+      back.group.visible = behind;
+      glow.visible = !behind;
+      back.light.marquee.value += ((marquee ? 1 : 0) - back.light.marquee.value) * 0.05;
       field.material.uniforms.uTime.value = time;
       field.material.uniforms.uScale.value = pixelScale;
       if (!reducedMotion) {
         euler.set(Math.sin(time * 0.21) * 0.03 * swing, Math.sin(time * 0.17 + 1) * 0.04 * swing, Math.sin(time * 0.13) * 0.02 * swing);
         card.quaternion.copy(rest).multiply(sway.setFromEuler(euler));
       }
+      card.updateMatrixWorld();
+      back.light.toCard.copy(card.matrixWorld).invert();
       lights.forEach((l, i) => {
         const on = reducedMotion || marquee ? 1 : Math.max(0, Math.sin(time * 2.2 - i * 0.9)) ** 8;
         (l.material as THREE.SpriteMaterial).opacity = 0.15 + 0.85 * on;
