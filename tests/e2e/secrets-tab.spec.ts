@@ -1,5 +1,5 @@
 import { test, expect } from "../support/fixtures";
-import { BLURB_OPENING, blurb, nameEl, navButton, openHome } from "../support/site";
+import { BLURB_OPENING, blurb, nameEl, navButton, openHome, typeSecret } from "../support/site";
 
 test("the hidden secrets tab swaps the blurb for the secrets guide and back", async ({ page }) => {
   await openHome(page);
@@ -47,3 +47,23 @@ test("changing the name leaves the secrets tab", async ({ page }) => {
   await expect(nameEl(page)).toHaveText("Printer");
   await expect(blurb(page)).not.toContainText("Nice job finding this!");
 });
+
+test("the moon hint says plainly what to do, and words that leave the card alone keep the secrets page open", async ({ page }) => {
+  await openHome(page);
+  await navButton(page, "secrets").click();
+  await expect(blurb(page)).toContainText("Type the name of the thing above my head, then give it a few clicks.");
+  for (const word of ["bicycle man", "moon"]) {
+    await typeSecret(page, word);
+    await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+    await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
+    await expect(blurb(page)).toContainText("Nice job finding this!");
+  }
+});
+
+for (const chord of ["PrintScreen", "Meta+Shift+Digit4"])
+  test(`pressing ${chord} finds Say Cheese`, async ({ page }) => {
+    await openHome(page);
+    await page.keyboard.press(chord);
+    await expect(page.getByRole("status").filter({ hasText: "Say cheese. I saw that." })).toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? [])).toContain("screenshot");
+  });
