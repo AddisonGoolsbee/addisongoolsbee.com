@@ -29,10 +29,6 @@ export const CUES: Record<string, Cue> = {
       return v.pluck(t, note(r, [5, 6, 7]), 0.07, 0.12, 0.25);
     },
   },
-  highfive: {
-    rule: { gap: 0.04, priority: 1 },
-    play: (v, t, _o, r) => run(v, t + 0.02, [pick(r, [7, 8]), 10], 0.05, 0.035, r),
-  },
   name: {
     level: 10,
     rule: { gap: 0.06 },
