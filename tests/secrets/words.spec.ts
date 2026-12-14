@@ -325,16 +325,9 @@ test.describe("from Addison's notes", () => {
     expect(cached.key).toBe("the cookie you just ate");
     const fifth = decode.vigenere(cached.body, fourth);
     await say(page, fifth);
-    await expect.poll(() => page.evaluate(() => window.name)).not.toBe("");
-    const sixth = decode.baconian(await page.evaluate(() => window.name));
-    await say(page, sixth);
-    await expect.poll(() => page.evaluate(() => history.state?.cookie ?? null)).not.toBeNull();
-    const fence = await page.evaluate(() => history.state as { cookie: string; rails: number });
-    const seventh = decode.railFence(fence.cookie, fence.rails);
-    await say(page, seventh);
     await expect(bottomMessage(page)).toHaveText("Another cookie has been stored. Somewhere you've looked before.");
-    const eighth = decode.polybius((await page.evaluate(() => localStorage.getItem("cookie")))!);
-    await say(page, eighth);
+    const last = decode.baconian((await page.evaluate(() => localStorage.getItem("cookie")))!);
+    await say(page, last);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").items ?? [])).toContain("cookie-jar");
     await page.evaluate(() => (document.cookie = "cookie=; path=/; max-age=0"));
     await openHome(page);

@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../src/utils/handlers", () => ({
   sandwich: vi.fn(),
   reset: vi.fn(),
-  carbonara: vi.fn(),
   cremebrulee: vi.fn(),
   eggshell: vi.fn(),
   pancake: vi.fn(),
