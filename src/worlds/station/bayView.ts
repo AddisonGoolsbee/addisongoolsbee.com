@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { assemble, chamferBox, part, type RGB } from "../../engine/style/shapes";
 import { Builder, canvasTexture, color, hash } from "./geo";
 import type { V3 } from "./layout";
 import { glowMaterial, labelPlate, meshOf } from "./parts";
@@ -42,14 +43,17 @@ export function crateMesh(spec: CrateSpec) {
   const b = new Builder();
   const base = color(spec.color);
   const edge = base.clone().multiplyScalar(0.62);
-  b.box([-x, -y, -z], [x, y, z], base, 0, 0.04);
-  const t = 0.06;
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) b.box([sx * x - t, -y - 0.005, sz * z - t], [sx * x + t, y + 0.005, sz * z + t], edge);
-  for (const sy of [-1, 1]) {
-    b.box([-x - 0.005, sy * y - t, -z - t], [x + 0.005, sy * y + t, -z + t], edge);
-    b.box([-x - 0.005, sy * y - t, z - t], [x + 0.005, sy * y + t, z + t], edge);
-  }
+  const tone = (c: THREE.Color): RGB => [c.r, c.g, c.b];
+  const t = 0.05;
+  const parts = [part(chamferBox(2 * x, 2 * y, 2 * z, 0.03), tone(base), { jitter: 0.04 })];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(part(chamferBox(2 * t, 2 * y + 0.01, 2 * t, 0.015), tone(edge), { at: [sx * x, 0, sz * z] }));
+  for (const sy of [-1, 1])
+    for (const s of [-1, 1]) {
+      parts.push(part(chamferBox(2 * x - 2 * t, 2 * t, 2 * t, 0), tone(edge), { at: [0, sy * y, s * z] }));
+      parts.push(part(chamferBox(2 * t, 2 * t, 2 * z - 2 * t, 0), tone(edge), { at: [s * x, sy * y, 0] }));
+    }
+  for (const sx of [-1, 1]) for (const k of [-1, 1]) parts.push(part(chamferBox(0.03, 2 * y - 2 * t, 0.07, 0), tone(edge), { at: [sx * (x + 0.012), 0, (k * z) / 3] }));
+  b.add(assemble(parts));
   const mesh = meshOf(b);
   const tex = stencil(spec.n);
   for (const side of [1, -1]) {
