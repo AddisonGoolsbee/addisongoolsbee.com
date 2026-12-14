@@ -394,18 +394,40 @@ function boot(config: RealmConfig, first: PlaceId) {
   const clipped = [new Plane()];
   const blank = new Scene();
   const WAIT = Symbol();
+  let deadline = 0;
+  let primed = "";
+  const prime = (through: boolean, camera: PerspectiveCamera) => {
+    const key = `${frame}:${through}`;
+    if (primed === key) return;
+    renderer.clippingPlanes = through ? clipped : unclipped;
+    renderer.render(blank, camera);
+    renderer.clippingPlanes = unclipped;
+    primed = key;
+  };
   function* warm(slot: Slot): Generator<unknown, void, unknown> {
     const { scene } = slot.place!;
+    const cam = slot.ctx.camera;
     slot.phase = "compile";
     const units: Object3D[] = [];
     const whole = gather(scene, units);
+    const list = whole ? [...units, scene] : units;
+    const lamps: Object3D[] = [];
+    scene.traverseVisible((o) => void ("isLight" in o && lamps.push(o)));
+    // three's compile() walks the whole target scene for lights on every call; the lights are fixed after the build, so hand it them once.
+    const lamplit = new Scene();
+    lamplit.traverseVisible = (fn) => lamps.forEach(fn);
     for (const through of [false, true]) {
-      for (const unit of [...units, ...(whole ? [scene] : [])]) {
-        renderer.clippingPlanes = through ? clipped : unclipped;
-        renderer.render(blank, slot.ctx.camera);
+      let i = 0;
+      while (i < list.length) {
+        prime(through, cam);
         renderer.setRenderTarget(through ? view() : null);
-        renderer.compile(unit, slot.ctx.camera, scene);
-        renderer.clippingPlanes = unclipped;
+        lamplit.fog = scene.fog;
+        lamplit.environment = scene.environment;
+        lamplit.environmentRotation.copy(scene.environmentRotation);
+        do {
+          const unit = list[i++];
+          renderer.compile(unit, cam, unit === scene ? scene : lamplit);
+        } while (i < list.length && performance.now() < deadline);
         renderer.setRenderTarget(null);
         yield;
       }
@@ -438,7 +460,6 @@ function boot(config: RealmConfig, first: PlaceId) {
       if ("isLight" in o && o.visible && !lights.has(o)) dark.push(o);
     });
     for (const o of dark) o.visible = false;
-    const cam = slot.ctx.camera;
     const mask = cam.layers.mask;
     cam.layers.enableAll();
     renderer.setRenderTarget(null);
@@ -446,6 +467,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     renderer.setScissorTest(true);
     renderer.render(scene, cam);
     renderer.setScissorTest(false);
+    primed = "";
     cam.layers.mask = mask;
     for (const o of culled) o.frustumCulled = true;
     for (const o of shown) o.visible = false;
@@ -465,6 +487,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     if (slot.hud) place.attach?.(slot.hud);
   };
   const run = (slot: Slot, until: number) => {
+    deadline = until;
     const entry = [performance.now() - until + REALM.slice, 0, 0, slot.builder ? 0 : 1];
     if (slot.stream && (slot.builder || slot.warming) && slot.stream.trace.length < 2000) slot.stream.trace.push(entry);
     while ((slot.builder || slot.warming) && performance.now() < until) {
@@ -472,6 +495,7 @@ function boot(config: RealmConfig, first: PlaceId) {
       let waited = false;
       if (slot.builder) {
         const r = slot.builder.next();
+        primed = "";
         if (r.done) finish(slot, r.value);
       } else {
         const r = slot.warming!.next();
@@ -584,7 +608,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   };
 
   const urgency = new Map<PlaceId, number>();
-  const rank = (s: Slot) => (s.def.id === current ? -1 : (urgency.get(s.def.id) ?? 2));
+  const rank = (s: Slot) => (s.def.id === current ? 3 : (urgency.get(s.def.id) ?? 2));
   const stream = () => {
     const here = slots.get(current)!.place!;
     const feet = here.feet();
