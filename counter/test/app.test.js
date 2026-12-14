@@ -146,44 +146,44 @@ describe("counter", () => {
 });
 
 describe("rate limits", () => {
-  test("a masher gets a burst, then about ten a second", async () => {
+  test("a masher gets a burst, then about twenty a second", async () => {
     let t = 0;
     const store = openStore(tempFile());
     store.seed("highfive", 0, { resetHits: true });
     const base = await start({ store, now: () => t });
     const results = [];
-    for (let i = 0; i < 25; i++) results.push((await hit(base)).status);
-    assert.equal(results.filter((s) => s === 200).length, 20);
+    for (let i = 0; i < 65; i++) results.push((await hit(base)).status);
+    assert.equal(results.filter((s) => s === 200).length, 60);
     const limited = await hit(base);
     assert.equal(limited.status, 429);
-    assert.equal(limited.json.value, 20);
+    assert.equal(limited.json.value, 60);
     assert.ok(Number(limited.headers["retry-after"]) >= 1);
     t += 1000;
     let more = 0;
-    for (let i = 0; i < 15; i++) if ((await hit(base)).status === 200) more++;
-    assert.equal(more, 10);
+    for (let i = 0; i < 25; i++) if ((await hit(base)).status === 200) more++;
+    assert.equal(more, 20);
   });
 
-  test("one client is capped at 600 in a burst and 600 an hour", () => {
+  test("one client is capped at 20,000 in a burst and 20,000 an hour", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
     for (let s = 0; s < 3600; s++, t += 1000) {
-      for (let i = 0; i < 10; i++) if (limiter.take("1.2.3.4").ok) counted++;
+      for (let i = 0; i < 25; i++) if (limiter.take("1.2.3.4").ok) counted++;
     }
-    assert.ok(counted <= 600 + 600 + 1, `counted ${counted}`);
-    assert.ok(counted >= 1150, `counted ${counted}`);
+    assert.ok(counted <= 20_000 + 20_000 + 1, `counted ${counted}`);
+    assert.ok(counted >= 39_000, `counted ${counted}`);
   });
 
-  test("all clients together are capped at 5000 an hour", () => {
+  test("all clients together are capped at 100,000 an hour", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
     for (let s = 0; s < 3600; s++, t += 1000) {
-      for (let i = 0; i < 20; i++) if (limiter.take(`10.0.${s % 250}.${i}`).ok) counted++;
+      for (let i = 0; i < 80; i++) if (limiter.take(`10.0.${s % 250}.${i}`).ok) counted++;
     }
-    assert.ok(counted <= 10_001, `counted ${counted}`);
-    assert.ok(counted >= 9_900, `counted ${counted}`);
+    assert.ok(counted <= 200_001, `counted ${counted}`);
+    assert.ok(counted >= 198_000, `counted ${counted}`);
   });
 
   test("the client table stays bounded", () => {
@@ -197,7 +197,7 @@ describe("rate limits", () => {
     store.seed("highfive", 0, { resetHits: true });
     const base = await start({ store, clientIpHeader: "x-real-ip", now: () => 0 });
     assert.equal((await hit(base)).status, 400);
-    for (let i = 0; i < 20; i++) assert.equal((await hit(base, { "x-real-ip": "203.0.113.5" })).status, 200);
+    for (let i = 0; i < 60; i++) assert.equal((await hit(base, { "x-real-ip": "203.0.113.5" })).status, 200);
     assert.equal((await hit(base, { "x-real-ip": "203.0.113.5" })).status, 429);
     assert.equal((await hit(base, { "x-real-ip": "203.0.113.6" })).status, 200);
     assert.equal((await hit(base, { "x-real-ip": "2001:db8:1:2::1" })).status, 200);
@@ -208,7 +208,7 @@ describe("rate limits", () => {
     const store = openStore(tempFile());
     store.seed("highfive", 0, { resetHits: true });
     const base = await start({ store, clientIpHeader: "x-forwarded-for", now: () => 0 });
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 60; i++) {
       const spoofed = `10.9.${i}.1, 198.51.100.${i}, 203.0.113.5`;
       assert.equal((await hit(base, { "x-forwarded-for": spoofed })).status, 200);
     }
