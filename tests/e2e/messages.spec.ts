@@ -59,15 +59,21 @@ for (const [label, size] of [
 ] as const)
   test(`every kind of message lands in the one spot at the bottom centre on ${label}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "99"));
+    await page.addInitScript(() => {
+      if (localStorage.getItem("high-fives") !== null) return;
+      localStorage.setItem("high-fives", "24");
+      localStorage.setItem("high-fives-seal", (25 * 7919).toString(36));
+    });
     await openHome(page);
 
     await page.getByTestId("easter-eggs").click();
     await landed(page, "Have you found the secrets tab?");
 
     await page.getByRole("button", { name: "High five" }).click();
-    await landed(page, "Next thing at 250.");
-    await landed(page, "100 High Fives");
+    await landed(page, "You got the Clappy Plant");
+    await landed(page, "Clappy Plant");
+
+    await pocketDo(page, "emit", "discover", { id: "watch", kind: "item", count: 1 });
     await landed(page, "something new has been added to party mode");
 
     await pocketDo(page, "give", "lint");
