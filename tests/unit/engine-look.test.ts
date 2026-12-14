@@ -552,6 +552,17 @@ describe("arrival capture", () => {
     expect(c.locked()).toBe(null);
   });
 
+  it("never takes the lock for a tap on a home entrance, so touches in the space keep their place", () => {
+    const c = chrome();
+    pointer(document.body, "pointerdown", { pointerType: "touch", pointerId: 4, clientX: 120, clientY: 300 });
+    c.gesture(() => carryLock("/moon"));
+    expect(c.locked()).toBe(null);
+    pointer(document.body, "pointerdown", { pointerType: "mouse", pointerId: 1, clientX: 120, clientY: 300 });
+    c.gesture(() => carryLock("/moon"));
+    expect(c.locked()).toBe(carrier());
+    document.exitPointerLock();
+  });
+
   it("keeps a carried lock parked through an intro that suspends the look, then takes it when the look resumes", () => {
     const c = chrome();
     c.gesture(() => carryLock("/moon"));
