@@ -1,4 +1,4 @@
-import type { PaletteName } from "../../palette";
+import { palette, ramps, type PaletteName } from "../../palette";
 
 export const PLANT_AT = 25;
 const POWER = 0.434;
@@ -31,7 +31,7 @@ export const maturity = (k: number, h: number) => {
   return 0.6 + 0.4 * x * x * (3 - 2 * x);
 };
 
-export const radius = (y: number, h: number) => 2.2 + 0.009 * Math.max(0, h - y) ** 0.78;
+export const radius = (y: number, h: number) => Math.min(2.2 + 0.009 * Math.max(0, h - y) ** 0.78, 9 + 0.025 * Math.max(0, y));
 
 const LEAN = Math.sin(0.6) + 0.4 * Math.sin(2);
 
@@ -58,12 +58,15 @@ export function rand(seed: number) {
   };
 }
 
+export const SPECIALS = ["dew", "paper", "sleepy"] as const;
+export type Special = (typeof SPECIALS)[number];
+
 export interface Leaf {
   k: number;
   y: number;
   kind: Kind;
-  tone: PaletteName;
-  vein: PaletteName;
+  tone: string;
+  vein: string;
   variegated: boolean;
   length: number;
   width: number;
@@ -75,11 +78,12 @@ export interface Leaf {
   branch: number;
   twin: boolean;
   bird: PaletteName | null;
+  special: Special | null;
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const BIRDS: PaletteName[] = ["berry", "crystal", "plum", "gold", "seafoam", "portal"];
-const TONES: PaletteName[] = ["lagoon", "lagoon-deep", "go", "seafoam", "turquoise"];
+const GREENS = ramps.leaf;
 const WIDTH: Record<Kind, number> = { drop: 0.55, lance: 0.32, tooth: 0.45, ivy: 0.9, fern: 0.55, fan: 0.9, split: 0.9 };
 
 export function leaf(k: number): Leaf {
@@ -89,7 +93,9 @@ export function leaf(k: number): Leaf {
   const newest = open[open.length - 1];
   const kind = open.length === 1 || r() < 0.5 ? newest : open[Math.floor(r() * open.length)];
   const gold = y > 3000 && k % 23 === 0;
-  const tone = gold ? "gold" : TONES[Math.floor(r() * (y < 300 ? 2 : y < 900 ? 3 : TONES.length))];
+  const [lo, hi] = y < 300 ? [2, 4] : y < 900 ? [1, 5] : [0, GREENS.length - 1];
+  const shade = lo + Math.floor(r() * (hi - lo + 1));
+  const tone = gold ? palette.gold : GREENS[shade];
   const parts =
     kind === "fern" ? 4 + Math.floor(r() * 3) + (y > 8000 ? 2 : 0) : kind === "fan" ? 5 + 2 * Math.floor(r() * (y > 8000 ? 3 : 2)) : kind === "tooth" ? 4 + Math.floor(r() * 3) : kind === "split" ? 3 + Math.floor(r() * 3) : 0;
   return {
@@ -97,7 +103,7 @@ export function leaf(k: number): Leaf {
     y,
     kind,
     tone,
-    vein: gold ? "cream" : tone === "seafoam" ? "lagoon" : "seafoam",
+    vein: gold ? palette.cream : y > 1500 && shade > 3 && k % 3 === 0 ? palette.cream : GREENS[Math.max(0, shade - 2)],
     variegated: !gold && y > 1500 && r() < 0.3,
     length: Math.min(170, 28 + 10 * Math.sqrt(y / 100)) * (0.88 + 0.24 * r()),
     width: WIDTH[kind] * (0.9 + 0.2 * r()),
@@ -109,5 +115,6 @@ export function leaf(k: number): Leaf {
     branch: y > 1600 && k % 5 === 2 ? Math.min(6, 2 + Math.floor(y / 4000)) : 0,
     twin: y > 9000 && r() < 0.4,
     bird: y > NEST_FROM && k % 15 === 2 ? BIRDS[Math.floor(r() * BIRDS.length)] : null,
+    special: k % 25 === 13 ? SPECIALS[Math.floor(k / 25) % SPECIALS.length] : null,
   };
 }
