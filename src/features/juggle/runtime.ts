@@ -22,12 +22,14 @@ const BUTTON = "[data-high-five]";
 
 export function startRun(opts: RunOptions) {
   const area = readArea();
-  if (!area) throw new Error("juggle needs room beside the card");
+  if (!area) throw new Error("juggle needs the card");
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finger = matchMedia("(pointer: coarse)").matches;
+  if (finger && document.activeElement?.matches("input, textarea")) (document.activeElement as HTMLElement).blur();
   const bodies = homeBodies();
   const flight = flyAway(bodies, calm);
   const start = profileCenter();
-  const r = ballRadius(area);
+  const r = ballRadius(area, finger);
   const game = new Juggle(area, r, opts.seed, Math.min(area.w - r, Math.max(r, start.x)));
   const overlay = createOverlay(opts.seed);
   let skin = opts.skin();
@@ -140,8 +142,10 @@ export function startRun(opts: RunOptions) {
     [window, "click", onAfter],
     [window, "keydown", onKey as EventListener],
     [window, "pointermove", onMove as EventListener],
+    [window, "touchstart", onAfter],
+    [window, "touchend", onAfter],
   ];
-  for (const [target, type, fn] of listeners) target.addEventListener(type, fn, true);
+  for (const [target, type, fn] of listeners) target.addEventListener(type, fn, { capture: true, passive: false });
   window.addEventListener("resize", onResize);
   document.addEventListener("visibilitychange", onVisibility);
 
