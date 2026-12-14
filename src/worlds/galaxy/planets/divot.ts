@@ -15,7 +15,7 @@ const heading = (a: number) => rotateDir(EAST, TEE, a);
 const along = (from: Vector3, a: number, metres: number) => rotateDir(from, heading(a), metres / R);
 
 export const BALL = { radius: 0.22, mass: 0.16 };
-export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
+export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
 export const GATE = { period: 3.2, open: 0.45, radius: 0.95, wall: 0.5, width: 1.1 };
 
@@ -143,9 +143,10 @@ export const divot: Planet = {
     };
     const off = b.moves.on((e) => {
       if (sinking >= 0 || sunk.every(Boolean)) return;
-      if (ball.position.distanceTo(b.character.feet) > HIT.reach + (e.kind === "slam" ? 0.3 : 0)) return;
-      if (e.kind === "spin") strike(HIT.spin, b.character.heading(new Vector3()));
-      if (e.kind === "slam") strike(HIT.pound, ball.position.clone().sub(e.point));
+      const rel = scratch.copy(b.character.feet).sub(ball.position);
+      const height = rel.dot(b.character.up);
+      if (e.kind === "spin" && height < HIT.hover && rel.projectOnPlane(b.character.up).length() < HIT.reach) strike(HIT.spin, b.character.heading(new Vector3()));
+      if (e.kind === "slam" && ball.position.distanceTo(b.character.feet) < HIT.reach + 0.3) strike(HIT.pound, ball.position.clone().sub(e.point));
     });
     b.dispose(off);
 
