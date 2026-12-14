@@ -30,13 +30,13 @@ function letters(root: HTMLElement, word: string) {
   return () => CSS.highlights.delete("page-letters");
 }
 
-export const HINTS = 12;
+export const HINTS = 25;
+export const WAYS_IN: [number, string?][] = [[13], [14], [15], [16], [17], [18, "moon"], [19, "moon"], [20, "galaxy"], [21, "station"], [22, "station"], [23, "station"], [24, "lighthouse"], [25, "backstage"]];
 export const LINGER_MS = 60_000;
 
 export default function SecretsPage(props: { title?: HTMLElement }) {
   const [hints, setHints] = createSignal<string[]>([]);
   const [lingered, setLingered] = createSignal(false);
-  const [alt, setAlt] = createSignal(false);
   const [named, setNamed] = createSignal(false);
   const hint = (n: number) => hints()[n - 1] ?? "";
 
@@ -49,17 +49,12 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
       e.preventDefault();
       e.clipboardData.setData("text/plain", `${picked}\n\n${hint(7)}`);
     };
-    const keys = (e: KeyboardEvent) => setAlt(e.altKey);
     const title = () => setNamed(true);
     document.addEventListener("copy", copy);
-    window.addEventListener("keydown", keys);
-    window.addEventListener("keyup", keys);
     props.title?.addEventListener("dblclick", title);
     onCleanup(() => {
       clearTimeout(linger);
       document.removeEventListener("copy", copy);
-      window.removeEventListener("keydown", keys);
-      window.removeEventListener("keyup", keys);
       props.title?.removeEventListener("dblclick", title);
     });
   });
@@ -121,11 +116,9 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
           {hint(3)}
         </p>
       </Show>
-      <Show when={alt()}>
-        <p data-hint="9" class="mt-1 text-turquoise">
-          {hint(9)}
-        </p>
-      </Show>
+      <p data-hint="9" class="mt-1 text-turquoise">
+        {hint(9)}
+      </p>
       <Show when={named()}>
         <p data-hint="10" class="mt-1 text-turquoise">
           {hint(10)}
@@ -136,6 +129,14 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
           {hint(11)}
         </p>
       </Show>
+      <p class="mt-5 mb-1 text-sm font-semibold">Ways in</p>
+      <For each={WAYS_IN.filter(([, after]) => !after || snapshot().found.includes(wordUnlock(after)))}>
+        {([n]) => (
+          <p data-hint={n} class="mt-1 text-ink/70">
+            {hint(n)}
+          </p>
+        )}
+      </For>
       <Show when={found().length}>
         <p class="mt-5 mb-2 text-sm font-semibold">Found so far</p>
         <ol data-testid="secrets-found" class="flex flex-wrap gap-1.5">
