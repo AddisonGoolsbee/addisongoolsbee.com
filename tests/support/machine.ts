@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { blurb, navButton, openHome, typeSecret } from "./site";
 
-export const OPENED = "Something else opened on the secrets page.";
+export const WIDER = "The page just got wider. Scroll it sideways.";
+export const SHRANK = "The page shrank back. Something useless turned up halfway back up.";
 
 const scroller = (page: Page) => page.locator(".blurb-scroll");
 
@@ -60,11 +61,11 @@ export async function unlockMachine(page: Page, touch: boolean) {
   await expect(bottom).not.toBeEmpty();
   await scrollTo(page, () => inView(bottom, false), touch, 0, 1);
   await typeSecret(page, (await bottom.textContent())!);
-  await expect(page.locator('div[role="status"]')).toHaveText(OPENED);
+  await expect(page.locator('div[role="status"]')).toHaveText(WIDER);
   const wide = page.getByTestId("page-wide");
   await scrollTo(page, () => inView(wide, false), touch, 1, 0);
   await typeSecret(page, (await wide.textContent())!);
-  await expect(page.locator('div[role="status"]')).toHaveText(OPENED);
+  await expect(page.locator('div[role="status"]')).toHaveText(SHRANK);
 }
 
 export async function backToMachine(page: Page, touch: boolean) {
