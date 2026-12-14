@@ -2,6 +2,7 @@ import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, Octahe
 import { box, frameQuaternion, sphere, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, paint, rock, withOutline } from "../../../engine/style";
 import { halo, orient, shaded } from "../kit/art";
+import { createCarry } from "../kit/e-ice";
 import { G, beside, facing, globe, lift, mix, on, perpendicular, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { LODESTONE, SPOKE, WICK } from "../layout";
@@ -158,11 +159,16 @@ export const spoke: Planet = {
     const at = new Vector3();
     const q = new Quaternion();
     let riding = -1;
+    let jumps = b.character.jumps;
+    const hop = createCarry(b.character);
     b.step(({ h, t }) => {
       cars.forEach((body, i) => {
         const pose = carPose(i, t, at, q);
         body.drive(pose.at, pose.q, h);
       });
+      if (b.character.jumps !== jumps && riding >= 0) hop.start();
+      jumps = b.character.jumps;
+      hop.step();
       const ground = b.character.grounded ? b.character.ground?.body : null;
       riding = cars.findIndex((c) => c === ground);
       const touch = b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4);
@@ -175,6 +181,6 @@ export const spoke: Planet = {
       spark.position.copy(pip).addScaledVector(railDir(STATION.angle + PIP.at), Math.cos(a) * (PIP.radius + 0.5)).addScaledVector(tangent(STATION.angle + PIP.at), Math.sin(a) * (PIP.radius + 0.5));
       if (!b.reduced) pipRing.rotation.z = t * 0.4;
     });
-    b.status(() => ({ spokeRiding: riding, spokeCar: Number(cars[0].position.distanceTo(pip).toFixed(1)) }));
+    b.status(() => ({ spokeRiding: riding, spokeHop: hop.on, spokeCar: Number(cars[0].position.distanceTo(pip).toFixed(1)) }));
   },
 };
