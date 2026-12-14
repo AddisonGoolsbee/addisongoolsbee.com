@@ -44,7 +44,12 @@ const worlds = Object.entries(worldModules).filter(([path]) => path.split("/")[2
 });
 
 
-const devRoutes = import.meta.env.DEV ? [{ path: "pocket-test", component: lazy(() => import("./pocket/test/PocketTest")) }] : [];
+const devRoutes = import.meta.env.DEV
+  ? [
+      { path: "pocket-test", component: lazy(() => import("./pocket/test/PocketTest")) },
+      { path: "juggle-skins", component: lazy(() => import("./features/juggle/preview/SkinPreview")) },
+    ]
+  : [];
 
 const Lost = () => (
   <>

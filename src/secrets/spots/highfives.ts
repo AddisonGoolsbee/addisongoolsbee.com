@@ -1,65 +1,94 @@
-import { createSignal } from "solid-js";
+import { createEffect, createRoot, createSignal, onCleanup } from "solid-js";
 import { pocket } from "../../pocket";
+import { parse, serialize, STORE_KEY } from "../../pocket/store";
 import { showSecretMessage } from "../../utils/handlers";
-import { showMoves } from "../look";
+import { revealSkins } from "../../features/clapskins/choice";
+import { deliver, due } from "../../features/neighbor";
+import { RUNGS } from "../../features/neighbor/ids";
+import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from "./upgrades";
 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
-export const LADDER = [25, 100, 250, 500, 1000, 2000, 5000, 10_000] as const;
-export const EVERY = 10_000;
-export const SILLY = 100_000;
-export const GAP_MS = 250;
-export const COOKED = "high-five-cooked";
-export const GOLDEN_HAND = "golden-hand";
+export const GAP_MS = 50;
+const AUTO_MS = 1000 / 7;
+export const RATE_MS = 1000;
+const HINT_AT = 456;
+const AUTO_LOCK = "high-fives-auto-clapper";
 export const stepId = (n: number) => `high-five-${n}`;
 
-const gold = { shape: "orb", color: "#ffcf3f", accent: "#fff5dc" } as const;
-const GOT = [
-  { id: "high-five-25", blurb: "The stars put their hands up." },
-  { id: "high-five-100", blurb: "Party mode claps along now." },
-  { id: "high-five-250", blurb: "Your hand hurts." },
-  { id: "high-five-500", blurb: "Someone drew a hand in the stars." },
-  { id: "high-five-1000", blurb: "A title, a blurb and a red palm." },
-  { id: "high-five-2000", blurb: "Every high five throws a star now." },
-  { id: "high-five-5000", blurb: "Party mode went gold." },
-  { id: "high-five-10000", blurb: "The sky high fives back." },
+export interface Rung {
+  count: number;
+  id: string;
+  name: string;
+  blurb: string;
+  message?: string;
+  reward?: () => void;
+}
+
+const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
+const counting = (count: number) => rung(count, `${count.toLocaleString("en-US")} High Fives`, `${count.toLocaleString("en-US")} high fives and counting.`);
+
+export const JUKEBOX_AT = 100;
+
+export const LADDER: readonly Rung[] = [
+  rung(25, "Clappy Plant", "Twenty five high fives grew a plant.", { message: "You got the Clappy Plant" }),
+  rung(JUKEBOX_AT, "Jukebox", "A hundred high fives bought the music.", { message: "You got the Jukebox" }),
+  rung(400, "Party mode unlocked", "Four hundred high fives got you into the party.", { message: "Party mode unlocked" }),
+  rung(1600, "Speed Clapper", "Sixteen hundred high fives."),
+  rung(6400, "6,400 High Fives", "Sixty four hundred high fives, and a hand to help.", {
+    message: "You got the Auto Clapper",
+    reward: () => {
+      if (pocket.give(AUTO_CLAPPER)) setAutoClapping(true);
+    },
+  }),
+  rung(25_600, "Clap Skins", "Twenty five thousand six hundred high fives, your way.", { message: "You got Clap Skins", reward: () => revealSkins() }),
+  rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred high fives, and somebody heard."),
+  rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred high fives, and now it's legal."),
+  // TODO: prizes for the rungs from here up
+  counting(1_638_400),
+  counting(6_553_600),
+  rung(10_000_000, "Ten Million High Fives", "The top of the ladder."),
 ];
-pocket.register({
-  items: [{ id: GOLDEN_HAND, name: "Golden Hand", blurb: "Warm from two hundred and fifty high fives. Hold it and every high five counts twice.", model: gold }],
-  unlocks: [
-    ...GOT.map(({ id, blurb }, k) => ({ id, name: `${LADDER[k].toLocaleString()} High Fives`, blurb, model: gold })),
-    { id: COOKED, name: "Cooked Books", blurb: "Nobody's hand is that fast.", model: gold },
-  ],
-});
 
-const CHAMPION = {
-  name: "High Five Champion",
-  blurb: "I'm the High Five Champion. A thousand high fives, one hand, no breaks. My palm is red and I regret nothing.",
-};
+pocket.register({ unlocks: LADDER.map(({ id, name, blurb }) => ({ id, name, blurb, model: { shape: "orb", color: "#ffcf3f", accent: "#fff5dc" } })) });
 
-const REWARD: Partial<Record<(typeof LADDER)[number], () => void>> = {
-  25: () => showMoves([{ channel: "particles", id: "hands", data: { kind: "emoji", emoji: "✋" } }]),
-  250: () => pocket.give(GOLDEN_HAND),
-  1000: () => showMoves([{ channel: "persona", id: "champion", data: CHAMPION }]),
-};
+const LEGACY = new Set(["golden-hand", "high-five-cooked", ...[250, 500, 1000, 2000, 5000, 10_000].map(stepId)]);
+const saved = parse(localStorage.getItem(STORE_KEY));
+if ([...saved.found, ...saved.items].some((id) => LEGACY.has(id))) {
+  const kept = (ids: string[]) => ids.filter((id) => !LEGACY.has(id));
+  const raw = serialize({ v: 1, items: kept(saved.items), found: kept(saved.found), held: saved.held && LEGACY.has(saved.held) ? null : saved.held });
+  localStorage.setItem(STORE_KEY, raw);
+  pocket.reload(raw);
+}
 
-export const nextStep = (n: number) => LADDER.find((s) => s > n) ?? (Math.floor(n / EVERY) + 1) * EVERY;
+export const jukeboxUnlocked = () => pocket.found(stepId(JUKEBOX_AT));
+
+export const nextStep = (n: number) => LADDER.find((r) => r.count > n)?.count ?? null;
 
 const seal = (n: number) => ((n + 1) * 7919).toString(36);
+function unseal(s: string | null) {
+  if (!s) return null;
+  const n = parseInt(s, 36) / 7919 - 1;
+  return Number.isSafeInteger(n) && n >= 0 && seal(n) === s ? n : null;
+}
 
 const [mine, setMine] = createSignal(0);
 const [press, setPress] = createSignal(0);
+const [autoPress, setAutoPress] = createSignal(0);
+const [rate, setRate] = createSignal(0);
+const [autoRunning, setAutoRunning] = createSignal(false);
 export const myHighFives = mine;
 export const highFivePress = press;
+export const autoClapPress = autoPress;
+export const clapsPerSecond = rate;
+export const autoClapperRunning = autoRunning;
 
 export function readHighFives() {
   const raw = localStorage.getItem(HIGH_FIVES_STORE);
-  if (raw === null) return setMine(0);
-  const n = Number(raw);
-  const whole = Number.isSafeInteger(n) && n >= 0;
-  if (whole && localStorage.getItem(SEAL_STORE) === seal(n)) return setMine(n);
-  if (!whole || n >= SILLY) pocket.unlock(COOKED);
-  return store(whole ? n : 0);
+  const sealed = unseal(localStorage.getItem(SEAL_STORE));
+  if (sealed !== null && raw === String(sealed)) return setMine(sealed);
+  if (raw === null && sealed === null) return setMine(0);
+  return store(sealed ?? 0);
 }
 
 function store(n: number) {
@@ -68,20 +97,78 @@ function store(n: number) {
   return setMine(n);
 }
 
+const stamps: number[] = [];
+let decay: ReturnType<typeof setTimeout> | undefined;
+function settle(now: number) {
+  while (stamps.length && stamps[0] + RATE_MS <= now) stamps.shift();
+  setRate(stamps.length);
+  clearTimeout(decay);
+  if (stamps.length) {
+    const at = stamps[0] + RATE_MS;
+    decay = setTimeout(() => settle(at), at - now);
+  }
+}
+
+function climb(n: number) {
+  const fresh = LADDER.filter((r) => r.count <= n && !pocket.found(r.id));
+  for (const r of fresh) {
+    pocket.unlock(r.id);
+    r.reward?.();
+  }
+  const letter = due(n);
+  if (letter) return deliver(letter);
+  const top = fresh.at(-1);
+  if (!top) return;
+  const next = nextStep(n);
+  const line = top.message ?? (next === null ? null : `Next thing at ${next.toLocaleString()}.`);
+  if (line) showSecretMessage(line, 4000);
+}
+
 let last = -Infinity;
 
-export function countHighFive(now = performance.now()) {
-  if (now - last < GAP_MS) return null;
-  last = now;
+export function countHighFive(now = performance.now(), source: "hand" | "auto" = "hand") {
+  if (source === "hand") {
+    if (now - last < GAP_MS) return null;
+    last = now;
+  }
   const was = readHighFives();
-  const n = store(was + (pocket.held() === GOLDEN_HAND ? 2 : 1));
-  setPress((p) => p + 1);
-  if (was < 150 && n >= 150) showSecretMessage("If only there were a better way...", 4000);
-  const step = nextStep(was);
-  if (step > n) return n;
-  showSecretMessage(`Next thing at ${nextStep(n).toLocaleString()}.`, 4000);
-  if (!(LADDER as readonly number[]).includes(step)) return n;
-  pocket.unlock(stepId(step));
-  REWARD[step as (typeof LADDER)[number]]?.();
+  const next = nextStep(was);
+  const n = source === "auto" && next !== null ? Math.min(was + multiplier(), next - 1) : was + multiplier();
+  if (n === was) return null;
+  store(n);
+  stamps.push(now);
+  settle(now);
+  if (!hushed()) {
+    setPress((p) => p + 1);
+    if (source === "auto") setAutoPress((p) => p + 1);
+  }
+  if (was < HINT_AT && n >= HINT_AT) showSecretMessage("There must be a better way...", 4000);
+  if (source === "hand") climb(n);
   return n;
 }
+
+const [visible, setVisible] = createSignal(document.visibilityState === "visible");
+document.addEventListener("visibilitychange", () => setVisible(document.visibilityState === "visible"));
+
+createRoot(() =>
+  createEffect(() => {
+    if (!autoClapping() || !visible()) return;
+    const stop = new AbortController();
+    navigator.locks
+      .request(AUTO_LOCK, { signal: stop.signal }, () => {
+        const timer = setInterval(() => countHighFive(performance.now(), "auto"), AUTO_MS);
+        setAutoRunning(true);
+        return new Promise<void>((done) =>
+          stop.signal.addEventListener("abort", () => {
+            clearInterval(timer);
+            setAutoRunning(false);
+            done();
+          }),
+        );
+      })
+      .catch((err: unknown) => {
+        if (!(err instanceof DOMException && err.name === "AbortError")) throw err;
+      });
+    onCleanup(() => stop.abort());
+  }),
+);

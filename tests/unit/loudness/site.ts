@@ -22,6 +22,7 @@ const LAYER: [string, Category, object?][] = [
   ["pocket.open", "feedback"],
   ["pocket.close", "feedback"],
   ["pocket.find", "feedback"],
+  ["jukebox.add", "feedback"],
   ["pocket.pick", "feedback"],
   ["pocket.whoosh", "feedback"],
   ["type.right", "feedback"],
@@ -45,6 +46,7 @@ const LAYER: [string, Category, object?][] = [
   ["travel.back", "event"],
   ["party.on", "event"],
   ["party.off", "event"],
+  ["party.horn", "event"],
   ["reset", "event"],
   ["recursion", "event", { value: 1 }],
   ["arcade.level", "event"],
@@ -52,6 +54,7 @@ const LAYER: [string, Category, object?][] = [
   ["arcade.over", "event"],
   ["arcade.win", "event"],
   ["choir", "music"],
+  ...(["stadium", "snap", "block", "bubble", "bell", "crowd"].map((id) => [`clap.${id}`, "feedback"]) as [string, Category][]),
 ];
 
 export const site: Entry[] = LAYER.map(([id, c, o]) => cue(sfx, id, c, o));

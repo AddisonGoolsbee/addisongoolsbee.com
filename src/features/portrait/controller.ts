@@ -1,9 +1,9 @@
 import { acquireStage, onTick, releaseStage, wakeStage } from "../../engine/physics2d/loop";
-import { keepWreck, portraitBurst, takeWreck, type PortraitHandle, type PortraitSwap } from "./bus";
-import { loadFacets } from "./load";
+import type { PortraitHandle, PortraitMode } from "./bus";
+import { loadFacets, type Dress } from "./load";
 import { createRenderer, type Renderer } from "./renderer";
 import type { FacetSet } from "./sampler";
-import { PortraitSim, type Ledge, type Wreck } from "./simulation";
+import { PortraitSim, type Ledge } from "./simulation";
 import { sfx } from "../../engine/sound";
 
 function seeded(seed: number) {
@@ -16,7 +16,11 @@ function seeded(seed: number) {
   };
 }
 
-export type PortraitMode = "particles" | "plain";
+declare global {
+  interface Window {
+    __portrait?: { count(): number; spread(): number; modes(): number[] };
+  }
+}
 
 export interface PortraitControllerOptions {
   canvas: HTMLCanvasElement;
@@ -24,16 +28,15 @@ export interface PortraitControllerOptions {
   phone: boolean;
   onMode(mode: PortraitMode, pieces: number): void;
   onMotion(moving: boolean): void;
-  onDrawn?(): void;
+  dress?: Dress;
 }
 
 export interface PortraitController extends PortraitHandle {
   start(src: string): void;
   prepare(src: string): void;
   reveal(): Promise<void>;
-  sync(src: string): void;
+  explode(): void;
   attachImage(img: HTMLImageElement | undefined): void;
-  redraw(): void;
   destroy(): void;
 }
 
@@ -41,7 +44,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   const { canvas, reducedMotion: calm } = o;
   const target = o.phone ? 2600 : 3600;
   const sim = new PortraitSim({
-    portraitCap: target,
+    portraitCap: Math.round(target * 1.3),
     looseCount: o.phone ? 60 : 150,
     random: seeded(Math.random() * 2 ** 32),
   });
@@ -49,7 +52,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let mode: PortraitMode = "plain";
   let live = false;
-  let pending: { src: string; facets: Promise<FacetSet | null> } | null = null;
+  let pending: Promise<FacetSet | null> | null = null;
   let renderer: Renderer | null = null;
   try {
     renderer = createRenderer(canvas, () => setMode("plain"));
@@ -58,8 +61,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   }
   let img: HTMLImageElement | null = null;
   let facets: FacetSet | null = null;
-  let expected = "";
-  let token = 0;
   let looseLaunched = false;
   let hasLedge = false;
   let trackUntil = 0;
@@ -74,7 +75,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   let windowStart = 0;
   let windowFrames = 0;
   let imgWaiters: (() => void)[] = [];
-  let scar: Wreck | null = null;
 
   const setMode = (m: PortraitMode) => {
     if (mode === m && m !== "particles") return;
@@ -129,7 +129,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
   const launchLoose = () => {
     if (looseLaunched || !facets || mode !== "particles" || !hasLedge) return;
     looseLaunched = true;
-    sim.launchLoose(facets, true);
+    sim.launchLoose();
     dirty = true;
   };
 
@@ -144,7 +144,6 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     }
     sim.writeDyn();
     dirty = !renderer.draw(sim.dyn, sim.capacity, sim.looseStart);
-    if (!dirty) o.onDrawn?.();
   };
 
   const checkQuality = (now: number) => {
@@ -214,78 +213,26 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     wakeStage();
   };
 
-  const load = (src: string) => (renderer && !renderer.lost ? loadFacets(src, target) : Promise.resolve(null));
+  const load = (src: string) => (renderer && !renderer.lost ? loadFacets(src, target, o.dress) : Promise.resolve(null));
 
-  const prepare = (src: string) => {
-    if (pending?.src !== src) pending = { src, facets: load(src) };
-  };
-
-  const blast = () => {
+  const explode = () => {
     if (calm || mode !== "particles") return;
     measure();
-    sim.blast();
+    sim.explode();
     sfx("face.fling");
     markMoving();
     wake(0);
   };
 
-  const beginSwap = (src: string): PortraitSwap => {
-    expected = src;
-    const my = ++token;
-    const had = mode === "particles" && sim.portraitCount > 0;
-    if (had && !calm) {
-      measure();
-      sim.scatter(sim.rect.x + sim.rect.w / 2, sim.rect.y + sim.rect.h / 2);
-      sfx("face.scatter");
-      markMoving();
-      wake(0);
-    }
-    const prep = load(src);
-    return {
-      finish: async () => {
-        const [f] = await Promise.all([prep, staged()]);
-        if (my !== token) return;
-        if (f && renderer && !renderer.lost) {
-          facets = f;
-          await whenImageReady();
-          if (my !== token) return;
-          measure();
-          sim.assemble(f, { launch: !had, instant: calm });
-          if (!had && scar) {
-            sim.rewreck({ ...scar, gone: scar.gone.map((g) => (g ? 2 : 0)) });
-            scar = null;
-          }
-          if (!calm && !qualityStart) qualityStart = performance.now();
-          markMoving();
-          setMode("particles");
-          launchLoose();
-          wake(0);
-          return;
-        }
-        if (had || sim.portraitCount > 0) {
-          if (had) scar = sim.wreck();
-          sim.release(calm);
-        }
-        setMode("plain");
-        wake(0);
-      },
-    };
-  };
-
-  const enter = async (src: string, prep: Promise<FacetSet | null>) => {
+  const enter = async (prep: Promise<FacetSet | null>) => {
     live = true;
-    expected = src;
-    const my = token;
-    scar = takeWreck() ?? scar;
     const [f] = await Promise.all([prep, staged()]);
-    if (my !== token || !f || !renderer || renderer.lost) return;
+    if (gone || !f || !renderer || renderer.lost) return;
     facets = f;
     await whenImageReady();
-    if (my !== token) return;
+    if (gone) return;
     measure();
-    sim.assemble(f, { launch: false, instant: true });
-    if (scar) sim.rewreck(scar);
-    scar = null;
+    sim.assemble(f);
     if (!calm) qualityStart = performance.now();
     draw();
     setMode("particles");
@@ -333,22 +280,31 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
   }
   measure();
+  const probe = {
+    count: () => sim.portraitCount,
+    spread: () => {
+      let sum = 0;
+      for (let i = 0; i < sim.portraitCount; i++) sum += Math.hypot(sim.x[i] - sim.homeX(i), sim.y[i] - sim.homeY(i));
+      return sim.portraitCount ? sum / sim.portraitCount / (sim.rect.w || 1) : 0;
+    },
+    modes: () => {
+      const m: number[] = Array(9).fill(0);
+      for (let i = 0; i < sim.portraitCount; i++) m[sim.mode[i]]++;
+      return m;
+    },
+  };
+  if (import.meta.env.DEV) window.__portrait = probe;
 
   return {
-    beginSwap,
     start(src) {
-      if (!live) void enter(src, load(src));
+      if (!live) void enter(load(src));
     },
-    prepare,
+    prepare(src) {
+      pending ??= load(src);
+    },
     async reveal() {
       if (live || !pending) return;
-      const { src, facets: prep } = pending;
-      pending = null;
-      await enter(src, prep);
-    },
-    sync(src) {
-      if (!live) prepare(src);
-      else if (src !== expected) void beginSwap(src).finish();
+      await enter(pending);
     },
     attachImage(el) {
       if (img === el) return;
@@ -365,14 +321,8 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
     nudge() {
       wake(300);
     },
-    redraw() {
-      wake(0);
-    },
-    blast,
+    explode,
     destroy() {
-      const w = mode === "particles" ? sim.wreck() : scar;
-      if (portraitBurst() && w) keepWreck(w);
-      token++;
       gone = true;
       offTick();
       unstage();
@@ -386,6 +336,7 @@ export function createPortraitController(o: PortraitControllerOptions): Portrait
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       renderer?.destroy();
+      if (import.meta.env.DEV && window.__portrait === probe) delete window.__portrait;
     },
   };
 }
