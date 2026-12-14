@@ -45,6 +45,7 @@ export const VAULT_THINGS: Thing[] = [
   { id: "door", how: "grip", gated: "only once the combination is entered", changes: "the vault door swings", done: () => false },
   { id: "chart", how: "use", changes: "the pocket gains the left half of the star chart", done: () => pocket.has("chart-left") },
   { id: "hammer", how: "use", changes: "the pocket gains the rock hammer", done: () => pocket.has("hammer") },
+  { id: /^clap-ring-/, how: "use", changes: "the pocket gains the clap ring", done: (_p, _w, id) => pocket.has(id) },
   { id: "stone", how: "use", after: "hammer", changes: "with the hammer in hand the stone breaks", start: () => pocket.hold("hammer"), done: () => vault().stone },
   { id: "capsule", how: "use", after: "stone", changes: "the capsule is in your hands", done: () => vault().held !== "", then: drop },
   { id: "lever", how: "grip", changes: "the tube lever swings", ...moves },

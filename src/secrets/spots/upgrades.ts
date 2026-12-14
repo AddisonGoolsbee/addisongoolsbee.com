@@ -3,18 +3,19 @@ import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
 import { mittensOn } from "../../features/neighbor/live";
 
-// TODO: hide the clap rings in the world, see ~/packages/addisongoolsbee-notes/clap-upgrades-todo.md
-export const CLAP_RINGS = ["clap-ring-brass", "clap-ring-silver", "clap-ring-gold"] as const;
+// TODO: the clap rings sit in the vault for now and still need real homes, see ~/packages/addisongoolsbee-notes/clap-upgrades-todo.md
+export const CLAP_RINGS = ["clap-ring-brass", "clap-ring-silver"] as const;
+export const CLAP_RING_LOOKS: Record<(typeof CLAP_RINGS)[number], { name: string; color: string }> = {
+  "clap-ring-brass": { name: "Brass Clap Ring", color: "#c9953a" },
+  "clap-ring-silver": { name: "Silver Clap Ring", color: "#d8dde6" },
+};
 export const AUTO_CLAPPER = "auto-clapper";
 const AUTO_STORE = "high-fives-auto";
 const MUTE_STORE = "high-fives-mute";
 
-const ring = (id: string, name: string, color: string) => ({ id, name, blurb: "Every high five counts ten times over.", model: { shape: "ring", color, accent: "#fff5dc" } as const });
 pocket.register({
   items: [
-    ring(CLAP_RINGS[0], "Brass Clap Ring", "#c9953a"),
-    ring(CLAP_RINGS[1], "Silver Clap Ring", "#d8dde6"),
-    ring(CLAP_RINGS[2], "Gold Clap Ring", "#ffcf3f"),
+    ...CLAP_RINGS.map((id) => ({ id, name: CLAP_RING_LOOKS[id].name, blurb: "Every high five counts ten times over.", model: { shape: "ring", color: CLAP_RING_LOOKS[id].color, accent: "#fff5dc" } as const })),
     { id: AUTO_CLAPPER, name: "Auto Clapper", blurb: "Claps seven times a second, but never quite reaches the next thing.", model: { shape: "disc", color: "#ffcf3f", accent: "#115e59" } },
   ],
 });
