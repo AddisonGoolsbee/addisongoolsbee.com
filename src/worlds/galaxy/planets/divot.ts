@@ -5,17 +5,19 @@ import { orient, shaded, type Kit } from "../kit/art";
 import { disc } from "../kit/d-forms";
 import { beside, dir, facing, frame, globe, on, perpendicular, rotateDir, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
+import { ON_BLOOM } from "../kit/runtime";
 import { DIVOT, PEBBLES, WICK } from "../layout";
 
 const C = DIVOT.center;
 const R = DIVOT.radius;
 export const TEE = facing(C, WICK.center, 0.2);
+export const HOME = facing(C, WICK.center, -0.6);
 const EAST = perpendicular(TEE);
 const heading = (a: number) => rotateDir(EAST, TEE, a);
 const along = (from: Vector3, a: number, metres: number) => rotateDir(from, heading(a), metres / R);
 
 export const BALL = { radius: 0.22, mass: 0.16 };
-export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
+export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1, clear: 0.7 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
@@ -61,10 +63,10 @@ export const divot: Planet = {
   size: R,
   build(b) {
     globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 21.3 });
-    const homeDir = facing(C, WICK.center, -0.6);
-    b.bloom({ id: "divot-home", pad: on(C, R, homeDir), to: "wick:divot", tint: "seafoam" });
+    const pad = on(C, R, HOME);
+    b.bloom({ id: "divot-home", pad, to: "wick:divot", tint: "seafoam" });
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
-    b.spot("wick", beside(C, R, homeDir, 1.6));
+    b.spot("wick", beside(C, R, HOME, 1.6));
     const piece = b.piece("divot", "Divot", cupSpot(2));
     const total = CUPS.length + 1;
     const sunk = Array.from({ length: total }, () => piece.finished);
@@ -146,7 +148,9 @@ export const divot: Planet = {
     const onDisc = () => sunk.slice(0, CUPS.length).every(Boolean);
     let lost = 0;
     let sinking = -1;
+    let clearing = false;
     const home = () => {
+      clearing = false;
       ball.teleport((onDisc() ? discTee() : teeSpot()).at, ball.quaternion);
       ball.velocity.set(0, 0, 0);
       ball.angular.set(0, 0, 0);
@@ -166,6 +170,7 @@ export const divot: Planet = {
     const dirn = new Vector3();
     const scratch = new Vector3();
     const strike = (speed: number, aim: Vector3) => {
+      clearing = false;
       b.world.gravityAt(ball.position, up).negate().normalize();
       dirn.copy(aim).projectOnPlane(up);
       if (dirn.length() < BALL.radius) dirn.copy(b.character.heading(new Vector3())).projectOnPlane(up);
@@ -220,8 +225,25 @@ export const divot: Planet = {
       }
       const d = ball.position.distanceTo(C);
       const felt = probe(plate.field, ball.position, scratch);
-      if (d < R + BALL.radius + 0.12) ball.velocity.multiplyScalar(1 - HIT.roll * h);
-      else if (felt >= 0 && felt < BALL.radius + 0.12) ball.velocity.multiplyScalar(1 - HIT.felt * h);
+      if (d < R + BALL.radius + 0.12) {
+        ball.velocity.multiplyScalar(1 - HIT.roll * h);
+        const ground = scratch.copy(ball.position).sub(C).setLength(R).add(C);
+        const off = ground.sub(pad.at);
+        const speed = ball.velocity.length();
+        if (off.length() < ON_BLOOM + BALL.radius) {
+          if (speed < HIT.clear) {
+            b.world.gravityAt(ball.position, up).negate().normalize();
+            off.projectOnPlane(up);
+            if (off.lengthSq() < 1e-6) off.copy(TEE).sub(HOME).projectOnPlane(up);
+            ball.wake();
+            ball.velocity.copy(off.normalize()).multiplyScalar(HIT.clear);
+            clearing = true;
+          }
+        } else if (clearing) {
+          ball.velocity.multiplyScalar(0.8);
+          if (speed < 0.05) clearing = false;
+        }
+      } else if (felt >= 0 && felt < BALL.radius + 0.12) ball.velocity.multiplyScalar(1 - HIT.felt * h);
       const astray = onDisc() ? felt < 0 : d > R + 10;
       lost = astray ? lost + h : 0;
       if (lost > (onDisc() ? HIT.astray : HIT.lost)) home();

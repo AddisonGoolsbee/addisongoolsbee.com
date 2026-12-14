@@ -12,7 +12,8 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
-import { BALL, DISC, GATE, HIT, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
+import { BALL, DISC, GATE, HIT, HOME, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
+import { ON_BLOOM } from "../../src/worlds/galaxy/kit/runtime";
 import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
 function setup(ids: string[]) {
@@ -330,5 +331,50 @@ describe("Divot's ground pound", () => {
         expect(r.drive).toBe(1);
         expect(r.ahead).toBeGreaterThan(0.95);
       }
+  });
+});
+
+describe("Divot's ball by the home bloom", () => {
+  const pad = on(DIVOT.center, DIVOT.radius, HOME);
+  const rest = (metres: number, bearing: number, speed = 0) => {
+    const s = setup(["divot"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    s.runtime.last = "divot";
+    s.runtime.land(on(DIVOT.center, DIVOT.radius, HOME.clone().negate()));
+    const way = rotateDir(perpendicular(pad.up), pad.up, bearing);
+    const at = on(DIVOT.center, DIVOT.radius + BALL.radius + 0.02, rotateDir(pad.up, pad.up.clone().cross(way), metres / DIVOT.radius)).at;
+    ball.teleport(at, ball.quaternion);
+    ball.velocity.copy(way).multiplyScalar(-speed);
+    let top = 0;
+    let jump = 0;
+    const last = ball.position.clone();
+    for (let k = 0; k < 60 * 8; k++) {
+      s.tick();
+      top = Math.max(top, ball.velocity.clone().projectOnPlane(ball.position.clone().sub(DIVOT.center).normalize()).length());
+      jump = Math.max(jump, ball.position.distanceTo(last));
+      last.copy(ball.position);
+    }
+    const ground = ball.position.clone().sub(DIVOT.center).setLength(DIVOT.radius).add(DIVOT.center);
+    return { off: ground.distanceTo(pad.at), top, jump, still: ball.velocity.length() };
+  };
+
+  it("rolls a ball left on the pad slowly clear of the launch radius to the nearest spot outside it", () => {
+    for (const m of [0, 0.3, 0.6, 0.9, 1.1])
+      for (const a of [0, 1.6, 3.1, 4.7]) {
+        const r = rest(m, a);
+        expect(r.off, `${m} m at ${a}`).toBeGreaterThan(ON_BLOOM);
+        expect(r.off).toBeLessThan(ON_BLOOM + BALL.radius + 0.4);
+        expect(r.top).toBeLessThan(HIT.clear + 0.05);
+        expect(r.jump).toBeLessThan(0.05);
+        expect(r.still).toBeLessThan(0.05);
+      }
+  });
+
+  it("rolls a slow putt that dies on the pad back out of it", () => {
+    for (const a of [0, 2.1, 4.2]) {
+      const r = rest(2, a, 1.6);
+      expect(r.off).toBeGreaterThan(ON_BLOOM);
+      expect(r.still).toBeLessThan(0.05);
+    }
   });
 });
