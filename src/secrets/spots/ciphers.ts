@@ -23,20 +23,3 @@ export const baconian = (s: string) =>
     .split(/\s+/)
     .map((w) => [...w.replace(/[^a-z]/g, "")].map((c) => [...(c.charCodeAt(0) - A).toString(2).padStart(5, "0")].map((b) => BACON[+b]).join("")).join(" "))
     .join(" / ");
-
-export const railFence = (s: string, rails: number) => {
-  const rows: string[] = Array(rails).fill("");
-  const cycle = 2 * rails - 2;
-  [...s].forEach((c, i) => (rows[Math.min(i % cycle, cycle - (i % cycle))] += c));
-  return rows.join("");
-};
-
-const SQUARE = "abcdefghiklmnopqrstuvwxyz";
-const HAN = ["一", "二", "三", "四", "五"];
-export const polybius = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/j/g, "i")
-    .split(/\s+/)
-    .map((w) => [...w.replace(/[^a-z]/g, "")].map((c) => SQUARE.indexOf(c)).map((n) => HAN[Math.floor(n / 5)] + HAN[n % 5]).join(" "))
-    .join(" / ");

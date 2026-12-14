@@ -8,12 +8,20 @@ export const POWER_MAX = 5;
 export const MAGNET = 140;
 export const PICKUP_LIFE = 9;
 export const INVULN = 1.5;
-export const COMBO_TIME = 2;
+export const COMBO_TIME = 2.6;
+export const SHARD_LIFE = 3.4;
+export const SHARD_PULL = 48;
+export const SHARDS_PER_MULT = 6;
+export const MULT_MAX = 8;
+export const BEACON_R = 62;
+export const BEACON_FILL = 2.6;
+export const BEACON_LIFE = 14;
+export const BEACON_BLAST = 175;
 export const TELEGRAPH = 0.8;
 export const PHASE = 30;
 
 export type Kind = "drifter" | "darter" | "orbiter" | "hunter" | "splitter" | "warden";
-export type Drop = "hull" | "power" | "bomb";
+export type Drop = "hull" | "power" | "bomb" | "shard";
 
 export interface Input {
   mx: number;
@@ -65,6 +73,23 @@ export interface Pickup {
   pulled: boolean;
 }
 
+export interface Rock {
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface Beacon {
+  x: number;
+  y: number;
+  charge: number;
+  life: number;
+}
+
+export type Formation = "ring" | "sweep" | "school";
+export const FORMATIONS: Formation[] = ["ring", "sweep", "school"];
+export const FORMATION_TITLE: Record<Formation, string> = { ring: "Ringed in: break out", sweep: "A wall of darters", school: "A school: bomb it" };
+
 export interface Mine {
   x: number;
   y: number;
@@ -87,6 +112,12 @@ export type Event =
   | { kind: "boom"; x: number; y: number; r: number }
   | { kind: "phase"; phase: number; title: string }
   | { kind: "combo"; mult: number }
+  | { kind: "shard"; x: number; y: number; mult: number }
+  | { kind: "beacon"; x: number; y: number }
+  | { kind: "lit"; x: number; y: number; points: number; drop: Drop }
+  | { kind: "dim"; x: number; y: number }
+  | { kind: "formation"; form: Formation; title: string }
+  | { kind: "chip"; x: number; y: number }
   | { kind: "over"; score: number };
 
 export interface Player {
@@ -121,6 +152,12 @@ export interface Sim {
   bolts: Shot[];
   pickups: Pickup[];
   mines: Mine[];
+  rocks: Rock[];
+  beacon: Beacon | null;
+  beaconT: number;
+  lit: number;
+  formT: number;
+  formN: number;
   events: Event[];
   nextId: number;
   spawnT: number;
@@ -171,9 +208,23 @@ function keep<T>(xs: T[], alive: (x: T) => boolean) {
   if (n !== xs.length) xs.length = n;
 }
 
+function rocks(rnd: () => number): Rock[] {
+  const out: Rock[] = [];
+  for (let tries = 0; out.length < 4 && tries < 200; tries++) {
+    const r = 30 + rnd() * 16;
+    const x = 90 + rnd() * (W - 180);
+    const y = 90 + rnd() * (H - 180);
+    if (len(x - W / 2, y - H / 2) < 150 + r) continue;
+    if (out.some((o) => len(o.x - x, o.y - y) < o.r + r + 120)) continue;
+    out.push({ x, y, r });
+  }
+  return out;
+}
+
 export function create(seed: number): Sim {
+  const rnd = mulberry32(seed);
   return {
-    rnd: mulberry32(seed),
+    rnd,
     t: 0,
     ticks: 0,
     phase: 0,
@@ -190,6 +241,12 @@ export function create(seed: number): Sim {
     bolts: [],
     pickups: [],
     mines: [],
+    rocks: rocks(rnd),
+    beacon: null,
+    beaconT: 6,
+    lit: 0,
+    formT: 18,
+    formN: 0,
     events: [{ kind: "phase", phase: 0, title: PHASES[0] }],
     nextId: 1,
     spawnT: 1.2,
@@ -226,12 +283,27 @@ function pick(s: Sim): Kind {
   return ws[ws.length - 1][0];
 }
 
+export const inRock = (s: Sim, x: number, y: number, r: number) => s.rocks.some((k) => len(k.x - x, k.y - y) < k.r + r);
+
+function pushOut(s: Sim, o: { x: number; y: number; r: number }) {
+  for (const k of s.rocks) {
+    const dx = o.x - k.x;
+    const dy = o.y - k.y;
+    const d = len(dx, dy) || 1;
+    const min = k.r + o.r;
+    if (d < min) {
+      o.x = k.x + (dx / d) * min;
+      o.y = k.y + (dy / d) * min;
+    }
+  }
+}
+
 function place(s: Sim, r: number) {
   const p = s.player;
   for (let i = 0; i < 20; i++) {
     const x = r + 10 + s.rnd() * (W - 2 * r - 20);
     const y = r + 10 + s.rnd() * (H - 2 * r - 20);
-    if (len(x - p.x, y - p.y) > 230) return [x, y];
+    if (len(x - p.x, y - p.y) > 230 && !inRock(s, x, y, r + 8)) return [x, y];
   }
   return [p.x < W / 2 ? W - r - 20 : r + 20, p.y < H / 2 ? H - r - 20 : r + 20];
 }
@@ -247,9 +319,11 @@ export function spawn(s: Sim, kind: Kind, at?: [number, number], wake = TELEGRAP
 }
 
 function drop(s: Sim, x: number, y: number, kind: Drop) {
-  s.pickups.push({ id: s.nextId++, kind, x, y, vx: 0, vy: 0, life: PICKUP_LIFE, pulled: false });
-  s.events.push({ kind: "drop", x, y, drop: kind });
+  s.pickups.push({ id: s.nextId++, kind, x, y, vx: 0, vy: 0, life: kind === "shard" ? SHARD_LIFE : PICKUP_LIFE, pulled: false });
+  if (kind !== "shard") s.events.push({ kind: "drop", x, y, drop: kind });
 }
+
+const need = (s: Sim): Drop => (s.player.hull <= 2 ? "hull" : s.player.power < POWER_MAX ? "power" : s.player.bombs < BOMBS_MAX ? "bomb" : "hull");
 
 function rollDrop(s: Sim, f: Foe) {
   const p = s.player;
@@ -260,6 +334,7 @@ function rollDrop(s: Sim, f: Foe) {
     return;
   }
   const big = f.kind === "orbiter" || f.kind === "splitter" ? 2 : 1;
+  drop(s, f.x, f.y, "shard");
   const r = s.rnd();
   const hull = (0.006 + 0.009 * (HULL_MAX - p.hull)) * big;
   const power = (p.power < POWER_MAX ? 0.05 : 0) * big;
@@ -273,12 +348,8 @@ function kill(s: Sim, f: Foe, scored = true) {
   f.hp = 0;
   if (scored) {
     s.kills++;
-    s.combo++;
-    s.comboT = COMBO_TIME;
-    const mult = Math.min(6, 1 + Math.floor(s.combo / 10));
-    if (mult > s.mult) s.events.push({ kind: "combo", mult });
-    s.mult = mult;
-    const points = POINTS[f.kind] * mult;
+    const points = POINTS[f.kind] * s.mult;
+    const mult = s.mult;
     s.score += points;
     s.events.push({ kind: "kill", x: f.x, y: f.y, foe: f.kind, points, mult });
     rollDrop(s, f);
@@ -290,6 +361,99 @@ function kill(s: Sim, f: Foe, scored = true) {
     }
   }
   if (f.kind === "warden") s.spawnT = 2;
+}
+
+function shard(s: Sim, x: number, y: number) {
+  s.combo++;
+  s.comboT = COMBO_TIME;
+  const mult = Math.min(MULT_MAX, 1 + Math.floor(s.combo / SHARDS_PER_MULT));
+  if (mult > s.mult) s.events.push({ kind: "combo", mult });
+  s.mult = mult;
+  s.score += 10 * mult;
+  s.events.push({ kind: "shard", x, y, mult });
+}
+
+function beacons(s: Sim, dt: number) {
+  const p = s.player;
+  if (!s.beacon) {
+    s.beaconT -= dt;
+    if (s.beaconT > 0) return;
+    for (let i = 0; i < 30; i++) {
+      const x = 90 + s.rnd() * (W - 180);
+      const y = 90 + s.rnd() * (H - 180);
+      const d = len(x - p.x, y - p.y);
+      if (d < 170 || d > 460 || inRock(s, x, y, BEACON_R + 10)) continue;
+      s.beacon = { x, y, charge: 0, life: BEACON_LIFE };
+      s.events.push({ kind: "beacon", x, y });
+      return;
+    }
+    s.beaconT = 1;
+    return;
+  }
+  const b = s.beacon;
+  b.life -= dt;
+  if (len(p.x - b.x, p.y - b.y) < BEACON_R) b.charge += dt / BEACON_FILL;
+  else b.charge = Math.max(0, b.charge - dt * 0.12);
+  if (b.charge >= 1) {
+    s.lit++;
+    const points = 400 * s.mult;
+    s.score += points;
+    const gift = need(s);
+    s.events.push({ kind: "lit", x: b.x, y: b.y, points, drop: gift });
+    for (const f of s.foes) {
+      if (f.hp <= 0 || f.wake > 0 || len(f.x - b.x, f.y - b.y) > BEACON_BLAST + f.r) continue;
+      if (f.kind === "warden") damage(s, f, 10);
+      else kill(s, f);
+    }
+    s.bolts = s.bolts.filter((o) => len(o.x - b.x, o.y - b.y) > BEACON_BLAST);
+    drop(s, b.x, b.y - 26, gift);
+    s.beacon = null;
+    s.beaconT = 4;
+  } else if (b.life <= 0) {
+    s.events.push({ kind: "dim", x: b.x, y: b.y });
+    s.beacon = null;
+    s.beaconT = 2.5;
+  }
+}
+
+function formation(s: Sim, form: Formation) {
+  const p = s.player;
+  const at = (x: number, y: number, r: number): [number, number] => {
+    const o = { x: clamp(x, r + 6, W - r - 6), y: clamp(y, r + 6, H - r - 6), r };
+    pushOut(s, o);
+    return [o.x, o.y];
+  };
+  if (form === "ring") {
+    const n = 14;
+    const gap = Math.floor(s.rnd() * n);
+    const turn = s.rnd() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      if ((i - gap + n) % n < 3) continue;
+      const a = turn + (i / n) * Math.PI * 2;
+      spawn(s, "drifter", at(p.x + Math.cos(a) * 240, p.y + Math.sin(a) * 240, 12), TELEGRAPH + 0.5);
+    }
+  } else if (form === "sweep") {
+    const side = Math.floor(s.rnd() * 4);
+    const n = side < 2 ? 6 : 8;
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n;
+      const [x, y, heading] = side === 0 ? [40, u * H, 0] : side === 1 ? [W - 40, u * H, Math.PI] : side === 2 ? [u * W, 40, Math.PI / 2] : [u * W, H - 40, -Math.PI / 2];
+      const f = spawn(s, "darter", at(x, y, 11), TELEGRAPH);
+      f.heading = heading;
+      f.aim = 0.9;
+      f.cool = 0;
+      f.dash = -1;
+    }
+  } else {
+    const cx = p.x < W / 2 ? W - 110 : 110;
+    const cy = p.y < H / 2 ? H - 100 : 100;
+    for (let i = 0; i < 11; i++) {
+      const a = s.rnd() * Math.PI * 2;
+      const r = Math.sqrt(s.rnd()) * 55;
+      spawn(s, "drifter", at(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 12), TELEGRAPH + 0.3);
+    }
+  }
+  s.events.push({ kind: "formation", form, title: FORMATION_TITLE[form] });
 }
 
 function damage(s: Sim, f: Foe, n: number) {
@@ -379,7 +543,7 @@ function move(s: Sim, f: Foe, dt: number) {
     f.vx = Math.cos(f.heading) * v;
     f.vy = Math.sin(f.heading) * v;
   } else if (f.kind === "darter") {
-    if (f.dash > 0) {
+    if (f.dash > 0 && f.aim <= 0) {
       f.dash -= dt;
       if (f.dash <= 0) f.cool = 1.6 + s.rnd() * 1.2;
     } else if (f.aim > 0) {
@@ -387,7 +551,7 @@ function move(s: Sim, f: Foe, dt: number) {
       f.vx *= 0.9;
       f.vy *= 0.9;
       if (f.aim <= 0) {
-        f.dash = 0.55;
+        f.dash = f.dash < 0 ? 1.6 : 0.55;
         f.vx = Math.cos(f.heading) * 430 * tf;
         f.vy = Math.sin(f.heading) * 430 * tf;
       }
@@ -436,6 +600,7 @@ function move(s: Sim, f: Foe, dt: number) {
   }
   f.x = clamp(f.x + f.vx * dt, f.r, W - f.r);
   f.y = clamp(f.y + f.vy * dt, f.r, H - f.r);
+  if (f.kind !== "warden") pushOut(s, f);
 }
 
 const CELL = 48;
@@ -481,6 +646,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
   p.vy += (my * speed - p.vy) * Math.min(1, dt * 14);
   p.x = clamp(p.x + p.vx * dt, p.r, W - p.r);
   p.y = clamp(p.y + p.vy * dt, p.r, H - p.r);
+  pushOut(s, p);
   p.invuln = Math.max(0, p.invuln - dt);
   p.cool -= dt;
   if (input.fire && p.cool <= 0 && (input.ax || input.ay)) fire(s, input.ax, input.ay);
@@ -497,6 +663,15 @@ export function step(s: Sim, input: Input, dt = STEP) {
 
   s.spawnT -= dt;
   const busy = s.foes.some((f) => f.kind === "warden");
+  s.formT -= dt;
+  if (s.formT <= 0) {
+    if (busy) s.formT = 5;
+    else {
+      formation(s, FORMATIONS[s.formN++ % FORMATIONS.length]);
+      s.formT = 24;
+    }
+  }
+  if (s.t > 5) beacons(s, dt);
   if (s.spawnT <= 0) {
     s.spawnT = spawnGap(s.t) * (busy ? 2.2 : 1);
     if (s.foes.length < crowd(s.t)) {
@@ -553,6 +728,11 @@ export function step(s: Sim, input: Input, dt = STEP) {
     b.life -= dt;
     if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
     if (b.life <= 0) continue;
+    if (inRock(s, b.x, b.y, 0)) {
+      b.life = 0;
+      s.events.push({ kind: "chip", x: b.x, y: b.y });
+      continue;
+    }
     if (!used && !big.length) continue;
     const cx = Math.floor(clamp(b.x, 0, W - 1) / CELL);
     const cy = Math.floor(clamp(b.y, 0, H - 1) / CELL);
@@ -579,6 +759,10 @@ export function step(s: Sim, input: Input, dt = STEP) {
     b.y += b.vy * dt;
     b.life -= dt;
     if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
+    if (b.life > 0 && inRock(s, b.x, b.y, 0)) {
+      b.life = 0;
+      s.events.push({ kind: "chip", x: b.x, y: b.y });
+    }
     if (b.life > 0 && p.invuln <= 0 && len(b.x - p.x, b.y - p.y) < b.r + p.r - 3) {
       b.life = 0;
       hurt(s, b.x - b.vx * 0.05, b.y - b.vy * 0.05);
@@ -611,7 +795,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
     const dx = p.x - k.x;
     const dy = p.y - k.y;
     const d = len(dx, dy) || 1;
-    if (d < MAGNET) k.pulled = true;
+    if (d < (k.kind === "shard" ? SHARD_PULL : MAGNET)) k.pulled = true;
     if (k.pulled) {
       const pull = 260 + (MAGNET - Math.min(d, MAGNET)) * 4;
       k.vx = (dx / d) * pull;
@@ -622,12 +806,16 @@ export function step(s: Sim, input: Input, dt = STEP) {
     }
     if (d < p.r + 14) {
       k.life = -1;
+      if (k.kind === "shard") {
+        shard(s, k.x, k.y);
+        continue;
+      }
       if (k.kind === "hull") p.hull = Math.min(HULL_MAX, p.hull + 1);
       else if (k.kind === "power") p.power = Math.min(POWER_MAX, p.power + 1);
       else p.bombs = Math.min(BOMBS_MAX, p.bombs + 1);
       s.score += 25 * s.mult;
       s.events.push({ kind: "pickup", x: k.x, y: k.y, drop: k.kind });
-    } else if (k.life <= 0) s.events.push({ kind: "fade", x: k.x, y: k.y });
+    } else if (k.life <= 0 && k.kind !== "shard") s.events.push({ kind: "fade", x: k.x, y: k.y });
   }
   keep(s.pickups, (k) => k.life > 0);
 }

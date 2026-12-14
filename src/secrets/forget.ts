@@ -16,10 +16,5 @@ export function wipeEverything() {
   document.cookie = "cookie=; path=/; max-age=0";
   indexedDB.deleteDatabase("cookie jar");
   void caches?.delete("cookie jar");
-  window.name = "";
-  const state = { ...history.state };
-  delete state.cookie;
-  delete state.rails;
-  history.replaceState(state, "");
   reset();
 }
