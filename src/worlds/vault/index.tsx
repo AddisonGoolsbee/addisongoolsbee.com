@@ -1,5 +1,5 @@
 import { useNavigate } from "@solidjs/router";
-import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
+import { createSignal, onCleanup, onMount, type Component } from "solid-js";
 import { createStore } from "solid-js/store";
 import HomePill from "../../components/HomePill";
 import { leave, take } from "../../engine/handoff";
@@ -12,7 +12,6 @@ const VaultWorld: Component = () => {
   const arrival = take();
   const [hud, setHud] = createStore<HudState>({
     phase: "walk",
-    notice: null,
     lock: "locked",
     entered: "",
     dial: 0,
@@ -53,16 +52,6 @@ const VaultWorld: Component = () => {
       />
 
       <HomePill scene={() => realmHost()!} testid="vault-home" />
-
-      <Show when={hud.notice}>
-        <p
-          data-testid="vault-notice"
-          role="status"
-          class="absolute inset-x-0 top-36 sm:top-32 mx-auto w-fit max-w-[90vw] text-center rounded-2xl bg-paper px-4 py-2 text-base font-sans font-bold text-ink pointer-events-none animate-pop-in"
-        >
-          {hud.notice}
-        </p>
-      </Show>
     </div>
   );
 };

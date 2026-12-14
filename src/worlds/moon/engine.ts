@@ -5,6 +5,7 @@ import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
 import { moonlight } from "../../engine/style";
 import { pocket } from "../../pocket";
+import { showSecretMessage } from "../../utils/message";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
 import { MOONLET, createMoonlet, knockMoonlet } from "./moonlet";
 import { LONGEST_FRAME, PLAYER, buildMoonPhysics } from "./physics";
@@ -33,7 +34,6 @@ export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kin
 
 export interface Hud {
   root: HTMLElement;
-  toast(text: string, key?: string): void;
   fade(color: string, opacity: number, ms: number): void;
   started(): void;
   handoff(route: string, h: Handoff): void;
@@ -939,7 +939,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
           const record = went > best + 0.5 && best > 0;
           best = Math.max(best, went);
           dirty = true;
-          hud?.toast(record ? `That one went ${meters(went)}. A new best.` : `That one went ${meters(went)}.`, "kick");
+          showSecretMessage(record ? `That one went ${meters(went)}. A new best.` : `That one went ${meters(went)}.`, 4200);
         }
       }
     }

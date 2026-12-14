@@ -1,5 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import type { Page } from "@playwright/test";
+import { secretMessage } from "../support/site";
 
 const host = (page: Page) => page.getByTestId("pocket");
 const pouch = (page: Page) => page.getByTestId("pocket-pouch");
@@ -85,11 +86,11 @@ test.describe("the pocket", () => {
     await fresh(page, "/");
     await shake(page);
     await expect(host(page)).toHaveAttribute("data-items", "lint");
-    await expect(page.getByTestId("pocket-bubble")).toHaveText("Pocket Lint");
+    await expect(secretMessage(page)).toHaveText("Pocket Lint");
     expect(await page.evaluate(() => document.querySelector("[data-testid=pocket]")!.shadowRoot!.querySelectorAll("[role=dialog], .pk-layer button").length)).toBe(0);
-    await expect(page.getByTestId("pocket-bubble")).toHaveCount(0, { timeout: 5_000 });
+    await expect(secretMessage(page)).toHaveText("", { timeout: 5_000 });
     await shake(page);
-    await expect(page.getByTestId("pocket-bubble")).toHaveText("Just more lint.");
+    await expect(secretMessage(page)).toHaveText("Just more lint.");
     await expect(host(page)).toHaveAttribute("data-count", "1");
   });
 
@@ -187,7 +188,7 @@ test.describe("the pocket", () => {
 
     await page.keyboard.press("Escape");
     await page.getByTestId("pt-find-feather").click();
-    await expect(page.getByTestId("pocket-bubble")).toHaveText("Lab Feather, again.");
+    await expect(secretMessage(page)).toHaveText("Lab Feather, again.");
     await hold(page, "feather");
     await page.getByTestId("pt-world-projects").click();
     await use(page);
@@ -198,7 +199,7 @@ test.describe("the pocket", () => {
 
     await hold(page, "spacetime");
     await use(page);
-    await expect(page.getByTestId("pocket-bubble")).toContainText("Whatever is missing");
+    await expect(secretMessage(page)).toContainText("Whatever is missing");
     await page.getByTestId("pt-place-projects-missing-star").click();
     await use(page);
     const universe = page.getByTestId("pocket-universe");

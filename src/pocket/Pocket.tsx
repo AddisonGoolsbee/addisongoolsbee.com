@@ -8,14 +8,13 @@ import { pocket } from ".";
 import { carriesKey, locksVersion } from "./locks";
 import { handBusy } from "../engine/hand/props";
 import { sfx } from "../engine/sound";
+import { showSecretMessage } from "../utils/message";
 import {
-  bubble,
   effects,
   hands,
   loadChain,
   opened,
   reveals,
-  say,
   cursor,
   setCursor,
   setCornerEl,
@@ -101,9 +100,9 @@ export default function Pocket() {
         setReveals((q) => [...q, id]);
       }),
       pocket.on("use", (ctx) => setEffects((q) => [...q, ctx])),
-      pocket.on("hint", ({ text }) => say(text)),
+      pocket.on("hint", ({ text }) => showSecretMessage(text, 4200)),
       pocket.on("give", ({ id, fresh }) => {
-        if (!fresh) void loadChain().then(() => say(`${pocket.item(id)?.name ?? id}, again.`, 2600));
+        if (!fresh) void loadChain().then(() => showSecretMessage(`${pocket.item(id)?.name ?? id}, again.`, 2600));
       }),
     ];
     const wake = pocket.items().length ? window.setTimeout(() => void loadChain(), 1200) : 0;
@@ -139,7 +138,7 @@ export default function Pocket() {
   };
 
   const shake = () => {
-    if (!pocket.give("lint")) say(pocket.has("lint") ? "Just more lint." : "Nothing falls out.", 2200);
+    if (!pocket.give("lint")) showSecretMessage(pocket.has("lint") ? "Just more lint." : "Nothing falls out.", 2200);
   };
 
   const label = () => {
@@ -201,13 +200,6 @@ export default function Pocket() {
                     </Show>
                   </span>
                 </button>
-              )}
-            </Show>
-            <Show when={!opened() && bubble()} keyed>
-              {(b) => (
-                <p class="pk-bubble" data-testid="pocket-bubble" role="status">
-                  {b.text}
-                </p>
               )}
             </Show>
           </div>

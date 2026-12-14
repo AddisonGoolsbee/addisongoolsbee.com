@@ -1,7 +1,7 @@
 import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
 import { POCKET_NAME, pocketName } from "../name";
 import { pocket } from "..";
-import { bubble, closeFree, pouchEl, setOpened, setUniverse, snapshot } from "../live";
+import { closeFree, pouchEl, setOpened, setUniverse, snapshot } from "../live";
 import { sounds } from "./sound";
 import { addModel, addView, thumb } from "./stage";
 
@@ -142,11 +142,6 @@ export default function Panel(props: { payoff: string }) {
           </div>
         </Show>
       </div>
-      <footer class="pk-foot" classList={{ "pk-foot-idle": !bubble() }} aria-live="polite">
-        <p class="pk-tip" data-testid="pocket-tip">
-          {bubble()?.text ?? ""}
-        </p>
-      </footer>
     </div>
   );
 }
