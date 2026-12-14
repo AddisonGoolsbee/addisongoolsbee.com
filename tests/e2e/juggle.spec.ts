@@ -118,13 +118,22 @@ test("a ball over a menu item takes the click: the logo under it does not go hom
   expect(navigated).toBe(0);
 });
 
+test("the juggle word starts juggle mode", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  await page.evaluate(() => window.__juggle.configure({ seed: 3, manual: true }));
+  await page.evaluate('import("/src/secrets/words.ts").then((m) => m.WORDS.juggle())');
+  await expect(page.getByTestId("juggle-overlay")).toHaveAttribute("data-phase", "cutscene");
+  await expect(page.getByTestId("global-juggles")).toBeVisible();
+});
+
 for (const { from, to, check } of [
   {
     from: 24,
     to: 25,
     check: async (page: Page) => {
       await expect(page.getByRole("status").filter({ hasText: "You got a juggling song" })).toBeVisible();
-      await expect(page.getByTestId("pocket-bubble")).toHaveText("Juggling Song");
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __jukebox: { songs(): string[] } }).__jukebox.songs())).toContain("juggle-jig");
       await expect(page.getByTestId("my-juggles")).toContainText("next at 100");
     },
   },
