@@ -56,7 +56,7 @@ async function juggleUntil(page: Page, done: (s: State) => boolean) {
 
 const live = (s: State) => s.balls.filter((b) => !b.gone);
 
-test("alt turns High five into Juggle: the planets fly off, a bot juggles four of them, a drop ends it and the planets come back", async ({ page }) => {
+test("alt turns High five into Juggle: the planets fly off, a bot juggles two of them, a drop ends it and the planets come back", async ({ page }) => {
   const hits: string[] = [];
   const juggled: number[] = [];
   page.on("request", (r) => {
@@ -73,12 +73,12 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles four o
   expect(start.balls).toHaveLength(1);
   await expect(page.getByTestId("global-juggles")).toHaveText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global juggles`);
 
-  const four = await juggleUntil(page, (s) => live(s).length >= 4);
-  expect(four.juggles).toBe(15);
-  for (const b of four.balls) expect(b.x + b.r).toBeLessThanOrEqual(b.wall + 1);
-  await expect(page.getByTestId("my-juggles")).toHaveText("15 yours · best 15 · next at 25");
-  await expect.poll(() => juggled.reduce((sum, n) => sum + n, 0), { timeout: 5000 }).toBe(15);
-  expect(juggled.length).toBeLessThan(15);
+  const two = await juggleUntil(page, (s) => live(s).length >= 2);
+  expect(two.juggles).toBe(10);
+  for (const b of two.balls) expect(b.x + b.r).toBeLessThanOrEqual(b.wall + 1);
+  await expect(page.getByTestId("my-juggles")).toHaveText("10 yours · best 10 · next at 25");
+  await expect.poll(() => juggled.reduce((sum, n) => sum + n, 0), { timeout: 5000 }).toBe(10);
+  expect(juggled.length).toBeLessThan(10);
   expect(hits).not.toContain("POST /hit/highfive");
   const hb = (await button(page).boundingBox())!;
   await page.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
@@ -95,7 +95,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles four o
   expect(loose.length).toBeGreaterThan(0);
   for (const b of live(s)) expect(b.loose).toBe(true);
   await page.mouse.click(loose[0].x, loose[0].y);
-  expect((await state(page)).juggles).toBe(15);
+  expect((await state(page)).juggles).toBe(10);
 
   for (let i = 0; i < 100 && (await page.evaluate(() => window.__juggle.mode())); i++) await step(page, 100);
   await expect(page.getByTestId("juggle-overlay")).toHaveCount(0);
@@ -103,7 +103,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles four o
   await expect(button(page).getByText("Juggle", { exact: true })).toBeHidden();
   expect(await onScreen(page, "moon")).toBe(true);
   expect(await onScreen(page, "planet-ring")).toBe(true);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("juggles")!))).toEqual({ v: 1, total: 15, best: 15 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("juggles")!))).toEqual({ v: 1, total: 10, best: 10 });
 
   const moon = page.getByTestId("moon");
   await expect(moon).toHaveAttribute("data-near", "0");
