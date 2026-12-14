@@ -1,4 +1,5 @@
 import { type Component, createSignal, For, onCleanup, Show } from "solid-js";
+import { Portal } from "solid-js/web";
 import { recursionLevel } from "../utils/state";
 import { copyDelay, copyOffset, copyStep, setStackFrame, stackFrame } from "../utils/recursion";
 import { PortraitProps } from "../secrets/spots/Props";
@@ -77,26 +78,28 @@ const RecursiveImageStack: Component<Props> = (props) => {
 
   return (
     <div ref={(el) => fo.observe(el)} class="relative w-full h-full select-none flex items-end" data-landed={landed() ? "" : undefined} onTouchEnd={handleTripleTap}>
-      <div class="absolute top-80 inset-0 flex items-center justify-center z-30" classList={{ invisible: !showInput() }}>
-        <input
-          ref={input}
-          id="secret-input"
-          type="text"
-          autocomplete="off"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck={false}
-          class="w-3/4 bg-moonlit-hi text-ink font-semibold placeholder:text-muted px-4 py-2.5 rounded-full border-0 focus:ring-2 focus:ring-gold"
-          placeholder="Type secret here..."
-          onBlur={(e) => {
-            e.currentTarget.value = "";
-            setShowInput(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.value = "";
-          }}
-        />
-      </div>
+      <Portal>
+        <div data-testid="secret-box" class="fixed inset-x-0 top-16 flex justify-center z-[1500] pointer-events-none" classList={{ invisible: !showInput() }}>
+          <input
+            ref={input}
+            id="secret-input"
+            type="text"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck={false}
+            class="pointer-events-auto w-3/4 max-w-sm bg-moonlit-hi text-ink font-semibold placeholder:text-muted px-4 py-2.5 rounded-full border-0 shadow-lg focus:ring-2 focus:ring-gold"
+            placeholder="Type secret here..."
+            onBlur={(e) => {
+              e.currentTarget.value = "";
+              setShowInput(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.value = "";
+            }}
+          />
+        </div>
+      </Portal>
       <For each={Array(stackFrame() ? Math.max(recursionLevel(), 0) + 1 : 1)}>
         {(_, index) => {
           const delay = () => `animation-delay: ${copyDelay(index(), recursionLevel()).toFixed(3)}s;`;
