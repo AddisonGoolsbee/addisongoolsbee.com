@@ -480,8 +480,8 @@ test.describe("from Addison's notes", () => {
     await say(page, word("mirror"));
     await navButton(page, "secrets").click();
     await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
-    await expect(page.locator("[data-hint]")).toHaveCount(5);
-    for (const n of [1, 2, 4, 8]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator("[data-hint]")).toHaveCount(6);
+    for (const n of [1, 2, 4, 8, 12]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
     await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
     await page.waitForTimeout(500);
     expect(logs).toEqual([]);
