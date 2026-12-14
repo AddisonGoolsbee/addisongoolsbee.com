@@ -168,10 +168,13 @@ export const squall: Planet = {
     b.add(gem);
     let spent = glower.mode === "gone";
     let solid = !spent;
+    let jolt = { kind: "none" as "hit" | "bonk" | "none", at: -10 };
+    let now = 0;
     b.pound((point, ground) => {
       if (ground !== beastBody) return;
       const r = glower.pound(point);
       if (r === "none") return;
+      jolt = { kind: r, at: now };
       const up = b.character.up;
       const away = b.character.feet.sub(beastBody.position).projectOnPlane(up).normalize();
       b.moves.boost(away.multiplyScalar(r === "hit" ? 4.5 : 3).addScaledVector(up, r === "hit" ? 6.5 : 4), 0.2);
@@ -216,6 +219,7 @@ export const squall: Planet = {
     else b.world.bind(beastBody, beast.group);
 
     b.frame((_dt, t) => {
+      now = t;
       gem.visible = glower.mode === "gone";
       gem.rotation.y = b.reduced ? 0 : t * 1.5;
       gem.material = b.kit.glow(piece.finished ? "paper-dim" : "gold");
@@ -234,6 +238,15 @@ export const squall: Planet = {
       beast.iris.scale.setScalar(1 + flare * 0.35);
       beast.gill.visible = glower.mode !== "hurt" || Math.sin(t * 30) > 0;
       beast.group.scale.set(1, glower.mode === "wind" ? 0.85 : glower.mode === "hurt" ? 0.8 + 0.1 * Math.sin(t * 25) : 1, 1);
+      const since = t - jolt.at;
+      const bonk = jolt.kind === "bonk" && since < 0.45 ? Math.sin((Math.PI * since) / 0.45) : 0;
+      const hit = jolt.kind === "hit" && since < 0.5 ? 1 - since / 0.5 : 0;
+      beast.turn.rotation.x = b.reduced ? 0 : 0.4 * bonk;
+      beast.turn.position.set(b.reduced ? 0 : 0.08 * hit * Math.sin(t * 70), 0, 0);
+      beast.spark.material.opacity = 0.9 * bonk;
+      beast.spark.scale.setScalar(0.6 + bonk);
+      beast.cracks.forEach((m, i) => (m.visible = i < glower.hits));
+      beast.seam.color.set(color(hit > 0 ? "cream" : glower.mode === "hurt" ? "berry" : "gold")).multiplyScalar(b.reduced || hit > 0 ? 1 : 0.75 + 0.25 * Math.sin(t * 4));
       wave.visible = glower.wave >= 0;
       if (wave.visible) {
         const a = glower.wave / STORM.eye;
