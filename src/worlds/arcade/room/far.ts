@@ -33,6 +33,16 @@ export function buildFarSide(physics: World, glow: THREE.Texture) {
     if (solid) physics.add({ shape: box(...size), kind: "static", position: g.localToWorld(new THREE.Vector3(...at)), quaternion: g.quaternion.clone(), friction: 0.8 });
     return mesh;
   };
+  const hewn = (g: THREE.Group, size: V3, at: V3, mat: THREE.Material, seed: number) => {
+    const [w, h, d] = size;
+    const n = (v: number) => Math.max(1, Math.round(v / 0.55));
+    const geo = lowPoly(new THREE.BoxGeometry(w, h, d, n(w), n(h), n(d)), Math.min(0.09, Math.min(...size) * 0.3), seed, (v) => Math.abs(v.y) > h / 2 - 1e-3);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...at);
+    g.add(mesh);
+    physics.add({ shape: box(...size), kind: "static", position: g.localToWorld(new THREE.Vector3(...at)), quaternion: g.quaternion.clone(), friction: 0.8 });
+    return mesh;
+  };
   const boulder = (g: THREE.Group, size: number, at: V3, seed: number) => {
     const mesh = new THREE.Mesh(lowPoly(new THREE.IcosahedronGeometry(size, 0), size * 0.3, seed), rock);
     mesh.position.set(...at);
@@ -80,21 +90,21 @@ export function buildFarSide(physics: World, glow: THREE.Texture) {
   const burrow = site(SITES.burrow.theta, SITES.burrow.phi, 0, 0.2);
   const W = 3.2;
   const H = 2.7;
-  block(burrow, [W, H, 0.3], [0, H / 2, -1.6], rock);
-  for (const x of [-1, 1]) block(burrow, [0.3, H, W], [(x * W) / 2, H / 2, 0], rock);
-  for (const x of [-1, 1]) block(burrow, [(W - 1.2) / 2, H, 0.3], [x * ((W - 1.2) / 4 + 0.6), H / 2, 1.6], rock);
-  block(burrow, [1.2, H - 2.1, 0.3], [0, 2.1 + (H - 2.1) / 2, 1.6], rock);
-  block(burrow, [W + 0.4, 0.3, W + 0.4], [0, H + 0.15, 0], rock);
+  hewn(burrow, [W, H, 0.3], [0, H / 2, -1.6], rock, 61);
+  for (const x of [-1, 1]) hewn(burrow, [0.3, H, W], [(x * W) / 2, H / 2, 0], rock, 62 + x);
+  for (const x of [-1, 1]) hewn(burrow, [(W - 1.2) / 2, H, 0.3], [x * ((W - 1.2) / 4 + 0.6), H / 2, 1.6], rock, 66 + x);
+  hewn(burrow, [1.2, H - 2.1, 0.3], [0, 2.1 + (H - 2.1) / 2, 1.6], rock, 68);
+  hewn(burrow, [W + 0.4, 0.3, W + 0.4], [0, H + 0.15, 0], rock, 69);
   boulder(burrow, 0.9, [1.4, H + 0.2, -0.6], 51);
   boulder(burrow, 0.7, [-1.2, H + 0.1, 0.9], 52);
 
   const pillar = site(SITES.pillar.theta, SITES.pillar.phi, 0, -0.6);
   const h = SITES.pillar.height;
-  block(pillar, [1.6, h, 1.6], [0, h / 2, 0], stone);
+  hewn(pillar, [1.6, h, 1.6], [0, h / 2, 0], stone, 71);
   block(pillar, [1.7, 0.08, 1.7], [0, h - 0.02, 0], trim, false);
   [0.8, 1.6, 2.4].forEach((top, k) => {
     const a = 2.2 + k * 1.25;
-    block(pillar, [0.9, top, 0.9], [Math.sin(a) * 1.5, top / 2, Math.cos(a) * 1.5], rock);
+    hewn(pillar, [0.9, top, 0.9], [Math.sin(a) * 1.5, top / 2, Math.cos(a) * 1.5], rock, 72 + k);
   });
 
   const plaza = site(PLAZA.theta, 0);
