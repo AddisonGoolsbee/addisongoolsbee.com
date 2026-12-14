@@ -138,10 +138,10 @@ async function normalize(h) {
   await h.sleep(5000);
   await h.shot("after-14");
   await h.page.mouse.click(5, h.H - 10);
-  await h.type("normalize", 140);
+  await h.type("tidy", 140);
   for (const s of [2, 6, 12]) {
     await h.sleep(s === 2 ? 2000 : s === 6 ? 4000 : 6000);
-    await h.shot(`normalize-${s}s`);
+    await h.shot(`tidy-${s}s`);
   }
   h.mark("storage", await h.storage());
 }
