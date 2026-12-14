@@ -37,6 +37,7 @@ export const SONGS: readonly Song[] = [
   { id: "neon-drive", title: "Neon Drive", load: () => tracks().then((m) => m.backbeat("neon-drive")) },
   { id: "midnight-protocol", title: "Midnight Protocol", load: () => tracks().then((m) => m.backbeat("midnight-protocol")) },
   { id: "juggle-jig", title: "Juggle Jig", find: "juggle-25", load: () => import("../juggle/song").then((m) => m.juggleJig) },
+  { id: "the-plant", title: "The Plant", load: () => import("../plant/song").then((m) => m.plantTrack) },
 ];
 
 export const JUKEBOX_STORE = "jukebox";
