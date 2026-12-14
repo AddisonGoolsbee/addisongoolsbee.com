@@ -378,7 +378,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       wakeStage();
     });
 
-    const blocked = () => entry !== null || layer.inert || (untrack(takeover) !== null && untrack(takeover) !== "collapse");
+    const blocked = () => layer.inert || (untrack(takeover) !== null && untrack(takeover) !== "collapse");
 
     const hits = () => [...visible().flatMap((j) => sections.get(j)?.hits ?? []), ...tipHits, ...liveHits];
     const aim = (x: number, y: number): Target | null => {
@@ -480,7 +480,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const onDown = (e: PointerEvent) => {
       eating = false;
-      if (e.button > 0 || blocked()) return;
+      if (e.button > 0 || entry || blocked()) return;
       const hit = aim(e.clientX, e.clientY);
       if (!hit) return;
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, hit };
@@ -489,7 +489,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const onMove = (e: PointerEvent) => {
       if (down?.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down = null;
-      if (e.pointerType !== "mouse" || e.buttons || blocked()) return;
+      if (e.pointerType !== "mouse" || e.buttons || entry || blocked()) return;
       const hit = aim(e.clientX, e.clientY);
       const k = hit && hit !== "pot" && hit.part === "leaf" ? hit.k : null;
       if (k !== null && k !== hovered && !acts.get(k)?.swing) sway1(k, 0.1 * (side = -side));
