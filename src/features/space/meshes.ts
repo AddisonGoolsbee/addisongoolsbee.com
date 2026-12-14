@@ -1,4 +1,4 @@
-import { rgb, type PaletteName } from "../../palette";
+import { berryPlanet, rgb, type PaletteName } from "../../palette";
 import { buildRock, hash, norm, spot, type Mesh, type V } from "../moon/mesh";
 
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -181,11 +181,11 @@ export const berryPlanetMesh = () =>
       detail: 1,
       bumps: 0.32,
       craters: [],
-      base: rgb("plum"),
-      floor: rgb("plum"),
+      base: rgb(berryPlanet.base),
+      floor: rgb(berryPlanet.base),
       paint: (dir) => {
         const k = hash(dir[0] * 5, dir[1] * 5, dir[2] * 5);
-        return k < 0.2 ? rgb("plum-deep") : k < 0.75 ? rgb("plum") : rgb("portal");
+        return k < 0.2 ? rgb(berryPlanet.deep) : k < 0.75 ? rgb(berryPlanet.base) : rgb(berryPlanet.light);
       },
     }),
     shardsMesh(
@@ -195,12 +195,12 @@ export const berryPlanetMesh = () =>
         { lat: -0.7, lon: -1.4, len: 0.36, width: 0.2, twist: 0.7 },
         { lat: 0.2, lon: 2.6, len: 0.45, width: 0.22, twist: 0.2 },
       ],
-      "berry",
+      berryPlanet.shard,
     ),
   );
 
 export const berryMoonletMesh = () =>
-  buildRock({ detail: 0, bumps: 0.3, craters: [], base: rgb("crystal"), floor: rgb("crystal") });
+  buildRock({ detail: 0, bumps: 0.3, craters: [], base: rgb(berryPlanet.moonlet), floor: rgb(berryPlanet.moonlet) });
 
 export const BULBS = 12;
 export const CHASE = 3;
@@ -228,8 +228,8 @@ function bulbs(pick: (i: number) => boolean, radius: number, size: number, color
 
 export const berryBeltMesh = () =>
   merge(
-    ringMesh({ segments: BULBS * 2, thickness: 0.12, bands: [[0.98, "ink", 1], [1.2, "ink", 1]] }),
-    bulbs(() => true, 1.24, 0.1, "dusk"),
+    ringMesh({ segments: BULBS * 2, thickness: 0.12, bands: [[0.98, berryPlanet.belt, 1], [1.2, berryPlanet.belt, 1]] }),
+    bulbs(() => true, 1.24, 0.1, berryPlanet.bulb),
   );
 
-export const berryLitMesh = (phase: number) => bulbs((i) => i % CHASE === phase, 1.25, 0.15, "cream");
+export const berryLitMesh = (phase: number) => bulbs((i) => i % CHASE === phase, 1.25, 0.15, berryPlanet.lit);
