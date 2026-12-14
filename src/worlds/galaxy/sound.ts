@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { createWorldAudio } from "../../engine/audio";
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
@@ -21,6 +22,7 @@ export function createSound() {
   };
 
   const envelope = (gain: GainNode, at: number, peak: number, attack: number, decay: number) => {
+    gain.gain.value = 0;
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.exponentialRampToValueAtTime(peak, at + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
@@ -32,12 +34,13 @@ export function createSound() {
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = from;
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(to, t + decay);
     const g = ctx.createGain();
     envelope(g, t, peak, attack, decay);
     o.connect(g).connect(master);
-    o.start(t);
+    o.start(quantumStart(ctx, t));
     o.stop(t + attack + decay + 0.05);
   };
 
@@ -83,11 +86,11 @@ export function createSound() {
     jump: () => tone("triangle", 330, 620, 0.215, 0.14, 0, 0.028),
     long: () => (tone("triangle", 280, 520, 0.207, 0.22, 0, 0.028), hiss(900, 2400, 0.082, 0.3)),
     high: () => tone("triangle", 300, 900, 0.179, 0.3, 0, 0.028),
-    spin: () => hiss(1200, 3200, 0.62, 0.28, 3),
+    spin: () => hiss(1100, 2400, 0.55, 0.28, 2),
     pound: () => tone("sine", 700, 260, 0.118, 0.18),
     slam: (k: number) => (tone("sine", 140, 50, 0.105 * k, 0.28), hiss(400, 120, 0.061 * k, 0.25)),
     kick: () => (tone("square", 420, 640, 0.2, 0.1), hiss(600, 1600, 0.15, 0.12)),
-    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(1.9, 0.375 * speed), 0.12),
+    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(1, 0.2 * speed), 0.2),
     bounce: () => tone("sine", 220, 880, 0.13, 0.35, 0.05),
     bloom: () => (tone("sine", 260, 1040, 0.114, 0.55), hiss(500, 3000, 0.031, 0.6)),
     lit: () => [0, 2, 4, 7].forEach((k, i) => tone("triangle", note(k, 392), note(k, 392), 0.106, 0.9, i * 0.09)),

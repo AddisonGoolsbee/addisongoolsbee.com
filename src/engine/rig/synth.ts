@@ -1,3 +1,4 @@
+import { quantumStart } from "../audio/oscillator";
 import { placeSound, type XYZ } from "../audio";
 
 export interface ToneOptions {
@@ -68,12 +69,13 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
       const dur = o.dur ?? 0.3;
       const osc = ctx.createOscillator();
       osc.type = o.type ?? "sine";
+      osc.frequency.value = freq;
       osc.frequency.setValueAtTime(freq, t);
       if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + dur);
       const g = ctx.createGain();
       envelope(g, o.gain ?? 0.2, t, o.attack ?? 0.005, dur);
       osc.connect(g).connect(b);
-      osc.start(t);
+      osc.start(quantumStart(ctx, t));
       osc.stop(t + dur + 0.05);
     },
     noise(o: NoiseOptions = {}) {

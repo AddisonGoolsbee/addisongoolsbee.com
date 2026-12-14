@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { siteAudio } from "../../engine/audio/context";
 
 export type Sound = ReturnType<typeof createSound>;
@@ -30,13 +31,15 @@ export function createSound() {
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     osc.type = type;
+    osc.frequency.value = freq;
     osc.frequency.setValueAtTime(freq, t);
     osc.frequency.exponentialRampToValueAtTime(end, t + dur);
+    env.gain.value = 0;
     env.gain.setValueAtTime(0.0001, t);
     env.gain.exponentialRampToValueAtTime(gain, t + 0.005);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(env).connect(out);
-    osc.start(t);
+    osc.start(quantumStart(ctx, t));
     osc.stop(t + dur + 0.02);
   };
 
