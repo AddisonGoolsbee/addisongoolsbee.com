@@ -1,11 +1,10 @@
 import { Group, Quaternion, Vector3, type Mesh, type Object3D } from "three";
-import { convexObject, dominantField, type Body, type BodyOptions, type CharacterController, type GravityField, type Moves, type TriMesh, type World } from "../../../engine/physics3d";
+import { convexObject, solveLaunch, type Body, type BodyOptions, type CharacterController, type Moves, type TriMesh, type World, type Zone } from "../../../engine/physics3d";
 import type { Interact, Target } from "../../../engine/interact";
 import type { Look } from "../../../engine/look";
 import { createJug, type Jug } from "../../../engine/props/jug";
 import { disposeTree } from "../../../engine/style";
 import { pocket } from "../../../pocket";
-import { aim } from "./aim";
 import { beaconMesh, bloomMesh, glintMesh, orient, type Kit } from "./art";
 import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Piece, Planet, Spot } from "./types";
 
@@ -49,11 +48,12 @@ export function createRuntime(o: RuntimeOptions) {
   }
 }
 
+const STEER = 0.2;
 const flightTime = (a: Vector3, b: Vector3) => Math.min(3.4, Math.max(1.6, a.distanceTo(b) / 12));
 
 export function* buildRuntime(o: RuntimeOptions) {
   const { world, character, moves, kit } = o;
-  const owner: string[] = [];
+  const owner = new Map<Zone, string>();
   const spots = new Map<string, Spot & { planet: string }>();
   const blooms: (Bloom & { view: ReturnType<typeof bloomMesh>; press: number; under: boolean })[] = [];
   const beacons: (Beacon & { view: ReturnType<typeof beaconMesh>; glow: number })[] = [];
@@ -81,7 +81,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   let last = o.planets[0].id;
   let checkpoint: Record<string, string> = {};
   let lostT = 0;
-  let flight: (Bloom & { left: number }) | null = null;
+  let flight: (Bloom & { left: number; steer: number }) | null = null;
   let dying = -1;
   let deathReason = "";
 
@@ -99,10 +99,10 @@ export function* buildRuntime(o: RuntimeOptions) {
       moves,
       interact: o.interact,
       look: o.look,
-      field(f: GravityField) {
-        world.fields.push(f);
-        owner.push(planet.id);
-        return f;
+      zone(z) {
+        world.zones.push(z);
+        owner.set(z, planet.id);
+        return z;
       },
       body(opts: BodyOptions) {
         return world.add(opts);
@@ -257,8 +257,8 @@ export function* buildRuntime(o: RuntimeOptions) {
   };
 
   const ownerAt = (p: Vector3) => {
-    const i = dominantField(world.fields, p);
-    return i < 0 ? "space" : owner[i];
+    const z = world.zoneAt(p);
+    return z ? owner.get(z)! : "space";
   };
 
   const spotOf = (id: string) => {
@@ -277,6 +277,8 @@ export function* buildRuntime(o: RuntimeOptions) {
     flight = null;
   };
 
+  const aimOf = (to: Spot) => to.at.clone().addScaledVector(to.up, character.ride - 0.25);
+
   const fly = (b: Bloom, from: Vector3) => {
     const to = spotOf(b.to);
     const time = b.time || flightTime(from, to.at);
@@ -285,10 +287,10 @@ export function* buildRuntime(o: RuntimeOptions) {
       o.onFly({ ...b, time: 0 });
       return;
     }
-    const v = aim(world.fields, from, to.at.clone().addScaledVector(to.up, character.ride - 0.25), time, world.fixed / world.substeps);
+    const v = solveLaunch(world.zones, from, aimOf(to), time, world.fixed / world.substeps);
     character.launch(v, (time - 2 / 60) / 0.85);
     moves.launched();
-    flight = { ...b, time, left: time };
+    flight = { ...b, time, left: time, steer: STEER };
     o.onFly(flight);
   };
 
@@ -338,6 +340,11 @@ export function* buildRuntime(o: RuntimeOptions) {
     for (const s of steps) s.fn({ h, t });
     if (flight) {
       flight.left -= h;
+      flight.steer -= h;
+      if (flight.steer <= 0 && flight.left > STEER * 2 && !character.grounded) {
+        flight.steer = STEER;
+        character.body.velocity.copy(solveLaunch(world.zones, p, aimOf(spotOf(flight.to)), flight.left, world.fixed / world.substeps));
+      }
       if (flight.left <= 0 || (character.grounded && flight.left < flight.time * 0.5)) {
         const to = spotOf(flight.to);
         if (character.feet.distanceTo(to.at) < SETTLE) {
@@ -389,7 +396,7 @@ export function* buildRuntime(o: RuntimeOptions) {
     }
     for (const j of jugs) {
       const b = j.jug.body;
-      const far = !b.held && (b.position.length() > FAR || dominantField(world.fields, b.position) < 0);
+      const far = !b.held && (b.position.length() > FAR || !world.zoneAt(b.position));
       j.lost = far ? j.lost + h : 0;
       if (j.lost < 5) continue;
       b.teleport(j.home, j.turn);

@@ -1,14 +1,14 @@
 import { Object3D, Quaternion, Vector3 } from "three";
 import { Body, type BodyOptions } from "./body";
 import { bodyHull, hullHull, reduce, roundedPair, segment, segmentHull, type Collision, type WorldHull } from "./collide";
-import { gravityAt, type GravityField } from "./gravity";
+import { gravityAt, zoneAt, type Zone } from "./gravity";
 import { rayBox, rayCapsule, rayHull, raySphere } from "./raycast";
 import { buildManifold, prepare, solvePosition, solveSpring, solveVelocity, type Manifold, type Spring } from "./solver";
 import { sphere } from "./shapes";
 import { triangleScratch, TriMesh } from "./terrain";
 
 export interface WorldOptions {
-  gravity?: GravityField[];
+  gravity?: Zone[];
   step?: number;
   substeps?: number;
   iterations?: number;
@@ -44,7 +44,7 @@ export class World {
   readonly bodies: Body[] = [];
   readonly meshes: { mesh: TriMesh; body: Body }[] = [];
   readonly springs = new Set<Spring>();
-  fields: GravityField[];
+  zones: Zone[];
   readonly fixed: number;
   readonly substeps: number;
   iterations: number;
@@ -67,7 +67,7 @@ export class World {
   private probe = new Body({ shape: sphere(0.1), kind: "kinematic" });
 
   constructor(o: WorldOptions = {}) {
-    this.fields = o.gravity ?? [];
+    this.zones = o.gravity ?? [];
     this.fixed = o.step ?? 1 / 60;
     this.substeps = o.substeps ?? 2;
     this.iterations = o.iterations ?? 8;
@@ -164,7 +164,11 @@ export class World {
   }
 
   gravityAt(p: Vector3, out = new Vector3()) {
-    return gravityAt(this.fields, p, out);
+    return gravityAt(this.zones, p, out);
+  }
+
+  zoneAt(p: Vector3) {
+    return zoneAt(this.zones, p);
   }
 
   contacts(body: Body) {

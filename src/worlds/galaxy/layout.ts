@@ -25,8 +25,8 @@ export const EWER = { center: vec(20, -52, 10), radius: 5 };
 export const TIDE = { center: vec(-30, -60, 22), radius: 4 };
 export const HUSH = { center: vec(0, -84, -14), radius: 7 };
 
-export const MOTE = { center: vec(22, 26, -16), radius: 1.6 };
-export const LULL = { center: vec(-14, 30, 22), radius: 2.2 };
+export const MOTE = { center: vec(22, 26, -16), radius: 2.8 };
+export const LULL = { center: vec(-14, 30, 22), radius: 3.6 };
 
 export const DIVOT = { center: vec(46, 36, 20), radius: 3 };
 export const YONDER = { center: vec(-60, 50, 36), radius: 2.2 };

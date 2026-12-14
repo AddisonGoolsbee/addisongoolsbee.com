@@ -10,8 +10,17 @@ const rig = (page: Page) => page.getByTestId("backstage");
 const portraitsSettled = (page: Page) =>
   page.waitForFunction(() => [...document.querySelectorAll("img.animate-slide-up")].every((img) => img.hasAttribute("data-settled") || img.getAnimations().length === 0));
 
+const cardSettled = async (page: Page) => {
+  await page.waitForFunction(() => {
+    for (let el = document.querySelector('[data-testid="blurb"]'); el; el = el.parentElement) if (el.getAnimations().some((a) => a.playState === "running")) return false;
+    return true;
+  });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+};
+
 const signature = async (page: Page) => {
   await portraitsSettled(page);
+  await cardSettled(page);
   return page.evaluate(() => {
     const swaying: Record<string, string[]> = { path: ["d"], circle: ["cx", "cy", "opacity"], g: ["transform"], button: ["style"] };
     const live = (el: Element) => (el.closest("[data-collapse=cord]") ? swaying[el.tagName.toLowerCase()] ?? [] : []);

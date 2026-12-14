@@ -1,8 +1,8 @@
 import { Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, TorusGeometry, Vector3 } from "three";
-import { planet, sphere, type Body } from "../../../engine/physics3d";
+import { sphere, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, rock } from "../../../engine/style";
 import { orient } from "../kit/art";
-import { PULL, beside, facing, lift, mix, on } from "../kit/place";
+import { G, beside, facing, lift, mix, on } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { CRUMBLE, LODESTONE, TICK, WICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
@@ -51,7 +51,7 @@ export const tick: Planet = {
   size: r,
   dark: true,
   build(b) {
-    b.field(planet(c, r + 12, PULL, r + 24, "tick"));
+    b.zone(zone.sphere(c, r, { g: G, range: 24, name: "tick" }));
     b.still(sphere(r), c);
     const dark = darkness(b, c, r + 18);
     const g = rock(r, 14.4, 2, 0.04, 1);

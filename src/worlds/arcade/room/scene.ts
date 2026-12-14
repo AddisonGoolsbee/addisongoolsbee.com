@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CharacterController, Grabber, TriMesh, World, box, planet, sphere, uniform, type Body } from "../../../engine/physics3d";
+import { CharacterController, Grabber, TriMesh, World, box, sphere, zone, type Body } from "../../../engine/physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
 import { createInteract } from "../../../engine/interact";
 import { holdAudio } from "../../../engine/audio";
@@ -92,12 +92,9 @@ export function createRoom(o: RoomOptions) {
   const sound = createRoomSound();
   moonlight(scene, { sun: 2.1, sky: 1.6 });
 
-  const shelter = new THREE.Box3(new THREE.Vector3(...SHELTER.min), new THREE.Vector3(...SHELTER.max));
+  const shelter = new THREE.Box3(new THREE.Vector3(...SHELTER.min), new THREE.Vector3(...SHELTER.max)).expandByScalar(SHELTER.reach);
   const physics = new World({
-    gravity: [
-      uniform(new THREE.Vector3(0, -9.81, 0), shelter, SHELTER.falloff),
-      planet(new THREE.Vector3(...planetCenter()), PLANET.radius + PLANET.ground, 9.81, PLANET.radius * 4, "berry", undefined, shelter, SHELTER.falloff),
-    ],
+    gravity: [zone.plane(new THREE.Vector3(0, -9.81, 0), shelter, { priority: 1 }), zone.sphere(new THREE.Vector3(...planetCenter()), PLANET.radius, { g: 9.81, range: PLANET.radius * 3, name: "berry" })],
   });
   const under = new THREE.DirectionalLight("#c4d4ff", 1.5);
   under.position.set(0.3, -1, 0.2);
@@ -269,7 +266,8 @@ export function createRoom(o: RoomOptions) {
     new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
   );
   coin.visible = false;
-  scene.add(buildPlanet(physics), buildFarSide(physics, kit.glow), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
+  const planetBody = buildPlanet(physics);
+  scene.add(planetBody.group, buildFarSide(physics, kit.glow), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
 
   const scores = { ...o.scores };
   const dates = { ...o.dates };
@@ -679,6 +677,7 @@ export function createRoom(o: RoomOptions) {
     }
     door?.update(time, o.calm ? 2 : 20, edgeOpen("berry-launch", "arcade"));
     sky.update(time);
+    planetBody.update(time, o.calm);
     sign.material.opacity = o.calm ? 1 : time < 1.7 ? (time < 0.5 ? 0 : Math.sin(time * 47) > 0.2 ? 1 : 0.15) : 0.92 + 0.08 * Math.sin(time * 9);
   }
 

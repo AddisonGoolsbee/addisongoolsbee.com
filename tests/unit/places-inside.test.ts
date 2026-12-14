@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { CharacterController, fieldAt, spin } from "../../src/engine/physics3d";
+import { CharacterController, probe, zone } from "../../src/engine/physics3d";
 import { BUBBLE, G, OMEGA, R_WATER, Z_CAP, inward, phiOf, rOf, radial } from "../../src/worlds/inside/layout";
 import { createPhysics, stepBubbles } from "../../src/worlds/inside/physics";
 
@@ -10,8 +10,9 @@ const run = (seconds: number, step: (h: number) => void) => {
 
 describe("spin gravity", () => {
   it("pulls straight away from the axis at omega squared r", () => {
-    const f = spin(new Vector3(), new Vector3(0, 0, 1), 2);
-    const g = fieldAt(f, new Vector3(3, 0, 7), new Vector3());
+    const f = zone.spin(new Vector3(), new Vector3(0, 0, 1), 2);
+    const g = new Vector3();
+    probe(f, new Vector3(3, 0, 7), g);
     expect(g.x).toBeCloseTo(12, 6);
     expect(g.y).toBeCloseTo(0, 6);
     expect(g.z).toBeCloseTo(0, 6);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { box, planet, sphere, uniform, World as Physics, type Body, type GravityField } from "../../engine/physics3d";
+import { aimPlane, box, sphere, zone, World as Physics, type Body, type Zone } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
 import type { Interact } from "../../engine/interact";
 import { absolute, frameOf, relative, type Pose } from "../../engine/portals";
@@ -171,18 +171,18 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
 
   const gardenBox = gardenRegion(GARDEN_DOOR);
   gardenBox.min.x = 6.55;
-  const stationFields: GravityField[] = [
-    uniform(new THREE.Vector3(0, -G, 0), region([-6.5, -1, -38], [6.5, 5.2, 8.5]), 0.05),
-    uniform(new THREE.Vector3(0, -G, 0), region([-8.2, -1, -12.6], [-6.5, 3, -9]), 0.05),
-    uniform(new THREE.Vector3(0, -G, 0), region([-9.38, -1, -21.4], [-6.5, 3, -18.6]), 0.05),
-    uniform(new THREE.Vector3(0, -G, 0), region([6.5, -1, -21.6], [9.38, 3, -18.4]), 0.05),
-    uniform(new THREE.Vector3(0, -G, 0), region([-8.8, -1, -34.2], [-6.5, 3, -31.8]), 0.05),
-    uniform(new THREE.Vector3(0, -G, 0), gardenBox, 0.05),
+  const stationZones: Zone[] = [
+    zone.plane(new THREE.Vector3(0, -G, 0), region([-6.5, -1, -38], [6.5, 5.2, 8.5]), { priority: 2 }),
+    zone.plane(new THREE.Vector3(0, -G, 0), region([-8.2, -1, -12.6], [-6.5, 3, -9]), { priority: 2 }),
+    zone.plane(new THREE.Vector3(0, -G, 0), region([-9.38, -1, -21.4], [-6.5, 3, -18.6]), { priority: 2 }),
+    zone.plane(new THREE.Vector3(0, -G, 0), region([6.5, -1, -21.6], [9.38, 3, -18.4]), { priority: 2 }),
+    zone.plane(new THREE.Vector3(0, -G, 0), region([-8.8, -1, -34.2], [-6.5, 3, -31.8]), { priority: 2 }),
+    zone.plane(new THREE.Vector3(0, -G, 0), gardenBox, { priority: 2 }),
   ];
   const cubeG = new THREE.Vector3(0, 0, 0);
-  const cubeField = uniform(cubeG, region(CUBE.min, CUBE.max), 0.05);
-  const moonField = planet(new THREE.Vector3(...CUBE_CENTER), 1.5, G, 9, "pocket moon");
-  const physics = new Physics({ gravity: [...stationFields, cubeField] });
+  const cubeZone = zone.plane(cubeG, region(CUBE.min, CUBE.max));
+  const moonZone = zone.sphere(new THREE.Vector3(...CUBE_CENTER), 1.5, { g: G, range: 5.5, priority: 1, name: "pocket moon" });
+  const physics = new Physics({ gravity: [...stationZones, cubeZone] });
 
   const addStatic = (c: Collider) =>
     physics.add({
@@ -776,6 +776,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       cubeG.set(0, 0, 0);
     } else if (floor && grid.on.gravity) cubeG.set(...DOWN[floor]).multiplyScalar(G);
     else cubeG.set(0, 0, 0);
+    aimPlane(cubeZone, cubeG);
 
     const lodgerSense = { player: [ax, feetNow.y, az] as V3, playerSpeed: c.body.velocity.length(), dark: lit.value < 0.5, food: pocket.held() === ITEM.ration };
     stepLodger(lodger, lodgerSense, { min: BAY.min, max: BAY.max }, dt);
@@ -839,11 +840,11 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     if (cradled !== moonOn) {
       moonOn = cradled;
       if (moonOn) {
-        physics.fields = [...stationFields, cubeField, moonField];
+        physics.zones = [...stationZones, cubeZone, moonZone];
         moonBody = physics.add({ shape: sphere(1.5), kind: "static", position: new THREE.Vector3(...CUBE_CENTER) });
         play("spin");
       } else {
-        physics.fields = [...stationFields, cubeField];
+        physics.zones = [...stationZones, cubeZone];
         if (moonBody) physics.remove(moonBody);
         moonBody = null;
         play("whoosh");

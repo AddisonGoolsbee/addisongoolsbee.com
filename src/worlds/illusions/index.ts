@@ -1,7 +1,7 @@
 import { Box3, Group, Quaternion, Vector3, type Matrix4 } from "three";
 import { createSynth } from "../../engine/rig/synth";
 import { createJug, type Jug } from "../../engine/props/jug";
-import { uniform } from "../../engine/physics3d";
+import { zone } from "../../engine/physics3d";
 import { disposeTree } from "../../engine/style";
 import type { Ctx, Host, Room } from "./context";
 import { buildAtrium } from "./atrium";
@@ -87,11 +87,9 @@ export function* buildIllusions(o: IllusionsOptions) {
 
   const box = new Box3();
   for (const x of [SHELL.x0, SHELL.x1]) for (const y of [SHELL.bottom, SHELL.top]) for (const z of [SHELL.z0, SHELL.z1]) box.expandByPoint(space.point(new Vector3(x, y, z)));
-  const centre = box.getCenter(new Vector3());
-  const extra = new Vector3(0, -GRAVITY, 0).applyQuaternion(space.q).sub(host.world.gravityAt(centre));
-  const field = uniform(extra, box, 0.3);
-  host.world.fields.push(field);
-  cleanups.push(() => host.world.fields.splice(host.world.fields.indexOf(field), 1));
+  const field = zone.plane(new Vector3(0, -GRAVITY, 0).applyQuaternion(space.q), box.clone().expandByScalar(0.15), { priority: 4, name: "illusions" });
+  host.world.zones.push(field);
+  cleanups.push(() => host.world.zones.splice(host.world.zones.indexOf(field), 1));
 
   const ctx: Ctx = {
     host,
@@ -144,8 +142,8 @@ export function* buildIllusions(o: IllusionsOptions) {
     putJug: (name: string, x: number, y: number, z: number, tilt = 0) =>
       jugs.find((j) => j.body.name === name)!.body.teleport(new Vector3(x, y, z), tilt ? space.turn(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), tilt)) : undefined),
     abandon: (steps: number) => {
-      const world = host.world as unknown as { bodies: unknown[]; fields: unknown[]; stepListeners: Set<unknown>; stepEndListeners: Set<unknown> };
-      const count = () => ({ bodies: world.bodies.length, fields: world.fields.length, steps: world.stepListeners.size + world.stepEndListeners.size, scene: host.scene.children.length });
+      const world = host.world as unknown as { bodies: unknown[]; zones: unknown[]; stepListeners: Set<unknown>; stepEndListeners: Set<unknown> };
+      const count = () => ({ bodies: world.bodies.length, zones: world.zones.length, steps: world.stepListeners.size + world.stepEndListeners.size, scene: host.scene.children.length });
       const before = count();
       const owned: (() => void)[] = [];
       const build = buildIllusions({ ...o, own: (fn) => owned.push(fn) });

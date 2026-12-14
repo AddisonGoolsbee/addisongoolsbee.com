@@ -1,10 +1,10 @@
 import { ConeGeometry, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector3 } from "three";
-import { planet, sphere } from "../../../engine/physics3d";
+import { sphere, zone } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, rock } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { GALAXY_SKY_PLACES, registerSky } from "../../../pocket/sky";
 import { lampMaterial, orient, type LampMaterial } from "../kit/art";
-import { HOLD, PULL, RANGE, beside, facing, mix, on, toward } from "../kit/place";
+import { G, RANGE, beside, facing, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { INKWELL, LODESTONE, WICK } from "../layout";
 
@@ -19,7 +19,7 @@ export const inkwell: Planet = {
     registerSky(pocket);
     const c = INKWELL.center;
     const r = INKWELL.radius;
-    b.field(planet(c, r + HOLD, PULL, r + RANGE, "inkwell"));
+    b.zone(zone.sphere(c, r, { g: G, range: RANGE, name: "inkwell" }));
     b.still(sphere(r), c);
     const lamps: LampMaterial[] = [];
     const g = rock(r, 7.7, 2, 0.04, 1);

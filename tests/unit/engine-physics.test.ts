@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { BoxGeometry, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import { HAND, createHand, handUse, inHand, onHandUse } from "../../src/engine/hand";
-import { Body, GRAB, Grabber, TriMesh, World, box, capsule, convex, sphere, uniform } from "../../src/engine/physics3d";
+import { Body, GRAB, Grabber, TriMesh, World, box, capsule, convex, sphere, zone } from "../../src/engine/physics3d";
 import { REACH } from "../../src/engine/reach";
 
 const G = new Vector3(0, -9.81, 0);
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 function world() {
-  const w = new World({ gravity: [uniform(G.clone())] });
+  const w = new World({ gravity: [zone.plane(G.clone())] });
   w.add({ shape: box(40, 1, 40), kind: "static", position: v(0, -0.5, 0), friction: 0.8 });
   return w;
 }
@@ -43,7 +43,7 @@ describe("fixed timestep", () => {
   });
 
   it("interpolates between the last two poses", () => {
-    const w = new World({ gravity: [uniform(G.clone())] });
+    const w = new World({ gravity: [zone.plane(G.clone())] });
     const b = w.add({ shape: sphere(0.1), position: v(0, 10, 0), linearDamping: 0 });
     w.step(1 / 60 + 1 / 120);
     const p = new Vector3();
@@ -53,7 +53,7 @@ describe("fixed timestep", () => {
   });
 
   it("falls like a body under gravity", () => {
-    const w = new World({ gravity: [uniform(G.clone())] });
+    const w = new World({ gravity: [zone.plane(G.clone())] });
     const b = w.add({ shape: sphere(0.1), position: v(0, 100, 0), linearDamping: 0 });
     run(w, 1);
     expect(b.position.y).toBeCloseTo(100 - 0.5 * 9.81, 1);
@@ -110,7 +110,7 @@ describe("contacts", () => {
 
   it("holds a box on a gentle ramp with friction and lets a slick one slide", () => {
     const result = (friction: number) => {
-      const w = new World({ gravity: [uniform(G.clone())] });
+      const w = new World({ gravity: [zone.plane(G.clone())] });
       const tilt = new Quaternion().setFromAxisAngle(v(0, 0, 1), (20 * Math.PI) / 180);
       w.add({ shape: box(10, 1, 4), kind: "static", quaternion: tilt, friction: 1 });
       const up = v(0, 1, 0).applyQuaternion(tilt);
@@ -157,7 +157,7 @@ describe("contacts", () => {
   });
 
   it("keeps bodies on a heightfield", () => {
-    const w = new World({ gravity: [uniform(G.clone())] });
+    const w = new World({ gravity: [zone.plane(G.clone())] });
     const ground = TriMesh.heightfield((x, z) => Math.sin(x * 0.5) * 0.5 + Math.cos(z * 0.4) * 0.3, { size: 20, segments: 20 });
     w.addMesh(ground);
     const ball = w.add({ shape: sphere(0.25), position: v(1, 3, 1), mass: 1 });

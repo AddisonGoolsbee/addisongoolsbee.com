@@ -1,5 +1,5 @@
 import type { Group, Object3D, Quaternion, Vector3 } from "three";
-import type { Body, BodyOptions, CharacterController, GravityField, Moves, Shape, TriMesh, World } from "../../../engine/physics3d";
+import type { Body, BodyOptions, CharacterController, Moves, Shape, TriMesh, World, Zone } from "../../../engine/physics3d";
 import type { Interact, Target } from "../../../engine/interact";
 import type { Jug } from "../../../engine/props/jug";
 import type { Look } from "../../../engine/look";
@@ -93,7 +93,7 @@ export interface Builder {
   readonly moves: Moves;
   readonly interact: Interact;
   readonly look: Look;
-  field(f: GravityField): GravityField;
+  zone<Z extends Zone>(z: Z): Z;
   body(o: BodyOptions): Body;
   still(shape: Shape, position: Vector3, quaternion?: Quaternion, o?: Partial<BodyOptions>): Body;
   mesh(m: TriMesh): TriMesh;

@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, type Object3D } from "three";
-import { CharacterController, Grabber, World, type Body, type ControllerOptions, type GravityField } from "../physics3d";
+import { CharacterController, Grabber, World, type Body, type ControllerOptions, type Zone } from "../physics3d";
 import { Controls, Look, bindLook, createTouchControls } from "../look";
 import { createInteract, type Source } from "../interact";
 import { createRenderer, disposeShared, disposeTree, fit } from "../style";
@@ -13,7 +13,7 @@ export interface Carry {
 export interface RigOptions {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
-  gravity: GravityField[];
+  gravity: Zone[];
   feet: Vector3;
   up?: Vector3;
   forward?: Vector3;

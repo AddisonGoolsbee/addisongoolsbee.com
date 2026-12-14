@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { CharacterController, Moves, World, box, planet, sphere, uniform, type MoveInput, type MoveKind } from "../../src/engine/physics3d";
+import { CharacterController, Moves, World, box, sphere, type MoveInput, type MoveKind, zone } from "../../src/engine/physics3d";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 function setup(walls = false) {
-  const w = new World({ gravity: [uniform(v(0, -13, 0))] });
+  const w = new World({ gravity: [zone.plane(v(0, -13, 0))] });
   w.add({ shape: box(80, 1, 80), kind: "static", position: v(0, -0.5, 0) });
   if (walls) w.add({ shape: box(20, 20, 1), kind: "static", position: v(0, 10, -4) });
   const c = new CharacterController(w, { position: v(0, 0, 0), speed: 5.5, sprint: 1.5, jump: 7 });
@@ -113,8 +113,8 @@ describe("platformer moves", () => {
     expect(s.c.body.velocity.y).toBeGreaterThan(4);
   });
 
-  it("works on a small planet, where up is wherever the planet is", () => {
-    const w = new World({ gravity: [planet(v(0, 0, 0), 3, 13, 12)] });
+  it("works on a small where up is wherever the planet is", () => {
+    const w = new World({ gravity: [zone.sphere(v(0, 0, 0), 3, { g: 13, range: 9 })] });
     w.add({ shape: sphere(3), kind: "static", position: v(0, 0, 0) });
     const c = new CharacterController(w, { position: v(3, 0, 0), up: v(1, 0, 0), forward: v(0, 0, -1), jump: 7 });
     const m = new Moves(c);

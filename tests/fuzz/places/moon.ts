@@ -1,7 +1,6 @@
 import { Vector3 } from "three";
 import { buildMoon } from "../../../src/worlds/moon/engine";
 import { CARD_DIR, HATCH, HENGE, RADIUS, surfaceRadius } from "../../../src/worlds/moon/terrain";
-import { MOON_HOLD } from "../../../src/worlds/moon/physics";
 import { BEACON } from "../../../src/worlds/lighthouse/routes";
 import { grant, KEYS } from "../../../src/secrets/keys";
 import type { Build } from "../../../src/engine/realm";
@@ -28,7 +27,7 @@ export function insideMoon(feet: Vector3) {
   if (column(feet, signBase, hengeUp, 1.6, 1, BEACON.cut + 8)) return true;
   const dir = feet.clone().divideScalar(r);
   const s = surfaceRadius([dir.x, dir.y, dir.z]);
-  return r > s - 1.2 && r < MOON_HOLD;
+  return r > s - 1.2 && r < 120;
 }
 
 export const grantAll = () => grant(...KEYS);

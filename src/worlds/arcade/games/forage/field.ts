@@ -1,7 +1,7 @@
 import { Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type WebGLRenderer } from "three";
 import { createInteract, type Interact } from "../../../../engine/interact";
 import { Controls, Look, bindLook, createTouchControls, type LookBinding, type TouchControls } from "../../../../engine/look";
-import { CharacterController, Grabber, TriMesh, World, box, capsule, convexObject, sphere, uniform, type Body, type Shape } from "../../../../engine/physics3d";
+import { CharacterController, Grabber, TriMesh, World, box, capsule, convexObject, sphere, zone, type Body, type Shape } from "../../../../engine/physics3d";
 import { disposeTree, moonlight, toon } from "../../../../engine/style";
 import { Atmosphere } from "./atmosphere";
 import { Bruises } from "./bruise";
@@ -62,7 +62,7 @@ const START = new Vector3(0, 0, 1.2);
 export class Field {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(70, 1, 0.05, 140);
-  readonly world = new World({ gravity: [uniform(new Vector3(0, -9.81, 0))] });
+  readonly world = new World({ gravity: [zone.plane(new Vector3(0, -9.81, 0))] });
   readonly look = new Look({ pitch: -0.25 });
   readonly controls = new Controls();
   readonly character: CharacterController;

@@ -24,7 +24,7 @@ export function createSound() {
     const drone2 = ctx.createOscillator();
     drone2.frequency.value = 43.6;
     const droneGain = ctx.createGain();
-    droneGain.gain.value = 0.015;
+    droneGain.gain.value = 0.024;
     drone.connect(droneGain);
     drone2.connect(droneGain);
     droneGain.connect(master);
@@ -80,9 +80,9 @@ export function createSound() {
 
   return {
     unlock: ensure,
-    ratchet: () => burst(2600, 9, 0.12, 0.03),
+    ratchet: () => burst(2600, 3, 0.7, 0.03),
     turning(level: number) {
-      if (ctx && rumble) rumble.gain.setTargetAtTime(Math.min(0.076, level * 0.18), ctx.currentTime, 0.1);
+      if (ctx && rumble) rumble.gain.setTargetAtTime(Math.min(0.112, level * 0.27), ctx.currentTime, 0.1);
     },
     creak: (pitch: number) => tone(180 + pitch * 60, 140 + pitch * 40, 0.28, 0.25, "sawtooth"),
     balanced: () => {

@@ -2,7 +2,7 @@ import { palette } from "../../../../palette";
 import type { ArcadeMount } from "../../types";
 import { createBot } from "./bots";
 import { createView, FONT } from "./render";
-import { create, mulberry32, STEP, step, take, W, H, type Input, type Sim } from "./sim";
+import { arena, create, mulberry32, STEP, step, take, W, type Input, type Sim } from "./sim";
 import { voice } from "./sound";
 
 type State = "ready" | "playing" | "paused" | "over";
@@ -111,21 +111,24 @@ const mount: ArcadeMount = (root, host) => {
       t: String(Math.floor(sim.t)),
       frame: String(frames),
       paused: String(state === "paused"),
+      arena: `${shown().w}:${shown().h}`,
     };
     for (const [key, value] of Object.entries(data)) if (el.dataset[key] !== value) el.dataset[key] = value;
     canvas.style.cursor = state === "playing" ? "crosshair" : "";
   };
 
+  const shown = () => (state === "ready" ? demo : sim);
+
   const toWorld = (cx: number, cy: number) => {
     const rect = canvas.getBoundingClientRect();
-    const { k, ox, oy } = view.layout(cw, chh);
+    const { k, ox, oy } = view.layout(cw, chh, shown());
     const lx = ((cx - rect.left) / rect.width) * cw;
     const ly = ((cy - rect.top) / rect.height) * chh;
     return { x: (lx - ox) / k, y: (ly - oy) / k, lx, ly };
   };
 
   const begin = () => {
-    sim = create((Math.random() * 2 ** 31) | 0);
+    sim = create((Math.random() * 2 ** 31) | 0, arena(cw, chh));
     view.reset();
     bestBefore = best;
     state = "playing";
@@ -263,37 +266,38 @@ const mount: ArcadeMount = (root, host) => {
   };
 
   const overlay = () => {
-    const { k, ox, oy } = view.layout(cw, chh);
+    const s = shown();
+    const { k, ox, oy } = view.layout(cw, chh, s);
     ctx.save();
     ctx.translate(ox, oy);
     ctx.scale(k, k);
     if (state === "ready") {
       ctx.globalAlpha = 0.45;
       ctx.fillStyle = palette.space;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, s.w, s.h);
       ctx.globalAlpha = 1;
-      card(ctx, W / 2, H / 2, 400, 220);
-      label(ctx, "Tidewarden", W / 2, H / 2 - 56, 46, palette.turquoise);
-      label(ctx, "Light the beacons. Grab the gold shards.", W / 2, H / 2 - 10, 17, palette.ink, "center", 600);
-      label(ctx, best > 0 ? `Best ${best.toLocaleString("en-US")}` : "WASD move · mouse aim · click fire · X bomb", W / 2, H / 2 + 20, 15, palette["gold-deep"], "center", 700);
-      pill(ctx, host.touch ? "Tap to start" : "Space to start", W / 2, H / 2 + 83, 18, palette.gold, palette.ink);
+      card(ctx, s.w / 2, s.h / 2, 400, 220);
+      label(ctx, "Tidewarden", s.w / 2, s.h / 2 - 56, 46, palette.turquoise);
+      label(ctx, "Light the beacons. Grab the gold shards.", s.w / 2, s.h / 2 - 10, 17, palette.ink, "center", 600);
+      label(ctx, best > 0 ? `Best ${best.toLocaleString("en-US")}` : "WASD move · mouse aim · click fire · X bomb", s.w / 2, s.h / 2 + 20, 15, palette["gold-deep"], "center", 700);
+      pill(ctx, host.touch ? "Tap to start" : "Space to start", s.w / 2, s.h / 2 + 83, 18, palette.gold, palette.ink);
     } else if (state === "paused") {
       ctx.globalAlpha = 0.55;
       ctx.fillStyle = palette.space;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, s.w, s.h);
       ctx.globalAlpha = 1;
-      card(ctx, W / 2, H / 2, 360, 180);
-      label(ctx, "Paused", W / 2, H / 2 - 36, 38, palette.turquoise);
-      pill(ctx, host.touch ? "Tap to resume" : "Space to resume", W / 2, H / 2 + 63, 16, palette.gold, palette.ink);
+      card(ctx, s.w / 2, s.h / 2, 360, 180);
+      label(ctx, "Paused", s.w / 2, s.h / 2 - 36, 38, palette.turquoise);
+      pill(ctx, host.touch ? "Tap to resume" : "Space to resume", s.w / 2, s.h / 2 + 63, 16, palette.gold, palette.ink);
     } else if (state === "over") {
       const t = Math.min(1, (performance.now() - overAt) / 500);
       const pop = host.reducedMotion ? 1 : 0.7 + 0.3 * t + Math.sin(t * Math.PI) * 0.08;
       ctx.globalAlpha = 0.55 * t;
       ctx.fillStyle = palette.space;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, s.w, s.h);
       ctx.globalAlpha = 1;
       ctx.save();
-      ctx.translate(W / 2, H / 2);
+      ctx.translate(s.w / 2, s.h / 2);
       ctx.scale(pop, pop);
       card(ctx, 0, 0, 380, 300);
       label(ctx, "Hull breached", 0, -104, 20, palette.berry, "center", 700);
@@ -328,7 +332,7 @@ const mount: ArcadeMount = (root, host) => {
       step(demo, demoBot.input(demo));
       view.events(take(demo), demo);
       if (demo.over || demo.t > 90) {
-        demo = create((Math.random() * 2 ** 31) | 0);
+        demo = create((Math.random() * 2 ** 31) | 0, arena(cw, chh));
         demoBot = createBot("competent", mulberry32((Math.random() * 1e9) | 0));
       }
       view.frame(ctx, cw, chh, demo, dt, true);
@@ -344,6 +348,8 @@ const mount: ArcadeMount = (root, host) => {
     dpr = Math.min(window.devicePixelRatio, 2);
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(chh * dpr);
+    const size = arena(cw, chh);
+    if (state === "ready" && (size.w !== demo.w || size.h !== demo.h)) demo = create((Math.random() * 2 ** 31) | 0, size);
   };
   const ro = new ResizeObserver(resize);
   ro.observe(root);

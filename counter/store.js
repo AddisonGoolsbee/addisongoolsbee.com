@@ -30,13 +30,13 @@ export function openStore(file) {
       const counter = data.counters[key];
       return counter.seed + counter.hits;
     },
-    hit(key) {
+    hit(key, fives = 1) {
       const counter = data.counters[key];
-      counter.hits++;
+      counter.hits += fives;
       try {
         save();
       } catch (err) {
-        counter.hits--;
+        counter.hits -= fives;
         throw err;
       }
       return counter.seed + counter.hits;

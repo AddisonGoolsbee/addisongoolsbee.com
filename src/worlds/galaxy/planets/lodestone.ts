@@ -1,13 +1,13 @@
 import { Mesh, OctahedronGeometry, Vector3 } from "three";
-import { planet, sphere } from "../../../engine/physics3d";
+import { sphere, zone } from "../../../engine/physics3d";
 import { color, hash, paint, rock } from "../../../engine/style";
 import { orient } from "../kit/art";
-import { HOLD, PULL, beside, facing, lift, mix, on, rotateDir } from "../kit/place";
+import { G, beside, facing, lift, mix, on, rotateDir } from "../kit/place";
 import { WARPS, warp } from "./warp";
 import type { Planet } from "../kit/types";
 import { INKWELL, LODESTONE, SPOKE, TICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
-import { flip, stone, stud, type Stone } from "./lodestone-magnet";
+import { stone, stud, type Stone } from "./lodestone-magnet";
 
 const c = LODESTONE.center;
 const r = LODESTONE.radius;
@@ -29,9 +29,9 @@ const anvilCenter = bCenter + 1.2 + aboveB + 1.5;
 
 export const LODE = {
   tower,
-  a: { center: c.clone().addScaledVector(aDir, r + 1.6 + 1), up: aDir, radius: 1, pull: 24, hold: 1.2, reach: 3.6 },
-  b: { center: c.clone().addScaledVector(tower, bCenter), up: tower, radius: 1.2, pull: 26, hold: 1.2, reach: 4.2 },
-  anvil: { center: c.clone().addScaledVector(tower, anvilCenter), up: tower, radius: 1.5, pull: 24, hold: 1.2, reach: 4.1 },
+  a: { center: c.clone().addScaledVector(aDir, r + 1.6 + 1), up: aDir, radius: 1, reach: 2 },
+  b: { center: c.clone().addScaledVector(tower, bCenter), up: tower, radius: 1.2, reach: 2.4 },
+  anvil: { center: c.clone().addScaledVector(tower, anvilCenter), up: tower, radius: 1.5, reach: 4.1 },
   off: rotateDir(tower, side, 0.95),
   between: c.clone().addScaledVector(tower, bCenter + 1.2 + aboveB / 2),
   ground: on(c, r, mix([tower, 1], [toHome, 0.5], [side, -0.25])),
@@ -45,7 +45,7 @@ export const lodestone: Planet = {
   size: r,
   dark: true,
   build(b) {
-    b.field(planet(c, r + HOLD, PULL, r + 20, "lodestone"));
+    b.zone(zone.sphere(c, r, { g: G, range: 20, name: "lodestone" }));
     b.still(sphere(r), c);
     const dark = darkness(b, c, r + 14);
     const g = rock(r, 13.3, 2, 0.05, 1);
@@ -97,7 +97,6 @@ export const lodestone: Planet = {
     const bStone = stone(b, dark, { ...LODE.b, tint: "gold", seed: 4.7, light: 1, filings: on(c, r, tower) });
     const anvil = stone(b, dark, { ...LODE.anvil, tint: "berry", seed: 6.2, light: 2 });
     const called: Stone[] = [bStone, anvil];
-    flip(b, [a, bStone, anvil]);
     const call = (s: Stone) => {
       const next = !s.on;
       for (const o of called) o.set(o === s && next);

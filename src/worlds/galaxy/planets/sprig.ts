@@ -61,7 +61,7 @@ export const sprig: Planet = {
     registerSky(pocket);
     const c = SPRIG.center;
     const r = SPRIG.radius;
-    const ground = globe(b, { center: c, radius: r, tint: "seafoam", floor: "lagoon", seed: 3.1 }).mesh;
+    const ground = globe(b, { center: c, radius: r, range: 14, tint: "seafoam", floor: "lagoon", seed: 3.1 }).mesh;
     const fromHub = toward(c, WICK.center);
     const onward = toward(c, PEBBLES.center);
     const side = fromHub.clone().cross(onward).normalize();

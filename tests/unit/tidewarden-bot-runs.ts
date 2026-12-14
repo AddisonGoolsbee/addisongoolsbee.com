@@ -1,11 +1,11 @@
 import { createBot, type Skill } from "../../src/worlds/arcade/games/tidewarden/bots";
-import { create, mulberry32, step, take } from "../../src/worlds/arcade/games/tidewarden/sim";
+import { create, mulberry32, step, take, type Sim } from "../../src/worlds/arcade/games/tidewarden/sim";
 
 export const RUNS = 200;
 const CAP = 420;
 
-export function play(skill: Skill, rnd: () => number, run: number) {
-  const s = create(1000 + run);
+export function play(skill: Skill, rnd: () => number, run: number, size?: Pick<Sim, "w" | "h">) {
+  const s = create(1000 + run, size);
   const bot = createBot(skill, rnd);
   while (!s.over && s.t < CAP) {
     step(s, bot.input(s));
@@ -14,7 +14,7 @@ export function play(skill: Skill, rnd: () => number, run: number) {
   return { time: s.t, score: s.score, hits: s.hits, over: s.over, lit: s.lit };
 }
 
-export const runs = (skill: Skill) => Array.from({ length: RUNS }, (_, i) => play(skill, mulberry32(7 + i), i));
+export const runs = (skill: Skill, size?: Pick<Sim, "w" | "h">) => Array.from({ length: RUNS }, (_, i) => play(skill, mulberry32(7 + i), i, size));
 
 export const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
 const spread = (xs: number[]) => `p10 ${Math.round(q(xs, 0.1))} median ${Math.round(q(xs, 0.5))} p90 ${Math.round(q(xs, 0.9))}`;

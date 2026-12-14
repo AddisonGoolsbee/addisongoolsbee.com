@@ -9,6 +9,8 @@ const letters = (s: string, f: (n: number, i: number) => number) => {
 };
 const mod = (n: number) => ((n % 26) + 26) % 26;
 
+export const VIGENERE = "Vigenère cipher. The key is the cookie you just ate.";
+export const ARISTOCRAT = "Every letter stands for a different one, the same way all through. It starts with Psst.";
 export const ARISTOCRAT_KEY = "phqgiumeaylnofdxjkrcvstzwb";
 export const aristocrat = (s: string) => letters(s, (n) => ARISTOCRAT_KEY.charCodeAt(n) - A).toUpperCase();
 

@@ -1,11 +1,11 @@
 import { AdditiveBlending, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, Vector3 } from "three";
-import { planet, sphere, type Body, type GravityField } from "../../../engine/physics3d";
+import { sphere, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, paint, rock, toon, withOutline } from "../../../engine/style";
-import { dir, on, perpendicular } from "../kit/place";
+import { G, dir, on, perpendicular } from "../kit/place";
 import type { Planet } from "../kit/types";
 import { WICK } from "../layout";
 
-export const THAW = { a: 70, q: 12, period: 150, shell: 2.1, core: 1, melt: 30, pull: 13, tail: 14 };
+export const THAW = { a: 70, q: 12, period: 150, shell: 2.1, core: 1, melt: 30, tail: 14 };
 const E = 1 - THAW.q / THAW.a;
 const B = THAW.a * Math.sqrt(1 - E * E);
 export const AWAY = dir(0.15, 0.55, 1);
@@ -41,7 +41,7 @@ export const thaw: Planet = {
       shell = b.body({ shape: sphere(THAW.shell), kind: "kinematic", position: center.clone(), friction: 0.2, restitution: 0.05, grabbable: false, name: "thaw-ice" });
     };
     freeze();
-    const field = b.field(planet(center.clone(), THAW.shell + 1.5, THAW.pull, THAW.shell + 7, "thaw")) as Extract<GravityField, { kind: "point" }>;
+    const field = b.zone(zone.sphere(center.clone(), THAW.shell, { g: G, range: 7, name: "thaw" }));
     const ice = new Mesh(faceted(new IcosahedronGeometry(THAW.shell, 1)), toon("crystal", { transparent: true }));
     (ice.material as { opacity: number }).opacity = 0.7;
     const core = withOutline(new Mesh(paint(rock(THAW.core, 61.3, 1, 0.08, 1), "dusk", 0.08, (p) => (p.y > 0.3 ? color("paper-dim") : null)), b.kit.lit));

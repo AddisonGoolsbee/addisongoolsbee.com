@@ -1,8 +1,8 @@
 import { BoxGeometry, Group, IcosahedronGeometry, Mesh, OctahedronGeometry, Quaternion, Vector3 } from "three";
-import { box, frameQuaternion, planet, sphere, type Body } from "../../../engine/physics3d";
+import { box, frameQuaternion, sphere, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, paint } from "../../../engine/style";
 import { ball, halo, orient, shaded } from "../kit/art";
-import { PULL, dir, lift, on, perpendicular, toward } from "../kit/place";
+import { G, dir, lift, on, perpendicular, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { PUFFBALL, SQUALL, WICK } from "../layout";
 
@@ -42,7 +42,7 @@ export const squall: Planet = {
   center: C,
   size: R,
   build(b) {
-    b.field(planet(C, R + 3, PULL, R + 11, "squall"));
+    b.zone(zone.sphere(C, R, { g: G, range: 11, name: "squall" }));
     b.still(sphere(R), C);
     const cloud = ball(b.kit, C, R, "paper", "moon", 91.7, 1);
     b.add(cloud);
@@ -69,7 +69,7 @@ export const squall: Planet = {
     });
     b.dispose(() => slab.dispose());
 
-    b.field(planet(EYE, STORM.eye + 1, PULL, STORM.eye + 3.5, "squall-eye"));
+    b.zone(zone.sphere(EYE, STORM.eye, { g: G, range: 3.5, name: "squall-eye" }));
     b.still(sphere(STORM.eye), EYE);
     const eye = new Mesh(faceted(new IcosahedronGeometry(STORM.eye, 1)), b.kit.lit);
     eye.position.copy(EYE);

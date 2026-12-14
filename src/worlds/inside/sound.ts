@@ -26,7 +26,7 @@ export function createSound() {
     hum.type = "sine";
     hum.frequency.value = 52;
     const humGain = ctx.createGain();
-    humGain.gain.value = 0.016;
+    humGain.gain.value = 0.025;
     hum.connect(humGain).connect(muffle);
     const lap = ctx.createBufferSource();
     lap.buffer = noise;
@@ -36,11 +36,11 @@ export function createSound() {
     band.frequency.value = 420;
     band.Q.value = 0.7;
     const lapGain = ctx.createGain();
-    lapGain.gain.value = 0.011;
+    lapGain.gain.value = 0.0175;
     const wob = ctx.createOscillator();
     wob.frequency.value = 1 / 6.6;
     const wobGain = ctx.createGain();
-    wobGain.gain.value = 0.0063;
+    wobGain.gain.value = 0.01;
     wob.connect(wobGain).connect(lapGain.gain);
     lap.connect(band).connect(lapGain).connect(muffle);
     hum.start();
@@ -95,7 +95,7 @@ export function createSound() {
       burst(1800, 0.8, 0.275, 0.18, "highpass");
       tone(220, 80, 0.094, 0.2, "square");
     },
-    click: () => burst(2600, 6, 0.08, 0.04),
+    click: () => burst(2600, 2, 0.35, 0.04),
     gush: () => burst(700, 0.4, 0.52, 2.2, "lowpass"),
     plunge: () => {
       burst(500, 0.6, 0.25, 0.7, "lowpass");

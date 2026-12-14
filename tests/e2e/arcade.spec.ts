@@ -60,6 +60,7 @@ type Probe = {
   dock(): { ride: string; pod: number; swing: number; locked: boolean; seat: number[] };
   standDock(distance: number): void;
   standFoot(): void;
+  places(): { key: string }[];
 };
 
 type Handed = { edge: string; offset: number[]; yaw: number; pitch: number; velocity: number[]; phase?: string; t?: number };
@@ -470,6 +471,9 @@ test.describe("arcade room", () => {
     await expect(board).toBeInViewport({ ratio: 1 });
     await expect(board.getByRole("listitem").filter({ hasText: "Juggle" })).toContainText("5 points");
     await expect(board.getByRole("listitem")).toHaveCount(games.length);
+    const order = await probe(page, () => (window as unknown as { __arcade: Probe }).__arcade.places().map((p) => p.key));
+    const titles = order.flatMap((id) => games.filter((g) => g.id === id).map((g) => g.title));
+    await expect(board.getByRole("listitem")).toHaveText(titles.map((t) => new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`)));
     const view = page.viewportSize()!;
     await expect.poll(async () => { const b = (await page.getByTestId("arcade-board-panel").boundingBox())!; return Math.max(b.width / view.width, b.height / view.height); }).toBeGreaterThan(0.85);
     expect(await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("[data-testid=arcade-board-face]")!; const d = c.getContext("2d")!.getImageData(0, Math.round(c.height * 0.15), c.width, 1).data; let top = 0; for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i] + d[i + 1]); return top; })).toBeGreaterThan(300);

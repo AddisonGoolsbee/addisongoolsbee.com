@@ -30,16 +30,25 @@ function setup(glints = new Set<string>()) {
 }
 
 describe("the shoal's secrets", () => {
-  it("a high jump at the lighthouse lands you on its roof by the bloom to Lull", () => {
+  it("two high jumps climb the lighthouse to the bloom to Lull on its roof", () => {
     const { character, runtime, run } = setup();
     const top = WICK.center.y + WICK.radius;
+    const flat = (p: Vector3) => new Vector3(p.x, 0, p.z);
+    const hop = (to: Vector3) => {
+      character.forward.copy(flat(to).sub(flat(character.feet)).normalize());
+      run([], 300);
+      run(["KeyC"], 200);
+      run(["KeyC", "Space"], 400);
+      for (let i = 0; i < 90 && flat(character.feet).distanceTo(flat(to)) > 0.3; i++) run(["KeyW"], 1000 / 60);
+      run([], 1000);
+    };
     runtime.land({ at: new Vector3(2.6, top, 0.3), up: new Vector3(0, 1, 0) });
-    character.forward.set(-1, 0, 0);
-    run([], 300);
-    run(["KeyC"], 200);
-    run(["KeyC", "Space"], 400);
-    run(["KeyW"], 1200);
     const pad = runtime.blooms.find((b) => b.id === "wick-lull")!.pad.at;
+    hop(new Vector3(1.55, 0, 0.3));
+    expect(character.grounded).toBe(true);
+    expect(character.feet.y - top).toBeGreaterThan(2.6);
+    expect(character.feet.y - top).toBeLessThan(3);
+    hop(pad);
     expect(character.grounded).toBe(true);
     expect(character.feet.distanceTo(pad)).toBeLessThan(0.95);
   });
