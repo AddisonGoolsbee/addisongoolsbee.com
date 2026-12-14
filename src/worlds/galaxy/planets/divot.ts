@@ -5,17 +5,19 @@ import { orient, shaded, type Kit } from "../kit/art";
 import { disc } from "../kit/d-forms";
 import { beside, dir, facing, frame, globe, on, perpendicular, rotateDir, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
+import { ON_BLOOM } from "../kit/runtime";
 import { DIVOT, PEBBLES, WICK } from "../layout";
 
 const C = DIVOT.center;
 const R = DIVOT.radius;
 export const TEE = facing(C, WICK.center, 0.2);
+export const HOME = dir(-0.735, -0.276, 0.619);
 const EAST = perpendicular(TEE);
 const heading = (a: number) => rotateDir(EAST, TEE, a);
 const along = (from: Vector3, a: number, metres: number) => rotateDir(from, heading(a), metres / R);
 
 export const BALL = { radius: 0.22, mass: 0.16 };
-export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
+export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1, clear: 0.7 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
@@ -61,10 +63,10 @@ export const divot: Planet = {
   size: R,
   build(b) {
     globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 21.3 });
-    const homeDir = facing(C, WICK.center, -0.6);
-    b.bloom({ id: "divot-home", pad: on(C, R, homeDir), to: "wick:divot", tint: "seafoam" });
+    const pad = on(C, R, HOME);
+    b.bloom({ id: "divot-home", pad, to: "wick:divot", tint: "seafoam" });
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
-    b.spot("wick", beside(C, R, homeDir, 1.6));
+    b.spot("wick", beside(C, R, HOME, 1.6));
     const piece = b.piece("divot", "Divot", cupSpot(2));
     const total = CUPS.length + 1;
     const sunk = Array.from({ length: total }, () => piece.finished);
@@ -102,7 +104,9 @@ export const divot: Planet = {
     streak.visible = false;
     b.add(hop, streak, ...motes.map((x) => x.m));
     let hopT = -1;
-    let hopFrom = 0;
+    const hopFrom = new Vector3();
+    const hopTo = new Vector3();
+    const hopUp = new Vector3();
     let struckT = -1;
     let wasShut = 0;
     let wasLit = 0;
@@ -146,7 +150,11 @@ export const divot: Planet = {
     const onDisc = () => sunk.slice(0, CUPS.length).every(Boolean);
     let lost = 0;
     let sinking = -1;
+    let back = -1;
+    let clearing = false;
     const home = () => {
+      back = -1;
+      clearing = false;
       ball.teleport((onDisc() ? discTee() : teeSpot()).at, ball.quaternion);
       ball.velocity.set(0, 0, 0);
       ball.angular.set(0, 0, 0);
@@ -165,10 +173,24 @@ export const divot: Planet = {
     const up = new Vector3();
     const dirn = new Vector3();
     const scratch = new Vector3();
+    const hopCue = (from: Vector3, to: Spot) => {
+      hopFrom.copy(from);
+      hopTo.copy(to.at);
+      hopUp.copy(to.up);
+      hopT = 0;
+    };
+    const comeBack = () => {
+      const from = ball.position.clone();
+      home();
+      hopCue(from, onDisc() ? discTee() : teeSpot());
+      mesh.visible = false;
+      back = 0;
+    };
     const strike = (speed: number, aim: Vector3) => {
+      clearing = false;
       b.world.gravityAt(ball.position, up).negate().normalize();
       dirn.copy(aim).projectOnPlane(up);
-      if (dirn.lengthSq() < 1e-6) dirn.copy(b.character.heading(new Vector3())).projectOnPlane(up);
+      if (dirn.length() < BALL.radius) dirn.copy(b.character.heading(new Vector3())).projectOnPlane(up);
       dirn.normalize();
       ball.wake();
       ball.velocity.copy(dirn).multiplyScalar(speed).addScaledVector(up, HIT.lift);
@@ -176,7 +198,7 @@ export const divot: Planet = {
       b.note(`divot:hit:${speed === HIT.pound ? "drive" : "putt"}`);
     };
     const off = b.moves.on((e) => {
-      if (sinking >= 0 || sunk.every(Boolean)) return;
+      if (sinking >= 0 || back >= 0 || sunk.every(Boolean)) return;
       const rel = scratch.copy(b.character.feet).sub(ball.position);
       const height = rel.dot(b.character.up);
       if (e.kind === "spin" && height < HIT.hover && rel.projectOnPlane(b.character.up).length() < HIT.reach) strike(HIT.spin, b.character.heading(new Vector3()));
@@ -190,8 +212,7 @@ export const divot: Planet = {
       flags[i].cloth.material = b.kit.glow("gold");
       b.note(`divot:cup:${i}`);
       if (i < CUPS.length && onDisc()) {
-        hopT = 0;
-        hopFrom = i;
+        hopCue(cupSpot(i).at, discTee());
       }
       if (sunk.every(Boolean)) piece.done();
     };
@@ -218,13 +239,37 @@ export const divot: Planet = {
         if (sinking > 0.5) home();
         return;
       }
+      if (back >= 0) {
+        back += h;
+        ball.velocity.set(0, 0, 0);
+        if (back < CUE.hop) return;
+        back = -1;
+        mesh.visible = true;
+      }
       const d = ball.position.distanceTo(C);
       const felt = probe(plate.field, ball.position, scratch);
-      if (d < R + BALL.radius + 0.12) ball.velocity.multiplyScalar(1 - HIT.roll * h);
-      else if (felt >= 0 && felt < BALL.radius + 0.12) ball.velocity.multiplyScalar(1 - HIT.felt * h);
+      if (d < R + BALL.radius + 0.12) {
+        ball.velocity.multiplyScalar(1 - HIT.roll * h);
+        const ground = scratch.copy(ball.position).sub(C).setLength(R).add(C);
+        const off = ground.sub(pad.at);
+        const speed = ball.velocity.length();
+        if (off.length() < ON_BLOOM + BALL.radius) {
+          if (speed < HIT.clear) {
+            b.world.gravityAt(ball.position, up).negate().normalize();
+            off.projectOnPlane(up);
+            if (off.lengthSq() < 1e-6) off.copy(TEE).sub(HOME).projectOnPlane(up);
+            ball.wake();
+            ball.velocity.copy(off.normalize()).multiplyScalar(HIT.clear);
+            clearing = true;
+          }
+        } else if (clearing) {
+          ball.velocity.multiplyScalar(0.8);
+          if (speed < 0.05) clearing = false;
+        }
+      } else if (felt >= 0 && felt < BALL.radius + 0.12) ball.velocity.multiplyScalar(1 - HIT.felt * h);
       const astray = onDisc() ? felt < 0 : d > R + 10;
       lost = astray ? lost + h : 0;
-      if (lost > (onDisc() ? HIT.astray : HIT.lost)) home();
+      if (lost > (onDisc() ? HIT.astray : HIT.lost)) comeBack();
       for (let i = 0; i < total; i++) {
         if (sunk[i] || sinking >= 0 || (i === CUPS.length) !== onDisc()) continue;
         const spot = cupSpot(i);
@@ -234,7 +279,6 @@ export const divot: Planet = {
       }
     });
     b.reset(home);
-    const from = new Vector3();
     const to = new Vector3();
     const UP = new Vector3(0, 1, 0);
     b.frame((dt, t) => {
@@ -247,10 +291,8 @@ export const divot: Planet = {
       if (hopT >= 0) {
         hopT += dt;
         const k = Math.min(1, hopT / CUE.hop);
-        from.copy(cupSpot(hopFrom).at);
-        to.copy(discTee().at);
         hop.visible = k < 1;
-        hop.position.lerpVectors(from, to, k).addScaledVector(DISC.up, Math.sin(Math.PI * k) * 2.2);
+        hop.position.lerpVectors(hopFrom, hopTo, k).addScaledVector(hopUp, Math.sin(Math.PI * k) * 2.2);
         if (k >= 1) hopT = -1;
       }
       if (struckT >= 0) {
@@ -274,6 +316,6 @@ export const divot: Planet = {
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
     });
-    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join("") }));
+    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0 }));
   },
 };
