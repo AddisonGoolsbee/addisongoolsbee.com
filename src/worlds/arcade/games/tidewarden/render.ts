@@ -294,7 +294,7 @@ export function createView(calm: boolean): View {
         if (pk.kind === "shard") {
           if (pk.life < 1 && Math.sin(clock * 24) < 0) continue;
           const g = 0.7 + 0.3 * Math.min(1, pk.life / SHARD_LIFE);
-          gem(ctx, pk.x, pk.y, 7 * g, palette.gold, 4, clock * 4 + pk.id, 1.8);
+          gem(ctx, pk.x, pk.y, 10 * g, palette.gold, 4, clock * 4 + pk.id, 2);
           continue;
         }
         const blink = pk.life < 2.5 && !pk.pulled && Math.sin(clock * 18) < 0;
