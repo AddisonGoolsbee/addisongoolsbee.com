@@ -33,58 +33,6 @@ const tune = (melody: readonly (readonly number[])[], from: number, every: numbe
   return step % every === 0 && d !== undefined && d >= 0 ? [{ ...o, freq: pentatonic(d, octave) }] : null;
 };
 
-const ORBIT_CHORDS = [[0, 3, 7], [7, 10, 14], [8, 12, 15], [10, 14, 17]];
-const ORBIT_ROOTS = [0, 7, 8, 10];
-const ORBIT_LEAD = [[0, 2, 3, 2], [4, -1, 3, 2], [2, 3, 4, 5], [4, -1, -1, -1], [5, 4, 3, 2], [3, -1, 2, 1], [0, 1, 2, 4], [0, -1, -1, -1]];
-
-export const lowOrbitNotes = () => {
-  const bar = (60 / 90) * 4;
-  const chord = (b: number) => ORBIT_CHORDS[b % 4];
-  return compose(90, 17, [
-    ({ bar: b, step }) => step === 0 && (b < 16 ? tones(chord(b), -1, { dur: bar * 1.05, gain: 0.15, type: "triangle", attack: 0.5 }) : tones(ORBIT_CHORDS[0], -1, { dur: 4, gain: 0.15, type: "triangle", attack: 0.3 })),
-    ({ bar: b, step }) => within(b, [2, 16]) && step % 2 === 0 && [{ freq: semitone(chord(b)[(step / 2) % 3] + ((step / 2) % 6 < 3 ? 0 : 12), 1), dur: 0.22, gain: 0.045, type: "triangle" }],
-    ({ bar: b, step }) => within(b, [4, 16]) && (step === 0 || step === 10) && [{ freq: semitone(ORBIT_ROOTS[b % 4], -1), dur: 0.5, gain: 0.16, type: "triangle" }],
-    ({ bar: b, step }) => within(b, [4, 16]) && step % 4 === 2 && [{ freq: 7000, dur: 0.04, gain: 0.12, type: "noise" }],
-    ({ bar: b, step }) => within(b, [8, 16]) && step % 8 === 0 && [{ freq: 130, to: 45, dur: 0.26, gain: 0.42, type: "sine" }],
-    tune(ORBIT_LEAD, 8, 4, { dur: 0.55, gain: 0.08, type: "sine" }),
-    ({ bar: b, step }) => b === 16 && step === 0 && [{ freq: pentatonic(0, 1), dur: 2.6, gain: 0.08, type: "sine" }],
-  ]);
-};
-export const lowOrbit = noteTrack(lowOrbitNotes);
-
-const HOP_CHORDS = [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]];
-const HOP_ROOTS = [0, 8, 3, 10];
-const HOP_LEAD = [
-  [0, -1, 2, 3, 4, 3, 2, -1],
-  [1, -1, 1, 2, 3, -1, 2, 1],
-  [2, -1, 4, 5, 4, -1, 3, 2],
-  [3, 2, 1, -1, 1, 2, 3, -1],
-  [5, -1, 4, 5, 6, 5, 4, -1],
-  [3, -1, 3, 4, 5, -1, 4, 3],
-  [2, 3, 4, -1, 4, 3, 2, 1],
-  [0, -1, -1, -1, -1, -1, -1, -1],
-];
-
-export const cometHopNotes = () => {
-  const bar = (60 / 124) * 4;
-  const chord = (b: number) => HOP_CHORDS[b % 4];
-  const groove = (b: number) => within(b, [4, 16], [20, 24]);
-  return compose(124, 25, [
-    ({ bar: b, step }) => step === 0 && tones(b < 24 ? chord(b) : HOP_CHORDS[0], -1, { dur: b < 24 ? bar : 2.6, gain: 0.17, type: "triangle", attack: 0.2 }),
-    ({ bar: b, step }) => b < 24 && step % 4 === 2 && [{ freq: 8000, dur: 0.04, gain: 0.17, type: "noise" }],
-    ({ bar: b, step }) => (groove(b) || b === 24) && step % 4 === 0 && (b < 24 || step === 0) && [{ freq: 140, to: 45, dur: 0.24, gain: 0.5, type: "sine" }],
-    ({ bar: b, step }) => groove(b) && (step === 4 || step === 12) && [{ freq: 1500, dur: 0.12, gain: 0.16, type: "noise" }],
-    ({ bar: b, step }) => groove(b) && step % 2 === 0 && [{ freq: semitone(HOP_ROOTS[b % 4], step % 4 === 2 ? -1 : -2), dur: 0.16, gain: 0.11, type: "sawtooth" }],
-    ({ bar: b, step }) => within(b, [2, 24]) && step % 2 === 1 && [{ freq: semitone(chord(b)[((step - 1) / 2) % 3] + (step >= 8 ? 12 : 0), 1), dur: 0.1, gain: 0.04, type: "triangle" }],
-    tune(HOP_LEAD, 8, 2, { dur: 0.16, gain: 0.04, type: "square" }),
-    tune(HOP_LEAD.slice(4), 20, 2, { dur: 0.16, gain: 0.04, type: "square" }),
-    ({ bar: b, step }) => within(b, [16, 20]) && step === 8 && tones([chord(b)[0], chord(b)[2]], 0, { dur: 0.9, gain: 0.05, type: "sine", attack: 0.2 }),
-    ({ bar: b, step }) => b === 19 && step === 0 && [{ freq: 300, to: 5000, dur: bar, gain: 0.06, type: "noise" }],
-    ({ bar: b, step }) => (b === 8 || b === 20 || b === 24) && step === 0 && [{ freq: 6000, to: 2000, dur: 1.4, gain: 0.2, type: "noise" }],
-  ], 0.8);
-};
-export const cometHop = noteTrack(cometHopNotes);
-
 const SHIFT_CHORDS = [[3, 7, 10], [0, 3, 7], [8, 12, 15], [10, 14, 17]];
 const SHIFT_ROOTS = [3, 0, 8, 10];
 const SHIFT_BELLS = [[1, 2, 3, -1], [4, 3, 2, -1], [1, 2, 3, 4], [5, -1, 4, 3], [3, 2, 1, 2], [2, -1, -1, -1], [6, 5, 4, -1], [5, 4, 3, -1], [1, 2, 3, 2], [1, -1, -1, -1]];
