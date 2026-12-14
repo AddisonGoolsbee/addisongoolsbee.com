@@ -9,7 +9,7 @@ export const RADII = [2.4, 2.0, 1.8, 1.9, 2.3];
 const GAPS = [2.6, 3.2, 3.4, 7.6];
 const TURN = [0.1, 0.4, 0.8, 1.2];
 const RISE = [0.15, -0.1, 0.3, 0.4];
-export const PEBBLE_RANGE = 3.6;
+const RANGES = [3.6, 3.6, 6, 3.6, 3.6];
 const THORNS: [number, number, number][] = [
   [0.2, 0.1, -0.95],
   [-0.45, -0.35, -0.82],
@@ -52,7 +52,7 @@ export const pebbles: Planet = {
   size: 18,
   build(b) {
     const centers = pebbleCenters();
-    centers.forEach((c, i) => globe(b, { center: c, radius: RADII[i], tint: TINTS[i][0], floor: TINTS[i][1], seed: 11 + i * 1.7, range: PEBBLE_RANGE, detail: 1 }));
+    centers.forEach((c, i) => globe(b, { center: c, radius: RADII[i], tint: TINTS[i][0], floor: TINTS[i][1], seed: 11 + i * 1.7, range: RANGES[i], detail: 1 }));
     const up = new Vector3(0, 1, 0);
     const back = facing(centers[0], SPRIG.center, 0.5);
     b.bloom({ id: "pebbles-home", pad: on(centers[0], RADII[0], back), to: "sprig:pebbles", tint: "seafoam" });
