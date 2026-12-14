@@ -6,7 +6,7 @@ import { Portal } from "solid-js/web";
 import { borrowLook, looking, typing } from "../engine/look/bind";
 import { pocket } from ".";
 import "./locks";
-import { handBusy } from "../engine/hand";
+import { handBusy } from "../engine/hand/props";
 import { sfx } from "../engine/sound";
 import {
   bubble,

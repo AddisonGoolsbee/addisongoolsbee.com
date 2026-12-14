@@ -47,7 +47,7 @@ import { capsule, createTube } from "./tube";
 import { createVersionDoor, OPENING } from "./versionDoors";
 import { archiveVersions } from "./versions";
 import { edgeOpen } from "../../secrets/keys";
-import { lockOpen } from "../../pocket/locks";
+import { lockOpen, release } from "../../pocket/locks";
 import { createLockSite } from "../../pocket/lockSite";
 import { counterUrl } from "../../utils/counter";
 
@@ -142,7 +142,10 @@ const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
   const { reduced: calm, camera, look, controls, interact } = ctx;
   const handoffIn = cold?.handoff ?? null;
-  if (handoffIn?.edge === "freight") sessionStorage.setItem("vault:solved", "1");
+  if (handoffIn?.edge === "freight") {
+    sessionStorage.setItem("vault:solved", "1");
+    release("vault-freight");
+  }
   let shell: Shell | null = null;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(palette.space, 9, 34);

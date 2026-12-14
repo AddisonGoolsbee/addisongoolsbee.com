@@ -19,10 +19,13 @@ export const LOCKS: readonly LockDef[] = [
   { id: "moon-loft", world: "moon", item: "moon-key", shape: "diamond", record: "moon-stage-door" },
   { id: "vault-freight", world: "vault", key: "arcade", shape: "triangle" },
   { id: "arcade-freight", world: "arcade", key: "vault", shape: "circle" },
+  { id: "arcade-launch", world: "arcade", key: "galaxy", shape: "star" },
   { id: "stage-door", world: "home", key: "moon", shape: "crescent" },
 ];
 
 const BY_ID = new Map(LOCKS.map((l) => [l.id, l]));
+
+export const SPARE = "spare-key";
 
 export const keyItem = (k: Key) => `key:${k}`;
 
@@ -77,23 +80,25 @@ export function syncKeys() {
   }
 }
 
-function markOpen(d: LockDef) {
+function markOpen(d: LockDef, spent?: string) {
   if (d.record) pocket.unlock(d.record);
   else {
     const next = new Set(read()).add(d.id);
     localStorage.setItem(STORE, JSON.stringify({ v: 1, open: [...next] }));
   }
-  if (d.item) pocket.take(d.item);
+  if (spent) pocket.take(spent);
   syncKeys();
   setVersion((n) => n + 1);
 }
 
 export function release(id: string) {
   const d = BY_ID.get(id)!;
-  if (!lockOpen(id)) markOpen({ ...d, item: undefined });
+  if (!lockOpen(id)) markOpen(d);
 }
 
-export const fits = (id: string) => !lockOpen(id) && pocket.held() === lockItem(id);
+const opens = (id: string, held: string | null) => !!held && (held === lockItem(id) || held === SPARE);
+
+export const fits = (id: string) => !lockOpen(id) && opens(id, pocket.held());
 
 export type Attempt = "open" | "wrong" | "empty" | "done";
 
@@ -102,14 +107,14 @@ export function attempt(id: string): Attempt {
   if (lockOpen(id)) return "done";
   const held = pocket.held();
   if (!held) return "empty";
-  if (held !== lockItem(id)) return "wrong";
-  markOpen(d);
+  if (!opens(id, held)) return "wrong";
+  markOpen(d, held === SPARE ? SPARE : d.item);
   return "open";
 }
 
 export const carriesKey = (id: string) => !lockOpen(id) && pocket.has(lockItem(id));
 
-pocket.register({ items: KEY_ITEMS, holds: LOCKS.map((l) => lockItem(l.id)) });
+pocket.register({ items: KEY_ITEMS, holds: [...LOCKS.map((l) => lockItem(l.id)), SPARE] });
 
 window.addEventListener("storage", (e) => {
   if (e.key === STORE || e.key === null) {

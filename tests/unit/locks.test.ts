@@ -72,6 +72,15 @@ describe("locks and the keys you carry", () => {
     expect(lockOpen("moon-loft")).toBe(true);
   });
 
+  it("lets the Spare Key open any one padlock, once", () => {
+    pocket.give("spare-key");
+    pocket.hold("spare-key");
+    expect(fits("moon-pad")).toBe(true);
+    expect(attempt("moon-pad")).toBe("open");
+    expect(pocket.has("spare-key")).toBe(false);
+    expect(lockOpen("moon-hatch")).toBe(false);
+  });
+
   it("opens from the far side without a key, as when you climb up through the hatch", () => {
     release("moon-hatch");
     expect(lockOpen("moon-hatch")).toBe(true);

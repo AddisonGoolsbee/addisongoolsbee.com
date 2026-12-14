@@ -57,7 +57,7 @@ type Probe = {
   thrown(): number;
   aim(part: string): void;
   oddities(): Oddities;
-  dock(): { ride: string; pod: number; swing: number; seat: number[] };
+  dock(): { ride: string; pod: number; swing: number; locked: boolean; seat: number[] };
   standDock(distance: number): void;
   standFoot(): void;
 };
@@ -546,10 +546,19 @@ test.describe("arcade room", () => {
     expect(Math.hypot(feet[0], feet[2])).toBeGreaterThan(13);
   });
 
-  test("the FREIGHT cabinet opens, seats you in the capsule and rides down to the vault", async ({ page }) => {
+  test("the FREIGHT padlock opens for the Hatch Key in hand, then the cabinet seats you in the capsule and rides down to the vault", async ({ page }) => {
     await recordHandoffs(page);
     await page.goto("/arcade");
     await expect(arcade(page)).toHaveAttribute("data-room", "ready");
+    await call(page, (p) => p.standDock(3.4));
+    const c = await aimAt(page, "lock:arcade-freight");
+    await expect(room(page)).toHaveAttribute("data-hover", "lock:arcade-freight");
+    await page.mouse.click(c.x, c.y);
+    await page.waitForTimeout(400);
+    expect((await call(page, (p) => p.dock())).locked).toBe(true);
+    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("key:vault"));
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(async () => (await call(page, (p) => p.dock())).locked, { timeout: 5_000 }).toBe(false);
     await call(page, (p) => p.standDock(3.4));
     await call(page, (p) => p.press("KeyW", true));
     await expect(room(page)).toHaveAttribute("data-phase", "ride", { timeout: 10_000 });

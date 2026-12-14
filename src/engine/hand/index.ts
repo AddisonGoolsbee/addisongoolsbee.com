@@ -1,5 +1,8 @@
 import { Box3, Group, Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import { disposeTree } from "../style";
+import { handBusy } from "./props";
+
+export { handBusy, holdProp, inHand } from "./props";
 
 export const HAND = { reach: 0.16, size: 0.045, side: 0.44, drop: 0.34, raise: 0.22, show: 0.7 };
 
@@ -18,23 +21,7 @@ export function onHandUse(fn: Use) {
   return () => void uses.delete(fn);
 }
 
-const props = new Set<Object3D>();
-
-export function holdProp(objects: Object3D[], on: boolean) {
-  for (const object of objects) {
-    if (on) props.add(object);
-    else props.delete(object);
-  }
-}
-
-export function inHand(object: Object3D) {
-  for (let node: Object3D | null = object; node; node = node.parent) if (props.has(node)) return true;
-  return false;
-}
-
-export const handUse = (onTarget: boolean) => props.size === 0 && [...uses].some((fn) => fn(onTarget));
-
-export const handBusy = () => props.size > 0;
+export const handUse = (onTarget: boolean) => !handBusy() && [...uses].some((fn) => fn(onTarget));
 
 interface Gestures {
   offer(at: Vector3): void;
@@ -98,7 +85,7 @@ export function createHand(scene: Scene, camera: PerspectiveCamera, o: { reach?:
     const e = 1 - (1 - rise) ** 3;
     lean += ((offered ? 1 : 0) - lean) * Math.min(1, dt * 10);
     if (carried) {
-      carried.visible = !shown && props.size === 0;
+      carried.visible = !shown && !handBusy();
       carried.position.copy(rest).y -= (1 - e) * reach * 0.6;
       if (offered) carried.position.lerp(toward.copy(offered).setLength(reach * 0.9), 0.35 * lean);
       if (refused >= 0) {
