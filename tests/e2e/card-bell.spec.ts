@@ -42,6 +42,41 @@ async function knockLoose(page: Page) {
   return passes;
 }
 
+async function touchKnock(page: Page) {
+  const moon = await center(page.getByTestId("moon"));
+  const b = await center(bell(page));
+  const cdp = await page.context().newCDPSession(page);
+  const finger = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 3, x, y }] });
+  const off = { x: Math.max(8, b.x - b.w / 2 - moon.w * 0.9), y: b.y };
+  await finger("touchStart", moon.x, moon.y);
+  for (let i = 1; i <= 8; i++) await finger("touchMove", moon.x + ((off.x - moon.x) * i) / 8, moon.y + ((off.y - moon.y) * i) / 8);
+  await page.waitForTimeout(400);
+  for (let k = 0; k < 6 && (await bell(page).getAttribute("data-loose")) === null; k++) {
+    for (let i = 1; i <= 4; i++) await finger("touchMove", off.x + ((b.x - off.x) * i) / 4, b.y);
+    await page.waitForTimeout(250);
+    for (let i = 1; i <= 4; i++) await finger("touchMove", b.x + ((off.x - b.x) * i) / 4, b.y);
+  }
+  await finger("touchEnd", off.x, off.y);
+}
+
+const flightEnd = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ x: number; y: number } | null>((done) => {
+        let last: { x: number; y: number } | null = null;
+        const tick = () => {
+          const el = document.querySelector<HTMLElement>('[data-testid="card-bell"]');
+          if (!el) return done(last);
+          if (el.hasAttribute("data-flying")) {
+            const r = el.getBoundingClientRect();
+            last = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          }
+          requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+  );
+
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -86,6 +121,24 @@ test.describe("desktop", () => {
     await expect(page.getByTestId("blurb")).toBeVisible();
     await waitForEntrance(page);
     await expect(bell(page)).toHaveCount(0);
+  });
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, access: "none" });
+
+  test("one touch knock drops it, and it flies onto the pouch as the pouch first turns up", async ({ page }) => {
+    test.setTimeout(90_000);
+    await ready(page);
+    await touchKnock(page);
+    await expect(bell(page)).toHaveAttribute("data-loose", "");
+    const end = await flightEnd(page);
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /service-bell/);
+    const pouch = await center(page.getByTestId("pocket-pouch"));
+    expect(end).not.toBeNull();
+    expect(Math.hypot(end!.x - pouch.x, end!.y - pouch.y)).toBeLessThan(24);
+    await page.getByTestId("pocket-pouch").tap();
+    await expect(page.getByTestId("pocket-item-service-bell")).toBeVisible();
   });
 });
 
