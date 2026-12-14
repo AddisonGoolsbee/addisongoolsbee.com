@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { createWorldAudio } from "../../engine/audio";
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
@@ -21,6 +22,7 @@ export function createSound() {
   };
 
   const envelope = (gain: GainNode, at: number, peak: number, attack: number, decay: number) => {
+    gain.gain.value = 0;
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.exponentialRampToValueAtTime(peak, at + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
@@ -32,12 +34,13 @@ export function createSound() {
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = from;
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(to, t + decay);
     const g = ctx.createGain();
     envelope(g, t, peak, attack, decay);
     o.connect(g).connect(master);
-    o.start(t);
+    o.start(quantumStart(ctx, t));
     o.stop(t + attack + decay + 0.05);
   };
 

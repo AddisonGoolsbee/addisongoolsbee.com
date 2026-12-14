@@ -1,3 +1,4 @@
+import { quantumStart } from "../../../engine/audio/oscillator";
 import { acquireAudio, sharedAudio } from "../../../engine/audio";
 
 export function createRoomSound() {
@@ -24,13 +25,15 @@ export function createRoomSound() {
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     osc.type = type;
+    osc.frequency.value = freq;
     osc.frequency.setValueAtTime(freq, t);
     osc.frequency.exponentialRampToValueAtTime(to, t + length);
+    env.gain.value = 0;
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(gain, t + 0.01);
     env.gain.exponentialRampToValueAtTime(0.0001, t + length);
     osc.connect(env).connect(out);
-    osc.start(t);
+    osc.start(quantumStart(ctx, t));
     osc.stop(t + length + 0.02);
   };
 

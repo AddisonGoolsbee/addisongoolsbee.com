@@ -1,3 +1,4 @@
+import { quantumStart } from "../../../../engine/audio/oscillator";
 import { acquireAudio, sharedAudio } from "../../../../engine/audio";
 
 const LEVEL = 2.24;
@@ -33,13 +34,15 @@ export class Sound {
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     osc.type = type;
+    osc.frequency.value = freq;
     osc.frequency.setValueAtTime(freq, t);
     osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    env.gain.value = 0;
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(gain, t + Math.min(0.02, dur / 4));
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(env).connect(master);
-    osc.start(t);
+    osc.start(quantumStart(ctx, t));
     osc.stop(t + dur + 0.05);
   }
 

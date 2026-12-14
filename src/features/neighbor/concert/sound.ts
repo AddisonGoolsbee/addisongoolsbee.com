@@ -1,3 +1,4 @@
+import { quantumStart } from "../../../engine/audio/oscillator";
 import { play, type Build } from "../../../engine/sound";
 
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -32,14 +33,16 @@ function snap(ctx: BaseAudioContext, out: AudioNode, at: number, type: BiquadFil
 function body(ctx: BaseAudioContext, out: AudioNode, at: number, from: number, to: number, peak: number, dur: number, type: OscillatorType = "sine") {
   const o = ctx.createOscillator();
   o.type = type;
+  o.frequency.value = from;
   o.frequency.setValueAtTime(from, at);
   o.frequency.exponentialRampToValueAtTime(to, at + dur);
   const g = ctx.createGain();
+  g.gain.value = 0;
   g.gain.setValueAtTime(0, at);
   g.gain.linearRampToValueAtTime(peak, at + 0.003);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   o.connect(g).connect(out);
-  o.start(at);
+  o.start(quantumStart(ctx, at));
   o.stop(at + dur + 0.02);
   return at + dur + 0.02;
 }

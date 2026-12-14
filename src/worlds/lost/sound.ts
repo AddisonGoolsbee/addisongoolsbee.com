@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 
 export function createSound() {
@@ -67,14 +68,16 @@ export function createSound() {
     const now = ctx.currentTime + at;
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = from;
     o.frequency.setValueAtTime(from, now);
     o.frequency.exponentialRampToValueAtTime(to, now + length);
     const g = ctx.createGain();
+    g.gain.value = 0;
     g.gain.setValueAtTime(0.0001, now);
     g.gain.exponentialRampToValueAtTime(gain, now + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, now + length);
     o.connect(g).connect(master);
-    o.start(now);
+    o.start(quantumStart(ctx, now));
     o.stop(now + length + 0.05);
   };
 
