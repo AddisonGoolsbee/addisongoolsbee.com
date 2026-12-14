@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { nameEl, openHome, portraits } from "../support/site";
+import { nameEl, openHome, portraits, waitForEntrance } from "../support/site";
 import { RECORD_VIDEO_URL, SPEED_CLAP_GIF } from "../../src/features/speedclap/constants";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
@@ -30,6 +30,27 @@ test("at sixteen hundred the card belongs to the Speed Clapper", async ({ page }
   await expect(clock(page)).toHaveText(/^0\.0 claps\/s · best 0\.0$/);
   await expect(page.getByTestId("speed-clap").locator("strong")).toHaveText("19.5 a second");
 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 800],
+  [390, 844],
+]) {
+  test(`at ${width}x${height} all of the Speed Clapper's words are readable without scrolling the card`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await clapper(page);
+    await openHome(page, "/", "Speed Clapper");
+    await waitForEntrance(page);
+    const hidden = await page.evaluate(() => {
+      const box = document.querySelector(".blurb-scroll")!;
+      const fade = box.hasAttribute("data-more") ? 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize) : 0;
+      const { top, bottom } = box.getBoundingClientRect();
+      const words = [document.querySelector("[data-testid=blurb-start]")!, ...document.querySelectorAll("[data-testid=speed-clap] p")];
+      return words.filter((el) => ((r) => r.top < top || r.bottom > bottom - fade)(el.getBoundingClientRect())).map((el) => el.textContent);
+    });
+    expect(hidden).toEqual([]);
+  });
+}
 
 test("the clap clock counts your presses and keeps your best", async ({ page }) => {
   await clapper(page);
