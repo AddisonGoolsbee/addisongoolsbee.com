@@ -163,8 +163,6 @@ function View(props: { letter: Letter; opening: Opening; close: () => void }) {
         <div class="nb-text" classList={{ "nb-legal": props.letter === "cease" }}>
           <For each={text.blocks}>{(b) => <Body block={b} />}</For>
         </div>
-        <i class="nb-crease" style={{ top: "33.3%" }} />
-        <i class="nb-crease" style={{ top: "66.6%" }} />
       </div>
     </div>
   );

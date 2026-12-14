@@ -177,15 +177,6 @@
   stroke-linecap: round;
   margin: 2px 0 -4px -4px;
 }
-.nb-crease {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  height: 2px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--c-ink) 6%, transparent);
-  pointer-events: none;
-}
 @keyframes nb-pop {
   0% {
     transform: scale(0.5) rotate(-6deg);
