@@ -10,4 +10,4 @@ export const skeinHonk = () => honk(0.23);
 
 export const quack = () => sample(HONK, { gain: 0.36 });
 
-export const call = (rate: number) => sample(HONK, { rate, gain: 0.47 });
+export const call = (rate: number, near = 1) => sample(HONK, { rate, gain: 0.47 * near });
