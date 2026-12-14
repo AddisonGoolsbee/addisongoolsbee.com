@@ -404,16 +404,6 @@ html[data-alt] .alt-show {
   direction: rtl;
 }
 
-.light-only {
-  display: none;
-}
-
-@media (prefers-color-scheme: light) {
-  .light-only {
-    display: block;
-  }
-}
-
 .animate-blob {
   animation: blob-drift 14s ease-in-out infinite alternate;
 }
@@ -580,6 +570,10 @@ html[data-moon-stolen="1"] canvas[data-testid="moon"] {
 
 img[data-portrait="particles"] {
   opacity: 0 !important;
+  transition: none;
+}
+
+[data-flat-away] img[data-portrait] {
   transition: none;
 }
 

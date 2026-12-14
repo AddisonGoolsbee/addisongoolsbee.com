@@ -16,13 +16,13 @@ export const RUSK = { center: vec(-84, 22, 0), radius: 4.5 };
 export const GUST = { center: vec(-104, 34, 18), radius: 5 };
 
 export const INKWELL = { center: vec(6, 9, -38), radius: 4.5 };
-export const LODESTONE = { center: vec(24, 16, -64), radius: 4.5 };
-export const TICK = { center: vec(-6, 24, -88), radius: 5 };
+export const LODESTONE = { center: vec(24, 16, -64), radius: 7 };
+export const TICK = { center: vec(-6, 24, -88), radius: 7.5 };
 
-export const LOCKET = { center: vec(-8, -34, -10), radius: 5 };
-export const LOCKET_HOLE = WICK.center.clone().sub(LOCKET.center).normalize();
-export const EWER = { center: vec(20, -52, 10), radius: 5 };
-export const TIDE = { center: vec(-30, -60, 22), radius: 4 };
+export const LOCKET = { center: vec(-8, -34, -10), radius: 8 };
+export const LOCKET_HOLE = vec(0, 1, 0);
+export const EWER = { center: vec(20, -52, 10), radius: 7.5 };
+export const TIDE = { center: vec(-30, -60, 22), radius: 6 };
 export const HUSH = { center: vec(0, -84, -14), radius: 8.5 };
 
 export const MOTE = { center: vec(22, 26, -16), radius: 4.6 };

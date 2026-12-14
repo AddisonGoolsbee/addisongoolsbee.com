@@ -1,9 +1,11 @@
-import { sharedAudio } from "../../../src/engine/audio";
+import { Vector3 } from "three";
+import { createWorldAudio, sharedAudio } from "../../../src/engine/audio";
 import { acquireSound, clunk, glug, releaseSound, slosh } from "../../../src/engine/props/jug/sound";
 import { createSynth } from "../../../src/engine/rig/synth";
 import { createSound as backstage } from "../../../src/features/backstage/sound";
 import { createSound as collapse } from "../../../src/features/collapse/sound";
 import { band, beatAt, ding, knock, playNote, VOLUME } from "../../../src/features/party/band";
+import { createHouseSound } from "../../../src/features/neighbor/house/sound";
 import { compose, type StageId } from "../../../src/features/party/slots";
 import { bpm } from "../../../src/features/party/timeline";
 import { ring } from "../../../src/secrets/spots/Bell";
@@ -70,10 +72,12 @@ const moonOf = group(
 );
 const SURFACES: Surface[] = ["dust", "stone", "metal", "wood", "moonlet", "rung"];
 const moonEntries: Entry[] = [
-  ...SURFACES.map((f) => moonOf(`step.${f}`, "impact", (s) => s.step(f, 1, 1))),
+  ...SURFACES.map((f) => moonOf(`step.${f}`, "typing", (s) => s.step(f, 1, 1))),
   moonOf("jump", "impact", (s) => s.jump()),
   moonOf("land after a jump", "impact", (s) => s.land(GAIT.jump * Math.sqrt(GAIT.fall))),
+  moonOf("land from any height", "impact", (s) => s.land(40)),
   moonOf("kick", "impact", (s) => s.kick(4)),
+  moonOf("kick, hard", "impact", (s) => s.kick(10)),
   moonOf("knock", "feedback", (s) => s.knock()),
   moonOf("plant", "event", (s) => s.plant()),
   moonOf("wheel", "feedback", (s) => s.wheel()),
@@ -296,6 +300,27 @@ const collapseEntries: Entry[] = [
   collapseOf("whoosh", "event", (s) => s.whoosh()),
 ];
 
+const houseOf = group(
+  "neighbor house",
+  () => {
+    const s = createHouseSound(createWorldAudio());
+    s.set(true);
+    return s;
+  },
+  (s) => s.dispose(),
+);
+const AT = new Vector3(0, 0, -1);
+const houseEntries: Entry[] = [
+  houseOf("bed", "ambience", (s) => s.frame(0, 0), 4),
+  houseOf("bed, calm", "ambience", (s) => s.frame(0, 1), 4),
+  houseOf("chime, hard clap", "feedback", (s) => s.chime(1318.5, 0.07, AT), 3),
+  houseOf("drip", "tick", (s) => s.drip(AT)),
+  houseOf("plop", "tick", (s) => s.plop(AT, 1)),
+  houseOf("tsk", "tick", (s) => s.tsk(10, AT)),
+  houseOf("rattle", "tick", (s) => s.rattle(AT)),
+  houseOf("shh", "feedback", (s) => s.shh(AT)),
+];
+
 const partyOf = group("party", () => createSynth({ get ctx() { return sharedAudio(); } }, VOLUME), (s) => s.dispose());
 const music = (stage: StageId) => (s: ReturnType<typeof createSynth>) => {
   const layers = compose([band]).layers;
@@ -339,6 +364,7 @@ export const worlds: Entry[] = [
   ...jugEntries,
   ...backstageEntries,
   ...collapseEntries,
+  ...houseEntries,
   ...partyEntries,
   ...spots,
   ...jukebox,

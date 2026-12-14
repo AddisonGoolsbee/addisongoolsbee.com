@@ -14,16 +14,17 @@ const SPRING = "cubic-bezier(.34,1.56,.64,1)";
 const BackstageCorner: Component<{ arrive?: "stage-door" | "mouse-hole" }> = (props) => {
   let button!: HTMLButtonElement;
   let curl!: HTMLSpanElement;
+  let glint!: HTMLSpanElement;
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const rest = coarse ? 22 : 17;
+  const rest = coarse ? 34 : 30;
   const [Stage, setStage] = createSignal<StageModule["default"]>();
   const [start, setStart] = createSignal<Start>();
   const [state, setState] = createSignal<"front" | StageState>("front");
   const [hover, setHover] = createSignal(false);
   const available = () => !changelogVisible() && state() === "front" && freeFor("backstage");
   holdTakeover("backstage", () => state() !== "front");
-  const size = () => (!available() ? (state() === "turning" ? 40 : 0) : hover() ? 44 : rest);
+  const size = () => (!available() ? (state() === "turning" ? 40 : 0) : hover() ? 52 : rest);
 
   const prefetch = () => void load().then((m) => setStage(() => m.default));
 
@@ -46,7 +47,7 @@ const BackstageCorner: Component<{ arrive?: "stage-door" | "mouse-hole" }> = (pr
     );
 
   const wobble = () => {
-    if (!calm) bend([rest, 53, 38, 47, 43, 44], 750);
+    if (!calm) bend([rest, 62, 46, 55, 51, 52], 750);
   };
 
   onMount(() => {
@@ -54,6 +55,14 @@ const BackstageCorner: Component<{ arrive?: "stage-door" | "mouse-hole" }> = (pr
     if (by === "mouse-hole") coverHole();
     if (by) void cardReady(button.closest(".sky") as HTMLElement).then(() => begin({ kind: "arrive", by }));
     if (calm) return;
+    if (!by) {
+      const hello = setTimeout(() => {
+        if (!available() || hover()) return;
+        bend([rest, 78, 50, 66, 58, rest], 1800);
+        glint.animate([{ backgroundPosition: "100% 0", opacity: 1 }, { backgroundPosition: "0% 0", opacity: 1 }, { backgroundPosition: "0% 0", opacity: 0 }], { duration: 1400, delay: 350, easing: "ease-in-out" });
+      }, 900);
+      onCleanup(() => clearTimeout(hello));
+    }
     const flutter = setInterval(() => {
       if (!hover() && available() && !document.hidden) bend([rest, rest + 10, rest - 3, rest + 4, rest - 1, rest], 1300);
     }, 9000);
@@ -130,6 +139,15 @@ const BackstageCorner: Component<{ arrive?: "stage-door" | "mouse-hole" }> = (pr
                 background:
                   "repeating-linear-gradient(118deg, rgba(120,80,40,.0) 0 3px, rgba(120,80,40,.16) 3px 4px), linear-gradient(to top left, #fff1cf 50%, #e2c18c 62%, #b88e58 100%)",
                 "border-top-left-radius": "30%",
+              }}
+            />
+            <span
+              ref={glint}
+              data-testid="backstage-glint"
+              class="absolute inset-0 opacity-0"
+              style={{
+                "clip-path": "polygon(0 0, 100% 0, 0 100%)",
+                background: "linear-gradient(115deg, transparent 38%, rgba(255,255,255,.9) 50%, transparent 62%) 100% 0 / 300% 100% no-repeat",
               }}
             />
           </span>

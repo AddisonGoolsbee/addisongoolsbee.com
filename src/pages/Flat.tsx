@@ -1,8 +1,8 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import { createEffect, createSignal, lazy, on, onCleanup, onMount, Show, Suspense, untrack } from "solid-js";
+import { createEffect, createRenderEffect, createSignal, lazy, on, onCleanup, onMount, Show, Suspense, untrack } from "solid-js";
 import Stylesheet from "../components/Stylesheet";
 import liveCss from "../index.css?inline";
-import { loadProjects, prefetchProjects, type FlatStage } from "./flat";
+import { flatAway, loadProjects, prefetchProjects, setFlatAway, type FlatStage } from "./flat";
 
 const Home = lazy(() => import("./Home"));
 const Projects = lazy(loadProjects);
@@ -18,6 +18,8 @@ export default function Flat() {
   const [leaving, setLeaving] = createSignal(false);
   let page!: HTMLDivElement;
   let focus: Element | null = null;
+
+  createRenderEffect(() => setFlatAway(!!sphere()));
 
   const root = () => page.querySelector<HTMLElement>(":scope > .sky");
 
@@ -66,7 +68,7 @@ export default function Flat() {
   return (
     <>
       <Stylesheet css={liveCss} />
-      <div ref={page} data-flat-page>
+      <div ref={page} data-flat-page data-flat-away={flatAway() ? "" : undefined}>
         <Show when={homeOn()}>
           <Home />
         </Show>

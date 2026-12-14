@@ -1,4 +1,6 @@
 import { sfx } from "../../../src/engine/sound";
+import type { Mood } from "../../../src/features/neighbor/dialogue";
+import { speak } from "../../../src/features/neighbor/voice";
 import { cue, type Category, type Entry } from "./kit";
 
 const LAYER: [string, Category, object?][] = [
@@ -55,6 +57,22 @@ const LAYER: [string, Category, object?][] = [
   ["arcade.win", "event"],
   ["choir", "music"],
   ...(["stadium", "snap", "block", "bubble", "bell", "crowd"].map((id) => [`clap.${id}`, "feedback"]) as [string, Category][]),
+  ["plant.bloop", "feedback"],
+  ["plant.leaf", "feedback"],
+  ["plant.pot", "feedback"],
+  ["plant.rustle", "tick"],
+  ["plant.chirp", "tick"],
+  ["plant.plip", "tick"],
+  ["plant.fold", "tick"],
+  ["plant.yawn", "feedback"],
+  ["plant.chime", "feedback"],
 ];
 
-export const site: Entry[] = LAYER.map(([id, c, o]) => cue(sfx, id, c, o));
+const MOODS: Mood[] = ["flat", "cross", "loud", "soft"];
+
+export const site: Entry[] = [
+  ...LAYER.map(([id, c, o]) => cue(sfx, id, c, o)),
+  { ...cue(sfx, "plant.bloop", "feedback", { value: 3 }), id: "plant.bloop bloom" },
+  { ...cue(sfx, "plant.yawn", "feedback", { kind: "wake" }), id: "plant.yawn wake" },
+  ...MOODS.map((mood): Entry => ({ id: `neighbor voice, ${mood}`, category: "typing", seconds: 3, fire: () => speak("Keep it DOWN over there, some of us sleep", mood) })),
+];

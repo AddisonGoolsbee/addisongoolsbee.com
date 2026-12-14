@@ -125,6 +125,34 @@ async function jumpOnMoon(page: Page, pad: boolean) {
   return { off: loudest(parts.off), land: loudest(parts.land) };
 }
 
+async function onFoot(page: Page) {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+    sessionStorage.setItem("moon:here", JSON.stringify([...v.scale(t.SPAWN, t.RADIUS), ...t.SPAWN_HEADING, 0, 0]));
+  });
+  await page.goto("/moon");
+  const world = page.getByTestId("moon-world");
+  await expect(world).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await page.keyboard.press("KeyA");
+  await expect(world).toHaveAttribute("data-grounded", "true");
+  await page.waitForTimeout(1500);
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(500);
+  const walk = await heard(page, "walk", await now(page), 2);
+  await page.keyboard.down("ShiftLeft");
+  await page.waitForTimeout(500);
+  const run = await heard(page, "run", await now(page), 2);
+  const at = await now(page);
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(150);
+  await page.keyboard.up("Space");
+  const land = await heard(page, "running jump landing", at + 0.9, 1.6);
+  await page.keyboard.up("ShiftLeft");
+  await page.keyboard.up("KeyW");
+  return { walk, run, land };
+}
+
 async function deskBed(page: Page) {
   await page.goto("/desk");
   await expect(page.getByTestId("desk")).toHaveAttribute("data-ready", "1");
@@ -142,15 +170,24 @@ test.describe("loudness through the page's own output", () => {
     await context.addInitScript(tap);
   });
 
-  test("the moon jump, the locked launch ring and the desk bed sit at their category's level against the High five", async ({ page }) => {
-    test.setTimeout(150_000);
+  test("the moon jump, the locked launch ring, walking, running, a running jump and the desk bed sit at their category's level against the High five", async ({ page }) => {
+    test.setTimeout(180_000);
     const five = await highFive(page);
     const jump = await jumpOnMoon(page, false);
     const ring = await jumpOnMoon(page, true);
+    const foot = await onFoot(page);
     const bed = await deskBed(page);
     const impact = TARGET.impact - TARGET.feedback;
     const off: Record<string, number> = {};
-    for (const [name, l] of Object.entries({ "jump takeoff": jump.off, "jump landing": jump.land, "ring takeoff": ring.off, "ring landing": ring.land })) {
+    for (const [name, l] of Object.entries({
+      "jump takeoff": jump.off,
+      "jump landing": jump.land,
+      "ring takeoff": ring.off,
+      "ring landing": ring.land,
+      walking: foot.walk,
+      running: foot.run,
+      "running jump landing": foot.land,
+    })) {
       off[name] = round(l.lufs - five.lufs - impact);
       off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - impact);
     }

@@ -120,3 +120,24 @@ test("three slow taps still open the field", async ({ page }) => {
   await expect(field).toBeVisible();
   await expect(field).toBeFocused();
 });
+
+test("a long press on the portrait spins it like an Alt click, and a quick tap does not", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  const box = (await portraits(page).first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, page.viewportSize()!.height)) / 2;
+  const spun = () => page.evaluate(() => (JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []).includes("alt:spin"));
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchEnd") => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  await touch("touchStart");
+  await page.waitForTimeout(150);
+  await touch("touchEnd");
+  await page.waitForTimeout(900);
+  expect(await spun()).toBe(false);
+  await touch("touchStart");
+  await page.waitForTimeout(900);
+  await touch("touchEnd");
+  await expect.poll(spun).toBe(true);
+  await expect(page.getByPlaceholder("Type secret here...")).toBeHidden();
+});

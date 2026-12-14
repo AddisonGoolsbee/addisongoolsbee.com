@@ -68,7 +68,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   solid([0.24, 0.3, 0.24], [0.3, 0.15, 0.3], bodyMat);
   solid([0.02, 0.56, 0.24], [0.41, 0.58, 0.3], bodyMat);
   solid([0.24, 0.24, 0.02], [0.3, 0.74, 0.41], bodyMat);
-  solid([0.24, 0.04, 0.02], [0.3, 0.32, 0.43], trimMat);
+  solid([0.24, 0.12, 0.02], [0.3, 0.36, 0.43], trimMat);
   solid([0.01, 0.07, 0.24], [CHUTE.edge, FLOOR + 0.035, 0.3], null);
   solid([0.24, 0.07, 0.01], [0.3, FLOOR + 0.035, CHUTE.edge], null);
   solid([0.84, 0.06, 0.14], [0, 0.89, 0.49], bodyMat);
@@ -331,18 +331,13 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     }
     for (const p of prizes) {
       const at = toLocal(p.body.position);
-      const inTray = at.y < 0.55 && at.x > CHUTE.edge && at.z > CHUTE.edge;
+      const inTray = at.y < FLOOR - R && at.x > CHUTE.edge && at.z > CHUTE.edge;
       if (inTray && p.tray === 0) {
         won++;
         wonAt = time;
         o.sound.chime();
       }
       p.tray = inTray ? p.tray + h : 0;
-      if (!p.capsule && p.tray > 1.5) {
-        const [x, z] = spots[(prizes.indexOf(p) * 5 + Math.floor(time)) % spots.length];
-        p.body.teleport(shell.localToWorld(new THREE.Vector3(x, 1.4, z)));
-        p.tray = 0;
-      }
     }
   };
   const offStep = o.physics.onStep((h) => {
