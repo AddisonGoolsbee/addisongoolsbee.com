@@ -501,8 +501,9 @@ test.describe("the moon", () => {
     const pad = await page.evaluate(async (path) => (await import(path)).frameOf("moon-pad", "galaxy"), "/src/engine/portals.ts");
     const rel = feet.map((c, i) => c - pad.origin[i]);
     const up = rel.reduce((sum, c, i) => sum + c * pad.up[i], 0);
+    const aside = Math.hypot(...rel.map((c, i) => c - up * pad.up[i]));
     expect(up).toBeGreaterThan(55);
-    expect(Math.hypot(...rel)).toBeLessThan(80);
+    expect(aside).toBeLessThan(4);
     expect(await sameDocument(page)).toBe(true);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
     expect(await lastHandoff(page)).toBeNull();
