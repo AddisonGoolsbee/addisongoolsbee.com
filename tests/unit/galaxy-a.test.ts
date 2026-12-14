@@ -23,7 +23,7 @@ function setup() {
   const glints = new Set<string>();
   const lit = new Set<string>();
   let deaths = 0;
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit, glints, grab: () => undefined, onLit: (id) => lit.add(id), onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, pieces: new Set(), sees: () => true, onPiece: () => undefined, onDie: () => deaths++ });
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit, glints, grab: () => undefined, onLit: (b) => lit.add(b.id), onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, pieces: new Set(), sees: () => true, onPiece: () => undefined, onDie: () => deaths++ });
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const tick = (i: Partial<MoveInput> = {}, n = 1) => {
     for (let k = 0; k < n; k++) {
