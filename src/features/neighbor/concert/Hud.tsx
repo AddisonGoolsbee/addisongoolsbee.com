@@ -33,7 +33,7 @@ export function mountHud(root: HTMLElement, s: HudState) {
               data-concert-clap
               data-testid="concert-clap"
               class="gem relative px-10 pt-2 pb-2.5 text-2xl font-display font-semibold text-ink select-none pointer-events-auto"
-              style={{ "touch-action": "manipulation" }}
+              style={{ "touch-action": "none" }}
               onPointerDown={(e) => {
                 e.preventDefault();
                 s.clap(e.timeStamp);

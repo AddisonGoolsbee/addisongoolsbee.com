@@ -157,6 +157,7 @@ test("one million six hundred thirty eight thousand four hundred claps mail a po
   await shot(page, "postcard-front");
   await expect(card).toHaveAttribute("data-side", "back", { timeout: 6_000 });
   await expect(page.getByTestId("neighbor-postcard-back")).toContainText("I MOVED. DON'T.");
+  await expect(page.getByTestId("neighbor-postcard-back")).toContainText("Left the door open. Still don't.");
   await page.getByTestId("neighbor-postcard-close").click();
   await expect(card).toHaveCount(0, { timeout: 3_000 });
   expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-postcard"))).toBe(true);

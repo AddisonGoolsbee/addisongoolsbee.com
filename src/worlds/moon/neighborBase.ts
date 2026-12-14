@@ -152,6 +152,39 @@ function planter() {
   return assemble(parts);
 }
 
+const warm = mix("gold-hi", "cream", 0.5);
+
+function spill() {
+  const { width, height, front } = BASE.door;
+  const half = width / 2;
+  const z0 = front + 0.012;
+  const z1 = front + 1.6;
+  const wide = 0.95;
+  const stoop = front + BASE.stoop.depth - 0.04;
+  const edge = half + ((wide - half) * (stoop - z0)) / (z1 - z0);
+  const tris = (pts: number[][]) => {
+    const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  const shaft = tris([
+    [-half, height, z0], [wide, 0.03, z1], [half, height, z0],
+    [-half, height, z0], [-wide, 0.03, z1], [wide, 0.03, z1],
+    [-half, height, z0], [-half, 0.03, z0], [-wide, 0.03, z1],
+    [half, height, z0], [wide, 0.03, z1], [half, 0.03, z0],
+  ]);
+  const pool = tris([
+    [-half, 0.035, z0], [half, 0.035, z0], [edge, 0.035, stoop],
+    [-half, 0.035, z0], [edge, 0.035, stoop], [-edge, 0.035, stoop],
+  ]);
+  const group = new THREE.Group();
+  group.add(
+    new THREE.Mesh(shaft, toon({ color: warm, lit: false, opacity: 0.13, side: THREE.DoubleSide })),
+    new THREE.Mesh(pool, toon({ color: warm, lit: false, opacity: 0.3, side: THREE.DoubleSide })),
+  );
+  return group;
+}
+
 export function matTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -182,7 +215,7 @@ export function buildBase(moved = false) {
   const lit = toon({ vertexColors: true });
   group.add(new THREE.Mesh(shell(), lit), new THREE.Mesh(vestibule(), lit));
 
-  const dark = new THREE.Mesh(chamferBox(BASE.door.width + 0.1, BASE.door.height + 0.1, 0.05, 0.01), toon({ color: "ink", lit: false }));
+  const dark = new THREE.Mesh(chamferBox(BASE.door.width + 0.1, BASE.door.height + 0.1, 0.05, 0.01), toon({ color: moved ? warm : "ink", lit: false }));
   dark.position.set(0, BASE.door.height / 2, BASE.door.back + 0.4);
   group.add(dark);
 
@@ -229,6 +262,8 @@ export function buildBase(moved = false) {
   doormat.geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
   doormat.position.set(0, 0.015, BASE.door.front + 0.32);
   group.add(doormat);
+
+  if (moved) group.add(spill());
 
   const pot = new THREE.Mesh(moved ? part(chamferBox(0.62, 0.012, 0.42, 0.01), shade("paper-dim", 0.7), { at: [0, 0.006, 0] }) : planter(), lit);
   pot.position.set(-1.25, 0, BASE.door.front + 0.36);
