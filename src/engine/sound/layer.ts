@@ -22,10 +22,11 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
   const rand = rng();
   const buffers = new Map<string, Promise<AudioBuffer>>();
 
-  const voice = (id: string, rule: Rule | undefined, build: (v: Voices, out: AudioNode, t: number) => number) => {
+  const voice = (id: string, rule: Rule | undefined, build: (v: Voices, out: AudioNode, t: number) => number, level = 0) => {
     if (muted()) return;
     const now = ctx.currentTime;
     const group = ctx.createGain();
+    group.gain.value = 10 ** (level / 20);
     const v = sched.admit(id, now, 0.3, rule, () => {
       group.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
       setTimeout(() => group.disconnect(), 80);
@@ -51,7 +52,7 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
     cue(id: string, o: CueOptions) {
       const cue = CUES[id];
       if (!cue) throw new Error(`No sound cue ${id}`);
-      voice(id, cue.rule, (v, _out, t) => cue.play(v, t, o, rand));
+      voice(id, cue.rule, (v, _out, t) => cue.play(v, t, o, rand), cue.level);
     },
     play(id: string, build: Build) {
       voice(id, { gap: 0.03, max: 2, priority: 1 }, (_v, out, t) => build(ctx, out, t));

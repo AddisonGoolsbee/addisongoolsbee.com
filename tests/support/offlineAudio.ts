@@ -5,6 +5,7 @@ type Event =
   | { kind: "target"; t: number; v: number; tau: number };
 
 const BLOCK = 128;
+const SILENT = new Float32Array(BLOCK);
 
 export class Param {
   private events: Event[] = [];
@@ -127,7 +128,7 @@ export class Node {
   pull(): Float32Array {
     if (this.stamp === this.context.frame) return this.out;
     this.stamp = this.context.frame;
-    this.out = this.process();
+    this.out = this.inputs.length || this instanceof Source ? this.process() : SILENT;
     return this.out;
   }
   protected process(): Float32Array {
@@ -167,8 +168,12 @@ abstract class Source extends Node {
     if (!ok && t >= this.stopAt && !this.ended) {
       this.ended = true;
       this.onended?.();
+      this.disconnect();
     }
     return ok;
+  }
+  protected idle(t0: number) {
+    return t0 + BLOCK / this.context.sampleRate < this.startAt || (this.ended && t0 >= this.stopAt);
   }
 }
 
@@ -186,8 +191,9 @@ class Oscillator extends Source {
   }
   setPeriodicWave() {}
   protected process() {
-    const out = new Float32Array(BLOCK);
     const { currentTime: t0, sampleRate: sr } = this.context;
+    if (this.idle(t0)) return SILENT;
+    const out = new Float32Array(BLOCK);
     this.frequency.block(t0, sr, this.f);
     this.detune.block(t0, sr, this.d);
     for (let i = 0; i < BLOCK; i++) {
@@ -215,10 +221,10 @@ class BufferSource extends Source {
     this.detune = new Param(0, c);
   }
   protected process() {
-    const out = new Float32Array(BLOCK);
     const b = this.buffer;
-    if (!b) return out;
     const { currentTime: t0, sampleRate: sr } = this.context;
+    if (!b || this.idle(t0)) return SILENT;
+    const out = new Float32Array(BLOCK);
     this.playbackRate.block(t0, sr, this.r);
     const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
     for (let i = 0; i < BLOCK; i++) {
