@@ -65,6 +65,15 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
     hits.push(`${r.method()} ${url.pathname.slice(DEV_COUNTER_PATH.length)}`);
     if (url.pathname.endsWith("/hit/juggle")) juggled.push(Number(url.searchParams.get("n")));
   });
+  let answerJuggles!: () => void;
+  const juggleAnswers = new Promise<void>((r) => (answerJuggles = r));
+  await page.route(
+    (url) => url.pathname === `${DEV_COUNTER_PATH}/hit/juggle`,
+    async (route) => {
+      await juggleAnswers;
+      await route.fallback();
+    },
+  );
   await begin(page);
   const start = await state(page);
   expect(start.planets.sort()).toEqual(["berry", "moon", "ring"]);
@@ -77,8 +86,9 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
   expect(two.juggles).toBe(10);
   for (const b of two.balls) expect(b.x + b.r).toBeLessThanOrEqual(b.wall + 1);
   await expect(page.getByTestId("my-juggles")).toHaveText("10 yours · best 10 · next at 25");
-  await expect.poll(() => juggled.reduce((sum, n) => sum + n, 0), { timeout: 5000 }).toBe(10);
-  expect(juggled.length).toBeLessThanOrEqual(10);
+  expect(juggled).toEqual([1]);
+  answerJuggles();
+  await expect.poll(() => juggled, { timeout: 5000 }).toEqual([1, 9]);
   expect(hits).not.toContain("POST /hit/highfive");
   const hb = (await button(page).boundingBox())!;
   await page.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
