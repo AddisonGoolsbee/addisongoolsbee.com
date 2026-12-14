@@ -5,9 +5,10 @@ export interface View {
   x: number;
   y: number;
   tilt: number;
+  fit: number;
 }
 
-export const toScreen = (view: View, p: V): [number, number] => [view.x + p[0], view.y - (p[1] - view.tilt * p[2])];
+export const toScreen = (view: View, p: V): [number, number] => [view.x + p[0] * view.fit, view.y - (p[1] - view.tilt * p[2]) * view.fit];
 
 const RANK: Record<Part, number> = { bird: 0, flower: 1, leaf: 2, branch: 3, stem: 4 };
 
@@ -27,8 +28,9 @@ export function pick(hits: readonly Hit[], view: View, x: number, y: number): Hi
     let d = Infinity;
     if (pts.length === 1) d = Math.hypot(x - pts[0][0], y - pts[0][1]);
     for (let i = 0; i + 1 < pts.length; i++) d = Math.min(d, distance(x, y, pts[i], pts[i + 1]));
-    if (d > hit.r) continue;
-    const s = RANK[hit.part] + d / hit.r;
+    const r = hit.r * view.fit;
+    if (d > r) continue;
+    const s = RANK[hit.part] + d / r;
     if (s < score) {
       score = s;
       best = hit;

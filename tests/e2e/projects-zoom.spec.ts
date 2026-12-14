@@ -134,6 +134,7 @@ test("reduced motion crossfades instead of zooming", async ({ page }) => {
 });
 
 test("the Clappy Plant rides the page into its tile, and climbs and rings again after zooming back in", async ({ page }) => {
+  await page.setViewportSize({ width: 2200, height: 900 });
   await page.addInitScript(() => {
     if (localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives", "10000");
@@ -162,7 +163,7 @@ test("the Clappy Plant rides the page into its tile, and climbs and rings again 
   const [qx, qy] = await pot();
   await page.mouse.click(qx, qy);
   await expect.poll(() => page.evaluate(() => (window as any).__sfx.fired as string[])).toContain("plant.pot");
-  await page.mouse.move(1400, 450);
+  await page.mouse.move(2100, 450);
   await page.mouse.wheel(0, -300);
   await expect(plant).toHaveAttribute("data-climb", "300");
   await expect(page.locator(".sky").first()).toHaveCSS("top", "300px");

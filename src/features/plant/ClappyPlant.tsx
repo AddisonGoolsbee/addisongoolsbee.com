@@ -5,6 +5,7 @@ import { sfx } from "../../engine/sound";
 import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
+import { keys } from "../../secrets/keys";
 import { flatAway } from "../../pages/flat";
 import { heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
@@ -14,6 +15,7 @@ import { eventTris, POT, potMesh, SECTION, SEED_Y, sectionTris, tipStart, tipTri
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
+import { CORNER_RIGHT, HOME_RIGHT, plantSpot } from "./spot";
 import { onPlantSongPlayed } from "./greenThumb";
 import { leafStep, PLANT_TUNE, SCALE, SONG_GAP, songEar } from "./song";
 
@@ -109,7 +111,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let flowerAct: number | null = null;
     let tipHits: Hit[] = [];
     let liveHits: Hit[] = [];
-    let view: View = { x: 0, y: 0, tilt: TILT };
+    let view: View = { x: 0, y: 0, tilt: TILT, fit: 1 };
     const unfurling = new Map<number, number>();
     const squash = spring(3.2, 0.32);
     const sway = spring(1.7, 0.25);
@@ -123,14 +125,16 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let dirty = true;
     let w = 0;
     let vh = 0;
-    let right = 0;
+    let right = HOME_RIGHT;
+    let fit = 1;
+    let slack = 0;
     let bottom = 0;
+    let lifted = 0;
     if (props.fresh) sfx("plant.bloop");
 
     const measure = () => {
       const vw = window.innerWidth;
       vh = window.innerHeight;
-      right = 64 + 10 + POT.rim;
       bottom = POT.depth + 6 + safe.offsetHeight;
       w = Math.min(vw, 640);
       layer.style.width = `${w}px`;
@@ -148,9 +152,9 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       return out;
     };
 
-    const most = () => Math.max(0, shown + bottom + TOP_ROOM * vh - vh);
+    const most = () => Math.max(0, shown * fit + bottom + TOP_ROOM * vh - vh);
     const tipInView = () => {
-      const fromBottom = bottom - climb + shown;
+      const fromBottom = bottom - climb + shown * fit;
       return fromBottom >= 0 && fromBottom <= vh;
     };
     const setClimb = (c: number) => {
@@ -164,6 +168,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const page = props.page;
       const c = Math.round(climb);
       if (page) page.style.top = c ? `${c}px` : "";
+      lifted = c;
       document.documentElement.style.background = c ? palette.space : "";
       canvas.dataset.climb = String(c);
     };
@@ -186,9 +191,37 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       gl.set(1, toMesh(tip));
     };
 
+    const card = () => {
+      const el = document.querySelector<HTMLElement>('[data-testid="blurb"]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const x = (r.left + r.right) / 2;
+      const y = (r.top + r.bottom) / 2 - lifted;
+      return { left: x - el.offsetWidth / 2, right: x + el.offsetWidth / 2, top: y - el.offsetHeight / 2, bottom: y + el.offsetHeight / 2 };
+    };
+    const least = () => (document.querySelector("[data-testid=backstage-corner]") ? HOME_RIGHT : CORNER_RIGHT);
+    const place = () => ({ right, fit, slack } = plantSpot(window.innerWidth, vh, bottom, leaves, target, card(), least()));
+    let watched: Element | null = null;
+    const cardWatch = new ResizeObserver(() => {
+      dirty = true;
+      wakeStage();
+    });
+    const onCardMove = (e: Event) => {
+      const el = document.querySelector('[data-testid="blurb"]');
+      if (el !== watched) {
+        if (watched) cardWatch.unobserve(watched);
+        if (el) cardWatch.observe(el);
+        watched = el;
+      }
+      if (!el || !(e.target as Node).contains?.(el)) return;
+      dirty = true;
+      wakeStage();
+    };
+
     const visible = () => {
-      const low = climb - bottom - MARGIN;
-      const high = climb - bottom + vh + MARGIN;
+      if (!fit) return [];
+      const low = (climb - bottom) / fit - MARGIN;
+      const high = (climb - bottom + vh) / fit + MARGIN;
       const cut = tipStart(shown);
       const out: number[] = [];
       for (let j = Math.max(0, Math.floor(low / SECTION)); j * SECTION < Math.min(cut, high); j++) out.push(j);
@@ -196,6 +229,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
 
     const draw = () => {
+      place();
       const cut = tipStart(shown);
       if (cut !== built) {
         for (const j of [...sections.keys()]) if (j * SECTION >= cut) sections.delete(j);
@@ -223,31 +257,32 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const k = 2 / vh;
       const aspect = vh / w;
       const vw = window.innerWidth;
-      const middle = Math.min(shown, Math.max(0, climb - bottom + vh / 2));
-      const room = vw - Math.min(240, vw * 0.45) - (vw - right + stemAt(middle)[0]);
-      const pan = Math.min(0, room) * Math.min(1, climb / 400);
+      const middle = Math.min(shown, Math.max(0, (climb - bottom + vh / 2) / fit));
+      const room = vw - Math.min(240, vw * 0.45) - (vw - right + stemAt(middle)[0] * fit);
+      const pan = Math.max(Math.min(0, room) * Math.min(1, climb / 400), -slack);
       const baseX = ((w - right + pan) / w) * 2 - 1;
       const baseY = ((bottom - climb) / vh) * 2 - 1;
-      const pivot = Math.max(0, climb - bottom);
-      const span = Math.min(Math.max(60, shown - pivot), vh);
+      const pivot = Math.max(0, (climb - bottom) / fit);
+      const span = Math.min(Math.max(60, shown - pivot), vh / fit);
+      const kf = k * fit;
       const a = (squash.x - pop.x * 0.4) / span;
       const th = sway.x / span;
       const rot = new Float32Array([1 + a / 2, 0, 0, th, 1 - a, 0, 0, -TILT * (1 + a / 2), 1 + a / 2]);
       const p = entry ? potPose(entry.t, bottom + 16) : REST;
-      const drop = ((p.sy - 1) * POT.depth + p.rise) * k;
-      const plant = (mesh: number): Body => ({ rot, offset: [baseX / aspect - th * pivot * k, baseY + a * pivot * k + drop, 0], scale: k, mesh });
+      const drop = ((p.sy - 1) * POT.depth + p.rise) * kf;
+      const plant = (mesh: number): Body => ({ rot, offset: [baseX / aspect - th * pivot * kf, baseY + a * pivot * kf + drop, 0], scale: kf, mesh });
       const [c, sn] = [Math.cos(wobble.x), Math.sin(wobble.x)];
-      const lift = POT.depth * k;
+      const lift = POT.depth * kf;
       const pot: Body = {
         rot: new Float32Array([c * p.sx, sn * p.sx, 0, -sn * p.sy, c * p.sy, 0, 0, -TILT * p.sx, p.sx]),
-        offset: [baseX / aspect - sn * p.sy * lift, baseY + (c * p.sy - 1) * lift + p.rise * k, 0],
-        scale: k,
+        offset: [baseX / aspect - sn * p.sy * lift, baseY + (c * p.sy - 1) * lift + p.rise * kf, 0],
+        scale: kf,
         mesh: 0,
       };
-      const bodies: Body[] = shown > 0 ? [pot, plant(1), ...near.map((j) => plant(2 + j)), ...[...acts.keys()].map((key) => plant(SLOT + key))] : [pot];
-      view = { x: window.innerWidth - right + pan, y: vh - bottom + climb, tilt: TILT };
+      const bodies: Body[] = !fit ? [] : shown > 0 ? [pot, plant(1), ...near.map((j) => plant(2 + j)), ...[...acts.keys()].map((key) => plant(SLOT + key))] : [pot];
+      view = { x: window.innerWidth - right + pan, y: vh - bottom + climb, tilt: TILT, fit };
       gl.draw(bodies);
-      setPlantPerches(away() || entry ? [] : leafPerches(leaves, shown, climb - bottom - 60, climb - bottom + vh + 60, (p) => toScreen(view, p)));
+      setPlantPerches(away() || entry || !fit ? [] : leafPerches(leaves, shown, (climb - bottom) / fit - 60, (climb - bottom + vh) / fit + 60, (p) => toScreen(view, p)));
       canvas.dataset.leaves = String(leaves);
       canvas.dataset.height = String(Math.round(shown));
       canvas.dataset.unfurling = String(unfurling.size);
@@ -370,6 +405,17 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       ),
     );
 
+    createEffect(
+      on(
+        () => keys().has("backstage"),
+        () => {
+          dirty = true;
+          wakeStage();
+        },
+        { defer: true },
+      ),
+    );
+
     createEffect(() => {
       const gone = away();
       layer.style.visibility = gone ? "hidden" : "";
@@ -386,8 +432,8 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const hits = () => [...visible().flatMap((j) => sections.get(j)?.hits ?? []), ...tipHits, ...liveHits];
     const aim = (x: number, y: number): Target | null => {
       const el = document.elementFromPoint(x, y);
-      if (!el || el.shadowRoot || el.closest(COVER)) return null;
-      if (Math.abs(x - view.x) <= POT.rim + 4 && y >= view.y - 2 && y <= view.y + POT.depth + 4) return "pot";
+      if (!el || el.shadowRoot || el.closest(COVER) || !fit) return null;
+      if (Math.abs(x - view.x) <= (POT.rim + 4) * fit && y >= view.y - 2 && y <= view.y + (POT.depth + 4) * fit) return "pot";
       return pick(hits(), view, x, y);
     };
     const act = (k: number, fn: (a: Act) => void) => {
@@ -464,7 +510,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         __plant: {
           point: (part: Hit["part"] | "pot", k?: number) => {
             if (entry) return null;
-            if (part === "pot") return [view.x, view.y + POT.depth / 2];
+            if (part === "pot") return [view.x, view.y + (POT.depth * fit) / 2];
             for (const h of hits()) {
               if (h.part !== part || (k !== undefined && h.k !== k)) continue;
               for (const p of h.pts) {
@@ -582,8 +628,13 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     window.addEventListener("touchend", onTouchEnd);
     window.addEventListener("touchcancel", onTouchEnd);
     window.addEventListener("resize", onResize);
+    document.addEventListener("animationend", onCardMove);
+    document.addEventListener("transitionend", onCardMove);
 
     onCleanup(() => {
+      document.removeEventListener("animationend", onCardMove);
+      document.removeEventListener("transitionend", onCardMove);
+      cardWatch.disconnect();
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerup", onUp, true);
