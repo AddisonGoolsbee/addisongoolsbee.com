@@ -1,5 +1,5 @@
 import type { ArcadeMount } from "../../types";
-import { createBot, speeds, steer, type Bot } from "./bot";
+import { createBot, type Bot } from "./bot";
 import { createHud, type CardData } from "./hud";
 import { createView } from "./render";
 import { advance, ballWorld, create, take, type Input, type Runner, type Sim } from "./sim";
@@ -53,7 +53,6 @@ const mount: ArcadeMount = (root, host) => {
   let sim: Sim = create(all[pick]);
   let bot: Bot = createBot("competent", Math.random, all[pick]);
   let runner: Runner = { acc: 0 };
-  let line = speeds(all[pick]);
   let result: CardData["result"];
   let raf = 0;
   let last = 0;
@@ -93,7 +92,6 @@ const mount: ArcadeMount = (root, host) => {
 
   const begin = () => {
     sim = create(all[pick]);
-    line = speeds(all[pick]);
     runner = { acc: 0 };
     view.setTrack(all[pick]);
     state = "playing";
@@ -201,7 +199,6 @@ const mount: ArcadeMount = (root, host) => {
       triangles: String(s.triangles),
       cost: cost.toFixed(2),
       tilting: String(tilt.on),
-      aim: state === "playing" ? (({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`)(steer(sim, line, 0.85, 0.55)) : "",
     };
     for (const [key, value] of Object.entries(data)) if (el.dataset[key] !== value) el.dataset[key] = value;
   };

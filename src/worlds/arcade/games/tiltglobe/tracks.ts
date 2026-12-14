@@ -15,7 +15,7 @@ function pebble(): Track {
   b.use(gutter(2.0, true)).line(2.6, 0.25).gate();
   b.use(g).arc(CORNER, 1.5, 0.3).line(1.2, 0.2);
   b.arc(-270 * D, 1.6, 1.1).gate();
-  b.arc(-270 * D, 1.6, 1.1);
+  b.arc(-270 * D, 2.4, 1.1);
   b.line(2.2, 0.22).gate();
   b.arc(90 * D, 1.4, 0.2);
   b.finish();
