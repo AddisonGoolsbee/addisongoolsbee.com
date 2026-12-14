@@ -132,6 +132,7 @@ describe("neighbor moves out", () => {
 
   it("says it on the card and sounds tired, not angry", () => {
     expect(POSTCARD_TEXT.message).toBe("I MOVED. DON'T.");
+    expect(POSTCARD_TEXT.door).toBe("Left the door open. Still don't.");
     expect(POSTCARD_TEXT.name).toBe("Postcard");
     const all = [...GREETING, ...TIRED.flat()];
     expect(all.map((l) => l.text)).toContain("Light years. LIGHT YEARS.");
