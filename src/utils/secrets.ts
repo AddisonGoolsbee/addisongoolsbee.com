@@ -87,11 +87,6 @@ export const secrets: Secret[] = [
       ),
   },
   {
-    hash: "a00649668afccad4ce6cb6a8249a4ade8898e98395648b79e0f53c12945b72bc",
-    id: "reset",
-    onUnlock: () => reset(),
-  },
-  {
     hash: "184890a453fc2d4ff58693aaa5242284b4b42c45c8bc9d0b6f1e60ec928b9ad2",
     id: "normalize",
     onUnlock: () => reset(),
