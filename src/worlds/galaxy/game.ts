@@ -557,6 +557,11 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     clear: "#05070f",
     aim,
     feet: () => character.feet,
+    intercept(source) {
+      if (!grabber.held) return false;
+      if (source !== "key") grabber.throw(aimWith().clone(), character.up);
+      return true;
+    },
     enter,
     leave() {
       persist();
