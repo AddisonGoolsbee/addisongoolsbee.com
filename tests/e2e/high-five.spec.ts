@@ -274,3 +274,40 @@ for (const [width, height] of [
     await expect(arrow).toHaveCount(0);
   });
 }
+
+const asSpeedClapper = () => {
+  if (localStorage.getItem("high-fives") !== null) return;
+  localStorage.setItem("high-fives", "1600");
+  localStorage.setItem("high-fives-seal", ((1600 + 1) * 7919).toString(36));
+  localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["high-five-25", "high-five-100", "high-five-400", "high-five-1600"], held: null }));
+};
+
+for (const persona of ["regular", "Speed Clapper"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+    [390, 844],
+  ]) {
+    test(`at ${width}x${height} as ${persona} the first clap moves nothing`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      if (persona === "Speed Clapper") await page.addInitScript(asSpeedClapper);
+      await openHome(page, "/", persona === "regular" ? undefined : persona);
+      await waitForEntrance(page);
+      await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
+      const button = page.getByRole("button", { name: "Clap", exact: true });
+      await button.scrollIntoViewIfNeeded();
+      const layout = () =>
+        page.evaluate(async () => {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const card = document.querySelector("[data-testid=blurb]")!.getBoundingClientRect();
+          const box = document.querySelector(".blurb-scroll")!;
+          return { card: [card.x, card.y, card.width, card.height], scrollTop: box.scrollTop, scrollHeight: box.scrollHeight, scrollWidth: box.scrollWidth };
+        });
+      const before = await layout();
+      await button.click();
+      await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
+      await expect(page.getByTestId("my-high-fives")).toBeVisible();
+      expect(await layout()).toEqual(before);
+    });
+  }
+}
