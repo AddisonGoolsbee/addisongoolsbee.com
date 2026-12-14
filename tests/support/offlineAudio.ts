@@ -29,10 +29,16 @@ export class Param {
   setValueAtTime(v: number, t: number) {
     return this.add({ kind: "set", t, v });
   }
+  private from() {
+    const now = this.ctx.currentTime;
+    if (!this.events.some((e) => e.t <= now)) this.add({ kind: "set", t: now, v: this.at(now) });
+  }
   linearRampToValueAtTime(v: number, t: number) {
+    this.from();
     return this.add({ kind: "lin", t, v });
   }
   exponentialRampToValueAtTime(v: number, t: number) {
+    this.from();
     return this.add({ kind: "exp", t, v });
   }
   setTargetAtTime(v: number, t: number, tau: number) {
