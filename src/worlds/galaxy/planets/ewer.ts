@@ -191,6 +191,8 @@ export const ewer: Planet = {
 
     b.zone(zone.cylinder(D.clone(), D.clone().addScaledVector(X, TOTAL), DRUM.outer, { g: G, round: 1, range: 5, name: "ewer-drum" }));
     b.zone(zone.spin(D.clone(), X, DRUM.spin, new Box3(new Vector3(D.x + DRUM.back, D.y - DRUM.box, D.z - DRUM.box), new Vector3(D.x + TOTAL, D.y + DRUM.box, D.z + DRUM.box)), { priority: 2, name: "ewer-spin" }));
+    const mouth = new Box3(new Vector3(D.x + TOTAL - 0.2, D.y - FLOOR, D.z - FLOOR), new Vector3(D.x + TOTAL + 1.2, D.y + FLOOR, D.z + FLOOR));
+    b.zone(zone.cylinder(D.clone().addScaledVector(X, TOTAL - 0.2), D.clone().addScaledVector(X, TOTAL + 1.2), 0.01, { g: -G, round: 0.01, range: FLOOR - 1.5, priority: 4, name: "ewer-mouth", region: mouth }));
     b.zone(zone.cylinder(D.clone().addScaledVector(X, DRUM.back), D.clone().addScaledVector(X, AXLE_END), DRUM.axle, { g: G, round: DRUM.axle, range: DRUM.axleReach, priority: 3, name: "ewer-axle" }));
     b.mesh(TriMesh.fromGeometry(drumGeometry(), drumMatrix(), { cell: 1.5, friction: 0.9, restitution: 0.05 }));
     const shell = withOutline(new Mesh(paint(faceted(drumGeometry()), "moon", 0.06, (p) => (Math.hypot(p.x, p.z) < DRUM.inner + 0.05 ? (p.y > STAVE_END - 0.05 ? color("gold-deep") : color("dusk")) : p.y > TOTAL - 0.6 || p.y < 0.6 ? color("gold") : Math.sin(Math.atan2(p.z, p.x) * 10) > 0.7 ? color("lagoon-deep") : null)), b.kit.lit));
