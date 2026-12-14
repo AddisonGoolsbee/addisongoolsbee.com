@@ -4,6 +4,7 @@ import { clientKey, createLimiter, DEFAULT_LIMITS } from "./limiter.js";
 const SITE_ORIGIN = "https://addisongoolsbee.com";
 const MAX_URL_LENGTH = 200;
 const ROUTE = /^\/(get|hit)\/([a-z0-9-]{1,32})$/;
+export const MOST_PER_HIT = 30;
 
 const siteOnly = (origin) => origin === SITE_ORIGIN;
 
@@ -41,7 +42,7 @@ export function createHandler({ store, counters, clientIpHeader, allowOrigin = s
       return send(req, res, 413, { error: "No request body allowed" });
     }
 
-    const path = req.url.split("?")[0];
+    const [path, search = ""] = req.url.split("?");
     if (path === "/health") {
       if (req.method !== "GET" && req.method !== "HEAD") return send(req, res, 405, { error: "Method not allowed" });
       return send(req, res, 200, { ok: true });
@@ -62,14 +63,17 @@ export function createHandler({ store, counters, clientIpHeader, allowOrigin = s
     if (action === "get") return send(req, res, 200, { value: store.get(key) });
 
     if (!allowedOrigin(req)) return send(req, res, 403, { error: "Origin not allowed" });
+    const n = new URLSearchParams(search).get("n");
+    const fives = n === null ? 1 : /^[1-9][0-9]?$/.test(n) ? Number(n) : 0;
+    if (fives < 1 || fives > MOST_PER_HIT) return send(req, res, 400, { error: `n must be a whole number from 1 to ${MOST_PER_HIT}` });
     const client = clientOf(req);
     if (!client) return send(req, res, 400, { error: "Unknown client address" });
-    const verdict = limiter.take(client);
+    const verdict = limiter.take(client, fives);
     if (!verdict.ok) {
       return send(req, res, 429, { error: "Too many high fives", value: store.get(key) }, { "Retry-After": String(verdict.retryAfter) });
     }
     try {
-      return send(req, res, 200, { value: store.hit(key) });
+      return send(req, res, 200, { value: store.hit(key, fives) });
     } catch (err) {
       console.error("Failed to save hit:", err);
       return send(req, res, 500, { error: "Could not save" });

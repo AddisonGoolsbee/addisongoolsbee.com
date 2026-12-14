@@ -3,10 +3,10 @@
 The global count behind the high five button. Node standard library only, no dependencies, Node 20 or newer.
 
 - `GET /get/highfive` answers `{"value":N}`.
-- `POST /hit/highfive` adds one and answers the new value. It needs `Origin: https://addisongoolsbee.com`, otherwise 403. Too many hits answer 429 with `Retry-After`.
+- `POST /hit/highfive` adds one and answers the new value. `POST /hit/highfive?n=8` adds a batch of 1 to 30 at once. It needs `Origin: https://addisongoolsbee.com`, otherwise 403. Too many hits answer 429 with `Retry-After`.
 - `GET /health` answers `{"ok":true}`.
 
-Rate limits are per client address (a whole IPv6 /64 counts as one client): a burst of 20, then 10 a second, and 600 an hour, plus 5,000 an hour across everyone.
+Rate limits are per client address (a whole IPv6 /64 counts as one client): a burst of 20 requests, then 10 a second, and 600 high fives up front, then 4 a second, the fastest the site counts a hand. Across everyone it is 20,000 high fives an hour. A batch costs its size. The site sends one batch every two seconds, so a visitor pressing by hand never hits a limit.
 
 The count is `seed + hits` in a JSON data file, written to disk before each hit is answered. The server holds a lock on the file while it runs, so `seed.js` refuses to run against a live server.
 

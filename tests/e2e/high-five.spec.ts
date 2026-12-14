@@ -64,18 +64,45 @@ test("still celebrates without a count when the counter cannot be reached", asyn
   await expect(page.getByText(/high fives/)).toHaveCount(0);
 });
 
-test("keeps the count and still celebrates when a high five is refused", async ({ page, expectedErrors }) => {
-  expectedErrors.push(/Failed to increment count/, /status of 429/);
-  await page.route(`**${DEV_COUNTER_PATH}/hit/**`, (route) =>
-    route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ value: HIGH_FIVES_AFTER }) }),
-  );
+test("a refused high five waits out the counter's Retry-After and goes again, with no error from the page", async ({ page, expectedErrors }) => {
+  expectedErrors.push(/status of 429/);
+  const sent: (string | null)[] = [];
+  await page.route(`**${DEV_COUNTER_PATH}/hit/**`, (route) => {
+    sent.push(new URL(route.request().url()).searchParams.get("n"));
+    return sent.length === 1
+      ? route.fulfill({ status: 429, headers: { "Retry-After": "1" }, contentType: "application/json", body: JSON.stringify({ value: HIGH_FIVES_BEFORE }) })
+      : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: HIGH_FIVES_AFTER }) });
+  });
   await openHome(page);
   await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
-  const refused = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to increment count"));
   await page.getByRole("button", { name: "High five" }).click();
-  await refused;
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect.poll(() => sent, { timeout: 5000 }).toEqual(["1", "1"]);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
-  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+});
+
+test("presses at a hand's pace go out in a few batches, and the global count takes every one", async ({ page }) => {
+  test.slow();
+  let total = HIGH_FIVES_BEFORE;
+  const sent: number[] = [];
+  await page.route(`**${DEV_COUNTER_PATH}/hit/**`, (route) => {
+    const n = Number(new URL(route.request().url()).searchParams.get("n"));
+    sent.push(n);
+    total += n;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: total }) });
+  });
+  await openHome(page);
+  const button = page.getByRole("button", { name: "High five" });
+  for (let i = 0; i < 24; i++) {
+    await button.click();
+    await page.waitForTimeout(260);
+  }
+  const after = (HIGH_FIVES_BEFORE + 24).toLocaleString("en-US");
+  await expect(page.getByText(`${after} global high fives`)).toBeVisible();
+  await expect.poll(() => total, { timeout: 5000 }).toBe(HIGH_FIVES_BEFORE + 24);
+  expect(sent.length).toBeLessThanOrEqual(7);
+  await expect(page.getByText(`${after} global high fives`)).toBeVisible();
 });
 
 test("counts presses locally, so ten high fives unlock the particle portrait while the counter is down", async ({ page, expectedErrors }) => {

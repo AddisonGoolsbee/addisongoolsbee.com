@@ -1,4 +1,3 @@
-import { sfx } from "../../engine/sound";
 import { createSignal } from "solid-js";
 import type { Wreck } from "./simulation";
 
@@ -14,7 +13,6 @@ export interface PortraitHandle {
 
 const PREPARE_AT = 3;
 const REVEAL_AT = 10;
-const RESTORE_AT = 20;
 
 let handle: PortraitHandle | null = null;
 let presses = 0;
@@ -51,11 +49,6 @@ export function resetPortrait() {
 
 export function highFivePortrait() {
   presses++;
-  if (presses === RESTORE_AT) {
-    if (handle) sfx("view.reset");
-    resetPortrait();
-    return false;
-  }
   if (presses === PREPARE_AT) setPrepared(true);
   if (presses !== REVEAL_AT) {
     handle?.blast();

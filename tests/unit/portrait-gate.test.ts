@@ -19,19 +19,18 @@ describe("high five portrait gate", () => {
     expect(blasts).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11]);
   });
 
-  it("ten more presses after the burst put the photo back, and ten after that burst it again", () => {
+  it("never puts the photo back on its own, however many presses follow the burst", () => {
     resetPortrait();
     const blasts: number[] = [];
     let at = 0;
     connectPortrait({ beginSwap: () => ({ finish: async () => {} }), nudge: () => {}, blast: () => blasts.push(at) });
-    for (at = 1; at <= 19; at++) highFivePortrait();
-    expect([portraitPrepared(), portraitBurst()]).toEqual([true, true]);
-    at = 20;
-    highFivePortrait();
+    for (at = 1; at <= 60; at++) {
+      highFivePortrait();
+      if (at >= 10) expect([portraitPrepared(), portraitBurst()], `press ${at}`).toEqual([true, true]);
+    }
+    expect(blasts.filter((n) => n > 10)).toHaveLength(50);
+    resetPortrait();
     expect([portraitPrepared(), portraitBurst()]).toEqual([false, false]);
-    expect(blasts).not.toContain(20);
-    for (let i = 21; i <= 30; i++) highFivePortrait();
-    expect([portraitPrepared(), portraitBurst()]).toEqual([true, true]);
   });
 
   it("keeps a broken face across a remount and lets go of it only on a reset", () => {
