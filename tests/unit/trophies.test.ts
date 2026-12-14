@@ -4,7 +4,8 @@ import { TROPHIES, isTrophy } from "../../src/trophies/registry";
 import { reachedTenMillion, TEN_MILLION } from "../../src/trophies/gates";
 import { EXITS, routed } from "../../src/worlds/galaxy/exits";
 import { frameOf } from "../../src/engine/portals";
-import { pedestalSpots, PEDESTAL, WELL, DOOR } from "../../src/worlds/trophies/layout";
+import { pedestalSpots, spawnFor, PEDESTAL, PORTRAIT_SPAWN, SPAWN, WELL, DOOR } from "../../src/worlds/trophies/layout";
+import { widenFov } from "../../src/engine/view";
 
 class Memory {
   data = new Map<string, string>();
@@ -137,5 +138,18 @@ describe("trophy room layout", () => {
       }
       for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) expect(spots[i].at.distanceTo(spots[j].at)).toBeGreaterThan(1.3);
     }
+  });
+
+  it("on a phone starts facing two trophies, both inside the view", () => {
+    const aspect = 390 / 844;
+    expect(spawnFor(aspect)).toBe(PORTRAIT_SPAWN);
+    expect(spawnFor(1440 / 900)).toBe(SPAWN);
+    const half = Math.atan(Math.tan((widenFov(70, aspect) * Math.PI) / 360) * aspect);
+    const { feet, yaw } = PORTRAIT_SPAWN;
+    const seen = pedestalSpots(4).filter(({ at }) => {
+      const off = Math.atan2(-(at.x - feet.x), -(at.z - feet.z)) - yaw;
+      return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half - 0.08;
+    });
+    expect(seen).toHaveLength(2);
   });
 });

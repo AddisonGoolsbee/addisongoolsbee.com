@@ -23,6 +23,8 @@ export const WINDOWS = [2, 6, 10, 12, 14, 18, 22];
 export const segmentAngle = (i: number) => (i / ROOM.segments) * Math.PI * 2;
 
 export const SPAWN = { feet: new Vector3(0, 0, 6.2), yaw: 0, pitch: -0.05 };
+export const PORTRAIT_SPAWN = { feet: new Vector3(1.6, 0, 4), yaw: 0.97, pitch: -0.06 };
+export const spawnFor = (aspect: number) => (aspect < 1 ? PORTRAIT_SPAWN : SPAWN);
 export const DOOR_FRAME = frameOf("hall-door", "trophies");
 export const WELL_FRAME = frameOf("hall-well", "trophies");
 export const DROP_FRAME = frameOf("hall", "trophies");
