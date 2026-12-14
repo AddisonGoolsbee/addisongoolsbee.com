@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIVES, PER_LEVEL, rocksFor, Snake, STAGE, STUN, stepFor } from "../../src/worlds/arcade/games/snake/rules";
+import { FRESH, LIVES, PER_LEVEL, rocksFor, Snake, STAGE, STUN, stepFor, streakBonus } from "../../src/worlds/arcade/games/snake/rules";
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -71,6 +71,35 @@ describe("snake", () => {
     t.time = STAGE * 2;
     run(t, 0.02);
     expect(t.level).toBe(2);
+  });
+
+  it("builds a streak for gems eaten while fresh and pays a bonus for it", () => {
+    expect(streakBonus(1)).toBe(0);
+    expect(streakBonus(3)).toBeGreaterThan(streakBonus(2));
+    const s = new Snake(seeded(7));
+    s.turn(1);
+    const [x, y] = s.head;
+    s.fruit = [x + 1, y];
+    run(s, stepFor(0) * 1.01);
+    s.fruit = [x + 2, y];
+    run(s, stepFor(0));
+    const eats = s.take().filter((e) => e.kind === "eat");
+    expect(eats.map((e) => (e.kind === "eat" ? e.streak : 0))).toEqual([1, 2]);
+    s.fruit = [x + 3, y];
+    s.age = FRESH + 1;
+    run(s, stepFor(0));
+    expect(s.streak).toBe(1);
+  });
+
+  it("keeps a turn pressed while stunned and sets off on it", () => {
+    const s = new Snake(seeded(8));
+    s.turn(0);
+    while (s.phase !== "stun") s.advance(1 / 120);
+    s.turn(1);
+    expect(s.phase).toBe("stun");
+    run(s, STUN + 0.01);
+    expect(s.phase).toBe("play");
+    expect(s.dir).toBe(1);
   });
 
   it("puts out a gold gem that runs out", () => {

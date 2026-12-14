@@ -24,14 +24,18 @@ export default async function play(page, { until, log }) {
     await page.mouse.click(x, y, { button });
     stats.actions++;
   };
-  if ((await attr("state")) === "menu") {
-    await wait(1500);
-    await page.keyboard.press("Space");
-  }
+  const order = ["daily", "medium"];
   let lives = 3;
   while (Date.now() < until) {
     d = await read();
     const state = d.state;
+    if (state === "menu") {
+      const want = order[Math.min(stats.boards, order.length - 1)];
+      await wait(700);
+      if (d.size !== want) await page.keyboard.press("ArrowRight");
+      else await page.keyboard.press("Space");
+      continue;
+    }
     if (state === "over" || state === "won") {
       stats.boards++;
       if (state === "won") {
@@ -40,7 +44,7 @@ export default async function play(page, { until, log }) {
       } else stats.losses++;
       log?.({ board: stats.boards, state, time: Number(d.time), hearts: 3 - Number(d.lives) });
       await wait(1800);
-      await page.keyboard.press("Space");
+      await page.keyboard.press(d.size === order[Math.min(stats.boards, order.length - 1)] ? "Space" : "KeyX");
       lives = 3;
       await wait(500);
       continue;
@@ -54,6 +58,11 @@ export default async function play(page, { until, log }) {
     lives = nowLives;
     const view = parse(d.board);
     const mines = Number(d.mines);
+    if (d.start && view.cells.every((c) => c === "#")) {
+      await wait(600);
+      await click(Number(d.start), view.w);
+      continue;
+    }
     const plan = deduce(view, true);
     await wait(200 + Math.random() * 250);
     if (plan.chords.length) await click(plan.chords[0], view.w);
