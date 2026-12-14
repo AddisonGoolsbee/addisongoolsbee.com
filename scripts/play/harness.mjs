@@ -37,8 +37,14 @@ function audioTap() {
       proc.onaudioprocess = (e) => {
         const l = e.inputBuffer.getChannelData(0);
         let peak = 0;
-        for (let i = 0; i < l.length; i++) peak = Math.max(peak, Math.abs(l[i]));
-        window.__ptAudio.chunks.push([performance.timeOrigin + performance.now() - (l.length / e.inputBuffer.sampleRate) * 1000, peak]);
+        let sq = 0;
+        let zc = 0;
+        for (let i = 0; i < l.length; i++) {
+          peak = Math.max(peak, Math.abs(l[i]));
+          sq += l[i] * l[i];
+          if (i && (l[i] >= 0) !== (l[i - 1] >= 0)) zc++;
+        }
+        window.__ptAudio.chunks.push([performance.timeOrigin + performance.now() - (l.length / e.inputBuffer.sampleRate) * 1000, peak, Math.sqrt(sq / l.length), zc / l.length]);
       };
       connect.call(this, proc);
       connect.call(proc, dest);
