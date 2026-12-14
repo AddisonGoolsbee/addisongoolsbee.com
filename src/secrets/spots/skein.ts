@@ -110,7 +110,7 @@ export async function migrate() {
   const { Bodies, Body } = stage.matter;
   let t = 0;
   const lead = (at: number) => {
-    const d = Math.min(at * speed, travel);
+    const d = at * speed;
     return { x: x0 + dir * d, y: y0 - rise * (d / travel) + Math.sin(at * 1.3) * s * 0.15 };
   };
   const target = (i: number, at: number) => {
@@ -126,6 +126,7 @@ export async function migrate() {
     return { h, i, phase: Math.random() * Math.PI * 2, stun: 0, spin: 0, rot: 0, next: 0.4 + Math.random() * 2 };
   });
   const byBody = new Map(geese.map((q) => [q.h.body.id, q]));
+  const seen = (x: number) => Math.min(1, Math.max(0, (Math.min(x, W - x) + s * 0.6) / (s * 1.2)));
   const feathers: Feather[] = [];
   let struck = 0;
   skeinHonk();
@@ -136,8 +137,8 @@ export async function migrate() {
     q.stun = STUN;
     q.h.gravityScale = 1;
     q.spin = (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 5);
-    call(1.3 + Math.random() * 0.4);
     const p = q.h.body.position;
+    call(1.3 + Math.random() * 0.4, seen(p.x));
     for (let k = 0; k < 7; k++) feathers.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 220, rot: Math.random() * 6, life: 2.4 });
     canvas.dataset.struck = String(++struck);
     pocket.give(DOWN);
@@ -166,7 +167,8 @@ export async function migrate() {
       q.next -= dt;
       if (q.next <= 0) {
         q.next = 1.5 + Math.random() * 3;
-        if (Math.random() < 0.5) call(0.85 + Math.random() * 0.45);
+        const near = seen(b.position.x);
+        if (near > 0 && Math.random() < 0.5) call(0.85 + Math.random() * 0.45, near);
       }
     }
     for (const f of feathers) {
@@ -209,7 +211,7 @@ export async function migrate() {
     }
     const l = geese[0].h.body.position;
     canvas.dataset.lead = `${Math.round(l.x)},${Math.round(l.y)}`;
-    const gone = t * speed > travel + span && geese.every((q) => q.stun <= 0 && (dir > 0 ? q.h.body.position.x > W + s : q.h.body.position.x < -s));
+    const gone = t * speed > travel && geese.every((q) => q.stun <= 0 && (dir > 0 ? q.h.body.position.x > W + s : q.h.body.position.x < -s));
     if (gone || t > 60) done();
     return !gone;
   });
