@@ -11,7 +11,7 @@ export function play(skill: Skill, rnd: () => number, run: number) {
     step(s, bot.input(s));
     take(s);
   }
-  return { time: s.t, score: s.score, hits: s.hits, over: s.over };
+  return { time: s.t, score: s.score, hits: s.hits, over: s.over, lit: s.lit };
 }
 
 export const runs = (skill: Skill) => Array.from({ length: RUNS }, (_, i) => play(skill, mulberry32(7 + i), i));
@@ -20,5 +20,5 @@ export const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math
 const spread = (xs: number[]) => `p10 ${Math.round(q(xs, 0.1))} median ${Math.round(q(xs, 0.5))} p90 ${Math.round(q(xs, 0.9))}`;
 
 export function report(skill: Skill, r: ReturnType<typeof runs>) {
-  console.log(`${skill}: survival s ${spread(r.map((x) => x.time))} | score ${spread(r.map((x) => x.score))} | hits ${spread(r.map((x) => x.hits))} | died ${r.filter((x) => x.over).length}/${RUNS}`);
+  console.log(`${skill}: survival s ${spread(r.map((x) => x.time))} | score ${spread(r.map((x) => x.score))} | hits ${spread(r.map((x) => x.hits))} | beacons lit ${spread(r.map((x) => x.lit))} | died ${r.filter((x) => x.over).length}/${RUNS}`);
 }

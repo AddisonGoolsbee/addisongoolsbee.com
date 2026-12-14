@@ -8,8 +8,8 @@ export interface Bot {
 
 const TUNE = {
   random: { think: 0.5 },
-  competent: { think: 0.35, aimNoise: 0.3, look: 0, wall: 70, dodge: 40, greed: 0.5, bombAt: 0, sense: 0.65 },
-  perfect: { think: 0.1, aimNoise: 0.05, look: 1, wall: 110, dodge: 90, greed: 1, bombAt: 2, sense: 1 },
+  competent: { think: 0.35, aimNoise: 0.3, look: 0, wall: 70, dodge: 40, greed: 0.5, bombAt: 0, sense: 0.65, beacon: 0.6 },
+  perfect: { think: 0.1, aimNoise: 0.05, look: 1, wall: 110, dodge: 90, greed: 1, bombAt: 2, sense: 1, beacon: 1 },
 };
 
 export function createBot(skill: Skill, rnd: () => number): Bot {
@@ -76,6 +76,23 @@ export function createBot(skill: Skill, rnd: () => number): Bot {
           fy += (dy / d) * 3;
         }
       }
+      for (const r of s.rocks) {
+        const dx = p.x - r.x;
+        const dy = p.y - r.y;
+        const d = len(dx, dy) || 1;
+        if (d < r.r + 40) {
+          fx += (dx / d) * 1.5;
+          fy += (dy / d) * 1.5;
+        }
+      }
+      if (s.beacon && threat === 0) {
+        const dx = s.beacon.x - p.x;
+        const dy = s.beacon.y - p.y;
+        const d = len(dx, dy) || 1;
+        const w = d < 40 ? 0 : k.beacon;
+        fx += (dx / d) * w;
+        fy += (dy / d) * w;
+      }
       const wall = k.wall;
       if (p.x < wall) fx += (wall - p.x) / wall;
       if (p.x > W - wall) fx -= (p.x - (W - wall)) / wall;
@@ -87,9 +104,11 @@ export function createBot(skill: Skill, rnd: () => number): Bot {
         const dx = pk.x - p.x;
         const dy = pk.y - p.y;
         const d = len(dx, dy) || 1;
-        if (d < 260) {
-          fx += (dx / d) * k.greed * 0.8;
-          fy += (dy / d) * k.greed * 0.8;
+        const reach = pk.kind === "shard" ? 120 : 260;
+        if (d < reach) {
+          const w = pk.kind === "shard" ? 0.35 : 0.8;
+          fx += (dx / d) * k.greed * w;
+          fy += (dy / d) * k.greed * w;
         }
       }
       const mag = len(fx, fy);

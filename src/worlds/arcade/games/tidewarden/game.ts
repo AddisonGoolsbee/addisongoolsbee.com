@@ -100,6 +100,12 @@ const mount: ArcadeMount = (root, host) => {
       mult: String(sim.mult),
       foes: String(sim.foes.length),
       pickups: String(sim.pickups.length),
+      seen: sim.foes.filter((f) => f.wake <= 0).map((f) => `${Math.round(f.x)}:${Math.round(f.y)}`).join(" "),
+      loot: sim.pickups.map((k) => `${Math.round(k.x)}:${Math.round(k.y)}`).join(" "),
+      beacon: sim.beacon ? `${Math.round(sim.beacon.x)}:${Math.round(sim.beacon.y)}:${Math.round(sim.beacon.charge * 100)}` : "",
+      lit: String(sim.lit),
+      rocks: sim.rocks.map((r) => `${Math.round(r.x)}:${Math.round(r.y)}:${Math.round(r.r)}`).join(" "),
+      danger: [...sim.bolts.map((b) => `${Math.round(b.x)}:${Math.round(b.y)}`), ...sim.mines.map((m) => `${Math.round(m.x)}:${Math.round(m.y)}:${m.r}`)].join(" "),
       px: String(Math.round(p.x)),
       py: String(Math.round(p.y)),
       t: String(Math.floor(sim.t)),
@@ -268,7 +274,8 @@ const mount: ArcadeMount = (root, host) => {
       ctx.globalAlpha = 1;
       card(ctx, W / 2, H / 2, 400, 220);
       label(ctx, "Tidewarden", W / 2, H / 2 - 56, 46, palette.turquoise);
-      label(ctx, best > 0 ? `Best ${best.toLocaleString("en-US")}` : "Hold the arena", W / 2, H / 2 - 8, 17, palette["gold-deep"], "center", 700);
+      label(ctx, "Light the beacons. Grab the gold shards.", W / 2, H / 2 - 10, 17, palette.ink, "center", 600);
+      label(ctx, best > 0 ? `Best ${best.toLocaleString("en-US")}` : "WASD move · mouse aim · click fire · X bomb", W / 2, H / 2 + 20, 15, palette["gold-deep"], "center", 700);
       pill(ctx, host.touch ? "Tap to start" : "Space to start", W / 2, H / 2 + 83, 18, palette.gold, palette.ink);
     } else if (state === "paused") {
       ctx.globalAlpha = 0.55;
@@ -292,7 +299,7 @@ const mount: ArcadeMount = (root, host) => {
       label(ctx, "Hull breached", 0, -104, 20, palette.berry, "center", 700);
       label(ctx, sim.score.toLocaleString("en-US"), 0, -56, 52, palette.ink);
       const secs = Math.floor(sim.t);
-      label(ctx, `wave ${sim.phase + 1} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ${sim.kills} down`, 0, -10, 16, palette.muted, "center", 700);
+      label(ctx, `wave ${sim.phase + 1} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ${sim.kills} down · ${sim.lit} lit`, 0, -10, 16, palette.muted, "center", 700);
       label(ctx, sim.score > bestBefore ? "New best!" : `Best ${best.toLocaleString("en-US")}`, 0, 24, 18, palette.turquoise, "center", 700);
       pill(ctx, host.touch ? "Tap to play again" : "Space to play again", 0, 123, 17, palette.gold, palette.ink);
       ctx.restore();
