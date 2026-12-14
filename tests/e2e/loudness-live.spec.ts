@@ -11,7 +11,7 @@ declare global {
   }
 }
 
-const TARGET = { feedback: -32, impact: -30, ambience: -36 };
+const TARGET = { tick: -40, feedback: -32, impact: -30, ambience: -36 };
 const TOLERANCE = 3;
 
 function tap() {
@@ -172,6 +172,12 @@ const BURSTS: Record<string, Hit> = {
   "divot putts": [0, 0.7, 1.4, 2.1, 2.8].flatMap((t): Hit => [[t, "jump"], [t + 0.25, "spin"], [t + 0.25, "divot:hit:putt"]]),
 };
 
+const gateCycle = (at: number): Hit => [...[1, 2, 3, 4, 5, 6].map((k): Hit[number] => [at + (1.6 * k) / 7, "divot:lamp"]), [at + 1.6, "divot:gate"]];
+const GATE_BURSTS: Record<string, [Hit, keyof typeof TARGET]> = {
+  "divot gate countdown, two cycles": [[...gateCycle(0), ...gateCycle(3.2)], "tick"],
+  "divot gate countdown with a putt sinking as the gate drops": [[...gateCycle(0), [1.05, "jump"], [1.3, "spin"], [1.3, "divot:hit:putt"], [1.9, "divot:cup:1"]], "impact"],
+};
+
 async function galaxyBurst(page: Page, name: string, hits: Hit) {
   const at = await now(page);
   await page.evaluate(async ([hits, module]) => {
@@ -225,6 +231,19 @@ test.describe("loudness through the page's own output", () => {
       const l = await galaxyBurst(page, name, hits);
       off[name] = round(l.lufs - five.lufs - (TARGET.impact - TARGET.feedback));
       off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - (TARGET.impact - TARGET.feedback));
+    }
+    console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));
+    for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
+  });
+
+  test("the Divot gate countdown sits at the tick level, and a putt sinking on top of it at the impact level, against the High five", async ({ page }) => {
+    test.setTimeout(120_000);
+    const five = await highFive(page);
+    const off: Record<string, number> = {};
+    for (const [name, [hits, grade]] of Object.entries(GATE_BURSTS)) {
+      const l = await galaxyBurst(page, name, hits);
+      off[name] = round(l.lufs - five.lufs - (TARGET[grade] - TARGET.feedback));
+      off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - (TARGET[grade] - TARGET.feedback));
     }
     console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));
     for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);

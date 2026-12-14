@@ -60,10 +60,13 @@ export function createSound() {
 
   const note = (i: number, base = 523.25) => base * 2 ** (PENTA[i % PENTA.length] / 12);
   const plunk = () => (tone("sine", 520, 260, 0.157, 0.18), tone("sine", 780, 780, 0.067, 0.4, 0.12));
+  let lamps = 0;
   const cues: Record<string, () => void> = {
     "divot:cup:0": plunk,
     "divot:cup:1": plunk,
     "divot:cup:2": plunk,
+    "divot:lamp": () => tone("sine", note(lamps, 1046.5), note(lamps + 1, 1046.5), 0.095 * 0.85 ** lamps++, 0.05),
+    "divot:gate": () => ((lamps = 0), tone("triangle", 620, 380, 0.13, 0.06), hiss(2600, 1400, 0.093, 0.03, 3)),
     "wick:rattle": () => (tone("square", 320, 210, 0.067, 0.05), tone("square", 300, 190, 0.053, 0.05, 0.07), hiss(1400, 700, 0.107, 0.06, 4)),
     "wick:pop": () => (tone("sine", 150, 55, 0.12, 0.3, 0.05), tone("triangle", 420, 1260, 0.13, 0.22, 0.11)),
     "squall:hit": () => (hiss(3200, 500, 0.46, 0.2, 2), tone("sawtooth", 200, 60, 0.082, 0.32, 0.05)),
