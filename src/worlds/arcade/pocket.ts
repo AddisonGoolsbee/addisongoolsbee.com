@@ -1,4 +1,5 @@
 import { pocket, type Defs } from "../../pocket";
+import { pair } from "../../pocket/rules";
 
 export const WORLD = "arcade";
 
@@ -38,15 +39,9 @@ export const ARCADE_DEFS: Defs = {
     { id: UNLOCK.killScreen, name: "Kill Screen", blurb: "Played a cabinet past its last level. The other half of the screen is garbage now.", model: { shape: "gem", color: "#7fe283", accent: "#ff4d6d" } },
   ],
   places: Object.values(PLACE).map((id) => ({ id, world: WORLD })),
-  recipes: [
-    { a: ITEM.capsule, b: "hammer", makes: ITEM.chip, keep: ["hammer"] },
-    { a: ITEM.chip, b: ITEM.cartridge, makes: ITEM.bootleg },
-    { a: ITEM.capsule, b: "token", hint: "The token's edge won't pry it. It wants something heavier." },
-    { a: ITEM.capsule, b: ITEM.slug, hint: "The slug bends before the glue does." },
-    { a: ITEM.cartridge, b: "lint", hint: "You blow the lint out. Still empty inside." },
-    { a: ITEM.slug, b: "token", hint: "One has a hole and one is a fake. Together they are still not money." },
-  ],
   uses: [
+    ...pair(ITEM.capsule, "hammer", { world: WORLD, makes: ITEM.chip, delay: 1200 }, ["hammer"]),
+    ...pair(ITEM.chip, ITEM.cartridge, { world: WORLD, makes: ITEM.bootleg, delay: 1200 }),
     { item: ITEM.slug, world: WORLD, place: PLACE.claw, unlock: UNLOCK.credit, delay: CREDIT_DELAY },
     { item: "token", world: WORLD, place: PLACE.claw, hint: "It drops straight through and out the return. This one wants a coin without a hole.", delay: CREDIT_DELAY },
     { item: ITEM.capsule, world: WORLD, place: PLACE.claw, hint: "The claw does not take returns." },

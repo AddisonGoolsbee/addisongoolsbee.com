@@ -1,4 +1,5 @@
 import { pocket } from ".";
+import { pair } from "./rules";
 import type { Defs } from "./types";
 
 export const HYPER_ITEM = {
@@ -37,9 +38,9 @@ export const hyperbolic: Defs = {
     { id: U.three, name: "Three Right Angles", blurb: "Three squares meet at that post. Round it and you're back, a quarter turn out.", model: { shape: "shard", color: "#ff4d6d", accent: "#fff5dc" } },
     { id: U.round, name: "All the Way Round", blurb: "Went dead straight and walked back in from behind. Four rooms.", model: { shape: "ring", color: "#ff4d6d", accent: "#ffcf3f" } },
   ],
-  recipes: [
-    { a: I.parallels, b: I.point, makes: I.saddle },
-    { a: I.saddle, b: I.world, makes: I.flat },
+  uses: [
+    ...pair(I.parallels, I.point, { world: "lost", makes: I.saddle, delay: 1200 }),
+    ...pair(I.saddle, I.world, { world: "lost", makes: I.flat, delay: 1200 }),
   ],
 };
 

@@ -24,7 +24,7 @@ type Probe = {
   jug(name: string): { at: V; fill: number } | null;
 };
 
-type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean; hold(id: string | null): void };
+type PocketHook = { found(id: string): boolean; hold(id: string | null): void };
 
 declare global {
   interface Window {

@@ -68,7 +68,9 @@ describe("the shoal's pocket", () => {
     p.enter("galaxy");
     p.give("galaxy-wick");
     p.give("sky-grit");
-    p.combine("galaxy-wick", "sky-grit");
+    p.hold("galaxy-wick");
+    p.use();
+    vi.advanceTimersByTime(1500);
     expect(p.has("galaxy-sparkler")).toBe(true);
     p.hold("galaxy-sparkler");
     p.at(GALAXY_PLACES.wick, true);

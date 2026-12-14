@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createPocket, type PocketStorage } from "../../src/pocket/core";
+import { pair } from "../../src/pocket/rules";
 import { STORE_KEY } from "../../src/pocket/store";
 import { rng, SEEDS, seedList } from "./kit/driver";
 
@@ -10,24 +11,30 @@ class Memory implements PocketStorage {
 }
 
 const ITEMS = ["moon-dust", "rock", "feather", "watch", "chart-left", "chart-right", "key", "shell"];
-const RECIPES = [{ a: "chart-left", b: "chart-right", makes: "chart" }];
+const USES = pair("chart-left", "chart-right", { makes: "chart", delay: 0 });
 const PLACES = ["home", "moon", "vault", "galaxy", "station", "lab", "arcade"];
 
-type Op = { kind: "give" | "take" | "hold" | "combine" | "enter" | "at" | "use" | "reload" | "tab" | "event"; a?: string; b?: string };
+type Op = { kind: "give" | "take" | "hold" | "pair" | "enter" | "at" | "use" | "reload" | "tab" | "event"; a?: string; b?: string };
 
 const opsFor = (seed: number, n: number): Op[] => {
   const r = rng(seed);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   return Array.from({ length: n }, () => {
-    const kind = pick<Op["kind"]>(["give", "give", "take", "hold", "combine", "enter", "at", "use", "reload", "reload", "event"]);
+    const kind = pick<Op["kind"]>(["give", "give", "take", "hold", "pair", "enter", "at", "use", "reload", "reload", "event"]);
     return { kind, a: pick(kind === "enter" || kind === "at" ? PLACES : ITEMS), b: pick(ITEMS) };
   });
 };
 
 const open = (storage: Memory) => {
   const p = createPocket(storage);
-  p.register({ items: [...ITEMS, "chart"].map((id) => ({ id, name: id }) as never), recipes: RECIPES as never });
+  p.register({ items: [...ITEMS, "chart"].map((id) => ({ id, name: id }) as never), uses: USES });
   return p;
+};
+
+const usePair = (p: ReturnType<typeof open>, id: string) => {
+  p.hold(id);
+  p.use();
+  vi.runAllTimers();
 };
 
 function play(seed: number, ops: Op[], tabs = false) {
@@ -39,7 +46,7 @@ function play(seed: number, ops: Op[], tabs = false) {
     if (op.kind === "give") p.give(op.a!);
     if (op.kind === "take") p.take(op.a!);
     if (op.kind === "hold") p.hold(op.a!);
-    if (op.kind === "combine") p.combine(op.a!, op.b!);
+    if (op.kind === "pair") usePair(p, op.a!);
     if (op.kind === "enter") p.enter(op.a!);
     if (op.kind === "at") p.at(op.a!, true);
     if (op.kind === "use") p.use();
@@ -69,7 +76,7 @@ function twoTabs(seed: number, ops: Op[]) {
     const took = op.kind === "take" && t.take(op.a!);
     if (op.kind === "give") t.give(op.a!);
     if (op.kind === "hold") t.hold(op.a!);
-    if (op.kind === "combine") t.combine(op.a!, op.b!);
+    if (op.kind === "pair") usePair(t, op.a!);
     if (op.kind === "event") for (const x of tabs) x.reload(storage.getItem(STORE_KEY));
     for (const x of tabs) x.discovered().forEach((id) => ever.add(id));
     const disk = open(storage);
@@ -81,12 +88,15 @@ function twoTabs(seed: number, ops: Op[]) {
 }
 
 describe("pocket storage", () => {
+  beforeAll(() => void vi.useFakeTimers());
+  afterAll(() => void vi.useRealTimers());
+
   it("two tabs that never hear each other keep every find either made, and a take in one is not undone by the other", () => {
     const bad = seedList(907, SEEDS || 40).map((s) => twoTabs(s, opsFor(s, 200))).filter(Boolean);
     expect(bad).toEqual([]);
   });
 
-  it("never loses a find across gives, takes, combines, holds, uses, place changes, storage events and reloads", () => {
+  it("never loses a find across gives, takes, paired uses, holds, uses, place changes, storage events and reloads", () => {
     const bad = seedList(901, SEEDS || 40).map((s) => play(s, opsFor(s, 200))).filter(Boolean);
     expect(bad).toEqual([]);
   });
@@ -95,7 +105,7 @@ describe("pocket storage", () => {
     const storage = new Memory();
     const p = open(storage);
     for (const id of ITEMS) p.give(id);
-    p.combine("chart-left", "chart-right");
+    usePair(p, "chart-left");
     p.take("rock");
     const again = open(storage);
     expect(new Set(again.discovered())).toEqual(new Set(p.discovered()));

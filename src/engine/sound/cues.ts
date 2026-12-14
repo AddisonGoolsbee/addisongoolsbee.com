@@ -144,14 +144,6 @@ export const CUES: Record<string, Cue> = {
       return run(v, t + 0.04, [5, 7, 8, 10], 0.075, 0.05, r, "bell", 1);
     },
   },
-  "pocket.combine": {
-    rule: { gap: 0.2, priority: 1 },
-    play: (v, t, _o, r) => run(v, t, [3, 8], 0.1, 0.05, r, "bell", 0.6),
-  },
-  "pocket.nope": {
-    rule: { gap: 0.2 },
-    play: (v, t, _o, r) => run(v, t, [2, 0], 0.08, 0.05, r, "pluck", 0.16),
-  },
   "pocket.pick": {
     rule: { gap: 0.05 },
     play: (v, t, _o, r) => v.pluck(t, note(r, [8, 10]), 0.04, 0.1, 0.2),

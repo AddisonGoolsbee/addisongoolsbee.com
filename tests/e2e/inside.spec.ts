@@ -194,9 +194,9 @@ test("the drop floating on the axis goes in the pocket", async ({ page }) => {
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /inside-drop/);
 });
 
-test("the drop and the bottled lamplight make a pocket rainbow", async ({ page }) => {
-  await open(page, { pocket: { v: 1, items: ["inside-drop", "lamplight"], found: ["inside-drop", "lamplight"], held: null } });
-  await page.evaluate(() => (window as unknown as { __pocket: { combine(a: string, b: string): unknown } }).__pocket.combine("inside-drop", "lamplight"));
+test("the drop used in the jug with the bottled lamplight carried makes a pocket rainbow", async ({ page }) => {
+  await open(page, { pocket: { v: 1, items: ["inside-drop", "lamplight"], found: ["inside-drop", "lamplight"], held: "inside-drop" } });
+  await page.keyboard.press("e");
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /inside-rainbow/);
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /lamplight/);
 });

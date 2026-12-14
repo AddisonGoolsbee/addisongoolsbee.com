@@ -12,10 +12,19 @@ import { PARTY_EXTRAS } from "../../src/secrets/look";
 const src = (p: string) => readFileSync(resolve(__dirname, "../../src", p), "utf8");
 
 describe("ways into the party", () => {
-  it("pocket lint and the easter egg together point at the word", () => {
+  it("using the easter egg with pocket lint carried points at the word", () => {
+    vi.useFakeTimers();
+    const hints: string[] = [];
+    const off = pocket.on("hint", (h) => hints.push(h.text));
     pocket.give("lint");
     pocket.give("easter-egg");
-    expect(pocket.combine("lint", "easter-egg")).toEqual({ kind: "hint", text: EGG_AND_LINT });
+    pocket.hold("easter-egg");
+    expect(pocket.use()).toBe(true);
+    vi.runAllTimers();
+    expect(hints).toEqual([EGG_AND_LINT]);
+    off();
+    pocket.hold(null);
+    vi.useRealTimers();
   });
 
   it("winding the logo loose adds the loose logo to the party", () => {

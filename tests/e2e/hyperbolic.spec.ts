@@ -204,7 +204,8 @@ test("the sock on the plinth, the end of the row that drifts away and the top of
     await expect.poll(() => items(page)).toContain(id);
   }
   expect(plan.pickups).toHaveLength(3);
-  await page.evaluate(() => window.__pocket.combine("hyper-parallels", "hyper-point"));
+  await page.evaluate(() => window.__pocket.hold("hyper-parallels"));
+  await page.keyboard.press("e");
   await expect.poll(() => items(page)).toContain("hyper-saddle");
 });
 
