@@ -293,6 +293,14 @@ describe("Squall", () => {
 });
 
 describe("Thaw", () => {
+  const span = (CHUTE.to - CHUTE.from) / CHUTE.segments;
+  const cometVel = (s: S) => s.world.bodies.find((x) => x.name === "thaw-core")!.pointVelocity(s.character.body.position, new Vector3());
+  const hopNow = (s: S, th: number) => {
+    const c = s.character;
+    const v = c.body.velocity.clone().sub(cometVel(s)).projectOnPlane(c.up).length();
+    const g = CHUTE.gaps.map((i) => CHUTE.from + i * span).find((x) => x + CHUTE.gap * span > th);
+    return c.grounded && g !== undefined && v > 1 && g - th < 0.08 * Math.max(1, (v / 5.5) ** 2);
+  };
   const slide = (s: S, brake: boolean, hold = 1) => {
     run(s, 0.1);
     const start = chuteDir(CHUTE.from + 0.08);
@@ -313,8 +321,7 @@ describe("Thaw", () => {
       }
       face(s, along);
       const off = rel.dot(lateral);
-      const ahead = c.body.position.clone().addScaledVector(c.body.velocity.clone().projectOnPlane(c.up).normalize(), 1.6);
-      const gap = c.grounded && c.body.velocity.clone().projectOnPlane(c.up).length() > 1 && theta > CHUTE.from && theta < CHUTE.to - 0.3 && !s.world.raycast(ahead, c.up.clone().negate(), 2.2, (x) => x !== c.body && x !== c.legs);
+      const gap = theta > CHUTE.from && hopNow(s, theta);
       if (gap && held < -10) held = hold;
       held--;
       return { z: brake ? -1 : 1, x: Math.max(-1, Math.min(1, -off * 0.8)), jump: held >= 0 };
@@ -323,11 +330,10 @@ describe("Thaw", () => {
   };
 
   const cross = (gap: number, speed: number, hold: number) => {
-    const span = (CHUTE.to - CHUTE.from) / CHUTE.segments;
     const s = setup([thaw]);
     run(s, 0.1);
     const g0 = CHUTE.from + gap * span;
-    const th0 = g0 - 0.5 * span;
+    const th0 = g0 - 0.09;
     const at = cometAt(s.runtime.t).addScaledVector(chuteDir(th0), THAW.shell + chuteHeight(th0) + 0.05);
     s.runtime.land({ at, up: chuteDir(th0) });
     const base = s.world.bodies.find((x) => x.name === "thaw-core")!.pointVelocity(at, new Vector3());
@@ -342,14 +348,45 @@ describe("Thaw", () => {
       const on = (c.ground?.body?.name ?? "").startsWith("thaw-chute");
       if (done(s, "thaw")) out = "shrine";
       else if (s.deaths.length) out = "died";
-      else if (c.grounded && on && th > g0 + span + 0.05) out = "clear";
+      else if (c.grounded && on && th > g0 + CHUTE.gap * span + 0.05) out = "clear";
       else if (th < CHUTE.to && rel.length() < THAW.shell + chuteHeight(th) - 1.5) out = "fell";
       face(s, chuteDir(th + Math.PI / 2));
-      const ahead = c.body.position.clone().addScaledVector(c.body.velocity.clone().sub(base).projectOnPlane(c.up).normalize(), 1.6);
-      const gapAhead = c.grounded && !s.world.raycast(ahead, c.up.clone().negate(), 2.2, (x) => x !== c.body && x !== c.legs);
-      if (hold > 0 && gapAhead && held < -10) held = hold;
+      if (hold > 0 && hopNow(s, th) && held < -10) held = hold;
       held--;
       return { z: 1, jump: held >= 0 };
+    });
+    return out;
+  };
+
+  const ride = (speed: number, hold: number, hops: number) => {
+    const last = CHUTE.from + (CHUTE.gaps[CHUTE.gaps.length - 1] + CHUTE.gap) * span;
+    const s = setup([thaw]);
+    run(s, 0.1);
+    const th0 = CHUTE.from + CHUTE.gaps[0] * span - 0.09;
+    const at = cometAt(s.runtime.t).addScaledVector(chuteDir(th0), THAW.shell + chuteHeight(th0) + 0.05);
+    s.runtime.land({ at, up: chuteDir(th0) });
+    const base = s.world.bodies.find((x) => x.name === "thaw-core")!.pointVelocity(at, new Vector3());
+    s.character.body.velocity.copy(base).addScaledVector(chuteDir(th0 + Math.PI / 2).projectOnPlane(s.character.up).normalize(), speed);
+    let held = -20;
+    let left = hops;
+    let out = "";
+    until(s, 8, () => out !== "", () => {
+      const c = s.character;
+      const rel = c.feet.sub(cometAt(s.runtime.t));
+      let th = Math.atan2(rel.dot(AWAY), rel.dot(NORTH));
+      if (th < -1) th += 2 * Math.PI;
+      const on = (c.ground?.body?.name ?? "").startsWith("thaw-chute");
+      if (done(s, "thaw")) out = "shrine";
+      else if (s.deaths.length) out = "died";
+      else if (hops < CHUTE.gaps.length && left === 0 && c.grounded && on && th > last + 0.01) out = "crossed";
+      else if (th < CHUTE.to && rel.length() < THAW.shell + chuteHeight(th) - 1.5) out = "fell";
+      face(s, chuteDir(th + Math.PI / 2));
+      if (left > 0 && on && hopNow(s, th) && held < -10) {
+        held = hold;
+        left--;
+      }
+      held--;
+      return { z: 1, x: Math.max(-1, Math.min(1, -rel.dot(AWAY.clone().cross(NORTH).normalize()) * 0.8)), jump: held >= 0 };
     });
     return out;
   };
@@ -360,6 +397,14 @@ describe("Thaw", () => {
 
   it("clears every gap with a hop at low and top speed", () => {
     for (const gap of CHUTE.gaps) for (const speed of [5, CHUTE.top]) for (const hold of [8, 28]) expect(["clear", "shrine"], `gap ${gap} at ${speed} held ${hold}`).toContain(cross(gap, speed, hold));
+  });
+
+  it("drops a top-speed rider who hops the first gap but not the second", () => {
+    for (const hold of [8, 16, 28]) expect(["fell", "died"], `held ${hold}`).toContain(ride(CHUTE.top, hold, 1));
+  });
+
+  it("rides both gaps with two hops onto the shrine at low and top speed", () => {
+    for (const speed of [5, CHUTE.top]) for (const hold of [8, 28]) expect(ride(speed, hold, 2), `${speed} held ${hold}`).toBe("shrine");
   });
 
   it("climbs the spire steps with plain jumps", () => {
