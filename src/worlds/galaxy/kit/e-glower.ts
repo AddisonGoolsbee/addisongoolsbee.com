@@ -1,4 +1,4 @@
-import { AdditiveBlending, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
+import { CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { color, faceted, paint, withOutline } from "../../../engine/style";
 import { perpendicular } from "./place";
 import type { Kit } from "./art";
@@ -258,7 +258,8 @@ export function glowerMesh(kit: Kit) {
     m.visible = false;
     return m;
   });
-  const spark = new Mesh(faceted(new OctahedronGeometry(0.5, 0)), new MeshBasicMaterial({ color: color("cream"), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }));
+  const spark = new Mesh(faceted(new OctahedronGeometry(0.5, 0)), kit.glow("cream"));
+  spark.visible = false;
   spark.position.set(0, hgt / 2 + 0.25, d / 2 - 0.2);
   turn.add(body, belly, eyeWhite, iris, pupil, horns, legs, gill, seam, ...cracks, spark);
   g.add(turn);

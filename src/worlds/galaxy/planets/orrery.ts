@@ -1,4 +1,4 @@
-import { AdditiveBlending, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
+import { AdditiveBlending, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { color } from "../../../engine/style";
 import { Y } from "../kit/art";
 import { moonlet } from "../kit/a-moons";
@@ -88,9 +88,12 @@ export const orrery: Planet = {
     const outer = movers[3];
     const shadowMat = new MeshBasicMaterial({ color: color("abyss"), transparent: true, opacity: 0.4, depthWrite: false });
     const shadow = new Mesh(new SphereGeometry(outer.radius + 0.04, 14, 3, 0, Math.PI * 2, 0, 0.5), shadowMat);
-    const glowMat = new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
-    const glow = new Mesh(new IcosahedronGeometry(SATELLITE.radius + 0.45, 1), glowMat);
-    const mark = new Mesh(new TorusGeometry(0.5, 0.05, 3, 20), new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false }));
+    const glowMat = new MeshBasicMaterial({ color: color("muted") });
+    const glow = new Mesh(new TorusGeometry(SATELLITE.radius + 0.4, 0.05, 3, 24), glowMat);
+    const mark = new Mesh(new TorusGeometry(0.5, 0.05, 3, 20), b.kit.glow("gold"));
+    const dim = color("muted").clone();
+    const bright = color("gold").clone();
+    const FACE = new Vector3(0, 0, 1);
     mark.rotation.x = Math.PI / 2;
     b.add(shadow, glow, mark);
     const me = new Vector3();
@@ -117,7 +120,9 @@ export const orrery: Planet = {
       shadowMat.opacity = 0.35 + 0.3 * near;
       glow.position.copy(satellite.center);
       mark.position.copy(outer.center).addScaledVector(Y, outer.radius + 0.03);
-      glowMat.opacity = 0.08 + 0.32 * near;
+      glow.quaternion.setFromUnitVectors(FACE, d);
+      glow.scale.setScalar(1 + 0.35 * near);
+      glowMat.color.copy(dim).lerp(bright, near);
     });
 
     const turn = new Quaternion();

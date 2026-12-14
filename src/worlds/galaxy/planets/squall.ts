@@ -246,8 +246,8 @@ export const squall: Planet = {
       const hit = jolt.kind === "hit" && since < 0.5 ? 1 - since / 0.5 : 0;
       beast.turn.rotation.x = b.reduced ? 0 : 0.4 * bonk;
       beast.turn.position.set(b.reduced ? 0 : 0.08 * hit * Math.sin(t * 70), 0, 0);
-      beast.spark.material.opacity = 0.9 * bonk;
-      beast.spark.scale.setScalar(0.6 + bonk);
+      beast.spark.visible = bonk > 0.05;
+      beast.spark.scale.setScalar(0.3 + 0.7 * bonk);
       beast.cracks.forEach((m, i) => (m.visible = i < glower.hits));
       beast.seam.color.set(color(hit > 0 ? "cream" : glower.mode === "hurt" ? "berry" : "gold")).multiplyScalar(b.reduced || hit > 0 ? 1 : 0.75 + 0.25 * Math.sin(t * 4));
       wave.visible = glower.wave >= 0;

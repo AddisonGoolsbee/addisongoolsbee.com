@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { convex, type Body } from "../../../engine/physics3d";
 import { color } from "../../../engine/style";
 import { orient, shaded } from "./art";
@@ -24,7 +24,7 @@ export function poundLid(b: Builder, base: Spot) {
   };
   const collar = shaded(b.kit, new CylinderGeometry(LID.collar, LID.collar + 0.08, LID.low + 0.2, 9).translate(0, (LID.low - 0.2) / 2, 0), "dusk", 0.08);
   orient(collar, base, 0, 0.4);
-  const leakMat = new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false });
+  const leakMat = new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0.5, depthWrite: false });
   const hole = new Mesh(new CircleGeometry(LID.collar - 0.08, 12).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: color("abyss") }));
   orient(hole, lift(base, LID.low + 0.005));
   const leak = new Mesh(new CircleGeometry(LID.radius + 0.04, 12).rotateX(-Math.PI / 2), leakMat);

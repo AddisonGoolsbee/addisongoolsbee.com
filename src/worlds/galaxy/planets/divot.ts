@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
+import { BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, Vector3 } from "three";
 import { box, probe, sphere, type Body } from "../../../engine/physics3d";
 import { color, faceted } from "../../../engine/style";
 import { orient, shaded, type Kit } from "../kit/art";
@@ -17,7 +17,7 @@ const along = (from: Vector3, a: number, metres: number) => rotateDir(from, head
 export const BALL = { radius: 0.22, mass: 0.16 };
 export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
-export const CUE = { shaft: 2.6, wide: 0.75, hop: 1.1, streak: 0.45 };
+export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const GATE = { period: 3.2, open: 0.45, radius: 0.95, wall: 0.5, width: 1.1 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
@@ -84,16 +84,19 @@ export const divot: Planet = {
       return f;
     });
 
-    const glow = (tint: string, opacity: number) => new MeshBasicMaterial({ color: color(tint), transparent: true, opacity, blending: AdditiveBlending, depthWrite: false });
-    const shaftMat = glow("gold", 0.14);
-    const shaft = new Mesh(new ConeGeometry(CUE.wide, CUE.shaft, 10, 1, true).rotateX(Math.PI).translate(0, CUE.shaft / 2, 0), shaftMat);
-    orient(shaft, cupSpot(CUPS.length), 0.02);
-    const hop = new Mesh(new IcosahedronGeometry(BALL.radius * 0.8, 1), glow("cream", 0.9));
+    const glow = (tint: string, opacity: number) => new MeshBasicMaterial({ color: color(tint), transparent: true, opacity, depthWrite: false });
+    const under = cupSpot(CUPS.length);
+    const across = perpendicular(under.up);
+    const motes = Array.from({ length: CUE.motes }, (_, i) => {
+      const m = new Mesh(faceted(new OctahedronGeometry(0.06, 0)), b.kit.glow("gold"));
+      return { m, phase: i / CUE.motes, out: rotateDir(across, under.up, i * 2.4).multiplyScalar(0.15 + (i % 3) * 0.12) };
+    });
+    const hop = new Mesh(new IcosahedronGeometry(BALL.radius * 0.8, 1), b.kit.glow("cream"));
     hop.visible = false;
     const streakMat = glow("cream", 0);
     const streak = new Mesh(new ConeGeometry(BALL.radius * 0.9, 1, 6).translate(0, 0.5, 0), streakMat);
     streak.visible = false;
-    b.add(shaft, hop, streak);
+    b.add(hop, streak, ...motes.map((x) => x.m));
     let hopT = -1;
     let hopFrom = 0;
     let struckT = -1;
@@ -212,8 +215,12 @@ export const divot: Planet = {
     const to = new Vector3();
     const UP = new Vector3(0, 1, 0);
     b.frame((dt, t) => {
-      shaft.visible = !sunk[CUPS.length];
-      shaftMat.opacity = 0.11 + (b.reduced ? 0 : 0.04 * Math.sin(t * 2.2));
+      for (const x of motes) {
+        const k = b.reduced ? x.phase : (x.phase + t / CUE.fall) % 1;
+        x.m.visible = !sunk[CUPS.length];
+        x.m.position.copy(under.at).addScaledVector(under.up, 0.1 + k * CUE.shaft).addScaledVector(x.out, 0.4 + k);
+        x.m.scale.setScalar(1 - k * 0.7);
+      }
       if (hopT >= 0) {
         hopT += dt;
         const k = Math.min(1, hopT / CUE.hop);
