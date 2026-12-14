@@ -303,20 +303,20 @@ export const cheesecake2 = async () => {
     "8eda3b574a0b37ce9af641d428cd63605a1c53c57721103adad6018ab1aa520214d4316d96c61a6a09344392864ae4d741e3e91f624c4e7c7625872df721e5ccce137c8f3f68a8583220fd84531d4070d29aea63be47739abd0c8b2434eeaa7ed76cb6c72e2397f2ffc86d",
     currentDecoderSecret()
   );
-  toggleMoves([{ channel: "persona", id: "persona2", data: { name, blurb, portrait: image, title: "Slungus Slim" } }]);
+  toggleMoves([{ channel: "persona", id: "persona2", data: { name, blurb, portrait: image, title: "Slim Pickings" } }]);
 };
 
 export const cheesecake3 = async () => {
   const name = await decryptWithPassword(
-    "2835b551a74ebc790fdd1a4ba6a79f950b8a7594bd0ff8f3a52a129355a4457bd819f677b79c1d79e28c433f1bd740c7874632ea79353fc4bf9785898b3f817e4b11",
+    "cf37ab5fbcd6cb1a2ea61ed73c6c527d689a1fc72d9c26f1dc8e1653a8dcbef9929e9a8421fc7e4cb5e6c86ba8bb7f6c29ec1772a4d68fd9b446159ff1a9175d36e7",
     currentDecoderSecret()
   );
   const blurb = await decryptWithPassword(
-    "46539bde821deb5e4232372d011c83b873c8aadc1bb948f4aeeb19db397e1be511ca2a7bfb96f70142a9b343054d768b3f7b4f340dcc83f1562e2b0aafcc71f4ae366daf5cc922066828fa5a01537aca9430bcaca84c445f3100151baec9145f0dae0ae8582e82d590558b908f09691851ed14835e7dc30d3081cc8645d379f4a5",
+    "d05093d8ca96fefe53d4c207a4914736a888852caeab857c3e574ff2713028a76c73453d1ccdb65e1b4eb6420e6f073b2fb0f7fff16cfb388d5030bf46a71a599b0c1c77ddcf0d0db6e253fca7c94ad9d889d698e9ca5b32798f8322288fab7227f0a12622369e737f1a96723a47b509d7ad5dfffe2ba5a33f5cb3632ad2693416",
     currentDecoderSecret()
   );
   const image = await decryptWithPassword(
-    "32e787c67563a0708e040b5a030c7b6a0fd78ab427455b66bcbe908a46ac1b74a107f627aae437558d3f72f4cffde3f9bfde7c118ec6231f925fdaf2340a4b01db77e2fa33ec1d9450c1f181beacb7e48590dc3d977de066fafb016842b4834137845605a4c57a800fc8e3",
+    "dd4d2cbb324dc5e1c61942f4081ac54df4d8080ca238c490015e6af031dbb4287523620e93beff826a691b1b207a6613f290908c19b4f941d8801c2027b442ee995c2a69ff4b6785517624bbb5ff934483ba03a6cb2d299957ec3d0bae5d6f1e48e4fd1c526ed065822e60",
     currentDecoderSecret()
   );
   toggleMoves([{ channel: "persona", id: "persona3", data: { name, blurb, portrait: image } }]);
