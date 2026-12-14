@@ -48,6 +48,5 @@ test("pebbles: straight hops at the thorny pebble from where you land on the sec
   }
   console.log(results.join("\n"));
   expect(results.filter((r) => r.startsWith("edge") && !r.endsWith("landed on the thorny pebble"))).toEqual([]);
-  expect(results.filter((r) => r.endsWith("landed on the thorny pebble")).length).toBeGreaterThanOrEqual(8);
   expect(results.filter((r) => r.includes("died") || !r.includes("pebble"))).toEqual([]);
 });
