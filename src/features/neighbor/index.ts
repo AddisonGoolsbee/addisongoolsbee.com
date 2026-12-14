@@ -9,7 +9,7 @@ pocket.register({
   items: [
     { id: LETTERS.complaint, name: LETTER_TEXT.complaint.name, blurb: LETTER_TEXT.complaint.blurb, model: "neighbor-complaint" },
     { id: LETTERS.cease, name: LETTER_TEXT.cease.name, blurb: LETTER_TEXT.cease.blurb, model: "neighbor-cease" },
-    { id: MITTENS, name: "Quiet Power Mittens", blurb: "Knitted on the moon. Every clap comes out silent and counts ten times. He doesn't know about the second part.", model: "neighbor-mittens" },
+    { id: MITTENS, name: "Quiet Mittens", blurb: "Knitted on the moon. Every clap comes out silent and counts ten times. He doesn't know about the second part.", model: "neighbor-mittens" },
   ],
   holds: [LETTERS.complaint, LETTERS.cease, MITTENS],
 });

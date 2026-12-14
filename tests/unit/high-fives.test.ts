@@ -89,6 +89,8 @@ describe("high five ladder", () => {
     const order: string[] = [];
     const off = pocket.on("discover", ({ id }) => order.push(id));
     for (const ring of up.CLAP_RINGS) pocket.give(ring);
+    pocket.give("quiet-power-mittens");
+    pocket.hold("quiet-power-mittens");
     order.length = 0;
     press();
     off();
@@ -141,7 +143,7 @@ describe("high five ladder", () => {
     expect(myHighFives()).toBe(33);
   });
 
-  it("multiplies your count by ten for each clap ring in the pocket, up to a thousand", () => {
+  it("multiplies your count by ten for each clap ring in the pocket and again for the held quiet mittens, up to a thousand", () => {
     const step = () => {
       const was = myHighFives();
       press();
@@ -154,12 +156,14 @@ describe("high five ladder", () => {
     expect(step()).toBe(10);
     pocket.give(up.CLAP_RINGS[0]);
     expect(step()).toBe(100);
-    pocket.give(up.CLAP_RINGS[2]);
+    expect(up.CLAP_RINGS).toHaveLength(2);
+    pocket.give("quiet-power-mittens");
+    pocket.hold("quiet-power-mittens");
     expect(up.multiplier()).toBe(1000);
     expect(step()).toBe(1000);
   });
 
-  it("counts ten times and stays silent while the quiet power mittens are held", () => {
+  it("counts ten times and stays silent while the quiet mittens are held", () => {
     sealed(30_000);
     const before = hf.highFivePress();
     pocket.give("quiet-power-mittens");
