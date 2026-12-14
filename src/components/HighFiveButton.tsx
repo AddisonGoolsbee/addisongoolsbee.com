@@ -6,6 +6,7 @@ import { takeover } from "../utils/takeover";
 import { countHighFive, GOLDEN_HAND, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
 import { snapshot } from "../pocket/live";
 import { GemShape } from "./Gem";
+import JuggleCounters from "../features/juggle/Counters";
 
 interface HighFiveButtonProps {
   key: string;
@@ -87,8 +88,9 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       >
         <GemShape />
         <span class="relative alt-hide">High five</span>
-        <span class="relative alt-show">Low five</span>
+        <span class="relative alt-show">Juggle</span>
       </button>
+      <JuggleCounters />
       <Switch>
         <Match when={count() === "loading"}>
           <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
