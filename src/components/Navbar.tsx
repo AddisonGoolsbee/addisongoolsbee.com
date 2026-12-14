@@ -3,6 +3,7 @@ import { keys } from "../secrets/keys";
 import { wholePage } from "../secrets/wholePage";
 import Logo from "../features/logo/Logo";
 import { A } from "@solidjs/router";
+import { prefetchProjects } from "../pages/flat";
 import {
   togglePartyMode,
   toggleChangelog,
@@ -38,7 +39,7 @@ const Navbar: Component<Props> = (props) => {
             party
           </button>
         </Show>
-        <A href="/projects" class="navbarButton" activeClass="" inactiveClass="">
+        <A href="/projects" class="navbarButton" activeClass="" inactiveClass="" onPointerEnter={prefetchProjects} onFocus={prefetchProjects}>
           projects
         </A>
         <button class="navbarButton" onClick={toggleChangelog} classList={{ active: changelogVisible() }}>
