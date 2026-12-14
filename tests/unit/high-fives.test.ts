@@ -58,12 +58,15 @@ describe("high five ladder", () => {
     expect(localStorage.getItem(HIGH_FIVES_STORE)).toBe("2");
   });
 
-  it("does not count a mash faster than four a second", () => {
-    const t0 = (clock += 10_000);
-    for (let t = t0; t < t0 + 1000; t += 40) countHighFive(t);
+  it("counts a two finger drum at thirteen a second but not a mash past twenty", () => {
+    let t0 = (clock += 10_000);
+    for (let t = t0; t < t0 + 1000; t += 77) countHighFive(t);
+    expect(myHighFives()).toBe(13);
+    t0 = clock += 2_000;
+    for (let t = t0; t < t0 + 1000; t += 10) countHighFive(t);
     clock += 1000;
-    expect(GAP_MS).toBe(250);
-    expect(myHighFives()).toBe(4);
+    expect(GAP_MS).toBe(50);
+    expect(myHighFives()).toBe(33);
   });
 
   it("counts twice while the golden hand is held, and still lands on every milestone", () => {

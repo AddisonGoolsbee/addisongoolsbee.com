@@ -8,7 +8,7 @@ const SEAL_STORE = "high-fives-seal";
 export const LADDER = [25, 100, 250, 500, 1000, 2000, 5000, 10_000] as const;
 export const EVERY = 10_000;
 export const SILLY = 100_000;
-export const GAP_MS = 250;
+export const GAP_MS = 50;
 export const COOKED = "high-five-cooked";
 export const GOLDEN_HAND = "golden-hand";
 export const stepId = (n: number) => `high-five-${n}`;

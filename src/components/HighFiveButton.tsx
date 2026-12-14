@@ -63,7 +63,8 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       }
 
       if (counted === null) return;
-      setCount(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
+      const value = await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" }));
+      setCount((c) => (typeof c === "number" ? Math.max(c, value) : value));
     } catch (err) {
       console.error("Failed to increment count:", err);
     }
@@ -93,20 +94,17 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
         </Match>
         <Match when={typeof count() === "number"}>
-          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">
-            {count().toLocaleString()} global high fives
-            <Show when={myHighFives() > 0}>
-              <span class="text-muted/60">{" \u00b7 "}</span>
-              <span data-testid="my-high-fives" class="inline-block text-muted/60">
-                {myHighFives().toLocaleString()} yours
-                <Show when={golden()}>
-                  <span class="text-gold-deep"> ×2</span>
-                </Show>
-                {" \u00b7 next at "}
-                {nextStep(myHighFives()).toLocaleString()}
-              </span>
-            </Show>
-          </p>
+          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global high fives</p>
+          <Show when={myHighFives() > 0}>
+            <p data-testid="my-high-fives" class="text-xs sm:text-sm text-muted/60 font-semibold tabular-nums mt-0.5">
+              {myHighFives().toLocaleString()} yours
+              <Show when={golden()}>
+                <span class="text-gold-deep"> ×2</span>
+              </Show>
+              {" \u00b7 next at "}
+              {nextStep(myHighFives()).toLocaleString()}
+            </p>
+          </Show>
         </Match>
       </Switch>
     </div>
