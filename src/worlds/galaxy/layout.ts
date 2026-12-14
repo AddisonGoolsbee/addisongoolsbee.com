@@ -15,7 +15,7 @@ export const HOOP = { center: vec(-58, 16, 12), radius: 3 };
 export const RUSK = { center: vec(-84, 22, 0), radius: 6.5 };
 export const GUST = { center: vec(-104, 34, 18), radius: 5 };
 
-export const INKWELL = { center: vec(6, 9, -38), radius: 4.5 };
+export const INKWELL = { center: vec(6, 9, -38), radius: 6.5 };
 export const LODESTONE = { center: vec(24, 16, -64), radius: 4.5 };
 export const TICK = { center: vec(-6, 24, -88), radius: 5 };
 

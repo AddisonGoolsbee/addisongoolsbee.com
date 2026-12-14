@@ -14,7 +14,8 @@ import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
 import { ARCS, BEAT, RING, TILES, ringAt, tileOn } from "../../src/worlds/galaxy/planets/hoop";
 const MID = (RING.inside + RING.outside) / 2;
 import { toward } from "../../src/worlds/galaxy/kit/place";
-import { CUBE, HOOP, INKWELL, RUSK } from "../../src/worlds/galaxy/layout";
+import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
+import { INK, MOONLET, inkRoute } from "../../src/worlds/galaxy/planets/inkwell";
 import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
 
 function setup(reduced = false) {
@@ -231,25 +232,64 @@ describe("the reach", () => {
     expect(s.glints.size).toBeGreaterThanOrEqual(2);
   });
 
-  it("hedges the straight walk to Inkwell's lamp with thorns", () => {
+});
+
+describe("inkwell", () => {
+  const corridor = (from: number, to: number) => {
+    const route = inkRoute();
+    const mid = (INK.rows[0] + INK.rows[1]) / 2;
+    const steps = Math.ceil(Math.abs(to - from) / 0.4);
+    return Array.from({ length: steps + 1 }, (_, k) => route.at(mid, from + ((to - from) * k) / steps).at);
+  };
+
+  it("hedges the straight walk to the far pole with thorns", () => {
     const s = setup();
-    const lamp = s.runtime.beacons.find((b) => b.id === "inkwell")!;
-    const arrival = s.runtime.spots.get("inkwell:wick")!;
-    start(s, "inkwell", arrival);
-    expect(go(s, { to: lamp.spot.at, seconds: 6 })).toBe(false);
-    expect(s.runtime.dying).toBe(true);
-    expect(s.runtime.deathReason).toMatch(/^inkwell:/);
-    run(s, 1);
-    const R = INKWELL.radius;
-    const across = arrival.up.clone().cross(lamp.spot.up).normalize();
-    const fwd = across.clone().cross(arrival.up).normalize();
-    const at = (u: number, w: number) => {
-      const d = arrival.up.clone().multiplyScalar(Math.cos(u / R)).addScaledVector(fwd, Math.sin(u / R));
-      return INKWELL.center.clone().addScaledVector(d.multiplyScalar(Math.cos(w / R)).addScaledVector(across, Math.sin(w / R)).normalize(), R);
+    const route = inkRoute();
+    start(s, "inkwell", s.runtime.spotOf("inkwell:wick"));
+    let died = false;
+    for (const theta of [0.6, 1.2, 1.6, 2.0, 2.4]) {
+      if (!go(s, { to: route.at(theta, route.gaps[0] + 1.1).at, seconds: 4 })) {
+        died = s.runtime.dying;
+        break;
+      }
+    }
+    expect(died).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^inkwell:thistle/);
+  });
+
+  it("threads both gaps in the dark to the moonlet's track", () => {
+    const s = setup();
+    const route = inkRoute();
+    start(s, "inkwell", s.runtime.spotOf("inkwell:wick"));
+    const legs = [route.at(0.8, route.gaps[0]).at, route.at(INK.rows[0], route.gaps[0]).at, ...corridor(route.gaps[0], route.gaps[1]), route.at(INK.rows[1], route.gaps[1]).at, route.at(2.4, route.gaps[1]).at];
+    legs.forEach((to, k) => expect(go(s, { to, seconds: 5 }), `leg ${k}`).toBe(true));
+    expect(s.runtime.checkpoint).toBe("inkwell:c0");
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("catches a high jump on the passing moonlet, not a plain one, and lights the lamp on top", () => {
+    const jumpUnder = (high: boolean) => {
+      const s = setup();
+      const route = inkRoute();
+      const a = Math.PI / 2;
+      start(s, "inkwell", route.track(a));
+      const overhead = (a / (Math.PI * 2)) * MOONLET.period + MOONLET.period;
+      expect(wait(s, () => s.runtime.t > overhead - 0.6, 20)).toBe(true);
+      for (let i = 0; i < 150; i++) tick(s, { ...idle, crouch: high && i < 4, jump: i >= 2 && i < 40 });
+      run(s, 0.5);
+      return { s, route, onMoon: s.character.feet.distanceTo(route.moonAt(s.runtime.t)) < MOONLET.radius + 0.3 };
     };
-    for (const [u, w] of [[6, 3.6], [10, 3.4]]) expect(go(s, { to: at(u, w), seconds: 6 }), `${u},${w}`).toBe(true);
-    expect(go(s, { to: lamp.spot.at, seconds: 6 })).toBe(true);
+    expect(jumpUnder(false).onMoon).toBe(false);
+    const { s, route, onMoon } = jumpUnder(true);
+    expect(onMoon).toBe(true);
+    expect(s.lit.has("inkwell")).toBe(false);
+    for (let i = 0; i < 8 * 60 && !s.lit.has("inkwell"); i++) {
+      const moon = route.moonAt(s.runtime.t);
+      face(s, moon.clone().addScaledVector(moon.clone().sub(route.c).normalize(), MOONLET.radius));
+      tick(s, { ...idle, z: 1 });
+    }
     expect(s.lit.has("inkwell")).toBe(true);
+    expect(s.runtime.dying).toBe(false);
   });
 });
 
