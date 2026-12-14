@@ -1,7 +1,7 @@
 import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, Shape, TorusGeometry, Vector3, type BufferGeometry, type Material } from "three";
 import { TriMesh, box, type World } from "../../engine/physics3d";
-import { color, faceted, hash, paint, toon, withOutline } from "../../engine/style";
-import { assemble, beam, box as slab, chamferBox, lathe, part as piece, placed, ring, rod, type RGB } from "../../engine/style/shapes";
+import { faceted, hash, paint, toon, withOutline } from "../../engine/style";
+import { assemble, beam, box as slab, chamferBox, lathe, part as piece, placed, rgb, ring, rod, type RGB } from "../../engine/style/shapes";
 import { RAIL_GAP } from "../illusions/layout";
 
 export const LOT = { w: 40, front: -21, back: 15 };
@@ -70,11 +70,6 @@ const CHROME: RGB = rgb("#c9cfe0");
 const GLASS: RGB = rgb("#2a2f4a");
 const INK: RGB = rgb("ink");
 const TAIL: RGB = rgb("#c8283c");
-
-function rgb(name: string): RGB {
-  const c = color(name);
-  return [c.r, c.g, c.b];
-}
 
 function side(points: [number, number][], width: number, bevel: number, arches: number[] = []) {
   const s = new Shape();

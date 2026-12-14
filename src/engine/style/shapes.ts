@@ -1,7 +1,13 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Euler, LatheGeometry, Matrix4, Quaternion, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { color } from "./index";
 
 export type RGB = [number, number, number];
+
+export function rgb(name: string): RGB {
+  const c = color(name);
+  return [c.r, c.g, c.b];
+}
 
 const flat = (g: BufferGeometry) => {
   const out = g.index ? g.toNonIndexed() : g;
