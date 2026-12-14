@@ -280,7 +280,7 @@ test.describe("the moon", () => {
     await withinFrames(page, 300, "grounded", "true");
   });
 
-  test("look turns through the crosshair, and clicking at the sky does nothing", async ({ page }) => {
+  test("look turns through the crosshair, and clicking at the sky plants the flag in front of you without turning the view", async ({ page }) => {
     await play(page);
     await expect(page.getByTestId("crosshair")).toHaveCSS("opacity", "1");
     await turnView(page, 0, -300);
@@ -294,7 +294,7 @@ test.describe("the moon", () => {
     await page.mouse.up();
     await frames(page, 10);
     expect(await stat(page, "look")).toBe(settled);
-    await expect(world(page)).toHaveAttribute("data-flag", "held");
+    await expect(world(page)).toHaveAttribute("data-flag", "planted");
     await expect(world(page)).toHaveAttribute("data-held", "");
   });
 

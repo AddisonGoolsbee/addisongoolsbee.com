@@ -12,6 +12,7 @@ export const PLAYER = { speed: 5, sprint: 1.5, plant: true };
 export const LID_HEIGHT = 0.3;
 const MOON_RANGE = 2400;
 export const MOON_HOLD = 120;
+export const LONGEST_FRAME = 0.25;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -36,7 +37,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   const world = new World({ gravity: fields });
   const still = { kind: "static" as const, friction: 0.9, restitution: 0.1, grabbable: false };
 
-  const ground = TriMesh.fromGeometry(view.ground.geometry, undefined, { cell: 2.5, friction: 0.9, restitution: 0.15 });
+  const ground = view.surface;
   world.addMesh(ground);
   yield;
   view.scene.updateMatrixWorld(true);
@@ -92,6 +93,8 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   const card = view.sky.card;
   const cardTurn = card.getWorldQuaternion(new THREE.Quaternion());
   for (const solid of view.loft.solids) world.add({ ...still, shape: box(solid.size.x, solid.size.y, solid.size.z), position: solid.center.clone().applyMatrix4(card.matrixWorld), quaternion: cardTurn });
+  const slab = convex(view.stage.slab);
+  world.add({ ...still, shape: slab.shape, position: slab.center.applyMatrix4(card.matrixWorld), quaternion: cardTurn, name: "sign" });
   const [lo, hi] = view.loft.region;
   const region = new THREE.Box3();
   for (const x of [lo.x, hi.x]) for (const y of [lo.y, hi.y]) for (const z of [lo.z, hi.z]) region.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(card.matrixWorld));

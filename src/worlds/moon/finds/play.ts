@@ -7,7 +7,7 @@ import { createLockSite } from "../../../pocket/lockSite";
 import type { Sound } from "../sound";
 import { FIND } from "./defs";
 import { createDoor, passable, rattle, stepDoor } from "./door";
-import { LEAF, type Stage } from "./stage";
+import { CORNER, LEAF, type Stage } from "./stage";
 
 const BULB_GAP = 0.09;
 
@@ -25,6 +25,7 @@ export interface FindsOptions {
   aloft(): boolean;
   busy(): boolean;
   feet(): THREE.Vector3;
+  marquee(on: boolean): void;
 }
 
 export function createMoonFinds(o: FindsOptions) {
@@ -78,9 +79,32 @@ export function createMoonFinds(o: FindsOptions) {
     o.register({ id: "price-tag", object: stage.tag, assist: 0.6, enabled: () => o.playing() && stage.tag.visible && !o.busy(), act: () => take(FIND.tag, stage.tag) }),
   ];
 
+  const lit = stage.corners.map(() => pocket.found(FIND.marquee));
+  const cornerAt = stage.corners.map((c) => c.socket.getWorldPosition(new THREE.Vector3()));
+  o.marquee(lit.every(Boolean));
+  const light = (i: number) => {
+    if (lit[i]) return;
+    lit[i] = true;
+    sound.jug(2 + lit.filter(Boolean).length * 1, cornerAt[i]);
+    if (!lit.every(Boolean)) return;
+    sound.tune();
+    o.marquee(true);
+    pocket.unlock(FIND.marquee);
+  };
+  offs.push(...stage.corners.map((c, i) => o.register({ id: `corner-${i}`, object: c.bulb, assist: 0.6, enabled: () => o.playing() && !lit[i] && !o.busy(), act: () => light(i) })));
+  let time = 0;
+
   return {
     door,
+    lit,
     frame(dt: number) {
+      time += dt;
+      if (o.aloft()) cornerAt.forEach((at, i) => !lit[i] && o.feet().distanceTo(at) < CORNER.reach && light(i));
+      stage.corners.forEach((c, i) => {
+        const pulse = lit[i] ? 1 : 0.5 + 0.5 * Math.max(0, Math.sin(time * 2.2 - i * 0.9)) ** 8;
+        c.glow.uniforms.uGlow.value = lit[i] ? 1.6 : 0.15 + 0.9 * pulse;
+        c.halo.opacity = lit[i] ? 0.95 : 0.15 + 0.5 * pulse;
+      });
       door.open = unlocked();
       if (door.open && !wasOpen) {
         sound.creak();
@@ -109,6 +133,9 @@ export function createMoonFinds(o: FindsOptions) {
       star: stage.star.getWorldPosition(new THREE.Vector3()).toArray(),
       tag: stage.tag.getWorldPosition(new THREE.Vector3()).toArray(),
       hinge: LEAF.hinge,
+      corners: cornerAt.map((c) => c.toArray()),
+      lit: lit.filter(Boolean).length,
+      each: [...lit],
     }),
   };
 }

@@ -50,6 +50,7 @@ export interface Place {
   leave(): void;
   frame(dt: number): void;
   idle(dt: number): void;
+  longestFrame?: number;
   prerender?(): void;
   after?(): void;
   intercept?(source: Source): boolean;
@@ -724,7 +725,7 @@ function boot(config: RealmConfig, first: PlaceId) {
   const tick = (now: number) => {
     const begun = performance.now();
     raf = requestAnimationFrame(tick);
-    const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+    const dt = last ? Math.min(slots.get(current)?.place?.longestFrame ?? 0.1, (now - last) / 1000) : 1 / 60;
     if (last) {
       const ms = now - last;
       frames.push(ms);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TriMesh } from "../../engine/physics3d";
 import { CARD_DIR, CARD_DISTANCE, DUST, FAR_SEAM, HATCH, HENGE, PAD, POD_SITE, RADIUS, ROPE_FEET, SPAWN, SPAWN_HEADING, DIP, ropeFoot, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, anyPerpendicular, headingTowards, mulberry32, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { growGround } from "./scene/ground";
@@ -10,10 +11,11 @@ import { buildLoft, buildRope, buildRopeFoot } from "./scene/loft";
 import { buildStage } from "./finds/stage";
 import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, buildPlaque, plant, plaqueTexture, plinth, rockGeometry, withHull } from "./scene/props";
 import { createDust, createPrints } from "./scene/effects";
-import { mix, radialTexture, shade, toon } from "./scene/look";
+import { mix, shade, sparkTexture, toon } from "./scene/look";
 import { MOONLET, MOONLET_SIDE } from "./moonlet";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
+export const HOME = { radius: 1.1, wait: 1.4 };
 
 export interface Boulder {
   mesh: THREE.Mesh;
@@ -50,6 +52,8 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
 
   const ground = yield* growGround();
   scene.add(ground);
+  yield;
+  const surface = TriMesh.fromGeometry(ground.geometry, undefined, { cell: 2.5, friction: 0.9, restitution: 0.15 });
   yield;
   const sky = buildSky(reducedMotion, shape);
   scene.add(sky.far, sky.card);
@@ -190,18 +194,32 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(moundGroup);
   const moundBase = scale(moundUp, surfaceRadius(moundUp));
 
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), color: "#ffb21f", transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
+  glint.renderOrder = 5;
+  scene.add(glint);
+
+  const homeRing = toon({ color: "starlight", glow: 0.3 }) as Tower["glow"];
+  const home = new THREE.Group();
+  plant(home, SPAWN, SPAWN_HEADING, 0.04);
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(HOME.radius, 0.06, 4, 28), homeRing);
+  hoop.rotation.x = Math.PI / 2;
+  const homeBeam = buildBeam(18, "#fff0d4");
+  homeBeam.scale.set(HOME.radius * 0.85, 1, HOME.radius * 0.85);
+  home.add(hoop, homeBeam);
+  scene.add(home);
 
   const dust = createDust(reducedMotion ? 160 : 420);
   scene.add(dust.points);
-  const prints = createPrints(700, 0.8);
-  const trail = createPrints(90, 0.86);
+  const tones = ground.geometry.getAttribute("color") as THREE.BufferAttribute;
+  const prints = createPrints(700, 1, surface, tones);
+  const trail = createPrints(90, 0.7, surface, tones);
   scene.add(prints.mesh, trail.mesh);
   layTrail(trail.add);
 
-  return { scene, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
+  return { scene, surface, trail, glint, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
-function layTrail(add: (pos: V3, fwd: V3) => void) {
+function layTrail(add: (pos: V3, fwd: V3) => boolean) {
   const start = surfacePoint(SPAWN, rotateAround(SPAWN_HEADING, SPAWN, 0.3), 3 / RADIUS);
   const end = surfacePoint(HATCH, headingTowards(HATCH, SPAWN), 2.4 / RADIUS);
   const total = angleBetween(start, end) * RADIUS;

@@ -12,6 +12,7 @@ export const FIND = {
   orbit: "moon-orbit-tag",
   mast: "moon-full-mast",
   claim: "moon-claimed",
+  marquee: "moon-marquee",
 } as const;
 
 export const MOON_DEFS: Defs = {
@@ -25,6 +26,7 @@ export const MOON_DEFS: Defs = {
     { id: FIND.throw, name: "Over the Horizon", blurb: "A rock went somewhere you could not see it land.", model: { shape: "orb", color: palette.moon, accent: palette.dusk } },
     { id: FIND.orbit, name: "Tag", blurb: "Touched the little moon that goes round. It noticed.", model: { shape: "orb", color: palette.gold, accent: palette.cream } },
     { id: FIND.claim, name: "Claimed", blurb: "Your flag, on a moon that goes round a moon.", model: { shape: "disc", color: palette.gold, accent: palette.turquoise } },
+    { id: FIND.marquee, name: "Marquee", blurb: "All four corner bulbs on the back of the sign, lit by hand.", model: { shape: "gem", color: palette.gold, accent: palette.moonlit } },
     { id: FIND.mast, name: "Full Mast", blurb: "Your flag, up where the lamp can see everything.", model: { shape: "ring", color: palette.turquoise, accent: palette.moonlit } },
   ],
 };

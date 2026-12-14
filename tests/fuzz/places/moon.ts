@@ -23,7 +23,7 @@ const column = (feet: Vector3, base: Vector3, up: Vector3, radius: number, below
 
 export function insideMoon(feet: Vector3) {
   const r = feet.length();
-  if (r > 150) return r < 420 && feet.clone().normalize().angleTo(card) < 0.35;
+  if (r > 110) return r < 420 && feet.clone().normalize().angleTo(card) < 0.6;
   if (column(feet, hatchBase, hatchUp, 1.3, 17, 3)) return true;
   if (column(feet, signBase, hengeUp, 1.6, 1, BEACON.cut + 8)) return true;
   const dir = feet.clone().divideScalar(r);

@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { GRAVITY, isCraterFloor, surfaceRadius } from "../terrain";
-import { addScaled, anyPerpendicular, cross, length, normalize, rotateAround, scale, type V3 } from "../vec";
-import { mix, shade, toon } from "./look";
+import { GRAVITY, surfaceRadius } from "../terrain";
+import { addScaled, anyPerpendicular, length, normalize, rotateAround, scale, type V3 } from "../vec";
+import { mix, toon } from "./look";
 
 const DUST_VERT = `
 attribute float aAlpha;
@@ -114,14 +114,36 @@ export function createDust(max: number) {
   };
 }
 
-function printGeometry() {
-  const sole = new THREE.Shape();
-  sole.absellipse(0, -0.07, 0.075, 0.12, 0, Math.PI * 2, false, 0);
-  const heel = new THREE.Shape();
-  heel.absellipse(0, 0.12, 0.065, 0.07, 0, Math.PI * 2, false, 0);
-  const g = new THREE.ShapeGeometry([sole, heel], 6);
-  g.rotateX(-Math.PI / 2);
-  return g;
+const PRINT_RINGS: [number, number][] = [
+  [0, 0.74],
+  [0.55, 0.78],
+  [0.88, 0.9],
+  [1, 1],
+];
+
+function printTemplate() {
+  const xy: [number, number][] = [];
+  const shade: number[] = [];
+  const index: number[] = [];
+  const ellipse = (cz: number, rx: number, rz: number, segments: number) => {
+    const first = xy.length;
+    xy.push([0, cz]);
+    shade.push(PRINT_RINGS[0][1]);
+    for (let k = 1; k < PRINT_RINGS.length; k++)
+      for (let i = 0; i < segments; i++) {
+        const a = (i / segments) * Math.PI * 2;
+        const [r, d] = PRINT_RINGS[k];
+        xy.push([Math.cos(a) * rx * r, cz + Math.sin(a) * rz * r]);
+        shade.push(d);
+      }
+    const ring = (k: number, i: number) => first + 1 + (k - 1) * segments + (i % segments);
+    for (let i = 0; i < segments; i++) index.push(first, ring(1, i + 1), ring(1, i));
+    for (let k = 1; k < PRINT_RINGS.length - 1; k++)
+      for (let i = 0; i < segments; i++) index.push(ring(k, i), ring(k, i + 1), ring(k + 1, i + 1), ring(k, i), ring(k + 1, i + 1), ring(k + 1, i));
+  };
+  ellipse(-0.07, 0.094, 0.15, 12);
+  ellipse(0.12, 0.081, 0.088, 10);
+  return { xy, shade, index };
 }
 
 export interface Print {
@@ -129,55 +151,79 @@ export interface Print {
   fwd: V3;
 }
 
-function groundNormal(dir: V3, fwd: V3) {
-  const up = normalize(dir);
-  const right = cross(fwd, up);
-  const e = 0.25 / surfaceRadius(up);
-  const at = (d: V3) => scale(d, surfaceRadius(d));
-  const p = at(up);
-  const f = at(rotateAround(up, right, e));
-  const r = at(rotateAround(up, fwd, -e));
-  return normalize(cross(addScaled(r, p, -1), addScaled(f, p, -1)));
+export interface Ground {
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, max: number): { point: THREE.Vector3; normal: THREE.Vector3; triangle: number } | null;
 }
 
-export function createPrints(max: number, darkness: number) {
-  const geometry = printGeometry();
-  const material = toon({ color: [1, 1, 1] });
+const LIFT = 0.006;
+
+export function createPrints(max: number, depth: number, ground: Ground, tones: THREE.BufferAttribute) {
+  const t = printTemplate();
+  const per = t.xy.length;
+  const position = new THREE.BufferAttribute(new Float32Array(max * per * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const normal = new THREE.BufferAttribute(new Float32Array(max * per * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const color = new THREE.BufferAttribute(new Float32Array(max * per * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const index: number[] = [];
+  for (let p = 0; p < max; p++) for (const i of t.index) index.push(p * per + i);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", position);
+  geometry.setAttribute("normal", normal);
+  geometry.setAttribute("color", color);
+  geometry.setIndex(index);
+  geometry.setDrawRange(0, 0);
+  const material = toon({ vertexColors: true, radial: true });
   material.polygonOffset = true;
-  material.polygonOffsetFactor = -2;
-  material.polygonOffsetUnits = -2;
-  const mesh = new THREE.InstancedMesh(geometry, material, max);
-  mesh.count = 0;
+  material.polygonOffsetFactor = -1;
+  material.polygonOffsetUnits = -4;
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  const ground = mix("moon", "moonlit", 0.1);
-  const floor = shade("paper-dim", 0.9);
-  const color = new THREE.Color();
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const s = new THREE.Vector3(1.25, 1, 1.25);
   const list: Print[] = [];
   let next = 0;
+  let count = 0;
+  const up = new THREE.Vector3();
+  const f = new THREE.Vector3();
+  const r = new THREE.Vector3();
+  const from = new THREE.Vector3();
+  const down = new THREE.Vector3();
+  const hits: { point: THREE.Vector3; normal: THREE.Vector3; triangle: number }[] = [];
 
   return {
     mesh,
     list,
+    get count() {
+      return count;
+    },
     add(pos: V3, fwd: V3) {
-      const up = normalize(pos);
-      const n = groundNormal(up, fwd);
-      const f = normalize(addScaled(fwd, n, -(fwd[0] * n[0] + fwd[1] * n[1] + fwd[2] * n[2])));
-      const r = cross(f, n);
-      m.makeBasis(new THREE.Vector3(...r), new THREE.Vector3(...n), new THREE.Vector3(-f[0], -f[1], -f[2]));
-      q.setFromRotationMatrix(m);
-      const at = scale(up, surfaceRadius(up) + 0.03);
-      m.compose(new THREE.Vector3(...at), q, s);
-      mesh.setMatrixAt(next, m);
-      const tone = isCraterFloor(up) ? floor : ground;
-      mesh.setColorAt(next, color.setRGB(tone[0] * darkness, tone[1] * darkness, tone[2] * darkness));
+      up.set(...normalize(pos));
+      f.set(...fwd).projectOnPlane(up).normalize();
+      r.crossVectors(f, up);
+      const base = scale(normalize(pos), surfaceRadius(normalize(pos)));
+      hits.length = 0;
+      for (const [x, z] of t.xy) {
+        from.set(...base).addScaledVector(r, x).addScaledVector(f, -z);
+        const out = from.clone().normalize();
+        from.addScaledVector(out, 1.2);
+        const hit = ground.raycast(from, down.copy(out).negate(), 2.6);
+        if (!hit) return false;
+        hits.push(hit);
+      }
+      const o = next * per;
+      hits.forEach((h, i) => {
+        position.setXYZ(o + i, h.point.x + h.normal.x * LIFT, h.point.y + h.normal.y * LIFT, h.point.z + h.normal.z * LIFT);
+        normal.setXYZ(o + i, h.normal.x, h.normal.y, h.normal.z);
+        const k = h.triangle * 3;
+        const d = 1 - (1 - t.shade[i]) * depth;
+        color.setXYZ(o + i, tones.getX(k) * d, tones.getY(k) * d, tones.getZ(k) * d);
+      });
+      for (const a of [position, normal, color]) {
+        a.addUpdateRange(o * 3, per * 3);
+        a.needsUpdate = true;
+      }
       list[next] = { pos, fwd };
       next = (next + 1) % max;
-      mesh.count = Math.max(mesh.count, next === 0 ? max : next);
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor!.needsUpdate = true;
+      count = Math.max(count, next === 0 ? max : next);
+      geometry.setDrawRange(0, count * t.index.length);
+      return true;
     },
     ordered() {
       return list.length < max ? list.slice() : [...list.slice(next), ...list.slice(0, next)];
@@ -185,7 +231,6 @@ export function createPrints(max: number, darkness: number) {
     dispose() {
       geometry.dispose();
       material.dispose();
-      mesh.dispose();
     },
   };
 }
