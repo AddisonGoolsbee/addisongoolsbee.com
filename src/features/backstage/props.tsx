@@ -71,7 +71,7 @@ export const Tally: Component<{ onCount: () => void; reduced: boolean }> = (prop
     ),
   );
   return (
-    <div ref={box} class="bs-tally" data-testid="backstage-tally" data-value={count() ?? ""} role="img" aria-label={`${count() ?? "unknown"} global high fives`}>
+    <div ref={box} class="bs-tally" data-testid="backstage-tally" data-value={count() ?? ""} role="img" aria-label={`${count() ?? "unknown"} global claps`}>
       <span class="bs-tally-ring" />
       <span class="bs-tally-plunger" />
       <div class="bs-tally-window">
@@ -86,7 +86,7 @@ export const Tally: Component<{ onCount: () => void; reduced: boolean }> = (prop
           )}
         </Index>
       </div>
-      <span class="bs-tally-label">GLOBAL HIGH FIVES</span>
+      <span class="bs-tally-label">GLOBAL CLAPS</span>
     </div>
   );
 };

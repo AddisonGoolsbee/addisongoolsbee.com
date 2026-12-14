@@ -11,7 +11,7 @@ const mid = (b) => [b[0] + b[2] / 2, b[1] + b[3] / 2];
 const pocket = (h) => h.page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "null"));
 
 async function highFives(h, n) {
-  const hf = (await h.census("hf")).find((i) => i.text === "High five");
+  const hf = (await h.census("hf")).find((i) => i.text === "Clap");
   await h.move(...centre(hf));
   for (let i = 0; i < n; i++) {
     await h.page.mouse.down();

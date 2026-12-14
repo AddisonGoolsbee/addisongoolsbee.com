@@ -65,7 +65,7 @@ describe("high five ladder", () => {
     expect(LADDER.map((r) => r.count)).toEqual(COUNTS);
     expect(LADDER.map((r) => r.id)).toEqual(COUNTS.map(stepId));
     expect([stepId(25), stepId(100), stepId(400), stepId(1600), stepId(6400)]).toEqual(["high-five-25", "high-five-100", "high-five-400", "high-five-1600", "high-five-6400"]);
-    expect(LADDER.slice(0, 6).map((r) => r.name)).toEqual(["Clappy Plant", "Jukebox", "Party mode unlocked", "Speed Clapper", "6,400 High Fives", "Clap Skins"]);
+    expect(LADDER.slice(0, 6).map((r) => r.name)).toEqual(["Clappy Plant", "Jukebox", "Party mode unlocked", "Speed Clapper", "6,400 Claps", "Clap Skins"]);
     expect([0, 24, 25, 399, 400, 6_553_600, 9_999_999].map(nextStep)).toEqual([25, 25, 100, 400, 1600, 10_000_000, 10_000_000]);
     expect(nextStep(10_000_000)).toBeNull();
   });

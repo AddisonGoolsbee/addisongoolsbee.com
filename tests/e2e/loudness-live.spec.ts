@@ -84,7 +84,7 @@ async function heard(page: Page, name: string, from: number, seconds: number) {
 
 async function highFive(page: Page) {
   await openHome(page);
-  const button = page.getByRole("button", { name: "High five" });
+  const button = page.getByRole("button", { name: "Clap", exact: true });
   await button.click();
   await page.waitForTimeout(2000);
   const at = await now(page);

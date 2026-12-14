@@ -434,7 +434,7 @@ test.describe("from Addison's notes", () => {
       }, n);
     await openHome(page);
     await seed(24);
-    const five = page.getByRole("button", { name: "High five" });
+    const five = page.getByRole("button", { name: "Clap", exact: true });
     await five.click();
     await expect(bottomMessage(page)).toHaveText("You got the Clappy Plant");
     await seed(1599);

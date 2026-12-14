@@ -9,7 +9,7 @@ export const AUTO_CLAPPER = "auto-clapper";
 const AUTO_STORE = "high-fives-auto";
 const MUTE_STORE = "high-fives-mute";
 
-const ring = (id: string, name: string, color: string) => ({ id, name, blurb: "Every high five counts ten times over.", model: { shape: "ring", color, accent: "#fff5dc" } as const });
+const ring = (id: string, name: string, color: string) => ({ id, name, blurb: "Every clap counts ten times over.", model: { shape: "ring", color, accent: "#fff5dc" } as const });
 pocket.register({
   items: [
     ring(CLAP_RINGS[0], "Brass Clap Ring", "#c9953a"),

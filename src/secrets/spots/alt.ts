@@ -2,7 +2,7 @@ import { pocket } from "../../pocket";
 import { juggling, startJuggle } from "../../features/juggle/state";
 
 const ALT = [
-  { id: "juggle", name: "Juggle", blurb: "The high five had another trick.", match: "[data-high-five]" },
+  { id: "juggle", name: "Juggle", blurb: "The clap button had another trick.", match: "[data-high-five]" },
   { id: "backwards", name: "Seman Sdrawkcab", blurb: "The name, the other way round.", match: '[data-testid="name"]' },
   { id: "spin", name: "Spin Cycle", blurb: "The portrait spun on the spot.", match: 'img[data-portrait]' },
   { id: "logo-spin", name: "Logo Roll", blurb: "The logo stayed home and did a barrel roll.", match: 'a[aria-label="home"]' },

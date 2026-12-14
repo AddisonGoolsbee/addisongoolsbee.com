@@ -99,7 +99,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
 
   for (let i = 0; i < 100 && (await page.evaluate(() => window.__juggle.mode())); i++) await step(page, 100);
   await expect(page.getByTestId("juggle-overlay")).toHaveCount(0);
-  await expect(button(page).getByText("High five", { exact: true })).toBeVisible();
+  await expect(button(page).getByText("Clap", { exact: true })).toBeVisible();
   await expect(button(page).getByText("Juggle", { exact: true })).toBeHidden();
   expect(await onScreen(page, "moon")).toBe(true);
   expect(await onScreen(page, "planet-ring")).toBe(true);

@@ -11,13 +11,13 @@ test("shows the global count and increments it with confetti and a clap", async 
     }
   });
   await openHome(page);
-  const button = page.getByRole("button", { name: "High five" });
-  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  const button = page.getByRole("button", { name: "Clap", exact: true });
+  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
   expect(calls).toEqual(["GET /get/highfive"]);
 
   const canvasesBefore = await page.evaluate(() => document.querySelectorAll("canvas").length);
   await button.click();
-  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
   expect(calls).toEqual(["GET /get/highfive", "POST /hit/highfive"]);
   await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
@@ -44,8 +44,8 @@ for (const { name, respond, browserError } of failedReads) {
     const failed = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to fetch initial count"));
     await openHome(page);
     await failed;
-    await expect(page.getByRole("button", { name: "High five" })).toBeVisible();
-    await expect(page.getByText(/high fives/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Clap", exact: true })).toBeVisible();
+    await expect(page.getByText(/global claps/)).toHaveCount(0);
   });
 }
 
@@ -57,11 +57,11 @@ test("still celebrates without a count when the counter cannot be reached", asyn
   await failed;
   const canvasesBefore = await page.evaluate(() => document.querySelectorAll("canvas").length);
   const refused = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("Failed to increment count"));
-  await page.getByRole("button", { name: "High five" }).click();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
   await refused;
   await expect.poll(() => page.evaluate(() => document.querySelectorAll("canvas").length)).toBeGreaterThan(canvasesBefore);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
-  await expect(page.getByText(/high fives/)).toHaveCount(0);
+  await expect(page.getByText(/global claps/)).toHaveCount(0);
 });
 
 test("a refused high five waits out the counter's Retry-After and goes again, with no error from the page", async ({ page, expectedErrors }) => {
@@ -74,12 +74,12 @@ test("a refused high five waits out the counter's Retry-After and goes again, wi
       : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: HIGH_FIVES_AFTER }) });
   });
   await openHome(page);
-  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
-  await page.getByRole("button", { name: "High five" }).click();
-  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
+  await page.getByRole("button", { name: "Clap", exact: true }).click();
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
   await expect.poll(() => sent, { timeout: 5000 }).toEqual(["1", "1"]);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
-  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
 });
 
 test("presses at a hand's pace go out in a few batches, and the global count takes every one", async ({ page }) => {
@@ -93,22 +93,22 @@ test("presses at a hand's pace go out in a few batches, and the global count tak
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: total }) });
   });
   await openHome(page);
-  const button = page.getByRole("button", { name: "High five" });
+  const button = page.getByRole("button", { name: "Clap", exact: true });
   for (let i = 0; i < 24; i++) {
     await button.click();
     await page.waitForTimeout(260);
   }
   const after = (HIGH_FIVES_BEFORE + 24).toLocaleString("en-US");
-  await expect(page.getByText(`${after} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${after} global claps`)).toBeVisible();
   await expect.poll(() => total, { timeout: 5000 }).toBe(HIGH_FIVES_BEFORE + 24);
   expect(sent.length).toBeLessThanOrEqual(7);
-  await expect(page.getByText(`${after} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${after} global claps`)).toBeVisible();
 });
 
 test("two presses that wait behind a busy moment both count, timed by when they were pressed", async ({ page }) => {
   await openHome(page);
-  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
-  await page.getByRole("button", { name: "High five" }).evaluate((el) => {
+  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
+  await page.getByRole("button", { name: "Clap", exact: true }).evaluate((el) => {
     const press = () => new PointerEvent("pointerdown", { bubbles: true, isPrimary: true });
     const first = press();
     const until = performance.now() + 300;
@@ -125,7 +125,7 @@ test("counts presses locally, so ten high fives unlock the particle portrait whi
   expectedErrors.push(/Failed to fetch initial count/, /Failed to increment count/, /ERR_FAILED/);
   await page.route(`**${DEV_COUNTER_PATH}/**`, (route) => route.abort());
   await openHome(page);
-  const button = page.getByRole("button", { name: "High five" });
+  const button = page.getByRole("button", { name: "Clap", exact: true });
   const portrait = page.getByTestId("particle-portrait");
   for (let i = 0; i < 9; i++) await button.click();
   await expect(portrait).toHaveAttribute("data-portrait", "plain");
@@ -137,7 +137,7 @@ test("a high five bursts the portrait's low-poly confetti from the button and le
   test.slow();
   await openHome(page);
   await waitForEntrance(page);
-  const button = page.getByRole("button", { name: "High five" });
+  const button = page.getByRole("button", { name: "Clap", exact: true });
   const confetti = page.getByTestId("high-five-confetti");
   const plainCanvases = () => page.evaluate(() => document.querySelectorAll("canvas:not([data-testid])").length);
   const before = await plainCanvases();
@@ -188,8 +188,8 @@ test.describe("with reduced motion", () => {
 
   test("a high five counts and claps without confetti", async ({ page }) => {
     await openHome(page);
-    await page.getByRole("button", { name: "High five" }).click();
-    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+    await page.getByRole("button", { name: "Clap", exact: true }).click();
+    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __sfx: { fired: string[] } }).__sfx.fired)).toContain("/sounds/clap.mp3");
     await page.waitForTimeout(500);
     await expect(page.getByTestId("high-five-confetti")).toHaveCount(0);
@@ -217,8 +217,8 @@ for (const [width, height] of [
     test("the whole High five button and its count sit clear of the card footer", async ({ page }) => {
       await openHome(page);
       await waitForEntrance(page);
-      const button = page.getByRole("button", { name: "High five" });
-      const count = page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`);
+      const button = page.getByRole("button", { name: "Clap", exact: true });
+      const count = page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`);
       await expect(count).toBeVisible();
       const uncovered = (el: Element) => {
         const r = el.getBoundingClientRect();
@@ -233,7 +233,7 @@ for (const [width, height] of [
       expect(await button.evaluate(uncovered)).toBe(true);
       expect(await count.evaluate(uncovered)).toBe(true);
       await (width < 640 ? button.tap() : button.click());
-      await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+      await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
     });
   });
 }
