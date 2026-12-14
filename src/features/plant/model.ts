@@ -7,6 +7,9 @@ const BUD = 14;
 const GAP = 15;
 const WIDEN = 0.0055;
 
+export const FLOWER_AT = 5_000_000;
+const NEST_FROM = 3500;
+
 export const heightAt = (n: number) => (n < PLANT_AT ? 0 : 900 * (n / 10_000) ** POWER);
 const countFor = (h: number) => 10_000 * (h / 900) ** (1 / POWER);
 
@@ -71,9 +74,11 @@ export interface Leaf {
   parts: number;
   branch: number;
   twin: boolean;
+  bird: PaletteName | null;
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+const BIRDS: PaletteName[] = ["berry", "crystal", "plum", "gold", "seafoam", "portal"];
 const TONES: PaletteName[] = ["lagoon", "lagoon-deep", "go", "seafoam", "turquoise"];
 const WIDTH: Record<Kind, number> = { drop: 0.55, lance: 0.32, tooth: 0.45, ivy: 0.9, fern: 0.55, fan: 0.9, split: 0.9 };
 
@@ -103,5 +108,6 @@ export function leaf(k: number): Leaf {
     parts,
     branch: y > 1600 && k % 5 === 2 ? Math.min(6, 2 + Math.floor(y / 4000)) : 0,
     twin: y > 9000 && r() < 0.4,
+    bird: y > NEST_FROM && k % 15 === 2 ? BIRDS[Math.floor(r() * BIRDS.length)] : null,
   };
 }

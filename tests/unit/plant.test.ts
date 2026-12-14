@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heightAt, KINDS, leaf, leafAt, leafY, leavesAt, maturity, PLANT_AT, stemAt } from "../../src/features/plant/model";
+import { FLOWER_AT, heightAt, KINDS, leaf, leafAt, leafY, leavesAt, maturity, PLANT_AT, stemAt } from "../../src/features/plant/model";
 import { SECTION, sectionTris, tipStart, tipTris } from "../../src/features/plant/mesh";
 
 describe("clappy plant growth", () => {
@@ -62,6 +62,20 @@ describe("clappy plant growth", () => {
     expect(high.some((l) => l.twin)).toBe(true);
     expect(Math.min(...high.map((l) => l.length))).toBeGreaterThan(Math.max(...low.map((l) => l.length)));
     expect(KINDS.every((kind) => span(1, 366).some((l) => l.kind === kind))).toBe(true);
+  });
+
+  it("grows birds in nests on its branches from a few hundred thousand, and a flower on the tip at five million", () => {
+    const nests = Array.from({ length: leavesAt(10_000_000) }, (_, i) => leaf(i + 1)).filter((l) => l.bird);
+    expect(leafAt(nests[0].k)).toBeGreaterThan(100_000);
+    expect(leafAt(nests[0].k)).toBeLessThan(1_000_000);
+    expect(nests.length).toBeGreaterThan(8);
+    expect(nests.every((l) => l.branch > 0)).toBe(true);
+    expect(new Set(nests.map((l) => l.bird)).size).toBeGreaterThan(2);
+    const h = heightAt(FLOWER_AT);
+    const bare = tipTris(tipStart(h), leavesAt(FLOWER_AT), h, new Map());
+    const bloom = tipTris(tipStart(h), leavesAt(FLOWER_AT), h, new Map(), 0, { grow: 1, open: 1 });
+    expect(bloom.count).toBeGreaterThan(bare.count);
+    expect(bloom.p.every(Number.isFinite)).toBe(true);
   });
 
   it("starts at the rock and drifts in from the corner", () => {

@@ -7,7 +7,7 @@ import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { rockMesh, SECTION, sectionTris, tipStart, tipTris, toMesh, type Open } from "./mesh";
-import { heightAt, leavesAt, radius } from "./model";
+import { FLOWER_AT, heightAt, leavesAt, radius, stemAt } from "./model";
 
 const TILT = 0.22;
 const UNFURL = 0.75;
@@ -73,6 +73,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const sway = spring(1.7, 0.25);
     const pop = spring(2.6, 0.3);
     const rock = spring(2.4, 0.35);
+    let bloom: number | null = count >= FLOWER_AT ? UNFURL : null;
     let side = 1;
     let climb = 0;
     let glide = 0;
@@ -120,7 +121,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
 
     const rebuildTip = () => {
       const open = new Map([...unfurling].map(([k, t]) => [k, grown(t)]));
-      gl.set(1, toMesh(tipTris(tipStart(shown), leaves, shown, open, pop.x)));
+      gl.set(1, toMesh(tipTris(tipStart(shown), leaves, shown, open, pop.x, bloom === null ? null : bloom >= UNFURL ? { grow: 1, open: 1 } : grown(bloom))));
     };
 
     const visible = () => {
@@ -138,8 +139,8 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         for (const j of [...sections.keys()]) if (j * SECTION >= cut) sections.delete(j);
         built = cut;
       }
-      const shown3 = visible();
-      for (const j of shown3) {
+      const near = visible();
+      for (const j of near) {
         const at = sections.get(j);
         if (at !== undefined && Math.abs(shown - at) <= at * 0.015) continue;
         gl.set(2 + j, toMesh(sectionTris(j, cut, leaves, shown)));
@@ -149,7 +150,11 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
 
       const k = 2 / vh;
       const aspect = vh / w;
-      const baseX = ((w - right) / w) * 2 - 1;
+      const vw = window.innerWidth;
+      const middle = Math.min(shown, Math.max(0, climb - bottom + vh / 2));
+      const room = vw - Math.min(240, vw * 0.45) - (vw - right + stemAt(middle)[0]);
+      const pan = Math.min(0, room) * Math.min(1, climb / 400);
+      const baseX = ((w - right + pan) / w) * 2 - 1;
       const baseY = ((bottom - climb) / vh) * 2 - 1;
       const pivot = Math.max(0, climb - bottom);
       const span = Math.min(Math.max(60, shown - pivot), vh);
@@ -161,7 +166,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const bodies: Body[] = [
         { rot: new Float32Array([1, 0, 0, 0, 0.55, 0, 0, -TILT, 1]), offset: [baseX / aspect, baseY - 0.42 * rr * k, 0], scale: Math.max(1e-4, rr * k), mesh: 0 },
         plant(1),
-        ...shown3.map((j) => plant(2 + j)),
+        ...near.map((j) => plant(2 + j)),
       ];
       gl.draw(bodies);
       canvas.dataset.leaves = String(leaves);
@@ -186,6 +191,11 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         if (t <= 0 && next > 0) sfx("plant.bloop", { value: k });
         if (next >= UNFURL) unfurling.delete(k);
         else unfurling.set(k, next);
+        busy = dirty = true;
+      }
+      if (bloom !== null && bloom < UNFURL) {
+        if (bloom === 0) sfx("plant.bloop", { value: 3 });
+        bloom = Math.min(UNFURL, bloom + dt);
         busy = dirty = true;
       }
       if (goal !== null) {
@@ -223,6 +233,8 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
             unfurling.clear();
             sections.clear();
           }
+          if (n < FLOWER_AT) bloom = null;
+          else if (bloom === null) bloom = calm ? UNFURL : 0;
           count = n;
           leaves = more;
           target = heightAt(n);

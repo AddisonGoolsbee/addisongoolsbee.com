@@ -1,6 +1,6 @@
-import { rgb, type PaletteName } from "../../palette";
+import { ramps, rgb, type PaletteName } from "../../palette";
 import { buildRock, spot, type Mesh, type V } from "../moon/mesh";
-import { leaf, leafY, maturity, radius, rand, spacing, stemAt, type Kind, type Leaf } from "./model";
+import { FLOWER_AT, heightAt, leaf, leafY, maturity, radius, rand, spacing, stemAt, type Kind, type Leaf } from "./model";
 
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -11,6 +11,7 @@ const unit = (a: V): V => mul(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
 const mix = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const color = (name: PaletteName) => rgb(name) as V;
+const hex = (h: string): V => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as V;
 const UP: V = [0, 1, 0];
 const FACE: V = [0, 0, 1];
 const ZERO: V = [0, 0, 0];
@@ -270,6 +271,74 @@ function leafAt(t: Tris, spec: Leaf, at: V, d: V, stemR: number, size: number, o
   blades(t, spec, { ...fr, origin: end }, length, e);
 }
 
+function blob(t: Tris, c: V, axes: [V, V, V], radii: V, tone: V, seed: number) {
+  const shade = rand(seed);
+  const [fw, up, sd] = axes;
+  const LAT = 4;
+  const LON = 7;
+  const at = (i: number, j: number): V => {
+    const th = (i / LAT) * Math.PI;
+    const ph = (j / LON) * Math.PI * 2;
+    return add(c, add(mul(up, radii[1] * Math.cos(th)), add(mul(fw, radii[0] * Math.sin(th) * Math.cos(ph)), mul(sd, radii[2] * Math.sin(th) * Math.sin(ph)))));
+  };
+  const hull = (p: V) => mul(unit(sub(p, c)), STEM_HULL);
+  for (let i = 0; i < LAT; i++) {
+    for (let j = 0; j < LON; j++) {
+      const [A, B, C, D] = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
+      const tone2 = mul(tone, 0.92 + 0.14 * shade());
+      const out = sub(mul(add(add(A, B), add(C, D)), 0.25), c);
+      t.tri(A, B, C, out, tone2, hull(A), hull(B), hull(C));
+      t.tri(A, C, D, out, tone2, hull(A), hull(C), hull(D));
+    }
+  }
+}
+
+function nest(t: Tris, at: V, size: number, bird: PaletteName, seed: number) {
+  const r = rand(seed);
+  const n = 22 * size;
+  const twig = ramps.leather.map(hex);
+  rings(t, [0, 0.22, 0.45, 0.55].map((y, i) => ({ at: add(at, mul(UP, (y - 0.2) * n)), tangent: UP, r: [0.45, 0.95, 1.0, 0.78][i] * n, tone: twig[1 + ((i + seed) % 4)] })), false, seed);
+  const b = 34 * size;
+  const yaw = (r() - 0.5) * 2.4 + (r() < 0.5 ? 0 : Math.PI);
+  const fw = unit([Math.cos(yaw), 0, Math.sin(yaw) * 0.6 + 0.4]);
+  const sd = unit(cross(fw, UP));
+  const axes: [V, V, V] = [fw, UP, sd];
+  const body = add(at, mul(UP, 0.42 * n));
+  const tone = color(bird);
+  blob(t, body, axes, [0.55 * b, 0.4 * b, 0.42 * b], tone, seed + 1);
+  const head = add(body, add(mul(fw, 0.42 * b), mul(UP, 0.4 * b)));
+  blob(t, head, axes, [0.3 * b, 0.3 * b, 0.3 * b], mix(tone, color("cream"), 0.15), seed + 2);
+  tube(t, [add(head, mul(fw, 0.24 * b)), add(head, add(mul(fw, 0.5 * b), mul(UP, -0.04 * b)))], [0.09 * b, 0.04 * b], color(bird === "gold" ? "berry" : "gold-lo"), seed + 3);
+  for (const side of [1, -1]) {
+    blob(t, add(head, add(mul(fw, 0.14 * b), add(mul(UP, 0.08 * b), mul(sd, side * 0.24 * b)))), axes, [0.06 * b, 0.07 * b, 0.06 * b], color("ink"), seed + 4);
+    const wing = add(body, mul(sd, side * 0.4 * b));
+    t.sheet(add(wing, mul(fw, 0.25 * b)), add(wing, add(mul(fw, -0.5 * b), mul(UP, 0.2 * b))), add(wing, add(mul(fw, -0.1 * b), mul(UP, -0.12 * b))), mul(sd, side), mix(tone, color("ink"), 0.3), ZERO, mul(fw, -LEAF_HULL), ZERO);
+  }
+  const tail = add(body, mul(fw, -0.45 * b));
+  t.sheet(add(tail, mul(sd, 0.14 * b)), add(tail, mul(sd, -0.14 * b)), add(tail, add(mul(fw, -0.5 * b), mul(UP, 0.32 * b))), UP, mix(tone, color("ink"), 0.35), ZERO, ZERO, mul(fw, -LEAF_HULL));
+}
+
+function flower(t: Tris, h: number, o: Open) {
+  const e = ease(o.open);
+  const tip = stemAt(h);
+  const axis = unit(add(stemTangent(h), mul(FACE, 0.7)));
+  const center = add(tip, mul(axis, 5));
+  const petal = (45 + Math.min(20, 0.004 * (h - heightAt(FLOWER_AT)))) * o.grow;
+  const layers: [number, number, PaletteName, PaletteName, number, number][] = [
+    [8, 1, "berry", "cream", 0.22, 0],
+    [5, 0.62, "cream", "gold-hi", 0.6, 0.4],
+  ];
+  for (const [count, scale, tone, vein, rise, spin] of layers) {
+    for (let i = 0; i < count; i++) {
+      const fr = frame(center, axis, ((i + spin) / count) * Math.PI * 2, lerp(1.45, rise, e));
+      blade(t, fr, { length: petal * scale, width: 0.62, outline: OUTLINES.drop, fold: lerp(1.2, 0.25, e), bend: lerp(1.5, -0.3, e), tone: color(tone), vein: color(vein), variegated: true }, 900 + i + count);
+    }
+  }
+  const up = axis;
+  const fw = unit(cross(up, [1, 0, 0]));
+  blob(t, add(center, mul(up, 2)), [fw, up, unit(cross(fw, up))], [0.2 * petal, 0.1 * petal, 0.2 * petal], color("gold"), 990);
+}
+
 function branch(t: Tris, spec: Leaf, at: V, d: V, stemR: number, size: number, o: Open) {
   const e = ease(o.open);
   const yaw = spec.yaw + Math.PI;
@@ -296,6 +365,7 @@ function branch(t: Tris, spec: Leaf, at: V, d: V, stemR: number, size: number, o
     const bd = unit(sub(pts[j], pts[j - 1]));
     leafAt(t, { ...small, k: spec.k * 13 + i }, pts[j], bd, lerp(r0, 1.2, j / (pts.length - 1)), size, o, yaw + (i % 2 ? 1.3 : -1.3));
   }
+  if (spec.bird) nest(t, pts[steps - 3], size * o.grow, spec.bird, spec.k);
 }
 
 function addLeaf(t: Tris, k: number, h: number, o: Open) {
@@ -340,10 +410,11 @@ export function sectionTris(j: number, cut: number, count: number, h: number) {
   return t;
 }
 
-export function tipTris(cut: number, count: number, h: number, open: ReadonlyMap<number, Open>, stretch = 0) {
+export function tipTris(cut: number, count: number, h: number, open: ReadonlyMap<number, Open>, stretch = 0, bloom: Open | null = null) {
   const t = new Tris();
   stem(t, cut === 0 ? -12 : cut, h + stretch, h, true);
   leaves(t, cut, Infinity, count, h, open);
+  if (bloom) flower(t, h + stretch, bloom);
   return t;
 }
 
