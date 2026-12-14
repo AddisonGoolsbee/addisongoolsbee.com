@@ -29,6 +29,7 @@ const smooth = (t: number) => {
 };
 const across = (degrees: number, aspect: number) => (2 * Math.atan(Math.tan((degrees * DEG) / 2) / aspect)) / DEG;
 const SHOT_W = 1024;
+const TRIP_STEP = 80;
 const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const outCubic = (t: number) => 1 - (1 - Math.min(1, t)) ** 3;
 
@@ -156,8 +157,7 @@ export function createWorld(opts: WorldOptions): World {
   const zoomGoal = { value: 1 };
   const fovScale = spring(calm ? 1 : entering ? 1.9 : 1.25, 1);
   let flying = entering;
-  const pop = grid.slots.map((s) => spring(calm ? 1 : 0, 1, calm ? 0 : 0.12 + separation(s.lon, s.lat, startYaw, startPitch) * (entering ? 0.16 : 0.24)));
-  if (opts.fromPage) pop[home] = spring(1);
+  const pop = grid.slots.map((s) => (calm || opts.fromPage ? spring(1) : spring(0, 1, 0.12 + separation(s.lon, s.lat, startYaw, startPitch) * (entering ? 0.16 : 0.24))));
   const hoverLift = grid.slots.map(() => spring(0));
   const moving = new Set<number>(calm ? [] : grid.slots.map((_, i) => i));
   const focus = spring(0);
@@ -236,7 +236,7 @@ export function createWorld(opts: WorldOptions): World {
     return { yaw: homeAt.lon, pitch: homeAt.lat + f.cy, fov: (2 * f.ey) / DEG };
   };
   type Pose = ReturnType<typeof pagePose>;
-  let trip: { to: Trip; start: number; ms: number; from: Pose & { ox: number; oy: number }; done: (finished: boolean) => void } | null = null;
+  let trip: { to: Trip; at: number; ms: number; from: Pose & { ox: number; oy: number }; done: (finished: boolean) => void } | null = null;
   let pinned = false;
   let shot: THREE.Texture | null = null;
   let shooting = 0;
@@ -603,11 +603,13 @@ export function createWorld(opts: WorldOptions): World {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const raw = Math.max(0, now - last);
+    const dt = Math.min(0.05, raw / 1000);
     last = now;
     let changed = steer(dt);
     if (trip) {
-      ride(trip.ms ? Math.min(1, Math.max(0, now - trip.start) / trip.ms) : 1);
+      trip.at += Math.min(TRIP_STEP, raw);
+      ride(trip.ms ? Math.min(1, trip.at / trip.ms) : 1);
       changed = true;
     }
     if (flying) {
@@ -752,7 +754,7 @@ export function createWorld(opts: WorldOptions): World {
         sendHover();
       }
       return new Promise<boolean>((done) => {
-        trip = { to, start: performance.now(), ms, from: { yaw: yaw.x, pitch: pitch.x, fov: fov(), ox: offset.x, oy: offsetY.x }, done };
+        trip = { to, at: 0, ms, from: { yaw: yaw.x, pitch: pitch.x, fov: fov(), ox: offset.x, oy: offsetY.x }, done };
         canvas.dataset.still = "false";
         dirty = true;
         if (!ms) ride(1);
