@@ -29,6 +29,16 @@ export const CUES: Record<string, Cue> = {
       return v.pluck(t, note(r, [5, 6, 7]), 0.07, 0.12, 0.25);
     },
   },
+  "plant.bloop": {
+    level: 6,
+    rule: { gap: 0.07, max: 3, priority: 1 },
+    play: (v, t, o, r) => {
+      const f = cents(hz(-3 + ((o.value ?? 0) % 4)), jitter(r, 10));
+      v.glide(t, f * 0.55, f * 1.6, 0.12, 0.15);
+      v.knock(t + 0.1, f * 2, 0.05, 0.09);
+      return v.pluck(t + 0.13, f * 3, 0.035, 0.3, 0.15);
+    },
+  },
   name: {
     level: 10,
     rule: { gap: 0.06 },

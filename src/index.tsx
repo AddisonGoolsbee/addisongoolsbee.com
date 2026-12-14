@@ -10,6 +10,7 @@ import type { TypingMode } from "./components/SecretTypingOverlay";
 import { installSound } from "./engine/sound/loader";
 
 installSound();
+void import("./trophies/wiring");
 const Sound = lazy(() => import("./engine/sound/Route"));
 
 const Typing = () => {

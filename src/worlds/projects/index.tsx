@@ -17,7 +17,7 @@ const CARD_W = 400;
 
 const Projects: Component = () => {
   const handoff = take();
-  const entry = handoff?.edge === "ring" ? handoff : null;
+  const entry = handoff?.edge === "ring" || handoff?.edge === "hall-well" ? handoff : null;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [params, setParams] = useSearchParams<{ project?: string }>();
   const linked = projects.repos.find((r) => r.name === params.project) ?? null;
