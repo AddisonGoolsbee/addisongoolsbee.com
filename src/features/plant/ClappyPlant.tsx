@@ -1,13 +1,14 @@
 import { createEffect, on, onCleanup, onMount, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import { onTick, wakeStage } from "../../engine/physics2d/loop";
+import { unlocked } from "../../engine/audio/context";
 import { sfx } from "../../engine/sound";
 import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
 import { keys } from "../../secrets/keys";
 import { flatAway } from "../../pages/flat";
-import { heard } from "../jukebox/songs";
+import { hasSong, heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
 import { clearFx, dewdrop, paperPlane } from "./fx";
@@ -34,6 +35,7 @@ interface Act {
   roll?: number;
   paper?: number;
   dew?: number;
+  chime?: number;
 }
 
 type Target = Hit | "pot";
@@ -48,7 +50,7 @@ const rollAt = (t?: number) => {
   return Math.max(-0.12, 1 - smooth((t - 4.5) / 0.8) * 1.12) * Math.min(1, (5.4 - t) / 0.1);
 };
 const dewAt = (t?: number) => (t === undefined ? 1 : Math.min(1, Math.max(0, t - 4)));
-const over = (a: Act) => (a.swing ? a.swing.t < 1.4 : false) || (a.hop ?? 1) < 0.8 || (a.roll ?? 6) < 5.4 || (a.paper ?? 9) < REGROW + 0.75 || (a.dew ?? 6) < 5;
+const over = (a: Act) => (a.chime ?? 1) < 0 || (a.swing ? a.swing.t < 1.4 : false) || (a.hop ?? 1) < 0.8 || (a.roll ?? 6) < 5.4 || (a.paper ?? 9) < REGROW + 0.75 || (a.dew ?? 6) < 5;
 
 interface Spring {
   x: number;
@@ -131,6 +133,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let start = 0;
     let bottom = 0;
     let lifted = 0;
+    let invite = !untrack(() => hasSong("the-plant"));
     if (props.fresh) sfx("plant.bloop");
 
     const measure = () => {
@@ -329,9 +332,17 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         if (follow) setClimb(climb + shown - before);
         busy = dirty = true;
       }
+      if (invite && !entry && !away() && !blocked()) {
+        invite = false;
+        greet();
+      }
       for (const s of [squash, sway, pop, wobble]) if (step(s, dt)) busy = dirty = true;
       for (const [k, a] of acts) {
         if (a.swing) a.swing.t += dt;
+        if (a.chime !== undefined) {
+          if (a.chime <= 0 && a.chime + dt > 0) sfx("plant.leaf", { value: leafStep(k) });
+          a.chime += dt;
+        }
         if (a.hop !== undefined) {
           if (a.hop <= 0 && a.hop + dt > 0) sfx("plant.chirp");
           a.hop += dt;
@@ -464,12 +475,33 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const hop = (k: number, delay = 0) => act(k, (a) => (a.hop = calm ? 0.0001 : -delay));
     const birdsInView = () => [...new Set(hits().filter((h) => h.part === "bird").map((h) => h.k))];
     const leafHits = () => hits().filter((h) => h.part === "leaf");
+    const leafKeys = () => [...new Set(leafHits().map((h) => h.k))].sort((a, b) => a - b);
+    const greet = () => {
+      const keys = leafKeys().slice(0, 10);
+      const voiced = unlocked();
+      canvas.dataset.invited = String(keys.length);
+      keys.forEach((k, i) => {
+        const at = 0.35 + i * 0.12;
+        if (voiced) act(k, (a) => (a.chime = -at));
+        sway1(k, 0.16 * (i % 2 ? -1 : 1), at);
+      });
+    };
+    const cheer = () => {
+      sfx("plant.chime");
+      if (calm) return;
+      pop.v += 220;
+      leafKeys().forEach((k, i) => sway1(k, 0.3 * (i % 2 ? -1 : 1), 0.1 + i * 0.07));
+      for (const k of birdsInView()) hop(k, 0.2 + Math.random() * 0.3);
+    };
     const ear = songEar(PLANT_TUNE, SONG_GAP);
     const note = (k: number) => {
       const step = leafStep(k);
       sfx("plant.leaf", { value: step });
       heard("the-plant");
-      if (ear(step % SCALE, performance.now() / 1000)) onPlantSongPlayed();
+      if (ear(step % SCALE, performance.now() / 1000)) {
+        onPlantSongPlayed();
+        cheer();
+      }
     };
     const press = (hit: Target, x: number, y: number) => {
       side = -side;

@@ -78,6 +78,7 @@ const [state, setState] = createSignal<Saved>({ songs: [], fresh: [] });
 const [added, setAdded] = createSignal<{ id: string; n: number } | null>(null);
 
 export const songs = () => state().songs.map(song);
+export const hasSong = (id: string) => state().songs.includes(id);
 export const fresh = () => state().fresh;
 export const lastAdded = added;
 
