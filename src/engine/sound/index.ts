@@ -16,7 +16,7 @@ export type Build = (ctx: AudioContext, out: AudioNode, at: number) => number;
 
 export interface Layer {
   cue(id: string, o: CueOptions): void;
-  play(id: string, build: Build): void;
+  play(id: string, build: Build, level?: number): void;
   sample(url: string, o: CueOptions): void;
 }
 
@@ -30,7 +30,7 @@ const run = (fn: (l: Layer) => void) => {
 
 export const sfx = (id: string, o: CueOptions = {}) => run((l) => l.cue(id, o));
 
-export const play = (id: string, build: Build) => run((l) => l.play(id, build));
+export const play = (id: string, build: Build, level = 0) => run((l) => l.play(id, build, level));
 
 export const sample = (url: string, o: CueOptions = {}) => run((l) => l.sample(url, o));
 

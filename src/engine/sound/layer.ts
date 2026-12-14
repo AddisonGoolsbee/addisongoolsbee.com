@@ -61,8 +61,8 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
       if (!cue) throw new Error(`No sound cue ${id}`);
       voice(id, cue.rule, (v, _out, t) => cue.play(v, t, o, rand), cue.level);
     },
-    play(id: string, build: Build) {
-      voice(id, { gap: 0.03, max: 2, priority: 1 }, (_v, out, t) => build(ctx, out, t));
+    play(id: string, build: Build, level?: number) {
+      voice(id, { gap: 0.03, max: 2, priority: 1 }, (_v, out, t) => build(ctx, out, t), level);
     },
     sample(url: string, o: CueOptions) {
       const asked = performance.now();

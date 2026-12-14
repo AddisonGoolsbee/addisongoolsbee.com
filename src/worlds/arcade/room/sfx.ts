@@ -10,7 +10,7 @@ export function createRoomSound() {
     if (ctx && ctx !== wired) {
       wired = ctx;
       out = ctx.createGain();
-      out.gain.value = 0.12;
+      out.gain.value = 1.07;
       out.connect(ctx.destination);
     }
     return ctx && out ? { ctx, out } : null;
@@ -36,19 +36,19 @@ export function createRoomSound() {
 
   return {
     tick() {
-      blip(880, 0, 0.05, "square", 0.12, 660);
+      blip(880, 0, 0.05, "square", 0.067, 660);
     },
     coin() {
-      blip(988, 0, 0.08, "square", 0.18);
-      blip(1319, 0.08, 0.28, "square", 0.18);
+      blip(988, 0, 0.08, "square", 0.072);
+      blip(1319, 0.08, 0.28, "square", 0.072);
     },
     chime() {
-      blip(1568, 0, 0.12, "sine", 0.22);
-      blip(2093, 0.06, 0.16, "sine", 0.2);
-      blip(2637, 0.12, 0.3, "sine", 0.18);
+      blip(1568, 0, 0.12, "sine", 0.088);
+      blip(2093, 0.06, 0.16, "sine", 0.08);
+      blip(2637, 0.12, 0.3, "sine", 0.072);
     },
     clack() {
-      blip(180, 0, 0.06, "square", 0.1, 90);
+      blip(180, 0, 0.06, "square", 0.08, 90);
     },
     clink() {
       blip(2400, 0, 0.09, "triangle", 0.14, 1900);
@@ -58,13 +58,13 @@ export function createRoomSound() {
       blip(90, 0, 0.18, "sine", 0.3, 45);
     },
     whirr(length: number) {
-      blip(70, 0, length, "sawtooth", 0.035, 95);
+      blip(70, 0, length, "sawtooth", 0.11, 95);
     },
     buzz() {
-      blip(110, 0, 0.35, "square", 0.08, 100);
+      blip(110, 0, 0.35, "square", 0.1, 100);
     },
     whoosh(up: boolean) {
-      blip(up ? 140 : 520, 0, 0.6, "sawtooth", 0.06, up ? 520 : 140);
+      blip(up ? 140 : 520, 0, 0.6, "sawtooth", 0.12, up ? 520 : 140);
     },
     dispose() {
       release();
