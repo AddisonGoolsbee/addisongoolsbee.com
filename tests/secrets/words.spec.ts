@@ -482,16 +482,38 @@ test.describe("from Addison's notes", () => {
     await say(page, word("mirror"));
     await navButton(page, "secrets").click();
     await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
-    await expect(page.locator("[data-hint]")).toHaveCount(6);
-    for (const n of [1, 2, 4, 8, 12]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator("[data-hint]")).toHaveCount(12);
+    for (const n of [1, 2, 4, 8, 9, 12, 13, 14, 15, 16, 17]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
     await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
     await page.waitForTimeout(500);
     expect(logs).toEqual([]);
-    await page.keyboard.down("Alt");
     await expect(page.locator('[data-hint="9"]')).toBeVisible();
-    await page.keyboard.up("Alt");
     await page.getByTestId("blurb").locator("p").first().dblclick();
     await expect(page.locator('[data-hint="10"]')).toBeVisible();
+  });
+
+  test("the ways in open ring by ring as each place is found", async ({ page }) => {
+    const shown = () => page.locator("[data-hint]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-hint"))).filter((n) => n > 12));
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect.poll(shown).toEqual([13, 14, 15, 16, 17]);
+    for (const [id, more] of [["moon", [18, 19]], ["galaxy", [20]], ["station", [21, 22, 23]], ["lighthouse", [24]], ["backstage", [25]]] as const) {
+      const before = await shown();
+      await say(page, word(id));
+      await expect.poll(shown).toEqual([...before, ...more].sort((a, b) => a - b));
+    }
+    for (let n = 13; n <= 25; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
+  });
+
+  test("the alias chain ends on a find, and its last answer means nothing before the last alias", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    await typeSecret(page, word("persona4"));
+    await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    for (const id of ["persona0", "persona1", "persona2", "persona3", "persona4"]) await say(page, word(id));
+    await navButton(page, "secrets").click();
+    await expect(page.getByTestId("secrets-found")).toContainText("End of the Chain");
   });
 
   test("the last word only answers once everything else is found", async ({ page }) => {

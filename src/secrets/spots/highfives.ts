@@ -34,7 +34,7 @@ pocket.register({
 
 const CHAMPION = {
   name: "High Five Champion",
-  blurb: "Howdy! I'm the High Five Champion. A thousand high fives, one hand, no breaks. My palm is red and I regret nothing.",
+  blurb: "I'm the High Five Champion. A thousand high fives, one hand, no breaks. My palm is red and I regret nothing.",
 };
 
 const REWARD: Partial<Record<(typeof LADDER)[number], () => void>> = {
