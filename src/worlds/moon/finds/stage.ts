@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { CARD_HEIGHT, CARD_WIDTH, type CardLayout } from "../terrain";
 import { LOFT, STEEL, WOOD, battens, brickBox, brickTexture, type Solid } from "../scene/loft";
-import { mix, shade, toon } from "../scene/look";
-import { assemble, box, chamferBox, part, placed } from "../../../engine/style/shapes";
+import { col, mix, shade, toon } from "../scene/look";
+import { assemble, box, chamferBox, part, placed, rod } from "../../../engine/style/shapes";
 
 export const ROOM = { half: 1.2, wall: 0.15, height: 2.6, crate: 0.8, fence: 0.1 };
 export const LEAF = { hinge: LOFT.doorHalf + 0.02, width: LOFT.doorHalf * 2 + 0.04, height: 2.43, thick: 0.06, face: 0.73, open: Math.PI / 2 };
@@ -46,8 +46,35 @@ export function buildStage(at: At, layout: CardLayout) {
   block([-ROOM.half, ROOM.half], [-room, -room + 0.01], [deck, top], lining, undefined, false);
   block([-ROOM.half, ROOM.half], [-room, 0.2], [top - 0.01, top], toon({ color: mix("plum-deep", "night", 0.3), lit: false }), undefined, false);
 
-  const table = toon({ color: WOOD, lit: false });
-  block([-0.75, 0.75], [-room, -room + 0.42], [deck, deck + 0.78], table);
+  block([-0.75, 0.75], [-room, -room + 0.42], [deck, deck + 0.78], null);
+  const desk = deck + 0.78;
+  const front = -room + 0.4;
+  const wood = col(WOOD);
+  const dark = shade(WOOD, 0.72);
+  const knobTint = col("gold-deep");
+  const placedAt = (x: number, s: number, a: number): [number, number, number] => at(x, s, a).toArray() as [number, number, number];
+  const vanity = [
+    part(chamferBox(1.5, 0.44, 0.05, 0.012), wood, { at: placedAt(0, -room + 0.22, desk - 0.025) }),
+    part(chamferBox(0.68, 0.38, 0.11, 0.01), dark, { at: placedAt(0, -room + 0.19, desk - 0.105) }),
+    part(chamferBox(0.6, 0.015, 0.08, 0.004), wood, { at: placedAt(0, front - 0.005, desk - 0.105) }),
+    part(new THREE.IcosahedronGeometry(0.016, 0), knobTint, { at: placedAt(0, front + 0.012, desk - 0.105) }),
+  ];
+  for (const sx of [-1, 1]) {
+    vanity.push(part(chamferBox(0.36, 0.4, 0.73, 0.012), dark, { at: placedAt(sx * 0.56, -room + 0.2, deck + 0.365) }));
+    for (let k = 0; k < 3; k++) {
+      const a = deck + 0.13 + k * 0.22;
+      vanity.push(part(chamferBox(0.31, 0.015, 0.19, 0.005), wood, { at: placedAt(sx * 0.56, front + 0.006, a) }));
+      vanity.push(part(new THREE.IcosahedronGeometry(0.016, 0), knobTint, { at: placedAt(sx * 0.56, front + 0.022, a) }));
+    }
+  }
+  for (const [x0, x1, a0, a1] of [
+    [-0.55, 0.55, deck + 0.95, deck + 1.0],
+    [-0.55, 0.55, deck + 2.0, deck + 2.05],
+    [-0.55, -0.5, deck + 1.0, deck + 2.0],
+    [0.5, 0.55, deck + 1.0, deck + 2.0],
+  ])
+    vanity.push(part(chamferBox(x1 - x0, 0.04, a1 - a0, 0.01), dark, { at: placedAt((x0 + x1) / 2, -room + 0.02, (a0 + a1) / 2) }));
+  group.add(new THREE.Mesh(assemble(vanity), toon({ vertexColors: true, lit: false })));
   const mirror = block([-0.5, 0.5], [-room, -room + 0.02], [deck + 1.0, deck + 2.0], toon({ color: mix("starlight", "dusk", 0.35), lit: false }), undefined, false)!;
   const bulbGeometry = new THREE.IcosahedronGeometry(0.045, 0);
   const bulbs: (THREE.ShaderMaterial & { uniforms: { uGlow: { value: number } } })[] = [];
@@ -69,14 +96,25 @@ export function buildStage(at: At, layout: CardLayout) {
   const pivot = new THREE.Group();
   pivot.position.copy(at(LEAF.hinge, LEAF.face, deck + 0.02 + LEAF.height / 2));
   group.add(pivot);
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(LEAF.width, LEAF.thick, LEAF.height), toon({ color: mix("berry", "night", 0.3) }));
+  const paint = mix("berry", "night", 0.3);
+  const leafParts = [part(chamferBox(LEAF.width, LEAF.thick, LEAF.height, 0.012), paint, { jitter: 0.03 })];
+  for (const side of [-1, 1])
+    for (const z of [-0.58, 0.58]) leafParts.push(part(chamferBox(LEAF.width - 0.24, 0.012, 0.95, 0.005), shade(paint, 1.12), { at: [0, side * (LEAF.thick / 2 + 0.004), z], jitter: 0.02 }));
+  const leaf = new THREE.Mesh(assemble(leafParts), toon({ vertexColors: true }));
   leaf.position.x = -LEAF.width / 2;
   pivot.add(leaf);
   const brass = toon({ color: "gold", glow: 0.4 });
-  const knob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), brass);
-  knob.position.set(-LEAF.width + 0.16, -0.07, 0.1);
+  const knob = new THREE.Mesh(
+    assemble([
+      part(new THREE.IcosahedronGeometry(0.038, 1), col("gold"), { at: [0, -0.07, 0], jitter: 0.02 }),
+      part(rod(0.013, 0.04, 6, 0), col("gold"), { at: [0, -0.045, 0] }),
+      part(rod(0.03, 0.012, 10, 0.004), col("gold"), { at: [0, -0.043, 0] }),
+    ]),
+    brass,
+  );
+  knob.position.set(-LEAF.width + 0.16, 0, 0.1);
   pivot.add(knob);
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.015, 0.2), brass);
+  const plate = new THREE.Mesh(chamferBox(0.08, 0.012, 0.2, 0.004), brass);
   plate.position.set(-LEAF.width + 0.16, -0.035, 0.02);
   pivot.add(plate);
   const leafSolid: Solid = { center: at(LEAF.hinge - LEAF.width / 2, LEAF.face, deck + 0.02 + LEAF.height / 2), size: new THREE.Vector3(LEAF.width, 0.12, LEAF.height) };
@@ -145,16 +183,16 @@ export function crateGeometry(size: number) {
   const parts: THREE.BufferGeometry[] = [];
   let seed = 0;
   const frame = (g: THREE.BufferGeometry, at: [number, number, number]) => parts.push(part(g, board, { at, seed: seed++, jitter: 0.07 }));
-  for (const x of [-o, o]) for (const z of [-o, o]) frame(chamferBox(t, size, t, 0.014), [x, 0, z]);
+  for (const x of [-o, o]) for (const z of [-o, o]) frame(box(t, size, t), [x, 0, z]);
   for (const y of [-o, o]) {
     for (const z of [-o, o]) frame(box(size - 2 * t, t, t), [0, y, z]);
     for (const x of [-o, o]) frame(box(t, t, size - 2 * t), [x, y, 0]);
   }
   const inner = size - 2 * t;
-  const w = (inner - 0.02) / 3;
+  const w = (inner - 0.03) / 2;
   const face = h - 0.03;
-  for (let i = 0; i < 3; i++) {
-    const u = -inner / 2 + w / 2 + i * (w + 0.01);
+  for (let i = 0; i < 2; i++) {
+    const u = -inner / 2 + w / 2 + i * (w + 0.03);
     for (const z of [-face, face]) parts.push(part(box(w, inner, 0.02), slat, { at: [u, 0, z], seed: seed++, jitter: 0.08 }));
     for (const x of [-face, face]) parts.push(part(box(0.02, inner, w), slat, { at: [x, 0, u], seed: seed++, jitter: 0.08 }));
   }
