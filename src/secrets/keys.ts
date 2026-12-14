@@ -95,6 +95,9 @@ export const EDGE_ENDS: Record<EdgeId, { from: Place; to: Place }> = {
   headlamp: { from: "station", to: "ringline" },
   "last-stop": { from: "ringline", to: "lighthouse" },
   comet: { from: "lighthouse", to: "drive-in" },
+  hall: { from: "galaxy", to: "trophies" },
+  "hall-door": { from: "trophies", to: "galaxy" },
+  "hall-well": { from: "trophies", to: "projects" },
 };
 
 const PLACE_KEY: Partial<Record<Place, Key>> = {
