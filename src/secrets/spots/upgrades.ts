@@ -16,7 +16,7 @@ const MUTE_STORE = "high-fives-mute";
 pocket.register({
   items: [
     ...CLAP_RINGS.map((id) => ({ id, name: CLAP_RING_LOOKS[id].name, blurb: "Every clap counts ten times over.", model: { shape: "ring", color: CLAP_RING_LOOKS[id].color, accent: "#fff5dc" } as const })),
-    { id: AUTO_CLAPPER, name: "Auto Clapper", blurb: "Claps seven times a second, but never quite reaches the next thing.", model: { shape: "disc", color: "#ffcf3f", accent: "#115e59" } },
+    { id: AUTO_CLAPPER, name: "Auto Clapper", blurb: "Claps ten times a second, but never quite reaches the next thing.", model: { shape: "disc", color: "#ffcf3f", accent: "#115e59" } },
   ],
 });
 

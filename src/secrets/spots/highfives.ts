@@ -9,8 +9,9 @@ import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from 
 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
-export const GAP_MS = 50;
-const AUTO_MS = 1000 / 7;
+export const MOST_PER_SECOND = 20;
+export const BURST = 3;
+const AUTO_MS = 1000 / 10;
 export const RATE_MS = 1000;
 const HINT_AT = 456;
 const AUTO_LOCK = "high-fives-auto-clapper";
@@ -77,11 +78,13 @@ const [press, setPress] = createSignal(0);
 const [autoPress, setAutoPress] = createSignal(0);
 const [rate, setRate] = createSignal(0);
 const [autoRunning, setAutoRunning] = createSignal(false);
+const [handPress, setHandPress] = createSignal(0, { equals: false });
 export const myHighFives = mine;
 export const highFivePress = press;
 export const autoClapPress = autoPress;
 export const clapsPerSecond = rate;
 export const autoClapperRunning = autoRunning;
+export const handClapAt = handPress;
 
 export function readHighFives() {
   const raw = localStorage.getItem(HIGH_FIVES_STORE);
@@ -124,12 +127,15 @@ function climb(n: number) {
   if (line) showSecretMessage(line, 4000);
 }
 
-let last = -Infinity;
+let tokens = BURST;
+let filled = -Infinity;
 
 export function countHighFive(now = performance.now(), source: "hand" | "auto" = "hand") {
   if (source === "hand") {
-    if (now - last < GAP_MS) return null;
-    last = now;
+    tokens = Math.min(BURST, tokens + ((now - filled) * MOST_PER_SECOND) / 1000);
+    filled = now;
+    if (tokens < 1) return null;
+    tokens -= 1;
   }
   const was = readHighFives();
   const next = nextStep(was);
@@ -138,6 +144,7 @@ export function countHighFive(now = performance.now(), source: "hand" | "auto" =
   store(n);
   stamps.push(now);
   settle(now);
+  if (source === "hand") setHandPress(now);
   if (!hushed()) {
     setPress((p) => p + 1);
     if (source === "auto") setAutoPress((p) => p + 1);
