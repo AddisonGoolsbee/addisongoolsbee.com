@@ -79,8 +79,20 @@ function mittens(): Model {
   return { root: g, sway: true };
 }
 
+function note(): Model {
+  const g = new Group();
+  g.add(mesh(chamferBox(0.9, 0.62, 0.03, 0.012), "moonlit-hi", [0, 0, 0], [0, 0, 0.04]));
+  g.add(mesh(chamferBox(0.9, 0.3, 0.03, 0.012), "moonlit", [0, 0.29, 0.07], [-0.5, 0, 0.04]));
+  for (const y of [0.06, -0.06]) g.add(mesh(chamferBox(0.52, 0.025, 0.012), "ink", [-0.06, y, 0.022], [0, 0, 0.04]));
+  g.add(mesh(chamferBox(0.22, 0.04, 0.012, 0.006), "turquoise", [0.22, -0.18, 0.022], [0, 0, 0.2]));
+  g.rotation.set(-0.2, 0.3, 0.05);
+  return { root: g, sway: true };
+}
+
 export const NEIGHBOR_MODELS: Record<string, () => Model> = {
   "neighbor-complaint": () => envelope("berry", false),
   "neighbor-cease": () => envelope("plum", true),
+  "neighbor-invite": () => envelope("gold", false),
+  "neighbor-thanks": note,
   "neighbor-mittens": mittens,
 };

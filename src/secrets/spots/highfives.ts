@@ -46,7 +46,7 @@ export const LADDER: readonly Rung[] = [
   rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred high fives, and now it's legal."),
   // TODO: prizes for the rungs from here up
   counting(1_638_400),
-  counting(6_553_600),
+  rung(RUNGS.invite, "The Invitation", "Six million five hundred fifty three thousand six hundred claps, and he asked you over."),
   rung(10_000_000, "Ten Million High Fives", "The top of the ladder."),
 ];
 
