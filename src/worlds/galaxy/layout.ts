@@ -30,10 +30,10 @@ export const LULL = { center: vec(-14, 30, 22), radius: 5.4 };
 
 export const DIVOT = { center: vec(46, 36, 20), radius: 5 };
 export const YONDER = { center: vec(-60, 50, 36), radius: 4 };
-export const CRUMBLE = { center: vec(-40, 30, -60), radius: 5, core: 1.8 };
-export const SPOKE = { center: vec(60, -30, -40), radius: 7 };
-export const DIAL = { center: vec(-70, -10, 40), radius: 6 };
-export const SQUALL = { center: vec(70, 50, -60), radius: 7 };
+export const CRUMBLE = { center: vec(-40, 30, -60), radius: 9, core: 3 };
+export const SPOKE = { center: vec(60, -30, -40), radius: 10 };
+export const DIAL = { center: vec(-70, -10, 40), radius: 9 };
+export const SQUALL = { center: vec(70, 50, -60), radius: 10 };
 
 export const BERRY = { center: vec(-150, 0, -150), radius: 14 };
 export const RING = { center: vec(150, 40, -150), radius: 16 };
