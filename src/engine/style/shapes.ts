@@ -147,8 +147,15 @@ export function part(geometry: BufferGeometry, tint: RGB, o: Place = {}) {
   const colors = new Float32Array(n * 3);
   const j = o.jitter ?? 0.05;
   const seed = o.seed ?? 0;
+  const pos = g.getAttribute("position");
+  const nor = g.getAttribute("normal");
   for (let f = 0; f < n / 3; f++) {
-    const k = 1 - j + 2 * j * hash(f * 1.7 + seed * 13.1);
+    const i = f * 3;
+    const nx = nor.getX(i);
+    const ny = nor.getY(i);
+    const nz = nor.getZ(i);
+    const plane = Math.round((nx * pos.getX(i) + ny * pos.getY(i) + nz * pos.getZ(i)) * 200);
+    const k = 1 - j + 2 * j * hash(Math.round(nx * 50) * 7.3 + Math.round(ny * 50) * 3.1 + Math.round(nz * 50) * 1.7 + plane * 0.37 + seed * 13.1);
     for (let v = 0; v < 3; v++) colors.set([tint[0] * k, tint[1] * k, tint[2] * k], (f * 3 + v) * 3);
   }
   g.setAttribute("color", new BufferAttribute(colors, 3));
