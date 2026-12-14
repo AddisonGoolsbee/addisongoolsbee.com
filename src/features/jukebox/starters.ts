@@ -1,5 +1,6 @@
+import { bassNote, type Patch } from "./bass";
 import { noteTrack, type Note } from "./notes";
-import { clock, line, midi, perform, swung, type Hit, type Voice } from "./score";
+import { clock, hz, line, midi, perform, swung, type Hit, type Voice } from "./score";
 
 const wobble = (cents: number, rate: number) => (t: number) => cents * Math.sin(2 * Math.PI * rate * t);
 const hits = (pitches: readonly string[], beat: number, len: number): Hit[] => pitches.map((p) => ({ beat, len, pitch: midi(p) }));
@@ -33,7 +34,23 @@ const ORBIT_TUNE = [
   "E5:1 G5:1 C#5:1 | D5:3",
 ].join(" | ");
 const ORBIT_BARS = ORBIT_FORM.length + 1;
+const ORBIT_PEDAL = "D2:2 D2:2 D2:2 B1:1 E2:1 A1:2 G1:1 F#1:1 E2:1 A1:1 B1:1 G1:1 A1:2 D2:2 D2:2 B1:1 E2:1 A1:1 D2:2".split(" ").map((p) => p.split(":"));
+const FLOOR: Patch = {
+  layers: [
+    { type: "sine", ratio: 1, level: 0.85 },
+    { type: "sine", ratio: 2, level: 0.6 },
+    { type: "sawtooth", ratio: 1, level: 0.7 },
+  ],
+  cutoff: 380,
+  open: 0,
+  q: 0.8,
+  close: 0.5,
+  attack: 0.55,
+  release: 0.7,
+};
 const ORBIT_ROLL = ["D3", "A3", "D4", "F#4", "A4", "C#5", "E5", "G#5"];
+
+const ORBIT_LEVEL = 0.85;
 
 export const lowOrbitNotes = (): Note[] => {
   const melody = line(ORBIT_TUNE, 3);
@@ -50,7 +67,15 @@ export const lowOrbitNotes = (): Note[] => {
   const end = ORBIT_FORM.length * 3;
   const roll = ORBIT_ROLL.map((p, i) => ({ beat: end + i / 3, len: 3, pitch: midi(p) }));
   const time = clock((b) => (b < end - 6 ? 88 : 88 - 26 * Math.min(1, (b - (end - 6)) / 6)), ORBIT_BARS * 3);
-  return perform(
+  const floor: Note[] = [];
+  let bar = 0;
+  for (const [name, bars] of ORBIT_PEDAL) {
+    const t = time(bar * 3);
+    const stop = time((bar + Number(bars)) * 3) + (bar + Number(bars) > ORBIT_FORM.length ? 2.5 : -0.35);
+    floor.push(bassNote(FLOOR, [{ t, freq: hz(midi(name)), dur: stop - t }], 0.02 * ORBIT_LEVEL));
+    bar += Number(bars);
+  }
+  return [...perform(
     [
       { hits: melody, voice: tine, gain: 0.042 },
       { hits: echo, voice: tine, gain: 0.015 },
@@ -60,8 +85,8 @@ export const lowOrbitNotes = (): Note[] => {
     ],
     time,
     wobble(9, 0.42),
-    0.93,
-  );
+    ORBIT_LEVEL,
+  ), ...floor].sort((a, b) => a.t - b.t);
 };
 export const lowOrbit = noteTrack(lowOrbitNotes);
 
