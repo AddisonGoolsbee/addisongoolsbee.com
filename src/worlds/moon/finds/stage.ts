@@ -128,8 +128,7 @@ export function buildStage(at: At, layout: CardLayout) {
   string.position.set(-0.13, 0.03, 0);
   string.rotation.z = 1.1;
   tag.add(card, hole, string);
-  const r = Math.min(w, h) * 0.04;
-  tag.position.set(-w / 2 + r + 0.95, h / 2 - r - 0.75, -0.08);
+  tag.position.copy(at(-outer - 0.6, back - 0.45, panel + 0.05));
   tag.rotation.set(0.35, 0, 0.4);
   group.add(tag);
 

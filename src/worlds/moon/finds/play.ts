@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { box, type Body, type World } from "../../../engine/physics3d";
 import type { Target } from "../../../engine/interact";
 import { pocket } from "../../../pocket";
+import { sfx } from "../../../engine/sound";
 import type { Sound } from "../sound";
 import { DOOR_PLACE, FIND } from "./defs";
 import { createDoor, passable, rattle, stepDoor } from "./door";
@@ -51,7 +52,7 @@ export function createMoonFinds(o: FindsOptions) {
       if (pocket.use(true)) return;
     }
     rattle(door);
-    sound.latch();
+    sfx("locked.clunk");
   };
   const offUse = pocket.onUse(FIND.key, () => {
     rattle(door);
@@ -67,8 +68,8 @@ export function createMoonFinds(o: FindsOptions) {
   stage.tag.visible = !pocket.found(FIND.tag);
   const offs = [
     o.register({ id: "stage-door", object: stage.leaf, enabled: () => o.playing() && !door.open, act: knock }),
-    o.register({ id: "top-billing", object: stage.star, enabled: () => o.playing() && stage.star.visible && !o.busy(), act: () => take(FIND.star, stage.star) }),
-    o.register({ id: "price-tag", object: stage.tag, enabled: () => o.playing() && stage.tag.visible && !o.busy(), act: () => take(FIND.tag, stage.tag) }),
+    o.register({ id: "top-billing", object: stage.star, assist: 0.5, enabled: () => o.playing() && stage.star.visible && !o.busy(), act: () => take(FIND.star, stage.star) }),
+    o.register({ id: "price-tag", object: stage.tag, assist: 0.6, enabled: () => o.playing() && stage.tag.visible && !o.busy(), act: () => take(FIND.tag, stage.tag) }),
   ];
 
   const toDoor = new THREE.Vector3();

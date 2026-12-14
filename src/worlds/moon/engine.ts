@@ -5,7 +5,7 @@ import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
 import { pocket } from "../../pocket";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
-import { createMoonlet } from "./moonlet";
+import { MOONLET, createMoonlet } from "./moonlet";
 import { PLAYER, buildMoonPhysics } from "./physics";
 import { GAIT, heavyFall } from "./gait";
 import { LINE, linePoint, steer } from "./line";
@@ -48,6 +48,7 @@ const POD_LIFT = 1.48;
 const POD_EXIT = 3.6;
 const POD_GROW = 0.9;
 const POD_CHASE = 1.8;
+const TOUCH = 0.9;
 const CLIMB_PITCH = Math.PI / 2;
 const CLIMB_SPEED = 0.44;
 const ALOFT = 200;
@@ -376,6 +377,14 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (interact.hovered) return false;
     return plantFlag();
   };
+  const plantKey = (e: KeyboardEvent) => {
+    if ((e.code !== "KeyE" && e.code !== "Enter") || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !ctx.current() || !look.locked) return;
+    if (grabber.held || interact.hovered || interact.gripping) return;
+    if (e.target instanceof Element && e.target.closest("input, textarea, select, button, [contenteditable], [role=dialog]")) return;
+    if (plantFlag()) e.preventDefault();
+  };
+  window.addEventListener("keydown", plantKey);
+  ctx.own(() => window.removeEventListener("keydown", plantKey));
 
   const grab = (body: Body, point: THREE.Vector3, pose?: HoldPose) => {
     if (grabber.held) return;
@@ -402,6 +411,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     ctx.register({
       id: "dust",
       object: view.mound,
+      assist: 0.8,
       enabled: () => !grabber.held,
       act: () => {
         sound.plant();
@@ -741,7 +751,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     if (riding) {
       complete("ride");
       pocket.unlock(FIND.orbit);
-    }
+    } else if (mode === "play" && character.body.position.distanceTo(physics.moonletBody.position) < MOONLET.radius + TOUCH) pocket.unlock(FIND.orbit);
 
     const tube = inTube();
     if (mode === "play" && !pendingLeave && isPassable(hatch) && edgeOpen("shaft", "moon") && tube.depth > SHAFT_HANDOFF && tube.radial < 1 && character.body.velocity.dot(character.up) < 0) {

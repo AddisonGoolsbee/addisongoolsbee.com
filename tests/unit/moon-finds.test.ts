@@ -6,8 +6,9 @@ import { DOOR_PLACE, FIND, MOON_DEFS, WORLD } from "../../src/worlds/moon/finds/
 import { FAR_THROW, SWING, createDoor, farEnough, passable, rattle, stepDoor } from "../../src/worlds/moon/finds/door";
 import { ROOM } from "../../src/worlds/moon/finds/stage";
 import { LOFT } from "../../src/worlds/moon/scene/loft";
-import { MOONLET } from "../../src/worlds/moon/moonlet";
-import { GRAVITY } from "../../src/worlds/moon/terrain";
+import { MOONLET, MOONLET_SIDE, orbitCenter } from "../../src/worlds/moon/moonlet";
+import { DIP, GRAVITY, RADIUS, surfaceRadius } from "../../src/worlds/moon/terrain";
+import { length, surfacePoint } from "../../src/worlds/moon/vec";
 import { GAIT } from "../../src/worlds/moon/gait";
 
 const memory = () => {
@@ -71,5 +72,13 @@ describe("moon finds", () => {
     expect(LOFT.wall - 3 * ROOM.crate).toBeLessThan(apex * 0.8);
     expect(LOFT.deck + ROOM.height + ROOM.wall - 0.03 - 3 * ROOM.crate).toBeLessThan(apex * 0.8);
     expect(MOONLET.low + MOONLET.radius * Math.SQRT1_2).toBeLessThan(apex * 0.9);
+  });
+
+  it("puts a boulder beside the bottom of the swoop that clears the moonlet and is an easy hop onto it", () => {
+    const apex = GAIT.jump ** 2 / (2 * GRAVITY);
+    const boulder = 1.3;
+    const top = surfaceRadius(surfacePoint(DIP, MOONLET_SIDE, MOONLET.step / RADIUS)) + boulder * 1.3;
+    expect(MOONLET.step).toBeGreaterThan(MOONLET.radius + boulder * 1.25);
+    expect(length(orbitCenter(0)) + MOONLET.radius - top).toBeLessThan(apex * 0.6);
   });
 });
