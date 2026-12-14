@@ -20,10 +20,17 @@ export interface BeaconOptions {
 
 export function createBeaconRide(o: BeaconOptions) {
   const ride = createLightRide(o.character);
-  const shaft: Shaft = { from: o.base.clone(), dir: o.up.clone().normalize(), radius: BEACON.radius, hold: [RIDE_UP + 0.4, BEACON.cut + 6], drift: 0.8 };
+  const shaft: Shaft = { from: o.base.clone(), dir: o.up.clone().normalize(), radius: BEACON.radius, hold: [RIDE_UP + 0.4, BEACON.cut + 6], drift: BEACON.rise, side: BEACON.sway, centre: BEACON.centre };
   const frame = frameOf("beacon", "moon");
   let gone = false;
   let shown = 0;
+  let armed = !o.arrival;
+  const offAxis = new Vector3();
+  const inColumn = () => {
+    const feet = o.character.feet;
+    const a = ride.along(shaft, feet);
+    return a > -0.5 && a < shaft.hold[1] && offAxis.subVectors(feet, shaft.from).addScaledVector(shaft.dir, -a).length() <= shaft.radius;
+  };
 
   if (o.arrival?.edge === "beacon") {
     const pose = absolute(frame, o.arrival);
@@ -36,10 +43,18 @@ export function createBeaconRide(o: BeaconOptions) {
   const off = o.world.onStep((h) => {
     if (gone) return;
     if (!ride.shaft) {
-      if (o.playing() && o.open() && ride.inside(shaft) && ride.leaning(shaft)) ride.start(shaft);
+      const walkedIn = inColumn();
+      if (!walkedIn) armed = true;
+      if (!o.playing() || !o.open()) return;
+      if (armed && walkedIn) {
+        armed = false;
+        ride.start(shaft, Math.max(BEACON.rise, o.character.body.velocity.dot(shaft.dir)));
+      } else if (ride.inside(shaft) && ride.leaning(shaft)) ride.start(shaft);
       return;
     }
-    if (ride.step(h) === "low") ride.stop();
+    const e = ride.step(h);
+    if (e === "low") ride.stop();
+    if (e === "low" || e === "out") armed = false;
   });
 
   return {

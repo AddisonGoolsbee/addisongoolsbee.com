@@ -243,6 +243,17 @@ const touch = (page: Page, type: "pointerdown" | "pointermove" | "pointerup", x:
     [type, x, y, target],
   );
 
+async function nearBeacon(page: Page, back = 2.6) {
+  await page.evaluate(async (k) => {
+    const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+    const up = v.normalize(t.HENGE);
+    const base = v.scale(up, t.surfaceRadius(up));
+    const side = v.normalize(v.tangent([0.3, 0.2, 1], up));
+    window.__moon!.stand(v.addScaled(base, side, k), base);
+    window.__moon!.face(v.addScaled(base, up, 1.5));
+  }, back);
+}
+
 test.describe("the moon", () => {
   test.slow();
 
@@ -449,6 +460,15 @@ test.describe("the moon", () => {
     await page.keyboard.up("ShiftLeft");
     const after = (await probe(page, (m) => m.loose("jug", 5))) as Point;
     expect(Math.hypot(after[0] - jug[0], after[1] - jug[1], after[2] - jug[2])).toBeGreaterThan(0.3);
+  });
+
+  test("walking into the foot of the henge beacon with a level look floats you up it to the lighthouse", async ({ page }) => {
+    await play(page);
+    await nearBeacon(page);
+    await expect(world(page)).toHaveAttribute("data-place", "henge");
+    await page.keyboard.down("KeyW");
+    await expect(page).toHaveURL(/\/lighthouse$/, { timeout: 25_000 });
+    await page.keyboard.up("KeyW");
   });
 
   test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up into the galaxy without a cut", async ({ page }) => {
@@ -869,6 +889,17 @@ test.describe("the moon", () => {
 test.describe("the moon without keys", () => {
   test.slow();
   test.use({ access: "none" });
+
+  test("without the lighthouse word, walking through the henge beacon leaves you on the moon", async ({ page }) => {
+    await play(page);
+    await nearBeacon(page);
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(2500);
+    await page.keyboard.up("KeyW");
+    await frames(page, 90);
+    await expect(page).toHaveURL(/\/moon$/);
+    await expect(world(page)).toHaveAttribute("data-grounded", "true");
+  });
 
   test("the launch pad has a piece missing and only sputters when you step on it, drop a rock on it or jump on it, and never bounces or launches you", async ({ page }) => {
     await standAt(page, "pad");
