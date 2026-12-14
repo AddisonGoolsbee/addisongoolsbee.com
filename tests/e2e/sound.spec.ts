@@ -151,7 +151,7 @@ test("travelling to the projects sphere swooshes, lands with a chime, and its ti
 test.describe("a fresh visitor", () => {
   test.use({ access: "none" });
 
-  test("the one speaker sits in the pocket corner in every place, and the way home never moves", async ({ page }) => {
+  test("the one speaker is a bare white glyph in the pocket corner in every place, and the way home never moves", async ({ page }) => {
     const speaker = page.getByTestId("sound-toggle");
     const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
     await openHome(page);
@@ -159,7 +159,12 @@ test.describe("a fresh visitor", () => {
     const alone = await box("sound-toggle");
     expect(alone.x).toBeLessThan(30);
     expect(alone.y + alone.height).toBeGreaterThan(page.viewportSize()!.height - 40);
+    await expect(speaker).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(speaker).toHaveCSS("border-top-width", "0px");
+    await expect(speaker).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(speaker).toHaveCSS("filter", /drop-shadow/);
     await expect(page.getByTestId("pocket")).toHaveCount(0);
+    await expect(page.getByTestId("jukebox")).toHaveCount(0);
     await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["lint"], found: ["lint"], held: null })));
     const spots: number[][] = [];
     for (const [path, home] of [

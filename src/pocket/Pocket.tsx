@@ -34,7 +34,10 @@ import { HOME_FINDS, home } from "./home";
 import Pouch from "./Pouch";
 import Speaker from "../engine/sound/Speaker";
 import { unlocked } from "../engine/audio/context";
+import { JukeboxButton, JukeboxPanel, jukeboxOpen, setJukeboxOpen } from "../features/jukebox/Jukebox";
+import { jukeboxUnlocked } from "../secrets/spots/highfives";
 import css from "./pouch.css?inline";
+import jukeboxCss from "../features/jukebox/jukebox.css?inline";
 
 const Layer = lazy(() => import("./ui/Layer"));
 
@@ -61,6 +64,19 @@ export default function Pocket() {
 
   createEffect(() => {
     if (opened()) setSeen(snapshot().count);
+  });
+
+  const juke = () => (snapshot(), jukeboxUnlocked());
+
+  createEffect(() => {
+    if (opened() || !juke()) setJukeboxOpen(false);
+  });
+
+  createEffect(() => {
+    if (!jukeboxOpen()) return;
+    setOpened(false);
+    const giveBack = borrowLook();
+    onCleanup(() => giveBack());
   });
 
   createEffect(() => {
@@ -147,10 +163,30 @@ export default function Pocket() {
     return opened() ? `Close your ${pocketName}` : n ? `Your ${pocketName}, ${n} found` : `Your ${pocketName}`;
   };
 
-  const speaker = () => (
-    <Show when={unlocked()}>
-      <Speaker />
+  const sound = () => (
+    <Show
+      when={juke()}
+      fallback={
+        <Show when={unlocked()}>
+          <Speaker />
+        </Show>
+      }
+    >
+      <JukeboxButton />
     </Show>
+  );
+
+  const jukebox = () => (
+    <Show when={juke() && jukeboxOpen()}>
+      <JukeboxPanel />
+    </Show>
+  );
+
+  const styles = () => (
+    <>
+      <style>{css}</style>
+      <style>{jukeboxCss}</style>
+    </>
   );
 
   return (
@@ -158,10 +194,17 @@ export default function Pocket() {
     <Show
       when={snapshot().count > 0 || keys().size > 0}
       fallback={
-        <Portal useShadow ref={(el: HTMLDivElement) => (el.dataset.testid = "sound-corner")}>
-          <style>{css}</style>
+        <Portal
+          useShadow
+          ref={(el: HTMLDivElement) => {
+            el.dataset.testid = "sound-corner";
+            el.addEventListener("keydown", (e) => (jukeboxOpen() || e.defaultPrevented) && e.stopPropagation());
+          }}
+        >
+          {styles()}
           <div class="pk pk-bl" style={{ visibility: aside() ? "hidden" : undefined }}>
-            <div class="pk-corner">{speaker()}</div>
+            <div class="pk-corner">{sound()}</div>
+            {jukebox()}
           </div>
         </Portal>
       }
@@ -171,10 +214,10 @@ export default function Pocket() {
         ref={(el: HTMLDivElement) => {
           host = el;
           el.dataset.testid = "pocket";
-          el.addEventListener("keydown", (e) => (opened() || e.defaultPrevented) && e.stopPropagation());
+          el.addEventListener("keydown", (e) => (opened() || jukeboxOpen() || e.defaultPrevented) && e.stopPropagation());
         }}
       >
-        <style>{css}</style>
+        {styles()}
         <div class="pk pk-bl">
           <div class="pk-corner" ref={setCornerEl}>
             <Pouch
@@ -185,7 +228,7 @@ export default function Pocket() {
               onToggle={() => setOpened(!opened())}
               onShake={shake}
             />
-            {speaker()}
+            {sound()}
             <Show when={snapshot().held}>
               {(id) => (
                 <button
@@ -211,6 +254,7 @@ export default function Pocket() {
               )}
             </Show>
           </div>
+          {jukebox()}
           <Show when={!hands() && snapshot().held && cursor()}>
             {(at) => (
               <div class="pk-follow" data-testid="pocket-follow" aria-hidden="true" style={{ transform: `translate(${at().x + 12}px, ${at().y + 8}px)` }}>

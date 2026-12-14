@@ -30,10 +30,11 @@
   height: 40px;
   margin: 0;
   padding: 0;
-  border: 3px solid var(--c-ink);
+  border: 0;
   border-radius: 999px;
-  background: var(--c-moonlit);
-  color: var(--c-ink);
+  background: none;
+  color: white;
+  filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--c-space) 75%, transparent));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.3s var(--spring);
@@ -41,8 +42,8 @@
 }
 .pk-speaker svg {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
 }
 .pk-speaker:focus-visible {
   outline: 3px solid var(--c-gold);
@@ -50,7 +51,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .pk-speaker:hover {
-    transform: translateY(-3px) scale(1.05) rotate(-2deg);
+    transform: translateY(-3px) scale(1.08) rotate(-2deg);
   }
 }
 .pk-speaker:active {

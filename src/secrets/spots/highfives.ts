@@ -52,6 +52,9 @@ const [press, setPress] = createSignal(0);
 export const myHighFives = mine;
 export const highFivePress = press;
 
+export const JUKEBOX_AT = 100;
+export const jukeboxUnlocked = () => pocket.found(stepId(JUKEBOX_AT)) || myHighFives() >= JUKEBOX_AT;
+
 export function readHighFives() {
   const raw = localStorage.getItem(HIGH_FIVES_STORE);
   if (raw === null) return setMine(0);
