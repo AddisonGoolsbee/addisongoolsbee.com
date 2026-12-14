@@ -10,7 +10,7 @@ import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
 export const MOST_PER_SECOND = 20;
-export const BURST = 3;
+export const BURST = 20;
 const AUTO_MS = 1000 / 10;
 export const RATE_MS = 1000;
 const HINT_AT = 456;

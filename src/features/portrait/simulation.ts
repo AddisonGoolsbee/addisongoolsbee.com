@@ -29,7 +29,6 @@ export const FALL = 7;
 
 const TIP = 5;
 const SWATH = 22;
-const LANDED_HOME = 0.6;
 const LINGER = 1.75;
 const EASE_HOME = 1.3;
 
@@ -554,9 +553,7 @@ export class PortraitSim {
       active++;
       if (i < this.looseStart) portraitActive++;
       if (!f.alive[i]) f.free(i, true);
-      const landed = m === FLY && (f.asleep[i] || this.y[i] > this.viewH - 3 * f.radius);
-      if (landed) this.dur[i] = Math.min(this.dur[i], LANDED_HOME);
-      if (m === FLY && (landed || t >= this.callAt[i])) {
+      if (m === FLY && t >= this.callAt[i]) {
         m = this.mode[i] = RETURN;
         this.t0[i] = t;
         this.ang[i] = wrap(this.ang[i]);

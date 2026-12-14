@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.525;
+const LEVEL = 1.153;
 const BPM = 116;
 const SIXTEENTH = 60 / BPM / 4;
 const BAR = SIXTEENTH * 8;
@@ -89,22 +89,24 @@ function tuba(out: AudioNode, at: number, f: number, dur: number, gain: number) 
   env.gain.setTargetAtTime(gain * 0.7, at + 0.03, 0.1);
   env.gain.setTargetAtTime(0, end, 0.04);
   const tone = filter(ctx, "lowpass", f * 2, 1.5);
+  const thin = filter(ctx, "highpass", f * 1.7, 0.8);
+  thin.connect(tone);
   tone.frequency.setValueAtTime(f * 2, at);
   tone.frequency.linearRampToValueAtTime(f * 5, at + 0.05);
-  tone.frequency.setTargetAtTime(f * 3, at + 0.05, 0.12);
+  tone.frequency.setTargetAtTime(f * 4, at + 0.05, 0.12);
   tone.connect(env).connect(out);
   const sources: AudioScheduledSourceNode[] = [];
-  const nodes: AudioNode[] = [env, tone];
-  for (const [type, level] of [["sawtooth", 0.7], ["sine", 0.6]] as [OscillatorType, number][]) {
+  const nodes: AudioNode[] = [env, tone, thin];
+  for (const [type, k, level] of [["sawtooth", 1, 0.9], ["sine", 2, 0.3]] as [OscillatorType, number, number][]) {
     const o = ctx.createOscillator();
     o.type = type;
-    o.frequency.value = f;
+    o.frequency.value = f * k;
     o.detune.value = -35;
     o.detune.setValueAtTime(-35, at);
     o.detune.linearRampToValueAtTime(0, at + 0.04);
     const g = ctx.createGain();
     g.gain.value = level;
-    o.connect(g).connect(tone);
+    o.connect(g).connect(thin);
     sources.push(o);
     nodes.push(g);
   }
@@ -200,8 +202,8 @@ function bassDrum(out: AudioNode, at: number, gain: number) {
   overtone.type = "triangle";
   overtone.frequency.value = 101;
   const og = ctx.createGain();
-  og.gain.setValueAtTime(0.35, at);
-  og.gain.setTargetAtTime(0, at, 0.06);
+  og.gain.setValueAtTime(0.9, at);
+  og.gain.setTargetAtTime(0, at, 0.09);
   drum.connect(env);
   overtone.connect(og).connect(env);
   const felt = noiseSource(ctx);
@@ -359,12 +361,12 @@ export function tinParadeCues(): Cue[] {
     const last = i === FORM.length - 1;
     if (chord) {
       const oomLen = (b.soft ? 3.5 : 2.5) * SIXTEENTH;
-      push(at(i, 0), oomLen + 0.35, (out, w) => tuba(out, w, hz(chord.root), oomLen, 0.3 * soft * scale));
-      if (!last) push(at(i, 4), oomLen + 0.35, (out, w) => tuba(out, w, hz(chord.fifth), oomLen, 0.26 * soft * scale));
+      push(at(i, 0), oomLen + 0.35, (out, w) => tuba(out, w, hz(chord.root), oomLen, 0.24 * soft * scale));
+      if (!last) push(at(i, 4), oomLen + 0.35, (out, w) => tuba(out, w, hz(chord.fifth), oomLen, 0.21 * soft * scale));
       for (const pos of last ? [] : [2, 6])
         for (const m of chord.pah) push(at(i, pos), 0.4, (out, w) => brass(out, w, hz(m), 1.3 * SIXTEENTH, 0.045 * soft * scale, 2.6, -0.3));
     }
-    for (const n of notes(BREAK_TUBA[i] ?? "")) push(at(i, n.pos), 0.6, (out, w) => tuba(out, w, hz(pitch(n.names[0])), n.len * SIXTEENTH * 0.8, 0.32 * scale));
+    for (const n of notes(BREAK_TUBA[i] ?? "")) push(at(i, n.pos), 0.6, (out, w) => tuba(out, w, hz(pitch(n.names[0])), n.len * SIXTEENTH * 0.8, 0.26 * scale));
 
     for (const n of notes(b.trumpet)) {
       const dur = n.len * SIXTEENTH * (n.len <= 1 ? 0.7 : 0.88);
@@ -403,7 +405,7 @@ export function tinParadeCues(): Cue[] {
     if (b.drums === "roll") roll(at(i, 0), 8, i === 43 ? 0.03 : 0.05, i === 43 ? 0.12 : 0.22);
     if (b.drums === "call") for (const pos of [4, 6]) hit(at(i, pos), 0.22);
 
-    const drumGain = (b.soft ? 0.4 : 0.6) * scale;
+    const drumGain = (b.soft ? 0.12 : 0.18) * scale;
     if (b.drums !== "roll" && !last) {
       push(at(i, 0), 1, (out, w) => bassDrum(out, w, drumGain));
       if (b.double) push(at(i, 4), 1, (out, w) => bassDrum(out, w, drumGain * 0.7));
@@ -413,14 +415,14 @@ export function tinParadeCues(): Cue[] {
 
   const end = FORM.length - 1;
   const t = at(end, STING);
-  push(at(end, 0), 1, (out, w) => bassDrum(out, w, 0.6 * scale));
+  push(at(end, 0), 1, (out, w) => bassDrum(out, w, 0.18 * scale));
   for (const m of [55, 58, 63]) push(at(end, 0), 0.6, (out, w) => brass(out, w, hz(m), 2.5 * SIXTEENTH, 0.05 * scale, 3, -0.3));
   hit(at(end, 0), 0.22);
   hit(t - 0.025, 0.08);
   hit(t, 0.26);
-  push(t, 1, (out, w) => bassDrum(out, w, 0.7 * scale));
+  push(t, 1, (out, w) => bassDrum(out, w, 0.21 * scale));
   push(t, 1.3, (out, w) => cymbal(out, w, 0.09 * scale, 1.1));
-  push(t, 0.5, (out, w) => tuba(out, w, hz(39), 0.12, 0.34 * scale));
+  push(t, 0.5, (out, w) => tuba(out, w, hz(39), 0.12, 0.27 * scale));
   for (const m of [63, 67, 70, 75]) push(t, 0.5, (out, w) => brass(out, w, hz(m), 0.12, 0.08 * scale, 6, 0.1));
   push(t, 0.4, (out, w) => piccolo(out, w, hz(94), 0.1, 0.06 * scale));
   return cues;
