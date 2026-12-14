@@ -13,7 +13,7 @@ export function createSound() {
     if (ctx !== site) {
       ctx = site;
       out = ctx.createGain();
-      out.gain.value = 0.5;
+      out.gain.value = 1.1;
       out.connect(site.ui);
       noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
@@ -69,9 +69,9 @@ export function createSound() {
       noise(0.05, 900, 2, 0.12, 0.02);
     },
     tally() {
-      noise(0.025, 2600, 3, 0.22);
-      tone(420, 300, 0.05, 0.12, "square", 0.002);
-      noise(0.03, 1800, 3, 0.16, 0.07);
+      noise(0.025, 2600, 3, 0.43);
+      tone(420, 300, 0.05, 0.23, "square", 0.002);
+      noise(0.03, 1800, 3, 0.31, 0.07);
     },
     bump(strength: number, heavy: boolean) {
       if (heavy) {
@@ -79,24 +79,24 @@ export function createSound() {
         noise(0.08, 420, 1.2, 0.05 + 0.14 * strength);
         return;
       }
-      tone(320 + 200 * strength, 180, 0.06, 0.04 + 0.14 * strength, "triangle");
-      noise(0.03, 1800, 2, 0.04 + 0.1 * strength);
+      tone(320 + 200 * strength, 180, 0.06, 0.17 + 0.6 * strength, "triangle");
+      noise(0.03, 1800, 2, 0.17 + 0.43 * strength);
     },
     knock() {
-      tone(95, 55, 0.16, 0.3, "sine");
-      noise(0.06, 500, 1.5, 0.12);
+      tone(95, 55, 0.16, 0.35, "sine");
+      noise(0.06, 500, 1.5, 0.14);
     },
     latch() {
-      noise(0.03, 2400, 2, 0.3);
-      tone(260, 180, 0.04, 0.12, "square", 0.01);
+      noise(0.03, 2400, 2, 0.65);
+      tone(260, 180, 0.04, 0.26, "square", 0.01);
     },
     creak() {
-      noise(0.9, 380, 14, 0.22, 0.05, 620);
-      tone(70, 52, 0.9, 0.08, "sawtooth", 0.05);
+      noise(0.9, 380, 14, 0.41, 0.05, 620);
+      tone(70, 52, 0.9, 0.15, "sawtooth", 0.05);
     },
     thud() {
-      tone(62, 38, 0.35, 0.45, "sine");
-      noise(0.12, 300, 1, 0.18);
+      tone(62, 38, 0.35, 0.27, "sine");
+      noise(0.12, 300, 1, 0.11);
     },
     close() {
       const o = out;

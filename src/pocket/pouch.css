@@ -215,6 +215,22 @@
   border-radius: 50%;
   background: var(--c-gold);
 }
+.pk-follow {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2460;
+  width: 56px;
+  height: 56px;
+  pointer-events: none;
+  will-change: transform;
+}
+.pk-follow img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  animation: pk-float 3.2s ease-in-out infinite;
+}
 @keyframes pk-float {
   50% { transform: translateY(-5px) rotate(4deg); }
 }
@@ -247,6 +263,7 @@
   .pk-wobble,
   .pk-held,
   .pk-held-in,
+  .pk-follow img,
   .pk-orbit,
   .pk-dot,
   .pk-bubble {

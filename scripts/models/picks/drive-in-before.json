@@ -1,0 +1,9 @@
+{
+ "drive-in": [
+  { "name": "car", "path": "4.23", "inplace": true, "dist": 6, "az": 0.6 },
+  { "name": "speaker", "path": "4.34" },
+  { "name": "gate", "path": "4.112", "inplace": true, "camAt": [3.0, 1.7, 12.5] },
+  { "name": "gate-wheel", "path": "4.113" },
+  { "name": "gate-post", "path": "4.83" }
+ ]
+}

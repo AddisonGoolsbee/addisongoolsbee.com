@@ -18,15 +18,6 @@ export interface PlaceDef {
   world: string;
 }
 
-export interface Recipe {
-  a: string;
-  b: string;
-  makes?: string;
-  unlock?: string;
-  hint?: string;
-  keep?: string[];
-}
-
 export interface Use {
   item: string;
   world?: string;
@@ -36,6 +27,7 @@ export interface Use {
   unlock?: string;
   hint?: string;
   keep?: boolean;
+  keepWith?: boolean;
   delay?: number;
   word?: string;
 }
@@ -44,8 +36,8 @@ export interface Defs {
   items?: ItemDef[];
   unlocks?: ItemDef[];
   places?: PlaceDef[];
-  recipes?: Recipe[];
   uses?: Use[];
+  holds?: string[];
 }
 
 export interface Saved {
@@ -54,8 +46,6 @@ export interface Saved {
   found: string[];
   held: string | null;
 }
-
-export type Outcome = { kind: "made"; made: string[] } | { kind: "hint"; text: string } | { kind: "none" };
 
 export interface UseContext {
   item: string;
@@ -69,7 +59,6 @@ export interface PocketEvents {
   give: { id: string; fresh: boolean };
   take: { id: string };
   discover: { id: string; kind: "item" | "unlock"; count: number };
-  combine: { a: string; b: string; outcome: Outcome };
   hint: { text: string };
   hold: { id: string | null };
   use: UseContext;

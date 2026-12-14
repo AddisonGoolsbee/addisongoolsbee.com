@@ -1,6 +1,7 @@
-import { BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Material } from "three";
+import { BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3 } from "three";
 import { TriMesh, box, sphere, type World } from "../../engine/physics3d";
 import { faceted, hash, paint, rock, toon, withOutline } from "../../engine/style";
+import { assemble, box as slab, chamferBox, lathe, part, rgb, rod } from "../../engine/style/shapes";
 
 export const ROCK = 7.5;
 export const BED = 10.5;
@@ -146,33 +147,51 @@ export interface Station {
 }
 
 export function buildStations(world: World, scene: Group) {
-  const deck = toon("#c7b8a0");
-  const trim = toon("berry");
+  const DECK_RGB = rgb("#c7b8a0");
+  const TRIM = rgb("berry");
+  const INK = rgb("ink");
+  const dressed = toon("#ffffff", { vertexColors: true });
   return STATIONS.map((lon, index) => {
     const up = dirAt(lon, PLATFORM_LAT);
     const q = frame(up, tangentAt(lon));
     const center = up.clone().multiplyScalar(DECK - 0.15);
     const station: Station = { index, lon, up, center, q, local: (x, y, z, out = new Vector3()) => out.set(x, y, z).applyQuaternion(q).add(center) };
-    const part = (size: [number, number, number], x: number, y: number, z: number, material: Material, solid = true, tilt = 0) => {
-      const m = withOutline(new Mesh(faceted(new BoxGeometry(...size)), material));
-      m.position.copy(station.local(x, y, z));
-      m.quaternion.copy(q);
-      if (tilt) m.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), tilt));
-      scene.add(m);
-      if (solid) solidAt(world, size, m.position, m.quaternion);
-      return m;
+    const solid = (size: [number, number, number], x: number, y: number, z: number, tilt = 0) => {
+      const quat = q.clone();
+      if (tilt) quat.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), tilt));
+      solidAt(world, size, station.local(x, y, z), quat);
     };
-    part([2.3, 0.3, PLATFORM], 0, 0, 0, deck);
-    part([0.12, 0.04, PLATFORM], 1.08, 0.17, 0, toon("gold"), false);
-    part([1.4, 0.3, 2.2], -1.7, -0.22, 0, deck);
-    for (const z of [-3, 3]) part([0.14, 2.4, 0.14], -0.8, 1.35, z, trim);
-    part([1.9, 0.12, PLATFORM - 0.4], -0.4, 2.6, 0, toon("dusk"), true, 0.12);
-    const sign = part([0.08, 0.5, 1.2], -0.8, 2.1, 0, toon("moonlit"), false);
-    for (let k = 0; k <= index; k++) {
-      const dot = new Mesh(new CylinderGeometry(0.07, 0.07, 0.1, 10), toon("ink"));
-      dot.rotation.z = Math.PI / 2;
-      dot.position.set(0, 0, (k - index / 2) * 0.24);
-      sign.add(dot);
+    solid([2.3, 0.3, PLATFORM], 0, 0, 0);
+    solid([1.4, 0.3, 2.2], -1.7, -0.22, 0);
+    for (const z of [-3, 3]) solid([0.14, 2.4, 0.14], -0.8, 1.35, z);
+    solid([1.9, 0.12, PLATFORM - 0.4], -0.4, 2.6, 0, 0.12);
+    const hull = [
+      part(chamferBox(2.3, 0.3, PLATFORM, 0.05), DECK_RGB),
+      part(chamferBox(1.4, 0.3, 2.2, 0.05), DECK_RGB, { at: [-1.7, -0.22, 0] }),
+      part(chamferBox(1.9, 0.12, PLATFORM - 0.4, 0.03), rgb("dusk"), { at: [-0.4, 2.6, 0], rot: [0, 0, 0.12] }),
+    ];
+    const trim = [
+      part(slab(0.12, 0.04, PLATFORM), rgb("gold"), { at: [1.08, 0.17, 0] }),
+      part(slab(0.04, 0.22, PLATFORM), INK, { at: [1.165, 0.02, 0] }),
+      part(chamferBox(0.06, 0.24, PLATFORM - 0.36, 0.02), TRIM, { at: [0.57, 2.66, 0] }),
+      part(chamferBox(0.08, 0.5, 1.2, 0.02), rgb("moonlit"), { at: [-0.8, 2.1, 0] }),
+      part(slab(0.1, 0.04, 1.28), INK, { at: [-0.8, 2.37, 0] }),
+      part(slab(0.1, 0.04, 1.28), INK, { at: [-0.8, 1.83, 0] }),
+    ];
+    for (let k = -3; k <= 3; k++) trim.push(part(slab(2.2, 0.006, 0.03), INK, { at: [0, 0.152, k * 0.8] }));
+    for (const z of [-0.62, 0.62]) trim.push(part(slab(0.1, 0.58, 0.04), INK, { at: [-0.8, 2.1, z] }), part(rod(0.015, 0.16, 4, 0), INK, { at: [-0.8, 2.45, z * 0.75] }));
+    for (const z of [-3, 3]) {
+      hull.push(part(rod(0.075, 2.4, 8, 0.02), TRIM, { at: [-0.8, 1.35, z] }));
+      trim.push(
+        part(lathe([[0, 0], [0.14, 0], [0.14, 0.07], [0.09, 0.13], [0, 0.13]], 8, Math.PI / 8), INK, { at: [-0.8, 0.15, z] }),
+        part(lathe([[0, 0], [0.09, 0], [0.14, 0.06], [0.14, 0.11], [0, 0.11]], 8, Math.PI / 8), INK, { at: [-0.8, 2.4, z] }),
+      );
+    }
+    for (let k = 0; k <= index; k++) trim.push(part(rod(0.07, 0.1, 10, 0), INK, { at: [-0.8, 2.1, (k - index / 2) * 0.24], rot: [0, 0, Math.PI / 2] }));
+    for (const m of [withOutline(new Mesh(assemble(hull), dressed)), new Mesh(assemble(trim), dressed)]) {
+      m.position.copy(center);
+      m.quaternion.copy(q);
+      scene.add(m);
     }
     return station;
   });

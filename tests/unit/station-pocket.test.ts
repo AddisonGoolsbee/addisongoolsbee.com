@@ -39,7 +39,7 @@ describe("station secrets in the pocket", () => {
     vi.useRealTimers();
   });
 
-  it("feeds the lodger, then combines the pearl and the gold star into a pocket moon", () => {
+  it("feeds the lodger, then turns the pearl into a pocket moon while the gold star is carried", () => {
     vi.useFakeTimers();
     const p = fresh();
     p.give(ITEM.ration);
@@ -57,8 +57,11 @@ describe("station secrets in the pocket", () => {
     expect(p.has(ITEM.star)).toBe(true);
     expect(p.has(ITEM.finder)).toBe(true);
     p.give(ITEM.pearl);
-    p.combine(ITEM.pearl, ITEM.star);
+    p.hold(ITEM.pearl);
+    p.use();
+    vi.advanceTimersByTime(2000);
     expect(p.has(ITEM.moon)).toBe(true);
+    expect(p.has(ITEM.pearl) || p.has(ITEM.star)).toBe(false);
     vi.useRealTimers();
   });
 

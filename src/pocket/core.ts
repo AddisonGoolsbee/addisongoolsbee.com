@@ -1,6 +1,6 @@
-import { consumes, findRecipe, matchUse, recipeOutcome } from "./rules";
+import { consumes, matchUse } from "./rules";
 import { empty, parse, serialize, STORE_KEY } from "./store";
-import type { Defs, ItemDef, Outcome, PlaceDef, PocketEvents, Recipe, Saved, Use, UseContext } from "./types";
+import type { Defs, ItemDef, PlaceDef, PocketEvents, Saved, Use, UseContext } from "./types";
 
 type Listener<T> = (detail: T) => void;
 type EventName = keyof PocketEvents | (string & {});
@@ -19,8 +19,8 @@ export function createPocket(storage: PocketStorage) {
   const items = new Map<string, ItemDef>();
   const unlocks = new Map<string, ItemDef>();
   const places = new Map<string, PlaceDef>();
-  const recipes: Recipe[] = [];
   const uses: Use[] = [];
+  const holds = new Set<string>();
   const listeners = new Map<string, Set<Listener<never>>>();
   const useHandlers = new Map<string, Set<Listener<UseContext>>>();
   const here = new Set<string>();
@@ -114,25 +114,11 @@ export function createPocket(storage: PocketStorage) {
     commit();
   }
 
-  function combine(a: string, b: string): Outcome {
-    if (a === b || !has(a) || !has(b)) return { kind: "none" };
-    const recipe = findRecipe(recipes, a, b);
-    const outcome = recipeOutcome(recipe);
-    if (recipe && outcome.kind === "made") {
-      for (const id of [a, b]) if (!recipe.keep?.includes(id)) remove(id);
-      if (recipe.makes) add(recipe.makes);
-      if (recipe.unlock) discover(recipe.unlock, "unlock");
-      commit();
-    }
-    emit("combine", { a, b, outcome });
-    if (outcome.kind === "hint") emit("hint", { text: outcome.text });
-    return outcome;
-  }
-
   function apply(rule: Use) {
     pending = undefined;
-    if (state.held === rule.item) {
+    if (state.held === rule.item && (!rule.with || has(rule.with))) {
       if (consumes(rule)) remove(rule.item);
+      if (rule.with && !rule.keepWith && (rule.makes || rule.unlock)) remove(rule.with);
       if (rule.makes) add(rule.makes);
       if (rule.unlock) discover(rule.unlock, "unlock");
       if (rule.hint !== undefined) emit("hint", { text: rule.hint });
@@ -184,9 +170,11 @@ export function createPocket(storage: PocketStorage) {
     defs.items?.forEach((d) => items.set(d.id, d));
     defs.unlocks?.forEach((d) => unlocks.set(d.id, d));
     defs.places?.forEach((d) => places.set(d.id, d));
-    if (defs.recipes) recipes.push(...defs.recipes);
     if (defs.uses) uses.push(...defs.uses);
+    defs.holds?.forEach((id) => holds.add(id));
   }
+
+  const usable = (id: string) => holds.has(id) || uses.some((u) => u.item === id || u.with === id);
 
   function onUse(item: string, fn: Listener<UseContext>) {
     let set = useHandlers.get(item);
@@ -215,7 +203,6 @@ export function createPocket(storage: PocketStorage) {
     take,
     hold,
     held: () => state.held,
-    combine,
     unlock,
     found,
     at,
@@ -231,6 +218,8 @@ export function createPocket(storage: PocketStorage) {
     count: () => state.found.length,
     item: (id: string) => items.get(id) ?? unlocks.get(id),
     isUnlock: (id: string) => unlocks.has(id),
+    usable,
+    catalog: () => ({ items: [...items.values()], uses: [...uses] }),
     reload,
     reset,
   };

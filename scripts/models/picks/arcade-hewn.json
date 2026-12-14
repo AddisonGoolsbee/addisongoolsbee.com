@@ -1,0 +1,6 @@
+{
+ "arcade": [
+  { "name": "burrow", "path": "27.16", "up": "local", "inplace": true, "dist": 6 },
+  { "name": "pillar", "path": "27.17", "up": "local", "inplace": true, "dist": 6 }
+ ]
+}

@@ -20,7 +20,7 @@ export function glyphs(text: string, rows = ROWS): boolean[][] {
   return Array.from({ length: width }, (_, x) => Array.from({ length: rows }, (_, y) => px[(y * width + x) * 4 + 3] > 100));
 }
 
-function playMoon(ctx: AudioContext) {
+export function playMoon(ctx: AudioContext) {
   const t0 = ctx.currentTime + 0.05;
   MOON.forEach((n, i) => {
     const o = ctx.createOscillator();
@@ -29,7 +29,7 @@ function playMoon(ctx: AudioContext) {
     o.frequency.value = NOTE(n - 9);
     const t = t0 + i * 0.22;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.06, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.163, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     o.connect(g).connect(ctx.destination);
     o.start(t);
@@ -38,7 +38,7 @@ function playMoon(ctx: AudioContext) {
   return MOON.length * 0.22;
 }
 
-function playSpectrum(ctx: AudioContext, cols: boolean[][]) {
+export function playSpectrum(ctx: AudioContext, cols: boolean[][]) {
   const t0 = ctx.currentTime + 0.05;
   for (let r = 0; r < ROWS; r++) {
     const o = ctx.createOscillator();

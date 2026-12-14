@@ -99,3 +99,38 @@ for (const [w, h] of [
     expect(Math.abs(text.y + text.height / 2 - mid)).toBeLessThan(2);
   });
 }
+
+test("a key typed while the text fades starts a fresh word", async ({ page }) => {
+  await openHome(page);
+  await page.clock.install();
+  await typeSecret(page, "qq");
+  await page.clock.runFor(1_100);
+  await page.keyboard.type("x");
+  await expect(typed(page)).toHaveText("x");
+});
+
+test("after a word is heard, the next key shows only what comes after it", async ({ page }) => {
+  await openHome(page);
+  await typeSecret(page, "moon");
+  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+  await page.keyboard.type("zq");
+  await expect(typed(page)).toHaveText("zq");
+});
+
+test("off the home page typing shows nothing", async ({ page }) => {
+  await page.goto("/projects");
+  await page.waitForTimeout(1_500);
+  await page.keyboard.type("abc");
+  await page.waitForTimeout(300);
+  await expect(typed(page)).toHaveCount(0);
+});
+
+test("page keys still scroll the secrets card", async ({ page }) => {
+  await openHome(page);
+  await page.getByRole("button", { name: "secrets", exact: true }).click();
+  const box = page.locator(".blurb-scroll");
+  const b = (await box.boundingBox())!;
+  await page.mouse.click(b.x + b.width - 8, b.y + b.height - 8);
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});

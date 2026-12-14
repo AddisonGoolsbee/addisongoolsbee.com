@@ -30,10 +30,11 @@ export const cssMatrix = (m: number[]) => `matrix3d(${m.map((v) => +v.toFixed(6)
 
 const HEADER = { top: 64, side: 140 };
 
-export function screenSize(view: { width: number; height: number }) {
+export function screenSize(view: { width: number; height: number }, fill = false) {
+  if (fill) return { width: Math.round(view.width), height: Math.round(view.height) };
   let width = Math.min(view.width, view.height * ASPECT);
   if (view.width > view.height && (view.height - width / ASPECT) / 2 < HEADER.top) width = Math.min(width, view.width - 2 * HEADER.side);
   return { width: Math.round(width), height: Math.round(width / ASPECT) };
 }
 
-export const headerBeside = (view: { width: number; height: number }) => (view.height - screenSize(view).height) / 2 < HEADER.top;
+export const headerBeside = (view: { width: number; height: number }, fill = false) => !fill && (view.height - screenSize(view).height) / 2 < HEADER.top;

@@ -1,6 +1,6 @@
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import { createShaker, rubber, settled, stepSpring, type Spring } from "./shake";
-import { pulse, reducedMotion, setPouchEl } from "./live";
+import { nudged, pulse, reducedMotion, setPouchEl } from "./live";
 import { looking } from "../engine/look/bind";
 import { ramps } from "../palette";
 
@@ -132,6 +132,19 @@ export default function Pouch(props: PouchProps) {
       shook();
     }
   };
+
+  createEffect(
+    on(
+      nudged,
+      (n) => {
+        if (!n || reducedMotion()) return;
+        sy.v -= 420;
+        sr.v += 260;
+        release();
+      },
+      { defer: true },
+    ),
+  );
 
   onCleanup(() => cancelAnimationFrame(frame));
 

@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   BoxGeometry,
+  type BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   CylinderGeometry,
@@ -18,6 +19,7 @@ import {
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { box, convex, type World } from "../../engine/physics3d";
 import { color, faceted, paint, toon, withOutline } from "../../engine/style";
+import { assemble, box as slab, chamferBox, lathe, part, rgb, ring as torus, rod } from "../../engine/style/shapes";
 import { CROSS, HATCH_H, HATCH_OPEN, HATCH_W, TUBE } from "../station/passage";
 
 export const ROOM = { halfX: 6, halfZ: 8, height: 5, bayHalf: 4.2, bayTop: 4.3, rail: 1.45 };
@@ -232,7 +234,8 @@ export function buildRoom(world: World): Room {
   title.position.set(0, 3.3, Z - 0.01);
   title.rotation.y = Math.PI;
   g.add(title);
-  const door = new Mesh(paint(faceted(new BoxGeometry(HATCH_W, DOOR.height, 0.08)), "turquoise", 0.03), toon("#ffffff", { vertexColors: true }));
+  const dressed = toon("#ffffff", { vertexColors: true });
+  const door = new Mesh(part(chamferBox(HATCH_W, DOOR.height, 0.08, 0.015), rgb("turquoise"), { jitter: 0.03 }), dressed);
   door.position.set(DOOR.x, DOOR.height / 2, Z - 0.05);
   withOutline(door);
   g.add(door);
@@ -240,10 +243,22 @@ export function buildRoom(world: World): Room {
   doorSign.position.set(DOOR.x, 2.55, Z - 0.02);
   doorSign.rotation.y = Math.PI;
   g.add(doorSign);
-  const knob = new Mesh(new CylinderGeometry(0.05, 0.05, 0.08, 8), toon("gold"));
-  knob.rotation.x = Math.PI / 2;
-  knob.position.set(DOOR.half - 0.2, -0.05, -0.07);
-  door.add(knob);
+  const leaf: BufferGeometry[] = [];
+  const GOLD = rgb("gold");
+  const panel = rgb("turquoise").map((c) => c * 1.3) as [number, number, number];
+  for (const f of [-1, 1]) {
+    const rot: [number, number, number] = [(f * Math.PI) / 2, 0, 0];
+    leaf.push(
+      part(chamferBox(HATCH_W - 0.3, 0.8, 0.02, 0.006), panel, { at: [0, -0.57, f * 0.045] }),
+      part(slab(HATCH_W - 0.1, 0.16, 0.012), rgb("muted"), { at: [0, -1.04, f * 0.046] }),
+      part(torus(0.2, 0.03, 4, 8), rgb("ink"), { at: [0, 0.5, f * 0.045], rot: [0, 0, Math.PI / 8] }),
+      part(lathe([[0.2, 0], [0, 0.004]], 8, Math.PI / 8), rgb("night"), { at: [0, 0.5, f * 0.04], rot }),
+      part(lathe([[0, 0], [0.045, 0], [0.04, 0.02], [0, 0.02]], 8), GOLD, { at: [DOOR.half - 0.2, -0.05, f * 0.04], rot }),
+      part(rod(0.014, 0.05, 6, 0), GOLD, { at: [DOOR.half - 0.2, -0.05, f * 0.075], rot }),
+      part(chamferBox(0.15, 0.028, 0.028, 0.008), GOLD, { at: [DOOR.half - 0.26, -0.05, f * 0.1] }),
+    );
+  }
+  door.add(new Mesh(assemble(leaf), dressed));
 
   const pad = new Vector3(0, 0, -Z + 1.7);
   const base = new Mesh(faceted(new CylinderGeometry(0.9, 1, 0.12, 8)), toon("night"));

@@ -1,0 +1,62 @@
+{
+ "moon": [
+  {
+   "name": "hatch-lid",
+   "path": "3.3"
+  },
+  {
+   "name": "lamp-post",
+   "path": "3.5"
+  },
+  {
+   "name": "hatch",
+   "path": "3",
+   "inplace": true,
+   "dist": 4,
+   "frame": "3.3"
+  },
+  {
+   "name": "flag",
+   "path": "10",
+   "inplace": true,
+   "dist": 3
+  },
+  {
+   "name": "pad",
+   "path": "9",
+   "inplace": true
+  },
+  {
+   "name": "moonlet",
+   "path": "11",
+   "inplace": true,
+   "dist": 4
+  },
+  {
+   "name": "plinth",
+   "path": "47",
+   "inplace": true
+  },
+  {
+   "name": "plaque",
+   "path": "54",
+   "inplace": true
+  },
+  {
+   "name": "zipfoot",
+   "path": "7"
+  },
+  {
+   "name": "stage",
+   "path": "2.7.39",
+   "up": "local-z"
+  },
+  {
+   "name": "loft",
+   "path": "2.7",
+   "up": "local-z",
+   "inplace": true,
+   "dist": 6
+  }
+ ]
+}

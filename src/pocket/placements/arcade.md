@@ -27,12 +27,11 @@ import { pocket } from "../../pocket";
 
 ## Room chain (built)
 
-All ids, recipes and uses live in `src/worlds/arcade/pocket.ts`. Nothing in the room explains any of it.
+All ids and uses live in `src/worlds/arcade/pocket.ts`. Nothing in the room explains any of it.
 
-- **Slug** (`arcade-slug`): grip the Juggle cabinet's coin return flap and flick it open and shut. It clinks while something is inside, and a glint shows when it is open. Four flicks within 3 s drop the slug into the room (`room/rocking.ts`). A jug spilling into that cabinet also drops it.
-- **One More Go** (`arcade-credit`): hold the slug near the claw machine's front. The pocket spends it and the claw gets a credit (`room/claw.ts`). The Holey Token gets a hint instead and is kept.
-- **Short Circuit** (`arcade-short`): spill a water jug next to a cabinet or the claw machine. That machine shorts out, glitches, and the claw gets a free credit (`room/jugs.ts`). The easy one is the open jug on the stool beside the claw, which falls when you walk into it.
-- **Prize Capsule** (`arcade-capsule`): with a credit, steer the claw with the dial (x) and the lever (z, rate control), then press the red button. The gold and pink capsule sits among the duds near the back of the glass. A loose grip slips, so it has to be centered. The capsule drops into the tray and can be taken from there.
+- **Slug** (`arcade-slug`): grip the Juggle cabinet's coin return flap and flick it open and shut. It clinks while something is inside, and a glint shows when it is open. Four flicks within 3 s drop the slug into the room (`room/rocking.ts`).
+- **One More Go** (`arcade-credit`): hold the slug near the claw machine's front. The pocket spends it and the claw gets three more tries (`room/claw.ts`). The Holey Token gets a hint instead and is kept.
+- **Prize Capsule** (`arcade-capsule`): step up to the claw (a coin drops in on its own, three tries a coin), put its shadow on the capsule with the arrows, WASD, the mouse, or the dial and lever, then drop with Space, a click or the red button. The gold and pink capsule sits among the duds near the back of the glass. A loose grip slips, so it has to be centered. The capsule drops into the tray and can be taken from there.
 - **Blank Cartridge** (`arcade-cartridge`): it sits on top of the Jugs cabinet, out of reach. Grip a side panel and rock the cabinet in time with its swing until the cartridge slides off. Rocking also knocks over the row of three jugs beside it. Jugs can be lifted with a click, thrown with another and dropped with E. The cartridge can also be taken from the top with your feet 0.35 m up.
 - **Loose Chip** (`arcade-chip`): capsule + Rock Hammer (`hammer`, from the site chain). The hammer is kept.
 - **Bootleg Cartridge** (`arcade-bootleg`): chip + blank cartridge.

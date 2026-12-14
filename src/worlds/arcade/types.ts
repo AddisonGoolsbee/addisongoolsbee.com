@@ -6,7 +6,7 @@ export interface ArcadeShowcase {
 
 export type ScoreOrder = "high" | "low";
 
-export type ArcadeInput = "arrows" | "left-right" | "wasd" | "space" | "z" | "x" | "enter" | "shift" | "mouse" | "click" | "right-click" | "drag" | "wheel" | `key:${string}`;
+export type ArcadeInput = "arrows" | "left-right" | "ad" | "wasd" | "space" | "z" | "x" | "enter" | "shift" | "mouse" | "click" | "right-click" | "drag" | "wheel" | `key:${string}`;
 export type ArcadeTouch = "tap" | "hold" | "swipe" | "drag" | "stick" | `button:${string}`;
 
 export interface ArcadeControl<I extends string> {
@@ -31,6 +31,7 @@ export interface ArcadeMeta {
   optional?: boolean;
   order?: ScoreOrder;
   key?: string;
+  fill?: boolean;
   legend: ArcadeLegend;
 }
 

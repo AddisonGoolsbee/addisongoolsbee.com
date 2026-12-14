@@ -1,4 +1,5 @@
 import { pocket, type Defs } from "../../pocket";
+import { pair } from "../../pocket/rules";
 
 export const WORLD = "station";
 
@@ -54,8 +55,8 @@ export const STATION_DEFS: Defs = {
     { id: UNLOCK.tinker, name: "Tinker", blurb: "Found a robot's arm, wheel and antenna, and gave it a glowing eye.", model: { shape: "box", color: "#ffcf3f", accent: "#7fffd0" } },
   ],
   places: Object.values(PLACE).map((id) => ({ id, world: WORLD })),
-  recipes: [{ a: ITEM.pearl, b: ITEM.star, makes: ITEM.moon }],
   uses: [
+    ...pair(ITEM.pearl, ITEM.star, { world: WORLD, makes: ITEM.moon, delay: 1200 }),
     { item: ITEM.fuse, world: WORLD, place: PLACE.fuse, unlock: UNLOCK.uv, delay: 250 },
     { item: ITEM.ration, world: WORLD, place: PLACE.lodger, unlock: UNLOCK.fed, delay: 1400 },
     { item: ITEM.finder, world: WORLD, place: PLACE.telescope, makes: ITEM.star, keep: true, delay: 1800 },

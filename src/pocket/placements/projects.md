@@ -42,7 +42,7 @@ import { pocket } from "../../pocket";
 The pocket draws a comet streaking across the screen and a duster sweeping sparkles. If you want them in the 3D sky as well:
 
 - `pocket.onUse("comet", ({ rule }) => streak(rule.delay))`: a bright point flying along a great circle with a seafoam tail, for `rule.delay` ms.
-- When `pocket.found("polished-sky")`, raise commit star brightness by 8%. Nobody will notice, which is the joke.
+- When `pocket.found("polished-sky")`, a shine sweeps across the panels in view every 9 s (frames go cream, pictures brighten), starting 0.3 s after the duster is used. Done in `world.ts` and `scene.shine`; skipped under reduced motion.
 
 ## Cleanup
 

@@ -1,0 +1,7 @@
+{
+ "ringline": [
+  { "name": "station-hull", "path": "7.132", "up": "radial" },
+  { "name": "station-trim", "path": "7.133", "up": "radial" },
+  { "name": "station", "path": "7.132", "up": "radial", "inplace": true, "frame": "7.132", "dist": 6, "inAz": 2.2 }
+ ]
+}

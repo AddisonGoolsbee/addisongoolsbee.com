@@ -1,0 +1,33 @@
+{
+ "arcade": [
+  {
+   "name": "trail-lamp",
+   "path": "27.0",
+   "inplace": true,
+   "dist": 3,
+   "up": "local"
+  },
+  {
+   "name": "arch",
+   "path": "27.15",
+   "inplace": true,
+   "dist": 5,
+   "up": "local"
+  },
+  {
+   "name": "burrow",
+   "path": "27.16",
+   "up": "local"
+  },
+  {
+   "name": "pillar",
+   "path": "27.17",
+   "up": "local"
+  },
+  {
+   "name": "lone",
+   "path": "27.19",
+   "up": "local"
+  }
+ ]
+}

@@ -1,3 +1,5 @@
+import { lockOpen } from "../../../src/pocket/locks";
+import { holdKey } from "../kit/keys";
 import { Quaternion, Vector3 } from "three";
 import type { Target } from "../../../src/engine/interact";
 import { pocket } from "../../../src/pocket";
@@ -48,7 +50,8 @@ export const VAULT_THINGS: Thing[] = [
   { id: "lever", how: "grip", changes: "the tube lever swings", ...moves },
   { id: /^switch-\d+$/, how: "grip", changes: "the switch arm moves", ...moves },
   { id: /^\/v\d/, how: "grip", changes: "the version door opens", ...moved(() => vault().versions.reduce((a, b) => a + b, 0)) },
-  { id: "/arcade", how: "grip", changes: "the arcade cabinet screen breaks through to the freight lift", done: (p) => !!p.done?.() },
+  { id: "lock:vault-freight", how: "use", changes: "with the Freight Key in hand the padlock opens and drops off the cabinet", start: () => void holdKey("vault-freight"), done: () => lockOpen("vault-freight"), then: () => pocket.hold(null) },
+  { id: "/arcade", how: "grip", after: "lock:vault-freight", changes: "the arcade cabinet screen breaks through to the freight lift", done: (p) => !!p.done?.() },
   { id: /^crate/, how: "use", changes: "the crate is in your hands", done: (_p, _w, id) => vault().held === id, then: drop },
   { id: /^jug/, how: "use", changes: "the jug is in your hands", done: (_p, _w, id) => vault().held === id, then: drop },
   { id: "lantern", how: "use", gated: "only after the switchboard puzzle", changes: "the pocket gains lamplight", done: () => pocket.has("lamplight") },

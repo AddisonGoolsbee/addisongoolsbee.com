@@ -2,7 +2,7 @@ import { siteAudio } from "../engine/audio/context";
 import { play } from "../engine/sound";
 
 export const TUNE = "/sounds/gnocchi.mp3";
-const GAIN = 0.7;
+const GAIN = 0.18;
 
 const owners = new Set<string>();
 const live = new Set<AudioBufferSourceNode>();

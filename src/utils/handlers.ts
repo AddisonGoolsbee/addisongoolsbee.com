@@ -9,9 +9,8 @@ import {
   setSecretMessageVisible,
 } from "./state";
 import { clearLooks, currentLooks, hideMoves, movesOn, setLooks, showMoves, toggleMoves, type Move } from "../secrets/look";
-import { HONK, honk } from "../secrets/honk";
+import { honk, quack } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
-import { sample } from "../engine/sound";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
@@ -124,18 +123,6 @@ export const PRINTER: Move[] = [{ channel: "persona", id: "printer", data: { nam
 export const sandwich = () => toggleMoves(SANDWICH());
 
 export const printer = () => showMoves(PRINTER);
-
-export const carbonara = async () => {
-  try {
-    const link = await decryptWithPassword(
-      "1fe475d0667b7aa49932d3dfb4e1b5763eb88d75f4405fc09dee131b5cc961e36366664c48a02435a0d4c089ba51aa1c573324f6e4253bc96fe2eda63dbb0b46a56c153cb8355c128cef057693c683df1622b3cc7c4fa9d4591b0b9945c1f838ca954b5508097dfca3a093206986bd2280505e40ce652ae3e77abf",
-      currentDecoderSecret()
-    );
-    window.open(link, "_blank");
-  } catch (error) {
-    console.error("Failed to unlock carbonara secret:", error);
-  }
-};
 
 const BLUR: Move = { channel: "filter", id: "blur" };
 let blurryFace: Promise<Move[]> | null = null;
@@ -252,9 +239,11 @@ export const kumquat = async () => {
     showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc, turn: true } }]);
     honk();
   } else {
-    sample(HONK, { gain: 0.5 });
+    quack();
   }
 };
+
+const GNOME_BLURB = "Howdy! My name is Suspicious Gnome. I was here the whole time. You just never looked down.";
 
 export const gnocchi = async () => {
   try {
@@ -262,7 +251,7 @@ export const gnocchi = async () => {
       "d812810726df0a7aaa9477aaa71132e40aa2c691fed5952fb139f85e7182edef644f5f6fafe5881ef3439df43adfaf68a819e18f272da6980cdeca72ac71b8ec1c24e8dfe615d2203e18aceb80a616064d2fe0b103d3317b88bfe495bfac32388c6ba87922e7f23252691d",
       currentDecoderSecret()
     );
-    const moves: Move[] = [{ channel: "persona", id: "tune", data: { portrait: newProfileSrc, sound: TUNE } }];
+    const moves: Move[] = [{ channel: "persona", id: "tune", data: { name: "Suspicious Gnome", blurb: GNOME_BLURB, portrait: newProfileSrc, sound: TUNE } }];
     toggleMoves(moves);
   } catch (error) {
     console.error("Failed to unlock gnocchi secret:", error);

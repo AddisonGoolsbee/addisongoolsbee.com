@@ -47,6 +47,8 @@ import { capsule, createTube } from "./tube";
 import { createVersionDoor, OPENING } from "./versionDoors";
 import { archiveVersions } from "./versions";
 import { edgeOpen } from "../../secrets/keys";
+import { lockOpen, release } from "../../pocket/locks";
+import { createLockSite } from "../../pocket/lockSite";
 import { counterUrl } from "../../utils/counter";
 
 export type Phase = "fall" | "walk" | "ride" | "leaving";
@@ -140,7 +142,10 @@ const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unknown, Place> {
   const { reduced: calm, camera, look, controls, interact } = ctx;
   const handoffIn = cold?.handoff ?? null;
-  if (handoffIn?.edge === "freight") sessionStorage.setItem("vault:solved", "1");
+  if (handoffIn?.edge === "freight") {
+    sessionStorage.setItem("vault:solved", "1");
+    release("vault-freight");
+  }
   let shell: Shell | null = null;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(palette.space, 9, 34);
@@ -759,7 +764,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
       grip: {
         motion: { kind: "slide", axis: new THREE.Vector3(0, 0, -1).applyAxisAngle(Y, cab.facing) },
         move(m) {
-          if (broken || !edgeOpen("freight", "vault")) return 0;
+          if (broken || !lockOpen("vault-freight")) return 0;
           pushed = Math.max(0, pushed + m);
           if (pushed > 0.12) {
             broken = true;
@@ -768,13 +773,24 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
           return m;
         },
         start() {
-          if (!broken && !edgeOpen("freight", "vault")) sfx("locked.clunk");
+          if (!broken && !lockOpen("vault-freight")) freightLock.use();
         },
         end: () => (pushed = 0),
       },
     },
   ];
   targets.forEach((t) => ctx.register(t));
+  const lockEye = new THREE.Vector3();
+  const freightLock = createLockSite({
+    id: "vault-freight",
+    parent: cabinet.group,
+    at: [CABINET.w * 0.3, CABINET.y0 + CABINET.h * 0.42, CABINET.front + 0.08],
+    size: 0.3,
+    register: ctx.register,
+    eye: () => camera.getWorldPosition(lockEye),
+    hovered: () => interact.hovered?.id,
+    calm,
+  });
   yield;
 
   let rewind = false;
@@ -951,7 +967,9 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     const near = Math.hypot(lc.x, lc.z - 0.8) < 4;
     if (!near) broken = false;
     shoved = pressing(cab, lc, CABINET.front, CABINET.w / 2) ? shoved + dt : 0;
-    if (shoved > 0.35) broken = true;
+    if (shoved > 0.35 && lockOpen("vault-freight")) broken = true;
+    else if (shoved > 0.35 && shoved - dt <= 0.35) freightLock.use();
+    freightLock.frame(dt);
     cabinet.update(dt, broken, time);
     const inside = Math.abs(lc.x) < CABINET.w / 2 && lc.z < -0.2;
     if (!inside) alighting = false;
@@ -1251,6 +1269,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     },
     pause: (hidden) => audio.pause(hidden),
     dispose() {
+      freightLock.dispose();
       pocket.at("vault:version-door", false);
       offWatch();
       grabber.release();

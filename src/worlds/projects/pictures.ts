@@ -46,11 +46,11 @@ export function drawCard(repo: Repo) {
   const rand = seeded(repo.name);
   g.fillStyle = palette.moonlit;
   g.fillRect(0, 0, CARD_W, CARD_H);
-  const cx = 70;
-  const cy = 70;
+  const cx = 50;
+  const cy = 52;
   const pts = Array.from({ length: 6 }, (_, i) => {
     const a = (i / 6) * Math.PI * 2 + rand() * 0.5;
-    const r = 34 + rand() * 10;
+    const r = 18 + rand() * 5;
     return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] as const;
   });
   const tint = new THREE.Color(languageColor(repo.language));
@@ -70,17 +70,24 @@ export function drawCard(repo: Repo) {
   g.beginPath();
   pts.forEach((p, i) => g[i ? "lineTo" : "moveTo"](...p));
   g.closePath();
-  g.lineWidth = 5;
+  g.lineWidth = 4;
   g.lineJoin = "round";
   g.strokeStyle = palette.ink;
   g.stroke();
   g.fillStyle = palette.muted;
-  g.font = "800 18px Nunito, sans-serif";
-  g.fillText((repo.language || "Code").toUpperCase(), 128, 78);
+  g.font = "800 17px Nunito, sans-serif";
+  g.fillText((repo.language || "Code").toUpperCase(), 86, 58);
+  let size = 50;
+  g.font = `600 ${size}px Fredoka, Nunito, sans-serif`;
+  while (size > 30 && g.measureText(repo.name).width > CARD_W - 64) g.font = `600 ${(size -= 2)}px Fredoka, Nunito, sans-serif`;
+  const names = wrapLines(g, repo.name, CARD_W - 64, 2);
+  g.fillStyle = palette.turquoise;
+  names.forEach((t, i) => g.fillText(t, 32, 82 + size + i * size * 1.05));
+  const top = 82 + size + (names.length - 1) * size * 1.05 + 36;
   g.fillStyle = palette.ink;
-  g.font = "600 25px Nunito, sans-serif";
-  const room = CARD_H * (1 - BAND) - 140;
-  wrapLines(g, repo.description || `${repo.commits.length} ${repo.commits.length === 1 ? "commit" : "commits"}`, CARD_W - 64, Math.max(1, Math.floor(room / 31))).forEach((t, i) => g.fillText(t, 32, 152 + i * 31));
+  g.font = "600 21px Nunito, sans-serif";
+  const room = CARD_H * (1 - BAND) - top;
+  if (repo.description && room > 20) wrapLines(g, repo.description, CARD_W - 64, Math.floor(room / 26)).forEach((t, i) => g.fillText(t, 32, top + i * 26));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -109,7 +116,7 @@ export function createPictures(
   const cards: number[] = [];
   let fontsReady = false;
   let alive = true;
-  void Promise.all(["600 25px Nunito", "800 18px Nunito"].map((f) => document.fonts.load(f))).then(() => (fontsReady = true));
+  void Promise.all(["600 50px Fredoka", "600 21px Nunito", "800 17px Nunito"].map((f) => document.fonts.load(f))).then(() => (fontsReady = true));
 
   const shown = (r: Resident) => r.large ?? r.tile;
 

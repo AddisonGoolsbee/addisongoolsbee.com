@@ -554,6 +554,32 @@ img[data-turned] {
   animation-iteration-count: infinite;
 }
 
+.hand-constellation {
+  position: absolute;
+  top: 8px;
+  left: 64px;
+  height: 62px;
+  overflow: visible;
+}
+
+@media (min-width: 640px) {
+  .hand-constellation {
+    top: 1.6vh;
+    left: 50%;
+    height: clamp(76px, 10.5vh, 190px);
+    translate: -50% 0;
+  }
+}
+
+.shooting-star {
+  position: absolute;
+  height: 2px;
+  border-radius: 1px;
+  background: theme(colors.starlight);
+  transform-origin: left center;
+  opacity: 0;
+}
+
 @keyframes star-swell {
   0%,
   100% {

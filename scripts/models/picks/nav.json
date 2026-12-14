@@ -1,0 +1,5 @@
+{
+ "station": [
+  { "name": "nav-desk", "path": "36.1", "inplace": true, "dist": 1.5 }
+ ]
+}
