@@ -1,7 +1,7 @@
 import { sfx } from "../../../../engine/sound";
 import { palette, ramps } from "../../../../palette";
 import type { ArcadeMount } from "../../types";
-import { BLOWN, FLAG, Field, LIVES, OPEN, PENALTY, SIZES, type FieldEvent, type SizeId } from "./rules";
+import { BLOWN, BOARDS, dayOf, FLAG, Field, HIDDEN, LIVES, OPEN, PENALTY, type FieldEvent, type SizeId } from "./rules";
 
 type Mode = "menu" | "play" | "over" | "won";
 type Ctx = CanvasRenderingContext2D;
@@ -9,7 +9,7 @@ type Ctx = CanvasRenderingContext2D;
 const FONT = "Fredoka, Nunito, ui-rounded, sans-serif";
 const HOLD = 0.35;
 const NUMBER = ["", palette.turquoise, palette["plum-deep"], palette.berry, palette.ink, palette["gold-deep"], palette["lagoon-deep"], palette.muted, palette.dusk];
-const bestKey = (id: SizeId) => `arcade:minesweeper:best:${id}`;
+const bestKey = (id: SizeId) => `arcade:minesweeper:best:${id === "daily" ? `daily:${dayOf(new Date())}` : id}`;
 const readBest = (id: SizeId) => Number(localStorage.getItem(bestKey(id))) || 0;
 
 const backOut = (k: number) => {
@@ -52,7 +52,7 @@ const mount: ArcadeMount = (root, host) => {
   let mode: Mode = "menu";
   let paused = false;
   let sel = 1;
-  let field = new Field(SIZES[sel]);
+  let field = new Field(BOARDS[sel]);
   let cursor = { x: 4, y: 4 };
   let showCursor = false;
   let flagMode = false;
@@ -65,6 +65,7 @@ const mount: ArcadeMount = (root, host) => {
   let openAt = new Float32Array(field.w * field.h);
   let flagAt = new Float32Array(field.w * field.h);
   const bits: Bit[] = [];
+  const notes: { at: number; value: number }[] = [];
   let raf = 0;
   let last = 0;
   let frames = 0;
@@ -117,12 +118,15 @@ const mount: ArcadeMount = (root, host) => {
     return { x, y, cell, bw, bh, pad, top };
   };
 
+  const spot = (L: ReturnType<typeof layout>, fx: number, fy: number) => [L.x + fx * L.cell, L.y + fy * L.cell] as const;
+
   const cards = () => {
-    const cw = Math.min(170 * u, (w - 48 * u) / 3);
-    const ch = 104 * u;
+    const n = BOARDS.length;
     const gap = 12 * u;
-    const x0 = w / 2 - (cw * 3 + gap * 2) / 2;
-    return SIZES.map((s, i) => ({ s, i, x: x0 + i * (cw + gap), y: h * 0.4, w: cw, h: ch }));
+    const cw = Math.min(150 * u, (w - 32 * u - gap * (n - 1)) / n);
+    const ch = 140 * u;
+    const x0 = w / 2 - (cw * n + gap * (n - 1)) / 2;
+    return BOARDS.map((s, i) => ({ s, i, x: x0 + i * (cw + gap), y: h * 0.34, w: cw, h: ch }));
   };
 
   const cardButtons = () => {
@@ -137,7 +141,7 @@ const mount: ArcadeMount = (root, host) => {
 
   const begin = (i: number) => {
     sel = i;
-    field = new Field(SIZES[sel]);
+    field = BOARDS[sel].id === "daily" ? Field.daily(dayOf(new Date())) : new Field(BOARDS[sel]);
     openAt = new Float32Array(field.w * field.h).fill(-1);
     flagAt = new Float32Array(field.w * field.h).fill(-1);
     cursor = { x: Math.floor(field.w / 2), y: Math.floor(field.h / 2) };
@@ -148,6 +152,7 @@ const mount: ArcadeMount = (root, host) => {
     flagMode = false;
     since = 0;
     bits.length = 0;
+    notes.length = 0;
     sfx("arcade.start");
   };
 
@@ -173,11 +178,18 @@ const mount: ArcadeMount = (root, host) => {
       if (e.kind === "open") {
         const fx = e.from % field.w;
         const fy = Math.floor(e.from / field.w);
+        let far = 0;
         for (const i of e.cells) {
           const d = Math.hypot((i % field.w) - fx, Math.floor(i / field.w) - fy);
+          far = Math.max(far, d);
           openAt[i] = clock + (calm ? 0 : Math.min(0.6, d * 0.022));
         }
-        sfx(e.cells.length > 6 ? "arcade.pickup" : "arcade.hit", { value: Math.min(5, Math.floor(e.cells.length / 8)) });
+        if (e.cells.length > 6) {
+          sfx("arcade.pickup", { value: Math.min(5, Math.floor(e.cells.length / 12)) });
+          const span = calm ? 0 : Math.min(0.6, far * 0.022);
+          const steps = Math.min(6, Math.floor(e.cells.length / 6));
+          for (let k = 1; k <= steps; k++) notes.push({ at: clock + (span * k) / steps, value: k });
+        } else sfx("arcade.hit", { value: e.cells.length });
       } else if (e.kind === "flag") {
         flagAt[e.cell] = clock;
         sfx("arcade.move", { value: e.on ? 2 : -2 });
@@ -191,9 +203,8 @@ const mount: ArcadeMount = (root, host) => {
           shake = 10 * u;
           flash = 1;
         }
-        const x = L.x + ((e.cell % field.w) + 0.5) * L.cell;
-        const y = L.y + (Math.floor(e.cell / field.w) + 0.5) * L.cell;
-        burst(12, x, y, [palette.berry, palette.ink, palette.gold], 220 * u);
+        const [x, y] = spot(L, e.cell % field.w, Math.floor(e.cell / field.w));
+        burst(12, x + L.cell / 2, y + L.cell / 2, [palette.berry, palette.ink, palette.gold], 220 * u);
       } else if (e.kind === "over") {
         mode = "over";
         since = 0;
@@ -207,7 +218,7 @@ const mount: ArcadeMount = (root, host) => {
         best = readBest(field.size.id);
         host.submit(e.score);
         sfx(fresh ? "arcade.level" : "arcade.win");
-        if (fresh) setTimeout(() => sfx("arcade.win"), 200);
+        if (fresh) notes.push({ at: clock + 0.2, value: -1 });
         burst(70, L.x + L.bw / 2, L.y + L.bh / 2, [palette.gold, palette.lagoon, palette.cream, palette.berry, palette.seafoam], 420 * u);
       }
     }
@@ -275,7 +286,7 @@ const mount: ArcadeMount = (root, host) => {
     if (mode === "menu") {
       if (move) {
         e.preventDefault();
-        sel = (sel + (move[0] || move[1]) + SIZES.length) % SIZES.length;
+        sel = (sel + (move[0] || move[1]) + BOARDS.length) % BOARDS.length;
         sfx("arcade.move");
       } else if (PRIMARY.has(e.code)) {
         e.preventDefault();
@@ -458,8 +469,9 @@ const mount: ArcadeMount = (root, host) => {
       for (let x = 0; x < field.w; x++) {
         const i = y * field.w + x;
         const s = field.state[i];
-        const px = L.x + x * c + g / 2;
-        const py = L.y + y * c + g / 2;
+        const [ox, oy] = spot(L, x, y);
+        const px = ox + g / 2;
+        const py = oy + g / 2;
         const cs = c - g;
         const at = openAt[i];
         if (s === OPEN && at >= 0 && clock < at) {
@@ -490,9 +502,18 @@ const mount: ArcadeMount = (root, host) => {
           drawFlag(px + cs / 2, py + cs / 2, cs, tilt);
         } else if (over && field.mine[i]) drawMine(px + cs / 2, py + cs / 2, cs, true);
       }
+    if (field.start !== null && field.phase === "ready" && mode === "play" && field.state[field.start] === HIDDEN) {
+      const k = calm ? 0 : (Math.sin(clock * 5) + 1) * 0.5;
+      const [px, py] = spot(L, field.start % field.w, Math.floor(field.start / field.w));
+      const grow = c * 0.08 * k;
+      ctx.beginPath();
+      ctx.roundRect(px - grow, py - grow, c + grow * 2, c + grow * 2, c * 0.24);
+      ctx.strokeStyle = palette.gold;
+      ctx.lineWidth = Math.max(3, c * 0.1);
+      ctx.stroke();
+    }
     if (showCursor && mode === "play" && !paused) {
-      const px = L.x + cursor.x * c;
-      const py = L.y + cursor.y * c;
+      const [px, py] = spot(L, cursor.x, cursor.y);
       ring(px - 1, py - 1, c + 2, c + 2, c * 0.22);
     }
   };
@@ -527,7 +548,8 @@ const mount: ArcadeMount = (root, host) => {
   const drawHud = () => {
     const y = 24 * u;
     for (let k = 0; k < LIVES; k++) drawHeart(24 * u + k * 30 * u, y, 11 * u, k < field.lives);
-    text(`${Math.floor(field.time + field.penalty)} s`, w / 2, y, 24 * u, palette.starlight, "center", 600);
+    if (field.start !== null && field.phase === "ready") text("Start on the gold square", w / 2, y, 16 * u, palette.gold, "center", 600);
+    else text(`${Math.floor(field.time + field.penalty)} s`, w / 2, y, 24 * u, palette.starlight, "center", 600);
     if (field.penalty) text(`+${field.penalty}`, w / 2 + 48 * u, y + 1 * u, 14 * u, palette.berry, "left", 700);
     const left = field.mines - field.flags;
     text(String(left), w - 16 * u, y, 22 * u, palette.starlight, "right", 600);
@@ -545,6 +567,27 @@ const mount: ArcadeMount = (root, host) => {
     }
   };
 
+  const drawMini = (b: (typeof BOARDS)[number], cx: number, cy: number, mw: number, mh: number, on: boolean) => {
+    const c = Math.min(mw / b.w, mh / b.h);
+    const bw = c * b.w;
+    const bh = c * b.h;
+    const x0 = cx - bw / 2;
+    const y0 = cy - bh / 2;
+    rr(x0 - 3 * u, y0 - 3 * u, bw + 6 * u, bh + 6 * u, 6 * u, palette.turquoise);
+    const wave = calm || !on ? -1 : (clock * 14) % (b.w + b.h + 8);
+    for (let y = 0; y < b.h; y++)
+      for (let x = 0; x < b.w; x++) {
+        const lit = Math.abs(x + y - wave) < 1.5;
+        ctx.fillStyle = lit ? palette.seafoam : (x + y) % 2 ? palette.lagoon : palette["lagoon-deep"];
+        ctx.fillRect(x0 + x * c + 0.5, y0 + y * c + 0.5, c - 1, c - 1);
+      }
+    if (b.id === "daily") {
+      ctx.strokeStyle = palette.gold;
+      ctx.lineWidth = Math.max(2, c * 0.35);
+      ctx.strokeRect(x0 + 5 * c, y0 + 4 * c, c * 2, c * 2);
+    }
+  };
+
   const drawMenu = () => {
     text("Minesweeper", w / 2, h * 0.12, 40 * u, palette.moonlit, "center", 600);
     text(`Three hearts a board. A mine costs one and ${PENALTY} seconds.`, w / 2, h * 0.12 + 40 * u, 15 * u, palette.seafoam, "center", 500);
@@ -552,14 +595,16 @@ const mount: ArcadeMount = (root, host) => {
       const on = c.i === sel;
       const lift = on && !calm ? -3 * u : 0;
       rr(c.x, c.y + lift, c.w, c.h, 16 * u, palette.moonlit);
-      rr(c.x, c.y + lift, c.w, 8 * u, 4 * u, on ? palette.berry : palette.turquoise);
       if (on) ring(c.x, c.y + lift, c.w, c.h, 16 * u);
-      text(c.s.label, c.x + c.w / 2, c.y + lift + 30 * u, 22 * u, palette.ink, "center", 600);
-      text(`${c.s.w} × ${c.s.h} · ${c.s.mines} mines`, c.x + c.w / 2, c.y + lift + 56 * u, 12 * u, palette.muted, "center", 600);
+      text(c.s.label, c.x + c.w / 2, c.y + lift + 24 * u, 22 * u, palette.ink, "center", 600);
+      drawMini(c.s, c.x + c.w / 2, c.y + lift + 70 * u, c.w - 28 * u, 52 * u, on);
+      text(`${c.s.w} × ${c.s.h} · ${c.s.mines} mines`, c.x + c.w / 2, c.y + lift + 110 * u, 12 * u, palette.muted, "center", 600);
       const b = readBest(c.s.id);
-      text(b ? `Best ${b} s` : "No best yet", c.x + c.w / 2, c.y + lift + 80 * u, 14 * u, b ? palette.turquoise : palette.muted, "center", 700);
+      if (b) text(`Best ${b} s`, c.x + c.w / 2, c.y + lift + 127 * u, 13 * u, palette.turquoise, "center", 700);
+      else if (c.s.id === "daily") text("Same board all day", c.x + c.w / 2, c.y + lift + 127 * u, 11 * u, palette["gold-deep"], "center", 700);
     }
-    text(touch ? "Tap a board to start" : "← → pick a board · Space or click to start", w / 2, h * 0.4 + 128 * u, 14 * u, palette.gold, "center", 600);
+    const last = cards()[BOARDS.length - 1];
+    text(touch ? "Tap a board to start" : "← → pick a board · Space or click to start", w / 2, last.y + last.h + 24 * u, 14 * u, palette.gold, "center", 600);
   };
 
   const drawCard = () => {
@@ -584,7 +629,7 @@ const mount: ArcadeMount = (root, host) => {
       for (const s of field.state) if (s === OPEN) open++;
       const pct = Math.floor((100 * open) / (field.w * field.h - field.mines));
       text(`${pct}% cleared`, 0, -6 * u, 36 * u, palette.ink, "center", 600);
-      text(best ? `Best ${best} s` : "No best yet", 0, 30 * u, 15 * u, palette.muted, "center", 700);
+      if (best) text(`Best ${best} s`, 0, 30 * u, 15 * u, palette.muted, "center", 700);
     }
     ctx.restore();
     if (sc < 0.95) return;
@@ -641,14 +686,15 @@ const mount: ArcadeMount = (root, host) => {
     const data: Record<string, string> = {
       grid: `${Math.round(L.x)},${Math.round(L.y)},${L.cell}`,
       state: paused ? "paused" : mode,
-      size: SIZES[sel].id,
+      size: BOARDS[sel].id,
       lives: String(field.lives),
       time: String(Math.floor(field.time + field.penalty)),
       cursor: `${cursor.x},${cursor.y}`,
       board: field.board(),
       mines: String(field.mines),
       flagMode: String(flagMode),
-      best: String(readBest(SIZES[sel].id) || ""),
+      best: String(readBest(BOARDS[sel].id) || ""),
+      start: field.start === null ? "" : String(field.start),
       frame: String(frames),
     };
     for (const [k, v] of Object.entries(data)) if (el.dataset[k] !== v) el.dataset[k] = v;
@@ -686,6 +732,11 @@ const mount: ArcadeMount = (root, host) => {
     if (!paused) {
       clock += dt;
       since += dt;
+      while (notes.length && notes[0].at <= clock) {
+        const n = notes.shift()!;
+        if (n.value < 0) sfx("arcade.win");
+        else sfx("arcade.hit", { value: n.value });
+      }
       if (mode === "play") field.advance(dt);
       shake *= Math.exp(-dt * 12);
       flash *= Math.exp(-dt * 6);

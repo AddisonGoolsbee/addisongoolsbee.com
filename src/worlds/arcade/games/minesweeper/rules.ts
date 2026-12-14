@@ -1,4 +1,4 @@
-export type SizeId = "small" | "medium" | "large";
+export type SizeId = "small" | "medium" | "large" | "daily";
 export type Phase = "ready" | "play" | "over" | "won";
 
 export interface Size {
@@ -15,7 +15,23 @@ export const SIZES: readonly Size[] = [
   { id: "large", label: "Large", w: 24, h: 16, mines: 72 },
 ];
 
-export const sizeOf = (id: SizeId) => SIZES.find((s) => s.id === id)!;
+export const DAILY: Size = { id: "daily", label: "Today", w: 16, h: 12, mines: 30 };
+export const BOARDS: readonly Size[] = [...SIZES, DAILY];
+
+export const sizeOf = (id: SizeId) => BOARDS.find((s) => s.id === id)!;
+
+export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function seeded(text: string) {
+  let a = 2166136261;
+  for (let i = 0; i < text.length; i++) a = Math.imul(a ^ text.charCodeAt(i), 16777619);
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export const LIVES = 3;
 export const PENALTY = 10;
@@ -41,6 +57,7 @@ export class Field {
   readonly state: Uint8Array;
   readonly count: Uint8Array;
   phase: Phase = "ready";
+  start: number | null = null;
   lives = LIVES;
   time = 0;
   penalty = 0;
@@ -58,6 +75,41 @@ export class Field {
     this.mine = new Uint8Array(n);
     this.state = new Uint8Array(n);
     this.count = new Uint8Array(n);
+  }
+
+  static daily(day: string) {
+    const f = new Field(DAILY, seeded(`minesweeper:${day}`));
+    f.layAll();
+    return f;
+  }
+
+  private layAll() {
+    for (let k = 0; k < this.mines; k++) {
+      let i: number;
+      do i = Math.floor(this.rnd() * this.mine.length);
+      while (this.mine[i]);
+      this.mine[i] = 1;
+    }
+    this.countAll();
+    let bestSize = 0;
+    const seen = new Uint8Array(this.mine.length);
+    for (let i = 0; i < this.mine.length; i++) {
+      if (seen[i] || this.mine[i] || this.count[i]) continue;
+      let size = 0;
+      const stack = [i];
+      seen[i] = 1;
+      while (stack.length) {
+        const j = stack.pop()!;
+        size++;
+        if (this.count[j]) continue;
+        for (const k of this.neighbours(j)) if (!seen[k] && !this.mine[k]) (seen[k] = 1), stack.push(k);
+      }
+      if (size > bestSize) (bestSize = size), (this.start = i);
+    }
+  }
+
+  private countAll() {
+    for (let i = 0; i < this.mine.length; i++) this.count[i] = this.neighbours(i).reduce((a, j) => a + this.mine[j], 0);
   }
 
   get score() {
@@ -97,7 +149,7 @@ export class Field {
       [pool[k], pool[j]] = [pool[j], pool[k]];
       this.mine[pool[k]] = 1;
     }
-    for (let i = 0; i < this.mine.length; i++) this.count[i] = this.neighbours(i).reduce((a, j) => a + this.mine[j], 0);
+    this.countAll();
     this.phase = "play";
   }
 
@@ -143,7 +195,8 @@ export class Field {
   }
 
   reveal(i: number) {
-    if (this.phase === "ready") this.lay(i);
+    if (this.phase === "ready" && this.start !== null) this.phase = "play";
+    else if (this.phase === "ready") this.lay(i);
     if (this.phase !== "play" || this.state[i] !== HIDDEN) return;
     this.open([i], i);
   }
