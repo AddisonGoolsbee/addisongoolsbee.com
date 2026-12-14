@@ -148,6 +148,24 @@ test.describe("the raw site", () => {
     await expect.poll(() => heldKeys(page)).toContain("cord");
   });
 
+  test("the 1,600 rung persona has its own word that waits for the claps and brings it back after the reset word", async ({ page }) => {
+    await openHome(page);
+    await say(page, word("speed-clapper"));
+    await expect(bottomMessage(page)).toHaveText("Not yet.");
+    await expect(nameEl(page)).not.toHaveText("Speed Clapper");
+    await page.evaluate(() => {
+      localStorage.setItem("high-fives", "1600");
+      localStorage.setItem("high-fives-seal", (1601 * 7919).toString(36));
+      localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["high-five-25", "high-five-100", "high-five-400", "high-five-1600"], held: null }));
+    });
+    await openHome(page, "/", "Speed Clapper");
+    await say(page, word("normalize"));
+    await expect(nameEl(page)).not.toHaveText("Speed Clapper");
+    await say(page, word("speed-clapper"));
+    await expect(nameEl(page)).toHaveText("Speed Clapper");
+    await expect(page.getByTestId("blurb-start")).toContainText("I clap 19.5 times a second");
+  });
+
   test("a first timer who never opened the secrets page still hears about the new way in", async ({ page }) => {
     await openHome(page);
     await expect.poll(() => page.evaluate(() => localStorage.getItem("pocket"))).toBeNull();

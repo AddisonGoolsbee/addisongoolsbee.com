@@ -67,6 +67,10 @@ export const WORDS: Record<string, () => void> = {
   invert: flip({ channel: "filter", id: "invert" }),
   gnome: flip({ channel: "marks", id: "gnome" }),
   skein: () => void import("./spots/skein").then((m) => m.migrate()),
+  "speed-clapper": () =>
+    void import("../features/speedclap/constants").then((c) =>
+      toggleMoves([{ channel: "persona", id: c.SPEED_CLAPPER, data: { name: "Speed Clapper", blurb: c.SPEED_CLAPPER_BLURB, portrait: c.SPEED_CLAP_GIF } }]),
+    ),
   spectrogram: () => {
     pocket.unlock("party-blob");
     setPartyModeActive(true);
@@ -161,6 +165,7 @@ const NAMES: Record<string, string> = {
   belly: "Blackmail",
   spectrogram: "Seen, Not Heard",
   skein: "Migration",
+  "speed-clapper": "Encore",
   super: "The Last One",
   "cookie-1": "First Cookie",
   "cookie-2": "Second Cookie",
