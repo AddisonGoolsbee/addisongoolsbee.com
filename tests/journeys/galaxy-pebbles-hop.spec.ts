@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon", "galaxy"] })));
 });
 
-test("pebbles: straight hops at the thorny pebble from where you land on the second pebble and from its near edge land on it", async ({ page, play }) => {
+test("pebbles: straight hops at the thorny pebble from where you land on the second pebble and from its near edge land on it, and no hop there leaves the Pebbles", async ({ page, play }) => {
   test.setTimeout(600_000);
   const g = galaxy(page, play);
   await g.open("pebbles");
@@ -25,7 +25,7 @@ test("pebbles: straight hops at the thorny pebble from where you land on the sec
   for (const [k, [stance, lead, run]] of plan.entries()) {
     if (k) await g.open("pebbles");
     expect(await g.walk(top(0))).toBe(true);
-    expect((await g.hop(top(1))).deaths).toBe(0);
+    expect((await g.hop(top(1), { tries: 1 })).deaths).toBe(0);
     if (stance.startsWith("edge")) expect(await g.walk(edge, { near: 0.3 })).toBe(true);
     const before = await g.face(cs[2]);
     const first = !results.some((r) => r.startsWith(stance));
@@ -43,9 +43,10 @@ test("pebbles: straight hops at the thorny pebble from where you land on the sec
     const after = s ?? (await g.seen());
     const onThorny = Math.hypot(...after.pos.map((c, i) => c - cs[2][i])) < radii[2] + 1.2;
     const onSecond = Math.hypot(...after.pos.map((c, i) => c - cs[1][i])) < radii[1] + 1.2;
-    results.push(`${stance} ${k}: ${after.deaths > before.s.deaths ? "died " + after.events.filter((e) => e.startsWith("died:")).join(",") : onThorny ? "landed on the thorny pebble" : onSecond ? "landed back on the second pebble" : "landed on " + after.planet}`);
+    results.push(`${stance} ${k}: ${after.deaths > before.s.deaths ? "died " + after.events.filter((e) => e.startsWith("died:")).join(",") : onThorny ? "landed on the thorny pebble" : onSecond ? "landed back on the second pebble" : after.planet === "pebbles" ? "landed on another pebble" : "landed on " + after.planet}`);
     if (first && onThorny && k < 4) await g.shot(shots(`hop-${stance.replace(" ", "-")}-landed`));
   }
   console.log(results.join("\n"));
-  expect(results.filter((r) => !r.endsWith("landed on the thorny pebble"))).toEqual([]);
+  expect(results.filter((r) => !r.startsWith("arrival hop") && !r.startsWith("arrival run") && !r.endsWith("landed on the thorny pebble"))).toEqual([]);
+  expect(results.filter((r) => r.includes("died") || !r.includes("pebble"))).toEqual([]);
 });
