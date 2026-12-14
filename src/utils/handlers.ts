@@ -16,6 +16,7 @@ import { sample } from "../engine/sound";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
+import { portraitHidesImage, portraitMoving } from "../features/portrait/ParticlePortrait";
 
 
 const portraitLayers = () => document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]');
@@ -25,26 +26,45 @@ const arrive = () =>
     el.classList.add("animate-slide-up");
   });
 
+const formed = () =>
+  new Promise<void>((resolve) => {
+    const check = () => (portraitHidesImage() && portraitMoving() ? requestAnimationFrame(check) : resolve());
+    check();
+  });
+
+const hideRider = (el: HTMLElement) => {
+  delete el.dataset.settled;
+  el.classList.add("opacity-0");
+};
+
 let swapping = 0;
 
 export const showPortraitNow = (src: string) => {
-  swapping++;
+  const my = ++swapping;
+  const portraitSwap = beginPortraitSwap(src);
   setProfileSrc(src);
   portraitLayers().forEach((el) => {
-    el.classList.remove("animate-slide-down-out");
+    el.classList.remove("animate-slide-down-out", "animate-slide-up");
+    if (portraitSwap && el.hasAttribute("data-rides")) return hideRider(el);
     el.classList.add("animate-slide-up");
     el.dataset.settled = "";
   });
+  void portraitSwap
+    ?.finish()
+    .then(formed)
+    .then(() => my === swapping && arrive());
 };
 
 export const setProfileImage = async (newSrc: string) => {
   if (newSrc === profileSrc()) return;
   const my = ++swapping;
+  const faceted = portraitHidesImage();
   const portraitSwap = beginPortraitSwap(newSrc);
   const leaving = portraitLayers();
   leaving.forEach((el) => {
-    delete el.dataset.settled;
     el.classList.remove("animate-slide-up");
+    if (faceted && el.hasAttribute("data-rides")) return hideRider(el);
+    delete el.dataset.settled;
     el.classList.add("animate-slide-down-out");
   });
   const out = [...leaving].flatMap((el) => el.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideDownOut")));
@@ -64,6 +84,7 @@ export const setProfileImage = async (newSrc: string) => {
   );
   if (my !== swapping) return;
   await portraitSwap?.finish();
+  await formed();
   if (my !== swapping) return;
   arrive();
 };
