@@ -1,6 +1,7 @@
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
 import { showMoves } from "../../secrets/look";
+import { awardTrophy } from "../../trophies";
 import { showSecretMessage } from "../../utils/handlers";
 
 export const JUGGLE_LADDER = [25, 100, 400, 1000] as const;
@@ -36,8 +37,7 @@ const RUNGS: Record<JuggleRung, { name: string; blurb: string; message: string; 
     name: "Master Juggler",
     blurb: "A thousand juggles. The plaque says so.",
     message: "You got the Master Juggler plaque",
-    // TODO(trophy merge): register MASTER_JUGGLER in src/trophies/registry.ts and call awardTrophy(MASTER_JUGGLER) here.
-    give: () => {},
+    give: () => void awardTrophy(MASTER_JUGGLER),
   },
 };
 
