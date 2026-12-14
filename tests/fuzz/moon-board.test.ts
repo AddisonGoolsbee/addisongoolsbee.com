@@ -9,7 +9,7 @@ import { awayFromMoonlet, moon, openMoon } from "./places/moon";
 const v = (a: readonly number[]) => new Vector3(a[0], a[1], a[2]);
 const moonlet = () => (window as unknown as { __moon: { moonlet(): number[] } }).__moon.moonlet();
 
-const board = (lead: number, chase = true) => {
+const board = (lead: number, chase = true, tap = false) => {
   localStorage.clear();
   sessionStorage.clear();
   const p = openMoon(1);
@@ -35,11 +35,14 @@ const board = (lead: number, chase = true) => {
     return [];
   });
   let jumped = 0;
-  const rode = w.wait(3, () => p.status!().riding === "true", () => {
+  let air = false;
+  if (tap) w.face(v(moonlet()), false);
+  const rode = w.wait(3, () => p.status!().riding === "true" || (tap && air && p.status!().grounded === "true"), () => {
     jumped++;
-    w.face(chase ? v(moonlet()) : low, false);
-    return jumped > 12 && jumped < 16 ? ["KeyW", "Space"] : ["KeyW"];
-  });
+    air ||= jumped > 12 && p.status!().grounded !== "true";
+    if (!tap) w.face(chase ? v(moonlet()) : low, false);
+    return tap ? (jumped === 12 ? ["KeyW", "Space"] : ["KeyW"]) : jumped > 12 && jumped < 16 ? ["KeyW", "Space"] : ["KeyW"];
+  }) && p.status!().riding === "true";
   const result = { lead, onStep, ready, rode, eta: eta().toFixed(2), lift: (p.state()!.feet.length() - top.length()).toFixed(2), grounded: p.status!().grounded };
   p.dispose();
   return result;
@@ -52,5 +55,13 @@ describe("moon moonlet boarding", () => {
     console.log("board", JSON.stringify(runs));
     expect(runs.every((r) => r.onStep && r.ready)).toBe(true);
     expect(runs.filter((r) => r.rode).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("a short run and one tap of jump toward it, with no steering after, lands on it whenever you go from 0.2 to 2.6 s before it reaches its low point", () => {
+    const leads = [0.2, 0.7, 1.2, 1.7, 2.2, 2.6];
+    const runs = leads.map((l) => board(l, false, true));
+    console.log("board tap", JSON.stringify(runs));
+    expect(runs.every((r) => r.onStep && r.ready)).toBe(true);
+    expect(runs.filter((r) => r.rode).length).toBeGreaterThanOrEqual(5);
   });
 });
