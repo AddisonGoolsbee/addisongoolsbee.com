@@ -122,7 +122,10 @@ function View(props: { opening: Opening; close: () => void }) {
             <Picture />
           </div>
           <div class="nb-pc-face nb-pc-back paper" data-testid="neighbor-postcard-back">
-            <p class="nb-pc-message font-display">{POSTCARD_TEXT.message}</p>
+            <div class="nb-pc-words">
+              <p class="nb-pc-message font-display">{POSTCARD_TEXT.message}</p>
+              <p class="nb-pc-door">{POSTCARD_TEXT.door}</p>
+            </div>
             <i class="nb-pc-rule" />
             <div class="nb-pc-addr">
               <div class="nb-pc-stamp">

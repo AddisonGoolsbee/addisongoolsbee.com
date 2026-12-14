@@ -244,6 +244,8 @@ const galaxyEntries: Entry[] = [
     ["orrery:chime", "feedback"],
     ["divot:hit:putt", "feedback"],
     ["divot:hit:drive", "feedback"],
+    ["divot:lamp", "tick"],
+    ["divot:gate", "tick"],
   ] as [string, Category][]).map(([e, c]) => galaxyOf(e, c, (s) => s.cue(e))),
 ];
 
