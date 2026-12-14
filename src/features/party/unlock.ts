@@ -2,7 +2,6 @@ import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { hasKey } from "../../secrets/keys";
 import { RESET_EVENT } from "../../secrets/resetEvent";
 import { myHighFives, readHighFives } from "../../secrets/spots/highfives";
-import { showSecretMessage } from "../../utils/handlers";
 
 export const PARTY_HIGH_FIVES = 400;
 export const partyUnlocked = () => myHighFives() >= PARTY_HIGH_FIVES;
@@ -21,7 +20,6 @@ createRoot(() =>
       partyUnlocked,
       (now, was) => {
         if (!now || was || hasKey("party")) return;
-        showSecretMessage("Party mode unlocked");
         setArrived(true);
       },
       { defer: true },

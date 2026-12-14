@@ -28,7 +28,7 @@ const counting = (count: number) => rung(count, `${count.toLocaleString("en-US")
 export const LADDER: readonly Rung[] = [
   rung(25, "Clappy Plant", "Twenty five high fives grew a plant.", { message: "You got the Clappy Plant" }),
   rung(100, "Jukebox", "A hundred high fives bought the music."),
-  rung(400, "Party mode unlocked", "Four hundred high fives got you into the party."),
+  rung(400, "Party mode unlocked", "Four hundred high fives got you into the party.", { message: "Party mode unlocked" }),
   rung(1600, "Speed Clapper", "Sixteen hundred high fives."),
   rung(6400, "6,400 High Fives", "Sixty four hundred high fives, and a hand to help.", {
     message: "You got the Auto Clapper",
