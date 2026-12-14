@@ -10,6 +10,7 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { PUFFBALL, SPRIG, WICK } from "../../src/worlds/galaxy/layout";
 import { BORE_AXIS, ROUND, postAngle, roundDir } from "../../src/worlds/galaxy/planets/wick";
+import { BLINK, blinkAt } from "../../src/worlds/galaxy/planets/blink";
 import { ACORN, STUMP, TRACK, podAt, trackDir } from "../../src/worlds/galaxy/planets/sprig";
 import { LOG, RADII, logEnds, logTop, pebbleCenters } from "../../src/worlds/galaxy/planets/pebbles";
 import { islandFrame } from "../../src/worlds/galaxy/planets/puffball";
@@ -117,6 +118,17 @@ describe("Sprig's moons", () => {
   it("the acorn is out of reach of a plain jump but caught from the stump", () => {
     expect(jumpFrom(c.clone().addScaledVector(up.clone().applyAxisAngle(new Vector3(0, 1, 0), 1.1 / r), r), up)).not.toBe("sprig-acorn");
     expect(jumpFrom(c.clone().addScaledVector(up, r + STUMP.height), up)).toBe("sprig-acorn");
+  });
+
+  it("a high jump from the ground still reaches Blink as it passes over", () => {
+    const s = setup();
+    const lead = blinkAt(BLINK.speed * 0.8).sub(c).normalize();
+    s.runtime.land({ at: c.clone().addScaledVector(lead, r), up: lead });
+    s.tick({}, 6);
+    s.tick({ crouch: true }, 6);
+    s.tick({ jump: true, crouch: true }, 30);
+    for (let i = 0; i < 150 && !(s.character.grounded && i > 5); i++) s.tick();
+    expect(s.on()).toBe("blink");
   });
 
   it("a timed jump off the acorn rides a pod that drops you on the crate", () => {
