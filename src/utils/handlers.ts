@@ -244,13 +244,15 @@ export const kumquat = async () => {
   }
 };
 
+const GNOME_BLURB = "Howdy! My name is Suspicious Gnome. I was here the whole time. You just never looked down.";
+
 export const gnocchi = async () => {
   try {
     const newProfileSrc = await decryptWithPassword(
       "d812810726df0a7aaa9477aaa71132e40aa2c691fed5952fb139f85e7182edef644f5f6fafe5881ef3439df43adfaf68a819e18f272da6980cdeca72ac71b8ec1c24e8dfe615d2203e18aceb80a616064d2fe0b103d3317b88bfe495bfac32388c6ba87922e7f23252691d",
       currentDecoderSecret()
     );
-    const moves: Move[] = [{ channel: "persona", id: "tune", data: { portrait: newProfileSrc, sound: TUNE } }];
+    const moves: Move[] = [{ channel: "persona", id: "tune", data: { name: "Suspicious Gnome", blurb: GNOME_BLURB, portrait: newProfileSrc, sound: TUNE } }];
     toggleMoves(moves);
   } catch (error) {
     console.error("Failed to unlock gnocchi secret:", error);
