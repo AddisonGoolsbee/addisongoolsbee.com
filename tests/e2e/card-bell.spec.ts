@@ -31,16 +31,15 @@ async function knockLoose(page: Page) {
   await move("mousePressed", moon.x, moon.y);
   for (let i = 1; i <= 8; i++) await move("mouseMoved", moon.x + ((off.x - moon.x) * i) / 8, moon.y + ((off.y - moon.y) * i) / 8);
   await page.waitForTimeout(400);
-  const rings: number[] = [];
-  for (let k = 0; k < 8 && (await bell(page).getAttribute("data-loose")) === null; k++) {
+  let passes = 0;
+  while (passes < 6 && (await bell(page).getAttribute("data-loose")) === null) {
+    passes++;
     for (let i = 1; i <= 4; i++) await move("mouseMoved", off.x + ((b.x - off.x) * i) / 4, b.y);
-    await page.waitForTimeout(400);
-    rings.push(Number(await bell(page).getAttribute("data-hits")));
+    await page.waitForTimeout(250);
     for (let i = 1; i <= 4; i++) await move("mouseMoved", b.x + ((off.x - b.x) * i) / 4, b.y);
-    await page.waitForTimeout(350);
   }
   await move("mouseReleased", off.x, off.y);
-  return rings;
+  return passes;
 }
 
 test.describe("desktop", () => {
@@ -58,26 +57,34 @@ test.describe("desktop", () => {
     expect(top).not.toBe("card-bell");
   });
 
-  test("the moon rings it, knocks it loose after three hits, and it drops out into the pocket", async ({ page }) => {
+  test("the first knock from the moon drops it out from behind the card, ringing, and it lands in the pocket for good", async ({ page }) => {
     test.setTimeout(90_000);
     await ready(page);
-    const rings = await knockLoose(page);
-    expect(rings[0]).toBeGreaterThan(0);
-    expect(rings[0]).toBeLessThan(3);
+    expect(await knockLoose(page)).toBe(1);
     await expect(bell(page)).toHaveAttribute("data-loose", "");
-    await expect(bell(page)).toHaveAttribute("data-hits", "3");
+    await expect(bell(page)).toHaveAttribute("data-model", "3d");
+    await expect(bell(page).getByTestId("card-bell-3d")).toHaveCount(1);
     const card = (await page.getByTestId("blurb").boundingBox())!;
-    await expect.poll(async () => (await bell(page).boundingBox())!.y, { timeout: 10_000 }).toBeGreaterThan(card.y + card.height);
-    await expect.poll(async () => {
-      const a = (await bell(page).boundingBox())!.y;
-      await page.waitForTimeout(300);
-      return Math.abs((await bell(page).boundingBox())!.y - a);
-    }).toBeLessThan(1);
-    await bell(page).click();
-    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /service-bell/);
+    let fell = false;
+    let dings = 0;
+    await expect
+      .poll(
+        async () => {
+          const seen = await bell(page).evaluate((el) => ({ y: el.getBoundingClientRect().y, dings: Number(el.dataset.dings) }), undefined, { timeout: 500 });
+          fell ||= seen.y > card.y + card.height;
+          dings = Math.max(dings, seen.dings);
+          return fell && dings >= 2;
+        },
+        { intervals: [50], timeout: 10_000 },
+      )
+      .toBe(true);
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /service-bell/, { timeout: 15_000 });
     await expect(bell(page)).toHaveCount(0);
+    await page.getByTestId("pocket-pouch").click();
+    await expect(page.getByTestId("pocket-item-service-bell")).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("blurb")).toBeVisible();
+    await waitForEntrance(page);
     await expect(bell(page)).toHaveCount(0);
   });
 });
