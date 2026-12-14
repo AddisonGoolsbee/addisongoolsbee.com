@@ -5,7 +5,7 @@ import { createEffect, createSignal, lazy, onCleanup, onMount, Show } from "soli
 import { Portal } from "solid-js/web";
 import { borrowLook, looking, typing } from "../engine/look/bind";
 import { pocket } from ".";
-import "./locks";
+import { carriesKey, locksVersion } from "./locks";
 import { handBusy } from "../engine/hand/props";
 import { sfx } from "../engine/sound";
 import {
@@ -44,7 +44,7 @@ export default function Pocket() {
   const location = useLocation();
   const route = () => location.pathname.split("/")[1] || "home";
   const past = () => /^v\d/.test(route());
-  const aside = () => takeover() === "backstage";
+  const aside = () => takeover() === "backstage" && (snapshot(), locksVersion(), !carriesKey("stage-door"));
   const [awake, setAwake] = createSignal(false);
   const [seen, setSeen] = createSignal(pocket.count());
   let host: HTMLDivElement | undefined;
