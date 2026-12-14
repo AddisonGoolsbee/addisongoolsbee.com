@@ -24,7 +24,7 @@ export default function TotalResetPrompt() {
   });
   return (
     <Show when={asking()}>
-      <div data-testid="total-reset" class="fixed inset-0 z-[3000] flex items-center justify-center p-4 bg-space/60" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div data-testid="total-reset" class="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-space/60" onClick={(e) => e.target === e.currentTarget && close()}>
         <div role="alertdialog" aria-modal="true" aria-labelledby="total-reset-ask" class="w-full max-w-xs bg-[var(--c-moonlit)] text-[var(--c-ink)] rounded-2xl p-3 shadow-lg animate-pop-in">
           <p id="total-reset-ask" class="mb-2.5 font-semibold text-sm leading-snug">
             Are you sure? This wipes everything the site remembers about you.

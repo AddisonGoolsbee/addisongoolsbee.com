@@ -38,6 +38,10 @@ for (const hash of secretHashes.filter((h) => words[h]?.trim())) {
       console.log(`STAY ${hash.slice(0, 6)} opens the changelog over the page, ${stayed ? "stayed" : "left"}`);
       return expect(stayed, "the changelog opened but the secrets page under it closed").toBe(true);
     }
+    if (await page.getByTestId("total-reset").isVisible()) {
+      console.log(`STAY ${hash.slice(0, 6)} asks over the page, ${stayed ? "stayed" : "left"}`);
+      return expect(stayed, "the prompt opened but the secrets page under it closed").toBe(true);
+    }
     if (stayed) await navButton(page, "secrets").click();
     const changed = (await card(page)) !== was;
     console.log(`STAY ${hash.slice(0, 6)} ${changed ? "changes the card" : "keeps the card"}, ${stayed ? "stayed" : "left"}`);

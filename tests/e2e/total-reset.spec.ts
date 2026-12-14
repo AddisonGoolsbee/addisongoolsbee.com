@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { DEFAULT_NAME, nameEl, navButton, openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
+import { DEFAULT_NAME, nameEl, openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
 
 test.use({ access: "none" });
 test.describe.configure({ timeout: 90_000 });
@@ -19,6 +19,8 @@ async function stored(page: Page) {
     };
   });
 }
+
+const looks = (page: Page) => page.evaluate(() => [document.querySelector("[data-high-five]")?.textContent, document.querySelector("[data-nav]")?.textContent]);
 
 async function fresh(page: Page) {
   await openHome(page);
@@ -59,8 +61,10 @@ const ask = async (page: Page) => {
 
 test("totalreset then yes leaves the visitor exactly like a first visit", async ({ page }) => {
   const first = await fresh(page);
+  const firstLooks = await looks(page);
   await seed(page);
   expect(await stored(page)).not.toEqual(first);
+  expect(await looks(page)).not.toEqual(firstLooks);
   await ask(page);
   const loaded = page.waitForEvent("load");
   await page.getByTestId("total-reset-yes").click();
@@ -68,7 +72,7 @@ test("totalreset then yes leaves the visitor exactly like a first visit", async 
   await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
   await page.waitForTimeout(SETTLE);
   expect(await stored(page)).toEqual(first);
-  await expect(navButton(page, "secrets")).toHaveCount(0);
+  expect(await looks(page)).toEqual(firstLooks);
   await expect(page.getByTestId("auto-clapper")).toHaveCount(0);
 });
 
