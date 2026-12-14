@@ -14,7 +14,7 @@ const OWNER = "card-bell";
 const HIT = 90;
 const LAND = 220;
 const REST_STEPS = 36;
-const FLIGHT_MS = 640;
+const FLIGHT_MS = 700;
 const LOW = 0.06;
 const LOOSE_MASK = LAYERS.wall | LAYERS.planet | LAYERS.piece;
 
@@ -144,11 +144,9 @@ export default function Bell() {
     const s = spot();
     if (gone || !el || !s) return;
     if (!target?.isConnected) return void requestAnimationFrame(fly);
-    const to = target.getBoundingClientRect();
-    const dx = to.left + to.width / 2 - s.x;
-    const dy = to.top + to.height / 2 - s.y;
+    const node = el;
     const from = { x: pose.x - s.x, y: pose.y - s.y };
-    const lift = Math.min(from.y, dy) - Math.max(60, s.size);
+    const turn = pose.a;
     view()?.spin(14);
     const done = () => {
       if (gone) return;
@@ -158,14 +156,23 @@ export default function Bell() {
       setFlying(false);
     };
     if (reducedMotion()) return done();
-    el.animate(
-      [
-        { transform: `translate3d(${from.x}px, ${from.y}px, 0) rotate(${pose.a}rad) scale(1)` },
-        { transform: `translate3d(${(from.x + dx) / 2}px, ${lift}px, 0) rotate(0rad) scale(1.15)`, offset: 0.45 },
-        { transform: `translate3d(${dx}px, ${dy}px, 0) rotate(0rad) scale(0.3)` },
-      ],
-      { duration: FLIGHT_MS, easing: "cubic-bezier(.45,0,.7,1)", fill: "forwards" },
-    ).onfinish = done;
+    const began = performance.now();
+    const frame = (now: number) => {
+      if (gone) return;
+      const t = Math.min(1, (now - began) / FLIGHT_MS);
+      const e = t * t * (3 - 2 * t);
+      const to = target.getBoundingClientRect();
+      const end = { x: to.left + to.width / 2 - s.x, y: to.top + to.height / 2 - s.y };
+      const mid = { x: (from.x + end.x) / 2, y: Math.min(from.y, end.y) - Math.max(60, s.size) * 2 };
+      const u = 1 - e;
+      const x = u * u * from.x + 2 * u * e * mid.x + e * e * end.x;
+      const y = u * u * from.y + 2 * u * e * mid.y + e * e * end.y;
+      const scale = e < 0.45 ? 1 + (e / 0.45) * 0.15 : 1.15 - ((e - 0.45) / 0.55) * 0.85;
+      node.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${(turn * u).toFixed(3)}rad) scale(${scale.toFixed(3)})`;
+      if (t < 1) requestAnimationFrame(frame);
+      else done();
+    };
+    requestAnimationFrame(frame);
   };
 
   const collect = () => {
