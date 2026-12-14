@@ -10,22 +10,18 @@ type Hook = {
   state(): State | null;
   put(id: number, x: number, y: number): void;
 };
-declare global {
-  interface Window {
-    __juggle: Hook;
-  }
-}
+type Hooked = { __juggle: Hook };
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 test.describe.configure({ timeout: 90_000 });
 
-const state = (page: Page) => page.evaluate(() => window.__juggle.state()!);
-const step = (page: Page, ms: number) => page.evaluate((m) => window.__juggle.step(m), ms);
+const state = (page: Page) => page.evaluate(() => (window as unknown as Hooked).__juggle.state()!);
+const step = (page: Page, ms: number) => page.evaluate((m) => (window as unknown as Hooked).__juggle.step(m), ms);
 
 test("on a phone the word from the portrait field juggles across the whole screen and a tap keeps the ball up", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
-  await page.evaluate(() => window.__juggle.configure({ seed: 5, manual: true }));
+  await page.evaluate(() => (window as unknown as Hooked).__juggle.configure({ seed: 5, manual: true }));
   const box = (await portraits(page).first().boundingBox())!;
   const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, 844)) / 2;
   for (let i = 0; i < 3; i++) await page.touchscreen.tap(box.x + box.width / 2, y);
@@ -45,7 +41,7 @@ test("on a phone the word from the portrait field juggles across the whole scree
 
   const card = (await page.getByTestId("blurb").boundingBox())!;
   const [x, by] = [Math.round(card.x + card.width - 60), Math.round(card.y + card.height / 2)];
-  await page.evaluate(([px, py]) => window.__juggle.put(0, px, py), [x, by]);
+  await page.evaluate(([px, py]) => (window as unknown as Hooked).__juggle.put(0, px, py), [x, by]);
   const scrolled = await page.evaluate(() => [scrollY, document.querySelector(".blurb-scroll")!.scrollTop]);
   await page.touchscreen.tap(x, by);
   await step(page, 100);
