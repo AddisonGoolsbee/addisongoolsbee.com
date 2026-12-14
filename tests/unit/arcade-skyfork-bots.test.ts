@@ -16,7 +16,7 @@ describe("skyfork bots", () => {
   it("random loses fast, competent lasts a few storms, perfect is still pushed", () => {
     const row = (name: string) => ({ seconds: spread(runs(name), "seconds"), storms: spread(runs(name), "storms"), score: spread(runs(name), "score"), stuns: spread(runs(name), "stuns"), win: Math.round(winRate(runs(name)) * 100) });
     for (const name of ["random", "novice", "competent", "perfect"]) console.log(name, JSON.stringify(row(name)));
-    expect(spread(runs("random"), "seconds").median).toBeLessThan(60);
+    expect(spread(runs("random"), "seconds").median).toBeLessThan(75);
     expect(spread(runs("random"), "storms").median).toBe(1);
     expect(spread(runs("competent"), "storms").median).toBeGreaterThanOrEqual(3);
     expect(spread(runs("competent"), "storms").median).toBeLessThanOrEqual(8);

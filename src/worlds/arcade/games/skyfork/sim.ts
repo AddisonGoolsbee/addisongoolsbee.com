@@ -504,7 +504,7 @@ export class Storm {
       const h = sparkH(s);
       for (const r of [this.me, this.rival]) {
         if (!this.reaches(r, s.x, h)) continue;
-        const worth = h > 2.5 ? 2 : 1;
+        const worth = h > 2.5 && r.z > 0.5 ? 2 : 1;
         s.life = -1;
         this.gain(r, worth);
         this.events.push({ kind: "spark", who: r.who, x: s.x, h, worth });
