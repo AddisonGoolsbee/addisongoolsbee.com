@@ -85,6 +85,17 @@ describe("counter", () => {
     assert.equal((await raw(base, "/get/highfive")).json.value, before + 100);
   });
 
+  test("a hit can carry a batch of up to thirty high fives, and nothing else", async () => {
+    const before = (await raw(base, "/get/highfive")).json.value;
+    const res = await raw(base, "/hit/highfive?n=12", { method: "POST", headers: { origin: SITE } });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.value, before + 12);
+    for (const n of ["0", "31", "1.5", "-2", "", "lots", "1e1"]) {
+      assert.equal((await raw(base, `/hit/highfive?n=${n}`, { method: "POST", headers: { origin: SITE } })).status, 400, n);
+    }
+    assert.equal((await raw(base, "/get/highfive")).json.value, before + 12);
+  });
+
   test("the count survives a restart", async () => {
     const value = (await raw(base, "/get/highfive")).json.value;
     const again = await start({ store: openStore(file), limits: roomy });
@@ -164,26 +175,50 @@ describe("rate limits", () => {
     assert.equal(more, 10);
   });
 
-  test("one client is capped at 600 in a burst and 600 an hour", () => {
+  test("a hand pressing four a second to ten thousand, sent every two seconds, is never refused", async () => {
+    let t = 0;
+    const store = openStore(tempFile());
+    store.seed("highfive", 0, { resetHits: true });
+    const base = await start({ store, now: () => t });
+    const refused = [];
+    for (let pressed = 0; pressed < 10_000; pressed += 8) {
+      t += 2000;
+      const res = await raw(base, "/hit/highfive?n=8", { method: "POST", headers: { origin: SITE } });
+      if (res.status !== 200) refused.push(pressed);
+    }
+    assert.deepEqual(refused, []);
+    assert.equal(store.get("highfive"), 10_000);
+  });
+
+  test("one client gets 600 high fives up front, then four a second", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
     for (let s = 0; s < 3600; s++, t += 1000) {
       for (let i = 0; i < 10; i++) if (limiter.take("1.2.3.4").ok) counted++;
     }
-    assert.ok(counted <= 600 + 600 + 1, `counted ${counted}`);
-    assert.ok(counted >= 1150, `counted ${counted}`);
+    assert.ok(counted <= 600 + 4 * 3600 + 1, `counted ${counted}`);
+    assert.ok(counted >= 14_900, `counted ${counted}`);
   });
 
-  test("all clients together are capped at 5000 an hour", () => {
+  test("a batch costs its size, so big batches run out as fast as single presses", () => {
+    let t = 0;
+    const limiter = createLimiter(undefined, () => t);
+    let counted = 0;
+    for (let s = 0; s < 600; s++, t += 1000) if (limiter.take("1.2.3.4", 30).ok) counted += 30;
+    assert.ok(counted <= 600 + 4 * 600 + 30, `counted ${counted}`);
+    assert.ok(counted >= 2_900, `counted ${counted}`);
+  });
+
+  test("all clients together are capped at 20,000 high fives an hour", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
     for (let s = 0; s < 3600; s++, t += 1000) {
-      for (let i = 0; i < 20; i++) if (limiter.take(`10.0.${s % 250}.${i}`).ok) counted++;
+      for (let i = 0; i < 20; i++) if (limiter.take(`10.0.${s % 250}.${i}`, 5).ok) counted += 5;
     }
-    assert.ok(counted <= 10_001, `counted ${counted}`);
-    assert.ok(counted >= 9_900, `counted ${counted}`);
+    assert.ok(counted <= 40_005, `counted ${counted}`);
+    assert.ok(counted >= 39_500, `counted ${counted}`);
   });
 
   test("the client table stays bounded", () => {

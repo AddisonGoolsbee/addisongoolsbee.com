@@ -70,6 +70,20 @@ test("each later high five blows the face out from its centre, and nothing heals
   expect(await shade(page, ...centre)).toBeLessThan(whole * 0.6);
 });
 
+test("steady High fives never bring the photo back, not at twenty and not at forty", async ({ page }) => {
+  test.slow();
+  await confettiPortrait(page);
+  await expect(canvas(page)).toHaveAttribute("data-motion", "still");
+  const { centre } = await face(page);
+  const whole = await shade(page, ...centre);
+  for (let press = 11; press <= 45; press++) {
+    await highFive(page).click();
+    await expect(canvas(page), `press ${press}`).toHaveAttribute("data-portrait", "particles");
+  }
+  await page.waitForTimeout(1000);
+  expect(await shade(page, ...centre)).toBeLessThan(whole * 0.6);
+});
+
 test("hand stars are the static stars swelling and shrinking, with no second moving layer", async ({ page }) => {
   await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
   await openHome(page);

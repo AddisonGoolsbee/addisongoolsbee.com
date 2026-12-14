@@ -29,7 +29,7 @@ async function highFives(page: Page, n: number) {
 test.describe("the ten high five face", () => {
   test.slow();
 
-  test("ten more high fives put the photo back, and the hat rides above the facets", async ({ page }) => {
+  test("the hat rides above the facets, and ten more high fives leave the face in pieces with the hat still on", async ({ page }) => {
     await wear(page, ["hat"]);
     await openHome(page);
     await expect(page.getByTestId("prop-hat")).toBeVisible();
@@ -45,12 +45,9 @@ test.describe("the ten high five face", () => {
     expect(layers.hat).toBeGreaterThan(layers.face);
     await expect(page.getByTestId("prop-hat")).toBeVisible();
 
-    await highFives(page, 9);
+    await highFives(page, 10);
     await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
-    await highFive(page).click();
-    await expect(canvas(page)).toHaveAttribute("data-portrait", "plain");
-    await expect(canvas(page)).toHaveAttribute("data-pieces", "0");
-    await expect.poll(() => frontOpacity(page)).toBe("1");
+    await expect.poll(() => frontOpacity(page)).toBe("0");
     await expect(page.getByTestId("prop-hat")).toBeVisible();
   });
 });

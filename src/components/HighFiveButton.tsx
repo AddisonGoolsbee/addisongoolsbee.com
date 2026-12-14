@@ -1,7 +1,7 @@
 import { createEffect, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
 import { highFivePortrait } from "../features/portrait/bus";
-import { counterUrl } from "../utils/counter";
+import { addGlobalHighFive, globalHighFives, loadGlobalHighFives } from "../utils/highFiveCount";
 import { takeover } from "../utils/takeover";
 import { countHighFive, GOLDEN_HAND, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
 import { snapshot } from "../pocket/live";
@@ -11,15 +11,7 @@ interface HighFiveButtonProps {
   key: string;
 }
 
-async function readCount(res: Response): Promise<number> {
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { value } = await res.json();
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Bad count ${JSON.stringify(value)}`);
-  return value;
-}
-
 export default function HighFiveButton(props: HighFiveButtonProps) {
-  const [count, setCount] = createSignal<number | "loading" | "failed">("loading");
   let buttonRef: HTMLButtonElement | undefined;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
@@ -41,32 +33,20 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       confetti = import("../features/portrait/burst");
       void confetti.then(setKit);
     }
-    try {
-      setCount(await readCount(await fetch(`${counterUrl}/get/${props.key}`)));
-    } catch (err) {
-      setCount("failed");
-      console.error("Failed to fetch initial count:", err);
-    }
+    await loadGlobalHighFives(props.key);
   });
 
-  const handleClick = async () => {
-    const counted = countHighFive();
-    try {
-      // Trigger confetti burst
-      if (buttonRef) {
-        const rect = buttonRef.getBoundingClientRect();
-        const revealed = highFivePortrait();
-        if (confetti && !revealed) {
-          burst ??= confetti.then((m) => m.createBurst());
-          void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
-        }
+  const handleClick = (at: number) => {
+    const counted = countHighFive(at);
+    if (buttonRef) {
+      const rect = buttonRef.getBoundingClientRect();
+      const revealed = highFivePortrait();
+      if (confetti && !revealed) {
+        burst ??= confetti.then((m) => m.createBurst());
+        void burst.then((b) => b?.fire(rect.left + rect.width / 2, rect.top + rect.height / 2));
       }
-
-      if (counted === null) return;
-      setCount(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
-    } catch (err) {
-      console.error("Failed to increment count:", err);
     }
+    if (counted !== null) addGlobalHighFive();
   };
 
   return (
@@ -76,12 +56,12 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         data-high-five
         class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
-        onPointerDown={handleClick}
+        onPointerDown={(e) => handleClick(e.timeStamp)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
           if (e.repeat) return;
-          void handleClick();
+          handleClick(e.timeStamp);
         }}
       >
         <GemShape />
@@ -89,12 +69,12 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         <span class="relative alt-show">Low five</span>
       </button>
       <Switch>
-        <Match when={count() === "loading"}>
+        <Match when={globalHighFives() === "loading"}>
           <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
         </Match>
-        <Match when={typeof count() === "number"}>
+        <Match when={typeof globalHighFives() === "number"}>
           <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">
-            {count().toLocaleString()} global high fives
+            {globalHighFives().toLocaleString()} global high fives
             <Show when={myHighFives() > 0}>
               <span class="text-muted/60">{" \u00b7 "}</span>
               <span data-testid="my-high-fives" class="inline-block text-muted/60">
