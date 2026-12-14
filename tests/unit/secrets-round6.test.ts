@@ -49,12 +49,15 @@ describe("the goose", () => {
     sound.sample.mockClear();
   });
 
-  it("honks through the site sound layer, slowed to a fifth without a pitch lock", async () => {
+  it("honks through the site sound layer, a little above the recording's pitch and stretched long without dropping it", async () => {
     const { honk, HONK } = await import("../../src/secrets/honk");
     honk();
     honk();
     expect(sound.sample).toHaveBeenCalledTimes(2);
-    expect(sound.sample).toHaveBeenLastCalledWith(HONK, expect.objectContaining({ rate: 0.2 }));
+    const o = sound.sample.mock.lastCall![1];
+    expect(sound.sample.mock.lastCall![0]).toBe(HONK);
+    expect(o.rate).toBeGreaterThanOrEqual(1);
+    expect(o.stretch / o.rate).toBeGreaterThan(2.5);
   });
 
   it("leaves no sound of his own outside the site layer", () => {

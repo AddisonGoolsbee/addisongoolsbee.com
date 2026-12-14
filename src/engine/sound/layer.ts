@@ -2,6 +2,7 @@ import { muted, probe, type Build, type CueOptions, type Layer } from "./index";
 import { CUES } from "./cues";
 import { rng } from "./scale";
 import { Scheduler, type Rule } from "./scheduler";
+import { stretch } from "./stretch";
 import { voices, type Voices } from "./voices";
 
 const LEVEL = 0.9;
@@ -39,11 +40,17 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
     probe?.fired.push(id);
   };
 
-  const load = (url: string) => {
-    let b = buffers.get(url);
+  const load = (url: string, by = 1): Promise<AudioBuffer> => {
+    const key = by === 1 ? url : `${url}@${by}`;
+    let b = buffers.get(key);
     if (!b) {
-      b = decodeEarly(url);
-      buffers.set(url, b);
+      b = by === 1 ? decodeEarly(url) : load(url).then((raw) => {
+        const data = stretch(raw.getChannelData(0), by);
+        const out = ctx.createBuffer(1, data.length, raw.sampleRate);
+        out.copyToChannel(data, 0);
+        return out;
+      });
+      buffers.set(key, b);
     }
     return b;
   };
@@ -59,7 +66,7 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
     },
     sample(url: string, o: CueOptions) {
       const asked = performance.now();
-      void load(url).then((b) => {
+      void load(url, o.stretch).then((b) => {
         if (performance.now() - asked > 250) return;
         voice(url, { gap: 0.03, max: 3, priority: 1, renew: true }, (v, _out, t) => v.buffer(t, b, o.gain ?? 0.5, o.rate ?? 1));
       });

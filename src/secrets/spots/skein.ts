@@ -2,8 +2,7 @@ import { acquireStage, releaseStage, wakeStage } from "../../engine/physics2d/lo
 import type { Handle, Stage } from "../../engine/physics2d/stage";
 import { palette } from "../../palette";
 import { pocket } from "../../pocket";
-import { HONK } from "../honk";
-import { sample } from "../../engine/sound";
+import { call, lead } from "../honk";
 import { LAYERS } from "../../engine/physics2d/layers";
 import { moonFree } from "./moonFree";
 
@@ -43,7 +42,6 @@ interface Feather {
 }
 
 let flights = 0;
-const call = (rate: number) => sample(HONK, { rate, gain: 0.35 });
 
 type P = [number, number][];
 const BODY: P = [[-0.5, 0], [-0.3, -0.12], [0.15, -0.14], [0.36, -0.06], [0.38, 0.04], [0.1, 0.14], [-0.35, 0.1]];
@@ -130,7 +128,7 @@ export async function migrate() {
   const byBody = new Map(geese.map((q) => [q.h.body.id, q]));
   const feathers: Feather[] = [];
   let struck = 0;
-  call(0.2);
+  lead();
 
   const offHit = stage.onCollide(owner, (c) => {
     const q = byBody.get(c.self.body.id);

@@ -9,6 +9,7 @@ export interface CueOptions {
   other?: string;
   gain?: number;
   rate?: number;
+  stretch?: number;
 }
 
 export type Build = (ctx: AudioContext, out: AudioNode, at: number) => number;
