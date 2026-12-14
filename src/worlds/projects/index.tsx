@@ -248,7 +248,8 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       hide(page, false);
       document.title = title;
     });
-    if (stage.intro === "zoom") {
+    if (stage.leaving()) void toPage();
+    else if (stage.intro === "zoom") {
       if (!calm) chrome().forEach((el) => (el.style.opacity = "0"));
       void toSphere().then(() => chrome().forEach((el) => (el.style.opacity = "")));
     } else

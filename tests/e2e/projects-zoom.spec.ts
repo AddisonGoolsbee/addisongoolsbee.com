@@ -98,6 +98,19 @@ test("a cold /projects shows a fresh picture of home on its tile and the tile zo
   await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
 });
 
+test("going back before the sphere has loaded lands home", async ({ page }) => {
+  await page.route("**/src/worlds/projects/index.tsx*", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await openHome(page);
+  await link(page).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.goBack();
+  await expect(sphere(page)).toHaveCount(1, { timeout: 15_000 });
+  await backHome(page);
+});
+
 test("reduced motion crossfades instead of zooming", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openHome(page);
