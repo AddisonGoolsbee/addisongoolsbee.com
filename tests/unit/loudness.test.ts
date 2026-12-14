@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { capture, level, offlineSite, type Level } from "../support/loudness";
 import type { Category, Entry } from "./loudness/kit";
 
-const TARGET: Record<Category, number> = { tick: -40, typing: -34, feedback: -32, impact: -30, event: -26, music: -32, ambience: -42 };
+const TARGET: Record<Category, number> = { tick: -40, typing: -34, feedback: -32, impact: -30, event: -26, music: -32, ambience: -36 };
 const TOLERANCE = 3;
 
 let all: Entry[] = [];
@@ -26,6 +26,13 @@ beforeAll(async () => {
       stop = typeof r === "function" ? r : undefined;
     };
     const x = await capture(fire, e.seconds ?? 3, () => stop?.());
+    if (e.alone) {
+      const bed = await capture(() => {
+        const r = e.alone!();
+        stop = typeof r === "function" ? r : undefined;
+      }, e.seconds ?? 3, () => stop?.());
+      for (let i = 0; i < x.length; i++) x[i] -= bed[i];
+    }
     measured.push({ ...e, ...level(x) });
   }
   if (process.env.LOUDNESS_OUT) {

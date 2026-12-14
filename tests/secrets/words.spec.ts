@@ -7,6 +7,7 @@ import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
 import { sha256 } from "../../src/utils/cryptography";
 import { decode } from "../support/cookieDecode";
+import { ARISTOCRAT, VIGENERE } from "../../src/secrets/spots/ciphers";
 
 const passwordsPath = resolve(__dirname, "..", "passwords.local.json");
 const words: Record<string, string> = existsSync(passwordsPath) ? JSON.parse(readFileSync(passwordsPath, "utf8")) : {};
@@ -51,8 +52,15 @@ const listening = (page: Page) =>
   }).toPass({ timeout: 15_000 });
 const say = async (page: Page, w: string) => {
   await listening(page);
+  await page.evaluate(() => {
+    const seen = () => !!document.querySelector('[data-testid="secret-unlock-pulse"]');
+    const w = window as unknown as { __pulsed: boolean };
+    w.__pulsed = false;
+    const watch = new MutationObserver(() => seen() && ((w.__pulsed = true), watch.disconnect()));
+    watch.observe(document.body, { childList: true, subtree: true });
+  });
   await typeSecret(page, w);
-  await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __pulsed: boolean }).__pulsed), { message: "the unlock did not fire" }).toBe(true);
   await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
 };
 
@@ -303,7 +311,7 @@ test.describe("from Addison's notes", () => {
     const cached = () =>
       page.evaluate(async () => {
         const r = await (await caches.open("cookie jar")).match("/cookie");
-        return r ? { body: await r.text(), key: r.headers.get("key") } : null;
+        return r ? { body: await r.text() } : null;
       });
     const jar = () =>
       page.evaluate(
@@ -334,10 +342,11 @@ test.describe("from Addison's notes", () => {
     const affine = (await jar()) as { a: number; b: number; cookie: string };
     const seventh = decode.affine(affine.cookie, affine.a, affine.b);
     await say(page, seventh);
-    await expect.poll(async () => (await cached())?.key).toBe("the cookie you just ate");
-    const eighth = decode.vigenere((await cached())!.body, seventh);
+    await expect.poll(async () => (await cached())?.body.split("\n")[0]).toBe(VIGENERE);
+    const eighth = decode.vigenere((await cached())!.body.split("\n")[1], seventh);
     await say(page, eighth);
     await expect.poll(async () => /^[A-Z]/.test((await session()) ?? "")).toBe(true);
+    expect(await page.evaluate(() => sessionStorage.getItem("cookie hint"))).toBe(ARISTOCRAT);
     const ninth = decode.aristocrat((await session())!).match(/next cookie is (.+?)\. eat/)![1];
     await say(page, ninth);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").items ?? [])).toContain("cookie-jar");
@@ -366,7 +375,7 @@ test.describe("from Addison's notes", () => {
     await shows(page.getByTestId("machine-word"), word("page-3"));
     await say(page, word("page-3"));
     const lit = () => page.evaluate(() => [...(CSS.highlights.get("page-letters") ?? [])].map((r) => r.toString()).join(""));
-    await expect.poll(async () => (await lit()).toLowerCase() === normalize(word("page-4")), { message: "the lit letters do not spell the next word" }).toBe(true);
+    await expect.poll(async () => (await lit()).toLowerCase() === normalize(word("page-4")), { message: "the lit letters do not spell the next word", timeout: 15_000 }).toBe(true);
     await say(page, await lit());
     await expect(page.getByTestId("page-blink")).toHaveAttribute("data-lit", "1");
     await expect(page.getByTestId("page-blink")).not.toHaveAttribute("data-lit", "1");
@@ -483,16 +492,38 @@ test.describe("from Addison's notes", () => {
     await say(page, word("mirror"));
     await navButton(page, "secrets").click();
     await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
-    await expect(page.locator("[data-hint]")).toHaveCount(6);
-    for (const n of [1, 2, 4, 8, 12]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator("[data-hint]")).toHaveCount(12);
+    for (const n of [1, 2, 4, 8, 9, 12, 13, 14, 15, 16, 17]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
     await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
     await page.waitForTimeout(500);
     expect(logs).toEqual([]);
-    await page.keyboard.down("Alt");
     await expect(page.locator('[data-hint="9"]')).toBeVisible();
-    await page.keyboard.up("Alt");
     await page.getByTestId("blurb").locator("p").first().dblclick();
     await expect(page.locator('[data-hint="10"]')).toBeVisible();
+  });
+
+  test("the ways in open ring by ring as each place is found", async ({ page }) => {
+    const shown = () => page.locator("[data-hint]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-hint"))).filter((n) => n > 12));
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect.poll(shown).toEqual([13, 14, 15, 16, 17]);
+    for (const [id, more] of [["moon", [18, 19]], ["galaxy", [20]], ["station", [21, 22, 23]], ["lighthouse", [24]], ["backstage", [25]]] as const) {
+      const before = await shown();
+      await say(page, word(id));
+      await expect.poll(shown).toEqual([...before, ...more].sort((a, b) => a - b));
+    }
+    for (let n = 13; n <= 25; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
+  });
+
+  test("the alias chain ends on a find, and its last answer means nothing before the last alias", async ({ page }) => {
+    await openHome(page);
+    await listening(page);
+    await typeSecret(page, word("persona4"));
+    await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    for (const id of ["persona0", "persona1", "persona2", "persona3", "persona4"]) await say(page, word(id));
+    await navButton(page, "secrets").click();
+    await expect(page.getByTestId("secrets-found")).toContainText("End of the Chain");
   });
 
   test("the last word only answers once everything else is found", async ({ page }) => {

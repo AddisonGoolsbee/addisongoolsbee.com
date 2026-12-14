@@ -231,7 +231,7 @@ function key(kind: LockShape) {
   const s = new Shape();
   outline(kind).forEach(([x, y], i) => (i ? s.lineTo(x * 0.36, y * 0.36) : s.moveTo(x * 0.36, y * 0.36)));
   s.closePath();
-  const bow = mesh(new ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 1, curveSegments: 3 }), brass, [0, 0.55, -0.05]);
+  const bow = mesh(new ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 1, curveSegments: 3 }), brass, [0, 0.55, -0.05], [0, 0, 0.45]);
   const collar = mesh(new CylinderGeometry(0.12, 0.12, 0.08, 8), deep, [0, 0.12, 0]);
   const shaft = mesh(new CylinderGeometry(0.065, 0.065, 0.95, 6), brass, [0, -0.32, 0]);
   const bit = mesh(new BoxGeometry(0.28, 0.12, 0.08), deep, [0.13, -0.7, 0]);
@@ -553,7 +553,7 @@ const BUILDERS: Record<string, () => Model> = {
   "all-the-way-down": pouchInPouch,
   "cookie-jar": () => plain(cookieJar()),
   "test-page": () => plain(testPage(), true),
-  ...Object.fromEntries(LOCK_SHAPES.map((k) => [`key-${k}`, () => plain(key(k))])),
+  ...Object.fromEntries(LOCK_SHAPES.map((k) => [`key-${k}`, () => plain(key(k), true)])),
   ...NEIGHBOR_MODELS,
 };
 

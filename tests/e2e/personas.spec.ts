@@ -47,7 +47,7 @@ test.describe("the ten high five face", () => {
 
     await highFives(page, 10);
     await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
-    expect(await frontOpacity(page)).toBe("0");
+    await expect.poll(() => frontOpacity(page)).toBe("0");
     await expect(page.getByTestId("prop-hat")).toBeVisible();
   });
 });

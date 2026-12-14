@@ -3,10 +3,12 @@
 The global counts behind the high five button: `highfive` for high fives and `juggle` for juggles (the button's alt mode). Node standard library only, no dependencies, Node 20 or newer.
 
 - `GET /get/highfive` answers `{"value":N}`. Same for `/get/juggle`.
-- `POST /hit/highfive` adds one and answers the new value. Same for `/hit/juggle`. It needs `Origin: https://addisongoolsbee.com`, otherwise 403. Too many hits answer 429 with `Retry-After`.
+- `POST /hit/highfive` adds one and answers the new value. `POST /hit/highfive?n=8` adds a batch of 1 to 50 at once. Same for `/hit/juggle`. It needs `Origin: https://addisongoolsbee.com`, otherwise 403. Too many hits answer 429 with `Retry-After`.
 - `GET /health` answers `{"ok":true}`.
 
-Rate limits are per client address, shared across both counters (a whole IPv6 /64 counts as one client): a burst of 60, then 20 a second, and 20,000 an hour, plus 100,000 an hour across everyone.
+Rate limits are per client address, shared across both counters (a whole IPv6 /64 counts as one client): a burst of 60 requests, then 20 a second, and 20,000 high fives up front, then 20,000 an hour. Across everyone it is 100,000 an hour. A batch costs one request and its size in high fives.
+
+The site shows each press at once and sends what it owes as one batch every two seconds, so a hand at the button's fastest pace (one press per 50 ms, 20 a second) sends about 40 per batch and never meets the request limits. A 429 keeps the batch on the page and sends it again after `Retry-After`; any other failure drops it from the shown count.
 
 The count is `seed + hits` in a JSON data file, written to disk before each hit is answered. The server holds a lock on the file while it runs, so `seed.js` refuses to run against a live server.
 

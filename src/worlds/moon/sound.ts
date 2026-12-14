@@ -46,7 +46,7 @@ export function createSound() {
     gain.gain.linearRampToValueAtTime(0, at + attack + decay + 0.01);
   };
 
-  const burst = (to: AudioNode | null, filter: BiquadFilterType, freq: number, q: number, peak: number, decay: number, sweepTo?: number, delay = 0, pan = 0) => {
+  const burst = (to: AudioNode | null, filter: BiquadFilterType, freq: number, q: number, peak: number, decay: number, sweepTo?: number, delay = 0, pan = 0, attack = 0.004) => {
     if (!ctx || !noise || !to) return;
     const t = ctx.currentTime + 0.005 + delay;
     const src = ctx.createBufferSource();
@@ -58,7 +58,7 @@ export function createSound() {
     if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + decay);
     f.Q.value = q;
     const g = ctx.createGain();
-    envelope(g, t, peak, 0.004, decay);
+    envelope(g, t, peak, attack, decay);
     let chain: AudioNode = src.connect(f).connect(g);
     if (pan) {
       const p = ctx.createStereoPanner();
@@ -130,13 +130,13 @@ export function createSound() {
     hold: (reason: string, on: boolean) => audio.hold(reason, on),
     step,
     jump() {
-      burst(out(undefined, 37), "lowpass", 500, 0.8, 0.07, 0.3, 1800);
+      burst(out(undefined, 31.5), "lowpass", 500, 0.8, 0.07, 0.55, 1800, 0, 0, 0.04);
     },
     land(speed: number) {
-      const k = Math.min(1, speed / 7);
-      const o = out(undefined, 10.4);
-      burst(o, "lowpass", 700, 0.7, 0.06 + 0.22 * k, 0.22 + 0.2 * k);
-      tone(o, "sine", 110, 45, 0.12 + 0.3 * k, 0.28);
+      const k = Math.min(1, speed / 9);
+      const o = out(undefined, 14);
+      burst(o, "lowpass", 800 + 600 * k, 0.7, 0.06 + 0.22 * k, 0.3 + 0.25 * k, undefined, 0, 0, 0.012);
+      tone(o, "sine", 130, 70, 0.03 + 0.05 * k, 0.2);
     },
     kick(speed: number, at?: XYZ) {
       const k = Math.min(1, speed / 6);

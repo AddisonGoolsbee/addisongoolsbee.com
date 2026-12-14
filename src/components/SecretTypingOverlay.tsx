@@ -73,6 +73,12 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     clearTimeout(pulseTimeout);
     pulseTimeout = setTimeout(() => setPulsing(false), 600);
     obey(heard);
+    const box = document.getElementById("secret-input") as HTMLInputElement | null;
+    if (box?.value) {
+      box.value = "";
+      firedAt = null;
+      ear.reset();
+    }
   };
 
   const ear = createEar({ hear, fire: heardIt });

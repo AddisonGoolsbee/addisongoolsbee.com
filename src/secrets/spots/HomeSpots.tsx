@@ -35,7 +35,7 @@ export default function HomeSpots(props: { image?: HTMLImageElement }) {
   onMount(() => onCleanup(pageZoom()));
   onMount(() => onCleanup(altMode()));
   onMount(() => onCleanup(twoMoons()));
-  onMount(() => onCleanup(shortcuts(() => (blurbStart() ?? "").length - GREETING.length)));
+  onMount(() => onCleanup(shortcuts(() => (blurbStart() ?? "").length - ((blurbStart() ?? "").startsWith(GREETING) ? GREETING.length : 0))));
   onMount(() => onCleanup(screenshots()));
   onMount(() => {
     const press = (e: PointerEvent) => {

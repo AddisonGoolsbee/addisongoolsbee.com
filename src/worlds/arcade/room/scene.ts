@@ -269,7 +269,8 @@ export function createRoom(o: RoomOptions) {
     new THREE.MeshLambertMaterial({ color: "#ffcf3f", emissive: "#6b4a00", flatShading: true }),
   );
   coin.visible = false;
-  scene.add(buildPlanet(physics), buildFarSide(physics, kit.glow), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
+  const planetBody = buildPlanet(physics);
+  scene.add(planetBody.group, buildFarSide(physics, kit.glow), buildIsland(), world, reflection, annex, wing.group, pools, sky.group, dust, coin);
 
   const scores = { ...o.scores };
   const dates = { ...o.dates };
@@ -578,7 +579,6 @@ export function createRoom(o: RoomOptions) {
       camera.quaternion.slerpQuaternions(restQuat, goalQuat, k);
       camera.fov = THREE.MathUtils.lerp(FOV, CLAW_FOV, k);
       camera.updateProjectionMatrix();
-      if (clawing.dir > 0 && claw.capsuleOut) leaveClaw();
       if (clawing.dir < 0 && clawing.t >= 1) {
         clawing = null;
         binding.suspend(false);
@@ -636,6 +636,8 @@ export function createRoom(o: RoomOptions) {
     pocket.at(PLACE.claw, claw.near(character.feet) && id.startsWith("claw"));
     rocking.update(dt);
     claw.update(dt);
+    const prize = claw.landed();
+    if (prize && clawing && clawing.dir > 0) leaveClaw(prize);
     if (claw.tries !== tries) o.onTries((tries = claw.tries));
     board?.group.scale.setScalar(1 + 0.03 * Math.max(0, 1 - (time - tapped) / 0.3));
     if (hit !== hovered) {
@@ -678,6 +680,7 @@ export function createRoom(o: RoomOptions) {
     }
     door?.update(time, o.calm ? 2 : 20, edgeOpen("berry-launch", "arcade"));
     sky.update(time);
+    planetBody.update(time, o.calm);
     sign.material.opacity = o.calm ? 1 : time < 1.7 ? (time < 0.5 ? 0 : Math.sin(time * 47) > 0.2 ? 1 : 0.15) : 0.92 + 0.08 * Math.sin(time * 9);
   }
 
@@ -782,8 +785,13 @@ export function createRoom(o: RoomOptions) {
     sound.whoosh(true);
     o.onClaw(true);
   }
-  function leaveClaw() {
+  function leaveClaw(prize?: THREE.Vector3) {
     if (!clawing || clawing.dir < 0) return;
+    if (prize) {
+      lookToward(prize);
+      character.yaw = look.yaw;
+      character.view(look.pitch, restQuat);
+    }
     held.clear();
     steerNow();
     claw.aimAt(null);

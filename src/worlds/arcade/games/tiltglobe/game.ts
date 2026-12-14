@@ -1,5 +1,5 @@
 import type { ArcadeMount } from "../../types";
-import { createBot, speeds, steer, type Bot } from "./bot";
+import { createBot, type Bot } from "./bot";
 import { createHud, type CardData } from "./hud";
 import { createView } from "./render";
 import { advance, ballWorld, create, take, type Input, type Runner, type Sim } from "./sim";
@@ -53,7 +53,6 @@ const mount: ArcadeMount = (root, host) => {
   let sim: Sim = create(all[pick]);
   let bot: Bot = createBot("competent", Math.random, all[pick]);
   let runner: Runner = { acc: 0 };
-  let line = speeds(all[pick]);
   let result: CardData["result"];
   let raf = 0;
   let last = 0;
@@ -93,7 +92,6 @@ const mount: ArcadeMount = (root, host) => {
 
   const begin = () => {
     sim = create(all[pick]);
-    line = speeds(all[pick]);
     runner = { acc: 0 };
     view.setTrack(all[pick]);
     state = "playing";
@@ -168,7 +166,10 @@ const mount: ArcadeMount = (root, host) => {
       if (e.kind === "gate") {
         view.burst(ballWorld(sim), "gate");
         hud.toast(e.k === n ? `Gate ${e.k} of ${n}. Now the cup!` : `Gate ${e.k} of ${n}`);
-      } else if (e.kind === "fall" || e.kind === "back") {
+      } else if (e.kind === "fall") {
+        view.burst(ballWorld(sim), "fall");
+        hud.toast("Back on the track", 900);
+      } else if (e.kind === "back") {
         view.burst(ballWorld(sim), "fall");
         hud.toast(e.k === 0 ? "Back to the start" : `Back to gate ${e.k}`, 1000);
       } else if (e.kind === "finish") {
@@ -198,7 +199,6 @@ const mount: ArcadeMount = (root, host) => {
       triangles: String(s.triangles),
       cost: cost.toFixed(2),
       tilting: String(tilt.on),
-      aim: state === "playing" ? (({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`)(steer(sim, line, 0.85, 0.55)) : "",
     };
     for (const [key, value] of Object.entries(data)) if (el.dataset[key] !== value) el.dataset[key] = value;
   };
@@ -293,6 +293,13 @@ const mount: ArcadeMount = (root, host) => {
     if (e.metaKey || e.ctrlKey || e.altKey || !OWN.has(e.code)) return;
     e.preventDefault();
     if (e.repeat) return;
+    if ((state === "playing" || state === "paused") && e.code.startsWith("Digit")) {
+      pick = Number(e.code.slice(5)) - 1;
+      localStorage.setItem(PICK, String(pick));
+      pickSound();
+      begin();
+      return;
+    }
     if (state === "playing") {
       if (e.code === "KeyX") backQueued = true;
       else keys.add(e.code);

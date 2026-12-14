@@ -1,6 +1,6 @@
 // Plays Tidewarden by looking at the canvas pixels: hostile hues are threats and targets; WASD to move away, mouse to aim, hold the button to fire.
-const W = 800;
-const H = 600;
+let W = 800;
+let H = 600;
 const DIRS = { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" };
 
 async function look(page) {
@@ -54,16 +54,17 @@ async function look(page) {
       score: Number(el.dataset.score),
       wave: Number(el.dataset.wave),
       t: Number(el.dataset.t),
+      arena: el.dataset.arena,
     };
   });
 }
 
 export async function play(page, { deadline, note, shot, game }) {
   const box = await game.locator("canvas").boundingBox();
-  const k = Math.min(box.width / W, box.height / H);
-  const ox = box.x + (box.width - W * k) / 2;
-  const oy = box.y + (box.height - H * k) / 2;
-  const toScreen = (x, y) => [ox + x * k, oy + y * k];
+  const toScreen = (x, y) => {
+    const k = Math.min(box.width / W, box.height / H);
+    return [box.x + (box.width - W * k) / 2 + x * k, box.y + (box.height - H * k) / 2 + y * k];
+  };
   const held = new Set();
   const hold = async (want) => {
     for (const code of [...held]) if (!want.has(code)) {
@@ -84,6 +85,7 @@ export async function play(page, { deadline, note, shot, game }) {
   let orbit = 0;
   while (Date.now() < deadline) {
     const v = await look(page);
+    if (v.arena) [W, H] = v.arena.split(":").map(Number);
     if (v.state !== lastState) {
       note(`state ${v.state} score ${v.score} wave ${v.wave} t ${v.t}s hull ${v.hull}`);
       lastState = v.state;

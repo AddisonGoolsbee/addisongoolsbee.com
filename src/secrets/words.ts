@@ -103,6 +103,7 @@ const NAMES: Record<string, string> = {
   persona1: "Alias Two",
   persona2: "Alias Three",
   persona3: "Alias Four",
+  persona4: "End of the Chain",
   moon: "The Moon",
   vault: "Down the Hatch",
   arcade: "Insert Coin",
@@ -194,7 +195,7 @@ export const SPARE_KEY: ItemDef = {
   id: "spare-key",
   name: "Spare Key",
   blurb: "Cut from a riddle. It fits one door, once, and then it is just a riddle again.",
-  model: { shape: "shard", color: "#d9a35b", accent: "#fff1c9" },
+  model: "key-square",
 };
 
 export const TEST_PAGE: ItemDef = {

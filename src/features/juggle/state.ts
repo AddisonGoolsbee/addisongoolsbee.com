@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { counterUrl } from "../../utils/counter";
+import { globalCount } from "../../utils/globalCount";
 import { readArea } from "./area";
 import { JUGGLE_LADDER, reward } from "./rewards";
 import type { Run, RunPhase } from "./runtime";
@@ -34,7 +34,6 @@ const [saved, setSaved] = createSignal(parseJuggles(localStorage.getItem(JUGGLES
 const [mode, setMode] = createSignal(false);
 const [phase, setPhase] = createSignal<RunPhase | null>(null);
 const [run, setRun] = createSignal(0);
-const [global, setGlobal] = createSignal<number | "loading" | "failed">("loading");
 const [skin, setSkinSignal] = createSignal(localStorage.getItem(SKIN_STORE) ?? "planets");
 
 export const juggling = mode;
@@ -42,7 +41,8 @@ export const jugglePhase = phase;
 export const myJuggles = () => saved().total;
 export const bestRun = () => saved().best;
 export const runJuggles = run;
-export const globalJuggles = global;
+const shared = globalCount(COUNTER, { load: "Failed to fetch juggle count:", hit: "Failed to count juggle:" });
+export const globalJuggles = shared.shown;
 export const juggleSkin = skin;
 export const skinsOpen = () => myJuggles() >= SKINS_AT;
 
@@ -56,46 +56,12 @@ function save(next: Saved) {
   setSaved(next);
 }
 
-async function readCount(res: Response) {
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { value } = await res.json();
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Bad count ${JSON.stringify(value)}`);
-  return value as number;
-}
-
-let server = 0;
-let pending = 0;
-const showGlobal = () => setGlobal(server + pending);
-
-async function fetchGlobal() {
-  try {
-    server = Math.max(server, await readCount(await fetch(`${counterUrl}/get/${COUNTER}`)));
-    showGlobal();
-  } catch (err) {
-    if (global() === "loading") setGlobal("failed");
-    console.error("Failed to fetch juggle count:", err);
-  }
-}
-
-async function hitGlobal() {
-  pending++;
-  if (global() !== "loading" && global() !== "failed") showGlobal();
-  try {
-    server = Math.max(server, await readCount(await fetch(`${counterUrl}/hit/${COUNTER}`, { method: "POST" })));
-  } catch (err) {
-    console.error("Failed to count juggle:", err);
-  } finally {
-    pending--;
-    if (global() !== "loading" && global() !== "failed") showGlobal();
-  }
-}
-
 export function countJuggle() {
   const was = parseJuggles(localStorage.getItem(JUGGLES_STORE));
   const total = was.total + 1;
   setRun((n) => n + 1);
   save({ total, best: Math.max(was.best, run()) });
-  void hitGlobal();
+  shared.add();
   if (JUGGLE_LADDER.includes(total as (typeof JUGGLE_LADDER)[number])) reward(total as (typeof JUGGLE_LADDER)[number]);
 }
 
@@ -116,7 +82,7 @@ export async function startJuggle(given: StartOptions = {}) {
   document.documentElement.dataset.juggling = "";
   if (!fetched) {
     fetched = true;
-    void fetchGlobal();
+    void shared.load();
   }
   const { startRun } = await import("./runtime");
   if (!mode()) return null;

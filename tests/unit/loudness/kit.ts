@@ -7,6 +7,7 @@ export interface Entry {
   category: Category;
   seconds?: number;
   fire: () => void | (() => void);
+  alone?: () => void | (() => void);
 }
 
 export const cue = (sfx: (id: string, o?: CueOptions) => void, id: string, category: Category, o: CueOptions = {}, seconds?: number): Entry => ({

@@ -85,6 +85,17 @@ describe("counter", () => {
     assert.equal((await raw(base, "/get/highfive")).json.value, before + 100);
   });
 
+  test("a hit can carry a batch of up to fifty high fives, and nothing else", async () => {
+    const before = (await raw(base, "/get/highfive")).json.value;
+    const res = await raw(base, "/hit/highfive?n=12", { method: "POST", headers: { origin: SITE } });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.value, before + 12);
+    for (const n of ["0", "51", "1.5", "-2", "", "lots", "1e1"]) {
+      assert.equal((await raw(base, `/hit/highfive?n=${n}`, { method: "POST", headers: { origin: SITE } })).status, 400, n);
+    }
+    assert.equal((await raw(base, "/get/highfive")).json.value, before + 12);
+  });
+
   test("the count survives a restart", async () => {
     const value = (await raw(base, "/get/highfive")).json.value;
     const again = await start({ store: openStore(file), limits: roomy });
@@ -194,7 +205,22 @@ describe("rate limits", () => {
     assert.equal(more, 20);
   });
 
-  test("one client is capped at 20,000 in a burst and 20,000 an hour", () => {
+  test("a hand pressing twenty a second for twenty minutes, sent in batches of forty every two seconds, is never refused", async () => {
+    let t = 0;
+    const store = openStore(tempFile());
+    store.seed("highfive", 0, { resetHits: true });
+    const base = await start({ store, now: () => t });
+    const refused = [];
+    for (let pressed = 0; pressed < 24_000; pressed += 40) {
+      t += 2000;
+      const res = await raw(base, "/hit/highfive?n=40", { method: "POST", headers: { origin: SITE } });
+      if (res.status !== 200) refused.push(pressed);
+    }
+    assert.deepEqual(refused, []);
+    assert.equal(store.get("highfive"), 24_000);
+  });
+
+  test("one client gets 20,000 up front and 20,000 an hour", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
@@ -205,15 +231,24 @@ describe("rate limits", () => {
     assert.ok(counted >= 39_000, `counted ${counted}`);
   });
 
+  test("a batch costs its size, so big batches run out as fast as single presses", () => {
+    let t = 0;
+    const limiter = createLimiter(undefined, () => t);
+    let counted = 0;
+    for (let s = 0; s < 3600; s++, t += 1000) if (limiter.take("1.2.3.4", 50).ok) counted += 50;
+    assert.ok(counted <= 20_000 + 20_000 + 50, `counted ${counted}`);
+    assert.ok(counted >= 39_900, `counted ${counted}`);
+  });
+
   test("all clients together are capped at 100,000 an hour", () => {
     let t = 0;
     const limiter = createLimiter(undefined, () => t);
     let counted = 0;
     for (let s = 0; s < 3600; s++, t += 1000) {
-      for (let i = 0; i < 80; i++) if (limiter.take(`10.0.${s % 250}.${i}`).ok) counted++;
+      for (let i = 0; i < 40; i++) if (limiter.take(`10.0.${s % 250}.${i}`, 5).ok) counted += 5;
     }
-    assert.ok(counted <= 200_001, `counted ${counted}`);
-    assert.ok(counted >= 198_000, `counted ${counted}`);
+    assert.ok(counted <= 200_005, `counted ${counted}`);
+    assert.ok(counted >= 199_000, `counted ${counted}`);
   });
 
   test("the client table stays bounded", () => {

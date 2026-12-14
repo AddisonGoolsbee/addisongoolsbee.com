@@ -3,11 +3,10 @@ import type { Burst } from "../features/portrait/burst";
 import type { SkinBurst } from "../features/clapskins/burst";
 import { clapEffect, skinsUnlocked, type EffectId } from "../features/clapskins/choice";
 import { highFivePortrait } from "../features/portrait/bus";
-import { counterUrl } from "../utils/counter";
+import { globalCount } from "../utils/globalCount";
 import { takeover } from "../utils/takeover";
 import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
 import { autoClapping, hasAutoClapper, hushed, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
-import { createTally } from "./highFiveTally";
 import { GemShape } from "./Gem";
 import ClapClock from "../features/speedclap/ClapClock";
 import { speedClapperUnlocked } from "../features/speedclap/source";
@@ -19,16 +18,9 @@ interface HighFiveButtonProps {
   key: string;
 }
 
-async function readCount(res: Response): Promise<number> {
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { value } = await res.json();
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Bad count ${JSON.stringify(value)}`);
-  return value;
-}
-
 export default function HighFiveButton(props: HighFiveButtonProps) {
-  const tally = createTally();
-  const count = tally.shown;
+  const shared = globalCount(props.key, { load: "Failed to fetch initial count:", hit: "Failed to increment count:" });
+  const count = shared.shown;
   let buttonRef: HTMLButtonElement | undefined;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let confetti: Promise<typeof import("../features/portrait/burst")> | undefined;
@@ -70,26 +62,14 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       confetti = import("../features/portrait/burst");
       void confetti.then(setKit);
     }
-    try {
-      tally.read(await readCount(await fetch(`${counterUrl}/get/${props.key}`)));
-    } catch (err) {
-      tally.readFailed();
-      console.error("Failed to fetch initial count:", err);
-    }
+    await shared.load();
   });
 
-  const handleClick = async () => {
+  const handleClick = (at: number) => {
     const quiet = muted();
-    const counted = countHighFive();
+    const counted = countHighFive(at);
     if (!quiet && !highFivePortrait()) fire();
-    if (counted === null) return;
-    const hit = tally.press();
-    try {
-      hit.answer(await readCount(await fetch(`${counterUrl}/hit/${props.key}`, { method: "POST" })));
-    } catch (err) {
-      hit.refused();
-      console.error("Failed to increment count:", err);
-    }
+    if (counted !== null) shared.add();
   };
 
   const switchClass = (on: boolean) => `pill press px-3 py-1 text-xs font-semibold ${on ? "pill-gold" : ""}`;
@@ -103,12 +83,12 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         data-auto-clapping={autoClapperRunning() ? "" : undefined}
         class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
-        onPointerDown={handleClick}
+        onPointerDown={(e) => handleClick(e.timeStamp)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
           if (e.repeat) return;
-          void handleClick();
+          handleClick(e.timeStamp);
         }}
       >
         <GemShape />

@@ -21,9 +21,10 @@ export function createSound() {
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     const hum = ctx.createOscillator();
+    hum.type = "triangle";
     hum.frequency.value = 60;
     const humGain = ctx.createGain();
-    humGain.gain.value = 0.0085;
+    humGain.gain.value = 0.024;
     hum.connect(humGain).connect(master);
     const wing = ctx.createOscillator();
     wing.type = "sawtooth";
@@ -98,7 +99,7 @@ export function createSound() {
       ensure();
       if (!ctx || t - tickAt < 1) return;
       tickAt = t;
-      burst(600, 10, 3, 0.05);
+      burst(600, 10, 4.6, 0.05);
     },
     listen: (source: () => Ear) => audio.listen(source),
     impact: (speed: number, mass: number, at?: XYZ) => {
@@ -111,7 +112,7 @@ export function createSound() {
       burst(Math.max(120, 1300 / Math.sqrt(Math.max(0.1, mass))), 2, Math.min(0.84, 2.8 * (speed / 12) ** 1.4), 0.22, "bandpass", out);
     },
     buzz(level: number) {
-      if (ctx && buzz) buzz.gain.setTargetAtTime(level * 0.019, ctx.currentTime, 0.08);
+      if (ctx && buzz) buzz.gain.setTargetAtTime(level * 0.034, ctx.currentTime, 0.08);
     },
     suspend: () => audio.hold("pause", true),
     resume: () => audio.hold("pause", false),

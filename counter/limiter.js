@@ -33,7 +33,7 @@ export function createLimiter(limits = DEFAULT_LIMITS, now = Date.now) {
   const global = full(limits.global, now());
 
   return {
-    take(key) {
+    take(key, fives = 1) {
       const t = now();
       let client = clients.get(key);
       if (client) clients.delete(key);
@@ -45,12 +45,13 @@ export function createLimiter(limits = DEFAULT_LIMITS, now = Date.now) {
       refill(client.sustained, limits.sustained, t);
       refill(global, limits.global, t);
       const buckets = [client.burst, client.sustained, global];
-      if (buckets.some((b) => b.tokens < 1)) {
+      const costs = [1, fives, fives];
+      if (buckets.some((b, i) => b.tokens < costs[i])) {
         const rules = [limits.burst, limits.sustained, limits.global];
-        const wait = Math.max(...buckets.map((b, i) => (b.tokens < 1 ? (1 - b.tokens) / rules[i].perSecond : 0)));
+        const wait = Math.max(...buckets.map((b, i) => (b.tokens < costs[i] ? (costs[i] - b.tokens) / rules[i].perSecond : 0)));
         return { ok: false, retryAfter: Math.ceil(wait) };
       }
-      for (const b of buckets) b.tokens--;
+      buckets.forEach((b, i) => (b.tokens -= costs[i]));
       return { ok: true };
     },
     get size() {
