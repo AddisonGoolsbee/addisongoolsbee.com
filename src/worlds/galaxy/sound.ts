@@ -13,7 +13,7 @@ export function createSound() {
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = 0.2;
+    master.gain.value = 1.12;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -63,26 +63,26 @@ export function createSound() {
   let glintAt = 0;
 
   return {
-    jump: () => tone("triangle", 330, 620, 0.22, 0.14),
-    long: () => (tone("triangle", 280, 520, 0.2, 0.22), hiss(900, 2400, 0.08, 0.3)),
-    high: () => tone("triangle", 300, 900, 0.22, 0.3),
-    spin: () => hiss(1200, 3200, 0.12, 0.28, 3),
-    pound: () => tone("sine", 700, 260, 0.14, 0.18),
-    slam: (k: number) => (tone("sine", 140, 50, 0.35 * k, 0.28), hiss(400, 120, 0.2 * k, 0.25)),
-    kick: () => (tone("square", 420, 640, 0.08, 0.1), hiss(600, 1600, 0.06, 0.12)),
-    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(0.2, 0.03 * speed), 0.12),
-    bounce: () => tone("sine", 220, 880, 0.26, 0.35),
-    bloom: () => (tone("sine", 260, 1040, 0.22, 0.55), hiss(500, 3000, 0.06, 0.6)),
-    lit: () => [0, 2, 4, 7].forEach((k, i) => tone("triangle", note(k, 392), note(k, 392), 0.16, 0.9, i * 0.09)),
+    jump: () => tone("triangle", 330, 620, 0.34, 0.14),
+    long: () => (tone("triangle", 280, 520, 0.276, 0.22), hiss(900, 2400, 0.11, 0.3)),
+    high: () => tone("triangle", 300, 900, 0.24, 0.3),
+    spin: () => hiss(1200, 3200, 1.31, 0.28, 3),
+    pound: () => tone("sine", 700, 260, 0.235, 0.18),
+    slam: (k: number) => (tone("sine", 140, 50, 0.223 * k, 0.28), hiss(400, 120, 0.128 * k, 0.25)),
+    kick: () => (tone("square", 420, 640, 0.2, 0.1), hiss(600, 1600, 0.15, 0.12)),
+    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(3.3, 0.5 * speed), 0.12),
+    bounce: () => tone("sine", 220, 880, 0.184, 0.35),
+    bloom: () => (tone("sine", 260, 1040, 0.114, 0.55), hiss(500, 3000, 0.031, 0.6)),
+    lit: () => [0, 2, 4, 7].forEach((k, i) => tone("triangle", note(k, 392), note(k, 392), 0.106, 0.9, i * 0.09)),
     glint: (now: number) => {
       glints = now - glintAt < 1.6 ? glints + 1 : 0;
       glintAt = now;
-      tone("sine", note(glints, 880), note(glints, 880) * 1.01, 0.12, 0.25);
+      tone("sine", note(glints, 880), note(glints, 880) * 1.01, 0.15, 0.25);
     },
-    die: () => tone("sawtooth", 420, 90, 0.08, 0.5),
-    crumble: () => hiss(260, 90, 0.12, 0.3),
-    click: () => tone("square", 900, 600, 0.05, 0.05),
-    petal: (open: boolean) => (open ? (tone("sine", 520, 780, 0.12, 0.25), tone("sine", 780, 1170, 0.07, 0.3, 0.06)) : tone("sine", 240, 200, 0.08, 0.15)),
+    die: () => tone("sawtooth", 420, 90, 0.247, 0.5),
+    crumble: () => hiss(260, 90, 1.76, 0.3),
+    click: () => tone("square", 900, 600, 0.078, 0.05),
+    petal: (open: boolean) => (open ? (tone("sine", 520, 780, 0.13, 0.25), tone("sine", 780, 1170, 0.077, 0.3, 0.06)) : tone("sine", 240, 200, 0.088, 0.15)),
     hold: (reason: string, on: boolean) => audio.hold(reason, on),
     dispose() {
       master?.disconnect();

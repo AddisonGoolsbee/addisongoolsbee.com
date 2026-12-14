@@ -1,7 +1,7 @@
 import { followMute } from "../../../../engine/audio/context";
 import type { Material } from "./terrain";
 
-const VOLUME = 0.2;
+const VOLUME = 0.45;
 
 export function createSound() {
   const ctx = new AudioContext();
@@ -65,8 +65,8 @@ export function createSound() {
   return {
     hop(speed: number, mat: Material, charged: boolean) {
       if (mat === "drum") {
-        tone(110, 0, 0.35, "sine", 0.7, 55);
-        tone(330, 0, 0.25, "triangle", 0.2, 660);
+        tone(110, 0, 0.35, "sine", 0.5, 55);
+        tone(330, 0, 0.25, "triangle", 0.15, 660);
         return;
       }
       const f = 150 + speed * 22;
@@ -75,15 +75,15 @@ export function createSound() {
       if (mat === "ice") tone(2400, 0, 0.08, "sine", 0.12, 2900);
     },
     plant(speed: number, mat: Material) {
-      hiss(mat === "ice" ? 3000 : 220, 0.08, Math.min(0.5, 0.1 + speed * 0.03), 1.2);
-      if (mat === "ice") tone(1900, 0, 0.12, "sine", 0.1, 2100);
+      hiss(mat === "ice" ? 3000 : 220, 0.08, Math.min(0.5, 0.1 + speed * 0.03) * (mat === "ice" ? 1.25 : 15.5), 1.2);
+      if (mat === "ice") tone(1900, 0, 0.12, "sine", 0.12, 2100);
     },
     bonk(speed: number, mat: Material) {
-      hiss(mat === "ice" ? 2600 : 600, 0.1, Math.min(0.5, speed * 0.05), 2);
-      tone(90, 0, 0.12, "sine", Math.min(0.5, speed * 0.05), 60);
+      hiss(mat === "ice" ? 2600 : 600, 0.1, Math.min(1.4, speed * 0.14), 2);
+      tone(90, 0, 0.12, "sine", Math.min(1.4, speed * 0.14), 60);
     },
     slip() {
-      hiss(1400, 0.25, 0.15, 3);
+      hiss(1400, 0.25, 2.5, 3);
     },
     charge(level: number | null) {
       const t = ctx.currentTime;
@@ -92,16 +92,16 @@ export function createSound() {
         return;
       }
       wind2.frequency.setTargetAtTime(140 + level * 260, t, 0.02);
-      coilGain.gain.setTargetAtTime(0.04 + level * 0.05, t, 0.03);
+      coilGain.gain.setTargetAtTime(0.05 + level * 0.063, t, 0.03);
     },
     fall(speed: number) {
       const k = Math.max(0, Math.min(1, (speed - 10) / 16));
-      windGain.gain.setTargetAtTime(k * 0.5, ctx.currentTime, 0.15);
+      windGain.gain.setTargetAtTime(k * 0.33, ctx.currentTime, 0.15);
       windFilter.frequency.setTargetAtTime(400 + k * 900, ctx.currentTime, 0.2);
     },
     thud(drop: number) {
-      tone(70, 0, 0.4, "sine", Math.min(0.8, drop * 0.02), 40);
-      hiss(160, 0.3, Math.min(0.5, drop * 0.012), 0.8);
+      tone(70, 0, 0.4, "sine", Math.min(1.1, drop * 0.028), 40);
+      hiss(160, 0.3, Math.min(0.7, drop * 0.017), 0.8);
     },
     bell() {
       for (const [ratio, gain, len] of [
@@ -115,11 +115,11 @@ export function createSound() {
           [0.32, 659.25],
           [0.64, 783.99],
         ])
-          tone(root * ratio, at, len, "sine", gain * 0.5, root * ratio * 0.998);
+          tone(root * ratio, at, len, "sine", gain * 0.34, root * ratio * 0.998);
     },
     camp() {
-      for (const [i, f] of [587.3, 880, 1174.7].entries()) tone(f, i * 0.09, 0.7, "triangle", 0.18, f);
-      tone(2349.3, 0.27, 0.9, "sine", 0.08, 2349.3);
+      for (const [i, f] of [587.3, 880, 1174.7].entries()) tone(f, i * 0.09, 0.7, "triangle", 0.29, f);
+      tone(2349.3, 0.27, 0.9, "sine", 0.13, 2349.3);
     },
     catch() {
       hiss(900, 0.5, 0.25, 0.6);
@@ -127,7 +127,7 @@ export function createSound() {
       tone(495, 0.08, 0.6, "sine", 0.12, 990);
     },
     spark() {
-      for (const [i, f] of [1318.5, 1760, 2349.3].entries()) tone(f, i * 0.07, 0.5, "sine", 0.16, f);
+      for (const [i, f] of [1318.5, 1760, 2349.3].entries()) tone(f, i * 0.07, 0.5, "sine", 0.12, f);
     },
     suspend() {
       void ctx.suspend();

@@ -1,6 +1,5 @@
 import {
   BoxGeometry,
-  ConeGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
@@ -19,6 +18,7 @@ import {
 } from "three";
 import { TriMesh, box, type World } from "../../engine/physics3d";
 import { faceted, hash, paint, rock, toon, withOutline } from "../../engine/style";
+import { assemble, beam, box as slab, chamferBox, lathe, part, rgb, type RGB } from "../../engine/style/shapes";
 import { COMET, WELL } from "./routes";
 
 export const DEG = Math.PI / 180;
@@ -120,76 +120,107 @@ export function buildIsland(world: World): Built {
   moss.position.y = 0.005;
   group.add(moss);
 
-  const wallMat = toon("moonlit");
-  const stripe = toon("lagoon-deep");
+  const WALL = rgb("moonlit");
+  const STRIPE = rgb("lagoon-deep");
+  const INK = rgb("ink");
+  const ROOF = rgb("berry");
+  const GOLD = rgb("gold");
   const side = 2 * TOWER.outer * Math.tan(Math.PI / 8) + 0.02;
   const mid = TOWER.outer - TOWER.wall / 2;
   const doorSide = (side - TOWER.door) / 2;
-  const bands: [number, number, Material][] = [
-    [0, 1.5, wallMat],
-    [1.5, 2.3, stripe],
-    [2.3, 3.6, wallMat],
-    [3.6, 4.6, stripe],
+  const bands: [number, number, RGB][] = [
+    [0, 1.5, WALL],
+    [1.5, 2.3, STRIPE],
+    [2.3, 3.6, WALL],
+    [3.6, 4.6, STRIPE],
   ];
+  const shell: BufferGeometry[] = [];
+  const frame: BufferGeometry[] = [];
+  const paneMat = new MeshStandardMaterial({ color: "#a8f0dd", transparent: true, opacity: 0.06, roughness: 0.1 });
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4;
     const q = yawQ(a);
-    const place = (m: Mesh, x: number, y: number) => {
-      m.position.copy(at(a, mid, y)).add(new Vector3(x, 0, 0).applyQuaternion(q));
-      m.quaternion.copy(q);
-      group.add(m);
-    };
+    const put = (g: BufferGeometry, tint: RGB, x: number, y: number, r = mid) => shell.push(part(g, tint, { at: at(a, r, y).add(new Vector3(x, 0, 0).applyQuaternion(q)), rot: [0, a, 0] }));
+    const corner = a + Math.PI / 8;
+    const cr = TOWER.outer / Math.cos(Math.PI / 8);
+    shell.push(part(chamferBox(0.2, TOWER.floor - 0.3, 0.2, 0.05), WALL, { at: at(corner, cr - 0.05, 0.3 + (TOWER.floor - 0.3) / 2), rot: [0, corner, 0] }));
+    frame.push(part(chamferBox(0.12, TOWER.roof - TOWER.glass, 0.12, 0.03), INK, { at: at(corner, cr - 0.1, (TOWER.glass + TOWER.roof) / 2), rot: [0, corner, 0] }));
     if (k === GALLERY_SIDE) {
       solid(world, [side, TOWER.floor, TOWER.wall], at(a, mid, TOWER.floor / 2), a);
       solid(world, [side, TOWER.roof - 6.9, TOWER.wall], at(a, mid, (6.9 + TOWER.roof) / 2), a);
-      for (const [y0, y1, m] of bands) place(mesh(new BoxGeometry(side, y1 - y0, TOWER.wall), m), 0, (y0 + y1) / 2);
-      place(mesh(new BoxGeometry(side, TOWER.roof - 6.9, TOWER.wall), wallMat), 0, (6.9 + TOWER.roof) / 2);
-      const deck = mesh(new BoxGeometry(side + 0.6, 0.14, 1.25), toon("ink"));
-      deck.position.copy(at(a, TOWER.outer + 0.55, TOWER.floor - 0.07));
-      deck.quaternion.copy(q);
-      group.add(deck);
-      solid(world, [side + 0.6, 0.14, 1.25], deck.position.clone(), a);
-      const edge = mesh(new BoxGeometry(0.12, TOWER.roof - TOWER.glass, 0.12), toon("ink"), false);
-      edge.position.copy(at(a + Math.PI / 8, TOWER.outer / Math.cos(Math.PI / 8) - 0.1, (TOWER.glass + TOWER.roof) / 2));
-      group.add(edge);
+      for (const [y0, y1, tint] of bands) put(slab(side, y1 - y0, TOWER.wall), tint, 0, (y0 + y1) / 2);
+      put(slab(side, TOWER.roof - 6.9, TOWER.wall), WALL, 0, (6.9 + TOWER.roof) / 2);
+      put(chamferBox(side + 0.2, 0.3, 0.22, 0.05), INK, 0, 0.15, TOWER.outer + 0.06);
+      const deckAt = at(a, TOWER.outer + 0.55, TOWER.floor - 0.07);
+      shell.push(part(chamferBox(side + 0.6, 0.14, 1.25, 0.04), INK, { at: deckAt, rot: [0, a, 0] }));
+      solid(world, [side + 0.6, 0.14, 1.25], deckAt, a);
       continue;
     }
     if (k === 0) {
       for (const sx of [-1, 1]) {
         const x = sx * (TOWER.door / 2 + doorSide / 2);
-        for (const [y0, y1, m] of bands) place(mesh(new BoxGeometry(doorSide, y1 - y0, TOWER.wall), m), x, (y0 + y1) / 2);
+        for (const [y0, y1, tint] of bands) put(slab(doorSide, y1 - y0, TOWER.wall), tint, x, (y0 + y1) / 2);
         solid(world, [doorSide, TOWER.roof, TOWER.wall], at(a, mid, TOWER.roof / 2).add(new Vector3(x, 0, 0).applyQuaternion(q)), a);
+        put(chamferBox(0.12, 2.3, 0.12, 0.03), INK, sx * (TOWER.door / 2 + 0.04), 1.15, TOWER.outer + 0.02);
+        put(chamferBox(doorSide + 0.04, 0.3, 0.22, 0.05), INK, x + sx * 0.1, 0.15, TOWER.outer + 0.06);
       }
-      for (const [y0, y1, m] of bands) {
+      for (const [y0, y1, tint] of bands) {
         const lo = Math.max(y0, 2.25);
-        if (y1 > lo) place(mesh(new BoxGeometry(TOWER.door, y1 - lo, TOWER.wall), m), 0, (lo + y1) / 2);
+        if (y1 > lo) put(slab(TOWER.door, y1 - lo, TOWER.wall), tint, 0, (lo + y1) / 2);
       }
+      put(chamferBox(TOWER.door + 0.36, 0.14, 0.2, 0.04), INK, 0, 2.3, TOWER.outer + 0.04);
       solid(world, [TOWER.door, TOWER.floor - 2.25, TOWER.wall], at(a, mid, (2.25 + TOWER.floor) / 2), a);
       solid(world, [side, TOWER.roof - TOWER.floor, TOWER.wall], at(a, mid, (TOWER.floor + TOWER.roof) / 2), a);
     } else {
-      for (const [y0, y1, m] of bands) place(mesh(new BoxGeometry(side, y1 - y0, TOWER.wall), m), 0, (y0 + y1) / 2);
+      for (const [y0, y1, tint] of bands) put(slab(side, y1 - y0, TOWER.wall), tint, 0, (y0 + y1) / 2);
       solid(world, [side, TOWER.roof, TOWER.wall], at(a, mid, TOWER.roof / 2), a);
+      if (k !== 4) put(chamferBox(side + 0.2, 0.3, 0.22, 0.05), INK, 0, 0.15, TOWER.outer + 0.06);
+      if (k === 2 || k === 6) {
+        put(slab(0.34, 0.62, 0.04), INK, 0, 2.95, TOWER.outer + 0.005);
+        put(chamferBox(0.5, 0.07, 0.14, 0.02), WALL, 0, 2.6, TOWER.outer + 0.04);
+      }
     }
-    place(mesh(new BoxGeometry(side, TOWER.glass - TOWER.floor, TOWER.wall), wallMat), 0, (TOWER.floor + TOWER.glass) / 2);
-    const pane = new Mesh(new BoxGeometry(side - 0.12, TOWER.roof - TOWER.glass, 0.04), new MeshStandardMaterial({ color: "#a8f0dd", transparent: true, opacity: 0.06, roughness: 0.1 }));
-    place(pane, 0, (TOWER.glass + TOWER.roof) / 2);
-    const corner = a + Math.PI / 8;
-    const post = mesh(new BoxGeometry(0.12, TOWER.roof - TOWER.glass, 0.12), toon("ink"), false);
-    post.position.copy(at(corner, TOWER.outer / Math.cos(Math.PI / 8) - 0.1, (TOWER.glass + TOWER.roof) / 2));
-    group.add(post);
+    put(slab(side, TOWER.glass - TOWER.floor, TOWER.wall), WALL, 0, (TOWER.floor + TOWER.glass) / 2);
+    const pane = new Mesh(new BoxGeometry(side - 0.12, TOWER.roof - TOWER.glass, 0.04), paneMat);
+    pane.position.copy(at(a, mid, (TOWER.glass + TOWER.roof) / 2));
+    pane.quaternion.copy(q);
+    group.add(pane);
   }
-  const rim = mesh(new CylinderGeometry(TOWER.outer + 0.25, TOWER.outer + 0.25, 0.18, 8), toon("ink"));
-  rim.rotation.y = Math.PI / 8;
-  rim.position.y = TOWER.floor;
-  const roof = mesh(new ConeGeometry(TOWER.outer + 0.45, 1.9, 8), toon("berry"));
-  roof.rotation.y = Math.PI / 8;
-  roof.position.y = TOWER.roof + 0.95;
-  const eave = mesh(new CylinderGeometry(TOWER.outer + 0.45, TOWER.outer + 0.45, 0.14, 8), toon("ink"));
-  eave.rotation.y = Math.PI / 8;
-  eave.position.y = TOWER.roof + 0.02;
-  const finial = mesh(new IcosahedronGeometry(0.22, 0), toon("gold"));
-  finial.position.y = TOWER.roof + 2.05;
-  group.add(rim, roof, eave, finial);
+  const ledge = (y: number, r: number, h: number) => shell.push(part(lathe([[r - 0.3, -h / 2], [r, -h / 2], [r + 0.04, 0], [r, h / 2], [r - 0.3, h / 2]], 8, Math.PI / 8), INK, { at: [0, y, 0] }));
+  ledge(TOWER.floor, (TOWER.outer + 0.25) / Math.cos(Math.PI / 8), 0.18);
+  ledge(TOWER.glass, (TOWER.outer + 0.06) / Math.cos(Math.PI / 8), 0.1);
+  const eaveR = (TOWER.outer + 0.3) / Math.cos(Math.PI / 8);
+  shell.push(
+    part(
+      lathe(
+        [
+          [0, 0.07],
+          [eaveR, 0.07],
+          [eaveR - 0.28, 0.32],
+          [eaveR * 0.55, 1.0],
+          [eaveR * 0.22, 1.62],
+          [0.16, 1.86],
+          [0, 1.86],
+        ],
+        8,
+        Math.PI / 8,
+      ),
+      ROOF,
+      { at: [0, TOWER.roof + 0.02, 0] },
+    ),
+    part(lathe([[0, -0.07], [eaveR, -0.07], [eaveR, 0.07], [0, 0.07]], 8, Math.PI / 8), INK, { at: [0, TOWER.roof + 0.02, 0] }),
+    part(lathe([[0, 0], [0.13, 0.05], [0.2, 0.2], [0.13, 0.34], [0.05, 0.4], [0.03, 0.62], [0, 0.7]], 6), GOLD, { at: [0, TOWER.roof + 1.86, 0] }),
+  );
+  for (let k = 0; k < 8; k++) {
+    const c = (k * Math.PI) / 4 + Math.PI / 8;
+    const rib = [
+      [eaveR - 0.24, 0.35],
+      [eaveR * 0.55 + 0.04, 1.03],
+      [eaveR * 0.22 + 0.03, 1.64],
+    ].map(([r, y]) => at(c, r, TOWER.roof + 0.02 + y));
+    shell.push(part(beam(rib[0], rib[1], 0.07, 0.07, 0), INK), part(beam(rib[1], rib[2], 0.07, 0.07, 0), INK));
+  }
+  group.add(withOutline(new Mesh(assemble(shell), toon("#ffffff", { vertexColors: true }))), new Mesh(assemble(frame), toon("#ffffff", { vertexColors: true })));
   solid(world, [5.6, 0.2, 5.6], new Vector3(0, TOWER.roof + 0.1, 0));
 
   const column = mesh(new CylinderGeometry(TOWER.stepIn, TOWER.stepIn, TOWER.floor + 0.95, 8), toon("paper-dim"));

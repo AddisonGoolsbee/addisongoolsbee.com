@@ -423,6 +423,7 @@ test.describe("from Addison's notes", () => {
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem("looks") ?? "")).toContain("✋");
     await page.evaluate(() => localStorage.setItem("high-fives", "99"));
     await five.focus();
+    await page.waitForTimeout(300);
     await page.keyboard.press("Enter");
     await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
   });

@@ -26,9 +26,6 @@ export const vaultArchive: Defs = {
     { item: "comet", place: TUBE_PLACE, hint: "Upstairs sends the comet back. Not enough sky up there either.", delay: TUBE_TRIP },
     { item: "express-capsule", place: TUBE_PLACE, hint: "Return to sender. It was already returned.", delay: TUBE_TRIP },
   ],
-  recipes: [
-    { a: "express-capsule", b: "lamplight", hint: "The lamplight fits in the capsule. Upstairs would love this, but it's yours." },
-  ],
 };
 
 pocket.register(vaultArchive);

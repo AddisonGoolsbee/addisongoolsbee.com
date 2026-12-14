@@ -1,7 +1,7 @@
 import { followMute } from "../../../../engine/audio/context";
 import type { Event } from "./world";
 
-const VOLUME = 0.2;
+const VOLUME = 0.8;
 const CHIME = [0, 3, 7, 10, 14];
 
 export function createSound() {
@@ -51,11 +51,11 @@ export function createSound() {
   const play = (e: Event) => {
     if (e.type === "fire") {
       if (e.rocket) {
-        hiss(0, 0.35, 0.35, 600, 3200, "bandpass");
-        tone(180, 0, 0.3, "sawtooth", 0.08, 520);
+        hiss(0, 0.35, 0.88, 600, 3200, "bandpass");
+        tone(180, 0, 0.3, "sawtooth", 0.2, 520);
       } else {
-        tone(e.player ? 330 : 260, 0, 0.12, "sine", 0.55, 90);
-        hiss(0, 0.05, 0.22, 4000, 900);
+        tone(e.player ? 330 : 260, 0, 0.12, "sine", 0.44, 90);
+        hiss(0, 0.05, 0.18, 4000, 900);
       }
     } else if (e.type === "bounce") {
       bounces++;
@@ -67,15 +67,15 @@ export function createSound() {
       hiss(0, 0.18, 0.3, 7000, 2000, "highpass");
       tone(2093 + Math.random() * 400, 0, 0.18, "triangle", 0.12, 1400);
     } else if (e.type === "boom") {
-      hiss(0, 0.6, 0.9, 1400, 60);
-      tone(110, 0, 0.5, "sine", 0.7, 32);
+      hiss(0, 0.6, 0.45, 1400, 60);
+      tone(110, 0, 0.5, "sine", 0.35, 32);
     } else if (e.type === "pop") {
-      hiss(0, 0.25, 0.5, 2600, 200);
-      tone(e.player ? 196 : 247, 0, 0.3, "square", 0.08, 70);
+      hiss(0, 0.25, 0.63, 2600, 200);
+      tone(e.player ? 196 : 247, 0, 0.3, "square", 0.1, 70);
     } else if (e.type === "mine") {
       tone(587, 0, 0.07, "sine", 0.3);
       tone(880, 0.07, 0.09, "sine", 0.25);
-    } else if (e.type === "clear") [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.075, 0.35, "triangle", 0.28));
+    } else if (e.type === "clear") [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.075, 0.35, "triangle", 0.22));
     else if (e.type === "dead") [330, 262, 196].forEach((f, i) => tone(f, 0.15 + i * 0.13, 0.32, "triangle", 0.25, f * 0.94));
   };
 

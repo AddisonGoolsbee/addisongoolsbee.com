@@ -27,7 +27,7 @@ import { pocket } from "../../pocket";
 
 ## Room chain (built)
 
-All ids, recipes and uses live in `src/worlds/arcade/pocket.ts`. Nothing in the room explains any of it.
+All ids and uses live in `src/worlds/arcade/pocket.ts`. Nothing in the room explains any of it.
 
 - **Slug** (`arcade-slug`): grip the Juggle cabinet's coin return flap and flick it open and shut. It clinks while something is inside, and a glint shows when it is open. Four flicks within 3 s drop the slug into the room (`room/rocking.ts`).
 - **One More Go** (`arcade-credit`): hold the slug near the claw machine's front. The pocket spends it and the claw gets three more tries (`room/claw.ts`). The Holey Token gets a hint instead and is kept.

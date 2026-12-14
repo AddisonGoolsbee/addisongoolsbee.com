@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { box, sphere, type Body, type World } from "../../../engine/physics3d";
 import type { Interact } from "../../../engine/interact";
 import { palette } from "../../../palette";
+import { assemble, chamferBox, lathe, part, ring, rod, type RGB } from "../../../engine/style/shapes";
 import { pocket } from "../../../pocket";
 import { ITEM, PLACE } from "../pocket";
 import type { Kit } from "./cabinet";
@@ -55,7 +56,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   const solid = (size: V3, at: V3, mat: THREE.Material | null) => {
     let mesh: THREE.Mesh | null = null;
     if (mat) {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+      mesh = new THREE.Mesh(chamferBox(...size, Math.min(0.02, Math.min(...size) * 0.25)), mat);
       mesh.position.set(...at);
       shell.add(mesh);
     }
@@ -77,7 +78,33 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   solid([0.86, glassH, 0.02], [0, FLOOR + glassH / 2, -0.43], null);
   solid([0.86, glassH, 0.02], [0, FLOOR + glassH / 2, 0.43], null);
   const roof = solid([0.9, 0.24, 0.9], [0, TOP + 0.12, 0], lambert(ACCENT, "#5a1238"))!;
-  solid([0.24, STOOL, 0.24], [-0.8, STOOL / 2, 0], lambert("#1e2650"));
+  solid([0.24, STOOL, 0.24], [-0.8, STOOL / 2, 0], null);
+  const tint = (hex: string, k = 1): RGB => {
+    const c = new THREE.Color(hex);
+    return [c.r * k, c.g * k, c.b * k];
+  };
+  const navy = tint("#1e2650");
+  const pink = tint(ACCENT);
+  const steelTint = tint("#c3c9d8");
+  const dressed = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const dressing = new THREE.Mesh(
+    assemble([
+      part(lathe([[0, 0], [0.16, 0], [0.16, 0.025], [0.06, 0.05], [0, 0.05]], 10), navy, { at: [-0.8, 0, 0] }),
+      part(rod(0.03, STOOL - 0.1, 8, 0), steelTint, { at: [-0.8, 0.05 + (STOOL - 0.1) / 2, 0] }),
+      part(ring(0.1, 0.012, 4, 14), steelTint, { at: [-0.8, 0.24, 0], rot: [Math.PI / 2, 0, 0] }),
+      part(lathe([[0, STOOL - 0.06], [0.12, STOOL - 0.06], [0.15, STOOL - 0.03], [0.15, STOOL - 0.005], [0.12, STOOL], [0, STOOL]], 12), pink, { at: [-0.8, 0, 0] }),
+      ...[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => part(chamferBox(0.04, glassH + 0.02, 0.04, 0.01), pink, { at: [sx * 0.43, FLOOR + glassH / 2, sz * 0.43] })),
+      ),
+      part(chamferBox(0.88, 0.035, 0.035, 0.008), pink, { at: [0, FLOOR + 0.017, 0.43] }),
+      part(chamferBox(0.88, 0.035, 0.035, 0.008), pink, { at: [0, FLOOR + 0.017, -0.43] }),
+      part(chamferBox(0.035, 0.035, 0.88, 0.008), pink, { at: [0.43, FLOOR + 0.017, 0] }),
+      part(chamferBox(0.035, 0.035, 0.88, 0.008), pink, { at: [-0.43, FLOOR + 0.017, 0] }),
+      part(chamferBox(0.62, 0.08, 0.02, 0.006), navy, { at: [-0.12, 0.04, 0.425] }),
+    ]),
+    dressed,
+  );
+  shell.add(dressing);
 
   const felt = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), feltMat);
   felt.rotation.x = -Math.PI / 2;
@@ -105,12 +132,6 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     pane.rotation.y = ry;
     shell.add(pane);
   }
-  for (const x of [-0.43, 0.43])
-    for (const z of [-0.43, 0.43]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, glassH, 0.03), trimMat);
-      post.position.set(x, FLOOR + glassH / 2, z);
-      shell.add(post);
-    }
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: o.kit.glow, color: ACCENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }),
   );
@@ -130,16 +151,18 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.05), steel);
   const cable = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1, 0.004), lambert("#1a1a22"));
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.04, 8), steel);
+  const fingerGeometry = assemble([
+    part(rod(0.006, 0.06, 5, 0), steelTint, { at: [0.004, -0.028, 0], rot: [0, 0, 0.14] }),
+    part(rod(0.006, 0.05, 5, 0), steelTint, { at: [0.0, -0.075, 0], rot: [0, 0, -0.3] }),
+    part(chamferBox(0.03, 0.01, 0.016, 0.003), steelTint, { at: [-0.012, -PRONG, 0], rot: [0, 0, 0.35] }),
+    part(new THREE.IcosahedronGeometry(0.009, 0), tint("#1a1a22"), { at: [0.008, -0.054, 0] }),
+  ]);
   const prongs = [0, 1, 2].map((k) => {
     const pivot = new THREE.Group();
     pivot.rotation.y = (k * Math.PI * 2) / 3;
     const arm = new THREE.Group();
     arm.position.x = 0.026;
-    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.008, PRONG, 0.014), steel);
-    finger.position.y = -PRONG / 2;
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.014), steel);
-    tip.position.set(-0.012, -PRONG, 0);
-    arm.add(finger, tip);
+    arm.add(new THREE.Mesh(fingerGeometry, dressed));
     pivot.add(arm);
     hub.add(pivot);
     return arm;

@@ -16,6 +16,8 @@ import { buildWing } from "./wing";
 import { buildFarSide } from "./far";
 import { SPOT_LURES } from "./layout";
 import { edgeOpen } from "../../../secrets/keys";
+import { lockOpen, release } from "../../../pocket/locks";
+import { createLockSite } from "../../../pocket/lockSite";
 import { buildClaw } from "./claw";
 import { placeJugs } from "./jugs";
 import { createRocking } from "./rocking";
@@ -189,7 +191,40 @@ export function createRoom(o: RoomOptions) {
   world.add(sign.sign);
 
   const claw = buildClaw({ physics, interact, world, scene, kit, sound, walking, enter: () => enterClaw() });
-  const freight = createFreight({ physics, world, scene, lock: kit.parts.lock.clone(), open: () => edgeOpen("freight", "arcade"), rattle: () => sfx("locked.rattle") });
+  const freightAnchor = new THREE.Group();
+  const freight = createFreight({
+    physics,
+    world,
+    scene,
+    lock: freightAnchor,
+    open: () => lockOpen("arcade-freight"),
+    rattle: () => {
+      freightLock.padlock.rattle();
+      sfx("locked.rattle");
+    },
+  });
+  const lockEye = new THREE.Vector3();
+  const launchLock = door
+    ? createLockSite({
+        id: "arcade-launch",
+        parent: door.group,
+        at: [0.62, 1.25, 0.16],
+        size: 0.3,
+        register: (t) => interact.register(t),
+        eye: () => camera.getWorldPosition(lockEye),
+        hovered: () => interact.hovered?.id,
+        calm: o.calm,
+      })
+    : null;
+  const freightLock = createLockSite({
+    id: "arcade-freight",
+    parent: freightAnchor,
+    size: 0.3,
+    register: (t) => interact.register(t),
+    eye: () => camera.getWorldPosition(lockEye),
+    hovered: () => interact.hovered?.id,
+    calm: o.calm,
+  });
   world.updateMatrixWorld(true);
 
   const reflection = world.clone();
@@ -358,7 +393,7 @@ export function createRoom(o: RoomOptions) {
         }),
       );
     } else {
-      offs.push(interact.register({ id: "door", object: door!.group, label: "Launch", enabled: walking, act: () => (edgeOpen("berry-launch", "arcade") ? launch() : refuseDoor()) }));
+      offs.push(interact.register({ id: "door", object: door!.group, label: "Launch", enabled: walking, act: () => (launchOpen() ? launch() : refuseDoor()) }));
     }
   });
 
@@ -376,6 +411,7 @@ export function createRoom(o: RoomOptions) {
   let outgoing: { route: string; h: Handoff; sent: boolean } | null = null;
   const arrival = o.inside >= 0 ? null : o.arrival;
   if (arrival?.edge === "freight") {
+    release("arcade-freight");
     const pose = absolute(freight.frame, arrival);
     character.teleport(freight.seat(), UP);
     character.fly(true);
@@ -405,9 +441,15 @@ export function createRoom(o: RoomOptions) {
     leave("/galaxy", { edge: "berry-launch", ...relative(frameOf("berry-launch", "arcade"), pose) });
   };
   let refusedAt = -Infinity;
+  const launchOpen = () => lockOpen("arcade-launch") && edgeOpen("berry-launch", "arcade");
   const refuseDoor = () => {
     if (time - refusedAt < 0.8) return;
     refusedAt = time;
+    if (edgeOpen("berry-launch", "arcade")) {
+      launchLock?.padlock.rattle();
+      sfx("locked.rattle");
+      return;
+    }
     door?.refuse(time);
     sfx("locked.clunk");
   };
@@ -486,6 +528,8 @@ export function createRoom(o: RoomOptions) {
     physics.step(dt);
     const feet = character.feet;
     const dock = freight.update(dt, feet);
+    freightLock.frame(dt);
+    launchLock?.frame(dt);
     if (dock.boarding && !busy) {
       grabber.release();
       freight.board(camera.position);
@@ -504,7 +548,7 @@ export function createRoom(o: RoomOptions) {
       const local = nodes[doorIndex].worldToLocal(tmp.copy(feet));
       const side = local.z > 0 ? 1 : -1;
       if (side < 0 && doorSide > 0 && Math.abs(local.x) < 0.5 && Math.abs(local.z) < 0.6 && !outgoing) {
-        if (edgeOpen("berry-launch", "arcade")) launch();
+        if (launchOpen()) launch();
         else refuseDoor();
       }
       doorSide = side;
@@ -839,7 +883,8 @@ export function createRoom(o: RoomOptions) {
       return o ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).toArray() : null;
     },
     aim(part: string) {
-      const at = new THREE.Box3().setFromObject((claw.part(part) ?? rocking.part(part) ?? jugs.part(part))!).getCenter(new THREE.Vector3());
+      const lock = part === freightLock.target ? freightLock.padlock.hit : part === launchLock?.target ? launchLock.padlock.hit : undefined;
+      const at = new THREE.Box3().setFromObject((lock ?? claw.part(part) ?? rocking.part(part) ?? jugs.part(part))!).getCenter(new THREE.Vector3());
       const d = at.sub(camera.position);
       look.set(Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
     },
@@ -1005,6 +1050,8 @@ export function createRoom(o: RoomOptions) {
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       unhold?.();
+      freightLock.dispose();
+      launchLock?.dispose();
       offs.forEach((off) => off());
       offBoot();
       pocket.at(PLACE.cabinet, false);

@@ -1,3 +1,4 @@
+import { pair } from "./rules";
 import type { Defs } from "./types";
 
 export const GALAXY_SKY_PLACES = {
@@ -27,11 +28,9 @@ export const sky: Defs = {
     { id: GALAXY_SKY_PLACES.locket, world: "galaxy" },
     { id: GALAXY_SKY_PLACES.inkwell, world: "galaxy" },
   ],
-  recipes: [
-    { a: "sky-pear", b: "sky-root", makes: "sky-sapling" },
-    { a: "sky-night", b: "sky-grit", makes: "sky-orbit" },
-  ],
   uses: [
+    ...pair("sky-pear", "sky-root", { world: "galaxy", makes: "sky-sapling", delay: SKY_DELAYS.grow }),
+    ...pair("sky-night", "sky-grit", { world: "galaxy", makes: "sky-orbit", delay: SKY_DELAYS.light }),
     { item: "sky-sapling", place: GALAXY_SKY_PLACES.sprig, unlock: "sky-grove", delay: SKY_DELAYS.grow },
     { item: "sky-orbit", place: GALAXY_SKY_PLACES.inkwell, unlock: "sky-lantern", delay: SKY_DELAYS.light },
   ],

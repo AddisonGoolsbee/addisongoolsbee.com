@@ -30,6 +30,7 @@ import {
   type Object3D,
 } from "three";
 import type { ModelSpec } from "../types";
+import { LOCK_SHAPES, outline, type LockShape } from "../../engine/props/lockShapes";
 
 export interface Model {
   root: Group;
@@ -220,6 +221,22 @@ function tornSheet(side: "left" | "right" | "whole") {
   if (side === "whole") g.add(mesh(new BoxGeometry(0.16, 1.75, 0.05), mat(C.cream, { opacity: 0.55 }), [-0.02, 0, 0.05], [0, 0, 0.05]));
   g.rotation.set(-0.35, 0, side === "whole" ? 0.08 : side === "left" ? 0.12 : -0.12);
   g.position.z = -0.02;
+  return g;
+}
+
+function key(kind: LockShape) {
+  const brass = mat(C.gold, { metal: 0.7, rough: 0.35 });
+  const deep = mat(C.goldDeep, { metal: 0.7, rough: 0.4 });
+  const s = new Shape();
+  outline(kind).forEach(([x, y], i) => (i ? s.lineTo(x * 0.36, y * 0.36) : s.moveTo(x * 0.36, y * 0.36)));
+  s.closePath();
+  const bow = mesh(new ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 1, curveSegments: 3 }), brass, [0, 0.55, -0.05]);
+  const collar = mesh(new CylinderGeometry(0.12, 0.12, 0.08, 8), deep, [0, 0.12, 0]);
+  const shaft = mesh(new CylinderGeometry(0.065, 0.065, 0.95, 6), brass, [0, -0.32, 0]);
+  const bit = mesh(new BoxGeometry(0.28, 0.12, 0.08), deep, [0.13, -0.7, 0]);
+  const tooth = mesh(new BoxGeometry(0.18, 0.08, 0.08), deep, [0.08, -0.5, 0]);
+  const g = group(bow, collar, shaft, bit, tooth);
+  g.rotation.z = -0.45;
   return g;
 }
 
@@ -535,6 +552,7 @@ const BUILDERS: Record<string, () => Model> = {
   "all-the-way-down": pouchInPouch,
   "cookie-jar": () => plain(cookieJar()),
   "test-page": () => plain(testPage(), true),
+  ...Object.fromEntries(LOCK_SHAPES.map((k) => [`key-${k}`, () => plain(key(k))])),
 };
 
 export function buildModel(model: string | ModelSpec): Model {

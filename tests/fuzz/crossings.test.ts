@@ -12,6 +12,7 @@ import { walker } from "./kit/nav";
 import { headlessRealm, realmProbe } from "./kit/realm";
 import { grantAll } from "./places/moon";
 import { insideRealm } from "./places/realm-bounds";
+import { unlockByHand } from "./kit/keys";
 
 const up = new Vector3(...HATCH).normalize();
 const hatchBase = up.clone().multiplyScalar(surfaceRadius([up.x, up.y, up.z]));
@@ -85,6 +86,8 @@ describe("crossing: moon launch pad to the galaxy", () => {
     const spec: PlaceSpec = { id: "pad", open: () => p, inside: insideRealm };
     const w = walker(spec, p);
     w.wait(0.3);
+    const near = w.walkTo(pad, 2.2, 10);
+    const unlocked = near && unlockByHand(p, w, "moon-pad");
     const onPad = w.walkTo(pad, 0.4, 10);
     w.wait(0.5);
     const armed = p.status!().armed === "1";
@@ -94,10 +97,10 @@ describe("crossing: moon launch pad to the galaxy", () => {
     p.key("Space", false);
     const crossed = w.wait(12, () => p.realm.current === "galaxy");
     const landed = w.wait(20, () => p.realm.current === "galaxy" && p.status!().mode !== "arrive" && Math.abs(p.state()!.body.velocity.length()) < 0.2);
-    console.log("pad", { onPad, armed, crossed, landed, crossings: p.realm.crossings.map((c) => `${c.from}>${c.to}:${c.h.phase ?? ""}`), feet: p.state()?.feet.toArray().map((n) => n.toFixed(1)), violation: w.violation, frames: w.frame });
+    console.log("pad", { near, unlocked, onPad, armed, crossed, landed, crossings: p.realm.crossings.map((c) => `${c.from}>${c.to}:${c.h.phase ?? ""}`), feet: p.state()?.feet.toArray().map((n) => n.toFixed(1)), violation: w.violation, frames: w.frame });
     p.dispose();
     expect(w.violation).toBeNull();
-    expect([onPad, armed, crossed, landed]).toEqual([true, true, true, true]);
+    expect([near, unlocked, onPad, armed, crossed, landed]).toEqual([true, true, true, true, true, true]);
   });
 });
 

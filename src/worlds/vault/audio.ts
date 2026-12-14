@@ -23,6 +23,30 @@ export type Sound =
   | "hatch"
   | "whoosh";
 
+const TRIM: Record<Sound, number> = {
+  tick: 3.4,
+  rattle: 2,
+  thud: 0.5,
+  thump: 2.5,
+  odometer: 6,
+  set: 10.7,
+  ratchet: 22.2,
+  bolt: 3.8,
+  hiss: 12.3,
+  swing: 6.7,
+  step: 25.5,
+  creak: 27.9,
+  bang: 8.9,
+  slide: 20,
+  clap: 12.3,
+  iris: 27.5,
+  lamp: 10.6,
+  chirp: 16.5,
+  rung: 11.3,
+  hatch: 6.4,
+  whoosh: 25.1,
+};
+
 export class VaultAudio {
   private ctx: AudioContext | null = null;
   private audio = createWorldAudio();
@@ -31,6 +55,7 @@ export class VaultAudio {
   private noise!: AudioBuffer;
   private drone: AudioScheduledSourceNode[] = [];
   private dripTimer = 0;
+  private level = 1;
 
   get ready() {
     return this.ctx !== null;
@@ -80,7 +105,7 @@ export class VaultAudio {
     const ctx = this.ctx!;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 3);
+    gain.gain.linearRampToValueAtTime(0.028, ctx.currentTime + 3);
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = 220;
@@ -105,7 +130,7 @@ export class VaultAudio {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const o = ctx.createOscillator();
-    const g = this.env(t, 0.004, 0.09, 0.05);
+    const g = this.env(t, 0.004, 0.09, 0.028);
     o.frequency.setValueAtTime(1500 + Math.random() * 900, t);
     o.frequency.exponentialRampToValueAtTime(700, t + 0.08);
     o.connect(g);
@@ -129,7 +154,7 @@ export class VaultAudio {
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    const g = this.env(t, Math.min(0.006, dur / 4), dur, peak);
+    const g = this.env(t, Math.min(0.006, dur / 4), dur, peak * this.level);
     o.connect(g);
     this.out(g, wet);
     o.start(t);
@@ -146,7 +171,7 @@ export class VaultAudio {
     f.Q.value = q;
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    const g = this.env(t, attack, dur, peak);
+    const g = this.env(t, attack, dur, peak * this.level);
     src.connect(f);
     f.connect(g);
     this.out(g, wet);
@@ -168,6 +193,7 @@ export class VaultAudio {
     if (!this.ctx || this.ctx.state !== "running") return;
     const t = this.ctx.currentTime + 0.005;
     const v = intensity;
+    this.level = 10 ** (TRIM[sound] / 20);
     switch (sound) {
       case "tick":
         this.hiss(t, "highpass", 4200, 3000, 0.012, 0.35 * v, 1, 0.2);
@@ -215,7 +241,7 @@ export class VaultAudio {
         bp.frequency.setValueAtTime(500, t);
         bp.frequency.exponentialRampToValueAtTime(1300, t + 1.3 * v);
         bp.frequency.exponentialRampToValueAtTime(700, t + 3.6 * v);
-        const g = this.env(t, 0.6, 3.2 * v, 0.07);
+        const g = this.env(t, 0.6, 3.2 * v, 0.07 * this.level);
         o.connect(bp);
         bp.connect(g);
         this.out(g, 0.8);

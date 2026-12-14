@@ -117,8 +117,8 @@
   background: var(--c-turquoise-deep);
   color: inherit;
   text-align: center;
-  cursor: grab;
-  touch-action: none;
+  cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
@@ -142,16 +142,6 @@
   transform: translateY(-4px) scale(1.04);
   box-shadow: inset 0 0 0 3px var(--c-gold);
 }
-.pk-cell.pk-dragging {
-  z-index: 3;
-  cursor: grabbing;
-  transition: none;
-  box-shadow: inset 0 0 0 3px var(--c-gold);
-}
-.pk-cell.pk-over {
-  transform: scale(1.07);
-  box-shadow: inset 0 0 0 3px var(--c-moonlit);
-}
 .pk-cell.pk-in-hand::after {
   content: "in hand";
   position: absolute;
@@ -162,22 +152,6 @@
   background: var(--c-gold);
   color: var(--c-ink);
   font: 700 10px/1.3 Nunito, sans-serif;
-}
-.pk-cell[data-wobble="0"] {
-  animation: pk-nope-a 0.45s ease-out;
-}
-.pk-cell[data-wobble="1"] {
-  animation: pk-nope-b 0.45s ease-out;
-}
-@keyframes pk-nope-a {
-  20% { transform: translateX(-6px) rotate(-3deg); }
-  45% { transform: translateX(5px) rotate(2deg); }
-  70% { transform: translateX(-3px); }
-}
-@keyframes pk-nope-b {
-  20% { transform: translateX(6px) rotate(3deg); }
-  45% { transform: translateX(-5px) rotate(-2deg); }
-  70% { transform: translateX(3px); }
 }
 .pk-slot {
   width: 84px;

@@ -16,7 +16,7 @@ type Probe = {
   feet(): [number, number, number];
 };
 
-type PocketHook = { combine(a: string, b: string): unknown; found(id: string): boolean; hold(id: string | null): void };
+type PocketHook = { found(id: string): boolean; hold(id: string | null): void };
 
 declare global {
   interface Window {
@@ -157,9 +157,9 @@ test("scrolling the wheel finds the lamp, a click turns it off, and the fly on t
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /desk-firefly/);
 });
 
-test("the firefly under the night sky becomes a star", async ({ page }) => {
-  await open(page, { pocket: { v: 1, items: ["desk-firefly", "sky-night"], found: ["desk-firefly", "sky-night"], held: null } });
-  await page.evaluate(() => window.__pocket.combine("desk-firefly", "sky-night"));
+test("the firefly used on the desk with the scrap of night carried becomes a star", async ({ page }) => {
+  await open(page, { pocket: { v: 1, items: ["desk-firefly", "sky-night"], found: ["desk-firefly", "sky-night"], held: "desk-firefly" } });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __pocket: { use(): boolean } }).__pocket.use()), { timeout: 10_000 }).toBe(true);
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /desk-star/);
 });
 

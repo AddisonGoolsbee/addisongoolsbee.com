@@ -17,7 +17,7 @@ export function createSound() {
     muffle.type = "lowpass";
     muffle.frequency.value = 12000;
     master = ctx.createGain();
-    master.gain.value = 0.45;
+    master.gain.value = 1.42;
     muffle.connect(master).connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -26,7 +26,7 @@ export function createSound() {
     hum.type = "sine";
     hum.frequency.value = 52;
     const humGain = ctx.createGain();
-    humGain.gain.value = 0.05;
+    humGain.gain.value = 0.016;
     hum.connect(humGain).connect(muffle);
     const lap = ctx.createBufferSource();
     lap.buffer = noise;
@@ -36,11 +36,11 @@ export function createSound() {
     band.frequency.value = 420;
     band.Q.value = 0.7;
     const lapGain = ctx.createGain();
-    lapGain.gain.value = 0.035;
+    lapGain.gain.value = 0.011;
     const wob = ctx.createOscillator();
     wob.frequency.value = 1 / 6.6;
     const wobGain = ctx.createGain();
-    wobGain.gain.value = 0.02;
+    wobGain.gain.value = 0.0063;
     wob.connect(wobGain).connect(lapGain.gain);
     lap.connect(band).connect(lapGain).connect(muffle);
     hum.start();
@@ -87,22 +87,22 @@ export function createSound() {
   return {
     unlock: ensure,
     pop: () => {
-      tone(900, 2400, 0.08, 0.09);
-      burst(3200, 1.5, 0.05, 0.08);
+      tone(900, 2400, 0.142, 0.09);
+      burst(3200, 1.5, 0.089, 0.08);
     },
-    creak: () => tone(140, 95, 0.06, 0.35, "sawtooth"),
+    creak: () => tone(140, 95, 0.161, 0.35, "sawtooth"),
     crack: () => {
-      burst(1800, 0.8, 0.35, 0.18, "highpass");
-      tone(220, 80, 0.12, 0.2, "square");
+      burst(1800, 0.8, 0.275, 0.18, "highpass");
+      tone(220, 80, 0.094, 0.2, "square");
     },
     click: () => burst(2600, 6, 0.08, 0.04),
-    gush: () => burst(700, 0.4, 0.4, 2.2, "lowpass"),
+    gush: () => burst(700, 0.4, 0.52, 2.2, "lowpass"),
     plunge: () => {
       burst(500, 0.6, 0.25, 0.7, "lowpass");
       tone(300, 90, 0.08, 0.6);
     },
-    surface: () => burst(1400, 0.8, 0.12, 0.35),
-    take: () => tone(660, 1320, 0.1, 0.25, "triangle"),
+    surface: () => burst(1400, 0.8, 0.356, 0.35),
+    take: () => tone(660, 1320, 0.129, 0.25, "triangle"),
     listen: (source: () => Ear) => audio.listen(source),
     impact: (speed: number, mass: number, at?: XYZ) => {
       ensure();
@@ -111,7 +111,7 @@ export function createSound() {
       const now = ctx.currentTime;
       if (now - last < 0.04) return;
       last = now;
-      burst(Math.max(160, 1400 / Math.sqrt(Math.max(0.1, mass))), 2.5, Math.min(0.3, (speed / 12) ** 1.4), 0.2, "bandpass", out);
+      burst(Math.max(160, 1400 / Math.sqrt(Math.max(0.1, mass))), 2.5, Math.min(0.95, 3.17 * (speed / 12) ** 1.4), 0.2, "bandpass", out);
     },
     underwater(on: boolean) {
       if (!ctx || !muffle) return;

@@ -14,7 +14,7 @@ export function createSound() {
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = 0.45;
+    master.gain.value = 0.9;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -24,7 +24,7 @@ export function createSound() {
     const drone2 = ctx.createOscillator();
     drone2.frequency.value = 43.6;
     const droneGain = ctx.createGain();
-    droneGain.gain.value = 0.05;
+    droneGain.gain.value = 0.015;
     drone.connect(droneGain);
     drone2.connect(droneGain);
     droneGain.connect(master);
@@ -82,29 +82,29 @@ export function createSound() {
     unlock: ensure,
     ratchet: () => burst(2600, 9, 0.12, 0.03),
     turning(level: number) {
-      if (ctx && rumble) rumble.gain.setTargetAtTime(Math.min(0.25, level * 0.6), ctx.currentTime, 0.1);
+      if (ctx && rumble) rumble.gain.setTargetAtTime(Math.min(0.076, level * 0.18), ctx.currentTime, 0.1);
     },
-    creak: (pitch: number) => tone(180 + pitch * 60, 140 + pitch * 40, 0.05, 0.25, "sawtooth"),
+    creak: (pitch: number) => tone(180 + pitch * 60, 140 + pitch * 40, 0.28, 0.25, "sawtooth"),
     balanced: () => {
-      tone(880, 878, 0.12, 1.4, "triangle");
-      tone(1320, 1318, 0.06, 1.6, "sine", 0.12);
+      tone(880, 878, 0.151, 1.4, "triangle");
+      tone(1320, 1318, 0.075, 1.6, "sine", 0.12);
     },
-    lid: () => burst(500, 2, 0.15, 0.4, "lowpass"),
+    lid: () => burst(500, 2, 1.44, 0.4, "lowpass"),
     bell: () => {
-      tone(2093, 2090, 0.18, 1.6, "sine");
-      tone(5230, 5225, 0.05, 0.6, "sine");
+      tone(2093, 2090, 0.096, 1.6, "sine");
+      tone(5230, 5225, 0.027, 0.6, "sine");
     },
     gone: () => {
-      tone(420, 40, 0.12, 1.2, "sine");
-      burst(300, 1, 0.08, 1, "lowpass");
+      tone(420, 40, 0.167, 1.2, "sine");
+      burst(300, 1, 0.113, 1, "lowpass");
     },
     clatter: () => {
-      for (let i = 0; i < 4; i++) tone(300 + Math.random() * 500, 120, 0.08, 0.12, "square", i * 0.09);
-      tone(1200, 1190, 0.08, 0.3, "triangle", 0.45);
+      for (let i = 0; i < 4; i++) tone(300 + Math.random() * 500, 120, 0.108, 0.12, "square", i * 0.09);
+      tone(1200, 1190, 0.108, 0.3, "triangle", 0.45);
     },
-    take: () => tone(700, 1400, 0.1, 0.25, "triangle"),
+    take: () => tone(700, 1400, 0.22, 0.25, "triangle"),
     grow: () => {
-      for (let i = 0; i < 5; i++) tone(220 * (i + 1), 220 * (i + 1) * 1.01, 0.05, 2.4, "sine", i * 0.2);
+      for (let i = 0; i < 5; i++) tone(220 * (i + 1), 220 * (i + 1) * 1.01, 0.079, 2.4, "sine", i * 0.2);
     },
     listen: (source: () => Ear) => audio.listen(source),
     impact: (speed: number, mass: number, at?: XYZ) => {
@@ -114,7 +114,7 @@ export function createSound() {
       const now = ctx.currentTime;
       if (now - last < 0.04) return;
       last = now;
-      burst(Math.max(140, 1600 / Math.sqrt(Math.max(0.05, mass))), 2, Math.min(0.3, (speed / 8) ** 1.4), 0.2, "bandpass", out);
+      burst(Math.max(140, 1600 / Math.sqrt(Math.max(0.05, mass))), 2, Math.min(1.46, 4.85 * (speed / 8) ** 1.4), 0.2, "bandpass", out);
     },
     suspend: () => audio.hold("pause", true),
     resume: () => audio.hold("pause", false),

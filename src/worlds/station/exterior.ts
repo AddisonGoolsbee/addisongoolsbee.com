@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { assemble, chamferBox, lathe, part, rod, type RGB } from "../../engine/style/shapes";
 import { Builder, color, hash } from "./geo";
 import type { V3 } from "./layout";
 import { sunBake } from "./space";
@@ -15,6 +16,7 @@ const GLASS = color("#0e1838");
 const WINDOW = color("#ffd89a");
 const POD = color("#ff4d6d");
 const HATCH = color("#2fc6b3");
+const RIM = color("#363d52");
 
 type Axis = 0 | 1 | 2;
 const FRAMES: Record<Axis, [V3, V3, V3]> = {
@@ -195,9 +197,58 @@ export function buildExterior() {
   return baked(b);
 }
 
+const POD_AXIS: V3 = [0, 1.2, -33];
+const POD_FACE = 1.6 * Math.cos(Math.PI / 8);
+
+export function podHull() {
+  const b = new Builder();
+  module(b, { axis: 0, center: POD_AXIS, from: -9, to: -4.6, r: 1.6, sides: 8, col: POD, caps: [0.9, 0] });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(b.positions, 3));
+  return g;
+}
+
+const tone = (c: THREE.Color, k = 1): RGB => [c.r * k, c.g * k, c.b * k];
+
+function podParts() {
+  const axis = { rot: [0, 0, -Math.PI / 2] as [number, number, number], at: POD_AXIS };
+  const spin = (profile: [number, number][], c: THREE.Color, jitter = 0.05) => part(lathe(profile, 8, Math.PI / 8), tone(c), { ...axis, jitter });
+  const onFace = (t: number, x: number, lift: number): [number, number, number] => [x, POD_AXIS[1] + Math.cos(t) * (POD_FACE + lift), POD_AXIS[2] + Math.sin(t) * (POD_FACE + lift)];
+  const parts = [
+    spin([[0, -9.93], [0.6, -9.93], [0.74, -9.87], [0.8, -9.8]], BAND),
+    spin([[0.8, -9.8], [1.45, -9.1], [1.6, -8.95], [1.6, -4.95], [1.52, -4.88]], POD, 0.06),
+    spin([[1.52, -4.88], [1.34, -4.88], [1.34, -4.62], [1.2, -4.6], [0, -4.6]], HATCH),
+    part(rod(0.09, 0.06, 8), tone(GLASS), { at: [-9.94, POD_AXIS[1], POD_AXIS[2]], rot: [0, 0, Math.PI / 2] }),
+  ];
+  const glass: THREE.BufferGeometry[] = [];
+  for (const x of [-8.2, -5.5]) parts.push(spin([[1.6, x - 0.07], [1.625, x - 0.05], [1.625, x + 0.05], [1.6, x + 0.07]], BAND));
+  for (const side of [-1, 1]) {
+    const t = side * (Math.PI / 2);
+    for (const [x, w] of [[-7.89, 1.0], [-6.65, 0.9]] as [number, number][]) {
+      parts.push(part(chamferBox(w, 0.05, 0.66, 0.015), tone(RIM), { at: onFace(t, x, 0.01), rot: [t, 0, 0], jitter: 0.03 }));
+      glass.push(part(chamferBox(w - 0.12, 0.02, 0.54, 0.006), tone(WINDOW), { at: onFace(t, x, 0.035), rot: [t, 0, 0], jitter: 0.02 }));
+    }
+  }
+  for (const t of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
+    parts.push(part(chamferBox(0.26, 0.1, 0.26, 0.025), tone(HULL_DIM), { at: onFace(t, -8.7, 0.045), rot: [t, 0, 0] }));
+    parts.push(part(rod(0.03, 0.09, 6, 0, 0.055), tone(RIM), { at: onFace(t, -8.7, 0.13), rot: [t, 0, 0] }));
+    for (const dx of [-1, 1]) parts.push(part(rod(0.025, 0.08, 6, 0, 0.045), tone(RIM), { at: onFace(t, -8.7 + dx * 0.16, 0.045), rot: [t, 0, (-dx * Math.PI) / 2] }));
+  }
+  for (const z of [-0.42, 0.42]) {
+    parts.push(part(rod(0.025, 3.3, 6), tone(FOIL), { at: [-6.9, POD_AXIS[1] + POD_FACE + 0.14, POD_AXIS[2] + z], rot: [0, 0, Math.PI / 2] }));
+    for (const x of [-8.4, -6.9, -5.4]) parts.push(part(rod(0.018, 0.14, 6, 0), tone(BAND), { at: [x, POD_AXIS[1] + POD_FACE + 0.07, POD_AXIS[2] + z] }));
+  }
+  parts.push(part(rod(0.012, 0.55, 4, 0, 0.006), tone(BAND), { at: [-9.0, POD_AXIS[1] + POD_FACE * 0.9 + 0.27, POD_AXIS[2] - 0.6] }));
+  return { body: assemble(parts), glass: assemble(glass) };
+}
+
 export function buildExteriorPod() {
   const b = new Builder();
-  module(b, { axis: 0, center: [0, 1.2, -33], from: -9, to: -4.6, r: 1.6, sides: 8, col: POD, caps: [0.9, 0] });
+  const { body, glass } = podParts();
+  b.add(body);
+  b.add(glass, -0.9);
+  body.dispose();
+  glass.dispose();
   return baked(b);
 }
 

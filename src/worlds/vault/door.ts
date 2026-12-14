@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { assemble, chamferBox, lathe, part, rod, type RGB } from "../../engine/style/shapes";
 import { Builder, canvasTexture, color, litMaterial } from "./geo";
 import { DOOR } from "./layout";
 import { POSITIONS } from "./lock";
@@ -21,6 +22,8 @@ const AJAR = 0.07;
 const BOLT_ANGLES = [0, 60, 120, 180, 240, 300].map((d) => (d * Math.PI) / 180);
 const BOLT_TRAVEL = 0.42;
 const WINDOW_COLORS = clues.map((c) => palette[c.color]);
+
+const tone = (c: THREE.Color, k = 1): RGB => [c.r * k, c.g * k, c.b * k];
 
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
@@ -136,19 +139,18 @@ export class VaultDoor {
       const a = (i / 28) * Math.PI * 2;
       b.cylinder([Math.cos(a) * 1.83, Math.sin(a) * 1.83, 0.03], 0.05, 0.035, 0.05, 6, BRASS, { axis: "z", caps: true });
     }
+    const front: THREE.BufferGeometry[] = [];
     for (const [i, x] of [-0.42, 0, 0.42].entries()) {
-      b.box([x - 0.22, 1.11, -0.02], [x + 0.22, 1.4, 0.32], STEEL_DARK);
-      b.box([x - 0.2, 1.4, -0.02], [x + 0.2, 1.44, 0.34], color(WINDOW_COLORS[i]));
+      front.push(part(chamferBox(0.44, 0.29, 0.36, 0.025), tone(STEEL_DARK), { at: [x, 1.255, 0.14], jitter: 0.03 }));
+      front.push(part(chamferBox(0.42, 0.05, 0.38, 0.012), tone(color(WINDOW_COLORS[i])), { at: [x, 1.42, 0.15], jitter: 0.02 }));
     }
-    b.box([-0.05, 0.62, 0.05], [0.05, 0.78, 0.36], BRASS);
+    front.push(part(chamferBox(0.1, 0.16, 0.31, 0.02), tone(BRASS), { at: [0, 0.7, 0.205] }));
     for (const a of BOLT_ANGLES) {
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const g = (r: number): [number, number] => [c * r, s * r];
-      const [x0, y0] = g(1.36);
-      const [x1, y1] = g(1.48);
-      b.box([Math.min(x0, x1) - 0.12, Math.min(y0, y1) - 0.12, -0.02], [Math.max(x0, x1) + 0.12, Math.max(y0, y1) + 0.12, 0.13], STEEL_DARK);
+      const at = (r: number, z: number): [number, number, number] => [Math.cos(a) * r, Math.sin(a) * r, z];
+      front.push(part(chamferBox(0.38, 0.26, 0.15, 0.03), tone(STEEL_DARK), { at: at(1.42, 0.055), rot: [0, 0, a], jitter: 0.03 }));
+      for (const r of [1.3, 1.54]) front.push(part(rod(0.03, 0.03, 6, 0), tone(STEEL_HI), { at: at(r, 0.14), rot: [Math.PI / 2, 0, 0] }));
     }
+    b.add(assemble(front));
     const back = -DOOR.depth - 0.001;
     b.ring([0, 0, back], 0.3, 1.75, -0.05, 0, 24, BRASS_DARK, BRASS_DARK);
     b.cylinder([0, 0, back - 0.2], 0.42, 0.42, 0.2, 12, BRASS, { axis: "z", caps: true });
@@ -178,9 +180,13 @@ export class VaultDoor {
       const arm = new THREE.Group();
       arm.rotation.z = a;
       const bb = new Builder();
-      bb.box([0, -0.085, 0.02], [1.05, 0.085, 0.13], STEEL_HI, { jitter: 0.03 });
-      bb.box([0.95, -0.1, 0.0], [1.08, 0.1, 0.15], BRASS);
-      bb.box([0.1, -0.03, 0.13], [0.8, 0.03, 0.15], STEEL);
+      bb.add(
+        assemble([
+          part(chamferBox(1.05, 0.17, 0.11, 0.02), tone(STEEL_HI), { at: [0.525, 0, 0.075], jitter: 0.03 }),
+          part(chamferBox(0.13, 0.2, 0.15, 0.025), tone(BRASS), { at: [1.015, 0, 0.075] }),
+          part(chamferBox(0.7, 0.06, 0.03, 0), tone(STEEL), { at: [0.45, 0, 0.14] }),
+        ]),
+      );
       const bolt = new THREE.Mesh(bb.geometry(), litMaterial());
       bolt.position.x = 1.38;
       arm.add(bolt);
@@ -237,10 +243,13 @@ export class VaultDoor {
     this.dial.add(dialPick);
 
     const h = new Builder();
+    const hinge: THREE.BufferGeometry[] = [];
     for (const y of [-1.25, 0, 1.25]) {
-      h.cylinder([0, y - 0.28, 0.02], 0.16, 0.16, 0.56, 10, BRASS_DARK, { caps: true });
-      h.box([-0.7, y - 0.16, -0.1], [0, y + 0.16, 0.1], STEEL_DARK);
+      hinge.push(part(lathe([[0, -0.3], [0.13, -0.3], [0.17, -0.27], [0.17, -0.2], [0.155, -0.18], [0.155, 0.18], [0.17, 0.2], [0.17, 0.27], [0.13, 0.3], [0.04, 0.3], [0.04, 0.36], [0, 0.36]], 8, Math.PI / 8), tone(BRASS_DARK), { at: [0, y, 0.02] }));
+      hinge.push(part(chamferBox(0.6, 0.32, 0.2, 0.03), tone(STEEL_DARK), { at: [-0.4, y, 0], jitter: 0.03 }));
+      for (const dy of [-0.09, 0.09]) hinge.push(part(rod(0.03, 0.03, 6, 0), tone(STEEL_HI), { at: [-0.5, y + dy, 0.105], rot: [Math.PI / 2, 0, 0] }));
     }
+    h.add(assemble(hinge));
     this.pivot.add(new THREE.Mesh(h.geometry(), litMaterial()));
   }
 

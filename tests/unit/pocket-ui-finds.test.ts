@@ -3,7 +3,7 @@ import { chain } from "../../src/pocket/chain";
 import { createPocket } from "../../src/pocket/core";
 
 describe("what the pocket panel can do to your finds", () => {
-  it("never writes a shorter find list, whatever is tapped, dragged, combined or shaken", () => {
+  it("never writes a shorter find list, whatever is tapped, held, used or carried between worlds", () => {
     const data = new Map<string, string>();
     let longest = 0;
     const storage = {
@@ -22,11 +22,11 @@ describe("what the pocket panel can do to your finds", () => {
     const pick = <T,>(xs: T[]) => xs[(seed = (seed * 1103515245 + 12345) & 0x7fffffff) % xs.length];
     for (let step = 0; step < 4000; step++) {
       const owned = p.items();
-      const action = pick(["give", "hold", "drop", "combine", "use"] as const);
+      const action = pick(["give", "hold", "drop", "enter", "use"] as const);
       if (action === "give") p.give(pick(ids));
       else if (action === "hold" && owned.length) p.hold(pick(owned));
       else if (action === "drop") p.hold(null);
-      else if (action === "combine" && owned.length > 1) p.combine(pick(owned), pick(owned));
+      else if (action === "enter") p.enter(pick(["moon", "lab", "station", "projects", "vault"]));
       else if (action === "use") p.use();
     }
     expect(longest).toBeGreaterThan(5);

@@ -1,6 +1,6 @@
 import { acquireAudio, sharedAudio } from "../../../../engine/audio";
 
-const LEVEL = 0.2;
+const LEVEL = 2.24;
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -63,14 +63,14 @@ export class Sound {
   }
 
   step() {
-    this.burst(0.07, 900 + Math.random() * 900, 1.1, 0.22);
-    this.burst(0.05, 2600 + Math.random() * 1200, 2, 0.08, "bandpass", 0.02);
+    this.burst(0.07, 900 + Math.random() * 900, 1.1, 0.18);
+    this.burst(0.05, 2600 + Math.random() * 1200, 2, 0.065, "bandpass", 0.02);
   }
 
   pluck() {
-    this.burst(0.05, 2400, 1, 0.25, "bandpass", 0, 600);
-    this.tone(523, 0.12, "triangle", 0.22, 784, 0.03);
-    this.tone(1046, 0.25, "sine", 0.1, 1046, 0.11);
+    this.burst(0.05, 2400, 1, 0.1, "bandpass", 0, 600);
+    this.tone(523, 0.12, "triangle", 0.088, 784, 0.03);
+    this.tone(1046, 0.25, "sine", 0.04, 1046, 0.11);
   }
 
   squish() {
@@ -79,7 +79,7 @@ export class Sound {
   }
 
   turn() {
-    this.burst(0.28, 500, 0.8, 0.12, "bandpass", 0, 1800);
+    this.burst(0.28, 500, 0.8, 0.15, "bandpass", 0, 1800);
   }
 
   pop() {
@@ -92,19 +92,19 @@ export class Sound {
   }
 
   lantern() {
-    this.burst(0.14, 4200, 0.7, 0.25, "highpass");
-    this.burst(0.5, 300, 1, 0.12, "lowpass", 0.08, 900);
-    this.tone(147, 1.4, "sine", 0.05, 147, 0.1);
+    this.burst(0.14, 4200, 0.7, 0.089, "highpass");
+    this.burst(0.5, 300, 1, 0.043, "lowpass", 0.08, 900);
+    this.tone(147, 1.4, "sine", 0.018, 147, 0.1);
   }
 
   deadly() {
-    this.tone(147, 2.2, "sawtooth", 0.07, 98);
-    this.tone(155.6, 2.2, "sine", 0.12, 104);
-    this.burst(1.2, 200, 1, 0.15, "lowpass", 0.1, 80);
+    this.tone(147, 2.2, "sawtooth", 0.031, 98);
+    this.tone(155.6, 2.2, "sine", 0.054, 104);
+    this.burst(1.2, 200, 1, 0.067, "lowpass", 0.1, 80);
   }
 
   chime() {
-    [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.5, "sine", 0.09, f, i * 0.11));
+    [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.5, "sine", 0.025, f, i * 0.11));
   }
 
   ambience(dt: number, sun: number) {
@@ -114,10 +114,10 @@ export class Sound {
     this.nextCall = 2.5 + Math.random() * 5;
     if (sun > 0.3) {
       const base = 2400 + Math.random() * 1400;
-      for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone(base, 0.08, "sine", 0.025 * sun, base * 1.35, i * 0.12);
+      for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone(base, 0.08, "sine", 0.04 * sun, base * 1.35, i * 0.12);
     } else {
       const base = 4300 + Math.random() * 500;
-      for (let i = 0; i < 6; i++) this.tone(base, 0.035, "triangle", 0.012, base, i * 0.06);
+      for (let i = 0; i < 6; i++) this.tone(base, 0.035, "triangle", 0.048, base, i * 0.06);
     }
   }
 

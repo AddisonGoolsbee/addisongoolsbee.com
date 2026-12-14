@@ -10,9 +10,8 @@ import {
   setSecretMessageVisible,
 } from "./state";
 import { clearLooks, currentLooks, hideMoves, movesOn, setLooks, showMoves, toggleMoves, type Move } from "../secrets/look";
-import { HONK, honk } from "../secrets/honk";
+import { honk, quack } from "../secrets/honk";
 import { TUNE } from "../secrets/tune";
-import { sample } from "../engine/sound";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
@@ -286,7 +285,7 @@ export const kumquat = async () => {
     showMoves([{ channel: "persona", id: "kumquat", data: { name: newName, blurb: newBlurb, portrait: newProfileSrc, turn: true } }]);
     honk();
   } else {
-    sample(HONK, { gain: 0.5 });
+    quack();
   }
 };
 
