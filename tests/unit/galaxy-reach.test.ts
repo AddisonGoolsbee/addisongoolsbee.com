@@ -12,7 +12,9 @@ import { HONEY, RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/ru
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
 import { ringPoint } from "../../src/worlds/galaxy/planets/hoop";
+import { toward } from "../../src/worlds/galaxy/kit/place";
 import { CUBE, HOOP, INKWELL, RUSK } from "../../src/worlds/galaxy/layout";
+import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
 
 function setup(reduced = false) {
   const world = new World({ gravity: [] });
@@ -321,5 +323,129 @@ describe("the reach", () => {
     for (const [u, w] of [[6, 3.6], [10, 3.4]]) expect(go(s, { to: at(u, w), seconds: 6 }), `${u},${w}`).toBe(true);
     expect(go(s, { to: lamp.spot.at, seconds: 6 })).toBe(true);
     expect(s.lit.has("inkwell")).toBe(true);
+  });
+});
+
+describe("the cube", () => {
+  const stand = (s: S, spot: Spot) => start(s, "cube", spot);
+  const count = (s: S) => s.runtime.status().cubeSwitches as number;
+
+  it("presses the switch by the arrival when you walk onto it", () => {
+    const s = setup();
+    stand(s, s.runtime.spotOf("cube"));
+    expect(count(s)).toBe(0);
+    expect(go(s, { to: onCube(ARRIVE, 1.8, 1.4).at, near: 0.3 })).toBe(true);
+    expect(count(s)).toBe(1);
+  });
+
+  it("needs a high jump onto the tower, where a plain jump falls short", () => {
+    const top = (high: boolean) => {
+      const s = setup();
+      stand(s, onCube(BOTTOM, 0, 1.5));
+      face(s, onCube(BOTTOM, 0, 4).at);
+      for (let i = 0; i < 90; i++) tick(s, { ...idle, z: i > 12 && i < 40 ? -1 : 0, crouch: high && i < 4, jump: i >= 2 && i < 40 });
+      run(s, 1);
+      return count(s);
+    };
+    expect(top(false)).toBe(0);
+    expect(top(true)).toBe(1);
+  });
+
+  it("kills you in the sweeper's path and presses the drum when you jump onto it", () => {
+    const s = setup();
+    s.runtime.last = "cube";
+    s.runtime.land(onCube(SWEEPER, 0, 2.2));
+    expect(wait(s, () => s.runtime.dying, SWEEP.period)).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^cube:sweeper/);
+    const drum = (jump: boolean) => {
+      const w = setup();
+      const from = onCube(SWEEPER, 0, SWEEP.hub + 0.9);
+      w.runtime.last = "cube";
+      const out = toward(onCube(SWEEPER).at, from.at);
+      expect(wait(w, () => Math.abs(armAt(w.runtime.t).dot(out)) < 0.1)).toBe(true);
+      w.runtime.land(from);
+      go(w, { to: onCube(SWEEPER).at, jump: jump ? 0.4 : undefined, near: 0.3, seconds: 1.5 });
+      run(w, 0.3);
+      return { switches: count(w), dead: w.runtime.dying || w.runtime.deathReason !== "" };
+    };
+    expect(drum(true)).toEqual({ switches: 1, dead: false });
+  });
+
+  it("catches a high jump from the pillar on the die, but not a plain one", () => {
+    const leap = (high: boolean) => {
+      const s = setup();
+      stand(s, onCube(TOP, PILLAR_AT[0], PILLAR_AT[1], PILLAR.high));
+      expect(wait(s, () => {
+        const p = s.runtime.t % DIE.period;
+        return p > DIE.period - 0.45 && p < DIE.period - 0.4;
+      })).toBe(true);
+      for (let i = 0; i < 100; i++) tick(s, { ...idle, crouch: high && i < 4, jump: i >= 2 && i < 40 });
+      run(s, 1.5);
+      return s.character.ground?.body.name;
+    };
+    expect(leap(false)).not.toBe("cube-die");
+    expect(leap(true)).toBe("cube-die");
+  });
+
+  it("walks the die round to its switch, then drops you home off its underside", () => {
+    const s = setup();
+    stand(s, onCube(TOP, PILLAR_AT[0], PILLAR_AT[1], PILLAR.high));
+    expect(wait(s, () => {
+      const p = s.runtime.t % DIE.period;
+      return p > DIE.period - 0.45 && p < DIE.period - 0.4;
+    })).toBe(true);
+    for (let i = 0; i < 100; i++) tick(s, { ...idle, crouch: i < 4, jump: i >= 2 && i < 40 });
+    run(s, 1);
+    expect(s.character.ground?.body.name).toBe("cube-die");
+    const die = s.character.ground!.body;
+    const chase = (n: Vector3, seconds: number, near = 0.35) => {
+      const to = () => die.position.clone().addScaledVector(n, DIE.half);
+      for (let i = 0; i < seconds * 60; i++) {
+        face(s, to());
+        tick(s, { ...idle, z: off(s, to()) > near ? 0.7 : 0 });
+        if (s.runtime.dying) return false;
+        if (off(s, to()) < near && s.character.grounded && s.character.up.dot(n) > 0.9) return true;
+      }
+      return false;
+    };
+    const before = count(s);
+    expect(chase(ARRIVE, 4)).toBe(true);
+    expect(chase(TOP, 4)).toBe(true);
+    expect(count(s)).toBe(before + 1);
+    run(s, 0.3);
+    s.runtime.land({ at: die.position.clone().addScaledVector(TOP, -DIE.half), up: TOP.clone().negate() });
+    run(s, 0.3);
+    run(s, 0.3, { ...idle, jump: true });
+    run(s, 2);
+    expect(s.runtime.dying).toBe(false);
+    expect(s.character.ground?.body.name).not.toBe("cube-die");
+    expect(s.character.up.dot(TOP)).toBeGreaterThan(0.9);
+  });
+
+  it("threads the thorn lane to its switch, and pricks you if you cut across", () => {
+    const cut = setup();
+    stand(cut, laneSpot(LANE_CELLS[0][0], LANE_CELLS[0][1]));
+    expect(go(cut, { to: laneSpot(0, 0).at, seconds: 3 })).toBe(false);
+    expect(cut.runtime.deathReason).toMatch(/^cube:thistle/);
+    const s = setup();
+    stand(s, laneSpot(LANE_CELLS[0][0], LANE_CELLS[0][1]));
+    for (const [i, j] of LANE_CELLS.slice(1)) expect(go(s, { to: laneSpot(i, j).at, near: 0.25 }), `${i},${j}`).toBe(true);
+    expect(count(s)).toBe(1);
+  });
+
+  it("keeps the cage lamp locked until every switch is down", () => {
+    const s = setup();
+    const lamp = s.runtime.beacons.find((b) => b.id === "cube")!;
+    stand(s, onCube(ONWARD, 0, 2.2));
+    expect(go(s, { to: lamp.spot.at, seconds: 2 })).toBe(false);
+    expect(s.lit.has("cube")).toBe(false);
+    const plates = s.world.bodies.filter((b) => b.name === "cube-switch");
+    expect(plates.length).toBe(5);
+    for (const p of plates) {
+      s.runtime.land({ at: p.position.clone().addScaledVector(s.world.gravityAt(p.position).normalize(), -0.1), up: s.world.gravityAt(p.position).normalize().negate() });
+      run(s, 0.4);
+    }
+    expect(count(s)).toBe(5);
+    expect(s.runtime.status().cubeOpen).toBe(false);
   });
 });
