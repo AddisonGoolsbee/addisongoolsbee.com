@@ -11,7 +11,7 @@ import { crumble, FLOOR, HOME, MID, SEED, tileFaces, tileKind } from "../../src/
 import { GATES, PIP, ROOF, STATION, carPose, ledgeSpot, pipCenter, railDir, spoke } from "../../src/worlds/galaxy/planets/spoke";
 import { CAUSEWAY, MOATS, PLANKS, dial, inMoat, plankMid, polarDir, solidAt, sunDir } from "../../src/worlds/galaxy/planets/dial";
 import { ARENA, BOLT, CLOUDS, EYE, STORM, boltState, islandPose, squall } from "../../src/worlds/galaxy/planets/squall";
-import { AWAY, CHUTE, NORTH, SPIKES, SPIRE, THAW, TOP, chuteDir, chuteHeight, cometAt, homeOpen, thaw } from "../../src/worlds/galaxy/planets/thaw";
+import { AWAY, CHUTE, NORTH, SPIKES, SPIRE, THAW, TOP, chuteDir, chuteHeight, cometAt, homeOpen, stepAt, thaw } from "../../src/worlds/galaxy/planets/thaw";
 import { CRUMBLE, SPOKE, DIAL, SQUALL } from "../../src/worlds/galaxy/layout";
 import { on, rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { wick } from "../../src/worlds/galaxy/planets/wick";
@@ -205,12 +205,9 @@ describe("Spoke", () => {
     expect(ok).toBe(true);
   });
 
-  it("pulls a rider who jumps under Pip up onto it", () => {
+  it("hands a rider who jumps under Pip to Pip's pull", () => {
     const s = setup([spoke]);
-    const pip = pipCenter();
-    const up = pip.clone().sub(C).normalize();
-    s.runtime.land({ at: C.clone().addScaledVector(up, R + ROOF + 0.05), up });
-    s.world.add({ shape: { type: "sphere", radius: 0.1 }, kind: "static", position: new Vector3(), name: "x" });
+    const up = pipCenter().sub(C).normalize();
     expect(s.world.zoneAt(C.clone().addScaledVector(up, R + ROOF + 1.07))?.name).toBe("spoke");
     expect(s.world.zoneAt(C.clone().addScaledVector(up, R + ROOF + 3.3))?.name).toBe("spoke-pip");
   });
@@ -321,6 +318,28 @@ describe("Thaw", () => {
     });
     return { fastest, deaths: [...s.deaths] };
   };
+
+  it("climbs the spire steps with plain jumps", () => {
+    const s = setup([thaw]);
+    run(s, 0.1);
+    s.runtime.land(s.runtime.spotOf("thaw"));
+    const top = (k: number) => cometAt(s.runtime.t).add(stepAt(k)).addScaledVector(stepAt(k).normalize(), 0.2);
+    let held = 0;
+    for (let k = 1; k <= SPIRE.steps + 1; k++) {
+      held = -10;
+      const goal = () => (k > SPIRE.steps ? cometAt(s.runtime.t).addScaledVector(TOP, THAW.shell + SPIRE.height) : top(k));
+      const ok = until(s, 6, () => s.character.grounded && flat(s, goal()).length() < 0.5 && s.character.feet.distanceTo(goal()) < 0.8, () => {
+        face(s, flat(s, goal()));
+        const d = flat(s, goal()).length();
+        const below = goal().distanceTo(cometAt(s.runtime.t)) - s.character.feet.distanceTo(cometAt(s.runtime.t)) > 0.3;
+        if (s.character.grounded && d < 2.6 && below && held < -2) held = 30;
+        held--;
+        return { z: d > 0.3 ? 1 : 0, jump: held > 0 };
+      });
+      expect(ok, `step ${k}`).toBe(true);
+    }
+    expect(s.deaths).toEqual([]);
+  });
 
   it("sends you down the chute, over the icicles and onto the shrine", () => {
     const s = setup([thaw]);
