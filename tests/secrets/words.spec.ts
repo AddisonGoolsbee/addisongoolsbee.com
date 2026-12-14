@@ -496,8 +496,8 @@ test.describe("from Addison's notes", () => {
     await say(page, word("mirror"));
     await navButton(page, "secrets").click();
     await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
-    await expect(page.locator("[data-hint]")).toHaveCount(13);
-    for (const n of [1, 2, 4, 8, 9, 12, 13, 14, 15, 16, 17, 26]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator("[data-hint]")).toHaveCount(14);
+    for (const n of [1, 2, 4, 8, 9, 12, 13, 14, 15, 16, 17, 26, 27]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
     await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
     await page.waitForTimeout(500);
     expect(logs).toEqual([]);
@@ -510,13 +510,14 @@ test.describe("from Addison's notes", () => {
     const shown = () => page.locator("[data-hint]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-hint"))).filter((n) => n > 12));
     await openHome(page);
     await navButton(page, "secrets").click();
-    await expect.poll(shown).toEqual([13, 14, 15, 16, 17, 26]);
+    await expect.poll(shown).toEqual([13, 14, 15, 16, 17, 26, 27]);
     for (const [id, more] of [["moon", [18, 19]], ["galaxy", [20]], ["station", [21, 22, 23]], ["lighthouse", [24]], ["backstage", [25]]] as const) {
       const before = await shown();
       await say(page, word(id));
       await expect.poll(shown).toEqual([...before, ...more].sort((a, b) => a - b));
+      await expect(bottomMessage(page).filter({ hasText: "new way in" })).toHaveText("A new way in is on the secrets page.", { timeout: 10_000 });
     }
-    for (let n = 13; n <= 26; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
+    for (let n = 13; n <= 27; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
   });
 
   test("the alias chain ends on a find, and its last answer means nothing before the last alias", async ({ page }) => {
