@@ -1,4 +1,4 @@
-import type { Accessor } from "solid-js";
+import { createSignal, type Accessor } from "solid-js";
 
 export interface FlatStage {
   intro: "zoom" | "cold";
@@ -9,6 +9,8 @@ export interface FlatStage {
   home(): void;
   done(): void;
 }
+
+export const [flatAway, setFlatAway] = createSignal(false);
 
 export const loadProjects = () => import("../worlds/projects");
 
