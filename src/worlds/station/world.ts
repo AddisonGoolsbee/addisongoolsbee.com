@@ -38,7 +38,7 @@ import { heard } from "../../features/jukebox/songs";
 import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
 import { edgeOpen } from "../../secrets/keys";
-import { buildMoonBelow, moonMatrix } from "./moonBelow";
+import { growMoonBelow, moonMatrix } from "./moonBelow";
 import { createPodRig, HANDOFF, RELEASE, SEAT_EYE, SEAT_PITCH, SEAT_YAW, SETTLE } from "./podRide";
 import { buildScopeField, buildStars, SCOPE_LAYER } from "./space";
 import { Targets, type Target } from "./targets";
@@ -139,7 +139,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
   const exteriorPod = buildExteriorPod();
   scene.add(exteriorPod);
   yield;
-  const moon = buildMoonBelow(moonMatrix());
+  const moon = yield* growMoonBelow(moonMatrix());
   scene.add(moon.group);
   yield;
   const stars = buildStars();
