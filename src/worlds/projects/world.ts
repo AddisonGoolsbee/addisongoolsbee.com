@@ -4,10 +4,11 @@ import { languageColor } from "./colors";
 import { importance, type Repo } from "./data";
 import { arrivalFind, childSeat, LAYER, PARENT } from "./layers";
 import { createPictures } from "./pictures";
-import { createScene, NEST, type Box, type Nest } from "./scene";
+import { BAND, createScene, NEST, type Box, type Nest } from "./scene";
 import { direction, layout as makeLayout, R, separation, shortestAngle, START, wrap } from "./sphere";
 import { Controls, LOOK, Look, MOVE_KEYS, bindLook } from "../../engine/look";
 import { pocket } from "../../pocket";
+import { palette } from "../../palette";
 
 const POLISHED = "polished-sky";
 const SHINE = { sweep: 1.6, every: 9 };
@@ -27,6 +28,31 @@ const smooth = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 const across = (degrees: number, aspect: number) => (2 * Math.atan(Math.tan((degrees * DEG) / 2) / aspect)) / DEG;
+const SHOT_W = 1024;
+const TRIP_STEP = 80;
+const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const outCubic = (t: number) => 1 - (1 - Math.min(1, t)) ** 3;
+
+function solve(f: (x: number) => number, lo: number, hi: number) {
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+export function pageFit(w: number, h: number, aspect: number) {
+  const cy = (BAND * h) / 2;
+  const halfU = (x: number) => {
+    const z = -(Math.sin(cy) ** 2) - Math.cos(cy) ** 2 * Math.cos(x);
+    return (Math.cos(cy) * Math.sin(x)) / -z;
+  };
+  const ratio = (ex: number, ey: number) => halfU(ex) / Math.tan(ey);
+  const tall = ((1 - BAND) * h) / 2;
+  if (ratio(w / 2, tall) >= aspect) return { ex: solve((ex) => aspect - ratio(ex, tall), 0, w / 2), ey: tall, cy };
+  return { ex: w / 2, ey: solve((ey) => ratio(w / 2, ey) - aspect, 1e-4, tall), cy };
+}
 
 export interface HoverInfo {
   repo: number;
@@ -37,13 +63,18 @@ export interface WorldEvents {
   select(repo: number | null): void;
   hover(info: HoverInfo | null): void;
   ready(): void;
+  home(): void;
+  pinned(quad: number[], front: boolean): void;
 }
+
+export type Trip = "page" | "sphere";
 
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
   repos: Repo[];
   calm: boolean;
   entry: { yaw: number; pitch: number } | null;
+  fromPage: boolean;
   events: WorldEvents;
 }
 
@@ -53,6 +84,10 @@ export interface World {
   zoomBy(delta: number): void;
   resetView(): void;
   resize(): void;
+  travel(to: Trip, ms: number): Promise<boolean>;
+  pin(on: boolean): void;
+  homeQuad(): { quad: number[]; front: boolean };
+  shoot(draw: (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => Promise<void>): Promise<void>;
   dispose(): void;
   test: {
     flyTo(yaw: number, pitch: number): void;
@@ -60,6 +95,7 @@ export interface World {
     port(): { x: number; y: number; front: boolean };
     gap(): { lon: number; lat: number };
     ball(): { x: number; y: number; r: number; front: boolean };
+    home(): { quad: number[]; front: boolean; trip: Trip | null; shot: boolean; lon: number; lat: number };
     draw(): void;
   };
 }
@@ -113,14 +149,15 @@ export function createWorld(opts: WorldOptions): World {
   const rowOf = (slot: number) => plan.rows[plan.slots[slot].row];
 
   const entering = !!opts.entry && !calm;
-  const startYaw = opts.entry ? wrap(START.yaw - opts.entry.yaw) : START.yaw;
-  const startPitch = opts.entry ? Math.max(-MAX_PITCH, Math.min(MAX_PITCH, opts.entry.pitch)) : START.pitch;
+  const homeAt = plan.slots[home];
+  const startYaw = opts.fromPage ? homeAt.lon : opts.entry ? wrap(START.yaw - opts.entry.yaw) : START.yaw;
+  const startPitch = opts.fromPage ? homeAt.lat : opts.entry ? Math.max(-MAX_PITCH, Math.min(MAX_PITCH, opts.entry.pitch)) : START.pitch;
   const yaw = spring(startYaw);
   const pitch = spring(startPitch, entering ? START.pitch : startPitch);
   const zoomGoal = { value: 1 };
   const fovScale = spring(calm ? 1 : entering ? 1.9 : 1.25, 1);
   let flying = entering;
-  const pop = grid.slots.map((s) => spring(calm ? 1 : 0, 1, calm ? 0 : 0.12 + separation(s.lon, s.lat, startYaw, startPitch) * (entering ? 0.16 : 0.24)));
+  const pop = grid.slots.map((s) => (calm || opts.fromPage ? spring(1) : spring(0, 1, 0.12 + separation(s.lon, s.lat, startYaw, startPitch) * (entering ? 0.16 : 0.24))));
   const hoverLift = grid.slots.map(() => spring(0));
   const moving = new Set<number>(calm ? [] : grid.slots.map((_, i) => i));
   const focus = spring(0);
@@ -153,6 +190,7 @@ export function createWorld(opts: WorldOptions): World {
 
   const pictures = createPictures(repos, {
     show(repo, texture) {
+      if (repo === home) return;
       scene.setPicture(slotOf[repo], texture);
       dirty = true;
     },
@@ -191,6 +229,52 @@ export function createWorld(opts: WorldOptions): World {
   const pixelAngle = () => (fov() * DEG) / height;
 
   const view = () => ({ yaw: yaw.x, pitch: pitch.x, fov: fov() });
+
+  const fit = () => pageFit(rowOf(home).w, rowOf(home).h, width / height);
+  const pagePose = () => {
+    const f = fit();
+    return { yaw: homeAt.lon, pitch: homeAt.lat + f.cy, fov: (2 * f.ey) / DEG };
+  };
+  type Pose = ReturnType<typeof pagePose>;
+  let trip: { to: Trip; at: number; ms: number; from: Pose & { ox: number; oy: number }; done: (finished: boolean) => void } | null = null;
+  let pinned = false;
+  let shot: THREE.Texture | null = null;
+  let shooting = 0;
+  let alive = true;
+  const quad = new Array<number>(8).fill(0);
+  let quadFront = false;
+
+  const homeQuad = () => {
+    const f = fit();
+    const q = new Array<number>(8);
+    place();
+    scene.render(pose, nest());
+    const front = scene.quad(home, -f.ex, f.ex, f.cy - f.ey, f.cy + f.ey, q);
+    return { quad: q, front };
+  };
+
+  const ride = (p: number) => {
+    const t = trip!;
+    const goal = t.to === "page" ? pagePose() : { ...pagePose(), fov: baseFov() };
+    const turn = t.to === "page" ? outCubic(p / 0.6) : outCubic(p);
+    yaw.x = yaw.goal = wrap(t.from.yaw + shortestAngle(t.from.yaw, goal.yaw) * turn);
+    pitch.x = pitch.goal = t.from.pitch + (goal.pitch - t.from.pitch) * turn;
+    yaw.v = pitch.v = 0;
+    const l0 = Math.log(Math.tan((t.from.fov * DEG) / 2));
+    const l1 = Math.log(Math.tan((goal.fov * DEG) / 2));
+    fovScale.x = fovScale.goal = (2 * Math.atan(Math.exp(l0 + (l1 - l0) * inOut(p)))) / DEG / baseFov();
+    fovScale.v = 0;
+    offset.x = offset.goal = t.from.ox * (1 - turn);
+    offsetY.x = offsetY.goal = t.from.oy * (1 - turn);
+    offset.v = offsetY.v = 0;
+    if (p < 1) return;
+    trip = null;
+    if (t.to === "sphere") {
+      zoomGoal.value = 1;
+      fovScale.x = fovScale.goal = 1;
+    }
+    t.done(true);
+  };
 
   const inside = (q: THREE.Quaternion, y: number, p: number) => q.setFromEuler(euler.set(p, -y, 0, "YXZ"));
 
@@ -344,7 +428,7 @@ export function createWorld(opts: WorldOptions): World {
     keys.read(held);
     const kYaw = held.x * KEY_TURN * dt * fovScale.x;
     const kPitch = held.z * KEY_TURN * 0.7 * dt * fovScale.x;
-    if ((!dYaw && !dPitch && !kYaw && !kPitch) || diving) return false;
+    if ((!dYaw && !dPitch && !kYaw && !kPitch) || diving || trip) return false;
     if (out) {
       orbit.yaw = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orbit.yaw - (dYaw + kYaw) * 1.6));
       orbit.pitch = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orbit.pitch - (dPitch + kPitch) * 1.6));
@@ -382,8 +466,9 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const updateHover = () => {
-    const pickable = pointer && !out && !flying && !look.dragging && !look.coasting && pointers.size === 0;
-    setHovered(pickable ? scene.pick(pointer!.x, pointer!.y) : -1);
+    const pickable = pointer && !out && !flying && !trip && !look.dragging && !look.coasting && pointers.size === 0;
+    const under = pickable ? scene.pick(pointer!.x, pointer!.y) : -1;
+    setHovered(pinned && under === home ? -1 : under);
     const free = pointer && !diving && !look.dragging && pointers.size === 0 && hovered < 0;
     const ball = free && (out ? journey.goal >= 0 && onBall(pointer!.x, pointer!.y, null) : looped && !flying && onBall(pointer!.x, pointer!.y, "gap"));
     canvas.style.cursor = look.dragging ? "grabbing" : hovered >= 0 || ball ? "pointer" : "grab";
@@ -391,11 +476,11 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const loadVisible = () => {
-    const v = view();
+    const v = trip?.to === "sphere" ? { ...pagePose(), fov: baseFov() } : view();
     const halfDiag = (Math.hypot(1, width / height) * v.fov * DEG) / 2;
     for (let slot = 0; slot < plan.slots.length; slot++) {
       const s = plan.slots[slot];
-      if (!out && separation(s.lon, s.lat, v.yaw, v.pitch) > halfDiag + rowOf(slot).w) continue;
+      if ((slot === home && slot !== selected) || (!out && separation(s.lon, s.lat, v.yaw, v.pitch) > halfDiag + rowOf(slot).w)) continue;
       scene.onScreen(slot, probe);
       const big = !out && probe.size * Math.min(2, window.devicePixelRatio || 1) > LARGE_AT;
       pictures.want(repoOf[slot], big || slot === selected ? "tile2x" : "tile");
@@ -447,7 +532,7 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   const choose = (x: number, y: number) => {
-    if (diving) return;
+    if (diving || trip) return;
     if (out) {
       if (journey.goal >= 0 && onBall(x, y, null)) zoomBy(-1);
       return;
@@ -456,7 +541,8 @@ export function createWorld(opts: WorldOptions): World {
     const port = slot < 0 && scene.pickPort(x, y);
     const gap = slot < 0 && !port && looped && onBall(x, y, "gap");
     if (pocket.use()) return;
-    if (slot >= 0) events.select(repoOf[slot]);
+    if (slot === home) events.home();
+    else if (slot >= 0) events.select(repoOf[slot]);
     else if (port) climb();
     else if (gap) {
       if (selected >= 0) events.select(null);
@@ -493,7 +579,7 @@ export function createWorld(opts: WorldOptions): World {
   };
 
   function zoomBy(delta: number) {
-    if (diving) return;
+    if (diving || trip) return;
     if (out) {
       if (journey.goal < 0 && delta > 0) return;
       journey.goal = delta < 0 && journey.goal <= 0 ? -1 : Math.min(1, Math.max(0, journey.goal + delta * 0.75));
@@ -517,9 +603,15 @@ export function createWorld(opts: WorldOptions): World {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const raw = Math.max(0, now - last);
+    const dt = Math.min(0.05, raw / 1000);
     last = now;
     let changed = steer(dt);
+    if (trip) {
+      trip.at += Math.min(TRIP_STEP, raw);
+      ride(trip.ms ? Math.min(1, trip.at / trip.ms) : 1);
+      changed = true;
+    }
     if (flying) {
       const a = step(yaw, dt, 34, 0.72);
       const b = step(pitch, dt, 34, 0.72);
@@ -576,6 +668,11 @@ export function createWorld(opts: WorldOptions): World {
       place();
       scene.render(pose, nest());
       updateHover();
+      if (pinned) {
+        const f = fit();
+        quadFront = scene.quad(home, -f.ex, f.ex, f.cy - f.ey, f.cy + f.ey, quad);
+        events.pinned(quad, quadFront);
+      }
       scene.project(GAP, gapView);
       const facing = !out && gapView.front && Math.hypot(gapView.x / width - 0.5, gapView.y / height - 0.5) < 0.12;
       pocket.at("projects:missing-star", facing);
@@ -583,7 +680,7 @@ export function createWorld(opts: WorldOptions): World {
       canvas.dataset.pose = `${yaw.x.toFixed(2)} ${pitch.x.toFixed(2)} ${fov().toFixed(1)}`;
     }
     if (pictures.pump()) dirty = true;
-    const still = String(!rendering && !pictures.busy && !look.dragging && !look.coasting);
+    const still = String(!rendering && !pictures.busy && !look.dragging && !look.coasting && !trip && !shooting);
     if (still !== canvas.dataset.still) canvas.dataset.still = still;
     const loaded = String(pictures.resident.size);
     if (loaded !== canvas.dataset.loaded) canvas.dataset.loaded = loaded;
@@ -619,6 +716,13 @@ export function createWorld(opts: WorldOptions): World {
   const binding = bindLook(canvas, look, { controls: keys, claim: () => pointers.size > 1 });
   document.addEventListener("visibilitychange", start);
   resize();
+  if (opts.fromPage) {
+    const p = pagePose();
+    yaw.x = yaw.goal = p.yaw;
+    pitch.x = pitch.goal = p.pitch;
+    fovScale.x = fovScale.goal = p.fov / baseFov();
+    pinned = true;
+  }
   if (calm) grid.slots.forEach((_, slot) => scene.style(slot, { scale: 1, lift: 0, glow: 0, dim: 0 }));
   canvas.dataset.loops = "0";
   canvas.dataset.looped = String(looped);
@@ -639,9 +743,63 @@ export function createWorld(opts: WorldOptions): World {
       dirty = true;
     },
     zoomBy,
+    travel(to, ms) {
+      trip?.done(false);
+      if (out || diving) {
+        diving = null;
+        land(false);
+      }
+      if (to === "page") {
+        setHovered(-1);
+        sendHover();
+      }
+      return new Promise<boolean>((done) => {
+        trip = { to, at: 0, ms, from: { yaw: yaw.x, pitch: pitch.x, fov: fov(), ox: offset.x, oy: offsetY.x }, done };
+        canvas.dataset.still = "false";
+        dirty = true;
+        if (!ms) ride(1);
+      });
+    },
+    homeQuad,
+    pin(on) {
+      pinned = on;
+      if (on) setHovered(-1);
+      dirty = true;
+    },
+    async shoot(draw) {
+      shooting++;
+      canvas.dataset.still = "false";
+      try {
+        const f = fit();
+        const row = rowOf(home);
+        const cw = Math.round(SHOT_W * Math.min(1.5, Math.max(1, window.devicePixelRatio || 1)));
+        const ch = Math.round((cw * row.h) / row.w);
+        const c = document.createElement("canvas");
+        c.width = cw;
+        c.height = ch;
+        const g = c.getContext("2d")!;
+        g.fillStyle = palette.night;
+        g.fillRect(0, 0, cw, ch);
+        const x0 = (0.5 - f.ex / row.w) * cw;
+        const y0 = (0.5 - (f.cy + f.ey) / row.h) * ch;
+        await draw(g, x0, y0, (2 * f.ex * cw) / row.w, (2 * f.ey * ch) / row.h);
+        if (!alive) return;
+        const texture = new THREE.CanvasTexture(c);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 4;
+        scene.upload(texture);
+        scene.setPicture(home, texture);
+        shot?.dispose();
+        shot = texture;
+        canvas.dataset.shot = "true";
+        dirty = true;
+      } finally {
+        shooting--;
+      }
+    },
     resetView() {
       sfx("view.reset");
-      if (diving) return;
+      if (diving || trip) return;
       if (out) {
         zoomBy(-1);
         return;
@@ -667,13 +825,18 @@ export function createWorld(opts: WorldOptions): World {
         scene.ball(out ? null : "gap", ballView);
         return { ...ballView };
       },
+      home() {
+        return { ...homeQuad(), trip: trip?.to ?? null, shot: !!shot, lon: homeAt.lon, lat: homeAt.lat };
+      },
       draw() {
         place();
         scene.render(pose, nest());
       },
     },
     dispose() {
+      alive = false;
       cancelAnimationFrame(raf);
+      shot?.dispose();
       unpolish();
       pocket.at("projects:missing-star", false);
       canvas.removeEventListener("pointerdown", onPointerDown);
