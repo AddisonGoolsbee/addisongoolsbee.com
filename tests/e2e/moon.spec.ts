@@ -803,6 +803,27 @@ test.describe("the moon", () => {
       await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(1);
       await touch(page, "pointerup", 80, 620, "body");
     });
+
+    test("arriving by tapping the moon on home, the left thumb still walks", async ({ page }) => {
+      await page.goto("/");
+      const moon = page.getByTestId("moon").first();
+      await expect(moon).toBeVisible({ timeout: 20_000 });
+      for (let i = 0; i < 10 && !page.url().endsWith("/moon"); i++) {
+        const b = (await moon.boundingBox())!;
+        await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+        await page.waitForTimeout(500);
+      }
+      await expect(page).toHaveURL(/\/moon$/, { timeout: 10_000 });
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
+      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 20_000 });
+      expect(await page.evaluate(() => !!document.pointerLockElement)).toBe(false);
+      const cdp = await page.context().newCDPSession(page);
+      const finger = (type: string, x: number, y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 3, x, y }] });
+      await finger("touchStart", 80, 700);
+      for (let y = 690; y >= 620; y -= 10) await finger("touchMove", 80, y);
+      await expect.poll(() => num(page, "walked"), { timeout: 15_000 }).toBeGreaterThan(1);
+      await finger("touchEnd", 80, 620);
+    });
   });
 
   test("reduced motion skips the descent and starts on the ground", async ({ page }) => {
