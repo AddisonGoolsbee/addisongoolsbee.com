@@ -1,6 +1,6 @@
 import { createEffect, createResource, lazy, Show } from "solid-js";
 import { pocket } from "..";
-import { showSecretMessage } from "../../utils/message";
+import { queueSecretMessage } from "../../utils/message";
 import { loadChain, opened, reveals, setPulse, setReveals, setUniverse, snapshot, universe } from "../live";
 import Effects from "./Effects";
 import css from "./layer.css?inline";
@@ -28,7 +28,7 @@ export default function Layer() {
     if (!names.length) return;
     sounds.reveal();
     setPulse((p) => p + 1);
-    showSecretMessage(names.join(", "), 2200);
+    queueSecretMessage(names.join(", "), 2200);
   });
 
 
