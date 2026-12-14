@@ -1,5 +1,4 @@
 import { createSignal } from "solid-js";
-import type { Wreck } from "./simulation";
 
 export interface PortraitSwap {
   finish(): Promise<void>;
@@ -8,6 +7,7 @@ export interface PortraitSwap {
 export interface PortraitHandle {
   beginSwap(src: string): PortraitSwap;
   nudge(): void;
+  pulse(): void;
 }
 
 const PREPARE_AT = 3;
@@ -17,16 +17,9 @@ let handle: PortraitHandle | null = null;
 let presses = 0;
 const [prepared, setPrepared] = createSignal(false);
 const [burst, setBurst] = createSignal(false);
-let wreck: Wreck | null = null;
 
 export const portraitPrepared = prepared;
 export const portraitBurst = burst;
-export const keepWreck = (w: Wreck) => (wreck = w);
-export const takeWreck = () => {
-  const w = wreck;
-  wreck = null;
-  return w;
-};
 
 export function connectPortrait(h: PortraitHandle) {
   handle = h;
@@ -41,13 +34,13 @@ export const nudgePortrait = () => handle?.nudge();
 
 export function resetPortrait() {
   presses = 0;
-  wreck = null;
   setBurst(false);
   setPrepared(false);
 }
 
 export function highFivePortrait() {
   presses++;
+  if (presses > REVEAL_AT) handle?.pulse();
   if (presses === PREPARE_AT) setPrepared(true);
   if (presses !== REVEAL_AT) return false;
   setBurst(true);

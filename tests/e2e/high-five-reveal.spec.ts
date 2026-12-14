@@ -33,7 +33,7 @@ async function confettiPortrait(page: Page) {
   await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
 }
 
-test("the tenth high five blows the face out from its centre and it reforms as confetti for good", async ({ page }) => {
+test("the tenth high five blows the face out from its centre, it reforms as confetti for good, and later presses blow it apart and reform it again", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
   const { centre } = await face(page);
@@ -46,6 +46,7 @@ test("the tenth high five blows the face out from its centre and it reforms as c
   for (let i = 0; i < 15; i++) await highFive(page).click();
   await expect(canvas(page)).toHaveAttribute("data-portrait", "particles");
   await expect(canvas(page)).toHaveAttribute("data-motion", "still", { timeout: 15_000 });
+  expect(Math.abs((await shade(page, ...centre)) - photo)).toBeLessThan(photo * 0.35);
 });
 
 test("hand stars are the static stars swelling and shrinking, with no second moving layer", async ({ page }) => {
