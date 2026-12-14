@@ -115,6 +115,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   };
   const events: string[] = [];
   const note = (e: string) => {
+    sound.cue(e);
     events.push(e);
     if (events.length > 60) events.shift();
   };

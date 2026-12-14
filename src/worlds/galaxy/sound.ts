@@ -59,6 +59,20 @@ export function createSound() {
   };
 
   const note = (i: number, base = 523.25) => base * 2 ** (PENTA[i % PENTA.length] / 12);
+  const plunk = () => (tone("sine", 520, 260, 0.14, 0.18), tone("sine", 780, 780, 0.06, 0.4, 0.12));
+  const cues: Record<string, () => void> = {
+    "divot:cup:0": plunk,
+    "divot:cup:1": plunk,
+    "divot:cup:2": plunk,
+    "wick:rattle": () => (tone("square", 320, 210, 0.05, 0.05), tone("square", 300, 190, 0.04, 0.05, 0.07), hiss(1400, 700, 0.08, 0.06, 4)),
+    "wick:pop": () => (tone("sine", 150, 55, 0.26, 0.3), tone("triangle", 420, 1260, 0.11, 0.22, 0.06)),
+    "squall:hit": () => (hiss(3200, 500, 0.6, 0.2, 2), tone("sawtooth", 200, 60, 0.12, 0.32)),
+    "squall:bonk": () => (tone("square", 1240, 1210, 0.05, 0.55), tone("triangle", 1865, 1840, 0.07, 0.7), tone("sine", 620, 610, 0.09, 0.5)),
+    "orrery:tick": () => tone("sine", 1320, 1320, 0.05, 0.07),
+    "orrery:chime": () => (tone("triangle", 988, 988, 0.11, 0.6), tone("sine", 1480, 1480, 0.06, 0.7, 0.03)),
+    "divot:hit:putt": () => (tone("triangle", 1500, 650, 0.12, 0.06), hiss(2600, 1200, 0.12, 0.05, 3)),
+    "divot:hit:drive": () => (tone("triangle", 1100, 420, 0.15, 0.08), hiss(2000, 800, 0.16, 0.07, 3)),
+  };
   let glints = 0;
   let glintAt = 0;
 
@@ -83,6 +97,7 @@ export function createSound() {
     crumble: () => hiss(260, 90, 1.76, 0.3),
     click: () => tone("square", 900, 600, 0.078, 0.05),
     petal: (open: boolean) => (open ? (tone("sine", 520, 780, 0.13, 0.25), tone("sine", 780, 1170, 0.077, 0.3, 0.06)) : tone("sine", 240, 200, 0.088, 0.15)),
+    cue: (event: string) => cues[event]?.(),
     hold: (reason: string, on: boolean) => audio.hold(reason, on),
     dispose() {
       master?.disconnect();
