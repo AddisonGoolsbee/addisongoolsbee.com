@@ -3,9 +3,11 @@ import { galaxy, type V } from "./galaxy-b";
 
 const shots = (name: string) => test.info().outputPath(`${name}.png`);
 const KEYS = (keys: string[]) => JSON.stringify({ v: 1, keys });
+const STREAM_FRAMES = 3_000;
+const RIDE_FRAMES = 900;
 
 test("from a cold Wick, walking onto the Perigee bloom and jumping docks you at the station once the station key is held", async ({ page, play }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(900_000);
   await page.addInitScript((seed) => {
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
@@ -26,12 +28,24 @@ test("from a cold Wick, walking onto the Perigee bloom and jumping docks you at 
   await g.calibrate();
   expect(await g.walk(pad, { near: 0.4 })).toBe(true);
   await g.shot(shots("1-on-the-shut-bloom"));
+  const t0 = (await g.seen()).t;
   await play.hold("Space", 200);
-  await play.sleep(3500);
-  const stayed = await g.seen();
+  let stayed = await g.seen();
+  const events = [...stayed.events];
+  await expect
+    .poll(
+      async () => {
+        stayed = await g.seen();
+        events.push(...stayed.events);
+        return stayed.t;
+      },
+      { message: "3.5 s of game time pass on the shut bloom", timeout: 60_000, intervals: [250] },
+    )
+    .toBeGreaterThanOrEqual(t0 + 3.5);
+  expect(events, "the press jumped").toContain("jump");
   expect(stayed.planet, "a jump on the shut bloom keeps you on Wick").toBe("wick");
   expect(stayed.deaths).toBe(0);
-  expect(stayed.events).not.toContain("fly:wick-perigee");
+  expect(events).not.toContain("fly:wick-perigee");
 
   await page.evaluate((keys) => {
     localStorage.setItem("keys", keys);
@@ -42,18 +56,25 @@ test("from a cold Wick, walking onto the Perigee bloom and jumping docks you at 
   await g.shot(shots("2-the-bloom-opens"));
   await play.hold("Space", 200);
   let deaths = 0;
-  await expect
-    .poll(
-      async () => {
-        deaths = Math.max(deaths, Number(await page.evaluate(() => document.querySelector("[data-testid=galaxy-world]")?.getAttribute("data-deaths") ?? 0)));
-        return page.url();
-      },
-      { timeout: 90_000, intervals: [250] },
-    )
-    .toMatch(/\/station$/);
+  const until = async (what: string, done: (s: { ready: string[]; current: string }) => boolean, frames: number) => {
+    const read = () => page.evaluate(() => ({ realm: window.__realm!.stats(), deaths: Number(document.querySelector("[data-testid=galaxy-world]")?.getAttribute("data-deaths") ?? 0) }));
+    let s = await read();
+    const first = s.realm.frame;
+    while (!done(s.realm)) {
+      deaths = Math.max(deaths, s.deaths);
+      expect(s.realm.frame - first, `${what} within ${frames} frames`).toBeLessThan(frames);
+      await play.sleep(250);
+      s = await read();
+    }
+    deaths = Math.max(deaths, s.deaths);
+  };
+  await expect(page.getByTestId("galaxy-world"), "the open bloom flies you off Wick").toHaveAttribute("data-mode", "leave", { timeout: 30_000 });
+  await until("the station streams in while you ride", (s) => s.ready.includes("station"), STREAM_FRAMES);
+  await until("the ride docks you at the station", (s) => s.current === "station", RIDE_FRAMES);
+  await expect(page).toHaveURL(/\/station$/);
   expect(deaths, "the ride and the wait at the gate cost no lives").toBe(0);
   const station = page.getByTestId("station");
-  await expect(station).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+  await expect(station).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
   await expect(station).toHaveAttribute("data-area", "airlock");
   await g.shot(shots("3-docked"));
 });

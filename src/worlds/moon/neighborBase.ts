@@ -21,6 +21,7 @@ export const BASE = {
   disc: 3.2,
   leaf: { z: 3.27, thick: 0.06, slide: 0.98 },
   stoop: { width: 1.7, depth: 0.62 },
+  step: { depth: 0.42, top: -0.3, height: 0.6 },
   intercom: [0.86, 1.36] as [number, number],
 };
 export const DOOR_CENTRE = new THREE.Vector3(0, BASE.door.height / 2, BASE.disc);
@@ -88,6 +89,7 @@ function vestibule() {
     part(chamferBox(width * 2 + pier * 2 + 0.12, 0.16, depth + 0.18, 0.05), trim, { at: [0, lintel + 0.06, mid + 0.02] }),
     part(chamferBox(width + 0.02, 0.42, depth, 0.03), shade("paper-dim", 0.82), { at: [0, -0.21, mid] }),
     part(chamferBox(BASE.stoop.width, 0.24, BASE.stoop.depth, 0.04), shade("paper-dim", 0.9), { at: [0, -0.12, front + BASE.stoop.depth / 2 - 0.02], seed: 24 }),
+    part(chamferBox(BASE.stoop.width, BASE.step.height, BASE.step.depth, 0.04), shade("paper-dim", 0.84), { at: [0, BASE.step.top - BASE.step.height / 2, front + BASE.stoop.depth - 0.04 + BASE.step.depth / 2], seed: 25 }),
     part(chamferBox(0.06, height + 0.06, 0.06, 0.015), col("lagoon-deep"), { at: [-half - 0.03, height / 2, front + 0.01] }),
     part(chamferBox(0.06, height + 0.06, 0.06, 0.015), col("lagoon-deep"), { at: [half + 0.03, height / 2, front + 0.01] }),
     part(chamferBox(width + 0.12, 0.06, 0.06, 0.015), col("lagoon-deep"), { at: [0, height + 0.03, front + 0.01] }),
@@ -287,6 +289,7 @@ export function buildBase(moved = false) {
   add([0, (lintel + height) / 2, mid], [width, lintel - height, depth]);
   add([0, -0.21, mid], [width, 0.42, depth]);
   add([0, -0.12, front + BASE.stoop.depth / 2 - 0.02], [BASE.stoop.width, 0.24, BASE.stoop.depth]);
+  add([0, BASE.step.top - BASE.step.height / 2, front + BASE.stoop.depth - 0.04 + BASE.step.depth / 2], [BASE.stoop.width, BASE.step.height, BASE.step.depth]);
   add([0, height / 2, back + 0.25], [width, height, 0.5]);
   if (!moved) add([-1.25, 0.2, front + 0.36], [0.62, 0.4, 0.42]);
 
