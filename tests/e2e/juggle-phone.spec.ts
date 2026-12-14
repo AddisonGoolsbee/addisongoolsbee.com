@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { openHome, portraits, waitForEntrance } from "../support/site";
+import { openHome, portraits, secretMessage, waitForEntrance } from "../support/site";
+import { secretsSourcePath } from "../support/secretHashes";
 
 type Ball = { id: number; x: number; y: number; vy: number; r: number; gone: boolean; wall: number };
 type State = { phase: string; juggles: number; area: { w: number; h: number }; balls: Ball[] };
@@ -15,10 +18,18 @@ type Hooked = { __juggle: Hook };
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 test.describe.configure({ timeout: 90_000 });
 
+const juggleHash = readFileSync(secretsSourcePath, "utf8").match(/hash:\s*"([0-9a-f]{64})",\s*id:\s*"juggle"/)![1];
+
+function juggleWord() {
+  const w = JSON.parse(readFileSync(resolve(__dirname, "..", "passwords.local.json"), "utf8"))[juggleHash];
+  if (typeof w !== "string" || !w.trim()) throw new Error(`tests/passwords.local.json has no word for ${juggleHash.slice(0, 6)}`);
+  return w;
+}
+
 const state = (page: Page) => page.evaluate(() => (window as unknown as Hooked).__juggle.state()!);
 const step = (page: Page, ms: number) => page.evaluate((m) => (window as unknown as Hooked).__juggle.step(m), ms);
 
-test("on a phone the word from the portrait field juggles across the whole screen and a tap keeps the ball up", async ({ page }) => {
+test("on a phone the word typed into the portrait field juggles across the whole screen and a tap keeps the ball up", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
   await page.evaluate(() => (window as unknown as Hooked).__juggle.configure({ seed: 5, manual: true }));
@@ -28,7 +39,9 @@ test("on a phone the word from the portrait field juggles across the whole scree
   const field = page.getByPlaceholder("Type secret here...");
   await expect(field).toBeFocused();
 
-  await page.evaluate('import("/src/secrets/words.ts").then((m) => m.WORDS.juggle())');
+  await field.pressSequentially(juggleWord(), { delay: 40 });
+  await page.keyboard.press("Enter");
+  await expect(secretMessage(page).filter({ hasText: "Juggle Mode" })).toBeVisible();
   await expect(page.getByTestId("juggle-overlay")).toHaveAttribute("data-phase", "cutscene");
   await expect(field).not.toBeFocused();
   for (let i = 0; i < 40 && (await state(page)).phase === "cutscene"; i++) await step(page, 100);
