@@ -172,7 +172,7 @@ test("a held pocket item does not get in the way of a high five or its Alt click
 
   const button = page.locator("[data-high-five]");
   await button.click();
-  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
   await expect(page.getByTestId("my-high-fives")).toContainText("1 yours");
 
   await page.keyboard.down("Alt");

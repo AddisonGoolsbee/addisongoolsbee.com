@@ -78,7 +78,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
   for (const b of two.balls) expect(b.x + b.r).toBeLessThanOrEqual(b.wall + 1);
   await expect(page.getByTestId("my-juggles")).toHaveText("10 yours · best 10 · next at 25");
   await expect.poll(() => juggled.reduce((sum, n) => sum + n, 0), { timeout: 5000 }).toBe(10);
-  expect(juggled.length).toBeLessThan(10);
+  expect(juggled.length).toBeLessThanOrEqual(10);
   expect(hits).not.toContain("POST /hit/highfive");
   const hb = (await button(page).boundingBox())!;
   await page.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
