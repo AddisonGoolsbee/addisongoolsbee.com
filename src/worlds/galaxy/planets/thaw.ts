@@ -16,8 +16,8 @@ export const NORTH = AWAY.clone().cross(MINOR).normalize();
 const SOUTH_EAST = MINOR.clone();
 
 export const SPIRE = { height: 10.5, width: 1.4, top: 3, steps: 7, rise: 1.3, out: 2.4, step: 1.6, turn: Math.PI / 3 };
-export const CHUTE = { from: Math.PI / 2 + 0.14, to: Math.PI + 0.37, lip: 4.8, kick: 0.5, width: 2.4, thick: 0.3, segments: 10, gaps: [3, 6], top: 10.5, drag: 0.03 };
-export const SPIKES = { inner: 0.5, outer: 1.12, height: 3.1 };
+export const CHUTE = { from: Math.PI / 2 + 0.14, to: Math.PI + 0.37, lip: 4.8, kick: 0.5, width: 2.4, thick: 0.3, segments: 10, gaps: [3, 6], top: 10.5, drag: 0.03, need: 6.5, fling: 7, lift: 3 };
+export const SPIKES = { inner: 0.65, outer: 1.12, height: 3.1 };
 export const SHRINE = { tilt: 0.2, pillar: 1 };
 
 export function cometAt(t: number, out = new Vector3()) {
@@ -39,6 +39,10 @@ export const homeOpen = (t: number) => {
 export const chuteDir = (theta: number, out = new Vector3()) => out.copy(NORTH).multiplyScalar(Math.cos(theta)).addScaledVector(AWAY, Math.sin(theta)).normalize();
 const LAST = CHUTE.from + ((CHUTE.to - CHUTE.from) * (CHUTE.segments - 1)) / CHUTE.segments;
 export const chuteHeight = (theta: number) => SPIRE.height + ((CHUTE.lip - SPIRE.height) * (Math.min(theta, LAST) - CHUTE.from)) / (LAST - CHUTE.from) + (theta > LAST ? (CHUTE.kick * (theta - LAST)) / (CHUTE.to - LAST) : 0);
+const chuteTheta = (p: Vector3) => {
+  const th = Math.atan2(p.dot(AWAY), p.dot(NORTH));
+  return th < -1 ? th + 2 * Math.PI : th;
+};
 export const chutePoint = (theta: number) => chuteDir(theta).multiplyScalar(THAW.shell + chuteHeight(theta));
 
 const FROM_WICK_SIDE = AWAY.clone().negate();
@@ -199,6 +203,9 @@ export const thaw: Planet = {
     let clock = 0;
     const next = new Vector3();
     const out = new Vector3();
+    const base = new Vector3();
+    let last = 0;
+    let grounded = false;
     const place = () => {
       field.center.copy(center);
       field.radius = frozen ? THAW.shell : THAW.core;
@@ -224,6 +231,22 @@ export const thaw: Planet = {
       if (!hot && melt < 0.5) freeze();
       place();
       glide.step(h);
+      const feet = b.character.feet.sub(center);
+      const th = chuteTheta(feet);
+      const near = frozen && th >= CHUTE.to - 0.05 && th < CHUTE.to + 0.3;
+      if (near && !b.character.grounded && (grounded || last < CHUTE.to - 0.05)) {
+        const up = feet.clone().normalize();
+        const above = feet.length() - THAW.shell - chuteHeight(CHUTE.to);
+        const v = b.character.body.velocity;
+        coreBody.pointVelocity(b.character.body.position, base);
+        const fast = v.clone().sub(base).projectOnPlane(up).length() >= CHUTE.need;
+        if (fast && above > -0.6 && above < 2 && Math.abs(feet.dot(MINOR)) < CHUTE.width / 2 + 0.6) {
+          v.copy(base).addScaledVector(chuteDir(CHUTE.to + Math.PI / 2).projectOnPlane(up).normalize(), CHUTE.fling).addScaledVector(up, CHUTE.lift);
+          b.note("thaw:fling");
+        }
+      }
+      last = th;
+      grounded = b.character.grounded;
       const touch = b.character.body.position.clone().addScaledVector(b.character.up, -b.character.ride * 0.4);
       if (!piece.finished && frozen && touch.distanceTo(seed.at.clone().addScaledVector(PILLAR, 0.6)) < 1.1) piece.done();
     });
