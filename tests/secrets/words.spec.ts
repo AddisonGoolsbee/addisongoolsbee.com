@@ -282,7 +282,7 @@ test.describe("from Addison's notes", () => {
     expect(size).toBeLessThanOrEqual(16);
   });
 
-  test("the cookie quest runs from the secrets page through seven stores and seven ciphers, each cookie opening the next", async ({ page }) => {
+  test("the cookie quest runs from the secrets page through the easy cookies first, then back through every store with harder ciphers, each cookie opening the next", async ({ page }) => {
     test.setTimeout(90_000);
     await openHome(page);
     await navButton(page, "secrets").click();
@@ -296,15 +296,17 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("secret-unlock-pulse"), "a later cookie opened before the first").toHaveCount(0);
     await page.keyboard.press("Escape");
     await say(page, first);
-    const second = await page.evaluate(() => atob(localStorage.getItem("cookie")!));
-    await say(page, second);
-    const quote = decode.aristocrat((await page.evaluate(() => sessionStorage.getItem("cookie")))!);
-    const third = quote.match(/next cookie is (.+?)\. eat/)![1];
-    await say(page, third);
+    const stored = () => page.evaluate(() => localStorage.getItem("cookie"));
+    const session = () => page.evaluate(() => sessionStorage.getItem("cookie"));
+    const cached = () =>
+      page.evaluate(async () => {
+        const r = await (await caches.open("cookie jar")).match("/cookie");
+        return r ? { body: await r.text(), key: r.headers.get("key") } : null;
+      });
     const jar = () =>
       page.evaluate(
         () =>
-          new Promise<{ a: number; b: number; cookie: string } | null>((done) => {
+          new Promise<unknown>((done) => {
             const open = indexedDB.open("cookie jar");
             open.onsuccess = () => {
               if (!open.result.objectStoreNames.contains("jar")) return done(null);
@@ -313,21 +315,29 @@ test.describe("from Addison's notes", () => {
             };
           }),
       );
+    const second = atob((await stored())!);
+    await say(page, second);
+    const third = decode.hex((await session())!);
+    await say(page, third);
     await expect.poll(jar).not.toBeNull();
-    const affine = (await jar())!;
-    const fourth = decode.affine(affine.cookie, affine.a, affine.b);
+    const fourth = decode.rot13((await jar()) as string);
     await say(page, fourth);
-    await expect.poll(() => page.evaluate(async () => !!(await (await caches.open("cookie jar")).match("/cookie")))).toBe(true);
-    const cached = await page.evaluate(async () => {
-      const r = (await (await caches.open("cookie jar")).match("/cookie"))!;
-      return { body: await r.text(), key: r.headers.get("key") };
-    });
-    expect(cached.key).toBe("the cookie you just ate");
-    const fifth = decode.vigenere(cached.body, fourth);
+    await expect.poll(cached).not.toBeNull();
+    const fifth = decode.binary((await cached())!.body);
     await say(page, fifth);
     await expect(bottomMessage(page)).toHaveText("Another cookie has been stored. Somewhere you've looked before.");
-    const last = decode.baconian((await page.evaluate(() => localStorage.getItem("cookie")))!);
-    await say(page, last);
+    const sixth = decode.baconian((await stored())!);
+    await say(page, sixth);
+    await expect.poll(async () => typeof (await jar())).toBe("object");
+    const affine = (await jar()) as { a: number; b: number; cookie: string };
+    const seventh = decode.affine(affine.cookie, affine.a, affine.b);
+    await say(page, seventh);
+    await expect.poll(async () => (await cached())?.key).toBe("the cookie you just ate");
+    const eighth = decode.vigenere((await cached())!.body, seventh);
+    await say(page, eighth);
+    await expect.poll(async () => /^[A-Z]/.test((await session()) ?? "")).toBe(true);
+    const ninth = decode.aristocrat((await session())!).match(/next cookie is (.+?)\. eat/)![1];
+    await say(page, ninth);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").items ?? [])).toContain("cookie-jar");
     await page.evaluate(() => (document.cookie = "cookie=; path=/; max-age=0"));
     await openHome(page);

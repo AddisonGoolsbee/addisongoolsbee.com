@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AFFINE, ARISTOCRAT_KEY, BACON, affine, aristocrat, baconian, vigenere } from "../../src/secrets/spots/ciphers";
+import { AFFINE, ARISTOCRAT_KEY, BACON, affine, aristocrat, baconian, rot13, toBinary, toHex, vigenere } from "../../src/secrets/spots/ciphers";
 import { secrets } from "../../src/utils/secrets";
 import { hear } from "../../src/secrets/speak";
 import { sha256 } from "../../src/utils/cryptography";
@@ -20,6 +20,9 @@ describe("cookie ciphers", () => {
     expect(decode.affine(affine(PLAIN), AFFINE.a, AFFINE.b)).toBe(PLAIN);
     expect(decode.vigenere(vigenere(PLAIN, "dunk tank"), "dunk tank")).toBe(PLAIN);
     expect(decode.baconian(baconian(PLAIN))).toBe(PLAIN);
+    expect(decode.hex(toHex(PLAIN))).toBe(PLAIN);
+    expect(decode.binary(toBinary(PLAIN))).toBe(PLAIN);
+    expect(decode.rot13(rot13(PLAIN))).toBe(PLAIN);
   });
 
   it("looks like a cipher, not the word", () => {
