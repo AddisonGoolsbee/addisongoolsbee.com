@@ -413,12 +413,13 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     return applied;
   };
   const NUDGE = { turn: Math.PI / 2, speed: 5, tap: 0.45 };
-  const BECKON = { every: 2.8, swing: 0.9, turn: 0.3, glow: 0.5 };
+  const BECKON = { every: 2.8, swing: 0.9, turn: 0.4, glow: 0.5 };
   let drive = 0;
   let gripFrom = 0;
   let gripAt = -Infinity;
   let learned = false;
   let beckonT = 0;
+  const swingAt = (t: number) => Math.max(0, (t % BECKON.every) - (BECKON.every - BECKON.swing)) / BECKON.swing;
   const nudge = () => {
     learned = true;
     drive = NUDGE.turn;
@@ -1219,8 +1220,10 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     mastRing = Math.max(0, mastRing - dt * 1.2);
     const rattle = reducedMotion ? 0 : wheelKick * Math.sin(time * 38);
     const showTurn = mode === "play" && hatch.phase === "closed" && lockOpen("moon-hatch") && !learned && !interact.gripping && distance(a(character.feet), hatchBase) < 7;
+    const was = swingAt(beckonT);
     beckonT = showTurn ? beckonT + dt : 0;
-    const swing = Math.max(0, (beckonT % BECKON.every) - (BECKON.every - BECKON.swing)) / BECKON.swing;
+    const swing = swingAt(beckonT);
+    if (showTurn && was < 0.5 && swing >= 0.5) sound.wheel(hatchAt);
     const beckon = Math.sin(swing * Math.PI) ** 2;
     hatchView.wheel.rotation.y = -hatch.wheel + rattle * 0.12 - (reducedMotion ? 0 : beckon * BECKON.turn);
     hatchView.wheelMat.uniforms.uGlow.value = WHEEL_GLOW + beckon * BECKON.glow;
