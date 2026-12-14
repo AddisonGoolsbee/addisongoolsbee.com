@@ -25,7 +25,7 @@ const Planets: Component = () => {
       <div
         data-testid="sky-dim"
         aria-hidden="true"
-        class="fixed inset-0 z-0 bg-space pointer-events-none transition-opacity duration-700 ease-out print:hidden"
+        class="fixed inset-0 z-0 bg-space pointer-events-none transition-opacity duration-700 ease-out motion-reduce:transition-none print:hidden"
         style={{ opacity: (knocks().moon ?? 0) * DIM }}
       />
       <Show when={unlocked("ring")}>
