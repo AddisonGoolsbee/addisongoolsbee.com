@@ -293,12 +293,13 @@ describe("Squall", () => {
 });
 
 describe("Thaw", () => {
-  const slide = (s: S, brake: boolean) => {
+  const slide = (s: S, brake: boolean, hold = 1) => {
     run(s, 0.1);
     const start = chuteDir(CHUTE.from + 0.08);
     s.runtime.land({ at: cometAt(s.runtime.t).addScaledVector(start, THAW.shell + chuteHeight(CHUTE.from + 0.08) + 0.05), up: start });
     let fastest = 0;
     const lateral = AWAY.clone().cross(chuteDir(0)).normalize();
+    let held = -20;
     until(s, 16, () => done(s, "thaw") === true || s.deaths.length > 0, () => {
       const c = s.character;
       fastest = Math.max(fastest, s.runtime.status().thawSpeed as number);
@@ -314,7 +315,9 @@ describe("Thaw", () => {
       const off = rel.dot(lateral);
       const ahead = c.body.position.clone().addScaledVector(c.body.velocity.clone().projectOnPlane(c.up).normalize(), 1.6);
       const gap = c.grounded && theta > CHUTE.from && theta < CHUTE.to - 0.3 && !s.world.raycast(ahead, c.up.clone().negate(), 2.2, (x) => x !== c.body && x !== c.legs);
-      return { z: brake ? -1 : 1, x: Math.max(-1, Math.min(1, -off * 0.8)), jump: gap };
+      if (gap && held < -10) held = hold;
+      held--;
+      return { z: brake ? -1 : 1, x: Math.max(-1, Math.min(1, -off * 0.8)), jump: held >= 0 };
     });
     return { fastest, deaths: [...s.deaths] };
   };
@@ -347,6 +350,15 @@ describe("Thaw", () => {
     expect(r.deaths).toEqual([]);
     expect(r.fastest).toBeGreaterThan(8);
     expect(done(s, "thaw")).toBe(true);
+  });
+
+  it("flings a fast rider onto the shrine however long the gap hops are held", () => {
+    for (const hold of [6, 14, 20]) {
+      const s = setup([thaw]);
+      const r = slide(s, false, hold);
+      expect(r.deaths, `hold ${hold}`).toEqual([]);
+      expect(done(s, "thaw"), `hold ${hold}`).toBe(true);
+    }
   });
 
   it("drops a rider who brakes into the icicles", () => {
