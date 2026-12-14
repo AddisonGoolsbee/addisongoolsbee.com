@@ -196,7 +196,7 @@ export function buildWing(physics: World) {
     geos.forEach((g) => g.dispose());
   }
   for (const at of ANNEX_LIGHTS) {
-    const light = new THREE.PointLight("#ffe2b8", 5, 9, 1.2);
+    const light = new THREE.PointLight("#ffe2b8", 10, 10, 1.1);
     light.position.set(...at);
     group.add(light);
   }
