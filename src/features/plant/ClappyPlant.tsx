@@ -84,7 +84,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
   onMount(() => {
     let renderer: ReturnType<typeof createMoonRenderer> = null;
     try {
-      renderer = createMoonRenderer(canvas, [potMesh()]);
+      renderer = createMoonRenderer(canvas, [potMesh()], true);
     } catch (error) {
       console.warn("plant unavailable", error);
     }
@@ -353,7 +353,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       wakeStage();
     });
 
-    const blocked = () => untrack(takeover) !== null && untrack(takeover) !== "collapse";
+    const blocked = () => layer.inert || (untrack(takeover) !== null && untrack(takeover) !== "collapse");
 
     const hits = () => [...visible().flatMap((j) => sections.get(j)?.hits ?? []), ...tipHits, ...liveHits];
     const aim = (x: number, y: number): Target | null => {
@@ -571,7 +571,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
 
   return (
     <Portal>
-      <div ref={layer} aria-hidden="true" class="fixed right-0 bottom-0 z-[520] pointer-events-none print:hidden">
+      <div ref={layer} aria-hidden="true" data-flat-follow class="fixed right-0 bottom-0 z-[520] pointer-events-none print:hidden">
         <canvas ref={canvas} data-testid="plant" class="block w-full h-full" />
         <div ref={safe} class="absolute invisible" style={{ height: "env(safe-area-inset-bottom)" }} />
       </div>
