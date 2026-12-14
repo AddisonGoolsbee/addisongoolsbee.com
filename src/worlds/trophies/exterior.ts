@@ -5,7 +5,7 @@ import { DOOR, ROOM, WINDOWS, segmentAngle } from "./layout";
 
 export const HALL_SCALE = 0.3;
 
-export function buildHallExterior() {
+export function hallGeometry() {
   const { radius, thick, wall, apex, oculus } = ROOM;
   const outer = radius + thick;
   const parts = [
@@ -32,10 +32,14 @@ export function buildHallExterior() {
     g.rotateY(a).translate(Math.sin(a) * (outer + 0.02), y, Math.cos(a) * (outer + 0.02));
     parts.push(g);
   }
+  return assemble(parts);
+}
+
+export function buildHallExterior() {
   const material = toon("#ffffff", { vertexColors: true });
   material.side = DoubleSide;
   const group = new Group();
-  group.add(new Mesh(assemble(parts), material));
+  group.add(new Mesh(hallGeometry(), material));
   group.scale.setScalar(HALL_SCALE);
   return group;
 }
