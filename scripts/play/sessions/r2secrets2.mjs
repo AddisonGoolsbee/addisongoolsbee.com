@@ -69,7 +69,7 @@ async function normalize(h) {
   await highFives(h, 12);
   await h.sleep(4000);
   await h.shot("pixelated");
-  for (const word of ["normalize"]) {
+  for (const word of ["tidy"]) {
     await h.page.mouse.click(20, 780);
     await h.sleep(500);
     await h.type(word, 140);

@@ -16,7 +16,7 @@ for (const spelling of ["bicycle man", "BICYCLE MAN", "bicycleman"]) {
   });
 }
 
-for (const word of ["normalize"]) {
+for (const word of ["tidy"]) {
   test(`typing '${word}' puts the page back to normal and keeps every find`, async ({ page }) => {
     await openHome(page, "/?recursion=2#somewhere");
     await typeSecret(page, "bicycle man");
@@ -74,7 +74,7 @@ const faceDiff = (page: import("@playwright/test").Page, a: string, b: string) =
     return sum / (x.length / 4) / 3;
   }, [a, b] as const);
 
-test("twelve High fives leave the face in pieces, and typing 'normalize' brings the photo back", async ({ page }) => {
+test("twelve High fives leave the face in pieces, and typing 'tidy' brings the photo back", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
   const photo = await faceShot(page);
@@ -85,19 +85,19 @@ test("twelve High fives leave the face in pieces, and typing 'normalize' brings 
   await expect(canvas).toHaveAttribute("data-motion", "still", { timeout: 20_000 });
   const pieces = await faceDiff(page, photo, await faceShot(page));
   await page.mouse.click(10, 790);
-  await typeSecret(page, "normalize");
+  await typeSecret(page, "tidy");
   await expect(canvas).toHaveAttribute("data-portrait", "plain");
   await expect.poll(async () => faceDiff(page, photo, await faceShot(page)), { message: "the face still looks like pieces" }).toBeLessThan(pieces / 4);
   await expect(page.getByTestId("pocket")).toHaveCount(1);
 });
 
-test("typing 'normalize' turns a turned page back to the front", async ({ page }) => {
+test("typing 'tidy' turns a turned page back to the front", async ({ page }) => {
   await openHome(page);
   const corner = page.getByTestId("backstage-corner");
   await corner.focus();
   await page.keyboard.press("Enter");
   await expect(corner).toHaveAttribute("data-state", "back", { timeout: 10_000 });
-  await typeSecret(page, "normalize");
+  await typeSecret(page, "tidy");
   await expect(corner).toHaveAttribute("data-state", "front", { timeout: 10_000 });
 });
 
@@ -120,7 +120,7 @@ test("reset sends a thrown moon home", async ({ page }) => {
   for (let i = 1; i <= 10; i++) await page.mouse.move(home.x - i * 40, home.y + i * 10);
   await page.mouse.up();
   await expect.poll(async () => Math.hypot((await center()).x - home.x, (await center()).y - home.y)).toBeGreaterThan(100);
-  await typeSecret(page, "normalize");
+  await typeSecret(page, "tidy");
   await expect(page.getByTestId("secret-unlock-pulse")).toBeAttached();
   await expect.poll(async () => Math.hypot((await center()).x - home.x, (await center()).y - home.y), { timeout: 15_000 }).toBeLessThan(3);
 });

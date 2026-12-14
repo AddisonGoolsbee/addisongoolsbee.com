@@ -55,9 +55,10 @@ describe("candidates", () => {
 
 describe("hear", () => {
   it("hears a word typed plain, on a keypad or on Dvorak", async () => {
-    expect((await hear("normalize"))?.secret.id).toBe("normalize");
-    expect((await hear("66 666 777 6 2 555 444 9999 33"))?.secret.id).toBe("normalize");
-    expect((await hear(typedOnDvorak("normalize")))?.secret.id).toBe("normalize");
-    expect(await hear("normalizes")).toBeNull();
+    expect((await hear("tidy"))?.secret.id).toBe("normalize");
+    expect((await hear("8 444 3 999"))?.secret.id).toBe("normalize");
+    expect((await hear(typedOnDvorak("tidy")))?.secret.id).toBe("normalize");
+    expect(await hear("tidyy")).toBeNull();
+    expect(await hear("normalize")).toBeNull();
   });
 });

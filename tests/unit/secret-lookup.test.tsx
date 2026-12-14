@@ -68,13 +68,13 @@ describe("typed secret lookup", () => {
   });
 
   it("only matches the whole buffer typed since it was last cleared", async () => {
-    typeKeys("xyznormalize");
+    typeKeys("xyztidy");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reset).not.toHaveBeenCalled();
     press("Enter");
-    typeKeys("normalize");
+    typeKeys("tidy");
     await vi.waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
-    expect(currentDecoderSecret()).toBe("addisongoolsbee-normalize");
+    expect(currentDecoderSecret()).toBe("addisongoolsbee-tidy");
   });
 
   it("does not unlock anything for other words", async () => {
@@ -114,7 +114,7 @@ describe("typed secret lookup", () => {
   it("ignores keys typed into editable fields", async () => {
     const input = document.body.appendChild(document.createElement("input"));
     input.focus();
-    [..."normalize"].forEach((key) =>
+    [..."tidy"].forEach((key) =>
       input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })),
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -132,7 +132,7 @@ describe("typed secret lookup", () => {
 
   it("ignores input events from other fields", async () => {
     const input = document.body.appendChild(document.createElement("input"));
-    input.value = "normalize";
+    input.value = "tidy";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reset).not.toHaveBeenCalled();

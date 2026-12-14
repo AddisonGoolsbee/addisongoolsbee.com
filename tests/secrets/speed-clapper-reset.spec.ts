@@ -10,7 +10,7 @@ const hash = readFileSync(secretsSourcePath, "utf8").match(/hash:\s*"([0-9a-f]{6
 
 test("going back to normal at seventeen hundred claps keeps the Speed Clapper off across a reload and the next clap", async ({ page }) => {
   const word = hash && words[hash];
-  test.skip(!word, "needs the normalize word in tests/passwords.local.json");
+  test.skip(!word, "needs the reset word in tests/passwords.local.json");
   await page.addInitScript(() => {
     if (localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives", "1700");

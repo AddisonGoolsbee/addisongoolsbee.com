@@ -14,8 +14,8 @@ describe("sha256", () => {
     expect(GLOBAL_SALT).toBe("addisongoolsbee-");
   });
 
-  it("hashes the publicly documented 'normalize' secret to its entry", async () => {
-    expect(await sha256("normalize")).toBe("184890a453fc2d4ff58693aaa5242284b4b42c45c8bc9d0b6f1e60ec928b9ad2");
+  it("hashes the publicly documented 'tidy' secret to its entry", async () => {
+    expect(await sha256("tidy")).toBe("19da12d7b74ec10efb398e9c6930a837ecdd1ae848318d54e1abdb3db8a38652");
   });
 });
 
