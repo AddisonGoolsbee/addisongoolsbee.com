@@ -578,7 +578,6 @@ export function createRoom(o: RoomOptions) {
       camera.quaternion.slerpQuaternions(restQuat, goalQuat, k);
       camera.fov = THREE.MathUtils.lerp(FOV, CLAW_FOV, k);
       camera.updateProjectionMatrix();
-      if (clawing.dir > 0 && claw.capsuleOut) leaveClaw();
       if (clawing.dir < 0 && clawing.t >= 1) {
         clawing = null;
         binding.suspend(false);
@@ -636,6 +635,8 @@ export function createRoom(o: RoomOptions) {
     pocket.at(PLACE.claw, claw.near(character.feet) && id.startsWith("claw"));
     rocking.update(dt);
     claw.update(dt);
+    const prize = claw.landed();
+    if (prize && clawing && clawing.dir > 0) leaveClaw(prize);
     if (claw.tries !== tries) o.onTries((tries = claw.tries));
     board?.group.scale.setScalar(1 + 0.03 * Math.max(0, 1 - (time - tapped) / 0.3));
     if (hit !== hovered) {
@@ -782,8 +783,13 @@ export function createRoom(o: RoomOptions) {
     sound.whoosh(true);
     o.onClaw(true);
   }
-  function leaveClaw() {
+  function leaveClaw(prize?: THREE.Vector3) {
     if (!clawing || clawing.dir < 0) return;
+    if (prize) {
+      lookToward(prize);
+      character.yaw = look.yaw;
+      character.view(look.pitch, restQuat);
+    }
     held.clear();
     steerNow();
     claw.aimAt(null);

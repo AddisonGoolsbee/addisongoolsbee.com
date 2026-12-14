@@ -119,6 +119,9 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   const lipB = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.07), lipMat);
   lipB.position.set(0.3, FLOOR + 0.035, CHUTE.edge);
   shell.add(felt, hole, lipA, lipB);
+  const trayPick = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.22), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+  trayPick.position.set(0.3, 0.49, 0.39);
+  shell.add(trayPick);
 
   const glassMat = new THREE.MeshBasicMaterial({ color: "#9fe8ff", transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
   for (const [w, at, ry] of [
@@ -229,6 +232,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   let time = 0;
   let won = 0;
   let wonAt = -9;
+  let shown = false;
   const steer = { x: 0, z: 0 };
   let aim: { x: number; z: number } | null = null;
 
@@ -440,7 +444,8 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
 
   let offCapsule: (() => void) | null = null;
   const takeCapsule = (p: Prize) => {
-    if (!o.walking() || p.tray <= 0.4 || !pocket.give(ITEM.capsule)) return;
+    if (!o.walking() || p.tray <= 0.4) return;
+    pocket.give(ITEM.capsule);
     o.sound.chime();
     o.physics.remove(p.body);
     o.physics.unbind(p.mesh);
@@ -452,7 +457,7 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
   const offerCapsule = () => {
     const p = prizes.find((x) => x.capsule);
     const can = !!p && p.tray > 0.4;
-    if (p && can && !offCapsule) offCapsule = o.interact.register({ id: "claw:capsule", object: p.mesh, label: "Capsule", enabled: o.walking, act: () => takeCapsule(p) });
+    if (p && can && !offCapsule) offCapsule = o.interact.register({ id: "claw:capsule", object: trayPick, label: "Capsule", enabled: o.walking, act: () => takeCapsule(p) });
     else if (!can && offCapsule) {
       offCapsule();
       offCapsule = null;
@@ -507,8 +512,15 @@ export function buildClaw(o: { physics: World; interact: Interact; world: THREE.
     get busy() {
       return phase !== "idle" && phase !== "ready";
     },
-    get capsuleOut() {
-      return prizes.some((p) => p.capsule && p.tray > 0.8);
+    landed() {
+      const p = prizes.find((x) => x.capsule);
+      if (!p || p.tray <= 0.8) {
+        shown = false;
+        return null;
+      }
+      if (shown) return null;
+      shown = true;
+      return p.body.position.clone();
     },
     get winning() {
       return time - wonAt < 1.2;
