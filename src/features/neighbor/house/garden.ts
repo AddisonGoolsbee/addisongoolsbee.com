@@ -25,7 +25,7 @@ function swaying(g: BufferGeometry, base: number, height: number, amount = 1) {
 export const swayUniforms = () => ({ uTime: { value: 0 }, uShake: { value: 0 } });
 type Sway = ReturnType<typeof swayUniforms>;
 
-function swayMaterial(u: Sway) {
+export function swayMaterial(u: Sway) {
   const m: MeshToonMaterial = toon("#ffffff", { vertexColors: true });
   m.side = DoubleSide;
   m.onBeforeCompile = (shader) => {
@@ -66,7 +66,7 @@ function tree() {
   return { trunk: assemble(trunk), foliage: assemble(foliage) };
 }
 
-function fern(at: Vector3, seed: number, fronds = 7, size = 0.7) {
+export function fern(at: Vector3, seed: number, fronds = 7, size = 0.7) {
   const parts: BufferGeometry[] = [];
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * Math.PI * 2 + seed;
@@ -118,16 +118,32 @@ interface Leaf {
   floating: boolean;
 }
 
-export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vector3, water: boolean): void }) {
+const FERNS: [number, number, number][] = [
+  [-2.65, -3.15, 0.14],
+  [4.2, -4.1, 0],
+  [-1.7, 4.85, 0],
+  [-5.3, 0.4, 0],
+];
+
+export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vector3, water: boolean): void; bare?: boolean }) {
+  const bare = !!o.bare;
   const group = new Group();
   const sway = swayUniforms();
   const plantMat = swayMaterial(sway);
   const stoneMat = toon("#ffffff", { vertexColors: true });
 
-  const { trunk, foliage } = tree();
   const stoneGrey = mix("moonlit-lo", "dusk", 0.4);
-  const statics: BufferGeometry[] = [trunk];
-  const plants: BufferGeometry[] = [foliage];
+  const statics: BufferGeometry[] = [];
+  const plants: BufferGeometry[] = [];
+  if (bare) {
+    const soil = hex(ramps.leather[5]);
+    statics.push(part(lathe([[0, 0.14], [0.42, 0.14], [0.36, 0.06], [0, 0.04]], 9), mix("ink", "dusk", 0.2), { at: [TREE.x, 0.012, TREE.z], jitter: 0.1 }));
+    for (const [x, z, y] of FERNS) statics.push(part(lathe([[0, 0], [0.34, 0], [0.3, 0.02], [0, 0.025]], 8), soil, { at: [x, y + 0.002, z], jitter: 0.1 }));
+  } else {
+    const { trunk, foliage } = tree();
+    statics.push(trunk);
+    plants.push(foliage);
+  }
 
   const bed = new Vector3(TREE.x, 0, TREE.z);
   statics.push(part(lathe([[0, 0], [1.25, 0], [1.25, 0.1], [1.1, 0.14], [0, 0.14]], 16), hex(ramps.leather[5]), { at: bed, jitter: 0.08 }));
@@ -187,21 +203,25 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
     world.add({ shape: sphere(r * 0.8), kind: "static", position: new Vector3(x, r * 0.4, z) });
   }
 
-  plants.push(...fern(new Vector3(-2.65, 0.14, -3.15), 0.4));
-  plants.push(...fern(new Vector3(4.2, 0, -4.1), 1.3, 8, 0.8));
-  plants.push(...fern(new Vector3(-1.7, 0, 4.85), 2.2, 6, 0.6));
-  plants.push(...fern(new Vector3(-5.3, 0, 0.4), 0.9, 7, 0.75));
-  plants.push(...reeds(POND.x + Math.cos(-0.7) * 1.45, POND.z + Math.sin(-0.7) * 1.45));
-  plants.push(...reeds(POND.x + Math.cos(2.5) * 1.5, POND.z + Math.sin(2.5) * 1.5));
+  if (!bare) {
+    plants.push(...fern(new Vector3(FERNS[0][0], FERNS[0][2], FERNS[0][1]), 0.4));
+    plants.push(...fern(new Vector3(FERNS[1][0], FERNS[1][2], FERNS[1][1]), 1.3, 8, 0.8));
+    plants.push(...fern(new Vector3(FERNS[2][0], FERNS[2][2], FERNS[2][1]), 2.2, 6, 0.6));
+    plants.push(...fern(new Vector3(FERNS[3][0], FERNS[3][2], FERNS[3][1]), 0.9, 7, 0.75));
+    plants.push(...reeds(POND.x + Math.cos(-0.7) * 1.45, POND.z + Math.sin(-0.7) * 1.45));
+    plants.push(...reeds(POND.x + Math.cos(2.5) * 1.5, POND.z + Math.sin(2.5) * 1.5));
+  }
 
   const staticMesh = new Mesh(assemble(statics), stoneMat);
   staticMesh.name = "garden";
-  const plantMesh = new Mesh(assemble(plants), plantMat);
-  plantMesh.name = "plants";
-  group.add(staticMesh, plantMesh);
-
-  world.add({ shape: box(0.32, 2.1, 0.32), kind: "static", position: new Vector3(TREE.x + 0.04, 1.05, TREE.z + 0.06) });
-  for (const [x, y, z, r] of CLUSTERS) world.add({ shape: sphere(r * 0.85), kind: "static", position: new Vector3(TREE.x + x, y, TREE.z + z) });
+  group.add(staticMesh);
+  if (!bare) {
+    const plantMesh = new Mesh(assemble(plants), plantMat);
+    plantMesh.name = "plants";
+    group.add(plantMesh);
+    world.add({ shape: box(0.32, 2.1, 0.32), kind: "static", position: new Vector3(TREE.x + 0.04, 1.05, TREE.z + 0.06) });
+    for (const [x, y, z, r] of CLUSTERS) world.add({ shape: sphere(r * 0.85), kind: "static", position: new Vector3(TREE.x + x, y, TREE.z + z) });
+  }
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     world.add({
@@ -215,11 +235,13 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
 
   const leafMat = toon("#ffffff");
   leafMat.side = DoubleSide;
-  const leafMesh = new InstancedMesh(leafGeometry(), leafMat, LEAVES);
+  const count = bare ? 0 : LEAVES;
+  const leafMesh = new InstancedMesh(leafGeometry(), leafMat, Math.max(count, 1));
+  leafMesh.count = count;
   leafMesh.name = "leaves";
   leafMesh.frustumCulled = false;
   const leaves: Leaf[] = [];
-  for (let i = 0; i < LEAVES; i++) {
+  for (let i = 0; i < count; i++) {
     const [cx, cy, cz, r] = CLUSTERS[i % CLUSTERS.length];
     const a = hash(i, 1, 3) * Math.PI * 2;
     const dy = -0.75 + 0.7 * hash(i, 2, 3);

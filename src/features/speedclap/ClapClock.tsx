@@ -25,7 +25,7 @@ export default function ClapClock() {
         {bestClapsPerSecond().toFixed(1)}
       </p>
       <Portal>
-        <Audience />
+        <Audience cheering={crowdCheering} />
       </Portal>
     </>
   );

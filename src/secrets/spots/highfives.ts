@@ -27,7 +27,6 @@ export interface Rung {
 }
 
 const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
-const counting = (count: number) => rung(count, `${count.toLocaleString("en-US")} Claps`, `${count.toLocaleString("en-US")} claps and counting.`);
 
 export const JUKEBOX_AT = 100;
 
@@ -46,8 +45,8 @@ export const LADDER: readonly Rung[] = [
   rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred claps, and somebody heard."),
   rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred claps, and now it's legal."),
   // TODO: prizes for the rungs from here up
-  counting(1_638_400),
-  counting(6_553_600),
+  rung(RUNGS.postcard, "Moved Out", "A million six hundred thirty eight thousand four hundred claps, and he moved."),
+  rung(RUNGS.invite, "The Invitation", "Six million five hundred fifty three thousand six hundred claps, and he asked you over."),
   rung(10_000_000, "Ten Million Claps", "The top of the ladder."),
 ];
 
