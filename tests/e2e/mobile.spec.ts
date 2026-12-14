@@ -84,6 +84,38 @@ test("triple tapping the portrait opens a secret field that unlocks secrets", as
   await expect(field).toBeHidden();
 });
 
+test("the secret field opens clear of the moon and the planets, and the moon still takes taps", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  const box = (await portraits(page).first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, page.viewportSize()!.height)) / 2;
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
+  await expect(page.getByPlaceholder("Type secret here...")).toBeVisible();
+  await expect(page.locator('canvas[data-testid="moon"]')).toBeVisible();
+  const layout = await page.evaluate(() => {
+    const r = (el: Element | null) => el && el.getBoundingClientRect();
+    const field = r(document.querySelector("#secret-input"))!;
+    const others = [
+      document.querySelector('canvas[data-testid="moon"]'),
+      document.querySelector('a[aria-label="home"]'),
+      document.querySelector('[data-testid="name"]'),
+      ...document.querySelectorAll('[data-testid^="planet-"]'),
+    ].filter((el): el is Element => !!el);
+    const hits = others.filter((el) => {
+      const o = el.getBoundingClientRect();
+      return o.left < field.right && field.left < o.right && o.top < field.bottom && field.top < o.bottom;
+    });
+    const moon = r(document.querySelector('canvas[data-testid="moon"]'))!;
+    const top = document.elementFromPoint(moon.left + moon.width / 2, moon.top + moon.height / 2);
+    return { checked: others.length, hits: hits.map((el) => el.getAttribute("data-testid") ?? el.tagName), moonOnTop: top?.getAttribute("data-testid") === "moon", inView: field.top >= 0 && field.bottom <= innerHeight };
+  });
+  expect(layout.checked).toBeGreaterThanOrEqual(5);
+  expect(layout.hits).toEqual([]);
+  expect(layout.moonOnTop).toBe(true);
+  expect(layout.inView).toBe(true);
+});
+
 test("the secret field starts fresh after each word, so the next word counts", async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
