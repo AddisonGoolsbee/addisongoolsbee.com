@@ -6,7 +6,6 @@ import liveCss from "./index.css?inline";
 const Home = lazy(() => import("./pages/Home"));
 const VersionZero = lazy(() => import("./pages/VersionZero"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const MachinePage = lazy(() => import("./secrets/spots/Machine"));
 
 const versionApps = import.meta.glob<{ default: Component }>("./previousVersions/*/App.tsx");
 const versionStyles = import.meta.glob<string>("./previousVersions/*/style.css", { query: "?raw", import: "default" });
@@ -54,13 +53,6 @@ const Live = () => (
   </>
 );
 
-const Machine = () => (
-  <>
-    <Stylesheet css={liveCss} />
-    <MachinePage />
-  </>
-);
-
 const Lost = () => (
   <>
     <Stylesheet css={liveCss} />
@@ -82,7 +74,6 @@ export default function App() {
         <Route path={path} component={component} />
       ))}
       <Route path="v0_0" component={VersionZero} />
-      <Route path="the-machine" component={Machine} />
       <Route path="*" component={Lost} />
     </>
   );
