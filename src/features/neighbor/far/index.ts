@@ -23,7 +23,7 @@ import { createBubble } from "./bubble";
 import { createFarGarden } from "./garden";
 import { CRATE, FAR_NEIGHBOR, FAR_SPAWN, PHOTO_WALL, STAGE } from "./layout";
 import { GREETING, TIRED } from "./lines";
-import { buildCrate, buildGround, buildSky } from "./planet";
+import { buildCrate, buildSky, growGround } from "./planet";
 import type { Act, ActBuild, FarHouse } from "./stage";
 
 export type { Act, ActBuild, FarHouse } from "./stage";
@@ -70,7 +70,8 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
   let hud: HTMLElement | null = null;
 
   scene.add(buildSky());
-  scene.add(...buildGround(world));
+  yield;
+  scene.add(...(yield* growGround(world)));
   yield;
   scene.add(buildCrate(world));
   yield;
