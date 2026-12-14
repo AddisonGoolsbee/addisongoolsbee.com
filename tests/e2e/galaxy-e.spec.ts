@@ -1,16 +1,7 @@
 import { test, expect } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 
-interface GalaxyProbe {
-  start(planet: string): unknown;
-  act(steps: { keys?: string[]; ms?: number; turn?: number }[]): { planet: string; grounded: boolean };
-}
-
-declare global {
-  interface Window {
-    __galaxy?: GalaxyProbe;
-  }
-}
+type Probe = { __galaxy?: { start(planet: string): unknown } };
 
 const world = (page: Page) => page.getByTestId("galaxy-world");
 
@@ -22,7 +13,7 @@ async function open(page: Page) {
   });
   await page.goto("/galaxy");
   await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
-  await page.waitForFunction(() => !!window.__galaxy);
+  await page.waitForFunction(() => !!(window as unknown as Probe).__galaxy);
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
 }
 
@@ -57,7 +48,7 @@ test.describe("galaxy group e levels", () => {
   for (const [planet, key] of LEVELS)
     test(`${planet} starts on safe ground and draws`, async ({ page }) => {
       await open(page);
-      await page.evaluate((p) => window.__galaxy!.start(p), planet);
+      await page.evaluate((p) => (window as unknown as Probe).__galaxy!.start(p), planet);
       await expect(world(page)).toHaveAttribute("data-planet", planet);
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
       await expect(world(page)).toHaveAttribute(`data-${key}`, /.+/);
