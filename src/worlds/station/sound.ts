@@ -123,14 +123,14 @@ export class StationSound {
   setHiss(level: number, pitch = 1) {
     if (!this.ctx || !this.hiss) return;
     const t = this.ctx.currentTime;
-    this.hiss.gain.gain.setTargetAtTime(Math.min(0.076, level * 0.076), t, 0.08);
+    this.hiss.gain.gain.setTargetAtTime(Math.min(0.12, level * 0.12), t, 0.08);
     this.hiss.filter.frequency.setTargetAtTime(1800 + 2600 * pitch, t, 0.1);
   }
 
   setHum(level: number) {
     if (!this.ctx || !this.hum) return;
     const t = this.ctx.currentTime;
-    this.hum.gain.gain.setTargetAtTime(level * 0.12, t, 0.4);
+    this.hum.gain.gain.setTargetAtTime(level * 0.19, t, 0.4);
     this.hum.osc[0].frequency.setTargetAtTime(50 + level * 8, t, 0.6);
   }
 
