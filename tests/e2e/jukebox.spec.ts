@@ -215,6 +215,24 @@ test.describe("with the jukebox", () => {
     await expect(panel(page)).toHaveCount(0);
   });
 
+  test("Escape pressed in the same tick it opens still closes it", async ({ page }) => {
+    await page.goto("/moon");
+    await expect(jukebox(page)).toBeVisible();
+    const opened = await jukebox(page).evaluate((button: HTMLElement) => {
+      button.focus();
+      button.click();
+      const open = !!(button.getRootNode() as ShadowRoot).querySelector("[data-testid=jukebox-panel]");
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+      return open;
+    });
+    expect(opened).toBe(true);
+    await expect(panel(page)).toHaveCount(0);
+    await jukebox(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+  });
+
   test("fits a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openHome(page);
