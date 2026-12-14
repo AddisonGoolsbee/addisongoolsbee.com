@@ -228,6 +228,19 @@ const galaxyEntries: Entry[] = [
   galaxyOf("crumble", "impact", (s) => s.crumble()),
   galaxyOf("click", "tick", (s) => s.click()),
   galaxyOf("petal", "feedback", (s) => s.petal(true)),
+  ...([
+    ["divot:cup:0", "feedback"],
+    ["divot:cup:1", "feedback"],
+    ["divot:cup:2", "feedback"],
+    ["wick:rattle", "tick"],
+    ["wick:pop", "impact"],
+    ["squall:hit", "impact"],
+    ["squall:bonk", "feedback"],
+    ["orrery:tick", "tick"],
+    ["orrery:chime", "feedback"],
+    ["divot:hit:putt", "impact"],
+    ["divot:hit:drive", "impact"],
+  ] as [string, Category][]).map(([e, c]) => galaxyOf(e, c, (s) => s.cue(e))),
 ];
 
 const vaultOf = group(
