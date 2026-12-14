@@ -29,7 +29,7 @@ Shared code for every world: one 3D rigid body core, one matter-js stage for the
 | plane | `zone.plane(vector, region?, o)` | the fixed `vector` (its length is `g`) inside `region`, or everywhere; `aimPlane(zone, vector)` re-aims it |
 | spin | `zone.spin(origin, axis, omega, region?, o)` | ω²r straight out from `axis`, for drums; the one kind whose pull grows with distance |
 
-A ground the player stands on should sit inside its zone with room for a jump (`range` of at least the jump height plus 2 m). A zone switched on under a planet's own zone should have a higher `priority` or a nearer surface. `gravityAt(zones, p)`, `zoneAt(zones, p)`, `flight(zones, from, v, t, h)` and `solveLaunch(zones, from, to, t, h)` work on any list, so aim previews integrate exactly like the world.
+A ground the player stands on should sit inside its zone with room for a jump (`range` of at least the jump height plus 2 m). A zone switched on under a planet's own zone should have a higher `priority` or a nearer surface. `gravityAt(zones, p)`, `zoneAt(zones, p)`, `flight(zones, from, v, t, h)` and `solveLaunch(zones, from, to, t, h)` work on any list, so aim previews integrate exactly like the world. `solveLaunch` assumes the zones hold still for the whole flight; when they move (orbiting moonlets), solve again during the flight, as the galaxy runtime does every 0.2 s.
 
 ## physics2d
 
