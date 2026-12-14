@@ -2,7 +2,7 @@ import { bassCue, type Patch } from "../bass";
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.362;
+const LEVEL = 0.782;
 const BPM = 136;
 const EIGHTH = 60 / BPM / 2;
 const BAR = EIGHTH * 8;
@@ -270,13 +270,13 @@ export function softLandingCues(): Cue[] {
   for (let bar = 1; bar <= FINAL; bar++) {
     const names = FORM[bar];
     if (bar === FINAL) {
-      cues.push(thump(at(bar, 0), 41, 3.2, 0.4 * scale));
+      cues.push(thump(at(bar, 0), 41, 3.2, 0.13 * scale));
       continue;
     }
     const first = CHORDS[names[0]];
     const second = names.length > 1 ? CHORDS[names[1]] : null;
-    cues.push(thump(at(bar, 0), first.root, 3 * EIGHTH, 0.4 * scale));
-    cues.push(thump(at(bar, 4), second ? second.root : first.fifth, 3 * EIGHTH, 0.34 * scale));
+    cues.push(thump(at(bar, 0), first.root, 3 * EIGHTH, 0.13 * scale));
+    cues.push(thump(at(bar, 4), second ? second.root : first.fifth, 3 * EIGHTH, 0.11 * scale));
   }
 
   const shakes = [0.45, 0.22, 0.8, 0.3];
