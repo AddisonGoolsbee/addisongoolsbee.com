@@ -81,8 +81,8 @@ export const SECTIONS: readonly Section[] = [
 
 export const PIECE_SECONDS = SECTIONS.reduce((s, x) => s + x.length, 0);
 
-const LEVEL = 1.6;
-export const SOFT = 0.32;
+const LEVEL = 0.59;
+export const SOFT = 0.58;
 
 export function notesOf(h: Hit, at: number, level = LEVEL): Note[] {
   switch (h.voice) {
