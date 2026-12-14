@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Quaternion, Scene, Vector3 } from "three";
-import { Grabber, World, box, sphere, uniform } from "../../src/engine/physics3d";
+import { Grabber, World, box, sphere, zone } from "../../src/engine/physics3d";
 import { JUG, createJug, massProps, sloshOmega, sloshStep, spillRate } from "../../src/engine/props/jug";
 import { SLICES, below, level } from "../../src/engine/props/jug/model";
 import { SPILL, acquireSpill, releaseSpill } from "../../src/engine/props/jug/spill";
@@ -11,7 +11,7 @@ const run = (w: World, seconds: number) => {
 };
 
 function room() {
-  const w = new World({ gravity: [uniform(v(0, -9.81, 0))] });
+  const w = new World({ gravity: [zone.plane(v(0, -9.81, 0))] });
   w.add({ shape: box(40, 1, 40), kind: "static", position: v(0, -0.5, 0), friction: 0.8 });
   return w;
 }
@@ -222,7 +222,7 @@ describe("jug body", () => {
   });
 
   it("lets a standing tower of jugs fall asleep in moon gravity, and again after a bump", () => {
-    const w = new World({ gravity: [uniform(v(0, -4.2, 0))] });
+    const w = new World({ gravity: [zone.plane(v(0, -4.2, 0))] });
     w.add({ shape: box(40, 1, 40), kind: "static", position: v(0, -0.5, 0), friction: 0.8 });
     const tower = [0.9, 0.55, 0.3].map((fill, k) =>
       createJug(w, new Scene(), { position: v(0, k * 0.537 + 0.002, 0), quaternion: new Quaternion().setFromAxisAngle(v(0, 1, 0), k * 0.7), fill }),
