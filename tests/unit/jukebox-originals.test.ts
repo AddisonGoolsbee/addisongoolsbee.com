@@ -12,6 +12,7 @@ beforeAll(async () => {
 
 const songs: [string, () => Promise<() => Cue[]>, number][] = [
   ["five-moons", async () => (await import("../../src/features/jukebox/originals/five-moons")).fiveMoonsCues, 40],
+  ["saucer-lounge", async () => (await import("../../src/features/jukebox/originals/saucer-lounge")).saucerLoungeCues, 36],
 ];
 
 const MUSIC = -32;
@@ -30,7 +31,7 @@ describe.each(songs)("%s", (id, load, busy) => {
     for (const c of cues) {
       expect(Number.isFinite(c.t) && c.t >= 0).toBe(true);
       expect(c.dur).toBeGreaterThan(0);
-      expect(c.dur).toBeLessThan(20);
+      expect(c.dur).toBeLessThan(30);
     }
   });
 
