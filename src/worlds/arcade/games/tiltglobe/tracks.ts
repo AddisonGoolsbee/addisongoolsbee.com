@@ -64,7 +64,6 @@ function lantern(): Track {
   );
   b.use(g).arc(CORNER, 1.0, 0.1);
   b.use(rods(true)).line(2.4, 0.2);
-  b.flip(1.0);
   const inner: Prof[] = [cage(), rods(true), rods(true), cage()];
   inner.forEach((prof, i) => {
     b.use(prof).arc(-180 * D, 1.3, 0.7);
@@ -117,7 +116,6 @@ function longway(): Track {
   );
   b.use(g).arc(CORNER, rc, 0.1);
   b.use(rods(true)).line(2.7, 0.2);
-  b.flip(1.0);
   const inner: Prof[] = [cage(), rods(true), gutter(1.0), rods(true), flat(0.9), rods(false)];
   inner.forEach((prof, i) => {
     b.use(prof).arc(-180 * D, 1.4, 0.7);

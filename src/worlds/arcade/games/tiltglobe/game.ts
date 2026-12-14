@@ -1,6 +1,6 @@
 import type { ArcadeMount } from "../../types";
 import { createBot, type Bot } from "./bot";
-import { createHud, type CardData } from "./hud";
+import { createHud, tenthsOf, type CardData } from "./hud";
 import { createView } from "./render";
 import { advance, ballWorld, create, take, type Input, type Runner, type Sim } from "./sim";
 import { pick as pickSound, roll, start as startSound, voice } from "./sound";
@@ -122,11 +122,12 @@ const mount: ArcadeMount = (root, host) => {
     }
   };
 
-  const finish = (time: number) => {
+  const finish = (raw: number) => {
     const track = all[pick];
+    const time = Math.round(raw * 1000) / 1000;
     const prior = readBest(track.id);
     const better = prior === null || time < prior;
-    if (better) localStorage.setItem(bestKey(track.id), String(Math.round(time * 1000) / 1000));
+    if (better) localStorage.setItem(bestKey(track.id), String(time));
     result = { track: pick, time, best: better, falls: sim.falls };
     host.submit(score(bests()));
     state = "done";
@@ -187,7 +188,7 @@ const mount: ArcadeMount = (root, host) => {
       pick: String(pick + 1),
       gate: String(sim.cp),
       gates: String(sim.track.gates.length - 1),
-      time: sim.t.toFixed(1),
+      time: (tenthsOf(sim.t) / 10).toFixed(1),
       falls: String(sim.falls),
       done: String(sim.done),
       speed: len(sim.v).toFixed(2),
