@@ -1,6 +1,6 @@
-import { LETTERS, letterOf, MITTENS, type Letter } from "./ids";
+import { LETTERS, letterOf, MITTENS, POSTCARD, RUNGS, type Letter, type Mail } from "./ids";
 
-export type Stage = "quiet" | "complaint" | "cease" | "open";
+export type Stage = "quiet" | "complaint" | "cease" | "open" | "moved";
 export type Talk = "complaint" | "complaint-again" | "old-letter" | "cease" | "knock";
 
 export const STORY_KEY = "neighbor";
@@ -10,6 +10,7 @@ export interface Facts {
   heard: Talk[];
   knocks: number;
   open: boolean;
+  moved: boolean;
 }
 
 interface Saved {
@@ -35,14 +36,25 @@ export function parseStory(raw: string | null): Saved {
   return { v: 1, heard: TALKS.filter((t) => heard.includes(t)), knocks: Number.isSafeInteger(knocks) && (knocks as number) >= 0 ? (knocks as number) : 0 };
 }
 
-export const stageOf = (f: Facts): Stage => (f.open ? "open" : f.letters.includes("cease") ? "cease" : f.letters.includes("complaint") ? "complaint" : "quiet");
+export const stageOf = (f: Facts): Stage => (f.moved ? "moved" : f.open ? "open" : f.letters.includes("cease") ? "cease" : f.letters.includes("complaint") ? "complaint" : "quiet");
 
 export function talkFor(f: Facts, held: Letter | null): Talk | null {
   const stage = stageOf(f);
-  if (stage === "open") return null;
+  if (stage === "open" || stage === "moved") return null;
   if (held === "cease") return "cease";
   if (held === "complaint") return stage === "cease" ? "old-letter" : f.heard.includes("complaint") ? "complaint-again" : "complaint";
   return f.heard.some((t) => t !== "knock") ? "knock" : null;
+}
+
+const MAIL: readonly [Mail, string][] = [
+  ["complaint", LETTERS.complaint],
+  ["cease", LETTERS.cease],
+  ["postcard", POSTCARD],
+];
+
+export function nextMail(count: number, found: (id: string) => boolean): Mail | null {
+  const next = MAIL.find(([, id]) => !found(id));
+  return next && count >= RUNGS[next[0]] ? next[0] : null;
 }
 
 export interface StoryStorage {
@@ -64,7 +76,8 @@ export function createStory(storage: StoryStorage, pocket: StoryPocket) {
       letters: (Object.keys(LETTERS) as Letter[]).filter((l) => pocket.found(LETTERS[l])),
       heard: s.heard,
       knocks: s.knocks,
-      open: pocket.found(MITTENS),
+      open: pocket.found(MITTENS) || pocket.found(POSTCARD),
+      moved: pocket.found(POSTCARD),
     };
   };
   const held = () => letterOf(pocket.held());

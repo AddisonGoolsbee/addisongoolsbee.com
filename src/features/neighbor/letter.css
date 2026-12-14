@@ -203,3 +203,120 @@
     transition: none !important;
   }
 }
+.nb-pc {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 2;
+  width: min(520px, calc(100vw - 32px));
+  aspect-ratio: 3 / 2;
+  perspective: 1400px;
+  outline: none;
+  cursor: pointer;
+  transform: rotate(-2deg);
+  animation: nb-pop 0.7s var(--spring) both;
+  transition:
+    transform 0.6s var(--spring),
+    opacity 0.3s ease-out;
+}
+.nb-pc-drop {
+  transform: translateY(-30vh) rotate(-14deg) scale(0.7);
+  opacity: 0;
+  animation: none;
+}
+.nb-pc-fold {
+  transition:
+    transform 0.6s cubic-bezier(0.5, 0, 0.75, 0),
+    opacity 0.6s ease-in;
+  transform: translate(var(--fx, 0px), var(--fy, 0px)) scale(0.08, 0.05);
+  opacity: 0;
+}
+.nb-pc-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.75s var(--spring);
+}
+.nb-pc-flipped .nb-pc-turn {
+  transform: rotateY(180deg);
+}
+.nb-pc-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
+}
+.nb-pc-front {
+  border: 10px solid var(--c-moonlit-hi);
+  background: var(--c-moonlit-hi);
+}
+.nb-pc-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+.nb-pc-back {
+  transform: rotateY(180deg);
+  display: grid;
+  grid-template-columns: 1fr 2px 1fr;
+  gap: 18px;
+  padding: 22px;
+  color: var(--c-ink);
+}
+.nb-pc-message {
+  align-self: center;
+  font-size: clamp(1.4rem, 5vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.15;
+  transform: rotate(-4deg);
+}
+.nb-pc-rule {
+  background: color-mix(in srgb, var(--c-ink) 12%, transparent);
+  border-radius: 2px;
+}
+.nb-pc-addr {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  font: 600 0.95rem Fredoka, sans-serif;
+}
+.nb-pc-addr p {
+  border-bottom: 2px solid color-mix(in srgb, var(--c-ink) 12%, transparent);
+  padding-bottom: 2px;
+}
+.nb-pc-stamp {
+  align-self: flex-end;
+  margin-bottom: auto;
+  width: 58px;
+  height: 68px;
+  border: 3px dashed var(--c-ink);
+  border-radius: 6px;
+  background: var(--c-turquoise);
+  color: var(--c-seafoam);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 800 0.5rem Nunito, sans-serif;
+  letter-spacing: 0.08em;
+  transform: rotate(5deg);
+}
+.nb-pc-stamp-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #d9875c;
+  box-shadow: 0 0 0 3px var(--c-seafoam);
+}
+.nb-pc .nb-close {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  margin: 0;
+  float: none;
+  z-index: 3;
+}

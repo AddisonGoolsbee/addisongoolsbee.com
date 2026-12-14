@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
-import { LETTERS, MITTENS } from "./ids";
+import { LETTERS, MITTENS, POSTCARD } from "./ids";
 import { createStory, type Talk } from "./story";
 
 export const story = createStory(localStorage, pocket);
@@ -10,7 +10,8 @@ const [version, setVersion] = createSignal(0);
 window.addEventListener("storage", () => setVersion((v) => v + 1));
 
 export const stage = () => (snapshot(), version(), story.stage());
-export const doorOpen = () => pocket.found(MITTENS);
+export const doorOpen = () => pocket.found(MITTENS) || pocket.found(POSTCARD);
+export const moved = () => pocket.found(POSTCARD);
 export const mittensOn = () => snapshot().held === MITTENS;
 
 export function finish(talk: Talk) {

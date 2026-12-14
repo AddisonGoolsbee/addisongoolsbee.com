@@ -1,4 +1,4 @@
-import { BufferGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from "three";
+import { BufferGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, Shape, ShapeGeometry, TorusGeometry, Vector3 } from "three";
 import { chamferBox } from "../../engine/style/shapes";
 import { palette, type PaletteName } from "../../palette";
 
@@ -8,9 +8,9 @@ interface Model {
   tick?: (t: number) => void;
 }
 
-const mat = (name: PaletteName, rough = 0.8) => new MeshStandardMaterial({ color: palette[name], flatShading: true, roughness: rough, metalness: 0.02, side: DoubleSide });
+const mat = (name: PaletteName | `#${string}`, rough = 0.8) => new MeshStandardMaterial({ color: name.startsWith("#") ? name : palette[name as PaletteName], flatShading: true, roughness: rough, metalness: 0.02, side: DoubleSide });
 
-const mesh = (g: BufferGeometry, name: PaletteName, at: [number, number, number] = [0, 0, 0], rot: [number, number, number] = [0, 0, 0], rough?: number) => {
+const mesh = (g: BufferGeometry, name: PaletteName | `#${string}`, at: [number, number, number] = [0, 0, 0], rot: [number, number, number] = [0, 0, 0], rough?: number) => {
   const m = new Mesh(g, mat(name, rough));
   m.position.set(...at);
   m.rotation.set(...rot);
@@ -79,8 +79,22 @@ function mittens(): Model {
   return { root: g, sway: true };
 }
 
+function postcard(): Model {
+  const g = new Group();
+  g.add(mesh(chamferBox(1.3, 0.86, 0.03, 0.015), "moonlit-hi"));
+  g.add(mesh(chamferBox(1.16, 0.72, 0.01, 0.004), "night", [0, 0, 0.018]));
+  g.add(mesh(new IcosahedronGeometry(0.2, 1).scale(1, 1, 0.35), "#d9875c", [-0.05, 0, 0.04]));
+  g.add(mesh(new TorusGeometry(0.3, 0.035, 3, 18).scale(1, 0.3, 0.3), "seafoam", [-0.05, 0, 0.05], [0, 0, -0.3]));
+  g.add(mesh(new IcosahedronGeometry(0.05, 0), "moonlit", [0.38, 0.22, 0.03]));
+  g.add(mesh(chamferBox(0.2, 0.24, 0.012, 0.004), "turquoise", [0.45, 0.24, -0.022]));
+  for (const y of [-0.12, -0.22]) g.add(mesh(chamferBox(0.4, 0.02, 0.008), "ink", [0.3, y, -0.02]));
+  g.rotation.set(-0.12, 0.4, -0.06);
+  return { root: g, sway: true };
+}
+
 export const NEIGHBOR_MODELS: Record<string, () => Model> = {
   "neighbor-complaint": () => envelope("berry", false),
   "neighbor-cease": () => envelope("plum", true),
   "neighbor-mittens": mittens,
+  "neighbor-postcard": postcard,
 };
