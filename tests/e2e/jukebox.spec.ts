@@ -45,6 +45,7 @@ test("the speaker gives way to a jukebox on the hundred rung", async ({ page }) 
   await page.getByRole("button", { name: "High five" }).click();
   await expect(jukebox(page)).toBeVisible();
   await expect(page.getByTestId("sound-toggle")).toHaveCount(0);
+  await jukebox(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const j = (await jukebox(page).boundingBox())!;
   const p = (await page.getByTestId("pocket-pouch").boundingBox())!;
   expect(j.x).toBeGreaterThan(p.x + p.width - 2);

@@ -174,6 +174,7 @@ test.describe("a fresh visitor", () => {
       await page.keyboard.press("Shift");
       await expect(speaker).toBeVisible();
       await page.waitForTimeout(700);
+      await page.getByTestId("pocket-pouch").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       const s = await box("sound-toggle");
       const p = await box("pocket-pouch");
       expect(s.x).toBeGreaterThan(p.x + p.width - 2);
