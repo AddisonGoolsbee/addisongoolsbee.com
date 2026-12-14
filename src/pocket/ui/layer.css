@@ -179,6 +179,46 @@
   45% { transform: translateX(-5px) rotate(-2deg); }
   70% { transform: translateX(3px); }
 }
+.pk-shelf {
+  margin: 0 12px 10px;
+  padding: 8px 8px 10px;
+  border-radius: 16px;
+  background: var(--c-turquoise-deep);
+  position: relative;
+  overflow: visible;
+}
+.pk-shelf::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 30px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--c-gold-deep);
+  pointer-events: none;
+}
+.pk-cell.pk-keep {
+  background: transparent;
+  cursor: pointer;
+  padding-bottom: 8px;
+}
+.pk-cell.pk-keep .pk-slot {
+  width: 64px;
+  height: 58px;
+}
+.pk-cell[data-turn="0"] .pk-slot {
+  animation: pk-turn-a 0.7s var(--spring);
+}
+.pk-cell[data-turn="1"] .pk-slot {
+  animation: pk-turn-b 0.7s var(--spring);
+}
+@keyframes pk-turn-a {
+  40% { transform: translateY(-10px) scale(1.12) rotate(-8deg); }
+}
+@keyframes pk-turn-b {
+  40% { transform: translateY(-10px) scale(1.12) rotate(8deg); }
+}
 .pk-slot {
   width: 84px;
   height: 78px;
@@ -439,6 +479,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pk-panel,
   .pk-cell,
+  .pk-cell .pk-slot,
   .pk-chip-go {
     animation: none !important;
   }

@@ -16,6 +16,8 @@ import { buildWing } from "./wing";
 import { buildFarSide } from "./far";
 import { SPOT_LURES } from "./layout";
 import { edgeOpen } from "../../../secrets/keys";
+import { lockOpen } from "../../../pocket/locks";
+import { createLockSite } from "../../../pocket/lockSite";
 import { buildClaw } from "./claw";
 import { placeJugs } from "./jugs";
 import { createRocking } from "./rocking";
@@ -181,7 +183,28 @@ export function createRoom(o: RoomOptions) {
   world.add(sign.sign);
 
   const claw = buildClaw({ physics, interact, world, scene, kit, sound, walking, enter: () => enterClaw() });
-  const freight = createFreight({ physics, world, scene, lock: kit.parts.lock.clone(), open: () => edgeOpen("freight", "arcade"), rattle: () => sfx("locked.rattle") });
+  const freightAnchor = new THREE.Group();
+  const freight = createFreight({
+    physics,
+    world,
+    scene,
+    lock: freightAnchor,
+    open: () => lockOpen("arcade-freight"),
+    rattle: () => {
+      freightLock.padlock.rattle();
+      sfx("locked.rattle");
+    },
+  });
+  const lockEye = new THREE.Vector3();
+  const freightLock = createLockSite({
+    id: "arcade-freight",
+    parent: freightAnchor,
+    size: 0.3,
+    register: (t) => interact.register(t),
+    eye: () => camera.getWorldPosition(lockEye),
+    hovered: () => interact.hovered?.id,
+    calm: o.calm,
+  });
   world.updateMatrixWorld(true);
 
   const reflection = world.clone();
@@ -492,6 +515,7 @@ export function createRoom(o: RoomOptions) {
     physics.step(dt);
     const feet = character.feet;
     const dock = freight.update(dt, feet);
+    freightLock.frame(dt);
     if (dock.boarding && !busy) {
       grabber.release();
       freight.board(camera.position);
@@ -997,6 +1021,7 @@ export function createRoom(o: RoomOptions) {
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       unhold?.();
+      freightLock.dispose();
       offs.forEach((off) => off());
       offBoot();
       pocket.at(PLACE.cabinet, false);

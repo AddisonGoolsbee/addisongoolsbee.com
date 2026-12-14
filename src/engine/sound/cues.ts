@@ -104,6 +104,15 @@ export const CUES: Record<string, Cue> = {
       return v.knock(t + 0.11, cents(hz(-10), jitter(r, 15)), 0.07, 0.14);
     },
   },
+  "locked.open": {
+    rule: { gap: 0.3, priority: 2 },
+    play: (v, t, _o, r) => {
+      v.tick(t, 2600 + jitter(r, 200), 0.04, 0.02);
+      v.knock(t + 0.32, cents(hz(-5), jitter(r, 10)), 0.09, 0.12);
+      v.tick(t + 0.42, 3400, 0.05, 0.02);
+      return run(v, t + 0.6, [3, 7, 10], 0.07, 0.05, r, "bell", 0.8);
+    },
+  },
   "locked.sputter": {
     rule: { gap: 0.4, priority: 1 },
     play: (v, t, _o, r) => {

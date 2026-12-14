@@ -21,6 +21,7 @@ export function createPocket(storage: PocketStorage) {
   const places = new Map<string, PlaceDef>();
   const recipes: Recipe[] = [];
   const uses: Use[] = [];
+  const holds = new Set<string>();
   const listeners = new Map<string, Set<Listener<never>>>();
   const useHandlers = new Map<string, Set<Listener<UseContext>>>();
   const here = new Set<string>();
@@ -186,7 +187,10 @@ export function createPocket(storage: PocketStorage) {
     defs.places?.forEach((d) => places.set(d.id, d));
     if (defs.recipes) recipes.push(...defs.recipes);
     if (defs.uses) uses.push(...defs.uses);
+    defs.holds?.forEach((id) => holds.add(id));
   }
+
+  const usable = (id: string) => holds.has(id) || uses.some((u) => u.item === id) || recipes.some((r) => r.a === id || r.b === id);
 
   function onUse(item: string, fn: Listener<UseContext>) {
     let set = useHandlers.get(item);
@@ -231,6 +235,7 @@ export function createPocket(storage: PocketStorage) {
     count: () => state.found.length,
     item: (id: string) => items.get(id) ?? unlocks.get(id),
     isUnlock: (id: string) => unlocks.has(id),
+    usable,
     reload,
     reset,
   };

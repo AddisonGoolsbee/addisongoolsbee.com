@@ -27,12 +27,12 @@ const LINE = /^line-/;
 const FINDS = /^(stage-door|top-billing|price-tag)$/;
 
 describe("moon reach", () => {
-  it("the mound, the lamp post, the flag and the hatch wheel are reachable and do what they say", () => {
+  it("the mound, the lamp post, the flag, the two padlocks and the hatch wheel are reachable and do what they say", () => {
     const r = run((id) => !/^(rock|jug)-/.test(id) && !LINE.test(id) && !FINDS.test(id));
     expect(r.undeclared).toEqual([]);
     expect(r.violation).toBeNull();
     expect(failed(r.results)).toEqual([]);
-    expect(r.results.map((x) => x.id).sort()).toEqual(["dust", "flag", "mast", "wheel"]);
+    expect(r.results.map((x) => x.id).sort()).toEqual(["dust", "flag", "lock:moon-hatch", "lock:moon-pad", "mast", "wheel"]);
   });
 });
 

@@ -58,10 +58,13 @@ export function pressAll(p: Probe, pick: (t: Target) => boolean, o: { force?: bo
     }
     o.near?.(t);
     frames(p, 20);
-    const s0 = snapshot(p);
-    frames(p, 20);
     const s1 = snapshot(p);
-    const noise = new Set(changed(s0, s1));
+    const noise = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      p.tick(DT, false);
+      changed(s1, snapshot(p)).forEach((k) => noise.add(k));
+    }
+    const s2 = snapshot(p);
     if (t.act) t.act();
     else if (t.grip) {
       t.grip.start?.(t.object.getWorldPosition(t.object.position.clone()));
@@ -71,8 +74,12 @@ export function pressAll(p: Probe, pick: (t: Target) => boolean, o: { force?: bo
       }
       t.grip.end?.();
     }
-    frames(p, 30);
-    out.push({ id: t.id, enabled: true, changes: changed(s1, snapshot(p)).filter((k) => !noise.has(k)) });
+    const seen = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      p.tick(DT, false);
+      changed(s2, snapshot(p)).forEach((k) => seen.add(k));
+    }
+    out.push({ id: t.id, enabled: true, changes: [...seen].filter((k) => !noise.has(k)) });
     p.key(o.drop ?? "KeyQ", true);
     p.tick(DT, false);
     p.key(o.drop ?? "KeyQ", false);

@@ -29,8 +29,11 @@ export default function Panel(props: { payoff: string }) {
   let grid!: HTMLDivElement;
 
   const owned = () => snapshot().items.filter((id) => pocket.item(id) && !pocket.isUnlock(id));
+  const tools = () => owned().filter((id) => pocket.usable(id));
+  const keeps = () => owned().filter((id) => !pocket.usable(id));
+  const [turning, setTurning] = createSignal<{ id: string; n: number }>({ id: "", n: 0 });
   const unlocked = () => snapshot().found.filter((id) => pocket.isUnlock(id));
-  const cols = () => Math.min(3, owned().length || 3);
+  const cols = () => Math.min(3, Math.max(tools().length, keeps().length) || 3);
 
   const shake = (ids: string[]) => setWobble((w) => ({ ids, n: w.n + 1 }));
 
@@ -56,10 +59,16 @@ export default function Panel(props: { payoff: string }) {
 
   function tap(id: string) {
     const held = snapshot().held;
+    if (!pocket.usable(id)) {
+      sounds.pick();
+      setTurning((t) => ({ id, n: t.n + 1 }));
+      return;
+    }
     if (held === id) return hold(null);
     if (held && tryCombine(held, id)) return;
     sounds.pick();
     hold(id);
+    setOpened(false);
   }
 
   const targetAt = (x: number, y: number, self: string) => {
@@ -78,6 +87,7 @@ export default function Panel(props: { payoff: string }) {
 
   function down(id: string, e: PointerEvent) {
     if (e.button !== 0) return;
+    if (!pocket.usable(id)) return tap(id);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setDrag({ id, x: e.clientX, y: e.clientY, dx: 0, dy: 0, live: false, pointer: e.pointerId });
   }
@@ -130,13 +140,13 @@ export default function Panel(props: { payoff: string }) {
     requestAnimationFrame(() => panel.focus({ preventScroll: true }));
   });
 
-  const Cell = (p: { id: string }) => {
+  const Cell = (p: { id: string; keep?: boolean }) => {
     const def = pocket.item(p.id)!;
     let slot!: HTMLDivElement;
     let el!: HTMLButtonElement;
     onMount(() => {
       cells.set(p.id, el);
-      const view = addView(slot, p.id, { clip: () => grid });
+      const view = addView(slot, p.id, { clip: () => (el.closest(".pk-grid") as HTMLElement | null) ?? grid });
       onCleanup(() => {
         cells.delete(p.id);
         view.remove();
@@ -156,9 +166,11 @@ export default function Panel(props: { payoff: string }) {
           "pk-dragging": drag()?.id === p.id && drag()!.live,
           "pk-over": over() === p.id,
           "pk-in-hand": snapshot().held === p.id,
+          "pk-keep": !!p.keep,
         }}
         data-testid={`pocket-item-${p.id}`}
         data-wobble={wobble().ids.includes(p.id) ? wobble().n % 2 : undefined}
+        data-turn={turning().id === p.id ? turning().n % 2 : undefined}
         aria-pressed={snapshot().held === p.id}
         aria-label={`${def.name}. ${def.blurb}`}
         style={style()}
@@ -205,10 +217,15 @@ export default function Panel(props: { payoff: string }) {
         </button>
       </header>
       <div class="pk-grid" ref={grid} classList={{ "pk-empty": !owned().length }}>
-        <For each={owned()} fallback={<Ghost />}>
+        <For each={tools()} fallback={<Show when={!keeps().length}><Ghost /></Show>}>
           {(id) => <Cell id={id} />}
         </For>
       </div>
+      <Show when={keeps().length}>
+        <div class="pk-grid pk-shelf" data-testid="pocket-shelf">
+          <For each={keeps()}>{(id) => <Cell id={id} keep />}</For>
+        </div>
+      </Show>
       <Show when={unlocked().length}>
         <div class="pk-unlocks">
           <For each={unlocked()}>

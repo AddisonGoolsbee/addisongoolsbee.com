@@ -46,6 +46,7 @@ export interface Defs {
   places?: PlaceDef[];
   recipes?: Recipe[];
   uses?: Use[];
+  holds?: string[];
 }
 
 export interface Saved {
