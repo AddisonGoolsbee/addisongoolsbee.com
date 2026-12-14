@@ -36,10 +36,12 @@ const arcade: PlaceSpec = {
         dates: none,
         showcases: {},
         veiled: new Set(),
+        attract: new Set(),
         arrival: null,
         onActivate: () => {},
         onUnveil: () => {},
         onReset: () => {},
+        onClaw: () => {},
         rendered: () => {},
       }),
     );

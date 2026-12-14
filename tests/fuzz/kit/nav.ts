@@ -1,4 +1,4 @@
-import { Box3, Vector3, type Object3D } from "three";
+import { Box3, Vector3, type Mesh, type Object3D } from "three";
 import type { Target } from "../../../src/engine/interact";
 import { REACH } from "../../../src/engine/reach";
 import { DT, checker, type PlaceSpec, type Probe, type Violation } from "./driver";
@@ -100,14 +100,23 @@ export function walker(spec: PlaceSpec, p: Probe, o: { hop?: () => boolean; spri
 
   const point = (t: Target) => centre(t.object);
 
+  const parts = (t: Target) => {
+    const out = [point(t)];
+    t.object.traverse((o) => {
+      if (o !== t.object && (o as Mesh).isMesh && o.visible) out.push(centre(o));
+    });
+    return out;
+  };
+
   const hover = (t: Target, seconds = 6) => {
-    const at = point(t);
+    const aims = parts(t);
     let k = 0;
     return wait(seconds, () => p.hovered!()?.id === t.id, () => {
+      const at = aims[Math.floor(k / 20) % aims.length];
       face(at);
       const { eye } = frameOf();
       if (eye.distanceTo(at) > REACH * 0.8) return ["KeyW"];
-      return k++ > 60 ? ["KeyA"] : [];
+      return k++ > 20 * aims.length + 40 ? ["KeyA"] : [];
     });
   };
 

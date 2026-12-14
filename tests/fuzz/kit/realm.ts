@@ -172,7 +172,7 @@ export function headlessRealm(o: RealmOptions) {
     pushed.set(s.id, state);
     const merge = (patch: Record<string, unknown>) => void Object.assign(state, patch);
     const hud = new Proxy({ root, handoff: (route: string, h: unknown) => handoffs.push({ route, h }), leave: (route: string, h: unknown) => handoffs.push({ route, h }), hud: merge, state: merge } as Record<string, unknown>, {
-      get: (t, k) => (k in t ? t[k] : () => {}),
+      get: (t, k) => (typeof k === "string" && k in t ? t[k] : () => {}),
     });
     s.place.attach?.(hud);
   }
