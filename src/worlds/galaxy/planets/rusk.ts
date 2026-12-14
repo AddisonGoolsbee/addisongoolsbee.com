@@ -48,7 +48,7 @@ export const rusk: Planet = {
   build(b) {
     const c = RUSK.center;
     const r = RUSK.radius;
-    globe(b, { center: c, radius: r, tint: "#f6a91c", floor: "gold", seed: 11.1, hold: 8, range: 12.5 });
+    globe(b, { center: c, radius: r, tint: "#f6a91c", floor: "gold", seed: 11.1, range: 12.5 });
     let stuck = 0;
     b.dispose(b.world.onStep((h) => (stuck = b.character.feet.distanceTo(c) < r + 0.3 ? stuck + h : 0)));
     b.hazard({ kind: "honey", at: c.clone(), radius: r + 0.3, hit: () => stuck > HONEY });

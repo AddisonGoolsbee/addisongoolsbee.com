@@ -1,26 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import { createJug } from "../../src/engine/props/jug";
-import {
-  CHARACTER,
-  CharacterController,
-  GRAB,
-  World,
-  box,
-  dominantField,
-  flight,
-  gravityAt,
-  planet,
-  solveLaunch,
-  sphere,
-  uniform,
-} from "../../src/engine/physics3d";
+import { CHARACTER, CharacterController, GRAB, World, box, flight, solveLaunch, sphere, zone } from "../../src/engine/physics3d";
 import { VIEW, viewFov, widenFov } from "../../src/engine/view";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 function flat() {
-  const w = new World({ gravity: [uniform(v(0, -9.81, 0))] });
+  const w = new World({ gravity: [zone.plane(v(0, -9.81, 0))] });
   w.add({ shape: box(60, 1, 60), kind: "static", position: v(0, -0.5, 0) });
   return w;
 }
@@ -100,7 +87,7 @@ describe("character controller", () => {
     };
     expect(drop(0.85)).toBe(1);
     expect(drop(1.9)).toBe(0);
-    const ledge = new World({ gravity: [uniform(v(0, -9.81, 0))] });
+    const ledge = new World({ gravity: [zone.plane(v(0, -9.81, 0))] });
     ledge.add({ shape: box(4, 1, 4), kind: "static", position: v(0, -0.5, 0) });
     const d = new CharacterController(ledge, { position: v(0, 0, 1.5) });
     run(ledge, 0.5);
@@ -192,7 +179,7 @@ describe("character controller", () => {
 
   it("jumps the same whether Space is tapped or held, as high as the gravity allows", () => {
     const jump = (g: number, frames: number) => {
-      const w = new World({ gravity: [uniform(v(0, -g, 0))] });
+      const w = new World({ gravity: [zone.plane(v(0, -g, 0))] });
       w.add({ shape: box(60, 1, 60), kind: "static", position: v(0, -0.5, 0) });
       const c = new CharacterController(w, { position: v(0, 0, 0) });
       run(w, 0.5);
@@ -410,22 +397,9 @@ describe("character controller", () => {
   });
 });
 
-describe("gravity fields", () => {
-  const a = planet(v(0, 0, 0), 3, 9, 12, "A");
-  const b = planet(v(14, 0, 0), 2, 7, 9, "B");
-
-  it("pulls toward each planet with inverse square falloff and fades at its range", () => {
-    const g = gravityAt([a], v(0, 3, 0));
-    expect(g.y).toBeCloseTo(-9, 5);
-    expect(gravityAt([a], v(0, 6, 0)).length()).toBeCloseTo(9 / 4, 5);
-    expect(gravityAt([a], v(0, 12.5, 0)).length()).toBe(0);
-  });
-
-  it("hands off between planets and fades a room field at its walls", () => {
-    expect(dominantField([a, b], v(4, 0, 0))).toBe(0);
-    expect(dominantField([a, b], v(11, 0, 0))).toBe(1);
-    expect(dominantField([a, b], v(40, 0, 0))).toBe(-1);
-  });
+describe("gravity zones under a character", () => {
+  const a = zone.sphere(v(0, 0, 0), 3, { g: 9, range: 9, name: "A" });
+  const b = zone.sphere(v(14, 0, 0), 2, { g: 7, range: 7, name: "B" });
 
   it("solves a launch that lands on the target", () => {
     const fields = [a, b];

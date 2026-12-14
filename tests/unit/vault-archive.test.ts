@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Scene, Vector3 } from "three";
-import { CharacterController, uniform, World } from "../../src/engine/physics3d";
+import { CharacterController, World, zone } from "../../src/engine/physics3d";
 import { createJug } from "../../src/engine/props/jug";
 import { addRooms } from "../../src/worlds/vault/colliders";
 import { ARCHIVE, aroundArchive, deg, FACE_Z, JUGS, PEDESTAL_R, VERSION_ANGLES } from "../../src/worlds/vault/layout";
@@ -41,7 +41,7 @@ describe("vault archive", () => {
 
 describe("vault rooms", () => {
   const walk = (from: { x: number; z: number }, yaw: number, seconds: number) => {
-    const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+    const world = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
     addRooms(world);
     const c = new CharacterController(world, { position: new Vector3(from.x, 0, from.z), eye: 1.6, speed: 3.2 });
     c.yaw = yaw;
@@ -77,7 +77,7 @@ describe("vault rooms", () => {
   });
 
   it("stands every jug upright where it was put, the open one on the crate included", () => {
-    const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+    const world = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
     addRooms(world);
     const jugs = JUGS.map((spot) => ({ spot, jug: createJug(world, new Scene(), { position: new Vector3(...spot.at), fill: spot.fill, capped: spot.capped }) }));
     for (let i = 0; i < 180; i++) world.step(1 / 60);

@@ -1,10 +1,10 @@
 import { BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Material, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector2, Vector3 } from "three";
-import { TriMesh, planet, sphere } from "../../../engine/physics3d";
+import { TriMesh, sphere, zone } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, rock, toon, withOutline } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
 import { shaded, type Kit } from "../kit/art";
-import { PULL, beside, facing, mix, on } from "../kit/place";
+import { G, beside, facing, mix, on } from "../kit/place";
 import { WARPS, warp } from "./warp";
 import type { Planet } from "../kit/types";
 import { EWER, LOCKET, LOCKET_HOLE } from "../layout";
@@ -55,7 +55,7 @@ export const locket: Planet = {
   build(b) {
     registerSky(pocket);
     const c = LOCKET.center;
-    b.field(planet(c, LOCKET.radius, PULL, LOCKET.radius + 9, "locket"));
+    b.zone(zone.sphere(c, LOCKET.radius, { g: G, range: 9, name: "locket" }));
     b.mesh(TriMesh.fromGeometry(shellGeometry(), shellMatrix(), { cell: 1.5, friction: 0.9, restitution: 0.05 }));
     b.still(sphere(SHELL.core), c);
     const shell = withOutline(new Mesh(paint(faceted(shellGeometry()), "portal", 0.08, (p) => (p.length() < SHELL.inner + 0.05 ? color("plum-deep") : p.y > LOCKET.radius * 0.6 ? color("plum") : null)), b.kit.lit));

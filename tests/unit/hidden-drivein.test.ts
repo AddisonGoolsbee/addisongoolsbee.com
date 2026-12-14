@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Group, MeshBasicMaterial, Vector3 } from "three";
-import { World, uniform } from "../../src/engine/physics3d";
+import { World, zone } from "../../src/engine/physics3d";
 import { buildBooth, buildCars, buildGate, buildLot, buildNucleus, buildScreen, buildSnackBar } from "../../src/worlds/drive-in/lot";
 import { BOARD, CRATE, CRATE_HOMES, HUT, JUG_HOMES, LIFT, TOWER, mountHidden } from "../../src/worlds/drive-in/hidden";
 import { sim } from "./hidden-harness";
 
 const lot = (feet: Vector3) => {
-  const world = new World({ gravity: [uniform(new Vector3(0, -6, 0))] });
+  const world = new World({ gravity: [zone.plane(new Vector3(0, -6, 0))] });
   const g = new Group();
   buildLot(world);
   buildNucleus(world);

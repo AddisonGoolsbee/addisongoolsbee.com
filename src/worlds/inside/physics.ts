@@ -1,5 +1,5 @@
 import { Box3, LatheGeometry, Quaternion, Vector2, Vector3 } from "three";
-import { TriMesh, World, box, convex, sphere, spin, type Body } from "../../engine/physics3d";
+import { TriMesh, World, box, convex, sphere, zone, type Body } from "../../engine/physics3d";
 import { BUBBLE, CAP, OMEGA, R_NECK, R_WALL, R_WATER, ROWS, SIDES, TILE_DEPTH, Z_BASE, Z_CAP, Z_NECK, Z_SHOULDER, Z_WET, radial, standing, tileWidth } from "./layout";
 
 export const PROFILE: [number, number][] = [
@@ -42,8 +42,8 @@ export interface Bubble {
 const PARK = new Vector3(0, 0, -200);
 
 export function createPhysics() {
-  const region = new Box3(new Vector3(-R_WALL - 1, -R_WALL - 1, Z_BASE - 1), new Vector3(R_WALL + 1, R_WALL + 1, Z_CAP + 0.6));
-  const world = new World({ gravity: [spin(new Vector3(), new Vector3(0, 0, 1), OMEGA, region, 1.2)] });
+  const region = new Box3(new Vector3(-R_WALL - 1.6, -R_WALL - 1.6, Z_BASE - 1.6), new Vector3(R_WALL + 1.6, R_WALL + 1.6, Z_CAP + 1.2));
+  const world = new World({ gravity: [zone.spin(new Vector3(), new Vector3(0, 0, 1), OMEGA, region)] });
   const shell = world.addMesh(TriMesh.fromGeometry(shellGeometry(), undefined, { friction: 0.7, restitution: 0.1 }));
 
   const tiles: Tile[] = [];

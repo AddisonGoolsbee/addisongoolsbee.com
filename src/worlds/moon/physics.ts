@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { TriMesh, World, box, capsule, convex, convexGeometry, dominantField, planet, sphere, uniform, type Body, type GravityField } from "../../engine/physics3d";
+import { TriMesh, World, box, capsule, convex, convexGeometry, sphere, zone, type Body, type Zone } from "../../engine/physics3d";
 import { createJug, type Jug } from "../../engine/props/jug";
 import { addHatchShaftColliders } from "../../engine/props/hatchShaft";
 import { MOONLET, knockMoonlet, stepMoonlet, type Moonlet } from "./moonlet";
@@ -11,7 +11,6 @@ import { COLLAR, COLLAR_SEGMENTS } from "./scene/props";
 export const PLAYER = { speed: 5, sprint: 1.5, plant: true };
 export const LID_HEIGHT = 0.3;
 const MOON_RANGE = 2400;
-export const MOON_HOLD = 120;
 export const LONGEST_FRAME = 0.25;
 
 const Y = new THREE.Vector3(0, 1, 0);
@@ -30,11 +29,11 @@ const STACK = 0.537;
 const FILLS = [0.9, 0.55, 0.3];
 const OPEN_TOWER = 5;
 
-export const moonFields = (): GravityField[] => [planet(new THREE.Vector3(), MOON_HOLD, GRAVITY, MOON_RANGE, "moon", MOON_HOLD)];
+export const moonZones = (): Zone[] => [zone.sphere(new THREE.Vector3(), RADIUS, { g: GRAVITY, range: MOON_RANGE - RADIUS, name: "moon" })];
 
 export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
-  const fields = moonFields();
-  const world = new World({ gravity: fields });
+  const zones = moonZones();
+  const world = new World({ gravity: zones });
   const still = { kind: "static" as const, friction: 0.9, restitution: 0.1, grabbable: false };
 
   const ground = view.surface;
@@ -98,7 +97,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   const [lo, hi] = view.loft.region;
   const region = new THREE.Box3();
   for (const x of [lo.x, hi.x]) for (const y of [lo.y, hi.y]) for (const z of [lo.z, hi.z]) region.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(card.matrixWorld));
-  fields.push(uniform(view.loft.up.clone().applyQuaternion(cardTurn).multiplyScalar(-GRAVITY), region, 2));
+  zones.push(zone.plane(view.loft.up.clone().applyQuaternion(cardTurn).multiplyScalar(-GRAVITY), region.expandByScalar(1), { priority: 1, name: "loft" }));
   const footUp = view.foot.group.position.clone().normalize();
   world.add({ ...still, shape: capsule(0.1, 1.3), position: view.foot.group.position.clone().addScaledVector(footUp, 0.65), quaternion: new THREE.Quaternion().setFromUnitVectors(Y, footUp) });
 
@@ -154,7 +153,7 @@ export function keepJugs(world: World, jugs: { jug: Jug; fill: number }[]) {
   return (dt: number) => {
     for (const h of home) {
       const b = h.jug.body;
-      const far = !b.held && (b.position.length() > 240 || dominantField(world.fields, b.position) < 0);
+      const far = !b.held && (b.position.length() > 240 || !world.zoneAt(b.position));
       h.lost = far ? h.lost + dt : 0;
       if (h.lost < 5) continue;
       b.teleport(h.at, h.turn);

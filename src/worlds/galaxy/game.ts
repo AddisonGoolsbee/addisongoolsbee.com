@@ -1,6 +1,6 @@
 import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
-import { CharacterController, Grabber, Moves, World, frameQuaternion, type Body, type MoveInput } from "../../engine/physics3d";
+import { CharacterController, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type EdgeId, type Pose, type V3 } from "../../engine/portals";
 import type { Interact } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
@@ -10,7 +10,6 @@ import { createBackdrop } from "./backdrop";
 import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, type Exit, type Hop } from "./exits";
 import { edgeOpen } from "../../secrets/keys";
 import { createHook } from "./hook";
-import { aim as aimFlight } from "./kit/aim";
 import { createKit } from "./kit/art";
 import { buildRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
@@ -313,7 +312,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       return;
     }
     const target = landing.at.clone().addScaledVector(landing.up, character.ride - 0.25);
-    const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => aimFlight(world.fields, approach, target, LAND_TIME, world.fixed));
+    const legs = arrivalLegs(h.edge, character.ride, character.body.position.clone(), v3(from.velocity), frameQuaternion(up, ahead), look.pitch, landing, (approach) => solveLaunch(world.zones, approach, target, LAND_TIME, world.fixed));
     const fly = (i: number) => {
       if (shrink !== null && i === legs.length - 1) blend = 0;
       start(legs[i], () => {

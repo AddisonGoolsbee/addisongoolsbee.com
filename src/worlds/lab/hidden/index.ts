@@ -36,7 +36,7 @@ function seesaw(k: Kit) {
     t = 0;
     if (ch.grounded && ch.ground?.body === plank.body && ch.feet.z > pivot.z + 0.4) {
       const to = shelfTarget().addScaledVector(Y, ch.ride);
-      ch.launch(solveLaunch(k.world.fields, ch.body.position, to, flight, k.world.fixed / k.world.substeps), flight);
+      ch.launch(solveLaunch(k.world.zones, ch.body.position, to, flight, k.world.fixed / k.world.substeps), flight);
     }
   };
   const struck = (b: Body) => {

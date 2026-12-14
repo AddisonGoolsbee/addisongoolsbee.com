@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3, type Matrix4, type Object3D, type PerspectiveCamera, type Scene } from "three";
-import { uniform, type Body, type CharacterController, type Grabber, type World } from "../../engine/physics3d";
+import { zone, type Body, type CharacterController, type Grabber, type World } from "../../engine/physics3d";
 import type { Handoff } from "../../engine/handoff";
 import type { Interact } from "../../engine/interact";
 import type { Look } from "../../engine/look";
@@ -63,8 +63,8 @@ export function mountImpossible(h: ImpossibleHost) {
     return { world, group, origin: h.origin, bodies };
   };
   const reach = new Vector3(60, 3, 60);
-  const field = Object.assign(uniform(new Vector3(0, -9.81, 0), new Box3(h.origin.clone().sub(reach), h.origin.clone().add(reach).setY(h.origin.y + 14)), 0.5), { name: "fold" });
-  world.fields.push(field);
+  const field = zone.plane(new Vector3(0, -9.81, 0), new Box3(h.origin.clone().sub(reach), h.origin.clone().add(reach).setY(h.origin.y + 14)).expandByScalar(0.25), { priority: 2, name: "fold" });
+  world.zones.push(field);
 
   const foyerBuild = build("foyer");
   const foyer = buildFoyer(foyerBuild);
@@ -81,7 +81,7 @@ export function mountImpossible(h: ImpossibleHost) {
   const torus = buildTorus(build("torus"));
   const burrow = buildBurrow(build("burrow"));
   const sideways = buildSideways(build("sideways"));
-  world.fields.push(sideways.field);
+  world.zones.push(sideways.field);
   const mirrorA = buildMirror(build("mirrorA"), MIRROR_A, 1);
   const mirrorB = buildMirror(build("mirrorB"), MIRROR_B, -1);
   const out = mirrorB.out!;
@@ -278,8 +278,8 @@ export function mountImpossible(h: ImpossibleHost) {
       out.dispose();
       for (const b of bodies.splice(0)) world.remove(b);
       for (const f of [field, sideways.field]) {
-        const i = world.fields.indexOf(f);
-        if (i >= 0) world.fields.splice(i, 1);
+        const i = world.zones.indexOf(f);
+        if (i >= 0) world.zones.splice(i, 1);
       }
       for (const g of [...groups.values(), door.group, avatar.group, labBits.group]) {
         g.removeFromParent();

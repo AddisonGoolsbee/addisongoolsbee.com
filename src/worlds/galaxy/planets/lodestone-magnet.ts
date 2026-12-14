@@ -1,20 +1,17 @@
 import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
-import { box, planet, sphere, type GravityField } from "../../../engine/physics3d";
+import { box, sphere, zone, type SphereZone } from "../../../engine/physics3d";
 import { color, faceted, paint, rock } from "../../../engine/style";
 import { orient } from "../kit/art";
-import { frame, lift } from "../kit/place";
+import { G, frame, lift } from "../kit/place";
 import type { Builder, Spot } from "../kit/types";
 import type { darkness } from "./lodestone-lamps";
 
 type Dark = ReturnType<typeof darkness>;
-type Point = Extract<GravityField, { kind: "point" }>;
 
 export interface StoneOptions {
   center: Vector3;
   up: Vector3;
   radius: number;
-  pull: number;
-  hold: number;
   reach: number;
   tint: string;
   seed: number;
@@ -26,8 +23,7 @@ export interface Stone {
   center: Vector3;
   up: Vector3;
   radius: number;
-  field: Point;
-  pull: number;
+  field: SphereZone;
   on: boolean;
   warn: boolean;
   set(on: boolean): void;
@@ -36,7 +32,7 @@ export interface Stone {
 const dim = new Color(color("ink"));
 
 export function stone(b: Builder, dark: Dark, o: StoneOptions, wake: { wake(): void }[] = []): Stone {
-  const field = b.field(planet(o.center.clone(), o.radius + o.hold, 0, o.radius + o.reach, b.planet.id)) as Point;
+  const field = b.zone(zone.sphere(o.center.clone(), o.radius, { g: G, range: o.reach, priority: 1, name: b.planet.id, on: false }));
   b.still(sphere(o.radius), o.center);
   const g = rock(o.radius, o.seed, 1, 0.1, 1);
   paint(g, "muted", 0.12, (p) => (Math.sin(p.x * 3.1 + o.seed) * Math.sin(p.z * 2.7) > 0.55 ? color("dusk") : null));
@@ -57,7 +53,7 @@ export function stone(b: Builder, dark: Dark, o: StoneOptions, wake: { wake(): v
     view.add(band);
   }
   const shellMat = new MeshBasicMaterial({ color: tint, wireframe: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
-  const shell = new Mesh(new IcosahedronGeometry(o.radius + o.hold + 0.3, 1), shellMat);
+  const shell = new Mesh(new IcosahedronGeometry(o.radius + 1.5, 1), shellMat);
   view.add(shell);
   b.add(view);
 
@@ -91,13 +87,12 @@ export function stone(b: Builder, dark: Dark, o: StoneOptions, wake: { wake(): v
     up: o.up,
     radius: o.radius,
     field,
-    pull: o.pull,
     on: false,
     warn: false,
     set(next) {
       if (next === s.on) return;
       s.on = next;
-      field.strength = next ? o.pull : 0;
+      field.on = next;
       for (const w of wake) w.wake();
     },
   };
@@ -137,20 +132,4 @@ export function stud(b: Builder, dark: Dark, spot: Spot, tint: string): Stud {
     cap.scale.y = 1 - 0.7 * press;
   });
   return { top: lift(spot, 0.16).at, press: () => void (press = 1) };
-}
-
-export function flip(b: Builder, stones: Stone[]) {
-  const g = new Vector3();
-  const axis = new Vector3();
-  const q = new Quaternion();
-  b.step(() => {
-    const ch = b.character;
-    const p = ch.body.position;
-    if (!stones.some((s) => s.on && p.distanceTo(s.center) < s.field.range)) return;
-    const len = b.world.gravityAt(p, g).length();
-    if (len < 0.5 || ch.up.dot(g) < len * 0.985) return;
-    q.setFromAxisAngle(axis.crossVectors(ch.up, ch.forward).normalize(), 0.15);
-    ch.up.applyQuaternion(q);
-    ch.forward.applyQuaternion(q);
-  });
 }

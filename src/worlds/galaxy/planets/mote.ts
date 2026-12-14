@@ -23,7 +23,7 @@ export const mote: Planet = {
     registerGalaxy(pocket);
     const c = MOTE.center;
     const r = MOTE.radius;
-    globe(b, { center: c, radius: r, tint: "cream", floor: "gold", seed: 21.3, hold: 2, range: 6, detail: 1 });
+    globe(b, { center: c, radius: r, tint: "cream", floor: "gold", seed: 21.3, range: 7 });
     const homeDir = facing(c, SPRIG.center, 0.3);
     b.bloom({ id: "mote-home", pad: on(c, r, homeDir), to: "sprig:mote", tint: "seafoam" });
     b.arrival(b.spot("sprig", beside(c, r, homeDir, 1.7)));

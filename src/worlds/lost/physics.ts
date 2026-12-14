@@ -1,5 +1,5 @@
 import { CylinderGeometry, Quaternion, Vector3 } from "three";
-import { World, box, convexGeometry, uniform, type Body } from "../../engine/physics3d";
+import { World, box, convexGeometry, zone, type Body } from "../../engine/physics3d";
 import { BOOTH, CASE, CHUTE, COUNTER, FLOOR, SCALE, SHELVES, SIGN, TABLE, panAt } from "./layout";
 
 const Y = new Vector3(0, 1, 0);
@@ -13,7 +13,7 @@ export const shelfSpans = (x: number, z0: number, z1: number) => {
 export const SHELF_SPANS = [...shelfSpans(SHELVES.x, SHELVES.z0, SHELVES.z1), ...shelfSpans(-SHELVES.x, 4, 14)];
 
 export function createPhysics() {
-  const world = new World({ gravity: [uniform(new Vector3(0, -9.8, 0))] });
+  const world = new World({ gravity: [zone.plane(new Vector3(0, -9.8, 0))] });
   const fixed = (size: [number, number, number], at: [number, number, number], name?: string, friction = 0.6) =>
     world.add({ shape: box(...size), kind: "static", position: new Vector3(...at), friction, restitution: 0.1, name });
 

@@ -1,5 +1,5 @@
 import { Quaternion, SphereGeometry, Vector3 } from "three";
-import { World, box, convex, convexGeometry, uniform, type Body, type CharacterController } from "../../engine/physics3d";
+import { World, box, convex, convexGeometry, aimPlane, zone, type Body, type CharacterController } from "../../engine/physics3d";
 import { DESK, G_MAX, KEYS, LAMP, MONITOR, MOUSE, MUG, NOTES, PAD, TRAVEL } from "./layout";
 
 const profile = (nx: number, nz: number) => {
@@ -40,7 +40,8 @@ const Y = new Vector3(0, 1, 0);
 
 export function createPhysics() {
   const gravity = new Vector3(0, -G_MAX, 0);
-  const world = new World({ gravity: [uniform(gravity)] });
+  const pull = zone.plane(gravity);
+  const world = new World({ gravity: [pull] });
   const fixed = (size: [number, number, number], at: [number, number, number], yaw = 0, friction = 0.7) =>
     world.add({ shape: box(...size), kind: "static", position: new Vector3(...at), quaternion: new Quaternion().setFromAxisAngle(Y, yaw), friction, restitution: 0.1 });
 
@@ -87,14 +88,14 @@ export function createPhysics() {
   });
 
   const glide = { v: new Vector3(), yaw: 0, spin: 0, last: new Vector3(), grace: 0 };
-  return { world, gravity, desk, pad, coffee, keys, mouse, mouseCenter: mouseHull.center, glide };
+  return { world, gravity, pull, desk, pad, coffee, keys, mouse, mouseCenter: mouseHull.center, glide };
 }
 
 export type DeskPhysics = ReturnType<typeof createPhysics>;
 
 export function setGravity(p: DeskPhysics, g: number) {
   if (Math.abs(p.gravity.y + g) < 1e-4) return;
-  p.gravity.set(0, -g, 0);
+  aimPlane(p.pull, p.gravity.set(0, -g, 0));
   for (const b of p.world.bodies) b.wake();
 }
 

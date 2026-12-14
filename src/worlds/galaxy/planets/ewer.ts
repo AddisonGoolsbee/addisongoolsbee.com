@@ -1,8 +1,8 @@
 import { BoxGeometry, CatmullRomCurve3, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
-import { TriMesh, box, capsule, planet } from "../../../engine/physics3d";
+import { TriMesh, box, capsule, zone } from "../../../engine/physics3d";
 import { color, faceted, paint, toon, withOutline } from "../../../engine/style";
 import { Y, shaded } from "../kit/art";
-import { PULL, lift, toward } from "../kit/place";
+import { G, lift, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { EWER, LOCKET, TIDE } from "../layout";
 
@@ -101,7 +101,7 @@ export const ewer: Planet = {
   center: C,
   size: EWER.radius,
   build(b) {
-    b.field(planet(C, 6.4, PULL, 17, "ewer"));
+    b.zone(zone.sphere(C, EWER.radius, { g: G, range: 12, name: "ewer" }));
     const matrix = new Matrix4().compose(C, new Quaternion().setFromUnitVectors(Y, AXIS), new Vector3(1, 1, 1));
     const lathe = () => new LatheGeometry(PROFILE.map(([x, y]) => new Vector2(x, y)), 14);
     b.mesh(TriMesh.fromGeometry(lathe(), matrix, { cell: 1.5, friction: 0.9, restitution: 0.05 }));

@@ -49,7 +49,7 @@ export const CHARACTER = {
   accel: 0.08,
   stop: 0.06,
   air: 0.3,
-  turn: 7,
+  turn: 0.125,
   snap: 0.3,
   stiffness: 18,
   damping: 0.8,
@@ -83,6 +83,9 @@ const tmp = new Vector3();
 const tmp2 = new Vector3();
 const g = new Vector3();
 const turnQ = new Quaternion();
+const aim = new Vector3();
+const axis = new Vector3();
+const fall = new Vector3();
 
 export function frameQuaternion(up: Vector3, forward: Vector3, out = new Quaternion()) {
   const right = tmp.crossVectors(forward, up).normalize();
@@ -420,14 +423,14 @@ export class CharacterController {
     this.world.gravityAt(this.body.position, g);
     const strength = g.length();
     if (strength > 0.05) {
-      const target = tmp.copy(g).divideScalar(-strength);
+      const target = aim.copy(g).divideScalar(-strength);
       const angle = this.up.angleTo(target);
       if (angle > 1e-5) {
-        const k = Math.min(1, (1 - Math.exp(-this.o.turn * h)) + (0.6 * h) / angle);
-        const next = this.up.clone().lerp(target, Math.min(1, k)).normalize();
-        turnQ.setFromUnitVectors(this.up, next);
+        axis.crossVectors(this.up, target);
+        if (axis.lengthSq() < 1e-10) axis.copy(this.forward);
+        turnQ.setFromAxisAngle(axis.normalize(), angle * (1 - (1 - this.o.turn) ** (h * 60)));
+        this.up.applyQuaternion(turnQ).normalize();
         this.forward.applyQuaternion(turnQ);
-        this.up.copy(next);
       }
     }
     this.forward.projectOnPlane(this.up).normalize();
@@ -493,7 +496,8 @@ export class CharacterController {
       if (other?.dynamic) other.applyImpulse(tmp.copy(this.up).multiplyScalar(-(spring - g.dot(this.up)) * h * this.o.mass * 0.5), this.ground.point);
     }
     const wish = new Vector3();
-    if (this.flying <= 0) {
+    const strength = g.length();
+    if (this.flying <= 0 && (this.ground || strength > 0.05)) {
       const fwd = this.heading(tmp2);
       const right = new Vector3().crossVectors(fwd, this.up);
       wish.addScaledVector(fwd, this.input.z).addScaledVector(right, this.input.x);
@@ -517,10 +521,11 @@ export class CharacterController {
         if (wish.lengthSq() > 1e-9) wish.setLength(speed);
       }
       const current = tmp.subVectors(v, groundVel);
-      if (!this.ground || (this.o.plant && !pushing)) current.addScaledVector(this.up, -current.dot(this.up));
+      if (!this.ground) current.projectOnPlane(fall.copy(g).divideScalar(strength));
+      else if (this.o.plant && !pushing) current.addScaledVector(this.up, -current.dot(this.up));
       else current.projectOnPlane(this.ground.normal);
       const delta = wish.sub(current);
-      if (!this.ground) delta.projectOnPlane(this.up);
+      if (!this.ground) delta.projectOnPlane(fall);
       const top = this.o.speed * (this.crouched ? CHARACTER.crouchSpeed : this.input.run ? this.o.sprint : 1);
       const rate = top / (pushing ? this.o.accel : this.o.stop);
       const limit = rate * (this.ground ? 1 : this.o.air) * h;
