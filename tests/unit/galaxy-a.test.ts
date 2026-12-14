@@ -189,6 +189,38 @@ describe("the Pebbles' log", () => {
   });
 });
 
+describe("the thorny pebble", () => {
+  const cs = pebbleCenters();
+  const hop = (fromTop: number, lead: number) => {
+    const s = setup();
+    const ahead = toward(cs[1], cs[2]);
+    const d = new Vector3(0, 1, 0).applyAxisAngle(new Vector3(0, 1, 0).cross(ahead).normalize(), fromTop).normalize();
+    s.runtime.land({ at: cs[1].clone().addScaledVector(d, RADII[1]), up: d });
+    s.tick({}, 20);
+    s.face(cs[2]);
+    s.tick({ z: 1 }, lead);
+    s.tick({ z: 1, jump: true }, 20);
+    for (let i = 0; i < 240 && !(s.character.grounded && i > 8) && !s.deaths(); i++) {
+      s.face(cs[2]);
+      s.tick({ z: 1 });
+    }
+    return s;
+  };
+
+  it("a straight hop from the top of the second pebble lands clear of the thistles, by the Divot bloom", () => {
+    for (const [fromTop, lead] of [[0, 0], [0.26, 10], [0.52, 0], [0.52, 10]]) {
+      const s = hop(fromTop, lead);
+      expect(s.deaths(), `hop from ${fromTop} rad after ${lead} steps`).toBe(0);
+      expect(Math.abs(s.character.feet.distanceTo(cs[2]) - RADII[2])).toBeLessThan(0.4);
+      expect(s.character.feet.distanceTo(s.runtime.blooms.find((b) => b.id === "pebbles-divot")!.pad.at)).toBeLessThan(1.2);
+    }
+  });
+
+  it("a flat hop from low on the second pebble's side still lands in the near thistle", () => {
+    expect(hop(1.05, 0).deaths()).toBe(1);
+  });
+});
+
 describe("Puffball's island", () => {
   it("a run up the shrooms bounces you onto the island's underside, and you walk round its edge to the beacon", () => {
     const s = setup();
