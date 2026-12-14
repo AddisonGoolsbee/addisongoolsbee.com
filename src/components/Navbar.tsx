@@ -1,7 +1,7 @@
 import { Component, Show } from "solid-js";
-import { keys } from "../secrets/keys";
 import { wholePage } from "../secrets/wholePage";
 import Logo from "../features/logo/Logo";
+import { partyTab, partyTabArrived, partyTabSettled } from "../features/party/unlock";
 import { A } from "@solidjs/router";
 import {
   togglePartyMode,
@@ -33,8 +33,14 @@ const Navbar: Component<Props> = (props) => {
             </span>
           </Show>
         </button>
-        <Show when={keys().has("party")}>
-          <button class="navbarButton" onClick={togglePartyMode} classList={{ active: partyModeActive() }}>
+        <Show when={partyTab()}>
+          <button
+            class="navbarButton"
+            onClick={togglePartyMode}
+            classList={{ active: partyModeActive() }}
+            data-arrived={partyTabArrived() ? "" : undefined}
+            onAnimationEnd={(e) => e.animationName === "partyTabGold" && partyTabSettled()}
+          >
             party
           </button>
         </Show>
