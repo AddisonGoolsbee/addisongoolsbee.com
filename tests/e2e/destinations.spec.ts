@@ -22,21 +22,7 @@ async function ready(page: Page) {
   for (const { toy } of bodies) await expect(page.getByTestId(toy)).toHaveAttribute("data-state", "home");
 }
 
-async function crackLight(page: Page) {
-  const box = (await page.getByTestId("moon").boundingBox())!;
-  const png = await page.screenshot({ clip: { x: box.x - box.width * 0.2, y: box.y - box.height * 0.2, width: box.width * 1.4, height: box.height * 1.4 } });
-  return page.evaluate(async (src) => {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
-    const g = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d")!;
-    g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, img.width, img.height).data;
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i] - d[i + 2] > 70) n++;
-    return n;
-  }, `data:image/png;base64,${png.toString("base64")}`);
-}
+const dim = (page: Page) => page.getByTestId("sky-dim").evaluate((el) => Number(getComputedStyle(el).opacity));
 
 async function knock(page: Page, x: number, y: number, times: number) {
   for (let i = 0; i < times; i++) {
@@ -78,19 +64,26 @@ test.describe("desktop", () => {
     }
   });
 
-  test("the moon takes four knocks to fly into, each one shaking it harder and cracking it wider", async ({ page }) => {
+  test("each click on the moon pulls it closer and dims the sky, and the fourth carries you in", async ({ page }) => {
     await ready(page);
     const moon = page.getByTestId("moon");
     const { x, y } = await center(moon);
-    await expect(moon).toHaveAttribute("data-crack", "1");
-    const light = await crackLight(page);
+    await expect(moon).toHaveAttribute("data-near", "0");
+    const width = (await moon.boundingBox())!.width;
+    expect(await dim(page)).toBe(0);
+    let last = { width, dim: 0 };
     for (let i = 1; i <= 3; i++) {
       await page.mouse.click(x, y);
-      await expect(moon).toHaveAttribute("data-state", "bouncing");
-      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
-      await page.waitForTimeout(300);
+      await expect(moon).toHaveAttribute("data-near", String(i));
+      await page.mouse.move(5, 5);
+      await expect(moon).toHaveAttribute("data-state", "home");
+      await expect.poll(async () => (await moon.boundingBox())!.width).toBeGreaterThan(last.width * 1.08);
+      await expect.poll(() => dim(page)).toBeGreaterThan(last.dim + 0.1);
+      await page.waitForTimeout(500);
+      last = { width: (await moon.boundingBox())!.width, dim: await dim(page) };
     }
-    expect(await crackLight(page)).toBeGreaterThan(light * 1.5);
+    await expect(moon).toHaveAttribute("data-state", "home");
+    expect(await page.evaluate(() => document.querySelector('[data-testid="moon"]')!.hasAttribute("data-crack"))).toBe(false);
     await expect(page).toHaveURL("/");
     await expect(veil(page)).toBeHidden();
     await page.mouse.click(x, y);
@@ -105,29 +98,31 @@ test.describe("desktop", () => {
     const { x, y } = await center(moon);
     for (let i = 1; i <= 3; i++) {
       await page.mouse.click(x, y);
-      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
+      await expect(moon).toHaveAttribute("data-near", String(i));
       await page.clock.fastForward(4000);
-      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
+      await expect(moon).toHaveAttribute("data-near", String(i));
     }
     await page.mouse.click(x, y);
     await expect(page).toHaveURL("/moon", { timeout: 15_000 });
   });
 
-  test("left alone 8 s, the crack heals one step at a time", async ({ page }) => {
+  test("left alone 8 s, the moon eases back one step at a time and the sky with it", async ({ page }) => {
     await page.clock.install();
     await ready(page);
     const moon = page.getByTestId("moon");
     const { x, y } = await center(moon);
     await knock(page, x, y, 3);
-    await expect(moon).toHaveAttribute("data-crack", "4");
+    await expect(moon).toHaveAttribute("data-near", "3");
     await page.clock.fastForward(7000);
-    await expect(moon).toHaveAttribute("data-crack", "4");
-    for (const crack of [3, 2, 1]) {
-      await page.clock.fastForward(crack === 3 ? 1100 : 1300);
-      await expect(moon).toHaveAttribute("data-crack", String(crack));
+    await expect(moon).toHaveAttribute("data-near", "3");
+    for (const near of [2, 1, 0]) {
+      await page.clock.fastForward(near === 2 ? 1100 : 1300);
+      await expect(moon).toHaveAttribute("data-near", String(near));
     }
+    await page.clock.fastForward(1000);
+    await expect.poll(() => dim(page)).toBe(0);
     await page.mouse.click(x, y);
-    await expect(moon).toHaveAttribute("data-crack", "2");
+    await expect(moon).toHaveAttribute("data-near", "1");
     await page.waitForTimeout(800);
     await expect(page).toHaveURL("/");
     await expect(veil(page)).toBeHidden();
@@ -236,25 +231,53 @@ test("arriving from the galaxy through the card settles the page from a zoom", a
 test.describe("before the moon is known", () => {
   test.use({ access: "none" });
 
-  test("clicks do nothing to the moon, and it cracks with a shake the moment its key arrives", async ({ page, context }) => {
+  test("clicks do nothing to the moon, and it shakes the moment its key arrives", async ({ page, context }) => {
     await openHome(page);
     await waitForEntrance(page);
     const moon = page.getByTestId("moon");
     await expect(moon).toHaveAttribute("data-state", "home");
     const { x, y } = await center(moon);
+    const width = (await moon.boundingBox())!.width;
     await knock(page, x, y, 4);
     await page.waitForTimeout(600);
     await expect(page).toHaveURL("/");
     await expect(moon).toHaveAttribute("data-state", "home", { timeout: 5_000 });
-    await expect(moon).toHaveAttribute("data-crack", "0");
-    const dark = await crackLight(page);
+    await expect(moon).toHaveAttribute("data-near", "0");
+    await page.mouse.move(5, 5);
+    await expect.poll(async () => (await moon.boundingBox())!.width).toBeLessThan(width * 1.02);
+    expect(await dim(page)).toBe(0);
     const other = await context.newPage();
     await other.goto("/pocket-test");
     await other.evaluate(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon"] })));
     await expect(moon).toHaveAttribute("data-state", "bouncing");
-    await expect(moon).toHaveAttribute("data-crack", "1");
-    await page.waitForTimeout(600);
-    expect(await crackLight(page)).toBeGreaterThan(dark + 30);
+    await expect(moon).toHaveAttribute("data-near", "0");
+  });
+});
+
+test.describe("before the arcade is earned", () => {
+  test.use({ access: "none" });
+
+  test("there is no arcade planet to see, click or tab to, and it appears and flies once its key arrives", async ({ page, context }) => {
+    await openHome(page);
+    await waitForEntrance(page);
+    await expect(page.getByTestId("moon")).toHaveAttribute("data-state", "home");
+    await expect(page.getByTestId("planet-berry")).toHaveCount(0);
+    await expect(page.getByTestId("destination-berry")).toHaveCount(0);
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("href"))).not.toBe("/arcade");
+    }
+    const other = await context.newPage();
+    await other.goto("/pocket-test");
+    await other.evaluate(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["arcade"] })));
+    await other.close();
+    const berry = page.getByTestId("planet-berry");
+    await expect(berry).toHaveAttribute("data-state", "home");
+    await expect(page.getByTestId("destination-berry")).toHaveCount(1);
+    await page.waitForTimeout(1200);
+    const { x, y } = await center(berry);
+    await page.mouse.click(x, y);
+    await expect(page).toHaveURL("/arcade", { timeout: 15_000 });
   });
 });
 
@@ -317,7 +340,7 @@ test.describe("on a phone", () => {
     const { x, y } = await center(moon);
     for (let i = 1; i <= 3; i++) {
       await page.touchscreen.tap(x, y);
-      await expect(moon).toHaveAttribute("data-crack", String(1 + i));
+      await expect(moon).toHaveAttribute("data-near", String(i));
       await page.clock.fastForward(4000);
     }
     await page.touchscreen.tap(x, y);

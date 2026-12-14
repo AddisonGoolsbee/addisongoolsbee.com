@@ -206,6 +206,14 @@ export const CUES: Record<string, Cue> = {
       return v.knock(t, f, 0.02 + 0.13 * s, 0.07 + 0.08 * s);
     },
   },
+  "moon.near": {
+    rule: { gap: 0.1 },
+    play: (v, t, o) => {
+      const step = -11 + 2 * (o.value ?? 1);
+      v.glide(t, hz(step - 1), hz(step), 0.06, 0.55);
+      return v.bell(t + 0.05, hz(step + 5), 0.014, 0.7);
+    },
+  },
   "toy.clash": {
     rule: { gap: 0.07, max: 2 },
     play: (v, t, o, r) => {
