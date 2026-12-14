@@ -159,6 +159,16 @@ export function buildWing(physics: World) {
     block("stair", [stair.x0, stair.x1], [0, (k + 1) * stair.rise], [far - stair.tread, far]);
     block("trim", [stair.x0, stair.x1], [(k + 1) * stair.rise, (k + 1) * stair.rise + 0.01], [far - stair.tread, far - stair.tread + 0.03], false);
   }
+  const nose = (k: number) => new THREE.Vector3(stair.x0 + rw, (k + 1) * stair.rise + stair.rail, z1 - w - k * stair.tread - stair.tread / 2);
+  const railFrom = nose(stair.foot);
+  const railTo = nose(stair.steps - 1).setZ(landingEnd);
+  beam("dark", railFrom, railTo, HALL.loft.railW, 0.06);
+  beam("gold", railFrom.clone().setY(railFrom.y + 0.02), railTo.clone().setY(railTo.y + 0.02), HALL.loft.railW, 0.02, false);
+  for (let k = stair.foot; k < stair.steps; k += 4) {
+    const top = nose(k);
+    block("dark", [stair.x0, stair.x0 + 2 * rw], [(k + 1) * stair.rise, top.y - 0.06], [top.z - 0.04, top.z + 0.04]);
+  }
+  block("dark", [stair.x0, stair.x0 + 2 * rw], [loftTop, railTop], [walk.z1 - rw, landingEnd + 0.04]);
 
   block("slab", [CAGE.x0, CAGE.x1], [CAGE.floor - CAGE.slab, CAGE.floor], [CAGE.z0, CAGE.z1]);
   block("wall", [CAGE.x0, CAGE.x1], [CAGE.floor, CAGE.roof], [CAGE.z0, CAGE.z0 + CAGE.wall]);
