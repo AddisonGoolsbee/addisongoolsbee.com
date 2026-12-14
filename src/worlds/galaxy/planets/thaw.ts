@@ -15,7 +15,7 @@ const MINOR = perpendicular(AWAY, new Vector3(1, 0, 0));
 export const NORTH = AWAY.clone().cross(MINOR).normalize();
 const SOUTH_EAST = MINOR.clone();
 
-export const SPIRE = { height: 10.5, width: 1.4, top: 3, steps: 8, rise: 1.3, out: 1.9, step: 1.6 };
+export const SPIRE = { height: 10.5, width: 1.4, top: 3, steps: 7, rise: 1.3, out: 2.4, step: 1.6, turn: Math.PI / 3 };
 export const CHUTE = { from: Math.PI / 2 + 0.14, to: Math.PI + 0.37, lip: 4.8, kick: 0.5, width: 2.4, thick: 0.3, segments: 10, gaps: [3, 6], top: 10.5, drag: 0.03 };
 export const SPIKES = { inner: 0.5, outer: 1.12, height: 3.1 };
 export const SHRINE = { tilt: 0.2, pillar: 1 };
@@ -51,6 +51,16 @@ export const PAD = rotateDir(FROM_WICK_SIDE, MINOR, -SHRINE.tilt * 1.6);
 export const TOP = AWAY.clone();
 const SPIRE_SIDE = perpendicular(TOP, NORTH.clone().negate());
 export const ARRIVE = rotateDir(TOP, NORTH, 0.48);
+const azOf = (d: Vector3) => {
+  const flat = d.clone().projectOnPlane(TOP).normalize();
+  return Math.atan2(SPIRE_SIDE.clone().cross(flat).dot(TOP), SPIRE_SIDE.dot(flat));
+};
+const WIND = azOf(ARRIVE) > 0 ? 1 : -1;
+const FIRST = azOf(ARRIVE) + WIND * 0.9;
+export const stepAt = (k: number) =>
+  TOP.clone()
+    .multiplyScalar(THAW.shell + SPIRE.rise * k - 0.6)
+    .add(SPIRE_SIDE.clone().applyAxisAngle(TOP, FIRST + WIND * (k - 1) * SPIRE.turn).multiplyScalar(SPIRE.out));
 
 interface Part {
   shape: Shape;
@@ -98,9 +108,7 @@ export const thaw: Planet = {
     part(box(SPIRE.top, 0.4, SPIRE.top), TOP.clone().multiplyScalar(THAW.shell + SPIRE.height - 0.2), nq, false, "thaw-crown");
     const steps: Vector3[] = [];
     for (let k = 1; k <= SPIRE.steps; k++) {
-      const az = (k * 2 * Math.PI) / (SPIRE.steps + 1) + Math.PI * 0.6;
-      const lateral = SPIRE_SIDE.clone().applyAxisAngle(TOP, az).multiplyScalar(SPIRE.out);
-      const at = TOP.clone().multiplyScalar(THAW.shell + SPIRE.rise * k - 0.2).add(lateral);
+      const at = stepAt(k);
       steps.push(at);
       part(box(SPIRE.step, 0.4, SPIRE.step), at, frameQuaternion(at.clone().normalize(), SPIRE_SIDE), false, `thaw-step-${k}`);
     }
