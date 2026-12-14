@@ -21,9 +21,9 @@ function mp3Seconds(data: Buffer) {
 }
 
 describe("jukebox piano recordings", () => {
-  it("has the public domain piano pieces, each once", () => {
+  it("has the piano pieces, each once", () => {
     const ids = RECORDINGS.map((r) => r.id);
-    expect(ids).toEqual(expect.arrayContaining(["moonlight-sonata", "nocturne-op9-2", "gymnopedie-1", "prelude-in-c", "raindrop-prelude"]));
+    expect(ids).toEqual(expect.arrayContaining(["clair-de-lune", "moonlight-sonata", "nocturne-op9-2", "gymnopedie-1", "prelude-in-c", "raindrop-prelude"]));
     expect(new Set(ids).size).toBe(ids.length);
   });
 

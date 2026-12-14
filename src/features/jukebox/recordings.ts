@@ -8,6 +8,7 @@ export interface Recording {
 }
 
 export const RECORDINGS: readonly Recording[] = [
+  { id: "clair-de-lune", title: "Clair de Lune", seconds: 303.07, db: -10 },
   { id: "moonlight-sonata", title: "Moonlight Sonata", seconds: 331.55, db: 0 },
   { id: "nocturne-op9-2", title: "Nocturne Op. 9 No. 2", seconds: 269.35, db: -12.3 },
   { id: "gymnopedie-1", title: "Gymnopédie No. 1", seconds: 181.44, db: -6.5 },
