@@ -33,6 +33,7 @@ const run = (sources: AudioScheduledSourceNode[], nodes: AudioNode[], at: number
 function nylon(out: AudioNode, at: number, f: number, dur: number, gain: number, pan: number) {
   const ctx = out.context;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.004);
   env.gain.setTargetAtTime(0, at + 0.004, 0.32);
@@ -65,6 +66,7 @@ function flute(out: AudioNode, at: number, f: number, dur: number, gain: number)
   const ctx = out.context;
   const end = at + dur;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain * 0.8, at + 0.07);
   env.gain.linearRampToValueAtTime(gain, at + Math.min(0.3, dur * 0.5));
@@ -102,6 +104,7 @@ function flute(out: AudioNode, at: number, f: number, dur: number, gain: number)
   band.frequency.value = f * 2;
   band.Q.value = 1.2;
   const breath = ctx.createGain();
+  breath.gain.value = 0;
   breath.gain.setValueAtTime(0.0001, at);
   breath.gain.exponentialRampToValueAtTime(0.55, at + 0.03);
   breath.gain.setTargetAtTime(0.14, at + 0.03, 0.06);
@@ -114,6 +117,7 @@ function flute(out: AudioNode, at: number, f: number, dur: number, gain: number)
 function bass(out: AudioNode, at: number, f: number, dur: number, gain: number) {
   const ctx = out.context;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.012);
   env.gain.setTargetAtTime(gain * 0.25, at + 0.012, 0.45);
@@ -151,6 +155,7 @@ function shaker(out: AudioNode, at: number, gain: number) {
   lp.type = "lowpass";
   lp.frequency.value = 11000;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.018);
   env.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
@@ -161,6 +166,7 @@ function shaker(out: AudioNode, at: number, gain: number) {
 function rim(out: AudioNode, at: number, gain: number) {
   const ctx = out.context;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(gain, at);
   env.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
   const p = ctx.createStereoPanner();

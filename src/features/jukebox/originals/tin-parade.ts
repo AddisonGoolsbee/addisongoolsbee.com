@@ -49,6 +49,7 @@ function brass(out: AudioNode, at: number, f: number, dur: number, gain: number,
   const ctx = out.context;
   const end = at + dur;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.035);
   env.gain.setTargetAtTime(gain * 0.8, at + 0.035, 0.08);
@@ -81,6 +82,7 @@ function tuba(out: AudioNode, at: number, f: number, dur: number, gain: number) 
   const ctx = out.context;
   const end = at + dur;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.03);
   env.gain.setTargetAtTime(gain * 0.7, at + 0.03, 0.1);
@@ -111,6 +113,7 @@ function piccolo(out: AudioNode, at: number, f: number, dur: number, gain: numbe
   const ctx = out.context;
   const end = at + dur;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.018);
   env.gain.setValueAtTime(gain, end);
@@ -153,6 +156,7 @@ function piccolo(out: AudioNode, at: number, f: number, dur: number, gain: numbe
 function snare(out: AudioNode, at: number, gain: number) {
   const ctx = out.context;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(gain, at);
   env.gain.setTargetAtTime(0, at, 0.05);
   const p = ctx.createStereoPanner();
@@ -180,6 +184,7 @@ function snare(out: AudioNode, at: number, gain: number) {
 function bassDrum(out: AudioNode, at: number, gain: number) {
   const ctx = out.context;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.005);
   env.gain.setTargetAtTime(0, at + 0.005, 0.17);
@@ -207,6 +212,7 @@ function bassDrum(out: AudioNode, at: number, gain: number) {
 function cymbal(out: AudioNode, at: number, gain: number, ring: number) {
   const ctx = out.context;
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(gain, at);
   env.gain.setTargetAtTime(gain * 0.3, at, 0.05);
   env.gain.setTargetAtTime(0, at + 0.08, ring / 4);

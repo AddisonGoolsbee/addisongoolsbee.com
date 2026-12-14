@@ -36,6 +36,7 @@ function harpsichord(out: AudioNode, at: number, f: number, dur: number, gain: n
   const ctx = out.context;
   const decay = Math.min(1.3, Math.max(0.3, 0.9 * Math.sqrt(220 / f)));
   const env = ctx.createGain();
+  env.gain.value = 0;
   env.gain.setValueAtTime(0.0001, at);
   env.gain.exponentialRampToValueAtTime(gain, at + 0.002);
   env.gain.setTargetAtTime(gain * 0.4, at + 0.002, 0.05);
@@ -72,6 +73,7 @@ function harpsichord(out: AudioNode, at: number, f: number, dur: number, gain: n
   band.frequency.value = 3800;
   band.Q.value = 1.5;
   const snap = ctx.createGain();
+  snap.gain.value = 0;
   snap.gain.setValueAtTime(gain * 0.9, at);
   snap.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
   pluck.connect(band).connect(snap).connect(p);

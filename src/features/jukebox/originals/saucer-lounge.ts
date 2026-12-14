@@ -82,6 +82,7 @@ function theremin(notes: { t: number; f: number; len: number }[], gain: number, 
       const ctx = out.context;
       const end = at + dur;
       const amp = ctx.createGain();
+      amp.gain.value = 0;
       const peak = gain * VOLUME * LEVEL;
       amp.gain.setValueAtTime(0, at);
       amp.gain.setTargetAtTime(peak * 0.8, at, 0.09);
@@ -139,6 +140,7 @@ function organ(notes: number[], t: number, len: number, gain: number, fade: numb
       const ctx = out.context;
       const end = at + dur;
       const body = ctx.createGain();
+      body.gain.value = 0;
       const level = gain * VOLUME * LEVEL;
       body.gain.setValueAtTime(0, at);
       body.gain.setTargetAtTime(level, at, 0.07);
@@ -187,6 +189,7 @@ function bass(m: number, t: number, len: number, gain: number): Cue {
       const end = at + dur;
       const f = hz(m);
       const amp = ctx.createGain();
+      amp.gain.value = 0;
       const peak = gain * VOLUME * LEVEL;
       amp.gain.setValueAtTime(0, at);
       amp.gain.linearRampToValueAtTime(peak, at + 0.006);
@@ -235,6 +238,7 @@ function brush(t: number, len: number, gain: number, sweep: boolean): Cue {
       bp.frequency.setValueAtTime(sweep ? 2600 : 5200, at);
       if (sweep) bp.frequency.linearRampToValueAtTime(5400, at + len);
       const amp = ctx.createGain();
+      amp.gain.value = 0;
       const peak = gain * VOLUME * LEVEL;
       amp.gain.setValueAtTime(0, at);
       if (sweep) {
