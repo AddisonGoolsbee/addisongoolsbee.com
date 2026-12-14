@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import {
   profileSrc,
   setProfileSrc,
@@ -14,53 +15,77 @@ import { TUNE } from "../secrets/tune";
 import { RESET_EVENT } from "../secrets/resetEvent";
 import { decryptWithPassword } from "./cryptography";
 import { beginPortraitSwap, resetPortrait } from "../features/portrait/bus";
+import { portraitHidesImage, portraitMoving } from "../features/portrait/ParticlePortrait";
 
+
+const portraitLayers = () => document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]');
+const arrive = () =>
+  portraitLayers().forEach((el) => {
+    el.classList.remove("animate-slide-down-out");
+    el.classList.add("animate-slide-up");
+  });
+
+const formed = () =>
+  new Promise<void>((resolve) => {
+    const check = () => (portraitHidesImage() && portraitMoving() ? requestAnimationFrame(check) : resolve());
+    check();
+  });
+
+const hideRider = (el: HTMLElement) => {
+  delete el.dataset.settled;
+  el.classList.add("opacity-0");
+};
+
+let swapping = 0;
+
+export const showPortraitNow = (src: string) => {
+  const my = ++swapping;
+  const portraitSwap = beginPortraitSwap(src);
+  setProfileSrc(src);
+  portraitLayers().forEach((el) => {
+    el.classList.remove("animate-slide-down-out", "animate-slide-up");
+    if (portraitSwap && el.hasAttribute("data-rides")) return hideRider(el);
+    el.classList.add("animate-slide-up");
+    el.dataset.settled = "";
+  });
+  void portraitSwap
+    ?.finish()
+    .then(formed)
+    .then(() => my === swapping && arrive());
+};
 
 export const setProfileImage = async (newSrc: string) => {
-  if (newSrc === profileSrc()) {
-    return;
-  }
-
+  if (newSrc === profileSrc()) return;
+  const my = ++swapping;
+  const faceted = portraitHidesImage();
   const portraitSwap = beginPortraitSwap(newSrc);
-  const profileImages = document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]');
-
-  // Animate current images sliding down/out
-  if (profileImages.length > 0) {
-    profileImages.forEach((img) => {
-      delete img.dataset.settled;
-      img.classList.remove("animate-slide-up");
-      img.classList.add("animate-slide-down-out");
-    });
-
-    const leaving = [...profileImages].flatMap((img) => img.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideDownOut")));
-    await Promise.allSettled(leaving.map((a) => a.finished));
-  }
-
-  // Set the new src
-  setProfileSrc(newSrc);
-
-  // Wait until ALL new images are loaded
-  const newProfileImages = document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]');
-
-  await Promise.all(
-    Array.from(newProfileImages).map((img) => {
-      return new Promise<void>((resolve) => {
-        if (img.complete && img.naturalWidth !== 0) {
-          resolve(); // already loaded
-        } else {
-          img.addEventListener("load", () => resolve(), { once: true });
-          img.addEventListener("error", () => resolve(), { once: true }); // fail gracefully
-        }
-      });
-    })
-  );
-
-  await portraitSwap?.finish();
-
-  document.querySelectorAll<HTMLElement>('img[alt="Addison"], [data-rides]').forEach((img) => {
-    img.classList.remove("animate-slide-down-out");
-    img.classList.add("animate-slide-up");
+  const leaving = portraitLayers();
+  leaving.forEach((el) => {
+    el.classList.remove("animate-slide-up");
+    if (faceted && el.hasAttribute("data-rides")) return hideRider(el);
+    delete el.dataset.settled;
+    el.classList.add("animate-slide-down-out");
   });
+  const out = [...leaving].flatMap((el) => el.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName.startsWith("slideDownOut")));
+  await Promise.allSettled(out.map((a) => a.finished));
+  if (my !== swapping) return;
+
+  setProfileSrc(newSrc);
+  await Promise.all(
+    [...document.querySelectorAll<HTMLImageElement>('img[alt="Addison"]')].map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalWidth !== 0) return resolve();
+          img.addEventListener("load", () => resolve(), { once: true });
+          img.addEventListener("error", () => resolve(), { once: true });
+        }),
+    ),
+  );
+  if (my !== swapping) return;
+  await portraitSwap?.finish();
+  await formed();
+  if (my !== swapping) return;
+  arrive();
 };
 
 let secretTimer: number | undefined;
@@ -106,11 +131,31 @@ const pickSandwich = (not = -1) => {
   return not >= 0 && n >= not ? n + 1 : n;
 };
 let nextSandwich = Math.floor(Math.random() * SANDWICHES);
-export const preloadSandwich = () => void (new Image().src = sandwichSrc(nextSandwich));
+const fullSrc = (src: string) => src.replace("/images/sandwiches/", "/images/sandwiches/full/");
+const [sharp, setSharp] = createSignal<ReadonlySet<string>>(new Set());
+const fetching = new Set<string>();
+const sharpen = (src: string) => {
+  if (fetching.has(src)) return;
+  fetching.add(src);
+  const full = new Image();
+  full.onload = () => setSharp((s) => new Set(s).add(src));
+  full.src = fullSrc(src);
+};
+export const shownSrc = (src: string) => {
+  if (!isSandwich(src)) return src;
+  sharpen(src);
+  return sharp().has(src) ? fullSrc(src) : src;
+};
+export const preloadSandwich = () => {
+  const src = sandwichSrc(nextSandwich);
+  new Image().src = src;
+  sharpen(src);
+};
 
 export const SANDWICH = (): Move[] => {
   const n = nextSandwich;
   nextSandwich = pickSandwich(n);
+  preloadSandwich();
   return [{ channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: sandwichSrc(n), blurb: SANDWICH_BLURB } }];
 };
 
@@ -191,6 +236,7 @@ export const kumquat = async () => {
   img.src = image;
   img.style.position = "fixed";
   img.style.pointerEvents = "none";
+  img.style.zIndex = "560";
   img.style.left = `${Math.random() * (window.innerWidth + 100) - 50}px`;
   img.style.top = `${Math.random() * (window.innerHeight + 100) - 50}px`;
   const scale = 1 + Math.random() * 0.5;
