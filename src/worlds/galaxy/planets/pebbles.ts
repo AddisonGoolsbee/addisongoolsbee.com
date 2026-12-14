@@ -10,6 +10,11 @@ const GAPS = [2.6, 3.2, 3.4, 7.6];
 const TURN = [0.1, 0.4, 0.8, 1.2];
 const RISE = [0.15, -0.1, 0.3, 0.4];
 export const PEBBLE_RANGE = 3.6;
+const THORNS: [number, number, number][] = [
+  [0.2, 0.1, -0.95],
+  [-0.45, -0.35, -0.82],
+  [-0.85, 0.5, 0],
+];
 export const LOG = { radius: 0.75, range: 2.6, thorns: [-0.55, 0, 0.55] };
 const TINTS: [string, string][] = [
   ["paper-dim", "moon"],
@@ -62,9 +67,11 @@ export const pebbles: Planet = {
 
     const thorny = 2;
     const tc = centers[thorny];
-    const fromPrev = toward(tc, centers[1]);
+    const ahead = toward(centers[1], tc).projectOnPlane(up).normalize();
+    const side = ahead.clone().cross(up);
     const safe = toward(tc, centers[3]).cross(up).normalize();
-    for (const d of [fromPrev, mix([up, 0.55], [fromPrev, 0.35], [safe, -1]), mix([up, -1], [fromPrev, 0.35])]) {
+    for (const [u, f, l] of THORNS) {
+      const d = mix([up, u], [ahead, f], [side, l]);
       const s = on(tc, RADII[thorny], d);
       const m = thistle(b.kit, 0.85);
       orient(m, s);
