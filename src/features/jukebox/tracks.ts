@@ -6,6 +6,7 @@ import { LEVEL as STATION_LEVEL, TAPE, TRIM } from "../../worlds/station/sound";
 import { band, beatAt, pentatonic, semitone, VOLUME } from "../party/band";
 import { compose as composeParty } from "../party/slots";
 import { bpm, cycleSeconds, timeAt } from "../party/timeline";
+import { bassNote, type Patch } from "./bass";
 import { noteTrack, type Note, type Track } from "./notes";
 
 type Part = Omit<Note, "t"> & { at?: number };
@@ -37,6 +38,43 @@ const SHIFT_CHORDS = [[3, 7, 10], [0, 3, 7], [8, 12, 15], [10, 14, 17]];
 const SHIFT_ROOTS = [3, 0, 8, 10];
 const SHIFT_BELLS = [[1, 2, 3, -1], [4, 3, 2, -1], [1, 2, 3, 4], [5, -1, 4, 3], [3, 2, 1, 2], [2, -1, -1, -1], [6, 5, 4, -1], [5, 4, 3, -1], [1, 2, 3, 2], [1, -1, -1, -1]];
 
+const SHIFT_LINE = [[[3, 2.5], [10, 1.5]], [[12, 2], [7, 2]], [[8, 2.5], [15, 1.5]], [[10, 2], [5, 1], [2, 1]]];
+const SHIFT_SWELL = [0.55, 0.75, 1.1, 1.1, 1.1, 1.1, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7];
+const SHIFT_BASS: Patch = {
+  layers: [
+    { type: "sawtooth", ratio: 1, level: 0.45, cents: -9 },
+    { type: "sawtooth", ratio: 1, level: 0.45, cents: 8 },
+    { type: "sine", ratio: 0.5, level: 0.8 },
+  ],
+  cutoff: 320,
+  open: 950,
+  q: 4.5,
+  close: 0.4,
+  attack: 0.035,
+  release: 0.09,
+  glide: 0.07,
+};
+
+const shiftBass = (bar: number, level: number) => {
+  const beat = bar / 4;
+  const notes: Note[] = [];
+  let from: number | undefined;
+  for (let b = 0; b < 12; b++) {
+    let at = b * bar;
+    const steps = SHIFT_LINE[b % 4].map(([s, beats]) => {
+      const step = { t: at, freq: semitone(s, -2), dur: beats * beat, gain: SHIFT_SWELL[b] };
+      at += beats * beat;
+      return step;
+    });
+    notes.push(bassNote(SHIFT_BASS, steps, 0.08 * VOLUME * level, from));
+    from = steps[steps.length - 1].freq;
+  }
+  notes.push(bassNote(SHIFT_BASS, [{ t: 12 * bar, freq: semitone(3, -2), dur: 3.6 }], 0.08 * VOLUME * level, from));
+  return notes;
+};
+
+const SHIFT_LEVEL = 0.885;
+
 export const nightShiftNotes = () => {
   const bar = (60 / 72) * 4;
   const chord = (b: number) => SHIFT_CHORDS[b % 4];
@@ -51,7 +89,7 @@ export const nightShiftNotes = () => {
     ({ bar: b, step }) => within(b, [4, 12]) && step % 4 === 2 && [{ freq: 9000, dur: 0.03, gain: 0.08, type: "noise" }],
     ({ bar: b, step }) => within(b, [6, 12]) && step % 2 === 1 && [{ freq: semitone(chord(b)[((step - 1) / 2) % 3], 2), dur: 0.25, gain: 0.025, type: "sine" }],
     ({ bar: b, step }) => b === 12 && step === 0 && [{ freq: pentatonic(1, 1), dur: 3.2, gain: 0.09, type: "sine" }],
-  ], 0.88);
+  ], SHIFT_LEVEL).concat(shiftBass(bar, SHIFT_LEVEL));
 };
 export const nightShift = noteTrack(nightShiftNotes);
 

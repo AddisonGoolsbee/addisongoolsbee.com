@@ -1,7 +1,8 @@
+import { bassCue, type Patch } from "../bass";
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.362;
+const LEVEL = 0.782;
 const BPM = 136;
 const EIGHTH = 60 / BPM / 2;
 const BAR = EIGHTH * 8;
@@ -115,35 +116,23 @@ function flute(out: AudioNode, at: number, f: number, dur: number, gain: number)
   run(sources, nodes, at, end + 0.4);
 }
 
-function bass(out: AudioNode, at: number, f: number, dur: number, gain: number) {
-  const ctx = out.context;
-  const env = ctx.createGain();
-  env.gain.value = 0;
-  env.gain.setValueAtTime(0.0001, at);
-  env.gain.exponentialRampToValueAtTime(gain, at + 0.012);
-  env.gain.setTargetAtTime(gain * 0.25, at + 0.012, 0.45);
-  env.gain.setTargetAtTime(0, at + dur, 0.05);
-  const tone = ctx.createBiquadFilter();
-  tone.type = "lowpass";
-  tone.frequency.setValueAtTime(900, at);
-  tone.frequency.setTargetAtTime(380, at, 0.09);
-  tone.connect(env).connect(out);
-  const sources: OscillatorNode[] = [];
-  const nodes: AudioNode[] = [env, tone];
-  for (const [type, k, level] of [["sine", 1, 1], ["triangle", 1, 0.45], ["sine", 2, 0.22]] as [OscillatorType, number, number][]) {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.value = f * k * 1.02;
-    o.frequency.setValueAtTime(f * k * 1.02, at);
-    o.frequency.exponentialRampToValueAtTime(f * k, at + 0.035);
-    const g = ctx.createGain();
-    g.gain.value = level;
-    o.connect(g).connect(tone);
-    sources.push(o);
-    nodes.push(g);
-  }
-  run(sources, nodes, at, at + dur + 0.3);
-}
+const THUMP: Patch = {
+  layers: [
+    { type: "sine", ratio: 1, level: 1 },
+    { type: "triangle", ratio: 1, level: 0.8 },
+    { type: "sine", ratio: 2, level: 0.35 },
+  ],
+  cutoff: 900,
+  open: 0,
+  q: 0.7,
+  close: 0.05,
+  attack: 0.004,
+  release: 0.045,
+  sustain: [0, 0.3],
+  drop: [2.2, 0.03],
+};
+
+const thump = (t: number, m: number, dur: number, gain: number) => bassCue(THUMP, [{ t, freq: hz(m > 41 ? m - 12 : m), dur }], gain);
 
 function shaker(out: AudioNode, at: number, gain: number) {
   const ctx = out.context;
@@ -281,13 +270,13 @@ export function softLandingCues(): Cue[] {
   for (let bar = 1; bar <= FINAL; bar++) {
     const names = FORM[bar];
     if (bar === FINAL) {
-      push(at(bar, 0), 3.6, (out, w) => bass(out, w, hz(41), 3.2, 0.4 * scale));
+      cues.push(thump(at(bar, 0), 41, 3.2, 0.13 * scale));
       continue;
     }
     const first = CHORDS[names[0]];
     const second = names.length > 1 ? CHORDS[names[1]] : null;
-    push(at(bar, 0), 1.2, (out, w) => bass(out, w, hz(first.root), 3 * EIGHTH, 0.4 * scale));
-    push(at(bar, 4), 1.2, (out, w) => bass(out, w, hz(second ? second.root : first.fifth), 3 * EIGHTH, 0.34 * scale));
+    cues.push(thump(at(bar, 0), first.root, 3 * EIGHTH, 0.13 * scale));
+    cues.push(thump(at(bar, 4), second ? second.root : first.fifth, 3 * EIGHTH, 0.11 * scale));
   }
 
   const shakes = [0.45, 0.22, 0.8, 0.3];
