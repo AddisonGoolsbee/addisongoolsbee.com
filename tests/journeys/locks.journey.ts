@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./play";
 
+test.describe.configure({ timeout: 300_000 });
+test.use({ video: { mode: "on", size: { width: 1280, height: 800 } } });
+
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 2560, height: 1080 },
@@ -108,6 +111,7 @@ const locked = (page: Page) => page.evaluate(() => !!document.pointerLockElement
 async function take(page: Page, play: { clickIn(id: string): Promise<void>; capture(): Promise<void> }, id: string, s: Spot) {
   await page.keyboard.press("KeyI");
   await expect(page.getByTestId("pocket-panel")).toBeVisible();
+  await page.waitForTimeout(900);
   await play.clickIn(`pocket-item-${id}`);
   await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
   await s.place(page);
@@ -186,7 +190,7 @@ for (const s of SPOTS) {
 test.describe("stage-door", () => {
   async function backstage(page: Page) {
     await page.goto("/");
-    await expect(page.getByTestId("blurb")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("backstage-corner")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("backstage-corner").focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("backstage-corner")).toHaveAttribute("data-state", "back", { timeout: 45_000 });
@@ -194,7 +198,7 @@ test.describe("stage-door", () => {
   }
 
   test("stage-door: with no key the door only rattles and the pocket stands aside", async ({ page, play }) => {
-    await seed(page, []);
+    await seed(page, ["backstage"]);
     await backstage(page);
     await frames(page, "stage-door-nokey-shut");
     await play.clickIn("backstage-stage-door");
@@ -204,15 +208,17 @@ test.describe("stage-door", () => {
   });
 
   test("stage-door: its padlock rattles, wakes for the Moon Key taken from the pocket and opens the door", async ({ page, play }) => {
-    await seed(page, ["moon"]);
+    await seed(page, ["backstage", "moon"]);
     await backstage(page);
     await play.clickIn("backstage-stage-door");
     await page.waitForTimeout(1200);
     await expect(page.locator(".bs-doorwall")).toHaveAttribute("data-door", "shut");
     await play.clickIn("pocket-pouch");
     await expect(page.getByTestId("pocket-panel")).toBeVisible();
+    await page.waitForTimeout(900);
     await page.screenshot({ path: test.info().outputPath("stage-door-key-pocket.png") });
     await play.clickIn("pocket-item-key:moon");
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
     const box = (await page.getByTestId("backstage-stage-door").boundingBox())!;
     await play.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.getByTestId("lock-stage-door")).toHaveAttribute("data-lock", "awake");

@@ -3,6 +3,7 @@ import { CharacterController, Grabber, type Body, type HoldPose } from "../../en
 import type { Source } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { REACH } from "../../engine/reach";
+import { moonlight } from "../../engine/style";
 import { pocket } from "../../pocket";
 import { HATCH_SPEC, closeHatch, createHatch, isPassable, springBack, stepHatch, turnWheel } from "./hatch";
 import { MOONLET, createMoonlet } from "./moonlet";
@@ -82,6 +83,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const view = yield* buildWorld(reducedMotion, innerWidth < innerHeight ? "tall" : "wide");
   const { scene, sky: stars, hatch: hatchView, pad, flag, towers, dust, prints, loft } = view;
   ctx.overlay.add(flag.held.group);
+  moonlight(scene, { sun: 2.2, sky: 1.4 });
 
   const hatchUp = normalize(HATCH);
   const hatchBase = scale(hatchUp, surfaceRadius(hatchUp));
