@@ -338,16 +338,14 @@ test.describe("the moon", () => {
     expect(await view()).toEqual(before);
   });
 
-  test("after clicking Sound, Space still jumps and M toggles the sound", async ({ page }) => {
+  test("after clicking the site speaker, Space still jumps", async ({ page }) => {
     await play(page);
-    const mute = page.getByTestId("moon-mute");
+    const mute = page.getByTestId("sound-toggle");
     await freeMouse(page);
     await mute.click();
     await expect(mute).toHaveAttribute("aria-pressed", "true");
     await jump(page);
     await expect.poll(() => num(page, "jumps")).toBe(1);
-    await page.keyboard.press("KeyM");
-    await expect(mute).toHaveAttribute("aria-pressed", "false");
   });
 
   test("clicking the ground in reach plants the flag there, E does nothing, and clicking the flag pulls it up", async ({ page }) => {

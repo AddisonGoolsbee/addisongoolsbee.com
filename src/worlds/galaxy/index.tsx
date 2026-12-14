@@ -1,23 +1,13 @@
-import { A, useNavigate } from "@solidjs/router";
+import HomePill from "../../components/HomePill";
+import { useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show, type Component } from "solid-js";
 import { leave, take } from "../../engine/handoff";
-import { attachPlace, detachPlace, realmCanvas, realmOn } from "../../engine/realm";
+import { attachPlace, detachPlace, realmCanvas, realmHost, realmOn } from "../../engine/realm";
 import { REALM_CONFIG } from "../realm";
 import type { Hud } from "./game";
 import { TITLE } from "./layout";
-import { loadMuted, storeMuted } from "./save";
-import type { Sound } from "./sound";
 
 const PAGE = "The shoal | Addison Goolsbee";
-
-const Speaker = (props: { muted: boolean }) => (
-  <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
-    <Show when={!props.muted} fallback={<path d="M16 9.5l5 5M21 9.5l-5 5" />}>
-      <path d="M16 9a4.5 4.5 0 0 1 0 6M18.6 6.5a8 8 0 0 1 0 11" />
-    </Show>
-  </svg>
-);
 
 const Lamp = () => (
   <svg viewBox="0 0 24 24" class="w-4 h-4" aria-hidden="true">
@@ -38,32 +28,19 @@ const Galaxy: Component = () => {
   const walkedIn = realmOn("galaxy");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff || walkedIn ? 0 : 1, ms: 900 });
-  const [muted, setMuted] = createSignal(loadMuted());
   const [title, setTitle] = createSignal(false);
   const [lit, setLit] = createSignal(0);
   const [glints, setGlints] = createSignal(0);
   const [pop, setPop] = createSignal(0);
   const [named, setNamed] = createSignal("");
   let root!: HTMLDivElement;
-  let sound: Sound | null = null;
   const previous = document.title;
   const timers: number[] = [];
-
-  const toggleMute = () => {
-    const next = !muted();
-    setMuted(next);
-    storeMuted(next);
-    sound?.setMuted(next);
-  };
 
   onMount(() => {
     document.title = PAGE;
     const hud: Hud = {
       root,
-      connect(s) {
-        sound = s;
-        s.setMuted(muted());
-      },
       handoff: (route, h) => leave(navigate, route, h, realmCanvas()!),
       fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
       title: () => setTitle(true),
@@ -80,24 +57,14 @@ const Galaxy: Component = () => {
     };
     attachPlace(REALM_CONFIG, "galaxy", navigate, hud, handoff);
     if (!walkedIn) requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : 900 }));
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (e.code === "KeyM") toggleMute();
-    };
-    window.addEventListener("keydown", onKey);
     onCleanup(() => {
-      window.removeEventListener("keydown", onKey);
       timers.forEach(clearTimeout);
       detachPlace("galaxy");
-      sound = null;
       document.title = previous;
     });
   });
 
   const stop = (e: Event) => e.stopPropagation();
-  const unfocus = (e: MouseEvent) => {
-    if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
-  };
   const pill = "press pointer-events-auto rounded-full font-semibold shadow-[0_2px_0_rgba(5,7,15,0.35),0_0_0_2px_rgba(5,7,15,0.35)]";
 
   return (
@@ -109,9 +76,7 @@ const Galaxy: Component = () => {
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
-        <A href="/" data-testid="galaxy-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base`}>
-          ← Home
-        </A>
+        <HomePill scene={() => realmHost()!} testid="galaxy-home" />
         <div class="flex items-center gap-2 mr-16 sm:mr-20">
           <div data-testid="galaxy-tally" class="rounded-full bg-night/80 ring-1 ring-starlight/25 px-3 py-1.5 flex items-center gap-3 text-sm font-semibold" aria-label={`${lit()} lamps lit, ${glints()} glints`}>
             <span class="flex items-center gap-1">
@@ -125,19 +90,6 @@ const Galaxy: Component = () => {
               {glints()}
             </span>
           </div>
-          <button
-            type="button"
-            data-testid="galaxy-mute"
-            aria-pressed={muted()}
-            aria-label={muted() ? "Unmute sound" : "Mute sound"}
-            onClick={(e) => {
-              unfocus(e);
-              toggleMute();
-            }}
-            class={`${pill} bg-night/90 text-starlight w-10 h-10 flex items-center justify-center ring-1 ring-starlight/30`}
-          >
-            <Speaker muted={muted()} />
-          </button>
         </div>
       </div>
 

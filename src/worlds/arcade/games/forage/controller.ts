@@ -162,10 +162,6 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     exit() {
       host.exit();
     },
-    toggleMute() {
-      sound.setMuted(!ui.muted);
-      setUi("muted", !ui.muted);
-    },
   };
 
   const playing = () => ui.phase === "play" && !ui.guideOpen && !ui.confirmHome && !ui.paused;
@@ -186,7 +182,6 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       return;
     }
     if (e.repeat) return;
-    if (key === "m") return actions.toggleMute();
     if (ui.phase === "over") {
       if (key === "r") actions.again(true);
       return;

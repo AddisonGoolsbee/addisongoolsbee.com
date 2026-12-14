@@ -75,7 +75,7 @@ const mount: ArcadeMount = (root, host) => {
   el.append(canvas, mineButton, starts, over, paused);
   root.append(el);
 
-  const sound = createSound(false);
+  const sound = createSound();
   const view = createView(canvas, host.reducedMotion);
   const field = (name: string) => over.querySelector<HTMLElement>(`[data-role=${name}]`)!;
 

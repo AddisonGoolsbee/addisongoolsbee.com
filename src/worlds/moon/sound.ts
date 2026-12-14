@@ -1,39 +1,46 @@
-import { createWorldAudio } from "../../engine/audio";
-import { setJugMuted } from "../../engine/props/jug";
+import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
+import { sfx } from "../../engine/sound";
 
 export type Sound = ReturnType<typeof createSound>;
+export type Surface = "dust" | "stone" | "metal" | "wood" | "moonlet" | "rung";
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
+const LEVEL = 0.22;
 
 export function createSound() {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
-  let isMuted = false;
   const audio = createWorldAudio();
+  const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
   const ensure = () => {
     const shared = audio.ctx;
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = isMuted ? 0 : 0.22;
+    master.gain.value = LEVEL;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   };
 
-  const envelope = (gain: GainNode, at: number, peak: number, attack: number, decay: number) => {
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(peak, at + attack);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+  const out = (at?: XYZ) => {
+    ensure();
+    return master && audio.place(master, at);
   };
 
-  const burst = (filter: BiquadFilterType, freq: number, q: number, peak: number, decay: number, sweepTo?: number) => {
-    ensure();
-    if (!ctx || !master || !noise || isMuted) return;
-    const t = ctx.currentTime;
+  const envelope = (gain: GainNode, at: number, peak: number, attack: number, decay: number) => {
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(peak, at + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+    gain.gain.linearRampToValueAtTime(0, at + attack + decay + 0.01);
+  };
+
+  const burst = (to: AudioNode | null, filter: BiquadFilterType, freq: number, q: number, peak: number, decay: number, sweepTo?: number, delay = 0, pan = 0) => {
+    if (!ctx || !noise || !to) return;
+    const t = ctx.currentTime + 0.005 + delay;
     const src = ctx.createBufferSource();
     src.buffer = noise;
     src.playbackRate.value = 0.6 + Math.random() * 0.5;
@@ -43,30 +50,69 @@ export function createSound() {
     if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + decay);
     f.Q.value = q;
     const g = ctx.createGain();
-    envelope(g, t, peak, 0.008, decay);
-    src.connect(f).connect(g).connect(master);
+    envelope(g, t, peak, 0.004, decay);
+    let chain: AudioNode = src.connect(f).connect(g);
+    if (pan) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = pan;
+      chain = chain.connect(p);
+    }
+    chain.connect(to);
     src.start(t, Math.random() * 0.5, decay + 0.05);
   };
 
-  const tone = (type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0) => {
-    ensure();
-    if (!ctx || !master || isMuted) return;
-    const t = ctx.currentTime + delay;
+  const tone = (to: AudioNode | null, type: OscillatorType, from: number, toHz: number, peak: number, decay: number, delay = 0) => {
+    if (!ctx || !to) return;
+    const t = ctx.currentTime + 0.005 + delay;
     const o = ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + decay);
+    o.frequency.exponentialRampToValueAtTime(toHz, t + decay);
     const g = ctx.createGain();
-    envelope(g, t, peak, 0.01, decay);
-    o.connect(g).connect(master);
+    envelope(g, t, peak, 0.006, decay);
+    o.connect(g).connect(to);
     o.start(t);
     o.stop(t + decay + 0.05);
+  };
+
+  const step = (surface: Surface, side: number, pace: number) => {
+    const o = out();
+    const k = 0.75 + 0.25 * Math.min(1, pace);
+    const v = k * rand(0.8, 1.1);
+    const pan = side * 0.12;
+    const p = rand(0.94, 1.06) * (side > 0 ? 1 : 0.97);
+    if (surface === "dust") {
+      tone(o, "sine", 95 * p, 55 * p, 0.09 * v, 0.07);
+      const grains = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < grains; i++) burst(o, "bandpass", rand(1600, 3400), 2.2, rand(0.035, 0.06) * v, rand(0.018, 0.035), undefined, 0.008 + i * rand(0.012, 0.022), pan);
+      burst(o, "lowpass", 900 * p, 0.6, 0.05 * v, 0.06, 400, 0, pan);
+    } else if (surface === "stone") {
+      tone(o, "sine", 150 * p, 90 * p, 0.08 * v, 0.05);
+      burst(o, "bandpass", 2600 * p, 3, 0.06 * v, 0.02, undefined, 0, pan);
+      burst(o, "bandpass", rand(3500, 5000), 2, 0.03 * v, 0.015, undefined, 0.02, pan);
+    } else if (surface === "metal") {
+      tone(o, "sine", 120 * p, 70 * p, 0.08 * v, 0.06);
+      tone(o, "sine", 540 * p, 530 * p, 0.03 * v, 0.16);
+      tone(o, "sine", 1490 * p, 1470 * p, 0.012 * v, 0.09);
+      burst(o, "highpass", 3000, 0.7, 0.025 * v, 0.02, undefined, 0, pan);
+    } else if (surface === "wood") {
+      tone(o, "sine", 210 * p, 150 * p, 0.09 * v, 0.07);
+      burst(o, "bandpass", 850 * p, 4, 0.06 * v, 0.05, undefined, 0, pan);
+    } else if (surface === "moonlet") {
+      const f = 196 * Math.pow(2, SCALE[Math.floor(Math.random() * 5) + 2] / 12);
+      tone(o, "sine", 110 * p, 60 * p, 0.06 * v, 0.06);
+      tone(o, "sine", f * 2, f * 2, 0.025 * v, 0.35);
+    } else {
+      tone(o, "triangle", 330 * p, 300 * p, 0.05 * v, 0.08);
+      tone(o, "sine", 990 * p, 985 * p, 0.015 * v, 0.12);
+    }
   };
 
   return {
     unlock() {
       ensure();
     },
+    listen: (source: () => Ear) => audio.listen(source),
     suspend() {
       audio.hold("pause", true);
     },
@@ -74,88 +120,90 @@ export function createSound() {
       audio.hold("pause", false);
     },
     hold: (reason: string, on: boolean) => audio.hold(reason, on),
-    setMuted(value: boolean) {
-      isMuted = value;
-      audio.hold("mute", value);
-      setJugMuted(value);
-      if (master && ctx) master.gain.setTargetAtTime(value ? 0 : 0.22, ctx.currentTime, 0.05);
-    },
-    step() {
-      burst("bandpass", 900 + Math.random() * 500, 1.2, 0.12, 0.09);
-    },
+    step,
     jump() {
-      burst("lowpass", 500, 0.8, 0.12, 0.35, 2400);
+      burst(out(), "lowpass", 500, 0.8, 0.07, 0.3, 1800);
     },
     land(speed: number) {
       const k = Math.min(1, speed / 7);
-      burst("lowpass", 700, 0.7, 0.08 + 0.3 * k, 0.25 + 0.2 * k);
-      tone("sine", 110, 45, 0.15 + 0.35 * k, 0.3);
+      const o = out();
+      burst(o, "lowpass", 700, 0.7, 0.06 + 0.22 * k, 0.22 + 0.2 * k);
+      tone(o, "sine", 110, 45, 0.12 + 0.3 * k, 0.28);
     },
-    kick(speed: number) {
+    kick(speed: number, at?: XYZ) {
       const k = Math.min(1, speed / 6);
-      tone("triangle", 210, 70, 0.25 + 0.3 * k, 0.18);
-      burst("bandpass", 1400, 2, 0.12 * k, 0.12);
+      const o = out(at);
+      tone(o, "triangle", rand(190, 230), 70, 0.25 + 0.3 * k, 0.18);
+      burst(o, "bandpass", rand(1200, 1600), 2, 0.12 * k, 0.12);
     },
-    knock() {
-      tone("sine", 520, 380, 0.3, 0.6);
-      tone("sine", 780, 600, 0.15, 0.5, 0.02);
+    knock(at?: XYZ) {
+      const o = out(at);
+      tone(o, "sine", 520, 380, 0.3, 0.6);
+      tone(o, "sine", 780, 600, 0.15, 0.5, 0.02);
     },
-    plant() {
-      tone("triangle", 160, 60, 0.4, 0.25);
-      burst("lowpass", 900, 0.8, 0.2, 0.3);
-      tone("sine", 660, 880, 0.08, 0.25, 0.12);
+    plant(at?: XYZ) {
+      const o = out(at);
+      tone(o, "triangle", 160, 60, 0.4, 0.25);
+      burst(o, "lowpass", 900, 0.8, 0.2, 0.3);
+      tone(o, "sine", 660, 880, 0.08, 0.25, 0.12);
     },
-    wheel() {
-      for (let i = 0; i < 6; i++) tone("square", 1300 + i * 90, 900, 0.025, 0.05, i * 0.2);
+    wheel(at?: XYZ) {
+      const o = out(at);
+      for (let i = 0; i < 6; i++) tone(o, "square", 1300 + i * 90, 900, 0.025, 0.05, i * 0.2);
     },
     refuse() {
-      tone("square", 150, 110, 0.14, 0.09);
-      tone("square", 150, 110, 0.1, 0.09, 0.11);
-      burst("bandpass", 2400, 4, 0.08, 0.06);
+      sfx("locked.rattle");
     },
-    latch() {
-      tone("square", 240, 120, 0.12, 0.12);
-      tone("triangle", 1800, 1500, 0.08, 0.25, 0.03);
+    latch(at?: XYZ) {
+      const o = out(at);
+      tone(o, "square", 240, 120, 0.12, 0.12);
+      tone(o, "triangle", 1800, 1500, 0.08, 0.25, 0.03);
     },
-    creak() {
-      tone("sawtooth", 90, 140, 0.05, 1.1);
+    creak(at?: XYZ) {
+      tone(out(at), "sawtooth", 90, 140, 0.05, 1.1);
     },
-    clang(strength: number) {
+    clang(strength: number, at?: XYZ) {
       const k = Math.min(1, strength / 4);
-      [1, 2.76, 5.4].forEach((m, i) => tone("triangle", 180 * m, 175 * m, (0.3 * k) / (i + 1), 0.7 - i * 0.15));
-      tone("sine", 70, 40, 0.4 * k, 0.5);
+      const o = out(at);
+      [1, 2.76, 5.4].forEach((m, i) => tone(o, "triangle", 180 * m, 175 * m, (0.3 * k) / (i + 1), 0.7 - i * 0.15));
+      tone(o, "sine", 70, 40, 0.4 * k, 0.5);
     },
-    jug(index: number) {
+    jug(index: number, at?: XYZ) {
       const f = 196 * Math.pow(2, SCALE[index % SCALE.length] / 12);
-      tone("sine", f * 1.25, f, 0.35, 0.5);
-      tone("sine", f * 2.01, f * 2, 0.08, 0.35);
-      burst("bandpass", f * 3, 6, 0.05, 0.15);
+      const o = out(at);
+      tone(o, "sine", f * 1.25, f, 0.35, 0.5);
+      tone(o, "sine", f * 2.01, f * 2, 0.08, 0.35);
+      burst(o, "bandpass", f * 3, 6, 0.05, 0.15);
     },
     tune() {
+      const o = out();
       [0, 2, 4, 5, 6, 7].forEach((n, i) => {
         const f = 196 * Math.pow(2, SCALE[n] / 12);
-        tone("sine", f * 1.25, f, 0.3, 0.6, i * 0.16);
+        tone(o, "sine", f * 1.25, f, 0.3, 0.6, i * 0.16);
       });
     },
     found() {
-      [660, 880, 1320].forEach((f, i) => tone("sine", f, f * 0.99, 0.12, 0.35, i * 0.09));
+      const o = out();
+      [660, 880, 1320].forEach((f, i) => tone(o, "sine", f, f * 0.99, 0.12, 0.35, i * 0.09));
     },
     tick() {
-      tone("square", 1250, 1150, 0.04, 0.06);
+      tone(out(), "square", 1250, 1150, 0.04, 0.06);
     },
     cancel() {
-      tone("triangle", 520, 260, 0.12, 0.22);
+      tone(out(), "triangle", 520, 260, 0.12, 0.22);
     },
     fizzle() {
-      [0, 0.09, 0.22].forEach((d, i) => tone("square", 340 - i * 70, 110, 0.05 / (i + 1), 0.07, d));
-      burst("highpass", 2600, 0.7, 0.06, 0.3, 900);
+      const o = out();
+      [0, 0.09, 0.22].forEach((d, i) => tone(o, "square", 340 - i * 70, 110, 0.05 / (i + 1), 0.07, d));
+      burst(o, "highpass", 2600, 0.7, 0.06, 0.3, 900);
     },
-    boing() {
-      tone("sine", 160, 640, 0.35, 0.5);
-      tone("triangle", 320, 1280, 0.12, 0.45, 0.03);
+    boing(at?: XYZ) {
+      const o = out(at);
+      tone(o, "sine", 160, 640, 0.35, 0.5);
+      tone(o, "triangle", 320, 1280, 0.12, 0.45, 0.03);
     },
     whoosh(duration: number) {
-      burst("bandpass", 300, 1.5, 0.25, duration, 90);
+      burst(out(), "bandpass", 300, 1.5, 0.25, duration, 90);
     },
     close() {
       master?.disconnect();

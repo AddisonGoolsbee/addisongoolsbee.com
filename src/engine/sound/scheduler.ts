@@ -2,6 +2,7 @@ export interface Rule {
   gap?: number;
   max?: number;
   priority?: number;
+  renew?: boolean;
 }
 
 export interface Voice {
@@ -30,7 +31,12 @@ export class Scheduler {
     this.active(now);
     const prev = this.last.get(id);
     if (prev !== undefined && now - prev < (rule.gap ?? GAP)) return null;
-    if (this.voices.filter((v) => v.id === id).length >= (rule.max ?? MAX)) return null;
+    const same = this.voices.filter((v) => v.id === id);
+    if (same.length >= (rule.max ?? MAX)) {
+      if (!rule.renew) return null;
+      this.voices.splice(this.voices.indexOf(same[0]), 1);
+      same[0].stop();
+    }
     const priority = rule.priority ?? 0;
     if (this.voices.length >= this.cap) {
       const victim = this.voices.reduce<Voice | null>((a, v) => (v.priority < priority && (!a || v.priority < a.priority || (v.priority === a.priority && v.end < a.end)) ? v : a), null);

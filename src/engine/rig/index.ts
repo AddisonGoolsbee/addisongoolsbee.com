@@ -44,6 +44,8 @@ export function createRig(o: RigOptions) {
   const look = new Look({ yaw: o.yaw ?? 0, pitch: o.pitch ?? 0 });
   const controls = new Controls();
   const audio = createWorldAudio();
+  const earRight = new Vector3();
+  audio.listen(() => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
   const cleanups: (() => void)[] = [];
   const hooks: RigHooks[] = [];
   const fov = o.fov ?? 70;

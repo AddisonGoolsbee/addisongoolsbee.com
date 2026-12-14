@@ -302,11 +302,6 @@ const mount: ArcadeMount = (root, host) => {
     newPiece(undefined, false);
   };
 
-  const toggleMute = () => {
-    sound.setMuted(!sound.muted);
-    hud.setMuted(sound.muted);
-  };
-
   const announce = (text: string, seconds: number) => {
     hud.say(text);
     intro = seconds;
@@ -616,7 +611,6 @@ const mount: ArcadeMount = (root, host) => {
     turn,
     exhibit,
     restart,
-    mute: toggleMute,
     again: () => newPiece(),
     press: () => {
       if (!viewing) return false;

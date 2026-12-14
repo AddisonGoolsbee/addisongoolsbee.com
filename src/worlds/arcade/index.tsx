@@ -460,13 +460,7 @@ const Arcade: Component = () => {
       </Show>
       <Show when={!current() && !clawOn()}>
         <div class="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 transition-opacity duration-300 sm:p-5" classList={{ "opacity-0": mode() === "entering" }}>
-          <HomePill
-            scene={() => shell}
-            testid="arcade-home"
-            class="press pointer-events-auto inline-block rounded-full bg-moonlit px-4 py-2 text-base font-bold text-ink hover:scale-105 2xl:px-6 2xl:py-3 2xl:text-xl"
-          >
-            ← Home
-          </HomePill>
+          <HomePill scene={() => shell} testid="arcade-home" />
         </div>
         <Scores />
       </Show>

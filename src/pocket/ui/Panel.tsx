@@ -1,8 +1,8 @@
 import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
 import { POCKET_NAME, pocketName } from "../name";
 import { pocket } from "..";
-import { anchor, bubble, closeFree, pouchEl, say, setOpened, setUniverse, snapshot } from "../live";
-import { isMuted, setMuted, sounds } from "./sound";
+import { bubble, closeFree, pouchEl, say, setOpened, setUniverse, snapshot } from "../live";
+import { sounds } from "./sound";
 import { addModel, addView, thumb } from "./stage";
 
 interface Drag {
@@ -24,7 +24,6 @@ export default function Panel(props: { payoff: string }) {
   const [over, setOver] = createSignal<string | null>(null);
   const [wiping, setWiping] = createSignal(false);
   const [wobble, setWobble] = createSignal<{ ids: string[]; n: number }>({ ids: [], n: 0 });
-  const muted = isMuted;
   const cells = new Map<string, HTMLElement>();
   let panel!: HTMLDivElement;
   let grid!: HTMLDivElement;
@@ -185,13 +184,10 @@ export default function Panel(props: { payoff: string }) {
     return <div class="pk-ghost" ref={slot} data-testid="pocket-ghost" aria-hidden="true" />;
   };
 
-  const toggleMute = () => setMuted(!muted());
-
   return (
     <div
       ref={panel}
-      class="pk-panel"
-      classList={{ "pk-panel-tr": anchor() === "tr", "pk-panel-bl": anchor() === "bl" }}
+      class="pk-panel pk-panel-bl"
       data-testid="pocket-panel"
       style={{ "--pk-cols": cols(), "--pk-w": `${Math.max(300, cols() * 110 + (cols() - 1) * 8 + 24)}px` }}
       role="dialog"
@@ -204,9 +200,6 @@ export default function Panel(props: { payoff: string }) {
           <b>{pad(snapshot().count)}</b>
           <span>found</span>
         </div>
-        <button type="button" class="pk-icon" aria-label={muted() ? "Sound on" : "Sound off"} aria-pressed={muted()} onClick={toggleMute}>
-          {muted() ? "♪̸" : "♪"}
-        </button>
         <button type="button" class="pk-icon" data-testid="pocket-close" aria-label="Close" onClick={() => setOpened(false)}>
           ×
         </button>

@@ -3,7 +3,7 @@ import { CharacterController, Grabber, convexObject, sphere, type Body } from ".
 import { Controls, Look, bindLook, createTouchControls } from "../../engine/look";
 import { createInteract } from "../../engine/interact";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../engine/style";
-import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
+import { createJug, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { PLACES_DELAY, PLACES_ITEM, PLACES_PLACE, PLACES_UNLOCK, registerPlaces } from "../../pocket/places";
@@ -80,6 +80,8 @@ export function createLost(o: LostOptions) {
   const built = buildScene({ bigger });
   scene.add(built.root);
   const sound = createSound();
+  const earRight = new Vector3();
+  sound.listen(() => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
   const star = newStar();
   star.visible = bigger;
   const arc = rainbow();
@@ -288,7 +290,7 @@ export function createLost(o: LostOptions) {
   const offImpact = world.onImpact((imp) => {
     if (jugs.has(names.get(imp.a) ?? "") || jugs.has(names.get(imp.b) ?? "")) return;
     const mass = Math.min(imp.a.dynamic ? imp.a.mass : 60, imp.b.dynamic ? imp.b.mass : 60);
-    sound.impact(imp.speed, mass);
+    sound.impact(imp.speed, mass, imp.point);
   });
 
   let voidZ = bigger ? VOID.far : VOID.near;
@@ -483,10 +485,6 @@ export function createLost(o: LostOptions) {
   return {
     probe,
     drop: () => grabber.release(),
-    setMuted(m: boolean) {
-      sound.setMuted(m);
-      setJugMuted(m);
-    },
     dispose() {
       cancelAnimationFrame(raf);
       raf = 0;

@@ -1,5 +1,4 @@
 import { createWorldAudio } from "../../engine/audio";
-import { setJugMuted } from "../../engine/props/jug";
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
@@ -7,7 +6,6 @@ export function createSound() {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
-  let isMuted = false;
   const audio = createWorldAudio();
 
   const ensure = () => {
@@ -15,7 +13,7 @@ export function createSound() {
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = isMuted ? 0 : 0.2;
+    master.gain.value = 0.2;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -30,7 +28,7 @@ export function createSound() {
 
   const tone = (type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0) => {
     ensure();
-    if (!ctx || !master || isMuted) return;
+    if (!ctx || !master) return;
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     o.type = type;
@@ -45,7 +43,7 @@ export function createSound() {
 
   const hiss = (freq: number, to: number, peak: number, decay: number, q = 1) => {
     ensure();
-    if (!ctx || !master || !noise || isMuted) return;
+    if (!ctx || !master || !noise) return;
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = noise;
@@ -85,12 +83,6 @@ export function createSound() {
     crumble: () => hiss(260, 90, 0.12, 0.3),
     click: () => tone("square", 900, 600, 0.05, 0.05),
     petal: (open: boolean) => (open ? (tone("sine", 520, 780, 0.12, 0.25), tone("sine", 780, 1170, 0.07, 0.3, 0.06)) : tone("sine", 240, 200, 0.08, 0.15)),
-    setMuted(m: boolean) {
-      isMuted = m;
-      setJugMuted(m);
-      audio.hold("mute", m);
-      if (master) master.gain.value = m ? 0 : 0.2;
-    },
     hold: (reason: string, on: boolean) => audio.hold(reason, on),
     dispose() {
       master?.disconnect();

@@ -60,7 +60,7 @@ export function createLayer(ctx: AudioContext, out: AudioNode): Layer & { preloa
       const asked = performance.now();
       void load(url).then((b) => {
         if (performance.now() - asked > 250) return;
-        voice(url, { gap: 0.03, max: 3, priority: 1 }, (v, _out, t) => v.buffer(t, b, o.gain ?? 0.5, o.rate ?? 1));
+        voice(url, { gap: 0.03, max: 3, priority: 1, renew: true }, (v, _out, t) => v.buffer(t, b, o.gain ?? 0.5, o.rate ?? 1));
       });
     },
     preload(url: string, buffer: Promise<AudioBuffer>) {

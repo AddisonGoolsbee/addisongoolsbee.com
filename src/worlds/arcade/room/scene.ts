@@ -3,6 +3,7 @@ import { CharacterController, Grabber, TriMesh, World, box, planet, sphere, unif
 import { Controls, Look, bindLook, createTouchControls } from "../../../engine/look";
 import { createInteract } from "../../../engine/interact";
 import { holdAudio } from "../../../engine/audio";
+import { sfx } from "../../../engine/sound";
 import { createRenderer, disposeShared, disposeTree, fit, moonlight } from "../../../engine/style";
 import type { Handoff } from "../../../engine/handoff";
 import { absolute, frameOf, relative, type V3 } from "../../../engine/portals";
@@ -180,7 +181,7 @@ export function createRoom(o: RoomOptions) {
   world.add(sign.sign);
 
   const claw = buildClaw({ physics, interact, world, scene, kit, sound, walking, enter: () => enterClaw() });
-  const freight = createFreight({ physics, world, scene, lock: kit.parts.lock.clone(), open: () => edgeOpen("freight", "arcade"), rattle: () => sound.buzz() });
+  const freight = createFreight({ physics, world, scene, lock: kit.parts.lock.clone(), open: () => edgeOpen("freight", "arcade"), rattle: () => sfx("locked.rattle") });
   world.updateMatrixWorld(true);
 
   const reflection = world.clone();
@@ -322,7 +323,7 @@ export function createRoom(o: RoomOptions) {
           label: "Locked",
           act: () => {
             cabinets.get(i)!.rattle(time);
-            sound.buzz();
+            sfx("locked.sputter");
           },
           enabled: () => walking() && front() && cabinets.get(i)!.veiled,
         }),

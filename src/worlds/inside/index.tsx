@@ -15,7 +15,6 @@ const InsideWorld = () => {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [status, setStatus] = createSignal<InsideStatus>({ phase: "play", held: "", under: false, cap: 0, seal: true, open: false, grounded: false });
   const [touch, setTouch] = createSignal(window.matchMedia("(pointer: coarse)").matches);
-  const [muted, setMuted] = createSignal(false);
   const [fade, setFade] = createSignal({ color: "#05070f", opacity: reduced || arrival ? 0 : 1, ms: 0 });
 
   onMount(() => {
@@ -66,23 +65,8 @@ const InsideWorld = () => {
       />
       <div class="absolute top-4 left-4 right-4 flex items-center gap-3 pointer-events-none">
         <span class="pointer-events-auto" on:pointerdown={stop}>
-          <HomePill scene={() => root} testid="inside-home" class="press inline-block rounded-full bg-moonlit-hi text-ink px-4 py-2 text-base font-semibold">
-            ← Home
-          </HomePill>
+          <HomePill scene={() => root} testid="inside-home" />
         </span>
-        <button
-          type="button"
-          data-testid="inside-mute"
-          aria-pressed={muted()}
-          class="press pointer-events-auto ml-auto mr-20 rounded-full bg-night/70 text-starlight px-3 py-2 text-sm ring-1 ring-starlight/10"
-          on:pointerdown={stop}
-          onClick={() => {
-            setMuted(!muted());
-            inside?.setMuted(muted());
-          }}
-        >
-          {muted() ? "Sound off" : "Sound on"}
-        </button>
       </div>
       <Show when={touch() && status().held}>
         <button

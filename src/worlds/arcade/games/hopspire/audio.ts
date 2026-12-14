@@ -3,10 +3,10 @@ import type { Material } from "./terrain";
 
 const VOLUME = 0.2;
 
-export function createSound(muted: boolean) {
+export function createSound() {
   const ctx = new AudioContext();
   const out = ctx.createGain();
-  out.gain.value = muted ? 0 : VOLUME;
+  out.gain.value = VOLUME;
   out.connect(followMute(ctx));
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);
@@ -128,9 +128,6 @@ export function createSound(muted: boolean) {
     },
     spark() {
       for (const [i, f] of [1318.5, 1760, 2349.3].entries()) tone(f, i * 0.07, 0.5, "sine", 0.16, f);
-    },
-    mute(on: boolean) {
-      out.gain.setTargetAtTime(on ? 0 : VOLUME, ctx.currentTime, 0.03);
     },
     suspend() {
       void ctx.suspend();

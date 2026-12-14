@@ -4,7 +4,7 @@ import type { Handoff } from "../../engine/handoff";
 import { createRig } from "../../engine/rig";
 import { createSynth } from "../../engine/rig/synth";
 import { faceted, moonlight, toon, withOutline } from "../../engine/style";
-import { createJug, setJugMuted, type Jug } from "../../engine/props/jug";
+import { createJug, type Jug } from "../../engine/props/jug";
 import { pocket } from "../../pocket";
 import { carryPocket } from "../../pocket/hand";
 import { FAR } from "../../pocket/farPlaces";
@@ -406,11 +406,6 @@ export function createDriveIn(o: DriveInOptions) {
 
   return {
     probe,
-    setMuted(m: boolean) {
-      synth.setMuted(m);
-      backlot.setMuted(m);
-      setJugMuted(m);
-    },
     dispose() {
       offs.forEach((off) => off());
       loose.forEach((l) => l.jug?.dispose());

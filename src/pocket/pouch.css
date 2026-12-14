@@ -18,22 +18,44 @@
   left: max(10px, env(safe-area-inset-left));
   bottom: max(10px, env(safe-area-inset-bottom));
 }
-.pk-tr .pk-corner {
-  right: max(14px, env(safe-area-inset-right));
-  top: 80px;
-  flex-direction: row-reverse;
-}
 @media (min-width: 1536px) {
   .pk-corner {
     zoom: 1.3;
   }
 }
-@media (max-width: 640px) {
-  .pk-tr .pk-corner {
-    top: 68px;
-    right: 10px;
-    zoom: 0.85;
+.pk-speaker {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 3px solid var(--c-ink);
+  border-radius: 999px;
+  background: var(--c-moonlit);
+  color: var(--c-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.3s var(--spring);
+  animation: pk-pop 0.6s var(--spring) both;
+}
+.pk-speaker svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.pk-speaker:focus-visible {
+  outline: 3px solid var(--c-gold);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pk-speaker:hover {
+    transform: translateY(-3px) scale(1.05) rotate(-2deg);
   }
+}
+.pk-speaker:active {
+  transform: translateY(1px) scale(0.94);
+  transition-duration: 0.1s;
 }
 .pk-pouch {
   animation: pk-pop 0.6s var(--spring) both;
@@ -215,17 +237,12 @@
   border-bottom-left-radius: 4px;
   transform-origin: 10% 100%;
 }
-.pk-tr .pk-bubble {
-  right: 4px;
-  top: 68px;
-  border-top-right-radius: 4px;
-  transform-origin: 90% 0%;
-}
 @keyframes pk-bubble {
   from { opacity: 0; transform: scale(0.4); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pk-pouch,
+  .pk-speaker,
   .pk-bob,
   .pk-wobble,
   .pk-held,

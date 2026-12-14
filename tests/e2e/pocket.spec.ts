@@ -77,7 +77,6 @@ test.describe("the pocket", () => {
     expect(box.width).toBeLessThanOrEqual(64);
     expect(box.x).toBeLessThan(40);
     expect(box.y + box.height).toBeGreaterThan(900 - 80);
-    await expect(host(page)).toHaveAttribute("data-anchor", "bl");
     expect(await threeLoaded(page)).toBe(false);
     await pouch(page).click();
     await expect(page.getByTestId("pocket-panel")).toBeVisible();
@@ -249,15 +248,14 @@ test.describe("the pocket", () => {
     await expect(host(page)).toHaveAttribute("data-count", "0");
   });
 
-  test("moves to the top right in a world, hides on past versions and cleans up after itself", async ({ page }) => {
+  test("keeps its corner in a world, hides on past versions and cleans up after itself", async ({ page }) => {
     await page.goto("/pocket-test");
     await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["lint"], found: ["lint"], held: null })));
     await page.goto("/arcade");
-    await expect(host(page)).toHaveAttribute("data-anchor", "tr");
     await expect(host(page)).toHaveAttribute("data-world", "arcade");
     const box = (await pouch(page).boundingBox())!;
-    expect(box.x + box.width).toBeGreaterThan(1440 - 90);
-    expect(box.y).toBeGreaterThan(60);
+    expect(box.x).toBeLessThan(40);
+    expect(box.y + box.height).toBeGreaterThan(900 - 80);
     await pouch(page).click();
     await expect(page.getByTestId("pocket-stage")).toHaveCount(1);
     await page.getByTestId("pocket-close").click();
@@ -265,7 +263,6 @@ test.describe("the pocket", () => {
     await page.getByTestId("arcade-home").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(host(page)).toHaveAttribute("data-world", "home");
-    await expect(host(page)).toHaveAttribute("data-anchor", "bl");
     await page.goto("/v1_2");
     await expect(page.locator("[data-testid=pocket]")).toHaveCount(0);
   });

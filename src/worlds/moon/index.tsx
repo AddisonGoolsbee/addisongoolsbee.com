@@ -1,12 +1,11 @@
 import { useNavigate } from "@solidjs/router";
-import { createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
+import { createSignal, For, onCleanup, onMount, type Component } from "solid-js";
 import HomePill from "../../components/HomePill";
 import { leave, take } from "../../engine/handoff";
 import { attachPlace, detachPlace, realmCanvas, realmHost, realmOn } from "../../engine/realm";
 import { REALM_CONFIG } from "../realm";
 import type { Hud } from "./engine";
-import { loadHere, loadMuted, storeMuted } from "./save";
-import type { Sound } from "./sound";
+import { loadHere } from "./save";
 
 interface Toast {
   id: number;
@@ -17,15 +16,6 @@ interface Toast {
 
 const TITLE = "The moon | Addison Goolsbee";
 
-const Speaker = (props: { muted: boolean }) => (
-  <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
-    <Show when={!props.muted} fallback={<path d="M16 9.5l5 5M21 9.5l-5 5" />}>
-      <path d="M16 9a4.5 4.5 0 0 1 0 6M18.6 6.5a8 8 0 0 1 0 11" />
-    </Show>
-  </svg>
-);
-
 const Moon: Component = () => {
   const navigate = useNavigate();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -34,21 +24,12 @@ const Moon: Component = () => {
   const resumed = !handoff && !walkedIn && !!loadHere();
   const [toasts, setToasts] = createSignal<Toast[]>([]);
   const [fade, setFade] = createSignal({ color: "#05070f", opacity: reducedMotion || handoff || walkedIn ? 0 : 1, ms: 900 });
-  const [muted, setMuted] = createSignal(loadMuted());
   const [title, setTitle] = createSignal(!handoff && !walkedIn && !resumed);
   let root!: HTMLDivElement;
   const timers: number[] = [];
   const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
   let toastId = 0;
-  let sound: Sound | null = null;
   const previousTitle = document.title;
-
-  const toggleMute = () => {
-    const next = !muted();
-    setMuted(next);
-    storeMuted(next);
-    sound?.setMuted(next);
-  };
 
   const dropToast = (id: number) => {
     setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
@@ -68,32 +49,17 @@ const Moon: Component = () => {
       },
       fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
       started: () => setTitle(false),
-      connect(s) {
-        sound = s;
-        s.setMuted(muted());
-      },
     };
     attachPlace(REALM_CONFIG, "moon", navigate, hud, handoff);
     if (!handoff && !walkedIn) requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : resumed ? 600 : 1100 }));
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (e.code === "KeyM") toggleMute();
-    };
-    window.addEventListener("keydown", onKey);
     onCleanup(() => {
-      window.removeEventListener("keydown", onKey);
       timers.forEach(clearTimeout);
       detachPlace("moon");
-      sound = null;
       document.title = previousTitle;
     });
   });
 
   const stop = (e: Event) => e.stopPropagation();
-  const unfocus = (e: MouseEvent) => {
-    if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
-  };
-  const pill = "press pointer-events-auto rounded-full font-semibold shadow-[0_2px_0_rgba(5,7,15,0.35),0_0_0_2px_rgba(5,7,15,0.35)]";
 
   return (
     <div ref={root} data-testid="moon-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>
@@ -104,22 +70,7 @@ const Moon: Component = () => {
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
-        <HomePill scene={() => realmHost()!} testid="moon-home" class={`${pill} bg-moonlit text-ink px-4 py-2 text-base 2xl:px-6 2xl:py-3 2xl:text-xl`}>
-          ← Home
-        </HomePill>
-        <button
-          type="button"
-          data-testid="moon-mute"
-          aria-pressed={muted()}
-          aria-label={muted() ? "Unmute sound" : "Mute sound"}
-          onClick={(e) => {
-            unfocus(e);
-            toggleMute();
-          }}
-          class={`${pill} bg-night/90 text-starlight w-10 h-10 flex items-center justify-center ring-1 ring-starlight/30`}
-        >
-          <Speaker muted={muted()} />
-        </button>
+        <HomePill scene={() => realmHost()!} testid="moon-home" />
       </div>
 
       <div class="absolute top-32 sm:top-24 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-4" aria-live="polite">

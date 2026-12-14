@@ -178,7 +178,6 @@ export function* buildIllusions(o: IllusionsOptions) {
         if (s) for (const k in s) d[`il${k[0].toUpperCase()}${k.slice(1)}`] = String(s[k]);
       }
     },
-    setMuted: (m: boolean) => synth.setMuted(m),
   };
 }
 

@@ -147,3 +147,40 @@ test("travelling to the projects sphere swooshes, lands with a chime, and its ti
   await page.keyboard.press("r");
   await expectFired(page, "view.reset");
 });
+
+test.describe("a fresh visitor", () => {
+  test.use({ access: "none" });
+
+  test("the one speaker sits in the pocket corner in every place, and the way home never moves", async ({ page }) => {
+    const speaker = page.getByTestId("sound-toggle");
+    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+    await openHome(page);
+    await page.mouse.click(10, 500);
+    const alone = await box("sound-toggle");
+    expect(alone.x).toBeLessThan(30);
+    expect(alone.y + alone.height).toBeGreaterThan(page.viewportSize()!.height - 40);
+    await expect(page.getByTestId("pocket")).toHaveCount(0);
+    await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["lint"], found: ["lint"], held: null })));
+    const spots: number[][] = [];
+    for (const [path, home] of [
+      ["/", null],
+      ["/projects", "projects-home"],
+    ] as const) {
+      await page.goto(path);
+      await page.keyboard.press("Shift");
+      await expect(speaker).toBeVisible();
+      await page.waitForTimeout(700);
+      const s = await box("sound-toggle");
+      const p = await box("pocket-pouch");
+      expect(s.x).toBeGreaterThan(p.x + p.width - 2);
+      expect(Math.abs(s.y + s.height / 2 - (p.y + p.height / 2))).toBeLessThan(4);
+      spots.push([Math.round(p.x), Math.round(p.y), Math.round(s.x), Math.round(s.y)]);
+      if (home) {
+        const h = await box(home);
+        spots.push([Math.round(h.x), Math.round(h.y)]);
+      }
+    }
+    expect(spots[1]).toEqual(spots[0]);
+    expect(spots[2]).toEqual([20, 20]);
+  });
+});

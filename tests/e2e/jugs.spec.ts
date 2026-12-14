@@ -105,7 +105,7 @@ const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.righ
 test("the HUD leaves the pocket corner clear and grows with a big screen", async ({ page }) => {
   await open(page);
   await ready(page);
-  const ids = ["jugs-pieces", "jugs-stats", "jugs-restart", "jugs-mute", "jugs-rotate", "jugs-exhibit"];
+  const ids = ["jugs-pieces", "jugs-stats", "jugs-restart", "jugs-rotate", "jugs-exhibit"];
   const heights: number[] = [];
   for (const size of [
     { width: 390, height: 844 },
@@ -124,7 +124,7 @@ test("the HUD leaves the pocket corner clear and grows with a big screen", async
     }
     heights.push((await page.getByTestId("jugs-exhibit").boundingBox())!.height);
   }
-  expect(heights[4]).toBeGreaterThan(heights[2] * 1.5);
+  await expect.poll(async () => (await page.getByTestId("jugs-exhibit").boundingBox())!.height).toBeGreaterThan(heights[2] * 1.5);
 });
 
 test("arrow keys aim the jug", async ({ page }) => {
@@ -135,7 +135,7 @@ test("arrow keys aim the jug", async ({ page }) => {
   await page.keyboard.up("ArrowLeft");
 });
 
-test("a piece can be started over and the sound muted", async ({ page }) => {
+test("a piece can be started over", async ({ page }) => {
   await open(page);
   const restart = page.getByTestId("jugs-restart");
   await expect(restart).toBeDisabled();
@@ -145,11 +145,6 @@ test("a piece can be started over and the sound muted", async ({ page }) => {
   await expect(jugs(page)).toHaveAttribute("data-placed", "0");
   await expect(jugs(page)).toHaveAttribute("data-phase", "aim");
   await expect(page.getByText("Piece No. 1", { exact: true })).toBeVisible();
-  const mute = page.getByTestId("jugs-mute");
-  await mute.click();
-  await expect(mute).toHaveAttribute("data-muted", "true");
-  await page.keyboard.press("m");
-  await expect(mute).toHaveAttribute("data-muted", "false");
 });
 
 async function judge(page: Page, tap: boolean) {
@@ -266,6 +261,9 @@ test.describe("on a phone", () => {
     const box = (await canvas(page).boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.5);
     await expect(jugs(page)).toHaveAttribute("data-placed", "1");
+    const speaker = await page.getByTestId("sound-toggle").evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+    for (const id of ["jugs-restart", "jugs-rotate", "jugs-exhibit"])
+      expect(overlaps(await page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect), speaker), id).toBe(false);
     await page.setViewportSize({ width: 844, height: 390 });
     await ready(page);
     await expect(rotate).toBeInViewport();

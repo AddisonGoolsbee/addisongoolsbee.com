@@ -45,8 +45,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 };
 
 const ICON = {
-  sound: "M5 9h3l5-4v14l-5-4H5V9Zm11 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12",
-  mute: "M5 9h3l5-4v14l-5-4H5V9Zm11 1 5 5m0-5-5 5",
   restart: "M5 12a7 7 0 1 0 2.1-5M5 4v4h4",
 };
 
@@ -66,7 +64,6 @@ export class Hud {
   readonly rotate = el("button", `${button} w-14 h-14 bg-moonlit text-ink shadow-float text-2xl grid place-items-center`, "↻");
   readonly exhibit = el("button", `${button} h-14 px-6 bg-gold text-ink shadow-float text-lg`, "Exhibit");
   readonly restart = el("button", `${button} ${tool}`);
-  readonly mute = el("button", `${button} ${tool}`);
   readonly again = el("button", `${button} ${action} bg-gold text-ink`, "Another piece");
   readonly leave = el("button", `${button} ${action} bg-ink/10 text-ink`, "Leave gallery");
   readonly close = el("button", `${button} ${action} bg-turquoise text-moonlit`, "Back to the plinth");
@@ -115,7 +112,7 @@ export class Hud {
     topRight.dataset.testid = "jugs-stats";
     this.top.append(topLeft, topRight);
     const tools = el("div", "flex gap-2");
-    tools.append(this.restart, this.mute);
+    tools.append(this.restart);
     this.overhang.append(this.overhangValue, el("span", "text-xs text-muted ml-1", "overhang"));
     topRight.append(this.height, el("div", "text-xs text-muted", "tallest standing"), this.overhang, this.forecast);
     const actions = el("div", "flex items-center gap-3");
@@ -129,9 +126,7 @@ export class Hud {
     this.restart.setAttribute("aria-label", "Start this piece over");
     this.restart.title = "Start over";
     this.restart.dataset.testid = "jugs-restart";
-    this.mute.dataset.testid = "jugs-mute";
-    this.setMuted(false);
-    for (const b of [this.rotate, this.exhibit, this.restart, this.mute]) b.addEventListener("mousedown", (e) => e.preventDefault());
+    for (const b of [this.rotate, this.exhibit, this.restart]) b.addEventListener("mousedown", (e) => e.preventDefault());
     this.exhibit.dataset.testid = "jugs-exhibit";
     this.again.dataset.testid = "jugs-again";
     this.leave.dataset.testid = "jugs-leave";
@@ -172,7 +167,8 @@ export class Hud {
     const corner = pouchCorner();
     if (!corner) return 0;
     const box = this.el.getBoundingClientRect();
-    return corner.left < box.right && corner.bottom > box.top && corner.top < box.bottom ? box.right - corner.left + POUCH_GAP : 0;
+    const bar = this.top.getBoundingClientRect();
+    return corner.left < box.right && corner.bottom > bar.top && corner.top < bar.bottom ? box.right - corner.left + POUCH_GAP : 0;
   }
 
   private measure() {
@@ -180,12 +176,6 @@ export class Hud {
     this.fade();
   }
 
-  setMuted(muted: boolean) {
-    this.mute.innerHTML = glyph(muted ? ICON.mute : ICON.sound);
-    this.mute.setAttribute("aria-label", muted ? "Unmute" : "Mute");
-    this.mute.title = muted ? "Unmute" : "Mute";
-    this.mute.dataset.muted = String(muted);
-  }
 
   cardLeft() {
     return this.slot.offsetLeft;

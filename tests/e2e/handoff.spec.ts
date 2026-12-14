@@ -47,7 +47,7 @@ test("leave freezes the last rendered frame over the canvas without taking input
 for (const reduced of [false, true]) {
   test(`HomePill zooms the world out into the home body, then goes home${reduced ? " (reduced motion)" : ""}`, async ({ page }) => {
     if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.evaluate(() => window.__harness.mountPill("moon"));
+    await page.evaluate(() => window.__harness.mountPill());
     const pill = page.getByTestId("pill");
     await expect(pill).toHaveAttribute("href", "/");
     await pill.click();

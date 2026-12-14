@@ -277,7 +277,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
     const aMag = accel.length();
     sloshCool -= h;
     if (aMag > 7 && volume > 0.001 && sloshCool <= 0) {
-      sloshSound(Math.min(1, aMag / 40) * Math.min(1, volume / 0.008), volume / JUG.capacity);
+      sloshSound(Math.min(1, aMag / 40) * Math.min(1, volume / 0.008), volume / JUG.capacity, body.position);
       sloshCool = 0.32;
     }
     const rate = capped || volume <= 0 ? 0 : spillRate(lv.d - nL.dot(MOUTH), gm);
@@ -294,7 +294,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
     quiet = false;
     const before = glugPhase;
     glugPhase += h * Math.PI * 2 * (3.2 + 3.4 * (1 - volume / JUG.capacity));
-    if (Math.floor(before / (Math.PI * 2)) !== Math.floor(glugPhase / (Math.PI * 2))) glug(Math.min(1, rate / 0.0015), volume / JUG.capacity);
+    if (Math.floor(before / (Math.PI * 2)) !== Math.floor(glugPhase / (Math.PI * 2))) glug(Math.min(1, rate / 0.0015), volume / JUG.capacity, body.position);
     const pulse = Math.max(0, Math.sin(glugPhase));
     const dv = Math.min(volume, rate * (0.3 + 2.8 * pulse * pulse) * h);
     origin(mouthW).add(tmp.copy(MOUTH).applyQuaternion(body.quaternion));
@@ -367,7 +367,7 @@ export function createJug(world: World, scene: Object3D, o: JugOptions) {
     if (imp.a !== body && imp.b !== body) return;
     if (clock - lastClunk < 0.06) return;
     lastClunk = clock;
-    clunk(imp.speed, volume / JUG.capacity);
+    clunk(imp.speed, volume / JUG.capacity, imp.point);
   });
 
   return {

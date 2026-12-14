@@ -25,25 +25,6 @@
   bottom: 82px;
   transform-origin: 26px calc(100% + 40px);
 }
-.pk-panel-tr {
-  right: 84px;
-  top: 80px;
-  max-height: min(560px, calc(100dvh - 96px));
-  transform-origin: calc(100% + 30px) 30px;
-}
-@media (max-width: 640px) {
-  .pk-panel-tr {
-    right: 10px;
-    top: 134px;
-    max-height: calc(100dvh - 146px);
-    transform-origin: calc(100% - 30px) -40px;
-  }
-}
-@media (max-width: 640px) and (pointer: coarse) {
-  .pk-panel-tr {
-    max-height: max(240px, calc(100dvh - 344px));
-  }
-}
 @keyframes pk-panel-in {
   from {
     opacity: 0;

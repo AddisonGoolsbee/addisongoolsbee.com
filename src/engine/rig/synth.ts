@@ -1,3 +1,5 @@
+import { placeSound, type XYZ } from "../audio";
+
 export interface ToneOptions {
   dur?: number;
   type?: OscillatorType;
@@ -5,6 +7,7 @@ export interface ToneOptions {
   to?: number;
   attack?: number;
   at?: number;
+  from?: XYZ;
 }
 
 export interface NoiseOptions {
@@ -14,6 +17,7 @@ export interface NoiseOptions {
   to?: number;
   q?: number;
   at?: number;
+  from?: XYZ;
 }
 
 export interface Drone {
@@ -55,7 +59,8 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
 
   return {
     tone(freq: number, o: ToneOptions = {}) {
-      const b = bus();
+      const near = bus();
+      const b = near && placeSound(near, o.from);
       if (!b) return;
       const ctx = b.context as AudioContext;
       const t = ctx.currentTime + (o.at ?? 0);
@@ -71,7 +76,8 @@ export function createSynth(source: { readonly ctx: AudioContext | null }, volum
       osc.stop(t + dur + 0.05);
     },
     noise(o: NoiseOptions = {}) {
-      const b = bus();
+      const near = bus();
+      const b = near && placeSound(near, o.from);
       if (!b) return;
       const ctx = b.context as AudioContext;
       const t = ctx.currentTime + (o.at ?? 0);

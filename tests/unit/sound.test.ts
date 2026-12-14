@@ -28,6 +28,14 @@ describe("scheduler", () => {
     expect(s.admit("later", 2, 1)).not.toBeNull();
   });
 
+  it("lets a renewing sound at its cap replace its oldest copy, so a fourth honk still sounds", () => {
+    const s = new Scheduler();
+    const stopped: number[] = [];
+    for (let i = 0; i < 3; i++) expect(s.admit("honk", i * 0.5, 3.5, { max: 3, renew: true }, () => stopped.push(i))).not.toBeNull();
+    expect(s.admit("honk", 1.6, 3.5, { max: 3, renew: true })).not.toBeNull();
+    expect(stopped).toEqual([0]);
+  });
+
   it("frees a slot when a voice ends", () => {
     const s = new Scheduler(1);
     const v = s.admit("a", 0, 1)!;
@@ -47,7 +55,7 @@ describe("scale", () => {
 });
 
 describe("cues", () => {
-  it("every cue builds and stays quiet", () => {
+  it("every cue builds and stays quiet, the high five explosion alone loud", () => {
     const ctx = new FakeContext() as unknown as AudioContext;
     const peaks: number[] = [];
     const out = ctx.createGain();
@@ -57,7 +65,7 @@ describe("cues", () => {
         const fn = target[key as keyof typeof target];
         if (typeof fn !== "function") return fn;
         return (...args: number[]) => {
-          const gain = key === "air" ? args[3] : key === "glide" ? args[3] : key === "buffer" ? args[2] : args[2];
+          const gain = key === "air" || key === "glide" ? args[3] : key === "noise" ? args[4] : args[2];
           peaks.push(gain);
           return (fn as (...a: number[]) => number).apply(target, args);
         };
@@ -65,13 +73,14 @@ describe("cues", () => {
     });
     let n = 0;
     for (const [id, cue] of Object.entries(CUES)) {
+      peaks.length = 0;
       const end = cue.play(spy, 1, { speed: 4000, value: 3 }, () => 0.5);
       expect(end, id).toBeGreaterThan(1);
       expect(end, id).toBeLessThan(3);
+      expect(Math.max(...peaks), id).toBeLessThanOrEqual(id === "face.explode" ? 0.4 : 0.16);
       n++;
     }
     expect(n).toBeGreaterThan(30);
-    expect(Math.max(...peaks)).toBeLessThanOrEqual(0.16);
   });
 });
 

@@ -10,7 +10,6 @@ export interface Handlers {
   turn(dir: number): void;
   exhibit(): void;
   restart(): void;
-  mute(): void;
   again(): void;
   leave(): void;
   unlock(): void;
@@ -82,10 +81,6 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
       const key = keyOf(e);
       on.unlock();
       if (key === "Escape") return on.leave();
-      if (key === "m") {
-        e.preventDefault();
-        return on.mute();
-      }
       if (on.judged()) {
         if (!onButton && (key === "Enter" || key === " ")) {
           e.preventDefault();
@@ -109,7 +104,6 @@ export function bindInput(canvas: HTMLCanvasElement, hud: Hud, keys: Set<string>
   document.addEventListener("visibilitychange", () => on.visible(!document.hidden), opts);
   hud.rotate.addEventListener("click", () => on.turn(1), opts);
   hud.restart.addEventListener("click", on.restart, opts);
-  hud.mute.addEventListener("click", on.mute, opts);
   hud.exhibit.addEventListener("click", on.exhibit, opts);
   hud.again.addEventListener("click", on.again, opts);
   hud.leave.addEventListener("click", on.leave, opts);

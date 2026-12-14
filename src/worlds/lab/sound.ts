@@ -1,10 +1,9 @@
-import { createWorldAudio } from "../../engine/audio";
+import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 
 export function createSound() {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
-  let muted = false;
   let last = 0;
   const audio = createWorldAudio();
 
@@ -13,7 +12,7 @@ export function createSound() {
     if (!shared || ctx === shared) return;
     ctx = shared;
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.5;
+    master.gain.value = 0.5;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -24,9 +23,11 @@ export function createSound() {
     unlock() {
       ensure();
     },
-    impact(speed: number, mass: number) {
+    listen: (source: () => Ear) => audio.listen(source),
+    impact(speed: number, mass: number, at?: XYZ) {
       ensure();
-      if (!ctx || !master || !noise || muted) return;
+      const out = master && audio.place(master, at);
+      if (!ctx || !master || !noise || !out) return;
       const now = ctx.currentTime;
       if (now - last < 0.035) return;
       last = now;
@@ -38,12 +39,12 @@ export function createSound() {
       band.Q.value = 2.5;
       const gain = ctx.createGain();
       gain.gain.value = Math.min(0.35, (speed / 12) ** 1.4);
-      src.connect(band).connect(gain).connect(master);
+      src.connect(band).connect(gain).connect(out);
       src.start(now);
     },
     whoosh() {
       ensure();
-      if (!ctx || !master || muted) return;
+      if (!ctx || !master) return;
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       osc.type = "triangle";
@@ -56,11 +57,6 @@ export function createSound() {
       osc.connect(gain).connect(master);
       osc.start(now);
       osc.stop(now + 0.75);
-    },
-    setMuted(m: boolean) {
-      muted = m;
-      audio.hold("mute", m);
-      if (master) master.gain.setTargetAtTime(m ? 0 : 0.5, master.context.currentTime, 0.03);
     },
     suspend() {
       audio.hold("pause", true);

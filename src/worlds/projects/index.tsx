@@ -248,14 +248,7 @@ const Projects: Component = () => {
       />
 
       <header class="pj-in absolute top-0 inset-x-0 z-20 flex items-start gap-2 sm:gap-3 p-3 sm:p-5 pointer-events-none">
-        <HomePill
-          scene={() => root}
-          testid="projects-home"
-          class="press paper pointer-events-auto shrink-0 flex items-center gap-1.5 rounded-full pl-3 pr-4 py-2 font-display font-medium text-ink"
-        >
-          <svg viewBox="0 0 20 20" class="w-4 h-4" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          <span class="max-[359px]:sr-only">Home</span>
-        </HomePill>
+        <HomePill scene={() => root} testid="projects-home" />
         <div class="sheet min-w-0 rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2">
           <h1 class="font-display font-semibold text-xl sm:text-2xl leading-none">Projects</h1>
           <p data-testid="projects-totals" class="text-xs font-semibold text-moonlit/75 mt-1 truncate">{totals}</p>
