@@ -63,7 +63,9 @@ export class Hand {
   private async send(type: "touchStart" | "touchMove" | "touchEnd", id: number, x: number, y: number) {
     if (type === "touchEnd") this.fingers.delete(id);
     else this.fingers.set(id, { x, y });
-    await this.cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [...this.fingers].map(([fid, p]) => ({ id: fid, ...p })) });
+    const touchPoints = [...this.fingers].map(([fid, p]) => ({ id: fid, ...p }));
+    // CDP ends every finger on touchEnd; lifting one of several is a touchMove without it
+    await this.cdp.send("Input.dispatchTouchEvent", { type: type === "touchEnd" && touchPoints.length ? "touchMove" : type, touchPoints });
   }
 
   async state() {
