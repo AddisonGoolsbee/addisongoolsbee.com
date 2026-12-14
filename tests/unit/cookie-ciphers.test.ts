@@ -43,7 +43,7 @@ describe("a chained word", () => {
 
   it("every cookie after the first waits for the one before", () => {
     const cookies = secrets.filter((s) => s.id.startsWith("cookie-"));
-    expect(cookies.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `cookie-${n}`));
+    expect(cookies.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `cookie-${n}`));
     cookies.forEach((s, i) => expect(s.after).toBe(i ? `cookie-${i}` : undefined));
   });
 });
