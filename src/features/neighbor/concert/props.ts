@@ -23,7 +23,7 @@ const UP = new Vector3(0, 1, 0);
 const BUDS = 10;
 const STAGE_H = 0.16;
 const LIGHTS = 3;
-const POST = 1.05;
+const POST = 1.15;
 
 function flower(): BufferGeometry {
   const parts: BufferGeometry[] = [];
@@ -138,19 +138,19 @@ export function buildProps(spot: Spot, wall: Wall, toward: Vector3, world: World
   glow.emissiveIntensity = 0;
   const ahead = new Vector3(toward.x - spot.position.x, 0, toward.z - spot.position.z).normalize();
   const beside = new Vector3().crossVectors(UP, ahead);
-  const base = spot.position.clone().addScaledVector(ahead, radius - 0.2).addScaledVector(beside, 0.6).setY(STAGE_H);
-  const top = base.clone().setY(STAGE_H + POST);
+  const base = spot.position.clone().addScaledVector(ahead, Math.min(spot.radius - 0.15, radius + 0.35)).addScaledVector(beside, 0.75).setY(0);
+  const top = base.clone().setY(POST);
   const iron = mix("ink", "dusk", 0.35);
   const post: BufferGeometry[] = [
     part(lathe([[0, 0], [0.11, 0], [0.12, 0.025], [0.07, 0.05], [0.03, 0.07], [0, 0.07]], 8), iron, { at: base }),
-    part(rod(0.022, POST, 6), iron, { at: base.clone().setY(STAGE_H + POST / 2) }),
-    part(chamferBox(0.56, 0.035, 0.05, 0.01), iron, { at: top, rot: [0, Math.atan2(-beside.z, beside.x), 0] }),
+    part(rod(0.022, POST, 6), iron, { at: base.clone().setY(POST / 2) }),
+    part(chamferBox(0.5, 0.035, 0.05, 0.01), iron, { at: top, rot: [0, Math.atan2(-beside.z, beside.x), 0] }),
   ];
   const globes: BufferGeometry[] = [];
   for (let i = 0; i < LIGHTS; i++) {
-    const p = top.clone().addScaledVector(beside, (i - (LIGHTS - 1) / 2) * 0.22).setY(top.y + 0.015);
+    const p = top.clone().addScaledVector(beside, (i - (LIGHTS - 1) / 2) * 0.2).setY(top.y + 0.015);
     post.push(part(lathe([[0, 0], [0.035, 0], [0.04, 0.02], [0, 0.03]], 8), iron, { at: p }));
-    globes.push(part(lathe([[0, 0], [0.05, 0.01], [0.065, 0.06], [0.05, 0.11], [0, 0.125]], 8), rgb("cream"), { at: p.clone().setY(p.y + 0.025) }));
+    globes.push(part(lathe([[0, 0], [0.04, 0.008], [0.052, 0.048], [0.04, 0.088], [0, 0.1]], 8), rgb("cream"), { at: p.clone().setY(p.y + 0.025) }));
   }
   group.add(withOutline(new Mesh(assemble(post), mat)));
   const lamps = withOutline(new Mesh(assemble(globes), glow));
