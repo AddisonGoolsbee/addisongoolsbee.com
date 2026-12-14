@@ -10,7 +10,7 @@ import { PUFFBALL, SQUALL, WICK } from "../layout";
 const C = SQUALL.center;
 const R = SQUALL.radius;
 const HOST = toward(SQUALL.center, PUFFBALL.center);
-export const STORM = { normal: perpendicular(HOST, dir(1, 0, 0)), islands: 8, low: 1.6, high: 9, window: 0.55, speed: (2 * Math.PI) / 48, size: 3, thick: 0.5, eye: 3.2, gap: 7.4, range: 5.6, pier: 3.4, off: 3.3, reach: 30 };
+export const STORM = { normal: perpendicular(HOST, dir(1, 0, 0)), islands: 8, low: 1.6, high: 9, window: 0.55, speed: (2 * Math.PI) / 48, size: 3.6, thick: 0.5, eye: 3.2, gap: 7.4, range: 5.6, pier: 3.4, off: 3.7, reach: 30 };
 const U = HOST.clone().negate();
 const V = STORM.normal.clone().cross(U).normalize();
 
@@ -55,7 +55,7 @@ const PIER_UP = ringDir(Math.PI).applyAxisAngle(tangent(Math.PI), STORM.off / (R
 export const PIER: Spot = { at: C.clone().addScaledVector(PIER_UP, R + STORM.low + STORM.thick / 2), up: PIER_UP };
 const across = (s: Spot, metres: number): Spot => ({ at: s.at.clone().addScaledVector(tangent(Math.PI), metres), up: s.up.clone() });
 const EYE_UP = ringDir(0);
-export const ARENA = { home: EYE_UP.clone().applyAxisAngle(STORM.normal, 0.9), check: EYE_UP.clone().negate().applyAxisAngle(STORM.normal, 0.4) };
+export const ARENA = { home: EYE_UP.clone().applyAxisAngle(STORM.normal, 0.9), check: EYE_UP.clone().negate() };
 
 export const squall: Planet = {
   id: "squall",
@@ -75,7 +75,10 @@ export const squall: Planet = {
     orient(pier, PIER);
     pier.quaternion.copy(frameQuaternion(PIER.up, tangent(Math.PI)));
     b.add(pier);
-    b.arrival(b.spot("puffball", across(PIER, -1.1)));
+    const dock = b.spot("puffball", across(PIER, -1.1));
+    const arrival: Spot = { at: dock.at.clone(), up: dock.up.clone() };
+    b.arrival(arrival);
+    const eyeSpot = on(EYE, STORM.eye, ARENA.check);
     b.bloom({ id: "squall-back", pad: across(PIER, 1.1), to: "puffball:squall", tint: "plum" });
     b.spot("wick", { at: PIER.at.clone().addScaledVector(STORM.normal, 1.2), up: PIER.up.clone() });
 
@@ -140,7 +143,6 @@ export const squall: Planet = {
     ring.position.copy(EYE);
     ring.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), STORM.normal);
     b.add(ring);
-    b.checkpoint(on(EYE, STORM.eye, ARENA.check));
     b.bloom({ id: "squall-home", pad: on(EYE, STORM.eye, toward(EYE, WICK.center)), to: "wick:squall", tint: "lagoon" });
 
     const piece = b.piece("squall", "Squall", on(EYE, STORM.eye, ARENA.home));
@@ -192,6 +194,10 @@ export const squall: Planet = {
       const ground = ch.grounded ? ch.ground?.body : null;
       riding = islands.findIndex((x) => x === ground);
       const here = b.world.zoneAt(ch.body.position)?.name === "squall-eye";
+      if (here && ch.grounded) {
+        arrival.at.copy(eyeSpot.at);
+        arrival.up.copy(eyeSpot.up);
+      }
       glower.step(h, ch.feet, here);
       if (glower.mode === "gone" && !spent) {
         spent = true;
