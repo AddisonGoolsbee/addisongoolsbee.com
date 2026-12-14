@@ -8,11 +8,15 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { HONEY, RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
+import { HONEY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
-import { ringPoint } from "../../src/worlds/galaxy/planets/hoop";
-import { CUBE, HOOP, INKWELL, RUSK } from "../../src/worlds/galaxy/layout";
+import { ARCS, BEAT, RING, TILES, ringAt, tileOn } from "../../src/worlds/galaxy/planets/hoop";
+const MID = (RING.inside + RING.outside) / 2;
+import { toward } from "../../src/worlds/galaxy/kit/place";
+import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
+import { INK, MOONLET, inkRoute } from "../../src/worlds/galaxy/planets/inkwell";
+import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
 
 function setup(reduced = false) {
   const world = new World({ gravity: [] });
@@ -114,70 +118,6 @@ const crumbsOf = (s: S, name: string) => s.world.bodies.filter((b) => b.name ===
 const bodyAt = (s: S, name: string, at: Vector3) => s.world.bodies.find((b) => b.name === name && b.position.distanceTo(at) < 0.6);
 
 describe("the reach", () => {
-  it("shakes a Rusk tile under you, drops it, and puts it back on respawn", () => {
-    const s = setup();
-    const route = ruskRoute();
-    const tile = route.cell(2);
-    const before = crumbsOf(s, "rusk-crumb").length;
-    const under = tile.at.clone().addScaledVector(tile.up, -0.25);
-    expect(bodyAt(s, "rusk-crumb", under)).toBeDefined();
-    s.runtime.last = "rusk";
-    s.runtime.land(tile);
-    let gone = 0;
-    for (let i = 1; i < 120 && !gone; i++) {
-      tick(s);
-      if (!bodyAt(s, "rusk-crumb", under)) gone = i / 60;
-    }
-    expect(gone).toBeGreaterThan(RUSK_DELAY.teach - 0.05);
-    expect(gone).toBeLessThan(RUSK_DELAY.teach + 0.15);
-    expect(s.runtime.status().ruskCrumbled).toBe(1);
-    expect(wait(s, () => s.runtime.dying, 3)).toBe(true);
-    run(s, 0.6);
-    expect(s.runtime.dying).toBe(false);
-    expect(bodyAt(s, "rusk-crumb", under)).toBeDefined();
-    expect(crumbsOf(s, "rusk-crumb").length).toBe(before);
-    expect(s.runtime.status().ruskCrumbled).toBe(0);
-    expect(s.character.grounded).toBe(true);
-    expect(s.runtime.current).toBe("rusk");
-  });
-
-  it("walks the gentle Rusk path from the safe ledge to the checkpoint", () => {
-    const s = setup();
-    const route = ruskRoute();
-    start(s, "rusk", s.runtime.spotOf("rusk"));
-    for (const i of [1, 2, 3, 4, 5, 6]) expect(go(s, { to: route.cell(i).at }), `cell ${i}`).toBe(true);
-    expect(s.glints.has("rusk:g0")).toBe(true);
-    expect(s.runtime.checkpoint).toBe("rusk:c0");
-    run(s, 1.5);
-    expect(s.runtime.status().ruskCrumbled).toBe(3);
-    expect(s.runtime.dying).toBe(false);
-    expect(go(s, { to: route.cell(6, 2).at })).toBe(true);
-    expect(go(s, { to: route.cell(6, 1).at })).toBe(true);
-    expect(s.glints.has("rusk:g1")).toBe(true);
-    run(s, 1.5);
-    expect(s.runtime.dying).toBe(false);
-  });
-
-  it("climbs the crumbling Rusk stairs to its beacon, and the stairs mend once you leave", () => {
-    const s = setup();
-    const route = ruskRoute();
-    start(s, "rusk", route.cell(6));
-    for (const i of [7, 8, 9]) expect(go(s, { to: route.cell(i).at }), `cell ${i}`).toBe(true);
-    route.stairs.forEach((st, k) => expect(go(s, { to: route.point(st.phi, st.h).at, jump: 0.5 }), `stair ${k}`).toBe(true));
-    expect(go(s, { to: route.summit(-1).at, jump: 0.5 })).toBe(true);
-    expect(go(s, { to: route.summit(0, -1).at })).toBe(true);
-    expect(s.lit.has("rusk")).toBe(true);
-    expect(s.glints.has("rusk:g2")).toBe(true);
-    run(s, 1.5);
-    expect(s.runtime.dying).toBe(false);
-    expect(s.runtime.status().ruskCrumbled).toBe(7);
-    const before = crumbsOf(s, "rusk-crumb").length;
-    s.runtime.land(s.runtime.spotOf("gust"));
-    run(s, 0.1);
-    expect(s.runtime.status().ruskCrumbled).toBe(0);
-    expect(crumbsOf(s, "rusk-crumb").length).toBe(before + 7);
-  });
-
   it("blows outward on Gust only while the planet breathes out, and pushes you when it starts", () => {
     const s = setup();
     const g = new Vector3();
@@ -205,6 +145,19 @@ describe("the reach", () => {
     };
     expect(Math.abs(drop(false))).toBeLessThan(0.05);
     expect(drop(true)).toBeLessThan(-0.5);
+  });
+
+  it("holds you on the windy bridge, then drops the tiles past it", () => {
+    const s = setup();
+    start(s, "gust", COURSE.start);
+    expect(wait(s, () => breath(s.runtime.t, false) > 0.99)).toBe(true);
+    for (const t of COURSE.bridge) expect(go(s, { to: t.at })).toBe(true);
+    run(s, 3);
+    expect(s.character.grounded).toBe(true);
+    expect(s.runtime.dying).toBe(false);
+    expect(go(s, { to: COURSE.tiles[0].at, jump: 0.12 })).toBe(true);
+    run(s, 1.5);
+    expect(s.runtime.dying || !s.character.grounded).toBe(true);
   });
 
   it("lifts you over the vent to the ledge only during a breath", () => {
@@ -254,6 +207,8 @@ describe("the reach", () => {
       return p > 0.05 && p < 0.1;
     };
     expect(wait(s, calmStart)).toBe(true);
+    COURSE.bridge.forEach((t, i) => expect(go(s, { to: t.at }), `bridge ${i}`).toBe(true));
+    expect(wait(s, calmStart)).toBe(true);
     COURSE.tiles.forEach((t, i) => expect(go(s, { to: t.at, jump: 0.12 }), `tile ${i}`).toBe(true));
     expect(go(s, { to: COURSE.rest.at, jump: 0.12 })).toBe(true);
     expect(s.runtime.checkpoint).toBe("gust:c1");
@@ -277,49 +232,342 @@ describe("the reach", () => {
     expect(s.glints.size).toBeGreaterThanOrEqual(2);
   });
 
-  it("drops you through Hoop's hole onto its core, round to the beacon underneath", () => {
+});
+
+describe("inkwell", () => {
+  const corridor = (from: number, to: number) => {
+    const route = inkRoute();
+    const mid = (INK.rows[0] + INK.rows[1]) / 2;
+    const steps = Math.ceil(Math.abs(to - from) / 0.4);
+    return Array.from({ length: steps + 1 }, (_, k) => route.at(mid, from + ((to - from) * k) / steps).at);
+  };
+
+  it("hedges the straight walk to the far pole with thorns", () => {
     const s = setup();
-    start(s, "hoop", ringPoint(Math.atan2(CUBE.center.z - HOOP.center.z, CUBE.center.x - HOOP.center.x)));
-    expect(s.character.grounded).toBe(true);
-    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, 1, 0), HOOP.radius), seconds: 6 })).toBe(true);
-    expect(s.runtime.current).toBe("hoop");
-    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(1, 0, 0), HOOP.radius) })).toBe(true);
-    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, -1, 0), HOOP.radius), near: 0.4 })).toBe(true);
-    expect(s.lit.has("hoop")).toBe(true);
+    const route = inkRoute();
+    start(s, "inkwell", s.runtime.spotOf("inkwell:wick"));
+    let died = false;
+    for (const theta of [0.6, 1.2, 1.6, 2.0, 2.4]) {
+      if (!go(s, { to: route.at(theta, route.gaps[0] + 1.1).at, seconds: 4 })) {
+        died = s.runtime.dying;
+        break;
+      }
+    }
+    expect(died).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^inkwell:thistle/);
+  });
+
+  it("threads both gaps in the dark to the moonlet's track", () => {
+    const s = setup();
+    const route = inkRoute();
+    start(s, "inkwell", s.runtime.spotOf("inkwell:wick"));
+    const legs = [route.at(0.8, route.gaps[0]).at, route.at(INK.rows[0], route.gaps[0]).at, ...corridor(route.gaps[0], route.gaps[1]), route.at(INK.rows[1], route.gaps[1]).at, route.at(2.4, route.gaps[1]).at];
+    legs.forEach((to, k) => expect(go(s, { to, seconds: 5 }), `leg ${k}`).toBe(true));
+    expect(s.runtime.checkpoint).toBe("inkwell:c0");
     expect(s.runtime.dying).toBe(false);
   });
 
-  it("lets you jump out of Rusk's honey if you are quick, and drowns you if you stay", () => {
+  it("catches a high jump on the passing moonlet, not a plain one, and lights the lamp on top", () => {
+    const jumpUnder = (high: boolean) => {
+      const s = setup();
+      const route = inkRoute();
+      const a = Math.PI / 2;
+      start(s, "inkwell", route.track(a));
+      const overhead = (a / (Math.PI * 2)) * MOONLET.period + MOONLET.period;
+      expect(wait(s, () => s.runtime.t > overhead - 0.6, 20)).toBe(true);
+      for (let i = 0; i < 150; i++) tick(s, { ...idle, crouch: high && i < 4, jump: i >= 2 && i < 40 });
+      run(s, 0.5);
+      return { s, route, onMoon: s.character.feet.distanceTo(route.moonAt(s.runtime.t)) < MOONLET.radius + 0.3 };
+    };
+    expect(jumpUnder(false).onMoon).toBe(false);
+    const { s, route, onMoon } = jumpUnder(true);
+    expect(onMoon).toBe(true);
+    expect(s.lit.has("inkwell")).toBe(false);
+    for (let i = 0; i < 8 * 60 && !s.lit.has("inkwell"); i++) {
+      const moon = route.moonAt(s.runtime.t);
+      face(s, moon.clone().addScaledVector(moon.clone().sub(route.c).normalize(), MOONLET.radius));
+      tick(s, { ...idle, z: 1 });
+    }
+    expect(s.lit.has("inkwell")).toBe(true);
+    expect(s.runtime.dying).toBe(false);
+  });
+});
+
+describe("the cube", () => {
+  const stand = (s: S, spot: Spot) => start(s, "cube", spot);
+  const count = (s: S) => s.runtime.status().cubeSwitches as number;
+
+  it("presses the switch by the arrival when you walk onto it", () => {
     const s = setup();
-    const honey = { at: RUSK.center.clone().addScaledVector(new Vector3(0, 0, 1), RUSK.radius), up: new Vector3(0, 0, 1) };
-    start(s, "rusk", ruskRoute().cell(0));
-    s.runtime.land(honey);
-    run(s, HONEY * 0.5);
+    stand(s, s.runtime.spotOf("cube"));
+    expect(count(s)).toBe(0);
+    expect(go(s, { to: onCube(ARRIVE, 1.8, 1.4).at, near: 0.3 })).toBe(true);
+    expect(count(s)).toBe(1);
+  });
+
+  it("needs a high jump onto the tower, where a plain jump falls short", () => {
+    const top = (high: boolean) => {
+      const s = setup();
+      stand(s, onCube(BOTTOM, 0, 1.5));
+      face(s, onCube(BOTTOM, 0, 4).at);
+      for (let i = 0; i < 90; i++) tick(s, { ...idle, z: i > 12 && i < 40 ? -1 : 0, crouch: high && i < 4, jump: i >= 2 && i < 40 });
+      run(s, 1);
+      return count(s);
+    };
+    expect(top(false)).toBe(0);
+    expect(top(true)).toBe(1);
+  });
+
+  it("kills you in the sweeper's path and presses the drum when you jump onto it", () => {
+    const s = setup();
+    s.runtime.last = "cube";
+    s.runtime.land(onCube(SWEEPER, 0, 2.2));
+    expect(wait(s, () => s.runtime.dying, SWEEP.period)).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^cube:sweeper/);
+    const drum = (jump: boolean) => {
+      const w = setup();
+      const from = onCube(SWEEPER, 0, SWEEP.hub + 0.9);
+      w.runtime.last = "cube";
+      const out = toward(onCube(SWEEPER).at, from.at);
+      expect(wait(w, () => Math.abs(armAt(w.runtime.t).dot(out)) < 0.1)).toBe(true);
+      w.runtime.land(from);
+      go(w, { to: onCube(SWEEPER).at, jump: jump ? 0.4 : undefined, near: 0.3, seconds: 1.5 });
+      run(w, 0.3);
+      return { switches: count(w), dead: w.runtime.dying || w.runtime.deathReason !== "" };
+    };
+    expect(drum(true)).toEqual({ switches: 1, dead: false });
+  });
+
+  it("catches a high jump from the pillar on the die, but not a plain one", () => {
+    const leap = (high: boolean) => {
+      const s = setup();
+      stand(s, onCube(TOP, PILLAR_AT[0], PILLAR_AT[1], PILLAR.high));
+      expect(wait(s, () => {
+        const p = s.runtime.t % DIE.period;
+        return p > DIE.period - 0.45 && p < DIE.period - 0.4;
+      })).toBe(true);
+      for (let i = 0; i < 100; i++) tick(s, { ...idle, crouch: high && i < 4, jump: i >= 2 && i < 40 });
+      run(s, 1.5);
+      return s.character.ground?.body.name;
+    };
+    expect(leap(false)).not.toBe("cube-die");
+    expect(leap(true)).toBe("cube-die");
+  });
+
+  it("walks the die round to its switch, then drops you home off its underside", () => {
+    const s = setup();
+    stand(s, onCube(TOP, PILLAR_AT[0], PILLAR_AT[1], PILLAR.high));
+    expect(wait(s, () => {
+      const p = s.runtime.t % DIE.period;
+      return p > DIE.period - 0.45 && p < DIE.period - 0.4;
+    })).toBe(true);
+    for (let i = 0; i < 100; i++) tick(s, { ...idle, crouch: i < 4, jump: i >= 2 && i < 40 });
+    run(s, 1);
+    expect(s.character.ground?.body.name).toBe("cube-die");
+    const die = s.character.ground!.body;
+    const chase = (n: Vector3, seconds: number, near = 0.35) => {
+      const to = () => die.position.clone().addScaledVector(n, DIE.half);
+      for (let i = 0; i < seconds * 60; i++) {
+        face(s, to());
+        tick(s, { ...idle, z: off(s, to()) > near ? 0.7 : 0 });
+        if (s.runtime.dying) return false;
+        if (off(s, to()) < near && s.character.grounded && s.character.up.dot(n) > 0.9) return true;
+      }
+      return false;
+    };
+    const before = count(s);
+    expect(chase(ARRIVE, 4)).toBe(true);
+    expect(chase(TOP, 4)).toBe(true);
+    expect(count(s)).toBe(before + 1);
+    run(s, 0.3);
+    s.runtime.land({ at: die.position.clone().addScaledVector(TOP, -DIE.half), up: TOP.clone().negate() });
+    run(s, 0.3);
+    run(s, 0.3, { ...idle, jump: true });
+    run(s, 2);
+    expect(s.runtime.dying).toBe(false);
+    expect(s.character.ground?.body.name).not.toBe("cube-die");
+    expect(s.character.up.dot(TOP)).toBeGreaterThan(0.9);
+  });
+
+  it("threads the thorn lane to its switch, which sinks the thorns, and pricks you if you cut across", () => {
+    const cut = setup();
+    stand(cut, laneSpot(LANE_CELLS[0][0], LANE_CELLS[0][1]));
+    expect(go(cut, { to: laneSpot(0, 0).at, seconds: 3 })).toBe(false);
+    expect(cut.runtime.deathReason).toMatch(/^cube:thistle/);
+    const s = setup();
+    stand(s, laneSpot(LANE_CELLS[0][0], LANE_CELLS[0][1]));
+    for (const [i, j] of LANE_CELLS.slice(1)) expect(go(s, { to: laneSpot(i, j).at, near: 0.25 }), `${i},${j}`).toBe(true);
+    expect(count(s)).toBe(1);
+    expect(go(s, { to: laneSpot(4, 4).at, seconds: 3 }), "the pressed switch sinks the thorns").toBe(true);
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("keeps the cage lamp locked until every switch is down", () => {
+    const s = setup();
+    const lamp = s.runtime.beacons.find((b) => b.id === "cube")!;
+    stand(s, onCube(ONWARD, 0, 2.2));
+    expect(go(s, { to: lamp.spot.at, seconds: 2 })).toBe(false);
+    expect(s.lit.has("cube")).toBe(false);
+    const plates = s.world.bodies.filter((b) => b.name === "cube-switch");
+    expect(plates.length).toBe(5);
+    for (const p of plates) {
+      s.runtime.land({ at: p.position.clone().addScaledVector(s.world.gravityAt(p.position).normalize(), -0.1), up: s.world.gravityAt(p.position).normalize().negate() });
+      run(s, 0.4);
+    }
+    expect(count(s)).toBe(5);
+    expect(s.runtime.status().cubeOpen).toBe(false);
+  });
+});
+
+describe("hoop", () => {
+  const onRing = (s: S, under = false) => {
+    const d = s.character.feet.clone().sub(HOOP.center);
+    const r = Math.hypot(d.x, d.z);
+    return s.character.grounded && r > RING.inside && r < RING.outside && Math.abs(d.y - (under ? -1 : 1) * RING.thick / 2) < 0.1;
+  };
+
+  it("lands you on the core, where the mushroom tosses you up onto the ring, and its inner edge drops you back", () => {
+    const s = setup();
+    start(s, "hoop", s.runtime.spotOf("hoop"));
+    expect(s.character.feet.distanceTo(HOOP.center)).toBeLessThan(HOOP.radius + 0.3);
+    const shroom = s.world.bodies.find((b) => b.name === "hoop-shroom")!;
+    const up = s.world.gravityAt(shroom.position).normalize().negate();
+    s.runtime.land({ at: shroom.position.clone().addScaledVector(up, 1.2), up });
+    run(s, 4);
+    expect(s.runtime.dying).toBe(false);
+    expect(onRing(s)).toBe(true);
+    start(s, "hoop", s.runtime.spotOf("hoop"));
+    for (let i = 0; i < 240 && (i < 10 || s.character.grounded); i++) {
+      face(s, shroom.position);
+      tick(s, { ...idle, z: 1, run: true });
+    }
+    run(s, 4);
+    expect(s.runtime.dying, "running onto the mushroom still lands you on the ring").toBe(false);
+    expect(onRing(s)).toBe(true);
+    start(s, "hoop", ringAt(-0.4, MID));
+    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, 1, 0), HOOP.radius), seconds: 6 })).toBe(true);
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("drops you into the gap when the beat takes your tile away", () => {
+    const s = setup();
+    const t0 = TILES[0];
+    s.runtime.last = "hoop";
+    expect(wait(s, () => tileOn(t0.group, s.runtime.t) && !tileOn(1 - t0.group, s.runtime.t))).toBe(true);
+    s.runtime.land(ringAt(t0.angle, t0.r));
+    expect(wait(s, () => s.runtime.dying, BEAT.period)).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^hoop:gap/);
+  });
+
+  it("hops the beat tiles in time to the far landing", () => {
+    const s = setup();
+    start(s, "hoop", ringAt(ARCS.beat[0] - 0.12, TILES[0].r));
+    let group = 1;
+    for (const [k, tl] of [...TILES, { angle: ARCS.far[0] + 0.15, r: MID, group: 0 }].entries()) {
+      const next = tl.group;
+      expect(wait(s, () => !tileOn(next, s.runtime.t - 1 / 60) && tileOn(next, s.runtime.t), BEAT.period + 0.2), `beat ${k}`).toBe(true);
+      expect(go(s, { to: ringAt(tl.angle, tl.r).at, jump: 0.2, near: 0.7, seconds: 1.4 }), `tile ${k}`).toBe(true);
+      group = next;
+    }
+    expect(group).toBe(0);
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("walks you over the far rim onto the underside, to the lamp", () => {
+    const s = setup();
+    const lamp = s.runtime.beacons.find((b) => b.id === "hoop")!;
+    start(s, "hoop", ringAt(3.1, MID));
+    face(s, ringAt(3.1, RING.outside + 3).at);
+    let under = false;
+    for (let i = 0; i < 240 && !under; i++) {
+      tick(s, { ...idle, z: 0.6 });
+      under = onRing(s, true);
+    }
+    expect(under).toBe(true);
+    expect(go(s, { to: lamp.spot.at, seconds: 3 })).toBe(true);
+    expect(s.lit.has("hoop")).toBe(true);
+  });
+
+  it("has nothing past the start of the ring but space", () => {
+    const s = setup();
+    start(s, "hoop", ringAt(ARCS.intro[0] + 0.15, MID));
+    expect(go(s, { to: ringAt(ARCS.intro[0] - 0.6, MID).at, seconds: 3 })).toBe(false);
+    expect(s.runtime.dying).toBe(true);
+  });
+});
+
+describe("rusk", () => {
+  const honeyAt = (d: Vector3) => ({ at: RUSK.center.clone().addScaledVector(d, RUSK.radius), up: d.clone() });
+
+  it("holds you in its honey, slow and low, and drowns you if you stay", () => {
+    const s = setup();
+    const route = ruskRoute();
+    start(s, "rusk", route.cell(0));
+    s.runtime.land(honeyAt(route.dirAt(2 * route.ground)));
+    run(s, 0.3);
+    expect(s.runtime.status().ruskStuck).toBe(true);
+    expect(s.character.o.speed).toBeLessThan(PLAYER.speed * 0.5);
+    expect(go(s, { to: route.cell(3).at, jump: 0.3, seconds: 1.8 })).toBe(true);
+    expect(s.runtime.status().ruskStuck).toBe(false);
+    expect(s.character.o.speed).toBe(PLAYER.speed);
+    s.runtime.land(honeyAt(route.dirAt(8 * route.ground)));
+    expect(wait(s, () => s.runtime.dying, HONEY.sink + 0.6)).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^rusk:honey/);
+  });
+
+  it("crosses the moat, the crumbling stones and the stairs to the ledge", () => {
+    const s = setup();
+    const route = ruskRoute();
+    start(s, "rusk", route.cell(-1, 1));
+    const legs: Leg[] = [
+      { to: route.cell(1).at },
+      { to: route.cell(3).at, jump: 0.2 },
+      { to: route.cell(4, 1).at },
+      { to: route.cell(5).at },
+      ...[7, 9, 11].map((i) => ({ to: route.cell(i).at, jump: 0.2 })),
+      { to: route.cell(13).at, jump: 0.2 },
+      ...route.stairs.map((st) => ({ to: route.point(st.phi, st.h).at, jump: 0.3 })),
+      { to: route.ledge(-1).at, jump: 0.3 },
+      { to: route.ledge(-1, -1).at },
+    ];
+    legs.forEach((leg, k) => {
+      expect(go(s, leg), `leg ${k}`).toBe(true);
+      if (k === 3) expect(s.runtime.checkpoint).toBe("rusk:c0");
+    });
+    expect(s.runtime.checkpoint).toBe("rusk:c1");
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("sticks you to the glazed bar from below, walks you across upside down, and drops you on the summit", () => {
+    const s = setup();
+    const route = ruskRoute();
+    start(s, "rusk", route.ledge(0));
+    run(s, 0.6, { ...idle, jump: true });
+    run(s, 1.2);
+    expect(s.character.grounded).toBe(true);
+    expect(s.character.up.dot(route.dirAt(route.top))).toBeLessThan(-0.8);
+    const across = route.underside(route.end - 0.05).at;
+    for (let i = 0; i < 8 * 60 && off(s, across) > 0.5; i++) {
+      face(s, across);
+      tick(s, { ...idle, z: 1 });
+    }
+    expect(off(s, across)).toBeLessThan(0.5);
     expect(s.runtime.dying).toBe(false);
     run(s, 0.3, { ...idle, jump: true });
-    expect(s.runtime.dying).toBe(false);
-    s.runtime.land(honey);
-    expect(wait(s, () => s.runtime.dying, HONEY + 0.5)).toBe(true);
+    run(s, 1.5);
+    expect(s.character.up.dot(route.dirAt(route.end))).toBeGreaterThan(0.9);
+    expect(go(s, { to: route.summit(0, -1).at })).toBe(true);
+    expect(s.lit.has("rusk")).toBe(true);
   });
 
-  it("hedges the straight walk to Inkwell's lamp with thorns", () => {
+  it("keeps the summit out of a running long jump from the ledge", () => {
     const s = setup();
-    const lamp = s.runtime.beacons.find((b) => b.id === "inkwell")!;
-    const arrival = s.runtime.spots.get("inkwell:wick")!;
-    start(s, "inkwell", arrival);
-    expect(go(s, { to: lamp.spot.at, seconds: 6 })).toBe(false);
-    expect(s.runtime.dying).toBe(true);
-    expect(s.runtime.deathReason).toMatch(/^inkwell:/);
-    run(s, 1);
-    const R = INKWELL.radius;
-    const across = arrival.up.clone().cross(lamp.spot.up).normalize();
-    const fwd = across.clone().cross(arrival.up).normalize();
-    const at = (u: number, w: number) => {
-      const d = arrival.up.clone().multiplyScalar(Math.cos(u / R)).addScaledVector(fwd, Math.sin(u / R));
-      return INKWELL.center.clone().addScaledVector(d.multiplyScalar(Math.cos(w / R)).addScaledVector(across, Math.sin(w / R)).normalize(), R);
-    };
-    for (const [u, w] of [[6, 3.6], [10, 3.4]]) expect(go(s, { to: at(u, w), seconds: 6 }), `${u},${w}`).toBe(true);
-    expect(go(s, { to: lamp.spot.at, seconds: 6 })).toBe(true);
-    expect(s.lit.has("inkwell")).toBe(true);
+    const route = ruskRoute();
+    start(s, "rusk", route.ledge(-1));
+    face(s, route.summit(0).at);
+    run(s, 0.4, { ...idle, z: 1, run: true });
+    for (let i = 0; i < 120; i++) tick(s, { ...idle, z: 1, run: true, crouch: i < 3, jump: i < 3 });
+    run(s, 2);
+    expect(s.character.feet.distanceTo(route.summit(0).at)).toBeGreaterThan(3);
   });
 });

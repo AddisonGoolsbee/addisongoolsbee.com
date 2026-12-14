@@ -1,49 +1,69 @@
-import { Box3, LatheGeometry, Matrix4, Mesh, OctahedronGeometry, Group, Vector2, Vector3 } from "three";
-import { TriMesh, zone } from "../../../engine/physics3d";
+import { BoxGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, Vector2, Vector3 } from "three";
+import { TriMesh, box, sphere, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, withOutline } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
-import { shaded, type Kit } from "../kit/art";
-import { G, beside, facing, globe, mix, on, toward } from "../kit/place";
-import type { Planet, Spot } from "../kit/types";
+import { Y, ball, mushroom, shaded, type Kit } from "../kit/art";
+import { beat } from "../kit/b-parts";
+import { G, beside, facing, mix, on, rotateDir, toward } from "../kit/place";
+import type { Builder, Planet, Spot } from "../kit/types";
 import { CUBE, DIAL, HOOP, RUSK, YONDER } from "../layout";
 import { bore } from "./bore";
 
-export const RING = { inside: 5.5, outside: 9, rail: 0.7, thick: 0.3, clear: 3.8 };
-const TOP = HOOP.center.y + RING.thick / 2;
-
-export function ringGeometry() {
-  const { inside, outside, rail, thick } = RING;
-  const t = thick / 2;
-  const pts = [
-    new Vector2(inside, t),
-    new Vector2(inside, -t),
-    new Vector2(outside, -t),
-    new Vector2(outside, rail),
-    new Vector2(outside - 0.25, rail),
-    new Vector2(outside - 0.25, t),
-    new Vector2(inside, t),
-  ];
-  return new LatheGeometry(pts, 28);
-}
-
-export const ringPoint = (angle: number): Spot => {
-  const r = (RING.inside + RING.outside - 0.4) / 2;
-  return { at: new Vector3(HOOP.center.x + Math.cos(angle) * r, TOP, HOOP.center.z + Math.sin(angle) * r), up: new Vector3(0, 1, 0) };
-};
+export const RING = { inside: 7.5, outside: 12, rail: 0.7, thick: 0.5, range: 4 };
+export const ARCS = { intro: [-0.75, 0.9], beat: [0.9, 2.6], far: [2.6, 3.5] } as const;
+export const BEAT = { period: 2.6, on: 0.56, warn: 0.5, tile: 2.2, swing: 1.1 };
+export const BOUNCE = { at: 0.45, lat: 0.28, speed: 16 };
+const T = RING.thick / 2;
+const MID = (RING.inside + RING.outside) / 2;
+const TOP = HOOP.center.y + T;
 
 const ringAngle = (p: Vector3) => Math.atan2(p.z - HOOP.center.z, p.x - HOOP.center.x);
-export const cannonSpot = () => ringPoint(ringAngle(CUBE.center) + 0.65);
+export const FROM = ringAngle(CUBE.center);
 
-function ringBoxes() {
-  const { clear, outside } = RING;
-  const c = HOOP.center;
-  const far = outside + 0.5;
-  const y0 = TOP - 0.3;
-  const y1 = TOP + 3;
-  const box = (x0: number, x1: number, z0: number, z1: number) => new Box3(new Vector3(c.x + x0, y0, c.z + z0), new Vector3(c.x + x1, y1, c.z + z1));
-  return [box(clear, far, -far, far), box(-far, -clear, -far, far), box(-clear, clear, clear, far), box(-clear, clear, -far, -clear)];
+const radial = (angle: number) => new Vector3(Math.cos(FROM + angle), 0, Math.sin(FROM + angle));
+
+export const ringAt = (angle: number, r = MID, under = false): Spot => ({ at: HOOP.center.clone().addScaledVector(radial(angle), r).setY(HOOP.center.y + (under ? -T : T)), up: new Vector3(0, under ? -1 : 1, 0) });
+export const ringPoint = (angle: number): Spot => ({ at: new Vector3(HOOP.center.x + Math.cos(angle) * MID, TOP, HOOP.center.z + Math.sin(angle) * MID), up: Y.clone() });
+export const cannonSpot = () => ringAt(0.65, MID - 0.4);
+
+export const TILES = Array.from({ length: 6 }, (_, k) => {
+  const [a, b] = ARCS.beat;
+  const angle = a + ((k + 0.5) / 6) * (b - a);
+  return { angle, r: MID + (k % 2 ? BEAT.swing : -BEAT.swing), group: k % 2 };
+});
+
+export const tileOn = (group: number, t: number) => {
+  const p = beat(t, BEAT.period, -group / 2);
+  return p < BEAT.on;
+};
+export const tileWarn = (group: number, t: number) => {
+  const p = beat(t, BEAT.period, -group / 2);
+  return p < BEAT.on && p > BEAT.on - BEAT.warn / BEAT.period;
+};
+
+function profile(rail: boolean) {
+  const { inside, outside } = RING;
+  if (rail)
+    return [new Vector2(inside, T), new Vector2(inside, -T), new Vector2(outside, -T), new Vector2(outside, RING.rail), new Vector2(outside - 0.25, RING.rail), new Vector2(outside - 0.25, T), new Vector2(inside, T)];
+  const pts = [new Vector2(inside, T), new Vector2(inside, -T)];
+  for (let i = 0; i <= 6; i++) {
+    const a = -Math.PI / 2 + (i / 6) * Math.PI;
+    pts.push(new Vector2(outside - T + Math.cos(a) * T, Math.sin(a) * T));
+  }
+  pts.push(new Vector2(inside, T));
+  return pts;
 }
+
+export function ringGeometry(arc: readonly [number, number], rail: boolean) {
+  const [a, b] = arc;
+  return new LatheGeometry(profile(rail), Math.max(4, Math.round((b - a) * 12)), Math.PI / 2 - (FROM + b), b - a);
+}
+
+const inArc = (arc: readonly [number, number], angle: number) => {
+  const x = (((angle - arc[0]) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  return x <= arc[1] - arc[0];
+};
 
 function grit(kit: Kit) {
   const g = new Group();
@@ -58,6 +78,78 @@ function grit(kit: Kit) {
   return g;
 }
 
+function arcMesh(b: Builder, arc: readonly [number, number], rail: boolean, tint: string) {
+  const matrix = new Matrix4().makeTranslation(HOOP.center.x, HOOP.center.y, HOOP.center.z);
+  b.mesh(TriMesh.fromGeometry(ringGeometry(arc, rail), matrix, { cell: 1.5, friction: 0.9, restitution: 0.05 }));
+  const mesh = withOutline(
+    new Mesh(
+      paint(faceted(ringGeometry(arc, rail)), tint, 0.05, (c) => {
+        const r = Math.hypot(c.x, c.z);
+        return c.y > RING.thick ? color("gold") : Math.floor(r * 1.4) % 2 ? color("moon") : null;
+      }),
+      b.kit.lit,
+    ),
+  );
+  mesh.applyMatrix4(matrix);
+  b.add(mesh);
+  for (const end of arc) {
+    const cap = shaded(b.kit, new BoxGeometry(RING.outside - RING.inside, RING.thick, 0.08), "dusk", 0.04);
+    const s = ringAt(end, MID);
+    cap.position.copy(s.at).setY(HOOP.center.y);
+    cap.quaternion.setFromUnitVectors(new Vector3(1, 0, 0), radial(end));
+    b.add(cap);
+  }
+}
+
+interface Tile {
+  body: Body;
+  solid: Mesh;
+  ghost: Mesh;
+  group: number;
+  on: boolean;
+  at: Vector3;
+  out: Vector3;
+}
+
+function tiles(b: Builder) {
+  const geo = faceted(new BoxGeometry(BEAT.tile, RING.thick, BEAT.tile));
+  const ghostMat = new MeshBasicMaterial({ color: color("starlight"), transparent: true, opacity: 0.12, depthWrite: false });
+  b.dispose(() => ghostMat.dispose());
+  const list: Tile[] = TILES.map(({ angle, r, group }) => {
+    const out = radial(angle);
+    const at = HOOP.center.clone().addScaledVector(out, r);
+    const q = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), out);
+    const body = b.still(box(BEAT.tile, RING.thick, BEAT.tile), at, q, { name: "hoop-tile" });
+    const solid = withOutline(new Mesh(paint(geo.clone(), group ? "berry" : "gold", 0.06, (c) => (Math.abs(c.y) > T - 0.01 && (Math.abs(c.x) > BEAT.tile * 0.36 || Math.abs(c.z) > BEAT.tile * 0.36) ? color("cream") : null)), b.kit.lit));
+    const ghost = new Mesh(geo, ghostMat);
+    for (const m of [solid, ghost]) {
+      m.position.copy(at);
+      m.quaternion.copy(q);
+    }
+    b.add(solid, ghost);
+    return { body, solid, ghost, group, on: true, at, out };
+  });
+  let now = 0;
+  b.step(({ t }) => {
+    now = t;
+    for (const tile of list) {
+      const on = tileOn(tile.group, t);
+      if (on === tile.on) continue;
+      tile.on = on;
+      if (on) b.world.add(tile.body);
+      else b.world.remove(tile.body);
+    }
+  });
+  b.frame((_dt, t) => {
+    for (const tile of list) {
+      const flicker = tileWarn(tile.group, now) && Math.sin(t * 40) > 0;
+      tile.solid.visible = tile.on && !(flicker && !b.reduced);
+      tile.ghost.visible = !tile.on;
+    }
+  });
+  return list;
+}
+
 export const hoop: Planet = {
   id: "hoop",
   name: "Hoop",
@@ -66,38 +158,72 @@ export const hoop: Planet = {
   size: RING.outside,
   build(b) {
     registerSky(pocket);
-    globe(b, { center: HOOP.center, radius: HOOP.radius, tint: "berry", floor: "plum", seed: 5.5, range: 4.5 });
-    for (const region of ringBoxes()) b.zone(zone.plane(new Vector3(0, -G, 0), region.expandByScalar(0.3), { priority: 1, name: "hoop-ring" }));
-    const matrix = new Matrix4().makeTranslation(HOOP.center.x, HOOP.center.y, HOOP.center.z);
-    b.mesh(TriMesh.fromGeometry(ringGeometry(), matrix, { cell: 1.5, friction: 0.9, restitution: 0.05 }));
-    const ring = withOutline(
-      new Mesh(
-        paint(faceted(ringGeometry()), "paper-dim", 0.05, (c) => {
-          const r = Math.hypot(c.x, c.z);
-          return c.y > RING.thick ? color("gold") : Math.floor(r * 1.4) % 2 ? color("moon") : null;
-        }),
-        b.kit.lit,
-      ),
-    );
-    ring.applyMatrix4(matrix);
-    b.add(ring);
+    const c = HOOP.center;
+    b.zone(zone.sphere(c, HOOP.radius, { g: G, range: RING.inside - HOOP.radius, priority: 2, name: "hoop" }));
+    b.still(sphere(HOOP.radius), c);
+    b.add(ball(b.kit, c, HOOP.radius, "berry", "plum", 5.5));
+    b.zone(zone.cylinder(c.clone().addScaledVector(Y, -T), c.clone().addScaledVector(Y, T), RING.outside, { g: G, round: T, range: RING.range, priority: 1, name: "hoop-ring" }));
+    arcMesh(b, ARCS.intro, true, "paper-dim");
+    arcMesh(b, ARCS.far, false, "paper-dim");
+    const beats = tiles(b);
 
-    const from = ringAngle(CUBE.center);
-    const home = facing(HOOP.center, CUBE.center, -0.15);
-    b.bloom({ id: "hoop-home", pad: on(HOOP.center, HOOP.radius, home), to: "cube:hoop", tint: "cream" });
-    b.arrival(b.spot("cube", ringPoint(from)));
-    b.find("sky-grit", "Ring grit", grit(b.kit), ringPoint(from + Math.PI / 2));
-    b.jug(ringPoint(from - Math.PI / 2), 1, true);
-    b.beacon("hoop", "Hoop", on(HOOP.center, HOOP.radius, new Vector3(0, -1, 0)));
-    for (let i = 1; i < 6; i++) b.glint(ringPoint(from + (i * Math.PI) / 3 + 0.25));
-    b.glint(ringPoint(from + Math.PI));
-    b.glint(on(HOOP.center, HOOP.radius, toward(HOOP.center, ringPoint(from + Math.PI).at)));
-    b.glint(on(HOOP.center, HOOP.radius, toward(HOOP.center, ringPoint(from + Math.PI).at).setY(-0.5).normalize()));
-    const onDir = facing(HOOP.center, RUSK.center, 0.4);
-    b.bloom({ id: "hoop-on", pad: on(HOOP.center, HOOP.radius, onDir), to: "rusk:hoop", tint: "gold" });
-    b.spot("rusk", beside(HOOP.center, HOOP.radius, onDir, 1.8));
-    b.bloom({ id: "hoop-dial", pad: on(HOOP.center, HOOP.radius, facing(HOOP.center, DIAL.center, 0.3)), to: "dial:hoop", tint: "go" });
-    b.spot("dial", beside(HOOP.center, HOOP.radius, facing(HOOP.center, DIAL.center, 0.3), 1.8));
-    bore(b, cannonSpot(), mix([toward(cannonSpot().at, YONDER.center), 1], [cannonSpot().up, 0.6]));
+    const over = (p: Vector3) => {
+      const d = p.clone().sub(c);
+      const angle = Math.atan2(d.z, d.x) - FROM;
+      const r = Math.hypot(d.x, d.z);
+      if (r < RING.inside) return true;
+      if (inArc(ARCS.intro, angle) || inArc(ARCS.far, angle)) return true;
+      return beats.some((tl) => {
+        if (!tl.on) return false;
+        const q = p.clone().sub(tl.at).setY(0);
+        const along = q.dot(tl.out);
+        return Math.abs(along) < BEAT.tile / 2 + 0.3 && q.addScaledVector(tl.out, -along).length() < BEAT.tile / 2 + 0.3;
+      });
+    };
+    const plane = (p: Vector3) => {
+      const d = p.clone().sub(c);
+      const r = Math.hypot(d.x, d.z) - (RING.outside - T);
+      return r > 0 ? Math.hypot(r, d.y) : Math.abs(d.y);
+    };
+    b.hazard({ kind: "gap", at: c.clone(), radius: RING.outside + 1, hit: (feet) => !b.character.grounded && plane(feet) < 0.12 && !over(feet), looks: () => "open space through the ring" });
+
+    b.arrival(b.spot("cube", on(c, HOOP.radius, facing(c, CUBE.center, 2.2))));
+    b.find("sky-grit", "Ring grit", grit(b.kit), ringAt(-0.45, MID + 1.2));
+    b.jug(ringAt(-0.4, MID - 1.3), 1, true);
+    for (const k of [0, 2, 4]) b.glint({ at: ringAt(TILES[k].angle, TILES[k].r).at.clone().addScaledVector(Y, 1.4), up: Y.clone() });
+    b.checkpoint(ringAt(2.85, MID - 0.6));
+    b.glint(ringAt(3.3, MID + 1.2));
+    b.beacon("hoop", "Hoop", ringAt(3.1, MID + 0.5, true));
+    b.glint(ringAt(2.75, MID + 1.4, true));
+
+    const home = facing(c, CUBE.center, -0.15);
+    b.bloom({ id: "hoop-home", pad: on(c, HOOP.radius, home), to: "cube:hoop", tint: "cream" });
+    const onDir = facing(c, RUSK.center, 0.4);
+    b.bloom({ id: "hoop-on", pad: on(c, HOOP.radius, onDir), to: "rusk:hoop", tint: "gold" });
+    b.spot("rusk", beside(c, HOOP.radius, onDir, 1.8));
+    const dialDir = facing(c, DIAL.center, 0.3);
+    b.bloom({ id: "hoop-dial", pad: on(c, HOOP.radius, dialDir), to: "dial:hoop", tint: "go" });
+    b.spot("dial", beside(c, HOOP.radius, dialDir, 1.8));
+
+    const padDir = rotateDir(radial(BOUNCE.at), radial(BOUNCE.at).cross(Y), BOUNCE.lat);
+    const pad = on(c, HOOP.radius, padDir);
+    const shroom = mushroom(b.kit, 0.7, 0.25, "seafoam", 3);
+    shroom.group.position.copy(pad.at);
+    shroom.group.quaternion.setFromUnitVectors(Y, pad.up);
+    b.add(shroom.group);
+    const cap = b.still(box(1.3, 0.3, 1.3), pad.at.clone().addScaledVector(pad.up, 0.2), new Quaternion().setFromUnitVectors(Y, pad.up), { name: "hoop-shroom" });
+    const toss = pad.up.clone().multiplyScalar(BOUNCE.speed);
+    const capTop = pad.at.clone().addScaledVector(pad.up, 0.35);
+    let rest = 0;
+    b.step(({ h }) => {
+      rest = Math.max(0, rest - h);
+      if (rest || b.character.feet.distanceTo(capTop) > 0.75) return;
+      rest = 0.5;
+      b.moves.boost(toss, 0.2);
+    });
+
+    const seat = cannonSpot();
+    bore(b, seat, mix([toward(seat.at, YONDER.center), 1], [seat.up, 0.6]));
+    b.status(() => ({ hoopTiles: beats.filter((tl) => tl.on).length }));
   },
 };
