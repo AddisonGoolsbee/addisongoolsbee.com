@@ -9,10 +9,11 @@ beforeAll(async () => {
   clockAtStart = Date.now();
 });
 
-const tone = (pan: number | null) =>
+const tone = (pan: number | null, type: OscillatorType = "sine", f = 1000) =>
   capture(() => {
     const o = ctx.createOscillator();
-    o.frequency.value = 1000;
+    o.type = type;
+    o.frequency.value = f;
     const g = ctx.createGain();
     g.gain.value = 0.1;
     o.connect(g);
@@ -34,6 +35,15 @@ describe("the offline loudness engine", () => {
   it("reads a panned mono source 3 dB below the same source unpanned at any pan, as Chrome does", async () => {
     const flat = level(await tone(null)).lufs;
     for (const pan of [0, -1, 0.5]) expect(level(await tone(pan)).lufs - flat).toBeCloseTo(-3.01, 1);
+  });
+
+  it("band limits saw and square to the level Chrome plays them at", async () => {
+    const chrome: [OscillatorType, number, number][] = [
+      ["sawtooth", 220, -26.52],
+      ["square", 220, -21.95],
+      ["sawtooth", 1760, -23.97],
+    ];
+    for (const [type, f, lufs] of chrome) expect(level(await tone(null, type, f)).lufs).toBeCloseTo(lufs, 1);
   });
 
   it("meters stereo as the mean of the channel powers", () => {
