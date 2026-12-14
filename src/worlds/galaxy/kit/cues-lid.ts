@@ -25,7 +25,9 @@ export function poundLid(b: Builder, base: Spot) {
   const collar = shaded(b.kit, new CylinderGeometry(LID.collar, LID.collar + 0.08, LID.low + 0.2, 9).translate(0, (LID.low - 0.2) / 2, 0), "dusk", 0.08);
   orient(collar, base, 0, 0.4);
   const leakMat = new MeshBasicMaterial({ color: color("gold"), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false });
-  const leak = new Mesh(new CircleGeometry(LID.radius - 0.04, 12).rotateX(-Math.PI / 2), leakMat);
+  const hole = new Mesh(new CircleGeometry(LID.collar - 0.08, 12).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: color("abyss") }));
+  orient(hole, lift(base, LID.low + 0.005));
+  const leak = new Mesh(new CircleGeometry(LID.radius + 0.04, 12).rotateX(-Math.PI / 2), leakMat);
   orient(leak, lift(base, LID.low + 0.01));
   const lid = new Group();
   lid.add(shaded(b.kit, new CylinderGeometry(LID.radius, LID.radius, 0.12, 12).translate(0, 0.06, 0), "#b07a45", 0.05));
@@ -39,7 +41,7 @@ export function poundLid(b: Builder, base: Spot) {
   holder.add(hinge);
   const seat = lift(base, LID.low + 0.02);
   orient(holder, seat, 0, 0.4);
-  b.add(collar, leak, holder);
+  b.add(collar, hole, leak, holder);
 
   const spot: Spot = lift(base, -LID.deep);
   b.glint(spot);
@@ -61,7 +63,7 @@ export function poundLid(b: Builder, base: Spot) {
   });
   b.dispose(off);
 
-  const ajar = 0.1;
+  const ajar = 0.16;
   b.frame((dt, t) => {
     if (fly < 0) {
       if (rattle >= 0) rattle += dt;
