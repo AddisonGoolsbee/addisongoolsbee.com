@@ -179,6 +179,31 @@ export class Hand {
     await this.send("touchEnd", 4, b.x + b.width / 2, b.y + b.height / 2);
   }
 
+  async circle(r: number, turns: number, at?: [number, number]) {
+    const n = Math.round(36 * turns);
+    if (this.desk) {
+      if (!this.mouse.x) this.mouse = { x: this.width / 2, y: this.height / 2 };
+      const o = { ...this.mouse };
+      await this.page.mouse.down();
+      for (let i = 1; i <= n; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        this.mouse = { x: o.x + r * Math.cos(a) - r, y: o.y + r * Math.sin(a) };
+        await this.page.mouse.move(this.mouse.x, this.mouse.y);
+        await this.page.waitForTimeout(16);
+      }
+      await this.page.mouse.up();
+      return;
+    }
+    const [x, y] = at ?? [this.width / 2, this.height / 2];
+    await this.send("touchStart", 6, x, y);
+    for (let i = 1; i <= n; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      await this.send("touchMove", 6, x + r * Math.cos(a) - r, y + r * Math.sin(a));
+      await this.page.waitForTimeout(16);
+    }
+    await this.send("touchEnd", 6, x, y);
+  }
+
   async tap(x = this.width / 2, y = this.height / 2) {
     if (this.desk) {
       await this.page.mouse.down();
