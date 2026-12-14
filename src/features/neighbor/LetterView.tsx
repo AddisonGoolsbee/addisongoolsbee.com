@@ -3,6 +3,7 @@ import { render } from "solid-js/web";
 import { borrowLook } from "../../engine/look/bind";
 import { sfx } from "../../engine/sound";
 import { pouchCorner } from "../../pocket/live";
+import { hideMessage } from "../../utils/message";
 import type { Letter } from "./ids";
 import { LETTER_TEXT, type Block } from "./letters";
 import css from "./letter.css?inline";
@@ -119,13 +120,17 @@ function View(props: { letter: Letter; opening: Opening; close: () => void }) {
     window.addEventListener("keydown", key, true);
     onCleanup(() => window.removeEventListener("keydown", key, true));
     if (phase() === "open") {
+      hideMessage();
       sfx("panel.open");
       requestAnimationFrame(() => card.focus({ preventScroll: true }));
       return;
     }
     sfx("pocket.find");
     later(650, () => setPhase("flap"));
-    later(1050, () => setPhase("rise"));
+    later(1050, () => {
+      setPhase("rise");
+      hideMessage();
+    });
     later(1500, () => {
       setPhase("open");
       sfx("panel.open");
@@ -165,11 +170,12 @@ function View(props: { letter: Letter; opening: Opening; close: () => void }) {
   );
 }
 
-const [queue, setQueue] = createSignal<{ letter: Letter; opening: Opening }[]>([]);
+const [queue, setQueue] = createSignal<{ letter: Letter; opening: Opening; closed: () => void }[]>([]);
 let host: HTMLDivElement | null = null;
 
-export function showLetter(letter: Letter, opening: Opening) {
-  setQueue((q) => (q.some((x) => x.letter === letter) ? q : [...q, { letter, opening }]));
+export function showLetter(letter: Letter, opening: Opening, closed: () => void) {
+  if (queue().some((x) => x.letter === letter)) return closed();
+  setQueue((q) => [...q, { letter, opening, closed }]);
   if (host) return;
   host = document.createElement("div");
   host.dataset.testid = "neighbor-letters";
@@ -179,7 +185,10 @@ export function showLetter(letter: Letter, opening: Opening) {
       <>
         <style>{css}</style>
         <Show when={queue()[0]} keyed>
-          {(top) => <View letter={top.letter} opening={top.opening} close={() => setQueue((q) => q.slice(1))} />}
+          {(top) => <View letter={top.letter} opening={top.opening} close={() => {
+                setQueue((q) => q.slice(1));
+                top.closed();
+              }} />}
         </Show>
       </>
     ),
@@ -187,4 +196,3 @@ export function showLetter(letter: Letter, opening: Opening) {
   );
 }
 
-export const lettersOpen = () => queue().length > 0;

@@ -4,8 +4,26 @@ export const [message, setMessage] = createSignal("");
 export const [messageVisible, setMessageVisible] = createSignal(false);
 
 let timer: number | undefined;
+let held = false;
+
+export function holdMessages(on: boolean) {
+  held = on;
+}
+
+export function pinMessage(text: string, duration = 3000) {
+  held = false;
+  showSecretMessage(text, duration);
+  held = true;
+}
+
+export function hideMessage(fadeMs = 300) {
+  clearTimeout(timer);
+  setMessageVisible(false);
+  timer = window.setTimeout(() => setMessage(""), fadeMs);
+}
 
 export function showSecretMessage(text: string, duration = 3000, fadeMs = 300) {
+  if (held) return;
   setMessage(text);
   setMessageVisible(true);
   clearTimeout(timer);

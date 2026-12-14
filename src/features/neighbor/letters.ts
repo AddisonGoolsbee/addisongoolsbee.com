@@ -13,6 +13,7 @@ export type Block =
 export interface LetterText {
   name: string;
   blurb: string;
+  mail: string;
   stamp: string;
   blocks: Block[];
 }
@@ -21,6 +22,7 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
   complaint: {
     name: "Angry Letter",
     blurb: "From the moon. Very neatly addressed, and very angry.",
+    mail: "Something came in the mail.",
     stamp: "MOON POST",
     blocks: [
       { kind: "date", text: "The Moon. Tuesday, I think. It's hard to tell up here." },
@@ -39,6 +41,7 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
   cease: {
     name: "Legal Letter",
     blurb: "Legal, roughly. Stamped URGENT three times, once upside down.",
+    mail: "Something came in the mail. It looks official.",
     stamp: "URGENT",
     blocks: [
       { kind: "title", text: "CEASE AND DESIST" },

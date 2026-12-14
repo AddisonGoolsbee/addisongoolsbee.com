@@ -3,7 +3,7 @@ import { pocket } from "../../pocket";
 import { parse, serialize, STORE_KEY } from "../../pocket/store";
 import { showSecretMessage } from "../../utils/handlers";
 import { revealSkins } from "../../features/clapskins/choice";
-import { deliver } from "../../features/neighbor";
+import { deliver, due } from "../../features/neighbor";
 import { RUNGS } from "../../features/neighbor/ids";
 import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from "./upgrades";
 
@@ -42,8 +42,8 @@ export const LADDER: readonly Rung[] = [
     },
   }),
   rung(25_600, "Clap Skins", "Twenty five thousand six hundred high fives, your way.", { message: "You got Clap Skins", reward: () => revealSkins() }),
-  rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred high fives, and somebody heard.", { message: "Something came in the mail.", reward: () => deliver("complaint") }),
-  rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred high fives, and now it's legal.", { message: "Something came in the mail. It looks official.", reward: () => deliver("cease") }),
+  rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred high fives, and somebody heard."),
+  rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred high fives, and now it's legal."),
   // TODO: prizes for the rungs from here up
   counting(1_638_400),
   counting(6_553_600),
@@ -115,6 +115,8 @@ function climb(n: number) {
     pocket.unlock(r.id);
     r.reward?.();
   }
+  const letter = due(n);
+  if (letter) return deliver(letter);
   const top = fresh.at(-1);
   if (!top) return;
   const next = nextStep(n);
