@@ -42,6 +42,16 @@ async function arriveLoft(page: Page) {
   await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
 }
 
+async function loftFromMoon(page: Page) {
+  await arriveLoft(page);
+  const { arrive } = (await probe(page, (m) => m.loft())) as { arrive: Point };
+  await page.evaluate((p) => sessionStorage.setItem("moon:here", JSON.stringify([...p, 0, 0, 1, -0.3, 0])), arrive);
+  await page.goto("/moon");
+  await ready(page);
+  await expect(world(page)).toHaveAttribute("data-place", "loft");
+  await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+}
+
 async function capture(page: Page) {
   if (await page.evaluate(() => !!document.pointerLockElement)) return;
   await page.mouse.click(...centre(page));
@@ -73,7 +83,7 @@ test.describe("moon finds", () => {
 
   test("the stage door stays shut without a key and with the brass key only carried, the brass key in hand opens it, and the star inside goes in the pocket", async ({ page }) => {
     await seed(page, []);
-    await arriveLoft(page);
+    await loftFromMoon(page);
     const f = (await probe(page, (m) => m.finds())) as Finds;
     expect(f.open).toBe(false);
     await aimAt(page, f.leaf, "stage-door");
@@ -99,6 +109,26 @@ test.describe("moon finds", () => {
     await page.mouse.click(...centre(page));
     await expect.poll(() => items(page)).toContain("moon-top-billing");
     expect(page.url()).toMatch(/\/moon$/);
+  });
+
+  test("arriving from backstage you can walk back out and the padlock stays shut; from the moon side the backstage key alone does not take you through", async ({ page }) => {
+    await page.addInitScript((keys) => {
+      if (sessionStorage.getItem("__seeded")) return;
+      sessionStorage.setItem("__seeded", "1");
+      localStorage.setItem("keys", JSON.stringify({ v: 1, keys }));
+    }, ALL_KEYS);
+    await arriveLoft(page);
+    await page.keyboard.down("KeyS");
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+    await page.keyboard.up("KeyS");
+    expect(await found(page)).not.toContain("moon-stage-door");
+    await loftFromMoon(page);
+    expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
+    await page.keyboard.down("KeyS");
+    await page.waitForTimeout(4000);
+    await page.keyboard.up("KeyS");
+    expect(page.url()).toMatch(/\/moon$/);
+    expect(((await probe(page, (m) => m.finds())) as Finds).open).toBe(false);
   });
 
   test("the back of the sign holds you up, and the price tag on it goes in the pocket", async ({ page }) => {
