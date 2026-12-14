@@ -6,7 +6,6 @@ import { nearMiss } from "../secrets/near";
 import { showSecretMessage } from "../utils/handlers";
 
 const NEAR_WAIT = 800;
-const SHOWN = 0.25;
 import { setMidWord } from "../secrets/typing";
 import { sfx } from "../engine/sound";
 
@@ -173,8 +172,6 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     clearTimeout(nearTimer);
   });
 
-  const letters = "text-moonlit text-[2.75rem] sm:text-[4rem] leading-[1.1] tracking-[-0.01em] font-display font-semibold whitespace-pre-wrap [overflow-wrap:anywhere] max-w-[90vw] text-center px-[0.45em] pt-[0.12em] pb-[0.34em]";
-
   return (
     <Show when={visible()}>
       <Motion.div
@@ -182,7 +179,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.3 }}
-        class="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none mix-blend-difference"
+        class="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none"
       >
         <div class="relative flex items-center justify-center" style={{ translate: `0 ${lift()}px` }}>
           <Show when={pulsing()}>
@@ -192,7 +189,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
               initial={{ scale: 1, opacity: 0.4 }}
               animate={{ scale: 1.3, opacity: 0 }}
               transition={{ duration: 1, easing: "ease-out" }}
-              class={`absolute inset-0 ${letters}`}
+              class="message absolute inset-0"
             >
               {typed()}
             </Motion.div>
@@ -200,10 +197,10 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
           <Motion.div
             data-testid="secret-typing-text"
-            initial={{ opacity: SHOWN }}
-            animate={{ opacity: fading() ? 0 : SHOWN }}
+            initial={{ opacity: 1 }}
+            animate={{ opacity: fading() ? 0 : 1 }}
             transition={{ duration: 0.3 }}
-            class={`${letters} relative`}
+            class="message relative"
           >
             {typed()}
           </Motion.div>
