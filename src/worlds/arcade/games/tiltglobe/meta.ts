@@ -6,6 +6,7 @@ const meta: ArcadeMeta = {
   title: "Tiltglobe",
   unit: "points",
   accent: palette.lagoon,
+  fill: true,
   legend: {
     goal: "Tilt the globe to roll the ball through each numbered gate to the cup.",
     keys: [

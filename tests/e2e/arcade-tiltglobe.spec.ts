@@ -30,6 +30,8 @@ test("tiltglobe opens from its cabinet with the legend up, and holding the arrow
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.getByTestId("arcade-room")).toHaveAttribute("data-hover", "tiltglobe");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(arcade).toHaveAttribute("data-game", "tiltglobe");
   const game = page.getByTestId("tiltglobe");
   const legend = page.getByTestId("arcade-legend");

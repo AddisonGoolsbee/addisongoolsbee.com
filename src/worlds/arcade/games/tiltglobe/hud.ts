@@ -29,14 +29,16 @@ const el = (tag: string, cls: string, text?: string) => {
 export function createHud(root: HTMLElement, on: { pick(i: number): void; start(): void; back(): void; tilt(): void }, touch: boolean) {
   const wrap = el("div", "pointer-events-none absolute inset-0 select-none font-sans text-ink");
   wrap.dataset.testid = "tiltglobe-hud";
-  const bar = el("div", "absolute inset-x-0 top-0 flex items-start justify-between gap-[0.6em] p-[0.8em]");
-  const name = el("span", "pill rounded-full px-[0.9em] py-[0.25em] font-display font-semibold");
+  const bar = el("div", "absolute inset-x-0 top-0 grid grid-cols-3 items-start gap-[0.6em] p-[0.8em] portrait:pt-[64px]");
+  const mid = el("span", "flex flex-col items-center gap-[0.3em]");
   const timer = el("span", "font-display text-[1.9em] font-semibold leading-none text-starlight tabular-nums");
+  const name = el("span", "whitespace-nowrap font-display text-[0.95em] font-semibold text-starlight/80");
+  mid.append(timer, name);
   const right = el("span", "flex flex-col items-end gap-[0.35em]");
   const gate = el("span", "pill rounded-full px-[0.9em] py-[0.25em] font-display font-semibold tabular-nums");
   const best = el("span", "text-[0.8em] font-extrabold uppercase tracking-[0.08em] text-starlight/70");
   right.append(gate, best);
-  bar.append(name, timer, right);
+  bar.append(el("span", ""), mid, right);
   const toastRow = el("div", "absolute inset-x-0 top-[17%] flex justify-center");
   const toast = el("div", "paper rounded-full px-[1.1em] py-[0.35em] font-display text-[1.35em] font-semibold text-ink opacity-0 transition-opacity duration-300");
   toastRow.append(toast);
@@ -47,7 +49,7 @@ export function createHud(root: HTMLElement, on: { pick(i: number): void; start(
   card.dataset.testid = "tiltglobe-card";
   const ring = el("div", "absolute hidden rounded-full border-[3px] border-starlight/60");
   const knob = el("div", "absolute hidden h-[1.6em] w-[1.6em] rounded-full border-[3px] border-ink bg-gold");
-  const buttons = el("div", "pointer-events-auto absolute inset-x-0 bottom-0 flex justify-between p-[0.8em]");
+  const buttons = el("div", "pointer-events-auto absolute bottom-0 right-0 flex gap-[0.8em] p-[0.8em]");
   const backBtn = el("button", "pill press rounded-full px-[1.1em] py-[0.5em] font-display font-semibold", "Back");
   const tiltBtn = el("button", "pill press rounded-full px-[1.1em] py-[0.5em] font-display font-semibold", "Tilt");
   backBtn.dataset.testid = "tiltglobe-back";
