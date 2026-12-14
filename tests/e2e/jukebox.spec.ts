@@ -274,6 +274,19 @@ test.describe("with the jukebox", () => {
     await expect(panel(page)).toHaveCount(0);
   });
 
+  test("the recordings' credits are one link away, and read as text", async ({ page }) => {
+    await openHome(page);
+    await jukebox(page).click();
+    const link = panel(page).getByRole("link", { name: "Recording credits" });
+    await expect(link).toHaveAttribute("target", "_blank");
+    const res = await page.request.get(new URL((await link.getAttribute("href"))!, page.url()).href);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("text/plain");
+    const body = await res.text();
+    expect(body).toContain("Laurens Goedhart");
+    expect(body).toContain("creativecommons.org/licenses/by/3.0");
+  });
+
   test("fits a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openHome(page);
