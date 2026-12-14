@@ -1,0 +1,400 @@
+import { mkdirSync } from "node:fs";
+import { test, expect, type Page } from "@playwright/test";
+
+type P = number[];
+type Where = { distance: number; ahead: number; right: number; above: number };
+
+declare global {
+  interface Window {
+    __galaxy?: { where(p: P): Where; start(planet: string): unknown; observe(): Record<string, unknown> };
+  }
+}
+
+const OUT = process.env.PLAY_OUT ?? "/tmp/galaxy-c-play";
+
+class Pilot {
+  keys = new Set<string>();
+  mx = 640;
+  my = 400;
+  perPx = 0.0022;
+  shots = 0;
+  log: string[] = [];
+  constructor(
+    readonly page: Page,
+    readonly name: string,
+  ) {
+    mkdirSync(`${OUT}/${name}`, { recursive: true });
+  }
+  async open() {
+    const page = this.page;
+    await page.goto("/");
+    await page.evaluate(() => {
+      localStorage.removeItem("galaxy:v1");
+      sessionStorage.removeItem("galaxy:here");
+    });
+    await page.goto("/galaxy");
+    await expect(page.getByTestId("galaxy-world")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await page.waitForFunction(() => !!window.__galaxy);
+    await expect(page.getByTestId("galaxy-world")).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+    await page.mouse.move(this.mx, this.my);
+    await this.tap("KeyS", 60);
+    await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 10_000 });
+  }
+  async start(planet: string) {
+    await this.page.evaluate((p) => window.__galaxy!.start(p), planet);
+    await this.wait(800);
+  }
+  data() {
+    return this.page.getByTestId("galaxy-world").evaluate((el) => ({ ...(el as HTMLElement).dataset }) as Record<string, string>);
+  }
+  where(p: P) {
+    return this.page.evaluate((q) => window.__galaxy!.where(q), p);
+  }
+  wait(ms: number) {
+    return this.page.waitForTimeout(ms);
+  }
+  async key(code: string, on: boolean) {
+    if (on === this.keys.has(code)) return;
+    if (on) {
+      this.keys.add(code);
+      await this.page.keyboard.down(code);
+    } else {
+      this.keys.delete(code);
+      await this.page.keyboard.up(code);
+    }
+  }
+  async tap(code: string, ms: number) {
+    await this.page.keyboard.down(code);
+    await this.wait(ms);
+    await this.page.keyboard.up(code);
+  }
+  async still() {
+    for (const k of [...this.keys]) await this.key(k, false);
+  }
+  async mouse(dx: number, dy = 0) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 40));
+    for (let i = 0; i < steps; i++) {
+      this.mx += dx / steps;
+      this.my += dy / steps;
+      await this.page.mouse.move(this.mx, this.my);
+    }
+  }
+  async calibrate(p: P) {
+    const a = await this.where(p);
+    await this.mouse(120);
+    await this.wait(150);
+    const b = await this.where(p);
+    const turned = Math.atan2(b.right, b.ahead) - Math.atan2(a.right, a.ahead);
+    const k = Math.atan2(Math.sin(turned), Math.cos(turned));
+    if (Math.abs(k) > 0.02) this.perPx = -k / 120;
+    this.note(`calibrated ${this.perPx.toFixed(5)} rad/px`);
+    await this.mouse(-120);
+  }
+  async face(p: P, tries = 6) {
+    for (let i = 0; i < tries; i++) {
+      const w = await this.where(p);
+      const yaw = Math.atan2(w.right, w.ahead);
+      if (Math.abs(yaw) < 0.08 || Math.hypot(w.ahead, w.right) < 0.2) return;
+      await this.mouse(yaw / this.perPx);
+      await this.wait(80);
+    }
+  }
+  async goTo(p: P, within = 0.8, ms = 15_000, run = false) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      const w = await this.where(p);
+      const flat = Math.hypot(w.ahead, w.right);
+      if (flat < within && Math.abs(w.above) < 1.2) {
+        await this.still();
+        return true;
+      }
+      if (flat < 1.5 && w.above < -1.2) {
+        await this.key("KeyW", true);
+        await this.wait(120);
+        continue;
+      }
+      const yaw = Math.atan2(w.right, w.ahead);
+      if (Math.abs(yaw) > 0.12) await this.mouse((yaw * 0.8) / this.perPx);
+      await this.key("KeyW", Math.abs(yaw) < 0.7);
+      await this.key("ShiftLeft", run && flat > 3);
+      await this.wait(50);
+    }
+    await this.still();
+    this.note(`goTo gave up at ${JSON.stringify(await this.where(p))}`);
+    return false;
+  }
+  async jump(hold = 350, forward = false) {
+    if (forward) await this.key("KeyW", true);
+    await this.page.keyboard.down("Space");
+    await this.wait(hold);
+    await this.page.keyboard.up("Space");
+  }
+  async leapTo(p: P, hold = 400, ms = 3000) {
+    await this.face(p);
+    await this.key("KeyW", true);
+    await this.page.keyboard.down("Space");
+    const pressed = Date.now();
+    let released = false;
+    let away = false;
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (!released && Date.now() - pressed > hold) {
+        await this.page.keyboard.up("Space");
+        released = true;
+      }
+      const d = await this.data();
+      if (d.grounded !== "true") away = true;
+      else if (away && released) break;
+      const w = await this.where(p);
+      const yaw = Math.atan2(w.right, w.ahead);
+      if (Math.abs(yaw) > 0.15) await this.mouse((yaw * 0.6) / this.perPx);
+      await this.key("KeyW", Math.hypot(w.ahead, w.right) > 0.4 && Math.abs(yaw) < 1.2);
+      await this.wait(40);
+    }
+    if (!released) await this.page.keyboard.up("Space");
+    await this.still();
+  }
+  async high() {
+    await this.page.keyboard.down("KeyC");
+    await this.wait(90);
+    await this.page.keyboard.down("Space");
+    await this.wait(250);
+    await this.page.keyboard.up("Space");
+    await this.page.keyboard.up("KeyC");
+  }
+  async pound() {
+    await this.tap("Space", 200);
+    await this.wait(180);
+    await this.tap("KeyC", 80);
+    await this.wait(800);
+  }
+  async until(check: (d: Record<string, string>) => boolean, ms: number) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (check(await this.data())) return true;
+      await this.wait(50);
+    }
+    return false;
+  }
+  async grounded(ms = 4000) {
+    await this.wait(250);
+    return this.until((d) => d.grounded === "true", ms);
+  }
+  note(s: string) {
+    this.log.push(s);
+    console.log(`[${this.name}] ${s}`);
+  }
+  async snap(label: string) {
+    await this.page.screenshot({ path: `${OUT}/${this.name}/${String(++this.shots).padStart(2, "0")}-${label}.png` });
+  }
+  async report(label: string) {
+    const d = await this.data();
+    this.note(`${label}: planet ${d.planet} grounded ${d.grounded} lit [${d.litIds}] glints ${d.glints} deaths ${d.deaths} pos ${d.pos}`);
+    return d;
+  }
+}
+
+const mod = <T>(page: Page, path: string, pick: string) =>
+  page.evaluate(
+    async ([path, pick]) => {
+      const m = await import(/* @vite-ignore */ path);
+      return new Function("m", `return (${pick})(m)`)(m);
+    },
+    [path, pick],
+  ) as Promise<T>;
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+test("Lodestone by hand", async ({ page }) => {
+  const p = new Pilot(page, "lodestone");
+  await p.open();
+  await p.start("lodestone");
+  const L = await mod<{ under: P; a: P; aTop: P; r: { c: P; top: P }[]; underR1: P; stud: P; anvil: P; lamp: P }>(
+    page,
+    "/src/worlds/galaxy/planets/lodestone.ts",
+    `(m) => { const c = m.LODE.tower ? null : null; const top = (x) => x.center.clone().addScaledVector(x.up, x.radius).toArray();
+      const C = m.lodestone.center; const R = m.lodestone.size;
+      const ground = (d) => C.clone().addScaledVector(d, R).toArray();
+      return { under: ground(m.LODE.a.up), a: m.LODE.a.center.toArray(), aTop: top(m.LODE.a), r: m.LODE.rungs.map((x) => ({ c: x.center.toArray(), top: top(x) })), underR1: ground(m.LODE.rungs[0].up),
+        stud: m.LODE.stud.at.toArray(), anvil: m.LODE.anvil.center.toArray(), lamp: m.LODE.anvil.center.clone().add(m.LODE.anvil.side.clone().multiplyScalar(0)).toArray() }; }`,
+  );
+  await p.calibrate(L.under);
+  await p.report("arrived");
+  await p.goTo(L.under, 0.7, 20_000, true);
+  await p.snap("under-stone");
+  await p.until((d) => d.lodestoneA === "false", 6000);
+  await p.until((d) => d.lodestoneA === "true", 6000);
+  await p.wait(200);
+  await p.jump(400);
+  await p.grounded();
+  await p.goTo(L.aTop, 0.5, 4000);
+  await p.report("on stone A");
+  await p.snap("on-stone");
+  await p.until((d) => d.lodestoneA === "false", 7000);
+  await p.grounded(5000);
+  await p.report("dropped home");
+  await p.goTo(L.underR1, 0.7, 20_000, true);
+  await p.until((d) => d.lodestoneRungs?.[0] === "0", 5000);
+  await p.until((d) => d.lodestoneRungs?.[0] === "1", 5000);
+  await p.wait(150);
+  await p.jump(400);
+  await p.grounded();
+  await p.goTo(L.r[0].top, 0.5, 3000);
+  await p.report("on rung 1");
+  for (const i of [1, 2]) {
+    await p.until((d) => d.lodestoneRungs?.[i] === "0", 5000);
+    await p.until((d) => d.lodestoneRungs?.[i] === "1", 5000);
+    await p.face(L.r[i].c);
+    await p.jump(400, true);
+    await p.wait(500);
+    await p.still();
+    await p.grounded();
+    await p.goTo(L.r[i].top, 0.5, 3000);
+    await p.report(`on rung ${i + 1}`);
+  }
+  await p.snap("top-rung");
+  await p.goTo(L.stud, 0.4, 3000);
+  await p.pound();
+  await p.report("pounded stud");
+  await p.face(L.anvil);
+  await p.jump(400, true);
+  await p.wait(600);
+  await p.still();
+  await p.grounded();
+  await p.report("jumped for anvil");
+  const lamp = await page.evaluate(() => (window.__galaxy as unknown as { beacon(id: string): P }).beacon("lodestone"));
+  await p.goTo(lamp, 0.6, 8000);
+  await p.wait(500);
+  const d = await p.report("end");
+  await p.snap("end");
+  expect.soft(d.litIds.split(" ")).toContain("lodestone");
+});
+
+test("Tick by hand", async ({ page }) => {
+  const p = new Pilot(page, "tick");
+  await p.open();
+  await p.start("tick");
+  const T = await mod<{ pad: P; step: P; button: P; stairs: P[]; gallery: P; plate: P; top: P }>(
+    page,
+    "/src/worlds/galaxy/planets/tick.ts",
+    `(m) => ({ pad: m.TOWER.pad.at.toArray(), step: m.TOWER.step.at.toArray(), button: m.TOWER.button.at.toArray(), stairs: m.TOWER.stairs.map((s) => s.at.toArray()), gallery: m.TOWER.gallery.at.toArray(), plate: m.TOWER.wallPlate.at.toArray(), top: m.TOWER.top.at.toArray() })`,
+  );
+  await p.calibrate(T.pad);
+  await p.report("arrived");
+  await p.goTo(T.pad, 0.5, 20_000, true);
+  await p.wait(300);
+  await p.leapTo(T.step);
+  await p.report("hopped to step");
+  await p.snap("step");
+  await p.goTo(T.button, 0.4, 15_000);
+  await p.pound();
+  await p.report("pounded button");
+  for (const [i, s] of [...T.stairs, T.gallery].entries()) {
+    await p.leapTo(s);
+    await p.goTo(s, 0.5, 800);
+    await p.report(`stair ${i + 1}`);
+  }
+  await p.snap("gallery");
+  await p.goTo(T.plate, 0.4, 4000);
+  await p.report("on wall plate");
+  await p.goTo(T.top, 0.8, 12_000, true);
+  const crown = await page.evaluate(() => (window.__galaxy as unknown as { beacon(id: string): P }).beacon("tick"));
+  await p.goTo(crown, 0.4, 4000);
+  await p.wait(500);
+  const d = await p.report("end");
+  await p.snap("crown");
+  expect.soft(d.litIds.split(" ")).toContain("tick");
+});
+
+test("Locket by hand", async ({ page }) => {
+  const p = new Pilot(page, "locket");
+  await p.open();
+  await p.start("locket");
+  const K = await mod<{ hole: P; compass: P; frame: P; core: P }>(
+    page,
+    "/src/worlds/galaxy/planets/locket.ts",
+    `(m) => ({ hole: m.locket.center.clone().addScaledVector(m.HOLE_AXIS, 8).toArray(), compass: m.LOCKET_SPOTS.compass.at.toArray(), frame: m.LOCKET_SPOTS.frame.at.toArray(), core: m.locket.center.toArray() })`,
+  );
+  await p.calibrate(K.hole);
+  await p.report("arrived");
+  await p.snap("outside");
+  await p.goTo(K.hole, 0.6, 20_000);
+  await p.key("KeyW", true);
+  await p.wait(600);
+  await p.still();
+  await p.grounded(6000);
+  await p.report("dropped in");
+  await p.snap("on-core");
+  await p.goTo(K.compass, 0.35, 15_000);
+  await p.wait(300);
+  await p.report("on the core mark");
+  await p.jump(450);
+  await p.grounded(5000);
+  await p.wait(600);
+  const d = await p.report("end");
+  await p.snap("frame");
+  expect.soft(d.litIds.split(" ")).toContain("locket");
+});
+
+test("Ewer by hand", async ({ page }) => {
+  const p = new Pilot(page, "ewer");
+  await p.open();
+  await p.start("ewer");
+  const E = await mod<{ foot: P; rim: P; mouth: P; tip: P; out: P; axis: P }>(
+    page,
+    "/src/worlds/galaxy/planets/ewer.ts",
+    `(m) => ({ foot: m.ground(m.around(150, 20)).at.toArray(), rim: m.DRUM_SPOTS.rim.at.toArray(), mouth: m.drumPoint(m.DRUM.back + m.DRUM.length + 0.3, 0, 3).toArray(), tip: m.DRUM_SPOTS.lamp.at.toArray(), out: m.DRUM_SPOTS.out.at.toArray(), axis: m.DRUM_SPOTS.axis.toArray() })`,
+  );
+  await p.calibrate(E.foot);
+  await p.report("arrived");
+  await p.goTo(E.foot, 1.0, 25_000, true);
+  await p.report("at the foot");
+  await p.goTo(E.rim, 1.2, 15_000);
+  await p.report("on the drum");
+  await p.snap("drum-outside");
+  await p.goTo(E.mouth, 0.6, 10_000);
+  await p.key("KeyW", true);
+  await p.wait(800);
+  await p.still();
+  await p.grounded();
+  await p.report("in the drum");
+  await p.snap("drum-inside");
+  await p.face(E.mouth);
+  await p.high();
+  await p.grounded(5000);
+  await p.report("high jump");
+  await p.goTo(E.tip, 0.5, 8000);
+  await p.wait(500);
+  const d = await p.report("end");
+  await p.snap("axle");
+  expect.soft(d.litIds.split(" ")).toContain("ewer");
+});
+
+test("Tide by hand", async ({ page }) => {
+  const p = new Pilot(page, "tide");
+  await p.open();
+  await p.start("tide");
+  const D = await mod<{ from: P; floor: P; lamp: P }>(
+    page,
+    "/src/worlds/galaxy/planets/tide.ts",
+    `(m) => { const C = m.tide.center; const d = m.SKERRY.at.clone(); d.y += 1.5; d.sub(C).normalize(); return { from: C.clone().addScaledVector(d, m.tide.size).toArray(), floor: m.SKERRY_SPOTS.floor.at.toArray(), lamp: m.SKERRY_SPOTS.lamp.at.toArray() }; }`,
+  );
+  await p.calibrate(D.from);
+  await p.report("arrived");
+  await p.goTo(D.from, 0.6, 20_000, true);
+  await p.snap("under-skerry");
+  await p.until((d) => Number(d.tide) === 0, 15_000);
+  await p.until((d) => Number(d.tide) === 1, 15_000);
+  await p.jump(500);
+  await p.grounded(6000);
+  await p.report("jumped at high tide");
+  await p.snap("skerry-floor");
+  await p.until((d) => Number(d.tide) === 0, 15_000);
+  await p.grounded(4000);
+  await p.snap("skerry-flipped");
+  await p.goTo(D.lamp, 0.5, 8000);
+  await p.wait(500);
+  const d = await p.report("end");
+  await p.snap("skerry-ceiling");
+  expect.soft(d.litIds.split(" ")).toContain("tide");
+});
