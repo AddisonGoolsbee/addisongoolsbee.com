@@ -8,6 +8,7 @@ import { takeover } from "../../utils/takeover";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { rockMesh, SECTION, sectionTris, tipStart, tipTris, toMesh, type Open } from "./mesh";
 import { FLOWER_AT, heightAt, leavesAt, radius, stemAt } from "./model";
+import { leafPerches, setPlantPerches } from "./perches";
 
 const TILT = 0.22;
 const UNFURL = 0.75;
@@ -45,6 +46,8 @@ function scrollable(e: Event, dy: number) {
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+const away = () => takeover() === "backstage" || takeover() === "travel";
 
 export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement }) {
   let layer!: HTMLDivElement;
@@ -169,6 +172,13 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         ...near.map((j) => plant(2 + j)),
       ];
       gl.draw(bodies);
+      const offX = baseX / aspect - th * pivot * k;
+      const offY = baseY + a * pivot * k;
+      const project = ([x, y, z]: [number, number, number]): [number, number] => [
+        vw - w + (((rot[0] * x + rot[3] * y + rot[6] * z) * k + offX) * aspect + 1) * w * 0.5,
+        (1 - ((rot[1] * x + rot[4] * y + rot[7] * z) * k + offY)) * vh * 0.5,
+      ];
+      setPlantPerches(away() ? [] : leafPerches(leaves, shown, climb - bottom - 60, climb - bottom + vh + 60, project));
       canvas.dataset.leaves = String(leaves);
       canvas.dataset.height = String(Math.round(shown));
       canvas.dataset.unfurling = String(unfurling.size);
@@ -259,12 +269,14 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     );
 
     createEffect(() => {
-      const away = takeover() === "backstage" || takeover() === "travel";
-      layer.style.visibility = away ? "hidden" : "";
-      if (away) {
+      const gone = away();
+      layer.style.visibility = gone ? "hidden" : "";
+      if (gone) {
         climb = 0;
         applyClimb();
       }
+      dirty = true;
+      wakeStage();
     });
 
     const blocked = () => untrack(takeover) !== null && untrack(takeover) !== "collapse";
@@ -339,6 +351,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       window.removeEventListener("resize", onResize);
       climb = 0;
       applyClimb();
+      setPlantPerches([]);
       gl.destroy();
     });
   });
