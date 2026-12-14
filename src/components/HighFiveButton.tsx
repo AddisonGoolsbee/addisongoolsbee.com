@@ -6,6 +6,8 @@ import { takeover } from "../utils/takeover";
 import { countHighFive, GOLDEN_HAND, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
 import { snapshot } from "../pocket/live";
 import { GemShape } from "./Gem";
+import ClapClock from "../features/speedclap/ClapClock";
+import { speedClapperUnlocked } from "../features/speedclap/source";
 
 interface HighFiveButtonProps {
   key: string;
@@ -107,6 +109,9 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           </Show>
         </Match>
       </Switch>
+      <Show when={speedClapperUnlocked()}>
+        <ClapClock />
+      </Show>
     </div>
   );
 }

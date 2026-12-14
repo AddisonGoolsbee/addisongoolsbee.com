@@ -70,7 +70,7 @@ test("ten thousand turns the hand gold, and every ten thousand after adds a gold
     if (!p.found.includes("high-five-500")) p.found.push("high-five-500");
     localStorage.setItem("pocket", JSON.stringify(p));
   });
-  await openHome(page);
+  await openHome(page, "/", "Speed Clapper");
   await highFive(page).click();
   await expect(page.getByTestId("hand-constellation")).toHaveAttribute("data-gold", "");
   await expect(mine(page)).toHaveText("10,000 yours · next at 20,000");
