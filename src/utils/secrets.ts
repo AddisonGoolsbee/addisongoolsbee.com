@@ -25,6 +25,7 @@ import type { Key } from "../secrets/keys";
 import { WORDS, wordUnlock } from "../secrets/words";
 import { ready } from "../secrets/waiting";
 import { pocket } from "../pocket";
+import { speedClapperUnlocked } from "../features/speedclap/source";
 
 export interface Secret {
   hash: string;
@@ -542,6 +543,12 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["skein"],
   },
   {
+    hash: "5f6026562fbef21b1886fa0cbc995566572860cbae35e195f77a8a9f6e3976ad",
+    id: "speed-clapper",
+    gate: () => speedClapperUnlocked(),
+    onUnlock: WORDS["speed-clapper"],
+  },
+  {
     hash: "f64a6c0b04dc6a4db7bc4288b8f99047475f08feac2eb59107e2454e526abb2d",
     id: "super",
     gate: () => everythingElse(),
@@ -550,4 +557,5 @@ export const secrets: Secret[] = [
   ...ready(),
 ];
 
-export const everythingElse = () => secrets.every((s) => s.id === "super" || pocket.found(wordUnlock(s.id)));
+const UNCOUNTED = new Set(["super", "speed-clapper"]);
+export const everythingElse = () => secrets.every((s) => UNCOUNTED.has(s.id) || pocket.found(wordUnlock(s.id)));
