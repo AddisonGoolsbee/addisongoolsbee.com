@@ -1,6 +1,6 @@
-import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, Index, onCleanup, Show, type JSX } from "solid-js";
 import { palette, ramps } from "../../palette";
-import { look, type PropId } from "../look";
+import { currentLooks, look, type PropId } from "../look";
 import { portraitCss } from "../render";
 
 type Pt = [number, number];
@@ -106,9 +106,49 @@ const ART: Record<PropId, { view: [number, number]; draw: () => JSX.Element }> =
   },
 };
 
-const PLACE: Record<PropId, { left: number; top: number; width: number }> = {
-  hat: { left: 0.235, top: -0.03, width: 0.52 },
-  cap: { left: 0.265, top: -0.06, width: 0.46 },
+type Head = { cx: number; top: number; brim: number; width: number };
+type HatId = "hat" | "cap";
+const HATS: Record<HatId, { left: number; right: number; top: number; brim: number }> = {
+  hat: { left: 36, right: 164, top: 8, brim: 76 },
+  cap: { left: 28, right: 172, top: 22, brim: 90 },
+};
+const isHat = (id: PropId): id is HatId => id in HATS;
+
+const HEADS: Record<string, Head> = {
+  "/images/profile.webp": { cx: 0.49, top: 0.0, brim: 0.235, width: 0.44 },
+  "/images/printer.png": { cx: 0.5, top: 0.06, brim: 0.17, width: 0.42 },
+};
+const HEADS_BY_PERSONA: Record<string, Head> = {
+  tune: { cx: 0.465, top: 0.11, brim: 0.24, width: 0.22 },
+  kumquat: { cx: 0.5, top: 0.1, brim: 0.27, width: 0.27 },
+  persona0: { cx: 0.49, top: 0.01, brim: 0.12, width: 0.48 },
+  persona1: { cx: 0.48, top: 0.01, brim: 0.14, width: 0.5 },
+  persona2: { cx: 0.49, top: 0.14, brim: 0.23, width: 0.5 },
+  persona3: { cx: 0.5, top: 0.01, brim: 0.08, width: 0.45 },
+};
+const SANDWICH_HEAD: Head = { cx: 0.5, top: 0.02, brim: 0.2, width: 0.42 };
+const leavingHeads = new Map<string, Head>();
+export const headOf = (src: string): Head | undefined => {
+  if (src.startsWith("/images/sandwiches/")) return SANDWICH_HEAD;
+  if (HEADS[src]) return HEADS[src];
+  const owner = currentLooks().persona.find((e) => e.data.portrait === src);
+  if (!owner) return leavingHeads.get(src);
+  const head = HEADS_BY_PERSONA[owner.id];
+  if (head) leavingHeads.set(src, head);
+  return head;
+};
+
+const hatBox = (id: HatId, head: Head, face: Box) => {
+  const art = HATS[id];
+  const [vw, vh] = ART[id].view;
+  let width = ((head.width * face.width) / (art.right - art.left)) * vw;
+  const cover = (head.brim - head.top) * face.height;
+  width = Math.max(width, (cover / (art.brim - art.top)) * vh * (vw / vh));
+  const height = (width * vh) / vw;
+  return { left: head.cx * face.width - ((art.left + art.right) / 2 / vw) * width, top: head.brim * face.height - (art.brim / vh) * height, width };
+};
+
+const PLACE: Record<Exclude<PropId, HatId>, { left: number; top: number; width: number }> = {
   cloud: { left: 0.28, top: -0.28, width: 0.44 },
   brows: { left: 0.355, top: 0.275, width: 0.26 },
   shades: { left: 0.336, top: 0.314, width: 0.29 },
@@ -126,8 +166,18 @@ const inside = (b: Box, aspect: number) => {
   return { left: (b.width - width) / 2, top: (b.height - height) / 2, width, height };
 };
 
-export function PortraitProps(props: { box: Box; aspect: number; front: boolean; delay: string }) {
+export function PortraitProps(props: { box: Box; aspect: number; src: string; front: boolean; delay: string; entering?: boolean }) {
   const face = () => inside(props.box, props.aspect);
+  const place = (id: PropId) => {
+    if (!isHat(id)) {
+      const p = PLACE[id];
+      return { left: `${p.left * 100}%`, top: `${p.top * 100}%`, width: `${p.width * 100}%` };
+    }
+    const head = headOf(props.src);
+    if (!head) return { display: "none" };
+    const b = hatBox(id, head, face());
+    return { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px` };
+  };
   const css = () =>
     Object.entries(portraitCss(look().filters))
       .filter(([k]) => RIDER_CSS.has(k))
@@ -137,7 +187,7 @@ export function PortraitProps(props: { box: Box; aspect: number; front: boolean;
     <div
       data-rides=""
       aria-hidden="true"
-      class="absolute pointer-events-none print:hidden"
+      class={`absolute pointer-events-none print:hidden${props.entering ? " opacity-0 animate-slide-up" : ""}`}
       style={`left: ${props.box.left}px; top: ${props.box.top}px; width: ${props.box.width}px; height: ${props.box.height}px; ${props.delay} ${css()}`}
     >
       <div class="absolute" style={{ left: `${face().left}px`, top: `${face().top}px`, width: `${face().width}px`, height: `${face().height}px` }}>
@@ -147,7 +197,7 @@ export function PortraitProps(props: { box: Box; aspect: number; front: boolean;
               data-testid={props.front ? `prop-${id}` : undefined}
               viewBox={`0 0 ${ART[id].view[0]} ${ART[id].view[1]}`}
               class="absolute overflow-visible"
-              style={{ left: `${PLACE[id].left * 100}%`, top: `${PLACE[id].top * 100}%`, width: `${PLACE[id].width * 100}%`, "aspect-ratio": `${ART[id].view[0]} / ${ART[id].view[1]}` }}
+              style={{ ...place(id), "aspect-ratio": `${ART[id].view[0]} / ${ART[id].view[1]}` }}
             >
               {ART[id].draw()}
             </svg>
@@ -161,12 +211,14 @@ export function PortraitProps(props: { box: Box; aspect: number; front: boolean;
 export function FrontProps(props: { image?: HTMLImageElement }) {
   const [box, setBox] = createSignal<Box | null>(null);
   const [aspect, setAspect] = createSignal(0);
+  const [src, setSrc] = createSignal("");
   createEffect(() => {
     const img = props.image;
     if (!img) return;
     const measure = () => {
       setBox({ left: img.offsetLeft, top: img.offsetTop, width: img.offsetWidth, height: img.offsetHeight });
       setAspect(img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0);
+      setSrc(img.getAttribute("src") ?? "");
     };
     const ro = new ResizeObserver(measure);
     ro.observe(img);
@@ -192,7 +244,7 @@ export function FrontProps(props: { image?: HTMLImageElement }) {
   };
   return (
     <Show when={look().props.length}>
-      <For each={cells()}>{(b, i) => <PortraitProps box={b} aspect={aspect()} front={i() === 0} delay="" />}</For>
+      <Index each={cells()}>{(b, i) => <PortraitProps box={b()} aspect={aspect()} src={src()} front={i === 0} delay={`animation-delay: ${props.image?.style.animationDelay || "0s"};`} entering />}</Index>
     </Show>
   );
 }

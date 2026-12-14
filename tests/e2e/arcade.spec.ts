@@ -60,6 +60,7 @@ type Probe = {
   dock(): { ride: string; pod: number; swing: number; locked: boolean; seat: number[] };
   standDock(distance: number): void;
   standFoot(): void;
+  places(): { key: string }[];
 };
 
 type Handed = { edge: string; offset: number[]; yaw: number; pitch: number; velocity: number[]; phase?: string; t?: number };
@@ -470,6 +471,9 @@ test.describe("arcade room", () => {
     await expect(board).toBeInViewport({ ratio: 1 });
     await expect(board.getByRole("listitem").filter({ hasText: "Juggle" })).toContainText("5 points");
     await expect(board.getByRole("listitem")).toHaveCount(games.length);
+    const order = await probe(page, () => (window as unknown as { __arcade: Probe }).__arcade.places().map((p) => p.key));
+    const titles = order.flatMap((id) => games.filter((g) => g.id === id).map((g) => g.title));
+    await expect(board.getByRole("listitem")).toHaveText(titles.map((t) => new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`)));
     const view = page.viewportSize()!;
     await expect.poll(async () => { const b = (await page.getByTestId("arcade-board-panel").boundingBox())!; return Math.max(b.width / view.width, b.height / view.height); }).toBeGreaterThan(0.85);
     expect(await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("[data-testid=arcade-board-face]")!; const d = c.getContext("2d")!.getImageData(0, Math.round(c.height * 0.15), c.width, 1).data; let top = 0; for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i] + d[i + 1]); return top; })).toBeGreaterThan(300);
@@ -710,6 +714,49 @@ test.describe("arcade oddities", () => {
     await page.mouse.click(again.x, again.y);
     await expect(page.getByTestId("arcade-claw")).toBeVisible();
     await expect(page.getByTestId("arcade-legend")).toHaveAttribute("data-open", "false");
+  });
+
+  test("a won capsule turns you to the tray, a capsule left there never blocks the next go, and a click takes it", async ({ page }) => {
+    const capsule = () => page.evaluate(() => (window as unknown as { __arcade: { partAt(p: string): number[] | null } }).__arcade.partAt("claw:capsule"));
+    const claw = () => odd(page).then((o) => o.claw as Oddities["claw"] & { tray: boolean; capsule: boolean });
+    await page.evaluate(() => (window as unknown as { __arcade: Probe }).__arcade.walk(0, 2.6));
+    const c = await aimAt(page, "claw");
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(async () => (await claw()).phase).toBe("ready");
+    await page.waitForTimeout(1000);
+    const [x, y] = await page.evaluate((p) => (window as unknown as { __arcade: { screenOf(x: number, y: number, z: number): number[] } }).__arcade.screenOf(p![0], p![1], p![2]), await capsule());
+    await page.mouse.move(x, y, { steps: 8 });
+    let last = "";
+    await expect
+      .poll(async () => {
+        const { x: cx, z: cz } = await claw();
+        const now = `${cx.toFixed(3)} ${cz.toFixed(3)}`;
+        const still = now === last;
+        last = now;
+        return still;
+      }, { intervals: [400], timeout: 15_000 })
+      .toBe(true);
+    await page.mouse.click(x, y);
+    await expect.poll(async () => (await claw()).tray, { timeout: 30_000 }).toBe(true);
+    await expect(page.getByTestId("arcade-claw")).toHaveCount(0, { timeout: 5000 });
+    await page.mouse.move(c.x, c.y);
+    await expect(room(page)).toHaveAttribute("data-hover", "claw:capsule", { timeout: 5000 });
+    await aimAt(page, "claw");
+    await page.mouse.click(c.x, c.y);
+    await expect(page.getByTestId("arcade-claw")).toBeVisible();
+    await page.waitForTimeout(2000);
+    await expect(page.getByTestId("arcade-claw")).toBeVisible();
+    const left = Number(await page.getByTestId("arcade-claw-tries").getAttribute("data-tries"));
+    await page.mouse.click(c.x, c.y);
+    await expect(page.getByTestId("arcade-claw-tries")).toHaveAttribute("data-tries", String(left - 1));
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("arcade-claw")).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    await aimAt(page, "claw:capsule");
+    await expect(room(page)).toHaveAttribute("data-hover", "claw:capsule");
+    await page.mouse.click(c.x, c.y);
+    await expect.poll(() => pocketCall(page, "has", "arcade-capsule")).toBe(true);
+    expect((await claw()).capsule).toBe(false);
   });
 
   test("held arrow keys sweep the claw across the case in about a second and a half", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { createEffect, on, onCleanup } from "solid-js";
+import { createEffect, createMemo, on, onCleanup } from "solid-js";
 import { defaultBlurbStart } from "../components/Blurb";
 import { setProfileImage } from "../utils/handlers";
 import { setBlurbStart, setMyName, setParticleMode, setProfileSrc } from "../utils/state";
@@ -33,7 +33,8 @@ export function applyLookNow() {
 
 export default function LookDriver() {
   const root = document.documentElement;
-  createEffect(on(() => look().persona.portrait, (src) => void setProfileImage(src), { defer: true }));
+  const portrait = createMemo(() => look().persona.portrait);
+  createEffect(on(portrait, (src) => void setProfileImage(src), { defer: true }));
   createEffect(on(() => look().persona.name, (name) => setMyName(name), { defer: true }));
   createEffect(on(() => look().persona.blurb, (blurb) => setBlurbStart(blurb ?? defaultBlurbStart), { defer: true }));
   createEffect(on(() => look().persona.title, (title) => (document.title = title), { defer: true }));

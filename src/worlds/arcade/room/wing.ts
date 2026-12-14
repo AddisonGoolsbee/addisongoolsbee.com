@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, type World } from "../../../engine/physics3d";
-import { palette } from "../../../palette";
+import { berryPlanet, palette } from "../../../palette";
 import { AXIS, BACK, BRIDGE, CAGE, EAVES, GIRDER, HALL, SIGN_BOX, SIGN_TOP, WELL } from "./layout";
 import { canvasTexture } from "./textures";
 
-type Paint = "floor" | "wall" | "slab" | "trim" | "gold" | "berry" | "glass" | "dark" | "stair";
+type Paint = "floor" | "wall" | "slab" | "trim" | "gold" | "plum" | "glass" | "dark" | "stair";
 
 const PAINTS: Record<Paint, () => THREE.Material> = {
   floor: () => new THREE.MeshLambertMaterial({ map: gridTexture(), flatShading: true }),
@@ -15,7 +15,7 @@ const PAINTS: Record<Paint, () => THREE.Material> = {
   dark: () => new THREE.MeshLambertMaterial({ color: "#141a3d", flatShading: true }),
   trim: () => new THREE.MeshBasicMaterial({ color: "#2dd4bf" }),
   gold: () => new THREE.MeshBasicMaterial({ color: palette.gold }),
-  berry: () => new THREE.MeshBasicMaterial({ color: palette.berry }),
+  plum: () => new THREE.MeshBasicMaterial({ color: palette[berryPlanet.light] }),
   glass: () => new THREE.MeshBasicMaterial({ color: "#6fe9ff", transparent: true, opacity: 0.08, depthWrite: false }),
 };
 
@@ -116,7 +116,7 @@ export function buildWing(physics: World) {
   cross([x0, x0 + w], [z0 + w, z1 - w], [{ z: [door.z0, door.z1], y: [0, door.h] }], top);
   cross([x1 - w, x1], [z0 + w, z1 - w], [], top);
   cross([part - w / 2, part + w / 2], [z0 + w, z1 - w], [{ z: [door.z0, door.z1], y: [0, 2.4] }, { z: [BACK.upper.z0, BACK.upper.z1], y: [loftBottom, BACK.upper.y1] }], top);
-  block("berry", [x0 - 0.02, x0], [door.h, door.h + 0.06], [door.z0 - 0.1, door.z1 + 0.1], false);
+  block("plum", [x0 - 0.02, x0], [door.h, door.h + 0.06], [door.z0 - 0.1, door.z1 + 0.1], false);
   block("trim", [x0 - 0.02, x0], [0, door.h], [door.z0 - 0.1, door.z0 - 0.04], false);
   block("trim", [x0 - 0.02, x0], [0, door.h], [door.z1 + 0.04, door.z1 + 0.1], false);
 
@@ -142,7 +142,7 @@ export function buildWing(physics: World) {
   block("trim", [x0, x1], [top, top + 0.03], [z0, z0 + 0.04], false);
   block("trim", [x0, x1], [top, top + 0.03], [z1 - 0.04, z1], false);
 
-  block("berry", [SIGN_BOX.x0, SIGN_BOX.x1], [SIGN_BOX.y0, SIGN_BOX.y1], [SIGN_BOX.z0, SIGN_BOX.z1]);
+  block("plum", [SIGN_BOX.x0, SIGN_BOX.x1], [SIGN_BOX.y0, SIGN_BOX.y1], [SIGN_BOX.z0, SIGN_BOX.z1]);
   for (const x of [SIGN_BOX.x0 + 0.1, SIGN_BOX.x1 - 0.1]) beam("dark", new THREE.Vector3(x, SIGN_BOX.y1, SIGN_BOX.z0 + 0.1), new THREE.Vector3(x, HALL.roof.y, EAVES.z0 - 0.1), 0.02, 0.02, false);
 
   const walk = BACK.walk;
@@ -159,6 +159,16 @@ export function buildWing(physics: World) {
     block("stair", [stair.x0, stair.x1], [0, (k + 1) * stair.rise], [far - stair.tread, far]);
     block("trim", [stair.x0, stair.x1], [(k + 1) * stair.rise, (k + 1) * stair.rise + 0.01], [far - stair.tread, far - stair.tread + 0.03], false);
   }
+  const nose = (k: number) => new THREE.Vector3(stair.x0 + rw, (k + 1) * stair.rise + stair.rail, z1 - w - k * stair.tread - stair.tread / 2);
+  const railFrom = nose(stair.foot);
+  const railTo = nose(stair.steps - 1).setZ(landingEnd);
+  beam("dark", railFrom, railTo, HALL.loft.railW, 0.06);
+  beam("gold", railFrom.clone().setY(railFrom.y + 0.02), railTo.clone().setY(railTo.y + 0.02), HALL.loft.railW, 0.02, false);
+  for (let k = stair.foot; k < stair.steps; k += 4) {
+    const top = nose(k);
+    block("dark", [stair.x0, stair.x0 + 2 * rw], [(k + 1) * stair.rise, top.y - 0.06], [top.z - 0.04, top.z + 0.04]);
+  }
+  block("dark", [stair.x0, stair.x0 + 2 * rw], [loftTop, railTop], [walk.z1 - rw, landingEnd + 0.04]);
 
   block("slab", [CAGE.x0, CAGE.x1], [CAGE.floor - CAGE.slab, CAGE.floor], [CAGE.z0, CAGE.z1]);
   block("wall", [CAGE.x0, CAGE.x1], [CAGE.floor, CAGE.roof], [CAGE.z0, CAGE.z0 + CAGE.wall]);

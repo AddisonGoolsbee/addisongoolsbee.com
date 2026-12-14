@@ -1,5 +1,12 @@
 export const W = 800;
 export const H = 600;
+export const ARENA = { area: W * H, min: 0.4, max: 1100 };
+
+export function arena(cw: number, ch: number) {
+  const a = Math.min(ARENA.max ** 2 / ARENA.area, Math.max(ARENA.min, cw / ch));
+  const w = Math.round(Math.sqrt(ARENA.area * a));
+  return { w, h: Math.round(ARENA.area / w) };
+}
 export const STEP = 1 / 60;
 export const HULL_MAX = 5;
 export const HULL_START = 4;
@@ -136,6 +143,8 @@ export interface Player {
 
 export interface Sim {
   rnd: () => number;
+  w: number;
+  h: number;
   t: number;
   ticks: number;
   phase: number;
@@ -208,23 +217,26 @@ function keep<T>(xs: T[], alive: (x: T) => boolean) {
   if (n !== xs.length) xs.length = n;
 }
 
-function rocks(rnd: () => number): Rock[] {
+function rocks(rnd: () => number, w: number, h: number): Rock[] {
   const out: Rock[] = [];
   for (let tries = 0; out.length < 4 && tries < 200; tries++) {
     const r = 30 + rnd() * 16;
-    const x = 90 + rnd() * (W - 180);
-    const y = 90 + rnd() * (H - 180);
-    if (len(x - W / 2, y - H / 2) < 150 + r) continue;
+    const x = 90 + rnd() * (w - 180);
+    const y = 90 + rnd() * (h - 180);
+    if (len(x - w / 2, y - h / 2) < 150 + r) continue;
     if (out.some((o) => len(o.x - x, o.y - y) < o.r + r + 120)) continue;
     out.push({ x, y, r });
   }
   return out;
 }
 
-export function create(seed: number): Sim {
+export function create(seed: number, size = { w: W, h: H }): Sim {
   const rnd = mulberry32(seed);
+  const { w, h } = size;
   return {
     rnd,
+    w,
+    h,
     t: 0,
     ticks: 0,
     phase: 0,
@@ -235,13 +247,13 @@ export function create(seed: number): Sim {
     comboT: 0,
     hits: 0,
     over: false,
-    player: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 11, hull: HULL_START, power: 1, bombs: 1, invuln: 0, cool: 0, facing: -Math.PI / 2 },
+    player: { x: w / 2, y: h / 2, vx: 0, vy: 0, r: 11, hull: HULL_START, power: 1, bombs: 1, invuln: 0, cool: 0, facing: -Math.PI / 2 },
     foes: [],
     shots: [],
     bolts: [],
     pickups: [],
     mines: [],
-    rocks: rocks(rnd),
+    rocks: rocks(rnd, w, h),
     beacon: null,
     beaconT: 6,
     lit: 0,
@@ -250,8 +262,8 @@ export function create(seed: number): Sim {
     events: [{ kind: "phase", phase: 0, title: PHASES[0] }],
     nextId: 1,
     spawnT: 1.2,
-    anchorX: W / 2,
-    anchorY: H / 2,
+    anchorX: w / 2,
+    anchorY: h / 2,
     anchorT: 0,
     wardens: 0,
     bombWas: false,
@@ -301,11 +313,11 @@ function pushOut(s: Sim, o: { x: number; y: number; r: number }) {
 function place(s: Sim, r: number) {
   const p = s.player;
   for (let i = 0; i < 20; i++) {
-    const x = r + 10 + s.rnd() * (W - 2 * r - 20);
-    const y = r + 10 + s.rnd() * (H - 2 * r - 20);
+    const x = r + 10 + s.rnd() * (s.w - 2 * r - 20);
+    const y = r + 10 + s.rnd() * (s.h - 2 * r - 20);
     if (len(x - p.x, y - p.y) > 230 && !inRock(s, x, y, r + 8)) return [x, y];
   }
-  return [p.x < W / 2 ? W - r - 20 : r + 20, p.y < H / 2 ? H - r - 20 : r + 20];
+  return [p.x < s.w / 2 ? s.w - r - 20 : r + 20, p.y < s.h / 2 ? s.h - r - 20 : r + 20];
 }
 
 export function spawn(s: Sim, kind: Kind, at?: [number, number], wake = TELEGRAPH) {
@@ -356,7 +368,7 @@ function kill(s: Sim, f: Foe, scored = true) {
   } else s.events.push({ kind: "kill", x: f.x, y: f.y, foe: f.kind, points: 0, mult: s.mult });
   if (f.kind === "splitter") {
     for (const d of [-1, 1]) {
-      const c = spawn(s, "drifter", [clamp(f.x + d * 16, 14, W - 14), clamp(f.y, 14, H - 14)], 0.25);
+      const c = spawn(s, "drifter", [clamp(f.x + d * 16, 14, s.w - 14), clamp(f.y, 14, s.h - 14)], 0.25);
       c.vx = d * 120;
     }
   }
@@ -379,8 +391,8 @@ function beacons(s: Sim, dt: number) {
     s.beaconT -= dt;
     if (s.beaconT > 0) return;
     for (let i = 0; i < 30; i++) {
-      const x = 90 + s.rnd() * (W - 180);
-      const y = 90 + s.rnd() * (H - 180);
+      const x = 90 + s.rnd() * (s.w - 180);
+      const y = 90 + s.rnd() * (s.h - 180);
       const d = len(x - p.x, y - p.y);
       if (d < 170 || d > 460 || inRock(s, x, y, BEACON_R + 10)) continue;
       s.beacon = { x, y, charge: 0, life: BEACON_LIFE };
@@ -419,7 +431,7 @@ function beacons(s: Sim, dt: number) {
 function formation(s: Sim, form: Formation) {
   const p = s.player;
   const at = (x: number, y: number, r: number): [number, number] => {
-    const o = { x: clamp(x, r + 6, W - r - 6), y: clamp(y, r + 6, H - r - 6), r };
+    const o = { x: clamp(x, r + 6, s.w - r - 6), y: clamp(y, r + 6, s.h - r - 6), r };
     pushOut(s, o);
     return [o.x, o.y];
   };
@@ -437,7 +449,7 @@ function formation(s: Sim, form: Formation) {
     const n = side < 2 ? 6 : 8;
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n;
-      const [x, y, heading] = side === 0 ? [40, u * H, 0] : side === 1 ? [W - 40, u * H, Math.PI] : side === 2 ? [u * W, 40, Math.PI / 2] : [u * W, H - 40, -Math.PI / 2];
+      const [x, y, heading] = side === 0 ? [40, u * s.h, 0] : side === 1 ? [s.w - 40, u * s.h, Math.PI] : side === 2 ? [u * s.w, 40, Math.PI / 2] : [u * s.w, s.h - 40, -Math.PI / 2];
       const f = spawn(s, "darter", at(x, y, 11), TELEGRAPH);
       f.heading = heading;
       f.aim = 0.9;
@@ -445,8 +457,8 @@ function formation(s: Sim, form: Formation) {
       f.dash = -1;
     }
   } else {
-    const cx = p.x < W / 2 ? W - 110 : 110;
-    const cy = p.y < H / 2 ? H - 100 : 100;
+    const cx = p.x < s.w / 2 ? s.w - 110 : 110;
+    const cy = p.y < s.h / 2 ? s.h - 100 : 100;
     for (let i = 0; i < 11; i++) {
       const a = s.rnd() * Math.PI * 2;
       const r = Math.sqrt(s.rnd()) * 55;
@@ -583,8 +595,8 @@ function move(s: Sim, f: Foe, dt: number) {
     f.vx = (dx / d) * 45 * tf;
     f.vy = (dy / d) * 45 * tf;
   } else {
-    const cx = W / 2 + Math.cos(f.age * 0.4) * 180;
-    const cy = H / 2 + Math.sin(f.age * 0.55) * 120;
+    const cx = s.w / 2 + Math.cos(f.age * 0.4) * 180;
+    const cy = s.h / 2 + Math.sin(f.age * 0.55) * 120;
     f.vx = (cx - f.x) * 0.8;
     f.vy = (cy - f.y) * 0.8;
     f.cool -= dt;
@@ -598,19 +610,17 @@ function move(s: Sim, f: Foe, dt: number) {
       if (s.foes.length < crowd(s.t)) spawn(s, "drifter", undefined, TELEGRAPH);
     }
   }
-  f.x = clamp(f.x + f.vx * dt, f.r, W - f.r);
-  f.y = clamp(f.y + f.vy * dt, f.r, H - f.r);
+  f.x = clamp(f.x + f.vx * dt, f.r, s.w - f.r);
+  f.y = clamp(f.y + f.vy * dt, f.r, s.h - f.r);
   if (f.kind !== "warden") pushOut(s, f);
 }
 
 const CELL = 48;
-const COLS = Math.ceil(W / CELL);
-const ROWS = Math.ceil(H / CELL);
-const HEAD = new Int32Array(COLS * ROWS).fill(-1);
+const CELLS = Math.ceil(ARENA.max / CELL) ** 2;
+const HEAD = new Int32Array(CELLS).fill(-1);
 const NEXT = new Int32Array(1024);
-const USED = new Int32Array(COLS * ROWS);
+const USED = new Int32Array(CELLS);
 let used = 0;
-const cellOf = (x: number, y: number) => Math.floor(clamp(y, 0, H - 1) / CELL) * COLS + Math.floor(clamp(x, 0, W - 1) / CELL);
 
 function segHit(x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, r: number) {
   const dx = x1 - x0;
@@ -633,7 +643,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
     s.phase = phase;
     s.events.push({ kind: "phase", phase, title: phaseTitle(phase) });
     if (wardenPhase(phase)) {
-      spawn(s, "warden", [W / 2 + (p.x < W / 2 ? 200 : -200), p.y < H / 2 ? H - 120 : 120], 1.4);
+      spawn(s, "warden", [s.w / 2 + (p.x < s.w / 2 ? 200 : -200), p.y < s.h / 2 ? s.h - 120 : 120], 1.4);
       s.wardens++;
     }
   }
@@ -644,8 +654,8 @@ export function step(s: Sim, input: Input, dt = STEP) {
   const speed = 235;
   p.vx += (mx * speed - p.vx) * Math.min(1, dt * 14);
   p.vy += (my * speed - p.vy) * Math.min(1, dt * 14);
-  p.x = clamp(p.x + p.vx * dt, p.r, W - p.r);
-  p.y = clamp(p.y + p.vy * dt, p.r, H - p.r);
+  p.x = clamp(p.x + p.vx * dt, p.r, s.w - p.r);
+  p.y = clamp(p.y + p.vy * dt, p.r, s.h - p.r);
   pushOut(s, p);
   p.invuln = Math.max(0, p.invuln - dt);
   p.cool -= dt;
@@ -678,7 +688,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
       const kind = pick(s);
       const pack = kind === "hunter" && s.t >= 240 && s.rnd() < 0.35 ? 3 : kind === "drifter" && s.rnd() < 0.3 ? 3 : 1;
       const first = spawn(s, kind);
-      for (let i = 1; i < pack; i++) spawn(s, kind, [clamp(first.x + (s.rnd() - 0.5) * 70, 20, W - 20), clamp(first.y + (s.rnd() - 0.5) * 70, 20, H - 20)]);
+      for (let i = 1; i < pack; i++) spawn(s, kind, [clamp(first.x + (s.rnd() - 0.5) * 70, 20, s.w - 20), clamp(first.y + (s.rnd() - 0.5) * 70, 20, s.h - 20)]);
     }
   }
 
@@ -705,6 +715,8 @@ export function step(s: Sim, input: Input, dt = STEP) {
     move(s, f, dt);
   }
 
+  const cols = Math.ceil(s.w / CELL);
+  const rows = Math.ceil(s.h / CELL);
   for (let u = 0; u < used; u++) HEAD[USED[u]] = -1;
   used = 0;
   const big: Foe[] = [];
@@ -714,7 +726,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
     if (f.wake > 0) continue;
     if (f.r > CELL / 2) big.push(f);
     else {
-      const i = cellOf(f.x, f.y);
+      const i = Math.floor(clamp(f.y, 0, s.h - 1) / CELL) * cols + Math.floor(clamp(f.x, 0, s.w - 1) / CELL);
       if (HEAD[i] < 0) USED[used++] = i;
       NEXT[j] = HEAD[i];
       HEAD[i] = j;
@@ -726,7 +738,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
-    if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
+    if (b.x < -10 || b.x > s.w + 10 || b.y < -10 || b.y > s.h + 10) b.life = 0;
     if (b.life <= 0) continue;
     if (inRock(s, b.x, b.y, 0)) {
       b.life = 0;
@@ -734,13 +746,13 @@ export function step(s: Sim, input: Input, dt = STEP) {
       continue;
     }
     if (!used && !big.length) continue;
-    const cx = Math.floor(clamp(b.x, 0, W - 1) / CELL);
-    const cy = Math.floor(clamp(b.y, 0, H - 1) / CELL);
+    const cx = Math.floor(clamp(b.x, 0, s.w - 1) / CELL);
+    const cy = Math.floor(clamp(b.y, 0, s.h - 1) / CELL);
     let hit: Foe | null = null;
     for (const f of big) if (f.hp > 0 && segHit(x0, y0, b.x, b.y, f.x, f.y, f.r + b.r)) hit = f;
-    for (let gy = Math.max(0, cy - 1); gy <= Math.min(ROWS - 1, cy + 1) && !hit; gy++)
-      for (let gx = Math.max(0, cx - 1); gx <= Math.min(COLS - 1, cx + 1) && !hit; gx++)
-        for (let j = HEAD[gy * COLS + gx]; j >= 0; j = NEXT[j]) {
+    for (let gy = Math.max(0, cy - 1); gy <= Math.min(rows - 1, cy + 1) && !hit; gy++)
+      for (let gx = Math.max(0, cx - 1); gx <= Math.min(cols - 1, cx + 1) && !hit; gx++)
+        for (let j = HEAD[gy * cols + gx]; j >= 0; j = NEXT[j]) {
           const f = foes[j];
           if (f.hp > 0 && segHit(x0, y0, b.x, b.y, f.x, f.y, f.r + b.r)) {
             hit = f;
@@ -758,7 +770,7 @@ export function step(s: Sim, input: Input, dt = STEP) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
-    if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
+    if (b.x < -10 || b.x > s.w + 10 || b.y < -10 || b.y > s.h + 10) b.life = 0;
     if (b.life > 0 && inRock(s, b.x, b.y, 0)) {
       b.life = 0;
       s.events.push({ kind: "chip", x: b.x, y: b.y });

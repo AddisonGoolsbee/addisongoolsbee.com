@@ -13,6 +13,7 @@ const BULB_GAP = 0.09;
 
 export interface FindsOptions {
   world: World;
+  through: boolean;
   card: THREE.Object3D;
   stage: Stage;
   sound: Sound;
@@ -29,7 +30,7 @@ export interface FindsOptions {
 
 export function createMoonFinds(o: FindsOptions) {
   const { stage, world, sound } = o;
-  const unlocked = () => lockOpen("moon-loft");
+  const unlocked = () => o.through || lockOpen("moon-loft");
   const door = createDoor(unlocked());
   const turn = o.card.getWorldQuaternion(new THREE.Quaternion());
   const leafAt = stage.leafSolid.center.clone().applyMatrix4(o.card.matrixWorld);
@@ -50,8 +51,8 @@ export function createMoonFinds(o: FindsOptions) {
     id: "moon-loft",
     parent: stage.pivot,
     at: [-LEAF.width + 0.16, -0.1, 0.42],
-    turn: [Math.PI / 2, 0, 0],
-    size: 0.26,
+    turn: [Math.PI / 2, 0, Math.PI],
+    size: 0.34,
     register: o.register,
     eye: o.eye,
     hovered: o.hovered,

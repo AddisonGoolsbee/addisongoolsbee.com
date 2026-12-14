@@ -397,6 +397,11 @@ html[data-moon-stolen="1"] canvas[data-testid="moon"] {
   background-color: rgb(47 198 179 / 0.3);
 }
 
+::highlight(page-letter-now) {
+  color: #fff5dc;
+  background-color: #1d9a8f;
+}
+
 .scrollbar-custom {
   --thumb: color-mix(in srgb, var(--c-ink) 28%, transparent);
   scrollbar-width: thin;

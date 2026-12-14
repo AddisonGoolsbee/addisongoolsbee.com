@@ -35,7 +35,7 @@ export const BRIDGE = { x0: 6.2, x1: HALL.x0, z0: AXIS - 0.8, z1: AXIS + 0.8, sl
 export const SIGN_BOX = { x0: 16.7, x1: 17.9, z0: WELL.z0 + 0.5, z1: WELL.z0 + 1.3, y0: 4.3, y1: 4.6 };
 export const BACK = {
   walk: { x0: HALL.part + HALL.wall / 2, x1: 28.4, z0: HALL.z0 + HALL.wall, z1: HALL.z0 + HALL.wall + 1.6 },
-  stair: { x0: 28.4, x1: HALL.x1 - HALL.wall, steps: 12, rise: 0.25, tread: 0.3 },
+  stair: { x0: 28.4, x1: HALL.x1 - HALL.wall, steps: 16, rise: 0.1875, tread: 0.3, rail: HALL.loft.rail, foot: 2 },
   upper: { z0: HALL.z0 + HALL.wall + 0.2, z1: HALL.z0 + HALL.wall + 1.6, y1: 5.2 },
 };
 export const CAGE = { x0: 7, x1: 9.4, z0: AXIS - 3.4, z1: AXIS - 1.4, floor: -3.6, roof: -1.1, slab: 0.2, wall: 0.1, hole: { x: 8.75, z: AXIS - 2.4, sx: 1.1, sz: 1.2 } };
@@ -124,6 +124,7 @@ export const PLACE: Record<string, string> = {
   echo: "cage",
   needle: "loft",
   tidewarden: "back",
+  tiltglobe: "back-2",
   hopspire: "crater",
   "morse-game": "arch",
   "pokemon-quiz": "burrow",
@@ -138,7 +139,7 @@ export const PLACE: Record<string, string> = {
   "orange-addison": "lone-4",
 };
 
-export const SPARE = ["back-2", "plaza-2", "plaza-5", "plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
+export const SPARE = ["plaza-2", "plaza-5", "plaza-7", "plaza-8", "lone-5", "lone-6", "lone-7", "lone-8", "loft-2"];
 
 export const ROTUNDA_SLOTS = 3;
 

@@ -566,11 +566,14 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     calm: reducedMotion,
   });
   const gapAt = -Math.PI / 8;
+  pad.group.updateWorldMatrix(true, false);
+  const padSpawn = pad.group.worldToLocal(ground(SPAWN));
+  const padAt = new THREE.Vector3(Math.cos(gapAt), 0.3, -Math.sin(gapAt));
   const padLock = createLockSite({
     id: "moon-pad",
     parent: pad.group,
-    at: [Math.cos(gapAt) * 1.0, 0.3, -Math.sin(gapAt) * 1.0],
-    turn: [0, Math.atan2(Math.cos(gapAt), -Math.sin(gapAt)), 0],
+    at: [padAt.x, padAt.y, padAt.z],
+    turn: [0, Math.atan2(padSpawn.x - padAt.x, padSpawn.z - padAt.z), 0],
     size: 0.34,
     register: ctx.register,
     eye: sight,
@@ -615,6 +618,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   ];
   const finds = createMoonFinds({
     world,
+    through: doorArrival,
     card: stars.card,
     stage: view.stage,
     sound,
@@ -936,7 +940,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if (ctx.cross("shaft", pose, climbing ? "climb" : "fall")) return true;
       character.teleport(character.feet.addScaledVector(v(hatchUp), tube.depth - SHAFT_HANDOFF));
     }
-    if (mode === "play" && !pendingLeave && aloft() && lockOpen("moon-loft") && loft.door(character.feet.applyMatrix4(loftInverse))) {
+    if (mode === "play" && !pendingLeave && aloft() && (doorArrival || lockOpen("moon-loft")) && loft.door(character.feet.applyMatrix4(loftInverse))) {
       safe = loftHere();
       pendingLeave = { route: "/", h: still("stage-door") };
     }

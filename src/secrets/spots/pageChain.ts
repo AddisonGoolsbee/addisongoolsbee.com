@@ -6,6 +6,8 @@ import { pocket } from "../../pocket";
 import { SEALED_BY_WORD } from "../sealed";
 
 import { setWholePage, WHOLE_PAGE } from "../wholePage";
+import { sfx } from "../../engine/sound";
+import { palette } from "../../palette";
 
 export const PAGE_STEPS = 7;
 export const PAGE_STORE = "secrets-page";
@@ -37,6 +39,7 @@ export async function page(step: number) {
   if (step === PAGE_STEPS) {
     pocket.unlock(WHOLE_PAGE);
     setWholePage(true);
+    flourish();
     return showSecretMessage(DONE, 6000);
   }
   const next = await decryptWithPassword(SEALED_BY_WORD[`page-${step + 1}`], currentDecoderSecret()!);
@@ -58,9 +61,9 @@ export function morse(text: string): boolean[] {
     .toLowerCase()
     .split(/\s+/)
     .forEach((word, w) => {
-      if (w) gap(4);
+      if (w) gap(7);
       [...word].forEach((c, i) => {
-        if (i) gap(2);
+        if (i) gap(3);
         [...(MORSE[c] ?? "")].forEach((s, k) => {
           if (k) gap(1);
           out.push(...Array(s === "." ? 1 : 3).fill(true));
@@ -69,6 +72,40 @@ export function morse(text: string): boolean[] {
     });
   gap(14);
   return out;
+}
+
+export function tape(beats: boolean[], upTo: number) {
+  let out = "";
+  let run = 0;
+  let off = 0;
+  for (const on of beats.slice(0, upTo + 1)) {
+    if (on) {
+      if (out && off >= 7) out += "   ";
+      else if (out && off >= 3) out += " ";
+      run++;
+      off = 0;
+    } else {
+      if (run) out += run > 1 ? "–" : "·";
+      run = 0;
+      off++;
+    }
+  }
+  return out;
+}
+
+function flourish() {
+  sfx("arcade.win");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const band = document.createElement("div");
+  band.setAttribute("aria-hidden", "true");
+  band.dataset.testid = "page-flourish";
+  band.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:9998;background:linear-gradient(100deg,transparent 40%,${palette.gold}99 50%,transparent 60%);background-size:300% 100%`;
+  document.body.append(band);
+  void band.animate([{ backgroundPosition: "100% 0" }, { backgroundPosition: "0% 0" }], { duration: 1400, easing: "ease-in-out" }).finished.then(() => band.remove());
+  document.querySelector<HTMLElement>("[data-nav] button")?.animate(
+    [{ transform: "scale(1)" }, { transform: "scale(1.6) rotate(-6deg)", textShadow: `0 0 18px ${palette.gold}` }, { transform: "scale(1)" }],
+    { duration: 900, delay: 900, easing: "ease-out" },
+  );
 }
 
 export const numbers = (text: string) =>

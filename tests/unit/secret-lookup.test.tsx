@@ -14,6 +14,7 @@ vi.mock("../../src/utils/handlers", () => ({
   cheesecake1: vi.fn(),
   cheesecake2: vi.fn(),
   cheesecake3: vi.fn(),
+  cheesecake4: vi.fn(),
   giveHint: vi.fn(),
 }));
 

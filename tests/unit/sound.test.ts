@@ -77,7 +77,7 @@ describe("cues", () => {
       const end = cue.play(spy, 1, { speed: 4000, value: 3 }, () => 0.5);
       expect(end, id).toBeGreaterThan(1);
       expect(end, id).toBeLessThan(3);
-      expect(Math.max(...peaks), id).toBeLessThanOrEqual(id === "face.explode" ? 0.4 : 0.16);
+      expect(Math.max(...peaks), id).toBeLessThanOrEqual(0.16);
       n++;
     }
     expect(n).toBeGreaterThan(30);

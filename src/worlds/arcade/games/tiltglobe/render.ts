@@ -26,6 +26,7 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   TorusGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
   type Material,
@@ -315,14 +316,16 @@ export function createView(canvas: HTMLCanvasElement, reducedMotion: boolean): V
   const globe = new Group();
   scene.add(globe);
   const near = { value: 5 };
+  const hole = { value: new Vector3(0, 0, 0) };
   const cutaway = (m: Material) => {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.near = near;
+      shader.uniforms.hole = hole;
       shader.fragmentShader = shader.fragmentShader
-        .replace("void main() {", "uniform float near;\nvoid main() {")
+        .replace("void main() {", "uniform float near;\nuniform vec3 hole;\nvoid main() {")
         .replace(
           "#include <clipping_planes_fragment>",
-          "#include <clipping_planes_fragment>\n  float keep = 0.25 + 0.75 * smoothstep(near * 0.7, near, length(vViewPosition));\n  ivec2 q = ivec2(gl_FragCoord.xy) & 3;\n  int e = q.x ^ q.y;\n  if ((float(((e & 1) << 3) | ((q.y & 1) << 2) | (e & 2) | ((q.y >> 1) & 1)) + 0.5) / 16.0 > keep) discard;",
+          "#include <clipping_planes_fragment>\n  float depth = length(vViewPosition);\n  float keep = 0.25 + 0.75 * smoothstep(near * 0.7, near, depth);\n  if (depth < near / 0.55 - 0.45) keep = min(keep, 0.1 + 0.9 * smoothstep(hole.z * 0.7, hole.z, distance(gl_FragCoord.xy, hole.xy)));\n  ivec2 q = ivec2(gl_FragCoord.xy) & 3;\n  int e = q.x ^ q.y;\n  if ((float(((e & 1) << 3) | ((q.y & 1) << 2) | (e & 2) | ((q.y >> 1) & 1)) + 0.5) / 16.0 > keep) discard;",
         );
     };
     return m;
@@ -396,6 +399,7 @@ export function createView(canvas: HTMLCanvasElement, reducedMotion: boolean): V
   const spin = new Quaternion();
   const tmpQ = new Quaternion();
   const tmpV = new Vector3();
+  const tmpV2 = new Vector2();
 
   const clearTrack = () => {
     for (const m of [trackMesh, gateMesh, glass, inner, band, ...saws]) {
@@ -538,10 +542,10 @@ export function createView(canvas: HTMLCanvasElement, reducedMotion: boolean): V
       const world = new Vector3(...sim.p).applyQuaternion(globe.quaternion);
       const aim = world.clone().multiplyScalar(0.7);
       const portrait = width / height < 0.8;
-      const dir = new Vector3(0, 0.62, 1).normalize();
+      const dir = new Vector3(0, 0.85, 1).normalize();
       const along = aim.dot(dir);
       const outside = -along + Math.sqrt(Math.max(0, along * along - aim.lengthSq() + (R + 1.2) ** 2));
-      const want = aim.clone().addScaledVector(dir, Math.max(8.5 + (portrait ? 3 : 0), outside));
+      const want = aim.clone().addScaledVector(dir, Math.max(11 + (portrait ? 3 : 0), outside));
       const k = camReady ? 1 - Math.exp(-dt / (reducedMotion ? 0.35 : 0.22)) : 1;
       camTarget.lerp(aim, k);
       camPos.lerp(want, k);
@@ -549,6 +553,9 @@ export function createView(canvas: HTMLCanvasElement, reducedMotion: boolean): V
       camera.position.copy(camPos);
       camera.lookAt(camTarget);
       near.value = camera.position.distanceTo(world) * 0.55;
+      const buf = renderer.getDrawingBufferSize(tmpV2);
+      const ndc = world.clone().project(camera);
+      hole.value.set((ndc.x * 0.5 + 0.5) * buf.x, (ndc.y * 0.5 + 0.5) * buf.y, (1.1 * buf.y) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(world)));
 
       globe.updateMatrixWorld(true);
       const toBall = world.clone().sub(camera.position);

@@ -12,6 +12,7 @@ import {
   cheesecake1,
   cheesecake2,
   cheesecake3,
+  cheesecake4,
 } from "./handlers";
 import {
   changelogVisible,
@@ -112,9 +113,15 @@ export const secrets: Secret[] = [
     onUnlock: () => cheesecake2(),
   },
   {
-    hash: "8705a499ddf1933db73ff571f09876748e36bc96e1f1128a46b1220f1fa37003",
+    hash: "d5c716208f14e5de54130ac710ae53e01909cb7f5d0f8154eb7700da7bc84cd3",
     id: "persona3",
     onUnlock: () => cheesecake3(),
+  },
+  {
+    hash: "acdef85c3471822fdacb252d1aad324d52c3248af11f2af6044120e5b5973d5d",
+    id: "persona4",
+    after: "persona3",
+    onUnlock: () => cheesecake4(),
   },
   {
     hash: "6b41a4f075caaa57c64c3491ab4c1aec700a4b01c0868616220d73591148b7d2",

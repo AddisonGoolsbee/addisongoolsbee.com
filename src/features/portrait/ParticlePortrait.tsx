@@ -9,6 +9,8 @@ import { createPortraitController, type PortraitMode } from "./controller";
 const [portraitMode, setPortraitMode] = createSignal<PortraitMode>("plain");
 
 export const portraitHidesImage = () => portraitMode() === "particles";
+const [moving, setMoving] = createSignal(false);
+export const portraitMoving = moving;
 
 const ECHO_SCALE = 0.5;
 
@@ -44,7 +46,6 @@ function drawEcho(echo: HTMLCanvasElement, from: HTMLCanvasElement) {
 const ParticlePortrait: Component<{ image?: HTMLImageElement }> = (props) => {
   let canvas!: HTMLCanvasElement;
   let echo!: HTMLCanvasElement;
-  const [moving, setMoving] = createSignal(false);
   const [pieces, setPieces] = createSignal(0);
   createEffect(() => (face = props.image));
 

@@ -1,10 +1,10 @@
 import { createSignal } from "solid-js";
 import { pocket } from "../../pocket";
 import { KEYS, keys, type Key } from "../../secrets/keys";
+import { ARCADE_OPEN as ALL_OPEN } from "../../utils/arcadeOpen";
 import type { ArcadeMeta } from "./types";
 
 const SEEN = "arcade:unveiled";
-const ALL_OPEN = import.meta.env.DEV && import.meta.env.VITE_ARCADE_OPEN === "1";
 
 const word = (id: string): id is Key => (KEYS as readonly string[]).includes(id);
 

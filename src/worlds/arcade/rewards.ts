@@ -1,4 +1,4 @@
-export const OPEN = ["minesweeper", "snake", "caromite", "backbeat", "needle", "hopspire", "tidewarden"];
+export const OPEN = ["minesweeper", "snake", "caromite", "backbeat", "needle", "hopspire", "tidewarden", "tiltglobe"];
 
 export const REWARDS: Record<string, string> = {
   hew: "lint",
@@ -14,7 +14,6 @@ export const REWARDS: Record<string, string> = {
   "ice-puzzle": "drivein-before",
   "falling-blocks": "lost-returned",
   "orange-addison": "the-last-secret",
-  tiltglobe: "polished-sky",
 };
 
 export function withRewards<G extends { meta: { id: string; key?: string } }>(games: G[], rewards: Record<string, string> = REWARDS): G[] {

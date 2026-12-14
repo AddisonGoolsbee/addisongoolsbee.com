@@ -1,4 +1,4 @@
-import { H, IDLE, len, W, type Input, type Sim } from "./sim";
+import { IDLE, len, type Input, type Sim } from "./sim";
 
 export type Skill = "random" | "competent" | "perfect";
 
@@ -95,11 +95,11 @@ export function createBot(skill: Skill, rnd: () => number): Bot {
       }
       const wall = k.wall;
       if (p.x < wall) fx += (wall - p.x) / wall;
-      if (p.x > W - wall) fx -= (p.x - (W - wall)) / wall;
+      if (p.x > s.w - wall) fx -= (p.x - (s.w - wall)) / wall;
       if (p.y < wall) fy += (wall - p.y) / wall;
-      if (p.y > H - wall) fy -= (p.y - (H - wall)) / wall;
-      fx += ((W / 2 - p.x) / W) * 0.5;
-      fy += ((H / 2 - p.y) / H) * 0.5;
+      if (p.y > s.h - wall) fy -= (p.y - (s.h - wall)) / wall;
+      fx += ((s.w / 2 - p.x) / s.w) * 0.5;
+      fy += ((s.h / 2 - p.y) / s.h) * 0.5;
       for (const pk of s.pickups) {
         const dx = pk.x - p.x;
         const dy = pk.y - p.y;

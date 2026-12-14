@@ -444,7 +444,7 @@ const Arcade: Component = () => {
       />
       <Show when={boardOpen()}>
         <Board
-          rows={games.filter((g) => !locks.veiled(g.meta)).map((g) => ({ id: g.meta.id, title: g.meta.title, accent: g.meta.accent, unit: g.meta.unit, best: bests()[g.meta.id], date: dateOf(g.meta.id) }))}
+          rows={stations.flatMap((s) => (s.kind === "game" && !locks.veiled(s.game.meta) ? [{ id: s.game.meta.id, title: s.game.meta.title, accent: s.game.meta.accent, unit: s.game.meta.unit, best: bests()[s.game.meta.id], date: dateOf(s.game.meta.id) }] : []))}
           close={() => openBoard(false)}
         />
       </Show>

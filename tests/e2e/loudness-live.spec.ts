@@ -1,0 +1,162 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test, expect } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import { level, type Level } from "../support/meter";
+import { openHome } from "../support/site";
+
+declare global {
+  interface Window {
+    __tap: { rate: number; now: () => number; chunks: { t: number; d: number[] }[] };
+  }
+}
+
+const TARGET = { feedback: -32, impact: -30, ambience: -36 };
+const TOLERANCE = 3;
+
+function tap() {
+  window.__tap = { rate: 0, now: () => site?.currentTime ?? 0, chunks: [] };
+  const Native = window.AudioContext;
+  let site: BaseAudioContext | undefined;
+  window.AudioContext = class extends Native {
+    constructor(o?: AudioContextOptions) {
+      super(o);
+      site ??= this;
+    }
+  };
+  const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => AudioNode;
+  const tapped = new WeakSet<AudioNode>();
+  AudioNode.prototype.connect = function (this: AudioNode, dest: AudioNode, ...rest: number[]) {
+    const r = connect.call(this, dest, ...rest);
+    if (dest instanceof AudioDestinationNode && this.context === site && !tapped.has(this)) {
+      tapped.add(this);
+      const proc = this.context.createScriptProcessor(2048, 1, 1);
+      proc.onaudioprocess = (e) => {
+        const d = e.inputBuffer.getChannelData(0);
+        window.__tap.chunks.push({ t: e.playbackTime - d.length / e.inputBuffer.sampleRate, d: Array.from(d) });
+      };
+      connect.call(this, proc);
+      connect.call(proc, dest);
+      window.__tap.rate = this.context.sampleRate;
+    }
+    return r;
+  } as typeof AudioNode.prototype.connect;
+}
+
+function wav(name: string, x: Float32Array, rate: number) {
+  const dir = process.env.LOUDNESS_LIVE_OUT;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const b = Buffer.alloc(44 + x.length * 2);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + x.length * 2, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(x.length * 2, 40);
+  x.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
+  writeFileSync(join(dir, `${name}.wav`), b);
+}
+
+const now = (page: Page) => page.evaluate(() => window.__tap.now());
+
+async function heard(page: Page, name: string, from: number, seconds: number) {
+  await expect.poll(() => page.evaluate((end) => window.__tap.chunks.some((c) => c.t > end), from + seconds), { timeout: 20_000 }).toBe(true);
+  const { rate, d } = await page.evaluate(
+    ([a, b]) => {
+      const d: number[] = [];
+      for (const c of window.__tap.chunks) if (c.t >= a && c.t < b) d.push(...c.d);
+      return { rate: window.__tap.rate, d };
+    },
+    [from, from + seconds],
+  );
+  expect(d.length, "page audio was recorded").toBeGreaterThan(rate * seconds * 0.8);
+  const x = Float32Array.from(d);
+  wav(name, x, rate);
+  return level(x, rate);
+}
+
+async function highFive(page: Page) {
+  await openHome(page);
+  const button = page.getByRole("button", { name: "High five" });
+  await button.click();
+  await page.waitForTimeout(2000);
+  const at = await now(page);
+  await button.click();
+  return heard(page, "high five", at, 1.5);
+}
+
+async function jumpOnMoon(page: Page, pad: boolean) {
+  await page.goto("/");
+  await page.evaluate(async (pad) => {
+    const [t, v] = await Promise.all(["/src/worlds/moon/terrain.ts", "/src/worlds/moon/vec.ts"].map((path) => import(path)));
+    const R = t.RADIUS;
+    const face = (from: number[], to: number[]) => sessionStorage.setItem("moon:here", JSON.stringify([...v.scale(from, R), ...v.headingTowards(from, to), 0, 0]));
+    if (pad) {
+      const p = v.normalize(t.PAD);
+      face(v.surfacePoint(p, v.headingTowards(p, t.SPAWN), 0.3 / R), t.SPAWN);
+    } else face(t.SPAWN, v.surfacePoint(t.SPAWN, t.SPAWN_HEADING, 0.1));
+  }, pad);
+  await page.goto("/moon");
+  const world = page.getByTestId("moon-world");
+  await expect(world).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(world).toHaveAttribute("data-mode", "play");
+  await page.keyboard.press("KeyA");
+  await expect(world).toHaveAttribute("data-grounded", "true");
+  if (pad) await expect(world).toHaveAttribute("data-ring", "gap");
+  const name = pad ? "ring" : "jump";
+  const parts = { off: [] as Level[], land: [] as Level[] };
+  for (const n of [1, 2]) {
+    await page.waitForTimeout(2500);
+    const at = await now(page);
+    await page.keyboard.down("Space");
+    await page.waitForTimeout(150);
+    await page.keyboard.up("Space");
+    parts.off.push(await heard(page, `${name} ${n} takeoff`, at, 0.9));
+    parts.land.push(await heard(page, `${name} ${n} landing`, at + 0.9, 2.1));
+  }
+  const loudest = (ls: Level[]) => ({ lufs: Math.max(...ls.map((l) => l.lufs)), rms50: Math.max(...ls.map((l) => l.rms50)) });
+  return { off: loudest(parts.off), land: loudest(parts.land) };
+}
+
+async function deskBed(page: Page) {
+  await page.goto("/desk");
+  await expect(page.getByTestId("desk")).toHaveAttribute("data-ready", "1");
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(3000);
+  return heard(page, "desk bed", await now(page), 4);
+}
+
+const round = (n: number) => Math.round(n * 10) / 10;
+
+test.describe("loudness through the page's own output", () => {
+  test.use({ access: "none" });
+
+  test.beforeEach(async ({ context }) => {
+    await context.addInitScript(tap);
+  });
+
+  test("the moon jump, the locked launch ring and the desk bed sit at their category's level against the High five", async ({ page }) => {
+    test.setTimeout(150_000);
+    const five = await highFive(page);
+    const jump = await jumpOnMoon(page, false);
+    const ring = await jumpOnMoon(page, true);
+    const bed = await deskBed(page);
+    const impact = TARGET.impact - TARGET.feedback;
+    const off: Record<string, number> = {};
+    for (const [name, l] of Object.entries({ "jump takeoff": jump.off, "jump landing": jump.land, "ring takeoff": ring.off, "ring landing": ring.land })) {
+      off[name] = round(l.lufs - five.lufs - impact);
+      off[`${name}, loudest 50 ms`] = round(l.rms50 - five.rms50 - impact);
+    }
+    off["desk bed"] = round(bed.steady - five.lufs - (TARGET.ambience - TARGET.feedback));
+    console.log(JSON.stringify({ five: round(five.lufs), fiveRms50: round(five.rms50), off }));
+    expect(five.lufs, "the High five plays").toBeGreaterThan(-45);
+    for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
+  });
+});

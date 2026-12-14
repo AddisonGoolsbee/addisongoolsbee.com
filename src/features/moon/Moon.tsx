@@ -3,11 +3,12 @@ import { moonMesh, moonletMesh } from "./mesh";
 import { createMoonRenderer, type Body } from "./renderer";
 import { animateToy } from "../space/toy";
 import { PORTRAIT_ASPECT } from "../space/layout";
-import { DESTINATION_KEY, knocks } from "../space/destinations";
-import { keys } from "../../secrets/keys";
+import { knocks, unlocked } from "../space/destinations";
 
 const CANVAS = 3.4;
 const R = 1.6 / CANVAS;
+const SWELL = 0.16;
+const GLOW = 0.1;
 
 function rotation(yaw: number, pitch: number, roll: number) {
   const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
@@ -32,9 +33,8 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
     if (!renderer) return;
     let img: HTMLImageElement | undefined;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const awake = () => keys().has(DESTINATION_KEY.moon);
-    const cracked = () => (awake() ? 1 + (knocks().moon ?? 0) : 0);
-    let crack = cracked();
+    const near = () => knocks().moon ?? 0;
+    let glow = 0;
     let last = 0;
 
     const toy = animateToy({
@@ -44,9 +44,8 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       reach: (R / 2) * 1.1,
       destination: "moon",
       layer: "moon",
-      behind: true,
       pose: ({ t, toy, tilt }): Body[] => {
-        crack = calm ? cracked() : crack + (cracked() - crack) * (1 - Math.exp(-(t - last) * 9));
+        glow = calm ? near() * GLOW : glow + (near() * GLOW - glow) * (1 - Math.exp(-(t - last) * 4));
         last = t;
         const spin = 0.6 + t * 0.07 + toy.angle;
         const orbit = 2.2 + t * 0.35 + toy.angle * 0.4;
@@ -54,7 +53,7 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
         const ox = Math.cos(orbit) * 1.45 * R;
         const oz = Math.sin(orbit) * 1.45 * R;
         return [
-          { rot: rotation(spin + tilt.x * 0.5, 0.25 + tilt.y * 0.35 + toy.wobY, -0.2 + toy.wobX), offset: [0, 0, 0], scale: R, crack },
+          { rot: rotation(spin + tilt.x * 0.5, 0.25 + tilt.y * 0.35 + toy.wobY, -0.2 + toy.wobX), offset: [0, 0, 0], scale: R, glow },
           {
             rot: rotation(orbit * 2.3, orbit * 1.7, 0.4),
             offset: [ox * Math.cos(lean) + tilt.x * 0.06, ox * Math.sin(lean) - tilt.y * 0.04, oz],
@@ -76,9 +75,11 @@ const Moon: Component<{ image?: HTMLImageElement }> = (props) => {
       toy.place(left + w * 0.31, top + h * 0.075, size, false);
     };
 
-    createEffect(() => (canvas.dataset.crack = String(cracked())));
-    createEffect(on(awake, (yes) => yes && toy.shake(1), { defer: true }));
-    createEffect(on(() => knocks().moon ?? 0, (n, was = 0) => n > was && toy.shake(n + 1), { defer: true }));
+    createEffect(() => {
+      canvas.dataset.near = String(near());
+      toy.swell(near() * SWELL);
+    });
+    createEffect(on(() => unlocked("moon"), (yes) => yes && toy.shake(1), { defer: true }));
 
     const ro = new ResizeObserver(place);
     createEffect(() => {
