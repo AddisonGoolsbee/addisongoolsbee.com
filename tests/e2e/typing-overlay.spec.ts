@@ -67,8 +67,9 @@ test("a non-secret word does not unlock anything", async ({ page }) => {
 
 test("a key typed while the text fades starts a fresh word", async ({ page }) => {
   await openHome(page);
+  await page.clock.install();
   await typeSecret(page, "qq");
-  await page.locator('[data-testid=secret-typing-text][data-fading="1"]').waitFor({ timeout: 3_000 });
+  await page.clock.runFor(1_100);
   await page.keyboard.type("x");
   await expect(typed(page)).toHaveText("x");
 });
@@ -87,4 +88,14 @@ test("off the home page typing shows nothing", async ({ page }) => {
   await page.keyboard.type("abc");
   await page.waitForTimeout(300);
   await expect(typed(page)).toHaveCount(0);
+});
+
+test("page keys still scroll the secrets card", async ({ page }) => {
+  await openHome(page);
+  await page.getByRole("button", { name: "secrets", exact: true }).click();
+  const box = page.locator(".blurb-scroll");
+  const b = (await box.boundingBox())!;
+  await page.mouse.click(b.x + b.width - 8, b.y + b.height - 8);
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 });

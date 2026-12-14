@@ -89,6 +89,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
     const key = e.key;
     const printable = [...key].length === 1 && /^[\p{L}\p{M}\p{N}\s\p{P}\p{S}]$/u.test(key);
+    if (!printable && key !== "Backspace" && key !== "Escape" && key !== "Enter") return;
 
     e.preventDefault();
 
@@ -184,7 +185,6 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
 
           <Motion.div
             data-testid="secret-typing-text"
-            data-fading={fading() ? "1" : undefined}
             animate={{ opacity: fading() ? 0 : 1 }}
             transition={{ duration: 0.3 }}
             class="sheet text-moonlit text-[2.75rem] sm:text-[4rem] leading-[1.1] tracking-[-0.01em] font-display font-semibold whitespace-pre-wrap [overflow-wrap:anywhere] max-w-[90vw] text-center px-[0.45em] pt-[0.12em] pb-[0.34em] rounded-3xl relative z-10"
