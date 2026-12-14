@@ -195,7 +195,7 @@ export const SPARE_KEY: ItemDef = {
   id: "spare-key",
   name: "Spare Key",
   blurb: "Cut from a riddle. It fits one door, once, and then it is just a riddle again.",
-  model: { shape: "shard", color: "#d9a35b", accent: "#fff1c9" },
+  model: "key-square",
 };
 
 export const TEST_PAGE: ItemDef = {

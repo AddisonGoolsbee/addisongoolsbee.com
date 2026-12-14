@@ -9,7 +9,7 @@ const SIZES = [
   { width: 390, height: 844 },
 ];
 
-const KEYS = ["key:vault", "key:galaxy", "key:arcade", "key:moon", "moon-key"];
+const KEYS = ["key:vault", "key:galaxy", "key:arcade", "key:moon", "moon-key", "spare-key"];
 
 function seed(page: Page) {
   return page.addInitScript(() => {
@@ -17,7 +17,7 @@ function seed(page: Page) {
     sessionStorage.setItem("__bowsSeeded", "1");
     localStorage.clear();
     localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["vault", "galaxy", "arcade", "moon"] }));
-    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["moon-key"], found: ["moon-key"], held: null }));
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["moon-key", "spare-key"], found: ["moon-key", "spare-key"], held: null }));
   });
 }
 
