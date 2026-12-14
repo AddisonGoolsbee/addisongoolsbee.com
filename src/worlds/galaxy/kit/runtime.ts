@@ -10,7 +10,7 @@ import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Piece, P
 
 export const LOST = 1.4;
 export const FAR = 420;
-const ON_BLOOM = 0.95;
+export const ON_BLOOM = 0.95;
 const SETTLE = 2.5;
 const TOUCH = 1.05;
 
