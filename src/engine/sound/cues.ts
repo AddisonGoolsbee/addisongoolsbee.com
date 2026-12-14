@@ -13,6 +13,7 @@ const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const note = (r: Rand, steps: readonly number[]) => cents(hz(pick(r, steps)), jitter(r, 6));
 const run = (v: Voices, t: number, steps: readonly number[], gap: number, gain: number, r: Rand, kind: "bell" | "pluck" = "bell", decay = 0.8) =>
   Math.max(...steps.map((s, i) => v[kind](t + i * gap + jitter(r, 0.004) + 0.004, cents(hz(s), jitter(r, 5)), gain * (1 - i * 0.08), decay)));
+const CLAP_RULE: Rule = { gap: 0.03, max: 4, priority: 1, renew: true };
 const impact = (o: CueOptions) => clamp((o.speed ?? 0) / 1800);
 
 export const CUES: Record<string, Cue> = {
@@ -523,6 +524,66 @@ export const CUES: Record<string, Cue> = {
       const f = hz(10 - (Math.round(o.value ?? 0) % 10));
       v.glide(t, f * 2, f, 0.04, 0.14);
       return v.knock(t + 0.1, cents(hz(-3), jitter(r, 15)), 0.04, 0.08);
+    },
+  },
+  "clap.stadium": {
+    level: 3.5,
+    rule: CLAP_RULE,
+    play: (v, t, o, r) => {
+      const g = o.gain ?? 1;
+      v.glide(t, 150 + jitter(r, 12), 62, 0.16 * g, 0.1);
+      v.noise(t, "bandpass", 950 + jitter(r, 120), 0.9, 0.12 * g, 0.06);
+      v.noise(t + 0.011, "bandpass", 1350 + jitter(r, 150), 1, 0.08 * g, 0.05);
+      return v.noise(t + 0.014, "lowpass", 1600, 0.5, 0.035 * g, 0.34, 420);
+    },
+  },
+  "clap.snap": {
+    level: 15,
+    rule: CLAP_RULE,
+    play: (v, t, o, r) => {
+      const g = o.gain ?? 1;
+      v.noise(t, "highpass", 3800 + jitter(r, 300), 0.7, 0.05 * g, 0.035);
+      v.pluck(t, 1650 + jitter(r, 90), 0.025 * g, 0.03, 0);
+      return v.tick(t, 2700 + jitter(r, 250), 0.16 * g, 0.022);
+    },
+  },
+  "clap.block": {
+    level: 5.5,
+    rule: CLAP_RULE,
+    play: (v, t, o, r) => {
+      const g = o.gain ?? 1;
+      const f = note(r, [11, 12, 13, 14, 15]);
+      v.tick(t, f * 2.7, 0.05 * g, 0.012);
+      return v.knock(t, f, 0.12 * g, 0.075);
+    },
+  },
+  "clap.bubble": {
+    level: 7.5,
+    rule: CLAP_RULE,
+    play: (v, t, o, r) => {
+      const g = o.gain ?? 1;
+      const f = 330 + r() * 160;
+      v.glide(t, f, f * 2.8, 0.11 * g, 0.065);
+      return v.pluck(t + 0.05, f * 2.8, 0.025 * g, 0.04, 0);
+    },
+  },
+  "clap.bell": {
+    level: 4,
+    rule: CLAP_RULE,
+    play: (v, t, o, r) => {
+      const g = o.gain ?? 1;
+      v.tick(t, 6000, 0.02 * g, 0.008);
+      return v.bell(t, note(r, [15, 16, 17, 18, 19]), 0.05 * g, 0.42);
+    },
+  },
+  "clap.crowd": {
+    level: 16.5,
+    rule: CLAP_RULE,
+    play: (v, t, o, r) => {
+      const g = o.gain ?? 1;
+      let end = t;
+      for (let i = 0; i < 6; i++) end = Math.max(end, v.noise(t + r() * 0.075, "bandpass", 700 + r() * 1300, 1.2, (0.05 + 0.05 * r()) * g, 0.03 + 0.025 * r()));
+      return Math.max(end, v.noise(t, "lowpass", 1200, 0.5, 0.02 * g, 0.22, 500));
     },
   },
 };

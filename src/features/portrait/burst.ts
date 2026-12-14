@@ -7,7 +7,7 @@ const POOL = PIECES * 8;
 const OWNER = "confetti";
 
 export interface Burst {
-  fire(x: number, y: number): void;
+  fire(x: number, y: number, amount?: number): void;
   destroy(): void;
 }
 
@@ -78,10 +78,11 @@ export async function createBurst(): Promise<Burst | null> {
   window.addEventListener("resize", fit);
 
   return {
-    fire(x, y) {
+    fire(x, y, amount = 1) {
       if (renderer.lost) return;
-      sim.burst(x, y, PIECES, ((60 + Math.random() * 60) * Math.PI) / 180);
-      count(Math.min(POOL, live + PIECES));
+      const n = Math.max(1, Math.round(PIECES * amount));
+      sim.burst(x, y, n, ((60 + Math.random() * 60) * Math.PI) / 180);
+      count(Math.min(POOL, live + n));
       wakeStage();
     },
     destroy() {

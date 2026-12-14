@@ -54,6 +54,7 @@ const LAYER: [string, Category, object?][] = [
   ["arcade.over", "event"],
   ["arcade.win", "event"],
   ["choir", "music"],
+  ...(["stadium", "snap", "block", "bubble", "bell", "crowd"].map((id) => [`clap.${id}`, "feedback"]) as [string, Category][]),
 ];
 
 export const site: Entry[] = LAYER.map(([id, c, o]) => cue(sfx, id, c, o));

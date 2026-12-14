@@ -2,6 +2,7 @@ import { createEffect, createRoot, createSignal, onCleanup } from "solid-js";
 import { pocket } from "../../pocket";
 import { parse, serialize, STORE_KEY } from "../../pocket/store";
 import { showSecretMessage } from "../../utils/handlers";
+import { revealSkins } from "../../features/clapskins/choice";
 import { AUTO_CLAPPER, autoClapping, multiplier, muted, setAutoClapping } from "./upgrades";
 
 export const HIGH_FIVES_STORE = "high-fives";
@@ -38,7 +39,7 @@ export const LADDER: readonly Rung[] = [
       if (pocket.give(AUTO_CLAPPER)) setAutoClapping(true);
     },
   }),
-  rung(25_600, "Clap Skins", "Twenty five thousand six hundred high fives, your way."),
+  rung(25_600, "Clap Skins", "Twenty five thousand six hundred high fives, your way.", { message: "You got Clap Skins", reward: () => revealSkins() }),
   // TODO: prizes for the rungs from here up
   counting(102_400),
   counting(409_600),

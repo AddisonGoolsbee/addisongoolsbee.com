@@ -10,6 +10,7 @@ import { clearFx, dewdrop, paperPlane } from "./fx";
 import { eventTris, POT, potMesh, SECTION, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
+import { leafPerches, setPlantPerches } from "./perches";
 
 const TILT = 0.22;
 const UNFURL = 0.75;
@@ -72,6 +73,8 @@ function scrollable(e: Event, dy: number) {
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+const away = () => takeover() === "backstage" || takeover() === "travel";
 
 export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement }) {
   let layer!: HTMLDivElement;
@@ -228,6 +231,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       ];
       view = { x: window.innerWidth - right + pan, y: vh - bottom + climb, tilt: TILT };
       gl.draw(bodies);
+      setPlantPerches(away() ? [] : leafPerches(leaves, shown, climb - bottom - 60, climb - bottom + vh + 60, (p) => toScreen(view, p)));
       canvas.dataset.leaves = String(leaves);
       canvas.dataset.height = String(Math.round(shown));
       canvas.dataset.unfurling = String(unfurling.size);
@@ -339,12 +343,14 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     );
 
     createEffect(() => {
-      const away = takeover() === "backstage" || takeover() === "travel";
-      layer.style.visibility = away ? "hidden" : "";
-      if (away) {
+      const gone = away();
+      layer.style.visibility = gone ? "hidden" : "";
+      if (gone) {
         climb = 0;
         applyClimb();
       }
+      dirty = true;
+      wakeStage();
     });
 
     const blocked = () => untrack(takeover) !== null && untrack(takeover) !== "collapse";
@@ -557,6 +563,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       window.removeEventListener("resize", onResize);
       climb = 0;
       applyClimb();
+      setPlantPerches([]);
       clearFx();
       gl.destroy();
     });
