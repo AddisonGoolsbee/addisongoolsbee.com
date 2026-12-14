@@ -150,9 +150,9 @@ describe("Lull", () => {
 
   it("kills you when a ring slides through you outside its gap", () => {
     const s = setup();
-    stand(s, "lull", wallSpot(5, HOME_AZ));
-    expect(s.character.grounded).toBe(true);
-    const hit = run(s, 12, {}, () => s.runtime.dying);
+    stand(s, "lull", wallSpot(7, HOME_AZ));
+    expect(s.character.grounded && s.deaths.length === 0).toBe(true);
+    const hit = run(s, 26, {}, () => s.runtime.dying);
     expect(hit).toBe(true);
     expect(s.deaths[0]).toBe("lull:ring");
   });
@@ -166,19 +166,17 @@ describe("Lull", () => {
     run(s, 10, () => {
       face(s, top);
       const feet = s.character.feet.y - (LULL.center.y + LULL.radius);
-      const near = [0, 1, 2].some((i) => {
-        const r = ringAt(i, s.runtime.t);
-        return r.live && r.h > feet && r.h - feet < 1.6;
-      });
-      if (near && s.character.grounded && hop <= 0) hop = 24;
+      const above = [0, 1, 2].map((i) => ringAt(i, s.runtime.t)).filter((r) => r.live && r.h > feet).map((r) => r.h - feet);
+      if (above.some((d) => d < 1.6) && s.character.grounded && hop <= 0) hop = 24;
       hop--;
-      return { z: 1, jump: hop > 0 };
+      const wait = !s.character.grounded && above.some((d) => d > 1.6 && d < 4);
+      return { z: wait ? 0 : 1, jump: hop > 0 };
     }, () => (onDome = s.character.grounded && s.character.up.y > 0.9 && s.character.feet.y > LULL.center.y + LULL.radius + SPIRE.height));
     expect(s.deaths).toEqual([]);
     expect(onDome).toBe(true);
   });
 
-  it("needs a high jump from the dome to reach the bell, which lights the beacon", () => {
+  it("needs a high jump from anywhere near the dome top to reach the bell, which lights the beacon", () => {
     const plain = setup();
     stand(plain, "lull", domeSpot(0.05, 0));
     run(plain, 2, (i) => ({ jump: i < 10 || (i > 26 && i < 30) }));
@@ -189,6 +187,11 @@ describe("Lull", () => {
     run(s, 3, (i) => ({ crouch: i < 10, jump: i < 12 }));
     expect(s.character.feet.distanceTo(BELL_CENTER)).toBeLessThan(1.8);
     expect(s.character.grounded).toBe(true);
+    const off = setup();
+    stand(off, "lull", domeSpot(0.35, 2));
+    run(off, 0.1, { crouch: true });
+    run(off, 3, (i) => ({ crouch: i < 10, jump: i < 12 }));
+    expect(off.character.feet.distanceTo(BELL_CENTER)).toBeLessThan(1.8);
     const top = BELL_CENTER.clone().add(new Vector3(0, 3, 0));
     run(s, 4, () => {
       face(s, top);

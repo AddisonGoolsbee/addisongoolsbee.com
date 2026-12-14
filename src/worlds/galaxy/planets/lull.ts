@@ -13,9 +13,9 @@ const C = LULL.center;
 const R = LULL.radius;
 const BASE = C.clone().addScaledVector(Y, R);
 
-export const SPIRE = { radius: 1.1, height: 10, foot: 1.5, low: 4.5, reach: 3.6, grab: 2, dome: 4.6 };
+export const SPIRE = { radius: 1.1, height: 10, foot: 1.5, low: 4.5, reach: 3.6, grab: 2, dome: 4.6, plumb: 8 };
 export const BELL = { gap: 4.4, radius: 1.6, range: 1.4 };
-export const RINGS = { count: 3, every: 3, speed: 1.5, top: 10.4, tube: 0.2, gap: 1.25, spin: 0.35 };
+export const RINGS = { count: 3, every: 4.2, speed: 1.3, top: 10.4, tube: 0.2, gap: 1.25, spin: 0.35 };
 export const HOME = facing(C, WICK.center, 0.3);
 
 const flat = HOME.clone().projectOnPlane(Y).normalize();
@@ -44,11 +44,11 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function ringHits(t: number, feet: Vector3) {
   const local = feet.clone().sub(BASE);
   const radial = Math.hypot(local.x, local.z);
-  if (radial > SPIRE.radius + 0.5) return false;
+  if (radial > SPIRE.radius + 0.42) return false;
   const az = Math.atan2(local.z, local.x);
   for (let i = 0; i < RINGS.count; i++) {
     const r = ringAt(i, t);
-    if (!r.live || Math.abs(local.y - r.h) > RINGS.tube + 0.3) continue;
+    if (!r.live || Math.abs(local.y - r.h) > RINGS.tube + 0.22) continue;
     if (Math.abs(wrap(az - r.gap)) < RINGS.gap / 2 - 0.25) continue;
     return true;
   }
@@ -86,6 +86,7 @@ export const lull: Planet = {
     wall({ range: SPIRE.reach, region: slice(SPIRE.foot, SPIRE.low, s + SPIRE.grab) });
     wall({ range: SPIRE.reach, region: slice(SPIRE.low, h, s + SPIRE.reach + 0.5) });
     b.zone(zone.sphere(BASE.clone().addScaledVector(Y, h), s, { g: G, range: SPIRE.dome, priority: 1, name: "lull", region: slice(h, h + s + SPIRE.dome + 1, s + SPIRE.dome + 1) }));
+    b.zone(zone.sphere(BASE.clone().addScaledVector(Y, h + s - SPIRE.plumb), SPIRE.plumb, { g: G, range: BELL.gap + 1, priority: 2, name: "lull", region: slice(h + 1.6, h + s + BELL.gap, 0.9) }));
 
     const spire = new Mesh(
       paint(new CapsuleGeometry(s, h, 4, 12).translate(0, h / 2, 0), "plum-deep", 0.05, (p) => {
@@ -119,13 +120,6 @@ export const lull: Planet = {
     b.step(({ t }) => (now = t));
     b.hazard({ id: "lull:ring", kind: "ring", at: BASE.clone().addScaledVector(Y, h / 2), radius: h / 2 + s, hit: (feet) => ringHits(now, feet), looks: () => "humming crystal rings sliding down the spire" });
 
-    const halos = [0, 1, 2].map((i) => {
-      const ring = halo("crystal", R + 0.9 + i * 0.55, 0.3 - i * 0.08);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.copy(C);
-      b.add(ring);
-      return ring;
-    });
     b.frame((_dt, t) => {
       rings.forEach((m, i) => {
         const r = ringAt(i, t);
@@ -133,7 +127,6 @@ export const lull: Planet = {
         m.position.copy(BASE).addScaledVector(Y, r.h);
         m.rotation.y = -RINGS.gap / 2 - r.gap;
       });
-      halos.forEach((ring, i) => ring.scale.setScalar(1 + (b.reduced ? 0 : 0.04 * Math.sin(t * 0.8 - i * 0.9))));
     });
   },
 };
