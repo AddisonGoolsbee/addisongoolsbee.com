@@ -1,6 +1,7 @@
-import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, TorusGeometry, Vector3, type Material } from "three";
+import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, Matrix4, Mesh, MeshBasicMaterial, Shape, TorusGeometry, Vector3, type BufferGeometry, type Material } from "three";
 import { TriMesh, box, type World } from "../../engine/physics3d";
-import { faceted, hash, paint, toon, withOutline } from "../../engine/style";
+import { color, faceted, hash, paint, toon, withOutline } from "../../engine/style";
+import { assemble, beam, box as slab, chamferBox, lathe, part as piece, placed, ring, rod, type RGB } from "../../engine/style/shapes";
 import { RAIL_GAP } from "../illusions/layout";
 
 export const LOT = { w: 40, front: -21, back: 15 };
@@ -65,6 +66,111 @@ export function buildLot(world: World) {
 
 const CAR_COLORS = ["#ff4d6d", "#7fe283", "#ffcf3f", "#5fd6e8", "#a26bff", "#ff9ad0", "#e8edff"];
 
+const CHROME: RGB = rgb("#c9cfe0");
+const GLASS: RGB = rgb("#2a2f4a");
+const INK: RGB = rgb("ink");
+const TAIL: RGB = rgb("#c8283c");
+
+function rgb(name: string): RGB {
+  const c = color(name);
+  return [c.r, c.g, c.b];
+}
+
+function side(points: [number, number][], width: number, bevel: number, arches: number[] = []) {
+  const s = new Shape();
+  s.moveTo(...points[0]);
+  for (const [u, y] of points.slice(1)) {
+    const arch = arches.find((c) => Math.abs(u - (c + 0.44)) < 1e-6);
+    if (arch !== undefined) {
+      s.lineTo(arch - 0.44, 0.3);
+      s.absarc(arch, 0.3, 0.44, Math.PI, 0, true);
+    }
+    s.lineTo(u, y);
+  }
+  const g = new ExtrudeGeometry(s, { depth: width - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 2 });
+  g.translate(0, 0, -(width - 2 * bevel) / 2);
+  return g.rotateY(Math.PI / 2);
+}
+
+function roofed(g: BufferGeometry, top: RGB) {
+  const nor = g.getAttribute("normal");
+  const col = g.getAttribute("color");
+  for (let i = 0; i < nor.count; i++) if (nor.getY(i) > 0.95) col.setXYZ(i, ...top);
+  return g;
+}
+
+function carParts(paintRgb: RGB) {
+  const body = side(
+    [
+      [-2.06, 0.3],
+      [-0.86, 0.3],
+      [1.74, 0.3],
+      [2.0, 0.3],
+      [2.08, 0.42],
+      [2.08, 0.72],
+      [1.95, 0.9],
+      [0.76, 0.98],
+      [-1.4, 0.98],
+      [-1.98, 0.94],
+      [-2.08, 0.8],
+      [-2.08, 0.42],
+    ],
+    1.9,
+    0.04,
+    [-1.3, 1.3],
+  );
+  const house = side(
+    [
+      [0.72, 0.98],
+      [-1.32, 0.98],
+      [-0.98, 1.55],
+      [0.36, 1.55],
+    ],
+    1.62,
+    0.03,
+  );
+  const fins = [-1, 1].map((s) =>
+    piece(
+      side(
+        [
+          [-1.15, 0.96],
+          [-2.06, 0.93],
+          [-2.05, 1.18],
+        ],
+        0.07,
+        0,
+      ),
+      paintRgb,
+      { at: [s * 0.9, 0, 0] },
+    ),
+  );
+  const shell = assemble([piece(body, paintRgb), ...fins]);
+  const trim: BufferGeometry[] = [roofed(piece(house, GLASS), paintRgb)];
+  for (const s of [-1, 1]) {
+    const x = s * 0.815;
+    trim.push(
+      piece(beam(new Vector3(x, 0.98, -0.72), new Vector3(x, 1.56, -0.36), 0.04, 0.09, 0), paintRgb),
+      piece(beam(new Vector3(x, 0.98, 1.32), new Vector3(x, 1.56, 0.98), 0.04, 0.12, 0), paintRgb),
+      piece(slab(0.02, 0.04, 3.1), CHROME, { at: [s * 0.96, 0.84, 0.05] }),
+      piece(slab(0.3, 0.1, 0.03), TAIL, { at: [s * 0.62, 0.72, 2.13] }),
+    );
+    for (const z of [-1.3, 1.3]) {
+      trim.push(piece(lathe([[0.34, -0.11], [0.34, 0.11], [0, 0.11]], 8, Math.PI / 8), INK, { at: [s * 0.95, 0.34, z], rot: [0, 0, -s * (Math.PI / 2)] }));
+      trim.push(piece(lathe([[0.19, -0.01], [0, 0.025]], 6), CHROME, { at: [s * 1.06, 0.34, z], rot: [0, 0, -s * (Math.PI / 2)] }));
+    }
+  }
+  trim.push(
+    piece(slab(1.7, 0.42, 0.86), INK, { at: [0, 0.54, -1.3] }),
+    piece(slab(1.7, 0.42, 0.86), INK, { at: [0, 0.54, 1.3] }),
+    piece(slab(1.98, 0.14, 0.16), CHROME, { at: [0, 0.4, -2.1] }),
+    piece(slab(1.98, 0.14, 0.16), CHROME, { at: [0, 0.4, 2.1] }),
+    piece(slab(0.82, 0.2, 0.04), INK, { at: [0, 0.6, -2.13] }),
+  );
+  return { shell, trim: assemble(trim) };
+}
+
+let headlights: BufferGeometry | null = null;
+
 export function buildCars(world: World, group: Group) {
   const spots: [number, number][] = [
     [-12.5, -7.5],
@@ -77,40 +183,16 @@ export function buildCars(world: World, group: Group) {
     [12.5, 4.5],
   ];
   const speakers: Vector3[] = [];
+  const dressed = toon("#ffffff", { vertexColors: true });
+  const lampMat = new MeshBasicMaterial({ color: "#fff5dc" });
+  const lights = (headlights ??= assemble([-0.62, 0.62].map((x) => placed(lathe([[0.11, -0.01], [0.11, 0.01], [0, 0.01]], 8, Math.PI / 8), [x, 0.6, -2.13], [-Math.PI / 2, 0, 0]))));
   spots.forEach(([x, z], i) => {
     const car = new Group();
     car.position.set(x, 0, z);
     car.rotation.y = (hash(i, 1, 5) - 0.5) * 0.12;
     group.add(car);
-    const paintTone = toon(CAR_COLORS[i % CAR_COLORS.length]);
-    const bodyM = withOutline(new Mesh(faceted(new BoxGeometry(1.9, 0.75, 4.2)), paintTone));
-    bodyM.position.y = 0.65;
-    const cabin = withOutline(new Mesh(faceted(new BoxGeometry(1.7, 0.6, 2.1)), toon("#2a2f4a")));
-    cabin.position.set(0, 1.3, 0.3);
-    const fin = withOutline(new Mesh(faceted(new BoxGeometry(0.1, 0.4, 0.9)), paintTone));
-    for (const s of [-0.85, 0.85]) {
-      const f = fin.clone();
-      f.position.set(s, 1.15, 1.8);
-      car.add(f);
-    }
-    car.add(bodyM, cabin);
-    for (const [wx, wz] of [
-      [-0.95, -1.3],
-      [0.95, -1.3],
-      [-0.95, 1.3],
-      [0.95, 1.3],
-    ]) {
-      const w = new Mesh(faceted(new CylinderGeometry(0.34, 0.34, 0.22, 8)), toon("ink"));
-      w.rotation.z = Math.PI / 2;
-      w.position.set(wx, 0.34, wz);
-      car.add(w);
-    }
-    const lamp = new Mesh(new BoxGeometry(0.5, 0.15, 0.05), new MeshBasicMaterial({ color: "#fff5dc" }));
-    for (const s of [-0.55, 0.55]) {
-      const l = lamp.clone();
-      l.position.set(s, 0.75, -2.11);
-      car.add(l);
-    }
+    const { shell, trim } = carParts(rgb(CAR_COLORS[i % CAR_COLORS.length]));
+    car.add(withOutline(new Mesh(shell, dressed)), new Mesh(trim, dressed), new Mesh(lights, lampMat));
     car.updateMatrixWorld(true);
     for (const [size, at] of [
       [[1.9, 0.75, 4.2], [0, 0.65, 0]],
@@ -232,16 +314,37 @@ export function buildVent(group: Group, at: Vector3) {
 
 export function buildGate(world: World, group: Group) {
   const { x, z, w, h } = GATE;
-  const post = toon("ink");
-  for (const s of [-1, 1]) part(world, group, [0.3, h + 0.4, 0.3], [x + s * (w / 2 + 0.15), (h + 0.4) / 2, z], post);
-  part(world, group, [w + 0.6, 0.3, 0.3], [x, h + 0.55, z], post);
-  const fence = toon("#5a5478");
-  const side = (LOT.w / 2 - w / 2 - 0.3) / 2;
+  const INK_RGB = rgb("ink");
+  const STEEL = rgb("#3b3a52");
+  const FENCE = rgb("#5a5478");
+  const GOLD = rgb("gold-deep");
+  const BERRY = rgb("berry");
+  const dressed = toon("#ffffff", { vertexColors: true });
+  for (const s of [-1, 1]) part(world, group, [0.3, h + 0.4, 0.3], [x + s * (w / 2 + 0.15), (h + 0.4) / 2, z], null);
+  part(world, group, [w + 0.6, 0.3, 0.3], [x, h + 0.55, z], null);
+  const frame: BufferGeometry[] = [piece(chamferBox(w + 0.6, 0.3, 0.3, 0.05), INK_RGB, { at: [x, h + 0.55, z] }), piece(slab(w - 0.2, 0.08, 0.04), GOLD, { at: [x, h + 0.55, z - 0.16] })];
   for (const s of [-1, 1]) {
-    part(world, group, [LOT.w / 2 - w / 2 - 0.3, 2.9, 0.12], [x + s * (w / 2 + 0.3 + side), 1.45, z], null);
-    for (let k = 0; k <= 8; k++) part(world, group, [0.1, 2.9, 0.1], [x + s * (w / 2 + 0.3 + (k / 8) * side * 2), 1.45, z], fence, false);
-    for (const y of [0.8, 1.7, 2.6]) part(world, group, [side * 2, 0.06, 0.06], [x + s * (w / 2 + 0.3 + side), y, z], fence, false);
+    const px = x + s * (w / 2 + 0.15);
+    frame.push(
+      piece(chamferBox(0.3, h + 0.4, 0.3, 0.04), INK_RGB, { at: [px, (h + 0.4) / 2, z] }),
+      piece(slab(0.44, 0.24, 0.44), STEEL, { at: [px, 0.12, z] }),
+      piece(slab(0.4, 0.1, 0.4), STEEL, { at: [px, h + 0.75, z] }),
+      piece(slab(0.26, 0.22, 0.2), STEEL, { at: [px, h + 0.55, z - 0.17] }),
+    );
   }
+  group.add(withOutline(new Mesh(assemble(frame), dressed)));
+  const sideW = LOT.w / 2 - w / 2 - 0.3;
+  const half = sideW / 2;
+  const fence: BufferGeometry[] = [];
+  for (const s of [-1, 1]) {
+    part(world, group, [sideW, 2.9, 0.12], [x + s * (w / 2 + 0.3 + half), 1.45, z], null);
+    for (let k = 0; k <= 8; k++) {
+      const fx = x + s * (w / 2 + 0.3 + (k / 8) * sideW);
+      fence.push(piece(slab(0.1, 2.8, 0.1), FENCE, { at: [fx, 1.4, z] }), piece(lathe([[0.075, 0], [0, 0.16]], 4, Math.PI / 4), FENCE, { at: [fx, 2.8, z] }));
+    }
+    for (const y of [0.8, 1.7, 2.6]) fence.push(piece(slab(sideW, 0.06, 0.06), FENCE, { at: [x + s * (w / 2 + 0.3 + half), y, z - 0.08] }));
+  }
+  group.add(withOutline(new Mesh(assemble(fence), dressed)));
   const lamp = new MeshBasicMaterial({ color: "#7fe283" });
   for (const s of [-1, 1]) {
     const l = new Mesh(new IcosahedronGeometry(0.16, 1), lamp);
@@ -251,26 +354,19 @@ export function buildGate(world: World, group: Group) {
   const grille = new Group();
   grille.position.set(x, 0, z);
   group.add(grille);
-  const bar = toon("gold-deep");
+  const bars: BufferGeometry[] = [];
   for (let i = 0; i <= 10; i++) {
-    const b = withOutline(new Mesh(faceted(new BoxGeometry(0.06, h - 0.1, 0.06)), bar));
-    b.position.set(-w / 2 + (i / 10) * w, h / 2, 0);
-    grille.add(b);
+    const bx = -w / 2 + (i / 10) * w;
+    bars.push(piece(rod(0.032, h - 0.22, 6, 0), GOLD, { at: [bx, (h - 0.22) / 2, 0] }), piece(lathe([[0.055, 0], [0, 0.12]], 4, Math.PI / 4), GOLD, { at: [bx, h - 0.24, 0] }));
   }
-  for (const y of [0.3, h / 2, h - 0.2]) {
-    const r = new Mesh(new BoxGeometry(w, 0.08, 0.08), bar);
-    r.position.y = y;
-    grille.add(r);
-  }
+  for (const y of [0.3, h / 2, h - 0.2]) bars.push(piece(slab(w + 0.04, 0.09, 0.07), GOLD, { at: [0, y, 0] }));
+  grille.add(new Mesh(assemble(bars), dressed));
   const wheel = new Group();
   wheel.position.set(x + w / 2 + 0.15, 1.3, z - 0.3);
-  const rim = withOutline(new Mesh(faceted(new TorusGeometry(0.28, 0.04, 5, 14)), toon("berry")));
-  wheel.add(rim);
-  for (let i = 0; i < 3; i++) {
-    const s = new Mesh(new BoxGeometry(0.56, 0.03, 0.03), toon("berry"));
-    s.rotation.z = (i * Math.PI) / 3;
-    wheel.add(s);
-  }
+  const spokes = [0, 1, 2].map((i) => piece(slab(0.5, 0.035, 0.035), BERRY, { rot: [0, 0, (i * Math.PI) / 3] }));
+  const knob = piece(rod(0.035, 0.14, 6, 0), INK_RGB, { at: [0.28, 0, -0.07], rot: [Math.PI / 2, 0, 0] });
+  const hub = piece(lathe([[0, -0.05], [0.08, -0.04], [0.07, 0.04], [0, 0.05]], 8), STEEL, { rot: [Math.PI / 2, 0, 0] });
+  wheel.add(withOutline(new Mesh(assemble([piece(ring(0.28, 0.04, 5, 12), BERRY), ...spokes, hub, knob]), dressed)));
   group.add(wheel);
   world.add({ shape: box(0.6, 0.6, 0.1), kind: "static", position: wheel.position.clone() });
   return { grille, wheel };
