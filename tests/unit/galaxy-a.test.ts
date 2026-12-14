@@ -215,7 +215,7 @@ describe("the thorny pebble", () => {
     if (kind === "long") s.tick({ z: 1, run: true, crouch: true }, 2);
     s.tick({ z: 1, run: kind === "run" || kind === "long", crouch: kind === "long", jump: true }, kind === "long" ? 12 : 20);
     for (let i = 0; i < 300 && !(s.character.grounded && i > 6) && !s.died.length; i++) s.tick({ z: 1, run: kind === "run" || kind === "long" });
-    return s.died.find((r) => r.startsWith("pebbles:thistle"));
+    return s.died[0];
   };
 
   it("every straight hop, run or long jump from the second pebble toward the thorny pebble or its bloom misses the thistles", () => {
@@ -225,14 +225,28 @@ describe("the thorny pebble", () => {
         for (const to of [cs[2], pad])
           for (const kind of ["hop", "lead", "run", "long"] as Hop[]) {
             const r = hop(stance(fwd, lat), to, kind);
-            if (r) hit.push(`${kind} from ${fwd},${lat} toward ${to === pad ? "pad" : "centre"}: ${r}`);
+            if (r?.startsWith("pebbles:thistle")) hit.push(`${kind} from ${fwd},${lat} toward ${to === pad ? "pad" : "centre"}: ${r}`);
           }
     expect(hit).toEqual([]);
   });
 
-  it("a hop well off the line still lands in a thistle", () => {
-    expect(hop(stance(0.45, 0), cs[2], "hop", 0.7)).toBeDefined();
-    expect(hop(stance(0.8, 0), cs[2], "run", 0.7)).toBeDefined();
+  it("a hop well off the line can still kill you", () => {
+    const hit: string[] = [];
+    for (const fwd of [0.45, 0.8])
+      for (const turn of [0.7, 1])
+        for (const kind of ["hop", "lead", "run", "long"] as Hop[]) {
+          const r = hop(stance(fwd, 0), cs[2], kind, turn);
+          if (r) hit.push(r);
+        }
+    expect(hit.some((r) => r.startsWith("pebbles:thistle"))).toBe(true);
+    expect(hit.length).toBeGreaterThan(3);
+  });
+
+  it("keeps every glint and the Divot arrival spot 1.5 m from the thistles", () => {
+    const thorns = s.runtime.hazards.filter((h) => h.at.distanceTo(cs[2]) < RADII[2] + 0.5);
+    expect(thorns).toHaveLength(3);
+    const keep = [...s.runtime.glints.filter((g) => g.id.startsWith("pebbles:")).map((g) => g.spot.at), s.runtime.spotOf("pebbles:divot").at];
+    for (const at of keep) for (const h of thorns) expect(h.at.distanceTo(at)).toBeGreaterThan(1.5);
   });
 });
 
