@@ -14,6 +14,7 @@ const songs: [string, () => Promise<() => Cue[]>, number][] = [
   ["five-moons", async () => (await import("../../src/features/jukebox/originals/five-moons")).fiveMoonsCues, 40],
   ["saucer-lounge", async () => (await import("../../src/features/jukebox/originals/saucer-lounge")).saucerLoungeCues, 34],
   ["out-of-phase", async () => (await import("../../src/features/jukebox/originals/out-of-phase")).outOfPhaseCues, 22],
+  ["soft-landing", async () => (await import("../../src/features/jukebox/originals/soft-landing")).softLandingCues, 22],
 ];
 
 const MUSIC = -32;

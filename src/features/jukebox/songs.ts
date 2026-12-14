@@ -21,6 +21,7 @@ export const SONGS: readonly Song[] = [
   { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
   { id: "saucer-lounge", title: "Saucer Lounge", start: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
   { id: "out-of-phase", title: "Out of Phase", start: true, load: () => import("./originals/out-of-phase").then((m) => m.outOfPhase) },
+  { id: "soft-landing", title: "Soft Landing", start: true, load: () => import("./originals/soft-landing").then((m) => m.softLanding) },
   { id: "gnome", title: "Gnome Tune", load: () => import("../../secrets/tune").then((m) => m.gnomeTrack) },
   { id: "party", title: "Party Mode", load: () => tracks().then((m) => m.party) },
   { id: "moon-tune", title: "Moon Tune", find: "jukebox", load: () => tracks().then((m) => m.moonTune) },
