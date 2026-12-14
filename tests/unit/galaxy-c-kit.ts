@@ -102,18 +102,19 @@ export function walk(s: S, goal: Vector3, within = 0.5, seconds = 6, extra: Part
   return false;
 }
 
-export function leap(s: S, goal: Vector3, o: { high?: boolean; seconds?: number; steer?: boolean } = {}) {
+export function leap(s: S, goal: Vector3, o: { high?: boolean; seconds?: number; steer?: boolean; hold?: number } = {}) {
   face(s, goal);
+  const steer = () => (o.steer === false ? {} : wish(s, goal));
   if (o.high) {
     run(s, 3 / 60, { crouch: true });
     run(s, 0.1, { crouch: true, jump: true });
-  } else run(s, 0.1, { jump: true, ...wish(s, goal) });
+  } else for (let i = 0; i < Math.round((o.hold ?? 0.1) * 60); i++) tick(s, { jump: true, ...steer() });
   let away = false;
   for (let i = 0; i < (o.seconds ?? 3) * 60; i++) {
     if (!s.character.grounded) away = true;
     if (away && s.character.grounded) return true;
     if (s.runtime.dying) return false;
-    tick(s, o.steer === false ? {} : wish(s, goal));
+    tick(s, steer());
   }
   return s.character.grounded;
 }
