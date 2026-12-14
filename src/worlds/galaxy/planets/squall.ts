@@ -36,7 +36,7 @@ export const CLOUDS = [
   { at: 1.55 * Math.PI, phase: 1.5 },
   { at: 1.8 * Math.PI, phase: 0.6 },
 ];
-export const BOLT = { height: 7.2, radius: 1.75, cycle: 4.2, charge: 1.1, strike: 0.35 };
+export const BOLT = { height: 7.2, radius: 1.2, cycle: 4.2, charge: 1.1, strike: 0.35 };
 export const boltState = (phase: number, t: number) => {
   const k = (((t + phase) % BOLT.cycle) + BOLT.cycle) % BOLT.cycle;
   const calm = BOLT.cycle - BOLT.charge - BOLT.strike;
@@ -233,6 +233,6 @@ export const squall: Planet = {
         waveMat.opacity = 0.85;
       }
     });
-    b.status(() => ({ squallHigh: high, squallRiding: riding, squallBolts: storms.filter((s) => s.state === "strike").length, squallGlower: glower.mode, squallHits: glower.hits }));
+    b.status(() => ({ squallHigh: high, squallRiding: riding, squallBolts: storms.filter((s) => s.state === "strike").length, squallGlower: glower.mode, squallHits: glower.hits, squallBeast: [...glower.dir.toArray(), ...glower.heading.toArray()].map((x) => x.toFixed(2)).join(" "), squallWave: Number(glower.wave.toFixed(2)) }));
   },
 };
