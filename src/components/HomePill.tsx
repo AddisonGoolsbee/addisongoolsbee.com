@@ -9,6 +9,7 @@ export const ZOOM_OUT_MS = 760;
 export interface HomePillProps {
   scene: () => HTMLElement;
   testid?: string;
+  leave?: () => void;
 }
 
 const LOOK = "pill press px-4 py-2 text-base font-semibold 2xl:px-6 2xl:py-3 2xl:text-xl";
@@ -40,6 +41,7 @@ export default function HomePill(props: HomePillProps) {
   const onClick = async (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
+    if (props.leave) return props.leave();
     if (leaving()) return;
     setLeaving(true);
     void import("../pages/Home");

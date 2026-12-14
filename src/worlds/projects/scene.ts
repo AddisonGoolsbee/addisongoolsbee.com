@@ -10,7 +10,7 @@ export const PORT = 0.2;
 export const NEST = 10;
 const PORT_RIM = 0.045;
 
-const BAND = 0.2;
+export const BAND = 0.2;
 const SEAT = 1 - 1 / NEST;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -48,6 +48,7 @@ export interface Scene {
   onScreen(index: number, out: { x: number; y: number; size: number; front: boolean }): void;
   project(point: number[], out: { x: number; y: number; front: boolean }): void;
   ball(which: Seat | null, out: { x: number; y: number; r: number; front: boolean }): void;
+  quad(index: number, x0: number, x1: number, y0: number, y1: number, out: number[]): boolean;
   shine(lon: number | null): void;
   style(index: number, look: TileLook): void;
   setPicture(index: number, texture: THREE.Texture | null): void;
@@ -375,6 +376,24 @@ export function createScene(canvas: HTMLCanvasElement, layout: Layout, home: num
       const dist = c.distanceTo(camera.position);
       toScreen(c.x, c.y, c.z, out);
       out.r = dist > radius ? (Math.tan(Math.asin(radius / dist)) / Math.tan((camera.fov * Math.PI) / 360)) * (height / 2) : 0;
+    },
+    quad(index, x0, x1, y0, y1, out) {
+      const t = tiles[index];
+      let front = true;
+      [
+        [x0, y1],
+        [x1, y1],
+        [x1, y0],
+        [x0, y0],
+      ].forEach(([x, y], i) => {
+        direction(x, y, corner);
+        v.set(corner[0] * R, corner[1] * R, corner[2] * R).multiply(t.group.scale).applyQuaternion(t.group.quaternion);
+        toScreen(v.x, v.y, v.z, cornerView);
+        front &&= cornerView.front;
+        out[i * 2] = cornerView.x;
+        out[i * 2 + 1] = cornerView.y;
+      });
+      return front;
     },
     style(index, look) {
       const t = tiles[index];

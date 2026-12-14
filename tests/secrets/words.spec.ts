@@ -426,17 +426,21 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("pocket-panel").locator("[data-song], [data-track]")).toHaveCount(0);
   });
 
-  test("high fives count up to rewards, and at a hundred the site says where the next one is", async ({ page }) => {
-    await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "24"));
+  test("high fives count up to rewards, and a rung with no prize message says where the next one is", async ({ page }) => {
+    const seed = (n: number) =>
+      page.evaluate((n) => {
+        localStorage.setItem("high-fives", String(n));
+        localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
+      }, n);
     await openHome(page);
+    await seed(24);
     const five = page.getByRole("button", { name: "High five" });
     await five.click();
-    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("looks") ?? "")).toContain("✋");
-    await page.evaluate(() => localStorage.setItem("high-fives", "99"));
-    await five.focus();
+    await expect(bottomMessage(page)).toHaveText("You got the Clappy Plant");
+    await seed(1599);
     await page.waitForTimeout(300);
-    await page.keyboard.press("Enter");
-    await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
+    await five.click();
+    await expect(bottomMessage(page)).toHaveText("Next thing at 6,400.");
   });
 
   for (const [id, prop] of [["glad", "sparkles"], ["rad", "shades"], ["grad", "cap"], ["sad", "cloud"]] as const)
@@ -492,8 +496,8 @@ test.describe("from Addison's notes", () => {
     await say(page, word("mirror"));
     await navButton(page, "secrets").click();
     await expect(page.getByTestId("secrets-found")).toContainText("Mirror Image");
-    await expect(page.locator("[data-hint]")).toHaveCount(12);
-    for (const n of [1, 2, 4, 8, 9, 12, 13, 14, 15, 16, 17]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
+    await expect(page.locator("[data-hint]")).toHaveCount(13);
+    for (const n of [1, 2, 4, 8, 9, 12, 13, 14, 15, 16, 17, 26]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
     await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
     await page.waitForTimeout(500);
     expect(logs).toEqual([]);
@@ -506,13 +510,13 @@ test.describe("from Addison's notes", () => {
     const shown = () => page.locator("[data-hint]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-hint"))).filter((n) => n > 12));
     await openHome(page);
     await navButton(page, "secrets").click();
-    await expect.poll(shown).toEqual([13, 14, 15, 16, 17]);
+    await expect.poll(shown).toEqual([13, 14, 15, 16, 17, 26]);
     for (const [id, more] of [["moon", [18, 19]], ["galaxy", [20]], ["station", [21, 22, 23]], ["lighthouse", [24]], ["backstage", [25]]] as const) {
       const before = await shown();
       await say(page, word(id));
       await expect.poll(shown).toEqual([...before, ...more].sort((a, b) => a - b));
     }
-    for (let n = 13; n <= 25; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
+    for (let n = 13; n <= 26; n++) await expect(page.locator(`[data-hint="${n}"]`)).toHaveText(/\S/);
   });
 
   test("the alias chain ends on a find, and its last answer means nothing before the last alias", async ({ page }) => {
