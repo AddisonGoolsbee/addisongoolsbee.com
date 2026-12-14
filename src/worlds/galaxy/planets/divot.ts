@@ -1,6 +1,6 @@
-import { BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, Quaternion, Vector3 } from "three";
+import { BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, Vector3 } from "three";
 import { box, probe, sphere, type Body } from "../../../engine/physics3d";
-import { faceted } from "../../../engine/style";
+import { color, faceted } from "../../../engine/style";
 import { orient, shaded, type Kit } from "../kit/art";
 import { disc } from "../kit/d-forms";
 import { beside, dir, facing, frame, globe, on, perpendicular, rotateDir, toward } from "../kit/place";
@@ -17,6 +17,7 @@ const along = (from: Vector3, a: number, metres: number) => rotateDir(from, head
 export const BALL = { radius: 0.22, mass: 0.16 };
 export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
+export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const GATE = { period: 3.2, open: 0.45, radius: 0.95, wall: 0.5, width: 1.1 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
@@ -83,6 +84,23 @@ export const divot: Planet = {
       return f;
     });
 
+    const glow = (tint: string, opacity: number) => new MeshBasicMaterial({ color: color(tint), transparent: true, opacity, depthWrite: false });
+    const under = cupSpot(CUPS.length);
+    const across = perpendicular(under.up);
+    const motes = Array.from({ length: CUE.motes }, (_, i) => {
+      const m = new Mesh(faceted(new OctahedronGeometry(0.06, 0)), b.kit.glow("gold"));
+      return { m, phase: i / CUE.motes, out: rotateDir(across, under.up, i * 2.4).multiplyScalar(0.15 + (i % 3) * 0.12) };
+    });
+    const hop = new Mesh(new IcosahedronGeometry(BALL.radius * 0.8, 1), b.kit.glow("cream"));
+    hop.visible = false;
+    const streakMat = glow("cream", 0);
+    const streak = new Mesh(new ConeGeometry(BALL.radius * 0.9, 1, 6).translate(0, 0.5, 0), streakMat);
+    streak.visible = false;
+    b.add(hop, streak, ...motes.map((x) => x.m));
+    let hopT = -1;
+    let hopFrom = 0;
+    let struckT = -1;
+
     const cup1 = cupSpot(1);
     const mouth = toward(cup1.at, on(C, R, TEE).at).projectOnPlane(cup1.up).normalize();
     const wallQ = (a: number) => frame(cup1.up, 0).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a));
@@ -139,6 +157,7 @@ export const divot: Planet = {
       dirn.normalize();
       ball.wake();
       ball.velocity.copy(dirn).multiplyScalar(speed).addScaledVector(up, HIT.lift);
+      struckT = 0;
       b.note(`divot:hit:${speed === HIT.pound ? "drive" : "putt"}`);
     };
     const off = b.moves.on((e) => {
@@ -155,6 +174,10 @@ export const divot: Planet = {
       sinking = 0;
       flags[i].cloth.material = b.kit.glow("gold");
       b.note(`divot:cup:${i}`);
+      if (i < CUPS.length && onDisc()) {
+        hopT = 0;
+        hopFrom = i;
+      }
       if (sunk.every(Boolean)) piece.done();
     };
     const gatePos = new Vector3();
@@ -188,7 +211,37 @@ export const divot: Planet = {
       }
     });
     b.reset(home);
-    b.frame((_dt, t) => {
+    const from = new Vector3();
+    const to = new Vector3();
+    const UP = new Vector3(0, 1, 0);
+    b.frame((dt, t) => {
+      for (const x of motes) {
+        const k = b.reduced ? x.phase : (x.phase + t / CUE.fall) % 1;
+        x.m.visible = !sunk[CUPS.length];
+        x.m.position.copy(under.at).addScaledVector(under.up, 0.1 + k * CUE.shaft).addScaledVector(x.out, 0.4 + k);
+        x.m.scale.setScalar(1 - k * 0.7);
+      }
+      if (hopT >= 0) {
+        hopT += dt;
+        const k = Math.min(1, hopT / CUE.hop);
+        from.copy(cupSpot(hopFrom).at);
+        to.copy(discTee().at);
+        hop.visible = k < 1;
+        hop.position.lerpVectors(from, to, k).addScaledVector(DISC.up, Math.sin(Math.PI * k) * 2.2);
+        if (k >= 1) hopT = -1;
+      }
+      if (struckT >= 0) {
+        struckT += dt;
+        const k = struckT / CUE.streak;
+        const speed = ball.velocity.length();
+        streak.visible = k < 1 && speed > 1;
+        if (streak.visible) {
+          streak.position.copy(ball.position);
+          streak.quaternion.setFromUnitVectors(UP, to.copy(ball.velocity).negate().normalize());
+          streak.scale.set(1, Math.min(1.4, speed * 0.22), 1);
+          streakMat.opacity = 0.7 * (1 - k);
+        } else struckT = -1;
+      }
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);
@@ -196,6 +249,6 @@ export const divot: Planet = {
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
     });
-    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now) }));
+    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join("") }));
   },
 };

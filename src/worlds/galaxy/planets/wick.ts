@@ -6,6 +6,7 @@ import { color, rock, toon } from "../../../engine/style";
 import { frameOf } from "../../../engine/portals";
 import { ARRIVALS, EXITS, endOf } from "../exits";
 import { orient, shaded } from "../kit/art";
+import { poundLid } from "../kit/cues-lid";
 import { BORE, Round, boreFrame, boreGeometry, boreView, holedBall, lidView, mouthDepth, postView } from "../kit/a-wick";
 import { G, RANGE, beside, dir, facing, frame, mix, on, toward } from "../kit/place";
 import type { Planet } from "../kit/types";
@@ -16,6 +17,7 @@ export const WINDOWS = 20;
 const GALLERY = 2.7;
 const ROOF = 6.6;
 export const ROUND = { posts: 6, burn: 8.5, reach: 1.3 };
+export const LID_DIR = dir(0.35, 0.87, 0.35);
 export const BORE_AXIS = dir(0.963, -0.159, 0.216);
 const ROUND_NORMAL = dir(0.256, 0.783, -0.566);
 const ROUND_SIDE = ROUND_NORMAL.clone().cross(BORE_AXIS).normalize();
@@ -199,6 +201,8 @@ export const wick: Planet = {
       }
     });
     b.status(() => ({ wickRound: round.done ? "done" : round.lit.filter((_, i) => round.burning(i, now)).length, wickBore: lids[0].body ? "shut" : "open" }));
+
+    poundLid(b, on(c, r, LID_DIR));
 
     b.frame((dt, t) => {
       const gold = pocket.found("galaxy-gold");

@@ -1,13 +1,13 @@
-import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
+import { CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { color, faceted, paint, withOutline } from "../../../engine/style";
 import { perpendicular } from "./place";
 import type { Kit } from "./art";
 
-export type GlowerMode = "track" | "wind" | "lunge" | "recover" | "hop" | "hurt" | "leave" | "gone";
+export type GlowerMode = "track" | "wind" | "lunge" | "recover" | "hop" | "hurt" | "daze" | "leave" | "gone";
 
 export const GLOWER = {
   size: [2, 1.3, 2.2] as const,
-  turn: [1.3, 1.75, 2.2],
+  turn: [1.3, 1.6, 1.9],
   walk: 1.5,
   near: 2.2,
   reach: 3.1,
@@ -22,6 +22,7 @@ export const GLOWER = {
   wave: 5.2,
   band: 0.42,
   hurt: 1.2,
+  daze: 1.3,
   leave: 2.4,
   hits: 3,
   bite: 1.3,
@@ -120,6 +121,8 @@ export function createGlower(o: GlowerOptions) {
         hopIn = GLOWER.every[phase()];
         enter("track");
       }
+    } else if (mode === "daze") {
+      if (timer >= GLOWER.daze) enter("track");
     } else if (mode === "hurt") {
       if (timer >= GLOWER.hurt) {
         hopIn = Math.min(hopIn, 1.5);
@@ -163,7 +166,11 @@ export function createGlower(o: GlowerOptions) {
     pound(point: Vector3) {
       if (mode === "hurt" || mode === "leave" || mode === "gone") return "none" as const;
       const v = point.clone().sub(pose(new Vector3()));
-      if (v.dot(heading) > GLOWER.back) return "bonk" as const;
+      if (v.dot(heading) > GLOWER.back) {
+        lift = 0;
+        enter("daze");
+        return "bonk" as const;
+      }
       hits++;
       wave = -1;
       lift = 0;
@@ -191,10 +198,27 @@ export function createGlower(o: GlowerOptions) {
   };
 }
 
+const SEAM = -GLOWER.back;
+
+export const hide = (x: number, z: number) => {
+  const [w, hgt, d] = GLOWER.size;
+  return -hgt / 2 + hgt * 1.05 * Math.sqrt(Math.max(0, 1 - (x / (w / 2)) ** 2 - (z / (d / 2)) ** 2));
+};
+
+const along = (pts: [number, number][], up = 0.035) => new CatmullRomCurve3(pts.map(([x, z]) => new Vector3(x, hide(x, z) + up, z)));
+
+const CRACKS: [number, number][][] = [
+  [[0.05, -SEAM - 0.02], [-0.12, -0.42], [0.08, -0.62], [-0.05, -0.85]],
+  [[-0.45, -SEAM - 0.05], [-0.38, -0.4], [-0.58, -0.55], [-0.5, -0.78]],
+  [[0.48, -SEAM - 0.05], [0.36, -0.36], [0.55, -0.58], [0.4, -0.8]],
+];
+
 export function glowerMesh(kit: Kit) {
   const [w, hgt, d] = GLOWER.size;
   const g = new Group();
-  const body = withOutline(new Mesh(paint(faceted(new SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(w / 2, hgt * 1.05, d / 2).translate(0, -hgt / 2, 0)), "plum", 0.08, (c) => (c.z < -0.3 && c.y > -0.1 ? color("dusk") : (Math.round(c.x * 3) + Math.round(c.z * 3)) % 4 === 0 ? color("lagoon") : null)), kit.lit));
+  const turn = new Group();
+  turn.rotation.y = Math.PI;
+  const body = withOutline(new Mesh(paint(faceted(new SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(w / 2, hgt * 1.05, d / 2).translate(0, -hgt / 2, 0)), "plum", 0.08, (c) => (c.z < -SEAM && c.y > -0.15 ? color("berry") : (Math.round(c.x * 3) + Math.round(c.z * 3)) % 4 === 0 ? color("lagoon") : null)), kit.lit));
   const belly = withOutline(new Mesh(paint(faceted(new CylinderGeometry(w / 2 * 0.98, w / 2 * 0.85, 0.3, 10).scale(1, 1, d / w)), "dusk", 0.06), kit.lit));
   belly.position.y = -hgt / 2 + 0.1;
   const eyeWhite = withOutline(new Mesh(paint(faceted(new IcosahedronGeometry(0.42, 1)), "cream", 0.03), kit.lit));
@@ -226,6 +250,18 @@ export function glowerMesh(kit: Kit) {
     m.scale.setScalar(1 - i * 0.18);
     gill.add(m);
   }
-  g.add(body, belly, eyeWhite, iris, pupil, horns, legs, gill);
-  return { group: g, iris, pupil, gill, horns, eye: eyeWhite };
+  const seamMat = new MeshBasicMaterial({ color: color("gold") });
+  const seam = new Mesh(new TubeGeometry(along(Array.from({ length: 9 }, (_, i): [number, number] => [-0.85 + (i / 8) * 1.7, -SEAM])), 24, 0.05, 4), seamMat);
+  const crackMat = new MeshBasicMaterial({ color: color("cream") });
+  const cracks = CRACKS.map((pts) => {
+    const m = new Mesh(new TubeGeometry(along(pts, 0.04), 12, 0.035, 3), crackMat);
+    m.visible = false;
+    return m;
+  });
+  const spark = new Mesh(faceted(new OctahedronGeometry(0.5, 0)), kit.glow("cream"));
+  spark.visible = false;
+  spark.position.set(0, hgt / 2 + 0.25, d / 2 - 0.2);
+  turn.add(body, belly, eyeWhite, iris, pupil, horns, legs, gill, seam, ...cracks, spark);
+  g.add(turn);
+  return { group: g, turn, iris, pupil, gill, horns, eye: eyeWhite, seam: seamMat, cracks, spark };
 }
