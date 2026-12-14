@@ -259,7 +259,7 @@ export const cube: Planet = {
     show();
 
     b.beacon("cube", "The Cube", cageAt, { locked: () => !open });
-    b.bloom({ id: "cube-on", pad: onCube(ONWARD, 3, 3), to: "hoop:cube", tint: "berry", time: 3.4 });
+    b.bloom({ id: "cube-on", pad: onCube(TOP, -3.3, -3.3), to: "hoop:cube", tint: "berry", time: 4.4 });
     b.spot("hoop", onCube(ONWARD, 3, 1.2));
     b.find("sky-root", "Square root", squareRoot(b.kit), onCube(ONWARD, -3.2, -3));
 

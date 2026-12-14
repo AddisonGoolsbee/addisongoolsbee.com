@@ -11,7 +11,8 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { HONEY, RUSK_DELAY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
-import { ringPoint } from "../../src/worlds/galaxy/planets/hoop";
+import { ARCS, BEAT, RING, TILES, ringAt, tileOn } from "../../src/worlds/galaxy/planets/hoop";
+const MID = (RING.inside + RING.outside) / 2;
 import { toward } from "../../src/worlds/galaxy/kit/place";
 import { CUBE, HOOP, INKWELL, RUSK } from "../../src/worlds/galaxy/layout";
 import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
@@ -279,18 +280,6 @@ describe("the reach", () => {
     expect(s.glints.size).toBeGreaterThanOrEqual(2);
   });
 
-  it("drops you through Hoop's hole onto its core, round to the beacon underneath", () => {
-    const s = setup();
-    start(s, "hoop", ringPoint(Math.atan2(CUBE.center.z - HOOP.center.z, CUBE.center.x - HOOP.center.x)));
-    expect(s.character.grounded).toBe(true);
-    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, 1, 0), HOOP.radius), seconds: 6 })).toBe(true);
-    expect(s.runtime.current).toBe("hoop");
-    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(1, 0, 0), HOOP.radius) })).toBe(true);
-    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, -1, 0), HOOP.radius), near: 0.4 })).toBe(true);
-    expect(s.lit.has("hoop")).toBe(true);
-    expect(s.runtime.dying).toBe(false);
-  });
-
   it("lets you jump out of Rusk's honey if you are quick, and drowns you if you stay", () => {
     const s = setup();
     const honey = { at: RUSK.center.clone().addScaledVector(new Vector3(0, 0, 1), RUSK.radius), up: new Vector3(0, 0, 1) };
@@ -447,5 +436,74 @@ describe("the cube", () => {
     }
     expect(count(s)).toBe(5);
     expect(s.runtime.status().cubeOpen).toBe(false);
+  });
+});
+
+describe("hoop", () => {
+  const onRing = (s: S, under = false) => {
+    const d = s.character.feet.clone().sub(HOOP.center);
+    const r = Math.hypot(d.x, d.z);
+    return s.character.grounded && r > RING.inside && r < RING.outside && Math.abs(d.y - (under ? -1 : 1) * RING.thick / 2) < 0.1;
+  };
+
+  it("lands you on the core, where the mushroom tosses you up onto the ring, and its inner edge drops you back", () => {
+    const s = setup();
+    start(s, "hoop", s.runtime.spotOf("hoop"));
+    expect(s.character.feet.distanceTo(HOOP.center)).toBeLessThan(HOOP.radius + 0.3);
+    const shroom = s.world.bodies.find((b) => b.name === "hoop-shroom")!;
+    const up = s.world.gravityAt(shroom.position).normalize().negate();
+    s.runtime.land({ at: shroom.position.clone().addScaledVector(up, 1.2), up });
+    run(s, 4);
+    expect(s.runtime.dying).toBe(false);
+    expect(onRing(s)).toBe(true);
+    start(s, "hoop", ringAt(-0.4, MID));
+    expect(go(s, { to: HOOP.center.clone().addScaledVector(new Vector3(0, 1, 0), HOOP.radius), seconds: 6 })).toBe(true);
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("drops you into the gap when the beat takes your tile away", () => {
+    const s = setup();
+    const t0 = TILES[0];
+    s.runtime.last = "hoop";
+    expect(wait(s, () => tileOn(t0.group, s.runtime.t) && !tileOn(1 - t0.group, s.runtime.t))).toBe(true);
+    s.runtime.land(ringAt(t0.angle, t0.r));
+    expect(wait(s, () => s.runtime.dying, BEAT.period)).toBe(true);
+    expect(s.runtime.deathReason).toMatch(/^hoop:gap/);
+  });
+
+  it("hops the beat tiles in time to the far landing", () => {
+    const s = setup();
+    start(s, "hoop", ringAt(ARCS.beat[0] - 0.12, TILES[0].r));
+    let group = 1;
+    for (const [k, tl] of [...TILES, { angle: ARCS.far[0] + 0.15, r: MID, group: 0 }].entries()) {
+      const next = tl.group;
+      expect(wait(s, () => !tileOn(next, s.runtime.t - 1 / 60) && tileOn(next, s.runtime.t), BEAT.period + 0.2), `beat ${k}`).toBe(true);
+      expect(go(s, { to: ringAt(tl.angle, tl.r).at, jump: 0.2, near: 0.7, seconds: 1.4 }), `tile ${k}`).toBe(true);
+      group = next;
+    }
+    expect(group).toBe(0);
+    expect(s.runtime.dying).toBe(false);
+  });
+
+  it("walks you over the far rim onto the underside, to the lamp", () => {
+    const s = setup();
+    const lamp = s.runtime.beacons.find((b) => b.id === "hoop")!;
+    start(s, "hoop", ringAt(3.1, MID));
+    face(s, ringAt(3.1, RING.outside + 3).at);
+    let under = false;
+    for (let i = 0; i < 240 && !under; i++) {
+      tick(s, { ...idle, z: 0.6 });
+      under = onRing(s, true);
+    }
+    expect(under).toBe(true);
+    expect(go(s, { to: lamp.spot.at, seconds: 3 })).toBe(true);
+    expect(s.lit.has("hoop")).toBe(true);
+  });
+
+  it("has nothing past the start of the ring but space", () => {
+    const s = setup();
+    start(s, "hoop", ringAt(ARCS.intro[0] + 0.15, MID));
+    expect(go(s, { to: ringAt(ARCS.intro[0] - 0.6, MID).at, seconds: 3 })).toBe(false);
+    expect(s.runtime.dying).toBe(true);
   });
 });
