@@ -6,6 +6,7 @@ import { nearMiss } from "../secrets/near";
 import { showSecretMessage } from "../utils/handlers";
 
 const NEAR_WAIT = 800;
+const SHOWN = 0.25;
 import { setMidWord } from "../secrets/typing";
 import { sfx } from "../engine/sound";
 
@@ -161,6 +162,8 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     clearTimeout(nearTimer);
   });
 
+  const letters = "text-moonlit text-[2.75rem] sm:text-[4rem] leading-[1.1] tracking-[-0.01em] font-display font-semibold whitespace-pre-wrap [overflow-wrap:anywhere] max-w-[90vw] text-center px-[0.45em] pt-[0.12em] pb-[0.34em]";
+
   return (
     <Show when={visible()}>
       <Motion.div
@@ -168,24 +171,28 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.3 }}
-        class="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none"
+        class="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none mix-blend-difference"
       >
         <div class="relative flex items-center justify-center">
           <Show when={pulsing()}>
             <Motion.div
               data-testid="secret-unlock-pulse"
-              initial={{ scale: 1, opacity: 0.5 }}
+              aria-hidden="true"
+              initial={{ scale: 1, opacity: 0.4 }}
               animate={{ scale: 1.3, opacity: 0 }}
               transition={{ duration: 1, easing: "ease-out" }}
-              class="absolute inset-0 bg-gold rounded-3xl"
-            />
+              class={`absolute inset-0 ${letters}`}
+            >
+              {typed()}
+            </Motion.div>
           </Show>
 
           <Motion.div
             data-testid="secret-typing-text"
-            animate={{ opacity: fading() ? 0 : 1 }}
+            initial={{ opacity: SHOWN }}
+            animate={{ opacity: fading() ? 0 : SHOWN }}
             transition={{ duration: 0.3 }}
-            class="sheet text-moonlit text-[2.75rem] sm:text-[4rem] leading-[1.1] tracking-[-0.01em] font-display font-semibold whitespace-pre-wrap [overflow-wrap:anywhere] max-w-[90vw] text-center px-[0.45em] pt-[0.12em] pb-[0.34em] rounded-3xl relative z-10"
+            class={`${letters} relative`}
           >
             {typed()}
           </Motion.div>
