@@ -105,7 +105,7 @@ export function createCabinet(emit: (s: Sound) => void) {
     }
     sg.fillStyle = "rgba(232,237,255,0.5)";
     sg.font = "700 11px monospace";
-    sg.fillText("JUGGLE · JUGS · FORAGE", 96, 336);
+    sg.fillText("JUGS · FORAGE", 96, 336);
     sg.fillStyle = "rgba(0,0,0,0.28)";
     for (let y = 0; y < 352; y += 4) sg.fillRect(0, y, 192, 2);
     screenTex.needsUpdate = true;

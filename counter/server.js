@@ -1,12 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createApp } from "./app.js";
+import { COUNTERS, createApp } from "./app.js";
 import { openStore, takeLock } from "./store.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataFile = resolve(here, process.env.DATA_FILE ?? "data/counters.json");
-const counters = (process.env.COUNTERS ?? "highfive").split(",").map((c) => c.trim()).filter(Boolean);
+const counters = (process.env.COUNTERS ?? COUNTERS.join(",")).split(",").map((c) => c.trim()).filter(Boolean);
 const host = process.env.HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? 8000);
 const clientIpHeader = process.env.CLIENT_IP_HEADER?.toLowerCase() || undefined;

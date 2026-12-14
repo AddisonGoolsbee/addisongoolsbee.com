@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { clientKey, createLimiter, DEFAULT_LIMITS } from "./limiter.js";
 
+export const COUNTERS = ["highfive", "juggle"];
 const SITE_ORIGIN = "https://addisongoolsbee.com";
 const MAX_URL_LENGTH = 200;
 const ROUTE = /^\/(get|hit)\/([a-z0-9-]{1,32})$/;

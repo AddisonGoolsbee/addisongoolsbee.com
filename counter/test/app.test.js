@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createApp } from "../app.js";
+import { COUNTERS, createApp } from "../app.js";
 import { clientKey, createLimiter, DEFAULT_LIMITS } from "../limiter.js";
 import { openStore } from "../store.js";
 
@@ -145,6 +145,36 @@ describe("counter", () => {
   });
 });
 
+describe("juggle counter", () => {
+  let base;
+  before(async () => {
+    const store = openStore(tempFile());
+    store.seed("highfive", 49233, { resetHits: true });
+    store.seed("juggle", 0, { resetHits: true });
+    base = await start({ store, counters: COUNTERS, limits: { ...roomy, burst: { capacity: 3, perSecond: 1e-9 } } });
+  });
+
+  test("the server serves highfive and juggle by default", () => {
+    assert.deepEqual(COUNTERS, ["highfive", "juggle"]);
+  });
+
+  test("juggles count on their own counter", async () => {
+    assert.deepEqual((await raw(base, "/get/juggle")).json, { value: 0 });
+    const res = await raw(base, "/hit/juggle", { method: "POST", headers: { origin: SITE } });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.json, { value: 1 });
+    assert.deepEqual((await raw(base, "/get/highfive")).json, { value: 49233 });
+  });
+
+  test("one client's high fives and juggles share a rate limit", async () => {
+    assert.equal((await hit(base)).status, 200);
+    assert.equal((await raw(base, "/hit/juggle", { method: "POST", headers: { origin: SITE } })).status, 200);
+    const refused = await raw(base, "/hit/juggle", { method: "POST", headers: { origin: SITE } });
+    assert.equal(refused.status, 429);
+    assert.deepEqual(refused.json, { error: "Too many high fives", value: 2 });
+  });
+});
+
 describe("rate limits", () => {
   test("a masher gets a burst, then about twenty a second", async () => {
     let t = 0;
@@ -249,11 +279,16 @@ describe("server and seed scripts", () => {
     const env = { ...process.env, DATA_FILE: file, PORT: "0" };
     const unseeded = spawnSync(process.execPath, ["server.js"], { cwd: root, env, encoding: "utf8" });
     assert.equal(unseeded.status, 1);
-    assert.match(unseeded.stderr, /Not seeded: highfive/);
+    assert.match(unseeded.stderr, /Not seeded: highfive, juggle/);
 
     const seeded = spawnSync(process.execPath, ["seed.js", "highfive", "49233", "--reset-hits"], { cwd: root, env, encoding: "utf8" });
     assert.equal(seeded.status, 0, seeded.stderr);
     assert.match(seeded.stdout, /seed 49233 \+ hits 0 = 49233/);
+    const half = spawnSync(process.execPath, ["server.js"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(half.status, 1);
+    assert.match(half.stderr, /Not seeded: juggle\./);
+    const juggles = spawnSync(process.execPath, ["seed.js", "juggle", "0", "--reset-hits"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(juggles.status, 0, juggles.stderr);
 
     const server = spawn(process.execPath, ["server.js"], { cwd: root, env });
     const ready = await new Promise((resolve, reject) => {

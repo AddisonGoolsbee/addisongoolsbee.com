@@ -39,6 +39,12 @@ export const TROPHIES = [
     blurb: "Everything, then one more thing.",
     model: () => models().then((m) => m.lastKey()),
   },
+  {
+    id: "master-juggler",
+    name: "Master Juggler",
+    blurb: "A thousand juggles.",
+    model: () => import("../features/juggle/plaque").then((m) => m.masterJuggler()),
+  },
 ] as const satisfies readonly Trophy[];
 
 export type TrophyId = (typeof TROPHIES)[number]["id"];

@@ -1,4 +1,4 @@
-import { followMute } from "../../../../engine/audio/context";
+import { followMute } from "../../engine/audio/context";
 const SCALE = [0, 2, 4, 7, 9];
 const VOLUME = 0.5;
 

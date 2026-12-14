@@ -1,0 +1,16 @@
+html[data-juggling] .alt-hide {
+  display: none;
+}
+
+html[data-juggling] .alt-show {
+  display: inline;
+}
+
+html[data-juggling] [data-high-five] ~ :not([data-juggle-counters]) {
+  display: none;
+}
+
+html[data-juggle-hover],
+html[data-juggle-hover] * {
+  cursor: pointer !important;
+}
