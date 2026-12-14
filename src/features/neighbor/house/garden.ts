@@ -125,7 +125,7 @@ const FERNS: [number, number, number][] = [
   [-5.3, 0.4, 0],
 ];
 
-export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vector3, water: boolean): void; bare?: boolean }) {
+export function* growGarden(world: World, calm: Calm, o: { onLeafLand(at: Vector3, water: boolean): void; bare?: boolean }) {
   const bare = !!o.bare;
   const group = new Group();
   const sway = swayUniforms();
@@ -144,6 +144,7 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
     statics.push(trunk);
     plants.push(foliage);
   }
+  yield;
 
   const bed = new Vector3(TREE.x, 0, TREE.z);
   statics.push(part(lathe([[0, 0], [1.25, 0], [1.25, 0.1], [1.1, 0.14], [0, 0.14]], 16), hex(ramps.leather[5]), { at: bed, jitter: 0.08 }));
@@ -157,6 +158,7 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
     statics.push(part(rock(0.22 + 0.12 * hash(i, 5, 9), i + 40, 1, 0.25, 0.32), i % 2 ? teal(8) : mix("lagoon-deep", "go", 0.3), { at: [bed.x + Math.cos(a) * r, 0.14, bed.z + Math.sin(a) * r], jitter: 0.1, seed: i }));
   }
 
+  yield;
   statics.push(part(lathe([[POND.radius - 0.05, 0], [POND.radius + 0.18, 0], [POND.radius + 0.16, POND.rim - 0.06], [POND.radius - 0.05, POND.rim - 0.08]], 32), mix("moonlit-lo", "dusk", 0.62), { at: [POND.x, 0, POND.z], jitter: 0.05 }));
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2 + 0.1 * hash(i, 8, 8);
@@ -176,6 +178,7 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
     [-0.1, 2.32, 0.28],
   ].forEach(([x, z, r], i) => statics.push(part(lathe([[0, 0], [r, 0], [r * 0.92, 0.035], [0, 0.04]], 7, i), mix("moonlit-lo", "dusk", 0.18), { at: [x, 0, z], rot: [0, i, 0], jitter: 0.07, seed: i })));
 
+  yield;
   const gravel = new Vector3(CAIRN.x, 0, CAIRN.z);
   statics.push(part(lathe([[0, 0], [1.35, 0], [1.3, 0.03], [0, 0.03]], 20), mix("moonlit-lo", "paper-dim", 0.4), { at: gravel, jitter: 0.06 }));
   for (const r of [0.48, 0.72, 0.96, 1.18]) statics.push(part(ring(r, 0.018, 3, 28), mix("moonlit-lo", "dusk", 0.2), { at: [gravel.x, 0.034, gravel.z], rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.5], jitter: 0.03 }));
@@ -203,6 +206,7 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
     world.add({ shape: sphere(r * 0.8), kind: "static", position: new Vector3(x, r * 0.4, z) });
   }
 
+  yield;
   if (!bare) {
     plants.push(...fern(new Vector3(FERNS[0][0], FERNS[0][2], FERNS[0][1]), 0.4));
     plants.push(...fern(new Vector3(FERNS[1][0], FERNS[1][2], FERNS[1][1]), 1.3, 8, 0.8));
@@ -212,6 +216,7 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
     plants.push(...reeds(POND.x + Math.cos(2.5) * 1.5, POND.z + Math.sin(2.5) * 1.5));
   }
 
+  yield;
   const staticMesh = new Mesh(assemble(statics), stoneMat);
   staticMesh.name = "garden";
   group.add(staticMesh);
@@ -233,6 +238,7 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
   }
   world.add({ shape: box(0.6, 0.3, 0.6), kind: "static", position: new Vector3(gravel.x, 0.15, gravel.z) });
 
+  yield;
   const leafMat = toon("#ffffff");
   leafMat.side = DoubleSide;
   const count = bare ? 0 : LEAVES;
@@ -354,4 +360,4 @@ export function createGarden(world: World, calm: Calm, o: { onLeafLand(at: Vecto
   };
 }
 
-export type Garden = ReturnType<typeof createGarden>;
+export type Garden = ReturnType<typeof growGarden> extends Generator<unknown, infer G> ? G : never;

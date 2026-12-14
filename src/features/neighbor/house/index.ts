@@ -15,7 +15,7 @@ import { createCalm, surface } from "./calm";
 import { chimeAt, createChimes } from "./chimes";
 import { createEmpty } from "./empty";
 import { createEvidence } from "./evidence";
-import { createGarden } from "./garden";
+import { growGarden } from "./garden";
 import { CAIRN, JUG_AT, POND, SPAWN } from "./layout";
 import { createNeighbor } from "./neighbor";
 import { buildRoom } from "./room";
@@ -70,7 +70,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   const pond = createPond(calm, { onDrip: (p) => sound.drip(p), reduced, still: empty });
   scene.add(pond.group);
   yield;
-  const garden = createGarden(world, calm, { onLeafLand: (p, water) => water && calm.ripple(p.x, p.z, time, 0.006), bare: empty });
+  const garden = yield* growGarden(world, calm, { onLeafLand: (p, water) => water && calm.ripple(p.x, p.z, time, 0.006), bare: empty });
   scene.add(garden.group);
   yield;
   const chimePos = chimeAt();
