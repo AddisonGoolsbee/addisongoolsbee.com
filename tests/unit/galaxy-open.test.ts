@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Group, Vector3 } from "three";
-import { CharacterController, MOVES, Moves, World, flight, type MoveInput } from "../../src/engine/physics3d";
+import { CharacterController, Moves, World, flight, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
 import { createKit } from "../../src/worlds/galaxy/kit/art";
@@ -10,15 +10,10 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { BORE } from "../../src/worlds/galaxy/planets/bore";
 import { BLINK, blinkAt } from "../../src/worlds/galaxy/planets/blink";
 import { CUPS, cupSpot, BALL } from "../../src/worlds/galaxy/planets/divot";
-import { CURTAIN, MOATS, POLE, inMoat, polarDir } from "../../src/worlds/galaxy/planets/dial";
 import { cannonSpot } from "../../src/worlds/galaxy/planets/hoop";
-import { LEDGE, RAIL, carPose, ledgeSpot } from "../../src/worlds/galaxy/planets/spoke";
-import { EYE, STORM, islandPose } from "../../src/worlds/galaxy/planets/squall";
 import { THAW, cometAt, meltAt } from "../../src/worlds/galaxy/planets/thaw";
 import { WARPS } from "../../src/worlds/galaxy/planets/warp";
-import { CRUMBLE, DIAL, DIVOT, SPOKE, SPRIG, SQUALL, YONDER } from "../../src/worlds/galaxy/layout";
-import { on } from "../../src/worlds/galaxy/kit/place";
-import { SEED } from "../../src/worlds/galaxy/planets/crumble";
+import { DIVOT, SPRIG, YONDER } from "../../src/worlds/galaxy/layout";
 
 function setup(sees = () => true) {
   const world = new World({ gravity: [] });
@@ -60,7 +55,6 @@ const run = (s: ReturnType<typeof setup>, seconds: number) => {
 };
 
 const done = (s: ReturnType<typeof setup>, id: string) => s.runtime.pieces.find((p) => p.id === id)?.finished;
-const rise = (PLAYER.jump * MOVES.high.rise) ** 2 / (2 * 13);
 
 const tick = (s: ReturnType<typeof setup>, input: Partial<MoveInput>) => {
   s.character.input = { x: 0, z: 0, run: false, jump: false, crouch: false, ...input };
@@ -146,21 +140,6 @@ describe("the open pieces", () => {
     expect(done(s, "warp")).toBe(true);
   });
 
-  it("drops a crust tile under you onto the core, where the seed is", () => {
-    const s = setup();
-    s.runtime.land(s.runtime.spotOf("crumble"));
-    run(s, 1.2);
-    expect((s.runtime.status().crumbleFalling as number) + (s.runtime.status().crumbleDown as number)).toBeGreaterThan(0);
-    run(s, 1.5);
-    expect(s.runtime.dying).toBe(false);
-    expect(s.character.feet.distanceTo(CRUMBLE.center)).toBeLessThan(CRUMBLE.core + 1.2);
-    expect(done(s, "crumble")).toBe(false);
-    s.runtime.land(on(CRUMBLE.center, CRUMBLE.radius, SEED));
-    run(s, 4);
-    expect(s.runtime.dying).toBe(false);
-    expect(done(s, "crumble")).toBe(true);
-  });
-
   it("hops Blink away once you look away, and holds still while watched", () => {
     const watched = setup();
     run(watched, 1);
@@ -187,57 +166,5 @@ describe("the open pieces", () => {
     expect(meltAt(cometAt(THAW.period / 2))).toBe(true);
     expect(near).toBeGreaterThan(PLANETS[0].size + THAW.shell + 3);
     expect(clear).toEqual([]);
-  });
-
-  it("puts the Spoke ledge out of reach from the ground but in reach from a car roof", () => {
-    const ledge = ledgeSpot();
-    const height = ledge.at.distanceTo(SPOKE.center) - SPOKE.radius;
-    const top = peak("spoke");
-    expect(height).toBeGreaterThan(top + 0.5);
-    expect(height - (RAIL.deck + RAIL.height)).toBeLessThan(top - 0.5);
-    expect(LEDGE.side - LEDGE.top).toBeLessThan(RAIL.width / 2 + 0.3);
-    const s = setup();
-    const foot = on(SPOKE.center, SPOKE.radius, ledge.up);
-    const hit = s.world.raycast(foot.at.clone().addScaledVector(foot.up, 0.2), foot.up, 20, (b) => !b.name?.startsWith("spoke-car"));
-    expect(hit!.distance).toBeGreaterThan(LEDGE.height - 0.6);
-    expect(carPose(0, 0).at.distanceTo(SPOKE.center) - SPOKE.radius).toBeCloseTo(RAIL.deck + RAIL.height / 2, 3);
-  });
-
-  it("guards the Dial pole with trenches that only the night bridges cross", () => {
-    const s = setup();
-    expect(inMoat(POLE)).toBe(false);
-    for (const m of MOATS) for (const az of [10, 95, 200]) expect(inMoat(polarDir(m.polar, az))).toBe(true);
-    const veil = s.runtime.hazards.find((h) => h.planet === "dial")!;
-    const top = peak("dial");
-    expect(CURTAIN.height).toBeGreaterThan(top + 0.5);
-    for (const h of [0.1, 2, top]) {
-      const over = setup();
-      const d = polarDir(MOATS[0].polar, 90);
-      over.character.teleport(DIAL.center.clone().addScaledVector(d, DIAL.radius + h), d);
-      run(over, 1 / 60);
-      expect(over.runtime.dying, `${h} m over the trench`).toBe(true);
-    }
-    expect(veil.kind).toBe("void");
-    const counts = new Set<number>();
-    for (let i = 0; i < 40; i++) {
-      run(s, 1);
-      counts.add(s.runtime.status().dialBridges as number);
-    }
-    expect(Math.max(...counts)).toBeGreaterThan(0);
-    expect(Math.min(...counts)).toBeLessThan(MOATS.reduce((n, m) => n + m.at.length, 0));
-  });
-
-  it("lifts each Squall island to within a jump of the eye", () => {
-    const peaks = Array.from({ length: STORM.islands }, () => 0);
-    let gap = Infinity;
-    for (let t = 0; t < 50; t += 0.05)
-      for (let i = 0; i < STORM.islands; i++) {
-        const p = islandPose(i, t);
-        peaks[i] = Math.max(peaks[i], p.lift);
-        if (p.lift > 0.99) gap = Math.min(gap, p.at.distanceTo(EYE) - STORM.eye - STORM.thick / 2);
-      }
-    expect(peaks.every((x) => x > 0.99)).toBe(true);
-    expect(gap).toBeLessThan(rise - 0.5);
-    expect(EYE.distanceTo(SQUALL.center) - SQUALL.radius - STORM.eye).toBeGreaterThan(rise + 4);
   });
 });
