@@ -1,7 +1,8 @@
+import { bassCue, type Patch } from "../bass";
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.55;
+const LEVEL = 0.685;
 const BPM = 72;
 const EIGHTH = 60 / BPM / 3;
 
@@ -126,26 +127,21 @@ function ocarina(out: AudioNode, at: number, f: number, dur: number, gain: numbe
   run(sources, nodes, at, end + 0.4);
 }
 
-function pizz(out: AudioNode, at: number, f: number, gain: number) {
-  const ctx = out.context;
-  const env = ctx.createGain();
-  env.gain.value = 0;
-  env.gain.setValueAtTime(0.0001, at);
-  env.gain.exponentialRampToValueAtTime(gain, at + 0.006);
-  env.gain.setTargetAtTime(0, at + 0.006, 0.2);
-  const lp = ctx.createBiquadFilter();
-  lp.type = "lowpass";
-  lp.frequency.setValueAtTime(f * 7, at);
-  lp.frequency.setTargetAtTime(f * 1.6, at, 0.05);
-  lp.connect(env).connect(out);
-  const nodes: AudioNode[] = [env, lp];
-  const sources = [tone(ctx, "triangle", f, 1, lp, nodes), tone(ctx, "sawtooth", f, 0.25, lp, nodes, 4), tone(ctx, "sine", f / 2, 0.35, env, nodes)];
-  for (const s of sources as OscillatorNode[]) {
-    s.frequency.setValueAtTime(s.frequency.value * 1.015, at);
-    s.frequency.exponentialRampToValueAtTime(s.frequency.value, at + 0.04);
-  }
-  run(sources, nodes, at, at + 1.1);
-}
+const PLUCK: Patch = {
+  layers: [
+    { type: "triangle", ratio: 1, level: 1 },
+    { type: "sawtooth", ratio: 1, level: 0.25, cents: 4 },
+    { type: "sine", ratio: 0.5, level: 0.35 },
+  ],
+  cutoff: 200,
+  open: 900,
+  q: 0.7,
+  close: 0.05,
+  attack: 0.002,
+  release: 0.05,
+  sustain: [0, 0.2],
+  drop: [1.015, 0.015],
+};
 
 function pad(out: AudioNode, at: number, notes: readonly number[], dur: number, gain: number) {
   const ctx = out.context;
@@ -268,6 +264,7 @@ export function sproutCues(): Cue[] {
   const scale = VOLUME * LEVEL;
   const time = clock();
   const push = (t: number, dur: number, fire: (out: AudioNode, when: number) => void) => cues.push({ t, dur, fire });
+  const pluck = (t: number, m: number, gain: number) => cues.push(bassCue(PLUCK, [{ t, freq: hz(m), dur: 0.9, cutoff: hz(m) * 1.6 }], gain));
   const chordAt = (bar: number, eighth: number) => {
     const names = FORM[bar];
     return CHORDS[names[eighth >= 3 && names.length > 1 ? 1 : 0]];
@@ -289,10 +286,10 @@ export function sproutCues(): Cue[] {
     const [first, second = first] = FORM[bar];
     const root = pitch(CHORDS[first][0]);
     const other = pitch(CHORDS[second][0]);
-    push(time(bar, 0), 1.2, (out, w) => pizz(out, w, hz(root), 0.42 * scale));
+    pluck(time(bar, 0), root, 0.25 * scale);
     if (bar === FINAL) continue;
-    push(time(bar, 3), 1.2, (out, w) => pizz(out, w, hz(second === first ? root + 7 : other), 0.32 * scale));
-    if (bar >= BLOOM && bar < AGAIN) push(time(bar, 5), 1.2, (out, w) => pizz(out, w, hz(root + 12), 0.2 * scale));
+    pluck(time(bar, 3), second === first ? root + 7 : other, 0.19 * scale);
+    if (bar >= BLOOM && bar < AGAIN) pluck(time(bar, 5), root + 12, 0.12 * scale);
   }
 
   for (let bar = LEAFY; bar < FINAL; bar++) {

@@ -1,7 +1,8 @@
+import { bassCue, type Patch } from "../bass";
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.398;
+const LEVEL = 0.543;
 const BPM = 102;
 const SIXTEENTH = 60 / BPM / 4;
 const BAR = SIXTEENTH * 16;
@@ -82,33 +83,21 @@ function clav(out: AudioNode, at: number, notes: readonly number[], dur: number,
   run(sources, nodes, at, at + dur + 0.12);
 }
 
-function bass(out: AudioNode, at: number, f: number, dur: number, gain: number, from?: number) {
-  const ctx = out.context;
-  const env = ctx.createGain();
-  env.gain.value = 0;
-  env.gain.setValueAtTime(0.0001, at);
-  env.gain.exponentialRampToValueAtTime(gain, at + 0.006);
-  env.gain.setTargetAtTime(gain * 0.55, at + 0.006, 0.12);
-  env.gain.setTargetAtTime(0, at + dur, 0.025);
-  const lp = filter(ctx, "lowpass", 1600, 5);
-  lp.frequency.setValueAtTime(1700, at);
-  lp.frequency.setTargetAtTime(260, at, 0.07);
-  lp.connect(env).connect(out);
-  const nodes: AudioNode[] = [env, lp];
-  const sources: OscillatorNode[] = [];
-  for (const [type, k, level] of [["sawtooth", 1, 0.55], ["sine", 1, 0.8], ["sine", 0.5, 0.25]] as [OscillatorType, number, number][]) {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime((from ?? f) * k, at);
-    o.frequency.exponentialRampToValueAtTime(f * k, at + (from ? 0.09 : 0.02));
-    const g = ctx.createGain();
-    g.gain.value = level;
-    o.connect(g).connect(lp);
-    sources.push(o);
-    nodes.push(g);
-  }
-  run(sources, nodes, at, at + dur + 0.15);
-}
+const FUNK: Patch = {
+  layers: [
+    { type: "sawtooth", ratio: 1, level: 0.55 },
+    { type: "sine", ratio: 1, level: 0.8 },
+    { type: "sine", ratio: 0.5, level: 0.25 },
+  ],
+  cutoff: 260,
+  open: 1440,
+  q: 5,
+  close: 0.07,
+  attack: 0.003,
+  release: 0.02,
+  sustain: [0.55, 0.12],
+  glide: 0.03,
+};
 
 function whistle(out: AudioNode, at: number, f: number, dur: number, gain: number, scoop: number) {
   const ctx = out.context;
@@ -274,7 +263,7 @@ export function hothouseCues(): Cue[] {
     const c = CHORDS[FORM[bar]];
     const root = pitch(c.root);
     if (bar === FINAL) {
-      push(at(bar, 0), 2.2, (out, w) => bass(out, w, hz(root), 1.8, 0.36 * scale, hz(root + 7)));
+      cues.push(bassCue(FUNK, [{ t: at(bar, 0), freq: hz(root), dur: 1.8 }], 0.2 * scale, hz(root + 7)));
       continue;
     }
     const sparse = bar === BREAK;
@@ -283,7 +272,7 @@ export function hothouseCues(): Cue[] {
       if (sparse && s >= 8) return;
       const m = root + offsets[i];
       const slide = i === 0 && bar % 4 === 2 ? hz(root - 2) : undefined;
-      push(at(bar, s), 0.6, (out, w) => bass(out, w, hz(m), len * SIXTEENTH * 0.85, 0.34 * accent * scale, slide));
+      cues.push(bassCue(FUNK, [{ t: at(bar, s), freq: hz(m), dur: len * SIXTEENTH * 0.85 }], 0.19 * accent * scale, slide));
     });
   }
 
