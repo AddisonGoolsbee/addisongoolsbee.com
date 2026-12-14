@@ -208,8 +208,11 @@ export function buildProps(spot: Spot, wall: Wall, toward: Vector3, world: World
   let swing = 0;
   let swingV = 0;
 
+  const lampAt = top.clone().setY(top.y + 0.09);
+
   return {
     group,
+    lamp: lampAt,
     pop() {
       wiggle = 1;
     },

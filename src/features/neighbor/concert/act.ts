@@ -36,6 +36,7 @@ export interface ConcertState {
   stage: [number, number, number];
   photoAt: [number, number, number];
   neighborAt: [number, number, number];
+  lamp: [number, number, number];
 }
 
 declare global {
@@ -78,6 +79,8 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   let greets = 0;
   let loop: { out: GainNode; playing: Playing; timer: number } | null = null;
   const feet = new Vector3();
+  const seen = new Vector3();
+  let turn: { from: [number, number]; to: [number, number]; t: number } | null = null;
 
   const later = (ms: number, fn: () => void) => {
     const id = window.setTimeout(() => {
@@ -207,8 +210,29 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     window.setTimeout(() => out.disconnect(), 600);
   };
 
+  const lampShown = () => {
+    seen.copy(props.lamp).project(ctx.camera);
+    return seen.z < 1 && Math.abs(seen.x) < 0.85 && Math.abs(seen.y) < 0.85;
+  };
+  const faceLamp = () => {
+    if (lampShown()) return;
+    const eye = house.player.eye(1);
+    const d = props.lamp.clone().sub(eye).normalize().add(neighbor.head.getWorldPosition(new Vector3()).sub(eye).normalize());
+    turn = { from: [ctx.look.yaw, ctx.look.pitch], to: [Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))], t: ctx.reduced ? 1 : 0 };
+  };
+  const turning = (dt: number) => {
+    if (!turn) return;
+    turn.t = Math.min(1, turn.t + dt / 0.7);
+    const k = turn.t * turn.t * (3 - 2 * turn.t);
+    const [y0, p0] = turn.from;
+    const [y1, p1] = turn.to;
+    ctx.look.set(y0 + Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0)) * k, p0 + (p1 - p0) * k);
+    if (turn.t >= 1) turn = null;
+  };
+
   const begin = () => {
     phase = "play";
+    faceLamp();
     quiet();
     neighbor.hold(true);
     for (const c of neighbor.cup) c.visible = false;
@@ -282,6 +306,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     if (phase !== "play" || e.button > 0) return;
     const t = e.target;
     if (t !== ctx.renderer.domElement && t !== document.pointerLockElement) return;
+    if (e.pointerType === "touch" && ctx.touch.claim(e)) return;
     clap(e.timeStamp);
   };
   const onKey = (e: KeyboardEvent) => {
@@ -321,8 +346,10 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     }
     flash *= Math.exp(-dt * 6);
     const s = show(now);
-    if (phase === "play") conduct(now, s, dt);
-    else if (phase === "finale") applaud(house.time(), dt);
+    if (phase === "play") {
+      turning(dt);
+      conduct(now, s, dt);
+    } else if (phase === "finale") applaud(house.time(), dt);
     props.frame(house.time(), dt, s, ctx.reduced);
     hud?.cue(s.cue);
   };
@@ -346,6 +373,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
       stage: stage.position.toArray() as [number, number, number],
       photoAt: wall.position.toArray() as [number, number, number],
       neighborAt: neighbor.head.getWorldPosition(new Vector3()).toArray() as [number, number, number],
+      lamp: props.lamp.clone().project(ctx.camera).toArray() as [number, number, number],
     };
   };
   const probe: NonNullable<Window["__concert"]> = {
@@ -395,6 +423,7 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
     leave() {
       if (phase === "play" || phase === "greet" || phase === "mittens") {
         quiet();
+        turn = null;
         setPlaying(false);
         rest();
         house.listen(true);
