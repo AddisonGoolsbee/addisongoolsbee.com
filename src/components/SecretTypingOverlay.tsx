@@ -48,7 +48,16 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
     timeout = setTimeout(fadeOut, 1000);
   };
 
+  const [lift, setLift] = createSignal(0);
+  const sitOnCard = () => {
+    const card = document.querySelector('[data-testid="blurb"]')?.getBoundingClientRect();
+    const top = Math.max(0, card?.top ?? 0);
+    const bottom = Math.min(innerHeight, card?.bottom ?? 0);
+    setLift(bottom > top ? (top + bottom) / 2 - innerHeight / 2 : 0);
+  };
+
   const show = (text: string) => {
+    if (!visible()) sitOnCard();
     setTyped(text);
     setVisible(text.length > 0);
     setFading(false);
@@ -173,7 +182,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
         transition={{ duration: 0.3 }}
         class="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none mix-blend-difference"
       >
-        <div class="relative flex items-center justify-center">
+        <div class="relative flex items-center justify-center" style={{ translate: `0 ${lift()}px` }}>
           <Show when={pulsing()}>
             <Motion.div
               data-testid="secret-unlock-pulse"

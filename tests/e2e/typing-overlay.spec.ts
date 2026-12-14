@@ -82,3 +82,20 @@ test("the typed letters float alone, mostly see-through, with no card, panel or 
   });
   expect(surfaces).toEqual([]);
 });
+
+for (const [w, h] of [
+  [1280, 800],
+  [2560, 1080],
+  [390, 844],
+]) {
+  test(`the typed letters sit at the middle of the card's height at ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await openHome(page);
+    await typeSecret(page, "qq");
+    await expect(typed(page)).toHaveText("qq");
+    const card = (await page.getByTestId("blurb").boundingBox())!;
+    const text = (await typed(page).boundingBox())!;
+    const mid = (Math.max(0, card.y) + Math.min(h, card.y + card.height)) / 2;
+    expect(Math.abs(text.y + text.height / 2 - mid)).toBeLessThan(2);
+  });
+}
