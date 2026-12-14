@@ -1,0 +1,159 @@
+import type { Page } from "@playwright/test";
+import { test, expect } from "../support/fixtures";
+import { openHome, secretMessage, typeSecret } from "../support/site";
+
+const LONG = "Another cookie has been stored. Somewhere you've looked before.";
+
+const say = (page: Page, text: string) =>
+  page.evaluate(async (t) => ((await import("/src/utils/message.ts" as string)) as typeof import("../../src/utils/message")).showSecretMessage(t, 60_000), text);
+
+const card = (page: Page) => secretMessage(page).locator(".message");
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+async function corners(page: Page) {
+  return page.evaluate(() => {
+    const boxes: Box[] = [];
+    for (const host of document.querySelectorAll("[data-testid=pocket], [data-testid=sound-corner]"))
+      for (const el of host.shadowRoot?.querySelectorAll(".pk-corner") ?? []) boxes.push(el.getBoundingClientRect().toJSON());
+    for (const el of document.querySelectorAll("[data-testid=backstage-corner], [data-testid=touch-jump], [data-testid=touch-stick]"))
+      if ((el.closest<HTMLElement>("[data-testid=touch-controls]")?.style.opacity ?? "1") !== "0") boxes.push(el.getBoundingClientRect().toJSON());
+    return boxes.filter((b) => b.width > 0 && b.height > 0);
+  });
+}
+
+async function elsewhere(page: Page, text: string) {
+  return page.evaluate((text) => {
+    const hits: string[] = [];
+    const walk = (root: Document | ShadowRoot) => {
+      for (const el of root.querySelectorAll<HTMLElement>("*")) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        if (el.closest("[data-testid=message]") || el.textContent?.trim() !== text || [...el.children].some((c) => c.textContent?.trim() === text)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width && r.height && getComputedStyle(el).visibility !== "hidden") hits.push(`${el.tagName}.${el.className} at ${Math.round(r.x)},${Math.round(r.y)}`);
+      }
+    };
+    walk(document);
+    return hits;
+  }, text);
+}
+
+async function landed(page: Page, text: string) {
+  await expect(secretMessage(page)).toHaveText(text, { timeout: 10_000 });
+  await expect(secretMessage(page)).toHaveCSS("opacity", "1");
+  const box = (await card(page).boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - vp.width / 2), text).toBeLessThan(1);
+  expect(vp.height - (box.y + box.height), text).toBeLessThanOrEqual(vp.width < 1024 ? 100 : 24);
+  for (const c of await corners(page)) expect(overlaps(box, c), `"${text}" covers a corner button at ${JSON.stringify(c)}`).toBe(false);
+  expect(await elsewhere(page, text), `"${text}" also shows somewhere else`).toEqual([]);
+}
+
+const pocketDo = (page: Page, fn: string, ...args: unknown[]) =>
+  page.evaluate(([fn, args]) => (window as any).__pocket[fn as string](...(args as unknown[])), [fn, args] as const);
+
+for (const [label, size] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const)
+  test(`every kind of message lands in the one spot at the bottom centre on ${label}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.addInitScript(() => localStorage.getItem("high-fives") ?? localStorage.setItem("high-fives", "99"));
+    await openHome(page);
+
+    await page.getByTestId("easter-eggs").click();
+    await landed(page, "Have you found the secrets tab?");
+
+    await page.getByRole("button", { name: "High five" }).click();
+    await landed(page, "Next thing at 250.");
+    await landed(page, "100 High Fives");
+    await landed(page, "something new has been added to party mode");
+
+    await pocketDo(page, "give", "lint");
+    await landed(page, "Pocket Lint");
+
+    await pocketDo(page, "emit", "hint", { text: "Whatever is missing is somewhere else." });
+    await landed(page, "Whatever is missing is somewhere else.");
+
+    await typeSecret(page, "moon");
+    await landed(page, "The moon noticed.");
+
+    await page.goto("/lab");
+    await expect(page.getByTestId("lab")).toHaveAttribute("data-ready", "1");
+    await pocketDo(page, "take", "lint");
+    await pocketDo(page, "give", "lint");
+    await landed(page, "Pocket Lint, again.");
+  });
+
+async function shown(page: Page, text: string) {
+  await say(page, text);
+  await expect(secretMessage(page)).toHaveText(text);
+  await expect(secretMessage(page)).toHaveCSS("opacity", "1");
+  const box = (await card(page).boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThan(1);
+  for (const c of await corners(page)) expect(overlaps(box, c), `the message covers a corner button at ${JSON.stringify(c)}`).toBe(false);
+  return { box, gap: vp.height - (box.y + box.height) };
+}
+
+test("every message is white on a half-black card, bottom centre", async ({ page }) => {
+  await openHome(page);
+  const { gap } = await shown(page, LONG);
+  expect(gap).toBeLessThanOrEqual(24);
+  await expect(card(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0.5)");
+  await expect(card(page)).toHaveCSS("color", "rgb(255, 255, 255)");
+});
+
+test("a 3D world shows the same message in the same place", async ({ page }) => {
+  await openHome(page);
+  const home = (await shown(page, LONG)).box;
+  await page.goto("/lab");
+  await expect(page.getByTestId("lab")).toHaveAttribute("data-ready", "1");
+  expect((await shown(page, LONG)).box).toEqual(home);
+});
+
+test("the typed word sits on the same card as the messages", async ({ page }) => {
+  await openHome(page);
+  await typeSecret(page, "qq");
+  const typed = page.getByTestId("secret-typing-text");
+  await expect(typed).toHaveText("qq");
+  await expect(typed).toHaveClass(/\bmessage\b/);
+  const looks = (el: Element) => {
+    const s = getComputedStyle(el);
+    return [s.backgroundColor, s.color, s.fontFamily, s.fontSize, s.fontWeight, s.letterSpacing, s.lineHeight, s.borderRadius, s.padding];
+  };
+  expect(await typed.evaluate(looks)).toEqual(await card(page).evaluate(looks));
+  await expect.poll(() => typed.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+  const blended = await typed.evaluate((el) => {
+    for (let n: Element | null = el; n; n = n.parentElement) if (getComputedStyle(n).mixBlendMode !== "normal") return true;
+    return false;
+  });
+  expect(blended).toBe(false);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the message clears the bottom corners on home", async ({ page }) => {
+    await openHome(page);
+    const { gap } = await shown(page, LONG);
+    expect(gap).toBeLessThanOrEqual(100);
+  });
+
+  for (const [path, world] of [
+    ["/lab", "lab"],
+    ["/moon", "moon-world"],
+  ])
+  test(`the message rises over the thumb stick and jump on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByTestId(world)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect(page.getByTestId("touch-controls")).toHaveCSS("opacity", "1", { timeout: 20_000 });
+    await expect(page.getByTestId("touch-jump")).toBeVisible();
+    const { box } = await shown(page, LONG);
+    for (const id of ["touch-jump", "touch-stick"]) {
+      const c = (await page.getByTestId(id).boundingBox())!;
+      expect(box.y + box.height, id).toBeLessThanOrEqual(c.y);
+    }
+  });
+});
