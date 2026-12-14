@@ -126,7 +126,7 @@ export function JukeboxPanel() {
       seenSongs();
       sfx("panel.close");
     });
-    requestAnimationFrame(() => panel.focus({ preventScroll: true }));
+    panel.focus({ preventScroll: true });
   });
 
   return (
