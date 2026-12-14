@@ -172,7 +172,7 @@ export function matTexture() {
   return t;
 }
 
-export function buildBase() {
+export function buildBase(moved = false) {
   const group = new THREE.Group();
   const { position, quaternion } = basePlacement();
   group.position.copy(position);
@@ -230,7 +230,7 @@ export function buildBase() {
   doormat.position.set(0, 0.015, BASE.door.front + 0.32);
   group.add(doormat);
 
-  const pot = new THREE.Mesh(planter(), lit);
+  const pot = new THREE.Mesh(moved ? part(chamferBox(0.62, 0.012, 0.42, 0.01), shade("paper-dim", 0.7), { at: [0, 0.006, 0] }) : planter(), lit);
   pot.position.set(-1.25, 0, BASE.door.front + 0.36);
   pot.rotation.y = 0.12;
   group.add(pot);
@@ -253,7 +253,7 @@ export function buildBase() {
   add([0, -0.21, mid], [width, 0.42, depth]);
   add([0, -0.12, front + BASE.stoop.depth / 2 - 0.02], [BASE.stoop.width, 0.24, BASE.stoop.depth]);
   add([0, height / 2, back + 0.25], [width, height, 0.5]);
-  add([-1.25, 0.2, front + 0.36], [0.62, 0.4, 0.42]);
+  if (!moved) add([-1.25, 0.2, front + 0.36], [0.62, 0.4, 0.42]);
 
   const domePoints: THREE.Vector3[] = [];
   for (let i = 0; i < 14; i++) {

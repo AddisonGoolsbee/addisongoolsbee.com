@@ -164,7 +164,7 @@ const hex = (h: string) => {
   return [c.r, c.g, c.b] as [number, number, number];
 };
 
-const PHOTO_SPOTS: { x: number; y: number; w: number; tilt: number; cell: number; loop: boolean }[] = [
+export const PHOTO_SPOTS: { x: number; y: number; w: number; tilt: number; cell: number; loop: boolean }[] = [
   { x: -0.68, y: 0.28, w: 0.42, tilt: 0.06, cell: 0, loop: false },
   { x: 0.7, y: 0.3, w: 0.4, tilt: -0.05, cell: 1, loop: false },
   { x: -0.62, y: -0.3, w: 0.4, tilt: -0.04, cell: 2, loop: false },
