@@ -1,7 +1,7 @@
 .nb-host {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 2480;
   display: grid;
   place-items: center;
   pointer-events: auto;

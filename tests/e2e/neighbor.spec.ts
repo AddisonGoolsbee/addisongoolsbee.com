@@ -1,0 +1,116 @@
+import { test, expect } from "../support/fixtures";
+import { openHome } from "../support/site";
+import type { Page } from "@playwright/test";
+
+type Point = [number, number, number];
+interface Door {
+  door: Point;
+  front: Point;
+  yard: Point;
+  talk: string | null;
+  line: number;
+  text: string;
+  skip(): void;
+}
+interface Probe {
+  face(p: Point): void;
+  stand(p: Point, toward: Point): void;
+  neighbor(): Door;
+}
+
+const SHOTS = process.env.NEIGHBOR_SHOTS;
+const world = (page: Page) => page.getByTestId("moon-world");
+const door = (page: Page) => page.evaluate(() => (window as unknown as { __moon: Probe }).__moon.neighbor()) as Promise<Omit<Door, "skip">>;
+const pocket = (page: Page, fn: "give" | "hold", id: string) => page.evaluate(([fn, id]) => (window as any).__pocket[fn](id), [fn, id] as const);
+const centre = (page: Page) => [page.viewportSize()!.width / 2, page.viewportSize()!.height / 2] as const;
+async function holdLetter(page: Page, id: string) {
+  await pocket(page, "hold", id);
+  await expect(page.getByTestId("neighbor-letter")).toHaveAttribute("data-opening", "read");
+  await page.getByTestId("neighbor-letter-close").click();
+  await expect(page.getByTestId("neighbor-letter")).toHaveCount(0, { timeout: 3_000 });
+}
+const shot = (page: Page, name: string) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : Promise.resolve());
+
+async function talkThrough(page: Page) {
+  for (let i = 0; i < 40; i++) {
+    const d = await door(page);
+    if (!d.talk) return;
+    await page.evaluate(() => (window as unknown as { __moon: Probe }).__moon.neighbor().skip());
+    await page.waitForTimeout(40);
+  }
+}
+
+async function knock(page: Page, talk: string) {
+  const d = await door(page);
+  if (!(await page.evaluate(() => !!document.pointerLockElement))) await page.mouse.click(...centre(page));
+  await page.evaluate((p) => (window as unknown as { __moon: Probe }).__moon.face(p), d.door);
+  await page.mouse.move(...centre(page));
+  await expect(world(page)).toHaveAttribute("data-hover", "neighbor-door");
+  await page.mouse.click(...centre(page));
+  await expect(world(page)).toHaveAttribute("data-neighbor-talk", talk, { timeout: 5_000 });
+}
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test("a hundred and two thousand four hundred high fives mail a noise complaint", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", "102399");
+    localStorage.setItem("high-fives-seal", ((102399 + 1) * 7919).toString(36));
+  });
+  await openHome(page);
+  await page.getByRole("button", { name: "High five" }).click();
+  const letter = page.getByTestId("neighbor-letter");
+  await expect(letter).toHaveAttribute("data-letter", "complaint");
+  await expect(letter).toHaveAttribute("data-phase", "open", { timeout: 6_000 });
+  await expect(letter).toContainText("I'M PISSED.");
+  await shot(page, "letter-complaint");
+  await page.getByTestId("neighbor-letter-close").click();
+  await expect(letter).toHaveCount(0, { timeout: 3_000 });
+  expect(await page.evaluate(() => (window as any).__pocket.found("neighbor-noise-complaint"))).toBe(true);
+});
+
+test("the neighbor talks through the door, opens it for the cease and desist, and you walk in", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.evaluate(() => {
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["neighbor-noise-complaint"], found: ["neighbor-noise-complaint"], held: null }));
+    const h = { edge: "stage-door", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] };
+    history.pushState({ handoff: h }, "", "/moon");
+    dispatchEvent(new PopStateEvent("popstate", { state: { handoff: h } }));
+  });
+  await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+  const d = await door(page);
+  const standAt = (p: Point) => page.evaluate(({ p, t }) => (window as unknown as { __moon: Probe }).__moon.stand(p, t), { p, t: d.door });
+  await standAt(d.yard);
+  await page.waitForTimeout(600);
+  await expect(world(page)).toHaveAttribute("data-neighbor-door", "shut");
+  await shot(page, "base-locked");
+  await standAt(d.front);
+  await page.waitForTimeout(300);
+
+  await knock(page, "");
+  await holdLetter(page, "neighbor-noise-complaint");
+  await knock(page, "complaint");
+  await expect.poll(async () => (await door(page)).line, { timeout: 6_000 }).toBeGreaterThan(0);
+  await talkThrough(page);
+  await expect(world(page)).toHaveAttribute("data-neighbor-door", "shut");
+
+  await pocket(page, "give", "neighbor-cease-and-desist");
+  await holdLetter(page, "neighbor-cease-and-desist");
+  await page.waitForFunction(() => (window as any).__realm.stats().ready.includes("neighbor"), null, { timeout: 30_000 });
+  await knock(page, "cease");
+  for (let i = 0; i < 30 && (await door(page)).line < 5; i++) {
+    await page.evaluate(() => (window as unknown as { __moon: Probe }).__moon.neighbor().skip());
+    await page.waitForTimeout(60);
+  }
+  await expect(world(page)).toHaveAttribute("data-neighbor-door", "open", { timeout: 15_000 });
+  await expect.poll(() => page.evaluate(() => (window as any).__pocket.found("quiet-power-mittens")), { timeout: 15_000 }).toBe(true);
+  await shot(page, "door-open");
+  await talkThrough(page);
+
+  await page.evaluate(() => (window as unknown as { __moon: Probe }).__moon.face((window as unknown as { __moon: Probe }).__moon.neighbor().door));
+  await page.keyboard.down("KeyW");
+  await expect(page).toHaveURL(/\/neighbor$/, { timeout: 15_000 });
+  await page.keyboard.up("KeyW");
+});

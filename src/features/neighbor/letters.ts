@@ -19,7 +19,7 @@ export interface LetterText {
 
 export const LETTER_TEXT: Record<Letter, LetterText> = {
   complaint: {
-    name: "Noise Complaint",
+    name: "Angry Letter",
     blurb: "From the moon. Very neatly addressed, and very angry.",
     stamp: "MOON POST",
     blocks: [
@@ -37,7 +37,7 @@ export const LETTER_TEXT: Record<Letter, LetterText> = {
     ],
   },
   cease: {
-    name: "Cease and Desist",
+    name: "Legal Letter",
     blurb: "Legal, roughly. Stamped URGENT three times, once upside down.",
     stamp: "URGENT",
     blocks: [

@@ -236,7 +236,8 @@ export function* buildNeighbor(o: NeighborOptions) {
     probe: () => ({
       door: doorAt.toArray(),
       intercom: intercomAt.toArray(),
-      front: toWorld(new THREE.Vector3(0, 0, BASE.door.front + 2.6)).toArray(),
+      front: toWorld(new THREE.Vector3(0, 0, BASE.door.front + 1.3)).toArray(),
+      yard: toWorld(new THREE.Vector3(0.8, 0, BASE.door.front + 5.5)).toArray(),
       inside: toWorld(new THREE.Vector3(0, 0, BASE.door.back + 0.6)).toArray(),
       up: view.group.localToWorld(new THREE.Vector3(0, 1, 0)).sub(view.group.position).toArray(),
       slide,
