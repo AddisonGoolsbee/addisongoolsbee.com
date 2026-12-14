@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highFivePortrait, keepWreck, portraitBurst, portraitPrepared, resetPortrait, takeWreck } from "../../src/features/portrait/bus";
+import { connectPortrait, highFivePortrait, portraitBurst, portraitPrepared, resetPortrait } from "../../src/features/portrait/bus";
 
 describe("high five portrait gate", () => {
   it("prepares on the third press, bursts on the tenth, and stays burst for good", () => {
@@ -16,13 +16,19 @@ describe("high five portrait gate", () => {
     expect(states.flatMap(([, , revealed], i) => (revealed ? [i + 1] : []))).toEqual([10]);
   });
 
-  it("keeps a broken face across a remount and lets go of it only on a reset", () => {
-    const wreck = { gone: new Uint8Array([1, 0, 2]), x: new Float32Array(3), y: new Float32Array(3) };
-    keepWreck(wreck);
-    expect(takeWreck()).toBe(wreck);
-    expect(takeWreck()).toBe(null);
-    keepWreck(wreck);
+  it("pulses the face on every press after the tenth", () => {
     resetPortrait();
-    expect(takeWreck()).toBe(null);
+    let pulses = 0;
+    const at: number[] = [];
+    const off = connectPortrait({ beginSwap: () => ({ finish: async () => {} }), nudge: () => {}, pulse: () => void pulses++ });
+    for (let i = 1; i <= 25; i++) {
+      const before = pulses;
+      highFivePortrait();
+      if (pulses > before) at.push(i);
+    }
+    off();
+    highFivePortrait();
+    expect(at).toEqual(Array.from({ length: 15 }, (_, k) => k + 11));
+    expect(pulses).toBe(15);
   });
 });
