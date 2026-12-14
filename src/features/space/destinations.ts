@@ -1,5 +1,7 @@
 import { createSignal } from "solid-js";
+import type { EdgeId } from "../../engine/portals";
 import { keys, type Key } from "../../secrets/keys";
+import { trophyCount } from "../../trophies";
 import { ARCADE_OPEN } from "../../utils/arcadeOpen";
 
 export type DestinationId = "moon" | "ring" | "berry";
@@ -19,6 +21,15 @@ export const DESTINATIONS: Destination[] = [
   { id: "ring", href: "/projects", title: "Projects", glow: "#a8f0dd", core: "#1d9a8f" },
   { id: "berry", href: "/arcade", title: "Arcade", glow: "#c4a3ff", core: "#5e33a8", lock: true },
 ];
+
+export interface Target {
+  href: string;
+  title: string;
+  edge: EdgeId;
+}
+
+export const targetOf = (d: Destination): Target =>
+  d.id === "ring" && trophyCount() > 0 ? { href: "/trophies", title: "Trophy room", edge: "home-hall" } : { href: d.href, title: d.title, edge: `home-${d.id}` };
 
 export const DESTINATION_KEY: Record<DestinationId, Key> = { moon: "moon", ring: "projects", berry: "arcade" };
 export const unlocked = (id: DestinationId) => keys().has(DESTINATION_KEY[id]) || (id === "berry" && ARCADE_OPEN);

@@ -1,0 +1,388 @@
+.jb-button {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 60px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: jb-arrive 0.7s var(--spring) both;
+}
+.jb-button:focus-visible {
+  box-shadow: 0 0 0 2.5px var(--c-gold);
+}
+.jb-button svg {
+  display: block;
+  overflow: visible;
+}
+@keyframes jb-arrive {
+  from { transform: scale(0) rotate(-20deg); }
+}
+.jb-bob {
+  display: block;
+  transition: transform 0.35s var(--spring);
+  transform-origin: 40% 90%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .jb-button:hover .jb-bob {
+    transform: translateY(-4px) scale(1.08) rotate(-4deg);
+  }
+}
+.jb-button:active .jb-bob {
+  transform: scale(0.94, 1.04);
+}
+.jb-open .jb-bob {
+  transform: translateY(-2px) scale(1.1);
+}
+.jb-wobble {
+  display: block;
+  transform-origin: 40% 88%;
+}
+.jb-wobble[data-shine="1"] {
+  animation: jb-wob-a 0.75s var(--spring);
+}
+.jb-wobble[data-shine="0"] {
+  animation: jb-wob-b 0.75s var(--spring);
+}
+@keyframes jb-wob-a {
+  0% { transform: scale(1.2, 0.84); }
+  30% { transform: scale(0.9, 1.14) rotate(-7deg); }
+  60% { transform: scale(1.05, 0.96) rotate(4deg); }
+  100% { transform: none; }
+}
+@keyframes jb-wob-b {
+  0% { transform: scale(1.2, 0.84); }
+  30% { transform: scale(0.9, 1.14) rotate(7deg); }
+  60% { transform: scale(1.05, 0.96) rotate(-4deg); }
+  100% { transform: none; }
+}
+.jb-edge {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+.jb-record {
+  fill: var(--c-ink);
+}
+.jb-label {
+  fill: var(--c-gold);
+}
+.jb-crank {
+  stroke: var(--c-ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.jb-knob {
+  fill: var(--c-gold);
+  stroke: var(--c-ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.jb-neck {
+  fill: var(--c-gold-lo);
+  stroke: var(--c-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.jb-mouth {
+  fill: var(--c-gold-deep);
+}
+.jb-mouth-back {
+  fill: var(--c-gold-lo);
+}
+.jb-throat {
+  fill: var(--c-ink);
+}
+.jb-rim {
+  fill: none;
+  stroke: var(--c-gold-hi);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.jb-glint {
+  position: absolute;
+  left: 22px;
+  top: -4px;
+  pointer-events: none;
+  animation: jb-glint 1.5s var(--spring) both;
+}
+.jb-glint svg {
+  display: block;
+  fill: var(--c-cream);
+  stroke: var(--c-ink);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+@keyframes jb-glint {
+  0% { transform: scale(0) rotate(-45deg); }
+  25% { transform: scale(1.25) rotate(10deg); }
+  45% { transform: scale(0.8) rotate(30deg); }
+  65% { transform: scale(1.1) rotate(55deg); }
+  100% { transform: scale(0) rotate(120deg); }
+}
+.jb-dot {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--c-gold);
+  box-shadow: 0 0 0 2.5px var(--c-space);
+  animation: pk-pop 0.6s var(--spring) both;
+}
+.jb-hush {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c-moonlit);
+  box-shadow: inset 0 0 0 2px var(--c-ink);
+}
+.jb-hush svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  stroke: var(--c-ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.jb-panel {
+  position: fixed;
+  z-index: 2460;
+  left: 10px;
+  bottom: 82px;
+  width: min(340px, calc(100vw - 20px));
+  max-height: min(520px, calc(100dvh - 170px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: var(--c-turquoise);
+  color: var(--c-moonlit);
+  font-family: Nunito, ui-rounded, system-ui, sans-serif;
+  outline: none;
+  overflow: hidden;
+  transform-origin: 90px calc(100% + 40px);
+  animation: jb-panel-in 0.5s var(--spring) both;
+}
+@keyframes jb-panel-in {
+  from { opacity: 0; transform: scale(0.3) rotate(-6deg); }
+  45% { opacity: 1; }
+}
+.jb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 14px 10px 20px;
+}
+.jb-head h2 {
+  margin: 0;
+  font: 600 22px/1 Fredoka, Nunito, ui-rounded, sans-serif;
+  letter-spacing: 0.01em;
+  color: var(--c-moonlit);
+}
+.jb-tally {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 11px 6px;
+  border-radius: 999px;
+  background: var(--c-turquoise-deep);
+  font: 600 12px/1 Nunito, ui-rounded, sans-serif;
+  color: color-mix(in srgb, var(--c-moonlit) 75%, transparent);
+  white-space: nowrap;
+}
+.jb-tally b {
+  font: 600 17px/1 Fredoka, Nunito, sans-serif;
+  color: var(--c-gold);
+  font-variant-numeric: tabular-nums;
+}
+.jb-close {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c-moonlit);
+  color: var(--c-ink);
+  font: 600 18px/1 Fredoka, Nunito, sans-serif;
+  cursor: pointer;
+  transition: transform 0.3s var(--spring);
+}
+.jb-mute {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 14px 10px;
+  padding: 7px 14px 7px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-moonlit);
+  color: var(--c-ink);
+  font: 500 15px/1 Fredoka, Nunito, sans-serif;
+  cursor: pointer;
+  transition: transform 0.3s var(--spring);
+}
+.jb-mute svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.jb-mute[aria-pressed="true"] {
+  background: var(--c-turquoise-deep);
+  color: var(--c-moonlit);
+}
+.jb-list {
+  margin: 0;
+  padding: 0 12px 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--c-moonlit) 35%, transparent) transparent;
+}
+.jb-song {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 9px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--c-turquoise-deep);
+  color: var(--c-moonlit);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.3s var(--spring);
+  animation: jb-row 0.45s var(--spring) both;
+}
+@keyframes jb-row {
+  from { transform: translateY(8px) scale(0.92); opacity: 0; }
+}
+.jb-song.jb-playing {
+  box-shadow: inset 0 0 0 3px var(--c-gold);
+}
+.jb-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--c-gold);
+  box-shadow: inset 0 0 0 2.5px var(--c-ink);
+  color: var(--c-ink);
+}
+.jb-play svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: var(--c-ink);
+  margin-left: 2px;
+}
+.jb-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+.jb-bars i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--c-ink);
+  transform-origin: 50% 100%;
+  animation: jb-bar 0.9s ease-in-out infinite;
+}
+.jb-bars i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.jb-bars i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+@keyframes jb-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.jb-title {
+  flex: 1;
+  min-width: 0;
+  font: 600 16px/1.2 Fredoka, Nunito, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jb-new {
+  flex: none;
+  padding: 3px 8px 4px;
+  border-radius: 8px;
+  background: var(--c-gold);
+  color: var(--c-ink);
+  font: 800 11px/1 Nunito, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.jb-close:focus-visible,
+.jb-mute:focus-visible,
+.jb-song:focus-visible {
+  outline: 3px solid var(--c-gold);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .jb-close:hover,
+  .jb-mute:hover {
+    transform: translateY(-2px) scale(1.05) rotate(-2deg);
+  }
+  .jb-song:hover {
+    transform: translateY(-2px) scale(1.02) rotate(-0.6deg);
+  }
+}
+.jb-close:active,
+.jb-mute:active,
+.jb-song:active {
+  transform: translateY(1px) scale(0.95);
+  transition-duration: 0.1s;
+}
+@media (min-width: 1536px) {
+  .jb-panel {
+    bottom: 100px;
+  }
+}
+@media (max-width: 480px) {
+  .jb-panel {
+    left: 12px;
+    width: calc(100vw - 24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-button,
+  .jb-bob,
+  .jb-wobble,
+  .jb-glint,
+  .jb-dot,
+  .jb-panel,
+  .jb-song,
+  .jb-bars i,
+  .jb-close,
+  .jb-mute {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -101,17 +101,17 @@ describe("party news", () => {
 
   it("says something new was added when an add-on find lands, and not for other finds", async () => {
     vi.useFakeTimers();
-    const live = await import("../../src/pocket/live");
+    const { message } = await import("../../src/utils/message");
     const { pocket } = await import("../../src/pocket");
     const { NEWS, NEWS_DELAY } = await import("../../src/features/party/news");
     pocket.register({ items: [{ id: "party-news-dud", name: "Dud", blurb: "", model: "lint" }] });
     pocket.give("party-news-dud");
     vi.advanceTimersByTime(NEWS_DELAY + 10);
-    expect(live.bubble()?.text).not.toBe(NEWS);
+    expect(message()).not.toBe(NEWS);
     pocket.emit("discover", { id: "watch", kind: "item", count: 1 });
     vi.advanceTimersByTime(NEWS_DELAY - 100);
-    expect(live.bubble()?.text).not.toBe(NEWS);
+    expect(message()).not.toBe(NEWS);
     vi.advanceTimersByTime(200);
-    expect(live.bubble()?.text).toBe(NEWS);
+    expect(message()).toBe(NEWS);
   });
 });

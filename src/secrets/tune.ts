@@ -1,5 +1,7 @@
 import { siteAudio } from "../engine/audio/context";
 import { play } from "../engine/sound";
+import { heard } from "../features/jukebox/songs";
+import type { Track } from "../features/jukebox/notes";
 
 export const TUNE = "/sounds/gnocchi.mp3";
 const GAIN = 0.18;
@@ -32,10 +34,25 @@ function once() {
       s.onended = () => live.delete(s);
       live.add(s);
       s.start(t);
+      heard("gnome");
       return t + b.duration;
     });
   });
 }
+
+export const gnomeTrack: Track = async (out) => {
+  const ctx = out.context as AudioContext;
+  const b = await load(ctx);
+  const g = ctx.createGain();
+  g.gain.value = GAIN;
+  g.connect(out);
+  const s = ctx.createBufferSource();
+  s.buffer = b;
+  s.connect(g);
+  const end = ctx.currentTime + 0.05 + b.duration;
+  s.start(end - b.duration);
+  return { left: () => end - ctx.currentTime, stop: () => s.stop() };
+};
 
 const next = (ms: number) => {
   timer = setTimeout(() => {

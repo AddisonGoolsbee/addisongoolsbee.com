@@ -107,6 +107,7 @@ export interface Link {
   openings?: Partial<Record<PlaceId, Opening>>;
   sky?: true;
   clear?: PlaceId;
+  open?: () => boolean;
 }
 
 export interface RealmConfig {
@@ -536,7 +537,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     urgency.clear();
     for (const l of config.links) {
       const sides = linkSides(l.edge);
-      if (!sides.includes(current)) continue;
+      if (!sides.includes(current) || l.open?.() === false) continue;
       const other = sides[0] === current ? sides[1] : sides[0];
       const o = frameOf(l.edge, current).origin;
       const d = Math.hypot(feet.x - o[0], feet.y - o[1], feet.z - o[2]);
@@ -625,7 +626,7 @@ function boot(config: RealmConfig, first: PlaceId) {
 
   const through = (here: Slot, portal: Portal) => {
     const there = slots.get(portal.to);
-    if (!there?.ready || !there.place) return;
+    if (!there?.ready || !there.place || portal.link.open?.() === false) return;
     const camera = here.ctx.camera;
     projected.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projected);

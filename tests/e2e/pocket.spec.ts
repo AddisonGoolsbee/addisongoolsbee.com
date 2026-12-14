@@ -1,5 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import type { Page } from "@playwright/test";
+import { secretMessage } from "../support/site";
 
 const host = (page: Page) => page.getByTestId("pocket");
 const pouch = (page: Page) => page.getByTestId("pocket-pouch");
@@ -8,7 +9,7 @@ const items = (page: Page) => host(page).getAttribute("data-items");
 async function fresh(page: Page, path: string) {
   await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
   await page.goto(path);
-  await page.evaluate(() => localStorage.removeItem("pocket"));
+  await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["station-relief"], held: null })));
   await page.goto(path);
   await expect(pouch(page)).toBeVisible();
 }
@@ -74,23 +75,34 @@ test.describe("the pocket", () => {
     expect(await threeLoaded(page)).toBe(false);
     await pouch(page).click();
     await expect(page.getByTestId("pocket-panel")).toBeVisible();
-    await expect(page.getByTestId("pocket-tally")).toHaveText("00found");
+    await expect(page.getByTestId("pocket-tally")).toHaveText("01found");
     await expect(page.getByTestId("pocket-ghost")).toBeVisible();
     expect(await threeLoaded(page)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
   });
 
+  test("stays out of sight until the first find lands", async ({ page }) => {
+    await page.goto("/pocket-test");
+    await page.evaluate(() => localStorage.removeItem("pocket"));
+    await page.goto("/pocket-test");
+    await expect(page.getByTestId("sound-corner")).toHaveCount(1);
+    await expect(host(page)).toHaveCount(0);
+    await page.getByTestId("pt-find-token").click();
+    await expect(pouch(page)).toBeVisible();
+    await expect(host(page)).toHaveAttribute("data-items", "token");
+  });
+
   test("shaking the pouch drops lint and only names it, with nothing to dismiss", async ({ page }) => {
     await fresh(page, "/");
     await shake(page);
     await expect(host(page)).toHaveAttribute("data-items", "lint");
-    await expect(page.getByTestId("pocket-bubble")).toHaveText("Pocket Lint");
+    await expect(secretMessage(page)).toHaveText("Pocket Lint");
     expect(await page.evaluate(() => document.querySelector("[data-testid=pocket]")!.shadowRoot!.querySelectorAll("[role=dialog], .pk-layer button").length)).toBe(0);
-    await expect(page.getByTestId("pocket-bubble")).toHaveCount(0, { timeout: 5_000 });
+    await expect(secretMessage(page)).toHaveText("", { timeout: 5_000 });
     await shake(page);
-    await expect(page.getByTestId("pocket-bubble")).toHaveText("Just more lint.");
-    await expect(host(page)).toHaveAttribute("data-count", "1");
+    await expect(secretMessage(page)).toHaveText("Just more lint.");
+    await expect(host(page)).toHaveAttribute("data-count", "2");
   });
 
   test("keyboard opens, closes and shakes the pouch", async ({ page }) => {
@@ -187,7 +199,7 @@ test.describe("the pocket", () => {
 
     await page.keyboard.press("Escape");
     await page.getByTestId("pt-find-feather").click();
-    await expect(page.getByTestId("pocket-bubble")).toHaveText("Lab Feather, again.");
+    await expect(secretMessage(page)).toHaveText("Lab Feather, again.");
     await hold(page, "feather");
     await page.getByTestId("pt-world-projects").click();
     await use(page);
@@ -198,12 +210,12 @@ test.describe("the pocket", () => {
 
     await hold(page, "spacetime");
     await use(page);
-    await expect(page.getByTestId("pocket-bubble")).toContainText("Whatever is missing");
+    await expect(secretMessage(page)).toContainText("Whatever is missing");
     await page.getByTestId("pt-place-projects-missing-star").click();
     await use(page);
     const universe = page.getByTestId("pocket-universe");
     await expect(universe).toHaveAttribute("data-ready", "1", { timeout: 15_000 });
-    await expect(universe).toHaveAttribute("data-bodies", "20");
+    await expect(universe).toHaveAttribute("data-bodies", "21");
     const colors = await page.evaluate(
       () =>
         new Promise<number>((resolve) =>
@@ -231,12 +243,12 @@ test.describe("the pocket", () => {
     await page.keyboard.press("Escape");
     await expect(universe).toHaveCount(0);
     await found(page, "all-the-way-down");
-    await expect(host(page)).toHaveAttribute("data-count", "21");
+    await expect(host(page)).toHaveAttribute("data-count", "22");
 
     await open(page);
     await expect(page.getByTestId("pocket-unlock-pocket-universe")).toBeEnabled();
-    await expect(page.getByTestId("pocket-tally")).toContainText("21");
-    await expect(page.getByTestId("pocket-tally")).not.toContainText("of 21");
+    await expect(page.getByTestId("pocket-tally")).toContainText("22");
+    await expect(page.getByTestId("pocket-tally")).not.toContainText("of 22");
   });
 
   test("remembers the pocket across reloads and shrugs off a broken store", async ({ page }) => {
@@ -247,10 +259,12 @@ test.describe("the pocket", () => {
     await expect(host(page)).toHaveAttribute("data-items", "watch");
     await page.evaluate(() => localStorage.setItem("pocket", "{not json"));
     await page.reload();
-    await expect(host(page)).toHaveAttribute("data-count", "0");
+    await expect(page.getByTestId("sound-corner")).toHaveCount(1);
+    await expect(host(page)).toHaveCount(0);
     await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 9, items: ["x"] })));
     await page.reload();
-    await expect(host(page)).toHaveAttribute("data-count", "0");
+    await expect(page.getByTestId("sound-corner")).toHaveCount(1);
+    await expect(host(page)).toHaveCount(0);
   });
 
   test("keeps its corner in a world, hides on past versions and cleans up after itself", async ({ page }) => {

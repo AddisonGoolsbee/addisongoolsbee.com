@@ -63,7 +63,6 @@ test("the first press opens one context and every nav button sounds on hover and
 test("the High five claps through the shared layer and the name boops", async ({ page }) => {
   await openHome(page);
   await page.getByRole("button", { name: "High five" }).click();
-  await expectFired(page, "highfive");
   await expectFired(page, "/sounds/clap.mp3");
   await nameEl(page).click();
   await expectFired(page, "name");
@@ -151,7 +150,7 @@ test("travelling to the projects sphere swooshes, lands with a chime, and its ti
 test.describe("a fresh visitor", () => {
   test.use({ access: "none" });
 
-  test("the one speaker sits in the pocket corner in every place, and the way home never moves", async ({ page }) => {
+  test("the one speaker is a bare white glyph in the pocket corner in every place, and the way home never moves", async ({ page }) => {
     const speaker = page.getByTestId("sound-toggle");
     const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
     await openHome(page);
@@ -159,7 +158,12 @@ test.describe("a fresh visitor", () => {
     const alone = await box("sound-toggle");
     expect(alone.x).toBeLessThan(30);
     expect(alone.y + alone.height).toBeGreaterThan(page.viewportSize()!.height - 40);
+    await expect(speaker).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(speaker).toHaveCSS("border-top-width", "0px");
+    await expect(speaker).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(speaker).toHaveCSS("filter", /drop-shadow/);
     await expect(page.getByTestId("pocket")).toHaveCount(0);
+    await expect(page.getByTestId("jukebox")).toHaveCount(0);
     await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["lint"], found: ["lint"], held: null })));
     const spots: number[][] = [];
     for (const [path, home] of [
@@ -184,3 +188,78 @@ test.describe("a fresh visitor", () => {
     expect(spots[2]).toEqual([20, 20]);
   });
 });
+
+const autoplayRule = () => {
+  let at = -Infinity;
+  const grant = (e: Event) => {
+    if (!e.isTrusted) return;
+    if (e.type === "keydown" && (e as KeyboardEvent).key === "Escape") return;
+    if (e.type === "pointerdown" && (e as PointerEvent).pointerType !== "mouse") return;
+    if (e.type === "pointerup" && (e as PointerEvent).pointerType === "mouse") return;
+    at = performance.now();
+  };
+  for (const t of ["keydown", "mousedown", "pointerdown", "pointerup", "touchend"]) window.addEventListener(t, grant, { capture: true });
+  const active = () => performance.now() - at < 5000;
+  Object.defineProperty(navigator, "userActivation", { value: { get isActive() { return active(); }, get hasBeenActive() { return at > -Infinity; } } });
+  const Native = window.AudioContext;
+  const resume = Native.prototype.resume;
+  Native.prototype.resume = function (this: AudioContext) {
+    return active() ? resume.call(this) : new Promise<void>(() => {});
+  };
+  window.AudioContext = class extends Native {
+    constructor(o?: AudioContextOptions) {
+      super(o);
+      if (!active()) void this.suspend();
+    }
+  };
+};
+
+const highFive = (page: Page) => page.getByRole("button", { name: "High five" });
+
+for (const [device, use] of [
+  ["a desktop", {}],
+  ["a phone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+] as const) {
+  test.describe(`under the browser's autoplay rule on ${device}`, () => {
+    test.use(use);
+    test.beforeEach(async ({ context }) => context.addInitScript(autoplayRule));
+    const press = (page: Page) => (device === "a phone" ? highFive(page).tap() : highFive(page).click());
+
+    test("sound is on for a fresh visitor and the first press is heard", async ({ page }) => {
+      await openHome(page);
+      expect(await page.evaluate(() => localStorage.getItem("sound:muted"))).toBeNull();
+      expect(await page.evaluate(() => window.__sfx.state())).toBeNull();
+      await press(page);
+      await expect.poll(() => page.evaluate(() => window.__sfx.state())).toBe("running");
+      await expectFired(page, "/sounds/clap.mp3");
+      await expect(page.getByTestId("sound-toggle")).toHaveAttribute("aria-pressed", "false");
+    });
+
+    test("the visitor's choice comes back after a reload and in another place", async ({ page }) => {
+      const toggle = page.getByTestId("sound-toggle");
+      await openHome(page);
+      await press(page);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await page.reload();
+      await openHome(page, "/", null);
+      await clear(page);
+      await press(page);
+      await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await page.waitForTimeout(300);
+      expect(await fired(page)).toEqual([]);
+      await page.goto("/projects");
+      await page.keyboard.press("Shift");
+      await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await page.goto("/");
+      await openHome(page, "/", null);
+      await clear(page);
+      await press(page);
+      await expect.poll(() => page.evaluate(() => window.__sfx.state())).toBe("running");
+      await expectFired(page, "/sounds/clap.mp3");
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    });
+  });
+}

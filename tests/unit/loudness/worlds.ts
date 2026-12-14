@@ -7,7 +7,8 @@ import { band, beatAt, ding, knock, playNote, VOLUME } from "../../../src/featur
 import { compose, type StageId } from "../../../src/features/party/slots";
 import { bpm } from "../../../src/features/party/timeline";
 import { ring } from "../../../src/secrets/spots/Bell";
-import { playMoon, playSpectrum, ROWS } from "../../../src/secrets/spots/Jukebox";
+import { playNotes, type Note } from "../../../src/features/jukebox/notes";
+import { cometHopNotes, lowOrbitNotes, nightShiftNotes, playSpectrum, ROWS } from "../../../src/features/jukebox/tracks";
 import { createSound as desk } from "../../../src/worlds/desk/sound";
 import { createSound as galaxy } from "../../../src/worlds/galaxy/sound";
 import { createSound as inside } from "../../../src/worlds/inside/sound";
@@ -312,10 +313,18 @@ const partyEntries: Entry[] = [
 ];
 
 const site = (id: string, category: Category, play: (ctx: AudioContext) => void, seconds?: number): Entry => ({ id, category, seconds, fire: () => void play(sharedAudio()!) });
+const slice = (notes: Note[], from: number, seconds: number) => notes.filter((n) => n.t >= from && n.t < from + seconds).map((n) => ({ ...n, t: n.t - from }));
+const song = (id: string, notes: () => Note[], from: number): Entry => ({
+  id,
+  category: "music",
+  seconds: 8,
+  fire: () => playNotes(sharedAudio()!.ui, slice(notes(), from, 8)).stop,
+});
+const jukebox: Entry[] = [song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20)];
+
 const spots: Entry[] = [
   { id: "card.bell", category: "feedback", fire: () => void ring(0.5) },
-  site("jukebox moon tune", "music", (ctx) => playMoon(ctx), 4),
-  site("jukebox spectrum", "music", (ctx) => playSpectrum(ctx, Array.from({ length: 30 }, (_, c) => Array.from({ length: ROWS }, (_, r) => (r + c) % 3 === 0))), 3),
+  site("jukebox spectrum", "music", (ctx) => playSpectrum(ctx.destination, Array.from({ length: 30 }, (_, c) => Array.from({ length: ROWS }, (_, r) => (r + c) % 3 === 0))), 3),
 ];
 
 export const worlds: Entry[] = [
@@ -332,4 +341,5 @@ export const worlds: Entry[] = [
   ...collapseEntries,
   ...partyEntries,
   ...spots,
+  ...jukebox,
 ].map(steady);

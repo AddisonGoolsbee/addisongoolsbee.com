@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
-import { nameEl } from "../support/site";
+import { nameEl, secretMessage } from "../support/site";
 import { audioReleased, markWorldBus } from "../support/audio";
 
 type Hooks = NonNullable<Window["__vault"]>;
@@ -183,7 +183,7 @@ test.describe("vault", () => {
     await expect(vault(page)).toHaveAttribute("data-entered", "");
     await expect(vault(page)).toHaveAttribute("data-lock", "locked");
     expect((await state(page)).answer).toBe("wrong");
-    await expect(page.getByTestId("vault-notice")).toHaveCount(0);
+    await expect(secretMessage(page)).toHaveText("");
     await expect.poll(async () => (await state(page)).answer, { timeout: 5_000 }).toBe("");
   });
 
@@ -469,7 +469,7 @@ test.describe("vault", () => {
     for (let i = 1; i <= 30; i++) await page.mouse.move(vp.width / 2 + i * 8, vp.height / 2 + i * 8);
     await page.mouse.up();
     await expect.poll(async () => (await state(page)).tube).toBe(false);
-    await expect(page.getByTestId("vault-notice")).toContainText("Upstairs", { timeout: 10_000 });
+    await expect(secretMessage(page)).toContainText("Upstairs", { timeout: 10_000 });
     await expect.poll(async () => (await state(page)).capsule, { timeout: 10_000 }).toBe("loaded");
     await carry("lint");
     await expect.poll(async () => (await state(page)).tube, { timeout: 10_000 }).toBe(true);
@@ -489,7 +489,7 @@ test.describe("vault", () => {
     await throwV([1, 0, 2, 4]);
     expect((await state(page)).dark).toBe(true);
     await expect.poll(async () => (await state(page)).switches.some((s) => s.on)).toBe(false);
-    await expect(page.getByTestId("vault-notice")).toHaveCount(0);
+    await expect(secretMessage(page)).toHaveText("");
     await expect.poll(async () => (await state(page)).dark, { timeout: 6_000 }).toBe(false);
     await throwV([0, 1, 2, 3, 4]);
     await expect.poll(async () => (await state(page)).lantern, { timeout: 8_000 }).toBe(true);
