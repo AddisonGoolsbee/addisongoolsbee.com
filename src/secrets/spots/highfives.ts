@@ -9,8 +9,9 @@ import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from 
 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
-export const GAP_MS = 50;
-const AUTO_MS = 1000 / 7;
+export const MOST_PER_SECOND = 20;
+export const BURST = 3;
+const AUTO_MS = 1000 / 10;
 export const RATE_MS = 1000;
 const HINT_AT = 456;
 const AUTO_LOCK = "high-fives-auto-clapper";
@@ -124,12 +125,15 @@ function climb(n: number) {
   if (line) showSecretMessage(line, 4000);
 }
 
-let last = -Infinity;
+let tokens = BURST;
+let filled = -Infinity;
 
 export function countHighFive(now = performance.now(), source: "hand" | "auto" = "hand") {
   if (source === "hand") {
-    if (now - last < GAP_MS) return null;
-    last = now;
+    tokens = Math.min(BURST, tokens + ((now - filled) * MOST_PER_SECOND) / 1000);
+    filled = now;
+    if (tokens < 1) return null;
+    tokens -= 1;
   }
   const was = readHighFives();
   const next = nextStep(was);

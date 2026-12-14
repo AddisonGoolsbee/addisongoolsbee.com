@@ -15,7 +15,7 @@ pocket.register({
     ring(CLAP_RINGS[0], "Brass Clap Ring", "#c9953a"),
     ring(CLAP_RINGS[1], "Silver Clap Ring", "#d8dde6"),
     ring(CLAP_RINGS[2], "Gold Clap Ring", "#ffcf3f"),
-    { id: AUTO_CLAPPER, name: "Auto Clapper", blurb: "Claps seven times a second, but never quite reaches the next thing.", model: { shape: "disc", color: "#ffcf3f", accent: "#115e59" } },
+    { id: AUTO_CLAPPER, name: "Auto Clapper", blurb: "Claps ten times a second, but never quite reaches the next thing.", model: { shape: "disc", color: "#ffcf3f", accent: "#115e59" } },
   ],
 });
 
