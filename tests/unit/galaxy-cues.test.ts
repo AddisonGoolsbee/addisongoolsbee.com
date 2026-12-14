@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Group, Mesh, Vector3 } from "three";
-import { CharacterController, Moves, World, frameQuaternion, type MoveInput } from "../../src/engine/physics3d";
+import { CharacterController, Moves, World, frameQuaternion, zoneAt, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
 import { createKit } from "../../src/worlds/galaxy/kit/art";
@@ -12,7 +12,7 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
-import { BALL, DISC, GATE, HIT, HOME, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
+import { BALL, CUE, DISC, DISC_MID, GATE, HIT, HOME, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
 import { ON_BLOOM } from "../../src/worlds/galaxy/kit/runtime";
 import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
@@ -331,6 +331,118 @@ describe("Divot's ground pound", () => {
         expect(r.drive).toBe(1);
         expect(r.ahead).toBeGreaterThan(0.95);
       }
+  });
+});
+
+describe("Divot's driven ball", () => {
+  type Where = { kind: "globe"; dir: Vector3 } | { kind: "top" | "under"; out: Vector3 };
+  const away = (s: ReturnType<typeof setup>) => {
+    s.runtime.last = "divot";
+    s.runtime.land(on(DIVOT.center, DIVOT.radius, TEE.clone().negate()));
+  };
+  const onDisc = (s: ReturnType<typeof setup>) => {
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    for (const i of [0, 1]) {
+      const c = cupSpot(i);
+      ball.teleport(c.at.clone().addScaledVector(c.up, BALL.radius), ball.quaternion);
+      ball.velocity.set(0, 0, 0);
+      s.tick({}, 45);
+    }
+  };
+  const ground = (w: Where) => {
+    if (w.kind === "globe") return on(DIVOT.center, DIVOT.radius, w.dir);
+    const up = DISC.up.clone().multiplyScalar(w.kind === "top" ? 1 : -1);
+    return { at: DISC_MID.clone().addScaledVector(up, DISC.edge).add(w.out), up };
+  };
+  const drive = (w: Where, bearing: number) => {
+    const s = setup(["divot", "wick", "pebbles"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    if (w.kind !== "globe") onDisc(s);
+    const g = ground(w);
+    ball.teleport(g.at.clone().addScaledVector(g.up, BALL.radius + 0.02), ball.quaternion);
+    ball.velocity.set(0, 0, 0);
+    s.tick({}, 20);
+    const at = ball.position.clone();
+    const way = rotateDir(perpendicular(g.up), g.up, bearing);
+    const spot = w.kind === "globe" ? on(DIVOT.center, DIVOT.radius, rotateDir(g.up, g.up.clone().cross(way), 0.6 / DIVOT.radius)) : { at: g.at.clone().addScaledVector(way, 0.6), up: g.up };
+    s.runtime.last = "divot";
+    s.runtime.land(spot);
+    s.tick({}, 20);
+    const c = s.character;
+    const line = ball.position.clone().sub(c.feet).projectOnPlane(c.up).normalize();
+    c.yaw = Math.atan2(c.forward.clone().cross(line).dot(c.up), c.forward.dot(line));
+    s.tick({ jump: true }, 6);
+    s.tick({}, 8);
+    s.tick({ crouch: true }, 4);
+    for (let k = 0; k < 90 && !s.heard("divot:hit:drive").length; k++) s.tick();
+    const struck = s.heard("divot:hit:drive").length > 0;
+    let left = false;
+    let homes = 0;
+    let back = false;
+    let high = 0;
+    let top = 0;
+    const last = ball.position.clone();
+    for (let k = 0; k < 60 * 8; k++) {
+      s.tick();
+      if (ball.position.distanceTo(last) > 0.5 && !s.runtime.status().divotBack && !s.notes.some(([t, e]) => e.startsWith("divot:cup") && s.runtime.t - t < 1)) homes++;
+      if (s.runtime.status().divotBack) back = true;
+      last.copy(ball.position);
+      if (zoneAt(s.world.zones, ball.position)?.name !== "divot") left = true;
+      high = Math.max(high, ball.position.distanceTo(DIVOT.center) - DIVOT.radius - BALL.radius);
+      top = Math.max(top, ball.velocity.length());
+    }
+    const rel = ball.position.clone().sub(DISC_MID);
+    const rest = ball.position.distanceTo(DIVOT.center) < DIVOT.radius + 0.5 ? "globe" : rel.projectOnPlane(DISC.up).length() < DISC.half + 0.3 ? (rel.dot(DISC.up) > 0 ? "top" : "under") : "away";
+    return { struck, left, homes, back, high, top, rest, sunk: s.notes.filter(([, e]) => e.startsWith("divot:cup")).length, moved: ball.position.distanceTo(at), speed: ball.velocity.length() };
+  };
+
+  const side = perpendicular(DISC.up);
+  const spots: [string, Where][] = [
+    ...[0, 1, 2, 3, 4, 5].map((i): [string, Where] => [`the globe ${i}`, { kind: "globe", dir: rotateDir(TEE, perpendicular(TEE), i * 0.9) }]),
+    ["the disc's tee", { kind: "top", out: discTee().at.sub(DISC_MID).projectOnPlane(DISC.up) }],
+    ["the disc's middle", { kind: "top", out: new Vector3() }],
+    ["the disc's rim", { kind: "top", out: side.clone().multiplyScalar(1.7) }],
+    ["under the disc's rim", { kind: "under", out: side.clone().multiplyScalar(-1.7) }],
+  ];
+
+  for (const [name, w] of spots)
+    it(`keeps a hard drive from ${name} on Divot, and never resets it without the hop`, () => {
+      for (const a of [0, 1, 2, 3, 4, 5]) {
+        const r = drive(w, (a * Math.PI) / 3);
+        expect(r.left).toBe(false);
+        expect(r.homes).toBe(0);
+        if (w.kind === "globe") expect(r.high).toBeLessThan(1);
+        expect(["globe", "top", "under"]).toContain(r.rest);
+      }
+    });
+
+  it("hops a ball that falls off the disc back to the disc's tee, hidden until it lands", () => {
+    const s = setup(["divot"]);
+    const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
+    away(s);
+    onDisc(s);
+    expect(ball.position.distanceTo(discTee().at)).toBeLessThan(0.1);
+    const fell = on(DIVOT.center, DIVOT.radius + BALL.radius + 0.02, rotateDir(TEE, perpendicular(TEE), 1.2)).at;
+    ball.teleport(fell, ball.quaternion);
+    ball.velocity.set(0, 0, 0);
+    const t0 = s.runtime.t;
+    let start = -1;
+    let end = -1;
+    let moves = 0;
+    const last = ball.position.clone();
+    for (let k = 0; k < 60 * 4; k++) {
+      s.tick();
+      const b = s.runtime.status().divotBack;
+      if (b && start < 0) start = s.runtime.t;
+      if (!b && start >= 0 && end < 0) end = s.runtime.t;
+      if (b && ball.position.distanceTo(last) > 0.01 && start !== s.runtime.t) moves++;
+      last.copy(ball.position);
+    }
+    expect(start - t0).toBeGreaterThan(HIT.astray - 0.05);
+    expect(start - t0).toBeLessThan(HIT.astray + 0.3);
+    expect(end - start).toBeCloseTo(CUE.hop, 1);
+    expect(moves).toBe(0);
+    expect(ball.position.distanceTo(discTee().at)).toBeLessThan(0.1);
   });
 });
 
