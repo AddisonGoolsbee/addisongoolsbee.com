@@ -13,6 +13,7 @@ const BULB_GAP = 0.09;
 
 export interface FindsOptions {
   world: World;
+  through: boolean;
   card: THREE.Object3D;
   stage: Stage;
   sound: Sound;
@@ -28,7 +29,7 @@ export interface FindsOptions {
 
 export function createMoonFinds(o: FindsOptions) {
   const { stage, world, sound } = o;
-  const unlocked = () => lockOpen("moon-loft");
+  const unlocked = () => o.through || lockOpen("moon-loft");
   const door = createDoor(unlocked());
   const turn = o.card.getWorldQuaternion(new THREE.Quaternion());
   const leafAt = stage.leafSolid.center.clone().applyMatrix4(o.card.matrixWorld);
