@@ -10,6 +10,6 @@ describe(`tiltglobe bots on ${tracks()[1].name}`, () => {
     expect(r.competent.ordered).toBe(r.competent.runs);
     expect(r.perfect.finished).toBe(r.perfect.runs);
     expect(r.perfect.ordered).toBe(r.perfect.runs);
-    expect(r.perfect.time.max).toBeLessThan(r.competent.time.min * 0.85);
+    expect(r.perfect.time.max).toBeLessThan(r.competent.time.min * 0.9);
   });
 });

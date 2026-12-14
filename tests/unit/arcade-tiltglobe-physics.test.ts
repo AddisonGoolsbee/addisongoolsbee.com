@@ -22,7 +22,7 @@ function ring(prof = cage()): Track {
   const b = new Builder([0, 0, RING], [1, 0, 0]);
   b.use(prof).arc(2 * Math.PI, RING, 0, false).gate();
   b.finishAt = { rim: [0, -40, 0], bottom: [0, -40.5, 0], u: [0, 1, 0], h: [1, 0, 0], radius: 1, depth: 0.5, node: b.nodes.length - 1 };
-  return build(b, "ring", "Ring", 6);
+  return build(b, "ring", "Ring", 6, 7);
 }
 
 function wander(rnd: () => number, hold = 0.4, scale = 1) {

@@ -29,7 +29,16 @@ describe("tiltglobe fuzz", () => {
     for (const seed of [1, 2])
       it(`${track.name} seed ${seed}: random tilts, flicks and resets for four minutes never break the ball, and a player can always carry on`, () => {
         const rnd = seeded(seed * 31 + index);
-        const sim = create(track);
+        let sim = create(track);
+        let finishes = 0;
+        let falls = 0;
+        let simulated = 0;
+        const again = () => {
+          finishes++;
+          falls += sim.falls;
+          simulated += sim.t;
+          sim = create(track);
+        };
         let x = 0;
         let y = 0;
         let hold = 0;
@@ -57,10 +66,9 @@ describe("tiltglobe fuzz", () => {
               still = resting ? still + 12 * STEP : 0;
               worstStill = Math.max(worstStill, still);
             }
-            if (sim.done) break;
+            if (sim.done) again();
           }
           expect(worstStill, "resting off the track").toBeLessThan(3);
-          if (sim.done) break;
           const from = sim.cp;
           const bot = createBot("perfect", seeded(seed + minute), track);
           const until = sim.t + 60;
@@ -71,7 +79,10 @@ describe("tiltglobe fuzz", () => {
           }
           expect(sim.done || sim.cp > from, `after minute ${minute + 1} at gate ${from}`).toBe(true);
           recoveries++;
+          if (sim.done) again();
         }
-        console.log(`${track.name} seed ${seed}: ${sim.t.toFixed(0)} s simulated, ${sim.falls} falls, ${recoveries} hand-overs all carried on, farthest from the centre ${farthest.toFixed(2)} of ${track.radius}, longest rest off the track ${worstStill.toFixed(1)} s`);
+        falls += sim.falls;
+        simulated += sim.t;
+        console.log(`${track.name} seed ${seed}: ${simulated.toFixed(0)} s simulated over ${finishes + 1} runs (${finishes} reached the cup), ${falls} falls, ${recoveries} hand-overs all carried on, farthest from the centre ${farthest.toFixed(2)} of ${track.radius}, longest rest off the track ${worstStill.toFixed(1)} s`);
       });
 });

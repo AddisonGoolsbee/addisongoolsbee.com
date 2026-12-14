@@ -11,9 +11,10 @@ export interface Prof {
   kind: Kind;
   width: number;
   guard?: boolean;
+  high?: boolean;
 }
 
-export const gutter = (width = 1.4): Prof => ({ kind: "gutter", width });
+export const gutter = (width = 1.4, high = false): Prof => ({ kind: "gutter", width, high });
 export const flat = (width = 1.2): Prof => ({ kind: "flat", width });
 export const beam = (width = 0.7): Prof => ({ kind: "beam", width });
 export const rods = (guard = true): Prof => ({ kind: "rods", width: guard ? 0.84 : 0.47, guard });
@@ -87,6 +88,7 @@ export interface Track {
   id: string;
   name: string;
   radius: number;
+  vcap: number;
   nodes: Node[];
   gates: Gate[];
   saws: Saw[];
@@ -113,7 +115,9 @@ export function section(prof: Prof): { surface: [number, number][]; rods: { at: 
         const x = -w / 2 + (w * i) / 8;
         surface.push([x, 0.3 * Math.abs((2 * x) / w) ** 3]);
       }
-      return { surface, rods: [-1, 1].map((s) => ({ at: [s * (w / 2 + 0.02), 0.36] as [number, number], r: 0.055, slot: s < 0 ? "rail-l" : "rail-r" })) };
+      const rails = [-1, 1].map((s) => ({ at: [s * (w / 2 + 0.02), 0.36] as [number, number], r: 0.055, slot: s < 0 ? "rail-l" : "rail-r" }));
+      if (prof.high) rails.push(...[-1, 1].map((s) => ({ at: [s * (w / 2 + 0.05), 0.64] as [number, number], r: 0.055, slot: s < 0 ? "rail-hl" : "rail-hr" })));
+      return { surface, rods: rails };
     }
     case "flat":
       return {
@@ -222,7 +226,7 @@ export class Builder {
     return this;
   }
 
-  cup(length = 2.4, depth = 0.22, gate = true) {
+  cup(length = 2.4, depth = 0.12, gate = true) {
     const n = Math.max(2, Math.ceil(length / STEP / 2) * 2);
     const p0 = this.p;
     const h = this.h;
@@ -340,7 +344,7 @@ export function cellAt(track: Track, p: V) {
 
 const at = (node: Node, x: number, y: number): V => madd(madd(node.p, node.r, x), node.n, y);
 
-export function build(b: Builder, id: string, name: string, radius: number): Track {
+export function build(b: Builder, id: string, name: string, radius: number, vcap: number): Track {
   const nodes = b.nodes;
   const finish = b.finishAt;
   if (!finish) throw new Error(`track ${id} has no finish`);
@@ -429,7 +433,7 @@ export function build(b: Builder, id: string, name: string, radius: number): Tra
     const hi: V = [Math.max(cf[o], cf[o + 3]) + rr, Math.max(cf[o + 1], cf[o + 4]) + rr, Math.max(cf[o + 2], cf[o + 5]) + rr];
     insert(grid, lo, hi, "c", i);
   }
-  return { id, name, radius, nodes, gates: b.gates, saws: b.saws, finish, surfaces, rodLines, bowl, tris: tf, bounds, caps: cf, grid, sections: b.sec + 1 };
+  return { id, name, radius, vcap, nodes, gates: b.gates, saws: b.saws, finish, surfaces, rodLines, bowl, tris: tf, bounds, caps: cf, grid, sections: b.sec + 1 };
 }
 
 const ENTRY = 0.62;
