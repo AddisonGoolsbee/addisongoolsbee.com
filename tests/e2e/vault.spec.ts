@@ -369,12 +369,30 @@ test.describe("vault", () => {
     await expect(page.getByTestId("moon-canvas")).toBeVisible();
   });
 
-  test("the broken cabinet seats you in a freight capsule that rides up and hands off to the arcade", async ({ page }) => {
+  test("the FREIGHT padlock opens for the Freight Key in hand, then the broken cabinet seats you in a freight capsule that rides up and hands off to the arcade", async ({ page }) => {
     test.setTimeout(60_000);
     await recordHandoffs(page);
     await openSolved(page);
     const spot = await hooks(page, (v) => v.doorSpot("/arcade"));
     await page.waitForTimeout(600);
+    const faceLock = () =>
+      page.evaluate(() => {
+        const p = (window as unknown as { __lockAt: Record<string, () => number[]> }).__lockAt["vault-freight"]();
+        window.__vault!.facePoint(p[0], p[1], p[2]);
+      });
+    await hooks(page, (v, s: { x: number; z: number; yaw: number }) => v.teleport(s.x, s.z, s.yaw), spot);
+    const vp = page.viewportSize()!;
+    await page.mouse.move(vp.width / 2 + 1, vp.height / 2);
+    await page.mouse.move(vp.width / 2, vp.height / 2);
+    await faceLock();
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "lock:vault-freight");
+    await page.mouse.click(vp.width / 2, vp.height / 2);
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => localStorage.getItem("locks"))).toBeNull();
+    await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string): void } }).__pocket.hold("key:arcade"));
+    await page.mouse.click(vp.width / 2, vp.height / 2);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("locks") ?? ""), { timeout: 5_000 }).toContain("vault-freight");
+    await page.waitForTimeout(1500);
     await hooks(page, (v, s: { x: number; z: number; yaw: number }) => v.teleport(s.x, s.z, s.yaw), spot);
     await page.keyboard.down("KeyW");
     await expect(vault(page)).toHaveAttribute("data-phase", "ride", { timeout: 20_000 });

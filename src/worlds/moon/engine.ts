@@ -208,7 +208,6 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     else stand(ground(arrival.here.pos), arrival.here.fwd, arrival.here.pitch);
     mode = "play";
   } else if (arrival.kind === "handoff" && arrival.h.edge === "stage-door") {
-    release("moon-loft");
     standInLoft(loftArrive, loftOut, -0.3);
     mode = "play";
   } else if (arrival.kind === "handoff" && arrival.h.edge === "moon-pad") {
