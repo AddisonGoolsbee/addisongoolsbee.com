@@ -302,7 +302,7 @@ const Blurb: Component<Props> = (props) => {
         </li>
       </ul>
       <p class="mb-4">Type the name of the thing above my head, then give it a few clicks.</p>
-      <p class="mb-4">Put the site back to normal with 'normalize'. Your finds stay put. I recommend having your sound on.</p>
+      <p class="mb-4">Put the site back to normal with 'tidy'. Your finds stay put. I recommend having your sound on.</p>
       <p>
         Maybe there are some secrets hidden in this very window...&nbsp;
         <span class="text-transparent select-text secret-select">garbfpamfrlms</span>

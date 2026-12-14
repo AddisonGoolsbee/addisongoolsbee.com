@@ -140,7 +140,7 @@ test("the secret field starts fresh after each word, so the next word counts", a
   await expect(field).toHaveValue("");
   await expect(page.locator("[data-testid=starfield] .star[data-sprite]").first()).toBeAttached();
   await page.waitForTimeout(2000);
-  await field.pressSequentially("normalize", { delay: 40 });
+  await field.pressSequentially("tidy", { delay: 40 });
   await expect(field).toHaveValue("");
   await expect(page.locator("[data-testid=starfield] .star[data-sprite]")).toHaveCount(0);
 });

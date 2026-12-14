@@ -1,3 +1,4 @@
+import { quantumStart } from "../../../../engine/audio/oscillator";
 import { play } from "../../../../engine/sound";
 import type { Event } from "./sim";
 
@@ -7,13 +8,15 @@ function tone(ctx: AudioContext, out: AudioNode, at: number, f0: number, f1: num
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = type;
+  o.frequency.value = f0;
   o.frequency.setValueAtTime(f0, at);
   o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + dur);
+  g.gain.value = 0;
   g.gain.setValueAtTime(0, at);
   g.gain.linearRampToValueAtTime(gain, at + 0.005);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   o.connect(g).connect(out);
-  o.start(at);
+  o.start(quantumStart(ctx, at));
   o.stop(at + dur + 0.02);
   return at + dur;
 }

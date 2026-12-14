@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { play, type Build } from "../../engine/sound";
 
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -44,15 +45,17 @@ const woo: Build = (ctx, out, at) => {
   const o = ctx.createOscillator();
   o.type = "triangle";
   const from = 520 + Math.random() * 180;
+  o.frequency.value = from;
   o.frequency.setValueAtTime(from, at);
   o.frequency.exponentialRampToValueAtTime(from * 1.9, at + 0.28);
   o.frequency.exponentialRampToValueAtTime(from * 1.6, at + 0.6);
   const g = ctx.createGain();
+  g.gain.value = 0;
   g.gain.setValueAtTime(0, at);
   g.gain.linearRampToValueAtTime(0.018, at + 0.08);
   g.gain.exponentialRampToValueAtTime(0.0001, at + 0.62);
   o.connect(g).connect(out);
-  o.start(at);
+  o.start(quantumStart(ctx, at));
   o.stop(at + 0.65);
   return at + 0.65;
 };

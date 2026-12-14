@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { createWorldAudio } from "../../engine/audio";
 
 export type Sound =
@@ -142,6 +143,7 @@ export class VaultAudio {
 
   private env(t: number, attack: number, decay: number, peak: number) {
     const g = this.ctx!.createGain();
+    g.gain.value = 0;
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
@@ -152,12 +154,13 @@ export class VaultAudio {
     const ctx = this.ctx!;
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = f0;
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     const g = this.env(t, Math.min(0.006, dur / 4), dur, peak * this.level);
     o.connect(g);
     this.out(g, wet);
-    o.start(t);
+    o.start(quantumStart(ctx, t));
     o.stop(t + dur + 0.05);
   }
 
@@ -233,6 +236,7 @@ export class VaultAudio {
         const ctx = this.ctx;
         const o = ctx.createOscillator();
         o.type = "sawtooth";
+        o.frequency.value = 62;
         o.frequency.setValueAtTime(62, t);
         o.frequency.linearRampToValueAtTime(48, t + 3.6 * v);
         const bp = ctx.createBiquadFilter();
@@ -245,7 +249,7 @@ export class VaultAudio {
         o.connect(bp);
         bp.connect(g);
         this.out(g, 0.8);
-        o.start(t);
+        o.start(quantumStart(ctx, t));
         o.stop(t + 4.2 * v);
         this.tone(t + 3.7 * v, "sine", 80, 34, 0.5, 0.5, 1);
         break;

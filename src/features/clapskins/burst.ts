@@ -17,7 +17,7 @@ export async function createSkinBurst(): Promise<SkinBurst | null> {
   canvas.dataset.testid = "clap-skin-burst";
   canvas.dataset.pieces = "0";
   canvas.setAttribute("aria-hidden", "true");
-  Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "500000" });
+  Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "2470" });
   const renderer = createSkinRenderer(canvas);
   if (!renderer) return null;
   const stage = await acquireStage(OWNER);

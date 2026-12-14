@@ -98,7 +98,7 @@ async function secrets(h) {
   await h.shot("after-bell");
   h.mark("pocket before reset words", await pocket(h));
 
-  for (const word of ["normalize"]) {
+  for (const word of ["tidy"]) {
     await h.page.mouse.click(8, h.H - 12);
     await h.sleep(500);
     await h.sound("typed " + word);

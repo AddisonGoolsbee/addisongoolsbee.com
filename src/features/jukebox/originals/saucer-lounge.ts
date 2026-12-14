@@ -1,7 +1,8 @@
+import { bassCue, type Patch, type Step } from "../bass";
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.481;
+const LEVEL = 0.642;
 const BARS = 17;
 const FERMATA = 6;
 
@@ -179,49 +180,22 @@ function organ(notes: number[], t: number, len: number, gain: number, fade: numb
   };
 }
 
-function bass(m: number, t: number, len: number, gain: number): Cue {
-  const dur = len + 0.4;
-  return {
-    t,
-    dur,
-    fire(out, at) {
-      const ctx = out.context;
-      const end = at + dur;
-      const f = hz(m);
-      const amp = ctx.createGain();
-      amp.gain.value = 0;
-      const peak = gain * VOLUME * LEVEL;
-      amp.gain.setValueAtTime(0, at);
-      amp.gain.linearRampToValueAtTime(peak, at + 0.006);
-      amp.gain.setTargetAtTime(peak * 0.45, at + 0.006, 0.07);
-      amp.gain.setTargetAtTime(0, at + 0.2, 0.55);
-      amp.gain.setTargetAtTime(0, at + len, 0.07);
-      const string = ctx.createOscillator();
-      string.type = "sawtooth";
-      const body = ctx.createOscillator();
-      for (const o of [string, body]) {
-        o.frequency.value = f * 1.012;
-        o.frequency.setValueAtTime(f * 1.012, at);
-        o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
-      }
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.Q.setValueAtTime(1.6, at);
-      lp.frequency.setValueAtTime(1100, at);
-      lp.frequency.setTargetAtTime(230, at + 0.005, 0.08);
-      const sawGain = ctx.createGain();
-      sawGain.gain.setValueAtTime(0.5, at);
-      string.connect(sawGain).connect(lp);
-      body.connect(lp);
-      lp.connect(amp).connect(out);
-      for (const o of [string, body]) {
-        o.start(at);
-        o.stop(end);
-      }
-      release([string, body, sawGain, lp, amp], string);
-    },
-  };
-}
+const RUBBER: Patch = {
+  layers: [
+    { type: "sine", ratio: 1, level: 0.6 },
+    { type: "square", ratio: 1, level: 0.7 },
+  ],
+  cutoff: 170,
+  open: 1150,
+  q: 8,
+  close: 0.11,
+  attack: 0.008,
+  release: 0.06,
+  sustain: [0.7, 0.3],
+  glide: 0.045,
+};
+
+const deep = (m: number) => (m >= 42 ? m - 12 : m);
 
 function brush(t: number, len: number, gain: number, sweep: boolean): Cue {
   const dur = len + 0.1;
@@ -260,19 +234,31 @@ function brush(t: number, len: number, gain: number, sweep: boolean): Cue {
 export function saucerLoungeCues(): Cue[] {
   const at = clock();
   const cues: Cue[] = [];
+  const halves = CHART.flat().map((name) => deep(CHORDS[name][0]));
+  let from: number | undefined;
   CHART.forEach((chords, bar) => {
     const e0 = bar * 12;
     const end = bar === BARS - 1;
+    const steps: Step[] = [];
     chords.forEach((name, half) => {
       const [root, voicing] = CHORDS[name];
       const e = e0 + half * 6;
       const span = end ? 12 + FERMATA : 6;
       const bright = bar >= 9 && bar < 13 ? 1.1 : 1;
       cues.push(organ(voicing, at[e], at[e + span] - at[e] + 0.05, 0.11 * bright * (bar === 0 ? 0.8 : 1), end ? 1.1 : 0.08));
-      const fifth = root + 7 <= 46 ? root + 7 : root - 5;
-      cues.push(bass(root, at[e], end ? 2.5 : at[e + 3] - at[e] - 0.05, 0.5));
-      if (!end) cues.push(bass(fifth, at[e + 3], at[e + 6] - at[e + 3] - 0.05, 0.32));
+      const low = deep(root);
+      const step = (m: number, k: number, len: number, gain: number) => steps.push({ t: at[e + k], freq: hz(m), dur: (at[e + k + len] - at[e + k]) * 0.82, gain });
+      if (end) {
+        steps.push({ t: at[e], freq: hz(low), dur: 2.5, gain: 1 });
+        return;
+      }
+      const next = halves[bar * 2 + half + 1];
+      step(low, 0, 2, 1);
+      step(next === low ? low + 12 : low + 7, 3, 2, 0.7);
+      step(next === low ? low + 7 : next + (next < low ? 1 : -1), 5, 1, 0.6);
     });
+    cues.push(bassCue(RUBBER, steps, 0.14 * VOLUME * LEVEL, from));
+    from = steps[steps.length - 1].freq;
     if (bar === 0) return;
     for (let beat = 0; beat < 4; beat++) {
       const e = e0 + beat * 3;

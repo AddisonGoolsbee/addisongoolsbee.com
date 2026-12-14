@@ -1,4 +1,5 @@
 import { quantumStart } from "../../engine/audio/oscillator";
+import { playBass, type Bass } from "./bass";
 
 export interface Note {
   t: number;
@@ -11,6 +12,7 @@ export interface Note {
   release?: number;
   vibrato?: readonly [rate: number, cents: number];
   fm?: readonly [ratio: number, index: number, tau: number];
+  bass?: Bass;
 }
 
 export interface Playing {
@@ -48,6 +50,7 @@ function modulate(o: OscillatorNode, at: number, dur: number, rate: number, dept
 }
 
 export function sound(out: AudioNode, n: Note, at: number) {
+  if (n.bass) return playBass(out, n.bass, at, n.gain);
   const ctx = out.context;
   const g = ctx.createGain();
   const attack = n.attack ?? (n.type === "noise" ? 0.008 : 0.005);
