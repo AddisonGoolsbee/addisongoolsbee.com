@@ -416,6 +416,8 @@ function boot(config: RealmConfig, first: PlaceId) {
     // three's compile() walks the whole target scene for lights on every call; the lights are fixed after the build, so hand it them once.
     const lamplit = new Scene();
     lamplit.traverseVisible = (fn) => lamps.forEach(fn);
+    const programs = renderer.info.programs!;
+    const mine = new Set<object>();
     for (const through of [false, true]) {
       let i = 0;
       while (i < list.length) {
@@ -424,16 +426,18 @@ function boot(config: RealmConfig, first: PlaceId) {
         lamplit.fog = scene.fog;
         lamplit.environment = scene.environment;
         lamplit.environmentRotation.copy(scene.environmentRotation);
+        const known = programs.length;
         do {
           const unit = list[i++];
           renderer.compile(unit, cam, unit === scene ? scene : lamplit);
         } while (i < list.length && performance.now() < deadline);
+        for (const p of programs.slice(known)) mine.add(p);
         renderer.setRenderTarget(null);
         yield;
       }
     }
     slot.phase = "link";
-    let waiting = renderer.info.programs!.filter((p) => !warmed.has(p));
+    let waiting = [...mine].filter((p) => !warmed.has(p));
     while (waiting.length) {
       const next = waiting.find(linked);
       if (next) {
@@ -441,7 +445,7 @@ function boot(config: RealmConfig, first: PlaceId) {
         next.getUniforms();
         yield;
       } else yield WAIT;
-      waiting = waiting.filter((p) => !warmed.has(p) && renderer.info.programs!.includes(p));
+      waiting = waiting.filter((p) => !warmed.has(p) && programs.includes(p));
     }
     slot.phase = "upload";
     const culled: Object3D[] = [];
