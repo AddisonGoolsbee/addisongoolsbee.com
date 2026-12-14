@@ -120,7 +120,8 @@ test("the secret field opens clear of the moon and the planets, and the moon sti
   await page.touchscreen.tap(m.x + m.width / 2, m.y + m.height / 2);
   for (let i = 0; i < 9 && !page.url().endsWith("/moon"); i++) {
     await page.waitForTimeout(500);
-    const b = (await moon.boundingBox())!;
+    const b = await moon.boundingBox({ timeout: 1000 }).catch(() => null);
+    if (!b) break;
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
   }
   await expect(page).toHaveURL(/\/moon$/, { timeout: 10_000 });
