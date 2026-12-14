@@ -362,6 +362,21 @@ export const CUES: Record<string, Cue> = {
     rule: { gap: 0.3, priority: 1 },
     play: (v, t, _o, r) => run(v, t, [5, 7, 8, 10, 12], 0.045, 0.04, r, "bell", 0.5),
   },
+  "party.horn": {
+    level: 10,
+    rule: { gap: 1, priority: 2 },
+    play: (v, t, _o, r) => {
+      const toot = (at: number, f0: number, f1: number, dur: number, gain: number) => {
+        for (const k of [1, 2, 3, 4]) v.glide(at, f0 * k, f1 * k, gain / k, dur);
+        return v.noise(at, "bandpass", f0 * 3, 6, gain * 0.5, dur, f1 * 3);
+      };
+      v.noise(t, "highpass", 2400, 0.7, 0.05, 0.08);
+      v.air(t, 900, 4200, 0.03, 0.5);
+      toot(t + 0.02, hz(2), hz(4), 0.13, 0.05);
+      toot(t + 0.19, hz(4), hz(9), 0.55, 0.06);
+      return run(v, t + 0.62, [7, 9, 10, 12, 15], 0.055, 0.045, r, "bell", 0.6);
+    },
+  },
   "party.off": {
     level: 16.5,
     rule: { gap: 0.3, priority: 1 },

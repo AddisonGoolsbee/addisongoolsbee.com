@@ -45,6 +45,7 @@ const LAYER: [string, Category, object?][] = [
   ["travel.back", "event"],
   ["party.on", "event"],
   ["party.off", "event"],
+  ["party.horn", "event"],
   ["reset", "event"],
   ["recursion", "event", { value: 1 }],
   ["arcade.level", "event"],

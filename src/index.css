@@ -271,26 +271,42 @@ body {
 }
 
 .navbarButton[data-arrived] {
+  z-index: 2001;
   animation:
-    partyTabIn 0.9s var(--spring) backwards,
-    partyTabGold 2.2s ease-out backwards;
+    partyTabIn 1.6s linear backwards,
+    partyTabGold 2.6s linear backwards;
 }
 
 .navbarButton[data-arrived]::after {
-  animation: partyTabLine 2.2s var(--spring) backwards;
+  animation: partyTabLine 2.6s var(--spring) backwards;
 }
 
 @keyframes partyTabIn {
   0% {
-    transform: translateY(-140%) scale(0.3) rotate(-16deg);
+    transform: translateY(-260%) scale(0.2) rotate(-40deg);
     opacity: 0;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
   }
-  45% {
-    transform: translateY(8%) scale(1.25, 0.8) rotate(5deg);
+  16% {
+    transform: translateY(70%) scale(3.1, 2) rotate(10deg);
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
   }
-  70% {
-    transform: translateY(-4%) scale(0.92, 1.1) rotate(-3deg);
+  30% {
+    transform: translateY(40%) scale(2.2, 3) rotate(-9deg);
+  }
+  44% {
+    transform: translateY(60%) scale(2.8, 2.3) rotate(7deg);
+  }
+  58% {
+    transform: translateY(30%) scale(2.3, 2.6) rotate(-5deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1.4);
+  }
+  80% {
+    transform: translateY(-8%) scale(0.86, 1.16) rotate(3deg);
+  }
+  90% {
+    transform: translateY(3%) scale(1.08, 0.94) rotate(-1deg);
   }
   100% {
     transform: none;
@@ -299,17 +315,34 @@ body {
 
 @keyframes partyTabGold {
   0%,
-  55% {
+  10% {
+    color: theme(colors.berry);
+  }
+  20% {
+    color: theme(colors.gold);
+  }
+  30% {
+    color: theme(colors.crystal);
+  }
+  40% {
+    color: theme(colors.portal);
+  }
+  50% {
+    color: theme(colors.go);
+  }
+  60%,
+  75% {
     color: theme(colors.gold);
   }
 }
 
 @keyframes partyTabLine {
-  0% {
+  0%,
+  12% {
     transform: scaleX(0);
   }
-  25%,
-  60% {
+  30%,
+  75% {
     transform: scaleX(1);
   }
   100% {
