@@ -114,6 +114,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
     thumbQueue = run.guide.species.map((s, i) => ({ id: s.id, traits: s.traits, px: s.deadly ? 96 : 208, variant: Math.floor(hash2(seed, i, 5) * 1e9) }));
     setUi({ phase, seed, guide: run.guide, thumbs: {}, grams: 0, count: 0, t: 0, end: null, guideOpen: false, confirmHome: false, paused: false, banked: 0, culprit: null, newBest: false, best: host.best(), gain: null, toast: null });
     container.dataset.seed = String(seed);
+    host.legend(phase !== "guide");
   }
 
   function finish() {
@@ -132,6 +133,7 @@ export function forage(root: HTMLElement, host: ArcadeHost) {
       sound.start();
       sound.open();
       setUi("phase", "play");
+      host.legend(true);
     },
     toggleGuide() {
       if (ui.phase !== "play") return;

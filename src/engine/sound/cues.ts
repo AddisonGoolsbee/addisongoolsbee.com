@@ -51,7 +51,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "plant.pot": {
-    level: 5,
+    level: 0.5,
     rule: { gap: 0.12, max: 2, priority: 1 },
     play: (v, t, _o, r) => {
       const f = cents(hz(-3), jitter(r, 6));
@@ -62,7 +62,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "plant.rustle": {
-    level: 3,
+    level: 7.4,
     rule: { gap: 0.2, max: 1, priority: 1 },
     play: (v, t, _o, r) => {
       let end = t;
@@ -89,7 +89,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "plant.fold": {
-    level: 4,
+    level: 7.3,
     rule: { gap: 0.2, max: 1, priority: 1 },
     play: (v, t, _o, r) => {
       v.tick(t, 2600 + jitter(r, 200), 0.05, 0.02);
@@ -106,7 +106,7 @@ export const CUES: Record<string, Cue> = {
     },
   },
   "plant.chime": {
-    level: 6,
+    level: 1.6,
     rule: { gap: 0.3, max: 1, priority: 1 },
     play: (v, t, _o, r) => run(v, t, [5, 7, 9, 10, 12], 0.07, 0.04, r, "bell", 0.9),
   },

@@ -13,6 +13,7 @@ const plain = (): PortraitScene => ({
   changelog: false,
   swapping: false,
   looks: emptyLooks(),
+  away: false,
 });
 const looks = (patch: Partial<Looks>): Looks => ({ ...emptyLooks(), ...patch });
 
@@ -33,6 +34,7 @@ describe("sceneAllowsParticles", () => {
     ["recursion", { recursion: 1 }],
     ["changelog", { changelog: true }],
     ["face swap", { swapping: true }],
+    ["projects zoom", { away: true }],
     ["persona", { looks: looks({ persona: [{ id: "p", data: {} } as never] }) }],
     ["filter", { looks: looks({ filter: ["mirror"] }) }],
     ["marks", { looks: looks({ marks: ["lines"] }) }],

@@ -2,7 +2,7 @@ import { sample, sfx } from "../../engine/sound";
 import type { SoundId } from "./choice";
 
 export const CLAP_URL = "/sounds/clap.mp3";
-const CLAP_GAIN = 0.16;
+const CLAP_GAIN = 0.2;
 
 export const clapCue = (id: SoundId) => (id === "clap" ? CLAP_URL : `clap.${id}`);
 

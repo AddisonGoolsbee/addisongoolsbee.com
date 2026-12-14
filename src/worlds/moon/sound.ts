@@ -8,12 +8,13 @@ export type Surface = "dust" | "stone" | "metal" | "wood" | "moonlet" | "rung";
 export const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
 export const LEVEL = 0.22;
 export const TUNE = { steps: [0, 2, 4, 5, 6, 7], gap: 0.16, root: 196, db: 6.7 };
-const STEP: Record<Surface, number> = { dust: 26.3, stone: 27.7, metal: 26, wood: 26.3, moonlet: 26.7, rung: 30.4 };
+const STEP: Record<Surface, number> = { dust: 21.3, stone: 22.7, metal: 21, wood: 21.3, moonlet: 21.7, rung: 25.4 };
 
 export function createSound() {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
+  let kicked = -1;
   const audio = createWorldAudio();
   const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
@@ -134,15 +135,18 @@ export function createSound() {
     },
     land(speed: number) {
       const k = Math.min(1, speed / 9);
-      const o = out(undefined, 14);
+      const o = out(undefined, 14.7);
       burst(o, "lowpass", 800 + 600 * k, 0.7, 0.06 + 0.22 * k, 0.3 + 0.25 * k, undefined, 0, 0, 0.012);
       tone(o, "sine", 130, 70, 0.03 + 0.05 * k, 0.2);
     },
     kick(speed: number, at?: XYZ) {
+      ensure();
+      if (!ctx || ctx.currentTime - kicked < 0.08) return;
+      kicked = ctx.currentTime;
       const k = Math.min(1, speed / 6);
-      const o = out(at, 10.8);
-      tone(o, "triangle", rand(190, 230), 70, 0.25 + 0.3 * k, 0.18);
-      burst(o, "bandpass", rand(1200, 1600), 2, 0.12 * k, 0.12);
+      const o = out(at, 11.6);
+      tone(o, "triangle", rand(190, 230), 100, 0.15 + 0.15 * k, 0.26);
+      burst(o, "bandpass", rand(1200, 1600), 2, 0.05 + 0.08 * k, 0.16, undefined, 0, 0, 0.012);
     },
     knock(at?: XYZ) {
       const o = out(at, 4.4);

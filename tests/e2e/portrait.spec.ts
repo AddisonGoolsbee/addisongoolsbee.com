@@ -207,6 +207,7 @@ test.describe("particle portrait", () => {
       await test.step(mode, async () => {
         await on();
         await off();
+        if (mode === "route") expect(await frontOpacity(page)).toBe("1");
         await back();
         await whole();
       });

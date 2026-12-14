@@ -148,6 +148,16 @@ test("opens straight on the run's field guide over a painted forest, with no con
   await expect(game(page)).toHaveAttribute("data-thumbs", String(forest.guide.species.length), { timeout: 20_000 });
 });
 
+test("the controls card stays off the field guide and comes up once you go into the woods", async ({ page }) => {
+  await open(page);
+  const legend = page.getByTestId("arcade-legend");
+  await expect(legend).toHaveAttribute("data-open", "false");
+  await page.waitForTimeout(1500);
+  await expect(legend).toHaveAttribute("data-open", "false");
+  await begin(page);
+  await expect(legend).toHaveAttribute("data-open", "true");
+});
+
 test("pushing a mushroom over shows its underside, a click bruises it, and pushing it past the snap puts it in hand", async ({ page }) => {
   await freeMouse(page);
   await open(page);

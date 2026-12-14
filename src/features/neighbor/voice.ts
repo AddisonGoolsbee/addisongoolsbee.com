@@ -2,10 +2,10 @@ import { play } from "../../engine/sound";
 import { CHARS_PER_SECOND, type Mood } from "./dialogue";
 
 const VOICE: Record<Mood, { pitch: number; spread: number; gain: number; length: number }> = {
-  flat: { pitch: 196, spread: 0.12, gain: 0.05, length: 0.07 },
-  cross: { pitch: 165, spread: 0.22, gain: 0.065, length: 0.06 },
-  loud: { pitch: 247, spread: 0.3, gain: 0.08, length: 0.075 },
-  soft: { pitch: 220, spread: 0.08, gain: 0.035, length: 0.09 },
+  flat: { pitch: 196, spread: 0.12, gain: 0.26, length: 0.07 },
+  cross: { pitch: 165, spread: 0.22, gain: 0.29, length: 0.06 },
+  loud: { pitch: 247, spread: 0.3, gain: 0.315, length: 0.075 },
+  soft: { pitch: 220, spread: 0.08, gain: 0.2, length: 0.09 },
 };
 
 export const blipPitch = (char: string, mood: Mood) => {
