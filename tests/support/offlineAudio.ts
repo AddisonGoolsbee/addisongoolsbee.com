@@ -98,7 +98,7 @@ export class Buffer {
 export class Node {
   readonly inputs: Node[] = [];
   readonly outputs: (Node | Param)[] = [];
-  protected out = new Float32Array(BLOCK);
+  protected out: Float32Array = new Float32Array(BLOCK);
   private stamp = -1;
   onended: (() => void) | null = null;
   constructor(readonly context: Context) {}

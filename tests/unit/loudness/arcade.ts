@@ -65,18 +65,7 @@ const pulse = own(
   (s) => s.close(),
 );
 
-const seeded = (fire: () => void | (() => void)) => () => {
-  const real = Math.random;
-  let s = 7;
-  Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  try {
-    return fire();
-  } finally {
-    Math.random = real;
-  }
-};
-
-const e = (id: string, category: Category, fire: () => void | (() => void), seconds?: number): Entry => ({ id, category, fire: seeded(fire), seconds });
+const e = (id: string, category: Category, fire: () => void | (() => void), seconds?: number): Entry => ({ id, category, fire, seconds });
 const carom = (ev: object) => caromite((s) => s.play([ev as never]));
 const tide = (ev: object) => () => tidewarden(ev as never);
 

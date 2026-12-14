@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { vi } from "vitest";
-import { BLOCK_SECONDS, renderAll } from "./offlineAudio";
+import { addDecoded, BLOCK_SECONDS, installOfflineAudio, renderAll } from "./offlineAudio";
 
 const RATE = 44100;
 
@@ -78,10 +79,35 @@ async function run(seconds: number, tick: () => void) {
 export async function capture(fire: () => void, seconds: number, stop?: () => void) {
   const block = BLOCK_SECONDS(RATE) * 1000;
   const tick = () => vi.advanceTimersByTime(block);
-  fire();
-  await flush();
-  const out = await run(seconds, tick);
-  stop?.();
-  await run(2, tick);
-  return out;
+  const real = Math.random;
+  let s = 7;
+  Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  try {
+    fire();
+    await flush();
+    const out = await run(seconds, tick);
+    stop?.();
+    await run(2, tick);
+    return out;
+  } finally {
+    Math.random = real;
+  }
+}
+
+export async function offlineSite() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
+  installOfflineAudio();
+  localStorage.clear();
+  for (const name of ["clap", "kumquat", "gnocchi"]) {
+    const file = readFileSync(`public/sounds/${name}.mp3`);
+    const pcm = readFileSync(`tests/fixtures/sounds/${name}.f32`);
+    addDecoded(new Uint8Array(file).buffer, RATE, new Float32Array(new Uint8Array(pcm).buffer));
+  }
+  vi.stubGlobal("fetch", (url: string) => Promise.resolve(new Response(readFileSync(`public${url}`))));
+  const { unlockAudio } = await import("../../src/engine/audio/context");
+  const { bindLayer } = await import("../../src/engine/sound");
+  const { createLayer } = await import("../../src/engine/sound/layer");
+  const ctx = unlockAudio();
+  bindLayer(createLayer(ctx, ctx.ui));
+  return ctx;
 }
