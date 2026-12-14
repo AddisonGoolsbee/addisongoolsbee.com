@@ -36,8 +36,8 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     await loadGlobalHighFives(props.key);
   });
 
-  const handleClick = () => {
-    const counted = countHighFive();
+  const handleClick = (at: number) => {
+    const counted = countHighFive(at);
     if (buttonRef) {
       const rect = buttonRef.getBoundingClientRect();
       const revealed = highFivePortrait();
@@ -56,12 +56,12 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         data-high-five
         class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
         style={{ touchAction: "manipulation" } as any}
-        onPointerDown={handleClick}
+        onPointerDown={(e) => handleClick(e.timeStamp)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
           if (e.repeat) return;
-          handleClick();
+          handleClick(e.timeStamp);
         }}
       >
         <GemShape />

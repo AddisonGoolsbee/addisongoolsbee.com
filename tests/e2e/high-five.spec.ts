@@ -105,6 +105,21 @@ test("presses at a hand's pace go out in a few batches, and the global count tak
   await expect(page.getByText(`${after} global high fives`)).toBeVisible();
 });
 
+test("two presses that wait behind a busy moment both count, timed by when they were pressed", async ({ page }) => {
+  await openHome(page);
+  await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global high fives`)).toBeVisible();
+  await page.getByRole("button", { name: "High five" }).evaluate((el) => {
+    const press = () => new PointerEvent("pointerdown", { bubbles: true, isPrimary: true });
+    const first = press();
+    const until = performance.now() + 300;
+    while (performance.now() < until);
+    const second = press();
+    el.dispatchEvent(first);
+    el.dispatchEvent(second);
+  });
+  await expect(page.getByTestId("my-high-fives")).toHaveText(/^2 yours/);
+});
+
 test("counts presses locally, so ten high fives unlock the particle portrait while the counter is down", async ({ page, expectedErrors }) => {
   test.slow();
   expectedErrors.push(/Failed to fetch initial count/, /Failed to increment count/, /ERR_FAILED/);
