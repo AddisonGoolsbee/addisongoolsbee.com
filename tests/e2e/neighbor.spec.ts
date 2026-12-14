@@ -152,7 +152,7 @@ test("one million six hundred thirty eight thousand four hundred claps mail a po
   const card = page.getByTestId("neighbor-postcard");
   await expect(card).toHaveAttribute("data-opening", "arrive");
   await expect(secretMessage(page)).toHaveText("Something came in the mail. A postcard.");
-  await expect(card).toHaveAttribute("data-side", "front", { timeout: 3_000 });
+  await expect(card).toHaveAttribute("data-phase", "front", { timeout: 3_000 });
   await expect(page.getByTestId("neighbor-postcard-front").locator("path").first()).toBeVisible();
   await shot(page, "postcard-front");
   await expect(card).toHaveAttribute("data-side", "back", { timeout: 6_000 });

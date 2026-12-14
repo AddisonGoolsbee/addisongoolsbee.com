@@ -54,7 +54,7 @@ function scatter(world: World) {
     const r = 9 + hash(i, 7, 4) * 12;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
-    if (Math.abs(x) < 3 && z > 6) continue;
+    if (Math.abs(x) < 8.5 && z > 6) continue;
     const s = 0.12 + hash(i, 8, 4) * 0.4;
     parts.push(part(rock(s, i + 70, 1, 0.3, 0.6), mixHex(HUSH["ground-lo"], HUSH["ground-hi"], hash(i, 9, 4)), { at: [x, s * 0.25, z], jitter: 0.1, seed: i }));
     if (s > 0.3) world.add({ shape: sphere(s * 0.7), kind: "static", position: new Vector3(x, s * 0.2, z) });
@@ -139,7 +139,7 @@ export function buildCrate(world: World) {
   const leaf = part(chamferBox(0.08, height - 0.15, width / 2, 0.02), body, { at: [width / 2 + 0.06, height / 2, door - wall / 2 - width / 4 - 0.05], rot: [0, -0.25, 0], jitter: 0.05 });
   p.push(leaf);
   for (const y of [0.7, 1.6, 2.4]) p.push(part(chamferBox(0.04, 0.05, width / 2 - 0.1, 0.01), trim, { at: [width / 2 + 0.11, y, door - wall / 2 - width / 4 - 0.05], rot: [0, -0.25, 0] }));
-  const mesh = withOutline(new Mesh(assemble(p), toon("#ffffff", { vertexColors: true })));
+  const mesh = new Mesh(assemble(p), toon("#ffffff", { vertexColors: true }));
   mesh.name = "crate";
   const still = { kind: "static" as const };
   world.add({ ...still, shape: box(side, height, wall), position: new Vector3(-half - side / 2, height / 2, door) });

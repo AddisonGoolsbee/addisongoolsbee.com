@@ -15,13 +15,13 @@ import { createCalm } from "../house/calm";
 import { chimeAt, createChimes, NOTES } from "../house/chimes";
 import { POND } from "../house/layout";
 import { createNeighbor } from "../house/neighbor";
-import { buildRoom } from "../house/room";
+import { buildRoom, onInnerWall } from "../house/room";
 import { createHouseSound } from "../house/sound";
 import { createPond } from "../house/water";
 import { blip } from "../voice";
 import { createBubble } from "./bubble";
 import { createFarGarden } from "./garden";
-import { CRATE, FAR_NEIGHBOR, FAR_SPAWN, STAGE } from "./layout";
+import { CRATE, FAR_NEIGHBOR, FAR_SPAWN, PHOTO_WALL, STAGE } from "./layout";
 import { GREETING, TIRED } from "./lines";
 import { buildCrate, buildGround, buildSky } from "./planet";
 import type { Act, ActBuild, FarHouse } from "./stage";
@@ -147,12 +147,15 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
     });
   };
 
+  const photo = onInnerWall("half", PHOTO_WALL.angle, PHOTO_WALL.off);
   const house: FarHouse = {
     ctx,
     scene,
     world,
     player: character,
     stage: { position: new Vector3(STAGE.x, 0, STAGE.z), front: STAGE.front.clone(), radius: STAGE.radius },
+    wall: { position: new Vector3(photo.x, PHOTO_WALL.height, photo.z), normal: new Vector3(Math.sin(photo.yaw), 0, Math.cos(photo.yaw)) },
+    ripple: (x, z, amp) => calm.ripple(x, z, time, amp),
     cues: {
       drip: (at) => {
         const p = at ?? pond.landing;
@@ -212,7 +215,7 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
     const near = character.feet.distanceTo(neighbor.group.position) < GREET_AT;
     if (!greeted && near && !chat) {
       greeted = true;
-      say(GREETING);
+      if (!acts.some((a) => a.greet?.())) say(GREETING);
     }
     if (!chat) return bubble.hide();
     chat.step(dt);
