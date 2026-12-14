@@ -32,7 +32,7 @@ test("a tab that was open before going back to normal drops the Speed Clapper on
   const word = hash && words[hash];
   test.skip(!word, "needs the reset word in tests/passwords.local.json");
   await context.addInitScript(() => {
-    if (localStorage.getItem("high-fives") !== null) return;
+    if (!location.protocol.startsWith("http") || localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives", "1700");
     localStorage.setItem("high-fives-seal", ((1700 + 1) * 7919).toString(36));
     localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["high-five-25", "high-five-100", "high-five-400", "high-five-1600"], held: null }));
