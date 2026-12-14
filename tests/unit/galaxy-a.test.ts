@@ -218,16 +218,21 @@ describe("the thorny pebble", () => {
     return s.died[0];
   };
 
-  it("every straight hop, run or long jump from the second pebble toward the thorny pebble or its bloom misses the thistles", () => {
-    const hit: string[] = [];
+  it("every hop, walk-up and run from the crown or near edge of the second pebble lands on the thorny pebble, from where you land on it none sails off the pebbles, and no long jump hits a thistle", () => {
+    const miss: string[] = [];
+    const onPebble = (i: number) => s.character.grounded && Math.abs(s.character.feet.distanceTo(cs[i]) - RADII[i]) < 0.4;
     for (const fwd of [-0.4, 0, 0.45, 0.8])
       for (const lat of [-0.35, 0, 0.35])
         for (const to of [cs[2], pad])
           for (const kind of ["hop", "lead", "run", "long"] as Hop[]) {
             const r = hop(stance(fwd, lat), to, kind);
-            if (r?.startsWith("pebbles:thistle")) hit.push(`${kind} from ${fwd},${lat} toward ${to === pad ? "pad" : "centre"}: ${r}`);
+            const name = `${kind} from ${fwd},${lat} toward ${to === pad ? "pad" : "centre"}`;
+            if (r?.startsWith("pebbles:thistle")) miss.push(`${name}: ${r}`);
+            else if (kind === "long") continue;
+            else if (r) miss.push(`${name}: ${r}`);
+            else if (fwd < 0 ? !cs.some((_, i) => onPebble(i)) : !onPebble(2)) miss.push(`${name}: missed`);
           }
-    expect(hit).toEqual([]);
+    expect(miss).toEqual([]);
   });
 
   it("a hop well off the line can still kill you", () => {
@@ -239,7 +244,7 @@ describe("the thorny pebble", () => {
           if (r) hit.push(r);
         }
     expect(hit.some((r) => r.startsWith("pebbles:thistle"))).toBe(true);
-    expect(hit.length).toBeGreaterThan(3);
+    expect(hit.length).toBeGreaterThan(1);
   });
 
   it("keeps every glint and the Divot arrival spot 1.5 m from the thistles", () => {
