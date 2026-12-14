@@ -1,0 +1,5 @@
+{
+ "vault": [
+  { "name": "door", "path": "5", "inplace": true, "dist": 4 }
+ ]
+}
