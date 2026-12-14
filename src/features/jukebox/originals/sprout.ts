@@ -66,7 +66,8 @@ function marimba(out: AudioNode, at: number, f: number, gain: number, pan: numbe
   bar.gain.setTargetAtTime(0, at + 0.002, decay * 0.18);
   bar.connect(p);
   const nodes: AudioNode[] = [p, body, bar];
-  const sources: AudioScheduledSourceNode[] = [tone(ctx, "sine", f, 1, body, nodes), tone(ctx, "sine", f * 3.93, 1, bar, nodes), tone(ctx, "sine", f * 9.8, 0.25, bar, nodes)];
+  const partials: [number, number, AudioNode][] = [[1, 1, body], [3.93, 1, bar], [9.8, 0.25, bar]];
+  const sources: AudioScheduledSourceNode[] = partials.filter(([k]) => f * k < 16000).map(([k, level, into]) => tone(ctx, "sine", f * k, level, into, nodes));
   const knock = ctx.createBufferSource();
   knock.buffer = noiseOf(ctx);
   const band = ctx.createBiquadFilter();
@@ -74,8 +75,10 @@ function marimba(out: AudioNode, at: number, f: number, gain: number, pan: numbe
   band.frequency.value = Math.min(f * 5, 4000);
   band.Q.value = 2;
   const tap = ctx.createGain();
-  tap.gain.setValueAtTime(gain * 0.35, at);
-  tap.gain.exponentialRampToValueAtTime(0.0001, at + 0.015);
+  tap.gain.value = 0;
+  tap.gain.setValueAtTime(0, at);
+  tap.gain.linearRampToValueAtTime(gain * 0.35, at + 0.002);
+  tap.gain.exponentialRampToValueAtTime(0.0001, at + 0.017);
   knock.connect(band).connect(tap).connect(p);
   sources.push(knock);
   nodes.push(band, tap);
@@ -180,12 +183,12 @@ function rustle(out: AudioNode, at: number, gain: number, pan: number) {
   band.Q.value = 0.8;
   const env = ctx.createGain();
   env.gain.value = 0;
-  env.gain.setValueAtTime(0.0001, at);
-  env.gain.exponentialRampToValueAtTime(gain, at + 0.05);
-  env.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+  env.gain.setValueAtTime(0, at);
+  env.gain.setTargetAtTime(gain, at, 0.018);
+  env.gain.setTargetAtTime(0, at + 0.05, 0.035);
   const p = panned(out, pan);
   src.connect(band).connect(env).connect(p);
-  run([src], [band, env, p], at, at + 0.22);
+  run([src], [band, env, p], at, at + 0.45);
 }
 
 function chime(out: AudioNode, at: number, f: number, gain: number, pan: number) {
@@ -298,7 +301,7 @@ export function sproutCues(): Cue[] {
     const soft = bar >= AGAIN ? 0.7 : 1;
     if (v.length > 1) v.forEach((notes, i) => push(time(bar, i * 3), len / 2 + 2, (out, w) => pad(out, w, notes, len / 2, 0.05 * soft * scale)));
     else push(time(bar, 0), len + 2, (out, w) => pad(out, w, v[0], len, 0.05 * soft * scale));
-    for (const e of [3, 5]) push(time(bar, e), 0.22, (out, w) => rustle(out, w, (e === 3 ? 0.17 : 0.09) * soft * scale, e === 3 ? 0.4 : -0.4));
+    for (const e of [3, 5]) push(time(bar, e), 0.45, (out, w) => rustle(out, w, (e === 3 ? 0.17 : 0.09) * soft * scale, e === 3 ? 0.4 : -0.4));
   }
 
   for (const [from, bars] of MELODY)
