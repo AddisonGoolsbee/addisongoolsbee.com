@@ -5,10 +5,12 @@ import { sfx } from "../../engine/sound";
 import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
+import { flatAway } from "../../pages/flat";
 import { heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
+import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
 import { clearFx, dewdrop, paperPlane } from "./fx";
-import { eventTris, POT, potMesh, SECTION, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
+import { eventTris, POT, potMesh, SECTION, SEED_Y, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
@@ -99,7 +101,8 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let count = untrack(myHighFives);
     let leaves = leavesAt(count);
     let target = heightAt(count);
-    let shown = props.fresh && !calm ? 0 : target;
+    let entry: { t: number; passed: number[] } | null = calm || untrack(flatAway) ? null : { t: 0, passed: [] };
+    let shown = entry ? 0 : target;
     let built = -1;
     const sections = new Map<number, { h: number; key: string; hits: Hit[] }>();
     const acts = new Map<number, Act>();
@@ -111,7 +114,6 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const squash = spring(3.2, 0.32);
     const sway = spring(1.7, 0.25);
     const pop = spring(2.6, 0.3);
-    const grow = spring(2.4, 0.35);
     const wobble = spring(2.2, 0.18);
     let bloom: number | null = count >= FLOWER_AT ? UNFURL : null;
     let side = 1;
@@ -123,7 +125,6 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let vh = 0;
     let right = 0;
     let bottom = 0;
-    if (props.fresh && !calm) grow.x = -1;
     if (props.fresh) sfx("plant.bloop");
 
     const measure = () => {
@@ -136,6 +137,15 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       layer.style.height = `${vh}px`;
       gl.resize(w, dpr, vh);
       dirty = true;
+    };
+
+    const reach = () => vh - bottom + 40;
+    const drawn = () => (entry ? Math.min(leaves, Math.max(0, entry.passed.length - 1)) : leaves);
+    const opening = () => {
+      const out = new Map<number, Open>();
+      if (!entry) return out;
+      for (const [k, at] of entry.passed.entries()) if (entry.t - at < LEAF_OPEN) out.set(k, grown(((entry.t - at) * UNFURL) / LEAF_OPEN));
+      return out;
     };
 
     const most = () => Math.max(0, shown + bottom + TOP_ROOM * vh - vh);
@@ -170,8 +180,8 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       return { ...open, grow: open.grow * (1 + 0.16 * Math.exp(-5 * t) * Math.sin(14 * t)), swing: 0.7 * Math.exp(-2.5 * t) * Math.sin(5 * t) };
     };
     const rebuildTip = () => {
-      const open = new Map([...unfurling].map(([k, t]) => [k, grown(t)]));
-      const tip = tipTris(tipStart(shown), leaves, shown, open, pop.x, flowerPose(), new Set(acts.keys()));
+      const open = new Map([...opening(), ...[...unfurling].map(([k, t]) => [k, grown(t)] as const)]);
+      const tip = tipTris(tipStart(shown), drawn(), shown, open, pop.x, flowerPose(), new Set(acts.keys()));
       tipHits = tip.hits;
       gl.set(1, toMesh(tip));
     };
@@ -192,12 +202,13 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         built = cut;
       }
       const near = visible();
+      const open = opening();
       for (const j of near) {
         const mine = [...acts.keys()].filter((k) => Math.floor(leafY(k) / SECTION) === j && leafY(k) < cut);
-        const key = mine.join();
+        const key = entry ? `${mine.join()}|${entry.t}` : mine.join();
         const at = sections.get(j);
         if (at && at.key === key && Math.abs(shown - at.h) <= at.h * 0.015) continue;
-        const built = sectionTris(j, cut, leaves, shown, new Set(mine));
+        const built = sectionTris(j, cut, drawn(), shown, new Set(mine), open);
         gl.set(2 + j, toMesh(built));
         sections.set(j, { h: shown, key, hits: built.hits });
       }
@@ -222,29 +233,43 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const a = (squash.x - pop.x * 0.4) / span;
       const th = sway.x / span;
       const rot = new Float32Array([1 + a / 2, 0, 0, th, 1 - a, 0, 0, -TILT * (1 + a / 2), 1 + a / 2]);
-      const plant = (mesh: number): Body => ({ rot, offset: [baseX / aspect - th * pivot * k, baseY + a * pivot * k, 0], scale: k, mesh });
-      const ps = Math.max(1e-4, 1 + grow.x);
+      const p = entry ? potPose(entry.t, bottom + 16) : REST;
+      const drop = ((p.sy - 1) * POT.depth + p.rise) * k;
+      const plant = (mesh: number): Body => ({ rot, offset: [baseX / aspect - th * pivot * k, baseY + a * pivot * k + drop, 0], scale: k, mesh });
       const [c, sn] = [Math.cos(wobble.x), Math.sin(wobble.x)];
-      const lift = POT.depth * ps;
-      const bodies: Body[] = [
-        { rot: new Float32Array([c, sn, 0, -sn, c, 0, 0, -TILT, 1]), offset: [baseX / aspect - sn * lift * k, baseY + (c - 1) * lift * k, 0], scale: ps * k, mesh: 0 },
-        plant(1),
-        ...near.map((j) => plant(2 + j)),
-        ...[...acts.keys()].map((key) => plant(SLOT + key)),
-      ];
+      const lift = POT.depth * k;
+      const pot: Body = {
+        rot: new Float32Array([c * p.sx, sn * p.sx, 0, -sn * p.sy, c * p.sy, 0, 0, -TILT * p.sx, p.sx]),
+        offset: [baseX / aspect - sn * p.sy * lift, baseY + (c * p.sy - 1) * lift + p.rise * k, 0],
+        scale: k,
+        mesh: 0,
+      };
+      const bodies: Body[] = shown > 0 ? [pot, plant(1), ...near.map((j) => plant(2 + j)), ...[...acts.keys()].map((key) => plant(SLOT + key))] : [pot];
       view = { x: window.innerWidth - right + pan, y: vh - bottom + climb, tilt: TILT };
       gl.draw(bodies);
-      setPlantPerches(away() ? [] : leafPerches(leaves, shown, climb - bottom - 60, climb - bottom + vh + 60, (p) => toScreen(view, p)));
+      setPlantPerches(away() || entry ? [] : leafPerches(leaves, shown, climb - bottom - 60, climb - bottom + vh + 60, (p) => toScreen(view, p)));
       canvas.dataset.leaves = String(leaves);
       canvas.dataset.height = String(Math.round(shown));
       canvas.dataset.unfurling = String(unfurling.size);
       canvas.dataset.acting = String(acts.size);
+      canvas.dataset.entering = entry ? "1" : "0";
       applyClimb();
     };
 
     const tick = (dt: number) => {
       let busy = false;
-      if (Math.abs(target - shown) > 0.05) {
+      if (entry) {
+        entry.t += dt;
+        shown = stemHeight(entry.t, target, reach());
+        const { passed } = entry;
+        while (passed.length <= leaves && (passed.length ? leafY(passed.length) : SEED_Y) <= shown) passed.push(entry.t);
+        if (entry.t >= entranceEnd(target, reach())) {
+          entry = null;
+          shown = target;
+          sections.clear();
+        }
+        busy = dirty = true;
+      } else if (Math.abs(target - shown) > 0.05) {
         const before = shown;
         const follow = climb > 0 && tipInView();
         shown = calm ? target : shown + (target - shown) * (1 - Math.exp(-dt * 12));
@@ -252,7 +277,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         if (follow) setClimb(climb + shown - before);
         busy = dirty = true;
       }
-      for (const s of [squash, sway, pop, grow, wobble]) if (step(s, dt)) busy = dirty = true;
+      for (const s of [squash, sway, pop, wobble]) if (step(s, dt)) busy = dirty = true;
       for (const [k, a] of acts) {
         if (a.swing) a.swing.t += dt;
         if (a.hop !== undefined) {
@@ -438,6 +463,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       Object.assign(window, {
         __plant: {
           point: (part: Hit["part"] | "pot", k?: number) => {
+            if (entry) return null;
             if (part === "pot") return [view.x, view.y + POT.depth / 2];
             for (const h of hits()) {
               if (h.part !== part || (k !== undefined && h.k !== k)) continue;
@@ -462,7 +488,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const onDown = (e: PointerEvent) => {
       eating = false;
-      if (e.button > 0 || blocked()) return;
+      if (e.button > 0 || entry || blocked()) return;
       const hit = aim(e.clientX, e.clientY);
       if (!hit) return;
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, hit };
@@ -471,7 +497,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const onMove = (e: PointerEvent) => {
       if (down?.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down = null;
-      if (e.pointerType !== "mouse" || e.buttons || blocked()) return;
+      if (e.pointerType !== "mouse" || e.buttons || entry || blocked()) return;
       const hit = aim(e.clientX, e.clientY);
       const k = hit && hit !== "pot" && hit.part === "leaf" ? hit.k : null;
       if (k !== null && k !== hovered && !acts.get(k)?.swing) sway1(k, 0.1 * (side = -side));
