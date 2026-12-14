@@ -70,7 +70,7 @@ export function createSound() {
     pound: () => tone("sine", 700, 260, 0.235, 0.18),
     slam: (k: number) => (tone("sine", 140, 50, 0.223 * k, 0.28), hiss(400, 120, 0.128 * k, 0.25)),
     kick: () => (tone("square", 420, 640, 0.2, 0.1), hiss(600, 1600, 0.15, 0.12)),
-    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(3.3, 0.5 * speed), 0.12),
+    land: (speed: number) => speed > 2 && hiss(320, 140, Math.min(2.5, 0.5 * speed), 0.12),
     bounce: () => tone("sine", 220, 880, 0.184, 0.35),
     bloom: () => (tone("sine", 260, 1040, 0.114, 0.55), hiss(500, 3000, 0.031, 0.6)),
     lit: () => [0, 2, 4, 7].forEach((k, i) => tone("triangle", note(k, 392), note(k, 392), 0.106, 0.9, i * 0.09)),

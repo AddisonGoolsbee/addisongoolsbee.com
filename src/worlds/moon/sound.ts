@@ -131,10 +131,10 @@ export function createSound() {
       burst(out(undefined, 37), "lowpass", 500, 0.8, 0.07, 0.3, 1800);
     },
     land(speed: number) {
-      const k = Math.min(1, speed / 7);
-      const o = out(undefined, 10.4);
-      burst(o, "lowpass", 700, 0.7, 0.06 + 0.22 * k, 0.22 + 0.2 * k);
-      tone(o, "sine", 110, 45, 0.12 + 0.3 * k, 0.28);
+      const k = Math.min(1, speed / 9);
+      const o = out(undefined, 14.8);
+      burst(o, "lowpass", 800 + 600 * k, 0.7, 0.06 + 0.22 * k, 0.2 + 0.16 * k);
+      tone(o, "sine", 130, 70, 0.05 + 0.1 * k, 0.2);
     },
     kick(speed: number, at?: XYZ) {
       const k = Math.min(1, speed / 6);
