@@ -49,6 +49,7 @@ test("a tour of the home page by mouse and keys logs no warning or error", async
   await expect(page).toHaveURL(/\/projects$/);
   await press(page, page.getByTestId("projects-home"));
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("projects")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByTestId("blurb")).toBeVisible();
   await waitForEntrance(page);
 

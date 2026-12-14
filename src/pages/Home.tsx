@@ -1,4 +1,5 @@
 import { onMount, type Component, onCleanup, createSignal, Show, createEffect } from "solid-js";
+import { useLocation } from "@solidjs/router";
 import Particles from "../components/Particles";
 import Starfield from "../components/Starfield";
 import Blurb from "../components/Blurb";
@@ -84,8 +85,10 @@ const Home: Component = () => {
 
   const fromUrl = new URLSearchParams(window.location.search).get("recursion");
   if (fromUrl !== null) setRecursionLevel(Number(fromUrl));
+  const location = useLocation();
   createEffect(() => {
     const level = recursionLevel();
+    if (location.pathname !== "/") return;
     const url = new URL(window.location.href);
     if (level) url.searchParams.set("recursion", String(level));
     else url.searchParams.delete("recursion");
