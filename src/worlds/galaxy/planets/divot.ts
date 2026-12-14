@@ -242,6 +242,6 @@ export const divot: Planet = {
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
     });
-    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now) }));
+    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join("") }));
   },
 };
