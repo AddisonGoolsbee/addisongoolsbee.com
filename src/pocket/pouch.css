@@ -42,7 +42,7 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.3s var(--spring);
-  animation: pk-pop 0.6s var(--spring) both;
+  animation: var(--rise);
 }
 .pk-speaker svg {
   display: block;

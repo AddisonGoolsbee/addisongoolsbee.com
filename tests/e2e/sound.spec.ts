@@ -155,6 +155,8 @@ test.describe("a fresh visitor", () => {
     const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
     await openHome(page);
     await page.mouse.click(10, 500);
+    const settled = (id: string) => page.getByTestId(id).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await settled("sound-toggle");
     const alone = await box("sound-toggle");
     expect(alone.x).toBeLessThan(30);
     expect(alone.y + alone.height).toBeGreaterThan(page.viewportSize()!.height - 40);
@@ -173,8 +175,8 @@ test.describe("a fresh visitor", () => {
       await page.goto(path);
       await page.keyboard.press("Shift");
       await expect(speaker).toBeVisible();
-      await page.waitForTimeout(700);
-      await page.getByTestId("pocket-pouch").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await settled("sound-toggle");
+      await settled("pocket-pouch");
       const s = await box("sound-toggle");
       const p = await box("pocket-pouch");
       expect(s.x).toBeGreaterThan(p.x + p.width - 2);
