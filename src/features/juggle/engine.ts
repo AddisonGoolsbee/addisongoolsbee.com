@@ -1,19 +1,25 @@
 export const STEP = 1 / 120;
-export const GRAVITY = 1.9;
-export const APEX = 0.1;
-export const MIN_RISE = 0.16;
-export const KICK = 0.42;
-export const MAX_VX = 0.55;
-export const WALL_BOUNCE = 0.7;
-export const APEX_GRACE = 0.12;
-export const HIT_REACH = 1.15;
+export const GRAVITY = 1.0;
+export const APEX = 0.12;
+export const MIN_RISE = 0.2;
+export const KICK = 0.08;
+export const KEEP_VX = 0.2;
+export const DRIFT = 0.01;
+export const MAX_VX = 0.12;
+export const WALL_BOUNCE = 0.5;
+export const APEX_GRACE = 0.2;
+export const HIT_REACH = 1.6;
+export const LAG = 0.06;
+export const LEAD = 0.03;
 export const LOOSE_GRAVITY = 1.7;
-const FIRST_ADDS = [3, 8, 15, 26, 40, 60, 84, 112];
+export const HOLD = 1;
+export const ENTRY = 1.5;
+const FIRST_ADDS = [10, 40, 150, 1000];
 
 export function addAt(balls: number) {
   if (balls <= FIRST_ADDS.length) return FIRST_ADDS[balls - 1];
   const extra = balls - FIRST_ADDS.length;
-  return FIRST_ADDS.at(-1)! + extra * 28 + 2 * extra * (extra + 1);
+  return FIRST_ADDS.at(-1)! + extra * 1000 + 100 * extra * (extra + 1);
 }
 
 export function rng(seed: number) {
@@ -42,6 +48,7 @@ export interface Ball {
   r: number;
   angle: [number, number, number];
   spin: [number, number, number];
+  hold: number;
   loose: boolean;
   gone: boolean;
   hits: number;
@@ -56,6 +63,16 @@ export type JuggleEvent =
   | { kind: "drop"; ball: Ball }
   | { kind: "bounce"; ball: Ball; speed: number }
   | { kind: "done"; juggles: number };
+
+function reach(b: Ball, x: number, y: number) {
+  const ax = b.x - b.vx * LAG;
+  const ay = b.y - b.vy * LAG;
+  const dx = b.vx * (LAG + LEAD);
+  const dy = b.vy * (LAG + LEAD);
+  const len = dx * dx + dy * dy;
+  const k = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+  return Math.hypot(x - ax - k * dx, y - ay - k * dy);
+}
 
 export class Juggle {
   phase: Phase = "playing";
@@ -84,15 +101,16 @@ export class Juggle {
     if (this.phase !== "playing") return null;
     const ball = this.at(x, y);
     if (!ball) return null;
-    if (ball.vy < -this.g * APEX_GRACE) {
+    if (!this.ready(ball)) {
       this.events.push({ kind: "early", ball });
       return ball;
     }
     const h = this.area.h;
     const rise = Math.max(MIN_RISE * h, ball.y - APEX * h);
+    ball.hold = 0;
     ball.vy = -Math.sqrt(2 * this.g * rise);
-    const push = ((ball.x - x) / ball.r) * KICK * h + (this.random() - 0.5) * 0.08 * h;
-    ball.vx = Math.max(-MAX_VX * h, Math.min(MAX_VX * h, ball.vx * 0.35 + push));
+    const push = ((ball.x - x) / ball.r) * KICK * h + (this.random() - 0.5) * 2 * DRIFT * h;
+    ball.vx = Math.max(-MAX_VX * h, Math.min(MAX_VX * h, ball.vx * KEEP_VX + push));
     ball.spin = this.spinFor();
     ball.hits++;
     this.juggles++;
@@ -106,13 +124,18 @@ export class Juggle {
     let bestD = Infinity;
     for (const b of this.balls) {
       if (b.loose || b.gone) continue;
-      const d = Math.hypot(x - b.x, y - b.y);
-      if (d <= b.r * HIT_REACH && d < bestD) {
+      const d = reach(b, x, y) / b.r;
+      const score = this.ready(b) ? d : d + 2 * HIT_REACH;
+      if (d <= HIT_REACH && score < bestD) {
         best = b;
-        bestD = d;
+        bestD = score;
       }
     }
     return best;
+  }
+
+  private ready(b: Ball) {
+    return b.vy >= -this.g * APEX_GRACE;
   }
 
   advance(dt: number) {
@@ -154,10 +177,11 @@ export class Juggle {
       x: Math.max(r, Math.min(right, at!)),
       y: -r,
       vx: 0,
-      vy: 0.12 * this.area.h,
+      vy: (ENTRY + 1) * r / HOLD,
       r,
       angle: [this.random() * 6.28, this.random() * 6.28, 0],
       spin: this.spinFor(),
+      hold: HOLD,
       loose: false,
       gone: false,
       hits: 0,
@@ -171,7 +195,8 @@ export class Juggle {
     const { h } = this.area;
     for (const b of this.balls) {
       if (b.gone) continue;
-      b.vy += this.g * dt * (b.loose ? LOOSE_GRAVITY : 1);
+      if (b.hold > 0 && !b.loose) b.hold -= dt;
+      else b.vy += this.g * dt * (b.loose ? LOOSE_GRAVITY : 1);
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       for (let k = 0; k < 3; k++) b.angle[k] += b.spin[k] * dt;
