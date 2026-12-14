@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import {
   profileSrc,
   setProfileSrc,
@@ -110,11 +111,31 @@ const pickSandwich = (not = -1) => {
   return not >= 0 && n >= not ? n + 1 : n;
 };
 let nextSandwich = Math.floor(Math.random() * SANDWICHES);
-export const preloadSandwich = () => void (new Image().src = sandwichSrc(nextSandwich));
+const fullSrc = (src: string) => src.replace("/images/sandwiches/", "/images/sandwiches/full/");
+const [sharp, setSharp] = createSignal<ReadonlySet<string>>(new Set());
+const fetching = new Set<string>();
+const sharpen = (src: string) => {
+  if (fetching.has(src)) return;
+  fetching.add(src);
+  const full = new Image();
+  full.onload = () => setSharp((s) => new Set(s).add(src));
+  full.src = fullSrc(src);
+};
+export const shownSrc = (src: string) => {
+  if (!isSandwich(src)) return src;
+  sharpen(src);
+  return sharp().has(src) ? fullSrc(src) : src;
+};
+export const preloadSandwich = () => {
+  const src = sandwichSrc(nextSandwich);
+  new Image().src = src;
+  sharpen(src);
+};
 
 export const SANDWICH = (): Move[] => {
   const n = nextSandwich;
   nextSandwich = pickSandwich(n);
+  preloadSandwich();
   return [{ channel: "persona", id: "sandwich", data: { name: "Sandwich", portrait: sandwichSrc(n), blurb: SANDWICH_BLURB } }];
 };
 

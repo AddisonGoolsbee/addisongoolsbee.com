@@ -5,7 +5,7 @@ import { PortraitProps } from "../secrets/spots/Props";
 import { look } from "../secrets/look";
 import { portraitCss } from "../secrets/render";
 import { portraitHidesImage } from "../features/portrait/ParticlePortrait";
-import { isSandwich } from "../utils/handlers";
+import { isSandwich, shownSrc } from "../utils/handlers";
 import { sandwichFit } from "../utils/sandwichFit";
 
 type Props = {
@@ -109,7 +109,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
               data-quad={quad() ? "" : undefined}
             >
               <img
-                src={props.src}
+                src={shownSrc(props.src)}
                 alt="Addison"
                 data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}
                 data-echo={index() > 0 && portraitHidesImage() ? "" : undefined}
@@ -148,7 +148,7 @@ const RecursiveImageStack: Component<Props> = (props) => {
                 <For each={[1, 2, 3]}>
                   {() => (
                     <img
-                      src={props.src}
+                      src={shownSrc(props.src)}
                       alt="Addison"
                       data-twin=""
                       data-portrait={index() === 0 ? (portraitHidesImage() ? "particles" : "plain") : undefined}

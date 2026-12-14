@@ -51,7 +51,7 @@ export async function typeSecret(page: Page, text: string) {
   }
 }
 
-export const SANDWICH_PORTRAIT = /^\/images\/sandwiches\/\d+\.webp$/;
+export const SANDWICH_PORTRAIT = /^\/images\/sandwiches\/(full\/)?\d+\.webp$/;
 
 export async function expectPortrait(page: Page, path: string | RegExp) {
   await expect(portraits(page).first()).toHaveAttribute("src", path);
