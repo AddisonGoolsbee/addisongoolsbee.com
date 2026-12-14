@@ -12,7 +12,7 @@ beforeAll(async () => {
 
 const songs: [string, () => Promise<() => Cue[]>, number][] = [
   ["five-moons", async () => (await import("../../src/features/jukebox/originals/five-moons")).fiveMoonsCues, 40],
-  ["saucer-lounge", async () => (await import("../../src/features/jukebox/originals/saucer-lounge")).saucerLoungeCues, 36],
+  ["saucer-lounge", async () => (await import("../../src/features/jukebox/originals/saucer-lounge")).saucerLoungeCues, 34],
   ["out-of-phase", async () => (await import("../../src/features/jukebox/originals/out-of-phase")).outOfPhaseCues, 22],
 ];
 
@@ -41,7 +41,7 @@ describe.each(songs)("%s", (id, load, busy) => {
     let stop = () => {};
     const x = await capture(() => void (stop = playCues(ui, slice).stop), 8, () => stop());
     const m = level(x);
-    console.log(id, `lufs ${m.lufs.toFixed(1)} peak ${m.peak.toFixed(1)}`);
+    console.log(id, `lufs ${m.lufs.toFixed(1)} steady ${m.steady.toFixed(1)} peak ${m.peak.toFixed(1)}`);
     expect(Math.abs(m.lufs - MUSIC)).toBeLessThan(3);
     expect(m.peak).toBeLessThan(-3);
   }, 120_000);

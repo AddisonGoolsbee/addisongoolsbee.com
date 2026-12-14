@@ -1,7 +1,7 @@
 import { cueTrack, type Cue } from "../cues";
 
 const VOLUME = 0.272;
-const LEVEL = 0.73;
+const LEVEL = 0.65;
 const BARS = 17;
 const FERMATA = 6;
 
@@ -285,7 +285,7 @@ export function saucerLoungeCues(): Cue[] {
       e += len;
       return n;
     });
-    cues.push(theremin(timed, 0.3, start === 156 ? 0.9 : 0.15));
+    cues.push(theremin(timed, 0.12, start === 156 ? 0.9 : 0.15));
   }
   return cues;
 }
