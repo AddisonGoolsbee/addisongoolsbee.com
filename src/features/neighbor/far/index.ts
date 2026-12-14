@@ -327,6 +327,7 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
     },
     attach(h) {
       hud = (h as { root: HTMLElement } | null)?.root ?? null;
+      for (const a of acts) a.attach?.();
       status();
     },
     dispose() {
