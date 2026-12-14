@@ -1,12 +1,11 @@
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import { pocket } from "../../pocket";
 import { snapshot } from "../../pocket/live";
 import { unseal } from "../places";
 import { wordUnlock } from "../words";
 import { clues, morse, spread } from "./pageChain";
+import Machine from "./Machine";
 
-export const MACHINE_PATH = "/the-machine";
 const BLINK_MS = 240;
 
 function letters(root: HTMLElement, word: string) {
@@ -144,12 +143,11 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
       <Show when={open(4) && clues()[5]}>
         <div data-testid="page-blink" data-lit={lit() ? "1" : undefined} class="mt-4 h-[3px] w-10 rounded-full bg-turquoise" style={{ opacity: lit() ? 1 : 0.08 }} />
       </Show>
-      <Show when={open(2) && clues()[3]}>
-        <p data-testid="page-machine" class="mt-3 italic text-ink/50">
-          Something useless is waiting <A class="underline" href={MACHINE_PATH}>down the hall</A>.
-        </p>
-      </Show>
-      <div data-testid="page-deep" class="h-[260vh]" />
+      <div data-testid="page-deep" class="h-[260vh] flex flex-col justify-center">
+        <Show when={open(2) && clues()[3]}>
+          <Machine />
+        </Show>
+      </div>
       <p data-testid="page-bottom" class="italic text-ink/40">
         {bottom()}
       </p>
