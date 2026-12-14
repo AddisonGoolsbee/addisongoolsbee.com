@@ -91,6 +91,7 @@ test("cube: six switches on six faces open the cage", async ({ page, play }) => 
   await g.face(one("drum"));
   expect(await justPassed()).toBe(true);
   await g.dash(one("drum"), { jumpAt: 2.3, stop: 0.5 });
+  expect(await g.walk(one("drum"), { near: 0.3, pulse: 120 })).toBe(true);
   await expect.poll(switches, { message: "the drum switch" }).toBe(2);
   await g.face(one("sOut"));
   expect(await justPassed()).toBe(true);
@@ -209,7 +210,7 @@ test("hoop: mushroom toss, beat tiles, over the rim to the lamp", async ({ page,
     await g.face(tile.at);
     await g.until((x) => {
       const ph = phase(x.t, tile.group);
-      return ph > 1 - 0.4 / P || ph < 0.5 / P;
+      return ph > 1 - 0.55 / P || ph < 0.08 / P;
     }, 6000);
     const s = await g.jumpTo(tile.at, { fast: true, lead: 0, stop: 0.7 });
     expect(s.deaths, `tile ${k}`).toBe(0);
