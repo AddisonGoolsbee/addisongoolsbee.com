@@ -422,6 +422,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
 
   let flare = 0;
   let chimeIn = 0;
+  let skimDust = 0;
   const touched = new Set<Body>();
   let glintBeat = -1;
   let glintOn: Body | null = null;
@@ -1135,9 +1136,18 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     view.moonlet.position.lerpVectors(physics.moonletBody.previous.position, physics.moonletBody.position, world.alpha);
     chimeIn -= dt;
     const near = physics.moonletBody.position.distanceTo(camera.position);
-    if (chimeIn <= 0 && near < 30) {
-      chimeIn = 1.4;
-      sound.chime(physics.moonletBody.position, 1 - near / 30);
+    if (chimeIn <= 0 && near < CHIME_RANGE) {
+      const k = 1 - near / CHIME_RANGE;
+      chimeIn = 1.4 - 1.1 * k;
+      sound.chime(physics.moonletBody.position, k);
+    }
+    const skim = view.moonlet.position.length() - surfaceRadius(normalize(a(view.moonlet.position)));
+    view.moonletShade.place(view.moonlet.position, MOONLET.radius * (0.9 + 0.08 * skim), 0.5 * (1 - smooth(2.2, 7, skim)));
+    skimDust -= dt;
+    if (skim < 2.4 && skimDust <= 0 && !reducedMotion) {
+      skimDust = 0.12;
+      const up = normalize(a(view.moonlet.position));
+      dust.emit(scale(up, surfaceRadius(up)), up, 3, 0.7, 0.45, [0.03, 0.06]);
     }
     const beat = Math.floor(time / GLINT_EVERY);
     if (beat !== glintBeat) {
@@ -1493,6 +1503,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       if (import.meta.env.DEV && (window as unknown as { __moon?: unknown }).__moon === probe) delete (window as unknown as { __moon?: unknown }).__moon;
       dust.dispose();
       prints.dispose();
+      view.moonletShade.dispose();
       disposeScene(scene);
     },
   };

@@ -10,9 +10,9 @@ import { buildShoal } from "./scene/shoal";
 import { buildLoft, buildRope, buildRopeFoot } from "./scene/loft";
 import { buildStage } from "./finds/stage";
 import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, buildPlaque, plant, plaqueTexture, plinth, rockGeometry, withHull } from "./scene/props";
-import { createDust, createPrints } from "./scene/effects";
+import { createDust, createFurrow, createPrints, createShade } from "./scene/effects";
 import { mix, shade, sparkTexture, toon } from "./scene/look";
-import { MOONLET, MOONLET_SIDE } from "./moonlet";
+import { MOONLET, MOONLET_SIDE, orbitCenter } from "./moonlet";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
 export const HOME = { radius: 1.1, wait: 1.4 };
@@ -215,8 +215,13 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const trail = createPrints(90, 0.7, surface, tones);
   scene.add(prints.mesh, trail.mesh);
   layTrail(trail.add);
+  const moonletShade = createShade(surface);
+  const track = Array.from({ length: 93 }, (_, i) => orbitCenter(((i - 46) / 46) * MOONLET.width * 1.25));
+  const furrow = createFurrow(surface, track, 1.3, [0.02, 0.027, 0.06]);
+  furrow.material.opacity = 0.32;
+  scene.add(moonletShade.mesh, furrow);
 
-  return { scene, surface, trail, glint, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
+  return { scene, surface, trail, glint, moonletShade, furrow, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => boolean) {
