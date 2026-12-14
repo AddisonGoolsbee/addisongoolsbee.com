@@ -183,6 +183,31 @@ abstract class Source extends Node {
   }
 }
 
+const TABLE = 4096;
+const tables = new Map<string, Float32Array>();
+const series = (type: "square" | "sawtooth", n: number) => {
+  const t = new Float32Array(TABLE + 1);
+  for (let h = 1; h <= n; h++) {
+    const b = type === "square" ? (h % 2 ? 4 / (h * Math.PI) : 0) : ((h % 2 ? 2 : -2) / (h * Math.PI));
+    if (b) for (let k = 0; k <= TABLE; k++) t[k] += b * Math.sin((2 * Math.PI * h * k) / TABLE);
+  }
+  return t;
+};
+const scales = new Map<string, number>();
+// Chrome builds saw and square from harmonics below Nyquist and scales every range by the peak of the full 2048 harmonic table.
+function wave(type: "square" | "sawtooth", f: number, sr: number) {
+  const n = Math.max(1, Math.min(2048, Math.floor(sr / 2 / Math.max(f, 1))));
+  const band = Math.max(1, Math.floor(2 ** (Math.floor(Math.log2(n) * 3) / 3)));
+  const key = `${type}:${band}`;
+  let t = tables.get(key);
+  if (!t) {
+    if (!scales.has(type)) scales.set(type, 1 / Math.max(...series(type, 2048).map(Math.abs)));
+    t = series(type, band).map((v) => v * scales.get(type)!);
+    tables.set(key, t);
+  }
+  return t;
+}
+
 class Oscillator extends Source {
   type: OscillatorType = "sine";
   frequency: Param;
@@ -202,11 +227,16 @@ class Oscillator extends Source {
     const out = new Float32Array(BLOCK);
     this.frequency.block(t0, sr, this.f);
     this.detune.block(t0, sr, this.d);
+    const table = this.type === "square" || this.type === "sawtooth" ? wave(this.type, Math.abs(this.f[0] * 2 ** (this.d[0] / 1200)), sr) : null;
     for (let i = 0; i < BLOCK; i++) {
       const t = t0 + i / sr;
       if (!this.live(t)) continue;
       const p = this.phase;
-      out[i] = this.type === "square" ? (p < 0.5 ? 1 : -1) : this.type === "sawtooth" ? 2 * p - 1 : this.type === "triangle" ? 1 - 4 * Math.abs(p - 0.5) : Math.sin(2 * Math.PI * p);
+      if (table) {
+        const x = p * TABLE;
+        const k = Math.floor(x);
+        out[i] = table[k] + (table[k + 1] - table[k]) * (x - k);
+      } else out[i] = this.type === "triangle" ? 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5) : Math.sin(2 * Math.PI * p);
       this.phase = (p + (this.f[i] * 2 ** (this.d[i] / 1200)) / sr) % 1;
       if (this.phase < 0) this.phase += 1;
     }

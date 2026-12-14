@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { siteAudio } from "../../engine/audio/context";
 
 const SILENT = { clack() {}, ping() {}, thud(_: number) {}, tick() {}, crack() {}, whoosh() {}, close() {} };
@@ -17,6 +18,7 @@ export function createSound() {
 
   const envelope = (at: number, peak: number, attack: number, decay: number) => {
     const g = ctx.createGain();
+    g.gain.value = 0;
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(peak, at + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
@@ -27,10 +29,11 @@ export function createSound() {
   const tone = (type: OscillatorType, f0: number, f1: number, peak: number, decay: number, at = ctx.currentTime) => {
     const osc = ctx.createOscillator();
     osc.type = type;
+    osc.frequency.value = f0;
     osc.frequency.setValueAtTime(f0, at);
     osc.frequency.exponentialRampToValueAtTime(f1, at + decay);
     osc.connect(envelope(at, peak, 0.004, decay));
-    osc.start(at);
+    osc.start(quantumStart(ctx, at));
     osc.stop(at + decay + 0.05);
   };
 

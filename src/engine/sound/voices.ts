@@ -1,3 +1,5 @@
+import { quantumStart } from "../audio/oscillator";
+
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
 
 function noiseOf(ctx: BaseAudioContext) {
@@ -18,6 +20,7 @@ const QUIET = 0.0001;
 
 function env(ctx: BaseAudioContext, out: AudioNode, t: number, peak: number, attack: number, decay: number) {
   const g = ctx.createGain();
+  g.gain.value = 0;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(QUIET, t + attack + decay);
@@ -29,9 +32,10 @@ function env(ctx: BaseAudioContext, out: AudioNode, t: number, peak: number, att
 function osc(ctx: BaseAudioContext, type: OscillatorType, f: number, t: number, end: number, to?: number, glide = end - t) {
   const o = ctx.createOscillator();
   o.type = type;
+  o.frequency.value = f;
   o.frequency.setValueAtTime(f, t);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + glide);
-  o.start(t);
+  o.start(quantumStart(ctx, t));
   o.stop(end + 0.02);
   return o;
 }

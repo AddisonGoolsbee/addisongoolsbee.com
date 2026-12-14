@@ -1,3 +1,4 @@
+import { quantumStart } from "../../../../engine/audio/oscillator";
 import { play } from "../../../../engine/sound";
 
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -14,6 +15,7 @@ function noise(ctx: BaseAudioContext) {
 
 function env(ctx: BaseAudioContext, out: AudioNode, t: number, peak: number, attack: number, decay: number) {
   const g = ctx.createGain();
+  g.gain.value = 0;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
@@ -24,10 +26,11 @@ function env(ctx: BaseAudioContext, out: AudioNode, t: number, peak: number, att
 function tone(ctx: BaseAudioContext, out: AudioNode, t: number, type: OscillatorType, f0: number, f1: number, gain: number, dur: number) {
   const o = ctx.createOscillator();
   o.type = type;
+  o.frequency.value = f0;
   o.frequency.setValueAtTime(f0, t);
   if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   o.connect(env(ctx, out, t, gain, 0.004, dur));
-  o.start(t);
+  o.start(quantumStart(ctx, t));
   o.stop(t + dur + 0.05);
   return t + dur + 0.05;
 }

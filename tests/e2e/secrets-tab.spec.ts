@@ -8,7 +8,7 @@ test("the hidden secrets tab swaps the blurb for the secrets guide and back", as
   await tab.click();
   await expect(blurb(page)).toContainText("Nice job finding this!");
   await expect(blurb(page)).toContainText("try typing 'bicycle man'");
-  await expect(blurb(page)).toContainText("Put the site back to normal with 'normalize'. Your finds stay put.");
+  await expect(blurb(page)).toContainText("Put the site back to normal with 'tidy'. Your finds stay put.");
   await expect(blurb(page).getByText("Secrets", { exact: true })).toBeVisible();
   await expect(blurb(page).getByText("garbfpamfrlms")).toBeAttached();
   await expect(nameEl(page)).toHaveCount(0);

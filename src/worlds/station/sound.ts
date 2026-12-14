@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 
 export type Cue =
@@ -143,6 +144,7 @@ export class StationSound {
 
   private env(at: number, peak: number, attack: number, decay: number) {
     const g = this.ctx!.createGain();
+    g.gain.value = 0;
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(peak, at + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
@@ -169,10 +171,11 @@ export class StationSound {
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = from;
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(to, t + attack + decay);
     o.connect(this.env(t, peak, attack, decay));
-    o.start(t);
+    o.start(quantumStart(ctx, t));
     o.stop(t + attack + decay + 0.05);
   }
 

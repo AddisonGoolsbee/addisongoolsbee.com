@@ -48,15 +48,19 @@ export function wearSpeedClapper() {
   showMoves(PERSONA);
 }
 
+const wearing = () => currentLooks().persona.some((e) => e.id === SPEED_CLAPPER);
+
 createRoot(() =>
   createEffect(
     on(speedClapperUnlocked, (unlocked, was) => {
-      if (unlocked && localStorage.getItem(OFF_STORE) === null && !currentLooks().persona.some((e) => e.id === SPEED_CLAPPER)) showMoves(PERSONA);
-      if (!unlocked && was) hideMoves(PERSONA);
+      const off = localStorage.getItem(OFF_STORE) !== null;
+      if (unlocked && !off && !wearing()) showMoves(PERSONA);
+      if ((unlocked && off && wearing()) || (!unlocked && was)) hideMoves(PERSONA);
     }),
   ),
 );
 window.addEventListener(RESET_EVENT, () => speedClapperUnlocked() && localStorage.setItem(OFF_STORE, "on"));
+window.addEventListener("storage", (e) => e.key === OFF_STORE && e.newValue !== null && wearing() && hideMoves(PERSONA));
 onClap(clap);
 
 if (import.meta.env.DEV) {

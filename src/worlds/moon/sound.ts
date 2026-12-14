@@ -1,3 +1,4 @@
+import { quantumStart } from "../../engine/audio/oscillator";
 import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 import { sfx } from "../../engine/sound";
 import { heard } from "../../features/jukebox/songs";
@@ -41,6 +42,7 @@ export function createSound() {
   };
 
   const envelope = (gain: GainNode, at: number, peak: number, attack: number, decay: number) => {
+    gain.gain.value = 0;
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(peak, at + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
@@ -75,12 +77,13 @@ export function createSound() {
     const t = ctx.currentTime + 0.005 + delay;
     const o = ctx.createOscillator();
     o.type = type;
+    o.frequency.value = from;
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(toHz, t + decay);
     const g = ctx.createGain();
     envelope(g, t, peak, 0.006, decay);
     o.connect(g).connect(to);
-    o.start(t);
+    o.start(quantumStart(ctx, t));
     o.stop(t + decay + 0.05);
   };
 

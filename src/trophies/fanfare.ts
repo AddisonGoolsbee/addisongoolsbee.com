@@ -1,3 +1,4 @@
+import { quantumStart } from "../engine/audio/oscillator";
 import { play } from "../engine/sound";
 import { hz } from "../engine/sound/scale";
 import { voices } from "../engine/sound/voices";
@@ -5,6 +6,7 @@ import { voices } from "../engine/sound/voices";
 function horn(ctx: AudioContext, out: AudioNode, t: number, f: number, gain: number, hold: number) {
   const end = t + hold + 0.5;
   const g = ctx.createGain();
+  g.gain.value = 0;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(gain, t + 0.025);
   g.gain.setTargetAtTime(gain * 0.7, t + 0.06, 0.08);
@@ -19,11 +21,12 @@ function horn(ctx: AudioContext, out: AudioNode, t: number, f: number, gain: num
   for (const d of [-5, 5]) {
     const o = ctx.createOscillator();
     o.type = "sawtooth";
+    o.frequency.value = f * 0.985;
     o.frequency.setValueAtTime(f * 0.985, t);
     o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
     o.detune.value = d;
     o.connect(lp);
-    o.start(t);
+    o.start(quantumStart(ctx, t));
     o.stop(end);
   }
   return end;

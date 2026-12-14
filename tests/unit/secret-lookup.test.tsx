@@ -68,17 +68,17 @@ describe("typed secret lookup", () => {
   });
 
   it("only matches the whole buffer typed since it was last cleared", async () => {
-    typeKeys("xyznormalize");
+    typeKeys("xyztidy");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reset).not.toHaveBeenCalled();
     press("Enter");
-    typeKeys("normalize");
+    typeKeys("tidy");
     await vi.waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
-    expect(currentDecoderSecret()).toBe("addisongoolsbee-normalize");
+    expect(currentDecoderSecret()).toBe("addisongoolsbee-tidy");
   });
 
   it("does not unlock anything for other words", async () => {
-    typeKeys("normalizx");
+    typeKeys("tidx");
     typeKeys("bicycle mat");
     await new Promise((resolve) => setTimeout(resolve, 50));
     for (const mock of Object.values(handlers)) expect(mock).not.toHaveBeenCalled();
@@ -87,26 +87,26 @@ describe("typed secret lookup", () => {
 
   it("ignores ctrl and meta chords, named keys and a leading space", async () => {
     press(" ");
-    press("n", { ctrlKey: true });
-    press("n", { metaKey: true });
+    press("t", { ctrlKey: true });
+    press("t", { metaKey: true });
     press("Shift");
-    typeKeys("ormalize");
+    typeKeys("idy");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reset).not.toHaveBeenCalled();
   });
 
   it("backspace removes the last character before matching", async () => {
-    typeKeys("normalizxe");
+    typeKeys("tidxy");
     press("Backspace");
     press("Backspace");
-    typeKeys("e");
+    typeKeys("y");
     await vi.waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
   });
 
   it("escape clears what was typed", async () => {
-    typeKeys("norm");
+    typeKeys("ti");
     press("Escape");
-    typeKeys("alize");
+    typeKeys("dy");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reset).not.toHaveBeenCalled();
   });
@@ -114,7 +114,7 @@ describe("typed secret lookup", () => {
   it("ignores keys typed into editable fields", async () => {
     const input = document.body.appendChild(document.createElement("input"));
     input.focus();
-    [..."normalize"].forEach((key) =>
+    [..."tidy"].forEach((key) =>
       input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })),
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -132,7 +132,7 @@ describe("typed secret lookup", () => {
 
   it("ignores input events from other fields", async () => {
     const input = document.body.appendChild(document.createElement("input"));
-    input.value = "normalize";
+    input.value = "tidy";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reset).not.toHaveBeenCalled();
