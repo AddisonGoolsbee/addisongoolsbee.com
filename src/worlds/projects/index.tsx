@@ -166,11 +166,14 @@ const Projects: Component<{ stage: FlatStage }> = (props) => {
       pin(page, true);
       const q = w.homeQuad();
       pinned = true;
-      page.style.zIndex = "-1";
+      page.style.opacity = "0";
+      page.style.willChange = "transform, opacity";
       place(q.quad, q.front);
       w.pin(true);
+      const decoded = Promise.all(Array.from(home.querySelectorAll("img"), (img) => img.decode().catch(() => undefined)));
       for (let i = 0; i < 3; i++) await frame();
-      page.style.zIndex = "1";
+      await decoded;
+      page.style.opacity = "";
       if (!stage.leaving()) return;
       if (!(await w.travel("page", TRIP_MS))) return;
       pinned = false;
