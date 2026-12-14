@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { wallOf } from "../../src/features/juggle/area";
-import { addAt, APEX, GRAVITY, HOLD, Juggle, rng, type Area } from "../../src/features/juggle/engine";
+import { addAt, APEX, CATCH_LINE, GRAVITY, HOLD, Juggle, rng, type Area, type Ball } from "../../src/features/juggle/engine";
 
 const area = (w = 600, h = 900): Area => ({ w, h, wall: () => w });
 const fresh = (seed = 7, x = 300) => new Juggle(area(), 40, seed, x);
@@ -75,21 +75,55 @@ describe("juggle engine", () => {
   });
 
   test("more balls arrive on a widening schedule with no cap", () => {
-    expect([1, 2, 3, 4].map(addAt)).toEqual([10, 40, 150, 1000]);
+    expect([1, 2, 3, 4].map(addAt)).toEqual([3, 25, 60, 120]);
     const gaps = Array.from({ length: 30 }, (_, i) => addAt(i + 2) - addAt(i + 1));
     for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeGreaterThan(gaps[i - 1]);
   });
 
-  test("the juggle that reaches the threshold adds a ball from the top", () => {
+  test("the second ball comes in on the third juggle, from the top", () => {
     const g = fresh();
     g.drain();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 3; i++) {
       const b = fallTo(g, 700);
       g.hit(b.x, b.y);
     }
     expect(g.balls).toHaveLength(2);
     expect(g.balls[1].y).toBeLessThan(0);
-    expect(kinds(g)).toEqual([...Array(10).fill("juggle"), "add"]);
+    expect(kinds(g)).toEqual([...Array(3).fill("juggle"), "add"]);
+  });
+
+  test("a new ball reaches the catch line apart from every other ball and inside the area", () => {
+    const line = CATCH_LINE * 900;
+    const arrival = (g: Juggle, { y, vy, hold }: Ball) => {
+      let t = 0;
+      while (!(vy > 0 && y >= line)) {
+        if (hold > 0) hold -= 1 / 240;
+        else vy += g.g / 240;
+        y += vy / 240;
+        t += 1 / 240;
+      }
+      return t;
+    };
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = fresh(seed, 120 + seed * 15);
+      while (g.balls.length < 5) {
+        const low = g.balls.filter((b) => !b.gone && b.vy >= 0 && b.hold <= 0).sort((a, c) => c.y - a.y)[0];
+        if (low && low.y >= 700) {
+          const before = g.balls.length;
+          g.hit(low.x, low.y);
+          if (g.balls.length > before) {
+            const added = g.balls.at(-1)!;
+            expect(added.x).toBeGreaterThanOrEqual(added.r);
+            expect(added.x + added.r).toBeLessThanOrEqual(600);
+            const mine = arrival(g, added);
+            const others = g.balls.slice(0, -1).filter((b) => !b.gone).map((b) => arrival(g, b));
+            expect(Math.min(...others.map((t) => Math.abs(t - mine)))).toBeGreaterThan(0.3);
+          }
+        }
+        g.advance(1 / 120);
+        expect(g.phase).toBe("playing");
+      }
+    }
   });
 
   test("a new ball eases into view and only starts falling after a short hold", () => {
@@ -115,7 +149,7 @@ describe("juggle engine", () => {
     const g = fresh();
     const b = fallTo(g, 700);
     g.hit(b.x, b.y);
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 2; i++) {
       const c = fallTo(g, 700);
       g.hit(c.x, c.y);
     }
@@ -123,12 +157,12 @@ describe("juggle engine", () => {
     Object.assign(rising, { x: 200, y: 500, vx: 0, vy: -600 });
     Object.assign(falling, { x: 260, y: 500, vx: 0, vy: 300, hold: 0 });
     expect(g.hit(225, 500)).toBe(falling);
-    expect(g.juggles).toBe(11);
+    expect(g.juggles).toBe(4);
   });
 
   test("dropping one ball makes every other one loose, unclickable and falling, then the run ends", () => {
     const g = fresh();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 3; i++) {
       const b = fallTo(g, 700);
       g.hit(b.x, b.y);
     }
