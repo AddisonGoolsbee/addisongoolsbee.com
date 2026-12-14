@@ -454,6 +454,42 @@ function pouchInPouch(): Model {
   return { root: g, tick: (t) => void (inner.rotation.y = -t * 2) };
 }
 
+function cookie(at: [number, number, number], rot: [number, number, number]) {
+  const dough = mesh(new CylinderGeometry(0.27, 0.27, 0.08, 10), mat("#d39a5a", { rough: 0.95 }));
+  const chips = [0, 1, 2, 3, 4].map((i) => mesh(new BoxGeometry(0.06, 0.03, 0.06), mat("#4a2a17"), [Math.cos(i * 2.4) * 0.15, 0.05, Math.sin(i * 2.4) * 0.15]));
+  const g = group(dough, ...chips);
+  g.position.set(...at);
+  g.rotation.set(...rot);
+  return g;
+}
+
+function cookieJar() {
+  const profile = [
+    [0.02, -0.62],
+    [0.46, -0.62],
+    [0.56, -0.52],
+    [0.58, 0.18],
+    [0.48, 0.34],
+    [0.4, 0.4],
+    [0.4, 0.5],
+  ].map(([x, y]) => new Vector2(x, y));
+  const glass = mesh(new LatheGeometry(profile, 12), mat("#d8f0ff", { opacity: 0.28, rough: 0.1, side: true }));
+  const lid = mesh(new CylinderGeometry(0.45, 0.45, 0.12, 12), mat(C.berry), [0, 0.56, 0]);
+  const knob = mesh(new IcosahedronGeometry(0.11, 1), mat(C.berry), [0, 0.7, 0]);
+  const cookies = [cookie([0, -0.54, 0], [0, 0, 0]), cookie([0.05, -0.44, 0.04], [0.15, 0, 0.1]), cookie([-0.04, -0.33, -0.02], [-0.25, 0, 0.3]), cookie([0.08, -0.2, 0.05], [0.5, 0, -0.2])];
+  return group(glass, lid, knob, ...cookies);
+}
+
+function testPage() {
+  const sheet = mesh(new BoxGeometry(0.9, 1.2, 0.02), mat(C.cream));
+  const header = mesh(new BoxGeometry(0.42, 0.1, 0.01), mat("#2a2f8f"), [0, 0.48, 0.015]);
+  const inks = ["#00b7eb", "#ff2bd6", "#ffe600", "#1a1a1a", "#ff3030", "#30c030", "#2040d0"];
+  const strips = inks.map((c, i) => mesh(new BoxGeometry(0.7, 0.07, 0.01), mat(c), [0, 0.28 - i * 0.09, 0.015]));
+  const g = group(sheet, header, ...strips);
+  g.rotation.z = 0.12;
+  return g;
+}
+
 function generic(spec: ModelSpec): Model {
   const geos: Record<ModelSpec["shape"], () => BufferGeometry> = {
     gem: () => new OctahedronGeometry(0.6, 0),
@@ -497,6 +533,8 @@ const BUILDERS: Record<string, () => Model> = {
   "polished-sky": sparkle,
   "pocket-universe": miniUniverse,
   "all-the-way-down": pouchInPouch,
+  "cookie-jar": () => plain(cookieJar()),
+  "test-page": () => plain(testPage(), true),
 };
 
 export function buildModel(model: string | ModelSpec): Model {

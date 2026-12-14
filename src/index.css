@@ -380,6 +380,23 @@ html[data-alt] .alt-show {
   transform: translateX(100%);
 }
 
+html[data-moon-stolen="1"] canvas[data-testid="moon"] {
+  scale: 0.35;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+::highlight(page-letters) {
+  color: #115e59;
+  background-color: rgb(47 198 179 / 0.3);
+}
+
 .scrollbar-custom {
   --thumb: color-mix(in srgb, var(--c-ink) 28%, transparent);
   scrollbar-width: thin;

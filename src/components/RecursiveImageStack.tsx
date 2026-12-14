@@ -17,6 +17,8 @@ type Props = {
 
 type Box = { left: number; top: number; width: number; height: number };
 
+const TRIPLE_TAP_MS = 900;
+
 const pageTop = (el: HTMLElement) => {
   let top = 0;
   for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) top += at.offsetTop;
@@ -56,38 +58,45 @@ const RecursiveImageStack: Component<Props> = (props) => {
     return `width: ${f.width.toFixed(1)}px; height: ${f.height.toFixed(1)}px; margin-bottom: ${f.lift.toFixed(1)}px;`;
   };
 
-  const handleTripleTap = () => {
-    const now = Date.now();
-    if (!(handleTripleTap as any).taps) (handleTripleTap as any).taps = [];
-    const taps: number[] = (handleTripleTap as any).taps;
-    while (taps.length && now - taps[0] > 500) taps.shift();
-    taps.push(now);
-
-    if (taps.length >= 3) {
-      setShowInput(!showInput());
-      (handleTripleTap as any).taps = [];
-      setTimeout(() => document.getElementById("secret-input")?.focus(), 0);
-    }
+  let input!: HTMLInputElement;
+  const taps: number[] = [];
+  const onMoon = (t: Touch) => {
+    const r = document.querySelector('canvas[data-testid="moon"]')?.getBoundingClientRect();
+    return !!r && t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
+  };
+  const handleTripleTap = (e: TouchEvent) => {
+    if (onMoon(e.changedTouches[0])) return;
+    while (taps.length && e.timeStamp - taps[0] > TRIPLE_TAP_MS) taps.shift();
+    taps.push(e.timeStamp);
+    if (taps.length < 3) return;
+    taps.length = 0;
+    e.preventDefault();
+    setShowInput(true);
+    input.focus();
   };
 
   return (
     <div ref={(el) => fo.observe(el)} class="relative w-full h-full select-none flex items-end" data-landed={landed() ? "" : undefined} onTouchEnd={handleTripleTap}>
-      <Show when={showInput()}>
-        <div class="absolute top-80 inset-0 flex items-center justify-center z-30">
-          <input
-            id="secret-input"
-            type="text"
-            class="w-3/4 bg-moonlit-hi text-ink font-semibold placeholder:text-muted px-4 py-2.5 rounded-full border-0 focus:ring-2 focus:ring-gold"
-            placeholder="Type secret here..."
-            onBlur={() => setShowInput(false)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                (e.target as HTMLInputElement).value = "";
-              }
-            }}
-          />
-        </div>
-      </Show>
+      <div class="absolute top-80 inset-0 flex items-center justify-center z-30" classList={{ invisible: !showInput() }}>
+        <input
+          ref={input}
+          id="secret-input"
+          type="text"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck={false}
+          class="w-3/4 bg-moonlit-hi text-ink font-semibold placeholder:text-muted px-4 py-2.5 rounded-full border-0 focus:ring-2 focus:ring-gold"
+          placeholder="Type secret here..."
+          onBlur={(e) => {
+            e.currentTarget.value = "";
+            setShowInput(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.value = "";
+          }}
+        />
+      </div>
       <For each={Array(stackFrame() ? Math.max(recursionLevel(), 0) + 1 : 1)}>
         {(_, index) => {
           const delay = () => `animation-delay: ${copyDelay(index(), recursionLevel()).toFixed(3)}s;`;

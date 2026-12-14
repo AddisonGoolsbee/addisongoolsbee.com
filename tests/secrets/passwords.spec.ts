@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test, expect, readProbe } from "../support/fixtures";
 import { expectPortrait, SANDWICH_PORTRAIT, nameEl, openHome, typeSecret } from "../support/site";
-import { secretHashes } from "../support/secretHashes";
+import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { sha256 } from "../../src/utils/cryptography";
 import type { Page } from "@playwright/test";
 
@@ -20,6 +20,10 @@ function passwordFor(hash: string): string {
   }
   return password;
 }
+
+const after = new Map(
+  [...readFileSync(secretsSourcePath, "utf8").matchAll(/hash:\s*"([0-9a-f]{64})",\s*id:\s*"[^"]+",\s*after:\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]),
+);
 
 const TRANSIENT = new Set(["secret-typing-text", "secret-unlock-pulse"]);
 
@@ -56,18 +60,23 @@ for (const hash of secretHashes) {
     const password = passwordFor(hash);
     expect(await sha256(password.toLowerCase().replace(/\s+/g, "")), `${PASSWORDS_FILE} entry for ${hash} does not hash to it`).toBe(hash);
 
+    const before = after.get(hash);
+    if (before) await page.addInitScript((id) => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: [`word:${id}`], held: null })), before);
     await openHome(page);
     await nameEl(page).click();
     await expect(nameEl(page)).toHaveText("Sandwich");
     await expectPortrait(page, SANDWICH_PORTRAIT);
     await expectSettled(page);
-    const before = await observableState(page);
+    const settled = await observableState(page);
 
     await typeSecret(page, password);
     await expect(page.getByTestId("secret-unlock-pulse"), "the unlock did not fire").toBeAttached();
     await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
     await expect.poll(async () => (await readProbe(page)).cryptoInFlight, { timeout: 15_000 }).toBe(0);
     expect((await readProbe(page)).cryptoFailures, "decryption failed").toEqual([]);
-    await expect.poll(() => observableState(page), { message: "nothing observable changed", timeout: 15_000 }).not.toBe(before);
+    await expect.poll(() => observableState(page), { message: "nothing observable changed", timeout: 15_000 }).not.toBe(settled);
+    await page.waitForTimeout(300);
+    const start = page.getByTestId("blurb-start");
+    if (await start.count()) expect((await start.textContent())!.startsWith("Howdy!"), "the blurb does not start with Howdy!").toBe(true);
   });
 }

@@ -46,6 +46,9 @@ import { createUvView } from "./uvView";
 import { SIGHT } from "../ringline/routes";
 import { buildSight } from "../ringline/sight";
 
+const SATELLITE = "satellite";
+const SATELLITE_LAPS = 3;
+
 export type Mode = "intro" | "play" | "scope" | "launch";
 
 export interface HudState {
@@ -901,6 +904,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     pocket.at(PLACE.cube, round);
     if (round && !orbited) pocket.use(true);
     orbited = round;
+    if (area === "cube" && orbitWalk > Math.PI * 2 * SATELLITE_LAPS && !pocket.found(SATELLITE)) pocket.unlock(SATELLITE);
     pocket.at(PLACE.robot, tinker.assembled && !tinker.awake && aimed("tinker"));
     pocket.at(VENDING_PLACE, aimed("vending"));
     if (area === "cube" && c.grounded && floor && !moonOn && visit(tour, floor)) {

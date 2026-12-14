@@ -57,9 +57,9 @@ test("clicking the goose plays his honk, one per click", async ({ page }) => {
   await meetTheGoose(page);
   const before = await honks(page);
   const box = (await portraits(page).first().boundingBox())!;
-  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6, { delay: 80 });
   await expect.poll(() => honks(page)).toBe(before + 1);
-  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6, { delay: 80 });
   await expect.poll(() => honks(page)).toBe(before + 2);
 });
 

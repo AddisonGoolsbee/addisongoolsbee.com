@@ -23,6 +23,7 @@ const norm = (w) => w?.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const sealed = {};
 const byWord = {};
 for (const [place, p] of Object.entries(payloads)) {
+  if (p.template?.blurb && !p.template.blurb.startsWith("Howdy!")) throw new Error(`${place} blurb must start with Howdy!`);
   const word = p.word && (p.raw ? words[p.word]?.trim().toLowerCase() : norm(words[p.word]));
   const cap = word && word.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
   const plain = p.template ? word && JSON.stringify(p.template).replaceAll("{word}", word).replaceAll("{Word}", cap) : p.word ? word : p.text;

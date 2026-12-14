@@ -2,6 +2,7 @@ import { pocket } from "../pocket";
 import type { ItemDef } from "../pocket/types";
 import { showMoves, toggleMoves, type Move, type ParticleMode } from "./look";
 import { setBlurbType, setPartyModeActive } from "../utils/state";
+import { showSecretMessage } from "../utils/handlers";
 
 const UNSTYLED_MS = 6000;
 
@@ -21,7 +22,7 @@ function unstyled() {
 const none = () => {};
 
 export const WORDS: Record<string, () => void> = {
-  moon: none,
+  moon: () => showSecretMessage("The moon noticed."),
   vault: none,
   arcade: none,
   galaxy: none,
@@ -53,6 +54,8 @@ export const WORDS: Record<string, () => void> = {
   squircle: flip({ channel: "filter", id: "squircle" }),
   unstyled,
   "spare-key": () => void pocket.give("spare-key"),
+  "test-page": () => void pocket.give("test-page"),
+  "steal-moon": () => void import("./spots/stealMoon").then((m) => m.stealMoon()),
   choir: flip({ channel: "marks", id: "choir" }),
   commits: stars("commits"),
   segments: flip({ channel: "name", id: "segments" }),
@@ -77,8 +80,9 @@ export const WORDS: Record<string, () => void> = {
     ]);
     setPartyModeActive(true);
   },
-  ...Object.fromEntries(["chad", "mad", "glad", "grad", "plad", "dad", "sad", "troll"].map((id) => [`cast-${id}`, () => void import("./spots/cast").then((m) => m.persona(id as never))])),
-  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`cookie-${n}`, () => void import("./spots/chains").then((m) => m.cookie(n))])),
+  ...Object.fromEntries(["chad", "mad", "glad", "grad", "plad", "dad", "sad", "troll", "rad", "quad"].map((id) => [`cast-${id}`, () => void import("./spots/cast").then((m) => m.persona(id as never))])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`cookie-${n}`, () => void import("./spots/chains").then((m) => m.cookie(n))])),
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`page-${n}`, () => void import("./spots/pageChain").then((m) => m.page(n))])),
   ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [n ? `name-${n}` : "my-name-is", () => void import("./spots/chains").then((m) => m.name(n))])),
 };
 
@@ -132,6 +136,8 @@ const NAMES: Record<string, string> = {
   squircle: "App Icon",
   unstyled: "No Styles",
   "spare-key": "Copied Key",
+  "test-page": "Test Print",
+  "steal-moon": "Shrink Ray",
   choir: "Star Choir",
   commits: "Commit Stars",
   segments: "Digital",
@@ -150,6 +156,8 @@ const NAMES: Record<string, string> = {
   "cast-dad": "The Dad One",
   "cast-sad": "The Sad One",
   "cast-troll": "The Better Goolsbee",
+  "cast-rad": "The Rad One",
+  "cast-quad": "All Four",
   belly: "Blackmail",
   spectrogram: "Seen, Not Heard",
   skein: "Migration",
@@ -158,7 +166,15 @@ const NAMES: Record<string, string> = {
   "cookie-2": "Second Cookie",
   "cookie-3": "Third Cookie",
   "cookie-4": "Fourth Cookie",
-  "cookie-5": "Last Cookie",
+  "cookie-5": "Fifth Cookie",
+  "cookie-6": "Sixth Cookie",
+  "cookie-7": "Seventh Cookie",
+  "cookie-8": "Last Cookie",
+  "page-1": "Bottom of the Page",
+  "page-2": "Sideways",
+  "page-3": "Useless Machine",
+  "page-4": "Between the Lines",
+  "page-5": "Blinking",
   "my-name-is": "Hi, My Name Is",
   "name-1": "Who?",
   "name-2": "What?",
@@ -179,4 +195,11 @@ export const SPARE_KEY: ItemDef = {
   model: { shape: "shard", color: "#d9a35b", accent: "#fff1c9" },
 };
 
-pocket.register({ items: [SPARE_KEY] });
+export const TEST_PAGE: ItemDef = {
+  id: "test-page",
+  name: "Test Page",
+  blurb: "Every ink, every line width, version 5.1. Nothing jammed.",
+  model: "test-page",
+};
+
+pocket.register({ items: [SPARE_KEY, TEST_PAGE] });

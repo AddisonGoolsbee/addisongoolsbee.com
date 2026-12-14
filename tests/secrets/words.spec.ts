@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { blurb, nameEl, navButton, openHome, portraits, typeSecret } from "../support/site";
+import { blurb, nameEl, navButton, openHome, portraits, typeSecret, waitForEntrance } from "../support/site";
 import { secretHashes, secretsSourcePath } from "../support/secretHashes";
 import { candidates, normalize } from "../../src/secrets/spell";
 import { sha256 } from "../../src/utils/cryptography";
+import { decode } from "../support/cookieDecode";
 
 const passwordsPath = resolve(__dirname, "..", "passwords.local.json");
 const words: Record<string, string> = existsSync(passwordsPath) ? JSON.parse(readFileSync(passwordsPath, "utf8")) : {};
@@ -37,6 +38,7 @@ const QWERTY = "qwertyuiop[]asdfghjkl;'zxcvbnm,./";
 const DVORAK = "',.pyfgcrl/=aoeuidhtns-;qjkxbmwvz";
 const onDvorak = (w: string) => [...normalize(w)].map((c) => QWERTY[DVORAK.indexOf(c)] ?? c).join("");
 
+const shows = (el: Locator, w: string) => expect.poll(async () => (await el.textContent()) === w, { message: "it does not show the expected word" }).toBe(true);
 const bottomMessage = (page: Page) => page.locator('div[role="status"]');
 const heldKeys = (page: Page) => page.evaluate(() => (document.documentElement.dataset.keys ?? "").split(" ").filter(Boolean));
 const portraitStyle = (page: Page) => portraits(page).first().getAttribute("style");
@@ -280,51 +282,96 @@ test.describe("from Addison's notes", () => {
     expect(size).toBeLessThanOrEqual(16);
   });
 
-  test("the cookie quest runs from the secrets page through five stores, each cookie opening the next", async ({ page }) => {
+  test("the cookie quest runs from the secrets page through seven stores and seven ciphers, each cookie opening the next", async ({ page }) => {
     test.setTimeout(90_000);
     await openHome(page);
     await navButton(page, "secrets").click();
     await expect(bottomMessage(page)).toHaveText("A cookie has been stored in the page.");
-    const first = await page.evaluate(() => decodeURIComponent(document.cookie.match(/cookie=([^;]*)/)![1]));
+    const cookieJar = () => page.evaluate(() => document.cookie);
+    expect(await cookieJar()).not.toContain("%20");
+    const first = (await cookieJar()).match(/cookie=([^;]*)/)![1];
+    await expect(page.getByTestId("secret-unlock-pulse")).toHaveCount(0);
+    await typeSecret(page, word("cookie-2"));
+    await page.waitForTimeout(400);
+    await expect(page.getByTestId("secret-unlock-pulse"), "a later cookie opened before the first").toHaveCount(0);
+    await page.keyboard.press("Escape");
     await say(page, first);
     const second = await page.evaluate(() => atob(localStorage.getItem("cookie")!));
     await say(page, second);
-    const third = await page.evaluate(() => new TextDecoder().decode(new Uint8Array(sessionStorage.getItem("cookie")!.split(" ").map((b) => parseInt(b, 16)))));
+    const quote = decode.aristocrat((await page.evaluate(() => sessionStorage.getItem("cookie")))!);
+    const third = quote.match(/next cookie is (.+?)\. eat/)![1];
     await say(page, third);
-    const rotted = await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            new Promise<string | null>((done) => {
-              const open = indexedDB.open("cookie jar");
-              open.onsuccess = () => {
-                if (!open.result.objectStoreNames.contains("jar")) return done(null);
-                const get = open.result.transaction("jar").objectStore("jar").get("cookie");
-                get.onsuccess = () => done(get.result ?? null);
-              };
-            }),
-        ),
-      )
-      .not.toBeNull();
-    void rotted;
-    const fourth = await page.evaluate(
-      () =>
-        new Promise<string>((done) => {
-          const open = indexedDB.open("cookie jar");
-          open.onsuccess = () => {
-            const get = open.result.transaction("jar").objectStore("jar").get("cookie");
-            get.onsuccess = () => done((get.result as string).replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 84) % 26) + 97)));
-          };
-        }),
-    );
+    const jar = () =>
+      page.evaluate(
+        () =>
+          new Promise<{ a: number; b: number; cookie: string } | null>((done) => {
+            const open = indexedDB.open("cookie jar");
+            open.onsuccess = () => {
+              if (!open.result.objectStoreNames.contains("jar")) return done(null);
+              const get = open.result.transaction("jar").objectStore("jar").get("cookie");
+              get.onsuccess = () => done(get.result ?? null);
+            };
+          }),
+      );
+    await expect.poll(jar).not.toBeNull();
+    const affine = (await jar())!;
+    const fourth = decode.affine(affine.cookie, affine.a, affine.b);
     await say(page, fourth);
     await expect.poll(() => page.evaluate(async () => !!(await (await caches.open("cookie jar")).match("/cookie")))).toBe(true);
-    const fifth = await page.evaluate(async () => {
-      const bits = await (await (await caches.open("cookie jar")).match("/cookie"))!.text();
-      return new TextDecoder().decode(new Uint8Array(bits.split(" ").map((b) => parseInt(b, 2))));
+    const cached = await page.evaluate(async () => {
+      const r = (await (await caches.open("cookie jar")).match("/cookie"))!;
+      return { body: await r.text(), key: r.headers.get("key") };
     });
+    expect(cached.key).toBe("the cookie you just ate");
+    const fifth = decode.vigenere(cached.body, fourth);
     await say(page, fifth);
+    await expect.poll(() => page.evaluate(() => window.name)).not.toBe("");
+    const sixth = decode.baconian(await page.evaluate(() => window.name));
+    await say(page, sixth);
+    await expect.poll(() => page.evaluate(() => history.state?.cookie ?? null)).not.toBeNull();
+    const fence = await page.evaluate(() => history.state as { cookie: string; rails: number });
+    const seventh = decode.railFence(fence.cookie, fence.rails);
+    await say(page, seventh);
+    await expect(bottomMessage(page)).toHaveText("Another cookie has been stored. Somewhere you've looked before.");
+    const eighth = decode.polybius((await page.evaluate(() => localStorage.getItem("cookie")))!);
+    await say(page, eighth);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").items ?? [])).toContain("cookie-jar");
+    await page.evaluate(() => (document.cookie = "cookie=; path=/; max-age=0"));
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await expect(blurb(page).getByText("Nice job finding this!")).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(bottomMessage(page)).not.toHaveText("A cookie has been stored in the page.");
+  });
+
+  test("the secrets page chain runs down, across, out to a useless machine, between the lines and into a blink", async ({ page }) => {
+    test.setTimeout(60_000);
+    await openHome(page);
+    await navButton(page, "secrets").click();
+    await shows(page.getByTestId("page-bottom"), word("page-1"));
+    await say(page, word("page-1"));
+    await shows(page.getByTestId("page-wide"), word("page-2"));
+    await say(page, word("page-2"));
+    await page.getByTestId("page-machine").getByRole("link").click();
+    await expect(page).toHaveURL(/\/the-machine$/);
+    const flip = page.getByTestId("machine-switch");
+    for (let i = 0; i < 7; i++) {
+      await expect(flip).toHaveAttribute("aria-checked", "false");
+      await flip.click();
+    }
+    const note = page.getByTestId("machine-note");
+    await shows(note, word("page-3"));
+    const said = (await note.textContent())!;
+    await page.getByRole("link", { name: "Back" }).click();
+    await navButton(page, "secrets").click();
+    await say(page, said);
+    const lit = () => page.evaluate(() => [...(CSS.highlights.get("page-letters") ?? [])].map((r) => r.toString()).join(""));
+    await expect.poll(async () => (await lit()).toLowerCase() === normalize(word("page-4")), { message: "the lit letters do not spell the next word" }).toBe(true);
+    await say(page, await lit());
+    await expect(page.getByTestId("page-blink")).toHaveAttribute("data-lit", "1");
+    await expect(page.getByTestId("page-blink")).not.toHaveAttribute("data-lit", "1");
+    await say(page, word("page-5"));
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? [])).toContain("the-whole-page");
   });
 
   test("my name is: hidden, in the tab, in the font, then after a wait", async ({ page }) => {
@@ -370,7 +417,7 @@ test.describe("from Addison's notes", () => {
     await expect(bottomMessage(page)).toHaveText("Next thing at 250.");
   });
 
-  for (const [id, prop] of [["glad", "sparkles"], ["grad", "cap"], ["sad", "cloud"]] as const)
+  for (const [id, prop] of [["glad", "sparkles"], ["rad", "shades"], ["grad", "cap"], ["sad", "cloud"]] as const)
     test(`the ${id} cast member takes the stage with a prop`, async ({ page }) => {
       await openHome(page);
       await say(page, word(`cast-${id}`));
@@ -416,7 +463,7 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("troll-404")).toBeVisible();
   });
 
-  test("the secrets page hides ten hints and lists what you've found in order", async ({ page }) => {
+  test("the secrets page hides its hints, keeps the console quiet and lists what you've found in order", async ({ page }) => {
     const logs: string[] = [];
     page.on("console", (m) => m.type() === "info" && m.text().trim() && logs.push(m.text()));
     await openHome(page);
@@ -426,7 +473,8 @@ test.describe("from Addison's notes", () => {
     await expect(page.locator("[data-hint]")).toHaveCount(5);
     for (const n of [1, 2, 4, 8]) await expect(page.locator(`[data-hint="${n}"]`)).not.toHaveText("");
     await expect(page.locator('[data-hint="5"]')).toHaveAttribute("aria-label", /\S/);
-    await expect.poll(() => logs.length).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(logs).toEqual([]);
     await page.keyboard.down("Alt");
     await expect(page.locator('[data-hint="9"]')).toBeVisible();
     await page.keyboard.up("Alt");
@@ -458,6 +506,18 @@ test.describe("from Addison's notes", () => {
     await expect(nameEl(page)).toHaveCSS("unicode-bidi", "bidi-override");
     await expect(nameEl(page)).not.toHaveAttribute("data-backwards", "1", { timeout: 4_000 });
     await expect(nameEl(page)).toHaveText("Addison Goolsbee");
+  });
+
+  test("the shrink ray word shrinks the moon you can see, and saying it again puts it back", async ({ page }) => {
+    await openHome(page);
+    await waitForEntrance(page);
+    const moon = page.getByTestId("moon");
+    const width = async () => (await moon.boundingBox())!.width;
+    const full = await width();
+    await say(page, word("steal-moon"));
+    await expect.poll(width).toBeLessThan(full * 0.4);
+    await say(page, word("steal-moon"));
+    await expect.poll(width).toBeGreaterThan(full * 0.95);
   });
 
   test("the spectrogram word brings the blob to the party", async ({ page }) => {

@@ -17,6 +17,7 @@ import { nudgePortrait } from "../features/portrait/bus";
 import { look } from "../secrets/look";
 import { nameCss } from "../secrets/render";
 import NameIs from "../secrets/spots/NameIs";
+import { bold, italic, undone } from "../secrets/spots/shortcuts";
 import SecretsPage from "../secrets/spots/SecretsPage";
 import { cardSpan } from "../features/space/layout";
 
@@ -189,14 +190,14 @@ const Blurb: Component<Props> = (props) => {
         </p>
         <NameIs />
         <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
-        <p class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
+        <p data-testid="blurb-start" class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
           {blurbStart().startsWith(GREETING) ? (
             <>
               <span data-greeting>{GREETING}</span>
-              {blurbStart().slice(GREETING.length)}
+              {blurbStart().slice(GREETING.length, Math.max(GREETING.length, blurbStart().length - undone()))}
             </>
           ) : (
-            blurbStart()
+            blurbStart().slice(0, Math.max(0, blurbStart().length - undone()))
           )}
         </p>
         <Show when={!someoneElse()}>
@@ -317,6 +318,8 @@ const Blurb: Component<Props> = (props) => {
           <span class="font-bold">Other Websites:</span> It's all here unless a hint says otherwise.
         </li>
       </ul>
+      <p class="mb-4">Some places here are only a word away. The nearest one has been hanging over my head this whole time.</p>
+      <p class="mb-4">Things in your pocket like company. Put two together and see what they say.</p>
       <p class="mb-4">Put the site back to normal with 'normalize'. Your finds stay put. I recommend having your sound on.</p>
       <p>
         Maybe there are some secrets hidden in this very window...&nbsp;
@@ -341,8 +344,8 @@ const Blurb: Component<Props> = (props) => {
         class="blurb-container w-full max-h-full flex flex-col overflow-hidden rounded-3xl animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
         <div
           ref={watchMore}
-          data-more={more() && !pinned() ? "1" : undefined}
-          class="paper blurb-scroll text-ink text-sm sm:text-base [@media(min-width:1536px)_and_(min-height:1000px)]:text-lg leading-relaxed z-10 flex-grow overflow-y-auto overflow-x-hidden scrollbar-custom max-h-fit flex flex-col justify-between"
+          data-more={more() && !pinned() && blurbType() !== "secrets" ? "1" : undefined}
+          class={`paper blurb-scroll text-ink text-sm sm:text-base [@media(min-width:1536px)_and_(min-height:1000px)]:text-lg leading-relaxed z-10 flex-grow overflow-y-auto ${blurbType() === "secrets" ? "overflow-x-auto no-scrollbar" : "overflow-x-hidden scrollbar-custom"} ${bold() ? "font-bold" : ""} ${italic() ? "italic" : ""} max-h-fit flex flex-col justify-between`}
         >
           <Switch fallback={<DefaultBlurb />}>
             <Match when={blurbType() === "default"}>

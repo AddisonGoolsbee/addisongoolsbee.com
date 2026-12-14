@@ -81,5 +81,24 @@ test("triple tapping the portrait opens a secret field that unlocks secrets", as
   await field.press("Enter");
   await expect(field).toHaveValue("");
   await page.getByTestId("blurb").tap();
-  await expect(field).toHaveCount(0);
+  await expect(field).toBeHidden();
+});
+
+test("three slow taps still open the field", async ({ page }) => {
+  await openHome(page);
+  await waitForEntrance(page);
+  const box = (await portraits(page).first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = (Math.max(box.y, 0) + Math.min(box.y + box.height, page.viewportSize()!.height)) / 2;
+  const field = page.getByPlaceholder("Type secret here...");
+  await expect(field).toBeHidden();
+  const taps = async () => {
+    for (let i = 0; i < 3; i++) {
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(250);
+    }
+  };
+  await taps();
+  await expect(field).toBeVisible();
+  await expect(field).toBeFocused();
 });
