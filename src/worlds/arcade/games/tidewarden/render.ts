@@ -1,5 +1,5 @@
 import { palette, ramps } from "../../../../palette";
-import { BEACON_BLAST, BEACON_R, H, HULL_MAX, BOMBS_MAX, PICKUP_LIFE, SHARD_LIFE, SHARDS_PER_MULT, TELEGRAPH, W, type Event, type Foe, type Kind, type Rock, type Sim } from "./sim";
+import { BEACON_BLAST, BEACON_R, HULL_MAX, BOMBS_MAX, PICKUP_LIFE, SHARD_LIFE, SHARDS_PER_MULT, TELEGRAPH, type Event, type Foe, type Kind, type Rock, type Sim } from "./sim";
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -16,7 +16,7 @@ const COLOR: Record<Kind, string> = {
 };
 const SIDES: Record<Kind, number> = { drifter: 6, darter: 3, orbiter: 5, hunter: 4, splitter: 8, warden: 10 };
 const LOOK = 1.25;
-const TIDES: [number, number, number][] = [[140, 120, 22], [660, 470, 18], [420, 300, 14]];
+const TIDES: [number, number, number][] = [[0.175, 0.2, 22], [0.825, 0.783, 18], [0.525, 0.5, 14]];
 
 function mix(a: string, b: string, t: number) {
   const pa = parseInt(a.slice(1), 16);
@@ -122,7 +122,7 @@ interface Float {
 export interface View {
   events(es: Event[], s: Sim): void;
   frame(ctx: Ctx, cw: number, ch: number, s: Sim, dt: number, demo: boolean): void;
-  layout(cw: number, ch: number): { k: number; ox: number; oy: number };
+  layout(cw: number, ch: number, s: Sim): { k: number; ox: number; oy: number };
   reset(): void;
 }
 
@@ -144,9 +144,9 @@ export function createView(calm: boolean): View {
     }
   };
 
-  const layout = (cw: number, ch: number) => {
-    const k = Math.min(cw / W, ch / H);
-    return { k, ox: (cw - W * k) / 2, oy: (ch - H * k) / 2 };
+  const layout = (cw: number, ch: number, s: Sim) => {
+    const k = Math.min(cw / s.w, ch / s.h);
+    return { k, ox: (cw - s.w * k) / 2, oy: (ch - s.h * k) / 2 };
   };
 
   return {
@@ -212,7 +212,7 @@ export function createView(calm: boolean): View {
     },
     frame(ctx, cw, ch, s, dt, demo) {
       clock += dt;
-      const { k, ox, oy } = layout(cw, ch);
+      const { k, ox, oy } = layout(cw, ch, s);
       ctx.fillStyle = palette.space;
       ctx.fillRect(0, 0, cw, ch);
       const sx = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -222,31 +222,31 @@ export function createView(calm: boolean): View {
       ctx.translate(ox + sx * k, oy + sy * k);
       ctx.scale(k, k);
       ctx.beginPath();
-      ctx.rect(0, 0, W, H);
+      ctx.rect(0, 0, s.w, s.h);
       ctx.clip();
       ctx.fillStyle = palette.night;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, s.w, s.h);
       ctx.strokeStyle = palette.dusk;
       ctx.lineWidth = 2;
       for (const [sx, sy, sp] of TIDES) {
         for (let i = 0; i < 4; i++) {
           const r = ((clock * sp + i * 90) % 360) + 10;
           ctx.globalAlpha = 0.5 * (1 - r / 370);
-          ring(ctx, sx, sy, r, palette.dusk, 2.5);
+          ring(ctx, sx * s.w, sy * s.h, r, palette.dusk, 2.5);
         }
       }
       ctx.globalAlpha = 0.25;
       ctx.lineWidth = 1.5;
-      for (let x = 50; x < W; x += 50) {
+      for (let x = 50; x < s.w; x += 50) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
+        ctx.lineTo(x, s.h);
         ctx.stroke();
       }
-      for (let y = 50; y < H; y += 50) {
+      for (let y = 50; y < s.h; y += 50) {
         ctx.beginPath();
         ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
+        ctx.lineTo(s.w, y);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
@@ -397,7 +397,7 @@ export function createView(calm: boolean): View {
       if (flash > 0) {
         ctx.globalAlpha = flash * 0.3;
         ctx.fillStyle = flashColor;
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, s.w, s.h);
         ctx.globalAlpha = 1;
         flash = Math.max(0, flash - dt * 4);
       }
@@ -414,7 +414,7 @@ export function createView(calm: boolean): View {
         const pop = calm ? 1 : 0.6 + 0.4 * t + Math.sin(Math.min(1, (2.6 - banner.life) * 4) * Math.PI) * 0.1;
         ctx.globalAlpha = Math.max(0, t);
         ctx.save();
-        ctx.translate(W / 2, H * 0.3);
+        ctx.translate(s.w / 2, s.h * 0.3);
         ctx.scale(pop, pop);
         ctx.beginPath();
         ctx.roundRect(-190, -40, 380, 80, 24);
@@ -521,24 +521,24 @@ function hud(ctx: Ctx, s: Sim, clock: number) {
     text(ctx, `${s.lit} lit`, 18, 112, 16, palette.seafoam, "left", 700);
   }
   for (let i = 0; i < HULL_MAX; i++) {
-    const x = W - 24 - i * 26;
+    const x = s.w - 24 - i * 26;
     const on = i < p.hull;
     const low = p.hull === 1 && on && Math.sin(clock * 12) < 0;
     gem(ctx, x, 26, 10, on ? (low ? palette.berry : palette.lagoon) : palette.dusk, 6, Math.PI / 6, 2);
   }
   for (let i = 0; i < BOMBS_MAX; i++) {
-    const x = W - 24 - i * 20;
+    const x = s.w - 24 - i * 20;
     gem(ctx, x, 54, 6, i < p.bombs ? palette.crystal : palette.dusk, 4, 0, 1.6);
   }
   for (let i = 0; i < 5; i++) {
     ctx.fillStyle = i < p.power ? palette.moon : palette.dusk;
-    ctx.fillRect(W - 30 - i * 10, 70, 7, 7);
+    ctx.fillRect(s.w - 30 - i * 10, 70, 7, 7);
   }
   const t = Math.floor(s.t);
   const clockText = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}  ·  wave ${s.phase + 1}`;
   ctx.font = `600 16px ${FONT}`;
   ctx.textAlign = "center";
   ctx.lineWidth = 4;
-  ctx.strokeText(clockText, W / 2, 24);
-  text(ctx, clockText, W / 2, 24, 16, palette.seafoam);
+  ctx.strokeText(clockText, s.w / 2, 24);
+  text(ctx, clockText, s.w / 2, 24, 16, palette.seafoam);
 }
