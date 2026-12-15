@@ -9,12 +9,14 @@ beforeAll(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as RenderingContext);
 });
 
-function room({ calm = false, open = false } = {}) {
+function room({ calm = false, open = false, aim = "", near = false } = {}) {
   const scene = new THREE.Scene();
   const notes: AirlockNote[] = [];
   const played: Cue[] = [];
   const view = createAirlockView(scene, open, {
     play: (c) => played.push(c),
+    aimed: (id) => aim === id,
+    near: () => near,
     hiss: () => {},
     note: (n) => notes.push(n),
     calm,
@@ -249,6 +251,90 @@ describe("an over refusal points at the relief valve", () => {
       }
     });
   }
+});
+
+describe("a click on the lever in the ready state", () => {
+  for (const [how, pull] of [
+    ["click", (r: ReturnType<typeof room>) => r.tapLever()],
+    ["E", (r: ReturnType<typeof room>) => r.target("airlock-lever").press!()],
+  ] as const) {
+    it(`pulls it down and opens the inner door on ${how}, the way a drag does`, () => {
+      const r = room();
+      r.set(1.0, 0);
+      r.view.update(1 / 60, 0);
+      expect(r.view.model.state).toBe("equal");
+      pull(r);
+      r.view.update(1 / 60, 1 / 60);
+      expect(r.view.model.lever).toBeGreaterThan(0);
+      expect(r.view.model.lever).toBeLessThan(1);
+      for (let t = 0; t < 4 && r.view.model.state !== "open"; t += 1 / 60) r.view.update(1 / 60, t);
+      expect(r.view.model.state).toBe("open");
+      expect(r.played.filter((c) => c === "clunk" || c === "bolt" || c === "rumble")).toEqual(["clunk", "bolt", "bolt", "bolt", "bolt", "rumble"]);
+      expect(r.played).not.toContain("deny");
+      expect(r.notes).toEqual([]);
+    });
+  }
+});
+
+describe("the valve wheel shows it turns", () => {
+  const tapWheel = (r: ReturnType<typeof room>) => {
+    const grip = r.target("airlock-wheel").grip!;
+    grip.start!(new THREE.Vector3());
+    grip.end!();
+  };
+  for (const [how, nudge] of [
+    ["click", tapWheel],
+    ["E", (r: ReturnType<typeof room>) => r.target("airlock-wheel").press!()],
+  ] as const) {
+    it(`a ${how} nudges it toward open and springs back, leaving the valve as it was`, () => {
+      const r = room();
+      r.view.update(1 / 60, 0);
+      nudge(r);
+      expect(r.played).toEqual(["click"]);
+      let peak = 0;
+      for (let t = 0; t < 2; t += 1 / 60) {
+        r.view.update(1 / 60, t);
+        peak = Math.max(peak, r.view.nudge);
+      }
+      expect(peak).toBeGreaterThan(0.15);
+      expect(Math.abs(r.view.nudge)).toBeLessThan(0.01);
+      expect(r.view.model.wheel).toBe(0);
+      expect(r.view.model.state).toBe("vacuum");
+    });
+  }
+
+  it("shows the turn arrows only while it is aimed at, and briefly after a nudge", () => {
+    const aimed = room({ aim: "airlock-wheel" });
+    const away = room();
+    for (let t = 0; t < 1; t += 1 / 60) [aimed, away].forEach((r) => r.view.update(1 / 60, t));
+    expect(aimed.view.arrows).toBeGreaterThan(0.3);
+    expect(away.view.arrows).toBe(0);
+    away.target("airlock-wheel").press!();
+    away.view.update(1 / 60, 1);
+    away.view.update(1 / 60, 1.1);
+    expect(away.view.arrows).toBeGreaterThan(0);
+  });
+
+  it("rocks while you are in the room until it is first turned", () => {
+    const r = room({ near: true });
+    const mesh = r.target("airlock-wheel").meshes[0];
+    let rocked = 0;
+    for (let t = 0; t < 3; t += 1 / 60) {
+      r.view.update(1 / 60, t);
+      rocked = Math.max(rocked, mesh.rotation.x - r.view.model.wheel * Math.PI * 2);
+    }
+    expect(rocked).toBeGreaterThan(0.2);
+    const grip = r.target("airlock-wheel").grip!;
+    grip.start!(new THREE.Vector3());
+    grip.move(Math.PI);
+    grip.end!();
+    rocked = 0;
+    for (let t = 3; t < 6; t += 1 / 60) {
+      r.view.update(1 / 60, t);
+      rocked = Math.max(rocked, Math.abs(mesh.rotation.x - r.view.model.wheel * Math.PI * 2));
+    }
+    expect(rocked).toBeLessThan(0.01);
+  });
 });
 
 describe("the inner door", () => {

@@ -238,6 +238,8 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
   const noted: Record<string, number> = {};
   const airlock = createAirlockView(scene, progress.airlock, {
     play,
+    aimed: (id) => aimed(id),
+    near: () => mode === "play" && area === "airlock",
     hiss: (l, p) => sound.setHiss(l, p),
     note: (name) => ((noted[name] = (noted[name] ?? 0) + 1), play(name.slice("airlock:".length) as Parameters<typeof play>[0])),
     calm,
@@ -1036,9 +1038,12 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     slot: (part: Part) => tinker.slot(part).toArray(),
     labels: () => Object.fromEntries(targets.list.map((t) => [t.id, t.label()])),
     garden: garden.test,
-    state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, cue: airlock.cue, relief: airlock.relief, noted: { ...noted }, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
+    state: () => ({ mode, hatch: labHatch.open, collar: collar.open, launch: launchT, crate7: `prop-${crate7.body.id}`, pearlAt: pearl?.position.toArray() ?? null, lever: airlock.model.lever, wheel: airlock.model.wheel, pressure: airlock.model.pressure, cue: airlock.cue, nudge: airlock.nudge, arrows: airlock.arrows, relief: airlock.relief, noted: { ...noted }, gripping: interact.gripping, holdDist: player.grabber.distance, held: !!player.grabber.held, cell: cellReleased, cellIn: grid.cell, floor, moon: moonOn, orbit: orbitWalk, grounded: player.controller.grounded, lodger: lodger.mood, pearl: !!pearl?.visible, uv: uvLevel.value, growth: grow.growth, picked: grow.picked, parts: [...partProps.keys()], awake: tinker.awake, jugs: jugs.map((j) => ({ fill: +j.fill.toFixed(3), tipped: j.tipped, spilling: j.spilling, blob: j.blob })) }),
     use(id: string) {
       targets.list.find((x) => x.id === id)?.press?.();
+    },
+    airlock(pressure: number, wheel: number) {
+      Object.assign(airlock.model, { pressure, wheel });
     },
   };
 

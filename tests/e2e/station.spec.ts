@@ -76,6 +76,23 @@ async function drag(page: Page, dx: number, dy: number, release = true) {
   if (release) await page.mouse.up();
 }
 
+async function click(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { tapGap?: number; tapWatch?: boolean };
+    if (w.tapWatch) return;
+    w.tapWatch = true;
+    let down = 0;
+    addEventListener("pointerdown", () => (down = performance.now()), true);
+    addEventListener("pointerup", () => (w.tapGap = performance.now() - down), true);
+  });
+  for (let i = 0; i < 5; i++) {
+    await page.mouse.down();
+    await page.mouse.up();
+    if ((await page.evaluate(() => (window as unknown as { tapGap: number }).tapGap)) < 350) return;
+  }
+  throw new Error("no click on this host came in under the 350 ms tap window");
+}
+
 test.describe("station", () => {
   test("paints, walks, holds the view still under a free mouse, and turns with the look", async ({ page }) => {
     await open(page);
@@ -324,20 +341,6 @@ test.describe("station airlock refusals", () => {
       return { over: c.over > 0, under: c.under > 0, open: c.open > 0 };
     };
     const atLever = () => aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
-    await page.evaluate(() => {
-      const w = window as unknown as { tapGap: number };
-      let down = 0;
-      addEventListener("pointerdown", () => (down = performance.now()), true);
-      addEventListener("pointerup", () => (w.tapGap = performance.now() - down), true);
-    });
-    const click = async () => {
-      for (let i = 0; i < 5; i++) {
-        await page.mouse.down();
-        await page.mouse.up();
-        if ((await page.evaluate(() => (window as unknown as { tapGap: number }).tapGap)) < 350) return;
-      }
-      throw new Error("no click on this host came in under the 350 ms tap window");
-    };
     const stroke = async (dx: number) => {
       await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
       await drag(page, dx, 0);
@@ -354,7 +357,7 @@ test.describe("station airlock refusals", () => {
     await expect(page.getByTestId("interact-label")).toHaveText("Inner door");
 
     await atLever();
-    await click();
+    await click(page);
     expect(await count()).toEqual({ over: 0, under: 1, open: 0 });
     expect(await lit()).toEqual({ over: false, under: true, open: false });
     await shoot("under");
@@ -363,14 +366,14 @@ test.describe("station airlock refusals", () => {
     expect((await state()).wheel).toBeGreaterThan(0.4);
     expect((await state()).pressure).toBeLessThan(0.9);
     await atLever();
-    await click();
+    await click(page);
     expect(await count()).toEqual({ over: 0, under: 2, open: 1 });
     await shoot("under-open");
 
     for (let i = 0; i < 10 && (await state()).wheel < 2.45; i++) await stroke(-260);
     await atLever();
     await pressureIn(page, 0.97, 1.06);
-    await click();
+    await click(page);
     expect(await count()).toEqual({ over: 0, under: 2, open: 2 });
     expect(await lit()).toMatchObject({ over: false, open: true });
     await shoot("open");
@@ -378,7 +381,7 @@ test.describe("station airlock refusals", () => {
     for (let i = 0; i < 4 && (await count()).over === 0; i++) {
       await atLever();
       await pressureIn(page, 1.112, 1.124);
-      await click();
+      await click(page);
     }
     const overOpen = await count();
     expect(overOpen.over).toBe(1);
@@ -397,7 +400,7 @@ test.describe("station airlock refusals", () => {
     expect((await state()).relief).toBeLessThan(1);
 
     await atLever();
-    await click();
+    await click(page);
     expect(await count()).toEqual({ ...overOpen, over: 2 });
     expect(await lit()).toEqual({ over: true, under: false, open: false });
     await expect.poll(async () => (await state()).relief).toBe(1);
@@ -417,5 +420,52 @@ test.describe("station airlock refusals", () => {
     await atLever();
     await drag(page, 0, 900);
     await within(page, "the inner door opens", airlock("open"), RIDE_FRAMES);
+  });
+});
+
+test.describe("station airlock hints", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  const crosshair = (page: Page) => page.getByTestId("crosshair");
+  const airlock = (page: Page, want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
+
+  test("a real click on the lever with the lamp green pulls it and opens the inner door", async ({ page }) => {
+    test.setTimeout(LONG);
+    await open(page);
+    await call(page, "airlock", 1.0, 0);
+    await within(page, "the airlock settles at equal", airlock(page, "equal"), RIDE_FRAMES);
+    await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
+    await expect(crosshair(page)).toHaveAttribute("data-grip", "true");
+    await click(page);
+    await within(page, "the inner door opens", airlock(page, "open"), RIDE_FRAMES);
+    expect((await call<{ noted: Record<string, number> }>(page, "state")).noted).toEqual({});
+  });
+
+  test("a click on the valve wheel nudges it and springs back without turning the valve, and aiming shows a grab ring and turn arrows", async ({ page }, testInfo) => {
+    test.setTimeout(LONG);
+    await open(page);
+    type Wheel = { wheel: number; nudge: number; arrows: number; pressure: number };
+    const state = () => call<Wheel>(page, "state");
+    await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.45, 2.5]);
+    await expect(crosshair(page)).toHaveAttribute("data-grip", "true");
+    await expect.poll(async () => (await state()).arrows, { timeout: 10_000 }).toBeGreaterThan(0.3);
+    await frames(page, 3);
+    await page.screenshot({ path: testInfo.outputPath("wheel-hint.png") });
+    const before = await state();
+    await page.evaluate(() => {
+      const w = window as unknown as { peak: number; __station: { state(): { nudge: number } } };
+      w.peak = 0;
+      const watch = () => {
+        w.peak = Math.max(w.peak, w.__station.state().nudge);
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    await click(page);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { peak: number }).peak), { timeout: 10_000 }).toBeGreaterThan(0.1);
+    await expect.poll(async () => Math.abs((await state()).nudge), { timeout: 10_000 }).toBeLessThan(0.01);
+    const after = await state();
+    expect(after.wheel).toBeCloseTo(before.wheel, 3);
+    expect(after.pressure).toBeLessThan(0.01);
+    await expect(station(page)).toHaveAttribute("data-airlock", "vacuum");
   });
 });
