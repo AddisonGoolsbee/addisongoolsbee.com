@@ -142,6 +142,22 @@ test("tidy still keeps every find while totalreset is around", async ({ page }) 
   expect(await page.evaluate(() => localStorage.getItem("high-fives"))).not.toBeNull();
 });
 
+test("a bell knocked loose but never collected goes back to hiding after a total reset", async ({ page }) => {
+  const first = await fresh(page);
+  await page.evaluate(() => localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: [], held: null, dropped: ["service-bell"] })));
+  await page.reload();
+  const loose = page.locator('[data-testid="card-bell"][data-loose]');
+  await expect(loose).toHaveCount(1);
+  await ask(page);
+  const loaded = page.waitForEvent("load");
+  await page.getByTestId("total-reset-yes").click();
+  await loaded;
+  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+  await page.waitForTimeout(SETTLE);
+  expect(await stored(page)).toEqual(first);
+  await expect(loose).toHaveCount(0);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
