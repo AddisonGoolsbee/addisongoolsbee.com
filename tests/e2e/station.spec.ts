@@ -141,6 +141,16 @@ test.describe("station", () => {
     await within(page, "the inner door opens", airlock("open"), RIDE_FRAMES);
   });
 
+  test("a click on the DO NOT breaker without a fuse is refused, rattles it and lights the empty fuse socket", async ({ page }) => {
+    await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    const at = await call<number[]>(page, "at", "breaker-uv");
+    await aim(page, [at[0] + 0.707 * 1.1, 0, at[2] - 0.707 * 1.1], "breaker-uv");
+    expect((await call<{ asking: number }>(page, "state")).asking).toBe(0);
+    await click(page);
+    await expect.poll(async () => (await call<{ asking: number }>(page, "state")).asking).toBeGreaterThan(0.2);
+    expect((await call<{ uvOn: boolean }>(page, "state")).uvOn).toBe(false);
+  });
+
   test("picks up a box and throws it", async ({ page }) => {
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
     const id = await page.evaluate(() => {
