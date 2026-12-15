@@ -28,6 +28,10 @@ declare global {
 
 const lab = (page: Page) => page.getByTestId("lab");
 const CRATES = ["crate-0", "crate-1", "crate-2", "crate-3", "crate-4", "crate-5", "crate-6"];
+// West of the hidden seesaw (x 3.6 to 4.2, z -1.2 to 2), whose plank lifts a player stood on it for several frames.
+const ROCK_SPOT = [3.0, -0.9] as const;
+const steps = (from: readonly number[], to: readonly number[], n: number) => Array.from({ length: n }, (_, i) => from.map((v, k) => v + ((to[k] - v) * (i + 1)) / n));
+const TO_JUG = [...steps(ROCK_SPOT, [3.0, 2.6], 6), ...steps([3.0, 2.6], [3.9, 4.7], 4)];
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -155,7 +159,7 @@ test("walking through the Station door's tube arrives in the station hub", async
 test("a grabbed rock thrown at the crates knocks them", async ({ page }) => {
   test.slow();
   await open(page);
-  await grab(page, "rock-1", 4.0, -0.4);
+  await grab(page, "rock-1", ...ROCK_SPOT);
   await page.evaluate(() => {
     window.__lab.stand(2.9, 0.3);
     window.__lab.facePoint(4.0, 1.2, -0.4);
@@ -210,12 +214,12 @@ test("a rock thrown into the open jug on the shelf tips it and the water pours o
   const before = (await page.evaluate(() => window.__lab.jug("jug-open")))!;
   expect(before.capped).toBe(false);
   expect(before.tipped).toBe(false);
-  await grab(page, "rock-1", 4.0, -0.4);
-  for (let i = 1; i <= 10; i++) {
-    await page.evaluate((t) => {
-      window.__lab.stand(4.0 - 0.1 * t, -0.4 + 5.1 * t);
+  await grab(page, "rock-1", ...ROCK_SPOT);
+  for (const at of TO_JUG) {
+    await page.evaluate(([x, z]) => {
+      window.__lab.stand(x, z);
       window.__lab.face("jug-open", 0.3);
-    }, i / 10);
+    }, at);
     await frames(page, 3);
   }
   await expect(lab(page)).toHaveAttribute("data-held", "rock-1");
