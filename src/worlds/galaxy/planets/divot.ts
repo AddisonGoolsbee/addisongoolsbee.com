@@ -19,7 +19,7 @@ const heading = (a: number) => rotateDir(EAST, TEE, a);
 const along = (from: Vector3, a: number, metres: number) => rotateDir(from, heading(a), metres / R);
 
 export const BALL = { radius: 0.22, mass: 0.16 };
-export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1, clear: 0.7 };
+export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, stand: 0.45, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1, clear: 0.7 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const SIGNPOST = { heading: 1.5, metres: 1.3 };
@@ -245,9 +245,20 @@ export const divot: Planet = {
       const height = rel.dot(b.character.up);
       return height < HIT.hover && rel.projectOnPlane(b.character.up).length() < HIT.reach;
     };
+    const besideBall = () => {
+      const c = b.character;
+      if (!c.grounded || c.ground?.body !== (onDisc() ? plate.body : planet.body)) return false;
+      const height = scratch.copy(c.feet).sub(ball.position).dot(c.up) + BALL.radius;
+      return Math.abs(height) < HIT.stand && reach();
+    };
+    let standing = false;
+    let takeoff = false;
+    const ready = () => (b.character.grounded ? standing : takeoff && reach());
     const off = b.moves.on((e) => {
+      const from = takeoff;
+      takeoff = e.kind === "jump" && standing;
       if (sinking >= 0 || back >= 0) return;
-      if (e.kind === "spin" && reach()) strike(HIT.spin, b.character.heading(new Vector3()));
+      if (e.kind === "spin" && from && reach()) strike(HIT.spin, b.character.heading(new Vector3()));
       if (e.kind === "slam" && ball.position.distanceTo(b.character.feet) < HIT.reach + 0.3) strike(HIT.pound, ball.position.clone().sub(e.point));
     });
     b.dispose(off);
@@ -300,6 +311,7 @@ export const divot: Planet = {
     let now = 0;
     b.step(({ h, t }) => {
       now = t;
+      standing = besideBall();
       gate.drive(gateAt(t, gatePos), gateQ, h);
       const shut = gateShut(t);
       const lit = lampsLit(t, lamps.length);
@@ -347,7 +359,7 @@ export const divot: Planet = {
       hideLine();
     });
     const drawLine = () => {
-      if (sinking >= 0 || back >= 0 || ball.velocity.lengthSq() > LINE.slow ** 2 || !reach()) return hideLine();
+      if (sinking >= 0 || back >= 0 || ball.velocity.lengthSq() > LINE.slow ** 2 || !ready()) return hideLine();
       const started = performance.now();
       launch(HIT.spin, b.character.heading(heading), shot);
       if (putt.moved()) putt.forget();

@@ -8,7 +8,7 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { GATE, cupSpot, standSpot } from "../../src/worlds/galaxy/planets/divot";
+import { GATE, cupSpot, discTee, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
 
 function setup() {
@@ -57,8 +57,9 @@ function putt(s: S, ready: () => boolean = () => true, readFirst = false, hold =
   expect(s.status().divotLine).toBe("");
   let rest = s.ball.position.clone();
   const up = new Vector3();
+  const cups = s.status().divotCups;
   for (let k = 0; k < 60 * 14; k++) {
-    if (s.status().divotCups !== "000") break;
+    if (s.status().divotCups !== cups) break;
     if (s.ball.sleeping) break;
     s.tick();
     rest = s.ball.position.clone();
@@ -140,6 +141,32 @@ describe("Divot's putt line", () => {
     const mouth = r.rest.distanceTo(cupSpot(1).at);
     expect(mouth).toBeGreaterThan(1);
     expect(mouth).toBeLessThan(2);
+  });
+
+  it("never putts the ball teed on the disc from a double jump under it, however quick the second press (B067)", () => {
+    const s = setup();
+    aim(s, cupSpot(0).at);
+    expect(putt(s).cups).toBe("100");
+    s.tick({}, 60);
+    s.runtime.land(standSpot());
+    s.tick({}, 60);
+    aim(s, cupSpot(1).at);
+    warm(s);
+    expect(putt(s, () => Math.abs((s.runtime.t % GATE.period) / GATE.period - 0.4) < 0.01).cups).toBe("110");
+    s.tick({}, 120);
+    const tee = discTee().at;
+    expect(s.ball.position.distanceTo(tee)).toBeLessThan(0.05);
+    for (const hold of [2, 4, 8, 14, 20, 30]) {
+      s.runtime.land(underDisc());
+      s.tick({}, 60);
+      const putts = Number(s.status().divotPutts);
+      s.tick({ jump: true }, hold);
+      s.tick({}, 1);
+      s.tick({ jump: true }, 2);
+      for (let k = 0; k < 180 && !s.character.grounded; k++) s.tick();
+      expect(Number(s.status().divotPutts), `second press ${hold} frames after the first`).toBe(putts);
+      expect(s.ball.position.distanceTo(tee), `second press ${hold} frames after the first`).toBeLessThan(0.05);
+    }
   });
 
   it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {
