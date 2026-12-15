@@ -3,7 +3,7 @@ import { Body, World, zonesNear, type Zone } from "../../../engine/physics3d";
 import { color } from "../../../engine/style";
 import { THROW } from "../throw";
 
-export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2.5, idle: 0.8, reach: 14, turn: 1e-4, moved: 0.005, zone: 1.4, lift: 0.04 };
+export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2, idle: 0.6, lead: 3, reach: 14, turn: 1e-4, moved: 0.005, zone: 1.4, lift: 0.04 };
 export const ROLL = { none: -1, lost: -2 };
 
 export interface Roll {
@@ -238,7 +238,8 @@ export function createPutt(c: Course) {
       tailGen = head.gen;
       recent = null;
     }
-    for (let k = 0; k < cycle && performance.now() < deadline; k++) {
+    const lead = known(t, snap) ? 0 : PUTT.lead;
+    for (let k = lead; k < cycle && performance.now() < deadline; k++) {
       const tk = t + k * h;
       if (known(tk, snap)) continue;
       if (!job.on) startTail(tk, snap);
@@ -255,8 +256,8 @@ export function createPutt(c: Course) {
       return shown;
     },
     plan(velocity: Vector3, t: number) {
-      const deadline = performance.now() + (shown?.whole ? PUTT.idle : PUTT.ms);
       if (!head.on && !(head.ok && same(velocity))) start(velocity, t);
+      const deadline = performance.now() + (shown?.whole ? PUTT.idle : PUTT.ms);
       if (head.on) advance(deadline);
       resolve(t, deadline);
     },
