@@ -25,6 +25,7 @@ export async function hear(raw: string): Promise<Heard | null> {
 
 export function obey({ secret, word }: Heard) {
   if (secret.gate && !secret.gate()) return void showSecretMessage("Not yet.");
+  if (secret.quiet) return secret.onUnlock();
   setCurrentDecoderSecret(GLOBAL_SALT + word);
   if (secret.keys?.length) grant(...secret.keys);
   if (secret.id) pocket.unlock(wordUnlock(secret.id));

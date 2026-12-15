@@ -9,6 +9,7 @@ import { createSignal, lazy, Match, onMount, Show, Switch, type Component } from
 import { trollKey, trollLabel } from "./secrets/troll/host";
 import type { TypingMode } from "./components/SecretTypingOverlay";
 import { installSound } from "./engine/sound/loader";
+import TotalResetPrompt from "./secrets/spots/TotalReset";
 
 installSound();
 void import("./trophies/wiring");
@@ -51,6 +52,7 @@ const Site = () => (
         <Pocket />
         <Messages />
         <Typing />
+        <TotalResetPrompt />
         <Sound />
       </>
     )}
