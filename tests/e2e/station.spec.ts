@@ -50,6 +50,16 @@ async function aim(page: Page, pos: number[], id: string, at: string | number[] 
   await expect(station(page)).toHaveAttribute("data-hover", id);
 }
 
+const pressureIn = (page: Page, lo: number, hi: number, timeout = 120_000) =>
+  page.waitForFunction(
+    ([lo, hi]) => {
+      const p = (window.__station as unknown as { state(): { pressure: number } }).state().pressure;
+      return p > lo && p < hi;
+    },
+    [lo, hi] as const,
+    { polling: "raf", timeout },
+  );
+
 async function drag(page: Page, dx: number, dy: number, release = true) {
   await page.mouse.down();
   await page.evaluate(async ([dx, dy]) => {
@@ -93,6 +103,8 @@ test.describe("station", () => {
     for (let i = 0; i < 6; i++) await stroke(-260);
     await within(page, "the airlock fills", async () => (await state()).pressure > 0.96, RIDE_FRAMES);
     await expect(station(page)).not.toHaveAttribute("data-airlock", "equal");
+    for (let i = 0; i < 12 && (await state()).wheel > 0.85; i++) await stroke(260);
+    await pressureIn(page, 0.97, 1.05);
     for (let i = 0; i < 12 && (await state()).wheel > 0.05; i++) await stroke(260);
     const airlock = (want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
     await within(page, "the airlock settles at equal", airlock("equal"), RIDE_FRAMES);
@@ -301,7 +313,7 @@ test.describe("station airlock refusals", () => {
   test("a refused lever shows why in the room, and the airlock opens once the gauge and valve are put right", async ({ page }, testInfo) => {
     test.setTimeout(LONG);
     await open(page);
-    type Lock = { pressure: number; wheel: number; cue: Record<"over" | "under" | "open", number>; noted: Record<string, number> };
+    type Lock = { pressure: number; wheel: number; cue: Record<"over" | "under" | "open", number>; relief: number; noted: Record<string, number> };
     const state = () => call<Lock>(page, "state");
     const count = async () => {
       const n = (await state()).noted;
@@ -330,21 +342,12 @@ test.describe("station airlock refusals", () => {
       await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
       await drag(page, dx, 0);
     };
-    const shoot = async (name: string) => {
-      await call(page, "place", [-0.1, 0, 2.0], 0, 0);
-      await call(page, "face", [-1.4, 1.62, 1.95]);
+    const shoot = async (name: string, from: number[] = [-0.1, 0, 2.0], at: number[] = [-1.4, 1.62, 1.95]) => {
+      await call(page, "place", from, 0, 0);
+      await call(page, "face", at);
       await frames(page, 3);
       await page.screenshot({ path: testInfo.outputPath(`airlock-${name}.png`) });
     };
-    const pressureIn = (lo: number, hi: number, timeout = 120_000) =>
-      page.waitForFunction(
-        ([lo, hi]) => {
-          const p = (window.__station as unknown as { state(): { pressure: number } }).state().pressure;
-          return p > lo && p < hi;
-        },
-        [lo, hi] as const,
-        { polling: "raf", timeout },
-      );
     const airlock = (want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
 
     await aim(page, [0, 0, 1.6], "airlock-door", [0, 1.5, 0]);
@@ -366,7 +369,7 @@ test.describe("station airlock refusals", () => {
 
     for (let i = 0; i < 10 && (await state()).wheel < 2.45; i++) await stroke(-260);
     await atLever();
-    await pressureIn(0.97, 1.06);
+    await pressureIn(page, 0.97, 1.06);
     await click();
     expect(await count()).toEqual({ over: 0, under: 2, open: 2 });
     expect(await lit()).toMatchObject({ over: false, open: true });
@@ -374,7 +377,7 @@ test.describe("station airlock refusals", () => {
 
     for (let i = 0; i < 4 && (await count()).over === 0; i++) {
       await atLever();
-      await pressureIn(1.112, 1.124);
+      await pressureIn(page, 1.112, 1.124);
       await click();
     }
     const overOpen = await count();
@@ -385,17 +388,22 @@ test.describe("station airlock refusals", () => {
     for (let i = 0; i < 12 && (await state()).wheel > 0.85; i++) await stroke(260);
     expect((await state()).wheel).toBeLessThanOrEqual(0.85);
     await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
-    await pressureIn(1.112, 1.122);
+    await pressureIn(page, 1.112, 1.122);
     for (let i = 0; i < 12 && (await state()).wheel > 0.05; i++) await stroke(260);
     await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
     expect((await state()).pressure).toBeGreaterThan(1.11);
     await expect(station(page)).toHaveAttribute("data-airlock", "filling");
+    expect((await state()).relief).toBeGreaterThan(0);
+    expect((await state()).relief).toBeLessThan(1);
 
     await atLever();
     await click();
     expect(await count()).toEqual({ ...overOpen, over: 2 });
     expect(await lit()).toEqual({ over: true, under: false, open: false });
+    await expect.poll(async () => (await state()).relief).toBe(1);
     await shoot("over");
+    expect((await state()).relief).toBeGreaterThan(0);
+    await shoot("relief", [0.3, 0, 2.6], [1.0, 2.62, 4.2]);
 
     await aim(page, [0.6, 0, 3.7], "airlock-relief", [1.0, 2.62, 4.2]);
     await page.mouse.down();
@@ -404,6 +412,7 @@ test.describe("station airlock refusals", () => {
     });
     await page.mouse.up();
     await within(page, "the relief valve bleeds the airlock into the band", airlock("equal"), RIDE_FRAMES);
+    expect((await state()).relief).toBe(0);
 
     await atLever();
     await drag(page, 0, 900);
