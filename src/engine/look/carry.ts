@@ -20,6 +20,8 @@ export const carried = () => !!host && document.pointerLockElement === host;
 let finger = false;
 if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) => (finger = e.pointerType === "touch"), true);
 
+export const touched = () => finger;
+
 // Chrome moves a held lock between elements of one document without asking for a gesture, so a crossing parks it here until the next space claims it.
 export function carryLock(route: string) {
   // a locked pointer reports every touch at 0,0, which kills the walk stick and the look
