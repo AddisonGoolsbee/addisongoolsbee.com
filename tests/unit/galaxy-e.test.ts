@@ -35,6 +35,7 @@ function setup(planets: Planet[]) {
     lit: new Set(),
     glints: new Set(),
     grab: () => undefined,
+    reaches: () => true,
     onLit: () => undefined,
     onGlint: () => undefined,
     onFly: () => undefined,

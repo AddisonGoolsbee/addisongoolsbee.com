@@ -24,7 +24,7 @@ function setup(ids: string[]) {
   const petals: string[] = [];
   const flights: string[] = [];
   const glints = new Set<string>();
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => ids.includes(p.id)), lit: new Set(), glints, pieces: new Set(), grab: () => undefined, onLit: () => undefined, onGlint: () => undefined, onFly: (b) => flights.push(b.id), onPetal: (b) => petals.push(b.id), onNote: (e) => notes.push([runtime.t, e]), sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => ids.includes(p.id)), lit: new Set(), glints, pieces: new Set(), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: (b) => flights.push(b.id), onPetal: (b) => petals.push(b.id), onNote: (e) => notes.push([runtime.t, e]), sees: () => true, onPiece: () => undefined, onDie: () => undefined });
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const tick = (i: Partial<MoveInput> = {}, n = 1) => {
     for (let k = 0; k < n; k++) {

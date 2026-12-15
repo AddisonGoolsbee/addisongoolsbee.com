@@ -24,7 +24,7 @@ function setup() {
   const lit = new Set<string>();
   let deaths = 0;
   const died: string[] = [];
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit, glints, grab: () => undefined, onLit: (b) => lit.add(b.id), onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, pieces: new Set(), sees: () => true, onPiece: () => undefined, onDie: (r) => {
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS, lit, glints, grab: () => undefined, reaches: () => true, onLit: (b) => lit.add(b.id), onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, pieces: new Set(), sees: () => true, onPiece: () => undefined, onDie: (r) => {
     deaths++;
     died.push(r);
   } });

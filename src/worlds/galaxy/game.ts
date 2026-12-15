@@ -139,6 +139,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     pieces,
     sees,
     grab,
+    reaches: (body) => grabber.reaches(body, aim.position),
     onPiece: (p) => {
       dirty = true;
       sound.lit();
