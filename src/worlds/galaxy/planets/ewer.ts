@@ -85,7 +85,7 @@ const HANDLE = (
   ] as [number, number][]
 ).map(([rho, y]): [number, number] => [rho * S, y * S]);
 const GRIP = 0.6 * S;
-const SHELF = { polar: 98, high: 0.65, long: 2.6, wide: 2.4, deep: 1.4 };
+const SHELF = { polar: 98, high: 0.65, long: 2.6, wide: 2.4, deep: 1.4, lip: 0.22, rim: 0.16 };
 const shelfUp = around(SHELF.polar, HANDLE_AZ);
 export const SHELF_TOP = lift(ground(shelfUp), SHELF.high);
 const PLUME = { rings: 4, rise: 12, lean: 1.2, period: 3.4, calm: 7 };
@@ -307,6 +307,19 @@ export const ewer: Planet = {
     shelf.position.copy(shelfAt);
     shelf.quaternion.copy(shelfTurn);
     b.add(shelf);
+    const lipY = SHELF.deep / 2 + SHELF.lip / 2;
+    for (const [x, z, w, l] of [
+      [0, SHELF.long / 2 - SHELF.rim / 2, SHELF.wide, SHELF.rim],
+      [SHELF.wide / 2 - SHELF.rim / 2, 0, SHELF.rim, SHELF.long],
+      [-SHELF.wide / 2 + SHELF.rim / 2, 0, SHELF.rim, SHELF.long],
+    ]) {
+      const at = new Vector3(x, lipY, z).applyQuaternion(shelfTurn).add(shelfAt);
+      b.still(box(w, SHELF.lip, l), at, shelfTurn, { friction: 0.9 });
+      const lip = shaded(b.kit, new BoxGeometry(w, SHELF.lip, l), "gold-deep", 0.05);
+      lip.position.copy(at);
+      lip.quaternion.copy(shelfTurn);
+      b.add(lip);
+    }
 
     const floaters = [ground(around(82, 130)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
     const ringGeo = new TorusGeometry(0.42, 0.045, 4, 20);

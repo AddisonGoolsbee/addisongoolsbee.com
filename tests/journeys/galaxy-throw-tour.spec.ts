@@ -378,6 +378,13 @@ test("ewer: walk down the handle to its foot, wait for the sea to slide off the 
   const side = await g.points<V>(E, "mod.ground(mod.around(90, 285)).at");
   expect(dist(await find(), shelf), "a water jug sits beached on the shelf at the handle's foot").toBeLessThan(1);
   console.log(`ewer shelf jug ${dist(await find(), (await g.seen()).pos).toFixed(1)} m from the arrival, ${dist(await find(), wait).toFixed(1)} m from the handle's low end`);
+  const onShelf = async () => {
+    const at = await find();
+    const up = shelf.map((c, j) => c - C[j]);
+    const n = Math.hypot(...up);
+    const h = at.reduce((x, c, j) => x + ((c - shelf[j]) * up[j]) / n, 0);
+    return `jug ${h.toFixed(2)} m over the shelf top, ${Math.sqrt(Math.max(0, dist(at, shelf) ** 2 - h * h)).toFixed(2)} m off its centre`;
+  };
   const ebb = async () => {
     const t = Number((await data(page)).t);
     return page.evaluate(
@@ -421,6 +428,7 @@ test("ewer: walk down the handle to its foot, wait for the sea to slide off the 
       if (!tries) await g.shot(shots("ewer-handle-foot"));
       const before = (await g.seen()).deaths;
       const w = await ebb();
+      console.log(`  ewer try ${tries + 1}: waiting on the handle; ${await onShelf()}`);
       expect(w.start, "the shelf dries out within one slosh").toBeGreaterThanOrEqual(0);
       if (!tries) window = w.length;
       console.log(`  ewer try ${tries + 1}: the way down to the jug dries in ${w.start.toFixed(1)} s and stays dry ${w.length.toFixed(1)} s`);
@@ -428,13 +436,13 @@ test("ewer: walk down the handle to its foot, wait for the sea to slide off the 
       const end = w.t + w.start + w.length;
       const time = async () => Number((await data(page)).t) < end - 3;
       await page.keyboard.down("KeyW");
-      for (let i = 0; i < 40 && out(await where(page, await find())) > 1.3; i++) {
+      for (let i = 0; i < 40 && out(await where(page, await find())) > 1.7; i++) {
         await g.face(await find());
         await play.sleep(60);
       }
       await page.keyboard.up("KeyW");
       const left = async () => (end - Number((await data(page)).t)).toFixed(1);
-      console.log(`  ewer try ${tries + 1}: at the jug with ${await left()} s of dry ground left`);
+      console.log(`  ewer try ${tries + 1}: at the jug with ${await left()} s of dry ground left; ${await onShelf()}`);
       got = await pick(page, play, g, find, "Water jug", "jug", { stops: [1.4, 1.2, 1.6], time, eager: true, note: async () => {
         const m = (await hook<{ at: V; v: V; radius: number }[]>(page, "motion", "jug"))[k];
         const s = await g.seen();
