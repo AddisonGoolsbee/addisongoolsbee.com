@@ -4,7 +4,6 @@ import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, meshOf, Puffs, wheelMesh } from "./parts";
 import type { Collider } from "./shell";
 import type { Cue } from "./sound";
-import { tapper } from "./tap";
 import type { Target } from "./targets";
 
 const MAX_ATM = 1.2;
@@ -237,8 +236,6 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
     nudge.flash = NUDGE.flash;
     hooks.play("click");
   };
-  const wheelTap = tapper(0.02);
-  const leverTap = tapper(0.01);
   const pullLever = () => {
     if (steady(model)) return void (throwing = true);
     kick = 0.22;
@@ -257,13 +254,11 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       grip: {
         motion: { kind: "turn", axis: X, center: wheel.position },
         start: () => {
-          wheelTap.start();
           grip = model.wheel;
           turnedFrom = model.wheel;
           goal = null;
         },
         move: (angle) => {
-          wheelTap.move(angle);
           if (grip === null) return 0;
           const next = Math.min(TURNS, Math.max(0, grip + angle / (Math.PI * 2)));
           const applied = (next - grip) * Math.PI * 2;
@@ -271,8 +266,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
           if (Math.abs(grip - turnedFrom) > 1 / 8) learned = true;
           return applied;
         },
-        end: () => {
-          if (wheelTap.tapped()) nudgeWheel();
+        end: (tap) => {
+          if (tap) nudgeWheel();
           goal = grip;
           grip = null;
         },
@@ -287,21 +282,19 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       grip: {
         motion: { kind: "slide", axis: DOWN },
         start: () => {
-          leverTap.start();
           throwing = false;
           leverTarget = model.lever;
         },
         move: (d) => {
-          leverTap.move(d);
           if (leverTarget === null || leverTarget >= 1 || model.jammed) return 0;
           const next = Math.min(1, Math.max(0, leverTarget + d / LEVER_TRAVEL));
           const applied = (next - leverTarget) * LEVER_TRAVEL;
           leverTarget = next;
           return applied;
         },
-        end: () => {
+        end: (tap) => {
           leverTarget = null;
-          if (leverTap.tapped()) pullLever();
+          if (tap) pullLever();
         },
       },
     },

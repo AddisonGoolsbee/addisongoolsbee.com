@@ -2,6 +2,7 @@ import { Plane, Raycaster, Vector2, Vector3, type Camera, type Intersection, typ
 import { handUse, inHand } from "../hand";
 import { LOOK, createCrosshair, onJump, onStick, takeTouch, typing, type Look } from "../look";
 import { REACH } from "../reach";
+import { SLOP, tapper, type Tapper } from "./tap";
 
 type Text = string | (() => string);
 
@@ -11,7 +12,7 @@ export interface Grip {
   motion: Motion;
   move(amount: number): number | void;
   start?(point: Vector3): void;
-  end?(): void;
+  end?(tap: boolean): void;
 }
 
 export interface Target {
@@ -177,6 +178,9 @@ export function createInteract(o: InteractOptions) {
     swept: number;
     bent: number;
     given: number;
+    tap: Tapper;
+    x: number;
+    y: number;
   }
   let held: Held | null = null;
   const plane = new Plane();
@@ -309,18 +313,22 @@ export function createInteract(o: InteractOptions) {
     const m = t.grip!.motion;
     const last = project(at, new Vector2());
     if (m.kind === "turn" && m.arm) outward(at, m, m.arm);
-    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch: e.pointerType === "touch", last, path: new Vector3(), swept: 0, bent: 0, given: 0 };
+    const touch = e.pointerType === "touch";
+    const tap = tapper(touch ? SLOP.touch : SLOP.mouse);
+    tap.start(e);
+    held = { grip: t.grip!, at, reach: REACH + 0.5, pointer: e.pointerId, touch, last, path: new Vector3(), swept: 0, bent: 0, given: 0, tap, x: e.clientX, y: e.clientY };
     o.look.enabled = false;
     t.grip!.start?.(at.clone());
   };
-  const letGo = () => {
+  const letGo = (tap = false) => {
     if (!held) return;
     const g = held.grip;
     if (held.touch) o.look.touchAim(0.5, 0.5);
     held = null;
     o.look.enabled = true;
-    g.end?.();
+    g.end?.(tap);
   };
+  const drop = () => letGo();
 
   const act = (source: Source) => {
     if (handUse(!!hovered) || o.intercept?.(source)) return true;
@@ -335,9 +343,9 @@ export function createInteract(o: InteractOptions) {
     toNdc(x, y, finger);
     return Math.abs(finger.x) <= 1 && Math.abs(finger.y) <= 1 && !!pickAt(finger, false);
   });
-  const offJump = onJump(letGo);
+  const offJump = onJump(drop);
 
-  const tap = { id: -1, at: 0, x: 0, y: 0 };
+  const tap = { id: -1, x: 0, y: 0, test: tapper(SLOP.touch) };
   const press: { id: number; target: Target | null; free: boolean } = { id: -1, target: null, free: false };
   const captured = () => o.look.locked || !!document.pointerLockElement;
   const onDown = (e: PointerEvent) => {
@@ -355,7 +363,8 @@ export function createInteract(o: InteractOptions) {
         begin(found.target, found.point, e);
         return;
       }
-      Object.assign(tap, { id: e.pointerId, at: e.timeStamp, x: e.clientX, y: e.clientY });
+      Object.assign(tap, { id: e.pointerId, x: e.clientX, y: e.clientY });
+      tap.test.start(e);
       return;
     }
     if (e.button !== 0 || held) return;
@@ -369,6 +378,7 @@ export function createInteract(o: InteractOptions) {
     if (!held || e.pointerId !== held.pointer) return;
     if (e.pointerType === "mouse" && (o.look.locked || o.look.locking || document.pointerLockElement)) {
       if (Math.abs(e.movementX) > LOOK.spike || Math.abs(e.movementY) > LOOK.spike) return;
+      held.tap.move(Math.hypot(e.movementX, e.movementY));
       const r = o.surface.getBoundingClientRect();
       ndc.copy(held.last);
       ndc.x += (e.movementX * 2) / r.width;
@@ -378,6 +388,9 @@ export function createInteract(o: InteractOptions) {
       if (pull(from, ndc) && held) project(held.at, held.last);
       return;
     }
+    held.tap.move(Math.hypot(e.clientX - held.x, e.clientY - held.y));
+    held.x = e.clientX;
+    held.y = e.clientY;
     toNdc(e.clientX, e.clientY, ndc);
     const from = before.copy(held.last);
     held.last.copy(ndc);
@@ -395,10 +408,12 @@ export function createInteract(o: InteractOptions) {
       } else if (!handUse(!!press.target)) o.intercept?.("click");
     }
     const finger = e.pointerType === "touch" && (e.pointerId === tap.id || e.pointerId === held?.pointer);
-    if (held && e.pointerId === held.pointer) letGo();
+    const up = e.type === "pointerup";
+    if (held && e.pointerId === held.pointer) letGo(up && held.tap.tapped(e));
     else if (e.pointerId === tap.id) {
       tap.id = -1;
-      if (e.timeStamp - tap.at <= 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 12) act("tap");
+      tap.test.move(Math.hypot(e.clientX - tap.x, e.clientY - tap.y));
+      if (up && tap.test.tapped(e)) act("tap");
     }
     if (finger) o.look.touchAim(0.5, 0.5);
   };
@@ -420,7 +435,7 @@ export function createInteract(o: InteractOptions) {
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
-  window.addEventListener("blur", letGo);
+  window.addEventListener("blur", drop);
 
   const placeName = (x: number, y: number) => {
     const w = o.surface.clientWidth;
@@ -475,17 +490,17 @@ export function createInteract(o: InteractOptions) {
       }
     },
     act,
-    release: letGo,
+    release: drop,
     dispose() {
       o.surface.removeEventListener("pointerdown", onDown);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
-      window.removeEventListener("blur", letGo);
+      window.removeEventListener("blur", drop);
       offTake();
       offJump();
-      letGo();
+      drop();
       layer.remove();
       targets.clear();
     },

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoxGeometry, BufferGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, Sprite, SpriteMaterial, Vector3 } from "three";
 import { onHandUse } from "../../src/engine/hand";
 import { createInteract, type Grip, type Interact, type InteractOptions } from "../../src/engine/interact";
@@ -282,6 +282,35 @@ describe("interact", () => {
     interact.update();
     expect(mark().grip).toBe("true");
     expect(mark().turned).toBe("scale(1)");
+  });
+
+  it("tells a grip its release was a tap by the pointer events' own times and travel, not when the handlers ran", () => {
+    const { interact, crate, look, surface } = scene();
+    const ends: boolean[] = [];
+    interact.register({ id: "wheel", object: crate, grip: { motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(-0.5, 0, -2) }, move: () => {}, end: (tap) => void ends.push(tap) } });
+    interact.update();
+    const now = vi.spyOn(performance, "now");
+    const press = (moves: Record<string, number>[], up = "pointerup", t = 100, free = false) => {
+      now.mockReturnValue(0);
+      look.locked = true;
+      mouse(surface, "pointerdown", { timeStamp: 1_000, clientX: 200, clientY: 200 });
+      look.locked = !free;
+      for (const m of moves) mouse(surface, "pointermove", m);
+      now.mockReturnValue(5_000);
+      mouse(window, up, { timeStamp: 1_000 + t, clientX: 200, clientY: 200 });
+    };
+    press([]);
+    press([{ movementX: 2, movementY: 1 }]);
+    press([], "pointerup", 400);
+    press([{ movementX: 20 }]);
+    press([{ clientX: 202, clientY: 201 }], "pointerup", 100, true);
+    press([{ clientX: 215, clientY: 200 }, { clientX: 200, clientY: 200 }], "pointerup", 100, true);
+    press([], "pointercancel");
+    look.locked = true;
+    mouse(surface, "pointerdown", { timeStamp: 1_000 });
+    window.dispatchEvent(new Event("blur"));
+    vi.restoreAllMocks();
+    expect(ends).toEqual([true, true, false, false, true, false, false, false]);
   });
 
   it("turns a wheel from real mouse motion while held, ignores a lock spike, freezes the look, and lets go on release", () => {

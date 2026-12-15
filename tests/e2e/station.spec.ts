@@ -77,20 +77,14 @@ async function drag(page: Page, dx: number, dy: number, release = true) {
 }
 
 async function click(page: Page) {
-  await page.evaluate(() => {
-    const w = window as unknown as { tapGap?: number; tapWatch?: boolean };
-    if (w.tapWatch) return;
-    w.tapWatch = true;
-    let down = 0;
-    addEventListener("pointerdown", () => (down = performance.now()), true);
-    addEventListener("pointerup", () => (w.tapGap = performance.now() - down), true);
-  });
-  for (let i = 0; i < 5; i++) {
-    await page.mouse.down();
-    await page.mouse.up();
-    if ((await page.evaluate(() => (window as unknown as { tapGap: number }).tapGap)) < 350) return;
-  }
-  throw new Error("no click on this host came in under the 350 ms tap window");
+  const cdp = await page.context().newCDPSession(page);
+  const v = page.viewportSize()!;
+  const at = { x: v.width / 2, y: v.height / 2, button: "left" as const, clickCount: 1 };
+  // page.mouse.up waits for the down to be handled; a hand doesn't.
+  const down = cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", buttons: 1, ...at });
+  await new Promise((r) => setTimeout(r, 80));
+  await Promise.all([down, cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", buttons: 0, ...at })]);
+  await cdp.detach();
 }
 
 test.describe("station", () => {
@@ -438,6 +432,49 @@ test.describe("station airlock hints", () => {
     await click(page);
     await within(page, "the inner door opens", airlock(page, "open"), RIDE_FRAMES);
     expect((await call<{ noted: Record<string, number> }>(page, "state")).noted).toEqual({});
+  });
+
+  test("on a 6x throttled page that stalls between press and release, one click nudges the wheel and one pulls the ready lever", async ({ page }) => {
+    test.setTimeout(LONG);
+    // Headless frames balloon to seconds once the pointer locks under throttling; the free pointer reaches the same grips.
+    await page.addInitScript(() => {
+      Element.prototype.requestPointerLock = (() => Promise.reject(new Error("no lock"))) as typeof Element.prototype.requestPointerLock;
+    });
+    await open(page);
+    await call(page, "airlock", 1.0, 0);
+    await within(page, "the airlock settles at equal", airlock(page, "equal"), RIDE_FRAMES);
+    await page.evaluate(() => {
+      const w = window as unknown as { gaps: { stamp: number; handler: number }[]; peak: number; __station: { state(): { nudge: number } } };
+      w.gaps = [];
+      w.peak = 0;
+      let down = { stamp: 0, handler: 0 };
+      addEventListener("pointerdown", (e) => (down = { stamp: e.timeStamp, handler: performance.now() }), true);
+      addEventListener("pointerdown", () => {
+        const end = performance.now() + 600;
+        while (performance.now() < end);
+      });
+      addEventListener("pointerup", (e) => w.gaps.push({ stamp: e.timeStamp - down.stamp, handler: performance.now() - down.handler }), true);
+      const watch = () => {
+        w.peak = Math.max(w.peak, w.__station.state().nudge);
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.45, 2.5]);
+    await click(page);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { peak: number }).peak), { timeout: 30_000 }).toBeGreaterThan(0.1);
+    await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
+    await click(page);
+    await within(page, "the inner door opens", airlock(page, "open"), RIDE_FRAMES);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    const gaps = await page.evaluate(() => (window as unknown as { gaps: { stamp: number; handler: number }[] }).gaps);
+    expect(gaps).toHaveLength(2);
+    for (const g of gaps) {
+      expect(g.stamp).toBeLessThan(350);
+      expect(g.handler).toBeGreaterThan(350);
+    }
   });
 
   test("a click on the valve wheel nudges it and springs back without turning the valve, and aiming shows a grab ring and turn arrows", async ({ page }, testInfo) => {
