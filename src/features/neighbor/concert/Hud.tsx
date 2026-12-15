@@ -26,7 +26,7 @@ export function mountHud(root: HTMLElement, s: HudState) {
       <>
         <style>{css}</style>
         <Show when={s.playing()}>
-          <div class="absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] flex justify-center pointer-events-none animate-pop-in">
+          <div class="absolute inset-x-0 bottom-[var(--pocket-floor)] flex justify-center pointer-events-none animate-pop-in">
             <button
               ref={button}
               type="button"

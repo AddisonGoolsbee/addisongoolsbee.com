@@ -157,6 +157,24 @@ async function moonWalk(page: Page, thumbs: Thumbs, target: V, within: number, d
 const yaw = (page: Page) => page.evaluate(() => window.__look!.yaw);
 const concert = (page: Page): Promise<ConcertState> => page.evaluate(() => window.__concert!.state());
 
+const uncovered = (page: Page) =>
+  page.evaluate(() => {
+    const button = document.querySelector("[data-testid=concert-clap]")!;
+    const r = button.getBoundingClientRect();
+    const i = 4;
+    const points = [
+      [r.left + r.width / 2, r.top + r.height / 2],
+      [r.left + i, r.top + i],
+      [r.right - i, r.top + i],
+      [r.left + i, r.bottom - i],
+      [r.right - i, r.bottom - i],
+    ];
+    return points.filter(([x, y]) => !button.contains(document.elementFromPoint(x, y))).map(([x, y]) => {
+      const e = document.elementFromPoint(x, y) as HTMLElement | null;
+      return `${Math.round(x)},${Math.round(y)} under ${e?.dataset.testid ?? e?.tagName}`;
+    });
+  });
+
 async function tapAlong(page: Page, last: number, at: { x: number; y: number }) {
   let taps = 0;
   for (let guard = 0; guard < 400; guard++) {
@@ -311,6 +329,8 @@ test("on a phone, holding the postcard, you walk from where the moon puts you to
     .toBe("play");
   const clap = page.getByTestId("concert-clap");
   await expect(clap, "walked in, the concert still has its Clap button").toBeInViewport();
+  await expect(page.getByTestId("pocket-held")).toBeVisible();
+  expect(await uncovered(page), "nothing sits over the Clap button").toEqual([]);
   const box = (await clap.boundingBox())!;
   const taps = await tapAlong(page, 1, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
   expect(taps).toBeGreaterThan(5);
@@ -319,6 +339,7 @@ test("on a phone, holding the postcard, you walk from where the moon puts you to
   expect(played.take, "the first section lands without his waiting lines").toBe(0);
   expect(played.total).toBeGreaterThanOrEqual(4);
   await expect(clap).toBeInViewport();
+  expect(await uncovered(page), "nothing sits over the Clap button").toEqual([]);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/walked-in-concert.png` });
   await mark(page, "first section clapped by tapping");
 });

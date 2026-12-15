@@ -8,6 +8,7 @@
   font-family: theme(fontFamily.sans);
   font-weight: 500;
   -webkit-font-smoothing: antialiased;
+  --pocket-floor: calc(76px + env(safe-area-inset-bottom));
 }
 
 @layer utilities {
@@ -99,7 +100,7 @@ body {
 
   .message-dock {
     @apply fixed inset-x-0 z-[9000] flex justify-center pointer-events-none;
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    bottom: var(--pocket-floor);
   }
   html[data-touch-hud] .message-dock {
     bottom: var(--touch-floor);

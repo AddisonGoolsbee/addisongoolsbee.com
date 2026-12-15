@@ -13,6 +13,7 @@ import { buildBeam, buildFlag, buildHatch, buildMoonlet, buildPad, buildPlaque, 
 import { createDust, createFurrow, createPrints, createShade } from "./scene/effects";
 import { mix, shade, sparkTexture, toon } from "./scene/look";
 import { MOONLET, MOONLET_SIDE, orbitCenter } from "./moonlet";
+import { BEACON } from "../lighthouse/routes";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
 export const HOME = { radius: 1.1, wait: 1.4 };
@@ -164,10 +165,13 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   const signBase = scale(hengeUp, surfaceRadius(hengeUp));
 
   const beacon = buildBeam(70, "#7fe6dc");
-  beacon.scale.set(0.8, 1, 0.8);
+  const wide = (BEACON.radius / 0.25) * 0.85;
+  beacon.scale.set(wide, 1, wide);
   const beaconGroup = new THREE.Group();
-  plant(beaconGroup, HENGE, undefined, 1.45);
-  beaconGroup.add(beacon);
+  plant(beaconGroup, HENGE, undefined, 0.04);
+  const beaconHoop = new THREE.Mesh(new THREE.TorusGeometry(BEACON.radius, 0.05, 4, 24), toon({ color: "seafoam", glow: 0.5 }));
+  beaconHoop.rotation.x = Math.PI / 2;
+  beaconGroup.add(beacon, beaconHoop);
   scene.add(beaconGroup);
 
   const moundUp = normalize(DUST);

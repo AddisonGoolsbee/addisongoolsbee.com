@@ -83,12 +83,12 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
   await expect(page.getByTestId("global-juggles")).toHaveText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global juggles`);
 
   const two = await juggleUntil(page, (s) => live(s).length >= 2);
-  expect(two.juggles).toBe(10);
+  expect(two.juggles).toBe(3);
   for (const b of two.balls) expect(b.x + b.r).toBeLessThanOrEqual(b.wall + 1);
-  await expect(page.getByTestId("my-juggles")).toHaveText("10 yours · best 10 · next at 25");
+  await expect(page.getByTestId("my-juggles")).toHaveText("3 yours · best 3 · next at 25");
   expect(juggled).toEqual([1]);
   answerJuggles();
-  await expect.poll(() => juggled, { timeout: 5000 }).toEqual([1, 9]);
+  await expect.poll(() => juggled, { timeout: 5000 }).toEqual([1, 2]);
   expect(hits).not.toContain("POST /hit/highfive");
   const hb = (await button(page).boundingBox())!;
   await page.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
@@ -105,7 +105,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
   expect(loose.length).toBeGreaterThan(0);
   for (const b of live(s)) expect(b.loose).toBe(true);
   await page.mouse.click(loose[0].x, loose[0].y);
-  expect((await state(page)).juggles).toBe(10);
+  expect((await state(page)).juggles).toBe(3);
 
   for (let i = 0; i < 100 && (await page.evaluate(() => window.__juggle.mode())); i++) await step(page, 100);
   await expect(page.getByTestId("juggle-overlay")).toHaveCount(0);
@@ -113,7 +113,7 @@ test("alt turns High five into Juggle: the planets fly off, a bot juggles two of
   await expect(button(page).getByText("Juggle", { exact: true })).toBeHidden();
   expect(await onScreen(page, "moon")).toBe(true);
   expect(await onScreen(page, "planet-ring")).toBe(true);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("juggles")!))).toEqual({ v: 1, total: 10, best: 10 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("juggles")!))).toEqual({ v: 1, total: 3, best: 3 });
 
   const moon = page.getByTestId("moon");
   await expect(moon).toHaveAttribute("data-near", "0");

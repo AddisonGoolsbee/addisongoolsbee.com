@@ -7,6 +7,8 @@ export interface Shaft {
   radius: number;
   hold: [number, number];
   drift?: number;
+  side?: number;
+  centre?: number;
 }
 
 export const RIDE = { top: 13, push: 7, drag: 0.8, side: 2.4, brake: 4.5 };
@@ -78,9 +80,9 @@ export function createLightRide(character: CharacterController) {
       const [lo, hi] = shaft.hold;
       if (speed > 0) speed = Math.min(speed, Math.sqrt(2 * RIDE.brake * Math.max(0, hi - s)));
       if (speed < 0) speed = Math.max(speed, -Math.sqrt(2 * RIDE.brake * Math.max(0, s - lo)));
-      wish.addScaledVector(shaft.dir, -push).multiplyScalar(RIDE.side);
+      wish.addScaledVector(shaft.dir, -push).multiplyScalar(shaft.side ?? RIDE.side);
       rel.subVectors(p, shaft.from).addScaledVector(shaft.dir, -s);
-      v.copy(shaft.dir).multiplyScalar(speed).add(wish);
+      v.copy(shaft.dir).multiplyScalar(speed).add(wish).addScaledVector(rel, -(shaft.centre ?? 0));
       character.body.velocity.copy(v);
       if (rel.length() > shaft.radius) {
         this.stop();

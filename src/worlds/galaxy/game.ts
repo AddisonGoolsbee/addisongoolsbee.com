@@ -175,6 +175,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   });
 
   const avatar = createAvatar(kit, character, moves, reduced);
+  avatar.root.traverse((o) => (o.raycast = () => undefined));
   scene.add(avatar.root);
   const rig = createRig(camera, character, world, look);
   yield;
@@ -398,6 +399,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
 
   const eyeView = new Quaternion();
   const from = new Vector3();
+  const toEye = new Vector3();
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
     rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying: !!runtime.flying || !!ride || mode === "arrive", sprinting: character.sprinting, reduced, snap });
@@ -417,7 +419,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       camera.quaternion.slerp(character.view(look.pitch, eyeView), e);
     }
     camera.updateMatrixWorld();
-    aim.position.copy(camera.position).addScaledVector(aimWith(), Math.max(0, camera.position.distanceTo(eyeAt) - 0.4));
+    aim.position.copy(camera.position).addScaledVector(aimWith(), Math.max(0, toEye.copy(eyeAt).sub(camera.position).dot(aimWith())));
     aim.quaternion.copy(camera.quaternion);
     aim.fov = camera.fov;
     aim.aspect = camera.aspect;
@@ -559,6 +561,11 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     clear: "#05070f",
     aim,
     feet: () => character.feet,
+    intercept(source) {
+      if (!grabber.held) return false;
+      if (source !== "key") grabber.throw(aimWith().clone(), character.up);
+      return true;
+    },
     enter,
     leave() {
       persist();
