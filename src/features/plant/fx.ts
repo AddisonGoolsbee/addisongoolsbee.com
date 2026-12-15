@@ -91,3 +91,33 @@ export function paperPlane(x: number, y: number, tone: string, calm: boolean) {
     : plane.animate(frames, { duration: 4200, easing: "cubic-bezier(.3,.1,.6,1)", fill: "forwards" });
   anim.onfinish = () => done(plane);
 }
+
+const NOTE_TONES = [palette.gold, palette.berry, palette.crystal, palette.go, palette.portal];
+
+export function noteMark(x: number, y: number, step: number, calm: boolean) {
+  const tone = NOTE_TONES[step % NOTE_TONES.length];
+  const note = svg(
+    20,
+    26,
+    `<g stroke="${palette.ink}" stroke-width="2" stroke-linejoin="round" fill="${tone}">
+      <path d="M11 3 C15 5 18 8 16 14 C15 11 14 10 11 9 Z"/>
+      <rect x="9" y="2" width="3" height="17" rx="1"/>
+      <ellipse cx="7" cy="20" rx="5" ry="3.8" transform="rotate(-20 7 20)"/>
+    </g>`,
+    "plant-note",
+  );
+  const at = (dx: number, dy: number, s: number, deg: number) => `translate(${x - 10 + dx}px, ${y - 22 + dy}px) rotate(${deg}deg) scale(${s})`;
+  const drift = (step % 2 ? 1 : -1) * (6 + (step % 3) * 3);
+  const anim = calm
+    ? note.animate([{ transform: at(0, 0, 1, 0), opacity: 0 }, { transform: at(0, 0, 1, 0), opacity: 1, offset: 0.2 }, { transform: at(0, 0, 1, 0), opacity: 0 }], { duration: 900, fill: "forwards" })
+    : note.animate(
+        [
+          { transform: at(0, 6, 0.4, 0), opacity: 0 },
+          { transform: at(drift * 0.3, -8, 1.15, drift), opacity: 1, offset: 0.18 },
+          { transform: at(drift * 0.7, -30, 1, -drift * 0.6), opacity: 1, offset: 0.6 },
+          { transform: at(drift, -48, 0.9, drift * 0.4), opacity: 0 },
+        ],
+        { duration: 1100, easing: "ease-out", fill: "forwards" },
+      );
+  anim.onfinish = () => done(note);
+}

@@ -131,3 +131,43 @@ for (const [name, viewport] of [
     await expect.poll(inked).toEqual({ inCard: 0, drawn: true });
   });
 }
+
+for (const [name, viewport] of [
+  ["laptop", { width: 1280, height: 800 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`a young plant sits whole in the corner, waves its leaves at you, and shows a note for each tap on ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await from(page, 100);
+    await openHome(page);
+    await expect(plant(page)).toHaveAttribute("data-leaves", "4");
+    await expect(plant(page)).not.toHaveAttribute("data-invited", "0");
+    await expect(page.getByTestId("plant-note").first()).toBeAttached();
+    await expect(plant(page)).toHaveAttribute("data-acting", "0", { timeout: 8000 });
+    const ink = await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>("[data-testid=plant]")!;
+      const box = canvas.getBoundingClientRect();
+      const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
+      const g = copy.getContext("2d")!;
+      g.drawImage(canvas, 0, 0);
+      const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
+      let lo = Infinity;
+      let hi = -1;
+      for (let i = 3; i < d.length; i += 4)
+        if (d[i] > 8) {
+          const x = ((i - 3) / 4) % canvas.width;
+          lo = Math.min(lo, x);
+          hi = Math.max(hi, x);
+        }
+      const s = canvas.width / box.width;
+      return { left: box.left + lo / s, right: box.left + (hi + 1) / s };
+    });
+    expect(ink.left).toBeGreaterThan(2);
+    expect(ink.right).toBeLessThan(viewport.width - 2);
+    await expect(page.getByTestId("plant-note")).toHaveCount(0);
+    const [lx, ly] = await point(page, "leaf", 2);
+    await page.mouse.click(lx, ly);
+    await expect(page.getByTestId("plant-note")).toHaveCount(1);
+    await expect.poll(() => fired(page)).toContain("plant.leaf");
+  });
+}
