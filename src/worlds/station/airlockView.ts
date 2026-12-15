@@ -96,8 +96,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   gaugeGroup.add(needle);
   const needleSpring = { value: model.pressure, vel: 0 };
   const bandCue = arc(BAND[0], BAND[1], 0.196, 0.254, "#3dffe0");
-  const overCue = arc(BAND[1], MAX_ATM, 0.196, 0.254, "#ff1f47");
-  const underCue = arc(0, BAND[0], 0.196, 0.254, "#4da3ff");
+  const overCue = arc(BAND[1], MAX_ATM, 0.17, 0.27, "#ff1f47");
+  const underCue = arc(0, BAND[0], 0.17, 0.27, "#4da3ff");
   gaugeGroup.add(underCue, overCue, bandCue);
   const gaugeHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTexture(), transparent: true, opacity: 0, depthWrite: false }));
   gaugeHalo.scale.setScalar(1.6);
@@ -344,11 +344,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       const flash = hooks.calm || Math.sin(time * 16) > 0 ? 1 : 0;
       const pulse = hooks.calm ? 1 : 0.55 + 0.45 * Math.sin(time * 7);
       needle.rotation.z = -needleAngle(needleSpring.value) + (hooks.calm ? 0 : Math.sin(time * 60) * 0.07 * high);
-      bandCue.material.opacity = Math.max(high * flash, low * pulse * 0.8);
+      bandCue.material.color.set(high && !flash ? "#1a2138" : "#3dffe0");
+      bandCue.material.opacity = Math.max(high, low * pulse * 0.8);
       overCue.material.opacity = high * (hooks.calm ? 1 : 0.6 + 0.4 * (1 - flash));
       underCue.material.opacity = low * (hooks.calm ? 1 : pulse);
-      gaugeHalo.material.color.set(high ? "#ff4d6d" : "#4da3ff");
-      gaugeHalo.material.opacity = Math.max(high, low) * (hooks.calm ? 0.9 : 0.6 + 0.4 * (1 - flash * high));
+      gaugeHalo.material.color.set(high ? "#ff2448" : "#4da3ff");
+      gaugeHalo.material.opacity = Math.max(high, low) * (hooks.calm ? 1 : 0.7 + 0.3 * (1 - flash * high));
       wheelGlow.visible = loose > 0;
       (wheelGlow.material as THREE.MeshBasicMaterial).opacity = loose * (hooks.calm ? 0.7 : 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 9)));
       wheelGlow.scale.setScalar(hooks.calm ? 1 : 1 + 0.06 * loose * Math.sin(time * 9));
