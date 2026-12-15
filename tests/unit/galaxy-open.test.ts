@@ -9,7 +9,7 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { BORE } from "../../src/worlds/galaxy/planets/bore";
 import { BLINK, blinkAt } from "../../src/worlds/galaxy/planets/blink";
-import { CUPS, cupSpot, BALL } from "../../src/worlds/galaxy/planets/divot";
+import { CUPS, cupSpot, BALL, teeSpot } from "../../src/worlds/galaxy/planets/divot";
 import { cannonSpot } from "../../src/worlds/galaxy/planets/hoop";
 import { THAW, cometAt, meltAt } from "../../src/worlds/galaxy/planets/thaw";
 import { WARPS } from "../../src/worlds/galaxy/planets/warp";
@@ -20,6 +20,7 @@ function setup(sees = () => true) {
   const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
   const moves = new Moves(character);
   const interact = { register: () => () => undefined } as unknown as Interact;
+  const awards: string[] = [];
   const runtime = createRuntime({
     world,
     scene: new Group(),
@@ -41,10 +42,10 @@ function setup(sees = () => true) {
     onNote: () => undefined,
     pieces: new Set(),
     sees,
-    onPiece: () => undefined,
+    onPiece: (p) => awards.push(p.id),
     onDie: () => undefined,
   });
-  return { world, character, moves, runtime };
+  return { world, character, moves, runtime, awards };
 }
 
 const run = (s: ReturnType<typeof setup>, seconds: number) => {
@@ -85,7 +86,7 @@ describe("the open pieces", () => {
     expect(s.runtime.pieces.map((p) => p.id).sort()).toEqual(["blink", "crumble", "dial", "divot", "spoke", "squall", "thaw", "warp", "warp-deep", "yonder"]);
   });
 
-  it("sinks a slow ball in both planet cups, then the cup under the disc, and finishes Divot", () => {
+  it("sinks a slow ball in both planet cups, then the cup under the disc, finishes Divot once and tees the ball up again", () => {
     const s = setup();
     const ball = s.world.bodies.find((b) => b.name === "divot-ball")!;
     [...CUPS, null].forEach((_, i) => {
@@ -94,12 +95,17 @@ describe("the open pieces", () => {
       ball.teleport(cup.at.addScaledVector(cup.up, BALL.radius + 0.05), ball.quaternion);
       ball.velocity.set(0, 0, 0);
       run(s, 0.8);
-      expect(s.runtime.status().divotSunk).toBe(i + 1);
+      if (i < CUPS.length) expect(s.runtime.status().divotSunk).toBe(i + 1);
     });
     expect(done(s, "divot")).toBe(true);
-    expect(s.world.bodies.includes(ball)).toBe(false);
+    expect(s.awards).toEqual(["divot"]);
+    expect(s.runtime.status().divotSunk).toBe(0);
+    expect(s.world.bodies.includes(ball)).toBe(true);
+    expect(ball.position.distanceTo(teeSpot().at)).toBeLessThan(0.1);
     s.runtime.clearPieces();
     run(s, 0.1);
+    s.runtime.frame(1 / 60, new Vector3());
+    expect(s.runtime.status().divotGold).toBe(0);
     expect(s.runtime.status().divotSunk).toBe(0);
     expect(s.world.bodies.includes(ball)).toBe(true);
     expect(ball.position.distanceTo(DIVOT.center)).toBeLessThan(DIVOT.radius + 0.6);
