@@ -294,3 +294,119 @@ test.describe("station on a phone", () => {
     await expect(station(page)).toHaveAttribute("data-held", /helmet/i);
   });
 });
+
+test.describe("station airlock refusals", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a refused lever shows why in the room, and the airlock opens once the gauge and valve are put right", async ({ page }, testInfo) => {
+    test.setTimeout(LONG);
+    await open(page);
+    type Lock = { pressure: number; wheel: number; cue: Record<"over" | "under" | "open", number>; noted: Record<string, number> };
+    const state = () => call<Lock>(page, "state");
+    const count = async () => {
+      const n = (await state()).noted;
+      return { over: n["airlock:over"] ?? 0, under: n["airlock:under"] ?? 0, open: n["airlock:open"] ?? 0 };
+    };
+    const lit = async () => {
+      const c = (await state()).cue;
+      return { over: c.over > 0, under: c.under > 0, open: c.open > 0 };
+    };
+    const atLever = () => aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
+    await page.evaluate(() => {
+      const w = window as unknown as { tapGap: number };
+      let down = 0;
+      addEventListener("pointerdown", () => (down = performance.now()), true);
+      addEventListener("pointerup", () => (w.tapGap = performance.now() - down), true);
+    });
+    const click = async () => {
+      for (let i = 0; i < 5; i++) {
+        await page.mouse.down();
+        await page.mouse.up();
+        if ((await page.evaluate(() => (window as unknown as { tapGap: number }).tapGap)) < 350) return;
+      }
+      throw new Error("no click on this host came in under the 350 ms tap window");
+    };
+    const stroke = async (dx: number) => {
+      await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
+      await drag(page, dx, 0);
+    };
+    const shoot = async (name: string) => {
+      await call(page, "place", [-0.1, 0, 2.0], 0, 0);
+      await call(page, "face", [-1.4, 1.62, 1.95]);
+      await frames(page, 3);
+      await page.screenshot({ path: testInfo.outputPath(`airlock-${name}.png`) });
+    };
+    const pressureIn = (lo: number, hi: number, timeout = 120_000) =>
+      page.waitForFunction(
+        ([lo, hi]) => {
+          const p = (window.__station as unknown as { state(): { pressure: number } }).state().pressure;
+          return p > lo && p < hi;
+        },
+        [lo, hi] as const,
+        { polling: "raf", timeout },
+      );
+    const airlock = (want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
+
+    await aim(page, [0, 0, 1.6], "airlock-door", [0, 1.5, 0]);
+    await expect(page.getByTestId("interact-label")).toHaveText("Inner door");
+
+    await atLever();
+    await click();
+    expect(await count()).toEqual({ over: 0, under: 1, open: 0 });
+    expect(await lit()).toEqual({ over: false, under: true, open: false });
+    await shoot("under");
+
+    for (let i = 0; i < 4 && (await state()).wheel < 0.4; i++) await stroke(-260);
+    expect((await state()).wheel).toBeGreaterThan(0.4);
+    expect((await state()).pressure).toBeLessThan(0.9);
+    await atLever();
+    await click();
+    expect(await count()).toEqual({ over: 0, under: 2, open: 1 });
+    await shoot("under-open");
+
+    for (let i = 0; i < 10 && (await state()).wheel < 2.45; i++) await stroke(-260);
+    await atLever();
+    await pressureIn(0.97, 1.06);
+    await click();
+    expect(await count()).toEqual({ over: 0, under: 2, open: 2 });
+    expect(await lit()).toMatchObject({ over: false, open: true });
+    await shoot("open");
+
+    for (let i = 0; i < 4 && (await count()).over === 0; i++) {
+      await atLever();
+      await pressureIn(1.112, 1.124);
+      await click();
+    }
+    const overOpen = await count();
+    expect(overOpen.over).toBe(1);
+    expect(await lit()).toMatchObject({ over: true, open: true });
+    await shoot("over-open");
+
+    for (let i = 0; i < 12 && (await state()).wheel > 0.85; i++) await stroke(260);
+    expect((await state()).wheel).toBeLessThanOrEqual(0.85);
+    await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
+    await pressureIn(1.112, 1.122);
+    for (let i = 0; i < 12 && (await state()).wheel > 0.05; i++) await stroke(260);
+    await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
+    expect((await state()).pressure).toBeGreaterThan(1.11);
+    await expect(station(page)).toHaveAttribute("data-airlock", "filling");
+
+    await atLever();
+    await click();
+    expect(await count()).toEqual({ ...overOpen, over: 2 });
+    expect(await lit()).toEqual({ over: true, under: false, open: false });
+    await shoot("over");
+
+    await aim(page, [0.6, 0, 3.7], "airlock-relief", [1.0, 2.62, 4.2]);
+    await page.mouse.down();
+    await page.evaluate(() => {
+      for (let i = 1; i <= 3; i++) dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: innerWidth / 2, clientY: innerHeight / 2 - i * 40, movementX: 0, movementY: -40 }));
+    });
+    await page.mouse.up();
+    await within(page, "the relief valve bleeds the airlock into the band", airlock("equal"), RIDE_FRAMES);
+
+    await atLever();
+    await drag(page, 0, 900);
+    await within(page, "the inner door opens", airlock("open"), RIDE_FRAMES);
+  });
+});
