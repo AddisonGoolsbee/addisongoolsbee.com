@@ -25,6 +25,25 @@ describe("pocket store", () => {
     expect(parse('{"v":1,"items":["a"],"found":[],"held":"a"}').held).toBe("a");
   });
 
+  it("remembers a thing knocked out of hiding until it is picked up, and writes nothing extra otherwise", () => {
+    const storage = memory();
+    const one = createPocket(storage);
+    one.give("lint");
+    expect(storage.data.get(STORE_KEY)).not.toContain("dropped");
+    one.drop("service-bell");
+    one.drop("service-bell");
+    expect(one.count()).toBe(1);
+    const two = createPocket(storage);
+    expect(two.dropped("service-bell")).toBe(true);
+    two.give("token");
+    expect(createPocket(storage).dropped("service-bell")).toBe(true);
+    two.give("service-bell");
+    expect(createPocket(storage).dropped("service-bell")).toBe(false);
+    expect(storage.data.get(STORE_KEY)).not.toContain("dropped");
+    expect(parse('{"v":1,"items":[],"found":["a"],"dropped":["a","b","b",3]}').dropped).toBeUndefined();
+    expect(parse('{"v":1,"items":[],"found":["a"],"dropped":["a","b","b"]}').dropped).toEqual(["b"]);
+  });
+
   it("persists gives, takes and holds, and a second pocket reads them back", () => {
     const storage = memory();
     const one = createPocket(storage);
