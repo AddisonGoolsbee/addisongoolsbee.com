@@ -374,6 +374,8 @@ function flagHem() {
   return assemble([part(tube(pts(0.33), 0.022, 20, 6), cloth, { jitter: 0.03 }), part(tube(pts(-0.33), 0.009, 20, 4), cloth, { jitter: 0.03 })]);
 }
 
+export const FLAG_CLOTH_Y = 2.1 - 0.33;
+
 export function buildFlag() {
   const cloth = clothTexture();
   const frame = flagFrame();
@@ -383,12 +385,13 @@ export function buildFlag() {
     const group = new THREE.Group();
     const sway = new THREE.Group();
     group.add(sway);
-    sway.add(new THREE.Mesh(frame, toon({ vertexColors: true })));
-    const flag = new THREE.Mesh(cut, toon({ map: cloth.texture, side: THREE.DoubleSide }));
-    flag.position.set(0.55, 2.1 - 0.33, 0);
-    flag.add(new THREE.Mesh(hem, toon({ vertexColors: true })));
-    sway.add(flag);
-    return { group, sway };
+    const pole = new THREE.Mesh(frame, toon({ vertexColors: true }));
+    sway.add(pole);
+    const banner = new THREE.Mesh(cut, toon({ map: cloth.texture, side: THREE.DoubleSide }));
+    banner.position.set(0.55, FLAG_CLOTH_Y, 0);
+    banner.add(new THREE.Mesh(hem, toon({ vertexColors: true })));
+    sway.add(banner);
+    return { group, sway, pole, banner };
   };
   return { planted: make(), held: make(), cloth };
 }

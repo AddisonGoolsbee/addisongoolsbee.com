@@ -962,3 +962,102 @@ test.describe("the moon without keys", () => {
     expect(await num(page, "hops")).toBe(0);
   });
 });
+
+async function arrivalLight(page: Page) {
+  await page.goto("/moon");
+  await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__moon);
+  await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+  await page.waitForTimeout(500);
+  const first = (await page.evaluate(() => (window.__moon as unknown as { guide(): Point[] }).guide()[0])) as Point;
+  const [x, y] = (await probe(page, (m, p: Point) => m.screen(p), first)) as [number, number];
+  const shot = (await page.screenshot()).toString("base64");
+  const rgb = await page.evaluate(async ([src, px, py]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${src}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const s = (img.width / innerWidth) as number;
+    const d = g.getImageData(Math.round((px as number) * s) - 2, Math.round((py as number) * s) - 2, 5, 5).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k] / 25;
+    return sum;
+  }, [shot, x, y] as const);
+  const title = await page.getByText("the moon", { exact: true }).boundingBox();
+  return { x, y, rgb, title };
+}
+
+const violet = ([r, g, b]: number[]) => b > g + 25 && r > g + 5;
+
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test.describe(`the guide lights at ${size.width}px`, () => {
+    test.use({ viewport: size });
+
+    test("with the lighthouse word, the first violet light is in the arrival view without turning, clear of the title", async ({ page }) => {
+      const { x, y, rgb, title } = await arrivalLight(page);
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(size.width);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(size.height);
+      expect(violet(rgb), `pixel ${rgb.map(Math.round)}`).toBe(true);
+      if (title) expect(y > title.y + title.height || y < title.y || x < title.x || x > title.x + title.width).toBe(true);
+    });
+  });
+
+  test.describe(`the guide lights at ${size.width}px without keys`, () => {
+    test.use({ viewport: size, access: "none" });
+
+    test("without the lighthouse word there is no light where the first one would be", async ({ page }) => {
+      const { rgb } = await arrivalLight(page);
+      await expect(world(page)).toHaveAttribute("data-guide", "");
+      expect(violet(rgb), `pixel ${rgb.map(Math.round)}`).toBe(false);
+    });
+  });
+}
+
+test.describe("the flag and props", () => {
+  test.slow();
+
+  async function plantBy(page: Page, prop: Point, back: number, down = 300) {
+    const spot = await page.evaluate(([p, d]) => {
+      const up = Math.hypot(...p);
+      const n = p.map((c) => c / up);
+      const toSpawn = [0 - n[0] * n[1], 1 - n[1] * n[1], 0 - n[2] * n[1]];
+      const l = Math.hypot(...toSpawn);
+      return p.map((c, i) => c + (toSpawn[i] / l) * d + n[i] * 0.4);
+    }, [prop, back] as const);
+    await probe(page, (m, a: { s: Point; t: Point }) => m.stand(a.s, a.t), { s: spot as Point, t: prop });
+    await withinFrames(page, 120, "grounded", "true");
+    let pitched = 0;
+    for (const dy of [down, 150, 150, -600, -150]) {
+      await turnView(page, 0, dy);
+      pitched += dy;
+      await frames(page, 5);
+      if (!(await stat(page, "hover"))) break;
+    }
+    expect(await stat(page, "hover"), `pitch ${pitched}`).toBe("");
+    const before = await num(page, "refusals");
+    await page.keyboard.press("KeyE");
+    await expect.poll(() => num(page, "refusals")).toBe(before + 1);
+    await withinFrames(page, 120, "flag", "held");
+    return stat(page, "refused");
+  }
+
+  test("the flag will not plant inside the sign at the henge, a jug tower, a jug lying on the ground or the hatch rim; it bounces back to your hand", async ({ page }) => {
+    await play(page);
+    const sign = (await probe(page, (m) => (m as unknown as { signBase(): Point }).signBase())) as Point;
+    expect(await plantBy(page, sign, 1.2)).toMatch(/sign|static/);
+    const tower = (await probe(page, (m) => m.loose("jug", 0))) as Point;
+    expect(await plantBy(page, tower, 1.3)).toMatch(/tower|static/);
+    const wheel = (await probe(page, (m) => m.wheel())) as Point;
+    expect(await plantBy(page, wheel, 2.8)).toMatch(/hatch|static/);
+    await probe(page, (m, p: Point) => m.drop("jug", 9, p), [2.5, 36.6, -4.5] as Point);
+    await frames(page, 120);
+    const jug = (await probe(page, (m) => m.loose("jug", 9))) as Point;
+    expect(await plantBy(page, jug, 1, -150)).toBe("jug");
+  });
+});
