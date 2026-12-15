@@ -1237,6 +1237,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     hatchView.bulb.uniforms.uGlow.value = 0.4 + 1.4 * flash;
     (hatchView.halo.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * flash;
     view.beaconGroup.visible = edgeOpen("beacon", "moon");
+    view.guide.group.visible = view.beaconGroup.visible;
+    if (view.guide.group.visible) view.guide.update(time, reducedMotion, found.has("jugs") ? 0.5 : 1);
     view.beaconSweep.rotation.y = view.sweepHome + (reducedMotion ? 0 : (time * Math.PI * 2) / BEACON.sweep.turn);
     for (const beam of [hatchView.beam, pad.beam, view.beacon, view.sweep]) {
       beam.uniforms.uTime.value = time;
@@ -1340,6 +1342,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       sputters,
       ring: pad.piece.visible ? "whole" : "gap",
       beacon: view.beaconGroup.visible ? 1 : "",
+      guide: view.guide.group.visible ? view.guide.points.length : "",
       place: place(),
       found: [...found].sort().join(" "),
       look: [dir.x, dir.y, dir.z].map((n) => n.toFixed(2)).join(" "),
@@ -1463,6 +1466,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     finds: () => finds.probe(),
     neighbor: () => neighbor.probe(),
     moonlet: () => [...physics.moonletBody.position.toArray(), ...physics.moonletBody.velocity.toArray()],
+    guide: () => view.guide.points,
     signBase: () => [...view.signBase],
     card: (p: number[]) => card.localToWorld(new THREE.Vector3(p[0], p[1], p[2])).toArray(),
     cardSize: () => [stars.cardSize.width, stars.cardSize.height],

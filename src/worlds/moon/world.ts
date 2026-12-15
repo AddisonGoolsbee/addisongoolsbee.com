@@ -14,6 +14,7 @@ import { createDust, createFurrow, createPrints, createShade } from "./scene/eff
 import { mix, shade, sparkTexture, toon } from "./scene/look";
 import { MOONLET, MOONLET_SIDE, orbitCenter } from "./moonlet";
 import { BEACON } from "../lighthouse/routes";
+import { buildGuide } from "./guide";
 
 export const SLAB = { width: 0.9, height: 0.3, lift: 0.18 };
 export const HOME = { radius: 1.1, wait: 1.4 };
@@ -188,6 +189,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   beaconGroup.updateMatrixWorld();
   const toSpawn = new THREE.Vector3(...SPAWN).applyQuaternion(beaconGroup.quaternion.clone().invert());
   const sweepHome = Math.atan2(toSpawn.x, toSpawn.z);
+  const guide = buildGuide(scene);
 
   const moundUp = normalize(DUST);
   const mound = withHull(
@@ -240,7 +242,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   furrow.material.opacity = 0.32;
   scene.add(moonletShade.mesh, furrow);
 
-  return { scene, surface, trail, glint, moonletShade, furrow, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, beaconGroup, beaconSweep, sweep: sweep.material as THREE.ShaderMaterial, sweepHome };
+  return { scene, surface, trail, glint, moonletShade, furrow, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, beaconGroup, beaconSweep, sweep: sweep.material as THREE.ShaderMaterial, sweepHome, guide };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => boolean) {

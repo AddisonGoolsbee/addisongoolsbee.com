@@ -962,3 +962,59 @@ test.describe("the moon without keys", () => {
     expect(await num(page, "hops")).toBe(0);
   });
 });
+
+async function arrivalLight(page: Page) {
+  await page.goto("/moon");
+  await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await page.waitForFunction(() => !!window.__moon);
+  await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+  await page.waitForTimeout(500);
+  const first = (await page.evaluate(() => (window.__moon as unknown as { guide(): Point[] }).guide()[0])) as Point;
+  const [x, y] = (await probe(page, (m, p: Point) => m.screen(p), first)) as [number, number];
+  const shot = (await page.screenshot()).toString("base64");
+  const rgb = await page.evaluate(async ([src, px, py]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${src}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const s = (img.width / innerWidth) as number;
+    const d = g.getImageData(Math.round((px as number) * s) - 2, Math.round((py as number) * s) - 2, 5, 5).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k] / 25;
+    return sum;
+  }, [shot, x, y] as const);
+  const title = await page.getByText("the moon", { exact: true }).boundingBox();
+  return { x, y, rgb, title };
+}
+
+const violet = ([r, g, b]: number[]) => b > g + 25 && r > g + 5;
+
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test.describe(`the guide lights at ${size.width}px`, () => {
+    test.use({ viewport: size });
+
+    test("with the lighthouse word, the first violet light is in the arrival view without turning, clear of the title", async ({ page }) => {
+      const { x, y, rgb, title } = await arrivalLight(page);
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(size.width);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(size.height);
+      expect(violet(rgb), `pixel ${rgb.map(Math.round)}`).toBe(true);
+      if (title) expect(y > title.y + title.height || y < title.y || x < title.x || x > title.x + title.width).toBe(true);
+    });
+  });
+
+  test.describe(`the guide lights at ${size.width}px without keys`, () => {
+    test.use({ viewport: size, access: "none" });
+
+    test("without the lighthouse word there is no light where the first one would be", async ({ page }) => {
+      const { rgb } = await arrivalLight(page);
+      await expect(world(page)).toHaveAttribute("data-guide", "");
+      expect(violet(rgb), `pixel ${rgb.map(Math.round)}`).toBe(false);
+    });
+  });
+}
