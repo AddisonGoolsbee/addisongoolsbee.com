@@ -33,7 +33,7 @@ export const TOWER = {
   button: ground(0.45, -2.62),
   stairs: [ring(-0.2, 3.4, 0.6), ring(-0.95, 3.4, 1.6), ring(-1.7, 3.4, 2.6), ring(-2.45, 3.4, 3.6)],
   gallery: local(0, CLOCK.gallery, galleryZ),
-  wallPlate: local(0, CLOCK.gallery + 0.07, galleryZ - 0.65),
+  wallPlate: local(0, CLOCK.gallery + 0.07, galleryZ - 0.75),
   top: local(0, CLOCK.height, 0),
   side: { at: offset(base, CLOCK.half, 9, 0), up: new Vector3(1, 0, 0).applyQuaternion(base.q) },
   pad: ground(1.15, 0.55),

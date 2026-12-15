@@ -93,7 +93,7 @@ describe("Tick", () => {
   it("lands a deliberately aimed throw from the ground on the gallery plate, which then holds the wall for the climb", () => {
     const s = setup();
     const hand = holder(s);
-    const tiny = throwFrom(s, hand, TOWER.frame.spot(0.87, 0), 45);
+    const tiny = throwFrom(s, hand, TOWER.frame.spot(0.87, 0), 47);
     run(s, 3);
     expect(onPlate(tiny.position)).toBe(true);
     expect(flag(s, "tickWall")).toBe(true);
@@ -111,11 +111,11 @@ describe("Tick", () => {
     const s = setup();
     const hand = holder(s);
     for (const [polar, az, from, to] of [
-      [0.8, 0, 48, 55],
-      [0.87, 0, 42, 49],
-      [0.93, 0, 35, 44],
-      [0.87, 0.3, 41, 47],
-      [0.87, -0.3, 41, 49],
+      [0.8, 0, 49, 56],
+      [0.87, 0, 44, 51],
+      [0.93, 0, 39, 46],
+      [0.87, 0.3, 43, 49],
+      [0.87, -0.3, 43, 51],
     ]) {
       for (let deg = from; deg <= to; deg++) {
         const tiny = throwFrom(s, hand, TOWER.frame.spot(polar, az), deg);
@@ -185,7 +185,7 @@ function holder(s: S) {
     hand.dir.set(0, 0, -1).applyQuaternion(view);
     const eye = c.eye(1);
     const cam = eye.clone().addScaledVector(c.up, -0.25).addScaledVector(new Vector3(0, 0, 1).applyQuaternion(view), 5.4 * (1 - 0.4 * Math.max(0, hand.pitch)));
-    hand.at.copy(cam).addScaledVector(hand.dir, Math.max(0, cam.distanceTo(eye) - 0.4));
+    hand.at.copy(cam).addScaledVector(hand.dir, Math.max(0, eye.clone().sub(cam).dot(hand.dir)));
   };
   s.world.onStep(() => {
     if (!grabber.held) return;
