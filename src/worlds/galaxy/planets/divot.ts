@@ -74,6 +74,7 @@ export const divot: Planet = {
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
     b.spot("wick", beside(C, R, HOME, 1.6));
     b.spot("tee", standSpot());
+    b.spot("disc", discPoint(DISC.edge, 0.5));
     const piece = b.piece("divot", "Divot", cupSpot(2));
     const total = CUPS.length + 1;
     const sunk = Array.from({ length: total }, () => false);
