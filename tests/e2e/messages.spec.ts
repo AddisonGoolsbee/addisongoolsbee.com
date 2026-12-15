@@ -83,6 +83,7 @@ for (const [label, size] of [
 
     await typeSecret(page, "moon");
     await landed(page, "The moon noticed.");
+    await landed(page, "The Moon");
 
     await page.goto("/lab");
     await expect(page.getByTestId("lab")).toHaveAttribute("data-ready", "1");

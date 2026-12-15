@@ -41,7 +41,8 @@ export function due(count: number): Mail | null {
 
 export function deliver(mail: Mail) {
   if (!pocket.give(mail === "postcard" ? POSTCARD : LETTERS[mail])) return;
-  pinMessage(mail === "postcard" ? POSTCARD_TEXT.mail : LETTER_TEXT[mail].mail, 4000);
+  if (mail === "postcard") pinMessage(POSTCARD_TEXT.mail, 4000, [POSTCARD]);
+  else pinMessage(LETTER_TEXT[mail].mail, 4000);
   open(mail, "arrive");
 }
 
