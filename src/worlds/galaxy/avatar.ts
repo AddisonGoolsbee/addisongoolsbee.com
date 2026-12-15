@@ -8,6 +8,15 @@ const quiet = (root: Object3D) => root.traverse((o) => ((o as Mesh).raycast = ()
 export const GHOST = { opacity: 0.3, ease: 0.15 };
 // The squash spring goes unstable above a 0.09 s step, so slow frames integrate it in steps of at most 1/30 s.
 const SQUASH_RATE = 30;
+
+export function squashStep(s: { x: number; v: number }, dt: number) {
+  const n = Math.ceil(dt * SQUASH_RATE);
+  for (let i = 0; i < n; i++) {
+    s.v += (-s.x * 180 - s.v * 14) * (dt / n);
+    s.x += s.v * (dt / n);
+  }
+  return s;
+}
 const SHELL: [number, number, number, number][] = [
   [0, 0.62, 0, 0.47],
   [0, 1.02, 0.04, 0.3],
@@ -85,8 +94,7 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
   const at = new Vector3();
   const q = new Quaternion();
   const flat = new Vector3();
-  let squash = 0;
-  let squashV = 0;
+  const squash = { x: 0, v: 0 };
   let spin = 0;
   let flip = 0;
   let walk = 0;
@@ -94,10 +102,10 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
   let time = 0;
 
   const off = moves.on((e: MoveEvent) => {
-    if (e.kind === "land") squashV -= Math.min(5, 1 + e.speed * 0.5);
-    if (e.kind === "slam") squashV -= 7;
-    if (e.kind === "jump" || e.kind === "high" || e.kind === "boost") squashV += 3.5;
-    if (e.kind === "long") squashV += 2;
+    if (e.kind === "land") squash.v -= Math.min(5, 1 + e.speed * 0.5);
+    if (e.kind === "slam") squash.v -= 7;
+    if (e.kind === "jump" || e.kind === "high" || e.kind === "boost") squash.v += 3.5;
+    if (e.kind === "long") squash.v += 2;
     if (e.kind === "spin") spin = 1;
     if (e.kind === "high") flip = -1;
     if (e.kind === "pound") flip = 1;
@@ -119,12 +127,8 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
     root.quaternion.copy(frameQuaternion(upS, facing, q));
 
     const motion = reduced ? 0 : 1;
-    const n = Math.ceil(dt * SQUASH_RATE);
-    for (let i = 0; i < n; i++) {
-      squashV += (-squash * 180 - squashV * 14) * (dt / n);
-      squash += squashV * (dt / n);
-    }
-    const s = Math.max(-0.35, Math.min(0.35, squash * motion));
+    squashStep(squash, dt);
+    const s = Math.max(-0.35, Math.min(0.35, squash.x * motion));
     pose.scale.set(1 - s * 0.5, 1 + s, 1 - s * 0.5);
     if (spin > 0) spin = Math.max(0, spin - dt / 0.42);
     pose.rotation.y = motion * (1 - spin) * Math.PI * 2 * (spin > 0 ? 1 : 0);
