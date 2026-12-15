@@ -21,6 +21,7 @@ import { HOME, buildWorld, disposeScene } from "./world";
 import { still, type Handoff } from "../../engine/handoff";
 import { absolute, basis, frameOf } from "../../engine/portals";
 import { createBeaconRide } from "../lighthouse/beacon";
+import { BEACON } from "../lighthouse/routes";
 import { edgeOpen } from "../../secrets/keys";
 import { lockOpen, release } from "../../pocket/locks";
 import { createLockSite } from "../../pocket/lockSite";
@@ -1236,7 +1237,9 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     const flash = Math.max(blink, mastRing, wheelKick);
     hatchView.bulb.uniforms.uGlow.value = 0.4 + 1.4 * flash;
     (hatchView.halo.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * flash;
-    for (const beam of [hatchView.beam, pad.beam, view.beacon]) {
+    view.beaconGroup.visible = edgeOpen("beacon", "moon");
+    view.beaconSweep.rotation.y = view.sweepHome + (reducedMotion ? 0 : (time * Math.PI * 2) / BEACON.sweep.turn);
+    for (const beam of [hatchView.beam, pad.beam, view.beacon, view.sweep]) {
       beam.uniforms.uTime.value = time;
       beam.uniforms.uPulse.value = reducedMotion ? 0 : 1;
     }
@@ -1246,7 +1249,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     view.home.beam.uniforms.uTime.value = time;
     view.home.beam.uniforms.uPulse.value = reducedMotion ? 0 : 1;
     hatchView.beam.uniforms.uStrength.value = hatch.phase === "closed" ? 1 : 0.45;
-    view.beacon.uniforms.uStrength.value = found.has("jugs") ? 0.35 : 0.8;
+    view.beacon.uniforms.uStrength.value = found.has("jugs") ? 0.6 : 1.4;
+    view.sweep.uniforms.uStrength.value = found.has("jugs") ? 0.7 : 1.5;
     const standing = mode === "play" && onPad() && character.grounded;
     const live = lockOpen("moon-pad");
     if (standing && !onPadBefore) {
@@ -1336,6 +1340,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       hops: padHops,
       sputters,
       ring: pad.piece.visible ? "whole" : "gap",
+      beacon: view.beaconGroup.visible ? 1 : "",
       place: place(),
       found: [...found].sort().join(" "),
       look: [dir.x, dir.y, dir.z].map((n) => n.toFixed(2)).join(" "),

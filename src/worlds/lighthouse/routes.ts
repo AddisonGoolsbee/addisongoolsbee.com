@@ -10,4 +10,4 @@ export const RAILS = { x: -1.55, y: -0.13, stop: 12.6, cut: 28.6, color: "#05070
 export const cometDir = (out = new Vector3()) => out.set(Math.sin(COMET.bearing) * Math.cos(COMET.pitch), Math.sin(COMET.pitch), Math.cos(COMET.bearing) * Math.cos(COMET.pitch));
 
 export const RIDE_UP = 1.065;
-export const BEACON = { cut: 17, fadeFrom: 10, radius: 0.7, side: 0.55, rise: 2.2, sway: 0.5, centre: 2 };
+export const BEACON = { cut: 17, fadeFrom: 10, radius: 0.7, side: 0.55, rise: 2.2, sway: 0.5, centre: 2, sweep: { length: 260, wide: 6, tilt: 1.35, turn: 9 } };

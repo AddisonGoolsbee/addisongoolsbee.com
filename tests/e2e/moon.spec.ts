@@ -466,6 +466,7 @@ test.describe("the moon", () => {
     await play(page);
     await nearBeacon(page);
     await expect(world(page)).toHaveAttribute("data-place", "henge");
+    await expect(world(page)).toHaveAttribute("data-beacon", "1");
     await page.keyboard.down("KeyW");
     await expect(page).toHaveURL(/\/lighthouse$/, { timeout: 25_000 });
     await page.keyboard.up("KeyW");
@@ -894,6 +895,7 @@ test.describe("the moon without keys", () => {
   test("without the lighthouse word, walking through the henge beacon leaves you on the moon", async ({ page }) => {
     await play(page);
     await nearBeacon(page);
+    await expect(world(page)).toHaveAttribute("data-beacon", "");
     await page.keyboard.down("KeyW");
     await page.waitForTimeout(2500);
     await page.keyboard.up("KeyW");
