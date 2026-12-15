@@ -7,7 +7,7 @@ export const SCALE = 5;
 const CYCLE = 2 * SCALE;
 const EIGHTH = 60 / 112 / 2;
 const TAIL = 0.2;
-const LEVEL = 1;
+const LEVEL = -0.2;
 export const SONG_GAP = 5;
 
 export const leafStep = (k: number) => (((k - 1) % CYCLE) + CYCLE) % CYCLE;
