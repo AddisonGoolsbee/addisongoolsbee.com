@@ -438,7 +438,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       on(
         highFivePress,
         () => {
-          if (timer) wait(IDLE);
+          if (timer || hushed) wait(IDLE);
           if (calm) return;
           squash.v += 160;
           sway.v += 40 * (side = -side);
@@ -503,14 +503,17 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const bob = (k: number, delay = 0) => !calm && act(k, (a) => (a.bob = -delay));
     let greets = 0;
     let timer = 0;
+    let hushed = false;
     const wait = (ms: number) => {
       clearTimeout(timer);
+      hushed = false;
       timer = invite && greets < GREETS ? window.setTimeout(greet, ms) : 0;
     };
     const greet = () => {
       timer = 0;
       if (!invite) return;
-      if (entry || away() || blocked() || untrack(message)) return wait(RETRY);
+      if (untrack(message)) return void (hushed = true);
+      if (entry || away() || blocked()) return wait(RETRY);
       const keys = leafKeys().filter((k) => !leaves || !isSeed(k)).slice(0, 10);
       if (!keys.length) return;
       greets++;
@@ -525,6 +528,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     wait(IDLE);
     onCleanup(() => clearTimeout(timer));
+    createEffect(on(message, (m) => !m && hushed && greet(), { defer: true }));
     const cheer = () => {
       sfx("plant.chime");
       if (calm) return;

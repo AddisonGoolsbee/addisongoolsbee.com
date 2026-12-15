@@ -42,8 +42,13 @@ export function showSecretMessage(text: string, duration = 3000, fadeMs = 300) {
   }, duration);
 }
 
-export function queueSecretMessage(text: string, duration = 3000) {
+const named = (said: string, name: string) => new RegExp(`(^|\\W)${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\W|$)`, "i").test(said);
+
+export function queueFinds(finds: string[], duration = 3000) {
   queueMicrotask(() => {
+    const said = `${message()}\n${waiting?.[0] ?? ""}`;
+    const text = finds.filter((name) => !named(said, name)).join(", ");
+    if (!text) return;
     if (messageVisible()) waiting = [text, duration];
     else showSecretMessage(text, duration);
   });

@@ -59,16 +59,17 @@ for (const [name, viewport] of [
   ["laptop", { width: 1280, height: 800 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`the sprout's first wave comes within 2.5 s of the reward toasts clearing on ${name}`, async ({ page }) => {
+  test(`the sprout's first wave comes within half a second of the one reward toast fading on ${name}`, async ({ page }) => {
     test.setTimeout(40_000);
     await page.setViewportSize(viewport);
     await from(page, 24);
     await page.addInitScript(() => {
-      const seen = ((window as any).__wave = { cleared: 0, invited: 0, toastUp: false });
+      const seen = ((window as any).__wave = { cleared: 0, invited: 0, toastUp: false, toasts: [] as string[] });
       let up = false;
       new MutationObserver(() => {
         const dock = document.querySelector<HTMLElement>("[data-testid=message]");
         const now = dock?.style.opacity === "1";
+        if (now && dock?.textContent && seen.toasts.at(-1) !== dock.textContent) seen.toasts.push(dock.textContent);
         if (up && !now && !seen.invited) seen.cleared = performance.now();
         up = now;
         if (!seen.invited && document.querySelector("[data-testid=plant]")?.hasAttribute("data-invited")) {
@@ -84,7 +85,8 @@ for (const [name, viewport] of [
     const wave = await page.evaluate(() => (window as any).__wave);
     expect(wave.toastUp).toBe(false);
     expect(wave.cleared).toBeGreaterThan(0);
-    expect(wave.invited - wave.cleared).toBeLessThan(2500);
+    expect(wave.toasts).toEqual(["You got the Clappy Plant"]);
+    expect(wave.invited - wave.cleared).toBeLessThan(300 + 500);
   });
 }
 
