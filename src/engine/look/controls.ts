@@ -35,6 +35,8 @@ export class Controls {
   private pressed = new Set<string>();
   private jumpHeld = false;
   private jumpTapped = false;
+  private jumpWas = false;
+  private jumpUp = false;
 
   get touchJump() {
     return this.jumpHeld;
@@ -42,6 +44,7 @@ export class Controls {
 
   set touchJump(on: boolean) {
     if (on && !this.jumpHeld) jumpers.forEach((fn) => fn());
+    if (!on && this.jumpHeld) this.jumpUp = true;
     this.jumpHeld = on;
     if (on) this.jumpTapped = true;
   }
@@ -52,7 +55,10 @@ export class Controls {
       if (code === "Space" && !this.held.has(code)) jumpers.forEach((fn) => fn());
       this.held.add(code);
       this.pressed.add(code);
-    } else this.held.delete(code);
+    } else {
+      if (code === "Space" && this.held.has(code)) this.jumpUp = true;
+      this.held.delete(code);
+    }
     return true;
   }
 
@@ -60,7 +66,7 @@ export class Controls {
     this.held.clear();
     this.pressed.clear();
     this.stick.x = this.stick.y = 0;
-    this.jumpHeld = this.jumpTapped = false;
+    this.jumpHeld = this.jumpTapped = this.jumpWas = this.jumpUp = false;
   }
 
   get moving() {
@@ -82,8 +88,16 @@ export class Controls {
     out.x = len > 1 ? x / len : x;
     out.z = len > 1 ? z / len : z;
     out.run = keys.has("ShiftLeft") || keys.has("ShiftRight") || Math.hypot(this.stick.x, this.stick.y) > 0.97;
-    out.jump = keys.has("Space") || this.jumpHeld || this.jumpTapped;
+    const tapped = this.jumpTapped;
+    out.jump = keys.has("Space") || this.jumpHeld || tapped;
     this.jumpTapped = false;
+    if (out.jump && this.jumpWas && this.jumpUp) {
+      out.jump = false;
+      if (keys.has("Space")) this.pressed.add("Space");
+      this.jumpTapped = tapped || this.jumpHeld;
+    }
+    this.jumpUp = false;
+    this.jumpWas = out.jump;
     out.crouch = keys.has(CROUCH);
     return out;
   }

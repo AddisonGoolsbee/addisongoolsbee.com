@@ -126,6 +126,28 @@ describe("controls", () => {
     c.press("Space", false);
     expect(c.read().jump).toBe(false);
   });
+
+  it("reports a let go before a second press that both land between two reads, so a double jump at a low frame rate still counts", () => {
+    const c = new Controls();
+    c.press("Space", true);
+    expect(c.read().jump).toBe(true);
+    c.press("Space", false);
+    c.press("Space", true);
+    expect(c.read().jump).toBe(false);
+    expect(c.read().jump).toBe(true);
+    c.press("Space", false);
+    c.press("Space", true);
+    c.press("Space", false);
+    expect(c.read().jump).toBe(false);
+    expect(c.read().jump).toBe(true);
+    expect(c.read().jump).toBe(false);
+    c.touchJump = true;
+    expect(c.read().jump).toBe(true);
+    c.touchJump = false;
+    c.touchJump = true;
+    expect(c.read().jump).toBe(false);
+    expect(c.read().jump).toBe(true);
+  });
 });
 
 describe("binding", () => {
