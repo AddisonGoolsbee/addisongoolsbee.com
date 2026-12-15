@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BAND, createAirlock, inBand, RELIEF_AT, SHUT, stepAirlock, TURNS, type Airlock, type AirlockEvent } from "../../src/worlds/station/airlock";
+import { BAND, createAirlock, inBand, RELIEF_AT, SHUT, stepAirlock, TURNS, VENT_TO, type Airlock, type AirlockEvent } from "../../src/worlds/station/airlock";
 
 function run(a: Airlock, seconds: number, input: { torque: number; lever: number | null }) {
   const events: AirlockEvent[] = [];
@@ -15,6 +15,11 @@ function crankShut(a: Airlock) {
   const events: AirlockEvent[] = [];
   while (a.wheel > 0.01) events.push(...run(a, 0.05, { torque: -40, lever: null }));
   return events;
+}
+
+function turnTo(a: Airlock, goal: number, seconds: number) {
+  const dt = 1 / 60;
+  for (let t = 0; t < seconds; t += dt) stepAirlock(a, { torque: (((goal - a.wheel) * 6 - a.spin) * (1 - Math.exp(-40 * dt))) / dt, lever: null }, dt);
 }
 
 describe("the airlock", () => {
@@ -77,6 +82,26 @@ describe("the airlock", () => {
     expect(a.pressure).toBeLessThan(RELIEF_AT + 0.02);
     for (let i = 0; i < 600 && a.relief <= 0; i++) stepAirlock(a, { torque: 0, lever: null }, 1 / 60);
     run(a, 1.2, { torque: 0, lever: null });
-    expect(a.pressure).toBeLessThan(BAND[0]);
+    expect(a.pressure).toBeGreaterThanOrEqual(VENT_TO);
+    expect(a.pressure).toBeLessThan(RELIEF_AT + 0.02);
+  });
+
+  it("never vents below the band, so shutting the valve at any point of a relief cycle ends equal or over, never under", () => {
+    for (let k = 0; k < 40; k++) {
+      const a = createAirlock();
+      turnTo(a, 1, 60 + k * 0.1);
+      turnTo(a, 0, 3);
+      expect(a.pressure).toBeGreaterThanOrEqual(BAND[0]);
+      if (a.pressure <= BAND[1]) expect(a.state).toBe("equal");
+    }
+  });
+
+  it("a relief pop with the valve shut leaves the room in the band", () => {
+    const a = createAirlock();
+    for (let i = 0; i < 7200 && a.relief <= 0; i++) turnTo(a, 1, 1 / 60);
+    expect(a.relief).toBeGreaterThan(0);
+    turnTo(a, 0, 3);
+    expect(inBand(a.pressure)).toBe(true);
+    expect(a.state).toBe("equal");
   });
 });

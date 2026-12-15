@@ -4,6 +4,7 @@ export const RELIEF_AT = 1.13;
 export const BAND: [number, number] = [0.94, 1.11];
 export const BOLTS = 4;
 export const SHUT = 0.06;
+export const VENT_TO = 1.06;
 
 const FLOW = 0.42;
 const RELIEF_RATE = 0.3;
@@ -89,7 +90,7 @@ export function stepAirlock(a: Airlock, input: AirlockInput, dt: number): Airloc
     a.pressure += flow(a) * dt;
     if (a.relief > 0) {
       a.relief -= dt;
-      a.pressure -= RELIEF_RATE * dt;
+      if (a.pressure > VENT_TO) a.pressure = Math.max(VENT_TO, a.pressure - RELIEF_RATE * dt);
     } else if (a.pressure >= RELIEF_AT) {
       a.relief = RELIEF_TIME;
       events.push("relief");
