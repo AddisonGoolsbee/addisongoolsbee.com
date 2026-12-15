@@ -41,7 +41,7 @@ function ground() {
   return part(g, rgb(HUSH.ground), { jitter: 0.1 });
 }
 
-function scatter(world: World) {
+function* scatter(world: World) {
   const parts: BufferGeometry[] = [];
   for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2 + hash(i, 1, 4) * 0.2;
@@ -49,6 +49,7 @@ function scatter(world: World) {
     const s = 1.2 + hash(i, 3, 4) * 1.6;
     parts.push(part(rock(s, i * 3 + 5, 1, 0.3, 0.75), mixHex(HUSH["ground-lo"], HUSH.ground, 0.3 * hash(i, 5, 4)), { at: [Math.sin(a) * r, s * 0.3, Math.cos(a) * r], jitter: 0.1, seed: i }));
   }
+  yield;
   for (let i = 0; i < 26; i++) {
     const a = hash(i, 6, 4) * Math.PI * 2;
     const r = 9 + hash(i, 7, 4) * 12;
@@ -59,6 +60,7 @@ function scatter(world: World) {
     parts.push(part(rock(s, i + 70, 1, 0.3, 0.6), mixHex(HUSH["ground-lo"], HUSH["ground-hi"], hash(i, 9, 4)), { at: [x, s * 0.25, z], jitter: 0.1, seed: i }));
     if (s > 0.3) world.add({ shape: sphere(s * 0.7), kind: "static", position: new Vector3(x, s * 0.2, z) });
   }
+  yield;
   const n = 36;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
@@ -103,11 +105,12 @@ export function buildSky() {
   return group;
 }
 
-export function buildGround(world: World) {
+export function* growGround(world: World) {
   const mat = toon("#ffffff", { vertexColors: true });
   const g = new Mesh(ground(), mat);
   g.name = "hush-ground";
-  const rocks = withOutline(new Mesh(scatter(world), mat));
+  yield;
+  const rocks = withOutline(new Mesh(yield* scatter(world), mat));
   world.add({ shape: box(90, 0.6, 90), kind: "static", position: new Vector3(0, -0.3, 0) });
   return [g, rocks];
 }

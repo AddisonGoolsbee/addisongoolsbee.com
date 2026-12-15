@@ -76,7 +76,7 @@ export interface Planet {
   center: Vector3;
   size: number;
   dark?: boolean;
-  build(b: Builder): void;
+  build(b: Builder): void | Generator<unknown, void>;
 }
 
 export interface Frame {

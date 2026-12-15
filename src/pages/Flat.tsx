@@ -2,12 +2,10 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { createEffect, createRenderEffect, createSignal, lazy, on, onCleanup, onMount, Show, Suspense, untrack } from "solid-js";
 import Stylesheet from "../components/Stylesheet";
 import liveCss from "../index.css?inline";
-import { flatAway, loadProjects, prefetchProjects, setFlatAway, type FlatStage } from "./flat";
+import { flatAway, loadProjects, prefetchWhenIdle, setFlatAway, type FlatStage } from "./flat";
 
 const Home = lazy(() => import("./Home"));
 const Projects = lazy(loadProjects);
-
-const PREFETCH_MS = 3000;
 
 export default function Flat() {
   const location = useLocation<{ handoff?: unknown } | null>();
@@ -60,10 +58,7 @@ export default function Flat() {
     }),
   );
 
-  onMount(() => {
-    const t = setTimeout(prefetchProjects, PREFETCH_MS);
-    onCleanup(() => clearTimeout(t));
-  });
+  onMount(() => onCleanup(prefetchWhenIdle()));
 
   return (
     <>

@@ -181,7 +181,7 @@ export const cube: Planet = {
   region: "hoop",
   center: CUBE.center,
   size: CUBE.half * 1.8,
-  build(b) {
+  *build(b) {
     registerSky(pocket);
     const C = CUBE.center;
     const H = CUBE.half;
@@ -194,6 +194,7 @@ export const cube: Planet = {
     const mesh = shaded(b.kit, new BoxGeometry(H * 2, H * 2, H * 2, 5, 5, 5), "cream", 0.09);
     mesh.position.copy(C);
     b.add(mesh);
+    yield;
 
     const switches: Switch[] = [];
     const lamps: Mesh[] = [];
@@ -221,6 +222,7 @@ export const cube: Planet = {
     const cageBody = b.still(box(CAGE.half * 2, CAGE.high, CAGE.half * 2), lift(cageAt, CAGE.high / 2).at, frame(ONWARD), { name: "cube-cage" });
     if (open) b.world.remove(cageBody);
     let lower = open ? 1 : 0;
+    yield;
 
     const count = () => switches.filter((s) => s.pressed).length;
     const show = () => lamps.forEach((m, i) => (m.material = b.kit.glow(open || i < count() ? "gold" : "night")));
@@ -240,6 +242,7 @@ export const cube: Planet = {
 
     add(sweeper(b));
     b.glint(onCube(SWEEPER, 3, -3));
+    yield;
 
     const path = new Set(LANE_CELLS.map(([i, j]) => `${i},${j}`));
     const beds: Spot[] = [];
@@ -253,12 +256,14 @@ export const cube: Planet = {
       bed.position.copy(THORNY).multiplyScalar(-THORN.high * sunk);
     });
     b.glint(laneSpot(2, -1));
+    yield;
 
     add(block(b, BOTTOM, 0, 0, TOWER.side, TOWER.high, "plum"));
     b.glint(lift(onCube(BOTTOM, 0, 0, TOWER.high), 1.4));
 
     add(block(b, TOP, PILLAR_AT[0], PILLAR_AT[1], PILLAR.side, PILLAR.high, "seafoam"));
     b.checkpoint(onCube(TOP, -3, 3));
+    yield;
     const carrier = die(b);
     mine.push(carrier.field);
     switches.push(plate(b, { at: TOP.clone().multiplyScalar(DIE.half), up: TOP.clone() }, press, { size: 1, carrier }));

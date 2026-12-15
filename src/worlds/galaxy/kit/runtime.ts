@@ -243,7 +243,8 @@ export function* buildRuntime(o: RuntimeOptions) {
         litListeners.push(fn);
       },
     };
-    planet.build(b);
+    const built = planet.build(b);
+    if (built) yield* built;
     yield;
   }
 

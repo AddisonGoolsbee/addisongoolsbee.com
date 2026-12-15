@@ -14,12 +14,14 @@ export const LEAD = 0.03;
 export const LOOSE_GRAVITY = 1.7;
 export const HOLD = 1;
 export const ENTRY = 1.5;
-const FIRST_ADDS = [10, 40, 150, 1000];
+export const CATCH_LINE = 0.72;
+const SPACING = 0.5;
+const FIRST_ADDS = [3, 25, 60, 120];
 
 export function addAt(balls: number) {
   if (balls <= FIRST_ADDS.length) return FIRST_ADDS[balls - 1];
   const extra = balls - FIRST_ADDS.length;
-  return FIRST_ADDS.at(-1)! + extra * 1000 + 100 * extra * (extra + 1);
+  return FIRST_ADDS.at(-1)! + extra * 150 + 50 * extra * (extra + 1);
 }
 
 export function rng(seed: number) {
@@ -157,8 +159,35 @@ export class Juggle {
     return [s(), s(), s()];
   }
 
+  private arrival(y: number, vy: number, hold: number) {
+    const from = y + vy * hold;
+    const d = CATCH_LINE * this.area.h - from;
+    return hold + (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * this.g * d))) / this.g;
+  }
+
+  private holdFor() {
+    const period = 2 * Math.sqrt((2 * (CATCH_LINE - APEX) * this.area.h) / this.g);
+    const due = this.balls.filter((b) => !b.gone).flatMap((b) => {
+      const t = this.arrival(b.y, b.vy, Math.max(0, b.hold));
+      return [t, t + period];
+    });
+    let best = HOLD;
+    let bestGap = -1;
+    for (let i = 0; i <= 48; i++) {
+      const hold = HOLD + (period * i) / 48;
+      const t = this.arrival(-this.r, ((ENTRY + 1) * this.r) / hold, hold);
+      const gap = Math.min(SPACING, ...due.map((d) => Math.abs(d - t)));
+      if (gap > bestGap + 1e-9) {
+        bestGap = gap;
+        best = hold;
+      }
+    }
+    return best;
+  }
+
   private spawn(x?: number) {
     const r = this.r;
+    const hold = this.holdFor();
     const right = Math.max(r, this.area.wall(r) - r);
     let at = x;
     if (at === undefined) {
@@ -177,11 +206,11 @@ export class Juggle {
       x: Math.max(r, Math.min(right, at!)),
       y: -r,
       vx: 0,
-      vy: (ENTRY + 1) * r / HOLD,
+      vy: ((ENTRY + 1) * r) / hold,
       r,
       angle: [this.random() * 6.28, this.random() * 6.28, 0],
       spin: this.spinFor(),
-      hold: HOLD,
+      hold,
       loose: false,
       gone: false,
       hits: 0,

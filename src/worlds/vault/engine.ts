@@ -184,6 +184,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
   scene.add(door.pivot);
   if (lock.open) door.setOpen();
   door.showTumblers(lock.entered, lock.value);
+  yield;
 
   const versionDoors: { door: ReturnType<typeof createVersionDoor>; angle: number; spot: ReturnType<typeof aroundArchive> }[] = [];
   for (const [i, v] of archiveVersions.entries()) {

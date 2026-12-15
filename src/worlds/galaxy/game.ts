@@ -6,7 +6,7 @@ import type { Interact } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { disposeTree, moonlight } from "../../engine/style";
 import { createAvatar } from "./avatar";
-import { createBackdrop } from "./backdrop";
+import { growBackdrop } from "./backdrop";
 import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, routed, type Exit, type Hop } from "./exits";
 import { awardTrophy } from "../../trophies";
 import { createHook } from "./hook";
@@ -60,7 +60,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const scene = new Scene();
   const aim = new PerspectiveCamera(62, 1, 0.05, 50);
   const kit = createKit();
-  const backdrop = createBackdrop(kit);
+  yield;
+  const backdrop = yield* growBackdrop(kit);
   scene.add(backdrop.group);
   yield;
   const sights = createSights(kit, innerWidth < innerHeight ? "tall" : "wide");

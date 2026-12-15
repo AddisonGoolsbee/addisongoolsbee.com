@@ -78,7 +78,7 @@ export const crumble: Planet = {
   region: "open",
   center: C,
   size: R,
-  build(b) {
+  *build(b) {
     b.zone(zone.sphere(C, R, { g: G, range: 9, name: "crumble" }));
     b.still(sphere(CORE), C);
     const core = new Mesh(faceted(rock(CORE, 41.2, 2, 0.06, 1)), b.kit.glow("berry"));
@@ -92,8 +92,10 @@ export const crumble: Planet = {
     const faces = tileFaces();
     const windowIndex = faces.reduce((best, f, i) => (f[0].clone().add(f[1]).add(f[2]).normalize().angleTo(HOME) < faces[best][0].clone().add(faces[best][1]).add(faces[best][2]).normalize().angleTo(HOME) ? i : best), 0);
     const windowFace = faces[windowIndex];
-    const tiles: Tile[] = faces.flatMap((face, i) => {
-      if (i === windowIndex) return [];
+    const tiles: Tile[] = [];
+    for (const [i, face] of faces.entries()) {
+      if (i === windowIndex) continue;
+      if (i % 30 === 29) yield;
       const points = prism(face);
       const hull = convex(points.map((p) => p.clone()));
       const dir = hull.center.clone().normalize();
@@ -105,8 +107,8 @@ export const crumble: Planet = {
       b.world.bind(body, mesh);
       b.add(mesh);
       const r0 = hull.center.length();
-      return [{ dir, points, r0, body, mesh, kind, start: holed(dir) ? "down" : "set", state: "set", t: 0, r: r0, v: 0 } satisfies Tile];
-    });
+      tiles.push({ dir, points, r0, body, mesh, kind, start: holed(dir) ? "down" : "set", state: "set", t: 0, r: r0, v: 0 });
+    }
 
     const stop = (t: Tile) => (t.r0 * FLOOR) / R;
     const settle = (t: Tile) => {
@@ -139,6 +141,7 @@ export const crumble: Planet = {
       }
     };
     for (const t of tiles) if (t.start === "down") settle(t);
+    yield;
 
     const grateGeometry = new Group();
     const center = windowFace[0].clone().add(windowFace[1]).add(windowFace[2]).divideScalar(3);
@@ -190,6 +193,7 @@ export const crumble: Planet = {
     orient(seed, seedSpot, 0.5);
     b.add(seed);
 
+    yield;
     const shell = withOutline(new Mesh(mergeGeometries(tiles.map((t) => t.mesh.geometry.clone().scale(t.start === "down" ? stop(t) / t.r0 : 1, t.start === "down" ? stop(t) / t.r0 : 1, t.start === "down" ? stop(t) / t.r0 : 1).translate(C.x + t.dir.x * (t.start === "down" ? stop(t) : t.r0), C.y + t.dir.y * (t.start === "down" ? stop(t) : t.r0), C.z + t.dir.z * (t.start === "down" ? stop(t) : t.r0)))), b.kit.lit));
     shell.visible = false;
     b.add(shell);
