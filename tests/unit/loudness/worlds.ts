@@ -21,6 +21,8 @@ import { saucerLoungeCues } from "../../../src/features/jukebox/originals/saucer
 import { softLandingCues } from "../../../src/features/jukebox/originals/soft-landing";
 import { tinParadeCues } from "../../../src/features/jukebox/originals/tin-parade";
 import { twoSatellitesCues } from "../../../src/features/jukebox/originals/two-satellites";
+import { sproutCues } from "../../../src/features/jukebox/originals/sprout";
+import { hothouseCues } from "../../../src/features/jukebox/originals/hothouse";
 import { plantTrack } from "../../../src/features/plant/song";
 import { createSound as desk } from "../../../src/worlds/desk/sound";
 import { createSound as galaxy } from "../../../src/worlds/galaxy/sound";
@@ -409,7 +411,8 @@ const jukebox: Entry[] = [
   { ...song("quiet piece, softly on a visit", softly, 16), category: "ambience" },
   song("jukebox low orbit", lowOrbitNotes, 21), song("jukebox comet hop", cometHopNotes, 38), song("jukebox night shift", nightShiftNotes, 20),
   cueSong("jukebox five moons", fiveMoonsCues, 40), cueSong("jukebox saucer lounge", saucerLoungeCues, 34), cueSong("jukebox out of phase", outOfPhaseCues, 22),
-  cueSong("jukebox soft landing", softLandingCues, 22), cueSong("jukebox two satellites", twoSatellitesCues, 34), cueSong("jukebox tin parade", tinParadeCues, 46)];
+  cueSong("jukebox soft landing", softLandingCues, 22), cueSong("jukebox two satellites", twoSatellitesCues, 34), cueSong("jukebox tin parade", tinParadeCues, 46),
+  cueSong("jukebox sprout", sproutCues, 40), cueSong("jukebox hothouse", hothouseCues, 30)];
 
 const spots: Entry[] = [
   { id: "card.bell", category: "feedback", fire: () => void ring(0.5) },

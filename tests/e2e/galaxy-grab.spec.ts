@@ -74,10 +74,12 @@ test("a visitor picks up a tiny planet on Tick with a click, throws it with the 
   })) as { ball: P; on: P };
 
   const pickUp = async () => {
-    await walkTo(page, T.ball, 1.8);
-    await lookAt(page, T.ball);
-    await expect(label(page)).toHaveText("Tiny planet");
-    await expect(label(page)).toHaveCSS("opacity", "1");
+    await expect(async () => {
+      await walkTo(page, T.ball, 1.8);
+      await lookAt(page, T.ball);
+      await expect(label(page)).toHaveText("Tiny planet", { timeout: 1500 });
+      await expect(label(page)).toHaveCSS("opacity", "1", { timeout: 1500 });
+    }).toPass({ timeout: 30_000 });
     await click(page);
     await expect(world(page)).toHaveAttribute("data-held", "tiny-planet");
   };

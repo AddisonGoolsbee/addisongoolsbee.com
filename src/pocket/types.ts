@@ -45,6 +45,7 @@ export interface Saved {
   items: string[];
   found: string[];
   held: string | null;
+  dropped?: string[];
 }
 
 export interface UseContext {

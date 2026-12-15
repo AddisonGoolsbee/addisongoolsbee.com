@@ -1,5 +1,5 @@
 import { consumes, matchUse } from "./rules";
-import { empty, parse, serialize, STORE_KEY } from "./store";
+import { empty, parse, serialize, STORE_KEY, withDropped } from "./store";
 import type { Defs, ItemDef, PlaceDef, PocketEvents, Saved, Use, UseContext } from "./types";
 
 type Listener<T> = (detail: T) => void;
@@ -11,7 +11,7 @@ export interface PocketStorage {
   setItem(key: string, value: string): void;
 }
 
-const copy = (s: Saved): Saved => ({ ...s, items: [...s.items], found: [...s.found] });
+const copy = (s: Saved): Saved => ({ ...s, items: [...s.items], found: [...s.found], ...(s.dropped && { dropped: [...s.dropped] }) });
 
 export function createPocket(storage: PocketStorage) {
   let state: Saved = parse(storage.getItem(STORE_KEY));
@@ -44,12 +44,15 @@ export function createPocket(storage: PocketStorage) {
     const removed = base.items.filter((id) => !state.items.includes(id));
     const items = [...new Set([...stored.items.filter((id) => !removed.includes(id)), ...added])];
     const held = state.held !== base.held ? state.held : stored.held;
-    return {
-      v: 1,
-      items,
-      found: [...new Set([...stored.found, ...state.found, ...items])],
-      held: held && items.includes(held) ? held : null,
-    };
+    return withDropped(
+      {
+        v: 1,
+        items,
+        found: [...new Set([...stored.found, ...state.found, ...items])],
+        held: held && items.includes(held) ? held : null,
+      },
+      [...(stored.dropped ?? []), ...(state.dropped ?? [])],
+    );
   }
 
   function write(next: Saved) {
@@ -104,6 +107,12 @@ export function createPocket(storage: PocketStorage) {
 
   function unlock(id: string) {
     if (discover(id, "unlock")) commit();
+  }
+
+  function drop(id: string) {
+    if (found(id) || state.dropped?.includes(id)) return;
+    state.dropped = [...(state.dropped ?? []), id];
+    commit();
   }
 
   function hold(id: string | null) {
@@ -205,6 +214,8 @@ export function createPocket(storage: PocketStorage) {
     held: () => state.held,
     unlock,
     found,
+    drop,
+    dropped: (id: string) => !!state.dropped?.includes(id),
     at,
     use,
     say,

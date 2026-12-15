@@ -124,7 +124,7 @@ describe("clappy plant growth", () => {
     const n = 10_000;
     const h = heightAt(n);
     const tip = tipTris(tipStart(h), leavesAt(n), h, new Map());
-    const view = { x: 1000, y: 800, tilt: 0.22 };
+    const view = { x: 1000, y: 800, tilt: 0.22, fit: 1 };
     const leaves = tip.hits.filter((x) => x.part === "leaf");
     expect(leaves.length).toBeGreaterThan(10);
     for (const l of leaves.slice(0, 8)) {

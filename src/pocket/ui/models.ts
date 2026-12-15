@@ -32,6 +32,7 @@ import {
 import type { ModelSpec } from "../types";
 import { LOCK_SHAPES, outline, type LockShape } from "../../engine/props/lockShapes";
 import { NEIGHBOR_MODELS } from "../../features/neighbor/models";
+import { BASE_Y, serviceBell, TOP_Y } from "../../secrets/spots/bellModel";
 
 export interface Model {
   root: Group;
@@ -525,6 +526,12 @@ function generic(spec: ModelSpec): Model {
 
 const plain = (root: Group, sway = false): Model => ({ root, sway });
 
+function bell() {
+  const { root } = serviceBell();
+  root.position.y = -(BASE_Y + TOP_Y) / 2;
+  return group(root);
+}
+
 const BUILDERS: Record<string, () => Model> = {
   lint: () => plain(lintBall()),
   "moon-dust": () => plain(vial()),
@@ -553,6 +560,7 @@ const BUILDERS: Record<string, () => Model> = {
   "all-the-way-down": pouchInPouch,
   "cookie-jar": () => plain(cookieJar()),
   "test-page": () => plain(testPage(), true),
+  "service-bell": () => plain(bell()),
   ...Object.fromEntries(LOCK_SHAPES.map((k) => [`key-${k}`, () => plain(key(k), true)])),
   ...NEIGHBOR_MODELS,
 };

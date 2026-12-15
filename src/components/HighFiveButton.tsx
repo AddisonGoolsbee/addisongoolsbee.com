@@ -72,6 +72,13 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     if (counted !== null) shared.add();
   };
 
+  const mineClass = "text-xs sm:text-sm text-muted/60 font-semibold tabular-nums mt-0.5";
+  const MineSlot = () => (
+    <p aria-hidden="true" class={mineClass}>
+      {"\u00a0"}
+    </p>
+  );
+
   const switchClass = (on: boolean) => `pill press px-3 py-1 text-xs font-semibold ${on ? "pill-gold" : ""}`;
 
   return (
@@ -99,11 +106,12 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
       <Switch>
         <Match when={count() === "loading"}>
           <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
+          <MineSlot />
         </Match>
         <Match when={typeof count() === "number"}>
           <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global claps</p>
-          <Show when={myHighFives() > 0}>
-            <p data-testid="my-high-fives" class="text-xs sm:text-sm text-muted/60 font-semibold tabular-nums mt-0.5">
+          <Show when={myHighFives() > 0} fallback={<MineSlot />}>
+            <p data-testid="my-high-fives" class={mineClass}>
               {myHighFives().toLocaleString()} yours
               <Show when={multiplier() > 1}>
                 <span class="text-gold-deep"> ×{multiplier().toLocaleString()}</span>

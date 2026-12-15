@@ -35,10 +35,37 @@ export const radius = (y: number, h: number) => Math.min(2.2 + 0.009 * Math.max(
 
 const LEAN = Math.sin(0.6) + 0.4 * Math.sin(2);
 
-export function stemAt(y: number): [number, number, number] {
+export interface Route {
+  from: number;
+  full: number;
+  back: number;
+  end: number;
+  x: number;
+  squeeze: number;
+}
+
+let route: Route | null = null;
+export const setStemRoute = (r: Route | null) => void (route = r);
+
+const ease = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
+const onRoute = (y: number, r: Route) => (y < r.full ? ease((y - r.from) / (r.full - r.from)) : y > r.back ? 1 - ease((y - r.back) / (r.end - r.back)) : 1);
+
+export function leafYaw(yaw: number, y: number, r: Route | null = route) {
+  if (!r) return yaw;
+  const k = 1 - (1 - r.squeeze) * onRoute(y, r);
+  const x = Math.cos(yaw) * k;
+  return Math.atan2((Math.sin(yaw) < 0 ? -1 : 1) * Math.sqrt(1 - x * x), x);
+}
+
+export function stemAt(y: number, r: Route | null = route): [number, number, number] {
   const sway = 4 + 24 * (1 - Math.exp(-y / 2500));
+  const x = -60 * (1 - Math.exp(-y / 1500)) + sway * (Math.sin(y / 170 + 0.6) + 0.4 * Math.sin(y / 61 + 2)) - sway * LEAN;
   return [
-    -60 * (1 - Math.exp(-y / 1500)) + sway * (Math.sin(y / 170 + 0.6) + 0.4 * Math.sin(y / 61 + 2)) - sway * LEAN,
+    r ? x + (r.x - x) * onRoute(y, r) : x,
     y,
     sway * 0.7 * Math.cos(y / 230 + 1) - sway * 0.7 * Math.cos(1),
   ];
