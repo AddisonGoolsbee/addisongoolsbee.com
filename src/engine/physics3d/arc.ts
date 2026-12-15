@@ -58,7 +58,7 @@ function prune(world: World, from: Vector3, speed: number, seconds: number, out:
   return zonesNear(world.zones, from, speed * seconds + 0.5 * pull * seconds * seconds + 1, out);
 }
 
-const hit = { t: 0, normal: new Vector3() };
+const hit = { t: 0, normal: new Vector3(), gap: 0 };
 const normal = new Vector3();
 const c = new Vector3();
 
@@ -120,6 +120,7 @@ function rim(at: Vector3, r: number) {
   if (closest.d >= r * r) return false;
   if (closest.d < 1e-12) hit.normal.copy(N);
   else hit.normal.normalize();
+  hit.gap = Math.sqrt(closest.d);
   return true;
 }
 
@@ -132,6 +133,7 @@ function edge(from: Vector3, to: Vector3) {
   sw.best = t;
   sw.found = true;
   hit.normal.copy(c).sub(w.copy(from).addScaledVector(e, k)).normalize();
+  hit.gap = sw.r;
 }
 
 function triangle(t: number) {
@@ -147,8 +149,10 @@ function triangle(t: number) {
     const at = -dist / rise;
     if (at > sw.best) return;
     q.copy(sw.o).addScaledVector(sw.d, at);
-    if (side(A, B) && side(B, C) && side(C, A)) hit.normal.copy(N);
-    else if (!rim(q, sw.r)) return;
+    if (side(A, B) && side(B, C) && side(C, A)) {
+      hit.normal.copy(N);
+      hit.gap = 0;
+    } else if (!rim(q, sw.r)) return;
     sw.best = at;
     sw.found = true;
     return;
@@ -163,6 +167,7 @@ function triangle(t: number) {
       sw.best = at;
       sw.found = true;
       hit.normal.copy(N);
+      hit.gap = sw.r;
       return;
     }
   } else {
@@ -200,6 +205,7 @@ function sweep(o: Vector3, d: Vector3, max: number, r: number) {
     best = t;
     found = true;
     hit.normal.copy(normal);
+    hit.gap = r;
   }
   sw.o.copy(o);
   sw.d.copy(d);
@@ -256,7 +262,7 @@ export function trace(world: World, body: Body, from: Vector3, velocity: Vector3
     if (!sweep(last, seg, len, r)) continue;
     arc.points[i].copy(last).addScaledVector(seg, hit.t);
     arc.count = i + 1;
-    arc.touch.copy(arc.points[i]).addScaledVector(hit.normal, -r);
+    arc.touch.copy(arc.points[i]).addScaledVector(hit.normal, -hit.gap);
     arc.normal.copy(hit.normal);
     arc.velocity.copy(arc.speeds[i]);
     arc.time = Math.min(total, (i - 1 + hit.t / len) * every) * h;

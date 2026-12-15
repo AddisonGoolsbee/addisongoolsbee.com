@@ -4,7 +4,7 @@ import { LONG, RIDE_FRAMES, STREAM_FRAMES, until, within } from "../support/real
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
-  observe(): { t: number; blooms: { id: string; open: boolean }[] };
+  observe(): { t: number; blooms: { id: string; open: boolean; distance: number; ahead: number; right: number }[] };
   pad(id: string): boolean;
   stand(spot: string): void;
   act(steps: { keys?: string[]; ms?: number; turn?: number; pitch?: number }[]): { planet: string; grounded: boolean };
@@ -201,6 +201,39 @@ test.describe("the shoal", () => {
     await jump(page);
     await expect(world(page)).toHaveAttribute("data-planet", "wick", { timeout: 10_000 });
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+  });
+
+  test("walking onto a bloom and waiting floats a jump cue over it, and Space launches you", async ({ page }) => {
+    await play(page);
+    const sprig = () => page.evaluate(() => window.__galaxy!.observe().blooms.find((b) => b.id === "wick-sprig")!);
+    await page.evaluate(() => window.__galaxy!.stand("wick:sprig"));
+    await waitGame(page, 0.4);
+    const off = await sprig();
+    expect(off.distance, "you start beside the bloom, off it").toBeGreaterThan(1.2);
+    await page.evaluate((turn) => window.__galaxy!.act([{ turn }]), (Math.atan2(off.right, off.ahead) * 180) / Math.PI);
+    expect(Math.abs((await sprig()).right)).toBeLessThan(0.3);
+    await expect(world(page)).toHaveAttribute("data-jump-cue", "");
+    await page.keyboard.down("KeyW");
+    const on = await page.waitForFunction(
+      () => {
+        const o = window.__galaxy!.observe();
+        return o.blooms.find((b) => b.id === "wick-sprig")!.distance < 0.6 && o.t;
+      },
+      null,
+      { polling: "raf", timeout: 10_000 },
+    );
+    await page.keyboard.up("KeyW");
+    const reached = (await on.jsonValue()) as number;
+    await expect(world(page)).toHaveAttribute("data-grounded", "true");
+    expect((await sprig()).distance, "you stopped on the bloom").toBeLessThan(0.9);
+    await expect(world(page)).toHaveAttribute("data-jump-cue", "wick-sprig", { timeout: 10_000 });
+    const shown = await gameTime(page);
+    expect(shown - reached, "the cue waits about 1.2 s").toBeGreaterThan(1);
+    expect(shown - reached).toBeLessThan(2.5);
+    await expect(world(page)).toHaveAttribute("data-flying", "");
+    await jump(page);
+    await expect(world(page)).toHaveAttribute("data-flying", "wick-sprig");
+    await expect(world(page)).toHaveAttribute("data-jump-cue", "");
   });
 
   test("a ground pound breaks Sprig's crate and the lamp inside lights", async ({ page }) => {

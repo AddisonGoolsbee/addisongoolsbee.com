@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { createArc, sphere, trace, type Body } from "../../src/engine/physics3d";
+import { TriMesh, World, createArc, sphere, trace, type Body } from "../../src/engine/physics3d";
 import { THROW, createThrowAim } from "../../src/worlds/galaxy/throw";
 import { flag, run, setup, type S } from "./galaxy-c-kit";
 import { cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
@@ -65,6 +65,25 @@ describe("throw arc", () => {
     console.log(`arc vs real landing, m: ${misses.map((m) => m.toFixed(3)).join(" ")}`);
     expect(Math.max(...misses)).toBeLessThan(0.1);
   });
+  it("puts the landing on the face a mesh pushes it out of, coming from the front or from behind", () => {
+    const out: string[] = [];
+    for (const [from, v] of [
+      [new Vector3(0, 2, 0), new Vector3(0.5, -6, 0)],
+      [new Vector3(0, -2, 0), new Vector3(0.5, 6, 0)],
+    ]) {
+      const world = new World();
+      world.addMesh(new TriMesh(new Float32Array([-5, 0, -5, -5, 0, 5, 5, 0, -5, 5, 0, 5]), new Uint32Array([0, 1, 2, 2, 1, 3])));
+      const ball = world.add({ shape: sphere(0.3), position: from.clone(), velocity: v.clone() });
+      const arc = trace(world, ball, from, v, createArc(), (b) => b !== ball);
+      for (let i = 0; i < 60; i++) world.fixedStep();
+      out.push(`from y ${from.y}: landed ${arc.landed}, touch y ${arc.touch.y.toFixed(3)}, normal y ${arc.normal.y.toFixed(2)}, ball ends at y ${ball.position.y.toFixed(2)}`);
+      expect(arc.landed).toBe(true);
+      expect(Math.abs(arc.touch.y)).toBeLessThan(1e-3);
+      expect(Math.sign(ball.position.y)).toBe(Math.sign(arc.normal.y));
+    }
+    console.log(`mesh face sides: ${out.join("; ")}`);
+  });
+
   it("lands as exactly on curved mesh surfaces as on hulls, including shallow skims", () => {
     const s = setup();
     const tiny = tinyOf(s);
@@ -240,6 +259,45 @@ describe("throw lock on Tick's gallery cup", () => {
     expect(out.filter((o) => o.includes("missed"))).toEqual([]);
   });
 
+  it("lands every gold throw at the edge of the lock's range walking out to either side of the cup", () => {
+    const s = setup();
+    const hand = holder(s);
+    const aim = createThrowAim(s.world, s.character, hand.grabber, cupTarget);
+    const out: string[] = [];
+    for (const az of [0.25, -0.25, 0.5]) {
+      const walkOut = (frames: number) => {
+        ready(s, hand, spotOut(7.5, az), 0);
+        let gold = -1;
+        for (let f = 0; f < frames; f++) {
+          step(s, hand, -1);
+          plan(aim, hand, s);
+          if (aim.locked) gold = f;
+        }
+        return gold;
+      };
+      const last = walkOut(150);
+      hand.grabber.release();
+      for (const f of [last, last - 1, last - 3, last - 6]) {
+        if (f < 0) continue;
+        walkOut(f);
+        step(s, hand, -1);
+        plan(aim, hand, s);
+        const tiny = hand.grabber.held!;
+        if (!aim.locked) {
+          hand.grabber.release();
+          continue;
+        }
+        const slide = aim.arc.velocity.clone().projectOnPlane(cup.up).length();
+        aim.fire();
+        run(s, 3);
+        out.push(`az ${az} frame ${f}: ${onPlate(tiny.position) ? "in" : "missed"} slide ${slide.toFixed(1)}`);
+      }
+    }
+    console.log(`gold edge throws to the side: ${out.join(", ")}`);
+    expect(out.length).toBeGreaterThanOrEqual(8);
+    expect(out.filter((o) => o.includes("missed"))).toEqual([]);
+  });
+
   it("keeps a separate lock per held body, so a heavier body never reuses a lighter one's throw", () => {
     const s = setup();
     const hand = holder(s);
@@ -263,16 +321,20 @@ describe("throw lock on Tick's gallery cup", () => {
     const hand = holder(s);
     const aim = createThrowAim(s.world, s.character, hand.grabber, cupTarget);
     ready(s, hand, spotOut(6, 0), 0);
-    plan(aim, hand, s);
+    const gold = plan(aim, hand, s);
     expect(aim.locked).not.toBeNull();
-    const v = plan(aim, hand, s, false);
+    plan(aim, hand, s, false);
     expect(aim.locked).toBeNull();
     expect(aim.shown).toBe(false);
     const plain = hand.grabber.launch(hand.dir, s.character.up)!;
     const tiny = hand.grabber.held!;
     aim.fire();
+    console.log(`not throwing: gold ${gold.length().toFixed(2)} m/s, plain ${plain.length().toFixed(2)} m/s, ${gold.distanceTo(plain).toFixed(2)} m/s apart, thrown ${tiny.velocity.length().toFixed(2)} m/s`);
+    expect(hand.grabber.held).toBeNull();
+    expect(tiny.held).toBe(false);
+    expect(gold.distanceTo(plain)).toBeGreaterThan(0.1);
     expect(tiny.velocity.distanceTo(plain)).toBeLessThan(1e-9);
-    expect(v.length()).toBeLessThanOrEqual(hand.grabber.speed(tiny) + 1e-6);
+    expect(tiny.velocity.length()).toBeCloseTo(hand.grabber.speed(tiny), 6);
   });
 
   it("costs well under a millisecond a frame on average walking toward and away from the cup", () => {

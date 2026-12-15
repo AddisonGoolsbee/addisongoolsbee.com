@@ -11,6 +11,7 @@ import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, routed, type Exit, type Hop 
 import { awardTrophy } from "../../trophies";
 import { createHook } from "./hook";
 import { createKit } from "./kit/art";
+import { jumpPulse } from "./kit/cues-jump";
 import { buildRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
@@ -99,10 +100,11 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   ctx.own(() => crouch.remove());
 
   const aimDir = new Vector3();
+  const head = new Vector3();
   const aimWith = () => aimDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
   const grab = (body: Body) => {
     if (grabber.held) return;
-    if (grabber.grab(body, body.position.clone(), aim.position)) sound.click();
+    if (grabber.grab(body, body.position.clone(), head)) sound.click();
   };
   const targets = Object.create(interact, { register: { value: ctx.register } }) as Interact;
 
@@ -140,7 +142,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     pieces,
     sees,
     grab,
-    reaches: (body) => grabber.reaches(body, aim.position),
+    reaches: (body) => grabber.reaches(body, head),
     onPiece: (p) => {
       dirty = true;
       sound.lit();
@@ -161,6 +163,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       note("glint");
     },
     onPetal: (_b, open) => sound.petal(open),
+    onCue: jumpPulse(touch.actions.querySelector<HTMLElement>("[data-testid=touch-jump]")!, reduced),
     onNote: note,
     onFly: (b) => {
       sound.bloom();
@@ -394,7 +397,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     moves.input(input);
     character.yaw = look.yaw;
     character.pitch = look.pitch;
-    if (grabber.held) grabber.aim(aim.position, aimWith());
+    if (grabber.held) grabber.aim(head, aimWith());
     world.step(dt);
     if (pin) {
       character.body.position.copy(pin);
@@ -410,7 +413,6 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
 
   const eyeView = new Quaternion();
   const from = new Vector3();
-  const cross = new Vector3();
   const throwing = () => !!grabber.held && mode === "play" && !runtime.flying && !ride && !runtime.dying;
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
@@ -432,13 +434,13 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       camera.quaternion.slerp(character.view(look.pitch, eyeView), e);
     }
     camera.updateMatrixWorld();
-    rig.sight(camera.position, aimWith(), eyeAt, cross, aim.position);
+    rig.sight(camera.position, aimWith(), eyeAt, aim.position, head);
     aim.quaternion.copy(camera.quaternion);
     aim.fov = camera.fov;
     aim.aspect = camera.aspect;
     aim.updateProjectionMatrix();
     aim.updateMatrixWorld();
-    throwAim.plan(throwing(), camera.position, aimWith(), cross, aim.position, character.up);
+    throwAim.plan(throwing(), camera.position, aimWith(), aim.position, head, character.up);
     arcView.show(throwAim);
     avatar.update(dt, world.alpha);
     avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);

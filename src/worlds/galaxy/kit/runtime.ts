@@ -6,6 +6,7 @@ import { createJug, type Jug } from "../../../engine/props/jug";
 import { disposeTree } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { beaconMesh, bloomMesh, glintMesh, orient, type Kit } from "./art";
+import { JUMP_CUE, jumpCue } from "./cues-jump";
 import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Piece, Planet, Spot } from "./types";
 
 export const LOST = 1.4;
@@ -35,6 +36,7 @@ export interface RuntimeOptions {
   onLit(b: Beacon): void;
   onGlint(g: Glint): void;
   onFly(b: Bloom): void;
+  onCue?(on: boolean): void;
   onPetal(b: Bloom, open: boolean): void;
   onNote(event: string): void;
   onDie(reason: string): void;
@@ -89,6 +91,11 @@ export function* buildRuntime(o: RuntimeOptions) {
   let flight: (Bloom & { left: number; steer: number }) | null = null;
   let dying = -1;
   let deathReason = "";
+  const cueView = jumpCue(kit);
+  o.scene.add(cueView.group);
+  let dwell = 0;
+  let waiting: (typeof blooms)[number] | null = null;
+  let cue: (typeof blooms)[number] | null = null;
 
   for (const planet of o.planets) {
     const group = new Group();
@@ -278,6 +285,18 @@ export function* buildRuntime(o: RuntimeOptions) {
 
   const openBloom = (b: Bloom) => o.lit.size >= b.need && !b.shut?.();
 
+  const launchable = () => {
+    const feet = character.feet;
+    const near = blooms.filter((b) => b.planet === current && (!b.hidden || !b.hidden())).find((b) => feet.distanceTo(b.pad.at) < ON_BLOOM);
+    return near && openBloom(near) ? near : null;
+  };
+
+  const setCue = (to: typeof cue) => {
+    const was = !!cue;
+    cue = to;
+    if (was !== !!to) o.onCue?.(!!to);
+  };
+
   const land = (spot: Spot) => {
     character.teleport(spot.at.clone().addScaledVector(spot.up, 0.05), spot.up);
     moves.reset();
@@ -292,6 +311,7 @@ export function* buildRuntime(o: RuntimeOptions) {
     const to = spotOf(b.to);
     const time = b.time || flightTime(from, to.at);
     if (o.reduced && !b.leave) {
+      setCue(null);
       land(to);
       o.onFly({ ...b, time: 0 });
       return;
@@ -299,6 +319,7 @@ export function* buildRuntime(o: RuntimeOptions) {
     const v = solveLaunch(world.zones, from, aimOf(to), time, world.fixed / world.substeps);
     character.launch(v, (time - 2 / 60) / 0.85);
     moves.launched();
+    setCue(null);
     flight = { ...b, time, left: time, steer: STEER };
     o.onFly(flight);
   };
@@ -327,9 +348,8 @@ export function* buildRuntime(o: RuntimeOptions) {
 
   const offMoves = moves.on((e) => {
     if (e.kind === "jump") {
-      const feet = character.feet;
-      const near = blooms.filter((b) => b.planet === current && (!b.hidden || !b.hidden())).find((b) => feet.distanceTo(b.pad.at) < ON_BLOOM);
-      if (near && openBloom(near)) fly(near, character.body.position.clone());
+      const near = launchable();
+      if (near) fly(near, character.body.position.clone());
       return;
     }
     if (e.kind === "land" || e.kind === "slam") {
@@ -372,6 +392,10 @@ export function* buildRuntime(o: RuntimeOptions) {
       if (dying > 0.32) respawn();
       return;
     }
+    const ready = !flight && !riding && !parked && dying < 0 && !character.launched && character.grounded ? launchable() : null;
+    dwell = ready && ready === waiting ? dwell + h : 0;
+    waiting = ready;
+    setCue(ready && dwell >= JUMP_CUE.dwell ? ready : null);
     lostT = !flight && !character.launched && !parked && current === "space" ? lostT + h : 0;
     if (lostT > LOST || p.length() > FAR) die("space");
     const feet = character.feet;
@@ -420,6 +444,7 @@ export function* buildRuntime(o: RuntimeOptions) {
 
   const frame = (dt: number, eye: Vector3) => {
     for (const fn of frames) fn(dt, t);
+    cueView.show(cue?.pad ?? null, dt, t, eye, o.reduced);
     const spin = o.reduced ? 0 : 1;
     const feet = character.feet;
     for (const b of blooms) {
@@ -500,6 +525,9 @@ export function* buildRuntime(o: RuntimeOptions) {
     get deathReason() {
       return deathReason;
     },
+    get cue() {
+      return cue?.id ?? null;
+    },
     get checkpoint() {
       return checkpoint[last] ?? "";
     },
@@ -520,7 +548,7 @@ export function* buildRuntime(o: RuntimeOptions) {
       for (const fn of resets.get(id) ?? []) fn();
     },
     status() {
-      return Object.assign({}, ...statuses.map((fn) => fn())) as Record<string, string | number | boolean>;
+      return Object.assign({ jumpCue: cue?.id ?? "" }, ...statuses.map((fn) => fn())) as Record<string, string | number | boolean>;
     },
     finds,
     jugs,
@@ -536,9 +564,11 @@ export function* buildRuntime(o: RuntimeOptions) {
       riding = cut;
     },
     away() {
+      setCue(null);
       for (const id of places) pocket.at(id, false);
     },
     dispose() {
+      setCue(null);
       offMoves();
       offs.forEach((off) => off());
       for (const f of finds.values()) f.off();
