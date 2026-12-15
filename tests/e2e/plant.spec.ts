@@ -93,8 +93,10 @@ test("the plant never takes a click meant for the card in front of it", async ({
   await from(page, 100_000);
   await openHome(page);
   await expect(plant(page)).toHaveAttribute("data-height", "2445");
+  // This click unlocks the Auto Clapper, which then claps on its own, so read the count the click itself left.
+  await page.evaluate(() => window.addEventListener("pointerdown", () => ((window as any).__clicked = localStorage.getItem("high-fives")), { once: true }));
   await highFive(page).click();
-  await expect.poll(() => claps(page)).toBe("100001");
+  await expect.poll(() => page.evaluate(() => (window as any).__clicked)).toBe("100001");
   expect(await fired(page)).not.toContain("plant.leaf");
 });
 
