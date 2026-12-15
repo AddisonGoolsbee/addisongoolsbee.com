@@ -58,6 +58,7 @@ describe("a queued find", () => {
     await Promise.resolve();
     vi.advanceTimersByTime(4300);
     expect(message()).toBe("Green Thumb");
+    vi.advanceTimersByTime(1300);
   });
 
   it("shows at once when nothing is on screen", async () => {
