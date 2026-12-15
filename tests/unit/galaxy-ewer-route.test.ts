@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Mesh, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three";
 import { Look } from "../../src/engine/look";
 import { createRig } from "../../src/worlds/galaxy/rig";
-import { AXIS, SHELF_LAMP, SHELF_STEP, SHELF_TOP, SLOSH, ground, onHandle, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
+import { AXIS, SHELF_LAMP, SHELF_STEP, SHELF_TOP, SLOSH, around, ground, onHandle, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { EWER } from "../../src/worlds/galaxy/layout";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { face, run, setup, stand, tick, wish, type S } from "./galaxy-c-kit";
@@ -160,5 +160,21 @@ describe("Ewer route", () => {
       expect(v.clear(top, jug.object), `near ${k ? "shelf" : "sea"} jug: in clear sight`).toBe(true);
       expect(px(JUG_TALL, d)).toBeGreaterThan(MIN_PX);
     }
+  });
+  it("keeps a walker on the lid: walking straight off its edge anywhere but the handle and spout gaps runs into the lid rail, not the sea", () => {
+    let tried = 0;
+    for (let az = 0; az < 360; az += 15) {
+      if (Math.abs(((az - 255 + 540) % 360) - 180) < 30 || Math.abs(((az - 75 + 540) % 360) - 180) < 25) continue;
+      const s = setup();
+      stand(s, "ewer", ground(around(10, az)), 0.3);
+      const goal = ground(around(45, az)).at;
+      run(s, 0);
+      for (let i = 0; i < 60 * 4 && !s.runtime.dying; i++) tick(s, { ...wish(s, goal), run: true });
+      const polar = (Math.acos(s.character.feet.clone().sub(C).normalize().dot(AXIS)) * 180) / Math.PI;
+      tried++;
+      expect(s.runtime.dying, `walking off the lid at ${az} deg`).toBe(false);
+      expect(polar, `still on the lid at ${az} deg`).toBeLessThan(23);
+    }
+    expect(tried).toBeGreaterThan(15);
   });
 });

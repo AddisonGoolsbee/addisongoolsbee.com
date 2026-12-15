@@ -141,6 +141,29 @@ const railTop = (t: number, side: number): Spot => {
 };
 export const handleTrail = () => Array.from({ length: TRAIL.pairs }, (_, k) => TRAIL.from + ((TRAIL.to - TRAIL.from) * k) / (TRAIL.pairs - 1)).flatMap((t) => [railTop(t, -1), railTop(t, 1)]);
 
+export const LID = { polar: 21, curb: 0.6, thick: 0.25, sink: 0.1, seg: 0.8, gaps: [[HANDLE_AZ, 23], [SPOUT.az, 19]] as [number, number][] };
+export const lidSpans = () => {
+  const rho = reach(around(LID.polar, 0)) * Math.sin(LID.polar * DEG);
+  const gaps = [...LID.gaps].sort((a, b) => a[0] - b[0]);
+  return gaps.flatMap(([at, half], i) => {
+    const [next, nextHalf] = gaps[(i + 1) % gaps.length];
+    const from = at + half;
+    const to = next - nextHalf + (i + 1 === gaps.length ? 360 : 0);
+    const n = Math.ceil(((to - from) * DEG * rho) / LID.seg);
+    return Array.from({ length: n }, (_, k) => {
+      const a = from + ((to - from) * k) / n;
+      const b = from + ((to - from) * (k + 1)) / n;
+      const p = ground(around(LID.polar, a)).at;
+      const q = ground(around(LID.polar, b)).at;
+      const along = q.clone().sub(p);
+      const length = along.length();
+      along.divideScalar(length);
+      const up = around(LID.polar, (a + b) / 2);
+      return { mid: p.add(q).multiplyScalar(0.5), up, length, turn: basis(up, along) };
+    });
+  });
+};
+
 const X = new Vector3(1, 0, 0);
 export const DRUM = { inner: 5.5, outer: 6.5, back: 0.8, length: 9, ring: 1.5, deck: 0.3, staves: 16, omega: 0.4, calm: 0.28, spin: 2.19, box: 4.8, axle: 0.45, axleReach: 1.4, rails: 3, railHigh: 0.6 };
 const D = C.clone().addScaledVector(AXIS, -reach(AXIS.clone().negate()) - 0.03);
@@ -327,6 +350,7 @@ export const ewer: Planet = {
       plank(DECK.wide, DECK.thick, long, span.mid.clone().addScaledVector(span.up, -DECK.thick / 2), span.turn, "paper-dim");
       for (const k of [-1, 1]) plank(DECK.rail, DECK.curb, long, span.mid.clone().addScaledVector(span.up, DECK.curb / 2).addScaledVector(side, k * (DECK.wide / 2 - DECK.rail / 2)), span.turn, "gold-deep");
     }
+    for (const span of lidSpans()) plank(LID.thick, LID.curb + LID.sink, span.length + 0.06, span.mid.clone().addScaledVector(span.up, (LID.curb - LID.sink) / 2), span.turn, "gold-deep");
     const dusk = toon("dusk");
     lampTrail(b, handleTrail(), "gold", dusk);
     lampTrail(b, SHELF_STEP, "gold", dusk, SHELF_LAMP.size);

@@ -336,13 +336,16 @@ test("Ewer by hand", async ({ page }) => {
   const p = new Pilot(page, "ewer");
   await p.open();
   await p.start("ewer");
-  const E = await mod<{ foot: P; rim: P; mouth: P; tip: P; out: P; axis: P }>(
+  const E = await mod<{ rail: P; foot: P; rim: P; mouth: P; tip: P; out: P; axis: P }>(
     page,
     "/src/worlds/galaxy/planets/ewer.ts",
-    `(m) => ({ foot: m.ground(m.around(150, 20)).at.toArray(), rim: m.DRUM_SPOTS.rim.at.toArray(), mouth: m.drumPoint(m.DRUM.back + m.DRUM.length + 0.3, 0, 3).toArray(), tip: m.DRUM_SPOTS.lamp.at.toArray(), out: m.DRUM_SPOTS.out.at.toArray(), axis: m.DRUM_SPOTS.axis.toArray() })`,
+    `(m) => ({ rail: m.ground(m.around(m.LID.polar - 4, 20)).at.toArray(), foot: m.ground(m.around(150, 20)).at.toArray(), rim: m.DRUM_SPOTS.rim.at.toArray(), mouth: m.drumPoint(m.DRUM.back + m.DRUM.length + 0.3, 0, 3).toArray(), tip: m.DRUM_SPOTS.lamp.at.toArray(), out: m.DRUM_SPOTS.out.at.toArray(), axis: m.DRUM_SPOTS.axis.toArray() })`,
   );
   await p.calibrate(E.foot);
   await p.report("arrived");
+  await p.goTo(E.rail, 0.8, 10_000);
+  await p.jump(450, true);
+  await p.grounded();
   await p.goTo(E.foot, 1.0, 25_000, true);
   await p.report("at the foot");
   await p.goTo(E.rim, 1.2, 15_000);
