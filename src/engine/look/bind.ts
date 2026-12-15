@@ -1,4 +1,4 @@
-import { carried, passLock } from "./carry";
+import { carried, passLock, touched } from "./carry";
 import { Controls, isMoveKey } from "./controls";
 import { LOOK, type Look } from "./look";
 import { pauseTouch } from "./touch";
@@ -118,6 +118,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
   };
   const onDown = (e: PointerEvent) => {
     if (e.pointerType === "touch") {
+      if (document.pointerLockElement === el) return document.exitPointerLock();
       if (off() || o.claim?.(e)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const [nx, ny] = relative(e);
@@ -150,7 +151,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     const down = e.type === "keydown";
     if (down && off()) return;
     if (o.controls.press(e.code, down)) e.preventDefault();
-    if (down && isMoveKey(e.code)) lock();
+    if (down && isMoveKey(e.code) && !touched()) lock();
   };
 
   el.addEventListener("pointermove", onMove);

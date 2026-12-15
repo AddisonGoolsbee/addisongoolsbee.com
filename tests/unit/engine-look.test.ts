@@ -326,6 +326,36 @@ describe("binding", () => {
     b.dispose();
   });
 
+  it("leaves the pointer free for a movement key pressed after a touch, and lets a held lock go at the next touch", () => {
+    const { el, requests } = lockable();
+    const look = new Look();
+    const controls = new Controls();
+    const b = bindLook(el, look, { controls });
+    pointer(el, "pointerdown", { pointerType: "touch", pointerId: 3, clientX: 300, clientY: 200 });
+    pointer(el, "pointerup", { pointerType: "touch", pointerId: 3, clientX: 300, clientY: 200 });
+    key("keydown", "KeyW");
+    expect(requests).not.toHaveBeenCalled();
+    expect(look.locked).toBe(false);
+    expect(controls.read().z).toBe(1);
+    key("keyup", "KeyW");
+    pointer(el, "pointerdown", { pointerType: "touch", pointerId: 4, clientX: 320, clientY: 180 });
+    expect(look.input).toBe("touch");
+    pointer(el, "pointerup", { pointerType: "touch", pointerId: 4 });
+    pointer(el, "pointerdown", {});
+    expect(look.locked).toBe(true);
+    pointer(el, "pointerdown", { pointerType: "touch", pointerId: 5, clientX: 0, clientY: 0 });
+    expect(look.locked).toBe(false);
+    expect(document.pointerLockElement).toBe(null);
+    pointer(el, "pointerup", { pointerType: "touch", pointerId: 5 });
+    key("keydown", "KeyD");
+    expect(look.locked).toBe(false);
+    key("keyup", "KeyD");
+    pointer(el, "pointerdown", {});
+    key("keydown", "KeyW");
+    expect(look.locked).toBe(true);
+    b.dispose();
+  });
+
   it("ignores keys typed into a text field", () => {
     const { el, requests } = lockable();
     const controls = new Controls();
