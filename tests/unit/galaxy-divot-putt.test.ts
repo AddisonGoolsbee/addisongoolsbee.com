@@ -41,7 +41,7 @@ function aim(s: S, to: Vector3) {
   const c = s.character;
   const d = to.clone().sub(s.ball.position).projectOnPlane(c.up).normalize();
   c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
-  s.tick();
+  s.tick({}, 30);
 }
 
 function putt(s: S, ready: () => boolean = () => true) {
@@ -49,6 +49,7 @@ function putt(s: S, ready: () => boolean = () => true) {
   s.tick({ jump: true }, 20);
   s.tick({}, 1);
   const before = { line: String(s.status().divotLine), end: vec(String(s.status().divotLineEnd)), putts: Number(s.status().divotPutts) };
+  expect(["rest", "cup0", "cup1", "cup2"]).toContain(before.line);
   s.tick({ jump: true }, 1);
   expect(Number(s.status().divotPutts)).toBe(before.putts + 1);
   expect(s.status().divotLine).toBe("");
@@ -96,6 +97,7 @@ describe("Divot's putt line", () => {
     for (let phase = 0; phase < 1; phase += 0.1) {
       const s = setup();
       aim(s, cupSpot(1).at);
+      s.tick({}, Math.round(GATE.period * 60));
       const r = putt(s, () => Math.abs((s.runtime.t % GATE.period) / GATE.period - phase) < 0.01);
       seen.add(r.line);
       if (r.line === "cup1") expect(r.cups, `phase ${phase.toFixed(1)}`).toBe("010");
@@ -107,7 +109,7 @@ describe("Divot's putt line", () => {
     expect([...seen].sort()).toEqual(["cup1", "rest"]);
   });
 
-  it("costs under a millisecond a frame on average while you sweep the aim or hold it on the gated cup", () => {
+  it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {
     const sweep = setup();
     const start = sweep.character.yaw;
     for (let k = 0; k < 600; k++) {
@@ -121,6 +123,7 @@ describe("Divot's putt line", () => {
       const ms = Number(s.status().divotLineMs);
       console.log(`putt line, ${name}: ${ms} ms/frame over ${s.status().divotLineFrames} frames, peak ${s.status().divotLinePeak} ms`);
       expect(ms).toBeLessThan(1);
+      expect(Number(s.status().divotLinePeak)).toBeLessThan(4);
     }
   });
 });

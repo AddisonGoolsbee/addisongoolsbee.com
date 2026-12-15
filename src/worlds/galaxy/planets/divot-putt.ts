@@ -3,7 +3,7 @@ import { Body, World, zonesNear, type Zone } from "../../../engine/physics3d";
 import { color } from "../../../engine/style";
 import { THROW } from "../throw";
 
-export const PUTT = { seconds: 12, gap: 0.32, dots: 48, steps: 80, reach: 14, turn: 1e-4, moved: 0.005, zone: 1.4, lift: 0.04 };
+export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2.5, idle: 0.8, reach: 14, turn: 1e-4, moved: 0.005, zone: 1.4, lift: 0.04 };
 export const ROLL = { none: -1, lost: -2 };
 
 export interface Roll {
@@ -31,9 +31,10 @@ export interface Path {
   end: Vector3;
   up: Vector3;
   cup: number;
+  whole: boolean;
 }
 
-const fresh = (): Path => ({ points: Array.from({ length: PUTT.dots }, () => new Vector3()), count: 0, last: new Vector3(), end: new Vector3(), up: new Vector3(), cup: ROLL.none });
+const fresh = (): Path => ({ points: Array.from({ length: PUTT.dots }, () => new Vector3()), count: 0, last: new Vector3(), end: new Vector3(), up: new Vector3(), cup: ROLL.none, whole: false });
 const copyPath = (from: Path, to: Path) => {
   for (let i = 0; i < from.count; i++) to.points[i].copy(from.points[i]);
   to.count = from.count;
@@ -41,6 +42,7 @@ const copyPath = (from: Path, to: Path) => {
   to.end.copy(from.end);
   to.up.copy(from.up);
   to.cup = from.cup;
+  to.whole = from.whole;
 };
 const mirror = (b: Body, kind: "static" | "kinematic") => new Body({ shape: b.shape, kind, position: b.position, quaternion: b.quaternion, friction: b.friction, restitution: b.restitution, group: b.group, mask: b.mask });
 
@@ -72,13 +74,15 @@ export function createPutt(c: Course) {
   const total = Math.round(PUTT.seconds / h);
   const g = new Vector3();
   const gateTo = new Vector3();
-  const head = { box: sandbox(c, zones), path: fresh(), work: fresh(), on: false, ok: false, i: 0, t: 0, roll: { clearing: false, lost: 0 } as Roll, from: new Vector3(), aim: new Vector3(), gen: 0 };
-  const snap = { on: false, i: 0, at: new Vector3(), q: new Quaternion(), v: new Vector3(), w: new Vector3(), sleep: 0, clearing: false, lost: 0 };
+  const snapshot = () => ({ on: false, i: 0, at: new Vector3(), q: new Quaternion(), v: new Vector3(), w: new Vector3(), sleep: 0, clearing: false, lost: 0 });
+  type Snap = ReturnType<typeof snapshot>;
+  const head = { box: sandbox(c, zones), path: fresh(), work: fresh(), snap: snapshot(), next: snapshot(), on: false, ok: false, i: 0, t: 0, roll: { clearing: false, lost: 0 } as Roll, from: new Vector3(), aim: new Vector3(), gen: 0 };
   const tailBox = sandbox(c, zones);
   type Tail = { path: Path; t: number; steps: number[]; lifts: number[] };
   const cycle = Math.round(c.period / h);
   const tails = new Map<number, Tail>();
   const pool: Tail[] = [];
+  const job = { on: false, gen: -1, tail: null as Tail | null, phase: 0, i: 0, when: 0, roll: { clearing: false, lost: 0 } as Roll };
   let tailGen = -1;
   let recent: Tail | null = null;
   let shown: Path | null = null;
@@ -93,8 +97,9 @@ export function createPutt(c: Course) {
     path.last.copy(p);
     ground(p, path.points[path.count++], g);
   };
-  const close = (path: Path, ball: Body, cup: number) => {
+  const close = (path: Path, ball: Body, cup: number, whole: boolean) => {
     path.cup = cup;
+    path.whole = whole;
     ground(ball.position, path.end, path.up);
     if (path.count < PUTT.dots && path.last.distanceTo(ball.position) > PUTT.gap * 0.5) ground(ball.position, path.points[path.count++], g);
   };
@@ -122,36 +127,38 @@ export function createPutt(c: Course) {
     head.roll.lost = 0;
     head.from.copy(c.ball.position);
     head.aim.copy(velocity);
-    snap.on = false;
+    head.next.on = false;
     mark(work, box.ball.position);
   };
 
-  const endHead = (cup: number) => {
+  const endHead = (cup: number, whole: boolean) => {
     head.on = false;
-    close(head.work, head.box.ball, cup);
+    close(head.work, head.box.ball, cup, whole);
     [head.path, head.work] = [head.work, head.path];
+    [head.snap, head.next] = [head.next, head.snap];
     head.ok = true;
     head.gen++;
   };
 
-  const advance = (steps: number) => {
+  const advance = (deadline: number) => {
     const { box, work } = head;
-    for (let n = 0; n < steps && head.on; n++) {
+    while (head.on && performance.now() < deadline) {
       head.t += h;
       const r = step(box, head.roll, head.t);
-      if (r !== ROLL.none) return endHead(r === ROLL.lost ? ROLL.none : r);
+      if (r !== ROLL.none) return endHead(r === ROLL.lost ? ROLL.none : r, true);
       head.i++;
       if (box.ball.position.distanceTo(c.near) < PUTT.zone) {
         const b = box.ball;
-        Object.assign(snap, { on: true, i: head.i, sleep: b.sleepTimer, clearing: head.roll.clearing, lost: head.roll.lost });
-        snap.at.copy(b.position);
-        snap.q.copy(b.quaternion);
-        snap.v.copy(b.velocity);
-        snap.w.copy(b.angular);
-        return endHead(ROLL.none);
+        const n = head.next;
+        Object.assign(n, { on: true, i: head.i, sleep: b.sleepTimer, clearing: head.roll.clearing, lost: head.roll.lost });
+        n.at.copy(b.position);
+        n.q.copy(b.quaternion);
+        n.v.copy(b.velocity);
+        n.w.copy(b.angular);
+        return endHead(ROLL.none, false);
       }
       mark(work, box.ball.position);
-      if (box.ball.sleeping || head.i >= total) return endHead(ROLL.none);
+      if (box.ball.sleeping || head.i >= total) return endHead(ROLL.none, true);
     }
   };
 
@@ -161,57 +168,84 @@ export function createPutt(c: Course) {
     return true;
   };
 
-  const finishTail = (tail: Tail, t: number) => {
-    const box = tailBox;
-    const { path } = tail;
+  const phaseOf = (t: number, snap: Snap) => ((Math.round(t / h + snap.i) % cycle) + cycle) % cycle;
+
+  const startTail = (t: number, snap: Snap) => {
+    const tail = pool.pop() ?? { path: fresh(), t: 0, steps: [], lifts: [] };
     const at = t + snap.i * h;
-    box.reset(c.gateAt(at, gateTo));
-    const b = box.ball;
+    tailBox.reset(c.gateAt(at, gateTo));
+    const b = tailBox.ball;
     b.teleport(snap.at, snap.q);
     b.velocity.copy(snap.v);
     b.angular.copy(snap.w);
     b.sleepTimer = snap.sleep;
-    const roll: Roll = { clearing: snap.clearing, lost: snap.lost };
-    copyPath(head.path, path);
+    copyPath(head.path, tail.path);
     tail.t = t;
     tail.steps.length = 0;
     tail.lifts.length = 0;
-    let when = at;
-    for (let i = snap.i; i < total; i++) {
-      when += h;
-      if (b.position.distanceTo(c.near) < PUTT.zone) {
-        tail.steps.push(when, when - h);
-        tail.lifts.push(c.lift(when), c.lift(when - h));
-      }
-      const r = step(box, roll, when);
-      if (r !== ROLL.none) return close(path, b, r === ROLL.lost ? ROLL.none : r);
-      mark(path, b.position);
-      if (b.sleeping) break;
-    }
-    close(path, b, ROLL.none);
+    Object.assign(job, { on: true, gen: head.gen, tail, phase: phaseOf(t, snap), i: snap.i, when: at });
+    job.roll.clearing = snap.clearing;
+    job.roll.lost = snap.lost;
   };
 
-  const resolve = (t: number) => {
+  const runTail = (deadline: number) => {
+    const tail = job.tail!;
+    const b = tailBox.ball;
+    const end = (cup: number) => {
+      close(tail.path, b, cup, true);
+      job.on = false;
+      tails.set(job.phase, tail);
+      recent = tail;
+      return true;
+    };
+    while (performance.now() < deadline) {
+      if (job.i >= total) return end(ROLL.none);
+      job.i++;
+      job.when += h;
+      if (b.position.distanceTo(c.near) < PUTT.zone) {
+        tail.steps.push(job.when, job.when - h);
+        tail.lifts.push(c.lift(job.when), c.lift(job.when - h));
+      }
+      const r = step(tailBox, job.roll, job.when);
+      if (r !== ROLL.none) return end(r === ROLL.lost ? ROLL.none : r);
+      mark(tail.path, b.position);
+      if (b.sleeping) return end(ROLL.none);
+    }
+    return false;
+  };
+
+  const known = (t: number, snap: Snap) => {
+    const p = phaseOf(t, snap);
+    const hit = tails.get(p);
+    if (hit) return hit;
+    if (!recent || !fits(recent, t)) return null;
+    tails.set(p, recent);
+    return recent;
+  };
+
+  const resolve = (t: number, deadline: number) => {
     if (!head.ok) return;
+    const snap = head.snap;
     if (!snap.on) {
       shown = head.path;
       return;
     }
     if (tailGen !== head.gen) {
       for (const x of new Set(tails.values())) pool.push(x);
+      if (job.on && job.tail) pool.push(job.tail);
       tails.clear();
+      job.on = false;
       tailGen = head.gen;
       recent = null;
     }
-    const phase = ((Math.round(t / h + snap.i) % cycle) + cycle) % cycle;
-    let tail = tails.get(phase) ?? (recent && fits(recent, t) ? recent : null);
-    if (!tail) {
-      tail = pool.pop() ?? { path: fresh(), t: 0, steps: [], lifts: [] };
-      finishTail(tail, t);
+    for (let k = 0; k < cycle && performance.now() < deadline; k++) {
+      const tk = t + k * h;
+      if (known(tk, snap)) continue;
+      if (!job.on) startTail(tk, snap);
+      if (!runTail(deadline)) break;
+      k--;
     }
-    tails.set(phase, tail);
-    recent = tail;
-    shown = tail.path;
+    shown = known(t, snap)?.path ?? head.path;
   };
 
   const same = (velocity: Vector3) => head.from.distanceTo(c.ball.position) < PUTT.moved && head.aim.distanceToSquared(velocity) < PUTT.turn;
@@ -220,19 +254,14 @@ export function createPutt(c: Course) {
     get path() {
       return shown;
     },
-    plan(velocity: Vector3, t: number, budget = PUTT.steps) {
+    plan(velocity: Vector3, t: number) {
+      const deadline = performance.now() + (shown?.whole ? PUTT.idle : PUTT.ms);
       if (!head.on && !(head.ok && same(velocity))) start(velocity, t);
-      if (head.on) advance(budget);
-      resolve(t);
-    },
-    solve(velocity: Vector3, t: number) {
-      start(velocity, t);
-      advance(total + 1);
-      resolve(t);
-      return shown!;
+      if (head.on) advance(deadline);
+      resolve(t, deadline);
     },
     moved() {
-      return !head.ok || head.from.distanceTo(c.ball.position) >= PUTT.moved;
+      return (head.on || head.ok) && head.from.distanceTo(c.ball.position) >= PUTT.moved;
     },
     forget() {
       head.on = false;
@@ -271,6 +300,7 @@ export function createPuttView() {
       group.visible = true;
       dotMat.color.copy(cup ? gold : plain);
       ringMat.color.copy(cup ? gold : plain);
+      ring.visible = path.whole;
       for (let i = 1; i < path.count; i++) dots.setMatrixAt(i - 1, m.compose(path.points[i], q.identity(), s.setScalar(1 - (0.4 * i) / path.count)));
       dots.count = Math.max(0, path.count - 1);
       dots.instanceMatrix.needsUpdate = true;

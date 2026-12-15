@@ -350,12 +350,14 @@ export const divot: Planet = {
       if (sinking >= 0 || back >= 0 || ball.velocity.lengthSq() > LINE.slow ** 2 || !reach()) return hideLine();
       const started = performance.now();
       launch(HIT.spin, b.character.heading(heading), shot);
-      if (!shown || putt.moved()) putt.solve(shot, now);
-      else putt.plan(shot, now);
-      const path = putt.path!;
-      const cup = path.cup >= 0 ? cupSpot(path.cup) : null;
-      line.show(path, cup && { at: cup.at.addScaledVector(cup.up, 0.03), up: cup.up, radius: LINE.hole });
-      shown = true;
+      if (putt.moved()) putt.forget();
+      putt.plan(shot, now);
+      const path = putt.path;
+      if (path) {
+        const cup = path.cup >= 0 ? cupSpot(path.cup) : null;
+        line.show(path, cup && { at: cup.at.addScaledVector(cup.up, 0.03), up: cup.up, radius: LINE.hole });
+      } else line.hide();
+      shown = !!path;
       const ms = performance.now() - started;
       cost.sum += ms;
       cost.frames++;
@@ -403,7 +405,7 @@ export const divot: Planet = {
     const lineStatus = () => {
       const path = shown ? putt.path : null;
       return {
-        divotLine: path ? (path.cup >= 0 ? `cup${path.cup}` : "rest") : "",
+        divotLine: path ? (!path.whole ? "part" : path.cup >= 0 ? `cup${path.cup}` : "rest") : "",
         divotLineEnd: path ? path.end.toArray().map((x) => x.toFixed(2)).join(" ") : "",
         divotLineMs: cost.frames ? (cost.sum / cost.frames).toFixed(3) : "",
         divotLinePeak: cost.peak.toFixed(2),

@@ -218,6 +218,7 @@ for (let n = 1; n <= 5; n++)
     const d = await data(page);
     console.log(`play ${n}: ${putts} putts, finished ${d.pieces.split(" ").includes("divot")}, line ${d.divotLineMs} ms/frame avg over ${d.divotLineFrames} frames, peak ${d.divotLinePeak} ms`);
     expect(d.pieces.split(" ")).toContain("divot");
+    expect(Number(d.divotLinePeak), "no frame spends 4 ms or more on the putt line").toBeLessThan(4);
   });
 
 test.describe("frames", () => {
