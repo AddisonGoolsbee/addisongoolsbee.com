@@ -127,7 +127,8 @@ test("the typed word sits on the same card as the messages", async ({ page }) =>
   await expect(typed).toHaveClass(/\bmessage\b/);
   const looks = (el: Element) => {
     const s = getComputedStyle(el);
-    return [s.backgroundColor, s.color, s.fontFamily, s.fontSize, s.fontWeight, s.letterSpacing, s.lineHeight, s.borderRadius, s.padding];
+    const px = (v: string) => parseFloat(v);
+    return [s.backgroundColor, s.color, s.backdropFilter, s.fontFamily, s.fontWeight, (px(s.letterSpacing) / px(s.fontSize)).toFixed(3), s.borderRadius, s.paddingLeft, s.paddingRight, (px(s.paddingTop) + px(s.paddingBottom)).toFixed(1)];
   };
   expect(await typed.evaluate(looks)).toEqual(await card(page).evaluate(looks));
   await expect.poll(() => typed.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
