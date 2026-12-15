@@ -85,6 +85,7 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
   quiet(root);
   const see = fader(root);
   let ghost = 0;
+  let line = 0;
   const shell = SHELL.map(([x, y, z, r]) => ({ local: new Vector3(x, y, z), at: new Vector3(), r }));
   const seg = new Vector3();
   const rel = new Vector3();
@@ -176,8 +177,11 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
     for (const s of shell) pose.localToWorld(s.at.copy(s.local));
     const hidden = root.visible && (force || targets.some((t) => !!t && covers(from, t)));
     const goal = hidden ? 1 : 0;
-    ghost = reduced ? goal : ghost + Math.sign(goal - ghost) * Math.min(Math.abs(goal - ghost), dt / GHOST.ease);
-    see.set(1 - (1 - (force ? GHOST.line : GHOST.opacity)) * ghost * ghost * (3 - 2 * ghost));
+    const ease = (x: number, to: number) => (reduced ? to : x + Math.sign(to - x) * Math.min(Math.abs(to - x), dt / GHOST.ease));
+    ghost = ease(ghost, goal);
+    line = ease(line, force ? 1 : 0);
+    const floor = GHOST.opacity + (GHOST.line - GHOST.opacity) * line;
+    see.set(1 - (1 - floor) * ghost * ghost * (3 - 2 * ghost));
   };
 
   return {
