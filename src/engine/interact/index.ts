@@ -21,6 +21,7 @@ export interface Target {
   act?: () => void;
   grip?: Grip;
   enabled?: () => boolean;
+  within?: () => boolean;
   thin?: boolean;
   assist?: number;
 }
@@ -104,6 +105,7 @@ export function createInteract(o: InteractOptions) {
   o.root.append(layer);
 
   const enabled = (t: Target) => t.enabled?.() ?? true;
+  const offered = (t: Target) => enabled(t) && (t.within?.() ?? true);
 
   const toNdc = (x: number, y: number, out: Vector2) => {
     const r = o.surface.getBoundingClientRect();
@@ -126,7 +128,7 @@ export function createInteract(o: InteractOptions) {
   const pickAt = (at: Vector2, assist = true): { target: Target; point: Vector3 } | null => {
     ray.setFromCamera(at, o.camera);
     ray.far = REACH;
-    const live = [...targets.values()].filter(enabled);
+    const live = [...targets.values()].filter(offered);
     const owner = (hit: Intersection) => {
       let node: Object3D | null = hit.object;
       while (node && !live.some((t) => t.object === node)) node = node.parent;

@@ -418,6 +418,7 @@ test.describe("the moon", () => {
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-held", "rock");
     await turnView(page, 0, -150);
+    await frames(page, 30);
     const hand = (await probe(page, (m) => m.loose("rock", 0))) as Point;
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-held", "");
@@ -430,6 +431,24 @@ test.describe("the moon", () => {
         { timeout: 10_000 },
       )
       .toBeGreaterThan(3);
+  });
+
+  test("walking up to a rock, its name shows only once a click picks it up", async ({ page }) => {
+    await play(page);
+    const rock = (await probe(page, (m) => m.loose("rock", 0))) as Point;
+    let named = 0;
+    for (let d = 3.6; d > 1.4 && !named; d -= 0.1) {
+      await probe(page, (m, a: [Point, number]) => m.stand([a[0][0] + a[1], a[0][1], a[0][2]], a[0]), [rock, d]);
+      await frames(page, 3);
+      await probe(page, (m, r: Point) => m.face(r), rock);
+      await aimCentre(page);
+      await frames(page, 3);
+      if ((await stat(page, "hover")) === "rock-0") named = d;
+    }
+    expect(named).toBeGreaterThan(0);
+    await expect(page.getByTestId("interact-label")).toHaveText("Rock");
+    await clickCentre(page);
+    await expect(world(page)).toHaveAttribute("data-held", "rock");
   });
 
   test("the far side dust mound goes into the pocket when you click it", async ({ page }) => {

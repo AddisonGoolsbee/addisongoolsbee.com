@@ -217,6 +217,7 @@ export function createHook(o: HookOptions) {
     const s: Record<string, string | number | boolean> = {
       ready: 1,
       frame: frames,
+      t: r2(runtime.t),
       mode: o.mode,
       planet: runtime.current,
       last: runtime.last,
