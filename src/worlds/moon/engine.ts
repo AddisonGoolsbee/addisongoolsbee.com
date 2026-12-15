@@ -29,6 +29,7 @@ import { FIND } from "./finds/defs";
 import { farEnough } from "./finds/door";
 import { createMoonFinds } from "./finds/play";
 import { buildNeighbor } from "./neighbor";
+import { looseTarget } from "./loose";
 
 export type Mode = "intro" | "play" | "launch" | "descend" | "pod" | "line" | "home";
 export type Arrival = { kind: "space" } | { kind: "resume"; here: Here } | { kind: "handoff"; h: Handoff } | { kind: "neighbour" };
@@ -504,9 +505,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     }
   };
 
-  physics.loose.forEach((l, i) =>
-    ctx.register({ id: `${l.kind}-${i}`, label: l.kind === "jug" ? "Water jug" : "Rock", object: l.object, assist: l.kind === "rock" ? 0.9 : 0.5, enabled: () => !l.body.held && !grabber.held, act: () => grab(l.body, l.body.position.clone(), l.kind === "jug" ? { upright: true, centre: true } : undefined) }),
-  );
+  physics.loose.forEach((l, i) => ctx.register(looseTarget(l, i, grabber, () => character.eye(world.alpha, eye), grab)));
   [
     ctx.register({
       id: "flag",
