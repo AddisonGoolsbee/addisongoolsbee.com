@@ -52,7 +52,7 @@ const ease = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-const onRoute = (y: number, r: Route) => (y < r.full ? ease((y - r.from) / (r.full - r.from)) : y > r.back ? 1 - ease((y - r.back) / (r.end - r.back)) : 1);
+export const onRoute = (y: number, r: Route) => (y < r.full ? ease((y - r.from) / (r.full - r.from)) : y > r.back ? 1 - ease((y - r.back) / (r.end - r.back)) : 1);
 
 export function leafYaw(yaw: number, y: number, r: Route | null = route) {
   if (!r) return yaw;

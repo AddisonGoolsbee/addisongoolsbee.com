@@ -1,7 +1,6 @@
 import { createEffect, on, onCleanup, onMount, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import { onTick, wakeStage } from "../../engine/physics2d/loop";
-import { unlocked } from "../../engine/audio/context";
 import { sfx } from "../../engine/sound";
 import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
@@ -11,12 +10,12 @@ import { flatAway } from "../../pages/flat";
 import { hasSong, heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
-import { clearFx, dewdrop, paperPlane } from "./fx";
+import { clearFx, dewdrop, noteMark, paperPlane } from "./fx";
 import { eventTris, POT, potMesh, SECTION, SEED_Y, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setStemRoute, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
-import { CORNER_RIGHT, HOME_RIGHT, plantSpot } from "./spot";
+import { CORNER_RIGHT, HOME_RIGHT, plantSpot, type Spot } from "./spot";
 import { onPlantSongPlayed } from "./greenThumb";
 import { leafStep, PLANT_TUNE, SCALE, SONG_GAP, songEar } from "./song";
 
@@ -27,6 +26,10 @@ const TOP_ROOM = 0.35;
 const MARGIN = 320;
 const SLOT = 200;
 const REGROW = 2.2;
+const IDLE = 1200;
+const AGAIN = 7000;
+const GREETS = 3;
+const RETRY = 500;
 const COVER = "button,a,input,textarea,select,label,summary,[role=button],[contenteditable],[data-testid=blurb],[data-hat-plane] *,nav";
 
 interface Act {
@@ -36,6 +39,7 @@ interface Act {
   paper?: number;
   dew?: number;
   chime?: number;
+  bob?: number;
 }
 
 type Target = Hit | "pot";
@@ -49,8 +53,9 @@ const rollAt = (t?: number) => {
   if (t < 4.5) return 0.93 + 0.07 * Math.cos((t - 0.5) * 2.2);
   return Math.max(-0.12, 1 - smooth((t - 4.5) / 0.8) * 1.12) * Math.min(1, (5.4 - t) / 0.1);
 };
+const bobAt = (t?: number) => (t === undefined || t < 0 || t > 0.9 ? 0 : 0.3 * Math.exp(-3.5 * t) * Math.sin((Math.PI * t) / 0.22));
 const dewAt = (t?: number) => (t === undefined ? 1 : Math.min(1, Math.max(0, t - 4)));
-const over = (a: Act) => (a.chime ?? 1) < 0 || (a.swing ? a.swing.t < 1.4 : false) || (a.hop ?? 1) < 0.8 || (a.roll ?? 6) < 5.4 || (a.paper ?? 9) < REGROW + 0.75 || (a.dew ?? 6) < 5;
+const over = (a: Act) => (a.chime ?? 1) < 0 || (a.bob ?? 1) < 0.9 || (a.swing ? a.swing.t < 1.4 : false) || (a.hop ?? 1) < 0.8 || (a.roll ?? 6) < 5.4 || (a.paper ?? 9) < REGROW + 0.75 || (a.dew ?? 6) < 5;
 
 interface Spring {
   x: number;
@@ -179,7 +184,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
 
     const pose = (a: Act): Open => {
       const base: Open = a.paper === undefined || a.paper >= REGROW + 0.75 ? { grow: 1, open: 1 } : a.paper < REGROW ? { grow: 0.02, open: 0 } : calm ? { grow: 1, open: 1 } : grown(a.paper - REGROW);
-      return { ...base, swing: swingAt(a.swing), hop: hopAt(a.hop), roll: rollAt(a.roll), dew: dewAt(a.dew) };
+      return { ...base, grow: base.grow * (1 + bobAt(a.bob)), swing: swingAt(a.swing), hop: hopAt(a.hop), roll: rollAt(a.roll), dew: dewAt(a.dew) };
     };
     const flowerPose = (): Open | null => {
       if (bloom === null) return null;
@@ -205,13 +210,16 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const least = () => (document.querySelector("[data-testid=backstage-corner]") ? HOME_RIGHT : CORNER_RIGHT);
     let asked = "";
+    let placed: { scene: string; spot: Spot } | null = null;
     const place = () => {
       const box = card();
       const corner = least();
-      const ask = JSON.stringify([window.innerWidth, vh, bottom, leaves, target, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
+      const scene = JSON.stringify([window.innerWidth, vh, bottom, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
+      const ask = JSON.stringify([scene, leaves, target]);
       if (ask === asked) return;
       asked = ask;
-      const spot = plantSpot(window.innerWidth, vh, bottom, leaves, target, box, corner);
+      const spot = plantSpot(window.innerWidth, vh, bottom, leaves, target, box, corner, placed?.scene === scene ? placed.spot : null);
+      placed = { scene, spot };
       right = spot.right;
       fit = spot.fit;
       start = box ? Math.max(0, vh - box.top) : 0;
@@ -332,17 +340,14 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         if (follow) setClimb(climb + shown - before);
         busy = dirty = true;
       }
-      if (invite && !entry && !away() && !blocked()) {
-        invite = false;
-        greet();
-      }
       for (const s of [squash, sway, pop, wobble]) if (step(s, dt)) busy = dirty = true;
       for (const [k, a] of acts) {
         if (a.swing) a.swing.t += dt;
         if (a.chime !== undefined) {
-          if (a.chime <= 0 && a.chime + dt > 0) sfx("plant.leaf", { value: leafStep(k) });
+          if (a.chime <= 0 && a.chime + dt > 0) mark(k, "leaf");
           a.chime += dt;
         }
+        if (a.bob !== undefined) a.bob += dt;
         if (a.hop !== undefined) {
           if (a.hop <= 0 && a.hop + dt > 0) sfx("plant.chirp");
           a.hop += dt;
@@ -403,6 +408,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
           if (more > leaves) {
             if (calm) sfx("plant.bloop", { value: more });
             else pop.v += 260;
+            if (!leaves) wait(IDLE);
           }
           if (more < leaves || n < count) {
             unfurling.clear();
@@ -424,6 +430,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       on(
         highFivePress,
         () => {
+          if (timer) wait(IDLE);
           if (calm) return;
           squash.v += 160;
           sway.v += 40 * (side = -side);
@@ -476,16 +483,37 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const birdsInView = () => [...new Set(hits().filter((h) => h.part === "bird").map((h) => h.k))];
     const leafHits = () => hits().filter((h) => h.part === "leaf");
     const leafKeys = () => [...new Set(leafHits().map((h) => h.k))].sort((a, b) => a - b);
+    const mark = (k: number, part: Hit["part"]) => {
+      const hit = hits().find((h) => h.k === k && h.part === part);
+      if (!hit) return;
+      const [x, y] = toScreen(view, hit.pts[hit.pts.length - 1]);
+      noteMark(x, y, leafStep(k), calm);
+    };
+    const bob = (k: number, delay = 0) => !calm && act(k, (a) => (a.bob = -delay));
+    let greets = 0;
+    let timer = 0;
+    const wait = (ms: number) => {
+      clearTimeout(timer);
+      timer = invite && greets < GREETS ? window.setTimeout(greet, ms) : 0;
+    };
     const greet = () => {
+      timer = 0;
+      if (!invite) return;
+      if (entry || away() || blocked()) return wait(RETRY);
       const keys = leafKeys().slice(0, 10);
-      const voiced = unlocked();
+      if (!keys.length) return;
+      greets++;
       canvas.dataset.invited = String(keys.length);
       keys.forEach((k, i) => {
-        const at = 0.35 + i * 0.12;
-        if (voiced) act(k, (a) => (a.chime = -at));
-        sway1(k, 0.16 * (i % 2 ? -1 : 1), at);
+        const at = 0.1 + i * 0.14;
+        act(k, (a) => (a.chime = -at));
+        sway1(k, 0.3 * (i % 2 ? -1 : 1), at);
+        bob(k, at);
       });
+      wait(AGAIN);
     };
+    wait(IDLE);
+    onCleanup(() => clearTimeout(timer));
     const cheer = () => {
       sfx("plant.chime");
       if (calm) return;
@@ -494,9 +522,13 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       for (const k of birdsInView()) hop(k, 0.2 + Math.random() * 0.3);
     };
     const ear = songEar(PLANT_TUNE, SONG_GAP);
-    const note = (k: number) => {
+    const note = (k: number, part: Hit["part"]) => {
       const step = leafStep(k);
       sfx("plant.leaf", { value: step });
+      mark(k, part);
+      bob(k);
+      invite = false;
+      wait(0);
       heard("the-plant");
       if (ear(step % SCALE, performance.now() / 1000)) {
         onPlantSongPlayed();
@@ -531,9 +563,9 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       } else if (hit.part === "branch") {
         sway1(hit.k, 0.3 * side);
         if (leaf(hit.k).bird) hop(hit.k, 0.08);
-        note(hit.k);
+        note(hit.k, "branch");
       } else {
-        note(hit.k);
+        note(hit.k, "leaf");
         const spec = leaf(hit.k);
         const a = acts.get(hit.k);
         const [mx, my] = center(view, hit);
@@ -706,7 +738,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
 
   return (
     <Portal>
-      <div ref={layer} aria-hidden="true" data-flat-follow class="fixed right-0 bottom-0 z-[520] pointer-events-none print:hidden">
+      <div ref={layer} aria-hidden="true" data-flat-follow class="fixed right-0 bottom-0 z-[552] pointer-events-none print:hidden">
         <canvas ref={canvas} data-testid="plant" class="block w-full h-full" />
         <div ref={safe} class="absolute invisible" style={{ height: "env(safe-area-inset-bottom)" }} />
       </div>
