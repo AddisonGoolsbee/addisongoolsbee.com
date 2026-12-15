@@ -148,7 +148,7 @@ test.describe("station", () => {
     await aim(page, [0, 0, 3.6], "outer-door");
     await page.mouse.down();
     await page.mouse.up();
-    await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(true);
+    await within(page, "the outer door opens", async () => (await call<{ collar: boolean }>(page, "state")).collar, RIDE_FRAMES);
     await until(page, "the galaxy streams in", (s) => s.ready.includes("galaxy"), STREAM_FRAMES);
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     await call(page, "place", [0, 0, 6.2], Math.PI, 0);
@@ -182,7 +182,7 @@ test.describe("station", () => {
     await aim(page, [0, 0, 3.6], "outer-door");
     await page.mouse.down();
     await page.mouse.up();
-    await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(true);
+    await within(page, "the outer door opens", async () => (await call<{ collar: boolean }>(page, "state")).collar, RIDE_FRAMES);
     await call(page, "place", [0, 0, 6.2], Math.PI, 0);
     await page.keyboard.down("KeyW");
     await frames(page, 60);
@@ -190,11 +190,16 @@ test.describe("station", () => {
     expect(page.url()).toMatch(/\/station$/);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(0);
     release();
-    const first = (await realm(page)).frame;
-    for (let s = await realm(page); !s.ready.includes("galaxy"); s = await realm(page)) {
+    const held = () =>
+      page.evaluate(() => {
+        const s = window.__realm!.stats();
+        return { frame: s.frame, ready: s.ready.includes("galaxy"), current: s.current, z: s.current === "station" ? (window.__station as unknown as { feet(): number[] }).feet()[2] : null };
+      });
+    const first = (await held()).frame;
+    for (let s = await held(); !s.ready; s = await held()) {
       expect(s.frame - first, `the galaxy streams in within ${STREAM_FRAMES} frames`).toBeLessThan(STREAM_FRAMES);
-      expect((await call<number[]>(page, "feet"))[2], "the collar keeps you at the undock line").toBeCloseTo(7.6, 0);
       expect(s.current).toBe("station");
+      expect(s.z, "the collar keeps you at the undock line").toBeCloseTo(7.6, 0);
       await page.waitForTimeout(250);
     }
     const crossed = await until(page, "the collar lets you through into the galaxy", (s) => s.current === "galaxy", RIDE_FRAMES);
