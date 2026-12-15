@@ -8,9 +8,9 @@ export const GUIDE = {
   color: "#b98cff",
   height: 0.9,
   spacing: 3,
-  loop: { radius: 5, from: -14, spacing: 2.2 },
+  loop: { radius: 5, wide: 8, from: -14, spacing: 2.4 },
   gate: 7,
-  end: 1.5,
+  end: 0.3,
   core: 0.75,
   pulse: { gain: 1.4, speed: 6, wave: 12, sharp: 6 },
   halo: 1.3,
@@ -33,11 +33,21 @@ function corners(): V3[] {
   const toHenge = headingTowards(up, HENGE);
   const side = cross(SPAWN_HEADING, up);
   const end = (Math.atan2(dot(toHenge, side), dot(toHenge, SPAWN_HEADING)) * 180) / Math.PI;
-  const { radius, from, spacing } = GUIDE.loop;
-  const span = ((((end - from) % 360) + 360) % 360);
-  const steps = Math.max(1, Math.round((((span * Math.PI) / 180) * radius) / spacing));
-  const loop: V3[] = [];
-  for (let i = 0; i <= steps; i++) loop.push(surfacePoint(up, heading(up, from + (span * i) / steps), radius / RADIUS));
+  const { radius, wide, from, spacing } = GUIDE.loop;
+  const span = (((end - from) % 360) + 360) % 360;
+  const fine: V3[] = [];
+  for (let d = 0; d <= span; d += 1) fine.push(surfacePoint(up, heading(up, from + d), (radius + (wide - radius) * Math.min(1, d / 90)) / RADIUS));
+  const loop: V3[] = [fine[0]];
+  let run = 0;
+  for (let i = 1; i < fine.length; i++) {
+    run += angleBetween(fine[i - 1], fine[i]) * RADIUS;
+    if (run >= spacing) {
+      loop.push(fine[i]);
+      run = 0;
+    }
+  }
+  if (run > spacing / 2) loop.push(fine.at(-1)!);
+  else loop[loop.length - 1] = fine.at(-1)!;
   const hengeUp = normalize(HENGE);
   const fwd = anyPerpendicular(hengeUp);
   const back = headingTowards(hengeUp, SPAWN);

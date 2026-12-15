@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { HENGE, RADIUS, surfaceRadius } from "../../src/worlds/moon/terrain";
 import { GUIDE } from "../../src/worlds/moon/guide";
+import { BEACON } from "../../src/worlds/lighthouse/routes";
 import { walker } from "./kit/nav";
 import { moon, openMoon } from "./places/moon";
 
@@ -65,11 +66,12 @@ describe("moon guide lights", () => {
     expect(rose).toBeGreaterThan(2);
   });
 
-  it("ends at the beacon's foot", () => {
+  it("ends inside the beacon ring at its foot", () => {
     const p = fresh(2);
     p.tick(1 / 60, false);
     const last = v(probe().guide().at(-1)!).normalize();
     p.dispose();
     expect(last.angleTo(hengeUp) * RADIUS).toBeCloseTo(GUIDE.end, 1);
+    expect(GUIDE.end).toBeLessThan(BEACON.radius);
   });
 });
