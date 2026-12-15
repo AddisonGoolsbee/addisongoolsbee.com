@@ -88,15 +88,18 @@ test("the dew leaf drops a splash, and the paper leaf folds into a plane and fli
   expect(await claps(page)).toBe("10000");
 });
 
-test("the plant never takes a click meant for the card in front of it", async ({ page }) => {
+test("the plant never takes a click meant for the card in front of it, and its waving leaves stay silent", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await from(page, 100_000);
   await openHome(page);
   await expect(plant(page)).toHaveAttribute("data-height", "2445");
+  await expect(plant(page)).toHaveAttribute("data-invited", /^[1-9]/);
+  await expect(page.getByTestId("plant-note").first()).toBeAttached();
   // This click unlocks the Auto Clapper, which then claps on its own, so read the count the click itself left.
   await page.evaluate(() => window.addEventListener("pointerdown", () => ((window as any).__clicked = localStorage.getItem("high-fives")), { once: true }));
   await highFive(page).click();
   await expect.poll(() => page.evaluate(() => (window as any).__clicked)).toBe("100001");
+  await expect(page.getByTestId("plant-note")).toHaveCount(0);
   expect(await fired(page)).not.toContain("plant.leaf");
 });
 

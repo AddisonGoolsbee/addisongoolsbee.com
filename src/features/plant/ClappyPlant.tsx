@@ -1,7 +1,6 @@
 import { createEffect, on, onCleanup, onMount, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import { onTick, wakeStage } from "../../engine/physics2d/loop";
-import { unlocked } from "../../engine/audio/context";
 import { sfx } from "../../engine/sound";
 import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
@@ -345,10 +344,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       for (const [k, a] of acts) {
         if (a.swing) a.swing.t += dt;
         if (a.chime !== undefined) {
-          if (a.chime <= 0 && a.chime + dt > 0) {
-            if (unlocked()) sfx("plant.leaf", { value: leafStep(k) });
-            mark(k, "leaf");
-          }
+          if (a.chime <= 0 && a.chime + dt > 0) mark(k, "leaf");
           a.chime += dt;
         }
         if (a.bob !== undefined) a.bob += dt;
