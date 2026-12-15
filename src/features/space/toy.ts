@@ -277,10 +277,13 @@ export function animateToy(opts: {
       wakeStage();
     },
     place(x: number, y: number, size: number, glide: boolean) {
-      if (lifted) {
-        const at = home();
-        x = at.x;
-        y = at.y;
+      if (placed && toy.free) {
+        const dx = placed.x - x;
+        const dy = placed.y - y;
+        toy.x += dx;
+        toy.y += dy;
+        toy.tx += dx;
+        toy.ty += dy;
       } else if (placed && glide) toy.shift(placed.x - x, placed.y - y);
       placed = { x, y };
       Object.assign(wrapper.style, { width: `${size}px`, height: `${size}px`, left: `${x - size / 2}px`, top: `${y - size / 2}px` });
