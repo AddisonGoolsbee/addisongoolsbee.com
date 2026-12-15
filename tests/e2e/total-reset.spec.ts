@@ -33,7 +33,8 @@ async function seed(page: Page, count = 1700) {
     localStorage.setItem("high-fives", String(count));
     localStorage.setItem("high-fives-seal", ((count + 1) * 7919).toString(36));
     localStorage.setItem("high-fives-auto", "on");
-    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["auto-clapper"], found: ["high-five-25", "high-five-100", "high-five-400", "high-five-1600", "high-five-6400", "word:tab"], held: null }));
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["auto-clapper"], found: ["high-five-25", "high-five-100", "high-five-400", "high-five-1600", "high-five-6400", "word:tab", "green-thumb"], held: null }));
+    localStorage.setItem("jukebox", JSON.stringify({ v: 2, songs: ["sprout", "hothouse", "low-orbit", "night-shift"], fresh: ["sprout"] }));
     localStorage.setItem("keys", JSON.stringify(["moon"]));
     localStorage.setItem("jukebox:muted", "on");
     sessionStorage.setItem("cookie", "seeded");
@@ -73,6 +74,7 @@ test("totalreset then yes leaves the visitor exactly like a first visit", async 
   await page.waitForTimeout(SETTLE);
   expect(await stored(page)).toEqual(first);
   expect(await looks(page)).toEqual(firstLooks);
+  expect(await page.evaluate(() => [JSON.parse(localStorage.getItem("jukebox")!).songs.length, localStorage.getItem("pocket")?.includes("green-thumb") ?? false])).toEqual([6, false]);
   await expect(page.getByTestId("auto-clapper")).toHaveCount(0);
 });
 
