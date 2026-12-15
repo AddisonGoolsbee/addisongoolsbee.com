@@ -16,6 +16,20 @@ async function center(locator: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+const PREFETCH_MS = 3000;
+
+function watchHeavy(page: Page) {
+  const heavy: { url: string; at: number; projects: boolean }[] = [];
+  let origin = Date.now();
+  page.on("framenavigated", (f) => f === page.mainFrame() && (origin = Date.now()));
+  page.on("request", (r) => {
+    const url = r.url();
+    if (!/three|matter|worlds\//.test(url)) return;
+    heavy.push({ url, at: Date.now() - origin, projects: /worlds\/projects\/|\/three/.test(url) && !/matter/.test(url) });
+  });
+  return heavy;
+}
+
 async function ready(page: Page) {
   await openHome(page);
   await waitForEntrance(page);
@@ -192,14 +206,27 @@ test.describe("desktop", () => {
     for (const { id } of bodies) await expect(label(page, id)).toHaveAttribute("tabindex", "0");
   });
 
-  test("no world, three.js or physics loads until a body is chosen", async ({ page }) => {
-    const heavy: string[] = [];
-    page.on("request", (r) => /three|matter|worlds\//.test(r.url()) && heavy.push(r.url()));
+  test("no world, three.js or physics loads until a body is chosen, except the projects prefetch after its delay", async ({ page }) => {
+    const heavy = watchHeavy(page);
     await ready(page);
     const { x, y } = await center(page.getByTestId("moon"));
     await page.mouse.move(x, y);
     await page.waitForTimeout(500);
-    expect(heavy).toEqual([]);
+    expect(heavy.filter((r) => !r.projects || r.at < PREFETCH_MS).map((r) => r.url)).toEqual([]);
+  });
+
+  test("with data saving on, nothing heavy loads at all", async ({ page }) => {
+    await page.addInitScript(() => {
+      const net = (navigator as Navigator & { connection?: object }).connection;
+      if (net) Object.defineProperty(net, "saveData", { get: () => true });
+      else Object.defineProperty(navigator, "connection", { get: () => ({ saveData: true }) });
+    });
+    const heavy = watchHeavy(page);
+    await ready(page);
+    const { x, y } = await center(page.getByTestId("moon"));
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(PREFETCH_MS + 1500);
+    expect(heavy.map((r) => r.url)).toEqual([]);
   });
 });
 

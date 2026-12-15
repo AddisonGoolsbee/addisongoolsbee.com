@@ -99,6 +99,7 @@ export interface World {
     home(): { quad: number[]; front: boolean; trip: Trip | null; shot: boolean; lon: number; lat: number };
     shotPixel(x: number, y: number): number[] | null;
     unpictured(): number;
+    bands(): { name: string; quad: number[]; front: boolean }[];
     draw(): void;
   };
 }
@@ -852,6 +853,13 @@ export function createWorld(opts: WorldOptions): World {
       home() {
         return { ...homeQuad(), trip: trip?.to ?? null, shot: !!shot, lon: homeAt.lon, lat: homeAt.lat };
       },
+      bands: () =>
+        plan.slots.map((_, slot) => {
+          const { w, h } = rowOf(slot);
+          const q = new Array<number>(8);
+          const front = scene.quad(slot, -w / 2, w / 2, -h / 2, -h / 2 + BAND * h, q);
+          return { name: repos[repoOf[slot]].name, quad: q, front };
+        }),
       unpictured: () => inView(aim()).filter((slot) => !pictures.settled(repoOf[slot])).length,
       shotPixel(px, py) {
         const c = shot?.image as HTMLCanvasElement | undefined;

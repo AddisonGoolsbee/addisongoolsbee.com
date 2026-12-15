@@ -4,9 +4,12 @@ import { sfx } from "../../engine/sound";
 import { SpeakerGlyph } from "../../engine/sound/Speaker";
 import { ramps } from "../../palette";
 import { nowPlaying, playSong, stopSong } from "./player";
+import { CREDITS_URL, RECORDINGS } from "./recordings";
 import { fresh, lastAdded, seenSongs, songs } from "./songs";
 
 export const [jukeboxOpen, setJukeboxOpen] = createSignal(false);
+
+const RECORDED = new Set(RECORDINGS.map((r) => r.id));
 
 const gold = ramps.gold;
 const teal = ramps.teal;
@@ -155,20 +158,27 @@ export function JukeboxPanel() {
           ×
         </button>
       </header>
-      <button
-        type="button"
-        class="jb-mute"
-        data-testid="jukebox-mute"
-        aria-pressed={muted()}
-        aria-label={muted() ? "Turn sound on" : "Turn sound off"}
-        onClick={() => {
-          setMuted(!muted());
-          sfx("ui.press");
-        }}
-      >
-        <SpeakerGlyph off={muted()} />
-        <span>{muted() ? "Sound off" : "Sound on"}</span>
-      </button>
+      <div class="jb-controls">
+        <button
+          type="button"
+          class="jb-mute"
+          data-testid="jukebox-mute"
+          aria-pressed={muted()}
+          aria-label={muted() ? "Turn sound on" : "Turn sound off"}
+          onClick={() => {
+            setMuted(!muted());
+            sfx("ui.press");
+          }}
+        >
+          <SpeakerGlyph off={muted()} />
+          <span>{muted() ? "Sound off" : "Sound on"}</span>
+        </button>
+        <Show when={songs().some((s) => RECORDED.has(s.id))}>
+          <a class="jb-credits" href={CREDITS_URL} target="_blank" rel="noopener" aria-label="Recording credits">
+            credits
+          </a>
+        </Show>
+      </div>
       <ol class="jb-list" data-testid="jukebox-songs">
         <For each={songs()}>
           {(s) => (

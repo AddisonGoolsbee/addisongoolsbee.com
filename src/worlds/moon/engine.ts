@@ -63,7 +63,7 @@ const REFUSAL = 0.75;
 const SLICE = 1 / 30;
 const MOONLET_SIGHT = 90;
 const CHIME_RANGE = 30;
-const CLAMBER = { reach: 0.7, below: 0.5, pull: 6, speed: 6, hold: 0.8, rest: 1.2 };
+const CLAMBER = { reach: 0.7, below: 0.5, airReach: 2.6, airBelow: 1.4, pull: 6, speed: 7, hold: 0.9, rest: 1.2 };
 const HOME_RISE = 1.3;
 const GLINT_RANGE = 26;
 const GLINT_EVERY = 2.6;
@@ -858,10 +858,13 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     const up = character.up;
     const feet = character.feet;
     const off = feet.clone().sub(center);
-    if (off.length() - MOONLET.radius > CLAMBER.reach || off.dot(up) < -CLAMBER.below) return;
-    if (time - nearAt > CLAMBER.rest) caughtAt = time;
-    nearAt = time;
-    if (time - caughtAt > CLAMBER.hold || character.input.jump) return;
+    const air = !character.grounded;
+    if (off.length() - MOONLET.radius <= (air ? CLAMBER.airReach : CLAMBER.reach) && off.dot(up) >= -(air ? CLAMBER.airBelow : CLAMBER.below)) {
+      if (time - nearAt > CLAMBER.rest) caughtAt = time;
+      nearAt = time;
+    }
+    if (time - caughtAt > CLAMBER.hold) return;
+    if (character.input.jump && character.ground?.body === physics.moonletBody) return void (caughtAt = -Infinity);
     const to = center.clone().addScaledVector(up, MOONLET.radius + 0.05).sub(feet).multiplyScalar(CLAMBER.pull);
     if (to.length() > CLAMBER.speed) to.setLength(CLAMBER.speed);
     character.body.velocity.copy(physics.moonletBody.velocity).add(to);
