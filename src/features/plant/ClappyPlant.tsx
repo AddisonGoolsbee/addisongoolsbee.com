@@ -16,7 +16,7 @@ import { eventTris, isSeed, leafBase, POT, potMesh, SECTION, SEED_Y, SEEDS, sect
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setStemRoute, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
-import { CORNER_RIGHT, HOME_RIGHT, plantSpot, type Spot } from "./spot";
+import { plantSpot, potRight, type Spot } from "./spot";
 import { onPlantSongPlayed } from "./greenThumb";
 import { degree, leafStep, PLANT_TUNE, SEED_STEPS, SONG_GAP, songEar } from "./song";
 
@@ -134,10 +134,11 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let dirty = true;
     let w = 0;
     let vh = 0;
-    let right = HOME_RIGHT;
+    let right = potRight(0, 1);
     let fit = 1;
     let route = "";
     let start = 0;
+    let ground = 0;
     let bottom = 0;
     let lifted = 0;
     let invite = !untrack(() => hasSong("the-plant"));
@@ -146,7 +147,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const measure = () => {
       const vw = window.innerWidth;
       vh = window.innerHeight;
-      bottom = POT.depth + 6 + safe.offsetHeight;
+      ground = POT.depth + 6 + safe.offsetHeight;
       w = Math.min(vw, 640);
       layer.style.width = `${w}px`;
       layer.style.height = `${vh}px`;
@@ -210,19 +211,23 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const y = (r.top + r.bottom) / 2 - lifted;
       return { left: x - el.offsetWidth / 2, right: x + el.offsetWidth / 2, top: y - el.offsetHeight / 2, bottom: y + el.offsetHeight / 2 };
     };
-    const least = () => (document.querySelector("[data-testid=backstage-corner]") ? HOME_RIGHT : CORNER_RIGHT);
+    const taken = () => {
+      const el = document.querySelector("[data-testid=backstage-corner]");
+      return el ? Math.round(window.innerWidth - el.getBoundingClientRect().left) : 0;
+    };
     let asked = "";
     let placed: { scene: string; spot: Spot } | null = null;
     const place = () => {
       const box = card();
-      const corner = least();
-      const scene = JSON.stringify([window.innerWidth, vh, bottom, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
+      const corner = taken();
+      const scene = JSON.stringify([window.innerWidth, vh, ground, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
       const ask = JSON.stringify([scene, leaves, target]);
       if (ask === asked) return;
       asked = ask;
-      const spot = plantSpot(window.innerWidth, vh, bottom, leaves, target, box, corner, placed?.scene === scene ? placed.spot : null);
+      const spot = plantSpot(window.innerWidth, vh, ground, leaves, target, box, corner, placed?.scene === scene ? placed.spot : null);
       placed = { scene, spot };
       right = spot.right;
+      bottom = spot.bottom;
       fit = spot.fit;
       start = box ? Math.max(0, vh - box.top) : 0;
       const key = JSON.stringify(spot.route);
@@ -313,6 +318,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       view = { x: window.innerWidth - right + pan, y: vh - bottom + climb, tilt: TILT, fit };
       gl.draw(bodies);
       setPlantPerches(away() || entry || !fit ? [] : leafPerches(leaves, shown, (climb - bottom) / fit - 60, (climb - bottom + vh) / fit + 60, (p) => toScreen(view, p)));
+      canvas.dataset.fit = fit.toFixed(3);
       canvas.dataset.leaves = String(leaves);
       canvas.dataset.height = String(Math.round(shown));
       canvas.dataset.unfurling = String(unfurling.size);

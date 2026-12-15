@@ -42,6 +42,8 @@ export interface Route {
   end: number;
   x: number;
   squeeze: number;
+  shift?: boolean;
+  lean?: number;
 }
 
 let route: Route | null = null;
@@ -51,6 +53,9 @@ const ease = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
 };
+
+export const LEAN_RISE = 80;
+export const leanAt = (y: number, r: Route | Omit<Route, "x"> | null) => (r?.lean ? r.lean * ease(y / LEAN_RISE) : 0);
 
 export const onRoute = (y: number, r: Route) => (y < r.full ? ease((y - r.from) / (r.full - r.from)) : y > r.back ? 1 - ease((y - r.back) / (r.end - r.back)) : 1);
 
@@ -63,9 +68,9 @@ export function leafYaw(yaw: number, y: number, r: Route | null = route) {
 
 export function stemAt(y: number, r: Route | null = route): [number, number, number] {
   const sway = 4 + 24 * (1 - Math.exp(-y / 2500));
-  const x = -60 * (1 - Math.exp(-y / 1500)) + sway * (Math.sin(y / 170 + 0.6) + 0.4 * Math.sin(y / 61 + 2)) - sway * LEAN;
+  const x = -60 * (1 - Math.exp(-y / 1500)) + sway * (Math.sin(y / 170 + 0.6) + 0.4 * Math.sin(y / 61 + 2)) - sway * LEAN + leanAt(y, r);
   return [
-    r ? x + (r.x - x) * onRoute(y, r) : x,
+    r ? x + (r.shift ? r.x : r.x - x) * onRoute(y, r) : x,
     y,
     sway * 0.7 * Math.cos(y / 230 + 1) - sway * 0.7 * Math.cos(1),
   ];
