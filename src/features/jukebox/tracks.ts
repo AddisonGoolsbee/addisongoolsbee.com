@@ -168,13 +168,16 @@ export const lookCloser: Track = async (out) => {
 
 export const backbeat =
   (id: string): Track =>
-  async () => {
+  async (out) => {
     const s = SONGS.find((x) => x.id === id);
     if (!s) throw new Error(`No backbeat song ${id}`);
     const engine = new AudioEngine();
+    const level = engine.musicBus.gain.value * out.gain.value;
     const r = renderSong(s);
     const end = engine.now + 0.1 + r.duration + 0.6;
     engine.playTimeline(r.events, engine.now + 0.1);
+    engine.musicBus.gain.cancelScheduledValues(0);
+    engine.musicBus.gain.value = level;
     const hide = () => (document.hidden ? engine.suspend() : engine.resume());
     document.addEventListener("visibilitychange", hide);
     return {

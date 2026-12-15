@@ -15,7 +15,7 @@ export const RECORDINGS: readonly Recording[] = [
   { id: "nocturne-op9-2", title: "Nocturne Op. 9 No. 2", seconds: 269.35, db: -12.3, find: "home-collapse" },
   { id: "gymnopedie-1", title: "Gymnopédie No. 1", seconds: 181.44, db: -6.5, find: "moon-over-the-horizon" },
   { id: "prelude-in-c", title: "Prelude in C", seconds: 145.14, db: 0.5, find: "token" },
-  { id: "raindrop-prelude", title: "Raindrop Prelude", seconds: 292.79, db: -14.3, find: "garden-roof" },
+  { id: "raindrop-prelude", title: "Raindrop Prelude", seconds: 292.79, db: -13.8, find: "garden-roof" },
 ];
 
 export const recordingUrl = (id: string) => `/sounds/jukebox/${id}.mp3`;
