@@ -23,7 +23,7 @@ const local = (x: number, y: number, z: number): Frame3 => ({ at: offset(base, x
 const ring = (angle: number, radius: number, y: number) => local(radius * Math.sin(angle), y, radius * Math.cos(angle));
 const ground = (polar: number, az: number) => framed(F.spot(polar, az), F.ey);
 
-export const CLOCK = { half: 1.2, height: 13, round: 0.5, reach: 1.6, gallery: 6, galleryHalf: 1.5 };
+export const CLOCK = { half: 1.2, height: 13, round: 0.5, reach: 1.6, gallery: 4.5, galleryHalf: 1.5, plate: 0.8, rim: 0.28 };
 const galleryZ = -(CLOCK.half + CLOCK.galleryHalf);
 
 export const TOWER = {
@@ -31,9 +31,9 @@ export const TOWER = {
   frame: F,
   window: { stairs: 9, practice: 1.5, wall: 5 },
   button: ground(0.45, -2.62),
-  stairs: [ring(-0.2, 3.4, 0.7), ring(-0.95, 3.4, 2.1), ring(-1.7, 3.4, 3.5), ring(-2.45, 3.4, 4.8)],
+  stairs: [ring(-0.2, 3.4, 0.6), ring(-0.95, 3.4, 1.6), ring(-1.7, 3.4, 2.6), ring(-2.45, 3.4, 3.6)],
   gallery: local(0, CLOCK.gallery, galleryZ),
-  wallPlate: local(0, CLOCK.gallery + 0.07, galleryZ - 0.9),
+  wallPlate: local(0, CLOCK.gallery + 0.07, galleryZ - 0.75),
   top: local(0, CLOCK.height, 0),
   side: { at: offset(base, CLOCK.half, 9, 0), up: new Vector3(1, 0, 0).applyQuaternion(base.q) },
   pad: ground(1.15, 0.55),
@@ -138,12 +138,12 @@ export const tick: Planet = {
         on: false,
       }),
     );
-    const weigh = plate(b, dark, TOWER.wallPlate, 0.6, 0.18, "gold");
+    const weigh = plate(b, dark, TOWER.wallPlate, CLOCK.plate, CLOCK.rim, "gold");
     const wallGate = gate(b, dark, {
       window: TOWER.window.wall,
       tint: "gold",
       pips: 10,
-      rings: [{ at: TOWER.wallPlate.at, up: TOWER.wallPlate.up, radius: 1.05 }, { at: TOWER.top.at, up: TOWER.top.up, radius: 1.0 }],
+      rings: [{ at: TOWER.wallPlate.at, up: TOWER.wallPlate.up, radius: 1.2 }, { at: TOWER.top.at, up: TOWER.top.up, radius: 1.0 }],
       held: () => weigh.pressed(bodies, b.character.feet),
     });
     b.step(() => {
