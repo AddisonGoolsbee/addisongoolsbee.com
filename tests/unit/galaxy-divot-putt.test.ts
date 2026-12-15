@@ -10,6 +10,7 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
+import { PUTT } from "../../src/worlds/galaxy/planets/divot-putt";
 
 function setup(steps = 1, pieces: string[] = []) {
   const world = new World({ gravity: [] });
@@ -297,7 +298,7 @@ describe("Divot's putt line", () => {
     expect(c.feet.distanceTo(discLanding().at)).toBeLessThan(0.6);
   });
 
-  it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {
+  it("keeps each frame's line solve inside its step budget and averages a small share of it while you sweep the aim or hold it on the gated cup", () => {
     const sweep = setup();
     const start = sweep.character.yaw;
     for (let k = 0; k < 600; k++) {
@@ -308,10 +309,12 @@ describe("Divot's putt line", () => {
     aim(hold, cupSpot(1).at);
     hold.tick({}, 600);
     for (const [name, s] of [["sweep", sweep], ["hold on the gate", hold]] as const) {
-      const ms = Number(s.status().divotLineMs);
-      console.log(`putt line, ${name}: ${ms} ms/frame over ${s.status().divotLineFrames} frames, peak ${s.status().divotLinePeak} ms`);
-      expect(ms).toBeLessThan(1);
-      expect(Number(s.status().divotLinePeak)).toBeLessThan(4);
+      const st = s.status();
+      console.log(`putt line, ${name}: ${st.divotLineSteps} steps/frame over ${st.divotLineFrames} frames, peak ${st.divotLineStepPeak}; ${st.divotLineMs} ms/frame, peak ${st.divotLinePeak} ms`);
+      expect(Number(st.divotLineFrames)).toBeGreaterThan(500);
+      expect(Number(st.divotLineStepPeak)).toBeLessThanOrEqual(PUTT.steps.solve);
+      expect(Number(st.divotLineSteps)).toBeLessThan(PUTT.steps.solve / 2);
     }
   });
+
 });

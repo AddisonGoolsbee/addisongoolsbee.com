@@ -3,7 +3,7 @@ import { Body, World, zonesNear, type Zone } from "../../../engine/physics3d";
 import { color } from "../../../engine/style";
 import { THROW } from "../throw";
 
-export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2, idle: 0.6, lead: 3, fresh: 0.8, reach: 14, turn: 1e-4, moved: 0.005, margin: 0.12, lift: 0.04, window: 0.6 };
+export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2, idle: 0.6, lead: 3, fresh: 0.8, steps: { solve: 200, idle: 60, fresh: 80 }, reach: 14, turn: 1e-4, moved: 0.005, margin: 0.12, lift: 0.04, window: 0.6 };
 export const ROLL = { none: -1, lost: -2 };
 
 export interface Roll {
@@ -116,7 +116,11 @@ export function createPutt(c: Course) {
     if (path.count < PUTT.dots && path.last.distanceTo(ball.position) > PUTT.gap * 0.5) ground(ball.position, path.points[path.count++], g);
   };
 
+  let used = 0;
+  let cap = 0;
+  const room = (deadline: number) => used < cap && performance.now() < deadline;
   const step = (box: Box, s: Roll, t: number) => {
+    used++;
     box.gate.drive(c.gateAt(t, gateTo), c.gateQ, h);
     const r = c.roll(box.ball, s, h);
     if (r !== ROLL.none) return r;
@@ -155,7 +159,7 @@ export function createPutt(c: Course) {
 
   const advance = (deadline: number) => {
     const { box, work } = head;
-    while (head.on && performance.now() < deadline) {
+    while (head.on && room(deadline)) {
       if (inReach(box.ball.position)) {
         const b = box.ball;
         const n = head.next;
@@ -212,7 +216,7 @@ export function createPutt(c: Course) {
       recent = tail;
       return true;
     };
-    while (performance.now() < deadline) {
+    while (room(deadline)) {
       if (job.i >= total) return end(ROLL.none);
       job.i++;
       job.when += h;
@@ -255,7 +259,7 @@ export function createPutt(c: Course) {
       recent = null;
     }
     const lead = known(t, snap) ? 0 : PUTT.lead + pace;
-    for (let k = lead; k < cycle && performance.now() < deadline; k++) {
+    for (let k = lead; k < cycle && room(deadline); k++) {
       const tk = t + k * h;
       if (known(tk, snap)) continue;
       if (!job.on) startTail(tk, snap);
@@ -283,11 +287,16 @@ export function createPutt(c: Course) {
     get cup() {
       return sinks && shown ? shown.cup : ROLL.none;
     },
+    get steps() {
+      return used;
+    },
     plan(velocity: Vector3, t: number) {
+      used = 0;
       head.now = t;
       const fresh = !(head.on || head.ok) || !same(velocity);
       if (fresh) start(velocity, t);
       const deadline = performance.now() + (fresh ? PUTT.fresh : settled ? PUTT.idle : PUTT.ms);
+      cap = fresh ? PUTT.steps.fresh : settled ? PUTT.steps.idle : PUTT.steps.solve;
       if (head.on) advance(deadline);
       if (head.on) {
         shown = head.work;
