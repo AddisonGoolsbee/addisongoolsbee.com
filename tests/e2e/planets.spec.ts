@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { nameEl, navButton, openHome, waitForEntrance } from "../support/site";
+import { HOME_HEAD } from "../../src/features/portrait/head";
+import { FRAMES, layout, MOON, moonShape, toyCapsules } from "../../src/features/space/layout";
 
 const toys = ["moon", "planet-ring", "planet-berry"];
 const wrapperOf = (page: Page, id: string) => page.locator(`div:has(> [data-testid="${id}"])`);
@@ -37,7 +39,7 @@ for (const [name, viewport] of [
   ["desktop", { width: 1440, height: 900 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`every home planet draws above the portrait and below the card, and the moon starts at the portrait's top left on ${name}`, async ({ page }) => {
+  test(`every home planet draws above the portrait and below the card, and the moon starts at the top right of his head on ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await ready(page);
     const layers = await page.evaluate((ids) => {
@@ -59,10 +61,103 @@ for (const [name, viewport] of [
       const h = img.naturalHeight * k;
       return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, w, h };
     });
-    expect(moon.x).toBeLessThan(face.left + face.w / 2);
+    expect(moon.x).toBeGreaterThan(face.left + face.w * HOME_HEAD.cx);
     expect(moon.y).toBeLessThan(face.top + face.h / 4);
   });
 }
+
+const SWEEP = [
+  [1280, 800], [1366, 768], [1440, 900], [1512, 982], [1536, 864], [1680, 1050], [1728, 1117], [1920, 1080], [2560, 1440],
+  [1024, 768], [1180, 820], [820, 1180], [768, 1024], [430, 932], [390, 844], [375, 667], [360, 800],
+] as const;
+
+test("the resting moon and its moonlet's whole orbit never touch his head or hair at any common screen size", async ({ page }) => {
+  test.setTimeout(120_000);
+  await ready(page);
+  for (const [width, height] of SWEEP) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByTestId("moon")).toHaveAttribute("data-state", "home", { timeout: 15_000 });
+    const rest = async () => {
+      const wrap = await wrapperOf(page, "moon").evaluate((el: HTMLElement) => ({ size: parseFloat(el.style.width), left: parseFloat(el.style.left), top: parseFloat(el.style.top) }));
+      return moonShape({ x: wrap.left + wrap.size / 2, y: wrap.top + wrap.size / 2, r: wrap.size / MOON.frame });
+    };
+    const home = layout(width, height, false).moon;
+    await expect.poll(async () => { const s = await rest(); return Math.hypot(s.x - home.x, s.y - home.y); }, { message: `${width}x${height}` }).toBeLessThan(1);
+    const shape = await rest();
+    const touching = await page.locator("img[data-portrait]").evaluate((img: HTMLImageElement, s) => {
+      const r = img.getBoundingClientRect();
+      const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+      const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
+      const g = new OffscreenCanvas(innerWidth, innerHeight).getContext("2d")!;
+      g.drawImage(img, r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h);
+      const reach = Math.hypot(s.orbit[2] - s.x, s.orbit[3] - s.y) + s.moonlet;
+      const x0 = Math.max(0, Math.floor(s.x - reach));
+      const y0 = Math.max(0, Math.floor(s.y - reach));
+      const box = g.getImageData(x0, y0, Math.ceil(reach * 2), Math.ceil(reach * 2));
+      const [ax, ay, bx, by] = s.orbit;
+      const toOrbit = (x: number, y: number) => {
+        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+        return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
+      };
+      let hits = 0;
+      for (let j = 0; j < box.height; j++)
+        for (let i = 0; i < box.width; i++) {
+          if (box.data[(j * box.width + i) * 4 + 3] < 128) continue;
+          const [x, y] = [x0 + i + 0.5, y0 + j + 0.5];
+          if (Math.hypot(x - s.x, y - s.y) < s.body || toOrbit(x, y) < s.moonlet) hits++;
+        }
+      return hits;
+    }, shape);
+    expect(touching, `${width}x${height}`).toBe(0);
+  }
+});
+
+for (const claps of [25, 1000])
+  test(`the moon, ring and berry rest clear of a ${claps} clap Clappy Plant at every common screen size`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript((n) => {
+      localStorage.setItem("high-fives", String(n));
+      localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
+    }, claps);
+    await ready(page);
+    for (const [width, height] of SWEEP) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByTestId("plant")).toHaveAttribute("data-entering", "0", { timeout: 20_000 });
+      const touching = async () => {
+        for (const id of toys) if ((await page.getByTestId(id).getAttribute("data-state")) !== "home") return "moving";
+        const shapes = [];
+        for (const [id, key] of [["moon", "moon"], ["planet-ring", "ring"], ["planet-berry", "berry"]] as const) {
+          const wrap = await wrapperOf(page, id).evaluate((el: HTMLElement) => ({ size: parseFloat(el.style.width), left: parseFloat(el.style.left), top: parseFloat(el.style.top) }));
+          shapes.push(...toyCapsules(key, { x: wrap.left + wrap.size / 2, y: wrap.top + wrap.size / 2, r: wrap.size / FRAMES[key] }));
+        }
+        return page.evaluate((shapes) => {
+          const canvas = document.querySelector<HTMLCanvasElement>("[data-testid=plant]")!;
+          const box = canvas.getBoundingClientRect();
+          const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
+          const g = copy.getContext("2d")!;
+          g.drawImage(canvas, 0, 0);
+          const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
+          const sx = box.width / canvas.width;
+          const sy = box.height / canvas.height;
+          const near = ([ax, ay, bx, by, r]: number[], x: number, y: number) => {
+            const vx = bx - ax;
+            const vy = by - ay;
+            const t = vx || vy ? Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy))) : 0;
+            return Math.hypot(x - ax - t * vx, y - ay - t * vy) < r;
+          };
+          let hits = 0;
+          for (let j = 0; j < canvas.height; j++)
+            for (let i = 0; i < canvas.width; i++) {
+              if (d[(j * canvas.width + i) * 4 + 3] <= 8) continue;
+              const [x, y] = [box.left + (i + 0.5) * sx, box.top + (j + 0.5) * sy];
+              if (shapes.some((s) => near(s, x, y))) hits++;
+            }
+          return hits;
+        }, shapes);
+      };
+      await expect.poll(touching, { message: `${width}x${height} at ${claps} claps`, timeout: 15_000 }).toBe(0);
+    }
+  });
 
 test.describe("desktop", () => {
   for (const id of toys) {
@@ -107,7 +202,7 @@ test.describe("desktop", () => {
     });
   }
 
-  test("a thrown moon still goes home to the portrait's top left after the window changes size", async ({ page }) => {
+  test("a thrown moon still goes home to the top right of his head after the window changes size", async ({ page }) => {
     await ready(page);
     const moon = page.getByTestId("moon");
     const home = await center(moon);
@@ -126,13 +221,8 @@ test.describe("desktop", () => {
     await page.evaluate(() => dispatchEvent(new Event("site:reset")));
     await expect(moon).toHaveAttribute("data-state", "home", { timeout: 15_000 });
     const moonAt = await center(moon);
-    const face = await page.locator("img[data-portrait]").evaluate((img: HTMLImageElement) => {
-      const r = img.getBoundingClientRect();
-      const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-      return { left: r.left + (r.width - img.naturalWidth * k) / 2, top: r.top + (r.height - img.naturalHeight * k) / 2, w: img.naturalWidth * k, h: img.naturalHeight * k };
-    });
-    expect(Math.abs((moonAt.x - face.left) / face.w - 0.31)).toBeLessThan(0.015);
-    expect(Math.abs((moonAt.y - face.top) / face.h - 0.075)).toBeLessThan(0.015);
+    const { moon: spot } = layout(1920, 1200, false);
+    expect(Math.hypot(moonAt.x - spot.x, moonAt.y - spot.y)).toBeLessThan(2);
   });
 
   test("a planet let go behind the card comes out beside it, owns the pointer there, and still flies into its world", async ({ page }) => {
@@ -235,7 +325,7 @@ test.describe("phone", () => {
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     await touch("touchStart", home.x, home.y);
-    for (let i = 1; i <= 8; i++) await touch("touchMove", home.x - i * 20, home.y - i * 25);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", home.x - i * 5, home.y - i * 25);
     await expect(toy).toHaveAttribute("data-state", "held");
     await expect.poll(async () => (await center(toy)).y).toBeLessThan(home.y - 100);
     await touch("touchEnd", 0, 0);

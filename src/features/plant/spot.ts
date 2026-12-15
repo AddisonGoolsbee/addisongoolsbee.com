@@ -145,6 +145,25 @@ export const reach = (lo: number, hi: number, leaves: number, shown: number, r: 
 
 export const leftReach = (lo: number, hi: number, leaves: number, shown: number, r: Route | null = null) => reach(lo, hi, leaves, shown, r).left;
 
+const BAND = 40;
+const FINEST = 20;
+
+export function plantBoxes(vw: number, vh: number, leaves: number, shown: number, spot: Spot): Box[] {
+  const { right, bottom, fit, route } = spot;
+  if (!fit) return [];
+  const x = vw - right;
+  const y = vh - bottom;
+  const top = Math.min(shown, y / fit);
+  const boxes: Box[] = [{ left: x - POT.rim * fit, right: x + POT.rim * fit, top: y, bottom: y + POT.depth * fit }];
+  const step = Math.max(BAND, FINEST / fit);
+  for (let lo = 0; lo < top; lo += step) {
+    const hi = Math.min(top, lo + step);
+    const r = reach(lo, hi, leaves, shown, route);
+    boxes.push({ left: x + r.left * fit, right: x + r.right * fit, top: y - hi * fit, bottom: y - lo * fit });
+  }
+  return boxes;
+}
+
 export const potRight = (edge: number, fit: number) => edge + SNUG + INK + POT.rim * fit;
 export const potBottom = (bottom: number, fit: number) => bottom - POT.depth * (1 - fit);
 

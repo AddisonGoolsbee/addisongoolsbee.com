@@ -6,12 +6,12 @@ import { partyShowing } from "../../components/Party";
 import { moonMesh, moonletMesh } from "../moon/mesh";
 import { berryBeltMesh, berryLitMesh, berryMoonletMesh, berryPlanetMesh, CHASE, ringBandsMesh, ringPlanetMesh } from "./meshes";
 import { knocks, unlocked } from "./destinations";
-import { layout } from "./layout";
+import { FRAMES, layout, MOON } from "./layout";
+import { plantRoom } from "../plant/bounds";
 import Planet from "./Planet";
 import { mul, rotX, rotY, rotZ } from "./toy";
 
 const DIM = 0.2;
-const MOON_FRAME = 3.4;
 
 function rotation(yaw: number, pitch: number, roll: number) {
   const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
@@ -25,7 +25,7 @@ function rotation(yaw: number, pitch: number, roll: number) {
 const Planets: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [size, setSize] = createSignal({ w: window.innerWidth, h: window.innerHeight });
-  const homes = createMemo(() => layout(size().w, size().h, partyModeActive(), sizeOf(look().filters)));
+  const homes = createMemo(() => layout(size().w, size().h, partyModeActive(), sizeOf(look().filters), plantRoom()));
   onMount(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener("resize", onResize);
@@ -46,23 +46,23 @@ const Planets: Component = () => {
           destination="moon"
           layer="moon"
           meshes={() => [moonMesh(), moonletMesh()]}
-          frame={MOON_FRAME}
+          frame={MOON.frame}
           reach={0.88}
           delay={0}
           home={homes().moon}
           pose={({ t, toy, tilt, scale, glow }) => {
-            const r = scale * 0.8;
+            const r = scale * MOON.body;
             const spin = 0.6 + t * 0.07 + toy.angle;
             const orbit = 2.2 + t * 0.35 + toy.angle * 0.4;
-            const lean = 0.42;
-            const ox = Math.cos(orbit) * 1.45 * r;
-            const oz = Math.sin(orbit) * 1.45 * r;
+            const lean = MOON.lean;
+            const ox = Math.cos(orbit) * MOON.orbit * r;
+            const oz = Math.sin(orbit) * MOON.orbit * r;
             return [
               { rot: rotation(spin + tilt.x * 0.5, 0.25 + tilt.y * 0.35 + toy.wobY, -0.2 + toy.wobX), offset: [0, 0, 0], scale: r, glow },
               {
                 rot: rotation(orbit * 2.3, orbit * 1.7, 0.4),
-                offset: [ox * Math.cos(lean) + tilt.x * 0.06, ox * Math.sin(lean) - tilt.y * 0.04, oz],
-                scale: r * 0.17,
+                offset: [ox * Math.cos(lean) + tilt.x * MOON.sway[0], ox * Math.sin(lean) - tilt.y * MOON.sway[1], oz],
+                scale: r * MOON.moonlet,
               },
             ];
           }}
@@ -74,7 +74,7 @@ const Planets: Component = () => {
           destination="ring"
           layer="planet"
           meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
-          frame={4.6}
+          frame={FRAMES.ring}
           reach={1.3}
           delay={0.35}
           home={homes().ring}
@@ -98,7 +98,7 @@ const Planets: Component = () => {
           destination="berry"
           layer="planet"
           meshes={() => [berryPlanetMesh(), berryMoonletMesh(), berryBeltMesh(), ...Array.from({ length: CHASE }, (_, k) => berryLitMesh(k))]}
-          frame={4.2}
+          frame={FRAMES.berry}
           reach={1.15}
           delay={0.5}
           home={homes().berry}
