@@ -74,8 +74,13 @@ export const divot: Planet = {
   build(b) {
     const planet = globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 21.3 });
     const pad = on(C, R, HOME);
+    const boarding = boardPad();
+    const pads = [
+      { at: pad.at, away: TEE.clone().sub(HOME) },
+      { at: boarding.at, away: boarding.at.clone().sub(underDisc().at) },
+    ];
     b.bloom({ id: "divot-home", pad, to: "wick:divot", tint: "seafoam" });
-    b.bloom({ id: "divot-disc", pad: boardPad(), to: "divot:disc", tint: "gold" });
+    b.bloom({ id: "divot-disc", pad: boarding, to: "divot:disc", tint: "gold" });
     b.spot("disc", discLanding());
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
     b.spot("wick", beside(C, R, HOME, 1.6));
@@ -291,13 +296,14 @@ export const divot: Planet = {
       if (d < R + BALL.radius + 0.12) {
         ball.velocity.multiplyScalar(1 - HIT.roll * h);
         const ground = scratch.copy(ball.position).sub(C).setLength(R).add(C);
-        const off = ground.sub(pad.at);
+        const near = pads.find((p) => ground.distanceTo(p.at) < ON_BLOOM + BALL.radius);
         const speed = ball.velocity.length();
-        if (off.length() < ON_BLOOM + BALL.radius) {
+        if (near) {
           if (speed < HIT.clear) {
+            const off = ground.sub(near.at);
             b.world.gravityAt(ball.position, up).negate().normalize();
             off.projectOnPlane(up);
-            if (off.lengthSq() < 1e-6) off.copy(TEE).sub(HOME).projectOnPlane(up);
+            if (off.lengthSq() < 1e-6) off.copy(near.away).projectOnPlane(up);
             ball.wake();
             ball.velocity.copy(off.normalize()).multiplyScalar(HIT.clear);
             s.clearing = true;

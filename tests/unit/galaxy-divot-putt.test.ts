@@ -4,7 +4,7 @@ import { CharacterController, Moves, World, type MoveInput } from "../../src/eng
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
 import { createKit } from "../../src/worlds/galaxy/kit/art";
-import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
+import { ON_BLOOM, createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
@@ -235,6 +235,32 @@ describe("Divot's putt line", () => {
     s.tick({}, 3);
     s.tick({ jump: true }, 3);
     expect(Number(s.status().divotPutts)).toBe(putts + 1);
+  });
+
+  it("rolls the ball off the gold boarding pad, so a double jump beside it putts instead of flying you to the disc", () => {
+    const pad = boardPad();
+    const out = pad.at.clone().sub(underDisc().at).projectOnPlane(pad.up).normalize();
+    for (const offset of [0, 0.4, 0.8]) {
+      const s = setup();
+      const from = pad.at.clone().addScaledVector(rotateDir(out, pad.up, 1.1), offset).sub(DIVOT.center).setLength(DIVOT.radius + 0.25).add(DIVOT.center);
+      s.ball.teleport(from, s.ball.quaternion);
+      s.ball.wake();
+      s.tick({}, 300);
+      const ground = s.ball.position.clone().sub(DIVOT.center).setLength(DIVOT.radius).add(DIVOT.center);
+      expect(ground.distanceTo(pad.at), `ball dropped ${offset} m from the pad`).toBeGreaterThan(ON_BLOOM + 0.2);
+      const ball = s.ball.position.clone();
+      const up = ball.clone().sub(DIVOT.center).normalize();
+      const away = ball.clone().sub(pad.at).projectOnPlane(up).normalize();
+      const at = ball.clone().addScaledVector(away, 0.9).sub(DIVOT.center).setLength(DIVOT.radius).add(DIVOT.center);
+      s.runtime.land({ at, up: at.clone().sub(DIVOT.center).normalize() });
+      s.tick({}, 90);
+      const putts = Number(s.status().divotPutts);
+      s.tick({ jump: true }, 13);
+      s.tick({}, 3);
+      s.tick({ jump: true }, 3);
+      expect(s.runtime.flying, `ball dropped ${offset} m from the pad`).toBeNull();
+      expect(Number(s.status().divotPutts), `ball dropped ${offset} m from the pad`).toBe(putts + 1);
+    }
   });
 
   it("bounces off the sign post where the ball does", () => {
