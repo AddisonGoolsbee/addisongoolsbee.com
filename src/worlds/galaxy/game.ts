@@ -1,6 +1,6 @@
 import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
-import { CharacterController, GRAB, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
+import { CharacterController, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type EdgeId, type Pose, type Relative, type V3 } from "../../engine/portals";
 import type { Interact } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
@@ -394,7 +394,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     moves.input(input);
     character.yaw = look.yaw;
     character.pitch = look.pitch;
-    if (grabber.held) grabber.aim(holdEye, aimWith());
+    if (grabber.held) grabber.aim(aim.position, aimWith());
     world.step(dt);
     if (pin) {
       character.body.position.copy(pin);
@@ -410,15 +410,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
 
   const eyeView = new Quaternion();
   const from = new Vector3();
-  const toEye = new Vector3();
-  const holdEye = new Vector3();
-  const base = new Vector3();
-  const throwDir = new Vector3();
+  const cross = new Vector3();
   const throwing = () => !!grabber.held && mode === "play" && !runtime.flying && !ride && !runtime.dying;
-  const aimThrow = (fresh = false) => {
-    throwDir.copy(aim.position).addScaledVector(aimWith(), grabber.distance + GRAB.lead).sub(holdEye).normalize();
-    return throwAim.plan(camera.position, aimWith(), throwDir, character.up, fresh);
-  };
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
     const flying = !!runtime.flying || !!ride || mode === "arrive";
@@ -439,16 +432,14 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       camera.quaternion.slerp(character.view(look.pitch, eyeView), e);
     }
     camera.updateMatrixWorld();
-    aim.position.copy(camera.position).addScaledVector(aimWith(), Math.max(0, toEye.copy(eyeAt).sub(camera.position).dot(aimWith())));
-    base.subVectors(camera.position, rig.offset);
-    holdEye.copy(base).addScaledVector(aimWith(), Math.max(0, toEye.copy(eyeAt).sub(base).dot(aimWith())));
+    rig.sight(camera.position, aimWith(), eyeAt, cross, aim.position);
     aim.quaternion.copy(camera.quaternion);
     aim.fov = camera.fov;
     aim.aspect = camera.aspect;
     aim.updateProjectionMatrix();
     aim.updateMatrixWorld();
-    if (throwing()) aimThrow();
-    arcView.show(throwing() ? throwAim : null);
+    throwAim.plan(throwing(), camera.position, aimWith(), cross, aim.position, character.up);
+    arcView.show(throwAim);
     avatar.update(dt, world.alpha);
     avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
     runtime.frame(dt, camera.position);
@@ -471,7 +462,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       return mode;
     },
     get throwLock() {
-      return throwing() && !!throwAim.locked;
+      return !!throwAim.locked;
     },
     get deaths() {
       return deaths;
@@ -498,6 +489,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       runtime.clearCheckpoints();
       runtime.resetPlanet(planet);
       runtime.land(runtime.spotOf(planet));
+      throwAim.reset();
       place(1 / 60, true);
       hud?.started();
     },
@@ -594,13 +586,15 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     feet: () => character.feet,
     intercept(source) {
       if (!grabber.held) return false;
-      if (source !== "key") grabber.throw(throwDir, character.up, aimThrow(true) ?? undefined);
+      if (source !== "key") throwAim.fire();
       return true;
     },
     enter,
     leave() {
       persist();
       grabber.release();
+      throwAim.reset();
+      arcView.hide();
       crouch.remove();
       hook.dispose();
       runtime.away();

@@ -3,6 +3,7 @@ import type { Body } from "./body";
 import { segment } from "./collide";
 import { gravityAt, zonesNear, type Zone } from "./gravity";
 import { rayCapsule, raySphere } from "./raycast";
+import type { TriMesh } from "./terrain";
 import type { World } from "./world";
 
 export const ARC = { seconds: 2, samples: 30 };
@@ -42,20 +43,26 @@ const seg = new Vector3();
 const rel = new Vector3();
 const lo = new Vector3();
 const hi = new Vector3();
+const slo = new Vector3();
+const shi = new Vector3();
 const P0 = new Vector3();
 const P1 = new Vector3();
 const near: Body[] = [];
+const meshes: TriMesh[] = [];
 const local: Zone[] = [];
+const solving: Zone[] = [];
 
-function prune(world: World, from: Vector3, speed: number, seconds: number) {
+function prune(world: World, from: Vector3, speed: number, seconds: number, out: Zone[]) {
   let pull = 0;
   for (const z of world.zones) if (z.kind !== "spin") pull = Math.max(pull, z.g);
-  return zonesNear(world.zones, from, speed * seconds + 0.5 * pull * seconds * seconds + 1, local);
+  return zonesNear(world.zones, from, speed * seconds + 0.5 * pull * seconds * seconds + 1, out);
 }
 
 const hit = { t: 0, normal: new Vector3() };
+const normal = new Vector3();
+const c = new Vector3();
 
-function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number, normal: Vector3) {
+function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number) {
   let enter = 0;
   let exit = max;
   let face = -1;
@@ -81,16 +88,104 @@ function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number, normal
   return enter;
 }
 
-const normal = new Vector3();
-const c = new Vector3();
+const A = new Vector3();
+const B = new Vector3();
+const C = new Vector3();
+const N = new Vector3();
+const q = new Vector3();
+const e = new Vector3();
+const w = new Vector3();
+const sw = { o: new Vector3(), d: new Vector3(), r: 0, mesh: null as TriMesh | null, best: 0, found: false };
 
-function sweep(world: World, o: Vector3, d: Vector3, max: number, r: number) {
+const side = (from: Vector3, to: Vector3) => e.subVectors(to, from).cross(w.subVectors(q, from)).dot(N) >= 0;
+
+const near3 = new Vector3();
+const closest = { d: 0 };
+
+function rimEdge(from: Vector3, to: Vector3, at: Vector3) {
+  e.subVectors(to, from);
+  const k = Math.min(1, Math.max(0, w.subVectors(at, from).dot(e) / e.lengthSq()));
+  near3.copy(from).addScaledVector(e, k);
+  const d = near3.distanceToSquared(at);
+  if (d >= closest.d) return;
+  closest.d = d;
+  hit.normal.subVectors(at, near3);
+}
+
+function rim(at: Vector3, r: number) {
+  closest.d = r * r;
+  rimEdge(A, B, at);
+  rimEdge(B, C, at);
+  rimEdge(C, A, at);
+  if (closest.d >= r * r) return false;
+  if (closest.d < 1e-12) hit.normal.copy(N);
+  else hit.normal.normalize();
+  return true;
+}
+
+function edge(from: Vector3, to: Vector3) {
+  const t = rayCapsule(sw.o, sw.d, from, to, sw.r);
+  if (t === null || t > sw.best) return;
+  c.copy(sw.o).addScaledVector(sw.d, t);
+  e.subVectors(to, from);
+  const k = Math.min(1, Math.max(0, w.subVectors(c, from).dot(e) / e.lengthSq()));
+  sw.best = t;
+  sw.found = true;
+  hit.normal.copy(c).sub(w.copy(from).addScaledVector(e, k)).normalize();
+}
+
+function triangle(t: number) {
+  const m = sw.mesh!;
+  m.vertex(t, 0, A);
+  m.vertex(t, 1, B);
+  m.vertex(t, 2, C);
+  m.normal(t, N);
+  const dist = N.dot(rel.subVectors(sw.o, A));
+  if (dist < 0) {
+    const rise = N.dot(sw.d);
+    if (rise <= 1e-9) return;
+    const at = -dist / rise;
+    if (at > sw.best) return;
+    q.copy(sw.o).addScaledVector(sw.d, at);
+    if (side(A, B) && side(B, C) && side(C, A)) hit.normal.copy(N);
+    else if (!rim(q, sw.r)) return;
+    sw.best = at;
+    sw.found = true;
+    return;
+  }
+  const into = N.dot(sw.d);
+  if (dist >= sw.r && into >= -1e-9) return;
+  if (dist >= sw.r) {
+    const at = (sw.r - dist) / into;
+    if (at > sw.best) return;
+    q.copy(sw.o).addScaledVector(sw.d, at).addScaledVector(N, -sw.r);
+    if (side(A, B) && side(B, C) && side(C, A)) {
+      sw.best = at;
+      sw.found = true;
+      hit.normal.copy(N);
+      return;
+    }
+  } else {
+    q.copy(sw.o).addScaledVector(N, -dist);
+    if (side(A, B) && side(B, C) && side(C, A)) return;
+  }
+  edge(A, B);
+  edge(B, C);
+  edge(C, A);
+}
+
+const overlaps = (min: Vector3, max: Vector3) => min.x <= shi.x && max.x >= slo.x && min.y <= shi.y && max.y >= slo.y && min.z <= shi.z && max.z >= slo.z;
+
+function sweep(o: Vector3, d: Vector3, max: number, r: number) {
+  slo.copy(o).min(c.copy(o).addScaledVector(d, max)).subScalar(r);
+  shi.copy(o).max(c).addScalar(r);
   let best = max;
   let found = false;
   for (const b of near) {
+    if (!overlaps(b.min, b.max)) continue;
     const s = b.shape;
     let t: number | null;
-    if (s.type === "hull") t = fatHull(o, d, b, best, r, normal);
+    if (s.type === "hull") t = fatHull(o, d, b, best, r);
     else {
       segment(b, P0, P1);
       t = s.type === "sphere" ? raySphere(o, d, b.position, s.radius + r) : rayCapsule(o, d, P0, P1, s.radius + r);
@@ -106,18 +201,18 @@ function sweep(world: World, o: Vector3, d: Vector3, max: number, r: number) {
     found = true;
     hit.normal.copy(normal);
   }
-  for (const { mesh } of world.meshes) {
-    const m = mesh.raycast(o, d, best + r);
-    if (!m) continue;
-    const into = d.dot(m.normal);
-    const t = into < -1e-6 ? Math.max(0, (r - rel.subVectors(o, m.point).dot(m.normal)) / into) : m.distance;
-    if (t > best) continue;
-    best = t;
-    found = true;
-    hit.normal.copy(m.normal);
+  sw.o.copy(o);
+  sw.d.copy(d);
+  sw.r = r;
+  sw.best = best;
+  sw.found = found;
+  for (const m of meshes) {
+    if (!overlaps(m.min, m.max)) continue;
+    sw.mesh = m;
+    m.query(slo, shi, triangle);
   }
-  hit.t = best;
-  return found;
+  hit.t = sw.best;
+  return sw.found;
 }
 
 export function trace(world: World, body: Body, from: Vector3, velocity: Vector3, arc: Arc, filter: (b: Body) => boolean, seconds = ARC.seconds) {
@@ -125,7 +220,7 @@ export function trace(world: World, body: Body, from: Vector3, velocity: Vector3
   const total = Math.round(seconds / h);
   const every = Math.ceil(total / (arc.points.length - 1));
   const r = body.radius;
-  const zones = prune(world, from, velocity.length(), seconds);
+  const zones = prune(world, from, velocity.length(), seconds, local);
   p.copy(from);
   v.copy(velocity);
   arc.points[0].copy(from);
@@ -147,6 +242,8 @@ export function trace(world: World, body: Body, from: Vector3, velocity: Vector3
   near.length = 0;
   for (const b of world.bodies)
     if (b.query && filter(b) && b.min.x <= hi.x && b.max.x >= lo.x && b.min.y <= hi.y && b.max.y >= lo.y && b.min.z <= hi.z && b.max.z >= lo.z) near.push(b);
+  meshes.length = 0;
+  for (const { mesh: m } of world.meshes) if (m.min.x <= hi.x && m.max.x >= lo.x && m.min.y <= hi.y && m.max.y >= lo.y && m.min.z <= hi.z && m.max.z >= lo.z) meshes.push(m);
   arc.count = n;
   arc.landed = false;
   arc.time = total * h;
@@ -156,7 +253,7 @@ export function trace(world: World, body: Body, from: Vector3, velocity: Vector3
     seg.subVectors(arc.points[i], last);
     const len = seg.length();
     seg.divideScalar(len);
-    if (!sweep(world, last, seg, len, r)) continue;
+    if (!sweep(last, seg, len, r)) continue;
     arc.points[i].copy(last).addScaledVector(seg, hit.t);
     arc.count = i + 1;
     arc.touch.copy(arc.points[i]).addScaledVector(hit.normal, -r);
@@ -200,10 +297,21 @@ function shoot(world: World, zones: readonly Zone[], body: Body, from: Vector3, 
   }
 }
 
+export function lobAt(world: World, body: Body, from: Vector3, target: ThrowTarget, time: number, maxSpeed: number, arc: Arc, filter: (b: Body) => boolean, out: Vector3) {
+  aim.copy(target.at).addScaledVector(target.up, body.radius);
+  shoot(world, prune(world, from, maxSpeed, time, solving), body, from, aim, time, shot);
+  if (shot.length() > maxSpeed) return false;
+  trace(world, body, from, shot, arc, filter);
+  if (!lands(arc, target)) return false;
+  out.copy(shot);
+  return true;
+}
+
 export function lob(world: World, body: Body, from: Vector3, target: ThrowTarget, maxSpeed: number, arc: Arc, filter: (b: Body) => boolean, out: Vector3) {
   aim.copy(target.at).addScaledVector(target.up, body.radius);
-  const zones = [...prune(world, from, maxSpeed, LOB.to)];
+  const zones = prune(world, from, maxSpeed, LOB.to, solving);
   let best = Infinity;
+  let when = 0;
   for (let time = LOB.from; time <= LOB.to + 1e-9; time += LOB.step) {
     shoot(world, zones, body, from, aim, time, shot);
     if (shot.length() > maxSpeed) continue;
@@ -212,9 +320,10 @@ export function lob(world: World, body: Body, from: Vector3, target: ThrowTarget
     const slide = flat.copy(arc.velocity).projectOnPlane(target.up).length();
     if (slide >= best) continue;
     best = slide;
+    when = time;
     out.copy(shot);
   }
-  if (best === Infinity) return false;
+  if (best === Infinity) return null;
   trace(world, body, from, out, arc, filter);
-  return true;
+  return when;
 }

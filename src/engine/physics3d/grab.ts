@@ -187,7 +187,7 @@ export class Grabber {
 
   launch(dir: Vector3, lift: Vector3, out = new Vector3()) {
     const body = this.held;
-    if (!body) return out.set(0, 0, 0);
+    if (!body) return null;
     out.copy(this.eye).addScaledVector(dir, this.distance + GRAB.lead).sub(body.position).normalize();
     return out.addScaledVector(lift, GRAB.lift).normalize().multiplyScalar(this.speed(body));
   }
@@ -195,7 +195,7 @@ export class Grabber {
   throw(dir: Vector3, lift: Vector3, velocity?: Vector3) {
     const v = velocity ? velocity.clone() : this.launch(dir, lift);
     const body = this.release();
-    if (!body) return null;
+    if (!body || !v) return null;
     body.velocity.copy(v);
     body.angular.multiplyScalar(GRAB.spin);
     return body;

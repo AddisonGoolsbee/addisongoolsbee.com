@@ -7,4 +7,4 @@ export { CHARACTER, CharacterController, frameQuaternion, type CameraOptions, ty
 export { GRAB, Grabber, type HoldPose } from "./grab";
 export { SOLVER } from "./solver";
 export { MOVES, Moves, type MoveEvent, type MoveKind, type MoveState } from "./moves";
-export { ARC, createArc, lands, lob, trace, type Arc, type ThrowTarget } from "./arc";
+export { ARC, createArc, lands, lob, lobAt, trace, type Arc, type ThrowTarget } from "./arc";

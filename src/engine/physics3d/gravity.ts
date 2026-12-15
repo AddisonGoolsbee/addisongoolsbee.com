@@ -157,7 +157,7 @@ function reach(z: Zone, p: Vector3) {
     case "box":
       return p.distanceTo(z.center) - z.half.length() - z.range;
     default:
-      return z.region ? z.region.distanceToPoint(p) : -Infinity;
+      return -Infinity;
   }
 }
 

@@ -444,29 +444,29 @@ export class World {
   clearance(point: Vector3, radius: number, filter?: (b: Body) => boolean, out = new Vector3()) {
     this.refresh();
     const probe = this.probe;
-    probe.reshape(sphere(radius));
+    if (probe.radius !== radius) probe.reshape(sphere(radius));
     out.copy(point);
     for (let pass = 0; pass < 3; pass++) {
       probe.position.copy(out);
       this.aabb(probe, 0);
-      const push = PUSH.set(0, 0, 0);
-      const deepest = (c: Collision | null, sign: number) => {
-        if (!c) return;
-        let depth = 0;
-        for (const p of c.points) depth = Math.max(depth, p.depth);
-        if (depth > 1e-5) push.addScaledVector(c.normal, sign * depth);
-      };
+      PUSH.set(0, 0, 0);
       for (const b of this.bodies) {
         if (!b.query || b.touch === "loose" || (filter && !filter(b))) continue;
         if (b.min.x > probe.max.x || b.max.x < probe.min.x || b.min.y > probe.max.y || b.max.y < probe.min.y || b.min.z > probe.max.z || b.max.z < probe.min.z) continue;
-        deepest(this.pair(b, probe, 0), 1);
+        deepest(this.pair(b, probe, 0));
       }
-      for (const { mesh } of this.meshes) mesh.query(probe.min, probe.max, (t) => deepest(this.triangleContact(this.triangle.load(mesh, t), probe, 0), 1));
-      if (push.lengthSq() < 1e-10) break;
-      out.add(push);
+      for (const m of this.meshes) {
+        this.probing = m.mesh;
+        m.mesh.query(probe.min, probe.max, this.touchTriangle);
+      }
+      if (PUSH.lengthSq() < 1e-10) break;
+      out.add(PUSH);
     }
     return out;
   }
+
+  private probing: TriMesh | null = null;
+  private readonly touchTriangle = (t: number) => deepest(this.triangleContact(this.triangle.load(this.probing!, t), this.probe, 0));
 
   refresh() {
     this.stamp++;
@@ -491,6 +491,13 @@ export class World {
 }
 
 const PUSH = new Vector3();
+
+function deepest(c: Collision | null) {
+  if (!c) return;
+  let depth = 0;
+  for (const p of c.points) depth = Math.max(depth, p.depth);
+  if (depth > 1e-5) PUSH.addScaledVector(c.normal, depth);
+}
 const loose = (b: Body) => b.dynamic && !b.held && b.touch === "all";
 const P0 = new Vector3();
 const P1 = new Vector3();
