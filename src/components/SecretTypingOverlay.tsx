@@ -6,6 +6,7 @@ import { nearMiss } from "../secrets/near";
 import { showSecretMessage } from "../utils/handlers";
 
 const NEAR_WAIT = 800;
+const WORD = "message text-[2.75rem] sm:text-[4rem] leading-[1.1]";
 import { setMidWord } from "../secrets/typing";
 import { sfx } from "../engine/sound";
 
@@ -195,7 +196,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
               initial={{ scale: 1, opacity: 0.4 }}
               animate={{ scale: 1.3, opacity: 0 }}
               transition={{ duration: 1, easing: "ease-out" }}
-              class="message absolute inset-0"
+              class={`${WORD} absolute inset-0`}
             >
               {typed()}
             </Motion.div>
@@ -206,7 +207,7 @@ const SecretTypingOverlay = (props: { mode?: () => TypingMode }) => {
             initial={{ opacity: 1 }}
             animate={{ opacity: fading() ? 0 : 1 }}
             transition={{ duration: 0.3 }}
-            class="message relative"
+            class={`${WORD} relative`}
           >
             {typed()}
           </Motion.div>
