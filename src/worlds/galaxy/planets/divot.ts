@@ -361,6 +361,7 @@ export const divot: Planet = {
       putt.forget();
       hideLine();
     });
+    b.ghost(() => shown);
     const drawLine = () => {
       if (sinking >= 0 || back >= 0 || ball.velocity.lengthSq() > LINE.slow ** 2 || !ready()) return hideLine();
       const started = performance.now();

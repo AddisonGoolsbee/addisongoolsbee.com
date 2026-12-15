@@ -73,6 +73,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   let skyOn = false;
   const resets = new Map<string, (() => void)[]>();
   const statuses: (() => Record<string, string | number | boolean>)[] = [];
+  const ghosts: (() => boolean)[] = [];
   const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
   const litListeners: ((id: string) => void)[] = [];
   const bouncy = new Map<Body, number>();
@@ -243,6 +244,9 @@ export function* buildRuntime(o: RuntimeOptions) {
       },
       status(fn) {
         statuses.push(fn);
+      },
+      ghost(fn) {
+        ghosts.push(fn);
       },
       pound(fn) {
         pounds.push(fn);
@@ -537,6 +541,9 @@ export function* buildRuntime(o: RuntimeOptions) {
     },
     get cue() {
       return cue?.id ?? null;
+    },
+    get ghost() {
+      return ghosts.some((fn) => fn());
     },
     get checkpoint() {
       return checkpoint[last] ?? "";

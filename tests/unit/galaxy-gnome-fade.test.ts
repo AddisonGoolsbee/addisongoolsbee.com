@@ -22,7 +22,7 @@ function scene(reduced = false) {
     look.set(0, pitch);
     rig.update(o.dt ?? 1 / 60, { alpha: 1, fov: 62, flying: false, sprinting: false, reduced, snap: true, shoulder: o.shoulder });
     avatar.update(o.dt ?? 1 / 60, 1);
-    avatar.fade(o.dt ?? 1 / 60, camera.position, [centre.copy(camera.position).addScaledVector(camera.getWorldDirection(new Vector3()), 50), target]);
+    avatar.fade(o.dt ?? 1 / 60, camera.position, [centre.copy(camera.position).addScaledVector(camera.getWorldDirection(new Vector3()), 50), target], false);
     return avatar.opacity;
   };
   const hold = (seconds: number, pitch: number, target: Vector3 | null, o: { shoulder?: boolean } = {}) => {

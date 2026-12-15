@@ -5,7 +5,7 @@ import type { Kit } from "./kit/art";
 
 const quiet = (root: Object3D) => root.traverse((o) => ((o as Mesh).raycast = () => {}));
 
-export const GHOST = { opacity: 0.3, ease: 0.15 };
+export const GHOST = { opacity: 0.3, line: 0.12, ease: 0.15 };
 // The squash spring goes unstable above a 0.09 s step, so slow frames integrate it in steps of at most 1/30 s.
 const SQUASH_RATE = 30;
 
@@ -171,13 +171,13 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
     return false;
   };
 
-  const fade = (dt: number, from: Vector3, targets: (Vector3 | null)[]) => {
+  const fade = (dt: number, from: Vector3, targets: (Vector3 | null)[], force: boolean) => {
     root.updateMatrixWorld(true);
     for (const s of shell) pose.localToWorld(s.at.copy(s.local));
-    const hidden = root.visible && targets.some((t) => !!t && covers(from, t));
+    const hidden = root.visible && (force || targets.some((t) => !!t && covers(from, t)));
     const goal = hidden ? 1 : 0;
     ghost = reduced ? goal : ghost + Math.sign(goal - ghost) * Math.min(Math.abs(goal - ghost), dt / GHOST.ease);
-    see.set(1 - (1 - GHOST.opacity) * ghost * ghost * (3 - 2 * ghost));
+    see.set(1 - (1 - (force ? GHOST.line : GHOST.opacity)) * ghost * ghost * (3 - 2 * ghost));
   };
 
   return {

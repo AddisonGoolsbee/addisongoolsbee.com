@@ -237,6 +237,17 @@ describe("Divot's putt line", () => {
     }
   });
 
+  it("fades the gnome while the line is up and lets go when you walk away", () => {
+    const s = setup();
+    s.tick({}, 30);
+    expect(s.shown()).toBe(true);
+    expect(s.runtime.ghost).toBe(true);
+    s.runtime.land(cupSpot(0));
+    s.tick({}, 30);
+    expect(s.shown()).toBe(false);
+    expect(s.runtime.ghost).toBe(false);
+  });
+
   it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {
     const sweep = setup();
     const start = sweep.character.yaw;
