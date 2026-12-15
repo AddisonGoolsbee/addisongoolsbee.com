@@ -8,7 +8,7 @@ export const GUIDE = {
   color: "#b98cff",
   height: 0.9,
   spacing: 3,
-  loop: { radius: 5, wide: 8, from: -14, spacing: 2.4 },
+  loop: { radius: 5, wide: 8, from: -14, grow: [75, 155], spacing: 2.4 },
   gate: 7,
   end: 0.3,
   core: 0.75,
@@ -33,10 +33,10 @@ function corners(): V3[] {
   const toHenge = headingTowards(up, HENGE);
   const side = cross(SPAWN_HEADING, up);
   const end = (Math.atan2(dot(toHenge, side), dot(toHenge, SPAWN_HEADING)) * 180) / Math.PI;
-  const { radius, wide, from, spacing } = GUIDE.loop;
+  const { radius, wide, from, grow, spacing } = GUIDE.loop;
   const span = (((end - from) % 360) + 360) % 360;
   const fine: V3[] = [];
-  for (let d = 0; d <= span; d += 1) fine.push(surfacePoint(up, heading(up, from + d), (radius + (wide - radius) * Math.min(1, d / 90)) / RADIUS));
+  for (let d = 0; d <= span; d += 1) fine.push(surfacePoint(up, heading(up, from + d), (radius + (wide - radius) * THREE.MathUtils.clamp((from + d - grow[0]) / (grow[1] - grow[0]), 0, 1)) / RADIUS));
   const loop: V3[] = [fine[0]];
   let run = 0;
   for (let i = 1; i < fine.length; i++) {
