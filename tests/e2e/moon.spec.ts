@@ -547,7 +547,8 @@ test.describe("the moon", () => {
     expect(await lastHandoff(page)).toBeNull();
     expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
     await expect(page.getByTestId("galaxy-canvas")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "the shoal" })).toBeVisible();
+    await expect(page.getByText("every lamp went out")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "the shoal" })).toHaveCount(0);
     await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
   });

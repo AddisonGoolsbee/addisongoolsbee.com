@@ -5,7 +5,6 @@ import { leave, take } from "../../engine/handoff";
 import { attachPlace, detachPlace, realmCanvas, realmHost, realmOn } from "../../engine/realm";
 import { REALM_CONFIG } from "../realm";
 import type { Hud } from "./game";
-import { TITLE } from "./layout";
 import { showSecretMessage } from "../../utils/message";
 
 const PAGE = "The shoal | Addison Goolsbee";
@@ -70,8 +69,7 @@ const Galaxy: Component = () => {
     <div ref={root} data-testid="galaxy-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>
 
       <div class="absolute inset-x-0 top-[34%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: title() ? 1 : 0 }}>
-        <h1 class="text-6xl sm:text-8xl font-semibold tracking-tight text-moonlit motion-safe:animate-pop-in drop-shadow-[0_6px_30px_rgba(255,207,63,0.35)]">{TITLE}</h1>
-        <p class="mt-2 text-lg sm:text-xl text-starlight/70 motion-safe:animate-fade-in">every lamp went out</p>
+        <p class="text-lg sm:text-xl text-starlight/70 motion-safe:animate-fade-in">every lamp went out</p>
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
