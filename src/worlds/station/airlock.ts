@@ -18,6 +18,9 @@ export type AirlockState = "vacuum" | "filling" | "equal" | "unbolting" | "open"
 
 export type AirlockEvent = "click" | "stop" | "relief" | "equal" | "deny" | "bolt" | "open" | "latch";
 
+export type Refusal = "over" | "under" | "open";
+export type AirlockNote = `airlock:${Refusal}`;
+
 export interface Airlock {
   wheel: number;
   spin: number;
@@ -49,9 +52,18 @@ export const createAirlock = (): Airlock => ({
 export const openedAirlock = (): Airlock => ({ ...createAirlock(), pressure: 1, bolts: BOLTS, door: 1, equalOnce: true, state: "open" });
 
 export const valve = (a: Airlock) => a.wheel / TURNS;
-export const flow = (a: Airlock) => (a.state === "open" ? 0 : FLOW * valve(a) * Math.max(0, LINE - a.pressure));
+export const shut = (a: Airlock) => valve(a) <= SHUT;
+export const flow = (a: Airlock) => (a.state === "open" || shut(a) ? 0 : FLOW * valve(a) * Math.max(0, LINE - a.pressure));
 export const inBand = (p: number) => p >= BAND[0] && p <= BAND[1];
-export const steady = (a: Airlock) => inBand(a.pressure) && valve(a) <= SHUT;
+export const steady = (a: Airlock) => inBand(a.pressure) && shut(a);
+
+export function refusals(a: Airlock): Refusal[] {
+  const out: Refusal[] = [];
+  if (a.pressure > BAND[1]) out.push("over");
+  else if (a.pressure < BAND[0]) out.push("under");
+  if (!shut(a)) out.push("open");
+  return out;
+}
 
 export interface AirlockInput {
   torque: number;
