@@ -8,7 +8,7 @@
 }
 .pk-panel {
   position: fixed;
-  z-index: 2460;
+  z-index: 2475;
   width: min(var(--pk-w, 372px), calc(100vw - 20px));
   max-height: min(560px, calc(100dvh - 170px));
   display: flex;
