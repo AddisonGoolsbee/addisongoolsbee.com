@@ -265,6 +265,25 @@ describe("interact", () => {
     expect(interact.hovered?.id).toBe("crate");
   });
 
+  it("rings the crosshair over a grip instead of the X, closes the ring while held, and keeps the X for a plain act", () => {
+    const { root, interact, crate, surface } = scene();
+    const mark = () => ({ hot: crosshair(root).dataset.hot, grip: crosshair(root).dataset.grip, turned: crosshair(root).style.transform });
+    const off = interact.register({ id: "crate", label: "Crate", object: crate, act: () => {} });
+    interact.update();
+    expect(mark()).toEqual({ hot: "true", grip: "false", turned: "scale(1.35) rotate(45deg)" });
+    off();
+    interact.register({ id: "wheel", label: "Wheel", object: crate, grip: { motion: { kind: "turn", axis: new Vector3(0, 0, 1), center: new Vector3(-0.5, 0, -2) }, move: () => 0 } });
+    interact.update();
+    expect(mark()).toEqual({ hot: "true", grip: "true", turned: "scale(1)" });
+    mouse(surface, "pointerdown");
+    interact.update();
+    expect(mark()).toEqual({ hot: "true", grip: "true", turned: "scale(0.85)" });
+    mouse(window, "pointerup");
+    interact.update();
+    expect(mark().grip).toBe("true");
+    expect(mark().turned).toBe("scale(1)");
+  });
+
   it("turns a wheel from real mouse motion while held, ignores a lock spike, freezes the look, and lets go on release", () => {
     const { interact, crate, look, surface } = scene();
     const turns: number[] = [];

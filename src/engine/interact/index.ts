@@ -461,7 +461,7 @@ export function createInteract(o: InteractOptions) {
         const r = o.surface.getBoundingClientRect();
         crosshair.el.style.translate = `${(ndc.x * r.width) / 2}px ${(-ndc.y * r.height) / 2}px`;
       } else crosshair.el.style.translate = "";
-      crosshair.set(!o.look.paused && (o.look.centered || !!held || touch), !!hovered);
+      crosshair.set(!o.look.paused && (o.look.centered || !!held || touch), held ? "held" : hovered?.grip ? "grab" : hovered ? "hot" : "");
       const label = !held && hovered?.label ? read(hovered.label) : "";
       keyed = label && hovered?.act ? hovered : null;
       if (keyed && !key.isConnected) list.append(key);
