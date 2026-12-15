@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Group, InstancedMesh, Matrix4, Vector3 } from "three";
+import { Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
@@ -10,7 +10,9 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
-import { PUTT } from "../../src/worlds/galaxy/planets/divot-putt";
+import { PUTT, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
+import { createArcView } from "../../src/worlds/galaxy/throw";
+import { palette } from "../../src/palette";
 
 function setup(steps = 1, pieces: string[] = []) {
   const world = new World({ gravity: [] });
@@ -33,17 +35,19 @@ function setup(steps = 1, pieces: string[] = []) {
   runtime.last = "divot";
   runtime.land(standSpot());
   tick({}, 60);
+  const strip = () => scene.getObjectByName("putt-strip") as Mesh;
   const dots = () => {
     const line = scene.getObjectByName("putt-line")!;
-    const mesh = line.children.find((o) => o instanceof InstancedMesh) as InstancedMesh;
-    const m = new Matrix4();
-    return line.visible ? Array.from({ length: mesh.count }, (_, i) => new Vector3().setFromMatrixPosition((mesh.getMatrixAt(i, m), m))) : [];
+    const g = strip().geometry;
+    const p = g.getAttribute("position");
+    const n = Math.min(g.drawRange.count, g.index!.count) / 6;
+    return line.visible ? Array.from({ length: n }, (_, k) => new Vector3().fromBufferAttribute(p, 4 * k).add(new Vector3().fromBufferAttribute(p, 4 * k + 1)).multiplyScalar(0.5)) : [];
   };
   const shown = () => {
     const line = scene.getObjectByName("putt-line")!;
-    return line.visible && line.children.some((o) => (o instanceof InstancedMesh ? o.count > 0 : o.visible));
+    return line.visible && (dots().length > 0 || line.children.some((o) => o !== strip() && o.visible));
   };
-  return { world, character, runtime, ball, tick, status, dots, shown };
+  return { world, character, runtime, ball, tick, status, dots, shown, strip };
 }
 
 type S = ReturnType<typeof setup>;
@@ -329,6 +333,25 @@ describe("Divot's putt line", () => {
     s.tick({}, 30);
     expect(s.shown()).toBe(false);
     expect(s.runtime.ghost).toBe(false);
+  });
+
+  it("draws a dashed ground strip in its own colour, not the throw aim's cream diamond dots, and golds it only for a sinking putt", () => {
+    const marks = (g: Group) => g.children.filter((o): o is Mesh => o instanceof Mesh && !(o.geometry.type === "TorusGeometry"));
+    const putt = createPuttView();
+    const arc = createArcView();
+    const [strip] = marks(putt.group);
+    const [dots] = marks(arc.group);
+    expect(strip).toBeInstanceOf(Mesh);
+    expect(strip).not.toBeInstanceOf(InstancedMesh);
+    expect(dots).toBeInstanceOf(InstancedMesh);
+    expect(strip.geometry.type).not.toBe(dots.geometry.type);
+    const tint = (m: Mesh) => (m.material as MeshBasicMaterial).color.getHexString();
+    expect(tint(strip)).not.toBe(tint(dots));
+    const s = setup();
+    s.tick({}, 30);
+    expect(s.shown()).toBe(true);
+    expect(tint(s.strip())).toBe(String(s.status().divotLine).startsWith("cup") ? new Color(palette.gold).getHexString() : tint(strip));
+    expect(s.dots().length).toBeGreaterThan(2);
   });
 
   it("starts a replay with every flag unsunk and golds a flag only for a cup sunk this round", () => {

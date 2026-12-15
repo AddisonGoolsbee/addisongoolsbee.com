@@ -1,9 +1,9 @@
-import { Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, TorusGeometry, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
 import { Body, World, zonesNear, type Zone } from "../../../engine/physics3d";
 import { color } from "../../../engine/style";
 import { THROW } from "../throw";
 
-export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2, idle: 0.6, lead: 3, fresh: 0.8, steps: { solve: 200, idle: 60, fresh: 80 }, reach: 14, turn: 1e-4, moved: 0.005, margin: 0.12, lift: 0.04, window: 0.6 };
+export const PUTT = { seconds: 12, gap: 0.32, dots: 48, width: 0.11, dash: 0.6, tint: "crystal", ms: 2, idle: 0.6, lead: 3, fresh: 0.8, steps: { solve: 200, idle: 60, fresh: 80 }, reach: 14, turn: 1e-4, moved: 0.005, margin: 0.12, lift: 0.04, window: 0.6 };
 export const ROLL = { none: -1, lost: -2 };
 
 export interface Roll {
@@ -27,6 +27,7 @@ export interface Course {
 
 export interface Path {
   points: Vector3[];
+  ups: Vector3[];
   count: number;
   last: Vector3;
   end: Vector3;
@@ -35,9 +36,12 @@ export interface Path {
   whole: boolean;
 }
 
-const fresh = (): Path => ({ points: Array.from({ length: PUTT.dots }, () => new Vector3()), count: 0, last: new Vector3(), end: new Vector3(), up: new Vector3(), cup: ROLL.none, whole: false });
+const fresh = (): Path => ({ points: Array.from({ length: PUTT.dots }, () => new Vector3()), ups: Array.from({ length: PUTT.dots }, () => new Vector3()), count: 0, last: new Vector3(), end: new Vector3(), up: new Vector3(), cup: ROLL.none, whole: false });
 const copyPath = (from: Path, to: Path) => {
-  for (let i = 0; i < from.count; i++) to.points[i].copy(from.points[i]);
+  for (let i = 0; i < from.count; i++) {
+    to.points[i].copy(from.points[i]);
+    to.ups[i].copy(from.ups[i]);
+  }
   to.count = from.count;
   to.last.copy(from.last);
   to.end.copy(from.end);
@@ -73,7 +77,6 @@ export function createPutt(c: Course) {
   const zones: Zone[] = [];
   const h = c.world.fixed;
   const total = Math.round(PUTT.seconds / h);
-  const g = new Vector3();
   const gateTo = new Vector3();
   const snapshot = () => ({ on: false, i: 0, at: new Vector3(), q: new Quaternion(), v: new Vector3(), w: new Vector3(), sleep: 0, clearing: false, lost: 0 });
   type Snap = ReturnType<typeof snapshot>;
@@ -107,13 +110,17 @@ export function createPutt(c: Course) {
   const mark = (path: Path, p: Vector3) => {
     if ((path.count && path.last.distanceTo(p) < PUTT.gap) || path.count >= PUTT.dots) return;
     path.last.copy(p);
-    ground(p, path.points[path.count++], g);
+    ground(p, path.points[path.count], path.ups[path.count]);
+    path.count++;
   };
   const close = (path: Path, ball: Body, cup: number, whole: boolean) => {
     path.cup = cup;
     path.whole = whole;
     ground(ball.position, path.end, path.up);
-    if (path.count < PUTT.dots && path.last.distanceTo(ball.position) > PUTT.gap * 0.5) ground(ball.position, path.points[path.count++], g);
+    if (path.count < PUTT.dots && path.last.distanceTo(ball.position) > PUTT.gap * 0.5) {
+      ground(ball.position, path.points[path.count], path.ups[path.count]);
+      path.count++;
+    }
   };
 
   let used = 0;
@@ -321,35 +328,53 @@ export type Putt = ReturnType<typeof createPutt>;
 
 export function createPuttView() {
   const group = new Group();
-  const dotMat = new MeshBasicMaterial({ color: color("cream"), transparent: true, opacity: 0.85, depthTest: false, depthWrite: false });
-  const ringMat = new MeshBasicMaterial({ color: color("cream"), depthTest: false, depthWrite: false });
-  const dots = new InstancedMesh(new OctahedronGeometry(THROW.dot, 0), dotMat, PUTT.dots);
+  const stripMat = new MeshBasicMaterial({ color: color(PUTT.tint), transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false, depthWrite: false });
+  const ringMat = new MeshBasicMaterial({ color: color(PUTT.tint), depthTest: false, depthWrite: false });
+  const at = new BufferAttribute(new Float32Array(PUTT.dots * 4 * 3), 3);
+  const quads = new Uint16Array(PUTT.dots * 6);
+  for (let k = 0; k < PUTT.dots; k++) quads.set([0, 1, 2, 2, 1, 3].map((v) => 4 * k + v), 6 * k);
+  const strip = new Mesh(new BufferGeometry().setAttribute("position", at).setIndex(new BufferAttribute(quads, 1)), stripMat);
+  strip.name = "putt-strip";
   const ring = new Mesh(new TorusGeometry(THROW.ring, 0.035, 3, 10).rotateX(Math.PI / 2), ringMat);
-  for (const o of [dots, ring]) {
+  for (const o of [strip, ring]) {
     o.frustumCulled = false;
     o.renderOrder = 10;
     o.raycast = () => undefined;
   }
-  group.add(dots, ring);
+  group.add(strip, ring);
   group.name = "putt-line";
   group.visible = false;
-  const m = new Matrix4();
-  const q = new Quaternion();
-  const s = new Vector3();
   const Y = new Vector3(0, 1, 0);
-  const plain = color("cream");
+  const along = new Vector3();
+  const side = new Vector3();
+  const end = new Vector3();
+  const plain = color(PUTT.tint);
   const gold = color("gold");
+  const corner = (v: number, p: Vector3, half: number) => {
+    at.setXYZ(v, p.x + side.x * half, p.y + side.y * half, p.z + side.z * half);
+    at.setXYZ(v + 1, p.x - side.x * half, p.y - side.y * half, p.z - side.z * half);
+  };
 
   return {
     group,
     show(path: Path, cup: { at: Vector3; up: Vector3; radius: number } | null) {
       group.visible = true;
-      dotMat.color.copy(cup ? gold : plain);
+      stripMat.color.copy(cup ? gold : plain);
       ringMat.color.copy(cup ? gold : plain);
       ring.visible = path.whole;
-      for (let i = 1; i < path.count; i++) dots.setMatrixAt(i - 1, m.compose(path.points[i], q.identity(), s.setScalar(1 - (0.4 * i) / path.count)));
-      dots.count = Math.max(0, path.count - 1);
-      dots.instanceMatrix.needsUpdate = true;
+      let n = 0;
+      for (let i = 1; i + 1 < path.count; i++) {
+        const a = path.points[i];
+        along.subVectors(path.points[i + 1], a);
+        side.crossVectors(along, path.ups[i]).normalize();
+        end.copy(a).addScaledVector(along, PUTT.dash);
+        const half = (PUTT.width / 2) * (1 - (0.4 * i) / path.count);
+        corner(4 * n, a, half);
+        corner(4 * n + 2, end, half);
+        n++;
+      }
+      at.needsUpdate = true;
+      strip.geometry.setDrawRange(0, 6 * n);
       ring.position.copy(cup ? cup.at : path.end);
       ring.quaternion.setFromUnitVectors(Y, cup ? cup.up : path.up);
       ring.scale.setScalar(cup ? Math.max(1, cup.radius / THROW.ring) : 1);
@@ -358,11 +383,10 @@ export function createPuttView() {
       group.visible = false;
     },
     dispose() {
-      dots.geometry.dispose();
+      strip.geometry.dispose();
       ring.geometry.dispose();
-      dotMat.dispose();
+      stripMat.dispose();
       ringMat.dispose();
-      dots.dispose();
     },
   };
 }
