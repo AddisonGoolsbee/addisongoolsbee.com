@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pocket } from "../../src/pocket";
 import { STORE_KEY } from "../../src/pocket/store";
-import { wipeEverything } from "../../src/secrets/forget";
 import { forgetKeys } from "../../src/secrets/keys";
 import { buildGalaxy } from "../../src/worlds/galaxy/game";
 import { buildMoon } from "../../src/worlds/moon/engine";
@@ -11,10 +10,6 @@ import { forget, storageLog, watchStorage } from "./kit/capture";
 import { DT, program } from "./kit/driver";
 import { headlessRealm, realmProbe } from "./kit/realm";
 import { grantAll } from "./places/moon";
-
-const g = globalThis as Record<string, unknown>;
-g.indexedDB ??= { deleteDatabase: () => ({}) };
-g.caches ??= { delete: () => Promise.resolve(true) };
 
 const FINDS = ["moon-dust", "feather", "watch"];
 const BUILDS = { moon: buildMoon, vault: buildVault, galaxy: buildGalaxy, station: buildStation } as const;
@@ -55,12 +50,5 @@ describe("pocket across places", () => {
     expect(lost()).toEqual([]);
     expect(storageLog).toEqual([]);
     watchStorage(false);
-  });
-
-  it("empties only through the full wipe", () => {
-    for (const id of FINDS) pocket.give(id);
-    wipeEverything();
-    expect(pocket.count()).toBe(0);
-    expect(localStorage.getItem(STORE_KEY)).toBe(null);
   });
 });

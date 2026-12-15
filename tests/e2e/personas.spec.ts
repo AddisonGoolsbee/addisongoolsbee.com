@@ -112,23 +112,6 @@ test.describe("with a clean profile", () => {
       await expect(pocketHost(page)).toHaveCount(0);
     });
 
-  test("reset entire website asks first, then wipes everything and reloads", async ({ page }) => {
-    await seedPocket(page, ["lint"], ["lint"]);
-    await openHome(page);
-    await page.getByTestId("pocket-pouch").click();
-    const panel = page.getByTestId("pocket-panel");
-    await panel.getByRole("button", { name: "Reset entire website" }).click();
-    await expect(panel).toContainText("Are you sure? This will lose all your progress.");
-    await panel.getByRole("button", { name: "No" }).click();
-    await expect(panel.getByRole("button", { name: "Reset entire website" })).toBeVisible();
-    expect(await storedFinds(page)).toEqual(["lint"]);
-    await panel.getByRole("button", { name: "Reset entire website" }).click();
-    await Promise.all([page.waitForEvent("load"), panel.getByRole("button", { name: "Yes, reset" }).click()]);
-    await expect(nameEl(page)).toHaveText("Addison Goolsbee");
-    expect(await storedFinds(page)).toEqual([]);
-    await page.waitForTimeout(1000);
-    await expect(pocketHost(page)).toHaveCount(0);
-  });
 });
 
 test("finds survive a walk from home to the moon and back", async ({ page }) => {

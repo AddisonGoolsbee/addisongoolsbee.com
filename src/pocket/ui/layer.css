@@ -221,44 +221,6 @@
 .pk-wipe-ask:hover {
   color: var(--c-seafoam);
 }
-.pk-wipe-card {
-  background: var(--c-moonlit);
-  color: var(--c-ink);
-  border-radius: 16px;
-  padding: 12px;
-  animation: pk-panel-in 0.5s var(--spring) both;
-}
-.pk-wipe-card p {
-  margin: 0 0 10px;
-  font: 600 14px/1.35 Nunito, sans-serif;
-}
-.pk-wipe-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.pk-wipe-no,
-.pk-wipe-yes {
-  border: 0;
-  border-radius: 999px;
-  padding: 7px 14px;
-  cursor: pointer;
-  font: 500 14px/1 Fredoka, Nunito, sans-serif;
-  transition: transform 0.3s var(--spring);
-}
-.pk-wipe-no {
-  background: var(--c-turquoise);
-  color: var(--c-moonlit);
-}
-.pk-wipe-yes {
-  background: var(--c-gold);
-  color: var(--c-ink);
-  box-shadow: inset 0 0 0 3px var(--c-ink);
-}
-.pk-wipe-no:active,
-.pk-wipe-yes:active {
-  transform: translateY(1px) scale(0.95);
-}
 .pk-fx > * {
   position: fixed;
   z-index: 2490;

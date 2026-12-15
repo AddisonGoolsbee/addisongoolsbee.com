@@ -1,14 +1,14 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { For, onCleanup, onMount, Show } from "solid-js";
 import { POCKET_NAME, pocketName } from "../name";
 import { pocket } from "..";
 import { closeFree, pouchEl, setOpened, setUniverse, snapshot } from "../live";
+import { askTotalReset } from "../../secrets/spots/TotalReset";
 import { sounds } from "./sound";
 import { addModel, addView, thumb } from "./stage";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function Panel(props: { payoff: string }) {
-  const [wiping, setWiping] = createSignal(false);
   let panel!: HTMLDivElement;
   let grid!: HTMLDivElement;
 
@@ -112,26 +112,16 @@ export default function Panel(props: { payoff: string }) {
         </div>
       </Show>
       <div class="pk-wipe" data-testid="pocket-wipe">
-        <Show
-          when={wiping()}
-          fallback={
-            <button type="button" class="pk-wipe-ask" onClick={() => setWiping(true)}>
-              Reset entire website
-            </button>
-          }
+        <button
+          type="button"
+          class="pk-wipe-ask"
+          onClick={() => {
+            setOpened(false);
+            askTotalReset();
+          }}
         >
-          <div class="pk-wipe-card" role="alertdialog" aria-label="Reset entire website">
-            <p>Are you sure? This will lose all your progress.</p>
-            <div class="pk-wipe-row">
-              <button type="button" class="pk-wipe-no" onClick={() => setWiping(false)}>
-                No
-              </button>
-              <button type="button" class="pk-wipe-yes" onClick={() => void import("../../secrets/forget").then((m) => (m.wipeEverything(), location.reload()))}>
-                Yes, reset
-              </button>
-            </div>
-          </div>
-        </Show>
+          Reset entire website
+        </button>
       </div>
     </div>
   );
