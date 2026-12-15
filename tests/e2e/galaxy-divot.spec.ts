@@ -60,41 +60,49 @@ async function face(page: Page, from: number[], to: number[]) {
   expect(Math.abs(angle)).toBeLessThan(0.05);
 }
 
-const RAF = { polling: "raf", timeout: 10_000 } as const;
 const HOLD = 0.46;
 
 async function doubleJump(page: Page) {
+  const jumps = Number(await stat(page, "jumps"));
   const putts = Number(await stat(page, "divot-putts"));
-  await page.keyboard.down("Space");
-  const off = await page.evaluate(
-    (hold) =>
-      new Promise<number>((resolve) => {
+  await page.evaluate(
+    ([hold, n]) => {
+      (window as unknown as { __jump: Promise<Record<string, string>> }).__jump = new Promise<Record<string, string>>((resolve, reject) => {
         const d = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
-        let from = -1;
-        const check = () => {
-          if (from < 0 && d.grounded === "false") from = Number(d.t);
-          if (from >= 0 && Number(d.t) >= from + hold) resolve(from);
-          else requestAnimationFrame(check);
+        const key = (type: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code: "Space", key: " ", bubbles: true, cancelable: true }));
+        const log: Record<string, string> = {};
+        let upFrame = -1;
+        const quit = setTimeout(() => reject(new Error(`double jump timed out ${JSON.stringify(log)}`)), 10_000);
+        const step = () => {
+          if (!log.off && d.grounded === "false") log.off = d.t!;
+          if (log.off && !log.up && Number(d.t) >= Number(log.off) + hold) {
+            key("keyup");
+            log.up = d.t!;
+            upFrame = Number(d.frame);
+          } else if (log.up && !log.down && Number(d.frame) > upFrame) {
+            log.air = d.grounded!;
+            key("keydown");
+            log.down = d.t!;
+          } else if (log.down && (Number(d.divotPutts) > n || d.grounded === "true")) {
+            key("keyup");
+            log.end = d.t!;
+            log.landed = d.grounded!;
+            clearTimeout(quit);
+            resolve(log);
+            return;
+          }
+          requestAnimationFrame(step);
         };
-        check();
-      }),
-    HOLD,
-  );
-  await page.keyboard.up("Space");
-  const air = await page.evaluate(() => new Promise<string>((resolve) => requestAnimationFrame(() => resolve(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.grounded!))));
-  const release = await stat(page, "t");
-  expect(air, "still in the air for the second press").toBe("false");
-  await page.keyboard.down("Space");
-  await page.waitForFunction(
-    (n) => {
-      const d = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
-      return Number(d.divotPutts) > n || d.grounded === "true";
+        step();
+      });
     },
-    putts,
-    RAF,
+    [HOLD, putts] as const,
   );
+  await page.keyboard.down("Space");
+  const log = await page.evaluate(() => (window as unknown as { __jump: Promise<Record<string, string>> }).__jump);
   await page.keyboard.up("Space");
-  expect(Number(await stat(page, "divot-putts")), `the double jump struck the putt (off ${off}, released by ${release})`).toBe(putts + 1);
+  expect(log.air, `still in the air for the second press ${JSON.stringify(log)}`).toBe("false");
+  expect(Number(await stat(page, "divot-putts")), `the double jump struck the putt (${JSON.stringify(log)}, jumps +${Number(await stat(page, "jumps")) - jumps})`).toBe(putts + 1);
 }
 
 async function inReach(page: Page) {
@@ -108,7 +116,7 @@ test.describe("Divot after it's finished", () => {
   test.describe("in a small window, so frames keep pace under load", () => {
     test.use({ viewport: { width: 480, height: 300 } });
 
-    test("tees the ball back up, takes a double jump putt from real keys, and the pad clears the ball and still launches you", async ({ page }) => {
+    test("tees the ball back up, takes a double jump putt from a real Space press and a frame-timed second press, and the pad clears the ball and still launches you", async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await finishedVisit(page);
