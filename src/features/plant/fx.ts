@@ -93,30 +93,24 @@ export function paperPlane(x: number, y: number, tone: string, calm: boolean) {
 }
 
 const NOTE_TONES = [palette.gold, palette.berry, palette.crystal, palette.moon, palette.portal];
-const EDGE = 18;
-const NOTE_SCALE = 1.3;
-const NOTE_W = Math.round(27 * NOTE_SCALE);
-const NOTE_H = Math.round(33 * NOTE_SCALE);
+const EDGE = 12;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 export function noteMark(from: number, y: number, step: number, out: 1 | -1, calm: boolean) {
   const tone = NOTE_TONES[mod(step, NOTE_TONES.length)];
   const drift = out * (6 + mod(step, 3) * 3);
   const x = Math.min(window.innerWidth - EDGE - Math.max(0, drift), Math.max(EDGE - Math.min(0, drift), from));
-  const shapes = `<path d="M12 2.5 C17 4.5 20 8.5 17.5 15 C16.5 11.5 15 10.5 12 9.5 Z"/>
-      <rect x="9.5" y="2" width="4" height="17.5" rx="1.5"/>
-      <ellipse cx="7.5" cy="20" rx="6" ry="4.4" transform="rotate(-20 7.5 20)"/>`;
   const note = svg(
-    NOTE_W,
-    NOTE_H,
-    `<g transform="scale(${NOTE_SCALE}) translate(3 3)" stroke-linejoin="round">
-      <g fill="${palette.cream}" stroke="${palette.cream}" stroke-width="7">${shapes}</g>
-      <g fill="${palette.ink}" stroke="${palette.ink}" stroke-width="3.6">${shapes}</g>
-      <g fill="${tone}">${shapes}</g>
+    20,
+    26,
+    `<g stroke="${palette.ink}" stroke-width="2" stroke-linejoin="round" fill="${tone}">
+      <path d="M11 3 C15 5 18 8 16 14 C15 11 14 10 11 9 Z"/>
+      <rect x="9" y="2" width="3" height="17" rx="1"/>
+      <ellipse cx="7" cy="20" rx="5" ry="3.8" transform="rotate(-20 7 20)"/>
     </g>`,
     "plant-note",
   );
-  const at = (dx: number, dy: number, s: number, deg: number) => `translate(${x - NOTE_W / 2 + dx}px, ${y - NOTE_H * 0.75 + dy}px) rotate(${deg}deg) scale(${s})`;
+  const at = (dx: number, dy: number, s: number, deg: number) => `translate(${x - 10 + dx}px, ${y - 22 + dy}px) rotate(${deg}deg) scale(${s})`;
   const anim = calm
     ? note.animate([{ transform: at(0, 0, 1, 0), opacity: 0 }, { transform: at(0, 0, 1, 0), opacity: 1, offset: 0.2 }, { transform: at(0, 0, 1, 0), opacity: 0 }], { duration: 900, fill: "forwards" })
     : note.animate(

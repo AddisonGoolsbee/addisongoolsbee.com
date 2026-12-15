@@ -31,7 +31,7 @@ const IDLE = 1200;
 const AGAIN = 7000;
 const GREETS = 3;
 const RETRY = 500;
-const NOTE_CLEAR = 24;
+const NOTE_CLEAR = 16;
 const COVER = "button,a,input,textarea,select,label,summary,[role=button],[contenteditable],[data-testid=blurb],[data-hat-plane] *,nav";
 
 interface Act {
