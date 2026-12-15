@@ -84,7 +84,7 @@ export const divot: Planet = {
     const total = CUPS.length + 1;
     const sunk = Array.from({ length: total }, () => false);
 
-    const plate = disc(b, { mid: DISC_MID, up: DISC.up, half: DISC.half, edge: DISC.edge, range: DISC.range, tint: "seafoam", rim: "go", mark: DISC_SIDE });
+    const plate = disc(b, { mid: DISC_MID, up: DISC.up, half: DISC.half, edge: DISC.edge, range: DISC.range, tint: "seafoam", rim: "go" });
     b.glint(discPoint(-DISC.edge, -1.2));
     b.glint(on(C, R, along(TEE, 1.5, 3)));
 
