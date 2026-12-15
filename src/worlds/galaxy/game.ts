@@ -11,6 +11,7 @@ import { ARRIVALS, EXITS, arrivalLegs, endOf, hops, routed, type Exit, type Hop 
 import { awardTrophy } from "../../trophies";
 import { createHook } from "./hook";
 import { createKit } from "./kit/art";
+import { jumpPulse } from "./kit/cues-jump";
 import { buildRuntime } from "./kit/runtime";
 import type { Beacon } from "./kit/types";
 import { MOON, WICK } from "./layout";
@@ -161,6 +162,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       note("glint");
     },
     onPetal: (_b, open) => sound.petal(open),
+    onCue: jumpPulse(touch.actions.querySelector<HTMLElement>("[data-testid=touch-jump]")!, reduced),
     onNote: note,
     onFly: (b) => {
       sound.bloom();

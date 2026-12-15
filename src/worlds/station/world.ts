@@ -35,7 +35,7 @@ import { loadProgress, storeProgress } from "./save";
 import type { Collider } from "./shell";
 import { StationSound, TAPE } from "./sound";
 import { heard } from "../../features/jukebox/songs";
-import { BEACONS, buildExterior, buildExteriorPod } from "./exterior";
+import { BEACONS, COLLAR, buildExterior, buildExteriorPod } from "./exterior";
 import { createLabHatch } from "./labHatch";
 import { edgeOpen } from "../../secrets/keys";
 import { growMoonBelow, moonMatrix } from "./moonBelow";
@@ -917,6 +917,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       introT += dt;
       if (introT >= dock.approach && introT - dt < dock.approach) setVisible(area);
       dock.place(introT, camera);
+      exterior.visible = camera.position.z > COLLAR.outer;
       if (introT >= dock.end) endIntro();
     } else if (mode === "launch") {
       if (ride(dt)) return;
