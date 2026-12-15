@@ -93,7 +93,7 @@ describe("Tick", () => {
   it("lands a deliberately aimed throw from the ground on the gallery plate, which then holds the wall for the climb", () => {
     const s = setup();
     const hand = holder(s);
-    const tiny = throwFrom(s, hand, TOWER.frame.spot(0.9, 0), 47);
+    const tiny = throwFrom(s, hand, TOWER.frame.spot(0.87, 0), 45);
     run(s, 3);
     expect(onPlate(tiny.position)).toBe(true);
     expect(flag(s, "tickWall")).toBe(true);
@@ -105,6 +105,24 @@ describe("Tick", () => {
     expect(walk(s, TOWER.side.at, 0.6, 8)).toBe(true);
     expect(walk(s, TOWER.top.at, 0.8, 6)).toBe(true);
     expect(s.lit.has("tick")).toBe(true);
+  });
+
+  it("catches one unbroken band of aim from 6 to 7 m out and a little to the side", () => {
+    const s = setup();
+    const hand = holder(s);
+    for (const [polar, az, from, to] of [
+      [0.8, 0, 48, 55],
+      [0.87, 0, 42, 49],
+      [0.93, 0, 35, 44],
+      [0.87, 0.3, 41, 47],
+      [0.87, -0.3, 41, 49],
+    ]) {
+      for (let deg = from; deg <= to; deg++) {
+        const tiny = throwFrom(s, hand, TOWER.frame.spot(polar, az), deg);
+        run(s, 3);
+        expect(onPlate(tiny.position), `polar ${polar} az ${az} pitch ${deg}`).toBe(true);
+      }
+    }
   });
 
   it("misses the gallery plate with an easy flat throw or a lob from the tower's foot", () => {
@@ -154,7 +172,7 @@ function offset0(p: Vector3, out: number) {
 const inv = TOWER.wallPlate.q.clone().invert();
 function onPlate(p: Vector3) {
   const l = p.clone().sub(TOWER.wallPlate.at).applyQuaternion(inv);
-  return Math.abs(l.x) < 0.6 && Math.abs(l.z) < 0.6 && l.y > -0.05 && l.y < 0.9;
+  return Math.abs(l.x) < CLOCK.plate && Math.abs(l.z) < CLOCK.plate && l.y > -0.05 && l.y < 0.9;
 }
 
 function holder(s: S) {
