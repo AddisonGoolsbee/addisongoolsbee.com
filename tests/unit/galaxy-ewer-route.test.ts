@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Mesh, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three";
 import { Look } from "../../src/engine/look";
 import { createRig } from "../../src/worlds/galaxy/rig";
-import { AXIS, SHELF_LAMP, SHELF_STEP, SHELF_TOP, ground, onHandle } from "../../src/worlds/galaxy/planets/ewer";
+import { AXIS, SHELF_LAMP, SHELF_STEP, SHELF_TOP, SLOSH, ground, onHandle, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { EWER } from "../../src/worlds/galaxy/layout";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { face, run, setup, stand, tick, wish, type S } from "./galaxy-c-kit";
@@ -61,10 +61,9 @@ const marks = (s: S) => {
   });
   return out;
 };
-const upslope = (p: Vector3, metres: number) => {
+const beside = (p: Vector3, metres: number) => {
   const d = p.clone().sub(C).normalize();
-  const axis = new Vector3().crossVectors(d, AXIS).normalize();
-  return ground(d.applyAxisAngle(axis, metres / p.distanceTo(C)).normalize());
+  return ground(d.applyAxisAngle(AXIS, metres / p.clone().sub(C).projectOnPlane(AXIS).length()).normalize());
 };
 
 const spine = (p: Vector3) => Math.min(...Array.from({ length: 201 }, (_, i) => onHandle(i / 200).at.distanceTo(p)));
@@ -123,6 +122,43 @@ describe("Ewer route", () => {
       if (t >= 0.25) expect(seen(body), `walkway ${t}: most of the jug in clear sight`).toBeGreaterThanOrEqual(6);
       expect(px(lipWide, d)).toBeGreaterThan(MIN_PX * 2);
       expect(px(JUG_TALL, j)).toBeGreaterThan(MIN_PX);
+    }
+  });
+  it("shows what stands under each ring column: from the arrival and every lid or handle checkpoint a lit jug mark rides each column in clear sight, and near the column the jug itself is", () => {
+    const s = setup();
+    run(s, 0.2);
+    const all = jugs(s);
+    expect(all.length).toBe(2);
+    const respawns: [string, Spot][] = [["arrival", s.runtime.spotOf("ewer")], ...s.runtime.checkpoints.filter((c) => c.planet === "ewer" && c.spot.at.distanceTo(C) < EWER.radius + 4).map((c): [string, Spot] => [c.id, c.spot])];
+    for (const [name, spot] of respawns) {
+      for (const [k, jug] of all.entries()) {
+        const mark = marks(s).find((m) => m.userData.body === jug.body);
+        expect(mark, `a mark rides the column over jug ${k}`).toBeDefined();
+        const v = look(s, spot);
+        const at = mark!.getWorldPosition(new Vector3());
+        const d = v.eye.distanceTo(at);
+        const size = px(mark!.userData.size, d);
+        console.log(`ewer ${name}: mark over jug ${k} ${d.toFixed(1)} m away, ${size.toFixed(0)} px tall, ${v.clear(at, mark!) ? "clear" : "blocked"}`);
+        expect(v.clear(at, mark!), `${name}: mark over jug ${k} in clear sight`).toBe(true);
+        expect(size, `${name}: mark over jug ${k} size`).toBeGreaterThan(MIN_PX);
+      }
+    }
+    const sea = all.find((j) => j !== shelfJug(s))!;
+    const near: Spot[] = [beside(sea.body.position, 3), onHandle(0.28)];
+    for (const [k, jug] of [sea, shelfJug(s)].entries()) {
+      const dry = (t: number) => {
+        const w = sloshAt(t, false);
+        return near[k].at.distanceTo(w.center) > w.radius - SLOSH.sunk + 0.3;
+      };
+      while (![0, 0.5, 1, 1.5, 2].every((dt) => dry(s.runtime.t + dt))) tick(s);
+      const top = jug.body.position.clone().addScaledVector(jug.body.position.clone().sub(C).normalize(), 0.25);
+      const v = look(s, near[k], top);
+      top.copy(jug.body.position).addScaledVector(jug.body.position.clone().sub(C).normalize(), 0.25);
+      expect(s.character.feet.distanceTo(near[k].at), "standing beside the jug").toBeLessThan(1);
+      const d = v.eye.distanceTo(top);
+      console.log(`ewer near ${k ? "shelf" : "sea"} jug: ${d.toFixed(1)} m, ${px(JUG_TALL, d).toFixed(0)} px, ${v.clear(top, jug.object) ? "clear" : "blocked"}`);
+      expect(v.clear(top, jug.object), `near ${k ? "shelf" : "sea"} jug: in clear sight`).toBe(true);
+      expect(px(JUG_TALL, d)).toBeGreaterThan(MIN_PX);
     }
   });
 });

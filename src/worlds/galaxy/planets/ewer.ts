@@ -1,5 +1,8 @@
-import { Box3, BoxGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
+import { Box3, BoxGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
 import { TriMesh, box, capsule, zone, type Body } from "../../../engine/physics3d";
+import type { Jug } from "../../../engine/props/jug";
+import { HULL_PROFILE } from "../../../engine/props/jug/model";
+import { DEFAULT_TINT } from "../../../engine/props/jug/parts";
 import { color, faceted, paint, toon, withOutline } from "../../../engine/style";
 import { Y, shaded } from "../kit/art";
 import { plume } from "../kit/cues-plume";
@@ -202,6 +205,29 @@ function rail(b: Builder, angle: number) {
   return g;
 }
 
+export const MARK = { high: 11, scale: 3.4, spin: 0.5, bob: 0.3 };
+const MARK_ROWS: [number, number][] = [[0, 0], ...HULL_PROFILE, [0.046, 0.53], [0.036, 0.537], [0, 0.537]];
+const MARK_TALL = MARK_ROWS[MARK_ROWS.length - 1][1] * MARK.scale;
+
+function jugMark(b: Builder, jug: Jug) {
+  const geo = faceted(new LatheGeometry(MARK_ROWS.map(([r, y]) => new Vector2(r * MARK.scale, y * MARK.scale - MARK_TALL / 2)), 10));
+  const mark = withOutline(new Mesh(geo, new MeshBasicMaterial({ color: color(DEFAULT_TINT) })));
+  mark.name = "jug-mark";
+  mark.userData = { body: jug.body, size: MARK_TALL };
+  mark.raycast = () => undefined;
+  b.add(mark);
+  const up = new Vector3();
+  const spin = new Quaternion();
+  b.frame((_dt, t) => {
+    b.world.gravityAt(jug.body.position, up).negate();
+    mark.visible = !jug.body.held && up.lengthSq() > 0;
+    if (!mark.visible) return;
+    up.normalize();
+    mark.position.copy(jug.body.position).addScaledVector(up, MARK.high + (b.reduced ? 0 : Math.sin(t * 1.3) * MARK.bob));
+    mark.quaternion.setFromUnitVectors(Y, up).multiply(spin.setFromAxisAngle(Y, b.reduced ? 0 : t * MARK.spin));
+  });
+}
+
 export const ewer: Planet = {
   id: "ewer",
   name: "Ewer",
@@ -370,7 +396,10 @@ export const ewer: Planet = {
     }
 
     const floaters = [ground(around(82, 130)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
-    for (const j of floaters) plume(b, j, RISE);
+    for (const j of floaters) {
+      plume(b, j, RISE);
+      jugMark(b, j);
+    }
     const g = new Vector3();
     const push = new Vector3();
     b.step(({ t }) => {
