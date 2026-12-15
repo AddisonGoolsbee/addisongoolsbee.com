@@ -40,7 +40,6 @@ export const RING = { center: vec(150, 40, -150), radius: 16 };
 
 export const GATES = { sprig: 0, hoop: 2, inkwell: 5, locket: 8 };
 
-export const TITLE = "the shoal";
 
 export interface Backdrop {
   id: string;

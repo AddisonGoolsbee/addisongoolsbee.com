@@ -154,7 +154,8 @@ test.describe("the shoal", () => {
     expect(await num(page, "arrive-height"), "handed in over 60 m above the pad").toBeGreaterThan(60);
     expect(await num(page, "arrive-side"), "and right over it").toBeLessThan(4);
     expect(await num(page, "arrive-climb"), "still climbing").toBeGreaterThan(0);
-    await expect(page.getByRole("heading", { name: "the shoal" })).toBeVisible();
+    await expect(page.getByText("every lamp went out")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "the shoal" })).toHaveCount(0);
     await within(page, "the arrival flies you down onto Wick", flew(page, "moon-pad-arrive"), RIDE_FRAMES);
     await within(page, "you land and play", has(page, "mode", "play"), RIDE_FRAMES);
     await expect(world(page)).toHaveAttribute("data-planet", "wick");
