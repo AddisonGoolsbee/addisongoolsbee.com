@@ -6,10 +6,9 @@ import Blurb from "../components/Blurb";
 import Changelog from "../components/Changelog";
 import Navbar from "../components/Navbar";
 import { useCanonical } from "../utils/canonical";
-import Party, { partyShowing } from "../components/Party";
+import Party from "../components/Party";
 import RecursiveImageStack from "../components/RecursiveImageStack";
 import ParticlePortrait from "../features/portrait/ParticlePortrait";
-import Moon from "../features/moon/Moon";
 import Planets from "../features/space/Planets";
 import Destinations from "../features/space/Destinations";
 import Cord from "../features/collapse/Cord";
@@ -168,9 +167,6 @@ const Home: Component = () => {
       <Show when={isProfileLoaded()}>
         <div ref={(el) => follow.observe(el, { attributes: true, attributeFilter: ["style"] })} data-party-plane class="absolute inset-0 z-[500] overflow-clip pointer-events-none">
           <div class={`${frameClass()} z-[500] pointer-events-auto`} style={frameStyle()}>
-            <Show when={!partyModeActive() && !partyShowing()}>
-              <Moon image={frontImage()} />
-            </Show>
             <RecursiveImageStack src={profileSrc()} ref={imgRef} onLoad={onImageLoad} firstImageRef={setFrontImage} />
           </div>
         </div>

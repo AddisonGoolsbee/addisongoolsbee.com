@@ -96,3 +96,35 @@ test("the plant never takes a click meant for the card in front of it", async ({
   await expect.poll(() => claps(page)).toBe("100001");
   expect(await fired(page)).not.toContain("plant.leaf");
 });
+
+for (const [name, viewport] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`a grown plant stays clear of the card on ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await from(page, 3_000);
+    await openHome(page);
+    await expect(plant(page)).toHaveAttribute("data-entering", "0");
+    const inked = () => page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>("[data-testid=plant]")!;
+      const box = canvas.getBoundingClientRect();
+      const card = document.querySelector("[data-testid=blurb]")!.getBoundingClientRect();
+      const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
+      const g = copy.getContext("2d")!;
+      g.drawImage(canvas, 0, 0);
+      const sx = canvas.width / box.width;
+      const sy = canvas.height / box.height;
+      const x0 = Math.max(0, Math.floor((card.left - box.left) * sx));
+      const x1 = Math.min(canvas.width, Math.ceil((card.right - box.left) * sx));
+      const y0 = Math.max(0, Math.floor((card.top - box.top) * sy));
+      const y1 = Math.min(canvas.height, Math.ceil((card.bottom - box.top) * sy));
+      let inCard = 0;
+      if (x1 > x0 && y1 > y0) for (let i = 3, d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data; i < d.length; i += 4) if (d[i] > 8) inCard++;
+      let all = 0;
+      for (let i = 3, d = g.getImageData(0, 0, canvas.width, canvas.height).data; i < d.length; i += 4) if (d[i] > 8) all++;
+      return { inCard, drawn: all > 50 };
+    });
+    await expect.poll(inked).toEqual({ inCard: 0, drawn: true });
+  });
+}

@@ -1,6 +1,6 @@
 import { ramps, rgb, type PaletteName } from "../../palette";
 import type { Mesh, V } from "../moon/mesh";
-import { FLOWER_AT, heightAt, leaf, leafY, maturity, radius, rand, spacing, stemAt, type Kind, type Leaf } from "./model";
+import { FLOWER_AT, heightAt, leaf, leafY, leafYaw, maturity, radius, rand, spacing, stemAt, type Kind, type Leaf } from "./model";
 
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -130,7 +130,7 @@ function stem(t: Tris, y0: number, y1: number, h: number, cap: boolean) {
   ys.push(y1);
   if (ys.length < 2 || y1 <= y0) return;
   rings(t, ys.map((y) => ({ at: stemAt(y), tangent: stemTangent(y), r: radius(y, h), tone: stemTone(y, h) })), cap, Math.round(y0));
-  t.hits.push({ k: -1, part: "stem", pts: ys.map(stemAt), r: radius((y0 + y1) / 2, h) + 3 });
+  t.hits.push({ k: -1, part: "stem", pts: ys.map((y) => stemAt(y)), r: radius((y0 + y1) / 2, h) + 3 });
 }
 
 type Outline = [number, number][];
@@ -378,7 +378,7 @@ function flower(t: Tris, h: number, o: Open) {
 
 function branch(t: Tris, spec: Leaf, at: V, d: V, stemR: number, size: number, o: Open) {
   const e = ease(o.open);
-  const yaw = spec.yaw + Math.PI;
+  const yaw = leafYaw(spec.yaw + Math.PI, spec.y);
   const out: V = [Math.cos(yaw), 0, Math.sin(yaw)];
   const reach = Math.min(230, 60 + 0.01 * spec.y) * size * o.grow;
   const steps = 10;
@@ -412,8 +412,8 @@ function addLeaf(t: Tris, k: number, h: number, o: Open) {
   const d = stemTangent(spec.y);
   const r = radius(spec.y, h);
   const size = maturity(k, h);
-  leafAt(t, spec, at, d, r, size, o);
-  if (spec.twin) leafAt(t, { ...spec, k: k + 100_000, special: null }, at, d, r, size, o, spec.yaw + Math.PI, k);
+  leafAt(t, spec, at, d, r, size, o, leafYaw(spec.yaw, spec.y));
+  if (spec.twin) leafAt(t, { ...spec, k: k + 100_000, special: null }, at, d, r, size, o, leafYaw(spec.yaw + Math.PI, spec.y), k);
   if (spec.branch) branch(t, spec, at, d, r, size, o);
 }
 

@@ -9,7 +9,6 @@ import { sfx } from "../../engine/sound";
 import { coverRect, emptyMask, nearestSeen, type Mask } from "./uncover";
 
 const HITS: Layer[] = ["wall", "piece", "card", "planet", "moon", "cord", "particle"];
-const BEHIND = "450";
 const SLOW = 200;
 const CELL = 6;
 
@@ -27,43 +26,18 @@ export function mul(...ms: Mat[]): Mat {
   });
 }
 
-let probe: CanvasRenderingContext2D | null = null;
-
-function behindPortrait(x: number, y: number) {
-  const img = document.querySelector<HTMLImageElement>("img[data-portrait]");
-  if (!img?.naturalWidth) return false;
-  const r = img.getBoundingClientRect();
-  const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-  const u = (x - r.left - (r.width - img.naturalWidth * k) / 2) / k;
-  const v = (y - r.top - (r.height - img.naturalHeight * k) / 2) / k;
-  if (u < 0 || v < 0 || u >= img.naturalWidth || v >= img.naturalHeight) return false;
-  probe ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
-  probe.clearRect(0, 0, 1, 1);
-  probe.drawImage(img, u, v, 1, 1, 0, 0, 1, 1);
-  return probe.getImageData(0, 0, 1, 1).data[3] > 128;
-}
+const card = () => document.querySelector('[data-testid="blurb"]')?.getBoundingClientRect();
 
 function coverMask(): Mask {
   const mask = emptyMask(innerWidth, innerHeight, CELL);
-  const card = document.querySelector('[data-testid="blurb"]')?.getBoundingClientRect();
-  if (card) coverRect(mask, card);
-  const img = document.querySelector<HTMLImageElement>("img[data-portrait]");
-  if (!img?.naturalWidth) return mask;
-  const r = img.getBoundingClientRect();
-  const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-  const w = img.naturalWidth * k;
-  const h = img.naturalHeight * k;
-  const g = Object.assign(document.createElement("canvas"), { width: mask.cols, height: mask.rows }).getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img, (r.left + (r.width - w) / 2) / CELL, (r.top + (r.height - h) / 2) / CELL, w / CELL, h / CELL);
-  const alpha = g.getImageData(0, 0, mask.cols, mask.rows).data;
-  for (let i = 0; i < mask.covered.length; i++) if (alpha[i * 4 + 3] > 128) mask.covered[i] = 1;
+  const r = card();
+  if (r) coverRect(mask, r);
   return mask;
 }
 
 function hidden(x: number, y: number) {
-  const card = document.querySelector('[data-testid="blurb"]')?.getBoundingClientRect();
-  if (card && x > card.left && x < card.right && y > card.top && y < card.bottom) return true;
-  return behindPortrait(x, y);
+  const r = card();
+  return !!r && x > r.left && x < r.right && y > r.top && y < r.bottom;
 }
 
 export interface Pose {
@@ -109,7 +83,6 @@ export function animateToy(opts: {
   let attached = false;
   let stirring = false;
   let lifted = false;
-  let moved = false;
   let placed: { x: number; y: number } | null = null;
 
   const disc = document.createElement("div");
@@ -145,14 +118,6 @@ export function animateToy(opts: {
 
   const lift = () => {
     lifted = true;
-    const at = home();
-    const size = wrapper.offsetWidth;
-    if (getComputedStyle(wrapper).position !== "fixed") {
-      canvas.classList.remove("animate-pop-in");
-      document.body.append(wrapper);
-      moved = true;
-    }
-    Object.assign(wrapper.style, { position: "fixed", left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, zIndex: BEHIND });
     disc.style.pointerEvents = "auto";
   };
 
@@ -312,10 +277,13 @@ export function animateToy(opts: {
       wakeStage();
     },
     place(x: number, y: number, size: number, glide: boolean) {
-      if (lifted) {
-        const at = home();
-        x = at.x;
-        y = at.y;
+      if (placed && toy.free) {
+        const dx = placed.x - x;
+        const dy = placed.y - y;
+        toy.x += dx;
+        toy.y += dy;
+        toy.tx += dx;
+        toy.ty += dy;
       } else if (placed && glide) toy.shift(placed.x - x, placed.y - y);
       placed = { x, y };
       Object.assign(wrapper.style, { width: `${size}px`, height: `${size}px`, left: `${x - size / 2}px`, top: `${y - size / 2}px` });
@@ -330,7 +298,6 @@ export function animateToy(opts: {
       stopLoop();
       leaveStage();
       stopGrab();
-      if (moved) wrapper.remove();
     },
   };
 }
