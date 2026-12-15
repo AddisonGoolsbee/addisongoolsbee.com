@@ -170,6 +170,7 @@ export const divot: Planet = {
     b.dispose(() => b.character.setIgnored(ball, false));
     const onDisc = () => sunk.slice(0, CUPS.length).every(Boolean);
     let lost = 0;
+    let putts = 0;
     let sinking = -1;
     let back = -1;
     let clearing = false;
@@ -210,6 +211,7 @@ export const divot: Planet = {
       ball.wake();
       ball.velocity.copy(dirn).multiplyScalar(speed).addScaledVector(up, HIT.lift);
       struckT = 0;
+      if (speed === HIT.spin) putts++;
       b.note(`divot:hit:${speed === HIT.pound ? "drive" : "putt"}`);
     };
     const off = b.moves.on((e) => {
@@ -330,6 +332,6 @@ export const divot: Planet = {
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
     });
-    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0, divotGold: flags.filter((f) => f.cloth.material === b.kit.glow("gold")).length }));
+    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0, divotPutts: putts, divotGold: flags.filter((f) => f.cloth.material === b.kit.glow("gold")).length }));
   },
 };

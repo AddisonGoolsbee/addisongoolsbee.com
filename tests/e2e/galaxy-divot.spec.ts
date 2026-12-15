@@ -60,78 +60,115 @@ async function face(page: Page, from: number[], to: number[]) {
   expect(Math.abs(angle)).toBeLessThan(0.05);
 }
 
+const RAF = { polling: "raf", timeout: 10_000 } as const;
+const HOLD = 0.46;
+
 async function doubleJump(page: Page) {
-  const jumps = Number(await stat(page, "jumps"));
+  const putts = Number(await stat(page, "divot-putts"));
   await page.keyboard.down("Space");
-  await expect.poll(async () => Number(await stat(page, "jumps")), { timeout: 10_000 }).toBeGreaterThan(jumps);
+  const off = await page.evaluate(
+    (hold) =>
+      new Promise<number>((resolve) => {
+        const d = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
+        let from = -1;
+        const check = () => {
+          if (from < 0 && d.grounded === "false") from = Number(d.t);
+          if (from >= 0 && Number(d.t) >= from + hold) resolve(from);
+          else requestAnimationFrame(check);
+        };
+        check();
+      }),
+    HOLD,
+  );
   await page.keyboard.up("Space");
-  await expect(world(page)).toHaveAttribute("data-grounded", "false");
-  await settle(page, 0.12);
-  await page.keyboard.press("Space");
+  const air = await page.evaluate(() => new Promise<string>((resolve) => requestAnimationFrame(() => resolve(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.grounded!))));
+  const release = await stat(page, "t");
+  expect(air, "still in the air for the second press").toBe("false");
+  await page.keyboard.down("Space");
+  await page.waitForFunction(
+    (n) => {
+      const d = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
+      return Number(d.divotPutts) > n || d.grounded === "true";
+    },
+    putts,
+    RAF,
+  );
+  await page.keyboard.up("Space");
+  expect(Number(await stat(page, "divot-putts")), `the double jump struck the putt (off ${off}, released by ${release})`).toBe(putts + 1);
+}
+
+async function inReach(page: Page) {
+  const ball = await where(page, await vec(page, "divot-at"));
+  expect(Math.hypot(ball.ahead, ball.right), "the gnome stands within reach of the ball").toBeLessThan(1.3);
 }
 
 test.describe("Divot after it's finished", () => {
   test.slow();
 
-  test("tees the ball back up, takes a double jump putt from real keys, and the pad clears the ball and still launches you", async ({ page }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await finishedVisit(page);
-    await expect(world(page)).toHaveAttribute("data-pieces", /(^| )divot( |$)/);
+  test.describe("in a small window, so frames keep pace under load", () => {
+    test.use({ viewport: { width: 480, height: 300 } });
 
-    await toPad(page);
-    await expect(world(page)).toHaveAttribute("data-planet", "divot", { timeout: 5_000 });
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
-    const pad = await vec(page, "pos");
+    test("tees the ball back up, takes a double jump putt from real keys, and the pad clears the ball and still launches you", async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await finishedVisit(page);
+      await expect(world(page)).toHaveAttribute("data-pieces", /(^| )divot( |$)/);
 
-    await stand(page, "divot:tee");
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
-    await settle(page, 0.5);
-    await expect(world(page)).toHaveAttribute("data-divot-cups", "000");
-    await expect(world(page)).toHaveAttribute("data-divot-gold", "3");
-    const tee = await vec(page, "divot-at");
-    expect(Number(await stat(page, "divot-ball"))).toBeLessThan(0.4);
+      await toPad(page);
+      await expect(world(page)).toHaveAttribute("data-planet", "divot", { timeout: 5_000 });
+      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
+      const pad = await vec(page, "pos");
 
-    await face(page, tee, pad);
-    await doubleJump(page);
-    let closest = Infinity;
-    let moved = 0;
-    await expect
-      .poll(
-        async () => {
-          const at = await vec(page, "divot-at");
-          closest = Math.min(closest, gap(at, pad));
-          moved = Math.max(moved, gap(at, tee));
-          return moved;
-        },
-        { timeout: 10_000, intervals: [30] },
-      )
-      .toBeGreaterThan(1);
-    await expect
-      .poll(
-        async () => {
-          const at = await vec(page, "divot-at");
-          closest = Math.min(closest, gap(at, pad));
-          await settle(page, 0.3);
-          return gap(at, await vec(page, "divot-at"));
-        },
-        { timeout: 20_000, intervals: [0] },
-      )
-      .toBeLessThan(0.01);
-    const rest = await vec(page, "divot-at");
-    expect(closest, "the putt ran onto the pad").toBeLessThan(0.95);
-    expect(gap(rest, pad), "the ball rolled clear of the pad").toBeGreaterThan(0.95);
-    expect(gap(rest, pad)).toBeLessThan(1.8);
-    await expect(world(page)).toHaveAttribute("data-divot-back", "0");
-    await expect(world(page)).toHaveAttribute("data-pieces", /(^| )divot( |$)/);
+      await stand(page, "divot:tee");
+      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
+      await settle(page, 0.5);
+      await expect(world(page)).toHaveAttribute("data-divot-cups", "000");
+      await expect(world(page)).toHaveAttribute("data-divot-gold", "3");
+      const tee = await vec(page, "divot-at");
+      expect(Number(await stat(page, "divot-ball"))).toBeLessThan(0.4);
 
-    await toPad(page);
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
-    await settle(page, 0.3);
-    await page.keyboard.down("Space");
-    await expect.poll(async () => (await stat(page, "flown")).split(" "), { timeout: 10_000 }).toContain("divot-home");
-    await page.keyboard.up("Space");
-    expect(errors).toEqual([]);
+      await face(page, tee, pad);
+      await inReach(page);
+      await doubleJump(page);
+      let closest = Infinity;
+      let moved = 0;
+      await expect
+        .poll(
+          async () => {
+            const at = await vec(page, "divot-at");
+            closest = Math.min(closest, gap(at, pad));
+            moved = Math.max(moved, gap(at, tee));
+            return moved;
+          },
+          { timeout: 10_000, intervals: [30] },
+        )
+        .toBeGreaterThan(1);
+      await expect
+        .poll(
+          async () => {
+            const at = await vec(page, "divot-at");
+            closest = Math.min(closest, gap(at, pad));
+            await settle(page, 0.3);
+            return gap(at, await vec(page, "divot-at"));
+          },
+          { timeout: 20_000, intervals: [0] },
+        )
+        .toBeLessThan(0.01);
+      const rest = await vec(page, "divot-at");
+      expect(closest, "the putt ran onto the pad").toBeLessThan(0.95);
+      expect(gap(rest, pad), "the ball rolled clear of the pad").toBeGreaterThan(0.95);
+      expect(gap(rest, pad)).toBeLessThan(1.8);
+      await expect(world(page)).toHaveAttribute("data-divot-back", "0");
+      await expect(world(page)).toHaveAttribute("data-pieces", /(^| )divot( |$)/);
+
+      await toPad(page);
+      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
+      await settle(page, 0.3);
+      await page.keyboard.down("Space");
+      await expect.poll(async () => (await stat(page, "flown")).split(" "), { timeout: 10_000 }).toContain("divot-home");
+      await page.keyboard.up("Space");
+      expect(errors).toEqual([]);
+    });
   });
 
   test("stands a double jump sign by the tee", async ({ page }) => {
