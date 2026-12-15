@@ -1,5 +1,5 @@
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
-import { followTotalResets, totalReset } from "../forget";
+import { followTotalResets, totalReset } from "../totalReset";
 
 const [asking, setAsking] = createSignal(false);
 export const askTotalReset = () => setAsking(true);
