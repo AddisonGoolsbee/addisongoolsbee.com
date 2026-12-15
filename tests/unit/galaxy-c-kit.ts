@@ -16,9 +16,10 @@ export function setup(reduced = false) {
   const lit = new Set<string>();
   const glints = new Set<string>();
   const notes: string[] = [];
+  const scene = new Group();
   const runtime = createRuntime({
     world,
-    scene: new Group(),
+    scene,
     kit: createKit(),
     reduced,
     character,
@@ -40,7 +41,7 @@ export function setup(reduced = false) {
     onPiece: () => undefined,
     onDie: () => undefined,
   });
-  return { world, character, moves, runtime, lit, glints, notes };
+  return { world, character, moves, runtime, lit, glints, notes, scene };
 }
 
 export type S = ReturnType<typeof setup>;

@@ -1,6 +1,7 @@
 import { SphereGeometry, Vector3 } from "three";
 import { box, capsule, convex, zone } from "../../../engine/physics3d";
 import { mushroom, orient, slab, thistle } from "../kit/art";
+import { plume } from "../kit/cues-plume";
 import { G, beside, facing, frame, globe, lift, on, rotateDir, turned } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
 import { ORRERY, PEBBLES, PUFFBALL, SQUALL } from "../layout";
@@ -96,7 +97,7 @@ export const puffball: Planet = {
     const under = { at: isle.center.clone().addScaledVector(isle.up, -ISLAND.thick), up: isle.up.clone().negate() };
     b.beacon("puffball", "Puffball", roof);
     b.glint(lift(under, 0.15));
-    b.jug(m3.top, 0.75, true);
+    plume(b, b.jug(m3.top, 0.75, true));
 
     const onDir = facing(c, ORRERY.center, 0.4);
     b.bloom({ id: "puffball-on", pad: on(c, r, onDir), to: "orrery:puffball", tint: "gold" });

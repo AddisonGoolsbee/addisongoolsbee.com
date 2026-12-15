@@ -5,6 +5,7 @@ import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
 import { Y, ball, mushroom, shaded, type Kit } from "../kit/art";
 import { beat } from "../kit/b-parts";
+import { plume } from "../kit/cues-plume";
 import { G, beside, facing, mix, on, rotateDir, toward } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
 import { CUBE, DIAL, HOOP, RUSK, YONDER } from "../layout";
@@ -189,7 +190,7 @@ export const hoop: Planet = {
 
     b.arrival(b.spot("cube", on(c, HOOP.radius, facing(c, CUBE.center, 2.2))));
     b.find("sky-grit", "Ring grit", grit(b.kit), ringAt(-0.45, MID + 1.2));
-    b.jug(ringAt(-0.4, MID - 1.3), 1, true);
+    plume(b, b.jug(ringAt(-0.4, MID - 1.3), 1, true));
     for (const k of [0, 2, 4]) b.glint({ at: ringAt(TILES[k].angle, TILES[k].r).at.clone().addScaledVector(Y, 1.4), up: Y.clone() });
     b.checkpoint(ringAt(2.85, MID - 0.6));
     b.glint(ringAt(3.3, MID + 1.2));

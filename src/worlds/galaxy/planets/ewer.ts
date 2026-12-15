@@ -1,7 +1,9 @@
-import { AdditiveBlending, Box3, BoxGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
+import { Box3, BoxGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
 import { TriMesh, box, capsule, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, paint, toon, withOutline } from "../../../engine/style";
 import { Y, shaded } from "../kit/art";
+import { plume } from "../kit/cues-plume";
+import { lampTrail } from "../kit/cues-trail";
 import { G, lift } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
 import { EWER, TIDE } from "../layout";
@@ -85,10 +87,13 @@ const HANDLE = (
   ] as [number, number][]
 ).map(([rho, y]): [number, number] => [rho * S, y * S]);
 const GRIP = 0.6 * S;
+const basis = (up: Vector3, along: Vector3) => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(along).normalize(), up, along));
 const SHELF = { polar: 98, high: 0.65, long: 2.6, wide: 2.4, deep: 1.4, lip: 0.22, rim: 0.16 };
 const shelfUp = around(SHELF.polar, HANDLE_AZ);
 export const SHELF_TOP = lift(ground(shelfUp), SHELF.high);
-const PLUME = { rings: 4, rise: 12, lean: 1.2, period: 3.4, calm: 7 };
+const shelfTurn = basis(shelfUp, around(SHELF.polar + 90, HANDLE_AZ));
+export const SHELF_STEP = [-1, 1].map((x): Spot => ({ at: new Vector3(x * (SHELF.wide / 2 - 0.4), 0, -SHELF.long / 2 + 0.35).applyQuaternion(shelfTurn).add(SHELF_TOP.at), up: shelfUp.clone() }));
+export const RISE = 24;
 
 const handlePoint = ([rho, y]: [number, number]) => C.clone().addScaledVector(AXIS, y).addScaledVector(around(90, HANDLE_AZ), rho);
 
@@ -98,7 +103,18 @@ export const handleTop = (i: number): Spot => {
   return { at: p.addScaledVector(up, GRIP), up };
 };
 
-const basis = (up: Vector3, along: Vector3) => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(along).normalize(), up, along));
+const handleCurve = () => new CatmullRomCurve3(HANDLE.map(handlePoint));
+export const TRAIL = { pairs: 7, from: 0.03, to: 4 / (HANDLE.length - 1), spread: 35, rest: 0.72 };
+export const onHandle = (t: number, spread = 0): Spot => {
+  const curve = handleCurve();
+  const c = curve.getPoint(t);
+  const along = curve.getTangent(t);
+  const top = c.clone().sub(C).projectOnPlane(along).normalize();
+  const up = top.clone().multiplyScalar(Math.cos(spread * DEG)).addScaledVector(along.clone().cross(top).normalize(), Math.sin(spread * DEG));
+  return { at: c.addScaledVector(up, GRIP), up };
+};
+export const handleTrail = () =>
+  Array.from({ length: TRAIL.pairs }, (_, k) => TRAIL.from + ((TRAIL.to - TRAIL.from) * k) / (TRAIL.pairs - 1)).flatMap((t) => [onHandle(t, -TRAIL.spread), onHandle(t, TRAIL.spread)]);
 
 const X = new Vector3(1, 0, 0);
 export const DRUM = { inner: 5.5, outer: 6.5, back: 0.8, length: 9, ring: 1.5, deck: 0.3, staves: 16, omega: 0.4, calm: 0.28, spin: 2.19, box: 4.8, axle: 0.45, axleReach: 1.4, rails: 3, railHigh: 0.6 };
@@ -244,7 +260,10 @@ export const ewer: Planet = {
     });
 
     const points = HANDLE.map(handlePoint);
-    b.add(shaded(b.kit, new TubeGeometry(new CatmullRomCurve3(points), 14, GRIP, 6, false), "moon", 0.06));
+    b.add(shaded(b.kit, new TubeGeometry(handleCurve(), 14, GRIP, 6, false), "moon", 0.06));
+    const dusk = toon("dusk");
+    lampTrail(b, handleTrail(), "gold", dusk);
+    lampTrail(b, SHELF_STEP, "gold", dusk, 1.7);
     for (let i = 0; i + 1 < points.length; i++) {
       const along = points[i + 1].clone().sub(points[i]);
       const length = along.length();
@@ -278,7 +297,7 @@ export const ewer: Planet = {
 
     const homeDir = around(17, 180);
     b.bloom({ id: "ewer-home", pad: ground(homeDir), to: "locket:ewer", tint: "crystal" });
-    b.arrival(b.spot("locket", ground(around(8, 290))));
+    b.arrival(b.spot("locket", ground(around(8, 290))), ground(around(30, 228)).at);
     const padUp = around(SPOUT.pad, SPOUT.az);
     const padAt = C.clone().addScaledVector(padUp, SPOUT.top / Math.cos((SPOUT.pad - SPOUT.polar) * DEG));
     b.bloom({ id: "ewer-on", pad: { at: padAt, up: padUp }, to: "tide:ewer", tint: "plum" });
@@ -287,7 +306,7 @@ export const ewer: Planet = {
     b.beacon("ewer", "Ewer", DRUM_SPOTS.lamp);
     b.glint(DRUM_SPOTS.rim);
     b.glint(handleTop(4));
-    b.checkpoint(ground(around(22, 250)));
+    b.checkpoint(ground(around(22, 250)), handleTop(1).at);
     b.glint(handleTop(2));
     b.glint(ground(around(95, SPOUT.az)));
     b.glint(ground(around(118, 165)));
@@ -297,10 +316,10 @@ export const ewer: Planet = {
     b.glint(floorSpot(DRUM.back + 3.5, 0, 0));
     b.glint({ at: drumPoint(DRUM.back + 2.2, Math.PI * 0.75, DRUM.axle), up: radial(Math.PI * 0.75) });
     b.checkpoint(DRUM_SPOTS.checkpoint);
+    b.checkpoint(onHandle(TRAIL.rest), SHELF_TOP.at);
     b.spot("lip", DRUM_SPOTS.lip);
     b.bloom({ id: "ewer-out", pad: DRUM_SPOTS.out, to: "ewer:lip", tint: "crystal" });
 
-    const shelfTurn = basis(shelfUp, around(SHELF.polar + 90, HANDLE_AZ));
     const shelfAt = SHELF_TOP.at.clone().addScaledVector(shelfUp, -SHELF.deep / 2);
     b.still(box(SHELF.wide, SHELF.deep, SHELF.long), shelfAt, shelfTurn, { friction: 0.9 });
     const shelf = withOutline(new Mesh(paint(faceted(new BoxGeometry(SHELF.wide, SHELF.deep, SHELF.long, 2, 1, 2)), "moon", 0.06, (p) => (p.y > SHELF.deep / 2 - 0.2 ? color("gold") : null)), b.kit.lit));
@@ -322,14 +341,7 @@ export const ewer: Planet = {
     }
 
     const floaters = [ground(around(82, 130)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
-    const ringGeo = new TorusGeometry(0.42, 0.045, 4, 20);
-    const plumes = floaters.map(() =>
-      Array.from({ length: PLUME.rings + 1 }, () => {
-        const m = new Mesh(ringGeo, new MeshBasicMaterial({ color: color("seafoam"), transparent: true, blending: AdditiveBlending, depthWrite: false }));
-        b.add(m);
-        return m;
-      }),
-    );
+    for (const j of floaters) plume(b, j, RISE);
     const g = new Vector3();
     const push = new Vector3();
     b.step(({ t }) => {
@@ -354,21 +366,7 @@ export const ewer: Planet = {
       return m;
     });
     const spin = new Quaternion();
-    const rise = new Vector3();
-    const Z = new Vector3(0, 0, 1);
     b.frame((_dt, t) => {
-      floaters.forEach((j, k) => {
-        const at = j.body.position;
-        rise.copy(at).sub(C).normalize().addScaledVector(AXIS, PLUME.lean).normalize();
-        plumes[k].forEach((m, i) => {
-          m.visible = !j.body.held;
-          const s = i === PLUME.rings ? 0 : (t / (b.reduced ? PLUME.calm : PLUME.period) + i / PLUME.rings) % 1;
-          m.position.copy(at).addScaledVector(rise, 0.15 + s * PLUME.rise);
-          m.quaternion.setFromUnitVectors(Z, rise);
-          m.scale.setScalar(1 + 2.6 * s);
-          (m.material as MeshBasicMaterial).opacity = i === PLUME.rings ? 0.85 : Math.min(0.85, s * 8, (1 - s) * 3.5);
-        });
-      });
       water.position.copy(wc);
       water.scale.setScalar(wr);
       water.quaternion.copy(spin.setFromAxisAngle(AXIS, b.reduced ? 0 : phi * 0.5));

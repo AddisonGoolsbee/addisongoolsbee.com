@@ -162,7 +162,8 @@ export function* buildRuntime(o: RuntimeOptions) {
         group.add(mesh);
         glints.push({ id, planet: planet.id, spot, mesh, taken });
       },
-      checkpoint(spot) {
+      checkpoint(spot, face) {
+        if (face) faces.set(spot, face.clone());
         const view = beaconMesh(kit);
         view.group.scale.setScalar(0.55);
         orient(view.group, spot);

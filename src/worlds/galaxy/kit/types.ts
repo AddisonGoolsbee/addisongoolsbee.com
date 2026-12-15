@@ -104,7 +104,7 @@ export interface Builder {
   bloom(b: Omit<Bloom, "planet" | "time" | "need" | "tint"> & Partial<Pick<Bloom, "time" | "need" | "tint">>): void;
   beacon(id: string, name: string, spot: Spot, o?: { mastery?: boolean; locked?: () => boolean }): void;
   glint(spot: Spot): void;
-  checkpoint(spot: Spot): void;
+  checkpoint(spot: Spot, face?: Vector3): void;
   piece(id: string, name: string, spot: Spot): PieceHandle;
   sees(p: Vector3): boolean;
   hazard(h: Omit<Hazard, "planet" | "id"> & { id?: string }): void;
