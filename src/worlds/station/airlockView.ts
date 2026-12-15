@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BAND, BOLTS, createAirlock, flow, LINE, openedAirlock, refusals, RELIEF_AT, steady, stepAirlock, TURNS, type Airlock, type AirlockEvent, type AirlockNote, type Refusal } from "./airlock";
+import { BAND, BOLTS, createAirlock, flow, LINE, openedAirlock, refusals, RELIEF_AT, shut, steady, stepAirlock, TURNS, type Airlock, type AirlockEvent, type AirlockNote, type Refusal } from "./airlock";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, meshOf, Puffs, wheelMesh } from "./parts";
 import type { Collider } from "./shell";
@@ -12,6 +12,7 @@ const SWEEP = (270 * Math.PI) / 180;
 const needleAngle = (p: number) => -SWEEP / 2 + (Math.min(MAX_ATM, Math.max(0, p)) / MAX_ATM) * SWEEP;
 const CUE_TIME = 2.6;
 const CUE_FADE = 0.4;
+const HINT = 0.4;
 
 function arc(from: number, to: number, r0: number, r1: number, hex: string) {
   const geo = new THREE.RingGeometry(r0, r1, 24, 1, Math.PI / 2 - needleAngle(to), needleAngle(to) - needleAngle(from));
@@ -98,7 +99,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   const bandCue = arc(BAND[0], BAND[1], 0.196, 0.254, "#3dffe0");
   const overCue = arc(BAND[1], MAX_ATM, 0.17, 0.27, "#ff1f47");
   const underCue = arc(0, BAND[0], 0.17, 0.27, "#4da3ff");
-  gaugeGroup.add(underCue, overCue, bandCue);
+  const rimCue = new THREE.Mesh(new THREE.RingGeometry(0.285, 0.34, 48), new THREE.MeshBasicMaterial({ color: "#ff2448", transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  rimCue.position.z = 0.035;
+  gaugeGroup.add(underCue, overCue, bandCue, rimCue);
   const gaugeHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTexture(), transparent: true, opacity: 0, depthWrite: false }));
   gaugeHalo.scale.setScalar(1.6);
   gaugeHalo.position.z = -0.05;
@@ -110,6 +113,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   wheelGlow.visible = false;
   group.add(wheelGlow);
   const wheelMat = wheel.material as THREE.MeshLambertMaterial;
+  const bezelMat = bezel.material as THREE.MeshLambertMaterial;
   const cue: Record<Refusal, number> = { over: 0, under: 0, open: 0 };
   const show = (reasons: Refusal[]) => reasons.forEach((r) => (cue[r] = CUE_TIME));
   const refuse = () => {
@@ -160,6 +164,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   });
 
   const relief = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.12, 8), new THREE.MeshLambertMaterial({ color: "#ff4d6d", flatShading: true }));
+  const reliefMat = relief.material as THREE.MeshLambertMaterial;
+  const reliefGlow = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 6, 20), glowMaterial("#ffcf3f", 0.5));
+  reliefGlow.rotation.x = Math.PI / 2;
+  reliefGlow.visible = false;
+  group.add(reliefGlow);
+  let bleed = 0;
   relief.position.set(1.0, 2.62, 4.2);
   group.add(relief);
   const reliefPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 6), new THREE.MeshLambertMaterial({ color: "#7d869e", flatShading: true }));
@@ -318,6 +328,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
     get open() {
       return model.door > 0.6;
     },
+    get relief() {
+      return bleed;
+    },
     get cue() {
       return { ...cue };
     },
@@ -354,6 +367,14 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       (wheelGlow.material as THREE.MeshBasicMaterial).opacity = loose * (hooks.calm ? 0.7 : 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 9)));
       wheelGlow.scale.setScalar(hooks.calm ? 1 : 1 + 0.06 * loose * Math.sin(time * 9));
       wheelMat.emissive.set("#ffcf3f").multiplyScalar(loose * (hooks.calm ? 0.45 : 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(time * 9))));
+      bezelMat.emissive.set("#ff2448").multiplyScalar(0.8 * high);
+      rimCue.material.opacity = high;
+      bleed = model.state === "open" || model.pressure <= BAND[1] ? 0 : Math.max(high, shut(model) ? HINT : 0);
+      const beat = hooks.calm ? 1 : 0.5 + 0.5 * Math.sin(time * (bleed > HINT ? 9 : 4));
+      reliefGlow.visible = bleed > 0;
+      (reliefGlow.material as THREE.MeshBasicMaterial).opacity = bleed * (hooks.calm ? 0.7 : 0.3 + 0.5 * beat);
+      reliefGlow.scale.setScalar(hooks.calm ? 1 : 1 + 0.08 * bleed * beat);
+      reliefMat.emissive.set("#ffcf3f").multiplyScalar(bleed * (hooks.calm ? 0.45 : 0.15 + 0.35 * beat));
 
       const green = model.state === "equal" || model.state === "unbolting" || model.state === "open";
       const blink = rattle > 0 ? Math.sin(time * 30) > 0 : green || Math.sin(time * 6) > 0;
@@ -374,6 +395,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       cap.vel -= 30 * cap.y * dt + 4 * cap.vel * dt;
       cap.y += cap.vel * dt;
       relief.position.y = 2.62 + push - Math.max(-0.2, cap.y * 0.12);
+      reliefGlow.position.copy(relief.position);
 
       const f = flow(model);
       hooks.hiss(model.relief > 0 ? 1 : f * 4, model.pressure / LINE);

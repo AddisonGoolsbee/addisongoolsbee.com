@@ -161,6 +161,96 @@ describe("a refused lever shows why", () => {
   });
 });
 
+const rim = (scene: THREE.Scene) => {
+  let red = 0;
+  let ring = 0;
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.material instanceof THREE.MeshLambertMaterial && m.parent?.children.some((c) => (c as THREE.Mesh).geometry?.type === "RingGeometry")) red = m.material.emissive.r;
+    if (m.geometry?.type === "RingGeometry" && (m.geometry as THREE.RingGeometry).parameters.innerRadius === 0.285) ring = (m.material as THREE.MeshBasicMaterial).opacity;
+  });
+  return Math.min(red / 0.8, ring);
+};
+
+const reliefRing = (scene: THREE.Scene) => {
+  let ring: THREE.Mesh | null = null;
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry?.type === "TorusGeometry" && (m.geometry as THREE.TorusGeometry).parameters.radius === 0.15) ring = m;
+  });
+  return ring!;
+};
+
+describe("an over refusal points at the relief valve", () => {
+  for (const calm of [false, true]) {
+    it(`tints the gauge rim red and lights the relief valve only for over${calm ? ", with reduced motion" : ""}`, () => {
+      for (const [pressure, wheel, over] of [
+        [1.12, 0, true],
+        [1.12, TURNS, true],
+        [0.4, 0, false],
+        [1.0, TURNS, false],
+      ] as const) {
+        const r = room({ calm });
+        r.set(pressure, wheel);
+        r.view.update(1 / 60, 0);
+        const quiet = rim(r.scene);
+        r.tapLever();
+        r.view.update(1 / 60, 0.05);
+        expect(quiet).toBe(0);
+        if (over) {
+          expect(rim(r.scene)).toBe(1);
+          r.view.update(1 / 60, 0.09);
+          expect(rim(r.scene)).toBe(1);
+          expect(r.view.relief).toBe(1);
+          expect(reliefRing(r.scene).visible).toBe(true);
+        } else {
+          expect(rim(r.scene)).toBe(0);
+          expect(r.view.relief).toBe(0);
+          expect(reliefRing(r.scene).visible).toBe(false);
+        }
+      }
+    });
+  }
+
+  it("keeps the relief valve softly lit while the pressure is over the band with the valve shut, until it is back in the band", () => {
+    const r = room();
+    r.set(1.12, 0);
+    r.view.update(1 / 60, 0);
+    expect(r.view.relief).toBeGreaterThan(0);
+    expect(r.view.relief).toBeLessThan(1);
+    expect(reliefRing(r.scene).visible).toBe(true);
+    expect(rim(r.scene)).toBe(0);
+    r.set(1.0, 0);
+    r.view.update(1 / 60, 0.1);
+    expect(r.view.relief).toBe(0);
+    expect(reliefRing(r.scene).visible).toBe(false);
+    r.set(1.12, TURNS);
+    r.view.update(1 / 60, 0.2);
+    expect(r.view.relief).toBe(0);
+  });
+
+  for (const [name, tap] of [
+    ["after an over refusal", true],
+    ["while over the band with the valve shut", false],
+  ] as const) {
+    it(`the relief valve ${name} pulses only without reduced motion`, () => {
+      for (const calm of [false, true]) {
+        const r = room({ calm });
+        r.set(1.12, 0);
+        if (tap) r.tapLever();
+        r.view.update(1 / 60, 0.11);
+        const ring = reliefRing(r.scene);
+        const a = [(ring.material as THREE.Material).opacity, ring.scale.x];
+        r.view.update(1 / 60, 0.33);
+        const b = [(ring.material as THREE.Material).opacity, ring.scale.x];
+        expect(a[0]).toBeGreaterThan(0);
+        if (calm) expect(b).toEqual(a);
+        else expect(b).not.toEqual(a);
+      }
+    });
+  }
+});
+
 describe("the inner door", () => {
   it("is named while it is shut and not once it is open", () => {
     const r = room();
