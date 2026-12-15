@@ -165,7 +165,9 @@ function windows(b: Builder, from: V3, step: V3, count: number, size: V3) {
 export function buildExterior() {
   const b = new Builder();
   module(b, { axis: 2, center: [0, 1.15, 0], from: 4.2, to: 8.4, r: 1.7, sides: 8, col: HULL, bands: [6.3] });
-  module(b, { axis: 2, center: [0, 1.15, 0], from: 8.4, to: 8.7, r: 1.45, sides: 8, col: HATCH });
+  const collar = collarParts();
+  b.add(collar);
+  collar.dispose();
   module(b, { axis: 2, center: [0, 1.35, 0], from: -13.2, to: 4.2, r: 1.8, sides: 8, col: HULL, caps: [0, 0.4], bands: [-9, -4, 1] });
   module(b, { axis: 0, center: [0, 1.15, -10.75], from: -8.6, to: -1.6, r: 1.35, sides: 8, col: FOIL, caps: [0.6, 0] });
   module(b, { axis: 1, center: [0, 0, -20], from: -0.6, to: 5, r: 7.2, sides: 10, col: HULL, caps: [1.4, 1.6], bands: [2.2] });
@@ -195,6 +197,31 @@ export function buildExterior() {
   windows(b, [-8.7, 1.4, -10.75], [0, 0, 0], 1, [0.08, 0.5, 0.5]);
   windows(b, [0, 5.1, -18], [-2, 0, 0], 3, [0.5, 0.08, 0.5]);
   return baked(b);
+}
+
+export const COLLAR = { y: 1.15, inner: 8.4, outer: 8.7, r: 1.45 };
+
+function collarParts() {
+  const { y, inner, outer, r } = COLLAR;
+  const mid = (inner + outer) / 2;
+  const half = (outer - inner) / 2;
+  const spin = (profile: [number, number][], c: THREE.Color, jitter = 0.05) => part(lathe(profile, 8, Math.PI / 8), tone(c), { at: [0, y, mid], rot: [Math.PI / 2, 0, 0], jitter });
+  const sides = (out: (d: number) => [number, number][]) => [...out(-1).reverse(), ...out(1)];
+  const parts = [
+    spin(sides((d) => [[r, d * (half - 0.04)], [r - 0.04, d * half], [1.0, d * half]]), HATCH, 0.06),
+    spin(sides((d) => [[1.0, d * half], [0.98, d * (half + 0.06)], [0.88, d * (half + 0.06)], [0.85, d * (half + 0.02)]]), BAND, 0.08),
+    spin(sides((d) => [[0.85, d * (half + 0.02)], [0.8, d * (half - 0.02)], [0.45, d * (half + 0.01)], [0, d * (half + 0.02)]]), HULL_DIM, 0.07),
+  ];
+  for (const d of [-1, 1]) {
+    const z = mid + d * half;
+    parts.push(part(chamferBox(0.05, 1.48, 0.05, 0.012), tone(RIM), { at: [0, y, z + d * 0.01], jitter: 0.03 }));
+    for (const x of [-0.2, 0.2]) parts.push(part(chamferBox(0.06, 0.34, 0.07, 0.02), tone(FOIL), { at: [x, y, z + d * 0.04], jitter: 0.04 }));
+    for (let i = 0; i < 8; i++) {
+      const t = ((i + 0.5) / 8) * Math.PI * 2;
+      parts.push(part(rod(0.035, 0.05, 6, 0.012), tone(RIM), { at: [Math.cos(t) * 0.93, y + Math.sin(t) * 0.93, z + d * 0.075], rot: [Math.PI / 2, 0, 0], jitter: 0.04 }));
+    }
+  }
+  return assemble(parts);
 }
 
 const POD_AXIS: V3 = [0, 1.2, -33];
