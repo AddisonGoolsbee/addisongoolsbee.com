@@ -11,12 +11,12 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { GATE, cupSpot, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
 
-function setup(steps = 1) {
+function setup(steps = 1, pieces: string[] = []) {
   const world = new World({ gravity: [] });
   const scene = new Group();
   const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
   const moves = new Moves(character);
-  const runtime = createRuntime({ world, scene, kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => p.id === "divot"), lit: new Set(), glints: new Set(), pieces: new Set(), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+  const runtime = createRuntime({ world, scene, kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => p.id === "divot"), lit: new Set(), glints: new Set(), pieces: new Set(pieces), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, sees: () => true, onPiece: () => undefined, onDie: () => undefined });
   const ball = world.bodies.find((b) => b.name === "divot-ball")!;
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const eye = new Vector3();
@@ -246,6 +246,16 @@ describe("Divot's putt line", () => {
     s.tick({}, 30);
     expect(s.shown()).toBe(false);
     expect(s.runtime.ghost).toBe(false);
+  });
+
+  it("starts a replay with every flag unsunk and golds a flag only for a cup sunk this round", () => {
+    const s = setup(1, ["divot"]);
+    expect(s.status().divotCups).toBe("000");
+    expect(s.status().divotGold).toBe(0);
+    aim(s, cupSpot(0).at);
+    expect(putt(s).cups).toBe("100");
+    s.tick({}, 2);
+    expect(s.status().divotGold).toBe(1);
   });
 
   it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {

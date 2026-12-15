@@ -131,7 +131,7 @@ test.describe("Divot after it's finished", () => {
       await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 5_000 });
       await settle(page, 0.5);
       await expect(world(page)).toHaveAttribute("data-divot-cups", "000");
-      await expect(world(page)).toHaveAttribute("data-divot-gold", "3");
+      await expect(world(page)).toHaveAttribute("data-divot-gold", "0");
       const tee = await vec(page, "divot-at");
       expect(Number(await stat(page, "divot-ball"))).toBeLessThan(0.4);
 

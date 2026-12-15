@@ -546,14 +546,14 @@ describe("Divot after it's finished", () => {
     return ballOf(s).position.distanceTo(at);
   };
 
-  it("loads a finished Divot with the ball on the tee, in play, and every flag gold", () => {
+  it("loads a finished Divot with the ball on the tee, in play, and every flag unsunk", () => {
     const s = visit(["divot"]);
     const ball = ballOf(s);
     expect(ball).toBeDefined();
     s.tick({}, 30);
     expect(ball.position.distanceTo(teeSpot().at)).toBeLessThan(0.1);
     expect(s.runtime.status().divotCups).toBe("000");
-    expect(gold(s)).toBe(CUPS.length + 1);
+    expect(gold(s)).toBe(0);
     expect(putt(s)).toBeGreaterThan(1);
     expect(s.heard("divot:hit:putt").length).toBe(1);
   });
@@ -566,7 +566,7 @@ describe("Divot after it's finished", () => {
     expect(s.runtime.pieces.find((p) => p.id === "divot")!.finished).toBe(true);
     expect(s.runtime.status().divotCups).toBe("000");
     expect(ballOf(s).position.distanceTo(teeSpot().at)).toBeLessThan(0.1);
-    expect(gold(s)).toBe(CUPS.length + 1);
+    expect(gold(s)).toBe(0);
     expect(putt(s)).toBeGreaterThan(1);
   });
 
@@ -575,7 +575,7 @@ describe("Divot after it's finished", () => {
     expect(gold(s)).toBe(0);
     sinkAll(s);
     expect(s.awards).toEqual(["divot"]);
-    expect(gold(s)).toBe(CUPS.length + 1);
+    expect(gold(s)).toBe(0);
     expect(ballOf(s).position.distanceTo(teeSpot().at)).toBeLessThan(0.1);
     sinkAll(s);
     expect(s.awards).toEqual(["divot"]);

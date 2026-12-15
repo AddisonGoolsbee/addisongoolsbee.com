@@ -55,10 +55,10 @@ const gateLift = (t: number) => {
   return k * k * (3 - 2 * k);
 };
 
-function flag(kit: Kit, done: boolean) {
+function flag(kit: Kit) {
   const g = new Group();
   const pole = new Mesh(new CylinderGeometry(0.03, 0.03, 1.3, 4).translate(0, 0.65, 0), kit.glow("paper-dim"));
-  const cloth = new Mesh(faceted(new ConeGeometry(0.22, 0.5, 3).rotateZ(-Math.PI / 2).translate(0.25, 1.15, 0)), kit.glow(done ? "gold" : "berry"));
+  const cloth = new Mesh(faceted(new ConeGeometry(0.22, 0.5, 3).rotateZ(-Math.PI / 2).translate(0.25, 1.15, 0)), kit.glow("berry"));
   g.add(pole, cloth);
   return { g, cloth };
 }
@@ -93,7 +93,7 @@ export const divot: Planet = {
       const spot = cupSpot(i);
       const cup = new Mesh(new CircleGeometry(LINE.hole, 8).rotateX(-Math.PI / 2), b.kit.glow("ink"));
       orient(cup, spot, 0.015);
-      const f = flag(b.kit, piece.finished);
+      const f = flag(b.kit);
       orient(f.g, spot, 0, i);
       b.add(cup, f.g);
       return f;
@@ -412,7 +412,7 @@ export const divot: Planet = {
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);
-        f.cloth.material = b.kit.glow(piece.finished || sunk[i] ? "gold" : "berry");
+        f.cloth.material = b.kit.glow(sunk[i] ? "gold" : "berry");
       });
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
