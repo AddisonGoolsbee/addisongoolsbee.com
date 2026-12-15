@@ -154,8 +154,8 @@ export function plantBoxes(vw: number, vh: number, leaves: number, shown: number
   const y = vh - bottom;
   const top = Math.min(shown, y / fit);
   const boxes: Box[] = [{ left: x - POT.rim * fit, right: x + POT.rim * fit, top: y, bottom: y + POT.depth * fit }];
-  for (let lo = 0; lo < top; lo += BAND) {
-    const hi = Math.min(top, lo + BAND);
+  for (let lo = 0; lo < top; lo += BAND / fit) {
+    const hi = Math.min(top, lo + BAND / fit);
     const r = reach(lo, hi, leaves, shown, route);
     boxes.push({ left: x + r.left * fit, right: x + r.right * fit, top: y - hi * fit, bottom: y - lo * fit });
   }

@@ -12,4 +12,6 @@ export interface PlantRoom {
   card: Box | null;
 }
 
-export const [plantRoom, setPlantRoom] = createSignal<PlantRoom | null>(null);
+const key = (room: PlantRoom | null) => JSON.stringify(room, (_, v) => (typeof v === "number" ? Math.round(v) : v));
+
+export const [plantRoom, setPlantRoom] = createSignal<PlantRoom | null>(null, { equals: (a, b) => key(a) === key(b) });
