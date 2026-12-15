@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { BAND, createAirlock, refusals, stepAirlock, TURNS, type AirlockNote } from "../../src/worlds/station/airlock";
+import { BAND, createAirlock, refusals, stepAirlock, TURNS, VENT_TO, type AirlockNote } from "../../src/worlds/station/airlock";
 import { createAirlockView } from "../../src/worlds/station/airlockView";
 import type { Cue } from "../../src/worlds/station/sound";
 
@@ -29,9 +29,10 @@ function room({ calm = false, open = false, aim = "", near = false } = {}) {
     grip.start!(new THREE.Vector3());
     grip.end!(true);
   };
-  const set = (pressure: number, wheel: number) => {
+  const set = (pressure: number, wheel: number, popping = false) => {
     view.model.pressure = pressure;
     view.model.wheel = wheel;
+    view.model.relief = popping ? 1 : 0;
   };
   return { scene, view, notes, played, target, tapLever, set };
 }
@@ -53,12 +54,19 @@ const cueParts = (scene: THREE.Scene) => {
 describe("airlock refusal reasons", () => {
   it("names what is wrong", () => {
     const a = createAirlock();
-    const at = (p: number, w: number) => {
+    const at = (p: number, w: number, relief = 0) => {
       a.pressure = p;
       a.wheel = w;
+      a.relief = relief;
       return refusals(a);
     };
     expect(at(1.14, 0)).toEqual(["over"]);
+    expect(at(1.12, 0)).toEqual([]);
+    expect(at(1.1104, 0)).toEqual([]);
+    expect(at(0.9351, 0)).toEqual([]);
+    expect(at(0.93, 0)).toEqual(["under"]);
+    expect(at(1.08, 0, 0.5)).toEqual(["over"]);
+    expect(at(1.08, TURNS, 0.5)).toEqual(["over", "open"]);
     expect(at(1.14, TURNS)).toEqual(["over", "open"]);
     expect(at(1.0, TURNS)).toEqual(["open"]);
     expect(at(0.5, 0)).toEqual(["under"]);
@@ -77,17 +85,17 @@ describe("airlock refusal reasons", () => {
 });
 
 describe("a refused lever shows why", () => {
-  const cases: [string, number, number, AirlockNote[]][] = [
-    ["over the band", 1.12, 0, ["airlock:over"]],
-    ["the valve open", 1.0, TURNS, ["airlock:open"]],
-    ["under the band", 0.4, 0, ["airlock:under"]],
-    ["over the band with the valve open", 1.12, TURNS, ["airlock:over", "airlock:open"]],
-    ["under the band with the valve open", 0.4, TURNS, ["airlock:under", "airlock:open"]],
+  const cases: [string, number, number, boolean, AirlockNote[]][] = [
+    ["a relief pop", 1.12, 0, true, ["airlock:over"]],
+    ["the valve open", 1.0, TURNS, false, ["airlock:open"]],
+    ["under the band", 0.4, 0, false, ["airlock:under"]],
+    ["a relief pop with the valve open", 1.12, TURNS, true, ["airlock:over", "airlock:open"]],
+    ["under the band with the valve open", 0.4, TURNS, false, ["airlock:under", "airlock:open"]],
   ];
-  for (const [name, pressure, wheel, want] of cases) {
-    it(`a click on the lever with ${name} cues ${want.join(" and ")}`, () => {
+  for (const [name, pressure, wheel, popping, want] of cases) {
+    it(`a click on the lever during ${name} cues ${want.join(" and ")}`, () => {
       const r = room();
-      r.set(pressure, wheel);
+      r.set(pressure, wheel, popping);
       r.tapLever();
       expect(r.played).toContain("deny");
       expect(r.notes).toEqual(want);
@@ -128,11 +136,11 @@ describe("a refused lever shows why", () => {
     expect(r.view.cue).toEqual({ over: 0, under: 0, open: 0 });
   });
 
-  for (const [name, pressure, wheel, part] of [
-    ["needle shakes", 1.12, 0, "needle"],
-    ["gauge band flashes", 1.12, 0, "glow"],
-    ["gauge under stretch pulses", 0.4, 0, "glow"],
-    ["valve wheel pulses", 1.0, TURNS, "glow"],
+  for (const [name, pressure, wheel, popping, part] of [
+    ["needle shakes", VENT_TO, 0, true, "needle"],
+    ["gauge band flashes", VENT_TO, 0, true, "glow"],
+    ["gauge under stretch pulses", 0.4, 0, false, "glow"],
+    ["valve wheel pulses", 1.0, TURNS, false, "glow"],
   ] as const) {
     it(`the ${name} only without reduced motion, and holds a steady colour with it`, () => {
       for (const calm of [false, true]) {
@@ -140,6 +148,7 @@ describe("a refused lever shows why", () => {
         r.set(pressure, wheel);
         for (let t = 0; t < 2; t += 1 / 60) r.view.update(1 / 60, t);
         const idle = cueParts(r.scene)[part];
+        r.set(pressure, wheel, popping);
         r.tapLever();
         r.view.update(1 / 60, 2.11);
         const a = cueParts(r.scene)[part];
@@ -193,7 +202,7 @@ describe("an over refusal points at the relief valve", () => {
         [1.0, TURNS, false],
       ] as const) {
         const r = room({ calm });
-        r.set(pressure, wheel);
+        r.set(pressure, wheel, over);
         r.view.update(1 / 60, 0);
         const quiet = rim(r.scene);
         r.tapLever();
@@ -214,34 +223,31 @@ describe("an over refusal points at the relief valve", () => {
     });
   }
 
-  it("keeps the relief valve softly lit while the pressure is over the band with the valve shut, until it is back in the band", () => {
+  it("a shut room at the top of the gauge never sits over the band: the relief pops, vents to the floor and the lamp goes green, with the relief valve dark again", () => {
     const r = room();
     r.set(1.12, 0);
     r.view.update(1 / 60, 0);
-    expect(r.view.relief).toBeGreaterThan(0);
-    expect(r.view.relief).toBeLessThan(1);
-    expect(reliefRing(r.scene).visible).toBe(true);
-    expect(rim(r.scene)).toBe(0);
-    r.set(1.0, 0);
-    r.view.update(1 / 60, 0.1);
+    expect(r.view.model.state).toBe("equal");
+    expect(r.view.relief).toBe(0);
+    r.set(1.14, 0);
+    const events: number[] = [];
+    for (let t = 0; t < 4; t += 1 / 60) {
+      r.view.update(1 / 60, t);
+      events.push(r.view.model.relief);
+    }
+    expect(Math.max(...events)).toBeGreaterThan(0);
+    expect(r.played).toContain("relief");
+    expect(r.view.model.pressure).toBeCloseTo(VENT_TO, 6);
+    expect(r.view.model.state).toBe("equal");
     expect(r.view.relief).toBe(0);
     expect(reliefRing(r.scene).visible).toBe(false);
-    r.set(1.1149, 0);
-    r.view.update(1 / 60, 0.15);
-    expect(r.view.relief).toBe(0);
-    r.set(1.12, TURNS);
-    r.view.update(1 / 60, 0.2);
-    expect(r.view.relief).toBe(0);
   });
 
-  for (const [name, tap] of [
-    ["after an over refusal", true],
-    ["while over the band with the valve shut", false],
-  ] as const) {
+  for (const [name, tap] of [["after an over refusal", true]] as const) {
     it(`the relief valve ${name} pulses only without reduced motion`, () => {
       for (const calm of [false, true]) {
         const r = room({ calm });
-        r.set(1.12, 0);
+        r.set(1.12, 0, true);
         if (tap) r.tapLever();
         r.view.update(1 / 60, 0.11);
         const ring = reliefRing(r.scene);

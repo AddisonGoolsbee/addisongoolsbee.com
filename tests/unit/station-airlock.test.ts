@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BAND, createAirlock, inBand, refusals, RELIEF_AT, SHUT, stepAirlock, TURNS, VENT_TO, type Airlock, type AirlockEvent } from "../../src/worlds/station/airlock";
+import { BAND, createAirlock, inBand, RELIEF_AT, SHUT, stepAirlock, TURNS, VENT_TO, type Airlock, type AirlockEvent } from "../../src/worlds/station/airlock";
 
 function run(a: Airlock, seconds: number, input: { torque: number; lever: number | null }) {
   const events: AirlockEvent[] = [];
@@ -86,54 +86,49 @@ describe("the airlock", () => {
     expect(a.pressure).toBeLessThan(RELIEF_AT + 0.02);
   });
 
-  it("never vents below the band, so shutting the valve at any point of a relief cycle ends equal or over, never under", () => {
+  it("shutting the valve at any point of a relief cycle ends equal, never under or over", () => {
     for (let k = 0; k < 40; k++) {
       const a = createAirlock();
       turnTo(a, 1, 60 + k * 0.1);
       turnTo(a, 0, 3);
       expect(a.pressure).toBeGreaterThanOrEqual(BAND[0]);
-      if (a.pressure <= BAND[1]) expect(a.state).toBe("equal");
+      expect(a.state).toBe("equal");
     }
   });
 
-  it("counts the band by what the gauge reads, so anything that reads 0.94 to 1.11 is in it", () => {
-    for (let p = 0.92; p <= 1.14; p += 1e-5) {
+  it.each([0.9351, 0.94, 1.06, 1.1, 1.11, 1.1104, 1.12, 1.1299, 1.13, 1.134])("a shut at %f, reading the band on the gauge, ends equal and lets the lever through", (p) => {
+    const a = createAirlock();
+    a.pressure = p;
+    run(a, 3, { torque: 0, lever: null });
+    expect(a.state).toBe("equal");
+    expect(run(a, 0.1, { torque: 0, lever: 1 })).toContain("latch");
+  });
+
+  it("counts the band by what the gauge reads, so anything that reads 0.94 to 1.13 is in it", () => {
+    for (let p = 0.92; p <= 1.15; p += 1e-5) {
       const reads = Number(p.toFixed(2));
       expect(inBand(p), `${p} reads ${p.toFixed(2)}`).toBe(reads >= BAND[0] && reads <= BAND[1]);
     }
   });
 
-  for (const p of [0.9351, 1.1104, 1.1149]) {
-    it(`a shut room at ${p}, which reads ${p.toFixed(2)}, goes equal and opens`, () => {
-      const a = createAirlock();
-      Object.assign(a, { pressure: p, wheel: 0 });
-      run(a, 0.1, { torque: 0, lever: null });
-      expect(a.state).toBe("equal");
-      run(a, 0.5, { torque: 0, lever: 1 });
-      expect(a.state).toBe("unbolting");
-    });
-  }
-
-  it("a shut room that reads 1.12 holds still, refuses as over, and goes equal on a relief push", () => {
+  it("a shut at 0.93 stays under the band and refuses the lever", () => {
     const a = createAirlock();
-    Object.assign(a, { pressure: 1.1151, wheel: 0 });
-    const events = run(a, 120, { torque: 0, lever: null });
-    expect(a.pressure).toBe(1.1151);
-    expect(events).not.toContain("relief");
-    expect(refusals(a)).toEqual(["over"]);
-    expect(run(a, 0.5, { torque: 0, lever: 1 })).toContain("deny");
-    a.relief = 0.5;
-    run(a, 1, { torque: 0, lever: null });
-    expect(a.pressure).toBe(VENT_TO);
-    expect(a.state).toBe("equal");
+    a.pressure = 0.93;
+    run(a, 3, { torque: 0, lever: null });
+    expect(a.state).toBe("filling");
+    expect(run(a, 0.1, { torque: 0, lever: 1 })).toContain("deny");
   });
 
-  it("a shut room that reads 0.93 refuses as under", () => {
+  it("refuses a pull while the relief is popping, then goes equal once it has vented", () => {
     const a = createAirlock();
-    Object.assign(a, { pressure: 0.9349, wheel: 0 });
-    run(a, 0.1, { torque: 0, lever: null });
+    a.pressure = 1.135;
+    const events = run(a, 1 / 60, { torque: 0, lever: null });
+    expect(events).toContain("relief");
     expect(a.state).toBe("filling");
-    expect(refusals(a)).toEqual(["under"]);
+    expect(run(a, 0.1, { torque: 0, lever: 1 })).toContain("deny");
+    run(a, 2, { torque: 0, lever: null });
+    expect(a.pressure).toBe(VENT_TO);
+    expect(a.state).toBe("equal");
   });
 
   it("a relief pop with the valve shut leaves the room in the band", () => {

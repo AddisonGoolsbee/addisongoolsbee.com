@@ -108,8 +108,10 @@ async function touchCircle(page: Page, r: number, clockwise: boolean) {
   await cdp.detach();
 }
 
-async function click(page: Page) {
+async function click(page: Page, ready?: () => boolean, prime?: () => Promise<unknown>) {
   const cdp = await page.context().newCDPSession(page);
+  await prime?.();
+  if (ready) await page.waitForFunction(ready, null, { polling: "raf", timeout: 300_000 });
   const v = page.viewportSize()!;
   const at = { x: v.width / 2, y: v.height / 2, button: "left" as const, clickCount: 1 };
   // page.mouse.up waits for the down to be handled; a hand doesn't.
@@ -448,9 +450,11 @@ test.describe("station airlock refusals", () => {
     expect(await lit()).toMatchObject({ over: false, open: true });
     await shoot("open");
 
-    await atLever();
-    await call(page, "airlock", 1.116, valve);
-    await click(page);
+    const popping = () => (window.__station as unknown as { state(): { venting: boolean } }).state().venting;
+    for (let i = 0; i < 6 && (await count()).over === 0; i++) {
+      await atLever();
+      await click(page, popping, () => call(page, "airlock", 1.135, valve));
+    }
     const overOpen = await count();
     expect(overOpen.over).toBe(1);
     expect(await lit()).toMatchObject({ over: true, open: true });
@@ -462,27 +466,21 @@ test.describe("station airlock refusals", () => {
     await drag(page, 260, 0);
     await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
     await pressureIn(page, 0, 2);
-    await call(page, "airlock", 1.116, 0);
-    await expect(station(page)).toHaveAttribute("data-airlock", "filling");
-    expect((await state()).relief).toBeGreaterThan(0);
-    expect((await state()).relief).toBeLessThan(1);
-
-    await atLever();
-    await click(page);
-    expect(await count()).toEqual({ ...overOpen, over: 2 });
-    expect(await lit()).toEqual({ over: true, under: false, open: false });
-    await expect.poll(async () => (await state()).relief).toBe(1);
-    await shoot("over");
-    expect((await state()).relief).toBeGreaterThan(0);
-    await shoot("relief", [0.3, 0, 2.6], [1.0, 2.62, 4.2]);
+    await call(page, "airlock", 1.128, 0);
+    await within(page, "a shut at the top of the gauge goes equal", airlock("equal"), RIDE_FRAMES);
+    expect((await state()).pressure).toBeCloseTo(1.128, 6);
+    expect((await state()).relief).toBe(0);
+    await shoot("equal-high");
 
     await aim(page, [0.6, 0, 3.7], "airlock-relief", [1.0, 2.62, 4.2]);
     await page.mouse.down();
-    await page.evaluate(() => {
+    const vented = await page.evaluate(() => {
       for (let i = 1; i <= 3; i++) dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: innerWidth / 2, clientY: innerHeight / 2 - i * 40, movementX: 0, movementY: -40 }));
+      return (window.__station as unknown as { state(): { venting: boolean } }).state().venting;
     });
     await page.mouse.up();
-    await within(page, "the relief valve bleeds the airlock into the band", airlock("equal"), RIDE_FRAMES);
+    expect(vented).toBe(true);
+    await within(page, "the pushed relief valve vents to the floor and the lamp comes back green", async () => (await airlock("equal")()) && Math.abs((await state()).pressure - 1.06) < 1e-6, RIDE_FRAMES);
     expect((await state()).relief).toBe(0);
 
     await atLever();
@@ -597,7 +595,7 @@ test.describe("station airlock hints", () => {
     await within(page, "the airlock settles at equal", airlock(page, "equal"), RIDE_FRAMES);
     const { pressure } = await state();
     expect(pressure).toBeGreaterThanOrEqual(0.935);
-    expect(pressure).toBeLessThanOrEqual(1.115);
+    expect(pressure).toBeLessThanOrEqual(1.135);
     await frames(page, 90);
     expect((await state()).wheel).toBeLessThanOrEqual(0.15);
     expect((await state()).pressure).toBeCloseTo(pressure, 6);
