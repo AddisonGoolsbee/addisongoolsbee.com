@@ -988,7 +988,7 @@ async function arrivalLight(page: Page) {
     for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k] / 25;
     return sum;
   }, [shot, x, y] as const);
-  const title = await page.getByText("the moon", { exact: true }).boundingBox();
+  const title = await page.getByText("population: you", { exact: true }).boundingBox();
   return { x, y, rgb, title };
 }
 
@@ -998,7 +998,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
   test.describe(`the guide lights at ${size.width}px`, () => {
     test.use({ viewport: size });
 
-    test("with the lighthouse word, the first violet light is in the arrival view without turning, clear of the title", async ({ page }) => {
+    test("with the lighthouse word, the first violet light is in the arrival view without turning, clear of the arrival line", async ({ page }) => {
       const { x, y, rgb, title } = await arrivalLight(page);
       expect(x).toBeGreaterThan(0);
       expect(x).toBeLessThan(size.width);
