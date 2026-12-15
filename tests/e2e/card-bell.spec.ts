@@ -59,17 +59,35 @@ async function touchKnock(page: Page) {
   await finger("touchEnd", off.x, off.y);
 }
 
+async function rests(page: Page) {
+  let y = 0;
+  await expect
+    .poll(
+      async () => {
+        const a = (await bell(page).boundingBox())!.y;
+        await page.waitForTimeout(300);
+        y = (await bell(page).boundingBox())!.y;
+        return Math.abs(y - a);
+      },
+      { timeout: 15_000 },
+    )
+    .toBeLessThan(1);
+  return y;
+}
+
 const flightEnd = (page: Page) =>
   page.evaluate(
     () =>
-      new Promise<{ x: number; y: number } | null>((done) => {
-        let last: { x: number; y: number } | null = null;
+      new Promise<number | null>((done) => {
+        let gap: number | null = null;
         const tick = () => {
           const el = document.querySelector<HTMLElement>('[data-testid="card-bell"]');
-          if (!el) return done(last);
-          if (el.hasAttribute("data-flying")) {
+          if (!el) return done(gap);
+          const pouch = document.querySelector('[data-testid="pocket"]')?.shadowRoot?.querySelector('[data-testid="pocket-pouch"]');
+          if (el.hasAttribute("data-flying") && pouch) {
             const r = el.getBoundingClientRect();
-            last = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+            const p = pouch.getBoundingClientRect();
+            gap = Math.hypot(r.x + r.width / 2 - (p.x + p.width / 2), r.y + r.height / 2 - (p.y + p.height / 2));
           }
           requestAnimationFrame(tick);
         };
@@ -92,7 +110,7 @@ test.describe("desktop", () => {
     expect(top).not.toBe("card-bell");
   });
 
-  test("the first knock from the moon drops it out from behind the card, ringing, and it lands in the pocket for good", async ({ page }) => {
+  test("the first knock from the moon drops it out from behind the card, ringing, and it waits there, even across a reload, until clicked into the pocket", async ({ page }) => {
     test.setTimeout(90_000);
     await ready(page);
     expect(await knockLoose(page)).toBe(1);
@@ -113,7 +131,25 @@ test.describe("desktop", () => {
         { intervals: [50], timeout: 10_000 },
       )
       .toBe(true);
-    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /service-bell/, { timeout: 15_000 });
+    const rest = await rests(page);
+    await page.waitForTimeout(1500);
+    await expect(bell(page)).toHaveAttribute("data-loose", "");
+    expect(Math.abs((await bell(page).boundingBox())!.y - rest)).toBeLessThan(2);
+    expect(await page.evaluate(() => (window as unknown as { __pocket: { found(id: string): boolean } }).__pocket.found("service-bell"))).toBe(false);
+
+    await page.reload();
+    await expect(page.getByTestId("blurb")).toBeVisible();
+    await waitForEntrance(page);
+    await expect(bell(page)).toHaveAttribute("data-loose", "");
+    await expect(bell(page)).toHaveAttribute("data-model", "3d");
+    await expect(bell(page)).not.toHaveClass(/invisible/);
+    expect((await bell(page).boundingBox())!.y).toBeGreaterThan(card.y + card.height);
+    await rests(page);
+
+    const gap = flightEnd(page);
+    await bell(page).click();
+    expect(await gap).toBeLessThan(24);
+    await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /service-bell/);
     await expect(bell(page)).toHaveCount(0);
     await page.getByTestId("pocket-pouch").click();
     await expect(page.getByTestId("pocket-item-service-bell")).toBeVisible();
@@ -127,16 +163,17 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, access: "none" });
 
-  test("one touch knock drops it, and it flies onto the pouch as the pouch first turns up", async ({ page }) => {
+  test("one touch knock drops it, and it waits where it lands until tapped, then flies onto the pouch as the pouch first turns up", async ({ page }) => {
     test.setTimeout(90_000);
     await ready(page);
     await touchKnock(page);
     await expect(bell(page)).toHaveAttribute("data-loose", "");
-    const end = await flightEnd(page);
+    await rests(page);
+    await expect(page.getByTestId("pocket")).toHaveCount(0);
+    const gap = flightEnd(page);
+    await bell(page).tap();
+    expect(await gap).toBeLessThan(24);
     await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /service-bell/);
-    const pouch = await center(page.getByTestId("pocket-pouch"));
-    expect(end).not.toBeNull();
-    expect(Math.hypot(end!.x - pouch.x, end!.y - pouch.y)).toBeLessThan(24);
     await page.getByTestId("pocket-pouch").tap();
     await expect(page.getByTestId("pocket-item-service-bell")).toBeVisible();
   });
