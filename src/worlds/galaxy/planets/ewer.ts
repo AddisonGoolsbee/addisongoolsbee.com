@@ -88,33 +88,47 @@ const HANDLE = (
 ).map(([rho, y]): [number, number] => [rho * S, y * S]);
 const GRIP = 0.6 * S;
 const basis = (up: Vector3, along: Vector3) => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(along).normalize(), up, along));
+export const RISE = 24;
+
+const handlePoint = ([rho, y]: [number, number]) => C.clone().addScaledVector(AXIS, y).addScaledVector(around(90, HANDLE_AZ), rho);
+const CURVE = new CatmullRomCurve3(HANDLE.map(handlePoint));
+
+export const DECK = { lift: 0.12, back: 1.6, segs: 12, wide: 2.4, thick: 0.3, curb: 0.6, rail: 0.22 };
+export const onHandle = (t: number, side = 0): Spot => {
+  const c = CURVE.getPoint(t);
+  const along = CURVE.getTangent(t);
+  const up = c.clone().sub(C).projectOnPlane(along).normalize();
+  return { at: c.addScaledVector(up, GRIP + DECK.lift).addScaledVector(up.clone().cross(along).normalize(), side), up };
+};
+export const handleTop = (i: number) => onHandle(i / (HANDLE.length - 1));
+const alongAt = (t: number) => CURVE.getTangent(t);
+
 const SHELF = { polar: 98, high: 0.65, long: 2.6, wide: 2.4, deep: 1.4, lip: 0.22, rim: 0.16 };
 const shelfUp = around(SHELF.polar, HANDLE_AZ);
 export const SHELF_TOP = lift(ground(shelfUp), SHELF.high);
 const shelfTurn = basis(shelfUp, around(SHELF.polar + 90, HANDLE_AZ));
 export const SHELF_STEP = [-1, 1].map((x): Spot => ({ at: new Vector3(x * (SHELF.wide / 2 - 0.4), 0, -SHELF.long / 2 + 0.35).applyQuaternion(shelfTurn).add(SHELF_TOP.at), up: shelfUp.clone() }));
-export const RISE = 24;
+const DECK_TO = 0.8;
 
-const handlePoint = ([rho, y]: [number, number]) => C.clone().addScaledVector(AXIS, y).addScaledVector(around(90, HANDLE_AZ), rho);
-
-export const handleTop = (i: number): Spot => {
-  const p = handlePoint(HANDLE[i]);
-  const up = p.clone().sub(C).normalize();
-  return { at: p.addScaledVector(up, GRIP), up };
+export const deckPoints = () => [onHandle(0).at.addScaledVector(alongAt(0), -DECK.back), ...Array.from({ length: DECK.segs + 1 }, (_, k) => onHandle((DECK_TO * k) / DECK.segs).at)];
+export const deckSpans = () => {
+  const pts = deckPoints();
+  return pts.slice(1).map((q, k) => {
+    const p = pts[k];
+    const along = q.clone().sub(p);
+    const length = along.length();
+    along.divideScalar(length);
+    const up = p.clone().add(q).multiplyScalar(0.5).sub(C).projectOnPlane(along).normalize();
+    return { mid: p.clone().add(q).multiplyScalar(0.5), along, up, length, turn: basis(up, along) };
+  });
 };
 
-const handleCurve = () => new CatmullRomCurve3(HANDLE.map(handlePoint));
-export const TRAIL = { pairs: 7, from: 0.03, to: 4 / (HANDLE.length - 1), spread: 35, rest: 0.72 };
-export const onHandle = (t: number, spread = 0): Spot => {
-  const curve = handleCurve();
-  const c = curve.getPoint(t);
-  const along = curve.getTangent(t);
-  const top = c.clone().sub(C).projectOnPlane(along).normalize();
-  const up = top.clone().multiplyScalar(Math.cos(spread * DEG)).addScaledVector(along.clone().cross(top).normalize(), Math.sin(spread * DEG));
-  return { at: c.addScaledVector(up, GRIP), up };
+export const TRAIL = { pairs: 7, from: 0.03, to: DECK_TO - 0.02, rest: 0.6 };
+const railTop = (t: number, side: number): Spot => {
+  const s = onHandle(t, side * (DECK.wide / 2 - DECK.rail / 2));
+  return { at: s.at.addScaledVector(s.up, DECK.curb), up: s.up };
 };
-export const handleTrail = () =>
-  Array.from({ length: TRAIL.pairs }, (_, k) => TRAIL.from + ((TRAIL.to - TRAIL.from) * k) / (TRAIL.pairs - 1)).flatMap((t) => [onHandle(t, -TRAIL.spread), onHandle(t, TRAIL.spread)]);
+export const handleTrail = () => Array.from({ length: TRAIL.pairs }, (_, k) => TRAIL.from + ((TRAIL.to - TRAIL.from) * k) / (TRAIL.pairs - 1)).flatMap((t) => [railTop(t, -1), railTop(t, 1)]);
 
 const X = new Vector3(1, 0, 0);
 export const DRUM = { inner: 5.5, outer: 6.5, back: 0.8, length: 9, ring: 1.5, deck: 0.3, staves: 16, omega: 0.4, calm: 0.28, spin: 2.19, box: 4.8, axle: 0.45, axleReach: 1.4, rails: 3, railHigh: 0.6 };
@@ -260,15 +274,28 @@ export const ewer: Planet = {
     });
 
     const points = HANDLE.map(handlePoint);
-    b.add(shaded(b.kit, new TubeGeometry(handleCurve(), 14, GRIP, 6, false), "moon", 0.06));
-    const dusk = toon("dusk");
-    lampTrail(b, handleTrail(), "gold", dusk);
-    lampTrail(b, SHELF_STEP, "gold", dusk, 1.7);
+    b.add(shaded(b.kit, new TubeGeometry(CURVE, 14, GRIP, 6, false), "moon", 0.06));
     for (let i = 0; i + 1 < points.length; i++) {
       const along = points[i + 1].clone().sub(points[i]);
       const length = along.length();
       b.still(capsule(GRIP, length + GRIP * 2), points[i].clone().add(points[i + 1]).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(Y, along.normalize()));
     }
+    const plank = (w: number, h: number, l: number, at: Vector3, turn: Quaternion, tint: string) => {
+      b.still(box(w, h, l), at, turn, { friction: 0.95 });
+      const m = shaded(b.kit, new BoxGeometry(w, h, l), tint, 0.05);
+      m.position.copy(at);
+      m.quaternion.copy(turn);
+      b.add(m);
+    };
+    for (const span of deckSpans()) {
+      const long = span.length + 0.12;
+      const side = span.up.clone().cross(span.along).normalize();
+      plank(DECK.wide, DECK.thick, long, span.mid.clone().addScaledVector(span.up, -DECK.thick / 2), span.turn, "paper-dim");
+      for (const k of [-1, 1]) plank(DECK.rail, DECK.curb, long, span.mid.clone().addScaledVector(span.up, DECK.curb / 2).addScaledVector(side, k * (DECK.wide / 2 - DECK.rail / 2)), span.turn, "gold-deep");
+    }
+    const dusk = toon("dusk");
+    lampTrail(b, handleTrail(), "gold", dusk);
+    lampTrail(b, SHELF_STEP, "gold", dusk, 1.7);
 
     const spoutUp = around(SPOUT.polar, SPOUT.az);
     const spoutAlong = around(SPOUT.polar + 90, SPOUT.az);
@@ -306,7 +333,7 @@ export const ewer: Planet = {
     b.beacon("ewer", "Ewer", DRUM_SPOTS.lamp);
     b.glint(DRUM_SPOTS.rim);
     b.glint(handleTop(4));
-    b.checkpoint(ground(around(22, 250)), handleTop(1).at);
+    b.checkpoint(ground(around(19, HANDLE_AZ)), handleTop(1).at);
     b.glint(handleTop(2));
     b.glint(ground(around(95, SPOUT.az)));
     b.glint(ground(around(118, 165)));
