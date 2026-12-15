@@ -201,6 +201,42 @@ describe("Divot's putt line", () => {
     }
   });
 
+  it("counts a double jump whose first press lands on the very step the gnome touches down beside the ball", () => {
+    const place = () => {
+      const s = setup();
+      const ball = vec("49.49 36.02 16.12");
+      s.ball.teleport(ball, s.ball.quaternion);
+      s.tick({}, 60);
+      const up = ball.clone().sub(DIVOT.center).normalize();
+      const side = vec("50.4 35.6 15.1").sub(ball).projectOnPlane(up).normalize();
+      const at = ball.clone().addScaledVector(side, 0.9).sub(DIVOT.center).setLength(DIVOT.radius).add(DIVOT.center);
+      const gnomeUp = at.clone().sub(DIVOT.center).normalize();
+      s.runtime.land({ at, up: gnomeUp });
+      s.tick({}, 40);
+      s.character.teleport(at.clone().addScaledVector(gnomeUp, 1.5), gnomeUp);
+      s.tick();
+      return s;
+    };
+    const trial = place();
+    let fall = 0;
+    while (!trial.character.grounded && fall < 120) {
+      trial.tick();
+      fall++;
+    }
+    expect(fall).toBeGreaterThan(3);
+    expect(fall).toBeLessThan(120);
+    const s = place();
+    s.tick({}, fall - 1);
+    expect(s.character.grounded).toBe(false);
+    const putts = Number(s.status().divotPutts);
+    const jumps = s.character.jumps;
+    s.tick({ jump: true }, 13);
+    expect(s.character.jumps, "the press on the landing step jumped").toBe(jumps + 1);
+    s.tick({}, 3);
+    s.tick({ jump: true }, 3);
+    expect(Number(s.status().divotPutts)).toBe(putts + 1);
+  });
+
   it("bounces off the sign post where the ball does", () => {
     const s = setup();
     aim(s, signSpot().at);

@@ -252,12 +252,14 @@ export const divot: Planet = {
       const height = rel.dot(b.character.up);
       return height < HIT.hover && rel.projectOnPlane(b.character.up).length() < HIT.reach;
     };
+    const lookDown = new Vector3();
+    const ballUp = new Vector3();
+    const surface = (p: Vector3, up: Vector3, lift: number) =>
+      b.world.raycast(lookDown.copy(p).addScaledVector(up, lift), scratch.copy(up).negate(), lift + HIT.stand, (s) => s === planet.body || s === plate.body)?.body ?? null;
     const besideBall = () => {
       const c = b.character;
-      if (!c.grounded || !c.ground) return false;
-      const down = b.world.gravityAt(ball.position, scratch).normalize();
-      const under = b.world.raycast(ball.position, down, BALL.radius + HIT.stand, (s) => s === planet.body || s === plate.body);
-      if (under?.body !== c.ground.body) return false;
+      const under = surface(ball.position, b.world.gravityAt(ball.position, ballUp).negate().normalize(), 0);
+      if (!under || surface(c.feet, c.up, HIT.stand) !== under) return false;
       const height = scratch.copy(c.feet).sub(ball.position).dot(c.up) + BALL.radius;
       return Math.abs(height) < HIT.stand && reach();
     };
@@ -266,7 +268,7 @@ export const divot: Planet = {
     const ready = () => (b.character.grounded ? standing : takeoff && reach());
     const off = b.moves.on((e) => {
       const from = takeoff;
-      takeoff = e.kind === "jump" && standing;
+      takeoff = e.kind === "jump" && besideBall();
       if (sinking >= 0 || back >= 0) return;
       if (e.kind === "spin" && from && reach()) strike(HIT.spin, b.character.heading(new Vector3()));
       if (e.kind === "slam" && ball.position.distanceTo(b.character.feet) < HIT.reach + 0.3) strike(HIT.pound, ball.position.clone().sub(e.point));
@@ -321,7 +323,7 @@ export const divot: Planet = {
     let now = 0;
     b.step(({ h, t }) => {
       now = t;
-      standing = besideBall();
+      standing = b.character.grounded && besideBall();
       gate.drive(gateAt(t, gatePos), gateQ, h);
       const shut = gateShut(t);
       const lit = lampsLit(t, lamps.length);
