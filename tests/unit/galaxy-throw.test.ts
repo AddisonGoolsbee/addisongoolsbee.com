@@ -298,6 +298,34 @@ describe("throw lock on Tick's gallery cup", () => {
     expect(out.filter((o) => o.includes("missed"))).toEqual([]);
   });
 
+  it("never goes gold from behind the tower, where the arc runs through the tower, and every gold throw round the tower lands on the plate", () => {
+    const s = setup();
+    const hand = holder(s);
+    const aim = createThrowAim(s.world, s.character, hand.grabber, cupTarget);
+    ready(s, hand, spotOut(3, 3.53), -6);
+    plan(aim, hand, s);
+    expect(aim.locked).toBeNull();
+    const wrong: string[] = [];
+    let gold = 0;
+    for (const az of [1.6, 2.4, 3.1, 3.9, 4.7])
+      for (const distance of [3, 4, 5])
+        for (const pitch of [-6, 0, 6]) {
+          s.runtime.resetPlanet("tick");
+          const { tiny } = ready(s, hand, spotOut(distance, az), pitch);
+          const v = plan(aim, hand, s);
+          if (!aim.locked) {
+            hand.grabber.release();
+            continue;
+          }
+          gold++;
+          hand.grabber.throw(hand.dir, s.character.up, v);
+          const hit = firstTouch(s, tiny, aim.arc.time + 0.5);
+          if (!hit || !onPlate(hit)) wrong.push(`az ${az} ${distance} m pitch ${pitch}`);
+        }
+    console.log(`gold round the back: ${gold}`);
+    expect(wrong).toEqual([]);
+  });
+
   it("keeps a separate lock per held body, so a heavier body never reuses a lighter one's throw", () => {
     const s = setup();
     const hand = holder(s);

@@ -66,10 +66,16 @@ function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number) {
   let enter = 0;
   let exit = max;
   let face = -1;
+  let nearest = 0;
+  let least = -Infinity;
   for (let f = 0; f < b.worldNormals.length; f++) {
     const n = b.worldNormals[f];
     const denom = n.dot(d);
     const dist = n.dot(o) - b.worldOffsets[f] - r;
+    if (dist > least) {
+      least = dist;
+      nearest = f;
+    }
     if (Math.abs(denom) < 1e-12) {
       if (dist > 0) return null;
       continue;
@@ -83,9 +89,21 @@ function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number) {
     } else if (t < exit) exit = t;
     if (enter > exit) return null;
   }
-  if (face < 0) return null;
+  if (face < 0) {
+    if (b.worldNormals[nearest].dot(d) >= 0) return null;
+    normal.copy(b.worldNormals[nearest]);
+    return 0;
+  }
   normal.copy(b.worldNormals[face]);
   return enter;
+}
+
+function inward(o: Vector3, d: Vector3, radius: number) {
+  e.subVectors(P1, P0);
+  const length = e.lengthSq();
+  const k = length > 1e-12 ? Math.min(1, Math.max(0, w.subVectors(o, P0).dot(e) / length)) : 0;
+  w.copy(o).sub(P0).addScaledVector(e, -k);
+  return w.lengthSq() < radius * radius && w.dot(d) < 0;
 }
 
 const A = new Vector3();
@@ -194,6 +212,7 @@ function sweep(o: Vector3, d: Vector3, max: number, r: number) {
     else {
       segment(b, P0, P1);
       t = s.type === "sphere" ? raySphere(o, d, b.position, s.radius + r) : rayCapsule(o, d, P0, P1, s.radius + r);
+      if (t === null && inward(o, d, s.radius + r)) t = 0;
       if (t !== null && t <= best) {
         c.copy(o).addScaledVector(d, t);
         const axis = P1.sub(P0);
