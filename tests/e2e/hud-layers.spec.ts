@@ -55,28 +55,46 @@ for (const [label, device] of [
 test.describe("a phone", () => {
   test.use(phone);
 
-  test("an open jukebox sits above the clap confetti", async ({ page }) => {
+  for (const [name, button, open] of [
+    ["jukebox", "jukebox", "jukebox-panel"],
+    ["pocket", "pocket-pouch", "pocket-panel"],
+  ] as const) {
+    test(`an open ${name} sits above the clap confetti`, async ({ page }) => {
+      await seed(page, 6_553_600);
+      await openHome(page);
+      const clap = page.locator("[data-high-five]");
+      const claps = async () => {
+        for (let i = 0; i < 8; i++) {
+          await clap.press("Enter");
+          await page.waitForTimeout(60);
+        }
+      };
+      await claps();
+      await page.waitForTimeout(1_000);
+      await page.keyboard.press("Escape");
+      await page.getByTestId(button).click();
+      const panel = page.getByTestId(open);
+      await expect(panel).toBeVisible();
+      await claps();
+      await expect(panel).toBeVisible();
+      const confetti = page.getByTestId("high-five-confetti");
+      await expect.poll(async () => Number(await confetti.getAttribute("data-pieces"))).toBeGreaterThan(0);
+      const z = (el: Element) => Number(getComputedStyle(el).zIndex);
+      expect(await panel.evaluate(z)).toBeGreaterThan(await confetti.evaluate(z));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-confetti-phone.png` });
+    });
+  }
+
+  test("the pocket and the jukebox never stay open together", async ({ page }) => {
     await seed(page, 6_553_600);
     await openHome(page);
-    const clap = page.locator("[data-high-five]");
-    const claps = async () => {
-      for (let i = 0; i < 8; i++) {
-        await clap.press("Enter");
-        await page.waitForTimeout(60);
-      }
-    };
-    await claps();
-    await page.waitForTimeout(1_000);
-    await page.keyboard.press("Escape");
     await page.getByTestId("jukebox").click();
-    const panel = page.getByTestId("jukebox-panel");
-    await expect(panel).toBeVisible();
-    await claps();
-    await expect(panel).toBeVisible();
-    const confetti = page.getByTestId("high-five-confetti");
-    await expect.poll(async () => Number(await confetti.getAttribute("data-pieces"))).toBeGreaterThan(0);
-    const z = (el: Element) => Number(getComputedStyle(el).zIndex);
-    expect(await panel.evaluate(z)).toBeGreaterThan(await confetti.evaluate(z));
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/jukebox-confetti-phone.png` });
+    await expect(page.getByTestId("jukebox-panel")).toBeVisible();
+    await page.getByTestId("pocket-pouch").click();
+    await expect(page.getByTestId("pocket-panel")).toBeVisible();
+    await expect(page.getByTestId("jukebox-panel")).toHaveCount(0);
+    await page.getByTestId("jukebox").click();
+    await expect(page.getByTestId("jukebox-panel")).toBeVisible();
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
   });
 });
