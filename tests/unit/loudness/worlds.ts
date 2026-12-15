@@ -138,9 +138,14 @@ const STATION: [Cue, Category][] = [
   ["beep", "tick"],
   ["spin", "feedback"],
   ["launch", "event"],
+  ["over", "feedback"],
+  ["under", "feedback"],
+  ["open", "feedback"],
 ];
 const stationEntries: Entry[] = [
   ...STATION.map(([c, k]) => stationOf(c, k, (s) => s.play(c, 1))),
+  stationOf("deny then over and open", "feedback", (s) => ["deny", "over", "open"].forEach((c) => s.play(c as Cue, 1))),
+  stationOf("deny then under and open", "feedback", (s) => ["deny", "under", "open"].forEach((c) => s.play(c as Cue, 1))),
   stationOf("hiss", "ambience", (s) => s.setHiss(1), 4),
   stationOf("hum", "ambience", (s) => s.setHum(1), 4),
 ];

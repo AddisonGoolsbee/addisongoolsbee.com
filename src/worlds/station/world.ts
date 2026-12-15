@@ -239,7 +239,7 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
   const airlock = createAirlockView(scene, progress.airlock, {
     play,
     hiss: (l, p) => sound.setHiss(l, p),
-    note: (name) => (noted[name] = (noted[name] ?? 0) + 1),
+    note: (name) => ((noted[name] = (noted[name] ?? 0) + 1), play(name.slice("airlock:".length) as Parameters<typeof play>[0])),
     calm,
     opened: () => {
       progress.airlock = true;
