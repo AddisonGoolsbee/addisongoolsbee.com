@@ -240,6 +240,45 @@ describe("throw lock on Tick's gallery cup", () => {
     expect(out.filter((o) => o.includes("missed"))).toEqual([]);
   });
 
+  it("lands every gold throw at the edge of the lock's range walking out to either side of the cup", () => {
+    const s = setup();
+    const hand = holder(s);
+    const aim = createThrowAim(s.world, s.character, hand.grabber, cupTarget);
+    const out: string[] = [];
+    for (const az of [0.25, -0.25, 0.5]) {
+      const walkOut = (frames: number) => {
+        ready(s, hand, spotOut(7.5, az), 0);
+        let gold = -1;
+        for (let f = 0; f < frames; f++) {
+          step(s, hand, -1);
+          plan(aim, hand, s);
+          if (aim.locked) gold = f;
+        }
+        return gold;
+      };
+      const last = walkOut(150);
+      hand.grabber.release();
+      for (const f of [last, last - 1, last - 3, last - 6]) {
+        if (f < 0) continue;
+        walkOut(f);
+        step(s, hand, -1);
+        plan(aim, hand, s);
+        const tiny = hand.grabber.held!;
+        if (!aim.locked) {
+          hand.grabber.release();
+          continue;
+        }
+        const slide = aim.arc.velocity.clone().projectOnPlane(cup.up).length();
+        aim.fire();
+        run(s, 3);
+        out.push(`az ${az} frame ${f}: ${onPlate(tiny.position) ? "in" : "missed"} slide ${slide.toFixed(1)}`);
+      }
+    }
+    console.log(`gold edge throws to the side: ${out.join(", ")}`);
+    expect(out.length).toBeGreaterThanOrEqual(8);
+    expect(out.filter((o) => o.includes("missed"))).toEqual([]);
+  });
+
   it("keeps a separate lock per held body, so a heavier body never reuses a lighter one's throw", () => {
     const s = setup();
     const hand = holder(s);
