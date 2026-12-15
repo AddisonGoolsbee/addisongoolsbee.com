@@ -1,11 +1,11 @@
 export const TURNS = 2.5;
 export const LINE = 1.15;
 export const RELIEF_AT = 1.13;
-export const BAND: [number, number] = [0.94, 1.11];
+export const BAND: [number, number] = [0.94, RELIEF_AT];
+export const EDGE = 0.005;
 export const BOLTS = 4;
 export const SHUT = 0.06;
 export const VENT_TO = 1.06;
-export const EDGE = 0.005;
 
 const FLOW = 0.42;
 const RELIEF_RATE = 0.3;
@@ -57,11 +57,12 @@ export const valve = (a: Airlock) => a.wheel / TURNS;
 export const shut = (a: Airlock) => valve(a) <= SHUT;
 export const flow = (a: Airlock) => (a.state === "open" || shut(a) ? 0 : FLOW * valve(a) * Math.max(0, LINE - a.pressure));
 export const inBand = (p: number) => p >= BAND[0] - EDGE && p <= BAND[1] + EDGE;
-export const steady = (a: Airlock) => inBand(a.pressure) && shut(a);
+export const venting = (a: Airlock) => a.relief > 0;
+export const steady = (a: Airlock) => inBand(a.pressure) && shut(a) && !venting(a);
 
 export function refusals(a: Airlock): Refusal[] {
   const out: Refusal[] = [];
-  if (a.pressure > BAND[1] + EDGE) out.push("over");
+  if (a.pressure > BAND[1] + EDGE || venting(a)) out.push("over");
   else if (a.pressure < BAND[0] - EDGE) out.push("under");
   if (!shut(a)) out.push("open");
   return out;
