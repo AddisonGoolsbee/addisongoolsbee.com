@@ -3,7 +3,7 @@ import { box, probe, sphere, type Body } from "../../../engine/physics3d";
 import { color, faceted } from "../../../engine/style";
 import { orient, shaded, type Kit } from "../kit/art";
 import { disc } from "../kit/d-forms";
-import { arrow, chevron, dot, figure, leap, sign } from "../kit/cues-sign";
+import { SIGN, arrow, chevron, dot, figure, leap, sign } from "../kit/cues-sign";
 import { beside, dir, facing, frame, globe, on, perpendicular, rotateDir, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { ON_BLOOM } from "../kit/runtime";
@@ -118,6 +118,9 @@ export const divot: Planet = {
     const toTee = on(C, R, TEE).at.sub(post.at).projectOnPlane(post.up).applyQuaternion(frame(post.up).invert());
     orient(board.group, post, 0, Math.atan2(toTee.x, toTee.z));
     b.add(board.group);
+    const pole = SIGN.post + SIGN.tall / 2;
+    const postAt = new Vector3(0, pole / 2, -SIGN.deep / 2 - 0.06).applyQuaternion(board.group.quaternion).add(board.group.position);
+    const postBody = b.still(box(0.14, pole, 0.14), postAt, board.group.quaternion);
 
     const glow = (tint: string, opacity: number) => new MeshBasicMaterial({ color: color(tint), transparent: true, opacity, depthWrite: false });
     const under = cupSpot(CUPS.length);
@@ -342,7 +345,7 @@ export const divot: Planet = {
     });
     b.reset(home);
 
-    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), roll });
+    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, postBody, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), reach: new Vector3(GATE.width / 2, GATE.wall + sag / 2, 0.08), roll });
     const line = createPuttView();
     b.add(line.group);
     b.dispose(line.dispose);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Group, Vector3 } from "three";
+import { Group, InstancedMesh, Matrix4, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
@@ -8,14 +8,15 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { GATE, cupSpot, discTee, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
+import { GATE, cupSpot, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
 
-function setup() {
+function setup(steps = 1) {
   const world = new World({ gravity: [] });
+  const scene = new Group();
   const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
   const moves = new Moves(character);
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => p.id === "divot"), lit: new Set(), glints: new Set(), pieces: new Set(), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+  const runtime = createRuntime({ world, scene, kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => p.id === "divot"), lit: new Set(), glints: new Set(), pieces: new Set(), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, sees: () => true, onPiece: () => undefined, onDie: () => undefined });
   const ball = world.bodies.find((b) => b.name === "divot-ball")!;
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const eye = new Vector3();
@@ -23,15 +24,25 @@ function setup() {
     for (let k = 0; k < n; k++) {
       character.input = { ...idle, ...i };
       moves.input(character.input);
-      world.fixedStep();
-      runtime.frame(1 / 60, eye);
+      for (let j = 0; j < steps; j++) world.fixedStep();
+      runtime.frame(steps / 60, eye);
     }
   };
   const status = () => runtime.status();
   runtime.last = "divot";
   runtime.land(standSpot());
   tick({}, 60);
-  return { world, character, runtime, ball, tick, status };
+  const dots = () => {
+    const line = scene.getObjectByName("putt-line")!;
+    const mesh = line.children.find((o) => o instanceof InstancedMesh) as InstancedMesh;
+    const m = new Matrix4();
+    return line.visible ? Array.from({ length: mesh.count }, (_, i) => new Vector3().setFromMatrixPosition((mesh.getMatrixAt(i, m), m))) : [];
+  };
+  const shown = () => {
+    const line = scene.getObjectByName("putt-line")!;
+    return line.visible && line.children.some((o) => (o instanceof InstancedMesh ? o.count > 0 : o.visible));
+  };
+  return { world, character, runtime, ball, tick, status, dots, shown };
 }
 
 type S = ReturnType<typeof setup>;
@@ -166,6 +177,63 @@ describe("Divot's putt line", () => {
       for (let k = 0; k < 180 && !s.character.grounded; k++) s.tick();
       expect(Number(s.status().divotPutts), `second press ${hold} frames after the first`).toBe(putts);
       expect(s.ball.position.distanceTo(tee), `second press ${hold} frames after the first`).toBeLessThan(0.05);
+    }
+  });
+
+  it("bounces off the sign post where the ball does", () => {
+    const s = setup();
+    aim(s, signSpot().at);
+    for (let k = 0; k < 120 && s.status().divotLine !== "rest"; k++) s.tick();
+    const tee = s.ball.position.clone();
+    const r = putt(s);
+    expect(r.line).toBe("rest");
+    expect(r.rest.distanceTo(r.end)).toBeLessThan(0.05);
+    expect(r.rest.distanceTo(signSpot().at)).toBeGreaterThan(0.3);
+    expect(r.rest.distanceTo(tee)).toBeLessThan(signSpot().at.distanceTo(tee));
+  });
+
+  it("never draws the line for an earlier heading, from the frame you turn", () => {
+    const s = setup(2);
+    const up = s.ball.position.clone().sub(DIVOT.center).normalize();
+    for (const a of [0, Math.PI, 1.5, -2.2]) {
+      const d = rotateDir(cupSpot(0).at.sub(s.ball.position).projectOnPlane(up).normalize(), up, a);
+      const c = s.character;
+      c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
+      for (let k = 0; k < 40; k++) {
+        s.tick();
+        const heading = c.heading(new Vector3()).projectOnPlane(up).normalize();
+        const first = s.dots()[0];
+        if (!first) continue;
+        const off = first.clone().sub(s.ball.position).projectOnPlane(up).normalize().angleTo(heading);
+        expect(off, `turned ${a.toFixed(1)} rad, frame ${k}`).toBeLessThan(0.15);
+      }
+    }
+  });
+
+  it("shows the line at every heading while you stand by the ball on the rim cup's mat", () => {
+    const s = setup(2);
+    aim(s, cupSpot(1).at);
+    warm(s);
+    const first = putt(s, () => (s.runtime.t % GATE.period) / GATE.period < 0.01);
+    expect(first.cups).toBe("000");
+    const ball = s.ball.position.clone();
+    expect(ball.distanceTo(cupSpot(1).at)).toBeGreaterThan(1);
+    expect(ball.distanceTo(cupSpot(1).at)).toBeLessThan(1.5);
+    const up = ball.clone().sub(DIVOT.center).normalize();
+    const toCup = cupSpot(1).at.sub(ball).projectOnPlane(up).normalize();
+    const stand = ball.clone().addScaledVector(toCup, -0.7).sub(DIVOT.center).setLength(DIVOT.radius).add(DIVOT.center);
+    s.runtime.land({ at: stand, up: stand.clone().sub(DIVOT.center).normalize() });
+    s.tick({}, 30);
+    const c = s.character;
+    for (const deg of [0, 25, -25, 15, -15, 40, -40]) {
+      const d = rotateDir(toCup, up, (deg * Math.PI) / 180);
+      c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
+      let shown = 0;
+      for (let k = 0; k < 240; k++) {
+        s.tick();
+        if (k >= 10 && s.shown()) shown++;
+      }
+      expect(shown, `${deg} deg`).toBeGreaterThan(225);
     }
   });
 
