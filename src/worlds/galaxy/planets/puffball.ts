@@ -1,6 +1,7 @@
 import { SphereGeometry, Vector3 } from "three";
 import { box, capsule, convex, zone } from "../../../engine/physics3d";
 import { mushroom, orient, slab, thistle } from "../kit/art";
+import { plume } from "../kit/cues-plume";
 import { G, beside, facing, frame, globe, lift, on, rotateDir, turned } from "../kit/place";
 import type { Builder, Planet, Spot } from "../kit/types";
 import { ORRERY, PEBBLES, PUFFBALL, SQUALL } from "../layout";
@@ -55,7 +56,8 @@ export const puffball: Planet = {
     const { back, at } = isle;
     b.bloom({ id: "puffball-home", pad: on(c, r, back), to: "pebbles:puffball", tint: "seafoam" });
     const arrive = b.spot("pebbles", isle.arrive);
-    b.arrival(arrive);
+    const jugShroom = on(c, r, at(1.22, -0.08));
+    b.arrival(arrive, jugShroom.at);
     const storm = facing(c, SQUALL.center, 0.3);
     b.bloom({ id: "puffball-squall", pad: on(c, r, storm), to: "squall:puffball", tint: "paper" });
     b.spot("squall", beside(c, r, storm, 1.9));
@@ -63,7 +65,7 @@ export const puffball: Planet = {
     const a = shroom(b, on(c, r, at(0.42)), 0.8, 0.55, "berry", BOUNCE, 1);
     b.glint(lift(a.top, 5));
     shroom(b, on(c, r, at(0.82, 0.1)), 0.85, 0.9, "gold", BOUNCE, 2);
-    const m3 = shroom(b, on(c, r, at(1.22, -0.08)), 0.9, 1.3, "berry", BOUNCE, 3);
+    const m3 = shroom(b, jugShroom, 0.9, 1.3, "berry", BOUNCE, 3);
     shroom(b, on(c, r, at(1.62)), 1.0, 1.8, "gold", BOUNCE, 4);
     b.checkpoint(on(c, r, at(0.82, -0.2)));
 
@@ -96,7 +98,7 @@ export const puffball: Planet = {
     const under = { at: isle.center.clone().addScaledVector(isle.up, -ISLAND.thick), up: isle.up.clone().negate() };
     b.beacon("puffball", "Puffball", roof);
     b.glint(lift(under, 0.15));
-    b.jug(m3.top, 0.75, true);
+    plume(b, b.jug(m3.top, 0.75, true));
 
     const onDir = facing(c, ORRERY.center, 0.4);
     b.bloom({ id: "puffball-on", pad: on(c, r, onDir), to: "orrery:puffball", tint: "gold" });

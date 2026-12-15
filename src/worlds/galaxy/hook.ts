@@ -1,4 +1,4 @@
-import { Vector3, type PerspectiveCamera } from "three";
+import { Frustum, Matrix4, Vector3, type PerspectiveCamera } from "three";
 import type { CharacterController, Grabber, MoveInput, Moves, World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
 import type { EdgeId, Relative } from "../../engine/portals";
@@ -204,6 +204,11 @@ export function createHook(o: HookOptions) {
     where(p: number[]) {
       const at = new Vector3(p[0], p[1], p[2]);
       return { distance: r1(at.distanceTo(character.feet)), ...local(at) };
+    },
+    inView(p: number[]) {
+      const at = new Vector3(p[0], p[1], p[2]);
+      o.camera.updateMatrixWorld();
+      return { frame: new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(o.camera.projectionMatrix, o.camera.matrixWorldInverse)).containsPoint(at), clear: sees(at) };
     },
     screen(p: number[]) {
       const q = new Vector3(p[0], p[1], p[2]).project(o.camera);

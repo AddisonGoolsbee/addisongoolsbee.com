@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { DRUM, DRUM_SPOTS, SHELF_TOP, SLOSH, around, drumPoint, floorSpot, ground, handleTop, railHit, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
+import { DRUM, DRUM_SPOTS, SHELF_STEP, SHELF_TOP, SLOSH, TRAIL, around, drumPoint, floorSpot, ground, handleTop, handleTrail, onHandle, railHit, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { EWER } from "../../src/worlds/galaxy/layout";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { leap, run, setup, stand, tick, waitFor, walk, wish } from "./galaxy-c-kit";
@@ -92,6 +92,38 @@ describe("Ewer", () => {
     expect(best).toBeGreaterThan(6);
     expect(high).toBeGreaterThan(0.4);
     expect(back).toBeLessThan(0.4);
+  });
+
+  it("arrives on the lid facing toward the handle, and its lamps lead down to the low end through any part of the slosh without drowning", () => {
+    const ts = Array.from({ length: TRAIL.pairs }, (_, k) => TRAIL.from + ((TRAIL.to - TRAIL.from) * k) / (TRAIL.pairs - 1));
+    expect(handleTrail().length).toBe(TRAIL.pairs * 2);
+    for (const delay of [0, 2.5, 5, 7.5]) {
+      const s = setup();
+      run(s, delay);
+      stand(s, "ewer", s.runtime.spotOf("ewer"), 0.2);
+      const toHandle = handleTop(1).at.clone().sub(s.character.feet).projectOnPlane(s.character.up).normalize();
+      expect(s.character.heading().dot(toHandle), `facing within 40 deg of the handle at ${delay} s`).toBeGreaterThan(Math.cos((40 * Math.PI) / 180));
+      for (const t of ts) expect(walk(s, onHandle(t).at, 0.8, 6), `lamp at ${t.toFixed(2)} after ${delay} s`).toBe(true);
+      expect(s.runtime.dying).toBe(false);
+      expect(s.character.feet.distanceTo(handleTop(4).at)).toBeLessThan(1.5);
+    }
+  });
+
+  it("marks the open edge of the shelf, and a walker the sea catches there comes back on the handle facing it", () => {
+    for (const m of SHELF_STEP) expect(m.at.distanceTo(SHELF_TOP.at)).toBeLessThan(1.6);
+    const s = setup();
+    stand(s, "ewer", onHandle(TRAIL.rest), 0.5);
+    expect(s.runtime.checkpoint).toBe("ewer:c2");
+    expect(waitFor(s, () => {
+      const { center, radius } = sloshAt(s.runtime.t, false);
+      return SHELF_TOP.at.distanceTo(center) < radius - SLOSH.sunk - 0.5;
+    }, SLOSH.period)).toBe(true);
+    s.runtime.land(SHELF_TOP);
+    expect(waitFor(s, () => s.runtime.dying, 1)).toBe(true);
+    expect(waitFor(s, () => !s.runtime.dying, 2)).toBe(true);
+    expect(s.character.feet.distanceTo(onHandle(TRAIL.rest).at)).toBeLessThan(0.5);
+    const toShelf = SHELF_TOP.at.clone().sub(s.character.feet).projectOnPlane(s.character.up).normalize();
+    expect(s.character.heading().dot(toShelf)).toBeGreaterThan(0.95);
   });
 
   it("walks off the jug's foot onto the drum and over its lip into the turning floor", () => {
