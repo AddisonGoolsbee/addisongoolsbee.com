@@ -150,30 +150,11 @@ const Blurb: Component<Props> = (props) => {
 
   const clapUp = () => isMobile() && look().persona.id !== SPEED_CLAPPER;
 
-  const ClapBlock = () => (
-    <div class="relative flex justify-center mt-6 sm:mt-9" classList={{ "mb-4": clapUp() }}>
-      <Show when={more() && !clapUp()}>
-        <svg
-          data-testid="blurb-more"
-          viewBox="0 0 24 12"
-          class="absolute -top-4 inset-x-0 mx-auto w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 3l8 6 8-6" />
-        </svg>
-      </Show>
-      <HighFiveButton key="highfive" />
-    </div>
-  );
+  const below = () => ({ "order-1": clapUp() });
 
   const DefaultBlurb = () => (
     <div>
-      <div class="px-5p pb-5p pt-[3.5%]">
+      <div class="px-5p pb-5p pt-[3.5%]" classList={{ "flex flex-col": clapUp() }}>
         <p class="font-display text-[1.7rem] sm:text-[2.2rem] font-medium leading-tight text-center sm:text-left">
           My name is
           {isMobile() ? <br /> : <span style={{ display: "inline-block", width: "0.3em" }}></span>}
@@ -200,10 +181,7 @@ const Blurb: Component<Props> = (props) => {
         </p>
         <NameIs />
         <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
-        <Show when={clapUp()}>
-          <ClapBlock />
-        </Show>
-        <p data-testid="blurb-start" class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
+        <p data-testid="blurb-start" class="mb-4 rounded-md" classList={{ "animate-pop-blurb": popped(), ...below() }}>
           {blurbStart().startsWith(GREETING) ? (
             <>
               <span data-greeting>{GREETING}</span>
@@ -217,7 +195,7 @@ const Blurb: Component<Props> = (props) => {
           <SpeedClapPanel />
         </Show>
         <Show when={!someoneElse()}>
-          <p class="mb-4">
+          <p class="mb-4" classList={below()}>
             When I'm not coding, you might find me hiking, juggling, foraging for mushrooms,{" "}
             <span class="text-xs">or locked away in a dark room playing video games.</span> I've also co-founded a soap
             company, created a viral{" "}
@@ -248,7 +226,7 @@ const Blurb: Component<Props> = (props) => {
             </span>
           </p>
         </Show>
-        <p class="mb-4">
+        <p class="mb-4" classList={below()}>
           Feeling nostalgic? You can interact with{" "}
           <button type="button" onClick={() => setChangelogVisible(!changelogVisible())} class="link">
             past versions of the site
@@ -256,9 +234,24 @@ const Blurb: Component<Props> = (props) => {
           in the changelog menu.
         </p>
 
-        <Show when={!clapUp()}>
-          <ClapBlock />
-        </Show>
+        <div class="relative flex justify-center sm:mt-9" classList={{ "mt-6": !clapUp(), "mt-2 mb-4": clapUp() }}>
+          <Show when={more() && !clapUp()}>
+            <svg
+              data-testid="blurb-more"
+              viewBox="0 0 24 12"
+              class="absolute -top-4 inset-x-0 mx-auto w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 3l8 6 8-6" />
+            </svg>
+          </Show>
+          <HighFiveButton key="highfive" />
+        </div>
       </div>
       <p class="italic bottom-0 text-muted font-semibold text-[0.6rem] sm:text-xs text-center px-2 pb-2">
         This website has a few hidden secrets, try clicking my name

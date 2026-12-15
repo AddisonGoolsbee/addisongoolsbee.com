@@ -100,6 +100,34 @@ for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932], [
   });
 }
 
+test("the Clap button mounts once and leaves one confetti canvas when the card turns Speed Clapper and the phone turns sideways", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("high-fives") !== null) return;
+    localStorage.setItem("high-fives", "1599");
+    localStorage.setItem("high-fives-seal", ((1599 + 1) * 7919).toString(36));
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["high-five-25", "high-five-100", "high-five-400"], held: null }));
+  });
+  await openHome(page);
+  await waitForEntrance(page);
+  const clap = page.locator("[data-high-five]");
+  await clap.evaluate((el) => ((el as HTMLElement & { first?: boolean }).first = true));
+  const claps = async () => {
+    for (let i = 0; i < 4; i++) {
+      await clap.press("Enter");
+      await page.waitForTimeout(60);
+    }
+  };
+  await claps();
+  await expect(nameEl(page)).toHaveText("Speed Clapper");
+  await page.setViewportSize({ width: 700, height: 900 });
+  await claps();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await claps();
+  await expect(page.getByTestId("high-five-confetti")).toHaveCount(1);
+  await expect(clap).toHaveCount(1);
+  expect(await clap.evaluate((el) => (el as HTMLElement & { first?: boolean }).first)).toBe(true);
+});
+
 test("the changelog fits on a phone", async ({ page }) => {
   await openHome(page);
   await navButton(page, "changelog").tap();
