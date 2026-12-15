@@ -65,7 +65,7 @@ async function eyeOn(page: Page, play: Player, p: V) {
 
 const STOPS = [2.0, 1.8, 2.2, 1.6, 2.4, 1.9, 1.7, 2.1, 1.5, 2.3];
 
-async function pick(page: Page, play: Player, g: G, find: () => Promise<V>, label: string, name: string, o: { stops?: number[]; time?: () => Promise<boolean> } = {}) {
+async function pick(page: Page, play: Player, g: G, find: () => Promise<V>, label: string, name: string, o: { stops?: number[]; time?: () => Promise<boolean>; note?: () => Promise<string>; eager?: boolean } = {}) {
   const tag = page.getByTestId("interact-label");
   const stops = o.stops ?? STOPS;
   for (let k = 0; k < stops.length; k++) {
@@ -73,6 +73,7 @@ async function pick(page: Page, play: Player, g: G, find: () => Promise<V>, labe
     for (let i = 0; i < 6; i++) {
       const at = await find();
       await g.face(at);
+      if (o.eager && (await tag.textContent()) === label && (await tag.evaluate((e) => getComputedStyle(e).opacity)) === "1") break;
       const gap = out(await where(page, at)) - stops[k];
       if (Math.abs(gap) < 0.15) break;
       await play.hold(gap > 0 ? "KeyW" : "KeyS", Math.min(250, Math.max(30, Math.abs(gap) * 140)));
@@ -86,12 +87,16 @@ async function pick(page: Page, play: Player, g: G, find: () => Promise<V>, labe
     const shown = await tag.textContent();
     const opacity = await tag.evaluate((e) => getComputedStyle(e).opacity);
     const w = await where(page, at);
-    if (shown === label && opacity === "1" && (!o.time || (await o.time()))) {
+    const note = o.note ? await o.note() : "";
+    const inTime = !o.time || (await o.time());
+    let clicked = false;
+    if (shown === label && opacity === "1" && inTime) {
+      clicked = true;
       await click(page, play);
       await play.sleep(250);
       if ((await data(page)).held === name) return { attempts: k + 1, at: out(w), above: w.above };
     }
-    console.log(`  pick ${k}: label "${shown}" opacity ${opacity} at ${out(w).toFixed(1)} m out, ${w.above.toFixed(1)} m up`);
+    console.log(`  pick ${k}: label "${shown}" opacity ${opacity} at ${out(w).toFixed(1)} m out, ${w.above.toFixed(1)} m up; ${clicked ? "clicked, not held" : inTime ? "no click" : "out of time"}; ${note}${o.note ? `; after ${await o.note()}` : ""}`);
   }
   return null;
 }
@@ -159,6 +164,7 @@ async function toss(page: Page, play: Player, g: G, name: string, o: { toward?: 
   });
   const up = feet.up;
   const r = trace.findIndex((x) => Math.hypot(...x.v) > 0.8 * speed);
+  if (r <= 0) console.log(`  toss: ${trace.length} samples, fastest ${Math.max(...trace.map((x) => Math.hypot(...x.v))).toFixed(2)} m/s vs ${speed.toFixed(2)}, held after click "${held}", first ${JSON.stringify(trace.slice(0, 4).map((x) => [x.t, Math.hypot(...x.v).toFixed(2)]))}`);
   expect(r, "the body leaves the hand at the throw speed").toBeGreaterThan(0);
   const hand = trace[r - 1].at;
   const ballistic = (tau: number) => trace[r].at.map((c, j) => c - trace[r].v[j] * tau - 0.5 * gravity * up[j] * tau * tau);
@@ -429,7 +435,14 @@ test("ewer: walk down the handle to its foot, wait for the sea to slide off the 
       await page.keyboard.up("KeyW");
       const left = async () => (end - Number((await data(page)).t)).toFixed(1);
       console.log(`  ewer try ${tries + 1}: at the jug with ${await left()} s of dry ground left`);
-      got = await pick(page, play, g, find, "Water jug", "jug", { stops: [1.4, 1.2, 1.6], time });
+      got = await pick(page, play, g, find, "Water jug", "jug", { stops: [1.4, 1.2, 1.6], time, eager: true, note: async () => {
+        const m = (await hook<{ at: V; v: V; radius: number }[]>(page, "motion", "jug"))[k];
+        const s = await g.seen();
+        const eye = s.pos.map((c, j) => c + s.up[j] * 1.6);
+        const shelfUp = shelf.map((c, j) => c - C[j]);
+        const n = Math.hypot(...shelfUp);
+        return `jug ${dist(m.at, s.pos).toFixed(2)} m from feet, eye gap ${(dist(m.at, eye) - m.radius).toFixed(2)} m, ${m.at.reduce((a, c, j) => a + (c - shelf[j]) * shelfUp[j] / n, 0).toFixed(2)} m over the shelf top, speed ${Math.hypot(...m.v).toFixed(2)} m/s, t ${s.t}`;
+      } });
       if (got) console.log(`  ewer try ${tries + 1}: picked up with ${await left()} s left`);
       if (!got) console.log(`  ewer try ${tries + 1}: ${(await g.seen()).deaths > before ? "the sea came back and drowned me" : "no pick in time"}`);
     }
