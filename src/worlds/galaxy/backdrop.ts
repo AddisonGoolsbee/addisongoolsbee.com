@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Points, ShaderMaterial, Vector3 } from "three";
 import { frameOf } from "../../engine/portals";
-import { color, faceted, hash, paint, stars, withOutline } from "../../engine/style";
+import { color, faceted, hash, painting, stars, withOutline } from "../../engine/style";
 import { isCraterFloor, surfaceRadius } from "../moon/terrain";
 import { halo, orient, type Kit } from "./kit/art";
 import { MOON } from "./layout";
@@ -38,7 +38,7 @@ function* moonOf(kit: Kit) {
   const flat = faceted(g);
   yield;
   const crater = color("paper-dim").multiplyScalar(0.9);
-  const moon = withOutline(new Mesh(paint(flat, "moon", 0.05, (c) => (isCraterFloor(c.clone().normalize().toArray()) ? crater : null)), kit.lit));
+  const moon = withOutline(new Mesh(yield* painting(flat, "moon", 0.05, (c) => (isCraterFloor(c.clone().normalize().toArray()) ? crater : null)), kit.lit));
   moon.position.copy(MOON.center);
   moon.quaternion.copy(MOON_TURN);
 

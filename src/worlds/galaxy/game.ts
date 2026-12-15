@@ -19,7 +19,7 @@ import { hiddenPlanets } from "./hidden";
 import { along, pitchAt, turnAt, type Leg } from "./ride";
 import { createRig } from "./rig";
 import { load, loadHere, store, storeHere } from "./save";
-import { createSights } from "./sights";
+import { growSights } from "./sights";
 import { createSound } from "./sound";
 
 export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
@@ -64,9 +64,10 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const backdrop = yield* growBackdrop(kit);
   scene.add(backdrop.group);
   yield;
-  const sights = createSights(kit, innerWidth < innerHeight ? "tall" : "wide");
+  const sights = yield* growSights(kit, innerWidth < innerHeight ? "tall" : "wide");
   scene.add(sights.group);
   sights.fonts(() => alive);
+  yield;
   moonlight(scene, { sun: 2.1, sky: 1.2 });
   yield;
 
