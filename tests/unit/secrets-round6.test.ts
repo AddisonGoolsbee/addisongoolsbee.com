@@ -95,7 +95,7 @@ describe("the skein", async () => {
 });
 
 describe("the bell behind the card", async () => {
-  const { bellSpot } = await import("../../src/secrets/spots/Bell");
+  const { bellSpot, knock } = await import("../../src/secrets/spots/Bell");
 
   it("sits wholly inside the card at every size, so the card hides it", () => {
     for (const card of [
@@ -110,6 +110,16 @@ describe("the bell behind the card", async () => {
       expect(s.y - s.size / 2).toBeGreaterThan(card.top);
       expect(s.y + s.size / 2).toBeLessThan(card.top + card.height);
     }
+  });
+
+  it("is knocked away from the moon and always hops up before it falls", () => {
+    for (const [from, speed] of [[{ x: 0, y: 100 }, 400], [{ x: 200, y: 100 }, 3000], [{ x: 100, y: 300 }, 120]] as const) {
+      const k = knock({ x: 100, y: 100 }, from, speed);
+      expect(Math.sign(k.x || 0)).toBe(Math.sign(100 - from.x));
+      expect(k.y).toBeLessThan(0);
+      expect(Math.hypot(k.x, k.y)).toBeLessThan(14);
+    }
+    expect(Math.abs(knock({ x: 100, y: 100 }, { x: 0, y: 100 }, 3000).x)).toBeGreaterThan(Math.abs(knock({ x: 100, y: 100 }, { x: 0, y: 100 }, 200).x));
   });
 });
 
