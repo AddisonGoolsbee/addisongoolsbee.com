@@ -68,7 +68,7 @@ While a dialog owns the mouse, `borrowLook()` suspends every live `bindLook` bin
 
 ## style
 
-`toon(tint)`, `faceted(geometry)`, `paint(geometry, tint, jitter)`, `rock(radius, seed)`, `withOutline(mesh)`, `moonlight(scene)`, `stars(count, radius)`, `createRenderer(canvas)` (DPR capped at 2), `fit(renderer, camera, el, fov?)` for resizes (it sets the camera's fov from the view rule below), and `disposeTree(root)` plus `disposeShared()` on teardown. Colours come from `src/palette.ts` by name.
+`toon(tint)`, `faceted(geometry)`, `paint(geometry, tint, jitter)`, `rock(radius, seed)`, `withOutline(mesh)`, `fader(root)` (gives a subtree its own copies of its materials, outlines included, and `set(opacity)` fades them all together), `moonlight(scene)`, `stars(count, radius)`, `createRenderer(canvas)` (DPR capped at 2), `fit(renderer, camera, el, fov?)` for resizes (it sets the camera's fov from the view rule below), and `disposeTree(root)` plus `disposeShared()` on teardown. Colours come from `src/palette.ts` by name.
 
 ## view
 

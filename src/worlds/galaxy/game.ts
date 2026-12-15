@@ -413,6 +413,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
 
   const eyeView = new Quaternion();
   const from = new Vector3();
+  const centre = new Vector3();
   const throwing = () => !!grabber.held && mode === "play" && !runtime.flying && !ride && !runtime.dying;
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
@@ -444,6 +445,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     arcView.show(throwAim);
     avatar.update(dt, world.alpha);
     avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
+    avatar.fade(dt, camera.position, [centre.copy(camera.position).addScaledVector(aimWith(), aim.far), interact.point]);
     runtime.frame(dt, camera.position);
     sights.update(runtime.t, reduced);
   };
@@ -465,6 +467,9 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     },
     get throwLock() {
       return !!throwAim.locked;
+    },
+    get gnome() {
+      return avatar.opacity;
     },
     get deaths() {
       return deaths;

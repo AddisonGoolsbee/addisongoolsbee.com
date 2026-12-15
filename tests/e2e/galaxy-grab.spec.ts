@@ -100,3 +100,47 @@ test("a visitor picks up a tiny planet on Tick with a click, throws it with the 
   await page.keyboard.press("KeyQ");
   await expect(world(page)).toHaveAttribute("data-held", "");
 });
+
+test("the gnome turns see-through over a tiny planet he hides, and a click through him picks it up", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.evaluate(() => {
+    localStorage.removeItem("galaxy:v1");
+    sessionStorage.removeItem("galaxy:here");
+  });
+  await page.goto("/galaxy");
+  await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+  await page.mouse.move(640, 400);
+  await page.keyboard.press("KeyS");
+  await page.waitForFunction(() => !!document.pointerLockElement);
+  await probe(page, (g) => g.start("tick"));
+  await page.waitForTimeout(800);
+  const T = (await page.evaluate(async () => {
+    const m = await import(/* @vite-ignore */ "/src/worlds/galaxy/planets/tick.ts");
+    const s = m.TOWER.tiny[1];
+    return { ball: s.at.clone().addScaledVector(s.up, 0.32).toArray(), on: m.TOWER.frame.spot(0.87, 0).at.toArray() };
+  })) as { ball: P; on: P };
+  const gnome = async () => Number(await world(page).getAttribute("data-gnome"));
+
+  await walkTo(page, T.on, 1.2);
+  await walkTo(page, T.ball, 1.5);
+  await face(page, T.ball);
+  await turn(page, 0, (await pitch(page)) / 0.0022);
+  await expect.poll(gnome).toBe(1);
+  await expect(async () => {
+    await lookAt(page, T.ball);
+    await expect(label(page)).toHaveText("Tiny planet", { timeout: 1500 });
+  }).toPass({ timeout: 30_000 });
+  await expect.poll(gnome).toBeLessThan(0.5);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: test.info().outputPath("gnome-fade-1280.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(gnome).toBeLessThan(0.5);
+  await expect(label(page)).toHaveText("Tiny planet");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: test.info().outputPath("gnome-fade-390.png") });
+  await click(page);
+  await expect(world(page)).toHaveAttribute("data-held", "tiny-planet");
+});

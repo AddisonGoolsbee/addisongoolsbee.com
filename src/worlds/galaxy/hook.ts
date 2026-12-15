@@ -17,6 +17,7 @@ export interface HookOptions {
   grabber: Grabber;
   readonly mode: string;
   readonly throwLock: boolean;
+  readonly gnome: number;
   readonly deaths: number;
   readonly arrival: (Relative & { edge: EdgeId; wick: number }) | null;
   flown: string[];
@@ -232,6 +233,7 @@ export function createHook(o: HookOptions) {
       deaths: o.deaths,
       held: o.grabber.held?.name ?? "",
       throwLock: o.throwLock,
+      gnome: r2(o.gnome),
       pos: character.feet.toArray().map(r1).join(" "),
       events: drained + o.events.length,
       pieces: runtime.pieces.filter((p) => p.finished).map((p) => p.id).sort().join(" "),
