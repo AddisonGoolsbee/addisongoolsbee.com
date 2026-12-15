@@ -60,7 +60,7 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [
   });
 }
 
-for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932]]) {
+for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932], [480, 854], [540, 720], [600, 960]]) {
   test(`at ${width}x${height} the Clap button and the global count show without scrolling, before and after a clap`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openHome(page);
@@ -73,7 +73,9 @@ for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932]]) 
         const { top, bottom } = box.getBoundingClientRect();
         const count = [...box.querySelectorAll("p")].find((p) => p.textContent!.endsWith("global claps"))!;
         const inside = (el: Element) => ((r) => r.top >= top && r.bottom <= bottom - fade)(el.getBoundingClientRect());
+        const more = document.querySelector("[data-testid=blurb-more]")?.getBoundingClientRect();
         return {
+          more: !!more && more.top > bottom - 80 && more.bottom < bottom,
           button: inside(box.querySelector("[data-high-five]")!),
           count: inside(count),
           page: document.documentElement.scrollHeight - innerHeight,
@@ -82,7 +84,7 @@ for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932]]) 
       });
     await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
     const before = await shown();
-    expect(before).toMatchObject({ button: true, count: true, page: 0 });
+    expect(before).toMatchObject({ more: true, button: true, count: true, page: 0 });
     await clap.tap();
     await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
     await expect(page.getByTestId("my-high-fives")).toBeVisible();

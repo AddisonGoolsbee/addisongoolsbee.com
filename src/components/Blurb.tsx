@@ -148,24 +148,28 @@ const Blurb: Component<Props> = (props) => {
     onCleanup(() => clearTimeout(id));
   });
 
-  const clapUp = () => windowWidth() <= 480 && look().persona.id !== SPEED_CLAPPER;
+  const clapUp = () => isMobile() && look().persona.id !== SPEED_CLAPPER;
+
+  const More = (props: { class?: string }) => (
+    <svg
+      data-testid="blurb-more"
+      viewBox="0 0 24 12"
+      class={`w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none ${props.class ?? ""}`}
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 3l8 6 8-6" />
+    </svg>
+  );
 
   const ClapBlock = () => (
     <div class="relative flex justify-center mt-6 sm:mt-9" classList={{ "mb-4": clapUp() }}>
-      <Show when={more()}>
-        <svg
-          data-testid="blurb-more"
-          viewBox="0 0 24 12"
-          class="absolute -top-4 inset-x-0 mx-auto w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 3l8 6 8-6" />
-        </svg>
+      <Show when={more() && !clapUp()}>
+        <More class="absolute -top-4 inset-x-0 mx-auto" />
       </Show>
       <HighFiveButton key="highfive" />
     </div>
@@ -349,6 +353,13 @@ const Blurb: Component<Props> = (props) => {
             </Match>
           </Switch>
         </div>
+        <Show when={more() && clapUp() && blurbType() !== "secrets"}>
+          <div class="relative z-20 h-0 pointer-events-none">
+            <div class="absolute bottom-10 inset-x-0 mx-auto w-10 h-7 flex items-center justify-center rounded-full bg-moonlit shadow-[0_0_6px_5px_theme(colors.moonlit)]">
+              <More />
+            </div>
+          </div>
+        </Show>
         <div class="w-full bg-turquoise p-3 sm:p-4 flex justify-center space-x-7p">
           <BlurbButton href="https://www.linkedin.com/in/addisongoolsbee" text="LinkedIn" icon={<FaBrandsLinkedin />} />
           <BlurbButton href="https://github.com/addisongoolsbee" text="GitHub" icon={<FaBrandsGithub />} />
