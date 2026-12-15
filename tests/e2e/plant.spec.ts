@@ -55,6 +55,39 @@ test("the sprout waves its seed leaves once the toast is off it, and a seed leaf
   expect(await claps(page)).toBe("25");
 });
 
+for (const [name, viewport] of [
+  ["laptop", { width: 1280, height: 800 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`the sprout's first wave comes within 2.5 s of the reward toasts clearing on ${name}`, async ({ page }) => {
+    test.setTimeout(40_000);
+    await page.setViewportSize(viewport);
+    await from(page, 24);
+    await page.addInitScript(() => {
+      const seen = ((window as any).__wave = { cleared: 0, invited: 0, toastUp: false });
+      let up = false;
+      new MutationObserver(() => {
+        const dock = document.querySelector<HTMLElement>("[data-testid=message]");
+        const now = dock?.style.opacity === "1";
+        if (up && !now && !seen.invited) seen.cleared = performance.now();
+        up = now;
+        if (!seen.invited && document.querySelector("[data-testid=plant]")?.hasAttribute("data-invited")) {
+          seen.invited = performance.now();
+          seen.toastUp = up;
+        }
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style", "data-invited"] });
+    });
+    await openHome(page);
+    await highFive(page).click();
+    await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveText("You got the Clappy Plant");
+    await expect(plant(page)).toHaveAttribute("data-invited", "2", { timeout: 15_000 });
+    const wave = await page.evaluate(() => (window as any).__wave);
+    expect(wave.toastUp).toBe(false);
+    expect(wave.cleared).toBeGreaterThan(0);
+    expect(wave.invited - wave.cleared).toBeLessThan(2500);
+  });
+}
+
 test("a leaf unfurls at its count and is still there after a reload", async ({ page }) => {
   await from(page, 48);
   await openHome(page);
