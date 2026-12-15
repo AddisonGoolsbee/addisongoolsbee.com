@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
+import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector2, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type EdgeId, type Pose, type Relative, type V3 } from "../../engine/portals";
@@ -594,11 +594,21 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   };
 
   let saveT = 0;
+  const scratch = new Vector3();
   return {
     scene,
     clear: "#05070f",
     aim,
     feet: () => character.feet,
+    sight(ray) {
+      ray.origin.copy(camera.position).addScaledVector(ray.direction, Math.max(0, scratch.subVectors(eyeAt, camera.position).dot(ray.direction)));
+    },
+    offer() {
+      const bump = grabber.held ? null : runtime.bumped();
+      if (!bump) return null;
+      scratch.copy(bump.body.position).project(camera);
+      return { id: bump.id, screen: new Vector2(scratch.x, scratch.y) };
+    },
     intercept(source) {
       if (!grabber.held) return false;
       if (source !== "key") throwAim.fire();
