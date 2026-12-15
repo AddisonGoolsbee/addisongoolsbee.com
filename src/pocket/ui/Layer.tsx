@@ -1,6 +1,6 @@
 import { createEffect, createResource, lazy, Show } from "solid-js";
 import { pocket } from "..";
-import { queueSecretMessage } from "../../utils/message";
+import { queueFinds } from "../../utils/message";
 import { loadChain, opened, reveals, setPulse, setReveals, setUniverse, snapshot, universe } from "../live";
 import Effects from "./Effects";
 import css from "./layer.css?inline";
@@ -24,11 +24,11 @@ export default function Layer() {
     if (!m || !ids.length) return;
     setReveals([]);
     if (ids.includes(m.PAYOFF)) setUniverse(true);
-    const names = ids.filter((id) => id !== m.PAYOFF).map((id) => pocket.item(id)?.name).filter(Boolean);
+    const names = ids.filter((id) => id !== m.PAYOFF).map((id) => pocket.item(id)?.name).filter((n): n is string => !!n);
     if (!names.length) return;
     sounds.reveal();
     setPulse((p) => p + 1);
-    queueSecretMessage(names.join(", "), 2200);
+    queueFinds(names, 2200);
   });
 
 

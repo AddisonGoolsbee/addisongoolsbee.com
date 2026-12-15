@@ -71,7 +71,6 @@ for (const [label, size] of [
 
     await page.getByRole("button", { name: "Clap", exact: true }).click();
     await landed(page, "You got the Clappy Plant");
-    await landed(page, "Clappy Plant");
 
     await pocketDo(page, "emit", "discover", { id: "watch", kind: "item", count: 1 });
     await landed(page, "something new has been added to party mode");
