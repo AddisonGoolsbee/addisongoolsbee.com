@@ -254,7 +254,10 @@ export const divot: Planet = {
     };
     const besideBall = () => {
       const c = b.character;
-      if (!c.grounded || c.ground?.body !== (onDisc() ? plate.body : planet.body)) return false;
+      if (!c.grounded || !c.ground) return false;
+      const down = b.world.gravityAt(ball.position, scratch).normalize();
+      const under = b.world.raycast(ball.position, down, BALL.radius + HIT.stand, (s) => s === planet.body || s === plate.body);
+      if (under?.body !== c.ground.body) return false;
       const height = scratch.copy(c.feet).sub(ball.position).dot(c.up) + BALL.radius;
       return Math.abs(height) < HIT.stand && reach();
     };

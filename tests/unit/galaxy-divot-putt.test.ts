@@ -180,6 +180,26 @@ describe("Divot's putt line", () => {
     }
   });
 
+  it("counts a double jump putt from the green beside the ball where round 14's aim play stood", () => {
+    for (const [gnome, rest] of [["50.4 35.6 15.1", "49.49 36.02 16.12"], ["52.2 34.1 18.6", "50.94 35.18 18.52"]]) {
+      const s = setup();
+      const ball = vec(rest);
+      s.ball.teleport(ball, s.ball.quaternion);
+      s.tick({}, 60);
+      const up = ball.clone().sub(DIVOT.center).normalize();
+      const side = vec(gnome).sub(ball).projectOnPlane(up).normalize();
+      const at = ball.clone().addScaledVector(side, 0.9).sub(DIVOT.center).setLength(DIVOT.radius).add(DIVOT.center);
+      s.runtime.land({ at, up: at.clone().sub(DIVOT.center).normalize() });
+      s.tick({}, 40);
+      expect(s.status().divotLine).toBe("rest");
+      const putts = Number(s.status().divotPutts);
+      s.tick({ jump: true }, 13);
+      s.tick({}, 3);
+      s.tick({ jump: true }, 3);
+      expect(Number(s.status().divotPutts), rest).toBe(putts + 1);
+    }
+  });
+
   it("bounces off the sign post where the ball does", () => {
     const s = setup();
     aim(s, signSpot().at);
