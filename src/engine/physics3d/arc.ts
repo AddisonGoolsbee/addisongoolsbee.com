@@ -240,6 +240,20 @@ function sweep(o: Vector3, d: Vector3, max: number, r: number) {
   return sw.found;
 }
 
+const end = new Vector3();
+
+export function cast(world: World, from: Vector3, dir: Vector3, max: number, r: number, filter: (b: Body) => boolean) {
+  world.refresh();
+  lo.copy(from).min(end.copy(from).addScaledVector(dir, max)).subScalar(r);
+  hi.copy(from).max(end).addScalar(r);
+  near.length = 0;
+  for (const b of world.bodies)
+    if (b.query && b.touch !== "loose" && filter(b) && b.min.x <= hi.x && b.max.x >= lo.x && b.min.y <= hi.y && b.max.y >= lo.y && b.min.z <= hi.z && b.max.z >= lo.z) near.push(b);
+  meshes.length = 0;
+  for (const { mesh: m } of world.meshes) if (m.min.x <= hi.x && m.max.x >= lo.x && m.min.y <= hi.y && m.max.y >= lo.y && m.min.z <= hi.z && m.max.z >= lo.z) meshes.push(m);
+  return sweep(from, dir, max, r) ? hit.t : null;
+}
+
 export function trace(world: World, body: Body, from: Vector3, velocity: Vector3, arc: Arc, filter: (b: Body) => boolean, seconds = ARC.seconds) {
   const h = world.fixed / world.substeps;
   const total = Math.round(seconds / h);
