@@ -7,17 +7,18 @@ import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
 import { keys } from "../../secrets/keys";
 import { flatAway } from "../../pages/flat";
+import { messageVisible } from "../../utils/message";
 import { hasSong, heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
 import { clearFx, dewdrop, noteMark, paperPlane } from "./fx";
-import { eventTris, POT, potMesh, SECTION, SEED_Y, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
+import { eventTris, isSeed, leafBase, POT, potMesh, SECTION, SEED_Y, SEEDS, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setStemRoute, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
 import { CORNER_RIGHT, HOME_RIGHT, plantSpot, type Spot } from "./spot";
 import { onPlantSongPlayed } from "./greenThumb";
-import { leafStep, PLANT_TUNE, SCALE, SONG_GAP, songEar } from "./song";
+import { degree, leafStep, PLANT_TUNE, SEED_STEPS, SONG_GAP, songEar } from "./song";
 
 const TILT = 0.22;
 const UNFURL = 0.75;
@@ -267,7 +268,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const near = visible();
       const open = opening();
       for (const j of near) {
-        const mine = [...acts.keys()].filter((k) => Math.floor(leafY(k) / SECTION) === j && leafY(k) < cut);
+        const mine = [...acts.keys()].filter((k) => Math.floor(leafBase(k) / SECTION) === j && leafBase(k) < cut);
         const key = entry ? `${mine.join()}|${entry.t}` : mine.join();
         const at = sections.get(j);
         if (at && at.key === key && Math.abs(shown - at.h) <= at.h * 0.015) continue;
@@ -484,13 +485,14 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const birdsInView = () => [...new Set(hits().filter((h) => h.part === "bird").map((h) => h.k))];
     const leafHits = () => hits().filter((h) => h.part === "leaf");
     const leafKeys = () => [...new Set(leafHits().map((h) => h.k))].sort((a, b) => a - b);
+    const stepOf = (k: number) => (isSeed(k) ? SEED_STEPS[SEEDS.indexOf(k)] : leafStep(k));
     const mark = (k: number, part: Hit["part"]) => {
       const hit = hits().find((h) => h.k === k && h.part === part);
       if (!hit) return;
       const [bx] = toScreen(view, hit.pts[0]);
       const [x, y] = toScreen(view, hit.pts[hit.pts.length - 1]);
       const out = x >= bx ? 1 : -1;
-      noteMark(bx + out * Math.max(Math.abs(x - bx), NOTE_CLEAR), y, leafStep(k), out, calm);
+      noteMark(bx + out * Math.max(Math.abs(x - bx), NOTE_CLEAR), y, stepOf(k), out, calm);
     };
     const bob = (k: number, delay = 0) => !calm && act(k, (a) => (a.bob = -delay));
     let greets = 0;
@@ -499,11 +501,17 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       clearTimeout(timer);
       timer = invite && greets < GREETS ? window.setTimeout(greet, ms) : 0;
     };
+    const toasted = () => {
+      const box = untrack(messageVisible) && document.querySelector("[data-testid=message] .message")?.getBoundingClientRect();
+      if (!box) return false;
+      const pts: [number, number][] = [[view.x, view.y], ...hits().flatMap((h) => h.pts.map((p) => toScreen(view, p)))];
+      return pts.some(([x, y]) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
+    };
     const greet = () => {
       timer = 0;
       if (!invite) return;
-      if (entry || away() || blocked()) return wait(RETRY);
-      const keys = leafKeys().slice(0, 10);
+      if (entry || away() || blocked() || toasted()) return wait(RETRY);
+      const keys = leafKeys().filter((k) => !leaves || !isSeed(k)).slice(0, 10);
       if (!keys.length) return;
       greets++;
       canvas.dataset.invited = String(keys.length);
@@ -526,14 +534,14 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const ear = songEar(PLANT_TUNE, SONG_GAP);
     const note = (k: number, part: Hit["part"]) => {
-      const step = leafStep(k);
+      const step = stepOf(k);
       sfx("plant.leaf", { value: step });
       mark(k, part);
       bob(k);
       invite = false;
       wait(0);
       heard("the-plant");
-      if (ear(step % SCALE, performance.now() / 1000)) {
+      if (ear(degree(step), performance.now() / 1000)) {
         onPlantSongPlayed();
         cheer();
       }
@@ -567,6 +575,9 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
         sway1(hit.k, 0.3 * side);
         if (leaf(hit.k).bird) hop(hit.k, 0.08);
         note(hit.k, "branch");
+      } else if (isSeed(hit.k)) {
+        note(hit.k, "leaf");
+        sway1(hit.k, 0.35 * side);
       } else {
         note(hit.k, "leaf");
         const spec = leaf(hit.k);

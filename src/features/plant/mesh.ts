@@ -417,12 +417,19 @@ function addLeaf(t: Tris, k: number, h: number, o: Open) {
   if (spec.branch) branch(t, spec, at, d, r, size, o);
 }
 
-function seedLeaves(t: Tris, h: number, o: Open) {
+export const SEEDS: readonly number[] = [-2, -3];
+export const isSeed = (k: number) => SEEDS.includes(k);
+export const leafBase = (k: number) => (isSeed(k) ? SEED_Y : leafY(k));
+
+function seedLeaf(t: Tris, i: number, h: number, o: Open) {
   const at = stemAt(SEED_Y);
-  for (const side of [0, Math.PI]) {
-    const fr = frame(at, UP, side + 0.6, 0.25);
-    blade(t, { ...fr, origin: add(at, mul(fr.f, radius(SEED_Y, h) * 0.6)) }, { length: 15 * o.grow, width: 0.85, outline: OUTLINES.drop, fold: 0.3, bend: -0.6, tone: GREEN[1], vein: GREEN[0], variegated: false }, 7 + side);
-  }
+  const swing = o.swing ?? 0;
+  const fr = frame(at, UP, i * Math.PI + 0.6 + swing, 0.25 + swing * 0.4);
+  const origin = add(at, mul(fr.f, radius(SEED_Y, h) * 0.6));
+  const length = 15 * o.grow;
+  blade(t, { ...fr, origin }, { length, width: 0.85, outline: OUTLINES.drop, fold: 0.3, bend: -0.6, tone: GREEN[1], vein: GREEN[0], variegated: false }, 7 + i * Math.PI);
+  const along = (u: number) => arc({ ...fr, origin }, -0.6, length, u).c;
+  t.hits.push({ k: SEEDS[i], part: "leaf", pts: [origin, along(0.5), along(0.95)], r: Math.max(8, length * 0.6) });
 }
 
 const OPEN: Open = { grow: 1, open: 1 };
@@ -434,7 +441,7 @@ const firstLeaf = (y: number) => {
 
 function leaves(t: Tris, y0: number, y1: number, count: number, h: number, open: ReadonlyMap<number, Open>, skip: ReadonlySet<number>) {
   for (let k = firstLeaf(y0); k <= count && leafY(k) < y1; k++) if (!skip.has(k)) addLeaf(t, k, h, open.get(k) ?? OPEN);
-  if (SEED_Y >= y0 && SEED_Y < y1 && SEED_Y <= h) seedLeaves(t, h, open.get(0) ?? OPEN);
+  if (SEED_Y >= y0 && SEED_Y < y1 && SEED_Y <= h) for (const [i, k] of SEEDS.entries()) if (!skip.has(k)) seedLeaf(t, i, h, open.get(0) ?? OPEN);
 }
 
 export const SECTION = 480;
@@ -452,7 +459,8 @@ export function sectionTris(j: number, cut: number, count: number, h: number, sk
 
 export function eventTris(k: number, h: number, o: Open) {
   const t = new Tris();
-  addLeaf(t, k, h, o);
+  if (isSeed(k)) seedLeaf(t, SEEDS.indexOf(k), h, o);
+  else addLeaf(t, k, h, o);
   return t;
 }
 

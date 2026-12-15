@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leafAt, leavesAt } from "../../src/features/plant/model";
-import { leafStep, PLANT_SONG, PLANT_TUNE, SCALE, SONG_GAP, songEar } from "../../src/features/plant/song";
+import { degree, leafStep, PLANT_SONG, PLANT_TUNE, SCALE, SEED_STEPS, SONG_GAP, songEar } from "../../src/features/plant/song";
 
 const play = (notes: readonly number[], gap = 0.4, start = 0) => {
   const ear = songEar(PLANT_TUNE, SONG_GAP);
@@ -61,5 +61,18 @@ describe("hearing the song on the leaves", () => {
     const once = [...PLANT_TUNE, ...PLANT_TUNE.slice(0, -1)].map((n, i) => ear(n, i * 0.3));
     expect(once.filter(Boolean)).toHaveLength(1);
     expect(ear(PLANT_TUNE[PLANT_TUNE.length - 1], once.length * 0.3)).toBe(true);
+  });
+
+  it("hears a seed leaf as a note the song never uses: it can't finish the song and breaks it only like leaf five does", () => {
+    const five = degree(leafStep(5));
+    expect(PLANT_TUNE).not.toContain(five);
+    for (const step of SEED_STEPS) {
+      const seed = degree(step);
+      expect(step).toBeLessThan(leafStep(1));
+      expect(seed).toBe(five);
+      expect(last(play([...PLANT_TUNE.slice(0, -1), seed]))).toBe(false);
+      expect(play([...PLANT_TUNE.slice(0, 4), seed, ...PLANT_TUNE.slice(4)])).toEqual(play([...PLANT_TUNE.slice(0, 4), five, ...PLANT_TUNE.slice(4)]));
+      expect(last(play([seed, seed, ...PLANT_TUNE]))).toBe(true);
+    }
   });
 });

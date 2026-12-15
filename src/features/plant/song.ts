@@ -11,6 +11,8 @@ const LEVEL = -0.2;
 export const SONG_GAP = 5;
 
 export const leafStep = (k: number) => (((k - 1) % CYCLE) + CYCLE) % CYCLE;
+export const degree = (step: number) => ((step % SCALE) + SCALE) % SCALE;
+export const SEED_STEPS = [-1, -6] as const;
 
 export const PLANT_SONG: readonly { at: number; step: number }[] = [
   { at: 0, step: 0 },
