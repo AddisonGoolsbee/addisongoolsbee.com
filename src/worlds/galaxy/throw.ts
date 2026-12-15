@@ -26,28 +26,30 @@ export function createThrowAim(world: World, character: CharacterController, gra
     return best;
   };
 
-  const solved = { target: null as ThrowTarget | null, from: new Vector3(), velocity: new Vector3(), age: 0 };
+  const solved = { target: null as ThrowTarget | null, from: new Vector3(), velocity: new Vector3(), age: 0, ok: false };
 
   const plan = (eye: Vector3, forward: Vector3, dir: Vector3, lift: Vector3, fresh = false) => {
     held = grabber.held;
     locked = null;
     if (!held) return null;
     const target = pick(eye, forward);
-    const keep = !fresh && target && solved.target === target && solved.age++ < THROW.reuse && solved.from.distanceTo(held.position) < THROW.drift;
-    if (keep) {
+    const keep = !fresh && !!target && solved.target === target && solved.age++ < THROW.reuse && solved.from.distanceTo(held.position) < THROW.drift;
+    if (keep && solved.ok) {
       trace(world, held, held.position, velocity.copy(solved.velocity), arc, clear);
       if (lands(arc, target)) {
         locked = target;
         return velocity;
       }
+      solved.target = null;
     }
-    solved.target = null;
-    if (target && lob(world, held, held.position, target, grabber.speed(held) * THROW.boost, arc, clear, velocity)) {
+    if (target && !keep) {
+      solved.ok = lob(world, held, held.position, target, grabber.speed(held) * THROW.boost, arc, clear, solved.velocity);
       Object.assign(solved, { target, age: 0 });
       solved.from.copy(held.position);
-      solved.velocity.copy(velocity);
-      locked = target;
-      return velocity;
+      if (solved.ok) {
+        locked = target;
+        return velocity.copy(solved.velocity);
+      }
     }
     grabber.launch(dir, lift, velocity);
     trace(world, held, held.position, velocity, arc, clear);

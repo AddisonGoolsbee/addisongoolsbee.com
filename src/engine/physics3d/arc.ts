@@ -13,7 +13,6 @@ export interface Arc {
   landed: boolean;
   touch: Vector3;
   normal: Vector3;
-  body: Body | null;
   velocity: Vector3;
   speeds: Vector3[];
   time: number;
@@ -31,7 +30,6 @@ export const createArc = (samples = ARC.samples): Arc => ({
   landed: false,
   touch: new Vector3(),
   normal: new Vector3(),
-  body: null,
   velocity: new Vector3(),
   speeds: Array.from({ length: samples + 1 }, () => new Vector3()),
   time: 0,
@@ -50,11 +48,12 @@ const near: Body[] = [];
 const local: Zone[] = [];
 
 function prune(world: World, from: Vector3, speed: number, seconds: number) {
-  let g = 0;
-  for (const z of world.zones) if (z.kind !== "spin") g = Math.max(g, z.g);
-  return zonesNear(world.zones, from, speed * seconds + 0.5 * g * seconds * seconds + 1, local);
+  let pull = 0;
+  for (const z of world.zones) if (z.kind !== "spin") pull = Math.max(pull, z.g);
+  return zonesNear(world.zones, from, speed * seconds + 0.5 * pull * seconds * seconds + 1, local);
 }
-const hit = { t: 0, normal: new Vector3(), body: null as Body | null };
+
+const hit = { t: 0, normal: new Vector3() };
 
 function fatHull(o: Vector3, d: Vector3, b: Body, max: number, r: number, normal: Vector3) {
   let enter = 0;
@@ -106,7 +105,6 @@ function sweep(world: World, o: Vector3, d: Vector3, max: number, r: number) {
     best = t;
     found = true;
     hit.normal.copy(normal);
-    hit.body = b;
   }
   for (const { mesh } of world.meshes) {
     const m = mesh.raycast(o, d, best + r);
@@ -117,7 +115,6 @@ function sweep(world: World, o: Vector3, d: Vector3, max: number, r: number) {
     best = t;
     found = true;
     hit.normal.copy(m.normal);
-    hit.body = null;
   }
   hit.t = best;
   return found;
@@ -152,7 +149,6 @@ export function trace(world: World, body: Body, from: Vector3, velocity: Vector3
     if (b.query && filter(b) && b.min.x <= hi.x && b.max.x >= lo.x && b.min.y <= hi.y && b.max.y >= lo.y && b.min.z <= hi.z && b.max.z >= lo.z) near.push(b);
   arc.count = n;
   arc.landed = false;
-  arc.body = null;
   arc.time = total * h;
   arc.velocity.copy(v);
   for (let i = 1; i < n; i++) {
@@ -165,7 +161,6 @@ export function trace(world: World, body: Body, from: Vector3, velocity: Vector3
     arc.count = i + 1;
     arc.touch.copy(arc.points[i]).addScaledVector(hit.normal, -r);
     arc.normal.copy(hit.normal);
-    arc.body = hit.body;
     arc.velocity.copy(arc.speeds[i]);
     arc.time = Math.min(total, (i - 1 + hit.t / len) * every) * h;
     arc.landed = true;
