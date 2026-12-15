@@ -1018,3 +1018,46 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     });
   });
 }
+
+test.describe("the flag and props", () => {
+  test.slow();
+
+  async function plantBy(page: Page, prop: Point, back: number, down = 300) {
+    const spot = await page.evaluate(([p, d]) => {
+      const up = Math.hypot(...p);
+      const n = p.map((c) => c / up);
+      const toSpawn = [0 - n[0] * n[1], 1 - n[1] * n[1], 0 - n[2] * n[1]];
+      const l = Math.hypot(...toSpawn);
+      return p.map((c, i) => c + (toSpawn[i] / l) * d + n[i] * 0.4);
+    }, [prop, back] as const);
+    await probe(page, (m, a: { s: Point; t: Point }) => m.stand(a.s, a.t), { s: spot as Point, t: prop });
+    await withinFrames(page, 120, "grounded", "true");
+    let pitched = 0;
+    for (const dy of [down, 150, 150, -600, -150]) {
+      await turnView(page, 0, dy);
+      pitched += dy;
+      await frames(page, 5);
+      if (!(await stat(page, "hover"))) break;
+    }
+    expect(await stat(page, "hover"), `pitch ${pitched}`).toBe("");
+    const before = await num(page, "refusals");
+    await page.keyboard.press("KeyE");
+    await expect.poll(() => num(page, "refusals")).toBe(before + 1);
+    await withinFrames(page, 120, "flag", "held");
+    return stat(page, "refused");
+  }
+
+  test("the flag will not plant inside the sign at the henge, a jug tower, a jug lying on the ground or the hatch rim; it bounces back to your hand", async ({ page }) => {
+    await play(page);
+    const sign = (await probe(page, (m) => (m as unknown as { signBase(): Point }).signBase())) as Point;
+    expect(await plantBy(page, sign, 1.2)).toMatch(/sign|static/);
+    const tower = (await probe(page, (m) => m.loose("jug", 0))) as Point;
+    expect(await plantBy(page, tower, 1.3)).toMatch(/tower|static/);
+    const wheel = (await probe(page, (m) => m.wheel())) as Point;
+    expect(await plantBy(page, wheel, 2.8)).toMatch(/hatch|static/);
+    await probe(page, (m, p: Point) => m.drop("jug", 9, p), [2.5, 36.6, -4.5] as Point);
+    await frames(page, 120);
+    const jug = (await probe(page, (m) => m.loose("jug", 9))) as Point;
+    expect(await plantBy(page, jug, 1, -150)).toBe("jug");
+  });
+});

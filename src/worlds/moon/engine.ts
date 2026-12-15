@@ -13,7 +13,7 @@ import { GAIT, heavyFall } from "./gait";
 import { LINE, linePoint, steer } from "./line";
 import { SAVED_PRINTS, load, loadHere, store, storeHere, type Here, type Mark } from "./save";
 import { cardFonts } from "./scene/card";
-import { WHEEL_GLOW, frame as surfaceFrame } from "./scene/props";
+import { FLAG_CLOTH_Y, WHEEL_GLOW, frame as surfaceFrame } from "./scene/props";
 import { createSound, type Surface } from "./sound";
 import { CARD_DIR, HATCH, HENGE, PAD, PAD_EXIT, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
 import { addScaled, angleBetween, cross, distance, dot, headingTowards, length, normalize, rotateAround, scale, sub, surfacePoint, tangent, type V3 } from "./vec";
@@ -62,6 +62,7 @@ const STRIDE = 0.85;
 const HELD_FLAG = 0.22;
 const RIDE_FLAG = 0.95;
 const REFUSAL = 0.75;
+const MAST_DROP = 0.6;
 const SLICE = 1 / 30;
 const MOONLET_SIGHT = 90;
 const CHIME_RANGE = 30;
@@ -318,11 +319,26 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const mastUp = mastBase.clone().normalize();
   const mastAway = a(mastBase.clone().sub(v(hatchBase)).projectOnPlane(mastUp).normalize());
   const mastFlag = a(mastBase.clone().addScaledVector(v(cross(a(mastUp), mastAway)), 0.12));
-  const onMast = () => !!flagMark && distance(flagMark.pos, mastFlag) < 0.3;
-  const flagBase = (m: Mark) => v(m.pos);
+  const hoisted = (m: Mark | null) => !!m && distance(m.pos, mastFlag) < 0.3;
+  const onMast = () => hoisted(flagMark);
+  const flagBase = (m: Mark) => (hoisted(m) ? mastBase.clone() : v(m.pos));
+  const PLANT_CLEAR = { mast: 0.35, hatch: 2.4, sign: 0.7, tower: 0.75, jug: 0.4 };
+  const propAt = (p: THREE.Vector3) => {
+    const up = p.clone().normalize();
+    const across = (q: THREE.Vector3 | V3) => (q instanceof THREE.Vector3 ? q.clone() : v(q)).sub(p).projectOnPlane(up).length();
+    if (across(mastBase) < PLANT_CLEAR.mast) return "mast";
+    if (across(hatchBase) < PLANT_CLEAR.hatch) return "hatch";
+    if (across(view.signBase) < PLANT_CLEAR.sign) return "sign";
+    if (view.towers.some((t) => across(t.base) < PLANT_CLEAR.tower)) return "tower";
+    if (physics.loose.some((l) => l.kind === "jug" && !l.body.held && l.body.position.distanceTo(p) < 2.5 && across(l.body.position) < PLANT_CLEAR.jug)) return "jug";
+    return "";
+  };
 
   const restoreFlag = () => {
     flag.planted.group.visible = !!flagMark || !!rideFlag;
+    const hoist = onMast();
+    flag.planted.pole.visible = !hoist;
+    flag.planted.banner.position.y = FLAG_CLOTH_Y - (hoist ? MAST_DROP : 0);
     if (flagMark) {
       flag.planted.group.position.copy(flagBase(flagMark));
       flag.planted.group.quaternion.copy(surfaceFrame(normalize(flagMark.pos), flagMark.fwd));
@@ -388,6 +404,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
       return true;
     }
     if (hit.mesh !== physics.ground) return refuse("bounce", hit.point, up, what(hit));
+    const prop = propAt(hit.point);
+    if (prop) return refuse("bounce", hit.point, up, prop);
     const ground = hit.point.clone().normalize();
     flagMark = { pos: a(hit.point), fwd: rotateAround(a(character.heading()), a(ground), 0.5 + near * 0.1) };
     flagDrop = 0;
