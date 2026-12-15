@@ -358,7 +358,7 @@ export const divot: Planet = {
     b.dispose(line.dispose);
     const heading = new Vector3();
     const shot = new Vector3();
-    const cost = { sum: 0, frames: 0, peak: 0, steps: 0, most: 0 };
+    const cost = { sum: 0, frames: 0, peak: 0, steps: 0, most: 0, at: 0 };
     let shown = false;
     const hideLine = () => {
       line.hide();
@@ -384,6 +384,7 @@ export const divot: Planet = {
       const ms = performance.now() - started;
       cost.sum += ms;
       cost.frames++;
+      if (ms > cost.peak) cost.at = putt.steps;
       cost.peak = Math.max(cost.peak, ms);
       cost.steps += putt.steps;
       cost.most = Math.max(cost.most, putt.steps);
@@ -437,6 +438,7 @@ export const divot: Planet = {
         divotLineFrames: cost.frames,
         divotLineSteps: cost.frames ? (cost.steps / cost.frames).toFixed(2) : "",
         divotLineStepPeak: cost.most,
+        divotLinePeakSteps: cost.at,
       };
     };
     b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0, divotPutts: putts, divotGold: flags.filter((f) => f.cloth.material === b.kit.glow("gold")).length, ...lineStatus() }));

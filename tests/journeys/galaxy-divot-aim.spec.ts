@@ -87,6 +87,8 @@ function aimer(page: Page, play: Player, cups: V[]) {
 
 async function doubleJump(page: Page, play: Player, waitGold: boolean, hold = false) {
   const putts = Number((await data(page)).divotPutts);
+  const events = () => page.evaluate(() => (window as unknown as { __galaxy: { observe(): { events: string[] } } }).__galaxy.observe().events.join(" "));
+  await events();
   await page.keyboard.down("Space");
   await expect.poll(async () => (await data(page)).grounded, { timeout: 3000, intervals: [16] }).toBe("false");
   await play.sleep(220);
@@ -108,7 +110,7 @@ async function doubleJump(page: Page, play: Player, waitGold: boolean, hold = fa
   while (Date.now() - t1 < 1500 && Number((await data(page)).divotPutts) === putts) await play.sleep(16);
   await page.keyboard.up("Space");
   const post = await data(page);
-  if (Number(post.divotPutts) === putts) console.log("no putt", JSON.stringify({ pre: [pre.grounded, pre.move, pre.divotLine, pre.pos, pre.divotAt], post: [post.grounded, post.move, post.jumps, post.pos] }));
+  if (Number(post.divotPutts) === putts) console.log("no putt", await events(), JSON.stringify({ pre: [pre.grounded, pre.move, pre.divotLine, pre.pos, pre.divotAt], post: [post.grounded, post.move, post.jumps, post.pos] }));
   return Number(post.divotPutts) > putts ? pre.divotLine || "hidden" : "";
 }
 
@@ -160,7 +162,7 @@ for (let n = 1; n <= 5; n++)
     const g = galaxy(page, play);
     await g.open("divot:tee");
     const cups = await g.points<V[]>("/src/worlds/galaxy/planets/divot.ts", "[0, 1, 2].map((i) => mod.cupSpot(i).at)");
-    const disc = await g.points<{ under: V; out: V; up: V }>("/src/worlds/galaxy/planets/divot.ts", "({ under: mod.underDisc().at, out: mod.discRim(3).at, up: mod.DISC.up })");
+    const disc = await g.points<{ pad: V; up: V }>("/src/worlds/galaxy/planets/divot.ts", "({ pad: mod.boardPad().at, up: mod.DISC.up })");
     await play.look(0, -18, 200);
     const aim = aimer(page, play, cups);
     const log: string[] = [];
@@ -172,35 +174,19 @@ for (let n = 1; n <= 5; n++)
       const onDisc = d.divotCups.slice(0, 2) === "11";
       if (onDisc && (await hook<Where>(page, "where", ball)).distance > 2.5) {
         const along = (s: { up: V }) => s.up.reduce((a, c, i) => a + c * disc.up[i], 0);
-        let sign = 1;
-        const steer = async (p: V) => {
-          for (let i = 0; i < 6; i++) {
-            const w = await hook<Where>(page, "where", p);
-            const a = Math.atan2(w.right, w.ahead);
-            if (Math.abs(a) < 0.06) return;
-            await play.look((sign * a * 180) / Math.PI, 0, 80);
-            await play.sleep(60);
-            const w2 = await hook<Where>(page, "where", p);
-            if (Math.abs(Math.atan2(w2.right, w2.ahead)) > Math.abs(a)) sign = -sign;
-          }
-        };
         let top = false;
-        for (let route = 0; route < 4 && !top; route++) {
+        for (let route = 0; route < 3 && !top; route++) {
           const s0 = await g.seen();
-          if (!(along(s0) < -0.5)) {
-            expect(await g.walk(disc.under, { near: 0.4 })).toBe(true);
-            await play.hold("Space", 250);
-            if (!(await g.until((s) => s.grounded && along(s) < -0.9, 5000))) continue;
+          if (!(along(s0) > 0.5)) {
+            expect(await g.walk(disc.pad, { near: 0.45 })).toBe(true);
+            await play.sleep(1300);
+            await play.hold("Space", 120);
+            await g.until((s) => s.grounded && along(s) > 0.5, 6000);
           }
-          await steer(disc.out);
-          await page.keyboard.down("KeyW");
-          const rim = await g.until((s) => along(s) > 0.3, 3000);
-          await page.keyboard.up("KeyW");
-          await g.until((s) => s.grounded, 1500);
-          top = !!rim && (await g.walk(ball, { near: 0.9, pulse: 160, maxMs: 15_000 }));
-          console.log(`play ${n} disc route ${route + 1}: on top ${top}`);
+          top = along(await g.seen()) > 0.5 && (await g.walk(ball, { near: 0.9, pulse: 160, maxMs: 15_000 }));
+          console.log(`play ${n} disc pad ${route + 1}: on top ${top}`);
         }
-        expect(top, "walked over the rim onto the top by the ball").toBe(true);
+        expect(top, "flew from the gold pad onto the top by the ball").toBe(true);
         await play.look(0, -18, 200);
       }
       const far = await hook<Where>(page, "where", ball);
@@ -222,9 +208,9 @@ for (let n = 1; n <= 5; n++)
       console.log(`play ${n} ${log[log.length - 1]}`);
     }
     const d = await data(page);
-    console.log(`play ${n}: ${putts} putts, finished ${d.pieces.split(" ").includes("divot")}, line ${d.divotLineMs} ms/frame avg over ${d.divotLineFrames} frames, peak ${d.divotLinePeak} ms`);
+    console.log(`play ${n}: ${putts} putts, finished ${d.pieces.split(" ").includes("divot")}, line ${d.divotLineMs} ms/frame avg over ${d.divotLineFrames} frames, peak ${d.divotLinePeak} ms, ${d.divotLineSteps} steps/frame, peak ${d.divotLineStepPeak} steps, ${d.divotLinePeakSteps} in the peak frame`);
     expect(d.pieces.split(" ")).toContain("divot");
-    expect(Number(d.divotLinePeak), "no frame spends 4 ms or more on the putt line").toBeLessThan(4);
+    expect(Number(d.divotLinePeak), `no frame spends 4 ms or more on the putt line (${d.divotLinePeakSteps} solver steps in the peak frame)`).toBeLessThan(4);
   });
 
 test.describe("frames", () => {
