@@ -76,6 +76,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
   const litListeners: ((id: string) => void)[] = [];
   const bouncy = new Map<Body, number | Hop>();
+  let footing: Body | "ground" | null = null;
   const places = new Set<string>();
   const jugs: { jug: Jug; home: Vector3; turn: Quaternion; fill: number; lost: number }[] = [];
   const offs: (() => void)[] = [];
@@ -309,6 +310,7 @@ export function* buildRuntime(o: RuntimeOptions) {
     character.teleport(spot.at.clone().addScaledVector(spot.up, 0.05), spot.up);
     turnTo(spot);
     moves.reset();
+    footing = null;
     current = ownerAt(character.body.position);
     lostT = 0;
     flight = null;
@@ -386,6 +388,9 @@ export function* buildRuntime(o: RuntimeOptions) {
     current = ownerAt(p);
     if (current !== "space" && character.grounded) last = current;
     for (const s of steps) s.fn({ h, t });
+    const under = character.grounded ? (character.ground?.body ?? "ground") : null;
+    if (under !== footing && footing && under && under !== "ground" && typeof bouncy.get(under) === "object") bounce(under, false);
+    footing = character.grounded ? under : null;
     if (flight) {
       flight.left -= h;
       flight.steer -= h;
