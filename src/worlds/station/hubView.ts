@@ -5,7 +5,6 @@ import { emberTexture, glowMaterial, labelPlate, meshOf, Puffs } from "./parts";
 import { capacity, drawn, flip, LOADS, type Grid, type Load } from "./power";
 import type { Collider } from "./shell";
 import type { Cue } from "./sound";
-import { tapper } from "./tap";
 import type { Target } from "./targets";
 
 export const LOCKER_CODE = [6, 2, 8];
@@ -233,7 +232,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
   };
 
   const breakerTargets: Target[] = breakers.map((b) => {
-    const tap = tapper(0.03);
     return {
       id: `breaker-${b.load}`,
       label: () => "Breaker",
@@ -241,13 +239,11 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       grip: {
         motion: { kind: "turn", axis: b.axis, center: b.center },
         start: () => {
-          tap.start();
           worldAxis(b.pivot, X, b.axis, b.center);
           b.held = true;
           b.stuck = false;
         },
         move: (angle) => {
-          tap.move(angle);
           if (b.stuck) return 0;
           const before = b.angle.value;
           b.angle.value = Math.min(THROW, Math.max(-THROW, before + angle));
@@ -259,9 +255,9 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
           }
           return b.angle.value - before;
         },
-        end: () => {
+        end: (tap) => {
           b.held = false;
-          if (!b.stuck && tap.tapped()) flipBreaker(b);
+          if (!b.stuck && tap) flipBreaker(b);
         },
       },
     };
@@ -276,7 +272,6 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       enabled: () => !grid.fuse,
     },
     ...wheels.map((w, i): Target => {
-      const tap = tapper(0.03);
       const roll = (step: number) => {
         w.value = (w.value + step + 10) % 10;
         w.shown.vel += 14 * step;
@@ -295,12 +290,10 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
         grip: {
           motion: { kind: "turn", axis: w.axis, center: w.center },
           start: () => {
-            tap.start();
             worldAxis(w.mesh, UP, w.axis, w.center);
             w.roll = 0;
           },
           move: (angle) => {
-            tap.move(angle);
             w.roll += angle;
             while (Math.abs(w.roll) >= DIGIT_ANGLE && swing.target === 0) {
               const step = Math.sign(w.roll);
@@ -308,8 +301,8 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
               roll(step);
             }
           },
-          end: () => {
-            if (tap.tapped() && swing.target === 0) roll(1);
+          end: (tap) => {
+            if (tap && swing.target === 0) roll(1);
           },
         },
       };

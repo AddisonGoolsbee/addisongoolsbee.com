@@ -27,7 +27,7 @@ function room({ calm = false, open = false, aim = "", near = false } = {}) {
   const tapLever = () => {
     const grip = target("airlock-lever").grip!;
     grip.start!(new THREE.Vector3());
-    grip.end!();
+    grip.end!(true);
   };
   const set = (pressure: number, wheel: number) => {
     view.model.pressure = pressure;
@@ -103,7 +103,7 @@ describe("a refused lever shows why", () => {
     grip.start!(new THREE.Vector3());
     grip.move(1);
     r.view.update(1 / 60, 0);
-    grip.end!();
+    grip.end!(false);
     expect(r.view.model.jammed).toBe(true);
     expect(r.notes).toEqual(["airlock:open"]);
     expect(r.view.cue.open).toBeGreaterThan(0);
@@ -280,7 +280,7 @@ describe("the valve wheel shows it turns", () => {
   const tapWheel = (r: ReturnType<typeof room>) => {
     const grip = r.target("airlock-wheel").grip!;
     grip.start!(new THREE.Vector3());
-    grip.end!();
+    grip.end!(true);
   };
   for (const [how, nudge] of [
     ["click", tapWheel],
@@ -327,7 +327,7 @@ describe("the valve wheel shows it turns", () => {
     const grip = r.target("airlock-wheel").grip!;
     grip.start!(new THREE.Vector3());
     grip.move(Math.PI);
-    grip.end!();
+    grip.end!(false);
     rocked = 0;
     for (let t = 3; t < 6; t += 1 / 60) {
       r.view.update(1 / 60, t);

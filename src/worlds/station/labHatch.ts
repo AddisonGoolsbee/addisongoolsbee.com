@@ -4,7 +4,6 @@ import { Builder, color } from "./geo";
 import { labelPlate, meshOf } from "./parts";
 import { HATCH_H, HATCH_OPEN as OPEN, HATCH_W, TUBE } from "./passage";
 import { DARK, TRIM, type Collider } from "./shell";
-import { tapper } from "./tap";
 import type { Target } from "./targets";
 
 const YAW = (-3 * Math.PI) / 4;
@@ -85,7 +84,6 @@ export function createLabHatch(scene: THREE.Scene, hooks: { play(cue: "clunk" | 
   const axis = new THREE.Vector3(0, 1, 0);
   const hingeAt = new THREE.Vector3();
   hinge.getWorldPosition(hingeAt);
-  const tap = tapper(0.03);
   let held = false;
   const targets: Target[] = [
     {
@@ -95,20 +93,18 @@ export function createLabHatch(scene: THREE.Scene, hooks: { play(cue: "clunk" | 
       grip: {
         motion: { kind: "turn", axis, center: hingeAt },
         start: () => {
-          tap.start();
           held = true;
         },
         move: (angle) => {
-          tap.move(angle);
           const before = swing.open;
           swing.open = Math.min(1, Math.max(0, before + angle / OPEN));
           swing.vel = 0;
           if (before < 0.98 && swing.open >= 0.98) hooks.play("clunk");
           return (swing.open - before) * OPEN;
         },
-        end: () => {
+        end: (tap) => {
           held = false;
-          if (!tap.tapped()) return;
+          if (!tap) return;
           swing.vel = swing.open > 0.5 ? -2.4 : 2.4;
           hooks.play("click");
         },

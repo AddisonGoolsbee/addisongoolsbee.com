@@ -1178,7 +1178,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
       const g = targets.find((t) => t.id === id)!.grip!;
       g.start?.(new THREE.Vector3());
       const taken = g.move(amount);
-      g.end?.();
+      g.end?.(false);
       return taken;
     },
     state() {
