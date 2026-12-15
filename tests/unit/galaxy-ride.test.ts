@@ -37,6 +37,7 @@ function setup() {
     lit: new Set(),
     glints: new Set(),
     grab: () => undefined,
+    reaches: () => true,
     onLit: () => undefined,
     onGlint: () => undefined,
     onFly: (b) => {

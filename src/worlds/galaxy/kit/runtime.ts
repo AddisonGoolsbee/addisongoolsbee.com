@@ -30,6 +30,7 @@ export interface RuntimeOptions {
   pieces: Set<string>;
   sees(p: Vector3): boolean;
   grab(body: Body): void;
+  reaches(body: Body): boolean;
   onPiece(p: Piece): void;
   onLit(b: Beacon): void;
   onGlint(g: Glint): void;
@@ -182,11 +183,11 @@ export function* buildRuntime(o: RuntimeOptions) {
         const quaternion = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), spot.up);
         const jug = createJug(world, o.scene, { position: spot.at.clone().addScaledVector(spot.up, 0.002), quaternion, fill, capped, name: "jug" });
         jugs.push({ jug, home: jug.body.position.clone(), turn: jug.body.quaternion.clone(), fill, lost: 0 });
-        offs.push(o.interact.register({ id: `jug-${jugs.length}`, label: "Water jug", object: jug.object, assist: 0.5, enabled: () => !jug.body.held, act: () => o.grab(jug.body) }));
+        offs.push(o.interact.register({ id: `jug-${jugs.length}`, label: "Water jug", object: jug.object, assist: 0.5, enabled: () => !jug.body.held && o.reaches(jug.body), act: () => o.grab(jug.body) }));
         return jug;
       },
       loose(body, object, label) {
-        offs.push(o.interact.register({ id: `${planet.id}:${label}-${body.id}`, label, object, assist: 0.7, enabled: () => !body.held, act: () => o.grab(body) }));
+        offs.push(o.interact.register({ id: `${planet.id}:${label}-${body.id}`, label, object, assist: 0.7, enabled: () => !body.held && o.reaches(body), act: () => o.grab(body) }));
       },
       target(tg: Target) {
         offs.push(o.interact.register(tg));

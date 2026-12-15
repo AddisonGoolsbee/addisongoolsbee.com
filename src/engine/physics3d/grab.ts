@@ -97,9 +97,12 @@ export class Grabber {
     return !!this.placing;
   }
 
+  reaches(body: Body, eye: Vector3) {
+    return body.dynamic && body.grabbable && eye.distanceTo(body.position) - body.radius <= REACH;
+  }
+
   grab(body: Body, at: Vector3, eye: Vector3, pose: HoldPose = {}) {
-    if (!body.dynamic || !body.grabbable) return false;
-    if (eye.distanceTo(body.position) - body.radius > REACH) return false;
+    if (!this.reaches(body, eye)) return false;
     this.release();
     this.spring = {
       body,

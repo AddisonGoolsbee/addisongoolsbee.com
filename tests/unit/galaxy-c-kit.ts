@@ -29,6 +29,7 @@ export function setup(reduced = false) {
     lit,
     glints,
     grab: () => undefined,
+    reaches: () => true,
     onLit: () => undefined,
     onGlint: () => undefined,
     onFly: () => undefined,

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { Quaternion, Vector3 } from "three";
-import { Grabber, type Body } from "../../src/engine/physics3d";
+import { Group, Quaternion, Vector3 } from "three";
+import { CharacterController, Grabber, Moves, World, type Body } from "../../src/engine/physics3d";
+import type { Interact, Target } from "../../src/engine/interact";
+import { Look } from "../../src/engine/look";
+import { createKit } from "../../src/worlds/galaxy/kit/art";
+import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
+import { PLAYER } from "../../src/worlds/galaxy/game";
+import { PLANETS } from "../../src/worlds/galaxy/planets";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import { CLOCK, TOWER } from "../../src/worlds/galaxy/planets/tick";
@@ -162,6 +168,35 @@ describe("Tick", () => {
     run(s, TOWER.window.wall + 1);
     expect(onPlate(tiny.position)).toBe(true);
     expect(flag(s, "tickWall")).toBe(true);
+  });
+});
+
+describe("loose things in hand's reach", () => {
+  it("offers a tiny planet or a jug only where the grabber will take it", () => {
+    const world = new World({ gravity: [] });
+    const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
+    const grabber = new Grabber(world, character.body);
+    const eye = new Vector3();
+    const targets: Target[] = [];
+    const interact = { register: (t: Target) => (targets.push(t), () => undefined) } as unknown as Interact;
+    createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves: new Moves(character), interact, look: new Look(), planets: PLANETS, lit: new Set(), glints: new Set(), grab: () => undefined, reaches: (b) => grabber.reaches(b, eye), onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, pieces: new Set(), sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+    const tiny = world.bodies.find((b) => b.name === "tiny-planet")!;
+    const jug = world.bodies.find((b) => b.name === "jug")!;
+    for (const [body, target] of [
+      [tiny, targets.find((t) => t.id === `tick:Tiny planet-${tiny.id}`)!],
+      [jug, targets.find((t) => t.id === "jug-1")!],
+    ] as const) {
+      const offered: number[] = [];
+      for (let d = 2; d < 3.45; d += 0.1) {
+        eye.copy(body.position).addScaledVector(TOWER.axis, d);
+        const shown = target.enabled!();
+        expect(grabber.grab(body, body.position.clone(), eye), `${body.name} at ${d.toFixed(1)} m`).toBe(shown);
+        grabber.release();
+        if (shown) offered.push(d);
+      }
+      expect(offered.length).toBeGreaterThan(3);
+      expect(Math.max(...offered)).toBeLessThan(2.5 + body.radius + 0.01);
+    }
   });
 });
 
