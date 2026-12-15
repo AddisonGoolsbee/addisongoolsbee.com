@@ -285,8 +285,26 @@ test.describe("the moon", () => {
 
   test("space jumps in low gravity and lands again", async ({ page }) => {
     await play(page);
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>("[data-testid=moon-world]")!;
+      const w = window as unknown as { __took: Promise<number> };
+      w.__took = new Promise((done) => {
+        const onKey = (e: KeyboardEvent) => {
+          if (e.code !== "Space") return;
+          removeEventListener("keydown", onKey, true);
+          const pressed = Number(el.dataset.frame);
+          const air = new MutationObserver(() => {
+            if (el.dataset.grounded !== "false") return;
+            air.disconnect();
+            done(Number(el.dataset.frame) - pressed);
+          });
+          air.observe(el, { attributes: true, attributeFilter: ["data-grounded"] });
+        };
+        addEventListener("keydown", onKey, true);
+      });
+    });
     await page.keyboard.down("Space");
-    await withinFrames(page, 10, "grounded", "false");
+    expect(await page.evaluate(() => (window as unknown as { __took: Promise<number> }).__took)).toBeLessThanOrEqual(10);
     expect(await num(page, "jumps")).toBe(1);
     await page.keyboard.up("Space");
     await withinFrames(page, 300, "grounded", "true");
