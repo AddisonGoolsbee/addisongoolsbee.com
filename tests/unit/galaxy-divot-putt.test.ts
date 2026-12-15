@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { Group, Vector3 } from "three";
+import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
+import { Look } from "../../src/engine/look";
+import type { Interact } from "../../src/engine/interact";
+import { createKit } from "../../src/worlds/galaxy/kit/art";
+import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
+import { rotateDir } from "../../src/worlds/galaxy/kit/place";
+import { PLAYER } from "../../src/worlds/galaxy/game";
+import { PLANETS } from "../../src/worlds/galaxy/planets";
+import { GATE, cupSpot, standSpot } from "../../src/worlds/galaxy/planets/divot";
+import { DIVOT } from "../../src/worlds/galaxy/layout";
+
+function setup() {
+  const world = new World({ gravity: [] });
+  const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
+  const moves = new Moves(character);
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => p.id === "divot"), lit: new Set(), glints: new Set(), pieces: new Set(), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: () => undefined, onPetal: () => undefined, onNote: () => undefined, sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+  const ball = world.bodies.find((b) => b.name === "divot-ball")!;
+  const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
+  const eye = new Vector3();
+  const tick = (i: Partial<MoveInput> = {}, n = 1) => {
+    for (let k = 0; k < n; k++) {
+      character.input = { ...idle, ...i };
+      moves.input(character.input);
+      world.fixedStep();
+      runtime.frame(1 / 60, eye);
+    }
+  };
+  const status = () => runtime.status();
+  runtime.last = "divot";
+  runtime.land(standSpot());
+  tick({}, 60);
+  return { world, character, runtime, ball, tick, status };
+}
+
+type S = ReturnType<typeof setup>;
+const vec = (s: string) => new Vector3(...s.split(" ").map(Number));
+
+function aim(s: S, to: Vector3) {
+  const c = s.character;
+  const d = to.clone().sub(s.ball.position).projectOnPlane(c.up).normalize();
+  c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
+  s.tick({}, 30);
+}
+
+function putt(s: S, ready: () => boolean = () => true) {
+  for (let k = 0; k < 600 && !ready(); k++) s.tick();
+  s.tick({ jump: true }, 20);
+  s.tick({}, 1);
+  const before = { line: String(s.status().divotLine), end: vec(String(s.status().divotLineEnd)), putts: Number(s.status().divotPutts) };
+  expect(["rest", "cup0", "cup1", "cup2"]).toContain(before.line);
+  s.tick({ jump: true }, 1);
+  expect(Number(s.status().divotPutts)).toBe(before.putts + 1);
+  expect(s.status().divotLine).toBe("");
+  let rest = s.ball.position.clone();
+  const up = new Vector3();
+  for (let k = 0; k < 60 * 14; k++) {
+    if (s.status().divotCups !== "000") break;
+    if (s.ball.sleeping) break;
+    s.tick();
+    rest = s.ball.position.clone();
+  }
+  s.world.gravityAt(rest, up).negate().normalize();
+  return { ...before, rest: rest.addScaledVector(up, 0.04 - 0.22), cups: String(s.status().divotCups) };
+}
+
+function warm(s: S) {
+  for (let k = 0, whole = 0; k < 60 * 120 && whole < GATE.period * 60; k++) {
+    s.tick();
+    whole = s.status().divotLine === "part" ? 0 : whole + 1;
+  }
+}
+
+const sideways = (s: S, a: number) => {
+  const up = s.ball.position.clone().sub(DIVOT.center).normalize();
+  const toCup = cupSpot(0).at.sub(s.ball.position).projectOnPlane(up).normalize();
+  return s.ball.position.clone().add(rotateDir(toCup, up, a));
+};
+
+describe("Divot's putt line", () => {
+  it("ends where a putt on open ground stops", () => {
+    for (const a of [1.2, -1.6, 3.0]) {
+      const s = setup();
+      aim(s, sideways(s, a));
+      expect(s.status().divotLine).toBe("rest");
+      const r = putt(s);
+      expect(r.line).toBe("rest");
+      expect(r.cups).toBe("000");
+      expect(r.rest.distanceTo(r.end), `aim ${a}`).toBeLessThan(0.05);
+    }
+  });
+
+  it("turns gold into the first cup and the real putt drops in it", () => {
+    const s = setup();
+    aim(s, cupSpot(0).at);
+    const r = putt(s);
+    expect(r.line).toBe("cup0");
+    expect(r.cups).toBe("100");
+  });
+
+  it("stops at the shut gate where the ball does, and runs into the cup while it is down", () => {
+    const seen = new Set<string>();
+    for (let phase = 0; phase < 1; phase += 0.1) {
+      const s = setup();
+      aim(s, cupSpot(1).at);
+      warm(s);
+      const r = putt(s, () => Math.abs((s.runtime.t % GATE.period) / GATE.period - phase) < 0.01);
+      seen.add(r.line);
+      if (r.line === "cup1") expect(r.cups, `phase ${phase.toFixed(1)}`).toBe("010");
+      else {
+        expect(r.cups, `phase ${phase.toFixed(1)}`).toBe("000");
+        expect(r.rest.distanceTo(r.end), `phase ${phase.toFixed(1)}`).toBeLessThan(0.05);
+      }
+    }
+    expect([...seen].sort()).toEqual(["cup1", "rest"]);
+  });
+
+  it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {
+    const sweep = setup();
+    const start = sweep.character.yaw;
+    for (let k = 0; k < 600; k++) {
+      sweep.character.yaw = start + Math.sin(k / 40) * 2.5;
+      sweep.tick();
+    }
+    const hold = setup();
+    aim(hold, cupSpot(1).at);
+    hold.tick({}, 600);
+    for (const [name, s] of [["sweep", sweep], ["hold on the gate", hold]] as const) {
+      const ms = Number(s.status().divotLineMs);
+      console.log(`putt line, ${name}: ${ms} ms/frame over ${s.status().divotLineFrames} frames, peak ${s.status().divotLinePeak} ms`);
+      expect(ms).toBeLessThan(1);
+      expect(Number(s.status().divotLinePeak)).toBeLessThan(4);
+    }
+  });
+});

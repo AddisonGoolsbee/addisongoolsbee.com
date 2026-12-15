@@ -35,3 +35,26 @@ export function arrow(kit: Kit, tint: string, length = 0.3) {
 }
 
 export const dot = (kit: Kit, tint: string, radius = 0.08) => new Mesh(new CircleGeometry(radius, 8), kit.glow(tint));
+
+export function leap(kit: Kit, tint: string, from: [number, number], top: [number, number], to: [number, number] | null, n: number, radius = 0.022) {
+  const g = new Group();
+  const rise = (u: number) => [from[0] + (top[0] - from[0]) * u, from[1] + (top[1] - from[1]) * (1 - (1 - u) ** 2)];
+  const fall = (u: number) => [top[0] + (to![0] - top[0]) * u, top[1] + (to![1] - top[1]) * u * u];
+  const pts = to ? [...Array.from({ length: n }, (_, i) => rise((i + 0.5) / n)), ...Array.from({ length: n }, (_, i) => fall((i + 0.5) / n))] : Array.from({ length: n }, (_, i) => rise((i + 0.5) / n));
+  for (const [x, y] of pts) {
+    const d = dot(kit, tint, radius);
+    d.position.set(x, y, 0);
+    g.add(d);
+  }
+  return g;
+}
+
+export function figure(kit: Kit, body = "cream", hat = "ink", size = 0.06) {
+  const g = new Group();
+  const torso = dot(kit, body, size);
+  const cap = new Mesh(new CircleGeometry(size * 1.1, 3), kit.glow(hat));
+  cap.rotation.z = Math.PI / 2;
+  cap.position.set(0, size * 1.25, 0.001);
+  g.add(torso, cap);
+  return g;
+}
