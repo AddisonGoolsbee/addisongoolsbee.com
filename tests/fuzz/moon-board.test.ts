@@ -9,7 +9,7 @@ import { awayFromMoonlet, moon, openMoon } from "./places/moon";
 const v = (a: readonly number[]) => new Vector3(a[0], a[1], a[2]);
 const moonlet = () => (window as unknown as { __moon: { moonlet(): number[] } }).__moon.moonlet();
 
-const board = (lead: number, chase = true, tap = false) => {
+const board = (lead: number, chase = true, tap = false, still = false) => {
   localStorage.clear();
   sessionStorage.clear();
   const p = openMoon(1);
@@ -19,7 +19,7 @@ const board = (lead: number, chase = true, tap = false) => {
   const top = stepDir.clone().multiplyScalar(surfaceRadius([stepDir.x, stepDir.y, stepDir.z]) + 1.3 * 1.3);
   const low = v(orbitCenter(0));
   const back = top.clone().addScaledVector(top.clone().sub(low).projectOnPlane(stepDir).normalize(), 0.6);
-  const onStep = w.walkTo(back, 0.5, 30) && w.wait(1, () => p.status!().grounded === "true" && p.state()!.feet.length() > top.length() - 0.5);
+  const onStep = (still ? w.walkTo(top, 0.25, 30) : w.walkTo(back, 0.5, 30)) && w.wait(1, () => p.status!().grounded === "true" && p.state()!.feet.length() > top.length() - 0.5);
   const eta = () => {
     const m = moonlet();
     const vel = v(m.slice(3));
@@ -36,10 +36,11 @@ const board = (lead: number, chase = true, tap = false) => {
   });
   let jumped = 0;
   let air = false;
-  if (tap) w.face(v(moonlet()), false);
-  const rode = w.wait(3, () => p.status!().riding === "true" || (tap && air && p.status!().grounded === "true"), () => {
+  if (tap || still) w.face(v(moonlet()), false);
+  const rode = w.wait(3, () => p.status!().riding === "true" || ((tap || still) && air && p.status!().grounded === "true"), () => {
     jumped++;
-    air ||= jumped > 12 && p.status!().grounded !== "true";
+    air ||= (still || jumped > 12) && p.status!().grounded !== "true";
+    if (still) return jumped <= 3 ? ["Space"] : [];
     if (!tap) w.face(chase ? v(moonlet()) : low, false);
     return tap ? (jumped === 12 ? ["KeyW", "Space"] : ["KeyW"]) : jumped > 12 && jumped < 16 ? ["KeyW", "Space"] : ["KeyW"];
   }) && p.status!().riding === "true";
@@ -63,5 +64,13 @@ describe("moon moonlet boarding", () => {
     console.log("board tap", JSON.stringify(runs));
     expect(runs.every((r) => r.onStep && r.ready)).toBe(true);
     expect(runs.filter((r) => r.rode).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("standing on the very top of the boulder and jumping straight up as it comes by, anywhere from 0.1 to 1.8 s before its low point, lands on it", () => {
+    const leads = [0.1, 0.5, 0.9, 1.3, 1.8];
+    const runs = leads.map((l) => board(l, false, false, true));
+    console.log("board still", JSON.stringify(runs));
+    expect(runs.every((r) => r.onStep && r.ready)).toBe(true);
+    expect(runs.filter((r) => r.rode).length).toBe(leads.length);
   });
 });
