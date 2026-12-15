@@ -28,6 +28,39 @@ describe("Tick", () => {
     expect(flag(s, "tickStep")).toBe(true);
   });
 
+  it("lays a gold lamp trail from the arrival to the tower's foot, each lamp within 2.6 m of the last and clear of everything you stand on or pick up", () => {
+    const s = setup();
+    const arrival = s.runtime.spotOf("tick").at;
+    const lamps = TOWER.trail.map((t) => t.at);
+    const fromAxis = (p: Vector3) => p.clone().sub(TICK.center).projectOnPlane(TOWER.axis).length();
+    expect(lamps.length).toBeGreaterThanOrEqual(6);
+    expect(lamps[0].distanceTo(arrival)).toBeLessThan(2.2);
+    expect(fromAxis(lamps.at(-1)!)).toBeLessThan(CLOCK.half + 2.5);
+    lamps.slice(1).forEach((p, i) => {
+      expect(p.distanceTo(lamps[i]), `lamp ${i + 1}`).toBeLessThan(2.6);
+      expect(p.distanceTo(TOWER.top.at), `lamp ${i + 1}`).toBeLessThan(lamps[i].distanceTo(TOWER.top.at));
+    });
+    const clear: [Vector3, number][] = [
+      [TOWER.pad.at, 1.6],
+      [TOWER.button.at, 1.4],
+      [TOWER.step.at, 1.6],
+      ...TOWER.stairs.map((f) => [f.at, 1.4] as [Vector3, number]),
+      ...TOWER.tiny.map((f) => [f.at, 1.4] as [Vector3, number]),
+      ...s.runtime.blooms.filter((b) => b.planet === "tick").map((b) => [b.pad.at, 1.6] as [Vector3, number]),
+    ];
+    for (const p of lamps) {
+      for (const [at, gap] of clear) expect(p.distanceTo(at)).toBeGreaterThan(gap);
+      expect(s.world.bodies.filter((b) => b.position.distanceTo(p) < 0.6)).toEqual([]);
+    }
+  });
+
+  it("faces a visitor who lands at the arrival toward the tower", () => {
+    const s = setup();
+    stand(s, "tick", s.runtime.spotOf("tick"));
+    const ahead = TOWER.top.at.clone().sub(s.character.feet).projectOnPlane(s.character.up).normalize();
+    expect(s.character.heading().angleTo(ahead)).toBeLessThan(0.05);
+  });
+
   it("hops from the plate onto the step before it fades", () => {
     const s = setup();
     stand(s, "tick", TOWER.pad);

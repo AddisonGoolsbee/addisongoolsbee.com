@@ -9,6 +9,7 @@ import { CRUMBLE, LODESTONE, TICK, WICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
 import { stud } from "./lodestone-magnet";
 import { framed, gate, offset, plate, slab, type Frame3 } from "./tick-gate";
+import { beckon, trail } from "./tick-trail";
 
 const c = TICK.center;
 const r = TICK.radius;
@@ -39,6 +40,15 @@ export const TOWER = {
   pad: ground(1.15, 0.55),
   step: framed(F.spot(0.9, 0.72, 1.25), F.ey),
   tiny: [F.spot(1.0, 2.6), F.spot(1.25, -1.0), F.spot(0.8, -2.3)],
+  trail: [
+    [2.08, -0.08],
+    [1.79, -0.03],
+    [1.5, 0.03],
+    [1.21, -0.02],
+    [0.93, -0.14],
+    [0.67, -0.34],
+    [0.45, -0.7],
+  ].map(([polar, az]) => F.spot(polar, az)),
 };
 
 export const tick: Planet = {
@@ -60,7 +70,8 @@ export const tick: Planet = {
     b.target({ id: "tick-ground", object: groundMesh });
 
     b.bloom({ id: "tick-home", pad: on(c, r, homeDir), to: "lodestone:tick", tint: "crystal" });
-    b.arrival(b.spot("lodestone", beside(c, r, homeDir, 1.9)));
+    b.arrival(b.spot("lodestone", beside(c, r, homeDir, 1.9)), TOWER.top.at);
+    trail(b, dark, groundMesh, TOWER.trail, "gold");
     b.bloom({ id: "tick-wick", pad: on(c, r, wickDir), to: "wick:tick", tint: "gold" });
     b.bloom({ id: "tick-crumble", pad: on(c, r, facing(c, CRUMBLE.center, 0.3)), to: "crumble:tick", tint: "paper" });
 
@@ -140,6 +151,7 @@ export const tick: Planet = {
     );
     const weigh = plate(b, dark, TOWER.wallPlate, CLOCK.plate, CLOCK.rim, "gold");
     b.throwTarget({ at: TOWER.wallPlate.at.clone(), up: TOWER.wallPlate.up.clone(), radius: CLOCK.plate - 0.3 });
+    const cue = beckon(b, TOWER.wallPlate, CLOCK.plate, 4, "gold");
     const wallGate = gate(b, dark, {
       window: TOWER.window.wall,
       tint: "gold",
@@ -180,6 +192,7 @@ export const tick: Planet = {
       dark.lights[0].copy(crownLight);
       const held = weigh.pressed(bodies, b.character.feet);
       weigh.glow(held);
+      if (held) cue.done();
       practice.glow(practice.pressed(bodies, b.character.feet));
       if (wallGate.open) dark.lights[1].copy(galleryLight);
       else dark.lights[1].set(0, 0, 0);

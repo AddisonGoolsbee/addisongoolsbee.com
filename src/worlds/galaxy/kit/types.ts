@@ -100,7 +100,7 @@ export interface Builder {
   mesh(m: TriMesh): TriMesh;
   add(...o: Object3D[]): void;
   spot(id: string, spot: Spot): Spot;
-  arrival(spot: Spot): void;
+  arrival(spot: Spot, face?: Vector3): void;
   bloom(b: Omit<Bloom, "planet" | "time" | "need" | "tint"> & Partial<Pick<Bloom, "time" | "need" | "tint">>): void;
   beacon(id: string, name: string, spot: Spot, o?: { mastery?: boolean; locked?: () => boolean }): void;
   glint(spot: Spot): void;
