@@ -7,7 +7,7 @@ import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
 import { keys } from "../../secrets/keys";
 import { flatAway } from "../../pages/flat";
-import { messageVisible } from "../../utils/message";
+import { message } from "../../utils/message";
 import { hasSong, heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
@@ -501,16 +501,10 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       clearTimeout(timer);
       timer = invite && greets < GREETS ? window.setTimeout(greet, ms) : 0;
     };
-    const toasted = () => {
-      const box = untrack(messageVisible) && document.querySelector("[data-testid=message] .message")?.getBoundingClientRect();
-      if (!box) return false;
-      const pts: [number, number][] = [[view.x, view.y], ...hits().flatMap((h) => h.pts.map((p) => toScreen(view, p)))];
-      return pts.some(([x, y]) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
-    };
     const greet = () => {
       timer = 0;
       if (!invite) return;
-      if (entry || away() || blocked() || toasted()) return wait(RETRY);
+      if (entry || away() || blocked() || untrack(message)) return wait(RETRY);
       const keys = leafKeys().filter((k) => !leaves || !isSeed(k)).slice(0, 10);
       if (!keys.length) return;
       greets++;
