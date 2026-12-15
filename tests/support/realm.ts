@@ -31,3 +31,11 @@ export async function until(page: Page, what: string, done: (s: Realm) => boolea
   }
   return { ...s, deaths };
 }
+
+export async function within(page: Page, what: string, done: () => Promise<boolean>, frames: number) {
+  const first = (await realm(page)).frame;
+  while (!(await done())) {
+    expect((await realm(page)).frame - first, `${what} within ${frames} frames`).toBeLessThan(frames);
+    await page.waitForTimeout(250);
+  }
+}

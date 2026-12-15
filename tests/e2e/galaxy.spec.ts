@@ -1,6 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl, secretMessage } from "../support/site";
-import { LONG, RIDE_FRAMES, STREAM_FRAMES, realm, until } from "../support/realm";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, until, within } from "../support/realm";
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
@@ -60,16 +60,6 @@ async function handIn(page: Page, handoff: Handed) {
   );
   await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await page.waitForFunction(() => !!window.__galaxy);
-}
-
-const fromWick = async (page: Page) => Math.hypot(...(await stat(page, "pos"))!.split(" ").map(Number));
-
-async function within(page: Page, what: string, done: () => Promise<boolean>, frames: number) {
-  const first = (await realm(page)).frame;
-  while (!(await done())) {
-    expect((await realm(page)).frame - first, `${what} within ${frames} frames`).toBeLessThan(frames);
-    await page.waitForTimeout(250);
-  }
 }
 
 const has = (page: Page, key: string, value: string) => async () => (await stat(page, key)) === value;
@@ -176,13 +166,14 @@ test.describe("the shoal", () => {
     ["berry-launch", "the berry planet"],
   ] as const) {
     test(`a ${edge} handoff starts you by ${spot} and flies you to Wick`, async ({ page }) => {
+      test.setTimeout(LONG);
       await handIn(page, { edge, offset: [0, 2, 0], yaw: 0, pitch: 0, velocity: [0, 0, -2] });
-      await expect(world(page)).toHaveAttribute("data-mode", "arrive");
-      expect(await fromWick(page)).toBeGreaterThan(90);
-      await expect(world(page)).toHaveAttribute("data-flying", `${edge}-arrive`, { timeout: 30_000 });
-      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+      await expect(world(page)).toHaveAttribute("data-arrive-edge", edge);
+      expect(await num(page, "arrive-wick"), `handed in by ${spot}, far out from Wick`).toBeGreaterThan(90);
+      await within(page, "the arrival flies you to Wick", flew(page, `${edge}-arrive`), RIDE_FRAMES);
+      await within(page, "you land and play", has(page, "mode", "play"), RIDE_FRAMES);
       await expect(world(page)).toHaveAttribute("data-planet", "wick");
-      await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+      await within(page, "you stand on Wick", has(page, "grounded", "true"), RIDE_FRAMES);
     });
   }
 
@@ -245,10 +236,20 @@ test.describe("the shoal", () => {
   });
 
   test("the card bloom flies you into the bio card and hands off to the home page", async ({ page }) => {
+    test.setTimeout(LONG);
     const pushed = await recordPushes(page);
     await play(page);
     await leaveBy(page, "wick-card");
-    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
+    await within(page, "the card bloom launches you", flew(page, "wick-card"), RIDE_FRAMES);
+    let first: number | null = null;
+    for (;;) {
+      const s = await page.evaluate(() => ({ path: location.pathname, frame: window.__realm?.stats().frame ?? null }));
+      if (s.path === "/") break;
+      expect(s.frame, "the realm runs until the card hands off").not.toBeNull();
+      first ??= s.frame!;
+      expect(s.frame! - first, `the card ride hands off within ${RIDE_FRAMES} frames`).toBeLessThan(RIDE_FRAMES);
+      await page.waitForTimeout(250);
+    }
     const [h] = await pushed();
     expect(h.edge).toBe("card");
     [0, 0, 6].forEach((x, i) => expect(h.offset[i]).toBeCloseTo(x, 0));
