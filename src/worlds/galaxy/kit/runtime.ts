@@ -15,6 +15,7 @@ export const ON_BLOOM = 0.95;
 export const OFF_BLOOM = ON_BLOOM + 0.3;
 const SETTLE = 2.5;
 const TOUCH = 1.05;
+export const JUG_ASSIST = 1.3;
 
 export interface RuntimeOptions {
   world: World;
@@ -195,7 +196,7 @@ export function* buildRuntime(o: RuntimeOptions) {
         const quaternion = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), spot.up);
         const jug = createJug(world, o.scene, { position: spot.at.clone().addScaledVector(spot.up, 0.002), quaternion, fill, capped, name: "jug" });
         jugs.push({ jug, home: jug.body.position.clone(), turn: jug.body.quaternion.clone(), fill, lost: 0 });
-        offs.push(o.interact.register({ id: `jug-${jugs.length}`, label: "Water jug", object: jug.object, assist: 0.5, enabled: () => !jug.body.held, within: () => o.reaches(jug.body), act: () => o.grab(jug.body) }));
+        offs.push(o.interact.register({ id: `jug-${jugs.length}`, label: "Water jug", object: jug.object, assist: JUG_ASSIST, enabled: () => !jug.body.held, within: () => o.reaches(jug.body), act: () => o.grab(jug.body) }));
         return jug;
       },
       loose(body, object, label) {
