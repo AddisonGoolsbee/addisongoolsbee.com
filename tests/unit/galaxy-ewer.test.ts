@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { DRUM, DRUM_SPOTS, SLOSH, around, drumPoint, floorSpot, ground, handleTop, railHit, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
+import { DRUM, DRUM_SPOTS, SHELF_TOP, SLOSH, around, drumPoint, floorSpot, ground, handleTop, railHit, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { EWER } from "../../src/worlds/galaxy/layout";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { leap, run, setup, stand, tick, waitFor, walk, wish } from "./galaxy-c-kit";
@@ -70,6 +70,28 @@ describe("Ewer", () => {
       expect(hi - lo).toBeGreaterThan(0.25);
       expect(hi).toBeLessThan(EWER.radius + 4);
     }
+  });
+
+  it("beaches a water jug on the shelf at the handle's foot, dry at least 6 s a slosh, and lets it settle back after it floats", () => {
+    const s = setup();
+    const jug = s.runtime.jugs.map((j) => j.jug.body).find((b) => b.position.distanceTo(SHELF_TOP.at) < 1);
+    expect(jug).toBeDefined();
+    let dry = 0;
+    let best = 0;
+    let high = 0;
+    let back = Infinity;
+    for (let i = 0; i < SLOSH.period * 2 * 60; i++) {
+      tick(s);
+      const { center, radius } = sloshAt(s.runtime.t, false);
+      dry = SHELF_TOP.at.distanceTo(center) > radius - SLOSH.sunk ? dry + 1 / 60 : 0;
+      best = Math.max(best, dry);
+      const off = jug!.position.distanceTo(SHELF_TOP.at);
+      high = Math.max(high, off);
+      if (i > SLOSH.period * 60) back = Math.min(back, off);
+    }
+    expect(best).toBeGreaterThan(6);
+    expect(high).toBeGreaterThan(0.4);
+    expect(back).toBeLessThan(0.4);
   });
 
   it("walks off the jug's foot onto the drum and over its lip into the turning floor", () => {
