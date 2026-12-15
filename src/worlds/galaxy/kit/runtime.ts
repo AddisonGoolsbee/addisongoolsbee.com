@@ -1,5 +1,5 @@
 import { Group, Quaternion, Vector3, type Mesh, type Object3D } from "three";
-import { convexObject, solveLaunch, type Body, type BodyOptions, type CharacterController, type Moves, type ThrowTarget, type TriMesh, type World, type Zone } from "../../../engine/physics3d";
+import { convexObject, solveLaunch, steerLaunch, zonesNear, type Body, type BodyOptions, type CharacterController, type Moves, type ThrowTarget, type TriMesh, type World, type Zone } from "../../../engine/physics3d";
 import type { Interact, Target } from "../../../engine/interact";
 import type { Look } from "../../../engine/look";
 import { createJug, type Jug } from "../../../engine/props/jug";
@@ -319,6 +319,9 @@ export function* buildRuntime(o: RuntimeOptions) {
   };
 
   const aimOf = (to: Spot) => to.at.clone().addScaledVector(to.up, character.ride - 0.25);
+  const along: Zone[] = [];
+  const mid = new Vector3();
+  const near = (from: Vector3, to: Vector3) => zonesNear(world.zones, mid.lerpVectors(from, to, 0.5), from.distanceTo(to), along);
 
   const fly = (b: Bloom, from: Vector3) => {
     const to = spotOf(b.to);
@@ -329,7 +332,8 @@ export function* buildRuntime(o: RuntimeOptions) {
       o.onFly({ ...b, time: 0 });
       return;
     }
-    const v = solveLaunch(world.zones, from, aimOf(to), time, world.fixed / world.substeps);
+    const aim = aimOf(to);
+    const v = solveLaunch(near(from, aim), from, aim, time, world.fixed / world.substeps);
     character.launch(v, (time - 2 / 60) / 0.85);
     moves.launched();
     setCue(null);
@@ -388,7 +392,8 @@ export function* buildRuntime(o: RuntimeOptions) {
       flight.steer -= h;
       if (flight.steer <= 0 && flight.left > STEER * 2 && !character.grounded) {
         flight.steer = STEER;
-        character.body.velocity.copy(solveLaunch(world.zones, p, aimOf(spotOf(flight.to)), flight.left, world.fixed / world.substeps));
+        const aim = aimOf(spotOf(flight.to));
+        character.body.velocity.copy(steerLaunch(near(p, aim), p, aim, flight.left, world.fixed / world.substeps, character.body.velocity));
       }
       if (flight.left <= 0 || (character.grounded && flight.left < flight.time * 0.5)) {
         const to = spotOf(flight.to);

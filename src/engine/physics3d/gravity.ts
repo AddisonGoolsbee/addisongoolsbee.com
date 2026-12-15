@@ -244,6 +244,12 @@ function refine(zones: readonly Zone[], from: Vector3, to: Vector3, time: number
 
 const START = [1, 0.5, 0.25, 0];
 
+export function steerLaunch(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h: number, current: Vector3) {
+  const v = current.clone();
+  refine(zones, from, to, time, h, v);
+  return v;
+}
+
 export function solveLaunch(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h = 1 / 120) {
   const pull = gravityAt(zones, from);
   const best = new Vector3();
