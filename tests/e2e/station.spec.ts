@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { LONG, RIDE_FRAMES, STREAM_FRAMES, realm, until } from "../support/realm";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, realm, until, within } from "../support/realm";
 
 const station = (page: Page) => page.getByTestId("station");
 
@@ -83,7 +83,7 @@ test.describe("station", () => {
   });
 
   test("cycles the airlock by hand and opens the inner door", async ({ page }) => {
-    test.slow();
+    test.setTimeout(LONG);
     await open(page);
     const state = () => call<{ pressure: number; wheel: number }>(page, "state");
     const stroke = async (dx: number) => {
@@ -91,13 +91,14 @@ test.describe("station", () => {
       await drag(page, dx, 0);
     };
     for (let i = 0; i < 6; i++) await stroke(-260);
-    await expect.poll(async () => (await state()).pressure, { timeout: 60_000 }).toBeGreaterThan(0.96);
+    await within(page, "the airlock fills", async () => (await state()).pressure > 0.96, RIDE_FRAMES);
     await expect(station(page)).not.toHaveAttribute("data-airlock", "equal");
     for (let i = 0; i < 12 && (await state()).wheel > 0.05; i++) await stroke(260);
-    await expect(station(page)).toHaveAttribute("data-airlock", "equal", { timeout: 10_000 });
+    const airlock = (want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
+    await within(page, "the airlock settles at equal", airlock("equal"), RIDE_FRAMES);
     await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
     await drag(page, 0, 900);
-    await expect(station(page)).toHaveAttribute("data-airlock", "open", { timeout: 10_000 });
+    await within(page, "the inner door opens", airlock("open"), RIDE_FRAMES);
   });
 
   test("picks up a box and throws it", async ({ page }) => {
