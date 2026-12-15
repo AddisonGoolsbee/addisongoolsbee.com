@@ -1,9 +1,9 @@
-import { Box3, BoxGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
+import { Box3, BoxGeometry, type BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, AdditiveBlending, RingGeometry, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
 import { TriMesh, box, capsule, zone, type Body } from "../../../engine/physics3d";
 import type { Jug } from "../../../engine/props/jug";
 import { HULL_PROFILE } from "../../../engine/props/jug/model";
 import { DEFAULT_TINT } from "../../../engine/props/jug/parts";
-import { color, faceted, paint, toon, withOutline } from "../../../engine/style";
+import { color, faceted, hash, paint, toon, withOutline } from "../../../engine/style";
 import { Y, shaded } from "../kit/art";
 import { plume } from "../kit/cues-plume";
 import { lampTrail } from "../kit/cues-trail";
@@ -76,6 +76,55 @@ export function sloshAt(t: number, reduced: boolean, center = new Vector3()) {
   center.copy(C).addScaledVector(SIDE, SLOSH.tilt * Math.cos(phi)).addScaledVector(ACROSS, SLOSH.tilt * Math.sin(phi));
   return { center, radius: SLOSH.level + SLOSH.rise * Math.sin(2 * phi + 0.6), phi };
 }
+
+const seaAt = new Vector3();
+export const flood = (p: Vector3) => {
+  let low = Infinity;
+  for (let i = 0; i < 96; i++) {
+    const w = sloshAt((i / 96) * SLOSH.period, false, seaAt);
+    low = Math.min(low, p.distanceTo(w.center) - (w.radius - SLOSH.sunk));
+  }
+  return low;
+};
+
+export const TIDE_MARK = { dry: 0.15, wet: "turquoise", line: "seafoam" };
+export function stain(geometry: BufferGeometry, matrix?: Matrix4) {
+  const pos = geometry.getAttribute("position");
+  const col = geometry.getAttribute("color");
+  const marks = new Uint8Array(pos.count / 3);
+  const v = new Vector3();
+  const wet = color(TIDE_MARK.wet);
+  const line = color(TIDE_MARK.line);
+  for (let f = 0; f < marks.length; f++) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let k = 0; k < 3; k++) {
+      v.fromBufferAttribute(pos, f * 3 + k);
+      if (matrix) v.applyMatrix4(matrix);
+      const m = flood(v);
+      lo = Math.min(lo, m);
+      hi = Math.max(hi, m);
+    }
+    if (lo >= TIDE_MARK.dry) continue;
+    marks[f] = hi >= TIDE_MARK.dry ? 2 : 1;
+    const c = marks[f] === 2 ? line : wet;
+    const j = 0.94 + 0.12 * hash(v.x * 7.1, v.y * 7.3, v.z * 7.7);
+    for (let k = 0; k < 3; k++) col.setXYZ(f * 3 + k, c.r * j, c.g * j, c.b * j);
+  }
+  col.needsUpdate = true;
+  geometry.userData.tide = marks;
+  return geometry;
+}
+
+export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2 };
+export const tideIn = (p: Vector3, t: number, reduced: boolean) => {
+  const n = Math.round(WARN.ahead / WARN.step);
+  for (let i = 0; i <= n; i++) {
+    const w = sloshAt(t + (i * WARN.ahead) / n, reduced, seaAt);
+    if (p.distanceTo(w.center) < w.radius - SLOSH.sunk) return (i * WARN.ahead) / n;
+  }
+  return Infinity;
+};
 
 export const SPOUT = { az: 75, polar: 32, length: 3 * S, width: 1.4 * S, thick: 0.35 * S, top: 6.3 * S, pad: 39.5 };
 const HANDLE_AZ = 255;
@@ -277,6 +326,8 @@ export const ewer: Planet = {
         b.kit.lit,
       ),
     );
+    stain(jug.geometry, matrix);
+    jug.name = "ewer-body";
     jug.applyMatrix4(matrix);
     b.add(jug);
 
@@ -331,7 +382,10 @@ export const ewer: Planet = {
     });
 
     const points = HANDLE.map(handlePoint);
-    b.add(shaded(b.kit, new TubeGeometry(CURVE, 14, GRIP, 6, false), "moon", 0.06));
+    const tube = shaded(b.kit, new TubeGeometry(CURVE, 14, GRIP, 6, false), "moon", 0.06);
+    stain(tube.geometry);
+    tube.name = "ewer-handle";
+    b.add(tube);
     for (let i = 0; i + 1 < points.length; i++) {
       const along = points[i + 1].clone().sub(points[i]);
       const length = along.length();
@@ -366,6 +420,7 @@ export const ewer: Planet = {
     b.add(spout);
 
     const water = new Mesh(faceted(new IcosahedronGeometry(1, 3)), toon("lagoon", { transparent: true }));
+    water.name = "ewer-sea";
     (water.material as { opacity: number }).opacity = 0.78;
     b.add(water);
     const wc = new Vector3();
@@ -458,6 +513,33 @@ export const ewer: Planet = {
         m.scale.setScalar(1 - 0.5 * s);
       });
     });
-    b.status(() => ({ ewerSea: Number(wr.toFixed(2)), ewerTurn: Number(turn.toFixed(2)) }));
+    const warn = new Group();
+    warn.name = "ewer-tide-warn";
+    const ripple = new RingGeometry(0.86, 1, 28);
+    const ripples = Array.from({ length: WARN.rings }, () => {
+      const m = new Mesh(ripple, new MeshBasicMaterial({ color: color("seafoam"), transparent: true, blending: AdditiveBlending, depthWrite: false }));
+      m.raycast = () => undefined;
+      warn.add(m);
+      return m;
+    });
+    b.add(warn);
+    let left = Infinity;
+    const flat = new Quaternion();
+    const Z = new Vector3(0, 0, 1);
+    b.frame((_dt, t) => {
+      const feet = b.character.feet;
+      left = feet.distanceTo(C) < EWER.radius + 3 ? tideIn(feet, t, b.reduced) : Infinity;
+      warn.visible = left > 0 && left <= WARN.ahead;
+      if (!warn.visible) return;
+      const urge = 1 - left / WARN.ahead;
+      warn.position.copy(feet).addScaledVector(b.character.up, 0.06);
+      warn.quaternion.copy(flat.setFromUnitVectors(Z, b.character.up));
+      ripples.forEach((m, i) => {
+        const k = ((b.reduced ? 0.5 : 0.9 + 1.6 * urge) * t + i / WARN.rings) % 1;
+        m.scale.setScalar(0.4 + WARN.wide * k);
+        (m.material as MeshBasicMaterial).opacity = (0.35 + 0.65 * urge) * (1 - k);
+      });
+    });
+    b.status(() => ({ ewerSea: Number(wr.toFixed(2)), ewerTurn: Number(turn.toFixed(2)), ewerTide: Number.isFinite(left) ? Number(left.toFixed(1)) : -1 }));
   },
 };

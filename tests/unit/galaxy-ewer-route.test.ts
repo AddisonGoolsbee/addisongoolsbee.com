@@ -66,6 +66,14 @@ const beside = (p: Vector3, metres: number) => {
   return ground(d.applyAxisAngle(AXIS, metres / p.clone().sub(C).projectOnPlane(AXIS).length()).normalize());
 };
 
+const floodAt = (p: Vector3) => {
+  let low = Infinity;
+  for (let i = 0; i < 240; i++) {
+    const w = sloshAt((i / 240) * SLOSH.period, false);
+    low = Math.min(low, p.distanceTo(w.center) - (w.radius - SLOSH.sunk));
+  }
+  return low;
+};
 const spine = (p: Vector3) => Math.min(...Array.from({ length: 201 }, (_, i) => onHandle(i / 200).at.distanceTo(p)));
 
 describe("Ewer route", () => {
@@ -176,5 +184,76 @@ describe("Ewer route", () => {
       expect(polar, `still on the lid at ${az} deg`).toBeLessThan(23);
     }
     expect(tried).toBeGreaterThan(15);
+  });
+  it("paints every patch of the jug and handle the sea ever reaches as wet ground with a foam line at high water, and the sea never reaches a patch painted dry", () => {
+    const s = setup();
+    s.scene.updateMatrixWorld(true);
+    const meshes: Mesh[] = [];
+    s.scene.traverse((o) => {
+      if (o.name === "ewer-body" || o.name === "ewer-handle") meshes.push(o as Mesh);
+    });
+    expect(meshes.length).toBe(2);
+    const ray = new Raycaster();
+    let samples = 0;
+    let floods = 0;
+    let dryButFloods = 0;
+    let wetButDry = 0;
+    for (let polar = 0; polar <= 180; polar += 2)
+      for (let az = 0; az < 360; az += 6) {
+        const d = around(polar, az);
+        ray.set(C.clone().addScaledVector(d, 25), d.clone().negate());
+        const hit = ray.intersectObjects(meshes, false)[0];
+        if (!hit) continue;
+        const painted = ((hit.object as Mesh).geometry.userData.tide as Uint8Array)[hit.faceIndex!];
+        const margin = floodAt(hit.point);
+        samples++;
+        if (margin < 0) floods++;
+        if (!painted && margin < 0) dryButFloods++;
+        if (painted && margin > 1) wetButDry++;
+      }
+    console.log(`ewer tide paint: ${samples} surface samples, ${floods} the sea reaches, ${dryButFloods} of those painted dry, ${wetButDry} painted wet over 1 m clear of the sea`);
+    expect(samples).toBeGreaterThan(1500);
+    expect(floods).toBeGreaterThan(300);
+    expect(dryButFloods).toBe(0);
+    expect(wetButDry).toBe(0);
+  });
+
+  it("warns a walker standing still on the wet ground beside the handle's foot at least 2.5 s before the sea reaches them, with ripples at their feet", () => {
+    const spot = ground(around(82, 245));
+    expect(floodAt(spot.at), "the spot the round 16 tester stood on floods").toBeLessThan(0);
+    for (const reduced of [false, true]) {
+      const period = reduced ? SLOSH.calm : SLOSH.period;
+      const under = (t: number) => {
+        const w = sloshAt(t, reduced);
+        return spot.at.distanceTo(w.center) < w.radius - SLOSH.sunk;
+      };
+      let start = 0;
+      while (!(under(start) && !under(start + 0.05))) start += 0.05;
+      for (const lag of [0.3, 1.5]) {
+        const s = setup(reduced);
+        run(s, start + lag);
+        stand(s, "ewer", spot, 0.05);
+        let warned = -1;
+        let rings = false;
+        let died = -1;
+        for (let i = 0; i < period * 60 && died < 0; i++) {
+          tick(s);
+          s.runtime.frame(1 / 60, s.character.feet);
+          const left = Number(s.runtime.status().ewerTide);
+          if (warned < 0 && left > 0) {
+            warned = s.runtime.t;
+            s.scene.traverse((o) => {
+              if (o.name === "ewer-tide-warn") rings = o.visible;
+            });
+          }
+          if (s.runtime.dying) died = s.runtime.t;
+        }
+        console.log(`ewer tide ${reduced ? "reduced" : "full"} motion, stood ${lag} s into the ebb: warned ${(died - warned).toFixed(1)} s before the sea came`);
+        expect(died, "the sea does come back").toBeGreaterThan(0);
+        expect(warned).toBeGreaterThan(0);
+        expect(rings, "ripples show at the feet").toBe(true);
+        expect(died - warned).toBeGreaterThanOrEqual(2.5);
+      }
+    }
   });
 });
