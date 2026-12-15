@@ -1,6 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import type { Page } from "@playwright/test";
-import { backOff, click, hold, label, lookAt, probe, wait, walkTo, where, world, type P } from "./galaxy-moves";
+import { SMALL, approachUntilNamed, backOff, click, label, lookAt, probe, wait, walkTo, where, world, type P } from "./galaxy-moves";
 
 const shown = async (page: Page) => (await label(page).textContent()) === "Tiny planet" && (await label(page).evaluate((e) => getComputedStyle(e).opacity)) === "1";
 
@@ -13,6 +13,8 @@ async function nearest(page: Page) {
   return best!.at;
 }
 
+test.use({ viewport: SMALL });
+
 test("a tiny planet dropped with Q picks up again with a click once its name shows", async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto("/");
@@ -23,7 +25,7 @@ test("a tiny planet dropped with Q picks up again with a click once its name sho
   await page.goto("/galaxy");
   await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
-  await page.mouse.move(640, 400);
+  await page.mouse.move(SMALL.width / 2, SMALL.height / 2);
   await page.keyboard.press("KeyS");
   await page.waitForFunction(() => !!document.pointerLockElement);
   await probe(page, (g) => g.start("tick"));
@@ -50,15 +52,7 @@ test("a tiny planet dropped with Q picks up again with a click once its name sho
   const ball = await nearest(page);
   await backOff(page, ball, 3.8);
   await wait(page, 0.5);
-  let named = false;
-  for (let i = 0; i < 80 && !named; i++) {
-    const at = await nearest(page);
-    await lookAt(page, at);
-    await wait(page, 0.15);
-    named = await shown(page);
-    if (!named) await hold(page, "KeyW", 0.04);
-  }
-  expect(named).toBe(true);
+  expect(await approachUntilNamed(page, "tiny-planet", "Tiny planet")).toBe(true);
   await click(page);
   await expect(world(page)).toHaveAttribute("data-held", "tiny-planet");
 });

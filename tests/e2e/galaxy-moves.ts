@@ -26,24 +26,6 @@ const until = (page: Page, key: "t" | "frame", by: number) =>
 export const frame = (page: Page) => until(page, "frame", 1);
 export const wait = (page: Page, seconds: number) => until(page, "t", seconds);
 
-export const hold = (page: Page, code: string, seconds: number) =>
-  page.evaluate(
-    ([code, seconds]) =>
-      new Promise<void>((done) => {
-        const d = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
-        const press = (type: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
-        const end = Number(d.t) + seconds;
-        press("keydown");
-        const step = () => {
-          if (Number(d.t) < end) return requestAnimationFrame(step);
-          press("keyup");
-          done();
-        };
-        requestAnimationFrame(step);
-      }),
-    [code, seconds] as const,
-  );
-
 const walk = (page: Page, p: P, within: number, code: "KeyW" | "KeyS") =>
   page.evaluate(
     ([p, within, code]) =>
@@ -139,3 +121,60 @@ export async function click(page: Page) {
   await page.waitForTimeout(60);
   await page.mouse.up();
 }
+
+export const SMALL = { width: 480, height: 300 };
+
+export const approachUntilNamed = (page: Page, body: string, name: string) =>
+  page.evaluate(
+    ([body, name]) =>
+      new Promise<boolean>((done) => {
+        const w = window as unknown as { __galaxy: Probe; __look: LookHook };
+        const d = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
+        const tag = document.querySelector<HTMLElement>("[data-testid=interact-label]")!;
+        const press = (type: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code: "KeyW", bubbles: true, cancelable: true }));
+        let round = 0;
+        let aim = 0;
+        let phase: "aim" | "look" | "step" = "aim";
+        let until = 0;
+        const nearest = () => {
+          let best: { at: number[]; d: number } | null = null;
+          for (const at of w.__galaxy.bodies(body)) {
+            const dist = w.__galaxy.where(at).distance;
+            if (!best || dist < best.d) best = { at, d: dist };
+          }
+          return best!.at;
+        };
+        const aimed = () => {
+          const at = w.__galaxy.where(nearest());
+          const yaw = Math.atan2(at.right, at.ahead);
+          if (Math.abs(yaw) >= 0.03) {
+            w.__look.move(yaw / 0.0022, 0);
+            return false;
+          }
+          const want = Math.atan2(at.above - 1.62, Math.hypot(at.ahead, at.right));
+          if (Math.abs(w.__look.pitch - want) < 0.01) return true;
+          w.__look.move(0, (w.__look.pitch - want) / 0.0022);
+          return false;
+        };
+        const step = () => {
+          const t = Number(d.t);
+          if (phase === "aim" && (aimed() || ++aim > 16)) {
+            phase = "look";
+            until = t + 0.15;
+          } else if (phase === "look" && t >= until) {
+            if (tag.textContent === name && getComputedStyle(tag).opacity === "1") return done(true);
+            if (++round >= 80) return done(false);
+            press("keydown");
+            phase = "step";
+            until = t + 0.04;
+          } else if (phase === "step" && t >= until) {
+            press("keyup");
+            phase = "aim";
+            aim = 0;
+          }
+          requestAnimationFrame(step);
+        };
+        step();
+      }),
+    [body, name] as const,
+  );

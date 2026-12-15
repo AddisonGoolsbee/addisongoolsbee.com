@@ -1,5 +1,7 @@
 import { test, expect } from "../support/fixtures";
-import { backOff, centreOn, click, face, frame, label, lookAt, pitch, probe, turn, wait, walkTo, world, type P, type Probe } from "./galaxy-moves";
+import { SMALL, backOff, centreOn, click, face, frame, label, lookAt, pitch, probe, turn, wait, walkTo, world, type P, type Probe } from "./galaxy-moves";
+
+test.use({ viewport: SMALL });
 
 test("a visitor picks up a tiny planet on Tick with a click, throws it with the next click, and drops another with Q", async ({ page }) => {
   test.setTimeout(120_000);
@@ -11,7 +13,7 @@ test("a visitor picks up a tiny planet on Tick with a click, throws it with the 
   await page.goto("/galaxy");
   await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
-  await page.mouse.move(640, 400);
+  await page.mouse.move(SMALL.width / 2, SMALL.height / 2);
   await page.keyboard.press("KeyS");
   await page.waitForFunction(() => !!document.pointerLockElement);
   await probe(page, (g) => g.start("tick"));
@@ -54,7 +56,6 @@ test("a visitor picks up a tiny planet on Tick with a click, throws it with the 
 
 test("the gnome turns see-through over a tiny planet he hides, and a click through him picks it up", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.evaluate(() => {
     localStorage.removeItem("galaxy:v1");
@@ -63,7 +64,7 @@ test("the gnome turns see-through over a tiny planet he hides, and a click throu
   await page.goto("/galaxy");
   await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
-  await page.mouse.move(640, 400);
+  await page.mouse.move(SMALL.width / 2, SMALL.height / 2);
   await page.keyboard.press("KeyS");
   await page.waitForFunction(() => !!document.pointerLockElement);
   await probe(page, (g) => g.start("tick"));
@@ -93,6 +94,9 @@ test("the gnome turns see-through over a tiny planet he hides, and a click throu
     await aimed();
   }).toPass({ timeout: 40_000 });
   await expect.poll(gnome).toBeLessThan(0.5);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(gnome).toBeLessThan(0.5);
+  await aimed();
   await wait(page, 0.3);
   await page.screenshot({ path: test.info().outputPath("gnome-fade-1280.png") });
   await page.setViewportSize({ width: 390, height: 844 });
