@@ -400,6 +400,7 @@ test.describe("the moon", () => {
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-held", "rock");
     await turnView(page, 0, -150);
+    await frames(page, 30);
     const hand = (await probe(page, (m) => m.loose("rock", 0))) as Point;
     await clickCentre(page);
     await expect(world(page)).toHaveAttribute("data-held", "");
