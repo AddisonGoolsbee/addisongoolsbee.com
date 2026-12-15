@@ -78,6 +78,29 @@ test("totalreset then yes leaves the visitor exactly like a first visit", async 
   await expect(page.getByTestId("auto-clapper")).toHaveCount(0);
 });
 
+test("the pocket's reset button asks the same question, and yes leaves the visitor like a first visit", async ({ page }) => {
+  const first = await fresh(page);
+  await seed(page);
+  const resetButton = async () => {
+    await page.getByTestId("pocket-pouch").click();
+    await page.getByTestId("pocket-panel").getByRole("button", { name: "Reset entire website" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Are you sure? This wipes everything the site remembers about you.");
+    await expect(page.getByTestId("total-reset-no")).toBeFocused();
+    await expect(page.getByTestId("pocket-panel")).toHaveCount(0);
+  };
+  await resetButton();
+  await page.getByTestId("total-reset-no").click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(await page.evaluate(() => [localStorage.getItem("pocket")?.includes("green-thumb"), localStorage.getItem("jukebox:muted")])).toEqual([true, "on"]);
+  await resetButton();
+  const loaded = page.waitForEvent("load");
+  await page.getByTestId("total-reset-yes").click();
+  await loaded;
+  await expect(nameEl(page)).toHaveText(DEFAULT_NAME);
+  await page.waitForTimeout(SETTLE);
+  expect(await stored(page)).toEqual(first);
+});
+
 for (const [how, cancel] of [
   ["No", (page: Page) => page.getByTestId("total-reset-no").click()],
   ["Escape", (page: Page) => page.keyboard.press("Escape")],
