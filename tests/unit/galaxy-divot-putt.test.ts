@@ -8,7 +8,7 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { GATE, cupSpot, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
+import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
 
 function setup(steps = 1, pieces: string[] = []) {
@@ -256,6 +256,25 @@ describe("Divot's putt line", () => {
     expect(putt(s).cups).toBe("100");
     s.tick({}, 2);
     expect(s.status().divotGold).toBe(1);
+  });
+
+  it("flies you from the gold pad beside the disc onto its top by the tee, and a double jump there keeps you on top", () => {
+    const s = setup();
+    const c = s.character;
+    s.runtime.land(boardPad());
+    s.tick({}, 90);
+    expect(s.runtime.cue).toBe("divot-disc");
+    s.tick({ jump: true }, 3);
+    for (let k = 0; k < 600 && !(k > 30 && c.grounded && !s.runtime.flying); k++) s.tick();
+    expect(c.up.dot(DISC.up)).toBeGreaterThan(0.99);
+    expect(c.feet.distanceTo(discLanding().at)).toBeLessThan(0.6);
+    expect(c.feet.distanceTo(discTee().at)).toBeLessThan(1.5);
+    s.tick({ jump: true }, 12);
+    s.tick({}, 2);
+    s.tick({ jump: true }, 3);
+    for (let k = 0; k < 300 && !(k > 30 && c.grounded); k++) s.tick();
+    expect(c.up.dot(DISC.up)).toBeGreaterThan(0.99);
+    expect(c.feet.distanceTo(discLanding().at)).toBeLessThan(0.6);
   });
 
   it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {

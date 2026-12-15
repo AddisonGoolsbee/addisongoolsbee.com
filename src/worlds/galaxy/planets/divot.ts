@@ -20,7 +20,7 @@ const along = (from: Vector3, a: number, metres: number) => rotateDir(from, head
 
 export const BALL = { radius: 0.22, mass: 0.16 };
 export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, stand: 0.45, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1, clear: 0.7 };
-export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
+export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7, board: 2.8, land: -1.4 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const SIGNPOST = { heading: 1.5, metres: 1.3 };
 export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
@@ -38,6 +38,8 @@ export const discTee = (): Spot => discPoint(DISC.edge + BALL.radius + 0.02, -0.
 export const teeSpot = (): Spot => on(C, R + BALL.radius + 0.02, TEE);
 export const signSpot = (): Spot => on(C, R, along(TEE, SIGNPOST.heading, SIGNPOST.metres));
 export const underDisc = (): Spot => on(C, R, DISC.up);
+export const boardPad = (): Spot => on(C, R, rotateDir(DISC.up, DISC.up.clone().cross(DISC_SIDE.clone().negate()), DISC.board / R));
+export const discLanding = (): Spot => discPoint(DISC.edge, DISC.land);
 export const discRim = (beyond: number): Spot => discPoint(-DISC.edge, DISC.half + beyond);
 export const standSpot = (): Spot => on(C, R, along(TEE, 0.4 + Math.PI, 0.7));
 export const cupSpot = (i: number): Spot => (i < CUPS.length ? on(C, R, CUPS[i]) : discPoint(-DISC.edge, DISC.cup));
@@ -73,6 +75,8 @@ export const divot: Planet = {
     const planet = globe(b, { center: C, radius: R, tint: "go", floor: "seafoam", seed: 21.3 });
     const pad = on(C, R, HOME);
     b.bloom({ id: "divot-home", pad, to: "wick:divot", tint: "seafoam" });
+    b.bloom({ id: "divot-disc", pad: boardPad(), to: "divot:disc", tint: "gold" });
+    b.spot("disc", discLanding());
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
     b.spot("wick", beside(C, R, HOME, 1.6));
     b.spot("tee", standSpot());
