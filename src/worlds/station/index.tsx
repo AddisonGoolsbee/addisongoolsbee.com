@@ -87,7 +87,7 @@ const StationWorld: Component = () => {
       style={{ "-webkit-user-select": "none" }}
     >
       <div class="absolute inset-x-0 bottom-[12%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: intro() ? 1 : 0 }}>
-        <p class="text-lg sm:text-xl text-starlight/75 motion-safe:animate-fade-in">a station, slightly derelict</p>
+        <p class="rounded-full bg-night/50 px-3 py-0.5 text-lg sm:text-xl text-starlight/90 [text-shadow:0_0_0.3em_#05070f,0_0_0.12em_#05070f,0_1px_2px_#05070f] motion-safe:animate-fade-in">a station, slightly derelict</p>
       </div>
 
       <Show when={hud.mode === "scope"}>

@@ -372,6 +372,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       return;
     }
     mode = "arrive";
+    titled = true;
     runtime.fly({ id: "moon-arrive", planet: "space", pad: { at: from, up: new Vector3(0, 1, 0) }, to: "wick", time: 2.8, need: 0, tint: "moon" }, from);
   };
 

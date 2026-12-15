@@ -1,6 +1,7 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl, secretMessage } from "../support/site";
 import { LONG, RIDE_FRAMES, STREAM_FRAMES, until, within } from "../support/realm";
+import { linePeak, watchLine } from "../support/lines";
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
@@ -16,6 +17,7 @@ declare global {
   }
 }
 
+const LINE = "every lamp went out";
 const world = (page: Page) => page.getByTestId("galaxy-world");
 const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`);
 const num = async (page: Page, key: string) => Number(await stat(page, key));
@@ -145,8 +147,21 @@ test.describe("the shoal", () => {
     });
   }
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`a direct load at ${viewport.width}px fades in "every lamp went out"`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await watchLine(page, LINE);
+      await open(page);
+      await expect.poll(() => linePeak(page, LINE), { timeout: 5_000 }).toBeGreaterThan(0.5);
+    });
+  }
+
   test("a launch off the moon pad hands you in high over the pad, still climbing, and flies you down onto Wick", async ({ page }) => {
     test.setTimeout(LONG);
+    await watchLine(page, LINE);
     await handIn(page, { edge: "moon-pad", offset: [0, 70, 0], yaw: 0, pitch: -1.5, velocity: [0, 66.7, 0] });
     await expect(page).toHaveURL(/\/galaxy$/);
     expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
@@ -154,7 +169,8 @@ test.describe("the shoal", () => {
     expect(await num(page, "arrive-height"), "handed in over 60 m above the pad").toBeGreaterThan(60);
     expect(await num(page, "arrive-side"), "and right over it").toBeLessThan(4);
     expect(await num(page, "arrive-climb"), "still climbing").toBeGreaterThan(0);
-    await expect(page.getByText("every lamp went out")).toBeVisible();
+    await expect(page.getByText(LINE)).toBeVisible();
+    await expect.poll(() => linePeak(page, LINE), { timeout: 5_000 }).toBeGreaterThan(0.5);
     await expect(page.getByRole("heading", { name: "the shoal" })).toHaveCount(0);
     await within(page, "the arrival flies you down onto Wick", flew(page, "moon-pad-arrive"), RIDE_FRAMES);
     await within(page, "you land and play", has(page, "mode", "play"), RIDE_FRAMES);
