@@ -16,7 +16,8 @@ import { eventTris, isSeed, leafBase, POT, potMesh, SECTION, SEED_Y, SEEDS, sect
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setStemRoute, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
-import { plantSpot, potRight, type Spot } from "./spot";
+import { plantBoxes, plantSpot, potRight, type Spot } from "./spot";
+import { setPlantRoom } from "./bounds";
 import { onPlantSongPlayed } from "./greenThumb";
 import { degree, leafStep, PLANT_TUNE, SEED_STEPS, SONG_GAP, songEar } from "./song";
 
@@ -226,6 +227,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       asked = ask;
       const spot = plantSpot(window.innerWidth, vh, ground, leaves, target, box, corner, placed?.scene === scene ? placed.spot : null);
       placed = { scene, spot };
+      setPlantRoom({ plant: plantBoxes(window.innerWidth, vh, leaves, target, spot), card: box });
       right = spot.right;
       bottom = spot.bottom;
       fit = spot.fit;
@@ -748,6 +750,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       climb = 0;
       applyClimb();
       setPlantPerches([]);
+      setPlantRoom(null);
       setStemRoute(null);
       clearFx();
       gl.destroy();

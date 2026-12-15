@@ -1,4 +1,5 @@
 import { HOME_HEAD, type Head } from "../portrait/head";
+import type { Box, PlantRoom } from "../plant/bounds";
 
 export interface Home {
   x: number;
@@ -19,18 +20,27 @@ export function portraitBox(w: number, h: number, size = 1) {
   return { left, top, width, height };
 }
 
-export function layout(w: number, h: number, party: boolean, size = 1, plant = false): Record<PlanetId, Home> {
+export function layout(w: number, h: number, party: boolean, size = 1, room: PlantRoom | null = null): Record<PlanetId, Home> {
   const m = Math.min(w, h) * size;
   const face = portraitBox(w, h, size);
-  const moon = moonHome(w, h, face, HOME_HEAD, plant);
-  if (w < 640) {
+  const head = headCircle(face, HOME_HEAD);
+  const plant = party ? [] : (room?.plant ?? []);
+  const moon = moonHome(w, h, face, head, plant);
+  const homes = defaults(w, h, m, party);
+  const taken = [moonCapsules(moon)];
+  const ring = clearOf("ring", homes.ring, plant, taken, { w, h, head, card: room?.card ?? null });
+  taken.push(toyCapsules("ring", ring));
+  const berry = clearOf("berry", homes.berry, plant, taken, { w, h, head, card: room?.card ?? null });
+  return { moon, ring, berry };
+}
+
+function defaults(w: number, h: number, m: number, party: boolean): Record<"ring" | "berry", Home> {
+  if (w < 640)
     return party
-      ? { moon, ring: { x: w * 0.72, y: h * 0.2, r: m * 0.075 }, berry: { x: w * 0.22, y: h * 0.33, r: m * 0.05 } }
-      : { moon, ring: { x: w * 0.93, y: h * 0.86, r: m * 0.06 }, berry: { x: w * 0.1, y: h * 0.77, r: m * 0.055 } };
-  }
+      ? { ring: { x: w * 0.72, y: h * 0.2, r: m * 0.075 }, berry: { x: w * 0.22, y: h * 0.33, r: m * 0.05 } }
+      : { ring: { x: w * 0.93, y: h * 0.86, r: m * 0.06 }, berry: { x: w * 0.1, y: h * 0.77, r: m * 0.055 } };
   const card = cardSpan(w, h);
   return {
-    moon,
     ring: party ? { x: w * 0.13, y: h * 0.3, r: m * 0.048 } : { x: card.right - w * 0.1, y: h * 0.92, r: m * 0.048 },
     berry: w - card.right > m * 0.5 ? { x: (card.right + w) / 2, y: h * 0.22, r: m * 0.048 } : { x: card.left + h * 0.27, y: h * 0.935, r: m * 0.048 },
   };
@@ -53,7 +63,8 @@ export function cardSpan(w: number, h: number) {
   return { left, right: left + width };
 }
 
-export const MOON = { frame: 3.4, body: 0.8, orbit: 1.45, moonlet: 0.17, lean: 0.42, sway: [0.06, 0.04] } as const;
+export const FRAMES: Record<PlanetId, number> = { moon: 3.4, ring: 4.6, berry: 4.2 };
+export const MOON = { frame: FRAMES.moon, body: 0.8, orbit: 1.45, moonlet: 0.17, lean: 0.42, sway: [0.06, 0.04] } as const;
 const MOON_SIZE = 0.056;
 const MOON_RIM = 1.04;
 const MOONLET_RIM = 1.125;
@@ -63,14 +74,13 @@ const TOP_RIGHT = 45;
 const ANGLES = Array.from({ length: 181 }, (_, k) => k).sort((a, b) => Math.abs(a - TOP_RIGHT) - Math.abs(b - TOP_RIGHT));
 const PHONE_CARD = { inset: 24, top: 75, above: 10 };
 const CARD_TALL = 0.75;
-const PLANT_STRIP = 190;
+const RING = { tilt: 0.39, span: 1, body: 1.05 };
+const BERRY = 1.45;
+const STEPS = 3;
 
-export interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
+export type { Box };
+
+export type Capsule = [number, number, number, number, number];
 
 export interface MoonShape {
   x: number;
@@ -94,6 +104,20 @@ export function moonShape({ x, y, r }: Home): MoonShape {
   };
 }
 
+export const moonCapsules = (home: Home): Capsule[] => {
+  const s = moonShape(home);
+  return [[s.x, s.y, s.x, s.y, s.body], [...s.orbit, s.moonlet]];
+};
+
+export function toyCapsules(id: PlanetId, home: Home): Capsule[] {
+  if (id === "moon") return moonCapsules(home);
+  const { x, y, r } = home;
+  if (id === "berry") return [[x, y, x, y, BERRY * r + OUTLINE]];
+  const dx = Math.cos(RING.tilt) * RING.span * r;
+  const dy = Math.sin(RING.tilt) * RING.span * r;
+  return [[x - dx, y - dy, x + dx, y + dy, RING.body * r + OUTLINE]];
+}
+
 export function headCircle(face: { left: number; top: number; width: number; height: number }, head: Head) {
   const r = (head.width * face.width) / 2;
   return { x: face.left + head.cx * face.width, y: face.top + head.top * face.height + r, r };
@@ -104,42 +128,64 @@ export function cardBox(w: number, h: number, face: { height: number }): Box {
   return { ...cardSpan(w, h), top: (h * (1 - CARD_TALL)) / 2, bottom: (h * (1 + CARD_TALL)) / 2 };
 }
 
-const toSegment = (px: number, py: number, [ax, ay, bx, by]: MoonShape["orbit"]) => {
+const toSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
   const vx = bx - ax;
   const vy = by - ay;
-  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
+  const len = vx * vx + vy * vy;
+  const t = len ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len)) : 0;
   return Math.hypot(px - ax - t * vx, py - ay - t * vy);
 };
 
-export function circleClearance(s: MoonShape, c: { x: number; y: number; r: number }) {
-  return Math.min(Math.hypot(s.x - c.x, s.y - c.y) - c.r - s.body, toSegment(c.x, c.y, s.orbit) - c.r - s.moonlet);
+const toBox = (x: number, y: number, b: Box) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+
+function crosses([ax, ay, bx, by]: Capsule, b: Box) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = bx - ax;
+  const dy = by - ay;
+  for (const [p, q] of [[-dx, ax - b.left], [dx, b.right - ax], [-dy, ay - b.top], [dy, b.bottom - ay]]) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
 }
 
-const toBox = (x: number, y: number, b: Box) => {
-  const dx = Math.max(b.left - x, 0, x - b.right);
-  const dy = Math.max(b.top - y, 0, y - b.bottom);
-  return dx || dy ? Math.hypot(dx, dy) : -Math.min(x - b.left, b.right - x, y - b.top, b.bottom - y);
-};
-
-export function boxClearance(s: MoonShape, b: Box) {
-  const [ax, ay, bx, by] = s.orbit;
-  let near = toBox(s.x, s.y, b) - s.body;
-  for (let k = 0; k <= 32; k++) near = Math.min(near, toBox(ax + ((bx - ax) * k) / 32, ay + ((by - ay) * k) / 32, b) - s.moonlet);
-  return near;
+export function capsuleToBox(c: Capsule, b: Box) {
+  const [ax, ay, bx, by, r] = c;
+  if (crosses(c, b)) return -r;
+  const corners = [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]];
+  return Math.min(toBox(ax, ay, b), toBox(bx, by, b), ...corners.map(([x, y]) => toSegment(x, y, ax, ay, bx, by))) - r;
 }
 
-export function screenClearance(s: MoonShape, w: number, h: number) {
-  const [ax, ay, bx, by] = s.orbit;
-  const edge = (x: number, y: number, r: number) => Math.min(x - r, w - x - r, y - r, h - y - r);
-  return Math.min(edge(s.x, s.y, s.body), edge(ax, ay, s.moonlet), edge(bx, by, s.moonlet));
+export function capsuleToCircle([ax, ay, bx, by, r]: Capsule, c: { x: number; y: number; r: number }) {
+  return toSegment(c.x, c.y, ax, ay, bx, by) - c.r - r;
 }
 
-export const plantBox = (w: number, h: number): Box => ({ left: w - PLANT_STRIP, top: 0, right: w, bottom: h });
+const side = (ax: number, ay: number, bx: number, by: number, px: number, py: number) => Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax));
 
-function moonHome(w: number, h: number, face: ReturnType<typeof portraitBox>, head: Head, plant: boolean): Home {
+function capsuleToCapsule(a: Capsule, b: Capsule) {
+  const [ax, ay, bx, by] = a;
+  const [cx, cy, dx, dy] = b;
+  const cut = side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0;
+  if (cut) return -a[4] - b[4];
+  const d = Math.min(toSegment(ax, ay, cx, cy, dx, dy), toSegment(bx, by, cx, cy, dx, dy), toSegment(cx, cy, ax, ay, bx, by), toSegment(dx, dy, ax, ay, bx, by));
+  return d - a[4] - b[4];
+}
+
+export const clearance = (of: Capsule[], fn: (c: Capsule) => number) => Math.min(...of.map(fn));
+
+export const screenClearance = (of: Capsule[], w: number, h: number) =>
+  clearance(of, ([ax, ay, bx, by, r]) => Math.min(Math.min(ax, bx) - r, w - Math.max(ax, bx) - r, Math.min(ay, by) - r, h - Math.max(ay, by) - r));
+
+function moonHome(w: number, h: number, face: ReturnType<typeof portraitBox>, skull: { x: number; y: number; r: number }, plant: Box[]): Home {
   const r = face.width * MOON_SIZE;
-  const skull = headCircle(face, head);
-  const blocks = plant ? [cardBox(w, h, face), plantBox(w, h)] : [cardBox(w, h, face)];
+  const blocks = [cardBox(w, h, face), ...plant];
   const at = (deg: number) => {
     const ux = Math.cos((deg * Math.PI) / 180);
     const uy = -Math.sin((deg * Math.PI) / 180);
@@ -148,12 +194,44 @@ function moonHome(w: number, h: number, face: ReturnType<typeof portraitBox>, he
     let hi = skull.r + 8 * r + MOON_CLEAR;
     for (let k = 0; k < 24; k++) {
       const mid = (lo + hi) / 2;
-      if (circleClearance(moonShape(spot(mid)), skull) < MOON_CLEAR) lo = mid;
+      if (clearance(moonCapsules(spot(mid)), (c) => capsuleToCircle(c, skull)) < MOON_CLEAR) lo = mid;
       else hi = mid;
     }
     const home = spot(hi);
-    const shape = moonShape(home);
-    return { home, fit: Math.min(...blocks.map((b) => boxClearance(shape, b)), screenClearance(shape, w, h), MOON_CLEAR) };
+    const shape = moonCapsules(home);
+    return { home, fit: Math.min(...blocks.map((b) => clearance(shape, (c) => capsuleToBox(c, b))), screenClearance(shape, w, h), MOON_CLEAR) };
   };
   return ANGLES.map(at).reduce((best, next) => (next.fit > best.fit ? next : best)).home;
+}
+
+interface Scene {
+  w: number;
+  h: number;
+  head: { x: number; y: number; r: number };
+  card: Box | null;
+}
+
+function clearOf(id: "ring" | "berry", home: Home, plant: Box[], taken: Capsule[][], scene: Scene): Home {
+  const bumps = (at: Home) => {
+    const shape = toyCapsules(id, at);
+    return Math.min(MOON_CLEAR, ...plant.map((b) => clearance(shape, (c) => capsuleToBox(c, b))), ...taken.map((t) => Math.min(...shape.flatMap((c) => t.map((o) => capsuleToCapsule(c, o))))));
+  };
+  if (bumps(home) >= MOON_CLEAR) return home;
+  const fit = (at: Home) => {
+    const shape = toyCapsules(id, at);
+    const card = scene.card ? clearance(shape, (c) => capsuleToBox(c, scene.card!)) : MOON_CLEAR;
+    return Math.min(bumps(at), card, screenClearance(shape, scene.w, scene.h), clearance(shape, (c) => capsuleToCircle(c, scene.head)));
+  };
+  const step = Math.max(4, home.r / STEPS);
+  const spots: Home[] = [];
+  for (let y = step / 2; y < scene.h; y += step) for (let x = step / 2; x < scene.w; x += step) spots.push({ x, y, r: home.r });
+  spots.sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y));
+  let best = home;
+  let most = -Infinity;
+  for (const at of spots) {
+    const f = Math.min(fit(at), MOON_CLEAR);
+    if (f > most) [best, most] = [at, f];
+    if (most >= MOON_CLEAR) break;
+  }
+  return best;
 }

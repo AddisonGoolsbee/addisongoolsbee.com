@@ -6,8 +6,8 @@ import { partyShowing } from "../../components/Party";
 import { moonMesh, moonletMesh } from "../moon/mesh";
 import { berryBeltMesh, berryLitMesh, berryMoonletMesh, berryPlanetMesh, CHASE, ringBandsMesh, ringPlanetMesh } from "./meshes";
 import { knocks, unlocked } from "./destinations";
-import { layout, MOON } from "./layout";
-import { plantUnlocked } from "../plant/unlocked";
+import { FRAMES, layout, MOON } from "./layout";
+import { plantRoom } from "../plant/bounds";
 import Planet from "./Planet";
 import { mul, rotX, rotY, rotZ } from "./toy";
 
@@ -25,7 +25,7 @@ function rotation(yaw: number, pitch: number, roll: number) {
 const Planets: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [size, setSize] = createSignal({ w: window.innerWidth, h: window.innerHeight });
-  const homes = createMemo(() => layout(size().w, size().h, partyModeActive(), sizeOf(look().filters), plantUnlocked()));
+  const homes = createMemo(() => layout(size().w, size().h, partyModeActive(), sizeOf(look().filters), plantRoom()));
   onMount(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener("resize", onResize);
@@ -74,7 +74,7 @@ const Planets: Component = () => {
           destination="ring"
           layer="planet"
           meshes={() => [ringPlanetMesh(), ringBandsMesh()]}
-          frame={4.6}
+          frame={FRAMES.ring}
           reach={1.3}
           delay={0.35}
           home={homes().ring}
@@ -98,7 +98,7 @@ const Planets: Component = () => {
           destination="berry"
           layer="planet"
           meshes={() => [berryPlanetMesh(), berryMoonletMesh(), berryBeltMesh(), ...Array.from({ length: CHASE }, (_, k) => berryLitMesh(k))]}
-          frame={4.2}
+          frame={FRAMES.berry}
           reach={1.15}
           delay={0.5}
           home={homes().berry}

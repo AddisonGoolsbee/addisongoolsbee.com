@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { nameEl, navButton, openHome, waitForEntrance } from "../support/site";
 import { HOME_HEAD } from "../../src/features/portrait/head";
-import { layout, MOON, moonShape } from "../../src/features/space/layout";
+import { FRAMES, layout, MOON, moonShape, toyCapsules } from "../../src/features/space/layout";
 
 const toys = ["moon", "planet-ring", "planet-berry"];
 const wrapperOf = (page: Page, id: string) => page.locator(`div:has(> [data-testid="${id}"])`);
@@ -107,6 +107,53 @@ test("the resting moon and its moonlet's whole orbit never touch his head or hai
     expect(touching, `${width}x${height}`).toBe(0);
   }
 });
+
+for (const claps of [25, 1000])
+  test(`the moon, ring and berry rest clear of a ${claps} clap Clappy Plant at every common screen size`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript((n) => {
+      localStorage.setItem("high-fives", String(n));
+      localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));
+    }, claps);
+    await ready(page);
+    for (const [width, height] of SWEEP) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByTestId("plant")).toHaveAttribute("data-entering", "0", { timeout: 20_000 });
+      const touching = async () => {
+        for (const id of toys) if ((await page.getByTestId(id).getAttribute("data-state")) !== "home") return "moving";
+        const shapes = [];
+        for (const [id, key] of [["moon", "moon"], ["planet-ring", "ring"], ["planet-berry", "berry"]] as const) {
+          const wrap = await wrapperOf(page, id).evaluate((el: HTMLElement) => ({ size: parseFloat(el.style.width), left: parseFloat(el.style.left), top: parseFloat(el.style.top) }));
+          shapes.push(...toyCapsules(key, { x: wrap.left + wrap.size / 2, y: wrap.top + wrap.size / 2, r: wrap.size / FRAMES[key] }));
+        }
+        return page.evaluate((shapes) => {
+          const canvas = document.querySelector<HTMLCanvasElement>("[data-testid=plant]")!;
+          const box = canvas.getBoundingClientRect();
+          const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
+          const g = copy.getContext("2d")!;
+          g.drawImage(canvas, 0, 0);
+          const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
+          const sx = box.width / canvas.width;
+          const sy = box.height / canvas.height;
+          const near = ([ax, ay, bx, by, r]: number[], x: number, y: number) => {
+            const vx = bx - ax;
+            const vy = by - ay;
+            const t = vx || vy ? Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy))) : 0;
+            return Math.hypot(x - ax - t * vx, y - ay - t * vy) < r;
+          };
+          let hits = 0;
+          for (let j = 0; j < canvas.height; j++)
+            for (let i = 0; i < canvas.width; i++) {
+              if (d[(j * canvas.width + i) * 4 + 3] <= 8) continue;
+              const [x, y] = [box.left + (i + 0.5) * sx, box.top + (j + 0.5) * sy];
+              if (shapes.some((s) => near(s, x, y))) hits++;
+            }
+          return hits;
+        }, shapes);
+      };
+      await expect.poll(touching, { message: `${width}x${height} at ${claps} claps`, timeout: 15_000 }).toBe(0);
+    }
+  });
 
 test.describe("desktop", () => {
   for (const id of toys) {
