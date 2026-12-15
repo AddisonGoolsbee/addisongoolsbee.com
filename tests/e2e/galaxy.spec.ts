@@ -1,6 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl, secretMessage } from "../support/site";
-import { LONG, RIDE_FRAMES, STREAM_FRAMES, until } from "../support/realm";
+import { LONG, RIDE_FRAMES, STREAM_FRAMES, realm, until } from "../support/realm";
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
@@ -63,6 +63,17 @@ async function handIn(page: Page, handoff: Handed) {
 }
 
 const fromWick = async (page: Page) => Math.hypot(...(await stat(page, "pos"))!.split(" ").map(Number));
+
+async function within(page: Page, what: string, done: () => Promise<boolean>, frames: number) {
+  const first = (await realm(page)).frame;
+  while (!(await done())) {
+    expect((await realm(page)).frame - first, `${what} within ${frames} frames`).toBeLessThan(frames);
+    await page.waitForTimeout(250);
+  }
+}
+
+const has = (page: Page, key: string, value: string) => async () => (await stat(page, key)) === value;
+const flew = (page: Page, id: string) => async () => ((await stat(page, "flown")) ?? "").split(" ").includes(id);
 
 const gameTime = (page: Page) => page.evaluate(() => window.__galaxy!.observe().t);
 
@@ -145,16 +156,19 @@ test.describe("the shoal", () => {
   }
 
   test("a launch off the moon pad hands you in high over the pad, still climbing, and flies you down onto Wick", async ({ page }) => {
+    test.setTimeout(LONG);
     await handIn(page, { edge: "moon-pad", offset: [0, 70, 0], yaw: 0, pitch: -1.5, velocity: [0, 66.7, 0] });
     await expect(page).toHaveURL(/\/galaxy$/);
     expect(await page.evaluate(() => (history.state as { handoff?: unknown } | null)?.handoff ?? null)).toBeNull();
-    await expect(world(page)).toHaveAttribute("data-mode", "arrive");
-    expect(await fromWick(page)).toBeGreaterThan(60);
+    await expect(world(page)).toHaveAttribute("data-arrive-edge", "moon-pad");
+    expect(await num(page, "arrive-height"), "handed in over 60 m above the pad").toBeGreaterThan(60);
+    expect(await num(page, "arrive-side"), "and right over it").toBeLessThan(4);
+    expect(await num(page, "arrive-climb"), "still climbing").toBeGreaterThan(0);
     await expect(page.getByRole("heading", { name: "the shoal" })).toBeVisible();
-    await expect(world(page)).toHaveAttribute("data-flying", "moon-pad-arrive", { timeout: 10_000 });
-    await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 20_000 });
+    await within(page, "the arrival flies you down onto Wick", flew(page, "moon-pad-arrive"), RIDE_FRAMES);
+    await within(page, "you land and play", has(page, "mode", "play"), RIDE_FRAMES);
     await expect(world(page)).toHaveAttribute("data-planet", "wick");
-    await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
+    await within(page, "you stand on Wick", has(page, "grounded", "true"), RIDE_FRAMES);
   });
 
   for (const [edge, spot] of [
