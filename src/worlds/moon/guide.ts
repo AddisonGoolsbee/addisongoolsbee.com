@@ -1,16 +1,17 @@
 import * as THREE from "three";
 import { lathe } from "../../engine/style/shapes";
 import { HENGE, RADIUS, SPAWN, SPAWN_HEADING, surfaceRadius } from "./terrain";
-import { anyPerpendicular, angleBetween, cross, dot, headingTowards, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
+import { anyPerpendicular, angleBetween, dot, headingTowards, normalize, rotateAround, scale, surfacePoint, type V3 } from "./vec";
 import { radialTexture } from "./scene/look";
 
 export const GUIDE = {
   color: "#b98cff",
   height: 0.9,
-  spacing: 3,
-  loop: { radius: 5, wide: 8, from: -14, grow: [75, 155], spacing: 2.4 },
+  spacing: 3.5,
+  start: { heading: -18, near: 5, straight: 12, spacing: 2.5 },
+  turn: { radius: 16.5, sweep: 150 },
   gate: 7,
-  end: 0.3,
+  end: { off: 0.6, side: 1 },
   core: 0.75,
   pulse: { gain: 1.4, speed: 6, wave: 12, sharp: 6 },
   halo: 1.3,
@@ -30,34 +31,31 @@ const heading = (from: V3, degrees: number) => rotateAround(SPAWN_HEADING, norma
 
 function corners(): V3[] {
   const up = normalize(SPAWN);
-  const toHenge = headingTowards(up, HENGE);
-  const side = cross(SPAWN_HEADING, up);
-  const end = (Math.atan2(dot(toHenge, side), dot(toHenge, SPAWN_HEADING)) * 180) / Math.PI;
-  const { radius, wide, from, grow, spacing } = GUIDE.loop;
-  const span = (((end - from) % 360) + 360) % 360;
-  const fine: V3[] = [];
-  for (let d = 0; d <= span; d += 1) fine.push(surfacePoint(up, heading(up, from + d), (radius + (wide - radius) * THREE.MathUtils.clamp((from + d - grow[0]) / (grow[1] - grow[0]), 0, 1)) / RADIUS));
-  const loop: V3[] = [fine[0]];
-  let run = 0;
-  for (let i = 1; i < fine.length; i++) {
-    run += angleBetween(fine[i - 1], fine[i]) * RADIUS;
-    if (run >= spacing) {
-      loop.push(fine[i]);
-      run = 0;
-    }
+  const { heading: h, near, straight } = GUIDE.start;
+  const { radius, sweep } = GUIDE.turn;
+  const a = (h * Math.PI) / 180;
+  const flat: [number, number][] = [];
+  const x0 = near * Math.sin(a);
+  const run = straight - near * Math.cos(a);
+  const n = Math.max(1, Math.round(run / GUIDE.start.spacing));
+  for (let i = 0; i <= n; i++) flat.push([x0, near * Math.cos(a) + (run * i) / n]);
+  const m = Math.max(1, Math.round(((sweep * Math.PI) / 180) * radius / GUIDE.spacing));
+  for (let i = 1; i <= m; i++) {
+    const t = Math.PI - ((sweep * Math.PI) / 180) * (i / m);
+    flat.push([x0 + radius + radius * Math.cos(t), straight + radius * Math.sin(t)]);
   }
-  if (run > spacing / 2) loop.push(fine.at(-1)!);
-  else loop[loop.length - 1] = fine.at(-1)!;
+  const loop = flat.map(([x, y]) => surfacePoint(up, heading(up, (Math.atan2(x, y) * 180) / Math.PI), Math.hypot(x, y) / RADIUS));
   const hengeUp = normalize(HENGE);
   const fwd = anyPerpendicular(hengeUp);
-  const back = headingTowards(hengeUp, SPAWN);
+  const back = headingTowards(hengeUp, loop.at(-1)!);
   let gap = fwd;
   let best = -Infinity;
   for (let i = 0; i < GUIDE.towers.count; i++) {
     const d = rotateAround(fwd, hengeUp, ((i + 0.5) / GUIDE.towers.count) * Math.PI * 2);
     if (dot(d, back) > best) [best, gap] = [dot(d, back), d];
   }
-  return [...loop, surfacePoint(hengeUp, gap, GUIDE.gate / RADIUS), surfacePoint(hengeUp, gap, GUIDE.towers.radius / RADIUS), surfacePoint(hengeUp, gap, GUIDE.end / RADIUS)];
+  const aside = rotateAround(gap, hengeUp, (GUIDE.end.side * Math.PI) / 2);
+  return [...loop, surfacePoint(hengeUp, gap, GUIDE.gate / RADIUS), surfacePoint(hengeUp, gap, GUIDE.towers.radius / RADIUS), surfacePoint(hengeUp, aside, GUIDE.end.off / RADIUS)];
 }
 
 export function guideDirs(): V3[] {
