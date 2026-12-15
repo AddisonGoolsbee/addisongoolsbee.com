@@ -3,6 +3,7 @@ import { palette, ramps } from "../../palette";
 import { currentLooks, look, type PropId } from "../look";
 import { portraitCss } from "../render";
 import { portraitHidesImage } from "../../features/portrait/bus";
+import { HOME_HEAD, type Head } from "../../features/portrait/head";
 
 type Pt = [number, number];
 const pts = (p: Pt[]) => p.map(([x, y]) => `${x},${y}`).join(" ");
@@ -107,7 +108,6 @@ const ART: Record<PropId, { view: [number, number]; draw: () => JSX.Element }> =
   },
 };
 
-type Head = { cx: number; top: number; brim: number; width: number };
 type HatId = "hat" | "cap";
 const HATS: Record<HatId, { left: number; right: number; top: number; brim: number }> = {
   hat: { left: 36, right: 164, top: 8, brim: 76 },
@@ -117,7 +117,7 @@ const isHat = (id: PropId): id is HatId => id in HATS;
 export const wornHat = (): HatId | null => look().props.find(isHat) ?? null;
 
 const HEADS: Record<string, Head> = {
-  "/images/profile.webp": { cx: 0.49, top: 0.0, brim: 0.235, width: 0.44 },
+  "/images/profile.webp": HOME_HEAD,
   "/images/printer.png": { cx: 0.5, top: 0.06, brim: 0.17, width: 0.42 },
 };
 const HEADS_BY_PERSONA: Record<string, Head> = {
