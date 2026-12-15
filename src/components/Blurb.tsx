@@ -148,6 +148,29 @@ const Blurb: Component<Props> = (props) => {
     onCleanup(() => clearTimeout(id));
   });
 
+  const clapUp = () => windowWidth() <= 480 && look().persona.id !== SPEED_CLAPPER;
+
+  const ClapBlock = () => (
+    <div class="relative flex justify-center mt-6 sm:mt-9" classList={{ "mb-4": clapUp() }}>
+      <Show when={more()}>
+        <svg
+          data-testid="blurb-more"
+          viewBox="0 0 24 12"
+          class="absolute -top-4 inset-x-0 mx-auto w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 3l8 6 8-6" />
+        </svg>
+      </Show>
+      <HighFiveButton key="highfive" />
+    </div>
+  );
+
   const DefaultBlurb = () => (
     <div>
       <div class="px-5p pb-5p pt-[3.5%]">
@@ -177,6 +200,9 @@ const Blurb: Component<Props> = (props) => {
         </p>
         <NameIs />
         <div class="h-[2px] rounded-full bg-ink/10 w-full mt-3 mb-4 sm:mt-4 sm:mb-5"></div>
+        <Show when={clapUp()}>
+          <ClapBlock />
+        </Show>
         <p data-testid="blurb-start" class={`mb-4 rounded-md ${popped() ? "animate-pop-blurb" : ""}`}>
           {blurbStart().startsWith(GREETING) ? (
             <>
@@ -230,24 +256,9 @@ const Blurb: Component<Props> = (props) => {
           in the changelog menu.
         </p>
 
-        <div class="relative flex justify-center mt-6 sm:mt-9">
-          <Show when={more()}>
-            <svg
-              data-testid="blurb-more"
-              viewBox="0 0 24 12"
-              class="absolute -top-4 inset-x-0 mx-auto w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 3l8 6 8-6" />
-            </svg>
-          </Show>
-          <HighFiveButton key="highfive" />
-        </div>
+        <Show when={!clapUp()}>
+          <ClapBlock />
+        </Show>
       </div>
       <p class="italic bottom-0 text-muted font-semibold text-[0.6rem] sm:text-xs text-center px-2 pb-2">
         This website has a few hidden secrets, try clicking my name
