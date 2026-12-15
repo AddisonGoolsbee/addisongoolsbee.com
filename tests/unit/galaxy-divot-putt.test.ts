@@ -65,6 +65,13 @@ function putt(s: S, ready: () => boolean = () => true) {
   return { ...before, rest: rest.addScaledVector(up, 0.04 - 0.22), cups: String(s.status().divotCups) };
 }
 
+function warm(s: S) {
+  for (let k = 0, whole = 0; k < 60 * 120 && whole < GATE.period * 60; k++) {
+    s.tick();
+    whole = s.status().divotLine === "part" ? 0 : whole + 1;
+  }
+}
+
 const sideways = (s: S, a: number) => {
   const up = s.ball.position.clone().sub(DIVOT.center).normalize();
   const toCup = cupSpot(0).at.sub(s.ball.position).projectOnPlane(up).normalize();
@@ -97,7 +104,7 @@ describe("Divot's putt line", () => {
     for (let phase = 0; phase < 1; phase += 0.1) {
       const s = setup();
       aim(s, cupSpot(1).at);
-      s.tick({}, Math.round(GATE.period * 60));
+      warm(s);
       const r = putt(s, () => Math.abs((s.runtime.t % GATE.period) / GATE.period - phase) < 0.01);
       seen.add(r.line);
       if (r.line === "cup1") expect(r.cups, `phase ${phase.toFixed(1)}`).toBe("010");
