@@ -23,6 +23,7 @@ test("a visitor picks up a tiny planet on Tick with a click, throws it with the 
   })) as { ball: P; on: P };
 
   const pickUp = async () => {
+    await walkTo(page, T.ball, 1.8);
     await expect(async () => {
       await walkTo(page, T.ball, 1.8);
       await lookAt(page, T.ball);
@@ -81,6 +82,7 @@ test("the gnome turns see-through over a tiny planet he hides, and a click throu
   };
 
   await walkTo(page, T.on, 1.2);
+  await walkTo(page, await ball(), 1.5);
   await expect(async () => {
     await walkTo(page, await ball(), 1.5);
     await backOff(page, await ball(), 1.1);

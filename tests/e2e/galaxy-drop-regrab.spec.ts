@@ -34,6 +34,7 @@ test("a tiny planet dropped with Q picks up again with a click once its name sho
     return s.at.clone().addScaledVector(s.up, 0.32).toArray();
   })) as P;
 
+  await walkTo(page, home, 2);
   await expect(async () => {
     await walkTo(page, home, 2);
     await lookAt(page, home);
