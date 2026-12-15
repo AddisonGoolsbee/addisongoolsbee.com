@@ -6,6 +6,8 @@ import type { Kit } from "./kit/art";
 const quiet = (root: Object3D) => root.traverse((o) => ((o as Mesh).raycast = () => {}));
 
 export const GHOST = { opacity: 0.3, ease: 0.15 };
+// The squash spring goes unstable above a 0.09 s step, so slow frames integrate it in steps of at most 1/30 s.
+const SQUASH_RATE = 30;
 const SHELL: [number, number, number, number][] = [
   [0, 0.62, 0, 0.47],
   [0, 1.02, 0.04, 0.3],
@@ -117,8 +119,11 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
     root.quaternion.copy(frameQuaternion(upS, facing, q));
 
     const motion = reduced ? 0 : 1;
-    squashV += (-squash * 180 - squashV * 14) * dt;
-    squash += squashV * dt;
+    const n = Math.ceil(dt * SQUASH_RATE);
+    for (let i = 0; i < n; i++) {
+      squashV += (-squash * 180 - squashV * 14) * (dt / n);
+      squash += squashV * (dt / n);
+    }
     const s = Math.max(-0.35, Math.min(0.35, squash * motion));
     pose.scale.set(1 - s * 0.5, 1 + s, 1 - s * 0.5);
     if (spin > 0) spin = Math.max(0, spin - dt / 0.42);

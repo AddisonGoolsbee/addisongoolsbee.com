@@ -8,68 +8,113 @@ type LookHook = { move(dx: number, dy: number): void; pitch: number };
 const world = (page: Page) => page.getByTestId("galaxy-world");
 const probe = <T,>(page: Page, fn: (g: Probe, arg: P) => T, arg: P = []) =>
   page.evaluate(([f, a]) => new Function("g", "a", `return (${f})(g, a)`)((window as unknown as { __galaxy: Probe }).__galaxy, a), [fn.toString(), arg] as const) as Promise<T>;
-const where = (page: Page, p: P) => probe(page, (g, a) => g.where(a), p);
 const turn = (page: Page, dx: number, dy: number) => page.evaluate(([x, y]) => (window as unknown as { __look: LookHook }).__look.move(x, y), [dx, dy]);
 const pitch = (page: Page) => page.evaluate(() => (window as unknown as { __look: LookHook }).__look.pitch);
 const label = (page: Page) => page.getByTestId("interact-label");
 
-async function face(page: Page, p: P) {
-  for (let i = 0; i < 8; i++) {
-    const w = await where(page, p);
-    const yaw = Math.atan2(w.right, w.ahead);
-    if (Math.abs(yaw) < 0.03) return;
-    await turn(page, yaw / 0.0022, 0);
-    await page.waitForTimeout(60);
-  }
-}
+const until = (page: Page, key: "t" | "frame", by: number) =>
+  page.evaluate(
+    ([key, by]) =>
+      new Promise<void>((done) => {
+        const d = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
+        const end = Number(d[key]) + by;
+        const step = () => (Number(d[key]) < end ? requestAnimationFrame(step) : done());
+        requestAnimationFrame(step);
+      }),
+    [key, by] as const,
+  );
+const frame = (page: Page) => until(page, "frame", 1);
+const wait = (page: Page, seconds: number) => until(page, "t", seconds);
 
-async function walkTo(page: Page, p: P, within: number) {
-  for (let i = 0; i < 300; i++) {
-    const w = await where(page, p);
-    if (Math.hypot(w.ahead, w.right) < within) break;
-    await face(page, p);
-    await page.keyboard.down("KeyW");
-    await page.waitForTimeout(60);
-    await page.keyboard.up("KeyW");
-  }
-}
+const walk = (page: Page, p: P, within: number, code: "KeyW" | "KeyS") =>
+  page.evaluate(
+    ([p, within, code]) =>
+      new Promise<void>((done) => {
+        const w = window as unknown as { __galaxy: Probe; __look: LookHook };
+        const press = (type: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+        let down = false;
+        const step = () => {
+          const at = w.__galaxy.where(p);
+          const flat = Math.hypot(at.ahead, at.right);
+          if (code === "KeyW" ? flat < within : flat >= within) {
+            if (down) press("keyup");
+            return done();
+          }
+          const yaw = Math.atan2(at.right, at.ahead);
+          if (Math.abs(yaw) >= 0.03) w.__look.move(yaw / 0.0022, 0);
+          if (down !== Math.abs(yaw) < 0.3) press((down = !down) ? "keydown" : "keyup");
+          requestAnimationFrame(step);
+        };
+        step();
+      }),
+    [p, within, code] as const,
+  );
 
-async function centreOn(page: Page, p: P) {
-  for (let i = 0; i < 12; i++) {
-    const [x, y] = await probe(page, (g, a) => g.screen(a), p);
-    const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]);
-    const f = h / 2 / Math.tan(((w < h ? 78 : 62) * Math.PI) / 360);
-    const dx = x - w / 2;
-    const dy = y - h / 2;
-    if (Math.hypot(dx, dy) < 4) return;
-    await turn(page, Math.atan(dx / f) / 0.0022, Math.atan(dy / f) / 0.0022);
-    await page.waitForTimeout(80);
-  }
-}
+const steer = (page: Page, fn: (g: Probe, look: LookHook, a: P) => boolean, arg: P, steps: number) =>
+  page.evaluate(
+    ([f, a, steps]) =>
+      new Promise<void>((done) => {
+        const w = window as unknown as { __galaxy: Probe; __look: LookHook };
+        const at = new Function("g", "l", "a", `return (${f})(g, l, a)`) as (g: Probe, l: LookHook, a: P) => boolean;
+        let n = 0;
+        const step = () => (at(w.__galaxy, w.__look, a) || ++n > steps ? done() : requestAnimationFrame(step));
+        step();
+      }),
+    [fn.toString(), arg, steps] as const,
+  );
 
-async function backOff(page: Page, p: P, within: number) {
-  for (let i = 0; i < 60; i++) {
-    const w = await where(page, p);
-    if (Math.hypot(w.ahead, w.right) >= within) return;
-    await face(page, p);
-    await page.keyboard.down("KeyS");
-    await page.waitForTimeout(40);
-    await page.keyboard.up("KeyS");
-    await page.waitForTimeout(120);
-  }
-}
+const face = (page: Page, p: P) =>
+  steer(
+    page,
+    (g, l, a) => {
+      const w = g.where(a);
+      const yaw = Math.atan2(w.right, w.ahead);
+      if (Math.abs(yaw) < 0.03) return true;
+      l.move(yaw / 0.0022, 0);
+      return false;
+    },
+    p,
+    8,
+  );
 
-async function lookAt(page: Page, p: P) {
-  await face(page, p);
-  for (let i = 0; i < 8; i++) {
-    const w = await where(page, p);
-    const want = Math.atan2(w.above - 1.62, Math.hypot(w.ahead, w.right));
-    const now = await pitch(page);
-    if (Math.abs(now - want) < 0.01) return;
-    await turn(page, 0, (now - want) / 0.0022);
-    await page.waitForTimeout(60);
-  }
-}
+const walkTo = (page: Page, p: P, within: number) => walk(page, p, within, "KeyW");
+
+const centreOn = (page: Page, p: P) =>
+  steer(
+    page,
+    (g, l, a) => {
+      const [x, y] = g.screen(a);
+      const f = innerHeight / 2 / Math.tan(((innerWidth < innerHeight ? 78 : 62) * Math.PI) / 360);
+      const dx = x - innerWidth / 2;
+      const dy = y - innerHeight / 2;
+      if (Math.hypot(dx, dy) < 4) return true;
+      l.move(Math.atan(dx / f) / 0.0022, Math.atan(dy / f) / 0.0022);
+      return false;
+    },
+    p,
+    12,
+  );
+
+const backOff = (page: Page, p: P, within: number) => walk(page, p, within, "KeyS");
+
+const lookAt = (page: Page, p: P) =>
+  steer(
+    page,
+    (g, l, a) => {
+      const w = g.where(a);
+      const yaw = Math.atan2(w.right, w.ahead);
+      if (Math.abs(yaw) >= 0.03) {
+        l.move(yaw / 0.0022, 0);
+        return false;
+      }
+      const want = Math.atan2(w.above - 1.62, Math.hypot(w.ahead, w.right));
+      if (Math.abs(l.pitch - want) < 0.01) return true;
+      l.move(0, (l.pitch - want) / 0.0022);
+      return false;
+    },
+    p,
+    16,
+  );
 
 async function click(page: Page) {
   await page.mouse.down();
@@ -91,7 +136,7 @@ test("a visitor picks up a tiny planet on Tick with a click, throws it with the 
   await page.keyboard.press("KeyS");
   await page.waitForFunction(() => !!document.pointerLockElement);
   await probe(page, (g) => g.start("tick"));
-  await page.waitForTimeout(800);
+  await wait(page, 0.8);
   const T = (await page.evaluate(async () => {
     const m = await import(/* @vite-ignore */ "/src/worlds/galaxy/planets/tick.ts");
     const s = m.TOWER.tiny[1];
@@ -112,14 +157,15 @@ test("a visitor picks up a tiny planet on Tick with a click, throws it with the 
   await walkTo(page, T.on, 1.2);
   await pickUp();
   await turn(page, 0, -(0.35 - (await pitch(page))) / 0.0022);
+  await frame(page);
   await click(page);
   await expect(world(page)).toHaveAttribute("data-held", "");
-  await page.waitForTimeout(1500);
+  await wait(page, 1.5);
   await lookAt(page, T.ball);
   await expect(label(page)).toHaveCSS("opacity", "0");
 
   await probe(page, (g) => g.start("tick"));
-  await page.waitForTimeout(800);
+  await wait(page, 0.8);
   await walkTo(page, T.on, 1.2);
   await pickUp();
   await page.keyboard.press("KeyQ");
@@ -141,7 +187,7 @@ test("the gnome turns see-through over a tiny planet he hides, and a click throu
   await page.keyboard.press("KeyS");
   await page.waitForFunction(() => !!document.pointerLockElement);
   await probe(page, (g) => g.start("tick"));
-  await page.waitForTimeout(800);
+  await wait(page, 0.8);
   const T = (await page.evaluate(async () => {
     const m = await import(/* @vite-ignore */ "/src/worlds/galaxy/planets/tick.ts");
     return { on: m.TOWER.frame.spot(0.87, 0).at.toArray() };
@@ -166,12 +212,12 @@ test("the gnome turns see-through over a tiny planet he hides, and a click throu
     await aimed();
   }).toPass({ timeout: 40_000 });
   await expect.poll(gnome).toBeLessThan(0.5);
-  await page.waitForTimeout(300);
+  await wait(page, 0.3);
   await page.screenshot({ path: test.info().outputPath("gnome-fade-1280.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(gnome).toBeLessThan(0.5);
   await aimed();
-  await page.waitForTimeout(300);
+  await wait(page, 0.3);
   await page.screenshot({ path: test.info().outputPath("gnome-fade-390.png") });
   await click(page);
   await expect(world(page)).toHaveAttribute("data-held", "tiny-planet");
