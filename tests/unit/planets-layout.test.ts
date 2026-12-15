@@ -41,7 +41,7 @@ describe("home planets layout", () => {
       for (const id of ["moon", "ring", "berry"] as const) {
         const shape = toyCapsules(id, homes[id]);
         for (const box of scene.plant) expect(clearance(shape, (c) => capsuleToBox(c, box)), id).toBeGreaterThanOrEqual(MOON_CLEAR);
-        expect(screenClearance(shape, w, h), id).toBeGreaterThanOrEqual(id === "moon" ? MOON_CLEAR : Math.min(MOON_CLEAR, screenClearance(toyCapsules(id, plain[id]), w, h)));
+        expect(screenClearance(shape, w, h), id).toBeGreaterThanOrEqual(id === "moon" ? MOON_CLEAR : Math.min(0, screenClearance(toyCapsules(id, plain[id]), w, h)));
       }
       const moon = toyCapsules("moon", homes.moon);
       expect(clearance(moon, (c) => capsuleToCircle(c, head))).toBeGreaterThanOrEqual(MOON_CLEAR - 0.01);

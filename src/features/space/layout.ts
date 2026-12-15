@@ -74,8 +74,8 @@ const TOP_RIGHT = 45;
 const ANGLES = Array.from({ length: 181 }, (_, k) => k).sort((a, b) => Math.abs(a - TOP_RIGHT) - Math.abs(b - TOP_RIGHT));
 const PHONE_CARD = { inset: 24, top: 75, above: 10 };
 const CARD_TALL = 0.75;
-const RING = { tilt: 0.39, span: 1, body: 1.05 };
-const BERRY = 1.45;
+const RING = { tilt: 0.39, span: 1.1, body: 1.25 };
+const BERRY = 1.8;
 const STEPS = 3;
 
 export type { Box };
@@ -212,26 +212,30 @@ interface Scene {
 }
 
 function clearOf(id: "ring" | "berry", home: Home, plant: Box[], taken: Capsule[][], scene: Scene): Home {
-  const bumps = (at: Home) => {
-    const shape = toyCapsules(id, at);
-    return Math.min(MOON_CLEAR, ...plant.map((b) => clearance(shape, (c) => capsuleToBox(c, b))), ...taken.map((t) => Math.min(...shape.flatMap((c) => t.map((o) => capsuleToCapsule(c, o))))));
-  };
-  if (bumps(home) >= MOON_CLEAR) return home;
+  const bumps = (shape: Capsule[]) =>
+    Math.min(...plant.map((b) => clearance(shape, (c) => capsuleToBox(c, b))), ...taken.map((t) => Math.min(...shape.flatMap((c) => t.map((o) => capsuleToCapsule(c, o))))));
+  const rest = (shape: Capsule[]) => [
+    scene.card ? clearance(shape, (c) => capsuleToBox(c, scene.card!)) : Infinity,
+    screenClearance(shape, scene.w, scene.h),
+    clearance(shape, (c) => capsuleToCircle(c, scene.head)),
+  ];
+  const own = toyCapsules(id, home);
+  if (bumps(own) >= MOON_CLEAR) return home;
+  const need = rest(own).map((v) => Math.min(v, MOON_CLEAR));
   const fit = (at: Home) => {
     const shape = toyCapsules(id, at);
-    const card = scene.card ? clearance(shape, (c) => capsuleToBox(c, scene.card!)) : MOON_CLEAR;
-    return Math.min(bumps(at), card, screenClearance(shape, scene.w, scene.h), clearance(shape, (c) => capsuleToCircle(c, scene.head)));
+    return Math.min(0, bumps(shape) - MOON_CLEAR, ...rest(shape).map((v, k) => v - need[k]));
   };
   const step = Math.max(4, home.r / STEPS);
   const spots: Home[] = [];
-  for (let y = step / 2; y < scene.h; y += step) for (let x = step / 2; x < scene.w; x += step) spots.push({ x, y, r: home.r });
+  for (let y = home.y % step; y < scene.h; y += step) for (let x = home.x % step; x < scene.w; x += step) spots.push({ x, y, r: home.r });
   spots.sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y));
   let best = home;
   let most = -Infinity;
   for (const at of spots) {
-    const f = Math.min(fit(at), MOON_CLEAR);
+    const f = fit(at);
     if (f > most) [best, most] = [at, f];
-    if (most >= MOON_CLEAR) break;
+    if (most >= 0) break;
   }
   return best;
 }
