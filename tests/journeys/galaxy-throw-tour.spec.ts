@@ -336,28 +336,33 @@ test("hoop: walk onto the mushroom, get tossed onto the ring, walk round to the 
   }, { toward: hoopCentre });
 });
 
-test("puffball: walk past the thistles to the berry mushroom, reach up for the water jug on its cap, pick it up and throw it", async ({ page, play }) => {
+test("puffball: jump onto the near red cap, ride the hops into the cup on the jug's mushroom, pick up the water jug there and throw it", async ({ page, play }) => {
   test.setTimeout(300_000);
   const g = galaxy(page, play);
   await g.open("puffball");
   const p = await page.evaluate(async (paths) => {
     const [m, l] = await Promise.all(paths.map((x) => import(/* @vite-ignore */ x)));
     const isle = m.islandFrame();
-    const c = l.PUFFBALL.center;
-    const r = l.PUFFBALL.radius;
-    const across = isle.at(0, 0).clone().cross(isle.at(0.1, 0)).normalize();
-    const ground = (k: number, side: number) => c.clone().addScaledVector(isle.at(k, 0).multiplyScalar(r).addScaledVector(across, side).normalize(), r).toArray();
-    return { path: [ground(0.25, 2.5), ground(0.8, 2.5), ground(1.22, 2.5), ground(1.22, 1.9)], open: ground(1.22, 6), top: c.clone().addScaledVector(isle.at(1.22, -0.08), r + 1.3 + 0.45).toArray() };
-  }, ["/src/worlds/galaxy/planets/puffball.ts", "/src/worlds/galaxy/layout.ts"]) as { path: V[]; open: V; top: V };
+    const spot = (k: string) => {
+      const up = isle.at(m.CAPS[k].k, m.CAPS[k].side);
+      return { at: l.PUFFBALL.center.clone().addScaledVector(up, l.PUFFBALL.radius), up };
+    };
+    return { near: m.capTop(spot("near"), m.CAPS.near).at.toArray(), floor: m.cupFloor(spot("jug"), m.CAPS.jug, spot("step").at, 0).at.toArray() };
+  }, ["/src/worlds/galaxy/planets/puffball.ts", "/src/worlds/galaxy/layout.ts"]) as { near: V; floor: V };
   await g.calibrate();
-  const find = nearest(page, g, "jug", async () => p.top);
+  const find = nearest(page, g, "jug", async () => p.floor);
   const jug = await find();
-  const w = await where(page, jug);
-  console.log(`puffball jug ${dist(jug, (await g.seen()).pos).toFixed(1)} m from the arrival, ${w.above.toFixed(2)} m above the arrival's feet, ${dist(jug, p.top).toFixed(2)} m from the cap top`);
-  await grabAndThrow(page, play, g, "puffball", find, "Water jug", "jug", "arrival, walk 2.5 m to the side of the thistle row, turn in beside the berry mushroom and look up at its cap, throw it away from the mushroom row", async () => {
-    for (const q of p.path) expect(await g.walk(q, { near: 0.6 })).toBe(true);
+  console.log(`puffball jug ${dist(jug, (await g.seen()).pos).toFixed(1)} m from the arrival, ${dist(jug, p.floor).toFixed(2)} m from the cup's centre`);
+  await grabAndThrow(page, play, g, "puffball", find, "Water jug", "jug", "arrival, one jump onto the near red cap, two hops into the jug's cup, throw it back out the cup's open side", async () => {
+    let cup = null;
+    for (let i = 0; i < 3 && !cup; i++) {
+      expect(await g.walk(p.near, { near: 2.4 })).toBe(true);
+      await g.dash(p.near, { jumpAt: 1.3, stop: 0.3 });
+      cup = await g.until((s) => s.grounded && dist(s.pos, p.floor) < 1.2, 6000);
+    }
+    expect(cup, "lands in the cup").not.toBeNull();
     expect((await g.seen()).deaths).toBe(0);
-  }, { stops: [1.8, 1.6, 2.0, 1.7, 1.9], toward: p.open });
+  }, { stops: [0.8, 0.6, 1.0, 0.7, 0.9] });
   expect((await g.seen()).deaths).toBe(0);
 });
 

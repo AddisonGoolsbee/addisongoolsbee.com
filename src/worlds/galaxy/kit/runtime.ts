@@ -7,7 +7,7 @@ import { disposeTree } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { beaconMesh, bloomMesh, glintMesh, orient, type Kit } from "./art";
 import { JUMP_CUE, jumpCue } from "./cues-jump";
-import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Piece, Planet, Spot } from "./types";
+import type { Beacon, Bloom, Builder, Checkpoint, Frame, Glint, Hazard, Hop, Piece, Planet, Spot } from "./types";
 
 export const LOST = 1.4;
 export const FAR = 420;
@@ -75,7 +75,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   const statuses: (() => Record<string, string | number | boolean>)[] = [];
   const pounds: ((point: Vector3, ground: Body | null) => void)[] = [];
   const litListeners: ((id: string) => void)[] = [];
-  const bouncy = new Map<Body, number>();
+  const bouncy = new Map<Body, number | Hop>();
   const places = new Set<string>();
   const jugs: { jug: Jug; home: Vector3; turn: Quaternion; fill: number; lost: number }[] = [];
   const offs: (() => void)[] = [];
@@ -221,8 +221,8 @@ export function* buildRuntime(o: RuntimeOptions) {
         const off = o.interact.register({ id: item, label, object, act: () => take(item) });
         finds.set(item, { body, object, off });
       },
-      bouncy(body, speed) {
-        bouncy.set(body, speed);
+      bouncy(body, boost) {
+        bouncy.set(body, boost);
       },
       place(id) {
         places.add(id);
@@ -355,6 +355,18 @@ export function* buildRuntime(o: RuntimeOptions) {
     land(respawnSpot());
   };
 
+  const bounce = (ground: Body, slam: boolean) => {
+    const boost = bouncy.get(ground);
+    if (boost === undefined) return;
+    if (typeof boost !== "number") {
+      moves.boost(solveLaunch(world.zones, character.body.position, aimOf(boost.to), boost.time, world.fixed / world.substeps), boost.time - 2 / 60);
+      return;
+    }
+    const up = character.up;
+    const flat = character.body.velocity.clone().projectOnPlane(up);
+    moves.boost(flat.addScaledVector(up, boost * (slam ? 1.3 : 1)), 0.2);
+  };
+
   const offMoves = moves.on((e) => {
     if (e.kind === "jump") {
       const near = launchable();
@@ -363,13 +375,8 @@ export function* buildRuntime(o: RuntimeOptions) {
     }
     if (e.kind === "land" || e.kind === "slam") {
       const ground = character.ground?.body ?? null;
-      const speed = ground ? bouncy.get(ground) : undefined;
       if (e.kind === "slam") for (const fn of pounds) fn(e.point, ground);
-      if (speed !== undefined) {
-        const up = character.up;
-        const flat = character.body.velocity.clone().projectOnPlane(up);
-        moves.boost(flat.addScaledVector(up, speed * (e.kind === "slam" ? 1.3 : 1)), 0.2);
-      }
+      if (ground) bounce(ground, e.kind === "slam");
     }
   });
 
