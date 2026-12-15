@@ -12,11 +12,11 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { LID_DIR } from "../../src/worlds/galaxy/planets/wick";
 import { ORBITS, SATELLITE, TELL, ahead, orbitAt } from "../../src/worlds/galaxy/planets/orrery";
-import { BALL, CUE, CUPS, DISC, DISC_MID, GATE, HIT, HOME, TEE, cupSpot, discTee } from "../../src/worlds/galaxy/planets/divot";
+import { BALL, CUE, CUPS, DISC, DISC_MID, GATE, HIT, HOME, TEE, cupSpot, discTee, signSpot, standSpot, teeSpot } from "../../src/worlds/galaxy/planets/divot";
 import { OFF_BLOOM, ON_BLOOM } from "../../src/worlds/galaxy/kit/runtime";
 import { DIVOT, WICK } from "../../src/worlds/galaxy/layout";
 
-function setup(ids: string[]) {
+function setup(ids: string[], done: string[] = []) {
   const world = new World({ gravity: [] });
   const character = new CharacterController(world, { position: new Vector3(0, 6, 0), ...PLAYER });
   const moves = new Moves(character);
@@ -24,7 +24,8 @@ function setup(ids: string[]) {
   const petals: string[] = [];
   const flights: string[] = [];
   const glints = new Set<string>();
-  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => ids.includes(p.id)), lit: new Set(), glints, pieces: new Set(), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: (b) => flights.push(b.id), onPetal: (b) => petals.push(b.id), onNote: (e) => notes.push([runtime.t, e]), sees: () => true, onPiece: () => undefined, onDie: () => undefined });
+  const awards: string[] = [];
+  const runtime = createRuntime({ world, scene: new Group(), kit: createKit(), reduced: false, character, moves, interact: { register: () => () => undefined } as unknown as Interact, look: new Look(), planets: PLANETS.filter((p) => ids.includes(p.id)), lit: new Set(), glints, pieces: new Set(done), grab: () => undefined, reaches: () => true, onLit: () => undefined, onGlint: () => undefined, onFly: (b) => flights.push(b.id), onPetal: (b) => petals.push(b.id), onNote: (e) => notes.push([runtime.t, e]), sees: () => true, onPiece: (p) => awards.push(p.id), onDie: () => undefined });
   const idle: MoveInput = { x: 0, z: 0, run: false, jump: false, crouch: false };
   const tick = (i: Partial<MoveInput> = {}, n = 1) => {
     for (let k = 0; k < n; k++) {
@@ -34,7 +35,7 @@ function setup(ids: string[]) {
     }
   };
   const heard = (e: string) => notes.filter(([, n]) => n === e).map(([t]) => t);
-  return { world, runtime, character, moves, tick, notes, heard, glints, petals, flights };
+  return { world, runtime, character, moves, tick, notes, heard, glints, petals, flights, awards };
 }
 
 describe("Wick's loose lid", () => {
@@ -507,6 +508,116 @@ describe("Divot's ball by the home bloom", () => {
       expect(r.off).toBeGreaterThan(ON_BLOOM);
       expect(r.still).toBeLessThan(0.05);
     }
+  });
+});
+
+describe("Divot after it's finished", () => {
+  const visit = (done: string[] = []) => {
+    const s = setup(["divot"], done);
+    s.runtime.last = "divot";
+    s.runtime.land(on(DIVOT.center, DIVOT.radius, TEE.clone().negate()));
+    return s;
+  };
+  const ballOf = (s: ReturnType<typeof setup>) => s.world.bodies.find((b) => b.name === "divot-ball")!;
+  const gold = (s: ReturnType<typeof setup>) => {
+    s.runtime.frame(1 / 60, new Vector3());
+    return s.runtime.status().divotGold;
+  };
+  const sinkAll = (s: ReturnType<typeof setup>, cups = CUPS.length + 1) => {
+    const ball = ballOf(s);
+    for (let i = 0; i < cups; i++) {
+      const c = cupSpot(i);
+      ball.teleport(c.at.clone().addScaledVector(c.up, BALL.radius), ball.quaternion);
+      ball.velocity.set(0, 0, 0);
+      const n = s.heard(`divot:cup:${i}`).length;
+      for (let k = 0; k < 90 && s.heard(`divot:cup:${i}`).length === n; k++) s.tick();
+      s.tick({}, 40);
+    }
+  };
+  const putt = (s: ReturnType<typeof setup>) => {
+    s.runtime.last = "divot";
+    s.runtime.land(standSpot());
+    s.tick({}, 30);
+    const at = ballOf(s).position.clone();
+    s.tick({ jump: true }, 6);
+    s.tick({}, 8);
+    s.tick({ jump: true }, 4);
+    s.tick({}, 60);
+    return ballOf(s).position.distanceTo(at);
+  };
+
+  it("loads a finished Divot with the ball on the tee, in play, and every flag gold", () => {
+    const s = visit(["divot"]);
+    const ball = ballOf(s);
+    expect(ball).toBeDefined();
+    s.tick({}, 30);
+    expect(ball.position.distanceTo(teeSpot().at)).toBeLessThan(0.1);
+    expect(s.runtime.status().divotCups).toBe("000");
+    expect(gold(s)).toBe(CUPS.length + 1);
+    expect(putt(s)).toBeGreaterThan(1);
+    expect(s.heard("divot:hit:putt").length).toBe(1);
+  });
+
+  it("plays the whole course again without a second award, then tees the ball up for another round", () => {
+    const s = visit(["divot"]);
+    sinkAll(s);
+    expect(s.heard("divot:cup:2").length).toBe(1);
+    expect(s.awards).toEqual([]);
+    expect(s.runtime.pieces.find((p) => p.id === "divot")!.finished).toBe(true);
+    expect(s.runtime.status().divotCups).toBe("000");
+    expect(ballOf(s).position.distanceTo(teeSpot().at)).toBeLessThan(0.1);
+    expect(gold(s)).toBe(CUPS.length + 1);
+    expect(putt(s)).toBeGreaterThan(1);
+  });
+
+  it("awards Divot once on the first finish and never again on a replay in the same visit", () => {
+    const s = visit();
+    expect(gold(s)).toBe(0);
+    sinkAll(s);
+    expect(s.awards).toEqual(["divot"]);
+    expect(gold(s)).toBe(CUPS.length + 1);
+    expect(ballOf(s).position.distanceTo(teeSpot().at)).toBeLessThan(0.1);
+    sinkAll(s);
+    expect(s.awards).toEqual(["divot"]);
+    expect(putt(s)).toBeGreaterThan(1);
+  });
+
+  it("still rolls a ball off the pad and hops a ball lost off the disc back to the disc's tee in a replay", () => {
+    const s = visit(["divot"]);
+    const ball = ballOf(s);
+    const pad = on(DIVOT.center, DIVOT.radius, HOME);
+    ball.teleport(pad.at.clone().addScaledVector(pad.up, BALL.radius + 0.02), ball.quaternion);
+    ball.velocity.set(0, 0, 0);
+    s.tick({}, 60 * 6);
+    const ground = ball.position.clone().sub(DIVOT.center).setLength(DIVOT.radius).add(DIVOT.center);
+    expect(ground.distanceTo(pad.at)).toBeGreaterThan(ON_BLOOM);
+    expect(ball.velocity.length()).toBeLessThan(0.05);
+    sinkAll(s, CUPS.length);
+    expect(ball.position.distanceTo(discTee().at)).toBeLessThan(0.1);
+    ball.teleport(on(DIVOT.center, DIVOT.radius + BALL.radius + 0.02, rotateDir(TEE, perpendicular(TEE), 1.2)).at, ball.quaternion);
+    ball.velocity.set(0, 0, 0);
+    let back = false;
+    for (let k = 0; k < 60 * 4; k++) {
+      s.tick();
+      if (s.runtime.status().divotBack) back = true;
+    }
+    expect(back).toBe(true);
+    expect(ball.position.distanceTo(discTee().at)).toBeLessThan(0.1);
+  });
+
+  it("stands its putt sign by the tee, clear of the putting lines, the cups and the pad", () => {
+    const C = DIVOT.center;
+    const R = DIVOT.radius;
+    const at = signSpot().at;
+    const lineGap = (to: Vector3) => {
+      const axis = TEE.clone().cross(to).normalize();
+      let best = Infinity;
+      for (let m = -2.5; m <= TEE.angleTo(to) * R; m += 0.1) best = Math.min(best, on(C, R, TEE.clone().applyAxisAngle(axis, m / R)).at.distanceTo(at));
+      return best;
+    };
+    expect(at.distanceTo(on(C, R, TEE).at)).toBeLessThan(1.6);
+    for (const cup of CUPS) expect(lineGap(cup)).toBeGreaterThan(0.9);
+    expect(at.distanceTo(on(C, R, HOME).at)).toBeGreaterThan(ON_BLOOM + 2);
   });
 });
 

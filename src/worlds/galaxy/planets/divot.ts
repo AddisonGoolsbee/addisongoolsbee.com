@@ -3,6 +3,7 @@ import { box, probe, sphere, type Body } from "../../../engine/physics3d";
 import { color, faceted } from "../../../engine/style";
 import { orient, shaded, type Kit } from "../kit/art";
 import { disc } from "../kit/d-forms";
+import { arrow, chevron, dot, sign } from "../kit/cues-sign";
 import { beside, dir, facing, frame, globe, on, perpendicular, rotateDir, toward } from "../kit/place";
 import type { Planet, Spot } from "../kit/types";
 import { ON_BLOOM } from "../kit/runtime";
@@ -20,6 +21,7 @@ export const BALL = { radius: 0.22, mass: 0.16 };
 export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1, clear: 0.7 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
+export const SIGNPOST = { heading: 1.5, metres: 1.3 };
 export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
@@ -32,6 +34,8 @@ const discPoint = (up: number, out: number): Spot => {
 export const CUPS = [along(TEE, 0.4, 4.6), along(TEE, 2.6, 6)];
 export const discTee = (): Spot => discPoint(DISC.edge + BALL.radius + 0.02, -0.5);
 export const teeSpot = (): Spot => on(C, R + BALL.radius + 0.02, TEE);
+export const signSpot = (): Spot => on(C, R, along(TEE, SIGNPOST.heading, SIGNPOST.metres));
+export const standSpot = (): Spot => on(C, R, along(TEE, 0.4 + Math.PI, 0.7));
 export const cupSpot = (i: number): Spot => (i < CUPS.length ? on(C, R, CUPS[i]) : discPoint(-DISC.edge, DISC.cup));
 export const gateShut = (t: number) => {
   const p = (t % GATE.period) / GATE.period;
@@ -67,9 +71,10 @@ export const divot: Planet = {
     b.bloom({ id: "divot-home", pad, to: "wick:divot", tint: "seafoam" });
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
     b.spot("wick", beside(C, R, HOME, 1.6));
+    b.spot("tee", standSpot());
     const piece = b.piece("divot", "Divot", cupSpot(2));
     const total = CUPS.length + 1;
-    const sunk = Array.from({ length: total }, () => piece.finished);
+    const sunk = Array.from({ length: total }, () => false);
 
     const plate = disc(b, { mid: DISC_MID, up: DISC.up, half: DISC.half, edge: DISC.edge, range: DISC.range, tint: "seafoam", rim: "go", mark: DISC_SIDE });
     b.glint(discPoint(-DISC.edge, -1.2));
@@ -84,11 +89,27 @@ export const divot: Planet = {
       const spot = cupSpot(i);
       const cup = new Mesh(new CircleGeometry(0.34, 8).rotateX(-Math.PI / 2), b.kit.glow("ink"));
       orient(cup, spot, 0.015);
-      const f = flag(b.kit, sunk[i]);
+      const f = flag(b.kit, piece.finished);
       orient(f.g, spot, 0, i);
       b.add(cup, f.g);
       return f;
     });
+
+    const board = sign(b.kit);
+    const mark = dot(b.kit, "cream", 0.1);
+    mark.position.set(-0.26, -0.22, 0);
+    const jumps = [0, 1].map((k) => {
+      const c = chevron(b.kit, "gold", 0.2);
+      c.position.set(-0.26, 0.02 + k * 0.19, 0);
+      return c;
+    });
+    const rolls = arrow(b.kit, "berry", 0.46);
+    rolls.position.set(-0.08, -0.22, 0);
+    board.face.add(mark, ...jumps, rolls);
+    const post = signSpot();
+    const toTee = on(C, R, TEE).at.sub(post.at).projectOnPlane(post.up).applyQuaternion(frame(post.up).invert());
+    orient(board.group, post, 0, Math.atan2(toTee.x, toTee.z));
+    b.add(board.group);
 
     const glow = (tint: string, opacity: number) => new MeshBasicMaterial({ color: color(tint), transparent: true, opacity, depthWrite: false });
     const under = cupSpot(CUPS.length);
@@ -160,13 +181,7 @@ export const divot: Planet = {
       ball.angular.set(0, 0, 0);
       lost = 0;
       sinking = -1;
-      const over = sunk.every(Boolean);
-      mesh.visible = !over;
-      if (over) b.world.remove(ball);
-      else if (!b.world.bodies.includes(ball)) {
-        b.world.add(ball);
-        b.world.bind(ball, mesh);
-      }
+      mesh.visible = true;
     };
     home();
 
@@ -198,7 +213,7 @@ export const divot: Planet = {
       b.note(`divot:hit:${speed === HIT.pound ? "drive" : "putt"}`);
     };
     const off = b.moves.on((e) => {
-      if (sinking >= 0 || back >= 0 || sunk.every(Boolean)) return;
+      if (sinking >= 0 || back >= 0) return;
       const rel = scratch.copy(b.character.feet).sub(ball.position);
       const height = rel.dot(b.character.up);
       if (e.kind === "spin" && height < HIT.hover && rel.projectOnPlane(b.character.up).length() < HIT.reach) strike(HIT.spin, b.character.heading(new Vector3()));
@@ -209,12 +224,12 @@ export const divot: Planet = {
     const sink = (i: number) => {
       sunk[i] = true;
       sinking = 0;
-      flags[i].cloth.material = b.kit.glow("gold");
       b.note(`divot:cup:${i}`);
-      if (i < CUPS.length && onDisc()) {
-        hopCue(cupSpot(i).at, discTee());
+      if (i < CUPS.length && onDisc()) hopCue(cupSpot(i).at, discTee());
+      if (sunk.every(Boolean)) {
+        piece.done();
+        hopCue(cupSpot(i).at, teeSpot());
       }
-      if (sunk.every(Boolean)) piece.done();
     };
     const gatePos = new Vector3();
     let now = 0;
@@ -229,14 +244,12 @@ export const divot: Planet = {
       }
       wasShut = shut;
       wasLit = lit;
-      if (!piece.finished && sunk.every(Boolean)) {
-        sunk.fill(false);
-        flags.forEach((f) => (f.cloth.material = b.kit.glow("berry")));
-        home();
-      }
       if (sinking >= 0) {
         sinking += h;
-        if (sinking > 0.5) home();
+        if (sinking > 0.5) {
+          if (sunk.every(Boolean)) sunk.fill(false);
+          home();
+        }
         return;
       }
       if (back >= 0) {
@@ -312,10 +325,11 @@ export const divot: Planet = {
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);
+        f.cloth.material = b.kit.glow(piece.finished || sunk[i] ? "gold" : "berry");
       });
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
     });
-    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0 }));
+    b.status(() => ({ divotSunk: sunk.filter(Boolean).length, divotBall: ball.position.distanceTo(C) - R, divotGate: gateShut(now), divotAt: ball.position.toArray().map((x) => x.toFixed(2)).join(" "), divotCups: sunk.map(Number).join(""), divotBack: back >= 0 ? 1 : 0, divotGold: flags.filter((f) => f.cloth.material === b.kit.glow("gold")).length }));
   },
 };
