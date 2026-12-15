@@ -57,7 +57,7 @@ describe("plant spot", () => {
   it("bounds how far right the drawn plant reaches, with and without a bent stem", () => {
     for (const n of [32, 100, 400, 3000, 12_000, 60_000]) {
       const shown = heightAt(n);
-      for (const route of [null, plantSpot(1280, 800, BOTTOM, leavesAt(n), shown, laptopCard, CORNER_RIGHT).route]) {
+      for (const route of [null, plantSpot(1280, 800, BOTTOM, leavesAt(n), heightAt(n), laptopCard, CORNER_RIGHT).route]) {
         expect(drawnX(n, route).right, `${n}`).toBeLessThanOrEqual(reach(0, shown, leavesAt(n), shown, route).right);
       }
     }
@@ -78,6 +78,21 @@ describe("plant spot", () => {
           expect(vw - spot.right + drawn.left * spot.fit, `${vw} ${n} left edge`).toBeGreaterThanOrEqual(3);
         }
       }
+    }
+  });
+
+  it("never changes the plant's size by more than a few percent in one clap", () => {
+    for (const [vw, vh, card, least] of [
+      [1280, 800, laptopCard, CORNER_RIGHT],
+      [1440, 900, desktopCard, HOME_RIGHT],
+    ] as const) {
+      let prev = plantSpot(vw, vh, BOTTOM, leavesAt(25), heightAt(25), card, least);
+      for (let n = 26; n <= 12_000; n++) {
+        const spot = plantSpot(vw, vh, BOTTOM, leavesAt(n), heightAt(n), card, least, prev);
+        expect(Math.abs(spot.fit - prev.fit) / prev.fit, `${vw} at ${n}`).toBeLessThan(0.05);
+        prev = spot;
+      }
+      expect(prev.fit, `${vw} grows back to full size once it climbs`).toBe(1);
     }
   });
 

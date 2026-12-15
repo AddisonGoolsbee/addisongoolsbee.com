@@ -16,7 +16,7 @@ import { eventTris, POT, potMesh, SECTION, SEED_Y, sectionTris, tipStart, tipTri
 import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setStemRoute, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
-import { CORNER_RIGHT, HOME_RIGHT, plantSpot } from "./spot";
+import { CORNER_RIGHT, HOME_RIGHT, plantSpot, type Spot } from "./spot";
 import { onPlantSongPlayed } from "./greenThumb";
 import { leafStep, PLANT_TUNE, SCALE, SONG_GAP, songEar } from "./song";
 
@@ -211,13 +211,16 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     };
     const least = () => (document.querySelector("[data-testid=backstage-corner]") ? HOME_RIGHT : CORNER_RIGHT);
     let asked = "";
+    let placed: { scene: string; spot: Spot } | null = null;
     const place = () => {
       const box = card();
       const corner = least();
-      const ask = JSON.stringify([window.innerWidth, vh, bottom, leaves, target, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
+      const scene = JSON.stringify([window.innerWidth, vh, bottom, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
+      const ask = JSON.stringify([scene, leaves, target]);
       if (ask === asked) return;
       asked = ask;
-      const spot = plantSpot(window.innerWidth, vh, bottom, leaves, target, box, corner);
+      const spot = plantSpot(window.innerWidth, vh, bottom, leaves, target, box, corner, placed?.scene === scene ? placed.spot : null);
+      placed = { scene, spot };
       right = spot.right;
       fit = spot.fit;
       start = box ? Math.max(0, vh - box.top) : 0;
