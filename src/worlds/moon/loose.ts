@@ -9,7 +9,8 @@ export function looseTarget(l: Loose, i: number, grabber: Grabber, eye: () => Ve
     label: l.kind === "jug" ? "Water jug" : "Rock",
     object: l.object,
     assist: l.kind === "rock" ? 0.9 : 0.5,
-    enabled: () => !l.body.held && !grabber.held && grabber.reaches(l.body, eye()),
+    enabled: () => !l.body.held && !grabber.held,
+    within: () => grabber.reaches(l.body, eye()),
     act: () => grab(l.body, l.body.position.clone(), l.kind === "jug" ? { upright: true, centre: true } : undefined),
   };
 }

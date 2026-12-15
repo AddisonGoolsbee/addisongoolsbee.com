@@ -56,7 +56,7 @@ describe("moon rocks and jugs in hand's reach", () => {
       const shown: number[] = [];
       for (let d = 1.5; d < 3.95; d += 0.1) {
         eye.copy(l.body.position).add(v(0, 1.2, d));
-        const offered = target.enabled!();
+        const offered = target.enabled!() && target.within!();
         expect(grabber.grab(l.body, l.body.position.clone(), eye), `${l.kind} at ${eye.distanceTo(l.body.position).toFixed(2)} m`).toBe(offered);
         grabber.release();
         if (offered) shown.push(eye.distanceTo(l.body.position));

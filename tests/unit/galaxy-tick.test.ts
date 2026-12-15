@@ -189,7 +189,7 @@ describe("loose things in hand's reach", () => {
       const offered: number[] = [];
       for (let d = 2; d < 3.45; d += 0.1) {
         eye.copy(body.position).addScaledVector(TOWER.axis, d);
-        const shown = target.enabled!();
+        const shown = target.enabled!() && target.within!();
         expect(grabber.grab(body, body.position.clone(), eye), `${body.name} at ${d.toFixed(1)} m`).toBe(shown);
         grabber.release();
         if (shown) offered.push(d);

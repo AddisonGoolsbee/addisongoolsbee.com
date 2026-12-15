@@ -177,6 +177,17 @@ describe("interact", () => {
     off();
   });
 
+  it("offers an enabled target only while its own reach check passes", () => {
+    const { interact, crate } = scene();
+    let near = false;
+    interact.register({ id: "crate", label: "Crate", object: crate, act: () => undefined, enabled: () => true, within: () => near });
+    interact.update();
+    expect(interact.hovered).toBeNull();
+    near = true;
+    interact.update();
+    expect(interact.hovered?.id).toBe("crate");
+  });
+
   it("gives keyboards one button, for the named act under the crosshair, that shows when focused and acts only on it", () => {
     const { root, interact, crate, camera, look } = scene();
     const acted: string[] = [];
