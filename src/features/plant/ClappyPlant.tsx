@@ -30,6 +30,7 @@ const IDLE = 1200;
 const AGAIN = 7000;
 const GREETS = 3;
 const RETRY = 500;
+const NOTE_CLEAR = 16;
 const COVER = "button,a,input,textarea,select,label,summary,[role=button],[contenteditable],[data-testid=blurb],[data-hat-plane] *,nav";
 
 interface Act {
@@ -486,8 +487,10 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     const mark = (k: number, part: Hit["part"]) => {
       const hit = hits().find((h) => h.k === k && h.part === part);
       if (!hit) return;
+      const [bx] = toScreen(view, hit.pts[0]);
       const [x, y] = toScreen(view, hit.pts[hit.pts.length - 1]);
-      noteMark(x, y, leafStep(k), calm);
+      const out = x >= bx ? 1 : -1;
+      noteMark(bx + out * Math.max(Math.abs(x - bx), NOTE_CLEAR), y, leafStep(k), out, calm);
     };
     const bob = (k: number, delay = 0) => !calm && act(k, (a) => (a.bob = -delay));
     let greets = 0;
