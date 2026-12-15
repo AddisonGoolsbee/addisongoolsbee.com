@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Mesh, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three";
 import { Look } from "../../src/engine/look";
+import { REACH } from "../../src/engine/reach";
 import { createRig } from "../../src/worlds/galaxy/rig";
 import { AXIS, SHELF_LAMP, SHELF_STEP, SHELF_TOP, SLOSH, around, ground, onHandle, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { EWER } from "../../src/worlds/galaxy/layout";
@@ -254,6 +255,40 @@ describe("Ewer route", () => {
         expect(rings, "ripples show at the feet").toBe(true);
         expect(died - warned).toBeGreaterThanOrEqual(2.5);
       }
+    }
+  });
+  it("walks the intended route from the arrival to the shelf jug in a few seconds and a handful of steps, whenever you arrive in the slosh", () => {
+    for (const delay of [0, 2.5, 5, 7.5]) {
+      const s = setup();
+      run(s, delay);
+      stand(s, "ewer", s.runtime.spotOf("ewer"), 0.2);
+      const jug = shelfJug(s);
+      const steps: [string, Vector3][] = [["lid rail gap", s.runtime.checkpoints.find((c) => c.id === "ewer:c0")!.spot.at], ...[0.04, 0.12, 0.2, 0.28].map((t): [string, Vector3] => [`walkway ${t}`, onHandle(t).at])];
+      const t0 = s.runtime.t;
+      let metres = 0;
+      let last = s.character.feet;
+      for (const [name, at] of steps) {
+        let ok = false;
+        for (let i = 0; i < 60 * 6 && !ok; i++) {
+          ok = s.character.grounded && s.character.feet.distanceTo(at) < 0.8;
+          tick(s, wish(s, at));
+          metres += s.character.feet.distanceTo(last);
+          last = s.character.feet;
+        }
+        expect(ok, `${name} after ${delay} s`).toBe(true);
+      }
+      const eye = new Vector3();
+      const reach = () => s.character.eye(1, eye).distanceTo(jug.body.position) - jug.body.radius <= REACH;
+      for (let i = 0; i < 60 * 4 && !reach(); i++) {
+        tick(s, wish(s, jug.body.position));
+        metres += s.character.feet.distanceTo(last);
+        last = s.character.feet;
+      }
+      const seconds = s.runtime.t - t0;
+      console.log(`ewer route after ${delay} s: arrival to within reach of the shelf jug in ${seconds.toFixed(1)} s, ${metres.toFixed(1)} m walked, ${steps.length + 1} steps, deaths ${s.runtime.dying ? 1 : 0}`);
+      expect(reach()).toBe(true);
+      expect(s.runtime.dying).toBe(false);
+      expect(seconds).toBeLessThan(10);
     }
   });
 });
