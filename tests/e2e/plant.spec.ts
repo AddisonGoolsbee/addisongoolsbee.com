@@ -58,6 +58,7 @@ test("tapping a leaf plays a note, tapping the pot rings it, and neither counts 
   await from(page, 10_000);
   await openHome(page);
   await expect(plant(page)).toHaveAttribute("data-height", "900");
+  await expect(plant(page)).toHaveAttribute("data-invited", "10");
   const [lx, ly] = await point(page, "leaf", 1);
   await page.mouse.click(lx, ly);
   await expect.poll(() => fired(page)).toContain("plant.leaf");
