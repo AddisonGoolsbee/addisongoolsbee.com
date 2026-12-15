@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
@@ -47,7 +47,7 @@ function setup(steps = 1, pieces: string[] = []) {
     const line = scene.getObjectByName("putt-line")!;
     return line.visible && (dots().length > 0 || line.children.some((o) => o !== strip() && o.visible));
   };
-  return { world, character, runtime, ball, tick, status, dots, shown, strip };
+  return { world, scene, character, runtime, ball, tick, status, dots, shown, strip };
 }
 
 type S = ReturnType<typeof setup>;
@@ -264,6 +264,29 @@ describe("Divot's putt line", () => {
       s.tick({ jump: true }, 3);
       expect(s.runtime.flying, `ball dropped ${offset} m from the pad`).toBeNull();
       expect(Number(s.status().divotPutts), `ball dropped ${offset} m from the pad`).toBe(putts + 1);
+    }
+  });
+
+  it("turns a face of the sign's picture toward you from either arrival, the moment you walk up and the line appears", () => {
+    for (const from of ["pebbles", "wick"]) {
+      const s = setup();
+      s.runtime.land(s.runtime.spotOf(`divot:${from}`));
+      s.tick({}, 20);
+      expect(s.status().divotLine).toBe("");
+      const c = s.character;
+      for (let k = 0; k < 600 && s.status().divotLine === ""; k++) {
+        const d = s.ball.position.clone().sub(c.feet).projectOnPlane(c.up).normalize();
+        c.yaw = Math.atan2(c.forward.clone().cross(d).dot(c.up), c.forward.dot(d));
+        s.tick({ z: 1 });
+      }
+      expect(s.status().divotLine, from).not.toBe("");
+      const eye = c.feet.clone().addScaledVector(c.up, 1.5).addScaledVector(c.heading(new Vector3()), -2);
+      const pictures: Object3D[] = [];
+      s.scene.updateMatrixWorld(true);
+      s.scene.traverse((o) => o.name === "divot-sign-picture" && pictures.push(o));
+      const toward = pictures.filter((p) => new Vector3(0, 0, 1).applyQuaternion(p.getWorldQuaternion(new Quaternion())).dot(eye.clone().sub(p.getWorldPosition(new Vector3()))) > 0);
+      expect(toward.length, from).toBe(1);
+      expect(toward[0].children.length).toBe(pictures[0].children.length);
     }
   });
 

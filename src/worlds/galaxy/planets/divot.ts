@@ -123,6 +123,11 @@ export const divot: Planet = {
     const rolls = arrow(b.kit, "berry", 0.26);
     rolls.position.set(0.2, -0.24, 0);
     board.face.add(gnome, first, second, ...presses, mark, rolls);
+    board.face.name = "divot-sign-picture";
+    const rear = board.face.clone();
+    rear.position.z = -board.face.position.z;
+    rear.rotation.y = Math.PI;
+    board.group.add(rear);
     const post = signSpot();
     const toTee = on(C, R, TEE).at.sub(post.at).projectOnPlane(post.up).applyQuaternion(frame(post.up).invert());
     orient(board.group, post, 0, Math.atan2(toTee.x, toTee.z));
