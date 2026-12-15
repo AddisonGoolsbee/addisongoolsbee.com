@@ -40,11 +40,10 @@ test("a leaf unfurls at its count and is still there after a reload", async ({ p
 });
 
 test("scrolling up climbs a plant taller than the screen and scrolling down comes back", async ({ page }) => {
-  await page.setViewportSize({ width: 2200, height: 900 });
   await from(page, 100_000);
   await openHome(page);
   await expect(plant(page)).toHaveAttribute("data-height", "2445");
-  await page.mouse.move(2100, 450);
+  await page.mouse.move(1400, 450);
   await page.mouse.wheel(0, -800);
   await expect(plant(page)).toHaveAttribute("data-climb", "800");
   await expect(page.locator(".sky")).toHaveCSS("top", "800px");

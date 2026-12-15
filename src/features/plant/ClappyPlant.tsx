@@ -12,7 +12,7 @@ import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
 import { clearFx, dewdrop, paperPlane } from "./fx";
 import { eventTris, POT, potMesh, SECTION, SEED_Y, sectionTris, tipStart, tipTris, toMesh, type Hit, type Open } from "./mesh";
-import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, stemAt } from "./model";
+import { FLOWER_AT, heightAt, leaf, leafY, leavesAt, setStemRoute, stemAt } from "./model";
 import { center, pick, toScreen, type View } from "./pick";
 import { leafPerches, setPlantPerches } from "./perches";
 import { CORNER_RIGHT, HOME_RIGHT, plantSpot } from "./spot";
@@ -127,7 +127,8 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let vh = 0;
     let right = HOME_RIGHT;
     let fit = 1;
-    let slack = 0;
+    let route = "";
+    let start = 0;
     let bottom = 0;
     let lifted = 0;
     if (props.fresh) sfx("plant.bloop");
@@ -200,7 +201,23 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       return { left: x - el.offsetWidth / 2, right: x + el.offsetWidth / 2, top: y - el.offsetHeight / 2, bottom: y + el.offsetHeight / 2 };
     };
     const least = () => (document.querySelector("[data-testid=backstage-corner]") ? HOME_RIGHT : CORNER_RIGHT);
-    const place = () => ({ right, fit, slack } = plantSpot(window.innerWidth, vh, bottom, leaves, target, card(), least()));
+    let asked = "";
+    const place = () => {
+      const box = card();
+      const corner = least();
+      const ask = JSON.stringify([window.innerWidth, vh, bottom, leaves, target, corner, box && [box.left, box.top, box.right, box.bottom].map(Math.round)]);
+      if (ask === asked) return;
+      asked = ask;
+      const spot = plantSpot(window.innerWidth, vh, bottom, leaves, target, box, corner);
+      right = spot.right;
+      fit = spot.fit;
+      start = box ? Math.max(0, vh - box.top) : 0;
+      const key = JSON.stringify(spot.route);
+      if (key === route) return;
+      route = key;
+      setStemRoute(spot.route);
+      sections.clear();
+    };
     let watched: Element | null = null;
     const cardWatch = new ResizeObserver(() => {
       dirty = true;
@@ -259,7 +276,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const vw = window.innerWidth;
       const middle = Math.min(shown, Math.max(0, (climb - bottom + vh / 2) / fit));
       const room = vw - Math.min(240, vw * 0.45) - (vw - right + stemAt(middle)[0] * fit);
-      const pan = Math.max(Math.min(0, room) * Math.min(1, climb / 400), -slack);
+      const pan = Math.min(0, room) * Math.min(1, Math.max(0, climb - start) / 400);
       const baseX = ((w - right + pan) / w) * 2 - 1;
       const baseY = ((bottom - climb) / vh) * 2 - 1;
       const pivot = Math.max(0, (climb - bottom) / fit);
@@ -649,6 +666,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       climb = 0;
       applyClimb();
       setPlantPerches([]);
+      setStemRoute(null);
       clearFx();
       gl.destroy();
     });
