@@ -64,6 +64,19 @@ const say = async (page: Page, w: string) => {
   await expect(page.getByTestId("secret-typing-text")).toHaveCount(0, { timeout: 3_000 });
 };
 
+const recordToasts = (page: Page) =>
+  page.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { __toasts: string[] }).__toasts = []);
+    new MutationObserver(() => {
+      const t = document.querySelector<HTMLElement>("[data-testid=message]")?.textContent;
+      if (t && seen.at(-1) !== t) seen.push(t);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+const toasted = (page: Page, name: string) =>
+  expect
+    .poll(() => page.evaluate((n) => (window as unknown as { __toasts: string[] }).__toasts.some((t) => t.split(", ").includes(n)), name), { message: `no pocket line for ${name}`, timeout: 10_000 })
+    .toBe(true);
+
 test.use({ allowExternalRequests: true });
 
 test("every word in the local file hashes to its entry, and no word fires early while another is typed, except inside a chain", async () => {
@@ -387,6 +400,7 @@ test.describe("from Addison's notes", () => {
 
   test("the secrets page chain runs down, across, a useless machine, between the lines, a blink, numbers and a shift, and lights the tab", async ({ page }) => {
     test.setTimeout(60_000);
+    await recordToasts(page);
     await openHome(page);
     await navButton(page, "secrets").click();
     await shows(page.getByTestId("page-bottom"), word("page-1"));
@@ -407,6 +421,7 @@ test.describe("from Addison's notes", () => {
     await expect(page.getByTestId("page-blink")).toHaveAttribute("data-lit", "1");
     await expect(page.getByTestId("page-blink")).not.toHaveAttribute("data-lit", "1");
     await say(page, word("page-5"));
+    await toasted(page, "Blinking");
     const count = (await page.getByTestId("page-count").textContent())!.split("…")[1];
     const counted = count.trim().split(/\s{3}/).map((w) => w.split(" ").map((n) => String.fromCharCode(96 + Number(n))).join("")).join(" ");
     expect(normalize(counted)).toBe(normalize(word("page-6")));
@@ -604,6 +619,16 @@ test.describe("from Addison's notes", () => {
     await expect.poll(width).toBeLessThan(full * 0.4);
     await say(page, word("steal-moon"));
     await expect.poll(width).toBeGreaterThan(full * 0.95);
+  });
+
+  test("the moon and shrink ray words still put their finds' lines up, though their sentences use the same words", async ({ page }) => {
+    await recordToasts(page);
+    await openHome(page);
+    await waitForEntrance(page);
+    await say(page, word("moon"));
+    await toasted(page, "The Moon");
+    await say(page, word("steal-moon"));
+    await toasted(page, "Shrink Ray");
   });
 
   test("the spectrogram word brings the blob to the party", async ({ page }) => {
