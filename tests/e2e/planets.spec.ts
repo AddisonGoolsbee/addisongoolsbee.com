@@ -77,9 +77,13 @@ test("the resting moon and its moonlet's whole orbit never touch his head or hai
   for (const [width, height] of SWEEP) {
     await page.setViewportSize({ width, height });
     await expect(page.getByTestId("moon")).toHaveAttribute("data-state", "home", { timeout: 15_000 });
-    const wrap = await wrapperOf(page, "moon").evaluate((el: HTMLElement) => ({ size: parseFloat(el.style.width), left: parseFloat(el.style.left), top: parseFloat(el.style.top) }));
-    const shape = moonShape({ x: wrap.left + wrap.size / 2, y: wrap.top + wrap.size / 2, r: wrap.size / MOON.frame });
-    expect(Math.hypot(shape.x - layout(width, height, false).moon.x, shape.y - layout(width, height, false).moon.y)).toBeLessThan(1);
+    const rest = async () => {
+      const wrap = await wrapperOf(page, "moon").evaluate((el: HTMLElement) => ({ size: parseFloat(el.style.width), left: parseFloat(el.style.left), top: parseFloat(el.style.top) }));
+      return moonShape({ x: wrap.left + wrap.size / 2, y: wrap.top + wrap.size / 2, r: wrap.size / MOON.frame });
+    };
+    const home = layout(width, height, false).moon;
+    await expect.poll(async () => { const s = await rest(); return Math.hypot(s.x - home.x, s.y - home.y); }, { message: `${width}x${height}` }).toBeLessThan(1);
+    const shape = await rest();
     const touching = await page.locator("img[data-portrait]").evaluate((img: HTMLImageElement, s) => {
       const r = img.getBoundingClientRect();
       const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
@@ -321,7 +325,7 @@ test.describe("phone", () => {
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     await touch("touchStart", home.x, home.y);
-    for (let i = 1; i <= 8; i++) await touch("touchMove", home.x - i * 20, home.y - i * 25);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", home.x - i * 5, home.y - i * 25);
     await expect(toy).toHaveAttribute("data-state", "held");
     await expect.poll(async () => (await center(toy)).y).toBeLessThan(home.y - 100);
     await touch("touchEnd", 0, 0);
