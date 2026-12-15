@@ -18,7 +18,7 @@ import { createEvidence } from "./evidence";
 import { growGarden } from "./garden";
 import { CAIRN, JUG_AT, POND, SPAWN } from "./layout";
 import { createNeighbor } from "./neighbor";
-import { buildRoom } from "./room";
+import { growRoom } from "./room";
 import { createHouseSound } from "./sound";
 import { mix } from "./tint";
 import { createPond } from "./water";
@@ -64,7 +64,7 @@ export function* buildHouse(ctx: PlaceContext, _cold: Cold | null): Generator<un
   let time = 0;
   let hud: Hud | null = null;
 
-  const room = buildRoom(world, empty ? "empty" : "home");
+  const room = yield* growRoom(world, empty ? "empty" : "home");
   scene.add(room.group);
   yield;
   const pond = createPond(calm, { onDrip: (p) => sound.drip(p), reduced, still: empty });
