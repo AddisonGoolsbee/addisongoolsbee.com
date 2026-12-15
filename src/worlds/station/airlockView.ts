@@ -13,6 +13,7 @@ const CUE_TIME = 2.6;
 const CUE_FADE = 0.4;
 const HINT = 0.4;
 const NUDGE = { kick: 3.4, stiff: 70, damp: 7, flash: 1.2 };
+const SEAT = { within: 0.3, kick: 0.35, stiff: 160, damp: 14 };
 const BECKON = { every: 2.8, swing: 0.9, turn: 0.3, glow: 0.35 };
 const ARROW = { r0: 0.5, r1: 0.55, sweep: 1.15, head: 0.045, tip: 0.24, crawl: 0.3, fade: 3 };
 
@@ -225,6 +226,8 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   let rattle = 0;
   let kick = 0;
   const nudge = { x: 0, vel: 0, flash: 0 };
+  const seat = { x: 0, vel: 0 };
+  const wheelAt = wheel.position.x;
   let turnedFrom = 0;
   let learned = false;
   let beckonT = 0;
@@ -234,6 +237,10 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   const nudgeWheel = () => {
     if (!hooks.calm) nudge.vel += NUDGE.kick;
     nudge.flash = NUDGE.flash;
+    hooks.play("click");
+  };
+  const seatWheel = () => {
+    if (!hooks.calm) seat.vel -= SEAT.kick;
     hooks.play("click");
   };
   const pullLever = () => {
@@ -252,7 +259,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       enabled: () => model.state !== "open" && model.state !== "unbolting",
       press: nudgeWheel,
       grip: {
-        motion: { kind: "turn", axis: X, center: wheel.position },
+        motion: { kind: "turn", axis: X, center: wheel.position.clone(), arm: 0.15 },
         start: () => {
           grip = model.wheel;
           turnedFrom = model.wheel;
@@ -268,7 +275,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
         },
         end: (tap) => {
           if (tap) nudgeWheel();
-          goal = grip;
+          const seated = grip !== null && grip < turnedFrom && grip <= SEAT.within;
+          if (seated) seatWheel();
+          goal = seated ? 0 : grip;
           grip = null;
         },
       },
@@ -405,6 +414,9 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       nudge.vel -= (NUDGE.stiff * nudge.x + NUDGE.damp * nudge.vel) * dt;
       nudge.x += nudge.vel * dt;
       nudge.flash = Math.max(0, nudge.flash - dt);
+      seat.vel -= (SEAT.stiff * seat.x + SEAT.damp * seat.vel) * dt;
+      seat.x += seat.vel * dt;
+      wheel.position.x = wheelAt + seat.x;
       const beckoning = usable && !learned && grip === null && hooks.near();
       const was = swingAt(beckonT);
       beckonT = beckoning ? beckonT + dt : 0;

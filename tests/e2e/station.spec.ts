@@ -53,8 +53,8 @@ async function aim(page: Page, pos: number[], id: string, at: string | number[] 
 const pressureIn = (page: Page, lo: number, hi: number, timeout = 120_000) =>
   page.waitForFunction(
     ([lo, hi]) => {
-      const p = (window.__station as unknown as { state(): { pressure: number } }).state().pressure;
-      return p > lo && p < hi;
+      const { pressure: p, venting } = (window.__station as unknown as { state(): { pressure: number; venting: boolean } }).state();
+      return p > lo && p < hi && !venting;
     },
     [lo, hi] as const,
     { polling: "raf", timeout },
@@ -74,6 +74,22 @@ async function drag(page: Page, dx: number, dy: number, release = true) {
     }
   }, [dx, dy]);
   if (release) await page.mouse.up();
+}
+
+async function circle(page: Page, r: number) {
+  await page.mouse.down();
+  // chrome-headless-shell turns a locked page.mouse.move into a jump from 0,0 and back, so the hand's deltas go as movementX/Y.
+  await page.evaluate(async (r) => {
+    let last = { x: 0, y: 0 };
+    for (let i = 1; i <= 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const at = { x: Math.round(r * Math.cos(a) - r), y: Math.round(r * Math.sin(a)) };
+      dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 1, clientX: innerWidth / 2 + at.x, clientY: innerHeight / 2 + at.y, movementX: at.x - last.x, movementY: at.y - last.y }));
+      last = at;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  }, r);
+  await page.mouse.up();
 }
 
 async function click(page: Page) {
@@ -114,9 +130,10 @@ test.describe("station", () => {
     for (let i = 0; i < 6; i++) await stroke(-260);
     await within(page, "the airlock fills", async () => (await state()).pressure > 0.96, RIDE_FRAMES);
     await expect(station(page)).not.toHaveAttribute("data-airlock", "equal");
-    for (let i = 0; i < 12 && (await state()).wheel > 0.85; i++) await stroke(260);
-    await pressureIn(page, 0.97, 1.05);
-    for (let i = 0; i < 12 && (await state()).wheel > 0.05; i++) await stroke(260);
+    await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
+    await pressureIn(page, 0.96, 1.05);
+    await circle(page, 70);
+    await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
     const airlock = (want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
     await within(page, "the airlock settles at equal", airlock("equal"), RIDE_FRAMES);
     await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
@@ -382,11 +399,15 @@ test.describe("station airlock refusals", () => {
     expect(await lit()).toMatchObject({ over: true, open: true });
     await shoot("over-open");
 
-    for (let i = 0; i < 12 && (await state()).wheel > 0.85; i++) await stroke(260);
-    expect((await state()).wheel).toBeLessThanOrEqual(0.85);
+    for (let i = 0; i < 14 && (await state()).wheel > 0.5; i++) {
+      await stroke(260);
+      await frames(page, 40);
+    }
+    expect((await state()).wheel).toBeLessThanOrEqual(0.5);
+    expect((await state()).wheel).toBeGreaterThan(0.3);
     await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
     await pressureIn(page, 1.112, 1.122);
-    for (let i = 0; i < 12 && (await state()).wheel > 0.05; i++) await stroke(260);
+    for (let i = 0; i < 2 && (await state()).wheel > 0.05; i++) await stroke(260);
     await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
     expect((await state()).pressure).toBeGreaterThan(1.11);
     await expect(station(page)).toHaveAttribute("data-airlock", "filling");
@@ -504,5 +525,29 @@ test.describe("station airlock hints", () => {
     expect(after.wheel).toBeCloseTo(before.wheel, 3);
     expect(after.pressure).toBeLessThan(0.01);
     await expect(station(page)).toHaveAttribute("data-airlock", "vacuum");
+  });
+
+  test("under a locked mouse, one clockwise circle of the hand from a rim grab, not around the hub, shuts the valve from a turn open and the room goes equal", async ({ page }) => {
+    test.setTimeout(LONG);
+    await open(page);
+    const state = () => call<{ pressure: number; wheel: number }>(page, "state");
+    await aim(page, [0, 0, 1.6], "airlock-door", [0, 1.5, 0]);
+    await page.mouse.click(640, 400);
+    await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    await call(page, "airlock", 0.96, 1);
+    await call(page, "place", [0, 0, 2.5], 0, 0);
+    await call(page, "face", [-1.3, 1.87, 2.5]);
+    await expect(station(page)).toHaveAttribute("data-hover", "airlock-wheel");
+    await circle(page, 70);
+    expect(await page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+    await within(page, "the valve seats shut", async () => (await state()).wheel <= 0.15, RIDE_FRAMES);
+    await within(page, "the airlock settles at equal", airlock(page, "equal"), RIDE_FRAMES);
+    const { pressure } = await state();
+    expect(pressure).toBeGreaterThanOrEqual(0.94);
+    expect(pressure).toBeLessThanOrEqual(1.11);
+    await frames(page, 90);
+    expect((await state()).wheel).toBeLessThanOrEqual(0.15);
+    expect((await state()).pressure).toBeCloseTo(pressure, 6);
+    await expect(station(page)).toHaveAttribute("data-airlock", "equal");
   });
 });
