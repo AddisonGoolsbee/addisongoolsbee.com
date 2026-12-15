@@ -263,10 +263,10 @@ export const divot: Planet = {
       b.world.raycast(lookDown.copy(p).addScaledVector(up, lift), scratch.copy(up).negate(), lift + HIT.stand, (s) => s === planet.body || s === plate.body)?.body ?? null;
     const besideBall = () => {
       const c = b.character;
-      const under = surface(ball.position, b.world.gravityAt(ball.position, ballUp).negate().normalize(), 0);
-      if (!under || surface(c.feet, c.up, HIT.stand) !== under) return false;
       const height = scratch.copy(c.feet).sub(ball.position).dot(c.up) + BALL.radius;
-      return Math.abs(height) < HIT.stand && reach();
+      if (Math.abs(height) >= HIT.stand || !reach()) return false;
+      const under = surface(ball.position, b.world.gravityAt(ball.position, ballUp).negate().normalize(), 0);
+      return !!under && surface(c.feet, c.up, HIT.stand) === under;
     };
     let standing = false;
     let takeoff = false;

@@ -354,6 +354,26 @@ describe("Divot's putt line", () => {
     expect(s.dots().length).toBeGreaterThan(2);
   });
 
+  it("casts no rays from the ball while you are away from it, since every planet's step runs wherever you are", () => {
+    const s = setup();
+    const ray = s.world.raycast.bind(s.world);
+    let fromBall = 0;
+    s.world.raycast = (origin, ...rest) => {
+      if (origin.distanceTo(s.ball.position) < 1e-6) fromBall++;
+      return ray(origin, ...rest);
+    };
+    s.tick({}, 30);
+    expect(fromBall).toBeGreaterThan(0);
+    const far = DIVOT.center.clone().multiplyScalar(2).sub(standSpot().at);
+    s.runtime.land({ at: far, up: far.clone().sub(DIVOT.center).normalize() });
+    s.tick({}, 10);
+    fromBall = 0;
+    s.tick({}, 60);
+    s.tick({ jump: true }, 20);
+    s.tick({}, 60);
+    expect(fromBall).toBe(0);
+  });
+
   it("starts a replay with every flag unsunk and golds a flag only for a cup sunk this round", () => {
     const s = setup(1, ["divot"]);
     expect(s.status().divotCups).toBe("000");
