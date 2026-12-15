@@ -621,7 +621,7 @@ function furnish(group: Group, world: World, vertex: MeshToonMaterial) {
 
 }
 
-export function buildRoom(world: World, mode: RoomMode = "home"): Room {
+export function* growRoom(world: World, mode: RoomMode = "home"): Generator<unknown, Room> {
   const group = new Group();
   const vertex = toon("#ffffff", { vertexColors: true });
   const wallMat = toon("#ffffff", { vertexColors: true });
@@ -633,6 +633,7 @@ export function buildRoom(world: World, mode: RoomMode = "home"): Room {
   const floor = new Mesh(floorGeometry(), vertex);
   floor.name = "floor";
   group.add(wall, floor);
+  yield;
 
   for (const s of segs) {
     const [ax, az] = s.a;
@@ -645,6 +646,7 @@ export function buildRoom(world: World, mode: RoomMode = "home"): Room {
     world.add({ shape: box(len + 0.06, h, 0.3), kind: "static", position: new Vector3(mx + (mx / r) * 0.15, s.y0 + h / 2, mz + (mz / r) * 0.15), quaternion: yawQ(Math.atan2(bx - ax, bz - az) - Math.PI / 2) });
   }
   world.add({ shape: box(18, 0.6, 18), kind: "static", position: new Vector3(0, -0.3, 0) });
+  yield;
   const trim = mix("gold-deep", "ink", 0.35);
   const trims: BufferGeometry[] = [];
   for (const cut of cutsFor(mode)) {
@@ -662,13 +664,16 @@ export function buildRoom(world: World, mode: RoomMode = "home"): Room {
   const ribs = new Mesh(domeRibs(mode === "half"), vertex);
   ribs.name = "dome-ribs";
   group.add(ribs);
+  yield;
   if (mode !== "half") {
     const glass = new Mesh(domeGlass(), new MeshBasicMaterial({ color: color("seafoam"), transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }));
     glass.name = "dome-glass";
     glass.renderOrder = 2;
     const ground = new Mesh(outside(), toon("#ffffff", { vertexColors: true }));
     ground.name = "moon-outside";
+    yield;
     group.add(glass, ground, stars(700, 900, 4), earth());
+    yield;
   }
 
   const lanternGroup = new Group();
@@ -686,6 +691,7 @@ export function buildRoom(world: World, mode: RoomMode = "home"): Room {
   lanternLight.position.set(0, ROOM.apex - 0.15 - lanternDrop - 0.25, 0);
   group.add(lanternLight);
 
+  yield;
   const lights = [lanternLight];
   if (mode === "home") lights.push(furnish(group, world, vertex));
   if (mode === "empty") {

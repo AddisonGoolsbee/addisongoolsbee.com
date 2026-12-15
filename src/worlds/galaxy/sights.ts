@@ -134,10 +134,14 @@ function ring(kit: Kit) {
   return { group, update };
 }
 
-export function createSights(kit: Kit, shape: CardShape) {
+export function* growSights(kit: Kit, shape: CardShape) {
   const bio = card(kit, shape);
+  yield;
   const station = perigee();
-  const parts = [station, bio, berry(kit), ring(kit)];
+  yield;
+  const fruit = berry(kit);
+  yield;
+  const parts = [station, bio, fruit, ring(kit)];
   const group = new Group();
   for (const p of parts) group.add(p.group);
   return {

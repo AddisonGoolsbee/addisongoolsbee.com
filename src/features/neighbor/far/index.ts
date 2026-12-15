@@ -15,7 +15,7 @@ import { createCalm } from "../house/calm";
 import { chimeAt, createChimes, NOTES } from "../house/chimes";
 import { POND } from "../house/layout";
 import { createNeighbor } from "../house/neighbor";
-import { buildRoom, onInnerWall } from "../house/room";
+import { growRoom, onInnerWall } from "../house/room";
 import { createHouseSound } from "../house/sound";
 import { createPond } from "../house/water";
 import { blip } from "../voice";
@@ -75,7 +75,7 @@ export function* buildFar(ctx: PlaceContext, _cold: Cold | null): Generator<unkn
   yield;
   scene.add(buildCrate(world));
   yield;
-  const room = buildRoom(world, "half");
+  const room = yield* growRoom(world, "half");
   scene.add(room.group);
   yield;
   const pond = createPond(calm, { onDrip: (p) => sound.drip(p), reduced });

@@ -63,11 +63,17 @@ export function hash(x: number, y: number, z: number) {
 }
 
 export function paint(geometry: BufferGeometry, tint: PaletteName | string | Color, jitter = 0.06, shade?: (center: Vector3) => Color | null) {
+  const steps = painting(geometry, tint, jitter, shade, Infinity);
+  for (let r = steps.next(); ; r = steps.next()) if (r.done) return r.value;
+}
+
+export function* painting(geometry: BufferGeometry, tint: PaletteName | string | Color, jitter = 0.06, shade?: (center: Vector3) => Color | null, faces = 1500) {
   const pos = geometry.getAttribute("position");
   const colors = new Float32Array(pos.count * 3);
   const base = tint instanceof Color ? tint : color(tint);
   const c = new Vector3();
   for (let i = 0; i < pos.count; i += 3) {
+    if (i && (i / 3) % faces === 0) yield;
     c.set(0, 0, 0);
     for (let k = 0; k < 3; k++) c.add(new Vector3(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)));
     c.divideScalar(3);

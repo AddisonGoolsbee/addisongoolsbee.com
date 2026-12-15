@@ -455,34 +455,60 @@ function boot(config: RealmConfig, first: PlaceId) {
       waiting = waiting.filter((p) => !warmed.has(p) && programs.includes(p));
     }
     slot.phase = "upload";
-    const culled: Object3D[] = [];
-    const lights = new Set<Object3D>();
-    scene.traverseVisible((o) => "isLight" in o && lights.add(o));
-    const shown: Object3D[] = [];
-    const dark: Object3D[] = [];
-    scene.traverse((o) => {
-      if (o.frustumCulled) culled.push(o);
-      o.frustumCulled = false;
-      if ("isLight" in o) return;
-      if (!o.visible) shown.push(o);
-      o.visible = true;
-    });
-    scene.traverse((o) => {
-      if ("isLight" in o && o.visible && !lights.has(o)) dark.push(o);
-    });
-    for (const o of dark) o.visible = false;
-    const mask = cam.layers.mask;
-    cam.layers.enableAll();
-    renderer.setRenderTarget(null);
-    renderer.setScissor(0, 0, 1, 1);
-    renderer.setScissorTest(true);
-    renderer.render(scene, cam);
-    renderer.setScissorTest(false);
-    primed = "";
-    cam.layers.mask = mask;
-    for (const o of culled) o.frustumCulled = true;
-    for (const o of shown) o.visible = false;
-    for (const o of dark) o.visible = true;
+    const all: Object3D[] = [];
+    const items: Object3D[] = [];
+    const owner = new Map<Object3D, Object3D>();
+    const walk = (o: Object3D, root: Object3D | null) => {
+      all.push(o);
+      if (root && "isLight" in o) owner.set(o, root);
+      if (drawn(o) && !root) items.push(o);
+      for (const c of o.children) walk(c, root ?? (drawn(o) ? o : null));
+    };
+    walk(scene, null);
+    // Draws a slice of the place each frame with the place's own lights and fog, without reparenting anything: the proxy only borrows the children list.
+    const proxy = new Scene();
+    proxy.matrixWorldAutoUpdate = false;
+    let done = 0;
+    let size = 32;
+    while (done < items.length) {
+      const visible = all.map((o) => o.visible);
+      const culled = all.map((o) => o.frustumCulled);
+      const lights = new Set<Object3D>();
+      scene.traverseVisible((o) => void ("isLight" in o && lights.add(o)));
+      for (const o of all) {
+        o.frustumCulled = false;
+        if (!("isLight" in o)) o.visible = true;
+        else if (!lights.has(o)) o.visible = false;
+      }
+      scene.updateMatrixWorld();
+      proxy.fog = scene.fog;
+      proxy.environment = scene.environment;
+      proxy.environmentRotation.copy(scene.environmentRotation);
+      const mask = cam.layers.mask;
+      cam.layers.enableAll();
+      renderer.setRenderTarget(null);
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.setScissorTest(true);
+      do {
+        const batch = items.slice(done, done + size);
+        const inBatch = new Set(batch);
+        proxy.children = [...[...lights].filter((l) => !inBatch.has(owner.get(l) ?? l)), ...batch];
+        const t = performance.now();
+        renderer.render(proxy, cam);
+        const ms = performance.now() - t;
+        proxy.children = [];
+        done += batch.length;
+        size = ms < 4 ? size * 2 : ms > 16 ? Math.max(8, size >> 1) : size;
+      } while (done < items.length && performance.now() < deadline);
+      renderer.setScissorTest(false);
+      primed = "";
+      cam.layers.mask = mask;
+      all.forEach((o, i) => {
+        o.visible = visible[i];
+        o.frustumCulled = culled[i];
+      });
+      if (done < items.length) yield;
+    }
   }
   const tell = (slot: Slot, ready: boolean) => {
     for (const s of slots.values()) {
