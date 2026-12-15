@@ -93,6 +93,21 @@ async function circle(page: Page, r: number) {
   await page.mouse.up();
 }
 
+async function touchCircle(page: Page, r: number, clockwise: boolean) {
+  const cdp = await page.context().newCDPSession(page);
+  const v = page.viewportSize()!;
+  const [x, y] = [v.width / 2, v.height / 2];
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", px: number, py: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: px, y: py, id: 1 }] });
+  await touch("touchStart", x, y);
+  for (let i = 1; i <= 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    await touch("touchMove", x + r * Math.cos(a) - r, y + (clockwise ? 1 : -1) * r * Math.sin(a));
+    await page.waitForTimeout(16);
+  }
+  await touch("touchEnd", x, y);
+  await cdp.detach();
+}
+
 async function click(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const v = page.viewportSize()!;
@@ -140,6 +155,16 @@ test.describe("station", () => {
     await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
     await drag(page, 0, 900);
     await within(page, "the inner door opens", airlock("open"), RIDE_FRAMES);
+  });
+
+  test("a click on the DO NOT breaker without a fuse is refused, rattles it and lights the empty fuse socket", async ({ page }) => {
+    await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    const at = await call<number[]>(page, "at", "breaker-uv");
+    await aim(page, [at[0] + 0.707 * 1.1, 0, at[2] - 0.707 * 1.1], "breaker-uv");
+    expect((await call<{ asking: number }>(page, "state")).asking).toBe(0);
+    await click(page);
+    await expect.poll(async () => (await call<{ asking: number }>(page, "state")).asking).toBeGreaterThan(0.2);
+    expect((await call<{ uvOn: boolean }>(page, "state")).uvOn).toBe(false);
   });
 
   test("picks up a box and throws it", async ({ page }) => {
@@ -326,6 +351,37 @@ test.describe("station", () => {
 
 test.describe("station on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a touch circle on the valve wheel opens it, a clockwise one shuts it, and the room goes equal", async ({ page }) => {
+    test.setTimeout(LONG);
+    await open(page);
+    const state = () => call<{ pressure: number; wheel: number; gripping: boolean }>(page, "state");
+    const atWheel = async () => {
+      await call(page, "place", [0, 0, 2.5], 0, 0);
+      await call(page, "face", [-1.3, 1.87, 2.5]);
+      await frames(page, 2);
+    };
+    await atWheel();
+    await touchCircle(page, 70, false);
+    await within(page, "the valve opens about a turn", async () => (await state()).wheel > 0.8, RIDE_FRAMES);
+    await pressureIn(page, 0.95, 1.0, 300_000);
+    await atWheel();
+    await touchCircle(page, 70, true);
+    await within(page, "the valve seats shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
+    await within(page, "the airlock settles at equal", async () => (await station(page).getAttribute("data-airlock")) === "equal", RIDE_FRAMES);
+  });
+
+  test("a tap on the lever with the lamp green pulls it and opens the inner door", async ({ page }) => {
+    test.setTimeout(LONG);
+    await open(page);
+    await call(page, "airlock", 1.0, 0);
+    await within(page, "the airlock settles at equal", async () => (await station(page).getAttribute("data-airlock")) === "equal", RIDE_FRAMES);
+    await call(page, "place", [0.3, 0, 0.45], 0, 0);
+    await call(page, "face", [1.36, 1.84, 0.63]);
+    await frames(page, 2);
+    await page.touchscreen.tap(195, 422);
+    await within(page, "the inner door opens", async () => (await station(page).getAttribute("data-airlock")) === "open", RIDE_FRAMES);
+  });
 
   test("taps a box to pick it up", async ({ page }) => {
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });

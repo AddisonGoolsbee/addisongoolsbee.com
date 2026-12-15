@@ -11,6 +11,7 @@ export const LOCKER_CODE = [6, 2, 8];
 const THROW = 0.6;
 const OVER = 0.15;
 const DIGIT_ANGLE = (Math.PI * 2) / 10;
+const ASK = { time: 2.6, fade: 0.4, rattle: 0.45 };
 const X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -41,6 +42,7 @@ interface Breaker {
   handle: THREE.Mesh;
   held: boolean;
   stuck: boolean;
+  rattle: number;
   axis: THREE.Vector3;
   center: THREE.Vector3;
   angle: { value: number; vel: number };
@@ -93,10 +95,11 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       tag.rotation.z = 0.08;
       panel.add(tag);
     }
-    return { load, pivot, handle, held: false, stuck: false, axis: new THREE.Vector3(), center: new THREE.Vector3(), angle: { value: grid.on[load] ? -THROW : THROW, vel: 0 } };
+    return { load, pivot, handle, held: false, stuck: false, rattle: 0, axis: new THREE.Vector3(), center: new THREE.Vector3(), angle: { value: grid.on[load] ? -THROW : THROW, vel: 0 } };
   });
 
-  const fuseSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 8), new THREE.MeshLambertMaterial({ color: "#0a0e1f", flatShading: true }));
+  const socketMat = new THREE.MeshLambertMaterial({ color: "#0a0e1f", flatShading: true });
+  const fuseSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 8), socketMat);
   fuseSocket.rotation.z = Math.PI / 2;
   fuseSocket.position.set(1.0, 0.95, 0.1);
   panel.add(fuseSocket);
@@ -115,6 +118,11 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
   fuseTag.position.set(1.0, 0.83, 0.09);
   panel.add(fuseTag);
   let fuseIn = grid.fuse ? 1 : 0;
+  const socketGlow = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 6, 20), glowMaterial("#ffcf3f", 0.5));
+  socketGlow.position.set(1.0, 0.95, 0.12);
+  socketGlow.visible = false;
+  panel.add(socketGlow);
+  let asking = 0;
 
   const sparks = new Puffs(80, "#ffe08a", 0.09, emberTexture(), 0.4);
   scene.add(sparks.points);
@@ -226,8 +234,10 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       tripFlash.t = 0.5;
       for (let i = 0; i < 30; i++) sparks.emit(here, new THREE.Vector3(0, 1.2, 0), 3.5, 0.7);
     } else {
-      hooks.play("dead");
+      hooks.play("deny");
       b.angle.vel += -8;
+      b.rattle = ASK.rattle;
+      asking = ASK.time;
     }
   };
 
@@ -236,6 +246,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       id: `breaker-${b.load}`,
       label: () => "Breaker",
       meshes: [b.handle],
+      press: () => flipBreaker(b),
       grip: {
         motion: { kind: "turn", axis: b.axis, center: b.center },
         start: () => {
@@ -337,8 +348,15 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
           b.angle.value += b.angle.vel * dt;
           if (hooks.calm) b.angle.value = target;
         }
-        b.pivot.rotation.x = b.angle.value;
+        b.rattle = Math.max(0, b.rattle - dt);
+        b.pivot.rotation.x = b.angle.value + (hooks.calm ? 0 : Math.sin(time * 70) * 0.06 * b.rattle);
       }
+      asking = grid.fuse ? 0 : Math.max(0, asking - dt);
+      const ask = hooks.calm ? (asking > 0 ? 1 : 0) : Math.min(1, asking / ASK.fade);
+      const pulse = hooks.calm ? 1 : 0.55 + 0.45 * Math.sin(time * 9);
+      socketGlow.visible = ask > 0;
+      (socketGlow.material as THREE.MeshBasicMaterial).opacity = ask * 0.8 * pulse;
+      socketMat.emissive.set("#ffcf3f").multiplyScalar(ask * 0.5 * pulse);
       const used = drawn(grid);
       const cap = capacity(grid);
       meterCells.forEach((m, i) => {
@@ -376,6 +394,9 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
     },
     get tripping() {
       return tripFlash.t > 0;
+    },
+    get asking() {
+      return socketGlow.visible ? (socketGlow.material as THREE.MeshBasicMaterial).opacity : 0;
     },
     dispose() {
       scene.remove(group);
