@@ -3,7 +3,7 @@ import { Body, World, zonesNear, type Zone } from "../../../engine/physics3d";
 import { color } from "../../../engine/style";
 import { THROW } from "../throw";
 
-export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2, idle: 0.6, lead: 3, reach: 14, turn: 1e-4, moved: 0.005, zone: 1.4, lift: 0.04 };
+export const PUTT = { seconds: 12, gap: 0.32, dots: 48, ms: 2, idle: 0.6, lead: 3, reach: 14, turn: 1e-4, moved: 0.005, zone: 1.4, lift: 0.04, window: 0.6 };
 export const ROLL = { none: -1, lost: -2 };
 
 export interface Roll {
@@ -86,6 +86,8 @@ export function createPutt(c: Course) {
   let tailGen = -1;
   let recent: Tail | null = null;
   let shown: Path | null = null;
+  let sinks = false;
+  const span = Math.round(PUTT.window / h);
 
   const ground = (p: Vector3, out: Vector3, up: Vector3) => {
     gravity(p, up).negate().normalize();
@@ -228,6 +230,7 @@ export function createPutt(c: Course) {
     const snap = head.snap;
     if (!snap.on) {
       shown = head.path;
+      sinks = head.path.cup >= 0;
       return;
     }
     if (tailGen !== head.gen) {
@@ -246,7 +249,14 @@ export function createPutt(c: Course) {
       if (!runTail(deadline)) break;
       k--;
     }
-    shown = known(t, snap)?.path ?? head.path;
+    const now = known(t, snap);
+    shown = now?.path ?? head.path;
+    sinks = !!now && now.path.cup >= 0;
+    for (let k = 1; sinks && k <= span; k++) {
+      const later = known(t + k * h, snap);
+      if (!later || later.path.cup < 0) sinks = false;
+      if (later && later.path.cup < 0) shown = later.path;
+    }
   };
 
   const same = (velocity: Vector3) => head.from.distanceTo(c.ball.position) < PUTT.moved && head.aim.distanceToSquared(velocity) < PUTT.turn;
@@ -254,6 +264,9 @@ export function createPutt(c: Course) {
   return {
     get path() {
       return shown;
+    },
+    get cup() {
+      return sinks && shown ? shown.cup : ROLL.none;
     },
     plan(velocity: Vector3, t: number) {
       if (!head.on && !(head.ok && same(velocity))) start(velocity, t);
@@ -268,6 +281,7 @@ export function createPutt(c: Course) {
       head.on = false;
       head.ok = false;
       shown = null;
+      sinks = false;
     },
   };
 }

@@ -35,6 +35,7 @@ function setup() {
 }
 
 type S = ReturnType<typeof setup>;
+const B068_PHASE = 0.7;
 const vec = (s: string) => new Vector3(...s.split(" ").map(Number));
 
 function aim(s: S, to: Vector3) {
@@ -44,11 +45,12 @@ function aim(s: S, to: Vector3) {
   s.tick({}, 30);
 }
 
-function putt(s: S, ready: () => boolean = () => true) {
+function putt(s: S, ready: () => boolean = () => true, readFirst = false, hold = 20) {
   for (let k = 0; k < 600 && !ready(); k++) s.tick();
-  s.tick({ jump: true }, 20);
+  const standing = String(s.status().divotLine);
+  s.tick({ jump: true }, hold);
   s.tick({}, 1);
-  const before = { line: String(s.status().divotLine), end: vec(String(s.status().divotLineEnd)), putts: Number(s.status().divotPutts) };
+  const before = { line: readFirst ? standing : String(s.status().divotLine), end: vec(String(s.status().divotLineEnd)), putts: Number(s.status().divotPutts) };
   expect(["rest", "cup0", "cup1", "cup2"]).toContain(before.line);
   s.tick({ jump: true }, 1);
   expect(Number(s.status().divotPutts)).toBe(before.putts + 1);
@@ -108,12 +110,36 @@ describe("Divot's putt line", () => {
       const r = putt(s, () => Math.abs((s.runtime.t % GATE.period) / GATE.period - phase) < 0.01);
       seen.add(r.line);
       if (r.line === "cup1") expect(r.cups, `phase ${phase.toFixed(1)}`).toBe("010");
-      else {
-        expect(r.cups, `phase ${phase.toFixed(1)}`).toBe("000");
-        expect(r.rest.distanceTo(r.end), `phase ${phase.toFixed(1)}`).toBeLessThan(0.05);
-      }
+      else if (r.cups === "000") expect(r.rest.distanceTo(r.end), `phase ${phase.toFixed(1)}`).toBeLessThan(0.05);
     }
     expect([...seen].sort()).toEqual(["cup1", "rest"]);
+  });
+
+  it("only shows gold at the gated cup when a putt struck any time in the next double jump still sinks", () => {
+    const rows: string[] = [];
+    let gold = 0;
+    for (let phase = 0; phase < 1; phase += 0.05) {
+      const s = setup();
+      aim(s, cupSpot(1).at);
+      warm(s);
+      const r = putt(s, () => Math.abs((s.runtime.t % GATE.period) / GATE.period - phase) < 0.01, true);
+      rows.push(`${phase.toFixed(2)} ${r.line} ${r.cups}`);
+      if (r.line === "cup1") gold++;
+      if (r.line === "cup1") expect(r.cups, rows.join(", ")).toBe("010");
+    }
+    expect(gold, rows.join(", ")).toBeGreaterThan(3);
+  });
+
+  it("is not gold just before the gate shuts, where round 14's putt stopped on the mat (B068)", () => {
+    const s = setup();
+    aim(s, cupSpot(1).at);
+    warm(s);
+    const r = putt(s, () => Math.abs((s.runtime.t % GATE.period) / GATE.period - B068_PHASE) < 0.005, true, 30);
+    expect(r.line).toBe("rest");
+    expect(r.cups).toBe("000");
+    const mouth = r.rest.distanceTo(cupSpot(1).at);
+    expect(mouth).toBeGreaterThan(1);
+    expect(mouth).toBeLessThan(2);
   });
 
   it("costs under a millisecond a frame on average and never 4 ms in one frame while you sweep the aim or hold it on the gated cup", () => {

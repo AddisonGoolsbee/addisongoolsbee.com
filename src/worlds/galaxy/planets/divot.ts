@@ -354,7 +354,7 @@ export const divot: Planet = {
       putt.plan(shot, now);
       const path = putt.path;
       if (path) {
-        const cup = path.cup >= 0 ? cupSpot(path.cup) : null;
+        const cup = putt.cup >= 0 ? cupSpot(putt.cup) : null;
         line.show(path, cup && { at: cup.at.addScaledVector(cup.up, 0.03), up: cup.up, radius: LINE.hole });
       } else line.hide();
       shown = !!path;
@@ -405,7 +405,7 @@ export const divot: Planet = {
     const lineStatus = () => {
       const path = shown ? putt.path : null;
       return {
-        divotLine: path ? (!path.whole ? "part" : path.cup >= 0 ? `cup${path.cup}` : "rest") : "",
+        divotLine: path ? (!path.whole ? "part" : putt.cup >= 0 ? `cup${putt.cup}` : "rest") : "",
         divotLineEnd: path ? path.end.toArray().map((x) => x.toFixed(2)).join(" ") : "",
         divotLineMs: cost.frames ? (cost.sum / cost.frames).toFixed(3) : "",
         divotLinePeak: cost.peak.toFixed(2),
