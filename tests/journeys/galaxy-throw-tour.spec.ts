@@ -96,28 +96,92 @@ async function pick(page: Page, play: Player, g: G, find: () => Promise<V>, labe
   return null;
 }
 
-async function toss(page: Page, play: Player, g: G, name: string, o: { toward?: V; turn?: number; quick?: boolean } = {}) {
+type Motion = { at: V; v: V; mass: number; radius: number };
+type Sample = Motion & { t: number };
+const look = (page: Page) => page.evaluate(() => (window as unknown as { __galaxy: { observe(): { look: { pitch: number } } } }).__galaxy.observe().look.pitch) as Promise<number>;
+const PITCH = 25;
+const CARRY = 0.75;
+
+async function pitchTo(page: Page, play: Player, want: number, tries = 10) {
+  let gap = 0;
+  for (let i = 0; i < tries; i++) {
+    const now = await look(page);
+    if (Math.abs(now - want) < 1) return;
+    if (gap && Math.abs(now - want) > Math.abs(gap)) pitchSign[0] = -pitchSign[0];
+    gap = now - want;
+    await play.look(0, -pitchSign[0] * gap, 120);
+    await play.sleep(80);
+  }
+}
+
+function flatCarry(speed: number, deg: number, h: number, gravity: number) {
+  const vx = speed * Math.cos((deg * Math.PI) / 180);
+  const vy = speed * Math.sin((deg * Math.PI) / 180);
+  return (vx * (vy + Math.sqrt(vy * vy + 2 * gravity * Math.max(0, h)))) / gravity;
+}
+
+async function toss(page: Page, play: Player, g: G, name: string, o: { toward?: V; quick?: boolean } = {}) {
   const s = await g.seen();
   const eye = s.pos.map((c, i) => c + s.up[i] * 1.4);
-  const before = await hook<V[]>(page, "bodies", name);
-  const i = before.map((p, j) => [dist(p, eye), j]).sort((a, b) => a[0] - b[0])[0][1];
+  const before = await hook<Motion[]>(page, "motion", name);
+  const i = before.map((p, j) => [dist(p.at, eye), j]).sort((a, b) => a[0] - b[0])[0][1];
   if (o.toward) await g.face(o.toward);
-  else if (o.turn !== 0) await play.look(o.turn ?? 120, 0, 700);
-  await play.look(0, 20, o.quick ? 100 : 300);
+  await pitchTo(page, play, PITCH, o.quick ? 2 : 10);
   await play.sleep(o.quick ? 50 : 400);
   expect((await data(page)).held, "still held after turning to throw").toBe(name);
-  const from = (await hook<V[]>(page, "bodies", name))[i];
+  const feet = await g.seen();
+  const pitch = await look(page);
+  const { mass, radius } = (await hook<Motion[]>(page, "motion", name))[i];
+  const GRAB = await g.points<{ throwSpeed: number; arm: number }>("/src/engine/physics3d/grab.ts", "mod.GRAB");
+  const speed = (GRAB.throwSpeed * GRAB.arm) / (GRAB.arm + mass);
+  const gravity = await g.points<number>("/src/worlds/galaxy/kit/place.ts", "mod.G");
+  await page.evaluate(([n, k]) => {
+    const w = window as unknown as { __galaxy: { motion(n: string): Motion[] }; __trace?: Sample[]; __tracing?: boolean };
+    const el = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!;
+    w.__trace = [];
+    w.__tracing = true;
+    const step = () => {
+      if (!w.__tracing) return;
+      const t = Number(el.dataset.t);
+      if (w.__trace!.at(-1)?.t !== t) w.__trace!.push({ ...w.__galaxy.motion(n as string)[k as number], t });
+      requestAnimationFrame(step);
+    };
+    step();
+  }, [name, i] as const);
   await click(page, play);
   await play.sleep(300);
   const held = (await data(page)).held;
-  let far = 0;
-  let last = from;
-  for (let n = 0; n < 16; n++) {
-    await play.sleep(150);
-    last = (await hook<V[]>(page, "bodies", name))[i];
-    far = Math.max(far, dist(last, from));
+  await play.sleep(2400);
+  const trace = await page.evaluate(() => {
+    const w = window as unknown as { __trace: Sample[]; __tracing: boolean };
+    w.__tracing = false;
+    return w.__trace;
+  });
+  const up = feet.up;
+  const r = trace.findIndex((x) => Math.hypot(...x.v) > 0.8 * speed);
+  expect(r, "the body leaves the hand at the throw speed").toBeGreaterThan(0);
+  const hand = trace[r - 1].at;
+  const ballistic = (tau: number) => trace[r].at.map((c, j) => c - trace[r].v[j] * tau - 0.5 * gravity * up[j] * tau * tau);
+  let tau = 0;
+  for (let x = 0; x <= trace[r].t - trace[r - 1].t + 1e-6; x += 0.002) if (dist(ballistic(x), hand) < dist(ballistic(tau), hand)) tau = x;
+  const p0 = ballistic(tau);
+  const v0 = trace[r].v.map((c, j) => c + gravity * up[j] * tau);
+  const release = Math.hypot(...v0);
+  const elevation = (Math.asin(v0.reduce((a, c, j) => a + c * up[j], 0) / release) * 180) / Math.PI;
+  let land = trace.length - 1;
+  for (let k = r + 1; k < trace.length; k++) {
+    const dt = trace[k].t - trace[k - 1].t;
+    const kick = trace[k].v.reduce((a, c, j) => a + (c - trace[k - 1].v[j] + up[j] * gravity * dt) * up[j], 0);
+    if (dt > 0 && kick > 2) {
+      land = k;
+      break;
+    }
   }
-  return { held, far, rest: dist(last, from) };
+  const drop = (a: number[]) => -a.map((c, j) => c - p0[j]).reduce((x, c, j) => x + c * up[j], 0);
+  const h = p0.map((c, j) => c - feet.pos[j]).reduce((x, c, j) => x + c * up[j], 0);
+  const expected = flatCarry(speed, pitch, h - radius, gravity);
+  const landAt = trace[land].at;
+  return { held, mass, speed, release, pitch, elevation, h, expected, carry: dist(landAt, p0), drop: drop(landAt), rest: dist(trace.at(-1)!.at, p0), landAt, feet: feet.pos, flight: trace[land].t - trace[r].t + tau };
 }
 
 interface Run {
@@ -127,10 +191,21 @@ interface Run {
   attempts: number;
   far: number;
   rest: number;
+  expected: number;
+}
+
+const f2 = (n: number) => n.toFixed(2);
+function measured(planet: string, got: { at: number; above: number }, t: Awaited<ReturnType<typeof toss>>) {
+  console.log(`THROW ${planet}: stood ${f2(got.at)} m out, ${f2(got.above)} m up; feet ${t.feet.map(f2).join(",")}; pitch ${t.pitch} deg, launch ${f2(t.elevation)} deg; mass ${f2(t.mass)} kg, release ${f2(t.release)} m/s vs ${f2(t.speed)}; hand ${f2(t.h)} m up; first touch ${f2(t.carry)} m away, ${f2(t.drop)} m down after ${f2(t.flight)} s at ${t.landAt.map(f2).join(",")}; flat-ground physics ${f2(t.expected)} m; rest ${f2(t.rest)} m`);
+}
+
+function expectCarry(t: Awaited<ReturnType<typeof toss>>) {
+  expect(Math.abs(t.release - t.speed) / t.speed, "it leaves the hand at the game's throw speed for its mass").toBeLessThan(0.1);
+  expect(t.carry, `first touch at least ${CARRY} of the flat-ground carry for ${f2(t.mass)} kg thrown at ${t.pitch} deg`).toBeGreaterThanOrEqual(CARRY * t.expected);
 }
 
 function report(planet: string, r: Run) {
-  const line = `TOUR ${planet}: route ${r.route}; walked ${r.walked.toFixed(1)} m; ${r.seconds.toFixed(1)} s from the stand to the throw; ${r.attempts} pick attempt(s); throw carried ${r.far.toFixed(1)} m, rests ${r.rest.toFixed(1)} m from the hand`;
+  const line = `TOUR ${planet}: route ${r.route}; walked ${r.walked.toFixed(1)} m; ${r.seconds.toFixed(1)} s from the stand to the throw; ${r.attempts} pick attempt(s); throw carried ${r.far.toFixed(1)} m to first touch (flat-ground physics ${r.expected.toFixed(1)} m), rests ${r.rest.toFixed(1)} m from the hand`;
   console.log(line);
   test.info().annotations.push({ type: "tour", description: line });
 }
@@ -143,6 +218,7 @@ const nearest = (page: Page, g: G, name: string, from?: () => Promise<number[]>)
 
 async function grabAndThrow(page: Page, play: Player, g: G, planet: string, find: () => Promise<V>, label: string, name: string, route: string, go: () => Promise<void>, o: { stops?: number[]; toward?: V } = {}) {
   const t0 = Date.now();
+  const start = (await g.seen()).pos;
   const stop = odometer(page);
   try {
     await go();
@@ -150,12 +226,13 @@ async function grabAndThrow(page: Page, play: Player, g: G, planet: string, find
     if (!got) await g.shot(shots(`${planet}-pick-failed`));
     expect(got, `${label} is offered and picks up on ${planet}`).not.toBeNull();
     await g.shot(shots(`${planet}-held`));
-    const t = await toss(page, play, g, name, { toward: o.toward });
+    const t = await toss(page, play, g, name, { toward: o.toward ?? start });
     const seconds = (Date.now() - t0) / 1000;
     await g.shot(shots(`${planet}-thrown`));
     expect(t.held, "the throw leaves the hand").toBe("");
-    expect(t.far, "the throw carries it at least 2 m").toBeGreaterThanOrEqual(2);
-    report(planet, { route, walked: await stop(), seconds, attempts: got!.attempts, far: t.far, rest: t.rest });
+    measured(planet, got!, t);
+    expectCarry(t);
+    report(planet, { route, walked: await stop(), seconds, attempts: got!.attempts, far: t.carry, rest: t.rest, expected: t.expected });
   } finally {
     await stop();
   }
@@ -194,10 +271,16 @@ test("sprig: walk from the arrival to the open water jug by the tree, pick it up
   await g.calibrate();
   const find = nearest(page, g, "jug");
   const jug = await find();
-  console.log(`sprig jug ${dist(jug, (await g.seen()).pos).toFixed(1)} m from the arrival`);
-  await grabAndThrow(page, play, g, "sprig", find, "Water jug", "jug", "arrival, straight walk toward the tree", async () => {
+  const tree = await page.evaluate(async (paths) => {
+    const [place, l, m] = await Promise.all(paths.map((x) => import(/* @vite-ignore */ x)));
+    const home = place.facing(l.SPRIG.center, l.WICK.center, 0.5);
+    return place.on(l.SPRIG.center, l.SPRIG.radius, place.mix([m.podOrbit().n, 1], [home, 0.35])).at.toArray() as V;
+  }, ["/src/worlds/galaxy/kit/place.ts", "/src/worlds/galaxy/layout.ts", "/src/worlds/galaxy/planets/sprig.ts"]);
+  const away = jug.map((c, i) => c + (c - tree[i]) * 3) as V;
+  console.log(`sprig jug ${dist(jug, (await g.seen()).pos).toFixed(1)} m from the arrival, ${dist(jug, tree).toFixed(1)} m from the tree`);
+  await grabAndThrow(page, play, g, "sprig", find, "Water jug", "jug", "arrival, straight walk toward the tree, throw it away from the tree", async () => {
     expect(await g.walk(jug, { near: 2.2 })).toBe(true);
-  });
+  }, { toward: away });
 });
 
 test("inkwell: in the dark, step to the glowstones beside the arrival, pick one up and throw it", async ({ page, play }) => {
@@ -258,17 +341,17 @@ test("puffball: walk past the thistles to the berry mushroom, reach up for the w
     const r = l.PUFFBALL.radius;
     const across = isle.at(0, 0).clone().cross(isle.at(0.1, 0)).normalize();
     const ground = (k: number, side: number) => c.clone().addScaledVector(isle.at(k, 0).multiplyScalar(r).addScaledVector(across, side).normalize(), r).toArray();
-    return { path: [ground(0.25, 2.5), ground(0.8, 2.5), ground(1.22, 2.5), ground(1.22, 1.9)], top: c.clone().addScaledVector(isle.at(1.22, -0.08), r + 1.3 + 0.45).toArray() };
-  }, ["/src/worlds/galaxy/planets/puffball.ts", "/src/worlds/galaxy/layout.ts"]) as { path: V[]; top: V };
+    return { path: [ground(0.25, 2.5), ground(0.8, 2.5), ground(1.22, 2.5), ground(1.22, 1.9)], open: ground(1.22, 6), top: c.clone().addScaledVector(isle.at(1.22, -0.08), r + 1.3 + 0.45).toArray() };
+  }, ["/src/worlds/galaxy/planets/puffball.ts", "/src/worlds/galaxy/layout.ts"]) as { path: V[]; open: V; top: V };
   await g.calibrate();
   const find = nearest(page, g, "jug", async () => p.top);
   const jug = await find();
   const w = await where(page, jug);
   console.log(`puffball jug ${dist(jug, (await g.seen()).pos).toFixed(1)} m from the arrival, ${w.above.toFixed(2)} m above the arrival's feet, ${dist(jug, p.top).toFixed(2)} m from the cap top`);
-  await grabAndThrow(page, play, g, "puffball", find, "Water jug", "jug", "arrival, walk 2.5 m to the side of the thistle row, turn in beside the berry mushroom and look up at its cap", async () => {
+  await grabAndThrow(page, play, g, "puffball", find, "Water jug", "jug", "arrival, walk 2.5 m to the side of the thistle row, turn in beside the berry mushroom and look up at its cap, throw it away from the mushroom row", async () => {
     for (const q of p.path) expect(await g.walk(q, { near: 0.6 })).toBe(true);
     expect((await g.seen()).deaths).toBe(0);
-  }, { stops: [1.8, 1.6, 2.0, 1.7, 1.9] });
+  }, { stops: [1.8, 1.6, 2.0, 1.7, 1.9], toward: p.open });
   expect((await g.seen()).deaths).toBe(0);
 });
 
@@ -340,9 +423,13 @@ test("ewer: walk down from the lid to the shore, wait for the sea to ebb, run ou
   const home = (await g.seen()).pos;
   try {
     for (; tries < 6 && !got; tries++) {
-      if ((await g.seen()).deaths > deaths) {
-        deaths = (await g.seen()).deaths;
-        expect(await g.walk(home, { near: 1 })).toBe(true);
+      if (tries) {
+        await play.sleep(2500);
+        for (let i = 0; i < 3 && (await g.seen()).deaths > deaths; i++) {
+          deaths = (await g.seen()).deaths;
+          await g.walk(home, { near: 1 });
+          await play.sleep(500);
+        }
       }
       expect(await g.walk(target.shore as V, { near: 0.8 })).toBe(true);
       if (!tries) await g.shot(shots("ewer-shore"));
@@ -372,12 +459,13 @@ test("ewer: walk down from the lid to the shore, wait for the sea to ebb, run ou
     if (!got) await g.shot(shots("ewer-pick-failed"));
     expect(got, "Water jug is offered and picks up on ewer").not.toBeNull();
     await g.shot(shots("ewer-held"));
-    const t = await toss(page, play, g, "jug", { turn: 0, quick: true });
+    const t = await toss(page, play, g, "jug", { quick: true });
     const seconds = (Date.now() - t0) / 1000;
     await g.shot(shots("ewer-thrown"));
     expect(t.held, "the throw leaves the hand").toBe("");
-    expect(t.far, "the throw carries it at least 2 m").toBeGreaterThanOrEqual(2);
-    report("ewer", { route: `arrival on the lid, over the rim to the always-dry shore by the neck, wait for the slosh to tilt away (dry ${window.toFixed(1)} s), sprint ${target.gap.toFixed(1)} m down the shoulder`, walked: await stop(), seconds, attempts: tries, far: t.far, rest: t.rest });
+    measured("ewer", got!, t);
+    expectCarry(t);
+    report("ewer", { route: `arrival on the lid, over the rim to the always-dry shore by the neck, wait for the slosh to tilt away (dry ${window.toFixed(1)} s), sprint ${target.gap.toFixed(1)} m down the shoulder`, walked: await stop(), seconds, attempts: tries, far: t.carry, rest: t.rest, expected: t.expected });
   } finally {
     await stop();
   }

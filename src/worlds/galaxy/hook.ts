@@ -197,6 +197,7 @@ export function createHook(o: HookOptions) {
       runtime.land(runtime.spotOf(spot));
     },
     bodies: (name: string) => world.bodies.filter((b) => b.name === name).map((b) => b.position.toArray()),
+    motion: (name: string) => world.bodies.filter((b) => b.name === name).map((b) => ({ at: b.position.toArray(), v: b.velocity.toArray(), mass: b.mass, radius: b.radius })),
     beacon(id: string) {
       return runtime.beacons.find((b) => b.id === id)?.spot.at.toArray();
     },
