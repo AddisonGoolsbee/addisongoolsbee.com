@@ -107,21 +107,23 @@ uniform float uPulse;
 uniform vec3 uColor;
 uniform float uStrength;
 uniform float uBase;
+uniform vec2 uNear;
+uniform float uFall;
 varying float vH;
 varying float vDepth;
 void main() {
-  float fade = pow(1.0 - vH, 1.6) * clamp((vDepth - 3.0) / 14.0, 0.0, 1.0) * smoothstep(0.0, uBase, vH);
+  float fade = pow(1.0 - vH, uFall) * clamp((vDepth - uNear.x) / uNear.y, 0.0, 1.0) * smoothstep(0.0, uBase, vH);
   float ripple = 0.75 + 0.25 * sin(vH * 60.0 - uTime * 3.0) * uPulse;
   gl_FragColor = vec4(uColor, fade * ripple * 0.5 * uStrength);
 }`;
 
 const BEAM_BASE = 1.5;
 
-export function buildBeam(height: number, color = "#ffe39a") {
+export function buildBeam(height: number, color = "#ffe39a", o: { near?: [number, number]; fall?: number } = {}) {
   const material = new THREE.ShaderMaterial({
     vertexShader: BEAM_VERT,
     fragmentShader: BEAM_FRAG,
-    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uBase: { value: Math.min(1, BEAM_BASE / height) }, uColor: { value: new THREE.Color(color) } },
+    uniforms: { uTime: { value: 0 }, uPulse: { value: 1 }, uStrength: { value: 1 }, uBase: { value: Math.min(1, BEAM_BASE / height) }, uNear: { value: new THREE.Vector2(...(o.near ?? [3, 14])) }, uFall: { value: o.fall ?? 1.6 }, uColor: { value: new THREE.Color(color) } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,

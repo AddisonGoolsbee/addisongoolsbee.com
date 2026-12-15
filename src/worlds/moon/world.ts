@@ -164,15 +164,30 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   scene.add(sign);
   const signBase = scale(hengeUp, surfaceRadius(hengeUp));
 
-  const beacon = buildBeam(70, "#7fe6dc");
+  const beacon = buildBeam(70, "#7fe6dc", { near: [0.4, 2.5] });
   const wide = (BEACON.radius / 0.25) * 0.85;
   beacon.scale.set(wide, 1, wide);
   const beaconGroup = new THREE.Group();
   plant(beaconGroup, HENGE, undefined, 0.04);
   const beaconHoop = new THREE.Mesh(new THREE.TorusGeometry(BEACON.radius, 0.05, 4, 24), toon({ color: "seafoam", glow: 0.5 }));
   beaconHoop.rotation.x = Math.PI / 2;
-  beaconGroup.add(beacon, beaconHoop);
+  const sweep = buildBeam(BEACON.sweep.length, "#7fe6dc", { fall: 0.35 });
+  sweep.scale.set(BEACON.sweep.wide, 1, BEACON.sweep.wide);
+  const beaconSweep = new THREE.Group();
+  for (const turn of [0, Math.PI]) {
+    const tilt = new THREE.Group();
+    tilt.rotation.set(BEACON.sweep.tilt, 0, 0);
+    const spin = new THREE.Group();
+    spin.rotation.y = turn;
+    tilt.add(turn ? sweep.clone() : sweep);
+    spin.add(tilt);
+    beaconSweep.add(spin);
+  }
+  beaconGroup.add(beacon, beaconHoop, beaconSweep);
   scene.add(beaconGroup);
+  beaconGroup.updateMatrixWorld();
+  const toSpawn = new THREE.Vector3(...SPAWN).applyQuaternion(beaconGroup.quaternion.clone().invert());
+  const sweepHome = Math.atan2(toSpawn.x, toSpawn.z);
 
   const moundUp = normalize(DUST);
   const mound = withHull(
@@ -225,7 +240,7 @@ export function* buildWorld(reducedMotion: boolean, shape: CardShape) {
   furrow.material.opacity = 0.32;
   scene.add(moonletShade.mesh, furrow);
 
-  return { scene, surface, trail, glint, moonletShade, furrow, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial };
+  return { scene, surface, trail, glint, moonletShade, furrow, home: { group: home, ring: homeRing, beam: homeBeam.material as THREE.ShaderMaterial }, sky, hatch, pod, podCrater, shoal, loft, stage, foot, footDir, rope, pad, flag, moonlet, rocks, boulders, towers, dust, mound, moundBase, sparkles, prints, plaque, ground, signBase, beacon: beacon.material as THREE.ShaderMaterial, beaconGroup, beaconSweep, sweep: sweep.material as THREE.ShaderMaterial, sweepHome };
 }
 
 function layTrail(add: (pos: V3, fwd: V3) => boolean) {
