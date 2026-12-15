@@ -7,6 +7,7 @@ vi.mock("../../src/secrets/look", () => ({ showMoves: () => {} }));
 installFakeAudio();
 
 const FIRST = 14;
+const NOW = 6;
 const load = async () => {
   vi.resetModules();
   return import("../../src/features/jukebox/songs");
@@ -17,28 +18,30 @@ const hadJukebox = () => localStorage.setItem("pocket", JSON.stringify({ v: 1, i
 describe("jukebox on first load", () => {
   beforeEach(() => localStorage.clear());
 
-  it("pins a new visitor to the five starters, even after the jukebox arrives", async () => {
+  it("pins a new visitor to the six starters, even after the jukebox arrives", async () => {
     const first = await load();
-    expect(first.songs()).toHaveLength(5);
+    expect(first.songs()).toHaveLength(NOW);
     expect(saved()).toMatchObject({ v: 2, songs: first.songs().map((s) => s.id) });
     hadJukebox();
-    expect((await load()).songs()).toHaveLength(5);
+    expect((await load()).songs()).toHaveLength(NOW);
   });
 
   it("gives a visitor who already had the jukebox every song it used to start with", async () => {
     hadJukebox();
     const songs = (await load()).songs().map((s) => s.id);
-    expect(songs).toHaveLength(FIRST);
+    expect(songs).toHaveLength(FIRST + 1);
     expect(songs).toContain("raindrop-prelude");
+    expect(songs.at(-1)).toBe("clair-de-lune");
     expect(saved()).toMatchObject({ v: 2, songs });
-    expect((await load()).songs()).toHaveLength(FIRST);
+    expect((await load()).songs().map((s) => s.id)).toEqual(songs);
   });
 
   it("keeps an old saved jukebox whole", async () => {
     localStorage.setItem("jukebox", JSON.stringify({ v: 1, songs: ["tin-parade", "tape"], fresh: [] }));
     const songs = (await load()).songs().map((s) => s.id);
-    expect(songs).toHaveLength(FIRST + 1);
+    expect(songs).toHaveLength(FIRST + 2);
     expect(songs).toContain("tape");
+    expect(songs.at(-1)).toBe("clair-de-lune");
     expect(saved().v).toBe(2);
   });
 });
@@ -54,7 +57,7 @@ it("adds and keeps Quiet Piece and The Plant earned after an old saved jukebox m
   localStorage.setItem("jukebox", JSON.stringify({ v: 1, songs: ["low-orbit", "comet-hop", "gnome"], fresh: [] }));
   const before = await load();
   const had = before.songs().map((s) => s.id);
-  expect(had).toHaveLength(FIRST + 1);
+  expect(had).toHaveLength(FIRST + 2);
   expect(had).not.toContain("quiet-piece");
   expect(had).not.toContain("the-plant");
   const { pocket } = await import("../../src/pocket");

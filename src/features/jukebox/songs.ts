@@ -47,7 +47,8 @@ export const JUKEBOX_STORE = "jukebox";
 const JUKEBOX_RUNG = "high-five-100";
 const byId = new Map(SONGS.map((s) => [s.id, s]));
 const STARTERS = SONGS.filter((s) => s.start).map((s) => s.id);
-const FIRST_STARTERS = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade", ...RECORDINGS.map((r) => r.id)];
+const FIRST_STARTERS = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade", "moonlight-sonata", "nocturne-op9-2", "gymnopedie-1", "prelude-in-c", "raindrop-prelude"];
+const known = (list: unknown[]) => [...new Set(list.filter((id): id is string => typeof id === "string" && byId.has(id)))];
 
 export function song(id: string) {
   const s = byId.get(id);
@@ -61,13 +62,12 @@ interface Saved {
 }
 
 export function parseJukebox(raw: string | null, returning = false): Saved {
-  const empty = { songs: [...(returning ? FIRST_STARTERS : STARTERS)], fresh: [] };
+  const empty = { songs: returning ? known([...FIRST_STARTERS, ...STARTERS]) : [...STARTERS], fresh: [] };
   if (!raw) return empty;
   try {
     const data = JSON.parse(raw) as { v?: unknown; songs?: unknown; fresh?: unknown };
     if ((data?.v !== 1 && data?.v !== 2) || !Array.isArray(data.songs) || !Array.isArray(data.fresh)) return empty;
-    const known = (list: unknown[]) => [...new Set(list.filter((id): id is string => typeof id === "string" && byId.has(id)))];
-    const songs = known(data.v === 1 ? [...FIRST_STARTERS, ...data.songs] : [...data.songs, ...STARTERS]);
+    const songs = known([...(data.v === 1 ? FIRST_STARTERS : []), ...data.songs, ...STARTERS]);
     return { songs, fresh: known(data.fresh).filter((id) => songs.includes(id)) };
   } catch {
     return empty;
