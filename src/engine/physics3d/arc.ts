@@ -23,6 +23,7 @@ export interface ThrowTarget {
   at: Vector3;
   up: Vector3;
   radius: number;
+  weighed?: () => boolean;
 }
 
 export const createArc = (samples = ARC.samples): Arc => ({

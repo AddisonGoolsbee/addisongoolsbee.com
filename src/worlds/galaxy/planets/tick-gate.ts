@@ -34,6 +34,8 @@ export function slab(b: Builder, dark: Dark, f: Frame3, size: [number, number, n
   return { body, mesh };
 }
 
+export const GATE = { fill: 0.6 };
+
 export interface Ring {
   at: Vector3;
   up: Vector3;
@@ -135,7 +137,8 @@ export function gate(b: Builder, dark: Dark, o: GateOptions): Gate {
 
   b.frame((dt, t) => {
     age += dt;
-    const lit = Math.ceil((g.left / o.window) * o.pips - 1e-6);
+    const fill = open && !b.reduced ? Math.ceil(Math.min(1, age / GATE.fill) * o.pips) : o.pips;
+    const lit = Math.min(fill, Math.ceil((g.left / o.window) * o.pips - 1e-6));
     pips.count = lit * rings.length;
     const late = open && g.left < o.window * 0.3 && !o.held?.();
     pipMat.color.copy(late && !b.reduced && Math.sin(t * 18) > 0 ? blink : bright);
@@ -147,6 +150,7 @@ export function gate(b: Builder, dark: Dark, o: GateOptions): Gate {
 
 export interface Plate {
   pressed(bodies: Body[], feet: Vector3): boolean;
+  holds(bodies: Body[]): boolean;
   glow(on: boolean): void;
 }
 
@@ -177,6 +181,7 @@ export function plate(b: Builder, dark: Dark, f: Frame3, half: number, rim: numb
   };
   return {
     pressed: (bodies, feet) => inside(feet, 0.35) || bodies.some((body) => inside(body.position, 0.9)),
+    holds: (bodies) => bodies.some((body) => !body.held && inside(body.position, 0.9)),
     glow: (on) => void padMat.color.copy(on ? lit : off),
   };
 }

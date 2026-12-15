@@ -11,6 +11,7 @@ export function createThrowAim(world: World, character: CharacterController, gra
   const lift = new Vector3();
   const to = new Vector3();
   let locked: ThrowTarget | null = null;
+  let full: ThrowTarget | null = null;
   let held: Body | null = null;
   let shown = false;
   const clear = (b: Body) => b !== held && b !== character.body && b !== character.legs && !b.held;
@@ -72,6 +73,7 @@ export function createThrowAim(world: World, character: CharacterController, gra
   const plan = (on: boolean, eye: Vector3, forward: Vector3, cross: Vector3, head: Vector3, up: Vector3) => {
     held = grabber.held;
     locked = null;
+    full = null;
     shown = false;
     if (!held) return;
     dir.copy(cross).addScaledVector(forward, grabber.distance + GRAB.lead).sub(head).normalize();
@@ -79,7 +81,8 @@ export function createThrowAim(world: World, character: CharacterController, gra
     if (!on) return;
     shown = true;
     const target = pick(eye, forward);
-    if (target && solve(held, target)) {
+    if (target?.weighed?.()) full = target;
+    else if (target && solve(held, target)) {
       locked = target;
       drawn.copy(cache.velocity);
       return;
@@ -96,6 +99,7 @@ export function createThrowAim(world: World, character: CharacterController, gra
   const reset = () => {
     held = null;
     locked = null;
+    full = null;
     shown = false;
     cache.body = null;
     cache.target = null;
@@ -109,6 +113,9 @@ export function createThrowAim(world: World, character: CharacterController, gra
     reset,
     get locked() {
       return locked;
+    },
+    get full() {
+      return full;
     },
     get shown() {
       return shown;
@@ -132,7 +139,12 @@ export function createArcView() {
     o.renderOrder = 10;
     o.raycast = () => undefined;
   }
-  group.add(dots, ring);
+  const outlineMat = new MeshBasicMaterial({ color: color("gold"), depthTest: false, depthWrite: false });
+  const outline = new Mesh(new TorusGeometry(1, 0.018, 3, 24).rotateX(Math.PI / 2), outlineMat);
+  outline.frustumCulled = false;
+  outline.renderOrder = 10;
+  outline.raycast = () => undefined;
+  group.add(dots, ring, outline);
   group.name = "throw-arc";
   group.visible = false;
   const m = new Matrix4();
@@ -149,6 +161,13 @@ export function createArcView() {
     const lock = aim.locked;
     dotMat.color.copy(lock ? gold : plain);
     ringMat.color.copy(lock ? gold : plain);
+    const full = aim.full;
+    outline.visible = !!full;
+    if (full) {
+      outline.position.copy(full.at).addScaledVector(full.up, 0.04);
+      outline.quaternion.setFromUnitVectors(Y, full.up);
+      outline.scale.setScalar(full.radius + 0.25);
+    }
     let n = 0;
     for (let i = 1; i < arc.count; i++) {
       const k = 1 - (0.5 * i) / arc.count;
@@ -172,8 +191,10 @@ export function createArcView() {
     dispose() {
       dots.geometry.dispose();
       ring.geometry.dispose();
+      outline.geometry.dispose();
       dotMat.dispose();
       ringMat.dispose();
+      outlineMat.dispose();
       dots.dispose();
     },
   };

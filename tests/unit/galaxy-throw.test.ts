@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { TriMesh, World, createArc, sphere, trace, type Body } from "../../src/engine/physics3d";
-import { THROW, createThrowAim } from "../../src/worlds/galaxy/throw";
-import { flag, run, setup, type S } from "./galaxy-c-kit";
-import { cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
+import { THROW, createArcView, createThrowAim } from "../../src/worlds/galaxy/throw";
+import { flag, run, setup, stand, type S } from "./galaxy-c-kit";
+import { cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, point, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
 
 function firstTouch(s: S, body: Body, seconds: number) {
   const h = s.world.fixed / s.world.substeps;
@@ -324,6 +324,50 @@ describe("throw lock on Tick's gallery cup", () => {
         }
     console.log(`gold round the back: ${gold}`);
     expect(wrong).toEqual([]);
+  });
+
+  it("marks a landing in the cup with a flash ring, a chime and the lit wall, then shows a steady held outline instead of gold until the planet leaves the plate", () => {
+    const s = setup();
+    const hand = holder(s);
+    const aim = createThrowAim(s.world, s.character, hand.grabber, s.runtime.throwTargets);
+    const view = createArcView();
+    const [first, second] = s.world.bodies.filter((b) => b.name === "tiny-planet");
+    ready(s, hand, spotOut(6, 0), 0);
+    const v = plan(aim, hand, s);
+    expect(aim.locked).not.toBeNull();
+    hand.grabber.throw(hand.dir, s.character.up, v);
+    let flashed = false;
+    for (let i = 0; i < 180 && !flag(s, "tickHeld"); i++) run(s, 1 / 60);
+    for (let i = 0; i < 6; i++) {
+      s.runtime.frame(1 / 60, s.character.eye(1));
+      flashed ||= !!flag(s, "tickFlash");
+      run(s, 1 / 60);
+    }
+    expect(onPlate(first.position)).toBe(true);
+    expect(flag(s, "tickHeld")).toBe(true);
+    expect(flashed).toBe(true);
+    expect(s.notes.filter((n) => n === "orrery:chime").length).toBe(1);
+    expect(s.notes).toContain("tick:gallery");
+    expect(flag(s, "tickWall")).toBe(true);
+    expect(flag(s, "tickGlow")).toBe(true);
+
+    stand(s, "tick", spotOut(6, 0), 0.4);
+    point(s, hand, 0, 0);
+    hand.take(second);
+    point(s, hand, 0, 0);
+    plan(aim, hand, s);
+    expect(aim.locked).toBeNull();
+    expect(aim.full).not.toBeNull();
+    view.show(aim);
+    expect(view.group.children.some((o) => o.visible && (o as { scale: Vector3 }).scale.x > 0.5 && (o as { position: Vector3 }).position.distanceTo(cup.at) < 0.1)).toBe(true);
+
+    first.teleport(s.runtime.spotOf("tick").at.clone().addScaledVector(s.character.up, 0.4));
+    run(s, 1 / 60);
+    expect(flag(s, "tickHeld")).toBe(false);
+    for (let i = 0; i < THROW.retry + 2 && !aim.locked; i++) plan(aim, hand, s);
+    expect(aim.full).toBeNull();
+    expect(aim.locked).not.toBeNull();
+    view.dispose();
   });
 
   it("keeps a separate lock per held body, so a heavier body never reuses a lighter one's throw", () => {

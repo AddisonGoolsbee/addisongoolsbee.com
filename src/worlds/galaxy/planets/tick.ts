@@ -9,7 +9,7 @@ import { CRUMBLE, LODESTONE, TICK, WICK } from "../layout";
 import { darkness } from "./lodestone-lamps";
 import { stud } from "./lodestone-magnet";
 import { framed, gate, offset, plate, slab, type Frame3 } from "./tick-gate";
-import { beckon, trail } from "./tick-trail";
+import { beckon, climbGlow, flare, trail } from "./tick-trail";
 
 const c = TICK.center;
 const r = TICK.radius;
@@ -162,7 +162,10 @@ export const tick: Planet = {
       }),
     );
     const weigh = plate(b, dark, TOWER.wallPlate, CLOCK.plate, CLOCK.rim, "gold");
-    b.throwTarget({ at: TOWER.wallPlate.at.clone(), up: TOWER.wallPlate.up.clone(), radius: CLOCK.plate - 0.3 });
+    b.throwTarget({ at: TOWER.wallPlate.at.clone(), up: TOWER.wallPlate.up.clone(), radius: CLOCK.plate - 0.3, weighed: () => weigh.holds(bodies) });
+    const flash = flare(b, TOWER.wallPlate, CLOCK.plate + 0.35, "gold");
+    const glow = climbGlow(b, base, CLOCK.half, CLOCK.height, "gold");
+    let resting = false;
     const cue = beckon(b, TOWER.wallPlate, CLOCK.plate, 4, "gold");
     const wallGate = gate(b, dark, {
       window: TOWER.window.wall,
@@ -178,6 +181,14 @@ export const tick: Planet = {
     };
     b.step(() => {
       wall.on = wallGate.open;
+      glow.set(wall.on);
+      const now = weigh.holds(bodies);
+      if (now && !resting) {
+        flash.fire();
+        b.note("tick:gallery");
+        b.note("orrery:chime");
+      }
+      resting = now;
       ledge.on = wall.on && (b.character.up.dot(axis) < 0.5 || onGallery(b.character.feet));
     });
 
@@ -240,6 +251,6 @@ export const tick: Planet = {
       practiceGate.close();
       wallGate.close();
     });
-    b.status(() => ({ tickStairs: stairs.open, tickStep: practiceGate.open, tickWall: wallGate.open }));
+    b.status(() => ({ tickStairs: stairs.open, tickStep: practiceGate.open, tickWall: wallGate.open, tickHeld: resting, tickFlash: flash.lit, tickGlow: glow.on }));
   },
 };
