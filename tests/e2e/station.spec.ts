@@ -439,4 +439,33 @@ test.describe("station airlock hints", () => {
     await within(page, "the inner door opens", airlock(page, "open"), RIDE_FRAMES);
     expect((await call<{ noted: Record<string, number> }>(page, "state")).noted).toEqual({});
   });
+
+  test("a click on the valve wheel nudges it and springs back without turning the valve, and aiming shows a grab ring and turn arrows", async ({ page }, testInfo) => {
+    test.setTimeout(LONG);
+    await open(page);
+    type Wheel = { wheel: number; nudge: number; arrows: number; pressure: number };
+    const state = () => call<Wheel>(page, "state");
+    await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.45, 2.5]);
+    await expect(crosshair(page)).toHaveAttribute("data-grip", "true");
+    await expect.poll(async () => (await state()).arrows, { timeout: 10_000 }).toBeGreaterThan(0.3);
+    await frames(page, 3);
+    await page.screenshot({ path: testInfo.outputPath("wheel-hint.png") });
+    const before = await state();
+    await page.evaluate(() => {
+      const w = window as unknown as { peak: number; __station: { state(): { nudge: number } } };
+      w.peak = 0;
+      const watch = () => {
+        w.peak = Math.max(w.peak, w.__station.state().nudge);
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    await click(page);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { peak: number }).peak), { timeout: 10_000 }).toBeGreaterThan(0.1);
+    await expect.poll(async () => Math.abs((await state()).nudge), { timeout: 10_000 }).toBeLessThan(0.01);
+    const after = await state();
+    expect(after.wheel).toBeCloseTo(before.wheel, 3);
+    expect(after.pressure).toBeLessThan(0.01);
+    await expect(station(page)).toHaveAttribute("data-airlock", "vacuum");
+  });
 });

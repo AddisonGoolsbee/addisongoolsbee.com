@@ -13,6 +13,23 @@ const needleAngle = (p: number) => -SWEEP / 2 + (Math.min(MAX_ATM, Math.max(0, p
 const CUE_TIME = 2.6;
 const CUE_FADE = 0.4;
 const HINT = 0.4;
+const NUDGE = { kick: 3.4, stiff: 70, damp: 7, flash: 1.2 };
+const BECKON = { every: 2.8, swing: 0.9, turn: 0.3, glow: 0.35 };
+const ARROW = { r0: 0.5, r1: 0.55, sweep: 1.15, head: 0.045, tip: 0.24, crawl: 0.3, fade: 3 };
+
+function turnArrow() {
+  const { r0, r1, sweep, head, tip } = ARROW;
+  const at = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
+  const s = new THREE.Shape();
+  const n = 12;
+  s.moveTo(...at((r0 + r1) / 2, 0));
+  for (let i = 1; i <= n; i++) s.lineTo(...at(r1, (i / n) * sweep));
+  s.lineTo(...at(r1 + head, sweep));
+  s.lineTo(...at((r0 + r1) / 2, sweep + tip));
+  s.lineTo(...at(r0 - head, sweep));
+  for (let i = n; i >= 1; i--) s.lineTo(...at(r0, (i / n) * sweep));
+  return new THREE.ShapeGeometry(s);
+}
 
 function arc(from: number, to: number, r0: number, r1: number, hex: string) {
   const geo = new THREE.RingGeometry(r0, r1, 24, 1, Math.PI / 2 - needleAngle(to), needleAngle(to) - needleAngle(from));
@@ -56,6 +73,8 @@ function gaugeFace() {
 
 export interface AirlockHooks {
   play(cue: Cue, strength?: number): void;
+  aimed(id: string): boolean;
+  near(): boolean;
   hiss(level: number, pitch: number): void;
   note(name: AirlockNote): void;
   calm: boolean;
@@ -113,6 +132,21 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   wheelGlow.position.x += 0.03;
   wheelGlow.visible = false;
   group.add(wheelGlow);
+  const arrows = new THREE.Group();
+  arrows.rotation.y = Math.PI / 2;
+  arrows.position.copy(wheel.position);
+  arrows.position.x += 0.12;
+  group.add(arrows);
+  const crawl = new THREE.Group();
+  arrows.add(crawl);
+  const arrowMat = new THREE.MeshBasicMaterial({ color: "#ffcf3f", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const arrowGeo = turnArrow();
+  for (const a of [0.35, 0.35 + Math.PI]) {
+    const m = new THREE.Mesh(arrowGeo, arrowMat);
+    m.rotation.z = a;
+    crawl.add(m);
+  }
+  arrows.visible = false;
   const wheelMat = wheel.material as THREE.MeshLambertMaterial;
   const bezelMat = bezel.material as THREE.MeshLambertMaterial;
   const cue: Record<Refusal, number> = { over: 0, under: 0, open: 0 };
@@ -191,6 +225,18 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   let throwing = false;
   let rattle = 0;
   let kick = 0;
+  const nudge = { x: 0, vel: 0, flash: 0 };
+  let turnedFrom = 0;
+  let learned = false;
+  let beckonT = 0;
+  let hint = 0;
+  const way = () => (model.wheel > TURNS - 0.05 ? -1 : 1);
+  const swingAt = (t: number) => Math.max(0, (t % BECKON.every) - (BECKON.every - BECKON.swing)) / BECKON.swing;
+  const nudgeWheel = () => {
+    if (!hooks.calm) nudge.vel += NUDGE.kick;
+    nudge.flash = NUDGE.flash;
+    hooks.play("click");
+  };
   const wheelTap = tapper(0.02);
   const leverTap = tapper(0.01);
   const pullLever = () => {
@@ -207,11 +253,13 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       label: () => "Valve wheel",
       meshes: [wheel],
       enabled: () => model.state !== "open" && model.state !== "unbolting",
+      press: nudgeWheel,
       grip: {
         motion: { kind: "turn", axis: X, center: wheel.position },
         start: () => {
           wheelTap.start();
           grip = model.wheel;
+          turnedFrom = model.wheel;
           goal = null;
         },
         move: (angle) => {
@@ -220,10 +268,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
           const next = Math.min(TURNS, Math.max(0, grip + angle / (Math.PI * 2)));
           const applied = (next - grip) * Math.PI * 2;
           grip = next;
+          if (Math.abs(grip - turnedFrom) > 1 / 8) learned = true;
           return applied;
         },
         end: () => {
-          goal = wheelTap.tapped() ? Math.min(TURNS, Math.max(0, model.wheel + (model.wheel > TURNS - 0.05 ? -1 : 1) / 8)) : grip;
+          if (wheelTap.tapped()) nudgeWheel();
+          goal = grip;
           grip = null;
         },
       },
@@ -340,6 +390,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
     get cue() {
       return { ...cue };
     },
+    get nudge() {
+      return nudge.x;
+    },
+    get arrows() {
+      return arrows.visible ? arrowMat.opacity : 0;
+    },
     update(dt: number, time: number) {
       const want = grip ?? goal;
       const torque = want === null ? 0 : ((want - model.wheel) * 6 - model.spin) * (1 - Math.exp(-40 * dt)) / dt;
@@ -352,7 +408,24 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       if (model.jammed && leverTarget !== null) leverTarget = model.lever;
       for (const e of stepAirlock(model, { torque, lever: leverTarget }, dt)) onEvent(e);
 
-      wheel.rotation.x = model.wheel * Math.PI * 2;
+      const usable = model.state !== "open" && model.state !== "unbolting";
+      nudge.vel -= (NUDGE.stiff * nudge.x + NUDGE.damp * nudge.vel) * dt;
+      nudge.x += nudge.vel * dt;
+      nudge.flash = Math.max(0, nudge.flash - dt);
+      const beckoning = usable && !learned && grip === null && hooks.near();
+      const was = swingAt(beckonT);
+      beckonT = beckoning ? beckonT + dt : 0;
+      const swing = swingAt(beckonT);
+      if (beckoning && !hooks.calm && was < 0.5 && swing >= 0.5) hooks.play("click", 0.5);
+      const beckon = !beckoning ? 0 : hooks.calm ? 0.5 : Math.sin(swing * Math.PI) ** 2;
+      wheel.rotation.x = model.wheel * Math.PI * 2 + way() * (nudge.x + (hooks.calm ? 0 : beckon * BECKON.turn));
+      const shown = usable && (hooks.aimed("airlock-wheel") || nudge.flash > 0) ? 1 : 0;
+      hint = hooks.calm ? shown : hint + (shown - hint) * Math.min(1, dt * ARROW.fade);
+      arrows.visible = hint > 0.01;
+      crawl.scale.x = way();
+      const phase = hooks.calm ? 0.5 : (time * 0.8) % 1;
+      crawl.rotation.z = way() * (phase - 0.5) * ARROW.crawl;
+      arrowMat.opacity = hint * (0.7 + 0.3 * Math.sin(phase * Math.PI));
       rattle = Math.max(0, rattle - dt);
       kick *= Math.exp(-9 * dt);
       leverPivot.rotation.x = LEVER_REST + (model.lever + kick) * LEVER_SWING + (hooks.calm ? 0 : Math.sin(time * 70) * 0.06 * rattle);
@@ -377,7 +450,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       wheelGlow.visible = loose > 0;
       (wheelGlow.material as THREE.MeshBasicMaterial).opacity = loose * (hooks.calm ? 0.7 : 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 9)));
       wheelGlow.scale.setScalar(hooks.calm ? 1 : 1 + 0.06 * loose * Math.sin(time * 9));
-      wheelMat.emissive.set("#ffcf3f").multiplyScalar(loose * (hooks.calm ? 0.45 : 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(time * 9))));
+      wheelMat.emissive.set("#ffcf3f").multiplyScalar(Math.max(loose * (hooks.calm ? 0.45 : 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(time * 9))), beckon * BECKON.glow));
       bezelMat.emissive.set("#ff2448").multiplyScalar(0.8 * high);
       rimCue.material.opacity = high;
       bleed = model.state === "open" || model.pressure <= BAND[1] ? 0 : Math.max(high, shut(model) ? HINT : 0);
