@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { LONG, RIDE_FRAMES, STREAM_FRAMES, realm, until, within } from "../support/realm";
+import { linePeak, watchLine } from "../support/lines";
 
 const station = (page: Page) => page.getByTestId("station");
 
@@ -296,6 +297,7 @@ test.describe("station", () => {
   });
 
   test("a docking arrival glides in through the collar and settles in the airlock", async ({ page }) => {
+    await watchLine(page, "a station, slightly derelict");
     await page.goto("/");
     await page.evaluate(() => {
       localStorage.clear();
@@ -307,6 +309,7 @@ test.describe("station", () => {
     await until(page, "the station builds", (s) => s.ready.includes("station"), STREAM_FRAMES);
     await expect(station(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect(station(page)).toHaveAttribute("data-mode", "intro");
+    await expect.poll(() => linePeak(page, "a station, slightly derelict"), { timeout: 5_000 }).toBeGreaterThan(0.5);
     await expect(station(page)).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
     await expect(station(page)).toHaveAttribute("data-area", "airlock");
     await expect.poll(async () => (await call<{ collar: boolean }>(page, "state")).collar, { timeout: 5_000 }).toBe(false);

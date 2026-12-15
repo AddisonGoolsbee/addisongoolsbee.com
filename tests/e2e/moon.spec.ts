@@ -1,5 +1,6 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl } from "../support/site";
+import { linePeak, watchLine } from "../support/lines";
 import type { Page } from "@playwright/test";
 
 type Point = [number, number, number];
@@ -511,6 +512,7 @@ test.describe("the moon", () => {
 
   test("standing on the launch pad does nothing until you jump on it, and then it lifts you straight up into the galaxy without a cut", async ({ page }) => {
     await recordHandoffs(page);
+    await watchLine(page, "every lamp went out");
     await standAt(page, "pad");
     await expect(world(page)).toHaveAttribute("data-armed", "1");
     await page.waitForFunction(() => window.__realm!.stats().ready.includes("galaxy"), null, { timeout: 60_000 });
@@ -548,6 +550,7 @@ test.describe("the moon", () => {
     expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
     await expect(page.getByTestId("galaxy-canvas")).toBeVisible();
     await expect(page.getByText("every lamp went out")).toBeVisible();
+    await expect.poll(() => linePeak(page, "every lamp went out"), { timeout: 5_000 }).toBeGreaterThan(0.5);
     await expect(page.getByRole("heading", { name: "the shoal" })).toHaveCount(0);
     await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 60_000 });
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
