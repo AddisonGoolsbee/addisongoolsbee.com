@@ -739,7 +739,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
 
   return (
     <Portal>
-      <div ref={layer} aria-hidden="true" data-flat-follow class="fixed right-0 bottom-0 z-[520] pointer-events-none print:hidden">
+      <div ref={layer} aria-hidden="true" data-flat-follow class="fixed right-0 bottom-0 z-[552] pointer-events-none print:hidden">
         <canvas ref={canvas} data-testid="plant" class="block w-full h-full" />
         <div ref={safe} class="absolute invisible" style={{ height: "env(safe-area-inset-bottom)" }} />
       </div>
