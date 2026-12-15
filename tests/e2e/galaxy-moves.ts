@@ -116,11 +116,22 @@ export const lookAt = (page: Page, p: P) =>
     16,
   );
 
-export async function click(page: Page) {
-  await page.mouse.down();
-  await page.waitForTimeout(60);
-  await page.mouse.up();
-}
+// chrome-headless-shell follows every press and release under pointer lock with a move jumping by minus the cursor position, which turns the view; full Chrome sends none. So the click is dispatched in the page with no movement.
+export const click = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const el = document.pointerLockElement!;
+        const send = (type: string, buttons: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons, movementX: 0, movementY: 0 }));
+        send("pointerdown", 1);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            send("pointerup", 0);
+            done();
+          }),
+        );
+      }),
+  );
 
 export const SMALL = { width: 480, height: 300 };
 
