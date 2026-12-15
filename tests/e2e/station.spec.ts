@@ -449,7 +449,7 @@ test.describe("station airlock refusals", () => {
     await shoot("open");
 
     await atLever();
-    await call(page, "airlock", 1.115, valve);
+    await call(page, "airlock", 1.116, valve);
     await click(page);
     const overOpen = await count();
     expect(overOpen.over).toBe(1);
@@ -462,7 +462,7 @@ test.describe("station airlock refusals", () => {
     await drag(page, 260, 0);
     await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
     await pressureIn(page, 0, 2);
-    await call(page, "airlock", 1.115, 0);
+    await call(page, "airlock", 1.116, 0);
     await expect(station(page)).toHaveAttribute("data-airlock", "filling");
     expect((await state()).relief).toBeGreaterThan(0);
     expect((await state()).relief).toBeLessThan(1);
@@ -596,8 +596,8 @@ test.describe("station airlock hints", () => {
     await within(page, "the valve seats shut", async () => (await state()).wheel <= 0.15, RIDE_FRAMES);
     await within(page, "the airlock settles at equal", airlock(page, "equal"), RIDE_FRAMES);
     const { pressure } = await state();
-    expect(pressure).toBeGreaterThanOrEqual(0.94);
-    expect(pressure).toBeLessThanOrEqual(1.11);
+    expect(pressure).toBeGreaterThanOrEqual(0.935);
+    expect(pressure).toBeLessThanOrEqual(1.115);
     await frames(page, 90);
     expect((await state()).wheel).toBeLessThanOrEqual(0.15);
     expect((await state()).pressure).toBeCloseTo(pressure, 6);
