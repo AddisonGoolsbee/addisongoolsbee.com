@@ -157,13 +157,13 @@ test.describe("station", () => {
     await expect(page).toHaveURL(/\/galaxy$/);
     await page.keyboard.up("KeyW");
     const galaxy = page.getByTestId("galaxy-world");
-    await expect(galaxy).toHaveAttribute("data-mode", "arrive");
+    await expect(galaxy).toHaveAttribute("data-arrive-edge", "station-undock");
     expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
     expect(await page.evaluate(() => window.__realm!.stats().crossings)).toBe(1);
     expect(await page.getByTestId("handoff-overlay").count()).toBe(0);
     await expect(page.getByTestId("galaxy-canvas")).toBeVisible();
-    await expect(galaxy).toHaveAttribute("data-flying", "station-undock-arrive", { timeout: 30_000 });
-    await expect(galaxy).toHaveAttribute("data-mode", "play", { timeout: 120_000 });
+    await within(page, "the arrival flies you to Wick", async () => ((await galaxy.getAttribute("data-flown")) ?? "").split(" ").includes("station-undock-arrive"), RIDE_FRAMES);
+    await within(page, "you land on Wick and play", async () => (await galaxy.getAttribute("data-mode")) === "play", RIDE_FRAMES);
     await expect(galaxy).toHaveAttribute("data-planet", "wick");
     expect(await galaxy.getAttribute("data-deaths"), "the undock flight costs no lives").toBe("0");
     await until(page, "the station unloads behind you", (s) => !s.loaded.includes("station"), RIDE_FRAMES);
