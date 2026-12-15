@@ -189,20 +189,29 @@ const unused = new Vector3();
 export const zoneAt = (zones: readonly Zone[], p: Vector3) => resolve(zones, p, unused);
 
 export function flight(zones: readonly Zone[], from: Vector3, velocity: Vector3, time: number, h: number) {
-  const p = from.clone();
-  const v = velocity.clone();
-  const g = new Vector3();
-  for (let i = 0, n = Math.round(time / h); i < n; i++) {
-    v.addScaledVector(gravityAt(zones, p, g), h);
-    p.addScaledVector(v, h);
-  }
-  return p;
+  return track(zones, from, velocity, time, h).at;
 }
 
 const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Y = new Vector3(0, 1, 0);
 const AXIS_Z = new Vector3(0, 0, 1);
 const NUDGE = 0.01;
+const CLEAR = 10;
+
+export type Blocked = (p: Vector3) => number;
+
+function track(zones: readonly Zone[], from: Vector3, velocity: Vector3, time: number, h: number, blocked?: Blocked) {
+  const p = from.clone();
+  const v = velocity.clone();
+  const g = new Vector3();
+  let pen = 0;
+  for (let i = 0, n = Math.round(time / h); i < n; i++) {
+    v.addScaledVector(gravityAt(zones, p, g), h);
+    p.addScaledVector(v, h);
+    if (blocked) pen += blocked(p) ** 2 * h;
+  }
+  return { at: p, pen: CLEAR * Math.sqrt(pen) };
+}
 
 const j = new Matrix3();
 const jt = new Matrix3();
@@ -211,57 +220,64 @@ const m = new Matrix3();
 const trial = new Vector3();
 const grad = new Vector3();
 const step = new Vector3();
+const dpen = new Vector3();
 
-function refine(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h: number, v: Vector3) {
-  let at = flight(zones, from, v, time, h);
-  let miss = at.distanceTo(to);
+function refine(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h: number, v: Vector3, blocked?: Blocked) {
+  let now = track(zones, from, v, time, h, blocked);
+  const cost = (r: { at: Vector3; pen: number }) => r.at.distanceToSquared(to) + r.pen * r.pen;
+  let least = cost(now);
   let damp = 1e-3;
-  for (let i = 0; i < 30 && miss > 1e-4; i++) {
-    const cols = [AXIS_X, AXIS_Y, AXIS_Z].map((x) => flight(zones, from, v.clone().addScaledVector(x, NUDGE), time, h).sub(at).divideScalar(NUDGE));
+  for (let i = 0; i < 30 && least > 1e-8; i++) {
+    const nudged = [AXIS_X, AXIS_Y, AXIS_Z].map((x) => track(zones, from, v.clone().addScaledVector(x, NUDGE), time, h, blocked));
+    const cols = nudged.map((r) => r.at.clone().sub(now.at).divideScalar(NUDGE));
+    dpen.set(...(nudged.map((r) => (r.pen - now.pen) / NUDGE) as [number, number, number]));
     j.set(cols[0].x, cols[1].x, cols[2].x, cols[0].y, cols[1].y, cols[2].y, cols[0].z, cols[1].z, cols[2].z);
     jt.copy(j).transpose();
     a.multiplyMatrices(jt, j);
-    grad.subVectors(to, at).applyMatrix3(jt);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) a.elements[c * 3 + r] += dpen.getComponent(r) * dpen.getComponent(c);
+    grad.subVectors(to, now.at).applyMatrix3(jt).addScaledVector(dpen, -now.pen);
     let moved = false;
     for (let k = 0; k < 10 && !moved; k++) {
       m.copy(a);
       for (const d of [0, 4, 8]) m.elements[d] *= 1 + damp;
       if (Math.abs(m.determinant()) < 1e-12) break;
       step.copy(grad).applyMatrix3(m.invert());
-      const next = flight(zones, from, trial.copy(v).add(step), time, h);
-      if (next.distanceTo(to) < miss) {
+      const next = track(zones, from, trial.copy(v).add(step), time, h, blocked);
+      if (cost(next) < least) {
         v.copy(trial);
-        at = next;
-        miss = next.distanceTo(to);
+        now = next;
+        least = cost(next);
         damp = Math.max(damp / 4, 1e-7);
         moved = true;
       } else damp *= 4;
     }
     if (!moved) break;
   }
-  return miss;
+  return { miss: now.at.distanceTo(to), pen: now.pen };
 }
 
 const START = [1, 0.5, 0.25, 0];
 
-export function steerLaunch(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h: number, current: Vector3) {
+export function steerLaunch(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h: number, current: Vector3, blocked: Blocked) {
   const v = current.clone();
-  refine(zones, from, to, time, h, v);
+  refine(zones, from, to, time, h, v, blocked);
   return v;
 }
 
-export function solveLaunch(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h = 1 / 120) {
+export function solveLaunch(zones: readonly Zone[], from: Vector3, to: Vector3, time: number, h = 1 / 120, blocked?: Blocked) {
   const pull = gravityAt(zones, from);
   const best = new Vector3();
-  let least = Infinity;
+  let least = { miss: Infinity, pen: Infinity };
+  const better = (r: { miss: number; pen: number }) => (r.pen < 0.01) !== (least.pen < 0.01) ? r.pen < 0.01 : r.miss * r.miss + r.pen * r.pen < least.miss * least.miss + least.pen * least.pen;
   for (const k of START) {
     const v = new Vector3().subVectors(to, from).divideScalar(time).addScaledVector(pull, (-time / 2) * k);
-    const miss = refine(zones, from, to, time, h, v);
-    if (miss < least) {
-      least = miss;
+    let r = refine(zones, from, to, time, h, v);
+    if (blocked) r = refine(zones, from, to, time, h, v, blocked);
+    if (better(r)) {
+      least = r;
       best.copy(v);
     }
-    if (least < 0.01) break;
+    if (least.miss < 0.01 && least.pen < 0.01) break;
   }
   return best;
 }
