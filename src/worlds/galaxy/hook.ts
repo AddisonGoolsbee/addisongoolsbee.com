@@ -1,6 +1,7 @@
 import { Vector3, type PerspectiveCamera } from "three";
 import type { CharacterController, Grabber, MoveInput, Moves, World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
+import type { EdgeId, Relative } from "../../engine/portals";
 import type { Runtime } from "./kit/runtime";
 
 export interface HookOptions {
@@ -16,6 +17,8 @@ export interface HookOptions {
   grabber: Grabber;
   readonly mode: string;
   readonly deaths: number;
+  readonly arrival: (Relative & { edge: EdgeId; wick: number }) | null;
+  flown: string[];
   lit: Set<string>;
   glints: Set<string>;
   pause(on: boolean): void;
@@ -51,6 +54,14 @@ export function inputOf(keys: string[]): MoveInput {
   const len = Math.hypot(x, z);
   return { x: len > 1 ? x / len : x, z: len > 1 ? z / len : z, run: keys.includes("ShiftLeft") || keys.includes("ShiftRight"), jump: keys.includes("Space"), crouch: keys.includes("KeyC") };
 }
+
+const arrivalOf = (a: Relative & { edge: EdgeId; wick: number }) => ({
+  arriveEdge: a.edge,
+  arriveWick: r1(a.wick),
+  arriveHeight: r1(a.offset[1]),
+  arriveSide: r1(Math.hypot(a.offset[0], a.offset[2])),
+  arriveClimb: r1(a.velocity[1]),
+});
 
 export function createHook(o: HookOptions) {
   const { character, runtime, world } = o;
@@ -220,6 +231,8 @@ export function createHook(o: HookOptions) {
       pos: character.feet.toArray().map(r1).join(" "),
       events: drained + o.events.length,
       pieces: runtime.pieces.filter((p) => p.finished).map((p) => p.id).sort().join(" "),
+      flown: o.flown.join(" "),
+      ...(o.arrival ? arrivalOf(o.arrival) : {}),
       ...runtime.status(),
     };
     for (const [k, value] of Object.entries(s)) {

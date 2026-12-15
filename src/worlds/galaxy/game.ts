@@ -1,7 +1,7 @@
 import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
 import { CharacterController, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
-import { absolute, frameOf, relative, type EdgeId, type Pose, type V3 } from "../../engine/portals";
+import { absolute, frameOf, relative, type EdgeId, type Pose, type Relative, type V3 } from "../../engine/portals";
 import type { Interact } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
 import { disposeTree, moonlight } from "../../engine/style";
@@ -121,6 +121,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   };
   let mode: Mode = "play";
   let deaths = 0;
+  const flown: string[] = [];
+  let arrival: (Relative & { edge: EdgeId; wick: number }) | null = null;
   const runtime = yield* buildRuntime({
     world,
     scene: planets,
@@ -160,6 +162,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     onFly: (b) => {
       sound.bloom();
       note(`fly:${b.id}`);
+      flown.push(b.id);
+      if (flown.length > 20) flown.shift();
       const found = exitOf.get(b.id);
       const exit = found && routed(found);
       if (exit && (exit.edge !== "moon-pad" || ctx.ready("moon"))) depart(exit);
@@ -342,6 +346,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       });
     };
     fly(0);
+    const feet = character.feet;
+    arrival = { edge: h.edge, wick: feet.distanceTo(WICK.center), ...relative(frame, { position: arr(feet), look: from.look, velocity: arr(character.body.velocity) }) };
   };
 
   const toMoon = MOON.center.clone().sub(WICK.center).normalize();
@@ -448,6 +454,10 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     get deaths() {
       return deaths;
     },
+    get arrival() {
+      return arrival;
+    },
+    flown,
     lit,
     glints,
     pause: (on) => {
