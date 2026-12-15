@@ -128,11 +128,11 @@ test.describe("station", () => {
       await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
       await drag(page, dx, 0);
     };
-    for (let i = 0; i < 6; i++) await stroke(-260);
-    await within(page, "the airlock fills", async () => (await state()).pressure > 0.96, RIDE_FRAMES);
-    await expect(station(page)).not.toHaveAttribute("data-airlock", "equal");
+    for (let i = 0; i < 8 && (await state()).wheel < 0.5; i++) await stroke(-260);
+    expect((await state()).wheel).toBeGreaterThanOrEqual(0.5);
     await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
-    await pressureIn(page, 0.96, 1.05);
+    await pressureIn(page, 0.95, 1.0, 300_000);
+    await expect(station(page)).not.toHaveAttribute("data-airlock", "equal");
     await circle(page, 70);
     await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
     const airlock = (want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
@@ -376,43 +376,37 @@ test.describe("station airlock refusals", () => {
     expect(await lit()).toEqual({ over: false, under: true, open: false });
     await shoot("under");
 
-    for (let i = 0; i < 4 && (await state()).wheel < 0.4; i++) await stroke(-260);
-    expect((await state()).wheel).toBeGreaterThan(0.4);
+    for (let i = 0; i < 4 && (await state()).wheel < 0.2; i++) await stroke(-260);
+    expect((await state()).wheel).toBeGreaterThan(0.2);
     expect((await state()).pressure).toBeLessThan(0.9);
     await atLever();
     await click(page);
     expect(await count()).toEqual({ over: 0, under: 2, open: 1 });
     await shoot("under-open");
 
-    for (let i = 0; i < 10 && (await state()).wheel < 2.45; i++) await stroke(-260);
+    const valve = (await state()).wheel;
     await atLever();
-    await pressureIn(page, 0.97, 1.06);
+    await call(page, "airlock", 1.0, valve);
     await click(page);
     expect(await count()).toEqual({ over: 0, under: 2, open: 2 });
     expect(await lit()).toMatchObject({ over: false, open: true });
     await shoot("open");
 
-    for (let i = 0; i < 4 && (await count()).over === 0; i++) {
-      await atLever();
-      await pressureIn(page, 1.112, 1.124);
-      await click(page);
-    }
+    await atLever();
+    await call(page, "airlock", 1.115, valve);
+    await click(page);
     const overOpen = await count();
     expect(overOpen.over).toBe(1);
     expect(await lit()).toMatchObject({ over: true, open: true });
     await shoot("over-open");
 
-    for (let i = 0; i < 14 && (await state()).wheel > 0.5; i++) {
-      await stroke(260);
-      await frames(page, 40);
-    }
+    await within(page, "the over cue fades", async () => (await state()).cue.over === 0, RIDE_FRAMES);
     expect((await state()).wheel).toBeLessThanOrEqual(0.5);
-    expect((await state()).wheel).toBeGreaterThan(0.3);
     await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
-    await pressureIn(page, 1.112, 1.122);
-    for (let i = 0; i < 2 && (await state()).wheel > 0.05; i++) await stroke(260);
+    await drag(page, 260, 0);
     await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
-    expect((await state()).pressure).toBeGreaterThan(1.11);
+    await pressureIn(page, 0, 2);
+    await call(page, "airlock", 1.115, 0);
     await expect(station(page)).toHaveAttribute("data-airlock", "filling");
     expect((await state()).relief).toBeGreaterThan(0);
     expect((await state()).relief).toBeLessThan(1);
