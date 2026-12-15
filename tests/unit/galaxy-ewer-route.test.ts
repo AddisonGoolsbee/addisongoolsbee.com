@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Mesh, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three";
 import { Look } from "../../src/engine/look";
 import { createRig } from "../../src/worlds/galaxy/rig";
-import { AXIS, SHELF_TOP, ground, onHandle } from "../../src/worlds/galaxy/planets/ewer";
+import { AXIS, SHELF_LAMP, SHELF_STEP, SHELF_TOP, ground, onHandle } from "../../src/worlds/galaxy/planets/ewer";
 import { EWER } from "../../src/worlds/galaxy/layout";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { face, run, setup, stand, tick, wish, type S } from "./galaxy-c-kit";
@@ -19,7 +19,9 @@ function look(s: S, spot: Spot, at?: Vector3) {
   if (at) face(s, at);
   run(s, 0.05);
   const cam = new PerspectiveCamera(FOV, 1280 / H, 0.05, 500);
-  createRig(cam, s.character, s.world, new Look()).update(1 / 60, { alpha: 1, fov: FOV, flying: false, sprinting: false, reduced: false, snap: true });
+  const view = new Look();
+  view.yaw = s.character.yaw;
+  createRig(cam, s.character, s.world, view).update(1 / 60, { alpha: 1, fov: FOV, flying: false, sprinting: false, reduced: false, snap: true });
   cam.updateMatrixWorld(true);
   s.runtime.frame(1 / 60, cam.position);
   s.scene.updateMatrixWorld(true);
@@ -30,6 +32,7 @@ function look(s: S, spot: Spot, at?: Vector3) {
   });
   const ray = new Raycaster();
   const eye = cam.position.clone();
+  const feet = s.character.feet;
   const mine = (o: Object3D | null, root: Object3D) => {
     for (; o; o = o.parent) if (o === root) return true;
     return false;
@@ -40,7 +43,7 @@ function look(s: S, spot: Spot, at?: Vector3) {
       const d = to.clone().sub(eye);
       ray.set(eye, d.clone().normalize());
       ray.far = d.length();
-      return !ray.intersectObjects(meshes, false).some((h) => !mine(h.object, target));
+      return !ray.intersectObjects(meshes, false).some((h) => !mine(h.object, target) && h.point.distanceTo(feet) > 2);
     },
     framed(to: Vector3) {
       const p = to.clone().project(cam);
@@ -74,7 +77,7 @@ describe("Ewer route", () => {
       const s = setup();
       const start = s.runtime.checkpoints.find((c) => c.id === "ewer:c0")!.spot;
       stand(s, "ewer", start, 0.3);
-      for (const t of [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65]) {
+      for (const t of [0.04, 0.1, 0.16, 0.22, 0.28]) {
         const goal = onHandle(t).at;
         let ok = false;
         for (let i = 0; i < 60 * 5 && !ok && !s.runtime.dying; i++) {
@@ -85,7 +88,7 @@ describe("Ewer route", () => {
         expect(ok, `push ${push}: reached ${t} on the handle`).toBe(true);
       }
     }
-    for (const t of [0.2, 0.4, 0.6])
+    for (const t of [0.08, 0.16, 0.26])
       for (const push of [-1, 1]) {
         const s = setup();
         const at = onHandle(t);
@@ -96,5 +99,30 @@ describe("Ewer route", () => {
         const off = spine(s.character.feet);
         expect(s.character.grounded && off < 1.2, `strafe ${push} at ${t}: still on the handle, ${off.toFixed(2)} m from its spine`).toBe(true);
       }
+  });
+  it("marks the shelf from the start of the walkway: its two tall gold lamps are in clear sight all along it, then its lit gold lip, then its jug", () => {
+    const s = setup();
+    run(s, 0.2);
+    const jug = shelfJug(s);
+    expect(jug.body.position.distanceTo(SHELF_TOP.at)).toBeLessThan(1);
+    const [a, b] = SHELF_STEP.map((m) => m.at.clone().addScaledVector(SHELF_TOP.up, 0.05));
+    const lip = Array.from({ length: 9 }, (_, i) => a.clone().lerp(b, i / 8));
+    const lipWide = a.distanceTo(b);
+    const caps = SHELF_STEP.map((m) => m.at.clone().addScaledVector(m.up, SHELF_LAMP.cap));
+    const up = SHELF_TOP.up;
+    const side = new Vector3().subVectors(b, a).normalize();
+    const body = [0.1, 0.25, 0.4].flatMap((h) => [-0.08, 0, 0.08].map((x) => jug.body.position.clone().addScaledVector(up, h).addScaledVector(side, x)));
+    for (const t of [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3]) {
+      const v = look(s, onHandle(t), onHandle(t + 0.15).at);
+      const seen = (ps: Vector3[]) => ps.filter((p) => v.framed(p) && v.clear(p, jug.object)).length;
+      const d = v.eye.distanceTo(lip[4]);
+      const j = v.eye.distanceTo(jug.body.position);
+      console.log(`ewer walkway ${t}: shelf lamps ${seen(caps)} of 2, lip ${seen(lip)} of 9 (${d.toFixed(1)} m, ${px(lipWide, d).toFixed(0)} px wide), jug ${seen(body)} of 9 (${j.toFixed(1)} m, ${px(JUG_TALL, j).toFixed(0)} px)`);
+      expect(seen(caps), `walkway ${t}: both shelf lamps in clear sight`).toBe(2);
+      if (t >= 0.2) expect(seen(lip), `walkway ${t}: most of the lit lip in clear sight`).toBeGreaterThanOrEqual(6);
+      if (t >= 0.25) expect(seen(body), `walkway ${t}: most of the jug in clear sight`).toBeGreaterThanOrEqual(6);
+      expect(px(lipWide, d)).toBeGreaterThan(MIN_PX * 2);
+      expect(px(JUG_TALL, j)).toBeGreaterThan(MIN_PX);
+    }
   });
 });

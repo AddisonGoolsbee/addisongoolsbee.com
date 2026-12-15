@@ -103,12 +103,20 @@ export const onHandle = (t: number, side = 0): Spot => {
 export const handleTop = (i: number) => onHandle(i / (HANDLE.length - 1));
 const alongAt = (t: number) => CURVE.getTangent(t);
 
-const SHELF = { polar: 98, high: 0.65, long: 2.6, wide: 2.4, deep: 1.4, lip: 0.22, rim: 0.16 };
-const shelfUp = around(SHELF.polar, HANDLE_AZ);
-export const SHELF_TOP = lift(ground(shelfUp), SHELF.high);
-const shelfTurn = basis(shelfUp, around(SHELF.polar + 90, HANDLE_AZ));
-export const SHELF_STEP = [-1, 1].map((x): Spot => ({ at: new Vector3(x * (SHELF.wide / 2 - 0.4), 0, -SHELF.long / 2 + 0.35).applyQuaternion(shelfTurn).add(SHELF_TOP.at), up: shelfUp.clone() }));
-const DECK_TO = 0.8;
+export const SHELF = { t: 0.45, long: 2.6, wide: DECK.wide, deep: 0.5, sit: 0.55 };
+const shelfMid = onHandle(SHELF.t);
+const shelfUp = shelfMid.up;
+const shelfAlong = alongAt(SHELF.t).projectOnPlane(shelfUp).normalize();
+const shelfTurn = basis(shelfUp, shelfAlong);
+export const SHELF_TOP: Spot = { at: shelfMid.at.clone().addScaledVector(shelfAlong, SHELF.sit), up: shelfUp.clone() };
+const onShelf = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(shelfTurn).add(shelfMid.at);
+export const SHELF_LAMP = { size: 2.4, cap: 0.43 * 2.4 };
+export const SHELF_STEP = [-1, 1].map((x): Spot => ({ at: onShelf(x * (SHELF.wide / 2 - DECK.rail / 2), DECK.curb, SHELF.long / 2 - DECK.rail / 2), up: shelfUp.clone() }));
+const DECK_TO = (() => {
+  let t = SHELF.t;
+  while (onHandle(t).at.distanceTo(shelfMid.at) < SHELF.long / 2 - 0.25) t -= 0.002;
+  return t;
+})();
 
 export const deckPoints = () => [onHandle(0).at.addScaledVector(alongAt(0), -DECK.back), ...Array.from({ length: DECK.segs + 1 }, (_, k) => onHandle((DECK_TO * k) / DECK.segs).at)];
 export const deckSpans = () => {
@@ -123,7 +131,7 @@ export const deckSpans = () => {
   });
 };
 
-export const TRAIL = { pairs: 7, from: 0.03, to: DECK_TO - 0.02, rest: 0.6 };
+export const TRAIL = { pairs: 5, from: 0.03, to: DECK_TO - 0.02, rest: 0.22 };
 const railTop = (t: number, side: number): Spot => {
   const s = onHandle(t, side * (DECK.wide / 2 - DECK.rail / 2));
   return { at: s.at.addScaledVector(s.up, DECK.curb), up: s.up };
@@ -295,7 +303,7 @@ export const ewer: Planet = {
     }
     const dusk = toon("dusk");
     lampTrail(b, handleTrail(), "gold", dusk);
-    lampTrail(b, SHELF_STEP, "gold", dusk, 1.7);
+    lampTrail(b, SHELF_STEP, "gold", dusk, SHELF_LAMP.size);
 
     const spoutUp = around(SPOUT.polar, SPOUT.az);
     const spoutAlong = around(SPOUT.polar + 90, SPOUT.az);
@@ -332,9 +340,9 @@ export const ewer: Planet = {
 
     b.beacon("ewer", "Ewer", DRUM_SPOTS.lamp);
     b.glint(DRUM_SPOTS.rim);
-    b.glint(handleTop(4));
+    b.glint(onHandle(0.12, -0.6));
     b.checkpoint(ground(around(19, HANDLE_AZ)), handleTop(1).at);
-    b.glint(handleTop(2));
+    b.glint(onHandle(0.3, 0.6));
     b.glint(ground(around(95, SPOUT.az)));
     b.glint(ground(around(118, 165)));
     b.glint(ground(around(72, 345)));
@@ -347,24 +355,18 @@ export const ewer: Planet = {
     b.spot("lip", DRUM_SPOTS.lip);
     b.bloom({ id: "ewer-out", pad: DRUM_SPOTS.out, to: "ewer:lip", tint: "crystal" });
 
-    const shelfAt = SHELF_TOP.at.clone().addScaledVector(shelfUp, -SHELF.deep / 2);
-    b.still(box(SHELF.wide, SHELF.deep, SHELF.long), shelfAt, shelfTurn, { friction: 0.9 });
-    const shelf = withOutline(new Mesh(paint(faceted(new BoxGeometry(SHELF.wide, SHELF.deep, SHELF.long, 2, 1, 2)), "moon", 0.06, (p) => (p.y > SHELF.deep / 2 - 0.2 ? color("gold") : null)), b.kit.lit));
-    shelf.position.copy(shelfAt);
-    shelf.quaternion.copy(shelfTurn);
-    b.add(shelf);
-    const lipY = SHELF.deep / 2 + SHELF.lip / 2;
+    plank(SHELF.wide, SHELF.deep, SHELF.long, onShelf(0, -SHELF.deep / 2, 0), shelfTurn, "gold");
     for (const [x, z, w, l] of [
-      [0, SHELF.long / 2 - SHELF.rim / 2, SHELF.wide, SHELF.rim],
-      [SHELF.wide / 2 - SHELF.rim / 2, 0, SHELF.rim, SHELF.long],
-      [-SHELF.wide / 2 + SHELF.rim / 2, 0, SHELF.rim, SHELF.long],
+      [0, SHELF.long / 2 - DECK.rail / 2, SHELF.wide, DECK.rail],
+      [SHELF.wide / 2 - DECK.rail / 2, 0, DECK.rail, SHELF.long],
+      [-SHELF.wide / 2 + DECK.rail / 2, 0, DECK.rail, SHELF.long],
     ]) {
-      const at = new Vector3(x, lipY, z).applyQuaternion(shelfTurn).add(shelfAt);
-      b.still(box(w, SHELF.lip, l), at, shelfTurn, { friction: 0.9 });
-      const lip = shaded(b.kit, new BoxGeometry(w, SHELF.lip, l), "gold-deep", 0.05);
+      const at = onShelf(x, DECK.curb / 2, z);
+      b.still(box(w, DECK.curb, l), at, shelfTurn, { friction: 0.9 });
+      const lip = new Mesh(new BoxGeometry(w, DECK.curb, l), b.kit.glow("gold-hi"));
       lip.position.copy(at);
       lip.quaternion.copy(shelfTurn);
-      b.add(lip);
+      b.add(withOutline(lip));
     }
 
     const floaters = [ground(around(82, 130)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));

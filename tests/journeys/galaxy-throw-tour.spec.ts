@@ -383,111 +383,24 @@ test("puffball: jump onto the near red cap, ride the hops into the cup on the ju
   expect((await g.seen()).deaths).toBe(0);
 });
 
-test("ewer: walk down the handle to its foot, wait for the sea to slide off the shelf there, step down to the beached water jug, pick it up and throw it off the side the sea has left", async ({ page, play }) => {
-  test.setTimeout(420_000);
+test("ewer: walk from the lid onto the railed handle walkway, up to the gold lipped shelf on its crest, pick up the water jug there and throw it back toward the lid", async ({ page, play }) => {
+  test.setTimeout(300_000);
   const g = galaxy(page, play);
   await g.open("ewer");
   const E = "/src/worlds/galaxy/planets/ewer.ts";
-  const L = "/src/worlds/galaxy/layout.ts";
-  const C = await g.points<V>(L, "mod.EWER.center");
-  const route = await g.points<V[]>(E, "[1, 2, 3, 4].map((i) => mod.handleTop(i).at)");
+  const C = await g.points<V>("/src/worlds/galaxy/layout.ts", "mod.EWER.center");
+  const route = await g.points<V[]>(E, "[0.04, 0.12, 0.2, 0.28].map((t) => mod.onHandle(t).at)");
   const shelf = await g.points<V>(E, "mod.SHELF_TOP.at");
   const all = await hook<V[]>(page, "bodies", "jug");
   expect(all.filter((j) => dist(j, C) < 12).length).toBe(2);
   const k = all.map((p, j) => [dist(p, shelf), j]).sort((a, b) => a[0] - b[0])[0][1];
   const find = async () => (await hook<V[]>(page, "bodies", "jug"))[k];
-  const wait = route[route.length - 1];
-  const side = await g.points<V>(E, "mod.ground(mod.around(90, 285)).at");
-  expect(dist(await find(), shelf), "a water jug sits beached on the shelf at the handle's foot").toBeLessThan(1);
-  console.log(`ewer shelf jug ${dist(await find(), (await g.seen()).pos).toFixed(1)} m from the arrival, ${dist(await find(), wait).toFixed(1)} m from the handle's low end`);
-  const onShelf = async () => {
-    const at = await find();
-    const up = shelf.map((c, j) => c - C[j]);
-    const n = Math.hypot(...up);
-    const h = at.reduce((x, c, j) => x + ((c - shelf[j]) * up[j]) / n, 0);
-    return `jug ${h.toFixed(2)} m over the shelf top, ${Math.sqrt(Math.max(0, dist(at, shelf) ** 2 - h * h)).toFixed(2)} m off its centre`;
-  };
-  const ebb = async () => {
-    const t = Number((await data(page)).t);
-    return page.evaluate(
-      async ([path, t, from, jug]) => {
-        const m = await import(/* @vite-ignore */ path as string);
-        const a = m.SHELF_TOP.at.clone().set(...(from as number[]));
-        const b = a.clone().set(...(jug as number[]));
-        const line = Array.from({ length: 11 }, (_, i) => a.clone().lerp(b, i / 10));
-        const dry = (at: number) => {
-          const w = m.sloshAt(at, false);
-          return line.every((p) => p.distanceTo(w.center) > w.radius - m.SLOSH.sunk + 0.1);
-        };
-        let start = -1;
-        for (let dt = 0.05; dt < 12 && start < 0; dt += 0.05) if (dry(t + dt) && !dry(t + dt - 0.05)) start = dt;
-        let length = 0;
-        while (start >= 0 && dry(t + start + length) && length < 12) length += 0.05;
-        return { t, start, length };
-      },
-      [E, t, wait, await find()] as const,
-    );
-  };
+  expect(dist(await find(), shelf), "a water jug sits on the shelf").toBeLessThan(1);
+  console.log(`ewer shelf jug ${dist(await find(), (await g.seen()).pos).toFixed(1)} m from the arrival`);
   await g.calibrate();
-  const t0 = Date.now();
-  const stop = odometer(page);
-  let got: Awaited<ReturnType<typeof pick>> = null;
-  let tries = 0;
-  let window = 0;
-  let deaths = 0;
-  try {
+  await grabAndThrow(page, play, g, "ewer", find, "Water jug", "jug", "arrival on the lid, through the gap in the lid rail onto the handle walkway, up to the shelf on its crest", async () => {
     for (const p of route) expect(await g.walk(p, { near: 0.8 })).toBe(true);
-    for (; tries < 4 && !got; tries++) {
-      if (tries) {
-        await play.sleep(2500);
-        for (let i = 0; i < 3 && (await g.seen()).deaths > deaths; i++) {
-          deaths = (await g.seen()).deaths;
-          for (const p of route) await g.walk(p, { near: 0.8 });
-          await play.sleep(500);
-        }
-      }
-      expect(await g.walk(wait, { near: 0.8 })).toBe(true);
-      if (!tries) await g.shot(shots("ewer-handle-foot"));
-      const before = (await g.seen()).deaths;
-      const w = await ebb();
-      console.log(`  ewer try ${tries + 1}: waiting on the handle; ${await onShelf()}`);
-      expect(w.start, "the shelf dries out within one slosh").toBeGreaterThanOrEqual(0);
-      if (!tries) window = w.length;
-      console.log(`  ewer try ${tries + 1}: the way down to the jug dries in ${w.start.toFixed(1)} s and stays dry ${w.length.toFixed(1)} s`);
-      await expect.poll(async () => Number((await data(page)).t), { timeout: 15_000, intervals: [50] }).toBeGreaterThanOrEqual(w.t + w.start);
-      const end = w.t + w.start + w.length;
-      const time = async () => Number((await data(page)).t) < end - 3;
-      await page.keyboard.down("KeyW");
-      for (let i = 0; i < 40 && out(await where(page, await find())) > 1.7; i++) {
-        await g.face(await find());
-        await play.sleep(60);
-      }
-      await page.keyboard.up("KeyW");
-      const left = async () => (end - Number((await data(page)).t)).toFixed(1);
-      console.log(`  ewer try ${tries + 1}: at the jug with ${await left()} s of dry ground left; ${await onShelf()}`);
-      got = await pick(page, play, g, find, "Water jug", "jug", { stops: [1.4, 1.2, 1.6], time, eager: true, note: async () => {
-        const m = (await hook<{ at: V; v: V; radius: number }[]>(page, "motion", "jug"))[k];
-        const s = await g.seen();
-        const eye = s.pos.map((c, j) => c + s.up[j] * 1.6);
-        const shelfUp = shelf.map((c, j) => c - C[j]);
-        const n = Math.hypot(...shelfUp);
-        return `jug ${dist(m.at, s.pos).toFixed(2)} m from feet, eye gap ${(dist(m.at, eye) - m.radius).toFixed(2)} m, ${m.at.reduce((a, c, j) => a + (c - shelf[j]) * shelfUp[j] / n, 0).toFixed(2)} m over the shelf top, speed ${Math.hypot(...m.v).toFixed(2)} m/s, t ${s.t}`;
-      } });
-      if (got) console.log(`  ewer try ${tries + 1}: picked up with ${await left()} s left`);
-      if (!got) console.log(`  ewer try ${tries + 1}: ${(await g.seen()).deaths > before ? "the sea came back and drowned me" : "no pick in time"}`);
-    }
-    expect(window, "on the first ebb the way from the handle's foot to the beached jug stays dry at least 6 s").toBeGreaterThanOrEqual(6);
-    if (!got) await g.shot(shots("ewer-pick-failed"));
-    expect(got, "Water jug is offered and picks up on ewer").not.toBeNull();
-    await g.shot(shots("ewer-held"));
-    const t = await toss(page, play, g, "jug", { toward: side, quick: true });
-    const seconds = (Date.now() - t0) / 1000;
-    await g.shot(shots("ewer-thrown"));
-    expect(t.held, "the throw leaves the hand").toBe("");
-    measured("ewer", got!, t);
-    expectCarry(t);
-    report("ewer", { route: `arrival on the lid, down the handle to its low end, wait for the sea to slide off the shelf at its foot (dry ${window.toFixed(1)} s), step ${dist(shelf, wait).toFixed(1)} m down to the beached jug, throw it off the side the sea has left`, walked: await stop(), seconds, attempts: tries, far: t.carry, rest: t.rest, expected: t.expected });
-  } finally {
-    await stop();
-  }
+    expect(await g.walk(await find(), { near: 1.6 })).toBe(true);
+    expect((await g.seen()).deaths, "no drowning on the way").toBe(0);
+  });
 });

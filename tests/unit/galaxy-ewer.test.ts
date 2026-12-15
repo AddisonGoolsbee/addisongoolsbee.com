@@ -53,45 +53,30 @@ describe("Ewer", () => {
     }
   });
 
-  it("floats the jug's water jugs up on the sea", () => {
+  it("floats the sea jug up on the sloshing sea, while the shelf jug stays dry and put on its lipped shelf at the walkway's end", () => {
     const s = setup();
-    const jugs = s.runtime.jugs.filter((j) => j.home.distanceTo(EWER.center) < EWER.radius + 3).map((j) => j.jug.body);
+    const jugs = s.runtime.jugs.filter((j) => j.home.distanceTo(EWER.center) < EWER.radius + 4).map((j) => j.jug.body);
     expect(jugs.length).toBe(2);
-    const heights = jugs.map(() => [Infinity, -Infinity]);
+    const shelf = jugs.find((b) => b.position.distanceTo(SHELF_TOP.at) < 1)!;
+    const sea = jugs.find((b) => b !== shelf)!;
+    expect(shelf).toBeDefined();
+    let lo = Infinity;
+    let hi = -Infinity;
+    let drift = 0;
+    let wet = Infinity;
     for (let i = 0; i < SLOSH.period * 2 * 60; i++) {
       tick(s);
-      jugs.forEach((b, k) => {
-        const r = b.position.distanceTo(EWER.center);
-        heights[k][0] = Math.min(heights[k][0], r);
-        heights[k][1] = Math.max(heights[k][1], r);
-      });
-    }
-    for (const [lo, hi] of heights) {
-      expect(hi - lo).toBeGreaterThan(0.25);
-      expect(hi).toBeLessThan(EWER.radius + 4);
-    }
-  });
-
-  it("beaches a water jug on the shelf at the handle's foot, dry at least 6 s a slosh, and lets it settle back after it floats", () => {
-    const s = setup();
-    const jug = s.runtime.jugs.map((j) => j.jug.body).find((b) => b.position.distanceTo(SHELF_TOP.at) < 1);
-    expect(jug).toBeDefined();
-    let dry = 0;
-    let best = 0;
-    let high = 0;
-    let back = Infinity;
-    for (let i = 0; i < SLOSH.period * 2 * 60; i++) {
-      tick(s);
+      const r = sea.position.distanceTo(EWER.center);
+      lo = Math.min(lo, r);
+      hi = Math.max(hi, r);
+      drift = Math.max(drift, shelf.position.distanceTo(SHELF_TOP.at));
       const { center, radius } = sloshAt(s.runtime.t, false);
-      dry = SHELF_TOP.at.distanceTo(center) > radius - SLOSH.sunk ? dry + 1 / 60 : 0;
-      best = Math.max(best, dry);
-      const off = jug!.position.distanceTo(SHELF_TOP.at);
-      high = Math.max(high, off);
-      if (i > SLOSH.period * 60) back = Math.min(back, off);
+      wet = Math.min(wet, shelf.position.distanceTo(center) - (radius - SLOSH.sunk));
     }
-    expect(best).toBeGreaterThan(6);
-    expect(high).toBeGreaterThan(0.4);
-    expect(back).toBeLessThan(0.4);
+    expect(hi - lo).toBeGreaterThan(0.25);
+    expect(hi).toBeLessThan(EWER.radius + 4);
+    expect(drift).toBeLessThan(0.4);
+    expect(wet, "the sea never reaches the shelf jug").toBeGreaterThan(0.5);
   });
 
   it("arrives on the lid facing toward the handle, and its lamps lead down to the low end through any part of the slosh without drowning", () => {
@@ -105,21 +90,16 @@ describe("Ewer", () => {
       expect(s.character.heading().dot(toHandle), `facing within 40 deg of the handle at ${delay} s`).toBeGreaterThan(Math.cos((40 * Math.PI) / 180));
       for (const t of ts) expect(walk(s, onHandle(t).at, 0.8, 6), `lamp at ${t.toFixed(2)} after ${delay} s`).toBe(true);
       expect(s.runtime.dying).toBe(false);
-      expect(s.character.feet.distanceTo(handleTop(4).at)).toBeLessThan(1.5);
+      expect(s.character.feet.distanceTo(SHELF_TOP.at), "the lamps end at the open end of the shelf").toBeLessThan(2.6);
     }
   });
 
-  it("marks the open edge of the shelf, and a walker the sea catches there comes back on the handle facing it", () => {
-    for (const m of SHELF_STEP) expect(m.at.distanceTo(SHELF_TOP.at)).toBeLessThan(1.6);
+  it("lights the far corners of the shelf, and a walker who touched the walkway checkpoint comes back on it facing the shelf", () => {
+    for (const m of SHELF_STEP) expect(m.at.distanceTo(SHELF_TOP.at)).toBeLessThan(1.8);
     const s = setup();
     stand(s, "ewer", onHandle(TRAIL.rest), 0.5);
     expect(s.runtime.checkpoint).toBe("ewer:c2");
-    expect(waitFor(s, () => {
-      const { center, radius } = sloshAt(s.runtime.t, false);
-      return SHELF_TOP.at.distanceTo(center) < radius - SLOSH.sunk - 0.5;
-    }, SLOSH.period)).toBe(true);
-    s.runtime.land(SHELF_TOP);
-    expect(waitFor(s, () => s.runtime.dying, 1)).toBe(true);
+    s.runtime.die("ewer:sea");
     expect(waitFor(s, () => !s.runtime.dying, 2)).toBe(true);
     expect(s.character.feet.distanceTo(onHandle(TRAIL.rest).at)).toBeLessThan(0.5);
     const toShelf = SHELF_TOP.at.clone().sub(s.character.feet).projectOnPlane(s.character.up).normalize();
