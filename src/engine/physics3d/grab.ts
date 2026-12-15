@@ -181,12 +181,22 @@ export class Grabber {
     return body;
   }
 
-  throw(dir: Vector3, lift: Vector3) {
-    const body = this.release();
+  speed(body: Body) {
+    return (GRAB.throwSpeed * GRAB.arm) / (GRAB.arm + body.mass);
+  }
+
+  launch(dir: Vector3, lift: Vector3, out = new Vector3()) {
+    const body = this.held;
     if (!body) return null;
-    const speed = (GRAB.throwSpeed * GRAB.arm) / (GRAB.arm + body.mass);
-    const toward = this.eye.clone().addScaledVector(dir, this.distance + GRAB.lead).sub(body.position).normalize();
-    body.velocity.copy(toward.addScaledVector(lift, GRAB.lift).normalize()).multiplyScalar(speed);
+    out.copy(this.eye).addScaledVector(dir, this.distance + GRAB.lead).sub(body.position).normalize();
+    return out.addScaledVector(lift, GRAB.lift).normalize().multiplyScalar(this.speed(body));
+  }
+
+  throw(dir: Vector3, lift: Vector3, velocity?: Vector3) {
+    const v = velocity ? velocity.clone() : this.launch(dir, lift);
+    const body = this.release();
+    if (!body || !v) return null;
+    body.velocity.copy(v);
     body.angular.multiplyScalar(GRAB.spin);
     return body;
   }

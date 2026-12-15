@@ -2,7 +2,7 @@ import { Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { frameQuaternion, type Body, type CharacterController, type World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
 
-export const RIG = { distance: 5.4, flight: 8.5, height: 0.35, near: 0.9, rate: 7, fov: 62, sprint: 6, flightFov: 8 };
+export const RIG = { distance: 5.4, flight: 8.5, height: 0.35, near: 0.9, rate: 7, fov: 62, sprint: 6, flightFov: 8, side: 0.9, rise: 0.3, ease: 0.25, clear: 0.12 };
 
 const Y = new Vector3(0, 1, 0);
 const XAXIS = new Vector3(1, 0, 0);
@@ -15,23 +15,46 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
   const pivot = new Vector3();
   const back = new Vector3();
   const want = new Vector3();
+  const offset = new Vector3();
+  const side = new Vector3();
+  const up = new Vector3();
+  const shifted = new Vector3();
+  const pushed = new Vector3();
+  const base = new Vector3();
   let distance = RIG.distance;
   let fov = RIG.fov;
+  let shoulder = 0;
   const mine = (b: Body) => b !== character.body && b !== character.legs && b.kind !== "dynamic";
 
-  const update = (dt: number, o: { alpha: number; fov: number; flying: boolean; sprinting: boolean; reduced: boolean; snap?: boolean }) => {
+  const update = (dt: number, o: { alpha: number; fov: number; flying: boolean; sprinting: boolean; reduced: boolean; snap?: boolean; shoulder?: boolean }) => {
     frameQuaternion(character.up, character.forward, target);
     if (o.snap) frame.copy(target);
     else frame.slerp(target, 1 - Math.exp(-RIG.rate * dt));
     view.copy(frame).multiply(tmp.setFromAxisAngle(Y, look.yaw)).multiply(tmp.setFromAxisAngle(XAXIS, look.pitch));
-    const up = Y.clone().applyQuaternion(frame);
+    up.copy(Y).applyQuaternion(frame);
     character.eye(o.alpha, pivot).addScaledVector(up, RIG.height - 0.6);
+    const goal = o.shoulder ? 1 : 0;
+    shoulder = o.snap || o.reduced ? goal : shoulder + Math.sign(goal - shoulder) * Math.min(Math.abs(goal - shoulder), dt / RIG.ease);
+    const k = shoulder * shoulder * (3 - 2 * shoulder);
+    offset.set(0, 0, 0);
+    if (k > 0) {
+      side.set(RIG.side, 0, 0).applyQuaternion(view).addScaledVector(up, RIG.rise).multiplyScalar(k);
+      const length = side.length();
+      side.divideScalar(length);
+      const wall = world.raycast(pivot, side, length + 0.3, mine);
+      offset.copy(side).multiplyScalar(wall ? Math.max(0, wall.distance - 0.3) : length);
+    }
     back.set(0, 0, 1).applyQuaternion(view);
     const reach = (o.flying ? RIG.flight : RIG.distance) * (1 - 0.4 * Math.max(0, look.pitch));
-    const hit = world.raycast(pivot, back, reach + 0.3, mine);
+    const hit = world.raycast(shifted.addVectors(pivot, offset), back, reach + 0.3, mine);
     const room = hit ? Math.max(RIG.near, hit.distance - 0.3) : reach;
     distance = room < distance || o.snap ? room : distance + (room - distance) * Math.min(1, dt * 3);
-    want.copy(pivot).addScaledVector(back, distance);
+    want.copy(shifted).addScaledVector(back, distance);
+    if (k > 0) {
+      world.clearance(want, RIG.clear, mine, pushed);
+      offset.add(pushed.sub(want));
+      want.add(pushed);
+    }
     camera.position.copy(want);
     camera.quaternion.copy(view);
     const f = o.fov + (o.flying && !o.reduced ? RIG.flightFov : 0) + (o.sprinting && !o.reduced ? RIG.sprint : 0);
@@ -43,9 +66,17 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
     camera.updateMatrixWorld();
   };
 
+  const sight = (from: Vector3, forward: Vector3, eye: Vector3, cross: Vector3, head: Vector3) => {
+    cross.copy(from).addScaledVector(forward, Math.max(0, pushed.subVectors(eye, from).dot(forward)));
+    base.subVectors(from, offset);
+    head.copy(base).addScaledVector(forward, Math.max(0, pushed.subVectors(eye, base).dot(forward)));
+  };
+
   return {
     update,
+    sight,
     pivot,
+    offset,
     match(value: number) {
       fov = value;
     },

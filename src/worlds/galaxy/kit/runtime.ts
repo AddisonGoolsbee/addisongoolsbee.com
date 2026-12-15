@@ -1,5 +1,5 @@
 import { Group, Quaternion, Vector3, type Mesh, type Object3D } from "three";
-import { convexObject, solveLaunch, type Body, type BodyOptions, type CharacterController, type Moves, type TriMesh, type World, type Zone } from "../../../engine/physics3d";
+import { convexObject, solveLaunch, type Body, type BodyOptions, type CharacterController, type Moves, type ThrowTarget, type TriMesh, type World, type Zone } from "../../../engine/physics3d";
 import type { Interact, Target } from "../../../engine/interact";
 import type { Look } from "../../../engine/look";
 import { createJug, type Jug } from "../../../engine/props/jug";
@@ -62,6 +62,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   const glints: (Glint & { mesh: Mesh; taken: boolean })[] = [];
   const checkpoints: (Checkpoint & { view: ReturnType<typeof beaconMesh> })[] = [];
   const hazards: Hazard[] = [];
+  const throwTargets: (ThrowTarget & { planet: string })[] = [];
   const pieces: (Piece & { finished: boolean })[] = [];
   const steps: { planet: string; fn: (f: Frame) => void }[] = [];
   const frames: ((dt: number, t: number) => void)[] = [];
@@ -191,6 +192,9 @@ export function* buildRuntime(o: RuntimeOptions) {
       },
       target(tg: Target) {
         offs.push(o.interact.register(tg));
+      },
+      throwTarget(tg) {
+        throwTargets.push({ ...tg, planet: planet.id });
       },
       find(item, label, object, spot) {
         orient(object, spot, 0.03, 0.8);
@@ -471,6 +475,7 @@ export function* buildRuntime(o: RuntimeOptions) {
     glints,
     checkpoints,
     hazards,
+    throwTargets,
     pieces,
     owner,
     planets: byId,
