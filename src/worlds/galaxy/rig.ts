@@ -21,6 +21,8 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
   const shifted = new Vector3();
   const pushed = new Vector3();
   const base = new Vector3();
+  const eye = new Vector3();
+  const line = new Vector3();
   let distance = RIG.distance;
   let fov = RIG.fov;
   let shoulder = 0;
@@ -47,10 +49,22 @@ export function createRig(camera: PerspectiveCamera, character: CharacterControl
     back.set(0, 0, 1).applyQuaternion(view);
     const reach = (o.flying ? RIG.flight : RIG.distance) * (1 - 0.4 * Math.max(0, look.pitch));
     const hit = world.raycast(shifted.addVectors(pivot, offset), back, reach + 0.3, mine);
-    const room = hit ? Math.max(RIG.near, hit.distance - 0.3) : reach;
+    const plain = k > 0 && world.raycast(pivot, back, reach + 0.3, mine);
+    const room = Math.min(hit ? Math.max(RIG.near, hit.distance - 0.3) : reach, plain ? Math.max(RIG.near, plain.distance - 0.3) : reach);
     distance = room < distance || o.snap ? room : distance + (room - distance) * Math.min(1, dt * 3);
     want.copy(shifted).addScaledVector(back, distance);
     if (k > 0) {
+      line.subVectors(want, character.eye(o.alpha, eye));
+      const span = line.length();
+      const near = world.raycast(eye, line.divideScalar(span), span, mine);
+      if (near) {
+        const width = offset.length() * (near.distance / span);
+        base.subVectors(want, offset).sub(eye).multiplyScalar(near.distance / span).add(eye);
+        const edge = world.raycast(base, line.copy(offset).normalize(), width, mine);
+        const keep = edge ? Math.max(0, edge.distance - RIG.clear) / width : 0;
+        want.addScaledVector(offset, keep - 1);
+        offset.multiplyScalar(keep);
+      }
       world.clearance(want, RIG.clear, mine, pushed);
       offset.add(pushed.sub(want));
       want.add(pushed);
