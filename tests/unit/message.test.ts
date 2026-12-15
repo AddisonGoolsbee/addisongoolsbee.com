@@ -27,13 +27,21 @@ describe("the shared message", () => {
 
 describe("a queued find", () => {
   beforeEach(() => void vi.useFakeTimers());
-  afterEach(() => void vi.useRealTimers());
+  afterEach(() => {
+    vi.advanceTimersByTime(10_000);
+    vi.useRealTimers();
+  });
+
+  const plant = { id: "high-five-25", name: "Clappy Plant" };
+  const settle = async (ms: number) => {
+    await Promise.resolve();
+    vi.advanceTimersByTime(ms);
+  };
 
   it("waits for the message on screen, even one shown later in the same moment, then shows for its own time", async () => {
-    queueFinds(["Speed Clapper"], 1000);
+    queueFinds([{ id: "high-five-1600", name: "Speed Clapper" }], 1000);
     showSecretMessage("Next thing at 6,400.", 4000);
-    await Promise.resolve();
-    vi.advanceTimersByTime(4000);
+    await settle(4000);
     expect([message(), messageVisible()]).toEqual(["Next thing at 6,400.", false]);
     vi.advanceTimersByTime(300);
     expect([message(), messageVisible()]).toEqual(["Speed Clapper", true]);
@@ -41,28 +49,51 @@ describe("a queued find", () => {
     expect(message()).toBe("");
   });
 
-  it("is left out when the reward line on screen already names it, and the rest still show", async () => {
-    queueFinds(["Clappy Plant"], 1000);
+  it("still gets its line when the sentence on screen happens to use its name", async () => {
+    queueFinds([plant], 1000);
+    showSecretMessage("the plant looks clappy today", 4000);
+    await settle(4300);
+    expect([message(), messageVisible()]).toEqual(["Clappy Plant", true]);
+    vi.advanceTimersByTime(1300);
+    queueFinds([plant], 1000);
     showSecretMessage("You got the Clappy Plant", 4000);
-    await Promise.resolve();
-    vi.advanceTimersByTime(4300);
+    await settle(4300);
+    expect([message(), messageVisible()]).toEqual(["Clappy Plant", true]);
+  });
+
+  it("is left out only when the line on screen declares its id, and the rest still show", async () => {
+    queueFinds([plant], 1000);
+    showSecretMessage("You got the Clappy Plant", 4000, [plant.id]);
+    await settle(4300);
     expect([message(), messageVisible()]).toEqual(["", false]);
-    queueFinds(["6,400 Claps", "Auto Clapper"], 1000);
-    showSecretMessage("You got the Auto Clapper", 4000);
-    await Promise.resolve();
-    vi.advanceTimersByTime(4300);
+    queueFinds(
+      [
+        { id: "high-five-6400", name: "6,400 Claps" },
+        { id: "auto-clapper", name: "Auto Clapper" },
+      ],
+      1000,
+    );
+    showSecretMessage("You got the Auto Clapper", 4000, ["auto-clapper"]);
+    await settle(4300);
     expect([message(), messageVisible()]).toEqual(["6,400 Claps", true]);
-    vi.advanceTimersByTime(1300);
-    queueFinds(["Green Thumb"], 1000);
-    showSecretMessage("2 new songs on the jukebox", 4000);
-    await Promise.resolve();
+  });
+
+  it("is skipped only for the line that announced it, not one before or after", async () => {
+    showSecretMessage("You got the Clappy Plant", 4000, [plant.id]);
     vi.advanceTimersByTime(4300);
-    expect(message()).toBe("Green Thumb");
+    queueFinds([plant], 1000);
+    await settle(0);
+    expect(message()).toBe("Clappy Plant");
     vi.advanceTimersByTime(1300);
+    showSecretMessage("You got the Clappy Plant", 4000, [plant.id]);
+    showSecretMessage("Saved. Not that there was anything to save.", 3000, ["shortcut-save"]);
+    queueFinds([plant], 1000);
+    await settle(3300);
+    expect(message()).toBe("Clappy Plant");
   });
 
   it("shows at once when nothing is on screen", async () => {
-    queueFinds(["Pocket Lint"], 1000);
+    queueFinds([{ id: "lint", name: "Pocket Lint" }], 1000);
     await Promise.resolve();
     expect([message(), messageVisible()]).toEqual(["Pocket Lint", true]);
   });

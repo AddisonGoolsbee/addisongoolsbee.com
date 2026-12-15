@@ -24,11 +24,14 @@ export default function Layer() {
     if (!m || !ids.length) return;
     setReveals([]);
     if (ids.includes(m.PAYOFF)) setUniverse(true);
-    const names = ids.filter((id) => id !== m.PAYOFF).map((id) => pocket.item(id)?.name).filter((n): n is string => !!n);
-    if (!names.length) return;
+    const finds = ids.filter((id) => id !== m.PAYOFF).flatMap((id) => {
+      const name = pocket.item(id)?.name;
+      return name ? [{ id, name }] : [];
+    });
+    if (!finds.length) return;
     sounds.reveal();
     setPulse((p) => p + 1);
-    queueFinds(names, 2200);
+    queueFinds(finds, 2200);
   });
 
 

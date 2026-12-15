@@ -16,7 +16,7 @@ export function screenshots() {
   const seen = (e: KeyboardEvent) => {
     if (!isScreenshot(e)) return;
     pocket.unlock(SCREENSHOT);
-    showSecretMessage("Say cheese. I saw that.");
+    showSecretMessage("Say cheese. I saw that.", 3000, [SCREENSHOT]);
   };
   addEventListener("keydown", seen);
   addEventListener("keyup", seen);

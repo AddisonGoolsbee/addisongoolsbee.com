@@ -23,25 +23,27 @@ export interface Rung {
   name: string;
   blurb: string;
   message?: string;
+  announces?: readonly string[];
   reward?: () => void;
 }
 
-const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
+const rung = (count: number, name: string, blurb: string, more: Pick<Rung, "message" | "announces" | "reward"> = {}): Rung => ({ count, id: stepId(count), name, blurb, ...more });
 
 export const JUKEBOX_AT = 100;
 
 export const LADDER: readonly Rung[] = [
-  rung(25, "Clappy Plant", "Twenty five claps grew a plant.", { message: "You got the Clappy Plant" }),
-  rung(JUKEBOX_AT, "Jukebox", "A hundred claps bought the music.", { message: "You got the Jukebox" }),
-  rung(400, "Party mode unlocked", "Four hundred claps got you into the party.", { message: "Party mode unlocked" }),
+  rung(25, "Clappy Plant", "Twenty five claps grew a plant.", { message: "You got the Clappy Plant", announces: [stepId(25)] }),
+  rung(JUKEBOX_AT, "Jukebox", "A hundred claps bought the music.", { message: "You got the Jukebox", announces: [stepId(JUKEBOX_AT)] }),
+  rung(400, "Party mode unlocked", "Four hundred claps got you into the party.", { message: "Party mode unlocked", announces: [stepId(400)] }),
   rung(1600, "Speed Clapper", "Sixteen hundred claps."),
   rung(6400, "6,400 Claps", "Sixty four hundred claps, and a hand to help.", {
     message: "You got the Auto Clapper",
+    announces: [AUTO_CLAPPER],
     reward: () => {
       if (pocket.give(AUTO_CLAPPER)) setAutoClapping(true);
     },
   }),
-  rung(25_600, "Clap Skins", "Twenty five thousand six hundred claps, your way.", { message: "You got Clap Skins", reward: () => revealSkins() }),
+  rung(25_600, "Clap Skins", "Twenty five thousand six hundred claps, your way.", { message: "You got Clap Skins", announces: [stepId(25_600)], reward: () => revealSkins() }),
   rung(RUNGS.complaint, "Noise Complaint", "A hundred and two thousand four hundred claps, and somebody heard."),
   rung(RUNGS.cease, "Cease and Desist", "Four hundred and nine thousand six hundred claps, and now it's legal."),
   // TODO: prizes for the rungs from here up
@@ -123,7 +125,7 @@ function climb(n: number) {
   if (!top) return;
   const next = nextStep(n);
   const line = top.message ?? (next === null ? null : `Next thing at ${next.toLocaleString()}.`);
-  if (line) showSecretMessage(line, 4000);
+  if (line) showSecretMessage(line, 4000, top.announces);
 }
 
 let tokens = BURST;
