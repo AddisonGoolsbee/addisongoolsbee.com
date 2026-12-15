@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BAND, BOLTS, createAirlock, flow, LINE, openedAirlock, refusals, RELIEF_AT, shut, steady, stepAirlock, TURNS, type Airlock, type AirlockEvent, type AirlockNote, type Refusal } from "./airlock";
+import { BAND, BOLTS, EDGE, createAirlock, flow, LINE, openedAirlock, refusals, RELIEF_AT, shut, steady, stepAirlock, TURNS, type Airlock, type AirlockEvent, type AirlockNote, type Refusal } from "./airlock";
 import { Builder, canvasTexture, color } from "./geo";
 import { emberTexture, glowMaterial, meshOf, Puffs, wheelMesh } from "./parts";
 import type { Collider } from "./shell";
@@ -458,7 +458,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       wheelMat.emissive.set("#ffcf3f").multiplyScalar(Math.max(loose * (hooks.calm ? 0.45 : 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(time * 9))), beckon * BECKON.glow));
       bezelMat.emissive.set("#ff2448").multiplyScalar(0.8 * high);
       rimCue.material.opacity = high;
-      bleed = model.state === "open" || model.pressure <= BAND[1] ? 0 : Math.max(high, shut(model) ? HINT : 0);
+      bleed = model.state === "open" || model.pressure <= BAND[1] + EDGE ? 0 : Math.max(high, shut(model) ? HINT : 0);
       const beat = hooks.calm ? 1 : 0.5 + 0.5 * Math.sin(time * (bleed > HINT ? 9 : 4));
       reliefGlow.visible = bleed > 0;
       (reliefGlow.material as THREE.MeshBasicMaterial).opacity = bleed * (hooks.calm ? 0.7 : 0.3 + 0.5 * beat);

@@ -226,6 +226,9 @@ describe("an over refusal points at the relief valve", () => {
     r.view.update(1 / 60, 0.1);
     expect(r.view.relief).toBe(0);
     expect(reliefRing(r.scene).visible).toBe(false);
+    r.set(1.1149, 0);
+    r.view.update(1 / 60, 0.15);
+    expect(r.view.relief).toBe(0);
     r.set(1.12, TURNS);
     r.view.update(1 / 60, 0.2);
     expect(r.view.relief).toBe(0);
