@@ -13,7 +13,6 @@ export const BELL = "service-bell";
 const OWNER = "card-bell";
 const HIT = 90;
 const LAND = 220;
-const REST_STEPS = 36;
 const FLIGHT_MS = 700;
 const LOW = 0.06;
 const LOOSE_MASK = LAYERS.wall | LAYERS.planet | LAYERS.piece;
@@ -62,7 +61,7 @@ export const ring = (strength: number) =>
 export default function Bell() {
   let el: HTMLDivElement | undefined;
   const [spot, setSpot] = createSignal<ReturnType<typeof bellSpot> | null>(null);
-  const [loose, setLoose] = createSignal(false);
+  const [loose, setLoose] = createSignal(pocket.dropped(BELL));
   const [flying, setFlying] = createSignal(false);
   const [ding, setDing] = createSignal(0);
   const [view, setView] = createSignal<BellView>();
@@ -70,7 +69,8 @@ export default function Bell() {
   let held = false;
   let loading = false;
   let gone = false;
-  let rest = 0;
+  let fallen = loose();
+  const [waiting, setWaiting] = createSignal(fallen);
   let lastRing = 0;
   let was = { x: 0, y: 0 };
   let pose = { x: 0, y: 0, a: 0 };
@@ -78,7 +78,7 @@ export default function Bell() {
   const card = () => document.querySelector<HTMLElement>('[data-testid="blurb"]');
   const measure = () => {
     const c = card();
-    if (!c || loose()) return;
+    if (!c || (loose() && !fallen)) return;
     const r = c.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const next = bellSpot(r);
@@ -190,6 +190,12 @@ export default function Bell() {
     const make = () => {
       const s = spot();
       if (!s || taken()) return;
+      if (fallen) {
+        if (card()?.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity)) return;
+        fallen = false;
+        pose = { x: s.x, y: window.innerHeight - s.size * (0.34 + LOW), a: 0 };
+        setWaiting(false);
+      }
       const at = loose() ? pose : s;
       const b = Bodies.rectangle(at.x, at.y + s.size * LOW, s.size * 0.9, s.size * 0.68, { chamfer: { radius: s.size * 0.18 }, restitution: 0.35, friction: 0.6, density: 0.002 });
       Body.setStatic(b, true);
@@ -214,17 +220,16 @@ export default function Bell() {
         lastRing = now;
         chime(jolt / 2600, side);
       }
-      rest = body.body.speed < 0.25 && Math.abs(body.body.angularVelocity) < 0.01 ? rest + 1 : 0;
-      if (rest >= REST_STEPS) collect();
     });
     const offFrame = stage.onFrame(() => {
       place();
-      return !!body && loose();
+      return !!body && loose() && !body.body.isSleeping;
     });
     const offHit = stage.onCollide(OWNER, (c) => {
       if (loose() || c.other.layer !== "moon" || c.speed < HIT) return;
       chime(c.speed / 1500, Math.sign(c.self.body.position.x - c.other.body.position.x));
       setLoose(true);
+      pocket.drop(BELL);
       show();
       held = true;
       void acquireStage(OWNER);
@@ -243,10 +248,14 @@ export default function Bell() {
     let raf = 0;
     const watch = () => {
       if (!partyModeActive()) measure();
-      if (moonFree() || card()?.style.visibility === "hidden") show();
-      if (!loose() && !taken()) raf = requestAnimationFrame(watch);
+      if (loose() || moonFree() || card()?.style.visibility === "hidden") show();
+      if ((!loose() || fallen) && !taken()) raf = requestAnimationFrame(watch);
     };
     watch();
+    if (loose() && !taken()) {
+      held = true;
+      void acquireStage(OWNER);
+    }
     const leave = joinStage(join);
     onCleanup(() => {
       gone = true;
@@ -272,7 +281,7 @@ export default function Bell() {
           aria-label={loose() ? "A bell" : undefined}
           onClick={collect}
           class="fixed"
-          classList={{ "z-[590]": !loose(), "z-[610]": loose() && !flying(), "z-[2450]": flying(), "pointer-events-none": !loose() || flying(), "cursor-pointer": loose() && !flying(), invisible: !loose() && partyModeActive() }}
+          classList={{ "z-[590]": !loose(), "z-[610]": loose() && !flying(), "z-[2450]": flying(), "pointer-events-none": !loose() || flying(), "cursor-pointer": loose() && !flying(), invisible: (!loose() && partyModeActive()) || waiting() }}
           style={{ left: `${s().x - s().size / 2}px`, top: `${s().y - s().size / 2}px`, width: `${s().size}px`, height: `${s().size}px` }}
         />
       )}
