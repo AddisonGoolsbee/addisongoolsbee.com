@@ -11,7 +11,7 @@ import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { on } from "../../src/worlds/galaxy/kit/place";
 import { CLOCK, TOWER } from "../../src/worlds/galaxy/planets/tick";
 import { TICK } from "../../src/worlds/galaxy/layout";
-import { face, flag, leap, pound, run, setup, stand, until, walk, type S } from "./galaxy-c-kit";
+import { face, flag, leap, pound, run, setup, stand, tick, until, walk, type S } from "./galaxy-c-kit";
 
 const height = (s: S) => s.character.feet.clone().sub(TOWER.top.at).dot(TOWER.axis) + CLOCK.height;
 
@@ -49,6 +49,17 @@ describe("Tick", () => {
     expect(height(s)).toBeGreaterThan(CLOCK.gallery - 0.2);
     until(s, opened + TOWER.window.stairs + 0.2);
     expect(flag(s, "tickStairs")).toBe(false);
+  });
+
+  it("leaves at least 3 s of the stairs window after the fastest keyboard climb from the pound to the top stair", () => {
+    const s = setup();
+    const fastest = climb(s, [0, 1, 2, 3].map((to) => ({ to, run: true, delay: to ? 0.1 : 0, hold: 0.1, stop: to === 0 || to === 2 ? 0.6 : 0 })));
+    const plain = climb(s, [0, 1, 2, 3].map((to) => ({ to, run: false, delay: 0.25, hold: 0.45, stop: 0 })));
+    console.log(`stairs climb, s: fastest ${fastest?.toFixed(2)}, plain ${plain?.toFixed(2)}, window ${TOWER.window.stairs}`);
+    expect(fastest).not.toBeNull();
+    expect(plain).not.toBeNull();
+    expect(TOWER.window.stairs - fastest!).toBeGreaterThanOrEqual(3);
+    expect(TOWER.window.stairs - plain!).toBeGreaterThanOrEqual(3);
   });
 
   it("can't reach the gallery or the crown with a high jump", () => {
@@ -199,6 +210,35 @@ describe("loose things in hand's reach", () => {
     }
   });
 });
+
+type Hop = { to: number; run: boolean; delay: number; hold: number; stop: number };
+
+function climb(s: S, route: Hop[]) {
+  s.runtime.resetPlanet("tick");
+  stand(s, "tick", TOWER.button, 0.5);
+  run(s, 0.2, { jump: true });
+  tick(s, { crouch: true });
+  for (let i = 0; i < 120 && !flag(s, "tickStairs"); i++) tick(s);
+  if (!flag(s, "tickStairs")) return null;
+  const opened = s.runtime.t;
+  for (const p of route) {
+    const f = TOWER.stairs[p.to];
+    let away = false;
+    let landed = false;
+    for (let i = 0, t = 0; i < 4 * 60 && !landed; i++, t += 1 / 60) {
+      if (!s.character.grounded) away = true;
+      if (away && s.character.grounded && s.character.ground?.body?.name === `tick-stair-${p.to}`) landed = true;
+      else if (s.runtime.dying || (away && s.character.grounded && t > p.delay + 0.3)) return null;
+      else {
+        face(s, f.at);
+        const flat = f.at.clone().sub(s.character.feet).projectOnPlane(s.character.up).length();
+        tick(s, { z: p.stop && t >= p.delay && flat < p.stop ? 0 : 1, run: p.run, jump: t >= p.delay && t < p.delay + p.hold });
+      }
+    }
+    if (!landed) return null;
+  }
+  return s.runtime.t - opened;
+}
 
 function offset0(p: Vector3, out: number) {
   return p.clone().addScaledVector(TOWER.axis, -CLOCK.gallery).addScaledVector(TOWER.frame.ex, out).sub(TICK.center).setLength(TICK.radius).add(TICK.center);

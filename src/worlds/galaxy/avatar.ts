@@ -1,9 +1,17 @@
 import { AdditiveBlending, DataTexture, LinearFilter, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Object3D } from "three";
 import { frameQuaternion, type CharacterController, type MoveEvent, type Moves } from "../../engine/physics3d";
-import { color, faceted, paint, withOutline } from "../../engine/style";
+import { color, fader, faceted, paint, withOutline } from "../../engine/style";
 import type { Kit } from "./kit/art";
 
 const quiet = (root: Object3D) => root.traverse((o) => ((o as Mesh).raycast = () => {}));
+
+export const GHOST = { opacity: 0.3, ease: 0.15 };
+const SHELL: [number, number, number, number][] = [
+  [0, 0.62, 0, 0.47],
+  [0, 1.02, 0.04, 0.3],
+  [0, 0.08, -0.02, 0.2],
+  [0, 1.62, 0.34, 0.12],
+];
 
 function softDisc(size = 32) {
   const data = new Uint8Array(size * size * 4);
@@ -64,6 +72,11 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
   scarf.position.set(0.12, 0.92, 0.3);
   pose.add(body, hood, visor, eyes, stick, lamp, glow, scarf, ...feet);
   quiet(root);
+  const see = fader(root);
+  let ghost = 0;
+  const shell = SHELL.map(([x, y, z, r]) => ({ local: new Vector3(x, y, z), at: new Vector3(), r }));
+  const seg = new Vector3();
+  const rel = new Vector3();
 
   const facing = character.heading();
   const upS = character.up.clone();
@@ -138,10 +151,34 @@ export function createAvatar(kit: Kit, character: CharacterController, moves: Mo
 
   const lampAt = (out = new Vector3()) => lamp.getWorldPosition(out);
 
+  const covers = (from: Vector3, to: Vector3) => {
+    const length = seg.copy(to).sub(from).length();
+    if (length < 1e-6) return false;
+    seg.divideScalar(length);
+    for (const s of shell) {
+      const along = Math.min(length, Math.max(0, rel.copy(s.at).sub(from).dot(seg)));
+      if (rel.addScaledVector(seg, -along).lengthSq() < s.r * s.r) return true;
+    }
+    return false;
+  };
+
+  const fade = (dt: number, from: Vector3, targets: (Vector3 | null)[]) => {
+    root.updateMatrixWorld(true);
+    for (const s of shell) pose.localToWorld(s.at.copy(s.local));
+    const hidden = root.visible && targets.some((t) => !!t && covers(from, t));
+    const goal = hidden ? 1 : 0;
+    ghost = reduced ? goal : ghost + Math.sign(goal - ghost) * Math.min(Math.abs(goal - ghost), dt / GHOST.ease);
+    see.set(1 - (1 - GHOST.opacity) * ghost * ghost * (3 - 2 * ghost));
+  };
+
   return {
     root,
     update,
+    fade,
     lampAt,
+    get opacity() {
+      return see.opacity;
+    },
     get facing() {
       return facing;
     },

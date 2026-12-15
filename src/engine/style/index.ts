@@ -118,8 +118,9 @@ void main() {
 
 const OUTLINE_FRAG = `
 uniform vec3 uColor;
+uniform float uOpacity;
 void main() {
-  gl_FragColor = vec4(uColor, 1.0);
+  gl_FragColor = vec4(uColor, uOpacity);
   #include <colorspace_fragment>
 }`;
 
@@ -127,7 +128,7 @@ let inkMaterial: Material | null = null;
 
 function outlineMaterial() {
   inkMaterial ??= new ShaderMaterial({
-    uniforms: { uWidth: { value: 0.012 }, uColor: { value: color("ink") } },
+    uniforms: { uWidth: { value: 0.012 }, uColor: { value: color("ink") }, uOpacity: { value: 1 } },
     vertexShader: OUTLINE_VERT,
     fragmentShader: OUTLINE_FRAG,
     side: BackSide,
@@ -201,6 +202,37 @@ export function fit(renderer: WebGLRenderer, camera: PerspectiveCamera, el: HTML
   camera.aspect = w / h;
   camera.fov = fov === undefined ? viewFov(camera.aspect) : widenFov(fov, camera.aspect);
   camera.updateProjectionMatrix();
+}
+
+export function fader(root: Object3D) {
+  const own = new Map<Material, Material>();
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.material || Array.isArray(m.material)) return;
+    let mine = own.get(m.material);
+    if (!mine) own.set(m.material, (mine = m.material.clone()));
+    m.material = mine;
+  });
+  const parts = [...own.values()].map((m) => ({ m, opacity: m.opacity, transparent: m.transparent, uniform: (m as ShaderMaterial).uniforms?.uOpacity }));
+  let level = 1;
+  return {
+    get opacity() {
+      return level;
+    },
+    set(opacity: number) {
+      if (opacity === level) return;
+      level = opacity;
+      for (const p of parts) {
+        const transparent = p.transparent || opacity < 1;
+        if (p.m.transparent !== transparent) {
+          p.m.transparent = transparent;
+          p.m.needsUpdate = true;
+        }
+        if (p.uniform) p.uniform.value = opacity;
+        else p.m.opacity = p.opacity * opacity;
+      }
+    },
+  };
 }
 
 export function disposeTree(root: Object3D) {
