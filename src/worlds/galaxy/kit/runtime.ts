@@ -59,6 +59,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   const { world, character, moves, kit } = o;
   const owner = new Map<Zone, string>();
   const spots = new Map<string, Spot & { planet: string }>();
+  const faces = new Map<Spot, Vector3>();
   const blooms: (Bloom & { view: ReturnType<typeof bloomMesh>; press: number; under: boolean })[] = [];
   const beacons: (Beacon & { view: ReturnType<typeof beaconMesh>; glow: number })[] = [];
   const glints: (Glint & { mesh: Mesh; taken: boolean })[] = [];
@@ -133,8 +134,9 @@ export function* buildRuntime(o: RuntimeOptions) {
         spots.set(`${planet.id}:${id}`, s);
         return s;
       },
-      arrival(spot) {
+      arrival(spot, face) {
         spots.set(planet.id, Object.assign(spot, { planet: planet.id }));
+        if (face) faces.set(spot, face.clone());
       },
       bloom(def) {
         const tint = def.tint ?? "seafoam";
@@ -297,8 +299,14 @@ export function* buildRuntime(o: RuntimeOptions) {
     if (was !== !!to) o.onCue?.(!!to);
   };
 
+  const turnTo = (spot: Spot) => {
+    const face = faces.get(spot);
+    if (face) character.forward.copy(face).sub(character.feet).projectOnPlane(character.up).normalize().applyAxisAngle(character.up, -character.yaw);
+  };
+
   const land = (spot: Spot) => {
     character.teleport(spot.at.clone().addScaledVector(spot.up, 0.05), spot.up);
+    turnTo(spot);
     moves.reset();
     current = ownerAt(character.body.position);
     lostT = 0;
@@ -383,6 +391,7 @@ export function* buildRuntime(o: RuntimeOptions) {
           const v = character.body.velocity;
           const down = Math.min(0, v.dot(to.up));
           v.copy(to.up).multiplyScalar(down);
+          turnTo(to);
         }
         flight = null;
       }
