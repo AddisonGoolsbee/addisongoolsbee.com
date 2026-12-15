@@ -1,5 +1,5 @@
 import type { Group, Object3D, Quaternion, Vector3 } from "three";
-import type { Body, BodyOptions, CharacterController, Moves, Shape, TriMesh, World, Zone } from "../../../engine/physics3d";
+import type { Body, BodyOptions, CharacterController, Moves, Shape, ThrowTarget, TriMesh, World, Zone } from "../../../engine/physics3d";
 import type { Interact, Target } from "../../../engine/interact";
 import type { Jug } from "../../../engine/props/jug";
 import type { Look } from "../../../engine/look";
@@ -110,6 +110,7 @@ export interface Builder {
   hazard(h: Omit<Hazard, "planet" | "id"> & { id?: string }): void;
   jug(spot: Spot, fill: number, capped?: boolean): Jug;
   target(t: Target): void;
+  throwTarget(t: ThrowTarget): void;
   find(item: string, label: string, object: Object3D, spot: Spot): void;
   loose(body: Body, object: Object3D, label: string): void;
   bouncy(body: Body, speed: number): void;

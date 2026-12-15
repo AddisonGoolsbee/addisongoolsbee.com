@@ -144,6 +144,28 @@ export function probe(z: Zone, p: Vector3, out: Vector3): number {
 }
 
 const scratch = new Vector3();
+const mid = new Vector3();
+
+function reach(z: Zone, p: Vector3) {
+  switch (z.kind) {
+    case "sphere":
+      return p.distanceTo(z.center) - z.radius - z.range;
+    case "shell":
+      return p.distanceTo(z.center) - z.radius - SHELL_SKIN;
+    case "cylinder":
+      return p.distanceTo(mid.lerpVectors(z.from, z.to, 0.5)) - z.from.distanceTo(z.to) / 2 - z.radius - z.range;
+    case "box":
+      return p.distanceTo(z.center) - z.half.length() - z.range;
+    default:
+      return z.region ? z.region.distanceToPoint(p) : -Infinity;
+  }
+}
+
+export function zonesNear(zones: readonly Zone[], p: Vector3, radius: number, out: Zone[] = []) {
+  out.length = 0;
+  for (const z of zones) if (reach(z, p) <= radius && (!z.region || z.region.distanceToPoint(p) <= radius)) out.push(z);
+  return out;
+}
 
 export function resolve(zones: readonly Zone[], p: Vector3, out: Vector3): Zone | null {
   let best: Zone | null = null;

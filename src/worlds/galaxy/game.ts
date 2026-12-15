@@ -1,6 +1,6 @@
 import { Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Scene, Sphere, Vector3, type InstancedMesh, type Object3D } from "three";
 import type { Handoff } from "../../engine/handoff";
-import { CharacterController, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
+import { CharacterController, GRAB, Grabber, Moves, World, frameQuaternion, solveLaunch, type Body, type MoveInput } from "../../engine/physics3d";
 import { absolute, frameOf, relative, type EdgeId, type Pose, type Relative, type V3 } from "../../engine/portals";
 import type { Interact } from "../../engine/interact";
 import type { Cold, Entry, Place, PlaceContext } from "../../engine/realm";
@@ -21,6 +21,7 @@ import { createRig } from "./rig";
 import { load, loadHere, store, storeHere } from "./save";
 import { growSights } from "./sights";
 import { createSound } from "./sound";
+import { createArcView, createThrowAim } from "./throw";
 
 export const PLAYER = { speed: 5.6, sprint: 1.5, jump: 7.8, air: 0.42 };
 
@@ -183,6 +184,9 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   avatar.root.traverse((o) => (o.raycast = () => undefined));
   scene.add(avatar.root);
   const rig = createRig(camera, character, world, look);
+  const throwAim = createThrowAim(world, character, grabber, runtime.throwTargets);
+  const arcView = createArcView();
+  scene.add(arcView.group);
   yield;
 
   const offMoves = moves.on((e) => {
@@ -390,7 +394,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     moves.input(input);
     character.yaw = look.yaw;
     character.pitch = look.pitch;
-    if (grabber.held) grabber.aim(aim.position, aimWith());
+    if (grabber.held) grabber.aim(holdEye, aimWith());
     world.step(dt);
     if (pin) {
       character.body.position.copy(pin);
@@ -407,9 +411,18 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
   const eyeView = new Quaternion();
   const from = new Vector3();
   const toEye = new Vector3();
+  const holdEye = new Vector3();
+  const base = new Vector3();
+  const throwDir = new Vector3();
+  const throwing = () => !!grabber.held && mode === "play" && !runtime.flying && !ride && !runtime.dying;
+  const aimThrow = (fresh = false) => {
+    throwDir.copy(aim.position).addScaledVector(aimWith(), grabber.distance + GRAB.lead).sub(holdEye).normalize();
+    return throwAim.plan(camera.position, aimWith(), throwDir, character.up, fresh);
+  };
   const place = (dt: number, snap = false) => {
     const portrait = camera.aspect < 1;
-    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying: !!runtime.flying || !!ride || mode === "arrive", sprinting: character.sprinting, reduced, snap });
+    const flying = !!runtime.flying || !!ride || mode === "arrive";
+    rig.update(dt, { alpha: world.alpha, fov: portrait ? 78 : 62, flying, sprinting: character.sprinting, reduced, snap, shoulder: throwing() });
     character.eye(world.alpha, eyeAt);
     if (blend >= 0) {
       blend += dt;
@@ -427,11 +440,15 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     }
     camera.updateMatrixWorld();
     aim.position.copy(camera.position).addScaledVector(aimWith(), Math.max(0, toEye.copy(eyeAt).sub(camera.position).dot(aimWith())));
+    base.subVectors(camera.position, rig.offset);
+    holdEye.copy(base).addScaledVector(aimWith(), Math.max(0, toEye.copy(eyeAt).sub(base).dot(aimWith())));
     aim.quaternion.copy(camera.quaternion);
     aim.fov = camera.fov;
     aim.aspect = camera.aspect;
     aim.updateProjectionMatrix();
     aim.updateMatrixWorld();
+    if (throwing()) aimThrow();
+    arcView.show(throwing() ? throwAim : null);
     avatar.update(dt, world.alpha);
     avatar.root.visible = camera.position.distanceTo(eyeAt) > (blend >= 0 || homing !== null || shrink !== null ? 2 : 1.1);
     runtime.frame(dt, camera.position);
@@ -452,6 +469,9 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     grabber,
     get mode() {
       return mode;
+    },
+    get throwLock() {
+      return throwing() && !!throwAim.locked;
     },
     get deaths() {
       return deaths;
@@ -574,7 +594,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     feet: () => character.feet,
     intercept(source) {
       if (!grabber.held) return false;
-      if (source !== "key") grabber.throw(aimWith().clone(), character.up);
+      if (source !== "key") grabber.throw(throwDir, character.up, aimThrow(true) ?? undefined);
       return true;
     },
     enter,
@@ -649,6 +669,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       offMoves();
       runtime.dispose();
       avatar.dispose();
+      arcView.dispose();
       grabber.release();
       moves.dispose();
       character.dispose();

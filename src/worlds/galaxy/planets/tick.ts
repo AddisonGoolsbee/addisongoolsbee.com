@@ -139,6 +139,7 @@ export const tick: Planet = {
       }),
     );
     const weigh = plate(b, dark, TOWER.wallPlate, CLOCK.plate, CLOCK.rim, "gold");
+    b.throwTarget({ at: TOWER.wallPlate.at.clone(), up: TOWER.wallPlate.up.clone(), radius: CLOCK.plate - 0.3 });
     const wallGate = gate(b, dark, {
       window: TOWER.window.wall,
       tint: "gold",

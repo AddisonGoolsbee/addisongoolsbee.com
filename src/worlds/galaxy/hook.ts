@@ -16,6 +16,7 @@ export interface HookOptions {
   camera: PerspectiveCamera;
   grabber: Grabber;
   readonly mode: string;
+  readonly throwLock: boolean;
   readonly deaths: number;
   readonly arrival: (Relative & { edge: EdgeId; wick: number }) | null;
   flown: string[];
@@ -230,6 +231,7 @@ export function createHook(o: HookOptions) {
       glints: o.glints.size,
       deaths: o.deaths,
       held: o.grabber.held?.name ?? "",
+      throwLock: o.throwLock,
       pos: character.feet.toArray().map(r1).join(" "),
       events: drained + o.events.length,
       pieces: runtime.pieces.filter((p) => p.finished).map((p) => p.id).sort().join(" "),
