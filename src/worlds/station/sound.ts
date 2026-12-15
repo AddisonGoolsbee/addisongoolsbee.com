@@ -22,10 +22,15 @@ export type Cue =
   | "purr"
   | "beep"
   | "spin"
-  | "launch";
+  | "launch"
+  | "over"
+  | "under"
+  | "open";
 
 export const TAPE = { steps: [0, 4, 7, 9, 7, 4, 2, 4, 0], gap: 0.26, lean: 0.003 };
 export const LEVEL = 0.3;
+export const AFTER_DENY = 0.3;
+export const AFTER_PRESSURE = 0.45;
 
 export const TRIM: Record<Cue, number> = {
   click: 14.5,
@@ -49,6 +54,9 @@ export const TRIM: Record<Cue, number> = {
   beep: 15.2,
   spin: 10.8,
   launch: 7.3,
+  over: 11.3,
+  under: 8.1,
+  open: 16.2,
 };
 
 export class StationSound {
@@ -60,6 +68,7 @@ export class StationSound {
   private out!: AudioNode;
   private audio = createWorldAudio();
   private sources: AudioScheduledSourceNode[] = [];
+  private pressureAt = -1;
 
   get awake() {
     return this.ctx !== null;
@@ -152,7 +161,7 @@ export class StationSound {
     return g;
   }
 
-  private burst(type: BiquadFilterType, freq: number, q: number, peak: number, decay: number, delay = 0, sweep?: number) {
+  private burst(type: BiquadFilterType, freq: number, q: number, peak: number, decay: number, delay = 0, sweep?: number, attack = 0.004) {
     const ctx = this.ctx!;
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
@@ -162,8 +171,8 @@ export class StationSound {
     f.frequency.setValueAtTime(freq, t);
     if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + decay);
     f.Q.value = q;
-    src.connect(f).connect(this.env(t, peak, 0.004, decay));
-    src.start(t, Math.random(), decay + 0.1);
+    src.connect(f).connect(this.env(t, peak, attack, decay));
+    src.start(t, Math.random(), attack + decay + 0.1);
   }
 
   private tone(type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.006) {
@@ -188,6 +197,9 @@ export class StationSound {
     trim.connect(placed);
     this.out = trim;
     const s = Math.max(0.05, Math.min(1.5, strength));
+    const now = this.ctx.currentTime;
+    const after = AFTER_DENY + (cue === "open" && this.pressureAt === now ? AFTER_PRESSURE : 0);
+    if (cue === "over" || cue === "under") this.pressureAt = now;
     switch (cue) {
       case "click":
         this.burst("highpass", 2600, 1, 0.12, 0.03);
@@ -265,6 +277,18 @@ export class StationSound {
       case "launch":
         this.burst("lowpass", 1200, 0.8, 0.7, 2.4, 0, 120);
         this.tone("sawtooth", 70, 30, 0.12, 2.2, 0, 0.3);
+        break;
+      case "over":
+        this.burst("bandpass", 2600, 4, 0.3, 0.2, after, 5200, 0.22);
+        this.tone("sine", 1150, 1750, 0.05, 0.16, after, 0.2);
+        break;
+      case "under":
+        this.tone("triangle", 300, 170, 0.22, 0.32, after, 0.03);
+        this.burst("lowpass", 380, 1, 0.12, 0.2, after);
+        break;
+      case "open":
+        this.burst("bandpass", 700, 1.2, 0.2, 0.42, after, 560, 0.08);
+        for (let i = 0; i < 8; i++) this.burst("bandpass", 640, 2, 0.5 * (1 - i * 0.08), 0.06, after + 0.03 + i * 0.055);
         break;
     }
   }
