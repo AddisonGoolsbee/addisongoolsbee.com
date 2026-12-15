@@ -49,8 +49,9 @@ export class Controls {
     if (on) this.jumpTapped = true;
   }
 
-  press(code: string, down: boolean) {
+  press(code: string, down: boolean, repeat = false) {
     if (!(code in MOVE_KEYS) && code !== "Space" && code !== CROUCH && !RUN.has(code)) return false;
+    if (down && repeat && this.held.has(code)) return true;
     if (down) {
       if (code === "Space" && !this.held.has(code)) jumpers.forEach((fn) => fn());
       this.held.add(code);

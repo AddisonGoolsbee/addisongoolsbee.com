@@ -150,7 +150,7 @@ export function bindLook(el: HTMLElement, look: Look, o: BindOptions = {}): Look
     if (!o.controls || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     const down = e.type === "keydown";
     if (down && off()) return;
-    if (o.controls.press(e.code, down)) e.preventDefault();
+    if (o.controls.press(e.code, down, e.repeat)) e.preventDefault();
     if (down && isMoveKey(e.code) && !touched()) lock();
   };
 
