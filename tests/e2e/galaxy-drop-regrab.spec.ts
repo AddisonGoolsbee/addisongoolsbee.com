@@ -31,7 +31,7 @@ test("a tiny planet dropped with Q picks up again with a click once its name sho
   await probe(page, (g) => g.start("tick"));
   await wait(page, 0.8);
   const home = (await page.evaluate(async () => {
-    const m = await import(/* @vite-ignore */ "/src/worlds/galaxy/planets/tick.ts");
+    const m = (await import("/src/worlds/galaxy/planets/tick.ts" as string)) as typeof import("../../src/worlds/galaxy/planets/tick");
     const s = m.TOWER.tiny[2];
     return s.at.clone().addScaledVector(s.up, 0.32).toArray();
   })) as P;
