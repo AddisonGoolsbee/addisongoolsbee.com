@@ -140,10 +140,10 @@ export function createMoonRenderer(canvas: HTMLCanvasElement, meshes: Mesh[], re
     },
     set: upload,
     destroy() {
-      for (const { vao, buffers } of slots) {
+      slots.forEach(({ vao, buffers }) => {
         buffers.forEach((b) => gl.deleteBuffer(b));
         gl.deleteVertexArray(vao);
-      }
+      });
       gl.deleteProgram(prog);
     },
   };

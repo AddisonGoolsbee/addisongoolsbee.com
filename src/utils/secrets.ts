@@ -34,6 +34,7 @@ export interface Secret {
   chain?: true;
   gate?: () => boolean;
   after?: string;
+  quiet?: true;
   onUnlock: () => void;
 }
 
@@ -549,6 +550,12 @@ export const secrets: Secret[] = [
     onUnlock: WORDS["speed-clapper"],
   },
   {
+    hash: "15b033a6da2231e25dc137018d02da1b97e5581f70d3ef2e5caee00fa76741eb",
+    id: "total-reset",
+    quiet: true,
+    onUnlock: WORDS["total-reset"],
+  },
+  {
     hash: "f64a6c0b04dc6a4db7bc4288b8f99047475f08feac2eb59107e2454e526abb2d",
     id: "super",
     gate: () => everythingElse(),
@@ -558,4 +565,4 @@ export const secrets: Secret[] = [
 ];
 
 const UNCOUNTED = new Set(["super", "speed-clapper"]);
-export const everythingElse = () => secrets.every((s) => UNCOUNTED.has(s.id) || pocket.found(wordUnlock(s.id)));
+export const everythingElse = () => secrets.every((s) => s.quiet || UNCOUNTED.has(s.id) || pocket.found(wordUnlock(s.id)));

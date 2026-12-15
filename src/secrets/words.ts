@@ -68,6 +68,7 @@ export const WORDS: Record<string, () => void> = {
   gnome: flip({ channel: "marks", id: "gnome" }),
   skein: () => void import("./spots/skein").then((m) => m.migrate()),
   "speed-clapper": () => void import("../features/speedclap/speedClap").then((m) => m.wearSpeedClapper()),
+  "total-reset": () => void import("./spots/TotalReset").then((m) => m.askTotalReset()),
   spectrogram: () => {
     pocket.unlock("party-blob");
     setPartyModeActive(true);
