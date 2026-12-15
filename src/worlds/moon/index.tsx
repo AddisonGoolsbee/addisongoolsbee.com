@@ -43,8 +43,7 @@ const Moon: Component = () => {
     <div ref={root} data-testid="moon-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>
 
       <div class="absolute inset-x-0 top-[40%] flex flex-col items-center pointer-events-none transition-opacity duration-500" style={{ opacity: title() ? 1 : 0 }}>
-        <h1 class="text-6xl sm:text-8xl font-semibold tracking-tight text-moonlit motion-safe:animate-pop-in drop-shadow-[0_6px_30px_rgba(150,170,255,0.45)]">the moon</h1>
-        <p class="mt-2 text-lg sm:text-xl text-starlight/70 motion-safe:animate-fade-in">population: you</p>
+        <p class="mt-[4.25rem] sm:mt-[6.5rem] text-lg sm:text-xl text-starlight/70 motion-safe:animate-fade-in">population: you</p>
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>
