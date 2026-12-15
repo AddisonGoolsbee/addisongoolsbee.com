@@ -1,4 +1,4 @@
-import { test, expect } from "../support/fixtures";
+import { test, expect, HIGH_FIVES_AFTER, HIGH_FIVES_BEFORE } from "../support/fixtures";
 import { blurb, changelog, nameEl, navButton, openHome, portraits, waitForEntrance } from "../support/site";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -29,10 +29,18 @@ test("puts the name on its own line below 'My name is'", async ({ page }) => {
   expect(name.y).toBeGreaterThan(intro.y + 5);
 });
 
+const asSpeedClapper = () => {
+  if (localStorage.getItem("high-fives") !== null) return;
+  localStorage.setItem("high-fives", "1600");
+  localStorage.setItem("high-fives-seal", ((1600 + 1) * 7919).toString(36));
+  localStorage.setItem("pocket", JSON.stringify({ v: 1, items: [], found: ["high-five-25", "high-five-100", "high-five-400", "high-five-1600"], held: null }));
+};
+
 for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [414, 896]]) {
-  test(`at ${width}x${height} the blurb's more chevron sits on bare paper, never over a word`, async ({ page }) => {
+  test(`at ${width}x${height} the Speed Clapper's more chevron sits on bare paper, never over a word`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await openHome(page);
+    await page.addInitScript(asSpeedClapper);
+    await openHome(page, "/", "Speed Clapper");
     await waitForEntrance(page);
     await page.locator(".blurb-scroll").evaluate((box) => {
       const b = box.querySelector("[data-high-five]")!.getBoundingClientRect();
@@ -57,6 +65,38 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [
       return n;
     }, `data:image/png;base64,${png.toString("base64")}`);
     expect(off, "pixels under the chevron that are not bare paper").toBe(0);
+  });
+}
+
+for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932], [480, 854], [540, 720], [600, 960]]) {
+  test(`at ${width}x${height} the Clap button and the global count show without scrolling, before and after a clap`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openHome(page);
+    await waitForEntrance(page);
+    const clap = page.getByRole("button", { name: "Clap", exact: true });
+    const shown = () =>
+      page.evaluate(() => {
+        const box = document.querySelector(".blurb-scroll")!;
+        const fade = box.hasAttribute("data-more") ? 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize) : 0;
+        const { top, bottom } = box.getBoundingClientRect();
+        const count = [...box.querySelectorAll("p")].find((p) => p.textContent!.endsWith("global claps"))!;
+        const inside = (el: Element) => ((r) => r.top >= top && r.bottom <= bottom - fade)(el.getBoundingClientRect());
+        return {
+          overflow: box.hasAttribute("data-more"),
+          chevron: !!document.querySelector("[data-testid=blurb-more]"),
+          button: inside(box.querySelector("[data-high-five]")!),
+          count: inside(count),
+          page: document.documentElement.scrollHeight - innerHeight,
+          card: Math.round(document.querySelector("[data-testid=blurb]")!.getBoundingClientRect().height),
+        };
+      });
+    await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
+    const before = await shown();
+    expect(before).toMatchObject({ overflow: true, chevron: false, button: true, count: true, page: 0 });
+    await clap.tap();
+    await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
+    await expect(page.getByTestId("my-high-fives")).toBeVisible();
+    expect(await shown()).toEqual(before);
   });
 }
 
