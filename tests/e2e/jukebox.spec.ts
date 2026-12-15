@@ -284,17 +284,33 @@ test.describe("with the jukebox", () => {
     await expect(panel(page)).toHaveCount(0);
   });
 
-  test("the recordings' credits are one link away, and read as text", async ({ page }) => {
+  test("the recordings' credits are one link away, on a page a phone can read", async ({ page }) => {
     await openHome(page);
     await jukebox(page).click();
     const link = panel(page).getByRole("link", { name: "Recording credits" });
     await expect(link).toHaveAttribute("target", "_blank");
-    const res = await page.request.get(new URL((await link.getAttribute("href"))!, page.url()).href);
+    const href = new URL((await link.getAttribute("href"))!, page.url()).href;
+    const res = await page.request.get(href);
     expect(res.status()).toBe(200);
-    expect(res.headers()["content-type"]).toContain("text/plain");
+    expect(res.headers()["content-type"]).toContain("text/html");
     const body = await res.text();
-    expect(body).toContain("Laurens Goedhart");
-    expect(body).toContain("creativecommons.org/licenses/by/3.0");
+    for (const fact of ["Laurens Goedhart", "https://creativecommons.org/licenses/by/3.0/", "Gymnopédie", "Frédéric Chopin"]) expect(body).toContain(fact);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(href);
+    await expect(page.getByText("Gymnopédie No. 1, Lent et douloureux")).toBeVisible();
+    const fit = await page.evaluate(() => {
+      const text = [...document.querySelectorAll("p, dt, dd, a")].filter((el) => el.textContent!.trim());
+      return {
+        count: text.length,
+        smallest: Math.min(...text.map((el) => parseFloat(getComputedStyle(el).fontSize))),
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      };
+    });
+    expect(fit.count).toBeGreaterThan(40);
+    expect(fit.smallest).toBeGreaterThanOrEqual(14);
+    expect(fit.scrollWidth).toBeLessThanOrEqual(fit.clientWidth);
   });
 
   test("fits a phone", async ({ page }) => {
