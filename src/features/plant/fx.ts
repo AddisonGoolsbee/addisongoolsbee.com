@@ -92,10 +92,14 @@ export function paperPlane(x: number, y: number, tone: string, calm: boolean) {
   anim.onfinish = () => done(plane);
 }
 
-const NOTE_TONES = [palette.gold, palette.berry, palette.crystal, palette.go, palette.portal];
+const NOTE_TONES = [palette.gold, palette.berry, palette.crystal, palette.moon, palette.portal];
+const EDGE = 12;
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-export function noteMark(x: number, y: number, step: number, calm: boolean) {
-  const tone = NOTE_TONES[step % NOTE_TONES.length];
+export function noteMark(from: number, y: number, step: number, out: 1 | -1, calm: boolean) {
+  const tone = NOTE_TONES[mod(step, NOTE_TONES.length)];
+  const drift = out * (6 + mod(step, 3) * 3);
+  const x = Math.min(window.innerWidth - EDGE - Math.max(0, drift), Math.max(EDGE - Math.min(0, drift), from));
   const note = svg(
     20,
     26,
@@ -107,7 +111,6 @@ export function noteMark(x: number, y: number, step: number, calm: boolean) {
     "plant-note",
   );
   const at = (dx: number, dy: number, s: number, deg: number) => `translate(${x - 10 + dx}px, ${y - 22 + dy}px) rotate(${deg}deg) scale(${s})`;
-  const drift = (step % 2 ? 1 : -1) * (6 + (step % 3) * 3);
   const anim = calm
     ? note.animate([{ transform: at(0, 0, 1, 0), opacity: 0 }, { transform: at(0, 0, 1, 0), opacity: 1, offset: 0.2 }, { transform: at(0, 0, 1, 0), opacity: 0 }], { duration: 900, fill: "forwards" })
     : note.animate(

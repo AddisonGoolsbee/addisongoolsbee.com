@@ -1,6 +1,7 @@
 import { test, expect } from "../support/fixtures";
 import { openHome, secretMessage } from "../support/site";
 import type { Page } from "@playwright/test";
+import { SEEDS } from "../../src/features/plant/mesh";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const plant = (page: Page) => page.getByTestId("plant");
@@ -23,6 +24,35 @@ test("the Clappy Plant shows up at 25 high fives", async ({ page }) => {
   await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveText("You got the Clappy Plant");
   await expect(plant(page)).toHaveAttribute("data-leaves", "0");
   await expect(plant(page)).toHaveAttribute("data-height", "67");
+});
+
+test("the sprout waves its seed leaves once the toast is off it, and a seed leaf tap plays a note and saves the plant's song", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await from(page, 24);
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const canvas = document.querySelector("[data-testid=plant]");
+      if (!canvas?.hasAttribute("data-invited") || "__toastAtInvite" in window) return;
+      const toast = document.querySelector<HTMLElement>("[data-testid=message]");
+      (window as any).__toastAtInvite = toast?.style.opacity === "1" ? toast.textContent : "";
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-invited"] });
+  });
+  await openHome(page);
+  await highFive(page).click();
+  await expect(secretMessage(page).filter({ hasText: "Clappy" })).toHaveText("You got the Clappy Plant");
+  await expect(plant(page)).toHaveAttribute("data-leaves", "0");
+  await expect(plant(page)).toHaveAttribute("data-invited", "2", { timeout: 12_000 });
+  expect(await page.evaluate(() => (window as any).__toastAtInvite)).not.toBe("You got the Clappy Plant");
+  await expect(page.getByTestId("plant-note").first()).toBeAttached();
+  expect(await fired(page)).not.toContain("plant.leaf");
+  await expect(plant(page)).toHaveAttribute("data-acting", "0", { timeout: 8000 });
+  const [x, y] = await point(page, "leaf", SEEDS[0]);
+  await page.mouse.click(x, y);
+  await expect.poll(() => fired(page)).toContain("plant.leaf");
+  await expect(page.getByTestId("plant-note")).toHaveCount(1);
+  await expect(plant(page)).not.toHaveAttribute("data-acting", "0");
+  expect(await page.evaluate(() => (window as any).__jukebox.fresh())).toEqual(["the-plant"]);
+  expect(await claps(page)).toBe("25");
 });
 
 test("a leaf unfurls at its count and is still there after a reload", async ({ page }) => {

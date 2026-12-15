@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLOWER_AT, heightAt, KINDS, leaf, leafAt, leafY, leavesAt, maturity, PLANT_AT, SPECIALS, stemAt } from "../../src/features/plant/model";
-import { eventTris, potMesh, SECTION, sectionTris, tipStart, tipTris } from "../../src/features/plant/mesh";
+import { eventTris, potMesh, SECTION, sectionTris, SEEDS, tipStart, tipTris } from "../../src/features/plant/mesh";
 import { center, pick, toScreen } from "../../src/features/plant/pick";
 
 describe("clappy plant growth", () => {
@@ -154,5 +154,24 @@ describe("clappy plant growth", () => {
     const dry = eventTris(k, h, { grow: 1, open: 1, dew: 0 });
     const wet = eventTris(k, h, { grow: 1, open: 1 });
     expect(wet.count).toBeGreaterThan(dry.count);
+  });
+
+  it("lets a tap find each seed leaf on the sprout, and lifts one out to move on its own", () => {
+    const h = heightAt(PLANT_AT);
+    const view = { x: 300, y: 700, tilt: 0.22, fit: 1 };
+    const sprout = tipTris(tipStart(h), 0, h, new Map());
+    for (const k of SEEDS) {
+      const seed = sprout.hits.find((x) => x.k === k && x.part === "leaf")!;
+      const [x, y] = toScreen(view, seed.pts[2]);
+      expect(pick(sprout.hits, view, x, y)).toBe(seed);
+    }
+    const [a, b] = SEEDS;
+    const without = tipTris(tipStart(h), 0, h, new Map(), 0, null, new Set([a]));
+    expect(without.hits.some((x) => x.k === a)).toBe(false);
+    expect(without.hits.some((x) => x.k === b)).toBe(true);
+    expect(without.count).toBeLessThan(sprout.count);
+    const alone = eventTris(a, h, { grow: 1.2, open: 1, swing: 0.3 });
+    expect(alone.hits.map((x) => [x.k, x.part])).toEqual([[a, "leaf"]]);
+    expect(alone.p.every(Number.isFinite)).toBe(true);
   });
 });
