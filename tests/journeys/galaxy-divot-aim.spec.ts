@@ -154,6 +154,7 @@ for (let n = 1; n <= 5; n++)
     const g = galaxy(page, play);
     await g.open("divot:tee");
     const cups = await g.points<V[]>("/src/worlds/galaxy/planets/divot.ts", "[0, 1, 2].map((i) => mod.cupSpot(i).at)");
+    const disc = await g.points<{ under: V; out: V; up: V }>("/src/worlds/galaxy/planets/divot.ts", "({ under: mod.underDisc().at, out: mod.discRim(3).at, up: mod.DISC.up })");
     await play.look(0, -18, 200);
     const aim = aimer(page, play, cups);
     const log: string[] = [];
@@ -164,10 +165,36 @@ for (let n = 1; n <= 5; n++)
       const ball = vec(d.divotAt);
       const onDisc = d.divotCups.slice(0, 2) === "11";
       if (onDisc && (await hook<Where>(page, "where", ball)).distance > 2.5) {
-        await hook(page, "stand", "divot:disc");
-        await play.sleep(900);
-        const top = (await hook<Where>(page, "where", ball)).distance < 1.6;
-        expect(top, "stood on the disc top by the ball").toBe(true);
+        const along = (s: { up: V }) => s.up.reduce((a, c, i) => a + c * disc.up[i], 0);
+        let sign = 1;
+        const steer = async (p: V) => {
+          for (let i = 0; i < 6; i++) {
+            const w = await hook<Where>(page, "where", p);
+            const a = Math.atan2(w.right, w.ahead);
+            if (Math.abs(a) < 0.06) return;
+            await play.look((sign * a * 180) / Math.PI, 0, 80);
+            await play.sleep(60);
+            const w2 = await hook<Where>(page, "where", p);
+            if (Math.abs(Math.atan2(w2.right, w2.ahead)) > Math.abs(a)) sign = -sign;
+          }
+        };
+        let top = false;
+        for (let route = 0; route < 4 && !top; route++) {
+          const s0 = await g.seen();
+          if (!(along(s0) < -0.5)) {
+            expect(await g.walk(disc.under, { near: 0.4 })).toBe(true);
+            await play.hold("Space", 250);
+            if (!(await g.until((s) => s.grounded && along(s) < -0.9, 5000))) continue;
+          }
+          await steer(disc.out);
+          await page.keyboard.down("KeyW");
+          const rim = await g.until((s) => along(s) > 0.3, 3000);
+          await page.keyboard.up("KeyW");
+          await g.until((s) => s.grounded, 1500);
+          top = !!rim && (await g.walk(ball, { near: 0.9, pulse: 160, maxMs: 15_000 }));
+          console.log(`play ${n} disc route ${route + 1}: on top ${top}`);
+        }
+        expect(top, "walked over the rim onto the top by the ball").toBe(true);
         await play.look(0, -18, 200);
       }
       const far = await hook<Where>(page, "where", ball);

@@ -37,6 +37,8 @@ export const CUPS = [along(TEE, 0.4, 4.6), along(TEE, 2.6, 6)];
 export const discTee = (): Spot => discPoint(DISC.edge + BALL.radius + 0.02, -0.5);
 export const teeSpot = (): Spot => on(C, R + BALL.radius + 0.02, TEE);
 export const signSpot = (): Spot => on(C, R, along(TEE, SIGNPOST.heading, SIGNPOST.metres));
+export const underDisc = (): Spot => on(C, R, DISC.up);
+export const discRim = (beyond: number): Spot => discPoint(-DISC.edge, DISC.half + beyond);
 export const standSpot = (): Spot => on(C, R, along(TEE, 0.4 + Math.PI, 0.7));
 export const cupSpot = (i: number): Spot => (i < CUPS.length ? on(C, R, CUPS[i]) : discPoint(-DISC.edge, DISC.cup));
 export const gateShut = (t: number) => {
@@ -74,7 +76,6 @@ export const divot: Planet = {
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
     b.spot("wick", beside(C, R, HOME, 1.6));
     b.spot("tee", standSpot());
-    b.spot("disc", discPoint(DISC.edge, 0.5));
     const piece = b.piece("divot", "Divot", cupSpot(2));
     const total = CUPS.length + 1;
     const sunk = Array.from({ length: total }, () => false);
