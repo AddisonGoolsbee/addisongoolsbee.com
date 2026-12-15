@@ -1040,6 +1040,9 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
     use(id: string) {
       targets.list.find((x) => x.id === id)?.press?.();
     },
+    airlock(pressure: number, wheel: number) {
+      Object.assign(airlock.model, { pressure, wheel });
+    },
   };
 
   const api: StationApi = { sound, leaveScope, throwHeld, drop: () => player.grabber.release() };

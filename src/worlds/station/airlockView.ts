@@ -68,6 +68,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const LEVER_REST = 0.4;
 const LEVER_SWING = 1.75;
 const LEVER_TRAVEL = 0.55;
+const LEVER_THROW = 0.3;
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hooks: AirlockHooks) {
@@ -187,10 +188,18 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
   let goal: number | null = null;
   let push = 0;
   let leverTarget: number | null = null;
+  let throwing = false;
   let rattle = 0;
   let kick = 0;
   const wheelTap = tapper(0.02);
   const leverTap = tapper(0.01);
+  const pullLever = () => {
+    if (steady(model)) return void (throwing = true);
+    kick = 0.22;
+    rattle = 0.45;
+    hooks.play("deny");
+    refuse();
+  };
 
   const targets: Target[] = [
     {
@@ -224,10 +233,12 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       label: () => "Lever",
       meshes: [lever],
       enabled: () => model.state !== "open" && model.state !== "unbolting",
+      press: pullLever,
       grip: {
         motion: { kind: "slide", axis: DOWN },
         start: () => {
           leverTap.start();
+          throwing = false;
           leverTarget = model.lever;
         },
         move: (d) => {
@@ -240,12 +251,7 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
         },
         end: () => {
           leverTarget = null;
-          if (!leverTap.tapped()) return;
-          kick = 0.22;
-          if (steady(model)) return;
-          rattle = 0.45;
-          hooks.play("deny");
-          refuse();
+          if (leverTap.tapped()) pullLever();
         },
       },
     },
@@ -338,6 +344,11 @@ export function createAirlockView(scene: THREE.Scene, alreadyOpen: boolean, hook
       const want = grip ?? goal;
       const torque = want === null ? 0 : ((want - model.wheel) * 6 - model.spin) * (1 - Math.exp(-40 * dt)) / dt;
       if (grip === null && goal !== null && Math.abs(goal - model.wheel) < 0.005) goal = null;
+      if (throwing && (model.jammed || model.state === "unbolting" || model.state === "open")) {
+        throwing = false;
+        leverTarget = null;
+      }
+      if (throwing) leverTarget = Math.min(1, model.lever + dt / LEVER_THROW);
       if (model.jammed && leverTarget !== null) leverTarget = model.lever;
       for (const e of stepAirlock(model, { torque, lever: leverTarget }, dt)) onEvent(e);
 

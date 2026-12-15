@@ -251,6 +251,29 @@ describe("an over refusal points at the relief valve", () => {
   }
 });
 
+describe("a click on the lever in the ready state", () => {
+  for (const [how, pull] of [
+    ["click", (r: ReturnType<typeof room>) => r.tapLever()],
+    ["E", (r: ReturnType<typeof room>) => r.target("airlock-lever").press!()],
+  ] as const) {
+    it(`pulls it down and opens the inner door on ${how}, the way a drag does`, () => {
+      const r = room();
+      r.set(1.0, 0);
+      r.view.update(1 / 60, 0);
+      expect(r.view.model.state).toBe("equal");
+      pull(r);
+      r.view.update(1 / 60, 1 / 60);
+      expect(r.view.model.lever).toBeGreaterThan(0);
+      expect(r.view.model.lever).toBeLessThan(1);
+      for (let t = 0; t < 4 && r.view.model.state !== "open"; t += 1 / 60) r.view.update(1 / 60, t);
+      expect(r.view.model.state).toBe("open");
+      expect(r.played.filter((c) => c === "clunk" || c === "bolt" || c === "rumble")).toEqual(["clunk", "bolt", "bolt", "bolt", "bolt", "rumble"]);
+      expect(r.played).not.toContain("deny");
+      expect(r.notes).toEqual([]);
+    });
+  }
+});
+
 describe("the inner door", () => {
   it("is named while it is shut and not once it is open", () => {
     const r = room();
