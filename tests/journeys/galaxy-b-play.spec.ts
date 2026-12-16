@@ -312,7 +312,7 @@ test("gust: vane bloom, windy bridge, crumbling tiles, vent, runway, bellows, su
   );
   const one = (k: string) => p[k] as V;
   const many = (k: string) => p[k] as V[];
-  g.mark(Object.fromEntries(many("marks").map((m, i) => [`gust:c${i}`, m])));
+  g.mark(Object.fromEntries(many("marks").map((m, i) => [`gust:c${i}`, m])), [...many("bridge"), ...many("tiles"), one("rest"), one("landing"), one("summit")]);
   const phase = (t: number) => ((t % 4.4) + 4.4) % 4.4;
   const calmStart = (x: { t: number }) => phase(x.t) > 0.05 && phase(x.t) < 0.4;
   const gusting = (x: { t: number }) => phase(x.t) > 2.8 && phase(x.t) < 3.3;

@@ -35,6 +35,7 @@ export function galaxy(page: Page, play: Player) {
   let turnSign = 0;
   let centers: Record<string, V> | null = null;
   let marks: Record<string, V> = {};
+  let anchors: V[] = [];
   const seen = async () => {
     const s = (await page.evaluate(() => (window as unknown as { __galaxy: { observe(): Seen } }).__galaxy.observe())) as Seen;
     for (const e of s.events) if (e.startsWith("died:")) console.log("event", e, "at", JSON.stringify(s.pos));
@@ -68,8 +69,9 @@ export function galaxy(page: Page, play: Player) {
         [module, expr],
       ) as Promise<T>;
     },
-    mark(m: Record<string, V>) {
+    mark(m: Record<string, V>, fixed: V[] = []) {
       marks = m;
+      anchors = fixed;
     },
     async heading(s: Seen) {
       centers ??= await g.points<Record<string, V>>("/src/worlds/galaxy/planets/index.ts", "Object.fromEntries(mod.PLANETS.map((p) => [p.id, p.center]))");
@@ -88,6 +90,20 @@ export function galaxy(page: Page, play: Player) {
         reach = n;
       }
       if (best) return best;
+      if (anchors.length) {
+        const seenFrom = await page.evaluate((ps) => ps.map((p) => (window as unknown as { __galaxy: { where(p: V): { ahead: number; right: number } } }).__galaxy.where(p)), anchors);
+        for (const [i, at] of anchors.entries()) {
+          const d = flat(sub(at, s.pos), s.up);
+          const n = len(d);
+          if (n < 3 || n < reach) continue;
+          const e1 = scale(d, 1 / n);
+          const e2 = cross(s.up, e1);
+          const f = e1.map((x, j) => (seenFrom[i].ahead * x + seenFrom[i].right * e2[j]) / n) as V;
+          best = scale(f, 1 / len(f));
+          reach = n;
+        }
+        if (best) return best;
+      }
       const before = s.pos;
       await play.hold("KeyW", 220);
       await play.sleep(60);
