@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Group, Vector3 } from "three";
-import { CharacterController, Moves, World, flight, type MoveInput } from "../../src/engine/physics3d";
+import { CharacterController, Moves, World, flight, gravityAt, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
 import { createKit } from "../../src/worlds/galaxy/kit/art";
@@ -117,11 +118,21 @@ describe("the open pieces", () => {
     const from = seat.at.clone().addScaledVector(seat.up, BORE.height + 0.9);
     const h = s.world.fixed / s.world.substeps;
     let best = Infinity;
+    const g = new Vector3();
     for (let a = 0; a < 72; a++)
       for (let p = 0; p < 18; p++) {
         const side = new Vector3(Math.cos((a / 72) * Math.PI * 2), 0, Math.sin((a / 72) * Math.PI * 2)).projectOnPlane(seat.up).normalize();
         const v = side.multiplyScalar(Math.cos((p / 18) * (Math.PI / 2))).addScaledVector(seat.up, Math.sin((p / 18) * (Math.PI / 2))).normalize().multiplyScalar(BORE.speed);
-        for (let t = 0.2; t < BORE.flight; t += 0.1) best = Math.min(best, flight(s.world.zones, from, v, t, h).distanceTo(YONDER.center) - YONDER.radius);
+        // the same steps flight(from, v, t, h) takes for each t, continued instead of restarted
+        const at = from.clone();
+        let steps = 0;
+        for (let t = 0.2; t < BORE.flight; t += 0.1) {
+          for (const n = Math.round(t / h); steps < n; steps++) {
+            v.addScaledVector(gravityAt(s.world.zones, at, g), h);
+            at.addScaledVector(v, h);
+          }
+          best = Math.min(best, at.distanceTo(YONDER.center) - YONDER.radius);
+        }
       }
     expect(best).toBeLessThan(0.8);
   });
