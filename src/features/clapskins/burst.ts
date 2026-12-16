@@ -25,6 +25,8 @@ export async function createSkinBurst(): Promise<SkinBurst | null> {
   const pools = new Map<SkinEffect, { sim: SkinSim; remove: () => void }>();
   let live = 0;
   let shown = false;
+  let shownPieces = 0;
+  let shownPerched = 0;
 
   const pool = (effect: SkinEffect) => {
     let p = pools.get(effect);
@@ -54,8 +56,8 @@ export async function createSkinBurst(): Promise<SkinBurst | null> {
       perched += sim.perched;
     }
     live = n;
-    canvas.dataset.pieces = String(n);
-    canvas.dataset.perched = String(perched);
+    if (n !== shownPieces) canvas.dataset.pieces = String((shownPieces = n));
+    if (perched !== shownPerched) canvas.dataset.perched = String((shownPerched = perched));
   });
 
   const offFrame = stage.onFrame(() => {
