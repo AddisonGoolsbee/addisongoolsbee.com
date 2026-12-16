@@ -450,6 +450,35 @@ test.describe("the shoal", () => {
     });
   });
 
+  for (const size of [
+    { width: 1280, height: 800, touch: false },
+    { width: 390, height: 844, touch: true },
+  ]) {
+    test.describe(`landing on the Cube at ${size.width}x${size.height}`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, isMobile: size.touch });
+
+      test("shows all six tally lamps and the arrival pad with its beam", async ({ page }) => {
+        await open(page);
+        await page.evaluate(() => (window as unknown as { __galaxy: { start(p: string): void } }).__galaxy.start("cube"));
+        const t0 = Number(await stat(page, "t"));
+        await page.waitForFunction((t) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= t + 1.5, t0, { polling: "raf", timeout: 60_000 });
+        const seen = await page.evaluate(async (path) => {
+          type Probe = { named(n: string): { parts: { at: number[] }[] }[]; inView(p: number[]): { frame: boolean; camera: boolean } };
+          const g = (window as unknown as { __galaxy: Probe }).__galaxy;
+          const mod = await import(/* @vite-ignore */ path);
+          const pad = mod.onCube(mod.ARRIVE, 1.8, 1.4, 0.25).at;
+          const beamTop = pad.clone().addScaledVector(mod.ARRIVE, 3);
+          const view = (p: number[]) => {
+            const v = g.inView(p);
+            return v.frame && v.camera;
+          };
+          return { lamps: g.named("cube-tally-lamps")[0].parts.map((x) => view(x.at)), pad: view(pad.toArray()), beam: view(beamTop.toArray()) };
+        }, "/src/worlds/galaxy/planets/cube.ts");
+        expect(seen).toEqual({ lamps: [true, true, true, true, true, true], pad: true, beam: true });
+      });
+    });
+  }
+
   test("pauses while the tab is hidden", async ({ page }) => {
     await play(page);
     await page.evaluate(() => {

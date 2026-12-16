@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Group, Vector3 } from "three";
+import { Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { color } from "../../src/engine/style";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
@@ -16,7 +17,7 @@ const MID = (RING.inside + RING.outside) / 2;
 import { toward } from "../../src/worlds/galaxy/kit/place";
 import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
 import { INK, MOONLET, inkRoute } from "../../src/worlds/galaxy/planets/inkwell";
-import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
+import { ARRIVE, BOTTOM, LANE_CELLS, ONWARD, SAFE_PATH, THORNY, armAt, laneSpot, DIE, PILLAR, PILLAR_AT, SWEEP, SWEEPER, TOP, onCube } from "../../src/worlds/galaxy/planets/cube";
 
 function setup(reduced = false) {
   const world = new World({ gravity: [] });
@@ -25,9 +26,10 @@ function setup(reduced = false) {
   const interact = { register: () => () => undefined } as unknown as Interact;
   const lit = new Set<string>();
   const glints = new Set<string>();
+  const scene = new Group();
   const runtime = createRuntime({
     world,
-    scene: new Group(),
+    scene,
     kit: createKit(),
     reduced,
     character,
@@ -49,7 +51,7 @@ function setup(reduced = false) {
     onPiece: () => undefined,
     onDie: () => undefined,
   });
-  return { world, character, moves, runtime, lit, glints };
+  return { world, character, moves, runtime, lit, glints, scene };
 }
 
 type S = ReturnType<typeof setup>;
@@ -401,6 +403,43 @@ describe("the cube", () => {
     expect(count(s)).toBe(1);
     expect(go(s, { to: laneSpot(4, 4).at, seconds: 3 }), "the pressed switch sinks the thorns").toBe(true);
     expect(s.runtime.dying).toBe(false);
+  });
+
+  it("lets you walk off the arrival face over its plain edges and along the seafoam path, while the thorn edge pricks", () => {
+    const cross = (n: Vector3, from: [number, number], to: [number, number]) => {
+      const s = setup();
+      stand(s, onCube(ARRIVE, ...from));
+      const ok = go(s, { to: onCube(n, ...to).at, near: 0.3, seconds: 6 });
+      run(s, 1);
+      return { ok, dead: s.runtime.dying || s.runtime.deathReason !== "", on: s.character.up.dot(n) > 0.9 };
+    };
+    expect(cross(TOP, [3.5, 0], [3, 0]), "over the top edge").toEqual({ ok: true, dead: false, on: true });
+    expect(cross(BOTTOM, [-3.5, 0], [3, 0]), "over the bottom edge").toEqual({ ok: true, dead: false, on: true });
+    expect(cross(THORNY, [0, -3.5], [0, 3]), "over the thorn edge").toMatchObject({ ok: false, dead: true });
+    const s = setup();
+    stand(s, s.runtime.spotOf("cube"));
+    for (const [n, a, c] of SAFE_PATH) expect(go(s, { to: onCube(n, a, c).at, near: 0.3 }), `path tile ${a},${c}`).toBe(true);
+    run(s, 1);
+    expect(s.runtime.deathReason).toBe("");
+    expect(s.character.up.dot(TOP)).toBeGreaterThan(0.9);
+  });
+
+  it("lights a tally lamp by the arrival and puts out a pad's beam for each pad pressed", () => {
+    const s = setup();
+    stand(s, s.runtime.spotOf("cube"));
+    const gold = color("gold").getHex();
+    const lit = () => s.scene.getObjectByName("cube-tally-lamps")!.children.map((m) => ((m as Mesh).material as MeshBasicMaterial).color.getHex() === gold);
+    const beams = () => {
+      const out: boolean[] = [];
+      s.scene.traverse((o) => o.name === "cube-beam" && out.push(o.visible));
+      return out;
+    };
+    expect(lit()).toEqual([false, false, false, false, false, false]);
+    expect(beams()).toEqual([true, true, true, true, true, true]);
+    expect(go(s, { to: onCube(ARRIVE, 1.8, 1.4).at, near: 0.3 })).toBe(true);
+    expect(count(s)).toBe(1);
+    expect(lit()).toEqual([true, false, false, false, false, false]);
+    expect(beams().filter((v) => v).length).toBe(5);
   });
 
   it("keeps the cage lamp locked until every switch is down", () => {
