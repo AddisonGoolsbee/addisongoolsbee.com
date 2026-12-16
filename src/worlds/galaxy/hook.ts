@@ -212,7 +212,7 @@ export function createHook(o: HookOptions) {
     },
     screen(p: number[]) {
       const q = new Vector3(p[0], p[1], p[2]).project(o.camera);
-      return [((q.x + 1) / 2) * o.canvas.clientWidth, ((1 - q.y) / 2) * o.canvas.clientHeight];
+      return [((q.x + 1) / 2) * o.canvas.clientWidth, ((1 - q.y) / 2) * o.canvas.clientHeight, q.z];
     },
   };
   const slot = window as unknown as { __galaxy?: typeof api };

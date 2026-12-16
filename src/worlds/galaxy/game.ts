@@ -31,12 +31,14 @@ const BLEND = 1.2;
 const PITCH: [number, number] = [-1.2, 1.0];
 const SPECK = 4;
 const SPECK_WINDOWED = 8;
+// Flight seconds left when the arrival line fades, so it is gone before the landing sweeps the lighthouse across the screen.
+const TITLE_OUT = 1.2;
 
 export interface Hud {
   root: HTMLElement;
   fade(color: string, opacity: number, ms: number): void;
   started(): void;
-  title(): void;
+  title(on: boolean): void;
   lit(n: number, total: number, name: string): void;
   glints(n: number): void;
   handoff(route: string, h: Handoff): void;
@@ -406,6 +408,11 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       character.body.velocity.set(0, 0, 0);
     }
     world.sync();
+    const flight = runtime.flying;
+    if (titled && mode === "arrive" && flight && flight.left < TITLE_OUT) {
+      titled = false;
+      hud?.title(false);
+    }
     if (mode === "arrive" && !runtime.flying && character.grounded) {
       mode = "play";
       hud?.started();
@@ -545,7 +552,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       } else arriveFromMoon();
     }
     place(0, true);
-    if (hud && titled && mode === "arrive") hud.title();
+    if (hud && titled && mode === "arrive") hud.title(true);
     if (hud && mode === "play") hud.started();
   };
 
@@ -651,7 +658,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
       hud.lit(lit.size, runtime.beacons.length, "");
       hud.glints(glints.size);
       if (!ctx.current()) return;
-      if (titled && mode === "arrive") hud.title();
+      if (titled && mode === "arrive") hud.title(true);
       if (mode === "play") hud.started();
     },
     after() {
