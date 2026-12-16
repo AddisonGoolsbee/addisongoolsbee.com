@@ -143,6 +143,7 @@ export function galaxy(page: Page, play: Player) {
       return false;
     },
     async jumpTo(target: V, o: { hold?: number; lead?: number; maxMs?: number; run?: boolean; stop?: number; fast?: boolean; trace?: boolean } = {}) {
+      const lives = (await seen()).deaths;
       if (!o.fast) await g.face(target);
       await page.keyboard.down("KeyW");
       if (o.run) await page.keyboard.down("ShiftLeft");
@@ -157,6 +158,12 @@ export function galaxy(page: Page, play: Player) {
       let braked = false;
       while (Date.now() - t0 < (o.maxMs ?? 2500)) {
         const s = await seen();
+        if (s.deaths > lives) {
+          await page.keyboard.up("KeyW");
+          await page.keyboard.up("ShiftLeft");
+          console.log("jump died", JSON.stringify(s.pos), "toward", JSON.stringify(target), "deaths", s.deaths);
+          return s;
+        }
         peak = Math.max(peak, dot(sub(s.pos, target), s.up));
         if (o.trace) console.log("  trace", Date.now() - t0, "d", len(flat(sub(target, s.pos), s.up)).toFixed(2), "h", dot(sub(s.pos, target), s.up).toFixed(2), s.grounded, "t", s.t);
         if (!s.grounded) left = true;
