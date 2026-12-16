@@ -72,6 +72,7 @@ const Cord: Component = () => {
   const [placed, setPlaced] = createSignal(false);
   const available = () => !partyModeActive() && !changelogVisible() && blurbType() === "default" && freeFor("collapse");
   const loose = () => phase() === "falling" || phase() === "down";
+  const mainShown = () => available() || phase() !== "idle";
   holdTakeover("collapse", createMemo(() => phase() !== "idle"));
 
   const main = {} as Strand;
@@ -213,13 +214,13 @@ const Cord: Component = () => {
     if (sinceMeasure > 0.4) {
       sinceMeasure = 0;
       const at = spot();
+      if (at && (!placed() || mainShown())) target = at;
       if (at && !placed()) {
         main.rope.moveAnchor(at.x);
         float.rope.moveAnchor(at.x - FLOAT_GAP);
         shownAt = now + 900;
         setPlaced(true);
       }
-      if (at) target = at;
     }
     if (placed()) {
       const k = 1 - Math.exp(-dt * 6);
@@ -230,8 +231,8 @@ const Cord: Component = () => {
     }
 
     const hidden = (r: Rope) => r.length + 60;
-    main.rope.liftTarget = placed() && now > shownAt && (available() || phase() !== "idle") ? 0 : hidden(main.rope);
-    float.rope.liftTarget = !calm && (phase() === "falling" || phase() === "down") ? 0 : hidden(float.rope);
+    main.rope.liftTarget = placed() && now > shownAt && mainShown() ? 0 : hidden(main.rope);
+    float.rope.liftTarget = !calm && loose() ? 0 : hidden(float.rope);
 
     for (const [s] of strands) {
       if (auto?.strand === s) {
@@ -330,7 +331,7 @@ const Cord: Component = () => {
     collapse = null;
   });
 
-  const strand = (s: Strand, shades: string[], label: string, testId: string, onTug: () => void) => (
+  const strand = (s: Strand, shades: string[], label: string, testId: string, onTug: () => void, shown: () => boolean) => (
     <>
       <svg class="absolute left-0 top-0 overflow-visible pointer-events-none" width="1" height="1" aria-hidden="true">
         <circle ref={(el) => (s.cap = el)} r="4.5" fill={shades[1]} stroke={shades[3]} stroke-width="1.2" />
@@ -361,6 +362,7 @@ const Cord: Component = () => {
         data-testid={testId}
         aria-label={label}
         class="group absolute left-0 top-0 w-11 h-11 rounded-full pointer-events-auto touch-none cursor-grab outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        classList={{ invisible: !shown() }}
         onPointerDown={(e) => startDrag(s, e, true)}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
@@ -385,8 +387,8 @@ const Cord: Component = () => {
       data-gravity={gravity()}
       class="fixed left-0 top-0 z-[2600] pointer-events-none select-none"
     >
-      {!calm && strand(float, TEAL, "gravity", "collapse-float", tugFloat)}
-      {strand(main, GOLD, "cord", "collapse-cord", tugMain)}
+      {!calm && strand(float, TEAL, "gravity", "collapse-float", tugFloat, loose)}
+      {strand(main, GOLD, "cord", "collapse-cord", tugMain, mainShown)}
     </div>
   );
 };
