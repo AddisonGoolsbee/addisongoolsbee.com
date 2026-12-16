@@ -13,7 +13,7 @@ pocket.register({
     { id: LETTERS.cease, name: LETTER_TEXT.cease.name, blurb: LETTER_TEXT.cease.blurb, model: "neighbor-cease" },
     { id: LETTERS.invite, name: LETTER_TEXT.invite.name, blurb: LETTER_TEXT.invite.blurb, model: "neighbor-invite" },
     { id: LETTERS.thanks, name: LETTER_TEXT.thanks.name, blurb: LETTER_TEXT.thanks.blurb, model: "neighbor-thanks" },
-    { id: MITTENS, name: "Quiet Mittens", blurb: "Knitted on the moon. Every clap comes out silent and counts ten times. He doesn't know about the second part.", model: "neighbor-mittens" },
+    { id: MITTENS, name: "Quiet Mittens", blurb: "Knitted on the moon. Every clap comes out soft and counts ten times. He doesn't know about the second part.", model: "neighbor-mittens" },
     { id: POSTCARD, name: POSTCARD_TEXT.name, blurb: POSTCARD_TEXT.blurb, model: "neighbor-postcard" },
   ],
   holds: [LETTERS.complaint, LETTERS.cease, LETTERS.invite, LETTERS.thanks, MITTENS, POSTCARD],

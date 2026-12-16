@@ -52,7 +52,7 @@ export const WELCOME: Line[] = [
   { text: "Hi.", mood: "soft" },
   { text: "Come in, if you want. Shoes off. Hands where I can see them." },
   { text: "These are for you. Quiet Mittens. I knitted them out of moon lint and spite." },
-  { text: "Put them on and every clap comes out as nothing. Like clapping a cloud." },
+  { text: "Wear them and every clap comes out soft. Like clapping a cloud." },
   { text: "Honestly, you'll probably give up clapping altogether. Nobody claps in mittens.", mood: "soft" },
 ];
 
