@@ -169,7 +169,11 @@ for (const { from, to, check } of [
       await expect(page.getByTestId("my-juggles")).toContainText("400 yours · best 50 · last at 1,000");
       const picker = page.getByTestId("juggle-skins");
       await expect(picker.getByRole("radio", { name: "Planets" })).toHaveAttribute("aria-checked", "true");
-      await picker.getByRole("radio", { name: "Balls" }).click();
+      const balls = picker.getByRole("radio", { name: "Balls" });
+      await expect(async () => {
+        await balls.click();
+        await expect(balls).toHaveAttribute("aria-checked", "true", { timeout: 250 });
+      }).toPass();
       await step(page, 20);
       expect((await state(page)).skin).toBe("balls");
     },
