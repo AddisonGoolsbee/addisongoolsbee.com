@@ -92,7 +92,7 @@ export const divot: Planet = {
       { at: boarding.at, away: boarding.at.clone().sub(underDisc().at) },
     ];
     b.bloom({ id: "divot-home", pad, to: "wick:divot", tint: "seafoam" });
-    b.bloom({ id: "divot-disc", pad: boarding, to: "divot:disc", tint: "gold" });
+    b.bloom({ id: "divot-disc", pad: boarding, to: "divot:disc", tint: "gold", hidden: () => !onDisc() });
     b.spot("disc", discLanding());
     b.arrival(b.spot("pebbles", beside(C, R, toward(C, PEBBLES.center), 1.6)));
     b.spot("wick", beside(C, R, HOME, 1.6));
