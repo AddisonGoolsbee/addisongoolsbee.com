@@ -9,7 +9,7 @@ import { rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
-import { DIVOT } from "../../src/worlds/galaxy/layout";
+import { DIVOT, SPRIG } from "../../src/worlds/galaxy/layout";
 import { PUTT, clock, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
 import { createArcView } from "../../src/worlds/galaxy/throw";
 import { RIG, watchSeat } from "../../src/worlds/galaxy/rig";
@@ -438,7 +438,7 @@ describe("Divot's putt line", () => {
     expect(cut, "some beside-ball views see the roll run over the horizon").toBeGreaterThan(0);
   });
 
-  it("stands a pin flag on Divot tall enough to rise past its outline from the Pebbles pad that flies there, and clear of every cup, tee, pad and the sign", () => {
+  it("stands a pin flag on Divot tall enough to reach well past its outline from the Pebbles arrival and the pad that flies there, and clear of every cup, tee, pad and the sign", () => {
     const s = setup();
     const landmark = s.scene.getObjectByName("divot-landmark")!;
     s.scene.updateMatrixWorld(true);
@@ -452,6 +452,11 @@ describe("Divot's putt line", () => {
     const outline = Math.asin(DIVOT.radius / eye.distanceTo(DIVOT.center));
     const off = tip.clone().sub(eye).angleTo(DIVOT.center.clone().sub(eye));
     expect(off / outline).toBeGreaterThan(1.4);
+    const home = pebbleCenters()[0];
+    const arrive = beside(home, RADII[0], facing(home, SPRIG.center, 0.5), 1.6);
+    const seen = arrive.at.clone().addScaledVector(arrive.up, 1.5);
+    const reach = tip.clone().sub(seen).angleTo(DIVOT.center.clone().sub(seen)) / Math.asin(DIVOT.radius / seen.distanceTo(DIVOT.center));
+    expect(reach, "the pin reaches nearly three of Divot's radii past its outline seen from the Pebbles arrival").toBeGreaterThan(2.8);
     const foot = landmark.getWorldPosition(new Vector3());
     for (const [name, at] of [["tee", standSpot().at], ["cup 1", cupSpot(0).at], ["cup 2", cupSpot(1).at], ["sign", signSpot().at], ["disc pad", boardPad().at], ["under the disc", underDisc().at], ["Pebbles arrival", s.runtime.spotOf("divot:pebbles").at], ["Wick arrival", s.runtime.spotOf("divot:wick").at]] as const) expect(foot.distanceTo(at), name).toBeGreaterThan(4);
   });
