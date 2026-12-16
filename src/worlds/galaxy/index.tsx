@@ -34,7 +34,6 @@ const Galaxy: Component = () => {
   const [pop, setPop] = createSignal(0);
   let root!: HTMLDivElement;
   const previous = document.title;
-  const timers: number[] = [];
 
   onMount(() => {
     document.title = PAGE;
@@ -42,8 +41,8 @@ const Galaxy: Component = () => {
       root,
       handoff: (route, h) => leave(navigate, route, h, realmCanvas()!),
       fade: (color, opacity, ms) => setFade({ color, opacity, ms }),
-      title: () => setTitle(true),
-      started: () => timers.push(window.setTimeout(() => setTitle(false), 1400)),
+      title: setTitle,
+      started: () => setTitle(false),
       lit: (n, _total, name) => {
         if (n > lit() && name) {
           setPop((p) => p + 1);
@@ -56,7 +55,6 @@ const Galaxy: Component = () => {
     attachPlace(REALM_CONFIG, "galaxy", navigate, hud, handoff);
     if (!walkedIn) requestAnimationFrame(() => setFade({ color: "#05070f", opacity: 0, ms: reducedMotion ? 0 : 900 }));
     onCleanup(() => {
-      timers.forEach(clearTimeout);
       detachPlace("galaxy");
       document.title = previous;
     });
@@ -68,8 +66,8 @@ const Galaxy: Component = () => {
   return (
     <div ref={root} data-testid="galaxy-world" class="fixed inset-0 overflow-hidden pointer-events-none select-none font-display text-starlight" style={{ "-webkit-user-select": "none" }}>
 
-      <div class="absolute inset-x-0 bottom-[30%] sm:bottom-[12%] flex flex-col items-center pointer-events-none transition-opacity duration-700" style={{ opacity: title() ? 1 : 0 }}>
-        <p class="rounded-full bg-night/50 px-3 py-0.5 text-lg sm:text-xl text-starlight/90 [text-shadow:0_0_0.3em_#05070f,0_0_0.12em_#05070f,0_1px_2px_#05070f] motion-safe:animate-fade-in">every lamp went out</p>
+      <div class="absolute left-2 bottom-60 sm:inset-x-0 sm:bottom-[12%] flex flex-col items-start sm:items-center pointer-events-none transition-opacity duration-700" style={{ opacity: title() ? 1 : 0 }}>
+        <p class="max-w-[6.5rem] sm:max-w-none rounded-2xl sm:rounded-full bg-night/50 px-2.5 sm:px-3 py-0.5 text-base leading-snug sm:text-xl text-starlight/90 [text-shadow:0_0_0.3em_#05070f,0_0_0.12em_#05070f,0_1px_2px_#05070f] motion-safe:animate-fade-in">every lamp went out</p>
       </div>
 
       <div class="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-start justify-between gap-2 pointer-events-none" on:pointerdown={stop}>

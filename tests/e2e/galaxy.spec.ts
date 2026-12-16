@@ -1,7 +1,7 @@
 import { test, expect } from "../support/fixtures";
 import { DEFAULT_NAME, nameEl, secretMessage } from "../support/site";
 import { LONG, RIDE_FRAMES, STREAM_FRAMES, until, within } from "../support/realm";
-import { linePeak, watchLine } from "../support/lines";
+import { clearSamples, linePeak, overlaps, watchClear, watchLine } from "../support/lines";
 import type { Page } from "@playwright/test";
 
 interface GalaxyProbe {
@@ -18,6 +18,10 @@ declare global {
 }
 
 const LINE = "every lamp went out";
+const LIGHTHOUSE: number[][] = [];
+for (const [h, r] of [[0, 1.24], [2.62, 2.25], [2.78, 2.25], [4.3, 1.25], [6.6, 1.32], [6.69, 1.32]]) {
+  for (let i = 0; i < 10; i++) LIGHTHOUSE.push([Math.cos((i / 10) * Math.PI * 2) * r, 6.6 + h, Math.sin((i / 10) * Math.PI * 2) * r]);
+}
 const world = (page: Page) => page.getByTestId("galaxy-world");
 const stat = (page: Page, key: string) => world(page).getAttribute(`data-${key}`);
 const num = async (page: Page, key: string) => Number(await stat(page, key));
@@ -158,6 +162,24 @@ test.describe("the shoal", () => {
       await expect.poll(() => linePeak(page, LINE), { timeout: 5_000 }).toBeGreaterThan(0.5);
     });
   }
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test(`"every lamp went out" stays clear of the lighthouse through the fly-in and its fade, above the touch controls`, async ({ page }) => {
+      await watchClear(page, LINE, LIGHTHOUSE);
+      await open(page);
+      await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
+      const line = page.getByText(LINE);
+      await expect.poll(() => line.evaluate((p) => Number(getComputedStyle(p.parentElement!).opacity))).toBe(0);
+      const seen = await clearSamples(page);
+      expect(seen.length, "the line was up for a while").toBeGreaterThan(10);
+      expect(seen.some((s) => s.thing[3] > 0 && s.thing[1] < 844), "the lighthouse came on screen while it was up").toBe(true);
+      expect(seen.filter((s) => overlaps(s.line, s.thing))).toEqual([]);
+      const controls = await page.locator("[data-testid=touch-stick], [data-testid=touch-controls] button").evaluateAll((els) => Math.min(...els.map((e) => e.getBoundingClientRect().top)));
+      expect(Math.max(...seen.map((s) => s.line[3]))).toBeLessThan(controls);
+    });
+  });
 
   test("a launch off the moon pad hands you in high over the pad, still climbing, and flies you down onto Wick", async ({ page }) => {
     test.setTimeout(LONG);
