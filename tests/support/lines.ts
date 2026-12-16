@@ -39,9 +39,10 @@ export interface Sample {
 
 const ring = (y: number, z: number, r: number) => Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2) * r, y + Math.sin((i / 16) * Math.PI * 2) * r, z]);
 
-// The station's outer hatch (COLLAR and the module behind it in src/worlds/station/exterior.ts) and the airlock's valve wheel (src/worlds/station/airlockView.ts).
+// The station's outer hatch (COLLAR and the module behind it in src/worlds/station/exterior.ts), the airlock's valve wheel and the lever dial (src/worlds/station/airlockView.ts).
 export const HATCH = [...ring(1.15, 8.7, 1.7), ...ring(1.15, 8.4, 1.7)];
 export const WHEEL = Array.from({ length: 16 }, (_, i) => [-1.33, 1.45 + Math.cos((i / 16) * Math.PI * 2) * 0.52, 2.5 + Math.sin((i / 16) * Math.PI * 2) * 0.52]);
+export const DIAL = Array.from({ length: 16 }, (_, i) => [1.33, 2 + Math.cos((i / 16) * Math.PI * 2) * 0.1, 0.42 + Math.sin((i / 16) * Math.PI * 2) * 0.1]);
 
 export async function watchPlacement(page: Page, text: string, { hook = "__galaxy", things = {}, hud = [] }: { hook?: string; things?: Record<string, number[][]>; hud?: string[] }) {
   await page.addInitScript(

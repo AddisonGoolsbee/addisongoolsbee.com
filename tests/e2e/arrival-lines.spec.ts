@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { HATCH, LIGHTHOUSE, WHEEL, type Rect, type Sample, clearSamples, gap, overlaps, watchPlacement } from "../support/lines";
+import { DIAL, HATCH, LIGHTHOUSE, WHEEL, type Rect, type Sample, clearSamples, gap, overlaps, watchPlacement } from "../support/lines";
 import { STREAM_FRAMES, until } from "../support/realm";
 
 const SIZES = [
@@ -30,9 +30,9 @@ const out = process.env.ARRIVAL_SWEEP ?? "test-results/arrival-sweep";
 type Seen = (s: Sample) => boolean;
 const always: Seen = () => true;
 
-// The hatch counts on the approach; once docked the camera is in its doorway. The wheel counts from docking until the line has faded.
+// The hatch counts on the approach; once docked the camera is in its doorway. The wheel and the lever dial count from docking until the line has faded; the dial is behind you then, so it need not show.
 const PLACES = {
-  galaxy: { line: "every lamp went out", path: "/galaxy", storage: ["galaxy:v1"], testid: "galaxy-world", arriving: "arrive", hook: "__galaxy", things: { lighthouse: { corners: LIGHTHOUSE, when: always } }, hud: ["galaxy-home", "galaxy-tally"] },
+  galaxy: { line: "every lamp went out", path: "/galaxy", storage: ["galaxy:v1"], testid: "galaxy-world", arriving: "arrive", hook: "__galaxy", things: { lighthouse: { corners: LIGHTHOUSE, when: always, seen: true } }, hud: ["galaxy-home", "galaxy-tally"] },
   station: {
     line: "a station, slightly derelict",
     path: "/station",
@@ -40,7 +40,11 @@ const PLACES = {
     testid: "station",
     arriving: "intro",
     hook: "__station",
-    things: { hatch: { corners: HATCH, when: (s: Sample) => s.docked === false }, wheel: { corners: WHEEL, when: (s: Sample) => s.docked !== false } },
+    things: {
+      hatch: { corners: HATCH, when: (s: Sample) => s.docked === false, seen: true },
+      wheel: { corners: WHEEL, when: (s: Sample) => s.docked !== false, seen: true },
+      dial: { corners: DIAL, when: (s: Sample) => s.docked !== false, seen: false },
+    },
     hud: ["station-home"],
   },
 } as const;
@@ -115,7 +119,7 @@ for (const [place, p] of Object.entries(PLACES)) {
         expect(s.offScreen, "frames with the line off screen").toBe(0);
         expect(s.hudHits, "frames with the line on the HUD").toBe(0);
         expect(s.controlsHits, "frames with the line on the touch controls").toBe(0);
-        for (const [name, t] of Object.entries(s.things)) expect(t.frames, `frames with the ${name} on screen while the line was up`).toBeGreaterThan(0);
+        for (const [name, t] of Object.entries(s.things)) if ((p.things as Record<string, { seen: boolean }>)[name].seen) expect(t.frames, `frames with the ${name} on screen while the line was up`).toBeGreaterThan(0);
         const hits = Object.fromEntries(Object.entries(s.things).map(([name, t]) => [name, t.hits]));
         expect(hits, "frames with the line on each").toEqual(Object.fromEntries(Object.keys(hits).map((name) => [name, 0])));
       });
