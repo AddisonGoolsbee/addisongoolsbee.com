@@ -5,6 +5,7 @@
   const raf = w.requestAnimationFrame.bind(w);
   const caf = w.cancelAnimationFrame.bind(w);
   const rafBySource = new Map();
+  const rafCost = new Map();
   let rafCalls = 0;
   const label = (fn) => {
     const s = String(fn);
@@ -14,7 +15,14 @@
     rafCalls++;
     const k = fn.__perfLabel ?? (fn.__perfLabel = label(fn));
     rafBySource.set(k, (rafBySource.get(k) ?? 0) + 1);
-    return raf(fn);
+    return raf((t) => {
+      const s = now();
+      try {
+        fn(t);
+      } finally {
+        rafCost.set(k, (rafCost.get(k) ?? 0) + now() - s);
+      }
+    });
   };
   w.cancelAnimationFrame = (id) => caf(id);
 
@@ -144,6 +152,7 @@
       longCount = 0;
       longMax = 0;
       rafBySource.clear();
+      rafCost.clear();
       rafAt = rafCalls;
       timeoutsAt = timeouts;
       windowStart = now();
@@ -159,7 +168,7 @@
       const topRaf = [...rafBySource.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 12)
-        .map(([k, n]) => [k, +(n / secs).toFixed(1)]);
+        .map(([k, n]) => [k, +(n / secs).toFixed(1), Math.round((rafCost.get(k) ?? 0) / secs)]);
       return {
         secs: +secs.toFixed(1),
         frames: f.length,

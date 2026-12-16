@@ -1,5 +1,5 @@
 // node scripts/perf/measure.mjs <label> [phases...]   phases: idle tiers party skins moon soak (default all)
-// env: PERF_URL (skip build/serve), PERF_CLAP_SECS (60), PERF_SOAK_MIN (8), PERF_OUT (/tmp/perf-out)
+// env: PERF_URL (skip build/serve), PERF_CLAP_SECS (60), PERF_SOAK_MIN (8), PERF_OUT (/tmp/perf-out), PERF_PROFILE=1 (unminified build, CPU profile per window)
 import { chromium } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,6 +14,7 @@ const SOAK_MIN = Number(process.env.PERF_SOAK_MIN ?? 8);
 const out = join(process.env.PERF_OUT ?? "/tmp/perf-out", label);
 mkdirSync(out, { recursive: true });
 const probe = readFileSync(join(here, "probe.js"), "utf8");
+const PROFILE = process.env.PERF_PROFILE === "1";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let server;
@@ -21,7 +22,7 @@ let base = process.env.PERF_URL;
 if (!base) {
   const port = Number(process.env.PLAYWRIGHT_PORT ?? 5170) + 2;
   const dist = `/tmp/perf-dist-${label}`;
-  execFileSync("vite", ["build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { stdio: "inherit" });
+  execFileSync("vite", ["build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error", ...(PROFILE ? ["--minify", "false"] : [])], { stdio: "inherit" });
   server = spawn("vite", ["preview", "--outDir", dist, "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { stdio: "ignore" });
   base = `http://127.0.0.1:${port}`;
   for (let i = 0; ; i++) {
@@ -67,6 +68,10 @@ async function open(seed) {
   page.on("pageerror", (e) => errors.push(String(e)));
   const cdp = await context.newCDPSession(page);
   await cdp.send("Performance.enable");
+  if (PROFILE) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 500 });
+  }
   await page.goto(base + "/");
   await page.locator("[data-high-five]").waitFor({ timeout: 30_000 });
   await sleep(3000);
@@ -87,6 +92,19 @@ async function metrics(s, gc = true) {
     scriptS: +get("ScriptDuration").toFixed(2),
     taskS: +get("TaskDuration").toFixed(2),
   };
+}
+
+function selfTimes(profile) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const self = new Map();
+  const dts = profile.timeDeltas;
+  for (let i = 0; i < profile.samples.length; i++) {
+    const n = byId.get(profile.samples[i]);
+    const f = n.callFrame;
+    const key = `${f.functionName || "(anon)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
+    self.set(key, (self.get(key) ?? 0) + (dts[i + 1] ?? 0) / 1000);
+  }
+  return [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, ms]) => [k, Math.round(ms)]);
 }
 
 async function center(page) {
@@ -112,11 +130,13 @@ async function clapFor(page, secs, perSec = 15) {
 async function window_(s, name, secs, during) {
   const before = await metrics(s, false);
   await s.page.evaluate(() => window.__perf.reset());
+  if (PROFILE) await s.cdp.send("Profiler.start");
   const t0 = Date.now();
   const extra = during ? await during() : (await sleep(secs * 1000), undefined);
   const left = secs * 1000 - (Date.now() - t0);
   if (left > 0) await sleep(left);
   const r = await s.page.evaluate(() => window.__perf.read());
+  const hot = PROFILE ? selfTimes((await s.cdp.send("Profiler.stop")).profile) : undefined;
   const after = await metrics(s);
   const row = {
     name,
@@ -126,6 +146,7 @@ async function window_(s, name, secs, during) {
     ...after,
     claps: extra,
     errors: s.errors.length,
+    hot,
   };
   rows.push(row);
   console.log(
@@ -173,6 +194,14 @@ async function partyOn(s, on) {
 }
 
 const run = {
+  async diag() {
+    const s = await open(Number(process.env.PERF_SEED ?? 0) || undefined);
+    await window_(s, "diag idle", 5);
+    await window_(s, "diag clapping 30s", 30, () => clapFor(s.page, 30));
+    await window_(s, "diag after clapping", 10);
+    await window_(s, "diag after clapping 2", 10);
+    await s.context.close();
+  },
   async idle() {
     const s = await open();
     await window_(s, "home idle fresh", 30);
