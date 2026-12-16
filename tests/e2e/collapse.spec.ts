@@ -81,40 +81,50 @@ async function flick(cdp: CDPSession, page: Page, until: RegExp) {
   }).toPass({ timeout: 20_000 });
 }
 
-async function collapse(page: Page) {
-  await tug(page, /loading|falling|down/);
-  await expect(cord(page)).toHaveAttribute("data-state", "down", { timeout: 20_000 });
-}
+const SETTLE_GAME_MS = 6_000;
 
-const RISE_GAME_MS = 6_000;
-
-async function rises(page: Page, act: () => Promise<void>) {
-  if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-    await act();
+async function settles(page: Page, until: "down" | "idle", act: () => Promise<void>) {
+  const calm = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const start = until === "down" ? 0 : Number(await scene(page).getAttribute("data-time"));
+  await act();
+  await page.evaluate(
+    (phases) =>
+      new Promise<void>((done) => {
+        const el = document.querySelector<HTMLElement>('[data-collapse="cord"]')!;
+        const check = () => phases.includes(el.dataset.state!) && (watch.disconnect(), done());
+        const watch = new MutationObserver(check);
+        watch.observe(el, { attributes: true, attributeFilter: ["data-state"] });
+        check();
+      }),
+    until === "down" ? ["falling", "down"] : ["rising", "idle"],
+  );
+  if (calm) {
     const state = await page.evaluate(async () => {
       const root = document.querySelector('[data-collapse="scene"]');
       if (root) await Promise.all(root.getAnimations({ subtree: true }).map((a) => a.finished));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return document.querySelector('[data-collapse="cord"]')?.getAttribute("data-state");
     });
-    expect(state, "the cord is idle once the fade home ends").toBe("idle");
+    expect(state, `the cord is ${until} once the pile's animations end`).toBe(until);
     return;
   }
-  const start = Number(await scene(page).getAttribute("data-time"));
-  await act();
   for (;;) {
     const [state, time] = await page.evaluate(() => [
       document.querySelector('[data-collapse="cord"]')?.getAttribute("data-state"),
       Number(document.querySelector('[data-collapse="scene"]')?.getAttribute("data-time")),
     ]);
-    if (state === "idle") return;
-    expect(time - start, `the pile rebuilds within ${RISE_GAME_MS} ms of game time, still ${state}`).toBeLessThan(RISE_GAME_MS);
+    if (state === until) return;
+    expect(time - start, `the pile reaches ${until} within ${SETTLE_GAME_MS} ms of game time, still ${state}`).toBeLessThan(SETTLE_GAME_MS);
     await page.waitForTimeout(100);
   }
 }
 
+async function collapse(page: Page) {
+  await settles(page, "down", () => tug(page, /loading|falling|down/));
+}
+
 async function rebuild(page: Page) {
-  await rises(page, () => tug(page, /rising|idle/));
+  await settles(page, "idle", () => tug(page, /rising|idle/));
   await expect(scene(page)).toHaveCount(0);
 }
 
@@ -225,10 +235,9 @@ test.describe("pull cord collapse", () => {
     await ready(page);
     const before = await skyDom(page);
     await handle(page).focus();
-    await page.keyboard.press("Enter");
-    await expect(cord(page)).toHaveAttribute("data-state", "down", { timeout: 20_000 });
+    await settles(page, "down", () => page.keyboard.press("Enter"));
     await handle(page).focus();
-    await rises(page, () => page.keyboard.press(" "));
+    await settles(page, "idle", () => page.keyboard.press(" "));
     await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
   });
 
@@ -297,7 +306,7 @@ test.describe("pull cord collapse", () => {
     await expect.poll(async () => Math.hypot((await at("changelog")).x - log.x, (await at("changelog")).y - log.y)).toBeGreaterThan(30);
 
     const moved = await at("changelog");
-    await rises(page, async () => {
+    await settles(page, "idle", async () => {
       await page.mouse.click(moved.x, moved.y);
       await expect(changelog(page)).toBeVisible();
     });
@@ -312,7 +321,7 @@ test.describe("pull cord collapse", () => {
     expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), { x: b.x + b.width - 6, y: b.y + b.height - 6 })).toBe(
       "backstage-corner",
     );
-    await rises(page, async () => {
+    await settles(page, "idle", async () => {
       await corner.focus();
       await page.keyboard.press("Enter");
       await expect(corner).not.toHaveAttribute("data-state", "front");
@@ -415,8 +424,7 @@ test.describe("pull cord collapse on a phone", () => {
     await ready(page);
     const before = await skyDom(page);
     const cdp = await page.context().newCDPSession(page);
-    await flick(cdp, page, /loading|falling|down/);
-    await expect(cord(page)).toHaveAttribute("data-state", "down", { timeout: 20_000 });
+    await settles(page, "down", () => flick(cdp, page, /loading|falling|down/));
     expect(Number(await scene(page).getAttribute("data-pieces"))).toBeGreaterThan(60);
 
     const word = scene(page).locator(":scope > div > div").last();
@@ -437,7 +445,7 @@ test.describe("pull cord collapse on a phone", () => {
     await page.waitForTimeout(1_000);
     expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), bag)).toBe("pocket");
 
-    await rises(page, () => flick(cdp, page, /rising|idle/));
+    await settles(page, "idle", () => flick(cdp, page, /rising|idle/));
     await expect(scene(page)).toHaveCount(0);
     await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
     await nameEl(page).tap();

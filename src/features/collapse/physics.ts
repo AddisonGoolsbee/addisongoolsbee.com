@@ -100,6 +100,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
   const scan = scanPage()!;
   const random = Math.random;
   const { root, layer } = overlay();
+  root.dataset.time = "0";
   let impacts = 0;
   let shownImpacts = -1;
   const canvas = document.createElement("canvas");
