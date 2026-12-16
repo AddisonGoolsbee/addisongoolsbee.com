@@ -13,7 +13,7 @@ export const axesOf = (n: Vector3) => {
   return { u, v: n.clone().cross(u).normalize() };
 };
 
-export const SWITCH = { size: 1.1, rise: 0.18, sink: 0.12 };
+export const SWITCH = { size: 1.1, rise: 0.18, sink: 0.06 };
 
 export interface Switch {
   readonly pressed: boolean;
