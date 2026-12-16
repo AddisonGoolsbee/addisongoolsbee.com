@@ -8,7 +8,7 @@ import { createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { Round } from "../../src/worlds/galaxy/kit/a-wick";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { PUFFBALL, SPRIG, WICK } from "../../src/worlds/galaxy/layout";
+import { DIVOT, PUFFBALL, SPRIG, WICK } from "../../src/worlds/galaxy/layout";
 import { BORE_AXIS, ROUND, postAngle, roundDir } from "../../src/worlds/galaxy/planets/wick";
 import { BLINK, blinkAt } from "../../src/worlds/galaxy/planets/blink";
 import { ACORN, STUMP, TRACK, podAt, trackDir } from "../../src/worlds/galaxy/planets/sprig";
@@ -159,6 +159,14 @@ describe("Sprig's moons", () => {
 
 describe("the Pebbles' log", () => {
   const cs = pebbleCenters();
+  it("turns a start or respawn on the arrival pebble toward Divot, so its pin is in the first view", () => {
+    const s = setup();
+    s.runtime.land(s.runtime.spotOf("pebbles"));
+    const c = s.character;
+    const to = DIVOT.center.clone().sub(c.feet).projectOnPlane(c.up).normalize();
+    expect(c.heading(new Vector3()).projectOnPlane(c.up).normalize().angleTo(to)).toBeLessThan(0.02);
+  });
+
   const log = logEnds();
   const top = logTop(log.axis);
   const side = log.axis.clone().cross(top).normalize();

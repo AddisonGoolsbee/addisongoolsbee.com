@@ -23,9 +23,10 @@ export const BALL = { radius: 0.22, mass: 0.16 };
 export const HIT = { spin: 5.2, pound: 8.4, reach: 1.5, hover: 2.6, stand: 0.45, lift: 0.8, sink: 0.4, slow: 3.2, roll: 0.55, felt: 0.35, lost: 3, astray: 1, clear: 0.7 };
 export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, range: 2, cup: 1.25, mark: 0.7, board: 2.8, land: -1.4 };
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
+export const LIFT = { motes: 26, rise: 6, period: 2.6, spin: 0.3, size: 0.13 };
 export const SIGNPOST = { heading: 1.5, metres: 1.3 };
 export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
-export const LANDMARK = { up: dir(0.68, -0.5, 0.54), scale: 4.5 };
+export const LANDMARK = { up: dir(0.68, -0.5, 0.54), pole: 12, thick: 0.16, cloth: 4.4 };
 export const LINE = { slow: 0.3, hole: 0.34, rest: 0.4 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
@@ -58,6 +59,15 @@ const gateLift = (t: number) => {
   const k = p < GATE.open ? 0 : p < GATE.open + 0.08 ? (p - GATE.open) / 0.08 : p > 0.92 ? (1 - p) / 0.08 : 1;
   return k * k * (3 - 2 * k);
 };
+
+function pin(kit: Kit) {
+  const { pole: h, thick, cloth: l } = LANDMARK;
+  const g = new Group();
+  const pole = new Mesh(new CylinderGeometry(thick, thick * 1.4, h, 6).translate(0, h / 2, 0), kit.glow("paper"));
+  const cloth = new Mesh(faceted(new ConeGeometry(l * 0.42, l, 3).rotateZ(-Math.PI / 2).translate(l / 2, h - l * 0.42, 0)), kit.glow("berry"));
+  g.add(pole, cloth);
+  return { g, cloth };
+}
 
 function flag(kit: Kit) {
   const g = new Group();
@@ -110,14 +120,12 @@ export const divot: Planet = {
       return f;
     });
 
-    const landmark = flag(b.kit);
+    const landmark = pin(b.kit);
     landmark.g.name = "divot-landmark";
-    landmark.g.scale.setScalar(LANDMARK.scale);
     const landmarkSpot = on(C, R, LANDMARK.up);
     orient(landmark.g, landmarkSpot, -0.1);
     b.add(landmark.g);
-    const landmarkPole = 1.3 * LANDMARK.scale;
-    const landmarkBody = b.still(box(0.2, landmarkPole, 0.2), landmarkSpot.at.clone().addScaledVector(landmarkSpot.up, landmarkPole / 2), frame(landmarkSpot.up));
+    const landmarkBody = b.still(box(LANDMARK.thick * 2.8, LANDMARK.pole, LANDMARK.thick * 2.8), landmarkSpot.at.clone().addScaledVector(landmarkSpot.up, LANDMARK.pole / 2), frame(landmarkSpot.up));
 
     const board = sign(b.kit);
     const gnome = figure(b.kit, "cream", "ink", 0.06);
@@ -160,6 +168,16 @@ export const divot: Planet = {
     const streak = new Mesh(new ConeGeometry(BALL.radius * 0.9, 1, 6).translate(0, 0.5, 0), streakMat);
     streak.visible = false;
     b.add(hop, streak, ...motes.map((x) => x.m));
+    const liftUp = boarding.up.clone();
+    const liftAcross = perpendicular(liftUp);
+    const lift = new Group();
+    lift.name = "divot-lift";
+    const lifts = Array.from({ length: LIFT.motes }, (_, i) => {
+      const m = new Mesh(faceted(new OctahedronGeometry(LIFT.size, 0)), b.kit.glow("gold"));
+      lift.add(m);
+      return { m, phase: i / LIFT.motes, out: rotateDir(liftAcross, liftUp, i * 2.4) };
+    });
+    b.add(lift);
     let hopT = -1;
     const hopFrom = new Vector3();
     const hopTo = new Vector3();
@@ -435,6 +453,13 @@ export const divot: Planet = {
         x.m.position.copy(under.at).addScaledVector(under.up, 0.1 + k * CUE.shaft).addScaledVector(x.out, 0.4 + k);
         x.m.scale.setScalar(1 - k * 0.7);
       }
+      lift.visible = onDisc() && !sunk[CUPS.length] && b.character.feet.distanceTo(DISC_MID) > DISC.half + 0.5;
+      if (lift.visible)
+        for (const x of lifts) {
+          const k = b.reduced ? x.phase : (x.phase + t / LIFT.period) % 1;
+          x.m.position.copy(boarding.at).addScaledVector(liftUp, 0.2 + k * LIFT.rise).addScaledVector(x.out, LIFT.spin * (1 - k * 0.6));
+          x.m.scale.setScalar(1 - k * 0.5);
+        }
       if (hopT >= 0) {
         hopT += dt;
         const k = Math.min(1, hopT / CUE.hop);

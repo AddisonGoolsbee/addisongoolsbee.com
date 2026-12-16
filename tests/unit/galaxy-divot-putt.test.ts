@@ -8,8 +8,8 @@ import { ON_BLOOM, createRuntime } from "../../src/worlds/galaxy/kit/runtime";
 import { rotateDir } from "../../src/worlds/galaxy/kit/place";
 import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
-import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
-import { DIVOT } from "../../src/worlds/galaxy/layout";
+import { DISC, DISC_MID, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
+import { DIVOT, SPRIG } from "../../src/worlds/galaxy/layout";
 import { PUTT, clock, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
 import { createArcView } from "../../src/worlds/galaxy/throw";
 import { RIG, watchSeat } from "../../src/worlds/galaxy/rig";
@@ -438,7 +438,7 @@ describe("Divot's putt line", () => {
     expect(cut, "some beside-ball views see the roll run over the horizon").toBeGreaterThan(0);
   });
 
-  it("stands a pin flag on Divot tall enough to rise past its outline from the Pebbles pad that flies there, and clear of every cup, tee, pad and the sign", () => {
+  it("stands a pin flag on Divot tall enough to reach well past its outline from the Pebbles arrival and the pad that flies there, and clear of every cup, tee, pad and the sign", () => {
     const s = setup();
     const landmark = s.scene.getObjectByName("divot-landmark")!;
     s.scene.updateMatrixWorld(true);
@@ -452,6 +452,11 @@ describe("Divot's putt line", () => {
     const outline = Math.asin(DIVOT.radius / eye.distanceTo(DIVOT.center));
     const off = tip.clone().sub(eye).angleTo(DIVOT.center.clone().sub(eye));
     expect(off / outline).toBeGreaterThan(1.4);
+    const home = pebbleCenters()[0];
+    const arrive = beside(home, RADII[0], facing(home, SPRIG.center, 0.5), 1.6);
+    const seen = arrive.at.clone().addScaledVector(arrive.up, 1.5);
+    const reach = tip.clone().sub(seen).angleTo(DIVOT.center.clone().sub(seen)) / Math.asin(DIVOT.radius / seen.distanceTo(DIVOT.center));
+    expect(reach, "the pin reaches nearly three of Divot's radii past its outline seen from the Pebbles arrival").toBeGreaterThan(2.8);
     const foot = landmark.getWorldPosition(new Vector3());
     for (const [name, at] of [["tee", standSpot().at], ["cup 1", cupSpot(0).at], ["cup 2", cupSpot(1).at], ["sign", signSpot().at], ["disc pad", boardPad().at], ["under the disc", underDisc().at], ["Pebbles arrival", s.runtime.spotOf("divot:pebbles").at], ["Wick arrival", s.runtime.spotOf("divot:wick").at]] as const) expect(foot.distanceTo(at), name).toBeGreaterThan(4);
   });
@@ -514,6 +519,35 @@ describe("Divot's putt line", () => {
     expect(putt(s).cups).toBe("100");
     s.tick({}, 2);
     expect(s.status().divotGold).toBe(1);
+  });
+
+  it("once cups 1 and 2 are in, streams gold motes up from the boarding pad, clear of the disc, to above its top, until you stand on it", () => {
+    const s = setup();
+    const lift = s.scene.getObjectByName("divot-lift")!;
+    expect(lift.visible).toBe(false);
+    aim(s, cupSpot(0).at);
+    expect(putt(s).cups).toBe("100");
+    s.runtime.land(standSpot());
+    s.tick({}, 30);
+    aim(s, cupSpot(1).at);
+    aim(s, cupSpot(1).at);
+    warm(s);
+    expect(putt(s, () => s.status().divotLine === "cup1").cups).toBe("110");
+    s.tick({}, 30);
+    expect(lift.visible).toBe(true);
+    const axis = DISC_MID.clone();
+    const motes = lift.children.map((m) => m.getWorldPosition(new Vector3()));
+    const top = DIVOT.radius + DISC.under + 2 * DISC.edge;
+    expect(Math.max(...motes.map((p) => p.clone().sub(DIVOT.center).dot(DISC.up)))).toBeGreaterThan(top);
+    const level = (p: Vector3) => p.clone().sub(DIVOT.center).dot(DISC.up);
+    for (const p of motes.filter((p) => level(p) > top - 2 * DISC.edge - 0.3 && level(p) < top + 0.3)) expect(p.clone().sub(axis).projectOnPlane(DISC.up).length(), "motes beside the disc pass clear of its rim").toBeGreaterThan(DISC.half + 0.3);
+    s.runtime.land(boardPad());
+    s.tick({}, 90);
+    s.tick({ jump: true }, 3);
+    for (let k = 0; k < 600 && !(k > 30 && s.character.grounded && !s.runtime.flying); k++) s.tick();
+    expect(s.character.up.dot(DISC.up)).toBeGreaterThan(0.99);
+    expect(s.character.feet.distanceTo(s.ball.position)).toBeLessThan(1.6);
+    expect(lift.visible).toBe(false);
   });
 
   it("flies you from the gold pad beside the disc onto its top by the tee, and a double jump there keeps you on top", () => {
