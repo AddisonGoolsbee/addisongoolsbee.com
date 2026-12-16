@@ -104,10 +104,11 @@ export function animateToy(opts: {
     const r = wrapper.getBoundingClientRect();
     return { x: r.left + r.width / 2 - shown.x, y: r.top + r.height / 2 - shown.y };
   };
-  const radius = () => wrapper.offsetWidth * opts.reach * 0.85;
+  let width = wrapper.offsetWidth;
+  const radius = () => width * opts.reach * 0.85;
 
   const limits = (at: { x: number; y: number }) => {
-    const r = wrapper.offsetWidth * opts.reach;
+    const r = width * opts.reach;
     const b = opts.band;
     const along = b ? (radius() * b.length) / 2 : 0;
     const across = b ? (radius() * b.thickness) / 2 : 0;
@@ -149,7 +150,7 @@ export function animateToy(opts: {
     const end = toy.restsAt();
     if (!hidden(at.x + end.x, at.y + end.y)) return busy;
     const l = limits(at);
-    const spot = nearestSeen(coverMask(), at.x + end.x, at.y + end.y, wrapper.offsetWidth * opts.reach, {
+    const spot = nearestSeen(coverMask(), at.x + end.x, at.y + end.y, width * opts.reach, {
       minX: at.x + l.minX,
       maxX: at.x + l.maxX,
       minY: at.y + l.minY,
@@ -287,6 +288,7 @@ export function animateToy(opts: {
       } else if (placed && glide) toy.shift(placed.x - x, placed.y - y);
       placed = { x, y };
       Object.assign(wrapper.style, { width: `${size}px`, height: `${size}px`, left: `${x - size / 2}px`, top: `${y - size / 2}px` });
+      width = size;
       opts.renderer.resize(size, dpr);
       apply();
       draw();
