@@ -108,6 +108,55 @@ async function touchCircle(page: Page, r: number, clockwise: boolean) {
   await cdp.detach();
 }
 
+type DialLog = { frames: number; flashed: number; below: number; both: number; firstFlash: number | null; refusedAt: number | null };
+
+async function watchDial(page: Page) {
+  await page.evaluate(() => {
+    type S = { dial: { flash: number; reads: number }; noted: Record<string, number> };
+    const w = window as unknown as { __dial: DialLog; __station: { state(): S }; __realm: { stats(): { frame: number } } };
+    const start = w.__realm.stats().frame;
+    const under = () => w.__station.state().noted["airlock:under"] ?? 0;
+    const before = under();
+    let last = start;
+    w.__dial = { frames: 0, flashed: 0, below: 0, both: 0, firstFlash: null, refusedAt: null };
+    const watch = () => {
+      const f = w.__realm.stats().frame;
+      if (f !== last) {
+        last = f;
+        const { dial } = w.__station.state();
+        const d = w.__dial;
+        if (d.refusedAt === null && under() > before) d.refusedAt = f - start;
+        if (d.refusedAt !== null) {
+          d.frames++;
+          const lit = dial.flash > 0.5;
+          const low = dial.reads < 0.94;
+          if (lit) d.flashed++;
+          if (low) d.below++;
+          if (lit && low) d.both++;
+          if (lit && d.firstFlash === null) d.firstFlash = f - start;
+        }
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
+}
+
+const dialLog = (page: Page) => page.evaluate(() => (window as unknown as { __dial: DialLog }).__dial);
+
+const dialLit = (page: Page) => page.waitForFunction(() => (window as unknown as { __station: { state(): { dial: { flash: number } } } }).__station.state().dial.flash > 0.5, null, { polling: "raf", timeout: 60_000 });
+
+async function dialShows(page: Page, shot: string) {
+  await within(page, "the lever dial flashes for 30 frames after the refusal", async () => (await dialLog(page)).frames >= 30, RIDE_FRAMES);
+  const d = await dialLog(page);
+  expect(d.refusedAt).not.toBeNull();
+  expect(d.firstFlash! - d.refusedAt!).toBeLessThanOrEqual(2);
+  expect(d.both).toBeGreaterThanOrEqual(30);
+  expect(d.below).toBe(d.frames);
+  await dialLit(page);
+  await page.screenshot({ path: shot });
+}
+
 const denyTones = () => {
   const w = window as unknown as { __deny: number };
   w.__deny = 0;
@@ -375,6 +424,26 @@ test.describe("station", () => {
 test.describe("station on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  for (const [width, height] of [
+    [390, 844],
+    [360, 800],
+  ] as const) {
+    test(`facing the lever at ${width}x${height}, a refused tap on a room stuck under the band flashes the lever dial blue with its needle below the band`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await call(page, "airlock", 0.85, 0);
+      await within(page, "the shut room under the band reads stuck", async () => (await station(page).getAttribute("data-airlock")) === "stuck", RIDE_FRAMES);
+      await frames(page, 180);
+      await call(page, "place", [0.3, 0, 0.45], 0, 0);
+      await call(page, "face", [1.36, 1.84, 0.63]);
+      await frames(page, 2);
+      await watchDial(page);
+      await page.touchscreen.tap(width / 2, height / 2);
+      await dialShows(page, testInfo.outputPath(`lever-dial-${width}x${height}.png`));
+    });
+  }
+
+
   test("a tap on the DO NOT breaker without a fuse plays the deny sound and lights the empty fuse socket", async ({ page }) => {
     await page.addInitScript(denyTones);
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
@@ -434,6 +503,25 @@ test.describe("station on a phone", () => {
 
 test.describe("station airlock refusals", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
+
+  for (const [width, height] of [
+    [1280, 800],
+    [1920, 1080],
+  ] as const) {
+    test(`facing the lever at ${width}x${height}, a refused pull on a room stuck under the band flashes the lever dial blue with its needle below the band`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await call(page, "airlock", 0.85, 0);
+      await within(page, "the shut room under the band reads stuck", async () => (await station(page).getAttribute("data-airlock")) === "stuck", RIDE_FRAMES);
+      await frames(page, 180);
+      await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
+      expect((await call<{ dial: { flash: number; reads: number } }>(page, "state")).dial).toMatchObject({ flash: 0 });
+      await watchDial(page);
+      await click(page);
+      await dialShows(page, testInfo.outputPath(`lever-dial-${width}x${height}.png`));
+    });
+  }
+
 
   test("a refused lever shows why in the room, and the airlock opens once the gauge and valve are put right", async ({ page }, testInfo) => {
     test.setTimeout(LONG);
