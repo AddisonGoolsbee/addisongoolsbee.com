@@ -1,5 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { galaxy, type V } from "./galaxy-b";
+import { player } from "./play";
 
 type P = number[];
 type Where = { distance: number; ahead: number; right: number; above: number };
@@ -262,8 +264,8 @@ test("Lodestone by hand", async ({ page }) => {
   await p.snap("under-stone");
   await p.until((d) => d.lodestoneA === "false", 6000);
   await p.until((d) => d.lodestoneA === "true", 6000);
-  await p.wait(200);
-  await p.jump(400);
+  await p.game(0.2);
+  await p.press("Space", 0.4);
   await p.grounded();
   await p.goTo(L.aTop, 0.5, 4000);
   await p.report("on stone A");
@@ -274,35 +276,39 @@ test("Lodestone by hand", async ({ page }) => {
   await p.goTo(L.underR1, 0.7, 20_000, true);
   await p.until((d) => d.lodestoneRungs?.[0] === "0", 5000);
   await p.until((d) => d.lodestoneRungs?.[0] === "1", 5000);
-  await p.wait(150);
-  await p.jump(400);
+  await p.game(0.15);
+  await p.press("Space", 0.4);
   await p.grounded();
   await p.goTo(L.r[0].top, 0.5, 3000);
   await p.report("on rung 1");
   for (const i of [1, 2]) {
+    await p.face(L.r[i].c);
     await p.until((d) => d.lodestoneRungs?.[i] === "0", 5000);
     await p.until((d) => d.lodestoneRungs?.[i] === "1", 5000);
-    await p.face(L.r[i].c);
-    await p.jump(400, true);
-    await p.wait(500);
+    await p.key("KeyW", true);
+    await p.press("Space", 0.4);
+    await p.game(0.5);
     await p.still();
     await p.grounded();
     await p.goTo(L.r[i].top, 0.5, 3000);
     await p.report(`on rung ${i + 1}`);
   }
   await p.snap("top-rung");
-  await p.goTo(L.stud, 0.4, 3000);
+  const onStud = (d: Record<string, string>) => Math.hypot(...d.pos.split(" ").map((c, k) => Number(c) - L.stud[k])) < 0.35;
+  await p.nudge(L.stud, onStud, 3);
+  await p.until((d) => d.lodestoneRungs?.[2] === "1", 5000);
+  await p.until((d) => d.lodestoneRungs?.[2] === "0", 5000);
+  await p.game(0.3);
+  await p.nudge(L.stud, onStud, 3);
   await p.pound();
   await p.report("pounded stud");
   await p.face(L.anvil);
-  await p.jump(400, true);
-  await p.wait(600);
-  await p.still();
+  await galaxy(page, player(page)).jumpTo(L.anvil as V, { fast: true, lead: 0, hold: 400, maxMs: 600 });
   await p.grounded();
   await p.report("jumped for anvil");
   const lamp = await page.evaluate(() => (window as unknown as Hooked).__galaxy.beacon("lodestone"));
   await p.goTo(lamp, 0.6, 8000);
-  await p.wait(500);
+  await p.game(0.5);
   const d = await p.report("end");
   await p.snap("end");
   expect.soft(d.litIds.split(" ")).toContain("lodestone");
