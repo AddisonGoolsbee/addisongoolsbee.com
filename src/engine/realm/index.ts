@@ -263,6 +263,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     root: host,
     surface: canvas,
     camera: eye as PerspectiveCamera,
+    view: eye as PerspectiveCamera,
     look,
     intercept: (source: Source) => !!slots.get(current)?.place?.intercept?.(source),
     quietCapture: () => !!slots.get(current)?.place?.quietCapture,
@@ -619,6 +620,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     cam.far = REALM.far;
     cam.updateProjectionMatrix();
     io.camera = slot.place.aim ?? cam;
+    io.view = cam;
     canvas.dataset.testid = `${to}-canvas`;
     slot.place.enter({ kind: "cross", h });
     crossed = true;
@@ -950,6 +952,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     current = id;
     activate(slot, true);
     io.camera = slot.place!.aim ?? slot.ctx.camera;
+    io.view = slot.ctx.camera;
     canvas.dataset.testid = `${id}-canvas`;
     firstRender = true;
     resize();

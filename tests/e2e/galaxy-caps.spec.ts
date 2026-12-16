@@ -6,7 +6,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const shot = (name: string) => test.info().outputPath(`${name}.png`);
 
-async function open(page: Page, planet: string) {
+async function open(page: Page, planet: string, phone = false) {
   await page.goto("/");
   await page.evaluate(() => {
     localStorage.removeItem("galaxy:v1");
@@ -15,11 +15,14 @@ async function open(page: Page, planet: string) {
   await page.goto("/galaxy");
   await expect(world(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
-  await page.mouse.move(640, 400);
-  await page.keyboard.press("KeyS");
-  await page.waitForFunction(() => !!document.pointerLockElement);
+  if (!phone) {
+    await page.mouse.move(640, 400);
+    await page.keyboard.press("KeyS");
+    await page.waitForFunction(() => !!document.pointerLockElement);
+  }
   await probe(page, (g, a) => g.start(["hoop", "puffball"][a[0]]), [planet === "hoop" ? 0 : 1]);
   await wait(page, 0.8);
+  if (phone) await page.touchscreen.tap(195, 560);
 }
 
 const nearest = async (page: Page, to: P) => {
@@ -109,9 +112,38 @@ test("puffball: one jump onto the near cap hops you cap to cap into the jug's cu
   await expect(world(page)).toHaveAttribute("data-held", "jug");
 });
 
-test("hoop: walking onto the teal mushroom tosses you onto the ring, and the jug names itself at grab reach with a level view", async ({ page }) => {
-  test.setTimeout(300_000);
-  await open(page, "hoop");
+const SIZES = [
+  [1920, 1080], [1680, 1050], [1600, 900], [1440, 900], [1366, 768], [1280, 800], [1280, 720], [1180, 820], [1024, 768],
+  [1366, 1024], [1024, 1366], [834, 1194], [820, 1180], [768, 1024], [412, 915], [390, 844], [360, 800],
+] as const;
+
+const deg = (d: number) => (d * Math.PI) / 180 / 0.0022;
+
+async function toward(page: Page, jug: P, yaw: number, up: number) {
+  await face(page, jug);
+  await level(page);
+  await turn(page, -deg(yaw), -deg(up));
+  await wait(page, 0.3);
+}
+
+async function pill(page: Page, jug: P) {
+  const tag = label(page);
+  const shown = (await tag.textContent()) === "Water jug" && (await tag.evaluate((e) => getComputedStyle(e).opacity)) === "1";
+  const box = (await tag.boundingBox())!;
+  const [x, y] = (await probe(page, (g, a) => g.screen(a), jug)) as number[];
+  const vp = page.viewportSize()!;
+  const cx = box.x + box.width / 2;
+  return {
+    shown,
+    onJug: Math.abs(cx - x) < box.width / 2 && box.y > y && box.y < y + 0.12 * vp.height,
+    offCrosshair: Math.hypot(cx - vp.width / 2, box.y - (vp.height / 2 + 18)) > 30,
+    onScreen: box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height,
+    at: `jug ${Math.round(x)},${Math.round(y)} pill ${Math.round(cx)},${Math.round(box.y)}`,
+  };
+}
+
+async function onRing(page: Page, phone = false) {
+  await open(page, "hoop", phone);
   const H = (await page.evaluate(async () => {
     const m = (await import("/src/worlds/galaxy/planets/hoop.ts" as string)) as typeof import("../../src/worlds/galaxy/planets/hoop");
     const MID = (m.RING.inside + m.RING.outside) / 2;
@@ -121,14 +153,22 @@ test("hoop: walking onto the teal mushroom tosses you onto the ring, and the jug
   await walkTo(page, pad, 0.2);
   expect(await settles(page, H.land, 1.5, 6), "on the ring within 6 s of game time").toBe(true);
   await walkTo(page, H.mid, 0.6);
-  const jug = await nearest(page, H.jug);
+  return nearest(page, H.jug);
+}
+
+test("hoop: walking onto the teal mushroom tosses you onto the ring, and the jug names itself under the jug from grab reach with a near level view", async ({ page }) => {
+  test.setTimeout(300_000);
+  const jug = await onRing(page);
   const bg: string[] = [];
   for (const d of [2.1, 1.5, 0.9]) {
     await walkTo(page, jug, d);
     await backOff(page, jug, d);
-    await face(page, jug);
-    await level(page);
-    await named(page);
+    for (const [yaw, up] of [[0, 0], [15, 5], [20, -8]]) {
+      await toward(page, jug, yaw, up);
+      await named(page);
+      const p = await pill(page, jug);
+      expect(p.onJug && p.offCrosshair && p.onScreen, `${d} m, yaw ${yaw}, pitch ${up}: ${p.at}`).toBe(true);
+    }
     bg.push(await label(page).evaluate((e) => getComputedStyle(e).backgroundColor));
     if (d === 1.5) await page.screenshot({ path: shot("hoop-prompt") });
   }
@@ -136,4 +176,60 @@ test("hoop: walking onto the teal mushroom tosses you onto the ring, and the jug
   expect(Number(await world(page).getAttribute("data-deaths"))).toBe(0);
   await click(page);
   await expect(world(page)).toHaveAttribute("data-held", "jug");
+});
+
+test("hoop: the jug's name sits under the jug and fully on screen at 17 window sizes", async ({ page }) => {
+  test.setTimeout(600_000);
+  const jug = await onRing(page);
+  await walkTo(page, jug, 1.6);
+  await backOff(page, jug, 1.6);
+  const rows: string[] = [];
+  const bad: string[] = [];
+  for (const [w, h] of SIZES) {
+    await page.setViewportSize({ width: w, height: h });
+    await wait(page, 0.4);
+    await toward(page, jug, 15, 0);
+    const p = await pill(page, jug);
+    const row = `${w}x${h} shown ${p.shown} onJug ${p.onJug} offCrosshair ${p.offCrosshair} onScreen ${p.onScreen} ${p.at}`;
+    rows.push(row);
+    if (!(p.shown && p.onJug && p.offCrosshair && p.onScreen)) bad.push(row);
+    await page.screenshot({ path: shot(`sweep-${String(w).padStart(4, "0")}x${h}`) });
+  }
+  console.log("SWEEP\n" + rows.join("\n"));
+  expect(bad).toEqual([]);
+});
+
+const putAt = (page: Page, p: P, sx: number, sy: number) =>
+  page.evaluate(
+    ([p, sx, sy]) =>
+      new Promise<void>((done) => {
+        const w = window as unknown as { __galaxy: { screen(p: number[]): number[] }; __look: { move(dx: number, dy: number): void } };
+        const f = innerHeight / 2 / Math.tan((78 * Math.PI) / 360);
+        let n = 0;
+        const step = () => {
+          const [x, y] = w.__galaxy.screen(p);
+          if (Math.hypot(x - sx, y - sy) < 4 || ++n > 30) return done();
+          w.__look.move(Math.atan((x - sx) / f) / 0.0022, Math.atan((y - sy) / f) / 0.0022);
+          requestAnimationFrame(step);
+        };
+        step();
+      }),
+    [p, sx, sy] as const,
+  );
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("hoop: after a tap, the jug's name sits under the jug, not the crosshair, and on screen", async ({ page }) => {
+    test.setTimeout(300_000);
+    const jug = await onRing(page, true);
+    await walkTo(page, jug, 1.6);
+    await backOff(page, jug, 1.6);
+    await putAt(page, jug, 245, 520);
+    await wait(page, 0.3);
+    await named(page);
+    const p = await pill(page, jug);
+    expect(p.onJug && p.offCrosshair && p.onScreen, p.at).toBe(true);
+    await page.screenshot({ path: shot("phone-hoop-jug") });
+  });
 });

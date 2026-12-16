@@ -16,7 +16,7 @@ export const OFF_BLOOM = ON_BLOOM + 0.3;
 export const BUMP = { hold: 2 };
 const SETTLE = 2.5;
 const TOUCH = 1.05;
-export const JUG_ASSIST = 1.3;
+export const JUG_ASSIST = 1.7;
 
 export interface RuntimeOptions {
   world: World;

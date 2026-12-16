@@ -53,6 +53,28 @@ afterEach(() => {
 });
 
 describe("interact", () => {
+  it("puts an assisted name under the thing as the view camera sees it, and a direct one under the crosshair", () => {
+    const view = new PerspectiveCamera(70, 1, 0.05, 100);
+    view.position.set(0, 0, 5);
+    view.updateMatrixWorld();
+    const { root, interact, crate } = scene({ view }, new Vector3(0.9, -0.9, -1.5));
+    interact.register({ id: "jug", label: "Water jug", object: crate, assist: 1.5 });
+    interact.update();
+    expect(interact.hovered?.id).toBe("jug");
+    const at = (el: HTMLElement) => el.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+    const centre = crate.position.clone().project(view);
+    const bottom = crate.position.clone().add(new Vector3(0, -0.15, 0)).project(view);
+    const [x, y] = at(label(root));
+    expect(x).toBeCloseTo(((centre.x + 1) / 2) * SIZE, 0);
+    expect(y).toBeGreaterThan(((1 - bottom.y) / 2) * SIZE);
+    expect(y).toBeLessThan(((1 - bottom.y) / 2) * SIZE + 12);
+    expect(Math.abs(x - SIZE / 2)).toBeGreaterThan(10);
+    const ahead = scene({ view }, new Vector3(0, 0, -2));
+    ahead.interact.register({ id: "crate", label: "Crate", object: ahead.crate });
+    ahead.interact.update();
+    expect(at(label(ahead.root))).toEqual([SIZE / 2, SIZE / 2 + 18]);
+  });
+
   it("shows only the plain name under the crosshair, and a click acts on release over the same thing", () => {
     const { root, interact, crate, surface, camera } = scene();
     const acted: string[] = [];
