@@ -20,7 +20,9 @@ describe("the shared stage loop", () => {
     vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => (queue.set(++next, fn), next));
     vi.stubGlobal("cancelAnimationFrame", (id: number) => queue.delete(id));
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it("keeps one frame chain when a tick wakes the stage while it runs", async () => {
     const { onTick, wakeStage } = await import("../../src/engine/physics2d/loop");
