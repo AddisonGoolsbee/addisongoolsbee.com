@@ -33,7 +33,6 @@ export interface Seen {
 
 export function galaxy(page: Page, play: Player) {
   let turnSign = 0;
-  let centers: Record<string, V> | null = null;
   let marks: Record<string, V> = {};
   let anchors: V[] = [];
   const seen = async () => {
@@ -74,10 +73,10 @@ export function galaxy(page: Page, play: Player) {
       anchors = fixed;
     },
     async heading(s: Seen) {
-      centers ??= await g.points<Record<string, V>>("/src/worlds/galaxy/planets/index.ts", "Object.fromEntries(mod.PLANETS.map((p) => [p.id, p.center]))");
+      const centers = await g.points<Record<string, V>>("/src/worlds/galaxy/planets/index.ts", "Object.fromEntries(mod.PLANETS.map((p) => [p.id, p.center]))");
       let best: V | null = null;
       let reach = 0;
-      for (const q of [...s.planets.filter((x) => x.id !== s.planet).map((x) => ({ ...x, at: centers![x.id], min: 8 })), ...s.checkpoints.map((x) => ({ ...x, at: marks[x.id], min: 3 }))]) {
+      for (const q of [...s.planets.filter((x) => x.id !== s.planet).map((x) => ({ ...x, at: centers[x.id], min: 8 })), ...s.checkpoints.map((x) => ({ ...x, at: marks[x.id], min: 3 }))]) {
         const c = q.at;
         if (!c) continue;
         const d = flat(sub(c, s.pos), s.up);

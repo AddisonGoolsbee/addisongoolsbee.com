@@ -1,5 +1,5 @@
 import { test, expect } from "./play";
-import { galaxy, type V } from "./galaxy-b";
+import { galaxy, type Seen, type V } from "./galaxy-b";
 import type { Page } from "@playwright/test";
 
 const shots = (name: string) => test.info().outputPath(`${name}.png`);
@@ -55,21 +55,23 @@ test("cube: six switches on six faces open the cage", async ({ page, play }) => 
   const p = await g.points<Record<string, V | V[] | number>>(
     M,
     `(() => { const { ARRIVE: A, ONWARD: O, TOP: T, BOTTOM: B, SWEEPER: S, THORNY: N, onCube: on, LANE_CELLS, laneSpot, SWEEP, TOWER, PILLAR, DIE } = mod; return {
-      plate: on(A, 1.8, 1.4).at, aCorner: on(A, -4, 4).at, sCorner: on(S, -4, -4).at, drum: on(S, 0, 0, SWEEP.high).at, sOut: on(S, -4, -4).at, bIn: on(B, 4, 4).at,
+      plate: on(A, 1.8, 1.4).at, aCorner: on(A, -4, 4).at, sCorner: on(S, -3.8, -3.8).at, drum: on(S, 0, 0, SWEEP.high).at, sOut: on(S, -4, -4).at, bIn: on(B, 4, 4).at,
       towerStand: on(B, 0, 1.5).at, towerAway: on(B, 0, 4).at, bToN: on(B, 3, -4.2).at, strip: on(N, -4.75, 3).at,
-      lane: LANE_CELLS.map(([i, j]) => laneSpot(i, j).at), stripOut: on(N, -4.75, 4.75).at, aFromN: on(A, -3.5, -2.5).at, aToT: on(A, 4, -2.5).at, tIn: on(T, 4, 4).at,
+      lane: LANE_CELLS.map(([i, j]) => laneSpot(i, j).at), stripOut: on(N, -4.75, 4.75).at, aFromN: on(A, -4.3, -1).at, aToT: on(A, 4, -2.5).at, tIn: on(T, 4, 4).at,
       check: on(T, -3, 3).at, pillar: on(T, 0, 0, PILLAR.high).at, tToO: on(T, -4.2, 0).at, oIn: on(O, 4, 0).at, cage: on(O).at, period: DIE.period, sweep: SWEEP.period,
       corner: on(S, -4, -4).at.clone().sub(on(S).at).normalize(), S,
+      corners: [T, B].flatMap((n) => [[5, 5], [5, -5], [-5, 5], [-5, -5]].map(([a, b]) => on(n, a, b).at)),
     }; })()`,
   );
   const one = (k: string) => p[k] as V;
   const state = async (k: string) => page.getByTestId("galaxy-world").evaluate((el, key) => (el as HTMLElement).dataset[key], k);
   const switches = async () => Number(await state("cubeSwitches"));
+  g.mark({ "cube:c0": one("check") }, p.corners as V[]);
   await g.calibrate();
   expect(await g.walk(one("plate"), { near: 0.3 })).toBe(true);
   await expect.poll(switches, { message: "the arrival switch" }).toBe(1);
   expect(await g.walk(one("aCorner"))).toBe(true);
-  expect(await g.walk(one("sCorner"))).toBe(true);
+  expect(await g.walk(one("sCorner"), { near: 0.4, pulse: 120 })).toBe(true);
   await g.shot(shots("cube-1-sweeper"));
   const beamAngle = async () => {
     const t = (await g.seen()).t;
@@ -108,16 +110,16 @@ test("cube: six switches on six faces open the cage", async ({ page, play }) => 
   expect(await g.walk(one("towerStand"), { near: 0.3 })).toBe(true);
   await g.face(one("towerAway"));
   await page.keyboard.down("KeyC");
-  await play.sleep(60);
+  await game(page, 0.06);
   await page.keyboard.down("Space");
-  await play.sleep(140);
+  await game(page, 0.14);
   await page.keyboard.down("KeyS");
-  await play.sleep(450);
+  await game(page, 0.45);
   await page.keyboard.up("Space");
   await page.keyboard.up("KeyC");
-  await play.sleep(150);
+  await game(page, 0.15);
   await page.keyboard.up("KeyS");
-  await play.sleep(900);
+  await game(page, 0.9);
   await expect.poll(switches, { message: "the backflip onto the tower" }).toBe(3);
   await g.shot(shots("cube-2-tower"));
   expect(await g.walk(one("bToN"), { maxMs: 15_000 })).toBe(true);
@@ -136,40 +138,46 @@ test("cube: six switches on six faces open the cage", async ({ page, play }) => 
   await expect.poll(switches, { message: "the pillar switch" }).toBe(5);
   const period = p.period as number;
   for (let tries = 0; tries < 3 && (await g.seen()).grounded; tries++) {
-    await g.until((x) => {
-      const ph = x.t % period;
-      return ph > period - 0.5 && ph < period - 0.4;
-    }, 12_000);
+    await game(page, (((period - 0.45 - ((await clock(page)) % period)) % period) + period) % period);
     await page.keyboard.down("KeyC");
-    await play.sleep(50);
+    await game(page, 0.05);
     await page.keyboard.down("Space");
-    await play.sleep(550);
+    await game(page, 0.55);
     await page.keyboard.up("Space");
     await page.keyboard.up("KeyC");
-    await play.sleep(1300);
+    await game(page, 1.3);
     const s = await g.seen();
     if (s.up[1] < -0.5) break;
-    if (Math.hypot(...s.pos.map((c, i) => c - one("pillar")[i])) > 0.8) expect(await g.walk(one("pillar"), { near: 0.3 })).toBe(true);
+    if (Math.hypot(...s.pos.map((c, i) => c - one("pillar")[i])) > 0.8) {
+      expect((await g.hop(one("pillar"), { stop: 0.3 })).deaths).toBe(0);
+      expect(await g.walk(one("pillar"), { near: 0.3 })).toBe(true);
+    }
   }
   expect((await g.seen()).up[1], "the high jump catches the die and you stand on its underside").toBeLessThan(-0.5);
   await g.shot(shots("cube-3-die"));
-  const onDie = async (face: string, upOk: (u: V) => boolean) => {
-    for (let i = 0; i < 80; i++) {
+  const onDie = async (face: string, done: (s: Seen) => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 300; i++) {
       const s = await g.seen();
-      if (upOk(s.up) && s.grounded) return true;
-      const target = await g.points<V>(M, `mod.dieCenter(${s.t + 0.15}).clone().addScaledVector(mod.${face}, mod.DIE.half)`);
-      await g.face(target);
-      await play.hold("KeyW", 160);
+      if (await done(s)) return true;
+      const r = await where(page, await g.points<V>(M, `mod.dieCenter(${s.t + 0.1}).clone().addScaledVector(mod.${face}, mod.DIE.half)`));
+      const keys = [r.ahead > 0.15 ? "KeyW" : r.ahead < -0.15 ? "KeyS" : "", r.right > 0.15 ? "KeyD" : r.right < -0.15 ? "KeyA" : ""].filter(Boolean);
+      for (const k of keys) await page.keyboard.down(k);
+      await game(page, 0.03);
+      for (const k of keys) await page.keyboard.up(k);
+      await game(page, 0.06);
     }
     return false;
   };
-  expect(await onDie("ARRIVE", (u) => u[0] > 0.9), "walk onto the die's side").toBe(true);
-  expect(await onDie("TOP", (u) => u[1] > 0.9), "walk onto the die's top").toBe(true);
+  expect(await onDie("ARRIVE", (s) => s.grounded && s.up[0] > 0.9), "walk onto the die's side").toBe(true);
+  expect(await onDie("TOP", (s) => s.grounded && s.up[1] > 0.9), "walk onto the die's top").toBe(true);
+  expect(await onDie("TOP", async () => (await switches()) === 6), "walk onto the die's pad").toBe(true);
   await expect.poll(switches, { message: "the die switch" }).toBe(6);
-  expect(await onDie("ARRIVE", (u) => u[0] > 0.9)).toBe(true);
-  expect(await onDie("BOTTOM", (u) => u[1] < -0.9), "back round to the die's underside").toBe(true);
-  await play.hold("Space", 300);
-  await play.sleep(2200);
+  expect(await onDie("ARRIVE", (s) => s.grounded && s.up[0] > 0.9)).toBe(true);
+  expect(await onDie("BOTTOM", (s) => s.grounded && s.up[1] < -0.9), "back round to the die's underside").toBe(true);
+  await page.keyboard.down("Space");
+  await game(page, 0.3);
+  await page.keyboard.up("Space");
+  await game(page, 2.2);
   const down = await g.seen();
   expect(down.up[1], "dropping off the die lands you back on the cube's top").toBeGreaterThan(0.9);
   expect(await state("cubeOpen")).toBe("true");
