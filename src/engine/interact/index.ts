@@ -34,7 +34,7 @@ export interface InteractOptions {
   look: Look;
   intercept?: (source: Source) => boolean;
   quietCapture?: () => boolean;
-  sight?: (ray: Ray) => void;
+  sight?: (ray: Ray) => number;
   offer?: () => Offer | null;
 }
 
@@ -146,8 +146,9 @@ export function createInteract(o: InteractOptions) {
   const centre = new Vector3();
   const pickAt = (at: Vector2, assist = true): { target: Target; point: Vector3 } | null => {
     ray.setFromCamera(at, o.camera);
-    o.sight?.(ray.ray);
-    ray.far = REACH;
+    const depth = o.sight?.(ray.ray) ?? 0;
+    if (at.x === 0 && at.y === 0) ray.ray.origin.addScaledVector(ray.ray.direction, depth);
+    ray.far = at.x === 0 && at.y === 0 ? REACH : REACH + depth;
     const live = [...targets.values()].filter(offered);
     const owner = (hit: Intersection) => {
       let node: Object3D | null = hit.object;
@@ -172,7 +173,7 @@ export function createInteract(o: InteractOptions) {
       if (!t.assist || !seen(t.object)) continue;
       t.object.getWorldPosition(centre);
       const along = dir.copy(centre).sub(ray.ray.origin).dot(ray.ray.direction);
-      if (along <= 0 || along > REACH + t.assist || (direct && direct.at < along - t.assist)) continue;
+      if (along <= 0 || along > ray.far + t.assist || (direct && direct.at < along - t.assist)) continue;
       const off = ray.ray.distanceToPoint(centre) / t.assist;
       if (off > 1 || off >= score) continue;
       sight.set(ray.ray.origin, dir.copy(centre).sub(ray.ray.origin).normalize());

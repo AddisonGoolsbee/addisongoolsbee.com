@@ -59,7 +59,7 @@ export interface Place {
   after?(): void;
   intercept?(source: Source): boolean;
   quietCapture?: boolean;
-  sight?(ray: Ray): void;
+  sight?(ray: Ray): number;
   offer?(): Offer | null;
   attach?(hud: unknown): void;
   pause?(hidden: boolean): void;
@@ -266,7 +266,7 @@ function boot(config: RealmConfig, first: PlaceId) {
     look,
     intercept: (source: Source) => !!slots.get(current)?.place?.intercept?.(source),
     quietCapture: () => !!slots.get(current)?.place?.quietCapture,
-    sight: (ray: Ray) => slots.get(current)?.place?.sight?.(ray),
+    sight: (ray: Ray) => slots.get(current)?.place?.sight?.(ray) ?? 0,
     offer: () => slots.get(current)?.place?.offer?.() ?? null,
   };
   const interact = createInteract(io);

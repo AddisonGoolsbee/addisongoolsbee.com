@@ -601,7 +601,8 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     aim,
     feet: () => character.feet,
     sight(ray) {
-      ray.origin.copy(camera.position).addScaledVector(ray.direction, Math.max(0, scratch.subVectors(eyeAt, camera.position).dot(ray.direction)));
+      ray.origin.copy(camera.position);
+      return Math.max(0, scratch.subVectors(eyeAt, camera.position).dot(ray.direction));
     },
     offer() {
       const bump = grabber.held ? null : runtime.bumped();
