@@ -48,14 +48,25 @@ const Blurb: Component<Props> = (props) => {
   const isMobile = () => windowWidth() < 640;
   let scrollableContainerRef: HTMLDivElement;
   const [more, setMore] = createSignal(false);
+  const [scrolled, setScrolled] = createSignal(false);
+  const [gutter, setGutter] = createSignal(0);
 
-  const watchMore = (box: HTMLDivElement) => {
+  const watchEdges = (box: HTMLDivElement) => {
     scrollableContainerRef = box;
-    const check = () => setMore(box.scrollHeight - box.scrollTop - box.clientHeight > 4);
+    const check = () => {
+      setMore(box.scrollHeight - box.scrollTop - box.clientHeight > 4);
+      setScrolled(box.scrollTop > 4);
+      setGutter(box.offsetWidth - box.clientWidth);
+    };
     const ro = new ResizeObserver(check);
-    ro.observe(box);
-    const mo = new MutationObserver(check);
-    mo.observe(box, { childList: true, subtree: true });
+    const watch = () => {
+      ro.disconnect();
+      ro.observe(box);
+      for (const child of box.children) ro.observe(child);
+    };
+    const mo = new MutationObserver(watch);
+    mo.observe(box, { childList: true });
+    queueMicrotask(watch);
     box.addEventListener("scroll", check, { passive: true });
     onCleanup(() => {
       ro.disconnect();
@@ -235,21 +246,6 @@ const Blurb: Component<Props> = (props) => {
         </p>
 
         <div class="relative flex justify-center sm:mt-9" classList={{ "mt-6": !clapUp(), "mt-2 mb-4": clapUp() }}>
-          <Show when={more() && !clapUp()}>
-            <svg
-              data-testid="blurb-more"
-              viewBox="0 0 24 12"
-              class="absolute -top-4 inset-x-0 mx-auto w-6 h-3 text-ink/40 animate-bounce motion-reduce:animate-none pointer-events-none"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 3l8 6 8-6" />
-            </svg>
-          </Show>
           <HighFiveButton key="highfive" />
         </div>
       </div>
@@ -328,19 +324,24 @@ const Blurb: Component<Props> = (props) => {
         data-testid="blurb"
         style={span()}
         class="blurb-container w-full max-h-full flex flex-col overflow-hidden rounded-3xl animate-pop-in transition-all z-[600] sm:max-h-[75dvh] mx-6 sm:mx-0">
-        <div
-          ref={watchMore}
-          data-more={more() && blurbType() !== "secrets" ? "1" : undefined}
-          class={`paper blurb-scroll text-ink text-sm sm:text-base [@media(min-width:1536px)_and_(min-height:1000px)]:text-lg leading-relaxed z-10 flex-grow overflow-y-auto ${blurbType() === "secrets" ? "overflow-x-auto no-scrollbar" : "overflow-x-hidden scrollbar-custom"} ${bold() ? "font-bold" : ""} ${italic() ? "italic" : ""} max-h-fit flex flex-col justify-between`}
-        >
-          <Switch fallback={<DefaultBlurb />}>
-            <Match when={blurbType() === "default"}>
-              <DefaultBlurb />
-            </Match>
-            <Match when={blurbType() === "secrets"}>
-              <SecretsBlurb />
-            </Match>
-          </Switch>
+        <div class="paper relative z-10 flex-grow min-h-0 flex flex-col">
+          <div
+            ref={watchEdges}
+            data-more={more() && blurbType() !== "secrets" ? "1" : undefined}
+            data-scrolled={scrolled() && blurbType() !== "secrets" ? "1" : undefined}
+            class={`blurb-scroll text-ink text-sm sm:text-base [@media(min-width:1536px)_and_(min-height:1000px)]:text-lg leading-relaxed flex-grow min-h-0 overflow-y-auto ${blurbType() === "secrets" ? "overflow-x-auto no-scrollbar" : "overflow-x-hidden scrollbar-custom"} ${bold() ? "font-bold" : ""} ${italic() ? "italic" : ""} max-h-fit flex flex-col justify-between`}
+          >
+            <Switch fallback={<DefaultBlurb />}>
+              <Match when={blurbType() === "default"}>
+                <DefaultBlurb />
+              </Match>
+              <Match when={blurbType() === "secrets"}>
+                <SecretsBlurb />
+              </Match>
+            </Switch>
+          </div>
+          <div aria-hidden="true" data-fade="top" class="blurb-fade top-0 bg-gradient-to-b" classList={{ "opacity-100": scrolled() && blurbType() !== "secrets" }} style={{ right: `${gutter()}px` }} />
+          <div aria-hidden="true" data-fade="bottom" class="blurb-fade bottom-0 bg-gradient-to-t" classList={{ "opacity-100": more() && blurbType() !== "secrets" }} style={{ right: `${gutter()}px` }} />
         </div>
         <div class="w-full bg-turquoise p-3 sm:p-4 flex justify-center space-x-7p">
           <BlurbButton href="https://www.linkedin.com/in/addisongoolsbee" text="LinkedIn" icon={<FaBrandsLinkedin />} />

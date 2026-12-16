@@ -249,9 +249,8 @@ body {
     transform: translate(-50%, 0) rotate(6deg);
   }
 
-  .blurb-scroll[data-more] {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+  .blurb-fade {
+    @apply absolute left-0 h-10 pointer-events-none opacity-0 transition-opacity duration-200 from-moonlit to-moonlit/0;
   }
 
   @media (hover: none) and (pointer: coarse) {

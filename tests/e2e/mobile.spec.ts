@@ -37,34 +37,35 @@ const asSpeedClapper = () => {
 };
 
 for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [414, 896]]) {
-  test(`at ${width}x${height} the Speed Clapper's more chevron sits on bare paper, never over a word`, async ({ page }) => {
+  test(`at ${width}x${height} the Speed Clapper's card fades into solid paper at both scroll edges, never into the sky`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript(asSpeedClapper);
     await openHome(page, "/", "Speed Clapper");
     await waitForEntrance(page);
-    await page.locator(".blurb-scroll").evaluate((box) => {
-      const b = box.querySelector("[data-high-five]")!.getBoundingClientRect();
-      box.scrollTop += b.bottom - box.getBoundingClientRect().bottom + 40;
-    });
-    const more = page.getByTestId("blurb-more");
-    await expect(more).toBeInViewport();
-    const box = (await more.boundingBox())!;
-    await more.evaluate((el) => (el.style.visibility = "hidden"));
-    const png = await page.screenshot({ clip: { x: box.x - 2, y: box.y - 3, width: box.width + 4, height: box.height + 6 } });
-    const off = await page.evaluate(async (src) => {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      const g = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d")!;
-      g.drawImage(img, 0, 0);
-      const d = g.getImageData(0, 0, img.width, img.height).data;
-      const paper = getComputedStyle(document.documentElement).getPropertyValue("--c-moonlit").trim();
-      const [r, gr, b] = [1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16));
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) + Math.abs(d[i + 1] - gr) + Math.abs(d[i + 2] - b) > 12) n++;
-      return n;
-    }, `data:image/png;base64,${png.toString("base64")}`);
-    expect(off, "pixels under the chevron that are not bare paper").toBe(0);
+    const box = page.locator(".blurb-scroll");
+    const offPaper = async (edge: "top" | "bottom") => {
+      const fade = page.locator(`[data-fade=${edge}]`);
+      await expect(fade).toHaveCSS("opacity", "1");
+      const r = (await fade.boundingBox())!;
+      const png = await page.screenshot({ clip: { x: r.x + 4, y: edge === "top" ? r.y : r.y + r.height - 3, width: r.width - 8, height: 3 } });
+      return page.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const g = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d")!;
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, img.width, img.height).data;
+        const paper = getComputedStyle(document.documentElement).getPropertyValue("--c-moonlit").trim();
+        const [r, gr, b] = [1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16));
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) + Math.abs(d[i + 1] - gr) + Math.abs(d[i + 2] - b) > 12) n++;
+        return n;
+      }, `data:image/png;base64,${png.toString("base64")}`);
+    };
+    await expect(box).toHaveAttribute("data-more", "1");
+    expect(await offPaper("bottom"), "pixels at the bottom edge that are not paper").toBe(0);
+    await box.evaluate((el) => el.scrollBy(0, 80));
+    expect(await offPaper("top"), "pixels at the top edge that are not paper").toBe(0);
   });
 }
 
@@ -83,7 +84,6 @@ for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932], [
         const inside = (el: Element) => ((r) => r.top >= top && r.bottom <= bottom - fade)(el.getBoundingClientRect());
         return {
           overflow: box.hasAttribute("data-more"),
-          chevron: !!document.querySelector("[data-testid=blurb-more]"),
           button: inside(box.querySelector("[data-high-five]")!),
           count: inside(count),
           page: document.documentElement.scrollHeight - innerHeight,
@@ -92,7 +92,7 @@ for (const [width, height] of [[390, 844], [375, 667], [360, 800], [430, 932], [
       });
     await expect(page.getByText(`${HIGH_FIVES_BEFORE.toLocaleString("en-US")} global claps`)).toBeVisible();
     const before = await shown();
-    expect(before).toMatchObject({ overflow: true, chevron: false, button: true, count: true, page: 0 });
+    expect(before).toMatchObject({ overflow: true, button: true, count: true, page: 0 });
     await clap.tap();
     await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
     await expect(page.getByTestId("my-high-fives")).toBeVisible();
