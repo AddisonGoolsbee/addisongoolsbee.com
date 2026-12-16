@@ -140,40 +140,57 @@ async function toss(page: Page, play: Player, g: G, name: string, o: { toward?: 
   const GRAB = await g.points<{ throwSpeed: number; arm: number }>("/src/engine/physics3d/grab.ts", "mod.GRAB");
   const speed = (GRAB.throwSpeed * GRAB.arm) / (GRAB.arm + mass);
   const gravity = await g.points<number>("/src/worlds/galaxy/kit/place.ts", "mod.G");
-  await page.evaluate(([n, k]) => {
-    const w = window as unknown as { __galaxy: { motion(n: string): Motion[] }; __trace?: Sample[]; __tracing?: boolean };
-    const el = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!;
-    w.__trace = [];
-    w.__tracing = true;
-    const step = () => {
-      if (!w.__tracing) return;
-      const t = Number(el.dataset.t);
-      if (w.__trace!.at(-1)?.t !== t) w.__trace!.push({ ...w.__galaxy.motion(n as string)[k as number], t });
-      requestAnimationFrame(step);
-    };
-    step();
-  }, [name, i] as const);
+  await page.evaluate(
+    async ([n, k, m]) => {
+      const { Grabber } = (await import(/* @vite-ignore */ m as string)) as typeof import("../../src/engine/physics3d/grab");
+      type Throw = InstanceType<typeof Grabber>["throw"];
+      const w = window as unknown as { __galaxy: { motion(n: string): Motion[] }; __trace?: Sample[]; __tracing?: boolean; __thrown?: Sample | null; __throw?: Throw };
+      const el = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!;
+      w.__thrown = null;
+      w.__throw ??= Grabber.prototype.throw;
+      Grabber.prototype.throw = function (this: InstanceType<typeof Grabber>, ...args: Parameters<Throw>) {
+        const body = w.__throw!.apply(this, args);
+        if (body && !w.__thrown) w.__thrown = { at: body.position.toArray(), v: body.velocity.toArray(), mass: body.mass, radius: body.radius, t: Number(el.dataset.t) };
+        return body;
+      };
+      w.__trace = [];
+      w.__tracing = true;
+      const step = () => {
+        if (!w.__tracing) return;
+        const t = Number(el.dataset.t);
+        if (w.__trace!.at(-1)?.t !== t) w.__trace!.push({ ...w.__galaxy.motion(n as string)[k as number], t });
+        requestAnimationFrame(step);
+      };
+      step();
+    },
+    [name, i, "/src/engine/physics3d/grab.ts"] as const,
+  );
   await click(page, play);
   await play.sleep(300);
   const held = (await data(page)).held;
-  await play.sleep(2400);
-  const trace = await page.evaluate(() => {
-    const w = window as unknown as { __trace: Sample[]; __tracing: boolean };
-    w.__tracing = false;
-    return w.__trace;
-  });
+  const { trace, thrown } = await page.evaluate(
+    (span) =>
+      new Promise<{ trace: Sample[]; thrown: Sample | null }>((done) => {
+        const w = window as unknown as { __trace: Sample[]; __tracing: boolean; __thrown: Sample | null };
+        const el = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!;
+        const from = Number(el.dataset.t);
+        const wait = () => {
+          if (Number(el.dataset.t) < (w.__thrown?.t ?? from) + span) return requestAnimationFrame(wait);
+          w.__tracing = false;
+          done({ trace: w.__trace, thrown: w.__thrown });
+        };
+        wait();
+      }),
+    2.4,
+  );
   const up = feet.up;
-  const r = trace.findIndex((x) => Math.hypot(...x.v) > 0.8 * speed);
-  if (r <= 0) console.log(`  toss: ${trace.length} samples, fastest ${Math.max(...trace.map((x) => Math.hypot(...x.v))).toFixed(2)} m/s vs ${speed.toFixed(2)}, held after click "${held}", first ${JSON.stringify(trace.slice(0, 4).map((x) => [x.t, Math.hypot(...x.v).toFixed(2)]))}`);
-  expect(r, "the body leaves the hand at the throw speed").toBeGreaterThan(0);
-  const hand = trace[r - 1].at;
-  const ballistic = (tau: number) => trace[r].at.map((c, j) => c - trace[r].v[j] * tau - 0.5 * gravity * up[j] * tau * tau);
-  let tau = 0;
-  for (let x = 0; x <= trace[r].t - trace[r - 1].t + 1e-6; x += 0.002) if (dist(ballistic(x), hand) < dist(ballistic(tau), hand)) tau = x;
-  const p0 = ballistic(tau);
-  const v0 = trace[r].v.map((c, j) => c + gravity * up[j] * tau);
+  if (!thrown) console.log(`  toss: no throw after the click, held after click "${held}", ${trace.length} samples`);
+  expect(thrown, "the click throws the body").not.toBeNull();
+  const p0 = thrown!.at;
+  const v0 = thrown!.v;
   const release = Math.hypot(...v0);
   const elevation = (Math.asin(v0.reduce((a, c, j) => a + c * up[j], 0) / release) * 180) / Math.PI;
+  const r = Math.max(1, trace.findIndex((x) => x.t > thrown!.t));
   let land = trace.length - 1;
   for (let k = r + 1; k < trace.length; k++) {
     const dt = trace[k].t - trace[k - 1].t;
@@ -187,7 +204,7 @@ async function toss(page: Page, play: Player, g: G, name: string, o: { toward?: 
   const h = p0.map((c, j) => c - feet.pos[j]).reduce((x, c, j) => x + c * up[j], 0);
   const expected = flatCarry(speed, pitch, h - radius, gravity);
   const landAt = trace[land].at;
-  return { held, mass, speed, release, pitch, elevation, h, expected, carry: dist(landAt, p0), drop: drop(landAt), rest: dist(trace.at(-1)!.at, p0), landAt, feet: feet.pos, flight: trace[land].t - trace[r].t + tau };
+  return { held, mass, speed, release, pitch, elevation, h, expected, carry: dist(landAt, p0), drop: drop(landAt), rest: dist(trace.at(-1)!.at, p0), landAt, feet: feet.pos, flight: trace[land].t - thrown!.t };
 }
 
 interface Run {
