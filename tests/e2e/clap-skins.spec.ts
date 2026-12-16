@@ -1,5 +1,5 @@
 import { test, expect } from "../support/fixtures";
-import { openHome, secretMessage } from "../support/site";
+import { openHome, secretMessage, settled } from "../support/site";
 import type { Page } from "@playwright/test";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
@@ -117,15 +117,15 @@ test("at every screen size the mitten switch, the skin arrow and its name sit be
   const rows: string[] = [];
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(600);
+    await settled(page, "[data-testid=blurb]");
     await highFive(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(150);
+    await settled(page, "[data-high-five]");
     const was = await next.getAttribute("data-skin");
     const away = (await page.getByText(/global claps$/).boundingBox())!;
     await next.click({ force: true });
     await page.mouse.move(away.x + 4, away.y + away.height / 2);
     await expect(next, `${width}x${height}`).not.toHaveAttribute("data-skin", was!);
-    await page.waitForTimeout(350);
+    await settled(page, "[data-testid=clap-skin-name]");
     const m = await page.evaluate(() => {
       const box = (el: Element) => {
         const r = el.getBoundingClientRect();

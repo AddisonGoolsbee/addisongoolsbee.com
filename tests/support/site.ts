@@ -33,6 +33,32 @@ export async function waitForEntrance(page: Page) {
   });
 }
 
+export const settled = (page: Page, selector: string) =>
+  page.waitForFunction(
+    (sel) => {
+      const w = window as unknown as { __settled?: string };
+      const r = document.querySelector(sel)?.getBoundingClientRect();
+      const now = r ? `${sel} ${r.x} ${r.y} ${r.width} ${r.height}` : "";
+      const was = w.__settled;
+      w.__settled = now;
+      return !!r && now === was && !document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
+    },
+    selector,
+    { polling: "raf" },
+  );
+
+// Waits on the page's own clock, which fixtures run fast, for checks that nothing happens for a while.
+export const pageTime = (page: Page, ms: number) =>
+  page.evaluate(
+    (ms) =>
+      new Promise<void>((done) => {
+        const end = performance.now() + ms;
+        const tick = () => (performance.now() >= end ? done() : requestAnimationFrame(tick));
+        tick();
+      }),
+    ms,
+  );
+
 export async function openHome(page: Page, path = "/", name: string | null = DEFAULT_NAME) {
   await page.goto(path);
   if (name) await expect(nameEl(page)).toHaveText(name);

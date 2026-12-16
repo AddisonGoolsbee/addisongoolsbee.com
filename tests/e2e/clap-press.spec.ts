@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { openHome } from "../support/site";
+import { openHome, settled } from "../support/site";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const stored = (page: Page) => page.evaluate(() => Number(localStorage.getItem("high-fives")));
@@ -36,15 +36,14 @@ test("a tap that lets go at once still shows the whole press", async ({ page }) 
   await openHome(page);
   const box = (await highFive(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(400);
+  await settled(page, "[data-high-five]");
   await watchScale(page);
   await page.mouse.down();
   await page.mouse.up();
-  await page.waitForTimeout(250);
-  expect(await page.evaluate(() => (window as any).__least)).toBeLessThan(0.96);
+  await expect.poll(() => page.evaluate(() => (window as any).__least)).toBeLessThan(0.96);
 });
 
-test("the auto clapper presses the button while muted, then shows it's your turn one short of the next rung until you clap", async ({ page }) => {
+test("the auto clapper presses the button while muted, then shows it's your turn one short of the next rung until you clap", { tag: "@realtime" }, async ({ page }) => {
   await autoFrom(page, 6350, true);
   await page.addInitScript(() => {
     const w = window as any;

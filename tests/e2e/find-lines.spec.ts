@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { openHome, typeSecret } from "../support/site";
+import { openHome, pageTime, typeSecret } from "../support/site";
 
 type Said = { text: string; path: string };
 
@@ -37,10 +37,10 @@ test("a find says what it gave or that you found something, never its own name, 
   for (let i = 0; i < 4; i++) await page.getByTestId("destination-moon").evaluate((el: HTMLElement) => el.click());
   await expect(page).toHaveURL("/moon", { timeout: 15_000 });
   await expect(page.getByTestId("moon-world")).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
-  await page.waitForTimeout(3000);
+  await pageTime(page, 3000);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await page.waitForTimeout(6000);
+  await pageTime(page, 6000);
 
   const all = await said(page);
   for (const name of ["Clappy Plant", "Pocket Lint", "The Moon", "Moon Key"]) expect(all.map((s) => s.text), name).not.toContain(name);

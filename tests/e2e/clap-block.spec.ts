@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { openHome, waitForEntrance } from "../support/site";
+import { openHome, settled, waitForEntrance } from "../support/site";
 
 const RUNGS = [25, 100, 400, 1600, 6400, 25600, 102400, 409600];
 
@@ -43,7 +43,7 @@ for (const tier of TIERS) {
     await expect(page.getByText(/global claps$/)).toBeVisible();
     for (const [width, height] of VIEWPORTS) {
       await page.setViewportSize({ width, height });
-      await page.waitForTimeout(400);
+      await settled(page, "[data-testid=clap-block]");
       const m = await page.evaluate(async () => {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const block = document.querySelector<HTMLElement>("[data-testid=clap-block]")!;

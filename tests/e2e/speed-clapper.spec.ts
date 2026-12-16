@@ -55,8 +55,9 @@ for (const [width, height] of [
 test("the clap clock counts your presses and keeps your best", { tag: "@realtime" }, async ({ page }) => {
   await clapper(page);
   await openHome(page, "/", "Speed Clapper");
+  const box = (await highFive(page).boundingBox())!;
   for (let i = 0; i < 12; i++) {
-    await highFive(page).click();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(90);
   }
   await expect.poll(async () => Number(await clock(page).getAttribute("data-rate"))).toBeGreaterThan(2);

@@ -1,5 +1,6 @@
 import { expect, test } from "../support/fixtures";
 import type { Page } from "@playwright/test";
+import { pageTime } from "../support/site";
 
 type Point = [number, number, number];
 interface Door {
@@ -22,11 +23,14 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test("the door holds you until it slides open, then the mittens wait for his whole welcome", async ({ page }) => {
   test.setTimeout(150_000);
-  await page.goto("/");
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pocket") !== null) return;
     const ids = ["neighbor-noise-complaint", "neighbor-cease-and-desist"];
     localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ids, found: ids, held: null }));
     localStorage.setItem("neighbor", JSON.stringify({ v: 1, heard: ["complaint"], knocks: 0 }));
+  });
+  await page.goto("/");
+  await page.evaluate(() => {
     const h = { edge: "stage-door", offset: [0, 0, 0], yaw: 0, pitch: 0, velocity: [0, 0, 0] };
     history.pushState({ handoff: h }, "", "/moon");
     dispatchEvent(new PopStateEvent("popstate", { state: { handoff: h } }));
@@ -39,7 +43,7 @@ test("the door holds you until it slides open, then the mittens wait for his who
   await page.mouse.click(...centre(page));
 
   await page.keyboard.down("KeyW");
-  await page.waitForTimeout(1_500);
+  await pageTime(page, 1_500);
   await page.keyboard.up("KeyW");
   await expect(page).toHaveURL(/\/moon$/);
   await expect(world(page)).toHaveAttribute("data-neighbor-door", "shut");
@@ -53,10 +57,12 @@ test("the door holds you until it slides open, then the mittens wait for his who
   await expect(world(page)).toHaveAttribute("data-hover", "neighbor-door");
   await page.mouse.click(...centre(page));
   await expect(world(page)).toHaveAttribute("data-neighbor-talk", "cease", { timeout: 5_000 });
-  for (let i = 0; i < 30 && (await door(page)).talk; i++) {
-    await page.evaluate(() => (window as any).__moon.neighbor().skip());
-    await page.waitForTimeout(40);
-  }
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => (window as any).__moon.neighbor().skip());
+      return (await door(page)).talk;
+    }, { intervals: [40], timeout: 10_000 })
+    .toBeFalsy();
   await expect(world(page)).toHaveAttribute("data-neighbor-door", "open", { timeout: 3_000 });
   expect(await mittens(page)).toBe(false);
 
@@ -74,15 +80,17 @@ test("the door holds you until it slides open, then the mittens wait for his who
   const line = (await house<{ line: number }>(page, "state")).line;
   await house(page, "stand", -4, 0, -3.5);
   await expect.poll(() => visit(page), { timeout: 3_000 }).toBe("away");
-  await page.waitForTimeout(2_000);
+  await pageTime(page, 2_000);
   expect((await house<{ line: number }>(page, "state")).line).toBe(line);
   expect(await mittens(page)).toBe(false);
 
   await house(page, "stand", 0, 0, 4.4);
   await expect.poll(() => visit(page), { timeout: 3_000 }).toBe("talking");
-  for (let i = 0; i < 30 && (await visit(page)) !== "after"; i++) {
-    await house(page, "skip");
-    await page.waitForTimeout(40);
-  }
+  await expect
+    .poll(async () => {
+      await house(page, "skip");
+      return visit(page);
+    }, { intervals: [40], timeout: 10_000 })
+    .toBe("after");
   await expect.poll(() => mittens(page), { timeout: 3_000 }).toBe(true);
 });

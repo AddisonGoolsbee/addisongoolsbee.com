@@ -105,7 +105,7 @@ for (const [w, h] of SIZES) {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
-    await page.waitForFunction(() => !!(window as any).__pocket);
+    await page.waitForFunction(() => !!(window as any).__pocket?.item("neighbor-postcard"));
     await page.evaluate((ids) => ids.forEach((id) => (window as any).__pocket.give(id)), [...Object.values(LETTERS), POSTCARD]);
     const rows: Record<string, Fit> = {};
     for (const [letter, id] of Object.entries(LETTERS)) {
@@ -144,7 +144,7 @@ for (const [w, h] of SIZES) {
 
 test("tapping outside folds a letter away and it opens again from the pocket", async ({ page }) => {
   await page.goto("/");
-  await page.waitForFunction(() => !!(window as any).__pocket);
+  await page.waitForFunction(() => !!(window as any).__pocket?.item("neighbor-postcard"));
   await page.evaluate((id) => (window as any).__pocket.give(id), LETTERS.complaint);
   await hold(page, LETTERS.complaint);
   const view = page.getByTestId("neighbor-letter");
