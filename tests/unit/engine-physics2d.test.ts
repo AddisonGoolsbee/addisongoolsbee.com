@@ -124,6 +124,26 @@ describe("shared 2d stage", () => {
     expect(Array.from(field.y).every((y) => y > 780)).toBe(true);
   });
 
+  it("skips an empty field, and a particle freed after a long idle lands without a stale shove from a body that moved meanwhile", () => {
+    const stage = createStage(Matter);
+    stage.bounds(1000, 800);
+    const shelf = stage.add(Matter.Bodies.rectangle(500, 400, 120, 20, { isStatic: true }), { owner: "card", layer: "button" });
+    const { field } = stage.particles(4, { radius: 4 });
+    field.spawn(0, 500, 380);
+    field.kill(0);
+    expect(field.live).toBe(0);
+    run(stage, 0.5);
+    Matter.Body.setPosition(shelf.body, { x: 520, y: 400 });
+    run(stage, 0.5);
+    expect(field.movers).toHaveLength(0);
+    field.spawn(1, 520, 380);
+    field.spawn(1, 520, 380);
+    expect(field.live).toBe(1);
+    run(stage, 2);
+    expect(field.y[1]).toBeCloseTo(386, 0);
+    expect(field.x[1]).toBeCloseTo(520, 0);
+  });
+
   it("lets a ghost particle rise out of a body before it collides, then land on it", () => {
     const stage = createStage(Matter);
     stage.bounds(1000, 800);

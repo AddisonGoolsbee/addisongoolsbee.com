@@ -311,6 +311,7 @@ export class ParticleField {
   readonly mass: number;
   gravityScale: number;
   hits = 0;
+  live = 0;
   nx = 0;
   ny = 0;
   movers: Mover[] = [];
@@ -373,6 +374,7 @@ export class ParticleField {
   }
 
   free(i: number, ghost = false) {
+    this.live += this.alive[i] ^ 1;
     this.alive[i] = 1;
     this.ghost[i] = ghost ? 1 : 0;
     this.wake(i);
@@ -380,6 +382,7 @@ export class ParticleField {
 
   kill(i: number) {
     if (this.asleep[i]) this.woke.push(i);
+    this.live -= this.alive[i];
     this.alive[i] = 0;
     this.asleep[i] = 0;
   }
@@ -391,6 +394,12 @@ export class ParticleField {
   }
 
   step(dt: number) {
+    if (!this.live) {
+      this.poses.clear();
+      this.movers = [];
+      this.woke.length = 0;
+      return;
+    }
     const g = this.gravity();
     const gx = g.x * this.gravityScale;
     const gy = g.y * this.gravityScale;
