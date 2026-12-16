@@ -187,23 +187,32 @@ function spill() {
   return group;
 }
 
+const MAT = { text: "GO AWAY", width: 256, height: 160, border: 14, room: 176 };
+
 export function matTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 160;
+  canvas.width = MAT.width;
+  canvas.height = MAT.height;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = palette.dusk;
-  ctx.fillRect(0, 0, 256, 160);
-  ctx.strokeStyle = palette["moonlit-lo"];
-  ctx.lineWidth = 6;
-  ctx.strokeRect(14, 14, 228, 132);
-  ctx.fillStyle = palette["moonlit-lo"];
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "600 60px Fredoka";
-  ctx.fillText("GO AWAY", 128, 84);
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.NoColorSpace;
+  const paint = () => {
+    ctx.fillStyle = palette.dusk;
+    ctx.fillRect(0, 0, MAT.width, MAT.height);
+    ctx.strokeStyle = palette["moonlit-lo"];
+    ctx.lineWidth = 6;
+    ctx.strokeRect(MAT.border, MAT.border, MAT.width - 2 * MAT.border, MAT.height - 2 * MAT.border);
+    ctx.fillStyle = palette["moonlit-lo"];
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "600 60px Fredoka";
+    const size = Math.min(60, Math.floor((60 * MAT.room) / ctx.measureText(MAT.text).width));
+    ctx.font = `600 ${size}px Fredoka`;
+    ctx.fillText(MAT.text, MAT.width / 2, MAT.height / 2 + 2);
+    t.needsUpdate = true;
+  };
+  paint();
+  void document.fonts.load("600 60px Fredoka").then(paint);
   return t;
 }
 
