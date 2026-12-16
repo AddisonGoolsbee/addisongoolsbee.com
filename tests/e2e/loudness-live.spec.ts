@@ -3,44 +3,82 @@ import { join } from "node:path";
 import { test, expect } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import { level, type Level } from "../support/meter";
+import { LONG, STREAM_FRAMES, until } from "../support/realm";
 import { openHome } from "../support/site";
 
 declare global {
   interface Window {
-    __tap: { rate: number; now: () => number; chunks: { t: number; d: number[][] }[] };
+    __tap: { rate: number; now: () => number; chunks: { t: number; d: Float32Array[] }[]; at: { jump?: number; land?: number; press?: number; from?: number; to?: number } };
   }
 }
 
 const TARGET = { tick: -40, feedback: -32, impact: -30, ambience: -36 };
 const TOLERANCE = 3;
+const LEAD = 0.3;
+const TAKEOFF = 0.85;
+const SMALL = { width: 480, height: 300 };
 
 function tap() {
-  window.__tap = { rate: 0, now: () => site?.currentTime ?? 0, chunks: [] };
+  const CHUNK = 2048;
+  const recorder = `registerProcessor("tap", class extends AudioWorkletProcessor {
+    n = 0;
+    t = 0;
+    d = [new Float32Array(${CHUNK}), new Float32Array(${CHUNK})];
+    process([input], [output]) {
+      const k = output[0].length;
+      if (this.n === 0) this.t = currentTime;
+      for (let c = 0; c < 2; c++) {
+        if (input.length) this.d[c].set(input[c], this.n);
+        else this.d[c].fill(0, this.n, this.n + k);
+      }
+      this.n += k;
+      if (this.n === ${CHUNK}) {
+        this.port.postMessage({ t: this.t, d: this.d }, this.d.map((x) => x.buffer));
+        this.d = [new Float32Array(${CHUNK}), new Float32Array(${CHUNK})];
+        this.n = 0;
+      }
+      return true;
+    }
+  });`;
+  let site: AudioContext | undefined;
+  let bus: GainNode | undefined;
+  window.__tap = { rate: 0, now: () => site?.currentTime ?? 0, chunks: [], at: {} };
+  // a sprint's footsteps are 175 ms of game time apart, so no frame may hold two
+  const LONGEST_MS = 125;
+  const frame = window.requestAnimationFrame.bind(window);
+  let real = 0;
+  let game = 0;
+  window.requestAnimationFrame = (callback) =>
+    frame((t) => {
+      if (t !== real) {
+        game = real ? game + Math.min(t - real, LONGEST_MS) : t;
+        real = t;
+      }
+      callback(game);
+    });
+  const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => AudioNode;
   const Native = window.AudioContext;
-  let site: BaseAudioContext | undefined;
   window.AudioContext = class extends Native {
     constructor(o?: AudioContextOptions) {
       super(o);
-      site ??= this;
+      if (site) return;
+      site = this;
+      const into = (bus = this.createGain());
+      window.__tap.rate = this.sampleRate;
+      void this.audioWorklet.addModule(URL.createObjectURL(new Blob([recorder], { type: "text/javascript" }))).then(() => {
+        const node = new AudioWorkletNode(this, "tap", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
+        node.port.onmessage = (e: MessageEvent<{ t: number; d: Float32Array[] }>) => window.__tap.chunks.push(e.data);
+        const mute = this.createGain();
+        mute.gain.value = 0;
+        connect.call(into, node);
+        connect.call(node, mute);
+        connect.call(mute, this.destination);
+      });
     }
   };
-  const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => AudioNode;
-  const tapped = new WeakSet<AudioNode>();
   AudioNode.prototype.connect = function (this: AudioNode, dest: AudioNode, ...rest: number[]) {
     const r = connect.call(this, dest, ...rest);
-    if (dest instanceof AudioDestinationNode && this.context === site && !tapped.has(this)) {
-      tapped.add(this);
-      const proc = this.context.createScriptProcessor(2048, 2, 2);
-      proc.channelCount = 2;
-      proc.channelCountMode = "explicit";
-      proc.onaudioprocess = (e) => {
-        const b = e.inputBuffer;
-        window.__tap.chunks.push({ t: e.playbackTime - b.length / b.sampleRate, d: [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))] });
-      };
-      connect.call(this, proc);
-      connect.call(proc, dest);
-      window.__tap.rate = this.context.sampleRate;
-    }
+    if (dest instanceof AudioDestinationNode && this.context === site) connect.call(this, bus);
     return r;
   } as typeof AudioNode.prototype.connect;
 }
@@ -90,10 +128,40 @@ async function highFive(page: Page) {
   const button = page.getByRole("button", { name: "Clap", exact: true });
   await button.click();
   await page.waitForTimeout(2000);
-  const at = await now(page);
+  await page.evaluate(() => {
+    window.__tap.at = {};
+    addEventListener("pointerdown", () => (window.__tap.at.press = window.__tap.now()), { capture: true, once: true });
+  });
   await button.click();
-  return heard(page, "high five", at, 1.5);
+  const at = await page.evaluate(() => window.__tap.at.press!);
+  return heard(page, "high five", at - LEAD, 1.5 + LEAD);
 }
+
+async function watchJump(page: Page) {
+  await page.evaluate(() => {
+    const world = document.querySelector<HTMLElement>("[data-testid=moon-world]")!;
+    const at: Window["__tap"]["at"] = (window.__tap.at = {});
+    const before = world.dataset.jumps;
+    new MutationObserver((_, o) => {
+      const t = window.__tap.now();
+      if (at.jump === undefined) {
+        if (world.dataset.jumps !== before) at.jump = t;
+      } else if (world.dataset.grounded === "true") {
+        at.land = t;
+        o.disconnect();
+      }
+    }).observe(world, { attributes: true, attributeFilter: ["data-jumps", "data-grounded"] });
+  });
+}
+
+async function landed(page: Page) {
+  await expect.poll(() => page.evaluate(() => window.__tap.at.land !== undefined), { timeout: 30_000 }).toBe(true);
+  const { jump, land } = (await page.evaluate(() => window.__tap.at)) as { jump: number; land: number };
+  expect(land - LEAD, "the landing is heard apart from the takeoff").toBeGreaterThan(jump + TAKEOFF);
+  return { jump, land };
+}
+
+const streamed = (page: Page) => until(page, "every neighbour streams in", (s) => s.loaded.every((id) => s.ready.includes(id)), STREAM_FRAMES);
 
 async function jumpOnMoon(page: Page, pad: boolean) {
   await page.goto("/");
@@ -113,19 +181,44 @@ async function jumpOnMoon(page: Page, pad: boolean) {
   await page.keyboard.press("KeyA");
   await expect(world).toHaveAttribute("data-grounded", "true");
   if (pad) await expect(world).toHaveAttribute("data-ring", "gap");
+  await streamed(page);
   const name = pad ? "ring" : "jump";
   const parts = { off: [] as Level[], land: [] as Level[] };
   for (const n of [1, 2]) {
     await page.waitForTimeout(2500);
-    const at = await now(page);
+    await watchJump(page);
     await page.keyboard.down("Space");
     await page.waitForTimeout(150);
     await page.keyboard.up("Space");
-    parts.off.push(await heard(page, `${name} ${n} takeoff`, at, 0.9));
-    parts.land.push(await heard(page, `${name} ${n} landing`, at + 0.9, 2.1));
+    const { jump, land } = await landed(page);
+    parts.off.push(await heard(page, `${name} ${n} takeoff`, jump - LEAD, TAKEOFF + LEAD));
+    parts.land.push(await heard(page, `${name} ${n} landing`, land - LEAD, 1 + LEAD));
   }
   const loudest = (ls: Level[]) => ({ lufs: Math.max(...ls.map((l) => l.lufs)), rms50: Math.max(...ls.map((l) => l.rms50)) });
   return { off: loudest(parts.off), land: loudest(parts.land) };
+}
+
+async function along(page: Page, name: string, key: string, lead: number, metres: number) {
+  await page.evaluate(
+    ([lead, metres]) => {
+      const world = document.querySelector<HTMLElement>("[data-testid=moon-world]")!;
+      const at: Window["__tap"]["at"] = (window.__tap.at = {});
+      const base = Number(world.dataset.walked);
+      new MutationObserver((_, o) => {
+        const d = Number(world.dataset.walked) - base;
+        if (at.from === undefined && d >= lead) at.from = window.__tap.now();
+        if (d >= lead + metres) {
+          at.to = window.__tap.now();
+          o.disconnect();
+        }
+      }).observe(world, { attributes: true, attributeFilter: ["data-walked"] });
+    },
+    [lead, metres],
+  );
+  await page.keyboard.down(key);
+  await expect.poll(() => page.evaluate(() => window.__tap.at.to !== undefined), { timeout: 30_000 }).toBe(true);
+  const { from, to } = (await page.evaluate(() => window.__tap.at)) as { from: number; to: number };
+  return heard(page, name, from, to - from);
 }
 
 async function onFoot(page: Page) {
@@ -139,18 +232,16 @@ async function onFoot(page: Page) {
   await expect(world).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await page.keyboard.press("KeyA");
   await expect(world).toHaveAttribute("data-grounded", "true");
+  await streamed(page);
   await page.waitForTimeout(1500);
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(500);
-  const walk = await heard(page, "walk", await now(page), 2);
-  await page.keyboard.down("ShiftLeft");
-  await page.waitForTimeout(500);
-  const run = await heard(page, "run", await now(page), 2);
-  const at = await now(page);
+  const walk = await along(page, "walk", "KeyW", 3, 10);
+  const run = await along(page, "run", "ShiftLeft", 4, 15);
+  await watchJump(page);
   await page.keyboard.down("Space");
   await page.waitForTimeout(150);
   await page.keyboard.up("Space");
-  const land = await heard(page, "running jump landing", at + 0.9, 1.6);
+  const { land: down } = await landed(page);
+  const land = await heard(page, "running jump landing", down - LEAD, 1 + LEAD);
   await page.keyboard.up("ShiftLeft");
   await page.keyboard.up("KeyW");
   return { walk, run, land };
@@ -182,29 +273,43 @@ const GATE_BURSTS: Record<string, [Hit, keyof typeof TARGET]> = {
 };
 
 async function galaxyBurst(page: Page, name: string, hits: Hit) {
-  const at = await now(page);
-  await page.evaluate(async ([hits, module]) => {
+  const [first, last] = await page.evaluate(async ([hits, module]) => {
     const s = (await import(/* @vite-ignore */ module)).createSound() as Record<string, (a?: unknown) => void>;
-    for (const [t, what, arg] of hits) setTimeout(() => (what.includes(":") ? s.cue(what) : s[what](arg ?? 1)), t * 1000);
+    const fired = await Promise.all(
+      hits.map(
+        ([t, what, arg]) =>
+          new Promise<number>((done) =>
+            setTimeout(() => {
+              if (what.includes(":")) s.cue(what);
+              else s[what](arg ?? 1);
+              done(window.__tap.now());
+            }, t * 1000),
+          ),
+      ),
+    );
+    return [Math.min(...fired), Math.max(...fired)];
   }, [hits, "/src/worlds/galaxy/sound.ts"] as const);
-  return heard(page, name, at, Math.max(...hits.map((h) => h[0])) + 1);
+  return heard(page, name, first - LEAD, last - first + 1 + LEAD);
 }
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
 test.describe("loudness through the page's own output", () => {
-  test.use({ access: "none" });
+  test.use({ access: "none", lite: false });
 
   test.beforeEach(async ({ context }) => {
     await context.addInitScript(tap);
   });
 
   test("the moon jump, the locked launch ring, walking, running, a running jump and the desk bed sit at their category's level against the High five", async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(LONG);
     const five = await highFive(page);
+    const wide = page.viewportSize()!;
+    await page.setViewportSize(SMALL);
     const jump = await jumpOnMoon(page, false);
     const ring = await jumpOnMoon(page, true);
     const foot = await onFoot(page);
+    await page.setViewportSize(wide);
     const bed = await deskBed(page);
     const impact = TARGET.impact - TARGET.feedback;
     const off: Record<string, number> = {};
