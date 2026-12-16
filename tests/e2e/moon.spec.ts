@@ -262,14 +262,16 @@ function distinctColors(page: Page) {
   );
 }
 
-const touch = (page: Page, type: "pointerdown" | "pointermove" | "pointerup", x: number, y: number, target = "[data-testid=moon-world]") =>
+const touch = (page: Page, type: "pointerdown" | "pointermove" | "pointerup", x: number, y: number) =>
   page.evaluate(
-    ([type, x, y, target]) => {
+    ([type, x, y]) => {
       const event = new PointerEvent(type as string, { pointerId: 7, pointerType: "touch", clientX: x as number, clientY: y as number, bubbles: true });
-      (type === "pointermove" ? window : document.querySelector(target as string)!).dispatchEvent(event);
+      (type === "pointermove" ? window : document.elementFromPoint(x as number, y as number)!).dispatchEvent(event);
     },
-    [type, x, y, target],
+    [type, x, y],
   );
+
+const touchControlsUp = (page: Page) => inFrames(page, seconds(5), "the touch controls are up", () => page.evaluate(() => document.documentElement.hasAttribute("data-touch-hud")));
 
 async function nearBeacon(page: Page, back = 2.6) {
   await page.evaluate(async (k) => {
@@ -902,14 +904,17 @@ test.describe("the moon", () => {
       await openMoon(page);
       await withinFrames(page, seconds(30), "mode", "play");
       await withinFrames(page, seconds(20), "grounded", "true");
-      await touch(page, "pointerdown", 0, 0, "[data-testid=touch-jump]");
+      await touchControlsUp(page);
+      const button = (await page.getByTestId("touch-jump").boundingBox())!;
+      const [jx, jy] = [button.x + button.width / 2, button.y + button.height / 2];
+      await touch(page, "pointerdown", jx, jy);
       await inFrames(page, seconds(7), "one jump", async () => (await num(page, "jumps")) === 1);
-      await touch(page, "pointerup", 0, 0, "[data-testid=touch-jump]");
+      await touch(page, "pointerup", jx, jy);
       await withinFrames(page, seconds(15), "grounded", "true");
       await touch(page, "pointerdown", 80, 700);
       await touch(page, "pointermove", 80, 620);
       await inFrames(page, seconds(15), "walked 1 m", async () => (await num(page, "walked")) > 1);
-      await touch(page, "pointerup", 80, 620, "body");
+      await touch(page, "pointerup", 80, 620);
     });
 
     test("arriving by tapping the moon on home, the left thumb still walks", async ({ page }) => {
