@@ -312,7 +312,7 @@ test("gust: vane bloom, windy bridge, crumbling tiles, vent, runway, bellows, su
   );
   const one = (k: string) => p[k] as V;
   const many = (k: string) => p[k] as V[];
-  g.mark(Object.fromEntries(many("marks").map((m, i) => [`gust:c${i}`, m])));
+  g.mark(Object.fromEntries(many("marks").map((m, i) => [`gust:c${i}`, m])), [...many("bridge"), ...many("tiles"), one("rest"), one("landing"), one("summit")]);
   const phase = (t: number) => ((t % 4.4) + 4.4) % 4.4;
   const calmStart = (x: { t: number }) => phase(x.t) > 0.05 && phase(x.t) < 0.4;
   const gusting = (x: { t: number }) => phase(x.t) > 2.8 && phase(x.t) < 3.3;
@@ -331,20 +331,22 @@ test("gust: vane bloom, windy bridge, crumbling tiles, vent, runway, bellows, su
   await g.face(many("tiles")[2]);
   await g.until(calmStart, 6000);
   for (const [i, t] of [many("tiles")[2], one("rest")].entries()) expect((await g.jumpTo(t, { fast: true, lead: 40 })).deaths, `tile ${i + 2}`).toBe(0);
-  expect(await g.walk(one("rest"))).toBe(true);
+  expect(await g.walk(many("marks")[1], { near: 0.4 })).toBe(true);
   expect((await g.seen()).checkpoint).toBe("gust:c1");
   expect(await g.walk(one("vent"), { near: 0.4 })).toBe(true);
   await g.face(one("ledge"));
-  await g.until(gusting, 6000);
   await g.shot(shots("gust-2-vent"));
+  await g.until(gusting, 6000);
   await page.keyboard.down("Space");
-  await play.sleep(750);
+  await game(page, 0.75);
   await page.keyboard.up("Space");
   const ledge = one("ledge");
+  const lift = await clock(page);
   let up = null;
-  for (let i = 0; i < 120 && !up; i++) {
+  while (!up) {
     const x = await g.seen();
     if (x.grounded) up = x;
+    if (x.t - lift > 3) break;
     const d = Math.hypot(ledge[0] - x.pos[0], ledge[2] - x.pos[2]);
     if (d > 0.6 && x.pos[1] > ledge[1] - 0.3) await page.keyboard.down("KeyW");
     else await page.keyboard.up("KeyW");

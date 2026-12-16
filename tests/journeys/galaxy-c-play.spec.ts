@@ -38,7 +38,7 @@ class Pilot {
   }
   async start(planet: string) {
     await this.page.evaluate((p) => (window as unknown as Hooked).__galaxy.start(p), planet);
-    await this.wait(800);
+    await this.game(0.8);
   }
   data() {
     return this.page.getByTestId("galaxy-world").evaluate((el) => ({ ...(el as HTMLElement).dataset }) as Record<string, string>);
@@ -78,7 +78,7 @@ class Pilot {
   async calibrate(p: P) {
     const a = await this.where(p);
     await this.mouse(120);
-    await this.wait(150);
+    await this.game(0.15);
     const b = await this.where(p);
     const turned = Math.atan2(b.right, b.ahead) - Math.atan2(a.right, a.ahead);
     const k = Math.atan2(Math.sin(turned), Math.cos(turned));
@@ -92,13 +92,14 @@ class Pilot {
       const yaw = Math.atan2(w.right, w.ahead);
       if (Math.abs(yaw) < 0.08 || Math.hypot(w.ahead, w.right) < 0.2) return;
       await this.mouse(yaw / this.perPx);
-      await this.wait(80);
+      await this.game(0.08);
     }
   }
   async goTo(p: P, within = 0.8, ms = 15_000, run = false) {
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      const w = await this.where(p);
+    const end = Number((await this.data()).t) + ms / 1000;
+    for (;;) {
+      const [w, d] = await Promise.all([this.where(p), this.data()]);
+      if (Number(d.t) > end) break;
       const flat = Math.hypot(w.ahead, w.right);
       if (flat < within && Math.abs(w.above) < 1.2) {
         await this.still();
@@ -106,14 +107,14 @@ class Pilot {
       }
       if (flat < 1.5 && w.above < -1.2) {
         await this.key("KeyW", true);
-        await this.wait(120);
+        await this.game(0.12);
         continue;
       }
       const yaw = Math.atan2(w.right, w.ahead);
       if (Math.abs(yaw) > 0.12) await this.mouse((yaw * 0.8) / this.perPx);
       await this.key("KeyW", Math.abs(yaw) < 0.7);
       await this.key("ShiftLeft", run && flat > 3);
-      await this.wait(50);
+      await this.game(0.05);
     }
     await this.still();
     this.note(`goTo gave up at ${JSON.stringify(await this.where(p))}`);
@@ -132,9 +133,9 @@ class Pilot {
     await this.page.keyboard.down("Space");
     let released = false;
     let away = false;
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
+    for (;;) {
       const [d, w] = await Promise.all([this.data(), this.where(p)]);
+      if (Number(d.t) - t0 > ms / 1000) break;
       if (!released && Number(d.t) - t0 > hold) {
         await this.page.keyboard.up("Space");
         released = true;
@@ -178,15 +179,16 @@ class Pilot {
     await this.game(0.8);
   }
   async until(check: (d: Record<string, string>) => boolean, ms: number) {
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      if (check(await this.data())) return true;
+    const end = Number((await this.data()).t) + ms / 1000;
+    for (;;) {
+      const d = await this.data();
+      if (check(d)) return true;
+      if (Number(d.t) > end) return false;
       await this.wait(50);
     }
-    return false;
   }
   async grounded(ms = 4000) {
-    await this.wait(250);
+    await this.game(0.25);
     return this.until((d) => d.grounded === "true", ms);
   }
   note(s: string) {
