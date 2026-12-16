@@ -45,25 +45,29 @@ test("ewer: a jug's seafoam ring column is in view from the arrival on the lid, 
   expect(views[0] >= 3 || views[1] >= 3 || views[2] >= 3, "a ring column shows at least a quarter of its height").toBe(true);
 });
 
-type Named = { at: V; shown: boolean; body?: V; parts: { at: V; size: number }[] };
+type Named = { at: V; shown: boolean; body?: V; parts: { at: V; size: number }[]; tint?: string };
 const sub = (a: number[], b: number[]) => a.map((c, i) => c - b[i]);
 const dot = (a: number[], b: number[]) => a.reduce((s, c, i) => s + c * b[i], 0);
+const E = "/src/worlds/galaxy/planets/ewer.ts";
+const named = (page: Page, ...names: string[]) =>
+  page.evaluate((ns) => {
+    const g = (window as unknown as { __galaxy: { named(n: string): unknown } }).__galaxy;
+    return ns.map((n) => g.named(n));
+  }, names) as Promise<Named[][]>;
 
 async function columns(page: Page, label: string) {
-  const [plumes, cols, glows] = (await page.evaluate(() => {
-    const g = (window as unknown as { __galaxy: { named(n: string): unknown } }).__galaxy;
-    return ["jug-plume", "jug-column", "jug-glow"].map((n) => g.named(n));
-  })) as Named[][];
+  const [plumes, cols, glows] = await named(page, "jug-plume", "jug-column", "jug-glow");
   const g = galaxy(page, player(page));
   const C = await g.points<V>("/src/worlds/galaxy/layout.ts", "mod.EWER.center");
-  const rise = await g.points<number>("/src/worlds/galaxy/planets/ewer.ts", "mod.RISE");
+  const rise = await g.points<number>(E, "mod.RISE");
   const mine = cols.filter((c) => c.body && dist(c.body, C) < 12);
-  const out: { framed: number; clear: number }[] = [];
+  const out: { framed: number; clear: number; tint: string; foot: V; body: V }[] = [];
   for (const [k, col] of mine.entries()) {
     const plume = plumes.find((p) => p.body && dist(p.body, col.body!) < 1e-6);
     const glow = glows.find((p) => p.body && dist(p.body, col.body!) < 1e-6);
     expect(plume && glow, `jug ${k} has a ring column and a glow`).toBeTruthy();
     expect(col.shown && plume!.shown && glow!.shown, `${label}: jug ${k} rings, marks and glow are drawn`).toBe(true);
+    expect([plume!.tint, glow!.tint], `${label}: jug ${k} rings and glow share its marks' colour`).toEqual([col.tint, col.tint]);
     const foot = [...plume!.parts].sort((a, b) => dist(a.at, col.body!) - dist(b.at, col.body!))[0].at;
     const top = [...plume!.parts].sort((a, b) => dist(b.at, foot) - dist(a.at, foot))[0].at;
     const axis = sub(top, foot).map((c) => c / dist(top, foot));
@@ -82,14 +86,42 @@ async function columns(page: Page, label: string) {
       if (v.frame) framed++;
       if (v.frame && v.clear) clear++;
     }
-    console.log(`ewer ${label}: jug ${k} ${drawn.length} marks on the line from its ring to it, ${framed} in frame, ${clear} clear`);
-    out.push({ framed, clear });
+    console.log(`ewer ${label}: jug ${k} #${col.tint} ${drawn.length} marks on the line from its ring to it, ${framed} in frame, ${clear} clear`);
+    out.push({ framed, clear, tint: col.tint!, foot, body: col.body! });
   }
   expect(out.length).toBe(2);
+  expect(out[0].tint, "the two columns have their own colours").not.toBe(out[1].tint);
   return out;
 }
 
-test("ewer: from the arrival both jugs' ring columns carry seafoam marks on the line from the ring down to the jug", async ({ page, play }) => {
+const wetAt = (page: Page, p: V, t: number) =>
+  page.evaluate(
+    async ([m, q, at]) => {
+      const mod = await import(/* @vite-ignore */ m as string);
+      const w = mod.sloshAt(at, false);
+      return w.center.clone().set(...(q as [number, number, number])).distanceTo(w.center) < w.radius - mod.SLOSH.sunk;
+    },
+    [E, p, t] as const,
+  );
+const face = async (page: Page, play: ReturnType<typeof player>, p: V) => {
+  for (let i = 0; i < 8; i++) {
+    const w = await hook<{ ahead: number; right: number }>(page, "where", p);
+    const yaw = Math.atan2(w.right, w.ahead);
+    if (Math.abs(yaw) < 0.06) return;
+    await play.look((yaw * 180) / Math.PI, 0, 150);
+    await play.sleep(120);
+  }
+};
+const goTo = async (page: Page, play: ReturnType<typeof player>, p: V) => {
+  for (let i = 0; i < 40; i++) {
+    const w = await hook<{ ahead: number; right: number }>(page, "where", p);
+    if (Math.hypot(w.ahead, w.right) < 0.5) return;
+    await face(page, play, p);
+    await play.hold("KeyW", Math.min(400, 120 + 150 * Math.hypot(w.ahead, w.right)));
+  }
+};
+
+test("ewer: from the arrival both jugs' ring columns carry marks on the line from the ring down to the jug, each column in its own jug's colour", async ({ page, play }) => {
   test.setTimeout(120_000);
   const g = galaxy(page, play);
   await g.open("ewer");
@@ -98,80 +130,112 @@ test("ewer: from the arrival both jugs' ring columns carry seafoam marks on the 
   for (const k of [0, 1]) expect(view[k].clear, `jug ${k}: its marks show clear from the arrival`).toBeGreaterThanOrEqual(4);
 });
 
-test("ewer: jumping off the rim into the sea, ripples show where you will meet it from take off, in view for most of the fall", async ({ page, play }) => {
-  test.setTimeout(240_000);
+test("ewer: walking up the walkway to the shelf jug, its column's marks come down onto it and it glows in the column's colour", async ({ page, play }) => {
+  test.setTimeout(180_000);
   const g = galaxy(page, play);
   await g.open("ewer");
-  const E = "/src/worlds/galaxy/planets/ewer.ts";
-  const rim = await g.points<V>(E, "mod.ground(mod.around(16, 225)).at");
-  const out = await g.points<V>(E, "mod.ground(mod.around(50, 225)).at");
-  const face = async (p: V) => {
-    for (let i = 0; i < 8; i++) {
-      const w = await hook<{ ahead: number; right: number }>(page, "where", p);
-      const yaw = Math.atan2(w.right, w.ahead);
-      if (Math.abs(yaw) < 0.06) return;
-      await play.look((yaw * 180) / Math.PI, 0, 150);
-      await play.sleep(120);
-    }
-  };
-  for (let i = 0; i < 40; i++) {
-    const w = await hook<{ ahead: number; right: number }>(page, "where", rim);
-    if (Math.hypot(w.ahead, w.right) < 0.5) break;
-    await face(rim);
-    await play.hold("KeyW", Math.min(400, 120 + 150 * Math.hypot(w.ahead, w.right)));
-  }
-  await face(out);
-  await play.sleep(500);
-  await g.shot(test.info().outputPath("ewer-fall-0-rim.png"));
   const world = page.getByTestId("galaxy-world");
-  const now = async () => Number(await world.getAttribute("data-t"));
-  const wetAt = (t: number) =>
-    page.evaluate(
-      async ([m, p, at]) => {
-        const mod = await import(/* @vite-ignore */ m as string);
-        const w = mod.sloshAt(at, false);
-        return w.center.clone().set(...(p as [number, number, number])).distanceTo(w.center) < w.radius - mod.SLOSH.sunk;
-      },
-      [E, out, t] as const,
-    );
-  for (let i = 0; i < 400; i++) {
-    const t = await now();
-    if ((await wetAt(t + 1.2)) && (await wetAt(t + 2))) break;
-    await play.sleep(50);
-  }
-  const deaths = Number(await world.getAttribute("data-deaths"));
-  const start = await now();
-  await page.keyboard.down("KeyW");
-  await play.sleep(80);
-  await page.keyboard.down("Space");
-  await page.waitForFunction((t0) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= t0 + 0.3, start);
-  await page.keyboard.up("Space");
-  const frames: { t: number; warned: boolean; framed: boolean; tide: number; dead: boolean }[] = [];
-  for (let n = 1; n < 60; n++) {
-    const s = await page.evaluate(() => {
-      const g = (window as unknown as { __galaxy: { named(n: string): { at: number[]; shown: boolean }[]; inView(p: number[]): { frame: boolean } } }).__galaxy;
-      const ds = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
-      const warn = g.named("ewer-tide-warn")[0];
-      return { t: Number(ds.t), dying: ds.dying === "true", deaths: Number(ds.deaths), tide: Number(ds.ewerTide), warned: warn.shown, framed: warn.shown && g.inView(warn.at).frame };
-    });
-    const dead = s.dying || s.deaths > deaths;
-    frames.push({ t: s.t - start, warned: s.warned, framed: s.framed, tide: s.tide, dead });
-    await page.screenshot({ path: test.info().outputPath(`ewer-fall-${n}-t${(s.t - start).toFixed(2)}${s.warned ? "-ripples" : ""}${dead ? "-drowned" : ""}.jpg`), type: "jpeg", quality: 80 });
-    if (frames.filter((f) => f.dead).length >= 2) break;
-  }
-  await page.keyboard.up("KeyW");
-  console.log(`ewer fall: ${frames.map((f) => `${f.t.toFixed(2)} s ${f.dead ? "drowned" : f.warned ? `ripples${f.framed ? " in view" : ""}, sea in ${f.tide} s` : "-"}`).join("; ")}`);
-  const died = frames.find((f) => f.dead);
-  expect(died, "the sea takes the jumper").toBeDefined();
-  const seen = frames.filter((f) => !f.dead && f.framed);
-  expect(seen.length, "frames with the ripples in view before the sea takes you").toBeGreaterThanOrEqual(2);
-  expect(died!.t - seen[0].t, "ripples in view this long before the sea takes you, game seconds between screenshots").toBeGreaterThanOrEqual(0.8);
+  const shelf = await g.points<V>(E, "mod.SHELF_TOP.at");
+  await goTo(page, play, await g.points<V>(E, "mod.onHandle(0.3).at"));
+  await face(page, play, shelf);
+  await play.sleep(1500);
+  const [glows] = await named(page, "jug-glow");
+  const mine = glows.sort((a, b) => dist(a.at, shelf) - dist(b.at, shelf))[0];
+  const v = await hook<{ frame: boolean; camera: boolean }>(page, "inView", mine.at);
+  await g.shot(test.info().outputPath("ewer-column-lands-shelf.png"));
+  expect(await world.getAttribute("data-dying"), "still standing for the shot").toBe("false");
+  expect(v.frame && v.camera, "shelf jug glow in sight").toBe(true);
+  const view = await columns(page, "shelf");
+  const k = view.findIndex((c) => dist(c.body, mine.body!) < 1e-6);
+  expect(view[k].tint, "the shelf jug glows in its column's colour").toBe(mine.tint);
+  expect(view[k].clear, "its marks show coming down onto it").toBeGreaterThanOrEqual(1);
+  expect(Number(await world.getAttribute("data-deaths")), "no drownings on the way").toBe(0);
 });
+
+async function fall(page: Page, label: string, jump: () => Promise<void>) {
+  const world = page.getByTestId("galaxy-world");
+  const t0 = Number(await world.getAttribute("data-t"));
+  const f0 = Number(await world.getAttribute("data-frame"));
+  const w0 = Date.now();
+  const going = jump();
+  const frames: { t: number; air: boolean; seen: boolean; dying: boolean; pos: V }[] = [];
+  for (let n = 1; n < 80; n++) {
+    const s = await page.evaluate(() => {
+      const g = (window as unknown as { __galaxy: { named(n: string): { at: number[]; shown: boolean }[]; inView(p: number[]): { frame: boolean; camera: boolean } } }).__galaxy;
+      const ds = document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset;
+      const seen = ["ewer-tide-warn", "ewer-tide-feet"].some((n) => {
+        const w = g.named(n)[0];
+        if (!w.shown) return false;
+        const v = g.inView(w.at);
+        return v.frame && v.camera;
+      });
+      return { t: Number(ds.t), air: ds.grounded !== "true", dying: ds.dying === "true", seen, pos: ds.pos!.split(" ").map(Number) };
+    });
+    const f = { t: s.t - t0, air: s.air, seen: s.seen, dying: s.dying, pos: s.pos as V };
+    frames.push(f);
+    await page.screenshot({ path: test.info().outputPath(`${label}-${String(n).padStart(2, "0")}-t${f.t.toFixed(2)}${f.air ? "-air" : ""}${f.seen ? "-ripples" : ""}${f.dying ? "-drowned" : ""}.jpg`), type: "jpeg", quality: 80 });
+    if (s.dying || f.t > 6) break;
+  }
+  await going;
+  const fps = (Number(await world.getAttribute("data-frame")) - f0) / ((Date.now() - w0) / 1000);
+  const off = frames.find((f) => f.air);
+  const seen = frames.find((f) => f.seen);
+  const died = frames.find((f) => f.dying);
+  console.log(`ewer ${label} at ${fps.toFixed(0)} fps: off ${off?.t.toFixed(2)} s, ripples in sight ${seen?.t.toFixed(2)} s, sea ${died?.t.toFixed(2)} s | ${frames.map((f) => `${f.t.toFixed(2)}${f.air ? "a" : "g"}${f.seen ? "R" : ""}${f.dying ? "D" : ""}`).join(" ")}`);
+  const landed = frames.find((f) => off && f.t > off.t && !f.air);
+  return { off, seen, died: died && (!landed || landed.t >= died.t - 0.4) ? died : undefined, landed };
+}
+
+const waitWet = async (page: Page, p: V) => {
+  const world = page.getByTestId("galaxy-world");
+  for (let i = 0; i < 400; i++) {
+    const t = Number(await world.getAttribute("data-t"));
+    if ((await wetAt(page, p, t + 1.2)) && (await wetAt(page, p, t + 2))) return;
+    await page.waitForTimeout(50);
+  }
+};
+
+for (const kind of ["forward off the rim", "sideways off the walkway"] as const)
+  test(`ewer: jumping ${kind} into the sea, the ripples are in sight from take off, over a second before the sea takes you`, async ({ page, play }) => {
+    test.setTimeout(300_000);
+    const g = galaxy(page, play);
+    await g.open("ewer");
+    const label = kind === "forward off the rim" ? "ewer-fall-rim" : "ewer-fall-walkway";
+    const from = await g.points<V>(E, kind === "forward off the rim" ? "mod.ground(mod.around(13, 228)).at" : "mod.onHandle(0.12).at");
+    const ahead = await g.points<V>(E, kind === "forward off the rim" ? "mod.ground(mod.around(50, 228)).at" : "mod.onHandle(0.25).at");
+    let lands = await g.points<V>(E, kind === "forward off the rim" ? "mod.ground(mod.around(50, 228)).at" : "mod.ground(mod.around(84, 238)).at");
+    let result: Awaited<ReturnType<typeof fall>> | null = null;
+    for (let tryNo = 1; tryNo <= 4 && !result?.died; tryNo++) {
+      if (tryNo > 1) {
+        if (result?.landed) lands = result.landed.pos;
+        await hook(page, "start", "ewer");
+        await play.sleep(600);
+      }
+      await goTo(page, play, from);
+      await face(page, play, ahead);
+      await play.sleep(300);
+      await waitWet(page, lands);
+      const key = kind === "forward off the rim" ? "KeyW" : "KeyA";
+      result = await fall(page, `${label}-try${tryNo}`, async () => {
+        await page.keyboard.down(key);
+        await play.sleep(150);
+        await page.keyboard.down("Space");
+        await play.sleep(350);
+        await page.keyboard.up("Space");
+        await play.sleep(1800);
+        await page.keyboard.up(key);
+      });
+    }
+    expect(result!.died, "the sea takes the jumper straight from the fall").toBeDefined();
+    expect(result!.seen, "ripples in sight before the sea").toBeDefined();
+    expect(result!.seen!.t - result!.off!.t, "ripples in sight this soon after take off, game seconds").toBeLessThanOrEqual(0.3);
+    expect(result!.died!.t - result!.seen!.t, "ripples in sight this long before the sea takes you, game seconds").toBeGreaterThanOrEqual(1);
+  });
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("ewer: from the arrival on a phone both jugs' ring columns carry seafoam marks on the line down to the jug", async ({ page }) => {
+  test("ewer: from the arrival on a phone both jugs' ring columns carry marks on the line down to the jug, each in its own jug's colour", async ({ page }) => {
     test.setTimeout(120_000);
     const cdp = await page.context().newCDPSession(page);
     const finger = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
