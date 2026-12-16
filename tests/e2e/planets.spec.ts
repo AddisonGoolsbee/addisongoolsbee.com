@@ -161,7 +161,7 @@ for (const claps of [25, 1000])
 
 test.describe("desktop", () => {
   for (const id of toys) {
-    test(`${id} draws something`, async ({ page }) => {
+    test(`${id} draws something`, { tag: "@draw" }, async ({ page }) => {
       await ready(page);
       const wrapper = wrapperOf(page, id);
       await page.mouse.move(0, 0);
