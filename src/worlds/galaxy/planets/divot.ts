@@ -304,6 +304,7 @@ export const divot: Planet = {
     const sink = (i: number) => {
       sunk[i] = true;
       sinking = 0;
+      putt.forget();
       b.note(`divot:cup:${i}`);
       if (i < CUPS.length && onDisc()) hopCue(cupSpot(i).at, discTee());
       if (sunk.every(Boolean)) {

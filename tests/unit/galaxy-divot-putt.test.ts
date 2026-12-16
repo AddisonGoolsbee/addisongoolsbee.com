@@ -140,6 +140,21 @@ describe("Divot's putt line", () => {
     expect(r.cups).toBe("100");
   });
 
+  it("forgets the gold line into the first cup once it sinks, so the next putt from the tee shows the ball rolling past the filled cup", () => {
+    const s = setup();
+    aim(s, cupSpot(0).at);
+    expect(putt(s).cups).toBe("100");
+    s.tick({}, 60);
+    s.runtime.land(standSpot());
+    s.tick({}, 60);
+    aim(s, cupSpot(0).at);
+    expect(s.status().divotLine).toBe("rest");
+    const r = putt(s);
+    expect(r.line).toBe("rest");
+    expect(r.cups).toBe("100");
+    expect(r.rest.distanceTo(r.end)).toBeLessThan(0.05);
+  });
+
   it("stops at the shut gate where the ball does, and runs into the cup while it is down", () => {
     const seen = new Set<string>();
     for (let phase = 0; phase < 1; phase += 0.1) {
