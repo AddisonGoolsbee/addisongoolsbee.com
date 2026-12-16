@@ -33,7 +33,7 @@ const CONVERSATIONS: Record<Exclude<Talk, "knock">, Line[]> = {
   ],
   cease: [
     { text: "Oh good. You got it." },
-    { text: "Did you read the whole thing? There's a part with whereas. I'm very proud of the whereases." },
+    { text: "Did you read the whole thing? I made it official. I'm very proud of the official part." },
     { text: "Look. Nobody wants the lawyer thing. I don't have a lawyer. I'd have to be the lawyer.", mood: "soft" },
     { text: "Let's stop the clapping.", mood: "flat" },
     { text: "I'm going to open the door. Don't clap. Don't even think in the shape of a clap." },
