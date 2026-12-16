@@ -10,6 +10,7 @@ import { trollKey, trollLabel } from "./secrets/troll/host";
 import type { TypingMode } from "./components/SecretTypingOverlay";
 import { installSound } from "./engine/sound/loader";
 import TotalResetPrompt from "./secrets/spots/TotalReset";
+import MittenCursors from "./features/neighbor/mittens/MittenCursors";
 
 installSound();
 void import("./trophies/wiring");
@@ -54,6 +55,7 @@ const Site = () => (
         <Typing />
         <TotalResetPrompt />
         <Sound />
+        <MittenCursors />
       </>
     )}
   >

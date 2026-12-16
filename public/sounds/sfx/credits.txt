@@ -1,0 +1,31 @@
+Sound effects in this folder. All CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), no credit required, credited anyway.
+Each file is a trimmed, filtered, mono MP3 cut from the source below.
+
+snap.mp3          "Single Finger Snap" by vckhaze, https://freesound.org/s/332604/
+leaf-flop.mp3     "bushhit.wav" by j1987, https://freesound.org/s/106113/
+stadium-clap.mp3  "Clap-Clean Reverb" by young_daddy, https://freesound.org/s/244568/
+wood-block.mp3    "Wood block hit" by thomasjaunism, https://freesound.org/s/218460/
+crowd-clap.mp3    "Small applause" by Breviceps, https://freesound.org/s/462362/
+applause.mp3      "Small applause" by Breviceps, https://freesound.org/s/462362/
+whoo.mp3          "Whoo.mp3" by OMAGOD, https://freesound.org/s/684664/
+hand-clap.mp3     "Clap 01" by steeltowngaming, https://freesound.org/s/537735/
+pat.mp3           impactSoft_medium_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+breaker.mp3       "Circuit Breaker 1 SP.wav" by sribubba, https://freesound.org/s/130152/
+latch.mp3         metalLatch from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio
+creak.mp3         creak2 from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio
+door-thud.mp3     doorClose_2 from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio
+wood-knock.mp3    impactWood_medium_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+wood-tap.mp3      impactWood_light_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+wood-thump.mp3    impactWood_heavy_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+cord-click.mp3    "Cord String Pull 3.wav" by killianm97, https://freesound.org/s/554238/
+pin-tink.mp3      impactMetal_light_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+card-thud.mp3     impactGeneric_light_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+card-place.mp3    card-place-1 from "Casino Audio" by Kenney, https://kenney.nl/assets/casino-audio
+cardboard-rip.mp3 "quick-rip-tear-cardboard-box.wav" by newagesoup, https://freesound.org/s/364739/
+whoosh.mp3        "Whoosh stereo light (transition)" by xkeril, https://freesound.org/s/701104/
+steps-dust.mp3    footstep_snow_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+steps-stone.mp3   footstep_concrete_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+steps-wood.mp3    footstep_wood_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+steps-metal.mp3   impactPlate_light_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+pot-tap.mp3       "cup_01.wav" by Nightflame, https://freesound.org/s/368614/
+leaf-rustle.mp3   "leafpilehit.wav" by j1987, https://freesound.org/s/106130/

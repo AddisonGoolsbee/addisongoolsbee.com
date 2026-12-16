@@ -3,6 +3,8 @@ import type { PlantPerch } from "../plant/perches";
 import type { EffectDef } from "./effects";
 import { RAMP_IDS, type ShapeId } from "./shapes";
 
+const IMPLODE_S = 0.42;
+
 export type Perch = PlantPerch;
 
 export interface Group {
@@ -60,6 +62,7 @@ export class SkinSim {
   private t = 0;
   private cursor = 0;
   private ramps: number[];
+  readonly shapes: ShapeId[];
 
   constructor(
     readonly def: EffectDef,
@@ -91,6 +94,7 @@ export class SkinSim {
     this.born = new Float64Array(c);
     this.out = new Float32Array(c * STRIDE);
     this.ramps = def.ramps.map((r) => RAMP_IDS.indexOf(r));
+    this.shapes = def.pop ? [...def.shapes, "pop"] : def.shapes;
   }
 
   setView(w: number, h: number) {
@@ -115,6 +119,24 @@ export class SkinSim {
     return best;
   }
 
+  private aim(k: number, n: number) {
+    const d = this.def;
+    const r = this.rand;
+    const wobble = (r() - 0.5) * d.spread;
+    switch (d.emit) {
+      case "ring":
+      case "implode":
+        return (k / n) * TAU + wobble * 0.15;
+      case "sides":
+        return (k % 2 ? -0.45 : -Math.PI + 0.45) + wobble;
+      case "spill":
+      case "rain":
+        return Math.PI / 2 + wobble;
+      default:
+        return -Math.PI / 2 + wobble;
+    }
+  }
+
   burst(x: number, y: number, amount = 1) {
     const d = this.def;
     const r = this.rand;
@@ -123,22 +145,34 @@ export class SkinSim {
       let i = this.slot();
       if (i < 0 && k < LEAST) i = this.oldest();
       if (i < 0) return;
-      const a = -Math.PI / 2 + (r() - 0.5) * d.spread;
-      const sp = (d.speed[0] + (d.speed[1] - d.speed[0]) * r()) * Math.sqrt(amount);
-      this.field.spawn(i, x + (r() - 0.5) * 8, y + (r() - 0.5) * 6, Math.cos(a) * sp, Math.sin(a) * sp, true);
+      const a = this.aim(k, n);
+      let sp = (d.speed[0] + (d.speed[1] - d.speed[0]) * r()) * Math.sqrt(amount);
+      let sx = x + (r() - 0.5) * 8;
+      let sy = y + (r() - 0.5) * 6;
+      if (d.emit === "rain") {
+        sx = x + (r() - 0.5) * 360;
+        sy = y - 140 - r() * 160;
+      } else if (d.emit === "implode") {
+        const reach = sp * IMPLODE_S;
+        sx = x + Math.cos(a) * reach;
+        sy = y + Math.sin(a) * reach;
+      }
+      const dir = d.emit === "implode" ? a + Math.PI : a;
+      if (d.emit === "jet") sp *= 0.55 + (0.45 * (k + 1)) / n;
+      this.field.spawn(i, sx, sy, Math.cos(dir) * sp, Math.sin(dir) * sp, true);
       this.mode[i] = FLY;
       this.perch[i] = -1;
       this.age[i] = 0;
       this.fade[i] = 0;
       this.born[i] = this.t + k * 1e-6;
-      this.life[i] = d.life[0] + (d.life[1] - d.life[0]) * r();
+      this.life[i] = d.emit === "implode" ? IMPLODE_S * (0.9 + 0.2 * r()) : d.life[0] + (d.life[1] - d.life[0]) * r();
       this.size[i] = (d.size[0] + (d.size[1] - d.size[0]) * r()) * (0.75 + 0.25 * Math.sqrt(amount));
       this.seed[i] = r() * TAU;
-      this.ang[i] = d.kind === "spark" ? a : d.kind === "note" ? 0 : r() * TAU;
+      this.ang[i] = d.face === "travel" ? dir : d.face === "upright" ? 0 : r() * TAU;
       this.va[i] = (r() - 0.5) * 2 * d.spin;
       this.flip[i] = d.tumble ? r() * TAU : 0;
       this.vf[i] = (r() < 0.5 ? -1 : 1) * d.tumble * (0.6 + 0.4 * r());
-      this.shape[i] = d.kind === "bubble" ? 0 : Math.floor(r() * d.shapes.length);
+      this.shape[i] = Math.floor(r() * d.shapes.length);
       this.ramp[i] = this.ramps[Math.floor(r() * this.ramps.length)];
       this.px[i] = this.x[i];
       this.py[i] = this.y[i];
@@ -152,7 +186,7 @@ export class SkinSim {
     const drag = 1 / (1 + d.drag * dt);
     let byKey: Map<number, Perch> | null = null;
     let plantX = 0;
-    if (d.kind === "petal" && perches.length) {
+    if (d.perch && perches.length) {
       for (const p of perches) plantX += (p.x0 + p.x1) / 2;
       plantX /= perches.length;
     }
@@ -187,27 +221,30 @@ export class SkinSim {
         if (age >= this.life[i]) this.end(i);
         continue;
       }
-      const wind = d.kind === "petal" && perches.length && age > 0.3 ? Math.sign(plantX - this.x[i]) * Math.min(WIND, Math.abs(plantX - this.x[i]) * 0.8) : 0;
+      const wind = d.perch && perches.length && age > 0.3 ? Math.sign(plantX - this.x[i]) * Math.min(WIND, Math.abs(plantX - this.x[i]) * 0.8) : 0;
       if (f.alive[i] && !f.asleep[i]) {
         this.vx[i] = wind + (this.vx[i] - wind) * drag;
         this.vy[i] *= drag;
       }
       this.turn(i, dt);
-      if (d.kind === "spark") {
-        if (Math.hypot(this.vx[i], this.vy[i]) > 8) this.ang[i] = Math.atan2(this.vy[i], this.vx[i]);
-      } else if (d.kind === "petal") {
-        this.vx[i] += 150 * Math.sin(0.5 * this.flip[i] + this.seed[i]) * dt;
-        if (wind && this.vy[i] > 0 && this.land(i, perches)) {
-          perched++;
-          continue;
-        }
-      } else if (d.kind === "note") {
-        this.vx[i] += Math.cos(age * 3.6 + this.seed[i]) * 140 * dt;
-        this.ang[i] = 0.32 * Math.sin(age * 3.2 + this.seed[i]);
+      if (d.curl) {
+        const c = Math.cos(d.curl * dt);
+        const s = Math.sin(d.curl * dt);
+        const vx = this.vx[i];
+        this.vx[i] = vx * c - this.vy[i] * s;
+        this.vy[i] = vx * s + this.vy[i] * c;
       }
-      if (f.asleep[i] && d.kind !== "spark") {
+      if (d.sway) this.vx[i] += d.sway * Math.sin(age * 2.6 + this.seed[i]) * dt;
+      if (d.face === "travel") {
+        if (Math.hypot(this.vx[i], this.vy[i]) > 8) this.ang[i] = Math.atan2(this.vy[i], this.vx[i]);
+      } else if (d.face === "upright") this.ang[i] = 0.32 * Math.sin(age * 3.2 + this.seed[i]);
+      if (d.perch && wind && this.vy[i] > 0 && this.land(i, perches)) {
+        perched++;
+        continue;
+      }
+      if (f.asleep[i] && d.face !== "travel") {
         this.mode[i] = REST;
-        this.life[i] = Math.max(age + (d.kind === "petal" ? 2.5 : 0.8), Math.min(this.life[i], age + 2.5));
+        this.life[i] = Math.max(age + (d.perch ? 2.5 : 0.8), Math.min(this.life[i], age + 2.5));
       }
       const y = this.y[i];
       const x = this.x[i];
@@ -253,9 +290,9 @@ export class SkinSim {
   }
 
   private end(i: number) {
-    if (this.def.kind === "bubble") {
+    if (this.def.pop) {
       this.mode[i] = POP;
-      this.shape[i] = 1;
+      this.shape[i] = this.shapes.length - 1;
       this.field.kill(i);
     } else this.mode[i] = FADE;
     this.fade[i] = 0;
@@ -269,14 +306,14 @@ export class SkinSim {
 
   write() {
     const d = this.def;
-    const counts = d.shapes.map(() => 0);
+    const counts = this.shapes.map(() => 0);
     for (let i = 0; i < this.cap; i++) if (this.mode[i] !== IDLE) counts[this.shape[i]]++;
     const starts: number[] = [];
     let at = 0;
     this.groups = [];
     counts.forEach((c, s) => {
       starts.push(at);
-      if (c) this.groups.push({ shape: d.shapes[s], offset: at, count: c });
+      if (c) this.groups.push({ shape: this.shapes[s], offset: at, count: c });
       at += c;
     });
     const o = this.out;
@@ -284,16 +321,22 @@ export class SkinSim {
       const m = this.mode[i];
       if (m === IDLE) continue;
       const age = this.age[i];
+      const seed = this.seed[i];
       const k = starts[this.shape[i]]++ * STRIDE;
       let scale = this.size[i];
       let stretch = 1;
       let flip = this.flip[i];
       let alpha = m === FADE ? 1 - this.fade[i] / FADE_S : 1;
-      if (d.kind === "spark") stretch = Math.min(3.4, Math.max(1, Math.hypot(this.vx[i], this.vy[i]) / 280));
-      else if (d.kind === "star") scale *= backOut(Math.min(1, age / 0.18)) * (1 + 0.22 * Math.sin(age * 18 + this.seed[i]) * Math.exp(-age * 1.5));
-      else if (d.kind === "note") scale *= backOut(Math.min(1, age / 0.2));
-      else if (d.kind === "bubble") {
-        stretch = 1 + 0.1 * Math.sin(age * 13 + this.seed[i]);
+      if (d.stretch) stretch = Math.min(3.4, Math.max(1, Math.hypot(this.vx[i], this.vy[i]) / d.stretch));
+      if (d.grow) scale *= backOut(Math.min(1, age / 0.18));
+      if (d.pulse) scale *= 1 + d.pulse * Math.sin(age * 14 + seed) * Math.exp(-age * 1.5);
+      if (d.swell) {
+        scale *= 1 + d.swell * age;
+        alpha *= Math.max(0, 1 - age / this.life[i]);
+      }
+      if (d.blink) alpha *= 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(age * d.blink + seed));
+      if (d.pop) {
+        stretch = 1 + 0.1 * Math.sin(age * 13 + seed);
         if (m === POP) {
           const p = this.fade[i] / POP_S;
           scale *= 1 + 0.8 * p;
@@ -301,7 +344,7 @@ export class SkinSim {
           stretch = 1;
         }
       }
-      if (m === FADE && d.kind !== "petal" && d.kind !== "shard") scale *= Math.sqrt(Math.max(0, alpha));
+      if (m === FADE && !d.keep) scale *= Math.sqrt(Math.max(0, alpha));
       if (m === REST) flip = 0;
       o[k] = this.x[i];
       o[k + 1] = this.y[i];

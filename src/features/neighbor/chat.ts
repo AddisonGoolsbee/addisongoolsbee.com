@@ -52,6 +52,12 @@ export function createChat(lines: readonly Line[], hooks: ChatHooks) {
       if (want > shown) say(want);
       if (shown === line.text.length && t > line.text.length / CHARS_PER_SECOND + dwell(line)) next();
     },
+    again() {
+      if (done) return;
+      t = 0;
+      shown = 0;
+      blipped = 0;
+    },
     skip() {
       if (done) return;
       const line = lines[index];

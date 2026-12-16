@@ -5,6 +5,8 @@ import { sfx } from "../../engine/sound";
 import { palette, type PaletteName } from "../../palette";
 import { pouchCorner } from "../../pocket/live";
 import { hideMessage } from "../../utils/message";
+import { FoldCorner } from "./FoldCorner";
+import { inked } from "./ink";
 import type { Opening } from "./LetterView";
 import { HUSH, planetFacets, POSTCARD_TEXT, ringBand } from "./postcard";
 import css from "./letter.css?inline";
@@ -56,6 +58,7 @@ function View(props: { opening: Opening; close: () => void }) {
   const still = calm();
   const [phase, setPhase] = createSignal<Phase>(still || props.opening === "read" ? "front" : "drop");
   const [fly, setFly] = createSignal<{ x: number; y: number } | null>(null);
+  const [turning, setTurning] = createSignal(false);
   const timers: number[] = [];
   const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
   let card!: HTMLDivElement;
@@ -76,6 +79,9 @@ function View(props: { opening: Opening; close: () => void }) {
     if (phase() !== "front" && phase() !== "back") return;
     sfx("panel.open");
     setPhase(phase() === "front" ? "back" : "front");
+    if (still) return;
+    setTurning(true);
+    later(700, () => setTurning(false));
   };
 
   onMount(() => {
@@ -121,16 +127,23 @@ function View(props: { opening: Opening; close: () => void }) {
           <div class="nb-pc-face nb-pc-front" data-testid="neighbor-postcard-front">
             <Picture />
           </div>
-          <div class="nb-pc-face nb-pc-back paper" data-testid="neighbor-postcard-back">
+          <div class="nb-pc-face nb-pc-back" data-testid="neighbor-postcard-back">
             <div class="nb-pc-words">
-              <p class="nb-pc-message font-display">{POSTCARD_TEXT.message}</p>
+              <p class="nb-pc-message">{POSTCARD_TEXT.message}</p>
               <p class="nb-pc-door">{POSTCARD_TEXT.door}</p>
             </div>
             <i class="nb-pc-rule" />
             <div class="nb-pc-addr">
-              <div class="nb-pc-stamp">
-                <span class="nb-pc-stamp-dot" />
-                <span>{POSTCARD_TEXT.stamp}</span>
+              <div class="nb-pc-post">
+                <div class="nb-pc-stamp">
+                  <span class="nb-pc-stamp-dot" />
+                  <span>{POSTCARD_TEXT.stamp}</span>
+                </div>
+                <svg class="nb-pc-mark" viewBox="0 0 120 60" aria-hidden="true">
+                  <path d="M4 16 q8 -5 16 0 t16 0 t16 0 M4 30 q8 -5 16 0 t16 0 t16 0 M4 44 q8 -5 16 0 t16 0 t16 0" />
+                  <circle cx="86" cy="30" r="22" />
+                  <circle cx="86" cy="30" r="16" />
+                </svg>
               </div>
               <p>THE CLAPPER</p>
               <p>Earth (the noisy bit)</p>
@@ -138,18 +151,9 @@ function View(props: { opening: Opening; close: () => void }) {
           </div>
         </div>
         <Show when={phase() === "front" || phase() === "back"}>
-          <button
-            type="button"
-            class="pill press nb-close w-9 h-9 grid place-items-center"
-            data-testid="neighbor-postcard-close"
-            aria-label="Put it away"
-            onClick={(e) => {
-              e.stopPropagation();
-              close();
-            }}
-          >
-            ×
-          </button>
+          <div class="nb-pc-corner" classList={{ "nb-pc-corner-hide": turning() }}>
+            <FoldCorner testid="neighbor-postcard-close" label="Put it away" word="away" onFold={close} />
+          </div>
         </Show>
       </div>
     </div>
@@ -164,20 +168,23 @@ export function showPostcard(opening: Opening, closed: () => void) {
   host = document.createElement("div");
   host.dataset.testid = "neighbor-postcards";
   document.body.append(host);
+  const ready = inked();
   dispose = render(
     () => (
       <>
         <style>{css}</style>
-        <View
-          opening={opening}
-          close={() => {
-            dispose?.();
-            host?.remove();
-            host = null;
-            dispose = null;
-            closed();
-          }}
-        />
+        <Show when={ready()}>
+          <View
+            opening={opening}
+            close={() => {
+              dispose?.();
+              host?.remove();
+              host = null;
+              dispose = null;
+              closed();
+            }}
+          />
+        </Show>
       </>
     ),
     host,

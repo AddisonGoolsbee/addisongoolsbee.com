@@ -32,9 +32,10 @@ describe("jukebox songs", () => {
     setMuted(false);
   });
 
-  it("starts a new visitor on six songs, two of them recordings and one upbeat, and nothing new", () => {
+  it("starts a new visitor on seven songs, the plant's own song and two recordings among them, and nothing new", () => {
     expect(ids()).toEqual(STARTERS);
-    expect(STARTERS).toEqual(["comet-hop", "five-moons", "saucer-lounge", "soft-landing", "clair-de-lune", "moonlight-sonata"]);
+    expect(STARTERS).toEqual(["comet-hop", "five-moons", "saucer-lounge", "soft-landing", "the-plant", "clair-de-lune", "moonlight-sonata"]);
+    expect(jukebox.song("the-plant").title).toBe("Plant Song");
     expect(jukebox.fresh()).toEqual([]);
   });
 
@@ -57,11 +58,11 @@ describe("jukebox songs", () => {
   it("keeps every song a returning visitor already had", () => {
     const first = ["low-orbit", "comet-hop", "night-shift", "five-moons", "saucer-lounge", "out-of-phase", "soft-landing", "two-satellites", "tin-parade", ...RECORDINGS.filter((r) => r.id !== "clair-de-lune").map((r) => r.id)];
     expect(first).toHaveLength(14);
-    expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: [...first, "gnome"], fresh: [] }))).toEqual({ songs: [...first, "gnome", "clair-de-lune"], fresh: [] });
-    expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: ["gnome"], fresh: ["gnome"] }))).toEqual({ songs: [...first, "gnome", "clair-de-lune"], fresh: ["gnome"] });
-    expect(jukebox.parseJukebox(null, true)).toEqual({ songs: [...first, "clair-de-lune"], fresh: [] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: [...first, "gnome"], fresh: [] }))).toEqual({ songs: [...first, "gnome", "the-plant", "clair-de-lune"], fresh: [] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 1, songs: ["gnome"], fresh: ["gnome"] }))).toEqual({ songs: [...first, "gnome", "the-plant", "clair-de-lune"], fresh: ["gnome"] });
+    expect(jukebox.parseJukebox(null, true)).toEqual({ songs: [...first, "the-plant", "clair-de-lune"], fresh: [] });
     expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: ["tape"], fresh: [] }), true)).toEqual({ songs: ["tape", ...STARTERS], fresh: [] });
-    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: [...first, "gnome"], fresh: [] }))).toEqual({ songs: [...first, "gnome", "clair-de-lune"], fresh: [] });
+    expect(jukebox.parseJukebox(JSON.stringify({ v: 2, songs: [...first, "gnome"], fresh: [] }))).toEqual({ songs: [...first, "gnome", "the-plant", "clair-de-lune"], fresh: [] });
     expect(jukebox.parseJukebox(null)).toEqual({ songs: STARTERS, fresh: [] });
   });
 
@@ -106,7 +107,7 @@ describe("jukebox songs", () => {
     const called = files("src")
       .filter((f) => /\.tsx?$/.test(f) && !f.includes("previousVersions"))
       .flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\bheard\("([^"]+)"\)/g)].map((m) => m[1]));
-    expect(new Set(called)).toEqual(new Set(["gnome", "party", "henge", "tape", "the-plant"]));
+    expect(new Set(called)).toEqual(new Set(["gnome", "party", "henge", "tape"]));
     for (const id of [...called, ...PULSEGRID.map((s) => s.id)]) expect(() => jukebox.song(id)).not.toThrow();
   });
 

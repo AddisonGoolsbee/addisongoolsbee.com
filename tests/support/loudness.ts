@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { vi } from "vitest";
 import { addDecoded, BLOCK_SECONDS, installOfflineAudio, renderAll } from "./offlineAudio";
 import { integrated, kWeight, level, type Level } from "./meter";
@@ -48,7 +48,8 @@ export async function offlineSite() {
   vi.setSystemTime(Number(process.env.LOUDNESS_SEED ?? 0));
   installOfflineAudio();
   localStorage.clear();
-  for (const name of ["clap", "kumquat", "gnocchi"]) {
+  const fixtures = readdirSync("tests/fixtures/sounds", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".f32"));
+  for (const name of fixtures.map((f) => f.slice(0, -4))) {
     const file = readFileSync(`public/sounds/${name}.mp3`);
     const pcm = readFileSync(`tests/fixtures/sounds/${name}.f32`);
     addDecoded(new Uint8Array(file).buffer, RATE, new Float32Array(new Uint8Array(pcm).buffer));

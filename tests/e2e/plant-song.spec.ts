@@ -16,7 +16,7 @@ test("playing the plant's song on its leaves finds Green Thumb and two new songs
   await expect(page.getByTestId("plant")).toHaveAttribute("data-leaves", "4");
   await expect(page.getByTestId("plant")).toHaveAttribute("data-invited", "4");
   const jukebox = () => page.evaluate(() => ({ songs: (window as any).__jukebox.songs() as string[], fresh: (window as any).__jukebox.fresh() as string[] }));
-  expect((await jukebox()).songs).not.toContain("the-plant");
+  expect((await jukebox()).songs).toContain("the-plant");
   const found = () => page.evaluate(() => (window as any).__pocket.found("green-thumb") as boolean);
   for (const k of SONG_LEAVES) {
     expect(await found()).toBe(false);
@@ -25,13 +25,12 @@ test("playing the plant's song on its leaves finds Green Thumb and two new songs
   }
   await expect.poll(found).toBe(true);
   expect(await page.evaluate(() => (window as any).__sfx.fired)).toContain("plant.leaf");
-  expect((await jukebox()).fresh).toEqual(["the-plant", "sprout", "hothouse"]);
-  await expect(page.getByTestId("jukebox")).toHaveAttribute("data-fresh", "3");
+  expect((await jukebox()).fresh).toEqual(["sprout", "hothouse"]);
+  await expect(page.getByTestId("jukebox")).toHaveAttribute("data-fresh", "2");
   await expect(page.getByTestId("message")).toHaveText("2 new songs on the jukebox");
-  await expect(page.getByTestId("message")).toHaveText("Green Thumb", { timeout: 8000 });
 });
 
-test("leaves played before the jukebox save their songs quietly, and the jukebox shows them as new when it arrives at 100", { tag: "@realtime" }, async ({ page }) => {
+test("the plant's song is on the jukebox from the start, and Green Thumb's songs found before the jukebox show as new when it arrives at 100", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
@@ -55,7 +54,7 @@ test("leaves played before the jukebox save their songs quietly, and the jukebox
   const first = await leaf(1);
   await page.mouse.click(first[0], first[1]);
   await expect(page.getByTestId("plant-note")).toHaveCount(1);
-  expect((await jukebox()).fresh).toEqual(["the-plant"]);
+  expect((await jukebox()).fresh).toEqual([]);
   await page.waitForTimeout(1000);
   expect(await messages()).toEqual([]);
   for (const k of SONG_LEAVES.slice(1)) {
@@ -63,18 +62,20 @@ test("leaves played before the jukebox save their songs quietly, and the jukebox
     await page.mouse.click(at[0], at[1]);
   }
   await expect.poll(() => page.evaluate(() => (window as any).__pocket.found("green-thumb"))).toBe(true);
-  await expect(page.getByTestId("message")).toHaveText("Green Thumb", { timeout: 8000 });
-  expect((await jukebox()).fresh).toEqual(["the-plant", "sprout", "hothouse"]);
+  await expect(page.getByTestId("message")).toHaveText("You found something.", { timeout: 8000 });
+  expect((await jukebox()).fresh).toEqual(["sprout", "hothouse"]);
   const fired = await page.evaluate(() => (window as any).__sfx.fired as string[]);
   expect(fired).toContain("plant.leaf");
   expect(fired).not.toContain("jukebox.add");
   await page.getByTestId("blurb").evaluate((el) => (el.style.visibility = ""));
   const clap = page.getByRole("button", { name: "Clap", exact: true });
   for (let i = 0; i < 3; i++) await clap.click();
-  await expect(page.getByTestId("jukebox")).toHaveAttribute("data-fresh", "3");
+  await expect(page.getByTestId("jukebox")).toHaveAttribute("data-fresh", "2");
   await page.getByTestId("jukebox").click();
-  for (const id of ["the-plant", "sprout", "hothouse"]) await expect(page.locator(`[data-song="${id}"] .jb-new`)).toBeVisible();
-  expect(await messages()).toEqual(["Green Thumb", "You got the Jukebox"]);
+  for (const id of ["sprout", "hothouse"]) await expect(page.locator(`[data-song="${id}"] .jb-new`)).toBeVisible();
+  await expect(page.locator(`[data-song="the-plant"]`)).toContainText("Plant Song");
+  await expect(page.locator(`[data-song="the-plant"] .jb-new`)).toHaveCount(0);
+  expect(await messages()).toEqual(["You found something.", "You got the Jukebox"]);
   await page.waitForTimeout(400);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });

@@ -99,6 +99,21 @@ test.describe("trophies", () => {
     await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   });
 
+  test("a trophy puts the trophy planet on the home page even before the projects planet is found", async ({ page }) => {
+    await fresh(page);
+    await page.evaluate(() => localStorage.setItem("keys", JSON.stringify({ v: 1, keys: ["moon"] })));
+    await openHome(page);
+    await waitForEntrance(page);
+    await expect(page.getByTestId("planet-ring")).toHaveCount(0);
+    await page.evaluate(() => window.__trophies.award("ten-million"));
+    await expect(moment(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByTestId("destination-ring")).toHaveAttribute("href", "/trophies");
+    await page.getByTestId("destination-ring").focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/trophies$/, { timeout: 15_000 });
+    await expect(room(page)).toHaveAttribute("data-shown", "ten-million", { timeout: 20_000 });
+  });
+
   test("the well in the floor drops into the projects sphere", async ({ page }) => {
     await fresh(page);
     await page.evaluate(() => localStorage.setItem("trophies", JSON.stringify({ v: 1, won: [{ id: "last-secret", at: 1 }] })));

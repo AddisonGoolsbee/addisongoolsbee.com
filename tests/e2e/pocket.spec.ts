@@ -94,11 +94,11 @@ test.describe("the pocket", () => {
     await expect(host(page)).toHaveAttribute("data-items", "token");
   });
 
-  test("shaking the pouch drops lint and only names it, with nothing to dismiss", async ({ page }) => {
+  test("shaking the pouch drops lint and only says something was found, with nothing to dismiss", async ({ page }) => {
     await fresh(page, "/");
     await shake(page);
     await expect(host(page)).toHaveAttribute("data-items", "lint");
-    await expect(secretMessage(page)).toHaveText("Pocket Lint");
+    await expect(secretMessage(page)).toHaveText("You found something.");
     expect(await page.evaluate(() => document.querySelector("[data-testid=pocket]")!.shadowRoot!.querySelectorAll("[role=dialog], .pk-layer button").length)).toBe(0);
     await expect(secretMessage(page)).toHaveText("", { timeout: 5_000 });
     await shake(page);

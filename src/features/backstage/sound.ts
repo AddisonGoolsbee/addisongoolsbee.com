@@ -1,9 +1,11 @@
 import { quantumStart } from "../../engine/audio/oscillator";
 import { siteAudio } from "../../engine/audio/context";
+import { sfx, warm } from "../../engine/sound";
 
 export type Sound = ReturnType<typeof createSound>;
 
 export function createSound() {
+  for (const id of ["breaker", "bump", "bump-heavy", "knock", "latch", "creak", "thud"]) warm(`backstage.${id}`);
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
@@ -67,9 +69,7 @@ export function createSound() {
 
   return {
     breaker(on: boolean) {
-      noise(0.03, 3200, 1.2, 0.25);
-      tone(on ? 140 : 110, 60, 0.12, 0.35, "triangle", 0.012);
-      noise(0.05, 900, 2, 0.12, 0.02);
+      sfx("backstage.breaker", { kind: on ? "on" : "off" });
     },
     tally() {
       noise(0.025, 2600, 3, 0.43);
@@ -77,29 +77,19 @@ export function createSound() {
       noise(0.03, 1800, 3, 0.31, 0.07);
     },
     bump(strength: number, heavy: boolean) {
-      if (heavy) {
-        tone(88, 46, 0.22, 0.12 + 0.3 * strength, "sine");
-        noise(0.08, 420, 1.2, 0.05 + 0.14 * strength);
-        return;
-      }
-      tone(320 + 200 * strength, 180, 0.06, 0.17 + 0.6 * strength, "triangle");
-      noise(0.03, 1800, 2, 0.17 + 0.43 * strength);
+      sfx(heavy ? "backstage.bump-heavy" : "backstage.bump", { gain: 0.2 + 0.8 * strength });
     },
     knock() {
-      tone(95, 55, 0.16, 0.35, "sine");
-      noise(0.06, 500, 1.5, 0.14);
+      sfx("backstage.knock");
     },
     latch() {
-      noise(0.03, 2400, 2, 0.65);
-      tone(260, 180, 0.04, 0.26, "square", 0.01);
+      sfx("backstage.latch");
     },
     creak() {
-      noise(0.9, 380, 14, 0.41, 0.05, 620);
-      tone(70, 52, 0.9, 0.15, "sawtooth", 0.05);
+      sfx("backstage.creak");
     },
     thud() {
-      tone(62, 38, 0.35, 0.27, "sine");
-      noise(0.12, 300, 1, 0.11);
+      sfx("backstage.thud");
     },
     close() {
       const o = out;

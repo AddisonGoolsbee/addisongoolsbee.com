@@ -5,7 +5,7 @@ import { leave, take } from "../../engine/handoff";
 import { attachPlace, detachPlace, realmCanvas, realmHost, realmOn } from "../../engine/realm";
 import { REALM_CONFIG } from "../realm";
 import type { Hud } from "./game";
-import { showSecretMessage } from "../../utils/message";
+import { noteFind } from "../../utils/message";
 
 const PAGE = "The shoal | Addison Goolsbee";
 
@@ -46,7 +46,7 @@ const Galaxy: Component = () => {
       lit: (n, _total, name) => {
         if (n > lit() && name) {
           setPop((p) => p + 1);
-          showSecretMessage(name, 2600);
+          noteFind(`lamp:${name}`);
         }
         setLit(n);
       },

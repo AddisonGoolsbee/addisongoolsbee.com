@@ -12,12 +12,14 @@ const enter = (fn: Member, s: Stage) => fn(s) || undefined;
 let frame = 0;
 let last = 0;
 let listening = false;
+let ticking = false;
 
 function tick(now: number) {
   frame = 0;
   if (document.hidden) return;
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
   last = now;
+  ticking = true;
   let busy = false;
   const s = stage;
   if (s) {
@@ -25,7 +27,8 @@ function tick(now: number) {
     busy = s === stage && (s.awake || s.busy);
   }
   for (const fn of ticks) busy = fn(dt) === true || busy;
-  if (busy) frame = requestAnimationFrame(tick);
+  ticking = false;
+  if (busy && !frame) frame = requestAnimationFrame(tick);
 }
 
 function onVisibility() {
@@ -57,7 +60,7 @@ function settle() {
 
 export function wakeStage() {
   if (frame || document.hidden || (!stage && !ticks.size)) return;
-  last = 0;
+  if (!ticking) last = 0;
   frame = requestAnimationFrame(tick);
 }
 

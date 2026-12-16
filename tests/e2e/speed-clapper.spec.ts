@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { nameEl, openHome, portraits, waitForEntrance } from "../support/site";
-import { RECORD_VIDEO_URL, SPEED_CLAP_GIF } from "../../src/features/speedclap/constants";
+import { RECORD_VIDEO_URL } from "../../src/features/speedclap/constants";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const clock = (page: Page) => page.getByTestId("clap-clock");
@@ -25,7 +25,7 @@ test("at sixteen hundred the card belongs to the Speed Clapper", async ({ page }
   await expect(page.getByTestId("speed-clap").getByRole("link", { name: "the video" })).toHaveAttribute("href", RECORD_VIDEO_URL);
   await expect(page.getByTestId("quad-clap")).toBeVisible();
   await expect(page.getByText("When I'm not coding")).toHaveCount(0);
-  await expect(portraits(page).first()).toHaveAttribute("src", SPEED_CLAP_GIF);
+  await expect(portraits(page).first()).toHaveAttribute("src", "/images/profile.webp");
   await expect(portraits(page).first()).toHaveAttribute("data-portrait", "plain");
   await expect(clock(page)).toHaveText(/^0\.0 claps\/s · best 0\.0$/);
   await expect(page.getByTestId("speed-clap").locator("strong")).toHaveText("19.5 a second");
@@ -95,7 +95,7 @@ test("the one press that reaches sixteen hundred hands over the name, and the na
   await expect(nameEl(page)).toHaveText("Speed Clapper");
 });
 
-test("the auto clapper never moves the clap clock, but real presses do even with the clapper muted", { tag: "@realtime" }, async ({ page }) => {
+test("the auto clapper moves the clap clock, and real presses add on top even with the clapper muted", { tag: "@realtime" }, async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives-auto", "on");
@@ -108,11 +108,23 @@ test("the auto clapper never moves the clap clock, but real presses do even with
   });
   await openHome(page, "/", "Speed Clapper");
   await expect(highFive(page)).toHaveAttribute("data-auto-clapping", "");
-  await expect.poll(async () => Number((await page.getByTestId("my-high-fives").textContent())!.split(" ")[0].replace(/,/g, ""))).toBeGreaterThan(6405);
-  expect(await clock(page).getAttribute("data-rate")).toBe("0.0");
-  for (let i = 0; i < 8; i++) {
-    await highFive(page).click();
-    await page.waitForTimeout(60);
-  }
-  await expect.poll(async () => Number(await clock(page).getAttribute("data-rate"))).toBeGreaterThan(2);
+  await expect.poll(async () => Number(await clock(page).getAttribute("data-rate"))).toBeGreaterThan(5);
+  const top = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const button = document.querySelector("[data-high-five]")!;
+        const shown = document.querySelector('[data-testid="clap-clock"]')!;
+        let top = 0;
+        let n = 0;
+        const t = setInterval(() => {
+          button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          top = Math.max(top, Number(shown.getAttribute("data-rate")));
+          if (++n >= 26) {
+            clearInterval(t);
+            done(top);
+          }
+        }, 1000 / 13);
+      }),
+  );
+  expect(top).toBeGreaterThan(12);
 });

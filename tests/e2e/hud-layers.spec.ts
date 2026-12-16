@@ -15,6 +15,7 @@ const seed = (page: Page, claps = 0) =>
     ([found, n]) => {
       if (localStorage.getItem("pocket") !== null) return;
       localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: null }));
+      localStorage.setItem("quiet-mittens", "off");
       if (!n) return;
       localStorage.setItem("high-fives", String(n));
       localStorage.setItem("high-fives-seal", ((n + 1) * 7919).toString(36));

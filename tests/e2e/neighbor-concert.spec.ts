@@ -47,8 +47,10 @@ test("the invitation turns into a concert, and the concert ends in claps", { tag
     localStorage.setItem("high-fives", String(count));
     localStorage.setItem("high-fives-seal", ((count + 1) * 7919).toString(36));
     const found = ["quiet-power-mittens", "neighbor-noise-complaint", "neighbor-cease-and-desist", "neighbor-postcard", "neighbor-invitation"];
-    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: "quiet-power-mittens" }));
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: null }));
   }, COUNT);
+  const hits: string[] = [];
+  page.on("request", (r) => r.url().includes("/hit/") && hits.push(r.url()));
   await page.goto("/hush");
   await page.waitForFunction(() => !!window.__concert && !!window.__far, null, { timeout: 30_000 });
   const root = page.getByTestId("hush");
@@ -57,7 +59,7 @@ test("the invitation turns into a concert, and the concert ends in claps", { tag
   const [x, , z] = (await state(page)).stage;
   await page.evaluate(([x, z]) => window.__far!.stand(x, 0.4, z), [x, z] as const);
   await expect(root).toHaveAttribute("data-concert", "mittens");
-  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string | null): void } }).__pocket.hold(null));
+  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string | null): void } }).__pocket.hold("quiet-power-mittens"));
   await expect(root).toHaveAttribute("data-concert", "greet");
   await page.evaluate(() => window.__concert!.begin());
   await expect(page.getByTestId("concert-clap")).toBeVisible();
@@ -68,6 +70,8 @@ test("the invitation turns into a concert, and the concert ends in claps", { tag
   const after = await state(page);
   expect(after.take).toBe(0);
   expect(after.bloom).toBeGreaterThan(0.1);
+  expect(await page.evaluate(() => localStorage.getItem("high-fives"))).toBe(String(COUNT));
+  expect(hits).toEqual([]);
   await page.evaluate((p) => window.__far!.face(p[0], p[1] - 0.9, p[2]), after.neighborAt);
   await page.waitForTimeout(600);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/playing.png` });
