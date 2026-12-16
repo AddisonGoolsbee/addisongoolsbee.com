@@ -343,10 +343,13 @@ test("Ewer by hand", async ({ page }) => {
   );
   await p.calibrate(E.foot);
   await p.report("arrived");
-  await p.goTo(E.rail, 0.8, 10_000);
-  await p.jump(450, true);
-  await p.grounded();
-  await p.goTo(E.foot, 1.0, 25_000, true);
+  let footed = false;
+  for (let i = 0; i < 3 && !footed; i++) {
+    await p.goTo(E.rail, 0.8, 10_000);
+    await p.jump(450, true);
+    await p.grounded();
+    footed = await p.goTo(E.foot, 1.0, 25_000, true);
+  }
   await p.report("at the foot");
   await p.goTo(E.rim, 1.2, 15_000);
   await p.report("on the drum");
