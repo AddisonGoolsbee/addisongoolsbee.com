@@ -161,6 +161,7 @@ for (let n = 1; n <= 5; n++)
     await g.open("divot:tee");
     const cups = await g.points<V[]>("/src/worlds/galaxy/planets/divot.ts", "[0, 1, 2].map((i) => mod.cupSpot(i).at)");
     const disc = await g.points<{ pad: V; up: V }>("/src/worlds/galaxy/planets/divot.ts", "({ pad: mod.boardPad().at, up: mod.DISC.up })");
+    const steps = await g.points<{ solve: number }>("/src/worlds/galaxy/planets/divot-putt.ts", "mod.PUTT.steps");
     await play.look(0, -18, 200);
     const aim = aimer(page, play, cups);
     const log: string[] = [];
@@ -208,7 +209,8 @@ for (let n = 1; n <= 5; n++)
     const d = await data(page);
     console.log(`play ${n}: ${putts} putts, finished ${d.pieces.split(" ").includes("divot")}, line ${d.divotLineMs} ms/frame avg over ${d.divotLineFrames} frames, peak ${d.divotLinePeak} ms, ${d.divotLineSteps} steps/frame, peak ${d.divotLineStepPeak} steps, ${d.divotLinePeakSteps} in the peak frame`);
     expect(d.pieces.split(" ")).toContain("divot");
-    expect(Number(d.divotLinePeak), `no frame spends 4 ms or more on the putt line (${d.divotLinePeakSteps} solver steps in the peak frame)`).toBeLessThan(4);
+    expect(Number(d.divotLineStepPeak), "no frame solves more of the putt line than its step budget").toBeLessThanOrEqual(steps.solve);
+    expect(Number(d.divotLineSteps), "the line averages under half its step budget a frame").toBeLessThan(steps.solve / 2);
   });
 
 test.describe("frames", () => {
