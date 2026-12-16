@@ -11,7 +11,21 @@ const skyDom = (page: Page) =>
   page.evaluate(() => {
     const sky = document.querySelector(".sky")!.cloneNode(true) as Element;
     sky.querySelectorAll("[data-collapse]").forEach((el) => el.remove());
+    sky.querySelector('[data-testid="card-bell-3d"]')?.remove();
+    sky.querySelector('[data-testid="card-bell"]')?.removeAttribute("data-model");
     return sky.outerHTML;
+  });
+
+const bellBehindCard = (page: Page) =>
+  page.evaluate(() => {
+    const bell = document.querySelector<HTMLElement>('[data-testid="card-bell"]')!;
+    const r = bell.getBoundingClientRect();
+    const parts = [bell, ...bell.querySelectorAll<HTMLElement>("*")];
+    const was = parts.map((el) => el.style.pointerEvents);
+    parts.forEach((el) => el.style.setProperty("pointer-events", "auto", "important"));
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    parts.forEach((el, i) => (el.style.pointerEvents = was[i]));
+    return !!top?.closest('[data-testid="blurb"]');
   });
 
 async function ready(page: Page, path = "/") {
@@ -122,6 +136,7 @@ test.describe("pull cord collapse", () => {
     await rebuild(page);
     await expect(blurb(page)).toBeVisible();
     await expect.poll(() => skyDom(page), { timeout: 8_000 }).toBe(before);
+    expect(await bellBehindCard(page), "the bell's model, mounted when the collapse showed it, is covered by the card again").toBe(true);
 
     await page.getByRole("button", { name: "Clap", exact: true }).click();
     await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
@@ -296,15 +311,29 @@ test.describe("pull cord collapse", () => {
           return [r.left + r.width / 2, r.top + r.height / 2];
         }),
       );
+    const berry = page.getByTestId("planet-berry");
+    const berryAt = async () => {
+      const b = (await berry.boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const { width, height } = page.viewportSize()!;
     await ready(page);
+    const perch = { x: width * 0.9, y: height * 0.2 };
+    const home = await berryAt();
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(home.x + ((perch.x - home.x) * i) / 10, home.y + ((perch.y - home.y) * i) / 10);
+    await expect.poll(async () => { const at = await berryAt(); return Math.hypot(at.x - perch.x, at.y - perch.y); }, { message: "the berry held up above where the pile will land" }).toBeLessThan(10);
+    await page.mouse.move(perch.x, perch.y);
+    await page.mouse.move(perch.x, perch.y);
+    await page.mouse.up();
+    await expect(berry).toHaveAttribute("data-state", "rest", { timeout: 15_000 });
     await collapse(page);
     await page.waitForTimeout(1_500);
     const pile = await spots();
     const impacts = Number(await scene(page).getAttribute("data-impacts"));
-    const berry = page.getByTestId("planet-berry");
-    const b = (await berry.boundingBox())!;
-    const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-    const { width, height } = page.viewportSize()!;
+    const from = await berryAt();
+    expect(from.y, "the berry waits above the pile").toBeLessThan(height * 0.3);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + ((width * 0.6 - from.x) * i) / 10, from.y + ((height * 0.75 - from.y) * i) / 10);
