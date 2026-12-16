@@ -8,7 +8,8 @@ import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
 import { clapSound } from "../../features/clapskins/choice";
 import { CLAP_URL, playClap } from "../../features/clapskins/sound";
-import { autoClapPress } from "../../secrets/spots/highfives";
+import { autoClapPress, clapButtonInView } from "../../secrets/spots/highfives";
+import { hushed } from "../../secrets/spots/upgrades";
 import { bindLayer, sfx } from "./index";
 import { createLayer, decodeEarly } from "./layer";
 
@@ -92,7 +93,7 @@ function watchSignals() {
   createRoot(() => {
     const flip = (sig: () => unknown, onId: string, offId: string) =>
       createEffect(on(sig, (v) => sfx(v ? onId : offId), { defer: true }));
-    createEffect(on(autoClapPress, clapNow, { defer: true }));
+    createEffect(on(autoClapPress, () => !hushed() && clapButtonInView() && clapNow(), { defer: true }));
     flip(changelogVisible, "panel.open", "panel.close");
     flip(() => blurbType() === "secrets", "secrets.open", "secrets.close");
     flip(partyModeActive, "party.on", "party.off");
