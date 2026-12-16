@@ -275,7 +275,7 @@ test("respects reduced motion by showing every picture at once", async ({ page }
   expect((await tile(page, await centre(page))).size).toBeGreaterThan(20);
 });
 
-test("draws nothing while still or hidden and leaves nothing running after going home", async ({ page }) => {
+test("draws nothing while still or hidden and leaves nothing running after going home", { tag: "@realtime" }, async ({ page }) => {
   await open(page);
   await settle(page);
   const counted = () => page.evaluate(() => window.__draws.get(document.querySelector("[data-testid=projects-canvas]")!) ?? 0);

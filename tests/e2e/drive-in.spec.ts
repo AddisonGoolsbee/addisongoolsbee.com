@@ -90,7 +90,7 @@ test("arrives at the back of a drive-in on a comet, paints, and turns 1:1", { ta
   await expect(page.getByText(/press|click|drag|crank the/i)).toHaveCount(0);
 });
 
-test("the screen shows you where you were four seconds ago", async ({ page }) => {
+test("the screen shows you where you were four seconds ago", { tag: "@realtime" }, async ({ page }) => {
   await open(page);
   const a: V = [6, 0.02, 0];
   const b: V = [-6, 0.02, 2];

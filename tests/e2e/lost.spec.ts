@@ -74,7 +74,7 @@ test("the lost and found paints and turns 1:1 with the mouse, with nothing expla
   await expect(page.getByText(/press|click|drag|WASD|crank it/i)).toHaveCount(0);
 });
 
-test("winding the crank brings the jug out from behind the booth on the turntable", async ({ page }) => {
+test("winding the crank brings the jug out from behind the booth on the turntable", { tag: "@realtime" }, async ({ page }) => {
   await open(page);
   expect((await page.evaluate(() => window.__lost.position("jug-full")))![0]).toBeLessThan(TABLE.x);
   await page.evaluate(() => window.__lost.stand(-4.1, 1.3));
@@ -119,7 +119,7 @@ test("a full jug outweighs an hour, but pour it down to about half and the case 
   await expect(page.getByTestId("pocket")).toHaveAttribute("data-items", /lost-time/);
 });
 
-test("throwing a sock past the end of the universe sends it back down the chute", async ({ page }) => {
+test("throwing a sock past the end of the universe sends it back down the chute", { tag: "@realtime" }, async ({ page }) => {
   await open(page);
   await page.evaluate((z) => {
     window.__lost.stand(0, z + 1.4);

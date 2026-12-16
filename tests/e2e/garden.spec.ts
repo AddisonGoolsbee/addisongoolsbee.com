@@ -81,7 +81,7 @@ async function aimDoor(page: Page) {
 }
 
 test.describe("garden", () => {
-  test("a tap swings the green door on the spine open onto a greenhouse", { tag: "@draw" }, async ({ page }) => {
+  test("a tap swings the green door on the spine open onto a greenhouse", { tag: ["@draw", "@realtime"] }, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await open(page);
