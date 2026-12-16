@@ -61,6 +61,7 @@ export function* buildNeighbor(o: NeighborOptions) {
   const left = moved();
   let slide = left || (doorOpen() && ctx.ready("neighbor")) ? BASE.leaf.slide : 0;
   let slideV = 0;
+  leafBody.teleport(leafAt(slide));
   let shake = 0;
   let glow = 0;
   let chat: Chat | null = null;
