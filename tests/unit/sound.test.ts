@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Scheduler } from "../../src/engine/sound/scheduler";
 import { hz } from "../../src/engine/sound/scale";
 import { CUES } from "../../src/engine/sound/cues";
+import { RECORDINGS } from "../../src/engine/sound/recordings";
 import { voices } from "../../src/engine/sound/voices";
 import { FakeContext, installFakeAudio } from "../support/fakeAudio";
 
@@ -149,5 +150,33 @@ describe("sound layer", () => {
     const ctx = s.siteAudio()!;
     s.bindLayer(s.createLayer(ctx, ctx.ui));
     expect(() => s.sfx("nope.nope")).toThrow(/nope\.nope/);
+  });
+  it("plays a recorded cue from one fetch, warmed before any gesture and reused", async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => (fetched.push(url), Promise.resolve(new Response(new ArrayBuffer(8)))));
+    vi.stubGlobal(
+      "OfflineAudioContext",
+      class {
+        decodeAudioData = () => Promise.resolve({ duration: 0.3 });
+      },
+    );
+    const s = await load();
+    s.warm("plant.bloop");
+    expect(fetched).toEqual([RECORDINGS["plant.bloop"].url]);
+    s.unlockAudio();
+    const ctx = s.siteAudio()!;
+    s.bindLayer(s.createLayer(ctx, ctx.ui));
+    s.sfx("plant.bloop", { value: 2 });
+    await vi.waitFor(() => expect(s.probe!.fired).toEqual(["plant.bloop"]));
+    (ctx as unknown as { currentTime: number }).currentTime += 1;
+    s.sfx("plant.bloop");
+    await vi.waitFor(() => expect(s.probe!.fired).toEqual(["plant.bloop", "plant.bloop"]));
+    expect(fetched).toEqual([RECORDINGS["plant.bloop"].url]);
+    expect(() => s.warm("ui.press")).toThrow(/ui\.press/);
+    vi.unstubAllGlobals();
+  });
+
+  it("gives every cue one source, a recording or a synth recipe", () => {
+    expect(Object.keys(RECORDINGS).filter((id) => id in CUES)).toEqual([]);
   });
 });

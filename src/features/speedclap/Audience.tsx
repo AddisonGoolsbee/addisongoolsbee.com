@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
 import { palette, ramps } from "../../palette";
-import { CHEER_BEAT_MS, cheerBeat } from "./cheer";
+import { CHEER_BEAT_MS, cheerBeat, warmCheer } from "./cheer";
 
 const SHIRTS: [string, string, string][] = [
   [ramps.teal[1], ramps.teal[3], ramps.teal[5]],
@@ -95,6 +95,7 @@ export default function Audience(props: { cheering: () => boolean }) {
   const [width, setWidth] = createSignal(window.innerWidth);
   const fans = createMemo(() => crowd(width()));
   onMount(() => {
+    warmCheer();
     const resize = () => setWidth(window.innerWidth);
     window.addEventListener("resize", resize);
     onCleanup(() => window.removeEventListener("resize", resize));

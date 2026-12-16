@@ -30,16 +30,6 @@ export const CUES: Record<string, Cue> = {
       return v.pluck(t, note(r, [5, 6, 7]), 0.07, 0.12, 0.25);
     },
   },
-  "plant.bloop": {
-    level: 6,
-    rule: { gap: 0.07, max: 3, priority: 1 },
-    play: (v, t, o, r) => {
-      const f = cents(hz(-3 + ((o.value ?? 0) % 4)), jitter(r, 10));
-      v.glide(t, f * 0.55, f * 1.6, 0.12, 0.15);
-      v.knock(t + 0.1, f * 2, 0.05, 0.09);
-      return v.pluck(t + 0.13, f * 3, 0.035, 0.3, 0.15);
-    },
-  },
   "plant.leaf": {
     level: 6,
     rule: { gap: 0.03, max: 4, priority: 1 },
@@ -48,26 +38,6 @@ export const CUES: Record<string, Cue> = {
       v.knock(t, f * 4, 0.012, 0.03);
       v.bell(t, f * 2, 0.012, 0.5);
       return v.pluck(t, f, 0.07, 0.55, 0.35);
-    },
-  },
-  "plant.pot": {
-    level: 0.5,
-    rule: { gap: 0.12, max: 2, priority: 1 },
-    play: (v, t, _o, r) => {
-      const f = cents(hz(-3), jitter(r, 6));
-      v.knock(t, f * 1.5, 0.08, 0.06);
-      v.bell(t, f * 2.76, 0.025, 0.9);
-      v.bell(t + 0.004, f * 5.4, 0.012, 0.6);
-      return v.bell(t, f, 0.07, 1.4);
-    },
-  },
-  "plant.rustle": {
-    level: 7.4,
-    rule: { gap: 0.2, max: 1, priority: 1 },
-    play: (v, t, _o, r) => {
-      let end = t;
-      for (let i = 0; i < 6; i++) end = Math.max(end, v.air(t + i * (0.05 + r() * 0.04), 1800 + r() * 2000, 3000 + r() * 2500, 0.035 * (1 - i * 0.12), 0.12, 2.4));
-      return end;
     },
   },
   "plant.chirp": {
@@ -526,37 +496,6 @@ export const CUES: Record<string, Cue> = {
       return v.knock(t + 0.1, cents(hz(-3), jitter(r, 15)), 0.04, 0.08);
     },
   },
-  "clap.stadium": {
-    level: 3.5,
-    rule: CLAP_RULE,
-    play: (v, t, o, r) => {
-      const g = o.gain ?? 1;
-      v.glide(t, 150 + jitter(r, 12), 62, 0.16 * g, 0.1);
-      v.noise(t, "bandpass", 950 + jitter(r, 120), 0.9, 0.12 * g, 0.06);
-      v.noise(t + 0.011, "bandpass", 1350 + jitter(r, 150), 1, 0.08 * g, 0.05);
-      return v.noise(t + 0.014, "lowpass", 1600, 0.5, 0.035 * g, 0.34, 420);
-    },
-  },
-  "clap.snap": {
-    level: 15,
-    rule: CLAP_RULE,
-    play: (v, t, o, r) => {
-      const g = o.gain ?? 1;
-      v.noise(t, "highpass", 3800 + jitter(r, 300), 0.7, 0.05 * g, 0.035);
-      v.pluck(t, 1650 + jitter(r, 90), 0.025 * g, 0.03, 0);
-      return v.tick(t, 2700 + jitter(r, 250), 0.16 * g, 0.022);
-    },
-  },
-  "clap.block": {
-    level: 5.5,
-    rule: CLAP_RULE,
-    play: (v, t, o, r) => {
-      const g = o.gain ?? 1;
-      const f = note(r, [11, 12, 13, 14, 15]);
-      v.tick(t, f * 2.7, 0.05 * g, 0.012);
-      return v.knock(t, f, 0.12 * g, 0.075);
-    },
-  },
   "clap.bubble": {
     level: 7.5,
     rule: CLAP_RULE,
@@ -574,16 +513,6 @@ export const CUES: Record<string, Cue> = {
       const g = o.gain ?? 1;
       v.tick(t, 6000, 0.02 * g, 0.008);
       return v.bell(t, note(r, [15, 16, 17, 18, 19]), 0.05 * g, 0.42);
-    },
-  },
-  "clap.crowd": {
-    level: 16.5,
-    rule: CLAP_RULE,
-    play: (v, t, o, r) => {
-      const g = o.gain ?? 1;
-      let end = t;
-      for (let i = 0; i < 6; i++) end = Math.max(end, v.noise(t + r() * 0.075, "bandpass", 700 + r() * 1300, 1.2, (0.05 + 0.05 * r()) * g, 0.03 + 0.025 * r()));
-      return Math.max(end, v.noise(t, "lowpass", 1200, 0.5, 0.02 * g, 0.22, 500));
     },
   },
 };

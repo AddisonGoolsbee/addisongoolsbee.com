@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLOWER_AT, heightAt, KINDS, leaf, leafAt, leafY, leavesAt, maturity, PLANT_AT, SPECIALS, stemAt } from "../../src/features/plant/model";
-import { eventTris, potMesh, SECTION, sectionTris, SEEDS, tipStart, tipTris } from "../../src/features/plant/mesh";
+import { eventTris, potMesh, SECTION, sectionTris, SEEDS, tipStart, tipTris, toMesh } from "../../src/features/plant/mesh";
 import { center, pick, toScreen } from "../../src/features/plant/pick";
 
 describe("clappy plant growth", () => {
@@ -76,13 +76,12 @@ describe("clappy plant growth", () => {
     const bare = tipTris(tipStart(h), leavesAt(FLOWER_AT), h, new Map());
     const bloom = tipTris(tipStart(h), leavesAt(FLOWER_AT), h, new Map(), 0, { grow: 1, open: 1 });
     expect(bloom.count).toBeGreaterThan(bare.count);
-    expect(bloom.p.every(Number.isFinite)).toBe(true);
+    expect(toMesh(bloom).positions.every(Number.isFinite)).toBe(true);
   });
 
-  it("starts in the pot and drifts in from the corner", () => {
-    expect(stemAt(0).map((v) => Math.abs(v) < 1e-9)).toEqual([true, true, true]);
-    expect(stemAt(18_000)[0]).toBeLessThan(-30);
-    expect(Math.abs(stemAt(18_000)[2])).toBeLessThan(60);
+  it("starts in the pot and goes straight up", () => {
+    expect(stemAt(0)).toEqual([0, 0, 0]);
+    expect(stemAt(18_000)).toEqual([0, 18_000, 0]);
   });
 
   it("splits a tall plant into fixed sections under a small rebuilt tip", () => {
@@ -97,11 +96,13 @@ describe("clappy plant growth", () => {
     const sections = Array.from({ length: cut / SECTION }, (_, j) => sectionTris(j, cut, n, h));
     for (const s of sections) {
       expect(s.count / 3).toBeLessThan(40_000);
-      expect(s.p.every(Number.isFinite)).toBe(true);
-      expect(s.h.every(Number.isFinite)).toBe(true);
+      const m = toMesh(s);
+      expect(m.positions.length).toBe(m.count * 3);
+      expect(m.positions.every(Number.isFinite)).toBe(true);
+      expect(m.hull.every(Number.isFinite)).toBe(true);
     }
     const again = sectionTris(3, cut, n, h);
-    expect(again.p).toEqual(sections[3].p);
+    expect(toMesh(again).positions).toEqual(toMesh(sections[3]).positions);
   });
 
   it("sits in a small pot that stays the same size", () => {

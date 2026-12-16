@@ -32,7 +32,7 @@ export function leafPerches(leaves: number, shown: number, low: number, high: nu
     const flat = Math.cos(s.rise) * len;
     const [sx, , sz] = stemAt(y);
     const a = project([sx, y, sz]);
-    const yaw = leafYaw(s.yaw, y);
+    const yaw = leafYaw(s);
     const b = project([sx + Math.cos(yaw) * flat, y + Math.sin(s.rise) * len * 0.45, sz + Math.sin(yaw) * flat]);
     if (Math.abs(b[0] - a[0]) < 8) continue;
     out.push({ key: k, x0: a[0], y0: a[1], x1: b[0], y1: b[1] });

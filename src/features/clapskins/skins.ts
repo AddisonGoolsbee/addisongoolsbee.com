@@ -6,6 +6,7 @@ import type { SkinId } from "./choice";
 import { RAINBOW } from "./shapes";
 
 export interface Voice {
+  recording?: string;
   rate?: number;
   gain?: number;
   hits?: number[];
@@ -206,7 +207,7 @@ const LIST: readonly Look[] = [
   {
     id: "applause",
     fx: fx({ shapes: ["palms"], ramps: ["ivory", "gold"], pool: 180, count: 8, size: [8, 12], speed: [360, 700], spread: deg(120), gravity: 0.8, radius: 6, life: [1.4, 2], spin: 3, grow: true }),
-    voice: { crowd: 6, gain: 0.6 },
+    voice: { recording: "/sounds/sfx/crowd-clap.mp3" },
   },
   {
     id: "mittens",
@@ -241,14 +242,7 @@ const LIST: readonly Look[] = [
   {
     id: "wood",
     fx: fx({ shapes: ["wedge", "sliver"], ramps: ["wood", "clay"], pool: 220, count: 12, size: [6, 10], speed: [440, 820], spread: deg(120), gravity: 1.1, drag: 0.7, radius: 3, restitution: 0.4, friction: 0.5, life: [1.8, 2.4], spin: 10, tumble: 8, keep: true }),
-    voice: {
-      gain: 0.5,
-      accent: (v, t, r) => {
-        const f = step(r, [11, 12, 13, 14, 15]);
-        v.tick(t, f * 2.7, 0.09, 0.012);
-        return v.knock(t, f, 0.22, 0.075);
-      },
-    },
+    voice: { recording: "/sounds/sfx/wood-block.mp3", gain: 1.15 },
   },
   {
     id: "triangles",
@@ -258,19 +252,12 @@ const LIST: readonly Look[] = [
   {
     id: "snap",
     fx: fx({ shapes: ["dot"], ramps: ["ivory", "silver"], pool: 160, count: 10, size: [2, 4], speed: [600, 900], emit: "ring", gravity: 0, drag: 7, radius: 2, life: [0.2, 0.35], spin: 0 }),
-    voice: {
-      rate: 1.45,
-      filter: ["highpass", 2400],
-      accent: (v, t, r) => {
-        v.noise(t, "highpass", 3800 + r() * 300, 0.7, 0.18, 0.035);
-        return v.tick(t, 2700 + r() * 250, 0.5, 0.022);
-      },
-    },
+    voice: { recording: "/sounds/sfx/snap.mp3", gain: 3.2 },
   },
   {
     id: "stadium",
     fx: fx({ shapes: ["chip"], ramps: ["teal", "gold"], pool: 300, count: 20, size: [4, 7], speed: [600, 1000], emit: "sides", spread: deg(50), gravity: 0.6, drag: 1.6, radius: 3, restitution: 0.2, friction: 0.6, life: [1.8, 2.6], spin: 8, tumble: 12, keep: true }),
-    voice: { rate: 0.78, echo: [0.24, 0.32], crowd: 2 },
+    voice: { recording: "/sounds/sfx/stadium-clap.mp3", gain: 0.8 },
   },
   {
     id: "bells",

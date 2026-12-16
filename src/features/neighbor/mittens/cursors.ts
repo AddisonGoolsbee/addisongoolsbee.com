@@ -98,6 +98,8 @@ export function startMittenCursors() {
     if (el instanceof Element && el !== marked) mark(el);
   };
   const again = () => marked && mark(marked);
+  const root = new MutationObserver(again);
+  root.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
   const opts = { capture: true, passive: true };
   window.addEventListener("pointerover", onOver, opts);
   window.addEventListener("pointerdown", again, opts);
@@ -109,6 +111,7 @@ export function startMittenCursors() {
     window.removeEventListener("pointerover", onOver, opts);
     window.removeEventListener("pointerdown", again, opts);
     window.removeEventListener("pointerup", again, opts);
+    root.disconnect();
     unmark();
     style.remove();
   };
