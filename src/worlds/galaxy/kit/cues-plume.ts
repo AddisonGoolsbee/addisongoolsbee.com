@@ -7,13 +7,13 @@ export const PLUME = { rings: 4, rise: 12, period: 3.4, calm: 7, grow: 2.6, tint
 
 const Z = new Vector3(0, 0, 1);
 
-export function plume(b: Builder, jug: Jug, rise = PLUME.rise) {
+export function plume(b: Builder, jug: Jug, rise = PLUME.rise, tint = PLUME.tint) {
   const group = new Group();
   group.name = "jug-plume";
   group.userData.body = jug.body;
   const geo = new TorusGeometry(0.42, 0.045, 4, 20);
   const rings = Array.from({ length: PLUME.rings + 1 }, () => {
-    const m = new Mesh(geo, new MeshBasicMaterial({ color: color(PLUME.tint), transparent: true, blending: AdditiveBlending, depthWrite: false }));
+    const m = new Mesh(geo, new MeshBasicMaterial({ color: color(tint), transparent: true, blending: AdditiveBlending, depthWrite: false }));
     m.raycast = () => undefined;
     group.add(m);
     return m;

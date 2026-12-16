@@ -1,4 +1,4 @@
-import { Frustum, InstancedMesh, Matrix4, Quaternion, Vector3, type Object3D, type PerspectiveCamera } from "three";
+import { Frustum, InstancedMesh, Matrix4, Quaternion, Vector3, type Color, type Mesh, type Object3D, type PerspectiveCamera } from "three";
 import type { CharacterController, Grabber, MoveInput, Moves, World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
 import type { EdgeId, Relative } from "../../engine/portals";
@@ -235,7 +235,8 @@ export function createHook(o: HookOptions) {
                 return { at: at.toArray(), size: size.x };
               })
             : x.children.filter((k) => k.name !== "outline").map((k) => ({ at: k.getWorldPosition(new Vector3()).toArray(), size: k.scale.x }));
-        return { at: x.getWorldPosition(new Vector3()).toArray(), shown: shown(x), body, parts };
+        const paint = ((x as Mesh).material ?? (x.children[0] as Mesh | undefined)?.material) as { color?: Color } | undefined;
+        return { at: x.getWorldPosition(new Vector3()).toArray(), shown: shown(x), body, parts, tint: paint?.color?.getHexString() };
       });
     },
     screen(p: number[]) {

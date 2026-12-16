@@ -213,7 +213,7 @@ describe("Ewer route", () => {
       }
     }
   });
-  it("warns a jumper off the rim from take off: ripples show where they will meet the sea for the whole fall, at least 1 s before it takes them", () => {
+  it("warns a jumper off the rim from take off: ripples show where they will meet the sea and around their own feet for the whole fall, at least 1 s before it takes them", () => {
     let falls = 0;
     let tries = 0;
     for (const az of [0, 30, 120, 160, 225, 290, 320])
@@ -227,9 +227,11 @@ describe("Ewer route", () => {
           const goal = ground(around(50, az)).at;
           face(s, goal);
           const warn = named(s, "ewer-tide-warn")[0];
+          const aloft = named(s, "ewer-tide-feet")[0];
           let off = -1;
           let warned = -1;
           let died = -1;
+          let bare = 0;
           const ripple = new Vector3();
           for (let i = 0; i < 60 * 8 && died < 0; i++) {
             tick(s, { ...wish(s, goal), run: sprint, jump: i > 5 && i < 20 });
@@ -237,9 +239,11 @@ describe("Ewer route", () => {
             if (off < 0 && !s.character.grounded) off = s.runtime.t;
             if (warned < 0 && warn.visible) warned = s.runtime.t;
             if (warn.visible) ripple.copy(warn.position);
+            if (warn.visible && !s.character.grounded && !(aloft.visible && aloft.position.distanceTo(s.character.feet) < 0.3)) bare++;
             if (s.runtime.dying) died = s.runtime.t;
           }
           expect(died, `${name}: the sea takes the jumper`).toBeGreaterThan(0);
+          expect(bare, `${name}: frames in the air warned without ripples at the feet`).toBe(0);
           expect(warned, `${name}: ripples show`).toBeGreaterThan(0);
           expect(died - warned, `${name}: warned in time`).toBeGreaterThanOrEqual(1);
           expect(ripple.distanceTo(s.character.feet), `${name}: ripples where the sea takes them`).toBeLessThan(2.5);
@@ -250,6 +254,42 @@ describe("Ewer route", () => {
         }
     console.log(`ewer rim jumps: ${falls} of ${tries} fall straight into the sea, every one warned from take off`);
     expect(falls).toBeGreaterThan(tries / 3);
+  });
+  it("warns a jumper off the side of the walkway who keeps steering: every straight fall into the sea shows ripples from take off, at least 1 s before it takes them", () => {
+    let falls = 0;
+    for (const side of [-1, 1])
+      for (let delay = 0; delay < 10; delay += 0.5) {
+        const name = `side ${side} after ${delay} s`;
+        const s = setup();
+        run(s, delay);
+        stand(s, "ewer", onHandle(0.12), 0.2);
+        face(s, onHandle(0.25).at);
+        run(s, 0.1);
+        const up = s.character.up.clone();
+        const fwd = onHandle(0.25).at.clone().sub(s.character.feet).projectOnPlane(up).normalize();
+        const goal = s.character.feet.clone().addScaledVector(new Vector3().crossVectors(up, fwd), 8 * side);
+        const warn = named(s, "ewer-tide-warn")[0];
+        let off = -1;
+        let land = -1;
+        let warned = -1;
+        let died = -1;
+        for (let i = 0; i < 60 * 6 && died < 0; i++) {
+          tick(s, { ...wish(s, goal), jump: i > 3 && i < 20 });
+          s.runtime.frame(1 / 60, s.character.feet);
+          const air = !s.character.grounded;
+          if (off < 0 && air) off = s.runtime.t;
+          if (land < 0 && off > 0 && !air) land = s.runtime.t;
+          if (warned < 0 && air && warn.visible) warned = s.runtime.t;
+          if (s.runtime.dying) died = s.runtime.t;
+        }
+        if (died < 0 || (land > 0 && died - land >= 1)) continue;
+        falls++;
+        expect(warned, `${name}: ripples show in the air`).toBeGreaterThan(0);
+        expect(warned - off, `${name}: ripples from take off`).toBeLessThan(0.3);
+        expect(died - warned, `${name}: warned in time`).toBeGreaterThanOrEqual(1);
+      }
+    console.log(`ewer walkway side jumps: ${falls} of 40 fall straight into the sea, every one warned from take off`);
+    expect(falls).toBeGreaterThan(10);
   });
   it("keeps a walker on the lid: walking straight off its edge anywhere but the handle and spout gaps runs into the lid rail, not the sea", () => {
     let tried = 0;

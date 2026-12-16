@@ -116,12 +116,12 @@ export function stain(geometry: BufferGeometry, matrix?: Matrix4) {
   return geometry;
 }
 
-export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2, fly: 0.05, chord: 5, near: 12 };
-export const tideIn = (p: Vector3, t: number, reduced: boolean) => {
+export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2, fly: 0.05, chord: 5, near: 12, land: 0.15 };
+export const tideIn = (p: Vector3, t: number, reduced: boolean, margin = 0) => {
   const n = Math.round(WARN.ahead / WARN.step);
   for (let i = 0; i <= n; i++) {
     const w = sloshAt(t + (i * WARN.ahead) / n, reduced, seaAt);
-    if (p.distanceTo(w.center) < w.radius - SLOSH.sunk) return (i * WARN.ahead) / n;
+    if (p.distanceTo(w.center) < w.radius - SLOSH.sunk + margin) return (i * WARN.ahead) / n;
   }
   return Infinity;
 };
@@ -302,17 +302,17 @@ function jugMark(b: Builder, jug: Jug, high: number) {
   });
 }
 
-export const COLUMN = { from: 1, marks: 11, wide: 0.3, tall: 0.6, fall: 1.2, fade: 1, glow: 0.62 };
+export const COLUMN = { from: 1, marks: 11, wide: 0.3, tall: 0.6, fall: 1.2, fade: 1, glow: 0.62, tints: ["seafoam", "gold"] };
 
-function jugColumn(b: Builder, jug: Jug) {
+function jugColumn(b: Builder, jug: Jug, tint: string) {
   const geo = faceted(new ConeGeometry(COLUMN.wide, COLUMN.tall, 4).rotateX(Math.PI));
-  const marks = new InstancedMesh(geo, b.kit.glow("seafoam"), COLUMN.marks);
+  const marks = new InstancedMesh(geo, b.kit.glow(tint), COLUMN.marks);
   marks.name = "jug-column";
   marks.userData.body = jug.body;
   marks.frustumCulled = false;
   marks.raycast = () => undefined;
   b.add(marks);
-  const halo = new Mesh(new IcosahedronGeometry(COLUMN.glow, 1), new MeshBasicMaterial({ color: color("seafoam"), transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false, side: BackSide }));
+  const halo = new Mesh(new IcosahedronGeometry(COLUMN.glow, 1), new MeshBasicMaterial({ color: color(tint), transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false, side: BackSide }));
   halo.name = "jug-glow";
   halo.userData.body = jug.body;
   halo.raycast = () => undefined;
@@ -518,9 +518,9 @@ export const ewer: Planet = {
 
     const floaters = [ground(around(82, 200)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
     floaters.forEach((j, i) => {
-      plume(b, j, RISE);
+      plume(b, j, RISE, COLUMN.tints[i]);
       jugMark(b, j, i ? MARK.high : MARK.sea);
-      jugColumn(b, j);
+      jugColumn(b, j, COLUMN.tints[i]);
     });
     const g = new Vector3();
     const push = new Vector3();
@@ -565,7 +565,14 @@ export const ewer: Planet = {
       warn.add(m);
       return m;
     });
-    b.add(warn);
+    const aloft = new Group();
+    aloft.name = "ewer-tide-feet";
+    for (const m of ripples) {
+      const twin = new Mesh(ripple, m.material);
+      twin.raycast = () => undefined;
+      aloft.add(twin);
+    }
+    b.add(warn, aloft);
     let left = Infinity;
     const flat = new Quaternion();
     const Z = new Vector3(0, 0, 1);
@@ -577,15 +584,34 @@ export const ewer: Planet = {
     const pull = new Vector3();
     const chord = new Vector3();
     const sea = new Vector3();
+    const steer = new Vector3();
+    const side = new Vector3();
+    const drift = new Vector3();
+    const fall = new Vector3();
     const flight = (t: number) => {
       const c = b.character;
       path.copy(c.feet);
       last.copy(path);
       vel.copy(c.body.velocity);
+      const fwd = c.heading(steer);
+      side.crossVectors(fwd, c.up);
+      steer.multiplyScalar(c.input.z).addScaledVector(side, c.input.x);
+      if (steer.lengthSq() > 1) steer.normalize();
+      const pushing = steer.lengthSq() > 1e-6;
+      const top = c.o.speed * (c.input.run ? c.o.sprint : 1);
+      steer.multiplyScalar(top);
+      const most = (top / (pushing ? c.o.accel : c.o.stop)) * c.o.air * WARN.fly;
       const n = Math.round(WARN.ahead / WARN.fly);
       for (let i = 1; i <= n; i++) {
         const dt = i * WARN.fly;
-        vel.addScaledVector(b.world.gravityAt(path, pull), WARN.fly);
+        b.world.gravityAt(path, pull);
+        const strength = pull.length();
+        if (strength > 0.05) {
+          drift.copy(steer).sub(vel).projectOnPlane(fall.copy(pull).divideScalar(strength));
+          if (drift.length() > most) drift.setLength(most);
+          vel.add(drift);
+        }
+        vel.addScaledVector(pull, WARN.fly);
         path.addScaledVector(vel, WARN.fly);
         const w = sloshAt(t + dt, b.reduced, sea);
         const wet = path.distanceTo(w.center) < w.radius - SLOSH.sunk;
@@ -599,7 +625,7 @@ export const ewer: Planet = {
         if (hit) {
           below.copy(hit.point);
           facing.copy(hit.point).sub(C).normalize();
-          return dt + tideIn(hit.point, t + dt, b.reduced);
+          return dt + tideIn(hit.point, t + dt, b.reduced, WARN.land);
         }
         if (wet) {
           facing.copy(path).sub(w.center).normalize();
@@ -608,7 +634,7 @@ export const ewer: Planet = {
         }
         if (solid) {
           below.copy(ground(facing).at);
-          return dt + tideIn(below, t + dt, b.reduced);
+          return dt + tideIn(below, t + dt, b.reduced, WARN.land);
         }
       }
       return Infinity;
@@ -627,13 +653,17 @@ export const ewer: Planet = {
         }
       }
       warn.visible = left > 0 && left <= WARN.ahead;
+      aloft.visible = warn.visible && air;
       if (!warn.visible) return;
       const urge = 1 - left / WARN.ahead;
       warn.position.copy(below).addScaledVector(facing, 0.06);
       warn.quaternion.copy(flat.setFromUnitVectors(Z, facing));
+      aloft.position.copy(feet);
+      aloft.quaternion.copy(flat.setFromUnitVectors(Z, c.up));
       ripples.forEach((m, i) => {
         const k = ((b.reduced ? 0.5 : 0.9 + 1.6 * urge) * t + i / WARN.rings) % 1;
         m.scale.setScalar(0.4 + WARN.wide * k);
+        aloft.children[i].scale.copy(m.scale);
         (m.material as MeshBasicMaterial).opacity = (0.35 + 0.65 * urge) * (1 - k);
       });
     });
