@@ -111,12 +111,25 @@ describe("the airlock", () => {
     }
   });
 
-  it("a shut at 0.93 stays under the band and refuses the lever", () => {
+  it("a shut at 0.93 stays under the band, reads stuck, and refuses the lever", () => {
     const a = createAirlock();
     a.pressure = 0.93;
     run(a, 3, { torque: 0, lever: null });
-    expect(a.state).toBe("filling");
+    expect(a.state).toBe("stuck");
     expect(run(a, 0.1, { torque: 0, lever: 1 })).toContain("deny");
+  });
+
+  it("a shut at 0.85 holds there as stuck until the valve is reopened, then a shut in the band goes equal", () => {
+    const a = createAirlock();
+    a.pressure = 0.85;
+    run(a, 60, { torque: 0, lever: null });
+    expect(a.pressure).toBe(0.85);
+    expect(a.state).toBe("stuck");
+    turnTo(a, 1, 1);
+    expect(a.state).toBe("filling");
+    for (let i = 0; i < 7200 && a.pressure < 0.97; i++) stepAirlock(a, { torque: 0, lever: null }, 1 / 60);
+    turnTo(a, 0, 3);
+    expect(a.state).toBe("equal");
   });
 
   it("refuses a pull while the relief is popping, then goes equal once it has vented", () => {

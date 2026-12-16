@@ -16,7 +16,7 @@ const LEVER_SPRING = 7;
 const BOLT_GAP = 0.3;
 const DOOR_TIME = 1.25;
 
-export type AirlockState = "vacuum" | "filling" | "equal" | "unbolting" | "open";
+export type AirlockState = "vacuum" | "filling" | "stuck" | "equal" | "unbolting" | "open";
 
 export type AirlockEvent = "click" | "stop" | "relief" | "equal" | "deny" | "bolt" | "open" | "latch";
 
@@ -103,7 +103,7 @@ export function stepAirlock(a: Airlock, input: AirlockInput, dt: number): Airloc
       if (!a.equalOnce) events.push("equal");
       a.equalOnce = true;
       a.state = "equal";
-    } else a.state = a.pressure > 0.01 ? "filling" : "vacuum";
+    } else a.state = a.pressure <= 0.01 ? "vacuum" : shut(a) && a.relief <= 0 ? "stuck" : "filling";
 
     if (input.lever === null) a.jammed = false;
     if (input.lever !== null && !a.jammed) a.lever = Math.min(1, Math.max(0, input.lever));

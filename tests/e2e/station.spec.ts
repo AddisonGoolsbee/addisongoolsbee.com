@@ -108,6 +108,18 @@ async function touchCircle(page: Page, r: number, clockwise: boolean) {
   await cdp.detach();
 }
 
+const denyTones = () => {
+  const w = window as unknown as { __deny: number };
+  w.__deny = 0;
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (this: OscillatorNode, ...a: Parameters<OscillatorNode["start"]>) {
+    if (this.type === "square" && this.frequency.value === 150) w.__deny++;
+    return start.apply(this, a);
+  };
+};
+
+const denied = (page: Page) => page.evaluate(() => (window as unknown as { __deny: number }).__deny);
+
 async function click(page: Page, ready?: () => boolean, prime?: () => Promise<unknown>) {
   const cdp = await page.context().newCDPSession(page);
   await prime?.();
@@ -159,14 +171,23 @@ test.describe("station", () => {
     await within(page, "the inner door opens", airlock("open"), RIDE_FRAMES);
   });
 
-  test("a click on the DO NOT breaker without a fuse is refused, rattles it and lights the empty fuse socket", async ({ page }) => {
+  test("a click or E on the DO NOT breaker without a fuse plays the deny sound, rattles it and lights the empty fuse socket", async ({ page }) => {
+    await page.addInitScript(denyTones);
     await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
     const at = await call<number[]>(page, "at", "breaker-uv");
     await aim(page, [at[0] + 0.707 * 1.1, 0, at[2] - 0.707 * 1.1], "breaker-uv");
-    expect((await call<{ asking: number }>(page, "state")).asking).toBe(0);
+    const state = () => call<{ asking: number; uvOn: boolean; played: Record<string, number> }>(page, "state");
+    expect((await state()).asking).toBe(0);
+    const tones = await denied(page);
     await click(page);
-    await expect.poll(async () => (await call<{ asking: number }>(page, "state")).asking).toBeGreaterThan(0.2);
-    expect((await call<{ uvOn: boolean }>(page, "state")).uvOn).toBe(false);
+    await expect.poll(async () => (await state()).asking).toBeGreaterThan(0.2);
+    expect((await state()).played.deny).toBe(1);
+    expect(await denied(page)).toBeGreaterThan(tones);
+    await within(page, "the fuse socket goes dark", async () => (await state()).asking === 0, RIDE_FRAMES);
+    await page.keyboard.press("KeyE");
+    await expect.poll(async () => (await state()).played.deny).toBe(2);
+    await expect.poll(async () => (await state()).asking).toBeGreaterThan(0.2);
+    expect((await state()).uvOn).toBe(false);
   });
 
   test("picks up a box and throws it", async ({ page }) => {
@@ -354,6 +375,21 @@ test.describe("station", () => {
 test.describe("station on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test("a tap on the DO NOT breaker without a fuse plays the deny sound and lights the empty fuse socket", async ({ page }) => {
+    await page.addInitScript(denyTones);
+    await open(page, { progress: { airlock: true, pried: false, bay: false, on: ["lights"] } });
+    const at = await call<number[]>(page, "at", "breaker-uv");
+    await call(page, "place", [at[0] + 0.707 * 1.1, 0, at[2] - 0.707 * 1.1], 0, 0);
+    await call(page, "face", "breaker-uv");
+    await frames(page, 2);
+    const state = () => call<{ asking: number; uvOn: boolean; played: Record<string, number> }>(page, "state");
+    await page.touchscreen.tap(195, 422);
+    await expect.poll(async () => (await state()).played.deny).toBe(1);
+    expect(await denied(page)).toBeGreaterThan(0);
+    await expect.poll(async () => (await state()).asking).toBeGreaterThan(0.2);
+    expect((await state()).uvOn).toBe(false);
+  });
+
   test("a touch circle on the valve wheel opens it, a clockwise one shuts it, and the room goes equal", async ({ page }) => {
     test.setTimeout(LONG);
     await open(page);
@@ -486,6 +522,56 @@ test.describe("station airlock refusals", () => {
     await atLever();
     await drag(page, 0, 900);
     await within(page, "the inner door opens", airlock("open"), RIDE_FRAMES);
+  });
+
+  test("a valve shut under the band lights the wheel, a refused pull lights it fully with the deny sound and a jolt, and reopening then shutting in the band goes equal", async ({ page }, testInfo) => {
+    test.setTimeout(LONG);
+    await page.addInitScript(denyTones);
+    await open(page);
+    type Lock = { pressure: number; wheel: number; wheelLit: number; jolt: number; cue: Record<"over" | "under" | "open", number>; played: Record<string, number>; noted: Record<string, number> };
+    const state = () => call<Lock>(page, "state");
+    const airlock = (want: string) => async () => (await station(page).getAttribute("data-airlock")) === want;
+    await call(page, "airlock", 0.85, 0);
+    await within(page, "the shut room under the band reads stuck", airlock("stuck"), RIDE_FRAMES);
+    await expect.poll(async () => (await state()).wheelLit).toBeCloseTo(0.4, 6);
+
+    await aim(page, [0.3, 0, 0.45], "airlock-lever", [1.36, 1.84, 0.63]);
+    await page.evaluate(() => {
+      const w = window as unknown as { __peak: { jolt: number; lit: number }; __station: { state(): { jolt: number; wheelLit: number } } };
+      w.__peak = { jolt: 0, lit: 0 };
+      const watch = () => {
+        const s = w.__station.state();
+        w.__peak = { jolt: Math.max(w.__peak.jolt, Math.abs(s.jolt)), lit: Math.max(w.__peak.lit, s.wheelLit) };
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    const tones = await denied(page);
+    await click(page);
+    await call(page, "place", [-0.1, 0, 2.0], 0, 0);
+    await call(page, "face", [-1.4, 1.62, 1.95]);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const litAtShot = (await state()).wheelLit;
+    await page.screenshot({ path: testInfo.outputPath("wheel-lit-after-refusal.png") });
+    expect(litAtShot).toBe(1);
+    expect((await state()).noted["airlock:under"]).toBe(1);
+    expect((await state()).played.deny).toBe(1);
+    expect(await denied(page)).toBeGreaterThan(tones);
+    const peak = await page.evaluate(() => (window as unknown as { __peak: { jolt: number; lit: number } }).__peak);
+    expect(peak.lit).toBe(1);
+    expect(peak.jolt).toBeGreaterThan(0.15);
+
+    for (let i = 0; i < 8 && (await state()).wheel < 0.5; i++) {
+      await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
+      await drag(page, -260, 0);
+    }
+    await expect(station(page)).toHaveAttribute("data-airlock", "filling");
+    await aim(page, [0, 0, 2.5], "airlock-wheel", [-1.3, 1.87, 2.5]);
+    await pressureIn(page, 0.95, 1.0, 300_000);
+    await circle(page, 70);
+    await within(page, "the valve wheel settles shut", async () => (await state()).wheel <= 0.05, RIDE_FRAMES);
+    await within(page, "the airlock settles at equal", airlock("equal"), RIDE_FRAMES);
+    expect((await state()).wheelLit).toBe(0);
   });
 });
 

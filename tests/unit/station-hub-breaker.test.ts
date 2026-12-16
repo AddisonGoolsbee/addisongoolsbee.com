@@ -83,4 +83,29 @@ describe("the DO NOT breaker without a fuse", () => {
     h.run(1);
     expect(h.view.asking).toBe(0);
   });
+
+  it("the rattle reads on a desktop screen from 2 m", () => {
+    const h = hub();
+    h.run(1);
+    const handle = h.breaker.meshes[0];
+    const centre = () => new THREE.Box3().setFromObject(handle).getCenter(new THREE.Vector3());
+    handle.updateWorldMatrix(true, false);
+    const rest = centre();
+    const cam = new THREE.PerspectiveCamera(70, 1280 / 800, 0.05, 100);
+    cam.position.copy(rest).add(new THREE.Vector3(0.707, 0, -0.707).multiplyScalar(2));
+    cam.lookAt(rest);
+    cam.updateMatrixWorld();
+    const screen = (p: THREE.Vector3) => {
+      const v = p.clone().project(cam);
+      return new THREE.Vector2((v.x * 0.5 + 0.5) * 1280, (0.5 - v.y * 0.5) * 800);
+    };
+    const home = screen(rest);
+    h.tap();
+    let moved = 0;
+    h.run(1, () => {
+      handle.updateWorldMatrix(true, false);
+      if (screen(centre()).distanceTo(home) > 10) moved++;
+    });
+    expect(moved).toBeGreaterThanOrEqual(6);
+  });
 });

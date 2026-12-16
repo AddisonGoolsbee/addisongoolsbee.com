@@ -11,7 +11,7 @@ export const LOCKER_CODE = [6, 2, 8];
 const THROW = 0.6;
 const OVER = 0.15;
 const DIGIT_ANGLE = (Math.PI * 2) / 10;
-const ASK = { time: 2.6, fade: 0.4, rattle: 0.45 };
+const ASK = { time: 2.6, fade: 0.4, rattle: 0.7, kick: -20, shake: 0.35, rate: 30 };
 const X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -235,7 +235,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
       for (let i = 0; i < 30; i++) sparks.emit(here, new THREE.Vector3(0, 1.2, 0), 3.5, 0.7);
     } else {
       hooks.play("deny");
-      b.angle.vel += -8;
+      b.angle.vel += ASK.kick;
       b.rattle = ASK.rattle;
       asking = ASK.time;
     }
@@ -349,7 +349,7 @@ export function createHubView(scene: THREE.Scene, grid: Grid, lockerOpen: boolea
           if (hooks.calm) b.angle.value = target;
         }
         b.rattle = Math.max(0, b.rattle - dt);
-        b.pivot.rotation.x = b.angle.value + (hooks.calm ? 0 : Math.sin(time * 70) * 0.06 * b.rattle);
+        b.pivot.rotation.x = b.angle.value + (hooks.calm ? 0 : Math.sin(time * ASK.rate) * ASK.shake * b.rattle);
       }
       asking = grid.fuse ? 0 : Math.max(0, asking - dt);
       const ask = hooks.calm ? (asking > 0 ? 1 : 0) : Math.min(1, asking / ASK.fade);

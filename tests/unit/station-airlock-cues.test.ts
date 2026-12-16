@@ -355,3 +355,97 @@ describe("the inner door", () => {
     expect(room({ open: true }).target("airlock-door").enabled!()).toBe(false);
   });
 });
+
+const wheelRing = (scene: THREE.Scene) => {
+  let ring: THREE.Mesh | null = null;
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry?.type === "TorusGeometry" && (m.geometry as THREE.TorusGeometry).parameters.radius === 0.42) ring = m;
+  });
+  return ring!;
+};
+
+const onScreen = (from: THREE.Vector3, at: THREE.Vector3) => {
+  const cam = new THREE.PerspectiveCamera(70, 1280 / 800, 0.05, 100);
+  cam.position.copy(from);
+  cam.lookAt(at);
+  cam.updateMatrixWorld();
+  return (p: THREE.Vector3) => {
+    const v = p.clone().project(cam);
+    return new THREE.Vector2((v.x * 0.5 + 0.5) * 1280, (0.5 - v.y * 0.5) * 800);
+  };
+};
+
+describe("an under refusal points at the valve wheel", () => {
+  it("a room shut under the band lights the wheel softly and slowly, and a refused pull lights it fully and fast with the under arc and the deny sound", () => {
+    const r = room();
+    r.set(0.85, TURNS);
+    r.view.update(1 / 60, 0);
+    expect(r.view.model.state).toBe("filling");
+    expect(r.view.wheelLit).toBe(0);
+    r.set(0.85, 0);
+    const soft: number[] = [];
+    for (let t = 0; t < 1.6; t += 1 / 60) {
+      r.view.update(1 / 60, t);
+      soft.push((wheelRing(r.scene).material as THREE.MeshBasicMaterial).opacity);
+    }
+    expect(r.view.model.state).toBe("stuck");
+    expect(r.view.wheelLit).toBeCloseTo(0.4, 6);
+    expect(wheelRing(r.scene).visible).toBe(true);
+    expect(Math.max(...soft) - Math.min(...soft)).toBeGreaterThan(0.1);
+    expect(Math.max(...soft)).toBeLessThan(0.4);
+    r.tapLever();
+    expect(r.played).toContain("deny");
+    expect(r.notes).toEqual(["airlock:under"]);
+    const full: number[] = [];
+    for (let t = 0; t < 1; t += 1 / 60) {
+      r.view.update(1 / 60, 1.6 + t);
+      full.push((wheelRing(r.scene).material as THREE.MeshBasicMaterial).opacity);
+    }
+    expect(r.view.wheelLit).toBe(1);
+    expect(r.view.cue.under).toBeGreaterThan(0);
+    expect(Math.max(...full)).toBeGreaterThan(0.7);
+    for (let t = 0; t < 3; t += 1 / 60) r.view.update(1 / 60, 2.6 + t);
+    expect(r.view.wheelLit).toBeCloseTo(0.4, 6);
+    r.set(1.0, 0);
+    r.view.update(1 / 60, 6);
+    expect(r.view.model.state).toBe("equal");
+    expect(r.view.wheelLit).toBe(0);
+    expect(wheelRing(r.scene).visible).toBe(false);
+  });
+
+  it("with reduced motion the wheel holds a steady soft glow under the band", () => {
+    const r = room({ calm: true });
+    r.set(0.85, 0);
+    const seen = new Set<number>();
+    for (let t = 0; t < 1; t += 1 / 60) {
+      r.view.update(1 / 60, t);
+      seen.add((wheelRing(r.scene).material as THREE.MeshBasicMaterial).opacity);
+    }
+    expect([...seen]).toEqual([0.4 * 0.7]);
+  });
+
+  for (const d of [1.1, 3]) {
+    it(`a refused pull jolts the lever clearly on a desktop screen from ${d} m`, () => {
+      const r = room();
+      r.set(0.85, 0);
+      for (let t = 0; t < 1; t += 1 / 60) r.view.update(1 / 60, t);
+      const handle = r.target("airlock-lever").meshes[0];
+      const tip = () => {
+        r.scene.updateMatrixWorld(true);
+        return handle.localToWorld(new THREE.Vector3(0, 0.53, 0));
+      };
+      const rest = tip();
+      const screen = onScreen(new THREE.Vector3(rest.x - d, 1.6, rest.z), rest);
+      const home = screen(rest);
+      r.tapLever();
+      let moved = 0;
+      for (let t = 0; t < 1.5; t += 1 / 60) {
+        r.view.update(1 / 60, 1 + t);
+        if (screen(tip()).distanceTo(home) > 20) moved++;
+      }
+      expect(moved).toBeGreaterThanOrEqual(12);
+      expect(Math.abs(r.view.jolt)).toBeLessThan(0.01);
+    });
+  }
+});
