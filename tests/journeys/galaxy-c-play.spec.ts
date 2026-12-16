@@ -464,6 +464,7 @@ test("Tide by hand", async ({ page }) => {
   await p.calibrate(D.from);
   await p.report("arrived");
   await p.goTo(D.from, 0.6, 20_000, true);
+  await p.nudge(D.from, (d) => Math.hypot(...d.pos.split(" ").map((c, k) => Number(c) - D.from[k])) < 0.6, 4);
   await p.snap("under-skerry");
   await p.until((d) => Number(d.tide) === 0, 15_000);
   await p.until((d) => Number(d.tide) === 1, 15_000);
@@ -474,7 +475,7 @@ test("Tide by hand", async ({ page }) => {
   await p.until((d) => Number(d.tide) === 0, 15_000);
   await p.grounded(4000);
   await p.snap("skerry-flipped");
-  await p.goTo(D.lamp, 0.5, 8000);
+  await p.nudge(D.lamp, (d) => d.litIds.split(" ").includes("tide"), 8);
   await p.game(0.5);
   const d = await p.report("end");
   await p.snap("skerry-ceiling");
