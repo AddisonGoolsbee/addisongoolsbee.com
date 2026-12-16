@@ -150,11 +150,23 @@ class Pilot {
     if (!released) await this.page.keyboard.up("Space");
     await this.still();
   }
+  async game(seconds: number) {
+    const from = Number((await this.data()).t);
+    await this.page.waitForFunction(([t0, s]) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= t0 + s, [from, seconds] as const, { timeout: 20_000 });
+  }
+  async hop(seconds: number) {
+    await this.key("KeyW", true);
+    await this.page.keyboard.down("Space");
+    await this.game(seconds);
+    await this.page.keyboard.up("Space");
+    await this.until((d) => d.grounded === "true", 3000);
+    await this.still();
+  }
   async high() {
     await this.page.keyboard.down("KeyC");
-    await this.wait(90);
+    await this.game(0.05);
     await this.page.keyboard.down("Space");
-    await this.wait(250);
+    await this.game(0.25);
     await this.page.keyboard.up("Space");
     await this.page.keyboard.up("KeyC");
   }
@@ -332,41 +344,69 @@ test("Locket by hand", async ({ page }) => {
   expect.soft(d.litIds.split(" ")).toContain("locket");
 });
 
+const ebb = (page: Page) =>
+  page.evaluate(async () => {
+    const m = await import(/* @vite-ignore */ "/src/worlds/galaxy/planets/ewer.ts");
+    const now = Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t);
+    const path = Array.from({ length: 27 }, (_, i) => m.ground(m.around(24 + i * 5, 20)).at);
+    const lag = path.map((_, i) => (1.3 * path.slice(1, i + 1).reduce((a, q, k) => a + q.distanceTo(path[k]), 0)) / 5.6 + 1.5);
+    const dry = (t: number) => path.every((q, i) => {
+      const sea = m.sloshAt(t + lag[i], false);
+      return q.distanceTo(sea.center) - sea.radius > 0.3;
+    });
+    for (let d = 0; d < 12; d += 0.1) if (dry(now + d)) return d;
+    return -1;
+  });
+
 test("Ewer by hand", async ({ page }) => {
   const p = new Pilot(page, "ewer");
   await p.open();
   await p.start("ewer");
-  const E = await mod<{ rail: P; foot: P; rim: P; mouth: P; tip: P; out: P; axis: P }>(
+  const E = await mod<{ rail: P; foot: P; rim: P; tip: P; side: P; lip: P; hole: P; out: P; axis: P }>(
     page,
     "/src/worlds/galaxy/planets/ewer.ts",
-    `(m) => ({ rail: m.ground(m.around(m.LID.polar - 4, 20)).at.toArray(), foot: m.ground(m.around(150, 20)).at.toArray(), rim: m.DRUM_SPOTS.rim.at.toArray(), mouth: m.drumPoint(m.DRUM.back + m.DRUM.length + 0.3, 0, 3).toArray(), tip: m.DRUM_SPOTS.lamp.at.toArray(), out: m.DRUM_SPOTS.out.at.toArray(), axis: m.DRUM_SPOTS.axis.toArray() })`,
+    `(m) => ({ rail: m.ground(m.around(m.LID.polar - 4, 20)).at.toArray(), foot: m.ground(m.around(150, 20)).at.toArray(), rim: m.DRUM_SPOTS.rim.at.toArray(), side: m.drumPoint(m.DRUM.back + m.DRUM.length - 1.2, 0.5, m.DRUM.outer).toArray(), lip: m.drumPoint(m.DRUM.back + m.DRUM.length, 0.5, (m.DRUM.inner - m.DRUM.deck + m.DRUM.outer) / 2).toArray(), hole: m.drumPoint(m.DRUM.back + m.DRUM.length, 0.5, 1.5).toArray(), tip: m.DRUM_SPOTS.lamp.at.toArray(), out: m.DRUM_SPOTS.out.at.toArray(), axis: m.DRUM_SPOTS.axis.toArray() })`,
   );
   await p.calibrate(E.foot);
   await p.report("arrived");
   let footed = false;
   for (let i = 0; i < 3 && !footed; i++) {
     await p.goTo(E.rail, 0.8, 10_000);
-    await p.jump(450, true);
-    await p.grounded();
-    footed = await p.goTo(E.foot, 1.0, 25_000, true);
+    await p.face(E.foot);
+    const wait = await ebb(page);
+    expect(wait, "the sea ebbs off the belly within 12 s").toBeGreaterThanOrEqual(0);
+    await p.game(wait);
+    await p.hop(0.35);
+    footed = await p.goTo(E.foot, 1.6, 25_000, true);
   }
   await p.report("at the foot");
   await p.goTo(E.rim, 1.2, 15_000);
   await p.report("on the drum");
   await p.snap("drum-outside");
-  await p.goTo(E.mouth, 0.6, 10_000);
+  await p.goTo(E.side, 0.8, 8000);
+  await p.goTo(E.lip, 0.5, 8000);
+  await p.face(E.hole);
   await p.key("KeyW", true);
-  await p.wait(800);
+  await p.until((d) => {
+    const [x, y, z] = d.pos.split(" ").map(Number);
+    return d.grounded === "true" && x < E.axis[0] + 9.6 && Math.abs(Math.hypot(y - E.axis[1], z - E.axis[2]) - 5.2) < 0.5;
+  }, 4000);
   await p.still();
   await p.grounded();
   await p.report("in the drum");
-  await p.snap("drum-inside");
-  await p.face(E.mouth);
+  await p.key("KeyW", true);
+  await p.until((d) => Number(d.pos.split(" ")[0]) < E.axis[0] + 6.4, 4000);
+  await p.still();
+  await p.game(0.3);
   await p.high();
   await p.grounded(5000);
   await p.report("high jump");
+  await p.snap("drum-inside");
   await p.goTo(E.tip, 0.5, 8000);
-  await p.wait(500);
+  await p.face(E.tip);
+  await p.key("KeyW", true);
+  await p.until((d) => d.litIds.split(" ").includes("ewer"), 3000);
+  await p.still();
   const d = await p.report("end");
   await p.snap("axle");
   expect.soft(d.litIds.split(" ")).toContain("ewer");
