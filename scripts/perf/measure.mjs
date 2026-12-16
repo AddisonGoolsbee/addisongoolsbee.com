@@ -1,4 +1,4 @@
-// node scripts/perf/measure.mjs <label> [phases...]   phases: idle tiers party skins moon soak (default all)
+// node scripts/perf/measure.mjs <label> [phases...]   phases: idle tiers party skins moon soak toggles (default all but toggles)
 // env: PERF_URL (skip build/serve), PERF_CLAP_SECS (60), PERF_SOAK_MIN (8), PERF_OUT (/tmp/perf-out), PERF_PROFILE=1 (unminified build, CPU profile per window)
 import { chromium } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
@@ -304,6 +304,28 @@ const run = {
       await partyOn(s, false);
     }
     await window_(s, "after 5 party toggles idle", 10);
+    await s.context.close();
+  },
+  async toggles() {
+    const s = await open(399);
+    await climbTo(s);
+    const tab = s.page.locator(".navbarButton", { hasText: "party" });
+    const links = async () => (await s.page.evaluate(() => window.__perf.read())).programsLinked;
+    const gl = async () => (await s.page.evaluate(() => window.__perf.read())).contexts.webgl;
+    const n = Number(process.env.PERF_TOGGLES ?? 3);
+    for (let i = 1; i <= n; i++) {
+      for (const [part, secs, during] of [
+        ["on, first 5s", 5, () => tab.click()],
+        ["on, 5s to 30s (disco, tiles)", 25],
+        ["off", 4, () => tab.click()],
+      ]) {
+        const [l0, g0] = [await links(), await gl()];
+        const row = await window_(s, `toggle ${i} ${part}`, secs, during);
+        row.linksDelta = row.programsLinked - l0;
+        row.glMade = row.contexts.webgl - g0;
+        console.log(`  links +${row.linksDelta}  gl contexts made +${row.glMade}  long tasks ${row.longCount} (${row.longMs} ms, max ${row.longMax} ms)`);
+      }
+    }
     await s.context.close();
   },
   async skins() {
