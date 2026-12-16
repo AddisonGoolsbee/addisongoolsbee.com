@@ -76,14 +76,14 @@ for (const [label, size] of [
     await landed(page, "something new has been added to party mode");
 
     await pocketDo(page, "give", "lint");
-    await landed(page, "Pocket Lint");
+    await landed(page, "You found something.");
 
     await pocketDo(page, "emit", "hint", { text: "Whatever is missing is somewhere else." });
     await landed(page, "Whatever is missing is somewhere else.");
 
     await typeSecret(page, "moon");
     await landed(page, "The moon noticed.");
-    await landed(page, "The Moon");
+    await landed(page, "A new way in is on the secrets page.");
 
     await page.goto("/lab");
     await expect(page.getByTestId("lab")).toHaveAttribute("data-ready", "1");

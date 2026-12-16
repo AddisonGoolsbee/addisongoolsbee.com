@@ -9,7 +9,8 @@ import { pocket } from ".";
 import { carriesKey, locksVersion } from "./locks";
 import { handBusy } from "../engine/hand/props";
 import { sfx } from "../engine/sound";
-import { showSecretMessage } from "../utils/message";
+import { noteFind, showSecretMessage } from "../utils/message";
+import { PAYOFF } from "./payoff";
 import {
   effects,
   hands,
@@ -121,6 +122,7 @@ export default function Pocket() {
       pocket.on("discover", ({ id }) => {
         void loadChain();
         setReveals((q) => [...q, id]);
+        if (id !== PAYOFF) noteFind(id);
       }),
       pocket.on("use", (ctx) => setEffects((q) => [...q, ctx])),
       pocket.on("hint", ({ text }) => showSecretMessage(text, 4200)),
