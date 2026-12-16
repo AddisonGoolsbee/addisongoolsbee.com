@@ -4,7 +4,7 @@ import { TriMesh, World, createArc, sphere, trace, type Body } from "../../src/e
 import { color } from "../../src/engine/style";
 import { THROW, TINT, createArcView, createThrowAim } from "../../src/worlds/galaxy/throw";
 import { flag, run, setup, stand, type S } from "./galaxy-c-kit";
-import { cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, point, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
+import { STEPS, cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, point, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
 
 function firstTouch(s: S, body: Body, seconds: number) {
   const h = s.world.fixed / s.world.substeps;
@@ -26,7 +26,6 @@ function firstTouch(s: S, body: Body, seconds: number) {
   return at as Vector3 | null;
 }
 
-const STEPS = { mean: 2400, peak: 16000 };
 
 const hsl = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 });
 const readsGold = (c: Color) => {
