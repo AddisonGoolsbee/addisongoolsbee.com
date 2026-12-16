@@ -47,6 +47,7 @@
 
   const contexts = { webgl: 0, "2d": 0, bitmaprenderer: 0, other: 0 };
   const glCanvases = [];
+  const glStacks = [];
   const gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
     const had = this.__perfCtx;
@@ -55,7 +56,16 @@
       this.__perfCtx = true;
       const k = kind.startsWith("webgl") ? "webgl" : kind in contexts ? kind : "other";
       contexts[k]++;
-      if (k === "webgl") glCanvases.push(new WeakRef(this));
+      if (k === "webgl") {
+        glCanvases.push(new WeakRef(this));
+        glStacks.push(
+          (new Error().stack ?? "")
+            .split("\n")
+            .slice(2, 7)
+            .map((l) => l.trim().replace(/\(?https?:\/\/[^/]+\/assets\//, "").replace(/\)$/, ""))
+            .join(" < "),
+        );
+      }
     }
     return ctx;
   };
@@ -70,6 +80,15 @@
       return ctx;
     };
 
+  let links = 0;
+  for (const C of [w.WebGLRenderingContext, w.WebGL2RenderingContext]) {
+    const lp = C?.prototype.linkProgram;
+    if (lp)
+      C.prototype.linkProgram = function (...a) {
+        links++;
+        return lp.apply(this, a);
+      };
+  }
   let audioContexts = 0;
   const AC = w.AudioContext;
   if (AC)
@@ -187,11 +206,13 @@
         contexts: { ...contexts },
         glAlive: aliveGl,
         audioContexts,
+        programsLinked: links,
         canvases: document.querySelectorAll("canvas").length,
         nodes: document.getElementsByTagName("*").length,
         globalListeners: Object.fromEntries([...listeners.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])),
         globalListenerTotal: [...listeners.values()].reduce((a, b) => a + b, 0),
         topRaf,
+        glStacks: [...glStacks],
       };
     },
   };

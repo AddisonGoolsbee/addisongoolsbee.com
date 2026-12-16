@@ -98,7 +98,7 @@ async function trace(s, secs) {
   const done = new Promise((r) => s.cdp.once("Tracing.tracingComplete", r));
   await s.cdp.send("Tracing.start", {
     transferMode: "ReturnAsStream",
-    traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-devtools.timeline.stack", "gpu", "cc", "viz", "toplevel"] },
+    traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-devtools.timeline.stack", "disabled-by-default-devtools.timeline.invalidationTracking", "gpu", "cc", "viz", "toplevel"] },
   });
   await sleep(secs * 1000);
   await s.cdp.send("Tracing.end");
@@ -129,9 +129,25 @@ async function trace(s, secs) {
     const was = forced.get(k) ?? [0, 0];
     forced.set(k, [was[0] + 1, was[1] + ms]);
   }
+  const dirty = new Map();
+  let recalcs = 0;
+  let elements = 0;
+  for (const e of events) {
+    if (e.name === "UpdateLayoutTree" && e.ph === "X" && main.has(e.pid)) {
+      recalcs++;
+      elements += e.args?.elementCount ?? 0;
+    }
+    if (!/InvalidationTracking$/.test(e.name)) continue;
+    const d = e.args?.data ?? {};
+    const k = `${e.name.replace("InvalidationTracking", "")} ${d.nodeName ?? "?"} ${d.reason ?? d.changedAttribute ?? d.changedClass ?? d.changedPseudo ?? d.changedId ?? ""}`;
+    dirty.set(k, (dirty.get(k) ?? 0) + 1);
+  }
   const perSec = (ms) => +(ms / secs).toFixed(1);
   return {
     byName: [...byName.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, ms]) => [k, perSec(ms)]),
+    recalcsPerSec: perSec(recalcs),
+    elementsPerRecalc: recalcs ? Math.round(elements / recalcs) : 0,
+    dirty: [...dirty.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, n]) => [k, perSec(n)]),
     forced: [...forced.entries()].sort((a, b) => b[1][1] - a[1][1]).slice(0, 15).map(([k, [n, ms]]) => [k, +(n / secs).toFixed(1), perSec(ms)]),
   };
 }
@@ -199,7 +215,7 @@ async function window_(s, name, secs, during) {
   };
   rows.push(row);
   console.log(
-    `${name.padEnd(36)} fps ${String(row.fps).padStart(5)} p50 ${row.p50} p95 ${row.p95} max ${row.max} jank ${row.janky} long ${row.longMs}ms busy ${row.mainBusyPct}% heap ${row.heapMB}MB nodes ${row.nodes} gl ${row.glAlive}/${row.contexts.webgl} raf/s ${row.rafPerSec} ivl ${row.intervals} lis ${row.globalListenerTotal}/${row.cdpListeners}`,
+    `${name.padEnd(36)} fps ${String(row.fps).padStart(5)} p50 ${row.p50} p95 ${row.p95} max ${row.max} jank ${row.janky} long ${row.longMs}ms busy ${row.mainBusyPct}% heap ${row.heapMB}MB nodes ${row.nodes} gl ${row.glAlive}/${row.contexts.webgl} raf/s ${row.rafPerSec} links ${row.programsLinked} ivl ${row.intervals} lis ${row.globalListenerTotal}/${row.cdpListeners}`,
   );
   return row;
 }
@@ -244,7 +260,10 @@ async function partyOn(s, on) {
 
 const run = {
   async diag() {
-    const s = await open(Number(process.env.PERF_SEED ?? 0) || undefined);
+    const seed = Number(process.env.PERF_SEED ?? 0) || undefined;
+    const s = await open(seed);
+    if (seed) await climbTo(s);
+    if (process.env.PERF_PARTY === "1") await partyOn(s, true);
     await window_(s, "diag idle", 5);
     await window_(s, "diag clapping 30s", 30, () => clapFor(s.page, 30));
     await window_(s, "diag after clapping", 10);
