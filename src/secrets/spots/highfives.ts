@@ -4,6 +4,7 @@ import { parse, serialize, STORE_KEY } from "../../pocket/store";
 import { showSecretMessage } from "../../utils/handlers";
 import { revealSkins } from "../../features/clapskins/choice";
 import { deliver, due } from "../../features/neighbor";
+import { logClaps } from "../../features/neighbor/days";
 import { RUNGS } from "../../features/neighbor/ids";
 import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from "./upgrades";
 
@@ -143,6 +144,7 @@ export function countHighFive(now = performance.now(), source: "hand" | "auto" =
   const n = source === "auto" && next !== null ? Math.min(was + multiplier(), next - 1) : was + multiplier();
   if (n === was) return null;
   store(n);
+  logClaps(n - was);
   stamps.push(now);
   settle(now);
   if (source === "hand") setHandPress(now);
