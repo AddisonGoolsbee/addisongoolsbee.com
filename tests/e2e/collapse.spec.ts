@@ -389,3 +389,16 @@ test.describe("pull cord collapse on a phone", () => {
     await expect(nameEl(page)).toHaveText("Sandwich");
   });
 });
+
+test("the cord lifts out of the way while a neighbor letter is open and drops back once it is folded", async ({ page }) => {
+  await ready(page);
+  const letter = "neighbor-noise-complaint";
+  await page.evaluate((id) => (window as any).__pocket.give(id), letter);
+  await page.evaluate((id) => (window as any).__pocket.hold(id), letter);
+  const view = page.getByTestId("neighbor-letter");
+  await expect(view).toHaveAttribute("data-phase", "open");
+  await expect.poll(async () => (await handleCenter(page)).y).toBeLessThan(0);
+  await page.getByTestId("neighbor-letter-close").click();
+  await expect(view).toHaveCount(0, { timeout: 3_000 });
+  await expect.poll(async () => (await handleCenter(page)).y).toBeGreaterThan(0);
+});
