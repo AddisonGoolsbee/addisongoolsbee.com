@@ -240,11 +240,11 @@ for (const [width, height] of [
 }
 
 for (const [width, height] of [
-  [1440, 900],
-  [1280, 800],
+  [1280, 720],
+  [1024, 768],
   [390, 844],
 ]) {
-  test(`at ${width}x${height} with the clap clock the Clap button scrolls with the card and the more arrow sits centred above it`, async ({ page }) => {
+  test(`at ${width}x${height} with the clap clock the Clap button scrolls with the card under paper fades at both edges`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript(() => {
       if (localStorage.getItem("high-fives") !== null) return;
@@ -256,22 +256,28 @@ for (const [width, height] of [
     await waitForEntrance(page);
     await expect(page.getByTestId("clap-clock")).toBeVisible();
     const button = page.getByRole("button", { name: "Clap", exact: true });
-    const arrow = page.getByTestId("blurb-more");
     const box = page.locator(".blurb-scroll");
+    const fade = (edge: string) => page.locator(`[data-fade=${edge}]`);
+    await expect(page.getByTestId("blurb-more")).toHaveCount(0);
+    await expect(box).toHaveAttribute("data-more", "1");
+    await expect(box).not.toHaveAttribute("data-scrolled");
+    await expect(fade("bottom")).toHaveCSS("opacity", "1");
+    await expect(fade("top")).toHaveCSS("opacity", "0");
     await box.evaluate((box) => {
       const b = box.querySelector("[data-high-five]")!.getBoundingClientRect();
       box.scrollTop += b.bottom - box.getBoundingClientRect().bottom + 40;
     });
-    await expect(arrow).toBeInViewport();
+    await expect(box).toHaveAttribute("data-scrolled", "1");
+    await expect(fade("top")).toHaveCSS("opacity", "1");
     const centre = async (el: typeof box) => ((b) => b.x + b.width / 2)((await el.boundingBox())!);
     const middle = width < 640 ? width / 2 : await centre(box);
     expect(Math.abs((await centre(button)) - middle)).toBeLessThanOrEqual(2);
-    expect(Math.abs((await centre(arrow)) - middle)).toBeLessThanOrEqual(2);
     const top = (await button.boundingBox())!.y;
-    await box.evaluate((el) => el.scrollBy(0, 60));
-    await expect.poll(async () => Math.round(top - (await button.boundingBox())!.y)).toBe(60);
+    await box.evaluate((el) => el.scrollBy(0, -30));
+    await expect.poll(async () => Math.round((await button.boundingBox())!.y - top)).toBe(30);
     await box.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await expect(arrow).toHaveCount(0);
+    await expect(box).not.toHaveAttribute("data-more");
+    await expect(fade("bottom")).toHaveCSS("opacity", "0");
   });
 }
 

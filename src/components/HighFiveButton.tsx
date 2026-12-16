@@ -112,7 +112,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     if (counted !== null) shared.add();
   };
 
-  const mineClass = "text-xs sm:text-sm text-muted/60 font-semibold tabular-nums mt-0.5";
+  const mineClass = "text-xs sm:text-sm text-muted/60 font-semibold tabular-nums";
   const MineSlot = () => (
     <p aria-hidden="true" class={mineClass}>
       {"\u00a0"}
@@ -122,8 +122,8 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   const switchClass = (on: boolean) => `pill press px-3 py-1 text-xs font-semibold ${on ? "pill-gold" : ""}`;
 
   return (
-    <div class="flex flex-col items-center">
-      <div class="relative">
+    <div data-testid="clap-block" class="clap-block" data-sides={mittensOwned() || skinsUnlocked() ? "" : undefined}>
+      <div class="clap-gem relative">
         <Show when={mittensOwned()}>
           <MittenToggle />
         </Show>
@@ -157,31 +157,38 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
         </Show>
       </div>
       <JuggleCounters />
-      <Switch>
-        <Match when={count() === "loading"}>
-          <p class="text-sm sm:text-base text-muted font-semibold mt-3">{"\u00a0"}</p>
-          <MineSlot />
-        </Match>
-        <Match when={typeof count() === "number"}>
-          <p class="text-sm sm:text-base text-muted font-semibold tabular-nums mt-3">{count().toLocaleString()} global claps</p>
-          <Show when={myHighFives() > 0} fallback={<MineSlot />}>
-            <p data-testid="my-high-fives" class={mineClass}>
-              {myHighFives().toLocaleString()} yours
-              <Show when={multiplier() > 1}>
-                <span class="text-gold-deep"> ×{multiplier().toLocaleString()}</span>
-              </Show>
-              <Show when={nextStep(myHighFives())}>
-                {(next) => <>{` \u00b7 next at ${next().toLocaleString()}`}</>}
-              </Show>
-            </p>
-          </Show>
-        </Match>
-      </Switch>
-      <Show when={speedClapperUnlocked()}>
-        <ClapClock />
-      </Show>
+      <div data-testid="clap-stats" class="clap-stats">
+        <Switch>
+          <Match when={count() === "loading"}>
+            <p class="text-sm sm:text-base text-muted font-semibold">{"\u00a0"}</p>
+            <MineSlot />
+          </Match>
+          <Match when={typeof count() === "number"}>
+            <p class="text-sm sm:text-base text-muted font-semibold tabular-nums">{count().toLocaleString()} global claps</p>
+            <Show when={myHighFives() > 0} fallback={<MineSlot />}>
+              <p data-testid="my-high-fives" class={mineClass}>
+                {myHighFives().toLocaleString()} yours
+                <Show when={multiplier() > 1}>
+                  <span class="text-gold-deep"> ×{multiplier().toLocaleString()}</span>
+                </Show>
+                <Show when={nextStep(myHighFives())}>
+                  {(next) => (
+                    <>
+                      {" \u00b7 "}
+                      <span class="whitespace-nowrap">{`next at ${next().toLocaleString()}`}</span>
+                    </>
+                  )}
+                </Show>
+              </p>
+            </Show>
+          </Match>
+        </Switch>
+        <Show when={speedClapperUnlocked()}>
+          <ClapClock />
+        </Show>
+      </div>
       <Show when={hasAutoClapper()}>
-        <div class="flex gap-2 mt-2">
+        <div class="clap-switches">
           <button type="button" role="switch" aria-checked={autoClapping()} data-testid="auto-clapper" class={switchClass(autoClapping())} onClick={() => setAutoClapping(!autoClapping())}>
             Auto clapper
           </button>

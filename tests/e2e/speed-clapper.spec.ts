@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { nameEl, openHome, portraits, waitForEntrance } from "../support/site";
-import { RECORD_VIDEO_URL, SPEED_CLAP_GIF } from "../../src/features/speedclap/constants";
+import { RECORD_VIDEO_URL } from "../../src/features/speedclap/constants";
 
 const highFive = (page: Page) => page.getByRole("button", { name: "Clap", exact: true });
 const clock = (page: Page) => page.getByTestId("clap-clock");
@@ -25,7 +25,7 @@ test("at sixteen hundred the card belongs to the Speed Clapper", async ({ page }
   await expect(page.getByTestId("speed-clap").getByRole("link", { name: "the video" })).toHaveAttribute("href", RECORD_VIDEO_URL);
   await expect(page.getByTestId("quad-clap")).toBeVisible();
   await expect(page.getByText("When I'm not coding")).toHaveCount(0);
-  await expect(portraits(page).first()).toHaveAttribute("src", SPEED_CLAP_GIF);
+  await expect(portraits(page).first()).toHaveAttribute("src", "/images/profile.webp");
   await expect(portraits(page).first()).toHaveAttribute("data-portrait", "plain");
   await expect(clock(page)).toHaveText(/^0\.0 claps\/s · best 0\.0$/);
   await expect(page.getByTestId("speed-clap").locator("strong")).toHaveText("19.5 a second");
