@@ -84,6 +84,11 @@ export interface Frame {
   t: number;
 }
 
+export interface Hop {
+  to: Spot;
+  time: number;
+}
+
 export interface Builder {
   readonly world: World;
   readonly scene: Group;
@@ -113,7 +118,7 @@ export interface Builder {
   throwTarget(t: ThrowTarget): void;
   find(item: string, label: string, object: Object3D, spot: Spot): void;
   loose(body: Body, object: Object3D, label: string): void;
-  bouncy(body: Body, speed: number): void;
+  bouncy(body: Body, boost: number | Hop): void;
   place(id: string): void;
   step(fn: (f: Frame) => void): void;
   frame(fn: (dt: number, t: number) => void): void;

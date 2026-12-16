@@ -39,7 +39,7 @@ export interface InteractOptions {
 export type Source = "click" | "tap" | "key";
 
 const read = (t: Text) => (typeof t === "string" ? t : t());
-const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night/70 text-starlight font-display text-sm px-2.5 py-0.5 pointer-events-none transition-opacity duration-150";
+const NAME = "absolute left-0 top-0 whitespace-nowrap rounded-full bg-night text-starlight font-display font-semibold text-base px-3 py-1 ring-2 ring-starlight/60 shadow-lg shadow-black/60 pointer-events-none transition-opacity duration-150";
 const KEY = `${NAME} opacity-0 focus-visible:opacity-100 outline-none ring-gold focus-visible:ring-2`;
 const STEEP = 0.35;
 const EDGE_ON = { from: 0.02, to: 0.15 };

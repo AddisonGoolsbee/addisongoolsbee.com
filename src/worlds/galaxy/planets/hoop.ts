@@ -1,9 +1,9 @@
 import { BoxGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, Vector2, Vector3 } from "three";
-import { TriMesh, box, sphere, zone, type Body } from "../../../engine/physics3d";
+import { TriMesh, box, convex, sphere, zone, type Body } from "../../../engine/physics3d";
 import { color, faceted, hash, paint, withOutline } from "../../../engine/style";
 import { pocket } from "../../../pocket";
 import { registerSky } from "../../../pocket/sky";
-import { Y, ball, mushroom, shaded, type Kit } from "../kit/art";
+import { Y, ball, halo, mushroom, shaded, type Kit } from "../kit/art";
 import { beat } from "../kit/b-parts";
 import { plume } from "../kit/cues-plume";
 import { G, beside, facing, mix, on, rotateDir, toward } from "../kit/place";
@@ -14,10 +14,11 @@ import { bore } from "./bore";
 export const RING = { inside: 7.5, outside: 12, rail: 0.7, thick: 0.5, range: 4 };
 export const ARCS = { intro: [-0.75, 0.9], beat: [0.9, 2.6], far: [2.6, 3.5] } as const;
 export const BEAT = { period: 2.6, on: 0.56, warn: 0.5, tile: 2.2, swing: 1.1 };
-export const BOUNCE = { at: 0.45, lat: 0.28, speed: 16 };
+export const BOUNCE = { at: 0.45, lat: 0.28, time: 0.85 };
 const T = RING.thick / 2;
 const MID = (RING.inside + RING.outside) / 2;
 const TOP = HOOP.center.y + T;
+const Z = new Vector3(0, 0, 1);
 
 const ringAngle = (p: Vector3) => Math.atan2(p.z - HOOP.center.z, p.x - HOOP.center.x);
 export const FROM = ringAngle(CUBE.center);
@@ -212,16 +213,14 @@ export const hoop: Planet = {
     shroom.group.position.copy(pad.at);
     shroom.group.quaternion.setFromUnitVectors(Y, pad.up);
     b.add(shroom.group);
-    const cap = b.still(box(1.3, 0.3, 1.3), pad.at.clone().addScaledVector(pad.up, 0.2), new Quaternion().setFromUnitVectors(Y, pad.up), { name: "hoop-shroom" });
-    const toss = pad.up.clone().multiplyScalar(BOUNCE.speed);
-    const capTop = pad.at.clone().addScaledVector(pad.up, 0.35);
-    let rest = 0;
-    b.step(({ h }) => {
-      rest = Math.max(0, rest - h);
-      if (rest || b.character.feet.distanceTo(capTop) > 0.75) return;
-      rest = 0.5;
-      b.moves.boost(toss, 0.2);
-    });
+    const turn = new Quaternion().setFromUnitVectors(Y, pad.up);
+    const disc = convex(Array.from({ length: 16 }, (_, i) => new Vector3(Math.cos((i * Math.PI) / 4) * 0.7, i < 8 ? -0.15 : 0.15, Math.sin((i * Math.PI) / 4) * 0.7)));
+    const cap = b.still(disc.shape, pad.at.clone().addScaledVector(pad.up, 0.2).add(disc.center.applyQuaternion(turn)), turn, { name: "hoop-shroom" });
+    b.bouncy(cap, { to: ringAt(BOUNCE.at, MID), time: BOUNCE.time });
+    const ring = halo("gold", 0.5, 0.75);
+    ring.position.copy(pad.at).addScaledVector(pad.up, 0.62);
+    ring.quaternion.setFromUnitVectors(Z, pad.up);
+    b.add(ring);
 
     const seat = cannonSpot();
     bore(b, seat, mix([toward(seat.at, YONDER.center), 1], [seat.up, 0.6]));

@@ -13,7 +13,7 @@ import { BORE_AXIS, ROUND, postAngle, roundDir } from "../../src/worlds/galaxy/p
 import { BLINK, blinkAt } from "../../src/worlds/galaxy/planets/blink";
 import { ACORN, STUMP, TRACK, podAt, trackDir } from "../../src/worlds/galaxy/planets/sprig";
 import { LOG, RADII, logEnds, logTop, pebbleCenters } from "../../src/worlds/galaxy/planets/pebbles";
-import { islandFrame } from "../../src/worlds/galaxy/planets/puffball";
+import { CAPS, capTop, islandFrame } from "../../src/worlds/galaxy/planets/puffball";
 import { SATELLITE, orbitAt, satelliteAt } from "../../src/worlds/galaxy/planets/orrery";
 
 function setup() {
@@ -43,7 +43,7 @@ function setup() {
     character.yaw = Math.atan2(character.forward.clone().cross(d).dot(character.up), character.forward.dot(d));
   };
   const on = () => (character.grounded ? (character.ground?.body?.name ?? "static") : "air");
-  return { runtime, character, tick, face, on, glints, lit, died, deaths: () => deaths };
+  return { world, runtime, character, moves, tick, face, on, glints, lit, died, deaths: () => deaths };
 }
 
 describe("Wick's round", () => {
@@ -255,6 +255,57 @@ describe("the thorny pebble", () => {
   });
 });
 
+const cap = (k: keyof typeof CAPS) => {
+  const isle = islandFrame();
+  const up = isle.at(CAPS[k].k, CAPS[k].side);
+  return capTop({ at: PUFFBALL.center.clone().addScaledVector(up, PUFFBALL.radius), up }, CAPS[k]);
+};
+const onCap = (s: ReturnType<typeof setup>, k: keyof typeof CAPS) => s.character.grounded && s.character.feet.clone().sub(cap(k).at).projectOnPlane(cap(k).up).length() < CAPS[k].cap && s.character.feet.clone().sub(cap(k).at).dot(cap(k).up) > -0.5;
+
+describe("Puffball's caps", () => {
+  const fromArrival = (hold: boolean) => {
+    const s = setup();
+    const isle = islandFrame();
+    s.runtime.last = "puffball";
+    s.runtime.land(isle.arrive);
+    s.tick({}, 20);
+    let boosts = 0;
+    s.moves.on((e) => e.kind === "boost" && boosts++);
+    s.face(cap("near").at);
+    let jumped = false;
+    let onJug = 0;
+    for (let i = 0; i < 60 * 10 && !s.deaths(); i++) {
+      const near = cap("near").at.sub(s.character.feet).projectOnPlane(s.character.up).length() < 1.3;
+      const going = hold || boosts === 0;
+      s.tick({ z: going ? 1 : 0, jump: !jumped && near && s.character.grounded });
+      if (near) jumped = true;
+      if (onCap(s, "jug")) onJug++;
+    }
+    return { s, boosts, onJug };
+  };
+
+  it("a jump onto the near cap with no more input hops you cap to cap onto the jug's cap, where you stop", () => {
+    const { s, boosts, onJug } = fromArrival(false);
+    expect(s.deaths()).toBe(0);
+    expect(boosts).toBe(2);
+    expect(onCap(s, "jug")).toBe(true);
+    expect(onJug).toBeGreaterThan(60 * 5);
+    expect(s.character.body.velocity.length()).toBeLessThan(0.2);
+    expect(s.glints.has("puffball:g0"), "the glint over the first hop").toBe(true);
+    const jug = s.world.bodies.find((b) => b.name === "jug" && b.position.distanceTo(cap("jug").at) < 1)!;
+    expect(jug.position.distanceTo(s.character.eye(1, new Vector3()))).toBeLessThan(2.5);
+  });
+
+  it("holding forward from the arrival carries you into the jug's cup, whose lip keeps you and the jug in", () => {
+    const { s, boosts, onJug } = fromArrival(true);
+    expect(s.deaths()).toBe(0);
+    expect(boosts).toBe(2);
+    expect(onJug).toBeGreaterThan(60 * 5);
+    expect(onCap(s, "jug")).toBe(true);
+    expect(s.world.bodies.some((b) => b.name === "jug" && b.position.distanceTo(cap("jug").at) < 1.2)).toBe(true);
+  });
+});
+
 describe("Puffball's island", () => {
   it("a run up the shrooms bounces you onto the island's underside, and you walk round its edge to the beacon", () => {
     const s = setup();
@@ -265,10 +316,10 @@ describe("Puffball's island", () => {
     s.runtime.land(isle.arrive);
     s.tick({}, 20);
     let jumped = false;
-    for (let i = 0; i < 60 * 6 && !(jumped && s.character.grounded && s.character.feet.distanceTo(isle.center) < 3.5); i++) {
+    for (let i = 0; i < 60 * 8 && !(jumped && s.character.grounded && s.character.feet.distanceTo(isle.center) < 3.5); i++) {
       s.face(c.clone().addScaledVector(isle.at(3), r));
       const near = first.clone().sub(s.character.feet).projectOnPlane(s.character.up).length() < 1.4;
-      s.tick({ z: 1, jump: !jumped && near && s.character.grounded });
+      s.tick({ z: 1, jump: s.character.grounded && ((!jumped && near) || onCap(s, "jug")) });
       if (near) jumped = true;
     }
     expect(s.deaths()).toBe(0);

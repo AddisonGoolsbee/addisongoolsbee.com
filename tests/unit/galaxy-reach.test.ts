@@ -450,6 +450,37 @@ describe("hoop", () => {
     expect(s.runtime.dying).toBe(false);
   });
 
+  it("tosses you onto the ring the first time you land anywhere on the mushroom or walk onto it from any side", () => {
+    const shroomOf = (s: S) => s.world.bodies.find((b) => b.name === "hoop-shroom")!;
+    const tries: string[] = [];
+    for (const how of ["walk", "jump"] as const)
+      for (const side of how === "walk" ? [-0.6, -0.3, 0, 0.3, 0.6] : [-0.8, -0.4, 0, 0.4, 0.8])
+        for (const from of [0, Math.PI / 2, Math.PI]) {
+          const s = setup();
+          start(s, "hoop", s.runtime.spotOf("hoop"));
+          const shroom = shroomOf(s);
+          const up = s.world.gravityAt(shroom.position).normalize().negate();
+          const ahead = new Vector3(1, 0, 0).projectOnPlane(up).normalize().applyAxisAngle(up, from);
+          const across = ahead.clone().cross(up);
+          const d = up.clone().applyAxisAngle(across, -0.75);
+          start(s, "hoop", { at: HOOP.center.clone().addScaledVector(d, HOOP.radius), up: d });
+          const target = shroom.position.clone().addScaledVector(across, side);
+          let boosts = 0;
+          s.moves.on((e) => e.kind === "boost" && boosts++);
+          let jumped = false;
+          for (let i = 0; i < 60 * 3 && !boosts; i++) {
+            face(s, target);
+            const gap = off(s, target);
+            const jump = how === "jump" && !jumped && gap < 1.4 && s.character.grounded;
+            if (jump) jumped = true;
+            tick(s, { ...idle, z: 1, jump });
+          }
+          run(s, 2.5);
+          if (boosts !== 1 || !onRing(s) || s.runtime.dying) tries.push(`${how} from ${from.toFixed(2)} side ${side}: ${boosts} boosts, on ring ${onRing(s)}`);
+        }
+    expect(tries).toEqual([]);
+  });
+
   it("drops you into the gap when the beat takes your tile away", () => {
     const s = setup();
     const t0 = TILES[0];
