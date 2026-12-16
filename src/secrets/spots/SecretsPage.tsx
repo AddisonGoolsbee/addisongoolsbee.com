@@ -5,7 +5,7 @@ import { unseal } from "../places";
 import { wordUnlock } from "../words";
 import { clues, morse, numbers, shifted, spread, tape } from "./pageChain";
 import { wholePage } from "../wholePage";
-import { messagesHeld, messageVisible, showSecretMessage } from "../../utils/message";
+import { findLine, queueMessage } from "../../utils/message";
 import Machine from "./Machine";
 
 const BLINK_MS = 450;
@@ -59,26 +59,12 @@ export const HINTS = 27;
 export const WAYS_IN: [number, string?][] = [[13], [14], [15], [16], [17], [18, "moon"], [19, "moon"], [20, "galaxy"], [21, "station"], [22, "station"], [23, "station"], [24, "lighthouse"], [25, "backstage"], [26], [27]];
 
 export const WAYS_IN_NOTE = "A new way in is on the secrets page.";
-const NOTE_STORE = "ways-in-note";
 const RINGS = new Set(WAYS_IN.flatMap(([, after]) => (after ? [wordUnlock(after)] : [])));
-let noteTimer: number | undefined;
-function tellWaysIn() {
-  if (!localStorage.getItem(NOTE_STORE)) return;
-  if (location.pathname !== "/" || document.hidden || messageVisible() || messagesHeld()) return void (noteTimer = window.setTimeout(tellWaysIn, 700));
-  localStorage.removeItem(NOTE_STORE);
-  showSecretMessage(WAYS_IN_NOTE, 5000);
-}
-const noteSoon = () => {
-  clearTimeout(noteTimer);
-  noteTimer = window.setTimeout(tellWaysIn, 3500);
-};
 pocket.on("discover", ({ id }) => {
-  if (!RINGS.has(id)) return;
-  localStorage.setItem(NOTE_STORE, "1");
-  noteSoon();
+  if (RINGS.has(id)) queueMessage(WAYS_IN_NOTE, 5000);
 });
-if (localStorage.getItem(NOTE_STORE)) noteSoon();
 export const LINGER_MS = 60_000;
+const TIP_GAP = 6;
 
 export default function SecretsPage(props: { title?: HTMLElement }) {
   const [hints, setHints] = createSignal<string[]>([]);
@@ -113,7 +99,27 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
     return !!check()?.();
   };
   createEffect(() => all() && !last() && void unseal("super").then(setLast));
-  const found = () => snapshot().found.map((id) => pocket.item(id)?.name ?? id);
+  const found = () => snapshot().found.map((id) => ({ id, name: pocket.item(id)?.name ?? id, blurb: pocket.item(id)?.blurb }));
+  const [tip, setTip] = createSignal<{ id: string; chip: HTMLElement }>();
+  let list: HTMLOListElement | undefined;
+  let bubble: HTMLDivElement | undefined;
+  createEffect(() => {
+    const t = tip();
+    if (!t || !bubble || !list) return;
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
+    const room = t.chip.getBoundingClientRect().top - list.closest(".blurb-scroll")!.getBoundingClientRect().top;
+    const left = Math.min(Math.max(0, t.chip.offsetLeft + t.chip.offsetWidth / 2 - w / 2), list.clientWidth - w);
+    const top = room < h + TIP_GAP ? t.chip.offsetTop + t.chip.offsetHeight + TIP_GAP : t.chip.offsetTop - h - TIP_GAP;
+    Object.assign(bubble.style, { left: `${left}px`, top: `${top}px`, visibility: "visible" });
+  });
+  const hideTip = (id: string) => tip()?.id === id && setTip();
+  createEffect(() => {
+    if (!tip()) return;
+    const away = (e: PointerEvent) => !(e.target as Element).closest("[data-find]") && setTip();
+    document.addEventListener("pointerdown", away, true);
+    onCleanup(() => document.removeEventListener("pointerdown", away, true));
+  });
   const open = (n: number) => snapshot().found.includes(wordUnlock(`page-${n}`));
   const [bottom, setBottom] = createSignal("");
   onMount(async () => setBottom(await unseal("page-1")));
@@ -190,10 +196,39 @@ export default function SecretsPage(props: { title?: HTMLElement }) {
       </For>
       <Show when={found().length}>
         <p class="mt-5 mb-2 text-sm font-semibold">Found so far</p>
-        <ol data-testid="secrets-found" class="flex flex-wrap gap-1.5">
+        <ol ref={list} data-testid="secrets-found" class="relative flex flex-wrap gap-1.5">
           <For each={found()}>
-            {(name) => <li class="rounded-full bg-turquoise/10 text-turquoise font-semibold px-2.5 py-0.5">{name}</li>}
+            {(f) => (
+              <li
+                tabIndex={0}
+                data-find={f.id}
+                aria-describedby={tip()?.id === f.id ? "secrets-found-for" : undefined}
+                class="rounded-full bg-turquoise/10 text-turquoise font-semibold px-2.5 py-0.5 cursor-default outline-none focus-visible:bg-gold focus-visible:text-ink"
+                onPointerEnter={(e) => e.pointerType === "mouse" && setTip({ id: f.id, chip: e.currentTarget })}
+                onPointerLeave={(e) => e.pointerType === "mouse" && hideTip(f.id)}
+                onFocus={(e) => setTip({ id: f.id, chip: e.currentTarget })}
+                onBlur={() => hideTip(f.id)}
+                onClick={(e) => setTip({ id: f.id, chip: e.currentTarget })}
+              >
+                {f.name}
+              </li>
+            )}
           </For>
+          <Show when={tip()} keyed>
+            {(t) => (
+              <div
+                ref={bubble}
+                id="secrets-found-for"
+                role="tooltip"
+                data-testid="secrets-found-for"
+                class="absolute z-10 w-max max-w-[min(16rem,100%)] rounded-2xl bg-turquoise text-moonlit px-3 py-2 text-xs leading-snug pointer-events-none"
+                style={{ visibility: "hidden" }}
+              >
+                <Show when={findLine(t.id)}>{(line) => <p class="font-semibold">{line()}</p>}</Show>
+                <p class="text-moonlit/80">{found().find((f) => f.id === t.id)?.blurb}</p>
+              </div>
+            )}
+          </Show>
         </ol>
       </Show>
       <Show when={all() && last()}>

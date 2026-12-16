@@ -3,63 +3,90 @@ import { snapshot } from "../../pocket/live";
 import { stepId } from "../../secrets/spots/highfives";
 
 export const SKINS_AT = 25_600;
-export const SOUND_STORE = "clap-skin-sound";
-export const EFFECT_STORE = "clap-skin-effect";
+export const SKIN_STORE = "clap-skin";
 
-export const SOUNDS = [
-  { id: "clap", name: "Clap" },
-  { id: "stadium", name: "Stadium clap" },
-  { id: "snap", name: "Finger snap" },
-  { id: "block", name: "Wood block" },
-  { id: "bubble", name: "Bubble pop" },
-  { id: "bell", name: "Tiny bell" },
-  { id: "crowd", name: "Crowd" },
-] as const;
-
-export const EFFECTS = [
+export const SKINS = [
   { id: "confetti", name: "Confetti" },
   { id: "sparks", name: "Sparks" },
   { id: "petals", name: "Petals" },
   { id: "stars", name: "Stars" },
   { id: "bubbles", name: "Bubbles" },
-  { id: "shards", name: "Glass" },
+  { id: "glass", name: "Glass" },
   { id: "notes", name: "Notes" },
+  { id: "hearts", name: "Hearts" },
+  { id: "fireworks", name: "Fireworks" },
+  { id: "snow", name: "Snowfall" },
+  { id: "leaves", name: "Autumn leaves" },
+  { id: "coins", name: "Coins" },
+  { id: "gems", name: "Gems" },
+  { id: "bolts", name: "Lightning" },
+  { id: "fireflies", name: "Fireflies" },
+  { id: "galaxy", name: "Galaxy" },
+  { id: "rain", name: "Rain" },
+  { id: "pixels", name: "Pixels" },
+  { id: "feathers", name: "Feathers" },
+  { id: "clovers", name: "Lucky clovers" },
+  { id: "moons", name: "Moons" },
+  { id: "planets", name: "Planets" },
+  { id: "balloons", name: "Balloons" },
+  { id: "embers", name: "Embers" },
+  { id: "ribbons", name: "Ribbons" },
+  { id: "sprinkles", name: "Sprinkles" },
+  { id: "hoops", name: "Hoops" },
+  { id: "clouds", name: "Clouds" },
+  { id: "plus", name: "Plus ones" },
+  { id: "chevrons", name: "Arrows" },
+  { id: "applause", name: "Applause" },
+  { id: "mittens", name: "Mittens" },
+  { id: "jugs", name: "Jugs" },
+  { id: "splash", name: "Splash" },
+  { id: "stardust", name: "Stardust" },
+  { id: "comets", name: "Comets" },
+  { id: "honeycomb", name: "Honeycomb" },
+  { id: "wood", name: "Wood chips" },
+  { id: "triangles", name: "Triangles" },
+  { id: "snap", name: "Snap" },
+  { id: "stadium", name: "Stadium" },
+  { id: "bells", name: "Bells" },
+  { id: "dandelion", name: "Dandelion" },
+  { id: "disco", name: "Disco" },
+  { id: "kaleidoscope", name: "Kaleidoscope" },
+  { id: "backwards", name: "Backwards" },
+  { id: "ripples", name: "Ripples" },
+  { id: "sparklers", name: "Sparklers" },
+  { id: "butterflies", name: "Butterflies" },
+  { id: "ink", name: "Ink" },
 ] as const;
 
-export type SoundId = (typeof SOUNDS)[number]["id"];
-export type EffectId = (typeof EFFECTS)[number]["id"];
-export type SkinEffect = Exclude<EffectId, "confetti">;
+export type SkinId = (typeof SKINS)[number]["id"];
 
-const read = <T extends string>(key: string, options: readonly { id: T }[]): T => {
-  const raw = localStorage.getItem(key);
-  return options.find((o) => o.id === raw)?.id ?? options[0].id;
+const read = (): SkinId => {
+  const raw = localStorage.getItem(SKIN_STORE);
+  return SKINS.find((s) => s.id === raw)?.id ?? SKINS[0].id;
 };
 
-const [sound, setSoundSignal] = createSignal<SoundId>(read(SOUND_STORE, SOUNDS));
-const [effect, setEffectSignal] = createSignal<EffectId>(read(EFFECT_STORE, EFFECTS));
+const [skin, setSkinSignal] = createSignal<SkinId>(read());
 const [fresh, setFresh] = createSignal(false);
 
-const keep = (key: string, id: string, first: string) => (id === first ? localStorage.removeItem(key) : localStorage.setItem(key, id));
-
-export function pickSound(id: SoundId) {
-  keep(SOUND_STORE, id, SOUNDS[0].id);
-  setSoundSignal(id);
+export function pickSkin(id: SkinId) {
+  if (id === SKINS[0].id) localStorage.removeItem(SKIN_STORE);
+  else localStorage.setItem(SKIN_STORE, id);
+  setSkinSignal(id);
 }
 
-export function pickEffect(id: EffectId) {
-  keep(EFFECT_STORE, id, EFFECTS[0].id);
-  setEffectSignal(id);
-}
+export const skinAfter = (id: SkinId, by = 1): SkinId => {
+  const i = SKINS.findIndex((s) => s.id === id);
+  return SKINS[(i + by + SKINS.length) % SKINS.length].id;
+};
+
+export const skinName = (id: SkinId) => SKINS.find((s) => s.id === id)!.name;
 
 window.addEventListener("storage", (e) => {
-  if (e.key === SOUND_STORE || e.key === null) setSoundSignal(read(SOUND_STORE, SOUNDS));
-  if (e.key === EFFECT_STORE || e.key === null) setEffectSignal(read(EFFECT_STORE, EFFECTS));
+  if (e.key === SKIN_STORE || e.key === null) setSkinSignal(read());
 });
 
 export const skinsUnlocked = () => snapshot().found.includes(stepId(SKINS_AT));
-export const clapSound = (): SoundId => (skinsUnlocked() ? sound() : SOUNDS[0].id);
-export const clapEffect = (): EffectId => (skinsUnlocked() ? effect() : EFFECTS[0].id);
-export const pickedSound = sound;
-export const pickedEffect = effect;
+export const clapSkin = (): SkinId => (skinsUnlocked() ? skin() : SKINS[0].id);
+export const pickedSkin = skin;
 export const skinsFresh = fresh;
 export const revealSkins = () => setFresh(true);

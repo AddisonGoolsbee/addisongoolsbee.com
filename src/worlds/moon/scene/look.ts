@@ -20,6 +20,7 @@ varying vec3 vNormal;
 varying vec3 vColor;
 varying vec2 vUv;
 varying vec3 vRadial;
+#include <clipping_planes_pars_vertex>
 void main() {
   mat4 m = modelMatrix;
   #ifdef USE_INSTANCING
@@ -36,7 +37,9 @@ void main() {
   vUv = uv;
   vec4 world = m * vec4(position, 1.0);
   vRadial = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vec4 mvPosition = viewMatrix * world;
+  #include <clipping_planes_vertex>
+  gl_Position = projectionMatrix * mvPosition;
 }`;
 
 const FRAG = `
@@ -53,7 +56,9 @@ varying vec3 vNormal;
 varying vec3 vColor;
 varying vec2 vUv;
 varying vec3 vRadial;
+#include <clipping_planes_pars_fragment>
 void main() {
+  #include <clipping_planes_fragment>
   vec3 base = uColor * vColor;
   #ifdef USE_MAP
   vec4 texel = texture2D(map, vUv);
@@ -88,6 +93,7 @@ export interface ToonOptions {
   lit?: boolean;
   depthWrite?: boolean;
   radial?: boolean;
+  clip?: boolean;
 }
 
 export type ToonMaterial = THREE.ShaderMaterial & {
@@ -112,6 +118,7 @@ export function toon(o: ToonOptions = {}): ToonMaterial {
     transparent: opacity < 1,
     depthWrite: o.depthWrite ?? opacity >= 1,
     side: o.side ?? THREE.FrontSide,
+    clipping: !!o.clip,
   });
   mat.defines = { ...(o.map ? { USE_MAP: "" } : {}), ...(o.radial ? { USE_RADIAL: "" } : {}) };
   return mat as ToonMaterial;

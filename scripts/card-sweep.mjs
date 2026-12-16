@@ -22,7 +22,7 @@ const STATES = {
   t1600: tier(1600),
   t6400: tier(6400, { items: ["auto-clapper"] }),
   t25600: tier(25600, { items: ["auto-clapper"] }),
-  t409600: tier(409600, { items: ["auto-clapper", "quiet-power-mittens"], held: "quiet-power-mittens", found: ["neighbor-noise-complaint", "neighbor-cease-and-desist", "quiet-power-mittens"] }),
+  t409600: tier(409600, { items: ["auto-clapper", "quiet-power-mittens"], found: ["neighbor-noise-complaint", "neighbor-cease-and-desist", "quiet-power-mittens"] }),
 };
 const only = process.env.STATES?.split(",");
 const sizes = process.env.SIZES?.split(",");
@@ -53,7 +53,7 @@ try {
       page.on("pageerror", (e) => console.log(`${state} ${width}x${height}: pageerror ${e.message}`));
       await page.goto(`http://127.0.0.1:${port}/`);
       await page.waitForSelector("[data-high-five]");
-      await page.waitForFunction(() => /global claps/.test(document.querySelector("[data-high-five]")?.parentElement?.textContent ?? ""));
+      await page.waitForFunction(() => /global claps/.test(document.querySelector("[data-testid=clap-block]")?.textContent ?? ""));
       await page.evaluate(async () => {
         await document.fonts.ready;
         const entering = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
@@ -63,7 +63,7 @@ try {
       await page.waitForTimeout(600);
       const m = await page.evaluate(() => {
         const button = document.querySelector("[data-high-five]");
-        const block = button.parentElement;
+        const block = document.querySelector("[data-testid=clap-block]");
         const box = document.querySelector(".blurb-scroll");
         const card = document.querySelector("[data-testid=blurb]");
         const img = document.querySelector("img[data-portrait]");

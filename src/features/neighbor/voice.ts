@@ -1,3 +1,4 @@
+import { placeSound, type XYZ } from "../../engine/audio";
 import { quantumStart } from "../../engine/audio/oscillator";
 import { play } from "../../engine/sound";
 import { CHARS_PER_SECOND, type Mood } from "./dialogue";
@@ -15,11 +16,13 @@ export const blipPitch = (char: string, mood: Mood) => {
   return v.pitch * 2 ** (k * v.spread * 2);
 };
 
-export function blip(char: string, mood: Mood, loud = false) {
+export function blip(char: string, mood: Mood, loud = false, at?: XYZ) {
   const v = VOICE[mood];
   const f = blipPitch(char, mood) * (loud ? 1.12 : 1);
   play("neighbor.blip", (ctx, out, t) => {
     const end = t + v.length;
+    const into = placeSound(out, at, 1.5, 24);
+    if (!into) return t;
     const carrier = ctx.createOscillator();
     carrier.type = "square";
     carrier.frequency.value = f * 1.06;
@@ -46,7 +49,7 @@ export function blip(char: string, mood: Mood, loud = false) {
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(v.gain * (loud ? 1.4 : 1), t + 0.008);
     env.gain.exponentialRampToValueAtTime(0.0001, end);
-    carrier.connect(ringed).connect(formant).connect(env).connect(out);
+    carrier.connect(ringed).connect(formant).connect(env).connect(into);
     for (const o of [carrier, wobble, ring]) {
       o.start(quantumStart(ctx, t));
       o.stop(end + 0.02);

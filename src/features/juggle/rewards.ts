@@ -47,5 +47,5 @@ pocket.register({
 export function reward(n: JuggleRung) {
   pocket.unlock(rungId(n));
   RUNGS[n].give();
-  showSecretMessage(RUNGS[n].message, 4000, [rungId(n)]);
+  showSecretMessage(RUNGS[n].message, 4000);
 }

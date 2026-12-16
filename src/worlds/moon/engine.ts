@@ -89,7 +89,8 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const { reduced: reducedMotion, camera, renderer, look, controls, touch, interact } = ctx;
   const sound = createSound();
   const earRight = new THREE.Vector3();
-  sound.listen(() => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) }));
+  const ear = () => ({ pos: camera.position, right: earRight.set(1, 0, 0).applyQuaternion(camera.quaternion) });
+  sound.listen(ear);
   ctx.own(() => sound.close());
   let hud: Hud | null = null;
   const view = yield* buildWorld(reducedMotion, innerWidth < innerHeight ? "tall" : "wide");
@@ -1509,6 +1510,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
   const enter = (entry: Entry) => {
     look.pitchRange = [-1.5, 1.5];
     if (import.meta.env.DEV) (window as unknown as { __moon: typeof probe }).__moon = probe;
+    sound.listen(ear);
     if (entry.kind === "cold") look.set(0, restPitch);
     else if (entry.h.edge === "moon-pad") descend(entry.h);
     else if (entry.h.edge === "pod") podIn(entry.h);
@@ -1538,6 +1540,7 @@ export function* buildMoon(ctx: PlaceContext, cold: Cold | null): Generator<unkn
     longestFrame: LONGEST_FRAME,
     idle(dt) {
       time += dt;
+      neighbor.idle(dt);
       view.shoal.update(time, reducedMotion);
       sky();
     },

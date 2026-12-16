@@ -37,11 +37,6 @@ const CONVERSATIONS: Record<Exclude<Talk, "knock">, Line[]> = {
     { text: "Look. Nobody wants the lawyer thing. I don't have a lawyer. I'd have to be the lawyer.", mood: "soft" },
     { text: "Let's stop the clapping.", mood: "flat" },
     { text: "I'm going to open the door. Don't clap. Don't even think in the shape of a clap." },
-    { text: "Hi.", mood: "soft", act: "open" },
-    { text: "These are for you. Quiet Mittens. I knitted them out of moon lint and spite.", act: "give" },
-    { text: "Put them on and every clap comes out as nothing. Like clapping a cloud." },
-    { text: "Honestly, you'll probably give up clapping altogether. Nobody claps in mittens.", mood: "soft" },
-    { text: "Come in, if you want. Shoes off. Hands where I can see them." },
   ],
 };
 
@@ -51,6 +46,22 @@ export const KNOCKS: Line[] = [
   { text: "Did you knock with your HANDS? Of course you did.", mood: "loud" },
   { text: "I've said everything I'm going to say. In writing.", mood: "cross" },
   { text: "Shh.", mood: "soft" },
+];
+
+export const WELCOME: Line[] = [
+  { text: "Hi.", mood: "soft" },
+  { text: "Come in, if you want. Shoes off. Hands where I can see them." },
+  { text: "These are for you. Quiet Mittens. I knitted them out of moon lint and spite." },
+  { text: "Wear them and every clap comes out soft. Like clapping a cloud." },
+  { text: "Honestly, you'll probably give up clapping altogether. Nobody claps in mittens.", mood: "soft" },
+];
+
+export const AFTER: Line[] = [
+  { text: "Shh. The pond is almost flat.", mood: "soft" },
+  { text: "Are you wearing the mittens? Wear the mittens.", mood: "flat" },
+  { text: "That shelf was alphabetical.", mood: "flat" },
+  { text: "I'm listening to nothing. It's going very well.", mood: "soft" },
+  { text: "You can stay. Quietly. Like a lamp.", mood: "flat" },
 ];
 
 export function conversation(talk: Talk, knocks = 0): Line[] {

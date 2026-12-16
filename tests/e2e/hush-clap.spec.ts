@@ -40,6 +40,7 @@ test("walking into Hush through the back doorway, and back again, the concert ke
   await page.addInitScript((found) => {
     if (localStorage.getItem("pocket") !== null) return;
     localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: null }));
+    localStorage.setItem("quiet-mittens", "off");
   }, FOUND);
   await page.goto("/neighbor");
   await page.waitForFunction(() => !!window.__house, null, { timeout: 30_000 });

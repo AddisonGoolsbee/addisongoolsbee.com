@@ -2,7 +2,6 @@ import { createSignal } from "solid-js";
 import { Vector3 } from "three";
 import { sharedAudio } from "../../../engine/audio";
 import { pocket } from "../../../pocket";
-import { countHighFive } from "../../../secrets/spots/highfives";
 import { playNotes, type Playing } from "../../jukebox/notes";
 import type { Line } from "../dialogue";
 import type { Act, FarHouse } from "../far/stage";
@@ -291,7 +290,6 @@ export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   const clap = (stamp: number) => {
     if (phase !== "play") return;
     const j = rhythm.tap(stamp / 1000 - latency());
-    countHighFive(performance.now());
     hud?.pressed();
     if (j.kind === "hit") {
       clapHit();

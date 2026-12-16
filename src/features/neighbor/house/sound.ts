@@ -2,11 +2,11 @@ import type { Vector3 } from "three";
 import type { createWorldAudio } from "../../../engine/audio";
 import { createSynth } from "../../../engine/rig/synth";
 
-export function createHouseSound(audio: ReturnType<typeof createWorldAudio>) {
+export function createHouseSound(audio: ReturnType<typeof createWorldAudio>, o: { air?: boolean } = {}) {
   const synth = createSynth(audio, 0.5);
   const low = synth.drone(65.41, "sine");
   const fifth = synth.drone(98, "sine");
-  const air = synth.drone(520, "noise", 0.6);
+  const air = o.air === false ? null : synth.drone(520, "noise", 0.6);
   let on = false;
   let lastTsk = -1;
 
@@ -14,14 +14,14 @@ export function createHouseSound(audio: ReturnType<typeof createWorldAudio>) {
     set(active: boolean) {
       on = active;
       synth.setMuted(!active);
-      if (!active) [low, fifth, air].forEach((d) => d.set(0));
+      if (!active) [low, fifth, air].forEach((d) => d?.set(0));
     },
     frame(now: number, level: number) {
       if (!on) return;
       const swell = 0.5 + 0.5 * Math.sin(now * 0.21);
       low.set(0.047 + 0.016 * swell);
       fifth.set(0.019 + 0.013 * (1 - swell), 98 + level * 6);
-      air.set(0.019 + level * 0.032, 520 + level * 500);
+      air?.set(0.019 + level * 0.032, 520 + level * 500);
     },
     chime(freq: number, gain: number, at: Vector3) {
       synth.tone(freq, { dur: 2.8, gain, attack: 0.004, from: at });
@@ -43,6 +43,11 @@ export function createHouseSound(audio: ReturnType<typeof createWorldAudio>) {
     rattle(at: Vector3) {
       synth.tone(2350, { dur: 0.05, gain: 0.178, type: "triangle", from: at });
       synth.tone(2600, { dur: 0.05, gain: 0.142, type: "triangle", at: 0.06, from: at });
+    },
+    thud(at: Vector3, size: number, speed: number) {
+      const k = Math.min(1, speed / 6);
+      synth.noise({ dur: 0.1, gain: (0.05 + size * 0.12) * k, freq: 420, to: 160, q: 0.9, from: at });
+      synth.tone(150 - size * 40, { dur: 0.12, gain: (0.04 + size * 0.06) * k, to: 90, from: at });
     },
     shh(at: Vector3) {
       synth.noise({ dur: 0.7, gain: 0.425, freq: 3800, to: 3000, q: 1.4, from: at });
