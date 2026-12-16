@@ -1,7 +1,7 @@
 import { createEffect, on, onCleanup, onMount, untrack, type Component } from "solid-js";
 import { takeover } from "../../utils/takeover";
 import type { Mesh } from "../moon/mesh";
-import { createMoonRenderer, type Body } from "../moon/renderer";
+import { createMoonRenderer, type Body, type MoonRenderer } from "../moon/renderer";
 import type { Home } from "./layout";
 import { animateToy, type Band, type Pose } from "./toy";
 import { knocks, unlocked, type DestinationId } from "./destinations";
@@ -14,7 +14,35 @@ export interface PlanetPose extends Pose {
   glow: number;
 }
 
+export function planetCanvases() {
+  const kept = new Map<string, { canvas: HTMLCanvasElement; renderer: MoonRenderer | null }>();
+  return {
+    get(testid: string, meshes: () => Mesh[]) {
+      let k = kept.get(testid);
+      if (!k) {
+        const canvas = document.createElement("canvas");
+        canvas.dataset.testid = testid;
+        canvas.className = "block w-full h-full animate-pop-in";
+        let renderer: MoonRenderer | null = null;
+        try {
+          renderer = createMoonRenderer(canvas, meshes());
+        } catch (error) {
+          console.warn(`${testid} unavailable`, error);
+        }
+        kept.set(testid, (k = { canvas, renderer }));
+      }
+      k.canvas.dataset.state = "home";
+      return k;
+    },
+    dispose() {
+      for (const k of kept.values()) k.renderer?.destroy();
+      kept.clear();
+    },
+  };
+}
+
 const Planet: Component<{
+  canvases: ReturnType<typeof planetCanvases>;
   testid: string;
   destination: DestinationId;
   layer: "planet" | "moon";
@@ -27,15 +55,10 @@ const Planet: Component<{
   pose: (p: PlanetPose) => Body[];
 }> = (props) => {
   let wrapper!: HTMLDivElement;
-  let canvas!: HTMLCanvasElement;
+  const { canvas, renderer } = props.canvases.get(props.testid, props.meshes);
+  canvas.style.animationDelay = `${props.delay}s`;
 
   onMount(() => {
-    let renderer: ReturnType<typeof createMoonRenderer> = null;
-    try {
-      renderer = createMoonRenderer(canvas, props.meshes());
-    } catch (error) {
-      console.warn(`${props.testid} unavailable`, error);
-    }
     if (!renderer) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const scale = 2 / props.frame;
@@ -67,21 +90,12 @@ const Planet: Component<{
     });
     createEffect(on(() => unlocked(props.destination), (yes) => yes && toy.shake(1), { defer: true }));
 
-    onCleanup(() => {
-      toy.destroy();
-      renderer!.destroy();
-    });
+    onCleanup(toy.destroy);
   });
 
   return (
     <div ref={wrapper} aria-hidden="true" data-planet class="fixed pointer-events-none z-[560] print:hidden">
-      <canvas
-        ref={canvas}
-        data-testid={props.testid}
-        data-state="home"
-        class="block w-full h-full animate-pop-in"
-        style={{ "animation-delay": `${props.delay}s` }}
-      />
+      {canvas}
     </div>
   );
 };
