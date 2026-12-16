@@ -124,7 +124,7 @@ describe("shared 2d stage", () => {
     expect(Array.from(field.y).every((y) => y > 780)).toBe(true);
   });
 
-  it("skips an empty field, and a particle freed after a long idle lands without a stale shove from a body that moved meanwhile", () => {
+  it("an empty field still reports moving bodies, and a particle freed later lands on the moved body", () => {
     const stage = createStage(Matter);
     stage.bounds(1000, 800);
     const shelf = stage.add(Matter.Bodies.rectangle(500, 400, 120, 20, { isStatic: true }), { owner: "card", layer: "button" });
@@ -134,8 +134,8 @@ describe("shared 2d stage", () => {
     expect(field.live).toBe(0);
     run(stage, 0.5);
     Matter.Body.setPosition(shelf.body, { x: 520, y: 400 });
-    run(stage, 0.5);
-    expect(field.movers).toHaveLength(0);
+    stage.step(1 / 60);
+    expect(field.movers.map((m) => m.body)).toEqual([shelf.body]);
     field.spawn(1, 520, 380);
     field.spawn(1, 520, 380);
     expect(field.live).toBe(1);
