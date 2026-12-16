@@ -214,13 +214,13 @@ const Cord: Component = () => {
     if (sinceMeasure > 0.4) {
       sinceMeasure = 0;
       const at = spot();
+      if (at && (!placed() || mainShown())) target = at;
       if (at && !placed()) {
         main.rope.moveAnchor(at.x);
         float.rope.moveAnchor(at.x - FLOAT_GAP);
         shownAt = now + 900;
         setPlaced(true);
       }
-      if (at) target = at;
     }
     if (placed()) {
       const k = 1 - Math.exp(-dt * 6);
