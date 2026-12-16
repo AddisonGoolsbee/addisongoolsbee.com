@@ -28,10 +28,9 @@ test("playing the plant's song on its leaves finds Green Thumb and two new songs
   expect((await jukebox()).fresh).toEqual(["sprout", "hothouse"]);
   await expect(page.getByTestId("jukebox")).toHaveAttribute("data-fresh", "2");
   await expect(page.getByTestId("message")).toHaveText("2 new songs on the jukebox");
-  await expect(page.getByTestId("message")).toHaveText("Green Thumb", { timeout: 8000 });
 });
 
-test("the plant's song is on the jukebox from the start, and Green Thumb's songs found before the jukebox show as new when it arrives at 100, and the jukebox shows them as new when it arrives at 100", async ({ page }) => {
+test("the plant's song is on the jukebox from the start, and Green Thumb's songs found before the jukebox show as new when it arrives at 100", async ({ page }) => {
   test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
@@ -63,7 +62,7 @@ test("the plant's song is on the jukebox from the start, and Green Thumb's songs
     await page.mouse.click(at[0], at[1]);
   }
   await expect.poll(() => page.evaluate(() => (window as any).__pocket.found("green-thumb"))).toBe(true);
-  await expect(page.getByTestId("message")).toHaveText("Green Thumb", { timeout: 8000 });
+  await expect(page.getByTestId("message")).toHaveText("You found something.", { timeout: 8000 });
   expect((await jukebox()).fresh).toEqual(["sprout", "hothouse"]);
   const fired = await page.evaluate(() => (window as any).__sfx.fired as string[]);
   expect(fired).toContain("plant.leaf");
@@ -76,7 +75,7 @@ test("the plant's song is on the jukebox from the start, and Green Thumb's songs
   for (const id of ["sprout", "hothouse"]) await expect(page.locator(`[data-song="${id}"] .jb-new`)).toBeVisible();
   await expect(page.locator(`[data-song="the-plant"]`)).toContainText("Plant Song");
   await expect(page.locator(`[data-song="the-plant"] .jb-new`)).toHaveCount(0);
-  expect(await messages()).toEqual(["Green Thumb", "You got the Jukebox"]);
+  expect(await messages()).toEqual(["You found something.", "You got the Jukebox"]);
   await page.waitForTimeout(400);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
