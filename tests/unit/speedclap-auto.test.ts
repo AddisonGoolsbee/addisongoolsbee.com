@@ -16,7 +16,7 @@ const hf = await import("../../src/secrets/spots/highfives");
 const sc = await import("../../src/features/speedclap/speedClap");
 const { BEAT_THE_RECORD } = await import("../../src/trophies/gates");
 
-it("the clock measures only real presses: twelve a second over a ten a second auto clapper reads twelve and beats nothing", async () => {
+it("the clock counts the auto clapper too: seven a second on its own, and thirteen real presses on top beat the record", async () => {
   let records = 0;
   window.addEventListener(BEAT_THE_RECORD, () => records++);
   await vi.advanceTimersByTimeAsync(0);
@@ -24,19 +24,19 @@ it("the clock measures only real presses: twelve a second over a ten a second au
 
   hf.readHighFives();
   const start = hf.myHighFives();
-  await vi.advanceTimersByTimeAsync(1000);
-  expect(hf.myHighFives() - start).toBe(10);
-  expect(sc.shownClapRate()).toBe(0);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(hf.myHighFives() - start).toBe(14);
+  expect(sc.shownClapRate()).toBeGreaterThan(6.5);
+  expect(sc.shownClapRate()).toBeLessThan(7.5);
+  expect(sc.crowdCheering()).toBe(false);
 
-  const before = hf.myHighFives();
-  for (let k = 0; k < 60; k++) {
-    await vi.advanceTimersByTimeAsync(1000 / 12);
+  for (let k = 0; k < 13 * 4; k++) {
+    await vi.advanceTimersByTimeAsync(1000 / 13);
     hf.countHighFive(performance.now());
   }
-  expect(hf.myHighFives() - before).toBeGreaterThanOrEqual(60 + 49);
-  expect(sc.shownClapRate()).toBeGreaterThan(11.5);
-  expect(sc.shownClapRate()).toBeLessThan(12.5);
-  expect(sc.bestClapsPerSecond()).toBeLessThan(12.5);
-  expect(sc.crowdCheering()).toBe(false);
-  expect(records).toBe(0);
+  expect(sc.shownClapRate()).toBeGreaterThan(19);
+  expect(sc.shownClapRate()).toBeLessThan(21);
+  expect(sc.bestClapsPerSecond()).toBeGreaterThan(19.5);
+  expect(sc.crowdCheering()).toBe(true);
+  expect(records).toBe(1);
 });

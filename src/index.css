@@ -205,9 +205,33 @@ body {
       transform: translateY(-3px) scale(1.06) rotate(-2deg);
     }
   }
-  .gem:active {
+  .gem:active,
+  .gem[data-pressed] {
     transform: translateY(1px) scale(0.93);
-    transition-duration: 0.1s;
+    transition-duration: 0s;
+  }
+  .gem[data-your-turn] {
+    animation: your-turn 1.8s infinite;
+  }
+  .your-turn {
+    @apply absolute -top-2.5 -right-3 rounded-full bg-moonlit border-2 border-ink px-1.5 font-sans text-[0.625rem] leading-[1.35] font-extrabold uppercase tracking-[0.08em] text-ink whitespace-nowrap pointer-events-none;
+    rotate: 8deg;
+  }
+  @keyframes your-turn {
+    0%,
+    30%,
+    100% {
+      rotate: 0deg;
+    }
+    8% {
+      rotate: -4deg;
+    }
+    16% {
+      rotate: 3deg;
+    }
+    23% {
+      rotate: -1.5deg;
+    }
   }
 
   .blurbButtons {
@@ -603,6 +627,9 @@ div[data-quad] > img:nth-of-type(n + 3) {
 
 @media (prefers-reduced-motion: reduce) {
   .star-twinkle {
+    animation: none;
+  }
+  .gem[data-your-turn] {
     animation: none;
   }
   .press,

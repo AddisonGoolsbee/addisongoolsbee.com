@@ -6,7 +6,7 @@ import { mittensOwned } from "../features/neighbor/live";
 import { highFivePortrait } from "../features/portrait/bus";
 import { globalCount } from "../utils/globalCount";
 import { takeover } from "../utils/takeover";
-import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
+import { autoClapperParked, autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep, readHighFives, setClapButtonInView } from "../secrets/spots/highfives";
 import { autoClapping, hasAutoClapper, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
 import { GemShape } from "./Gem";
 import ClapClock from "../features/speedclap/ClapClock";
@@ -15,6 +15,8 @@ import JuggleCounters from "../features/juggle/Counters";
 
 const SkinArrow = lazy(() => import("../features/clapskins/SkinArrow"));
 const MittenToggle = lazy(() => import("../features/neighbor/mittens/MittenToggle"));
+
+const PRESS_MS = 60;
 
 interface HighFiveButtonProps {
   key: string;
@@ -56,7 +58,42 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     throwAt(clapSkin(), rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
 
-  createEffect(on(autoClapPress, fire, { defer: true }));
+  let presses = 0;
+  const pressDown = () => {
+    const el = buttonRef;
+    if (!el) return;
+    el.dataset.pressed = "";
+    const mine = ++presses;
+    const at = performance.now();
+    let frames = 0;
+    const lift = (t: number) => {
+      if (mine !== presses) return;
+      if (++frames >= 2 && t - at >= PRESS_MS) delete el.dataset.pressed;
+      else requestAnimationFrame(lift);
+    };
+    requestAnimationFrame(lift);
+  };
+  onCleanup(() => presses++);
+
+  createEffect(
+    on(
+      autoClapPress,
+      () => {
+        pressDown();
+        if (!muted()) fire();
+      },
+      { defer: true },
+    ),
+  );
+
+  const [onScreen, setOnScreen] = createSignal(false);
+  onMount(() => {
+    const seen = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting));
+    seen.observe(buttonRef!);
+    onCleanup(() => seen.disconnect());
+  });
+  createEffect(() => setClapButtonInView(onScreen() && takeover() !== "travel" && takeover() !== "backstage"));
+  onCleanup(() => setClapButtonInView(false));
 
   onMount(async () => {
     readHighFives();
@@ -68,6 +105,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
   });
 
   const handleClick = (at: number) => {
+    pressDown();
     const quiet = muted();
     const counted = countHighFive(at);
     if (!quiet && !highFivePortrait()) fire();
@@ -94,6 +132,7 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           data-high-five
           data-sfx={muted() ? "off" : undefined}
           data-auto-clapping={autoClapperRunning() ? "" : undefined}
+          data-your-turn={autoClapperParked() ? "" : undefined}
           class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
           style={{ touchAction: "manipulation" } as any}
           onPointerDown={(e) => handleClick(e.timeStamp)}
@@ -107,6 +146,11 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
           <GemShape />
           <span class="relative alt-hide">Clap</span>
           <span class="relative alt-show">Juggle</span>
+          <Show when={autoClapperParked()}>
+            <span data-testid="your-turn" aria-hidden="true" class="your-turn">
+              your turn
+            </span>
+          </Show>
         </button>
         <Show when={skinsUnlocked()}>
           <SkinArrow from={() => buttonRef} throwAt={throwAt} />

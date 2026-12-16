@@ -95,7 +95,7 @@ test("the one press that reaches sixteen hundred hands over the name, and the na
   await expect(nameEl(page)).toHaveText("Speed Clapper");
 });
 
-test("the auto clapper never moves the clap clock, but real presses do even with the clapper muted", async ({ page }) => {
+test("the auto clapper moves the clap clock, and real presses add on top even with the clapper muted", async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives-auto", "on");
@@ -108,11 +108,10 @@ test("the auto clapper never moves the clap clock, but real presses do even with
   });
   await openHome(page, "/", "Speed Clapper");
   await expect(highFive(page)).toHaveAttribute("data-auto-clapping", "");
-  await expect.poll(async () => Number((await page.getByTestId("my-high-fives").textContent())!.split(" ")[0].replace(/,/g, ""))).toBeGreaterThan(6405);
-  expect(await clock(page).getAttribute("data-rate")).toBe("0.0");
+  await expect.poll(async () => Number(await clock(page).getAttribute("data-rate"))).toBeGreaterThan(5);
   for (let i = 0; i < 8; i++) {
     await highFive(page).click();
     await page.waitForTimeout(60);
   }
-  await expect.poll(async () => Number(await clock(page).getAttribute("data-rate"))).toBeGreaterThan(2);
+  await expect.poll(async () => Number(await clock(page).getAttribute("data-rate"))).toBeGreaterThan(9);
 });

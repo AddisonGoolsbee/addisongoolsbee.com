@@ -197,9 +197,14 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const t = flowerAct;
       return { ...open, grow: open.grow * (1 + 0.16 * Math.exp(-5 * t) * Math.sin(14 * t)), swing: 0.7 * Math.exp(-2.5 * t) * Math.sin(5 * t) };
     };
+    let tipKey = "";
     const rebuildTip = () => {
       const open = new Map([...opening(), ...[...unfurling].map(([k, t]) => [k, grown(t)] as const)]);
-      const tip = tipTris(tipStart(shown), drawn(), shown, open, pop.x, flowerPose(), new Set(acts.keys()));
+      const flower = flowerPose();
+      const key = JSON.stringify([shown, drawn(), [...open], pop.x, flower, [...acts.keys()]]);
+      if (key === tipKey) return;
+      tipKey = key;
+      const tip = tipTris(tipStart(shown), drawn(), shown, open, pop.x, flower, new Set(acts.keys()));
       tipHits = tip.hits;
       gl.set(1, toMesh(tip));
     };

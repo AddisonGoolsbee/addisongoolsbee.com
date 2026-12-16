@@ -57,18 +57,20 @@ test("the global count goes up the moment you press, before the counter answers"
   await expect(global(page, HIGH_FIVES_AFTER)).toBeVisible();
 });
 
-test("two clap rings and the quiet mittens count every press a thousand times, and one press grants every rung it crosses", async ({ page }) => {
-  await from(page, 1590);
+test("two clap rings and the quiet mittens count every press a thousand times, but a press stops at the next rung and claims only that one", async ({ page }) => {
+  await from(page, 990);
   await openHome(page);
   await page.evaluate(() => {
     const pocket = (window as any).__pocket;
     ["clap-ring-brass", "clap-ring-silver", "quiet-power-mittens"].forEach((id) => pocket.give(id));
   });
   await highFive(page).click();
-  await expect(mine(page)).toHaveText("2,590 yours ×1,000 · next at 6,400");
+  await expect(mine(page)).toHaveText("1,600 yours ×1,000 · next at 6,400");
   await expect(secretMessage(page).filter({ hasText: "Next thing" })).toHaveText("Next thing at 6,400.");
   expect(await found(page, "high-five-1600")).toBe(true);
   await expect(global(page, HIGH_FIVES_AFTER)).toBeVisible();
+  await highFive(page).click();
+  await expect(mine(page)).toHaveText("2,600 yours ×1,000 · next at 6,400");
 });
 
 test("sixty four hundred switches on an auto clapper that keeps clapping on other pages, and its mute silences presses", async ({ page }) => {
@@ -99,11 +101,12 @@ test("sixty four hundred switches on an auto clapper that keeps clapping on othe
   await expect.poll(() => stored(page)).toBeGreaterThan(there + 3);
 });
 
-test("every auto clap plays the clap, unless the clapper or the site is muted", async ({ page }) => {
+test("every auto clap plays the clap while the button is in view, unless the clapper or the site is muted", async ({ page }) => {
   await from(page, 6399);
   await openHome(page);
   await highFive(page).click();
   await expect(page.getByTestId("auto-clapper")).toHaveAttribute("aria-checked", "true");
+  await highFive(page).scrollIntoViewIfNeeded();
   const pressed = await clapsHeard(page);
   await expect.poll(() => clapsHeard(page)).toBeGreaterThan(pressed + 3);
 
