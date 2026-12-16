@@ -138,16 +138,17 @@ export function galaxy(page: Page, play: Player) {
     },
     async walk(target: V, o: { near?: number; maxMs?: number; run?: boolean; pulse?: number; trace?: boolean } = {}) {
       const near = o.near ?? 0.5;
-      const t0 = Date.now();
-      while (Date.now() - t0 < (o.maxMs ?? 30_000)) {
+      const t0 = (await seen()).t;
+      for (;;) {
         const s0 = await seen();
+        if (s0.t - t0 >= (o.maxMs ?? 30_000) / 1000) break;
         if (len(flat(sub(target, s0.pos), s0.up)) < near && Math.abs(dot(sub(target, s0.pos), s0.up)) < 1) return true;
         const { d, above } = await g.face(target);
         if (d < near && Math.abs(above) < 1) return true;
         const a = await seen();
         if (o.trace) console.log("  walk", JSON.stringify(a.pos.map((c, i) => Math.round((c - target[i]) * 10) / 10)), a.grounded, "t", a.t);
-        await play.hold(o.run ? ["KeyW", "ShiftLeft"] : "KeyW", o.pulse ? Math.min(o.pulse, Math.max(50, d * 90)) : Math.max(90, Math.min(700, d * 150)));
-        if (o.pulse) await play.sleep(120);
+        await g.press(o.run ? ["KeyW", "ShiftLeft"] : ["KeyW"], (o.pulse ? Math.min(o.pulse, Math.max(50, d * 90)) : Math.max(90, Math.min(700, d * 150))) / 1000);
+        if (o.pulse) await g.game(0.12);
         const b = await seen();
         if (b.deaths > a.deaths) {
           console.log("walk died", JSON.stringify(b.pos), "toward", JSON.stringify(target));
@@ -280,6 +281,11 @@ export function galaxy(page: Page, play: Player) {
       await page.keyboard.up("Space");
       await page.keyboard.up("KeyC");
       if (o.back) await play.hold("KeyS", o.back);
+    },
+    async press(keys: string[], seconds: number) {
+      for (const k of keys) await page.keyboard.down(k);
+      await g.game(seconds);
+      for (const k of [...keys].reverse()) await page.keyboard.up(k);
     },
     async turn(deg: number, settle = 0.05) {
       const n = Math.max(1, Math.ceil(Math.abs(deg) / 30));
