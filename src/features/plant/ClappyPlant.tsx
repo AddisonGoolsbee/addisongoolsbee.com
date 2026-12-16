@@ -176,11 +176,14 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       dirty = true;
       wakeStage();
     };
+    let applied = -1;
     const applyClimb = () => {
       const page = props.page;
       const c = Math.round(climb);
-      if (page) page.style.top = c ? `${c}px` : "";
       lifted = c;
+      if (c === applied) return;
+      applied = c;
+      if (page) page.style.top = c ? `${c}px` : "";
       document.documentElement.style.background = c ? palette.space : "";
       canvas.dataset.climb = String(c);
     };
@@ -203,9 +206,6 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       tipKey = key;
       const open = new Map([...opening(), ...[...unfurling].map(([k, t]) => [k, grown(t)] as const)]);
       const flower = flowerPose();
-      const key = JSON.stringify([shown, drawn(), [...open], pop.x, flower, [...acts.keys()]]);
-      if (key === tipKey) return;
-      tipKey = key;
       const tip = tipTris(tipStart(shown), drawn(), shown, open, pop.x, flower, new Set(acts.keys()));
       tipHits = tip.hits;
       gl.set(1, toMesh(tip));
@@ -227,7 +227,11 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let box: Box | null = null;
     let corner = 0;
     let asked = "";
+    let placedFor = "";
     const place = () => {
+      const now = `${leaves}|${target}`;
+      if (!stale && now === placedFor) return;
+      placedFor = now;
       if (stale) {
         box = card();
         corner = taken();
@@ -269,6 +273,11 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       return out;
     };
 
+    const posed = new Map<number, { key: string; hits: Hit[] }>();
+    let perched: string | null = null;
+    const tag = (name: string, value: string) => {
+      if (canvas.dataset[name] !== value) canvas.dataset[name] = value;
+    };
     const draw = () => {
       place();
       const cut = tipStart(shown);
@@ -289,10 +298,17 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       }
       rebuildTip();
       liveHits = [];
+      for (const k of posed.keys()) if (!acts.has(k)) posed.delete(k);
       for (const [k, a] of acts) {
-        const ev = eventTris(k, shown, pose(a));
-        liveHits.push(...ev.hits);
-        gl.set(SLOT + k, toMesh(ev));
+        const o = pose(a);
+        const key = [shown, o.grow, o.open, o.swing, o.hop, o.roll, o.dew].join("|");
+        let at = posed.get(k);
+        if (at?.key !== key) {
+          const ev = eventTris(k, shown, o);
+          gl.set(SLOT + k, toMesh(ev));
+          posed.set(k, (at = { key, hits: ev.hits }));
+        }
+        liveHits.push(...at.hits);
       }
 
       const k = 2 / vh;
@@ -319,13 +335,18 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       const bodies: Body[] = !fit ? [] : shown > 0 ? [pot, plant(1), ...near.map((j) => plant(2 + j)), ...[...acts.keys()].map((key) => plant(SLOT + key))] : [pot];
       view = { x: window.innerWidth - right, y: vh - bottom + climb, tilt: TILT, fit };
       gl.draw(bodies);
-      setPlantPerches(away() || entry || !fit ? [] : leafPerches(leaves, shown, (climb - bottom) / fit - 60, (climb - bottom + vh) / fit + 60, (p) => toScreen(view, p)));
-      canvas.dataset.fit = fit.toFixed(3);
-      canvas.dataset.leaves = String(leaves);
-      canvas.dataset.height = String(Math.round(shown));
-      canvas.dataset.unfurling = String(unfurling.size);
-      canvas.dataset.acting = String(acts.size);
-      canvas.dataset.entering = entry ? "1" : "0";
+      const hidden = away() || !!entry || !fit;
+      const perchKey = hidden ? "" : [leaves, shown, climb, fit, view.x, view.y].join("|");
+      if (perchKey !== perched) {
+        perched = perchKey;
+        setPlantPerches(hidden ? [] : leafPerches(leaves, shown, (climb - bottom) / fit - 60, (climb - bottom + vh) / fit + 60, (p) => toScreen(view, p)));
+      }
+      tag("fit", fit.toFixed(3));
+      tag("leaves", String(leaves));
+      tag("height", String(Math.round(shown)));
+      tag("unfurling", String(unfurling.size));
+      tag("acting", String(acts.size));
+      tag("entering", entry ? "1" : "0");
       applyClimb();
     };
 
