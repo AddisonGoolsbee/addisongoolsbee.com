@@ -158,49 +158,64 @@ export function galaxy(page: Page, play: Player) {
       console.log("walk timed out at", JSON.stringify(s.pos), "up", JSON.stringify(s.up), "toward", JSON.stringify(target), "left", len(flat(sub(target, s.pos), s.up)).toFixed(2));
       return false;
     },
-    async jumpTo(target: V, o: { hold?: number; lead?: number; maxMs?: number; run?: boolean; stop?: number; fast?: boolean; trace?: boolean } = {}) {
+    async jumpTo(target: V, o: { hold?: number; lead?: number; maxMs?: number; run?: boolean; stop?: number; fast?: boolean; next?: V; trace?: boolean } = {}) {
       const lives = (await seen()).deaths;
       if (!o.fast) await g.face(target);
       await page.keyboard.down("KeyW");
       if (o.run) await page.keyboard.down("ShiftLeft");
-      await play.sleep(o.lead ?? 120);
+      await g.game((o.lead ?? 120) / 1000);
       await page.keyboard.down("Space");
-      await play.sleep(o.hold ?? 350);
+      await g.game((o.hold ?? 350) / 1000);
       await page.keyboard.up("Space");
-      const t0 = Date.now();
+      const t0 = (await seen()).t;
       let left = false;
       let peak = -Infinity;
       let closest = Infinity;
-      let braked = false;
-      while (Date.now() - t0 < (o.maxMs ?? 2500)) {
-        const s = await seen();
+      let steering = true;
+      let brake = -1;
+      let aimed = !o.next;
+      let s = await seen();
+      while (s.t - t0 < (o.maxMs ?? 2500) / 1000) {
         if (s.deaths > lives) {
           await page.keyboard.up("KeyW");
           await page.keyboard.up("ShiftLeft");
+          await page.keyboard.up("KeyS");
           console.log("jump died", JSON.stringify(s.pos), "toward", JSON.stringify(target), "deaths", s.deaths);
           return s;
         }
         peak = Math.max(peak, dot(sub(s.pos, target), s.up));
-        if (o.trace) console.log("  trace", Date.now() - t0, "d", len(flat(sub(target, s.pos), s.up)).toFixed(2), "h", dot(sub(s.pos, target), s.up).toFixed(2), s.grounded, "t", s.t);
+        if (o.trace) console.log("  trace", "d", len(flat(sub(target, s.pos), s.up)).toFixed(2), "h", dot(sub(s.pos, target), s.up).toFixed(2), s.grounded, "t", s.t);
         if (!s.grounded) left = true;
         const d = len(flat(sub(target, s.pos), s.up));
         if (left && s.grounded) break;
-        if (d < (o.stop ?? 0.6) || d > closest + 0.15) {
+        if (steering && (d < (o.stop ?? 0.6) || d > closest + 0.15)) {
+          steering = false;
           await page.keyboard.up("KeyW");
           await page.keyboard.up("ShiftLeft");
-          if (!braked && s.speed.ground > 2.5) {
-            braked = true;
+          if (s.speed.ground > 2.5) {
+            brake = s.t;
             await page.keyboard.down("KeyS");
-            setTimeout(() => void page.keyboard.up("KeyS"), 150);
           }
         }
+        if (brake >= 0 && s.t - brake > 0.15) {
+          brake = -1;
+          await page.keyboard.up("KeyS");
+        }
         closest = Math.min(closest, d);
+        if (!steering && !aimed && left && brake < 0) {
+          aimed = true;
+          if (o.trace) console.log("  aim in the air at t", s.t);
+          await g.face(o.next!);
+        }
         await play.sleep(30);
+        s = await seen();
       }
       await page.keyboard.up("KeyW");
       await page.keyboard.up("ShiftLeft");
-      const s = await seen();
-      console.log("landed", len(sub(target, s.pos)).toFixed(2), "from target, above", dot(sub(s.pos, target), s.up).toFixed(2), "deaths", s.deaths, "took", Date.now() - t0, "ms", "peak", peak.toFixed(2));
+      await page.keyboard.up("KeyS");
+      if (!aimed) await g.face(o.next!);
+      s = await seen();
+      console.log("landed", len(sub(target, s.pos)).toFixed(2), "from target, above", dot(sub(s.pos, target), s.up).toFixed(2), "deaths", s.deaths, "took", (s.t - t0).toFixed(2), "s game", "peak", peak.toFixed(2));
       return s;
     },
     async dash(target: V, o: { jumpAt: number; stop?: number; run?: boolean; maxMs?: number }) {
@@ -265,6 +280,10 @@ export function galaxy(page: Page, play: Player) {
       await page.keyboard.up("Space");
       await page.keyboard.up("KeyC");
       if (o.back) await play.hold("KeyS", o.back);
+    },
+    async game(seconds: number) {
+      const t0 = (await seen()).t;
+      await page.waitForFunction((end) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= end, t0 + seconds, { timeout: 30_000, polling: "raf" });
     },
     async until(fn: (s: Seen) => boolean, maxMs = 15_000) {
       const t0 = Date.now();
