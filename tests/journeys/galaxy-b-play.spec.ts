@@ -1,7 +1,14 @@
 import { test, expect } from "./play";
 import { galaxy, type V } from "./galaxy-b";
+import type { Page } from "@playwright/test";
 
 const shots = (name: string) => test.info().outputPath(`${name}.png`);
+const clock = (page: Page) => page.evaluate(() => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t));
+const game = async (page: Page, seconds: number) => {
+  const from = await clock(page);
+  await page.waitForFunction(([t0, s]) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= t0 + s, [from, seconds] as const, { timeout: 30_000, polling: "raf" });
+};
+const where = (page: Page, p: V) => page.evaluate((q) => (window as unknown as { __galaxy: { where(p: V): { ahead: number; right: number; above: number } } }).__galaxy.where(q), p);
 
 test("rusk: honey moat, crumbs, stairs, glazed bar, summit lamp", async ({ page, play }) => {
   test.setTimeout(240_000);
@@ -178,7 +185,7 @@ test("hoop: mushroom toss, beat tiles, over the rim to the lamp", async ({ page,
   const g = galaxy(page, play);
   await g.open("hoop:cube");
   const M = "/src/worlds/galaxy/planets/hoop.ts";
-  const p = await g.points<{ pad: V; walk: V[]; tiles: { at: V; group: number }[]; landing: V; check: V; rim: V; lamp: V; period: number }>(
+  const p = await g.points<{ pad: V; walk: V[]; tiles: { at: V; group: number }[]; landing: V; check: V; rim: V; lamp: V; period: number; on: number }>(
     M,
     `(() => { const { ringAt, ARCS, TILES, BEAT, BOUNCE, RING, FROM } = mod; const MID = (RING.inside + RING.outside) / 2;
       const c = ringAt(0, 0).at.clone(); c.y -= RING.thick / 2;
@@ -188,7 +195,7 @@ test("hoop: mushroom toss, beat tiles, over the rim to the lamp", async ({ page,
         walk: [0.6, ARCS.beat[0] - 0.12].map((x) => ringAt(x, MID).at),
         tiles: TILES.map((t) => ({ at: ringAt(t.angle, t.r).at, group: t.group })),
         landing: ringAt(ARCS.far[0] + 0.15, MID).at, check: ringAt(2.85, MID - 0.6).at, rim: ringAt(3.1, RING.outside + 3).at,
-        lamp: ringAt(3.1, MID + 0.5, true).at, period: BEAT.period };
+        lamp: ringAt(3.1, MID + 0.5, true).at, period: BEAT.period, on: BEAT.on };
     })()`,
   );
   const P = p.period;
@@ -206,15 +213,39 @@ test("hoop: mushroom toss, beat tiles, over the rim to the lamp", async ({ page,
   expect(ring, "the mushroom tosses you up onto the ring").not.toBeNull();
   await g.shot(shots("hoop-1-ring"));
   for (const w of p.walk) expect(await g.walk(w)).toBe(true);
-  for (const [k, tile] of [...p.tiles, { at: p.landing, group: 0 }].entries()) {
-    await g.face(tile.at);
-    await g.until((x) => {
-      const ph = phase(x.t, tile.group);
-      return ph > 1 - 0.55 / P || ph < 0.08 / P;
-    }, 6000);
-    const s = await g.jumpTo(tile.at, { fast: true, lead: 0, stop: 0.7 });
+  const LATE = 0.1;
+  let flight = 0.9;
+  const bearing = async (at: V) => {
+    const w = await where(page, at);
+    return (Math.atan2(w.right, w.ahead) * 180) / Math.PI;
+  };
+  const before = await bearing(p.tiles[0].at);
+  await play.look(10, 0, 80);
+  const sign = Math.sign(before - (await bearing(p.tiles[0].at))) || 1;
+  const aim = async (at: V) => {
+    const err = await bearing(at);
+    if (Math.abs(err) > 3) await play.look(sign * err, 0, 20);
+  };
+  await aim(p.tiles[0].at);
+  await g.shot(shots("hoop-2-beat"));
+  for (const [k, tile] of [...p.tiles, { at: p.landing, group: -1 }].entries()) {
+    await aim(tile.at);
+    let t0 = 0;
+    if (tile.group >= 0) {
+      const ready = await g.until((x) => {
+        const after = phase(x.t + flight, tile.group) * P;
+        return after >= LATE && after <= (k === 0 ? LATE + 0.2 : p.on * P - 0.15);
+      }, 6000);
+      expect(ready, `takeoff window for tile ${k}`).not.toBeNull();
+      t0 = ready!.t;
+    }
+    const s = await g.jumpTo(tile.at, { fast: true, lead: 0, stop: 0.7, hold: 250 });
     expect(s.deaths, `tile ${k}`).toBe(0);
-    if (k === 2) await g.shot(shots("hoop-2-beat"));
+    if (tile.group >= 0) {
+      const late = phase(s.t, tile.group) * P;
+      console.log(`tile ${k}: flight ${(s.t - t0).toFixed(2)} s, landed ${late.toFixed(2)} s after it turned solid`);
+      flight = s.t - t0;
+    }
   }
   expect(await g.walk(p.check)).toBe(true);
   await g.face(p.rim);
@@ -293,18 +324,41 @@ test("gust: vane bloom, windy bridge, crumbling tiles, vent, runway, bellows, su
   const edge = many("runway")[2];
   expect((await g.dash(land, { jumpAt: Math.hypot(land[0] - edge[0], land[2] - edge[2]) - 0.4, stop: 0.8, maxMs: 6000 })).deaths, "run the crumbling runway and leap down to the landing").toBe(0);
   expect(await g.walk(one("c3"))).toBe(true);
-  await g.until(calmStart, 6000);
   expect(await g.walk(one("bellows"), { near: 0.3 })).toBe(true);
   await g.face(one("summit"));
+  const poundAt = (x: { t: number }) => phase(x.t) > 0.3 && phase(x.t) < 1.2;
+  expect(await g.until(poundAt, 6000), "a pound early in the calm").not.toBeNull();
+  console.log("pound at wind phase", phase(await clock(page)).toFixed(2));
   await page.keyboard.down("Space");
-  await play.sleep(330);
+  await game(page, 0.33);
   await page.keyboard.up("Space");
-  await play.sleep(60);
-  await play.hold("KeyC", 80);
-  await play.sleep(900);
-  await page.keyboard.down("KeyW");
-  const top = await g.until((x) => x.grounded && x.pos[1] > one("summit")[1] - 0.5, 4000);
-  await page.keyboard.up("KeyW");
+  await page.keyboard.down("KeyC");
+  await game(page, 1 / 60);
+  await page.keyboard.up("KeyC");
+  const summit = one("summit");
+  const keys = { KeyW: false, KeyS: false, KeyA: false, KeyD: false };
+  const press = async (k: keyof typeof keys, on: boolean) => {
+    if (keys[k] === on) return;
+    keys[k] = on;
+    if (on) await page.keyboard.down(k);
+    else await page.keyboard.up(k);
+  };
+  const t0 = await clock(page);
+  let top = null;
+  while (!top) {
+    const x = await g.seen();
+    if (x.t - t0 > 4 || x.deaths) break;
+    if (x.t - t0 > 0.35 && x.grounded) {
+      if (x.pos[1] > summit[1] - 0.5) top = x;
+      break;
+    }
+    const w = await where(page, summit);
+    await press("KeyW", w.ahead > 0.3);
+    await press("KeyS", w.ahead < -0.3);
+    await press("KeyD", w.right > 0.3);
+    await press("KeyA", w.right < -0.3);
+  }
+  for (const k of Object.keys(keys) as (keyof typeof keys)[]) await press(k, false);
   expect(top, "a pound on the bellows fires you up onto the summit").not.toBeNull();
   await g.shot(shots("gust-3-summit"));
   expect(await g.walk(one("lamp"), { near: 0.4 })).toBe(true);
