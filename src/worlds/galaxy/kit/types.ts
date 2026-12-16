@@ -121,7 +121,7 @@ export interface Builder {
   bouncy(body: Body, boost: number | Hop): void;
   place(id: string): void;
   step(fn: (f: Frame) => void): void;
-  frame(fn: (dt: number, t: number) => void): void;
+  frame(fn: (dt: number, t: number, eye: Vector3) => void): void;
   sky(fn: (on: boolean) => void): void;
   reset(fn: () => void): void;
   status(fn: () => Record<string, string | number | boolean>): void;
