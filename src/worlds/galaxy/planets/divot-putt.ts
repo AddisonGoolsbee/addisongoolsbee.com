@@ -3,8 +3,13 @@ import { Body, World, zonesNear, type Zone } from "../../../engine/physics3d";
 import { color } from "../../../engine/style";
 import { THROW } from "../throw";
 
-export const PUTT = { seconds: 12, gap: 0.32, dots: 48, width: 0.11, dash: 0.6, tint: "crystal", ms: 2, idle: 0.6, lead: 3, fresh: 0.8, steps: { solve: 200, idle: 60, fresh: 80 }, reach: 14, turn: 1e-4, moved: 0.005, margin: 0.12, lift: 0.04, window: 0.6 };
+export const PUTT = { seconds: 12, gap: 0.32, dots: 48, width: 0.11, dash: 0.6, tint: "crystal", ms: 2, idle: 0.6, lead: 3, fresh: 0.8, steps: { solve: 200, idle: 60, fresh: 80 }, reach: 14, turn: 1e-4, moved: 0.005, margin: 0.12, lift: 0.04, window: 0.6, horizon: 0.05 };
 export const ROLL = { none: -1, lost: -2 };
+
+export interface Globe {
+  center: Vector3;
+  radius: number;
+}
 
 export interface Roll {
   clearing: boolean;
@@ -350,6 +355,13 @@ export function createPuttView() {
   const end = new Vector3();
   const plain = color(PUTT.tint);
   const gold = color("gold");
+  const ray = new Vector3();
+  const near = new Vector3();
+  const seen = (eye: Vector3, p: Vector3, globe: Globe) => {
+    ray.subVectors(p, eye);
+    const k = near.subVectors(globe.center, eye).dot(ray) / ray.lengthSq();
+    return k >= 1 || near.copy(eye).addScaledVector(ray, Math.max(0, k)).distanceTo(globe.center) >= globe.radius - PUTT.horizon;
+  };
   const corner = (v: number, p: Vector3, half: number) => {
     at.setXYZ(v, p.x + side.x * half, p.y + side.y * half, p.z + side.z * half);
     at.setXYZ(v + 1, p.x - side.x * half, p.y - side.y * half, p.z - side.z * half);
@@ -357,14 +369,18 @@ export function createPuttView() {
 
   return {
     group,
-    show(path: Path, cup: { at: Vector3; up: Vector3; radius: number } | null) {
+    show(path: Path, cup: { at: Vector3; up: Vector3; radius: number } | null, eye: Vector3, globe: Globe) {
       group.visible = true;
       stripMat.color.copy(cup ? gold : plain);
       ringMat.color.copy(cup ? gold : plain);
-      ring.visible = path.whole;
       let n = 0;
+      let cut = false;
       for (let i = 1; i + 1 < path.count; i++) {
         const a = path.points[i];
+        if (!seen(eye, path.points[i + 1], globe)) {
+          cut = true;
+          break;
+        }
         along.subVectors(path.points[i + 1], a);
         side.crossVectors(along, path.ups[i]).normalize();
         end.copy(a).addScaledVector(along, PUTT.dash);
@@ -376,6 +392,7 @@ export function createPuttView() {
       at.needsUpdate = true;
       strip.geometry.setDrawRange(0, 6 * n);
       ring.position.copy(cup ? cup.at : path.end);
+      ring.visible = path.whole && !cut && seen(eye, ring.position, globe);
       ring.quaternion.setFromUnitVectors(Y, cup ? cup.up : path.up);
       ring.scale.setScalar(cup ? Math.max(1, cup.radius / THROW.ring) : 1);
     },

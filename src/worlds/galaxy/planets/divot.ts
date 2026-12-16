@@ -12,6 +12,7 @@ import { DIVOT, PEBBLES, WICK } from "../layout";
 
 const C = DIVOT.center;
 const R = DIVOT.radius;
+const GLOBE = { center: C, radius: R };
 export const TEE = facing(C, WICK.center, 0.2);
 export const HOME = dir(-0.735, -0.276, 0.619);
 const EAST = perpendicular(TEE);
@@ -394,7 +395,7 @@ export const divot: Planet = {
     const rollWatch = { at: mesh.position, ahead: ball.velocity };
     const aimWatch = { at: mesh.position, ahead: heading };
     b.watch(() => (rolling ? rollWatch : shown ? aimWatch : null));
-    const drawLine = () => {
+    const drawLine = (eye: Vector3) => {
       if (sinking >= 0 || back >= 0 || ball.velocity.lengthSq() > LINE.slow ** 2 || !ready()) return hideLine();
       const started = performance.now();
       launch(HIT.spin, b.character.heading(heading), shot);
@@ -403,7 +404,7 @@ export const divot: Planet = {
       const path = putt.path;
       if (path) {
         const cup = putt.cup >= 0 ? cupSpot(putt.cup) : null;
-        line.show(path, cup && { at: cup.at.addScaledVector(cup.up, 0.03), up: cup.up, radius: LINE.hole });
+        line.show(path, cup && { at: cup.at.addScaledVector(cup.up, 0.03), up: cup.up, radius: LINE.hole }, eye, GLOBE);
       } else line.hide();
       shown = !!path;
       const ms = performance.now() - started;
@@ -416,7 +417,7 @@ export const divot: Planet = {
     };
     const to = new Vector3();
     const UP = new Vector3(0, 1, 0);
-    b.frame((dt, t) => {
+    b.frame((dt, t, eye) => {
       for (const x of motes) {
         const k = b.reduced ? x.phase : (x.phase + t / CUE.fall) % 1;
         x.m.visible = !sunk[CUPS.length];
@@ -451,7 +452,7 @@ export const divot: Planet = {
       });
       if (sinking >= 0) mesh.scale.setScalar(Math.max(0.01, 1 - sinking * 2));
       else mesh.scale.setScalar(1);
-      drawLine();
+      drawLine(eye);
     });
     const lineStatus = () => {
       const path = shown ? putt.path : null;
