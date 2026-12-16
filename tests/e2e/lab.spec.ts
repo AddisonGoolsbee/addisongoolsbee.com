@@ -115,6 +115,33 @@ test("the lab paints a room, holds still under a free mouse, and turns 1:1 once 
   await expect(page.getByTestId("lab-hint")).toHaveCount(0);
 });
 
+test("the Station door's name sits under the pointer and fully on screen at three window sizes", async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));
+  });
+  await open(page);
+  const tag = page.getByTestId("interact-label");
+  for (const [width, height] of [[1920, 1080], [1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => {
+      window.__lab.stand(3.9, 6.6);
+      window.__lab.facePoint(4.15, 1.2, 7.9);
+    });
+    await page.mouse.move(width / 2 + 1, height / 2);
+    await page.mouse.move(width / 2, height / 2);
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "station-door");
+    await expect(tag).toHaveText("Station");
+    await expect(tag).toHaveCSS("opacity", "1");
+    await expect.poll(async () => {
+      const b = (await tag.boundingBox())!;
+      return Math.max(Math.abs(b.x + b.width / 2 - width / 2), Math.abs(b.y - (height / 2 + 18)));
+    }, { message: `${width}x${height} under the pointer` }).toBeLessThan(2);
+    const box = (await tag.boundingBox())!;
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${width}x${height} on screen`).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`lab-station-${width}x${height}.png`) });
+  }
+});
+
 test("the Station door swings open as you pull it, and the view holds still while you do", async ({ page }) => {
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = () => Promise.reject(new Error("the mouse stays free in this test"));

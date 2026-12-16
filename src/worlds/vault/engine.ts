@@ -1123,6 +1123,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     wheel: () => door.wheel.localToWorld(new THREE.Vector3(0, 0.8, 0.25)),
     door: () => door.wheel.localToWorld(new THREE.Vector3(0.8, 0, 0.25)),
     lever: () => tube.lever.localToWorld(new THREE.Vector3(0.03, 0.22, 0)),
+    plaque: () => center(ante.plaque),
     hammer: () => center(hammerGroup),
     chart: () => center(finds.chart),
     ...clapRings.points,

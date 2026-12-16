@@ -571,6 +571,44 @@ test.describe("vault", () => {
   });
 });
 
+test("with the pointer locked, the plaque and the dial name themselves under the crosshair within reach, and not from across the antechamber", async ({ page }) => {
+  test.slow();
+  await openVault(page);
+  await landed(page);
+  await page.mouse.click(640, 400);
+  await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
+  const tag = page.getByTestId("interact-label");
+  const look = async (x: number, z: number, id: string) => {
+    await hooks(page, (v, a: { x: number; z: number; id: string }) => {
+      v.teleport(a.x, a.z, 0);
+      v.facePoint(...v.point(a.id));
+    }, { x, z, id });
+  };
+  const plaque = await hooks(page, (v) => v.point("plaque"));
+  for (const [id, x, z] of [["plaque", plaque[0] - 0.8, plaque[2] + 2], ["dial", 0.2, -4.1]] as const) {
+    await look(x, z, id);
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", id);
+    await expect(tag).toHaveText(id === "dial" ? "Dial" : "Plaque");
+    await expect(tag).toHaveCSS("opacity", "1");
+  }
+  await look(1.0, -2.0, "plaque");
+  await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "");
+  await expect(tag).toHaveCSS("opacity", "0");
+  for (const [width, height] of [[1920, 1080], [1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await look(plaque[0] - 0.8, plaque[2] + 2, "plaque");
+    await expect(page.getByTestId("interact")).toHaveAttribute("data-hover", "plaque");
+    await expect(tag).toHaveCSS("opacity", "1");
+    await expect.poll(async () => {
+      const b = (await tag.boundingBox())!;
+      return Math.max(Math.abs(b.x + b.width / 2 - width / 2), Math.abs(b.y - (height / 2 + 18)));
+    }, { message: `${width}x${height} under the crosshair` }).toBeLessThan(2);
+    const box = (await tag.boundingBox())!;
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${width}x${height} on screen`).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`vault-plaque-${width}x${height}.png`) });
+  }
+});
+
 test.describe("vault on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
