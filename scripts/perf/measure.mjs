@@ -94,6 +94,48 @@ async function metrics(s, gc = true) {
   };
 }
 
+async function trace(s, secs) {
+  const done = new Promise((r) => s.cdp.once("Tracing.tracingComplete", r));
+  await s.cdp.send("Tracing.start", {
+    transferMode: "ReturnAsStream",
+    traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-devtools.timeline.stack", "gpu", "cc", "viz", "toplevel"] },
+  });
+  await sleep(secs * 1000);
+  await s.cdp.send("Tracing.end");
+  const { stream } = await done;
+  let text = "";
+  for (;;) {
+    const { data, eof, base64Encoded } = await s.cdp.send("IO.read", { handle: stream });
+    text += base64Encoded ? Buffer.from(data, "base64").toString() : data;
+    if (eof) break;
+  }
+  await s.cdp.send("IO.close", { handle: stream });
+  const events = JSON.parse(text).traceEvents ?? JSON.parse(text);
+  const main = new Map();
+  for (const e of events) if (e.name === "TracingStartedInBrowser") for (const f of e.args?.data?.frames ?? []) if (!f.parent) main.set(f.processId, true);
+  const byName = new Map();
+  const forced = new Map();
+  for (const e of events) {
+    if (e.ph !== "X" || !e.dur) continue;
+    const k = `${e.name}${main.has(e.pid) ? "" : ` [pid ${e.pid}]`}`;
+    byName.set(k, (byName.get(k) ?? 0) + e.dur / 1000);
+  }
+  for (const e of events) {
+    const st = e.args?.beginData?.stackTrace ?? e.args?.data?.stackTrace;
+    if (!st?.length || !["Layout", "UpdateLayoutTree"].includes(e.name)) continue;
+    const top = st[0];
+    const k = `${e.name} from ${top.functionName || "(anon)"} ${String(top.url).split("/").pop()}:${top.lineNumber + 1}`;
+    const ms = (e.dur ?? 0) / 1000;
+    const was = forced.get(k) ?? [0, 0];
+    forced.set(k, [was[0] + 1, was[1] + ms]);
+  }
+  const perSec = (ms) => +(ms / secs).toFixed(1);
+  return {
+    byName: [...byName.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, ms]) => [k, perSec(ms)]),
+    forced: [...forced.entries()].sort((a, b) => b[1][1] - a[1][1]).slice(0, 15).map(([k, [n, ms]]) => [k, +(n / secs).toFixed(1), perSec(ms)]),
+  };
+}
+
 function selfTimes(profile) {
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
   const self = new Map();
@@ -105,6 +147,13 @@ function selfTimes(profile) {
     self.set(key, (self.get(key) ?? 0) + (dts[i + 1] ?? 0) / 1000);
   }
   return [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, ms]) => [k, Math.round(ms)]);
+}
+
+async function clapTrace(s) {
+  const clap = clapFor(s.page, 5);
+  const t = await trace(s, 4);
+  await clap;
+  return t;
 }
 
 async function center(page) {
@@ -200,6 +249,12 @@ const run = {
     await window_(s, "diag clapping 30s", 30, () => clapFor(s.page, 30));
     await window_(s, "diag after clapping", 10);
     await window_(s, "diag after clapping 2", 10);
+    if (process.env.PERF_TRACE === "1") {
+      const t = await trace(s, 4);
+      writeFileSync(join(out, "trace-after-clapping.json"), JSON.stringify(t, null, 2));
+      const c = await clapTrace(s);
+      writeFileSync(join(out, "trace-clapping.json"), JSON.stringify(c, null, 2));
+    }
     await s.context.close();
   },
   async idle() {
