@@ -32,7 +32,7 @@ export const targetOf = (d: Destination): Target =>
   d.id === "ring" && trophyCount() > 0 ? { href: "/trophies", title: "Trophy room", edge: "home-hall" } : { href: d.href, title: d.title, edge: `home-${d.id}` };
 
 export const DESTINATION_KEY: Record<DestinationId, Key> = { moon: "moon", ring: "projects", berry: "arcade" };
-export const unlocked = (id: DestinationId) => keys().has(DESTINATION_KEY[id]) || (id === "berry" && ARCADE_OPEN);
+export const unlocked = (id: DestinationId) => keys().has(DESTINATION_KEY[id]) || (id === "berry" && ARCADE_OPEN) || (id === "ring" && trophyCount() > 0);
 
 export interface Body {
   el: HTMLElement;
