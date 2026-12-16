@@ -1,6 +1,7 @@
 import { quantumStart } from "../../engine/audio/oscillator";
 import { createWorldAudio, type Ear, type XYZ } from "../../engine/audio";
 import { sfx } from "../../engine/sound";
+import { decoded } from "../../engine/sound/decoded";
 import { heard } from "../../features/jukebox/songs";
 
 export type Sound = ReturnType<typeof createSound>;
@@ -9,7 +10,13 @@ export type Surface = "dust" | "stone" | "metal" | "wood" | "moonlet" | "rung";
 export const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
 export const LEVEL = 0.22;
 export const TUNE = { steps: [0, 2, 4, 5, 6, 7], gap: 0.16, root: 196, db: 6.7 };
-const STEP: Record<Surface, number> = { dust: 21.3, stone: 22.7, metal: 21, wood: 21.3, moonlet: 21.7, rung: 25.4 };
+const STEP: Record<Surface, number> = { dust: 0, stone: 9.2, metal: 4.8, wood: 6.9, moonlet: 21.7, rung: 25.4 };
+const STEPS: Partial<Record<Surface, { url: string; piece: number }>> = {
+  dust: { url: "/sounds/sfx/steps-dust.mp3", piece: 0.3 },
+  stone: { url: "/sounds/sfx/steps-stone.mp3", piece: 0.11 },
+  metal: { url: "/sounds/sfx/steps-metal.mp3", piece: 0.35 },
+  wood: { url: "/sounds/sfx/steps-wood.mp3", piece: 0.25 },
+};
 
 export function createSound() {
   let ctx: AudioContext | null = null;
@@ -29,6 +36,7 @@ export function createSound() {
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    for (const rec of Object.values(STEPS)) void decoded(rec.url);
   };
 
   const out = (at?: XYZ, db = 0) => {
@@ -87,30 +95,33 @@ export function createSound() {
     o.stop(t + decay + 0.05);
   };
 
+  const recorded = (surface: Surface, v: number, p: number, pan: number) => {
+    const rec = STEPS[surface]!;
+    const asked = performance.now();
+    void decoded(rec.url).then((b) => {
+      const o = out(undefined, STEP[surface]);
+      if (!ctx || !o || performance.now() - asked > 250) return;
+      const t = ctx.currentTime + 0.005;
+      const src = ctx.createBufferSource();
+      src.buffer = b;
+      src.playbackRate.value = p;
+      const g = ctx.createGain();
+      g.gain.value = v;
+      const pn = ctx.createStereoPanner();
+      pn.pan.value = pan;
+      src.connect(g).connect(pn).connect(o);
+      src.start(t, Math.floor(Math.random() * Math.floor(b.duration / rec.piece + 1e-6)) * rec.piece, rec.piece);
+    });
+  };
+
   const step = (surface: Surface, side: number, pace: number) => {
-    const o = out(undefined, STEP[surface]);
     const k = 0.75 + 0.25 * Math.min(1, pace);
     const v = k * rand(0.8, 1.1);
     const pan = side * 0.12;
     const p = rand(0.94, 1.06) * (side > 0 ? 1 : 0.97);
-    if (surface === "dust") {
-      tone(o, "sine", 95 * p, 55 * p, 0.09 * v, 0.07);
-      const grains = 3 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < grains; i++) burst(o, "bandpass", rand(1600, 3400), 2.2, rand(0.035, 0.06) * v, rand(0.018, 0.035), undefined, 0.008 + i * rand(0.012, 0.022), pan);
-      burst(o, "lowpass", 900 * p, 0.6, 0.05 * v, 0.06, 400, 0, pan);
-    } else if (surface === "stone") {
-      tone(o, "sine", 150 * p, 90 * p, 0.08 * v, 0.05);
-      burst(o, "bandpass", 2600 * p, 3, 0.06 * v, 0.02, undefined, 0, pan);
-      burst(o, "bandpass", rand(3500, 5000), 2, 0.03 * v, 0.015, undefined, 0.02, pan);
-    } else if (surface === "metal") {
-      tone(o, "sine", 120 * p, 70 * p, 0.08 * v, 0.06);
-      tone(o, "sine", 540 * p, 530 * p, 0.03 * v, 0.16);
-      tone(o, "sine", 1490 * p, 1470 * p, 0.012 * v, 0.09);
-      burst(o, "highpass", 3000, 0.7, 0.025 * v, 0.02, undefined, 0, pan);
-    } else if (surface === "wood") {
-      tone(o, "sine", 210 * p, 150 * p, 0.09 * v, 0.07);
-      burst(o, "bandpass", 850 * p, 4, 0.06 * v, 0.05, undefined, 0, pan);
-    } else if (surface === "moonlet") {
+    if (STEPS[surface]) return recorded(surface, v, p, pan);
+    const o = out(undefined, STEP[surface]);
+    if (surface === "moonlet") {
       const f = 196 * Math.pow(2, SCALE[Math.floor(Math.random() * 5) + 2] / 12);
       tone(o, "sine", 110 * p, 60 * p, 0.06 * v, 0.06);
       tone(o, "sine", f * 2, f * 2, 0.025 * v, 0.35);

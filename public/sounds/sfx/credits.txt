@@ -23,3 +23,7 @@ card-thud.mp3     impactGeneric_light_000 from "Impact Sounds" by Kenney, https:
 card-place.mp3    card-place-1 from "Casino Audio" by Kenney, https://kenney.nl/assets/casino-audio
 cardboard-rip.mp3 "quick-rip-tear-cardboard-box.wav" by newagesoup, https://freesound.org/s/364739/
 whoosh.mp3        "Whoosh stereo light (transition)" by xkeril, https://freesound.org/s/701104/
+steps-dust.mp3    footstep_snow_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+steps-stone.mp3   footstep_concrete_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+steps-wood.mp3    footstep_wood_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+steps-metal.mp3   impactPlate_light_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
