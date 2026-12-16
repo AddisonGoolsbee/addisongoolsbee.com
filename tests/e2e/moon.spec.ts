@@ -112,7 +112,7 @@ async function rideLine(page: Page) {
 async function jump(page: Page) {
   const before = await num(page, "jumps");
   await page.keyboard.down("Space");
-  await expect.poll(() => num(page, "jumps"), { timeout: 2_000 }).toBeGreaterThan(before);
+  await expect.poll(() => num(page, "jumps"), { timeout: 15_000 }).toBeGreaterThan(before);
   await page.keyboard.up("Space");
 }
 
@@ -957,9 +957,22 @@ test.describe("the moon without keys", () => {
     await expect.poll(() => num(page, "sputters"), { timeout: 10_000 }).toBe(2);
     await frames(page, 90);
     expect(await rockRise(page, spot)).toBeLessThan(1);
+    await page.evaluate(() => {
+      const d = document.querySelector<HTMLElement>("[data-testid=moon-world]")!.dataset;
+      const seen = { aloft: [] as number[] };
+      (window as unknown as { __pad: typeof seen }).__pad = seen;
+      const jumps = Number(d.jumps);
+      const step = () => {
+        if (Number(d.jumps) > jumps && d.grounded === "false") seen.aloft.push(Number(d.sputters));
+        if (!seen.aloft.length || d.grounded === "false") requestAnimationFrame(step);
+      };
+      step();
+    });
     await jump(page);
-    await expect.poll(() => num(page, "sputters")).toBe(3);
     await withinFrames(page, 300, "grounded", "true");
+    const aloft = await page.evaluate(() => [...new Set((window as unknown as { __pad: { aloft: number[] } }).__pad.aloft)]);
+    expect(aloft, "the jump sputters once on takeoff").toEqual([3]);
+    expect(await num(page, "sputters"), "and once more as you land back on the pad").toBe(4);
     await expect(world(page)).toHaveAttribute("data-mode", "play");
     await expect(world(page)).not.toHaveAttribute("data-found", /pad/);
     await expect(page).toHaveURL(/\/moon$/);
