@@ -14,7 +14,7 @@ import { pocket } from "../../pocket";
 import { showSecretMessage } from "../../utils/message";
 import type { Use } from "../../pocket/types";
 import { TUBE_PLACE } from "../../pocket/vaultArchive";
-import { buildAntechamber, flicker } from "./antechamber";
+import { buildAntechamber, flicker, plaqueSymbols } from "./antechamber";
 import { createLooseCrates } from "./crates";
 import { buildArchive } from "./archive";
 import { VaultAudio } from "./audio";
@@ -107,11 +107,13 @@ const saveSpot = (spot: Spot | null) => {
 type V3 = [number, number, number];
 
 const SHAFT_CROSS = 2.9;
+const PLAQUE_ASSIST = 0.45;
 
 export interface VaultTest {
   teleport(x: number, z: number, yaw: number, pitch?: number): void;
   facePoint(x: number, y: number, z: number): void;
   point(id: string): V3;
+  plaqueSymbols(): [number, number, number, number][];
   doorSpot(route: string): Spot;
   shaftSpot(): Spot;
   where(): { x: number; y: number; z: number; yaw: number };
@@ -642,7 +644,7 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
       enabled: () => door.free && !door.open,
       grip: turn(new THREE.Vector3(0, -1, 0), hinge, (a) => door.swing(a)),
     },
-    { id: "plaque", label: "Plaque", object: ante.plaque },
+    { id: "plaque", label: "Plaque", object: ante.plaque, assist: PLAQUE_ASSIST, nameUnder: true },
     ...clapRings.targets,
     {
       id: "hammer",
@@ -1158,6 +1160,13 @@ export function* buildVault(ctx: PlaceContext, cold: Cold | null): Generator<unk
     },
     point(id: string): V3 {
       return points[id]().toArray() as V3;
+    },
+    plaqueSymbols() {
+      ante.plaque.updateWorldMatrix(true, false);
+      return plaqueSymbols().map(([x0, y0, x1, y1]) => {
+        const ndc = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => ante.plaque.localToWorld(new THREE.Vector3(x, y, 0)).project(camera));
+        return [Math.min(...ndc.map((p) => p.x)), Math.min(...ndc.map((p) => p.y)), Math.max(...ndc.map((p) => p.x)), Math.max(...ndc.map((p) => p.y))];
+      });
     },
     doorSpot(route: string) {
       const i = archiveVersions.findIndex((v) => v.route === route);

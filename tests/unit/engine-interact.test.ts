@@ -75,6 +75,38 @@ describe("interact", () => {
     expect(at(label(ahead.root))).toEqual([SIZE / 2, SIZE / 2 + 18]);
   });
 
+  it("puts a direct name under the thing when the target asks for it, as the view camera sees it", () => {
+    const view = new PerspectiveCamera(70, 1, 0.05, 100);
+    view.position.set(0, 0, 5);
+    view.updateMatrixWorld();
+    const { root, interact, crate } = scene({ view }, new Vector3(0, 0, -2));
+    interact.register({ id: "plaque", label: "Plaque", object: crate, nameUnder: true });
+    interact.update();
+    expect(interact.hovered?.id).toBe("plaque");
+    const at = (el: HTMLElement) => el.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+    const centre = crate.position.clone().project(view);
+    const bottom = crate.position.clone().add(new Vector3(0, -0.15, 0)).project(view);
+    const [x, y] = at(label(root));
+    expect(x).toBeCloseTo(((centre.x + 1) / 2) * SIZE, 0);
+    expect(y).toBeGreaterThan(((1 - bottom.y) / 2) * SIZE);
+    expect(y).toBeLessThan(((1 - bottom.y) / 2) * SIZE + 12);
+    expect(y).not.toBe(SIZE / 2 + 18);
+    expect(label(root).style.transform).toContain("translate(-50%, 0)");
+  });
+
+  it("puts that name above the thing instead when its bottom edge is below the screen and its top has room", () => {
+    const { root, interact, crate, camera } = scene({}, new Vector3(0, -2.9, -2));
+    crate.scale.set(1, 20, 1);
+    crate.updateMatrixWorld();
+    interact.register({ id: "plaque", label: "Plaque", object: crate, nameUnder: true });
+    interact.update();
+    expect(interact.hovered?.id).toBe("plaque");
+    const top = new Vector3(0, 0.1, -1.85).project(camera);
+    const [, y] = label(root).style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+    expect(label(root).style.transform).toContain("translate(-50%, -100%)");
+    expect(y).toBeCloseTo(((1 - top.y) / 2) * SIZE - 6, 0);
+  });
+
   it("shows only the plain name under the crosshair, and a click acts on release over the same thing", () => {
     const { root, interact, crate, surface, camera } = scene();
     const acted: string[] = [];
