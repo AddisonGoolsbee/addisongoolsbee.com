@@ -210,7 +210,6 @@ export const RAMPS = {
   snow: [rgb("cream"), rgb("starlight"), mix(rgb("starlight"), rgb("dusk"), 0.35)] as Ramp,
   silver: of("moonlit-hi", "moonlit-lo", "muted"),
   violet: [mix(rgb("portal"), rgb("cream"), 0.55), mix(rgb("portal"), rgb("cream"), 0.15), rgb("plum-deep")] as Ramp,
-  turquoise: [rgb("lagoon"), rgb("turquoise"), rgb("turquoise-deep")] as Ramp,
 } satisfies Record<string, Ramp>;
 
 export type RampId = keyof typeof RAMPS;
