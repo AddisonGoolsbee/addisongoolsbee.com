@@ -14,7 +14,7 @@ import JuggleCounters from "../features/juggle/Counters";
 
 const ClapSkins = lazy(() => import("../features/clapskins/ClapSkins"));
 
-export const PRESS_MS = 60;
+const PRESS_MS = 60;
 
 interface HighFiveButtonProps {
   key: string;
