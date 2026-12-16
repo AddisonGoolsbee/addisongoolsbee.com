@@ -6,6 +6,7 @@ import { palette, type PaletteName } from "../../palette";
 import { pouchCorner } from "../../pocket/live";
 import { hideMessage } from "../../utils/message";
 import { FoldCorner } from "./FoldCorner";
+import { inked } from "./ink";
 import type { Opening } from "./LetterView";
 import { HUSH, planetFacets, POSTCARD_TEXT, ringBand } from "./postcard";
 import css from "./letter.css?inline";
@@ -167,20 +168,23 @@ export function showPostcard(opening: Opening, closed: () => void) {
   host = document.createElement("div");
   host.dataset.testid = "neighbor-postcards";
   document.body.append(host);
+  const ready = inked();
   dispose = render(
     () => (
       <>
         <style>{css}</style>
-        <View
-          opening={opening}
-          close={() => {
-            dispose?.();
-            host?.remove();
-            host = null;
-            dispose = null;
-            closed();
-          }}
-        />
+        <Show when={ready()}>
+          <View
+            opening={opening}
+            close={() => {
+              dispose?.();
+              host?.remove();
+              host = null;
+              dispose = null;
+              closed();
+            }}
+          />
+        </Show>
       </>
     ),
     host,

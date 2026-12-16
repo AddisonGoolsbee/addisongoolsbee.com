@@ -6,6 +6,7 @@ import { pouchCorner } from "../../pocket/live";
 import { hideMessage } from "../../utils/message";
 import { FoldCorner } from "./FoldCorner";
 import type { Letter } from "./ids";
+import { inked } from "./ink";
 import { LETTER_TEXT, type Block } from "./letters";
 import css from "./letter.css?inline";
 
@@ -243,11 +244,12 @@ export function showLetter(letter: Letter, opening: Opening, closed: () => void)
   host = document.createElement("div");
   host.dataset.testid = "neighbor-letters";
   document.body.append(host);
+  const ready = inked();
   render(
     () => (
       <>
         <style>{css}</style>
-        <Show when={queue()[0]} keyed>
+        <Show when={ready() && queue()[0]} keyed>
           {(top) => <View letter={top.letter} opening={top.opening} close={() => {
                 setQueue((q) => q.slice(1));
                 top.closed();
