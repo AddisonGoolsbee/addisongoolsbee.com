@@ -78,8 +78,7 @@ export const FINDS: Find[] = [
   { item: "chart-right", world: "station" },
 ];
 
-export const PAYOFF = "pocket-universe";
-export const DEEPER = "all-the-way-down";
+export { DEEPER, PAYOFF } from "./payoff";
 
 export const chain: Defs = { items, unlocks, places, uses };
 

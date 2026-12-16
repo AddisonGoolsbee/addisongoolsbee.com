@@ -50,7 +50,7 @@ export function shortcuts(length: () => number) {
       found("redo");
     } else if (k === "s" && !e.shiftKey) {
       e.preventDefault();
-      showSecretMessage("Saved. Not that there was anything to save.", 3000, ["shortcut-save"]);
+      showSecretMessage("Saved. Not that there was anything to save.", 3000);
       found("save");
     } else if (k === "b" && !e.shiftKey) {
       e.preventDefault();

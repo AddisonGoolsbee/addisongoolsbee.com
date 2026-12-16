@@ -72,10 +72,12 @@ const recordToasts = (page: Page) =>
       if (t && seen.at(-1) !== t) seen.push(t);
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
-const toasted = (page: Page, name: string) =>
-  expect
-    .poll(() => page.evaluate((n) => (window as unknown as { __toasts: string[] }).__toasts.some((t) => t.split(", ").includes(n)), name), { message: `no pocket line for ${name}`, timeout: 10_000 })
-    .toBe(true);
+const toasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
+const saidOnly = async (page: Page, line: string, name: string) => {
+  await expect.poll(() => toasts(page), { message: `never said "${line}"`, timeout: 10_000 }).toContain(line);
+  await page.waitForTimeout(1500);
+  expect(await toasts(page), `the find named itself: ${name}`).not.toContain(name);
+};
 
 test.use({ allowExternalRequests: true });
 
@@ -420,8 +422,11 @@ test.describe("from Addison's notes", () => {
     await say(page, await lit());
     await expect(page.getByTestId("page-blink")).toHaveAttribute("data-lit", "1");
     await expect(page.getByTestId("page-blink")).not.toHaveAttribute("data-lit", "1");
+    const heard = (await toasts(page)).length;
     await say(page, word("page-5"));
-    await toasted(page, "Blinking");
+    await expect.poll(async () => (await toasts(page)).length).toBeGreaterThan(heard);
+    await page.waitForTimeout(1500);
+    expect(await toasts(page)).not.toContain("Blinking");
     const count = (await page.getByTestId("page-count").textContent())!.split("…")[1];
     const counted = count.trim().split(/\s{3}/).map((w) => w.split(" ").map((n) => String.fromCharCode(96 + Number(n))).join("")).join(" ");
     expect(normalize(counted)).toBe(normalize(word("page-6")));
@@ -621,14 +626,14 @@ test.describe("from Addison's notes", () => {
     await expect.poll(width).toBeGreaterThan(full * 0.95);
   });
 
-  test("the moon and shrink ray words still put their finds' lines up, though their sentences use the same words", async ({ page }) => {
+  test("the moon and shrink ray words say their own lines and never their finds' names", async ({ page }) => {
     await recordToasts(page);
     await openHome(page);
     await waitForEntrance(page);
     await say(page, word("moon"));
-    await toasted(page, "The Moon");
+    await saidOnly(page, "The moon noticed.", "The Moon");
     await say(page, word("steal-moon"));
-    await toasted(page, "Shrink Ray");
+    await saidOnly(page, "Shrink ray fired. The moon is yours now.", "Shrink Ray");
   });
 
   test("the spectrogram word brings the blob to the party", async ({ page }) => {

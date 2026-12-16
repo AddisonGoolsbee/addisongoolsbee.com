@@ -1,6 +1,5 @@
 import { createEffect, createResource, lazy, Show } from "solid-js";
 import { pocket } from "..";
-import { queueFinds } from "../../utils/message";
 import { loadChain, opened, reveals, setPulse, setReveals, setUniverse, snapshot, universe } from "../live";
 import Effects from "./Effects";
 import css from "./layer.css?inline";
@@ -24,16 +23,10 @@ export default function Layer() {
     if (!m || !ids.length) return;
     setReveals([]);
     if (ids.includes(m.PAYOFF)) setUniverse(true);
-    const finds = ids.filter((id) => id !== m.PAYOFF).flatMap((id) => {
-      const name = pocket.item(id)?.name;
-      return name ? [{ id, name }] : [];
-    });
-    if (!finds.length) return;
+    if (!ids.some((id) => id !== m.PAYOFF && pocket.item(id))) return;
     sounds.reveal();
     setPulse((p) => p + 1);
-    queueFinds(finds, 2200);
   });
-
 
   return (
     <div class="pk-layer" ref={setStageHost}>
