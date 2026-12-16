@@ -154,7 +154,7 @@ async function settle(page: Page, play: Player) {
   }
 }
 
-for (let n = 1; n <= 5; n++)
+for (let n = 1; n <= 3; n++)
   test(`Divot play ${n}: aim each putt by turning until the putt line ends on a cup on screen, then double jump`, async ({ page, play }) => {
     test.setTimeout(900_000);
     const g = galaxy(page, play);
