@@ -37,5 +37,11 @@ export const RECORDINGS: Record<string, Recording> = {
   "backstage.latch": { url: "/sounds/sfx/latch.mp3", gain: 0.43, rule: ONE, rate: (_o, r) => near(r, 0.03) },
   "backstage.creak": { url: "/sounds/sfx/creak.mp3", gain: 0.21, rule: ONE, rate: (_o, r) => near(r, 0.04) },
   "backstage.thud": { url: "/sounds/sfx/door-thud.mp3", gain: 0.23, rule: ONE, rate: (_o, r) => near(r, 0.03) },
+  "collapse.clack": { url: "/sounds/sfx/cord-click.mp3", gain: 0.71, rule: ONE, rate: (_o, r) => near(r, 0.03) },
+  "collapse.ping": { url: "/sounds/sfx/pin-tink.mp3", gain: 0.24, rule: { gap: 0.03, max: 2 }, rate: (_o, r) => near(r, 0.06) },
+  "collapse.thud": { url: "/sounds/sfx/card-thud.mp3", gain: 0.77, rule: { gap: 0.045, max: 4 }, rate: (_o, r) => near(r, 0.12) },
+  "collapse.tick": { url: "/sounds/sfx/card-place.mp3", gain: 0.28, rule: { gap: 0.028, max: 4 }, rate: (_o, r) => near(r, 0.08) },
+  "collapse.crack": { url: "/sounds/sfx/cardboard-rip.mp3", gain: 0.33, rule: { gap: 0.3, priority: 1 }, rate: (_o, r) => near(r, 0.04) },
+  "collapse.whoosh": { url: "/sounds/sfx/whoosh.mp3", gain: 0.34, rule: { gap: 0.5, priority: 1 }, rate: (_o, r) => near(r, 0.03) },
   "concert.his-clap": { url: "/sounds/sfx/hand-clap.mp3", gain: 0.85, rule: ONE, rate: (_o, r) => near(r, 0.03) },
 };

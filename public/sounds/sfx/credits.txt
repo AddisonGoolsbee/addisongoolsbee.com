@@ -17,3 +17,9 @@ door-thud.mp3     doorClose_2 from "RPG Audio" by Kenney, https://kenney.nl/asse
 wood-knock.mp3    impactWood_medium_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
 wood-tap.mp3      impactWood_light_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
 wood-thump.mp3    impactWood_heavy_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+cord-click.mp3    "Cord String Pull 3.wav" by killianm97, https://freesound.org/s/554238/
+pin-tink.mp3      impactMetal_light_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+card-thud.mp3     impactGeneric_light_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+card-place.mp3    card-place-1 from "Casino Audio" by Kenney, https://kenney.nl/assets/casino-audio
+cardboard-rip.mp3 "quick-rip-tear-cardboard-box.wav" by newagesoup, https://freesound.org/s/364739/
+whoosh.mp3        "Whoosh stereo light (transition)" by xkeril, https://freesound.org/s/701104/
