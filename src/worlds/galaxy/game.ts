@@ -469,6 +469,7 @@ export function* buildGalaxy(ctx: PlaceContext, cold: Cold | null): Generator<un
     runtime,
     look,
     camera,
+    scene,
     grabber,
     get mode() {
       return mode;

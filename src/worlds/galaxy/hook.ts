@@ -1,4 +1,4 @@
-import { Frustum, Matrix4, Vector3, type PerspectiveCamera } from "three";
+import { Frustum, InstancedMesh, Matrix4, Quaternion, Vector3, type Object3D, type PerspectiveCamera } from "three";
 import type { CharacterController, Grabber, MoveInput, Moves, World } from "../../engine/physics3d";
 import type { Look } from "../../engine/look";
 import type { EdgeId, Relative } from "../../engine/portals";
@@ -14,6 +14,7 @@ export interface HookOptions {
   runtime: Runtime;
   look: Look;
   camera: PerspectiveCamera;
+  scene: Object3D;
   grabber: Grabber;
   readonly mode: string;
   readonly throwLock: boolean;
@@ -210,6 +211,30 @@ export function createHook(o: HookOptions) {
       o.camera.updateMatrixWorld();
       return { frame: new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(o.camera.projectionMatrix, o.camera.matrixWorldInverse)).containsPoint(at), clear: sees(at) };
     },
+    named(name: string) {
+      o.scene.updateMatrixWorld(true);
+      const shown = (x: Object3D | null) => {
+        for (; x; x = x.parent) if (!x.visible) return false;
+        return true;
+      };
+      const found: Object3D[] = [];
+      o.scene.traverse((x) => x.name === name && found.push(x));
+      return found.map((x) => {
+        const body = (x.userData.body as { position: Vector3 } | undefined)?.position.toArray();
+        const parts =
+          x instanceof InstancedMesh
+            ? Array.from({ length: x.count }, (_, i) => {
+                const m = new Matrix4();
+                x.getMatrixAt(i, m);
+                const at = new Vector3();
+                const size = new Vector3();
+                m.premultiply(x.matrixWorld).decompose(at, new Quaternion(), size);
+                return { at: at.toArray(), size: size.x };
+              })
+            : x.children.filter((k) => k.name !== "outline").map((k) => ({ at: k.getWorldPosition(new Vector3()).toArray(), size: k.scale.x }));
+        return { at: x.getWorldPosition(new Vector3()).toArray(), shown: shown(x), body, parts };
+      });
+    },
     screen(p: number[]) {
       const q = new Vector3(p[0], p[1], p[2]).project(o.camera);
       return [((q.x + 1) / 2) * o.canvas.clientWidth, ((1 - q.y) / 2) * o.canvas.clientHeight, q.z];
@@ -237,6 +262,7 @@ export function createHook(o: HookOptions) {
       litIds: [...o.lit].sort().join(" "),
       glints: o.glints.size,
       deaths: o.deaths,
+      dying: runtime.dying,
       held: o.grabber.held?.name ?? "",
       throwLock: o.throwLock,
       gnome: r2(o.gnome),

@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, type BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, AdditiveBlending, RingGeometry, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
+import { BackSide, Box3, BoxGeometry, type BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, AdditiveBlending, RingGeometry, Quaternion, TubeGeometry, Vector2, Vector3 } from "three";
 import { TriMesh, box, capsule, zone, type Body } from "../../../engine/physics3d";
 import type { Jug } from "../../../engine/props/jug";
 import { HULL_PROFILE } from "../../../engine/props/jug/model";
@@ -116,7 +116,7 @@ export function stain(geometry: BufferGeometry, matrix?: Matrix4) {
   return geometry;
 }
 
-export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2 };
+export const WARN = { ahead: 3, step: 0.1, rings: 3, wide: 2.2, fly: 0.05, chord: 5, near: 12 };
 export const tideIn = (p: Vector3, t: number, reduced: boolean) => {
   const n = Math.round(WARN.ahead / WARN.step);
   for (let i = 0; i <= n; i++) {
@@ -277,11 +277,11 @@ function rail(b: Builder, angle: number) {
   return g;
 }
 
-export const MARK = { high: 11, scale: 3.4, spin: 0.5, bob: 0.3 };
+export const MARK = { high: 11, sea: 21, scale: 3.4, bob: 0.3 };
 const MARK_ROWS: [number, number][] = [[0, 0], ...HULL_PROFILE, [0.046, 0.53], [0.036, 0.537], [0, 0.537]];
 const MARK_TALL = MARK_ROWS[MARK_ROWS.length - 1][1] * MARK.scale;
 
-function jugMark(b: Builder, jug: Jug) {
+function jugMark(b: Builder, jug: Jug, high: number) {
   const geo = faceted(new LatheGeometry(MARK_ROWS.map(([r, y]) => new Vector2(r * MARK.scale, y * MARK.scale - MARK_TALL / 2)), 10));
   const mark = withOutline(new Mesh(geo, new MeshBasicMaterial({ color: color(DEFAULT_TINT) })));
   mark.name = "jug-mark";
@@ -289,14 +289,56 @@ function jugMark(b: Builder, jug: Jug) {
   mark.raycast = () => undefined;
   b.add(mark);
   const up = new Vector3();
-  const spin = new Quaternion();
-  b.frame((_dt, t) => {
+  const side = new Vector3();
+  b.frame((_dt, t, eye) => {
     b.world.gravityAt(jug.body.position, up).negate();
     mark.visible = !jug.body.held && up.lengthSq() > 0;
     if (!mark.visible) return;
     up.normalize();
-    mark.position.copy(jug.body.position).addScaledVector(up, MARK.high + (b.reduced ? 0 : Math.sin(t * 1.3) * MARK.bob));
-    mark.quaternion.setFromUnitVectors(Y, up).multiply(spin.setFromAxisAngle(Y, b.reduced ? 0 : t * MARK.spin));
+    mark.position.copy(jug.body.position).addScaledVector(up, high + (b.reduced ? 0 : Math.sin(t * 1.3) * MARK.bob));
+    side.copy(mark.position).sub(eye).normalize();
+    side.multiplyScalar(-side.dot(up)).add(up);
+    mark.quaternion.setFromUnitVectors(Y, side.lengthSq() > 1e-4 ? side.normalize() : up);
+  });
+}
+
+export const COLUMN = { from: 1, marks: 11, wide: 0.3, tall: 0.6, fall: 1.2, fade: 1, glow: 0.62 };
+
+function jugColumn(b: Builder, jug: Jug) {
+  const geo = faceted(new ConeGeometry(COLUMN.wide, COLUMN.tall, 4).rotateX(Math.PI));
+  const marks = new InstancedMesh(geo, b.kit.glow("seafoam"), COLUMN.marks);
+  marks.name = "jug-column";
+  marks.userData.body = jug.body;
+  marks.frustumCulled = false;
+  marks.raycast = () => undefined;
+  b.add(marks);
+  const halo = new Mesh(new IcosahedronGeometry(COLUMN.glow, 1), new MeshBasicMaterial({ color: color("seafoam"), transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false, side: BackSide }));
+  halo.name = "jug-glow";
+  halo.userData.body = jug.body;
+  halo.raycast = () => undefined;
+  b.add(halo);
+  const span = RISE - COLUMN.from;
+  const gap = span / COLUMN.marks;
+  const up = new Vector3();
+  const at = new Vector3();
+  const turn = new Quaternion();
+  const size = new Vector3();
+  const m = new Matrix4();
+  b.frame((_dt, t) => {
+    b.world.gravityAt(jug.body.position, up).negate();
+    marks.visible = halo.visible = !jug.body.held && up.lengthSq() > 0;
+    if (!marks.visible) return;
+    up.normalize();
+    halo.position.copy(jug.body.position);
+    turn.setFromUnitVectors(Y, up);
+    const slide = b.reduced ? 0 : t * COLUMN.fall;
+    for (let k = 0; k < COLUMN.marks; k++) {
+      const h = (((k * gap - slide) % span) + span) % span;
+      size.setScalar(Math.min(1, (h + gap / 2) / COLUMN.fade, (span - h) / COLUMN.fade));
+      at.copy(jug.body.position).addScaledVector(up, COLUMN.from + h);
+      marks.setMatrixAt(k, m.compose(at, turn, size));
+    }
+    marks.instanceMatrix.needsUpdate = true;
   });
 }
 
@@ -474,11 +516,12 @@ export const ewer: Planet = {
       b.add(withOutline(lip));
     }
 
-    const floaters = [ground(around(82, 130)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
-    for (const j of floaters) {
+    const floaters = [ground(around(82, 200)), SHELF_TOP].map((s, i) => b.jug(s, 0.45 + i * 0.2, true));
+    floaters.forEach((j, i) => {
       plume(b, j, RISE);
-      jugMark(b, j);
-    }
+      jugMark(b, j, i ? MARK.high : MARK.sea);
+      jugColumn(b, j);
+    });
     const g = new Vector3();
     const push = new Vector3();
     b.step(({ t }) => {
@@ -526,14 +569,68 @@ export const ewer: Planet = {
     let left = Infinity;
     const flat = new Quaternion();
     const Z = new Vector3(0, 0, 1);
+    const below = new Vector3();
+    const facing = new Vector3();
+    const path = new Vector3();
+    const last = new Vector3();
+    const vel = new Vector3();
+    const pull = new Vector3();
+    const chord = new Vector3();
+    const sea = new Vector3();
+    const flight = (t: number) => {
+      const c = b.character;
+      path.copy(c.feet);
+      last.copy(path);
+      vel.copy(c.body.velocity);
+      const n = Math.round(WARN.ahead / WARN.fly);
+      for (let i = 1; i <= n; i++) {
+        const dt = i * WARN.fly;
+        vel.addScaledVector(b.world.gravityAt(path, pull), WARN.fly);
+        path.addScaledVector(vel, WARN.fly);
+        const w = sloshAt(t + dt, b.reduced, sea);
+        const wet = path.distanceTo(w.center) < w.radius - SLOSH.sunk;
+        facing.copy(path).sub(C).normalize();
+        const solid = path.distanceTo(C) <= reach(facing);
+        if (i % WARN.chord && !wet && !solid) continue;
+        chord.copy(path).sub(last);
+        const len = chord.length();
+        const hit = len > 1e-6 ? b.world.raycast(last, chord.divideScalar(len), len, (x) => x !== c.body && x !== c.legs) : null;
+        last.copy(path);
+        if (hit) {
+          below.copy(hit.point);
+          facing.copy(hit.point).sub(C).normalize();
+          return dt + tideIn(hit.point, t + dt, b.reduced);
+        }
+        if (wet) {
+          facing.copy(path).sub(w.center).normalize();
+          below.copy(w.center).addScaledVector(facing, w.radius);
+          return dt;
+        }
+        if (solid) {
+          below.copy(ground(facing).at);
+          return dt + tideIn(below, t + dt, b.reduced);
+        }
+      }
+      return Infinity;
+    };
     b.frame((_dt, t) => {
-      const feet = b.character.feet;
-      left = feet.distanceTo(C) < EWER.radius + 3 ? tideIn(feet, t, b.reduced) : Infinity;
+      const c = b.character;
+      const feet = c.feet;
+      const air = !c.grounded;
+      left = Infinity;
+      if (feet.distanceTo(C) < EWER.radius + WARN.near) {
+        if (air) left = flight(t);
+        else {
+          below.copy(feet);
+          facing.copy(c.up);
+          left = tideIn(feet, t, b.reduced);
+        }
+      }
       warn.visible = left > 0 && left <= WARN.ahead;
       if (!warn.visible) return;
       const urge = 1 - left / WARN.ahead;
-      warn.position.copy(feet).addScaledVector(b.character.up, 0.06);
-      warn.quaternion.copy(flat.setFromUnitVectors(Z, b.character.up));
+      warn.position.copy(below).addScaledVector(facing, 0.06);
+      warn.quaternion.copy(flat.setFromUnitVectors(Z, facing));
       ripples.forEach((m, i) => {
         const k = ((b.reduced ? 0.5 : 0.9 + 1.6 * urge) * t + i / WARN.rings) % 1;
         m.scale.setScalar(0.4 + WARN.wide * k);

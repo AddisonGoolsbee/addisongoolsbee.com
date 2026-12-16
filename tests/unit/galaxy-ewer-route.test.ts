@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Mesh, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three";
+import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three";
 import { Look } from "../../src/engine/look";
 import { REACH } from "../../src/engine/reach";
 import { createRig } from "../../src/worlds/galaxy/rig";
-import { AXIS, SHELF_LAMP, SHELF_STEP, SHELF_TOP, SLOSH, around, ground, onHandle, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
+import { AXIS, COLUMN, RISE, SHELF_LAMP, SHELF_STEP, SHELF_TOP, SLOSH, around, ground, onHandle, sloshAt } from "../../src/worlds/galaxy/planets/ewer";
 import { EWER } from "../../src/worlds/galaxy/layout";
 import type { Spot } from "../../src/worlds/galaxy/kit/types";
 import { face, run, setup, stand, tick, wish, type S } from "./galaxy-c-kit";
@@ -12,16 +12,18 @@ const C = EWER.center;
 const H = 800;
 const FOV = 62;
 const MIN_PX = 20;
+const ARRIVAL_PITCH = (-20 * Math.PI) / 180;
 const JUG_TALL = 0.54;
 const px = (size: number, d: number) => (size * H) / (2 * Math.tan((FOV * Math.PI) / 360) * d);
 
-function look(s: S, spot: Spot, at?: Vector3) {
+function look(s: S, spot: Spot, at?: Vector3, pitch = 0) {
   stand(s, "ewer", spot, 0.3);
   if (at) face(s, at);
   run(s, 0.05);
   const cam = new PerspectiveCamera(FOV, 1280 / H, 0.05, 500);
   const view = new Look();
   view.yaw = s.character.yaw;
+  view.pitch = pitch;
   createRig(cam, s.character, s.world, view).update(1 / 60, { alpha: 1, fov: FOV, flying: false, sprinting: false, reduced: false, snap: true });
   cam.updateMatrixWorld(true);
   s.runtime.frame(1 / 60, cam.position);
@@ -59,6 +61,13 @@ const marks = (s: S) => {
   const out: Object3D[] = [];
   s.scene.traverse((o) => {
     if (o.name === "jug-mark") out.push(o);
+  });
+  return out;
+};
+const named = (s: S, name: string) => {
+  const out: Object3D[] = [];
+  s.scene.traverse((o) => {
+    if (o.name === name) out.push(o);
   });
   return out;
 };
@@ -143,7 +152,7 @@ describe("Ewer route", () => {
       for (const [k, jug] of all.entries()) {
         const mark = marks(s).find((m) => m.userData.body === jug.body);
         expect(mark, `a mark rides the column over jug ${k}`).toBeDefined();
-        const v = look(s, spot);
+        const v = look(s, spot, undefined, ARRIVAL_PITCH);
         const at = mark!.getWorldPosition(new Vector3());
         const d = v.eye.distanceTo(at);
         const size = px(mark!.userData.size, d);
@@ -169,6 +178,78 @@ describe("Ewer route", () => {
       expect(v.clear(top, jug.object), `near ${k ? "shelf" : "sea"} jug: in clear sight`).toBe(true);
       expect(px(JUG_TALL, d)).toBeGreaterThan(MIN_PX);
     }
+  });
+  it("runs a falling line of seafoam marks down every jug's ring column onto the jug, and a seafoam glow round the jug", () => {
+    const s = setup();
+    const all = jugs(s);
+    for (const at of [0.2, 1.7, 4.1]) {
+      run(s, at - s.runtime.t);
+      s.runtime.frame(1 / 60, new Vector3());
+      s.scene.updateMatrixWorld(true);
+      for (const [k, jug] of all.entries()) {
+        const col = named(s, "jug-column").find((o) => o.userData.body === jug.body) as InstancedMesh;
+        const glow = named(s, "jug-glow").find((o) => o.userData.body === jug.body)!;
+        expect(col.visible && glow.visible, `jug ${k} column and glow show`).toBe(true);
+        expect(glow.position.distanceTo(jug.body.position)).toBeLessThan(1e-6);
+        const up = s.world.gravityAt(jug.body.position).negate().normalize();
+        const m = new Matrix4();
+        const p = new Vector3();
+        const heights: number[] = [];
+        for (let i = 0; i < col.count; i++) {
+          col.getMatrixAt(i, m);
+          p.setFromMatrixPosition(m).sub(jug.body.position);
+          const along = p.dot(up);
+          expect(p.addScaledVector(up, -along).length(), `jug ${k} mark ${i} on the column`).toBeLessThan(1e-4);
+          heights.push(along);
+        }
+        heights.sort((a, b) => a - b);
+        const gaps = heights.slice(1).map((h, i) => h - heights[i]);
+        console.log(`ewer jug ${k} column at ${at} s: ${col.count} marks from ${heights[0].toFixed(1)} to ${heights[heights.length - 1].toFixed(1)} m, widest gap ${Math.max(...gaps).toFixed(2)} m`);
+        expect(col.count).toBe(COLUMN.marks);
+        expect(heights[0]).toBeGreaterThanOrEqual(COLUMN.from - 1e-6);
+        expect(heights[0]).toBeLessThan(COLUMN.from + (RISE - COLUMN.from) / COLUMN.marks + 1e-6);
+        expect(heights[heights.length - 1]).toBeLessThanOrEqual(RISE + 1e-6);
+        expect(Math.max(...gaps)).toBeLessThan(((RISE - COLUMN.from) / COLUMN.marks) * 1.01);
+      }
+    }
+  });
+  it("warns a jumper off the rim from take off: ripples show where they will meet the sea for the whole fall, at least 1 s before it takes them", () => {
+    let falls = 0;
+    let tries = 0;
+    for (const az of [0, 30, 120, 160, 225, 290, 320])
+      for (const sprint of [false, true])
+        for (const delay of [0, 2.5, 5, 7.5]) {
+          tries++;
+          const name = `az ${az}${sprint ? " sprinting" : ""} after ${delay} s`;
+          const s = setup();
+          run(s, delay);
+          stand(s, "ewer", ground(around(16, az)), 0.2);
+          const goal = ground(around(50, az)).at;
+          face(s, goal);
+          const warn = named(s, "ewer-tide-warn")[0];
+          let off = -1;
+          let warned = -1;
+          let died = -1;
+          const ripple = new Vector3();
+          for (let i = 0; i < 60 * 8 && died < 0; i++) {
+            tick(s, { ...wish(s, goal), run: sprint, jump: i > 5 && i < 20 });
+            s.runtime.frame(1 / 60, s.character.feet);
+            if (off < 0 && !s.character.grounded) off = s.runtime.t;
+            if (warned < 0 && warn.visible) warned = s.runtime.t;
+            if (warn.visible) ripple.copy(warn.position);
+            if (s.runtime.dying) died = s.runtime.t;
+          }
+          expect(died, `${name}: the sea takes the jumper`).toBeGreaterThan(0);
+          expect(warned, `${name}: ripples show`).toBeGreaterThan(0);
+          expect(died - warned, `${name}: warned in time`).toBeGreaterThanOrEqual(1);
+          expect(ripple.distanceTo(s.character.feet), `${name}: ripples where the sea takes them`).toBeLessThan(2.5);
+          if (died - off < 2.5) {
+            falls++;
+            expect(warned - off, `${name}: ripples from take off`).toBeLessThan(0.25);
+          }
+        }
+    console.log(`ewer rim jumps: ${falls} of ${tries} fall straight into the sea, every one warned from take off`);
+    expect(falls).toBeGreaterThan(tries / 3);
   });
   it("keeps a walker on the lid: walking straight off its edge anywhere but the handle and spout gaps runs into the lid rail, not the sea", () => {
     let tried = 0;

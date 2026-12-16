@@ -70,7 +70,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   const throwTargets: (ThrowTarget & { planet: string })[] = [];
   const pieces: (Piece & { finished: boolean })[] = [];
   const steps: { planet: string; fn: (f: Frame) => void }[] = [];
-  const frames: ((dt: number, t: number) => void)[] = [];
+  const frames: ((dt: number, t: number, eye: Vector3) => void)[] = [];
   const skies: ((on: boolean) => void)[] = [];
   let skyOn = false;
   const resets = new Map<string, (() => void)[]>();
@@ -526,7 +526,7 @@ export function* buildRuntime(o: RuntimeOptions) {
   offs.push(world.onStep(step));
 
   const frame = (dt: number, eye: Vector3) => {
-    for (const fn of frames) fn(dt, t);
+    for (const fn of frames) fn(dt, t, eye);
     cueView.show(cue?.pad ?? null, dt, t, eye, o.reduced);
     const spin = o.reduced ? 0 : 1;
     const feet = character.feet;
