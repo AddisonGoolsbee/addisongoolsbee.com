@@ -31,15 +31,23 @@ export interface Sample {
   t: number;
   opacity: number;
   line: Rect;
-  thing: Rect | null;
+  things: Record<string, Rect | null>;
+  docked: boolean | null;
   controls: Rect[];
   hud: Rect[];
 }
 
-export async function watchPlacement(page: Page, text: string, { corners = [], hud = [] }: { corners?: number[][]; hud?: string[] }) {
+const ring = (y: number, z: number, r: number) => Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2) * r, y + Math.sin((i / 16) * Math.PI * 2) * r, z]);
+
+// The station's outer hatch (COLLAR and the module behind it in src/worlds/station/exterior.ts) and the airlock's valve wheel (src/worlds/station/airlockView.ts).
+export const HATCH = [...ring(1.15, 8.7, 1.7), ...ring(1.15, 8.4, 1.7)];
+export const WHEEL = Array.from({ length: 16 }, (_, i) => [-1.33, 1.45 + Math.cos((i / 16) * Math.PI * 2) * 0.52, 2.5 + Math.sin((i / 16) * Math.PI * 2) * 0.52]);
+
+export async function watchPlacement(page: Page, text: string, { hook = "__galaxy", things = {}, hud = [] }: { hook?: string; things?: Record<string, number[][]>; hud?: string[] }) {
   await page.addInitScript(
-    ([text, corners, hud]) => {
-      const w = window as unknown as { __clear?: Sample[]; __galaxy?: { screen(p: number[]): number[] } };
+    ([text, hook, things, hud]) => {
+      type Hook = { screen(p: number[]): number[]; docked?(): boolean | null };
+      const w = window as unknown as { __clear?: Sample[] } & Record<string, Hook | undefined>;
       const samples: Sample[] = (w.__clear = []);
       const box = (e: Element): Rect => {
         const r = e.getBoundingClientRect();
@@ -60,24 +68,23 @@ export async function watchPlacement(page: Page, text: string, { corners = [], h
         if (!p) return;
         const opacity = shown(p);
         if (opacity < 0.05) return;
-        let thing: Rect | null = null;
-        if (corners.length) {
-          const g = w.__galaxy;
-          if (!g) return;
-          const xy = corners.map((c) => g.screen(c)).filter((q) => Math.abs(q[2]) <= 1);
-          if (xy.length) {
-            const xs = xy.map((q) => q[0]);
-            const ys = xy.map((q) => q[1]);
-            thing = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-          }
+        const names = Object.keys(things);
+        const g = w[hook];
+        if (names.length && !g) return;
+        const rects: Record<string, Rect | null> = {};
+        for (const name of names) {
+          const xy = things[name].map((c) => g!.screen(c)).filter((q) => Math.abs(q[2]) <= 1);
+          const xs = xy.map((q) => q[0]);
+          const ys = xy.map((q) => q[1]);
+          rects[name] = xy.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : null;
         }
         const controls = [...document.querySelectorAll("[data-testid=touch-stick], [data-testid=touch-controls] button")].filter((e) => shown(e) > 0.05).map(box);
         const huds = hud.flatMap((id) => [...document.querySelectorAll(`[data-testid=${id}]`)]).filter((e) => shown(e) > 0.05).map(box);
-        samples.push({ t: performance.now(), opacity, line: box(p), thing, controls, hud: huds });
+        samples.push({ t: performance.now(), opacity, line: box(p), things: rects, docked: g?.docked?.() ?? null, controls, hud: huds });
       };
       requestAnimationFrame(tick);
     },
-    [text, corners, hud] as const,
+    [text, hook, things, hud] as const,
   );
 }
 

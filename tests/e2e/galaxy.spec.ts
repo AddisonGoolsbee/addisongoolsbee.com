@@ -163,15 +163,15 @@ test.describe("the shoal", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
     test(`"every lamp went out" stays clear of the lighthouse through the fly-in and its fade, above the touch controls`, async ({ page }) => {
-      await watchPlacement(page, LINE, { corners: LIGHTHOUSE });
+      await watchPlacement(page, LINE, { things: { lighthouse: LIGHTHOUSE } });
       await open(page);
       await expect(world(page)).toHaveAttribute("data-mode", "play", { timeout: 30_000 });
       const line = page.getByText(LINE);
       await expect.poll(() => line.evaluate((p) => Number(getComputedStyle(p.parentElement!).opacity))).toBe(0);
       const seen = await clearSamples(page);
       expect(seen.length, "the line was up for a while").toBeGreaterThan(10);
-      expect(seen.some((s) => s.thing && s.thing[3] > 0 && s.thing[1] < 844), "the lighthouse came on screen while it was up").toBe(true);
-      expect(seen.filter((s) => s.thing && overlaps(s.line, s.thing))).toEqual([]);
+      expect(seen.some((s) => s.things.lighthouse && s.things.lighthouse[3] > 0 && s.things.lighthouse[1] < 844), "the lighthouse came on screen while it was up").toBe(true);
+      expect(seen.filter((s) => s.things.lighthouse && overlaps(s.line, s.things.lighthouse))).toEqual([]);
       expect(seen.some((s) => s.controls.length), "the touch controls were up with it").toBe(true);
       for (const s of seen) for (const c of s.controls) expect(s.line[3], "the line sits above the touch controls").toBeLessThan(c[1]);
     });
