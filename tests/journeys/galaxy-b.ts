@@ -55,7 +55,7 @@ export function galaxy(page: Page, play: Player) {
       await page.waitForFunction(() => !!(window as unknown as { __galaxy?: unknown }).__galaxy);
       await play.capture();
       await page.evaluate((s) => (window as unknown as { __galaxy: { stand(s: string): void } }).__galaxy.stand(s), spot);
-      await play.sleep(900);
+      await g.game(0.9);
     },
     async points<T>(module: string, expr: string) {
       return page.evaluate(
@@ -104,8 +104,10 @@ export function galaxy(page: Page, play: Player) {
         if (best) return best;
       }
       const before = s.pos;
-      await play.hold("KeyW", 220);
-      await play.sleep(60);
+      await page.keyboard.down("KeyW");
+      await g.game(0.22);
+      await page.keyboard.up("KeyW");
+      await g.game(0.06);
       const after = await seen();
       const step = flat(sub(after.pos, before), after.up);
       if (len(step) < 0.05) throw new Error(`no far planet and no step to read the heading from at ${JSON.stringify(s.pos)}`);
@@ -114,12 +116,11 @@ export function galaxy(page: Page, play: Player) {
     async calibrate() {
       const s0 = await seen();
       const h0 = await g.heading(s0);
-      await play.look(30, 0, 200);
-      await play.sleep(80);
+      await g.turn(30, 0.08);
       const s1 = await seen();
       const h1 = await g.heading(s1);
       turnSign = Math.sign(dot(cross(h0, h1), s0.up)) || 1;
-      await play.look(-30, 0, 200);
+      await g.turn(-30);
     },
     async face(target: V) {
       if (!turnSign) await g.calibrate();
@@ -129,7 +130,7 @@ export function galaxy(page: Page, play: Player) {
         const to = flat(sub(target, s.pos), s.up);
         const err = (Math.atan2(dot(cross(f, to), s.up), dot(f, to)) * 180) / Math.PI;
         if (Math.abs(err) < 2.5 || len(to) < 0.3) break;
-        await play.look(turnSign * err, 0, Math.abs(err) > 60 ? 200 : 80);
+        await g.turn(turnSign * err);
         s = await seen();
       }
       const to = flat(sub(target, s.pos), s.up);
@@ -280,8 +281,15 @@ export function galaxy(page: Page, play: Player) {
       await page.keyboard.up("KeyC");
       if (o.back) await play.hold("KeyS", o.back);
     },
+    async turn(deg: number, settle = 0.05) {
+      const n = Math.max(1, Math.ceil(Math.abs(deg) / 30));
+      for (let i = 0; i < n; i++) {
+        await play.look(deg / n, 0, 0);
+        await g.game(i < n - 1 ? 1 / 60 : settle);
+      }
+    },
     async game(seconds: number) {
-      const t0 = (await seen()).t;
+      const t0 = await page.evaluate(() => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t));
       await page.waitForFunction((end) => Number(document.querySelector<HTMLElement>("[data-testid=galaxy-world]")!.dataset.t) >= end, t0 + seconds, { timeout: 30_000, polling: "raf" });
     },
     async until(fn: (s: Seen) => boolean, maxMs = 15_000) {
