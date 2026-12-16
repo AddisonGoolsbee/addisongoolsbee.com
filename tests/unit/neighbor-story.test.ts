@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createChat } from "../../src/features/neighbor/chat";
-import { conversation, dwell, KNOCKS } from "../../src/features/neighbor/dialogue";
+import { conversation, dwell, KNOCKS, WELCOME } from "../../src/features/neighbor/dialogue";
 import { LETTERS, MITTENS, POSTCARD, RUNGS } from "../../src/features/neighbor/ids";
 import { LETTER_TEXT, plainText } from "../../src/features/neighbor/letters";
 import { createStory, nextMail, parseStory, STORY_KEY, talkFor, type Facts } from "../../src/features/neighbor/story";
@@ -9,7 +9,7 @@ import { GREETING, TIRED } from "../../src/features/neighbor/far/lines";
 import { across, frameOf } from "../../src/engine/portals";
 import { doorFrame } from "../../src/worlds/moon/neighborBase";
 
-const facts = (o: Partial<Facts> = {}): Facts => ({ letters: [], heard: [], knocks: 0, open: false, moved: false, ...o });
+const facts = (o: Partial<Facts> = {}): Facts => ({ letters: [], heard: [], knocks: 0, open: false, welcomed: false, moved: false, ...o });
 
 function setup() {
   const store = new Map<string, string>();
@@ -48,7 +48,7 @@ describe("neighbor story", () => {
     expect(talkFor(facts({ letters: ["complaint", "cease"], open: true }), "cease")).toBeNull();
   });
 
-  it("remembers what was said and opens with the mittens", () => {
+  it("remembers what was said, opens the door, and keeps the mittens for the welcome", () => {
     const s = setup();
     s.found.add(LETTERS.complaint);
     s.hold(LETTERS.complaint);
@@ -63,9 +63,14 @@ describe("neighbor story", () => {
     s.hold(LETTERS.cease);
     expect(story.talk()).toBe("cease");
     story.finish("cease");
-    expect(s.found.has(MITTENS)).toBe(true);
+    expect(s.found.has(MITTENS)).toBe(false);
+    expect(story.facts().open).toBe(true);
+    expect(story.waiting()).toBe(true);
     expect(story.stage()).toBe("open");
     expect(story.talk()).toBeNull();
+    story.welcome();
+    expect(s.found.has(MITTENS)).toBe(true);
+    expect(story.waiting()).toBe(false);
   });
 
   it("ignores junk in storage", () => {
@@ -73,13 +78,12 @@ describe("neighbor story", () => {
     expect(parseStory('{"v":1,"heard":["cease","bogus"],"knocks":-3}')).toEqual({ v: 1, heard: ["cease"], knocks: 0 });
   });
 
-  it("the cease and desist opens the door before it gives the mittens", () => {
-    const lines = conversation("cease");
-    const open = lines.findIndex((l) => l.act === "open");
-    const give = lines.findIndex((l) => l.act === "give");
-    expect(open).toBeGreaterThan(-1);
-    expect(give).toBeGreaterThan(open);
-    expect(lines.map((l) => l.text)).toContain("Let's stop the clapping.");
+  it("the intercom talks about the cease and desist, and the mittens come in person", () => {
+    const intercom = conversation("cease").map((l) => l.text);
+    expect(intercom).toContain("Let's stop the clapping.");
+    expect(intercom.some((t) => /mittens/i.test(t))).toBe(false);
+    expect(WELCOME[0].text).toBe("Hi.");
+    expect(WELCOME.at(-1)!.text).toMatch(/mittens/);
   });
 
   it("knocks rotate", () => {

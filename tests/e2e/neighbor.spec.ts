@@ -95,7 +95,7 @@ test("a visitor already past both rungs gets the complaint on the next press and
   await shot(page, "letter-cease");
 });
 
-test("the neighbor talks through the door, opens it for the cease and desist, and you walk in", async ({ page }) => {
+test("the neighbor talks through the intercom, opens the door after the cease and desist, and you walk in", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
   await page.evaluate(() => {
@@ -125,14 +125,9 @@ test("the neighbor talks through the door, opens it for the cease and desist, an
   await holdLetter(page, "neighbor-cease-and-desist");
   await page.waitForFunction(() => (window as any).__realm.stats().ready.includes("neighbor"), null, { timeout: 30_000 });
   await knock(page, "cease");
-  for (let i = 0; i < 30 && (await door(page)).line < 5; i++) {
-    await page.evaluate(() => (window as unknown as { __moon: Probe }).__moon.neighbor().skip());
-    await page.waitForTimeout(60);
-  }
-  await expect(world(page)).toHaveAttribute("data-neighbor-door", "open", { timeout: 15_000 });
-  await expect.poll(() => page.evaluate(() => (window as any).__pocket.found("quiet-power-mittens")), { timeout: 15_000 }).toBe(true);
-  await shot(page, "door-open");
   await talkThrough(page);
+  await expect(world(page)).toHaveAttribute("data-neighbor-door", "open", { timeout: 15_000 });
+  await shot(page, "door-open");
 
   await page.evaluate(() => (window as unknown as { __moon: Probe }).__moon.face((window as unknown as { __moon: Probe }).__moon.neighbor().door));
   await page.keyboard.down("KeyW");

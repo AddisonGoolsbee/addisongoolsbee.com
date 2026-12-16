@@ -153,12 +153,23 @@ export interface Neighbor {
   cup: Object3D[];
   earmuffs: Group;
   hold(on: boolean): void;
+  walk(to: Spot): void;
+  readonly walking: boolean;
   frame(now: number, dt: number, player: Vector3, level: number): void;
   flinch(now: number): void;
   shush(now: number): void;
 }
 
-export function createNeighbor(world: World, o: { at?: { x: number; z: number; face: number }; earmuffs?: boolean } = {}): Neighbor {
+export interface Spot {
+  x: number;
+  z: number;
+  face: number;
+}
+
+const STRIDE = { speed: 0.85, turn: 5, bob: 0.025, rate: 9 };
+const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+export function createNeighbor(world: World, o: { at?: Spot; earmuffs?: boolean } = {}): Neighbor {
   const spot = o.at ?? NEIGHBOR;
   const mat = toon("#ffffff", { vertexColors: true });
   const group = new Group();
@@ -214,8 +225,34 @@ export function createNeighbor(world: World, o: { at?: { x: number; z: number; f
   earmuffs.visible = !!o.earmuffs;
   head.add(earmuffs);
 
-  world.add({ shape: capsule(0.3, 1.45), kind: "static", position: new Vector3(spot.x, 0.73, spot.z) });
+  const standing = world.add({ shape: capsule(0.3, 1.45), kind: "static", position: new Vector3(spot.x, 0.73, spot.z) });
   let held = false;
+  let goal: Spot | null = null;
+  let strideT = 0;
+
+  const stride = (dt: number) => {
+    if (!goal) return;
+    const dx = goal.x - group.position.x;
+    const dz = goal.z - group.position.z;
+    const d = Math.hypot(dx, dz);
+    const step = STRIDE.speed * dt;
+    const heading = d > 0.05 ? Math.atan2(dx, dz) : goal.face;
+    group.rotation.y += angleTo(group.rotation.y, heading) * Math.min(1, STRIDE.turn * dt);
+    if (d > step) {
+      group.position.x += (dx / d) * step;
+      group.position.z += (dz / d) * step;
+      strideT += dt * STRIDE.rate;
+      group.position.y = Math.abs(Math.sin(strideT)) * STRIDE.bob;
+    } else {
+      group.position.set(goal.x, 0, goal.z);
+      if (Math.abs(angleTo(group.rotation.y, goal.face)) < 0.02) {
+        group.rotation.y = goal.face;
+        goal = null;
+      }
+    }
+    standing.teleport(new Vector3(group.position.x, 0.73, group.position.z));
+  };
+
 
   const toPlayer = new Vector3();
   let headYaw = 0;
@@ -238,6 +275,12 @@ export function createNeighbor(world: World, o: { at?: { x: number; z: number; f
     hold(on) {
       held = on;
     },
+    walk(to) {
+      goal = to;
+    },
+    get walking() {
+      return !!goal;
+    },
     flinch(now) {
       startle = Math.min(1, startle + 0.6);
       squash = 1;
@@ -251,6 +294,7 @@ export function createNeighbor(world: World, o: { at?: { x: number; z: number; f
     },
     frame(now, dt, player, level) {
       if (held) return;
+      stride(dt);
       startle *= Math.exp(-dt / 0.9);
       squash *= Math.exp(-dt / 0.25);
       const breath = Math.sin(now * 1.6) * 0.012;

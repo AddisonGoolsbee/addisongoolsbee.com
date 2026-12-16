@@ -2,14 +2,17 @@ import * as THREE from "three";
 import { box, convex, type Body, type CharacterController, type World } from "../../engine/physics3d";
 import { handOffer } from "../../engine/hand";
 import type { Handoff } from "../../engine/handoff";
-import { absolute, frameOf } from "../../engine/portals";
+import { absolute, across, frameOf, type Pose } from "../../engine/portals";
 import type { PlaceContext } from "../../engine/realm";
+import { createBubble } from "../../features/neighbor/bubble";
 import { createChat, type Chat } from "../../features/neighbor/chat";
 import { conversation, type Line } from "../../features/neighbor/dialogue";
 import { doorOpen, finish, moved, story } from "../../features/neighbor/live";
 import type { Talk } from "../../features/neighbor/story";
+import { watchFromOutside, type Viewer } from "../../features/neighbor/visit";
 import { blip } from "../../features/neighbor/voice";
 import type { Sound } from "./sound";
+import { HOUSE_DOOR } from "../../features/neighbor/door";
 import { BASE, buildBase, DOOR_CENTRE } from "./neighborBase";
 import type { V3 } from "./vec";
 
@@ -30,23 +33,6 @@ export interface NeighborOptions {
   stand(feet: THREE.Vector3, fwd: V3, pitch: number): void;
 }
 
-function bubble() {
-  const el = document.createElement("div");
-  el.dataset.testid = "neighbor-talk";
-  el.className = "fixed left-0 top-0 z-20 pointer-events-none select-none transition-opacity duration-200";
-  el.style.opacity = "0";
-  const card = document.createElement("div");
-  card.className = "paper rounded-2xl px-4 py-2.5 max-w-[min(20rem,78vw)] text-ink text-sm sm:text-base font-semibold leading-snug -translate-x-1/2 -translate-y-full";
-  const text = document.createElement("p");
-  text.className = "min-h-[1.4em]";
-  const tail = document.createElement("i");
-  tail.className = "absolute left-1/2 -bottom-1.5 w-3.5 h-3.5 bg-moonlit rotate-45 -translate-x-1/2";
-  card.append(text, tail);
-  el.append(card);
-  document.body.append(el);
-  return { el, card, text };
-}
-
 export function* buildNeighbor(o: NeighborOptions) {
   const { ctx, world, character, sound } = o;
   const view = buildBase(moved());
@@ -59,8 +45,8 @@ export function* buildNeighbor(o: NeighborOptions) {
   const bodies: Body[] = view.solids.map((s) => world.add({ ...still, shape: box(s.size.x, s.size.y, s.size.z), position: toWorld(s.center), quaternion: turn }));
   const dome = convex(view.domePoints.map(toWorld));
   bodies.push(world.add({ ...still, shape: dome.shape, position: dome.center }));
-  const leafShape = box(BASE.door.width, BASE.door.height, 0.12);
-  let leafBody: Body | null = null;
+  const leafAt = (slide: number) => toWorld(new THREE.Vector3(-slide, BASE.door.height / 2, BASE.leaf.z));
+  const leafBody = world.add({ ...still, shape: box(BASE.door.width, BASE.door.height, 0.12), position: leafAt(0), quaternion: turn });
   yield;
 
   const inverse = new THREE.Matrix4();
@@ -70,27 +56,27 @@ export function* buildNeighbor(o: NeighborOptions) {
   const screen = new THREE.Vector3();
   const doorAt = toWorld(DOOR_CENTRE);
   const intercomAt = view.box.getWorldPosition(new THREE.Vector3());
-  const say = bubble();
+  const say = createBubble("neighbor-talk");
 
   const left = moved();
   let slide = left || (doorOpen() && ctx.ready("neighbor")) ? BASE.leaf.slide : 0;
   let slideV = 0;
-  let opening = false;
   let shake = 0;
   let glow = 0;
   let chat: Chat | null = null;
   let talk: Talk | null = null;
+  let away = false;
   let talks = 0;
   let knocks = 0;
 
-  const open = () => left || ((opening || story.facts().open) && ctx.ready("neighbor"));
+  const open = () => left || (story.facts().open && ctx.ready("neighbor"));
   const passable = () => slide > BASE.leaf.slide * 0.85;
 
   const end = () => {
-    if (talk === "cease" && opening && !story.facts().open) finish("cease");
     chat = null;
     talk = null;
-    say.el.style.opacity = "0";
+    away = false;
+    say.hide();
   };
 
   const start = (t: Talk) => {
@@ -100,14 +86,11 @@ export function* buildNeighbor(o: NeighborOptions) {
     chat = createChat(lines, {
       blip(ch, mood, loud) {
         glow = 1;
-        blip(ch, mood, loud);
+        blip(ch, mood, loud, intercomAt);
       },
-      act(a) {
-        if (a === "open") opening = true;
-        if (a === "give") finish("cease");
-      },
+      act() {},
       end() {
-        if (t !== "cease") finish(t);
+        finish(t);
         end();
       },
     });
@@ -126,6 +109,10 @@ export function* buildNeighbor(o: NeighborOptions) {
   };
 
   const visit = (by: "door" | "intercom") => {
+    if (chat && away) {
+      away = false;
+      return chat.again();
+    }
     if (chat) return chat.skip();
     const t = story.talk();
     if (!t) return by === "door" ? knock() : buzz();
@@ -141,29 +128,38 @@ export function* buildNeighbor(o: NeighborOptions) {
     ctx.register({ id: "neighbor-intercom", label: "Intercom", object: view.intercomPick, assist: 0.6, enabled: () => o.playing() && !o.busy() && (!passable() || !!chat), act: () => visit("intercom") }),
   ];
 
-  const block = (on: boolean) => {
-    if (on && !leafBody) leafBody = world.add({ ...still, shape: leafShape, position: toWorld(new THREE.Vector3(0, BASE.door.height / 2, BASE.leaf.z)), quaternion: turn });
-    if (!on && leafBody) {
-      world.remove(leafBody);
-      leafBody = null;
-    }
+  const project = (p: THREE.Vector3) => {
+    screen.copy(p).project(ctx.camera);
+    if (screen.z >= 1 || Math.abs(screen.x) > 1.2 || Math.abs(screen.y) > 1.2) return null;
+    return { x: ((screen.x + 1) / 2) * innerWidth, y: ((1 - screen.y) / 2) * innerHeight };
   };
-  block(!passable());
 
   const place = () => {
-    const camera = ctx.camera;
-    if (!chat) return;
-    if (passable()) view.group.localToWorld(anchor.set(0, BASE.door.height + 0.35, BASE.disc));
-    else view.group.localToWorld(anchor.set(BASE.intercom[0], BASE.intercom[1] + 0.32, BASE.door.front + 0.05));
-    screen.copy(anchor).project(camera);
-    const shown = screen.z < 1 && Math.abs(screen.x) < 1.2 && Math.abs(screen.y) < 1.2;
-    const w = innerWidth;
-    const h = innerHeight;
-    const x = Math.min(w - 24, Math.max(24, ((screen.x + 1) / 2) * w));
-    const y = Math.min(h - 24, Math.max(110, ((1 - screen.y) / 2) * h));
-    say.el.style.transform = `translate(${x}px, ${y}px)`;
-    say.el.style.opacity = shown && chat.text ? "1" : "0";
-    if (say.text.textContent !== chat.text) say.text.textContent = chat.text;
+    if (!chat || away) return say.hide();
+    view.group.localToWorld(anchor.set(BASE.intercom[0], BASE.intercom[1] + 0.32, BASE.door.front + 0.05));
+    say.show(project(anchor), chat.text);
+  };
+
+  const pose = (position: THREE.Vector3): Pose => ({ position: position.toArray() as V3, look: [0, 0, 1], velocity: [0, 0, 0] });
+  const inHouse = (p: THREE.Vector3) => new THREE.Vector3(...across(EDGE, "moon", pose(p)).position);
+  const onMoon = (p: THREE.Vector3) => new THREE.Vector3(...across(EDGE, "neighbor", pose(p)).position);
+  const through = new THREE.Vector3();
+  const viewer: Viewer = {
+    feet: new THREE.Vector3(),
+    here: onMoon,
+    screen(p) {
+      const eye = inHouse(ctx.camera.position);
+      const k = (HOUSE_DOOR.plane - eye.z) / (p.z - eye.z);
+      if (!(k > 0 && k < 1)) return null;
+      through.lerpVectors(eye, p, k);
+      if (Math.abs(through.x) > HOUSE_DOOR.width / 2 || through.y < 0 || through.y > HOUSE_DOOR.height) return null;
+      return project(onMoon(p));
+    },
+  };
+  const watch = () => {
+    if (slide < 0.02 || !o.playing()) return watchFromOutside(null);
+    viewer.feet.copy(inHouse(character.feet));
+    watchFromOutside(viewer);
   };
 
   const status = () => {
@@ -177,27 +173,38 @@ export function* buildNeighbor(o: NeighborOptions) {
     ds.neighborKnocks = String(knocks);
   };
 
+  const swing = (dt: number) => {
+    const target = open() ? BASE.leaf.slide : 0;
+    const was = slide;
+    slideV += ((target - slide) * SLIDE.stiffness - slideV * SLIDE.damping) * dt;
+    slide = Math.min(BASE.leaf.slide + 0.04, Math.max(0, slide + slideV * dt));
+    shake = Math.max(0, shake - dt * 3);
+    view.slide.position.x = -slide + 0.012 * shake * Math.sin(shake * 50);
+    if (slide !== was) leafBody.teleport(leafAt(slide));
+    if (was < 0.02 && slide >= 0.02) sound.latch(doorAt);
+  };
+
   return {
+    idle: (dt: number) => swing(dt),
     frame(dt: number) {
-      const target = open() ? BASE.leaf.slide : 0;
-      const was = slide;
-      slideV += ((target - slide) * SLIDE.stiffness - slideV * SLIDE.damping) * dt;
-      slide = Math.min(BASE.leaf.slide + 0.04, Math.max(0, slide + slideV * dt));
-      if (was < 0.02 && slide >= 0.02) sound.latch(doorAt);
-      shake = Math.max(0, shake - dt * 3);
-      view.slide.position.x = -slide + 0.012 * shake * Math.sin(shake * 50);
-      block(!passable() || !!chat);
+      swing(dt);
       glow = Math.max(0, glow - dt * 7);
       view.speaker.uniforms.uGlow.value = 0.15 + 1.2 * glow;
 
       if (chat) {
-        chat.step(dt);
-        if (chat && character.feet.distanceTo(doorAt) > WANDER) end();
+        const far = character.feet.distanceTo(doorAt) > WANDER;
+        if (far) away = true;
+        else if (away && character.feet.distanceTo(doorAt) < WANDER - 1) {
+          away = false;
+          chat.again();
+        }
+        if (!away) chat.step(dt);
       }
       place();
       status();
+      watch();
 
-      if (!passable() || chat || !o.playing()) return false;
+      if (slide < 0.02 || !o.playing()) return false;
       inverse.copy(view.group.matrixWorld).invert();
       local.copy(character.feet).applyMatrix4(inverse);
       if (Math.abs(local.x) > BASE.door.width / 2 || local.z > CROSS_AT || local.z < BASE.door.back) return false;
@@ -226,13 +233,15 @@ export function* buildNeighbor(o: NeighborOptions) {
     },
     leave() {
       end();
+      watchFromOutside(null);
     },
     dispose() {
       end();
-      say.el.remove();
+      watchFromOutside(null);
+      say.remove();
       offs.forEach((off) => off());
       for (const b of bodies) world.remove(b);
-      block(false);
+      world.remove(leafBody);
     },
     probe: () => ({
       door: doorAt.toArray(),
