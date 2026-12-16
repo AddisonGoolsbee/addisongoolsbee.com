@@ -14,7 +14,7 @@ import { AFTER, AGAIN, ARRIVE, FIRST_CLAP, GREET, HUNG, MITTENS_OFF, MITTENS_ON 
 import { buildProps, type Show } from "./props";
 import { createRhythm } from "./rhythm";
 import { BAR, BEAT, pieceNotes, SECTIONS, SOFT, type Hit } from "./score";
-import { clapHit, clapMiss, hisClap } from "./sound";
+import { clapHit, clapMiss, hisClap, warmConcert } from "./sound";
 
 export type Phase = "wait" | "greet" | "mittens" | "play" | "finale" | "after";
 
@@ -55,6 +55,7 @@ const latency = () => {
 
 export function* concertAct(house: FarHouse): Generator<unknown, Act | null> {
   if (!pocket.found(LETTERS.invite)) return null;
+  warmConcert();
   const { cues, neighbor, stage, ctx } = house;
   const { wall } = house;
   const props = buildProps(stage, wall, neighbor.group.position, house.world);

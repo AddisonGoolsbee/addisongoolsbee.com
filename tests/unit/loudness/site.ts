@@ -60,6 +60,8 @@ const LAYER: [string, Category, object?][] = [
   ["choir", "music"],
   ...(["bubble", "bell"].map((id) => [`clap.${id}`, "feedback"]) as [string, Category][]),
   ["plant.bloop", "feedback"],
+  ["speedclap.crowd", "ambience"],
+  ["speedclap.woo", "ambience"],
   ["plant.leaf", "feedback"],
   ["plant.pot", "feedback"],
   ["plant.rustle", "tick"],
