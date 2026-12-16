@@ -156,6 +156,22 @@ test("the finger cursor shows over the plant, and double clicking a leaf selects
   expect(await cursor()).toBe("pointer");
 });
 
+test("worn mittens turn to the pointing mitten over a leaf and back off it", async ({ page }) => {
+  await from(page, 10_000);
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pocket") === null) localStorage.setItem("pocket", JSON.stringify({ v: 1, items: ["quiet-power-mittens"], found: ["quiet-power-mittens"], held: null }));
+  });
+  await openHome(page);
+  await expect(page.locator("style[data-mitten-cursors]")).toHaveCount(1);
+  const [lx, ly] = await point(page, "leaf", 2);
+  const mitten = () => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-mitten-cursor"), [lx, ly] as const);
+  await page.mouse.move(lx - 400, ly);
+  await page.mouse.move(lx, ly);
+  await expect.poll(mitten).toBe("pointer");
+  await page.mouse.move(lx - 200, ly);
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-mitten-cursor="pointer"]') === null)).toBe(true);
+});
+
 test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", async ({ page }) => {
   await from(page, 10_000);
   await openHome(page);
