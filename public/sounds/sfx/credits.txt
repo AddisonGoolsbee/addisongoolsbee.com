@@ -10,3 +10,10 @@ applause.mp3      "Small applause" by Breviceps, https://freesound.org/s/462362/
 whoo.mp3          "Whoo.mp3" by OMAGOD, https://freesound.org/s/684664/
 hand-clap.mp3     "Clap 01" by steeltowngaming, https://freesound.org/s/537735/
 pat.mp3           impactSoft_medium_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+breaker.mp3       "Circuit Breaker 1 SP.wav" by sribubba, https://freesound.org/s/130152/
+latch.mp3         metalLatch from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio
+creak.mp3         creak2 from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio
+door-thud.mp3     doorClose_2 from "RPG Audio" by Kenney, https://kenney.nl/assets/rpg-audio
+wood-knock.mp3    impactWood_medium_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+wood-tap.mp3      impactWood_light_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+wood-thump.mp3    impactWood_heavy_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
