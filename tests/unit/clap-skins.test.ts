@@ -13,7 +13,7 @@ vi.mock("../../src/engine/sound", async (real) => ({
   play: (id: string, build: Build) => builds.push([id, build]),
 }));
 const clip = { duration: 0.3, length: 2400, sampleRate: 8000, getChannelData: () => new Float32Array(2400) };
-vi.mock("../../src/engine/sound/layer", () => ({ decodeEarly: () => Promise.resolve(clip) }));
+vi.mock("../../src/engine/sound/decoded", () => ({ decoded: () => Promise.resolve(clip) }));
 
 Object.defineProperty(navigator, "locks", { value: { request: () => new Promise(() => {}) }, configurable: true });
 
