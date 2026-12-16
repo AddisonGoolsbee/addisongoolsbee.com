@@ -335,16 +335,18 @@ test("gust: vane bloom, windy bridge, crumbling tiles, vent, runway, bellows, su
   expect((await g.seen()).checkpoint).toBe("gust:c1");
   expect(await g.walk(one("vent"), { near: 0.4 })).toBe(true);
   await g.face(one("ledge"));
-  await g.until(gusting, 6000);
   await g.shot(shots("gust-2-vent"));
+  await g.until(gusting, 6000);
   await page.keyboard.down("Space");
-  await play.sleep(750);
+  await game(page, 0.75);
   await page.keyboard.up("Space");
   const ledge = one("ledge");
+  const lift = await clock(page);
   let up = null;
-  for (let i = 0; i < 120 && !up; i++) {
+  while (!up) {
     const x = await g.seen();
     if (x.grounded) up = x;
+    if (x.t - lift > 3) break;
     const d = Math.hypot(ledge[0] - x.pos[0], ledge[2] - x.pos[2]);
     if (d > 0.6 && x.pos[1] > ledge[1] - 0.3) await page.keyboard.down("KeyW");
     else await page.keyboard.up("KeyW");
