@@ -213,8 +213,9 @@ test("hoop: mushroom toss, beat tiles, over the rim to the lamp", async ({ page,
   expect(ring, "the mushroom tosses you up onto the ring").not.toBeNull();
   await g.shot(shots("hoop-1-ring"));
   for (const w of p.walk) expect(await g.walk(w)).toBe(true);
-  const LATE = 0.1;
-  let flight = 0.9;
+  const HOLD = 0.12;
+  let flight = 0.8;
+  let gap = 0.1;
   const bearing = async (at: V) => {
     const w = await where(page, at);
     return (Math.atan2(w.right, w.ahead) * 180) / Math.PI;
@@ -226,25 +227,62 @@ test("hoop: mushroom toss, beat tiles, over the rim to the lamp", async ({ page,
     const err = await bearing(at);
     if (Math.abs(err) > 3) await play.look(sign * err, 0, 20);
   };
+  const across = (at: V, x: { pos: V; up: V }) => {
+    const d = at.map((c, i) => c - x.pos[i]);
+    const h = d.reduce((a, c, i) => a + c * x.up[i], 0);
+    return Math.hypot(...d.map((c, i) => c - h * x.up[i]));
+  };
+  const hop = async (at: V, next: V | null) => {
+    const from = await g.seen();
+    await page.keyboard.down("KeyW");
+    await page.keyboard.down("Space");
+    await game(page, HOLD);
+    await page.keyboard.up("Space");
+    let left = false;
+    let steering = true;
+    let aimed = !next;
+    let closest = Infinity;
+    let last = from.t;
+    let widest = 0;
+    for (;;) {
+      const x = await g.seen();
+      widest = Math.max(widest, x.t - last);
+      last = x.t;
+      const done = x.deaths > from.deaths || (left && x.grounded) || x.t - from.t > 3;
+      if (done || (steering && (across(at, x) < 0.7 || across(at, x) > closest + 0.15))) {
+        if (steering) await page.keyboard.up("KeyW");
+        steering = false;
+      }
+      if (done) return { ...x, widest };
+      if (!x.grounded) left = true;
+      closest = Math.min(closest, across(at, x));
+      if (!steering && !aimed && left) {
+        aimed = true;
+        await aim(next!);
+      }
+    }
+  };
   await aim(p.tiles[0].at);
   await g.shot(shots("hoop-2-beat"));
-  for (const [k, tile] of [...p.tiles, { at: p.landing, group: -1 }].entries()) {
-    await aim(tile.at);
-    let t0 = 0;
+  const legs = [...p.tiles, { at: p.landing, group: -1 }];
+  for (const [k, tile] of legs.entries()) {
+    let t0 = (await g.seen()).t;
     if (tile.group >= 0) {
+      const late = 0.08 + gap;
       const ready = await g.until((x) => {
         const after = phase(x.t + flight, tile.group) * P;
-        return after >= LATE && after <= (k === 0 ? LATE + 0.2 : p.on * P - 0.15);
+        return after >= late && after <= (k === 0 ? late + 0.2 : p.on * P - 0.15);
       }, 6000);
       expect(ready, `takeoff window for tile ${k}`).not.toBeNull();
       t0 = ready!.t;
     }
-    const s = await g.jumpTo(tile.at, { fast: true, lead: 0, stop: 0.7, hold: 250 });
+    const s = await hop(tile.at, legs[k + 1]?.at ?? null);
     expect(s.deaths, `tile ${k}`).toBe(0);
+    expect(s.grounded, `tile ${k}`).toBe(true);
     if (tile.group >= 0) {
-      const late = phase(s.t, tile.group) * P;
-      console.log(`tile ${k}: flight ${(s.t - t0).toFixed(2)} s, landed ${late.toFixed(2)} s after it turned solid`);
       flight = s.t - t0;
+      gap = Math.min(0.3, s.widest);
+      console.log(`tile ${k}: flight ${flight.toFixed(2)} s, landed ${(phase(s.t, tile.group) * P).toFixed(2)} s after it turned solid, widest poll ${s.widest.toFixed(2)} s`);
     }
   }
   expect(await g.walk(p.check)).toBe(true);
