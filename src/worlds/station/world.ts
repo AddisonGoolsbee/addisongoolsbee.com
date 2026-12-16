@@ -1036,6 +1036,12 @@ export function* buildStation(ctx: PlaceContext, cold: Cold | null): Generator<u
       look.set(Math.atan2(-d.x, -d.z), Math.asin(d.y));
     },
     skipIntro: endIntro,
+    screen(p: number[]) {
+      const q = new THREE.Vector3(p[0], p[1], p[2]).project(camera);
+      const el = ctx.renderer.domElement;
+      return [(q.x * 0.5 + 0.5) * el.clientWidth, (-q.y * 0.5 + 0.5) * el.clientHeight, q.z];
+    },
+    docked: () => (mode === "intro" ? introT >= dock.approach : null),
     view: () => ({ yaw: look.yaw, pitch: look.pitch }),
   feet: () => player.feet.toArray(),
     ids: () => targets.list.map((t) => t.id),
