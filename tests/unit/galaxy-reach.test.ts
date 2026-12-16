@@ -317,7 +317,7 @@ describe("the cube", () => {
     s.scene.updateMatrixWorld(true);
     const parts: Mesh[] = [];
     s.scene.traverse((o) => {
-      if (o instanceof Mesh && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(pad.at) < 0.3) parts.push(o);
+      if (o instanceof Mesh && o.visible && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(pad.at) < 0.3) parts.push(o);
     });
     const top = (m: Mesh) => {
       const p = m.geometry.getAttribute("position");
