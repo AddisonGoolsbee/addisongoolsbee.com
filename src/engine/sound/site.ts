@@ -6,11 +6,11 @@ import { blurbType, changelogVisible, partyModeActive, recursionLevel } from "..
 import { takeover } from "../../utils/takeover";
 import { midWord } from "../../secrets/typing";
 import { RESET_EVENT } from "../../secrets/resetEvent";
-import { clapSound } from "../../features/clapskins/choice";
-import { CLAP_URL, playClap } from "../../features/clapskins/sound";
+import { clapSkin } from "../../features/clapskins/choice";
+import { CLAP_URL, clapBuffer, playClap } from "../../features/clapskins/sound";
 import { autoClapPress } from "../../secrets/spots/highfives";
 import { bindLayer, sfx } from "./index";
-import { createLayer, decodeEarly } from "./layer";
+import { createLayer } from "./layer";
 
 const INTERACTIVE =
   'button:not([disabled]), a[href], [role="button"], [role="tab"], [role="switch"], [data-sfx], summary, select, label, input[type="checkbox"], input[type="radio"], [data-testid="name"]';
@@ -18,9 +18,9 @@ const PRESS: [string, string][] = [
   ["[data-high-five]", "highfive"],
   ['[data-testid="name"]', "name"],
 ];
-const clap = decodeEarly(CLAP_URL);
+const clap = clapBuffer();
 
-const clapNow = () => playClap(clapSound());
+const clapNow = () => playClap(clapSkin());
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
