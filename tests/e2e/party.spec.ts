@@ -247,7 +247,7 @@ test("three.js only loads once the party starts", { tag: "@realtime" }, async ({
   expect(heavy.some((u) => /matter/.test(u))).toBe(false);
 });
 
-test("hidden places in the party report to whoever listens", async ({ page }) => {
+test("hidden places in the party report to whoever listens", { tag: "@realtime" }, async ({ page }) => {
   await startParty(page);
   await page.evaluate(async () => {
     const h: typeof import("../../src/features/party/hideouts") = await import("/src/features/party/hideouts.ts" as string);
