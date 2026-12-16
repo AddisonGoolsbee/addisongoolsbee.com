@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Box3, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
@@ -10,7 +10,7 @@ import { PLAYER } from "../../src/worlds/galaxy/game";
 import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { DISC, GATE, boardPad, cupSpot, discLanding, discTee, signSpot, standSpot, underDisc } from "../../src/worlds/galaxy/planets/divot";
 import { DIVOT } from "../../src/worlds/galaxy/layout";
-import { PUTT, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
+import { PUTT, clock, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt";
 import { createArcView } from "../../src/worlds/galaxy/throw";
 import { RIG, watchSeat } from "../../src/worlds/galaxy/rig";
 import { palette } from "../../src/palette";
@@ -112,6 +112,14 @@ const sideways = (s: S, a: number) => {
 };
 
 describe("Divot's putt line", () => {
+  const wall = clock.now;
+  beforeAll(() => {
+    clock.now = () => 0;
+  });
+  afterAll(() => {
+    clock.now = wall;
+  });
+
   it("ends where a putt on open ground stops", () => {
     for (const a of [1.2, -1.6, 3.0]) {
       const s = setup();

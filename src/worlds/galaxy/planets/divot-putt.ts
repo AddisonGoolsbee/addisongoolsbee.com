@@ -5,6 +5,7 @@ import { THROW } from "../throw";
 
 export const PUTT = { seconds: 12, gap: 0.32, dots: 48, width: 0.11, dash: 0.6, tint: "crystal", ms: 2, idle: 0.6, lead: 3, fresh: 0.8, steps: { solve: 200, idle: 60, fresh: 80 }, reach: 14, turn: 1e-4, moved: 0.005, margin: 0.12, lift: 0.04, window: 0.6, horizon: 0.05 };
 export const ROLL = { none: -1, lost: -2 };
+export const clock = { now: () => performance.now() };
 
 export interface Globe {
   center: Vector3;
@@ -130,7 +131,7 @@ export function createPutt(c: Course) {
 
   let used = 0;
   let cap = 0;
-  const room = (deadline: number) => used < cap && performance.now() < deadline;
+  const room = (deadline: number) => used < cap && clock.now() < deadline;
   const step = (box: Box, s: Roll, t: number) => {
     used++;
     box.gate.drive(c.gateAt(t, gateTo), c.gateQ, h);
@@ -307,7 +308,7 @@ export function createPutt(c: Course) {
       head.now = t;
       const fresh = !(head.on || head.ok) || !same(velocity);
       if (fresh) start(velocity, t);
-      const deadline = performance.now() + (fresh ? PUTT.fresh : settled ? PUTT.idle : PUTT.ms);
+      const deadline = clock.now() + (fresh ? PUTT.fresh : settled ? PUTT.idle : PUTT.ms);
       cap = fresh ? PUTT.steps.fresh : settled ? PUTT.steps.idle : PUTT.steps.solve;
       if (head.on) advance(deadline);
       if (head.on) {
