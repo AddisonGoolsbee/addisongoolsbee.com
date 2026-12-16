@@ -45,14 +45,20 @@ test("a tap that lets go at once still shows the whole press", async ({ page }) 
 });
 
 test("the auto clapper presses the button while muted, then shows it's your turn one short of the next rung until you clap", async ({ page }) => {
-  await autoFrom(page, 6385, true);
+  await autoFrom(page, 6350, true);
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__autoPresses = 0;
+    new MutationObserver((records) => {
+      for (const r of records) if ((r.target as Element).matches("[data-high-five][data-pressed]")) w.__autoPresses++;
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-pressed"] });
+  });
   await openHome(page);
-  await watchScale(page);
   await expect(highFive(page)).toHaveAttribute("data-auto-clapping", "");
-  await expect(page.getByTestId("your-turn")).toBeVisible();
+  await expect(page.getByTestId("your-turn")).toBeVisible({ timeout: 15_000 });
   await expect(highFive(page)).not.toHaveAttribute("data-auto-clapping", "");
   expect(await stored(page)).toBe(6399);
-  expect(await page.evaluate(() => (window as any).__presses)).toBeGreaterThanOrEqual(5);
+  expect(await page.evaluate(() => (window as any).__autoPresses)).toBeGreaterThanOrEqual(40);
   await highFive(page).click();
   await expect(page.getByTestId("your-turn")).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__pocket.found("high-five-6400"))).toBe(true);

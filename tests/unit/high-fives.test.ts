@@ -302,7 +302,7 @@ describe("the auto clapper", () => {
     pocket.give(up.AUTO_CLAPPER);
     for (const ring of up.CLAP_RINGS) pocket.give(ring);
     pocket.give("quiet-power-mittens");
-    pocket.hold("quiet-power-mittens");
+    expect(up.multiplier()).toBe(1000);
     sealed(20_000);
     up.setAutoClapping(true);
     await run(0);
