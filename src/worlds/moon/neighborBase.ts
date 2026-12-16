@@ -214,10 +214,10 @@ export function buildBase(moved = false) {
   group.quaternion.copy(quaternion);
   group.updateMatrixWorld(true);
 
-  const lit = toon({ vertexColors: true });
+  const lit = toon({ vertexColors: true, clip: true });
   group.add(new THREE.Mesh(shell(), lit), new THREE.Mesh(vestibule(), lit));
 
-  const dark = new THREE.Mesh(chamferBox(BASE.door.width + 0.1, BASE.door.height + 0.1, 0.05, 0.01), toon({ color: moved ? warm : "ink", lit: false }));
+  const dark = new THREE.Mesh(chamferBox(BASE.door.width + 0.1, BASE.door.height + 0.1, 0.05, 0.01), toon({ color: moved ? warm : "ink", lit: false, clip: true }));
   dark.position.set(0, BASE.door.height / 2, BASE.door.back + 0.4);
   group.add(dark);
 
