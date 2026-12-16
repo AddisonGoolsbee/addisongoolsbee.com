@@ -92,6 +92,18 @@ async function rebuild(page: Page) {
   await expect(scene(page)).toHaveCount(0);
 }
 
+async function risesWithin(page: Page, start: number, gameMs: number) {
+  for (;;) {
+    const [state, time] = await page.evaluate(() => [
+      document.querySelector('[data-collapse="cord"]')?.getAttribute("data-state"),
+      Number(document.querySelector('[data-collapse="scene"]')?.getAttribute("data-time")),
+    ]);
+    if (state === "idle") return;
+    expect(time - start, `the pile rebuilds within ${gameMs} ms of game time, still ${state}`).toBeLessThan(gameMs);
+    await page.waitForTimeout(100);
+  }
+}
+
 const pieceCenters = (page: Page) =>
   scene(page).evaluate((root) =>
     [...root.querySelectorAll<HTMLElement>(":scope > div > div")].map((el) => {
@@ -286,10 +298,11 @@ test.describe("pull cord collapse", () => {
     expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), { x: b.x + b.width - 6, y: b.y + b.height - 6 })).toBe(
       "backstage-corner",
     );
+    const start = Number(await scene(page).getAttribute("data-time"));
     await corner.focus();
     await page.keyboard.press("Enter");
     await expect(corner).not.toHaveAttribute("data-state", "front");
-    await expect(cord(page)).toHaveAttribute("data-state", "idle", { timeout: 20_000 });
+    await risesWithin(page, start, 6_000);
     await expect(scene(page)).toHaveCount(0);
   });
 

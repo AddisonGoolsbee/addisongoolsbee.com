@@ -505,6 +505,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
     if (!alive) return false;
     const dt = Math.min(frameDt, 0.05);
     elapsed += dt * 1000;
+    root.dataset.time = String(Math.round(elapsed));
 
     if (!rising) {
       if (elapsed >= plan.firstPin) popPin(1, 0.028);
