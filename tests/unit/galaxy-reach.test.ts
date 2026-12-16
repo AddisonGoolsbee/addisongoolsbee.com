@@ -308,6 +308,30 @@ describe("the cube", () => {
     expect(count(s)).toBe(1);
   });
 
+  it("shows a pressed pad as a gold cap standing above its rim", () => {
+    const s = setup();
+    stand(s, s.runtime.spotOf("cube"));
+    const pad = onCube(ARRIVE, 1.8, 1.4);
+    expect(go(s, { to: pad.at, near: 0.3 })).toBe(true);
+    expect(count(s)).toBe(1);
+    s.scene.updateMatrixWorld(true);
+    const parts: Mesh[] = [];
+    s.scene.traverse((o) => {
+      if (o instanceof Mesh && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(pad.at) < 0.3) parts.push(o);
+    });
+    const top = (m: Mesh) => {
+      const p = m.geometry.getAttribute("position");
+      let most = -Infinity;
+      for (let i = 0; i < p.count; i++) most = Math.max(most, new Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).sub(pad.at).dot(pad.up));
+      return most;
+    };
+    const cap = parts.find((m) => m.material instanceof MeshBasicMaterial)!;
+    const rim = parts.find((m) => m !== cap)!;
+    expect(parts).toHaveLength(2);
+    expect((cap.material as MeshBasicMaterial).color.getHex()).toBe(color("gold").getHex());
+    expect(top(cap) - top(rim)).toBeGreaterThan(0.02);
+  });
+
   it("needs a high jump onto the tower, where a plain jump falls short", () => {
     const top = (high: boolean) => {
       const s = setup();
