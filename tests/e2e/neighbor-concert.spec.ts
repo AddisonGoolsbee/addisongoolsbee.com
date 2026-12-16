@@ -49,6 +49,8 @@ test("the invitation turns into a concert, and the concert ends in claps", async
     const found = ["quiet-power-mittens", "neighbor-noise-complaint", "neighbor-cease-and-desist", "neighbor-postcard", "neighbor-invitation"];
     localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: "quiet-power-mittens" }));
   }, COUNT);
+  const hits: string[] = [];
+  page.on("request", (r) => r.url().includes("/hit/") && hits.push(r.url()));
   await page.goto("/hush");
   await page.waitForFunction(() => !!window.__concert && !!window.__far, null, { timeout: 30_000 });
   const root = page.getByTestId("hush");
@@ -68,6 +70,8 @@ test("the invitation turns into a concert, and the concert ends in claps", async
   const after = await state(page);
   expect(after.take).toBe(0);
   expect(after.bloom).toBeGreaterThan(0.1);
+  expect(await page.evaluate(() => localStorage.getItem("high-fives"))).toBe(String(COUNT));
+  expect(hits).toEqual([]);
   await page.evaluate((p) => window.__far!.face(p[0], p[1] - 0.9, p[2]), after.neighborAt);
   await page.waitForTimeout(600);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/playing.png` });
