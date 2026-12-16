@@ -40,26 +40,6 @@ export const CUES: Record<string, Cue> = {
       return v.pluck(t, f, 0.07, 0.55, 0.35);
     },
   },
-  "plant.pot": {
-    level: 0.5,
-    rule: { gap: 0.12, max: 2, priority: 1 },
-    play: (v, t, _o, r) => {
-      const f = cents(hz(-3), jitter(r, 6));
-      v.knock(t, f * 1.5, 0.08, 0.06);
-      v.bell(t, f * 2.76, 0.025, 0.9);
-      v.bell(t + 0.004, f * 5.4, 0.012, 0.6);
-      return v.bell(t, f, 0.07, 1.4);
-    },
-  },
-  "plant.rustle": {
-    level: 7.4,
-    rule: { gap: 0.2, max: 1, priority: 1 },
-    play: (v, t, _o, r) => {
-      let end = t;
-      for (let i = 0; i < 6; i++) end = Math.max(end, v.air(t + i * (0.05 + r() * 0.04), 1800 + r() * 2000, 3000 + r() * 2500, 0.035 * (1 - i * 0.12), 0.12, 2.4));
-      return end;
-    },
-  },
   "plant.chirp": {
     level: 4,
     rule: { gap: 0.06, max: 3, priority: 1 },

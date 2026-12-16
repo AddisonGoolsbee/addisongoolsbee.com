@@ -20,9 +20,11 @@ export const RECORDINGS: Record<string, Recording> = {
     rule: { gap: 0.07, max: 3, priority: 1 },
     rate: (o, r) => 0.88 + ((o.value ?? 0) % 4) * 0.04 + r() * 0.03,
   },
+  "plant.pot": { url: "/sounds/sfx/pot-tap.mp3", gain: 0.3, rule: { gap: 0.12, max: 2, priority: 1 }, rate: (_o, r) => near(r, 0.04) },
+  "plant.rustle": { url: "/sounds/sfx/leaf-rustle.mp3", gain: 0.064, rule: { gap: 0.2, max: 1, priority: 1 }, rate: (_o, r) => near(r, 0.06) },
   "speedclap.crowd": {
     url: "/sounds/sfx/applause.mp3",
-    gain: 0.13,
+    gain: 0.16,
     rule: { gap: 0.03, max: 3, priority: 1, renew: true },
     rate: (_o, r) => near(r, 0.04),
     slice: { span: 1, fade: 0.3 },

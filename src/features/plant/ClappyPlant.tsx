@@ -143,7 +143,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let bottom = 0;
     let lifted = 0;
     let invite = !untrack(() => hasSong("the-plant"));
-    warm("plant.bloop");
+    for (const id of ["plant.bloop", "plant.pot", "plant.rustle"]) warm(id);
     if (props.fresh) sfx("plant.bloop");
 
     const measure = () => {

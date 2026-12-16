@@ -27,3 +27,5 @@ steps-dust.mp3    footstep_snow_000 to 004 from "Impact Sounds" by Kenney, https
 steps-stone.mp3   footstep_concrete_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
 steps-wood.mp3    footstep_wood_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
 steps-metal.mp3   impactPlate_light_000 to 004 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds
+pot-tap.mp3       "cup_01.wav" by Nightflame, https://freesound.org/s/368614/
+leaf-rustle.mp3   "leafpilehit.wav" by j1987, https://freesound.org/s/106130/
