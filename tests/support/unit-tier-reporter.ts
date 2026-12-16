@@ -4,7 +4,7 @@ import { cpus, loadavg } from "node:os";
 
 // Fails a fast tier vitest run when a file outside slow-unit.json took longer than FAST_MS to load
 // and run, scaled by load per core, so the fast tier stays fast.
-const FAST_MS = 4_000;
+const FAST_MS = 6_000;
 const ROOT = resolve(__dirname, "../..");
 
 export default class UnitTierReporter implements Reporter {

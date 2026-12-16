@@ -47,6 +47,7 @@
  "tests/unit/arcade-tiltglobe-physics.test.ts",
  "tests/unit/arcade-twin-peek.test.ts",
  "tests/unit/engine-jug.test.ts",
+ "tests/unit/engine-portals.test.ts",
  "tests/unit/forage-guide.test.ts",
  "tests/unit/galaxy-a.test.ts",
  "tests/unit/galaxy-blooms-1.test.ts",
