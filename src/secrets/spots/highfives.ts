@@ -5,7 +5,7 @@ import { showSecretMessage } from "../../utils/handlers";
 import { revealSkins } from "../../features/clapskins/choice";
 import { deliver, due } from "../../features/neighbor";
 import { RUNGS } from "../../features/neighbor/ids";
-import { AUTO_CLAPPER, autoClapping, hushed, multiplier, setAutoClapping } from "./upgrades";
+import { AUTO_CLAPPER, autoClapping, hushed, multiplier, muted, setAutoClapping } from "./upgrades";
 
 export const HIGH_FIVES_STORE = "high-fives";
 const SEAL_STORE = "high-fives-seal";
@@ -146,10 +146,8 @@ export function countHighFive(now = performance.now(), source: "hand" | "auto" =
   stamps.push(now);
   settle(now);
   if (source === "hand") setHandPress(now);
-  if (!hushed()) {
-    setPress((p) => p + 1);
-    if (source === "auto") setAutoPress((p) => p + 1);
-  }
+  if (!hushed()) setPress((p) => p + 1);
+  if (source === "auto" && !muted()) setAutoPress((p) => p + 1);
   if (was < HINT_AT && n >= HINT_AT) showSecretMessage("There must be a better way...", 4000);
   if (source === "hand") climb(n);
   return n;

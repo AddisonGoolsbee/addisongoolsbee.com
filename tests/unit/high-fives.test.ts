@@ -35,6 +35,7 @@ const { pocket } = await import("../../src/pocket");
 const hf = await import("../../src/secrets/spots/highfives");
 const up = await import("../../src/secrets/spots/upgrades");
 const { message } = await import("../../src/utils/message");
+const { MITTENS_STORE, wearMittens } = await import("../../src/features/neighbor/live");
 const { BURST, countHighFive, HIGH_FIVES_STORE, LADDER, myHighFives, nextStep, readHighFives, stepId } = hf;
 
 const press = () => {
@@ -56,6 +57,7 @@ describe("high five ladder", () => {
   beforeEach(() => {
     up.setAutoClapping(false);
     up.setMuted(false);
+    wearMittens(true);
     localStorage.clear();
     pocket.reload(null);
     said.length = 0;
@@ -90,7 +92,6 @@ describe("high five ladder", () => {
     const off = pocket.on("discover", ({ id }) => order.push(id));
     for (const ring of up.CLAP_RINGS) pocket.give(ring);
     pocket.give("quiet-power-mittens");
-    pocket.hold("quiet-power-mittens");
     order.length = 0;
     press();
     off();
@@ -150,7 +151,7 @@ describe("high five ladder", () => {
     expect(myHighFives() - 99).toBeLessThanOrEqual(60 + BURST);
   });
 
-  it("multiplies your count by ten for each clap ring in the pocket and again for the held quiet mittens, up to a thousand", () => {
+  it("multiplies your count by ten for each clap ring in the pocket and again for the quiet mittens, up to a thousand", () => {
     const step = () => {
       const was = myHighFives();
       press();
@@ -165,17 +166,15 @@ describe("high five ladder", () => {
     expect(step()).toBe(100);
     expect(up.CLAP_RINGS).toHaveLength(2);
     pocket.give("quiet-power-mittens");
-    pocket.hold("quiet-power-mittens");
     expect(up.multiplier()).toBe(1000);
     expect(step()).toBe(1000);
   });
 
-  it("counts ten times and stays silent while the quiet mittens are held", () => {
+  it("counts ten times while the quiet mittens are on, which they are from the moment you own them, and the neighbour hears nothing", () => {
     sealed(30_000);
     const before = hf.highFivePress();
-    pocket.give("quiet-power-mittens");
     expect(up.multiplier()).toBe(1);
-    pocket.hold("quiet-power-mittens");
+    pocket.give("quiet-power-mittens");
     expect(up.multiplier()).toBe(10);
     expect(up.hushed()).toBe(true);
     const was = myHighFives();
@@ -183,6 +182,16 @@ describe("high five ladder", () => {
     expect(myHighFives() - was).toBe(10);
     expect(hf.highFivePress()).toBe(before);
     pocket.give(up.CLAP_RINGS[0]);
+    expect(up.multiplier()).toBe(100);
+    wearMittens(false);
+    expect([up.multiplier(), up.hushed()]).toEqual([10, false]);
+    expect(localStorage.getItem(MITTENS_STORE)).toBe("off");
+    wearMittens(true);
+    expect(up.multiplier()).toBe(100);
+    pocket.hold("quiet-power-mittens");
+    expect(up.multiplier()).toBe(10);
+    wearMittens(true);
+    expect(pocket.held()).toBeNull();
     expect(up.multiplier()).toBe(100);
   });
 
@@ -236,6 +245,7 @@ describe("the auto clapper", () => {
   beforeEach(() => {
     up.setAutoClapping(false);
     up.setMuted(false);
+    wearMittens(true);
     localStorage.clear();
     pocket.reload(null);
     said.length = 0;

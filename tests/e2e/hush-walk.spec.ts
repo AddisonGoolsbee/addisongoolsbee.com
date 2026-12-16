@@ -249,6 +249,7 @@ test("on a phone, holding the postcard, you walk from where the moon puts you to
       localStorage.setItem("high-fives", String(count));
       localStorage.setItem("high-fives-seal", ((Number(count) + 1) * 7919).toString(36));
       localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: "neighbor-postcard" }));
+      localStorage.setItem("quiet-mittens", "off");
     },
     [COUNT, FOUND] as const,
   );

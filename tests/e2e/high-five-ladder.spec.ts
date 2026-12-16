@@ -57,13 +57,12 @@ test("the global count goes up the moment you press, before the counter answers"
   await expect(global(page, HIGH_FIVES_AFTER)).toBeVisible();
 });
 
-test("two clap rings and the held quiet mittens count every press a thousand times, and one press grants every rung it crosses", async ({ page }) => {
+test("two clap rings and the quiet mittens count every press a thousand times, and one press grants every rung it crosses", async ({ page }) => {
   await from(page, 1590);
   await openHome(page);
   await page.evaluate(() => {
     const pocket = (window as any).__pocket;
     ["clap-ring-brass", "clap-ring-silver", "quiet-power-mittens"].forEach((id) => pocket.give(id));
-    pocket.hold("quiet-power-mittens");
   });
   await highFive(page).click();
   await expect(mine(page)).toHaveText("2,590 yours ×1,000 · next at 6,400");
