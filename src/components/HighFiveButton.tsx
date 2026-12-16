@@ -1,18 +1,20 @@
 import { createEffect, createSignal, lazy, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { Burst } from "../features/portrait/burst";
 import type { SkinBurst } from "../features/clapskins/burst";
-import { clapEffect, skinsUnlocked, type EffectId } from "../features/clapskins/choice";
+import { clapSkin, skinsUnlocked, type SkinId } from "../features/clapskins/choice";
+import { mittensOwned } from "../features/neighbor/live";
 import { highFivePortrait } from "../features/portrait/bus";
 import { globalCount } from "../utils/globalCount";
 import { takeover } from "../utils/takeover";
 import { autoClapperRunning, autoClapPress, countHighFive, myHighFives, nextStep, readHighFives } from "../secrets/spots/highfives";
-import { autoClapping, hasAutoClapper, hushed, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
+import { autoClapping, hasAutoClapper, multiplier, muted, setAutoClapping, setMuted } from "../secrets/spots/upgrades";
 import { GemShape } from "./Gem";
 import ClapClock from "../features/speedclap/ClapClock";
 import { speedClapperUnlocked } from "../features/speedclap/source";
 import JuggleCounters from "../features/juggle/Counters";
 
-const ClapSkins = lazy(() => import("../features/clapskins/ClapSkins"));
+const SkinArrow = lazy(() => import("../features/clapskins/SkinArrow"));
+const MittenToggle = lazy(() => import("../features/neighbor/mittens/MittenToggle"));
 
 interface HighFiveButtonProps {
   key: string;
@@ -37,21 +39,21 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
     onCleanup(m.joinFurniture(card, buttonRef));
   });
 
-  const throwAt = (effect: EffectId, x: number, y: number, amount = 1) => {
+  const throwAt = (skin: SkinId, x: number, y: number, amount = 1) => {
     if (!confetti) return;
-    if (effect === "confetti") {
+    if (skin === "confetti") {
       burst ??= confetti.then((m) => m.createBurst());
       void burst.then((b) => b?.fire(x, y, amount));
     } else {
       skins ??= import("../features/clapskins/burst").then((m) => m.createSkinBurst());
-      void skins.then((b) => b?.fire(effect, x, y, amount));
+      void skins.then((b) => b?.fire(skin, x, y, amount));
     }
   };
 
   const fire = () => {
     if (!buttonRef) return;
     const rect = buttonRef.getBoundingClientRect();
-    throwAt(clapEffect(), rect.left + rect.width / 2, rect.top + rect.height / 2);
+    throwAt(clapSkin(), rect.left + rect.width / 2, rect.top + rect.height / 2);
   };
 
   createEffect(on(autoClapPress, fire, { defer: true }));
@@ -83,25 +85,33 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
 
   return (
     <div class="flex flex-col items-center">
-      <button
-        ref={buttonRef}
-        data-high-five
-        data-sfx={hushed() ? "off" : undefined}
-        data-auto-clapping={autoClapperRunning() ? "" : undefined}
-        class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
-        style={{ touchAction: "manipulation" } as any}
-        onPointerDown={(e) => handleClick(e.timeStamp)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" && e.key !== " ") return;
-          e.preventDefault();
-          if (e.repeat) return;
-          handleClick(e.timeStamp);
-        }}
-      >
-        <GemShape />
-        <span class="relative alt-hide">Clap</span>
-        <span class="relative alt-show">Juggle</span>
-      </button>
+      <div class="relative">
+        <Show when={mittensOwned()}>
+          <MittenToggle />
+        </Show>
+        <button
+          ref={buttonRef}
+          data-high-five
+          data-sfx={muted() ? "off" : undefined}
+          data-auto-clapping={autoClapperRunning() ? "" : undefined}
+          class="gem relative px-9 pt-2 pb-2.5 text-xl sm:text-2xl font-display font-semibold text-ink select-none"
+          style={{ touchAction: "manipulation" } as any}
+          onPointerDown={(e) => handleClick(e.timeStamp)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            if (e.repeat) return;
+            handleClick(e.timeStamp);
+          }}
+        >
+          <GemShape />
+          <span class="relative alt-hide">Clap</span>
+          <span class="relative alt-show">Juggle</span>
+        </button>
+        <Show when={skinsUnlocked()}>
+          <SkinArrow from={() => buttonRef} throwAt={throwAt} />
+        </Show>
+      </div>
       <JuggleCounters />
       <Switch>
         <Match when={count() === "loading"}>
@@ -135,9 +145,6 @@ export default function HighFiveButton(props: HighFiveButtonProps) {
             Mute
           </button>
         </div>
-      </Show>
-      <Show when={skinsUnlocked()}>
-        <ClapSkins throwAt={throwAt} />
       </Show>
     </div>
   );

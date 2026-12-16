@@ -1,14 +1,15 @@
 import { acquireStage, releaseStage, wakeStage } from "../../engine/physics2d/loop";
 import { plantPerches } from "../plant/perches";
-import type { SkinEffect } from "./choice";
-import { EFFECT_DEFS } from "./effects";
+import type { SkinId } from "./choice";
+import type { EffectDef } from "./effects";
 import { createSkinRenderer } from "./renderer";
+import { LOOKS } from "./skins";
 import { SkinSim } from "./sim";
 
 const OWNER = "clap-skins";
 
 export interface SkinBurst {
-  fire(effect: SkinEffect, x: number, y: number, amount?: number): void;
+  fire(skin: SkinId, x: number, y: number, amount?: number): void;
   destroy(): void;
 }
 
@@ -22,18 +23,22 @@ export async function createSkinBurst(): Promise<SkinBurst | null> {
   if (!renderer) return null;
   const stage = await acquireStage(OWNER);
   document.body.append(canvas);
-  const pools = new Map<SkinEffect, { sim: SkinSim; remove: () => void }>();
+  const pools = new Map<SkinId, { sim: SkinSim; remove: () => void }>();
   let live = 0;
   let shown = false;
 
-  const pool = (effect: SkinEffect) => {
-    let p = pools.get(effect);
+  const pool = (skin: SkinId, def: EffectDef) => {
+    let p = pools.get(skin);
     if (p) return p;
-    const def = EFFECT_DEFS[effect];
+    for (const [id, other] of pools) {
+      if (other.sim.live || other.sim.perched) continue;
+      other.remove();
+      pools.delete(id);
+    }
     const { field, remove } = stage.particles(def.pool, { radius: def.radius, restitution: def.restitution, friction: def.friction, gravityScale: def.gravity });
     p = { sim: new SkinSim(def, field), remove };
     p.sim.setView(window.innerWidth, window.innerHeight);
-    pools.set(effect, p);
+    pools.set(skin, p);
     return p;
   };
 
@@ -64,7 +69,7 @@ export async function createSkinBurst(): Promise<SkinBurst | null> {
     renderer.clear();
     for (const { sim } of pools.values()) {
       if (!sim.live) continue;
-      renderer.draw(sim.out, sim.write(), sim.groups, sim.def.glint ?? 0);
+      renderer.draw(sim.out, sim.write(), sim.groups, sim.def.glint);
     }
     renderer.finish();
     shown = live > 0;
@@ -75,13 +80,15 @@ export async function createSkinBurst(): Promise<SkinBurst | null> {
   window.addEventListener("resize", fit);
 
   return {
-    fire(effect, x, y, amount = 1) {
+    fire(skin, x, y, amount = 1) {
+      const def = LOOKS[skin].fx;
+      if (def === "confetti") throw new Error("confetti bursts from the portrait kit");
       if (renderer.lost) return;
-      const { sim } = pool(effect);
+      const { sim } = pool(skin, def);
       sim.burst(x, y, amount);
       sim.live = Math.max(sim.live, 1);
       live = Math.max(live, 1);
-      canvas.dataset.effect = effect;
+      canvas.dataset.effect = skin;
       wakeStage();
     },
     destroy() {

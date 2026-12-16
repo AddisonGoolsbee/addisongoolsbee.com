@@ -47,7 +47,7 @@ test("the invitation turns into a concert, and the concert ends in claps", async
     localStorage.setItem("high-fives", String(count));
     localStorage.setItem("high-fives-seal", ((count + 1) * 7919).toString(36));
     const found = ["quiet-power-mittens", "neighbor-noise-complaint", "neighbor-cease-and-desist", "neighbor-postcard", "neighbor-invitation"];
-    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: "quiet-power-mittens" }));
+    localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: null }));
   }, COUNT);
   const hits: string[] = [];
   page.on("request", (r) => r.url().includes("/hit/") && hits.push(r.url()));
@@ -59,7 +59,7 @@ test("the invitation turns into a concert, and the concert ends in claps", async
   const [x, , z] = (await state(page)).stage;
   await page.evaluate(([x, z]) => window.__far!.stand(x, 0.4, z), [x, z] as const);
   await expect(root).toHaveAttribute("data-concert", "mittens");
-  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string | null): void } }).__pocket.hold(null));
+  await page.evaluate(() => (window as unknown as { __pocket: { hold(id: string | null): void } }).__pocket.hold("quiet-power-mittens"));
   await expect(root).toHaveAttribute("data-concert", "greet");
   await page.evaluate(() => window.__concert!.begin());
   await expect(page.getByTestId("concert-clap")).toBeVisible();

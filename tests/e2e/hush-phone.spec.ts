@@ -37,6 +37,7 @@ test("on a phone the concert plays by tapping, all the way to the Thank You Note
     localStorage.setItem("high-fives-seal", ((count + 1) * 7919).toString(36));
     const found = ["quiet-power-mittens", "neighbor-noise-complaint", "neighbor-cease-and-desist", "neighbor-postcard", "neighbor-invitation"];
     localStorage.setItem("pocket", JSON.stringify({ v: 1, items: found, found, held: null }));
+    localStorage.setItem("quiet-mittens", "off");
   }, COUNT);
   await page.goto("/hush");
   await page.waitForFunction(() => !!window.__concert && !!window.__far, null, { timeout: 30_000 });
