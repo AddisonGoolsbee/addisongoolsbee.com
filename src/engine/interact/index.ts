@@ -25,6 +25,7 @@ export interface Target {
   within?: () => boolean;
   thin?: boolean;
   assist?: number;
+  nameUnder?: boolean;
 }
 
 export interface InteractOptions {
@@ -53,6 +54,8 @@ const STEEP = 0.35;
 const EDGE_ON = { from: 0.02, to: 0.15 };
 const CIRCLE = { stride: 0.05, still: 0.004, reverse: 1.2, blend: 0.6 };
 const THIN_PICK = 0.05;
+
+const NAME_ROOM = 44;
 
 const isThin = (object: Object3D) => {
   const o = object as Object3D & { isLine?: boolean; isPoints?: boolean; isSprite?: boolean };
@@ -459,10 +462,10 @@ export function createInteract(o: InteractOptions) {
   window.addEventListener("pointercancel", onUp);
   window.addEventListener("blur", drop);
 
-  const placeName = (x: number, y: number, gap = 18) => {
+  const placeName = (x: number, y: number, gap = 18, above = false) => {
     const w = o.surface.clientWidth;
     const h = o.surface.clientHeight;
-    name.style.transform = key.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h + gap}px) translate(-50%, 0)`;
+    name.style.transform = key.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h + (above ? -gap : gap)}px) translate(-50%, ${above ? "-100%" : "0"})`;
   };
 
   const bounds = new Box3();
@@ -481,13 +484,18 @@ export function createInteract(o: InteractOptions) {
     let left = Infinity;
     let right = -Infinity;
     let low = Infinity;
+    let high = -Infinity;
     for (let i = 0; i < 8; i++) {
       corner.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z).project(view);
       left = Math.min(left, corner.x);
       right = Math.max(right, corner.x);
       low = Math.min(low, corner.y);
+      high = Math.max(high, corner.y);
     }
-    placeName(Math.min(0.9, Math.max(-0.9, (left + right) / 2)), Math.max(-0.9, low), 6);
+    const x = Math.min(0.9, Math.max(-0.9, (left + right) / 2));
+    const room = (NAME_ROOM * 2) / o.surface.clientHeight;
+    if (low < -1 + room && high < 1 - room) placeName(x, high, 6, true);
+    else placeName(x, Math.max(-0.9, low), 6);
   };
 
   return {
@@ -535,7 +543,7 @@ export function createInteract(o: InteractOptions) {
       if (label) {
         if (name.textContent !== label) name.textContent = label;
         if (keyed && key.textContent !== label) key.textContent = label;
-        if (assisted && hovered && point) under(hovered.object, point);
+        if ((assisted || hovered?.nameUnder) && hovered && point) under(hovered.object, point);
         else if (o.look.centered) placeName(0, 0);
         else if (near) placeName(ndc.x, ndc.y);
         else placeName(o.look.aim.x, o.look.aim.y);
