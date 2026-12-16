@@ -100,6 +100,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
   const scan = scanPage()!;
   const random = Math.random;
   const { root, layer } = overlay();
+  root.dataset.time = "0";
   let impacts = 0;
   let shownImpacts = -1;
   const canvas = document.createElement("canvas");
@@ -505,6 +506,7 @@ export async function createCollapse(o: CollapseOptions): Promise<Collapse> {
     if (!alive) return false;
     const dt = Math.min(frameDt, 0.05);
     elapsed += dt * 1000;
+    root.dataset.time = String(Math.round(elapsed));
 
     if (!rising) {
       if (elapsed >= plan.firstPin) popPin(1, 0.028);
