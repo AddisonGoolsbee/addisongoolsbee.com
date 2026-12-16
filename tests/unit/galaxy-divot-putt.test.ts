@@ -539,7 +539,8 @@ describe("Divot's putt line", () => {
     const motes = lift.children.map((m) => m.getWorldPosition(new Vector3()));
     const top = DIVOT.radius + DISC.under + 2 * DISC.edge;
     expect(Math.max(...motes.map((p) => p.clone().sub(DIVOT.center).dot(DISC.up)))).toBeGreaterThan(top);
-    for (const p of motes) expect(p.clone().sub(axis).projectOnPlane(DISC.up).length()).toBeGreaterThan(DISC.half + 0.3);
+    const level = (p: Vector3) => p.clone().sub(DIVOT.center).dot(DISC.up);
+    for (const p of motes.filter((p) => level(p) > top - 2 * DISC.edge - 0.3 && level(p) < top + 0.3)) expect(p.clone().sub(axis).projectOnPlane(DISC.up).length(), "motes beside the disc pass clear of its rim").toBeGreaterThan(DISC.half + 0.3);
     s.runtime.land(boardPad());
     s.tick({}, 90);
     s.tick({ jump: true }, 3);
