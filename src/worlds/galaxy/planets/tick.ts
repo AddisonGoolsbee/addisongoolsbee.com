@@ -10,6 +10,7 @@ import { darkness } from "./lodestone-lamps";
 import { stud } from "./lodestone-magnet";
 import { framed, gate, offset, plate, slab, type Frame3 } from "./tick-gate";
 import { beckon, climbGlow, flare, trail } from "./tick-trail";
+import { TINT } from "../throw";
 
 const c = TICK.center;
 const r = TICK.radius;
@@ -93,11 +94,11 @@ export const tick: Planet = {
     const tinies: { body: Body; home: Vector3; lost: number }[] = [];
     const tinyGeo = faceted(new IcosahedronGeometry(0.3, 1));
     const ringGeo = new TorusGeometry(0.46, 0.025, 3, 14);
-    (["seafoam", "gold", "plum"] as const).forEach((tint, i) => {
+    (["seafoam", "berry", "plum"] as const).forEach((tint, i) => {
       const spot = TOWER.tiny[i];
       const view = new Group();
       view.add(new Mesh(tinyGeo, dark.lamp(tint, { glow: 0.3, rim: 0.4 })));
-      const halo = new Mesh(ringGeo, new MeshBasicMaterial({ color: color(tint) }));
+      const halo = new Mesh(ringGeo, new MeshBasicMaterial({ color: color(TINT.held) }));
       halo.rotation.set(Math.PI / 2 + 0.4, 0.3 * i, 0);
       view.add(halo);
       const home = spot.at.clone().addScaledVector(spot.up, 0.32);

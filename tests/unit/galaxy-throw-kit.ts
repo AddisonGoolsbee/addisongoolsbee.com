@@ -99,6 +99,8 @@ export const step = (s: S, hand: ReturnType<typeof holder>, z: number) => {
   hand.sight();
 };
 
+export const STEPS = { mean: 2400, peak: 16000 };
+
 export function walkCost(s: S) {
   const hand = holder(s);
   const aim = createThrowAim(s.world, s.character, hand.grabber, cupTarget);

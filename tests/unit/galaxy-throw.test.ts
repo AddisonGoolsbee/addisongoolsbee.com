@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Vector3 } from "three";
+import { Color, Mesh, MeshBasicMaterial, ShaderMaterial, TorusGeometry, Vector3 } from "three";
 import { TriMesh, World, createArc, sphere, trace, type Body } from "../../src/engine/physics3d";
-import { THROW, createArcView, createThrowAim } from "../../src/worlds/galaxy/throw";
+import { color } from "../../src/engine/style";
+import { THROW, TINT, createArcView, createThrowAim } from "../../src/worlds/galaxy/throw";
 import { flag, run, setup, stand, type S } from "./galaxy-c-kit";
-import { cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, point, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
+import { STEPS, cup, cupTarget, filterFor, holder, horizontal, onPlate, plan, point, ready, spotOut, step, tinyOf, walkCost } from "./galaxy-throw-kit";
 
 function firstTouch(s: S, body: Body, seconds: number) {
   const h = s.world.fixed / s.world.substeps;
@@ -25,7 +26,14 @@ function firstTouch(s: S, body: Body, seconds: number) {
   return at as Vector3 | null;
 }
 
-const STEPS = { mean: 2400, peak: 16000 };
+
+const hsl = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 });
+const readsGold = (c: Color) => {
+  const { h, s, l } = hsl(c);
+  return h * 360 > 25 && h * 360 < 70 && s > 0.3 && l > 0.3;
+};
+const apart = (a: Color, b: Color) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+const tintOf = (m: unknown) => (m instanceof MeshBasicMaterial ? m.color : (m as ShaderMaterial).uniforms?.uTint?.value as Color | undefined);
 
 describe("throw arc", () => {
   it("predicts where a real throw first touches down, free on the ground and the tower and locked into the cup", () => {
@@ -369,6 +377,40 @@ describe("throw lock on Tick's gallery cup", () => {
     for (let i = 0; i < THROW.retry + 2 && !aim.locked; i++) plan(aim, hand, s);
     expect(aim.full).toBeNull();
     expect(aim.locked).not.toBeNull();
+    view.dispose();
+  });
+
+  it("never draws a held planet or the held plate outline in the lock gold or the plain white, and edges the landing ring dark so it reads on top", () => {
+    const gold = color(TINT.lock);
+    const plain = color(TINT.plain);
+    expect(readsGold(gold)).toBe(true);
+    const s = setup();
+    const tints: { name: string; c: Color }[] = [];
+    for (const tiny of s.world.bodies.filter((b) => b.name === "tiny-planet"))
+      for (const o of s.world.objectsOf(tiny))
+        o.traverse((m) => {
+          const c = m instanceof Mesh ? tintOf(m.material) : undefined;
+          if (c) tints.push({ name: `tiny ${m.type}`, c });
+        });
+    const view = createArcView();
+    const meshes = view.group.children.filter((o): o is Mesh => o instanceof Mesh);
+    const outline = meshes.find((m) => m.geometry instanceof TorusGeometry && m.geometry.parameters.radius === 1)!;
+    const ring = meshes.find((m) => m.geometry instanceof TorusGeometry && m.geometry.parameters.radius === THROW.ring)!;
+    tints.push({ name: "plate outline", c: (outline.material as MeshBasicMaterial).color });
+    for (const { name, c } of tints) console.log(`${name} #${c.getHexString()} gold gap ${apart(c, gold).toFixed(2)} white gap ${apart(c, plain).toFixed(2)}`);
+    expect(tints.length).toBeGreaterThanOrEqual(7);
+    expect(tints.filter(({ c }) => readsGold(c) || apart(c, gold) < 0.5).map(({ name }) => name)).toEqual([]);
+    const halos = tints.filter(({ c }) => c.equals(color(TINT.held)));
+    expect(halos.length).toBeGreaterThanOrEqual(4);
+    expect(apart(color(TINT.held), plain)).toBeGreaterThan(0.5);
+    const edge = ring.children[0] as Mesh;
+    const edgeColor = (edge.material as MeshBasicMaterial).color;
+    expect(edge.renderOrder).toBeLessThan(ring.renderOrder);
+    expect(outline.renderOrder).toBeLessThan(edge.renderOrder);
+    expect((edge.geometry as TorusGeometry).parameters.tube).toBeGreaterThan((ring.geometry as TorusGeometry).parameters.tube);
+    expect(hsl(edgeColor).l).toBeLessThan(0.25);
+    expect(apart(edgeColor, plain)).toBeGreaterThan(1);
+    expect(apart(edgeColor, gold)).toBeGreaterThan(0.8);
     view.dispose();
   });
 
