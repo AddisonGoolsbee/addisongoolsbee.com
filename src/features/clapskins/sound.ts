@@ -1,5 +1,5 @@
 import { play, sample } from "../../engine/sound";
-import { decodeEarly } from "../../engine/sound/layer";
+import { decoded } from "../../engine/sound/decoded";
 import { rng } from "../../engine/sound/scale";
 import { voices } from "../../engine/sound/voices";
 import { mittensOn } from "../neighbor/live";
@@ -11,8 +11,7 @@ const CLAP_GAIN = 0.2;
 export const SOFT = { cutoff: 620, gain: 0.45, rate: 0.9 };
 const STALE_MS = 250;
 
-let decoded: Promise<AudioBuffer> | undefined;
-export const clapBuffer = () => (decoded ??= decodeEarly(CLAP_URL));
+export const clapBuffer = () => decoded(CLAP_URL);
 
 const reversed = new WeakMap<AudioBuffer, AudioBuffer>();
 const rand = rng();
@@ -78,11 +77,18 @@ function build(ctx: BaseAudioContext, out: AudioNode, t: number, clap: AudioBuff
   return end + tail;
 }
 
+const baseOf = (id: SkinId) => {
+  const url = LOOKS[id].voice.recording;
+  return url ? decoded(url) : clapBuffer();
+};
+
+export const warmClap = (id: SkinId) => void baseOf(id);
+
 export function playClap(id: SkinId, gain = 1) {
   const soft = mittensOn();
   if (!soft && id === SKINS[0].id) return sample(CLAP_URL, { gain: CLAP_GAIN * gain, rate: 0.95 + Math.random() * 0.1 });
   const asked = performance.now();
-  void clapBuffer().then((b) => {
+  void baseOf(id).then((b) => {
     if (performance.now() - asked > STALE_MS) return;
     play(soft ? `clap.${id}.soft` : `clap.${id}`, (ctx, out, t) => build(ctx, out, t, b, LOOKS[id].voice, soft, gain));
   });

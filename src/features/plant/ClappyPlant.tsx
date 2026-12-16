@@ -1,7 +1,7 @@
 import { createEffect, on, onCleanup, onMount, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import { onTick, wakeStage } from "../../engine/physics2d/loop";
-import { sfx } from "../../engine/sound";
+import { sfx, warm } from "../../engine/sound";
 import { palette } from "../../palette";
 import { highFivePress, myHighFives } from "../../secrets/spots/highfives";
 import { takeover } from "../../utils/takeover";
@@ -143,6 +143,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let bottom = 0;
     let lifted = 0;
     let invite = !untrack(() => hasSong("the-plant"));
+    warm("plant.bloop");
     if (props.fresh) sfx("plant.bloop");
 
     const measure = () => {

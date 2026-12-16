@@ -1,4 +1,6 @@
 import { muted, setMuted, siteAudio } from "../audio/context";
+import { decoded } from "./decoded";
+import { RECORDINGS } from "./recordings";
 
 export { muted, setMuted };
 
@@ -33,6 +35,12 @@ export const sfx = (id: string, o: CueOptions = {}) => run((l) => l.cue(id, o));
 export const play = (id: string, build: Build, level = 0) => run((l) => l.play(id, build, level));
 
 export const sample = (url: string, o: CueOptions = {}) => run((l) => l.sample(url, o));
+
+export function warm(id: string) {
+  const rec = RECORDINGS[id];
+  if (!rec) throw new Error(`No recording ${id}`);
+  void decoded(rec.url);
+}
 
 const DETENT = Math.log(1.1);
 let detent = 0;

@@ -1,0 +1,12 @@
+Sound effects in this folder. All CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), no credit required, credited anyway.
+Each file is a trimmed, filtered, mono MP3 cut from the source below.
+
+snap.mp3          "Single Finger Snap" by vckhaze, https://freesound.org/s/332604/
+leaf-flop.mp3     "bushhit.wav" by j1987, https://freesound.org/s/106113/
+stadium-clap.mp3  "Clap-Clean Reverb" by young_daddy, https://freesound.org/s/244568/
+wood-block.mp3    "Wood block hit" by thomasjaunism, https://freesound.org/s/218460/
+crowd-clap.mp3    "Small applause" by Breviceps, https://freesound.org/s/462362/
+applause.mp3      "Small applause" by Breviceps, https://freesound.org/s/462362/
+whoo.mp3          "Whoo.mp3" by OMAGOD, https://freesound.org/s/684664/
+hand-clap.mp3     "Clap 01" by steeltowngaming, https://freesound.org/s/537735/
+pat.mp3           impactSoft_medium_000 from "Impact Sounds" by Kenney, https://kenney.nl/assets/impact-sounds

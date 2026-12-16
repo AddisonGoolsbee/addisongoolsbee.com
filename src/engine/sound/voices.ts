@@ -49,7 +49,7 @@ export interface Voices {
   tick(t: number, freq: number, gain: number, dur?: number): number;
   air(t: number, from: number, to: number, gain: number, dur: number, q?: number): number;
   noise(t: number, type: BiquadFilterType, freq: number, q: number, gain: number, decay: number, to?: number): number;
-  buffer(t: number, b: AudioBuffer, gain: number, rate?: number): number;
+  buffer(t: number, b: AudioBuffer, gain: number, rate?: number, from?: number, span?: number, fade?: number): number;
 }
 
 export function voices(ctx: BaseAudioContext, out: AudioNode): Voices {
@@ -128,18 +128,19 @@ export function voices(ctx: BaseAudioContext, out: AudioNode): Voices {
       src.stop(t + decay + 0.03);
       return t + decay + 0.01;
     },
-    buffer(t, b, gain, rate = 1) {
+    buffer(t, b, gain, rate = 1, from = 0, span = b.duration - from, fade = 0) {
       const src = ctx.createBufferSource();
       src.buffer = b;
       src.playbackRate.value = rate;
-      const len = b.duration / rate;
+      const len = span / rate;
+      const rise = Math.max(0.004, fade);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(gain, t + 0.004);
-      g.gain.setValueAtTime(gain, t + Math.max(0.005, len - 0.02));
+      g.gain.linearRampToValueAtTime(gain, t + rise);
+      g.gain.setValueAtTime(gain, t + Math.max(rise + 0.001, len - Math.max(0.02, fade)));
       g.gain.linearRampToValueAtTime(0, t + len);
       src.connect(g).connect(out);
-      src.start(t);
+      src.start(t, from, span);
       return t + len;
     },
   };
