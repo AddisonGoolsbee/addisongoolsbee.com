@@ -88,15 +88,24 @@ export default function Bell() {
 
   const taken = () => snapshot().found.includes(BELL);
 
+  let asked = 0;
   const show = () => {
     const s = spot();
     if (loading || !el || !s) return;
     loading = true;
     const host = el;
+    const ask = ++asked;
     void import("./bellView").then((m) => {
-      if (gone) return;
+      if (gone || ask !== asked) return;
       setView(m.createBellView(host, s.size, reducedMotion()));
     });
+  };
+  const hide = () => {
+    if (!loading) return;
+    loading = false;
+    asked++;
+    view()?.dispose();
+    setView(undefined);
   };
 
   createEffect(() => {
@@ -249,6 +258,7 @@ export default function Bell() {
     const watch = () => {
       if (!partyModeActive()) measure();
       if (loose() || moonFree() || card()?.style.visibility === "hidden") show();
+      else hide();
       if ((!loose() || fallen) && !taken()) raf = requestAnimationFrame(watch);
     };
     watch();
