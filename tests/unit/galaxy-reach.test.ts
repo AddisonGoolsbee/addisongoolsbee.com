@@ -12,7 +12,7 @@ import { PLANETS } from "../../src/worlds/galaxy/planets";
 import { HONEY, ruskRoute } from "../../src/worlds/galaxy/planets/rusk";
 import { COURSE, ZONES, deck } from "../../src/worlds/galaxy/planets/gust";
 import { BREATH, breath } from "../../src/worlds/galaxy/planets/gust-wind";
-import { ARCS, BEAT, RING, TILES, ringAt, tileOn } from "../../src/worlds/galaxy/planets/hoop";
+import { ARCS, BEAT, RING, TILES, ringAt, tileFill, tileOn } from "../../src/worlds/galaxy/planets/hoop";
 const MID = (RING.inside + RING.outside) / 2;
 import { toward } from "../../src/worlds/galaxy/kit/place";
 import { CUBE, HOOP, RUSK } from "../../src/worlds/galaxy/layout";
@@ -528,6 +528,72 @@ describe("hoop", () => {
     s.runtime.land(ringAt(t0.angle, t0.r));
     expect(wait(s, () => s.runtime.dying, BEAT.period)).toBe(true);
     expect(s.runtime.deathReason).toMatch(/^hoop:gap/);
+  });
+
+  it("fills a tile in right before it goes solid, for as long as a full jump is in the air, and a full jump taken while it fills lands on it", () => {
+    const s = setup();
+    const t0 = TILES[0];
+    const at = ringAt(t0.angle, t0.r).at;
+    const air = (hold: number) => {
+      start(s, "hoop", ringAt(0.84, MID));
+      run(s, 0.5);
+      let left = -1;
+      for (let i = 0; i < 200; i++) {
+        tick(s, { ...idle, jump: i < hold });
+        if (left < 0 && !s.character.grounded) left = i;
+        if (left >= 0 && i > left + 3 && s.character.grounded) return i - left;
+      }
+      return -1;
+    };
+    const cut = air(27);
+    const full = air(90);
+    const frame = (input: MoveInput = idle) => {
+      tick(s, input);
+      s.runtime.frame(1 / 60, new Vector3());
+    };
+    start(s, "hoop", ringAt(0.5, MID));
+    s.scene.updateMatrixWorld(true);
+    const parts: Mesh[] = [];
+    s.scene.traverse((o) => {
+      if (o instanceof Mesh && !(o.parent instanceof Mesh) && o.getWorldPosition(new Vector3()).distanceTo(at) < 0.3) parts.push(o);
+    });
+    const fill = parts.find((m) => m.material instanceof MeshBasicMaterial && m.material.transparent && m.material.color.getHex() !== color("starlight").getHex())!;
+    const solid = () => s.world.bodies.some((b) => b.name === "hoop-tile" && b.position.distanceTo(at) < 0.3);
+    const runs: number[] = [];
+    let n = 0;
+    for (let i = 0; i < 60 * BEAT.period * 3; i++) {
+      frame();
+      if (fill.visible) {
+        expect(solid()).toBe(false);
+        if (n === 0 && i === 0) n = -Infinity;
+        n++;
+        continue;
+      }
+      if (n > 0) {
+        expect(solid(), "the filling look gives way to solid").toBe(true);
+        runs.push(n);
+      }
+      n = 0;
+    }
+    expect(runs.length).toBeGreaterThanOrEqual(2);
+    for (const r of runs) {
+      expect(r).toBeGreaterThanOrEqual(cut);
+      expect(r).toBeLessThanOrEqual(full);
+    }
+    for (const late of [false, true]) {
+      start(s, "hoop", ringAt(0.84, MID));
+      for (let i = 0; i < 60 * BEAT.period * 2 && !(fill.visible && (!late || tileFill(t0.group, s.runtime.t + 1 / 60) === null)); i++) frame();
+      expect(fill.visible).toBe(true);
+      let landed = false;
+      for (let i = 0; i < 180 && !landed && !s.runtime.dying; i++) {
+        face(s, at);
+        frame({ ...idle, z: off(s, at) > 0.5 ? 1 : 0, jump: i < 90 });
+        landed = i > 5 && s.character.grounded;
+      }
+      expect(s.character.ground?.body?.name, late ? "jumped as it finished filling" : "jumped as it started filling").toBe("hoop-tile");
+      run(s, 0.3);
+      expect(s.runtime.dying).toBe(false);
+    }
   });
 
   it("hops the beat tiles in time to the far landing", () => {

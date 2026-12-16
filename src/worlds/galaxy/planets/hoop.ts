@@ -13,7 +13,7 @@ import { bore } from "./bore";
 
 export const RING = { inside: 7.5, outside: 12, rail: 0.7, thick: 0.5, range: 4 };
 export const ARCS = { intro: [-0.75, 0.9], beat: [0.9, 2.6], far: [2.6, 3.5] } as const;
-export const BEAT = { period: 2.6, on: 0.56, warn: 0.5, tile: 2.2, swing: 1.1 };
+export const BEAT = { period: 2.6, on: 0.56, warn: 0.5, fill: 1.05, tile: 2.2, swing: 1.1 };
 export const BOUNCE = { at: 0.45, lat: 0.28, time: 0.85 };
 const T = RING.thick / 2;
 const MID = (RING.inside + RING.outside) / 2;
@@ -42,6 +42,11 @@ export const tileOn = (group: number, t: number) => {
 export const tileWarn = (group: number, t: number) => {
   const p = beat(t, BEAT.period, -group / 2);
   return p < BEAT.on && p > BEAT.on - BEAT.warn / BEAT.period;
+};
+export const tileFill = (group: number, t: number) => {
+  const from = 1 - BEAT.fill / BEAT.period;
+  const p = beat(t, BEAT.period, -group / 2);
+  return p < from ? null : (p - from) / (1 - from);
 };
 
 function profile(rail: boolean) {
@@ -107,6 +112,7 @@ interface Tile {
   body: Body;
   solid: Mesh;
   ghost: Mesh;
+  fill: Mesh;
   group: number;
   on: boolean;
   at: Vector3;
@@ -116,7 +122,8 @@ interface Tile {
 function tiles(b: Builder) {
   const geo = faceted(new BoxGeometry(BEAT.tile, RING.thick, BEAT.tile));
   const ghostMat = new MeshBasicMaterial({ color: color("starlight"), transparent: true, opacity: 0.12, depthWrite: false });
-  b.dispose(() => ghostMat.dispose());
+  const fillMat = (["gold", "berry"] as const).map((c) => new MeshBasicMaterial({ color: color(c), transparent: true, opacity: 0.25, depthWrite: false }));
+  b.dispose(() => [ghostMat, ...fillMat].forEach((m) => m.dispose()));
   const list: Tile[] = TILES.map(({ angle, r, group }) => {
     const out = radial(angle);
     const at = HOOP.center.clone().addScaledVector(out, r);
@@ -124,12 +131,13 @@ function tiles(b: Builder) {
     const body = b.still(box(BEAT.tile, RING.thick, BEAT.tile), at, q, { name: "hoop-tile" });
     const solid = withOutline(new Mesh(paint(geo.clone(), group ? "berry" : "gold", 0.06, (c) => (Math.abs(c.y) > T - 0.01 && (Math.abs(c.x) > BEAT.tile * 0.36 || Math.abs(c.z) > BEAT.tile * 0.36) ? color("cream") : null)), b.kit.lit));
     const ghost = new Mesh(geo, ghostMat);
-    for (const m of [solid, ghost]) {
+    const fill = new Mesh(geo, fillMat[group]);
+    for (const m of [solid, ghost, fill]) {
       m.position.copy(at);
       m.quaternion.copy(q);
     }
-    b.add(solid, ghost);
-    return { body, solid, ghost, group, on: true, at, out };
+    b.add(solid, ghost, fill);
+    return { body, solid, ghost, fill, group, on: true, at, out };
   });
   let now = 0;
   b.step(({ t }) => {
@@ -146,7 +154,10 @@ function tiles(b: Builder) {
     for (const tile of list) {
       const flicker = tileWarn(tile.group, now) && Math.sin(t * 40) > 0;
       tile.solid.visible = tile.on && !(flicker && !b.reduced);
-      tile.ghost.visible = !tile.on;
+      const fill = tile.on ? null : tileFill(tile.group, now);
+      tile.ghost.visible = !tile.on && fill === null;
+      tile.fill.visible = fill !== null;
+      if (fill !== null) fillMat[tile.group].opacity = 0.25 + 0.45 * fill;
     }
   });
   return list;
