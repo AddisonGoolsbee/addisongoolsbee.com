@@ -26,7 +26,7 @@ test("the Clappy Plant shows up at 25 high fives", async ({ page }) => {
   await expect(plant(page)).toHaveAttribute("data-height", "67");
 });
 
-test("the sprout waves its seed leaves once the toast is off it, and a seed leaf tap plays a note and saves the plant's song", async ({ page }) => {
+test("the sprout waves its seed leaves once the toast is off it, and a seed leaf tap plays a note", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await from(page, 24);
   await page.addInitScript(() => {
@@ -51,7 +51,7 @@ test("the sprout waves its seed leaves once the toast is off it, and a seed leaf
   await expect.poll(() => fired(page)).toContain("plant.leaf");
   await expect(page.getByTestId("plant-note")).toHaveCount(1);
   await expect(plant(page)).not.toHaveAttribute("data-acting", "0");
-  expect(await page.evaluate(() => (window as any).__jukebox.fresh())).toEqual(["the-plant"]);
+  expect(await page.evaluate(() => (window as any).__jukebox.fresh())).toEqual([]);
   expect(await claps(page)).toBe("25");
 });
 

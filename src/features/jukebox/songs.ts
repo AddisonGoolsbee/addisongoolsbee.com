@@ -20,6 +20,7 @@ export const SONGS: readonly Song[] = [
   { id: "five-moons", title: "Five Moons", start: true, load: () => import("./originals/five-moons").then((m) => m.fiveMoons) },
   { id: "saucer-lounge", title: "Saucer Lounge", start: true, load: () => import("./originals/saucer-lounge").then((m) => m.saucerLounge) },
   { id: "soft-landing", title: "Soft Landing", start: true, load: () => import("./originals/soft-landing").then((m) => m.softLanding) },
+  { id: "the-plant", title: "Plant Song", start: true, load: () => import("../plant/song").then((m) => m.plantTrack) },
   ...RECORDINGS.map((r): Song => ({ id: r.id, title: r.title, start: r.start, find: r.find, load: async () => recording(r) })),
   { id: "low-orbit", title: "Low Orbit", find: "moon-orbit-tag", load: () => starters().then((m) => m.lowOrbit) },
   { id: "night-shift", title: "Night Shift", find: "home-backstage", load: () => tracks().then((m) => m.nightShift) },
@@ -39,7 +40,6 @@ export const SONGS: readonly Song[] = [
   { id: "neon-drive", title: "Neon Drive", load: () => tracks().then((m) => m.backbeat("neon-drive")) },
   { id: "midnight-protocol", title: "Midnight Protocol", load: () => tracks().then((m) => m.backbeat("midnight-protocol")) },
   { id: "juggle-jig", title: "Juggle Jig", find: "juggle-25", load: () => import("../juggle/song").then((m) => m.juggleJig) },
-  { id: "the-plant", title: "The Plant", load: () => import("../plant/song").then((m) => m.plantTrack) },
   { id: "quiet-piece", title: "Quiet Piece for Claps", find: "neighbor-thank-you-note", load: () => import("../neighbor/concert/score").then((m) => m.quietPiece) },
 ];
 

@@ -8,7 +8,6 @@ import { takeover } from "../../utils/takeover";
 import { keys } from "../../secrets/keys";
 import { flatAway } from "../../pages/flat";
 import { message } from "../../utils/message";
-import { hasSong, heard } from "../jukebox/songs";
 import { createMoonRenderer, type Body } from "../moon/renderer";
 import { entranceEnd, LEAF_OPEN, potPose, REST, stemHeight } from "./entrance";
 import { clearFx, dewdrop, noteMark, paperPlane } from "./fx";
@@ -33,6 +32,7 @@ const AGAIN = 7000;
 const GREETS = 3;
 const RETRY = 500;
 const NOTE_CLEAR = 16;
+const TAPPED = "plant-tapped";
 const GLIDE = 16;
 const COVER = "button,a,input,textarea,select,label,summary,[role=button],[contenteditable],[data-testid=blurb],[data-hat-plane] *,nav";
 
@@ -141,7 +141,7 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
     let ground = 0;
     let bottom = 0;
     let lifted = 0;
-    let invite = !untrack(() => hasSong("the-plant"));
+    let invite = localStorage.getItem(TAPPED) === null;
     if (props.fresh) sfx("plant.bloop");
 
     const measure = () => {
@@ -544,9 +544,9 @@ export default function ClappyPlant(props: { fresh: boolean; page?: HTMLElement 
       sfx("plant.leaf", { value: step });
       mark(k, part);
       bob(k);
+      if (invite) localStorage.setItem(TAPPED, "1");
       invite = false;
       wait(0);
-      heard("the-plant");
       if (ear(degree(step), performance.now() / 1000)) {
         onPlantSongPlayed();
         cheer();
