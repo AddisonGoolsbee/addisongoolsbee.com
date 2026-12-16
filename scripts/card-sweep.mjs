@@ -25,6 +25,8 @@ const STATES = {
   t409600: tier(409600, { items: ["auto-clapper", "quiet-power-mittens"], held: "quiet-power-mittens", found: ["neighbor-noise-complaint", "neighbor-cease-and-desist", "quiet-power-mittens"] }),
 };
 const only = process.env.STATES?.split(",");
+const sizes = process.env.SIZES?.split(",");
+const scroll = Number(process.env.SCROLL ?? 0);
 
 const server = await createServer({ configFile: "vite.config.ts", logLevel: "error", server: { host: "127.0.0.1", port, strictPort: true } });
 await server.listen();
@@ -35,6 +37,7 @@ try {
     if (only && !only.includes(state)) continue;
     const shots = [];
     for (const [width, height] of VIEWPORTS) {
+      if (sizes && !sizes.includes(`${width}x${height}`)) continue;
       const ctx = await browser.newContext({ viewport: { width, height } });
       await ctx.addInitScript((s) => {
         if (localStorage.getItem("seeded")) return;
@@ -56,6 +59,7 @@ try {
         const entering = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
         await Promise.all(entering.map((a) => a.finished));
       });
+      if (scroll) await page.locator(".blurb-scroll").evaluate((el, by) => el.scrollBy(0, by), scroll);
       await page.waitForTimeout(600);
       const m = await page.evaluate(() => {
         const button = document.querySelector("[data-high-five]");
