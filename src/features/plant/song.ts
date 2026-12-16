@@ -1,13 +1,12 @@
-import { CUES } from "../../engine/sound/cues";
-import { rng } from "../../engine/sound/scale";
+import { cents, hz, jitter, rng } from "../../engine/sound/scale";
 import { voices } from "../../engine/sound/voices";
 import type { Track } from "../jukebox/notes";
 
 export const SCALE = 5;
 const CYCLE = 2 * SCALE;
-const EIGHTH = 60 / 112 / 2;
-const TAIL = 0.2;
-const LEVEL = -0.2;
+const EIGHTH = 60 / 72 / 2;
+const TAIL = 1.4;
+const LEVEL = -9;
 export const SONG_GAP = 5;
 
 export const leafStep = (k: number) => (((k - 1) % CYCLE) + CYCLE) % CYCLE;
@@ -43,13 +42,19 @@ export function songEar(tune: readonly number[], gap: number) {
 
 export const plantTrack: Track = async (out) => {
   const ctx = out.context;
-  const cue = CUES["plant.leaf"];
   const g = ctx.createGain();
   g.gain.value = 10 ** (LEVEL / 20);
   g.connect(out);
   const v = voices(ctx, g);
   const r = rng();
   const start = ctx.currentTime + 0.08;
-  const end = Math.max(...PLANT_SONG.map((n) => cue.play(v, start + n.at * EIGHTH, { value: n.step }, r)));
+  const end = Math.max(
+    ...PLANT_SONG.map((n) => {
+      const t = start + n.at * EIGHTH + jitter(r, 0.02);
+      const f = cents(hz(n.step), jitter(r, 4));
+      v.bell(t, f * 2, 0.006, 0.7);
+      return v.pluck(t, f, 0.05, 0.9, 0.12);
+    }),
+  );
   return { left: () => end + TAIL - ctx.currentTime, stop: () => {} };
 };

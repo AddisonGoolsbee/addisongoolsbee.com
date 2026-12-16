@@ -8,16 +8,18 @@ const GAP = 15;
 const WIDEN = 0.0055;
 
 export const FLOWER_AT = 5_000_000;
+export const FULL_GROWN = 10_000_000;
 const NEST_FROM = 3500;
 
-export const heightAt = (n: number) => (n < PLANT_AT ? 0 : 900 * (n / 10_000) ** POWER);
+export const heightAt = (n: number) => (n < PLANT_AT ? 0 : 900 * (Math.min(n, FULL_GROWN) / 10_000) ** POWER);
 const countFor = (h: number) => 10_000 * (h / 900) ** (1 / POWER);
 
 export const spacing = (y: number) => GAP + WIDEN * y;
 export const leafY = (k: number) => (FIRST + GAP / WIDEN) * (1 + WIDEN) ** (k - 1) - GAP / WIDEN;
 export const leafAt = (k: number) => Math.ceil(countFor(leafY(k) + BUD));
 
-export function leavesAt(n: number) {
+export function leavesAt(count: number) {
+  const n = Math.min(count, FULL_GROWN);
   const h = heightAt(n) - BUD;
   if (h < FIRST) return 0;
   let k = Math.max(1, 1 + Math.floor(Math.log((h + GAP / WIDEN) / (FIRST + GAP / WIDEN)) / Math.log(1 + WIDEN)));
@@ -33,47 +35,25 @@ export const maturity = (k: number, h: number) => {
 
 export const radius = (y: number, h: number) => Math.min(2.2 + 0.009 * Math.max(0, h - y) ** 0.78, 9 + 0.025 * Math.max(0, y));
 
-const LEAN = Math.sin(0.6) + 0.4 * Math.sin(2);
+export const stemAt = (y: number): [number, number, number] => [0, y, 0];
 
-export interface Route {
-  from: number;
-  full: number;
-  back: number;
-  end: number;
-  x: number;
-  squeeze: number;
-  shift?: boolean;
-  lean?: number;
-}
+export const ROOM = 22;
+export const LEAF_REACH = 1.3;
 
-let route: Route | null = null;
-export const setStemRoute = (r: Route | null) => void (route = r);
-
-const ease = (t: number) => {
-  const x = Math.min(1, Math.max(0, t));
-  return x * x * (3 - 2 * x);
-};
-
-export const LEAN_RISE = 80;
-export const leanAt = (y: number, r: Route | Omit<Route, "x"> | null) => (r?.lean ? r.lean * ease(y / LEAN_RISE) : 0);
-
-export const onRoute = (y: number, r: Route) => (y < r.full ? ease((y - r.from) / (r.full - r.from)) : y > r.back ? 1 - ease((y - r.back) / (r.end - r.back)) : 1);
-
-export function leafYaw(yaw: number, y: number, r: Route | null = route) {
-  if (!r) return yaw;
-  const k = 1 - (1 - r.squeeze) * onRoute(y, r);
-  const x = Math.cos(yaw) * k;
-  return Math.atan2((Math.sin(yaw) < 0 ? -1 : 1) * Math.sqrt(1 - x * x), x);
-}
-
-export function stemAt(y: number, r: Route | null = route): [number, number, number] {
-  const sway = 4 + 24 * (1 - Math.exp(-y / 2500));
-  const x = -60 * (1 - Math.exp(-y / 1500)) + sway * (Math.sin(y / 170 + 0.6) + 0.4 * Math.sin(y / 61 + 2)) - sway * LEAN + leanAt(y, r);
-  return [
-    r ? x + (r.shift ? r.x : r.x - x) * onRoute(y, r) : x,
-    y,
-    sway * 0.7 * Math.cos(y / 230 + 1) - sway * 0.7 * Math.cos(1),
-  ];
+export function turnIn(yaw: number, along: number, side: number, room = ROOM) {
+  const right = (p: number) => Math.max(0, -Math.cos(p)) * along + Math.sin(p) * side;
+  let most = Math.PI;
+  if (Math.hypot(along, side) > room) {
+    let lo = 0;
+    let hi = Math.PI - Math.atan2(side, along);
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      if (right(mid) <= room) lo = mid;
+      else hi = mid;
+    }
+    most = lo;
+  }
+  return Math.PI + Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI)) * (most / Math.PI);
 }
 
 export const KINDS = ["drop", "lance", "tooth", "ivy", "fern", "fan", "split"] as const;
@@ -117,6 +97,21 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const BIRDS: PaletteName[] = ["berry", "crystal", "plum", "gold", "seafoam", "portal"];
 const GREENS = ramps.leaf;
 const WIDTH: Record<Kind, number> = { drop: 0.55, lance: 0.32, tooth: 0.45, ivy: 0.9, fern: 0.55, fan: 0.9, split: 0.9 };
+const CURL: Record<Kind, number> = { drop: 0.14, lance: 0.23, tooth: 0.05, ivy: 0.05, split: 0.02, fan: 0, fern: 0 };
+export const FAN_SPREAD = 0.45;
+
+export const sideOf = (s: Leaf) => (s.kind === "fan" || s.kind === "fern" ? FAN_SPREAD : s.width * 0.5 + CURL[s.kind]);
+export const twigOf = (s: Leaf) => (s.branch ? Math.min(230, 60 + 0.01 * s.y) : 0);
+const turned = new Map<string, number>();
+export function leafYaw(s: Leaf, yaw = s.yaw, room = ROOM) {
+  const turn = () => turnIn(yaw, Math.cos(s.rise) * s.length * LEAF_REACH, sideOf(s) * s.length, room);
+  if (room !== ROOM) return turn();
+  const key = `${s.k}|${yaw}`;
+  let out = turned.get(key);
+  if (out === undefined) turned.set(key, (out = turn()));
+  return out;
+}
+export const branchYaw = (s: Leaf) => turnIn(s.yaw + Math.PI, twigOf(s), sideOf(s) * s.length * 0.6);
 
 export function leaf(k: number): Leaf {
   const r = rand(k);
