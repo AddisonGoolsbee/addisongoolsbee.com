@@ -63,13 +63,16 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
   let paused = false;
   let reach = 0;
   const origin = { x: 0, y: 0 };
+  const lift = () => raise(layer, shown && !paused && layer.style.display !== "none" ? floor() : null);
   const fade = () => {
     const on = shown && !paused;
     layer.style.opacity = on ? "1" : "0";
     jump.style.pointerEvents = on ? "" : "none";
-    raise(layer, on && layer.style.display !== "none" ? floor() : null);
+    lift();
   };
-  const floor = () => Math.ceil(layer.getBoundingClientRect().bottom - Math.min(base.getBoundingClientRect().top, actions.getBoundingClientRect().top)) + 12;
+  const floor = () => Math.ceil(layer.offsetHeight - Math.min(base.offsetTop, actions.offsetTop)) + 12;
+  const relayout = new MutationObserver(lift);
+  relayout.observe(actions, { childList: true, attributes: true });
   const size = () => {
     const d = Math.min(STICK.max, Math.max(STICK.min, STICK.share * root.clientWidth));
     reach = d / 2;
@@ -141,6 +144,7 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
+  window.addEventListener("resize", lift);
   const end = () => {
     free();
     controls.touchJump = false;
@@ -166,6 +170,8 @@ export function createTouchControls(root: HTMLElement, controls: Controls): Touc
     },
     dispose() {
       pads.delete(pad);
+      relayout.disconnect();
+      window.removeEventListener("resize", lift);
       raise(layer, null);
       root.removeEventListener("pointerdown", onDown, true);
       sticks.delete(id);
