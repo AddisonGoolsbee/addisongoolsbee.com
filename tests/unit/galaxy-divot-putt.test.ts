@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
+import { Box3, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { CharacterController, Moves, World, type MoveInput } from "../../src/engine/physics3d";
 import { Look } from "../../src/engine/look";
 import type { Interact } from "../../src/engine/interact";
@@ -14,6 +14,8 @@ import { PUTT, createPuttView } from "../../src/worlds/galaxy/planets/divot-putt
 import { createArcView } from "../../src/worlds/galaxy/throw";
 import { RIG, watchSeat } from "../../src/worlds/galaxy/rig";
 import { palette } from "../../src/palette";
+import { RADII, pebbleCenters } from "../../src/worlds/galaxy/planets/pebbles";
+import { beside, facing } from "../../src/worlds/galaxy/kit/place";
 
 function setup(steps = 1, pieces: string[] = []) {
   const world = new World({ gravity: [] });
@@ -411,6 +413,24 @@ describe("Divot's putt line", () => {
         }
       }
     expect(cut, "some beside-ball views see the roll run over the horizon").toBeGreaterThan(0);
+  });
+
+  it("stands a pin flag on Divot tall enough to rise past its outline from the Pebbles pad that flies there, and clear of every cup, tee, pad and the sign", () => {
+    const s = setup();
+    const landmark = s.scene.getObjectByName("divot-landmark")!;
+    s.scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(landmark);
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => new Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
+    const tip = corners.reduce((a, b) => (b.distanceTo(DIVOT.center) > a.distanceTo(DIVOT.center) ? b : a));
+    expect(tip.distanceTo(DIVOT.center) - DIVOT.radius).toBeGreaterThan(3.5);
+    const tc = pebbleCenters()[2];
+    const pad = beside(tc, RADII[2], facing(tc, DIVOT.center, 0.6), 1.2);
+    const eye = pad.at.clone().addScaledVector(pad.up, 1.5);
+    const outline = Math.asin(DIVOT.radius / eye.distanceTo(DIVOT.center));
+    const off = tip.clone().sub(eye).angleTo(DIVOT.center.clone().sub(eye));
+    expect(off / outline).toBeGreaterThan(1.4);
+    const foot = landmark.getWorldPosition(new Vector3());
+    for (const [name, at] of [["tee", standSpot().at], ["cup 1", cupSpot(0).at], ["cup 2", cupSpot(1).at], ["sign", signSpot().at], ["disc pad", boardPad().at], ["under the disc", underDisc().at], ["Pebbles arrival", s.runtime.spotOf("divot:pebbles").at], ["Wick arrival", s.runtime.spotOf("divot:wick").at]] as const) expect(foot.distanceTo(at), name).toBeGreaterThan(4);
   });
 
   it("fades the gnome while the line is up and lets go when you walk away", () => {

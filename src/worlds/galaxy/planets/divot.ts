@@ -25,6 +25,7 @@ export const DISC = { up: dir(0.15, 1, 0.2), under: 3.4, half: 2.4, edge: 0.4, r
 export const CUE = { shaft: 2.6, motes: 9, fall: 3, hop: 1.1, streak: 0.45 };
 export const SIGNPOST = { heading: 1.5, metres: 1.3 };
 export const GATE = { period: 3.2, open: 0.5, radius: 0.95, wall: 0.5, width: 1.1 };
+export const LANDMARK = { up: dir(0.68, -0.5, 0.54), scale: 4.5 };
 export const LINE = { slow: 0.3, hole: 0.34, rest: 0.4 };
 
 export const DISC_MID = C.clone().addScaledVector(DISC.up, R + DISC.under + DISC.edge);
@@ -108,6 +109,15 @@ export const divot: Planet = {
       b.add(cup, f.g);
       return f;
     });
+
+    const landmark = flag(b.kit);
+    landmark.g.name = "divot-landmark";
+    landmark.g.scale.setScalar(LANDMARK.scale);
+    const landmarkSpot = on(C, R, LANDMARK.up);
+    orient(landmark.g, landmarkSpot, -0.1);
+    b.add(landmark.g);
+    const landmarkPole = 1.3 * LANDMARK.scale;
+    const landmarkBody = b.still(box(0.2, landmarkPole, 0.2), landmarkSpot.at.clone().addScaledVector(landmarkSpot.up, landmarkPole / 2), frame(landmarkSpot.up));
 
     const board = sign(b.kit);
     const gnome = figure(b.kit, "cream", "ink", 0.06);
@@ -375,7 +385,7 @@ export const divot: Planet = {
     });
     b.reset(home);
 
-    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, postBody, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), reach: new Vector3(GATE.width / 2, GATE.wall + sag / 2, 0.08), roll });
+    const putt = createPutt({ world: b.world, ball, solids: [planet.body, plate.body, postBody, landmarkBody, ...walls], gate, gateAt, gateQ, lift: gateLift, period: GATE.period, near: gateDown.clone().addScaledVector(cup1.up, (GATE.wall + sag) / 2), reach: new Vector3(GATE.width / 2, GATE.wall + sag / 2, 0.08), roll });
     const line = createPuttView();
     b.add(line.group);
     b.dispose(line.dispose);
@@ -445,6 +455,7 @@ export const divot: Planet = {
       }
       const lit = lampsLit(now, lamps.length);
       lamps.forEach((l, k) => (l.visible = !sunk[1] && k < lit));
+      landmark.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 1.3) * 0.2;
       flags.forEach((f, i) => {
         f.cloth.rotation.y = b.reduced ? 0 : Math.sin(t * 2 + i) * 0.25;
         f.cloth.scale.setScalar(sunk[i] ? 1.25 : 1);
