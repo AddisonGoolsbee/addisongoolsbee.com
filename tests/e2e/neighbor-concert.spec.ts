@@ -40,7 +40,7 @@ function play(page: Page, last: number, how: "button" | "key") {
   );
 }
 
-test("the invitation turns into a concert, and the concert ends in claps", async ({ page }) => {
+test("the invitation turns into a concert, and the concert ends in claps", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript((count) => {
     if (localStorage.getItem("high-fives") !== null) return;

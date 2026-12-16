@@ -134,7 +134,7 @@ async function click(page: Page, ready?: () => boolean, prime?: () => Promise<un
 }
 
 test.describe("station", () => {
-  test("paints, walks, holds the view still under a free mouse, and turns with the look", async ({ page }) => {
+  test("paints, walks, holds the view still under a free mouse, and turns with the look", { tag: "@draw" }, async ({ page }) => {
     await open(page);
     const shot = await page.getByTestId("station-canvas").screenshot();
     expect(shot.byteLength).toBeGreaterThan(20_000);
@@ -149,7 +149,7 @@ test.describe("station", () => {
     await page.keyboard.up("KeyW");
   });
 
-  test("cycles the airlock by hand and opens the inner door", async ({ page }) => {
+  test("cycles the airlock by hand and opens the inner door", { tag: "@realtime" }, async ({ page }) => {
     test.setTimeout(LONG);
     await open(page);
     const state = () => call<{ pressure: number; wheel: number }>(page, "state");

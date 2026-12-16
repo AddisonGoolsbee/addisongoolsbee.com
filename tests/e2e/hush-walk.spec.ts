@@ -233,7 +233,7 @@ async function flatWalk(page: Page, thumbs: Thumbs, feet: () => Promise<V>, path
   }
 }
 
-test("on a phone, holding the postcard, you walk from where the moon puts you to the concert stage on Hush", async ({ page }) => {
+test("on a phone, holding the postcard, you walk from where the moon puts you to the concert stage on Hush", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(300_000);
   await page.addInitScript(
     ([count, found]) => {

@@ -99,7 +99,7 @@ async function aimAt(page: Page, stand: (il: Il) => V, target: (il: Il) => V, id
   await expect(hover(page)).toHaveAttribute("data-hover", id);
 }
 
-test("standing on the loft trap with the scattered pieces lined up into a jug drops you into the model shop", async ({ page }) => {
+test("standing on the loft trap with the scattered pieces lined up into a jug drops you into the model shop", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   await run(page, (p, il) => {
     const f = il.feet();

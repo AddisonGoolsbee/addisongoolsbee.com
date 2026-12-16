@@ -6,7 +6,7 @@ const logo = (page: Page) => page.getByAltText("logo", { exact: true });
 const found = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem("pocket") ?? "{}").found ?? []) as string[]);
 const spun = (page: Page) => logo(page).evaluate((img) => img.style.rotate);
 
-test("holding the cursor on the logo winds it up until the star spins loose and flies around the page", async ({ page }) => {
+test("holding the cursor on the logo winds it up until the star spins loose and flies around the page", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(45_000);
   await openHome(page);
   await waitForEntrance(page);

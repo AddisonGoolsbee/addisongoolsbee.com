@@ -136,7 +136,7 @@ test("the changelog fits on a phone", async ({ page }) => {
   await expect(changelog(page)).toHaveCount(0);
 });
 
-test("triple tapping the portrait opens a secret field that unlocks secrets", async ({ page }) => {
+test("triple tapping the portrait opens a secret field that unlocks secrets", { tag: "@realtime" }, async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
   const box = (await portraits(page).first().boundingBox())!;
@@ -232,7 +232,7 @@ test("three slow taps still open the field", async ({ page }) => {
   await expect(field).toBeFocused();
 });
 
-test("a long press on the portrait spins it like an Alt click, and a quick tap does not", async ({ page }) => {
+test("a long press on the portrait spins it like an Alt click, and a quick tap does not", { tag: "@realtime" }, async ({ page }) => {
   await openHome(page);
   await waitForEntrance(page);
   const box = (await portraits(page).first().boundingBox())!;

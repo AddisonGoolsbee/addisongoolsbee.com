@@ -88,7 +88,7 @@ async function litPixels(page: Page) {
   );
 }
 
-test("opens inside a sphere of project pictures with one at eye level in front", async ({ page }) => {
+test("opens inside a sphere of project pictures with one at eye level in front", { tag: "@draw" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -189,7 +189,7 @@ test("gives every panel its title and date, pictures included", async ({ page })
   expect(text.some((t) => /^[A-Z]{3} \d{4}$/.test(t))).toBe(true);
 });
 
-test("shows every public project including this week's, all the way up to both poles", async ({ page }) => {
+test("shows every public project including this week's, all the way up to both poles", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   await settle(page);
   const names = data.repos.map((r) => r.name);

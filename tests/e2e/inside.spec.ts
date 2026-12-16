@@ -55,7 +55,7 @@ async function aimAt(page: Page, x: number, y: number, face: () => Promise<void>
   await face();
 }
 
-test("the jug paints a drum of water and turns 1:1 with the mouse, with nothing explained", async ({ page }) => {
+test("the jug paints a drum of water and turns 1:1 with the mouse, with nothing explained", { tag: "@draw" }, async ({ page }) => {
   await open(page, { lock: true });
   expect(await page.evaluate(() => window.__inside.colors())).toBeGreaterThan(12);
   const yaw = async () => Number(await inside(page).getAttribute("data-yaw"));

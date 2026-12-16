@@ -183,7 +183,7 @@ for (const { from, to, check } of [
     },
   },
 ]) {
-  test(`juggle ${to.toLocaleString("en-US")} pays out its reward`, async ({ page }) => {
+  test(`juggle ${to.toLocaleString("en-US")} pays out its reward`, { tag: "@draw" }, async ({ page }) => {
     await begin(page, { total: from, best: 50 });
     const { w, h } = (await state(page)).area;
     await page.evaluate(([x, y]) => window.__juggle.put(0, x, y), [Math.round(w / 3), Math.round(h * 0.7)]);

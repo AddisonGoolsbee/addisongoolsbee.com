@@ -14,7 +14,7 @@ async function flip(page: Page, to: number) {
 }
 
 test.describe(id, () => {
-  test("shows the board, hides it, and pays a clean board three times the stake", async ({ page }) => {
+  test("shows the board, hides it, and pays a clean board three times the stake", { tag: "@realtime" }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await solo(page, id);
     await painted(page, id);
@@ -40,7 +40,7 @@ test.describe(id, () => {
     await bestIsCoins(page, id);
   });
 
-  test("a miss turns both cards back and counts against the board", async ({ page }) => {
+  test("a miss turns both cards back and counts against the board", { tag: "@realtime" }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await solo(page, id);
     const g = game(page, id);

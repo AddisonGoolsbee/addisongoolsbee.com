@@ -134,7 +134,7 @@ test.describe("vault", () => {
     await watchResources(page);
   });
 
-  test("a direct visit stands at the shaft foot facing the door, paints the room and explains nothing", async ({ page }) => {
+  test("a direct visit stands at the shaft foot facing the door, paints the room and explains nothing", { tag: "@draw" }, async ({ page }) => {
     await openVault(page);
     await expect(vault(page)).toHaveAttribute("data-phase", "walk");
     const view = await page.evaluate(() => ({ yaw: window.__look!.yaw, pitch: window.__look!.pitch }));

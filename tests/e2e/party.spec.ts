@@ -112,7 +112,7 @@ test("the party escalates through its stages and loops crazier", async ({ page }
   await expect.poll(() => party(page, (p) => p.plane())).toContain("matrix3d");
 });
 
-test("the look fills party's slots: light, tempo, floor, banner, guests and extras", async ({ page }) => {
+test("the look fills party's slots: light, tempo, floor, banner, guests and extras", { tag: "@realtime" }, async ({ page }) => {
   await startParty(page);
   await page.evaluate(async () => {
     const s: typeof import("../../src/secrets/look") = await import("/src/secrets/look.ts" as string);
@@ -235,7 +235,7 @@ test("the party pauses with the tab, caps the pixel ratio and cleans up mid brea
   await expect(page.getByTestId("party-front")).toHaveCount(0);
 });
 
-test("three.js only loads once the party starts", async ({ page }) => {
+test("three.js only loads once the party starts", { tag: "@realtime" }, async ({ page }) => {
   const heavy: string[] = [];
   page.on("request", (r) => /three|matter|features\/party\/scene/.test(r.url()) && heavy.push(r.url()));
   await openHome(page);

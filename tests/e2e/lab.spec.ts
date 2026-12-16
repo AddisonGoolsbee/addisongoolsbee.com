@@ -98,7 +98,7 @@ async function grab(page: Page, id: string, x: number, z: number) {
   await expect(lab(page)).toHaveAttribute("data-held", id);
 }
 
-test("the lab paints a room, holds still under a free mouse, and turns 1:1 once a click captures it", async ({ page }) => {
+test("the lab paints a room, holds still under a free mouse, and turns 1:1 once a click captures it", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   expect(await page.evaluate(() => window.__lab.colors())).toBeGreaterThan(12);
   const yaw = async () => Number(await lab(page).getAttribute("data-yaw"));

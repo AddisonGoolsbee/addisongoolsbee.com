@@ -52,7 +52,7 @@ for (const [width, height] of [
   });
 }
 
-test("the clap clock counts your presses and keeps your best", async ({ page }) => {
+test("the clap clock counts your presses and keeps your best", { tag: "@realtime" }, async ({ page }) => {
   await clapper(page);
   await openHome(page, "/", "Speed Clapper");
   for (let i = 0; i < 12; i++) {
@@ -95,7 +95,7 @@ test("the one press that reaches sixteen hundred hands over the name, and the na
   await expect(nameEl(page)).toHaveText("Speed Clapper");
 });
 
-test("the auto clapper never moves the clap clock, but real presses do even with the clapper muted", async ({ page }) => {
+test("the auto clapper never moves the clap clock, but real presses do even with the clapper muted", { tag: "@realtime" }, async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives-auto", "on");

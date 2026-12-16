@@ -3,7 +3,7 @@ import { openInRoom, untilState } from "./arcade-reaction-kit";
 
 const KEY: Record<string, string> = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp" };
 
-test("flinch: shoot the rival under the gold flare, score, and keep going", async ({ page }) => {
+test("flinch: shoot the rival under the gold flare, score, and keep going", { tag: "@realtime" }, async ({ page }) => {
   await page.goto("/arcade?solo=flinch");
   const game = page.getByTestId("flinch");
   await expect(game).toHaveAttribute("data-state", "ready");

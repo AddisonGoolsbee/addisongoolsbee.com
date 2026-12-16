@@ -46,7 +46,7 @@ const LEVELS = [
 
 test.describe("galaxy group e levels", () => {
   for (const [planet, key] of LEVELS)
-    test(`${planet} starts on safe ground and draws`, async ({ page }) => {
+    test(`${planet} starts on safe ground and draws`, { tag: "@draw" }, async ({ page }) => {
       await open(page);
       await page.evaluate((p) => (window as unknown as Probe).__galaxy!.start(p), planet);
       await expect(world(page)).toHaveAttribute("data-planet", planet);

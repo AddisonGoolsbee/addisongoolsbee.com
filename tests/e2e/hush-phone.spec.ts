@@ -29,7 +29,7 @@ async function tapAlong(page: Page, last: number, at: { x: number; y: number }) 
   return { taps, lampSeen };
 }
 
-test("on a phone the concert plays by tapping, all the way to the Thank You Note", async ({ page }) => {
+test("on a phone the concert plays by tapping, all the way to the Thank You Note", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript((count) => {
     if (localStorage.getItem("high-fives") !== null) return;

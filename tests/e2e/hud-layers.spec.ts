@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import { openHome } from "../support/site";
 
+test.use({ scene: "3d" });
+
 const SHOTS = process.env.HUD_SHOTS;
 const FOUND = ["high-five-25", "high-five-100", "quiet-power-mittens", "neighbor-noise-complaint", "neighbor-cease-and-desist", "neighbor-postcard", "neighbor-invitation"];
 

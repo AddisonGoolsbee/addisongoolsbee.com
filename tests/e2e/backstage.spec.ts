@@ -465,7 +465,7 @@ test("stops polling the tally once the page faces front again", async ({ page })
   expect(reads.length).toBe(settled);
 });
 
-test("the swing pauses while the tab is hidden and finishes when it returns", async ({ page }) => {
+test("the swing pauses while the tab is hidden and finishes when it returns", { tag: "@realtime" }, async ({ page }) => {
   await openHome(page);
   const setHidden = (hidden: boolean) =>
     page.evaluate((hidden) => {

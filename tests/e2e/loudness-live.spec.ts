@@ -199,7 +199,7 @@ test.describe("loudness through the page's own output", () => {
     await context.addInitScript(tap);
   });
 
-  test("the moon jump, the locked launch ring, walking, running, a running jump and the desk bed sit at their category's level against the High five", async ({ page }) => {
+  test("the moon jump, the locked launch ring, walking, running, a running jump and the desk bed sit at their category's level against the High five", { tag: "@realtime" }, async ({ page }) => {
     test.setTimeout(180_000);
     const five = await highFive(page);
     const jump = await jumpOnMoon(page, false);
@@ -226,7 +226,7 @@ test.describe("loudness through the page's own output", () => {
     for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
   });
 
-  test("galaxy strikes repeated as fast as the moves allow, with the jump, the pound or spin they ride on and the bounce, landing or glint they set off, sit at the impact level against the High five", async ({ page }) => {
+  test("galaxy strikes repeated as fast as the moves allow, with the jump, the pound or spin they ride on and the bounce, landing or glint they set off, sit at the impact level against the High five", { tag: "@realtime" }, async ({ page }) => {
     test.setTimeout(120_000);
     const five = await highFive(page);
     const off: Record<string, number> = {};
@@ -239,7 +239,7 @@ test.describe("loudness through the page's own output", () => {
     for (const [name, dB] of Object.entries(off)) expect(Math.abs(dB), `${name} off its target against the High five, in dB`).toBeLessThanOrEqual(TOLERANCE);
   });
 
-  test("the Divot gate countdown sits at the tick level, and a putt sinking on top of it at the impact level, against the High five", async ({ page }) => {
+  test("the Divot gate countdown sits at the tick level, and a putt sinking on top of it at the impact level, against the High five", { tag: "@realtime" }, async ({ page }) => {
     test.setTimeout(120_000);
     const five = await highFive(page);
     const off: Record<string, number> = {};

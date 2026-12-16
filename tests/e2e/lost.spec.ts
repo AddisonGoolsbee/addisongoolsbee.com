@@ -64,7 +64,7 @@ async function aimAt(page: Page, x: number, y: number, face: () => Promise<void>
   await face();
 }
 
-test("the lost and found paints and turns 1:1 with the mouse, with nothing explained", async ({ page }) => {
+test("the lost and found paints and turns 1:1 with the mouse, with nothing explained", { tag: "@draw" }, async ({ page }) => {
   await open(page, { lock: true });
   expect(await page.evaluate(() => window.__lost.colors())).toBeGreaterThan(12);
   const yaw = async () => Number(await lost(page).getAttribute("data-yaw"));

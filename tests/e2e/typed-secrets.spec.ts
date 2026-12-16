@@ -5,7 +5,7 @@ const emojiDrawn = (page: import("@playwright/test").Page) =>
   page.evaluate(() => [...new Set([...document.querySelectorAll("[data-testid=starfield] .star[data-sprite]")].map((e) => e.textContent ?? ""))]);
 
 for (const spelling of ["bicycle man", "BICYCLE MAN", "bicycleman"]) {
-  test(`typing '${spelling}' turns the stars into emoji`, async ({ page }) => {
+  test(`typing '${spelling}' turns the stars into emoji`, { tag: "@realtime" }, async ({ page }) => {
     await openHome(page);
     expect(await emojiDrawn(page)).toEqual([]);
     await typeSecret(page, spelling);

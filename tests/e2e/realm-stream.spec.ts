@@ -33,7 +33,7 @@ test.describe("realm streaming", () => {
     expect(overrun, "streaming work in a frame, besides its one longest step").toBeLessThan(SLICE + 1);
   });
 
-  test("the station streams in on the Perigee ride within 150 frames and no frame does more than one step past the slice", async ({ page }) => {
+  test("the station streams in on the Perigee ride within 150 frames and no frame does more than one step past the slice", { tag: "@realtime" }, async ({ page }) => {
     test.slow();
     await wick(page);
     await page.evaluate(() => (window as unknown as { __galaxy: { pad(id: string): void } }).__galaxy.pad("wick-perigee"));

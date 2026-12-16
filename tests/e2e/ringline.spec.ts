@@ -90,7 +90,7 @@ const intoCab = (p: Probe) => {
   p.stand(...at, ...p.carUp("loco"));
 };
 
-test("arrives on the water platform beside a dry train, paints, and turns 1:1", async ({ page }) => {
+test("arrives on the water platform beside a dry train, paints, and turns 1:1", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   await expect(root(page)).toHaveAttribute("data-area", "station-0");
   await expect(root(page)).toHaveAttribute("data-tank", "0");

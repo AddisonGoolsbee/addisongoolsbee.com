@@ -138,7 +138,7 @@ test("tapping a leaf plays a note, tapping the pot rings it, and neither counts 
   await expect(plant(page)).toHaveAttribute("data-acting", "0", { timeout: 8000 });
 });
 
-test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", async ({ page }) => {
+test("the dew leaf drops a splash, and the paper leaf folds into a plane and flies off", { tag: "@realtime" }, async ({ page }) => {
   await from(page, 10_000);
   await openHome(page);
   await page.getByTestId("blurb").evaluate((el) => (el.style.visibility = "hidden"));
@@ -172,7 +172,7 @@ for (const [name, viewport] of [
   ["desktop", { width: 1440, height: 900 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`a grown plant stays clear of the card on ${name}`, async ({ page }) => {
+  test(`a grown plant stays clear of the card on ${name}`, { tag: "@draw" }, async ({ page }) => {
     await page.setViewportSize(viewport);
     await from(page, 3_000);
     await openHome(page);
@@ -204,7 +204,7 @@ for (const [name, viewport] of [
   ["laptop", { width: 1280, height: 800 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`a young plant sits whole in the corner, waves its leaves at you, and shows a note for each tap on ${name}`, async ({ page }) => {
+  test(`a young plant sits whole in the corner, waves its leaves at you, and shows a note for each tap on ${name}`, { tag: "@draw" }, async ({ page }) => {
     await page.setViewportSize(viewport);
     await from(page, 100);
     await openHome(page);

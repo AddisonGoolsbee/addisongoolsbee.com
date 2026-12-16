@@ -52,7 +52,7 @@ async function knock(page: Page, talk: string) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("a hundred and two thousand four hundred high fives mail a noise complaint", async ({ page }) => {
+test("a hundred and two thousand four hundred high fives mail a noise complaint", { tag: "@realtime" }, async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("high-fives") !== null) return;
     localStorage.setItem("high-fives", "102399");

@@ -136,7 +136,7 @@ test.describe("the shoal", () => {
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    test(`draws Wick at ${viewport.width}px with only Home and the tally on screen`, async ({ page }) => {
+    test(`draws Wick at ${viewport.width}px with only Home and the tally on screen`, { tag: "@draw" }, async ({ page }) => {
       await page.setViewportSize(viewport);
       await play(page);
       await expect(page).toHaveTitle(/shoal/i);
@@ -238,7 +238,7 @@ test.describe("the shoal", () => {
     await expect(world(page)).toHaveAttribute("data-grounded", "true", { timeout: 10_000 });
   });
 
-  test("walking onto a bloom and waiting floats a jump cue over it, and Space launches you", async ({ page }) => {
+  test("walking onto a bloom and waiting floats a jump cue over it, and Space launches you", { tag: "@realtime" }, async ({ page }) => {
     await play(page);
     const sprig = () => page.evaluate(() => window.__galaxy!.observe().blooms.find((b) => b.id === "wick-sprig")!);
     await page.evaluate(() => window.__galaxy!.stand("wick:sprig"));
@@ -271,7 +271,7 @@ test.describe("the shoal", () => {
     await expect(world(page)).toHaveAttribute("data-jump-cue", "");
   });
 
-  test("a ground pound breaks Sprig's crate and the lamp inside lights", async ({ page }) => {
+  test("a ground pound breaks Sprig's crate and the lamp inside lights", { tag: "@realtime" }, async ({ page }) => {
     await play(page);
     await page.evaluate(() => window.__galaxy!.stand("sprig:crate"));
     await expect(world(page)).toHaveAttribute("data-lit", "0");

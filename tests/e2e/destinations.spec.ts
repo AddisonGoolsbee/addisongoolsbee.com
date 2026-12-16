@@ -47,7 +47,7 @@ async function knock(page: Page, x: number, y: number, times: number) {
 
 test.describe("desktop", () => {
   for (const { id, toy, path } of bodies) {
-    test(`clicking the ${id} flies into ${path}`, async ({ page }) => {
+    test(`clicking the ${id} flies into ${path}`, { tag: "@realtime" }, async ({ page }) => {
       await page.addInitScript(() => {
         const w = window as unknown as { __pushed: unknown[] };
         w.__pushed = [];
@@ -78,7 +78,7 @@ test.describe("desktop", () => {
     }
   });
 
-  test("each click on the moon pulls it closer and dims the sky, and the fourth carries you in", async ({ page }) => {
+  test("each click on the moon pulls it closer and dims the sky, and the fourth carries you in", { tag: "@realtime" }, async ({ page }) => {
     await ready(page);
     const moon = page.getByTestId("moon");
     const { x, y } = await center(moon);
@@ -120,7 +120,7 @@ test.describe("desktop", () => {
     await expect(page).toHaveURL("/moon", { timeout: 15_000 });
   });
 
-  test("left alone 8 s, the moon eases back one step at a time and the sky with it", async ({ page }) => {
+  test("left alone 8 s, the moon eases back one step at a time and the sky with it", { tag: "@realtime" }, async ({ page }) => {
     await page.clock.install();
     await ready(page);
     const moon = page.getByTestId("moon");
@@ -170,7 +170,7 @@ test.describe("desktop", () => {
     await expect(veil(page)).toBeHidden();
   });
 
-  test("each body takes keyboard focus with a visible ring, and Enter flies there", async ({ page }) => {
+  test("each body takes keyboard focus with a visible ring, and Enter flies there", { tag: "@realtime" }, async ({ page }) => {
     await ready(page);
     for (const { id } of bodies) {
       await expect(label(page, id)).toHaveAttribute("tabindex", "0");
@@ -206,7 +206,7 @@ test.describe("desktop", () => {
     for (const { id } of bodies) await expect(label(page, id)).toHaveAttribute("tabindex", "0");
   });
 
-  test("no world, three.js or physics loads until a body is chosen, except the projects prefetch after its delay", async ({ page }) => {
+  test("no world, three.js or physics loads until a body is chosen, except the projects prefetch after its delay", { tag: "@realtime" }, async ({ page }) => {
     const heavy = watchHeavy(page);
     await ready(page);
     const { x, y } = await center(page.getByTestId("moon"));

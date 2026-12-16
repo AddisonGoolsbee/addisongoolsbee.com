@@ -27,7 +27,7 @@ const potGap = () => {
 };
 
 for (const size of SIZES)
-  test(`the Clappy Plant's pot sits in the bottom right corner at ${size}`, async ({ page }) => {
+  test(`the Clappy Plant's pot sits in the bottom right corner at ${size}`, { tag: "@draw" }, async ({ page }) => {
     test.setTimeout(90_000);
     const [width, height] = size.split("x").map(Number);
     await page.setViewportSize({ width, height });

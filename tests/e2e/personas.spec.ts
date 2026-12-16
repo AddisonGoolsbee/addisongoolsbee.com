@@ -48,7 +48,7 @@ async function highFives(page: Page, n: number) {
 test.describe("the ten high five face", () => {
   test.slow();
 
-  test("the hat turns into facets with the face, flies with it, and comes off and back on without breaking the face", async ({ page }) => {
+  test("the hat turns into facets with the face, flies with it, and comes off and back on without breaking the face", { tag: "@draw" }, async ({ page }) => {
     await wear(page, ["hat"]);
     await openHome(page);
     await waitForEntrance(page);

@@ -79,7 +79,7 @@ async function waitForVent(page: Page, i: number) {
   await expect.poll(async () => (await root(page).getAttribute("data-vents"))!.split(",")[i], { timeout: 9_000, intervals: [50] }).toBe("1");
 }
 
-test("arrives at the back of a drive-in on a comet, paints, and turns 1:1", async ({ page }) => {
+test("arrives at the back of a drive-in on a comet, paints, and turns 1:1", { tag: "@draw" }, async ({ page }) => {
   await open(page);
   await expect(root(page)).toHaveAttribute("data-area", "lot");
   expect(await probe(page, (p) => p.colors())).toBeGreaterThan(10);

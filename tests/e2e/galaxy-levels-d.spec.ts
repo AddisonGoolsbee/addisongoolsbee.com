@@ -26,7 +26,7 @@ function distinctColors(page: Page) {
 test.describe("the group d planets", () => {
   test.slow();
 
-  test("stands you on Hush, Mote, Lull, Divot and Yonder, each drawn and live", async ({ page }) => {
+  test("stands you on Hush, Mote, Lull, Divot and Yonder, each drawn and live", { tag: "@draw" }, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));

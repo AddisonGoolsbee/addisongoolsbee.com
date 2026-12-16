@@ -26,7 +26,7 @@ function bot(page: Page, on: boolean) {
   );
 }
 
-test("backbeat picks a song, hits notes on the beat, loses the beat and records the score", async ({ page }) => {
+test("backbeat picks a song, hits notes on the beat, loses the beat and records the score", { tag: "@realtime" }, async ({ page }) => {
   await page.goto("/arcade?solo=backbeat");
   const game = page.getByTestId("backbeat");
   await expect(game).toHaveAttribute("data-state", "menu");

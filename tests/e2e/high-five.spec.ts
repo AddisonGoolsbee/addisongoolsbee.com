@@ -82,7 +82,7 @@ test("a refused high five waits out the counter's Retry-After and goes again, wi
   await expect(page.getByText(`${HIGH_FIVES_AFTER.toLocaleString("en-US")} global claps`)).toBeVisible();
 });
 
-test("presses at a hand's pace go out in a few batches, and the global count takes every one", async ({ page }) => {
+test("presses at a hand's pace go out in a few batches, and the global count takes every one", { tag: "@realtime" }, async ({ page }) => {
   test.slow();
   let total = HIGH_FIVES_BEFORE;
   const sent: number[] = [];
@@ -133,7 +133,7 @@ test("counts presses locally, so ten high fives unlock the particle portrait whi
   await expect(portrait).toHaveAttribute("data-portrait", "particles");
 });
 
-test("a high five bursts the portrait's low-poly confetti from the button and lets it all fall away", async ({ page }) => {
+test("a high five bursts the portrait's low-poly confetti from the button and lets it all fall away", { tag: "@draw" }, async ({ page }) => {
   test.slow();
   await openHome(page);
   await waitForEntrance(page);

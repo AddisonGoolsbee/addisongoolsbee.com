@@ -1,6 +1,8 @@
 import { expect, test } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 
+test.use({ scene: "3d" });
+
 const FOUND = ["quiet-power-mittens", "neighbor-noise-complaint", "neighbor-cease-and-desist", "neighbor-postcard", "neighbor-invitation"];
 
 async function walk(page: Page, to: RegExp) {
@@ -35,7 +37,7 @@ async function concertClaps(page: Page) {
   throw new Error("no clap counted");
 }
 
-test("walking into Hush through the back doorway, and back again, the concert keeps its Clap button", async ({ page }) => {
+test("walking into Hush through the back doorway, and back again, the concert keeps its Clap button", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript((found) => {
     if (localStorage.getItem("pocket") !== null) return;

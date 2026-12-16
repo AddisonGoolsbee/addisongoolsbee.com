@@ -31,7 +31,7 @@ test("playing the plant's song on its leaves finds Green Thumb and two new songs
   await expect(page.getByTestId("message")).toHaveText("Green Thumb", { timeout: 8000 });
 });
 
-test("leaves played before the jukebox save their songs quietly, and the jukebox shows them as new when it arrives at 100", async ({ page }) => {
+test("leaves played before the jukebox save their songs quietly, and the jukebox shows them as new when it arrives at 100", { tag: "@realtime" }, async ({ page }) => {
   test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
