@@ -7,6 +7,7 @@ type Where = { distance: number; ahead: number; right: number; above: number };
 type Hooked = { __galaxy: { where(p: P): Where; start(planet: string): unknown; observe(): Record<string, unknown>; beacon(id: string): P } };
 
 const OUT = process.env.PLAY_OUT ?? "/tmp/galaxy-c-play";
+const NUDGE = { press: 0.06, settle: 0.12 };
 
 class Pilot {
   keys = new Set<string>();
@@ -118,6 +119,32 @@ class Pilot {
     }
     await this.still();
     this.note(`goTo gave up at ${JSON.stringify(await this.where(p))}`);
+    return false;
+  }
+  async nudge(p: P, done: (d: Record<string, string>) => boolean, seconds: number) {
+    await this.still();
+    const end = Number((await this.data()).t) + seconds;
+    let presses = 0;
+    let aloft = 0;
+    for (;;) {
+      const [w, d] = await Promise.all([this.where(p), this.data()]);
+      if (done(d)) {
+        this.note(`nudged in with ${presses} presses, ${aloft} polls off the ground`);
+        return true;
+      }
+      if (Number(d.t) > end) break;
+      if (d.grounded !== "true") {
+        aloft++;
+        await this.game(NUDGE.settle);
+        continue;
+      }
+      const yaw = Math.atan2(w.right, w.ahead);
+      if (Math.abs(yaw) > 0.12) await this.mouse((yaw * 0.8) / this.perPx);
+      await this.press("KeyW", NUDGE.press);
+      presses++;
+      await this.game(NUDGE.settle);
+    }
+    this.note(`nudge gave up after ${presses} presses, ${aloft} polls off the ground, at ${JSON.stringify(await this.where(p))}`);
     return false;
   }
   async jump(hold = 350, forward = false) {
@@ -412,11 +439,8 @@ test("Ewer by hand", async ({ page }) => {
   await p.grounded(5000);
   await p.report("high jump");
   await p.snap("drum-inside");
-  await p.goTo(E.tip, 0.5, 8000);
   await p.face(E.tip);
-  await p.key("KeyW", true);
-  await p.until((d) => d.litIds.split(" ").includes("ewer"), 3000);
-  await p.still();
+  await p.nudge(E.tip, (d) => d.litIds.split(" ").includes("ewer"), 8);
   const d = await p.report("end");
   await p.snap("axle");
   expect.soft(d.litIds.split(" ")).toContain("ewer");
