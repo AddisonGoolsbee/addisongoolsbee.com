@@ -31,6 +31,26 @@ const OPEN_TOWER = 5;
 
 export const moonZones = (): Zone[] => [zone.sphere(new THREE.Vector3(), RADIUS, { g: GRAVITY, range: MOON_RANGE - RADIUS, name: "moon" })];
 
+const lip = COLLAR.slice(0, 4);
+const COLLAR_RINGS: [number, number][][] = [
+  [...lip, [lip[3][0], -1.4], [lip[0][0], -1.4]],
+  [[1.45, -0.06], [2.3, -0.06], [2.3, -1.4], [1.45, -1.4]],
+];
+
+// Neighbouring segments overlap a hair, so a ray lying in the plane between two of them still lands on one.
+const SEAM_OVERLAP = 1e-4;
+
+export function addCollar(world: World, collar: THREE.Object3D) {
+  const turn = collar.getWorldQuaternion(new THREE.Quaternion());
+  for (const ring of COLLAR_RINGS)
+    for (let i = 0; i < COLLAR_SEGMENTS; i++) {
+      const points: THREE.Vector3[] = [];
+      for (const phi of [(i / COLLAR_SEGMENTS) * Math.PI * 2 - SEAM_OVERLAP, ((i + 1) / COLLAR_SEGMENTS) * Math.PI * 2 + SEAM_OVERLAP]) for (const [r, y] of ring) points.push(new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r));
+      const hull = convex(points);
+      world.add({ kind: "static", friction: 0.9, restitution: 0.1, grabbable: false, shape: hull.shape, position: hull.center.applyMatrix4(collar.matrixWorld), quaternion: turn });
+    }
+}
+
 export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   const zones = moonZones();
   const world = new World({ gravity: zones });
@@ -40,19 +60,7 @@ export function* buildMoonPhysics(view: MoonView, moonlet: Moonlet) {
   world.addMesh(ground);
   yield;
   view.scene.updateMatrixWorld(true);
-  const lip = COLLAR.slice(0, 4);
-  const collarRings: [number, number][][] = [
-    [...lip, [lip[3][0], -1.4], [lip[0][0], -1.4]],
-    [[1.45, -0.06], [2.3, -0.06], [2.3, -1.4], [1.45, -1.4]],
-  ];
-  const collarTurn = view.hatch.collar.getWorldQuaternion(new THREE.Quaternion());
-  for (const ring of collarRings)
-    for (let i = 0; i < COLLAR_SEGMENTS; i++) {
-      const points: THREE.Vector3[] = [];
-      for (const phi of [i, i + 1].map((k) => (k / COLLAR_SEGMENTS) * Math.PI * 2)) for (const [r, y] of ring) points.push(new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r));
-      const hull = convex(points);
-      world.add({ ...still, shape: hull.shape, position: hull.center.applyMatrix4(view.hatch.collar.matrixWorld), quaternion: collarTurn });
-    }
+  addCollar(world, view.hatch.collar);
   yield;
   addHatchShaftColliders(world, view.hatch.shaft);
   for (const mesh of [view.pad.base]) world.addMesh(TriMesh.fromGeometry(mesh.geometry, mesh.matrixWorld, { cell: 1, friction: 0.9, restitution: 0.1 }));
